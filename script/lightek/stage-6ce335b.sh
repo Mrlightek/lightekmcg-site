@@ -88,7 +88,7 @@ setup = <<~'WORKER'
   fi
   test ! -e /usr/local/bin/node || test "$(readlink /usr/local/bin/node)" = "$runtime/bin/node"
   ln -sfn "$runtime/bin/node" /usr/local/bin/node
-  export PATH="$runtime/bin:/home/lightek/.rbenv/versions/3.3.6/bin:/usr/local/bin:/usr/bin:/bin"
+  export PATH="$runtime/bin:/home/lightek/.rbenv/versions/3.3.6/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
   cd "$root"
   runuser -u lightek -- git fetch -q --no-tags --depth 1 https://github.com/Mrlightek/lightekmcg-site.git refs/heads/release-candidates/34f47a21-e7bd-4701-8d05-9280b68192b9
   runuser -u lightek -- git checkout -q --detach 6ce335b728ce38360aabe7d9b7068abba4e60557

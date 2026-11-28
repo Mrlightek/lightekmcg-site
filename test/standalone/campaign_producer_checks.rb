@@ -153,8 +153,7 @@ end
 
 # The exact natural phrase also travels through the saved-action/Dispatch path;
 # no direct conversational shortcut around the executor or production worker.
-%w[20261109090000_create_nevaeh_operating_system 20261109141000_connect_nevaeh_agent_workforce].each { |file| require File.join(ROOT,"db/migrate/#{file}") }
-CreateNevaehOperatingSystem.new.migrate(:up)
+require File.join(ROOT, "db/migrate/20261109141000_connect_nevaeh_agent_workforce")
 ConnectNevaehAgentWorkforce.new.migrate(:up)
 require File.join(ROOT,'db/migrate/20261115235000_add_nevaeh_workforce_goals')
 AddNevaehWorkforceGoals.new.migrate(:up)

@@ -40,20 +40,31 @@ module ReleaseAssurance
       @hostname = environment.hostname
     end
 
-    def approve!
+    def approve!(enqueue: true)
       authorize_target!
       @environment.with_lock do
         raise Policy::Denied, "Only a prepared staging target can be approved" unless @environment.state == "prepared"
         raise Policy::Denied, "First approve the request through Gatekeeper" unless @request.reload.executable? && @request.approval_status == "approved"
-        validate_request!
-        @environment.update!(state: "approved", approval_digest: binding)
+        @request.with_lock do
+          validate_request!
+          if (node_id = WorkerHandoff.configured_node_id)
+            raise Policy::Denied, "This request already has an isolated worker binding" if
+              @request.metadata.to_h.key?("release_assurance_worker")
+            worker = WorkerHandoff.bind(@environment, node_id)
+            @request.update!(metadata: @request.metadata.to_h.merge("release_assurance_worker" => worker))
+          end
+          @environment.update!(state: "approved", approval_digest: binding)
+        end
       end
-      DeploymentJob.perform_later(@environment.id)
+      DeploymentJob.perform_later(@environment.id) if enqueue
     end
 
     attr_reader :source_root
 
+    def remote_worker = WorkerHandoff.for(@environment)
+
     def source_sha = @candidate.source_sha
+    def expires_at = @environment.expires_at
     def beta_key = BetaAccess.key_for(@environment)
 
     def authorize_compute!(request)
@@ -63,7 +74,7 @@ module ReleaseAssurance
     def authorize_deployment!(actor:, request:, domain:)
       authorize!
       raise Policy::Denied, "Staging deployment binding changed" unless actor == @actor && request == @request &&
-        domain == @hostname && @source_root && @environment.reload.state == "deploying" &&
+        domain == @hostname && (@source_root || @remote_source_verified) && @environment.reload.state == "deploying" &&
         @environment.approval_digest == binding
     end
 
@@ -125,24 +136,19 @@ module ReleaseAssurance
         @environment.update!(state: "deploying")
       end
       preflight!
-      Source.new.checkout(@candidate.source_sha, @candidate.publication_ref) do |root|
-        @source_root = root
-        Bundler.with_unbundled_env do
-          _, _, dependencies = Open3.capture3({ "BUNDLE_GEMFILE" => File.join(root, "Gemfile") },
-            "bundle", "check", chdir: root)
-          raise Policy::Denied, "Install the candidate's pinned private dependencies on the staging runner" unless dependencies.success?
-        end
-        result = Gatekeeper::WebsiteDeployment.provision_and_run!(actor: @actor, request: @request,
-          domain: @hostname, staging: self)
-        operation = GatekeeperOperation.find(result.fetch(:operation_id))
-        raise Policy::Denied, "Gatekeeper returned a different deployed revision" unless operation.result.fetch("source_sha") == @candidate.source_sha
-        @environment.update!(deployment_operation: operation)
-        @candidate.with_lock do
-          @environment.update!(state: "ready", failure: nil)
-          @candidate.runs.create!(environment: @environment, check_key: "staging",
-            kind: "automated", result: "passed", source_sha: @candidate.source_sha,
-            evidence: { "operation_id" => operation.id })
-          AcceptanceWorkflow.start!(@candidate, @actor)
+      if (worker = remote_worker)
+        worker.preflight!
+        @remote_source_verified = true
+        install_and_record!
+      else
+        Source.new.checkout(@candidate.source_sha, @candidate.publication_ref) do |root|
+          @source_root = root
+          Bundler.with_unbundled_env do
+            _, _, dependencies = Open3.capture3({ "BUNDLE_GEMFILE" => File.join(root, "Gemfile") },
+              "bundle", "check", chdir: root)
+            raise Policy::Denied, "Install the candidate's pinned private dependencies on the staging runner" unless dependencies.success?
+          end
+          install_and_record!
         end
       end
     rescue StandardError => error
@@ -201,6 +207,21 @@ module ReleaseAssurance
 
     private
 
+    def install_and_record!
+      result = Gatekeeper::WebsiteDeployment.provision_and_run!(actor: @actor, request: @request,
+        domain: @hostname, staging: self)
+      operation = GatekeeperOperation.find(result.fetch(:operation_id))
+      raise Policy::Denied, "Gatekeeper returned a different deployed revision" unless operation.result.fetch("source_sha") == @candidate.source_sha
+      @environment.update!(deployment_operation: operation)
+      @candidate.with_lock do
+        @environment.update!(state: "ready", failure: nil)
+        @candidate.runs.create!(environment: @environment, check_key: "staging",
+          kind: "automated", result: "passed", source_sha: @candidate.source_sha,
+          evidence: { "operation_id" => operation.id })
+        AcceptanceWorkflow.start!(@candidate, @actor)
+      end
+    end
+
     def authorize!
       Policy.runner!
       authorize_target!
@@ -215,10 +236,16 @@ module ReleaseAssurance
     def binding
       @request.reload
       config = validate_request!
-      Digest::SHA256.hexdigest(JSON.generate([@candidate.source_sha, @hostname, @environment.budget_cents,
+      values = [@candidate.source_sha, @hostname, @environment.budget_cents,
         @environment.expires_at.to_i, @request.id, @request.owner_id, @request.compute_provider_id,
         @request.selected_region, @request.selected_plan, @request.selected_image, @request.approved_at&.to_i,
-        @request.metadata.fetch("staging_provisioning").slice("zone", "vault"), config.except("node_id")]))
+        @request.metadata.fetch("staging_provisioning").slice("zone", "vault"), config.except("node_id")]
+      worker = @request.metadata.to_h["release_assurance_worker"]
+      if worker
+        raise Policy::Denied, "Isolated worker is bound to a different environment" unless worker["environment_id"] == @environment.id
+        values << worker
+      end
+      Digest::SHA256.hexdigest(JSON.generate(values))
     end
 
     def preflight!

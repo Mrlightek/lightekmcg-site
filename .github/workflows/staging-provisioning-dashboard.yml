@@ -20,6 +20,9 @@ on:
       - 'app/views/dashboard/infrastructure/index.html.erb'
       - 'app/views/dashboard/provisioning_requests/**'
       - 'config/routes.rb'
+      - 'config/initializers/inflections.rb'
+      - 'app/services/lightek_commerce/discount_csv.rb'
+      - 'test/standalone/commerce_discount_csv_autoload_checks.rb'
       - 'test/standalone/staging_provisioning_dashboard_checks.rb'
       - '.github/workflows/staging-provisioning-dashboard.yml'
   push:
@@ -42,3 +45,4 @@ jobs:
           test/standalone/staging_provisioning_release_handoff_checks.rb
       - run: ruby test/standalone/release_assurance_source_checks.rb
       - run: ruby test/standalone/release_assurance_worker_checks.rb
+      - run: ruby test/standalone/commerce_discount_csv_autoload_checks.rb

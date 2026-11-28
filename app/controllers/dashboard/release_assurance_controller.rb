@@ -11,7 +11,7 @@ class Dashboard::ReleaseAssuranceController < ApplicationController
     Gatekeeper::WebsiteDeployment::Invalid, Gatekeeper::Compute::StagingRequests::Invalid, ArgumentError, with: :invalid_action
 
   def index
-    scope = @staging_request ? candidates.where(profile: "msp", state: "published") : candidates
+    scope = @staging_request ? candidates.where(state: "published") : candidates
     @candidates = scope.order(id: :desc).limit(100)
     @testers = testers.order(:name).limit(100)
   end
@@ -49,7 +49,6 @@ class Dashboard::ReleaseAssuranceController < ApplicationController
   end
 
   def create
-    ReleaseAssurance::Policy.runner!
     profile = params.require(:profile)
     requested_sources = params[:sources].to_s
     requested_sources = ([*ReleaseAssurance::Source::MSP, requested_sources]).join(" ") if profile == "msp"
@@ -60,7 +59,6 @@ class Dashboard::ReleaseAssuranceController < ApplicationController
   end
 
   def publish
-    ReleaseAssurance::Policy.runner!
     raise ReleaseAssurance::Policy::Denied, "Confirm the exact reviewed candidate revision" unless
       @candidate.state == "assembled" && params[:reviewed_revision] == @candidate.source_sha
     ReleaseAssurance::AssemblyJob.perform_later(@candidate.id, true)

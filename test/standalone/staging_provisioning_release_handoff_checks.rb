@@ -18,7 +18,7 @@ CreateReleaseAssurance.new.migrate(:up)
 require_relative "../../db/migrate/20261125143000_create_release_assurance_workflows"
 CreateReleaseAssuranceWorkflows.new.migrate(:up)
 
-%w[source policy readiness staging].each { |name| require_relative "../../app/services/release_assurance/#{name}" }
+%w[source policy readiness staging worker_handoff].each { |name| require_relative "../../app/services/release_assurance/#{name}" }
 %w[candidate environment tester assignment run defect workflow].each { |name| require_relative "../../app/models/release_assurance/#{name}" }
 %w[assembly_job deployment_job].each { |name| require_relative "../../app/jobs/release_assurance/#{name}" }
 require_relative "../../app/controllers/dashboard/release_assurance_controller"
@@ -164,6 +164,182 @@ class StagingProvisioningDashboardChecks
     ApplicationJob.queue_adapter.enqueued_jobs.clear
     ReleaseAssurance::Environment.where(candidate: candidate).delete_all if candidate
     candidate&.destroy!
+  end
+
+  test "environment approval binds a dedicated worker and preflights it before allocation" do
+    authenticate(@operator)
+    get "/dashboard/infrastructure/provisioning/new"
+    Gatekeeper::Compute::LinodeCatalogService.stub(:call, CATALOG) { submit_form("Prepare for approval") }
+    follow_redirect!
+    request = ProvisioningRequest.last
+    submit_form("Approve")
+    candidate = ReleaseAssurance::Candidate.create!(name: "Worker fixture", profile: "msp", state: "published",
+      operator: @operator, source_sha: "c" * 40, publication_key: SecureRandom.uuid)
+    environment = ReleaseAssurance::Staging.prepare!(candidate: candidate, actor: @operator, request: request,
+      hostname: HOSTNAME, budget_cents: 2400, hours: 24)
+    node = GatekeeperNode.create!(name: "worker", status: "healthy", ip_address: "203.0.113.27",
+      ssh_port: 22, ssh_user: "root", provider_resource_id: "1234", owner: @operator, metadata: {})
+    old_worker = ENV["LIGHTEK_RELEASE_ASSURANCE_WORKER_NODE_ID"]
+    old_networks = ENV["LIGHTEK_RELEASE_ASSURANCE_TEST_NETWORKS"]
+    old_runner = ENV["LIGHTEK_RELEASE_ASSURANCE_RUNNER"]
+    ENV["LIGHTEK_RELEASE_ASSURANCE_WORKER_NODE_ID"] = node.id.to_s
+    ENV["LIGHTEK_RELEASE_ASSURANCE_RUNNER"] = "1"
+
+    staging = ReleaseAssurance::Staging.new(environment, @operator)
+    assert_raises(ReleaseAssurance::Policy::Denied) do
+      node.update!(ip_address: "127.0.0.1")
+      staging.approve!(enqueue: false)
+    end
+    assert_equal "prepared", environment.reload.state
+    node.update!(ip_address: "203.0.113.27")
+    staging.approve!(enqueue: false)
+    assert_equal "approved", environment.reload.state
+    assert_equal node.id, request.reload.metadata.fetch("release_assurance_worker").fetch("id")
+    assert_equal node, staging.remote_worker.verify_node!
+    node.update!(ssh_port: 2222)
+    assert_raises(ReleaseAssurance::Policy::Denied) { staging.remote_worker.verify_node! }
+    node.update!(ssh_port: 22)
+
+    staging.define_singleton_method(:preflight!) {}
+    worker = staging.remote_worker
+    worker.define_singleton_method(:preflight!) { raise ReleaseAssurance::Policy::Denied, "Fixture worker preflight failed" }
+    staging.stub(:remote_worker, worker) do
+      forbid_execution { staging.deploy! }
+    end
+    assert_equal "failed", environment.reload.state
+    assert_equal "Fixture worker preflight failed", environment.failure
+    assert_nil request.reload.gatekeeper_node_id
+
+    target = GatekeeperNode.create!(name: request.node_label, status: "healthy", ip_address: "203.0.113.28",
+      ssh_port: 22, ssh_user: "root", provider_resource_id: "3210", owner: request.owner,
+      compute_provider_id: request.compute_provider_id, metadata: {})
+    allocation = GatekeeperOperation.create!(gatekeeper_node: node, capability: "provision_compute_node",
+      status: "succeeded", result: {"gatekeeper_node_id" => target.id})
+    failed = GatekeeperOperation.create!(gatekeeper_node: target, capability: "deploy_website",
+      status: "failed", requested_by: @operator.email_address, parameters: {"domain" => HOSTNAME})
+    zone, name = staging.send(:dns_target!)
+    request.update!(gatekeeper_node: target, gatekeeper_operation: allocation, execution_status: "succeeded",
+      metadata: request.metadata.merge("provider_resource_id" => target.provider_resource_id,
+        "staging_dns_record" => {"zone" => zone, "name" => name, "record_id" => "123", "ipv4" => target.ip_address}))
+
+    retry_staging = ReleaseAssurance::Staging.new(environment, @operator)
+    assert_raises(ReleaseAssurance::Policy::Denied) do
+      retry_staging.deploy!(retry_operation: failed, provider_resource_id: "999")
+    end
+    assert_equal "Fixture worker preflight failed", environment.reload.failure
+    assert_equal "failed", environment.state
+
+    dns = Struct.new(:records).new([{"id" => "123", "type" => "A", "name" => name, "data" => target.ip_address}])
+    retry_staging.define_singleton_method(:staging_dns) { [dns, name] }
+    worker.define_singleton_method(:preflight!) { true }
+    deploy = lambda do |actor:, request:, domain:, staging:, existing_node_id:|
+      assert_equal target.id, existing_node_id
+      assert_equal @operator, actor
+      assert_equal target, request.gatekeeper_node
+      staging.authorize_deployment!(actor: actor, request: request, domain: domain)
+      assert_raises(ReleaseAssurance::Policy::Denied) do
+        dns.records.first["id"] = "changed"
+        staging.publish_dns!(target)
+      ensure
+        dns.records.first["id"] = "123"
+      end
+      staging.publish_dns!(target)
+      raise Gatekeeper::WebsiteDeployment::InstallFailed, "Fixture existing-node install failed"
+    end
+    Resolv.stub(:getaddresses, [target.ip_address]) do
+      Gatekeeper::Compute::LinodeCatalogService.stub(:call, CATALOG) do
+        Gatekeeper::WebsiteDeployment.stub(:provision_and_run!, deploy) do
+          retry_staging.stub(:remote_worker, worker) do
+            ENV["LIGHTEK_RELEASE_ASSURANCE_TEST_NETWORKS"] = "203.0.113.27/32"
+            forbid_execution { retry_staging.deploy!(retry_operation: failed, provider_resource_id: "3210") }
+          end
+        end
+      end
+    end
+    assert_equal "Fixture existing-node install failed", environment.reload.failure
+    assert_equal target, request.reload.gatekeeper_node
+    assert_equal allocation, request.gatekeeper_operation
+
+    completed = GatekeeperOperation.create!(gatekeeper_node: target, capability: "deploy_website",
+      status: "succeeded", requested_by: @operator.email_address, parameters: { "domain" => HOSTNAME },
+      result: { "source_sha" => candidate.source_sha })
+    environment.update!(state: "ready", deployment_operation: completed)
+    successor = ReleaseAssurance::Candidate.create!(name: "Successor", profile: "msp", state: "published",
+      operator: @operator, source_sha: "d" * 40, publication_key: SecureRandom.uuid)
+    successor_staging = ReleaseAssurance::Staging.new(environment, @operator)
+    successor_staging.define_singleton_method(:staging_dns) { [dns, name] }
+    expires_at = environment.expires_at
+    Resolv.stub(:getaddresses, [target.ip_address]) do
+      assert_raises(ReleaseAssurance::Policy::Denied) do
+        successor_staging.advance!(candidate: successor, previous_revision: candidate.source_sha, provider_resource_id: "999")
+      end
+      forbid_execution do
+        successor_staging.advance!(candidate: successor, previous_revision: candidate.source_sha, provider_resource_id: "3210")
+      end
+    end
+    assert_nil candidate.active_staging_environment
+    assert_equal successor, environment.reload.candidate
+    assert_equal expires_at, environment.expires_at
+    assert_equal "approved", environment.state
+    next_staging = ReleaseAssurance::Staging.new(environment, @operator)
+    next_staging.define_singleton_method(:staging_dns) { [dns, name] }
+    Resolv.stub(:getaddresses, [target.ip_address]) do
+      Gatekeeper::Compute::LinodeCatalogService.stub(:call, CATALOG) do
+        Gatekeeper::WebsiteDeployment.stub(:provision_and_run!, deploy) do
+          next_staging.stub(:remote_worker, worker) { forbid_execution { next_staging.deploy! } }
+        end
+      end
+    end
+    assert_equal "Fixture existing-node install failed", environment.reload.failure
+    assert_equal target, request.reload.gatekeeper_node
+
+    verification = GatekeeperOperation.create!(gatekeeper_node: target, capability: "deploy_website",
+      status: "failed", requested_by: @operator.email_address, parameters: { "domain" => HOSTNAME },
+      error_class: "ReleaseAssurance::WorkerHandoff::Failure",
+      error_message: "Website deployment failed at remote_installer (ReleaseAssurance::WorkerHandoff::Failure); worker step: verification; inspect the deployment terminal and retry the same node")
+    environment.update!(failure: "Website deployment failed; worker step: verification; operation #{verification.id}")
+    recovery = ReleaseAssurance::Candidate.create!(name: "Recovery", profile: "msp", state: "published",
+      operator: @operator, source_sha: "e" * 40, publication_key: SecureRandom.uuid)
+    Resolv.stub(:getaddresses, [target.ip_address]) do
+      assert_raises(ReleaseAssurance::Policy::Denied) do
+        next_staging.advance!(candidate: recovery, previous_revision: successor.source_sha,
+          provider_resource_id: "3210", failed_operation: failed)
+      end
+      forbid_execution do
+        next_staging.advance!(candidate: recovery, previous_revision: successor.source_sha,
+          provider_resource_id: "3210", failed_operation: verification)
+      end
+    end
+    assert_equal recovery, environment.reload.candidate
+    assert_equal expires_at, environment.expires_at
+    assert_equal "approved", environment.state
+    assert_equal true, request.reload.metadata.fetch("staging_successor").fetch("failed_verification")
+    recovery_staging = ReleaseAssurance::Staging.new(environment, @operator)
+    recovery_staging.define_singleton_method(:staging_dns) { [dns, name] }
+    Resolv.stub(:getaddresses, [target.ip_address]) do
+      Gatekeeper::Compute::LinodeCatalogService.stub(:call, CATALOG) do
+        Gatekeeper::WebsiteDeployment.stub(:provision_and_run!, deploy) do
+          recovery_staging.stub(:remote_worker, worker) { forbid_execution { recovery_staging.deploy! } }
+        end
+      end
+    end
+    assert_equal "Fixture existing-node install failed", environment.reload.failure
+    assert_equal target, request.reload.gatekeeper_node
+  ensure
+    ENV["LIGHTEK_RELEASE_ASSURANCE_WORKER_NODE_ID"] = old_worker
+    ENV["LIGHTEK_RELEASE_ASSURANCE_TEST_NETWORKS"] = old_networks
+    ENV["LIGHTEK_RELEASE_ASSURANCE_RUNNER"] = old_runner
+    environment&.destroy!
+    recovery&.destroy!
+    verification&.destroy!
+    completed&.destroy!
+    successor&.destroy!
+    failed&.destroy!
+    allocation&.destroy!
+    target&.destroy!
+    candidate&.destroy!
+    node&.destroy!
+    request&.destroy!
   end
 
   test "staging publication refuses an existing record and records the created record ID" do

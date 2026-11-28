@@ -33,7 +33,13 @@ const root=path.resolve(__dirname,'../..');
     await page.getByLabel('Lesson or correction',{exact:true}).fill(lesson);
     await Promise.all([page.waitForResponse(r=>r.url().endsWith('/worker_reports/8/reviews')),page.getByRole('button',{name:'Save review',exact:true}).click()]);
     if(sent.length!==1||sent[0].verdict!=='needs_fix'||sent[0].lesson!==lesson||sent[0].receipt_sha256!==report.receipt_sha256)throw Error('Feedback lost verdict, lesson or evidence binding');
-    await page.getByLabel('Filter reports by specialist',{exact:true}).selectOption('4');
+    await Promise.all([
+      page.waitForResponse(response=>{
+        const url=new URL(response.url());
+        return url.pathname==='/dashboard/nevaeh/worker_reports' && url.searchParams.get('agent_id')==='4' && response.ok();
+      }),
+      page.getByLabel('Filter reports by specialist',{exact:true}).selectOption('4')
+    ]);
     await page.getByText('Owner review: needs_fix',{exact:true}).waitFor();
     if(!queries.includes('?agent_id=4'))throw Error('Specialist filter not sent');
     if(await page.locator('img').count())throw Error('Lesson markup was interpreted as HTML');

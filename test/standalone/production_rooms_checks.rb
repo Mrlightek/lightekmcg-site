@@ -1,5 +1,6 @@
 require_relative 'session_rooms_checks'
 require_relative '../../app/services/nevaeh_os/platform_actions'
+require_relative '../../app/services/nevaeh_os/live_show'
 require ROOT.join('app/services/lightek_sessions/room_creation').to_s
 require ROOT.join('app/controllers/dashboard/rooms_controller').to_s
 Dashboard::RoomsController.layout 'reservations'
@@ -8,6 +9,7 @@ class ProductionLivePreviewController < ApplicationController
     @site = DymondSite::Site.find(params[:site_id])
     @encoder_ready = false; @restream_ready = false; @tiktok_ready = false
     @communities = []; @stage_assets = []; @library_assets = []; @recent = []
+    @production_scenes = []; @show_actions = []
     @session_rooms = LightekSessions::Room.joins(:resource).where(lightek_reservation_resources: {site_id: @site.id}).includes(:resource)
     @restream_chat_url = nil
     @audience_connections = {tiktok: 'lightek_test', ssn: false, restream: false}

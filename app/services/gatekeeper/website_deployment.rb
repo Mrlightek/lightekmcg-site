@@ -330,7 +330,7 @@ module Gatekeeper
 
     def validate_worker_receipt!(receipt, config)
       raise Invalid, "Isolated worker returned an incomplete staging receipt" unless
-        WebsiteReadiness.verified?(receipt, domain: @domain, owner_email: config["owner_email"]) &&
+        WebsiteReadiness.verified?(receipt, domain: @domain, owner_email: config["owner_email"], staging: true) &&
         receipt["source_sha"] == @staging.source_sha && receipt["adapter"] == "native_rails"
 
       root = "/opt/lightek-sites/#{@domain}"
@@ -375,7 +375,7 @@ module Gatekeeper
       raise Invalid, "Invalid deployment receipt path" unless path.parent == expected
       receipt = JSON.parse(path.read)
       raise Invalid, "Acceptance receipt is incomplete" unless receipt["url"] == "https://#{@domain}" &&
-        Gatekeeper::WebsiteReadiness.verified?(receipt, domain: @domain, owner_email: config["owner_email"])
+        Gatekeeper::WebsiteReadiness.verified?(receipt, domain: @domain, owner_email: config["owner_email"], staging: @staging.present?)
       receipt
     end
   end

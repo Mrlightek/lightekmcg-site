@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-[[ $EUID == 0 && $# == 8 ]] || {
-  echo 'Usage: advance-staging.sh TOOLS_SHA OLD_SHA NEW_SHA RELEASE_UUID REQUEST_ID ENVIRONMENT_ID ACTOR_ID PROVIDER_ID' >&2
+[[ $EUID == 0 && ( $# == 8 || $# == 9 ) ]] || {
+  echo 'Usage: advance-staging.sh TOOLS_SHA OLD_SHA NEW_SHA RELEASE_UUID REQUEST_ID ENVIRONMENT_ID ACTOR_ID PROVIDER_ID [FAILED_VERIFICATION_ID]' >&2
   exit 1
 }
 for sha in "$1" "$2" "$3"; do [[ $sha =~ ^[a-f0-9]{40}$ ]]; done
@@ -33,7 +33,7 @@ systemd-run --pipe --wait --collect \
 require "net/ssh"
 require "shellwords"
 
-tools_sha, previous_revision, revision, publication_key, request_id, environment_id, actor_id, provider_id =
+tools_sha, previous_revision, revision, publication_key, request_id, environment_id, actor_id, provider_id, failed_operation_id =
   ENV.fetch("STAGING_ADVANCE_ARGS").split
 actor = User.find(actor_id)
 environment = ReleaseAssurance::Environment.find(environment_id)
@@ -86,8 +86,9 @@ abort "The published candidate binding changed" unless
   candidate.state == "published" && candidate.source_sha == revision && candidate.profile == previous.profile
 
 if previous != candidate
+  failed_operation = GatekeeperOperation.find(failed_operation_id) if failed_operation_id
   ReleaseAssurance::Staging.new(environment, actor).advance!(candidate: candidate,
-    previous_revision: previous_revision, provider_resource_id: provider_id)
+    previous_revision: previous_revision, provider_resource_id: provider_id, failed_operation: failed_operation)
 end
 
 ARGV.replace([request_id, environment_id, actor_id, worker.id.to_s, revision])

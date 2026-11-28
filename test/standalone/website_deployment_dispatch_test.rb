@@ -102,6 +102,18 @@ class WebsiteDeploymentDispatchTest < Minitest::Test
     end
     refute Gatekeeper::WebsiteReadiness.verified?(receipt.merge('release' => 'stale'), domain: 'client.example.com', owner_email: 'client@example.com')
   end
+  def test_enrolled_owner_mfa_challenge_is_only_accepted_for_staging
+    receipt = pending_receipt.merge('owner_login_verified' => false)
+    receipt['health'] = receipt['health'].except('owner_authentication_verified', 'owner_onboarding_required').merge(
+      'owner_mfa_state' => 'challenge_required', 'owner_password_verified' => true)
+    options = {domain: 'client.example.com', owner_email: 'client@example.com'}
+    refute Gatekeeper::WebsiteReadiness.verified?(receipt, **options)
+    assert Gatekeeper::WebsiteReadiness.verified?(receipt, **options, staging: true)
+    refute Gatekeeper::WebsiteReadiness.verified?(receipt, **options.merge(owner_email: 'other@example.com'), staging: true)
+    receipt['health']['full_application_dashboard_verified'] = true
+    refute Gatekeeper::WebsiteReadiness.verified?(receipt, **options, staging: true)
+  end
+
   def test_receipt_cannot_be_read_outside_the_deployment_receipt_directory
     assert_raises(Gatekeeper::WebsiteDeployment::Invalid) { run_receipt(good_receipt, outside: true) }
   end

@@ -16,6 +16,8 @@ module LightekPayments
       key = DymondBank::StripeCredentials.secret_key.to_s
       raise Unavailable.new('Payouts are not configured yet. Contact your account administrator.', code: 'configuration_missing') if key.blank?
       {api_key: key}
+    rescue DymondBank::StripeCredentials::ConfigurationError
+      raise Unavailable.new('Payouts are not configured yet. Contact your account administrator.', code: 'configuration_missing'), cause: nil
     end
 
     def self.publishable_key(opts)

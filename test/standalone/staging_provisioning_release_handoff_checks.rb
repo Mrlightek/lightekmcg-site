@@ -269,6 +269,18 @@ class StagingProvisioningDashboardChecks
     successor_staging = ReleaseAssurance::Staging.new(environment, @operator)
     successor_staging.define_singleton_method(:staging_dns) { [dns, name] }
     expires_at = environment.expires_at
+    tester = ReleaseAssurance::Tester.create!(operator: @operator, name: "Synthetic tester", email: "tester@example.test",
+      platform: "linux", device_profile: "Disposable fixture", consented_at: Time.current)
+    assignment = environment.assignments.create!(tester: tester, scenario: "browser_staging",
+      invite_digest: "f" * 64, expires_at: expires_at, redeemed_at: Time.current)
+    assert_raises(ReleaseAssurance::Policy::Denied) do
+      successor_staging.advance!(candidate: successor, previous_revision: candidate.source_sha, provider_resource_id: "3210")
+    end
+    assignment.update!(revoked_at: Time.current)
+    assert_raises(ReleaseAssurance::Policy::Denied) do
+      successor_staging.advance!(candidate: successor, previous_revision: candidate.source_sha, provider_resource_id: "3210")
+    end
+    assignment.update!(account_revoked_at: Time.current)
     Resolv.stub(:getaddresses, [target.ip_address]) do
       assert_raises(ReleaseAssurance::Policy::Denied) do
         successor_staging.advance!(candidate: successor, previous_revision: candidate.source_sha, provider_resource_id: "999")
@@ -278,6 +290,7 @@ class StagingProvisioningDashboardChecks
       end
     end
     assert_nil candidate.active_staging_environment
+    assert assignment.reload.account_revoked_at?
     assert_equal successor, environment.reload.candidate
     assert_equal expires_at, environment.expires_at
     assert_equal "approved", environment.state
@@ -329,6 +342,8 @@ class StagingProvisioningDashboardChecks
     ENV["LIGHTEK_RELEASE_ASSURANCE_WORKER_NODE_ID"] = old_worker
     ENV["LIGHTEK_RELEASE_ASSURANCE_TEST_NETWORKS"] = old_networks
     ENV["LIGHTEK_RELEASE_ASSURANCE_RUNNER"] = old_runner
+    assignment&.destroy!
+    tester&.destroy!
     environment&.destroy!
     recovery&.destroy!
     verification&.destroy!

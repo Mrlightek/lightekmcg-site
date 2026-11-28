@@ -87,6 +87,12 @@ abort "The published candidate binding changed" unless
 
 if previous != candidate
   failed_operation = GatekeeperOperation.find(failed_operation_id) if failed_operation_id
+  # Revocation must reach the old revision before the target is rebound.
+  if environment.active?
+    environment.assignments.pending_access_cleanup.where.not(revoked_at: nil).find_each do |assignment|
+      ReleaseAssurance::RevokeAccountJob.perform_now(assignment.id)
+    end
+  end
   ReleaseAssurance::Staging.new(environment, actor).advance!(candidate: candidate,
     previous_revision: previous_revision, provider_resource_id: provider_id, failed_operation: failed_operation)
 end

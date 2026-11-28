@@ -1984,12 +1984,12 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_27_210000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.boolean "combinable", default: false, null: false
-    t.bigint "target_collection_id"
     t.bigint "target_product_id"
     t.datetime "starts_at"
     t.datetime "ends_at"
     t.integer "usage_limit"
     t.integer "buyer_limit"
+    t.bigint "target_collection_id"
     t.bigint "qualifying_product_id"
     t.bigint "qualifying_collection_id"
     t.integer "buy_quantity"
@@ -2030,10 +2030,10 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_27_210000) do
     t.datetime "revoked_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
-    t.index ["store_scope", "livemode"], name: "idx_commerce_gift_cards_scope_mode"
     t.index ["code_digest"], name: "index_lightek_commerce_gift_cards_on_code_digest", unique: true
     t.index ["purchase_order_id"], name: "index_lightek_commerce_gift_cards_on_purchase_order_id", unique: true
     t.index ["site_id"], name: "index_lightek_commerce_gift_cards_on_site_id"
+    t.index ["store_scope", "livemode"], name: "idx_commerce_gift_cards_scope_mode"
     t.check_constraint "available_cents >= 0 AND available_cents <= face_cents AND face_cents > 0", name: "commerce_gift_card_balance"
   end
 
@@ -2052,7 +2052,34 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_27_210000) do
     t.index ["gift_card_id"], name: "index_lightek_commerce_gift_redemptions_on_gift_card_id"
     t.index ["order_id"], name: "index_lightek_commerce_gift_redemptions_on_order_id", unique: true
     t.check_constraint "amount_cents > 0 AND cash_cents >= 0", name: "commerce_gift_redemption_amount"
-    t.check_constraint "state IN ('held', 'captured', 'released', 'refunded')", name: "commerce_gift_redemption_state"
+    t.check_constraint "state::text = ANY (ARRAY['held'::character varying, 'captured'::character varying, 'released'::character varying, 'refunded'::character varying]::text[])", name: "commerce_gift_redemption_state"
+  end
+
+  create_table "lightek_commerce_inventory_changes", force: :cascade do |t|
+    t.bigint "site_id", null: false
+    t.bigint "product_id", null: false
+    t.bigint "variant_id"
+    t.bigint "actor_id"
+    t.string "actor_name", null: false
+    t.string "product_name", null: false
+    t.string "variant_name"
+    t.string "batch_key", null: false
+    t.integer "before_quantity", null: false
+    t.integer "after_quantity", null: false
+    t.datetime "created_at", null: false
+    t.string "source", default: "csv_import", null: false
+    t.bigint "order_id"
+    t.string "reason"
+    t.string "stock_state", default: "available", null: false
+    t.bigint "supplier_order_id"
+    t.bigint "merchandise_return_id"
+    t.index ["site_id", "id"], name: "idx_commerce_inventory_changes_site_history"
+    t.check_constraint "(source::text = ANY (ARRAY['csv_import'::character varying, 'product_editor'::character varying, 'stock_state_adjustment'::character varying]::text[])) AND actor_id IS NOT NULL AND order_id IS NULL OR (source::text = ANY (ARRAY['checkout_reserved'::character varying, 'checkout_released'::character varying]::text[])) AND actor_id IS NULL AND order_id IS NOT NULL", name: "commerce_inventory_change_context"
+    t.check_constraint "before_quantity >= 0 AND after_quantity >= 0 AND before_quantity <> after_quantity", name: "commerce_inventory_change_counts"
+    t.check_constraint "merchandise_return_id IS NULL OR source::text = 'stock_state_adjustment'::text AND (stock_state::text = ANY (ARRAY['available'::character varying, 'damaged'::character varying]::text[])) AND supplier_order_id IS NULL", name: "commerce_inventory_change_return"
+    t.check_constraint "reason IS NULL OR (source::text = ANY (ARRAY['csv_import'::character varying, 'product_editor'::character varying]::text[])) AND (reason::text = ANY (ARRAY['count'::character varying, 'received'::character varying, 'returned'::character varying, 'damaged'::character varying, 'lost'::character varying, 'correction'::character varying]::text[]))", name: "commerce_inventory_change_reason"
+    t.check_constraint "stock_state::text = 'available'::text OR source::text = 'stock_state_adjustment'::text AND (stock_state::text = ANY (ARRAY['incoming'::character varying, 'unavailable'::character varying, 'damaged'::character varying]::text[]))", name: "commerce_inventory_change_stock_state"
+    t.check_constraint "supplier_order_id IS NULL OR source::text = 'stock_state_adjustment'::text AND (stock_state::text = ANY (ARRAY['available'::character varying, 'incoming'::character varying]::text[]))", name: "commerce_inventory_change_supplier"
   end
 
   create_table "lightek_commerce_merchandise_returns", force: :cascade do |t|
@@ -2077,15 +2104,15 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_27_210000) do
     t.datetime "exchange_shipped_at"
     t.bigint "replacement_product_id"
     t.bigint "return_shipping_quote_id"
-    t.index ["replacement_product_id"], name: "idx_commerce_exchange_product"
     t.index ["order_id", "request_key"], name: "idx_commerce_merchandise_return_request", unique: true
     t.index ["order_item_id", "status"], name: "idx_commerce_merchandise_return_item"
+    t.index ["replacement_product_id"], name: "idx_commerce_exchange_product"
     t.index ["return_shipping_quote_id"], name: "idx_return_shipping_quote", unique: true
     t.check_constraint "exchange_status IS NULL OR refund_fee_cents = 0 AND replacement_name IS NOT NULL AND (exchange_status::text = 'reserved'::text AND (status::text = ANY (ARRAY['approved'::character varying, 'received'::character varying]::text[])) AND exchange_shipped_at IS NULL AND exchange_shipping_reference IS NULL OR exchange_status::text = 'canceled'::text AND (status::text = ANY (ARRAY['approved'::character varying, 'received'::character varying, 'canceled'::character varying]::text[])) AND exchange_shipped_at IS NULL AND exchange_shipping_reference IS NULL OR exchange_status::text = 'shipped'::text AND status::text = 'received'::text AND exchange_shipped_at IS NOT NULL AND exchange_shipping_reference IS NOT NULL)", name: "commerce_merchandise_exchange_state"
-    t.check_constraint "suggested_refund_fee_cents >= 0", name: "commerce_merchandise_suggested_fee"
-    t.check_constraint "refund_fee_cents >= 0 AND (refund_fee_cents = 0 OR (status::text = ANY (ARRAY['approved'::character varying, 'received'::character varying, 'canceled'::character varying]::text[])))", name: "commerce_merchandise_return_fee"
     t.check_constraint "quantity > 0 AND (status::text = ANY (ARRAY['requested'::character varying, 'approved'::character varying, 'rejected'::character varying, 'received'::character varying, 'canceled'::character varying]::text[]))", name: "commerce_merchandise_return_valid"
+    t.check_constraint "refund_fee_cents >= 0 AND (refund_fee_cents = 0 OR (status::text = ANY (ARRAY['approved'::character varying, 'received'::character varying, 'canceled'::character varying]::text[])))", name: "commerce_merchandise_return_fee"
     t.check_constraint "status::text = 'received'::text AND disposition IS NOT NULL AND (disposition::text = ANY (ARRAY['available'::character varying, 'damaged'::character varying, 'discarded'::character varying]::text[])) AND received_at IS NOT NULL OR status::text <> 'received'::text AND disposition IS NULL AND received_at IS NULL", name: "commerce_merchandise_return_receipt"
+    t.check_constraint "suggested_refund_fee_cents >= 0", name: "commerce_merchandise_suggested_fee"
   end
 
   create_table "lightek_commerce_network_accounts", force: :cascade do |t|
@@ -2116,33 +2143,6 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_27_210000) do
     t.index ["peer_id"], name: "index_lightek_commerce_network_sales_on_peer_id"
     t.index ["public_key"], name: "index_lightek_commerce_network_sales_on_public_key", unique: true
     t.index ["source_shipping_quote_id"], name: "idx_network_shipping_source", unique: true
-  end
-
-  create_table "lightek_commerce_inventory_changes", force: :cascade do |t|
-    t.bigint "site_id", null: false
-    t.bigint "product_id", null: false
-    t.bigint "variant_id"
-    t.bigint "actor_id"
-    t.string "actor_name", null: false
-    t.string "product_name", null: false
-    t.string "variant_name"
-    t.string "batch_key", null: false
-    t.integer "before_quantity", null: false
-    t.integer "after_quantity", null: false
-    t.datetime "created_at", null: false
-    t.string "source", default: "csv_import", null: false
-    t.bigint "order_id"
-    t.string "reason"
-    t.string "stock_state", default: "available", null: false
-    t.bigint "supplier_order_id"
-    t.bigint "merchandise_return_id"
-    t.index ["site_id", "id"], name: "idx_commerce_inventory_changes_site_history"
-    t.check_constraint "before_quantity >= 0 AND after_quantity >= 0 AND before_quantity <> after_quantity", name: "commerce_inventory_change_counts"
-    t.check_constraint "(source::text = ANY (ARRAY['csv_import'::character varying, 'product_editor'::character varying, 'stock_state_adjustment'::character varying]::text[])) AND actor_id IS NOT NULL AND order_id IS NULL OR (source::text = ANY (ARRAY['checkout_reserved'::character varying, 'checkout_released'::character varying]::text[])) AND actor_id IS NULL AND order_id IS NOT NULL", name: "commerce_inventory_change_context"
-    t.check_constraint "reason IS NULL OR (source::text = ANY (ARRAY['csv_import'::character varying, 'product_editor'::character varying]::text[])) AND (reason::text = ANY (ARRAY['count'::character varying, 'received'::character varying, 'returned'::character varying, 'damaged'::character varying, 'lost'::character varying, 'correction'::character varying]::text[]))", name: "commerce_inventory_change_reason"
-    t.check_constraint "stock_state::text = 'available'::text OR source::text = 'stock_state_adjustment'::text AND (stock_state::text = ANY (ARRAY['incoming'::character varying, 'unavailable'::character varying, 'damaged'::character varying]::text[]))", name: "commerce_inventory_change_stock_state"
-    t.check_constraint "supplier_order_id IS NULL OR source::text = 'stock_state_adjustment'::text AND (stock_state::text = ANY (ARRAY['available'::character varying, 'incoming'::character varying]::text[]))", name: "commerce_inventory_change_supplier"
-    t.check_constraint "merchandise_return_id IS NULL OR source::text = 'stock_state_adjustment'::text AND (stock_state::text = ANY (ARRAY['available'::character varying, 'damaged'::character varying]::text[])) AND supplier_order_id IS NULL", name: "commerce_inventory_change_return"
   end
 
   create_table "lightek_commerce_order_items", force: :cascade do |t|
@@ -2220,8 +2220,6 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_27_210000) do
     t.string "gift_recipient_email"
     t.datetime "gift_deliver_at"
     t.datetime "gift_delivered_at"
-    t.index ["site_id", "storefront_buyer_id"], name: "idx_commerce_orders_store_buyer"
-    t.index ["site_id", "storefront_buyer_id"], name: "idx_commerce_orders_storefront_buyer"
     t.index ["agency_demo_id"], name: "index_lightek_commerce_orders_on_agency_demo_id"
     t.index ["customer_email", "client_checkout_key"], name: "idx_commerce_client_checkout_key", unique: true, where: "(client_checkout_key IS NOT NULL)"
     t.index ["gatekeeper_application_launch_id"], name: "idx_on_gatekeeper_application_launch_id_aa7421ca02"
@@ -2234,10 +2232,12 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_27_210000) do
     t.index ["shipping_quote_id"], name: "index_lightek_commerce_orders_on_shipping_quote_id"
     t.index ["site_id", "deleted_at"], name: "idx_commerce_visible_orders"
     t.index ["site_id", "payment_reference"], name: "idx_commerce_payment_reference", unique: true, where: "(payment_reference IS NOT NULL)"
+    t.index ["site_id", "storefront_buyer_id"], name: "idx_commerce_orders_store_buyer"
+    t.index ["site_id", "storefront_buyer_id"], name: "idx_commerce_orders_storefront_buyer"
     t.index ["site_id"], name: "index_lightek_commerce_orders_on_site_id"
     t.check_constraint "refunded_cents >= 0 AND refunded_cents <= total_cents", name: "commerce_refunded_amount_valid"
-    t.check_constraint "subtotal_cents >= 0 AND shipping_cents >= 0 AND tax_cents >= 0 AND total_cents >= 0", name: "commerce_order_amounts_valid"
     t.check_constraint "shipping_discount_cents >= 0", name: "commerce_shipping_discount_nonnegative"
+    t.check_constraint "subtotal_cents >= 0 AND shipping_cents >= 0 AND tax_cents >= 0 AND total_cents >= 0", name: "commerce_order_amounts_valid"
   end
 
   create_table "lightek_commerce_product_variants", force: :cascade do |t|
@@ -2296,9 +2296,9 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_27_210000) do
     t.index ["source_hosting_package_id"], name: "index_lightek_commerce_products_on_source_hosting_package_id"
     t.index ["subscription_plan_id"], name: "index_lightek_commerce_products_on_subscription_plan_id"
     t.check_constraint "compare_at_cents IS NULL OR compare_at_cents >= 0", name: "commerce_compare_price_valid"
+    t.check_constraint "incoming_quantity >= 0 AND unavailable_quantity >= 0 AND damaged_quantity >= 0", name: "commerce_stock_states_nonnegative"
     t.check_constraint "inventory_quantity >= 0", name: "commerce_inventory_nonnegative"
     t.check_constraint "price_cents >= 0", name: "commerce_price_nonnegative"
-    t.check_constraint "incoming_quantity >= 0 AND unavailable_quantity >= 0 AND damaged_quantity >= 0", name: "commerce_stock_states_nonnegative"
     t.check_constraint "supplier_incoming_quantity >= 0 AND supplier_incoming_quantity <= incoming_quantity", name: "commerce_supplier_incoming_valid"
   end
 
@@ -2312,8 +2312,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_27_210000) do
     t.datetime "updated_at", null: false
     t.integer "gift_restore_cents", default: 0, null: false
     t.bigint "merchandise_return_id"
-    t.index ["merchandise_return_id"], name: "idx_commerce_refund_return", unique: true
     t.index ["idempotency_key"], name: "index_lightek_commerce_refunds_on_idempotency_key", unique: true
+    t.index ["merchandise_return_id"], name: "idx_commerce_refund_return", unique: true
     t.index ["order_id"], name: "index_lightek_commerce_refunds_on_order_id"
     t.index ["processor_ref"], name: "index_lightek_commerce_refunds_on_processor_ref", unique: true
     t.check_constraint "amount_cents > 0", name: "commerce_refund_positive"
@@ -4968,8 +4968,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_27_210000) do
     t.datetime "updated_at", null: false
     t.string "provider", default: "fedex", null: false
     t.bigint "merchandise_return_id"
-    t.index ["merchandise_return_id"], name: "idx_shipping_quotes_return"
     t.index ["broker_reference"], name: "index_lightek_shipping_quotes_on_broker_reference"
+    t.index ["merchandise_return_id"], name: "idx_shipping_quotes_return"
     t.index ["public_key"], name: "index_lightek_shipping_quotes_on_public_key", unique: true
     t.index ["purchase_order_id"], name: "index_lightek_shipping_quotes_on_purchase_order_id", unique: true
     t.index ["site_id"], name: "index_lightek_shipping_quotes_on_site_id"
@@ -8006,17 +8006,19 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_27_210000) do
   add_foreign_key "lightek_commerce_customer_segments", "dymond_site_sites", column: "site_id"
   add_foreign_key "lightek_commerce_discount_uses", "lightek_commerce_discounts", column: "discount_id"
   add_foreign_key "lightek_commerce_discount_uses", "lightek_commerce_orders", column: "order_id"
-  add_foreign_key "lightek_commerce_discounts", "lightek_commerce_customer_segments", column: "customer_segment_id"
-  add_foreign_key "lightek_commerce_discounts", "lightek_commerce_collections", column: "qualifying_collection_id"
-  add_foreign_key "lightek_commerce_discounts", "lightek_commerce_products", column: "qualifying_product_id"
-  add_foreign_key "lightek_commerce_discounts", "lightek_commerce_collections", column: "target_collection_id"
-  add_foreign_key "lightek_commerce_discounts", "lightek_commerce_products", column: "target_product_id"
   add_foreign_key "lightek_commerce_discounts", "dymond_site_sites", column: "site_id"
+  add_foreign_key "lightek_commerce_discounts", "lightek_commerce_collections", column: "qualifying_collection_id"
+  add_foreign_key "lightek_commerce_discounts", "lightek_commerce_collections", column: "target_collection_id"
+  add_foreign_key "lightek_commerce_discounts", "lightek_commerce_customer_segments", column: "customer_segment_id"
+  add_foreign_key "lightek_commerce_discounts", "lightek_commerce_products", column: "qualifying_product_id"
+  add_foreign_key "lightek_commerce_discounts", "lightek_commerce_products", column: "target_product_id"
   add_foreign_key "lightek_commerce_dispute_cases", "lightek_commerce_orders", column: "order_id"
   add_foreign_key "lightek_commerce_gift_cards", "dymond_site_sites", column: "site_id"
   add_foreign_key "lightek_commerce_gift_cards", "lightek_commerce_orders", column: "purchase_order_id"
   add_foreign_key "lightek_commerce_gift_redemptions", "lightek_commerce_gift_cards", column: "gift_card_id"
   add_foreign_key "lightek_commerce_gift_redemptions", "lightek_commerce_orders", column: "order_id"
+  add_foreign_key "lightek_commerce_merchandise_returns", "lightek_commerce_products", column: "replacement_product_id"
+  add_foreign_key "lightek_commerce_merchandise_returns", "lightek_shipping_quotes", column: "return_shipping_quote_id"
   add_foreign_key "lightek_commerce_network_accounts", "dymond_site_sites", column: "site_id"
   add_foreign_key "lightek_commerce_network_accounts", "lightek_reservation_peers", column: "peer_id"
   add_foreign_key "lightek_commerce_network_accounts", "users"
@@ -8033,10 +8035,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_27_210000) do
   add_foreign_key "lightek_commerce_orders", "users", column: "hosting_owner_id"
   add_foreign_key "lightek_commerce_product_variants", "lightek_commerce_products", column: "product_id"
   add_foreign_key "lightek_commerce_products", "dymond_site_sites", column: "site_id"
-  add_foreign_key "lightek_commerce_supplier_order_lines", "lightek_commerce_supplier_orders", column: "supplier_order_id"
   add_foreign_key "lightek_commerce_products", "hosting_packages", column: "source_hosting_package_id"
-  add_foreign_key "lightek_commerce_merchandise_returns", "lightek_commerce_products", column: "replacement_product_id"
-  add_foreign_key "lightek_commerce_merchandise_returns", "lightek_shipping_quotes", column: "return_shipping_quote_id"
   add_foreign_key "lightek_commerce_refunds", "lightek_commerce_merchandise_returns", column: "merchandise_return_id"
   add_foreign_key "lightek_commerce_refunds", "lightek_commerce_orders", column: "order_id"
   add_foreign_key "lightek_commerce_return_labels", "lightek_commerce_merchandise_returns", column: "merchandise_return_id"
@@ -8044,6 +8043,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_27_210000) do
   add_foreign_key "lightek_commerce_revenue_allocations", "users", column: "beneficiary_id"
   add_foreign_key "lightek_commerce_subscriptions", "dymond_bank_subscriptions", column: "bank_subscription_id"
   add_foreign_key "lightek_commerce_subscriptions", "lightek_commerce_orders", column: "order_id"
+  add_foreign_key "lightek_commerce_supplier_order_lines", "lightek_commerce_supplier_orders", column: "supplier_order_id"
   add_foreign_key "lightek_communications_service_events", "lightek_commerce_billing_invoices", column: "billing_invoice_id"
   add_foreign_key "lightek_communications_service_events", "lightek_communications_services", column: "service_id"
   add_foreign_key "lightek_communications_service_events", "users", column: "operator_id"

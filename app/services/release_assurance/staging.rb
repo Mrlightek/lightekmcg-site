@@ -34,6 +34,59 @@ module ReleaseAssurance
       Gatekeeper::Compute::StagingRequests.prepare!(actor: actor, hostname: hostname, budget_cents: budget_cents, hours: hours)
     end
 
+    def advance!(candidate:, previous_revision:, provider_resource_id:)
+      Policy.runner!
+      Policy.authorize!(@actor, candidate)
+      raise Policy::Denied, "Publish the successor revision first" unless candidate.state == "published"
+      raise Policy::Denied, "Choose a different candidate" if candidate.id == @candidate.id
+
+      @candidate.with_lock do
+        advance_to!(candidate, previous_revision, provider_resource_id)
+      end
+    end
+
+    private def advance_to!(candidate, previous_revision, provider_resource_id)
+      candidate.with_lock do
+        @environment.with_lock do
+          previous = @environment.candidate
+          Policy.authorize!(@actor, previous)
+          unless previous.id == @candidate.id && previous.source_sha == previous_revision &&
+              candidate.state == "published" &&
+              previous.profile == candidate.profile && candidate.environments.empty? &&
+              @environment.active? && !@environment.assignments.exists? &&
+              !previous.workflows.where(environment: @environment, finished_at: nil).exists?
+            raise Policy::Denied, "Advance requires an active staging target with no tester assignments or running acceptance jobs"
+          end
+
+          @request.with_lock do
+            unless @request.approval_status == "approved" && @environment.approval_digest == binding
+              raise Policy::Denied, "The existing approval or request binding changed"
+            end
+            node = verified_allocation!(provider_resource_id)
+            operation = @environment.deployment_operation
+            unless operation && operation.status == "succeeded" && operation.result.to_h["source_sha"] == previous_revision &&
+                latest_install?(operation, node)
+              raise Policy::Denied, "The latest staging install does not match the previous revision"
+            end
+            worker = remote_worker || raise(Policy::Denied, "A dedicated worker is required")
+            worker.verify_node!
+            verify_retry_dns!(node, expected_node_id: node.id)
+
+            metadata = Gatekeeper::Compute::StagingRequests.audit_metadata(@request, @actor,
+              "advanced from candidate #{previous.id} to #{candidate.id} on the existing allocation")
+            @request.update!(metadata: metadata.merge("staging_successor" => {
+              "environment_id" => @environment.id, "candidate_id" => candidate.id,
+              "operation_id" => operation.id, "previous_revision" => previous_revision,
+              "provider_resource_id" => provider_resource_id.to_s
+            }))
+            @environment.assign_attributes(candidate: candidate, state: "approved", deployment_operation: nil, failure: nil)
+            @environment.approval_digest = binding(candidate)
+            @environment.save!
+          end
+        end
+      end
+    end
+
     def initialize(environment, actor)
       @environment, @actor = environment, actor
       @candidate = environment.candidate
@@ -143,6 +196,8 @@ module ReleaseAssurance
 
           if retry_operation
             claim_existing_node!(retry_operation, provider_resource_id)
+          elsif (successor = @request.metadata.to_h["staging_successor"])
+            claim_successor_node!(successor)
           elsif !@request.executable?
             raise Policy::Denied, "Staging provisioning request is not executable"
           end
@@ -182,6 +237,7 @@ module ReleaseAssurance
     def queue_retirement!
       Policy.authorize!(@actor, @candidate)
       @environment.with_lock do
+        raise Policy::Denied, "Staging moved to another candidate" unless @environment.candidate_id == @candidate.id
         raise Policy::Denied, "Deployment is in progress" if @environment.state == "deploying"
         return if @environment.state == "retired"
 
@@ -195,6 +251,7 @@ module ReleaseAssurance
       Policy.runner!
       Policy.hostname!(@hostname)
       @environment.with_lock do
+        raise Policy::Denied, "Staging moved to another candidate" unless @environment.candidate_id == @candidate.id
         return if @environment.state == "retired"
         raise Policy::Denied, "Deployment is in progress" if @environment.state == "deploying"
         @request.reload
@@ -230,6 +287,32 @@ module ReleaseAssurance
     private
 
     def claim_existing_node!(operation, provider_resource_id)
+      node = verified_allocation!(provider_resource_id)
+      unless operation.status == "failed" && latest_install?(operation, node) &&
+          @environment.deployment_operation_id.nil? && remote_worker
+        raise Policy::Denied, "Retry requires the latest failed install on the same approved staging node"
+      end
+      @retry_node_id = node.id
+    end
+
+    def claim_successor_node!(successor)
+      node = verified_allocation!(successor.fetch("provider_resource_id"))
+      operation = GatekeeperOperation.find(successor.fetch("operation_id"))
+      unless successor["environment_id"] == @environment.id && successor["candidate_id"] == @candidate.id &&
+          operation.status == "succeeded" && operation.result.to_h["source_sha"] == successor["previous_revision"] &&
+          latest_install?(operation, node) && remote_worker
+        raise Policy::Denied, "The approved staging successor binding changed"
+      end
+      @retry_node_id = node.id
+    end
+
+    def latest_install?(operation, node)
+      operation.gatekeeper_node_id == node.id && operation.capability == "deploy_website" &&
+        operation.requested_by == @actor.email_address && operation.parameters.to_h["domain"] == @hostname &&
+        GatekeeperOperation.where(gatekeeper_node: node, capability: "deploy_website").order(id: :desc).first&.id == operation.id
+    end
+
+    def verified_allocation!(provider_resource_id)
       node = @request.gatekeeper_node
       allocation = @request.gatekeeper_operation
       unless node && allocation && @request.execution_status == "succeeded" && @request.destroyed_at.nil? &&
@@ -239,24 +322,19 @@ module ReleaseAssurance
           @request.metadata.to_h["provider_resource_id"].to_s == node.provider_resource_id.to_s &&
           node.provider_resource_id.to_s == provider_resource_id.to_s && node.provider_resource_id.present? &&
           node.owner == @request.owner && node.compute_provider_id == @request.compute_provider_id &&
-          node.name == @request.node_label && !node.local? && node.status == "healthy" &&
-          operation.gatekeeper_node_id == node.id && operation.capability == "deploy_website" &&
-          operation.status == "failed" && operation.requested_by == @actor.email_address &&
-          operation.parameters.to_h["domain"] == @hostname && @environment.deployment_operation_id.nil? &&
-          GatekeeperOperation.where(gatekeeper_node: node, capability: "deploy_website").order(id: :desc).first&.id == operation.id &&
-          remote_worker
-        raise Policy::Denied, "Retry requires the latest failed install on the same approved staging node"
+          node.name == @request.node_label && !node.local? && node.status == "healthy"
+        raise Policy::Denied, "The existing staging allocation could not be verified"
       end
-      @retry_node_id = node.id
+      node
     end
 
-    def verify_retry_dns!(node)
+    def verify_retry_dns!(node, expected_node_id: @retry_node_id)
       receipt = @request.reload.metadata.to_h["staging_dns_record"]
       dns, name = staging_dns
       matches = dns.records.select { |record| record["name"].to_s.downcase == name }
       record = matches.first
       address = node.ip_address.to_s
-      unless node.id == @retry_node_id && receipt && matches.one? && record["type"].to_s.upcase == "A" &&
+      unless node.id == expected_node_id && receipt && matches.one? && record["type"].to_s.upcase == "A" &&
           receipt["zone"] == dns_target!.first && receipt["name"] == name && receipt["ipv4"] == address &&
           receipt["record_id"].present? && receipt["record_id"].to_s == (record["recordId"].presence || record["id"]).to_s &&
           record["data"].to_s == address && Resolv.getaddresses(@hostname).uniq == [address]
@@ -291,10 +369,10 @@ module ReleaseAssurance
       raise Policy::Denied, "Staging approval expired" unless @environment.expires_at.future?
     end
 
-    def binding
+    def binding(candidate = @candidate)
       @request.reload
       config = validate_request!
-      values = [@candidate.source_sha, @hostname, @environment.budget_cents,
+      values = [candidate.source_sha, @hostname, @environment.budget_cents,
         @environment.expires_at.to_i, @request.id, @request.owner_id, @request.compute_provider_id,
         @request.selected_region, @request.selected_plan, @request.selected_image, @request.approved_at&.to_i,
         @request.metadata.fetch("staging_provisioning").slice("zone", "vault"), config.except("node_id")]
@@ -303,6 +381,8 @@ module ReleaseAssurance
         raise Policy::Denied, "Isolated worker is bound to a different environment" unless worker["environment_id"] == @environment.id
         values << worker
       end
+      successor = @request.metadata.to_h["staging_successor"]
+      values << successor.values_at("environment_id", "candidate_id", "operation_id", "previous_revision", "provider_resource_id") if successor
       Digest::SHA256.hexdigest(JSON.generate(values))
     end
 

@@ -259,11 +259,46 @@ class StagingProvisioningDashboardChecks
     assert_equal "Fixture existing-node install failed", environment.reload.failure
     assert_equal target, request.reload.gatekeeper_node
     assert_equal allocation, request.gatekeeper_operation
+
+    completed = GatekeeperOperation.create!(gatekeeper_node: target, capability: "deploy_website",
+      status: "succeeded", requested_by: @operator.email_address, parameters: { "domain" => HOSTNAME },
+      result: { "source_sha" => candidate.source_sha })
+    environment.update!(state: "ready", deployment_operation: completed)
+    successor = ReleaseAssurance::Candidate.create!(name: "Successor", profile: "msp", state: "published",
+      operator: @operator, source_sha: "d" * 40, publication_key: SecureRandom.uuid)
+    successor_staging = ReleaseAssurance::Staging.new(environment, @operator)
+    successor_staging.define_singleton_method(:staging_dns) { [dns, name] }
+    expires_at = environment.expires_at
+    Resolv.stub(:getaddresses, [target.ip_address]) do
+      assert_raises(ReleaseAssurance::Policy::Denied) do
+        successor_staging.advance!(candidate: successor, previous_revision: candidate.source_sha, provider_resource_id: "999")
+      end
+      forbid_execution do
+        successor_staging.advance!(candidate: successor, previous_revision: candidate.source_sha, provider_resource_id: "3210")
+      end
+    end
+    assert_nil candidate.active_staging_environment
+    assert_equal successor, environment.reload.candidate
+    assert_equal expires_at, environment.expires_at
+    assert_equal "approved", environment.state
+    next_staging = ReleaseAssurance::Staging.new(environment, @operator)
+    next_staging.define_singleton_method(:staging_dns) { [dns, name] }
+    Resolv.stub(:getaddresses, [target.ip_address]) do
+      Gatekeeper::Compute::LinodeCatalogService.stub(:call, CATALOG) do
+        Gatekeeper::WebsiteDeployment.stub(:provision_and_run!, deploy) do
+          next_staging.stub(:remote_worker, worker) { forbid_execution { next_staging.deploy! } }
+        end
+      end
+    end
+    assert_equal "Fixture existing-node install failed", environment.reload.failure
+    assert_equal target, request.reload.gatekeeper_node
   ensure
     ENV["LIGHTEK_RELEASE_ASSURANCE_WORKER_NODE_ID"] = old_worker
     ENV["LIGHTEK_RELEASE_ASSURANCE_TEST_NETWORKS"] = old_networks
     ENV["LIGHTEK_RELEASE_ASSURANCE_RUNNER"] = old_runner
     environment&.destroy!
+    completed&.destroy!
+    successor&.destroy!
     failed&.destroy!
     allocation&.destroy!
     target&.destroy!

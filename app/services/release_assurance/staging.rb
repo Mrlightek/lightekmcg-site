@@ -34,26 +34,32 @@ module ReleaseAssurance
       Gatekeeper::Compute::StagingRequests.prepare!(actor: actor, hostname: hostname, budget_cents: budget_cents, hours: hours)
     end
 
-    def advance!(candidate:, previous_revision:, provider_resource_id:)
+    def advance!(candidate:, previous_revision:, provider_resource_id:, failed_operation: nil)
       Policy.runner!
       Policy.authorize!(@actor, candidate)
       raise Policy::Denied, "Publish the successor revision first" unless candidate.state == "published"
       raise Policy::Denied, "Choose a different candidate" if candidate.id == @candidate.id
 
       @candidate.with_lock do
-        advance_to!(candidate, previous_revision, provider_resource_id)
+        advance_to!(candidate, previous_revision, provider_resource_id, failed_operation)
       end
     end
 
-    private def advance_to!(candidate, previous_revision, provider_resource_id)
+    private def advance_to!(candidate, previous_revision, provider_resource_id, failed_operation)
       candidate.with_lock do
         @environment.with_lock do
           previous = @environment.candidate
           Policy.authorize!(@actor, previous)
+          eligible = if failed_operation
+            @environment.state == "failed" && @environment.expires_at.future? &&
+              @environment.failure.to_s.end_with?("; worker step: verification; operation #{failed_operation.id}")
+          else
+            @environment.active?
+          end
           unless previous.id == @candidate.id && previous.source_sha == previous_revision &&
               candidate.state == "published" &&
               previous.profile == candidate.profile && candidate.environments.empty? &&
-              @environment.active? && !@environment.assignments.exists? &&
+              eligible && !@environment.assignments.exists? &&
               !previous.workflows.where(environment: @environment, finished_at: nil).exists?
             raise Policy::Denied, "Advance requires an active staging target with no tester assignments or running acceptance jobs"
           end
@@ -63,9 +69,8 @@ module ReleaseAssurance
               raise Policy::Denied, "The existing approval or request binding changed"
             end
             node = verified_allocation!(provider_resource_id)
-            operation = @environment.deployment_operation
-            unless operation && operation.status == "succeeded" && operation.result.to_h["source_sha"] == previous_revision &&
-                latest_install?(operation, node)
+            operation = failed_operation || @environment.deployment_operation
+            unless successor_install?(operation, node, previous_revision, failed_verification: failed_operation.present?)
               raise Policy::Denied, "The latest staging install does not match the previous revision"
             end
             worker = remote_worker || raise(Policy::Denied, "A dedicated worker is required")
@@ -77,7 +82,7 @@ module ReleaseAssurance
             @request.update!(metadata: metadata.merge("staging_successor" => {
               "environment_id" => @environment.id, "candidate_id" => candidate.id,
               "operation_id" => operation.id, "previous_revision" => previous_revision,
-              "provider_resource_id" => provider_resource_id.to_s
+              "provider_resource_id" => provider_resource_id.to_s, "failed_verification" => failed_operation.present?
             }))
             @environment.assign_attributes(candidate: candidate, state: "approved", deployment_operation: nil, failure: nil)
             @environment.approval_digest = binding(candidate)
@@ -299,11 +304,20 @@ module ReleaseAssurance
       node = verified_allocation!(successor.fetch("provider_resource_id"))
       operation = GatekeeperOperation.find(successor.fetch("operation_id"))
       unless successor["environment_id"] == @environment.id && successor["candidate_id"] == @candidate.id &&
-          operation.status == "succeeded" && operation.result.to_h["source_sha"] == successor["previous_revision"] &&
-          latest_install?(operation, node) && remote_worker
+          successor_install?(operation, node, successor["previous_revision"], failed_verification: successor["failed_verification"] == true) && remote_worker
         raise Policy::Denied, "The approved staging successor binding changed"
       end
       @retry_node_id = node.id
+    end
+
+    def successor_install?(operation, node, revision, failed_verification:)
+      return false unless operation && latest_install?(operation, node)
+      if failed_verification
+        operation.status == "failed" && operation.error_class == "ReleaseAssurance::WorkerHandoff::Failure" &&
+          operation.error_message.to_s.include?("at remote_installer (ReleaseAssurance::WorkerHandoff::Failure); worker step: verification;")
+      else
+        operation.status == "succeeded" && operation.result.to_h["source_sha"] == revision
+      end
     end
 
     def latest_install?(operation, node)
@@ -383,6 +397,7 @@ module ReleaseAssurance
       end
       successor = @request.metadata.to_h["staging_successor"]
       values << successor.values_at("environment_id", "candidate_id", "operation_id", "previous_revision", "provider_resource_id") if successor
+      values << true if successor&.fetch("failed_verification", false) == true
       Digest::SHA256.hexdigest(JSON.generate(values))
     end
 

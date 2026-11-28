@@ -118,7 +118,8 @@ ActiveRecord::Schema.define do
   create_table(:gatekeeper_operations) do |t|
     t.integer :gatekeeper_node_id
     t.integer :gatekeeper_project_id
-    %i[capability requested_by status].each { |field| t.string field }
+    %i[capability requested_by status error_class].each { |field| t.string field }
+    t.text :error_message
     t.json :parameters
     t.json :result
   end

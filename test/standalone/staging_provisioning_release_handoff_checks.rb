@@ -292,11 +292,46 @@ class StagingProvisioningDashboardChecks
     end
     assert_equal "Fixture existing-node install failed", environment.reload.failure
     assert_equal target, request.reload.gatekeeper_node
+
+    verification = GatekeeperOperation.create!(gatekeeper_node: target, capability: "deploy_website",
+      status: "failed", requested_by: @operator.email_address, parameters: { "domain" => HOSTNAME },
+      error_class: "ReleaseAssurance::WorkerHandoff::Failure",
+      error_message: "Website deployment failed at remote_installer (ReleaseAssurance::WorkerHandoff::Failure); worker step: verification; inspect the deployment terminal and retry the same node")
+    environment.update!(failure: "Website deployment failed; worker step: verification; operation #{verification.id}")
+    recovery = ReleaseAssurance::Candidate.create!(name: "Recovery", profile: "msp", state: "published",
+      operator: @operator, source_sha: "e" * 40, publication_key: SecureRandom.uuid)
+    Resolv.stub(:getaddresses, [target.ip_address]) do
+      assert_raises(ReleaseAssurance::Policy::Denied) do
+        next_staging.advance!(candidate: recovery, previous_revision: successor.source_sha,
+          provider_resource_id: "3210", failed_operation: failed)
+      end
+      forbid_execution do
+        next_staging.advance!(candidate: recovery, previous_revision: successor.source_sha,
+          provider_resource_id: "3210", failed_operation: verification)
+      end
+    end
+    assert_equal recovery, environment.reload.candidate
+    assert_equal expires_at, environment.expires_at
+    assert_equal "approved", environment.state
+    assert_equal true, request.reload.metadata.fetch("staging_successor").fetch("failed_verification")
+    recovery_staging = ReleaseAssurance::Staging.new(environment, @operator)
+    recovery_staging.define_singleton_method(:staging_dns) { [dns, name] }
+    Resolv.stub(:getaddresses, [target.ip_address]) do
+      Gatekeeper::Compute::LinodeCatalogService.stub(:call, CATALOG) do
+        Gatekeeper::WebsiteDeployment.stub(:provision_and_run!, deploy) do
+          recovery_staging.stub(:remote_worker, worker) { forbid_execution { recovery_staging.deploy! } }
+        end
+      end
+    end
+    assert_equal "Fixture existing-node install failed", environment.reload.failure
+    assert_equal target, request.reload.gatekeeper_node
   ensure
     ENV["LIGHTEK_RELEASE_ASSURANCE_WORKER_NODE_ID"] = old_worker
     ENV["LIGHTEK_RELEASE_ASSURANCE_TEST_NETWORKS"] = old_networks
     ENV["LIGHTEK_RELEASE_ASSURANCE_RUNNER"] = old_runner
     environment&.destroy!
+    recovery&.destroy!
+    verification&.destroy!
     completed&.destroy!
     successor&.destroy!
     failed&.destroy!

@@ -18,7 +18,7 @@ CreateReleaseAssurance.new.migrate(:up)
 require_relative "../../db/migrate/20261125143000_create_release_assurance_workflows"
 CreateReleaseAssuranceWorkflows.new.migrate(:up)
 
-%w[source policy readiness staging].each { |name| require_relative "../../app/services/release_assurance/#{name}" }
+%w[source policy readiness staging worker_handoff].each { |name| require_relative "../../app/services/release_assurance/#{name}" }
 %w[candidate environment tester assignment run defect workflow].each { |name| require_relative "../../app/models/release_assurance/#{name}" }
 %w[assembly_job deployment_job].each { |name| require_relative "../../app/jobs/release_assurance/#{name}" }
 require_relative "../../app/controllers/dashboard/release_assurance_controller"
@@ -164,6 +164,57 @@ class StagingProvisioningDashboardChecks
     ApplicationJob.queue_adapter.enqueued_jobs.clear
     ReleaseAssurance::Environment.where(candidate: candidate).delete_all if candidate
     candidate&.destroy!
+  end
+
+  test "environment approval binds a dedicated worker and preflights it before allocation" do
+    authenticate(@operator)
+    get "/dashboard/infrastructure/provisioning/new"
+    Gatekeeper::Compute::LinodeCatalogService.stub(:call, CATALOG) { submit_form("Prepare for approval") }
+    follow_redirect!
+    request = ProvisioningRequest.last
+    submit_form("Approve")
+    candidate = ReleaseAssurance::Candidate.create!(name: "Worker fixture", profile: "msp", state: "published",
+      operator: @operator, source_sha: "c" * 40, publication_key: SecureRandom.uuid)
+    environment = ReleaseAssurance::Staging.prepare!(candidate: candidate, actor: @operator, request: request,
+      hostname: HOSTNAME, budget_cents: 2400, hours: 24)
+    node = GatekeeperNode.create!(name: "worker", status: "healthy", ip_address: "203.0.113.27",
+      ssh_port: 22, ssh_user: "root", provider_resource_id: "1234", owner: @operator, metadata: {})
+    old_worker = ENV["LIGHTEK_RELEASE_ASSURANCE_WORKER_NODE_ID"]
+    old_runner = ENV["LIGHTEK_RELEASE_ASSURANCE_RUNNER"]
+    ENV["LIGHTEK_RELEASE_ASSURANCE_WORKER_NODE_ID"] = node.id.to_s
+    ENV["LIGHTEK_RELEASE_ASSURANCE_RUNNER"] = "1"
+
+    staging = ReleaseAssurance::Staging.new(environment, @operator)
+    assert_raises(ReleaseAssurance::Policy::Denied) do
+      node.update!(ip_address: "127.0.0.1")
+      staging.approve!(enqueue: false)
+    end
+    assert_equal "prepared", environment.reload.state
+    node.update!(ip_address: "203.0.113.27")
+    staging.approve!(enqueue: false)
+    assert_equal "approved", environment.reload.state
+    assert_equal node.id, request.reload.metadata.fetch("release_assurance_worker").fetch("id")
+    assert_equal node, staging.remote_worker.verify_node!
+    node.update!(ssh_port: 2222)
+    assert_raises(ReleaseAssurance::Policy::Denied) { staging.remote_worker.verify_node! }
+    node.update!(ssh_port: 22)
+
+    staging.define_singleton_method(:preflight!) {}
+    worker = staging.remote_worker
+    worker.define_singleton_method(:preflight!) { raise ReleaseAssurance::Policy::Denied, "Fixture worker preflight failed" }
+    staging.stub(:remote_worker, worker) do
+      forbid_execution { staging.deploy! }
+    end
+    assert_equal "failed", environment.reload.state
+    assert_equal "Fixture worker preflight failed", environment.failure
+    assert_nil request.reload.gatekeeper_node_id
+  ensure
+    ENV["LIGHTEK_RELEASE_ASSURANCE_WORKER_NODE_ID"] = old_worker
+    ENV["LIGHTEK_RELEASE_ASSURANCE_RUNNER"] = old_runner
+    environment&.destroy!
+    candidate&.destroy!
+    node&.destroy!
+    request&.destroy!
   end
 
   test "staging publication refuses an existing record and records the created record ID" do

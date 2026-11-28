@@ -231,10 +231,13 @@ module Gatekeeper
             if worker
               worker_ip = IPAddr.new(worker.verify_node!.ip_address.to_s)
               raise Invalid, "Isolated worker requires an IPv4 address" unless worker_ip.ipv4?
+              @deployment_stage = "staging_worker_firewall"
+              allow_staging_worker_ssh!(ssh, worker_ip)
               expires = [@staging.expires_at, Time.now + 3600].min.utc.strftime("%Y%m%d%H%M%SZ")
               # The existing native installer invokes SSH with -tt.
               entry = %(restrict,pty,from="#{worker_ip}",expiry-time="#{expires}" #{public_key})
             end
+            @deployment_stage = "ssh_authentication"
             command = "umask 077; install -d -m 0700 ~/.ssh && touch ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys && printf '%s\\n' #{Shellwords.escape(entry)} >> ~/.ssh/authorized_keys"
             status = {}
             ssh.exec!(command, status: status) { |_channel, _stream, _data| }
@@ -316,6 +319,27 @@ module Gatekeeper
       raise InstallFailed, "Website deployment failed at #{@deployment_stage || 'initialization'} (#{error.class.name})#{worker_phase}; operation #{operation&.id || 'not created'}"
     ensure
       [secrets, root_secret, peer_secrets].compact.each { |payload| payload.each_value { |v| v.clear if v.is_a?(String) && !v.frozen? } }
+    end
+
+    private def allow_staging_worker_ssh!(ssh, worker_ip)
+      port = Integer(@node.ssh_port)
+      raise Invalid, "Invalid staging worker SSH endpoint" unless worker_ip.ipv4? && (1..65_535).cover?(port)
+
+      command = <<~SH
+        set -eu
+        set -- $SSH_CONNECTION
+        test "$#" -eq 4 && test "$4" = #{port} || exit 1
+        command -v ufw >/dev/null 2>&1 || exit 0
+        state=$(LC_ALL=C ufw status)
+        case "$state" in
+          'Status: inactive'*) exit 0 ;;
+          'Status: active'*) exec ufw allow from #{worker_ip}/32 to any port #{port} proto tcp ;;
+          *) exit 1 ;;
+        esac
+      SH
+      status = {}
+      ssh.exec!(command, status: status) { |_channel, _stream, _data| }
+      raise Invalid, "Could not allow the verified worker through the staging SSH firewall" unless status[:exit_code] == 0
     end
 
     def installer_failure_summary

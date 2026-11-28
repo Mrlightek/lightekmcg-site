@@ -44,11 +44,13 @@ module ReleaseAssurance
     def verify_node!
       node = GatekeeperNode.find(@binding.fetch("id"))
       request = @environment.provisioning_request
+      metadata = node.metadata.to_h
       unless node.attributes.slice("id", "ip_address", "ssh_port", "provider_resource_id") == @binding.except("environment_id") &&
           node.owner == @environment.candidate.operator && node.status == "healthy" &&
           node.provider_resource_id.present? && !node.local? && node.ssh_user == "root" &&
           node.id != request.gatekeeper_node_id && !node.gatekeeper_projects.exists? &&
-          node.metadata.to_h.fetch("website_deployments", {}).empty?
+          metadata["local_node"] != true && metadata["role"] != "production" &&
+          metadata.fetch("website_deployments", {}).empty?
         raise Policy::Denied, "Choose a healthy, dedicated worker owned by the release operator"
       end
 

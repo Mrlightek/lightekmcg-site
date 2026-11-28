@@ -223,14 +223,15 @@ module Gatekeeper
         Net::SSH.start(@node.ip_address, @node.ssh_user, **options) do |ssh|
           installed = false
           begin
-            command = "umask 077; mkdir -p ~/.ssh; chmod 700 ~/.ssh; touch ~/.ssh/authorized_keys; chmod 600 ~/.ssh/authorized_keys; printf '%s\\n' #{Shellwords.escape(public_key)} >> ~/.ssh/authorized_keys"
+            entry = public_key
             if worker
               worker_ip = IPAddr.new(worker.verify_node!.ip_address.to_s)
               raise Invalid, "Isolated worker requires an IPv4 address" unless worker_ip.ipv4?
               expires = [@staging.expires_at, Time.now + 3600].min.utc.strftime("%Y%m%d%H%M%SZ")
-              entry = %(restrict,from="#{worker_ip}",expiry-time="#{expires}" #{public_key})
-              command = "umask 077; install -d -m 0700 ~/.ssh && touch ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys && printf '%s\\n' #{Shellwords.escape(entry)} >> ~/.ssh/authorized_keys"
+              # The existing native installer invokes SSH with -tt.
+              entry = %(restrict,pty,from="#{worker_ip}",expiry-time="#{expires}" #{public_key})
             end
+            command = "umask 077; install -d -m 0700 ~/.ssh && touch ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys && printf '%s\\n' #{Shellwords.escape(entry)} >> ~/.ssh/authorized_keys"
             status = {}
             ssh.exec!(command, status: status) { |_channel, _stream, _data| }
             raise Invalid, "Could not authorize the temporary deployment key" unless status[:exit_code] == 0

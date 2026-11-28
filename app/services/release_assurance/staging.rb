@@ -58,10 +58,14 @@ module ReleaseAssurance
           end
           unless previous.id == @candidate.id && previous.source_sha == previous_revision &&
               candidate.state == "published" &&
-              previous.profile == candidate.profile && candidate.environments.empty? &&
-              eligible && !@environment.assignments.exists? &&
-              !previous.workflows.where(environment: @environment, finished_at: nil).exists?
-            raise Policy::Denied, "Advance requires an active staging target with no tester assignments or running acceptance jobs"
+              previous.profile == candidate.profile && candidate.environments.empty? && eligible
+            raise Policy::Denied, "The staging target is not eligible for this successor"
+          end
+          if @environment.assignments.pending_access_cleanup.exists?
+            raise Policy::Denied, "Revoke or expire all staging tester access before advancing"
+          end
+          if previous.workflows.where(environment: @environment, finished_at: nil).exists?
+            raise Policy::Denied, "Wait for the current staging acceptance workflow to finish before advancing"
           end
 
           @request.with_lock do

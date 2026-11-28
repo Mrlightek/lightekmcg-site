@@ -1,0 +1,194 @@
+# frozen_string_literal: true
+
+require_relative "staging_provisioning_dashboard_checks"
+require "active_job"
+require "bundler"
+
+class ApplicationController < DymondDash::ApplicationController; end
+class ApplicationJob < ActiveJob::Base; end
+ApplicationJob.queue_adapter = :test
+
+class ApplicationRecord
+  def self.has_one_attached(*) = nil
+end
+
+ActiveRecord::ConnectionAdapters::SQLite3::TableDefinition.alias_method :jsonb, :json
+require_relative "../../db/migrate/20261124210000_create_release_assurance"
+CreateReleaseAssurance.new.migrate(:up)
+require_relative "../../db/migrate/20261125143000_create_release_assurance_workflows"
+CreateReleaseAssuranceWorkflows.new.migrate(:up)
+
+%w[source policy readiness staging].each { |name| require_relative "../../app/services/release_assurance/#{name}" }
+%w[candidate environment tester assignment run defect workflow].each { |name| require_relative "../../app/models/release_assurance/#{name}" }
+%w[assembly_job deployment_job].each { |name| require_relative "../../app/jobs/release_assurance/#{name}" }
+require_relative "../../app/controllers/dashboard/release_assurance_controller"
+Dashboard::ReleaseAssuranceController.append_view_path File.expand_path("../../app/views", __dir__)
+
+class StagingProvisioningDashboardChecks
+  test "the Dashboard can queue candidate assembly without being the staging worker" do
+    old_runner = ENV.delete("LIGHTEK_RELEASE_ASSURANCE_RUNNER")
+    authenticate(@operator)
+    get "/dashboard/release_assurance"
+    post "/dashboard/release_assurance", params: { authenticity_token: csrf_token, name: "Standard fixture",
+      profile: "standard", sources: "branch:fixture" }
+    assert_response :see_other
+
+    candidate = ReleaseAssurance::Candidate.find_by!(name: "Standard fixture")
+    assert_equal @operator, candidate.operator
+    assert_equal "queued", candidate.state
+    job = ApplicationJob.queue_adapter.enqueued_jobs.sole
+    assert_equal ReleaseAssurance::AssemblyJob, job.fetch(:job)
+    assert_equal "release_assurance", job.fetch(:queue)
+    candidate.update!(state: "assembled", source_sha: "b" * 40)
+    get "/dashboard/release_assurance/#{candidate.id}"
+    assert_response :success
+    post "/dashboard/release_assurance/#{candidate.id}/publish", params: { authenticity_token: csrf_token,
+      reviewed_revision: candidate.source_sha }
+    assert_response :see_other
+    assert_equal [candidate.id, true], ApplicationJob.queue_adapter.enqueued_jobs.last.fetch(:args)
+  ensure
+    ENV["LIGHTEK_RELEASE_ASSURANCE_RUNNER"] = old_runner
+    ApplicationJob.queue_adapter.enqueued_jobs.clear
+    candidate&.destroy!
+  end
+
+  test "Release Assurance attaches the approved request and retains the approved cap and expiry" do
+    old_runner = ENV["LIGHTEK_RELEASE_ASSURANCE_RUNNER"]
+    ENV["LIGHTEK_RELEASE_ASSURANCE_RUNNER"] = "1"
+    authenticate(@operator)
+    get "/dashboard/infrastructure/provisioning/new"
+    Gatekeeper::Compute::LinodeCatalogService.stub(:call, CATALOG) { submit_form("Prepare for approval") }
+    follow_redirect!
+    request = ProvisioningRequest.last
+    submit_form("Approve")
+    follow_redirect!
+    assert_equal "approved", request.reload.approval_status
+    approved_expiry = Time.iso8601(request.metadata.fetch("staging_provisioning").fetch("expires_at"))
+    token = csrf_token
+    link = css_select("a").find { |item| item.text == "Choose a release candidate" }
+    assert link
+    get link["href"]
+    assert_response :success
+    assert_includes response.body, "No published candidate is available"
+
+    ENV.delete("LIGHTEK_RELEASE_ASSURANCE_RUNNER")
+    publication_key = SecureRandom.uuid
+    imported_sha = "a" * 40
+    source = Object.new
+    source.define_singleton_method(:verify_publication!) do |sha, ref|
+      raise ReleaseAssurance::Source::Invalid unless sha == imported_sha && ref == "release-candidates/#{publication_key}"
+    end
+    ReleaseAssurance::Source.stub(:new, source) do
+      post "/dashboard/release_assurance/import_msp", params: { authenticity_token: csrf_token,
+        request_id: request.id, publication_ref: "release-candidates/#{publication_key}", reviewed_revision: imported_sha }
+      assert_response :see_other
+    end
+    candidate = ReleaseAssurance::Candidate.find_by!(publication_key: publication_key)
+    assert_equal @operator, candidate.operator
+    assert_equal imported_sha, candidate.source_sha
+    assert_empty candidate.runs
+    path = "/dashboard/release_assurance/#{candidate.id}"
+    get link["href"]
+    assert_response :success
+    candidate_link = css_select("a").find { |item| item.text == "Combined MSP" }
+    assert candidate_link
+    get candidate_link["href"]
+    assert_response :success
+    assert_select "input[name=request_id][value=?]", request.id.to_s
+    assert_select "input[name=hostname][value=?]", HOSTNAME
+    token = csrf_token
+    fields = { authenticity_token: token, request_id: request.id, hostname: HOSTNAME, hours: 168 }
+    post "#{path}/prepare", params: fields.merge(budget_cents: 2401)
+    assert_response :see_other
+    assert_empty candidate.environments
+    post "#{path}/prepare", params: fields.merge(budget_cents: 2400)
+    assert_response :see_other
+
+    environment = candidate.environments.sole
+    assert_equal request.id, environment.provisioning_request_id
+    assert_equal approved_expiry, environment.expires_at
+    assert_equal 2400, environment.budget_cents
+    assert_equal "prepared", environment.state
+    assert_equal ["prepared", "approved", "attached to candidate #{candidate.id}"], audit_actions(request.reload)
+    assert_empty ApplicationJob.queue_adapter.enqueued_jobs
+
+    staging = ReleaseAssurance::Staging.new(environment, @operator)
+    assert_equal ["lightekmcg.com", "batch-d-msp-r1.staging"], staging.send(:dns_target!)
+    ENV["GODADDY_DOMAINS"] = "lightekmcg.com,staging.lightekmcg.com"
+    assert_raises(ReleaseAssurance::Policy::Denied) { staging.send(:dns_target!) }
+    ENV["GODADDY_DOMAINS"] = "lightekmcg.com"
+
+    forbid_execution do
+      post "#{path}/deploy", params: { authenticity_token: token, environment_id: environment.id }
+      assert_response :see_other
+      assert_equal "approved", environment.reload.state
+      job = ApplicationJob.queue_adapter.enqueued_jobs.sole
+      assert_equal ReleaseAssurance::DeploymentJob, job.fetch(:job)
+      assert_equal "release_assurance", job.fetch(:queue)
+      assert_equal [environment.id], job.fetch(:args)
+      assert_nil request.reload.gatekeeper_node_id
+      assert_raises(ReleaseAssurance::Policy::Denied) { ReleaseAssurance::DeploymentJob.perform_now(environment.id) }
+      assert_equal "approved", environment.reload.state
+    end
+
+    ENV["LIGHTEK_RELEASE_ASSURANCE_RUNNER"] = "1"
+    source.define_singleton_method(:checkout) do |sha, ref, &block|
+      raise ReleaseAssurance::Source::Invalid unless sha == imported_sha && ref == "release-candidates/#{publication_key}"
+      block.call(Dir.pwd)
+    end
+    staging.define_singleton_method(:preflight!) {}
+    allocation = lambda do |request:, requested_by:, staging:|
+      assert_equal environment.provisioning_request, request
+      assert_equal @operator.email_address, requested_by
+      staging.authorize_compute!(request)
+      raise ReleaseAssurance::Policy::Denied, "Fixture stopped before cloud allocation"
+    end
+    ReleaseAssurance::Staging.stub(:new, staging) do
+      ReleaseAssurance::Source.stub(:new, source) do
+        Open3.stub(:capture3, ["", "", Struct.new(:success?).new(true)]) do
+          LightekVault::Service.stub(:checkout!, ->(**) { {"owner_password" => +"fixture-owner-password"} }) do
+            Gatekeeper::WebsiteDnsPublication.stub(:preflight!, true) do
+              Gatekeeper::Compute::ProvisioningExecutionService.stub(:call, allocation) do
+                ReleaseAssurance::DeploymentJob.perform_now(environment.id)
+              end
+            end
+          end
+        end
+      end
+    end
+    assert_equal "failed", environment.reload.state
+    assert_equal "Fixture stopped before cloud allocation", environment.failure
+    assert_nil request.reload.gatekeeper_node_id
+  ensure
+    ENV["LIGHTEK_RELEASE_ASSURANCE_RUNNER"] = old_runner
+    ApplicationJob.queue_adapter.enqueued_jobs.clear
+    ReleaseAssurance::Environment.where(candidate: candidate).delete_all if candidate
+    candidate&.destroy!
+  end
+
+  test "staging publication refuses an existing record and records the created record ID" do
+    dns = Object.new
+    def dns.records = []
+    def dns.create_record!(attributes) = attributes.merge("recordId" => "dns-42")
+    target = ["lightekmcg.com", "batch-d-msp-r1.staging"]
+    args = { hostname: HOSTNAME, ipv4: "8.8.4.4", replace: false, expected_target: target }
+
+    Godaddy::DnsService.stub(:new, dns) do
+      Resolv.stub(:getaddresses, ["8.8.4.4"]) do
+        result = Gatekeeper::WebsiteDnsPublication.call!(**args) do |receipt|
+          assert_equal({"zone" => target.first, "name" => target.last, "record_id" => "dns-42", "ipv4" => "8.8.4.4"}, receipt)
+        end
+        assert result.fetch("verified")
+      end
+      dns.stub(:records, [{"name" => target.last, "type" => "CNAME"}]) do
+        assert_raises(Gatekeeper::WebsiteDnsPublication::Conflict) do
+          Gatekeeper::WebsiteDnsPublication.call!(**args) { flunk "unexpected DNS write" }
+        end
+      end
+      assert_raises(Gatekeeper::WebsiteDnsPublication::Conflict) do
+        Gatekeeper::WebsiteDnsPublication.call!(**args.merge(expected_target: ["example.com", target.last]))
+      end
+    end
+  end
+
+end

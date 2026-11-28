@@ -5,6 +5,9 @@ on:
     branches: [main]
   workflow_dispatch:
     inputs:
+      release_candidate_id:
+        required: false
+        type: string
       project_id:
         required: false
         type: string
@@ -36,10 +39,19 @@ env:
 
 jobs:
   deploy:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: ${{ env.RUBY_VERSION }}
+
+      - name: Check Ruby application syntax before touching production
+        run: |
+          git ls-files -z -- 'app/*.rb' 'config/*.rb' 'lib/*.rb' 'db/*.rb' |
+            xargs -0 -r -n 1 -P 4 bash -c 'ruby -c "$1" >/dev/null' _
 
       - name: Verify DNS recovery regressions before release
         run: |
@@ -48,6 +60,14 @@ jobs:
           ruby test/scripts/paid_dns_recovery_standalone.rb
           python3 -m unittest discover -s test/scripts -p 'test_paid_instance_verification.py' -v
           python3 -m unittest discover -s test/scripts -p 'test_manual_instance_config.py' -v
+
+      - name: Verify revision-bound Gatekeeper promotion approval
+        env:
+          LIGHTEK_RELEASE_ASSURANCE_REQUIRED: ${{ vars.LIGHTEK_RELEASE_ASSURANCE_REQUIRED }}
+          LIGHTEK_RELEASE_ASSURANCE_CANDIDATE_ID: ${{ inputs.release_candidate_id || vars.LIGHTEK_RELEASE_ASSURANCE_CANDIDATE_ID }}
+          LIGHTEK_RELEASE_PROMOTION_URL: ${{ vars.LIGHTEK_RELEASE_PROMOTION_URL }}
+          LIGHTEK_RELEASE_PROMOTION_TOKEN: ${{ secrets.LIGHTEK_RELEASE_PROMOTION_TOKEN }}
+        run: bash script/lightek/verify_release_promotion.sh
 
       - name: Configure SSH
         env:

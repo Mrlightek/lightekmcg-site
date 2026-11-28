@@ -54,6 +54,9 @@ require ROOT.join('app/services/lightek_compliance/sources')
 %w[accounting_import accounting_refresh jurisdiction_monitor].each { |f| require ROOT.join("app/jobs/#{f}_job") }
 [IdentitySecurityController,IdentityChallengesController,Dashboard::AccountingController,Dashboard::DirectoryController,Dashboard::ComplianceController,Dashboard::PeopleController].each { |klass| klass.layout false }
 EnterpriseHarness.routes.draw do
+  get '/dashboard/commerce/stripe-access', to: 'susu_payout_accounts#stripe_access', as: :dashboard_commerce_stripe_access
+  post '/dashboard/commerce/stripe-access', to: 'susu_payout_accounts#check_stripe_access'
+  patch '/dashboard/commerce/stripe-access/browser-key', to: 'susu_payout_accounts#update_stripe_browser_key', as: :dashboard_commerce_stripe_browser_key
   get '/dashboard/susu/payout-account', to: 'susu_payout_accounts#show', as: :dashboard_susu_payout_account
   post '/dashboard/susu/payout-account/session', to: 'susu_payout_accounts#account_session', as: :dashboard_payout_account_session
   get '/dashboard/susu/payout-account/status', to: 'susu_payout_accounts#connection_status', as: :dashboard_payout_account_status
@@ -65,6 +68,10 @@ EnterpriseHarness.routes.draw do
   post '/connect/management', to: 'connect_management#create'
   post '/api/reservations/federation/connect/redeem', to: 'api/connect_federation#redeem'
   post '/api/reservations/federation/connect/validate', to: 'api/connect_federation#validate_session'
+  post '/api/connect/instance/website-releases/list', to: 'api/agency_website_releases#index'
+  resources :dashboard_agency_websites, path: '/dashboard/agencies/websites', controller: 'dashboard/agency_websites', only: :show do
+    member { %i[edit_site stage review deploy rollback].each { |action| post action } }
+  end
   resources :dashboard_agencies, path: '/dashboard/agencies', controller: 'dashboard/agencies', only: %i[index create update] do
     member do
       post :create_client

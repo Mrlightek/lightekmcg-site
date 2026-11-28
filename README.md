@@ -88,6 +88,8 @@ These guides are also discoverable in **Dashboard → Software Library** after t
 
 See [FEATURES.md](FEATURES.md) for the detailed inventory, setup dependencies, current limits and module-specific evidence. Basic photo/video editing and advanced production paths use different editors and export contracts; their limits and payment requirements are documented separately.
 
+For commercial distribution of the full platform, see the [self-hosted release guide](docs/self-hosted-release.md).
+
 ## First production sign-in
 
 A super admin without an enrolled authenticator is directed to **Sign-in security**. This is the expected enrollment step:

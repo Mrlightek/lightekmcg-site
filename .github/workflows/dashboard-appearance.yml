@@ -46,7 +46,7 @@ jobs:
           ruby-version: '3.3'
       - name: Install public Rails fixture dependencies
         run: |
-          gem install --no-document activerecord:8.0.5.1 actionpack:8.0.5.1 sqlite3:2.7.4 minitest:5.25.4
+          gem install --no-document activerecord:8.0.5.1 actionpack:8.0.5.1 activejob:8.0.5.1 sqlite3:2.7.4 minitest:5.25.4
       - name: Verify theme persistence and operator permissions
         run: ruby test/standalone/dashboard_appearance_test.rb
       - name: Verify Network form actions and DNS fields

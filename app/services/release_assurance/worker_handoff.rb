@@ -9,10 +9,15 @@ module ReleaseAssurance
   class WorkerHandoff
     class Failure < Policy::Denied
       PHASES = %w[input source bundle chromium connect package dns upload install verification receipt runtime transport].freeze
-      attr_reader :phase
+      attr_reader :phase, :installer
 
-      def initialize(value)
+      def initialize(value, installer: nil)
         @phase = PHASES.include?(value) ? value : "transport"
+        if @phase == "install" && installer.is_a?(Hash) && %w[native bootstrap starter].include?(installer["scope"]) &&
+            installer["line"].is_a?(Integer) && installer["exit"].is_a?(Integer) &&
+            (1..9_999_999).cover?(installer["line"]) && (1..255).cover?(installer["exit"])
+          @installer = {scope: installer["scope"], line: installer["line"], exit: installer["exit"]}
+        end
         super("Isolated staging worker failed at #{@phase}")
       end
     end
@@ -131,7 +136,8 @@ module ReleaseAssurance
       end
       if status != 0
         response = JSON.parse(output)
-        raise Failure.new(response.is_a?(Hash) ? response["error"] : nil)
+        response = {} unless response.is_a?(Hash)
+        raise Failure.new(response["error"], installer: response["installer"])
       end
 
       response = JSON.parse(output)

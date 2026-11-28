@@ -62,6 +62,25 @@ class ReleaseAssuranceWorkerTest < Minitest::Test
       ReleaseAssuranceWorker.deploy(job("deploy", installation: input, target_host_key: "arbitrary"), HOSTNAME, SHA, "/tmp/candidate")
     end
   end
+  def test_installer_failure_keeps_only_the_first_valid_diagnostic
+    input = {"domain" => HOSTNAME, "public_ip" => "203.0.113.18", "port" => 22,
+      "ssh" => "root@203.0.113.18", "staging" => true, "owner_role" => "admin", "owner_email" => "staging-msptest@example.test"}
+    request = job("deploy", installation: input, target_host_key: "ssh-ed25519 YWJj", deployment_key: "fixture key")
+    lines = <<~LOG
+      Installing on the server. A sudo prompt, if shown, is for the Linux account.
+      LIGHTEK_INSTALLER_FAILURE scope=native line=1 exit=999
+      secret fixture output
+      LIGHTEK_INSTALLER_FAILURE scope=native line=132 exit=1
+      LIGHTEK_INSTALLER_FAILURE scope=native line=178 exit=1
+    LOG
+    run = ->(*, **, &block) { block.call(StringIO.new, StringIO.new(lines), Struct.new(:value).new(Struct.new(:success?).new(false))) }
+    Open3.stub(:popen2e, run) do
+      error = assert_raises(ReleaseAssuranceWorker::Failure) { ReleaseAssuranceWorker.deploy(request, HOSTNAME, SHA, "/tmp/candidate") }
+      assert_equal "install", error.phase
+      assert_equal({"scope" => "native", "line" => 132, "exit" => 1}, error.installer)
+    end
+  end
+
   def test_installer_pins_target_ssh_and_returns_only_the_receipt
     Dir.mktmpdir do |root|
       receipt_dir = File.join(root, "tmp", "website_deploy")

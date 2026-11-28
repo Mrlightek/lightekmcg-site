@@ -12,9 +12,9 @@ require_relative "../../app/services/release_assurance/source"
 # SSH stdin. The process has no Rails environment, Redis, or Vault connection.
 module ReleaseAssuranceWorker
   class Failure < StandardError
-    attr_reader :phase
-    def initialize(phase)
-      @phase = phase
+    attr_reader :phase, :installer
+    def initialize(phase, installer: nil)
+      @phase, @installer = phase, installer
       super(phase)
     end
   end
@@ -85,11 +85,13 @@ module ReleaseAssuranceWorker
       receipt_path = nil
       passed = false
       phase = "connect"
+      installer = nil
       milestones = {
         "Packaging the native Rails application and private gem sources..." => "package",
         "Checking hostname DNS..." => "dns",
         "Uploading release using the authenticated connection..." => "upload",
-        "Installing on the server. A sudo prompt, if shown, is for the Linux account." => "install"
+        "Installing on the server. A sudo prompt, if shown, is for the Linux account." => "install",
+        "REMOTE_WEBSITE_READY=https://#{hostname}" => "verification"
       }
       Open3.popen2e({"PATH" => "#{dir}:#{ENV.fetch('PATH')}", "BUNDLE_FROZEN" => "true"},
         "bash", "script/lightek/website_deploy.sh", "--config-stdin", chdir: root) do |stdin, output, process|
@@ -101,12 +103,16 @@ module ReleaseAssuranceWorker
         output.binmode
         output.each_line do |line|
           phase = milestones.fetch(line.strip, phase)
+          marker = line.strip.match(/\ALIGHTEK_INSTALLER_FAILURE scope=(native|bootstrap|starter) line=([1-9][0-9]{0,6}) exit=([1-9][0-9]{0,2})\z/)
+          if phase == "install" && marker && marker[3].to_i <= 255
+            installer ||= {"scope" => marker[1], "line" => marker[2].to_i, "exit" => marker[3].to_i}
+          end
           phase = "verification" if line.start_with?("DEPLOYMENT_STOPPED:") && phase == "install" &&
             !line.include?("Command failed")
           passed = true if line.strip == "WEBSITE_DEPLOYMENT_PASS=https://#{hostname}"
           receipt_path = line.delete_prefix("Receipt: ").strip if line.start_with?("Receipt: ")
         end
-        raise Failure.new(phase) unless process.value.success? && passed && receipt_path
+        raise Failure.new(phase, installer: installer) unless process.value.success? && passed && receipt_path
       end
 
       receipt = File.realpath(receipt_path)
@@ -140,7 +146,7 @@ if $PROGRAM_NAME == __FILE__
     raise ArgumentError if input.bytesize > ReleaseAssuranceWorker::MAX_INPUT_BYTES
     STDOUT.write(JSON.generate(ReleaseAssuranceWorker.run(JSON.parse(input))))
   rescue ReleaseAssuranceWorker::Failure => error
-    STDOUT.write(JSON.generate("error" => error.phase))
+    STDOUT.write(JSON.generate({"error" => error.phase, "installer" => error.installer}.compact))
     exit 1
   rescue ArgumentError, KeyError, TypeError, JSON::ParserError, ReleaseAssurance::Policy::Denied
     STDOUT.write(JSON.generate("error" => "input"))

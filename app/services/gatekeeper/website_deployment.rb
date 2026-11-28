@@ -295,6 +295,7 @@ module Gatekeeper
       {operation_id: operation.id, url: receipt.fetch("url"), verified: true}
     rescue StandardError => error
       worker_phase = if defined?(ReleaseAssurance::WorkerHandoff::Failure) && error.is_a?(ReleaseAssurance::WorkerHandoff::Failure)
+        @installer_failure ||= error.installer
         "; worker step: #{error.phase}"
       else
         ""
@@ -313,7 +314,7 @@ module Gatekeeper
           Rails.logger.warn("[Lightek deployment] ticket creation failed: #{ticket_error.class.name}")
         end
       end
-      raise InstallFailed, "Website deployment failed at #{@deployment_stage || 'initialization'} (#{error.class.name})#{worker_phase}; operation #{operation&.id || 'not created'}"
+      raise InstallFailed, "Website deployment failed at #{@deployment_stage || 'initialization'} (#{error.class.name})#{installer_failure_summary}#{worker_phase}; operation #{operation&.id || 'not created'}"
     ensure
       [secrets, root_secret, peer_secrets].compact.each { |payload| payload.each_value { |v| v.clear if v.is_a?(String) && !v.frozen? } }
     end

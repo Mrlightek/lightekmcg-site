@@ -4,6 +4,7 @@ require "digest"
 require "shellwords"
 require "ipaddr"
 require "open3"
+require "resolv"
 
 module ReleaseAssurance
   class Staging
@@ -82,6 +83,8 @@ module ReleaseAssurance
       authorize_deployment!(actor: @actor, request: @request, domain: @hostname)
       raise Policy::Denied, "Staging node binding changed" unless @request.gatekeeper_node_id == node.id
 
+      return verify_retry_dns!(node) if @retry_node_id
+
       Gatekeeper::WebsiteDnsPublication.call!(hostname: @hostname, ipv4: node.ip_address, replace: false,
         expected_target: dns_target!) do |receipt|
         @request.with_lock do
@@ -128,12 +131,24 @@ module ReleaseAssurance
       config
     end
 
-    def deploy!
+    def deploy!(retry_operation: nil, provider_resource_id: nil)
       authorize!
       @environment.with_lock do
-        return unless @environment.state == "approved"
-        raise Policy::Denied, "Staging approval or request binding changed" unless @environment.approval_digest == binding && @request.reload.executable? && @request.approval_status == "approved"
-        @environment.update!(state: "deploying")
+        expected_state = retry_operation ? "failed" : "approved"
+        return unless @environment.state == expected_state
+
+        @request.with_lock do
+          raise Policy::Denied, "Staging approval or request binding changed" unless
+            @environment.approval_digest == binding && @request.approval_status == "approved"
+
+          if retry_operation
+            claim_existing_node!(retry_operation, provider_resource_id)
+          elsif !@request.executable?
+            raise Policy::Denied, "Staging provisioning request is not executable"
+          end
+          @environment.update!(state: "deploying", failure: nil)
+          @deployment_claimed = true
+        end
       end
       preflight!
       if (worker = remote_worker)
@@ -152,7 +167,14 @@ module ReleaseAssurance
         end
       end
     rescue StandardError => error
-      reason = error.is_a?(Policy::Denied) || error.is_a?(Gatekeeper::Compute::StagingRequests::Invalid) ? error.message : "Deployment halted (#{error.class.name})."
+      raise unless @deployment_claimed
+
+      reason = if error.is_a?(Policy::Denied) || error.is_a?(Gatekeeper::Compute::StagingRequests::Invalid) ||
+          error.is_a?(Gatekeeper::WebsiteDeployment::InstallFailed)
+        error.message
+      else
+        "Deployment halted (#{error.class.name})."
+      end
       @environment.update!(state: "failed", failure: reason)
       Rails.logger.warn("[Release Assurance] staging=#{@environment.id} error=#{error.class.name}")
     end
@@ -207,9 +229,45 @@ module ReleaseAssurance
 
     private
 
+    def claim_existing_node!(operation, provider_resource_id)
+      node = @request.gatekeeper_node
+      allocation = @request.gatekeeper_operation
+      unless node && allocation && @request.execution_status == "succeeded" && @request.destroyed_at.nil? &&
+          @request.metadata.to_h["delete_state"].blank? &&
+          allocation.status == "succeeded" && allocation.capability == "provision_compute_node" &&
+          allocation.result.to_h["gatekeeper_node_id"] == node.id &&
+          @request.metadata.to_h["provider_resource_id"].to_s == node.provider_resource_id.to_s &&
+          node.provider_resource_id.to_s == provider_resource_id.to_s && node.provider_resource_id.present? &&
+          node.owner == @request.owner && node.compute_provider_id == @request.compute_provider_id &&
+          node.name == @request.node_label && !node.local? && node.status == "healthy" &&
+          operation.gatekeeper_node_id == node.id && operation.capability == "deploy_website" &&
+          operation.status == "failed" && operation.requested_by == @actor.email_address &&
+          operation.parameters.to_h["domain"] == @hostname && @environment.deployment_operation_id.nil? &&
+          GatekeeperOperation.where(gatekeeper_node: node, capability: "deploy_website").order(id: :desc).first&.id == operation.id &&
+          remote_worker
+        raise Policy::Denied, "Retry requires the latest failed install on the same approved staging node"
+      end
+      @retry_node_id = node.id
+    end
+
+    def verify_retry_dns!(node)
+      receipt = @request.reload.metadata.to_h["staging_dns_record"]
+      dns, name = staging_dns
+      matches = dns.records.select { |record| record["name"].to_s.downcase == name }
+      record = matches.first
+      address = node.ip_address.to_s
+      unless node.id == @retry_node_id && receipt && matches.one? && record["type"].to_s.upcase == "A" &&
+          receipt["zone"] == dns_target!.first && receipt["name"] == name && receipt["ipv4"] == address &&
+          receipt["record_id"].present? && receipt["record_id"].to_s == (record["recordId"].presence || record["id"]).to_s &&
+          record["data"].to_s == address && Resolv.getaddresses(@hostname).uniq == [address]
+        raise Policy::Denied, "The existing staging DNS record could not be verified"
+      end
+    end
+
     def install_and_record!
-      result = Gatekeeper::WebsiteDeployment.provision_and_run!(actor: @actor, request: @request,
-        domain: @hostname, staging: self)
+      options = {actor: @actor, request: @request, domain: @hostname, staging: self}
+      options[:existing_node_id] = @retry_node_id if @retry_node_id
+      result = Gatekeeper::WebsiteDeployment.provision_and_run!(**options)
       operation = GatekeeperOperation.find(result.fetch(:operation_id))
       raise Policy::Denied, "Gatekeeper returned a different deployed revision" unless operation.result.fetch("source_sha") == @candidate.source_sha
       @environment.update!(deployment_operation: operation)
@@ -259,8 +317,12 @@ module ReleaseAssurance
           (65_536..327_680).cover?(plan["disk"])
         raise Policy::Denied, "Live pricing or resources exceed the staging approval"
       end
-      dns, name = staging_dns
-      raise Policy::Denied, "Staging hostname already has DNS records" if dns.records.any? { |record| record["name"].to_s.downcase == name }
+      if @retry_node_id
+        verify_retry_dns!(@request.gatekeeper_node)
+      else
+        dns, name = staging_dns
+        raise Policy::Denied, "Staging hostname already has DNS records" if dns.records.any? { |record| record["name"].to_s.downcase == name }
+      end
       networks = ENV.fetch("LIGHTEK_RELEASE_ASSURANCE_TEST_NETWORKS", "").split(",")
       raise Policy::Denied, "Configure scoped tester IPv4 CIDRs on the staging runner" if networks.empty?
       @test_networks = networks.map do |cidr|

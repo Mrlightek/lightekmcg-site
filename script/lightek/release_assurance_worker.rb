@@ -11,6 +11,14 @@ require_relative "../../app/services/release_assurance/source"
 # Run as the unprivileged worker user. All job input arrives over authenticated
 # SSH stdin. The process has no Rails environment, Redis, or Vault connection.
 module ReleaseAssuranceWorker
+  class Failure < StandardError
+    attr_reader :phase
+    def initialize(phase)
+      @phase = phase
+      super(phase)
+    end
+  end
+
   MAX_INPUT_BYTES = 128 * 1024
   MAX_RECEIPT_BYTES = 128 * 1024
   MAX_PNG_BYTES = 2 * 1024 * 1024
@@ -27,13 +35,13 @@ module ReleaseAssuranceWorker
       result = nil
       ReleaseAssurance::Source.new.checkout(revision, ref, depth: 1) do |root|
         _, _, status = Open3.capture3({"BUNDLE_FROZEN" => "true"}, "bundle", "check", chdir: root)
-        raise ArgumentError unless status.success?
+        raise Failure.new("bundle") unless status.success?
         if job["action"] == "deploy"
           result = deploy(job, hostname, revision, root)
         else
           _, _, chromium = Open3.capture3("node", "-e",
             'require("fs").accessSync(require("playwright").chromium.executablePath(), require("fs").constants.X_OK)')
-          raise ArgumentError unless chromium.success?
+          raise Failure.new("chromium") unless chromium.success?
 
           result = {"ready" => true}
         end
@@ -44,6 +52,8 @@ module ReleaseAssuranceWorker
     else
       raise ArgumentError
     end
+  rescue ReleaseAssurance::Source::Invalid
+    raise Failure.new("source")
   end
 
   def self.deploy(job, hostname, revision, root)
@@ -74,26 +84,38 @@ module ReleaseAssuranceWorker
 
       receipt_path = nil
       passed = false
+      phase = "connect"
+      milestones = {
+        "Packaging the native Rails application and private gem sources..." => "package",
+        "Checking hostname DNS..." => "dns",
+        "Uploading release using the authenticated connection..." => "upload",
+        "Installing on the server. A sudo prompt, if shown, is for the Linux account." => "install"
+      }
       Open3.popen2e({"PATH" => "#{dir}:#{ENV.fetch('PATH')}", "BUNDLE_FROZEN" => "true"},
         "bash", "script/lightek/website_deploy.sh", "--config-stdin", chdir: root) do |stdin, output, process|
         stdin.write(JSON.generate(input))
         stdin.close
         output.each_line do |line|
+          phase = milestones.fetch(line.strip, phase)
+          phase = "verification" if line.start_with?("DEPLOYMENT_STOPPED:") && phase == "install" &&
+            !line.include?("Command failed")
           passed = true if line.strip == "WEBSITE_DEPLOYMENT_PASS=https://#{hostname}"
           receipt_path = line.delete_prefix("Receipt: ").strip if line.start_with?("Receipt: ")
         end
-        raise ArgumentError unless process.value.success? && passed && receipt_path
+        raise Failure.new(phase) unless process.value.success? && passed && receipt_path
       end
 
       receipt = File.realpath(receipt_path)
-      raise ArgumentError unless File.dirname(receipt) == File.realpath(File.join(root, "tmp/website_deploy")) &&
+      raise Failure.new("receipt") unless File.dirname(receipt) == File.realpath(File.join(root, "tmp/website_deploy")) &&
         File.size(receipt) <= MAX_RECEIPT_BYTES
 
       payload = JSON.parse(File.binread(receipt))
-      raise ArgumentError unless payload["source_sha"] == revision && payload["url"] == "https://#{hostname}"
+      raise Failure.new("receipt") unless payload["source_sha"] == revision && payload["url"] == "https://#{hostname}"
 
       {"receipt" => payload}
     end
+  rescue JSON::ParserError, Errno::ENOENT
+    raise Failure.new("receipt")
   end
 
   def self.browser(hostname, revision)
@@ -101,7 +123,7 @@ module ReleaseAssuranceWorker
       screenshot = File.join(dir, "homepage.png")
       _, _, status = Open3.capture3("timeout", "--kill-after=5s", "90s", "node",
         File.join(__dir__, "release_assurance_browser.cjs"), hostname, revision, screenshot)
-      raise ArgumentError unless status.success? && File.size(screenshot) <= MAX_PNG_BYTES
+      raise Failure.new("chromium") unless status.success? && File.size(screenshot) <= MAX_PNG_BYTES
 
       {"screenshot" => Base64.strict_encode64(File.binread(screenshot))}
     end
@@ -113,8 +135,11 @@ if $PROGRAM_NAME == __FILE__
     input = STDIN.read(ReleaseAssuranceWorker::MAX_INPUT_BYTES + 1)
     raise ArgumentError if input.bytesize > ReleaseAssuranceWorker::MAX_INPUT_BYTES
     STDOUT.write(JSON.generate(ReleaseAssuranceWorker.run(JSON.parse(input))))
+  rescue ReleaseAssuranceWorker::Failure => error
+    STDOUT.write(JSON.generate("error" => error.phase))
+    exit 1
   rescue StandardError
-    warn "The isolated staging worker could not complete the job."
+    STDOUT.write(JSON.generate("error" => "input"))
     exit 1
   end
 end

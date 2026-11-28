@@ -2,6 +2,7 @@
 
 require_relative "staging_provisioning_dashboard_checks"
 require "active_job"
+require "bundler"
 
 class ApplicationController < DymondDash::ApplicationController; end
 class ApplicationJob < ActiveJob::Base; end
@@ -14,14 +15,43 @@ end
 ActiveRecord::ConnectionAdapters::SQLite3::TableDefinition.alias_method :jsonb, :json
 require_relative "../../db/migrate/20261124210000_create_release_assurance"
 CreateReleaseAssurance.new.migrate(:up)
+require_relative "../../db/migrate/20261125143000_create_release_assurance_workflows"
+CreateReleaseAssuranceWorkflows.new.migrate(:up)
 
 %w[source policy readiness staging].each { |name| require_relative "../../app/services/release_assurance/#{name}" }
-%w[candidate environment tester assignment run defect].each { |name| require_relative "../../app/models/release_assurance/#{name}" }
-require_relative "../../app/jobs/release_assurance/deployment_job"
+%w[candidate environment tester assignment run defect workflow].each { |name| require_relative "../../app/models/release_assurance/#{name}" }
+%w[assembly_job deployment_job].each { |name| require_relative "../../app/jobs/release_assurance/#{name}" }
 require_relative "../../app/controllers/dashboard/release_assurance_controller"
 Dashboard::ReleaseAssuranceController.append_view_path File.expand_path("../../app/views", __dir__)
 
 class StagingProvisioningDashboardChecks
+  test "the Dashboard can queue candidate assembly without being the staging worker" do
+    old_runner = ENV.delete("LIGHTEK_RELEASE_ASSURANCE_RUNNER")
+    authenticate(@operator)
+    get "/dashboard/release_assurance"
+    post "/dashboard/release_assurance", params: { authenticity_token: csrf_token, name: "Standard fixture",
+      profile: "standard", sources: "branch:fixture" }
+    assert_response :see_other
+
+    candidate = ReleaseAssurance::Candidate.find_by!(name: "Standard fixture")
+    assert_equal @operator, candidate.operator
+    assert_equal "queued", candidate.state
+    job = ApplicationJob.queue_adapter.enqueued_jobs.sole
+    assert_equal ReleaseAssurance::AssemblyJob, job.fetch(:job)
+    assert_equal "release_assurance", job.fetch(:queue)
+    candidate.update!(state: "assembled", source_sha: "b" * 40)
+    get "/dashboard/release_assurance/#{candidate.id}"
+    assert_response :success
+    post "/dashboard/release_assurance/#{candidate.id}/publish", params: { authenticity_token: csrf_token,
+      reviewed_revision: candidate.source_sha }
+    assert_response :see_other
+    assert_equal [candidate.id, true], ApplicationJob.queue_adapter.enqueued_jobs.last.fetch(:args)
+  ensure
+    ENV["LIGHTEK_RELEASE_ASSURANCE_RUNNER"] = old_runner
+    ApplicationJob.queue_adapter.enqueued_jobs.clear
+    candidate&.destroy!
+  end
+
   test "Release Assurance attaches the approved request and retains the approved cap and expiry" do
     old_runner = ENV["LIGHTEK_RELEASE_ASSURANCE_RUNNER"]
     ENV["LIGHTEK_RELEASE_ASSURANCE_RUNNER"] = "1"
@@ -39,7 +69,7 @@ class StagingProvisioningDashboardChecks
     assert link
     get link["href"]
     assert_response :success
-    assert_includes response.body, "No published MSP candidate is available"
+    assert_includes response.body, "No published candidate is available"
 
     ENV.delete("LIGHTEK_RELEASE_ASSURANCE_RUNNER")
     publication_key = SecureRandom.uuid
@@ -88,18 +118,47 @@ class StagingProvisioningDashboardChecks
     assert_raises(ReleaseAssurance::Policy::Denied) { staging.send(:dns_target!) }
     ENV["GODADDY_DOMAINS"] = "lightekmcg.com"
 
-    post "#{path}/deploy", params: { authenticity_token: token, environment_id: environment.id }
-    assert_response :see_other
-    assert_equal "prepared", environment.reload.state
-    assert_empty ApplicationJob.queue_adapter.enqueued_jobs
-    ENV["LIGHTEK_RELEASE_ASSURANCE_RUNNER"] = "1"
     forbid_execution do
       post "#{path}/deploy", params: { authenticity_token: token, environment_id: environment.id }
       assert_response :see_other
       assert_equal "approved", environment.reload.state
-      assert_equal ReleaseAssurance::DeploymentJob, ApplicationJob.queue_adapter.enqueued_jobs.sole.fetch(:job)
+      job = ApplicationJob.queue_adapter.enqueued_jobs.sole
+      assert_equal ReleaseAssurance::DeploymentJob, job.fetch(:job)
+      assert_equal "release_assurance", job.fetch(:queue)
+      assert_equal [environment.id], job.fetch(:args)
       assert_nil request.reload.gatekeeper_node_id
+      assert_raises(ReleaseAssurance::Policy::Denied) { ReleaseAssurance::DeploymentJob.perform_now(environment.id) }
+      assert_equal "approved", environment.reload.state
     end
+
+    ENV["LIGHTEK_RELEASE_ASSURANCE_RUNNER"] = "1"
+    source.define_singleton_method(:checkout) do |sha, ref, &block|
+      raise ReleaseAssurance::Source::Invalid unless sha == imported_sha && ref == "release-candidates/#{publication_key}"
+      block.call(Dir.pwd)
+    end
+    staging.define_singleton_method(:preflight!) {}
+    allocation = lambda do |request:, requested_by:, staging:|
+      assert_equal environment.provisioning_request, request
+      assert_equal @operator.email_address, requested_by
+      staging.authorize_compute!(request)
+      raise ReleaseAssurance::Policy::Denied, "Fixture stopped before cloud allocation"
+    end
+    ReleaseAssurance::Staging.stub(:new, staging) do
+      ReleaseAssurance::Source.stub(:new, source) do
+        Open3.stub(:capture3, ["", "", Struct.new(:success?).new(true)]) do
+          LightekVault::Service.stub(:checkout!, ->(**) { {"owner_password" => +"fixture-owner-password"} }) do
+            Gatekeeper::WebsiteDnsPublication.stub(:preflight!, true) do
+              Gatekeeper::Compute::ProvisioningExecutionService.stub(:call, allocation) do
+                ReleaseAssurance::DeploymentJob.perform_now(environment.id)
+              end
+            end
+          end
+        end
+      end
+    end
+    assert_equal "failed", environment.reload.state
+    assert_equal "Fixture stopped before cloud allocation", environment.failure
+    assert_nil request.reload.gatekeeper_node_id
   ensure
     ENV["LIGHTEK_RELEASE_ASSURANCE_RUNNER"] = old_runner
     ApplicationJob.queue_adapter.enqueued_jobs.clear

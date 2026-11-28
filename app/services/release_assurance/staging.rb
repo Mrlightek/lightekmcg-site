@@ -41,7 +41,7 @@ module ReleaseAssurance
     end
 
     def approve!
-      authorize!
+      authorize_target!
       @environment.with_lock do
         raise Policy::Denied, "Only a prepared staging target can be approved" unless @environment.state == "prepared"
         raise Policy::Denied, "First approve the request through Gatekeeper" unless @request.reload.executable? && @request.approval_status == "approved"
@@ -153,7 +153,6 @@ module ReleaseAssurance
 
     def queue_retirement!
       Policy.authorize!(@actor, @candidate)
-      Policy.runner!
       @environment.with_lock do
         raise Policy::Denied, "Deployment is in progress" if @environment.state == "deploying"
         return if @environment.state == "retired"
@@ -203,8 +202,12 @@ module ReleaseAssurance
     private
 
     def authorize!
-      Policy.authorize!(@actor, @candidate)
       Policy.runner!
+      authorize_target!
+    end
+
+    def authorize_target!
+      Policy.authorize!(@actor, @candidate)
       Policy.hostname!(@hostname)
       raise Policy::Denied, "Staging approval expired" unless @environment.expires_at.future?
     end

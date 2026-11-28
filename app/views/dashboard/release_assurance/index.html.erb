@@ -9,9 +9,10 @@
   <section class="infra-panel p-3" aria-labelledby="release-candidates">
     <h2 id="release-candidates">Release candidates</h2>
     <% if @staging_request %>
-      <p>Choose a published MSP candidate for Gatekeeper request #<%= @staging_request.id %>.</p>
+      <p>Choose a published candidate for Gatekeeper request #<%= @staging_request.id %>.</p>
+      <%= link_to "Manage release candidates", dashboard_release_assurance_index_path, class: "infra-button" %>
       <% if @candidates.empty? %>
-        <p>No published MSP candidate is available in this Dashboard. Your Gatekeeper approval is already recorded.</p>
+        <p>No published candidate is available. Assemble and publish one in Release Assurance, or register a published MSP candidate below. Your Gatekeeper approval is already recorded.</p>
         <%= form_with url: import_msp_dashboard_release_assurance_index_path, class: "infra-form" do |form| %>
           <%= form.hidden_field :request_id, value: @staging_request.id %>
           <div class="infra-field">

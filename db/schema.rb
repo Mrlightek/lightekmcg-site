@@ -1396,6 +1396,203 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_27_210000) do
     t.check_constraint "wholesale_price_cents IS NULL OR wholesale_price_cents > 0", name: "hosting_wholesale_positive"
   end
 
+  create_table "it_device_maintenance_actions", force: :cascade do |t|
+    t.bigint "network_managed_device_id", null: false
+    t.bigint "owner_id", null: false
+    t.bigint "approved_by_id", null: false
+    t.string "action_code", null: false
+    t.string "status", default: "approved", null: false
+    t.string "request_nonce", null: false
+    t.datetime "expires_at", null: false
+    t.datetime "reported_at"
+    t.jsonb "result", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.datetime "starts_at"
+    t.string "expected_recovery_digest", limit: 64
+    t.datetime "owner_consented_at"
+    t.datetime "claimed_at"
+    t.string "patch_target", limit: 256
+    t.index ["approved_by_id"], name: "index_it_device_maintenance_actions_on_approved_by_id"
+    t.index ["network_managed_device_id", "status", "expires_at"], name: "index_it_device_actions_on_device_status_expiry"
+    t.index ["network_managed_device_id"], name: "idx_on_network_managed_device_id_1c029f5df8"
+    t.index ["owner_id"], name: "index_it_device_maintenance_actions_on_owner_id"
+    t.index ["request_nonce"], name: "index_it_device_maintenance_actions_on_request_nonce", unique: true
+  end
+
+  create_table "it_managed_device_incidents", force: :cascade do |t|
+    t.bigint "network_managed_device_id", null: false
+    t.bigint "owner_id", null: false
+    t.string "finding_code", null: false
+    t.string "status", default: "open", null: false
+    t.datetime "first_observed_at", null: false
+    t.datetime "last_observed_at", null: false
+    t.datetime "resolved_at"
+    t.integer "observation_count", default: 1, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["network_managed_device_id", "finding_code", "status"], name: "idx_it_device_incident_state"
+    t.index ["network_managed_device_id", "finding_code"], name: "idx_unique_open_it_device_finding", unique: true, where: "((status)::text = 'open'::text)"
+    t.index ["owner_id"], name: "index_it_managed_device_incidents_on_owner_id"
+  end
+
+  create_table "it_remote_support_recordings", force: :cascade do |t|
+    t.bigint "it_remote_support_session_id", null: false
+    t.datetime "customer_consented_at"
+    t.datetime "technician_consented_at"
+    t.datetime "started_at"
+    t.datetime "revoked_at"
+    t.datetime "expires_at"
+    t.text "payload"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["expires_at"], name: "index_it_remote_support_recordings_on_expires_at"
+    t.index ["it_remote_support_session_id"], name: "index_remote_recordings_on_session", unique: true
+  end
+
+  create_table "it_remote_support_sessions", force: :cascade do |t|
+    t.bigint "it_service_request_id", null: false
+    t.bigint "customer_id", null: false
+    t.bigint "technician_id", null: false
+    t.bigint "technician_session_id", null: false
+    t.bigint "customer_session_id"
+    t.string "state", default: "requested", null: false
+    t.datetime "expires_at", null: false
+    t.datetime "consented_at"
+    t.datetime "ended_at"
+    t.string "end_reason"
+    t.text "offer_sdp"
+    t.text "answer_sdp"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.datetime "display_reported_at"
+    t.index ["customer_id"], name: "index_it_remote_support_open_on_customer_id", unique: true, where: "((state)::text = ANY ((ARRAY['requested'::character varying, 'approved'::character varying])::text[]))"
+    t.index ["it_service_request_id"], name: "index_it_remote_support_sessions_on_it_service_request_id"
+    t.index ["state", "expires_at"], name: "index_it_remote_support_sessions_on_state_and_expires_at"
+    t.index ["technician_id"], name: "index_it_remote_support_open_on_technician_id", unique: true, where: "((state)::text = ANY ((ARRAY['requested'::character varying, 'approved'::character varying])::text[]))"
+  end
+
+  create_table "it_remote_support_transfers", force: :cascade do |t|
+    t.bigint "it_remote_support_session_id", null: false
+    t.bigint "sender_id", null: false
+    t.string "filename", null: false
+    t.string "media_type", null: false
+    t.string "sha256", null: false
+    t.integer "byte_size", null: false
+    t.string "state", null: false
+    t.text "payload"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["it_remote_support_session_id"], name: "index_remote_transfers_on_session"
+    t.check_constraint "(payload IS NOT NULL) = (state::text = ANY (ARRAY['scanning'::character varying, 'awaiting_acceptance'::character varying, 'accepted'::character varying]::text[]))", name: "remote_transfer_payload_state"
+    t.check_constraint "byte_size >= 1 AND byte_size <= 1048576", name: "remote_transfer_size"
+    t.check_constraint "state::text = ANY (ARRAY['scanning'::character varying, 'awaiting_acceptance'::character varying, 'accepted'::character varying, 'downloaded'::character varying, 'cancelled'::character varying, 'quarantined'::character varying, 'scan_failed'::character varying]::text[])", name: "remote_transfer_state"
+  end
+
+  create_table "it_service_coverage_claims", force: :cascade do |t|
+    t.bigint "period_id", null: false
+    t.bigint "reservation_id", null: false
+    t.bigint "service_request_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["period_id"], name: "index_it_service_coverage_claims_on_period_id"
+    t.index ["reservation_id"], name: "index_it_service_coverage_claims_on_reservation_id", unique: true
+  end
+
+  create_table "it_service_coverage_periods", force: :cascade do |t|
+    t.bigint "membership_id", null: false
+    t.bigint "invoice_id", null: false
+    t.datetime "starts_at", null: false
+    t.datetime "ends_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["invoice_id"], name: "index_it_service_coverage_periods_on_invoice_id", unique: true
+    t.index ["membership_id"], name: "index_it_service_coverage_periods_on_membership_id"
+  end
+
+  create_table "it_service_diagnostic_consents", force: :cascade do |t|
+    t.bigint "it_service_request_id", null: false
+    t.bigint "granted_by_id", null: false
+    t.datetime "granted_at", null: false
+    t.datetime "revoked_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["granted_by_id"], name: "index_it_service_diagnostic_consents_on_granted_by_id"
+    t.index ["it_service_request_id"], name: "index_it_service_diagnostic_consents_on_it_service_request_id", unique: true
+  end
+
+  create_table "it_service_events", force: :cascade do |t|
+    t.bigint "it_service_request_id", null: false
+    t.bigint "actor_id", null: false
+    t.string "from_status", null: false
+    t.string "to_status", null: false
+    t.text "note", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["actor_id"], name: "index_it_service_events_on_actor_id"
+    t.index ["it_service_request_id"], name: "index_it_service_events_on_it_service_request_id"
+  end
+
+  create_table "it_service_memberships", force: :cascade do |t|
+    t.bigint "plan_id", null: false
+    t.bigint "customer_id", null: false
+    t.bigint "order_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["customer_id"], name: "index_it_service_memberships_on_customer_id"
+    t.index ["order_id"], name: "index_it_service_memberships_on_order_id", unique: true
+    t.index ["plan_id"], name: "index_it_service_memberships_on_plan_id"
+  end
+
+  create_table "it_service_payouts", force: :cascade do |t|
+    t.bigint "service_request_id", null: false
+    t.bigint "employer_id", null: false
+    t.bigint "technician_id", null: false
+    t.bigint "prepared_by_id", null: false
+    t.bigint "pay_statement_id", null: false
+    t.integer "gross_cents", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["employer_id"], name: "index_it_service_payouts_on_employer_id"
+    t.index ["pay_statement_id"], name: "index_it_service_payouts_on_pay_statement_id"
+    t.index ["prepared_by_id"], name: "index_it_service_payouts_on_prepared_by_id"
+    t.index ["service_request_id"], name: "index_it_service_payouts_on_service_request_id", unique: true
+    t.index ["technician_id"], name: "index_it_service_payouts_on_technician_id"
+  end
+
+  create_table "it_service_plans", force: :cascade do |t|
+    t.bigint "product_id", null: false
+    t.bigint "resource_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["product_id"], name: "index_it_service_plans_on_product_id", unique: true
+    t.index ["resource_id"], name: "index_it_service_plans_on_resource_id", unique: true
+  end
+
+  create_table "it_service_requests", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "service_code", null: false
+    t.string "delivery_mode", null: false
+    t.string "status", default: "requested", null: false
+    t.string "device_platform"
+    t.text "description", null: false
+    t.text "service_location"
+    t.text "resolution_notes"
+    t.datetime "closed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.bigint "network_managed_device_id"
+    t.bigint "reservation_id"
+    t.bigint "technician_id"
+    t.datetime "technician_assigned_at"
+    t.index ["network_managed_device_id"], name: "index_it_service_requests_on_network_managed_device_id"
+    t.index ["reservation_id"], name: "index_it_service_requests_on_reservation_id", unique: true
+    t.index ["technician_id"], name: "index_it_service_requests_on_technician_id"
+    t.index ["user_id", "created_at"], name: "index_it_service_requests_on_user_id_and_created_at"
+    t.index ["user_id"], name: "index_it_service_requests_on_user_id"
+    t.check_constraint "delivery_mode::text = ANY (ARRAY['remote'::character varying, 'onsite'::character varying]::text[])", name: "it_service_delivery_mode"
+  end
+
   create_table "job_items", force: :cascade do |t|
     t.string "title"
     t.text "description"
@@ -4233,6 +4430,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_27_210000) do
     t.integer "cost_floor_cents", default: 0, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.boolean "it_service_appointment", default: false, null: false
     t.index ["product_id"], name: "index_lightek_reservation_resources_on_product_id"
     t.index ["site_id"], name: "index_lightek_reservation_resources_on_site_id"
   end
@@ -5340,9 +5538,15 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_27_210000) do
     t.datetime "enrolled_at"
     t.datetime "last_seen_at"
     t.string "last_heartbeat_ip"
+    t.bigint "owner_id"
+    t.jsonb "health_telemetry", default: {}, null: false
+    t.datetime "health_telemetry_at"
+    t.boolean "managed_monitoring_enabled", default: false, null: false
     t.index ["device_type", "status"], name: "index_network_managed_devices_on_device_type_and_status"
     t.index ["enrollment_token_digest"], name: "index_network_managed_devices_on_enrollment_token_digest", unique: true
     t.index ["identifier"], name: "index_network_managed_devices_on_identifier", unique: true
+    t.index ["managed_monitoring_enabled", "id"], name: "idx_managed_devices_monitoring"
+    t.index ["owner_id"], name: "index_network_managed_devices_on_owner_id"
   end
 
   create_table "network_ports", force: :cascade do |t|
@@ -7723,6 +7927,36 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_27_210000) do
   add_foreign_key "hosting_packages", "compute_providers"
   add_foreign_key "hosting_packages", "gatekeeper_application_templates"
   add_foreign_key "hosting_packages", "lightek_commerce_products", column: "product_id"
+  add_foreign_key "it_device_maintenance_actions", "network_managed_devices"
+  add_foreign_key "it_device_maintenance_actions", "users", column: "approved_by_id"
+  add_foreign_key "it_device_maintenance_actions", "users", column: "owner_id"
+  add_foreign_key "it_managed_device_incidents", "network_managed_devices"
+  add_foreign_key "it_managed_device_incidents", "users", column: "owner_id"
+  add_foreign_key "it_remote_support_recordings", "it_remote_support_sessions"
+  add_foreign_key "it_remote_support_sessions", "users", column: "customer_id"
+  add_foreign_key "it_remote_support_sessions", "users", column: "technician_id"
+  add_foreign_key "it_remote_support_transfers", "it_remote_support_sessions"
+  add_foreign_key "it_remote_support_transfers", "users", column: "sender_id"
+  add_foreign_key "it_service_coverage_claims", "it_service_coverage_periods", column: "period_id"
+  add_foreign_key "it_service_coverage_claims", "lightek_reservations", column: "reservation_id"
+  add_foreign_key "it_service_coverage_periods", "it_service_memberships", column: "membership_id"
+  add_foreign_key "it_service_coverage_periods", "lightek_commerce_billing_invoices", column: "invoice_id"
+  add_foreign_key "it_service_diagnostic_consents", "it_service_requests"
+  add_foreign_key "it_service_diagnostic_consents", "users", column: "granted_by_id"
+  add_foreign_key "it_service_events", "it_service_requests"
+  add_foreign_key "it_service_events", "users", column: "actor_id"
+  add_foreign_key "it_service_memberships", "it_service_plans", column: "plan_id"
+  add_foreign_key "it_service_memberships", "lightek_commerce_orders", column: "order_id"
+  add_foreign_key "it_service_memberships", "users", column: "customer_id"
+  add_foreign_key "it_service_payouts", "lightek_people_pay_statements", column: "pay_statement_id"
+  add_foreign_key "it_service_payouts", "users", column: "employer_id"
+  add_foreign_key "it_service_payouts", "users", column: "prepared_by_id"
+  add_foreign_key "it_service_payouts", "users", column: "technician_id"
+  add_foreign_key "it_service_plans", "lightek_commerce_products", column: "product_id"
+  add_foreign_key "it_service_plans", "lightek_reservation_resources", column: "resource_id"
+  add_foreign_key "it_service_requests", "lightek_reservations", column: "reservation_id"
+  add_foreign_key "it_service_requests", "network_managed_devices"
+  add_foreign_key "it_service_requests", "users", column: "technician_id"
   add_foreign_key "lightek_accounting_audit_events", "lightek_accounting_books", column: "book_id"
   add_foreign_key "lightek_accounting_audit_events", "users", column: "actor_id"
   add_foreign_key "lightek_accounting_automations", "lightek_accounting_books", column: "book_id"
@@ -8197,6 +8431,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_27_210000) do
   add_foreign_key "marlon_project_type_capability_packs", "marlon_project_types", column: "project_type_id"
   add_foreign_key "marlon_ticket_events", "marlon_tickets", column: "ticket_id"
   add_foreign_key "marlon_timesheets", "marlon_projects", column: "project_id"
+  add_foreign_key "network_managed_devices", "users", column: "owner_id"
   add_foreign_key "nevaeh_agenda_items", "users"
   add_foreign_key "nevaeh_agent_runs", "nevaeh_agent_workers"
   add_foreign_key "nevaeh_agent_runs", "nevaeh_os_actions"

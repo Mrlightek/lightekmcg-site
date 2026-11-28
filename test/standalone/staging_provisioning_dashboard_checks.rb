@@ -19,6 +19,9 @@ class User < ApplicationRecord
 end
 class GatekeeperNode < ApplicationRecord
   has_many :gatekeeper_projects
+  belongs_to :owner, polymorphic: true, optional: true
+
+  def local? = ip_address == "127.0.0.1"
 end
 class GatekeeperProject < ApplicationRecord
   belongs_to :gatekeeper_node, optional: true
@@ -104,9 +107,21 @@ ActiveRecord::Schema.define do
     t.json :metadata, default: {}
     t.timestamps
   end
-  create_table(:gatekeeper_nodes) { |t| t.string :name; t.string :status }
+  create_table(:gatekeeper_nodes) do |t|
+    %i[name status ip_address ssh_user provider_resource_id].each { |field| t.string field }
+    t.integer :ssh_port
+    t.integer :compute_provider_id
+    t.references :owner, polymorphic: true
+    t.json :metadata
+  end
   create_table(:gatekeeper_projects) { |t| t.integer :gatekeeper_node_id; t.string :name }
-  create_table(:gatekeeper_operations) { |t| t.integer :gatekeeper_node_id; t.integer :gatekeeper_project_id }
+  create_table(:gatekeeper_operations) do |t|
+    t.integer :gatekeeper_node_id
+    t.integer :gatekeeper_project_id
+    %i[capability requested_by status].each { |field| t.string field }
+    t.json :parameters
+    t.json :result
+  end
   create_table(:subscription_plans)
   create_table(:provisioning_profiles)
   create_table(:compute_policies)

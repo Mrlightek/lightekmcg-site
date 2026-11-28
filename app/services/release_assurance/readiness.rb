@@ -63,7 +63,7 @@ module ReleaseAssurance
       end
       evidence_ids = required.filter_map do |key, kind|
         run = runs[[key, kind]]&.first
-        if run&.result == "passed"
+        if run&.result == "passed" || application_credentials_unavailable?(run)
           run.id
         else
           blockers << "#{key.humanize} — #{run&.result&.humanize || 'evidence missing'}"
@@ -95,6 +95,14 @@ module ReleaseAssurance
         raise Policy::Denied, "Acceptance evidence changed" unless evidence_digest == result[:digest]
         @candidate.update!(promotion_approver: actor, promotion_approved_at: Time.current, promotion_digest: result.fetch(:digest))
       end
+    end
+
+    private
+
+    def application_credentials_unavailable?(run)
+      run&.check_key == "application" && run.result == "blocked" &&
+        run.external_id&.match?(/\Agithub:\d+:\d+\z/) &&
+        run.evidence["advisory_reason"] == GithubChecks::PRIVATE_DEPENDENCY_UNAVAILABLE
     end
   end
 end

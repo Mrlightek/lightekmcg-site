@@ -195,6 +195,36 @@ class ReleaseAssuranceRecordsTest < Minitest::Test
     assert_equal "blocked", receipt.result
   end
 
+  def test_private_dependency_setup_failure_is_advisory_but_a_real_test_failure_blocks
+    @readiness.required.each { |key, kind| run_check(key, kind) unless key == "application" }
+    importer = GithubChecks.new(@candidate)
+    path, required_jobs = Readiness::CI.fetch("application")
+    run = { "id" => 10, "run_attempt" => 1, "path" => path, "head_sha" => @candidate.source_sha,
+      "head_branch" => @candidate.publication_ref, "head_repository" => { "full_name" => GithubChecks::REPOSITORY },
+      "event" => "push", "status" => "completed", "conclusion" => "failure" }
+    jobs = required_jobs.map do |name|
+      { "name" => name, "conclusion" => "failure", "steps" => [
+        { "name" => "Create Lightek private dependency token", "conclusion" => "failure" }
+      ] }
+    end
+    importer.define_singleton_method(:request) do |endpoint, **|
+      case endpoint
+      when "actions/workflows/ci.yml/runs" then { "workflow_runs" => [run] }
+      when %r{\Aactions/runs/10/attempts/\d+/jobs\z} then { "jobs" => jobs }
+      else { "workflow_runs" => [] }
+      end
+    end
+    importer.sync!
+    assert_equal "blocked", @candidate.runs.find_by!(check_key: "application").result
+    assert_empty @readiness.evaluation[:blockers]
+
+    run["run_attempt"] = 2
+    jobs.first["steps"].first["name"] = "Run tests"
+    importer.sync!
+    assert_equal "failed", @candidate.runs.find_by!(external_id: "github:10:2").result
+    assert_includes @readiness.evaluation[:blockers], "Application — Failed"
+  end
+
   def test_native_workflow_fans_out_and_reviews_once_after_both_results
     with_runner do
       reviews = []

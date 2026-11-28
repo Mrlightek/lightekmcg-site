@@ -5,6 +5,8 @@ require "tmpdir"
 require "shellwords"
 require "fileutils"
 require "socket"
+require "digest"
+require "ipaddr"
 
 module Gatekeeper
   # Uses existing node/request records, Vault policy and operation receipts.
@@ -216,12 +218,23 @@ module Gatekeeper
         options[:key_data] = [secrets["ssh_private_key"]] if secrets["ssh_private_key"].present?
         options[:keys] = [@node.ssh_key_path] if @node.ssh_key_path.present?
         options[:auth_methods] = %w[publickey password keyboard-interactive]
+        worker = @staging&.remote_worker
         @deployment_stage = "ssh_authentication"
         Net::SSH.start(@node.ip_address, @node.ssh_user, **options) do |ssh|
           installed = false
           begin
-            command = "umask 077; mkdir -p ~/.ssh; chmod 700 ~/.ssh; touch ~/.ssh/authorized_keys; chmod 600 ~/.ssh/authorized_keys; printf '%s\\n' #{Shellwords.escape(public_key)} >> ~/.ssh/authorized_keys"
-            ssh.exec!(command) { |_channel, _stream, _data| }
+            entry = public_key
+            if worker
+              worker_ip = IPAddr.new(worker.verify_node!.ip_address.to_s)
+              raise Invalid, "Isolated worker requires an IPv4 address" unless worker_ip.ipv4?
+              expires = [@staging.expires_at, Time.now + 3600].min.utc.strftime("%Y%m%d%H%M%SZ")
+              # The existing native installer invokes SSH with -tt.
+              entry = %(restrict,pty,from="#{worker_ip}",expiry-time="#{expires}" #{public_key})
+            end
+            command = "umask 077; install -d -m 0700 ~/.ssh && touch ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys && printf '%s\\n' #{Shellwords.escape(entry)} >> ~/.ssh/authorized_keys"
+            status = {}
+            ssh.exec!(command, status: status) { |_channel, _stream, _data| }
+            raise Invalid, "Could not authorize the temporary deployment key" unless status[:exit_code] == 0
             installed = true
             input = config.slice("domain", "site_name", "headline", "description", "email", "owner_role", "owner_email", "reservation_experience", "reservation_federation", "branding", "demo_content", "managed_package", "pwa_member", "pwa_pool")
             if config['reservation_federation']
@@ -234,7 +247,15 @@ module Gatekeeper
             input.merge!("owner_password" => password, "ssh" => "root@#{@node.ip_address}",
               "port" => @node.ssh_port, "public_ip" => @node.ip_address, "ssh_key_path" => key, "external_dns" => @external_dns)
             @deployment_stage = "remote_installer"
-            receipt = run_packager(input)
+            receipt = if worker
+              host_key = ssh.exec!("cut -d ' ' -f 1,2 /etc/ssh/ssh_host_ed25519_key.pub").to_s.strip
+              raise Invalid, "SSH host key for staging is unavailable" unless host_key.match?(/\Assh-ed25519 [A-Za-z0-9+\/=]+\z/)
+
+              result = worker.deploy!(staging_packager_input(input), target_host_key: host_key)
+              validate_worker_receipt!(result, config)
+            else
+              run_packager(input)
+            end
             if @staging
               raise Invalid, "Incorrect staging revision" unless receipt["source_sha"] == @staging.source_sha
 
@@ -243,7 +264,7 @@ module Gatekeeper
             end
           ensure
             if installed
-              cleanup = "from pathlib import Path; p=Path.home()/'.ssh/authorized_keys'; lines=p.read_text().splitlines(); p.write_text(''.join(s+'\\n' for s in lines if s.strip()!=#{public_key.inspect}))"
+              cleanup = "from pathlib import Path; p=Path.home()/'.ssh/authorized_keys'; lines=p.read_text().splitlines(); p.write_text(''.join(s+'\\n' for s in lines if not s.strip().endswith(#{public_key.inspect})))"
               begin
                 ssh.exec!("python3 -c #{Shellwords.escape(cleanup)}")
               rescue StandardError
@@ -293,15 +314,35 @@ module Gatekeeper
       " [installer #{@installer_failure[:scope]} line #{@installer_failure[:line]} exit #{@installer_failure[:exit]}]"
     end
 
+    def staging_packager_input(config)
+      config.merge("staging" => true, "staging_beta_key" => @staging.beta_key,
+        "sidebar_sections" => DymondDash::NavSection.order(:position).map { |section| section.attributes.slice("slug", "label", "position") })
+    end
+
+    def validate_worker_receipt!(receipt, config)
+      raise Invalid, "Isolated worker returned an incomplete staging receipt" unless
+        WebsiteReadiness.verified?(receipt, domain: @domain, owner_email: config["owner_email"]) &&
+        receipt["source_sha"] == @staging.source_sha && receipt["adapter"] == "native_rails"
+
+      root = "/opt/lightek-sites/#{@domain}"
+      key = Digest::SHA256.hexdigest(@domain)
+      expected = {"app_root" => "#{root}/current", "app_user" => "lightek", "env_file" => "#{root}/.env",
+        "ruby_bin" => "/home/lightek/.rbenv/versions/3.3.6/bin", "health_url" => "https://#{@domain}/__lightek/website-health",
+        "revision_url" => "https://#{@domain}/__lightek/release", "worker_mode" => "systemd",
+        "worker_service" => "lightek-#{key[0, 12]}-sidekiq", "compose_project" => "lt_#{key[0, 16]}",
+        "compose_file" => "#{root}/dependencies.yml", "db_service" => "db"}
+      raise Invalid, "Isolated worker returned unexpected staging runtime settings" unless receipt["fleet_config"] == expected
+
+      receipt.slice("package_sha256", "url", "release", "source_sha", "adapter", "fleet_config",
+        "public_https_verified", "owner_login_verified", "health", "verified_at")
+    end
+
     def run_packager(config)
       @installer_failure = nil
       receipt_path = nil
       passed = false
       root = Pathname.new(@staging&.source_root || Rails.root)
-      if @staging
-        config = config.merge("staging" => true, "staging_beta_key" => @staging.beta_key,
-          "sidebar_sections" => DymondDash::NavSection.order(:position).map { |section| section.attributes.slice("slug", "label", "position") })
-      end
+      config = staging_packager_input(config) if @staging
       env = @staging ? Bundler.unbundled_env.merge("BUNDLE_GEMFILE" => root.join("Gemfile").to_s) : {}
       # Unset inherited Bundler variables as well as adding the clean environment.
       env = ENV.keys.index_with { nil }.merge(env) if @staging

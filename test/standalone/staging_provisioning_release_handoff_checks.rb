@@ -180,6 +180,7 @@ class StagingProvisioningDashboardChecks
     node = GatekeeperNode.create!(name: "worker", status: "healthy", ip_address: "203.0.113.27",
       ssh_port: 22, ssh_user: "root", provider_resource_id: "1234", owner: @operator, metadata: {})
     old_worker = ENV["LIGHTEK_RELEASE_ASSURANCE_WORKER_NODE_ID"]
+    old_networks = ENV["LIGHTEK_RELEASE_ASSURANCE_TEST_NETWORKS"]
     old_runner = ENV["LIGHTEK_RELEASE_ASSURANCE_RUNNER"]
     ENV["LIGHTEK_RELEASE_ASSURANCE_WORKER_NODE_ID"] = node.id.to_s
     ENV["LIGHTEK_RELEASE_ASSURANCE_RUNNER"] = "1"
@@ -208,10 +209,64 @@ class StagingProvisioningDashboardChecks
     assert_equal "failed", environment.reload.state
     assert_equal "Fixture worker preflight failed", environment.failure
     assert_nil request.reload.gatekeeper_node_id
+
+    target = GatekeeperNode.create!(name: request.node_label, status: "healthy", ip_address: "203.0.113.28",
+      ssh_port: 22, ssh_user: "root", provider_resource_id: "3210", owner: request.owner,
+      compute_provider_id: request.compute_provider_id, metadata: {})
+    allocation = GatekeeperOperation.create!(gatekeeper_node: node, capability: "provision_compute_node",
+      status: "succeeded", result: {"gatekeeper_node_id" => target.id})
+    failed = GatekeeperOperation.create!(gatekeeper_node: target, capability: "deploy_website",
+      status: "failed", requested_by: @operator.email_address, parameters: {"domain" => HOSTNAME})
+    zone, name = staging.send(:dns_target!)
+    request.update!(gatekeeper_node: target, gatekeeper_operation: allocation, execution_status: "succeeded",
+      metadata: request.metadata.merge("provider_resource_id" => target.provider_resource_id,
+        "staging_dns_record" => {"zone" => zone, "name" => name, "record_id" => "123", "ipv4" => target.ip_address}))
+
+    retry_staging = ReleaseAssurance::Staging.new(environment, @operator)
+    assert_raises(ReleaseAssurance::Policy::Denied) do
+      retry_staging.deploy!(retry_operation: failed, provider_resource_id: "999")
+    end
+    assert_equal "Fixture worker preflight failed", environment.reload.failure
+    assert_equal "failed", environment.state
+
+    dns = Struct.new(:records).new([{"id" => "123", "type" => "A", "name" => name, "data" => target.ip_address}])
+    retry_staging.define_singleton_method(:staging_dns) { [dns, name] }
+    worker.define_singleton_method(:preflight!) { true }
+    deploy = lambda do |actor:, request:, domain:, staging:, existing_node_id:|
+      assert_equal target.id, existing_node_id
+      assert_equal @operator, actor
+      assert_equal target, request.gatekeeper_node
+      staging.authorize_deployment!(actor: actor, request: request, domain: domain)
+      assert_raises(ReleaseAssurance::Policy::Denied) do
+        dns.records.first["id"] = "changed"
+        staging.publish_dns!(target)
+      ensure
+        dns.records.first["id"] = "123"
+      end
+      staging.publish_dns!(target)
+      raise Gatekeeper::WebsiteDeployment::InstallFailed, "Fixture existing-node install failed"
+    end
+    Resolv.stub(:getaddresses, [target.ip_address]) do
+      Gatekeeper::Compute::LinodeCatalogService.stub(:call, CATALOG) do
+        Gatekeeper::WebsiteDeployment.stub(:provision_and_run!, deploy) do
+          retry_staging.stub(:remote_worker, worker) do
+            ENV["LIGHTEK_RELEASE_ASSURANCE_TEST_NETWORKS"] = "203.0.113.27/32"
+            forbid_execution { retry_staging.deploy!(retry_operation: failed, provider_resource_id: "3210") }
+          end
+        end
+      end
+    end
+    assert_equal "Fixture existing-node install failed", environment.reload.failure
+    assert_equal target, request.reload.gatekeeper_node
+    assert_equal allocation, request.gatekeeper_operation
   ensure
     ENV["LIGHTEK_RELEASE_ASSURANCE_WORKER_NODE_ID"] = old_worker
+    ENV["LIGHTEK_RELEASE_ASSURANCE_TEST_NETWORKS"] = old_networks
     ENV["LIGHTEK_RELEASE_ASSURANCE_RUNNER"] = old_runner
     environment&.destroy!
+    failed&.destroy!
+    allocation&.destroy!
+    target&.destroy!
     candidate&.destroy!
     node&.destroy!
     request&.destroy!

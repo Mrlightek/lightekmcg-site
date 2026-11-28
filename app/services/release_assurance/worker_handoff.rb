@@ -7,6 +7,16 @@ require "timeout"
 
 module ReleaseAssurance
   class WorkerHandoff
+    class Failure < Policy::Denied
+      PHASES = %w[input source bundle chromium connect package dns upload install verification receipt runtime transport].freeze
+      attr_reader :phase
+
+      def initialize(value)
+        @phase = PHASES.include?(value) ? value : "transport"
+        super("Isolated staging worker failed at #{@phase}")
+      end
+    end
+
     MAX_PNG_BYTES = 2 * 1024 * 1024
     MAX_RESPONSE_BYTES = 3 * 1024 * 1024
     WORKER_ROOT = "/opt/lightek-release-worker"
@@ -94,7 +104,7 @@ module ReleaseAssurance
       credential = LightekVault::Service.checkout!(slug: node.metadata.fetch("node_credential_secret_slug"),
         consumer: Gatekeeper::WebsiteDeployment::CONSUMER, purpose: "node_bootstrap", requested_by: candidate.operator.email_address)
       command = Shellwords.join(["runuser", "-u", "lightek", "--", "env", "-i", "HOME=/home/lightek",
-        "PATH=#{RUBY_BIN}:/usr/local/bin:/usr/bin:/bin", "NODE_PATH=#{WORKER_ROOT}/node_modules",
+        "PATH=#{RUBY_BIN}:/usr/local/bin:/usr/bin:/bin", "LANG=C.UTF-8", "NODE_PATH=#{WORKER_ROOT}/node_modules",
         "timeout", "--kill-after=10s", "#{seconds}s", "#{RUBY_BIN}/ruby",
         "#{WORKER_ROOT}/script/lightek/release_assurance_worker.rb"])
       message = payload.merge("action" => action, "hostname" => Policy.hostname!(@environment.hostname),
@@ -119,14 +129,17 @@ module ReleaseAssurance
           ssh.loop
         end
       end
-      raise Policy::Denied, "Isolated worker could not complete #{action}" unless status == 0
+      if status != 0
+        response = JSON.parse(output)
+        raise Failure.new(response.is_a?(Hash) ? response["error"] : nil)
+      end
 
       response = JSON.parse(output)
       raise Policy::Denied, "Invalid staging worker response" unless response.is_a?(Hash)
 
       response
     rescue JSON::ParserError, Timeout::Error, KeyError, IOError, SocketError, SystemCallError, Net::SSH::Exception
-      raise Policy::Denied, "Isolated worker could not complete #{action}"
+      raise Failure.new("transport")
     ensure
       credential&.each_value { |value| value.clear if value.is_a?(String) && !value.frozen? }
     end

@@ -14,6 +14,7 @@ module Gatekeeper
     extend WebsiteOwnerAccess
     CONSUMER = name.freeze
     class Invalid < StandardError; end
+    class InstallFailed < Invalid; end
 
     def self.authorize!(actor)
       raise Invalid, "A super_admin operator is required" unless actor&.persisted? && actor.role == "super_admin"
@@ -94,7 +95,7 @@ module Gatekeeper
       new(actor:, node:, domain:, staging:, external_dns:).run!
     end
 
-    def self.provision_and_run!(actor:, request:, domain:, staging: nil, external_dns: false)
+    def self.provision_and_run!(actor:, request:, domain:, staging: nil, external_dns: false, existing_node_id: nil)
       if request.metadata.to_h["release_assurance_staging"]
         raise Invalid, "Use Release Assurance for this dedicated staging request" unless staging
         staging.authorize_deployment!(actor:, request:, domain:)
@@ -114,6 +115,9 @@ module Gatekeeper
         end
       end
       node = request.reload.gatekeeper_node
+      if existing_node_id && node&.id != existing_node_id
+        raise Invalid, "Existing staging node binding changed; allocation was not attempted"
+      end
       if node.nil?
         raise Invalid, "Request is not approved and ready; no instance was created" unless request.executable?
         arguments = { request: request, requested_by: actor.email_address }
@@ -290,10 +294,15 @@ module Gatekeeper
       Gatekeeper::Fleet::Inventory.sync_node!(@node)
       {operation_id: operation.id, url: receipt.fetch("url"), verified: true}
     rescue StandardError => error
+      worker_phase = if defined?(ReleaseAssurance::WorkerHandoff::Failure) && error.is_a?(ReleaseAssurance::WorkerHandoff::Failure)
+        "; worker step: #{error.phase}"
+      else
+        ""
+      end
       if operation
         stage = @deployment_stage || "initialization"
-        Rails.logger.error("[Lightek deployment] operation=#{operation.id} stage=#{stage} exception=#{error.class.name}#{installer_failure_summary}")
-        safe_error = Invalid.new("Website deployment failed at #{stage} (#{error.class.name})#{installer_failure_summary}; inspect the deployment terminal and retry the same node")
+        Rails.logger.error("[Lightek deployment] operation=#{operation.id} stage=#{stage} exception=#{error.class.name}#{installer_failure_summary}#{worker_phase}")
+        safe_error = Invalid.new("Website deployment failed at #{stage} (#{error.class.name})#{installer_failure_summary}#{worker_phase}; inspect the deployment terminal and retry the same node")
         operation.update!(status: "failed", exit_status: 1, completed_at: Time.current,
           error_class: error.class.name, error_message: safe_error.message)
         begin
@@ -304,7 +313,7 @@ module Gatekeeper
           Rails.logger.warn("[Lightek deployment] ticket creation failed: #{ticket_error.class.name}")
         end
       end
-      raise Invalid, "Website deployment failed at #{@deployment_stage || 'initialization'} (#{error.class.name}); operation #{operation&.id || 'not created'}"
+      raise InstallFailed, "Website deployment failed at #{@deployment_stage || 'initialization'} (#{error.class.name})#{worker_phase}; operation #{operation&.id || 'not created'}"
     ensure
       [secrets, root_secret, peer_secrets].compact.each { |payload| payload.each_value { |v| v.clear if v.is_a?(String) && !v.frozen? } }
     end

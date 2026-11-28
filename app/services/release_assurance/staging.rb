@@ -4,6 +4,7 @@ require "digest"
 require "shellwords"
 require "ipaddr"
 require "open3"
+require "resolv"
 
 module ReleaseAssurance
   class Staging
@@ -40,20 +41,31 @@ module ReleaseAssurance
       @hostname = environment.hostname
     end
 
-    def approve!
+    def approve!(enqueue: true)
       authorize_target!
       @environment.with_lock do
         raise Policy::Denied, "Only a prepared staging target can be approved" unless @environment.state == "prepared"
         raise Policy::Denied, "First approve the request through Gatekeeper" unless @request.reload.executable? && @request.approval_status == "approved"
-        validate_request!
-        @environment.update!(state: "approved", approval_digest: binding)
+        @request.with_lock do
+          validate_request!
+          if (node_id = WorkerHandoff.configured_node_id)
+            raise Policy::Denied, "This request already has an isolated worker binding" if
+              @request.metadata.to_h.key?("release_assurance_worker")
+            worker = WorkerHandoff.bind(@environment, node_id)
+            @request.update!(metadata: @request.metadata.to_h.merge("release_assurance_worker" => worker))
+          end
+          @environment.update!(state: "approved", approval_digest: binding)
+        end
       end
-      DeploymentJob.perform_later(@environment.id)
+      DeploymentJob.perform_later(@environment.id) if enqueue
     end
 
     attr_reader :source_root
 
+    def remote_worker = WorkerHandoff.for(@environment)
+
     def source_sha = @candidate.source_sha
+    def expires_at = @environment.expires_at
     def beta_key = BetaAccess.key_for(@environment)
 
     def authorize_compute!(request)
@@ -63,13 +75,15 @@ module ReleaseAssurance
     def authorize_deployment!(actor:, request:, domain:)
       authorize!
       raise Policy::Denied, "Staging deployment binding changed" unless actor == @actor && request == @request &&
-        domain == @hostname && @source_root && @environment.reload.state == "deploying" &&
+        domain == @hostname && (@source_root || @remote_source_verified) && @environment.reload.state == "deploying" &&
         @environment.approval_digest == binding
     end
 
     def publish_dns!(node)
       authorize_deployment!(actor: @actor, request: @request, domain: @hostname)
       raise Policy::Denied, "Staging node binding changed" unless @request.gatekeeper_node_id == node.id
+
+      return verify_retry_dns!(node) if @retry_node_id
 
       Gatekeeper::WebsiteDnsPublication.call!(hostname: @hostname, ipv4: node.ip_address, replace: false,
         expected_target: dns_target!) do |receipt|
@@ -117,36 +131,50 @@ module ReleaseAssurance
       config
     end
 
-    def deploy!
+    def deploy!(retry_operation: nil, provider_resource_id: nil)
       authorize!
       @environment.with_lock do
-        return unless @environment.state == "approved"
-        raise Policy::Denied, "Staging approval or request binding changed" unless @environment.approval_digest == binding && @request.reload.executable? && @request.approval_status == "approved"
-        @environment.update!(state: "deploying")
+        expected_state = retry_operation ? "failed" : "approved"
+        return unless @environment.state == expected_state
+
+        @request.with_lock do
+          raise Policy::Denied, "Staging approval or request binding changed" unless
+            @environment.approval_digest == binding && @request.approval_status == "approved"
+
+          if retry_operation
+            claim_existing_node!(retry_operation, provider_resource_id)
+          elsif !@request.executable?
+            raise Policy::Denied, "Staging provisioning request is not executable"
+          end
+          @environment.update!(state: "deploying", failure: nil)
+          @deployment_claimed = true
+        end
       end
       preflight!
-      Source.new.checkout(@candidate.source_sha, @candidate.publication_ref) do |root|
-        @source_root = root
-        Bundler.with_unbundled_env do
-          _, _, dependencies = Open3.capture3({ "BUNDLE_GEMFILE" => File.join(root, "Gemfile") },
-            "bundle", "check", chdir: root)
-          raise Policy::Denied, "Install the candidate's pinned private dependencies on the staging runner" unless dependencies.success?
-        end
-        result = Gatekeeper::WebsiteDeployment.provision_and_run!(actor: @actor, request: @request,
-          domain: @hostname, staging: self)
-        operation = GatekeeperOperation.find(result.fetch(:operation_id))
-        raise Policy::Denied, "Gatekeeper returned a different deployed revision" unless operation.result.fetch("source_sha") == @candidate.source_sha
-        @environment.update!(deployment_operation: operation)
-        @candidate.with_lock do
-          @environment.update!(state: "ready", failure: nil)
-          @candidate.runs.create!(environment: @environment, check_key: "staging",
-            kind: "automated", result: "passed", source_sha: @candidate.source_sha,
-            evidence: { "operation_id" => operation.id })
-          AcceptanceWorkflow.start!(@candidate, @actor)
+      if (worker = remote_worker)
+        worker.preflight!
+        @remote_source_verified = true
+        install_and_record!
+      else
+        Source.new.checkout(@candidate.source_sha, @candidate.publication_ref) do |root|
+          @source_root = root
+          Bundler.with_unbundled_env do
+            _, _, dependencies = Open3.capture3({ "BUNDLE_GEMFILE" => File.join(root, "Gemfile") },
+              "bundle", "check", chdir: root)
+            raise Policy::Denied, "Install the candidate's pinned private dependencies on the staging runner" unless dependencies.success?
+          end
+          install_and_record!
         end
       end
     rescue StandardError => error
-      reason = error.is_a?(Policy::Denied) || error.is_a?(Gatekeeper::Compute::StagingRequests::Invalid) ? error.message : "Deployment halted (#{error.class.name})."
+      raise unless @deployment_claimed
+
+      reason = if error.is_a?(Policy::Denied) || error.is_a?(Gatekeeper::Compute::StagingRequests::Invalid) ||
+          error.is_a?(Gatekeeper::WebsiteDeployment::InstallFailed)
+        error.message
+      else
+        "Deployment halted (#{error.class.name})."
+      end
       @environment.update!(state: "failed", failure: reason)
       Rails.logger.warn("[Release Assurance] staging=#{@environment.id} error=#{error.class.name}")
     end
@@ -201,6 +229,57 @@ module ReleaseAssurance
 
     private
 
+    def claim_existing_node!(operation, provider_resource_id)
+      node = @request.gatekeeper_node
+      allocation = @request.gatekeeper_operation
+      unless node && allocation && @request.execution_status == "succeeded" && @request.destroyed_at.nil? &&
+          @request.metadata.to_h["delete_state"].blank? &&
+          allocation.status == "succeeded" && allocation.capability == "provision_compute_node" &&
+          allocation.result.to_h["gatekeeper_node_id"] == node.id &&
+          @request.metadata.to_h["provider_resource_id"].to_s == node.provider_resource_id.to_s &&
+          node.provider_resource_id.to_s == provider_resource_id.to_s && node.provider_resource_id.present? &&
+          node.owner == @request.owner && node.compute_provider_id == @request.compute_provider_id &&
+          node.name == @request.node_label && !node.local? && node.status == "healthy" &&
+          operation.gatekeeper_node_id == node.id && operation.capability == "deploy_website" &&
+          operation.status == "failed" && operation.requested_by == @actor.email_address &&
+          operation.parameters.to_h["domain"] == @hostname && @environment.deployment_operation_id.nil? &&
+          GatekeeperOperation.where(gatekeeper_node: node, capability: "deploy_website").order(id: :desc).first&.id == operation.id &&
+          remote_worker
+        raise Policy::Denied, "Retry requires the latest failed install on the same approved staging node"
+      end
+      @retry_node_id = node.id
+    end
+
+    def verify_retry_dns!(node)
+      receipt = @request.reload.metadata.to_h["staging_dns_record"]
+      dns, name = staging_dns
+      matches = dns.records.select { |record| record["name"].to_s.downcase == name }
+      record = matches.first
+      address = node.ip_address.to_s
+      unless node.id == @retry_node_id && receipt && matches.one? && record["type"].to_s.upcase == "A" &&
+          receipt["zone"] == dns_target!.first && receipt["name"] == name && receipt["ipv4"] == address &&
+          receipt["record_id"].present? && receipt["record_id"].to_s == (record["recordId"].presence || record["id"]).to_s &&
+          record["data"].to_s == address && Resolv.getaddresses(@hostname).uniq == [address]
+        raise Policy::Denied, "The existing staging DNS record could not be verified"
+      end
+    end
+
+    def install_and_record!
+      options = {actor: @actor, request: @request, domain: @hostname, staging: self}
+      options[:existing_node_id] = @retry_node_id if @retry_node_id
+      result = Gatekeeper::WebsiteDeployment.provision_and_run!(**options)
+      operation = GatekeeperOperation.find(result.fetch(:operation_id))
+      raise Policy::Denied, "Gatekeeper returned a different deployed revision" unless operation.result.fetch("source_sha") == @candidate.source_sha
+      @environment.update!(deployment_operation: operation)
+      @candidate.with_lock do
+        @environment.update!(state: "ready", failure: nil)
+        @candidate.runs.create!(environment: @environment, check_key: "staging",
+          kind: "automated", result: "passed", source_sha: @candidate.source_sha,
+          evidence: { "operation_id" => operation.id })
+        AcceptanceWorkflow.start!(@candidate, @actor)
+      end
+    end
+
     def authorize!
       Policy.runner!
       authorize_target!
@@ -215,10 +294,16 @@ module ReleaseAssurance
     def binding
       @request.reload
       config = validate_request!
-      Digest::SHA256.hexdigest(JSON.generate([@candidate.source_sha, @hostname, @environment.budget_cents,
+      values = [@candidate.source_sha, @hostname, @environment.budget_cents,
         @environment.expires_at.to_i, @request.id, @request.owner_id, @request.compute_provider_id,
         @request.selected_region, @request.selected_plan, @request.selected_image, @request.approved_at&.to_i,
-        @request.metadata.fetch("staging_provisioning").slice("zone", "vault"), config.except("node_id")]))
+        @request.metadata.fetch("staging_provisioning").slice("zone", "vault"), config.except("node_id")]
+      worker = @request.metadata.to_h["release_assurance_worker"]
+      if worker
+        raise Policy::Denied, "Isolated worker is bound to a different environment" unless worker["environment_id"] == @environment.id
+        values << worker
+      end
+      Digest::SHA256.hexdigest(JSON.generate(values))
     end
 
     def preflight!
@@ -232,8 +317,12 @@ module ReleaseAssurance
           (65_536..327_680).cover?(plan["disk"])
         raise Policy::Denied, "Live pricing or resources exceed the staging approval"
       end
-      dns, name = staging_dns
-      raise Policy::Denied, "Staging hostname already has DNS records" if dns.records.any? { |record| record["name"].to_s.downcase == name }
+      if @retry_node_id
+        verify_retry_dns!(@request.gatekeeper_node)
+      else
+        dns, name = staging_dns
+        raise Policy::Denied, "Staging hostname already has DNS records" if dns.records.any? { |record| record["name"].to_s.downcase == name }
+      end
       networks = ENV.fetch("LIGHTEK_RELEASE_ASSURANCE_TEST_NETWORKS", "").split(",")
       raise Policy::Denied, "Configure scoped tester IPv4 CIDRs on the staging runner" if networks.empty?
       @test_networks = networks.map do |cidr|

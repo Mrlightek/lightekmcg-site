@@ -9,6 +9,12 @@ on:
       - 'app/services/gatekeeper/website_dns_publication.rb'
       - 'app/services/release_assurance/staging.rb'
       - 'app/services/release_assurance/source.rb'
+      - 'app/services/release_assurance/worker_handoff.rb'
+      - 'app/services/release_assurance/browser_smoke.rb'
+      - 'app/services/gatekeeper/website_deployment.rb'
+      - 'script/lightek/release_assurance_worker.rb'
+      - 'script/lightek/release_assurance_handoff.rb'
+      - 'test/standalone/release_assurance_worker_checks.rb'
       - 'config/routes/release_assurance.rb'
       - 'test/standalone/staging_provisioning_release_handoff_checks.rb'
       - 'app/views/dashboard/infrastructure/index.html.erb'
@@ -35,3 +41,4 @@ jobs:
           ruby -e 'gem "json", "2.21.2"; load ARGV.fetch(0)'
           test/standalone/staging_provisioning_release_handoff_checks.rb
       - run: ruby test/standalone/release_assurance_source_checks.rb
+      - run: ruby test/standalone/release_assurance_worker_checks.rb

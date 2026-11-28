@@ -116,15 +116,8 @@ require File.join(ROOT, "app/models/lightek_agency/demo_setting")
 require File.join(ROOT, "app/models/lightek_agency/installed_package")
 require File.join(ROOT, "app/services/lightek_agency/package_policy")
 require File.join(ROOT, "app/services/lightek_pwa/media_ownership")
-ActiveRecord::Schema.define do
-  create_table(:nevaeh_os_actions) do |t|
-    t.references :user
-    t.string :request_key
-    t.string :status
-    t.json :command
-    t.json :result
-  end
-end
+require File.join(ROOT, "db/migrate/20261109090000_create_nevaeh_operating_system")
+CreateNevaehOperatingSystem.new.migrate(:up)
 require File.join(ROOT, "app/models/nevaeh_os_action")
 require File.join(ROOT, "app/services/nevaeh_os/live_show")
 require File.join(ROOT, "app/controllers/dashboard/live_broadcasts_controller")

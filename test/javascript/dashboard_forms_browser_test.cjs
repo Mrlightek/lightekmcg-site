@@ -35,8 +35,10 @@ if (require.main === module) (async()=> {
           assert(!(await page.locator('[data-order-bulk-delete]').isDisabled()));
           await page.locator('[data-order-select]').first().uncheck();
           assert(await page.locator('[data-order-select-all]').evaluate(el=>el.indeterminate));
-          await page.locator('details.dd-order-manage').first().locator('summary').click();
-          assert(await page.locator('[name=fulfillment_reference]').isVisible());
+          const fulfillmentReference = page.locator('[name=fulfillment_reference]');
+          const paidOrder = page.locator('details.dd-order-manage').filter({has: fulfillmentReference});
+          await paidOrder.locator('summary').click();
+          assert(await paidOrder.locator(fulfillmentReference).isVisible());
           const sizes = await page.locator('.dd-order-panels input:not([type=hidden])').evaluateAll(els=>els.map(el=>({field:el.getBoundingClientRect().toJSON(),panel:el.closest('.dd-form-section').getBoundingClientRect().toJSON()})));
           for(const {field,panel} of sizes) assert(field.left>=panel.left && field.right<=panel.right+1,'Field escapes its form panel');
         } else {

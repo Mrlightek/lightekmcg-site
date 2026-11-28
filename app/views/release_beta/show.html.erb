@@ -4,7 +4,7 @@
     <p><%= ReleaseAssurance::Readiness::SCENARIOS.fetch(@assignment.scenario).last %></p>
     <p>Use synthetic data and a disposable device or virtual machine. Keep credentials and personal information out of screenshots and feedback.</p>
     <p>Access expires <%= l(@assignment.expires_at, format: :short) %>.</p>
-    <%= button_to "Open staging sign-in", launch_release_beta_path, class: "btn btn-primary" %>
+    <%= button_to "Open staging sign-in", launch_release_beta_path, class: "btn btn-primary", form: { data: { turbo: false } } %>
     <% unless ReleaseAssurance::Run.exists?(assignment: @assignment) %>
       <%= form_with url: feedback_release_beta_path, multipart: true do |form| %>
         <%= form.label :result %>

@@ -93,8 +93,12 @@ module ReleaseAssuranceWorker
       }
       Open3.popen2e({"PATH" => "#{dir}:#{ENV.fetch('PATH')}", "BUNDLE_FROZEN" => "true"},
         "bash", "script/lightek/website_deploy.sh", "--config-stdin", chdir: root) do |stdin, output, process|
+        stdin.binmode
         stdin.write(JSON.generate(input))
         stdin.close
+        # Installer output can include non-ASCII progress, even when this SSH
+        # process starts with no locale. Only scan for ASCII protocol markers.
+        output.binmode
         output.each_line do |line|
           phase = milestones.fetch(line.strip, phase)
           phase = "verification" if line.start_with?("DEPLOYMENT_STOPPED:") && phase == "install" &&
@@ -138,8 +142,11 @@ if $PROGRAM_NAME == __FILE__
   rescue ReleaseAssuranceWorker::Failure => error
     STDOUT.write(JSON.generate("error" => error.phase))
     exit 1
-  rescue StandardError
+  rescue ArgumentError, KeyError, TypeError, JSON::ParserError, ReleaseAssurance::Policy::Denied
     STDOUT.write(JSON.generate("error" => "input"))
+    exit 1
+  rescue StandardError
+    STDOUT.write(JSON.generate("error" => "runtime"))
     exit 1
   end
 end

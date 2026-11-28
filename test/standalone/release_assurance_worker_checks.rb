@@ -81,7 +81,9 @@ class ReleaseAssuranceWorkerTest < Minitest::Test
         assert_equal 0o600, File.stat(key_path).mode & 0o777
         assert_equal "[203.0.113.18]:2222 ssh-ed25519 YWJj\n", File.read(File.join(directory, "known_hosts"))
         assert_includes File.read(File.join(directory, "ssh")), "StrictHostKeyChecking=yes"
-        output = StringIO.new("Sensitive installer output\nWEBSITE_DEPLOYMENT_PASS=https://#{HOSTNAME}\nReceipt: #{receipt_path}\n")
+        log = "\xE2\x96\x88 installer progress\nWEBSITE_DEPLOYMENT_PASS=https://#{HOSTNAME}\nReceipt: #{receipt_path}\n"
+        # A clean SSH environment can make Ruby apply US-ASCII to the pipe.
+        output = StringIO.new(log.force_encoding(Encoding::US_ASCII))
         status = Struct.new(:success?).new(true)
         block.call(StringIO.new, output, Struct.new(:value).new(status))
       end

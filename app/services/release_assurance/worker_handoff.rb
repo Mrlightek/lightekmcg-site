@@ -8,7 +8,7 @@ require "timeout"
 module ReleaseAssurance
   class WorkerHandoff
     class Failure < Policy::Denied
-      PHASES = %w[input source bundle chromium connect package dns upload install verification receipt transport].freeze
+      PHASES = %w[input source bundle chromium connect package dns upload install verification receipt runtime transport].freeze
       attr_reader :phase
 
       def initialize(value)
@@ -104,7 +104,7 @@ module ReleaseAssurance
       credential = LightekVault::Service.checkout!(slug: node.metadata.fetch("node_credential_secret_slug"),
         consumer: Gatekeeper::WebsiteDeployment::CONSUMER, purpose: "node_bootstrap", requested_by: candidate.operator.email_address)
       command = Shellwords.join(["runuser", "-u", "lightek", "--", "env", "-i", "HOME=/home/lightek",
-        "PATH=#{RUBY_BIN}:/usr/local/bin:/usr/bin:/bin", "NODE_PATH=#{WORKER_ROOT}/node_modules",
+        "PATH=#{RUBY_BIN}:/usr/local/bin:/usr/bin:/bin", "LANG=C.UTF-8", "NODE_PATH=#{WORKER_ROOT}/node_modules",
         "timeout", "--kill-after=10s", "#{seconds}s", "#{RUBY_BIN}/ruby",
         "#{WORKER_ROOT}/script/lightek/release_assurance_worker.rb"])
       message = payload.merge("action" => action, "hostname" => Policy.hostname!(@environment.hostname),

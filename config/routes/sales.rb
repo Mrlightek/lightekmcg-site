@@ -25,6 +25,19 @@ post '/dashboard/sales/tasks', to: 'dashboard/sales_tasks#schedule', as: :dashbo
 patch '/dashboard/sales/tasks/:id', to: 'dashboard/sales_tasks#change', as: :dashboard_sales_task
 get '/dashboard/sales/tasks/:id/calendar', to: 'dashboard/sales_tasks#calendar', as: :calendar_dashboard_sales_task
 get '/dashboard/sales', to: 'dashboard/sales#index', as: :dashboard_sales
+get '/dashboard/sales/materials', to: 'dashboard/sales_partners#materials', as: :dashboard_sales_materials
+get '/dashboard/sales/partners', to: 'dashboard/sales_partners#index', as: :dashboard_sales_partners
+post '/dashboard/sales/partners', to: 'dashboard/sales_partners#create'
+post '/dashboard/sales/partners/:id/revoke', to: 'dashboard/sales_partners#revoke', as: :revoke_dashboard_sales_partner
+get '/sales/partner-payouts/:id', to: 'sales_partner_payouts#show', as: :sales_partner_payout_setup
+post '/sales/partner-payouts/:id', to: 'sales_partner_payouts#create'
+post '/dashboard/sales/partners/:id/payout-invitation', to: 'dashboard/sales_partners#invite_payout_setup', as: :invite_dashboard_sales_partner_payout
+post '/dashboard/sales/partners/payout-sender/verify', to: 'dashboard/sales_partners#verify_payout_sender', as: :verify_dashboard_sales_payout_sender
+post '/dashboard/sales/partners/:id/recipient', to: 'dashboard/sales_partners#link_recipient', as: :link_dashboard_sales_partner_recipient
+post '/dashboard/sales/commissions/:id/prepare', to: 'dashboard/sales_partners#prepare_commission', as: :prepare_dashboard_sales_commission
+post '/dashboard/sales/commission-payouts/:id/release', to: 'dashboard/sales_partners#release_commission', as: :release_dashboard_sales_commission_payout
+post '/dashboard/sales/commission-payouts/:id/refresh', to: 'dashboard/sales_partners#refresh_commission', as: :refresh_dashboard_sales_commission_payout
+post '/dashboard/sales/commissions/:id/receipt', to: 'dashboard/sales_partners#record_payout', as: :record_dashboard_sales_commission
 get '/dashboard/sales/:kind/new', to: 'dashboard/sales#new', as: :new_dashboard_sales_record
 post '/dashboard/sales/:kind', to: 'dashboard/sales#create', as: :dashboard_sales_records
 get '/dashboard/sales/:kind/:id', to: 'dashboard/sales#show', as: :dashboard_sales_record

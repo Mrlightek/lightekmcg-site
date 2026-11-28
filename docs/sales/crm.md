@@ -155,3 +155,19 @@ Deployment requires `db:migrate`; the migration adds the CRM tables and enriches
 ## Campaign attribution
 
 [Growth Foundation](growth-foundation.md) now preserves tracked website inquiries through newly created leads, converted deals and quote orders. Campaign source remains distinct from routing source and marketing consent. Existing relationships are never retrospectively reassigned to a later campaign.
+
+## Sales materials and referral partners
+
+Open **Sales materials** for the [managed website sales kit](managed-website-sales-kit.md). It includes the offer, one-pager, landing page, pitch deck copy, outreach, campaign, demo script and paid-customer handoff. Confirm the offer, sample website and booking destination before publishing. Preserve draft claims and placeholders until the offer owner approves them.
+
+Use **Referral partners** as the website owner to register a genuinely independent referral business after agreeing to the terms in writing. Keep the signed agreement and the recipient's payment setup in the appropriate system and enter only the agreement reference in Lightek. Select a published package and enter the fixed USD amount owed on an eligible first order. The partner shares its link and customers submit their own inquiry. Registering a partner grants no CRM, employee, or payout permissions.
+
+1. Open **Inquiry inbox** and accept the inquiry. A new lead receives the partner's credit and the existing assigned follow-up. A duplicate inquiry does not reassign the lead or create another credit. Changing the submitted email during intake removes referral credit from the edited submission.
+2. Qualify the lead, convert it, issue a quote for one unit of the agreed package, and have the customer complete Commerce checkout using the referred email. The owner closes the deal and hands the resulting paid order to delivery.
+3. After fulfillment, release the merchant proceeds using the existing Commerce payout workflow. The ledger checks the first paid quote order, product and buyer, existing purchase history, refund status and the order's recorded net transfer. A transfer receipt alone does not establish that the funds landed in the merchant bank account.
+4. After the merchant proceeds clear and fund the existing Dymond Bank payout sender, open **Referral partners**. Send the setup invitation to the partner's Lightek sign-in email. The partner signs in and chooses **Set up payouts**. Dymond Bank creates and links the recipient on the existing sender account, directs the partner to Stripe's secure bank form, and checks US ACH eligibility when the partner returns. Existing linked recipients can continue receiving eligible payouts. The sender is configured under **People & Access → Payroll** and can be used without creating a payroll run.
+5. **Prepare Dymond Bank payout**, review the commission and total debit, and approve **Release commission** in an MFA-verified session. The order's merchant proceeds must also cover the fees. Lightek saves the receipt after Dymond Bank verifies the live payout was posted. The ledger shows processing, failed, returned, and sandbox results. A refund after release preserves the original receipt and flags the entry for review.
+6. Use **Refresh Dymond Bank status** when a payment needs reconciliation. If no provider ID was saved, find the original intent in Stripe and enter its ID. Lightek verifies the intent against the reserved payout before accepting it. For a commission paid outside Lightek, **Record receipt** is available before a Dymond Bank payout has been reserved.
+7. Revoke a link to stop new partner attribution. Prior attributed inquiries and earned credits remain available for review.
+
+The referral plan is for introducers. Employee compensation or using the plan for a managed commission-only sales position requires a separate pay and classification review for the actual role and location.

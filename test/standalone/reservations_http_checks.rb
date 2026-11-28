@@ -75,6 +75,7 @@ ReservationHarness.routes.draw do
   get '/dashboard/live', to: 'reservations#index', as: :dashboard_live
   get '/preview/live', to: 'production_live_preview#index'
   post '/dashboard/live', to: 'production_live_preview#index', as: :dashboard_live_sessions
+  post '/dashboard/live/prepare', to: 'production_live_preview#index', as: :dashboard_live_prepare
   post '/dashboard/live/destination', to: 'production_live_preview#index', as: :dashboard_live_destination
   get '/dashboard/live/:id/recording', to: 'production_live_preview#index', as: :dashboard_live_recording
   get '/dashboard/susu/payout-account', to: 'reservations#index', as: :dashboard_susu_payout_account

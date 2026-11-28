@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_11_26_140000) do
+ActiveRecord::Schema[8.0].define(version: 2026_11_27_210000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -1396,6 +1396,203 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_26_140000) do
     t.check_constraint "wholesale_price_cents IS NULL OR wholesale_price_cents > 0", name: "hosting_wholesale_positive"
   end
 
+  create_table "it_device_maintenance_actions", force: :cascade do |t|
+    t.bigint "network_managed_device_id", null: false
+    t.bigint "owner_id", null: false
+    t.bigint "approved_by_id", null: false
+    t.string "action_code", null: false
+    t.string "status", default: "approved", null: false
+    t.string "request_nonce", null: false
+    t.datetime "expires_at", null: false
+    t.datetime "reported_at"
+    t.jsonb "result", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.datetime "starts_at"
+    t.string "expected_recovery_digest", limit: 64
+    t.datetime "owner_consented_at"
+    t.datetime "claimed_at"
+    t.string "patch_target", limit: 256
+    t.index ["approved_by_id"], name: "index_it_device_maintenance_actions_on_approved_by_id"
+    t.index ["network_managed_device_id", "status", "expires_at"], name: "index_it_device_actions_on_device_status_expiry"
+    t.index ["network_managed_device_id"], name: "idx_on_network_managed_device_id_1c029f5df8"
+    t.index ["owner_id"], name: "index_it_device_maintenance_actions_on_owner_id"
+    t.index ["request_nonce"], name: "index_it_device_maintenance_actions_on_request_nonce", unique: true
+  end
+
+  create_table "it_managed_device_incidents", force: :cascade do |t|
+    t.bigint "network_managed_device_id", null: false
+    t.bigint "owner_id", null: false
+    t.string "finding_code", null: false
+    t.string "status", default: "open", null: false
+    t.datetime "first_observed_at", null: false
+    t.datetime "last_observed_at", null: false
+    t.datetime "resolved_at"
+    t.integer "observation_count", default: 1, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["network_managed_device_id", "finding_code", "status"], name: "idx_it_device_incident_state"
+    t.index ["network_managed_device_id", "finding_code"], name: "idx_unique_open_it_device_finding", unique: true, where: "((status)::text = 'open'::text)"
+    t.index ["owner_id"], name: "index_it_managed_device_incidents_on_owner_id"
+  end
+
+  create_table "it_remote_support_recordings", force: :cascade do |t|
+    t.bigint "it_remote_support_session_id", null: false
+    t.datetime "customer_consented_at"
+    t.datetime "technician_consented_at"
+    t.datetime "started_at"
+    t.datetime "revoked_at"
+    t.datetime "expires_at"
+    t.text "payload"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["expires_at"], name: "index_it_remote_support_recordings_on_expires_at"
+    t.index ["it_remote_support_session_id"], name: "index_remote_recordings_on_session", unique: true
+  end
+
+  create_table "it_remote_support_sessions", force: :cascade do |t|
+    t.bigint "it_service_request_id", null: false
+    t.bigint "customer_id", null: false
+    t.bigint "technician_id", null: false
+    t.bigint "technician_session_id", null: false
+    t.bigint "customer_session_id"
+    t.string "state", default: "requested", null: false
+    t.datetime "expires_at", null: false
+    t.datetime "consented_at"
+    t.datetime "ended_at"
+    t.string "end_reason"
+    t.text "offer_sdp"
+    t.text "answer_sdp"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.datetime "display_reported_at"
+    t.index ["customer_id"], name: "index_it_remote_support_open_on_customer_id", unique: true, where: "((state)::text = ANY ((ARRAY['requested'::character varying, 'approved'::character varying])::text[]))"
+    t.index ["it_service_request_id"], name: "index_it_remote_support_sessions_on_it_service_request_id"
+    t.index ["state", "expires_at"], name: "index_it_remote_support_sessions_on_state_and_expires_at"
+    t.index ["technician_id"], name: "index_it_remote_support_open_on_technician_id", unique: true, where: "((state)::text = ANY ((ARRAY['requested'::character varying, 'approved'::character varying])::text[]))"
+  end
+
+  create_table "it_remote_support_transfers", force: :cascade do |t|
+    t.bigint "it_remote_support_session_id", null: false
+    t.bigint "sender_id", null: false
+    t.string "filename", null: false
+    t.string "media_type", null: false
+    t.string "sha256", null: false
+    t.integer "byte_size", null: false
+    t.string "state", null: false
+    t.text "payload"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["it_remote_support_session_id"], name: "index_remote_transfers_on_session"
+    t.check_constraint "(payload IS NOT NULL) = (state::text = ANY (ARRAY['scanning'::character varying, 'awaiting_acceptance'::character varying, 'accepted'::character varying]::text[]))", name: "remote_transfer_payload_state"
+    t.check_constraint "byte_size >= 1 AND byte_size <= 1048576", name: "remote_transfer_size"
+    t.check_constraint "state::text = ANY (ARRAY['scanning'::character varying, 'awaiting_acceptance'::character varying, 'accepted'::character varying, 'downloaded'::character varying, 'cancelled'::character varying, 'quarantined'::character varying, 'scan_failed'::character varying]::text[])", name: "remote_transfer_state"
+  end
+
+  create_table "it_service_coverage_claims", force: :cascade do |t|
+    t.bigint "period_id", null: false
+    t.bigint "reservation_id", null: false
+    t.bigint "service_request_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["period_id"], name: "index_it_service_coverage_claims_on_period_id"
+    t.index ["reservation_id"], name: "index_it_service_coverage_claims_on_reservation_id", unique: true
+  end
+
+  create_table "it_service_coverage_periods", force: :cascade do |t|
+    t.bigint "membership_id", null: false
+    t.bigint "invoice_id", null: false
+    t.datetime "starts_at", null: false
+    t.datetime "ends_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["invoice_id"], name: "index_it_service_coverage_periods_on_invoice_id", unique: true
+    t.index ["membership_id"], name: "index_it_service_coverage_periods_on_membership_id"
+  end
+
+  create_table "it_service_diagnostic_consents", force: :cascade do |t|
+    t.bigint "it_service_request_id", null: false
+    t.bigint "granted_by_id", null: false
+    t.datetime "granted_at", null: false
+    t.datetime "revoked_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["granted_by_id"], name: "index_it_service_diagnostic_consents_on_granted_by_id"
+    t.index ["it_service_request_id"], name: "index_it_service_diagnostic_consents_on_it_service_request_id", unique: true
+  end
+
+  create_table "it_service_events", force: :cascade do |t|
+    t.bigint "it_service_request_id", null: false
+    t.bigint "actor_id", null: false
+    t.string "from_status", null: false
+    t.string "to_status", null: false
+    t.text "note", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["actor_id"], name: "index_it_service_events_on_actor_id"
+    t.index ["it_service_request_id"], name: "index_it_service_events_on_it_service_request_id"
+  end
+
+  create_table "it_service_memberships", force: :cascade do |t|
+    t.bigint "plan_id", null: false
+    t.bigint "customer_id", null: false
+    t.bigint "order_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["customer_id"], name: "index_it_service_memberships_on_customer_id"
+    t.index ["order_id"], name: "index_it_service_memberships_on_order_id", unique: true
+    t.index ["plan_id"], name: "index_it_service_memberships_on_plan_id"
+  end
+
+  create_table "it_service_payouts", force: :cascade do |t|
+    t.bigint "service_request_id", null: false
+    t.bigint "employer_id", null: false
+    t.bigint "technician_id", null: false
+    t.bigint "prepared_by_id", null: false
+    t.bigint "pay_statement_id", null: false
+    t.integer "gross_cents", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["employer_id"], name: "index_it_service_payouts_on_employer_id"
+    t.index ["pay_statement_id"], name: "index_it_service_payouts_on_pay_statement_id"
+    t.index ["prepared_by_id"], name: "index_it_service_payouts_on_prepared_by_id"
+    t.index ["service_request_id"], name: "index_it_service_payouts_on_service_request_id", unique: true
+    t.index ["technician_id"], name: "index_it_service_payouts_on_technician_id"
+  end
+
+  create_table "it_service_plans", force: :cascade do |t|
+    t.bigint "product_id", null: false
+    t.bigint "resource_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["product_id"], name: "index_it_service_plans_on_product_id", unique: true
+    t.index ["resource_id"], name: "index_it_service_plans_on_resource_id", unique: true
+  end
+
+  create_table "it_service_requests", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "service_code", null: false
+    t.string "delivery_mode", null: false
+    t.string "status", default: "requested", null: false
+    t.string "device_platform"
+    t.text "description", null: false
+    t.text "service_location"
+    t.text "resolution_notes"
+    t.datetime "closed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.bigint "network_managed_device_id"
+    t.bigint "reservation_id"
+    t.bigint "technician_id"
+    t.datetime "technician_assigned_at"
+    t.index ["network_managed_device_id"], name: "index_it_service_requests_on_network_managed_device_id"
+    t.index ["reservation_id"], name: "index_it_service_requests_on_reservation_id", unique: true
+    t.index ["technician_id"], name: "index_it_service_requests_on_technician_id"
+    t.index ["user_id", "created_at"], name: "index_it_service_requests_on_user_id_and_created_at"
+    t.index ["user_id"], name: "index_it_service_requests_on_user_id"
+    t.check_constraint "delivery_mode::text = ANY (ARRAY['remote'::character varying, 'onsite'::character varying]::text[])", name: "it_service_delivery_mode"
+  end
+
   create_table "job_items", force: :cascade do |t|
     t.string "title"
     t.text "description"
@@ -1739,6 +1936,158 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_26_140000) do
     t.index ["subscription_id"], name: "idx_billing_invoice_subscription"
   end
 
+  create_table "lightek_commerce_collections", force: :cascade do |t|
+    t.bigint "site_id", null: false
+    t.string "name", null: false
+    t.string "slug", null: false
+    t.text "description"
+    t.boolean "published", default: false, null: false
+    t.string "source", default: "manual", null: false
+    t.string "matching", default: "all", null: false
+    t.json "product_ids", default: [], null: false
+    t.json "conditions", default: [], null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["site_id", "slug"], name: "idx_commerce_collections_site_slug", unique: true
+  end
+
+  create_table "lightek_commerce_customer_segments", force: :cascade do |t|
+    t.bigint "site_id", null: false
+    t.string "name", null: false
+    t.string "slug", null: false
+    t.integer "minimum_orders"
+    t.integer "maximum_orders"
+    t.bigint "minimum_net_spend_cents"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["site_id", "slug"], name: "idx_commerce_customer_segments_site_slug", unique: true
+  end
+
+  create_table "lightek_commerce_discount_uses", force: :cascade do |t|
+    t.bigint "discount_id", null: false
+    t.bigint "order_id", null: false
+    t.bigint "buyer_id"
+    t.integer "amount_cents", null: false
+    t.index ["discount_id", "buyer_id"], name: "idx_commerce_discount_uses_rule_buyer"
+    t.index ["order_id", "discount_id"], name: "idx_commerce_discount_uses_order_rule", unique: true
+    t.index ["order_id"], name: "index_lightek_commerce_discount_uses_on_order_id"
+  end
+
+  create_table "lightek_commerce_discounts", force: :cascade do |t|
+    t.bigint "site_id", null: false
+    t.string "name", null: false
+    t.string "code"
+    t.string "kind", null: false
+    t.integer "amount", null: false
+    t.integer "minimum_cents", default: 0, null: false
+    t.boolean "active", default: true, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.boolean "combinable", default: false, null: false
+    t.bigint "target_collection_id"
+    t.bigint "target_product_id"
+    t.datetime "starts_at"
+    t.datetime "ends_at"
+    t.integer "usage_limit"
+    t.integer "buyer_limit"
+    t.bigint "qualifying_product_id"
+    t.bigint "qualifying_collection_id"
+    t.integer "buy_quantity"
+    t.integer "get_quantity"
+    t.integer "applications_per_order"
+    t.string "reward_type"
+    t.bigint "customer_segment_id"
+    t.index ["customer_segment_id"], name: "idx_commerce_discounts_segment"
+    t.index ["site_id", "code"], name: "index_lightek_commerce_discounts_on_site_id_and_code", unique: true
+    t.index ["site_id"], name: "index_lightek_commerce_discounts_on_site_id"
+  end
+
+  create_table "lightek_commerce_dispute_cases", force: :cascade do |t|
+    t.bigint "order_id", null: false
+    t.string "processor_reference", null: false
+    t.string "status", null: false
+    t.string "reason", null: false
+    t.integer "amount_cents", null: false
+    t.datetime "due_at"
+    t.datetime "alerted_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["order_id"], name: "index_lightek_commerce_dispute_cases_on_order_id"
+    t.index ["processor_reference"], name: "index_lightek_commerce_dispute_cases_on_processor_reference", unique: true
+  end
+
+  create_table "lightek_commerce_gift_cards", force: :cascade do |t|
+    t.bigint "site_id", null: false
+    t.bigint "purchase_order_id", null: false
+    t.string "store_scope", null: false
+    t.boolean "livemode", null: false
+    t.string "code_digest", null: false
+    t.text "encrypted_code", null: false
+    t.integer "face_cents", null: false
+    t.integer "available_cents", null: false
+    t.datetime "blocked_at"
+    t.datetime "disputed_at"
+    t.datetime "revoked_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["store_scope", "livemode"], name: "idx_commerce_gift_cards_scope_mode"
+    t.index ["code_digest"], name: "index_lightek_commerce_gift_cards_on_code_digest", unique: true
+    t.index ["purchase_order_id"], name: "index_lightek_commerce_gift_cards_on_purchase_order_id", unique: true
+    t.index ["site_id"], name: "index_lightek_commerce_gift_cards_on_site_id"
+    t.check_constraint "available_cents >= 0 AND available_cents <= face_cents AND face_cents > 0", name: "commerce_gift_card_balance"
+  end
+
+  create_table "lightek_commerce_gift_redemptions", force: :cascade do |t|
+    t.bigint "order_id", null: false
+    t.bigint "gift_card_id", null: false
+    t.integer "amount_cents", null: false
+    t.integer "cash_cents", null: false
+    t.string "state", default: "held", null: false
+    t.string "tax_calculation", null: false
+    t.string "tax_transaction"
+    t.string "tax_reversal"
+    t.datetime "payment_attempted_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["gift_card_id"], name: "index_lightek_commerce_gift_redemptions_on_gift_card_id"
+    t.index ["order_id"], name: "index_lightek_commerce_gift_redemptions_on_order_id", unique: true
+    t.check_constraint "amount_cents > 0 AND cash_cents >= 0", name: "commerce_gift_redemption_amount"
+    t.check_constraint "state IN ('held', 'captured', 'released', 'refunded')", name: "commerce_gift_redemption_state"
+  end
+
+  create_table "lightek_commerce_merchandise_returns", force: :cascade do |t|
+    t.bigint "order_id", null: false
+    t.bigint "order_item_id", null: false
+    t.string "request_key", limit: 36, null: false
+    t.integer "quantity", null: false
+    t.string "reason", limit: 300, null: false
+    t.string "status", default: "requested", null: false
+    t.string "disposition"
+    t.bigint "requested_by_id", null: false
+    t.bigint "resolved_by_id"
+    t.datetime "received_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.integer "refund_fee_cents", default: 0, null: false
+    t.integer "suggested_refund_fee_cents", default: 0, null: false
+    t.string "exchange_status"
+    t.bigint "replacement_variant_id"
+    t.string "replacement_name"
+    t.string "exchange_shipping_reference", limit: 120
+    t.datetime "exchange_shipped_at"
+    t.bigint "replacement_product_id"
+    t.bigint "return_shipping_quote_id"
+    t.index ["replacement_product_id"], name: "idx_commerce_exchange_product"
+    t.index ["order_id", "request_key"], name: "idx_commerce_merchandise_return_request", unique: true
+    t.index ["order_item_id", "status"], name: "idx_commerce_merchandise_return_item"
+    t.index ["return_shipping_quote_id"], name: "idx_return_shipping_quote", unique: true
+    t.check_constraint "exchange_status IS NULL OR refund_fee_cents = 0 AND replacement_name IS NOT NULL AND (exchange_status::text = 'reserved'::text AND (status::text = ANY (ARRAY['approved'::character varying, 'received'::character varying]::text[])) AND exchange_shipped_at IS NULL AND exchange_shipping_reference IS NULL OR exchange_status::text = 'canceled'::text AND (status::text = ANY (ARRAY['approved'::character varying, 'received'::character varying, 'canceled'::character varying]::text[])) AND exchange_shipped_at IS NULL AND exchange_shipping_reference IS NULL OR exchange_status::text = 'shipped'::text AND status::text = 'received'::text AND exchange_shipped_at IS NOT NULL AND exchange_shipping_reference IS NOT NULL)", name: "commerce_merchandise_exchange_state"
+    t.check_constraint "suggested_refund_fee_cents >= 0", name: "commerce_merchandise_suggested_fee"
+    t.check_constraint "refund_fee_cents >= 0 AND (refund_fee_cents = 0 OR (status::text = ANY (ARRAY['approved'::character varying, 'received'::character varying, 'canceled'::character varying]::text[])))", name: "commerce_merchandise_return_fee"
+    t.check_constraint "quantity > 0 AND (status::text = ANY (ARRAY['requested'::character varying, 'approved'::character varying, 'rejected'::character varying, 'received'::character varying, 'canceled'::character varying]::text[]))", name: "commerce_merchandise_return_valid"
+    t.check_constraint "status::text = 'received'::text AND disposition IS NOT NULL AND (disposition::text = ANY (ARRAY['available'::character varying, 'damaged'::character varying, 'discarded'::character varying]::text[])) AND received_at IS NOT NULL OR status::text <> 'received'::text AND disposition IS NULL AND received_at IS NULL", name: "commerce_merchandise_return_receipt"
+  end
+
   create_table "lightek_commerce_network_accounts", force: :cascade do |t|
     t.bigint "peer_id", null: false
     t.bigint "user_id", null: false
@@ -1767,6 +2116,33 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_26_140000) do
     t.index ["peer_id"], name: "index_lightek_commerce_network_sales_on_peer_id"
     t.index ["public_key"], name: "index_lightek_commerce_network_sales_on_public_key", unique: true
     t.index ["source_shipping_quote_id"], name: "idx_network_shipping_source", unique: true
+  end
+
+  create_table "lightek_commerce_inventory_changes", force: :cascade do |t|
+    t.bigint "site_id", null: false
+    t.bigint "product_id", null: false
+    t.bigint "variant_id"
+    t.bigint "actor_id"
+    t.string "actor_name", null: false
+    t.string "product_name", null: false
+    t.string "variant_name"
+    t.string "batch_key", null: false
+    t.integer "before_quantity", null: false
+    t.integer "after_quantity", null: false
+    t.datetime "created_at", null: false
+    t.string "source", default: "csv_import", null: false
+    t.bigint "order_id"
+    t.string "reason"
+    t.string "stock_state", default: "available", null: false
+    t.bigint "supplier_order_id"
+    t.bigint "merchandise_return_id"
+    t.index ["site_id", "id"], name: "idx_commerce_inventory_changes_site_history"
+    t.check_constraint "before_quantity >= 0 AND after_quantity >= 0 AND before_quantity <> after_quantity", name: "commerce_inventory_change_counts"
+    t.check_constraint "(source::text = ANY (ARRAY['csv_import'::character varying, 'product_editor'::character varying, 'stock_state_adjustment'::character varying]::text[])) AND actor_id IS NOT NULL AND order_id IS NULL OR (source::text = ANY (ARRAY['checkout_reserved'::character varying, 'checkout_released'::character varying]::text[])) AND actor_id IS NULL AND order_id IS NOT NULL", name: "commerce_inventory_change_context"
+    t.check_constraint "reason IS NULL OR (source::text = ANY (ARRAY['csv_import'::character varying, 'product_editor'::character varying]::text[])) AND (reason::text = ANY (ARRAY['count'::character varying, 'received'::character varying, 'returned'::character varying, 'damaged'::character varying, 'lost'::character varying, 'correction'::character varying]::text[]))", name: "commerce_inventory_change_reason"
+    t.check_constraint "stock_state::text = 'available'::text OR source::text = 'stock_state_adjustment'::text AND (stock_state::text = ANY (ARRAY['incoming'::character varying, 'unavailable'::character varying, 'damaged'::character varying]::text[]))", name: "commerce_inventory_change_stock_state"
+    t.check_constraint "supplier_order_id IS NULL OR source::text = 'stock_state_adjustment'::text AND (stock_state::text = ANY (ARRAY['available'::character varying, 'incoming'::character varying]::text[]))", name: "commerce_inventory_change_supplier"
+    t.check_constraint "merchandise_return_id IS NULL OR source::text = 'stock_state_adjustment'::text AND (stock_state::text = ANY (ARRAY['available'::character varying, 'damaged'::character varying]::text[])) AND supplier_order_id IS NULL", name: "commerce_inventory_change_return"
   end
 
   create_table "lightek_commerce_order_items", force: :cascade do |t|
@@ -1831,6 +2207,21 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_26_140000) do
     t.jsonb "demo_content", default: {}, null: false
     t.datetime "deleted_at"
     t.bigint "growth_visit_id"
+    t.jsonb "buyer_fee_snapshot", default: {}, null: false
+    t.string "buyer_fee_transfer_destination"
+    t.datetime "buyer_fee_reversal_requested_at"
+    t.string "buyer_fee_reversal_ref"
+    t.integer "discount_cents", default: 0, null: false
+    t.string "discount_name"
+    t.bigint "storefront_buyer_id"
+    t.string "gift_store_scope"
+    t.integer "gift_applied_cents", default: 0, null: false
+    t.integer "shipping_discount_cents", default: 0, null: false
+    t.string "gift_recipient_email"
+    t.datetime "gift_deliver_at"
+    t.datetime "gift_delivered_at"
+    t.index ["site_id", "storefront_buyer_id"], name: "idx_commerce_orders_store_buyer"
+    t.index ["site_id", "storefront_buyer_id"], name: "idx_commerce_orders_storefront_buyer"
     t.index ["agency_demo_id"], name: "index_lightek_commerce_orders_on_agency_demo_id"
     t.index ["customer_email", "client_checkout_key"], name: "idx_commerce_client_checkout_key", unique: true, where: "(client_checkout_key IS NOT NULL)"
     t.index ["gatekeeper_application_launch_id"], name: "idx_on_gatekeeper_application_launch_id_aa7421ca02"
@@ -1846,6 +2237,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_26_140000) do
     t.index ["site_id"], name: "index_lightek_commerce_orders_on_site_id"
     t.check_constraint "refunded_cents >= 0 AND refunded_cents <= total_cents", name: "commerce_refunded_amount_valid"
     t.check_constraint "subtotal_cents >= 0 AND shipping_cents >= 0 AND tax_cents >= 0 AND total_cents >= 0", name: "commerce_order_amounts_valid"
+    t.check_constraint "shipping_discount_cents >= 0", name: "commerce_shipping_discount_nonnegative"
   end
 
   create_table "lightek_commerce_product_variants", force: :cascade do |t|
@@ -1857,8 +2249,14 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_26_140000) do
     t.boolean "active", default: true, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "incoming_quantity", default: 0, null: false
+    t.integer "unavailable_quantity", default: 0, null: false
+    t.integer "damaged_quantity", default: 0, null: false
+    t.integer "supplier_incoming_quantity", default: 0, null: false
     t.index ["product_id", "sku"], name: "index_commerce_variants_product_sku", unique: true, where: "(sku IS NOT NULL)"
     t.index ["product_id"], name: "index_lightek_commerce_product_variants_on_product_id"
+    t.check_constraint "incoming_quantity >= 0 AND unavailable_quantity >= 0 AND damaged_quantity >= 0", name: "commerce_stock_states_nonnegative"
+    t.check_constraint "supplier_incoming_quantity >= 0 AND supplier_incoming_quantity <= incoming_quantity", name: "commerce_supplier_incoming_valid"
   end
 
   create_table "lightek_commerce_products", force: :cascade do |t|
@@ -1888,6 +2286,10 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_26_140000) do
     t.integer "shipping_height_in"
     t.bigint "source_hosting_package_id"
     t.jsonb "package_policy", default: {}, null: false
+    t.integer "incoming_quantity", default: 0, null: false
+    t.integer "unavailable_quantity", default: 0, null: false
+    t.integer "damaged_quantity", default: 0, null: false
+    t.integer "supplier_incoming_quantity", default: 0, null: false
     t.index ["site_id", "sku"], name: "idx_commerce_site_sku", unique: true, where: "(sku IS NOT NULL)"
     t.index ["site_id", "slug"], name: "index_lightek_commerce_products_on_site_id_and_slug", unique: true
     t.index ["site_id"], name: "index_lightek_commerce_products_on_site_id"
@@ -1896,6 +2298,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_26_140000) do
     t.check_constraint "compare_at_cents IS NULL OR compare_at_cents >= 0", name: "commerce_compare_price_valid"
     t.check_constraint "inventory_quantity >= 0", name: "commerce_inventory_nonnegative"
     t.check_constraint "price_cents >= 0", name: "commerce_price_nonnegative"
+    t.check_constraint "incoming_quantity >= 0 AND unavailable_quantity >= 0 AND damaged_quantity >= 0", name: "commerce_stock_states_nonnegative"
+    t.check_constraint "supplier_incoming_quantity >= 0 AND supplier_incoming_quantity <= incoming_quantity", name: "commerce_supplier_incoming_valid"
   end
 
   create_table "lightek_commerce_refunds", force: :cascade do |t|
@@ -1906,10 +2310,25 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_26_140000) do
     t.string "idempotency_key", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "gift_restore_cents", default: 0, null: false
+    t.bigint "merchandise_return_id"
+    t.index ["merchandise_return_id"], name: "idx_commerce_refund_return", unique: true
     t.index ["idempotency_key"], name: "index_lightek_commerce_refunds_on_idempotency_key", unique: true
     t.index ["order_id"], name: "index_lightek_commerce_refunds_on_order_id"
     t.index ["processor_ref"], name: "index_lightek_commerce_refunds_on_processor_ref", unique: true
     t.check_constraint "amount_cents > 0", name: "commerce_refund_positive"
+  end
+
+  create_table "lightek_commerce_return_labels", force: :cascade do |t|
+    t.bigint "merchandise_return_id", null: false
+    t.bigint "uploaded_by_id", null: false
+    t.string "carrier", limit: 10
+    t.string "tracking_number", limit: 35
+    t.binary "pdf", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["merchandise_return_id"], name: "idx_commerce_return_label", unique: true
+    t.check_constraint "carrier IS NULL AND tracking_number IS NULL OR carrier IS NOT NULL AND (carrier::text = ANY (ARRAY['ups'::character varying, 'fedex'::character varying]::text[])) AND tracking_number IS NOT NULL", name: "commerce_return_label_tracking"
   end
 
   create_table "lightek_commerce_revenue_allocations", force: :cascade do |t|
@@ -1948,6 +2367,33 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_26_140000) do
     t.index ["bank_subscription_id"], name: "idx_commerce_bank_subscription"
     t.index ["order_id"], name: "index_lightek_commerce_subscriptions_on_order_id", unique: true
     t.index ["processor_reference"], name: "index_lightek_commerce_subscriptions_on_processor_reference", unique: true
+  end
+
+  create_table "lightek_commerce_supplier_order_lines", force: :cascade do |t|
+    t.bigint "supplier_order_id", null: false
+    t.bigint "product_id", null: false
+    t.bigint "variant_id"
+    t.string "item_name", null: false
+    t.integer "ordered_quantity", null: false
+    t.integer "received_quantity", default: 0, null: false
+    t.bigint "unit_cost_cents", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["supplier_order_id"], name: "idx_supplier_order_lines"
+    t.check_constraint "ordered_quantity > 0 AND received_quantity >= 0 AND received_quantity <= ordered_quantity AND unit_cost_cents >= 0", name: "commerce_supplier_line_amounts"
+  end
+
+  create_table "lightek_commerce_supplier_orders", force: :cascade do |t|
+    t.bigint "site_id", null: false
+    t.string "supplier", limit: 160, null: false
+    t.string "status", default: "draft", null: false
+    t.date "expected_on"
+    t.string "invoice_reference", limit: 160
+    t.bigint "invoice_subtotal_cents"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["site_id", "id"], name: "idx_supplier_orders_by_store"
+    t.check_constraint "status::text = ANY (ARRAY['draft'::character varying, 'ordered'::character varying, 'received'::character varying, 'canceled'::character varying]::text[])", name: "commerce_supplier_order_status"
   end
 
   create_table "lightek_communications_service_events", force: :cascade do |t|
@@ -3984,6 +4430,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_26_140000) do
     t.integer "cost_floor_cents", default: 0, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.boolean "it_service_appointment", default: false, null: false
     t.index ["product_id"], name: "index_lightek_reservation_resources_on_product_id"
     t.index ["site_id"], name: "index_lightek_reservation_resources_on_site_id"
   end
@@ -4043,6 +4490,30 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_26_140000) do
     t.index ["actor_id"], name: "index_lightek_sales_activities_on_actor_id"
     t.index ["site_id", "record_type", "record_id", "created_at"], name: "idx_sales_activity_timeline"
     t.index ["site_id"], name: "index_lightek_sales_activities_on_site_id"
+  end
+
+  create_table "lightek_sales_commission_payouts", force: :cascade do |t|
+    t.bigint "referral_id", null: false
+    t.bigint "order_id", null: false
+    t.bigint "owner_id", null: false
+    t.bigint "released_by_id"
+    t.bigint "amount_cents", null: false
+    t.string "sender_ref", null: false
+    t.string "recipient_ref", null: false
+    t.boolean "live", null: false
+    t.string "provider_ref"
+    t.string "state", default: "preparing", null: false
+    t.bigint "review_debit_cents"
+    t.string "review_digest"
+    t.datetime "release_attempted_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["order_id"], name: "index_lightek_sales_commission_payouts_on_order_id", unique: true
+    t.index ["owner_id"], name: "index_lightek_sales_commission_payouts_on_owner_id"
+    t.index ["provider_ref"], name: "index_lightek_sales_commission_payouts_on_provider_ref", unique: true
+    t.index ["referral_id"], name: "index_lightek_sales_commission_payouts_on_referral_id", unique: true
+    t.index ["released_by_id"], name: "index_lightek_sales_commission_payouts_on_released_by_id"
+    t.check_constraint "amount_cents > 0", name: "sales_commission_payout_positive"
   end
 
   create_table "lightek_sales_intake_entries", force: :cascade do |t|
@@ -4143,6 +4614,32 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_26_140000) do
     t.check_constraint "amount_cents >= 0 AND probability >= 0 AND probability <= 100", name: "sales_opportunity_amount_probability"
   end
 
+  create_table "lightek_sales_partners", force: :cascade do |t|
+    t.bigint "site_id", null: false
+    t.bigint "product_id", null: false
+    t.string "name", null: false
+    t.string "agreement_reference", null: false
+    t.bigint "commission_cents", null: false
+    t.string "referral_code", null: false
+    t.datetime "revoked_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.string "payout_email"
+    t.string "payout_recipient_ref"
+    t.string "payout_sender_ref"
+    t.boolean "payout_live"
+    t.bigint "payout_user_id"
+    t.bigint "payout_invited_by_id"
+    t.string "payout_entity_type"
+    t.datetime "payout_setup_started_at"
+    t.index ["payout_invited_by_id"], name: "index_lightek_sales_partners_on_payout_invited_by_id"
+    t.index ["payout_user_id"], name: "index_lightek_sales_partners_on_payout_user_id"
+    t.index ["product_id"], name: "index_lightek_sales_partners_on_product_id"
+    t.index ["referral_code"], name: "index_lightek_sales_partners_on_referral_code", unique: true
+    t.index ["site_id"], name: "index_lightek_sales_partners_on_site_id"
+    t.check_constraint "commission_cents > 0", name: "sales_partner_positive_commission"
+  end
+
   create_table "lightek_sales_prospecting_cadences", force: :cascade do |t|
     t.bigint "site_id", null: false
     t.string "name", null: false
@@ -4184,6 +4681,24 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_26_140000) do
     t.index ["order_id"], name: "index_lightek_sales_quotes_on_order_id", unique: true
     t.index ["site_id", "series_key", "revision"], name: "idx_sales_quote_revision", unique: true
     t.index ["site_id"], name: "index_lightek_sales_quotes_on_site_id"
+  end
+
+  create_table "lightek_sales_referrals", force: :cascade do |t|
+    t.bigint "partner_id", null: false
+    t.bigint "lead_id", null: false
+    t.bigint "commission_cents", null: false
+    t.bigint "order_id"
+    t.bigint "recorded_by_id"
+    t.string "payout_reference"
+    t.datetime "paid_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["lead_id"], name: "index_lightek_sales_referrals_on_lead_id", unique: true
+    t.index ["order_id"], name: "index_lightek_sales_referrals_on_order_id", unique: true
+    t.index ["partner_id"], name: "index_lightek_sales_referrals_on_partner_id"
+    t.index ["payout_reference"], name: "index_lightek_sales_referrals_on_payout_reference", unique: true
+    t.index ["recorded_by_id"], name: "index_lightek_sales_referrals_on_recorded_by_id"
+    t.check_constraint "commission_cents > 0", name: "sales_referral_positive_commission"
   end
 
   create_table "lightek_sales_routing_rules", force: :cascade do |t|
@@ -4451,6 +4966,9 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_26_140000) do
     t.bigint "purchase_order_id"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "provider", default: "fedex", null: false
+    t.bigint "merchandise_return_id"
+    t.index ["merchandise_return_id"], name: "idx_shipping_quotes_return"
     t.index ["broker_reference"], name: "index_lightek_shipping_quotes_on_broker_reference"
     t.index ["public_key"], name: "index_lightek_shipping_quotes_on_public_key", unique: true
     t.index ["purchase_order_id"], name: "index_lightek_shipping_quotes_on_purchase_order_id", unique: true
@@ -5020,9 +5538,15 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_26_140000) do
     t.datetime "enrolled_at"
     t.datetime "last_seen_at"
     t.string "last_heartbeat_ip"
+    t.bigint "owner_id"
+    t.jsonb "health_telemetry", default: {}, null: false
+    t.datetime "health_telemetry_at"
+    t.boolean "managed_monitoring_enabled", default: false, null: false
     t.index ["device_type", "status"], name: "index_network_managed_devices_on_device_type_and_status"
     t.index ["enrollment_token_digest"], name: "index_network_managed_devices_on_enrollment_token_digest", unique: true
     t.index ["identifier"], name: "index_network_managed_devices_on_identifier", unique: true
+    t.index ["managed_monitoring_enabled", "id"], name: "idx_managed_devices_monitoring"
+    t.index ["owner_id"], name: "index_network_managed_devices_on_owner_id"
   end
 
   create_table "network_ports", force: :cascade do |t|
@@ -7324,7 +7848,9 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_26_140000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.bigint "growth_visit_id"
+    t.bigint "sales_partner_id"
     t.index ["growth_visit_id"], name: "index_website_template_inquiries_on_growth_visit_id"
+    t.index ["sales_partner_id"], name: "index_website_template_inquiries_on_sales_partner_id"
     t.index ["site_id"], name: "index_website_template_inquiries_on_site_id"
   end
 
@@ -7401,6 +7927,36 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_26_140000) do
   add_foreign_key "hosting_packages", "compute_providers"
   add_foreign_key "hosting_packages", "gatekeeper_application_templates"
   add_foreign_key "hosting_packages", "lightek_commerce_products", column: "product_id"
+  add_foreign_key "it_device_maintenance_actions", "network_managed_devices"
+  add_foreign_key "it_device_maintenance_actions", "users", column: "approved_by_id"
+  add_foreign_key "it_device_maintenance_actions", "users", column: "owner_id"
+  add_foreign_key "it_managed_device_incidents", "network_managed_devices"
+  add_foreign_key "it_managed_device_incidents", "users", column: "owner_id"
+  add_foreign_key "it_remote_support_recordings", "it_remote_support_sessions"
+  add_foreign_key "it_remote_support_sessions", "users", column: "customer_id"
+  add_foreign_key "it_remote_support_sessions", "users", column: "technician_id"
+  add_foreign_key "it_remote_support_transfers", "it_remote_support_sessions"
+  add_foreign_key "it_remote_support_transfers", "users", column: "sender_id"
+  add_foreign_key "it_service_coverage_claims", "it_service_coverage_periods", column: "period_id"
+  add_foreign_key "it_service_coverage_claims", "lightek_reservations", column: "reservation_id"
+  add_foreign_key "it_service_coverage_periods", "it_service_memberships", column: "membership_id"
+  add_foreign_key "it_service_coverage_periods", "lightek_commerce_billing_invoices", column: "invoice_id"
+  add_foreign_key "it_service_diagnostic_consents", "it_service_requests"
+  add_foreign_key "it_service_diagnostic_consents", "users", column: "granted_by_id"
+  add_foreign_key "it_service_events", "it_service_requests"
+  add_foreign_key "it_service_events", "users", column: "actor_id"
+  add_foreign_key "it_service_memberships", "it_service_plans", column: "plan_id"
+  add_foreign_key "it_service_memberships", "lightek_commerce_orders", column: "order_id"
+  add_foreign_key "it_service_memberships", "users", column: "customer_id"
+  add_foreign_key "it_service_payouts", "lightek_people_pay_statements", column: "pay_statement_id"
+  add_foreign_key "it_service_payouts", "users", column: "employer_id"
+  add_foreign_key "it_service_payouts", "users", column: "prepared_by_id"
+  add_foreign_key "it_service_payouts", "users", column: "technician_id"
+  add_foreign_key "it_service_plans", "lightek_commerce_products", column: "product_id"
+  add_foreign_key "it_service_plans", "lightek_reservation_resources", column: "resource_id"
+  add_foreign_key "it_service_requests", "lightek_reservations", column: "reservation_id"
+  add_foreign_key "it_service_requests", "network_managed_devices"
+  add_foreign_key "it_service_requests", "users", column: "technician_id"
   add_foreign_key "lightek_accounting_audit_events", "lightek_accounting_books", column: "book_id"
   add_foreign_key "lightek_accounting_audit_events", "users", column: "actor_id"
   add_foreign_key "lightek_accounting_automations", "lightek_accounting_books", column: "book_id"
@@ -7446,6 +8002,21 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_26_140000) do
   add_foreign_key "lightek_blog_entries", "posts", on_delete: :cascade
   add_foreign_key "lightek_commerce_billing_invoices", "lightek_commerce_orders", column: "settlement_order_id"
   add_foreign_key "lightek_commerce_billing_invoices", "lightek_commerce_subscriptions", column: "subscription_id"
+  add_foreign_key "lightek_commerce_collections", "dymond_site_sites", column: "site_id"
+  add_foreign_key "lightek_commerce_customer_segments", "dymond_site_sites", column: "site_id"
+  add_foreign_key "lightek_commerce_discount_uses", "lightek_commerce_discounts", column: "discount_id"
+  add_foreign_key "lightek_commerce_discount_uses", "lightek_commerce_orders", column: "order_id"
+  add_foreign_key "lightek_commerce_discounts", "lightek_commerce_customer_segments", column: "customer_segment_id"
+  add_foreign_key "lightek_commerce_discounts", "lightek_commerce_collections", column: "qualifying_collection_id"
+  add_foreign_key "lightek_commerce_discounts", "lightek_commerce_products", column: "qualifying_product_id"
+  add_foreign_key "lightek_commerce_discounts", "lightek_commerce_collections", column: "target_collection_id"
+  add_foreign_key "lightek_commerce_discounts", "lightek_commerce_products", column: "target_product_id"
+  add_foreign_key "lightek_commerce_discounts", "dymond_site_sites", column: "site_id"
+  add_foreign_key "lightek_commerce_dispute_cases", "lightek_commerce_orders", column: "order_id"
+  add_foreign_key "lightek_commerce_gift_cards", "dymond_site_sites", column: "site_id"
+  add_foreign_key "lightek_commerce_gift_cards", "lightek_commerce_orders", column: "purchase_order_id"
+  add_foreign_key "lightek_commerce_gift_redemptions", "lightek_commerce_gift_cards", column: "gift_card_id"
+  add_foreign_key "lightek_commerce_gift_redemptions", "lightek_commerce_orders", column: "order_id"
   add_foreign_key "lightek_commerce_network_accounts", "dymond_site_sites", column: "site_id"
   add_foreign_key "lightek_commerce_network_accounts", "lightek_reservation_peers", column: "peer_id"
   add_foreign_key "lightek_commerce_network_accounts", "users"
@@ -7462,8 +8033,13 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_26_140000) do
   add_foreign_key "lightek_commerce_orders", "users", column: "hosting_owner_id"
   add_foreign_key "lightek_commerce_product_variants", "lightek_commerce_products", column: "product_id"
   add_foreign_key "lightek_commerce_products", "dymond_site_sites", column: "site_id"
+  add_foreign_key "lightek_commerce_supplier_order_lines", "lightek_commerce_supplier_orders", column: "supplier_order_id"
   add_foreign_key "lightek_commerce_products", "hosting_packages", column: "source_hosting_package_id"
+  add_foreign_key "lightek_commerce_merchandise_returns", "lightek_commerce_products", column: "replacement_product_id"
+  add_foreign_key "lightek_commerce_merchandise_returns", "lightek_shipping_quotes", column: "return_shipping_quote_id"
+  add_foreign_key "lightek_commerce_refunds", "lightek_commerce_merchandise_returns", column: "merchandise_return_id"
   add_foreign_key "lightek_commerce_refunds", "lightek_commerce_orders", column: "order_id"
+  add_foreign_key "lightek_commerce_return_labels", "lightek_commerce_merchandise_returns", column: "merchandise_return_id"
   add_foreign_key "lightek_commerce_revenue_allocations", "lightek_commerce_orders", column: "order_id"
   add_foreign_key "lightek_commerce_revenue_allocations", "users", column: "beneficiary_id"
   add_foreign_key "lightek_commerce_subscriptions", "dymond_bank_subscriptions", column: "bank_subscription_id"
@@ -7727,6 +8303,10 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_26_140000) do
   add_foreign_key "lightek_sales_accounts", "users", column: "owner_id"
   add_foreign_key "lightek_sales_activities", "dymond_site_sites", column: "site_id"
   add_foreign_key "lightek_sales_activities", "users", column: "actor_id"
+  add_foreign_key "lightek_sales_commission_payouts", "lightek_commerce_orders", column: "order_id"
+  add_foreign_key "lightek_sales_commission_payouts", "lightek_sales_referrals", column: "referral_id"
+  add_foreign_key "lightek_sales_commission_payouts", "users", column: "owner_id"
+  add_foreign_key "lightek_sales_commission_payouts", "users", column: "released_by_id"
   add_foreign_key "lightek_sales_intake_entries", "dymond_site_sites", column: "site_id"
   add_foreign_key "lightek_sales_intake_entries", "lightek_sales_leads", column: "lead_id"
   add_foreign_key "lightek_sales_intake_entries", "users", column: "created_by_id"
@@ -7742,12 +8322,20 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_26_140000) do
   add_foreign_key "lightek_sales_opportunities", "lightek_marketing_contacts", column: "contact_id"
   add_foreign_key "lightek_sales_opportunities", "lightek_sales_accounts", column: "account_id"
   add_foreign_key "lightek_sales_opportunities", "users", column: "owner_id"
+  add_foreign_key "lightek_sales_partners", "dymond_site_sites", column: "site_id"
+  add_foreign_key "lightek_sales_partners", "lightek_commerce_products", column: "product_id"
+  add_foreign_key "lightek_sales_partners", "users", column: "payout_invited_by_id"
+  add_foreign_key "lightek_sales_partners", "users", column: "payout_user_id"
   add_foreign_key "lightek_sales_prospecting_cadences", "dymond_site_sites", column: "site_id"
   add_foreign_key "lightek_sales_quotes", "dymond_site_sites", column: "site_id"
   add_foreign_key "lightek_sales_quotes", "lightek_commerce_orders", column: "order_id"
   add_foreign_key "lightek_sales_quotes", "lightek_sales_opportunities", column: "opportunity_id"
   add_foreign_key "lightek_sales_quotes", "users", column: "accepted_by_id"
   add_foreign_key "lightek_sales_quotes", "users", column: "created_by_id"
+  add_foreign_key "lightek_sales_referrals", "lightek_commerce_orders", column: "order_id"
+  add_foreign_key "lightek_sales_referrals", "lightek_sales_leads", column: "lead_id"
+  add_foreign_key "lightek_sales_referrals", "lightek_sales_partners", column: "partner_id"
+  add_foreign_key "lightek_sales_referrals", "users", column: "recorded_by_id"
   add_foreign_key "lightek_sales_routing_rules", "dymond_site_sites", column: "site_id"
   add_foreign_key "lightek_sales_routing_rules", "users", column: "owner_id"
   add_foreign_key "lightek_sales_social_prospects", "dymond_site_sites", column: "site_id"
@@ -7786,6 +8374,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_26_140000) do
   add_foreign_key "lightek_shared_external_invitations", "lightek_shared_events", column: "event_id", on_delete: :cascade
   add_foreign_key "lightek_shipping_profiles", "dymond_site_sites", column: "site_id"
   add_foreign_key "lightek_shipping_quotes", "dymond_site_sites", column: "site_id"
+  add_foreign_key "lightek_shipping_quotes", "lightek_commerce_merchandise_returns", column: "merchandise_return_id"
   add_foreign_key "lightek_shipping_quotes", "lightek_commerce_orders", column: "purchase_order_id"
   add_foreign_key "lightek_shipping_shipments", "lightek_shipping_quotes", column: "quote_id"
   add_foreign_key "lightek_social_blocks", "profiles", column: "blocked_profile_id"
@@ -7842,6 +8431,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_26_140000) do
   add_foreign_key "marlon_project_type_capability_packs", "marlon_project_types", column: "project_type_id"
   add_foreign_key "marlon_ticket_events", "marlon_tickets", column: "ticket_id"
   add_foreign_key "marlon_timesheets", "marlon_projects", column: "project_id"
+  add_foreign_key "network_managed_devices", "users", column: "owner_id"
   add_foreign_key "nevaeh_agenda_items", "users"
   add_foreign_key "nevaeh_agent_runs", "nevaeh_agent_workers"
   add_foreign_key "nevaeh_agent_runs", "nevaeh_os_actions"
@@ -8078,4 +8668,5 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_26_140000) do
   add_foreign_key "users", "users", column: "agency_id"
   add_foreign_key "website_template_inquiries", "dymond_site_sites", column: "site_id"
   add_foreign_key "website_template_inquiries", "lightek_growth_visits", column: "growth_visit_id"
+  add_foreign_key "website_template_inquiries", "lightek_sales_partners", column: "sales_partner_id"
 end

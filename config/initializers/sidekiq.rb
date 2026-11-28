@@ -1,9 +1,12 @@
 # config/initializers/sidekiq.rb
 Sidekiq.configure_server do |config|
   config.redis = { url: ENV.fetch("REDIS_URL", "redis://localhost:6379/0") }
+  staging_runner = ENV["LIGHTEK_RELEASE_ASSURANCE_RUNNER"] == "1"
   # Interactive replies must not wait behind renders, training or other jobs.
   # One speech slot per ordinary worker process bounds neural CPU/memory use.
-  unless ENV['STUDIO_CPU_WORKER']=='1'
+  if staging_runner
+    config.queues = %w[release_assurance]
+  elsif ENV['STUDIO_CPU_WORKER'] != '1'
     # Reserve a slot for Studio even when the default queue is backed up.
     config.capsule('studio') do |capsule|
       capsule.concurrency = 1
@@ -26,7 +29,7 @@ Sidekiq.configure_server do |config|
     schedule_file = Rails.root.join("config/schedule.yml")
     if File.exist?(schedule_file)
       schedules = YAML.load_file(schedule_file)
-      schedules.delete("release_assurance") unless ENV["LIGHTEK_RELEASE_ASSURANCE_RUNNER"] == "1"
+      schedules = staging_runner ? schedules.slice("release_assurance") : schedules.except("release_assurance")
       Sidekiq::Cron::Job.load_from_hash schedules
     end
   end

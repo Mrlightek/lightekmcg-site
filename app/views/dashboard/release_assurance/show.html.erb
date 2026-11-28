@@ -46,6 +46,7 @@
         <h3 class="h5"><%= environment.hostname %></h3>
         <p><%= environment.state.humanize %> · Expires <%= l(environment.expires_at, format: :short) %> · <%= number_to_currency(environment.budget_cents / 100.0) %> monthly cap</p>
         <p><%= environment.provisioning_request.selected_plan %> · <%= environment.provisioning_request.selected_region %> · <%= number_to_currency(environment.provisioning_request.estimated_monthly_cost_cents.to_i / 100.0) %> estimated monthly</p>
+        <% if environment.state == "approved" %><p>Queued for the staging worker to allocate the server through Gatekeeper.</p><% end %>
         <% if environment.failure %><p role="alert"><%= environment.failure %></p><% end %>
         <div class="infra-actions">
           <%= link_to "Gatekeeper request ##{environment.provisioning_request_id}", dashboard_provisioning_request_path(environment.provisioning_request), class: "infra-button" %>

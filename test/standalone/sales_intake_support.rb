@@ -64,3 +64,17 @@ module LightekAgency
 end
 
 require_relative 'sales_quote_support'
+
+require ROOT.join('db/migrate/20261127090000_create_lightek_sales_partners')
+CreateLightekSalesPartners.new.migrate(:up)
+WebsiteTemplateInquiry.reset_column_information
+%w[partner referral].each { |file| require ROOT.join("app/models/lightek_sales/#{file}") }
+
+require ROOT.join('db/migrate/20261127120000_create_lightek_sales_commission_payouts')
+CreateLightekSalesCommissionPayouts.new.migrate(:up)
+LightekSales::Partner.reset_column_information
+require ROOT.join('app/models/lightek_sales/commission_payout')
+
+require ROOT.join('db/migrate/20261127130000_add_sales_partner_payout_onboarding')
+AddSalesPartnerPayoutOnboarding.new.migrate(:up)
+LightekSales::Partner.reset_column_information

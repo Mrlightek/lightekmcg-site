@@ -84,7 +84,13 @@ class Dashboard::MediaStudioController < Dashboard::SettingsHomeController
 
   def workspace_upload
     LightekPwa::Policy.new(user:current_user,site:@site).authorize!("studio")
-    result=Studio::Assets::Upload.call(file:params.require(:file),user:current_user,site:@site,purpose:"studio_asset")
+    result = if params[:purpose] == Studio::VoiceProfiles::PURPOSE
+      LightekPwa::Network.require_local_write!(user: current_user, site: @site)
+      Studio::VoiceProfiles.create!(user: current_user, site: @site, file: params.require(:file),
+        name: params[:name], permission: params[:permission], key: params[:request_key])
+    else
+      Studio::Assets::Upload.call(file: params.require(:file), user: current_user, site: @site, purpose: "studio_asset")
+    end
     render json:result,status: :created
   rescue ArgumentError => error
     render json:{error:error.message},status: :unprocessable_entity

@@ -1,4 +1,4 @@
-const CACHE = "lightek-shell-v137-voice-generator"
+const CACHE = "lightek-shell-v138-voice-profiles"
 
 const SHELL = [
   "/lightek/index.html",
@@ -15,7 +15,7 @@ const SHELL = [
   "/lightek/remote-content.js",
   "/lightek/studio-app.js",
   "/lightek/nevaeh-reply-stream.js?v=1",
-  "/lightek/studio-unified.js?v=35",
+  "/lightek/studio-unified.js?v=36",
   "/lightek/studio-unified.css?v=7",
   "/lightek/studio-media.js",
   "/lightek/studio-community-hub.js",

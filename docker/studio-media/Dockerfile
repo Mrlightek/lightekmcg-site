@@ -5,14 +5,19 @@ RUN python3 -m venv /opt/lightek-physics/venv \
  && /opt/lightek-physics/venv/bin/pip install --no-cache-dir -r /opt/lightek-physics/requirements.txt
 
 FROM ubuntu:24.04 AS voice
-RUN apt-get update && apt-get install -y --no-install-recommends python3-venv espeak-ng libgomp1 ca-certificates && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends python3-venv espeak-ng libgomp1 ca-certificates curl bzip2 && rm -rf /var/lib/apt/lists/*
 COPY voice/requirements.txt /opt/lightek-voice/requirements.txt
 RUN python3 -m venv /opt/lightek-voice/venv \
  && /opt/lightek-voice/venv/bin/pip install --no-cache-dir -r /opt/lightek-voice/requirements.txt
 # Quantized CPU model and fixed voice styles are downloaded only at build time.
 COPY voice/install_models.py /opt/lightek-voice/install_models.py
 RUN python3 /opt/lightek-voice/install_models.py /opt/lightek-voice/models
-COPY voice/synthesize.py voice/playlist.py voice/NOTICE.md voice/LICENSE-APACHE-2.0.txt /opt/lightek-voice/
+RUN curl --fail --location --retry 2 https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-pocket-tts-int8-2026-01-26.tar.bz2 -o /tmp/pocket.tar.bz2 \
+ && echo 'f4da7c7bd465f7b91e89191487fe90504396a51d6f0bcf94d0787633e2657293  /tmp/pocket.tar.bz2' | sha256sum --check - \
+ && mkdir -p /opt/lightek-voice/pocket \
+ && tar -xjf /tmp/pocket.tar.bz2 --strip-components=1 --exclude='*/test_wavs' -C /opt/lightek-voice/pocket \
+ && rm /tmp/pocket.tar.bz2
+COPY voice/synthesize.py voice/playlist.py voice/clone.py voice/NOTICE.md voice/LICENSE-APACHE-2.0.txt /opt/lightek-voice/
 
 FROM ubuntu:24.04 AS blender
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl xz-utils unzip && rm -rf /var/lib/apt/lists/*

@@ -23,8 +23,9 @@ module Studio
         raise ArgumentError, "Enter between 1 and #{MAX_CHARACTERS} characters of dialogue."
       end
       voice = payload["voice"]
-      unless ScreenplayEngine::NeuralVoice::STUDIO_VOICES.include?(voice)
-        raise ArgumentError, "Choose one of the Studio stock voices."
+      unless ScreenplayEngine::NeuralVoice::STUDIO_VOICES.include?(voice) ||
+          VoiceProfiles.scope(access.user.id, access.site_id).exists?(id: VoiceProfiles.voice_id(voice))
+        raise ArgumentError, "Choose an available Studio voice."
       end
 
       metadata = {"voice_generator" => true, "synthetic_voice" => true, "voice" => voice, "transcript" => text.strip}
@@ -75,8 +76,12 @@ module Studio
     def generate!(asset)
       Studio::MediaProcess.temporary_directory("studio-voice-") do |root|
         path = File.join(root, "voice.wav")
-        ScreenplayEngine::AudioSynthesizer.synthesize!(text: asset.metadata.fetch("transcript"),
-          path: path, voice: asset.metadata.fetch("voice"), speed: DEFAULT_SPEED)
+        if VoiceProfiles.voice_id(asset.metadata.fetch("voice"))
+          VoiceProfiles.synthesize!(asset, root)
+        else
+          ScreenplayEngine::AudioSynthesizer.synthesize!(text: asset.metadata.fetch("transcript"),
+            path: path, voice: asset.metadata.fetch("voice"), speed: DEFAULT_SPEED)
+        end
         command = ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "json", path]
         if Rails.env.production?
           command[-1] = "/work/voice.wav"

@@ -28,6 +28,7 @@ const origin = 'http://localhost:18447';
 
     let cable, subscription, finishReply, voiceTake;
     let voiceReads=0;
+    let voiceProfiles=[];
     let workerAvailability, draft;
     await page.routeWebSocket('ws://localhost:18447/cable',socket=>{
       cable=socket;
@@ -46,6 +47,13 @@ const origin = 'http://localhost:18447';
       }
       if(url.pathname.endsWith('/uploads')){
         assert.equal(route.request().method(),'POST');
+        if(route.request().postData().includes('studio_voice_sample')){
+          assert.match(route.request().postData(),/filename="reference.wav"/);
+          assert.match(route.request().postData(),/name="permission"\r\n\r\ntrue/);
+          const profile={id:31,name:'Captain',voice:'profile-31'};
+          voiceProfiles=[profile];
+          return route.fulfill({json:profile});
+        }
         assert.match(route.request().postData(),/IMG_4512.HEIC/);
         if(++uploadAttempts===1)return route.fulfill({status:500,body:'Internal Server Error'});
         return route.fulfill({json:{signed_id:'signed-frame'}});
@@ -73,6 +81,12 @@ const origin = 'http://localhost:18447';
               voiceTake={...voiceTake,status:'ready',url:'/generated-voice.wav',proxy_url:'/generated-voice.wav'};
             }
             result={assets:data.surface==='ai_input'?[image,...(frameImported?[uploadedFrame]:[])]:[image,sound,...(frameImported?[uploadedFrame]:[]),...(generated?[video]:[]),...(voiceTake?[voiceTake]:[])]};
+            break;
+          case 'voice.profiles': result=voiceProfiles;break;
+          case 'voice.profile.remove':
+            assert.equal(data.id,31);
+            voiceProfiles=[];
+            result={id:data.id};
             break;
           case 'voice.generate':
             assert.equal(data.scene_id,7);
@@ -245,6 +259,16 @@ const origin = 'http://localhost:18447';
     assert(calls.some(([key,data])=>key==='voice.generate'&&data.voice==='studio-male'&&data.text==='A new scene begins.'));
     assert(scene.settings.timeline.clips.some(clip=>clip.asset_id===25));
     voiceTake=null;
+    await page.getByRole('button',{name:'Media Library',exact:true}).click();
+    await page.getByText('Voice profiles',{exact:true}).click();
+    const voiceProfileForm=page.getByRole('form',{name:'Save a voice profile'});
+    await voiceProfileForm.getByLabel('Profile name').fill('Captain');
+    await voiceProfileForm.getByLabel('Voice recording').setInputFiles({name:'reference.wav',mimeType:'audio/wav',buffer:Buffer.from('sample')});
+    assert(await voiceProfileForm.getByRole('button',{name:'Save voice profile'}).isDisabled());
+    await voiceProfileForm.getByRole('checkbox').check();
+    await voiceProfileForm.getByRole('button',{name:'Save voice profile'}).click();
+    await voiceForm.getByRole('option',{name:'Captain'}).waitFor({state:'attached'});
+    assert.equal(await voiceForm.getByLabel('Voice',{exact:true}).inputValue(),'profile-31');
     assert(loads>0);
     recoverable=true;
     await page.goto(origin+'/lightek/index.html#/studio/7/timeline');
@@ -278,9 +302,14 @@ const origin = 'http://localhost:18447';
     assert(taught);
     await page.getByRole('button',{name:'Close Nevaeh'}).click();
     await voiceForm.getByLabel('Dialogue or narration').fill('Welcome to Lightek.');
+    await voiceForm.getByLabel('Voice',{exact:true}).selectOption('profile-31');
     await voiceForm.getByRole('button',{name:'Generate voice'}).click();
     await voiceDownload.waitFor();
-    assert(calls.some(([key,data])=>key==='voice.generate'&&data.voice==='studio-female'&&data.text==='Welcome to Lightek.'));
+    assert(calls.some(([key,data])=>key==='voice.generate'&&data.voice==='profile-31'&&data.text==='Welcome to Lightek.'));
+    await page.getByText('Voice profiles',{exact:true}).click();
+    page.once('dialog',dialog=>dialog.accept());
+    await page.getByRole('button',{name:'Remove',exact:true}).click();
+    await voiceForm.getByRole('option',{name:'Captain'}).waitFor({state:'detached'});
     await page.getByRole('button',{name:'Social & Publish',exact:true}).click();
     await page.getByRole('button',{name:'Landscape render.mp4'}).click();
     await page.getByRole('button',{name:/Approve crop/}).waitFor();

@@ -62,10 +62,70 @@ function Timeline({timeline, update, assets, save, busy, dirty, selected, onSele
   </div>;
 }
 
-function VoiceGenerator({generate, busy}) {
+function VoiceProfiles({api, profiles, onSave, onRemove, busy, run}) {
+  const [name,setName]=useState('');
+  const [file,setFile]=useState(null);
+  const [permission,setPermission]=useState(false);
+  const key=useRef(null);
+  const fileInput=useRef(null);
+
+  function submit(event){
+    event.preventDefault();
+    if(!file||!name.trim()||!permission||busy)return;
+    key.current ||= requestKey();
+    run(async()=>{
+      const profile=await api.uploadVoiceProfile(file,{name:name.trim(),permission:'true',request_key:key.current});
+      onSave(profile);
+      key.current=null;
+      setName('');
+      setFile(null);
+      setPermission(false);
+      if(fileInput.current)fileInput.current.value='';
+    });
+  }
+
+  return <details className="ls-card ls-drawer">
+    <summary>Voice profiles</summary>
+    <form aria-label="Save a voice profile" onSubmit={submit}>
+      <p>Upload a clean recording of one voice. Studio uses up to 15 seconds and needs at least 3 seconds of speech.</p>
+      <label>Profile name<input required maxLength={80} value={name} disabled={busy}
+        onChange={event=>{key.current=null;setName(event.target.value);}}/></label>
+      <label>Voice recording<input type="file" required ref={fileInput} accept="audio/*,.m4a,.webm" disabled={busy}
+        onChange={event=>{key.current=null;setFile(event.target.files[0]||null);}}/></label>
+      <label className="ls-check"><input type="checkbox" required checked={permission} disabled={busy}
+        onChange={event=>setPermission(event.target.checked)}/> This is my voice, or the speaker gave me permission to generate dialogue from it.</label>
+      <button className="ls-primary" disabled={busy||!name.trim()||!file||!permission}>Save voice profile</button>
+    </form>
+    {profiles.map(profile=><div key={profile.id} className="ls-row">
+      <strong>{profile.name}</strong>
+      <button type="button" disabled={busy} onClick={()=>{
+        if(window.confirm(`Remove “${profile.name}” from Voice Profiles?`))run(async()=>{
+          await api.call('voice.profile.remove',{id:profile.id});
+          onRemove(profile);
+        });
+      }}>Remove</button>
+    </div>)}
+  </details>;
+}
+
+function VoiceGenerator({api, generate, busy, run}) {
   const [text,setText]=useState('');
   const [voice,setVoice]=useState('studio-female');
+  const [profiles,setProfiles]=useState([]);
+  const [profileError,setProfileError]=useState('');
   const key=useRef(null);
+  useEffect(()=>{
+    let active=true;
+    api.call('voice.profiles').then(rows=>{
+      if(active)setProfiles(current=>[...current,...rows.filter(row=>!current.some(item=>item.id===row.id))]);
+    }).catch(()=>{if(active)setProfileError('Studio could not load your voice profiles.');});
+    return ()=>{active=false;};
+  },[api]);
+
+  function selectVoice(value){
+    key.current=null;
+    setVoice(value);
+  }
 
   async function submit(event){
     event.preventDefault();
@@ -76,27 +136,39 @@ function VoiceGenerator({generate, busy}) {
       if(key.current===submitted)key.current=null;
     });
   }
-  return <form className="ls-card ls-voice-generator" aria-label="Voice generator" onSubmit={submit}>
+  return <>
+  <form className="ls-card ls-voice-generator" aria-label="Voice generator" onSubmit={submit}>
     <h2>Voice generator</h2>
     <label>Dialogue or narration
       <textarea value={text} maxLength={500} rows={3} required aria-describedby="ls-voice-limit" onChange={event=>{key.current=null;setText(event.target.value);}}/>
     </label>
     <p id="ls-voice-limit" className="ls-muted">Up to 500 characters and 30 seconds per take.</p>
-    <label>Voice <select value={voice} onChange={event=>{key.current=null;setVoice(event.target.value);}}>
+    <label>Voice <select value={voice} onChange={event=>selectVoice(event.target.value)}>
       <option value="studio-female">Female · US English</option>
       <option value="studio-male">Male · US English</option>
+      {profiles.length>0&&<optgroup label="Your voice profiles">{profiles.map(profile=>
+        <option key={profile.id} value={profile.voice}>{profile.name}</option>)}</optgroup>}
     </select></label>
     <button className="ls-primary" disabled={busy||!text.trim()}>Generate voice</button>
-  </form>;
+  </form>
+  {profileError&&<p role="alert">{profileError}</p>}
+  <VoiceProfiles {...{api,profiles,busy,run,onSave:profile=>{
+    setProfiles(rows=>[...rows.filter(row=>row.id!==profile.id),profile]);
+    selectVoice(profile.voice);
+  },onRemove:profile=>{
+    setProfiles(rows=>rows.filter(row=>row.id!==profile.id));
+    if(voice===profile.voice)selectVoice('studio-female');
+  }}}/>
+  </>;
 }
 
-function Library({assets, selected, onSelect, upload, add, busy, next, more, retry, renders, openRender, generate}) {
+function Library({api, assets, selected, onSelect, upload, add, busy, next, more, retry, renders, openRender, generate, run}) {
   const [query,setQuery]=useState('');
   const [filter,setFilter]=useState('all');
   const shown=assets.filter(item=>(filter==='all'||item.kind===filter)&&item.name.toLowerCase().includes(query.toLowerCase()));
   const media=assets.find(item=>item.id===selected);
   return <div className="ls-library">
-    <VoiceGenerator generate={generate} busy={busy}/>
+    <VoiceGenerator {...{api,generate,busy,run}}/>
     <div className="ls-row"><label className="ls-upload"><Plus size={16}/> Import media<input type="file" accept="image/*,video/*,audio/*,.heic,.heif,.avif,.blend,.glb" disabled={busy} onChange={event=>{const file=event.target.files[0];event.target.value='';if(file)upload(file);}}/></label>
       <input aria-label="Search media" placeholder="Search media" value={query} onChange={event=>setQuery(event.target.value)}/>
       <select aria-label="Filter media by type" value={filter} onChange={event=>setFilter(event.target.value)}><option value="all">All media</option><option value="video">Videos</option><option value="image">Images</option><option value="audio">Audio</option><option value="blend">Character rigs</option></select>
@@ -304,7 +376,7 @@ function Workspace({api,record,initialTab,initialAsset,projects,selectScene,home
         {(message||waiting)&&<p className="ls-notice" role="status">{message || 'Preparing your media for the timeline.'}</p>}
         {createLoaded&&<div hidden={tab!=='create'}><Creation {...{api,project,initialMode:initialTab==='performed'?'performed':'workflow',openTemplateScene,scene:{...scene,lock_version:revision},assets,referenceAssets,inventory,inventoryError,onMode:setCreationMode,onCompositionSaved:({composition,lock_version})=>{setRevision(lock_version);updateScene(scene.id,{lock_version,settings:{...scene.settings,composition_2d:composition}});},retryInventory:()=>{setInventoryError(false);setInventoryAttempt(attempt=>attempt+1);},jobs,operations:ops.operations,selected,onSelect:setSelected,add:id=>run(()=>add(id)),refresh,timeline,go,run,busy,operationId,setOperationId,onRevision:lock_version=>{setRevision(lock_version);updateScene(scene.id,{lock_version});}}}/></div>}
         {tab==='timeline'&&<Timeline {...{timeline,update:setTimeline,assets,save:()=>run(()=>save()),busy,dirty,selected,onSelect:setSelected,go,advanced:api.advanced(scene.id)}}/>}
-        {tab==='library'&&<Library {...{assets,selected,onSelect:setSelected,busy,next,upload:file=>run(()=>upload(file)),add:id=>run(()=>add(id)),
+        {tab==='library'&&<Library {...{api,run,assets,selected,onSelect:setSelected,busy,next,upload:file=>run(()=>upload(file)),add:id=>run(()=>add(id)),
           generate:(input,accepted)=>run(async()=>{
             const result=await api.call('voice.generate',{...input,scene_id:scene.id});
             accepted();

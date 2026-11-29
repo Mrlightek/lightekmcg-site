@@ -26,7 +26,8 @@ const origin = 'http://localhost:18447';
     const video={id:23,name:'Generated shot',kind:'video',status:'ready',metadata:{duration:5,width:540,height:960},proxy_url:'/video.mp4'};
     let generated=false,published=[],loads=0,recoverable=true,taught=false,frameImported=false,uploadAttempts=0;
 
-    let cable, subscription, finishReply;
+    let cable, subscription, finishReply, voiceTake;
+    let voiceReads=0;
     let workerAvailability, draft;
     await page.routeWebSocket('ws://localhost:18447/cable',socket=>{
       cable=socket;
@@ -67,7 +68,19 @@ const origin = 'http://localhost:18447';
             else result={text:'You are in the '+data.view+' workspace.',status:'grounded'};
             break;
           case 'bootstrap': result={projects:[{id:3,name:'Production',unassigned_scenes:[scene]}]};break;
-          case 'assets.list': result={assets:data.surface==='ai_input'?[image,...(frameImported?[uploadedFrame]:[])]:[image,sound,...(frameImported?[uploadedFrame]:[]),...(generated?[video]:[])]};break;
+          case 'assets.list':
+            if(data.surface!=='ai_input'&&voiceTake?.status==='uploaded'&&++voiceReads>1){
+              voiceTake={...voiceTake,status:'ready',url:'/generated-voice.wav',proxy_url:'/generated-voice.wav'};
+            }
+            result={assets:data.surface==='ai_input'?[image,...(frameImported?[uploadedFrame]:[])]:[image,sound,...(frameImported?[uploadedFrame]:[]),...(generated?[video]:[]),...(voiceTake?[voiceTake]:[])]};
+            break;
+          case 'voice.generate':
+            assert.equal(data.scene_id,7);
+            assert.match(data.request_key,/^[\da-f-]{36}$/);
+            voiceReads=0;
+            voiceTake={id:25,name:'Generated voice take',kind:'audio',status:'uploaded',metadata:{voice_generator:true,duration:4.65}};
+            result={asset_id:25,status:'uploaded'};
+            break;
           case 'ai.status':
             if(workerAvailability==='error')return route.fulfill({status:503,json:{error:'Worker status request unavailable'}});
             if(workerAvailability==='standard'){
@@ -114,6 +127,10 @@ const origin = 'http://localhost:18447';
           default: throw Error('Unexpected capability '+key);
         }
         return route.fulfill({json:{status:'completed',result}});
+      }
+      if(url.pathname==='/generated-voice.wav'){
+        return process.env.STUDIO_VOICE_WAV ?
+          route.fulfill({path:process.env.STUDIO_VOICE_WAV,contentType:'audio/wav'}) : route.fulfill({status:204});
       }
       if(url.pathname==='/draft.mp4'&&process.env.STUDIO_DRAFT_VIDEO){
         return route.fulfill({path:process.env.STUDIO_DRAFT_VIDEO,contentType:'video/mp4'});
@@ -211,6 +228,23 @@ const origin = 'http://localhost:18447';
       await page.getByRole('button',{name,exact:true}).click();
       assert(await page.evaluate(()=>document.documentElement.scrollWidth<=390),name+' must fit on a phone');
     }
+    await page.getByRole('button',{name:'Media Library',exact:true}).click();
+    const voiceForm=page.getByRole('form',{name:'Voice generator'});
+    await voiceForm.getByLabel('Dialogue or narration').fill('A new scene begins.');
+    await voiceForm.getByLabel('Voice',{exact:true}).selectOption('studio-male');
+    await voiceForm.getByRole('button',{name:'Generate voice'}).click();
+    await page.getByText('Generating your voice take…',{exact:true}).waitFor();
+    const voiceDownload=page.getByRole('link',{name:'Download WAV'});
+    assert.equal(await voiceDownload.getAttribute('download'),'voice-take-25.wav');
+    await page.locator('audio[src="/generated-voice.wav"]').waitFor();
+    if(process.env.STUDIO_VOICE_WAV){
+      await page.waitForFunction(()=>document.querySelector('audio[src="/generated-voice.wav"]')?.readyState>=1);
+    }
+    await page.getByRole('article').filter({hasText:'Generated voice take'}).getByRole('button',{name:'Add to timeline'}).click();
+    await page.getByText('Edit saved.',{exact:true}).waitFor();
+    assert(calls.some(([key,data])=>key==='voice.generate'&&data.voice==='studio-male'&&data.text==='A new scene begins.'));
+    assert(scene.settings.timeline.clips.some(clip=>clip.asset_id===25));
+    voiceTake=null;
     assert(loads>0);
     recoverable=true;
     await page.goto(origin+'/lightek/index.html#/studio/7/timeline');
@@ -243,6 +277,10 @@ const origin = 'http://localhost:18447';
     await page.getByText('Shortcut saved and ready to use.').waitFor();
     assert(taught);
     await page.getByRole('button',{name:'Close Nevaeh'}).click();
+    await voiceForm.getByLabel('Dialogue or narration').fill('Welcome to Lightek.');
+    await voiceForm.getByRole('button',{name:'Generate voice'}).click();
+    await voiceDownload.waitFor();
+    assert(calls.some(([key,data])=>key==='voice.generate'&&data.voice==='studio-female'&&data.text==='Welcome to Lightek.'));
     await page.getByRole('button',{name:'Social & Publish',exact:true}).click();
     await page.getByRole('button',{name:'Landscape render.mp4'}).click();
     await page.getByRole('button',{name:/Approve crop/}).waitFor();

@@ -62,20 +62,52 @@ function Timeline({timeline, update, assets, save, busy, dirty, selected, onSele
   </div>;
 }
 
-function Library({assets, selected, onSelect, upload, add, busy, next, more, retry, renders, openRender}) {
+function VoiceGenerator({generate, busy}) {
+  const [text,setText]=useState('');
+  const [voice,setVoice]=useState('studio-female');
+  const key=useRef(null);
+
+  async function submit(event){
+    event.preventDefault();
+    if(!text.trim()||busy)return;
+    key.current ||= requestKey();
+    const submitted=key.current;
+    await generate({text:text.trim(),voice,request_key:submitted},()=>{
+      if(key.current===submitted)key.current=null;
+    });
+  }
+  return <form className="ls-card ls-voice-generator" aria-label="Voice generator" onSubmit={submit}>
+    <h2>Voice generator</h2>
+    <label>Dialogue or narration
+      <textarea value={text} maxLength={500} rows={3} required aria-describedby="ls-voice-limit" onChange={event=>{key.current=null;setText(event.target.value);}}/>
+    </label>
+    <p id="ls-voice-limit" className="ls-muted">Up to 500 characters and 30 seconds per take.</p>
+    <label>Voice <select value={voice} onChange={event=>{key.current=null;setVoice(event.target.value);}}>
+      <option value="studio-female">Female · US English</option>
+      <option value="studio-male">Male · US English</option>
+    </select></label>
+    <button className="ls-primary" disabled={busy||!text.trim()}>Generate voice</button>
+  </form>;
+}
+
+function Library({assets, selected, onSelect, upload, add, busy, next, more, retry, renders, openRender, generate}) {
   const [query,setQuery]=useState('');
   const [filter,setFilter]=useState('all');
   const shown=assets.filter(item=>(filter==='all'||item.kind===filter)&&item.name.toLowerCase().includes(query.toLowerCase()));
   const media=assets.find(item=>item.id===selected);
   return <div className="ls-library">
+    <VoiceGenerator generate={generate} busy={busy}/>
     <div className="ls-row"><label className="ls-upload"><Plus size={16}/> Import media<input type="file" accept="image/*,video/*,audio/*,.heic,.heif,.avif,.blend,.glb" disabled={busy} onChange={event=>{const file=event.target.files[0];event.target.value='';if(file)upload(file);}}/></label>
       <input aria-label="Search media" placeholder="Search media" value={query} onChange={event=>setQuery(event.target.value)}/>
       <select aria-label="Filter media by type" value={filter} onChange={event=>setFilter(event.target.value)}><option value="all">All media</option><option value="video">Videos</option><option value="image">Images</option><option value="audio">Audio</option><option value="blend">Character rigs</option></select>
     </div>
-    {media&&videoKinds.includes(media.kind)&&<Preview asset={media} title="Media preview"/>}
+    {media&&videoKinds.includes(media.kind)&&(!media.metadata?.voice_generator||media.status==='ready')&&<Preview asset={media} title="Media preview"/>}
+    {media?.metadata?.voice_generator&&pending(media.status)&&<p role="status">Generating your voice take…</p>}
+    {media?.metadata?.voice_generator&&media.status==='failed'&&<p role="alert">{media.error || 'Voice generation failed.'}</p>}
     <div className="ls-assets">{shown.map(item=><article className="ls-card" key={item.id}>
       <button aria-pressed={selected===item.id} onClick={()=>onSelect(item.id)}>{item.thumbnail_url&&<img src={item.thumbnail_url} alt=""/>}<strong>{item.name}</strong><small>{item.kind} · {progressLabel(item.status)}</small></button>
-      {item.status==='failed'&&<button disabled={busy} onClick={()=>retry(item.id)}>Retry import</button>}
+      {item.status==='failed'&&<button disabled={busy} onClick={()=>retry(item.id)}>{item.metadata?.voice_generator?'Retry voice generation':'Retry import'}</button>}
+      {item.status==='ready'&&item.metadata?.voice_generator&&item.url&&<a href={item.url} download={`voice-take-${item.id}.wav`}>Download WAV</a>}
       {item.status==='ready'&&videoKinds.includes(item.kind)&&<button disabled={busy} onClick={()=>add(item.id)}>Add to timeline</button>}
     </article>)}</div>
     {!shown.length&&<p className="ls-muted">No media matches this view.</p>}
@@ -273,6 +305,12 @@ function Workspace({api,record,initialTab,initialAsset,projects,selectScene,home
         {createLoaded&&<div hidden={tab!=='create'}><Creation {...{api,project,initialMode:initialTab==='performed'?'performed':'workflow',openTemplateScene,scene:{...scene,lock_version:revision},assets,referenceAssets,inventory,inventoryError,onMode:setCreationMode,onCompositionSaved:({composition,lock_version})=>{setRevision(lock_version);updateScene(scene.id,{lock_version,settings:{...scene.settings,composition_2d:composition}});},retryInventory:()=>{setInventoryError(false);setInventoryAttempt(attempt=>attempt+1);},jobs,operations:ops.operations,selected,onSelect:setSelected,add:id=>run(()=>add(id)),refresh,timeline,go,run,busy,operationId,setOperationId,onRevision:lock_version=>{setRevision(lock_version);updateScene(scene.id,{lock_version});}}}/></div>}
         {tab==='timeline'&&<Timeline {...{timeline,update:setTimeline,assets,save:()=>run(()=>save()),busy,dirty,selected,onSelect:setSelected,go,advanced:api.advanced(scene.id)}}/>}
         {tab==='library'&&<Library {...{assets,selected,onSelect:setSelected,busy,next,upload:file=>run(()=>upload(file)),add:id=>run(()=>add(id)),
+          generate:(input,accepted)=>run(async()=>{
+            const result=await api.call('voice.generate',{...input,scene_id:scene.id});
+            accepted();
+            setSelected(result.asset_id);
+            await refresh();
+          }),
           renders:ops.operations.filter(item=>item.scene_id===scene.id&&!item.draft_preview&&['build_scene','edit_media'].includes(item.type)),
           openRender:id=>{setOperationId(id);go('create');},
           retry:id=>run(async()=>{await api.call('asset.retry',{asset_id:id});await refresh();}),

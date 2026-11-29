@@ -9,6 +9,7 @@ class Dashboard::HostingPackagesController < ApplicationController
     @plans = DymondBank::SubscriptionPlan.order(:name)
     @providers = ComputeProvider.active.where(slug: "linode")
     GatekeeperApplicationTemplate.ensure_native!
+    GatekeeperApplicationTemplate.ensure_workspace!
     @templates = GatekeeperApplicationTemplate.available
   end
   def create

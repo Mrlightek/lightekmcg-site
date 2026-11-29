@@ -1,6 +1,6 @@
 class LightekEmailProvisioningService
   DOMAIN = ENV.fetch('LIGHTEK_EMAIL_DOMAIN', 'lightekmcg.com').freeze
-  WORKSPACE_STORAGE_BYTES = 30_000_000_000
+  WORKSPACE_STORAGE_BYTES = 15_000_000_000
   class Unavailable < StandardError; end
   def self.domain!
     raise Unavailable, 'Member email is not open yet' unless LightekPwa::LaunchSettings.enabled?('member_mail_enabled')

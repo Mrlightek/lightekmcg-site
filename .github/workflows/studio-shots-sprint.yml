@@ -38,7 +38,7 @@ jobs:
           sudo apt-get install -y blender ffmpeg python3-numpy
       - name: Verify storyboard contracts and real shot output
         run: bundle exec ruby test/standalone/studio_shots_checks.rb --name "/StudioShotsTest|StudioProductionTest/"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: '22'
       - name: Verify storyboard controls and handoffs

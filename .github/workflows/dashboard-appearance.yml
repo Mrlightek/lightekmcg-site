@@ -59,7 +59,7 @@ jobs:
         run: node --check public/lightek/dashboard.js
       - name: Render actual commerce forms and verify order actions
         run: ruby test/support/export_dashboard_forms.rb /tmp/lightek-form-fixtures
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: '22'
       - name: Install workspace browser checks

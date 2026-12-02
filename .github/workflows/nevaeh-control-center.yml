@@ -70,7 +70,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - name: Verify task revisions, typed routing, Dispatch and journal read-back
         run: bundle exec ruby test/standalone/nevaeh_task_builder_checks.rb
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: '22'
       - name: Install browser test runtime
@@ -212,7 +212,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: '22'
       - name: Install browser test runtime

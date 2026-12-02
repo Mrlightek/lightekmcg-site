@@ -58,7 +58,7 @@ jobs:
         run: |
           env -u RESERVATIONS_DATABASE_URL MT_NO_PLUGINS=1 ruby test/standalone/production_rooms_checks.rb
           MT_NO_PLUGINS=1 ruby test/standalone/dashboard_breadcrumbs_test.rb
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: '22'
       - name: Install isolated browser checks

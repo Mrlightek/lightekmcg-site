@@ -97,11 +97,13 @@ module NevaehOs
     end
 
     def render_macos!(text:, wav:, speed:, cancel:)
+      voice = ENV.fetch('LIGHTEK_BIG_SUR_VOICE_NAME', '').strip
+      voice = 'Samantha' if voice.empty?
       aiff = wav.sub(/\.wav\z/, '.aiff')
       # say supports embedded speech commands in double brackets. Treat replies as plain text.
       spoken = text.tr('[]', '  ').gsub(/\bnevaeh\b/i, 'Nuh-VAY-uh')
       Studio::MediaProcess.run!(
-        ['/usr/bin/say', '-r', speed.to_s, '-o', aiff, '-f', '-'],
+        ['/usr/bin/say', '-v', voice, '-r', speed.to_s, '-o', aiff, '-f', '-'],
         timeout: 30, stdin_data: spoken, cancel_if: cancel
       )
       return if cancel.call
@@ -116,7 +118,7 @@ module NevaehOs
       program = error.message.include?('/usr/bin/say') ? 'macOS speech' : 'FFmpeg'
       raise ArgumentError, "#{program} is unavailable. Check your local voice setup and try again."
     rescue RuntimeError, Timeout::Error
-      raise ArgumentError, 'The Mac could not prepare speech. Check the system voice and try a shorter reply.'
+      raise ArgumentError, "The Mac could not prepare speech with #{voice}. Check the installed voices with say -v '?' or try a shorter reply."
     end
   end
 end

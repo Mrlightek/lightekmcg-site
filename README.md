@@ -129,7 +129,7 @@ With the Rails development dependencies installed, run `bin/nevaeh-bigsur serve`
 
 In a second terminal, run `bin/nevaeh-bigsur ping` to download `granite3-moe:1b` on first use and verify a Rails completion. Run `bin/nevaeh-bigsur dev` to start Rails and Sidekiq together with Nevaeh's local model enabled. Both use the same environment and stop together on Ctrl-C. To compare instruction-following and response time, run `bin/nevaeh-bigsur check` and then `LLM_MODEL=granite3-moe:3b bin/nevaeh-bigsur check` while Ollama is running. Both runs use the same prompts and print the replies and elapsed time. Use `bin/nevaeh-bigsur studio-check` in place of `check` to compare model answers about actual Studio workflows against the documentation. In chat, the supported Studio guides show the documented instructions directly. The runtime and model files live under `~/Library/Application Support/Lightek/Nevaeh`.
 
-For spoken replies, the Big Sur dev profile uses the Mac’s selected system voice and requires `ffmpeg` and `ffprobe` on PATH. If you have installed Kokoro locally, set `LIGHTEK_VOICE_PYTHON` and `LIGHTEK_VOICE_MODELS` before starting the dev profile to use that runtime.
+For spoken replies, the Big Sur dev profile uses Samantha and requires `ffmpeg` and `ffprobe` on PATH. To use another installed macOS voice for Nevaeh, set `LIGHTEK_BIG_SUR_VOICE_NAME` before starting the dev profile. List the installed voices with `say -v '?'`. If you have installed Kokoro locally, set `LIGHTEK_VOICE_PYTHON` and `LIGHTEK_VOICE_MODELS` before starting the dev profile to use that runtime.
 
 ### Preview a local Blender scene from Nevaeh
 

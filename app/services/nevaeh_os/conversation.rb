@@ -179,7 +179,9 @@ module NevaehOs
         {'text'=>'Would you like me to remember this? Your category consent and the Remember button control storage.', 'memory'=>command.slice('category','text'), 'status'=>'awaiting_memory_consent'}
       when 'search'
         if @page_context && @page_context['path']!='/dashboard/nevaeh' && !text.strip.start_with?('/search')
-          PageContext.help(@actor,@page_context,query:command.fetch('query')).merge('status'=>'grounded')
+          query = command.fetch('query')
+          llm_draft(query, persona: persona) ||
+            PageContext.help(@actor,@page_context,query:query).merge('status'=>'grounded')
         else
           search(command.fetch('query'), persona: persona)
         end
@@ -316,11 +318,15 @@ module NevaehOs
         native_response(query,persona:persona)
       end
     end
+    def llm_draft(query, persona:)
+      return unless ENV['LLM_ENABLED'] == 'true' && persona&.system_key == 'nevaeh'
+
+      LlmReply.draft(query)
+    end
+
     def native_response(query, persona: nil)
-      if ENV['LLM_ENABLED'] == 'true' && persona&.system_key == 'nevaeh'
-        draft = LlmReply.draft(query)
-        return draft if draft
-      end
+      draft = llm_draft(query, persona: persona)
+      return draft if draft
 
       relation = NevaehLanguageModel.where(enabled:true).where.not(active_checkpoint_id:nil)
       relation = relation.where(visibility:'shared') unless %w[admin super_admin].include?(@actor.role)

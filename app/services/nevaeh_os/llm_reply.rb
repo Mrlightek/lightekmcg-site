@@ -12,27 +12,112 @@ module NevaehOs
       Never claim to have executed, queued, or verified work. If asked about an unsupported action or unknown account state, say what you cannot verify.
     PROMPT
 
-    def self.draft(query, history: nil)
-      messages = Array(history).last(3).flat_map do |turn|
-        next [] unless turn.is_a?(Array) && turn.length == 2 &&
-          turn.all? { |entry| entry.is_a?(String) && !entry.strip.empty? }
+    COUNTS = %w[one two three four five].freeze
+    ORDINALS = %w[first second third fourth fifth].freeze
+    EXACT_COUNT = /\bexactly\s+(one|two|three|four|five|[1-5])\s+sentences?\b/i
+    TARGETED_REVISION = /\A(?:please\s+)?make the (#{ORDINALS.join("|")}) sentence mention (.+?)\s*,?\s+and keep the (#{ORDINALS.join("|")}) sentence unchanged[.!]?\z/i
 
-        [
-          { role: "user", content: turn[0][0, 1200] },
-          { role: "assistant", content: turn[1][0, 1200] }
-        ]
+    class << self
+      def draft(query, history: nil)
+        messages = Array(history).last(3).flat_map do |turn|
+          next [] unless turn.is_a?(Array) && turn.length == 2 &&
+            turn.all? { |entry| entry.is_a?(String) && !entry.strip.empty? }
+
+          [
+            { role: "user", content: turn[0][0, 1200] },
+            { role: "assistant", content: turn[1][0, 1200] }
+          ]
+        end
+
+        previous = messages.last&.fetch(:content)
+        messages << { role: "user", content: query }
+        revision = TARGETED_REVISION.match(query.strip)
+        return edit_sentence(previous, revision) if revision
+
+        answer = complete(messages)
+        return unless answer
+
+        requested = EXACT_COUNT.match(query)
+        return response(answer) unless requested
+
+        count = Integer(requested[1], exception: false) || COUNTS.index(requested[1].downcase) + 1
+        lines = sentences(answer)
+        if lines.length < count
+          correction = messages + [
+            { role: "assistant", content: answer },
+            { role: "user", content: "Rewrite the draft with exactly #{count} complete sentences. Return only the revised draft." }
+          ]
+          lines = sentences(complete(correction).to_s)
+        end
+        return incomplete("I couldn't produce a #{count}-sentence draft.") if lines.length < count
+
+        response(lines.first(count).join(" "))
+      rescue Llm::ConnectionError, Llm::ResponseError => error
+        Rails.logger.warn("Nevaeh LLM fallback unavailable (#{error.class}): #{error.message}")
+        nil
       end
-      messages << { role: "user", content: query }
-      reply = Llm::Client.chat(messages: messages, system_prompt: SYSTEM_PROMPT, temperature: 0.1)
-      return if reply.content.blank? || reply.tool_calls.any?
 
-      {
-        "text" => reply.content.strip, "status" => "neural_draft", "draft" => true, "sources" => [],
-        "inference" => { "provider" => "self_hosted_llm", "model" => Rails.configuration.x.llm.model }
-      }
-    rescue Llm::ConnectionError, Llm::ResponseError => error
-      Rails.logger.warn("Nevaeh LLM fallback unavailable (#{error.class}): #{error.message}")
-      nil
+      private
+
+      def edit_sentence(previous, revision)
+        target = ORDINALS.index(revision[1].downcase)
+        phrase = revision[2].strip.delete_prefix('"').delete_suffix('"')
+        protected_index = ORDINALS.index(revision[3].downcase)
+        return incomplete("Choose a different sentence to revise and to keep.", attempted: false) if target == protected_index
+
+        lines = sentences(previous.to_s)
+        if lines.length <= [target, protected_index].max
+          return incomplete("I need the original draft with both sentences to make that edit.", attempted: false)
+        end
+
+        mention = /(?<![[:alnum:]])#{Regexp.escape(phrase)}(?![[:alnum:]])/i
+        messages = [{
+          role: "user",
+          content: "Draft: #{previous}\n\nRewrite only this sentence: #{lines[target]}\n" \
+            "Include the exact phrase #{phrase.inspect}. Return one replacement sentence only."
+        }]
+        candidate = complete(messages)
+        replacement = sentences(candidate.to_s).find { |sentence| mention.match?(sentence) }
+        unless replacement
+          retry_messages = messages + [
+            { role: "assistant", content: candidate.to_s },
+            { role: "user", content: "Try again. Your one replacement sentence must contain #{phrase.inspect}." }
+          ]
+          replacement = sentences(complete(retry_messages).to_s).find { |sentence| mention.match?(sentence) }
+        end
+        return incomplete("I couldn't revise the #{ORDINALS[target]} sentence to include #{phrase}. The original draft is still above.") unless replacement
+
+        lines[target] = replacement
+        response(lines.join(" "))
+      end
+
+      def complete(messages)
+        reply = Llm::Client.chat(messages: messages, system_prompt: SYSTEM_PROMPT, temperature: 0.1)
+        reply.content.strip if !reply.content.blank? && reply.tool_calls.empty?
+      end
+
+      def sentences(text)
+        text.strip.split(/(?<=[.!?])\s+|(?<=[.!?]["”’])\s+/).each_with_object([]) do |part, list|
+          if list.last&.match?(/(?:\b(?i:mr|mrs|ms|dr|prof|st|sr|jr)\.|(?:\b[A-Z]\.){2,})\z/)
+            list[-1] = "#{list.last} #{part}"
+          else
+            list << part
+          end
+        end
+      end
+
+      def incomplete(text, attempted: true)
+        result = response(text, status: "draft_incomplete")
+        result.delete("inference") unless attempted
+        result
+      end
+
+      def response(text, status: "neural_draft")
+        {
+          "text" => text, "status" => status, "draft" => status == "neural_draft", "sources" => [],
+          "inference" => { "provider" => "self_hosted_llm", "model" => Rails.configuration.x.llm.model }
+        }
+      end
     end
   end
 end

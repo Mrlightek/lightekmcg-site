@@ -142,8 +142,10 @@ class Presence extends HTMLElement{
     model.className='model-name';
     model.textContent='Local model · '+result.inference.model;
     reply.after(model);
-    this.chatHistory=[...this.chatHistory,[text.slice(0,1200),result.text.slice(0,1200)]].slice(-3);
-   }else{
+    if(result.status==='neural_draft'){
+     this.chatHistory=[...this.chatHistory,[text.slice(0,1200),result.text.slice(0,1200)]].slice(-3);
+    }
+   }else if(result.status!=='draft_incomplete'){
     this.chatHistory=[];
    }
    if(result.task_dialogue||result.task_choices)await this.showTaskDialogue(result);

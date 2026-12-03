@@ -129,6 +129,18 @@ With the Rails development dependencies installed, run `bin/nevaeh-bigsur serve`
 
 In a second terminal, run `bin/nevaeh-bigsur ping` to download `granite3-moe:1b` on first use and verify a Rails completion. Run `bin/nevaeh-bigsur dev` to start the normal Rails development server with Nevaeh's local model enabled. To compare instruction-following and response time, run `bin/nevaeh-bigsur check` and then `LLM_MODEL=granite3-moe:3b bin/nevaeh-bigsur check` while Ollama is running. Both runs use the same prompts and print the replies and elapsed time. Use `bin/nevaeh-bigsur studio-check` in place of `check` to compare model answers about actual Studio workflows against the documentation. In chat, the supported Studio guides show the documented instructions directly. The runtime and model files live under `~/Library/Application Support/Lightek/Nevaeh`.
 
+### Preview a local Blender scene from Nevaeh
+
+In your local development checkout, add the following settings to the ignored `.env.development.local` file. Use the Lightek Studio Blender 3.2.0 ZIP and a saved `.blend` with a camera and packed resources.
+
+```sh
+BLENDER_BIN="/Applications/Blender.app/Contents/MacOS/Blender"
+LIGHTEK_BLENDER_ADDON_ZIP="/absolute/path/to/Lightek-Studio-Blender-3.6-v3.2.0.zip"
+LIGHTEK_BLENDER_PREVIEW_SOURCE="/absolute/path/to/scene.blend"
+```
+
+Restart your Rails development server and the Sidekiq worker that consumes the `default` queue. Run both from this checkout with the same database configuration. Sign in as the local development super admin and ask **Make a preview of this Blender scene** in the Nevaeh drawer, or use `/blender preview`. Nevaeh uses the saved file named in the configuration, runs the add-on's **Render Preview MP4** command on a copy, and shows the clip when the action completes. Save changes in Blender before requesting a preview. Change the configured path and restart the processes to switch projects.
+
 ### Deployment
 
 The standard production topology runs Rails natively under Apache Passenger. Docker supplies configured dependencies and isolated media runtimes; explicitly containerized application installations also have a supported adapter. Inspect `docker-compose.yml`, the deployment profile and existing environment before starting or rebuilding services.

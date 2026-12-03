@@ -73,6 +73,9 @@ module NevaehOs
     def parse(text)
       raise ArgumentError, 'Message must contain 1–4000 characters' unless text.is_a?(String) && text.strip.length.between?(1,4000)
       q = text.strip
+      if q.match?(%r{\A(?:/blender preview|(?:please )?(?:make|render) (?:a )?preview of (?:this|my|the) blender scene[.!]?)\z}i)
+        return {'kind' => 'local_blender_preview'}
+      end
       if q.match?(/\A(?:\/?ceo(?: brief(?:ing)?)?|(?:please )?(?:give|show) me (?:my|the) (?:CEO|executive) brief(?:ing)?)[?!.]?\z/i)
         return {'kind' => 'executive_brief'}
       end

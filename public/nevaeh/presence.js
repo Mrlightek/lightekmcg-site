@@ -32,6 +32,7 @@ class Presence extends HTMLElement{
  .answer{border-radius:10px 10px 10px 3px;background:#2a2335;padding:9px 12px;margin-right:24px}
  .speaker{font-weight:600;font-size:11px;color:#d2b4f9}
  .reply:empty{display:none}
+ .blender-preview{display:block;width:100%;max-height:240px;margin-top:8px;border-radius:8px;background:#15121a}
  .model-name{font-size:11px;color:#c0b4cc;margin:6px 0 0}
  .chat-actions,.composer-actions{display:flex;gap:6px;align-items:center}
  .chat-actions button{padding:5px 8px}
@@ -65,7 +66,21 @@ class Presence extends HTMLElement{
  async bring(){const reply=this.shadowRoot.querySelector('.reply');try{const current=await this.request('/stage');await this.request('/stage','PATCH',{operation:'open',lock_version:current.lock_version,panel:{kind:'page',path:location.pathname+location.search,label:document.title.slice(0,80)}});location.href='/dashboard/nevaeh';}catch(error){reply.textContent=error.message;}}
  stopListening(){const rec=this.rec;this.rec=null;try{rec?.stop();}catch(error){}const button=this.shadowRoot?.querySelector('.mic');if(button){button.textContent='Voice input';button.setAttribute('aria-pressed','false');}if(rec)window.dispatchEvent(new CustomEvent('nevaeh:status',{detail:{state:null}}));}
  listen(){const Engine=window.SpeechRecognition||window.webkitSpeechRecognition;const root=this.shadowRoot;if(!Engine){root.querySelector('.reply').textContent='Voice input is unavailable in this browser. You can type your request.';return;}try{window.NevaehVoice?.stop();root.querySelector('.speak-replies').checked=true;const rec=new Engine();this.rec=rec;rec.lang=window.NevaehVoice?.language()||'en-US';rec.interimResults=true;rec.onresult=event=>{if(!this.isConnected)return;let text='';for(const result of event.results)text+=result[0].transcript;root.querySelector('textarea').value=text;if(event.results[event.results.length-1].isFinal){this.stopListening();root.querySelector('form').requestSubmit();}};rec.onerror=event=>{this.stopListening();root.querySelector('.reply').textContent='Voice input: '+event.error;};rec.onend=()=>this.stopListening();rec.start();root.querySelector('.mic').textContent='Stop listening';root.querySelector('.mic').setAttribute('aria-pressed','true');window.dispatchEvent(new CustomEvent('nevaeh:status',{detail:{state:'listening',message:'Listening…'}}));}catch(error){this.stopListening();root.querySelector('.reply').textContent=error.message;}}
- async follow(id,turn){const deadline=Date.now()+35*60*1000;while(this.isConnected&&this.turn===turn&&Date.now()<deadline){await new Promise(resolve=>setTimeout(resolve,document.hidden?5000:1500));if(!this.isConnected||this.turn!==turn||this.shadowRoot.querySelector('.bubble').hidden)return;try{const receipt=await this.request('/actions/'+id);if(['pending','queued','running','dispatched'].includes(receipt.status))continue;const text=window.NevaehVoice?.receiptText(receipt)||receipt.error||('Task '+receipt.status+'.');this.shadowRoot.querySelector('.reply').textContent=text;if(this.shadowRoot.querySelector('.speak-replies').checked)window.NevaehVoice?.say(text);return;}catch(error){this.shadowRoot.querySelector('.reply').textContent='The task was submitted, but its receipt could not be refreshed. Open the shared workspace to inspect it.';return;}}}
+ async follow(id,turn){const deadline=Date.now()+35*60*1000;while(this.isConnected&&this.turn===turn&&Date.now()<deadline){await new Promise(resolve=>setTimeout(resolve,document.hidden?5000:1500));if(!this.isConnected||this.turn!==turn||this.shadowRoot.querySelector('.bubble').hidden)return;try{const receipt=await this.request('/actions/'+id);if(['pending','queued','running','dispatched'].includes(receipt.status))continue;const text=window.NevaehVoice?.receiptText(receipt)||receipt.error||('Task '+receipt.status+'.');const reply=this.shadowRoot.querySelector('.reply');reply.textContent=text;
+ if(receipt.kind==='local_blender_preview'&&receipt.status==='completed'){
+  const url=receipt.result?.links?.[0]?.url;
+  if(typeof url==='string'&&url.startsWith('/rails/active_storage/blobs/proxy/')){
+   const video=document.createElement('video');
+   video.controls=true;
+   video.preload='metadata';
+   video.playsInline=true;
+   video.className='blender-preview';
+   video.src=url;
+   reply.after(video);
+   this.scrollToReply();
+  }
+ }
+ if(this.shadowRoot.querySelector('.speak-replies').checked)window.NevaehVoice?.say(text);return;}catch(error){this.shadowRoot.querySelector('.reply').textContent='The task was submitted, but its receipt could not be refreshed. Open the shared workspace to inspect it.';return;}}}
  async showTaskDialogue(result){
   const root=this.shadowRoot;let area=root.querySelector('.task-dialogue');if(!area){area=document.createElement('div');area.className='task-dialogue';root.querySelector('.reply').after(area);}
   this.dialogueId=result.task_dialogue&&['collecting','ready'].includes(result.task_dialogue.status)?result.task_dialogue.id:null;

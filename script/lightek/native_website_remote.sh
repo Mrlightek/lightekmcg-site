@@ -69,6 +69,8 @@ if p.exists():
 else:
  values=dict(POSTGRES_USER='lightek',POSTGRES_DB='lightek_production',POSTGRES_PASSWORD=secrets.token_hex(32),SECRET_KEY_BASE=secrets.token_hex(64),LOCKBOX_MASTER_KEY=secrets.token_hex(32),RAILS_MASTER_KEY=secrets.token_hex(16),LIGHTEK_VAULT_MASTER_KEY=base64.b64encode(secrets.token_bytes(32)).decode(),LIGHTEK_VAULT_KEY_VERSION='1',RAILS_ENV='production',RACK_ENV='production',MAIL_DELIVERY_METHOD='gmail_api')
  values.update(c.get('extra_env',{}))
+if 'install_studio' in c or 'LIGHTEK_INSTALL_STUDIO' not in values:
+ values['LIGHTEK_INSTALL_STUDIO']='0' if c.get('install_studio') is False else '1'
 if c.get('pwa_member') or c.get('pwa_pool'):
  values.update(LIGHTEK_PWA_MEMBER_BACKEND='true')
  if c.get('pwa_member'):values['LIGHTEK_PWA_MEMBER_STORAGE_BYTES']=str(c['pwa_member']['storage_bytes'])
@@ -90,6 +92,18 @@ p.chmod(0o600)
 (root/'managed.json').write_text(json.dumps({'domain':c['domain'],'owner_email':c['owner_email'],'project':sys.argv[3],'version':2,'adapter':'native_rails'}))
 PY
 chown "$APP_USER:$APP_USER" "$ENV_FILE"
+INSTALL_STUDIO=$(python3 - "$ENV_FILE" <<'PYENV'
+import json
+import sys
+
+with open(sys.argv[1]) as environment:
+    for line in environment:
+        key, _, value = line.partition("=")
+        if key == "LIGHTEK_INSTALL_STUDIO":
+            print(json.loads(value))
+            break
+PYENV
+)
 cat > "$BASE/dependencies.yml" <<'EOF'
 services:
   db:
@@ -170,11 +184,15 @@ rm -f /run/lightek/bootstrap.json
 run_app bundle exec rails assets:precompile
 run_app bundle exec rails zeitwerk:check
 if [[ "$MEMBER_BACKEND" != 1 ]]; then
- python3 "$APP_ROOT/lib/scripts/setup_studio_docker_access.py" --app-user "$APP_USER"
+ if [[ "$INSTALL_STUDIO" = 1 ]]; then
+  python3 "$APP_ROOT/lib/scripts/setup_studio_docker_access.py" --app-user "$APP_USER"
+ fi
  python3 "$APP_ROOT/lib/scripts/nevaeh/install_package_control.py" --app-root "$APP_ROOT" --app-user "$APP_USER"
 fi
-run_app bash lib/scripts/setup_studio_media.sh
-run_app bash lib/scripts/setup_live_audience.sh
+if [[ "$INSTALL_STUDIO" = 1 ]]; then
+ run_app bash lib/scripts/setup_studio_media.sh
+ run_app bash lib/scripts/setup_live_audience.sh
+fi
 # Supply Passenger environment without shell evaluation or exposing it to browsers.
 python3 - "$ENV_FILE" "$BASE/passenger-env.conf" <<'PY'
 import json,pathlib,sys
@@ -233,7 +251,9 @@ if [[ "$STARTER_POOL" = 1 ]];then
  sed -i '/PassengerAppEnv production/a PassengerMinInstances 0' "/etc/apache2/sites-available/lightek-$DOMAIN-ssl.conf"
 fi
 a2ensite "lightek-$DOMAIN-ssl.conf";apache2ctl configtest;systemctl reload apache2
-python3 "$APP_ROOT/lib/scripts/setup_studio_spatial.py" --app-root "$APP_ROOT" --app-user "$APP_USER" --domain "$DOMAIN" --env-file "$ENV_FILE"
+if [[ "$INSTALL_STUDIO" = 1 ]]; then
+ python3 "$APP_ROOT/lib/scripts/setup_studio_spatial.py" --app-root "$APP_ROOT" --app-user "$APP_USER" --domain "$DOMAIN" --env-file "$ENV_FILE"
+fi
 cat > "/etc/systemd/system/$APP_NAME-sidekiq.service" <<EOF
 [Unit]
 After=network.target docker.service

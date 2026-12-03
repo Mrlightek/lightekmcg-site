@@ -46,7 +46,7 @@ module Gatekeeper
                 approved_at: Time.current, approval_reason: "Server creation requested by super admin in Dashboard")
             end
             Access.active!(node) if node
-            template_snapshot = attributes["template_configuration"].presence || template.attributes.slice("kind", "image", "container_port", "credential_slug", "rails_database", "rails_worker", "lightek_application")
+            template_snapshot = attributes["template_configuration"].presence || template.attributes.slice("kind", "image", "container_port", "credential_slug", "rails_database", "rails_worker", "lightek_application", "install_studio")
             template_snapshot = template_snapshot.merge("external_dns" => true) if external_dns
             launch = GatekeeperApplicationLaunch.create!(gatekeeper_application_template: template, owner: owner,
               requested_by: actor, name: attributes.fetch("name"), domain: domain, gatekeeper_node: node,
@@ -106,6 +106,9 @@ module Gatekeeper
             site = WebsiteDeployment.configuration(owner: launch.owner, domain: domain, site_name: launch.name,
               headline: "Welcome", description: launch.name, certificate_email: launch.owner.email_address, credential_slug: slug)
             site["reservation_federation"] = config["reservation_federation"] if config["reservation_federation"]
+            policy_features = config.dig('managed_package', 'policy', 'features')
+            studio_disabled = %w[studio live].all? { |feature| policy_features&.dig(feature, 'enabled') == false }
+            site['install_studio'] = false if config['install_studio'] == false || studio_disabled
             site['managed_package'] = config['managed_package'] if config['managed_package']
             site['pwa_pool'] = config['pwa_pool'] if config['pwa_pool']
             site['pwa_member'] = config['pwa_member'] if config['pwa_member']

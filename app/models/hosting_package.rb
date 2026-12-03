@@ -34,6 +34,6 @@ class HostingPackage < ApplicationRecord
       "template_id" => gatekeeper_application_template_id, "region" => region,
       "plan" => provider_plan, "monthly_cost_ceiling_cents" => monthly_cost_ceiling_cents,
       "minimum_margin_cents" => minimum_margin_cents, "subscription_plan_id" => product.subscription_plan_id,
-      "template_configuration" => gatekeeper_application_template.attributes.slice("kind", "image", "container_port", "credential_slug", "rails_database", "rails_worker", "lightek_application")}
+      "template_configuration" => gatekeeper_application_template.attributes.slice("kind", "image", "container_port", "credential_slug", "rails_database", "rails_worker", "lightek_application", "install_studio")}
   end
 end

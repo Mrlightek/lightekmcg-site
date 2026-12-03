@@ -129,7 +129,7 @@ module Gatekeeper
       rescue StandardError => e
         raise Invalid, "Provider node verification failed; reconcile the allocation before retrying (#{e.class})"
       end
-      register!(actor:, record: node, config: config.slice("domain", "owner_id", "owner_email", "site_name", "headline", "description", "email", "credential_slug", "owner_role", "reservation_experience", "reservation_federation", "branding", "demo_content", "managed_package", "pwa_member", "pwa_pool"))
+      register!(actor:, record: node, config: config.slice("domain", "owner_id", "owner_email", "site_name", "headline", "description", "email", "credential_slug", "owner_role", "reservation_experience", "reservation_federation", "branding", "demo_content", "managed_package", "pwa_member", "pwa_pool", "install_studio"))
       deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 600
       loop do
         result = Gatekeeper::Compute::NodeVerificationService.call(request:, requested_by: actor.email_address)
@@ -240,7 +240,7 @@ module Gatekeeper
             ssh.exec!(command, status: status) { |_channel, _stream, _data| }
             raise Invalid, "Could not authorize the temporary deployment key" unless status[:exit_code] == 0
             installed = true
-            input = config.slice("domain", "site_name", "headline", "description", "email", "owner_role", "owner_email", "reservation_experience", "reservation_federation", "branding", "demo_content", "managed_package", "pwa_member", "pwa_pool")
+            input = config.slice("domain", "site_name", "headline", "description", "email", "owner_role", "owner_email", "reservation_experience", "reservation_federation", "branding", "demo_content", "managed_package", "pwa_member", "pwa_pool", "install_studio")
             if config['reservation_federation']
               peer_secrets = LightekVault::Service.checkout!(slug: config['reservation_federation'].fetch('credential_slug'),
                 consumer: CONSUMER, purpose: 'reservation_federation', requested_by: @actor.email_address,

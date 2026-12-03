@@ -15,7 +15,10 @@ module Api
       LightekEmailProvisioningService.domain!
       response.set_header('Cache-Control', 'private, no-store')
       account = LightekMail::Account.mailboxes.find_by(user: current_user, brand_member: true)
-      return render(json: {message: 'Your Lightek inbox already exists.'}) if account
+      if account
+        LightekEmailProvisioningService.provision_for!(current_user)
+        return render(json: {message: 'Your Lightek inbox already exists.'})
+      end
       MemberEmailMailer.confirmation(current_user, request.base_url).deliver_later
       render json: {message: 'Check the email address you used to sign up. Confirm it to create your Lightek inbox.'}
     end

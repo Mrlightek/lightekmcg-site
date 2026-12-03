@@ -36,6 +36,7 @@
 <div class="infra-field"><%= f.label :name, "Template name" %><%= f.text_field :name, required: true %></div>
 <div class="infra-field"><%= f.label :preview_domain, "Design / preview domain" %><%= f.text_field :preview_domain, placeholder: "design.example.com" %></div>
 <div class="infra-field"><%= f.label :kind, "Installation type" %><%= f.select :kind, [["Lightek Rails application (standard installer)", "native_rails"], ["Docker image (Rails or another web application)", "docker"]] %></div>
+<div class="infra-field"><%= f.label :install_studio, "Install Studio and live broadcasting (native Rails)" %><%= f.check_box :install_studio, checked: true %></div>
 <div class="infra-field"><%= f.label :image, "Docker registry image" %><%= f.text_field :image, placeholder: "ghcr.io/your-org/design@sha256:..." %></div>
 <div class="infra-field"><%= f.label :container_port, "Web port inside the container" %><%= f.number_field :container_port, value: 3000, min: 1, max: 65535 %></div>
 <div class="infra-field"><%= f.label :credential_slug, "Vault secret slug (optional)" %><%= f.text_field :credential_slug %><small>For Docker environment variables, store an environment object in Vault with consumer Gatekeeper::Hosting::Launches and purpose application_install.</small></div>

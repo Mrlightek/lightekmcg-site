@@ -88,6 +88,7 @@ module LightekAgency
     end
     def self.allowed?(user, feature)
       feature = ALIASES.fetch(feature.to_s, feature.to_s)
+      return false if ENV["LIGHTEK_INSTALL_STUDIO"] == "0" && %w[studio live].include?(feature)
       return true unless FEATURES.key?(feature)
       accounts_for(user).all? { |account| normalize(account.policy)['features'][feature]['enabled'] }
     end

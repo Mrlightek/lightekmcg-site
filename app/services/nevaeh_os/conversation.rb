@@ -19,8 +19,9 @@ module NevaehOs
         args:[contract.resolve_worker_action!(capability),payload],correlation_id:correlation_id)
     end
 
-    def ask(text:, request_key:, agent: 'nevaeh', mode: 'converse', binding_id: nil, binding_fingerprint: nil, language_slots: nil, interval_minutes: nil, page_context: nil, page_action: nil, dialogue_id: nil, dialogue_action: nil, dialogue_values: {}, &on_token)
+    def ask(text:, request_key:, agent: 'nevaeh', mode: 'converse', binding_id: nil, binding_fingerprint: nil, language_slots: nil, interval_minutes: nil, page_context: nil, page_action: nil, dialogue_id: nil, dialogue_action: nil, dialogue_values: {}, chat_history: nil, &on_token)
       @on_token=on_token
+      @chat_history = %w[converse 0].include?(mode.to_s) ? chat_history : nil
       @page_context=PageContext.normalize(page_context)
       selected=NevaehOsAgent.where(user:@actor,deleted_at:nil).find_by(system_key:agent.to_s) || NevaehOsAgent.where(user:@actor,deleted_at:nil).find_by(id:agent.to_s.delete_prefix('custom-'))
       page_sme=selected&.system_key.to_s.start_with?('page_')
@@ -321,7 +322,7 @@ module NevaehOs
     def llm_draft(query, persona:)
       return unless ENV['LLM_ENABLED'] == 'true' && persona&.system_key == 'nevaeh'
 
-      LlmReply.draft(query)
+      LlmReply.draft(query, history: @chat_history)
     end
 
     def native_response(query, persona: nil)

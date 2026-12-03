@@ -3,9 +3,36 @@
 const portrait='<img class="portrait-base" src="/nevaeh/assets/nevaeh-character.webp" alt="" width="640" height="700" decoding="async" draggable="false"><svg class="mouth-rig" viewBox="0 0 640 700" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><defs><radialGradient id="mouth-feather"><stop offset="0.68" stop-color="white"/><stop offset="1" stop-color="black"/></radialGradient><mask id="mouth-mask"><ellipse cx="309" cy="313" rx="55" ry="43" fill="url(#mouth-feather)"/></mask></defs><image class="mouth-open" href="/nevaeh/assets/nevaeh-speaking-mouth.webp" width="640" height="700" opacity="0" mask="url(#mouth-mask)"/></svg>';
 const portraitMarkup=slot=>portrait.replaceAll('mouth-feather','mouth-feather-'+slot).replaceAll('mouth-mask','mouth-mask-'+slot);
 class Presence extends HTMLElement{
- connectedCallback(){if(this.ready)return;this.ready=true;this.dialogueId=null;this.inline=this.getAttribute('mode')==='inline';if(!this.inline&&window.top!==window){this.hidden=true;return;}if(!this.shadowRoot)this.attachShadow({mode:'open'});this.shadowRoot.innerHTML=`<style>:host{display:block;font:13px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#f3edf8}.avatar{width:112px;height:124px;position:relative}.avatar .mouth-rig{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transform-origin:50% 90%;animation:breathe 5s ease-in-out infinite;pointer-events:none}.avatar img{width:100%;height:100%;object-fit:contain;object-position:center bottom;transform-origin:50% 90%;animation:breathe 5s ease-in-out infinite}.badge{position:absolute;right:1px;bottom:0;width:11px;height:11px;border-radius:50%;background:#a8cfbb;border:2px solid #1a1720}.shell{display:flex;align-items:center;gap:10px}.label{line-height:1.5;color:#b9afc5;font-size:11px}.label strong{display:block;color:#ede4f5;font-size:13px}.working .badge,.thinking .badge{background:#c7a1fa;animation:pulse 1.3s infinite}.attention .badge,.offline .badge,.queued .badge,.waiting .badge{background:#e5bd72}.listening .badge{background:#77d5db;box-shadow:0 0 10px #77d5db}.speaking .badge{background:#e3c4ff;animation:pulse .6s infinite}.thinking img,.working img{filter:drop-shadow(0 0 5px #bd8ce94d)}.dock{position:fixed;right:24px;bottom:22px;z-index:9990}.launch{border:1px solid #766185;background:#211a2d;box-shadow:0 6px 24px #0005;border-radius:18px;padding:2px 8px;color:inherit;cursor:pointer}.launch .avatar{width:56px;height:70px}.bubble{position:absolute;bottom:92px;right:0;background:#211b2b;border:1px solid #645175;border-radius:16px;width:min(350px,calc(100vw - 32px));max-height:calc(100vh - 120px);overflow:auto;padding:18px;box-shadow:0 18px 60px #0007}.bubble[hidden]{display:none}.bubble-persona{display:flex;align-items:center;gap:10px}.bubble-persona .avatar{width:88px;height:100px;flex:none}header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}button,a{font:inherit;color:inherit}button{cursor:pointer;border:1px solid #756083;background:#33243f;border-radius:8px;padding:8px 11px}a{display:block;margin:10px 0;color:#d2b4f9;text-decoration:none}.close{border:0;background:none}textarea{width:100%;box-sizing:border-box;resize:vertical;background:#15121a;border:1px solid #6c567b;color:#f3edf8;border-radius:8px;font:inherit;padding:10px;margin:10px 0;min-height:65px}.task-dialogue{font-size:12px;line-height:1.5;overflow-wrap:anywhere}.task-dialogue label{display:grid;gap:6px}.task-dialogue input,.task-dialogue select{width:100%;max-width:100%;box-sizing:border-box;padding:8px;background:#15121a;color:#f3edf8;border:1px solid #6c567b;border-radius:7px}.task-dialogue button{margin:5px 5px 5px 0}.task-dialogue summary{cursor:pointer;margin:10px 0}.page-help{max-height:320px;overflow:auto;margin-bottom:12px}.page-help button{font-size:11px;margin:3px;padding:6px}.reply{white-space:pre-wrap;max-height:180px;overflow:auto;line-height:1.6;font-size:12px}.hint{color:#c0b4cc;font-size:11px;line-height:1.5}:focus-visible{outline:2px solid #dac0ff;outline-offset:3px}@keyframes breathe{50%{transform:translateY(-1px) rotate(.6deg)}}@keyframes pulse{50%{opacity:.4}}@media(prefers-reduced-motion:reduce){*{animation:none!important}}@media(max-width:600px){.dock{right:12px;bottom:12px}}</style><div class="${this.inline?'':'dock'}"><div class="bubble" hidden><header><div class="bubble-persona"><div class="avatar">${portraitMarkup('bubble')}<i class="badge"></i></div><strong>Nevaeh · with you</strong></div><button class="close" aria-label="Close assistant">×</button></header><p class="hint">Keep this page with your other work, or give me a task.</p><div class="page-help" aria-live="polite"></div><button class="bring">Bring this page into workspace</button><a href="/dashboard/nevaeh">Open shared workspace</a><form><textarea aria-label="Ask Nevaeh" maxlength="4000" placeholder="What do you need?"></textarea><button class="mic" type="button" aria-pressed="false">Voice input</button><button type="submit">Ask Nevaeh</button></form><label class="hint"><input class="speak-replies" type="checkbox"> Speak replies</label><nevaeh-voice-controls></nevaeh-voice-controls><p class="reply" role="status"></p></div>${this.inline?'<div class="shell">':'<button class="launch" aria-label="Open Nevaeh assistant" aria-expanded="false">'}<div class="avatar">${portraitMarkup('main')}<i class="badge"></i></div>${this.inline?'<div class="label"><strong>Nevaeh</strong><span role="status">Ready when you are.</span></div></div>':'</button>'}</div>`;
+ connectedCallback(){if(this.ready)return;this.ready=true;this.dialogueId=null;this.chatHistory=[];this.inline=this.getAttribute('mode')==='inline';if(!this.inline&&window.top!==window){this.hidden=true;return;}if(!this.shadowRoot)this.attachShadow({mode:'open'});this.shadowRoot.innerHTML=`<style>:host{display:block;font:13px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#f3edf8}.avatar{width:112px;height:124px;position:relative}.avatar .mouth-rig{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transform-origin:50% 90%;animation:breathe 5s ease-in-out infinite;pointer-events:none}.avatar img{width:100%;height:100%;object-fit:contain;object-position:center bottom;transform-origin:50% 90%;animation:breathe 5s ease-in-out infinite}.badge{position:absolute;right:1px;bottom:0;width:11px;height:11px;border-radius:50%;background:#a8cfbb;border:2px solid #1a1720}.shell{display:flex;align-items:center;gap:10px}.label{line-height:1.5;color:#b9afc5;font-size:11px}.label strong{display:block;color:#ede4f5;font-size:13px}.working .badge,.thinking .badge{background:#c7a1fa;animation:pulse 1.3s infinite}.attention .badge,.offline .badge,.queued .badge,.waiting .badge{background:#e5bd72}.listening .badge{background:#77d5db;box-shadow:0 0 10px #77d5db}.speaking .badge{background:#e3c4ff;animation:pulse .6s infinite}.thinking img,.working img{filter:drop-shadow(0 0 5px #bd8ce94d)}.dock{position:fixed;right:24px;bottom:22px;z-index:9990}.launch{border:1px solid #766185;background:#211a2d;box-shadow:0 6px 24px #0005;border-radius:18px;padding:2px 8px;color:inherit;cursor:pointer}.launch .avatar{width:56px;height:70px}.bubble{position:absolute;bottom:92px;right:0;background:#211b2b;border:1px solid #645175;border-radius:16px;box-sizing:border-box;width:min(460px,calc(100vw - 32px));height:min(640px,calc(100vh - 124px));display:flex;flex-direction:column;overflow:hidden;padding:16px;box-shadow:0 18px 60px #0007}.bubble[hidden]{display:none}.bubble-persona{display:flex;align-items:center;gap:10px}.bubble-persona .avatar{width:36px;height:42px;flex:none}header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}button,a{font:inherit;color:inherit}button{cursor:pointer;border:1px solid #756083;background:#33243f;border-radius:8px;padding:8px 11px}a{display:block;margin:10px 0;color:#d2b4f9;text-decoration:none}.close{border:0;background:none}textarea{width:100%;box-sizing:border-box;resize:vertical;background:#15121a;border:1px solid #6c567b;color:#f3edf8;border-radius:8px;font:inherit;padding:10px;margin:10px 0;min-height:65px}.task-dialogue{font-size:12px;line-height:1.5;overflow-wrap:anywhere}.task-dialogue label{display:grid;gap:6px}.task-dialogue input,.task-dialogue select{width:100%;max-width:100%;box-sizing:border-box;padding:8px;background:#15121a;color:#f3edf8;border:1px solid #6c567b;border-radius:7px}.task-dialogue button{margin:5px 5px 5px 0}.task-dialogue summary{cursor:pointer;margin:10px 0}.page-help{max-height:180px;overflow:auto;margin:8px 0}.page-help button{font-size:11px;margin:3px;padding:6px}.page-tools,.voice-options{border-top:1px solid #564664;padding:8px 0;flex:none}
+ .page-tools summary,.voice-options summary{cursor:pointer;color:#d2b4f9}
+ .transcript{flex:1;min-height:90px;overflow:auto;overscroll-behavior:contain;padding:4px 4px 10px}
+ .turn{margin:10px 0 16px}
+ .message-text{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;margin:4px 0}
+ .question{border-radius:10px 10px 3px 10px;background:#3b2b4b;padding:9px 12px;margin-left:36px}
+ .answer{border-radius:10px 10px 10px 3px;background:#2a2335;padding:9px 12px;margin-right:24px}
+ .speaker{font-weight:600;font-size:11px;color:#d2b4f9}
+ .reply:empty{display:none}
+ .model-name{font-size:11px;color:#c0b4cc;margin:6px 0 0}
+ .chat-actions,.composer-actions{display:flex;gap:6px;align-items:center}
+ .chat-actions button{padding:5px 8px}
+ .composer{flex:none;border-top:1px solid #564664;padding-top:6px}
+ .composer textarea{margin:0 0 6px;min-height:54px;max-height:110px}
+ .composer-actions button[type=submit]{margin-left:auto;background:#d2b4f9;color:#21152d;font-weight:600}
+ .composer-actions button:disabled{opacity:.55;cursor:default}
+ .task-dialogue{max-height:150px;overflow:auto}
+ .chat-empty{color:#c0b4cc;margin:16px 4px}.hint{color:#c0b4cc;font-size:11px;line-height:1.5}:focus-visible{outline:2px solid #dac0ff;outline-offset:3px}@keyframes breathe{50%{transform:translateY(-1px) rotate(.6deg)}}@keyframes pulse{50%{opacity:.4}}@media(prefers-reduced-motion:reduce){*{animation:none!important}}@media(max-width:600px){.dock{right:12px;bottom:12px}}</style><div class="${this.inline?'':'dock'}"><div class="bubble" hidden><header><div class="bubble-persona"><div class="avatar">${portraitMarkup('bubble')}<i class="badge"></i></div><strong>Nevaeh</strong></div><div class="chat-actions"><button type="button" class="new-chat">New chat</button><button type="button" class="close" aria-label="Close assistant">×</button></div></header>
+ <details class="page-tools"><summary>Page tools</summary><div class="page-help"></div><button type="button" class="bring">Bring page into workspace</button><a href="/dashboard/nevaeh">Open shared workspace</a></details>
+ <div class="transcript" role="log" aria-label="Conversation" tabindex="0"><p class="chat-empty">Ask a question or start a draft.</p><p class="message-text reply"></p></div>
+ <div class="task-dialogue"></div>
+ <form class="composer"><textarea aria-label="Ask Nevaeh" maxlength="4000" placeholder="Message Nevaeh"></textarea><div class="composer-actions"><button class="mic" type="button" aria-pressed="false">Voice input</button><button type="submit">Send</button></div></form>
+ <details class="voice-options"><summary>Voice settings</summary><label class="hint"><input class="speak-replies" type="checkbox"> Speak replies</label><nevaeh-voice-controls></nevaeh-voice-controls></details></div>${this.inline?'<div class="shell">':'<button class="launch" aria-label="Open Nevaeh assistant" aria-expanded="false">'}<div class="avatar">${portraitMarkup('main')}<i class="badge"></i></div>${this.inline?'<div class="label"><strong>Nevaeh</strong><span role="status">Ready when you are.</span></div></div>':'</button>'}</div>`;
  this.onStatus=event=>{this.local=event.detail?.state||null;this.paint(this.local||this.remote||'idle',event.detail?.message||(!this.local?this.remoteMessage:undefined));};window.addEventListener('nevaeh:status',this.onStatus);this.paint('idle');
- if(!this.inline){const root=this.shadowRoot;root.querySelector('.launch').onclick=()=>{const bubble=root.querySelector('.bubble');bubble.hidden=!bubble.hidden;root.querySelector('.launch').setAttribute('aria-expanded',String(!bubble.hidden));if(!bubble.hidden){root.querySelector('textarea').focus();this.help();}};root.querySelector('.close').onclick=()=>{this.turn=(this.turn||0)+1;this.stopListening();window.NevaehVoice?.stop();root.querySelector('.bubble').hidden=true;root.querySelector('.launch').setAttribute('aria-expanded','false');};root.querySelector('.bring').onclick=()=>this.bring();root.querySelector('form').onsubmit=event=>this.ask(event);root.querySelector('.mic').onclick=()=>this.rec?this.stopListening():this.listen();root.querySelector('.speak-replies').onchange=event=>{if(!event.target.checked)window.NevaehVoice?.stop();else if(root.querySelector('.reply').textContent&&!root.querySelector('form button[type=submit]').disabled)window.NevaehVoice?.say(root.querySelector('.reply').textContent);};this.onEscape=event=>{if(event.key==='Escape'&&!root.querySelector('.bubble').hidden){this.stopListening();window.NevaehVoice?.stop();root.querySelector('.bubble').hidden=true;root.querySelector('.launch').setAttribute('aria-expanded','false');}};window.addEventListener('keydown',this.onEscape);}
+ if(!this.inline){const root=this.shadowRoot;root.querySelector('.launch').onclick=()=>{const bubble=root.querySelector('.bubble');bubble.hidden=!bubble.hidden;root.querySelector('.launch').setAttribute('aria-expanded',String(!bubble.hidden));if(!bubble.hidden){root.querySelector('textarea').focus();if(root.querySelector('.page-tools').open)this.help();}};root.querySelector('.close').onclick=()=>{this.turn=(this.turn||0)+1;this.stopListening();window.NevaehVoice?.stop();root.querySelector('.bubble').hidden=true;root.querySelector('.launch').setAttribute('aria-expanded','false');};root.querySelector('.bring').onclick=()=>this.bring();
+ root.querySelector('.page-tools').ontoggle=event=>{if(event.target.open)this.help();};
+ root.querySelector('.new-chat').onclick=()=>this.resetConversation();
+ root.querySelector('textarea').onkeydown=event=>{
+  if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();root.querySelector('form').requestSubmit();}
+ };root.querySelector('form').onsubmit=event=>this.ask(event);root.querySelector('.mic').onclick=()=>this.rec?this.stopListening():this.listen();root.querySelector('.speak-replies').onchange=event=>{if(!event.target.checked)window.NevaehVoice?.stop();else if(root.querySelector('.reply').textContent&&!root.querySelector('form button[type=submit]').disabled)window.NevaehVoice?.say(root.querySelector('.reply').textContent);};this.onEscape=event=>{if(event.key==='Escape'&&!root.querySelector('.bubble').hidden){this.stopListening();window.NevaehVoice?.stop();root.querySelector('.bubble').hidden=true;root.querySelector('.launch').setAttribute('aria-expanded','false');}};window.addEventListener('keydown',this.onEscape);}
  this.reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');this.onSpeech=event=>{const value=event.detail;this.voiceState=value.state;this.mouth=this.reducedMotion.matches?0:value.openness||0;this.voiceMessage=value.message;this.paint(this.local||this.remote||'idle',!this.local?this.remoteMessage:undefined);};window.addEventListener('nevaeh:speech',this.onSpeech);
  this.refresh();this.timer=setInterval(()=>{if(!document.hidden)this.refresh();},20000);
  }
@@ -27,7 +54,126 @@ class Presence extends HTMLElement{
    const next=await this.request('/ask','POST',{agent:'nevaeh',mode:'operate',page_context:this.context(),...inputs});root.querySelector('.reply').textContent=next.text;await this.showTaskDialogue(next);if(next.action_id)this.follow(next.action_id,this.turn=(this.turn||0)+1);
   });
  }
- async ask(event){event.preventDefault();if(this.asking)return;const root=this.shadowRoot,text=root.querySelector('textarea').value.trim();if(!text)return;this.asking=true;const turn=this.turn=(this.turn||0)+1;window.NevaehVoice?.stop();const button=root.querySelector('form button[type=submit]');button.disabled=true;root.querySelector('.mic').disabled=true;this.local='thinking';this.paint('thinking');const key=crypto.randomUUID();const reply=root.querySelector('.reply');reply.textContent='One moment…';const stream=window.NevaehReplyStream?.open(key,part=>{reply.textContent=part;});try{const streaming=await stream?.ready;const result=await this.request('/ask','POST',{q:text,agent:'nevaeh',mode:'converse',dialogue_id:text.startsWith('/')?null:this.dialogueId,page_context:this.context(),request_key:key,stream:streaming===true});reply.textContent=result.text;if(result.inference?.provider==='self_hosted_llm'){reply.textContent+=`\n\nLocal model · ${result.inference.model}`;}if(result.task_dialogue||result.task_choices)await this.showTaskDialogue(result);else{root.querySelector('.task-dialogue')?.replaceChildren();this.dialogueId=null;}if(result.page_task&&window.NevaehPageTasks){const area=root.querySelector('.page-help');area.replaceChildren();window.NevaehPageTasks.form(area,result.page_task,{submit:(task,key)=>this.runPageTask(task,key,result.page_context)});}if(root.querySelector('textarea').value.trim()===text)root.querySelector('textarea').value='';if(root.querySelector('.speak-replies').checked)window.NevaehVoice?.say(result.spoken_text||result.text);if(result.action_id){this.follow(result.action_id,turn);try{const stage=await this.request('/stage');await this.request('/stage','PATCH',{operation:'open',lock_version:stage.lock_version,panel:{kind:'action',id:result.action_id}});}catch(error){root.querySelector('.reply').textContent+=' Open the shared workspace for the task receipt.';}}}catch(error){root.querySelector('.reply').textContent=error.message;}finally{stream?.close();this.asking=false;button.disabled=false;root.querySelector('.mic').disabled=false;this.local=null;this.refresh();}}
+ resetConversation(){
+  if(this.asking)return;
+  const root=this.shadowRoot;
+  this.turn=(this.turn||0)+1;
+  this.chatHistory=[];
+  this.dialogueId=null;
+  this.stopListening();
+  window.NevaehVoice?.stop();
+  const log=root.querySelector('.transcript');
+  const empty=document.createElement('p');
+  empty.className='chat-empty';
+  empty.textContent='Ask a question or start a draft.';
+  const reply=document.createElement('p');
+  reply.className='message-text reply';
+  log.replaceChildren(empty,reply);
+  root.querySelector('.task-dialogue').replaceChildren();
+  const input=root.querySelector('textarea');
+  input.value='';
+  input.focus();
+ }
+ startTurn(text){
+  const log=this.shadowRoot.querySelector('.transcript');
+  log.querySelector('.chat-empty')?.remove();
+  const previous=log.querySelector('.reply');
+  if(previous?.textContent)previous.classList.remove('reply');
+  else previous?.remove();
+  const turn=document.createElement('article');
+  turn.className='turn';
+  const question=this.message('You',text,'question');
+  const answer=this.message('Nevaeh','Thinking…','answer');
+  const reply=answer.querySelector('.message-text');
+  reply.classList.add('reply');
+  turn.append(question,answer);
+  log.append(turn);
+  while(log.children.length>16)log.firstElementChild.remove();
+  this.scrollToReply();
+  return reply;
+ }
+ message(speaker,text,kind){
+  const message=document.createElement('div');
+  message.className=kind;
+  const label=document.createElement('strong');
+  label.className='speaker';
+  label.textContent=speaker;
+  const body=document.createElement('p');
+  body.className='message-text';
+  body.textContent=text;
+  message.append(label,body);
+  return message;
+ }
+ scrollToReply(){
+  const log=this.shadowRoot.querySelector('.transcript');
+  log.scrollTop=log.scrollHeight;
+ }
+ async ask(event){
+  event.preventDefault();
+  if(this.asking)return;
+  const root=this.shadowRoot;
+  const input=root.querySelector('textarea');
+  const text=input.value.trim();
+  if(!text)return;
+
+  this.asking=true;
+  const turn=this.turn=(this.turn||0)+1;
+  window.NevaehVoice?.stop();
+  const controls=root.querySelectorAll('button[type=submit], .mic, .new-chat');
+  for(const control of controls)control.disabled=true;
+  const button=root.querySelector('form button[type=submit]');
+  button.textContent='Sending…';
+  input.value='';
+  this.local='thinking';
+  this.paint('thinking');
+
+  const key=crypto.randomUUID();
+  const reply=this.startTurn(text);
+  const stream=window.NevaehReplyStream?.open(key,part=>{reply.textContent=part;this.scrollToReply();});
+  try{
+   const streaming=await stream?.ready;
+   const result=await this.request('/ask','POST',{
+    q:text,agent:'nevaeh',mode:'converse',dialogue_id:text.startsWith('/')?null:this.dialogueId,
+    page_context:this.context(),request_key:key,stream:streaming===true,chat_history:this.chatHistory
+   });
+   reply.textContent=result.text;
+   if(result.inference?.provider==='self_hosted_llm'){
+    const model=document.createElement('p');
+    model.className='model-name';
+    model.textContent='Local model · '+result.inference.model;
+    reply.after(model);
+    this.chatHistory=[...this.chatHistory,[text.slice(0,1200),result.text.slice(0,1200)]].slice(-3);
+   }else{
+    this.chatHistory=[];
+   }
+   if(result.task_dialogue||result.task_choices)await this.showTaskDialogue(result);
+   else{root.querySelector('.task-dialogue').replaceChildren();this.dialogueId=null;}
+   if(result.page_task&&window.NevaehPageTasks){
+    const area=root.querySelector('.task-dialogue');
+    area.replaceChildren();
+    window.NevaehPageTasks.form(area,result.page_task,{submit:(task,key)=>this.runPageTask(task,key,result.page_context)});
+   }
+   if(root.querySelector('.speak-replies').checked)window.NevaehVoice?.say(result.spoken_text||result.text);
+   if(result.action_id){
+    this.follow(result.action_id,turn);
+    try{
+     const stage=await this.request('/stage');
+     await this.request('/stage','PATCH',{operation:'open',lock_version:stage.lock_version,panel:{kind:'action',id:result.action_id}});
+    }catch(error){reply.textContent+=' Open the shared workspace for the task receipt.';}
+   }
+  }catch(error){
+   reply.textContent=error.message;
+   if(!input.value)input.value=text;
+  }finally{
+   stream?.close();
+   this.asking=false;
+   for(const control of controls)control.disabled=false;
+   button.textContent='Send';
+   this.local=null;
+   this.scrollToReply();
+   this.refresh();
+  }
+ }
  disconnectedCallback(){this.turn=(this.turn||0)+1;window.removeEventListener('keydown',this.onEscape);this.stopListening();window.removeEventListener('nevaeh:speech',this.onSpeech);clearInterval(this.timer);window.removeEventListener('nevaeh:status',this.onStatus);this.ready=false;}
 }
 customElements.define('nevaeh-presence',Presence);

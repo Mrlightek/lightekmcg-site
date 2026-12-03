@@ -32,9 +32,18 @@ function setAg(a){cur=a;drawAg();$('#rn').textContent=a.name;$('#rl').textConten
 function ripple(){}
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');setTimeout(()=>t.classList.remove('on'),4200);}
 const hist=[];let pend=null,activeThought=null;
+function recentLocalTurns(agent, mode){
+  if(mode!==0)return [];
+  const turns=[];
+  for(const turn of hist.slice(-3).reverse()){
+    if(turn.ag.id!==agent.id||turn.m!==0||turn.r.inference?.provider!=='self_hosted_llm')break;
+    turns.unshift([turn.q.slice(0,1200),turn.r.text.slice(0,1200)]);
+  }
+  return turns;
+}
 function renderTrail(){$('#trail').innerHTML=hist.map((x,i)=>`<button data-i="${i}">${escapeHTML(x.q)}</button>`).join('');$$('#trail button').forEach(b=>b.onclick=()=>show(hist[+b.dataset.i]));}
 function lintLine(t){if(!t)return;const row=document.createElement('div');row.textContent=new Date().toLocaleTimeString()+' · '+t;$('#lint').append(row);while($('#lint').children.length>12)$('#lint').firstChild.remove();}
-function show(h,say){activeThought=h;$('#ans').classList.add('on');$('#welcome').hidden=true;$('#aq').textContent=h.q;$('#aa').textContent=h.ag.name+' · '+h.r.status;if(h.r.model_id)lintLine('Native model #'+h.r.model_id+' · checkpoint #'+h.r.checkpoint_id+' · draft');$('#at').textContent=h.r.text;$('#receipt').textContent='';$('#mem').classList.remove('on');pend=h.r.memory;
+function show(h,say){activeThought=h;$('#ans').classList.add('on');$('#welcome').hidden=true;$('#aq').textContent=h.q;const local=h.r.inference?.provider==='self_hosted_llm';$('#aa').textContent=local?h.ag.name+' · Local model · '+h.r.inference.model:h.ag.name+' · '+h.r.status;if(h.r.model_id)lintLine('Native model #'+h.r.model_id+' · checkpoint #'+h.r.checkpoint_id+' · draft');$('#at').textContent=h.r.text;$('#receipt').textContent='';$('#mem').classList.remove('on');pend=h.r.memory;
  $('#inf').replaceChildren();for(const influence of h.r.influences||[]){const node=document.createElement('div');node.className='evidence-row';const label=document.createElement('span');label.className='evidence-label';label.textContent=influence.planet===2?'Intent':'Authorization';const explanation=document.createElement('p');explanation.textContent=influence.reason;node.append(label,explanation);$('#inf').append(node);}
  for(const source of h.r.sources||[]){const node=document.createElement('div');node.className='source-ref';node.textContent=source.title+' · '+(source.path||source.url)+' · '+String(source.sha256||'').slice(0,12);$('#inf').append(node);}
  $('#atags').replaceChildren();for(const influence of h.r.influences||[]){const node=document.createElement('span');node.className='tag';node.textContent=influence.planet===2?'Intent':'Authorization';$('#atags').append(node);}
@@ -63,7 +72,7 @@ function renderLanguageInputs(h){
 $('#my').onclick=async()=>{if(!pend)return;try{if(!mem[pend.category]){adoptMemory(await api('/consent','PATCH',{category:pend.category,enabled:true}));$('#my').textContent='Remember';$('#mt').textContent=`Remember ${pend.category}: “${pend.text}”?`;return;}adoptMemory(await api('/memories','POST',pend));pend=null;$('#mem').classList.remove('on');toast('Remembered. You can forget it anytime.');}catch(e){toast(e.message);}};
 $('#mn').onclick=()=>{pend=null;$('#mem').classList.remove('on');};
 $('#f').onsubmit=async e=>{e.preventDefault();if(think)return;const q=$('#q').value.trim();if(!q)return;window.NevaehVoice?.stop();const ag=cur,m=mode;think=1;ripple();window.NevaehStage?.presence('thinking','Considering your request…');$('#ans').classList.add('on');$('#welcome').hidden=true;$('#aq').textContent=q;$('#aa').textContent=ag.name+' · thinking';$('#at').textContent='One moment…';$('#receipt').textContent='';$('#task-dialogue').replaceChildren();$('#mem').classList.remove('on');$('#f button[type="submit"]').disabled=true;$('#mic').disabled=true;
- try{const r=await NEVAEH.ask(q,ag,m,{},part=>{$('#at').textContent=part;});if($('#q').value.trim()===q)$('#q').value='';const h={q,ag,m,r};hist.push(h);while(hist.length>30)hist.shift();renderTrail();show(h,true);}catch(error){$('#aa').textContent='I need a different input';$('#at').textContent=error.message;lintLine(error.message);}finally{think=0;window.NevaehStage?.presence(null);$('#f button[type="submit"]').disabled=false;$('#mic').disabled=false;}};
+ try{const r=await NEVAEH.ask(q,ag,m,{chat_history:recentLocalTurns(ag,m)},part=>{$('#at').textContent=part;});if($('#q').value.trim()===q)$('#q').value='';const h={q,ag,m,r};hist.push(h);while(hist.length>30)hist.shift();renderTrail();show(h,true);}catch(error){$('#aa').textContent='I need a different input';$('#at').textContent=error.message;lintLine(error.message);}finally{think=0;window.NevaehStage?.presence(null);$('#f button[type="submit"]').disabled=false;$('#mic').disabled=false;}};
 function sendCommand(q){$('#q').value=q;$('#f').requestSubmit();}
 $$('[data-command]').forEach(b=>b.onclick=()=>{closeSheets();sendCommand(b.dataset.command);});
 $$('#modes button').forEach((b,i)=>b.onclick=()=>{mode=i;$$('#modes button').forEach(x=>{x.classList.toggle('on',x==b);x.setAttribute('aria-pressed',String(x==b));});$('#mode-help').textContent=['Ask questions and run supported requests.','Run a supported task through the platform.','Preview the task before execution.','Explore a request without running it.'][i];});

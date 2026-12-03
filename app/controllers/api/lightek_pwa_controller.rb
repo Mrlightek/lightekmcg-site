@@ -157,7 +157,13 @@ module Api
 
     def upload
       LightekPwa::Network.require_local_write!(user: current_user, site: @site)
-      render json: Studio::Assets::Upload.call(file:params.require(:file),user:current_user,site:@site,purpose:params[:purpose]),status: :created
+      result = if params[:purpose] == Studio::VoiceProfiles::PURPOSE
+        Studio::VoiceProfiles.create!(user: current_user, site: @site, file: params.require(:file),
+          name: params[:name], permission: params[:permission], key: params[:request_key])
+      else
+        Studio::Assets::Upload.call(file: params.require(:file), user: current_user, site: @site, purpose: params[:purpose])
+      end
+      render json: result, status: :created
     rescue ArgumentError => error
       render json: { error: error.message }, status: :unprocessable_entity
     end
@@ -183,7 +189,7 @@ module Api
       surface = case action_name
       when "manifest" then nil
       when "asset_file", "spatial_session", "spatial_generation", "spatial_fork", "spatial_hub", "spatial_hub_import" then "studio"
-      when "upload" then params[:purpose] == "studio_asset" ? "studio" : "create"
+      when "upload" then ["studio_asset", Studio::VoiceProfiles::PURPOSE].include?(params[:purpose]) ? "studio" : "create"
       when "spatial_manifest", "spatial_asset" then "home"
       when "ott_catalog", "live_playlist", "live_segment" then "watch"
       when "show" then {"feed" => "home", "saved" => "home", "profile" => "space", "community" => "communities", "post" => "home", "media" => "watch"}.fetch(params.fetch(:view, "feed"), params[:view])

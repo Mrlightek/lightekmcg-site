@@ -5,7 +5,7 @@ module LightekPwa
       shots_save shots_list starter_scene_create starter_scene_status ai_setup_status ai_status ai_jobs project_create
       artifact_use music_save music_place cast_create cast_retry cast_register cast_place performance_save performance_remove
       performance_preview content_generate writing_profiles scene_save project_delete template_save template_use
-      operations_list artifact_reuse artifact_publish visual_save asset_import assets_list timeline_save timeline_quote
+      operations_list artifact_reuse artifact_publish visual_save asset_import assets_list voice_generate voice_profiles voice_profile_remove timeline_save timeline_quote
       asset_place asset_use asset_publish asset_retry library_apply blender_template_use blender_camera_create
       blender_camera_save blender_demo_import blender_prepare blender_preset_use blender_object_save blender_preview
       blender_runtime_status blender_create blender_asset_save blender_authoring_edit blender_authoring_preview].map { |action| "studio.workspace.#{action.tr('_', '.')}" }.freeze

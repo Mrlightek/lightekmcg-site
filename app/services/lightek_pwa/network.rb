@@ -2,7 +2,7 @@ module LightekPwa
   # The central feed holds references, never remote content bodies or media.
   # Browsers retrieve public posts and media directly from each member's server.
   class Network
-    STUDIO_READS = %w[studio.pwa.bootstrap studio.workspace.assets.list studio.workspace.operations.list
+    STUDIO_READS = %w[studio.pwa.bootstrap studio.workspace.assets.list studio.workspace.operations.list studio.workspace.voice.profiles
       studio.workspace.look.status studio.workspace.ai.status studio.workspace.ai.setup.status studio.workspace.ai.jobs
       studio.workspace.writing.profiles studio.workspace.shots.list studio.workspace.starter.scene.status
       studio.workspace.performance.analysis studio.workspace.blender.runtime.status

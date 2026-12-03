@@ -8,6 +8,10 @@ module NevaehOs
   class LocalBlenderPreview
     KIND = "local_blender_preview"
     ADDON_SHA256 = "f7761198904fa2551390b9ca698daaed5784c571ff24b6534c55ab6fa13f1f1a"
+    INSTALLED_ADDON_SHA256 = "23209f76e1ac0be05341d40e0b2567120df846ad8ef382f5c618444b1bf0b565"
+    MAX_ADDON_BYTES = 5 * 1024 * 1024
+    MAC_BLENDER_BIN = "/Applications/Blender.app/Contents/MacOS/Blender"
+    PRACTICE_SCENE = "Parallax Camera Move practice scene"
     MAX_SOURCE_BYTES = 512 * 1024 * 1024
     MAX_PREVIEW_BYTES = 20 * 1024 * 1024
 
@@ -24,33 +28,37 @@ module NevaehOs
     def self.prepare!(actor)
       authorize!(actor)
       source = source_path
-      archive_path
-      { "kind" => KIND, "source_name" => source.basename.to_s, "source_revision" => revision(source) }
+      addon_path
+      {
+        "kind" => KIND,
+        "source_name" => source ? source.basename.to_s : PRACTICE_SCENE,
+        "source_revision" => source && revision(source)
+      }
     end
 
     def self.run!(action)
       authorize!(action.user)
-      source = source_path
       expected = action.command.fetch("source_revision")
-      raise ArgumentError, "The saved Blender scene changed. Submit a new preview." unless revision(source) == expected
+      if expected
+        source = source_path
+        raise ArgumentError, "The saved Blender scene changed. Submit a new preview." unless source && revision(source) == expected
+      end
 
       Studio::MediaProcess.temporary_directory("lightek-addon-preview-") do |directory|
         work = Pathname.new(directory)
-        copy = work.join("input.blend")
-        archive = work.join("addon.zip")
-        FileUtils.cp(source, copy)
-        FileUtils.cp(archive_path, archive)
-        raise ArgumentError, "The saved Blender scene changed. Submit a new preview." unless revision(source) == expected
-        unless Digest::SHA256.file(archive).hexdigest == ADDON_SHA256
-          raise ArgumentError, "Select the verified Lightek Studio Blender 3.2.0 ZIP."
+        copy = work.join("input.blend") if source
+        if copy
+          FileUtils.cp(source, copy)
+          raise ArgumentError, "The saved Blender scene changed. Submit a new preview." unless revision(source) == expected
         end
+        addon = stage_addon!(work)
 
-        blender = ENV["BLENDER_BIN"].presence || "blender"
+        blender = ENV["BLENDER_BIN"].presence || (File.executable?(MAC_BLENDER_BIN) ? MAC_BLENDER_BIN : "blender")
         script = Rails.root.join("blender/desktop_addon_preview.py")
         Studio::MediaProcess.run!([
           "/usr/bin/env", "-i", "PATH=#{ENV.fetch('PATH', '/usr/bin:/bin')}", "HOME=#{work}",
           blender, "--background", "--factory-startup", "--disable-autoexec", "--python-exit-code", "1",
-          "--python", script.to_s, "--", archive.to_s, copy.to_s, work.to_s
+          "--python", script.to_s, "--", addon.to_s, copy ? copy.to_s : "", work.to_s
         ], timeout: 120)
 
         output = work.join("preview.mp4")
@@ -73,10 +81,12 @@ module NevaehOs
       raise ArgumentError, "Blender did not finish the preview within two minutes."
     rescue RuntimeError, SystemCallError => error
       Rails.logger.warn("Local Blender preview failed: #{error.class}")
-      raise ArgumentError, "Blender could not render the preview. Check BLENDER_BIN and use a saved scene with a camera and packed resources."
+      raise ArgumentError, "Blender could not render the preview. Check BLENDER_BIN. For a custom scene, use a saved .blend with a camera and packed resources."
     end
 
     def self.source_path
+      return if ENV["LIGHTEK_BLENDER_PREVIEW_SOURCE"].blank?
+
       path = configured_file("LIGHTEK_BLENDER_PREVIEW_SOURCE", ".blend")
       unless path.size.between?(1, MAX_SOURCE_BYTES)
         raise ArgumentError, "Use a saved Blender scene no larger than 512 MB."
@@ -85,13 +95,63 @@ module NevaehOs
       path
     end
 
-    def self.archive_path
-      path = configured_file("LIGHTEK_BLENDER_ADDON_ZIP", ".zip")
-      unless path.size.between?(1, 5 * 1024 * 1024)
+    def self.addon_path
+      directory = ENV["LIGHTEK_BLENDER_ADDON_DIR"].presence
+      if !directory && ENV["LIGHTEK_BLENDER_ADDON_ZIP"].present?
+        return configured_file("LIGHTEK_BLENDER_ADDON_ZIP", ".zip")
+      end
+
+      path = Pathname.new(directory || File.join(Dir.home,
+        "Library", "Application Support", "Blender", "3.6", "scripts", "addons", "lightek_blender_tools"))
+      unless path.absolute? && path.directory? && path.join("__init__.py").file?
+        raise ArgumentError, "Install the Lightek Studio Blender 3.2.0 add-on in Blender 3.6 or set LIGHTEK_BLENDER_ADDON_DIR to its installed folder."
+      end
+
+      path.realpath
+    end
+
+    def self.stage_addon!(work)
+      source = addon_path
+      if source.directory?
+        return stage_installed_addon!(source, work.join("addon", "lightek_blender_tools"))
+      end
+
+      archive = work.join("addon.zip")
+      raise ArgumentError, "Select the verified Lightek Studio Blender 3.2.0 ZIP." unless source.size.between?(1, MAX_ADDON_BYTES)
+
+      FileUtils.cp(source, archive)
+      unless Digest::SHA256.file(archive).hexdigest == ADDON_SHA256
         raise ArgumentError, "Select the verified Lightek Studio Blender 3.2.0 ZIP."
       end
 
-      path
+      archive
+    end
+
+    def self.stage_installed_addon!(source, destination)
+      entries = Dir.glob("**/*", base: source.to_s).sort
+      digest = Digest::SHA256.new
+      bytes = 0
+      entries.each do |relative|
+        next if relative.split("/").include?("__pycache__")
+
+        input = source.join(relative)
+        raise ArgumentError, "Use an installed add-on folder without symbolic links." if input.symlink?
+        next if input.directory?
+
+        unless input.file? && (bytes += input.size) <= MAX_ADDON_BYTES
+          raise ArgumentError, "The installed add-on does not match Lightek Studio Blender 3.2.0."
+        end
+
+        output = destination.join(relative)
+        FileUtils.mkdir_p(output.dirname)
+        FileUtils.cp(input, output)
+        digest.update("#{relative}\0#{Digest::SHA256.file(output).hexdigest}\n")
+      end
+      unless digest.hexdigest == INSTALLED_ADDON_SHA256
+        raise ArgumentError, "The installed add-on does not match Lightek Studio Blender 3.2.0."
+      end
+
+      destination
     end
 
     def self.configured_file(key, extension)
@@ -108,6 +168,6 @@ module NevaehOs
       Digest::SHA256.hexdigest([path.to_s, info.size, info.mtime.to_r, info.ino].join("\0"))
     end
 
-    private_class_method :archive_path, :source_path, :configured_file, :revision
+    private_class_method :addon_path, :stage_addon!, :stage_installed_addon!, :source_path, :configured_file, :revision
   end
 end

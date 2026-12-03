@@ -131,15 +131,11 @@ In a second terminal, run `bin/nevaeh-bigsur ping` to download `granite3-moe:1b`
 
 ### Preview a local Blender scene from Nevaeh
 
-In your local development checkout, add the following settings to the ignored `.env.development.local` file. Use the Lightek Studio Blender 3.2.0 ZIP and a saved `.blend` with a camera and packed resources.
+Install the Lightek Studio Blender 3.2.0 add-on in Blender 3.6. Nevaeh looks for the add-on in `~/Library/Application Support/Blender/3.6/scripts/addons/lightek_blender_tools` and Blender in `/Applications/Blender.app` or on your PATH.
 
-```sh
-BLENDER_BIN="/Applications/Blender.app/Contents/MacOS/Blender"
-LIGHTEK_BLENDER_ADDON_ZIP="/absolute/path/to/Lightek-Studio-Blender-3.6-v3.2.0.zip"
-LIGHTEK_BLENDER_PREVIEW_SOURCE="/absolute/path/to/scene.blend"
-```
+For a different installation, set `LIGHTEK_BLENDER_ADDON_DIR` to the absolute path of the installed add-on folder or `BLENDER_BIN` to the absolute path of the Blender executable in the ignored `.env.development.local` file. The `LIGHTEK_BLENDER_ADDON_ZIP` setting remains available for ZIP-based setups.
 
-Restart your Rails development server and the Sidekiq worker that consumes the `default` queue. Run both from this checkout with the same database configuration. Sign in as the local development super admin and ask **Make a preview of this Blender scene** in the Nevaeh drawer, or use `/blender preview`. Nevaeh uses the saved file named in the configuration, runs the add-on's **Render Preview MP4** command on a copy, and shows the clip when the action completes. Save changes in Blender before requesting a preview. Change the configured path and restart the processes to switch projects.
+Restart your Rails development server and the Sidekiq worker that consumes the `default` queue. Run both from this checkout with the same database configuration. Sign in as the local development super admin and ask **Make a preview of this Blender scene** in the Nevaeh drawer, or use `/blender preview`. Nevaeh runs the add-on’s built-in **Parallax Camera Move** practice scene and shows the clip when the action completes. To preview your own scene, set `LIGHTEK_BLENDER_PREVIEW_SOURCE` to an absolute path to a saved `.blend` with a camera and packed resources, then restart both processes. Nevaeh renders a copy of the saved scene.
 
 ### Deployment
 

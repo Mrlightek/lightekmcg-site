@@ -35,8 +35,11 @@ const hist=[];let pend=null,activeThought=null;
 function recentLocalTurns(agent, mode){
   if(mode!==0)return [];
   const turns=[];
-  for(const turn of hist.slice(-3).reverse()){
-    if(turn.ag.id!==agent.id||turn.m!==0||turn.r.inference?.provider!=='self_hosted_llm')break;
+  for(let index=hist.length-1;index>=0&&turns.length<3;index--){
+    const turn=hist[index];
+    if(turn.ag.id!==agent.id||turn.m!==0)break;
+    if(turn.r.status==='draft_incomplete')continue;
+    if(turn.r.inference?.provider!=='self_hosted_llm')break;
     turns.unshift([turn.q.slice(0,1200),turn.r.text.slice(0,1200)]);
   }
   return turns;

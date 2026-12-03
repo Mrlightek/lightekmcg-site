@@ -70,5 +70,8 @@ case "$action" in
   ping) exec bin/rails llm:ping ;;
   check) exec bin/rails llm:check ;;
   studio-check) exec bin/rails llm:studio_check ;;
-  dev) exec bin/dev "$@" ;;
+  dev)
+    export LIGHTEK_BIG_SUR_VOICE=1
+    exec bin/dev "$@"
+    ;;
 esac

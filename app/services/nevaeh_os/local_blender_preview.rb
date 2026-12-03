@@ -11,7 +11,7 @@ module NevaehOs
     INSTALLED_ADDON_SHA256 = "23209f76e1ac0be05341d40e0b2567120df846ad8ef382f5c618444b1bf0b565"
     MAX_ADDON_BYTES = 5 * 1024 * 1024
     MAC_BLENDER_BIN = "/Applications/Blender.app/Contents/MacOS/Blender"
-    PRACTICE_SCENE = "Parallax Camera Move practice scene"
+    DEFAULT_SCENE = "the Studio Camera Demo"
     MAX_SOURCE_BYTES = 512 * 1024 * 1024
     MAX_PREVIEW_BYTES = 20 * 1024 * 1024
 
@@ -31,7 +31,7 @@ module NevaehOs
       addon_path
       {
         "kind" => KIND,
-        "source_name" => source ? source.basename.to_s : PRACTICE_SCENE,
+        "source_name" => source ? source.basename.to_s : DEFAULT_SCENE,
         "source_revision" => source && revision(source)
       }
     end
@@ -75,7 +75,8 @@ module NevaehOs
           raise ArgumentError, "The Blender preview could not be retrieved from local storage."
         end
 
-        { "text" => "Blender preview ready for #{action.command.fetch('source_name')}." }
+        source_name = source ? action.command.fetch("source_name") : DEFAULT_SCENE
+        { "text" => "Blender preview ready for #{source_name}." }
       end
     rescue Timeout::Error
       raise ArgumentError, "Blender did not finish the preview within two minutes."

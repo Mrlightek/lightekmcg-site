@@ -26,6 +26,13 @@ module NevaehOs
       selected=NevaehOsAgent.where(user:@actor,deleted_at:nil).find_by(system_key:agent.to_s) || NevaehOsAgent.where(user:@actor,deleted_at:nil).find_by(id:agent.to_s.delete_prefix('custom-'))
       page_sme=selected&.system_key.to_s.start_with?('page_')
       builder_phrase = !page_action && !binding_id && !page_sme && !dialogue_id && defined?(TaskBuilder) && TaskBuilder.claims?(@actor, text)
+      if ENV['LLM_ENABLED'] == 'true' && %w[converse 0].include?(mode.to_s) &&
+          (selected&.system_key || agent.presence || 'nevaeh') == 'nevaeh' &&
+          !builder_phrase && !page_action && !binding_id && !dialogue_id
+        studio_context = @page_context&.fetch('path', '')&.match?(%r{\A/dashboard/(?:studio-broadcasting|media-studio)(?:/|\z)})
+        guided = StudioGuidance.answer(text, studio_context: studio_context)
+        return guided.merge('page_context' => @page_context) if guided
+      end
       if !builder_phrase && !page_action && !binding_id && !dialogue_id && !page_sme && defined?(SpecialistContext)
         grounded=SpecialistContext.answer(text,studio_context:@page_context&.key?("studio_view"))
         return grounded if grounded

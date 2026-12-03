@@ -148,6 +148,13 @@ class Presence extends HTMLElement{
    }else if(result.status!=='draft_incomplete'){
     this.chatHistory=[];
    }
+   const source=result.sources?.[0];
+   if(source?.path?.startsWith('docs/studio/')&&source.sha256){
+    const citation=document.createElement('p');
+    citation.className='model-name';
+    citation.textContent='Source · '+source.title+' · '+source.path;
+    reply.parentElement.append(citation);
+   }
    if(result.task_dialogue||result.task_choices)await this.showTaskDialogue(result);
    else{root.querySelector('.task-dialogue').replaceChildren();this.dialogueId=null;}
    if(result.page_task&&window.NevaehPageTasks){

@@ -51,4 +51,48 @@ namespace :llm do
 
     abort "#{failures} model check(s) failed." if failures.positive?
   end
+
+  desc "Compare the configured model on documented Studio workflows"
+  task studio_check: :environment do
+    questions = [
+      {
+        question: "How do I use Rhubarb lip sync on a recording in Studio? Include the control names in order.",
+        path: "docs/studio/character-lip-sync.md",
+        ordered: [/direct this take/i, /analyze recording for lip sync/i, /timed mouth shapes/i]
+      },
+      {
+        question: "In Studio parallax, which setting controls drawing order and which sets how far a layer moves with the camera?",
+        path: "docs/studio/ai-studio.md",
+        required: [/z[- ]index[^.!?\n]{0,80}(?:draw|stack|order)|(?:draw|stack|order)[^.!?\n]{0,80}z[- ]index/i,
+          /depth[^.!?\n]{0,80}(?:camera|displacement|move|motion)|(?:camera|displacement|move|motion)[^.!?\n]{0,80}depth/i]
+      },
+      {
+        question: "How do I import footage and insert a clip into the Studio timeline? Include the names of the production and insertion controls.",
+        path: "docs/studio/media-workbench.md",
+        ordered: [/new production/i, /media pool/i, /insert selected clip/i]
+      }
+    ]
+
+    puts "Model #{Rails.configuration.x.llm.model}"
+    failures = questions.count do |test|
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      result = NevaehOs::StudioGuidance.answer(test.fetch(:question))
+      elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
+      text = result&.fetch("text").to_s
+      source = result&.fetch("sources")&.first
+      positions = test.fetch(:ordered, []).map { |pattern| text.index(pattern) }
+      passed = result&.dig("inference", "provider") == "self_hosted_llm" &&
+        source&.fetch(:path) == test.fetch(:path) &&
+        positions.none?(&:nil?) && positions == positions.sort &&
+        test.fetch(:required, []).all? { |pattern| text.match?(pattern) }
+
+      puts format("%s  %.2fs  %s", passed ? "PASS" : "FAIL", elapsed, test.fetch(:question))
+      puts "Source #{source.fetch(:path)} · #{source.fetch(:sha256)[0, 12]}" if source
+      puts text unless text.empty?
+      puts
+      !passed
+    end
+
+    abort "#{failures} Studio workflow check(s) failed." if failures.positive?
+  end
 end

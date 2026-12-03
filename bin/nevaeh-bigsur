@@ -2,11 +2,11 @@
 set -eu
 
 usage() {
-  printf 'Usage: %s serve | ping | check | dev [Rails server options]\n' "$0"
+  printf 'Usage: %s serve | ping | check | studio-check | dev [Rails server options]\n' "$0"
 }
 
 case "${1:-}" in
-  serve|ping|check|dev) action=$1; shift ;;
+  serve|ping|check|studio-check|dev) action=$1; shift ;;
   -h|--help) usage; exit 0 ;;
   *) usage >&2; exit 1 ;;
 esac
@@ -69,5 +69,6 @@ cd "$root"
 case "$action" in
   ping) exec bin/rails llm:ping ;;
   check) exec bin/rails llm:check ;;
+  studio-check) exec bin/rails llm:studio_check ;;
   dev) exec bin/dev "$@" ;;
 esac

@@ -15,6 +15,8 @@ module NevaehOs
       Agents.authorize!(command,actor)
       raise ArgumentError, 'Account is unavailable' unless actor.persisted?
       case command.fetch('kind')
+      when 'local_blender_preview'
+        LocalBlenderPreview.authorize!(actor)
       when 'live_show'
         LiveShow.authorize!(actor, command)
       when 'public_relations'
@@ -161,6 +163,8 @@ module NevaehOs
       actor = authorize!(action)
       command = action.command
       case command.fetch('kind')
+      when 'local_blender_preview'
+        LocalBlenderPreview.run!(action)
       when 'live_show'
         LiveShow.prepare!(actor, command, action.id)
       when 'public_relations'

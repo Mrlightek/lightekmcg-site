@@ -234,6 +234,8 @@ module NevaehOs
       {'text'=>text,'status'=>'ready','guide_url'=>'/dashboard/nevaeh/guide','task_choices'=>(defined?(TaskCatalog) ? TaskCatalog.manifest : []),'capabilities'=>examples.map { |entry| {slug:entry[:key],name:entry[:title],invoke:entry[:example]} }}
     end
     def prepare_command(command)
+      return LocalBlenderPreview.prepare!(@actor) if command['kind'] == 'local_blender_preview'
+
       return PublicRelations.bind(@actor, command) if command['kind'] == 'public_relations'
       return WebsiteMarketing.bind(@actor, command) if command['kind'] == 'website_marketing'
       if command['kind'] == 'capability' && defined?(PlatformActions) && PlatformActions.supported?(command['intent'])

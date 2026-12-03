@@ -48,13 +48,23 @@ module NevaehOs
         end
       end
     end
+    def engine(speech)
+      return 'espeak_ng' unless speech.voice.start_with?('nevaeh-')
+
+      if Rails.env.development? && ENV['LIGHTEK_BIG_SUR_VOICE'] == '1' &&
+          ENV['LIGHTEK_VOICE_PYTHON'].blank? && ENV['LIGHTEK_VOICE_MODELS'].blank?
+        'macos'
+      else
+        'kokoro_onnx'
+      end
+    end
     def receipt(speech)
       since=speech.status=='running' ? speech.started_at : speech.created_at
       playlist=SpeechPlaylist.timeline(speech)
       first_ready=speech.segments.where(status:'ready').order(:position).first
       {id:speech.id,status:speech.status,first_audio_seconds:first_ready ? [(first_ready.updated_at-speech.created_at).round(2),0].max : nil,queue_seconds:speech.started_at ? [(speech.started_at-speech.created_at).round(2),0].max : nil,elapsed_seconds:[(Time.current-(since || Time.current)).to_i,0].max,duration:speech.duration,text:speech.text,truncated:speech.truncated,voice:speech.voice,error:speech.error,
         playlist_url:"/dashboard/nevaeh/speech/#{speech.id}/playlist.m3u8",playlist_ready:playlist[:items].any?,playlist_items:playlist[:items],playlist_duration:playlist[:duration],playlist_frames:playlist[:mouth_frames],playlist_total:speech.segments.count,
-        engine:speech.voice.start_with?('nevaeh-') ? 'kokoro_onnx' : 'espeak_ng',mouth_mode:'volume',mouth_frames:speech.status=='ready' ? speech.mouth_frames : [],audio_url:speech.status=='ready' && speech.audio.attached? ? "/dashboard/nevaeh/speech/#{speech.id}/audio" : nil}
+        engine:engine(speech),mouth_mode:'volume',mouth_frames:speech.status=='ready' ? speech.mouth_frames : [],audio_url:speech.status=='ready' && speech.audio.attached? ? "/dashboard/nevaeh/speech/#{speech.id}/audio" : nil}
     end
     def cancel!(actor,id)
       speech=owned!(actor,id)
@@ -83,12 +93,13 @@ module NevaehOs
       speech.user.reload
       cancel=-> { speech.reload.status!='running' || speech.expires_at<=Time.current }
       Studio::MediaProcess.temporary_directory('nevaeh-speech-') do |root|
-        paths=if speech.voice.start_with?('nevaeh-')
+        speech_engine = engine(speech)
+        paths=if speech_engine == 'kokoro_onnx'
           SpeechPlaylist.render_neural!(speech,root,cancel)
         else
           speech.segments.map do |segment|
             return if cancel.call
-            SpeechPlaylist.render!(speech,segment,root,cancel)
+            SpeechPlaylist.render!(speech, segment, root, cancel, macos: speech_engine == 'macos')
           end
         end
         return if cancel.call

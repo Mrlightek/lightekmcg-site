@@ -70,11 +70,15 @@ module NevaehOs
       raise ArgumentError,'Natural voice did not finish its playlist' unless segments.all? { |segment| segment.status=='ready' }
       segments.map { |segment| File.join(root,"part-#{segment.position}.wav") }
     end
-    def render!(speech,segment,root,cancel)
+    def render!(speech, segment, root, cancel, macos: false)
       segment.update!(status:'running')
       wav=File.join(root,"part-#{segment.position}.wav")
       encoded=File.join(root,"part-#{segment.position}.ts")
-      ScreenplayEngine::AudioSynthesizer.synthesize!(text:segment.text,path:wav,voice:speech.voice,speed:speech.speed,cancel_if:cancel)
+      if macos
+        render_macos!(text: segment.text, wav: wav, speed: speech.speed, cancel: cancel)
+      else
+        ScreenplayEngine::AudioSynthesizer.synthesize!(text:segment.text,path:wav,voice:speech.voice,speed:speech.speed,cancel_if:cancel)
+      end
       return if cancel.call
       command=['ffmpeg','-v','error','-y','-i',wav,'-ac','1','-ar','24000','-c:a','aac','-b:a','64k','-muxdelay','0','-muxpreload','0','-avoid_negative_ts','make_zero','-f','mpegts',encoded]
       Studio::MediaProcess.run!(Speech.command_in_runtime(command,root),timeout:30,cancel_if:cancel)
@@ -90,6 +94,29 @@ module NevaehOs
         segment.update!(status:'ready',duration:duration,mouth_frames:frames)
       end
       wav
+    end
+
+    def render_macos!(text:, wav:, speed:, cancel:)
+      aiff = wav.sub(/\.wav\z/, '.aiff')
+      # say supports embedded speech commands in double brackets. Treat replies as plain text.
+      spoken = text.tr('[]', '  ').gsub(/\bnevaeh\b/i, 'Nuh-VAY-uh')
+      Studio::MediaProcess.run!(
+        ['/usr/bin/say', '-r', speed.to_s, '-o', aiff, '-f', '-'],
+        timeout: 30, stdin_data: spoken, cancel_if: cancel
+      )
+      return if cancel.call
+
+      Studio::MediaProcess.run!(
+        ['ffmpeg', '-v', 'error', '-y', '-i', aiff, '-ac', '1', '-ar', '24000', wav],
+        timeout: 30, cancel_if: cancel
+      )
+    rescue Studio::MediaProcess::Cancelled
+      raise
+    rescue Errno::ENOENT => error
+      program = error.message.include?('/usr/bin/say') ? 'macOS speech' : 'FFmpeg'
+      raise ArgumentError, "#{program} is unavailable. Check your local voice setup and try again."
+    rescue RuntimeError, Timeout::Error
+      raise ArgumentError, 'The Mac could not prepare speech. Check the system voice and try a shorter reply.'
     end
   end
 end

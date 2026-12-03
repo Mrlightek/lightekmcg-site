@@ -12,6 +12,10 @@ module ScreenplayEngine
         [ENV.fetch('LIGHTEK_VOICE_PYTHON','python3'),script,'--directory',root]
       end
       Studio::MediaProcess.run!(command,timeout:240,stdin_data:JSON.generate({parts:parts,voice:voice,speed:speed}),cancel_if:cancel_if,on_tick:on_tick)
+    rescue Errno::ENOENT, RuntimeError
+      raise ArgumentError, 'Natural voice is unavailable. Check the local voice runtime or the Studio voice worker.'
+    rescue Timeout::Error
+      raise ArgumentError, 'Natural voice took too long. Try a shorter response.'
     end
     def synthesize!(text:, path:, voice:, speed:, cancel_if: nil)
       script=Rails.root.join('docker/studio-media/voice/synthesize.py').to_s

@@ -13,10 +13,16 @@ module NevaehOs
       {
         title: "Preview and export a 2D scene",
         path: "docs/studio/ai-studio.md",
-        heading: "## Native 2D scenes and parallax",
+        heading: "### Preview and export a 2D scene",
+        paragraphs: 2,
+        terms: /\b(?:parallax|2d scene)\b.*\b(?:export|deliver)\b|\b(?:export|deliver)\b.*\b(?:parallax|2d scene)\b/i
+      },
+      {
+        title: "Preview a 2D scene",
+        path: "docs/studio/ai-studio.md",
+        heading: "### Preview and export a 2D scene",
         paragraphs: 1,
-        paragraph_start: "Preview artifacts cannot enter reusable assets or publishing.",
-        terms: /\b(?:parallax|2d scene)\b.*\b(?:export|deliver|preview)\b|\b(?:export|deliver)\b.*\b(?:parallax|2d scene)\b/i
+        terms: /\bpreview\b.*\b(?:parallax|2d scene)\b|\b(?:parallax|2d scene)\b.*\bpreview\b/i
       },
       {
         title: "Native 2D scenes and parallax",

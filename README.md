@@ -123,6 +123,14 @@ bin/rails db:prepare
 bin/rails zeitwerk:check
 ```
 
+### Nevaeh on Intel macOS Big Sur
+
+With the Rails development dependencies installed, run `bin/nevaeh-bigsur serve` in one terminal. It downloads and verifies Ollama 0.3.14, then keeps it running on `127.0.0.1:11435`. The pinned binary targets macOS 11.3 or newer.
+
+In a second terminal, run `bin/nevaeh-bigsur ping` to download `granite3-moe:1b` on first use and verify a Rails completion. Run `bin/nevaeh-bigsur dev` to start the normal Rails development server with Nevaeh's local model enabled. The runtime and model files live under `~/Library/Application Support/Lightek/Nevaeh`.
+
+### Deployment
+
 The standard production topology runs Rails natively under Apache Passenger. Docker supplies configured dependencies and isolated media runtimes; explicitly containerized application installations also have a supported adapter. Inspect `docker-compose.yml`, the deployment profile and existing environment before starting or rebuilding services.
 
 Use **develop → release → main** for promotion. Run migrations and restart the relevant Rails, Sidekiq and Cable processes through the existing deployment pipeline. Use Customer Updates for selected installations, one account or a matching fleet; an update to the central app does not automatically prove that every independent client has received it. Preserve persistent data, environment settings and the original Vault wrapping key.

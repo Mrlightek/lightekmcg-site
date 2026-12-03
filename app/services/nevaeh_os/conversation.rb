@@ -317,6 +317,11 @@ module NevaehOs
       end
     end
     def native_response(query, persona: nil)
+      if ENV['LLM_ENABLED'] == 'true' && persona&.system_key == 'nevaeh'
+        draft = LlmReply.draft(query)
+        return draft if draft
+      end
+
       relation = NevaehLanguageModel.where(enabled:true).where.not(active_checkpoint_id:nil)
       relation = relation.where(visibility:'shared') unless %w[admin super_admin].include?(@actor.role)
       model = relation.order(:id).detect { |candidate| candidate.available_to?(@actor) && candidate.active_checkpoint&.nevaeh_training_run&.snapshot&.dig('provenance','source')!='ten_task_interpretation' }

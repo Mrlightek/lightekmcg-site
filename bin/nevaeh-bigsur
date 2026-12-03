@@ -1,0 +1,72 @@
+#!/bin/sh
+set -eu
+
+usage() {
+  printf 'Usage: %s serve | ping | dev [Rails server options]\n' "$0"
+}
+
+case "${1:-}" in
+  serve|ping|dev) action=$1; shift ;;
+  -h|--help) usage; exit 0 ;;
+  *) usage >&2; exit 1 ;;
+esac
+
+case "$(uname -s):$(uname -m)" in
+  Darwin:x86_64) ;;
+  *) printf '%s\n' 'This development profile requires an Intel Mac.' >&2; exit 1 ;;
+esac
+
+version=0.3.14
+checksum=746eeac2a062f76d68e7ed2488d6bb7537610adc13dfcd6c7c12aaf025691f09
+runtime_dir="$HOME/Library/Application Support/Lightek/Nevaeh/ollama-$version"
+ollama="$runtime_dir/ollama"
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+
+export OLLAMA_HOST=127.0.0.1:11435
+export OLLAMA_MODELS="$runtime_dir/models"
+export LLM_BASE_URL="http://$OLLAMA_HOST/v1"
+export LLM_MODEL=granite3-moe:1b
+export LLM_API_KEY=ollama
+export LLM_TIMEOUT=120
+export LLM_ENABLED=true
+
+verify_runtime() {
+  actual=$(shasum -a 256 < "$1") || return 1
+  [ "${actual%% *}" = "$checksum" ]
+}
+
+if [ "$action" = serve ]; then
+  if [ ! -f "$ollama" ]; then
+    mkdir -p "$runtime_dir"
+    download=$(mktemp "$runtime_dir/ollama.XXXXXX")
+    trap 'rm -f "$download"' EXIT
+    trap 'exit 1' HUP INT TERM
+    curl --fail --location --silent --show-error --proto '=https' --proto-redir '=https' \
+      "https://github.com/ollama/ollama/releases/download/v$version/ollama-darwin" -o "$download"
+    if ! verify_runtime "$download"; then
+      printf '%s\n' 'Ollama download did not match the pinned checksum.' >&2
+      exit 1
+    fi
+    chmod +x "$download"
+    mv -f "$download" "$ollama"
+  elif ! verify_runtime "$ollama"; then
+    printf 'The installed Ollama binary failed verification. Remove %s and run serve again.\n' "$ollama" >&2
+    exit 1
+  fi
+  exec "$ollama" serve
+fi
+
+if [ ! -x "$ollama" ] || ! curl --fail --silent --max-time 2 "http://$OLLAMA_HOST/api/version" > /dev/null; then
+  printf '%s\n' 'Start bin/nevaeh-bigsur serve in another terminal first.' >&2
+  exit 1
+fi
+
+if ! "$ollama" show "$LLM_MODEL" > /dev/null 2>&1; then
+  "$ollama" pull "$LLM_MODEL"
+fi
+
+cd "$root"
+case "$action" in
+  ping) exec bin/rails llm:ping ;;
+  dev) exec bin/dev "$@" ;;
+esac

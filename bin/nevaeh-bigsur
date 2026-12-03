@@ -25,7 +25,7 @@ root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 export OLLAMA_HOST=127.0.0.1:11435
 export OLLAMA_MODELS="$runtime_dir/models"
 export LLM_BASE_URL="http://$OLLAMA_HOST/v1"
-export LLM_MODEL=granite3-moe:1b
+export LLM_MODEL="${LLM_MODEL:-granite3-moe:1b}"
 export LLM_API_KEY=ollama
 export LLM_TIMEOUT=120
 export LLM_ENABLED=true

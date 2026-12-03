@@ -14,7 +14,8 @@ module NevaehOs
         title: "Native 2D scenes and parallax",
         path: "docs/studio/ai-studio.md",
         heading: "## Native 2D scenes and parallax",
-        paragraphs: 5,
+        paragraphs: 1,
+        paragraph_start: "**Z-index controls drawing order.",
         terms: /\bparallax\b|\bz[ -]index\b/i
       },
       {
@@ -28,17 +29,20 @@ module NevaehOs
     QUESTION = /\A(?:in (?:lightek )?(?:media )?studio(?: parallax)?[,\s]+)?(?:please\s+)?(?:how|what|where|which|can I|explain|show me how|walk me through)\b/i
 
     def self.answer(query, studio_context: false)
+      source = source_for(query, studio_context: studio_context)
+      return unless source
+
+      { "text" => source.fetch(:excerpt), "status" => "grounded", "sources" => [source] }
+    end
+
+    def self.source_for(query, studio_context:)
       return unless query.strip.match?(QUESTION)
       return unless studio_context || query.match?(/\b(?:studio|rhubarb)\b/i)
 
       workflow = WORKFLOWS.find { |entry| query.match?(entry.fetch(:terms)) }
       return unless workflow
 
-      source = excerpt(workflow)
-      return unless source
-
-      LlmReply.grounded(query, source: source) ||
-        { "text" => source.fetch(:excerpt), "status" => "grounded", "sources" => [source] }
+      excerpt(workflow)
     end
 
     def self.excerpt(workflow)
@@ -51,11 +55,15 @@ module NevaehOs
       return unless start
 
       section = lines.drop(start + 1).take_while { |line| !line.start_with?("#") }.join.strip
-      passage = section.split(/\n\s*\n/).first(workflow.fetch(:paragraphs)).join("\n\n")
+      paragraphs = section.split(/\n\s*\n/)
+      if (prefix = workflow[:paragraph_start])
+        paragraphs = paragraphs.drop_while { |paragraph| !paragraph.start_with?(prefix) }
+      end
+      passage = paragraphs.first(workflow.fetch(:paragraphs)).join("\n\n")
       return if passage.empty? || passage.length > 3200
 
       { title: workflow.fetch(:title), path: doc.fetch(:path), sha256: doc.fetch(:sha256), excerpt: passage }
     end
-    private_class_method :excerpt
+    private_class_method :source_for, :excerpt
   end
 end

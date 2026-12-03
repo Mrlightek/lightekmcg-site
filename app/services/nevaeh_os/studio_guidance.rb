@@ -11,12 +11,36 @@ module NevaehOs
         terms: /\blip[ -]sync\b|\brhubarb\b|\bmouth (?:cues|shapes)\b/i
       },
       {
+        title: "Preview and export a 2D scene",
+        path: "docs/studio/ai-studio.md",
+        heading: "## Native 2D scenes and parallax",
+        paragraphs: 1,
+        paragraph_start: "Preview artifacts cannot enter reusable assets or publishing.",
+        terms: /\b(?:parallax|2d scene)\b.*\b(?:export|deliver|preview)\b|\b(?:export|deliver)\b.*\b(?:parallax|2d scene)\b/i
+      },
+      {
         title: "Native 2D scenes and parallax",
         path: "docs/studio/ai-studio.md",
         heading: "## Native 2D scenes and parallax",
         paragraphs: 1,
         paragraph_start: "**Z-index controls drawing order.",
         terms: /\bparallax\b|\bz[ -]index\b/i
+      },
+      {
+        title: "Save and export a Studio timeline",
+        path: "docs/studio/production-suite.md",
+        heading: "## Edit and finish",
+        paragraphs: 1,
+        paragraph_start: "**Save timeline** persists edits.",
+        terms: /\b(?:export|render|deliver)\b.*\b(?:timeline|edit|clip|sequence|video)\b|\b(?:timeline|edit|clip|sequence|video)\b.*\bexport\b/i
+      },
+      {
+        title: "Save an edit in Lightek Media Studio",
+        path: "docs/studio/media-workbench.md",
+        heading: "## Start an edit",
+        paragraphs: 1,
+        paragraph_start: "Use **Save changes** to persist the edit.",
+        terms: /\b(?:save|persist)\b.*\b(?:edit|changes|timeline|production|sequence)\b/i
       },
       {
         title: "Start an edit in Lightek Media Studio",

@@ -2,6 +2,26 @@
 (()=>{if(customElements.get('nevaeh-presence'))return;
 const portrait='<img class="portrait-base" src="/nevaeh/assets/nevaeh-character.webp" alt="" width="640" height="700" decoding="async" draggable="false"><svg class="mouth-rig" viewBox="0 0 640 700" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><defs><radialGradient id="mouth-feather"><stop offset="0.68" stop-color="white"/><stop offset="1" stop-color="black"/></radialGradient><mask id="mouth-mask"><ellipse cx="309" cy="313" rx="55" ry="43" fill="url(#mouth-feather)"/></mask></defs><image class="mouth-open" href="/nevaeh/assets/nevaeh-speaking-mouth.webp" width="640" height="700" opacity="0" mask="url(#mouth-mask)"/></svg>';
 const portraitMarkup=slot=>portrait.replaceAll('mouth-feather','mouth-feather-'+slot).replaceAll('mouth-mask','mouth-mask-'+slot);
+const renderReplyText=(node,result)=>{
+ const text=result.text;
+ const documented=result.status==='grounded'&&result.sources?.some(source=>source.path?.startsWith('docs/studio/'));
+ if(!documented||typeof text!=='string'){
+  node.textContent=text;
+  return;
+ }
+ const content=document.createDocumentFragment();
+ let position=0;
+ for(const match of text.matchAll(/\*\*([^*\n]+)\*\*/g)){
+  content.append(text.slice(position,match.index));
+  const emphasis=document.createElement('strong');
+  emphasis.textContent=match[1];
+  content.append(emphasis);
+  position=match.index+match[0].length;
+ }
+ content.append(text.slice(position));
+ node.replaceChildren(content);
+};
+window.NevaehReplyText=renderReplyText;
 class Presence extends HTMLElement{
  connectedCallback(){if(this.ready)return;this.ready=true;this.dialogueId=null;this.chatHistory=[];this.inline=this.getAttribute('mode')==='inline';if(!this.inline&&window.top!==window){this.hidden=true;return;}if(!this.shadowRoot)this.attachShadow({mode:'open'});this.shadowRoot.innerHTML=`<style>:host{display:block;font:13px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#f3edf8}.avatar{width:112px;height:124px;position:relative}.avatar .mouth-rig{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transform-origin:50% 90%;animation:breathe 5s ease-in-out infinite;pointer-events:none}.avatar img{width:100%;height:100%;object-fit:contain;object-position:center bottom;transform-origin:50% 90%;animation:breathe 5s ease-in-out infinite}.badge{position:absolute;right:1px;bottom:0;width:11px;height:11px;border-radius:50%;background:#a8cfbb;border:2px solid #1a1720}.shell{display:flex;align-items:center;gap:10px}.label{line-height:1.5;color:#b9afc5;font-size:11px}.label strong{display:block;color:#ede4f5;font-size:13px}.working .badge,.thinking .badge{background:#c7a1fa;animation:pulse 1.3s infinite}.attention .badge,.offline .badge,.queued .badge,.waiting .badge{background:#e5bd72}.listening .badge{background:#77d5db;box-shadow:0 0 10px #77d5db}.speaking .badge{background:#e3c4ff;animation:pulse .6s infinite}.thinking img,.working img{filter:drop-shadow(0 0 5px #bd8ce94d)}.dock{position:fixed;right:24px;bottom:22px;z-index:9990}.launch{border:1px solid #766185;background:#211a2d;box-shadow:0 6px 24px #0005;border-radius:18px;padding:2px 8px;color:inherit;cursor:pointer}.launch .avatar{width:56px;height:70px}.bubble{position:absolute;bottom:92px;right:0;background:#211b2b;border:1px solid #645175;border-radius:16px;box-sizing:border-box;width:min(460px,calc(100vw - 32px));height:min(640px,calc(100vh - 124px));display:flex;flex-direction:column;overflow:hidden;padding:16px;box-shadow:0 18px 60px #0007}.bubble[hidden]{display:none}.bubble-persona{display:flex;align-items:center;gap:10px}.bubble-persona .avatar{width:36px;height:42px;flex:none}header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}button,a{font:inherit;color:inherit}button{cursor:pointer;border:1px solid #756083;background:#33243f;border-radius:8px;padding:8px 11px}a{display:block;margin:10px 0;color:#d2b4f9;text-decoration:none}.close{border:0;background:none}textarea{width:100%;box-sizing:border-box;resize:vertical;background:#15121a;border:1px solid #6c567b;color:#f3edf8;border-radius:8px;font:inherit;padding:10px;margin:10px 0;min-height:65px}.task-dialogue{font-size:12px;line-height:1.5;overflow-wrap:anywhere}.task-dialogue label{display:grid;gap:6px}.task-dialogue input,.task-dialogue select{width:100%;max-width:100%;box-sizing:border-box;padding:8px;background:#15121a;color:#f3edf8;border:1px solid #6c567b;border-radius:7px}.task-dialogue button{margin:5px 5px 5px 0}.task-dialogue summary{cursor:pointer;margin:10px 0}.page-help{max-height:180px;overflow:auto;margin:8px 0}.page-help button{font-size:11px;margin:3px;padding:6px}.page-tools,.voice-options{border-top:1px solid #564664;padding:8px 0;flex:none}
  .page-tools summary,.voice-options summary{cursor:pointer;color:#d2b4f9}
@@ -136,7 +156,7 @@ class Presence extends HTMLElement{
     q:text,agent:'nevaeh',mode:'converse',dialogue_id:text.startsWith('/')?null:this.dialogueId,
     page_context:this.context(),request_key:key,stream:streaming===true,chat_history:this.chatHistory
    });
-   reply.textContent=result.text;
+   renderReplyText(reply,result);
    if(result.inference?.provider==='self_hosted_llm'){
     const model=document.createElement('p');
     model.className='model-name';

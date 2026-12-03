@@ -127,7 +127,7 @@ bin/rails zeitwerk:check
 
 With the Rails development dependencies installed, run `bin/nevaeh-bigsur serve` in one terminal. It downloads and verifies Ollama 0.3.14, then keeps it running on `127.0.0.1:11435`. The pinned binary targets macOS 11.3 or newer.
 
-In a second terminal, run `bin/nevaeh-bigsur ping` to download `granite3-moe:1b` on first use and verify a Rails completion. Run `bin/nevaeh-bigsur dev` to start the normal Rails development server with Nevaeh's local model enabled. The runtime and model files live under `~/Library/Application Support/Lightek/Nevaeh`.
+In a second terminal, run `bin/nevaeh-bigsur ping` to download `granite3-moe:1b` on first use and verify a Rails completion. Run `bin/nevaeh-bigsur dev` to start the normal Rails development server with Nevaeh's local model enabled. To compare instruction-following and response time, run `bin/nevaeh-bigsur check` and then `LLM_MODEL=granite3-moe:3b bin/nevaeh-bigsur check` while Ollama is running. Both runs use the same prompts and print the replies and elapsed time. The runtime and model files live under `~/Library/Application Support/Lightek/Nevaeh`.
 
 ### Deployment
 

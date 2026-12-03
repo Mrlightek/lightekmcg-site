@@ -87,8 +87,15 @@ module NevaehOs
         end
         return incomplete("I couldn't revise the #{ORDINALS[target]} sentence to include #{phrase}. The original draft is still above.") unless replacement
 
-        lines[target] = replacement
+        lines[target] = without_wrapping_quotes(replacement)
         response(lines.join(" "))
+      end
+
+      def without_wrapping_quotes(sentence)
+        closing = { '"' => '"', "'" => "'", "“" => "”", "‘" => "’" }[sentence[0]]
+        return sentence unless closing && sentence.end_with?(closing) && sentence.length > 2
+
+        sentence[1...-1].strip
       end
 
       def complete(messages)

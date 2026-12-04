@@ -86,7 +86,7 @@ module NevaehOs
         recipient=Agents.resolve!(routed_to,@actor)
         command={'kind'=>'agent_task','agent_ref'=>recipient.id.to_s,'command'=>command}
       end
-      command['agent_id']=(routed_to ? Agents.resolve!('nevaeh',@actor).id : persona.id) unless %w[help resources capabilities status briefing remember search models schema agents guide describe code_knowledge goals goal_show executive_brief].include?(command['kind'])
+      command['agent_id']=(routed_to ? Agents.resolve!('nevaeh',@actor).id : persona.id) unless %w[help resources capabilities status briefing remember search models schema agents guide describe code_knowledge goals goal_show executive_brief blender_bridge_catalog].include?(command['kind'])
       if command['kind']=='agent_task'
         inner = command['command'] || Command.parse(command.delete('instruction'))
         if inner['kind'] == 'search' && defined?(Language)
@@ -101,7 +101,7 @@ module NevaehOs
         WorkerReports.context(actor:@actor,agent:specialist,command:command['command'])
       end
       command['persona_id']=persona.id if command['kind']=='model'
-      planning = %w[2 3 decide reflect].include?(mode.to_s) && !%w[help resources capabilities status briefing search remember models schema agents guide describe code_knowledge goals goal_show executive_brief].include?(command['kind'])
+      planning = %w[2 3 decide reflect].include?(mode.to_s) && !%w[help resources capabilities status briefing search remember models schema agents guide describe code_knowledge goals goal_show executive_brief blender_bridge_catalog].include?(command['kind'])
       result = if language && language['status'] == 'needs_clarification'
         language.slice('text', 'status', 'sources', 'language_request')
       elsif planning
@@ -110,6 +110,12 @@ module NevaehOs
         {'text'=>"I’d run #{name}. Switch to Operate when you’re ready.", 'status'=>'planned','plan'=>command}
       else
         case command.fetch('kind')
+      when 'blender_bridge_catalog'
+        BlenderBridge.catalog_reply(@actor, command.fetch('filter'))
+      when 'local_blender_operator'
+        action = Dispatch.submit!(actor: @actor, command: command, request_key: request_key)
+        { 'text' => 'I sent that tool to Blender. Check the Nevaeh Bridge panel in your connected window.',
+          'status' => action.status, 'action_id' => action.id }
       when 'production'
         if command['operation']=='personalities'
           rows=Studio::Director::Personality.catalog
@@ -182,7 +188,18 @@ module NevaehOs
       when 'status','briefing'
         actions = NevaehOsAction.where(user: @actor).order(id: :desc).limit(12)
         workers = Ability.new(@actor).can?(:manage, NevaehWorkflow) ? NevaehWorkflow.where(status:'active').count : nil
-        {'text'=>"#{workers ? "#{workers} active workers. " : ''}#{actions.where(status:'pending').count} pending operating actions in your latest 12.\n" + actions.map { |a| "##{a.id} · #{a.command['kind']} · #{a.status}#{a.error.present? ? " · #{a.error}" : ''}" }.join("\n"), 'status'=>'ready'}
+        recent = actions.map do |action|
+          receipt = if action.command['kind'] == 'local_blender_operator'
+            Receipts.for(action)
+          else
+            { status: action.status, error: action.error }
+          end
+          { id: action.id, kind: action.command['kind'], **receipt.slice(:status, :error) }
+        end
+        pending = recent.count { |entry| %w[pending dispatched running].include?(entry[:status]) }
+        { 'text' => "#{workers ? "#{workers} active workers. " : ''}#{pending} pending operating actions in your latest 12.\n" +
+          recent.map { |entry| "##{entry[:id]} · #{entry[:kind]} · #{entry[:status]}#{entry[:error].present? ? " · #{entry[:error]}" : ''}" }.join("\n"),
+          'status' => 'ready' }
       when 'remember'
         {'text'=>'Would you like me to remember this? Your category consent and the Remember button control storage.', 'memory'=>command.slice('category','text'), 'status'=>'awaiting_memory_consent'}
       when 'search'
@@ -235,6 +252,7 @@ module NevaehOs
     end
     def prepare_command(command)
       return LocalBlenderPreview.prepare!(@actor) if command['kind'] == 'local_blender_preview'
+      return BlenderBridge.prepare!(@actor, command) if command['kind'] == 'local_blender_operator'
 
       return PublicRelations.bind(@actor, command) if command['kind'] == 'public_relations'
       return WebsiteMarketing.bind(@actor, command) if command['kind'] == 'website_marketing'

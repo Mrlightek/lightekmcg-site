@@ -50,6 +50,7 @@ module NevaehOs
       /learn https://docs.blender.org/… — import a training page as a draft
       /review ID — review an imported source and create a training dataset draft
       /search Blender — search software documentation and reviewed sources
+      /blender tools [filter] · /blender run OPERATOR {…} — run a tool in your connected Blender window
       /produce catalog · /produce {"site_id":123,"name":"Episode 1","template_key":"comedy"} — reuse production recipes and show bibles
       /produce personalities · /produce story {…} · /produce story_status ID — fictional character templates and cooperating story workers
       /produce blocking {…} — relative positions, gaze, personal space, collision checks and camera depth
@@ -75,6 +76,13 @@ module NevaehOs
       q = text.strip
       if q.match?(%r{\A(?:/blender preview|(?:please )?(?:make|render) (?:a )?preview of (?:this|my|the) blender scene[.!]?)\z}i)
         return {'kind' => 'local_blender_preview'}
+      end
+      if (match = q.match(%r{\A/blender tools(?: (.+))?\z}i))
+        return { 'kind' => 'blender_bridge_catalog', 'filter' => match[1].to_s.strip }
+      end
+      if (match = q.match(%r{\A(?:/blender run |blender:\s*)([^{}]+?)(?:\s+(\{.*\}))?\z}im))
+        return { 'kind' => 'local_blender_operator', 'operator' => match[1].strip,
+          'options' => match[2] ? JSON.parse(match[2]) : {} }
       end
       if q.match?(/\A(?:\/?ceo(?: brief(?:ing)?)?|(?:please )?(?:give|show) me (?:my|the) (?:CEO|executive) brief(?:ing)?)[?!.]?\z/i)
         return {'kind' => 'executive_brief'}

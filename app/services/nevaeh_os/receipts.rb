@@ -6,7 +6,11 @@ module NevaehOs
     def for(action)
       value = {id:action.id,status:action.status,result:action.result,error:action.error,created_at:action.created_at,kind:action.command['kind']}
       return value unless action.status == 'completed'
-      if action.command['kind'] == 'local_blender_preview'
+      if action.command['kind'] == 'local_blender_operator'
+        return value.merge(BlenderBridge.status(action)) if BlenderBridge.available_to?(action.user)
+
+        return value.merge(status: 'failed', result: {}, error: 'The local Blender receipt is unavailable.')
+      elsif action.command['kind'] == 'local_blender_preview'
         if LocalBlenderPreview.available_to?(action.user) && action.blender_preview.attached?
           url = Rails.application.routes.url_helpers.rails_storage_proxy_path(action.blender_preview, only_path: true, expires_in: 10.minutes)
           value[:result] = action.result.merge('links' => [{ 'label' => 'Blender preview', 'url' => url }])

@@ -133,11 +133,15 @@ For spoken replies, the Big Sur dev profile uses Samantha and requires `ffmpeg` 
 
 ### Preview a local Blender scene from Nevaeh
 
-Install the Lightek Studio Blender 3.2.0 add-on in Blender 3.6. Nevaeh looks for the add-on in `~/Library/Application Support/Blender/3.6/scripts/addons/lightek_blender_tools` and Blender in `/Applications/Blender.app` or on your PATH.
+Install the Lightek Studio Blender 3.3.0 add-on in Blender 3.6. Headless previews also accept 3.2.0. Nevaeh looks for the add-on in `~/Library/Application Support/Blender/3.6/scripts/addons/lightek_blender_tools` and Blender in `/Applications/Blender.app` or on your PATH.
 
 For a different installation, set `LIGHTEK_BLENDER_ADDON_DIR` to the absolute path of the installed add-on folder or `BLENDER_BIN` to the absolute path of the Blender executable in the ignored `.env.development.local` file. The `LIGHTEK_BLENDER_ADDON_ZIP` setting remains available for ZIP-based setups.
 
 Run `bin/dev` or `bin/nevaeh-bigsur dev` with your usual local database configuration. Sign in as the local development super admin and ask **Make a preview of this Blender scene** in the Nevaeh drawer, or use `/blender preview`. Without a saved scene, Nevaeh renders the **Studio Camera Demo**, a three-second camera move, using the add-on’s **Render Preview MP4** operator. To preview your own scene, set `LIGHTEK_BLENDER_PREVIEW_SOURCE` to an absolute path to a saved `.blend` with a camera and packed resources, then restart both processes. Nevaeh renders a copy of the saved scene.
+
+### Run desktop Blender tools from Nevaeh
+
+Install the companion bridge in Blender to use the active project and selection from Nevaeh. See [Studio and Blender from Nevaeh](docs/nevaeh/tutorials/studio.md#run-the-desktop-blender-add-on) for setup, supported tool discovery and desktop receipts.
 
 ### Deployment
 

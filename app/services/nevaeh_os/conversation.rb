@@ -26,6 +26,13 @@ module NevaehOs
       selected=NevaehOsAgent.where(user:@actor,deleted_at:nil).find_by(system_key:agent.to_s) || NevaehOsAgent.where(user:@actor,deleted_at:nil).find_by(id:agent.to_s.delete_prefix('custom-'))
       page_sme=selected&.system_key.to_s.start_with?('page_')
       builder_phrase = !page_action && !binding_id && !page_sme && !dialogue_id && defined?(TaskBuilder) && TaskBuilder.claims?(@actor, text)
+      if (selected&.system_key || agent.presence || 'nevaeh') == 'nevaeh' &&
+          !builder_phrase && !page_action && !binding_id && !dialogue_id && !dialogue_action &&
+          (market_raise = %r{\A/market\s+raise(?:\s+(\{.*\}))?\z}im.match(text.to_s.strip))
+        raise ArgumentError, 'Message must contain 1–4000 characters' if text.length > 4_000
+
+        return MarketRaise.reply(market_raise[1]).merge('mode' => mode, 'page_context' => @page_context)
+      end
       if ENV['LLM_ENABLED'] == 'true' && %w[converse 0].include?(mode.to_s) &&
           (selected&.system_key || agent.presence || 'nevaeh') == 'nevaeh' &&
           !builder_phrase && !page_action && !binding_id && !dialogue_id

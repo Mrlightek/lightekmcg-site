@@ -63,6 +63,7 @@ module NevaehOs
       /marketing execute SITE_ID [KIT_ID] — execute the kit’s supported asset and follow-up steps
       /features SITE_ID [KIT_ID] — build a feature page and its captioned overview videos
       /growth SITE_ID — prepare or open today’s business growth plan
+      /market raise — model Lightek share pricing and payouts
       /ceo — executive briefing · /ceo agenda — private schedule and follow-ups
       /status — your recent actions · /briefing — today's operational briefing
       /remember Preferences: I prefer concise replies — offers a memory for consent

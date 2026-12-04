@@ -8,10 +8,12 @@ module NevaehOs
   class LocalBlenderPreview
     KIND = "local_blender_preview"
     ADDON_SHA256 = %w[
+      239869937bdb32e25757838dc84ea64b0385605c00708c033ce62edc831b9257
       f7761198904fa2551390b9ca698daaed5784c571ff24b6534c55ab6fa13f1f1a
       f8fd504143819c3e925beae802e9fe8e24d6b1fceb03a81fc2f6e26d470ab291
     ].freeze
     INSTALLED_ADDON_SHA256 = %w[
+      79b9b8599ce5409693c7ea6a400ac24d529f55df0f4a3f1c0b650a9f935e649b
       23209f76e1ac0be05341d40e0b2567120df846ad8ef382f5c618444b1bf0b565
       974015ba16afc9f402c8669d3a2148fb9183ae7dfa072d3447c8263fbd0ef305
     ].freeze
@@ -111,7 +113,7 @@ module NevaehOs
       path = Pathname.new(directory || File.join(Dir.home,
         "Library", "Application Support", "Blender", "3.6", "scripts", "addons", "lightek_blender_tools"))
       unless path.absolute? && path.directory? && path.join("__init__.py").file?
-        raise ArgumentError, "Install the Lightek Studio Blender 3.3.0 add-on in Blender 3.6 or set LIGHTEK_BLENDER_ADDON_DIR to its installed folder."
+        raise ArgumentError, "Install the Lightek Studio Blender 3.3.2 add-on in Blender 3.6 or set LIGHTEK_BLENDER_ADDON_DIR to its installed folder."
       end
 
       path.realpath
@@ -124,11 +126,11 @@ module NevaehOs
       end
 
       archive = work.join("addon.zip")
-      raise ArgumentError, "Select a verified Lightek Studio Blender 3.3.0 or 3.2.0 ZIP." unless source.size.between?(1, MAX_ADDON_BYTES)
+      raise ArgumentError, "Select a verified Lightek Studio Blender 3.3.2, 3.3.0, or 3.2.0 ZIP." unless source.size.between?(1, MAX_ADDON_BYTES)
 
       FileUtils.cp(source, archive)
       unless ADDON_SHA256.include?(Digest::SHA256.file(archive).hexdigest)
-        raise ArgumentError, "Select a verified Lightek Studio Blender 3.3.0 or 3.2.0 ZIP."
+        raise ArgumentError, "Select a verified Lightek Studio Blender 3.3.2, 3.3.0, or 3.2.0 ZIP."
       end
 
       archive
@@ -146,7 +148,7 @@ module NevaehOs
         next if input.directory?
 
         unless input.file? && (bytes += input.size) <= MAX_ADDON_BYTES
-          raise ArgumentError, "The installed add-on does not match the verified Lightek Studio Blender 3.3.0 or 3.2.0 release."
+          raise ArgumentError, "The installed add-on does not match the verified Lightek Studio Blender 3.3.2, 3.3.0, or 3.2.0 release."
         end
 
         output = destination.join(relative)
@@ -155,7 +157,7 @@ module NevaehOs
         digest.update("#{relative}\0#{Digest::SHA256.file(output).hexdigest}\n")
       end
       unless INSTALLED_ADDON_SHA256.include?(digest.hexdigest)
-        raise ArgumentError, "The installed add-on does not match the verified Lightek Studio Blender 3.3.0 or 3.2.0 release."
+        raise ArgumentError, "The installed add-on does not match the verified Lightek Studio Blender 3.3.2, 3.3.0, or 3.2.0 release."
       end
 
       destination

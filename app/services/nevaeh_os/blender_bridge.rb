@@ -15,8 +15,11 @@ module NevaehOs
 
     module_function
 
-    def catalog
-      @catalog ||= JSON.parse(Rails.root.join("blender/lightek_nevaeh_bridge/operators.json").read)
+    def catalog(version = nil)
+      catalogs = (@catalogs ||= %w[operators.json operators-3.3.0.json].map do |file|
+        JSON.parse(Rails.root.join("blender/lightek_nevaeh_bridge", file).read)
+      end)
+      version ? catalogs.find { |entry| entry.fetch("version") == version } : catalogs.first
     end
 
     def available_to?(actor)
@@ -29,7 +32,7 @@ module NevaehOs
 
     def catalog_reply(actor, filter)
       authorize!(actor)
-      operators = catalog.fetch("operators")
+      operators = catalog(current_session&.fetch("version")).fetch("operators")
       if filter.empty?
         categories = operators.values.group_by { |entry| entry.fetch("category") }
         rows = categories.map { |category, entries| "#{entries.size} tools · /blender tools #{category}" }
@@ -52,15 +55,16 @@ module NevaehOs
     def prepare!(actor, command)
       authorize!(actor)
       input = command.fetch("operator").strip
-      rows = catalog.fetch("operators")
+      session = current_session
+      raise ArgumentError, "Open Blender’s Nevaeh Bridge panel and connect this window first." unless session
+
+      rows = catalog(session.fetch("version")).fetch("operators")
       key = input.downcase.delete_prefix("lightek.")
       unless rows.key?(key)
         key = rows.find { |_id, entry| entry.fetch("label").casecmp?(input) }&.first
       end
       raise ArgumentError, "Blender tool not found. Try /blender tools followed by a tool name." unless key
       options = validate_options!(command.fetch("options"))
-      session = current_session
-      raise ArgumentError, "Open Blender’s Nevaeh Bridge panel and connect this window first." unless session
 
       { "kind" => KIND, "operator" => key, "options" => options, "session" => session.fetch("id") }
     end
@@ -76,7 +80,7 @@ module NevaehOs
           raise ArgumentError, "The Blender connection changed. Connect your window and send a new request."
         end
         operator = command.fetch("operator")
-        catalog.fetch("operators").fetch(operator)
+        catalog(session.fetch("version")).fetch("operators").fetch(operator)
         options = validate_options!(command.fetch("options"))
         request = { "id" => id, "session" => command.fetch("session"), "operator" => operator,
           "options" => options, "queued_at" => Time.now.to_f, "expires_at" => Time.now.to_i + REQUEST_TTL }
@@ -152,7 +156,7 @@ module NevaehOs
     def current_session
       session = read_json(root.join("session.json"))
       return unless session && session["id"].is_a?(String) && TOKEN.match?(session["id"])
-      return unless session["version"] == catalog.fetch("version")
+      return unless session["version"].is_a?(Array) && catalog(session["version"])
       return unless session["heartbeat"].is_a?(Integer) && (Time.now.to_i - session["heartbeat"]).between?(0, SESSION_TTL)
 
       session

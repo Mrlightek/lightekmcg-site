@@ -1,7 +1,7 @@
 bl_info = {
     "name": "Lightek Nevaeh Bridge",
     "author": "LightekMCG",
-    "version": (1, 0, 0),
+    "version": (1, 1, 0),
     "blender": (3, 6, 0),
     "location": "3D Viewport or Image Editor > Sidebar > Nevaeh",
     "description": "Run Lightek Shot Tools requests from local Nevaeh",
@@ -177,16 +177,38 @@ def invoke(item):
     key = item["operator"]
     entry = OPERATORS[key]
     operator = getattr(bpy.ops.lightek, key)
-    options = operator_options(operator, item["options"])
+    options = dict(item["options"])
+    prompt = options.pop("prompt", None) if key == "portrait_generate" else None
+    options = operator_options(operator, options)
+    if prompt is not None and (
+        not isinstance(prompt, str) or not prompt.strip() or len(prompt.encode("utf-8")) > 256
+        or "\0" in prompt or options.get("mode") not in {"TEXT", "PHOTO"}
+    ):
+        raise ValueError("Use a short artwork prompt with mode TEXT or PHOTO.")
     if not operator.poll():
         raise ValueError(f"{entry['label']} needs a different Blender selection, editor, or mode. Check its Lightek panel.")
     mode = "INVOKE_DEFAULT" if entry["invoke"] else "EXEC_DEFAULT"
-    result = operator(mode, **options)
+    if prompt is None:
+        result = operator(mode, **options)
+    else:
+        settings = bpy.context.scene.ltk_portrait
+        previous = settings.prompt
+        try:
+            settings.prompt = prompt.strip()
+            result = operator(mode, **options)
+        finally:
+            settings.prompt = previous
     if "RUNNING_MODAL" in result or "INTERFACE" in result:
         return "opened", f"{entry['label']} opened in Blender. Finish it in Blender and check the result there."
     if result == {"FINISHED"}:
         if key == "portrait_generate":
-            return "opened", "Blender accepted the portrait artwork request. Check progress in its Local Art Engine panel."
+            return "opened", "Blender started artwork generation. Check progress in Photo to Portrait Rig."
+        if key == "artwork_setup":
+            return "opened", "Blender started Artwork Engine setup. Check progress in Photo to Portrait Rig."
+        if key == "portrait_auto_trace":
+            return "opened", "Blender started Auto Trace. Check the saved guides on the Artwork Canvas when it finishes."
+        if key == "artwork_cancel":
+            return "opened", "Blender requested cancellation. Check the job status in Photo to Portrait Rig."
         return "completed", f"{entry['label']} finished in Blender."
     return "failed", f"{entry['label']} did not finish. Check Blender’s tool message."
 

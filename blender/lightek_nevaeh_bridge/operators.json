@@ -2,7 +2,7 @@
   "version": [
     3,
     3,
-    0
+    2
   ],
   "operators": {
     "add_dialogue": {
@@ -70,6 +70,24 @@
       "category": "voice",
       "invoke": false,
       "modal": false
+    },
+    "artwork_apple_tools": {
+      "label": "Install Apple Command Line Tools",
+      "category": "portrait_studio",
+      "invoke": false,
+      "modal": true
+    },
+    "artwork_cancel": {
+      "label": "Cancel Artwork Job",
+      "category": "portrait_studio",
+      "invoke": false,
+      "modal": false
+    },
+    "artwork_setup": {
+      "label": "Setup Artwork Engine",
+      "category": "portrait_studio",
+      "invoke": false,
+      "modal": true
     },
     "attach_show_bible": {
       "label": "Attach Editable Show Bible",
@@ -491,6 +509,12 @@
       "invoke": false,
       "modal": false
     },
+    "portrait_auto_trace": {
+      "label": "Auto Trace & Mark Mouth",
+      "category": "portrait_studio",
+      "invoke": false,
+      "modal": true
+    },
     "portrait_build": {
       "label": "Build Portrait Rig",
       "category": "portrait_studio",
@@ -504,7 +528,7 @@
       "modal": false
     },
     "portrait_generate": {
-      "label": "Generate Artwork Locally",
+      "label": "Generate Artwork",
       "category": "portrait_studio",
       "invoke": false,
       "modal": true

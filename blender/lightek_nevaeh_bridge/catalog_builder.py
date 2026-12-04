@@ -29,7 +29,9 @@ def collect(source):
                 "label": constants["bl_label"],
                 "category": file.stem if file.stem != "__init__" else "shot_tools",
                 "invoke": inherited_dialog or "invoke" in methods,
-                "modal": bool(methods & {"modal", "invoke"}) or inherited_dialog or key == "portrait_generate",
+                "modal": bool(methods & {"modal", "invoke"}) or inherited_dialog or key in {
+                    "portrait_generate", "portrait_auto_trace", "artwork_setup", "artwork_apple_tools"
+                },
             }
     return dict(sorted(operators.items()))
 

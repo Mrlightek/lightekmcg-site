@@ -69,7 +69,30 @@ class Presence extends HTMLElement{
  async follow(id,turn){const deadline=Date.now()+35*60*1000;while(this.isConnected&&this.turn===turn&&Date.now()<deadline){await new Promise(resolve=>setTimeout(resolve,document.hidden?5000:1500));if(!this.isConnected||this.turn!==turn||this.shadowRoot.querySelector('.bubble').hidden)return;try{const receipt=await this.request('/actions/'+id);if(['pending','queued','running','dispatched'].includes(receipt.status)){
  if(receipt.kind==='local_blender_operator'&&receipt.result?.text)this.shadowRoot.querySelector('.reply').textContent=receipt.result.text;
  continue;
- }const text=window.NevaehVoice?.receiptText(receipt)||receipt.error||('Task '+receipt.status+'.');const reply=this.shadowRoot.querySelector('.reply');reply.textContent=text;
+ }const rehearsal=receipt.downstream?.type==='rehearsal'?receipt.downstream.result:null;
+ let text=window.NevaehVoice?.receiptText(receipt)||receipt.error||('Task '+receipt.status+'.');
+ if(rehearsal){
+  const label='Rehearsal #'+rehearsal.rehearsal_id;
+  if(rehearsal.applied)text=label+' applied to the scene.';
+  else if(rehearsal.status==='ready')text=label+' is ready to review. To apply its blocking corrections, say “Apply rehearsal #'+rehearsal.rehearsal_id+'.”';
+  else if(rehearsal.status==='stale')text=label+' is out of date because the scene changed. Render a new rehearsal preview for the current scene.';
+  else if(rehearsal.status==='needs_attention')text=label+' needs review before its corrections can be applied.';
+  else text=label+' '+rehearsal.status+'.'+(rehearsal.error?' '+rehearsal.error:'');
+ }
+ const reply=this.shadowRoot.querySelector('.reply');reply.textContent=text;
+ if(rehearsal){
+  const source=rehearsal.links?.find(link=>link.label==='Watch rehearsal');
+  if(typeof source?.url==='string'&&source.url.startsWith('/rails/active_storage/blobs/')){
+   const video=document.createElement('video');
+   video.controls=true;
+   video.preload='metadata';
+   video.playsInline=true;
+   video.className='blender-preview';
+   video.src=source.url;
+   reply.after(video);
+   this.scrollToReply();
+  }
+ }
  if(receipt.kind==='local_blender_preview'&&receipt.status==='completed'){
   const url=receipt.result?.links?.[0]?.url;
   if(typeof url==='string'&&url.startsWith('/rails/active_storage/blobs/proxy/')){

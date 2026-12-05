@@ -26,7 +26,10 @@ class CommunityTestApp < Rails::Application
   config.secret_key_base = "test-" * 30
   config.hosts.clear
   config.active_storage.service = :test
-  config.active_storage.service_configurations = { test: { service: "Disk", root: File.join(config.root, "storage") } }
+  config.active_storage.service_configurations = {
+    test: { service: "Disk", root: File.join(config.root, "storage") },
+    local: { service: "Disk", root: File.join(config.root, "local_storage") }
+  }
   config.active_job.queue_adapter = :test
   config.logger = Logger.new(File::NULL)
 end

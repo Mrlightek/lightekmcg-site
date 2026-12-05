@@ -73,6 +73,15 @@ const html = '<meta name="csrf-token" content="test"><button id="open-character-
             assets.push({id: 13, name: 'Portrait revision', kind: 'image', status: 'ready', proxy_url: 'present'});
             result = {asset_id: 13};
             break;
+          case 'studio.workspace.artwork.create':
+            assert.deepEqual(payload.image_ids, [13]);
+            assert.equal(payload.mode, '2_5d');
+            assert.equal(payload.role, 'character');
+            assert.equal(payload.rig, true);
+            assets.push({id: 30, name: payload.name, kind: 'blend', status: 'ready', native_url: 'present',
+              metadata: {grease_pencil: true}});
+            result = {asset_id: 30};
+            break;
           case 'studio.workspace.cast.create': {
             const id = payload.revision_of_asset_id ? 22 : 21;
             if (id === 21) {
@@ -106,6 +115,13 @@ const html = '<meta name="csrf-token" content="test"><button id="open-character-
     await page.locator('#character-image-prompt').fill('Use a teal jacket.');
     await page.getByRole('button', {name: 'Revise selected image'}).click();
     await page.waitForFunction(() => document.querySelector('#character-portrait').value === '13');
+    await page.getByLabel('Artwork name').fill('Maya artwork');
+    await page.getByLabel('Dimension').selectOption('2_5d');
+    await page.getByLabel('Add a pose control for each drawing').check();
+    await page.getByRole('button', {name: 'Build Grease Pencil artwork'}).click();
+    const artwork = page.getByRole('link', {name: 'Download Grease Pencil project'});
+    await artwork.waitFor();
+    assert.equal(await artwork.getAttribute('href'), '/dashboard/studio-broadcasting/assets/30/native?site_id=4');
     await page.getByLabel('Character name').fill('Maya');
     await page.getByRole('button', {name: 'Build portrait rig'}).click();
     await page.getByRole('button', {name: 'Revise Cast'}).click();
@@ -120,7 +136,7 @@ const html = '<meta name="csrf-token" content="test"><button id="open-character-
     await page.getByRole('dialog', {name: 'Character design'}).waitFor();
     await page.getByText('Revision of Cast #21').waitFor();
     assert.deepEqual(errors, []);
-    console.log('Passed dashboard upload, source-image revision, rig build, Cast revision and native download flow.');
+    console.log('Passed dashboard upload, Grease Pencil build, portrait revision, Cast build and native downloads.');
   } finally {
     await browser.close();
   }

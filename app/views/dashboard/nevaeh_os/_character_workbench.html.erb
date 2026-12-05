@@ -1,7 +1,10 @@
 <dialog id="character-workbench" aria-labelledby="character-workbench-title">
   <header class="character-workbench-heading">
     <h2 id="character-workbench-title">Character design</h2>
-    <button type="button" class="btn" id="character-workbench-close">Close</button>
+    <div class="character-actions">
+      <a href="#studio-artwork">Grease Pencil artwork</a>
+      <button type="button" class="btn" id="character-workbench-close">Close</button>
+    </div>
   </header>
   <label for="character-site">Studio site</label>
   <select id="character-site">
@@ -54,8 +57,29 @@
       </form>
     </section>
   </div>
+  <section id="studio-artwork" aria-labelledby="studio-artwork-title">
+    <h3 id="studio-artwork-title">Grease Pencil artwork</h3>
+    <p>Trace the selected image into editable monochrome strokes. The color image stays in the Blender project as a reference. Add prepared images from front to back for separate parts or depth.</p>
+    <form id="character-artwork">
+      <label for="character-artwork-name">Artwork name</label>
+      <input id="character-artwork-name" maxlength="160" required>
+      <label for="character-artwork-role">Asset type</label>
+      <select id="character-artwork-role"><option value="character">Character</option><option value="background">Place</option><option value="prop">Prop</option></select>
+      <label for="character-artwork-mode">Dimension</label>
+      <select id="character-artwork-mode"><option value="2d">2D drawing</option><option value="2_5d">2.5D layered artwork</option></select>
+      <details>
+        <summary>Add up to three artwork layers</summary>
+        <% 1.upto(3) do |number| %>
+          <label for="character-artwork-layer-<%= number %>">Additional layer <%= number %></label>
+          <select id="character-artwork-layer-<%= number %>" data-artwork-layer></select>
+        <% end %>
+      </details>
+      <label><input id="character-artwork-rig" type="checkbox"> Add a pose control for each drawing</label>
+      <button type="submit" class="btn primary" id="character-artwork-submit">Build Grease Pencil artwork</button>
+    </form>
+  </section>
   <div id="character-rig-preview"></div>
-  <h3>Recent images and Cast versions</h3>
+  <h3>Recent images, artwork and Cast versions</h3>
   <div id="character-assets" class="character-assets"></div>
   <button type="button" class="btn" id="character-refresh">Refresh</button>
 </dialog>

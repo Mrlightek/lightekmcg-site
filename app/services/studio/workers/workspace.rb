@@ -2,7 +2,7 @@
 module Studio
   module Workers
     class Workspace
-      ACTIONS = %w[sequence_catalog sequence_prepare sequence_status sequence_retry sequence_quote character_scene_catalog character_template_use character_scene_prepare character_scene_status character_scene_retry character_scene_quote workflow_status workflow_plan workflow_save workflow_quote workflow_create look_status look_save material_save motion_save performance_analyze performance_analysis ai_setup_status ai_setup_install shots_save shots_list starter_scene_create starter_scene_status ai_status ai_generate ai_jobs social_accounts social_options project_create artifact_use music_save music_place cast_create cast_retry cast_register cast_place performance_save performance_remove performance_preview content_generate writing_profiles scene_save project_delete template_save template_use render_quote render_resume render_checkout operations_list artifact_reuse artifact_publish director_execute visual_save asset_import assets_list voice_generate voice_profiles voice_profile_remove timeline_save timeline_quote asset_place asset_use asset_publish asset_retry library_apply blender_template_use blender_camera_create blender_camera_save blender_demo_import blender_prepare blender_preset_use blender_object_save blender_preview blender_runtime_status blender_library_install blender_create blender_asset_save blender_authoring_edit blender_authoring_preview].freeze
+      ACTIONS = %w[sequence_catalog sequence_prepare sequence_status sequence_retry sequence_quote character_scene_catalog character_template_use character_scene_prepare character_scene_status character_scene_retry character_scene_quote workflow_status workflow_plan workflow_save workflow_quote workflow_create look_status look_save material_save motion_save performance_analyze performance_analysis ai_setup_status ai_setup_install shots_save shots_list starter_scene_create starter_scene_status ai_status ai_generate ai_jobs social_accounts social_options project_create artifact_use music_save music_place cast_create cast_retry artwork_create artwork_retry cast_register cast_place performance_save performance_remove performance_preview content_generate writing_profiles scene_save project_delete template_save template_use render_quote render_resume render_checkout operations_list artifact_reuse artifact_publish director_execute visual_save asset_import assets_list voice_generate voice_profiles voice_profile_remove timeline_save timeline_quote asset_place asset_use asset_publish asset_retry library_apply blender_template_use blender_camera_create blender_camera_save blender_demo_import blender_prepare blender_preset_use blender_object_save blender_preview blender_runtime_status blender_library_install blender_create blender_asset_save blender_authoring_edit blender_authoring_preview].freeze
       def self.perform(action, payload = {}) = new(action, payload).perform
       def initialize(action, payload)
         @action = action.to_s
@@ -116,6 +116,8 @@ module Studio
       def music_save = Studio::Music::Composition.save(access:@access,payload:@payload)
 
       def cast_retry = Studio::Performance::Cast.retry(access:@access,payload:@payload)
+      def artwork_create = Studio::NativeBlender::Artwork.create(access: @access, payload: @payload)
+      def artwork_retry = Studio::NativeBlender::Artwork.retry(access: @access, payload: @payload)
       def cast_create = Studio::Performance::Cast.create(access:@access,payload:@payload)
       def cast_register = Studio::Performance::Cast.register(access:@access,payload:@payload)
       def cast_place = Studio::Performance::Cast.place(access:@access,payload:@payload)
@@ -553,7 +555,8 @@ module Studio
 
       def asset_list_metadata(asset, design:)
         if design
-          metadata = asset.metadata.slice("performer_build", "photo_character", "performer_phase", "revision_of_asset_id", "portrait_asset_id", "ai_phase")
+          metadata = asset.metadata.slice("performer_build", "photo_character", "performer_phase", "revision_of_asset_id", "portrait_asset_id", "ai_phase", "artwork_phase")
+          metadata["grease_pencil"] = asset.metadata.key?("grease_pencil_build")
           metadata["reference_asset_id"] = asset.metadata.dig("ai_input_source", "asset_id") if asset.kind == "image"
           metadata.merge("registered_cast" => asset.metadata["character_profile"].present?,
             "can_revise" => asset.owner_id == @access.user.id && asset.status == "ready" &&

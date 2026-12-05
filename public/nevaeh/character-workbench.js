@@ -6,6 +6,8 @@
   const siteField = $('character-site');
   const portrait = $('character-portrait');
   const status = $('character-workbench-status');
+  const artworkForm = $('character-artwork');
+  const artworkLayers = [...artworkForm.querySelectorAll('[data-artwork-layer]')];
   const prefix = '/dashboard/studio-broadcasting';
   const csrf = document.querySelector('meta[name="csrf-token"]')?.content;
   const pending = new Set(['uploaded', 'processing']);
@@ -46,10 +48,11 @@
   function updateButtons() {
     const disabled = busy || !siteField.value;
     siteField.disabled = busy;
-    for (const form of [ $('character-upload'), $('character-image-form'), $('character-build') ]) {
+    for (const form of [ $('character-upload'), $('character-image-form'), $('character-build'), artworkForm ]) {
       for (const button of form.querySelectorAll('button')) button.disabled = disabled;
     }
     $('character-revise-image').disabled = disabled || !portrait.value;
+    $('character-artwork-submit').disabled = disabled || !portrait.value;
     $('character-build-submit').disabled = disabled || (
       (!$('character-parent').value || $('character-replace').checked) && !portrait.value
     );
@@ -108,14 +111,20 @@
       followImage = null;
     }
     portrait.value = choices.some(asset => String(asset.id) === selected) ? selected : '';
+    for (const layer of artworkLayers) {
+      const current = layer.value;
+      layer.replaceChildren(new Option('Choose a saved image', ''));
+      for (const asset of choices) layer.add(new Option(asset.name + ' · #' + asset.id, asset.id));
+      layer.value = choices.some(asset => String(asset.id) === current) ? current : '';
+    }
     renderReference();
     const list = $('character-assets');
     list.replaceChildren();
     for (const asset of assets.slice(0, 30)) {
       const row = document.createElement('article');
       const metadata = asset.metadata || {};
-      const kind = metadata.registered_cast ? 'Cast' : asset.kind === 'blend' ? 'Rig' : 'Image';
-      const phase = metadata.performer_phase || metadata.ai_phase || asset.status;
+      const kind = metadata.grease_pencil ? 'Grease Pencil' : metadata.registered_cast ? 'Cast' : asset.kind === 'blend' ? 'Rig' : 'Image';
+      const phase = metadata.artwork_phase || metadata.performer_phase || metadata.ai_phase || asset.status;
       row.append(text(asset.name, 'strong'), text(kind + ' #' + asset.id + ' · ' + phase.replaceAll('_', ' '), 'small'));
       if (metadata.reference_asset_id) row.append(text('Revision of image #' + metadata.reference_asset_id, 'small'));
       if (metadata.revision_of_asset_id) row.append(text('Revision of Cast #' + metadata.revision_of_asset_id, 'small'));
@@ -158,6 +167,22 @@
         link.href = assetUrl(asset, 'native');
         link.download = 'cast-' + asset.id + '.blend';
         row.append(link);
+      }
+      if (metadata.grease_pencil && asset.native_url && asset.status === 'ready') {
+        const link = text('Download Grease Pencil project', 'a');
+        link.href = assetUrl(asset, 'native');
+        link.download = 'artwork-' + asset.id + '.blend';
+        row.append(link);
+      }
+      if (metadata.grease_pencil && asset.status === 'failed') {
+        const retry = text('Retry artwork build', 'button');
+        retry.type = 'button';
+        retry.className = 'btn';
+        retry.onclick = () => run(async () => {
+          await call('artwork.retry', {asset_id: asset.id});
+          status.textContent = 'Artwork #' + asset.id + ' queued for retry.';
+        });
+        row.append(retry);
       }
       if (metadata.can_revise) {
         const button = text('Revise Cast', 'button');
@@ -243,6 +268,7 @@
     $('character-rig-preview').replaceChildren();
     status.textContent = '';
     assets = [];
+    artworkForm.reset();
     clearRevision();
     render();
     refresh();
@@ -289,6 +315,23 @@
       const result = await call('ai.generate', payload);
       followImage = String(result.asset_id);
       status.textContent = (revise ? 'Image revision' : 'Portrait') + ' #' + result.asset_id + ' queued.';
+    });
+  };
+
+  artworkForm.onsubmit = event => {
+    event.preventDefault();
+    run(async () => {
+      const layers = [portrait.value, ...artworkLayers.map(field => field.value).filter(Boolean)].map(Number);
+      if (!layers[0] || new Set(layers).size !== layers.length) throw Error('Choose different images for each artwork layer.');
+      const result = await call('artwork.create', {
+        name: $('character-artwork-name').value.trim(),
+        role: $('character-artwork-role').value,
+        mode: $('character-artwork-mode').value,
+        rig: $('character-artwork-rig').checked,
+        image_ids: layers,
+        request_key: requestKey()
+      });
+      status.textContent = 'Artwork #' + result.asset_id + ' queued. Download it below when it is ready.';
     });
   };
 

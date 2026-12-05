@@ -20,7 +20,6 @@ module NevaehOs
       974015ba16afc9f402c8669d3a2148fb9183ae7dfa072d3447c8263fbd0ef305
     ].freeze
     MAX_ADDON_BYTES = 5 * 1024 * 1024
-    MAC_BLENDER_BIN = "/Applications/Blender.app/Contents/MacOS/Blender"
     DEFAULT_SCENE = "the Studio Camera Demo"
     MAX_SOURCE_BYTES = 512 * 1024 * 1024
     MAX_PREVIEW_BYTES = 20 * 1024 * 1024
@@ -63,7 +62,7 @@ module NevaehOs
         end
         addon = stage_addon!(work)
 
-        blender = ENV["BLENDER_BIN"].presence || (File.executable?(MAC_BLENDER_BIN) ? MAC_BLENDER_BIN : "blender")
+        blender = Studio::NativeBlender::Runtime.executable
         script = Rails.root.join("blender/desktop_addon_preview.py")
         Studio::MediaProcess.run!([
           "/usr/bin/env", "-i", "PATH=#{ENV.fetch('PATH', '/usr/bin:/bin')}", "HOME=#{work}",

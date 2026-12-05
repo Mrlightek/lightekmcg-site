@@ -6,6 +6,22 @@ module Studio
       def self.image(role=:asset)
         ENV[{render:"STUDIO_RENDER_WORKER_IMAGE",media:"STUDIO_MEDIA_WORKER_IMAGE"}.fetch(role,"STUDIO_ASSET_WORKER_IMAGE")].presence || ENV["STUDIO_ASSET_WORKER_IMAGE"].presence || DEFAULT_IMAGE
       end
+      def self.executable
+        configured = ENV["BLENDER_BIN"].presence
+        return configured if configured
+
+        if !Rails.env.production? && macos?
+          ["/Applications", File.join(Dir.home, "Applications")].each do |directory|
+            binary = File.join(directory, "Blender.app", "Contents", "MacOS", "Blender")
+            return binary if File.file?(binary) && File.executable?(binary)
+          end
+        end
+        "blender"
+      end
+
+      def self.macos? = RUBY_PLATFORM.include?("darwin")
+      private_class_method :macos?
+
       def self.status
         # Blender appends release labels such as "LTS" to its display version.
         # Keep those labels in the health message and expose a numeric version for comparison.
@@ -20,7 +36,7 @@ module Studio
           raise "Blender startup was not confirmed" unless version
           {ready:true,message:"Blender #{release} ready",version:version,image:image}
         else
-          release=Studio::MediaProcess.run!([ENV.fetch("BLENDER_BIN","blender"),"--version"],timeout:8).lines.first.to_s.strip
+          release=Studio::MediaProcess.run!([executable,"--version"],timeout:8).lines.first.to_s.strip
           version=numeric_version(release)
           raise "Blender startup was not confirmed" unless version
           {ready:true,message:release,version:version}

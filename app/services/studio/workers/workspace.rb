@@ -530,14 +530,41 @@ module Studio
         scope=scope.where("id < ?",Integer(@payload["before"])) if @payload["before"].present?
         scope=scope.where(site_id:@access.site_id) if @payload["scope_site"]
         scope=scope.where(kind:%w[blend audio video]) if @payload["surface"]=="performance"
+        design = @payload["surface"] == "character_design"
+        if design
+          scope = scope.where(site_id: @access.site_id, kind: %w[image blend])
+            .includes(:file_attachment, :native_attachment, :bundle_attachment, :proxy_attachment, :thumbnail_attachment, :character_photo_attachment)
+        end
         records=scope.limit(101).to_a
         more=records.length>100
         records=records.first(100)
-        { creation_recipes: Studio::NativeBlender::Create.items, media_presets: Studio::NativeBlender::MediaPresets.items, builtins: Studio::Library::Catalog.items, camera_presets: Studio::NativeBlender::CameraSettings.presets, blender_demos: Studio::NativeBlender::DemoCatalog.items, next_before: more ? records.last.id : nil, assets: records.map { |asset|
-          { id:asset.id,name:asset.name,kind:asset.kind,status:asset.status,error:asset.error_message,metadata:%w[performance visual].include?(@payload["surface"]) ? Studio::Performance::Cast.inventory(asset) : asset.metadata,
+        catalogs = if design
+          {}
+        else
+          {creation_recipes: Studio::NativeBlender::Create.items, media_presets: Studio::NativeBlender::MediaPresets.items,
+            builtins: Studio::Library::Catalog.items, camera_presets: Studio::NativeBlender::CameraSettings.presets,
+            blender_demos: Studio::NativeBlender::DemoCatalog.items}
+        end
+        catalogs.merge(next_before: (records.last.id if more), assets: records.map { |asset|
+          { id:asset.id,name:asset.name,kind:asset.kind,status:asset.status,error:asset.error_message,metadata: asset_list_metadata(asset, design: design),
             url:asset.file.attached? ? "/api/lightek/pwa/assets/#{asset.id}/original" : nil,bundle_url:asset.bundle.attached? ? "/api/lightek/pwa/assets/#{asset.id}/bundle" : nil,native_url:asset.native.attached? ? "/api/lightek/pwa/assets/#{asset.id}/native" : nil,proxy_url:asset.proxy.attached? ? "/api/lightek/pwa/assets/#{asset.id}/proxy" : nil,
-            thumbnail_url:asset.thumbnail.attached? ? "/api/lightek/pwa/assets/#{asset.id}/thumbnail" : nil } } }
+            thumbnail_url:asset.thumbnail.attached? ? "/api/lightek/pwa/assets/#{asset.id}/thumbnail" : nil } })
       end
+
+      def asset_list_metadata(asset, design:)
+        if design
+          metadata = asset.metadata.slice("performer_build", "photo_character", "performer_phase", "revision_of_asset_id", "portrait_asset_id", "ai_phase")
+          metadata["reference_asset_id"] = asset.metadata.dig("ai_input_source", "asset_id") if asset.kind == "image"
+          metadata.merge("registered_cast" => asset.metadata["character_profile"].present?,
+            "can_revise" => asset.owner_id == @access.user.id && asset.status == "ready" &&
+              asset.metadata["performer_build"].present? && asset.metadata["character_profile"].present? && asset.character_photo.attached?)
+        elsif %w[performance visual].include?(@payload["surface"])
+          Studio::Performance::Cast.inventory(asset)
+        else
+          asset.metadata
+        end
+      end
+      private :asset_list_metadata
 
       def blender_template_use
         Studio::NativeBlender::NativeTemplate.call(access:@access,payload:@payload)

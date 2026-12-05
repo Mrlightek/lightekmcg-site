@@ -72,6 +72,32 @@ class StudioAiTest < StudioProductionTest
   def generate(**extra)
     action("ai_generate",scene_id:@scene.id,prompt:"An expressive original character in a recording studio",negative:"blur",recipe:"image",seed:42,model:"local.safetensors",request_key:"ai-generate-request-123",**extra)
   end
+  def test_portrait_revision_keeps_the_reference_and_respects_economy_limits
+    path = Rails.root.join("config/studio_ai/workflows/image_revision.json")
+    FileUtils.cp(File.join(ROOT, "config/studio_ai/workflows/image_revision.json"), path)
+    @extra_recipes << JSON.parse(File.read(path))
+    original = generate(request_key: "original-portrait-123")
+    @completed = true
+    StudioAiGenerationJob.perform_now(original.fetch(:asset_id))
+    source = StudioAsset.find(original.fetch(:asset_id))
+    assert_equal "ready", source.status
+    reference = source.proxy.blob.id
+    result = generate(recipe: "image_revision", input_asset_id: source.id, request_key: "portrait-revision-123",
+      prompt: "Same composition with a burgundy wardrobe", quality_profile: "economy")
+    revision = StudioAsset.find(result.fetch(:asset_id))
+    assert_equal reference, revision.ai_input.blob.id
+    StudioAiGenerationJob.perform_now(revision.id)
+    graph = @submitted.last.fetch("prompt")
+    assert_match(/\Alightek\//, graph.dig("10", "inputs", "image"))
+    assert_equal [512, 512], graph.dig("11", "inputs").values_at("width", "height")
+    assert_equal ["12", 0], graph.dig("3", "inputs", "latent_image")
+    assert_equal "ready", revision.reload.status
+    assert_equal reference, source.reload.proxy.blob.id
+    assert_equal "economy", Studio::Compute::Guardrails.genesis_profile!("image_revision", {type: "cpu"})
+  ensure
+    FileUtils.rm_f(path) if path
+  end
+
   def test_ai_bounded_steps_and_scoped_worker_telemetry
     status=action("ai_status",scene_id:@scene.id)
     assert_equal({type:"cuda",vram_total:24.gigabytes,vram_free:18.gigabytes},status[:device])
@@ -146,6 +172,9 @@ class StudioAiTest < StudioProductionTest
         Rails.stub(:root, Pathname(ROOT)) { StudioBlenderPreviewJob.perform_now(operation.id) }
         assert_equal "completed", operation.reload.status
         assert operation.artifacts.find_by!(kind: "video").file.attached?
+        # The standalone app has attachments but no mounted Active Storage routes.
+        helpers = Rails.application.routes.url_helpers
+        helpers.define_singleton_method(:rails_blob_path) { |attachment, **_| "/rails/active_storage/blobs/#{attachment.blob.id}" }
         draft = action("operations_list", project_id: @project.id).fetch(:operations).find { |entry| entry[:id] == operation.id }
         assert draft[:procedural_preview]
         assert draft[:draft_preview]

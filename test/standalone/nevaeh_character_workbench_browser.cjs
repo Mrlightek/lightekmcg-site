@@ -1,0 +1,116 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const {chromium} = require('playwright');
+
+const root = path.resolve(__dirname, '../..');
+const partial = fs.readFileSync(path.join(root, 'app/views/dashboard/nevaeh_os/_character_workbench.html.erb'), 'utf8')
+  .replace(/<% Studio::Broadcasting[\s\S]*?<% end %>/, '<option value="4">Lightek Studio</option>');
+const html = '<meta name="csrf-token" content="test"><button id="open-character-workbench">Character design</button>' +
+  partial + '<script src="/nevaeh/character-workbench.js" defer></script>';
+
+(async () => {
+  const browser = await chromium.launch({headless: true, executablePath: process.env.CHROMIUM_PATH,
+    args: ['--no-sandbox']});
+  try {
+    const page = await browser.newPage({viewport: {width: 390, height: 844}});
+    const errors = [];
+    const calls = [];
+    const assets = [];
+    page.on('pageerror', error => errors.push(error.message));
+
+    await page.route('https://studio.test/**', async route => {
+      const req = route.request();
+      const url = new URL(req.url());
+      if (url.pathname === '/nevaeh/character-workbench.js') {
+        return route.fulfill({contentType: 'application/javascript', body: fs.readFileSync(path.join(root, 'public', url.pathname))});
+      }
+      if (url.pathname.includes('/assets/')) return route.fulfill({contentType: 'image/png', body: ''});
+      if (url.pathname === '/dashboard/studio-broadcasting/uploads') {
+        assert.equal(url.searchParams.get('site_id'), '4');
+        assert.equal(req.headers()['x-csrf-token'], 'test');
+        assert.match(req.postData(), /studio_asset/);
+        return route.fulfill({json: {signed_id: 'portrait-blob', content_type: 'image/png'}});
+      }
+      if (url.pathname === '/dashboard/studio-broadcasting/execute') {
+        assert.equal(url.searchParams.get('site_id'), '4');
+        assert.equal(req.headers()['x-csrf-token'], 'test');
+        const {capability, payload} = req.postDataJSON();
+        calls.push({capability, payload});
+        let result;
+        switch (capability) {
+          case 'studio.workspace.assets.list':
+            assert.equal(payload.surface, 'character_design');
+            result = {assets: [...assets].reverse()};
+            break;
+          case 'studio.workspace.asset.import':
+            assert.equal(payload.signed_id, 'portrait-blob');
+            assets.push({id: 12, name: payload.name, kind: 'image', status: 'ready', proxy_url: 'present'});
+            result = {asset_id: 12};
+            break;
+          case 'studio.workspace.project.create':
+            result = {scene_id: 90};
+            break;
+          case 'studio.workspace.ai.status':
+            result = {genesis_workers: [{id: 'local', image: true}], recipes: [{id: 'image_revision', ready: true}]};
+            break;
+          case 'studio.workspace.ai.generate':
+            assert.equal(payload.recipe, 'image_revision');
+            assert.equal(payload.input_asset_id, 12);
+            assert.equal(payload.scene_id, 90);
+            assert.equal(payload.prompt, 'Use a teal jacket.');
+            assets.push({id: 13, name: 'Portrait revision', kind: 'image', status: 'ready', proxy_url: 'present'});
+            result = {asset_id: 13};
+            break;
+          case 'studio.workspace.cast.create': {
+            const id = payload.revision_of_asset_id ? 22 : 21;
+            if (id === 21) {
+              assert.equal(payload.portrait_asset_id, 13);
+              assert.equal(payload.style, 'illustrated');
+            } else {
+              assert.equal(payload.revision_of_asset_id, 21);
+              assert.equal(payload.wardrobe, '#794351');
+              assert.equal(payload.portrait_asset_id, undefined);
+            }
+            assets.push({id, name: payload.name, kind: 'blend', status: 'ready', native_url: 'present',
+              metadata: {can_revise: true, registered_cast: true, revision_of_asset_id: payload.revision_of_asset_id,
+                performer_build: payload}});
+            result = {asset_id: id};
+            break;
+          }
+          default:
+            throw Error('Unexpected capability ' + capability);
+        }
+        return route.fulfill({json: {status: 'completed', result}});
+      }
+      return route.fulfill({contentType: 'text/html', body: html});
+    });
+
+    await page.goto('https://studio.test/dashboard/nevaeh');
+    await page.getByRole('button', {name: 'Character design'}).click();
+    await page.getByRole('dialog', {name: 'Character design'}).waitFor();
+    await page.locator('#character-file').setInputFiles({name: 'Portrait.png', mimeType: 'image/png', buffer: Buffer.from('test')});
+    await page.getByRole('button', {name: 'Upload image'}).click();
+    await page.waitForFunction(() => document.querySelector('#character-portrait').value === '12');
+    await page.locator('#character-image-prompt').fill('Use a teal jacket.');
+    await page.getByRole('button', {name: 'Revise selected image'}).click();
+    await page.waitForFunction(() => document.querySelector('#character-portrait').value === '13');
+    await page.getByLabel('Character name').fill('Maya');
+    await page.getByRole('button', {name: 'Build portrait rig'}).click();
+    await page.getByRole('button', {name: 'Revise Cast'}).click();
+    await page.locator('#character-wardrobe').fill('#794351');
+    await page.getByRole('button', {name: 'Save new Cast revision'}).click();
+    await page.getByText('Revision of Cast #21').waitFor();
+    assert.equal(await page.getByRole('link', {name: 'Download Blender rig'}).count(), 2);
+    assert.equal(await page.getByRole('link', {name: 'Download Blender rig'}).first().getAttribute('href'),
+      '/dashboard/studio-broadcasting/assets/22/native?site_id=4');
+    assert.equal(calls.filter(item => item.capability === 'studio.workspace.cast.create').length, 2);
+    assert.deepEqual(errors, []);
+    console.log('Passed dashboard upload, source-image revision, rig build, Cast revision and native download flow.');
+  } finally {
+    await browser.close();
+  }
+})().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});

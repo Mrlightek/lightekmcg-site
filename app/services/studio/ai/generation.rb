@@ -60,10 +60,10 @@ module Studio
             if intent["genesis_worker_id"] && VIDEO_RECIPES.include?(recipe_id) && status.dig(:device,:type)!="cuda"
               raise ArgumentError, "Choose a video-capable generation worker"
             end
-            if intent["genesis_worker_id"] && recipe_id=="image" && !%w[cpu cuda].include?(status.dig(:device,:type))
+            if intent["genesis_worker_id"] && Studio::Compute::Guardrails::IMAGE_RECIPES.include?(recipe_id) && !%w[cpu cuda].include?(status.dig(:device,:type))
               raise ArgumentError, "Choose an image-capable generation worker"
             end
-            if recipe_id=="image" && intent["genesis_worker_id"]
+            if Studio::Compute::Guardrails::IMAGE_RECIPES.include?(recipe_id) && intent["genesis_worker_id"]
               checkpoints=status[:models].grep(Runtime::SD15_CHECKPOINT)
               model=checkpoints.first if model.empty?
               raise ArgumentError,"Choose an installed Stable Diffusion 1.5 checkpoint" unless checkpoints.include?(model) && model

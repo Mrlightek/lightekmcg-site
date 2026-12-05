@@ -5,9 +5,17 @@ const previews=new Map();
 function reconcile(){
   for(const [root,state] of previews)if(!root.isConnected){state.renderer.setAnimationLoop(null);state.controls.dispose();state.renderer.dispose();state.scene.traverse(object=>{object.geometry?.dispose();if(object.material){for(const m of Array.isArray(object.material)?object.material:[object.material])m.dispose();}});previews.delete(root);}
   document.querySelectorAll('[data-asset-preview]').forEach(root=>{
-    if(previews.has(root))return;
+    if(previews.has(root)||root.dataset.previewUnavailable)return;
     const scene=new THREE.Scene();scene.background=new THREE.Color('#08080b');const camera=new THREE.PerspectiveCamera(45,Math.max(1,root.clientWidth)/320,.01,10000);
-    const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setSize(root.clientWidth||400,320);renderer.setPixelRatio(Math.min(devicePixelRatio,2));root.append(renderer.domElement);
+    let renderer;
+    try { renderer=new THREE.WebGLRenderer({antialias:true}); }
+    catch {
+      root.dataset.previewUnavailable="true";
+      const message=root.querySelector('[role=status]');
+      if(message)message.textContent='Browser 3D preview is unavailable. You can still download the rig.';
+      return;
+    }
+    renderer.setSize(root.clientWidth||400,320);renderer.setPixelRatio(Math.min(devicePixelRatio,2));root.append(renderer.domElement);
     const controls=new OrbitControls(camera,renderer.domElement);scene.add(new THREE.HemisphereLight(0xffffff,0x444444,3));const light=new THREE.DirectionalLight(0xffffff,3);light.position.set(3,5,4);scene.add(light);
     const state={scene,camera,renderer,controls,mixer:null,clock:new THREE.Clock()};previews.set(root,state);
     new GLTFLoader().setWithCredentials(true).load(root.dataset.assetPreview,gltf=>{
@@ -18,5 +26,7 @@ function reconcile(){
     renderer.setAnimationLoop(()=>{state.mixer?.update(state.clock.getDelta());controls.update();renderer.render(scene,camera);});
   });
 }
-new MutationObserver(reconcile).observe(document.getElementById('app'),{childList:true,subtree:true});
+for(const root of [document.getElementById('app'),document.getElementById('character-workbench')]){
+  if(root)new MutationObserver(reconcile).observe(root,{childList:true,subtree:true});
+}
 reconcile();

@@ -36,7 +36,8 @@ const html = '<meta name="csrf-token" content="test"><button id="open-character-
       if (url.pathname === '/nevaeh/character-workbench.js') {
         return route.fulfill({contentType: 'application/javascript', body: fs.readFileSync(path.join(root, 'public', url.pathname))});
       }
-      if (url.pathname.includes('/assets/')) return route.fulfill({contentType: 'image/png', body: ''});
+      if (url.pathname.includes('/assets/')) return route.fulfill({contentType: 'image/svg+xml',
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="180"><rect width="160" height="180" fill="sienna"/></svg>'});
       if (url.pathname === '/dashboard/studio-broadcasting/uploads') {
         assert.equal(url.searchParams.get('site_id'), '4');
         assert.equal(req.headers()['x-csrf-token'], 'test');
@@ -78,7 +79,16 @@ const html = '<meta name="csrf-token" content="test"><button id="open-character-
             assert.equal(payload.mode, '2_5d');
             assert.equal(payload.role, 'character');
             assert.equal(payload.rig, true);
-            assert.ok(['photo', 'trace'].includes(payload.look));
+            assert.ok(['photo', 'trace', 'portrait'].includes(payload.look));
+            if (payload.look === 'portrait') {
+              assert.equal(payload.mouth_marks.length, 4);
+              assert.ok(payload.mouth_marks[0][0] < payload.mouth_marks[1][0]);
+              assert.ok(payload.mouth_marks[2][1] < payload.mouth_marks[3][1]);
+              assets.push({id: 32, name: payload.name, kind: 'blend', status: 'ready', native_url: 'present',
+                metadata: {portrait_performance: true}});
+              result = {asset_id: 32};
+              break;
+            }
             const photo = payload.look === 'photo';
             assets.push({id: photo ? 31 : 30, name: payload.name, kind: 'blend', status: 'ready', native_url: 'present',
               metadata: {grease_pencil: !photo, photo_artwork: photo}});
@@ -129,6 +139,17 @@ const html = '<meta name="csrf-token" content="test"><button id="open-character-
     const artwork = page.getByRole('link', {name: 'Download Grease Pencil project'});
     await artwork.waitFor();
     assert.equal(await artwork.getAttribute('href'), '/dashboard/studio-broadcasting/assets/30/native?site_id=4');
+    await page.getByLabel('Appearance').selectOption('portrait');
+    const buildPerformance = page.getByRole('button', {name: 'Build portrait performance rig'});
+    assert.equal(await buildPerformance.isDisabled(), true);
+    const markImage = page.getByRole('img', {name: /place lip marks/});
+    for (const [x, y] of [[65, 107], [95, 107], [80, 104], [80, 111]]) {
+      await markImage.click({position: {x, y}});
+    }
+    await buildPerformance.click();
+    const performance = page.getByRole('link', {name: 'Download portrait performance rig'});
+    await performance.waitFor();
+    assert.equal(await performance.getAttribute('href'), '/dashboard/studio-broadcasting/assets/32/native?site_id=4');
     await page.getByLabel('Character name').fill('Maya');
     await page.getByRole('button', {name: 'Build template Cast rig'}).click();
     await page.getByRole('button', {name: 'Revise Cast'}).click();

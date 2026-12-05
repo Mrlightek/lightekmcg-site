@@ -16,7 +16,7 @@ module Studio
         key = payload.fetch("request_key", "").to_s
         raise ArgumentError, "Name the artwork (up to 160 characters)" unless name.length.between?(1, 160)
         raise ArgumentError, "Choose 2D or 2.5D and an artwork role" unless MODES.include?(mode) && ROLES.include?(role)
-        raise ArgumentError, "Choose photo layers or Grease Pencil strokes" unless %w[photo trace].include?(look)
+        raise ArgumentError, "Choose photo layers, Grease Pencil strokes or a performance rig" unless %w[photo trace portrait].include?(look)
         raise ArgumentError, "Choose whether to include pose controls" unless [true, false].include?(rig)
         unless ids.is_a?(Array) && ids.length.between?(1, 4) && ids.uniq.length == ids.length &&
                ids.all? { |id| id.is_a?(Integer) && id.positive? }
@@ -24,12 +24,27 @@ module Studio
         end
         raise ArgumentError, "An artwork request key is required" unless key.match?(/\A[a-zA-Z0-9_-]{8,100}\z/)
 
+        marks = nil
+        if look == "portrait"
+          unless NevaehOs::LocalBlenderPreview.available_to?(access.user)
+            raise LightekPwa::Policy::Denied, "Portrait performance builds are available to the local development administrator"
+          end
+          raise ArgumentError, "Choose a single portrait for the performance rig" unless ids.one? && role == "character"
+          marks = payload["mouth_marks"]
+          unless marks.is_a?(Array) && marks.length == 4 && marks.all? { |point|
+            point.is_a?(Array) && point.length == 2 && point.all? { |value| value.is_a?(Numeric) && value.finite? && value > 0 && value < 1 }
+          }
+            raise ArgumentError, "Mark both lip corners and the upper and lower inner lip"
+          end
+        end
+
         sources = StudioAsset.for_actor(access).where(owner: access.user, site_id: access.site_id,
           kind: "image", status: "ready").find(ids)
         blobs = sources.map { |source| Studio::Performance::Cast.library_photo(access, source.id) }
         layers = sources.zip(blobs).map { |source, blob| {"source_id" => source.id, "blob_id" => blob.id, "name" => source.name} }
         settings = {"name" => name, "mode" => mode, "role" => role, "rig" => rig, "layers" => layers}
-        settings["look"] = look if look == "photo"
+        settings["look"] = look unless look == "trace"
+        settings["mouth_marks"] = marks if marks
         asset = access.user.with_lock do
           stored = StudioAsset.find_by(owner: access.user, request_key: key)
           if stored

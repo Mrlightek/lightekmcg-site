@@ -258,6 +258,50 @@ class StudioPerformanceTest < StudioAuthoringTest
     end
   end
 
+  def test_dashboard_build_uses_the_installed_portrait_rig_and_animates_the_mouth
+    skip "Use Blender 3.6 and set LIGHTEK_BLENDER_ADDON_DIR to the verified release" unless ENV["LIGHTEK_TEST_PORTRAIT_ADDON"] == "1"
+    require File.join(ROOT, "app/services/nevaeh_os/local_blender_preview")
+
+    png = Studio::MediaProcess.run!(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=orange:s=128x128",
+      "-frames:v", "1", "-threads", "1", "-f", "image2pipe", "-vcodec", "png", "-"])
+    image = StudioAsset.new(owner: @alice, site: @site, name: "Test portrait", kind: "image",
+      status: "ready", request_key: SecureRandom.uuid)
+    image.file.attach(io: StringIO.new(png.b), filename: "portrait.png", content_type: "image/png", identify: false)
+    image.save!
+    payload = {name: "Portrait performance", mode: "2_5d", look: "portrait", rig: true, role: "character",
+      image_ids: [image.id], mouth_marks: [[0.41, 0.61], [0.6, 0.61], [0.5, 0.598], [0.5, 0.624]],
+      request_key: SecureRandom.uuid}
+    @alice.update!(role: "super_admin")
+    assert_raises(ArgumentError) { action("artwork_create", **payload.merge(mouth_marks: [[0.1, 0.1]])) }
+    asset = StudioAsset.find(action("artwork_create", **payload).fetch(:asset_id))
+    Rails.stub(:root, Pathname.new(ROOT)) { StudioGreasePencilArtworkJob.perform_now(asset.id) }
+    assert_equal "ready", asset.reload.status
+    metadata = action("assets_list", surface: "character_design", asset_ids: [asset.id]).fetch(:assets).first.fetch(:metadata)
+    assert metadata["portrait_performance"]
+    refute metadata["grease_pencil"]
+
+    asset.native.blob.open do |file|
+      script = <<~PYTHON
+        import bpy
+        scene = bpy.context.scene
+        rig = next(obj for obj in scene.objects if obj.get("lightek_portrait_rig"))
+        mouth = next(obj for obj in rig.children if "Jaw Open" in obj)
+        surface = next(obj for obj in rig.children if obj.type == "MESH")
+        assert any(image.packed_file for image in bpy.data.images)
+        scene.frame_set(1)
+        first = surface.data.shape_keys.key_blocks["Jaw Open"].value
+        scene.frame_set(12)
+        assert first == 0 and surface.data.shape_keys.key_blocks["Jaw Open"].value > 0.6
+        assert abs(rig.pose.bones["head"].rotation_euler.y) > 0.04
+        assert all("FaceMouth" not in obj.name for obj in scene.objects)
+        print("PORTRAIT_PERFORMANCE_VERIFIED")
+      PYTHON
+      output = Studio::MediaProcess.run!([Studio::NativeBlender::Runtime.executable, "--background", file.path,
+        "--disable-autoexec", "--threads", "1", "--python-exit-code", "1", "--python-expr", script], timeout: 20)
+      assert_includes output, "PORTRAIT_PERFORMANCE_VERIFIED"
+    end
+  end
+
   def test_photo_artwork_preserves_the_whole_photo_and_alpha_without_template_geometry
     skip "Set LIGHTEK_TEST_BLENDER=1" unless ENV["LIGHTEK_TEST_BLENDER"] == "1"
 

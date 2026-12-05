@@ -178,6 +178,6 @@ module NevaehOs
       Digest::SHA256.hexdigest([path.to_s, info.size, info.mtime.to_r, info.ino].join("\0"))
     end
 
-    private_class_method :addon_path, :stage_addon!, :stage_installed_addon!, :source_path, :configured_file, :revision
+    private_class_method :addon_path, :stage_installed_addon!, :source_path, :configured_file, :revision
   end
 end

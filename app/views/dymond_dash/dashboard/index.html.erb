@@ -1,9 +1,16 @@
 <section class="dd-home-start" aria-labelledby="dd-start-title">
   <header data-tour-step="dashboard" data-tour-title="Start with a task" data-tour-body="Choose what you need to do. The shortcuts here reflect what your account can access."><span class="dd-eyebrow">Your workspace</span><h1 id="dd-start-title">What would you like to do?</h1><p>Choose a task, or open one of your websites below.</p></header>
+  <% studio_access = current_user.role.in?(%w[admin super_admin]) || current_user.can_access_feature?("studio") %>
+  <% if studio_access %>
+    <nav aria-label="Nevaeh Studio tools">
+      <%= link_to "Character design & uploads", main_app.dashboard_nevaeh_os_path(character_design: 1), class: "dd-button" %>
+      <%= link_to "Scripts & scenes", main_app.dashboard_nevaeh_os_path(new_scene: 1), class: "dd-button" %>
+    </nav>
+  <% end %>
   <div class="dd-task-grid">
     <%= link_to main_app.dashboard_business_hub_path, class: "dd-task-card" do %><strong>Run my business</strong><span>Products, orders, sales and payments</span><% end %>
     <%= link_to main_app.dashboard_website_designs_path, class: "dd-task-card" do %><strong>Update my website</strong><span>Design, pages and content</span><% end %>
-    <% if current_user.role.in?(%w[admin super_admin]) || current_user.can_access_feature?("studio") %>
+    <% if studio_access %>
       <%= link_to main_app.dashboard_media_studio_path, class: "dd-task-card" do %><strong>Create a video or image</strong><span>Open Studio and your productions</span><% end %>
     <% end %>
     <% if current_user.role.in?(%w[super_admin white_label]) %>

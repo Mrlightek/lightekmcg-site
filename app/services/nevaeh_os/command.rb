@@ -178,6 +178,9 @@ module NevaehOs
         raise ArgumentError, 'Production input must be an object' unless payload.is_a?(Hash)
         return {'kind'=>'production','operation'=>'start','site_id'=>payload.delete('site_id'),'values'=>payload}.compact
       end
+      if defined?(AnimatedShort) && (short = AnimatedShort.command(q))
+        return short
+      end
       if (m=q.match(/\A(?:please )?(?:make|create|produce)(?: me)? (?:a |an )?(22|42|48)[ -]minute (comedy|procedural|drama) episode (?:called|named) (.+)\z/i))
         durations={'comedy'=>'22','procedural'=>'42','drama'=>'48'}
         raise ArgumentError, 'Choose 22-minute comedy, 42-minute procedural or 48-minute drama, or choose a template with /produce catalog' unless durations[m[2].downcase]==m[1]

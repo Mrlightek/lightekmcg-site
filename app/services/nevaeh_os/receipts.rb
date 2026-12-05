@@ -29,6 +29,14 @@ module NevaehOs
         build=NevaehManualBuild.where(creator:action.user).find(action.result['manual_build_id'])
         value[:downstream]={type:'manual_build',id:build.id,status:build.status,result:build.coverage,error:build.error}
         value[:status]=build.status=='ready' ? 'completed' : build.status=='failed' ? 'failed' : 'dispatched'
+      elsif action.command['kind'] == 'production' && action.command['operation'] == 'animated_short' && action.result['animated_short_operation_id']
+        site = DymondSite::Site.find(action.command.fetch('site_id'))
+        receipt = AnimatedShort.receipt(actor: action.user, site: site, operation_id: action.result.fetch('animated_short_operation_id'))
+        value[:result] = receipt
+        value[:downstream] = {type: 'animated_short', id: receipt.fetch('animated_short_operation_id'),
+          status: receipt.fetch('status'), result: receipt}
+        value[:status] = %w[pending running].include?(receipt['status']) ? 'dispatched' : receipt.fetch('status')
+        value[:error] = receipt['error']
       elsif action.command['kind']=='production' && action.result['rehearsal_id']
         service=Studio::Director::Rehearsal
         receipt=service.receipt(service.find!(action.result['rehearsal_id'],actor:action.user),actor:action.user)

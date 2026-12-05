@@ -24,6 +24,11 @@ module NevaehOs
       @chat_history = %w[converse 0].include?(mode.to_s) ? chat_history : nil
       @page_context=PageContext.normalize(page_context)
       selected=NevaehOsAgent.where(user:@actor,deleted_at:nil).find_by(system_key:agent.to_s) || NevaehOsAgent.where(user:@actor,deleted_at:nil).find_by(id:agent.to_s.delete_prefix('custom-'))
+      if %w[converse 0].include?(mode.to_s) && (selected&.system_key || agent.presence || 'nevaeh') == 'nevaeh' &&
+          !page_action && !binding_id && !dialogue_id && !dialogue_action
+        announcement = AnnouncementRewrite.reply(text, history: @chat_history)
+        return announcement.merge('mode' => mode, 'page_context' => @page_context) if announcement
+      end
       page_sme=selected&.system_key.to_s.start_with?('page_')
       builder_phrase = !page_action && !binding_id && !page_sme && !dialogue_id && defined?(TaskBuilder) && TaskBuilder.claims?(@actor, text)
       if (selected&.system_key || agent.presence || 'nevaeh') == 'nevaeh' &&

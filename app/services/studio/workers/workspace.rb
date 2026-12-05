@@ -556,7 +556,11 @@ module Studio
       def asset_list_metadata(asset, design:)
         if design
           metadata = asset.metadata.slice("performer_build", "photo_character", "performer_phase", "revision_of_asset_id", "portrait_asset_id", "ai_phase", "artwork_phase")
-          metadata["grease_pencil"] = asset.metadata.key?("grease_pencil_build")
+          if (build = asset.metadata["grease_pencil_build"])
+            metadata["photo_artwork"] = build["look"] == "photo"
+            metadata["grease_pencil"] = !metadata["photo_artwork"]
+            metadata["photo_source_id"] = build.dig("layers", 0, "source_id") if metadata["photo_artwork"]
+          end
           metadata["reference_asset_id"] = asset.metadata.dig("ai_input_source", "asset_id") if asset.kind == "image"
           metadata.merge("registered_cast" => asset.metadata["character_profile"].present?,
             "can_revise" => asset.owner_id == @access.user.id && asset.status == "ready" &&

@@ -246,6 +246,50 @@ class StudioPerformanceTest < StudioAuthoringTest
     end
   end
 
+  def test_photo_artwork_preserves_the_whole_photo_and_alpha_without_template_geometry
+    skip "Set LIGHTEK_TEST_BLENDER=1" unless ENV["LIGHTEK_TEST_BLENDER"] == "1"
+
+    png = Studio::MediaProcess.run!(["ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+      "color=red@0.5:s=128x64,format=rgba", "-frames:v", "1", "-threads", "1",
+      "-f", "image2pipe", "-vcodec", "png", "-"])
+    source = StudioAsset.new(owner: @alice, site: @site, name: "Color portrait", kind: "image",
+      status: "ready", request_key: SecureRandom.uuid)
+    source.file.attach(io: StringIO.new(png.b), filename: "photo.png", content_type: "image/png", identify: false)
+    source.save!
+    result = action("artwork_create", name: "Preserved photo", mode: "2d", look: "photo", rig: true,
+      role: "character", image_ids: [source.id], request_key: SecureRandom.uuid)
+
+    artwork = StudioAsset.find(result.fetch(:asset_id))
+    Rails.stub(:root, Pathname.new(ROOT)) { StudioGreasePencilArtworkJob.perform_now(artwork.id) }
+    assert_equal "ready", artwork.reload.status
+    listed = action("assets_list", surface: "character_design", asset_ids: [artwork.id]).fetch(:assets).first
+    assert listed[:metadata]["photo_artwork"]
+    assert_equal source.id, listed[:metadata]["photo_source_id"]
+    refute listed[:metadata]["grease_pencil"]
+    artwork.native.blob.open do |project|
+      script = <<~PYTHON
+        import bpy, math
+        scene = bpy.context.scene
+        assert sorted(obj.type for obj in scene.objects) == ["ARMATURE", "CAMERA", "MESH"]
+        plane = bpy.data.objects["Color portrait"]
+        assert math.isclose(plane.dimensions.x / plane.dimensions.y, 2.0)
+        assert len(plane.data.polygons) == 1
+        assert plane.parent.type == "ARMATURE"
+        nodes = plane.active_material.node_tree.nodes
+        image = next(node.image for node in nodes if node.type == "TEX_IMAGE")
+        assert image.packed_file and image.size[0] / image.size[1] == 2
+        r, g, b, alpha = image.pixels[:4]
+        assert r > .9 and g < .05 and b < .05 and .45 < alpha < .55
+        assert any(link.from_socket.name == "Alpha" and link.to_node.type == "MIX_SHADER"
+                   for link in plane.active_material.node_tree.links)
+        print("PRESERVED_PHOTO_VERIFIED")
+      PYTHON
+      output = Studio::MediaProcess.run!([Studio::NativeBlender::Runtime.executable, "--background", project.path,
+        "--disable-autoexec", "--threads", "1", "--python-exit-code", "1", "--python-expr", script], timeout: 20)
+      assert_includes output, "PRESERVED_PHOTO_VERIFIED"
+    end
+  end
+
   def test_portrait_build_revisions_keep_an_independent_registered_cast_version
     skip "Set LIGHTEK_TEST_BLENDER=1" unless ENV["LIGHTEK_TEST_BLENDER"] == "1"
 

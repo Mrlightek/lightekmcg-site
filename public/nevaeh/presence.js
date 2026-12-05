@@ -180,10 +180,10 @@ class Presence extends HTMLElement{
     model.className='model-name';
     model.textContent='Local model · '+result.inference.model;
     reply.after(model);
-    if(result.status==='neural_draft'){
-     this.chatHistory=[...this.chatHistory,[text.slice(0,1200),result.text.slice(0,1200)]].slice(-3);
-    }
-   }else if(result.status!=='draft_incomplete'){
+   }
+   if(result.status==='identity'||(result.inference?.provider==='self_hosted_llm'&&result.status==='neural_draft')){
+    this.chatHistory=[...this.chatHistory,[text.slice(0,1200),result.text.slice(0,1200)]].slice(-3);
+   }else if(result.inference?.provider!=='self_hosted_llm'&&result.status!=='draft_incomplete'){
     this.chatHistory=[];
    }
    const source=result.sources?.[0];

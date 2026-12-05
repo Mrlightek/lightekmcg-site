@@ -14,6 +14,7 @@ module NevaehOs
       Never claim to have executed, queued, or verified work. If asked about an unsupported action or unknown account state, say what you cannot verify.
     PROMPT
 
+    NAME_QUESTION = /\Awhat(?:[’']s| is) your name[?!.]*\z/i
     COUNTS = %w[one two three four five].freeze
     ORDINALS = %w[first second third fourth fifth].freeze
     EXACT_COUNT = /\bexactly\s+(one|two|three|four|five|[1-5])\s+sentences?\b/i
@@ -39,6 +40,10 @@ module NevaehOs
       end
 
       def draft(query, history: nil, &on_text)
+        if NAME_QUESTION.match?(query.strip)
+          return {"text" => "I’m Nevaeh.", "status" => "identity", "draft" => false, "sources" => []}
+        end
+
         messages = Array(history).last(3).flat_map do |turn|
           next [] unless turn.is_a?(Array) && turn.length == 2 &&
             turn.all? { |entry| entry.is_a?(String) && !entry.strip.empty? }

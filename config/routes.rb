@@ -362,6 +362,8 @@ end
   post "/dashboard/nevaeh/goals", to: "dashboard/nevaeh_os#goals"
   get "/dashboard/nevaeh/stage", to: "dashboard/nevaeh_os#stage"
   patch "/dashboard/nevaeh/stage", to: "dashboard/nevaeh_os#stage"
+  post "/dashboard/nevaeh/stage/scenes", to: "dashboard/nevaeh_os#stage_scene"
+  post "/dashboard/nevaeh/stage/script/draft", to: "dashboard/nevaeh_os#stage_script_draft"
   patch "/dashboard/nevaeh/stage/script", to: "dashboard/nevaeh_os#stage_script"
   get "/dashboard/nevaeh/assistant", to: "dashboard/nevaeh_os#assistant"
   get "/dashboard/nevaeh/state", to: "dashboard/nevaeh_os#state"

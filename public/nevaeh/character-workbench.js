@@ -217,12 +217,15 @@
     }
   }
 
-  $('open-character-workbench').onclick = () => {
+  function openWorkbench() {
+    if (dialog.open) return;
     dialog.showModal();
     status.textContent = siteField.value ? '' : 'Choose a site with Studio access.';
     updateButtons();
     refresh();
-  };
+  }
+  $('open-character-workbench').onclick = openWorkbench;
+  if (new URLSearchParams(location.search).get('character_design') === '1') openWorkbench();
   $('character-workbench-close').onclick = () => dialog.close();
   dialog.onclose = () => {
     clearTimeout(timer);

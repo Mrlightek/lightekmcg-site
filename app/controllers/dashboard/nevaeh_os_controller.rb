@@ -8,6 +8,7 @@ class Dashboard::NevaehOsController < ::ApplicationController
   end
   rate_limit to: 12, within: 1.minute, only: :speech
   rate_limit to: 60, within: 1.minute, only: :ask
+  rate_limit to: 12, within: 1.minute, only: :stage_script_draft
   rescue_from ArgumentError, ActiveRecord::RecordInvalid, ActiveRecord::StaleObjectError, ActiveRecord::RecordNotDestroyed do |error|
     render json: {error:error.message}, status: :unprocessable_entity
   end
@@ -77,6 +78,16 @@ class Dashboard::NevaehOsController < ::ApplicationController
       render json:service.read
     end
   end
+  def stage_scene
+    args = params.permit(:production_id, :site_id, :production_name, :scene_name, :request_key).to_h
+    render json: NevaehOs::Stage.new(current_user).create_scene!(args), status: :created
+  end
+
+  def stage_script_draft
+    args = params.permit(:production_id, :scene_id, :direction, :script).to_h
+    render json: NevaehOs::Stage.new(current_user).draft_script!(args)
+  end
+
   def stage_script
     render json:NevaehOs::Stage.new(current_user).save_script!(params.to_unsafe_h.slice('production_id','scene_id','lock_version','script'))
   end

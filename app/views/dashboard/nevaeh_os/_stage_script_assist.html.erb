@@ -1,0 +1,17 @@
+<details id="stage-script-assist">
+  <summary>Write with Nevaeh</summary>
+  <form id="stage-script-draft">
+    <label for="stage-script-direction">Scene brief or revision notes</label>
+    <textarea id="stage-script-direction" maxlength="2000" rows="3" required></textarea>
+    <div class="script-toolbar">
+      <button type="submit" value="new" class="btn">Write a first draft</button>
+      <button type="submit" value="revise" class="btn">Revise editor text</button>
+    </div>
+  </form>
+  <p id="stage-draft-status" role="status"></p>
+  <div id="stage-draft-review" hidden>
+    <label for="stage-draft-result">Nevaeh’s draft</label>
+    <textarea id="stage-draft-result" rows="9" readonly></textarea>
+    <button type="button" class="btn primary" id="stage-use-draft">Use this draft</button>
+  </div>
+</details>

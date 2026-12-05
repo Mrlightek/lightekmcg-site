@@ -1,11 +1,11 @@
 /* Persistent, permission-scoped graphical work stage. Saved resources stay authoritative. */
-(()=>{const $=id=>document.getElementById(id);let state=null,view='stage',goals={},selected=null,busy=false;const drafts=new Map();
+(()=>{const $=id=>document.getElementById(id);let state=null,view='stage',goals={},selected=null,busy=false;const drafts=new Map();const suggestions=new Map(), directions=new Map();let drafting=false, creating=false, sceneRequest=null;let openSceneOnLoad=new URLSearchParams(location.search).get('new_scene')==='1';
 const node=(tag,text,cls)=>{const item=document.createElement(tag);if(text!==undefined)item.textContent=text;if(cls)item.className=cls;return item;};
 const presence=(state,message)=>window.dispatchEvent(new CustomEvent('nevaeh:status',{detail:{state,message}}));
 function notice(message){$('stage-notice').textContent=message||'';}
-async function update(data){if(!state)return;try{state=await api('/stage','PATCH',{lock_version:state.lock_version,...data});goals={};selected=null;render();}catch(error){notice(error.message);await refresh();}}
-async function open(panel){await update({operation:'open',panel});}
-async function refresh(){try{const next=await api('/stage');const changed=state?.active_key!==next.active_key||state?.content?.scene?.id!==next.content?.scene?.id;state=next;if(changed){goals={};selected=null;}render();}catch(error){notice(error.message);}}
+async function update(data){if(!state)return false;try{state=await api('/stage','PATCH',{lock_version:state.lock_version,...data});goals={};selected=null;render();return true;}catch(error){notice(error.message);await refresh();return false;}}
+async function open(panel){return update({operation:'open',panel});}
+async function refresh(){try{const next=await api('/stage');const changed=state?.active_key!==next.active_key||state?.content?.scene?.id!==next.content?.scene?.id;state=next;if(changed){goals={};selected=null;}render();if(openSceneOnLoad){openSceneOnLoad=false;$('stage-new-scene')?.click();}}catch(error){notice(error.message);}}
 function button(text,handler,cls='btn'){const element=node('button',text,cls);element.type='button';element.onclick=handler;return element;}
 function selectView(name){view=name;renderView();}
 function render(){
@@ -32,7 +32,14 @@ function renderView(){for(const id of ['stage-home','stage-map','stage-script','
  else if(content.kind==='action'){const receipt=content.receipt;let leaf=receipt;while(leaf.downstream)leaf=leaf.downstream;const data=leaf.result||{};root.append(node('h3','Task #'+receipt.id+' · '+receipt.status));root.append(node('p',data.text||receipt.error||'Execution receipt'));if(data.production_id)root.append(button('Bring production to stage',()=>open({kind:'production',id:data.production_id})));for(const link of data.links||[]){if(typeof link.url==='string'&&/^\/(dashboard\/|rails\/active_storage\/)/.test(link.url)){if(link.url.startsWith('/dashboard/'))root.append(button(link.label||'Open application',()=>open({kind:'page',path:link.url,label:link.label||'Application'})));else if(/watch|preview|master|video/i.test(link.label||'')){const video=node('video');video.controls=true;video.preload='metadata';video.src=link.url;root.append(video);}else{const anchor=node('a',link.label||'Review output','guide-launch');anchor.href=link.url;root.append(anchor);}}}const rows=data.groups||data.records||data.rows;if(Array.isArray(rows)){for(const item of rows.slice(0,100)){const card=node('article',undefined,'stage-task');card.append(node('strong',item.name||item.title||('Record #'+(item.id||''))));for(const[key,value]of Object.entries(item).slice(0,8))card.append(node('p',key+': '+(typeof value==='object'?JSON.stringify(value):String(value))));root.append(card);}}const details=node('details');details.append(node('summary','Execution evidence'),node('pre',JSON.stringify(receipt,null,2)));root.append(details);}
 }
 function embed(url){const root=$('stage-embed');root.hidden=false;for(const old of root.querySelectorAll('iframe'))old.hidden=old.dataset.panel!==state.active_key;let frame=[...root.querySelectorAll('iframe')].find(row=>row.dataset.panel===state.active_key);if(!frame){frame=node('iframe');frame.dataset.panel=state.active_key;frame.title='Shared application work';frame.allow='camera; microphone';root.append(frame);}frame.hidden=false;if(frame.getAttribute('src')!==url)frame.src=url;}
-function renderScript(content){const key=String(content.scene.id);const draft=drafts.get(key);const text=draft?draft.text:content.scene.script;if($('stage-script-text').value!==text)$('stage-script-text').value=text;$('stage-script-text').dataset.scene=key;$('stage-script-status').textContent=draft?'Unsaved local draft':'Saved scene script';}
+function renderScript(content){const key=String(content.scene.id);const draft=drafts.get(key);const text=draft?draft.text:content.scene.script;if($('stage-script-text').value!==text)$('stage-script-text').value=text;$('stage-script-text').dataset.scene=key;$('stage-script-status').textContent=draft?'Unsaved local draft':'Saved scene script';
+ const direction=$('stage-script-direction'),result=$('stage-draft-result');
+ if(!direction||!result)return;
+ if(direction.dataset.scene!==key){direction.value=directions.get(key)||'';direction.dataset.scene=key;}
+ const suggestion=suggestions.get(key);
+ $('stage-draft-review').hidden=!suggestion;
+ result.value=suggestion?.script||'';
+}
 function renderTasks(rows,steps){const root=$('stage-tasks');root.replaceChildren(node('h3','Production work'));if(steps){const flow=node('div',undefined,'stage-worker-flow');for(const[name,step]of Object.entries(steps)){const card=node('article',undefined,'stage-worker-step');card.append(node('strong',name),node('p',step.agent||'Nevaeh worker'),node('span',step.status));flow.append(card);}root.append(flow);}for(const row of rows){const card=node('article',undefined,'stage-task');card.append(node('strong',row.type+' #'+row.id),node('span',row.status),node('p',row.error||''));root.append(card);}if(!rows.length)root.append(node('p','No operations have been submitted for this scene.'));}
 function renderRehearsal(value){const root=$('rehearsal-result'),signature=JSON.stringify(value||null);if(root.dataset.signature===signature)return;root.dataset.signature=signature;root.replaceChildren();if(!value){root.append(node('p','Rehearse to propose and check blocking. Your saved scene changes only when you apply a ready result.'));return;}root.append(node('strong','Rehearsal #'+value.rehearsal_id+' · '+value.status));if(value.error)root.append(node('p',value.error));if(value.stale)root.append(node('p','The scene changed after this preview. Rehearse the current version before applying corrections.','stage-warning'));for(const link of value.links||[]){if(!/^\/rails\/active_storage\//.test(link.url))continue;const video=node('video');video.controls=true;video.preload='metadata';video.src=link.url;root.append(video);}for(const error of value.report?.unresolved||[])root.append(node('p',error,'stage-warning'));const list=node('ul');for(const row of value.report?.corrections||[])list.append(node('li',row.name+' · '+row.frames.length+' path points'+(row.requires_walk_cycle?' · pair with a walking motion in Studio':'')));root.append(list);if(value.status==='ready'&&!value.applied)root.append(button('Apply verified blocking',()=>sendCommand('/produce rehearsal_apply '+value.rehearsal_id),'btn primary'));if(value.applied)root.append(node('p','Blocking applied to the saved scene.'));}
 function renderMap(content){const svg=$('blocking-map');svg.replaceChildren();const focus=content.objects.filter(row=>row.character||row.type==='camera');const extent=Math.min(16,Math.max(6,...focus.flatMap(row=>[Math.abs(Number(row.location[0])||0)+2,Math.abs(Number(row.location[1])||0)+2])));svg.setAttribute('viewBox',[-extent,-extent,extent*2,extent*2].join(' '));const ns='http://www.w3.org/2000/svg';const make=(type,attrs)=>{const item=document.createElementNS(ns,type);for(const [key,value]of Object.entries(attrs))item.setAttribute(key,value);svg.append(item);return item;};for(let n=-16;n<=16;n++){make('line',{x1:n,y1:-16,x2:n,y2:16,class:'map-grid'});make('line',{x1:-16,y1:n,x2:16,y2:n,class:'map-grid'});}const actors=content.objects.filter(item=>item.character);for(const object of content.objects){const x=Number(object.location[0])||0,y=Number(object.location[1])||0;if(Math.abs(x)>16||Math.abs(y)>16)continue;const radius=object.character?.45:object.type==='camera'?.3:.18;const circle=make('circle',{cx:x,cy:-y,r:radius,class:object.character?'map-actor':object.type==='camera'?'map-camera':'map-prop','data-object':object.id});const title=document.createElementNS(ns,'title');title.textContent=object.name;circle.append(title);if(object.character){const ring=make('circle',{cx:x,cy:-y,r:.9,class:'map-personal'});ring.style.pointerEvents='none';const text=make('text',{x:x+.55,y:-y+.1,class:'map-name'});text.textContent=object.speaker||object.name;circle.onpointerdown=event=>{selected=object.id;svg.setPointerCapture(event.pointerId);event.preventDefault();notice('Propose an XY goal for '+object.name+'; Rehearse checks the route.');};}if(object.listener){const target=content.objects.find(row=>row.id===object.listener);if(target)make('line',{x1:x,y1:-y,x2:Number(target.location[0])||0,y2:-(Number(target.location[1])||0),class:'map-gaze'});}}
@@ -45,8 +52,98 @@ for(const link of document.querySelectorAll('[data-stage-kind]'))link.onclick=()
 $('stage-refresh').onclick=refresh;$('stage-studio').onclick=()=>open({kind:'page',path:'/dashboard/studio-broadcasting',label:'Studio library'});
 $('stage-rehearse').onclick=()=>{const content=state?.content;if(content?.kind!=='production')return;presence('working','Preparing a rehearsal request…');sendCommand('/produce rehearse '+JSON.stringify({production_id:content.id,scene_id:content.scene.id,goals}));};
 $('stage-script-text').oninput=event=>{const content=state?.content;if(content?.kind!=='production')return;const key=String(content.scene.id),prior=drafts.get(key);drafts.set(key,{text:event.target.value,version:prior?.version??content.scene.lock_version});$('stage-script-status').textContent='Unsaved local draft';};
-$('stage-save-script').onclick=async()=>{const content=state?.content,draft=drafts.get(String(content?.scene?.id));if(!draft)return;try{await api('/stage/script','PATCH',{production_id:content.id,scene_id:content.scene.id,lock_version:draft.version,script:draft.text});drafts.delete(String(content.scene.id));await refresh();notice('Script saved to Studio.');}catch(error){notice(error.message);}};
+$('stage-save-script').onclick=async()=>{
+ const content=state?.content,key=String(content?.scene?.id),draft=drafts.get(key);
+ if(!draft||$('stage-save-script').disabled)return;
+ $('stage-save-script').disabled=true;
+ try{
+  const saved=await api('/stage/script','PATCH',{production_id:content.id,scene_id:content.scene.id,lock_version:draft.version,script:draft.text});
+  const current=drafts.get(key);
+  if(current===draft)drafts.delete(key);
+  else if(current)drafts.set(key,{...current,version:saved.lock_version});
+  await refresh();notice('Script saved to Studio.');
+ }catch(error){notice(error.message);}
+ finally{$('stage-save-script').disabled=false;}
+};
 $('stage-discard-script').onclick=()=>{if(state?.content?.scene)drafts.delete(String(state.content.scene.id));render();};
+function sceneRequestKey(){
+ return crypto.randomUUID?.()||Array.from(crypto.getRandomValues(new Uint8Array(16)),value=>value.toString(16).padStart(2,'0')).join('');
+}
+const sceneDialog=$('stage-scene-dialog');
+if(sceneDialog){
+ const target=$('stage-scene-target'), form=$('stage-create-scene'), status=$('stage-create-scene-status');
+ const fields=$('stage-new-production-fields');
+ function targetChanged(){
+  fields.hidden=Boolean(target.value);
+  $('stage-new-production-name').required=!target.value;
+  $('stage-new-production-site').required=!target.value;
+ }
+ $('stage-new-scene').onclick=()=>{
+  if(!state||sceneDialog.open)return;
+  form.reset();
+  target.replaceChildren(new Option('New production',''));
+  for(const production of state.productions)target.add(new Option(production.name,production.id));
+  target.value=state.content?.kind==='production'?String(state.content.id):'';
+  if(state.content?.site_id)$('stage-new-production-site').value=String(state.content.site_id);
+  if(!$('stage-new-production-site').value)$('stage-new-production-site').selectedIndex=0;
+  targetChanged();status.textContent='';sceneDialog.showModal();
+ };
+ target.onchange=targetChanged;
+ $('stage-cancel-create').onclick=()=>{if(!creating)sceneDialog.close();};
+ form.onsubmit=async event=>{
+  event.preventDefault();if(creating)return;
+  const values={scene_name:$('stage-new-scene-name').value.trim()};
+  if(target.value)values.production_id=target.value;
+  else{values.site_id=$('stage-new-production-site').value;values.production_name=$('stage-new-production-name').value.trim();}
+  const fingerprint=JSON.stringify(values);
+  if(sceneRequest?.fingerprint!==fingerprint)sceneRequest={fingerprint,key:sceneRequestKey()};
+  const submit=form.querySelector('button[type=submit]');
+  creating=true;submit.disabled=true;status.textContent='Creating scene…';
+  try{
+   const created=await api('/stage/scenes','POST',{...values,request_key:sceneRequest.key});
+   sceneRequest=null;sceneDialog.close();
+   view='script';
+   if(await open({kind:'production',id:created.production_id,scene_id:created.scene_id}))notice('Scene created. Write or draft the script below.');
+   else notice('Scene created. Open its production and choose the new scene to continue.');
+  }catch(error){status.textContent=error.message;}
+  finally{creating=false;submit.disabled=false;}
+ };
+}
+const draftForm=$('stage-script-draft');
+if(draftForm){
+ const status=$('stage-draft-status'),direction=$('stage-script-direction');
+ direction.oninput=()=>directions.set(direction.dataset.scene,direction.value);
+ draftForm.onsubmit=async event=>{
+  event.preventDefault();const content=state?.content;
+  if(drafting||content?.kind!=='production')return;
+  const key=String(content.scene.id),baseVersion=drafts.get(key)?.version??content.scene.lock_version;
+  const payload={production_id:content.id,scene_id:content.scene.id,direction:direction.value.trim()};
+  if(event.submitter?.value==='revise'){
+   payload.script=$('stage-script-text').value;
+   if(!payload.script.trim()){status.textContent='Write a scene or load a draft before requesting a revision.';return;}
+  }
+  drafting=true;status.textContent='Nevaeh is drafting…';
+  for(const button of draftForm.querySelectorAll('button'))button.disabled=true;
+  try{
+   const reply=await api('/stage/script/draft','POST',payload);
+   if(String(reply.scene_id)!==key)throw Error('The draft belongs to another scene.');
+   suggestions.set(key,{...reply,baseVersion});
+   if(String(state?.content?.scene?.id)===key){renderScript(state.content);status.textContent='Draft ready to review.';}
+   else status.textContent='Draft ready in the scene where you requested it.';
+  }catch(error){status.textContent=error.message;}
+  finally{drafting=false;for(const button of draftForm.querySelectorAll('button'))button.disabled=false;}
+ };
+ $('stage-use-draft').onclick=()=>{
+  const content=state?.content,key=String(content?.scene?.id),suggestion=suggestions.get(key);
+  if(!suggestion)return;
+  if(suggestion.baseVersion!==content.scene.lock_version){
+   status.textContent='The saved scene changed after this draft started. Copy any lines you want to keep, or request a fresh draft.';
+   return;
+  }
+  drafts.set(key,{text:suggestion.script,version:suggestion.baseVersion});
+  suggestions.delete(key);renderScript(content);status.textContent='Draft loaded in the editor. Save script to keep it in Studio.';
+ };
+}
 window.NevaehStage={open,refresh,context(){const url=new URL(state?.content?.embed_url||location.href,location.origin);if(!/^\/(dashboard|employee)(\/|$)/.test(url.pathname))return undefined;const query=new URLSearchParams();for(const key of ['site_id','scene_id','project_id']){const value=url.searchParams.get(key);if(/^[1-9][0-9]{0,17}$/.test(value||''))query.set(key,value);}const scene=state?.content?.scene?.id;if(scene&&!query.has('scene_id'))query.set('scene_id',scene);return {path:url.pathname,search:query.toString()?'?'+query.toString():'',title:$('stage-title').textContent};},async receipt(receipt){if(receipt.result?.goal_id){await open({kind:'workforce'});window.NevaehWorkforce?.refresh();return;}let leaf=receipt;while(leaf.downstream)leaf=leaf.downstream;const data=leaf.result||{};if(data.production_id){if(state?.content?.kind==='production'&&state.content.id===data.production_id){await refresh();return;}await open({kind:'production',id:data.production_id,scene_id:data.scene_id});}else if(receipt.id&&!state?.content)await open({kind:'action',id:receipt.id});},presence};
 refresh();setInterval(()=>{if(!document.hidden&&!busy)refresh();},10000);
 })();

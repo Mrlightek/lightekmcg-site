@@ -105,6 +105,9 @@ const html = '<meta name="csrf-token" content="test"><button id="open-character-
     assert.equal(await page.getByRole('link', {name: 'Download Blender rig'}).first().getAttribute('href'),
       '/dashboard/studio-broadcasting/assets/22/native?site_id=4');
     assert.equal(calls.filter(item => item.capability === 'studio.workspace.cast.create').length, 2);
+    await page.goto('https://studio.test/dashboard/nevaeh?character_design=1');
+    await page.getByRole('dialog', {name: 'Character design'}).waitFor();
+    await page.getByText('Revision of Cast #21').waitFor();
     assert.deepEqual(errors, []);
     console.log('Passed dashboard upload, source-image revision, rig build, Cast revision and native download flow.');
   } finally {

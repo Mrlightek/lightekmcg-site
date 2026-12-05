@@ -1,0 +1,24 @@
+<dialog id="stage-scene-dialog" aria-labelledby="stage-scene-dialog-title">
+  <form id="stage-create-scene">
+    <h2 id="stage-scene-dialog-title">Create a scene</h2>
+    <label for="stage-scene-target">Production</label>
+    <select id="stage-scene-target"></select>
+    <div id="stage-new-production-fields">
+      <label for="stage-new-production-site">Studio site</label>
+      <select id="stage-new-production-site">
+        <% Studio::Broadcasting::Access.sites(current_user).order(:name, :id).each do |site| %>
+          <option value="<%= site.id %>"><%= site.name.presence || site.host %></option>
+        <% end %>
+      </select>
+      <label for="stage-new-production-name">Production name</label>
+      <input id="stage-new-production-name" maxlength="120">
+    </div>
+    <label for="stage-new-scene-name">Scene name</label>
+    <input id="stage-new-scene-name" maxlength="120" required>
+    <p id="stage-create-scene-status" role="status"></p>
+    <div class="script-toolbar">
+      <button class="btn primary" type="submit">Create scene</button>
+      <button class="btn" type="button" id="stage-cancel-create">Cancel</button>
+    </div>
+  </form>
+</dialog>

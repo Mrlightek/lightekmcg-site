@@ -12,7 +12,7 @@ module NevaehOs
     end
     def page!(value)
       uri=URI.parse(value.to_s)
-      raise ArgumentError,'Choose an internal dashboard page' unless uri.scheme.nil? && uri.host.nil? && uri.fragment.nil? && uri.path.match?(/\A\/dashboard\/[a-zA-Z0-9_\/-]+\z/) && !uri.path.start_with?('/dashboard/nevaeh') && !uri.path.match?(/(?:sign_out|logout|callback|\/files\/)/)
+      raise ArgumentError,'Choose an internal dashboard page' unless uri.scheme.nil? && uri.host.nil? && uri.fragment.nil? && uri.path.match?(/\A\/dashboard(?:\/[a-zA-Z0-9_-]+)*\/?\z/) && !uri.path.start_with?('/dashboard/nevaeh') && !uri.path.match?(/(?:sign_out|logout|callback|\/files\/)/)
       allowed=URI.decode_www_form(uri.query.to_s).select { |key,value| %w[site_id scene_id project_id].include?(key) && value.match?(/\A[1-9][0-9]*\z/) }
       uri.path+(allowed.any? ? '?'+URI.encode_www_form(allowed) : '')
     rescue URI::InvalidURIError
@@ -132,6 +132,35 @@ module NevaehOs
       end
       text
     end
+    def create_scene!(data)
+      name = scene_title!(data['scene_name'], 'scene')
+      key = data['request_key'].to_s
+      raise ArgumentError, 'Use a scene request key of 16–64 characters' unless key.match?(/\A[a-zA-Z0-9_-]{16,64}\z/)
+
+      if data['production_id'].present?
+        production = production!(data['production_id'])
+        scene = production.with_lock do
+          existing = production.studio_scenes.where("settings ->> 'nevaeh_scene_request' = ?", key).first
+          if existing
+            raise ArgumentError, 'This request already created a scene with different inputs' unless existing.settings['nevaeh_scene_title'] == name
+
+            next existing
+          end
+
+          create_script_scene!(production, name: name, key: key)
+        end
+      else
+        production, scene = create_production_scene!(data, name: name, key: key)
+      end
+      {production_id: production.id, scene_id: scene.id}
+    end
+
+    def draft_script!(data)
+      production = production!(data.fetch('production_id'))
+      scene = production.studio_scenes.find(data.fetch('scene_id'))
+      {scene_id: scene.id, script: SceneScriptDraft.call(scene: scene, direction: data['direction'], script: data['script'])}
+    end
+
     def save_script!(data)
       production=production!(data.fetch('production_id'));scene=production.studio_scenes.find(data.fetch('scene_id'))
       text=data.fetch('script')
@@ -143,6 +172,50 @@ module NevaehOs
         scene.update!(settings:scene.settings.merge('workspace'=>work))
       end
       {scene_id:scene.id,lock_version:scene.lock_version}
+    end
+
+    private
+
+    def scene_title!(value, label)
+      name = value.to_s.strip
+      unless value.is_a?(String) && name.length.between?(1, 120) && !name.match?(/[[:cntrl:]]/)
+        raise ArgumentError, "Use a #{label} name of 1–120 characters."
+      end
+
+      name
+    end
+
+    def create_production_scene!(data, name:, key:)
+      production_name = scene_title!(data['production_name'], 'production')
+      site = Studio::Broadcasting::Access.sites(@actor).find(data['site_id'])
+      Studio::Broadcasting::Access.authorize!(@actor, site)
+      LightekPwa::Policy.new(user: @actor, site: site).authorize_capability!('studio.workspace.project.create')
+      @actor.with_lock do
+        result = Studio::Workers::Workspace.perform('project_create', {'user_id' => @actor.id, 'site_id' => site.id,
+          'request_key' => "nevaeh-stage-#{key}", 'name' => production_name, 'studio_entry' => 'stage'})
+        project = StudioProject.where(owner: @actor, site: site).find(result.fetch(:project_id))
+        scene = project.studio_scenes.find(result.fetch(:scene_id))
+        if (production = scene.production)
+          unless production.metadata['nevaeh_production_title'] == production_name && scene.settings['nevaeh_scene_title'] == name
+            raise ArgumentError, 'This request already created a production with different inputs'
+          end
+
+          next [production, scene]
+        end
+
+        production = project.productions.create!(name: production_name, kind: 'film', status: 'development',
+          metadata: {'nevaeh_production_title' => production_name})
+        [production, create_script_scene!(production, name: name, key: key, scene: scene)]
+      end
+    end
+
+    def create_script_scene!(production, name:, key:, scene: nil)
+      scene ||= production.studio_scenes.build(studio_project: production.studio_project, settings: StudioScene.default_settings)
+      settings = scene.settings.merge('nevaeh_scene_request' => key, 'nevaeh_scene_title' => name)
+      scene.update!(name: name, production: production, settings: settings)
+      Studio::Gatekeeper::Client.authorize!(capability: 'studio.workspace.scene.save',
+        subject: scene, context: {project_id: production.studio_project_id})
+      scene
     end
   end
 end

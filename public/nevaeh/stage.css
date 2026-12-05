@@ -13,3 +13,5 @@
 #stage-studio-tools{padding:8px 10px;margin:0;border-bottom:1px solid var(--line)}
 #stage-studio-tools[hidden]{display:none}
 #stage-studio-tools:not([hidden])~iframe{height:calc(100% - 50px)}
+
+#stage-studio-status{padding:10px 12px;margin:0;color:var(--mut);font-size:12px}

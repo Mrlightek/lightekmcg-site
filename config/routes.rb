@@ -132,6 +132,7 @@ Rails.application.routes.draw do
   end
 
   # Host Studio routes precede every engine mount.
+  post "/dashboard/studio-broadcasting/local-workspace", to: "dashboard/media_studio#create_local_workspace", as: :dashboard_studio_local_workspace
   post "/dashboard/studio-broadcasting/execute", to: "dashboard/media_studio#workspace_execute", as: :dashboard_studio_execute
   post "/dashboard/studio-broadcasting/uploads", to: "dashboard/media_studio#workspace_upload", as: :dashboard_studio_upload
   get "/dashboard/studio-broadcasting/assets/:id/:flavor", to: "dashboard/media_studio#workspace_asset", as: :dashboard_studio_asset

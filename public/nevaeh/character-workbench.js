@@ -220,7 +220,11 @@
   function openWorkbench() {
     if (dialog.open) return;
     dialog.showModal();
-    status.textContent = siteField.value ? '' : 'Choose a site with Studio access.';
+    const noWorkspace = !siteField.options.length;
+    const setup = $('character-studio-setup');
+    setup.hidden = !noWorkspace;
+    siteField.disabled = noWorkspace;
+    status.textContent = noWorkspace ? 'No Studio workspace is available. Open Studio to set one up.' : '';
     updateButtons();
     refresh();
   }

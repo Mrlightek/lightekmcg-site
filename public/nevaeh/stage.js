@@ -1,5 +1,5 @@
 /* Persistent, permission-scoped graphical work stage. Saved resources stay authoritative. */
-(()=>{const $=id=>document.getElementById(id);let state=null,view='stage',goals={},selected=null,busy=false;const drafts=new Map();const suggestions=new Map(), directions=new Map();let drafting=false, creating=false, sceneRequest=null;const launch=new URLSearchParams(location.search);let openSceneOnLoad=launch.get('new_scene')==='1',openStudioOnLoad=launch.get('studio')==='1';
+(()=>{const $=id=>document.getElementById(id);let state=null,view='stage',goals={},selected=null,busy=false;let openingStudio=false;const drafts=new Map();const suggestions=new Map(), directions=new Map();let drafting=false, creating=false, sceneRequest=null;const launch=new URLSearchParams(location.search);let openSceneOnLoad=launch.get('new_scene')==='1',openStudioOnLoad=launch.get('studio')==='1';
 const node=(tag,text,cls)=>{const item=document.createElement(tag);if(text!==undefined)item.textContent=text;if(cls)item.className=cls;return item;};
 const presence=(state,message)=>window.dispatchEvent(new CustomEvent('nevaeh:status',{detail:{state,message}}));
 function notice(message){$('stage-notice').textContent=message||'';}
@@ -49,11 +49,24 @@ function fullStudioLink(frame, fallback){
  current.searchParams.delete('nevaeh_embed');
  link.href=current.href;
 }
+function studioFrameStatus(frame, message) {
+ frame.dataset.studioStatus=message;
+ if(frame!==activeFrame())return;
+ const status=$('stage-studio-status');
+ status.textContent=message;
+ status.hidden=!message;
+}
+function loadStudioFrame(frame, url) {
+ studioFrameStatus(frame,'Loading Media Studio…');
+ fullStudioLink(frame,url);
+ frame.src=url;
+}
 function embed(url,studio=false){
  const root=$('stage-embed');
  root.hidden=false;
  const tools=$('stage-studio-tools');
  if(tools)tools.hidden=!studio;
+ $('stage-studio-status').hidden=true;
  for(const old of root.querySelectorAll('iframe'))old.hidden=old.dataset.panel!==state.active_key;
  let frame=activeFrame();
  if(!frame){
@@ -73,23 +86,37 @@ function embed(url,studio=false){
      }
     },{capture:true});
    }
-   if(studio&&frame===activeFrame())fullStudioLink(frame,url);
+   if(studio){
+    const visibleDocument=current && frame.contentDocument?.body;
+    studioFrameStatus(frame,visibleDocument?.textContent.trim()?'':'Media Studio did not load here. Try Studio home or Open full page.');
+    if(frame===activeFrame())fullStudioLink(frame,url);
+   }
   });
   root.append(frame);
  }
  frame.hidden=false;
- if(frame.getAttribute('src')!==url)frame.src=url;
- if(studio)fullStudioLink(frame,url);
+ if(studio){
+  if(frame.getAttribute('src')!==url)loadStudioFrame(frame,url);
+  else{
+   studioFrameStatus(frame,frame.dataset.studioStatus||'');
+   fullStudioLink(frame,url);
+  }
+ }else if(frame.getAttribute('src')!==url)frame.src=url;
 }
 async function openStudio(){
- if(!state)return;
- const existing=state.panels.find(panel=>panel.kind==='studio'&&!panel.unavailable);
- if(existing){
-  if(state.active_key!==existing.key)await update({operation:'select',key:existing.key});
-  return;
+ if(!state||openingStudio)return;
+ openingStudio=true;
+ notice('Opening Studio…');
+ try{
+  const existing=state.panels.find(panel=>panel.kind==='studio'&&!panel.unavailable);
+  const site=state.content?.site_id;
+  const opened=existing
+   ? state.active_key===existing.key||await update({operation:'select',key:existing.key})
+   : await open({kind:'studio',...(site?{site_id:site}:{})});
+  if(opened)notice('');
+ }finally{
+  openingStudio=false;
  }
- const site=state.content?.site_id;
- await open({kind:'studio',...(site?{site_id:site}:{})});
 }
 
 function takePageContext(){
@@ -147,6 +174,7 @@ if($('stage-studio-home'))$('stage-studio-home').onclick=()=>{
  const current=frameLocation(frame);
  const home=new URL(url,location.origin),site=current?.searchParams.get('site_id');
  if(/^[1-9][0-9]{0,17}$/.test(site||''))home.searchParams.set('site_id',site);
+ studioFrameStatus(frame,'Loading Media Studio…');
  frame.contentWindow.location.href=home.href;
 };
 if($('stage-studio-full'))$('stage-studio-full').onclick=()=>fullStudioLink(activeFrame(),state.content.embed_url);
@@ -176,7 +204,13 @@ if(sceneDialog){
  function targetChanged(){
   fields.hidden=Boolean(target.value);
   $('stage-new-production-name').required=!target.value;
-  $('stage-new-production-site').required=!target.value;
+  const siteField=$('stage-new-production-site');
+  const needsWorkspace=!target.value&&!siteField.options.length;
+  siteField.required=!target.value;
+  siteField.disabled=needsWorkspace;
+  $('stage-scene-studio-setup').hidden=!needsWorkspace;
+  form.querySelector('[type="submit"]').disabled=needsWorkspace;
+  status.textContent=needsWorkspace?'Set up a Studio workspace to create a production.':'';
  }
  $('stage-new-scene').onclick=()=>{
   if(!state||sceneDialog.open)return;
@@ -186,7 +220,7 @@ if(sceneDialog){
   target.value=state.content?.kind==='production'?String(state.content.id):'';
   if(state.content?.site_id)$('stage-new-production-site').value=String(state.content.site_id);
   if(!$('stage-new-production-site').value)$('stage-new-production-site').selectedIndex=0;
-  targetChanged();status.textContent='';sceneDialog.showModal();
+  targetChanged();sceneDialog.showModal();
  };
  target.onchange=targetChanged;
  $('stage-cancel-create').onclick=()=>{if(!creating)sceneDialog.close();};

@@ -3,7 +3,7 @@ class Dashboard::MediaStudioController < Dashboard::SettingsHomeController
   include StudioBlobStreaming
 
   skip_before_action :require_settings_operator!
-  before_action :load_context
+  before_action :load_context, except: :create_local_workspace
   protect_from_forgery with: :exception
   before_action { response.set_header("Cache-Control", "private, no-store") }
   rescue_from LightekPwa::Policy::Denied, with: :denied
@@ -13,6 +13,7 @@ class Dashboard::MediaStudioController < Dashboard::SettingsHomeController
   rescue_from ActiveRecord::RecordInvalid, ActiveRecord::StaleObjectError, ActiveRecord::RecordNotDestroyed, ArgumentError, with: :invalid
 
   def index
+    @local_workspace_setup = local_workspace_setup? && @sites.empty?
     return unless @site
     access=Studio::PwaAccess.new("user_id"=>current_user.id,"site_id"=>@site.id)
     scoped=access.projects.where(site_id:@site.id)
@@ -30,6 +31,20 @@ class Dashboard::MediaStudioController < Dashboard::SettingsHomeController
     @stats = {"Published titles"=>posts.where(moderation_state: "published").count, "OTT applications"=>applications.count,
       "Channels on air"=>channels.where(status: "published").count, "Broadcasts sending"=>@live.where(status: "live").count}
   end
+  def create_local_workspace
+    return head :forbidden unless local_workspace_setup?
+
+    site = current_user.with_lock do
+      DymondSite::Site.find_or_create_by!(host: "studio-#{current_user.id}.test", tenant: current_user) do |workspace|
+        workspace.name = "Lightek Studio (local)"
+      end.tap do |workspace|
+        LightekPwa::Application.find_or_create_by!(site: workspace) { |application| application.name = workspace.name }
+      end
+    end
+    destination = params[:nevaeh_embed] == "1" ? dashboard_nevaeh_os_path(studio: 1) : dashboard_media_studio_path(site_id: site.id)
+    redirect_to destination, status: :see_other
+  end
+
   def confirm_project_deletion
     @project = editable_projects.find(params[:id])
   end
@@ -170,6 +185,11 @@ class Dashboard::MediaStudioController < Dashboard::SettingsHomeController
     back("Stop requested. The capture connection will close on its next heartbeat.")
   end
   private
+  def local_workspace_setup?
+    Rails.env.development? && request.local? && %w[localhost 127.0.0.1 ::1 [::1]].include?(request.host) &&
+      current_user&.role == "super_admin"
+  end
+
   def load_context
     @sites = Studio::Broadcasting::Access.sites(current_user).order(:name)
     @site = Studio::Broadcasting::Access.site(user: current_user, host: request.host, id: params[:site_id])

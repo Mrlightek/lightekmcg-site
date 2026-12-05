@@ -14,6 +14,17 @@ const html = '<meta name="csrf-token" content="test"><button id="open-character-
     args: ['--no-sandbox']});
   try {
     const page = await browser.newPage({viewport: {width: 390, height: 844}});
+    const emptyPage = await browser.newPage();
+    await emptyPage.route('https://empty.test/**', route => route.fulfill(
+      route.request().url().endsWith('.js')
+        ? {contentType: 'application/javascript', body: fs.readFileSync(path.join(root, 'public/nevaeh/character-workbench.js'))}
+        : {contentType: 'text/html', body: html.replace('<option value="4">Lightek Studio</option>', '')}
+    ));
+    await emptyPage.goto('https://empty.test/dashboard/nevaeh?character_design=1');
+    await emptyPage.getByText('No Studio workspace is available.', {exact: false}).waitFor();
+    assert.equal(await emptyPage.getByRole('link', {name: 'Open Studio setup'}).getAttribute('href'), '/dashboard/nevaeh?studio=1');
+    assert.equal(await emptyPage.getByRole('button', {name: 'Upload image'}).isDisabled(), true);
+    await emptyPage.close();
     const errors = [];
     const calls = [];
     const assets = [];

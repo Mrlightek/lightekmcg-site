@@ -207,6 +207,7 @@ Rails.application.routes.append do
   get "/dashboard/studio-broadcasting/projects/:id/delete", to: "dashboard/media_studio#confirm_project_deletion", as: :delete_dashboard_studio_project
   delete "/dashboard/studio-broadcasting/projects/:id", to: "dashboard/media_studio#destroy_project", as: :dashboard_studio_project
   get "/dashboard/studio-broadcasting", to: "dashboard/media_studio#index", as: :dashboard_media_studio
+  post "/dashboard/studio-broadcasting/local-workspace", to: "dashboard/media_studio#create_local_workspace", as: :dashboard_studio_local_workspace
   post "/dashboard/studio-broadcasting/generation-provider", to: "dashboard/media_studio#save_generation_provider", as: :dashboard_studio_generation_provider
   post "/dashboard/studio-broadcasting/applications", to: "dashboard/media_studio#save_application", as: :dashboard_broadcast_applications
   patch "/dashboard/studio-broadcasting/applications/:id", to: "dashboard/media_studio#save_application", as: :dashboard_broadcast_application
@@ -254,6 +255,41 @@ class BroadcastControlTest < PwaHttpIntegrationTest
     Dashboard::MediaStudioController.allow_forgery_protection = true
     super
   end
+  def test_studio_empty_workspace_can_initialize_on_development_loopback
+    client = session_for
+    client.host! "localhost"
+    route = "/dashboard/studio-broadcasting"
+    scope = DymondSite::Site.where(host: "studio-#{@alice.id}.test")
+    Rails.env.stub(:development?, false) do
+      client.post "#{route}/local-workspace", headers: headers
+      assert_equal 403, client.response.status
+      assert_equal 0, scope.count
+    end
+
+    Rails.env.stub(:development?, true) do
+      Studio::Broadcasting::Access.stub(:sites, DymondSite::Site.none) do
+        client.get route, headers: headers.merge("Accept" => "text/html")
+        assert_equal 200, client.response.status
+        assert_includes client.response.body, "Create local Studio workspace"
+      end
+
+      2.times do
+        client.post "#{route}/local-workspace", headers: headers
+        assert_equal 303, client.response.status
+      end
+      assert_equal 1, scope.count
+      site = scope.first!
+      assert_equal @alice, site.tenant
+      assert_equal 1, LightekPwa::Application.where(site: site).count
+      assert_equal "http://localhost#{route}?site_id=#{site.id}", client.response.location
+
+      client.post "#{route}/local-workspace", headers: headers(@bob)
+      assert_equal 403, client.response.status
+      client.post "#{route}/local-workspace", headers: headers, env: {"REMOTE_ADDR" => "203.0.113.10"}
+      assert_equal 403, client.response.status
+    end
+  end
+
   def test_network_operations_offers_terms_and_requires_the_station_to_accept
     with_network_origin do
       @other_site.update!(tenant: @bob)

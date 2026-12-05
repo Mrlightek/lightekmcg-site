@@ -1,8 +1,6 @@
 # frozen_string_literal: true
 
 require "minitest/autorun"
-require_relative "../../../app/services/nevaeh_intelligences/writing_engine"
-require_relative "../../../app/services/nevaeh_intelligences/editorial_direction"
 require_relative "../../../app/services/nevaeh_os/announcement_rewrite"
 
 class AnnouncementRewriteTest < Minitest::Test
@@ -14,7 +12,7 @@ class AnnouncementRewriteTest < Minitest::Test
 
     assert_equal "rules_draft", result.fetch("status")
     assert_equal "rules", result.fetch("provider")
-    assert_equal "Hi creators,\n\nA quick update: submissions close December 12 at 5 p.m. ET. Late entries are not eligible.\n\nUpload at https://example.test/creators?round=2.", result.fetch("text")
+    assert_match(/\A(?:Hi|Hello) creators,\n\n(?:A quick update|Here’s an update): submissions close December 12 at 5 p\.m\. ET\. Late entries are not eligible\.\n\nUpload at https:\/\/example\.test\/creators\?round=2\.\z/, result.fetch("text"))
     refute result.key?("inference")
   end
 
@@ -37,13 +35,30 @@ class AnnouncementRewriteTest < Minitest::Test
 
   def test_keeps_an_existing_creators_audience_and_checks_for_body
     answer = NevaehOs::AnnouncementRewrite.reply("Rewrite this announcement:\nDear creators,\nSubmit a draft by Friday.", history: [])
-    assert_equal "Hi creators,\n\nSubmit a draft by Friday.", answer.fetch("text")
+    assert_match(/\A(?:Hi|Hello) creators,\n\nSubmit a draft by Friday\.\z/, answer.fetch("text"))
     blank = NevaehOs::AnnouncementRewrite.reply("Rewrite this announcement:\nDear creators,", history: [])
     assert_equal "announcement_source_needed", blank.fetch("status")
   end
 
+  def test_only_renders_static_template_and_preserves_literal_user_text
+    payload = "Deadline: Friday. Use {{ contact }} and {% assign x = 'changed' %} as examples."
+    query = "Rewrite this announcement for creators:\n#{payload}"
+    answer = NevaehOs::AnnouncementRewrite.reply(query, history: [])
+    assert answer.fetch("text").end_with?(payload)
+    assert_equal answer, NevaehOs::AnnouncementRewrite.reply(query, history: [])
+  end
+
+  def test_uses_curated_grammar_variation_without_editing_facts
+    variants = (1..15).map do |i|
+      result = NevaehOs::AnnouncementRewrite.reply("Rewrite this announcement:\nDeadline: December #{i}.", history: [])
+      assert result.fetch("text").end_with?("Deadline: December #{i}.")
+      result.fetch("text").lines.first
+    end
+    assert_equal ["Hello everyone,\n", "Hi everyone,\n"], variants.uniq.sort
+  end
+
   def test_keeps_one_greeting_and_preserves_the_deadline_label
     answer = NevaehOs::AnnouncementRewrite.reply("Rewrite this announcement for creators:\nDear creators,\nDeadline: Friday at 7 p.m. CT.", history: [])
-    assert_equal "Hi creators,\n\nDeadline: Friday at 7 p.m. CT.", answer.fetch("text")
+    assert_match(/\A(?:Hi|Hello) creators,\n\nDeadline: Friday at 7 p\.m\. CT\.\z/, answer.fetch("text"))
   end
 end

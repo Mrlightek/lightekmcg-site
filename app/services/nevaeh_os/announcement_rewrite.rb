@@ -1,14 +1,18 @@
 # frozen_string_literal: true
 
+require "calyx"
+require "digest"
+require "liquid"
+
 module NevaehOs
   module AnnouncementRewrite
     REQUEST = /\A(?:please[ \t]+)?rewrite (?:this|the) announcement(?: for (?<audience>creators))?(?:[.!][ \t]+make it warmer(?: and keep the deadline clear)?)?(?:[.!?])?(?:(?:[ \t]*:[ \t]*|[ \t]*\r?\n)(?<source>.*))?\z/im
     REQUEST_SOURCE = "Paste the announcement after “Announcement:” and I’ll warm it up and keep the deadline clear.".freeze
-    PROFILE = {
-      "format" => "post",
-      "provider" => "rules",
-      "templates" => ["{audience}", "{facts}"].freeze,
-    }.freeze
+    TEMPLATE = <<~LIQUID.freeze
+      {{ greeting }} {{ audience }},
+
+      {{ transition }}{{ facts }}
+    LIQUID
 
     def self.reply(text, history:)
       return unless text.is_a?(String) && text.length <= 4_000
@@ -34,12 +38,25 @@ module NevaehOs
         return {"text" => REQUEST_SOURCE, "status" => "announcement_source_needed", "sources" => []}
       end
 
-      audience = "Hi #{request[:audience] || greeting&.[](1)&.downcase || 'everyone'},"
-      body = body.sub(/\Aplease be advised that[ \t]+/i, "A quick update: ")
-      result = NevaehIntelligences::WritingEngine.generate(
-        format: "post", context: {"topic" => "Announcement", "audience" => audience, "facts" => body}, profile: PROFILE
-      )
-      result.slice("text", "provider", "draft").merge("status" => "rules_draft", "sources" => [])
+      audience = request[:audience] || greeting&.[](1)&.downcase || "everyone"
+      seed = Digest::SHA256.hexdigest(source)[0, 16].to_i(16)
+      # A per-render registry keeps Calyx's seed and choices local to the request.
+      voice = Calyx::Grammar.new(seed: seed) do
+        greeting "Hi", "Hello"
+        transition "{update_label}: "
+        update_label "A quick update", "Here’s an update"
+      end
+      boilerplate = /\Aplease be advised that[ \t]+/i.match(body)
+      fields = {
+        "greeting" => voice.generate(:greeting),
+        "audience" => audience,
+        "transition" => boilerplate ? voice.generate(:transition) : "",
+        "facts" => boilerplate ? boilerplate.post_match : body,
+      }
+      # Only the checked-in template is parsed. User facts are single-pass values.
+      draft = Liquid::Template.parse(TEMPLATE, error_mode: :strict)
+        .render!(fields, strict_variables: true, strict_filters: true).strip
+      {"text" => draft, "provider" => "rules", "draft" => true, "status" => "rules_draft", "sources" => []}
     end
   end
 end

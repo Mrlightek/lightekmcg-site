@@ -3,6 +3,7 @@
   <% studio_access = current_user.role.in?(%w[admin super_admin]) || current_user.can_access_feature?("studio") %>
   <% if studio_access %>
     <nav aria-label="Nevaeh Studio tools">
+      <%= link_to "Studio", main_app.dashboard_nevaeh_os_path(studio: 1), class: "dd-button" %>
       <%= link_to "Character design & uploads", main_app.dashboard_nevaeh_os_path(character_design: 1), class: "dd-button" %>
       <%= link_to "Scripts & scenes", main_app.dashboard_nevaeh_os_path(new_scene: 1), class: "dd-button" %>
     </nav>

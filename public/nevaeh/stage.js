@@ -1,11 +1,11 @@
 /* Persistent, permission-scoped graphical work stage. Saved resources stay authoritative. */
-(()=>{const $=id=>document.getElementById(id);let state=null,view='stage',goals={},selected=null,busy=false;const drafts=new Map();const suggestions=new Map(), directions=new Map();let drafting=false, creating=false, sceneRequest=null;let openSceneOnLoad=new URLSearchParams(location.search).get('new_scene')==='1';
+(()=>{const $=id=>document.getElementById(id);let state=null,view='stage',goals={},selected=null,busy=false;const drafts=new Map();const suggestions=new Map(), directions=new Map();let drafting=false, creating=false, sceneRequest=null;const launch=new URLSearchParams(location.search);let openSceneOnLoad=launch.get('new_scene')==='1',openStudioOnLoad=launch.get('studio')==='1';
 const node=(tag,text,cls)=>{const item=document.createElement(tag);if(text!==undefined)item.textContent=text;if(cls)item.className=cls;return item;};
 const presence=(state,message)=>window.dispatchEvent(new CustomEvent('nevaeh:status',{detail:{state,message}}));
 function notice(message){$('stage-notice').textContent=message||'';}
 async function update(data){if(!state)return false;try{state=await api('/stage','PATCH',{lock_version:state.lock_version,...data});goals={};selected=null;render();return true;}catch(error){notice(error.message);await refresh();return false;}}
 async function open(panel){return update({operation:'open',panel});}
-async function refresh(){try{const next=await api('/stage');const changed=state?.active_key!==next.active_key||state?.content?.scene?.id!==next.content?.scene?.id;state=next;if(changed){goals={};selected=null;}render();if(openSceneOnLoad){openSceneOnLoad=false;$('stage-new-scene')?.click();}}catch(error){notice(error.message);}}
+async function refresh(){try{const next=await api('/stage');const changed=state?.active_key!==next.active_key||state?.content?.scene?.id!==next.content?.scene?.id;state=next;if(changed){goals={};selected=null;}render();if(openStudioOnLoad){openStudioOnLoad=false;await openStudio();}if(openSceneOnLoad){openSceneOnLoad=false;$('stage-new-scene')?.click();}}catch(error){notice(error.message);}}
 function button(text,handler,cls='btn'){const element=node('button',text,cls);element.type='button';element.onclick=handler;return element;}
 function selectView(name){view=name;renderView();}
 function render(){
@@ -26,12 +26,101 @@ function renderView(){for(const id of ['stage-home','stage-map','stage-script','
   if(view==='tasks'){$('stage-tasks').hidden=false;return;}
   embed(content.embed_url);return;
  }
+ if(content.kind==='studio'){embed(content.embed_url,true);return;}
  if(content.kind==='embed'){embed(content.embed_url);return;}
  const root=$('stage-result');root.hidden=false;if(content.kind==='workforce'){window.NevaehWorkforce?.mount(root);return;}root.replaceChildren();
  if(content.kind==='workers'){root.append(node('h3','Assigned tasks'),button('Workforce & goals',()=>open({kind:'workforce'})));for(const worker of content.workers){const row=node('article',undefined,'stage-task');row.append(node('strong',worker.name),node('p',worker.agent+' · '+(worker.enabled?(worker.status||'Ready'):'Paused')),button('Run',()=>sendCommand('/agent run '+worker.id)),button('Pause',()=>sendCommand('/agent pause '+worker.id)),button('Delete',()=>sendCommand('/delete agent_workers '+worker.id)));root.append(row);}if(!content.workers.length)root.append(node('p','Delegate a task to create your first worker.'));}
  else if(content.kind==='action'){const receipt=content.receipt;let leaf=receipt;while(leaf.downstream)leaf=leaf.downstream;const data=leaf.result||{};root.append(node('h3','Task #'+receipt.id+' · '+receipt.status));root.append(node('p',data.text||receipt.error||'Execution receipt'));if(data.production_id)root.append(button('Bring production to stage',()=>open({kind:'production',id:data.production_id})));for(const link of data.links||[]){if(typeof link.url==='string'&&/^\/(dashboard\/|rails\/active_storage\/)/.test(link.url)){if(link.url.startsWith('/dashboard/'))root.append(button(link.label||'Open application',()=>open({kind:'page',path:link.url,label:link.label||'Application'})));else if(/watch|preview|master|video/i.test(link.label||'')){const video=node('video');video.controls=true;video.preload='metadata';video.src=link.url;root.append(video);}else{const anchor=node('a',link.label||'Review output','guide-launch');anchor.href=link.url;root.append(anchor);}}}const rows=data.groups||data.records||data.rows;if(Array.isArray(rows)){for(const item of rows.slice(0,100)){const card=node('article',undefined,'stage-task');card.append(node('strong',item.name||item.title||('Record #'+(item.id||''))));for(const[key,value]of Object.entries(item).slice(0,8))card.append(node('p',key+': '+(typeof value==='object'?JSON.stringify(value):String(value))));root.append(card);}}const details=node('details');details.append(node('summary','Execution evidence'),node('pre',JSON.stringify(receipt,null,2)));root.append(details);}
 }
-function embed(url){const root=$('stage-embed');root.hidden=false;for(const old of root.querySelectorAll('iframe'))old.hidden=old.dataset.panel!==state.active_key;let frame=[...root.querySelectorAll('iframe')].find(row=>row.dataset.panel===state.active_key);if(!frame){frame=node('iframe');frame.dataset.panel=state.active_key;frame.title='Shared application work';frame.allow='camera; microphone';root.append(frame);}frame.hidden=false;if(frame.getAttribute('src')!==url)frame.src=url;}
+function activeFrame(){
+ return [...$('stage-embed').querySelectorAll('iframe')].find(frame=>frame.dataset.panel===state?.active_key&&!frame.hidden);
+}
+const studioLocation=path=>/^\/(?:dashboard\/(?:studio-broadcasting|studio|live|rooms)|studio\/(?:pipeline|animation))(?:\/|$)/.test(path);
+function frameLocation(frame){
+ try{
+  const url=new URL(frame.contentWindow.location.href);
+  if(url.origin===location.origin&&studioLocation(url.pathname))return url;
+ }catch{ /* A Studio link may open a workspace on another domain. */ }
+}
+function fullStudioLink(frame, fallback){
+ const link=$('stage-studio-full');
+ if(!link)return;
+ const current=frameLocation(frame)||new URL(fallback,location.origin);
+ current.searchParams.delete('nevaeh_embed');
+ link.href=current.href;
+}
+function embed(url,studio=false){
+ const root=$('stage-embed');
+ root.hidden=false;
+ const tools=$('stage-studio-tools');
+ if(tools)tools.hidden=!studio;
+ for(const old of root.querySelectorAll('iframe'))old.hidden=old.dataset.panel!==state.active_key;
+ let frame=activeFrame();
+ if(!frame){
+  frame=node('iframe');frame.dataset.panel=state.active_key;frame.title=studio?'Lightek Studio':'Shared application work';frame.allow='camera; microphone';
+  frame.addEventListener('load',()=>{
+   const current=frameLocation(frame);
+   if(current&&(studio||url.includes('nevaeh_embed=1'))){
+    const document=frame.contentDocument;
+    document?.documentElement.setAttribute('data-nevaeh-studio','');
+    if(studio)document?.addEventListener('click',event=>{
+     const link=event.target.closest?.('a[href]');
+     if(!link||link.target||link.hasAttribute('download'))return;
+     const destination=new URL(link.href,current);
+     if(['http:','https:'].includes(destination.protocol)&&destination.origin!==current.origin){
+      link.target='_blank';
+      link.relList.add('noopener');
+     }
+    },{capture:true});
+   }
+   if(studio&&frame===activeFrame())fullStudioLink(frame,url);
+  });
+  root.append(frame);
+ }
+ frame.hidden=false;
+ if(frame.getAttribute('src')!==url)frame.src=url;
+ if(studio)fullStudioLink(frame,url);
+}
+async function openStudio(){
+ if(!state)return;
+ const existing=state.panels.find(panel=>panel.kind==='studio'&&!panel.unavailable);
+ if(existing){
+  if(state.active_key!==existing.key)await update({operation:'select',key:existing.key});
+  return;
+ }
+ const site=state.content?.site_id;
+ await open({kind:'studio',...(site?{site_id:site}:{})});
+}
+
+function takePageContext(){
+ const content=state?.content, frame=activeFrame(), embedded=frame&&!$('stage-embed').hidden&&frameLocation(frame);
+ const url=embedded||new URL(content?.embed_url||location.href,location.origin);
+ if(!/^\/(dashboard|employee)(\/|$)/.test(url.pathname)&&!studioLocation(url.pathname))return;
+ const query=new URLSearchParams();
+ for(const key of ['site_id','scene_id','project_id']){
+  const value=url.searchParams.get(key);
+  if(/^[1-9][0-9]{0,17}$/.test(value||''))query.set(key,value);
+ }
+ let path=url.pathname, studioView;
+ if(/^\/dashboard\/studio-broadcasting\/workspace(?:\/|$)/.test(path)){
+  const current=/^#\/studio\/([1-9][0-9]{0,17})\/(create|timeline|library|publish)(?:$|[/?])/.exec(url.hash);
+  if(current){
+   path='/dashboard/studio-broadcasting/workspace/'+current[1];
+   query.set('scene_id',current[1]);
+   studioView=current[2];
+  }else{
+   const sceneId=/^\/dashboard\/studio-broadcasting\/workspace\/([1-9][0-9]{0,17})\/?$/.exec(path)?.[1];
+   const scene=sceneId||(!embedded&&content?.scene?.id);
+   if(scene)query.set('scene_id',scene);
+   const views={create:'create',ai:'create',stage:'create',workflows:'create',cast:'create',timeline:'timeline',edit:'timeline',
+    color:'timeline',media:'library',library:'library',publish:'publish',deliver:'publish'};
+   const viewName=views[url.searchParams.get('workspace')];
+   if(typeof viewName==='string')studioView=viewName;
+  }
+ }
+ return {path,search:query.toString()?'?'+query.toString():'',title:$('stage-title').textContent,...(studioView?{studio_view:studioView}:{})};
+}
+
 function renderScript(content){const key=String(content.scene.id);const draft=drafts.get(key);const text=draft?draft.text:content.scene.script;if($('stage-script-text').value!==text)$('stage-script-text').value=text;$('stage-script-text').dataset.scene=key;$('stage-script-status').textContent=draft?'Unsaved local draft':'Saved scene script';
  const direction=$('stage-script-direction'),result=$('stage-draft-result');
  if(!direction||!result)return;
@@ -49,7 +138,18 @@ function renderMap(content){const svg=$('blocking-map');svg.replaceChildren();co
 $('stage-production').onchange=event=>{if(event.target.value)open({kind:'production',id:Number(event.target.value)});};$('stage-scene').onchange=event=>update({operation:'select',key:state.active_key,scene_id:Number(event.target.value)});
 for(const tab of document.querySelectorAll('[data-stage-view]'))tab.onclick=()=>selectView(tab.dataset.stageView);
 for(const link of document.querySelectorAll('[data-stage-kind]'))link.onclick=()=>open({kind:link.dataset.stageKind});
-$('stage-refresh').onclick=refresh;$('stage-studio').onclick=()=>open({kind:'page',path:'/dashboard/studio-broadcasting',label:'Studio library'});
+$('stage-refresh').onclick=refresh;
+$('stage-studio').onclick=openStudio;
+if($('stage-open-studio'))$('stage-open-studio').onclick=openStudio;
+if($('stage-studio-home'))$('stage-studio-home').onclick=()=>{
+ const frame=activeFrame(),url=state?.content?.embed_url;
+ if(!frame||!url)return;
+ const current=frameLocation(frame);
+ const home=new URL(url,location.origin),site=current?.searchParams.get('site_id');
+ if(/^[1-9][0-9]{0,17}$/.test(site||''))home.searchParams.set('site_id',site);
+ frame.contentWindow.location.href=home.href;
+};
+if($('stage-studio-full'))$('stage-studio-full').onclick=()=>fullStudioLink(activeFrame(),state.content.embed_url);
 $('stage-rehearse').onclick=()=>{const content=state?.content;if(content?.kind!=='production')return;presence('working','Preparing a rehearsal request…');sendCommand('/produce rehearse '+JSON.stringify({production_id:content.id,scene_id:content.scene.id,goals}));};
 $('stage-script-text').oninput=event=>{const content=state?.content;if(content?.kind!=='production')return;const key=String(content.scene.id),prior=drafts.get(key);drafts.set(key,{text:event.target.value,version:prior?.version??content.scene.lock_version});$('stage-script-status').textContent='Unsaved local draft';};
 $('stage-save-script').onclick=async()=>{
@@ -144,6 +244,6 @@ if(draftForm){
   suggestions.delete(key);renderScript(content);status.textContent='Draft loaded in the editor. Save script to keep it in Studio.';
  };
 }
-window.NevaehStage={open,refresh,context(){const url=new URL(state?.content?.embed_url||location.href,location.origin);if(!/^\/(dashboard|employee)(\/|$)/.test(url.pathname))return undefined;const query=new URLSearchParams();for(const key of ['site_id','scene_id','project_id']){const value=url.searchParams.get(key);if(/^[1-9][0-9]{0,17}$/.test(value||''))query.set(key,value);}const scene=state?.content?.scene?.id;if(scene&&!query.has('scene_id'))query.set('scene_id',scene);return {path:url.pathname,search:query.toString()?'?'+query.toString():'',title:$('stage-title').textContent};},async receipt(receipt){if(receipt.result?.goal_id){await open({kind:'workforce'});window.NevaehWorkforce?.refresh();return;}let leaf=receipt;while(leaf.downstream)leaf=leaf.downstream;const data=leaf.result||{};if(data.production_id){if(state?.content?.kind==='production'&&state.content.id===data.production_id){await refresh();return;}await open({kind:'production',id:data.production_id,scene_id:data.scene_id});}else if(receipt.id&&!state?.content)await open({kind:'action',id:receipt.id});},presence};
+window.NevaehStage={open,refresh,context:takePageContext,async receipt(receipt){if(receipt.result?.goal_id){await open({kind:'workforce'});window.NevaehWorkforce?.refresh();return;}let leaf=receipt;while(leaf.downstream)leaf=leaf.downstream;const data=leaf.result||{};if(data.production_id){if(state?.content?.kind==='production'&&state.content.id===data.production_id){await refresh();return;}await open({kind:'production',id:data.production_id,scene_id:data.scene_id});}else if(receipt.id&&!state?.content)await open({kind:'action',id:receipt.id});},presence};
 refresh();setInterval(()=>{if(!document.hidden&&!busy)refresh();},10000);
 })();

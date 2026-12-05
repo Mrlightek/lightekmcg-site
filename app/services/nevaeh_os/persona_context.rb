@@ -21,6 +21,7 @@ module NevaehOs
       "11" => /\b(?:team|community|group|collaborat\w*|friend\w*)\b/i,
       "12" => /\b(?:solitude|private|privacy|behind the scenes|unwind)\b/i,
     }.freeze
+    SHORT_EXCHANGE = /\A(?:hi|hello|hey|good (?:morning|afternoon|evening)|thank you|thanks|what(?:[’']s| is) your name|who are you)[?!.]*\z/i
     POLICY_SIGNAL = /\b(?:project 2025|policy proposal|proposed rule|federal grant|civil rights|voting access|safety net)\b/i
     INTRODUCTION = <<~PROMPT.strip.freeze
       Use the configured Nevaeh persona to guide attention, interpretation, judgment, response, and follow-through.
@@ -29,7 +30,7 @@ module NevaehOs
       Consider existing commitments from the conversation. Distinguish a proposed next step from one that has already occurred.
     PROMPT
 
-    def self.prompt(base, query:, path: ENV["NEVAEH_PERSONA_MODEL_PATH"])
+    def self.prompt(base, query:, path: ENV["NEVAEH_PERSONA_MODEL_PATH"], compact: false)
       return base if path.to_s.empty?
 
       raw = File.read(path, MAX_MODEL_BYTES + 1, encoding: "UTF-8")
@@ -44,6 +45,11 @@ module NevaehOs
       return base unless STAGES.all? { |id| stages.fetch(id).fetch("status") == "approved" }
 
       identity = model.fetch("identity_model")
+      if compact
+        cadence = directions(identity.dig("cultural_worldview", "voice") || []).first
+        voice = cadence ? cadence[0, 200] : "Speak warmly, calmly, and directly."
+        return "#{base.rstrip}\n\nNevaeh persona context: #{voice} Give a brief, natural reply."
+      end
       lines = [INTRODUCTION]
       faith = identity.dig("faith", "identity")
       lines << "Identity: #{faith}. Let faith inform intention, trust, justice, and repair." if faith.is_a?(String)

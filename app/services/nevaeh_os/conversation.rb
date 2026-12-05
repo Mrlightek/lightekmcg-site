@@ -356,7 +356,7 @@ module NevaehOs
     def llm_draft(query, persona:)
       return unless ENV['LLM_ENABLED'] == 'true' && persona&.system_key == 'nevaeh'
 
-      LlmReply.draft(query, history: @chat_history)
+      LlmReply.draft(query, history: @chat_history, &@on_token)
     end
 
     def native_response(query, persona: nil)

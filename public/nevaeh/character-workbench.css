@@ -4,7 +4,7 @@
 .character-workbench-heading{justify-content:space-between}
 .character-workbench-heading h2{margin:0}
 .character-workbench-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
-.character-workbench-columns section{border:1px solid #50425b;border-radius:10px;padding:14px;min-width:0}
+.character-workbench-columns section,#studio-artwork{border:1px solid #50425b;border-radius:10px;padding:14px;min-width:0}
 #character-workbench form{display:grid;gap:9px;margin-bottom:12px}
 #character-workbench input:not([type=color],[type=checkbox]),#character-workbench textarea,#character-workbench select{box-sizing:border-box;width:100%;max-width:100%;background:#110e17;color:inherit;border:1px solid #695975;border-radius:7px;padding:8px;font:inherit}
 #character-workbench input[type=color]{width:32px;height:28px;padding:0;vertical-align:middle}
@@ -14,3 +14,7 @@
 #character-workbench a{color:#d6baff}
 #character-workbench-status{min-height:1.5em}
 @media(max-width:640px){.character-workbench-columns{grid-template-columns:1fr}#character-workbench{padding:12px}}
+
+#studio-artwork{margin-top:20px;scroll-margin:12px}
+#character-artwork details[open]{display:grid;gap:6px}
+#character-artwork details label{display:block;margin-top:6px}

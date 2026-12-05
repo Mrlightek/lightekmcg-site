@@ -9,6 +9,8 @@ require File.join(ROOT,"app/services/studio/performance/take")
 require File.join(ROOT,"app/jobs/studio_character_create_job")
 require File.join(ROOT,"app/jobs/studio_blender_preview_job")
 require File.join(ROOT,"app/services/studio/workers/scene_object_mutation")
+require File.join(ROOT, "app/services/studio/native_blender/artwork")
+require File.join(ROOT, "app/jobs/studio_grease_pencil_artwork_job")
 class StudioPerformanceTest < StudioAuthoringTest
   StudioAuthoringTest.instance_methods(false).grep(/^test_/).each { |method| undef_method(method) }
   def ready_actor
@@ -187,6 +189,61 @@ class StudioPerformanceTest < StudioAuthoringTest
     copied=action("cast_create",name:"Portrait variation",copy_photo_from:original.id,request_key:SecureRandom.uuid)
     assert_equal photo.id,StudioAsset.find(copied[:asset_id]).character_photo.blob.id
     assert_raises(ActiveRecord::RecordNotFound){action("cast_create",name:"Foreign copy",copy_photo_from:original.id,user_id:@bob.id,site_id:@other_site.id,request_key:SecureRandom.uuid)}
+  end
+
+  def test_image_layers_build_a_downloadable_grease_pencil_project
+    skip "Set LIGHTEK_TEST_BLENDER=1" unless ENV["LIGHTEK_TEST_BLENDER"] == "1"
+
+    png = Studio::MediaProcess.run!(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=white:s=128x128",
+      "-vf", "drawbox=x=30:y=30:w=60:h=60:color=black:t=fill", "-frames:v", "1", "-threads", "1",
+      "-f", "image2pipe", "-vcodec", "png", "-"])
+    sources = %w[Foreground Background].map do |name|
+      asset = StudioAsset.new(owner: @alice, site: @site, name: name, kind: "image",
+        status: "ready", request_key: SecureRandom.uuid)
+      asset.file.attach(io: StringIO.new(png.b), filename: "#{name}.png", content_type: "image/png", identify: false)
+      asset.save!
+      asset
+    end
+    payload = {name: "Scene artwork", mode: "2_5d", rig: true, role: "background",
+      image_ids: sources.map(&:id), request_key: SecureRandom.uuid}
+    result = action("artwork_create", **payload)
+    assert_equal result, action("artwork_create", **payload)
+    assert_raises(ArgumentError) { action("artwork_create", **payload.merge(image_ids: sources.reverse.map(&:id))) }
+
+    artwork = StudioAsset.find(result.fetch(:asset_id))
+    assert_equal sources.map { |asset| asset.file.blob.id }, artwork.pipeline_sidecars.blobs.pluck(:id)
+    Rails.stub(:root, Pathname.new(ROOT)) { StudioGreasePencilArtworkJob.perform_now(artwork.id) }
+    assert_equal "ready", artwork.reload.status
+    assert_nil artwork.metadata["character_profile"]
+    listed = action("assets_list", surface: "character_design", asset_ids: [artwork.id]).fetch(:assets).first
+    assert listed[:metadata]["grease_pencil"]
+    assert listed[:native_url]
+
+    artwork.native.blob.open do |project|
+      script = <<~PYTHON
+        import bpy
+        from math import isclose
+        objects = bpy.data.objects
+        front, back = objects["Foreground"], objects["Background"]
+        assert front.type in {"GPENCIL", "GREASEPENCIL"} and back.type == front.type
+        assert front.parent.type == "ARMATURE" and back.parent == front.parent
+        assert front.parent_bone != back.parent_bone
+        assert isclose(front.matrix_world.translation.z - back.matrix_world.translation.z, 0.2, abs_tol=1e-4)
+        assert all(objects[name + " · photo reference"].data.packed_file for name in ("Foreground", "Background"))
+        start = front.matrix_world.translation.copy()
+        control = front.parent.pose.bones[front.parent_bone]
+        control.keyframe_insert("location", frame=1)
+        control.location.x += 0.5
+        control.keyframe_insert("location", frame=12)
+        bpy.context.scene.frame_set(12)
+        assert isclose(front.matrix_world.translation.x - start.x, 0.5, abs_tol=1e-4)
+        assert isclose(back.matrix_world.translation.x, 0, abs_tol=1e-4)
+        print("ARTWORK_VERIFIED")
+      PYTHON
+      output = Studio::MediaProcess.run!([Studio::NativeBlender::Runtime.executable, "--background", project.path,
+        "--disable-autoexec", "--threads", "1", "--python-exit-code", "1", "--python-expr", script], timeout: 20)
+      assert_includes output, "ARTWORK_VERIFIED"
+    end
   end
 
   def test_portrait_build_revisions_keep_an_independent_registered_cast_version

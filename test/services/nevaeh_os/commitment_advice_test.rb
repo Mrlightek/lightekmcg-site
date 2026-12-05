@@ -42,7 +42,7 @@ class CommitmentAdviceTest < Minitest::Test
     assert_nil advice(WORK_UPDATE, history: [["Unrelated question", history.last.last]])
     assert_nil advice(PERSONAL_UPDATE, history: history)
     assert_nil advice("The other team might accommodate the change.", history: history)
-    assert_nil advice("The other team confirmed they cannot make the change without missing the deadline.", history: history)
+    assert_nil advice("The other team said they can probably make the change without missing the deadline.", history: history)
     assert_nil advice("#{WORK_UPDATE} Actually, they just said they can't.", history: history)
   end
 
@@ -51,6 +51,35 @@ class CommitmentAdviceTest < Minitest::Test
     assert_nil advice("Make the last-minute change. The other team is already acting on the original plan.")
     assert_nil advice("What's your name?")
     assert_nil advice("A collaborator wants a last-minute change. What would you do?")
+  end
+
+  def test_natural_paraphrases_and_a_change_in_circumstances
+    original = "Someone wants us to push back the release. The design team is already working off the agreed plan. What would you recommend?"
+    initial = advice(original)
+    assert_includes initial.fetch("text"), "keep the agreed plan"
+
+    risk = "They said switching would push the launch back."
+    revised = advice(risk, history: [[original, initial.fetch("text")]])
+    assert_includes revised.fetch("text"), "keep the agreed plan"
+    assert_includes revised.fetch("text"), "smaller change"
+
+    clearance = "They say they can handle it and still hit the deadline."
+    answer = advice(clearance, history: [[original, initial.fetch("text")], [risk, revised.fetch("text")]])
+    assert_includes answer.fetch("text"), "I’d revisit the change"
+    refute answer.key?("inference")
+    refute answer.key?("action_id")
+  end
+
+  def test_personal_paraphrase_and_explicit_conflict
+    initial = "My friend wants me to switch things up, but someone else is depending on me. How would you handle that?"
+    first = advice(initial)
+    update = "The other person says they can't make the switch without breaking our promise."
+    reply = advice(update, history: [[initial, first.fetch("text")]])
+
+    assert_includes reply.fetch("text"), "keep the original promise"
+    assert_includes reply.fetch("text"), "another way to help"
+    assert_nil advice("They said switching would break our promise.", history: [[initial, first.fetch("text")], ["No idea yet.", nil]])
+    assert_nil advice("We could change the plan. Nobody is counting on me. What would you recommend?")
   end
 
   private

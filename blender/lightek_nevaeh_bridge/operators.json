@@ -1,8 +1,8 @@
 {
   "version": [
     3,
-    3,
-    2
+    4,
+    3
   ],
   "operators": {
     "add_dialogue": {
@@ -50,6 +50,12 @@
     "apply_character_style": {
       "label": "Apply Character Shader Style",
       "category": "character_creator",
+      "invoke": false,
+      "modal": false
+    },
+    "apply_cinematic_character": {
+      "label": "Apply Cinematic Setup",
+      "category": "cinematic_panel",
       "invoke": false,
       "modal": false
     },
@@ -107,6 +113,12 @@
       "invoke": false,
       "modal": false
     },
+    "build_animated_short": {
+      "label": "Create One More Roll",
+      "category": "animated_short",
+      "invoke": false,
+      "modal": false
+    },
     "build_camera": {
       "label": "Create Shot Camera",
       "category": "cameras",
@@ -122,6 +134,12 @@
     "build_grip": {
       "label": "Build Grip Rig From Active Camera",
       "category": "grip",
+      "invoke": false,
+      "modal": false
+    },
+    "build_illustrated_actor": {
+      "label": "Build Illustrated Character",
+      "category": "illustrated_actor",
       "invoke": false,
       "modal": false
     },

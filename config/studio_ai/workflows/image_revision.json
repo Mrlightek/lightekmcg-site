@@ -1,0 +1,17 @@
+{
+  "id": "image_revision",
+  "name": "Portrait revision · local checkpoint",
+  "kind": "image",
+  "input_kind": "image",
+  "workflow": {
+    "3": {"class_type": "KSampler", "inputs": {"seed": "$seed", "steps": 20, "cfg": 7, "sampler_name": "euler", "scheduler": "normal", "denoise": 0.45, "model": ["4", 0], "positive": ["6", 0], "negative": ["7", 0], "latent_image": ["12", 0]}},
+    "4": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": "$checkpoint"}},
+    "6": {"class_type": "CLIPTextEncode", "inputs": {"text": "$prompt", "clip": ["4", 1]}},
+    "7": {"class_type": "CLIPTextEncode", "inputs": {"text": "$negative", "clip": ["4", 1]}},
+    "8": {"class_type": "VAEDecode", "inputs": {"samples": ["3", 0], "vae": ["4", 2]}},
+    "9": {"class_type": "SaveImage", "inputs": {"filename_prefix": "Lightek-portrait", "images": ["8", 0]}},
+    "10": {"class_type": "LoadImage", "inputs": {"image": "$input_image"}},
+    "11": {"class_type": "ImageScale", "inputs": {"image": ["10", 0], "upscale_method": "bicubic", "width": 512, "height": 512, "crop": "disabled"}},
+    "12": {"class_type": "VAEEncode", "inputs": {"pixels": ["11", 0], "vae": ["4", 2]}}
+  }
+}

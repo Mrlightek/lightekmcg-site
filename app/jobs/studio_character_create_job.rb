@@ -2,6 +2,7 @@ require "tmpdir"
 require "fileutils"
 class StudioCharacterCreateJob < ApplicationJob
   queue_as :studio
+  self.enqueue_after_transaction_commit = true
   def perform(id)
     asset=StudioAsset.find(id)
     claimed=false

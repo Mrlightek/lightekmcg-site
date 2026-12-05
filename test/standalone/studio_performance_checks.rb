@@ -189,6 +189,41 @@ class StudioPerformanceTest < StudioAuthoringTest
     assert_raises(ActiveRecord::RecordNotFound){action("cast_create",name:"Foreign copy",copy_photo_from:original.id,user_id:@bob.id,site_id:@other_site.id,request_key:SecureRandom.uuid)}
   end
 
+  def test_portrait_build_revisions_keep_an_independent_registered_cast_version
+    skip "Set LIGHTEK_TEST_BLENDER=1" unless ENV["LIGHTEK_TEST_BLENDER"] == "1"
+
+    png = Studio::MediaProcess.run!(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=orange:s=128x128",
+      "-frames:v", "1", "-threads", "1", "-f", "image2pipe", "-vcodec", "png", "-"])
+    source = StudioAsset.new(owner: @alice, site: @site, name: "Portrait reference", kind: "image", status: "ready", request_key: SecureRandom.uuid)
+    source.file.attach(io: StringIO.new(png.b), filename: "portrait.png", content_type: "image/png", identify: false)
+    source.save!
+    initial = action("cast_create", name: "Character workbench", style: "illustrated", hair_style: "high_top",
+      portrait_asset_id: source.id, request_key: SecureRandom.uuid)
+    Rails.stub(:root, Pathname.new(ROOT)) { StudioCharacterCreateJob.perform_now(initial.fetch(:asset_id)) }
+    original = StudioAsset.find(initial.fetch(:asset_id))
+    assert_equal "ready", original.status
+    assert original.metadata.dig("character_profile", "bindings", "jaw_open")
+    assert_equal source.id, original.metadata.fetch("portrait_asset_id")
+    same_key = SecureRandom.uuid
+    changes = {name: "Character workbench revision", wardrobe: "#785152", revision_of_asset_id: original.id, request_key: same_key}
+    result = action("cast_create", **changes)
+    assert_equal result, action("cast_create", **changes)
+    assert_raises(ArgumentError) { action("cast_create", **changes.merge(wardrobe: "#123456")) }
+    Rails.stub(:root, Pathname.new(ROOT)) { StudioCharacterCreateJob.perform_now(result.fetch(:asset_id)) }
+    revised = StudioAsset.find(result.fetch(:asset_id))
+    assert_equal "ready", revised.status
+    assert_equal original.id, revised.metadata.fetch("revision_of_asset_id")
+    assert_equal original.character_photo.blob.id, revised.character_photo.blob.id
+    assert_equal "#785152", revised.metadata.dig("performer_build", "wardrobe")
+    assert_equal "#64388b", original.reload.metadata.dig("performer_build", "wardrobe")
+    refute_equal original.native.blob.id, revised.native.blob.id
+    list = action("assets_list", surface: "character_design", asset_ids: [source.id, original.id, revised.id])
+    listed = list.fetch(:assets).find { |entry| entry[:id] == revised.id }
+    assert listed[:metadata]["can_revise"]
+    assert listed[:metadata]["registered_cast"]
+    assert listed[:native_url]
+  end
+
   def test_performance_real_native_character_animated_movie_and_audible_voice
     skip "Set LIGHTEK_TEST_BLENDER=1" unless ENV["LIGHTEK_TEST_BLENDER"]=="1"
     image=Studio::MediaProcess.run!(["ffmpeg","-v","error","-f","lavfi","-i","color=c=orange:s=256x256",

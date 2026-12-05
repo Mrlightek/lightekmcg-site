@@ -13,7 +13,13 @@ module Studio
         Studio::MediaProcess.temporary_directory("genesis-input-") do |root|
           input=File.join(root,"source");output=File.join(root,"starting.png")
           asset.ai_input.blob.open{|file|FileUtils.cp(file.path,input)}
-          command=[ENV.fetch("LIGHTEK_FFMPEG","ffmpeg"),"-v","error","-y","-protocol_whitelist","file,pipe","-i",input,"-frames:v","1","-vf","scale=1280:704:force_original_aspect_ratio=increase,crop=1280:704","-pix_fmt","rgb24",output]
+          image_revision = asset.metadata.dig("ai_intent", "recipe") == "image_revision"
+          filter = if image_revision
+            "scale=512:512:force_original_aspect_ratio=decrease,pad=512:512:(ow-iw)/2:(oh-ih)/2"
+          else
+            "scale=1280:704:force_original_aspect_ratio=increase,crop=1280:704"
+          end
+          command=[ENV.fetch("LIGHTEK_FFMPEG","ffmpeg"),"-v","error","-y","-protocol_whitelist","file,pipe","-i",input,"-frames:v","1","-vf",filter,"-pix_fmt","rgb24",output]
           if Rails.env.production?
             command=Studio::MediaProcess.container(command.map{|arg|arg.start_with?(root) ? arg.sub(root,"/work") : arg},root:root,image:Studio::NativeBlender::Runtime.image(:media))
           end

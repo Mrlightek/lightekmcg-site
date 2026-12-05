@@ -12,6 +12,7 @@ module Studio
       end
 
       GIB = 1024**3
+      IMAGE_RECIPES = %w[image image_revision].freeze
       WAN_RECIPES = %w[wan22_video wan22_image_video].freeze
       GENESIS = {
         "economy" => {image_edge:512, video_width:512, video_height:288, min_vram:8*GIB, free_vram:4*GIB},
@@ -75,12 +76,12 @@ module Studio
       end
 
       def genesis_profile!(recipe, device, requested="auto")
-        return "economy" if recipe=="image" && device&.fetch(:type,nil)=="cpu" && requested!="quality"
+        return "economy" if IMAGE_RECIPES.include?(recipe) && device&.fetch(:type,nil)=="cpu" && requested!="quality"
         total,free=device.to_h.values_at(:vram_total,:vram_free)
         valid=->(name) { device&.fetch(:type,nil)=="cuda" && total.to_i>=GENESIS.fetch(name)[:min_vram] && free.to_i>=GENESIS.fetch(name)[:free_vram] }
         return "quality" if requested!="economy" && valid.call("quality")
         return "economy" if requested!="quality" && valid.call("economy")
-        if requested=="quality" && (valid.call("economy") || (recipe=="image" && device&.fetch(:type,nil)=="cpu"))
+        if requested=="quality" && (valid.call("economy") || (IMAGE_RECIPES.include?(recipe) && device&.fetch(:type,nil)=="cpu"))
           raise Limit.new("Quality won’t fit on this worker. Try Economy at up to 512 pixels.",{"quality_profile"=>"economy"})
         end
         if WAN_RECIPES.include?(recipe)
@@ -92,7 +93,14 @@ module Studio
       def genesis_graph!(graph,recipe,profile,prepare:false)
         limits=GENESIS.fetch(profile)
         wan=WAN_RECIPES.include?(recipe)
-        nodes=graph.values.select { |node| node["class_type"]==(wan ? "Wan22ImageToVideoLatent" : "EmptyLatentImage") }
+        dimensions = if wan
+          "Wan22ImageToVideoLatent"
+        elsif recipe == "image_revision"
+          "ImageScale"
+        else
+          "EmptyLatentImage"
+        end
+        nodes=graph.values.select { |node| node["class_type"]==dimensions }
         raise Limit.new("This workflow has no supported image or video dimensions. Ask an operator to check the installed recipe.") if nodes.empty?
         nodes.each do |node|
           inputs=node.fetch("inputs")

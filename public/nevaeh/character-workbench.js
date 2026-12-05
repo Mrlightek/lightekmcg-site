@@ -1,0 +1,305 @@
+(() => {
+  const $ = id => document.getElementById(id);
+  const dialog = $('character-workbench');
+  if (!dialog) return;
+
+  const siteField = $('character-site');
+  const portrait = $('character-portrait');
+  const status = $('character-workbench-status');
+  const prefix = '/dashboard/studio-broadcasting';
+  const csrf = document.querySelector('meta[name="csrf-token"]')?.content;
+  const pending = new Set(['uploaded', 'processing']);
+  let assets = [];
+  let selected = '';
+  let followImage = null;
+  let timer;
+  let busy = false;
+  let loading = false;
+  let generation = 0;
+
+  const text = (value, tag = 'p') => {
+    const node = document.createElement(tag);
+    node.textContent = value;
+    return node;
+  };
+  const url = (path, site = siteField.value) => prefix + path + '?site_id=' + encodeURIComponent(site);
+  const assetUrl = (asset, flavor) => url('/assets/' + asset.id + '/' + flavor);
+  const requestKey = () => crypto.randomUUID?.() || Array.from(crypto.getRandomValues(new Uint8Array(16)),
+    value => value.toString(16).padStart(2, '0')).join('');
+
+  async function post(path, body) {
+    const headers = {Accept: 'application/json', 'X-CSRF-Token': csrf};
+    if (!(body instanceof FormData)) {
+      headers['Content-Type'] = 'application/json';
+      body = JSON.stringify(body);
+    }
+    const response = await fetch(url(path), {method: 'POST', credentials: 'same-origin', headers, body});
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || data.status === 'failed') throw Error(data.error || data.message || 'Studio request failed (' + response.status + ').');
+    return data.result || data;
+  }
+
+  function call(action, payload = {}) {
+    return post('/execute', {capability: 'studio.workspace.' + action, payload});
+  }
+
+  function updateButtons() {
+    const disabled = busy || !siteField.value;
+    siteField.disabled = busy;
+    for (const form of [ $('character-upload'), $('character-image-form'), $('character-build') ]) {
+      for (const button of form.querySelectorAll('button')) button.disabled = disabled;
+    }
+    $('character-revise-image').disabled = disabled || !portrait.value;
+    $('character-build-submit').disabled = disabled || (
+      (!$('character-parent').value || $('character-replace').checked) && !portrait.value
+    );
+  }
+
+  function renderReference() {
+    const root = $('character-reference-preview');
+    root.replaceChildren();
+    const asset = assets.find(row => String(row.id) === portrait.value);
+    if (!asset) return;
+    const image = document.createElement('img');
+    image.alt = asset.name;
+    image.src = assetUrl(asset, asset.proxy_url ? 'proxy' : 'original');
+    root.append(image);
+  }
+
+  function clearRevision() {
+    $('character-build').reset();
+    $('character-parent').value = '';
+    $('character-base').hidden = true;
+    $('character-replace-row').hidden = true;
+    $('character-build-clear').hidden = true;
+    $('character-build-submit').textContent = 'Build portrait rig';
+    updateButtons();
+  }
+
+  function reviseCast(asset) {
+    clearRevision();
+    const build = asset.metadata.performer_build;
+    $('character-parent').value = asset.id;
+    $('character-name').value = (asset.name + ' · revision').slice(0, 160);
+    for (const key of ['skin', 'wardrobe', 'hair']) $('character-' + key).value = build[key];
+    $('character-hair-style').value = build.hair_style || 'curls';
+    $('character-base').textContent = 'From ' + asset.name + ' · Cast #' + asset.id;
+    $('character-base').hidden = false;
+    $('character-replace-row').hidden = false;
+    $('character-build-clear').hidden = false;
+    $('character-build-submit').textContent = 'Save new Cast revision';
+    $('character-name').focus();
+    updateButtons();
+  }
+
+  function selectPortrait(id) {
+    portrait.value = String(id);
+    selected = portrait.value;
+    renderReference();
+    updateButtons();
+  }
+
+  function render() {
+    const choices = assets.filter(asset => asset.kind === 'image' && asset.status === 'ready' && (asset.proxy_url || asset.url));
+    portrait.replaceChildren(new Option('Choose a saved image', ''));
+    for (const asset of choices) portrait.add(new Option(asset.name + ' · #' + asset.id, asset.id));
+    if (followImage && choices.some(asset => String(asset.id) === followImage)) {
+      selected = followImage;
+      followImage = null;
+    }
+    portrait.value = choices.some(asset => String(asset.id) === selected) ? selected : '';
+    renderReference();
+    const list = $('character-assets');
+    list.replaceChildren();
+    for (const asset of assets.slice(0, 30)) {
+      const row = document.createElement('article');
+      const metadata = asset.metadata || {};
+      const kind = metadata.registered_cast ? 'Cast' : asset.kind === 'blend' ? 'Rig' : 'Image';
+      const phase = metadata.performer_phase || metadata.ai_phase || asset.status;
+      row.append(text(asset.name, 'strong'), text(kind + ' #' + asset.id + ' · ' + phase.replaceAll('_', ' '), 'small'));
+      if (metadata.reference_asset_id) row.append(text('Revision of image #' + metadata.reference_asset_id, 'small'));
+      if (metadata.revision_of_asset_id) row.append(text('Revision of Cast #' + metadata.revision_of_asset_id, 'small'));
+      if (asset.error) row.append(text(asset.error));
+      if (asset.kind === 'image' && (asset.proxy_url || asset.url) && asset.status === 'ready') {
+        const preview = document.createElement('img');
+        preview.alt = asset.name;
+        preview.src = assetUrl(asset, asset.thumbnail_url ? 'thumbnail' : asset.proxy_url ? 'proxy' : 'original');
+        preview.loading = 'lazy';
+        const button = text('Use as portrait', 'button');
+        button.type = 'button';
+        button.className = 'btn';
+        button.onclick = () => selectPortrait(asset.id);
+        row.append(preview, button);
+      }
+      if (metadata.registered_cast && asset.native_url && asset.status === 'ready') {
+        if (asset.proxy_url) {
+          const inspect = text('Preview rig', 'button');
+          inspect.type = 'button';
+          inspect.className = 'btn';
+          inspect.onclick = async () => {
+            const root = $('character-rig-preview');
+            const preview = document.createElement('div');
+            preview.dataset.assetPreview = assetUrl(asset, 'proxy');
+            preview.setAttribute('aria-label', asset.name + ' preview');
+            const progress = text('Loading ' + asset.name + '…');
+            progress.setAttribute('role', 'status');
+            preview.append(progress);
+            root.replaceChildren(preview);
+            try {
+              await import('/lightek/asset-preview.js?v=2');
+              root.scrollIntoView({block: 'nearest'});
+            } catch {
+              progress.textContent = 'Browser preview is unavailable. Download the packed rig to review it.';
+            }
+          };
+          row.append(inspect);
+        }
+        const link = text('Download Blender rig', 'a');
+        link.href = assetUrl(asset, 'native');
+        link.download = 'cast-' + asset.id + '.blend';
+        row.append(link);
+      }
+      if (metadata.can_revise) {
+        const button = text('Revise Cast', 'button');
+        button.type = 'button';
+        button.className = 'btn';
+        button.onclick = () => reviseCast(asset);
+        row.append(button);
+      }
+      if (asset.status === 'failed' && metadata.performer_build) {
+        const retry = text('Retry build', 'button');
+        retry.type = 'button';
+        retry.className = 'btn';
+        retry.onclick = () => run(async () => {
+          await call('cast.retry', {asset_id: asset.id});
+          status.textContent = 'Cast #' + asset.id + ' queued for retry.';
+        });
+        row.append(retry);
+      }
+      list.append(row);
+    }
+    if (!assets.length) list.append(text('Upload a portrait or generate a concept to begin.'));
+    updateButtons();
+  }
+
+  async function refresh() {
+    if (!dialog.open || !siteField.value || loading) return;
+    const activeGeneration = generation;
+    loading = true;
+    clearTimeout(timer);
+    try {
+      const data = await call('assets.list', {surface: 'character_design'});
+      if (activeGeneration !== generation || !dialog.open) return;
+      assets = data.assets;
+      render();
+      timer = setTimeout(refresh, assets.some(asset => pending.has(asset.status)) ? 2500 : 10000);
+    } catch (error) {
+      if (activeGeneration === generation) status.textContent = error.message;
+    } finally {
+      loading = false;
+      if (activeGeneration !== generation && dialog.open) refresh();
+    }
+  }
+
+  async function run(fn) {
+    if (busy || !siteField.value) return;
+    busy = true;
+    updateButtons();
+    status.textContent = 'Submitting to Studio…';
+    try {
+      await fn();
+      await refresh();
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      busy = false;
+      updateButtons();
+    }
+  }
+
+  $('open-character-workbench').onclick = () => {
+    dialog.showModal();
+    status.textContent = siteField.value ? '' : 'Choose a site with Studio access.';
+    updateButtons();
+    refresh();
+  };
+  $('character-workbench-close').onclick = () => dialog.close();
+  dialog.onclose = () => {
+    clearTimeout(timer);
+    $('character-rig-preview').replaceChildren();
+  };
+  $('character-refresh').onclick = refresh;
+  siteField.onchange = () => {
+    generation++;
+    selected = '';
+    followImage = null;
+    $('character-rig-preview').replaceChildren();
+    status.textContent = '';
+    assets = [];
+    clearRevision();
+    render();
+    refresh();
+  };
+  portrait.onchange = () => selectPortrait(portrait.value);
+  $('character-replace').onchange = updateButtons;
+  $('character-build-clear').onclick = clearRevision;
+
+  $('character-upload').onsubmit = event => {
+    event.preventDefault();
+    run(async () => {
+      const file = $('character-file').files[0];
+      if (!file || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 10 * 1024 * 1024) {
+        throw Error('Choose a JPEG, PNG or WebP portrait up to 10 MB.');
+      }
+      const body = new FormData();
+      body.append('file', file);
+      body.append('purpose', 'studio_asset');
+      const upload = await post('/uploads', body);
+      if (!['image/jpeg', 'image/png', 'image/webp'].includes(upload.content_type)) throw Error('Choose a JPEG, PNG or WebP image.');
+      const result = await call('asset.import', {signed_id: upload.signed_id, name: file.name.slice(0, 160), request_key: requestKey()});
+      followImage = String(result.asset_id);
+      $('character-upload').reset();
+      status.textContent = 'Image #' + result.asset_id + ' uploaded. Studio is preparing it.';
+    });
+  };
+
+  $('character-image-form').onsubmit = event => {
+    event.preventDefault();
+    const revise = event.submitter?.value === 'revise';
+    run(async () => {
+      const prompt = $('character-image-prompt').value.trim();
+      if (!prompt || (revise && !portrait.value)) throw Error('Enter your direction and choose a reference for a revision.');
+      const project = await call('project.create', {name: 'Character concepts', request_key: 'nevaeh-character-concepts-' + siteField.value});
+      const inventory = await call('ai.status', {scene_id: project.scene_id});
+      const worker = inventory.genesis_workers?.find(row => row.image);
+      const recipe = revise ? 'image_revision' : 'image';
+      if (!worker || !inventory.recipes?.some(row => row.id === recipe && row.ready)) {
+        throw Error(inventory.reason || 'This Studio site needs a configured image worker with the requested recipe.');
+      }
+      const payload = {scene_id: project.scene_id, recipe, prompt, genesis_worker_id: worker.id, quality_profile: 'economy', request_key: requestKey()};
+      if (revise) payload.input_asset_id = Number(portrait.value);
+      else payload.aspect_ratio = '1:1';
+      const result = await call('ai.generate', payload);
+      followImage = String(result.asset_id);
+      status.textContent = (revise ? 'Image revision' : 'Portrait') + ' #' + result.asset_id + ' queued.';
+    });
+  };
+
+  $('character-build').onsubmit = event => {
+    event.preventDefault();
+    run(async () => {
+      const parent = $('character-parent').value;
+      const payload = {name: $('character-name').value.trim(), hair_style: $('character-hair-style').value, request_key: requestKey()};
+      if (!payload.name) throw Error('Name your character.');
+      for (const key of ['skin', 'wardrobe', 'hair']) payload[key] = $('character-' + key).value;
+      if (parent) payload.revision_of_asset_id = Number(parent);
+      else payload.style = 'illustrated';
+      if (!parent || $('character-replace').checked) {
+        if (!portrait.value) throw Error('Select a ready portrait image.');
+        payload.portrait_asset_id = Number(portrait.value);
+      }
+      const result = await call('cast.create', payload);
+      status.textContent = 'Cast #' + result.asset_id + ' queued. Review it here when Blender finishes.';
+    });
+  };
+})();

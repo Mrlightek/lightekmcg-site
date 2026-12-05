@@ -119,6 +119,8 @@ gem "dymond_kb", git: "git@github.com:lightekmcg/dymond_kb.git"   # domain: kb
 gem "dymond_booking", git: "git@github.com:lightekmcg/dymond_booking.git"   # domain: booking
 
 gem "faker", "~> 3.8"
+gem "calyx", "~> 0.22.0", require: false
+gem "liquid", "~> 5.14.0", require: false
 
 gem "dwolla_v2", "~> 4.0"
 

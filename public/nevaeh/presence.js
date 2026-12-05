@@ -181,7 +181,7 @@ class Presence extends HTMLElement{
     model.textContent='Local model · '+result.inference.model;
     reply.after(model);
    }
-   if(result.status==='identity'||(result.inference?.provider==='self_hosted_llm'&&result.status==='neural_draft')){
+   if(['identity','announcement_source_needed','rules_draft','commitment_advice'].includes(result.status)||(result.inference?.provider==='self_hosted_llm'&&result.status==='neural_draft')){
     this.chatHistory=[...this.chatHistory,[text.slice(0,1200),result.text.slice(0,1200)]].slice(-3);
    }else if(result.inference?.provider!=='self_hosted_llm'&&result.status!=='draft_incomplete'){
     this.chatHistory=[];

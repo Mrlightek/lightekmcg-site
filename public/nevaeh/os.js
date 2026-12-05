@@ -39,7 +39,7 @@ function recentLocalTurns(agent, mode){
     const turn=hist[index];
     if(turn.ag.id!==agent.id||turn.m!==0)break;
     if(turn.r.status==='draft_incomplete')continue;
-    if(turn.r.status!=='identity'&&turn.r.inference?.provider!=='self_hosted_llm')break;
+    if(!['identity','announcement_source_needed','rules_draft','commitment_advice'].includes(turn.r.status)&&turn.r.inference?.provider!=='self_hosted_llm')break;
     turns.unshift([turn.q.slice(0,1200),turn.r.text.slice(0,1200)]);
   }
   return turns;

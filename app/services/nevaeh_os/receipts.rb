@@ -33,7 +33,13 @@ module NevaehOs
         service=Studio::Director::Rehearsal
         receipt=service.receipt(service.find!(action.result['rehearsal_id'],actor:action.user),actor:action.user)
         value[:downstream]={type:'rehearsal',id:receipt['rehearsal_id'],status:receipt['status'],result:receipt}
-        value[:status]=%w[pending running].include?(receipt['status']) ? 'dispatched' : %w[failed needs_attention].include?(receipt['status']) ? 'failed' : 'completed'
+        value[:status] = case receipt['status']
+        when 'pending', 'running' then 'dispatched'
+        when 'ready' then 'completed'
+        when 'cancelled' then 'cancelled'
+        when 'stale' then 'stale'
+        else 'failed'
+        end
       elsif action.command['kind'] == 'production' && action.result['production_id']
         producer = Studio::Director::Producer
         receipt = producer.receipt(producer.find!(action.result['production_id'], actor: action.user), actor: action.user)

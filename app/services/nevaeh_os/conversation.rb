@@ -29,6 +29,11 @@ module NevaehOs
         announcement = AnnouncementRewrite.reply(text, history: @chat_history)
         return announcement.merge('mode' => mode, 'page_context' => @page_context) if announcement
       end
+      if %w[converse 0 operate 1].include?(mode.to_s) && (selected&.system_key || agent.presence || 'nevaeh') == 'nevaeh' &&
+          !page_action && !binding_id && !dialogue_id && !dialogue_action
+        studio = StudioDelivery.reply(actor: @actor, text: text, page_context: @page_context, request_key: request_key)
+        return studio.merge('mode' => mode, 'page_context' => @page_context) if studio
+      end
       page_sme=selected&.system_key.to_s.start_with?('page_')
       builder_phrase = !page_action && !binding_id && !page_sme && !dialogue_id && defined?(TaskBuilder) && TaskBuilder.claims?(@actor, text)
       if %w[converse 0].include?(mode.to_s) && (selected&.system_key || agent.presence || 'nevaeh') == 'nevaeh' &&

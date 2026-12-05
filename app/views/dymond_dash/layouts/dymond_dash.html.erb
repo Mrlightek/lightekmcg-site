@@ -171,15 +171,13 @@
     <link rel="stylesheet" href="/lightek/guided-tour.css?v=1">
     <script src="/lightek/guided-tour.js?v=2" defer></script>
   <% end %>
-<% if params[:nevaeh_embed] == '1' %>
   <style>
-    .dd-shell > .dd-sidebar, .dd-topbar, .dd-nav-scrim, .business-workspace { display: none !important; }
-    .dd-body { margin-left: 0 !important; }
-    .dd-content { padding: 0 !important; }
+    :is(html[data-nevaeh-studio], body[data-nevaeh-embed]) :is(.dd-shell > .dd-sidebar, .dd-topbar, .dd-nav-scrim, .business-workspace) { display: none !important; }
+    :is(html[data-nevaeh-studio], body[data-nevaeh-embed]) .dd-body { margin-left: 0 !important; }
+    :is(html[data-nevaeh-studio], body[data-nevaeh-embed]) .dd-content { padding: 0 !important; }
   </style>
-<% end %>
 </head>
-<body class="dd-dashboard"<% if params[:nevaeh_embed] != '1' %>
+<body class="dd-dashboard"<% if params[:nevaeh_embed] == '1' %> data-nevaeh-embed<% else %>
   data-tour-app="dashboard" data-tour-account="<%= current_user.id %>"<%= ' data-tour-quiet' if alert.present? || params[:checkout].present? %>
 <% end %>>
 <div class="dd-shell">
@@ -272,6 +270,6 @@
 </div>
 
 <%= render "shared/nevaeh_contextual_help" %>
-<% if current_user&.persisted? %><nevaeh-presence data-site-id="<%= @site.id if defined?(DymondSite::Site) && @site.is_a?(DymondSite::Site) %>"></nevaeh-presence><script src="/nevaeh/voice.js?v=3" defer></script><script src="/nevaeh/page-tasks.js?v=2" defer></script><script src="/lightek/nevaeh-reply-stream.js?v=1" defer></script><script src="/nevaeh/presence.js?v=21" defer></script><% end %>
+<% if current_user&.persisted? %><nevaeh-presence data-site-id="<%= @site.id if defined?(DymondSite::Site) && @site.is_a?(DymondSite::Site) %>"></nevaeh-presence><script src="/nevaeh/voice.js?v=3" defer></script><script src="/nevaeh/page-tasks.js?v=2" defer></script><script src="/lightek/nevaeh-reply-stream.js?v=1" defer></script><script src="/nevaeh/presence.js?v=22" defer></script><% end %>
 </body>
 </html>

@@ -9,3 +9,7 @@
 #stage-script-assist{margin-top:12px}
 #stage-script-assist summary{margin-bottom:10px;cursor:pointer}
 #stage-draft-result{margin:6px 0}
+
+#stage-studio-tools{padding:8px 10px;margin:0;border-bottom:1px solid var(--line)}
+#stage-studio-tools[hidden]{display:none}
+#stage-studio-tools:not([hidden])~iframe{height:calc(100% - 50px)}

@@ -15,10 +15,25 @@ if(path==='/dashboard/nevaeh/stage/script/draft'){
  return route.fulfill({json:{scene_id:9,script:'INT. STUDIO - NIGHT\n\nMAYA waits.'}});
 }
 if(path==='/dashboard/nevaeh/stage/script'){const value=route.request().postDataJSON();content.scene.script=value.script;content.scene.lock_version++;return route.fulfill({json:{lock_version:content.scene.lock_version}});}
-if(path==='/dashboard/nevaeh/stage'){if(route.request().method()==='PATCH'){const value=route.request().postDataJSON();stage.lock_version++;if(value.operation==='open'){const p={...value.panel,key:value.panel.kind==='production'?'production:1':value.panel.kind,label:value.panel.kind==='production'?content.name:'Guide'};stage.panels=stage.panels.filter(x=>x.key!==p.key).concat(p);stage.active_key=p.key;stage.content=p.kind==='production'?content:{kind:'embed',embed_url:'/dashboard/nevaeh/guide'};}}return route.fulfill({json:stage});}
+if(path==='/dashboard/nevaeh/stage'){
+ if(route.request().method()==='PATCH'){
+  const value=route.request().postDataJSON();stage.lock_version++;
+  const studio={kind:'studio',site_id:1,studio_url:'/dashboard/studio-broadcasting?site_id=1',embed_url:'/dashboard/studio-broadcasting?site_id=1&nevaeh_embed=1'};
+  if(value.operation==='open'){
+   const p={...value.panel,key:value.panel.kind==='production'?'production:1':value.panel.kind,label:value.panel.kind==='production'?content.name:value.panel.kind==='studio'?'Studio':'Guide'};
+   stage.panels=stage.panels.filter(x=>x.key!==p.key).concat(p);stage.active_key=p.key;
+   stage.content=p.kind==='production'?content:p.kind==='studio'?studio:{kind:'embed',embed_url:'/dashboard/nevaeh/guide'};
+  }else if(value.operation==='select'){
+   stage.active_key=value.key;
+   stage.content=value.key==='studio'?studio:content;
+  }
+ }
+ return route.fulfill({json:stage});
+}
 if(path==='/dashboard/nevaeh/assistant')return route.fulfill({json:{state:'working',message:'Rehearsal work is ready for review.'}});
 if(path==='/dashboard/nevaeh/state')return route.fulfill({json:{agents:[],memory:{categories:{Preferences:false},items:[]},actions:[],agent_workers:[],host_control:true,watchers:[],kernel:{language_models:1}}});
 if(path==='/dashboard/nevaeh/ask'){sends.push(route.request().postDataJSON());return route.fulfill({json:{text:'The rehearsal request is ready.',status:'ready',influences:[]}});}
+if(path==='/dashboard/studio-broadcasting')return route.fulfill({contentType:'text/html',body:'<h1>Studio library</h1><a href="/dashboard/studio-broadcasting/workspace?site_id=1#/studio/9/create">Open character scene</a><a href="/studio/pipeline?site_id=1">Pipeline Hub</a>'});
 if(path.startsWith('/dashboard/studio-')||path==='/dashboard/nevaeh/guide')return route.fulfill({contentType:'text/html',body:'<h1>Embedded workspace</h1>'});
 return route.fulfill({contentType:'text/html',body:fs.readFileSync(root+'/app/views/dashboard/nevaeh_os/index.html.erb','utf8').replace('<%= csrf_meta_tags %>','<meta name="csrf-token" content="test">') .replace(/<%= render "(stage_scene_form|stage_script_assist)" %>/g,(_,name)=>fs.readFileSync(root+'/app/views/dashboard/nevaeh_os/_'+name+'.html.erb','utf8').replace(/<% Studio::Broadcasting[\s\S]*?<% end %>/,'<option value="1">Lightek Studio</option>'))});});
 await page.goto('https://nevaeh.test/dashboard/nevaeh');await page.getByText('Connected',{exact:true}).waitFor();await page.waitForFunction(()=>{const image=document.querySelector('nevaeh-presence[mode=inline]').shadowRoot.querySelector('.avatar img');return image.complete&&image.naturalWidth===640;});await page.selectOption('#stage-production','1');await page.locator('.map-actor').first().waitFor();await page.screenshot({path:'/tmp/nevaeh-stage-desktop.png',fullPage:true});
@@ -39,6 +54,26 @@ if(content.scene.script)throw Error('The draft was saved before explicit approva
 await page.getByRole('button',{name:'Save script',exact:true}).click();
 await page.getByText('Script saved to Studio.').waitFor();
 if(!content.scene.script.includes('MAYA waits.'))throw Error('The accepted draft was not saved');
+await page.locator('#stage-open-studio').click();
+const studioFrame=page.frameLocator('iframe[title="Lightek Studio"]');
+await studioFrame.getByRole('heading',{name:'Studio library'}).waitFor();
+await studioFrame.getByRole('link',{name:'Open character scene'}).click();
+await studioFrame.getByRole('heading',{name:'Embedded workspace'}).waitFor();
+const current=await page.evaluate(()=>window.NevaehStage.context());
+if(current.path!=='/dashboard/studio-broadcasting/workspace/9'||current.studio_view!=='create'||!current.search.includes('site_id=1'))throw Error('Nevaeh lost the embedded Studio scene and view');
+await page.locator('#work-tabs').getByRole('button',{name:'Family Business — Episode 3',exact:true}).click();
+await page.locator('#stage-open-studio').click();
+await studioFrame.getByRole('heading',{name:'Embedded workspace'}).waitFor();
+await page.getByRole('button',{name:'Studio home',exact:true}).click();
+await studioFrame.getByRole('heading',{name:'Studio library'}).waitFor();
+const fullLink=await page.getByRole('link',{name:'Open full page',exact:true}).getAttribute('href');
+if(!fullLink.endsWith('/dashboard/studio-broadcasting?site_id=1'))throw Error('Missing standalone Studio link');
+await page.locator('#work-tabs').getByRole('button',{name:'Family Business — Episode 3',exact:true}).click();
+await page.waitForFunction(()=>document.querySelector('#stage-title').textContent==='Family Business — Episode 3');
+await page.goto('https://nevaeh.test/dashboard/nevaeh?studio=1');
+await studioFrame.getByRole('heading',{name:'Studio library'}).waitFor();
+if(stage.active_key!=='studio')throw Error('Dashboard Home deep link did not select Studio');
+
 await page.setViewportSize({width:390,height:844});await page.screenshot({path:'/tmp/nevaeh-stage-mobile.png',fullPage:true});if(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth))throw Error('Mobile horizontal overflow');if(errors.length)throw Error(errors.join('\n'));console.log('PASS: scene creation, draft review, persistent script save, shared stage, 3D tools, rehearsal and responsive layout');
 const dock=await browser.newPage();let opened=null;
 await dock.route('https://nevaeh.test/**',async route=>{
@@ -54,6 +89,7 @@ await dock.route('https://nevaeh.test/**',async route=>{
 await dock.goto('https://nevaeh.test/dashboard/servers?site_id=1');
 await dock.getByRole('button',{name:'Open Nevaeh assistant',exact:true}).click();
 await dock.waitForFunction(()=>{const image=document.querySelector('nevaeh-presence').shadowRoot.querySelector('.avatar img');return image.complete&&image.naturalWidth===640;});
+if(await dock.getByRole('link',{name:'Studio',exact:true}).getAttribute('href')!=='/dashboard/nevaeh?studio=1')throw Error('Studio shortcut is missing');
 if(await dock.getByRole('link',{name:'Character design & uploads'}).getAttribute('href')!=='/dashboard/nevaeh?character_design=1')throw Error('Character design shortcut is missing');
 if(await dock.getByRole('link',{name:'Scripts & scenes'}).getAttribute('href')!=='/dashboard/nevaeh?new_scene=1')throw Error('Scene shortcut is missing');
 await dock.getByText('Page tools',{exact:true}).click();

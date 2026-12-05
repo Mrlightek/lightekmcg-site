@@ -32,10 +32,12 @@ module NevaehOs
       location=raw.fetch('path','').to_s+raw.fetch('search','').to_s
       raise ArgumentError,'Page context is too long' if location.bytesize>4096
       uri=URI.parse(location)
-      raise ArgumentError,'Use a local application page as context' unless uri.scheme.nil? && uri.host.nil? && uri.fragment.nil? && uri.path.match?(/\A\/(?:dashboard|employee)(?:\/[a-zA-Z0-9_-]+)*\/?\z/)
+      local_path = uri.path.match?(%r{\A/(?:dashboard|employee)(?:/[a-zA-Z0-9_-]+)*/?\z}) ||
+        uri.path.match?(%r{\A/studio/(?:pipeline|animation)(?:/[a-zA-Z0-9_-]+)*/?\z})
+      raise ArgumentError,'Use a local application page as context' unless uri.scheme.nil? && uri.host.nil? && uri.fragment.nil? && local_path
       query=URI.decode_www_form(uri.query.to_s).select { |key,val| %w[site_id scene_id project_id].include?(key) && val.match?(/\A[1-9][0-9]{0,17}\z/) }.to_h
       query=raw.slice('site_id','scene_id','project_id').select { |_key,val| val.to_s.match?(/\A[1-9][0-9]{0,17}\z/) }.transform_values(&:to_s).merge(query)
-      if uri.path.start_with?('/dashboard/studio-broadcasting/workspace/')
+      if uri.path.match?(%r{\A/dashboard/studio-broadcasting/workspace(?:/[1-9][0-9]{0,17})?/?\z})
         query['studio_view']=raw['studio_view'] if %w[create timeline library publish].include?(raw['studio_view'])
         %w[asset_id artifact_id].each { |key| query[key]=raw[key].to_s if raw[key].to_s.match?(/\A[1-9][0-9]{0,17}\z/) }
       end

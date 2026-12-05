@@ -24,6 +24,10 @@ module NevaehOs
       when 'production'
         production=production!(data.fetch('id'));scene=production.studio_scenes.find(data['scene_id'] || production.studio_scenes.order(:id).first!.id)
         {'key'=>"production:#{production.id}",'kind'=>kind,'id'=>production.id,'scene_id'=>scene.id,'label'=>production.name.first(80)}
+      when 'studio'
+        site = Studio::Broadcasting::Access.sites(@actor).find(data['site_id']) if data['site_id'].present?
+        Studio::Broadcasting::Access.authorize!(@actor.reload, site) if site
+        {'key' => 'studio', 'kind' => 'studio', 'label' => 'Studio', 'site_id' => site&.id}.compact
       when 'action'
         action=NevaehOsAction.where(user:@actor).find(data.fetch('id'))
         {'key'=>"action:#{action.id}",'kind'=>kind,'id'=>action.id,'label'=>"Task ##{action.id}"}
@@ -41,7 +45,7 @@ module NevaehOs
       when 'page'
         path=page!(data.fetch('path'))
         {'key'=>"page:#{Digest::SHA256.hexdigest(path).first(16)}",'kind'=>kind,'path'=>path,'label'=>data.fetch('label','Application').to_s.first(80)}
-      else raise ArgumentError,'Choose a production, task, workers, guide, learning or dashboard page'
+      else raise ArgumentError,'Choose Studio, a production, task, workers, guide, learning or dashboard page'
       end
     end
     def update!(data)
@@ -98,6 +102,11 @@ module NevaehOs
           scenes:production.studio_scenes.order(:id).map { |row| {id:row.id,name:row.name} },objects:scene.scene_objects.order(:id).limit(256).map { |object| {id:object.id,name:object.name,type:object.object_type,location:object.definition.fetch('location',[0,0,0]),character:!!(object.definition['character_profile'] || object.definition['director_speaker'] || object.definition['blocking_actor']),speaker:object.definition['director_speaker'],listener:object.definition.dig('story_relation','look_at'),takes:Array(object.definition['performance_takes'].presence || [object.definition['performance']].compact).map { |take| take.slice('start','duration','audio_asset_id') }} },
           previews:previews,worker_steps:story&.manifest&.fetch('stages',{}),rehearsal:rehearsal && Studio::Director::Rehearsal.receipt(rehearsal,actor:@actor),operations:operations.map { |op| {id:op.id,type:op.operation_type,status:op.status,error:op.error_message} },
           embed_url:"/dashboard/studio-broadcasting/workspace/#{scene.id}?site_id=#{site}&workspace=3d&nevaeh_embed=1"}
+      when 'studio'
+        site_id = panel['site_id']
+        query = site_id ? "?site_id=#{site_id}" : ''
+        url = "/dashboard/studio-broadcasting#{query}"
+        {kind: 'studio', site_id: site_id, studio_url: url, embed_url: "#{url}#{site_id ? '&' : '?'}nevaeh_embed=1"}
       when 'action'
         {kind:'action',receipt:Receipts.for(NevaehOsAction.where(user:@actor).find(panel['id']))}
       when 'workforce' then {kind:'workforce'}

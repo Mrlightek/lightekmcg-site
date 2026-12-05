@@ -9,6 +9,22 @@ require File.join(ROOT, "app/services/nevaeh_os/scene_script_draft")
 class NevaehSceneWritingChecks < NevaehStageRehearsalChecks
   def self.runnable_methods = instance_methods(false).grep(/^test_/).map(&:to_s)
 
+  def test_full_studio_panel_persists_the_authorized_site_and_uses_the_existing_studio
+    panel = {"kind" => "studio", "site_id" => @site.id}
+    saved = stage.update!("operation" => "open", "lock_version" => stage.read.fetch(:lock_version), "panel" => panel)
+    reopened = NevaehOs::Stage.new(@alice).read
+    assert_equal "studio", saved.fetch(:active_key)
+    assert_equal saved.fetch(:content), reopened.fetch(:content)
+    assert_equal "/dashboard/studio-broadcasting?site_id=#{@site.id}", reopened.dig(:content, :studio_url)
+    assert_equal "/dashboard/studio-broadcasting?site_id=#{@site.id}&nevaeh_embed=1", reopened.dig(:content, :embed_url)
+    assert_raises(ActiveRecord::RecordNotFound) { stage.normalize(panel.merge("site_id" => 999_999_999)) }
+
+    context = NevaehOs::PageContext.normalize("path" => "/studio/pipeline", "search" => "?site_id=#{@site.id}")
+    assert_equal "studio", NevaehOs::PageContext.area(context).first
+    assert_equal @site.id.to_s, context.fetch("site_id")
+    assert_raises(ArgumentError) { NevaehOs::PageContext.normalize("path" => "//elsewhere.test/studio/pipeline") }
+  end
+
   def test_new_production_and_additional_scene_are_persisted_and_request_safe
     input = {"site_id" => @site.id, "production_name" => "The Night Shift",
       "scene_name" => "At the loading dock", "request_key" => SecureRandom.uuid}

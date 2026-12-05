@@ -17,7 +17,7 @@ class StudioGreasePencilArtworkJob < ApplicationJob
     Studio::MediaProcess.temporary_directory("grease-pencil-") do |root|
       settings.fetch("layers").each_with_index do |layer, index|
         blob = asset.pipeline_sidecars.blobs.find(layer.fetch("blob_id"))
-        prepare_image(blob, root, index)
+        prepare_image(blob, root, index, settings["look"] == "photo" ? 2048 : 512)
       end
       File.write(File.join(root, "artwork.json"), JSON.generate(settings.except("layers").merge("layers" =>
         settings.fetch("layers").map { |layer| layer.slice("name") })))
@@ -45,12 +45,12 @@ class StudioGreasePencilArtworkJob < ApplicationJob
 
   private
 
-  def prepare_image(blob, root, index)
+  def prepare_image(blob, root, index, edge)
     input = File.join(root, "input")
     blob.open { |file| FileUtils.cp(file.path, input) }
     binary = Rails.env.production? ? "ffmpeg" : ENV.fetch("LIGHTEK_FFMPEG", "ffmpeg")
     run(root, [binary, "-v", "error", "-y", "-protocol_whitelist", "file,pipe", "-max_pixels", "16777216",
-      "-i", input, "-frames:v", "1", "-vf", "scale=512:512:force_original_aspect_ratio=decrease,setsar=1",
+      "-i", input, "-frames:v", "1", "-vf", "scale=#{edge}:#{edge}:force_original_aspect_ratio=decrease,setsar=1",
       "-pix_fmt", "rgba", "-threads", "1", File.join(root, "layer_#{index}.png")], :media, 30)
   end
 

@@ -194,8 +194,8 @@ class StudioPerformanceTest < StudioAuthoringTest
   def test_image_layers_build_a_downloadable_grease_pencil_project
     skip "Set LIGHTEK_TEST_BLENDER=1" unless ENV["LIGHTEK_TEST_BLENDER"] == "1"
 
-    png = Studio::MediaProcess.run!(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=white:s=128x128",
-      "-vf", "drawbox=x=30:y=30:w=60:h=60:color=black:t=fill", "-frames:v", "1", "-threads", "1",
+    png = Studio::MediaProcess.run!(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=0x120E11:s=128x128",
+      "-vf", "drawbox=x=30:y=30:w=60:h=60:color=0x3F3034:t=fill", "-frames:v", "1", "-threads", "1",
       "-f", "image2pipe", "-vcodec", "png", "-"])
     sources = %w[Foreground Background].map do |name|
       asset = StudioAsset.new(owner: @alice, site: @site, name: name, kind: "image",
@@ -226,6 +226,18 @@ class StudioPerformanceTest < StudioAuthoringTest
         objects = bpy.data.objects
         front, back = objects["Foreground"], objects["Background"]
         assert front.type in {"GPENCIL", "GREASEPENCIL"} and back.type == front.type
+        assert bpy.context.view_layer.objects.active == front
+        assert all(space.region_3d.view_perspective == "CAMERA"
+                   for screen in bpy.data.screens for area in screen.areas if area.type == "VIEW_3D"
+                   for space in [area.spaces.active] if space.region_3d)
+        if front.type == "GPENCIL":
+            points = [point.co for layer in front.data.layers for frame in layer.frames
+                      for stroke in frame.strokes for point in stroke.points]
+        else:
+            points = [point.vector for layer in front.data.layers for frame in layer.frames
+                      for point in frame.drawing.attributes["position"].data]
+        positions = [front.matrix_world @ point for point in points]
+        assert len(positions) >= 4 and all(abs(point.x) < 0.4 and abs(point.y) < 0.4 for point in positions)
         assert front.parent.type == "ARMATURE" and back.parent == front.parent
         assert front.parent_bone != back.parent_bone
         assert isclose(front.matrix_world.translation.z - back.matrix_world.translation.z, 0.2, abs_tol=1e-4)
@@ -243,6 +255,50 @@ class StudioPerformanceTest < StudioAuthoringTest
       output = Studio::MediaProcess.run!([Studio::NativeBlender::Runtime.executable, "--background", project.path,
         "--disable-autoexec", "--threads", "1", "--python-exit-code", "1", "--python-expr", script], timeout: 20)
       assert_includes output, "ARTWORK_VERIFIED"
+    end
+  end
+
+  def test_photo_artwork_preserves_the_whole_photo_and_alpha_without_template_geometry
+    skip "Set LIGHTEK_TEST_BLENDER=1" unless ENV["LIGHTEK_TEST_BLENDER"] == "1"
+
+    png = Studio::MediaProcess.run!(["ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+      "color=red@0.5:s=128x64,format=rgba", "-frames:v", "1", "-threads", "1",
+      "-f", "image2pipe", "-vcodec", "png", "-"])
+    source = StudioAsset.new(owner: @alice, site: @site, name: "Color portrait", kind: "image",
+      status: "ready", request_key: SecureRandom.uuid)
+    source.file.attach(io: StringIO.new(png.b), filename: "photo.png", content_type: "image/png", identify: false)
+    source.save!
+    result = action("artwork_create", name: "Preserved photo", mode: "2d", look: "photo", rig: true,
+      role: "character", image_ids: [source.id], request_key: SecureRandom.uuid)
+
+    artwork = StudioAsset.find(result.fetch(:asset_id))
+    Rails.stub(:root, Pathname.new(ROOT)) { StudioGreasePencilArtworkJob.perform_now(artwork.id) }
+    assert_equal "ready", artwork.reload.status
+    listed = action("assets_list", surface: "character_design", asset_ids: [artwork.id]).fetch(:assets).first
+    assert listed[:metadata]["photo_artwork"]
+    assert_equal source.id, listed[:metadata]["photo_source_id"]
+    refute listed[:metadata]["grease_pencil"]
+    artwork.native.blob.open do |project|
+      script = <<~PYTHON
+        import bpy, math
+        scene = bpy.context.scene
+        assert sorted(obj.type for obj in scene.objects) == ["ARMATURE", "CAMERA", "MESH"]
+        plane = bpy.data.objects["Color portrait"]
+        assert math.isclose(plane.dimensions.x / plane.dimensions.y, 2.0)
+        assert len(plane.data.polygons) == 1
+        assert plane.parent.type == "ARMATURE"
+        nodes = plane.active_material.node_tree.nodes
+        image = next(node.image for node in nodes if node.type == "TEX_IMAGE")
+        assert image.packed_file and image.size[0] / image.size[1] == 2
+        r, g, b, alpha = image.pixels[:4]
+        assert r > .9 and g < .05 and b < .05 and .45 < alpha < .55
+        assert any(link.from_socket.name == "Alpha" and link.to_node.type == "MIX_SHADER"
+                   for link in plane.active_material.node_tree.links)
+        print("PRESERVED_PHOTO_VERIFIED")
+      PYTHON
+      output = Studio::MediaProcess.run!([Studio::NativeBlender::Runtime.executable, "--background", project.path,
+        "--disable-autoexec", "--threads", "1", "--python-exit-code", "1", "--python-expr", script], timeout: 20)
+      assert_includes output, "PRESERVED_PHOTO_VERIFIED"
     end
   end
 

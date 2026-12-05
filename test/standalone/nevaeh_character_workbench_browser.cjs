@@ -78,9 +78,11 @@ const html = '<meta name="csrf-token" content="test"><button id="open-character-
             assert.equal(payload.mode, '2_5d');
             assert.equal(payload.role, 'character');
             assert.equal(payload.rig, true);
-            assets.push({id: 30, name: payload.name, kind: 'blend', status: 'ready', native_url: 'present',
-              metadata: {grease_pencil: true}});
-            result = {asset_id: 30};
+            assert.ok(['photo', 'trace'].includes(payload.look));
+            const photo = payload.look === 'photo';
+            assets.push({id: photo ? 31 : 30, name: payload.name, kind: 'blend', status: 'ready', native_url: 'present',
+              metadata: {grease_pencil: !photo, photo_artwork: photo}});
+            result = {asset_id: photo ? 31 : 30};
             break;
           case 'studio.workspace.cast.create': {
             const id = payload.revision_of_asset_id ? 22 : 21;
@@ -117,13 +119,18 @@ const html = '<meta name="csrf-token" content="test"><button id="open-character-
     await page.waitForFunction(() => document.querySelector('#character-portrait').value === '13');
     await page.getByLabel('Artwork name').fill('Maya artwork');
     await page.getByLabel('Dimension').selectOption('2_5d');
-    await page.getByLabel('Add a pose control for each drawing').check();
+    await page.getByLabel('Add a pose control for each layer').check();
+    await page.getByRole('button', {name: 'Build photo artwork'}).click();
+    const photo = page.getByRole('link', {name: 'Download photo artwork'});
+    await photo.waitFor();
+    assert.equal(await photo.getAttribute('href'), '/dashboard/studio-broadcasting/assets/31/native?site_id=4');
+    await page.getByLabel('Appearance').selectOption('trace');
     await page.getByRole('button', {name: 'Build Grease Pencil artwork'}).click();
     const artwork = page.getByRole('link', {name: 'Download Grease Pencil project'});
     await artwork.waitFor();
     assert.equal(await artwork.getAttribute('href'), '/dashboard/studio-broadcasting/assets/30/native?site_id=4');
     await page.getByLabel('Character name').fill('Maya');
-    await page.getByRole('button', {name: 'Build portrait rig'}).click();
+    await page.getByRole('button', {name: 'Build template Cast rig'}).click();
     await page.getByRole('button', {name: 'Revise Cast'}).click();
     await page.locator('#character-wardrobe').fill('#794351');
     await page.getByRole('button', {name: 'Save new Cast revision'}).click();

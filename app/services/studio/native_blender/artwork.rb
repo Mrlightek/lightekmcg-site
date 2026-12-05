@@ -10,11 +10,13 @@ module Studio
         name = payload.fetch("name", "").to_s.strip
         mode = payload.fetch("mode", "").to_s
         role = payload.fetch("role", "").to_s
+        look = payload.fetch("look", "trace")
         rig = payload["rig"]
         ids = payload["image_ids"]
         key = payload.fetch("request_key", "").to_s
         raise ArgumentError, "Name the artwork (up to 160 characters)" unless name.length.between?(1, 160)
         raise ArgumentError, "Choose 2D or 2.5D and an artwork role" unless MODES.include?(mode) && ROLES.include?(role)
+        raise ArgumentError, "Choose photo layers or Grease Pencil strokes" unless %w[photo trace].include?(look)
         raise ArgumentError, "Choose whether to include pose controls" unless [true, false].include?(rig)
         unless ids.is_a?(Array) && ids.length.between?(1, 4) && ids.uniq.length == ids.length &&
                ids.all? { |id| id.is_a?(Integer) && id.positive? }
@@ -27,6 +29,7 @@ module Studio
         blobs = sources.map { |source| Studio::Performance::Cast.library_photo(access, source.id) }
         layers = sources.zip(blobs).map { |source, blob| {"source_id" => source.id, "blob_id" => blob.id, "name" => source.name} }
         settings = {"name" => name, "mode" => mode, "role" => role, "rig" => rig, "layers" => layers}
+        settings["look"] = look if look == "photo"
         asset = access.user.with_lock do
           stored = StudioAsset.find_by(owner: access.user, request_key: key)
           if stored

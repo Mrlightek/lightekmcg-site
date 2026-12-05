@@ -2,7 +2,7 @@
   <header class="character-workbench-heading">
     <h2 id="character-workbench-title">Character design</h2>
     <div class="character-actions">
-      <a href="#studio-artwork">Grease Pencil artwork</a>
+      <a href="#studio-artwork">Image artwork</a>
       <button type="button" class="btn" id="character-workbench-close">Close</button>
     </div>
   </header>
@@ -35,8 +35,8 @@
       </form>
     </section>
     <section aria-labelledby="character-cast-title">
-      <h3 id="character-cast-title">Cast builds</h3>
-      <p>Build an editable illustrated rig from a selected portrait. Each revision saves a new Cast asset.</p>
+      <h3 id="character-cast-title">Template Cast rigs</h3>
+      <p>Apply a portrait texture to a stock illustrated performer with preset facial features, hair, and body. Use Image artwork to keep the face and hair from the photo.</p>
       <form id="character-build">
         <input id="character-parent" type="hidden">
         <p id="character-base" hidden></p>
@@ -51,20 +51,26 @@
           <label for="character-hair">Hair color <input id="character-hair" type="color" value="#211916"></label>
         </div>
         <div class="character-actions">
-          <button type="submit" class="btn primary" id="character-build-submit">Build portrait rig</button>
+          <button type="submit" class="btn primary" id="character-build-submit">Build template Cast rig</button>
           <button type="button" class="btn" id="character-build-clear" hidden>Start a new build</button>
         </div>
       </form>
     </section>
   </div>
   <section id="studio-artwork" aria-labelledby="studio-artwork-title">
-    <h3 id="studio-artwork-title">Grease Pencil artwork</h3>
-    <p>Trace the selected image into editable monochrome strokes. The color image stays in the Blender project as a reference. Add prepared images from front to back for separate parts or depth.</p>
+    <h3 id="studio-artwork-title">Image artwork</h3>
+    <p>Use your selected image. For independent parts or depth, add prepared layers from front to back.</p>
     <form id="character-artwork">
       <label for="character-artwork-name">Artwork name</label>
       <input id="character-artwork-name" maxlength="160" required>
       <label for="character-artwork-role">Asset type</label>
       <select id="character-artwork-role"><option value="character">Character</option><option value="background">Place</option><option value="prop">Prop</option></select>
+      <label for="character-artwork-look">Appearance</label>
+      <select id="character-artwork-look">
+        <option value="photo">Keep the uploaded photo</option>
+        <option value="trace">Trace as Grease Pencil strokes</option>
+      </select>
+      <p id="character-artwork-look-note">Keep the face, hair, colors, and background in the image. Transparent PNGs keep their cutout edges.</p>
       <label for="character-artwork-mode">Dimension</label>
       <select id="character-artwork-mode"><option value="2d">2D drawing</option><option value="2_5d">2.5D layered artwork</option></select>
       <details>
@@ -74,12 +80,18 @@
           <select id="character-artwork-layer-<%= number %>" data-artwork-layer></select>
         <% end %>
       </details>
-      <label><input id="character-artwork-rig" type="checkbox"> Add a pose control for each drawing</label>
-      <button type="submit" class="btn primary" id="character-artwork-submit">Build Grease Pencil artwork</button>
+      <label><input id="character-artwork-rig" type="checkbox"> Add a pose control for each layer</label>
+      <button type="submit" class="btn primary" id="character-artwork-submit">Build photo artwork</button>
     </form>
   </section>
-  <div id="character-rig-preview"></div>
   <h3>Recent images, artwork and Cast versions</h3>
+  <section id="character-preview-panel" aria-labelledby="character-preview-label" hidden>
+    <div class="character-workbench-heading">
+      <h4 id="character-preview-label"></h4>
+      <button type="button" class="btn" id="character-preview-close">Close rig preview</button>
+    </div>
+    <div id="character-rig-preview"></div>
+  </section>
   <div id="character-assets" class="character-assets"></div>
   <button type="button" class="btn" id="character-refresh">Refresh</button>
 </dialog>

@@ -7,6 +7,9 @@
   const portrait = $('character-portrait');
   const status = $('character-workbench-status');
   const artworkForm = $('character-artwork');
+  const look = $('character-artwork-look');
+  const previewPanel = $('character-preview-panel');
+  const previewRoot = $('character-rig-preview');
   const artworkLayers = [...artworkForm.querySelectorAll('[data-artwork-layer]')];
   const prefix = '/dashboard/studio-broadcasting';
   const csrf = document.querySelector('meta[name="csrf-token"]')?.content;
@@ -75,7 +78,7 @@
     $('character-base').hidden = true;
     $('character-replace-row').hidden = true;
     $('character-build-clear').hidden = true;
-    $('character-build-submit').textContent = 'Build portrait rig';
+    $('character-build-submit').textContent = 'Build template Cast rig';
     updateButtons();
   }
 
@@ -123,7 +126,8 @@
     for (const asset of assets.slice(0, 30)) {
       const row = document.createElement('article');
       const metadata = asset.metadata || {};
-      const kind = metadata.grease_pencil ? 'Grease Pencil' : metadata.registered_cast ? 'Cast' : asset.kind === 'blend' ? 'Rig' : 'Image';
+      const artworkKind = metadata.photo_artwork ? 'Photo artwork' : metadata.grease_pencil ? 'Grease Pencil' : null;
+      const kind = artworkKind || (metadata.registered_cast ? 'Cast' : asset.kind === 'blend' ? 'Rig' : 'Image');
       const phase = metadata.artwork_phase || metadata.performer_phase || metadata.ai_phase || asset.status;
       row.append(text(asset.name, 'strong'), text(kind + ' #' + asset.id + ' · ' + phase.replaceAll('_', ' '), 'small'));
       if (metadata.reference_asset_id) row.append(text('Revision of image #' + metadata.reference_asset_id, 'small'));
@@ -146,17 +150,19 @@
           inspect.type = 'button';
           inspect.className = 'btn';
           inspect.onclick = async () => {
-            const root = $('character-rig-preview');
+            const label = asset.name + ' · ' + (metadata.performer_build ? 'Template rig' : 'Cast rig') + ' #' + asset.id;
+            $('character-preview-label').textContent = label;
+            previewPanel.hidden = false;
             const preview = document.createElement('div');
             preview.dataset.assetPreview = assetUrl(asset, 'proxy');
             preview.setAttribute('aria-label', asset.name + ' preview');
             const progress = text('Loading ' + asset.name + '…');
             progress.setAttribute('role', 'status');
             preview.append(progress);
-            root.replaceChildren(preview);
+            previewRoot.replaceChildren(preview);
             try {
               await import('/lightek/asset-preview.js?v=2');
-              root.scrollIntoView({block: 'nearest'});
+              if (preview.isConnected) previewPanel.scrollIntoView({block: 'nearest'});
             } catch {
               progress.textContent = 'Browser preview is unavailable. Download the packed rig to review it.';
             }
@@ -168,13 +174,21 @@
         link.download = 'cast-' + asset.id + '.blend';
         row.append(link);
       }
-      if (metadata.grease_pencil && asset.native_url && asset.status === 'ready') {
-        const link = text('Download Grease Pencil project', 'a');
+      if (artworkKind && asset.native_url && asset.status === 'ready') {
+        const original = choices.find(image => image.id === metadata.photo_source_id);
+        if (original) {
+          const reference = document.createElement('img');
+          reference.alt = asset.name + ' · uploaded photo';
+          reference.src = assetUrl(original, original.thumbnail_url ? 'thumbnail' : original.proxy_url ? 'proxy' : 'original');
+          reference.loading = 'lazy';
+          row.append(reference);
+        }
+        const link = text(metadata.photo_artwork ? 'Download photo artwork' : 'Download Grease Pencil project', 'a');
         link.href = assetUrl(asset, 'native');
         link.download = 'artwork-' + asset.id + '.blend';
         row.append(link);
       }
-      if (metadata.grease_pencil && asset.status === 'failed') {
+      if (artworkKind && asset.status === 'failed') {
         const retry = text('Retry artwork build', 'button');
         retry.type = 'button';
         retry.className = 'btn';
@@ -258,17 +272,18 @@
   $('character-workbench-close').onclick = () => dialog.close();
   dialog.onclose = () => {
     clearTimeout(timer);
-    $('character-rig-preview').replaceChildren();
+    closeRigPreview();
   };
   $('character-refresh').onclick = refresh;
   siteField.onchange = () => {
     generation++;
     selected = '';
     followImage = null;
-    $('character-rig-preview').replaceChildren();
+    closeRigPreview();
     status.textContent = '';
     assets = [];
     artworkForm.reset();
+    describeArtworkLook();
     clearRevision();
     render();
     refresh();
@@ -318,6 +333,21 @@
     });
   };
 
+  function closeRigPreview() {
+    previewPanel.hidden = true;
+    previewRoot.replaceChildren();
+  }
+
+  function describeArtworkLook() {
+    const photo = look.value === 'photo';
+    $('character-artwork-submit').textContent = photo ? 'Build photo artwork' : 'Build Grease Pencil artwork';
+    $('character-artwork-look-note').textContent = photo
+      ? 'Keep the face, hair, colors, and background in the image. Transparent PNGs keep their cutout edges.'
+      : 'Trace visible edges into editable monochrome strokes and include the color photo as a reference.';
+  }
+
+  $('character-preview-close').onclick = closeRigPreview;
+  look.onchange = describeArtworkLook;
   artworkForm.onsubmit = event => {
     event.preventDefault();
     run(async () => {
@@ -327,10 +357,12 @@
         name: $('character-artwork-name').value.trim(),
         role: $('character-artwork-role').value,
         mode: $('character-artwork-mode').value,
+        look: look.value,
         rig: $('character-artwork-rig').checked,
         image_ids: layers,
         request_key: requestKey()
       });
+      closeRigPreview();
       status.textContent = 'Artwork #' + result.asset_id + ' queued. Download it below when it is ready.';
     });
   };

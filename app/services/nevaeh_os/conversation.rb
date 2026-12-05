@@ -31,6 +31,11 @@ module NevaehOs
       end
       page_sme=selected&.system_key.to_s.start_with?('page_')
       builder_phrase = !page_action && !binding_id && !page_sme && !dialogue_id && defined?(TaskBuilder) && TaskBuilder.claims?(@actor, text)
+      if %w[converse 0].include?(mode.to_s) && (selected&.system_key || agent.presence || 'nevaeh') == 'nevaeh' &&
+          !builder_phrase && !page_action && !binding_id && !dialogue_id && !dialogue_action
+        advice = CommitmentAdvice.reply(text, history: @chat_history)
+        return advice.merge('mode' => mode, 'page_context' => @page_context) if advice
+      end
       if (selected&.system_key || agent.presence || 'nevaeh') == 'nevaeh' &&
           !builder_phrase && !page_action && !binding_id && !dialogue_id && !dialogue_action &&
           (market_raise = %r{\A/market\s+raise(?:\s+(\{.*\}))?\z}im.match(text.to_s.strip))

@@ -52,9 +52,11 @@ module NevaehOs
         previous = messages.last&.fetch(:content)
         messages << { role: "user", content: query }
         revision = TARGETED_REVISION.match(query.strip)
-        return edit_sentence(previous, revision) if revision
+        user_context = messages.select { |message| message[:role] == "user" }.last(2).map { |message| message[:content] }.join("\n")
+        persona_prompt = PersonaContext.prompt(SYSTEM_PROMPT, query: user_context)
+        return edit_sentence(previous, revision, system_prompt: persona_prompt) if revision
 
-        answer = complete(messages)
+        answer = complete(messages, system_prompt: persona_prompt)
         return unless answer
 
         requested = EXACT_COUNT.match(query)
@@ -67,7 +69,7 @@ module NevaehOs
             { role: "assistant", content: answer },
             { role: "user", content: "Rewrite the draft with exactly #{count} complete sentences. Return only the revised draft." }
           ]
-          lines = sentences(complete(correction).to_s)
+          lines = sentences(complete(correction, system_prompt: persona_prompt).to_s)
         end
         return incomplete("I couldn't produce a #{count}-sentence draft.") if lines.length < count
 
@@ -79,7 +81,7 @@ module NevaehOs
 
       private
 
-      def edit_sentence(previous, revision)
+      def edit_sentence(previous, revision, system_prompt:)
         target = ORDINALS.index(revision[1].downcase)
         phrase = revision[2].strip.delete_prefix('"').delete_suffix('"')
         protected_index = ORDINALS.index(revision[3].downcase)
@@ -96,14 +98,14 @@ module NevaehOs
           content: "Draft: #{previous}\n\nRewrite only this sentence: #{lines[target]}\n" \
             "Include the exact phrase #{phrase.inspect}. Return one replacement sentence only."
         }]
-        candidate = complete(messages)
+        candidate = complete(messages, system_prompt: system_prompt)
         replacement = sentences(candidate.to_s).find { |sentence| mention.match?(sentence) }
         unless replacement
           retry_messages = messages + [
             { role: "assistant", content: candidate.to_s },
             { role: "user", content: "Try again. Your one replacement sentence must contain #{phrase.inspect}." }
           ]
-          replacement = sentences(complete(retry_messages).to_s).find { |sentence| mention.match?(sentence) }
+          replacement = sentences(complete(retry_messages, system_prompt: system_prompt).to_s).find { |sentence| mention.match?(sentence) }
         end
         return incomplete("I couldn't revise the #{ORDINALS[target]} sentence to include #{phrase}. The original draft is still above.") unless replacement
 

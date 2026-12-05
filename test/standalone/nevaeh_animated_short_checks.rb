@@ -7,6 +7,8 @@ require File.join(ROOT, "app/services/nevaeh_os/animated_short")
 class NevaehAnimatedShortChecks < NevaehStageRehearsalChecks
   SCRIPT = <<~TEXT.freeze
     Produce an animated short called The Happily Ever After Fee
+    Cast MAYA: Maya Rig
+    Cast DRE: Dre Rig
     MAYA: They charged for the happy ending?
     DRE: Nah. That was the free trial.
   TEXT
@@ -24,7 +26,13 @@ class NevaehAnimatedShortChecks < NevaehStageRehearsalChecks
     action.reload
   end
 
+  def register_fixture(name)
+    ready_actor.tap { |asset| asset.update!(name: name) }
+  end
+
   def test_short_creates_an_owned_production_and_prepares_both_speakers_through_dispatch
+    maya = register_fixture("Maya Rig")
+    dre = register_fixture("Dre Rig")
     key = SecureRandom.uuid
     previous_count = StudioProject.count
     assert_equal "planned", submit(mode: "decide").fetch("status")
@@ -38,10 +46,12 @@ class NevaehAnimatedShortChecks < NevaehStageRehearsalChecks
     assert_equal "The Happily Ever After Fee", source.production.name
     assert_equal @alice.id, source.studio_project.owner_id
     assert_equal @site.id, source.studio_project.site_id
-    assert_equal SCRIPT.lines.drop(1).map(&:strip).join("\n"), source.settings.dig("workspace","story","scriptDraft")
+    assert_equal SCRIPT.lines.last(2).map(&:strip).join("\n"), source.settings.dig("workspace","story","scriptDraft")
     operation = StudioOperation.find(receipt.dig(:downstream, :id))
     assert_equal %w[MAYA DRE], operation.manifest.dig("inputs", "characters").map { |cast| cast.fetch("name") }
     assert_equal [0, 1], operation.manifest.dig("inputs", "turns").map { |turn| turn.fetch("speaker") }
+    assert_equal [maya.id, dre.id], operation.manifest.dig("inputs", "characters").map { |row| row.fetch("cast_asset_id") }
+    assert_equal [maya.native.blob.id, dre.native.blob.id].sort, operation.performance_sources.blobs.pluck(:id).sort
     assert_equal action.id, submit(key: key).fetch("action_id")
     assert_equal previous_count + 1, StudioProject.count
     assert_raises(ArgumentError) { submit(key: key, text: SCRIPT.sub("free trial", "opening offer")) }
@@ -63,12 +73,52 @@ class NevaehAnimatedShortChecks < NevaehStageRehearsalChecks
     assert_equal before, [NevaehOsAction.count, StudioProject.count]
   end
 
+  def test_unassigned_missing_ambiguous_or_duplicate_cast_cannot_queue_a_short
+    before = [NevaehOsAction.count, StudioProject.count]
+    assert_raises(ArgumentError) { submit(text: SCRIPT.lines.reject { |line| line.start_with?("Cast ") }.join) }
+    assert_match(/needs a ready speaking Cast asset/, assert_raises(ArgumentError) { submit }.message)
+    maya = register_fixture("Maya Rig")
+    register_fixture("Maya Rig")
+    register_fixture("Dre Rig")
+    assert_match(/More than one Cast asset/, assert_raises(ArgumentError) { submit }.message)
+    duplicated = SCRIPT.sub("Maya Rig", "##{maya.id}").sub("Dre Rig", "##{maya.id}")
+    assert_match(/different saved Cast asset/, assert_raises(ArgumentError) { submit(text: duplicated) }.message)
+    assert_equal before, [NevaehOsAction.count, StudioProject.count]
+
+    explicit = SCRIPT.sub("Maya Rig", "##{maya.id}")
+    assert submit(text: explicit).fetch("action_id")
+  end
+
+  def test_changed_cast_profile_fails_without_creating_a_production
+    maya = register_fixture("Maya Rig")
+    register_fixture("Dre Rig")
+    before = StudioProject.count
+    queued = submit
+    profile = maya.metadata.fetch("character_profile").merge("motions" => [{"name" => "Changed"}])
+    maya.update!(metadata: maya.metadata.merge("character_profile" => profile))
+
+    assert_match(/selected Cast asset changed/, assert_raises(ArgumentError) { execute(queued) }.message)
+    assert_equal "failed", NevaehOsAction.find(queued.fetch("action_id")).status
+    assert_equal before, StudioProject.count
+  end
+
   def test_chat_handles_a_real_animated_short_to_playable_video
     skip "Set LIGHTEK_TEST_CHARACTER_SCENE=1 with native tools" unless ENV["LIGHTEK_TEST_CHARACTER_SCENE"] == "1"
 
+    cast_ids = Rails.stub(:root, Pathname.new(ROOT)) do
+      ["Maya Rig", "Dre Rig"].map do |name|
+        created = Studio::Workers::Workspace.perform("cast_create", {"user_id" => @alice.id, "site_id" => @site.id,
+          "name" => name, "style" => "illustrated", "request_key" => SecureRandom.uuid})
+        StudioCharacterCreateJob.perform_now(created.fetch(:asset_id))
+        created.fetch(:asset_id)
+      end
+    end
+    source_count = StudioAsset.where(kind: "blend").count
     action = execute(submit)
     operation = StudioOperation.find(action.result.fetch("animated_short_operation_id"))
     Rails.stub(:root, Pathname.new(ROOT)) { StudioCharacterSceneJob.perform_now(operation.id) }
+    assert_equal source_count, StudioAsset.where(kind: "blend").count
+    assert_equal cast_ids, operation.reload.metadata.fetch("cast_asset_ids")
     receipt = NevaehOs::Receipts.for(action)
     result = receipt.fetch(:result)
     assert_equal "completed", receipt[:status], result["error"]

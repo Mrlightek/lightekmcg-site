@@ -6,6 +6,8 @@ module NevaehOs
   # A short script uses the same project and Performed Short workers as Studio.
   module AnimatedShort
     HEADER = /\A(?:please )?(?:make|create|produce) (?:an? )?animated short (?:called|named) (.+)\z/i
+    CAST_LINE = /\ACast ([^:]{1,60}):\s*(.+)\z/i
+    CAST_ID = /\A#([1-9][0-9]{0,17})\z/
     DIALOGUE = /\A([^:]{1,60}):\s*(.+)\z/
 
     def self.command(text)
@@ -13,12 +15,22 @@ module NevaehOs
       match = HEADER.match(header.to_s)
       return unless match
 
+      cast_lines, dialogue = lines.partition { |line| line.match?(/\Acast\s/i) }
+      cast = cast_lines.each_with_object({}) do |line, assignments|
+        entry = CAST_LINE.match(line)
+        raise ArgumentError, "Use Cast Character: Saved Cast name or Cast Character: #123." unless entry
+
+        role = entry[1].strip.downcase
+        raise ArgumentError, "Assign #{entry[1].strip} to one Cast asset only." if assignments.key?(role)
+
+        assignments[role] = entry[2].strip
+      end
       {"kind" => "production", "operation" => "animated_short",
-        "values" => normalize("name" => match[1], "dialogue" => lines)}
+        "values" => normalize("name" => match[1], "dialogue" => dialogue, "cast" => cast)}
     end
 
     def self.normalize(values)
-      unless values.is_a?(Hash) && (values.keys - %w[name dialogue]).empty?
+      unless values.is_a?(Hash) && (values.keys - %w[name dialogue cast]).empty?
         raise ArgumentError, "Give the animated short a title and two to four dialogue lines."
       end
 
@@ -47,7 +59,51 @@ module NevaehOs
       end
       raise ArgumentError, "Give exactly two named characters at least one speaking line each." unless speakers.size == 2
 
-      {"name" => name, "dialogue" => turns}
+      cast = values["cast"]
+      unless cast.is_a?(Hash) && cast.size == speakers.size && speakers.all? { |role| cast.key?(role.downcase) }
+        raise ArgumentError, "Choose saved Cast for #{speakers.join(' and ')}. Add one Cast Character: Asset name or Cast Character: #123 line per role."
+      end
+      unless cast.values.all? { |value| value.is_a?(String) && value.length.between?(1, 160) && !value.match?(/[[:cntrl:]]/) }
+        raise ArgumentError, "Use a saved Cast name or asset ID for each role."
+      end
+
+      {"name" => name, "dialogue" => turns, "cast" => cast.sort.to_h}
+    end
+
+    def self.bind_cast!(actor:, site:, values:)
+      authorize!(actor, site)
+      input = normalize(values)
+      access = Studio::PwaAccess.new("user_id" => actor.id, "site_id" => site.id)
+      library = StudioAsset.for_actor(access).where(site_id: site.id, kind: "blend", status: "ready")
+        .where("metadata ->> 'character_profile' IS NOT NULL").includes(native_attachment: :blob)
+      cast = input.fetch("cast").to_h do |role, selection|
+        if (id = CAST_ID.match(selection))
+          asset = library.find_by(id: id[1])
+        else
+          matches = library.where("LOWER(name) = ?", selection.downcase).limit(2).to_a
+          raise ArgumentError, "More than one Cast asset is named #{selection}. Assign #{role} by asset ID." if matches.size > 1
+
+          asset = matches.first
+        end
+        profile = asset&.metadata&.fetch("character_profile", nil)
+        unless profile && asset.native.attached? && profile["source_blob_id"] == asset.native.blob.id && profile.dig("bindings", "jaw_open").present?
+          raise ArgumentError, "#{role} needs a ready speaking Cast asset from this Studio site. Check Cast and assign the saved name or ID."
+        end
+
+        [role, {"asset_id" => asset.id, "profile" => profile}]
+      end
+      if cast.values.map { |assignment| assignment.fetch("asset_id") }.uniq.size != 2
+        raise ArgumentError, "Choose a different saved Cast asset for each character."
+      end
+
+      cast
+    end
+
+    def self.verify_cast!(actor:, site:, values:, cast:)
+      current = bind_cast!(actor: actor, site: site, values: values)
+      raise ArgumentError, "A selected Cast asset changed. Check the current Cast and submit the short again." unless current == cast
+
+      current
     end
 
     def self.authorize!(actor, site)
@@ -57,8 +113,7 @@ module NevaehOs
       policy.authorize_capability!(Studio::Performance::CharacterScene::CAPABILITY)
     end
 
-    def self.start!(actor:, site:, values:, action_id:)
-      authorize!(actor, site)
+    def self.start!(actor:, site:, values:, cast:, action_id:)
       input = normalize(values)
       name = input.fetch("name")
       script = input.fetch("dialogue")
@@ -66,7 +121,7 @@ module NevaehOs
       speakers = parts.map(&:first).uniq
       characters = speakers.map.with_index do |speaker, index|
         {"name" => speaker, "voice" => %w[en-us en-gb].fetch(index),
-          "wardrobe" => %w[#344e78 #945228].fetch(index)}
+          "cast_asset_id" => cast.fetch(speaker.downcase).fetch("asset_id")}
       end
       turns = parts.map { |speaker, line| {"speaker" => speakers.index(speaker), "dialogue" => line} }
       key = "nevaeh-animated-short-#{action_id}"
@@ -85,6 +140,7 @@ module NevaehOs
           next production.metadata.fetch("animated_short_operation_id")
         end
 
+        verify_cast!(actor: actor, site: site, values: input, cast: cast)
         source = project.studio_scenes.find(result.fetch(:scene_id))
         production = project.productions.create!(name: name, kind: "film", status: "preproduction")
         workspace = source.settings.fetch("workspace", {}).deep_dup
@@ -94,6 +150,10 @@ module NevaehOs
           "scene_id" => source.id, "request_key" => key, "mode" => "dialogue", "scene_template" => "studio",
           "shot_name" => name, "characters" => characters, "turns" => turns))
         id = performance.fetch(:operation_id)
+        captured = project.studio_operations.find(id).manifest.fetch("inputs").fetch("characters")
+        unless captured.zip(speakers).all? { |row, speaker| row["cast_profile"] == cast.fetch(speaker.downcase).fetch("profile") }
+          raise ArgumentError, "A Cast source changed while the preview was being prepared. Submit the short again."
+        end
         production.update!(metadata: production.metadata.merge(
           "animated_short_fingerprint" => fingerprint, "animated_short_operation_id" => id))
         id

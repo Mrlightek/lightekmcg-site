@@ -313,6 +313,9 @@ module NevaehOs
         end
         raise ArgumentError, command['kind']=='marketing_kit' ? 'Choose a business using /marketing SITE_ID, or open Marketing copilot from Growth' : 'Choose a business using /campaign {"site_id":123,"service":"Xyzzy","tone":"funny"}' unless site
         command['site_id'] = site.id
+        if command['operation'] == 'animated_short'
+          command['cast_bindings'] = AnimatedShort.bind_cast!(actor: @actor, site: site, values: command.fetch('values'))
+        end
         if %w[marketing_execute feature_showcase].include?(command['kind'])
           command['kit_id'] ||= LightekGrowth::MarketingKit.where(site: site).order(id: :desc).first&.id
           raise ArgumentError, 'Prepare a marketing kit for this website first' unless command['kit_id']

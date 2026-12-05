@@ -63,24 +63,36 @@
     <form id="character-artwork">
       <label for="character-artwork-name">Artwork name</label>
       <input id="character-artwork-name" maxlength="160" required>
-      <label for="character-artwork-role">Asset type</label>
-      <select id="character-artwork-role"><option value="character">Character</option><option value="background">Place</option><option value="prop">Prop</option></select>
+      <div id="character-artwork-options">
+        <label for="character-artwork-role">Asset type</label>
+        <select id="character-artwork-role"><option value="character">Character</option><option value="background">Place</option><option value="prop">Prop</option></select>
+      </div>
       <label for="character-artwork-look">Appearance</label>
       <select id="character-artwork-look">
         <option value="photo">Keep the uploaded photo</option>
+        <% if NevaehOs::LocalBlenderPreview.available_to?(current_user) %>
+          <option value="portrait">Animate the uploaded portrait</option>
+        <% end %>
         <option value="trace">Trace as Grease Pencil strokes</option>
       </select>
       <p id="character-artwork-look-note">Keep the face, hair, colors, and background in the image. Transparent PNGs keep their cutout edges.</p>
-      <label for="character-artwork-mode">Dimension</label>
-      <select id="character-artwork-mode"><option value="2d">2D drawing</option><option value="2_5d">2.5D layered artwork</option></select>
-      <details>
-        <summary>Add up to three artwork layers</summary>
-        <% 1.upto(3) do |number| %>
-          <label for="character-artwork-layer-<%= number %>">Additional layer <%= number %></label>
-          <select id="character-artwork-layer-<%= number %>" data-artwork-layer></select>
-        <% end %>
-      </details>
-      <label><input id="character-artwork-rig" type="checkbox"> Add a pose control for each layer</label>
+      <div id="character-portrait-marks" hidden>
+        <p id="character-portrait-mark-prompt" role="status"></p>
+        <div id="character-portrait-mark-image"></div>
+        <button type="button" class="btn" id="character-portrait-clear-marks">Clear marks</button>
+      </div>
+      <div id="character-artwork-layer-options">
+        <label for="character-artwork-mode">Dimension</label>
+        <select id="character-artwork-mode"><option value="2d">2D drawing</option><option value="2_5d">2.5D layered artwork</option></select>
+        <details>
+          <summary>Add up to three artwork layers</summary>
+          <% 1.upto(3) do |number| %>
+            <label for="character-artwork-layer-<%= number %>">Additional layer <%= number %></label>
+            <select id="character-artwork-layer-<%= number %>" data-artwork-layer></select>
+          <% end %>
+        </details>
+        <label><input id="character-artwork-rig" type="checkbox"> Add a pose control for each layer</label>
+      </div>
       <button type="submit" class="btn primary" id="character-artwork-submit">Build photo artwork</button>
     </form>
   </section>

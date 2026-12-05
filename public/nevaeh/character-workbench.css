@@ -18,3 +18,7 @@
 #studio-artwork{margin-top:20px;scroll-margin:12px}
 #character-artwork details[open]{display:grid;gap:6px}
 #character-artwork details label{display:block;margin-top:6px}
+
+#character-portrait-mark-image > div{display:inline-block;position:relative;line-height:0}
+#character-portrait-mark-image img{display:block;max-width:100%;max-height:480px;cursor:crosshair}
+#character-portrait-mark-image span{position:absolute;width:9px;height:9px;border:2px solid #fff;border-radius:100%;background:#641de3;transform:translate(-50%,-50%);pointer-events:none}

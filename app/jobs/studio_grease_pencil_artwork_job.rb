@@ -17,15 +17,24 @@ class StudioGreasePencilArtworkJob < ApplicationJob
     Studio::MediaProcess.temporary_directory("grease-pencil-") do |root|
       settings.fetch("layers").each_with_index do |layer, index|
         blob = asset.pipeline_sidecars.blobs.find(layer.fetch("blob_id"))
-        prepare_image(blob, root, index, settings["look"] == "photo" ? 2048 : 512)
+        prepare_image(blob, root, index, settings["look"].in?(%w[photo portrait]) ? 2048 : 512)
       end
       File.write(File.join(root, "artwork.json"), JSON.generate(settings.except("layers").merge("layers" =>
         settings.fetch("layers").map { |layer| layer.slice("name") })))
-      FileUtils.cp(Rails.root.join("blender/trace_studio_artwork.py"), File.join(root, "trace_studio_artwork.py"))
+      script = "trace_studio_artwork.py"
+      arguments = []
+      if settings["look"] == "portrait"
+        unless NevaehOs::LocalBlenderPreview.available_to?(asset.owner)
+          raise LightekPwa::Policy::Denied, "Portrait performance builds are available to the local development administrator"
+        end
+        script = "build_portrait_performance.py"
+        arguments << NevaehOs::LocalBlenderPreview.stage_addon!(Pathname.new(root)).to_s
+      end
+      FileUtils.cp(Rails.root.join("blender", script), File.join(root, script))
       executable = Rails.env.production? ? "blender" : Studio::NativeBlender::Runtime.executable
       run(root, [executable, "--background", "--factory-startup", "--disable-autoexec", "--threads", "1",
-        "--python-exit-code", "1", "--python", File.join(root, "trace_studio_artwork.py"), "--",
-        File.join(root, "artwork.json"), File.join(root, "artwork.blend")], :asset, 90)
+        "--python-exit-code", "1", "--python", File.join(root, script), "--",
+        File.join(root, "artwork.json"), File.join(root, "artwork.blend"), *arguments], :asset, 90)
       project_blob = File.open(File.join(root, "artwork.blend"), "rb") do |project|
         ActiveStorage::Blob.create_and_upload!(io: project, filename: "artwork.blend",
           content_type: "application/x-blender", identify: false)

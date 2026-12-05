@@ -558,8 +558,9 @@ module Studio
           metadata = asset.metadata.slice("performer_build", "photo_character", "performer_phase", "revision_of_asset_id", "portrait_asset_id", "ai_phase", "artwork_phase")
           if (build = asset.metadata["grease_pencil_build"])
             metadata["photo_artwork"] = build["look"] == "photo"
-            metadata["grease_pencil"] = !metadata["photo_artwork"]
-            metadata["photo_source_id"] = build.dig("layers", 0, "source_id") if metadata["photo_artwork"]
+            metadata["portrait_performance"] = build["look"] == "portrait"
+            metadata["grease_pencil"] = !metadata["photo_artwork"] && !metadata["portrait_performance"]
+            metadata["photo_source_id"] = build.dig("layers", 0, "source_id") if metadata["photo_artwork"] || metadata["portrait_performance"]
           end
           metadata["reference_asset_id"] = asset.metadata.dig("ai_input_source", "asset_id") if asset.kind == "image"
           metadata.merge("registered_cast" => asset.metadata["character_profile"].present?,

@@ -10,6 +10,10 @@
   const look = $('character-artwork-look');
   const previewPanel = $('character-preview-panel');
   const previewRoot = $('character-rig-preview');
+  const markNames = ['viewer-left lip corner', 'viewer-right lip corner', 'inside edge of the upper lip', 'inside edge of the lower lip'];
+  const marks = [];
+  const markRoot = $('character-portrait-mark-image');
+  let markedImage = '';
   const artworkLayers = [...artworkForm.querySelectorAll('[data-artwork-layer]')];
   const prefix = '/dashboard/studio-broadcasting';
   const csrf = document.querySelector('meta[name="csrf-token"]')?.content;
@@ -55,7 +59,7 @@
       for (const button of form.querySelectorAll('button')) button.disabled = disabled;
     }
     $('character-revise-image').disabled = disabled || !portrait.value;
-    $('character-artwork-submit').disabled = disabled || !portrait.value;
+    $('character-artwork-submit').disabled = disabled || !portrait.value || (look.value === 'portrait' && marks.length !== 4);
     $('character-build-submit').disabled = disabled || (
       (!$('character-parent').value || $('character-replace').checked) && !portrait.value
     );
@@ -65,6 +69,7 @@
     const root = $('character-reference-preview');
     root.replaceChildren();
     const asset = assets.find(row => String(row.id) === portrait.value);
+    if (look.value === 'portrait') renderMarks(asset);
     if (!asset) return;
     const image = document.createElement('img');
     image.alt = asset.name;
@@ -126,7 +131,8 @@
     for (const asset of assets.slice(0, 30)) {
       const row = document.createElement('article');
       const metadata = asset.metadata || {};
-      const artworkKind = metadata.photo_artwork ? 'Photo artwork' : metadata.grease_pencil ? 'Grease Pencil' : null;
+      const artworkKind = metadata.portrait_performance ? 'Portrait performance' : metadata.photo_artwork ? 'Photo artwork'
+        : metadata.grease_pencil ? 'Grease Pencil' : null;
       const kind = artworkKind || (metadata.registered_cast ? 'Cast' : asset.kind === 'blend' ? 'Rig' : 'Image');
       const phase = metadata.artwork_phase || metadata.performer_phase || metadata.ai_phase || asset.status;
       row.append(text(asset.name, 'strong'), text(kind + ' #' + asset.id + ' · ' + phase.replaceAll('_', ' '), 'small'));
@@ -183,7 +189,8 @@
           reference.loading = 'lazy';
           row.append(reference);
         }
-        const link = text(metadata.photo_artwork ? 'Download photo artwork' : 'Download Grease Pencil project', 'a');
+        const link = text(metadata.portrait_performance ? 'Download portrait performance rig'
+          : metadata.photo_artwork ? 'Download photo artwork' : 'Download Grease Pencil project', 'a');
         link.href = assetUrl(asset, 'native');
         link.download = 'artwork-' + asset.id + '.blend';
         row.append(link);
@@ -283,6 +290,8 @@
     status.textContent = '';
     assets = [];
     artworkForm.reset();
+    marks.length = 0;
+    markedImage = '';
     describeArtworkLook();
     clearRevision();
     render();
@@ -338,27 +347,81 @@
     previewRoot.replaceChildren();
   }
 
-  function describeArtworkLook() {
-    const photo = look.value === 'photo';
-    $('character-artwork-submit').textContent = photo ? 'Build photo artwork' : 'Build Grease Pencil artwork';
-    $('character-artwork-look-note').textContent = photo
-      ? 'Keep the face, hair, colors, and background in the image. Transparent PNGs keep their cutout edges.'
-      : 'Trace visible edges into editable monochrome strokes and include the color photo as a reference.';
+  function renderMarks(asset) {
+    const id = asset ? String(asset.id) : '';
+    if (markedImage !== id) {
+      markedImage = id;
+      marks.length = 0;
+    }
+    const prompt = $('character-portrait-mark-prompt');
+    prompt.textContent = !asset ? 'Choose a portrait first.' : marks.length === 4
+      ? 'Four marks placed. Build the portrait rig to test the mouth and head controls.'
+      : 'Click the ' + markNames[marks.length] + '.';
+    markRoot.replaceChildren();
+    if (!asset) return;
+    const overlay = document.createElement('div');
+    const image = document.createElement('img');
+    image.alt = asset.name + ' · place lip marks';
+    image.src = assetUrl(asset, asset.proxy_url ? 'proxy' : 'original');
+    function addDot(mark) {
+      const dot = document.createElement('span');
+      dot.style.left = mark[0] * 100 + '%';
+      dot.style.top = mark[1] * 100 + '%';
+      dot.setAttribute('aria-hidden', 'true');
+      overlay.append(dot);
+    }
+    image.onclick = event => {
+      if (marks.length === 4) return;
+      const bounds = image.getBoundingClientRect();
+      const x = (event.clientX - bounds.left) / bounds.width;
+      const y = (event.clientY - bounds.top) / bounds.height;
+      if (x <= 0 || x >= 1 || y <= 0 || y >= 1) return;
+      marks.push([x, y]);
+      addDot(marks.at(-1));
+      prompt.textContent = marks.length === 4 ? 'Four marks placed. Build the portrait rig to test the mouth and head controls.'
+        : 'Click the ' + markNames[marks.length] + '.';
+      updateButtons();
+    };
+    overlay.append(image);
+    for (const mark of marks) addDot(mark);
+    markRoot.append(overlay);
   }
 
+  function describeArtworkLook() {
+    const photo = look.value === 'photo';
+    const performance = look.value === 'portrait';
+    $('character-artwork-options').hidden = performance;
+    $('character-artwork-layer-options').hidden = performance;
+    $('character-portrait-marks').hidden = !performance;
+    $('character-artwork-submit').textContent = performance ? 'Build portrait performance rig'
+      : photo ? 'Build photo artwork' : 'Build Grease Pencil artwork';
+    $('character-artwork-look-note').textContent = performance
+      ? 'Uses the installed Lightek Blender add-on to animate the original portrait. Mark the lips on the photo to fit the controls.'
+      : photo ? 'Keep the face, hair, colors, and background in the image. Transparent PNGs keep their cutout edges.'
+      : 'Trace visible edges into editable monochrome strokes and include the color photo as a reference.';
+    if (performance) renderMarks(assets.find(row => String(row.id) === portrait.value));
+    updateButtons();
+  }
+
+  $('character-portrait-clear-marks').onclick = () => {
+    marks.length = 0;
+    describeArtworkLook();
+  };
   $('character-preview-close').onclick = closeRigPreview;
   look.onchange = describeArtworkLook;
   artworkForm.onsubmit = event => {
     event.preventDefault();
     run(async () => {
-      const layers = [portrait.value, ...artworkLayers.map(field => field.value).filter(Boolean)].map(Number);
+      const performance = look.value === 'portrait';
+      const layers = performance ? [Number(portrait.value)] : [portrait.value, ...artworkLayers.map(field => field.value).filter(Boolean)].map(Number);
       if (!layers[0] || new Set(layers).size !== layers.length) throw Error('Choose different images for each artwork layer.');
       const result = await call('artwork.create', {
         name: $('character-artwork-name').value.trim(),
-        role: $('character-artwork-role').value,
-        mode: $('character-artwork-mode').value,
+        role: performance ? 'character' : $('character-artwork-role').value,
+        mode: performance ? '2_5d' : $('character-artwork-mode').value,
         look: look.value,
-        rig: $('character-artwork-rig').checked,
+        rig: performance || $('character-artwork-rig').checked,
+        ...(performance ? {mouth_marks: marks} : {}),
         image_ids: layers,
         request_key: requestKey()
       });

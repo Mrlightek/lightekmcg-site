@@ -194,8 +194,8 @@ class StudioPerformanceTest < StudioAuthoringTest
   def test_image_layers_build_a_downloadable_grease_pencil_project
     skip "Set LIGHTEK_TEST_BLENDER=1" unless ENV["LIGHTEK_TEST_BLENDER"] == "1"
 
-    png = Studio::MediaProcess.run!(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=white:s=128x128",
-      "-vf", "drawbox=x=30:y=30:w=60:h=60:color=black:t=fill", "-frames:v", "1", "-threads", "1",
+    png = Studio::MediaProcess.run!(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=0x120E11:s=128x128",
+      "-vf", "drawbox=x=30:y=30:w=60:h=60:color=0x3F3034:t=fill", "-frames:v", "1", "-threads", "1",
       "-f", "image2pipe", "-vcodec", "png", "-"])
     sources = %w[Foreground Background].map do |name|
       asset = StudioAsset.new(owner: @alice, site: @site, name: name, kind: "image",
@@ -226,6 +226,18 @@ class StudioPerformanceTest < StudioAuthoringTest
         objects = bpy.data.objects
         front, back = objects["Foreground"], objects["Background"]
         assert front.type in {"GPENCIL", "GREASEPENCIL"} and back.type == front.type
+        assert bpy.context.view_layer.objects.active == front
+        assert all(space.region_3d.view_perspective == "CAMERA"
+                   for screen in bpy.data.screens for area in screen.areas if area.type == "VIEW_3D"
+                   for space in [area.spaces.active] if space.region_3d)
+        if front.type == "GPENCIL":
+            points = [point.co for layer in front.data.layers for frame in layer.frames
+                      for stroke in frame.strokes for point in stroke.points]
+        else:
+            points = [point.vector for layer in front.data.layers for frame in layer.frames
+                      for point in frame.drawing.attributes["position"].data]
+        positions = [front.matrix_world @ point for point in points]
+        assert len(positions) >= 4 and all(abs(point.x) < 0.4 and abs(point.y) < 0.4 for point in positions)
         assert front.parent.type == "ARMATURE" and back.parent == front.parent
         assert front.parent_bone != back.parent_bone
         assert isclose(front.matrix_world.translation.z - back.matrix_world.translation.z, 0.2, abs_tol=1e-4)

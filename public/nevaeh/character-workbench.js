@@ -343,7 +343,7 @@
     $('character-artwork-submit').textContent = photo ? 'Build photo artwork' : 'Build Grease Pencil artwork';
     $('character-artwork-look-note').textContent = photo
       ? 'Keep the face, hair, colors, and background in the image. Transparent PNGs keep their cutout edges.'
-      : 'Build editable monochrome strokes and include the photo as a reference.';
+      : 'Trace visible edges into editable monochrome strokes and include the color photo as a reference.';
   }
 
   $('character-preview-close').onclick = closeRigPreview;

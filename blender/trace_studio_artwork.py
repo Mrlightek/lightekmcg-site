@@ -12,27 +12,52 @@ def empty(name, collection):
     return obj
 
 
+def edge_trace_input(image, path):
+    """Keep local transitions and discard flat light or dark regions."""
+    width, height = image.size
+    pixels = list(image.pixels)
+    luminance = []
+    for i in range(0, len(pixels), 4):
+        red, green, blue, alpha = pixels[i:i + 4]
+        lightness = max(0.0, 0.2126 * red + 0.7152 * green + 0.0722 * blue) ** 0.5
+        luminance.append(lightness * alpha + 1.0 - alpha)
+
+    # Blur once before measuring edges so JPEG noise does not become editable ink.
+    smoothed = luminance[:]
+    for row in range(1, height - 1):
+        for col in range(1, width - 1):
+            i = row * width + col
+            smoothed[i] = (4 * luminance[i] + luminance[i - 1] + luminance[i + 1] +
+                           luminance[i - width] + luminance[i + width]) / 8
+
+    strength = [0.0] * (width * height)
+    for row in range(2, height - 2):
+        for col in range(2, width - 2):
+            i = row * width + col
+            dx = smoothed[i + 1] - smoothed[i - 1]
+            dy = smoothed[i + width] - smoothed[i - width]
+            strength[i] = abs(dx) + abs(dy)
+    threshold = max(0.035, sorted(strength)[int(len(strength) * 0.87)])
+    if max(strength) <= threshold:
+        raise ValueError("No usable edges were found. Try a sharper image or keep the uploaded photo.")
+
+    mask = bpy.data.images.new("Trace input", width=width, height=height)
+    mask.pixels.foreach_set([channel for edge in strength
+                            for channel in ((0.0, 0.0, 0.0, 1.0) if edge > threshold else (1.0, 1.0, 1.0, 1.0))])
+    mask.filepath_raw = str(path)
+    mask.file_format = "PNG"
+    mask.save()
+    bpy.data.images.remove(mask)
+    return bpy.data.images.load(str(path), check_existing=False)
+
+
 def trace(source, reference_collection, artwork_collection, depth):
     image = bpy.data.images.load(str(source["file"]), check_existing=False)
     image.name = source["name"]
     image.pack()
     image.filepath = "//" + source["file"].name
 
-    # Composite transparency over white for tracing while keeping the packed color reference.
-    mask = bpy.data.images.new("Trace input", width=image.size[0], height=image.size[1])
-    values = list(image.pixels)
-    for i in range(0, len(values), 4):
-        r, g, b, alpha = values[i:i + 4]
-        gray = (0.2126 * r + 0.7152 * g + 0.0722 * b) * alpha + (1.0 - alpha)
-        values[i:i + 4] = (gray, gray, gray, 1.0)
-    mask.pixels.foreach_set(values)
-    mask.update()
-    mask_path = source["file"].with_suffix(".trace.png")
-    mask.filepath_raw = str(mask_path)
-    mask.file_format = "PNG"
-    mask.save()
-    bpy.data.images.remove(mask)
-    mask = bpy.data.images.load(str(mask_path), check_existing=False)
+    mask = edge_trace_input(image, source["file"].with_suffix(".trace.png"))
     reference = empty(source["name"] + " · photo reference", reference_collection)
     reference.empty_display_type = "IMAGE"
     reference.empty_display_size = 1.0
@@ -149,9 +174,8 @@ def main():
     photo = manifest.get("look") == "photo"
     artwork = bpy.data.collections.new("Photo artwork" if photo else "Editable Grease Pencil")
     scene.collection.children.link(artwork)
-    if photo:
-        scene.view_settings.view_transform = "Standard"
-    else:
+    scene.view_settings.view_transform = "Standard"
+    if not photo:
         references = bpy.data.collections.new("Photo references · unhide to compare")
         scene.collection.children.link(references)
         references.hide_render = True
@@ -175,14 +199,25 @@ def main():
     scene.render.resolution_x = 1080
     scene.render.resolution_y = 1080
     scene.render.film_transparent = True
-    if photo:
-        for screen in bpy.data.screens:
-            for area in screen.areas:
-                if area.type == "VIEW_3D":
-                    space = area.spaces.active
-                    space.region_3d.view_perspective = "CAMERA"
-                    space.shading.color_type = "TEXTURE"
-                    space.shading.light = "FLAT"
+    if not photo:
+        scene.world.color = (0.65, 0.65, 0.65)
+    bpy.ops.object.select_all(action="DESELECT")
+    drawings[0].select_set(True)
+    bpy.context.view_layer.objects.active = drawings[0]
+    for screen in bpy.data.screens:
+        for area in screen.areas:
+            if area.type != "VIEW_3D":
+                continue
+            space = area.spaces.active
+            if space.region_3d:
+                space.region_3d.view_perspective = "CAMERA"
+                space.region_3d.view_camera_zoom = 12
+            if photo:
+                space.shading.color_type = "TEXTURE"
+                space.shading.light = "FLAT"
+            else:
+                space.shading.type = "SOLID"
+                space.shading.background_type = "WORLD"
     bpy.ops.wm.save_as_mainfile(filepath=str(output))
 
 

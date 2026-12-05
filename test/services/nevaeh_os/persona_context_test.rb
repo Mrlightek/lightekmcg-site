@@ -34,6 +34,17 @@ class NevaehPersonaContextTest < Minitest::Test
     end
   end
 
+  def test_compact_context_uses_the_cadence_without_the_full_loop
+    assert_match NevaehOs::PersonaContext::SHORT_EXCHANGE, "What's your name?"
+    refute_match NevaehOs::PersonaContext::SHORT_EXCHANGE, "Hey, help me decide about the release"
+
+    with_model(JSON.generate(model)) do |path|
+      reply = NevaehOs::PersonaContext.prompt(BASE, query: "Hi", path: path, compact: true)
+      assert_includes reply, "Speak warmly, calmly, and directly."
+      refute_includes reply, "Consider group impact."
+    end
+  end
+
   def test_adds_policy_workflow_when_relevant
     with_model(JSON.generate(model)) do |path|
       reply = NevaehOs::PersonaContext.prompt(BASE, query: "Has the proposed rule taken effect?", path: path)

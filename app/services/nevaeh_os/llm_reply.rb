@@ -38,7 +38,7 @@ module NevaehOs
         nil
       end
 
-      def draft(query, history: nil)
+      def draft(query, history: nil, &on_text)
         messages = Array(history).last(3).flat_map do |turn|
           next [] unless turn.is_a?(Array) && turn.length == 2 &&
             turn.all? { |entry| entry.is_a?(String) && !entry.strip.empty? }
@@ -53,13 +53,16 @@ module NevaehOs
         messages << { role: "user", content: query }
         revision = TARGETED_REVISION.match(query.strip)
         user_context = messages.select { |message| message[:role] == "user" }.last(2).map { |message| message[:content] }.join("\n")
-        persona_prompt = PersonaContext.prompt(SYSTEM_PROMPT, query: user_context)
+        compact = PersonaContext::SHORT_EXCHANGE.match?(query.strip)
+        persona_prompt = PersonaContext.prompt(SYSTEM_PROMPT, query: user_context, compact: compact)
         return edit_sentence(previous, revision, system_prompt: persona_prompt) if revision
 
-        answer = complete(messages, system_prompt: persona_prompt)
+        requested = EXACT_COUNT.match(query)
+        # Exact-count replies are validated and may be rewritten before display.
+        stream = on_text unless requested
+        answer = complete(messages, system_prompt: persona_prompt, &stream)
         return unless answer
 
-        requested = EXACT_COUNT.match(query)
         return response(answer) unless requested
 
         count = Integer(requested[1], exception: false) || COUNTS.index(requested[1].downcase) + 1
@@ -120,8 +123,8 @@ module NevaehOs
         sentence[1...-1].strip
       end
 
-      def complete(messages, system_prompt: SYSTEM_PROMPT)
-        reply = Llm::Client.chat(messages: messages, system_prompt: system_prompt, temperature: 0.1)
+      def complete(messages, system_prompt: SYSTEM_PROMPT, &on_text)
+        reply = Llm::Client.chat(messages: messages, system_prompt: system_prompt, temperature: 0.1, &on_text)
         reply.content.strip if !reply.content.blank? && reply.tool_calls.empty?
       end
 

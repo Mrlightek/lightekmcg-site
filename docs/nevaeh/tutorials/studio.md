@@ -31,7 +31,7 @@ Scene saving uses scene_id, the current lock_version, and a workspace object. Re
 
 ## Run the desktop Blender add-on
 
-The desktop bridge is available to the Rails development super admin on the workstation running Blender. The current companion targets Lightek Shot Tools **3.3.2** and connects to one Blender window at a time. The two programs communicate through a private directory in the same OS account.
+The desktop bridge is available to the Rails development super admin on the workstation running Blender. The current companion targets Lightek Shot Tools **3.4.3** and connects to one Blender window at a time. The two programs communicate through a private directory in the same OS account.
 
 1. From the Lightek Rails repository, run `python3 blender/package_nevaeh_bridge.py` to create the companion ZIP.
 2. In Blender 3.6, install and enable **Lightek Nevaeh Bridge** from **Edit → Preferences → Add-ons → Install**. Keep **Lightek Shot Tools** enabled.
@@ -49,7 +49,9 @@ Blender: Build Set or Prop
 
 For Photo to Portrait Rig, start with `/blender run portrait_import {"role":"PHOTO"}`, then choose your JPG or PNG in Blender. Use `/blender run portrait_generate` if the local artwork engine is configured, or `/blender run portrait_import {"role":"ART"}` to load approved artwork. Open the canvas with `/blender run portrait_canvas`, then use `/blender run portrait_mark {"kind":"MOUTH"}` from the Image Editor’s **Nevaeh** tab and click the four landmarks. Use `/blender run portrait_mark {"kind":"OUTLINE"}` if you need to trace a silhouette. Finish with `/blender run portrait_build`.
 
-With 3.3.2, run `/blender run artwork_setup` once, then wait for **Artwork Engine** in Blender to show that setup is ready. Send `/blender run portrait_generate {"mode":"TEXT","prompt":"A player dribbling a basketball on an outdoor court"}` to start generating a still image. Use `/blender run portrait_auto_trace` on suitable portrait artwork to generate an outline and lip guides. Check the progress of these background jobs in **Photo to Portrait Rig**.
+For local artwork, run `/blender run artwork_setup` once, then wait for **Artwork Engine** in Blender to show that setup is ready. Send `/blender run portrait_generate {"mode":"TEXT","prompt":"A player dribbling a basketball on an outdoor court"}` to start generating a still image. Use `/blender run portrait_auto_trace` on suitable portrait artwork to generate an outline and lip guides. Check the progress of these background jobs in **Photo to Portrait Rig**.
+
+In 3.4.3, `/blender run build_illustrated_actor` uses the base and actor name in **Illustrated Character Builder**. `/blender run build_animated_short` creates the editable illustrated **One More Roll** scene. Pass `{"illustrated":false}` to build its 3D blocking version. To finish an existing weighted 3D character, select its mesh and skin material slot in **Cinematic Character**, then use `/blender run apply_cinematic_character`. The tool uses the settings you choose in that panel.
 
 A receipt reports **finished** only after Blender returns `FINISHED`. A file picker, modal tool, or background job that hands control back to Blender is reported as **opened**. Complete or track it in Blender. Inspect the project's result before retrying any interrupted action. Save changes through Blender.
 

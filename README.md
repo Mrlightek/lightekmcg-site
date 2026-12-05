@@ -133,7 +133,7 @@ For spoken replies, the Big Sur dev profile uses Samantha and requires `ffmpeg` 
 
 ### Preview a local Blender scene from Nevaeh
 
-Install the Lightek Studio Blender 3.3.2 add-on in Blender 3.6. Headless previews also accept 3.3.0 and 3.2.0. Nevaeh looks for the add-on in `~/Library/Application Support/Blender/3.6/scripts/addons/lightek_blender_tools` and Blender in `/Applications/Blender.app` or on your PATH.
+Install the Lightek Studio Blender 3.4.3 add-on in Blender 3.6. Headless previews also accept 3.3.2, 3.3.0, and 3.2.0. Nevaeh looks for the add-on in `~/Library/Application Support/Blender/3.6/scripts/addons/lightek_blender_tools` and Blender in `/Applications/Blender.app` or on your PATH.
 
 For a different installation, set `LIGHTEK_BLENDER_ADDON_DIR` to the absolute path of the installed add-on folder or `BLENDER_BIN` to the absolute path of the Blender executable in the ignored `.env.development.local` file. The `LIGHTEK_BLENDER_ADDON_ZIP` setting remains available for ZIP-based setups.
 

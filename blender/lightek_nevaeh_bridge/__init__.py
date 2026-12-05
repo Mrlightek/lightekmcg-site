@@ -1,7 +1,7 @@
 bl_info = {
     "name": "Lightek Nevaeh Bridge",
     "author": "LightekMCG",
-    "version": (1, 1, 0),
+    "version": (1, 2, 0),
     "blender": (3, 6, 0),
     "location": "3D Viewport or Image Editor > Sidebar > Nevaeh",
     "description": "Run Lightek Shot Tools requests from local Nevaeh",

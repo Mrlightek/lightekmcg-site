@@ -1,5 +1,6 @@
 class StudioCharacterSceneJob < ApplicationJob
   queue_as :studio
+  self.enqueue_after_transaction_commit = true
   def perform(id)
     operation=StudioOperation.where(capability:Studio::Performance::CharacterScene::CAPABILITY).find(id)
     operation.with_lock do

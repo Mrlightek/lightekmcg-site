@@ -67,6 +67,11 @@ class Presence extends HTMLElement{
  stopListening(){const rec=this.rec;this.rec=null;try{rec?.stop();}catch(error){}const button=this.shadowRoot?.querySelector('.mic');if(button){button.textContent='Voice input';button.setAttribute('aria-pressed','false');}if(rec)window.dispatchEvent(new CustomEvent('nevaeh:status',{detail:{state:null}}));}
  listen(){const Engine=window.SpeechRecognition||window.webkitSpeechRecognition;const root=this.shadowRoot;if(!Engine){root.querySelector('.reply').textContent='Voice input is unavailable in this browser. You can type your request.';return;}try{window.NevaehVoice?.stop();root.querySelector('.speak-replies').checked=true;const rec=new Engine();this.rec=rec;rec.lang=window.NevaehVoice?.language()||'en-US';rec.interimResults=true;rec.onresult=event=>{if(!this.isConnected)return;let text='';for(const result of event.results)text+=result[0].transcript;root.querySelector('textarea').value=text;if(event.results[event.results.length-1].isFinal){this.stopListening();root.querySelector('form').requestSubmit();}};rec.onerror=event=>{this.stopListening();root.querySelector('.reply').textContent='Voice input: '+event.error;};rec.onend=()=>this.stopListening();rec.start();root.querySelector('.mic').textContent='Stop listening';root.querySelector('.mic').setAttribute('aria-pressed','true');window.dispatchEvent(new CustomEvent('nevaeh:status',{detail:{state:'listening',message:'Listening…'}}));}catch(error){this.stopListening();root.querySelector('.reply').textContent=error.message;}}
  async follow(id,turn){const deadline=Date.now()+35*60*1000;while(this.isConnected&&this.turn===turn&&Date.now()<deadline){await new Promise(resolve=>setTimeout(resolve,document.hidden?5000:1500));if(!this.isConnected||this.turn!==turn||this.shadowRoot.querySelector('.bubble').hidden)return;try{const receipt=await this.request('/actions/'+id);if(['pending','queued','running','dispatched'].includes(receipt.status)){
+ const short=receipt.downstream?.type==='animated_short'?receipt.downstream.result:null;
+ if(short){
+  const phase=typeof short.phase==='string'?short.phase.replaceAll('_',' '):'in progress';
+  this.shadowRoot.querySelector('.reply').textContent=short.name+' · '+phase;
+ }
  if(receipt.kind==='local_blender_operator'&&receipt.result?.text)this.shadowRoot.querySelector('.reply').textContent=receipt.result.text;
  continue;
  }const rehearsal=receipt.downstream?.type==='rehearsal'?receipt.downstream.result:null;
@@ -79,7 +84,27 @@ class Presence extends HTMLElement{
   else if(rehearsal.status==='needs_attention')text=label+' needs review before its corrections can be applied.';
   else text=label+' '+rehearsal.status+'.'+(rehearsal.error?' '+rehearsal.error:'');
  }
+ const short=receipt.downstream?.type==='animated_short'?receipt.downstream.result:null;
+ if(short?.text)text=short.text;
  const reply=this.shadowRoot.querySelector('.reply');reply.textContent=text;
+ if(short){
+  if(typeof short.studio_url==='string'&&/^\/dashboard\/studio-broadcasting\/workspace\/[1-9][0-9]*\?site_id=[1-9][0-9]*&workspace=3d$/.test(short.studio_url)){
+   const link=document.createElement('a');
+   link.href=short.studio_url;
+   link.textContent='Open production in Studio';
+   reply.after(link);
+  }
+  if(receipt.status==='completed'&&typeof short.preview_url==='string'&&short.preview_url.startsWith('/rails/active_storage/blobs/')){
+   const video=document.createElement('video');
+   video.controls=true;
+   video.preload='metadata';
+   video.playsInline=true;
+   video.className='blender-preview';
+   video.src=short.preview_url;
+   reply.after(video);
+  }
+  this.scrollToReply();
+ }
  if(rehearsal){
   const source=rehearsal.links?.find(link=>link.label==='Watch rehearsal');
   if(typeof source?.url==='string'&&source.url.startsWith('/rails/active_storage/blobs/')){

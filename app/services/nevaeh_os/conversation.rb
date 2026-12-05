@@ -35,7 +35,11 @@ module NevaehOs
         return studio.merge('mode' => mode, 'page_context' => @page_context) if studio
       end
       page_sme=selected&.system_key.to_s.start_with?('page_')
-      builder_phrase = !page_action && !binding_id && !page_sme && !dialogue_id && defined?(TaskBuilder) && TaskBuilder.claims?(@actor, text)
+      if (selected&.system_key || agent.presence || 'nevaeh') == 'nevaeh' &&
+          !page_action && !binding_id && !dialogue_id && !dialogue_action && defined?(AnimatedShort) && text.is_a?(String) && text.length <= 4_000
+        animated_short = AnimatedShort.command(text)
+      end
+      builder_phrase = !animated_short && !page_action && !binding_id && !page_sme && !dialogue_id && defined?(TaskBuilder) && TaskBuilder.claims?(@actor, text)
       if %w[converse 0].include?(mode.to_s) && (selected&.system_key || agent.presence || 'nevaeh') == 'nevaeh' &&
           !builder_phrase && !page_action && !binding_id && !dialogue_id && !dialogue_action
         advice = CommitmentAdvice.reply(text, history: @chat_history)
@@ -48,22 +52,22 @@ module NevaehOs
 
         return MarketRaise.reply(market_raise[1]).merge('mode' => mode, 'page_context' => @page_context)
       end
-      if ENV['LLM_ENABLED'] == 'true' && %w[converse 0].include?(mode.to_s) &&
+      if !animated_short && ENV['LLM_ENABLED'] == 'true' && %w[converse 0].include?(mode.to_s) &&
           (selected&.system_key || agent.presence || 'nevaeh') == 'nevaeh' &&
           !builder_phrase && !page_action && !binding_id && !dialogue_id
         studio_context = @page_context&.fetch('path', '')&.match?(%r{\A/dashboard/(?:studio-broadcasting|media-studio)(?:/|\z)})
         guided = StudioGuidance.answer(text, studio_context: studio_context)
         return guided.merge('page_context' => @page_context) if guided
       end
-      if !builder_phrase && !page_action && !binding_id && !dialogue_id && !page_sme && defined?(SpecialistContext)
+      if !animated_short && !builder_phrase && !page_action && !binding_id && !dialogue_id && !page_sme && defined?(SpecialistContext)
         grounded=SpecialistContext.answer(text,studio_context:@page_context&.key?("studio_view"))
         return grounded if grounded
       end
-      if !builder_phrase && !page_action && !binding_id && !page_sme && defined?(TaskDialogues)
+      if !animated_short && !builder_phrase && !page_action && !binding_id && !page_sme && defined?(TaskDialogues)
         handled=TaskDialogues.handle(actor:@actor,text:text,request_key:request_key,dialogue_id:dialogue_id,action:dialogue_action,values:dialogue_values || {},mode:mode,context:@page_context,host:@host,origin:@origin)
         return handled if handled
       end
-      if !builder_phrase && !page_action && !page_sme && (task=PageWorkers.request_for(text,actor:@actor,context:@page_context))
+      if !animated_short && !builder_phrase && !page_action && !page_sme && (task=PageWorkers.request_for(text,actor:@actor,context:@page_context))
         return task if task['missing_inputs'].any?
         page_action=task['page_task'].slice(:key,:fingerprint).merge(inputs:{})
       end
@@ -73,7 +77,7 @@ module NevaehOs
       if !builder_phrase && !page_action && !page_sme && @page_context && PageContext.question?(text)
         return PageContext.help(@actor,@page_context,query:text).merge(status:'grounded',influences:[],page_context:@page_context)
       end
-      command = page_action ? PageWorkers.prepare!(actor:@actor,context:@page_context,request:page_action) : Command.parse(text)
+      command = page_action ? PageWorkers.prepare!(actor:@actor,context:@page_context,request:page_action) : (animated_short || Command.parse(text))
       persona=Agents.resolve!(agent.presence || 'nevaeh',@actor)
       if persona.system_key.to_s.start_with?('page_') && command['kind']=='search'
         command={'kind'=>'documentation_question','topic'=>persona.system_key.delete_prefix('page_'),'query'=>command.fetch('query')}
@@ -147,7 +151,12 @@ module NevaehOs
           {'text'=>rows.map { |row| "#{row['key']} · #{row['name']} · #{row['scene_count']} scenes" }.join("\n"), 'recipes'=>rows, 'status'=>'ready'}
         else
           action = Dispatch.submit!(actor: @actor, command: command, request_key: request_key)
-          {'text'=>"I’ve queued that production. You can follow it in Activity.", 'status'=>action.status,'action_id'=>action.id}
+          message = if command['operation'] == 'animated_short'
+            "Studio production #{command.fetch('values').fetch('name')} · #{action.status}. You can follow it here."
+          else
+            "I’ve queued that production. You can follow it in Activity."
+          end
+          {'text'=>message, 'status'=>action.status,'action_id'=>action.id}
         end
       when 'guide'
         tutorial=Guide.tutorial(command.fetch('topic'),actor:@actor)
@@ -292,13 +301,16 @@ module NevaehOs
         command['site_id']=site.id
         return command
       end
-      if %w[marketing_kit marketing_execute feature_showcase].include?(command['kind']) || (%w[campaign_produce production].include?(command['kind']) && command['operation']=='start')
+      if %w[marketing_kit marketing_execute feature_showcase].include?(command['kind']) || (%w[campaign_produce production].include?(command['kind']) && %w[start animated_short].include?(command['operation']))
         raise ArgumentError, 'Choose a positive business website ID' if command.key?('site_id') && !command['site_id'].to_s.match?(/\A[1-9][0-9]{0,17}\z/)
         command['site_id']||=@page_context['site_id'] if @page_context
         sites = command['kind']=='production' ? Studio::Broadcasting::Access.sites(@actor) : LightekSales::Access.sites_for(@actor)
         site = command['site_id'] ? sites.find(command['site_id']) : sites.find_by(host: @host.to_s.downcase)
         candidates = sites.limit(2).to_a unless site
         site ||= candidates.first if candidates&.one?
+        if !site && command['operation'] == 'animated_short'
+          raise ArgumentError, 'Open Studio for the website where this animated short belongs.'
+        end
         raise ArgumentError, command['kind']=='marketing_kit' ? 'Choose a business using /marketing SITE_ID, or open Marketing copilot from Growth' : 'Choose a business using /campaign {"site_id":123,"service":"Xyzzy","tone":"funny"}' unless site
         command['site_id'] = site.id
         if %w[marketing_execute feature_showcase].include?(command['kind'])

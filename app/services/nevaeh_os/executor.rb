@@ -48,6 +48,10 @@ module NevaehOs
           raise ArgumentError, 'Choose a positive business website ID' unless command['site_id'].to_s.match?(/\A[1-9][0-9]{0,17}\z/)
           Studio::Director::Producer.authorize!(actor, DymondSite::Site.find(command.fetch('site_id')))
           Studio::Director::Producer.normalize(command.fetch('values'))
+        elsif command['operation']=='animated_short'
+          raise ArgumentError, 'Choose a positive business website ID' unless command['site_id'].to_s.match?(/\A[1-9][0-9]{0,17}\z/)
+          AnimatedShort.authorize!(actor, DymondSite::Site.find(command.fetch('site_id')))
+          AnimatedShort.normalize(command.fetch('values'))
         elsif command['operation']=='retry'
           Studio::Director::Producer.voice_operation!(command.fetch('id'), actor: actor)
         elsif command['operation']=='rehearse'
@@ -197,6 +201,7 @@ module NevaehOs
         producer = Studio::Director::Producer
         case command.fetch('operation')
         when 'start' then producer.start!(actor: actor, site: DymondSite::Site.find(command.fetch('site_id')), values: command.fetch('values'), request_key: "nevaeh-production-#{action.id}")
+        when 'animated_short' then AnimatedShort.start!(actor: actor, site: DymondSite::Site.find(command.fetch('site_id')), values: command.fetch('values'), action_id: action.id)
         when 'status' then producer.receipt(producer.find!(command.fetch('id'), actor: actor), actor: actor)
         when 'rehearse' then Studio::Director::Rehearsal.start!(production:Studio::Director::Rehearsal.production!(command.fetch('id'),actor:actor),actor:actor,values:command.fetch('values',{}),request_key:"nevaeh-rehearsal-#{action.id}")
         when 'rehearsal_status' then Studio::Director::Rehearsal.receipt(Studio::Director::Rehearsal.find!(command.fetch('id'),actor:actor),actor:actor)
@@ -213,6 +218,7 @@ module NevaehOs
         producer = LightekMarketing::CampaignProducer
         case command.fetch('operation')
         when 'start' then producer.start!(actor: actor, site: DymondSite::Site.find(command.fetch('site_id')), values: command.fetch('values'), request_key: "nevaeh-campaign-#{action.id}")
+        when 'animated_short' then AnimatedShort.start!(actor: actor, site: DymondSite::Site.find(command.fetch('site_id')), values: command.fetch('values'), action_id: action.id)
         when 'status' then producer.receipt(producer.find!(command.fetch('id'), actor: actor), actor: actor)
         when 'retry' then producer.retry!(command.fetch('id'), actor: actor)
         end

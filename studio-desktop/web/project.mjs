@@ -1,4 +1,5 @@
 import {validatePattern} from './score.mjs';
+import {screenplayLimit,notesLimit} from './screenplay.mjs';
 
 export const finishColors = {
   WEAVE: '#a58b63', LEATHER: '#934a33', VELVET: '#583348', RATTAN: '#ae8248'
@@ -165,6 +166,13 @@ export function readProject(p) {
     throw new Error('The chair has an invalid placement anchor or offset.');
   }
   const ids = new Set(actors.map(a => a.id));
+  const planning=p.planning;
+  if(planning!==undefined&&(!planning||typeof planning.script!=='string'||planning.script.length>screenplayLimit
+      ||typeof planning.notes!=='string'||planning.notes.length>notesLimit
+      ||!planning.casting||typeof planning.casting!=='object'||Array.isArray(planning.casting)
+      ||Object.entries(planning.casting).some(([speaker,actor])=>!text(speaker,160)||!ids.has(actor)))) {
+    throw new Error('The screenplay, production notes, or casting assignments are invalid.');
+  }
   if (ids.size !== actors.length || !Array.isArray(p.shots) || !p.shots.length || p.shots.length > 48
       || !p.shots.some(s => s.start === 0)
       || p.shots.some(s => !text(s.id) || !text(s.name) || !number(s.focal,14,135)
@@ -175,6 +183,7 @@ export function readProject(p) {
         || (s.moveAmount !== undefined && !number(s.moveAmount,1,25)))
       || !Array.isArray(p.lines) || p.lines.length > 80
       || p.lines.some(l => !text(l.id) || !text(l.text,450) || !ids.has(l.actor) || !stamp(l.start,p.duration)
+        || (l.plannedDuration!==undefined&&!number(l.plannedDuration,0,60))
         || !expression(l.delivery) || !expression(l.reaction)
         || !Array.isArray(l.takes) || l.takes.length > 12
         || (l.active !== null && !l.takes.some(t => t.id === l.active))

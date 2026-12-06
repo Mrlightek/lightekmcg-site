@@ -195,6 +195,47 @@ const {chromium} = require('playwright');
     assert.equal(await page.locator('.clip.voice').count(),0);
     await page.evaluate(()=>window.lightekNativeCommand('add-line'));
     assert.equal(await page.locator('.clip.voice').count(),1);
+    await page.evaluate(()=>window.lightekNativeCommand('plan-new'));
+    assert.match(await page.getByLabel('Fountain screenplay').inputValue(),/^Title:/);
+    const fountain=[
+      'Title: Nerd Gang','', 'INT. WAITING ROOM - EVENING','', 'NEVAEH','Please take a seat.','',
+      'EXT. STAIRWELL - NIGHT','', '[[SHOT 0 WIDE]]','', 'GUEST (O.S.)', '(quietly)','We have to talk.','',
+      '[[SHOT 3 PUSH_A]]','', 'HAVIC','I know.',''
+    ].join('\n');
+    await page.locator('#screenplay-file').setInputFiles({name:'Signed.fountain',mimeType:'text/plain',
+      buffer:Buffer.from('\ufeff'+fountain.replaceAll('\n','\r\n'))});
+    await page.waitForFunction(()=>document.querySelector('#status').textContent==='Fountain screenplay imported');
+    assert.equal(await page.getByLabel('Fountain screenplay').inputValue(),fountain);
+    await page.getByLabel('Screenplay scene').selectOption('1');
+    await page.evaluate(()=>window.lightekNativeCommand('plan-focus'));
+    assert.equal(await page.locator('#plan-script').evaluate(el=>el.value.slice(el.selectionStart,el.selectionEnd)),
+      'EXT. STAIRWELL - NIGHT');
+    await page.evaluate(()=>window.lightekNativeCommand('plan-block'));
+    assert.match(await page.getByRole('status').textContent(),/Assign GUEST/);
+    await page.getByLabel(/Cast role .*GUEST/).selectOption('nevaeh');
+    await page.evaluate(()=>window.lightekNativeCommand('plan-notes'));
+    await page.getByLabel('Production notes').fill('Keep the turn on the last line.');
+    const fountainSave=page.waitForEvent('download');
+    await page.evaluate(()=>window.lightekNativeCommand('plan-export'));
+    const fountainFile=await fountainSave;
+    await fountainFile.saveAs(path.join(output,'Signed.fountain'));
+    assert.equal(await fs.readFile(path.join(output,'Signed.fountain'),'utf8'),fountain);
+    const sceneSave=page.waitForEvent('download');
+    await page.evaluate(()=>window.lightekNativeCommand('plan-block'));
+    const sceneFile=await sceneSave;
+    const scenePath=path.join(output,'Signed-Blocked-Scene.ltkstudio');
+    await sceneFile.saveAs(scenePath);
+    const blocked=JSON.parse(await fs.readFile(scenePath,'utf8'));
+    assert.equal(blocked.scene,'EXT. STAIRWELL - NIGHT');
+    assert.deepEqual(blocked.lines.map(line=>[line.actor,line.text]),[['nevaeh','We have to talk.'],['havic','I know.']]);
+    assert.equal(blocked.shots[1].move,'push');
+    assert.equal(blocked.shots[1].start,3);
+    assert.equal(blocked.planning.notes,'Keep the turn on the last line.');
+    assert.equal(await page.locator('#title').textContent(),'Untitled');
+    assert.equal(await page.locator('.clip.voice').count(),1);
+    await page.locator('#project-file').setInputFiles(scenePath);
+    await page.waitForFunction(()=>document.querySelector('#status').textContent==='Project opened');
+    assert.equal(await page.locator('.clip.voice').count(),2);
     assert.deepEqual(errors,[]);
     console.log('Edited rig, chair, and lens. Generated four takes. Played, saved, reopened, and exported the 20-second cut.');
   } finally {

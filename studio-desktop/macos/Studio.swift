@@ -43,8 +43,15 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         let plan = menu("Plan")
         addCommand("New Dialogue Scene", "new", to: plan)
         addCommand("Open Project…", "open", to: plan)
-        addBlenderTools(["New Fountain Screenplay", "Open Script at Selected Scene", "Refresh Scene Outline",
-                         "Block Selected Scene", "Open Production Notes"], to: plan)
+        plan.addItem(.separator())
+        addCommand("New Fountain Screenplay", "plan-new", to: plan)
+        addCommand("Import Fountain…", "plan-import", to: plan)
+        addCommand("Save Fountain…", "plan-export", to: plan)
+        plan.addItem(.separator())
+        addCommand("Open Script at Selected Scene", "plan-focus", to: plan)
+        addCommand("Refresh Scene Outline", "plan-refresh", to: plan)
+        addCommand("Block Selected Scene…", "plan-block", to: plan)
+        addCommand("Open Production Notes", "plan-notes", to: plan)
 
         let cast = menu("Cast")
         addCommand("Character Rig", "rig", to: cast)

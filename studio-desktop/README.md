@@ -21,6 +21,12 @@ On Windows, run **Launch-Lightek-Studio.cmd** from the checkout with Python 3.9+
 
 See [Blender 3.4.9 migration coverage](BLENDER-MIGRATION.md) for the remaining native workflows.
 
+## Plan a scene
+
+Use **Plan** to write or import a Fountain screenplay and add production notes inside the Studio project. Select a scene in the outline and assign its speaker roles to the existing cast. Add timed camera notes such as **[[SHOT 0 WIDE]]** and **[[SHOT 3 PUSH_A]]** on their own lines. The current views are **WIDE**, **A**, **B**, **ESTABLISH**, **FULL_A**, **FULL_B**, **MED_A**, **MED_B**, **PUSH_A**, and **PUSH_B**. A and B refer to the first and second cast positions.
+
+**Block selected scene** saves a separate Studio project with estimated dialogue timing, camera cuts and the current set and cast. Open that file to edit the shots or add voice takes. The working project stays open. **Save Fountain** exports the screenplay text.
+
 ## Make the cut
 
 1. Open the waiting-room shot. Select the chair in **Set** and change style or upholstery. The four chair models and four finishes from Studio 3.4.9 are baked into transparent 2.5D assets for the local preview and export. Position, apparent depth and height stay editable in the project. Use **Place relative to** to anchor the chair to the room, floor, doorway, or planter. The floor anchor uses the center of the stage at its reference depth. Studio keeps the chair in place when switching anchors. Horizontal and depth offsets move the chair along the floor. Moving the planter carries the chair with it when the planter is the selected anchor.

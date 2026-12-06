@@ -4,7 +4,7 @@ This inventory compares the Blender 3.4.9 add-on with the standalone editor. “
 
 | Add-on workflow | Standalone coverage | Remaining work |
 | --- | --- | --- |
-| Scene compiler, show bibles, screenplay, production catalog | Partial. One editable scene, dialogue, cast, and camera cuts. | Show and episode catalogs, scene generation, multi-scene assembly, and production pack import. |
+| Scene compiler, show bibles, screenplay, production catalog | Partial. Fountain editing and interchange, scene outline, production notes, casting, and shot notes that block into a separate editable scene. | Show and episode catalogs, automatic physical staging from action lines, advanced camera cues, multi-scene assembly, and production pack import. |
 | Cameras, grip, optics, staging, multicam | Partial. Focal length, camera targets, framing, cuts, pans, pushes, and pull-backs. | Sensor gates, lens kits, grip rigs, rack focus, eyelines, spacing, 180° checks, and multicam dailies. |
 | Editorial, finishing, slates, render queue | Partial. Picture, dialogue, and score lanes, cut-boundary edits, dialogue placement, guides, and MP4 export. | Editorial interchange, additional tracks, render queue, slates, and dailies burn-ins. |
 | Voices, performance, lip sync, utterance graphs | Partial. Local stock and reference voices, WAV takes, dialogue placement, Rhubarb, and mouth timing. | Utterance graph import and export, per-syllable direction, take recovery, pinned take manifests, and performance capture. |

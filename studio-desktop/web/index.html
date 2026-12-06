@@ -47,10 +47,26 @@
       <input id="scrub" type="range" min="0" max="479" value="0" aria-label="Playhead">
       <span id="duration">00:20:00</span><span class="fps">24 FPS</span></div>
   </section>
+  <section id="plan-workspace" class="plan-workspace" aria-label="Plan workspace" hidden>
+    <div class="plan-toolbar">
+      <h2>Plan</h2>
+      <div class="plan-actions">
+        <button data-plan="new">New Fountain screenplay</button>
+        <button data-plan="import">Import Fountain</button>
+        <button data-plan="export">Save Fountain</button>
+      </div>
+    </div>
+    <div class="plan-pages">
+      <label for="plan-script">Fountain screenplay</label>
+      <textarea id="plan-script" spellcheck="false" maxlength="256000"></textarea>
+      <label for="plan-notes">Production notes</label>
+      <textarea id="plan-notes" maxlength="64000" rows="5"></textarea>
+    </div>
+  </section>
   <section id="score-workspace" class="score-workspace" aria-label="Music workspace" hidden></section>
   <aside class="inspector">
     <h2>Inspector</h2>
-    <nav id="tabs"><button data-tab="Camera">Camera</button><button data-tab="Set">Set</button>
+    <nav id="tabs"><button data-tab="Plan">Plan</button><button data-tab="Camera">Camera</button><button data-tab="Set">Set</button>
       <button data-tab="Rig">Rig</button><button data-tab="Voice">Voice</button><button data-tab="Music">Music</button>
       <button data-tab="Import" id="import-tab" hidden>Import</button></nav>
     <div id="panel"></div>
@@ -67,6 +83,7 @@
 </main>
 <footer><span id="status" role="status">Opening project…</span><button id="cancel" hidden>Cancel export</button><span class="version">STUDIO DESKTOP · 0.1</span></footer>
 <input id="project-file" type="file" accept=".ltkstudio,application/json" hidden>
+<input id="screenplay-file" type="file" accept=".fountain,.txt,text/plain" hidden>
 <input id="blend-file" type="file" accept=".blend" hidden>
 <script src="studio-music-core.js"></script>
 <script type="module" src="studio.mjs"></script>

@@ -20,7 +20,7 @@ if(path==='/dashboard/nevaeh/stage'){
   const value=route.request().postDataJSON();stage.lock_version++;
   const studio={kind:'studio',site_id:1,studio_url:'/dashboard/studio-broadcasting?site_id=1',embed_url:'/dashboard/studio-broadcasting?site_id=1&nevaeh_embed=1'};
   if(value.operation==='open'){
-   const p={...value.panel,key:value.panel.kind==='production'?'production:1':value.panel.kind,label:value.panel.kind==='production'?content.name:value.panel.kind==='studio'?'Studio':'Guide'};
+   const p={...value.panel,key:value.panel.kind==='production'?'production:1':value.panel.kind,label:value.panel.kind==='production'?content.name:value.panel.kind==='studio'?'Media Studio':'Guide'};
    stage.panels=stage.panels.filter(x=>x.key!==p.key).concat(p);stage.active_key=p.key;
    stage.content=p.kind==='production'?content:p.kind==='studio'?studio:{kind:'embed',embed_url:'/dashboard/nevaeh/guide'};
   }else if(value.operation==='select'){
@@ -32,14 +32,19 @@ if(path==='/dashboard/nevaeh/stage'){
 }
 if(path==='/dashboard/nevaeh/assistant')return route.fulfill({json:{state:'working',message:'Rehearsal work is ready for review.'}});
 if(path==='/dashboard/nevaeh/state')return route.fulfill({json:{agents:[],memory:{categories:{Preferences:false},items:[]},actions:[],agent_workers:[],host_control:true,watchers:[],kernel:{language_models:1}}});
-if(path==='/dashboard/nevaeh/ask'){sends.push(route.request().postDataJSON());return route.fulfill({json:{text:'The rehearsal request is ready.',status:'ready',influences:[]}});}
+if(path==='/dashboard/nevaeh/ask'){const ask=route.request().postDataJSON();sends.push(ask);return route.fulfill({json:{text:ask.q==='/blender tools'?'Blender desktop tools.':'The rehearsal request is ready.',status:'ready',influences:[]}});}
 if(path==='/dashboard/studio-broadcasting')return route.fulfill({contentType:'text/html',body:blankStudio?'':'<h1>Studio library</h1><a href="/dashboard/studio-broadcasting/workspace?site_id=1#/studio/9/create">Open character scene</a><a href="/studio/pipeline?site_id=1">Pipeline Hub</a>'});
 if(path.startsWith('/dashboard/studio-')||path==='/dashboard/nevaeh/guide')return route.fulfill({contentType:'text/html',body:'<h1>Embedded workspace</h1>'});
 return route.fulfill({contentType:'text/html',body:fs.readFileSync(root+'/app/views/dashboard/nevaeh_os/index.html.erb','utf8').replace('<%= csrf_meta_tags %>','<meta name="csrf-token" content="test">') .replace(/<%= render "(stage_scene_form|stage_script_assist)" %>/g,(_,name)=>fs.readFileSync(root+'/app/views/dashboard/nevaeh_os/_'+name+'.html.erb','utf8').replace(/<% Studio::Broadcasting[\s\S]*?<% end %>/,'<option value="1">Lightek Studio</option>'))});});
 await page.goto('https://nevaeh.test/dashboard/nevaeh');await page.getByText('Connected',{exact:true}).waitFor();await page.waitForFunction(()=>{const image=document.querySelector('nevaeh-presence[mode=inline]').shadowRoot.querySelector('.avatar img');return image.complete&&image.naturalWidth===640;});await page.selectOption('#stage-production','1');await page.locator('.map-actor').first().waitFor();await page.screenshot({path:'/tmp/nevaeh-stage-desktop.png',fullPage:true});
 await page.getByRole('button',{name:'Skip tour',exact:true}).click();
+await page.getByRole('button',{name:'Blender Bridge',exact:true}).click();
+await page.getByText('Blender desktop tools.',{exact:true}).waitFor();
+if(sends[0]?.q!=='/blender tools')throw Error('Blender Bridge did not reach the desktop tool catalog');
+if(await page.locator('#stage-embed iframe').count())throw Error('Opening the desktop tools opened the browser editor');
+sends.length=0;
 await page.getByRole('button',{name:'Script',exact:true}).click();await page.locator('#stage-script-text').fill('AMINA: We can work together.');await page.getByRole('button',{name:'Save script',exact:true}).click();await page.getByText('Script saved to Studio.').waitFor();if(content.scene.script!=='AMINA: We can work together.')throw Error('Script did not save');
-await page.getByRole('button',{name:'3D Studio',exact:true}).click();await page.locator('#stage-embed iframe').waitFor();await page.getByRole('button',{name:'Blocking & rehearsal',exact:true}).click();await page.getByRole('button',{name:'Rehearse scene',exact:true}).click();await page.waitForFunction(()=>document.querySelector('#at').textContent.includes('rehearsal request'));if(!sends[0].q.startsWith('/produce rehearse '))throw Error('Missing rehearsal command');
+await page.getByRole('button',{name:'Browser 3D editor',exact:true}).click();await page.locator('#stage-embed iframe').waitFor();await page.getByRole('button',{name:'Blocking & rehearsal',exact:true}).click();await page.getByRole('button',{name:'Rehearse scene',exact:true}).click();await page.waitForFunction(()=>document.querySelector('#at').textContent.includes('rehearsal request'));if(!sends[0].q.startsWith('/produce rehearse '))throw Error('Missing rehearsal command');
 await page.getByRole('button',{name:'New scene',exact:true}).click();
 await page.getByLabel('Scene name',{exact:true}).fill('An original scene');
 await page.getByRole('button',{name:'Create scene',exact:true}).click();
@@ -66,7 +71,7 @@ await page.locator('#stage-open-studio').click();
 await studioFrame.getByRole('heading',{name:'Embedded workspace'}).waitFor();
 await page.getByRole('button',{name:'Studio home',exact:true}).click();
 await studioFrame.getByRole('heading',{name:'Studio library'}).waitFor();
-const fullLink=await page.getByRole('link',{name:'Open full page',exact:true}).getAttribute('href');
+const fullLink=await page.getByRole('link',{name:'Open Media Studio in a new tab',exact:true}).getAttribute('href');
 if(!fullLink.endsWith('/dashboard/studio-broadcasting?site_id=1'))throw Error('Missing standalone Studio link');
 await page.locator('#work-tabs').getByRole('button',{name:'Family Business — Episode 3',exact:true}).click();
 await page.waitForFunction(()=>document.querySelector('#stage-title').textContent==='Family Business — Episode 3');
@@ -97,7 +102,7 @@ await dock.route('https://nevaeh.test/**',async route=>{
 await dock.goto('https://nevaeh.test/dashboard/servers?site_id=1');
 await dock.getByRole('button',{name:'Open Nevaeh assistant',exact:true}).click();
 await dock.waitForFunction(()=>{const image=document.querySelector('nevaeh-presence').shadowRoot.querySelector('.avatar img');return image.complete&&image.naturalWidth===640;});
-if(await dock.getByRole('link',{name:'Studio',exact:true}).getAttribute('href')!=='/dashboard/nevaeh?studio=1')throw Error('Studio shortcut is missing');
+if(await dock.getByRole('link',{name:'Media Studio',exact:true}).getAttribute('href')!=='/dashboard/nevaeh?studio=1')throw Error('Studio shortcut is missing');
 if(await dock.getByRole('link',{name:'Character design & uploads'}).getAttribute('href')!=='/dashboard/nevaeh?character_design=1')throw Error('Character design shortcut is missing');
 if(await dock.getByRole('link',{name:'Scripts & scenes'}).getAttribute('href')!=='/dashboard/nevaeh?new_scene=1')throw Error('Scene shortcut is missing');
 await dock.getByText('Page tools',{exact:true}).click();

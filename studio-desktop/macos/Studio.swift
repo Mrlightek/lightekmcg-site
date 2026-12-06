@@ -61,14 +61,17 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
 
         let stage = menu("Stage")
         addCommand("Set and Props", "set", to: stage)
+        addCommand("World Conditions…", "weather", to: stage)
         addCommand("Camera and Lens", "camera", to: stage)
+        addCommand("Create Shot Camera at Playhead", "add-cut", to: stage)
+        addCommand("Apply Lens to Shot…", "apply-lens", to: stage)
         addCommand("Toggle Framing Guides", "guides", to: stage)
         addBlenderTools(["New Production Set", "Build Date Night House", "Create Room Shot",
                          "Build Dream Home Example", "Build Reference Asset", "Update Shared Asset",
                          "Build Set or Prop", "Build Sign from Recipe", "Apply Sign Recipe",
                          "Make Asset from Selection", "Create Set Assembly", "Place Asset in Set",
                          "Open Set Assembly", "Stage Set in Scene", "Save Set Collection", "Build Set Scene",
-                         "Place Anchor at Mark", "Apply Actor Facing", "Create Shot Camera", "Apply Lens to Shot",
+                         "Place Anchor at Mark", "Apply Actor Facing",
                          "Build Actor-Follow Lighting", "Add Practical or Gobo"], to: stage)
 
         let animate = menu("Animate")
@@ -76,7 +79,8 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         addCommand("Add Dialogue Clip at Playhead", "add-line", to: animate)
         addCommand("Generate Dialogue WAV", "generate", to: animate)
         addCommand("Align Selected Take", "align", to: animate)
-        addBlenderTools(["Key Selected Bones", "Key Move to Mark", "Track Gaze Bone", "Apply Template",
+        addCommand("Key Move to Mark at Playhead", "key-pose", to: animate)
+        addBlenderTools(["Key Selected Bones", "Track Gaze Bone", "Apply Template",
                          "Add Dialogue Audio at Playhead", "Import Cutout Lip Sync JSON"], to: animate)
 
         let music = menu("Music")
@@ -87,8 +91,9 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
 
         let finish = menu("Finish")
         addCommand("Cut to Camera at Playhead", "add-cut", to: finish)
+        addCommand("Add Lower Third at Playhead", "add-title", to: finish)
         addCommand("Render Preview MP4…", "export", to: finish, key: "e")
-        addBlenderTools(["Apply Range and FPS", "Add Shot to Edit at Playhead", "Add Lower Third at Playhead",
+        addBlenderTools(["Apply Range and FPS", "Add Shot to Edit at Playhead",
                          "Queue Current Shot", "Render EXR and Cryptomatte Queue"], to: finish)
 
         let windowMenu = menu("Window")

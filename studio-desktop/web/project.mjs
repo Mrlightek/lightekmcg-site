@@ -12,6 +12,7 @@ export const groundSurfaces = {
   dirt: {label:'Dirt', color:'#916b4d'},
   sand: {label:'Sand', color:'#bf9b67'}
 };
+export const weatherPresets = {clear:'Clear',rain:'Rain',snow:'Snow',fog:'Fog'};
 export const fps = 24;
 export const cameraMoves = {
   locked: 'Locked',
@@ -20,6 +21,35 @@ export const cameraMoves = {
   left: 'Pan left',
   right: 'Pan right'
 };
+export const cameraGates = {
+  full: {label:'Full frame · 36 × 24 mm', width:36},
+  alexa: {label:'ALEXA 35 open gate · 27.99 × 19.22 mm', width:27.99},
+  raptor: {label:'V-RAPTOR 8K VV · 40.96 × 21.60 mm', width:40.96},
+  system65: {label:'System 65 · 52.63 × 23.01 mm', width:52.63}
+};
+export const lensProfiles = [
+  ['', 'Custom'], ['14:1','14 mm · Extreme Wide'], ['18:1','18 mm · Interior Wide'],
+  ['24:1','24 mm · Wide'], ['35:1','35 mm · Narrative'], ['50:1','50 mm · Standard'],
+  ['65:1','65 mm · Dialogue'], ['85:1','85 mm · Portrait'], ['100:1','100 mm · Detail'],
+  ['135:1','135 mm · Long'], ['40:1.5','40 mm · Anamorphic 1.5×'],
+  ['50:2','50 mm · Anamorphic 2×'], ['75:2','75 mm · Anamorphic 2×']
+];
+
+export function actorPose(actor,time) {
+  const keys=actor.poses;
+  if(!keys?.length)return {x:actor.x,depth:actor.depth,headAngle:actor.rig.headAngle};
+  const next=keys.findIndex(key=>key.time>time);
+  if(next<0)return keys[keys.length-1];
+  if(next===0)return keys[0];
+  const a=keys[next-1], b=keys[next];
+  const t=(time-a.time)/(b.time-a.time);
+  const weight=t*t*(3-2*t);
+  return {
+    x:a.x+(b.x-a.x)*weight,
+    depth:a.depth+(b.depth-a.depth)*weight,
+    headAngle:a.headAngle+(b.headAngle-a.headAngle)*weight
+  };
+}
 export const floorHorizon = 360;
 export const chairGroundY = 637;
 export const setPropParallax = .21;
@@ -149,6 +179,21 @@ export function readProject(p) {
       throw new Error('A character has an invalid rig or artwork.');
     }
   }
+  if(actors.some(a=>a.poses!==undefined&&(!Array.isArray(a.poses)||a.poses.length>120
+      ||a.poses.some((key,i)=>!key||!stamp(key.time,p.duration)||key.time>=p.duration
+        ||(i>0&&!(key.time>a.poses[i-1].time))||!number(key.x,0,1)||!number(key.depth,.65,1.8)
+        ||!number(key.headAngle,-35,35))))) {
+    throw new Error('A character has invalid staging keyframes.');
+  }
+  const titles=p.titles;
+  if(titles!==undefined&&(!Array.isArray(titles)||titles.length>48
+      ||titles.some(title=>!title||!text(title.id)||!text(title.text,64)
+        ||typeof title.detail!=='string'||title.detail.length>80
+        ||!stamp(title.start,p.duration)||title.start>=p.duration
+        ||!number(title.duration,Math.min(1/fps,p.duration-title.start),p.duration)||title.start+title.duration>p.duration+1e-8)
+      ||new Set(titles.map(title=>title.id)).size!==titles.length)) {
+    throw new Error('The lower thirds contain invalid text or timing.');
+  }
   const planter = p.planter;
   if(planter !== undefined && (!planter || !number(planter.x,0,1) || !number(planter.depth,.65,1.8))) {
     throw new Error('The planter has an invalid position.');
@@ -158,6 +203,11 @@ export function readProject(p) {
       || (ground.color !== undefined && (typeof ground.color !== 'string' || !/^#[0-9a-f]{6}$/i.test(ground.color)))
       || (ground.roadWidth !== undefined && !number(ground.roadWidth,20,100)))) {
     throw new Error('The ground has an invalid surface, color or road width.');
+  }
+  const weather=p.weather;
+  if(weather!==undefined&&(!weather||!Object.prototype.hasOwnProperty.call(weatherPresets,weather.kind)
+      ||!number(weather.intensity,0,100)||!number(weather.wind,-100,100))) {
+    throw new Error('The weather has invalid intensity or wind.');
   }
   const attachment = p.chair.attachment;
   if(attachment !== undefined && (!attachment || !attachmentTarget(p,attachment.target)
@@ -177,6 +227,8 @@ export function readProject(p) {
       || !p.shots.some(s => s.start === 0)
       || p.shots.some(s => !text(s.id) || !text(s.name) || !number(s.focal,14,135)
         || !stamp(s.start,p.duration) || (s.target !== 'both' && !ids.has(s.target))
+        || (s.gate !== undefined && !Object.prototype.hasOwnProperty.call(cameraGates,s.gate))
+        || (s.squeeze !== undefined && !number(s.squeeze,1,2.2))
         || (s.frameX !== undefined && !number(s.frameX,-25,25))
         || (s.frameY !== undefined && !number(s.frameY,-25,25))
         || (s.move !== undefined && !Object.prototype.hasOwnProperty.call(cameraMoves,s.move))

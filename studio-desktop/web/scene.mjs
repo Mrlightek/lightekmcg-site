@@ -1,4 +1,4 @@
-import {lastAt, solveArm, chairPlacement, floorHorizon, floorYAtDepth, setPropParallax, setAnchors, groundSurfaces, fps} from './project.mjs';
+import {lastAt, solveArm, chairPlacement, floorHorizon, floorYAtDepth, setPropParallax, setAnchors, groundSurfaces, fps, actorPose, cameraGates} from './project.mjs';
 import {speakingPortrait,speechPose} from './mouth.mjs';
 import {animateUpperFace,upperFacePose} from './upper-face.mjs';
 import {applyMouthReaction,dialogueReaction} from './reaction.mjs';
@@ -45,8 +45,8 @@ function path(c, color, points, width = 0) {
 function room(c, pan, planter) {
   const wall = c.createLinearGradient(100,0,1050,625);
   wall.addColorStop(0,'#58483f'); wall.addColorStop(.46,'#9e8168'); wall.addColorStop(1,'#3d3837');
-  rect(c,wall,-600,-380,2450,900);
-  rect(c,'#393636',-600,floorStart,2450,floorEnd-floorStart);
+  rect(c,wall,-5600,-2600,12500,3120);
+  rect(c,'#393636',-5600,floorStart,12500,2780);
   const floorScale = (floorStart-floorHorizon)/(floorEnd-floorHorizon);
   for (let x=-3400; x<=4680; x+=224) {
     path(c,'#29252565',[[640+(x-640)*floorScale,floorStart],[x,floorEnd]],1.6);
@@ -101,12 +101,12 @@ function exterior(c,{surface,color,roadWidth=64}) {
   const sky=c.createLinearGradient(0,-180,0,floorHorizon+12);
   sky.addColorStop(0,'#72a4ca');
   sky.addColorStop(1,surface==='sand'?'#f6dcad':'#e4ecda');
-  rect(c,sky,-1300,-780,3900,1740);
+  rect(c,sky,-5600,-2600,12500,6000);
   path(c,'#aeb79b',[[-1300,344],[-270,313],[42,339],[255,305],[412,332],[620,293],
     [790,327],[1020,302],[1288,334],[1635,301],[2600,328],[2600,366],[-1300,366]]);
   const paved=surface==='road';
   const baseColor=color ?? groundSurfaces[surface].color;
-  rect(c,paved?'#797d55':baseColor,-1300,floorHorizon,3900,1740);
+  rect(c,paved?'#797d55':baseColor,-5600,floorHorizon,12500,3000);
 
   const plane = (x,y) => [640+(x-640)*(y-floorHorizon)/360,y];
   const far=floorHorizon+1, near=1560;
@@ -207,9 +207,10 @@ function warpPortrait(c,img,w,h,angle) {
 function drawActor(c,a,p,time,showRig) {
   const img=images.get(a.art);
   if (!img) return;
-  const [x,y,w,h]=actorFrame(a);
+  const poseTransform=actorPose(a,time);
+  const [x,y,w,h]=actorFrame({...a,...poseTransform});
   const reaction=dialogueReaction(p,a,time);
-  const rock=Math.sin(time*2+a.x*5)*2, bend=(a.rig.headAngle+reaction.tilt)*Math.PI/180;
+  const rock=Math.sin(time*2+a.x*5)*2, bend=(poseTransform.headAngle+reaction.tilt)*Math.PI/180;
   const lineY=h*.48;
   c.save(); c.translate(x,y+rock);
   const pose=applyMouthReaction(speechPose(p,a,time),reaction);
@@ -239,8 +240,11 @@ export function cameraView(project,time) {
   const fraction=Math.min(1,Math.max(0,(time-shot.start)/Math.max(1/fps,end-shot.start-1/fps)));
   const progress=fraction*fraction*(3-2*fraction);
   const amount=(shot.moveAmount ?? 12)/100;
-  let scale=shot.focal/35;
-  let x=(target?target.x*1280:640)+(shot.frameX ?? 0)*12.8;
+  const gate=cameraGates[shot.gate ?? 'full'];
+  // Fit the desqueezed horizontal gate into the 16:9 delivery frame.
+  const effectiveWidth=gate.width*(shot.squeeze ?? 1);
+  let scale=shot.focal/35*cameraGates.full.width/effectiveWidth;
+  let x=(target?actorPose(target,time).x*1280:640)+(shot.frameX ?? 0)*12.8;
   const y=(target?470:360)+(shot.frameY ?? 0)*7.2;
   switch(shot.move) {
     case 'push': scale*=1+amount*progress; break;
@@ -259,7 +263,7 @@ function backdrop(c, project, pan) {
 }
 
 function cast(c, project, time, selected) {
-  [...project.actors].sort((a,b)=>b.depth-a.depth)
+  [...project.actors].sort((a,b)=>actorPose(b,time).depth-actorPose(a,time).depth)
     .forEach(actor=>drawActor(c,actor,project,time,selected===actor.id));
 }
 
@@ -285,14 +289,97 @@ function cameraTransform(c,{scale,x,y}) {
   c.translate(640,360);c.scale(scale,scale);c.translate(-x,-y);
 }
 
-export function stage(canvas,project,time,selected=null) {
-  const c=canvas.getContext('2d'), view=cameraView(project,time);
-  c.save();c.scale(canvas.width/1280,canvas.height/720);
-  c.save();cameraTransform(c,view);
+// Fixed seeds make weather scrub, play, and export at the same positions.
+const particles=Array.from({length:360},(_,i)=>({
+  x:(i*713)%1327,y:(i*311)%769,size:.25+(i*37%101)/101
+}));
+const wrap=(value,period)=>((value%period)+period)%period;
+
+function weatherLayer(c,weather,time,foreground) {
+  if(!weather||weather.kind==='clear'||weather.intensity===0)return;
+  const strength=weather.intensity/100;
+  if(weather.kind==='fog'){
+    if(!foreground){
+      const fog=c.createLinearGradient(0,210,0,720);
+      fog.addColorStop(0,`rgba(211,220,223,${.22*strength})`);
+      fog.addColorStop(.45,`rgba(220,226,226,${.65*strength})`);
+      fog.addColorStop(1,`rgba(192,206,213,${.32*strength})`);
+      rect(c,fog,0,0,1280,720);
+    }
+    return;
+  }
+  const rain=weather.kind==='rain';
+  const count=Math.round(strength*(rain?360:240));
+  const wind=weather.wind/100;
+  c.save();
+  for(let i=foreground?1:0;i<count;i+=2){
+    const seed=particles[i], depth=foreground?1:.5, scale=depth*seed.size;
+    const drift=wind*(rain?170:75)*depth;
+    const phase=seed.x*.018+time*2;
+    const x=wrap(seed.x+time*drift+Math.sin(phase)*(rain?4:18)*scale,1327)-20;
+    const speed=(rain?420:46)*(.55+scale);
+    const y=wrap(seed.y+time*speed,769)-20;
+    c.globalAlpha=(rain?.27:.67)*(.45+scale*.45);
+    if(rain)path(c,'#d3e4f5',[[x-drift*scale*.032,y-22*scale],[x,y]],.55+scale);
+    else ellipse(c,'#f1f4f7',x,y,2.3*scale,2.3*scale);
+  }
+  c.restore();
+}
+
+function drawBackground(c,project,time,view) {
+  c.save();
+  cameraTransform(c,view);
   backdrop(c,project,(640-view.x)/3);
+  c.restore();
+  weatherLayer(c,project.weather,time,false);
+}
+
+function drawCast(c,project,time,view,selected) {
+  c.save();
+  cameraTransform(c,view);
   cast(c,project,time,selected);
   c.restore();
-  vignette(c);c.restore();
+}
+
+function finishFrame(c,project,time) {
+  weatherLayer(c,project.weather,time,true);
+  vignette(c);
+  lowerThird(c,project,time);
+}
+
+function lowerThird(c,project,time) {
+  const title=lastAt((project.titles ?? []).filter(item=>time<item.start+item.duration-1e-8),time);
+  if(!title)return;
+  c.save();
+  c.textBaseline='alphabetic';
+  c.font='bold 32px -apple-system, system-ui, sans-serif';
+  const headlineWidth=c.measureText(title.text).width;
+  c.font='21px -apple-system, system-ui, sans-serif';
+  const detailWidth=c.measureText(title.detail).width;
+  const width=Math.min(960,Math.max(headlineWidth,detailWidth)+50);
+  const height=title.detail?92:62;
+  const x=64,y=660-height;
+  rect(c,'#201a1aee',x,y,width,height);
+  rect(c,'#f1b071',x,y,4,height);
+  c.fillStyle='#fff5ea';
+  c.font='bold 32px -apple-system, system-ui, sans-serif';
+  c.fillText(title.text,x+24,y+42,width-48);
+  if(title.detail) {
+    c.fillStyle='#f1cba7';
+    c.font='21px -apple-system, system-ui, sans-serif';
+    c.fillText(title.detail,x+24,y+72,width-48);
+  }
+  c.restore();
+}
+
+export function stage(canvas,project,time,selected=null) {
+  const c=canvas.getContext('2d'), view=cameraView(project,time);
+  c.clearRect(0,0,canvas.width,canvas.height);
+  c.save();c.scale(canvas.width/1280,canvas.height/720);
+  drawBackground(c,project,time,view);
+  drawCast(c,project,time,view,selected);
+  finishFrame(c,project,time);
+  c.restore();
 }
 
 // Stack transparent passes in the same order as the Canvas preview.
@@ -302,9 +389,9 @@ export function stageLayers(canvas,project,time,selected,showGuides) {
   const width=canvas.width,height=canvas.height/3;
   c.clearRect(0,0,canvas.width,canvas.height);
   const passes=[
-    c=>{cameraTransform(c,view);backdrop(c,project,(640-view.x)/3);},
-    c=>{cameraTransform(c,view);cast(c,project,time,selected);},
-    c=>{vignette(c);if(showGuides)guides(c);}
+    c=>drawBackground(c,project,time,view),
+    c=>drawCast(c,project,time,view,selected),
+    c=>{finishFrame(c,project,time);if(showGuides)guides(c);}
   ];
   for(let i=0;i<passes.length;i++) {
     c.save();c.translate(0,i*height);

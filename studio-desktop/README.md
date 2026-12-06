@@ -39,6 +39,14 @@ Use **Plan** to write or import a Fountain screenplay and add production notes i
 
 For a custom voice on an environment with the existing Pocket TTS dependencies and models installed, set `LIGHTEK_POCKET_MODELS` to the model directory and optionally set `LIGHTEK_VOICE_PYTHON` to the dedicated Python runtime. Start Studio from that shell. The Voice panel accepts an authorized 3–15 second reference recording for the current speaker. The reference is held for the session. Generated WAV takes are saved in the project. Refer to the existing dependency manifest and model notice in `docker/studio-media/voice` for the worker and installation context.
 
+
+### Camera, staging, and finishing
+
+- **Stage → Create Shot Camera at Playhead** inserts a named cut with the current shot's lens and framing. In **Camera**, choose a prime or anamorphic preset or dial in focal length and squeeze. The sensor gate changes the horizontal framing within the 16:9 preview and MP4.
+- **Animate → Key Move to Mark at Playhead** adds a staging key for the selected actor. Edit the key's horizontal position, depth, and head angle in **Rig**. Studio eases between keys and holds the first and last poses outside the keyed interval.
+- **Stage → World Conditions** opens rain, snow, and fog controls. Intensity controls the amount of precipitation or fog, and signed wind sets the direction of rain and snow. The effects are drawn in two visual layers for the 2.5D stage and are repeatable when scrubbing or exporting.
+- **Finish → Add Lower Third at Playhead** inserts a title clip. Edit its headline, optional second line, start, and duration in **Finish**. Click a clip in the Titles lane to select it. If titles overlap, the latest active title takes precedence.
+
 ## Legacy migration
 
 **Import .blend** launches a headless Blender subprocess with embedded scripts disabled. It records the source scene object hierarchy, world and local matrices, units, dimensions, camera data, material references, pose skeleton rest data, and supported object action curves inside the Lightek project. The selected native shot picks up the source camera's focal length. The prototype's stage renders the native waiting-room elements. Translating imported mesh surfaces, skeleton binding, custom drivers, lighting and procedural shading to fully native assets remains future work.

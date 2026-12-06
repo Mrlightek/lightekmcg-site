@@ -105,3 +105,5 @@ footer{min-height:40px;display:flex;align-items:center;gap:10px;padding:6px 16px
 #plan-notes{min-height:88px}
 @media(max-width:790px){.plan-workspace{grid-column:1}}
 @media(max-width:560px){.plan-workspace{max-height:unset}}
+
+.clip.title{background:#593f32;border-color:#87614e}

@@ -18,6 +18,9 @@ house = production_sets.house_for(assembly)
 assert production_sets.is_house(house)
 rooms = [child for child in house.children if child.get(production_sets.ROOM) == 1]
 assert len(rooms) == len(date_house.BEATS) == 5
+cinema = next(room for room in rooms if room.lightek_room_recipe.style == "CINEMA")
+screen = next(obj for obj in cinema.objects if obj.name.startswith("Projection surface"))
+assert cinema.lightek_room_recipe.doorway == "BACK" and screen.location.y < 0
 assert any("Story Outline" in text.name for text in bpy.data.texts)
 shots = [scene for scene in bpy.data.scenes if scene.get("lightek_story_beat")]
 assert len(shots) == 5

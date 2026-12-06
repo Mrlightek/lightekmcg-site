@@ -147,15 +147,15 @@ def movie_room(room):
     red = surface("Cinema upholstery", (.22, .033, .06))
     matte = surface("Cinema trim", (.022, .023, .038))
     white = surface("Cinema screen", (.52, .68, .91), 1.4)
-    box(room, "Screen surround", (0, 2.43, 1.90), (4.76, .16, 2.24), matte)
-    box(room, "Projection surface", (0, 2.33, 1.90), (4.50, .034, 1.91), white)
+    box(room, "Screen surround", (0, -2.43, 1.90), (4.76, .16, 2.24), matte)
+    box(room, "Projection surface", (0, -2.33, 1.90), (4.50, .034, 1.91), white)
     for j in range(2):
-        y = -.10-j*1.13
+        y = .10+j*1.13
         z = .15*j
         if j:
             box(room, "Back-row platform", (0, y, .072), (4.15, 1.03, .144), matte)
         for x in (-1.53, -.76, .76, 1.53):
-            seat(room, (x, y, z), red, -1)
+            seat(room, (x, y, z), red, 1)
 
 
 DRESS = {"POOL": pool_room, "ARENA": arena_room, "DINNER": dinner_room,
@@ -191,8 +191,8 @@ def build(context):
         if room.lightek_room_recipe.style == "CINEMA":
             # Aim the wide along the aisle so the screen and seats read together.
             origin = sets.room_origin(room)
-            shot.camera.location = origin.location + Vector((2.62, -2.12, 1.93)) / units
-            sets.aim(shot.camera, origin.location + Vector((-.30, 1.25, 1.26)) / units)
+            shot.camera.location = origin.location + Vector((-2.62, 2.12, 1.93)) / units
+            sets.aim(shot.camera, origin.location + Vector((.30, -1.25, 1.26)) / units)
     context.window.scene = assembly
     assembly.lightek_production_room = rooms[0]
     return assembly

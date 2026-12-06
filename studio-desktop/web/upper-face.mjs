@@ -1,16 +1,21 @@
 import {activeTake,clamp} from './project.mjs';
 import {resample} from './lower-face.mjs';
+import {rotateEyePixel} from './eyeball.mjs';
 
 // Eye center, half-width, upper/lower lid radii, crease slope, and brow height,
 // measured on each source portrait.
 const eyesByPortrait={
   'assets/nia.webp': [
-    {x:161,y:144,w:23,upper:9.5,lower:8,slope:.9,brow:105},
-    {x:230,y:141,w:23,upper:10,lower:8.5,slope:-1.8,brow:109}
+    {x:157,y:144,w:21,upper:10,lower:8,slope:3.5,brow:105,
+      irisX:158,irisY:144,irisRadius:9.9,sphereRadius:25,sclera:[145,171],printTop:7,printBottom:7},
+    {x:231,y:141,w:22,upper:10,lower:8.5,slope:-3.7,brow:109,
+      irisX:229,irisY:141,irisRadius:10,sphereRadius:25,sclera:[216,241],printTop:7,printBottom:7}
   ],
   'assets/carter.webp': [
-    {x:154,y:121,w:22,upper:8.7,lower:7,slope:1,brow:92},
-    {x:221,y:121,w:22,upper:8.6,lower:7,slope:-1,brow:93}
+    {x:155,y:121,w:21,upper:7.8,lower:6.7,slope:1.4,brow:92,
+      irisX:156.5,irisY:120.8,irisRadius:8.3,sphereRadius:23,sclera:[144,168],printTop:5.8,printBottom:5.7},
+    {x:221,y:121,w:21,upper:7.8,lower:6.8,slope:-1.4,brow:93,
+      irisX:221,irisY:121,irisRadius:8.4,sphereRadius:23,sclera:[210,233],printTop:5.8,printBottom:5.7}
   ]
 };
 const smooth=value=>{
@@ -87,16 +92,18 @@ function animateEye(context,canvas,scale,eye,pose,side) {
       const browField=(1-smooth(Math.abs(u)/1.30))*(1-smooth(Math.abs(sy-eye.brow)/13));
       const innerLift=(pose.inner??0)*smooth((1+side*u)*.52);
       fromY+=3.4*(pose.brow-side*pose.asymmetry+innerLift)*browField;
+      const index=(y*width+x)*4;
+      const dy=fromY-sy;
+      if(Math.abs(dy)>=.035)resample(source.data,output.data,width,height,x,y+dy*scale,index);
+      if(!arc)continue;
       const eyeOffset=fromY-center;
       const edge=eyeOffset<0?eye.upper:eye.lower;
-      // Translate the iris and catchlight together. Only taper the shift
-      // near the eyelid and outer sclera, where it meets stationary skin.
-      const irisMask=arc
-        ?(1-smooth((Math.abs(u)-.62)/.36))*smooth((1-Math.abs(eyeOffset)/(arc*edge))/.23):0;
-      const dx=-pose.gaze*2.8*irisMask;
-      const dy=fromY-sy-(pose.gazeDown??0)*1.65*irisMask;
-      if(Math.abs(dx)+Math.abs(dy)<.035)continue;
-      resample(source.data,output.data,width,height,x+dx*scale,y+dy*scale,(y*width+x)*4);
+      const aperture=smooth((arc*edge-Math.abs(eyeOffset))/1.6)*(1-smooth((pose.blink-.58)/.35));
+      if(aperture>.001) {
+        const lid=output.data.subarray(index,index+4).slice();
+        rotateEyePixel(source.data,output.data,width,height,index,
+          {x:sx,y:fromY,originX:left,originY:top,scale,aperture,lid},eye,pose);
+      }
     }
   }
   context.putImageData(output,left,top);

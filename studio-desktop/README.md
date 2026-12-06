@@ -19,7 +19,7 @@ On macOS with Apple Command Line Tools, run `macos/Build-Lightek-Studio.command`
    For exterior shots, choose **Paved road**, **Grass**, **Dirt**, or **Sand** under **Ground surface**. Each replaces the room backdrop. Set the surface color and, for paved roads, the road width.
 2. In **Rig**, change a character's dimensions or head angle. Use **Show skeleton** to see how the measured arm chains respond, or replace the portrait with your own transparent artwork.
 3. In **Camera**, pick a different lens or add a cut at the current playhead position.
-4. In **Voice**, select each line and generate a local take or attach a recording. Audition and select the take that should play in the cut.
+4. In **Voice**, select each line and generate a local take or attach a recording. Audition and select the take that should play in the cut. Adjust **Mouth timing (ms)** on the selected take if you need to move its mouth cues earlier or later while keeping the voice where it is.
 5. In **Music**, set a tempo, edit the 16-note pattern, and audition against picture. The existing Studio Music pattern engine expands repeats for both playback and WAV/MP4 export.
 6. Use **Save project** to write a versioned `.ltkstudio` JSON project with the editable timeline and embedded takes and replacement artwork. Open it again, then choose **Export MP4**. The proof exports at 960 × 540, 24 fps, with an AAC mix.
 

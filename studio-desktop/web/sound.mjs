@@ -4,6 +4,7 @@ const Context = window.AudioContext || window.webkitAudioContext;
 let audioContext;
 const audioCache = new Map();
 const sampleRate = 48000;
+const context = () => audioContext ?? (audioContext = new Context({sampleRate}));
 
 export function toData(blob) {
   return new Promise((resolve,reject) => {
@@ -14,9 +15,9 @@ export function toData(blob) {
 
 export async function decode(source) {
   if (!audioCache.has(source)) {
-    if(!audioContext) audioContext = new Context({sampleRate});
+    const clock = context();
     const promise = fetch(source).then(r=>r.arrayBuffer()).then(bytes=>new Promise((ok,fail)=>{
-      audioContext.decodeAudioData(bytes,ok,fail);
+      clock.decodeAudioData(bytes,ok,fail);
     }));
     audioCache.set(source,promise);
     if(audioCache.size > 16) audioCache.delete(audioCache.keys().next().value);
@@ -81,7 +82,7 @@ function wav(samples) {
   return new Blob([out],{type:'audio/wav'});
 }
 
-export async function makeMix(project) {
+async function mixSamples(project) {
   const output=new Float32Array(Math.round(project.duration*sampleRate));
   if(project.music) score(output,project);
   for(const line of project.lines) {
@@ -93,5 +94,41 @@ export async function makeMix(project) {
       soundSample(output,offset,audio.getChannelData(channel),audio.sampleRate,gain);
     }
   }
-  return wav(output);
+  return output;
+}
+
+
+export async function makeMix(project) {
+  return wav(await mixSamples(project));
+}
+
+export async function preparePlayback(project) {
+  const clock = context();
+  // Start Web Audio within the Play click, before decoding the dialogue takes.
+  await clock.resume();
+  const samples = await mixSamples(project);
+  const buffer = clock.createBuffer(1,samples.length,sampleRate);
+  buffer.getChannelData(0).set(samples);
+  return offset => {
+    const source = clock.createBufferSource();
+    source.buffer = buffer;
+    source.connect(clock.destination);
+    const start = clock.currentTime+.03;
+    source.start(start,offset);
+    let position = offset;
+    return {
+      time(now) {
+        const stamp = clock.getOutputTimestamp?.();
+        const heard = stamp?.performanceTime > 0
+          ? Math.min(clock.currentTime,stamp.contextTime+(now-stamp.performanceTime)/1000)
+          : clock.currentTime-(clock.baseLatency||0)-(clock.outputLatency||0);
+        position=Math.max(position,offset+heard-start);
+        return position;
+      },
+      stop() {
+        source.stop();
+        source.disconnect();
+      }
+    };
+  };
 }

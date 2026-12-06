@@ -166,6 +166,7 @@ export function readProject(p) {
         || !Array.isArray(l.takes) || l.takes.length > 12
         || (l.active !== null && !l.takes.some(t => t.id === l.active))
         || l.takes.some(t => !text(t.id) || !text(t.label) || !audio(t.audio) || !number(t.duration,0,120)
+          || (t.lipOffset !== undefined && !number(t.lipOffset,-1000,1000))
           || !Array.isArray(t.cues) || t.cues.length > 12000
           || t.cues.some(c => !number(c.start,0,t.duration) || !number(c.end,c.start,t.duration)
             || !text(c.value,8))))) {

@@ -1,13 +1,13 @@
 import {sample,readProject,fps,finishColors,chairNames,expressions,activeTake,lastAt,clamp,attachChair,setAnchors,horizontalOffsetLimit,groundSurfaces} from './project.mjs';
 import {stage,cameraView,loadArt} from './scene.mjs';
-import {amplitudeCues,decode,makeMix,toData} from './sound.mjs';
+import {amplitudeCues,decode,makeMix,preparePlayback,toData} from './sound.mjs';
 
 async function startStudio() {
   const $=id=>document.getElementById(id);
   const caps=await fetch('/api/status').then(r=>r.json());
   let project=sample(), frame=0, tab='Camera', actorId='nevaeh', lineId='opening', shotId='master';
   let playing=false, exporting=false, canceled=false, rig=false, dirty=false;
-  let player, playbackURL, playbackAttempt=0;
+  let player, playbackAttempt=0;
   const pendingSaves=new Map();
   const references=new Map();
   window.lightekSaveResult=(request,result)=>{
@@ -64,26 +64,24 @@ async function startStudio() {
 
   function stop() {
     playbackAttempt++; playing=false;
-    if(player) {player.pause();player=null;}
-    if(playbackURL){URL.revokeObjectURL(playbackURL);playbackURL=null;}
+    if(player) {player.stop();player=null;}
     $('play').textContent='▶'; $('play').setAttribute('aria-label','Play');
   }
 
   async function play() {
     if(playing) {stop();return;}
     const attempt=++playbackAttempt;
-    const mix=await makeMix(project);
+    const startPlayback=await preparePlayback(project);
     if(attempt!==playbackAttempt || exporting)return;
-    playbackURL=URL.createObjectURL(mix);player=new Audio(playbackURL);
-    if(frame>=frameCount()-1)frame=0;
-    player.currentTime=time();
-    await player.play();
-    if(attempt!==playbackAttempt)return;
+    if(frame>=frameCount()-1)seek(0);
+    player=startPlayback(time());
     playing=true;$('play').textContent='Ⅱ'; $('play').setAttribute('aria-label','Pause');
-    const tick=()=>{
+    const tick=now=>{
       if(!playing||attempt!==playbackAttempt)return;
-      if(player.ended) {seek(frameCount()-1);stop();return;}
-      seek(Math.floor(player.currentTime*fps));
+      const position=player.time(now);
+      if(position>=project.duration) {seek(frameCount()-1);stop();return;}
+      const next=Math.floor(position*fps);
+      if(next!==frame)seek(next);
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
@@ -165,6 +163,8 @@ async function startStudio() {
         '<div class="group">'+select('Delivery','delivery',expressionOptions,line.delivery||'neutral')+
         select('Listener reaction','reaction',expressionOptions,line.reaction||'neutral')+'</div>'+
         select('Selected take','take',[['','Silence'],...line.takes.map(t=>[t.id,t.label])],line.active||'')+
+        (activeTake(line)?field('Mouth timing (ms)','lip-offset',activeTake(line).lipOffset ?? 0,-1000,1000,10)+
+          '<p>Negative moves the mouth earlier. Positive moves it later.</p>':'')+
         '<div class="actions">'+button('Generate take','data-action="voice"')+
         button('Audition','data-action="audition" '+(!activeTake(line)?'disabled':''))+
       (caps.rhubarb?button('Align selected take','data-action="align" '+(!activeTake(line)?'disabled':'')):'')+'</div>'+
@@ -293,6 +293,7 @@ async function startStudio() {
       const [side,axis]=key.split('-');a.rig[side].wrist[axis==='x'?0:1]=n;
     } else if(['height','shoulderWidth','upperArm','forearm','headAngle'].includes(key))a.rig[key]=n;
     else if(key==='take')line.active=v||null;
+    else if(key==='lip-offset')activeTake(line).lipOffset=n;
     else if(key==='speaker')line.actor=v;
     else if(key==='line-text'){if(!v.trim()){drawPanel();throw new Error('Enter dialogue before saving the line.');}line.text=v.trim();}
     else if(key==='line-start')line.start=n;

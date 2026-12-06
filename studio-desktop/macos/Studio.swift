@@ -117,7 +117,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
                     result = "failed"
                 }
             }
-            message.webView?.evaluateJavaScript("window.lightekSaveResult('(request)','(result)')")
+            message.webView?.evaluateJavaScript("window.lightekSaveResult('\(request)','\(result)')")
         }
     }
 

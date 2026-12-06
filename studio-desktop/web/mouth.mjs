@@ -43,12 +43,14 @@ export function speechPose(project, actor, time) {
   // Prefer the most recent audible take when the same actor's clips overlap.
   let active, from=-Infinity;
   for(const line of project.lines) {
-    if(line.actor!==actor.id || line.start>time || line.start<from)continue;
+    if(line.actor!==actor.id || line.start<from)continue;
     const take=activeTake(line);
-    if(take && time-line.start<take.duration){active=take;from=line.start;}
+    if(!take)continue;
+    const cueStart=line.start+(take.lipOffset ?? 0)/1000;
+    if(cueStart<=time && time-cueStart<take.duration){active=take;from=line.start;}
   }
   if(!active)return rest;
-  const t=time-from;
+  const t=time-from-(active.lipOffset ?? 0)/1000;
   const i=active.cues.findIndex(c=>t>=c.start&&t<c.end);
   if(i<0)return rest;
   const cue=active.cues[i], previous=active.cues[i-1], next=active.cues[i+1];

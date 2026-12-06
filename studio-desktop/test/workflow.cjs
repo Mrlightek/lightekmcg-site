@@ -72,14 +72,18 @@ const {chromium} = require('playwright');
       await page.getByRole('button',{name:'Align selected take'}).click();
       await page.waitForFunction(()=>document.getElementById('status').textContent.startsWith('Lip sync aligned'));
     }
+    await page.getByLabel('Line',{exact:true}).selectOption({index:0});
+    await page.getByLabel('Mouth timing (ms)').fill('-120');
+    await page.getByLabel('Mouth timing (ms)').press('Tab');
     await page.locator('#tabs [data-tab=Music]').click();
     await page.getByLabel('Tempo (BPM)').fill('82');
     await page.getByLabel('Tempo (BPM)').press('Tab');
     await page.getByLabel('4-bar pattern · MIDI note numbers').fill('50 55 58 62 45 52 55 59 43 50 53 57 46 53 57 60');
     await page.getByLabel('4-bar pattern · MIDI note numbers').press('Tab');
+    const startFrame = Number(await page.locator('#scrub').inputValue());
     await page.getByRole('button',{name:'Play',exact:true}).click();
     await page.waitForFunction(()=>document.getElementById('play').getAttribute('aria-label')==='Pause');
-    await page.waitForTimeout(350);
+    await page.waitForFunction(from=>Number(document.getElementById('scrub').value)>=from+6,startFrame);
     await page.getByRole('button',{name:'Pause',exact:true}).click();
     const [saved]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Save project'}).click()]);
     const savedPath=path.join(output,'Signed.ltkstudio');
@@ -98,6 +102,7 @@ const {chromium} = require('playwright');
     assert.equal(json.bpm,82);
     assert.equal(json.scoreNotes[0],50);
     assert.ok(json.lines.every(l=>l.takes[0].cues.length>0));
+    assert.equal(json.lines[0].takes[0].lipOffset,-120);
     if(process.env.LTK_REQUIRE_RHUBARB){
       assert.ok(json.lines.every(l=>l.takes[0].alignment==='rhubarb'));
       assert.ok(json.lines.every(l=>new Set(l.takes[0].cues.map(c=>c.value)).size>=4));

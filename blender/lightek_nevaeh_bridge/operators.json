@@ -2,7 +2,7 @@
   "version": [
     3,
     4,
-    7
+    8
   ],
   "operators": {
     "add_dialogue": {
@@ -586,6 +586,48 @@
       "category": "cutout",
       "invoke": false,
       "modal": false
+    },
+    "production_date_house": {
+      "label": "Build Date Night House",
+      "category": "production_sets",
+      "invoke": false,
+      "modal": false
+    },
+    "production_room_add": {
+      "label": "Add Room at Cursor",
+      "category": "production_sets",
+      "invoke": false,
+      "modal": false
+    },
+    "production_room_apply": {
+      "label": "Update Room Shell",
+      "category": "production_sets",
+      "invoke": false,
+      "modal": false
+    },
+    "production_room_place": {
+      "label": "Place Asset in Room",
+      "category": "production_sets",
+      "invoke": false,
+      "modal": false
+    },
+    "production_room_reference": {
+      "label": "Load Room Reference",
+      "category": "production_sets",
+      "invoke": true,
+      "modal": true
+    },
+    "production_room_shot": {
+      "label": "Create Room Shot",
+      "category": "production_sets",
+      "invoke": true,
+      "modal": true
+    },
+    "production_set_new": {
+      "label": "New Production Set",
+      "category": "production_sets",
+      "invoke": true,
+      "modal": true
     },
     "queue_exr_edit": {
       "label": "Queue Edit’s Blender Shots",

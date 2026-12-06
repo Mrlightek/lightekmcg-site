@@ -20,12 +20,14 @@ def main():
     source = work / "reference.png"
     image = bpy.data.images.load(str(source))
     direction = (work / "direction.txt").read_text().strip()
-    prompt = ("Original cinematic animated-film character portrait, match the reference person's facial proportions, "
-              "skin tone, hair, clothing colors and accessories, clean illustrated styling, sculpted soft lighting, "
-              "simple studio background, clear eyes, closed relaxed mouth. " + direction)
+    prompt = ("Original cinematic animated-film character portrait. Preserve the reference person's facial "
+              "proportions, skin tone, hairline, hairstyle, hair color, expression, pose, clothing, and accessories. "
+              "Use clean illustrated rendering and natural color. " + direction)
+    strength_file = work / "strength.txt"
+    strength = float(strength_file.read_text()) if strength_file.exists() else 0.37
     engine = Path(bpy.utils.user_resource("DATAFILES")) / "lightek_artwork"
     result, _ = portrait_cpu.generate(engine, source.read_bytes(), ".png", tuple(image.size), prompt,
-                                     secrets.randbelow(2**31), 0.37, threading.Event(), print)
+                                     secrets.randbelow(2**31), strength, threading.Event(), print)
     (work / "illustration.png").write_bytes(result)
 
 

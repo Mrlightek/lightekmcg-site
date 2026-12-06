@@ -1,20 +1,32 @@
 <dialog id="character-workbench" aria-labelledby="character-workbench-title">
-  <header class="character-workbench-heading">
-    <h2 id="character-workbench-title">Character design</h2>
-    <div class="character-actions">
-      <a href="#studio-artwork">Image artwork</a>
+  <header class="character-workbench-header">
+    <div class="character-workbench-heading">
+      <h2 id="character-workbench-title">Character design</h2>
       <button type="button" class="btn" id="character-workbench-close">Close</button>
     </div>
+    <div class="character-workbench-heading">
+      <nav class="character-actions character-workbench-nav" aria-label="Character design views">
+        <button type="button" class="btn" data-character-view="library" aria-controls="character-library" aria-pressed="true">Library</button>
+        <button type="button" class="btn" data-character-view="portraits" aria-controls="character-portraits" aria-pressed="false">Portraits</button>
+        <button type="button" class="btn" data-character-view="build" aria-controls="character-build-view" aria-pressed="false">Build</button>
+      </nav>
+      <label class="character-site-field" for="character-site"><span>Studio site</span>
+        <select id="character-site">
+          <% Studio::Broadcasting::Access.sites(current_user).order(:name, :id).each do |site| %>
+            <option value="<%= site.id %>"><%= site.name.presence || site.host %></option>
+          <% end %>
+        </select>
+      </label>
+    </div>
   </header>
-  <label for="character-site">Studio site</label>
-  <select id="character-site">
-    <% Studio::Broadcasting::Access.sites(current_user).order(:name, :id).each do |site| %>
-      <option value="<%= site.id %>"><%= site.name.presence || site.host %></option>
-    <% end %>
-  </select>
   <p role="status" id="character-workbench-status"></p>
   <a class="btn" id="character-studio-setup" href="/dashboard/nevaeh?studio=1" hidden>Open Studio setup</a>
-  <div class="character-workbench-columns">
+  <div id="character-reference-bar" class="character-reference-bar" hidden>
+    <label for="character-portrait">Reference image</label>
+    <select id="character-portrait"><option value="">Choose a saved image</option></select>
+    <div id="character-reference-preview"></div>
+  </div>
+  <div id="character-portraits" hidden>
     <section aria-labelledby="character-concepts-title">
       <h3 id="character-concepts-title">Portrait references</h3>
       <form id="character-upload">
@@ -22,27 +34,32 @@
         <input id="character-file" type="file" accept="image/jpeg,image/png,image/webp" required>
         <button type="submit" class="btn">Upload image</button>
       </form>
+      <button type="button" class="btn" id="character-open-cutout">Create head cutout</button>
       <% if NevaehOs::LocalBlenderPreview.available_to?(current_user) %>
         <form id="character-illustration-form">
           <label for="character-illustration-direction">Illustration direction (optional)</label>
           <input id="character-illustration-direction" maxlength="400" placeholder="Soft studio light and a simple background">
+          <label for="character-illustration-style">Stylization</label>
+          <select id="character-illustration-style">
+            <option value="closer">Closer to the reference</option>
+            <option value="balanced">More stylized</option>
+          </select>
           <button type="submit" class="btn primary" id="character-illustrate">Generate illustrated portrait locally</button>
         </form>
       <% end %>
       <form id="character-image-form">
         <label for="character-image-prompt">Describe the portrait or the changes to make</label>
         <textarea id="character-image-prompt" rows="4" maxlength="2000" required></textarea>
-        <label for="character-portrait">Reference image</label>
-        <select id="character-portrait"><option value="">Choose a saved image</option></select>
-        <div id="character-reference-preview"></div>
         <div class="character-actions">
           <button type="submit" class="btn primary">Generate portrait</button>
           <button type="submit" class="btn" id="character-revise-image" value="revise">Revise selected image</button>
         </div>
       </form>
     </section>
-    <section aria-labelledby="character-cast-title">
-      <h3 id="character-cast-title">Template Cast rigs</h3>
+  </div>
+  <div id="character-build-view" hidden>
+    <details class="character-template">
+      <summary>Template Cast rigs</summary>
       <p>Apply a portrait texture to a stock illustrated performer with preset facial features, hair, and body. Use Image artwork to keep the face and hair from the photo.</p>
       <form id="character-build">
         <input id="character-parent" type="hidden">
@@ -62,8 +79,7 @@
           <button type="button" class="btn" id="character-build-clear" hidden>Start a new build</button>
         </div>
       </form>
-    </section>
-  </div>
+    </details>
   <section id="studio-artwork" aria-labelledby="studio-artwork-title">
     <h3 id="studio-artwork-title">Image artwork</h3>
     <p>Use your selected image. For independent parts or depth, add prepared layers from front to back.</p>
@@ -84,6 +100,21 @@
       </select>
       <p id="character-artwork-look-note">Keep the face, hair, colors, and background in the image. Transparent PNGs keep their cutout edges.</p>
       <div id="character-portrait-marks" hidden>
+        <label for="character-face-body">Mount face on Cast body</label>
+        <select id="character-face-body"><option value="">Face rig only</option></select>
+        <p>For a body mount, use a front-facing transparent head cutout and a Cast body with separate head meshes.</p>
+        <label for="character-portrait-render-style">Face shading</label>
+        <select id="character-portrait-render-style">
+          <option value="source">Original artwork</option>
+          <option value="toon">Eevee cel shading</option>
+        </select>
+        <div id="character-portrait-toon-controls" hidden>
+          <label for="character-portrait-toon-strength">Shading strength (%)</label>
+          <input id="character-portrait-toon-strength" type="number" min="0" max="100" value="45" required>
+          <label for="character-portrait-ink-width">Outline width (pixels)</label>
+          <input id="character-portrait-ink-width" type="number" min="0" max="8" value="0" required>
+          <p>Outlines follow the transparent face cutout. Set width to zero for artwork with a background.</p>
+        </div>
         <p id="character-portrait-mark-prompt" role="status"></p>
         <div id="character-portrait-mark-image"></div>
         <button type="button" class="btn" id="character-portrait-clear-marks">Clear marks</button>
@@ -106,7 +137,33 @@
       <button type="submit" class="btn primary" id="character-artwork-submit">Build photo artwork</button>
     </form>
   </section>
-  <h3>Recent images, artwork and Cast versions</h3>
+  </div>
+  <section id="character-library" aria-label="Library">
+    <div class="character-library-tools">
+      <label for="character-library-search">Search library
+        <input id="character-library-search" type="search" placeholder="Name or asset number">
+      </label>
+      <div class="character-library-field">
+        <label for="character-library-filter">Show</label>
+        <select id="character-library-filter">
+          <option value="active">All active</option>
+          <option value="images">Images</option>
+          <option value="rigs">Rigs and artwork</option>
+          <option value="failed">Failed attempts</option>
+          <option value="archived">Archived</option>
+        </select>
+      </div>
+      <div class="character-actions">
+        <button type="button" class="btn" id="character-organize" aria-pressed="false">Organize</button>
+        <button type="button" class="btn" id="character-refresh">Refresh</button>
+      </div>
+    </div>
+    <div id="character-organize-controls" class="character-actions character-organize-controls" hidden>
+      <button type="button" class="btn" id="character-select-visible">Select visible</button>
+      <button type="button" class="btn" id="character-clear-selection">Clear selection</button>
+      <button type="button" class="btn primary" id="character-archive-selected" disabled>Archive selected</button>
+      <span id="character-organize-count" role="status"></span>
+    </div>
   <section id="character-preview-panel" aria-labelledby="character-preview-label" hidden>
     <div class="character-workbench-heading">
       <h4 id="character-preview-label"></h4>
@@ -115,5 +172,65 @@
     <div id="character-rig-preview"></div>
   </section>
   <div id="character-assets" class="character-assets"></div>
-  <button type="button" class="btn" id="character-refresh">Refresh</button>
+  <button type="button" class="btn" id="character-load-older" hidden>Load more results</button>
+  </section>
+  <dialog id="character-head-cutout" aria-labelledby="character-cutout-title">
+    <header class="character-workbench-heading">
+      <h3 id="character-cutout-title">Create head cutout</h3>
+      <button type="button" class="btn" id="character-cutout-close">Close cutout</button>
+    </header>
+    <label for="character-cutout-file">Choose a front-facing JPG or PNG</label>
+    <input id="character-cutout-file" type="file" accept="image/jpeg,image/png,.jpg,.jpeg,.png">
+    <div id="character-cutout-editor" hidden>
+      <p id="character-cutout-instructions">Click around the hair, ears, and chin in order. Use more points around curves. The checkerboard shows the transparent area.</p>
+      <div class="character-cutout-grid">
+        <figure>
+          <figcaption>Trace the head</figcaption>
+          <canvas id="character-cutout-source" tabindex="0" aria-label="Trace head outline"
+            aria-describedby="character-cutout-instructions character-cutout-keyboard"></canvas>
+        </figure>
+        <figure>
+          <figcaption>Transparent PNG preview</figcaption>
+          <canvas id="character-cutout-preview" aria-label="Head cutout preview" hidden></canvas>
+        </figure>
+      </div>
+      <p id="character-cutout-keyboard">With the image focused, use arrow keys to move the cursor and Enter to place a point.</p>
+      <div class="character-actions">
+        <button type="button" class="btn" id="character-cutout-undo" disabled>Undo point</button>
+        <button type="button" class="btn" id="character-cutout-clear" disabled>Clear outline</button>
+        <button type="button" class="btn primary" id="character-cutout-save" disabled>Save transparent PNG</button>
+      </div>
+    </div>
+    <p id="character-cutout-status" role="status"></p>
+  </dialog>
+  <dialog id="character-illustration-review" aria-labelledby="character-illustration-title">
+    <header class="character-workbench-heading">
+      <h3 id="character-illustration-title"></h3>
+      <button type="button" class="btn" id="character-illustration-close" autofocus>Close illustration review</button>
+    </header>
+    <div class="character-illustration-images">
+      <figure>
+        <figcaption>Source photo</figcaption>
+        <div id="character-illustration-source"></div>
+      </figure>
+      <figure>
+        <figcaption>Generated illustration</figcaption>
+        <div id="character-illustration-output"></div>
+      </figure>
+    </div>
+    <button type="button" class="btn primary" id="character-illustration-approve" disabled>Approve illustration for rig</button>
+    <% if NevaehOs::LocalBlenderPreview.available_to?(current_user) %>
+      <form id="character-illustration-revision">
+        <label for="character-illustration-revision-direction">Revision direction (optional)</label>
+        <input id="character-illustration-revision-direction" maxlength="400" placeholder="Keep her face, hair and skin tone close to the source">
+        <label for="character-illustration-revision-style">Revision stylization</label>
+        <select id="character-illustration-revision-style">
+          <option value="closer">Closer to the reference</option>
+          <option value="balanced">More stylized</option>
+        </select>
+        <button type="submit" class="btn" id="character-illustration-revision-submit">Generate new version from source</button>
+      </form>
+    <% end %>
+    <p id="character-illustration-review-status" role="status"></p>
+  </dialog>
 </dialog>

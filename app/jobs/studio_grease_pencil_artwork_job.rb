@@ -32,6 +32,14 @@ class StudioGreasePencilArtworkJob < ApplicationJob
         end
         script = "build_portrait_performance.py"
         arguments << NevaehOs::LocalBlenderPreview.stage_addon!(Pathname.new(root)).to_s
+        if (body = settings["face_body"])
+          asset.pipeline_sidecars.blobs.find(body.fetch("blob_id")).open do |source|
+            FileUtils.cp(source.path, File.join(root, "body.blend"))
+          end
+        end
+        %w[portrait_look.py cel_look.py].each do |support|
+          FileUtils.cp(Rails.root.join("blender", support), File.join(root, support))
+        end
       end
       FileUtils.cp(Rails.root.join("blender", script), File.join(root, script))
       executable = Rails.env.production? ? "blender" : Studio::NativeBlender::Runtime.executable

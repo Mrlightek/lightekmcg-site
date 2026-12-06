@@ -135,11 +135,15 @@ class StudioPerformanceTest < StudioAuthoringTest
     assert_equal 200,client.response.status,client.response.body
     assert_includes client.response.body,"Production library"
     assert_includes client.response.body,actor.name
-    client.get "/dashboard/studio-broadcasting/workspace/#{@scene.id}",params:{workspace:"performance",advanced:"1"},headers:headers.merge("Accept"=>"text/html")
+    client.get "/dashboard/studio-broadcasting/workspace/#{@scene.id}",params:{workspace:"performance"},headers:headers.merge("Accept"=>"text/html")
     assert_equal 200,client.response.status,client.response.body
     refute_includes client.response.body,"<iframe"
     assert_includes client.response.body,"lightek-studio-dashboard"
     assert_includes client.response.body,"studio-dashboard.js"
+    assert_includes client.response.body,"studio-toolbox.js"
+    client.get "/dashboard/studio-broadcasting/workspace/#{@scene.id}",params:{workspace:"edit",advanced:"0"},headers:headers.merge("Accept"=>"text/html")
+    assert_equal 200,client.response.status,client.response.body
+    assert_includes client.response.body,"data-unified-studio"
     foreign=StudioProject.create!(owner:@bob,site:@other_site,name:"Private").studio_scenes.first
     client.get "/dashboard/studio-broadcasting/workspace/#{foreign.id}",headers:headers.merge("Accept"=>"text/html")
     assert_equal 404,client.response.status
@@ -271,8 +275,15 @@ class StudioPerformanceTest < StudioAuthoringTest
     assert_equal queued, action("artwork_illustrate", **input)
     illustration = StudioAsset.find(queued.fetch(:asset_id))
     assert_equal source.file.blob.id, illustration.pipeline_sidecars.blobs.first.id
+    assert_equal "closer", illustration.metadata.dig("portrait_illustration", "style")
     illustration.file.attach(source.file.blob)
     illustration.update!(status: "ready")
+    revision = action("artwork_illustrate", revision_of_illustration_id: illustration.id, style: "balanced",
+      direction: "Preserve her hair", request_key: SecureRandom.uuid)
+    updated = StudioAsset.find(revision.fetch(:asset_id))
+    assert_equal source.file.blob.id, Studio::NativeBlender::Artwork.illustration_reference(updated).id
+    assert_equal illustration.id, updated.metadata.dig("portrait_illustration", "revision_of_id")
+    assert_equal "balanced", updated.metadata.dig("portrait_illustration", "style")
     args = {name: "Fit approved artwork", role: "character", mode: "2_5d", look: "portrait", rig: true,
       image_ids: [illustration.id], mouth_marks: [[0.41, 0.61], [0.6, 0.61], [0.5, 0.598], [0.5, 0.624]],
       request_key: SecureRandom.uuid}
@@ -280,6 +291,36 @@ class StudioPerformanceTest < StudioAuthoringTest
     assert_includes error.message, "approve"
     accepted = action("artwork_create", **args.merge(approved_illustration_id: illustration.id))
     assert_equal illustration.id, StudioAsset.find(accepted.fetch(:asset_id)).metadata.dig("grease_pencil_build", "layers", 0, "source_id")
+  end
+
+  def test_character_design_archive_is_scoped_reversible_and_keeps_asset_links
+    actor = ready_actor
+    portrait = StudioAsset.create!(owner: @alice, site: @site, name: "Old illustration",
+      kind: "image", status: "failed", request_key: SecureRandom.uuid)
+    pending = StudioAsset.create!(owner: @alice, site: @site, name: "In progress",
+      kind: "image", status: "processing", request_key: SecureRandom.uuid)
+    foreign = StudioAsset.create!(owner: @bob, site: @site, name: "Other owner's portrait",
+      kind: "image", status: "ready", request_key: SecureRandom.uuid)
+    assert_raises(ArgumentError) { action("assets_archive", asset_ids: [portrait.id, pending.id], archived: true) }
+    assert_raises(ActiveRecord::RecordNotFound) { action("assets_archive", asset_ids: [portrait.id, foreign.id], archived: true) }
+    refute portrait.reload.metadata.key?("character_design_archived_at")
+
+    ids = [portrait.id, actor.id]
+    native_id = actor.native.blob.id
+    receipt = action("assets_archive", asset_ids: ids, archived: true)
+    assert_equal ids, receipt[:asset_ids]
+    assert_equal receipt, action("assets_archive", asset_ids: ids, archived: true)
+    active = action("assets_list", surface: "character_design").fetch(:assets)
+    archived = action("assets_list", surface: "character_design", archived: true).fetch(:assets)
+    assert_empty active.map { |asset| asset[:id] } & ids
+    assert_equal ids.sort, archived.map { |asset| asset[:id] }.sort
+    assert_equal native_id, actor.reload.native.blob.id
+    assert_equal "ready", actor.status
+    assert_includes action("assets_list", asset_ids: [actor.id]).fetch(:assets).map { |asset| asset[:id] }, actor.id
+
+    action("assets_archive", asset_ids: [actor.id], archived: false)
+    assert_includes action("assets_list", surface: "character_design").fetch(:assets).map { |asset| asset[:id] }, actor.id
+    refute actor.reload.metadata.key?("character_design_archived_at")
   end
 
   def test_dashboard_build_uses_the_installed_portrait_rig_and_animates_the_mouth
@@ -338,6 +379,26 @@ class StudioPerformanceTest < StudioAuthoringTest
         "--disable-autoexec", "--threads", "1", "--python-exit-code", "1", "--python-expr", script], timeout: 20)
       assert_includes output, "PORTRAIT_PERFORMANCE_VERIFIED"
     end
+  end
+
+  def test_portrait_mount_pins_the_existing_body_and_validates_shading
+    require File.join(ROOT, "app/services/nevaeh_os/local_blender_preview")
+    @alice.update!(role: "super_admin")
+    image = StudioAsset.new(owner: @alice, site: @site, name: "Mounted face", kind: "image",
+      status: "ready", request_key: SecureRandom.uuid)
+    image.file.attach(io: StringIO.new("test"), filename: "face.png", content_type: "image/png", identify: false)
+    image.save!
+    body = ready_actor
+    args = {name: "Mounted portrait", role: "character", mode: "2_5d", look: "portrait", rig: true,
+      image_ids: [image.id], mouth_marks: [[0.41, 0.61], [0.6, 0.61], [0.5, 0.598], [0.5, 0.624]],
+      face_body_id: body.id, portrait_toon: {strength: 40, ink_width: 3}, request_key: SecureRandom.uuid}
+    assert_raises(ArgumentError) { action("artwork_create", **args.merge(portrait_toon: {strength: 40, ink_width: 9})) }
+    receipt = action("artwork_create", **args)
+    assert_equal receipt, action("artwork_create", **args)
+    mounted = StudioAsset.find(receipt.fetch(:asset_id))
+    assert_equal [image.file.blob.id, body.native.blob.id].sort, mounted.pipeline_sidecars.blobs.ids.sort
+    assert_equal({"object" => "Rig", "bone" => "Head"}, mounted.metadata.dig("grease_pencil_build", "face_body", "head"))
+    assert_equal({"strength" => 40, "ink_width" => 3}, mounted.metadata.dig("grease_pencil_build", "portrait_toon"))
   end
 
   def test_photo_artwork_preserves_the_whole_photo_and_alpha_without_template_geometry

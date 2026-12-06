@@ -82,6 +82,26 @@ class StudioWorkstationTest < StudioAuthoringTest
     assert_raises(ArgumentError) { Studio::Workstations::Runtime.open_saved_file(s,"../gateway.key") { |f| f.read } }
     assert_equal "private"*10,File.read(outside)
   end
+  def test_verified_workstation_addon_is_mounted_outside_the_editable_project
+    require File.join(ROOT,"app/services/nevaeh_os/local_blender_preview")
+    session = create_session
+    runtime = Studio::Workstations::Runtime
+    stage = ->(path) { File.write(path.join("addon.zip"), "verified fixture") }
+    args = runtime.stub(:addon_configured?, true) do
+      NevaehOs::LocalBlenderPreview.stub(:stage_addon!, stage) { runtime.addon_arguments(session) }
+    end
+    assert_equal ["--mount", "type=bind,source=#{runtime.directory(session).join('verified-addon')},target=/lightek-addon,readonly"], args
+    refute runtime.work(session).join("addon.zip").exist?
+
+    work = runtime.work(session)
+    FileUtils.mkdir_p(work)
+    status = work.join(".studio-addon-status.json")
+    File.write(status, JSON.generate(status: "ready", version: [3, 4, 3]))
+    assert_equal({"status"=>"ready", "version"=>[3, 4, 3]}, runtime.addon_status(session))
+    File.unlink(status)
+    File.symlink(runtime.secret_path, status)
+    assert_nil runtime.addon_status(session)
+  end
   def test_workstation_start_uses_an_internal_network_loopback_port_and_no_application_mount
     s=create_session;op=StudioOperation.find(s.metadata["operation_id"]);commands=[]
     Dir.mktmpdir("workstation-source-") do |out|

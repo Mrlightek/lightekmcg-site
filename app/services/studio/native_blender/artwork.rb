@@ -5,6 +5,27 @@ module Studio
     class Artwork
       MODES = %w[2d 2_5d].freeze
       ROLES = %w[character prop background].freeze
+      ILLUSTRATION_STRENGTHS = {"closer" => 0.25, "balanced" => 0.37}.freeze
+
+      def self.illustration_reference(asset)
+        settings = asset.metadata["portrait_illustration"]
+        return unless asset.kind == "image" && settings.is_a?(Hash)
+
+        asset.pipeline_sidecars.blobs.find_by(id: settings["blob_id"])
+      end
+
+      def self.face_body(access, id)
+        asset = StudioAsset.for_actor(access).where(site_id: access.site_id, status: "ready", kind: "blend").find(id)
+        profile = asset.metadata["character_profile"]
+        head = profile&.dig("bones", "head")
+        unless head && asset.native.attached? && !asset.bundle.attached? &&
+               asset.native.blob.id == profile["source_blob_id"] && asset.native.blob.byte_size.between?(1, 256.megabytes)
+          raise ArgumentError, "Choose a packed Cast body with a registered head bone"
+        end
+
+        [asset.native.blob, {"asset_id" => asset.id, "blob_id" => asset.native.blob.id,
+          "objects" => profile.fetch("objects"), "head" => head}]
+      end
 
       def self.illustrate(access:, payload:)
         unless NevaehOs::LocalBlenderPreview.available_to?(access.user)
@@ -14,10 +35,25 @@ module Studio
         raise ArgumentError, "An illustration request key is required" unless key.match?(/\A[a-zA-Z0-9_-]{8,100}\z/)
         direction = payload.fetch("direction", "").to_s.strip
         raise ArgumentError, "Keep the art direction under 400 characters" if direction.length > 400 || direction.include?("\0")
-        source = StudioAsset.for_actor(access).where(owner: access.user, site_id: access.site_id, kind: "image", status: "ready")
-          .find(payload.fetch("image_id"))
-        blob = Studio::Performance::Cast.library_photo(access, source.id)
-        settings = {"source_id" => source.id, "blob_id" => blob.id, "direction" => direction}
+        style = payload.fetch("style", "closer")
+        raise ArgumentError, "Choose an illustration style" unless ILLUSTRATION_STRENGTHS.key?(style)
+
+        images = StudioAsset.for_actor(access).where(owner: access.user, site_id: access.site_id, kind: "image")
+        if payload["revision_of_illustration_id"].present?
+          parent = images.where(status: %w[ready failed]).find(payload["revision_of_illustration_id"])
+          blob = illustration_reference(parent)
+          raise ArgumentError, "The original illustration reference is unavailable" unless blob
+
+          source_id = parent.metadata.fetch("portrait_illustration").fetch("source_id")
+          name = parent.name
+        else
+          source = images.where(status: "ready").find(payload.fetch("image_id"))
+          blob = Studio::Performance::Cast.library_photo(access, source.id)
+          source_id = source.id
+          name = "#{source.name} · Illustration".first(160)
+        end
+        settings = {"source_id" => source_id, "blob_id" => blob.id, "direction" => direction, "style" => style}
+        settings["revision_of_id"] = parent.id if parent
         asset = access.user.with_lock do
           existing = StudioAsset.find_by(owner: access.user, request_key: key)
           if existing
@@ -29,7 +65,7 @@ module Studio
           pending = StudioAsset.where(owner: access.user, status: "processing").where("metadata ->> 'portrait_illustration' IS NOT NULL")
           raise ArgumentError, "Wait for the current illustrated portrait to finish" if pending.exists?
 
-          output = StudioAsset.new(owner: access.user, site_id: access.site_id, name: "#{source.name} · Illustration".first(160),
+          output = StudioAsset.new(owner: access.user, site_id: access.site_id, name: name,
             kind: "image", status: "processing", request_key: key, metadata: {"portrait_illustration" => settings, "artwork_phase" => "queued"})
           output.pipeline_sidecars.attach(blob)
           output.save!
@@ -82,6 +118,23 @@ module Studio
         settings = {"name" => name, "mode" => mode, "role" => role, "rig" => rig, "layers" => layers}
         settings["look"] = look unless look == "trace"
         settings["mouth_marks"] = marks if marks
+        if payload["face_body_id"].present?
+          raise ArgumentError, "A Cast body requires a portrait performance rig" unless look == "portrait"
+
+          body_blob, settings["face_body"] = face_body(access, payload["face_body_id"])
+          blobs << body_blob
+        end
+        if payload["portrait_toon"].present?
+          raise ArgumentError, "The Eevee portrait look requires a portrait performance rig" unless look == "portrait"
+
+          toon = payload["portrait_toon"]
+          unless toon.is_a?(Hash) && toon.keys.sort == %w[ink_width strength] &&
+                 toon["strength"].is_a?(Integer) && toon["strength"].between?(0, 100) &&
+                 toon["ink_width"].is_a?(Integer) && toon["ink_width"].between?(0, 8)
+            raise ArgumentError, "Use shading strength from 0 to 100 and ink width from 0 to 8 pixels"
+          end
+          settings["portrait_toon"] = toon.slice("strength", "ink_width")
+        end
         if look == "portrait" && payload["dialogue"].present?
           dialogue = payload["dialogue"].to_s.strip
           raise ArgumentError, "Enter a spoken line up to 100 characters" unless dialogue.length.between?(1, 100) && !dialogue.include?("\0")

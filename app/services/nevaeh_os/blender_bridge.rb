@@ -30,6 +30,16 @@ module NevaehOs
       raise ArgumentError, "The Blender bridge is available to the local development administrator." unless available_to?(actor)
     end
 
+    def toolbox(actor)
+      available = available_to?(actor)
+      session = current_session if available
+      supported = catalog(session&.fetch("version"))
+      {version: supported.fetch("version"), available: available, connected: !session.nil?,
+        operators: supported.fetch("operators").map { |key, item|
+          {key: key, label: item.fetch("label"), category: item.fetch("category"), opens_dialog: item.fetch("modal")}
+        }}
+    end
+
     def catalog_reply(actor, filter)
       authorize!(actor)
       operators = catalog(current_session&.fetch("version")).fetch("operators")

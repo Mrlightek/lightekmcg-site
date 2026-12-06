@@ -61,9 +61,9 @@ class Dashboard::MediaStudioController < Dashboard::SettingsHomeController
       raise ActiveRecord::RecordNotFound unless @scene.studio_project.site_id==@site.id
     end
     mode=params[:workspace].presence || "edit"
-    raise ArgumentError,"Choose an available production workspace" unless %w[shots ai workflows media color stage edit cast scene camera deliver performance 3d timeline script publish music].include?(mode)
+    raise ArgumentError,"Choose an available production workspace" unless %w[shots ai workflows media color stage edit cast scene camera look assets deliver performance 3d timeline script publish music tools].include?(mode)
     @workspace_mode=mode
-    @advanced_workspace = params[:advanced] == "1" || %w[shots scene camera script music 3d].include?(mode)
+    @advanced_workspace = params[:advanced] != "0"
   end
   # Native Dashboard transport; user, site and origin are always server supplied.
   def workspace_execute
@@ -76,6 +76,10 @@ class Dashboard::MediaStudioController < Dashboard::SettingsHomeController
     payload.merge!("user_id"=>current_user.id,"site_id"=>@site.id,"origin"=>request.base_url,"scope_site"=>true)
     result=if slug=="studio.pwa.bootstrap"
       Studio::Workers::Pwa.perform("bootstrap",payload.merge("scope_site"=>true))
+    elsif slug=="studio.workspace.blender.bridge.catalog"
+      runtime = Studio::Workstations::Runtime
+      NevaehOs::BlenderBridge.toolbox(current_user).merge(workstation_available: runtime.secret_path.file?,
+        workstation_addon_configured: runtime.addon_configured?)
     elsif slug=="studio.scene_object.transform"
       scene=Studio::PwaAccess.new(payload).scene!(payload.fetch("scene_id"))
       raise ActiveRecord::RecordNotFound unless scene.studio_project.site_id==@site.id
@@ -114,7 +118,21 @@ class Dashboard::MediaStudioController < Dashboard::SettingsHomeController
   def workspace_asset
     LightekPwa::Policy.new(user:current_user,site:@site).authorize!("studio")
     access=Studio::PwaAccess.new("user_id"=>current_user.id,"site_id"=>@site.id)
+    if params[:flavor] == "cutout-source"
+      blob = Studio::Performance::Cast.library_photo(access, params[:id])
+      response.headers["Cache-Control"] = "private, no-store"
+      return stream_blob(blob)
+    end
     asset=StudioAsset.for_actor(access).where(site_id:@site.id).find(params[:id])
+    if params[:flavor] == "illustration-reference"
+      raise ActiveRecord::RecordNotFound unless asset.owner_id == current_user.id
+
+      blob = Studio::NativeBlender::Artwork.illustration_reference(asset)
+      raise ActiveRecord::RecordNotFound unless blob && %w[image/jpeg image/png image/webp].include?(blob.content_type)
+
+      response.headers["Cache-Control"] = "private, no-store"
+      return stream_blob(blob)
+    end
     flavor={"input"=>:ai_input,"original"=>:file,"native"=>:native,"bundle"=>:bundle,"proxy"=>:proxy,"thumbnail"=>:thumbnail}.fetch(params[:flavor]) { raise ActiveRecord::RecordNotFound }
     attachment=asset.public_send(flavor)
     raise ActiveRecord::RecordNotFound unless attachment.attached?

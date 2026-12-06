@@ -51,6 +51,14 @@ class StudioAppearanceTest < StudioPerformanceTest
     apply_material(object_id:object.id,target:"Face",values:{color:[0.4,0.1,0.1,1]})
     assert_equal "Face",object.reload.definition.dig("surface_overrides",0,"target")
     assert_raises(ArgumentError){apply_material(object_id:object.id,target:"Another actor's mesh")}
+    assert_raises(ArgumentError){apply_material(object_id:object.id,target:"Face",values:{comic_strength:0.8})}
+  end
+  def test_comic_shading_is_opt_in_per_scenery_material
+    object=primitive
+    assert_equal 0,status[:targets].find{|item|item[:object_id]==object.id}[:values]["comic_strength"]
+    apply_material(values:{comic_strength:0.75})
+    assert_equal 0.75,object.reload.definition.dig("surface_overrides",0,"values","comic_strength")
+    assert_raises(ArgumentError){apply_material(values:{comic_strength:1.1})}
   end
   def test_appearance_rejects_nonfinite_values_foreign_scenes_and_stale_edits
     primitive

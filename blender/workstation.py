@@ -7,6 +7,7 @@ import bpy
 import hashlib
 import json
 import os
+import sys
 import tempfile
 import zipfile
 
@@ -14,6 +15,30 @@ WORK = '/work'
 if os.environ.get('LIGHTEK_WORKSTATION_TEST_ROOT'):
     WORK = os.environ['LIGHTEK_WORKSTATION_TEST_ROOT']
 SOURCE = os.path.join(WORK, 'scene.blend')
+ADDON_ROOT = '/lightek-addon'
+
+
+def register_lightek_addon():
+    # The host mounts only a checksum-verified package, outside the scene and its save bundle.
+    if not os.path.isdir(ADDON_ROOT):
+        return
+    status = {'status': 'failed'}
+    try:
+        bundle = os.path.join(ADDON_ROOT, 'addon.zip')
+        if os.path.isfile(bundle):
+            package_dir = tempfile.mkdtemp(prefix='lightek-addon-')
+            with zipfile.ZipFile(bundle) as package:
+                package.extractall(package_dir)
+        else:
+            package_dir = os.path.join(ADDON_ROOT, 'addon')
+        sys.path.insert(0, package_dir)
+        import lightek_blender_tools
+        lightek_blender_tools.register()
+        status = {'status': 'ready', 'version': lightek_blender_tools.bl_info['version']}
+    except Exception as error:
+        print(f'Lightek Studio add-on registration failed: {error}', file=sys.stderr)
+    with open(os.path.join(WORK, '.studio-addon-status.json'), 'w', encoding='utf-8') as stream:
+        json.dump(status, stream)
 
 
 def save_session():
@@ -154,3 +179,4 @@ def register():
 
 
 register()
+register_lightek_addon()

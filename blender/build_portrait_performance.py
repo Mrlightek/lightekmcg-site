@@ -1,5 +1,6 @@
 """Run the verified Lightek add-on portrait engine on a Studio photo."""
 import json
+import math
 import sys
 from pathlib import Path
 from zipfile import ZipFile
@@ -56,6 +57,39 @@ def main():
         head.keyframe_insert(data_path="rotation_euler", frame=frame)
     scene.frame_start = 1
     scene.frame_end = 24
+    if "speech" in settings:
+        speech = settings["speech"]
+        control.animation_data_clear()
+        control["Jaw Open"] = 0.0
+        control["Mouth Shape"] = 0
+        control.keyframe_insert(data_path='["Mouth Shape"]', frame=1)
+        shapes = "XABCDEFGH"
+        for cue in speech["cues"]:
+            frame = 13 + round(cue["start"] * 24)
+            control["Mouth Shape"] = shapes.index(cue["value"])
+            control.keyframe_insert(data_path='["Mouth Shape"]', frame=frame)
+        control["Mouth Shape"] = 0
+        control.keyframe_insert(data_path='["Mouth Shape"]', frame=13 + math.ceil(speech["duration"] * 24))
+        for curve in control.animation_data.action.fcurves:
+            for point in curve.keyframe_points:
+                point.interpolation = "CONSTANT"
+        scene.frame_end = 21 + math.ceil(speech["duration"] * 24)
+        scene.render.fps = 24
+        scene.render.fps_base = 1.0
+        scale = 600 / max(scene.render.resolution_x, scene.render.resolution_y)
+        scene.render.resolution_x = max(32, round(scene.render.resolution_x * scale / 2) * 2)
+        scene.render.resolution_y = max(32, round(scene.render.resolution_y * scale / 2) * 2)
+        scene.render.engine = "CYCLES"
+        scene.cycles.device = "CPU"
+        scene.cycles.samples = 4
+        scene.cycles.use_denoising = False
+        scene.render.film_transparent = False
+        scene.world.color = (0.02, 0.02, 0.02)
+        scene.render.filepath = "//portrait-preview/"
+        sound = scene.sequence_editor_create().sequences.new_sound("Portrait dialogue", str(manifest.parent / "dialogue.wav"), 1, 13)
+        sound.sound.pack()
+        sound.sound.filepath = "//dialogue.wav"
+        scene.render.use_sequencer = False
     scene.frame_set(1)
     for screen in bpy.data.screens:
         for area in screen.areas:

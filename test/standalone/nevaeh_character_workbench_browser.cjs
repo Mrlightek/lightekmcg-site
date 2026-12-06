@@ -74,21 +74,30 @@ const html = '<meta name="csrf-token" content="test"><button id="open-character-
             assets.push({id: 13, name: 'Portrait revision', kind: 'image', status: 'ready', proxy_url: 'present'});
             result = {asset_id: 13};
             break;
+          case 'studio.workspace.artwork.illustrate':
+            assert.equal(payload.image_id, 13);
+            assets.push({id: 14, name: 'Maya illustrated', kind: 'image', status: 'ready', url: 'present',
+              metadata: {portrait_illustration: true, reference_asset_id: 13}});
+            result = {asset_id: 14};
+            break;
           case 'studio.workspace.artwork.create':
-            assert.deepEqual(payload.image_ids, [13]);
             assert.equal(payload.mode, '2_5d');
             assert.equal(payload.role, 'character');
             assert.equal(payload.rig, true);
             assert.ok(['photo', 'trace', 'portrait'].includes(payload.look));
             if (payload.look === 'portrait') {
+              assert.deepEqual(payload.image_ids, [14]);
+              assert.equal(payload.approved_illustration_id, 14);
+              assert.equal(payload.dialogue, 'Give me a minute. I have an idea.');
               assert.equal(payload.mouth_marks.length, 4);
               assert.ok(payload.mouth_marks[0][0] < payload.mouth_marks[1][0]);
               assert.ok(payload.mouth_marks[2][1] < payload.mouth_marks[3][1]);
               assets.push({id: 32, name: payload.name, kind: 'blend', status: 'ready', native_url: 'present',
-                metadata: {portrait_performance: true}});
+                proxy_url: "present", metadata: {portrait_performance: true, portrait_preview: true}});
               result = {asset_id: 32};
               break;
             }
+            assert.deepEqual(payload.image_ids, [13]);
             const photo = payload.look === 'photo';
             assets.push({id: photo ? 31 : 30, name: payload.name, kind: 'blend', status: 'ready', native_url: 'present',
               metadata: {grease_pencil: !photo, photo_artwork: photo}});
@@ -139,7 +148,8 @@ const html = '<meta name="csrf-token" content="test"><button id="open-character-
     const artwork = page.getByRole('link', {name: 'Download Grease Pencil project'});
     await artwork.waitFor();
     assert.equal(await artwork.getAttribute('href'), '/dashboard/studio-broadcasting/assets/30/native?site_id=4');
-    await page.getByLabel('Appearance').selectOption('portrait');
+    await page.getByRole('button', {name: 'Generate illustrated portrait locally'}).click();
+    await page.getByRole('button', {name: 'Approve illustration for rig'}).click();
     const buildPerformance = page.getByRole('button', {name: 'Build portrait performance rig'});
     assert.equal(await buildPerformance.isDisabled(), true);
     const markImage = page.getByRole('img', {name: /place lip marks/});
@@ -150,6 +160,8 @@ const html = '<meta name="csrf-token" content="test"><button id="open-character-
     const performance = page.getByRole('link', {name: 'Download portrait performance rig'});
     await performance.waitFor();
     assert.equal(await performance.getAttribute('href'), '/dashboard/studio-broadcasting/assets/32/native?site_id=4');
+    assert.equal(await page.locator('video[aria-label$="rendered portrait preview"]').getAttribute('src'), '/dashboard/studio-broadcasting/assets/32/proxy?site_id=4');
+    await page.locator('#character-portrait').selectOption('13');
     await page.getByLabel('Character name').fill('Maya');
     await page.getByRole('button', {name: 'Build template Cast rig'}).click();
     await page.getByRole('button', {name: 'Revise Cast'}).click();

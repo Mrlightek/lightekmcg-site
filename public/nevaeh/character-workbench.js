@@ -14,6 +14,8 @@
   const marks = [];
   const markRoot = $('character-portrait-mark-image');
   let markedImage = '';
+  let approvedIllustration = '';
+  let selectionNeedsApproval = false;
   const artworkLayers = [...artworkForm.querySelectorAll('[data-artwork-layer]')];
   const prefix = '/dashboard/studio-broadcasting';
   const csrf = document.querySelector('meta[name="csrf-token"]')?.content;
@@ -59,7 +61,8 @@
       for (const button of form.querySelectorAll('button')) button.disabled = disabled;
     }
     $('character-revise-image').disabled = disabled || !portrait.value;
-    $('character-artwork-submit').disabled = disabled || !portrait.value || (look.value === 'portrait' && marks.length !== 4);
+    if ($('character-illustrate')) $('character-illustrate').disabled = disabled || !portrait.value;
+    $('character-artwork-submit').disabled = disabled || !portrait.value || (look.value === 'portrait' && (marks.length !== 4 || selectionNeedsApproval));
     $('character-build-submit').disabled = disabled || (
       (!$('character-parent').value || $('character-replace').checked) && !portrait.value
     );
@@ -144,10 +147,19 @@
         preview.alt = asset.name;
         preview.src = assetUrl(asset, asset.thumbnail_url ? 'thumbnail' : asset.proxy_url ? 'proxy' : 'original');
         preview.loading = 'lazy';
-        const button = text('Use as portrait', 'button');
+        const button = text(metadata.portrait_illustration ? 'Approve illustration for rig' : 'Use as portrait', 'button');
         button.type = 'button';
         button.className = 'btn';
-        button.onclick = () => selectPortrait(asset.id);
+        button.onclick = () => {
+          if (metadata.portrait_illustration) approvedIllustration = String(asset.id);
+          selectPortrait(asset.id);
+          if (metadata.portrait_illustration && [...look.options].some(option => option.value === 'portrait')) {
+            look.value = 'portrait';
+            $('character-artwork-name').value = asset.name.slice(0, 160);
+            describeArtworkLook();
+            $('studio-artwork').scrollIntoView({block: 'nearest'});
+          }
+        };
         row.append(preview, button);
       }
       if (metadata.registered_cast && asset.native_url && asset.status === 'ready') {
@@ -179,6 +191,15 @@
         link.href = assetUrl(asset, 'native');
         link.download = 'cast-' + asset.id + '.blend';
         row.append(link);
+      }
+      if (metadata.portrait_preview && asset.proxy_url && asset.status === 'ready') {
+        const player = document.createElement('video');
+        player.controls = true;
+        player.playsInline = true;
+        player.preload = 'metadata';
+        player.src = assetUrl(asset, 'proxy');
+        player.setAttribute('aria-label', asset.name + ' · rendered portrait preview');
+        row.append(player);
       }
       if (artworkKind && asset.native_url && asset.status === 'ready') {
         const original = choices.find(image => image.id === metadata.photo_source_id);
@@ -292,6 +313,7 @@
     artworkForm.reset();
     marks.length = 0;
     markedImage = '';
+    approvedIllustration = '';
     describeArtworkLook();
     clearRevision();
     render();
@@ -317,6 +339,19 @@
       followImage = String(result.asset_id);
       $('character-upload').reset();
       status.textContent = 'Image #' + result.asset_id + ' uploaded. Studio is preparing it.';
+    });
+  };
+
+  const illustrationForm = $('character-illustration-form');
+  if (illustrationForm) illustrationForm.onsubmit = event => {
+    event.preventDefault();
+    run(async () => {
+      const result = await call('artwork.illustrate', {
+        image_id: Number(portrait.value),
+        direction: $('character-illustration-direction').value.trim(),
+        request_key: requestKey()
+      });
+      status.textContent = 'Illustration #' + result.asset_id + ' queued. Review it below when it is ready.';
     });
   };
 
@@ -354,11 +389,13 @@
       marks.length = 0;
     }
     const prompt = $('character-portrait-mark-prompt');
-    prompt.textContent = !asset ? 'Choose a portrait first.' : marks.length === 4
+    selectionNeedsApproval = Boolean(asset?.metadata?.portrait_illustration && id !== approvedIllustration);
+    prompt.textContent = !asset ? 'Choose a portrait first.' : selectionNeedsApproval
+      ? 'Review the illustration below and select Approve illustration for rig.' : marks.length === 4
       ? 'Four marks placed. Build the portrait rig to test the mouth and head controls.'
       : 'Click the ' + markNames[marks.length] + '.';
     markRoot.replaceChildren();
-    if (!asset) return;
+    if (!asset || selectionNeedsApproval) return;
     const overlay = document.createElement('div');
     const image = document.createElement('img');
     image.alt = asset.name + ' · place lip marks';
@@ -421,12 +458,13 @@
         mode: performance ? '2_5d' : $('character-artwork-mode').value,
         look: look.value,
         rig: performance || $('character-artwork-rig').checked,
-        ...(performance ? {mouth_marks: marks} : {}),
+        ...(performance ? {mouth_marks: marks, dialogue: $('character-portrait-dialogue').value.trim(),
+          ...(approvedIllustration === portrait.value ? {approved_illustration_id: Number(approvedIllustration)} : {})} : {}),
         image_ids: layers,
         request_key: requestKey()
       });
       closeRigPreview();
-      status.textContent = 'Artwork #' + result.asset_id + ' queued. Download it below when it is ready.';
+      status.textContent = 'Artwork #' + result.asset_id + ' queued. Find the result below when it is ready.';
     });
   };
 

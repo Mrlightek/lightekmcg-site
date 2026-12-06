@@ -6,6 +6,39 @@ module Studio
       MODES = %w[2d 2_5d].freeze
       ROLES = %w[character prop background].freeze
 
+      def self.illustrate(access:, payload:)
+        unless NevaehOs::LocalBlenderPreview.available_to?(access.user)
+          raise LightekPwa::Policy::Denied, "Local illustration requires the development administrator"
+        end
+        key = payload.fetch("request_key", "").to_s
+        raise ArgumentError, "An illustration request key is required" unless key.match?(/\A[a-zA-Z0-9_-]{8,100}\z/)
+        direction = payload.fetch("direction", "").to_s.strip
+        raise ArgumentError, "Keep the art direction under 400 characters" if direction.length > 400 || direction.include?("\0")
+        source = StudioAsset.for_actor(access).where(owner: access.user, site_id: access.site_id, kind: "image", status: "ready")
+          .find(payload.fetch("image_id"))
+        blob = Studio::Performance::Cast.library_photo(access, source.id)
+        settings = {"source_id" => source.id, "blob_id" => blob.id, "direction" => direction}
+        asset = access.user.with_lock do
+          existing = StudioAsset.find_by(owner: access.user, request_key: key)
+          if existing
+            unless existing.site_id == access.site_id && existing.metadata["portrait_illustration"] == settings
+              raise ArgumentError, "This request key belongs to another asset"
+            end
+            next existing
+          end
+          pending = StudioAsset.where(owner: access.user, status: "processing").where("metadata ->> 'portrait_illustration' IS NOT NULL")
+          raise ArgumentError, "Wait for the current illustrated portrait to finish" if pending.exists?
+
+          output = StudioAsset.new(owner: access.user, site_id: access.site_id, name: "#{source.name} · Illustration".first(160),
+            kind: "image", status: "processing", request_key: key, metadata: {"portrait_illustration" => settings, "artwork_phase" => "queued"})
+          output.pipeline_sidecars.attach(blob)
+          output.save!
+          raise ArgumentError, "The illustration worker could not accept the job" unless StudioPortraitIllustrationJob.perform_later(output.id)
+          output
+        end
+        {asset_id: asset.id, status: asset.status}
+      end
+
       def self.create(access:, payload:)
         name = payload.fetch("name", "").to_s.strip
         mode = payload.fetch("mode", "").to_s
@@ -40,11 +73,20 @@ module Studio
 
         sources = StudioAsset.for_actor(access).where(owner: access.user, site_id: access.site_id,
           kind: "image", status: "ready").find(ids)
+        if look == "portrait" && sources.first.metadata["portrait_illustration"] &&
+           payload["approved_illustration_id"] != sources.first.id
+          raise ArgumentError, "Review the illustration and approve it before building the portrait rig"
+        end
         blobs = sources.map { |source| Studio::Performance::Cast.library_photo(access, source.id) }
         layers = sources.zip(blobs).map { |source, blob| {"source_id" => source.id, "blob_id" => blob.id, "name" => source.name} }
         settings = {"name" => name, "mode" => mode, "role" => role, "rig" => rig, "layers" => layers}
         settings["look"] = look unless look == "trace"
         settings["mouth_marks"] = marks if marks
+        if look == "portrait" && payload["dialogue"].present?
+          dialogue = payload["dialogue"].to_s.strip
+          raise ArgumentError, "Enter a spoken line up to 100 characters" unless dialogue.length.between?(1, 100) && !dialogue.include?("\0")
+          settings["dialogue"] = dialogue
+        end
         asset = access.user.with_lock do
           stored = StudioAsset.find_by(owner: access.user, request_key: key)
           if stored

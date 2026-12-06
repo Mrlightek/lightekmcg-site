@@ -258,9 +258,34 @@ class StudioPerformanceTest < StudioAuthoringTest
     end
   end
 
+  def test_illustrated_artwork_pins_the_reference_and_requires_approval_for_rigging
+    require File.join(ROOT, "app/services/nevaeh_os/local_blender_preview")
+    require File.join(ROOT, "app/jobs/studio_portrait_illustration_job")
+    @alice.update!(role: "super_admin")
+    source = StudioAsset.new(owner: @alice, site: @site, name: "Reference", kind: "image",
+      status: "ready", request_key: SecureRandom.uuid)
+    source.file.attach(io: StringIO.new("test"), filename: "reference.png", content_type: "image/png", identify: false)
+    source.save!
+    input = {image_id: source.id, direction: "Soft lighting", request_key: SecureRandom.uuid}
+    queued = action("artwork_illustrate", **input)
+    assert_equal queued, action("artwork_illustrate", **input)
+    illustration = StudioAsset.find(queued.fetch(:asset_id))
+    assert_equal source.file.blob.id, illustration.pipeline_sidecars.blobs.first.id
+    illustration.file.attach(source.file.blob)
+    illustration.update!(status: "ready")
+    args = {name: "Fit approved artwork", role: "character", mode: "2_5d", look: "portrait", rig: true,
+      image_ids: [illustration.id], mouth_marks: [[0.41, 0.61], [0.6, 0.61], [0.5, 0.598], [0.5, 0.624]],
+      request_key: SecureRandom.uuid}
+    error = assert_raises(ArgumentError) { action("artwork_create", **args) }
+    assert_includes error.message, "approve"
+    accepted = action("artwork_create", **args.merge(approved_illustration_id: illustration.id))
+    assert_equal illustration.id, StudioAsset.find(accepted.fetch(:asset_id)).metadata.dig("grease_pencil_build", "layers", 0, "source_id")
+  end
+
   def test_dashboard_build_uses_the_installed_portrait_rig_and_animates_the_mouth
     skip "Use Blender 3.6 and set LIGHTEK_BLENDER_ADDON_DIR to the verified release" unless ENV["LIGHTEK_TEST_PORTRAIT_ADDON"] == "1"
-    require File.join(ROOT, "app/services/nevaeh_os/local_blender_preview")
+    %w[nevaeh_os/local_blender_preview screenplay_engine/audio_synthesizer screenplay_engine/neural_voice
+      studio/performance/lip_sync].each { |service| require File.join(ROOT, "app/services", service) }
 
     png = Studio::MediaProcess.run!(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=orange:s=128x128",
       "-frames:v", "1", "-threads", "1", "-f", "image2pipe", "-vcodec", "png", "-"])
@@ -269,7 +294,7 @@ class StudioPerformanceTest < StudioAuthoringTest
     image.file.attach(io: StringIO.new(png.b), filename: "portrait.png", content_type: "image/png", identify: false)
     image.save!
     payload = {name: "Portrait performance", mode: "2_5d", look: "portrait", rig: true, role: "character",
-      image_ids: [image.id], mouth_marks: [[0.41, 0.61], [0.6, 0.61], [0.5, 0.598], [0.5, 0.624]],
+      dialogue: "Give me a minute.", image_ids: [image.id], mouth_marks: [[0.41, 0.61], [0.6, 0.61], [0.5, 0.598], [0.5, 0.624]],
       request_key: SecureRandom.uuid}
     @alice.update!(role: "super_admin")
     assert_raises(ArgumentError) { action("artwork_create", **payload.merge(mouth_marks: [[0.1, 0.1]])) }
@@ -278,6 +303,13 @@ class StudioPerformanceTest < StudioAuthoringTest
     assert_equal "ready", asset.reload.status
     metadata = action("assets_list", surface: "character_design", asset_ids: [asset.id]).fetch(:assets).first.fetch(:metadata)
     assert metadata["portrait_performance"]
+    assert metadata["portrait_preview"]
+    assert asset.performance_driver.attached?
+    assert_equal "video/mp4", asset.proxy.blob.content_type
+    asset.proxy.blob.open do |preview|
+      streams = Studio::MediaProcess.run!(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0", preview.path], timeout: 10)
+      assert_equal %w[video audio], streams.lines.map(&:strip)
+    end
     refute metadata["grease_pencil"]
 
     asset.native.blob.open do |file|
@@ -289,9 +321,15 @@ class StudioPerformanceTest < StudioAuthoringTest
         surface = next(obj for obj in rig.children if obj.type == "MESH")
         assert any(image.packed_file for image in bpy.data.images)
         scene.frame_set(1)
-        first = surface.data.shape_keys.key_blocks["Jaw Open"].value
+        assert all(key.value == 0 for key in surface.data.shape_keys.key_blocks if key.name.startswith("Viseme "))
+        assert any(sound.packed_file for sound in bpy.data.sounds)
+        assert scene.frame_end > 24
+        active = False
+        for frame in range(13, scene.frame_end + 1):
+            scene.frame_set(frame)
+            active = active or any(key.value > 0.9 for key in surface.data.shape_keys.key_blocks if key.name.startswith("Viseme "))
+        assert active
         scene.frame_set(12)
-        assert first == 0 and surface.data.shape_keys.key_blocks["Jaw Open"].value > 0.6
         assert abs(rig.pose.bones["head"].rotation_euler.y) > 0.04
         assert all("FaceMouth" not in obj.name for obj in scene.objects)
         print("PORTRAIT_PERFORMANCE_VERIFIED")

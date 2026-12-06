@@ -114,6 +114,11 @@ class Dashboard::MediaStudioController < Dashboard::SettingsHomeController
   def workspace_asset
     LightekPwa::Policy.new(user:current_user,site:@site).authorize!("studio")
     access=Studio::PwaAccess.new("user_id"=>current_user.id,"site_id"=>@site.id)
+    if params[:flavor] == "cutout-source"
+      blob = Studio::Performance::Cast.library_photo(access, params[:id])
+      response.headers["Cache-Control"] = "private, no-store"
+      return stream_blob(blob)
+    end
     asset=StudioAsset.for_actor(access).where(site_id:@site.id).find(params[:id])
     if params[:flavor] == "illustration-reference"
       raise ActiveRecord::RecordNotFound unless asset.owner_id == current_user.id

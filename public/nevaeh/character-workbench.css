@@ -25,7 +25,7 @@
 
 .character-assets video{display:block;width:100%;max-height:360px;background:#101016;border-radius:7px}
 
-#character-illustration-review {
+#character-illustration-review, #character-head-cutout {
   box-sizing: border-box;
   width: min(1080px, calc(100% - 24px));
   max-height: 92vh;
@@ -35,14 +35,14 @@
   border: 1px solid #60516e;
   border-radius: 14px;
 }
-#character-illustration-review::backdrop { background: #0c0911bb; }
-.character-illustration-images {
+#character-illustration-review::backdrop, #character-head-cutout::backdrop { background: #0c0911bb; }
+.character-illustration-images, .character-cutout-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
   margin: 12px 0;
 }
-.character-illustration-images figure {
+.character-illustration-images figure, .character-cutout-grid figure {
   min-width: 0;
   margin: 0;
   padding: 10px;
@@ -57,6 +57,16 @@
   object-fit: contain;
 }
 #character-illustration-revision { margin-top: 16px; }
+.character-cutout-grid canvas:not([hidden]) {
+  display: block;
+  max-width: 100%;
+  max-height: 55vh;
+  margin: 8px auto 0;
+}
+#character-cutout-source { cursor: crosshair; }
+#character-cutout-preview {
+  background: repeating-conic-gradient(#dce0eb 0% 25%, #a3adbf 0% 50%) 0 0 / 16px 16px;
+}
 @media (max-width: 640px) {
-  .character-illustration-images { grid-template-columns: 1fr; }
+  .character-illustration-images, .character-cutout-grid { grid-template-columns: 1fr; }
 }

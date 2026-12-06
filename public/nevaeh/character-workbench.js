@@ -29,6 +29,7 @@
   let assets = [];
   let selected = '';
   let followImage = null;
+  let followCutout = null;
   let followIllustration = null;
   let reviewedIllustration = null;
   let timer;
@@ -69,6 +70,7 @@
       for (const button of form.querySelectorAll('button')) button.disabled = disabled;
     }
     $('character-revise-image').disabled = disabled || !portrait.value;
+    $('character-open-cutout').disabled = disabled;
     if ($('character-illustrate')) $('character-illustrate').disabled = disabled || !portrait.value;
     if (illustrationRevision) $('character-illustration-revision-submit').disabled = disabled;
     $('character-artwork-submit').disabled = disabled || !portrait.value || (look.value === 'portrait' && (marks.length !== 4 || selectionNeedsApproval));
@@ -186,6 +188,16 @@
       selected = followImage;
       followImage = null;
     }
+    const cutout = assets.find(asset => String(asset.id) === followCutout && !pending.has(asset.status));
+    if (cutout) {
+      followCutout = null;
+      if (cutout.status === 'ready') {
+        selected = String(cutout.id);
+        status.textContent = 'Head cutout #' + cutout.id + ' is ready and selected.';
+      } else {
+        status.textContent = cutout.error || 'Studio could not prepare the head cutout.';
+      }
+    }
     const finished = assets.find(asset => String(asset.id) === followIllustration && !pending.has(asset.status));
     if (finished) {
       status.textContent = 'Illustration #' + finished.id + (finished.status === 'ready'
@@ -193,6 +205,10 @@
       followIllustration = null;
     }
     portrait.value = choices.some(asset => String(asset.id) === selected) ? selected : '';
+    if (cutout?.status === 'ready' && [...look.options].some(option => option.value === 'portrait')) {
+      look.value = 'portrait';
+      describeArtworkLook();
+    }
     const selectedBody = faceBody.value;
     faceBody.replaceChildren(new Option('Face rig only', ''));
     for (const asset of assets) {
@@ -375,12 +391,31 @@
     updateButtons();
     refresh();
   }
+  const cutoutEditor = window.LightekHeadCutout($('character-head-cutout'), async file => {
+    if (busy || !siteField.value) throw Error('Studio is busy. Try saving again shortly.');
+    busy = true;
+    updateButtons();
+    try {
+      const result = await uploadPortrait(file);
+      followCutout = String(result.asset_id);
+      status.textContent = 'Head cutout #' + result.asset_id + ' saved. Studio is preparing it.';
+      await refresh();
+    } finally {
+      busy = false;
+      updateButtons();
+    }
+  });
+  $('character-open-cutout').onclick = () => {
+    const asset = assets.find(row => String(row.id) === portrait.value);
+    cutoutEditor.open(asset && {name: asset.name, url: assetUrl(asset, 'cutout-source')});
+  };
   $('open-character-workbench').onclick = openWorkbench;
   if (new URLSearchParams(location.search).get('character_design') === '1') openWorkbench();
   $('character-workbench-close').onclick = () => dialog.close();
   dialog.onclose = () => {
     clearTimeout(timer);
     illustrationReview.close();
+    cutoutEditor.close();
     closeRigPreview();
   };
   $('character-refresh').onclick = refresh;
@@ -388,6 +423,7 @@
     generation++;
     selected = '';
     followImage = null;
+    followCutout = null;
     followIllustration = null;
     closeRigPreview();
     status.textContent = '';
@@ -405,19 +441,22 @@
   $('character-replace').onchange = updateButtons;
   $('character-build-clear').onclick = clearRevision;
 
+  async function uploadPortrait(file) {
+    if (!file || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 10 * 1024 * 1024) {
+      throw Error('Choose a JPEG, PNG or WebP portrait up to 10 MB.');
+    }
+    const body = new FormData();
+    body.append('file', file);
+    body.append('purpose', 'studio_asset');
+    const upload = await post('/uploads', body);
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(upload.content_type)) throw Error('Choose a JPEG, PNG or WebP image.');
+    return call('asset.import', {signed_id: upload.signed_id, name: file.name.slice(0, 160), request_key: requestKey()});
+  }
+
   $('character-upload').onsubmit = event => {
     event.preventDefault();
     run(async () => {
-      const file = $('character-file').files[0];
-      if (!file || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 10 * 1024 * 1024) {
-        throw Error('Choose a JPEG, PNG or WebP portrait up to 10 MB.');
-      }
-      const body = new FormData();
-      body.append('file', file);
-      body.append('purpose', 'studio_asset');
-      const upload = await post('/uploads', body);
-      if (!['image/jpeg', 'image/png', 'image/webp'].includes(upload.content_type)) throw Error('Choose a JPEG, PNG or WebP image.');
-      const result = await call('asset.import', {signed_id: upload.signed_id, name: file.name.slice(0, 160), request_key: requestKey()});
+      const result = await uploadPortrait($('character-file').files[0]);
       followImage = String(result.asset_id);
       $('character-upload').reset();
       status.textContent = 'Image #' + result.asset_id + ' uploaded. Studio is preparing it.';

@@ -94,12 +94,13 @@ export function speakingPortrait(image, actor, pose) {
     const envelope=Math.pow(Math.max(0,1-u*u),.87);
     const gap=opening*spread*.54*envelope;
     const seam=clamp(lip,top+1,bottom-1);
-    const upper=clamp(seam-gap*.27,top+1,bottom-1);
-    const lower=clamp(seam+gap*.73,upper,bottom-1);
+    // Let the jaw carry the opening, with a small lift at the upper lip.
+    const upper=clamp(seam-gap*.045,top+1,bottom-1);
+    const lower=clamp(upper+gap,upper,bottom-1);
     // The closed-lip crease is already painted in the source. Exclude it from
     // both stretched edges as the mouth opens so it cannot show through twice.
     const clearance = spread*.112*envelope*smooth(clamp(gap/3,0,1));
-    const sourceUpper = Math.max(top+1,seam-clearance);
+    const sourceUpper = Math.max(top+1,seam-clearance*.34);
     const sourceLower = Math.min(bottom-1,seam+clearance);
     if(gap>.22) {
       c.fillStyle=cavity;
@@ -115,7 +116,15 @@ export function speakingPortrait(image, actor, pose) {
         c.fillRect(x,toothTop,1,tooth);
       }
     }
-    c.drawImage(image,srcX,top,1,sourceUpper-top,x,top,1,upper-top+.15);
+    // Translate the upper lip as a band at its original height. Absorb the
+    // small displacement above the lip instead of compressing its contour.
+    const lipBand = Math.min(spread*.24,sourceUpper-top-1,upper-top-1);
+    if(lipBand>1) {
+      c.drawImage(image,srcX,top,1,sourceUpper-lipBand-top,x,top,1,upper-lipBand-top+.35);
+      c.drawImage(image,srcX,sourceUpper-lipBand,1,lipBand,x,upper-lipBand,1,lipBand+.15);
+    } else {
+      c.drawImage(image,srcX,top,1,sourceUpper-top,x,top,1,upper-top+.15);
+    }
     c.drawImage(image,srcX,sourceLower,1,bottom-sourceLower,x,lower-.15,1,bottom-lower+.15);
   }
   return patch;

@@ -26,6 +26,11 @@
         <form id="character-illustration-form">
           <label for="character-illustration-direction">Illustration direction (optional)</label>
           <input id="character-illustration-direction" maxlength="400" placeholder="Soft studio light and a simple background">
+          <label for="character-illustration-style">Stylization</label>
+          <select id="character-illustration-style">
+            <option value="closer">Closer to the reference</option>
+            <option value="balanced">More stylized</option>
+          </select>
           <button type="submit" class="btn primary" id="character-illustrate">Generate illustrated portrait locally</button>
         </form>
       <% end %>
@@ -116,4 +121,34 @@
   </section>
   <div id="character-assets" class="character-assets"></div>
   <button type="button" class="btn" id="character-refresh">Refresh</button>
+  <dialog id="character-illustration-review" aria-labelledby="character-illustration-title">
+    <header class="character-workbench-heading">
+      <h3 id="character-illustration-title"></h3>
+      <button type="button" class="btn" id="character-illustration-close" autofocus>Close illustration review</button>
+    </header>
+    <div class="character-illustration-images">
+      <figure>
+        <figcaption>Source photo</figcaption>
+        <div id="character-illustration-source"></div>
+      </figure>
+      <figure>
+        <figcaption>Generated illustration</figcaption>
+        <div id="character-illustration-output"></div>
+      </figure>
+    </div>
+    <button type="button" class="btn primary" id="character-illustration-approve" disabled>Approve illustration for rig</button>
+    <% if NevaehOs::LocalBlenderPreview.available_to?(current_user) %>
+      <form id="character-illustration-revision">
+        <label for="character-illustration-revision-direction">Revision direction (optional)</label>
+        <input id="character-illustration-revision-direction" maxlength="400" placeholder="Keep her face, hair and skin tone close to the source">
+        <label for="character-illustration-revision-style">Revision stylization</label>
+        <select id="character-illustration-revision-style">
+          <option value="closer">Closer to the reference</option>
+          <option value="balanced">More stylized</option>
+        </select>
+        <button type="submit" class="btn" id="character-illustration-revision-submit">Generate new version from source</button>
+      </form>
+    <% end %>
+    <p id="character-illustration-review-status" role="status"></p>
+  </dialog>
 </dialog>

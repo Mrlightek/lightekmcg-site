@@ -271,8 +271,15 @@ class StudioPerformanceTest < StudioAuthoringTest
     assert_equal queued, action("artwork_illustrate", **input)
     illustration = StudioAsset.find(queued.fetch(:asset_id))
     assert_equal source.file.blob.id, illustration.pipeline_sidecars.blobs.first.id
+    assert_equal "closer", illustration.metadata.dig("portrait_illustration", "style")
     illustration.file.attach(source.file.blob)
     illustration.update!(status: "ready")
+    revision = action("artwork_illustrate", revision_of_illustration_id: illustration.id, style: "balanced",
+      direction: "Preserve her hair", request_key: SecureRandom.uuid)
+    updated = StudioAsset.find(revision.fetch(:asset_id))
+    assert_equal source.file.blob.id, Studio::NativeBlender::Artwork.illustration_reference(updated).id
+    assert_equal illustration.id, updated.metadata.dig("portrait_illustration", "revision_of_id")
+    assert_equal "balanced", updated.metadata.dig("portrait_illustration", "style")
     args = {name: "Fit approved artwork", role: "character", mode: "2_5d", look: "portrait", rig: true,
       image_ids: [illustration.id], mouth_marks: [[0.41, 0.61], [0.6, 0.61], [0.5, 0.598], [0.5, 0.624]],
       request_key: SecureRandom.uuid}

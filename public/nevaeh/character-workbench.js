@@ -10,6 +10,10 @@
   const look = $('character-artwork-look');
   const previewPanel = $('character-preview-panel');
   const previewRoot = $('character-rig-preview');
+  const illustrationForm = $('character-illustration-form');
+  const illustrationReview = $('character-illustration-review');
+  const illustrationApproval = $('character-illustration-approve');
+  const illustrationRevision = $('character-illustration-revision');
   const markNames = ['viewer-left lip corner', 'viewer-right lip corner', 'inside edge of the upper lip', 'inside edge of the lower lip'];
   const marks = [];
   const markRoot = $('character-portrait-mark-image');
@@ -23,6 +27,8 @@
   let assets = [];
   let selected = '';
   let followImage = null;
+  let followIllustration = null;
+  let reviewedIllustration = null;
   let timer;
   let busy = false;
   let loading = false;
@@ -62,6 +68,7 @@
     }
     $('character-revise-image').disabled = disabled || !portrait.value;
     if ($('character-illustrate')) $('character-illustrate').disabled = disabled || !portrait.value;
+    if (illustrationRevision) $('character-illustration-revision-submit').disabled = disabled;
     $('character-artwork-submit').disabled = disabled || !portrait.value || (look.value === 'portrait' && (marks.length !== 4 || selectionNeedsApproval));
     $('character-build-submit').disabled = disabled || (
       (!$('character-parent').value || $('character-replace').checked) && !portrait.value
@@ -113,6 +120,62 @@
     updateButtons();
   }
 
+  function illustrationError(asset) {
+    if (asset.error?.includes('Setup Artwork Engine')) {
+      return 'The local Artwork Engine was unavailable. Finish Setup Artwork Engine in Blender, then generate a new version.';
+    }
+    return 'The local Artwork Engine did not finish this illustration. Generate a new version from the source to retry.';
+  }
+
+  function showReviewImage(root, label, src) {
+    const image = document.createElement('img');
+    image.alt = label;
+    const open = text('Open full-size image', 'a');
+    open.setAttribute('aria-label', 'Open full-size ' + label.toLowerCase());
+    open.href = src;
+    open.target = '_blank';
+    open.rel = 'noopener';
+    const progress = text('Loading ' + label.toLowerCase() + '…');
+    progress.setAttribute('role', 'status');
+    root.replaceChildren(progress);
+    return new Promise(resolve => {
+      image.onload = () => {
+        progress.replaceWith(image, open);
+        resolve(true);
+      };
+      image.onerror = () => {
+        progress.textContent = label + ' could not be loaded. Reopen the preview to try again.';
+        resolve(false);
+      };
+      image.src = src;
+    });
+  }
+
+  async function reviewIllustration(asset) {
+    reviewedIllustration = asset;
+    illustrationApproval.disabled = true;
+    illustrationApproval.hidden = asset.status !== 'ready' || ![...look.options].some(option => option.value === 'portrait');
+    $('character-illustration-title').textContent = 'Illustration #' + asset.id;
+    $('character-illustration-review-status').textContent = '';
+    if (illustrationRevision) {
+      $('character-illustration-revision-direction').value = asset.metadata.illustration_direction || '';
+      $('character-illustration-revision-style').value = 'closer';
+    }
+    illustrationReview.showModal();
+    const source = showReviewImage($('character-illustration-source'), 'Source photo',
+      assetUrl(asset, 'illustration-reference'));
+    const output = $('character-illustration-output');
+    if (asset.status === 'failed') {
+      output.replaceChildren(text(illustrationError(asset)));
+      return;
+    }
+    const displayed = await Promise.all([source, showReviewImage(output, 'Generated illustration',
+      assetUrl(asset, asset.url ? 'original' : 'proxy'))]);
+    if (illustrationReview.open && reviewedIllustration === asset) {
+      illustrationApproval.disabled = displayed.includes(false);
+    }
+  }
+
   function render() {
     const choices = assets.filter(asset => asset.kind === 'image' && asset.status === 'ready' && (asset.proxy_url || asset.url));
     portrait.replaceChildren(new Option('Choose a saved image', ''));
@@ -120,6 +183,12 @@
     if (followImage && choices.some(asset => String(asset.id) === followImage)) {
       selected = followImage;
       followImage = null;
+    }
+    const finished = assets.find(asset => String(asset.id) === followIllustration && !pending.has(asset.status));
+    if (finished) {
+      status.textContent = 'Illustration #' + finished.id + (finished.status === 'ready'
+        ? ' is ready to preview. Open it below to compare it with the source.' : ' failed. Open it below to review and retry.');
+      followIllustration = null;
     }
     portrait.value = choices.some(asset => String(asset.id) === selected) ? selected : '';
     for (const layer of artworkLayers) {
@@ -139,28 +208,28 @@
       const kind = artworkKind || (metadata.registered_cast ? 'Cast' : asset.kind === 'blend' ? 'Rig' : 'Image');
       const phase = metadata.artwork_phase || metadata.performer_phase || metadata.ai_phase || asset.status;
       row.append(text(asset.name, 'strong'), text(kind + ' #' + asset.id + ' · ' + phase.replaceAll('_', ' '), 'small'));
-      if (metadata.reference_asset_id) row.append(text('Revision of image #' + metadata.reference_asset_id, 'small'));
+      if (metadata.reference_asset_id) row.append(text(
+        (metadata.portrait_illustration ? 'Source image #' : 'Revision of image #') + metadata.reference_asset_id, 'small'));
+      if (metadata.illustration_revision_of_id) row.append(text('Revision of illustration #' + metadata.illustration_revision_of_id, 'small'));
       if (metadata.revision_of_asset_id) row.append(text('Revision of Cast #' + metadata.revision_of_asset_id, 'small'));
-      if (asset.error) row.append(text(asset.error));
+      if (asset.error) row.append(text(metadata.portrait_illustration ? illustrationError(asset) : asset.error));
       if (asset.kind === 'image' && (asset.proxy_url || asset.url) && asset.status === 'ready') {
         const preview = document.createElement('img');
         preview.alt = asset.name;
         preview.src = assetUrl(asset, asset.thumbnail_url ? 'thumbnail' : asset.proxy_url ? 'proxy' : 'original');
         preview.loading = 'lazy';
-        const button = text(metadata.portrait_illustration ? 'Approve illustration for rig' : 'Use as portrait', 'button');
+        const button = text(metadata.portrait_illustration ? 'Preview illustration' : 'Use as portrait', 'button');
         button.type = 'button';
         button.className = 'btn';
-        button.onclick = () => {
-          if (metadata.portrait_illustration) approvedIllustration = String(asset.id);
-          selectPortrait(asset.id);
-          if (metadata.portrait_illustration && [...look.options].some(option => option.value === 'portrait')) {
-            look.value = 'portrait';
-            $('character-artwork-name').value = asset.name.slice(0, 160);
-            describeArtworkLook();
-            $('studio-artwork').scrollIntoView({block: 'nearest'});
-          }
-        };
+        button.onclick = () => metadata.portrait_illustration ? reviewIllustration(asset) : selectPortrait(asset.id);
         row.append(preview, button);
+      }
+      if (metadata.portrait_illustration && asset.status === 'failed') {
+        const button = text('Review failed illustration', 'button');
+        button.type = 'button';
+        button.className = 'btn';
+        button.onclick = () => reviewIllustration(asset);
+        row.append(button);
       }
       if (metadata.registered_cast && asset.native_url && asset.status === 'ready') {
         if (asset.proxy_url) {
@@ -300,6 +369,7 @@
   $('character-workbench-close').onclick = () => dialog.close();
   dialog.onclose = () => {
     clearTimeout(timer);
+    illustrationReview.close();
     closeRigPreview();
   };
   $('character-refresh').onclick = refresh;
@@ -307,6 +377,7 @@
     generation++;
     selected = '';
     followImage = null;
+    followIllustration = null;
     closeRigPreview();
     status.textContent = '';
     assets = [];
@@ -342,16 +413,51 @@
     });
   };
 
-  const illustrationForm = $('character-illustration-form');
+  async function queueIllustration(input) {
+    const result = await call('artwork.illustrate', {...input, request_key: requestKey()});
+    followIllustration = String(result.asset_id);
+    status.textContent = 'Illustration #' + result.asset_id + ' queued. Review it below when it is ready.';
+  }
+
   if (illustrationForm) illustrationForm.onsubmit = event => {
     event.preventDefault();
+    run(() => queueIllustration({
+      image_id: Number(portrait.value),
+      direction: $('character-illustration-direction').value.trim(),
+      style: $('character-illustration-style').value
+    }));
+  };
+
+  $('character-illustration-close').onclick = () => illustrationReview.close();
+  illustrationApproval.onclick = () => {
+    if (illustrationApproval.disabled || !reviewedIllustration) return;
+    const asset = reviewedIllustration;
+    illustrationReview.close();
+    approvedIllustration = String(asset.id);
+    selectPortrait(asset.id);
+    look.value = 'portrait';
+    $('character-artwork-name').value = asset.name.slice(0, 160);
+    describeArtworkLook();
+    $('character-artwork-name').focus();
+    $('studio-artwork').scrollIntoView({block: 'nearest'});
+  };
+  if (illustrationRevision) illustrationRevision.onsubmit = event => {
+    event.preventDefault();
+    if (busy || !reviewedIllustration) return;
+    const feedback = $('character-illustration-review-status');
+    feedback.textContent = 'Submitting to Studio…';
     run(async () => {
-      const result = await call('artwork.illustrate', {
-        image_id: Number(portrait.value),
-        direction: $('character-illustration-direction').value.trim(),
-        request_key: requestKey()
-      });
-      status.textContent = 'Illustration #' + result.asset_id + ' queued. Review it below when it is ready.';
+      try {
+        await queueIllustration({
+          revision_of_illustration_id: reviewedIllustration.id,
+          direction: $('character-illustration-revision-direction').value.trim(),
+          style: $('character-illustration-revision-style').value
+        });
+        illustrationReview.close();
+      } catch (error) {
+        feedback.textContent = error.message;
+        throw error;
+      }
     });
   };
 
@@ -391,7 +497,7 @@
     const prompt = $('character-portrait-mark-prompt');
     selectionNeedsApproval = Boolean(asset?.metadata?.portrait_illustration && id !== approvedIllustration);
     prompt.textContent = !asset ? 'Choose a portrait first.' : selectionNeedsApproval
-      ? 'Review the illustration below and select Approve illustration for rig.' : marks.length === 4
+      ? 'Open Preview illustration below to review and approve it.' : marks.length === 4
       ? 'Four marks placed. Build the portrait rig to test the mouth and head controls.'
       : 'Click the ' + markNames[marks.length] + '.';
     markRoot.replaceChildren();

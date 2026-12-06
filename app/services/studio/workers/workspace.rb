@@ -565,8 +565,13 @@ module Studio
             metadata["photo_source_id"] = build.dig("layers", 0, "source_id") if metadata["photo_artwork"] || metadata["portrait_performance"]
           end
           if asset.kind == "image"
-            metadata["reference_asset_id"] = asset.metadata.dig("portrait_illustration", "source_id") || asset.metadata.dig("ai_input_source", "asset_id")
-            metadata["portrait_illustration"] = asset.metadata.key?("portrait_illustration")
+            illustration = asset.metadata["portrait_illustration"]
+            metadata["reference_asset_id"] = illustration&.fetch("source_id", nil) || asset.metadata.dig("ai_input_source", "asset_id")
+            metadata["portrait_illustration"] = illustration.present?
+            if illustration
+              metadata["illustration_direction"] = illustration["direction"]
+              metadata["illustration_revision_of_id"] = illustration["revision_of_id"]
+            end
           end
           metadata.merge("registered_cast" => asset.metadata["character_profile"].present?,
             "can_revise" => asset.owner_id == @access.user.id && asset.status == "ready" &&

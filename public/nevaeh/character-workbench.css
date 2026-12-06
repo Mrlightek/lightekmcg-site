@@ -24,3 +24,39 @@
 #character-portrait-mark-image span{position:absolute;width:9px;height:9px;border:2px solid #fff;border-radius:100%;background:#641de3;transform:translate(-50%,-50%);pointer-events:none}
 
 .character-assets video{display:block;width:100%;max-height:360px;background:#101016;border-radius:7px}
+
+#character-illustration-review {
+  box-sizing: border-box;
+  width: min(1080px, calc(100% - 24px));
+  max-height: 92vh;
+  padding: 16px;
+  color: inherit;
+  background: #191420;
+  border: 1px solid #60516e;
+  border-radius: 14px;
+}
+#character-illustration-review::backdrop { background: #0c0911bb; }
+.character-illustration-images {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 12px 0;
+}
+.character-illustration-images figure {
+  min-width: 0;
+  margin: 0;
+  padding: 10px;
+  background: #110e17;
+  border-radius: 7px;
+}
+.character-illustration-images img {
+  display: block;
+  width: 100%;
+  height: clamp(180px, 53vh, 720px);
+  margin: 8px 0;
+  object-fit: contain;
+}
+#character-illustration-revision { margin-top: 16px; }
+@media (max-width: 640px) {
+  .character-illustration-images { grid-template-columns: 1fr; }
+}

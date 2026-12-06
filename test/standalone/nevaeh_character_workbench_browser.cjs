@@ -27,7 +27,9 @@ const html = '<meta name="csrf-token" content="test"><button id="open-character-
     await emptyPage.close();
     const errors = [];
     const calls = [];
-    const assets = [];
+    const assets = [{id: 11, name: 'Earlier illustration', kind: 'image', status: 'failed',
+      error: 'Open Artwork Engine and click Setup Artwork Engine first. /private/path',
+      metadata: {portrait_illustration: true, reference_asset_id: 10}}];
     page.on('pageerror', error => errors.push(error.message));
 
     await page.route('https://studio.test/**', async route => {
@@ -36,8 +38,12 @@ const html = '<meta name="csrf-token" content="test"><button id="open-character-
       if (url.pathname === '/nevaeh/character-workbench.js') {
         return route.fulfill({contentType: 'application/javascript', body: fs.readFileSync(path.join(root, 'public', url.pathname))});
       }
-      if (url.pathname.includes('/assets/')) return route.fulfill({contentType: 'image/svg+xml',
-        body: '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="180"><rect width="160" height="180" fill="sienna"/></svg>'});
+      if (url.pathname.includes('/assets/')) {
+        assert.equal(url.searchParams.get('site_id'), '4');
+        if (url.pathname.endsWith('/15/original')) return route.fulfill({status: 404, body: ''});
+        return route.fulfill({contentType: 'image/svg+xml',
+          body: '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="180"><rect width="160" height="180" fill="sienna"/></svg>'});
+      }
       if (url.pathname === '/dashboard/studio-broadcasting/uploads') {
         assert.equal(url.searchParams.get('site_id'), '4');
         assert.equal(req.headers()['x-csrf-token'], 'test');
@@ -74,12 +80,22 @@ const html = '<meta name="csrf-token" content="test"><button id="open-character-
             assets.push({id: 13, name: 'Portrait revision', kind: 'image', status: 'ready', proxy_url: 'present'});
             result = {asset_id: 13};
             break;
-          case 'studio.workspace.artwork.illustrate':
-            assert.equal(payload.image_id, 13);
-            assets.push({id: 14, name: 'Maya illustrated', kind: 'image', status: 'ready', url: 'present',
-              metadata: {portrait_illustration: true, reference_asset_id: 13}});
-            result = {asset_id: 14};
+          case 'studio.workspace.artwork.illustrate': {
+            const revision = payload.revision_of_illustration_id;
+            const id = revision ? 15 : 14;
+            assert.equal(payload.style, 'closer');
+            if (revision) {
+              assert.equal(revision, 14);
+              assert.equal(payload.image_id, undefined);
+              assert.equal(payload.direction, 'Keep her skin tone and hair close to the source.');
+            } else {
+              assert.equal(payload.image_id, 13);
+            }
+            assets.push({id, name: 'Maya illustrated', kind: 'image', status: 'ready', url: 'present',
+              metadata: {portrait_illustration: true, reference_asset_id: 13, illustration_revision_of_id: revision}});
+            result = {asset_id: id};
             break;
+          }
           case 'studio.workspace.artwork.create':
             assert.equal(payload.mode, '2_5d');
             assert.equal(payload.role, 'character');
@@ -130,6 +146,11 @@ const html = '<meta name="csrf-token" content="test"><button id="open-character-
     await page.goto('https://studio.test/dashboard/nevaeh');
     await page.getByRole('button', {name: 'Character design'}).click();
     await page.getByRole('dialog', {name: 'Character design'}).waitFor();
+    await page.getByRole('button', {name: 'Review failed illustration'}).click();
+    await page.getByRole('dialog', {name: 'Illustration #11'}).getByText(/Finish Setup Artwork Engine/).waitFor();
+    assert.equal(await page.getByText('/private/path', {exact: false}).count(), 0);
+    assert.equal(await page.getByRole('button', {name: 'Approve illustration for rig'}).count(), 0);
+    await page.getByRole('button', {name: 'Close illustration review'}).click();
     await page.locator('#character-file').setInputFiles({name: 'Portrait.png', mimeType: 'image/png', buffer: Buffer.from('test')});
     await page.getByRole('button', {name: 'Upload image'}).click();
     await page.waitForFunction(() => document.querySelector('#character-portrait').value === '12');
@@ -149,7 +170,23 @@ const html = '<meta name="csrf-token" content="test"><button id="open-character-
     await artwork.waitFor();
     assert.equal(await artwork.getAttribute('href'), '/dashboard/studio-broadcasting/assets/30/native?site_id=4');
     await page.getByRole('button', {name: 'Generate illustrated portrait locally'}).click();
-    await page.getByRole('button', {name: 'Approve illustration for rig'}).click();
+    const originalCard = page.locator('article').filter({hasText: 'Image #14'});
+    await originalCard.getByRole('button', {name: 'Preview illustration'}).click();
+    const illustration = page.getByRole('dialog', {name: 'Illustration #14'});
+    const sourceImage = illustration.getByRole('img', {name: 'Source photo'});
+    await sourceImage.waitFor();
+    assert.equal(await sourceImage.getAttribute('src'), '/dashboard/studio-broadcasting/assets/14/illustration-reference?site_id=4');
+    assert.equal(await illustration.getByRole('link', {name: 'Open full-size generated illustration'}).getAttribute('href'),
+      '/dashboard/studio-broadcasting/assets/14/original?site_id=4');
+    await illustration.getByLabel('Revision direction (optional)').fill('Keep her skin tone and hair close to the source.');
+    await illustration.getByRole('button', {name: 'Generate new version from source'}).click();
+    await page.locator('article').filter({hasText: 'Image #15'}).getByRole('button', {name: 'Preview illustration'}).click();
+    const brokenPreview = page.getByRole('dialog', {name: 'Illustration #15'});
+    await brokenPreview.getByText('Generated illustration could not be loaded.', {exact: false}).waitFor();
+    assert.equal(await brokenPreview.getByRole('button', {name: 'Approve illustration for rig'}).isDisabled(), true);
+    await page.keyboard.press('Escape');
+    await originalCard.getByRole('button', {name: 'Preview illustration'}).click();
+    await illustration.getByRole('button', {name: 'Approve illustration for rig'}).click();
     const buildPerformance = page.getByRole('button', {name: 'Build portrait performance rig'});
     assert.equal(await buildPerformance.isDisabled(), true);
     const markImage = page.getByRole('img', {name: /place lip marks/});
@@ -176,7 +213,7 @@ const html = '<meta name="csrf-token" content="test"><button id="open-character-
     await page.getByRole('dialog', {name: 'Character design'}).waitFor();
     await page.getByText('Revision of Cast #21').waitFor();
     assert.deepEqual(errors, []);
-    console.log('Passed dashboard upload, Grease Pencil build, portrait revision, Cast build and native downloads.');
+    console.log('Passed dashboard upload, illustration comparison, revision, load failure, approval, rig and native downloads.');
   } finally {
     await browser.close();
   }

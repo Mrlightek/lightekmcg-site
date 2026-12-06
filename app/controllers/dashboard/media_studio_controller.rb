@@ -115,6 +115,15 @@ class Dashboard::MediaStudioController < Dashboard::SettingsHomeController
     LightekPwa::Policy.new(user:current_user,site:@site).authorize!("studio")
     access=Studio::PwaAccess.new("user_id"=>current_user.id,"site_id"=>@site.id)
     asset=StudioAsset.for_actor(access).where(site_id:@site.id).find(params[:id])
+    if params[:flavor] == "illustration-reference"
+      raise ActiveRecord::RecordNotFound unless asset.owner_id == current_user.id
+
+      blob = Studio::NativeBlender::Artwork.illustration_reference(asset)
+      raise ActiveRecord::RecordNotFound unless blob && %w[image/jpeg image/png image/webp].include?(blob.content_type)
+
+      response.headers["Cache-Control"] = "private, no-store"
+      return stream_blob(blob)
+    end
     flavor={"input"=>:ai_input,"original"=>:file,"native"=>:native,"bundle"=>:bundle,"proxy"=>:proxy,"thumbnail"=>:thumbnail}.fetch(params[:flavor]) { raise ActiveRecord::RecordNotFound }
     attachment=asset.public_send(flavor)
     raise ActiveRecord::RecordNotFound unless attachment.attached?

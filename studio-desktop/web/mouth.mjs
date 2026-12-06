@@ -73,112 +73,116 @@ function creaseAt(landmarks,x) {
   return ay+(by-ay)*(x-ax)/(bx-ax);
 }
 
+// Trace a continuous silhouette instead of painting mouth interiors as
+// individual columns. Pixel coverage is shared along the entire contour.
+function fillContour(context, samples, top, bottom, paint) {
+  if(samples.length<2)return;
+  const points=samples.map(p=>[p.x,top(p)])
+    .concat(samples.slice().reverse().map(p=>[p.x,bottom(p)]));
+  context.beginPath();
+  context.moveTo(...points[0]);
+  for(let i=1;i<points.length;i++) {
+    const [x,y]=points[i], [nextX,nextY]=points[(i+1)%points.length];
+    context.quadraticCurveTo(x,y,(x+nextX)*.5,(y+nextY)*.5);
+  }
+  context.closePath();
+  context.fillStyle=paint;
+  context.fill();
+}
+
 export function speakingPortrait(image, actor, pose) {
   const [opening,width,teeth,rounding,bite,tongue]=pose;
   if(opening<.012 && Math.abs(1-width)<.012)return image;
   const landmarks=portraitLandmarks(image,actor);
-  // Nevaeh's portrait has a visible inner upper-lip edge. Extend its own
-  // texture over the opening to keep that volume in the seated dialogue shot.
   const fullUpperLip=actor.art==='assets/nia.webp';
   const left=landmarks[0], right=landmarks[landmarks.length-1];
   const cx=(left[0]+right[0])*.5, spread=(right[0]-left[0])*.5;
   const cy=creaseAt(landmarks,cx);
-  // The original portrait defines every pixel outside this blend region.
-  if(!patch)patch = document.createElement('canvas');
-  if(patch.width!==image.width)patch.width=image.width;
-  if(patch.height!==image.height)patch.height=image.height;
-  const c=patch.getContext('2d');
-  c.clearRect(0,0,patch.width,patch.height);
-  c.drawImage(image,0,0);
   const outer=spread*1.28;
   const xmin=Math.max(0,Math.ceil(cx-outer)), xmax=Math.min(image.width,Math.floor(cx+outer));
-  const top=Math.max(0,Math.floor(cy-spread*.37));
-  const bottom=Math.min(image.height,Math.ceil(cy+spread*.83));
+  const top=Math.max(0,Math.floor(cy-spread*.39));
+  const bottom=Math.min(image.height,Math.ceil(cy+spread*1.05));
   if(xmin>=xmax||bottom-top<4)return image;
-  const cavity=c.createLinearGradient(0,cy-4,0,cy+spread*.43);
-  cavity.addColorStop(0,fullUpperLip?'#542728':'#241416');
-  cavity.addColorStop(.62,fullUpperLip?'#422122':'#31171c');
-  cavity.addColorStop(1,fullUpperLip?'#744039':'#5c2b30');
-  for(let x=xmin;x<xmax;x++) {
-    const outX=(x+.5-cx)/spread;
-    const taper=smooth(clamp(1-Math.abs(outX)/1.28,0,1));
-    const widthChange=fullUpperLip&&width<1?(width-1)*1.44:width-1;
-    const srcX=clamp(cx+(x+.5-cx)/(1+widthChange*taper),0,image.width-1);
+
+  if(!patch)patch = document.createElement('canvas');
+  const scale=Math.min(2,Math.max(1,1600/Math.max(image.width,image.height)));
+  const w=Math.ceil(image.width*scale), h=Math.ceil(image.height*scale);
+  if(patch.width!==w)patch.width=w;
+  if(patch.height!==h)patch.height=h;
+  const c=patch.getContext('2d');
+  c.setTransform(scale,0,0,scale,0,0);
+  c.clearRect(0,0,image.width+1,image.height+1);
+  c.imageSmoothingQuality='high';
+  c.drawImage(image,0,0);
+
+  const widthChange=fullUpperLip&&width<1?(width-1)*1.44:width-1;
+  const step=1/scale;
+  const columns=[];
+  for(let x=xmin;x<xmax;x+=step) {
+    const center=x+step*.5;
+    const taper=smooth(clamp(1-Math.abs(center-cx)/outer,0,1));
+    const srcX=clamp(cx+(center-cx)/(1+widthChange*taper),0,image.width-step);
     const u=clamp((srcX-cx)/spread,-1,1);
-    const lip=creaseAt(landmarks,srcX);
-    // Let the opening taper into Nevaeh's original lip corners. An opaque
-    // cavity that reaches the corners makes small phonemes read like liner.
-    const edge=u/(1-.08*Number(fullUpperLip)-.22*rounding);
-    const envelope=Math.pow(Math.max(0,1-edge*edge),(.87+.43*Number(fullUpperLip))*(1-.28*rounding));
-    const gap=opening*spread*(.43+.18*rounding)*envelope;
-    const innerLip=fullUpperLip?Math.min(gap*.46,spread*.082)*envelope:0;
-    const seam=clamp(lip,top+1,bottom-1);
-    // Let the jaw carry the opening, with a small lift at the upper lip.
+    const aperture=u/(1-.08*Number(fullUpperLip)-.22*rounding);
+    const envelope=Math.pow(Math.max(0,1-aperture*aperture),(.87+.43*Number(fullUpperLip))*(1-.28*rounding));
+    const gap=opening*spread*(.39+.17*rounding)*envelope;
+    const seam=clamp(creaseAt(landmarks,srcX),top+1,bottom-1);
     const upper=clamp(seam-gap*(.045+.38*rounding),top+1,bottom-1);
     const lower=clamp(upper+gap,upper,bottom-1);
-    // The closed-lip crease is already painted in the source. Exclude it from
-    // both stretched edges as the mouth opens so it cannot show through twice.
-    const clearance = spread*.112*envelope*smooth(clamp(gap/3,0,1));
-    const sourceUpper = Math.max(top+1,seam-clearance*.34);
-    const sourceLower = Math.min(bottom-1,seam+clearance);
-    if(gap>.22) {
-      c.fillStyle=cavity;
-      if(fullUpperLip)c.globalAlpha=smooth(clamp((gap-.2)/2.2,0,1));
-      c.fillRect(x,upper-.75,1,lower-upper+1.5);
-      c.globalAlpha=1;
-      const side=Math.abs(u);
-      const profile=Math.sqrt(Math.max(0,1-(side/.74)**2));
-      // The two center incisors are broader than their neighbors. Shade the
-      // contacts lightly so the upper row reads as teeth rather than a stripe.
-      const slot=side<.245?side/.245:(side-.245)/.19;
-      const edge=Math.abs(slot-Math.round(slot));
-      const corner=smooth(clamp(edge/.13,0,1));
-      const visibleGap=Math.max(0,gap-innerLip);
-      const exposure=fullUpperLip
-        ?smooth(clamp((visibleGap-spread*.05)/(spread*.14),0,1)):1;
-      const toothExposure=exposure+(1-exposure)*bite;
-      const toothTop=upper+innerLip+Math.min(visibleGap*.14,2)*(1-bite);
-      const tooth=Math.min(visibleGap*(.36+.64*bite),spread*.127,lower-toothTop)
-        *teeth*toothExposure*profile*(.82+.18*corner);
-      if(tongue>.015) {
-        // In the L pose the raised tip sits behind the teeth and blends
-        // into the lower interior toward the edges.
-        const tip=Math.pow(Math.max(0,1-(u/.39)**2),.56);
-        const height=visibleGap*.76*tongue*tip;
-        if(height>.15) {
-          const tongueTop=lower-height;
-          const tissue=c.createLinearGradient(0,tongueTop,0,lower);
-          tissue.addColorStop(0,fullUpperLip?'#b55a56':'#a55754');
-          tissue.addColorStop(1,'#673537');
-          c.fillStyle=tissue;
-          c.fillRect(x,tongueTop,1,height);
-        }
-      }
-      if(tooth>.18) {
-        const enamel=c.createLinearGradient(0,toothTop,0,toothTop+tooth);
-        enamel.addColorStop(0,'#8e6556');
-        enamel.addColorStop(.56,corner<.25?'#b08a74':'#c0a08a');
-        enamel.addColorStop(1,'#9b705e');
-        c.fillStyle=enamel;
-        c.fillRect(x,toothTop,1,tooth);
-      }
-    }
-    // Translate the upper lip as a band at its original height. Absorb the
-    // small displacement above the lip instead of compressing its contour.
-    const lipBand = Math.min(spread*.24,sourceUpper-top-1,upper-top-1);
-    if(lipBand>1) {
-      c.drawImage(image,srcX,top,1,sourceUpper-lipBand-top,x,top,1,upper-lipBand-top+.35);
-      c.drawImage(image,srcX,sourceUpper-lipBand,1,lipBand,x,upper-lipBand,1,lipBand+.15);
+    const innerLip=fullUpperLip?Math.min(gap*.38,spread*.071)*envelope:0;
+    const lipEdge=Math.min(lower,upper+innerLip);
+    const clearance=spread*.10*envelope*smooth(clamp(gap/3,0,1));
+    const sourceUpper=Math.max(top+1,seam-clearance*.34);
+    const sourceLower=Math.min(bottom-1,seam+clearance);
+
+    const side=Math.abs(u), profile=Math.sqrt(Math.max(0,1-(side/.72)**2));
+    const slot=side<.245?side/.245:(side-.245)/.19;
+    const contact=smooth(clamp(Math.abs(slot-Math.round(slot))/.19,0,1));
+    const visibleGap=lower-lipEdge;
+    const exposure=smooth(clamp((visibleGap-spread*(fullUpperLip?.045:.024))/(spread*.14),0,1));
+    const toothTop=lipEdge+Math.min(visibleGap*.095,1.4)*(1-bite);
+    const enamelDepth=Math.min(visibleGap*(.36+.60*bite),spread*.116,lower-toothTop)
+      *teeth*(exposure+(1-exposure)*bite)*profile*(.78+.22*contact);
+    const tongueDepth=visibleGap*.70*tongue*Math.pow(Math.max(0,1-(u/.40)**2),.6);
+    columns.push({x:center,srcX,upper:lipEdge,lower,sourceUpper,sourceLower,
+      toothTop,toothBottom:toothTop+enamelDepth,tongueTop:lower-tongueDepth,gap:visibleGap});
+  }
+
+  const open=columns.filter(p=>p.gap>.045);
+  if(open.length>=2) {
+    const lift=spread*.15;
+    const cavity=c.createRadialGradient(cx,cy+lift,spread*.025,cx,cy+lift,spread*.84);
+    cavity.addColorStop(0,fullUpperLip?'#653732':'#542c2c');
+    cavity.addColorStop(.53,fullUpperLip?'#472322':'#3a2021');
+    cavity.addColorStop(1,fullUpperLip?'#6b3b32':'#53312e');
+    const peak=open.reduce((largest,p)=>Math.max(largest,p.gap),0);
+    c.globalAlpha=smooth(clamp(peak/(spread*.095),0,1));
+    fillContour(c,open,p=>p.upper-.32,p=>p.lower+.32,cavity);
+    c.globalAlpha=1;
+
+    const tonguePaint=c.createLinearGradient(0,cy-1,0,cy+spread*.48);
+    tonguePaint.addColorStop(0,fullUpperLip?'#a9665e':'#965953');
+    tonguePaint.addColorStop(1,'#663a36');
+    fillContour(c,open.filter(p=>p.lower-p.tongueTop>.10),p=>p.tongueTop,p=>p.lower,tonguePaint);
+    const enamel=c.createLinearGradient(0,cy-spread*.19,0,cy+spread*.23);
+    enamel.addColorStop(0,'#9c7261');
+    enamel.addColorStop(.56,fullUpperLip?'#c7a38a':'#b99c87');
+    enamel.addColorStop(1,'#91705e');
+    fillContour(c,open.filter(p=>p.toothBottom-p.toothTop>.10),p=>p.toothTop,p=>p.toothBottom,enamel);
+  }
+
+  for(const p of columns) {
+    const x=p.x-step*.5;
+    // Keep the existing lip texture across the newly opened silhouette.
+    // Move the lower lip with the jaw and absorb the displacement in the chin.
+    const band=Math.min(spread*.235,p.sourceUpper-top-1,p.upper-top-1);
+    if(band>1) {
+      c.drawImage(image,p.srcX,top,step,p.sourceUpper-band-top,x,top,step,p.upper-band-top+.25);
+      c.drawImage(image,p.srcX,p.sourceUpper-band,step,band,x,p.upper-band,step,band+.10);
     } else {
-      c.drawImage(image,srcX,top,1,sourceUpper-top,x,top,1,upper-top+.15);
+      c.drawImage(image,p.srcX,top,step,p.sourceUpper-top,x,top,step,p.upper-top+.10);
     }
-    if(innerLip>.15) {
-      const textureHeight=Math.min(spread*.074,sourceUpper-top);
-      const textureTop=Math.max(top,sourceUpper-textureHeight-spread*.024);
-      // Overlap the cavity edge to avoid a second dark line at the join.
-      c.drawImage(image,srcX,textureTop,1,textureHeight,x,upper-.45,1,innerLip+.45);
-    }
-    c.drawImage(image,srcX,sourceLower,1,bottom-sourceLower,x,lower-.15,1,bottom-lower+.15);
+    c.drawImage(image,p.srcX,p.sourceLower,step,bottom-p.sourceLower,x,p.lower-.10,step,bottom-p.lower+.10);
   }
   return patch;
 }

@@ -6,7 +6,7 @@ import bpy
 from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty, PointerProperty, StringProperty
 from bpy_extras.io_utils import ImportHelper
 
-from . import reference_geometry as geometry, reference_materials as materials
+from . import chair_geometry, reference_geometry as geometry, reference_materials as materials
 from .set_asset_library import mark_asset
 from .set_builder import meters_per_unit
 from .set_workflow import collection_instance, is_set
@@ -14,7 +14,7 @@ from .set_workflow import collection_instance, is_set
 TAG = "lightek_reference_asset_version"
 RECIPE_FIELDS = ("kind", "title", "width", "depth", "height", "opening_width", "opening_height",
                  "open_front", "door_open", "pool_shape", "corner_radius", "deck_width", "full_court",
-                 "grass_density", "seed", "finish")
+                 "grass_density", "seed", "finish", "chair_style", "seat_height", "back_recline", "seams", "frame_finish")
 
 
 def load_defaults(recipe, _context):
@@ -24,6 +24,7 @@ def load_defaults(recipe, _context):
     recipe.opening_width = 3.02 if recipe.kind == "ROOM" else 1.01
     recipe.opening_height = 2.12
     recipe.finish = None
+    recipe.frame_finish = None
 
 
 class LTK_ReferenceRecipe(bpy.types.PropertyGroup):
@@ -47,6 +48,11 @@ class LTK_ReferenceRecipe(bpy.types.PropertyGroup):
     grass_density: FloatProperty(name="Blades per m²", default=12, min=0, max=200)
     seed: IntProperty(name="Variation Seed", default=15, min=0)
     finish: PointerProperty(name="Surface Material", type=bpy.types.Material)
+    chair_style: EnumProperty(name="Chair Style", items=chair_geometry.STYLES, default="DINING")
+    seat_height: FloatProperty(name="Seat Height (m)", default=.46, min=.18, max=2)
+    back_recline: FloatProperty(name="Back Recline (degrees)", default=9, min=0, max=37)
+    seams: BoolProperty(name="Cushion Piping", default=True)
+    frame_finish: PointerProperty(name="Frame Material", type=bpy.types.Material)
 
 
 class LTK_AssetReference(bpy.types.PropertyGroup):
@@ -87,6 +93,9 @@ def validate(recipe):
         raise ValueError("Enter a name for the asset.")
     if not all(isfinite(value) and value > 0 for value in (recipe.width, recipe.depth, recipe.height)):
         raise ValueError("Enter positive asset dimensions.")
+    if recipe.kind == "CHAIR" and (min(recipe.width, recipe.depth) < .32
+                                   or recipe.height - recipe.seat_height < .19):
+        raise ValueError("Use a chair at least 0.32 m wide and deep and leave room for the back above the seat.")
     if recipe.kind in {"GLASS", "SLIDER"} and (recipe.width < .45 or recipe.height < .55):
         raise ValueError("Use a door at least 0.45 m wide and 0.55 m high.")
     if recipe.kind == "POOL" and min(recipe.width, recipe.depth, recipe.height) < .35:
@@ -113,9 +122,18 @@ def build_mesh(recipe):
             "foliage": materials.material("GRASS" if recipe.kind == "GRASS" else "FOLIAGE"),
             "soil": materials.material("SOIL"),
         }
+        if recipe.kind == "CHAIR":
+            from . import furniture_materials
+            upholstery, frame, piping = chair_geometry.DEFAULT_FINISHES[recipe.chair_style]
+            fallback["finish"] = recipe.finish or furniture_materials.material(upholstery)
+            fallback["structure"] = recipe.frame_finish or (
+                materials.material(frame) if frame in materials.PALETTE else furniture_materials.material(frame))
+            fallback["lines"] = furniture_materials.material(piping)
         for slot in geometry.SLOTS:
             mesh.materials.append(fallback[slot])
         mesh.polygons.foreach_set("material_index", spec.slots)
+        if spec.smooth:
+            mesh.polygons.foreach_set("use_smooth", [i in spec.smooth for i in range(len(spec.faces))])
         uv = mesh.uv_layers.new(name="Surface UV").data
         for polygon, coords in zip(mesh.polygons, spec.uv_faces):
             for index, position in zip(polygon.loop_indices, coords):
@@ -147,11 +165,19 @@ def create_asset(scene, recipe, reference, origin):
     group.asset_data.tags.new(geometry.CATALOG[recipe.kind][1], skip_if_exists=True)
     copy_fields(recipe, group.lightek_reference_recipe)
     remember_reference(reference, group.lightek_asset_reference)
-    if recipe.finish:
-        group["lightek_approved_finish"] = recipe.finish
+    remember_finishes(group, recipe)
     if not is_set(scene.lightek_set_workflow.assembly):
         scene.collection.children.link(group)
     return group
+
+
+def remember_finishes(group, recipe):
+    for key, value in (("lightek_approved_finish", recipe.finish),
+                       ("lightek_approved_frame", recipe.frame_finish)):
+        if value:
+            group[key] = value
+        elif key in group:
+            del group[key]
 
 
 def regenerate(group):
@@ -165,20 +191,18 @@ def regenerate(group):
     previous = asset.data
     previous_finish = group.get("lightek_approved_finish")
     changed_finish = recipe.finish != previous_finish
+    changed_frame = recipe.frame_finish != group.get("lightek_approved_frame")
     for index, old in enumerate(previous.materials):
         if index >= len(replacement.materials) or not old:
             continue
         slot = geometry.SLOTS[index]
         generated = old.get("lightek_library_material") is not None
-        if slot == "finish" and changed_finish:
+        if (slot == "finish" and changed_finish) or (slot == "structure" and changed_frame):
             continue
-        if not generated or (slot == "finish" and recipe.finish):
+        if not generated or (slot == "finish" and recipe.finish) or (slot == "structure" and recipe.frame_finish):
             replacement.materials[index] = old
     asset.data = replacement
-    if recipe.finish:
-        group["lightek_approved_finish"] = recipe.finish
-    elif "lightek_approved_finish" in group:
-        del group["lightek_approved_finish"]
+    remember_finishes(group, recipe)
     if not previous.users:
         bpy.data.meshes.remove(previous)
 
@@ -433,6 +457,9 @@ def draw_recipe(layout, recipe):
         layout.prop(recipe, "grass_density")
     if recipe.kind in {"TREE", "PLANTER", "ROCK", "GRASS"}:
         layout.prop(recipe, "seed")
+    if recipe.kind == "CHAIR":
+        for attr in ("chair_style", "seat_height", "back_recline", "seams", "frame_finish"):
+            layout.prop(recipe, attr)
     layout.prop(recipe, "finish")
 
 

@@ -2,7 +2,7 @@
   "version": [
     3,
     4,
-    8
+    9
   ],
   "operators": {
     "add_dialogue": {
@@ -68,6 +68,12 @@
     "apply_generated_cues": {
       "label": "Apply Selected Take Cues to Active Character",
       "category": "voice",
+      "invoke": false,
+      "modal": false
+    },
+    "apply_lens_kit": {
+      "label": "Apply Lens to Shot",
+      "category": "lens_kits",
       "invoke": false,
       "modal": false
     },
@@ -386,6 +392,18 @@
     "form_group": {
       "label": "Build Live Group Formation",
       "category": "stagecraft",
+      "invoke": false,
+      "modal": false
+    },
+    "furniture_finishes": {
+      "label": "Load Furniture Finishes",
+      "category": "furniture_materials",
+      "invoke": false,
+      "modal": false
+    },
+    "furniture_pbr": {
+      "label": "Build PBR Material",
+      "category": "furniture_materials",
       "invoke": false,
       "modal": false
     },

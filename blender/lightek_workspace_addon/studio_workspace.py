@@ -69,7 +69,7 @@ class LTK_MT_workspace_stage(ProductionMenu, bpy.types.Menu):
                   "sign_update", None, "set_make_asset", "set_create_assembly", "set_place_asset",
                   "set_open_assembly", "set_stage_scene", "set_export_assembly", None,
                   "build_set", "place_actor", "apply_blocking_facing",
-                  None, "build_camera", "build_lighting_look", "build_practical")
+                  None, "build_camera", "apply_lens_kit", "build_lighting_look", "build_practical")
 
 
 class LTK_MT_workspace_animate(ProductionMenu, bpy.types.Menu):

@@ -8,6 +8,7 @@ module NevaehOs
   class LocalBlenderPreview
     KIND = "local_blender_preview"
     ADDON_SHA256 = %w[
+      54ed2079eee067f5b0f19425d34727ae7fabbc3a1431ee3511f0eef852d23df4
       912548a6b9b7b119e0082f79910ab1edc5ba7e233e8bd0afc511e8811c894184
       dc8de2c75d3a2f3b1fcad9c2225a93f3d4e4c1e704b3047933a1bb9a26df8286
       9d24779bff2600cf089a55407e53f52967e9252a237dcedbe82409ca9bf0be00
@@ -19,6 +20,7 @@ module NevaehOs
       f8fd504143819c3e925beae802e9fe8e24d6b1fceb03a81fc2f6e26d470ab291
     ].freeze
     INSTALLED_ADDON_SHA256 = %w[
+      c0f144597e878c0cc0a165a76f68f95826cfcd7a40561ded22a66397ff33dee2
       a2bcea48a3651bdf51bb15554481095942dabbfcc3c5e114ce95e68cb3b4a30b
       ea652d20493ce2acb64efe9af588b14e162bce3267e56546156086e2889cf981
       83c5e6beb7f0a5cce82a5673b08527cf1f07f3819bf3d2d787e71c956f6f7f66

@@ -2,7 +2,7 @@
 from math import cos, pi, sin, tau
 from random import Random
 
-from . import cad_geometry
+from . import cad_geometry, chair_geometry
 
 CATALOG = {
     "ROOM": ("Room shell", "Architecture", (7, 5, 2.8)),
@@ -35,6 +35,7 @@ class Geometry(cad_geometry.Geometry):
     def __init__(self):
         super().__init__()
         self.uv_faces = []
+        self.smooth = set()
 
     def box(self, low, high, slot, **kwargs):
         super().box(low, high, SLOTS.index(slot), **kwargs)
@@ -49,6 +50,15 @@ class Geometry(cad_geometry.Geometry):
         self.faces.append(tuple(range(offset, offset + len(vertices))))
         self.slots.append(SLOTS.index(slot))
         self.uv_faces.append(uv or [(x, y) for x, y, _ in vertices])
+
+    def indexed_face(self, indices, slot, smooth=False):
+        if smooth:
+            self.smooth.add(len(self.faces))
+        self.faces.append(indices)
+        self.slots.append(SLOTS.index(slot))
+        vertices = [self.vertices[index] for index in indices]
+        axes = sorted(range(3), key=lambda i: max(p[i] for p in vertices) - min(p[i] for p in vertices))[-2:]
+        self.uv_faces.append([(point[axes[1]], point[axes[0]]) for point in vertices])
 
     def rectangle(self, ax, ay, bx, by, z, slot):
         self.face([(ax, ay, z), (bx, ay, z), (bx, by, z), (ax, by, z)], slot)
@@ -277,7 +287,7 @@ def nature(g, recipe):
 
 
 BUILD = {
-    "ROOM": cad_part, "WALL": cad_part, "DESK": cad_part, "CHAIR": cad_part, "MONITOR": cad_part,
+    "ROOM": cad_part, "WALL": cad_part, "DESK": cad_part, "CHAIR": chair_geometry.build, "MONITOR": cad_part,
     "GLASS": door, "SLIDER": door, "TABLE": furniture, "SOFA": furniture, "BOOKCASE": furniture,
     "POOL": pool, "COURT": court, "GRASS": nature, "TREE": nature, "ROCK": nature, "PLANTER": nature,
 }

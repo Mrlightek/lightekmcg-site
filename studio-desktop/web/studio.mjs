@@ -147,12 +147,14 @@ async function startStudio() {
         field('Start (seconds)','line-start',line.start,0,project.duration-.05)+
         select('Selected take','take',[['','Silence'],...line.takes.map(t=>[t.id,t.label])],line.active||'')+
         '<div class="actions">'+button('Generate take','data-action="voice"')+
-        button('Audition','data-action="audition" '+(!activeTake(line)?'disabled':''))+'</div>'+
+        button('Audition','data-action="audition" '+(!activeTake(line)?'disabled':''))+
+      (caps.rhubarb?button('Align selected take','data-action="align" '+(!activeTake(line)?'disabled':'')):'')+'</div>'+
         '<label>Add recorded take<input type="file" data-field="audio" accept="audio/*"></label>'+
         (caps.customVoice?'<label>Optional voice reference<input type="file" data-field="reference" accept="audio/*"></label>'+
           '<p>'+ (references.has(line.actor)?'Reference loaded for this speaker.':'Choose an authorized 3–15 second recording.')+'</p>':'')+
         '<div class="actions">'+add+'</div>'+
-        '<p>Local voice engine. '+(caps.rhubarb?'Rhubarb lip sync available.':'Audio-driven mouth movement.')+'</p>');
+        '<p>'+ (activeTake(line)?.alignment==='rhubarb'?'Transcript-aligned lip sync.':
+        caps.rhubarb?'Rhubarb ready for new or existing WAV takes.':'Audio-driven preview. Install Rhubarb for lip sync.')+'</p>');
     } else if(tab==='Music') {
       section.innerHTML=heading('Score',
         '<label class="inline"><input type="checkbox" data-field="music" '+(project.music?'checked':'')+'> Include score</label>'+
@@ -195,21 +197,25 @@ async function startStudio() {
       '<div class="play-line"></div>';
   }
 
+  async function alignTake(blob, text, duration) {
+    const result=await api('lip-sync?transcript='+encodeURIComponent(text),blob).then(r=>r.json());
+    const cues=result.mouthCues.filter(c=>c.start<duration)
+      .map(c=>({...c,end:Math.min(c.end,duration)}));
+    return {cues,alignment:'rhubarb'};
+  }
+
   async function newTake(line,blob,label) {
     if(line.takes.length>=12)throw new Error('This dialogue line already has 12 takes.');
     if(blob.size>21_000_000)throw new Error('Choose a take smaller than 21 MB.');
     const audio=await toData(blob);
     const buffer=await decode(audio);
     if(buffer.duration>120)throw new Error('Choose a take under two minutes.');
-    let cues=amplitudeCues(buffer);
-    if(caps.rhubarb&&blob.type==='audio/wav') {
-      try {
-        const result=await api('lip-sync',blob).then(r=>r.json());
-        cues=result.mouthCues.filter(c=>c.start<=buffer.duration).map(c=>({...c,end:Math.min(c.end,buffer.duration)}));
-      } catch(error){status('Rhubarb failed. Using audio-driven mouth cues.');}
+    let timing={cues:amplitudeCues(buffer),alignment:'energy'};
+    if(caps.rhubarb && /^audio\/(wav|wave|x-wav)$/.test(blob.type)) {
+      timing=await alignTake(blob,line.text,buffer.duration);
     }
     if(!project.lines.includes(line))return;
-    const take={id:id(),label,audio,duration:buffer.duration,cues};
+    const take={id:id(),label,audio,duration:buffer.duration,...timing};
     line.takes.push(take);line.active=take.id;mark();redraw();
   }
 
@@ -276,6 +282,17 @@ async function startStudio() {
         const response=await api('voice',JSON.stringify({text:line.text,voice:actor.id==='nevaeh'?'warm':'deep',reference:references.get(actor.id)}));
         await newTake(line,await response.blob(),'Local take '+(line.takes.length+1));
         status('Take ready · save project to keep it');
+      } finally {trigger.disabled=false;}
+    } else if(key==='align') {
+      const take=activeTake(line);
+      if(!take)return;
+      const trigger=$('panel').querySelector('[data-action=align]');trigger.disabled=true;
+      try {
+        status('Aligning dialogue to the script…');
+        const blob=await fetch(take.audio).then(response=>response.blob());
+        if(!/^audio\/(wav|wave|x-wav)$/.test(blob.type))throw new Error('Use a WAV take for transcript alignment.');
+        Object.assign(take,await alignTake(blob,line.text,take.duration));
+        if(project.lines.includes(line)){mark();redraw();status('Lip sync aligned · save project to keep it');}
       } finally {trigger.disabled=false;}
     } else if(key==='audition') {
       const take=activeTake(line);if(take)await new Audio(take.audio).play();

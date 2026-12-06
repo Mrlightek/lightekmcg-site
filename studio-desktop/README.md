@@ -9,7 +9,7 @@ Keep the `studio-desktop` directory in the source checkout. Launch `Launch-Light
 - Python 3.9 or later runs the editor and local worker.
 - FFmpeg with H.264 and AAC encoders handles the MP4. FFmpeg handles the audio conversion for stock and custom voices. The Linux stock voice path also needs a libflite-enabled build.
 - Blender is used for legacy `.blend` import. Studio's native 2.5D edit, preview, score, and MP4 paths run without Blender.
-- Rhubarb is optional. Studio uses it when available for WAV takes and otherwise derives mouth timing from the audio.
+- For lip sync, install [Rhubarb](https://github.com/DanielSWolf/rhubarb-lip-sync/releases) with its resource directory intact. Put the executable on your path or set `LIGHTEK_RHUBARB` to its absolute path before launching Studio. The Voice panel passes the script to Rhubarb for new WAV takes and can re-align a saved WAV through **Align selected take**. Without Rhubarb, Studio uses reduced-motion audio-driven timing for previews.
 
 On macOS with Apple Command Line Tools, run `macos/Build-Lightek-Studio.command` to build and open an ad-hoc signed `Lightek Studio.app`. This source build targets macOS 11 or later and the compiler host's architecture. The AppKit window hosts the same local editor. Apple hardware and signing or notarization for public distribution are separate acceptance steps.
 

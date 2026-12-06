@@ -11,7 +11,7 @@ import shutil
 import sys
 import subprocess
 import tempfile
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 import webbrowser
 
 ROOT = Path(__file__).resolve().parent
@@ -35,6 +35,13 @@ def executable(name):
     return shutil.which(name) or next(
         (str(p) for p in (Path("/opt/homebrew/bin") / name, Path("/usr/local/bin") / name)
          if p.is_file()), None)
+
+
+def rhubarb_executable():
+    configured = os.environ.get("LIGHTEK_RHUBARB")
+    if configured and Path(configured).is_file() and os.access(configured, os.X_OK):
+        return str(Path(configured).resolve())
+    return executable("rhubarb")
 
 
 def run(args, timeout=90):
@@ -75,7 +82,7 @@ class StudioHandler(SimpleHTTPRequestHandler):
                 self.send_error(404, "Studio Music source is missing. Keep the app with its repository.")
         elif path == "/api/status":
             self.send_json({"token": TOKEN, "ffmpeg": bool(executable("ffmpeg")),
-                            "blender": bool(self.blender()), "rhubarb": bool(executable("rhubarb")),
+                            "blender": bool(self.blender()), "rhubarb": bool(rhubarb_executable()),
                             "customVoice": custom_worker() is not None})
         else:
             super().do_GET()
@@ -180,13 +187,21 @@ class StudioHandler(SimpleHTTPRequestHandler):
             raise ValueError(lines[-1] if lines else "Pocket TTS could not create the take.")
 
     def lip_sync(self):
-        rhubarb = executable("rhubarb")
+        rhubarb = rhubarb_executable()
         if not rhubarb:
             raise ValueError("Rhubarb is unavailable. Studio can use audio-driven mouth movement.")
         with tempfile.TemporaryDirectory() as directory:
             audio = Path(directory) / "take.wav"
             audio.write_bytes(self.body(30_000_000))
-            result = run([rhubarb, "-q", "-f", "json", str(audio)])
+            transcript = parse_qs(urlsplit(self.path).query).get("transcript", [""])[0].strip()
+            if len(transcript) > 450:
+                raise ValueError("Keep the dialogue transcript within 450 characters.")
+            args = [rhubarb, "-q", "--threads", "2", "-f", "json"]
+            if transcript:
+                script = audio.with_suffix(".txt")
+                script.write_text(transcript, encoding="utf-8")
+                args += ["--dialogFile", str(script)]
+            result = run([*args, str(audio)])
             self.send_json(json.loads(result.stdout))
 
     def import_blend(self):

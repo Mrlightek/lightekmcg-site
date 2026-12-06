@@ -1,4 +1,5 @@
-import {activeTake, finishColors, lastAt, solveArm} from './project.mjs';
+import {finishColors, lastAt, solveArm} from './project.mjs';
+import {speakingPortrait,speechPose} from './mouth.mjs';
 
 const images = new Map();
 export async function loadArt(project) {
@@ -99,17 +100,6 @@ function drawChair(c,p) {
   c.restore();
 }
 
-function talk(project, actor, time) {
-  for (const line of project.lines) {
-    if (line.actor !== actor.id || line.start > time) continue;
-    const take=activeTake(line);
-    if (!take || time >= line.start + take.duration) continue;
-    const cue = take.cues.find(x => time-line.start >= x.start && time-line.start < x.end);
-    if(cue && !['X','A','0'].includes(cue.value)) return cue.value === 'B' ? .3 : .65;
-  }
-  return 0;
-}
-
 function actorFrame(a) {
   const img = images.get(a.art);
   const h = 465 * a.rig.height / 1.72 / a.depth;
@@ -157,14 +147,7 @@ function drawActor(c,a,p,time,showRig) {
   const rock=Math.sin(time*2+a.x*5)*2, bend=a.rig.headAngle*Math.PI/180;
   const lineY=h*.48;
   c.save(); c.translate(x,y+rock);
-  const point=warpPortrait(c,img,w,h,bend);
-  const mouth=talk(p,a,time);
-  if(mouth){
-    const [mx,my]=point(w*a.mouth[0],h*a.mouth[1]);
-    c.save();c.translate(mx,my);c.rotate(bend);
-    ellipse(c,'#461e21',0,0,w*.062,h*.017*mouth);
-    c.restore();
-  }
+  warpPortrait(c,speakingPortrait(img,a,speechPose(p,a,time)),w,h,bend);
   if(showRig) {
     const bodyWidth = a.rig.shoulderWidth/a.rig.height*h;
     const shoulders = [w*.5-bodyWidth*.5,w*.5+bodyWidth*.5];

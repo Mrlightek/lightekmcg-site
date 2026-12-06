@@ -31,6 +31,11 @@ const {chromium} = require('playwright');
       await page.getByRole('button',{name:'Generate take'}).click();
       await page.waitForFunction(()=>document.querySelector('#status').textContent.startsWith('Take ready'));
     }
+    if(process.env.LTK_REQUIRE_RHUBARB){
+      await page.getByLabel('Line',{exact:true}).selectOption({index:0});
+      await page.getByRole('button',{name:'Align selected take'}).click();
+      await page.waitForFunction(()=>document.getElementById('status').textContent.startsWith('Lip sync aligned'));
+    }
     await page.locator('#tabs [data-tab=Music]').click();
     await page.getByLabel('Tempo (BPM)').fill('82');
     await page.getByLabel('Tempo (BPM)').press('Tab');
@@ -51,6 +56,10 @@ const {chromium} = require('playwright');
     assert.equal(json.bpm,82);
     assert.equal(json.scoreNotes[0],50);
     assert.ok(json.lines.every(l=>l.takes[0].cues.length>0));
+    if(process.env.LTK_REQUIRE_RHUBARB){
+      assert.ok(json.lines.every(l=>l.takes[0].alignment==='rhubarb'));
+      assert.ok(json.lines.every(l=>new Set(l.takes[0].cues.map(c=>c.value)).size>=4));
+    }
     await page.locator('#project-file').setInputFiles(savedPath);
     await page.waitForFunction(()=>document.querySelector('#status').textContent==='Project opened');
     await page.screenshot({path:path.join(output,'Lightek-Studio-Desktop.jpg'),type:'jpeg',quality:91});

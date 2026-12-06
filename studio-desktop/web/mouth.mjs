@@ -66,6 +66,9 @@ export function speakingPortrait(image, actor, pose) {
   const [opening,width,teeth]=pose;
   if(opening<.012 && Math.abs(1-width)<.012)return image;
   const landmarks=portraitLandmarks(image,actor);
+  // Nevaeh's portrait has a visible inner upper-lip edge. Extend its own
+  // texture over the opening to keep that volume in the seated dialogue shot.
+  const fullUpperLip=actor.art==='assets/nia.webp';
   const left=landmarks[0], right=landmarks[landmarks.length-1];
   const cx=(left[0]+right[0])*.5, spread=(right[0]-left[0])*.5;
   const cy=creaseAt(landmarks,cx);
@@ -93,6 +96,7 @@ export function speakingPortrait(image, actor, pose) {
     const lip=creaseAt(landmarks,srcX);
     const envelope=Math.pow(Math.max(0,1-u*u),.87);
     const gap=opening*spread*.43*envelope;
+    const innerLip=fullUpperLip?Math.min(gap*.33,spread*.064)*envelope:0;
     const seam=clamp(lip,top+1,bottom-1);
     // Let the jaw carry the opening, with a small lift at the upper lip.
     const upper=clamp(seam-gap*.045,top+1,bottom-1);
@@ -112,9 +116,10 @@ export function speakingPortrait(image, actor, pose) {
       const slot=side<.245?side/.245:(side-.245)/.19;
       const edge=Math.abs(slot-Math.round(slot));
       const corner=smooth(clamp(edge/.13,0,1));
-      const tooth=Math.min(gap*.36,spread*.127)*teeth*profile*(.82+.18*corner);
+      const visibleGap=Math.max(0,gap-innerLip);
+      const tooth=Math.min(visibleGap*.36,spread*.127)*teeth*profile*(.82+.18*corner);
       if(tooth>.18) {
-        const toothTop=upper+Math.min(gap*.13,2);
+        const toothTop=upper+innerLip+Math.min(visibleGap*.14,2);
         const enamel=c.createLinearGradient(0,toothTop,0,toothTop+tooth);
         enamel.addColorStop(0,'#8e6556');
         enamel.addColorStop(.56,corner<.25?'#b08a74':'#c0a08a');
@@ -131,6 +136,12 @@ export function speakingPortrait(image, actor, pose) {
       c.drawImage(image,srcX,sourceUpper-lipBand,1,lipBand,x,upper-lipBand,1,lipBand+.15);
     } else {
       c.drawImage(image,srcX,top,1,sourceUpper-top,x,top,1,upper-top+.15);
+    }
+    if(innerLip>.15) {
+      const textureHeight=Math.min(spread*.055,sourceUpper-top);
+      const textureTop=Math.max(top,sourceUpper-textureHeight-spread*.017);
+      // Overlap the cavity edge to avoid a second dark line at the join.
+      c.drawImage(image,srcX,textureTop,1,textureHeight,x,upper-.45,1,innerLip+.45);
     }
     c.drawImage(image,srcX,sourceLower,1,bottom-sourceLower,x,lower-.15,1,bottom-lower+.15);
   }

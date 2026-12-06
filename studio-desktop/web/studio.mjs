@@ -10,6 +10,7 @@ async function startStudio() {
   let project=sample(), frame=0, tab='Camera', actorId='nevaeh', lineId='opening', shotId='master';
   let playing=false, exporting=false, canceled=false, rig=false, dirty=false;
   let player, playbackAttempt=0, bassOctave=2, beatPlaying=false;
+  let exportHeight=540;
   const pendingSaves=new Map();
   const references=new Map();
   window.lightekSaveResult=(request,result)=>{
@@ -425,7 +426,9 @@ async function startStudio() {
     if(!caps.ffmpeg)throw new Error('Install FFmpeg before exporting MP4.');
     readProject(project);
     const snapshot=JSON.parse(JSON.stringify(project));
-    const renderCanvas=document.createElement('canvas');renderCanvas.width=960;renderCanvas.height=540;
+    const renderCanvas=document.createElement('canvas');
+    renderCanvas.width=exportHeight*16/9;
+    renderCanvas.height=exportHeight;
     exporting=true;canceled=false;$('export').disabled=true;$('cancel').hidden=false;
     let job;
     try {
@@ -433,15 +436,19 @@ async function startStudio() {
       const mix=await makeMix(snapshot);
       ({job}=await api('render').then(r=>r.json()));
       const count=Math.round(snapshot.duration*fps);
-      let frames=[];
+      let frames=[], bytes=0;
+      async function sendFrames(processed) {
+        await api(`render/${job}/frames`,new Blob(frames,{type:'application/octet-stream'}));
+        frames=[];bytes=0;
+        status(`Rendering locally · ${Math.floor(processed/count*100)}%`);
+      }
       for(let i=0;i<count;i++) {
         if(canceled)throw new Error('Export canceled.');
         stage(renderCanvas,snapshot,i/fps);
-        frames.push(await jpg(renderCanvas));
-        if(frames.length===16||i===count-1) {
-          await api(`render/${job}/frames`,new Blob(frames,{type:'application/octet-stream'}));frames=[];
-          status(`Rendering locally · ${Math.floor((i+1)/count*100)}%`);
-        }
+        const image=await jpg(renderCanvas);
+        if(frames.length&&bytes+image.size>8_000_000)await sendFrames(i);
+        frames.push(image);bytes+=image.size;
+        if(frames.length===16||i===count-1)await sendFrames(i+1);
       }
       if(canceled)throw new Error('Export canceled.');
       $('cancel').hidden=true;status('Encoding picture and audio…');
@@ -456,10 +463,23 @@ async function startStudio() {
   async function openProject(file) {
     if(exporting)throw new Error('Wait for the current export to finish.');
     if(file.size>96_000_000)throw new Error('This build opens project files up to 96 MB.');
-    const next=readProject(JSON.parse(await file.text()));
+    await showProject(readProject(JSON.parse(await file.text())));
+    status('Project opened');
+  }
+
+  async function showProject(next) {
     stop();await loadArt(next);drag=null;project=next;frame=0;bassOctave=2;references.clear();
     actorId=project.actors[0].id;shotId=project.shots[0].id;lineId=project.lines[0]?.id;
-    tab='Camera';dirty=false;redraw();status('Project opened');
+    tab='Camera';dirty=false;redraw();
+  }
+
+  async function newDialogueScene() {
+    if(dirty&&!confirm('Create a new project and discard unsaved changes?'))return;
+    const template=sample();
+    const firstShot={...template.shots[0],name:'Master shot'};
+    await showProject({...template,title:'Untitled',show:'Lightek Studio',scene:'Dialogue scene',
+      shots:[firstShot],lines:[],music:false});
+    mark();status('New dialogue scene');
   }
 
   document.addEventListener('click',event=>{
@@ -595,11 +615,17 @@ async function startStudio() {
   window.addEventListener('pointerup',finishTimelineEdit);
   window.addEventListener('pointercancel',finishTimelineEdit);
   lanes.addEventListener('lostpointercapture',finishTimelineEdit);
-  $('guides').addEventListener('click',()=>{
-    const show=$('framing-guides').hidden;
+  function showGuides(show) {
     $('framing-guides').hidden=!show;
     $('guides').setAttribute('aria-pressed',String(show));
-  });
+  }
+  $('guides').addEventListener('click',()=>showGuides($('framing-guides').hidden));
+
+  function applyPreferences(preferences) {
+    if(typeof preferences?.showGuides==='boolean')showGuides(preferences.showGuides);
+    if(typeof preferences?.snapTimeline==='boolean')$('snap').setAttribute('aria-pressed',String(preferences.snapTimeline));
+    if([540,720,1080].includes(preferences?.exportHeight))exportHeight=preferences.exportHeight;
+  }
   const transportKeys={ArrowLeft:'back',ArrowRight:'forward',ArrowUp:'previous-cut',ArrowDown:'next-cut'};
   document.addEventListener('keydown',e=>{
     if(e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||
@@ -641,6 +667,34 @@ async function startStudio() {
   window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
   await loadArt(project);
   redraw();status('Local workspace ready');
+  applyPreferences(window.lightekPreferences);
+  window.lightekSetPreferences=applyPreferences;
+
+  const showTab=name=>()=>switchTab(name);
+  function voiceAction(key) {
+    return ()=>{
+      switchTab('Voice');
+      if(!selectedLine())throw new Error('Add a dialogue clip first.');
+      if(key==='align'&&(!caps.rhubarb||!activeTake(selectedLine()))) {
+        throw new Error('Choose a WAV take and install Rhubarb to align dialogue.');
+      }
+      return action(key);
+    };
+  }
+  const nativeCommands=new Map([
+    ['new',newDialogueScene],['open',()=>$('open').click()],['save',()=>$('save').click()],
+    ['import',()=>$('import').click()],['rig',showTab('Rig')],['set',showTab('Set')],
+    ['camera',showTab('Camera')],['voice',showTab('Voice')],['music',showTab('Music')],
+    ['guides',()=>$('guides').click()],['add-line',()=>{switchTab('Voice');return action('add-line');}],
+    ['generate',voiceAction('voice')],['align',voiceAction('align')],
+    ['loop',()=>{if(tab!=='Music')switchTab('Music');return playBeat();}],
+    ['score-wav',()=>action('bounce-score')],['mix-wav',()=>action('bounce')],
+    ['add-cut',()=>{switchTab('Camera');return action('add-cut');}],['export',exportCut]
+  ]);
+  window.lightekNativeCommand=async command=>{
+    if(exporting)return;
+    try{await nativeCommands.get(command)?.();}catch(error){report(error);}
+  };
 }
 startStudio().catch(error=>{
   document.getElementById('status').textContent='Studio could not start: '+error.message;

@@ -13,6 +13,8 @@ Keep the `studio-desktop` directory in the source checkout. Launch `Launch-Light
 
 On macOS with Apple Command Line Tools, run `macos/Build-Lightek-Studio.command` to build and open an ad-hoc signed `Lightek Studio.app`. This source build targets macOS 11 or later and the compiler host's architecture. The AppKit window hosts the same local editor. Apple hardware and signing or notarization for public distribution are separate acceptance steps.
 
+The Mac app menu includes **About Lightek Studio** and **Preferences** (⌘,). Preferences store the launch defaults for framing guides and timeline snapping, plus the MP4 export size, on this Mac. The Plan, Cast, Stage, Animate, and Finish menus follow the Blender workspace. Their **Blender tools** submenus list add-on commands that still require Blender.
+
 On Windows, run **Launch-Lightek-Studio.cmd** from the checkout with Python 3.9+ installed. It opens the same workspace and projects in your default browser. FFmpeg and optional Rhubarb should be on PATH. Windows stock voices use installed System.Speech voices through Windows PowerShell. The Windows launcher needs a VM runtime check.
 
 See [Blender 3.4.9 migration coverage](BLENDER-MIGRATION.md) for the remaining native workflows.

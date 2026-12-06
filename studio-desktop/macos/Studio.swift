@@ -3,27 +3,183 @@ import WebKit
 
 final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
     private var window: NSWindow!
+    private weak var webView: WKWebView?
     private var process: Process?
     private var origin: URL?
 
     func applicationWillFinishLaunching(_ notification: Notification) {
-        let mainMenu = NSMenu()
-        let applicationItem = NSMenuItem()
-        let applicationMenu = NSMenu(title: "Lightek Studio")
-        let quit = NSMenuItem(title: "Quit Lightek Studio",
-                              action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        quit.target = NSApp
-        quit.keyEquivalentModifierMask = [.command]
-        applicationMenu.addItem(quit)
-        applicationItem.submenu = applicationMenu
-        mainMenu.addItem(applicationItem)
-        NSApp.mainMenu = mainMenu
+        let main = NSMenu()
+        func menu(_ title: String) -> NSMenu {
+            let item = NSMenuItem()
+            let submenu = NSMenu(title: title)
+            item.submenu = submenu
+            main.addItem(item)
+            return submenu
+        }
+
+        let application = menu("Lightek Studio")
+        application.addItem(withTitle: "About Lightek Studio",
+                            action: #selector(showAbout(_:)), keyEquivalent: "").target = self
+        application.addItem(withTitle: "Preferences…",
+                            action: #selector(showPreferences(_:)), keyEquivalent: ",").target = self
+        application.addItem(.separator())
+        application.addItem(withTitle: "Quit Lightek Studio",
+                            action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q").target = NSApp
+
+        let file = menu("File")
+        addCommand("New Dialogue Scene", "new", to: file, key: "n")
+        addCommand("Open Project…", "open", to: file, key: "o")
+        addCommand("Save Project…", "save", to: file, key: "s")
+        file.addItem(.separator())
+        addCommand("Import Blender Scene…", "import", to: file)
+
+        let edit = menu("Edit")
+        for (label, action, key) in [("Cut", "cut:", "x"), ("Copy", "copy:", "c"),
+                                     ("Paste", "paste:", "v"), ("Select All", "selectAll:", "a")] {
+            edit.addItem(withTitle: label, action: NSSelectorFromString(action), keyEquivalent: key)
+        }
+
+        let plan = menu("Plan")
+        addCommand("New Dialogue Scene", "new", to: plan)
+        addCommand("Open Project…", "open", to: plan)
+        addBlenderTools(["New Fountain Screenplay", "Open Script at Selected Scene", "Refresh Scene Outline",
+                         "Block Selected Scene", "Open Production Notes"], to: plan)
+
+        let cast = menu("Cast")
+        addCommand("Character Rig", "rig", to: cast)
+        addBlenderTools(["Create Rigged Character", "Build Illustrated Character", "Build 2D / 2.5D Character",
+                         "Open Artwork Canvas", "Mark Portrait", "Build Portrait Rig",
+                         "Apply Character Shader Style"], to: cast)
+
+        let stage = menu("Stage")
+        addCommand("Set and Props", "set", to: stage)
+        addCommand("Camera and Lens", "camera", to: stage)
+        addCommand("Toggle Framing Guides", "guides", to: stage)
+        addBlenderTools(["New Production Set", "Build Date Night House", "Create Room Shot",
+                         "Build Dream Home Example", "Build Reference Asset", "Update Shared Asset",
+                         "Build Set or Prop", "Build Sign from Recipe", "Apply Sign Recipe",
+                         "Make Asset from Selection", "Create Set Assembly", "Place Asset in Set",
+                         "Open Set Assembly", "Stage Set in Scene", "Save Set Collection", "Build Set Scene",
+                         "Place Anchor at Mark", "Apply Actor Facing", "Create Shot Camera", "Apply Lens to Shot",
+                         "Build Actor-Follow Lighting", "Add Practical or Gobo"], to: stage)
+
+        let animate = menu("Animate")
+        addCommand("Voice Studio", "voice", to: animate)
+        addCommand("Add Dialogue Clip at Playhead", "add-line", to: animate)
+        addCommand("Generate Dialogue WAV", "generate", to: animate)
+        addCommand("Align Selected Take", "align", to: animate)
+        addBlenderTools(["Key Selected Bones", "Key Move to Mark", "Track Gaze Bone", "Apply Template",
+                         "Add Dialogue Audio at Playhead", "Import Cutout Lip Sync JSON"], to: animate)
+
+        let music = menu("Music")
+        addCommand("Music Workspace", "music", to: music, key: "m", modifiers: [.command, .shift])
+        addCommand("Loop Beat", "loop", to: music)
+        addCommand("Bounce Score WAV…", "score-wav", to: music)
+        addCommand("Bounce Full Mix WAV…", "mix-wav", to: music)
+
+        let finish = menu("Finish")
+        addCommand("Cut to Camera at Playhead", "add-cut", to: finish)
+        addCommand("Render Preview MP4…", "export", to: finish, key: "e")
+        addBlenderTools(["Apply Range and FPS", "Add Shot to Edit at Playhead", "Add Lower Third at Playhead",
+                         "Queue Current Shot", "Render EXR and Cryptomatte Queue"], to: finish)
+
+        let windowMenu = menu("Window")
+        windowMenu.addItem(withTitle: "Minimize", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+        windowMenu.addItem(withTitle: "Zoom", action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")
+        NSApp.windowsMenu = windowMenu
+        NSApp.mainMenu = main
+    }
+
+    private func addCommand(_ title: String, _ command: String, to menu: NSMenu, key: String = "",
+                            modifiers: NSEvent.ModifierFlags = [.command]) {
+        let item = menu.addItem(withTitle: title, action: #selector(runStudioCommand(_:)), keyEquivalent: key)
+        item.target = self
+        item.representedObject = command
+        item.keyEquivalentModifierMask = modifiers
+    }
+
+    private func addBlenderTools(_ titles: [String], to menu: NSMenu) {
+        menu.addItem(.separator())
+        let item = NSMenuItem(title: "Blender tools", action: nil, keyEquivalent: "")
+        let submenu = NSMenu(title: "Blender tools")
+        submenu.autoenablesItems = false
+        for title in titles {
+            let tool = submenu.addItem(withTitle: title, action: nil, keyEquivalent: "")
+            tool.isEnabled = false
+        }
+        item.submenu = submenu
+        menu.addItem(item)
+    }
+
+    @objc private func runStudioCommand(_ item: NSMenuItem) {
+        guard let command = item.representedObject as? String, let script = javaScriptJSON([command]) else { return }
+        webView?.evaluateJavaScript("window.lightekNativeCommand?.(...\(script))")
+    }
+
+    @objc private func showAbout(_ sender: Any?) {
+        NSApp.orderFrontStandardAboutPanel(options: [
+            .applicationName: "Lightek Studio",
+            .credits: NSAttributedString(string: "Developed by Lightek Media & Communications Group.\nLocal production, editorial and music workspace.")
+        ])
+    }
+
+    private let defaults = UserDefaults.standard
+    private let exportHeights = [540, 720, 1080]
+
+    private var preferences: [String: Any] {
+        let height = defaults.integer(forKey: "exportHeight")
+        return [
+            "showGuides": defaults.bool(forKey: "showGuides"),
+            "snapTimeline": defaults.object(forKey: "snapTimeline") == nil || defaults.bool(forKey: "snapTimeline"),
+            "exportHeight": exportHeights.contains(height) ? height : 540
+        ]
+    }
+
+    private func javaScriptJSON(_ value: Any) -> String? {
+        guard let data = try? JSONSerialization.data(withJSONObject: value) else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    @objc private func showPreferences(_ sender: Any?) {
+        let settings = preferences
+        let guides = NSButton(checkboxWithTitle: "Show framing guides on launch", target: nil, action: nil)
+        guides.state = settings["showGuides"] as? Bool == true ? .on : .off
+        guides.frame = NSRect(x: 0, y: 71, width: 300, height: 22)
+        let snap = NSButton(checkboxWithTitle: "Turn on timeline snapping on launch", target: nil, action: nil)
+        snap.state = settings["snapTimeline"] as? Bool == true ? .on : .off
+        snap.frame = NSRect(x: 0, y: 42, width: 300, height: 22)
+        let label = NSTextField(labelWithString: "MP4 export size")
+        label.frame = NSRect(x: 0, y: 8, width: 125, height: 20)
+        let size = NSPopUpButton(frame: NSRect(x: 129, y: 2, width: 166, height: 29), pullsDown: false)
+        size.addItems(withTitles: ["960 × 540", "1280 × 720", "1920 × 1080"])
+        size.selectItem(at: exportHeights.firstIndex(of: settings["exportHeight"] as? Int ?? 540) ?? 0)
+        let accessory = NSView(frame: NSRect(x: 0, y: 0, width: 300, height: 98))
+        for control in [guides, snap, label, size] as [NSView] { accessory.addSubview(control) }
+
+        let alert = NSAlert()
+        alert.messageText = "Lightek Studio Preferences"
+        alert.informativeText = "These settings apply to this Mac."
+        alert.accessoryView = accessory
+        alert.addButton(withTitle: "Apply")
+        alert.addButton(withTitle: "Cancel")
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        defaults.set(guides.state == .on, forKey: "showGuides")
+        defaults.set(snap.state == .on, forKey: "snapTimeline")
+        defaults.set(exportHeights[size.indexOfSelectedItem], forKey: "exportHeight")
+        if let script = javaScriptJSON(preferences) {
+            webView?.evaluateJavaScript("window.lightekPreferences = \(script); window.lightekSetPreferences?.(window.lightekPreferences)")
+        }
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let configuration = WKWebViewConfiguration()
         configuration.userContentController.add(self, name: "saveFile")
+        if let script = javaScriptJSON(preferences) {
+            configuration.userContentController.addUserScript(WKUserScript(
+                source: "window.lightekPreferences = \(script)", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
         let webView = WKWebView(frame: .zero, configuration: configuration)
+        self.webView = webView
         webView.navigationDelegate = self
         webView.uiDelegate = self
         window = NSWindow(

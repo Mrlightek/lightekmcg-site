@@ -172,6 +172,11 @@ const {chromium} = require('playwright');
     assert.equal(await page.getByLabel('Depth offset').inputValue(),'0.15');
     assert.equal(await page.getByLabel('Ground surface').inputValue(),'road');
     assert.equal(await page.getByLabel('Road width (%)').inputValue(),'52');
+    await page.evaluate(()=>window.lightekNativeCommand('camera'));
+    assert.equal(await page.getByLabel('Camera move').inputValue(),'push');
+    await page.evaluate(()=>window.lightekSetPreferences({showGuides:true,snapTimeline:false,exportHeight:720}));
+    assert.equal(await page.locator('#framing-guides').isVisible(),true);
+    assert.equal(await page.getByRole('button',{name:'Snap',exact:true}).getAttribute('aria-pressed'),'false');
     const [movie]=await Promise.all([page.waitForEvent('download',{timeout:180000}),page.getByRole('button',{name:'Export MP4'}).click()]);
     await movie.saveAs(path.join(output,'Lightek-Studio-Signed-Proof.mp4'));
     if(process.env.LTK_BLEND_FIXTURE){
@@ -185,6 +190,11 @@ const {chromium} = require('playwright');
       assert.equal(migrated.shots[0].focal,24);
       console.log('Legacy .blend imported with',migrated.blend.objects.length,'objects.');
     }
+    await page.evaluate(()=>window.lightekNativeCommand('new'));
+    assert.equal(await page.locator('#title').textContent(),'Untitled');
+    assert.equal(await page.locator('.clip.voice').count(),0);
+    await page.evaluate(()=>window.lightekNativeCommand('add-line'));
+    assert.equal(await page.locator('.clip.voice').count(),1);
     assert.deepEqual(errors,[]);
     console.log('Edited rig, chair, and lens. Generated four takes. Played, saved, reopened, and exported the 20-second cut.');
   } finally {

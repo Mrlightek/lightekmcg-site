@@ -6,6 +6,20 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
     private var process: Process?
     private var origin: URL?
 
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        let mainMenu = NSMenu()
+        let applicationItem = NSMenuItem()
+        let applicationMenu = NSMenu(title: "Lightek Studio")
+        let quit = NSMenuItem(title: "Quit Lightek Studio",
+                              action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        quit.target = NSApp
+        quit.keyEquivalentModifierMask = [.command]
+        applicationMenu.addItem(quit)
+        applicationItem.submenu = applicationMenu
+        mainMenu.addItem(applicationItem)
+        NSApp.mainMenu = mainMenu
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         let configuration = WKWebViewConfiguration()
         configuration.userContentController.add(self, name: "saveFile")

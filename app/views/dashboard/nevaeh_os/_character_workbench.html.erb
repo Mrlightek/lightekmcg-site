@@ -89,6 +89,21 @@
       </select>
       <p id="character-artwork-look-note">Keep the face, hair, colors, and background in the image. Transparent PNGs keep their cutout edges.</p>
       <div id="character-portrait-marks" hidden>
+        <label for="character-face-body">Mount face on Cast body</label>
+        <select id="character-face-body"><option value="">Face rig only</option></select>
+        <p>For a body mount, use a front-facing transparent head cutout and a Cast body with separate head meshes.</p>
+        <label for="character-portrait-render-style">Face shading</label>
+        <select id="character-portrait-render-style">
+          <option value="source">Original artwork</option>
+          <option value="toon">Eevee cel shading</option>
+        </select>
+        <div id="character-portrait-toon-controls" hidden>
+          <label for="character-portrait-toon-strength">Shading strength (%)</label>
+          <input id="character-portrait-toon-strength" type="number" min="0" max="100" value="45" required>
+          <label for="character-portrait-ink-width">Outline width (pixels)</label>
+          <input id="character-portrait-ink-width" type="number" min="0" max="8" value="0" required>
+          <p>Outlines follow the transparent face cutout. Set width to zero for artwork with a background.</p>
+        </div>
         <p id="character-portrait-mark-prompt" role="status"></p>
         <div id="character-portrait-mark-image"></div>
         <button type="button" class="btn" id="character-portrait-clear-marks">Clear marks</button>

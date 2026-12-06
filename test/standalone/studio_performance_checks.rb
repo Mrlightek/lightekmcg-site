@@ -347,6 +347,26 @@ class StudioPerformanceTest < StudioAuthoringTest
     end
   end
 
+  def test_portrait_mount_pins_the_existing_body_and_validates_shading
+    require File.join(ROOT, "app/services/nevaeh_os/local_blender_preview")
+    @alice.update!(role: "super_admin")
+    image = StudioAsset.new(owner: @alice, site: @site, name: "Mounted face", kind: "image",
+      status: "ready", request_key: SecureRandom.uuid)
+    image.file.attach(io: StringIO.new("test"), filename: "face.png", content_type: "image/png", identify: false)
+    image.save!
+    body = ready_actor
+    args = {name: "Mounted portrait", role: "character", mode: "2_5d", look: "portrait", rig: true,
+      image_ids: [image.id], mouth_marks: [[0.41, 0.61], [0.6, 0.61], [0.5, 0.598], [0.5, 0.624]],
+      face_body_id: body.id, portrait_toon: {strength: 40, ink_width: 3}, request_key: SecureRandom.uuid}
+    assert_raises(ArgumentError) { action("artwork_create", **args.merge(portrait_toon: {strength: 40, ink_width: 9})) }
+    receipt = action("artwork_create", **args)
+    assert_equal receipt, action("artwork_create", **args)
+    mounted = StudioAsset.find(receipt.fetch(:asset_id))
+    assert_equal [image.file.blob.id, body.native.blob.id].sort, mounted.pipeline_sidecars.blobs.ids.sort
+    assert_equal({"object" => "Rig", "bone" => "Head"}, mounted.metadata.dig("grease_pencil_build", "face_body", "head"))
+    assert_equal({"strength" => 40, "ink_width" => 3}, mounted.metadata.dig("grease_pencil_build", "portrait_toon"))
+  end
+
   def test_photo_artwork_preserves_the_whole_photo_and_alpha_without_template_geometry
     skip "Set LIGHTEK_TEST_BLENDER=1" unless ENV["LIGHTEK_TEST_BLENDER"] == "1"
 

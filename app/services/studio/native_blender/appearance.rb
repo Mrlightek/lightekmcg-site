@@ -5,6 +5,7 @@ module Studio
     class Appearance
       LOOK={"exposure"=>[-5,5,0],"gamma"=>[0.1,3,1],"saturation"=>[0,2,1],"contrast"=>[-100,100,0],"blur"=>[0,20,0],"glow"=>[0,1,0],"glow_threshold"=>[0,10,1]}.freeze
       SURFACE={"metallic"=>[0,1,0],"roughness"=>[0,1,0.5],"transmission"=>[0,1,0],"ior"=>[1,3,1.5],"opacity"=>[0,1,1],"emission_strength"=>[0,20,0]}.freeze
+      COMIC_STRENGTH=[0,1].freeze
       def self.scene(access,id)
         scene=access.scene!(id)
         raise ActiveRecord::RecordNotFound unless scene.studio_project.site_id.to_i==access.site_id.to_i
@@ -17,11 +18,13 @@ module Studio
         n
       end
       def self.surface(raw)
-        raise ArgumentError,"Unsupported material input" unless (raw.keys-%w[color emission_color]-SURFACE.keys).empty?
+        raise ArgumentError,"Unsupported material input" unless (raw.keys-%w[color emission_color comic_strength]-SURFACE.keys).empty?
         raw.to_h.each_with_object({}) do |(key,value),result|
           if %w[color emission_color].include?(key)
             raise ArgumentError,"Use an RGBA color" unless value.is_a?(Array) && value.length==4
             result[key]=value.map{|part|number(part,[0,1])}
+          elsif key=="comic_strength"
+            result[key]=number(value,COMIC_STRENGTH)
           else
             result[key]=number(value,SURFACE.fetch(key))
           end
@@ -52,7 +55,12 @@ module Studio
               base=SURFACE.transform_values{|range|range.last}.merge("color"=>[0.55,0.58,0.65,1],"emission_color"=>[1,1,1,1]).merge(material.slice("color","emission_color",*SURFACE.keys))
               base.merge!(d["material_override"] || {}) if target.empty? && slot==Array(d["materials"]).first&.fetch("slot",0)
               override=Array(d["surface_overrides"]).find{|item|item["target"]==target && item["slot"]==slot}
-              {object_id:object.id,target:target,slot:slot,name:[object.name,target.presence,material["name"]].compact.join(" / "),values:base.merge(override&.fetch("values",{}) || {}),overridden:!!override,linked_fields:Array(material["linked_fields"]),fields:target.empty? && %w[cube sphere cylinder plane].include?(object.object_type) ? ["color","emission_color",*SURFACE.keys] : (material.keys & ["color","emission_color",*SURFACE.keys])}
+              fields = target.empty? && %w[cube sphere cylinder plane].include?(object.object_type) ? ["color","emission_color",*SURFACE.keys] : (material.keys & ["color","emission_color",*SURFACE.keys])
+              unless d["character_profile"] || d["category"] == "character"
+                fields << "comic_strength"
+                base["comic_strength"] = 0
+              end
+              {object_id:object.id,target:target,slot:slot,name:[object.name,target.presence,material["name"]].compact.join(" / "),values:base.merge(override&.fetch("values",{}) || {}),overridden:!!override,linked_fields:Array(material["linked_fields"]),fields:fields}
             end
           end
         end
@@ -83,7 +91,11 @@ module Studio
             old=overrides.find{|item|item["target"]==target[:target] && item["slot"]==target[:slot]}
             overrides.delete(old)
             unless reset
-              values=(old&.fetch("values",{}) || {}).merge(surface(payload.fetch("values").to_h))
+              submitted = surface(payload.fetch("values").to_h)
+              if submitted.key?("comic_strength") && !target[:fields].include?("comic_strength")
+                raise ArgumentError, "Use face shading in Character Design for Cast characters"
+              end
+              values=(old&.fetch("values",{}) || {}).merge(submitted)
               overrides<<{"target"=>target[:target],"slot"=>target[:slot],"values"=>values} unless values.empty?
             end
             raise ArgumentError,"Use at most 128 material overrides per character" if overrides.length>128

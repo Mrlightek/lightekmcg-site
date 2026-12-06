@@ -8,6 +8,8 @@
   const status = $('character-workbench-status');
   const artworkForm = $('character-artwork');
   const look = $('character-artwork-look');
+  const faceBody = $('character-face-body');
+  const portraitStyle = $('character-portrait-render-style');
   const previewPanel = $('character-preview-panel');
   const previewRoot = $('character-rig-preview');
   const illustrationForm = $('character-illustration-form');
@@ -191,6 +193,14 @@
       followIllustration = null;
     }
     portrait.value = choices.some(asset => String(asset.id) === selected) ? selected : '';
+    const selectedBody = faceBody.value;
+    faceBody.replaceChildren(new Option('Face rig only', ''));
+    for (const asset of assets) {
+      if (asset.status === 'ready' && asset.native_url && asset.metadata?.face_mount_body) {
+        faceBody.add(new Option(asset.name + ' · #' + asset.id, asset.id));
+      }
+    }
+    if ([...faceBody.options].some(option => option.value === selectedBody)) faceBody.value = selectedBody;
     for (const layer of artworkLayers) {
       const current = layer.value;
       layer.replaceChildren(new Option('Choose a saved image', ''));
@@ -212,6 +222,7 @@
         (metadata.portrait_illustration ? 'Source image #' : 'Revision of image #') + metadata.reference_asset_id, 'small'));
       if (metadata.illustration_revision_of_id) row.append(text('Revision of illustration #' + metadata.illustration_revision_of_id, 'small'));
       if (metadata.revision_of_asset_id) row.append(text('Revision of Cast #' + metadata.revision_of_asset_id, 'small'));
+      if (metadata.face_body_asset_id) row.append(text('Mounted on Cast #' + metadata.face_body_asset_id, 'small'));
       if (asset.error) row.append(text(metadata.portrait_illustration ? illustrationError(asset) : asset.error));
       if (asset.kind === 'image' && (asset.proxy_url || asset.url) && asset.status === 'ready') {
         const preview = document.createElement('img');
@@ -536,6 +547,10 @@
     $('character-artwork-options').hidden = performance;
     $('character-artwork-layer-options').hidden = performance;
     $('character-portrait-marks').hidden = !performance;
+    const toon = performance && portraitStyle.value === 'toon';
+    $('character-portrait-toon-controls').hidden = !toon;
+    $('character-portrait-toon-strength').disabled = !toon;
+    $('character-portrait-ink-width').disabled = !toon;
     $('character-artwork-submit').textContent = performance ? 'Build portrait performance rig'
       : photo ? 'Build photo artwork' : 'Build Grease Pencil artwork';
     $('character-artwork-look-note').textContent = performance
@@ -552,6 +567,7 @@
   };
   $('character-preview-close').onclick = closeRigPreview;
   look.onchange = describeArtworkLook;
+  portraitStyle.onchange = describeArtworkLook;
   artworkForm.onsubmit = event => {
     event.preventDefault();
     run(async () => {
@@ -565,6 +581,11 @@
         look: look.value,
         rig: performance || $('character-artwork-rig').checked,
         ...(performance ? {mouth_marks: marks, dialogue: $('character-portrait-dialogue').value.trim(),
+          ...(faceBody.value ? {face_body_id: Number(faceBody.value)} : {}),
+          ...(portraitStyle.value === 'toon' ? {portrait_toon: {
+            strength: $('character-portrait-toon-strength').valueAsNumber,
+            ink_width: $('character-portrait-ink-width').valueAsNumber
+          }} : {}),
           ...(approvedIllustration === portrait.value ? {approved_illustration_id: Number(approvedIllustration)} : {})} : {}),
         image_ids: layers,
         request_key: requestKey()

@@ -561,6 +561,7 @@ module Studio
             metadata["photo_artwork"] = build["look"] == "photo"
             metadata["portrait_performance"] = build["look"] == "portrait"
             metadata["portrait_preview"] = metadata["portrait_performance"] && asset.proxy.attached?
+            metadata["face_body_asset_id"] = build.dig("face_body", "asset_id") if metadata["portrait_performance"]
             metadata["grease_pencil"] = !metadata["photo_artwork"] && !metadata["portrait_performance"]
             metadata["photo_source_id"] = build.dig("layers", 0, "source_id") if metadata["photo_artwork"] || metadata["portrait_performance"]
           end
@@ -574,6 +575,7 @@ module Studio
             end
           end
           metadata.merge("registered_cast" => asset.metadata["character_profile"].present?,
+            "face_mount_body" => asset.metadata.dig("character_profile", "bones", "head").present? && !asset.bundle.attached?,
             "can_revise" => asset.owner_id == @access.user.id && asset.status == "ready" &&
               asset.metadata["performer_build"].present? && asset.metadata["character_profile"].present? && asset.character_photo.attached?)
         elsif %w[performance visual].include?(@payload["surface"])

@@ -29,7 +29,9 @@ const html = '<meta name="csrf-token" content="test"><button id="open-character-
     const calls = [];
     const assets = [{id: 11, name: 'Earlier illustration', kind: 'image', status: 'failed',
       error: 'Open Artwork Engine and click Setup Artwork Engine first. /private/path',
-      metadata: {portrait_illustration: true, reference_asset_id: 10}}];
+      metadata: {portrait_illustration: true, reference_asset_id: 10}},
+    {id: 20, name: 'Existing body', kind: 'blend', status: 'ready', native_url: 'present',
+      metadata: {face_mount_body: true}}];
     page.on('pageerror', error => errors.push(error.message));
 
     await page.route('https://studio.test/**', async route => {
@@ -104,12 +106,14 @@ const html = '<meta name="csrf-token" content="test"><button id="open-character-
             if (payload.look === 'portrait') {
               assert.deepEqual(payload.image_ids, [14]);
               assert.equal(payload.approved_illustration_id, 14);
+              assert.equal(payload.face_body_id, 20);
+              assert.deepEqual(payload.portrait_toon, {strength: 45, ink_width: 3});
               assert.equal(payload.dialogue, 'Give me a minute. I have an idea.');
               assert.equal(payload.mouth_marks.length, 4);
               assert.ok(payload.mouth_marks[0][0] < payload.mouth_marks[1][0]);
               assert.ok(payload.mouth_marks[2][1] < payload.mouth_marks[3][1]);
               assets.push({id: 32, name: payload.name, kind: 'blend', status: 'ready', native_url: 'present',
-                proxy_url: "present", metadata: {portrait_performance: true, portrait_preview: true}});
+                proxy_url: "present", metadata: {portrait_performance: true, portrait_preview: true, face_body_asset_id: 20}});
               result = {asset_id: 32};
               break;
             }
@@ -189,6 +193,9 @@ const html = '<meta name="csrf-token" content="test"><button id="open-character-
     await illustration.getByRole('button', {name: 'Approve illustration for rig'}).click();
     const buildPerformance = page.getByRole('button', {name: 'Build portrait performance rig'});
     assert.equal(await buildPerformance.isDisabled(), true);
+    await page.getByLabel('Mount face on Cast body').selectOption('20');
+    await page.getByLabel('Face shading').selectOption('toon');
+    await page.getByLabel('Outline width (pixels)').fill('3');
     const markImage = page.getByRole('img', {name: /place lip marks/});
     for (const [x, y] of [[65, 107], [95, 107], [80, 104], [80, 111]]) {
       await markImage.click({position: {x, y}});
@@ -196,6 +203,7 @@ const html = '<meta name="csrf-token" content="test"><button id="open-character-
     await buildPerformance.click();
     const performance = page.getByRole('link', {name: 'Download portrait performance rig'});
     await performance.waitFor();
+    await page.getByText('Mounted on Cast #20').waitFor();
     assert.equal(await performance.getAttribute('href'), '/dashboard/studio-broadcasting/assets/32/native?site_id=4');
     assert.equal(await page.locator('video[aria-label$="rendered portrait preview"]').getAttribute('src'), '/dashboard/studio-broadcasting/assets/32/proxy?site_id=4');
     await page.locator('#character-portrait').selectOption('13');

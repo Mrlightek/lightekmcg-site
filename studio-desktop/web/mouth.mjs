@@ -1,9 +1,9 @@
 import {activeTake,clamp} from './project.mjs';
 
-// Source landmarks are the corners and the center of the closed lip seam, in pixels.
+// The portrait's painted lip seam, traced from corner to corner in source pixels.
 const portraits = {
-  'assets/nia.webp': [[162,201],[196,206],[233,198]],
-  'assets/carter.webp': [[148,180],[184,183],[218,176]]
+  'assets/nia.webp': [[162,202],[178,206],[196,207],[212,205],[224,202],[233,198]],
+  'assets/carter.webp': [[148,181],[161,183],[175,184],[187,184],[199,184],[212,182.5],[222,180.5],[228,177.5]]
 };
 
 const shape = {
@@ -54,11 +54,21 @@ function portraitLandmarks(image, actor) {
   return [[x-half,y-1],[x,y],[x+half,y-1]];
 }
 
+function creaseAt(landmarks,x) {
+  if(x<=landmarks[0][0])return landmarks[0][1];
+  const index=landmarks.findIndex(point=>x<=point[0]);
+  if(index<0)return landmarks[landmarks.length-1][1];
+  const [ax,ay]=landmarks[index-1], [bx,by]=landmarks[index];
+  return ay+(by-ay)*(x-ax)/(bx-ax);
+}
+
 export function speakingPortrait(image, actor, pose) {
   const [opening,width,teeth]=pose;
   if(opening<.012 && Math.abs(1-width)<.012)return image;
-  const [left,center,right]=portraitLandmarks(image,actor);
-  const [cx,cy]=center, spread=(right[0]-left[0])*.5;
+  const landmarks=portraitLandmarks(image,actor);
+  const left=landmarks[0], right=landmarks[landmarks.length-1];
+  const cx=(left[0]+right[0])*.5, spread=(right[0]-left[0])*.5;
+  const cy=creaseAt(landmarks,cx);
   // The original portrait defines every pixel outside this blend region.
   if(!patch)patch = document.createElement('canvas');
   if(patch.width!==image.width)patch.width=image.width;
@@ -79,20 +89,34 @@ export function speakingPortrait(image, actor, pose) {
     const outX=(x+.5-cx)/spread;
     const taper=smooth(clamp(1-Math.abs(outX)/1.28,0,1));
     const srcX=clamp(cx+(x+.5-cx)/(1+(width-1)*taper),0,image.width-1);
-    const u=clamp((srcX-cx)/(srcX<cx?cx-left[0]:right[0]-cx),-1,1);
-    const lip=cy+.5*(right[1]-left[1])*u+(.5*(left[1]+right[1])-cy)*u*u;
+    const u=clamp((srcX-cx)/spread,-1,1);
+    const lip=creaseAt(landmarks,srcX);
     const envelope=Math.pow(Math.max(0,1-u*u),.87);
     const gap=opening*spread*.54*envelope;
     const seam=clamp(lip,top+1,bottom-1);
     const upper=clamp(seam-gap*.27,top+1,bottom-1);
     const lower=clamp(seam+gap*.73,upper,bottom-1);
-    c.drawImage(image,srcX,top,1,seam-top,x,top,1,upper-top);
-    c.drawImage(image,srcX,seam,1,bottom-seam,x,lower,1,bottom-lower);
+    // The closed-lip crease is already painted in the source. Exclude it from
+    // both stretched edges as the mouth opens so it cannot show through twice.
+    const clearance = spread*.112*envelope*smooth(clamp(gap/3,0,1));
+    const sourceUpper = Math.max(top+1,seam-clearance);
+    const sourceLower = Math.min(bottom-1,seam+clearance);
     if(gap>.22) {
-      c.fillStyle=cavity;c.fillRect(x,upper-.35,1,lower-upper+.65);
-      const tooth=gap*.28*teeth*Math.pow(envelope,1.5);
-      if(tooth>.12){c.fillStyle='#e6cbbb';c.fillRect(x,upper+gap*.105,1,tooth);}
+      c.fillStyle=cavity;
+      c.fillRect(x,upper-.75,1,lower-upper+1.5);
+      const toothProfile = Math.pow(Math.max(0,1-(u/.81)**2),.63);
+      const tooth = Math.min(gap*.20,2.8)*teeth*toothProfile;
+      if(tooth>.12) {
+        const toothTop = upper + Math.min(gap*.22,2.2);
+        const enamel = c.createLinearGradient(0,toothTop,0,toothTop+tooth);
+        enamel.addColorStop(0,'#a98171');
+        enamel.addColorStop(1,'#d7ba9f');
+        c.fillStyle=enamel;
+        c.fillRect(x,toothTop,1,tooth);
+      }
     }
+    c.drawImage(image,srcX,top,1,sourceUpper-top,x,top,1,upper-top+.15);
+    c.drawImage(image,srcX,sourceLower,1,bottom-sourceLower,x,lower-.15,1,bottom-lower+.15);
   }
   return patch;
 }

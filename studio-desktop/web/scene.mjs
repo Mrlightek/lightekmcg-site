@@ -1,5 +1,6 @@
 import {finishColors, lastAt, solveArm} from './project.mjs';
 import {speakingPortrait,speechPose} from './mouth.mjs';
+import {animateUpperFace,upperFacePose} from './upper-face.mjs';
 
 const images = new Map();
 export async function loadArt(project) {
@@ -155,7 +156,8 @@ function drawActor(c,a,p,time,showRig) {
   const rock=Math.sin(time*2+a.x*5)*2, bend=a.rig.headAngle*Math.PI/180;
   const lineY=h*.48;
   c.save(); c.translate(x,y+rock);
-  warpPortrait(c,speakingPortrait(img,a,speechPose(p,a,time)),w,h,bend);
+  const portrait=speakingPortrait(img,a,speechPose(p,a,time));
+  warpPortrait(c,animateUpperFace(portrait,a,upperFacePose(p,a,time)),w,h,bend);
   if(showRig) {
     const bodyWidth = a.rig.shoulderWidth/a.rig.height*h;
     const shoulders = [w*.5-bodyWidth*.5,w*.5+bodyWidth*.5];

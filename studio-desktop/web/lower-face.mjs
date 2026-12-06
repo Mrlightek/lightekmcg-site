@@ -24,7 +24,7 @@ export function lowerFaceOffset(x,y,pose) {
   return [Math.sign(x)*pull,jaw-cheekRise];
 }
 
-function resample(source,destination,width,height,x,y,index) {
+export function resample(source,destination,width,height,x,y,index) {
   const left=clamp(Math.floor(x),0,width-1), top=clamp(Math.floor(y),0,height-1);
   const right=Math.min(left+1,width-1), bottom=Math.min(top+1,height-1);
   const dx=clamp(x-left,0,1), dy=clamp(y-top,0,1);

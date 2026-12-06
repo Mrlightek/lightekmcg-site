@@ -85,18 +85,21 @@ export function speakingPortrait(image, actor, pose) {
   const bottom=Math.min(image.height,Math.ceil(cy+spread*.83));
   if(xmin>=xmax||bottom-top<4)return image;
   const cavity=c.createLinearGradient(0,cy-4,0,cy+spread*.43);
-  cavity.addColorStop(0,'#241416');
-  cavity.addColorStop(.62,'#31171c');
-  cavity.addColorStop(1,'#5c2b30');
+  cavity.addColorStop(0,fullUpperLip?'#542728':'#241416');
+  cavity.addColorStop(.62,fullUpperLip?'#422122':'#31171c');
+  cavity.addColorStop(1,fullUpperLip?'#744039':'#5c2b30');
   for(let x=xmin;x<xmax;x++) {
     const outX=(x+.5-cx)/spread;
     const taper=smooth(clamp(1-Math.abs(outX)/1.28,0,1));
     const srcX=clamp(cx+(x+.5-cx)/(1+(width-1)*taper),0,image.width-1);
     const u=clamp((srcX-cx)/spread,-1,1);
     const lip=creaseAt(landmarks,srcX);
-    const envelope=Math.pow(Math.max(0,1-u*u),.87);
+    // Let the opening taper into Nevaeh's original lip corners. An opaque
+    // cavity that reaches the corners makes small phonemes read like liner.
+    const edge=fullUpperLip?u/.92:u;
+    const envelope=Math.pow(Math.max(0,1-edge*edge),fullUpperLip?1.3:.87);
     const gap=opening*spread*.43*envelope;
-    const innerLip=fullUpperLip?Math.min(gap*.33,spread*.064)*envelope:0;
+    const innerLip=fullUpperLip?Math.min(gap*.46,spread*.082)*envelope:0;
     const seam=clamp(lip,top+1,bottom-1);
     // Let the jaw carry the opening, with a small lift at the upper lip.
     const upper=clamp(seam-gap*.045,top+1,bottom-1);
@@ -108,7 +111,9 @@ export function speakingPortrait(image, actor, pose) {
     const sourceLower = Math.min(bottom-1,seam+clearance);
     if(gap>.22) {
       c.fillStyle=cavity;
+      if(fullUpperLip)c.globalAlpha=smooth(clamp((gap-.2)/2.2,0,1));
       c.fillRect(x,upper-.75,1,lower-upper+1.5);
+      c.globalAlpha=1;
       const side=Math.abs(u);
       const profile=Math.sqrt(Math.max(0,1-(side/.74)**2));
       // The two center incisors are broader than their neighbors. Shade the
@@ -138,8 +143,8 @@ export function speakingPortrait(image, actor, pose) {
       c.drawImage(image,srcX,top,1,sourceUpper-top,x,top,1,upper-top+.15);
     }
     if(innerLip>.15) {
-      const textureHeight=Math.min(spread*.055,sourceUpper-top);
-      const textureTop=Math.max(top,sourceUpper-textureHeight-spread*.017);
+      const textureHeight=Math.min(spread*.074,sourceUpper-top);
+      const textureTop=Math.max(top,sourceUpper-textureHeight-spread*.024);
       // Overlap the cavity edge to avoid a second dark line at the join.
       c.drawImage(image,srcX,textureTop,1,textureHeight,x,upper-.45,1,innerLip+.45);
     }

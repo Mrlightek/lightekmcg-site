@@ -10,15 +10,18 @@ export const horizontalOffsetLimit = 1.04;
 export const floorYAtDepth = depth => floorHorizon+(chairGroundY-floorHorizon)/depth;
 const depthOnFloor = y => (chairGroundY-floorHorizon)/(y-floorHorizon);
 export const setAnchors = {
+  floor: {label:'Floor', x:.5, depth:1},
   doorway: {label:'Doorway', x:1104/1280, depth:depthOnFloor(516)},
   planter: {label:'Planter', x:203/1280, depth:depthOnFloor(600)}
 };
 
 function attachmentTarget(project, target) {
   if(target==='planter') return project.planter ?? setAnchors.planter;
-  if(target==='doorway') return setAnchors.doorway;
+  if(target==='floor'||target==='doorway') return setAnchors[target];
   return null;
 }
+
+const anchorShift = (target,pan) => target==='floor' ? 0 : pan*setPropParallax/1280;
 
 export function chairPlacement(project, pan=0) {
   const {chair} = project;
@@ -26,12 +29,12 @@ export function chairPlacement(project, pan=0) {
   const anchor = link && attachmentTarget(project,link.target);
   if(!anchor) return {x:chair.x, depth:chair.depth};
   return {
-    x:clamp(anchor.x+link.offsetX+pan*setPropParallax/1280,0,1),
+    x:clamp(anchor.x+link.offsetX+anchorShift(link.target,pan),0,1),
     depth:clamp(anchor.depth+link.offsetDepth,.65,1.8)
   };
 }
 
-export function attachChair(project, target, pan) {
+export function attachChair(project, target, pan=0) {
   const {chair} = project;
   const position = chairPlacement(project,pan);
   const anchor = attachmentTarget(project,target);
@@ -43,7 +46,7 @@ export function attachChair(project, target, pan) {
   }
   chair.attachment = {
     target,
-    offsetX:position.x-pan*setPropParallax/1280-anchor.x,
+    offsetX:position.x-anchorShift(target,pan)-anchor.x,
     offsetDepth:position.depth-anchor.depth
   };
 }

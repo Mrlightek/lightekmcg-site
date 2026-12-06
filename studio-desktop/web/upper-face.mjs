@@ -89,10 +89,12 @@ function animateEye(context,canvas,scale,eye,pose,side) {
       fromY+=3.4*(pose.brow-side*pose.asymmetry+innerLift)*browField;
       const eyeOffset=fromY-center;
       const edge=eyeOffset<0?eye.upper:eye.lower;
+      // Translate the iris and catchlight together. Only taper the shift
+      // near the eyelid and outer sclera, where it meets stationary skin.
       const irisMask=arc
-        ?(1-smooth(Math.abs(u)/.94))*smooth((1-Math.abs(eyeOffset)/(arc*edge))/.37):0;
-      const dx=-pose.gaze*6.8*irisMask;
-      const dy=fromY-sy-(pose.gazeDown??0)*3.4*irisMask;
+        ?(1-smooth((Math.abs(u)-.62)/.36))*smooth((1-Math.abs(eyeOffset)/(arc*edge))/.23):0;
+      const dx=-pose.gaze*2.8*irisMask;
+      const dy=fromY-sy-(pose.gazeDown??0)*1.65*irisMask;
       if(Math.abs(dx)+Math.abs(dy)<.035)continue;
       resample(source.data,output.data,width,height,x+dx*scale,y+dy*scale,(y*width+x)*4);
     }

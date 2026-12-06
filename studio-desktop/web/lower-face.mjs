@@ -16,7 +16,7 @@ export function lowerFaceOffset(x,y,pose) {
   const side=Math.abs(x);
   const jawX=1-smooth((side-.83)/1.30);
   const jawY=smooth((y-.12)/.74)*(1-smooth((y-1.24)/1.06));
-  const jaw=opening*(.35-.075*rounding)*jawX*jawY;
+  const jaw=opening*(.35-.12*rounding)*jawX*jawY;
   const cheek=bump(side,1.19,.89)*bump(y,-.18,1.04);
   const smile=clamp((width-1)*.75+cornerLift*1.26+teeth*.047,-.16,.18);
   const cheekRise=(smile-rounding*.072)*cheek;

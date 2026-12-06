@@ -12,7 +12,7 @@ const portraits = {
 const shape = {
   X: [0,1,0,0,0,0,0], A: [0,.90,0,.12,0,0,-.018], B: [.23,1.105,.72,0,0,0,.039],
   C: [.57,1.07,.68,0,0,0,.018], D: [1,1.035,.57,0,0,0,-.053],
-  E: [.90,.64,.08,.92,0,0,-.056], F: [.48,.57,0,1,0,0,-.023],
+  E: [.72,.76,.08,.84,0,0,-.043], F: [.37,.67,0,.95,0,0,-.019],
   G: [.24,1.04,.91,0,1,0,.006], H: [.63,1.02,.44,0,0,1,-.027]
 };
 const rest = shape.X;
@@ -167,7 +167,7 @@ export function speakingPortrait(image, actor, pose) {
     const u=clamp((center-cx)/radius,-1,1);
     const exponent=.68-.13*rounding;
     const envelope=Math.pow(Math.max(0,1-u*u),exponent);
-    const gap=opening*spread*(.38+.33*rounding)*envelope;
+    const gap=opening*spread*(.38+.21*rounding)*envelope;
     const seam=clamp(creaseAt(landmarks,srcX),top+1,bottom-1);
     const cornerTravel=spread*cornerLift*u*u;
     const level=seam+((cy-seam)*rounding*.9-cornerTravel)*cheekFalloff;

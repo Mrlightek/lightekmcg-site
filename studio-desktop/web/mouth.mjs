@@ -4,8 +4,15 @@ import {mouthRadius} from './reaction.mjs';
 
 // The portrait's painted lip seam, traced from corner to corner in source pixels.
 const portraits = {
-  'assets/nia.webp': [[162,202],[178,206],[196,207],[212,205],[224,202],[233,198]],
+  'assets/nia.webp': [[162,203],[171,206],[182,208.6],[195,210.4],[204,209.8],[215,207.6],[224,203.9],[233,198.3]],
   'assets/carter.webp': [[148,181],[161,183],[175,184],[187,184],[199,184],[212,182.5],[222,180.5],[228,177.5]]
+};
+
+// Trace Cupid's bow separately from the split between the lips so the
+// mouth can open while retaining the full upper lip from the portrait.
+const upperRims = {
+  'assets/nia.webp': [[162,202],[173,202],[184,199.7],[191,198.6],[198,200],
+    [205,197.4],[214,198.1],[223,198.5],[233,198.3]]
 };
 
 // Rhubarb poses: opening, width, upper teeth, rounding, lip bite, tongue tip, corner lift.
@@ -122,7 +129,7 @@ function drawFaceTexture(c,image,p,step,top,bottom,spread) {
         x,outputY,step,(outputTo-outputFrom)/bands+.12);
     }
   }
-  const upperBand=Math.min(spread*.24,p.sourceUpper-top-1,p.upper-top-1);
+  const upperBand=clamp(p.upperLipDepth,0,Math.min(p.sourceUpper-top-1,p.upper-top-1));
   const lowerBand=Math.min(spread*.29,bottom-p.sourceLower-1,bottom-p.lower-1);
   section(top,p.sourceUpper-upperBand,top,p.upper-upperBand,0,1,7);
   section(p.sourceUpper-upperBand,p.sourceUpper,p.upper-upperBand,p.upper,1,1,1);
@@ -134,6 +141,7 @@ export function speakingPortrait(image, actor, pose) {
   const [opening,width,teeth,rounding,bite,tongue,cornerLift]=pose;
   if(opening<.012 && Math.abs(1-width)<.012 && Math.abs(cornerLift)<.012)return image;
   const landmarks=portraitLandmarks(image,actor);
+  const upperRim=upperRims[actor.art];
   // Portrait-specific tint only. Both characters share the same motion and visibility rules.
   const warmPortrait=actor.art==='assets/nia.webp';
   const left=landmarks[0], right=landmarks[landmarks.length-1];
@@ -189,7 +197,8 @@ export function speakingPortrait(image, actor, pose) {
     const toothBottom=Math.min(lower,upper+crown*(exposure+(1-exposure)*bite));
     const tongueShape=Math.pow(Math.max(0,1-(u/(.64-.22*tongue))**2),.7);
     const tongueDepth=visibleGap*(.23*opening*(1-rounding)+.58*tongue)*tongueShape;
-    columns.push({x:center,srcX,upper,lower,sourceUpper,sourceLower,
+    const upperLipDepth=upperRim?sourceUpper-creaseAt(upperRim,srcX):spread*.24;
+    columns.push({x:center,srcX,upper,lower,sourceUpper,sourceLower,upperLipDepth,
       toothTop,toothBottom,tongueTop:lower-tongueDepth,gap:visibleGap});
   }
 

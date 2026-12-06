@@ -1,26 +1,25 @@
 import {activeTake,clamp} from './project.mjs';
 import {resample} from './lower-face.mjs';
-import {eyeAperture,shadeEyePixel} from './eyeball.mjs';
+import {compositeEyeLayers,lidContour,lidCoverage,shadeEyeballPixel} from './eyeball.mjs';
 
-// Eye center, half-width, upper/lower lid radii, crease slope, and brow height,
-// measured on each source portrait.
+// Eye centers, traced lid contours and brow heights in source portrait pixels.
 const eyesByPortrait={
   'assets/nia.webp': [
-    {x:157,y:144,w:21,upper:10,lower:8,slope:3.5,brow:105,
+    {x:157,y:144,w:21,lower:8,brow:105,
       irisX:158,irisY:144,irisRadius:9.9,sphereRadius:25,glint:3.2,white:[207,184,165],brown:[52,36,26],
       lids:[[137,144,144],[142,141,149],[149,138.6,151.8],[156,137,153],[163,138.5,153],
         [169,141,152.5],[174,145.5,151.5],[177,150,150]]},
-    {x:231,y:141,w:22,upper:10,lower:8.5,slope:-3.7,brow:109,
+    {x:231,y:141,w:22,lower:8.5,brow:109,
       irisX:229,irisY:141,irisRadius:10,sphereRadius:25,glint:2.2,white:[213,192,171],brown:[53,36,26],
       lids:[[213,148.2,148.2],[218,143,149.4],[224,138.6,150.3],[230,136.7,150.1],
         [237,135.8,148.9],[243,137,147],[248,138.5,144.5],[251,141,141]]}
   ],
   'assets/carter.webp': [
-    {x:155,y:121,w:21,upper:7.8,lower:6.7,slope:1.4,brow:92,
+    {x:155,y:121,w:21,lower:6.7,brow:92,
       irisX:156.5,irisY:120.8,irisRadius:8.3,sphereRadius:23,glint:3.4,white:[207,187,174],brown:[47,34,27],
       lids:[[137,123.7,123.7],[143,120,126.7],[149,117.5,127.7],[156,116.2,128],
         [163,117.5,127.8],[169,120.3,127],[173,124.1,126.6],[175,125.6,125.6]]},
-    {x:221,y:121,w:21,upper:7.8,lower:6.8,slope:-1.4,brow:93,
+    {x:221,y:121,w:21,lower:6.8,brow:93,
       irisX:221,irisY:121,irisRadius:8.4,sphereRadius:23,glint:1.9,white:[206,190,175],brown:[48,35,27],
       lids:[[204,125.8,125.8],[210,121,127.1],[216,117.8,128],[222,116.4,128.1],
         [229,117.8,127.2],[235,120.1,125.5],[239,122.8,122.8]]}
@@ -65,16 +64,18 @@ export function upperFacePose(project,actor,time,reaction={brow:0,inner:0,lookDo
     asymmetry:directionTo(other)*beat*.22};
 }
 
-function inverseLid(y,center,eye,arc,blink) {
-  const top=center-eye.upper*arc, bottom=center+eye.lower*arc;
+function inverseLid(y,contour,blink) {
+  const {upper,lower}=contour;
   const closure=smooth(clamp(blink*1.08,0,1));
-  const outputTop=top+(bottom-top)*.815*closure;
-  const outputBottom=bottom-(bottom-top)*.17*closure;
-  const topAnchor=top-13, bottomAnchor=bottom+9;
+  const gap=lower-upper;
+  // The upper lid does most of the travel and meets the lower lid on closure.
+  const outputTop=upper+gap*.84*closure;
+  const outputBottom=lower-gap*.16*closure;
+  const topAnchor=upper-13, bottomAnchor=lower+9;
   if(y<=topAnchor||y>=bottomAnchor)return y;
-  if(y<outputTop)return topAnchor+(y-topAnchor)*(top-topAnchor)/(outputTop-topAnchor);
-  if(y>outputBottom)return bottomAnchor+(y-bottomAnchor)*(bottom-bottomAnchor)/(outputBottom-bottomAnchor);
-  return top+(y-outputTop)*(bottom-top)/Math.max(.01,outputBottom-outputTop);
+  if(y<=outputTop)return topAnchor+(y-topAnchor)*(upper-topAnchor)/(outputTop-topAnchor);
+  if(y>=outputBottom)return bottomAnchor+(y-bottomAnchor)*(lower-bottomAnchor)/(outputBottom-bottomAnchor);
+  return upper+(y-outputTop)*gap/Math.max(.001,outputBottom-outputTop);
 }
 
 function animateEye(context,canvas,scale,eye,pose,side) {
@@ -87,23 +88,26 @@ function animateEye(context,canvas,scale,eye,pose,side) {
   const source=context.getImageData(left,top,width,height);
   const output=context.createImageData(width,height);
   output.data.set(source.data);
+  const eyeball=new Float32Array(3);
+  const contours=Array.from({length:width},(_,x)=>lidContour(eye.lids,(left+x+.5)/scale));
   for(let y=0;y<height;y++){
     const sy=(top+y+.5)/scale;
     for(let x=0;x<width;x++){
       const sx=(left+x+.5)/scale;
       const u=(sx-eye.x)/eye.w;
-      const center=eye.y+eye.slope*u;
-      const lidU=(sx-eye.x)/(eye.w+2.5*pose.blink);
-      const lidArc=Math.sqrt(Math.max(0,1-lidU*lidU));
-      let fromY=lidArc?inverseLid(sy,center,eye,lidArc,pose.blink):sy;
+      const contour=contours[x];
+      let fromY=contour?inverseLid(sy,contour,pose.blink):sy;
       const browField=(1-smooth(Math.abs(u)/1.30))*(1-smooth(Math.abs(sy-eye.brow)/13));
       const innerLift=(pose.inner??0)*smooth((1+side*u)*.52);
       fromY+=3.4*(pose.brow-side*pose.asymmetry+innerLift)*browField;
       const index=(y*width+x)*4;
       const dy=fromY-sy;
       if(Math.abs(dy)>=.035)resample(source.data,output.data,width,height,x,y+dy*scale,index);
-      const aperture=eyeAperture(eye.lids,sx,fromY);
-      if(aperture)shadeEyePixel(output.data,index,sx,fromY,aperture,eye,pose);
+      if(contour&&fromY>contour.upper&&fromY<contour.lower) {
+        const lids=lidCoverage(contour,fromY);
+        shadeEyeballPixel(eyeball,sx,fromY,smooth((fromY-contour.upper)/4.4),eye,pose);
+        compositeEyeLayers(output.data,index,eyeball,lids);
+      }
     }
   }
   context.putImageData(output,left,top);

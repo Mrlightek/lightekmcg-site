@@ -6,12 +6,12 @@ const portraits = {
   'assets/carter.webp': [[148,181],[161,183],[175,184],[187,184],[199,184],[212,182.5],[222,180.5],[228,177.5]]
 };
 
-// Rhubarb poses: opening, width, upper teeth, rounding, lip bite, tongue tip.
+// Rhubarb poses: opening, width, upper teeth, rounding, lip bite, tongue tip, corner lift.
 const shape = {
-  X: [0,1,0,0,0,0], A: [0,.965,0,0,0,0], B: [.22,1.10,.72,0,0,0],
-  C: [.54,1.045,.68,0,0,0], D: [1,1,.57,0,0,0],
-  E: [.88,.70,.10,.88,0,0], F: [.45,.63,0,1,0,0],
-  G: [.24,1.02,.91,0,1,0], H: [.59,.97,.44,0,0,1]
+  X: [0,1,0,0,0,0,0], A: [0,.965,0,0,0,0,0], B: [.23,1.105,.72,0,0,0,.039],
+  C: [.57,1.07,.68,0,0,0,.018], D: [1,1.035,.57,0,0,0,-.053],
+  E: [.88,.80,.10,.88,0,0,-.064], F: [.48,.71,0,1,0,0,-.029],
+  G: [.24,1.04,.91,0,1,0,.006], H: [.63,1.02,.44,0,0,1,-.027]
 };
 const rest = shape.X;
 export function mouthPose(cue) { return shape[cue] || rest; }
@@ -20,7 +20,7 @@ const blend = (a,b,w) => a.map((v,i)=>v+(b[i]-v)*w);
 
 function articulation(take, cue) {
   const pose = mouthPose(cue?.value);
-  if(take.alignment !== 'rhubarb') return [pose[0]*.39,1,0,0,0,0];
+  if(take.alignment !== 'rhubarb') return [pose[0]*.39,1,0,0,0,0,0];
   return pose;
 }
 
@@ -90,9 +90,8 @@ function fillContour(context, samples, top, bottom, paint) {
   context.fill();
 }
 
-// Move the actual smile corners to the ends of the rounded pose and
-// let the cheek return to its original position outside the mouth.
-function roundedSourceX(x, center, spread, radius, outer) {
+// Map each visible lip corner to its pose target, anchoring the outer cheek.
+function sourceXForCorners(x, center, spread, radius, outer) {
   const offset=x-center, distance=Math.abs(offset);
   if(distance>=outer)return x;
   const sourceDistance=distance<=radius
@@ -101,39 +100,42 @@ function roundedSourceX(x, center, spread, radius, outer) {
   return center+Math.sign(offset)*sourceDistance;
 }
 
-// Blend the horizontal lip deformation into the surrounding portrait.
-function drawRoundedTexture(c,image,p,step,top,bottom) {
+// Preserve the lip texture and spread its displacement through the cheek
+// and jaw. Both edges of the face region return to the source coordinates.
+function drawFaceTexture(c,image,p,step,top,bottom,spread) {
   const x=p.x-step*.5;
-  const span=p.srcX-x;
-  function section(from,to,outputFrom,outputTo,upper) {
-    const bands=8;
+  const span=p.srcX-p.x;
+  function section(from,to,outputFrom,outputTo,influenceStart,influenceEnd,bands) {
     for(let i=0;i<bands;i++) {
-      const fraction=i/bands;
-      const center=(i+.5)/bands;
-      const influence=smooth(upper?center:1-center);
+      const fraction=i/bands, mix=smooth((i+.5)/bands);
+      const influence=influenceStart+(influenceEnd-influenceStart)*mix;
       const srcX=clamp(x+span*influence,0,image.width-step);
-      const sectionTop=from+(to-from)*fraction;
-      const dstY=outputFrom+(outputTo-outputFrom)*fraction;
-      c.drawImage(image,srcX,sectionTop,step,(to-from)/bands,
-        x,dstY,step,(outputTo-outputFrom)/bands+.16);
+      const sourceY=from+(to-from)*fraction;
+      const outputY=outputFrom+(outputTo-outputFrom)*fraction;
+      c.drawImage(image,srcX,sourceY,step,(to-from)/bands,
+        x,outputY,step,(outputTo-outputFrom)/bands+.12);
     }
   }
-  section(top,p.sourceUpper,top,p.upper,true);
-  section(p.sourceLower,bottom,p.lower-.06,bottom,false);
+  const upperBand=Math.min(spread*.24,p.sourceUpper-top-1,p.upper-top-1);
+  const lowerBand=Math.min(spread*.29,bottom-p.sourceLower-1,bottom-p.lower-1);
+  section(top,p.sourceUpper-upperBand,top,p.upper-upperBand,0,1,7);
+  section(p.sourceUpper-upperBand,p.sourceUpper,p.upper-upperBand,p.upper,1,1,1);
+  section(p.sourceLower,p.sourceLower+lowerBand,p.lower-.08,p.lower+lowerBand,1,1,1);
+  section(p.sourceLower+lowerBand,bottom,p.lower+lowerBand,bottom,1,0,9);
 }
 
 export function speakingPortrait(image, actor, pose) {
-  const [opening,width,teeth,rounding,bite,tongue]=pose;
+  const [opening,width,teeth,rounding,bite,tongue,cornerLift]=pose;
   if(opening<.012 && Math.abs(1-width)<.012)return image;
   const landmarks=portraitLandmarks(image,actor);
   const fullUpperLip=actor.art==='assets/nia.webp';
   const left=landmarks[0], right=landmarks[landmarks.length-1];
   const cx=(left[0]+right[0])*.5, spread=(right[0]-left[0])*.5;
   const cy=creaseAt(landmarks,cx);
-  const outer=spread*(1.28+.18*rounding);
+  const outer=spread*1.78;
   const xmin=Math.max(0,Math.ceil(cx-outer)), xmax=Math.min(image.width,Math.floor(cx+outer));
-  const top=Math.max(0,Math.floor(cy-spread*.39));
-  const bottom=Math.min(image.height,Math.ceil(cy+spread*1.05));
+  const top=Math.max(0,Math.floor(cy-spread*.67));
+  const bottom=Math.min(image.height,Math.ceil(cy+spread*1.55));
   if(xmin>=xmax||bottom-top<4)return image;
 
   if(!patch)patch = document.createElement('canvas');
@@ -147,23 +149,22 @@ export function speakingPortrait(image, actor, pose) {
   c.imageSmoothingQuality='high';
   c.drawImage(image,0,0);
 
-  const widthChange=fullUpperLip&&width<1?(width-1)*1.44:width-1;
+  const radius=spread*width;
   const step=1/scale;
   const columns=[];
   for(let x=xmin;x<xmax;x+=step) {
     const center=x+step*.5;
-    const taper=smooth(clamp(1-Math.abs(center-cx)/outer,0,1));
-    const neutralX=cx+(center-cx)/(1+widthChange*taper);
-    const roundedX=roundedSourceX(center,cx,spread,spread*clamp(width,.58,.98),outer);
-    const srcX=clamp(neutralX+(roundedX-neutralX)*rounding,0,image.width-step);
-    const u=clamp((srcX-cx)/spread,-1,1);
-    const aperture=u/(1-.08*Number(fullUpperLip)*(1-rounding));
-    const exponent=(.87+.43*Number(fullUpperLip))*(1-rounding)+.54*rounding;
-    const envelope=Math.pow(Math.max(0,1-aperture*aperture),exponent);
-    const gap=opening*spread*(.39+.16*rounding)*envelope;
+    const distance=Math.abs(center-cx);
+    const cheekFalloff=1-smooth(clamp((distance-radius)/(outer-radius),0,1));
+    const srcX=clamp(sourceXForCorners(center,cx,spread,radius,outer),0,image.width-step);
+    const u=clamp((center-cx)/radius,-1,1);
+    const exponent=.68-.13*rounding;
+    const envelope=Math.pow(Math.max(0,1-u*u),exponent);
+    const gap=opening*spread*(.46+.08*rounding)*envelope;
     const seam=clamp(creaseAt(landmarks,srcX),top+1,bottom-1);
-    const level=seam+(cy-seam)*rounding*.88*taper;
-    const upper=clamp(level-gap*(.045+.48*rounding),top+1,bottom-1);
+    const cornerTravel=spread*cornerLift*u*u;
+    const level=seam+((cy-seam)*rounding*.65-cornerTravel)*cheekFalloff;
+    const upper=clamp(level-gap*(.09+.32*rounding),top+2,bottom-2);
     const lower=clamp(upper+gap,upper,bottom-1);
     const innerLip=fullUpperLip?Math.min(gap*.38,spread*.071)*envelope:0;
     const lipEdge=Math.min(lower,upper+innerLip);
@@ -207,22 +208,6 @@ export function speakingPortrait(image, actor, pose) {
     fillContour(c,open.filter(p=>p.toothBottom-p.toothTop>.10),p=>p.toothTop,p=>p.toothBottom,enamel);
   }
 
-  for(const p of columns) {
-    if(rounding>.10) {
-      drawRoundedTexture(c,image,p,step,top,bottom);
-      continue;
-    }
-    const x=p.x-step*.5;
-    // Keep the existing lip texture across the newly opened silhouette.
-    // Move the lower lip with the jaw and absorb the displacement in the chin.
-    const band=Math.min(spread*.235,p.sourceUpper-top-1,p.upper-top-1);
-    if(band>1) {
-      c.drawImage(image,p.srcX,top,step,p.sourceUpper-band-top,x,top,step,p.upper-band-top+.25);
-      c.drawImage(image,p.srcX,p.sourceUpper-band,step,band,x,p.upper-band,step,band+.10);
-    } else {
-      c.drawImage(image,p.srcX,top,step,p.sourceUpper-top,x,top,step,p.upper-top+.10);
-    }
-    c.drawImage(image,p.srcX,p.sourceLower,step,bottom-p.sourceLower,x,p.lower-.10,step,bottom-p.lower+.10);
-  }
+  for(const p of columns)drawFaceTexture(c,image,p,step,top,bottom,spread);
   return patch;
 }

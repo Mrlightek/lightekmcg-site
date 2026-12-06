@@ -128,7 +128,8 @@ export function speakingPortrait(image, actor, pose) {
   const [opening,width,teeth,rounding,bite,tongue,cornerLift]=pose;
   if(opening<.012 && Math.abs(1-width)<.012)return image;
   const landmarks=portraitLandmarks(image,actor);
-  const fullUpperLip=actor.art==='assets/nia.webp';
+  // Portrait-specific tint only. Both characters share the same motion and visibility rules.
+  const warmPortrait=actor.art==='assets/nia.webp';
   const left=landmarks[0], right=landmarks[landmarks.length-1];
   const cx=(left[0]+right[0])*.5, spread=(right[0]-left[0])*.5;
   const cy=creaseAt(landmarks,cx);
@@ -166,8 +167,6 @@ export function speakingPortrait(image, actor, pose) {
     const level=seam+((cy-seam)*rounding*.65-cornerTravel)*cheekFalloff;
     const upper=clamp(level-gap*(.09+.32*rounding),top+2,bottom-2);
     const lower=clamp(upper+gap,upper,bottom-1);
-    const innerLip=fullUpperLip?Math.min(gap*.38,spread*.071)*envelope:0;
-    const lipEdge=Math.min(lower,upper+innerLip);
     const clearance=spread*.10*envelope*smooth(clamp(gap/3,0,1));
     const sourceUpper=Math.max(top+1,seam-clearance*.34);
     const sourceLower=Math.min(bottom-1,seam+clearance);
@@ -175,13 +174,13 @@ export function speakingPortrait(image, actor, pose) {
     const side=Math.abs(u), profile=Math.sqrt(Math.max(0,1-(side/.72)**2));
     const slot=side<.245?side/.245:(side-.245)/.19;
     const contact=smooth(clamp(Math.abs(slot-Math.round(slot))/.19,0,1));
-    const visibleGap=lower-lipEdge;
-    const exposure=smooth(clamp((visibleGap-spread*(fullUpperLip?.045:.024))/(spread*.14),0,1));
-    const toothTop=lipEdge+Math.min(visibleGap*.095,1.4)*(1-bite);
+    const visibleGap=lower-upper;
+    const exposure=smooth(clamp((visibleGap-spread*.024)/(spread*.14),0,1));
+    const toothTop=upper+Math.min(visibleGap*.095,1.4)*(1-bite);
     const enamelDepth=Math.min(visibleGap*(.36+.60*bite),spread*.116,lower-toothTop)
       *teeth*(exposure+(1-exposure)*bite)*profile*(.78+.22*contact);
     const tongueDepth=visibleGap*.70*tongue*Math.pow(Math.max(0,1-(u/.40)**2),.6);
-    columns.push({x:center,srcX,upper:lipEdge,lower,sourceUpper,sourceLower,
+    columns.push({x:center,srcX,upper,lower,sourceUpper,sourceLower,
       toothTop,toothBottom:toothTop+enamelDepth,tongueTop:lower-tongueDepth,gap:visibleGap});
   }
 
@@ -189,21 +188,21 @@ export function speakingPortrait(image, actor, pose) {
   if(open.length>=2) {
     const lift=spread*.15;
     const cavity=c.createRadialGradient(cx,cy+lift,spread*.025,cx,cy+lift,spread*.84);
-    cavity.addColorStop(0,fullUpperLip?'#653732':'#542c2c');
-    cavity.addColorStop(.53,fullUpperLip?'#472322':'#3a2021');
-    cavity.addColorStop(1,fullUpperLip?'#6b3b32':'#53312e');
+    cavity.addColorStop(0,warmPortrait?'#653732':'#542c2c');
+    cavity.addColorStop(.53,warmPortrait?'#472322':'#3a2021');
+    cavity.addColorStop(1,warmPortrait?'#6b3b32':'#53312e');
     const peak=open.reduce((largest,p)=>Math.max(largest,p.gap),0);
     c.globalAlpha=smooth(clamp(peak/(spread*.095),0,1));
     fillContour(c,open,p=>p.upper-.32,p=>p.lower+.32,cavity);
     c.globalAlpha=1;
 
     const tonguePaint=c.createLinearGradient(0,cy-1,0,cy+spread*.48);
-    tonguePaint.addColorStop(0,fullUpperLip?'#a9665e':'#965953');
+    tonguePaint.addColorStop(0,warmPortrait?'#a9665e':'#965953');
     tonguePaint.addColorStop(1,'#663a36');
     fillContour(c,open.filter(p=>p.lower-p.tongueTop>.10),p=>p.tongueTop,p=>p.lower,tonguePaint);
     const enamel=c.createLinearGradient(0,cy-spread*.19,0,cy+spread*.23);
     enamel.addColorStop(0,'#9c7261');
-    enamel.addColorStop(.56,fullUpperLip?'#c7a38a':'#b99c87');
+    enamel.addColorStop(.56,warmPortrait?'#c7a38a':'#b99c87');
     enamel.addColorStop(1,'#91705e');
     fillContour(c,open.filter(p=>p.toothBottom-p.toothTop>.10),p=>p.toothTop,p=>p.toothBottom,enamel);
   }

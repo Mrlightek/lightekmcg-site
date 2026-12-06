@@ -20,6 +20,11 @@ function articulation(take, cue) {
   return pose;
 }
 
+function transitionTime(left,right) {
+  if(!left||!right||Math.abs(left.end-right.start)>=.002)return 0;
+  return Math.min(.069,(left.end-left.start)*.42,(right.end-right.start)*.42);
+}
+
 export function speechPose(project, actor, time) {
   // Prefer the most recent audible take when the same actor's clips overlap.
   let active, from=-Infinity;
@@ -34,6 +39,20 @@ export function speechPose(project, actor, time) {
   if(i<0)return rest;
   const cue=active.cues[i], previous=active.cues[i-1], next=active.cues[i+1];
   const pose=articulation(active,cue), length=cue.end-cue.start;
+  if(actor.art==='assets/nia.webp') {
+    // Use the same transition on both sides of a cue boundary. That keeps
+    // the mouth moving through the boundary instead of briefly holding there.
+    const enter=transitionTime(previous,cue), exit=transitionTime(cue,next);
+    if(enter && t<cue.start+enter) {
+      return blend(articulation(active,previous),pose,smooth((t-cue.start+enter)/(2*enter)));
+    }
+    if(exit && t>cue.end-exit) {
+      return blend(pose,articulation(active,next),smooth((t-cue.end+exit)/(2*exit)));
+    }
+    if(!previous && t<cue.start+.04)return blend(rest,pose,smooth((t-cue.start)/.04));
+    if(!next && t>cue.end-.04)return blend(pose,rest,smooth((t-cue.end+.04)/.04));
+    return pose;
+  }
   const enter=Math.min(.04,length*.34), exit=Math.min(.045,length*.34);
   if(enter>0 && t<cue.start+enter) {
     const prior=previous&&Math.abs(previous.end-cue.start)<.002 ? articulation(active,previous) : rest;
@@ -91,7 +110,8 @@ export function speakingPortrait(image, actor, pose) {
   for(let x=xmin;x<xmax;x++) {
     const outX=(x+.5-cx)/spread;
     const taper=smooth(clamp(1-Math.abs(outX)/1.28,0,1));
-    const srcX=clamp(cx+(x+.5-cx)/(1+(width-1)*taper),0,image.width-1);
+    const widthChange=fullUpperLip&&width<1?(width-1)*1.44:width-1;
+    const srcX=clamp(cx+(x+.5-cx)/(1+widthChange*taper),0,image.width-1);
     const u=clamp((srcX-cx)/spread,-1,1);
     const lip=creaseAt(landmarks,srcX);
     // Let the opening taper into Nevaeh's original lip corners. An opaque
@@ -122,7 +142,9 @@ export function speakingPortrait(image, actor, pose) {
       const edge=Math.abs(slot-Math.round(slot));
       const corner=smooth(clamp(edge/.13,0,1));
       const visibleGap=Math.max(0,gap-innerLip);
-      const tooth=Math.min(visibleGap*.36,spread*.127)*teeth*profile*(.82+.18*corner);
+      const exposure=fullUpperLip
+        ?smooth(clamp((visibleGap-spread*.065)/(spread*.15),0,1)):1;
+      const tooth=Math.min(visibleGap*.36,spread*.127)*teeth*exposure*profile*(.82+.18*corner);
       if(tooth>.18) {
         const toothTop=upper+innerLip+Math.min(visibleGap*.14,2);
         const enamel=c.createLinearGradient(0,toothTop,0,toothTop+tooth);

@@ -6,23 +6,28 @@ const portraits = {
   'assets/carter.webp': [[148,181],[161,183],[175,184],[187,184],[199,184],[212,182.5],[222,180.5],[228,177.5]]
 };
 
+// Rhubarb poses: opening, width, upper teeth, rounding, lip bite, tongue tip.
 const shape = {
-  X: [0,1,0], A: [0,.93,0], B: [.19,1.03,.46], C: [.52,1.03,.75],
-  D: [1,1,.74], E: [.59,.84,.12], F: [.31,.66,0], G: [.20,1.04,.9], H: [.48,.93,.46]
+  X: [0,1,0,0,0,0], A: [0,.965,0,0,0,0], B: [.22,1.10,.72,0,0,0],
+  C: [.54,1.045,.68,0,0,0], D: [1,1,.57,0,0,0],
+  E: [.88,.70,.10,.88,0,0], F: [.45,.63,0,1,0,0],
+  G: [.24,1.02,.91,0,1,0], H: [.59,.97,.44,0,0,1]
 };
 const rest = shape.X;
+export function mouthPose(cue) { return shape[cue] || rest; }
 const smooth = x => x*x*(3-2*x);
 const blend = (a,b,w) => a.map((v,i)=>v+(b[i]-v)*w);
 
 function articulation(take, cue) {
-  const pose = shape[cue?.value] || rest;
-  if(take.alignment !== 'rhubarb') return [pose[0]*.39,1,0];
+  const pose = mouthPose(cue?.value);
+  if(take.alignment !== 'rhubarb') return [pose[0]*.39,1,0,0,0,0];
   return pose;
 }
 
 function transitionTime(left,right) {
   if(!left||!right||Math.abs(left.end-right.start)>=.002)return 0;
-  return Math.min(.069,(left.end-left.start)*.42,(right.end-right.start)*.42);
+  const pressed=left.value==='A'||right.value==='A';
+  return Math.min(pressed?.037:.069,(left.end-left.start)*.42,(right.end-right.start)*.42);
 }
 
 export function speechPose(project, actor, time) {
@@ -38,30 +43,17 @@ export function speechPose(project, actor, time) {
   const i=active.cues.findIndex(c=>t>=c.start&&t<c.end);
   if(i<0)return rest;
   const cue=active.cues[i], previous=active.cues[i-1], next=active.cues[i+1];
-  const pose=articulation(active,cue), length=cue.end-cue.start;
-  if(actor.art==='assets/nia.webp') {
-    // Use the same transition on both sides of a cue boundary. That keeps
-    // the mouth moving through the boundary instead of briefly holding there.
-    const enter=transitionTime(previous,cue), exit=transitionTime(cue,next);
-    if(enter && t<cue.start+enter) {
-      return blend(articulation(active,previous),pose,smooth((t-cue.start+enter)/(2*enter)));
-    }
-    if(exit && t>cue.end-exit) {
-      return blend(pose,articulation(active,next),smooth((t-cue.end+exit)/(2*exit)));
-    }
-    if(!previous && t<cue.start+.04)return blend(rest,pose,smooth((t-cue.start)/.04));
-    if(!next && t>cue.end-.04)return blend(pose,rest,smooth((t-cue.end+.04)/.04));
-    return pose;
+  const pose=articulation(active,cue);
+  const enter=transitionTime(previous,cue), exit=transitionTime(cue,next);
+  if(enter && t<cue.start+enter) {
+    return blend(articulation(active,previous),pose,smooth(clamp((t-cue.start+enter)/(2*enter),0,1)));
   }
-  const enter=Math.min(.04,length*.34), exit=Math.min(.045,length*.34);
-  if(enter>0 && t<cue.start+enter) {
-    const prior=previous&&Math.abs(previous.end-cue.start)<.002 ? articulation(active,previous) : rest;
-    return blend(blend(prior,pose,.5),pose,smooth((t-cue.start)/enter));
+  if(exit && t>cue.end-exit) {
+    return blend(pose,articulation(active,next),smooth(clamp((t-cue.end+exit)/(2*exit),0,1)));
   }
-  if(exit>0 && t>cue.end-exit) {
-    const following=next&&Math.abs(next.start-cue.end)<.002 ? articulation(active,next) : rest;
-    return blend(pose,blend(pose,following,.5),smooth((t-cue.end+exit)/exit));
-  }
+  const fade=Math.min(.04,(cue.end-cue.start)*.42);
+  if(fade && !previous && t<cue.start+fade)return blend(rest,pose,smooth((t-cue.start)/fade));
+  if(fade && !next && t>cue.end-fade)return blend(pose,rest,smooth((t-cue.end+fade)/fade));
   return pose;
 }
 
@@ -82,7 +74,7 @@ function creaseAt(landmarks,x) {
 }
 
 export function speakingPortrait(image, actor, pose) {
-  const [opening,width,teeth]=pose;
+  const [opening,width,teeth,rounding,bite,tongue]=pose;
   if(opening<.012 && Math.abs(1-width)<.012)return image;
   const landmarks=portraitLandmarks(image,actor);
   // Nevaeh's portrait has a visible inner upper-lip edge. Extend its own
@@ -116,13 +108,13 @@ export function speakingPortrait(image, actor, pose) {
     const lip=creaseAt(landmarks,srcX);
     // Let the opening taper into Nevaeh's original lip corners. An opaque
     // cavity that reaches the corners makes small phonemes read like liner.
-    const edge=fullUpperLip?u/.92:u;
-    const envelope=Math.pow(Math.max(0,1-edge*edge),fullUpperLip?1.3:.87);
-    const gap=opening*spread*.43*envelope;
+    const edge=u/(1-.08*Number(fullUpperLip)-.22*rounding);
+    const envelope=Math.pow(Math.max(0,1-edge*edge),(.87+.43*Number(fullUpperLip))*(1-.28*rounding));
+    const gap=opening*spread*(.43+.18*rounding)*envelope;
     const innerLip=fullUpperLip?Math.min(gap*.46,spread*.082)*envelope:0;
     const seam=clamp(lip,top+1,bottom-1);
     // Let the jaw carry the opening, with a small lift at the upper lip.
-    const upper=clamp(seam-gap*.045,top+1,bottom-1);
+    const upper=clamp(seam-gap*(.045+.38*rounding),top+1,bottom-1);
     const lower=clamp(upper+gap,upper,bottom-1);
     // The closed-lip crease is already painted in the source. Exclude it from
     // both stretched edges as the mouth opens so it cannot show through twice.
@@ -143,10 +135,26 @@ export function speakingPortrait(image, actor, pose) {
       const corner=smooth(clamp(edge/.13,0,1));
       const visibleGap=Math.max(0,gap-innerLip);
       const exposure=fullUpperLip
-        ?smooth(clamp((visibleGap-spread*.065)/(spread*.15),0,1)):1;
-      const tooth=Math.min(visibleGap*.36,spread*.127)*teeth*exposure*profile*(.82+.18*corner);
+        ?smooth(clamp((visibleGap-spread*.05)/(spread*.14),0,1)):1;
+      const toothExposure=exposure+(1-exposure)*bite;
+      const toothTop=upper+innerLip+Math.min(visibleGap*.14,2)*(1-bite);
+      const tooth=Math.min(visibleGap*(.36+.64*bite),spread*.127,lower-toothTop)
+        *teeth*toothExposure*profile*(.82+.18*corner);
+      if(tongue>.015) {
+        // In the L pose the raised tip sits behind the teeth and blends
+        // into the lower interior toward the edges.
+        const tip=Math.pow(Math.max(0,1-(u/.39)**2),.56);
+        const height=visibleGap*.76*tongue*tip;
+        if(height>.15) {
+          const tongueTop=lower-height;
+          const tissue=c.createLinearGradient(0,tongueTop,0,lower);
+          tissue.addColorStop(0,fullUpperLip?'#b55a56':'#a55754');
+          tissue.addColorStop(1,'#673537');
+          c.fillStyle=tissue;
+          c.fillRect(x,tongueTop,1,height);
+        }
+      }
       if(tooth>.18) {
-        const toothTop=upper+innerLip+Math.min(visibleGap*.14,2);
         const enamel=c.createLinearGradient(0,toothTop,0,toothTop+tooth);
         enamel.addColorStop(0,'#8e6556');
         enamel.addColorStop(.56,corner<.25?'#b08a74':'#c0a08a');

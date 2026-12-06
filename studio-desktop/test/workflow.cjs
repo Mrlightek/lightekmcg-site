@@ -42,6 +42,18 @@ const {chromium} = require('playwright');
     await page.getByLabel('Depth offset').fill('0.15');
     await page.getByLabel('Depth offset').press('Tab');
     assert.notEqual(await preview(),shifted);
+    const grounds=new Set([await preview()]);
+    for(const surface of ['grass','dirt','sand','road']){
+      await page.getByLabel('Ground surface').selectOption(surface);
+      grounds.add(await preview());
+    }
+    assert.equal(grounds.size,5);
+    assert.equal(await page.getByLabel('Place relative to').inputValue(),'floor');
+    assert.equal(await page.getByRole('option',{name:'Doorway'}).count(),0);
+    await page.getByLabel('Road width (%)').fill('52');
+    await page.getByLabel('Road width (%)').press('Tab');
+    await page.getByLabel('Surface color').fill('#3d454d');
+    await page.getByLabel('Surface color').dispatchEvent('change');
     await page.locator('#tabs [data-tab=Rig]').click();
     await page.getByLabel('Show skeleton').check();
     await page.getByLabel('Head angle (°)').fill('7');
@@ -78,6 +90,7 @@ const {chromium} = require('playwright');
     assert.equal(json.chair.style,'DINING');
     assert.equal(json.chair.attachment.target,'floor');
     assert.equal(json.chair.attachment.offsetDepth,.15);
+    assert.deepEqual(json.ground,{surface:'road',roadWidth:52,color:'#3d454d'});
     assert.equal(json.planter.x,.22);
     assert.ok(Math.abs(json.chair.attachment.offsetX-(.71+.22-203/1280-.5))<1e-10);
     assert.equal(json.actors[0].rig.headAngle,7);
@@ -95,6 +108,8 @@ const {chromium} = require('playwright');
     await page.locator('#tabs [data-tab=Set]').click();
     assert.equal(await page.getByLabel('Place relative to').inputValue(),'floor');
     assert.equal(await page.getByLabel('Depth offset').inputValue(),'0.15');
+    assert.equal(await page.getByLabel('Ground surface').inputValue(),'road');
+    assert.equal(await page.getByLabel('Road width (%)').inputValue(),'52');
     const [movie]=await Promise.all([page.waitForEvent('download',{timeout:180000}),page.getByRole('button',{name:'Export MP4'}).click()]);
     await movie.saveAs(path.join(output,'Lightek-Studio-Signed-Proof.mp4'));
     if(process.env.LTK_BLEND_FIXTURE){

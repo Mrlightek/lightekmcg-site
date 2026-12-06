@@ -2,6 +2,13 @@ export const finishColors = {
   WEAVE: '#a58b63', LEATHER: '#934a33', VELVET: '#583348', RATTAN: '#ae8248'
 };
 export const chairNames = {DINING: 'Dining', LOUNGE: 'Lounge', CINEMA: 'Cinema', PATIO: 'Patio'};
+export const groundSurfaces = {
+  room: {label:'Room floor'},
+  road: {label:'Paved road', color:'#494c51'},
+  grass: {label:'Grass', color:'#65794a'},
+  dirt: {label:'Dirt', color:'#916b4d'},
+  sand: {label:'Sand', color:'#bf9b67'}
+};
 export const fps = 24;
 export const floorHorizon = 360;
 export const chairGroundY = 637;
@@ -136,8 +143,15 @@ export function readProject(p) {
   if(planter !== undefined && (!planter || !number(planter.x,0,1) || !number(planter.depth,.65,1.8))) {
     throw new Error('The planter has an invalid position.');
   }
+  const ground = p.ground;
+  if(ground !== undefined && (!ground || !Object.prototype.hasOwnProperty.call(groundSurfaces,ground.surface)
+      || (ground.color !== undefined && (typeof ground.color !== 'string' || !/^#[0-9a-f]{6}$/i.test(ground.color)))
+      || (ground.roadWidth !== undefined && !number(ground.roadWidth,20,100)))) {
+    throw new Error('The ground has an invalid surface, color or road width.');
+  }
   const attachment = p.chair.attachment;
   if(attachment !== undefined && (!attachment || !attachmentTarget(p,attachment.target)
+      || (ground?.surface && ground.surface!=='room' && attachment.target!=='floor')
       || !number(attachment.offsetX,-horizontalOffsetLimit,horizontalOffsetLimit) || !number(attachment.offsetDepth,-1.15,1.15))) {
     throw new Error('The chair has an invalid placement anchor or offset.');
   }

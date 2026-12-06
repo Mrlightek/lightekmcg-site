@@ -1,4 +1,4 @@
-import {sample,readProject,fps,finishColors,chairNames,expressions,activeTake,lastAt,clamp,attachChair,setAnchors,horizontalOffsetLimit} from './project.mjs';
+import {sample,readProject,fps,finishColors,chairNames,expressions,activeTake,lastAt,clamp,attachChair,setAnchors,horizontalOffsetLimit,groundSurfaces} from './project.mjs';
 import {stage,cameraView,loadArt} from './scene.mjs';
 import {amplitudeCues,decode,makeMix,toData} from './sound.mjs';
 
@@ -121,18 +121,26 @@ async function startStudio() {
     } else if(tab==='Set') {
       const c=project.chair, link=c.attachment;
       const planter=project.planter ?? setAnchors.planter;
-      const anchors=[['','Room (absolute)'],...Object.entries(setAnchors).map(([id,anchor])=>[id,anchor.label])];
+      const ground=project.ground ?? {surface:'room'};
+      const indoors=ground.surface==='room';
+      const anchors=[['',indoors?'Room (absolute)':'Set (absolute)'],
+        ...Object.entries(setAnchors).filter(([id])=>indoors||id==='floor').map(([id,anchor])=>[id,anchor.label])];
+      const groundFields=indoors?'':`<label>Surface color<input type="color" data-field="ground-color" value="${ground.color ?? groundSurfaces[ground.surface].color}"></label>`;
+      const roadWidth=ground.surface==='road'?field('Road width (%)','road-width',ground.roadWidth ?? 64,20,100,1):'';
+      const planterFields=indoors?heading('Planter','<div class="group">'+
+        field('Planter horizontal position','planter-x',Number(planter.x.toFixed(3)),0,1,.001)+
+        field('Planter depth','planter-depth',Number(planter.depth.toFixed(3)),.65,1.8,.001)+'</div>'):'';
       const placement=link
         ? field('Horizontal offset','chair-offsetX',Number(link.offsetX.toFixed(3)),-horizontalOffsetLimit,horizontalOffsetLimit,.001)
           + field('Depth offset','chair-offsetDepth',Number(link.offsetDepth.toFixed(3)),-1.15,1.15,.001)
         : field('Horizontal position','chair-x',c.x,0,1)+field('Depth','chair-depth',c.depth,.65,1.8);
-      section.innerHTML=heading('Waiting-room chair',
+      section.innerHTML=heading('Ground',
+        select('Ground surface','ground-surface',Object.entries(groundSurfaces).map(([id,surface])=>[id,surface.label]),ground.surface)+
+        groundFields+roadWidth)+heading('Chair',
         select('Style','style',Object.entries(chairNames),c.style)+
         select('Upholstery','finish',[['WEAVE','Linen weave'],['LEATHER','Cognac leather'],['VELVET','Burgundy velvet'],['RATTAN','Honey rattan']],c.finish)+
         select('Place relative to','chair-anchor',anchors,link?.target ?? '')+
-        '<div class="group">'+placement+field('Height (m)','chair-height',c.height,.4,1.5)+'</div>')+
-        heading('Planter','<div class="group">'+field('Planter horizontal position','planter-x',Number(planter.x.toFixed(3)),0,1,.001)+
-        field('Planter depth','planter-depth',Number(planter.depth.toFixed(3)),.65,1.8,.001)+'</div>');
+        '<div class="group">'+placement+field('Height (m)','chair-height',c.height,.4,1.5)+'</div>')+planterFields;
     } else if(tab==='Rig') {
       const a=selectedActor(), r=a.rig;
       section.innerHTML=heading(a.name,
@@ -267,7 +275,13 @@ async function startStudio() {
       if(key==='cut'&&s.start===0&&n!==0){drawPanel();throw new Error('The opening shot starts at zero. Add another cut at the playhead.');}
       if(key==='cut'&&project.shots.some(x=>x!==s&&x.start===n)){drawPanel();throw new Error('A cut already starts at that time.');}
       if(key==='cut'){s.start=n;jump(n);} else s[key]=key==='focal'?n:v;
-    } else if(key==='style'||key==='finish')project.chair[key]=v;
+    } else if(key==='ground-surface') {
+      const pan=(640-cameraView(project,time()).x)/3;
+      if(v!=='room'&&project.chair.attachment&&project.chair.attachment.target!=='floor')attachChair(project,'floor',pan);
+      project.ground={surface:v};
+    } else if(key==='ground-color')project.ground.color=v;
+    else if(key==='road-width')project.ground.roadWidth=n;
+    else if(key==='style'||key==='finish')project.chair[key]=v;
     else if(key==='chair-anchor')attachChair(project,v,(640-cameraView(project,time()).x)/3);
     else if(key==='chair-offsetX'||key==='chair-offsetDepth')project.chair.attachment[key.slice(6)]=n;
     else if(key.startsWith('chair-'))project.chair[key.slice(6)]=n;

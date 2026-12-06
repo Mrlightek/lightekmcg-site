@@ -1,4 +1,4 @@
-import {lastAt, solveArm, chairPlacement, floorHorizon, floorYAtDepth, setPropParallax, setAnchors} from './project.mjs';
+import {lastAt, solveArm, chairPlacement, floorHorizon, floorYAtDepth, setPropParallax, setAnchors, groundSurfaces} from './project.mjs';
 import {speakingPortrait,speechPose} from './mouth.mjs';
 import {animateUpperFace,upperFacePose} from './upper-face.mjs';
 import {applyMouthReaction,dialogueReaction} from './reaction.mjs';
@@ -89,6 +89,60 @@ function room(c, pan, planter) {
   path(c,'#2c4034',[[194,553],[184,439],[199,491],[205,405],[214,495],[252,439],[217,557]],6);
   for(const [x,y] of [[178,450],[195,476],[213,437],[237,465],[218,482]]) ellipse(c,'#52624b',x,y,19,8);
   path(c,'#75534a',[[170,540],[236,540],[226,600],[179,600]]);
+  c.restore();
+}
+
+const surfaceMarks = Array.from({length:280},(_,i)=>{
+  const n = i+1;
+  return {x:-1800+(n*197%4601), depth:1/(.15+(n*149%997)/1000*5.8), size:1+(n*23%11)};
+});
+
+function exterior(c,{surface,color,roadWidth=64}) {
+  const sky=c.createLinearGradient(0,-180,0,floorHorizon+12);
+  sky.addColorStop(0,'#72a4ca');
+  sky.addColorStop(1,surface==='sand'?'#f6dcad':'#e4ecda');
+  rect(c,sky,-1300,-780,3900,1740);
+  path(c,'#aeb79b',[[-1300,344],[-270,313],[42,339],[255,305],[412,332],[620,293],
+    [790,327],[1020,302],[1288,334],[1635,301],[2600,328],[2600,366],[-1300,366]]);
+  const paved=surface==='road';
+  const baseColor=color ?? groundSurfaces[surface].color;
+  rect(c,paved?'#797d55':baseColor,-1300,floorHorizon,3900,1740);
+
+  const plane = (x,y) => [640+(x-640)*(y-floorHorizon)/360,y];
+  const far=floorHorizon+1, near=1560;
+  const roadHalf=roadWidth*6.4;
+  if(paved) {
+    const strip=(left,right,top,bottom,fill)=>path(c,fill,
+      [plane(left,top),plane(right,top),plane(right,bottom),plane(left,bottom)]);
+    strip(640-roadHalf-26,640+roadHalf+26,far,near,'#96907a');
+    strip(640-roadHalf,640+roadHalf,far,near,baseColor);
+    for(const side of [-1,1]){
+      const line=640+side*(roadHalf-18);
+      strip(line-2,line+2,far,near,'#e5e1cc');
+    }
+    for(let i=0;i<20;i++){
+      const inverseDepth=.7+i*.23;
+      strip(635,645,floorHorizon+300/(inverseDepth+.10),floorHorizon+300/inverseDepth,'#d6b66b');
+    }
+  }
+  const light=c.createLinearGradient(0,floorHorizon,0,980);
+  light.addColorStop(0,'#e9d9ad72');
+  light.addColorStop(.5,'#ffffff00');
+  light.addColorStop(1,'#29241d35');
+  rect(c,light,-1300,floorHorizon,3900,1740);
+
+  c.save();
+  for(const {x,depth,size} of surfaceMarks) {
+    const y=floorHorizon+360*depth;
+    const [px,py]=plane(x,y);
+    const w=Math.max(.5,size*depth);
+    const grass=surface==='grass'||(paved&&Math.abs(x-640)>roadHalf+26);
+    if(grass){
+      path(c,size%2?'#263c294d':'#bad08364',[[px,py],[px-w*.28,py-w*.8],[px+w*.12,py-w*.1]],Math.max(.45,w*.14));
+    } else {
+      ellipse(c,size%2?'#30271f2f':'#f2ddbd45',px,py,w*(surface==='sand'?2.2:1),Math.max(.35,w*.13));
+    }
+  }
   c.restore();
 }
 
@@ -190,7 +244,9 @@ export function stage(canvas, project, time, selected=null) {
   c.save(); c.scale(canvas.width/1280,canvas.height/720);
   c.translate(640,360); c.scale(scale,scale); c.translate(-x,-y);
   const pan = (640-x)/3;
-  room(c,pan,project.planter ?? setAnchors.planter);
+  const outside=project.ground && project.ground.surface!=='room';
+  if(outside) exterior(c,project.ground);
+  else room(c,pan,project.planter ?? setAnchors.planter);
   drawChair(c,{...project.chair,...chairPlacement(project,pan)});
   [...project.actors].sort((a,b)=>b.depth-a.depth)
     .forEach(actor=>drawActor(c,actor,project,time,selected===actor.id));

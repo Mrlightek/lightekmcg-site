@@ -1,4 +1,5 @@
 import {activeTake,clamp} from './project.mjs';
+import {moveLowerFace} from './lower-face.mjs';
 
 // The portrait's painted lip seam, traced from corner to corner in source pixels.
 const portraits = {
@@ -8,9 +9,9 @@ const portraits = {
 
 // Rhubarb poses: opening, width, upper teeth, rounding, lip bite, tongue tip, corner lift.
 const shape = {
-  X: [0,1,0,0,0,0,0], A: [0,.965,0,0,0,0,0], B: [.23,1.105,.72,0,0,0,.039],
+  X: [0,1,0,0,0,0,0], A: [0,.90,0,.12,0,0,-.018], B: [.23,1.105,.72,0,0,0,.039],
   C: [.57,1.07,.68,0,0,0,.018], D: [1,1.035,.57,0,0,0,-.053],
-  E: [.88,.80,.10,.88,0,0,-.064], F: [.48,.71,0,1,0,0,-.029],
+  E: [.90,.64,.08,.92,0,0,-.056], F: [.48,.57,0,1,0,0,-.023],
   G: [.24,1.04,.91,0,1,0,.006], H: [.63,1.02,.44,0,0,1,-.027]
 };
 const rest = shape.X;
@@ -148,7 +149,7 @@ export function speakingPortrait(image, actor, pose) {
   const w=Math.ceil(image.width*scale), h=Math.ceil(image.height*scale);
   if(patch.width!==w)patch.width=w;
   if(patch.height!==h)patch.height=h;
-  const c=patch.getContext('2d');
+  const c=patch.getContext('2d',{willReadFrequently:true});
   c.setTransform(scale,0,0,scale,0,0);
   c.clearRect(0,0,image.width+1,image.height+1);
   c.imageSmoothingQuality='high';
@@ -165,10 +166,10 @@ export function speakingPortrait(image, actor, pose) {
     const u=clamp((center-cx)/radius,-1,1);
     const exponent=.68-.13*rounding;
     const envelope=Math.pow(Math.max(0,1-u*u),exponent);
-    const gap=opening*spread*(.46+.08*rounding)*envelope;
+    const gap=opening*spread*(.38+.33*rounding)*envelope;
     const seam=clamp(creaseAt(landmarks,srcX),top+1,bottom-1);
     const cornerTravel=spread*cornerLift*u*u;
-    const level=seam+((cy-seam)*rounding*.65-cornerTravel)*cheekFalloff;
+    const level=seam+((cy-seam)*rounding*.9-cornerTravel)*cheekFalloff;
     const upper=clamp(level-gap*(.09+.32*rounding),top+2,bottom-2);
     const lower=clamp(upper+gap,upper,bottom-1);
     const clearance=spread*.10*envelope*smooth(clamp(gap/3,0,1));
@@ -225,5 +226,6 @@ export function speakingPortrait(image, actor, pose) {
   }
 
   for(const p of columns)drawFaceTexture(c,image,p,step,top,bottom,spread);
+  moveLowerFace(c,patch,scale,cx,cy,spread,pose);
   return patch;
 }

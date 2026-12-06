@@ -1,7 +1,7 @@
 bl_info = {
     "name": "Lightek Nevaeh Bridge",
     "author": "LightekMCG",
-    "version": (1, 2, 0),
+    "version": (1, 2, 1),
     "blender": (3, 6, 0),
     "location": "3D Viewport or Image Editor > Sidebar > Nevaeh",
     "description": "Run Lightek Shot Tools requests from local Nevaeh",
@@ -22,6 +22,8 @@ import bpy
 from bpy.app.handlers import persistent
 
 CATALOG = json.loads(Path(__file__).with_name("operators.json").read_text(encoding="utf-8"))
+PREVIOUS_CATALOG = json.loads(Path(__file__).with_name("operators-3.4.3.json").read_text(encoding="utf-8"))
+CATALOGS = {tuple(catalog["version"]): catalog for catalog in (CATALOG, PREVIOUS_CATALOG)}
 OPERATORS = CATALOG["operators"]
 TOKEN = re.compile("[0-9a-f]{32}", re.ASCII)
 MAX_MESSAGE = 8192
@@ -40,6 +42,7 @@ _lock = None
 _window = None
 _pending = None
 _status = ""
+_active_catalog = CATALOG
 
 
 def private_dir(path):
@@ -84,22 +87,27 @@ def publish(path, value):
 
 def heartbeat():
     publish(root() / "session.json", {
-        "id": _session, "version": CATALOG["version"], "heartbeat": int(time.time())
+        "id": _session, "version": _active_catalog["version"], "heartbeat": int(time.time())
     })
 
 
-def addon_ready():
+def installed_catalog():
     if bpy.context.preferences.addons.get("lightek_blender_tools") is None:
-        return False
+        return None
     import lightek_blender_tools
-    return list(lightek_blender_tools.bl_info["version"]) == CATALOG["version"]
+    return CATALOGS.get(tuple(lightek_blender_tools.bl_info["version"]))
+
+
+def addon_ready():
+    catalog = installed_catalog()
+    return catalog is not None and (not _session or catalog is _active_catalog)
 
 
 def connect(window):
-    global _session, _lock, _window, _status
-    if not addon_ready():
-        version = ".".join(map(str, CATALOG["version"]))
-        raise ValueError(f"Enable Lightek Shot Tools {version} before connecting.")
+    global _session, _lock, _window, _status, _active_catalog, OPERATORS
+    catalog = installed_catalog()
+    if catalog is None:
+        raise ValueError("Enable Lightek Studio 3.4.4 or 3.4.3 before connecting.")
     if _session:
         return
     path = root() / "connection.lock"
@@ -110,6 +118,7 @@ def connect(window):
         os.close(fd)
         raise ValueError("A Blender window is already connected.") from None
     _lock, _session, _window = fd, uuid4().hex, window.as_pointer()
+    _active_catalog, OPERATORS = catalog, catalog["operators"]
     try:
         bpy.context.window_manager.lightek_nevaeh_auto = False
         heartbeat()
@@ -121,7 +130,7 @@ def connect(window):
 
 
 def disconnect():
-    global _session, _lock, _window, _pending, _status
+    global _session, _lock, _window, _pending, _status, _active_catalog, OPERATORS
     if _lock is not None:
         try:
             (root() / "session.json").unlink(missing_ok=True)
@@ -129,6 +138,7 @@ def disconnect():
             os.close(_lock)
             _lock = None
     _session = _window = _pending = None
+    _active_catalog, OPERATORS = CATALOG, CATALOG["operators"]
     _status = "Disconnected."
 
 

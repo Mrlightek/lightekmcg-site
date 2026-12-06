@@ -2,7 +2,7 @@
   "version": [
     3,
     4,
-    3
+    4
   ],
   "operators": {
     "add_dialogue": {
@@ -500,6 +500,12 @@
     "open_show_bible": {
       "label": "Open Show Bible",
       "category": "show_bibles",
+      "invoke": false,
+      "modal": false
+    },
+    "open_studio_workspace": {
+      "label": "Open Lightek Studio Workspace",
+      "category": "studio_workspace",
       "invoke": false,
       "modal": false
     },

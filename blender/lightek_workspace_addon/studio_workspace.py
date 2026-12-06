@@ -64,8 +64,12 @@ class LTK_MT_workspace_cast(ProductionMenu, bpy.types.Menu):
 
 class LTK_MT_workspace_stage(ProductionMenu, bpy.types.Menu):
     bl_label = "Stage"
-    operations = ("cad_build", "build_set", "place_actor", "apply_blocking_facing",
-                  None, "build_camera", "build_lighting_look", "build_practical")
+    operations = ("production_set_new", "production_date_house", "production_room_shot", None,
+                  "reference_showcase", "reference_build", "reference_update", None, "cad_build", "sign_build",
+                  "sign_update", None, "set_make_asset", "set_create_assembly", "set_place_asset",
+                  "set_open_assembly", "set_stage_scene", "set_export_assembly", None,
+                  "build_set", "place_actor", "apply_blocking_facing",
+                  None, "build_camera", "apply_lens_kit", "build_lighting_look", "build_practical")
 
 
 class LTK_MT_workspace_animate(ProductionMenu, bpy.types.Menu):

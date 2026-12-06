@@ -2,7 +2,7 @@
   "version": [
     3,
     4,
-    4
+    9
   ],
   "operators": {
     "add_dialogue": {
@@ -68,6 +68,12 @@
     "apply_generated_cues": {
       "label": "Apply Selected Take Cues to Active Character",
       "category": "voice",
+      "invoke": false,
+      "modal": false
+    },
+    "apply_lens_kit": {
+      "label": "Apply Lens to Shot",
+      "category": "lens_kits",
       "invoke": false,
       "modal": false
     },
@@ -389,6 +395,18 @@
       "invoke": false,
       "modal": false
     },
+    "furniture_finishes": {
+      "label": "Load Furniture Finishes",
+      "category": "furniture_materials",
+      "invoke": false,
+      "modal": false
+    },
+    "furniture_pbr": {
+      "label": "Build PBR Material",
+      "category": "furniture_materials",
+      "invoke": false,
+      "modal": false
+    },
     "generate_voice": {
       "label": "Generate Dialogue WAV",
       "category": "voice",
@@ -587,6 +605,48 @@
       "invoke": false,
       "modal": false
     },
+    "production_date_house": {
+      "label": "Build Date Night House",
+      "category": "production_sets",
+      "invoke": false,
+      "modal": false
+    },
+    "production_room_add": {
+      "label": "Add Room at Cursor",
+      "category": "production_sets",
+      "invoke": false,
+      "modal": false
+    },
+    "production_room_apply": {
+      "label": "Update Room Shell",
+      "category": "production_sets",
+      "invoke": false,
+      "modal": false
+    },
+    "production_room_place": {
+      "label": "Place Asset in Room",
+      "category": "production_sets",
+      "invoke": false,
+      "modal": false
+    },
+    "production_room_reference": {
+      "label": "Load Room Reference",
+      "category": "production_sets",
+      "invoke": true,
+      "modal": true
+    },
+    "production_room_shot": {
+      "label": "Create Room Shot",
+      "category": "production_sets",
+      "invoke": true,
+      "modal": true
+    },
+    "production_set_new": {
+      "label": "New Production Set",
+      "category": "production_sets",
+      "invoke": true,
+      "modal": true
+    },
     "queue_exr_edit": {
       "label": "Queue Edit’s Blender Shots",
       "category": "finishing",
@@ -608,6 +668,12 @@
     "recover_voice_session": {
       "label": "Recover Session From Disk",
       "category": "voice",
+      "invoke": false,
+      "modal": false
+    },
+    "reference_build": {
+      "label": "Build Reference Asset",
+      "category": "reference_assets",
       "invoke": false,
       "modal": false
     },
@@ -647,9 +713,45 @@
       "invoke": true,
       "modal": true
     },
+    "reference_load": {
+      "label": "Load Reference Photo",
+      "category": "reference_assets",
+      "invoke": true,
+      "modal": true
+    },
+    "reference_materials": {
+      "label": "Add Starter Materials",
+      "category": "reference_assets",
+      "invoke": false,
+      "modal": false
+    },
+    "reference_pack": {
+      "label": "Save Reference on Asset",
+      "category": "reference_assets",
+      "invoke": false,
+      "modal": false
+    },
+    "reference_photo_material": {
+      "label": "Make Photo Texture",
+      "category": "reference_assets",
+      "invoke": false,
+      "modal": false
+    },
     "reference_return": {
       "label": "Return to 3D Viewport",
       "category": "reference_canvas",
+      "invoke": false,
+      "modal": false
+    },
+    "reference_save": {
+      "label": "Save Library Asset",
+      "category": "reference_assets",
+      "invoke": true,
+      "modal": true
+    },
+    "reference_showcase": {
+      "label": "Build Dream Home Example",
+      "category": "reference_assets",
       "invoke": false,
       "modal": false
     },
@@ -658,6 +760,18 @@
       "category": "reference_canvas",
       "invoke": true,
       "modal": true
+    },
+    "reference_update": {
+      "label": "Update Shared Asset",
+      "category": "reference_assets",
+      "invoke": false,
+      "modal": false
+    },
+    "reference_view": {
+      "label": "View Asset Reference",
+      "category": "reference_assets",
+      "invoke": false,
+      "modal": false
     },
     "reference_whole": {
       "label": "Use Entire Reference as Layer",
@@ -785,15 +899,81 @@
       "invoke": true,
       "modal": true
     },
+    "set_create_assembly": {
+      "label": "Create Set Assembly",
+      "category": "set_workflow",
+      "invoke": true,
+      "modal": true
+    },
+    "set_export_assembly": {
+      "label": "Save Set Collection",
+      "category": "set_workflow",
+      "invoke": true,
+      "modal": true
+    },
+    "set_make_asset": {
+      "label": "Make Asset from Selection",
+      "category": "set_workflow",
+      "invoke": true,
+      "modal": true
+    },
+    "set_open_assembly": {
+      "label": "Open Set Assembly",
+      "category": "set_workflow",
+      "invoke": false,
+      "modal": false
+    },
+    "set_place_asset": {
+      "label": "Place Asset in Set",
+      "category": "set_workflow",
+      "invoke": false,
+      "modal": false
+    },
     "set_shot_range": {
       "label": "Apply Range and FPS",
       "category": "shot_tools",
       "invoke": false,
       "modal": false
     },
+    "set_stage_scene": {
+      "label": "Stage Set in Scene",
+      "category": "set_workflow",
+      "invoke": true,
+      "modal": true
+    },
     "set_voice_take_mastering": {
       "label": "Apply Loudness Settings to Take",
       "category": "voice",
+      "invoke": false,
+      "modal": false
+    },
+    "sign_build": {
+      "label": "Build Sign from Recipe",
+      "category": "procedural_sign",
+      "invoke": false,
+      "modal": false
+    },
+    "sign_load_photo": {
+      "label": "Load Sign Reference",
+      "category": "procedural_sign",
+      "invoke": true,
+      "modal": true
+    },
+    "sign_mark_photo": {
+      "label": "Mark Photo Corners",
+      "category": "procedural_sign",
+      "invoke": true,
+      "modal": true
+    },
+    "sign_reference_view": {
+      "label": "Open Sign Reference",
+      "category": "procedural_sign",
+      "invoke": false,
+      "modal": false
+    },
+    "sign_update": {
+      "label": "Apply Sign Recipe",
+      "category": "procedural_sign",
       "invoke": false,
       "modal": false
     },

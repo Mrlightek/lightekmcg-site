@@ -1,6 +1,7 @@
 import {finishColors, lastAt, solveArm} from './project.mjs';
 import {speakingPortrait,speechPose} from './mouth.mjs';
 import {animateUpperFace,upperFacePose} from './upper-face.mjs';
+import {applyMouthReaction,dialogueReaction} from './reaction.mjs';
 
 const images = new Map();
 export async function loadArt(project) {
@@ -153,11 +154,13 @@ function drawActor(c,a,p,time,showRig) {
   const img=images.get(a.art);
   if (!img) return;
   const [x,y,w,h]=actorFrame(a);
-  const rock=Math.sin(time*2+a.x*5)*2, bend=a.rig.headAngle*Math.PI/180;
+  const reaction=dialogueReaction(p,a,time);
+  const rock=Math.sin(time*2+a.x*5)*2, bend=(a.rig.headAngle+reaction.tilt)*Math.PI/180;
   const lineY=h*.48;
   c.save(); c.translate(x,y+rock);
-  const portrait=speakingPortrait(img,a,speechPose(p,a,time));
-  warpPortrait(c,animateUpperFace(portrait,a,upperFacePose(p,a,time)),w,h,bend);
+  const pose=applyMouthReaction(speechPose(p,a,time),reaction);
+  const portrait=speakingPortrait(img,a,pose);
+  warpPortrait(c,animateUpperFace(portrait,a,upperFacePose(p,a,time,reaction)),w,h,bend);
   if(showRig) {
     const bodyWidth = a.rig.shoulderWidth/a.rig.height*h;
     const shoulders = [w*.5-bodyWidth*.5,w*.5+bodyWidth*.5];

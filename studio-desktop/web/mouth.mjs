@@ -1,5 +1,6 @@
 import {activeTake,clamp} from './project.mjs';
 import {moveLowerFace} from './lower-face.mjs';
+import {mouthRadius} from './reaction.mjs';
 
 // The portrait's painted lip seam, traced from corner to corner in source pixels.
 const portraits = {
@@ -131,7 +132,7 @@ function drawFaceTexture(c,image,p,step,top,bottom,spread) {
 
 export function speakingPortrait(image, actor, pose) {
   const [opening,width,teeth,rounding,bite,tongue,cornerLift]=pose;
-  if(opening<.012 && Math.abs(1-width)<.012)return image;
+  if(opening<.012 && Math.abs(1-width)<.012 && Math.abs(cornerLift)<.012)return image;
   const landmarks=portraitLandmarks(image,actor);
   // Portrait-specific tint only. Both characters share the same motion and visibility rules.
   const warmPortrait=actor.art==='assets/nia.webp';
@@ -155,7 +156,7 @@ export function speakingPortrait(image, actor, pose) {
   c.imageSmoothingQuality='high';
   c.drawImage(image,0,0);
 
-  const radius=spread*width;
+  const radius=mouthRadius(actor.art,cx,spread,width);
   const step=1/scale;
   const columns=[];
   for(let x=xmin;x<xmax;x+=step) {

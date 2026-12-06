@@ -1,4 +1,4 @@
-import {sample,readProject,fps,finishColors,chairNames,activeTake,lastAt,clamp} from './project.mjs';
+import {sample,readProject,fps,finishColors,chairNames,expressions,activeTake,lastAt,clamp} from './project.mjs';
 import {stage,cameraView,loadArt} from './scene.mjs';
 import {amplitudeCues,decode,makeMix,toData} from './sound.mjs';
 
@@ -19,6 +19,7 @@ async function startStudio() {
     else pending.reject(new Error('The file could not be saved.'));
   };
   const canvas=$('viewport');
+  const expressionOptions=Object.entries(expressions).map(([id,profile])=>[id,profile.label]);
   const escapeHTML=v=>String(v).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   const id=()=>globalThis.crypto.randomUUID ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint32Array(4)),n=>n.toString(36)).join('-');
   const frameCount=()=>Math.round(project.duration*fps);
@@ -145,6 +146,8 @@ async function startStudio() {
         select('Speaker','speaker',project.actors.map(a=>[a.id,a.name]),line.actor)+
         `<label>Script<textarea data-field="line-text" maxlength="450">${escapeHTML(line.text)}</textarea></label>`+
         field('Start (seconds)','line-start',line.start,0,project.duration-.05)+
+        '<div class="group">'+select('Delivery','delivery',expressionOptions,line.delivery||'neutral')+
+        select('Listener reaction','reaction',expressionOptions,line.reaction||'neutral')+'</div>'+
         select('Selected take','take',[['','Silence'],...line.takes.map(t=>[t.id,t.label])],line.active||'')+
         '<div class="actions">'+button('Generate take','data-action="voice"')+
         button('Audition','data-action="audition" '+(!activeTake(line)?'disabled':''))+
@@ -266,6 +269,7 @@ async function startStudio() {
     else if(key==='speaker')line.actor=v;
     else if(key==='line-text'){if(!v.trim()){drawPanel();throw new Error('Enter dialogue before saving the line.');}line.text=v.trim();}
     else if(key==='line-start')line.start=n;
+    else if(['delivery','reaction'].includes(key))line[key]=v;
     else if(key==='music')project.music=input.checked;
     else if(['bpm','musicGain'].includes(key))project[key]=n;
     stop();mark();redraw();

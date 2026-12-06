@@ -24,7 +24,7 @@ function blinkAt(time,start) {
   return t<.068?smooth(t/.068):1-smooth((t-.068)/.11);
 }
 
-export function upperFacePose(project,actor,time) {
+export function upperFacePose(project,actor,time,reaction={brow:0,inner:0,lookDown:0}) {
   const directionTo=other=>Math.sign((other?.x??actor.x)-actor.x);
   const other=project.actors.find(candidate=>candidate!==actor);
   let speaker, start=-Infinity, end=-Infinity;
@@ -47,7 +47,8 @@ export function upperFacePose(project,actor,time) {
   const beat=speaker?smooth((time-start)/.18)*(1-smooth((time-start-.23)/.63)):0;
   const attention=speaker?smooth((time-start)/.21)*(1-.36*smooth((time-end+.26)/.26)):0;
   const gaze=directionTo(listening?speaker:other)*(.24+attention*(listening?.65:.29));
-  return {blink,gaze:gaze*(1-blink*.76),brow:beat*(listening?1:.54),
+  return {blink,gaze:gaze*(1-blink*.76),gazeDown:reaction.lookDown*(1-blink),
+    brow:beat*(listening?.60:.34)+reaction.brow,inner:reaction.inner,
     asymmetry:directionTo(other)*beat*.22};
 }
 
@@ -63,7 +64,7 @@ function inverseLid(y,center,eye,arc,blink) {
   return top+(y-outputTop)*(bottom-top)/Math.max(.01,outputBottom-outputTop);
 }
 
-function animateEye(context,canvas,scale,eye,pose,asymmetry) {
+function animateEye(context,canvas,scale,eye,pose,side) {
   const left=Math.max(0,Math.floor((eye.x-eye.w-8)*scale));
   const right=Math.min(canvas.width,Math.ceil((eye.x+eye.w+8)*scale));
   const top=Math.max(0,Math.floor((eye.brow-16)*scale));
@@ -84,13 +85,14 @@ function animateEye(context,canvas,scale,eye,pose,asymmetry) {
       const lidArc=Math.sqrt(Math.max(0,1-lidU*lidU));
       let fromY=lidArc?inverseLid(sy,center,eye,lidArc,pose.blink):sy;
       const browField=(1-smooth(Math.abs(u)/1.30))*(1-smooth(Math.abs(sy-eye.brow)/13));
-      fromY+=2.8*(pose.brow+asymmetry)*browField;
+      const innerLift=(pose.inner??0)*smooth((1+side*u)*.52);
+      fromY+=3.4*(pose.brow-side*pose.asymmetry+innerLift)*browField;
       const eyeOffset=fromY-center;
       const edge=eyeOffset<0?eye.upper:eye.lower;
       const irisMask=arc
         ?(1-smooth(Math.abs(u)/.94))*smooth((1-Math.abs(eyeOffset)/(arc*edge))/.37):0;
       const dx=-pose.gaze*6.8*irisMask;
-      const dy=fromY-sy;
+      const dy=fromY-sy-(pose.gazeDown??0)*3.4*irisMask;
       if(Math.abs(dx)+Math.abs(dy)<.035)continue;
       resample(source.data,output.data,width,height,x+dx*scale,y+dy*scale,(y*width+x)*4);
     }
@@ -114,6 +116,6 @@ export function animateUpperFace(image,actor,pose) {
   context.drawImage(image,0,0,w,h);
   // Mouth poses are already rendered at 2×; eye landmarks use original pixels.
   const landmarkScale=w/(actor.art==='assets/nia.webp'?374:390);
-  for(const [i,eye] of eyes.entries())animateEye(context,performancePortrait,landmarkScale,eye,pose,(i===0?-1:1)*pose.asymmetry);
+  for(const [i,eye] of eyes.entries())animateEye(context,performancePortrait,landmarkScale,eye,pose,i===0?1:-1);
   return performancePortrait;
 }

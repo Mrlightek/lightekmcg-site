@@ -21,6 +21,14 @@ export function solveArm(shoulder, wrist, upper, lower, side) {
   wrist: [shoulder[0] + distance * Math.cos(angle), shoulder[1] + distance * Math.sin(angle)]};
 }
 
+export const expressions = Object.freeze({
+  neutral: {label:'Neutral',brow:0,inner:0,smile:0,lookDown:0,tilt:0},
+  concerned: {label:'Concerned',brow:.43,inner:.85,smile:-.82,lookDown:.45,tilt:.85},
+  doubtful: {label:'Doubtful',brow:-.25,inner:.60,smile:-.61,lookDown:.30,tilt:-1.1},
+  reassured: {label:'Reassured',brow:.26,inner:.14,smile:.72,lookDown:.06,tilt:-.72},
+  resolved: {label:'Resolved',brow:-.53,inner:.36,smile:-.18,lookDown:.08,tilt:.38}
+});
+
 export const sample = () => ({
   format: 'lightek.studio', version: 1, title: 'Signed', show: 'Nerd Gang',
   scene: 'Waiting room', duration: 20, bpm: 78, music: true, musicGain: .20,
@@ -38,10 +46,10 @@ export const sample = () => ({
     {id: 'havic-shot', name: 'Havic reverse', start: 13.0, focal: 65, target: 'havic'}
   ],
   lines: [
-    {id: 'opening', actor: 'nevaeh', start: 2.0, text: 'Did you see the notice on the door?', takes: [], active: null},
-    {id: 'reply', actor: 'havic', start: 5.0, text: 'I saw it. That is why I came.', takes: [], active: null},
-    {id: 'waiting', actor: 'nevaeh', start: 8.0, text: 'My next client is already on her way.', takes: [], active: null},
-    {id: 'answer', actor: 'havic', start: 14.0, text: 'Then let us start with what we can fix today.', takes: [], active: null}
+    {id: 'opening', actor: 'nevaeh', start: 2.0, text: 'Did you see the notice on the door?', delivery: 'concerned', reaction: 'doubtful', takes: [], active: null},
+    {id: 'reply', actor: 'havic', start: 5.0, text: 'I saw it. That is why I came.', delivery: 'resolved', reaction: 'concerned', takes: [], active: null},
+    {id: 'waiting', actor: 'nevaeh', start: 8.0, text: 'My next client is already on her way.', delivery: 'concerned', reaction: 'concerned', takes: [], active: null},
+    {id: 'answer', actor: 'havic', start: 14.0, text: 'Then let us start with what we can fix today.', delivery: 'resolved', reaction: 'reassured', takes: [], active: null}
   ]
 });
 
@@ -51,6 +59,8 @@ const stamp = (n, d) => number(n, 0, d);
 const image = v => typeof v === 'string' && (/^assets\/(nia|carter)\.webp$/.test(v)
   || /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v));
 const audio = v => typeof v === 'string' && /^data:audio\/(wav|wave|x-wav|mpeg|mp4|ogg|webm|aiff|aac);base64,[A-Za-z0-9+/=]+$/.test(v);
+const expression = name => name===undefined
+  || (typeof name==='string' && Object.prototype.hasOwnProperty.call(expressions,name));
 const text = (v, max = 100) => typeof v === 'string' && v.length > 0 && v.length <= max;
 
 export function readProject(p) {
@@ -81,6 +91,7 @@ export function readProject(p) {
         || !stamp(s.start,p.duration) || (s.target !== 'both' && !ids.has(s.target)))
       || !Array.isArray(p.lines) || p.lines.length > 80
       || p.lines.some(l => !text(l.id) || !text(l.text,450) || !ids.has(l.actor) || !stamp(l.start,p.duration)
+        || !expression(l.delivery) || !expression(l.reaction)
         || !Array.isArray(l.takes) || l.takes.length > 12
         || (l.active !== null && !l.takes.some(t => t.id === l.active))
         || l.takes.some(t => !text(t.id) || !text(t.label) || !audio(t.audio) || !number(t.duration,0,120)

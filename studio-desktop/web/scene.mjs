@@ -8,6 +8,11 @@ const chairAtlas = './assets/chairs-3.4.9.webp';
 const chairRows = ['DINING', 'LOUNGE', 'CINEMA', 'PATIO'];
 const chairColumns = ['WEAVE', 'LEATHER', 'VELVET', 'RATTAN'];
 const chairCell = 320;
+const chairGroundAnchor = .875;
+const floorHorizon = 360;
+const floorStart = 516;
+const floorEnd = 1360;
+const chairGroundY = 637;
 
 export async function loadArt(project) {
   const sources = new Set([chairAtlas, ...project.actors.map(actor => actor.art)]);
@@ -43,9 +48,16 @@ function room(c, pan) {
   const wall = c.createLinearGradient(100,0,1050,625);
   wall.addColorStop(0,'#58483f'); wall.addColorStop(.46,'#9e8168'); wall.addColorStop(1,'#3d3837');
   rect(c,wall,-600,-380,2450,900);
-  rect(c,'#393636',-600,510,2450,850);
-  for (let x=-1000; x<2400; x+=125) path(c,'#28282a',[[640+(x-640)*.26,514],[x,955]],2);
-  for (const y of [565,640,740,900]) rect(c,'#302d2d',-600,y,2450,2);
+  rect(c,'#393636',-600,floorStart,2450,floorEnd-floorStart);
+  const floorScale = (floorStart-floorHorizon)/(floorEnd-floorHorizon);
+  for (let x=-3400; x<=4680; x+=224) {
+    path(c,'#29252565',[[640+(x-640)*floorScale,floorStart],[x,floorEnd]],1.6);
+  }
+  // Equally spaced boards in depth spread farther apart toward the camera.
+  for (let i=1;i<7;i++) {
+    const y = floorHorizon+(floorStart-floorHorizon)/(1-i*.125);
+    rect(c,'#29252565',-600,y,2450,1.5);
+  }
   rect(c,'#272829',-600,503,2450,13);
   rect(c,'#57463c',-600,495,2450,7);
 
@@ -79,12 +91,13 @@ function room(c, pan) {
 }
 
 function drawChair(c,p) {
-  const size = 213 * p.height / .85 / p.depth;
-  const x = p.x * 1280, y = 637;
+  const size = 224 * p.height / .85 / p.depth;
+  const x = p.x * 1280;
+  const y = floorHorizon + (chairGroundY-floorHorizon)/p.depth;
   const column = chairColumns.indexOf(p.finish), row = chairRows.indexOf(p.style);
-  ellipse(c,'#13161866',x,y-2,size*.39,size*.061);
+  // The baked contact shadows share the feet's ground anchor.
   c.drawImage(images.get(chairAtlas), column*chairCell, row*chairCell, chairCell, chairCell,
-    x-size*.5, y-size*(296/chairCell), size, size);
+    x-size*.5, y-size*chairGroundAnchor, size, size);
 }
 
 function actorFrame(a) {

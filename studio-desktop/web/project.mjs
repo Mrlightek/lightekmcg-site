@@ -1,3 +1,5 @@
+import {validatePattern} from './score.mjs';
+
 export const finishColors = {
   WEAVE: '#a58b63', LEATHER: '#934a33', VELVET: '#583348', RATTAN: '#ae8248'
 };
@@ -183,6 +185,7 @@ export function readProject(p) {
             || !text(c.value,8))))) {
     throw new Error('A camera, dialogue clip, or audio take is invalid.');
   }
+  if(p.scorePattern!==undefined)validatePattern(p.scorePattern);
   if(p.scoreNotes===undefined)p.scoreNotes=defaultNotes.slice();
   if(!Array.isArray(p.scoreNotes)||p.scoreNotes.length!==16
     ||p.scoreNotes.some(note=>!Number.isInteger(note)||!number(note,24,96))) {

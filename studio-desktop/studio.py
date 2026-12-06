@@ -152,14 +152,47 @@ class StudioHandler(SimpleHTTPRequestHandler):
                 run(["/usr/bin/say", "-v", "Samantha" if style == "warm" else "Alex",
                      "-f", str(script), "-o", str(source)])
                 args = ["-i", str(source)]
+            elif sys.platform == "win32":
+                source = folder / "system-voice.wav"
+                self.windows_voice(script, source, style)
+                args = ["-i", str(source)]
             else:
                 voice = "slt" if style == "warm" else "awb"
                 args = ["-f", "lavfi", "-i", f"flite=textfile=line.txt:voice={voice}"]
             result = subprocess.run([ffmpeg, "-nostdin", "-v", "error", *args, "-ar", "48000",
                                      "-ac", "1", str(output)], cwd=folder, capture_output=True, timeout=60)
             if result.returncode:
-                raise ValueError("This speech engine needs macOS system voices or FFmpeg with libflite.")
+                if args[0] != "-f":
+                    raise ValueError("FFmpeg could not convert the generated speech.")
+                raise ValueError("Install a build of FFmpeg with libflite for Linux stock voices.")
             self.send_data(output.read_bytes(), "audio/wav")
+
+    @staticmethod
+    def windows_voice(script, output, style):
+        powershell = executable("powershell.exe")
+        if not powershell:
+            raise ValueError("Windows PowerShell is required for Windows stock voices.")
+        # Pass user text as a UTF-8 file, never as PowerShell source.
+        code = r'''
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Speech
+$speaker = New-Object System.Speech.Synthesis.SpeechSynthesizer
+try {
+    $gender = [System.Speech.Synthesis.VoiceGender]$env:LIGHTEK_VOICE_GENDER
+    $voice = $speaker.GetInstalledVoices() | Where-Object {
+        $_.Enabled -and $_.VoiceInfo.Gender -eq $gender
+    } | Select-Object -First 1
+    if ($voice) { $speaker.SelectVoice($voice.VoiceInfo.Name) }
+    $speaker.SetOutputToWaveFile($env:LIGHTEK_VOICE_OUTPUT)
+    $speaker.Speak([IO.File]::ReadAllText($env:LIGHTEK_VOICE_SCRIPT))
+} finally { $speaker.Dispose() }
+'''
+        env = dict(os.environ, LIGHTEK_VOICE_SCRIPT=str(script), LIGHTEK_VOICE_OUTPUT=str(output),
+                   LIGHTEK_VOICE_GENDER="Female" if style == "warm" else "Male")
+        result = subprocess.run([powershell, "-NoProfile", "-NonInteractive", "-Command", code],
+                                env=env, capture_output=True, timeout=60)
+        if result.returncode or not output.is_file():
+            raise ValueError("Windows could not generate this take. Check your installed Windows speech voices.")
 
     @staticmethod
     def custom_voice(ffmpeg, folder, reference, line, output):

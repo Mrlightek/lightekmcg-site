@@ -1,4 +1,5 @@
 import {activeTake} from './project.mjs';
+import {channels,drums} from './score.mjs';
 
 const Context = window.AudioContext || window.webkitAudioContext;
 let audioContext;
@@ -46,26 +47,57 @@ function soundSample(target, offset, wave, rate, volume) {
   }
 }
 
+function instrument(voice, t, phase, noise) {
+  switch(voice) {
+    case 'kick': return Math.sin(2*Math.PI*(47*t+3.2*(1-Math.exp(-t*42))))*Math.exp(-t*15);
+    case 'snare': return (noise*.77+Math.sin(2*Math.PI*175*t)*.23)*Math.exp(-t*30);
+    case 'hat': return noise*Math.exp(-t*75);
+    case 'clap': return noise*(.5+.5*Math.sin(2*Math.PI*57*t))*Math.exp(-t*24);
+    case 'bass': return (Math.sin(phase)+.22*Math.sin(phase*2))*Math.exp(-t*5);
+    default: return (Math.sin(phase)+.22*Math.sin(phase*4))*Math.exp(-t*4);
+  }
+}
+
 function score(target,project) {
   const core=window.LightekMusicCore;
   if(!core)throw new Error('Studio Music is unavailable. Launch Studio from its source checkout.');
-  const beat=60/project.bpm, bars=Math.ceil(project.duration/beat/16)*4;
+  const beat=60/project.bpm, bars=Math.ceil(project.duration/(beat*4));
   const notes=project.scoreNotes.map((pitch,beat)=>({pitch,beat,length:.95,velocity:beat%4===0?.85:.42}));
-  const track={id:'desktop-keys',instrument:'keys',notes:[]};
-  const source={tracks:[track],patterns:[{id:'waiting-room',tracks:[{track_id:track.id,notes}]}],
-    playlist:[{pattern_id:'waiting-room',bar:0,repeat:bars/4,transpose:0,velocity:1}]};
-  source.patterns[0].bars=4;
-  const volume=project.musicGain;
-  for(const n of core.expanded(source)[0].notes) {
-    const freq=440*2**((n.pitch-69)/12);
-    const start=Math.round(n.beat*beat*sampleRate);
-    if(start>=target.length)break;
-    const length=Math.min(target.length-start,Math.round(beat*n.length*1.36*sampleRate));
-    for(let p=0;p<length;p++) {
-      const t=p/sampleRate, end=(target.length-start-p)/sampleRate;
-      const env=Math.min(1,t/.04,end/.45)*Math.exp(-4*t)*volume*.59;
-      const variation = n%4===0 ? .85 : .42;
-      target[start+p]+=env*n.velocity*(Math.sin(2*Math.PI*freq*t)+.22*Math.sin(4*Math.PI*freq*t));
+  const tracks=channels.map(({id})=>({id,instrument:id,notes:[]}));
+  const patterns=[{id:'keys',bars:4,tracks:[{track_id:'keys',notes}]}];
+  const playlist=[{pattern_id:'keys',bar:0,repeat:Math.ceil(bars/4),transpose:0,velocity:1}];
+  const pattern=project.scorePattern;
+  if(pattern) {
+    patterns.push({id:'beat',bars:1,tracks:[
+      ...drums.map(({id})=>({track_id:id,notes:pattern.steps[id].map(step=>({
+        pitch:60,beat:step/4,length:.245,velocity:step%4===0?.88:.65
+      }))})),
+      {track_id:'bass',notes:pattern.bass.map(({step,pitch})=>({pitch,beat:step/4,length:.245,velocity:.82}))}
+    ]});
+    for(let bar=0;bar<bars;bar++) {
+      if(!pattern.skipBars.includes(bar))playlist.push({pattern_id:'beat',bar,repeat:1,transpose:0,velocity:1});
+    }
+  }
+  for(const track of core.expanded({tracks,patterns,playlist})) {
+    const voice=track.instrument;
+    const level=(pattern?.levels[voice] ?? 1)*project.musicGain*(voice==='keys'?.59:.68);
+    if(!level)continue;
+    const isDrum=drums.some(({id})=>id===voice);
+    let noiseState=0x57e5cafe;
+    for(const note of track.notes) {
+      const frequency=440*2**((note.pitch-69)/12), angular=2*Math.PI*frequency;
+      const start=Math.round(note.beat*beat*sampleRate);
+      if(start>=target.length)break;
+      const seconds=isDrum?(voice==='kick'?.28:voice==='hat'?.09:.19):beat*note.length*(voice==='keys'?1.36:1);
+      const length=Math.min(target.length-start,Math.round(seconds*sampleRate));
+      const attack=voice==='keys'?.04:voice==='bass'?.008:.002, release=voice==='keys'?.45:.02;
+      for(let p=0;p<length;p++) {
+        const t=p/sampleRate, remaining=(voice==='keys'?target.length-start-p:length-p)/sampleRate;
+        noiseState^=noiseState<<13;noiseState^=noiseState>>>17;noiseState^=noiseState<<5;
+        const noise=(noiseState>>>0)/2147483648-1;
+        const env=Math.min(1,t/attack,remaining/release)*level*note.velocity;
+        target[start+p]+=env*instrument(voice,t,angular*t,noise);
+      }
     }
   }
 }
@@ -102,7 +134,7 @@ export async function makeMix(project) {
   return wav(await mixSamples(project));
 }
 
-export async function preparePlayback(project) {
+export async function preparePlayback(project,{loop=false}={}) {
   const clock = context();
   // Start Web Audio within the Play click, before decoding the dialogue takes.
   await clock.resume();
@@ -112,6 +144,7 @@ export async function preparePlayback(project) {
   return offset => {
     const source = clock.createBufferSource();
     source.buffer = buffer;
+    source.loop = loop;
     source.connect(clock.destination);
     const start = clock.currentTime+.03;
     source.start(start,offset);

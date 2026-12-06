@@ -1,0 +1,17 @@
+# Standalone migration from Studio 3.4.9
+
+This inventory compares the Blender 3.4.9 add-on with the standalone editor. “Partial” means there is a native entry point you can use today. Each remaining item needs verification in a standalone project.
+
+| Add-on workflow | Standalone coverage | Remaining work |
+| --- | --- | --- |
+| Scene compiler, show bibles, screenplay, production catalog | Partial. One editable scene, dialogue, cast, and camera cuts. | Show and episode catalogs, scene generation, multi-scene assembly, and production pack import. |
+| Cameras, grip, optics, staging, multicam | Partial. Focal length, camera targets, framing, cuts, pans, pushes, and pull-backs. | Sensor gates, lens kits, grip rigs, rack focus, eyelines, spacing, 180° checks, and multicam dailies. |
+| Editorial, finishing, slates, render queue | Partial. Picture, dialogue, and score lanes, cut-boundary edits, dialogue placement, guides, and MP4 export. | Editorial interchange, additional tracks, render queue, slates, and dailies burn-ins. |
+| Voices, performance, lip sync, utterance graphs | Partial. Local stock and reference voices, WAV takes, dialogue placement, Rhubarb, and mouth timing. | Utterance graph import and export, per-syllable direction, take recovery, pinned take manifests, and performance capture. |
+| Character creator, cutouts, pose and motion tools | Partial. Bundled characters, transparent art replacement, facial motion, 2.5D head deformation, and arm IK guides. | Reference tracing, pose capture, editable layer bindings, limbs and full rigs, wardrobe, reusable motions, and custom mesh characters. |
+| Material and lighting tools, character finishes | Partial. Baked 3.4.9 chairs and finish variants. | Editable PBR materials, cinema lights, skin and hair controls, and a native finishing path. |
+| Set and Prop Builder, asset library, CAD, signs | Partial. Chair and planter controls, placement anchors, and flat floor and outdoor presets. | Measured editable builds, snapping, room parts, reusable assets, custom props and signs. |
+| Photo-to-2.5D, Reference Canvas, Scan Studio | Partial. Transparent portrait import and legacy Blender metadata intake. | Photo-layer extraction, reference tracing, depth relief, scan reconstruction, and editable asset conversion. |
+| World Conditions, weather, stagecraft | Planned. | Ground interaction, gravity, wind, visibility checks, weather layers, and solver-driven stage motion. |
+
+The Music workspace uses the same project format, playback and export pipeline across the Mac and Windows launch paths. Track platform acceptance separately from feature coverage.

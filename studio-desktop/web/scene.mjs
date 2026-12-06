@@ -107,37 +107,45 @@ function actorFrame(a) {
   return [a.x*1280-w*.5, 718-h, w, h];
 }
 
-// Warp full-width texture bands through the neck so a head tilt keeps the portrait joined.
+// Give adjacent triangle clips a small overlap so independently antialiased
+// edges never expose the background through the portrait.
+function clipTriangle(c, points) {
+  const edges=points.map(([x,y],i)=>{
+    const [nextX,nextY]=points[(i+1)%3];
+    const dx=nextX-x, dy=nextY-y, length=Math.hypot(dx,dy);
+    return [dy/length,-dx/length,(dy*x-dx*y)/length+1.15];
+  });
+  const expanded=edges.map(([ax,ay,a],i)=>{
+    const [bx,by,b]=edges[(i+2)%3], det=ax*by-ay*bx;
+    return Math.abs(det)<.001?points[i]:[(a*by-ay*b)/det,(ax*b-a*bx)/det];
+  });
+  c.beginPath();
+  c.moveTo(...expanded[0]);c.lineTo(...expanded[1]);c.lineTo(...expanded[2]);
+  c.closePath();c.clip();
+}
+
+// Rotate the head as one piece and blend the tilt through the neck.
 function warpPortrait(c,img,w,h,angle) {
+  if(!angle){c.drawImage(img,0,0,w,h);return;}
   function at(x,y) {
-    const weight=Math.min(1,Math.max(0,(.59-y/h)/.18));
+    const progress=Math.min(1,Math.max(0,(.59-y/h)/.18));
+    const weight=progress*progress*(3-2*progress);
     const radians=angle*weight, dx=x-w*.5, dy=y-h*.46;
     return [w*.5+dx*Math.cos(radians)-dy*Math.sin(radians),
       h*.46+dx*Math.sin(radians)+dy*Math.cos(radians)];
   }
-  function triangle(y,dw,dh,a,b,d) {
-    c.save();
-    c.beginPath();
-    c.moveTo(...a);c.lineTo(...b);c.lineTo(...d);c.closePath();c.clip();
-    const horizontal=[b[0]-a[0],b[1]-a[1]];
-    const vertical=[d[0]-a[0],d[1]-a[1]];
-    c.transform(horizontal[0]/dw,horizontal[1]/dw,vertical[0]/dh,vertical[1]/dh,...a);
-    c.drawImage(img,0,-y,w,h);
-    c.restore();
-  }
-  if(!angle){c.drawImage(img,0,0,w,h);return at;}
-  const bands=24;
-  for(let i=0;i<bands;i++){
-    const y=i*h/bands, bottom=(i+1)*h/bands+.45;
+  const breaks=[0,.41,.43,.45,.47,.49,.51,.53,.55,.57,.59,1];
+  for(let i=0;i<breaks.length-1;i++){
+    const y=h*breaks[i], bottom=h*breaks[i+1], height=bottom-y;
     const a=at(0,y),b=at(w,y),d=at(0,bottom),e=at(w,bottom);
-    triangle(y,w,bottom-y,a,b,d);
-    c.save();c.beginPath();c.moveTo(...b);c.lineTo(...d);c.lineTo(...e);c.closePath();c.clip();
+    c.save();clipTriangle(c,[a,b,d]);
+    c.transform((b[0]-a[0])/w,(b[1]-a[1])/w,(d[0]-a[0])/height,(d[1]-a[1])/height,...a);
+    c.drawImage(img,0,-y,w,h);c.restore();
+    c.save();clipTriangle(c,[b,e,d]);
     const dx=[e[0]-d[0],e[1]-d[1]], dy=[e[0]-b[0],e[1]-b[1]];
-    c.transform(dx[0]/w,dx[1]/w,dy[0]/(bottom-y),dy[1]/(bottom-y),
-      b[0]-dx[0],b[1]-dx[1]);
+    c.transform(dx[0]/w,dx[1]/w,dy[0]/height,dy[1]/height,b[0]-dx[0],b[1]-dx[1]);
     c.drawImage(img,0,-y,w,h);c.restore();
   }
-  return at;
 }
 
 function drawActor(c,a,p,time,showRig) {

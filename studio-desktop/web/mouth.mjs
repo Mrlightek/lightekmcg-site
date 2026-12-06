@@ -81,10 +81,10 @@ export function speakingPortrait(image, actor, pose) {
   const top=Math.max(0,Math.floor(cy-spread*.37));
   const bottom=Math.min(image.height,Math.ceil(cy+spread*.83));
   if(xmin>=xmax||bottom-top<4)return image;
-  const cavity=c.createLinearGradient(0,cy-7,0,cy+spread*.47);
-  cavity.addColorStop(0,'#2b1014');
-  cavity.addColorStop(.62,'#401a21');
-  cavity.addColorStop(1,'#792f36');
+  const cavity=c.createLinearGradient(0,cy-4,0,cy+spread*.43);
+  cavity.addColorStop(0,'#241416');
+  cavity.addColorStop(.62,'#31171c');
+  cavity.addColorStop(1,'#5c2b30');
   for(let x=xmin;x<xmax;x++) {
     const outX=(x+.5-cx)/spread;
     const taper=smooth(clamp(1-Math.abs(outX)/1.28,0,1));
@@ -92,7 +92,7 @@ export function speakingPortrait(image, actor, pose) {
     const u=clamp((srcX-cx)/spread,-1,1);
     const lip=creaseAt(landmarks,srcX);
     const envelope=Math.pow(Math.max(0,1-u*u),.87);
-    const gap=opening*spread*.54*envelope;
+    const gap=opening*spread*.43*envelope;
     const seam=clamp(lip,top+1,bottom-1);
     // Let the jaw carry the opening, with a small lift at the upper lip.
     const upper=clamp(seam-gap*.045,top+1,bottom-1);
@@ -105,13 +105,20 @@ export function speakingPortrait(image, actor, pose) {
     if(gap>.22) {
       c.fillStyle=cavity;
       c.fillRect(x,upper-.75,1,lower-upper+1.5);
-      const toothProfile = Math.pow(Math.max(0,1-(u/.81)**2),.63);
-      const tooth = Math.min(gap*.20,2.8)*teeth*toothProfile;
-      if(tooth>.12) {
-        const toothTop = upper + Math.min(gap*.22,2.2);
-        const enamel = c.createLinearGradient(0,toothTop,0,toothTop+tooth);
-        enamel.addColorStop(0,'#a98171');
-        enamel.addColorStop(1,'#d7ba9f');
+      const side=Math.abs(u);
+      const profile=Math.sqrt(Math.max(0,1-(side/.74)**2));
+      // The two center incisors are broader than their neighbors. Shade the
+      // contacts lightly so the upper row reads as teeth rather than a stripe.
+      const slot=side<.245?side/.245:(side-.245)/.19;
+      const edge=Math.abs(slot-Math.round(slot));
+      const corner=smooth(clamp(edge/.13,0,1));
+      const tooth=Math.min(gap*.36,spread*.127)*teeth*profile*(.82+.18*corner);
+      if(tooth>.18) {
+        const toothTop=upper+Math.min(gap*.13,2);
+        const enamel=c.createLinearGradient(0,toothTop,0,toothTop+tooth);
+        enamel.addColorStop(0,'#8e6556');
+        enamel.addColorStop(.56,corner<.25?'#b08a74':'#c0a08a');
+        enamel.addColorStop(1,'#9b705e');
         c.fillStyle=enamel;
         c.fillRect(x,toothTop,1,tooth);
       }

@@ -40,6 +40,17 @@ Use **Plan** to write or import a Fountain screenplay and add production notes i
 For a custom voice on an environment with the existing Pocket TTS dependencies and models installed, set `LIGHTEK_POCKET_MODELS` to the model directory and optionally set `LIGHTEK_VOICE_PYTHON` to the dedicated Python runtime. Start Studio from that shell. The Voice panel accepts an authorized 3–15 second reference recording for the current speaker. The reference is held for the session. Generated WAV takes are saved in the project. Refer to the existing dependency manifest and model notice in `docker/studio-media/voice` for the worker and installation context.
 
 
+### Measured sets
+
+1. Open **Stage → New Measured Set** or choose **New measured set** in the **Set** inspector. Studio starts with a bare room and an optional doorway on the back wall.
+2. Set room and doorway dimensions in meters or feet and inches. Imperial fields accept entries such as `16' 6"`, `36 in`, and `13 1/2 in`. Studio stores all dimensions in meters.
+3. Add a **Chair**, **Desk**, or **Bench**. Their feet stay at floor level when you change their size. Set each prop's position from the room center and camera wall. Use **Snap prop to grid** to round its position to the room's snap spacing. Studio rejects edits that put the footprint beyond the floor.
+4. Use **Save set file** to write a reusable `.ltkset`. **Open set file** applies that room and its props to the current project. Saving a `.ltkstudio` includes a self-contained copy of the set.
+
+Use **Stage → Import Blender Dimensions** to open a JSON file made by Blender Studio's **Export Dimension Preset** command. Studio accepts rooms with rear doorways or no doorway, and places imported chair and desk presets on the measured floor. The room keeps its left, right, and back wall settings. The front is open for the camera and walls render as 2.5D surfaces without thickness.
+
+The measured room renders in the existing 2.5D camera and export pipeline. The camera still crops and moves through the projected view, and the portrait cast composites over the set. Legacy sample sets remain available in projects without a measured room.
+
 ### Camera, staging, and finishing
 
 - **Stage → Create Shot Camera at Playhead** inserts a named cut with the current shot's lens and framing. In **Camera**, choose a prime or anamorphic preset or dial in focal length and squeeze. The sensor gate changes the horizontal framing within the 16:9 preview and MP4.

@@ -297,8 +297,87 @@ const {chromium} = require('playwright');
     await page.locator('#project-file').setInputFiles(scenePath);
     await page.waitForFunction(()=>document.querySelector('#status').textContent==='Project opened');
     assert.equal(await page.locator('.clip.voice').count(),2);
+    const beforeSet=await preview();
+    await native('set-build');
+    assert.notEqual(await preview(),beforeSet);
+    await edit('Set name','Measured Nerd Gang waiting room');
+    await page.getByLabel('Dimensions',{exact:true}).selectOption('imperial');
+    await edit('Room width (ft/in)',`16' 6"`);
+    await edit('Doorway width (ft/in)','36 in');
+    await page.getByRole('button',{name:'Add chair',exact:true}).click();
+    await edit('From room center (ft/in)','61 1/2 in');
+    await page.getByRole('button',{name:'Snap prop to grid'}).click();
+    const position=await page.getByLabel('From room center (ft/in)').inputValue();
+    const depth=await page.getByLabel('From camera wall (ft/in)').inputValue();
+    const originalChair=await preview();
+    await edit('Prop height (ft/in)',`3' 2"`);
+    assert.notEqual(await preview(),originalChair);
+    assert.equal(await page.getByLabel('From room center (ft/in)').inputValue(),position);
+    assert.equal(await page.getByLabel('From camera wall (ft/in)').inputValue(),depth);
+    await edit('From room center (ft/in)','60 ft');
+    assert.match(await page.getByRole('status').textContent(),/outside the floor/);
+    assert.equal(await page.getByLabel('From room center (ft/in)').inputValue(),position);
+    await page.getByRole('button',{name:'Add desk',exact:true}).click();
+    const [setDownload]=await Promise.all([page.waitForEvent('download'),native('set-save')]);
+    const setPath=path.join(output,'Waiting-Room.ltkset');
+    await setDownload.saveAs(setPath);
+    const assembly=JSON.parse(await fs.readFile(setPath,'utf8'));
+    assert.equal(assembly.format,'lightek.set');
+    assert.equal(assembly.set.width,5.0292);
+    assert.equal(assembly.set.doorway.width,.9144);
+    assert.deepEqual(assembly.set.props.map(prop=>prop.kind),['chair','desk']);
+    assert.equal(assembly.set.props[0].x,1.6);
+    assert.equal(assembly.set.props[0].height,.9652);
+    assert.notEqual(assembly.set.props[0].x,assembly.set.props[1].x);
+    page.once('dialog',dialog=>dialog.accept());
+    await native('new');
+    await page.locator('#measured-set-file').setInputFiles(setPath);
+    await page.waitForFunction(()=>document.querySelector('#status').textContent==='Measured set opened');
+    assert.equal(await page.locator('#set-label').textContent(),'Measured Nerd Gang waiting room');
+    assert.equal(await page.getByLabel('Dimensions',{exact:true}).inputValue(),'imperial');
+    const [roomProject]=await Promise.all([page.waitForEvent('download'),native('save')]);
+    const roomPath=path.join(output,'Waiting-Room.ltkstudio');
+    await roomProject.saveAs(roomPath);
+    const roomScene=JSON.parse(await fs.readFile(roomPath,'utf8'));
+    assert.deepEqual(roomScene.measuredSet,assembly.set);
+    roomScene.duration=3;
+    roomScene.shots=[
+      {...roomScene.shots[0],start:0},
+      {id:'room-a',name:'Nevaeh close-up',focal:50,target:'nevaeh',start:1},
+      {id:'room-b',name:'Havic reverse',focal:50,target:'havic',start:2}
+    ];
+    await page.locator('#project-file').setInputFiles({name:'Room Check.ltkstudio',mimeType:'application/json',
+      buffer:Buffer.from(JSON.stringify(roomScene))});
+    await page.waitForFunction(()=>document.querySelector('#status').textContent==='Project opened');
+    const wide=await preview();
+    await seekFrame(24);
+    const closeup=await preview();
+    await seekFrame(48);
+    assert.equal(new Set([wide,closeup,await preview()]).size,3);
+    const [roomMovie]=await Promise.all([page.waitForEvent('download',{timeout:120000}),native('export')]);
+    await roomMovie.saveAs(path.join(output,'Waiting-Room-Proof.mp4'));
+    const importPreset=(kind,name,dimensions)=>page.locator('#dimension-preset-file').setInputFiles({
+      name:'Blender-Preset.json',mimeType:'application/json',
+      buffer:Buffer.from(JSON.stringify({format:'lightek.set-prop-preset/1',kind,name,dimensions}))
+    });
+    await importPreset('CHAIR','Blender chair',{width:.6,depth:.62,height:.92,seat:.47});
+    await page.waitForFunction(()=>document.querySelector('#status').textContent==='Blender dimensions imported');
+    assert.equal(await page.getByLabel('Prop name').inputValue(),'Blender chair');
+    await page.getByLabel('Dimensions',{exact:true}).selectOption('metric');
+    assert.equal(await page.getByLabel('Prop width (m)',{exact:true}).inputValue(),'0.6');
+    assert.equal(await page.getByLabel('Seat height (m)',{exact:true}).inputValue(),'0.47');
+    page.once('dialog',dialog=>dialog.accept());
+    await importPreset('ROOM','Blender waiting room',{width:6,depth:5,height:3.2,thickness:.15,
+      wall_front:true,wall_back:true,wall_left:false,wall_right:true,door_wall:'BACK',
+      door_width:1.05,door_height:2.12,door_offset:-1.7});
+    await page.waitForFunction(()=>document.querySelector('#status').textContent==='Blender dimensions imported');
+    assert.equal(await page.getByLabel('Set name').inputValue(),'Blender waiting room');
+    assert.equal(await page.getByLabel('Room width (m)',{exact:true}).inputValue(),'6');
+    assert.equal(await page.getByLabel('Doorway from center (m)',{exact:true}).inputValue(),'-1.7');
+    assert.equal(await page.getByLabel('Left wall',{exact:true}).isChecked(),false);
+    assert.equal(await page.getByLabel('Prop name').count(),0);
     assert.deepEqual(errors,[]);
-    console.log('Edited rig, chair, and lens. Generated four takes. Played, saved, reopened, and exported the 20-second cut.');
+    console.log('Exported Signed and the measured room. Verified set reuse, floor placement, and Blender preset import.');
   } finally {
     await browser.close();
   }

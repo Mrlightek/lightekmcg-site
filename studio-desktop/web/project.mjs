@@ -1,3 +1,4 @@
+import {validateSet} from './measured-set.mjs';
 import {validatePattern} from './score.mjs';
 import {screenplayLimit,notesLimit} from './screenplay.mjs';
 
@@ -162,6 +163,7 @@ export function readProject(p) {
   if (!p || p.format !== 'lightek.studio' || p.version !== 1) {
     throw new Error('Choose a version 1 .ltkstudio project.');
   }
+  if(p.measuredSet!==undefined)validateSet(p.measuredSet);
   const actors = p.actors;
   if (!text(p.title) || !text(p.show) || !text(p.scene) || !number(p.duration, 1, 60)
       || !number(p.bpm, 40, 200) || typeof p.music !== 'boolean' || !number(p.musicGain, 0, 1)

@@ -61,6 +61,10 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
 
         let stage = menu("Stage")
         addCommand("Set and Props", "set", to: stage)
+        addCommand("Import Blender Dimensions…", "set-import", to: stage)
+        addCommand("New Measured Set…", "set-build", to: stage)
+        addCommand("Open Measured Set…", "set-open", to: stage)
+        addCommand("Save Measured Set…", "set-save", to: stage)
         addCommand("World Conditions…", "weather", to: stage)
         addCommand("Camera and Lens", "camera", to: stage)
         addCommand("Create Shot Camera at Playhead", "add-cut", to: stage)

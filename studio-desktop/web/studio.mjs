@@ -1,4 +1,5 @@
 import {sample,readProject,fps,finishColors,chairNames,expressions,activeTake,lastAt,clamp,attachChair,setAnchors,horizontalOffsetLimit,groundSurfaces,cameraMoves,cameraGates,lensProfiles,actorPose,weatherPresets} from './project.mjs';
+import {blankSet,displayLength,importDimensionPreset,parseLength,placeProp,propPresets,readSetFile,snapProp,validateSet} from './measured-set.mjs';
 import {stage,cameraView,loadArt} from './scene.mjs';
 import {createMetalPreview} from './metal-preview.mjs';
 import {assignedActor,blockScreenplayScene,emptyPlanning,parseScreenplay,screenplayLimit} from './screenplay.mjs';
@@ -14,7 +15,7 @@ async function startStudio() {
   let player, playbackAttempt=0, bassOctave=2, beatPlaying=false;
   let exportHeight=540;
   let metalPreview=null;
-  let outlineIndex=0, titleId;
+  let outlineIndex=0, titleId, propId;
   const poseTimes=new WeakMap();
   const pendingSaves=new Map();
   const references=new Map();
@@ -34,6 +35,7 @@ async function startStudio() {
   const time=()=>frame/fps;
   const selectedActor=()=>project.actors.find(a=>a.id===actorId)??project.actors[0];
   const selectedShot=()=>project.shots.find(s=>s.id===shotId)??project.shots[0];
+  const selectedProp=()=>project.measuredSet?.props.find(prop=>prop.id===propId)??project.measuredSet?.props[0];
   const selectedTitle=()=>project.titles?.find(title=>title.id===titleId)??project.titles?.[0];
   const selectedPose=actor=>actor.poses?.find(pose=>pose.time===poseTimes.get(actor))??actor.poses?.[0];
   const selectedLine=()=>project.lines.find(l=>l.id===lineId)??project.lines[0];
@@ -41,7 +43,7 @@ async function startStudio() {
   const status=(message,bad=false)=>{$('status').textContent=message;$('status').classList.toggle('failure',bad);};
   const mark=()=>{dirty=true;status('Unsaved changes');};
   const report=error=>status(error.message||String(error),true);
-  const cleanName=()=>project.title.replace(/[^a-z0-9_-]+/gi,'-').replace(/^-|-$/g,'')||'Lightek-Studio';
+  const cleanName=(name=project.title)=>name.replace(/[^a-z0-9_-]+/gi,'-').replace(/^-|-$/g,'')||'Lightek-Studio';
 
   function button(label,attrs='') {return `<button ${attrs}>${escapeHTML(label)}</button>`;}
   function option(value,label,current) {return `<option value="${escapeHTML(value)}" ${String(value)===String(current)?'selected':''}>${escapeHTML(label)}</option>`;}
@@ -193,6 +195,93 @@ async function startStudio() {
       (scene?'<p>Save the selected scene as a separate Studio project.</p>':'');
   }
 
+  function measuredInspector(heading) {
+    const set=project.measuredSet;
+    const actions='<div class="actions">'+button('New measured set','data-action="set-build"')+
+      button('Open set file','data-action="set-open"')+
+      button('Import Blender dimensions','data-action="set-import"')+
+      (set?button('Save set file','data-action="set-save"'):'')+'</div>';
+    if(!set)return heading('Measured Set & Prop Builder',actions);
+    const unit=set.units==='metric'?'m':'ft/in';
+    const length=(label,key,value)=>textField(label+' ('+unit+')',key,displayLength(value,set.units),64);
+    const tint=(label,key,value)=>`<label>${label}<input type="color" data-field="${key}" value="${value}"></label>`;
+    const door=set.doorway, prop=selectedProp();
+    const walls=set.walls ?? {left:true,right:true,back:true};
+    const checkbox=(label,key,checked)=>`<label class="inline"><input type="checkbox" data-field="${key}" ${checked?'checked':''}> ${label}</label>`;
+    const presetButtons=Object.entries(propPresets).map(([key,preset])=>
+      button('Add '+preset.name.toLowerCase(),`data-action="set-add-${key}"`)).join('');
+    const room=heading('Measured room',textField('Set name','set-name',set.name,80)+
+      select('Dimensions','set-units',[['metric','Meters'],['imperial','Feet and inches']],set.units)+
+      '<div class="group">'+length('Room width','set-width',set.width)+length('Room depth','set-depth',set.depth)+
+      length('Ceiling height','set-height',set.height)+length('Snap spacing','set-grid',set.grid)+
+      tint('Wall color','set-wallColor',set.wallColor)+tint('Floor color','set-floorColor',set.floorColor)+'</div>'+
+      checkbox('Left wall','wall-left',walls.left)+checkbox('Right wall','wall-right',walls.right)+
+      checkbox('Back wall','wall-back',walls.back));
+    const doorControls=walls.back?heading('Back wall doorway',
+      checkbox('Include doorway','door-enabled',door.enabled)+
+      (door.enabled?'<div class="group">'+length('Doorway width','door-width',door.width)+
+        length('Doorway height','door-height',door.height)+length('Doorway from center','door-x',door.x)+'</div>':'')):'';
+    const propControls=heading('Furniture','<div class="actions">'+presetButtons+'</div>'+
+      (prop?select('Prop','prop-choice',set.props.map(item=>[item.id,item.name]),prop.id)+textField('Prop name','prop-name',prop.name,80)+
+        '<div class="group">'+length('Prop width','prop-width',prop.width)+length('Prop depth','prop-depth',prop.depth)+
+        length('Prop height','prop-height',prop.height)+(prop.kind==='chair'?length('Seat height','prop-seat',prop.seat):'')+
+        length('From room center','prop-x',prop.x)+length('From camera wall','prop-z',prop.z)+
+        tint('Furniture color','prop-color',prop.color)+'</div><div class="actions">'+
+        button('Snap prop to grid','data-action="set-snap"')+
+        button('Remove prop','data-action="set-remove"')+'</div>':''));
+    return actions+room+doorControls+propControls;
+  }
+
+  function changeMeasuredSet(key,input) {
+    const current=project.measuredSet;
+    const [group,field]=key.split('-');
+    if(key==='prop-choice'){propId=input.value;drawPanel();return;}
+    const prop=selectedProp();
+    const next={...current,doorway:{...current.doorway},props:current.props.map(item=>({...item}))};
+    if(group==='wall')next.walls={left:true,right:true,back:true,...current.walls,[field]:input.checked};
+    const target=group==='door'?next.doorway:group==='prop'?next.props.find(item=>item.id===prop.id):next;
+    const textFields=['name','units','wallColor','floorColor','color'];
+    try{
+      if(group!=='wall')target[field]=field==='enabled'?input.checked:textFields.includes(field)?input.value.trim():
+        parseLength(input.value,current.units);
+      project.measuredSet=validateSet(next);
+    } catch(error){drawPanel();throw error;}
+    stop();mark();redraw();
+  }
+
+  async function setAction(key) {
+    const current=project.measuredSet;
+    if(key==='set-import'){$('dimension-preset-file').click();return;}
+    if(key==='set-open'){
+      if(!current||confirm('Replace the measured set in this project?'))$('measured-set-file').click();
+      return;
+    }
+    if(key==='set-save'){
+      if(!current)throw new Error('Build or open a measured set first.');
+      const data=new Blob([JSON.stringify({format:'lightek.set',version:1,set:current},null,2)],{type:'application/json'});
+      if(await download(data,cleanName(current.name)+'.ltkset'))status('Set file saved');
+      return;
+    }
+    if(key==='set-build'){
+      if(current&&!confirm('Replace the measured set with an empty room?'))return;
+      project.measuredSet=blankSet();propId=null;
+    } else if(current) {
+      const prop=selectedProp();
+      const next={...current,props:[...current.props]};
+      if(key==='set-snap'&&prop)next.props=next.props.map(item=>item===prop?snapProp(next,prop):item);
+      if(key==='set-remove'&&prop)next.props=next.props.filter(item=>item!==prop);
+      if(key.startsWith('set-add-')){
+        const kind=key.slice(8), preset=propPresets[kind];
+        if(!preset)return;
+        const item=placeProp(next,{...preset,kind,id:id()});
+        next.props.push(item);
+        propId=item.id;
+      }
+      project.measuredSet=validateSet(next);
+    }
+    stop();mark();redraw();
+  }
+
   function drawPanel() {
     drawScoreWorkspace();
     drawPlanWorkspace();
@@ -234,16 +323,19 @@ async function startStudio() {
         ? field('Horizontal offset','chair-offsetX',Number(link.offsetX.toFixed(3)),-horizontalOffsetLimit,horizontalOffsetLimit,.001)
           + field('Depth offset','chair-offsetDepth',Number(link.offsetDepth.toFixed(3)),-1.15,1.15,.001)
         : field('Horizontal position','chair-x',c.x,0,1)+field('Depth','chair-depth',c.depth,.65,1.8);
-      section.innerHTML=heading('Ground',
+      const world=heading('World conditions',select('Weather','weather-kind',Object.entries(weatherPresets),weather.kind)+
+        (weather.kind==='clear'?'':field('Weather intensity (%)','weather-intensity',weather.intensity,0,100,1)+
+          (weather.kind==='fog'?'':field('Wind (%)','weather-wind',weather.wind,-100,100,1))));
+      const builder=measuredInspector(heading);
+      if(project.measuredSet){section.innerHTML=builder+world;return;}
+      section.innerHTML=builder+heading('Ground',
         select('Ground surface','ground-surface',Object.entries(groundSurfaces).map(([id,surface])=>[id,surface.label]),ground.surface)+
         groundFields+roadWidth)+heading('Chair',
         select('Style','style',Object.entries(chairNames),c.style)+
         select('Upholstery','finish',[['WEAVE','Linen weave'],['LEATHER','Cognac leather'],['VELVET','Burgundy velvet'],['RATTAN','Honey rattan']],c.finish)+
         select('Place relative to','chair-anchor',anchors,link?.target ?? '')+
         '<div class="group">'+placement+field('Height (m)','chair-height',c.height,.4,1.5)+'</div>')+planterFields+
-        heading('World conditions',select('Weather','weather-kind',Object.entries(weatherPresets),weather.kind)+
-          (weather.kind==='clear'?'':field('Weather intensity (%)','weather-intensity',weather.intensity,0,100,1)+
-            (weather.kind==='fog'?'':field('Wind (%)','weather-wind',weather.wind,-100,100,1))));
+        world;
     } else if(tab==='Rig') {
       const a=selectedActor(), r=a.rig, pose=selectedPose(a);
       section.innerHTML=heading(a.name,
@@ -314,6 +406,7 @@ async function startStudio() {
 
   function redraw() {
     $('title').textContent=project.title; $('subtitle').textContent=project.show;
+    $('set-label').textContent=project.measuredSet?.name ?? 'Waiting-room chair';
     $('scene-name').textContent=project.scene; $('duration').textContent=format(project.duration);
     $('scrub').max=frameCount()-1;
     $('import-tab').hidden=!project.blend;
@@ -369,6 +462,7 @@ async function startStudio() {
     const {field:key}=input.dataset,v=input.value,a=selectedActor(),s=selectedShot(),line=selectedLine();
     if(input.type==='number'&&(v===''||!Number.isFinite(input.valueAsNumber))) {drawPanel();return;}
     const n=input.type==='number'?clamp(input.valueAsNumber,Number(input.min),Number(input.max)):Number(v);
+    if(/^(set|prop|door|wall)-/.test(key)){changeMeasuredSet(key,input);return;}
     if(key==='plan-scene'){outlineIndex=n;drawPlanInspector();return;}
     if(key==='actor'){actorId=v;drawPanel();seek(frame);return;}
     if(key==='rig'){rig=input.checked;seek(frame);return;}
@@ -486,6 +580,7 @@ async function startStudio() {
 
   async function action(key) {
     if(exporting)return;
+    if(key.startsWith('set-'))return setAction(key);
     const line=selectedLine();
     if(key==='voice') {
       const trigger=$('panel').querySelector('[data-action=voice]');trigger.disabled=true;
@@ -608,7 +703,7 @@ async function startStudio() {
   async function showProject(next) {
     stop();await loadArt(next);drag=null;project=next;frame=0;bassOctave=2;references.clear();
     actorId=project.actors[0].id;shotId=project.shots[0].id;lineId=project.lines[0]?.id;
-    tab='Camera';outlineIndex=0;dirty=false;redraw();
+    tab='Camera';outlineIndex=0;propId=null;dirty=false;redraw();
   }
 
   async function newDialogueScene() {
@@ -658,6 +753,35 @@ async function startStudio() {
       }
     }
   }
+
+  $('dimension-preset-file').addEventListener('change',async e=>{
+    const file=e.target.files[0];e.target.value='';
+    if(!file||exporting)return;
+    try{
+      if(file.size>32_768)throw new Error('Choose a Blender dimension preset under 32 KB.');
+      const target=project, previous=target.measuredSet, importedId=id();
+      const source=JSON.parse(await file.text());
+      if(exporting||target!==project||previous!==target.measuredSet)return;
+      const set=importDimensionPreset(source,previous,importedId);
+      if(source.kind==='ROOM'&&previous&&!confirm('Replace the measured set with this Blender room preset?'))return;
+      if(exporting||target!==project||previous!==target.measuredSet)return;
+      target.measuredSet=set;propId=source.kind==='ROOM'?null:importedId;tab='Set';
+      stop();mark();redraw();status('Blender dimensions imported');
+    }catch(error){report(error);}
+  });
+
+  $('measured-set-file').addEventListener('change',async e=>{
+    const file=e.target.files[0];e.target.value='';
+    if(!file||exporting)return;
+    try {
+      if(file.size>128_000)throw new Error('Choose a set file under 128 KB.');
+      const target=project, previous=target.measuredSet;
+      const set=readSetFile(JSON.parse(await file.text()));
+      if(exporting||target!==project||previous!==target.measuredSet)return;
+      target.measuredSet=set;propId=null;tab='Set';
+      stop();mark();redraw();status('Measured set opened');
+    }catch(error){report(error);}
+  });
 
   $('screenplay-file').addEventListener('change',async e=>{
     const file=e.target.files[0];e.target.value='';
@@ -904,6 +1028,7 @@ async function startStudio() {
     ['generate',voiceAction('voice')],['align',voiceAction('align')],
     ['loop',()=>{if(tab!=='Music')switchTab('Music');return playBeat();}],
     ['score-wav',()=>action('bounce-score')],['mix-wav',()=>action('bounce')],
+    ...['build','open','save','import'].map(key=>['set-'+key,()=>{switchTab('Set');return setAction('set-'+key);}]),
     ['weather',()=>{switchTab('Set');$('panel').querySelector('[data-field=weather-kind]').focus();}],
     ['apply-lens',()=>{switchTab('Camera');$('panel').querySelector('[data-field=lens-profile]').focus();}],
     ['key-pose',()=>{switchTab('Rig');return action('key-pose');}],

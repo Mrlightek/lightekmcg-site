@@ -1,3 +1,4 @@
+import {drawMeasuredStage} from './measured-stage.mjs';
 import {lastAt, solveArm, chairPlacement, floorHorizon, floorYAtDepth, setPropParallax, setAnchors, groundSurfaces, fps, actorPose, cameraGates} from './project.mjs';
 import {speakingPortrait,speechPose} from './mouth.mjs';
 import {animateUpperFace,upperFacePose} from './upper-face.mjs';
@@ -256,6 +257,7 @@ export function cameraView(project,time) {
 }
 
 function backdrop(c, project, pan) {
+  if(project.measuredSet){drawMeasuredStage(c,project.measuredSet);return;}
   const outside=project.ground && project.ground.surface!=='room';
   if(outside) exterior(c,project.ground);
   else room(c,pan,project.planter ?? setAnchors.planter);

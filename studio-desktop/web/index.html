@@ -19,7 +19,7 @@
     <h2>Production</h2>
     <div class="bin-section"><h3>Scenes</h3><button class="scene-current" id="scene-name"></button></div>
     <div class="bin-section"><h3>Cast</h3><div id="cast"></div></div>
-    <div class="bin-section"><h3>Set &amp; props</h3><button data-tab="Set">▧ <span>Waiting-room chair</span></button></div>
+    <div class="bin-section"><h3>Set &amp; props</h3><button data-tab="Set">▧ <span id="set-label">Waiting-room chair</span></button></div>
     <div class="bin-section"><h3>Cameras</h3><div id="shot-list"></div></div>
     <div class="bin-foot"><button id="import">Import .blend</button></div>
   </aside>
@@ -82,6 +82,8 @@
   </section>
 </main>
 <footer><span id="status" role="status">Opening project…</span><button id="cancel" hidden>Cancel export</button><span class="version">STUDIO DESKTOP · 0.1</span></footer>
+<input id="dimension-preset-file" type="file" accept=".json,application/json" hidden>
+<input id="measured-set-file" type="file" accept=".ltkset,application/json" hidden>
 <input id="project-file" type="file" accept=".ltkstudio,application/json" hidden>
 <input id="screenplay-file" type="file" accept=".fountain,.txt,text/plain" hidden>
 <input id="blend-file" type="file" accept=".blend" hidden>

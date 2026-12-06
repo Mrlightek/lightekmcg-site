@@ -64,7 +64,9 @@ class LTK_MT_workspace_cast(ProductionMenu, bpy.types.Menu):
 
 class LTK_MT_workspace_stage(ProductionMenu, bpy.types.Menu):
     bl_label = "Stage"
-    operations = ("cad_build", "build_set", "place_actor", "apply_blocking_facing",
+    operations = ("cad_build", "set_make_asset", "set_create_assembly", "set_place_asset",
+                  "set_open_assembly", "set_stage_scene", "set_export_assembly", None,
+                  "build_set", "place_actor", "apply_blocking_facing",
                   None, "build_camera", "build_lighting_look", "build_practical")
 
 

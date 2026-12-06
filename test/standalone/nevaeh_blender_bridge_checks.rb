@@ -44,7 +44,9 @@ class NevaehBlenderBridgeChecks < Minitest::Test
   end
 
   def test_catalog_has_the_registered_release_and_filters_by_label
-    assert_equal 172, Bridge.catalog.fetch("operators").size
+    assert_equal 178, Bridge.catalog.fetch("operators").size
+    assert_equal 172, Bridge.catalog([3, 4, 4]).fetch("operators").size
+    assert_includes Bridge.catalog_reply(@admin, "stage set in scene")["text"], "/blender run set_stage_scene"
     assert_equal 171, Bridge.catalog([3, 4, 3]).fetch("operators").size
     assert_includes Bridge.catalog_reply(@admin, "open lightek studio workspace")["text"], "/blender run open_studio_workspace"
     assert_includes Bridge.catalog_reply(@admin, "")["text"], "/blender tools character_studio"
@@ -82,7 +84,7 @@ class NevaehBlenderBridgeChecks < Minitest::Test
       refute_includes JSON.generate(connected), "a" * 32
 
       viewer = Bridge.toolbox(User.new(8, "client"))
-      assert_equal [3, 4, 4], viewer[:version]
+      assert_equal [3, 4, 5], viewer[:version]
       refute viewer[:available]
       refute viewer[:connected]
     end

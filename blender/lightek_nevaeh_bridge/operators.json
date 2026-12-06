@@ -2,7 +2,7 @@
   "version": [
     3,
     4,
-    4
+    5
   ],
   "operators": {
     "add_dialogue": {
@@ -785,11 +785,47 @@
       "invoke": true,
       "modal": true
     },
+    "set_create_assembly": {
+      "label": "Create Set Assembly",
+      "category": "set_workflow",
+      "invoke": true,
+      "modal": true
+    },
+    "set_export_assembly": {
+      "label": "Save Set Collection",
+      "category": "set_workflow",
+      "invoke": true,
+      "modal": true
+    },
+    "set_make_asset": {
+      "label": "Make Asset from Selection",
+      "category": "set_workflow",
+      "invoke": true,
+      "modal": true
+    },
+    "set_open_assembly": {
+      "label": "Open Set Assembly",
+      "category": "set_workflow",
+      "invoke": false,
+      "modal": false
+    },
+    "set_place_asset": {
+      "label": "Place Asset in Set",
+      "category": "set_workflow",
+      "invoke": false,
+      "modal": false
+    },
     "set_shot_range": {
       "label": "Apply Range and FPS",
       "category": "shot_tools",
       "invoke": false,
       "modal": false
+    },
+    "set_stage_scene": {
+      "label": "Stage Set in Scene",
+      "category": "set_workflow",
+      "invoke": true,
+      "modal": true
     },
     "set_voice_take_mastering": {
       "label": "Apply Loudness Settings to Take",

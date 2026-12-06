@@ -51,6 +51,14 @@ Use **Stage → Import Blender Dimensions** to open a JSON file made by Blender 
 
 The measured room renders in the existing 2.5D camera and export pipeline. The camera still crops and moves through the projected view, and the portrait cast composites over the set. Legacy sample sets remain available in projects without a measured room.
 
+### Shot lighting and rack focus
+
+- **Stage → Actor-Follow Lighting** opens the **Light** inspector. Select a shot and an actor. Adjust screen-left or screen-right key direction, key color, fill, and exposure. The treatment follows the portrait as it moves. Use **Reset actor lighting** to clear that actor's settings for the shot.
+- **Stage → Set Practical Light** opens the practical controls. Enable the light to add a localized pool of colored light on the set. Adjust its position, radius, and intensity. It stays in place as the camera reframes.
+- **Stage → Rack Focus** opens **Focus** in the **Camera** inspector. Select the starting and ending subjects and enter the start offset after the cut, duration, and defocus amount. Choose the same subject at both ends for a fixed focus. A cut ends the current shot's focus treatment.
+
+These controls work on the 2.5D portrait and set layers. Selective focus is based on the chosen subject layers, so you can shift attention between characters staged at a similar depth. Lighting, focus, and the practical render in preview and MP4 export.
+
 ### Camera, staging, and finishing
 
 - **Stage → Create Shot Camera at Playhead** inserts a named cut with the current shot's lens and framing. In **Camera**, choose a prime or anamorphic preset or dial in focal length and squeeze. The sensor gate changes the horizontal framing within the 16:9 preview and MP4.

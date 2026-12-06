@@ -1,3 +1,4 @@
+import {neutralLight,standardPractical} from './cinematography.mjs';
 import {sample,readProject,fps,finishColors,chairNames,expressions,activeTake,lastAt,clamp,attachChair,setAnchors,horizontalOffsetLimit,groundSurfaces,cameraMoves,cameraGates,lensProfiles,actorPose,weatherPresets} from './project.mjs';
 import {blankSet,displayLength,importDimensionPreset,parseLength,placeProp,propPresets,readSetFile,snapProp,validateSet} from './measured-set.mjs';
 import {stage,cameraView,loadArt} from './scene.mjs';
@@ -282,6 +283,39 @@ async function startStudio() {
     stop();mark();redraw();
   }
 
+  function cameraFocus(shot) {
+    const focus=shot.focus;
+    const heading='<h3 id="focus-heading" tabindex="-1">Focus</h3>';
+    const enabled=`<label class="inline"><input type="checkbox" data-field="focus-enabled" ${focus?'checked':''}> Enable selective focus</label>`;
+    if(!focus)return heading+enabled;
+    const subjects=[['','Set'],...project.actors.map(actor=>[actor.id,actor.name])];
+    return heading+enabled+select('Focus from','focus-from',subjects,focus.from)+
+      select('Focus to','focus-to',subjects,focus.to)+
+      '<div class="group">'+field('Rack start after cut (s)','focus-start',focus.start,0,60,1/fps)+
+      field('Rack duration (s)','focus-duration',focus.duration,1/fps,60,1/fps)+
+      field('Defocus amount (%)','focus-strength',focus.strength,0,100,1)+'</div>';
+  }
+
+  function lightingPanel(heading) {
+    const shot=selectedShot(), actor=selectedActor(), cast=shot.lighting?.cast ?? {};
+    const light=Object.prototype.hasOwnProperty.call(cast,actor.id)?cast[actor.id]:neutralLight;
+    const practical=shot.lighting?.practical;
+    const color=(label,key,value)=>`<label>${label}<input type="color" data-field="${key}" value="${value}"></label>`;
+    return heading('Lighting',select('Shot','shot',project.shots.map(shot=>[shot.id,shot.name]),shot.id)+
+      select('Actor','actor',project.actors.map(actor=>[actor.id,actor.name]),actor.id))+
+      heading('Actor-follow lighting',select('Key direction','light-side',[['left','Screen left'],['right','Screen right']],light.side)+
+        '<div class="group">'+field('Key level (%)','light-key',light.key,0,100,1)+
+        field('Fill level (%)','light-fill',light.fill,0,100,1)+
+        field('Exposure adjustment','light-exposure',light.exposure,-100,100,1)+
+        color('Key color','light-color',light.color)+'</div>'+
+        (light!==neutralLight?'<div class="actions">'+button('Reset actor lighting','data-action="light-reset"')+'</div>':''))+
+      heading('Set practical',`<label class="inline"><input type="checkbox" data-field="practical-enabled" ${practical?'checked':''}> Enable practical light</label>`+
+        (practical?'<div class="group">'+field('Practical level (%)','practical-intensity',practical.intensity,0,100,1)+
+          field('Practical X (%)','practical-x',practical.x,0,100,1)+field('Practical Y (%)','practical-y',practical.y,0,100,1)+
+          field('Practical radius (%)','practical-radius',practical.radius,5,75,1)+
+          color('Practical color','practical-color',practical.color)+'</div>':''));
+  }
+
   function drawPanel() {
     drawScoreWorkspace();
     drawPlanWorkspace();
@@ -305,7 +339,9 @@ async function startStudio() {
         field('Frame Y (%)','frameY',s.frameY ?? 0,-25,25,1)+'</div>'+
         select('Camera move','camera-move',Object.entries(cameraMoves),s.move ?? 'locked')+
         (s.move && s.move!=='locked'?field('Move amount (%)','moveAmount',s.moveAmount ?? 12,1,25,1):'')+
-        '<div class="actions">'+button('Add cut at playhead','data-action="add-cut"')+'</div>');
+        '<div class="actions">'+button('Add cut at playhead','data-action="add-cut"')+'</div>')+cameraFocus(s);
+    } else if(tab==='Light') {
+      section.innerHTML=lightingPanel(heading);
     } else if(tab==='Set') {
       const c=project.chair, link=c.attachment;
       const planter=project.planter ?? setAnchors.planter;
@@ -498,6 +534,25 @@ async function startStudio() {
       if(!v){drawPanel();return;}
       const [focal,squeeze]=v.split(':').map(Number);
       Object.assign(s,{focal,squeeze});
+    } else if(key.startsWith('focus-')){
+      const setting=key.slice(6);
+      if(setting==='enabled'){
+        if(input.checked){
+          const from=project.actors.find(a=>a.id===s.target)?.id ?? project.actors[0].id;
+          const to=project.actors.find(a=>a.id!==from)?.id ?? '';
+          s.focus={from,to,start:0,duration:1.5,strength:65};
+        } else delete s.focus;
+      } else s.focus[setting]=['from','to'].includes(setting)?v:n;
+    } else if(key.startsWith('light-')){
+      const setting=key.slice(6), lighting=s.lighting ??= {cast:{}};
+      const previous=Object.prototype.hasOwnProperty.call(lighting.cast,a.id)?lighting.cast[a.id]:neutralLight;
+      lighting.cast={...lighting.cast,[a.id]:{...previous,[setting]:['side','color'].includes(setting)?v:n}};
+    } else if(key.startsWith('practical-')){
+      const setting=key.slice(10), lighting=s.lighting ??= {cast:{}};
+      if(setting==='enabled'){
+        if(input.checked)lighting.practical={...standardPractical};
+        else delete lighting.practical;
+      } else lighting.practical[setting]=setting==='color'?v:n;
     } else if(key==='camera-gate')s.gate=v;
     else if(key==='shot-name'){
       if(!v.trim()){drawPanel();throw new Error('Enter a shot name.');}
@@ -610,12 +665,16 @@ async function startStudio() {
       await download(await makeMix({...project,lines:[]}),cleanName()+'-Score.wav');status('Score WAV ready');
     }
     else if(key==='bounce') {await download(await makeMix(project),cleanName()+'-Mix.wav');status('Mix ready');}
-    else if(key==='add-cut') {
+    else if(key==='light-reset') {
+      delete selectedShot().lighting.cast[selectedActor().id];
+      stop();mark();redraw();
+    } else if(key==='add-cut') {
       if(project.shots.length>=48)throw new Error('This project already has 48 cuts.');
       if(project.shots.some(s=>s.start===time()))throw new Error('Move the playhead away from an existing cut.');
       const previous=cameraView(project,time()).shot;
       const shot={id:id(),name:'Shot '+(project.shots.length+1),start:time(),focal:previous.focal,
         target:previous.target,gate:previous.gate,squeeze:previous.squeeze,frameX:previous.frameX ?? 0,frameY:previous.frameY ?? 0};
+      if(previous.lighting)shot.lighting=JSON.parse(JSON.stringify(previous.lighting));
       project.shots.push(shot);shotId=shot.id;mark();redraw();
     } else if(key==='key-pose') {
       const actor=selectedActor(), at=time();
@@ -1030,6 +1089,9 @@ async function startStudio() {
     ['score-wav',()=>action('bounce-score')],['mix-wav',()=>action('bounce')],
     ...['build','open','save','import'].map(key=>['set-'+key,()=>{switchTab('Set');return setAction('set-'+key);}]),
     ['weather',()=>{switchTab('Set');$('panel').querySelector('[data-field=weather-kind]').focus();}],
+    ['lighting',showTab('Light')],
+    ['practical',()=>{switchTab('Light');$('panel').querySelector('[data-field=practical-enabled]').focus();}],
+    ['rack-focus',()=>{switchTab('Camera');$('focus-heading').focus();}],
     ['apply-lens',()=>{switchTab('Camera');$('panel').querySelector('[data-field=lens-profile]').focus();}],
     ['key-pose',()=>{switchTab('Rig');return action('key-pose');}],
     ['add-title',()=>{switchTab('Finish');return action('add-title');}],

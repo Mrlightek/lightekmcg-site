@@ -1,3 +1,5 @@
+import {focusAmount} from './cinematography.mjs';
+import {effectLayer,portraitLight,practicalLight,softLayer} from './shot-effects.mjs';
 import {drawMeasuredStage} from './measured-stage.mjs';
 import {lastAt, solveArm, chairPlacement, floorHorizon, floorYAtDepth, setPropParallax, setAnchors, groundSurfaces, fps, actorPose, cameraGates} from './project.mjs';
 import {speakingPortrait,speechPose} from './mouth.mjs';
@@ -205,7 +207,7 @@ function warpPortrait(c,img,w,h,angle) {
   }
 }
 
-function drawActor(c,a,p,time,showRig) {
+function drawActor(c,a,p,time,showRig,light,softness,view) {
   const img=images.get(a.art);
   if (!img) return;
   const poseTransform=actorPose(a,time);
@@ -213,24 +215,34 @@ function drawActor(c,a,p,time,showRig) {
   const reaction=dialogueReaction(p,a,time);
   const rock=Math.sin(time*2+a.x*5)*2, bend=(poseTransform.headAngle+reaction.tilt)*Math.PI/180;
   const lineY=h*.48;
-  c.save(); c.translate(x,y+rock);
   const pose=applyMouthReaction(speechPose(p,a,time),reaction);
-  const portrait=speakingPortrait(img,a,pose);
-  warpPortrait(c,animateUpperFace(portrait,a,upperFacePose(p,a,time,reaction)),w,h,bend);
-  if(showRig) {
-    const bodyWidth = a.rig.shoulderWidth/a.rig.height*h;
-    const shoulders = [w*.5-bodyWidth*.5,w*.5+bodyWidth*.5];
-    const neck = [w*.5,lineY], pelvis = [w*.5,h*.89];
-    path(c,'#ffd17c',[neck,pelvis],2);
-    for (const [i, side] of ['left','right'].entries()) {
-      const shoulder = [shoulders[i], h*.55], target = a.rig[side].wrist.map((v,j)=>v*[w,h][j]);
-      const upper = a.rig.upperArm/a.rig.height*h, lower = a.rig.forearm/a.rig.height*h;
-      const arm = solveArm(shoulder,target,upper,lower,i===0?1:-1);
-      path(c,'#ffd17c',[neck,shoulder,arm.elbow,arm.wrist],2);
-      for(const point of [shoulder,arm.elbow,arm.wrist]) ellipse(c,'#ffd17c',...point,5,5);
-    }
-    for(const point of [neck,pelvis]) ellipse(c,'#ffd17c',...point,5,5);
+  const portrait=animateUpperFace(speakingPortrait(img,a,pose),a,upperFacePose(p,a,time,reaction));
+  const isolated=light||softness>0?effectLayer('portrait',1312,752):null;
+  const target=isolated ?? c;
+  target.save();
+  if(isolated)target.translate(16,16);
+  cameraTransform(target,view);
+  target.translate(x,y+rock);
+  warpPortrait(target,portrait,w,h,bend);
+  portraitLight(target,light,w,h);
+  target.restore();
+  if(isolated)c.drawImage(softLayer(isolated.canvas,softness*12),-16,-16);
+  if(!showRig)return;
+  c.save();
+  cameraTransform(c,view);
+  c.translate(x,y+rock);
+  const bodyWidth = a.rig.shoulderWidth/a.rig.height*h;
+  const shoulders = [w*.5-bodyWidth*.5,w*.5+bodyWidth*.5];
+  const neck = [w*.5,lineY], pelvis = [w*.5,h*.89];
+  path(c,'#ffd17c',[neck,pelvis],2);
+  for (const [i, side] of ['left','right'].entries()) {
+    const shoulder = [shoulders[i], h*.55], target = a.rig[side].wrist.map((v,j)=>v*[w,h][j]);
+    const upper = a.rig.upperArm/a.rig.height*h, lower = a.rig.forearm/a.rig.height*h;
+    const arm = solveArm(shoulder,target,upper,lower,i===0?1:-1);
+    path(c,'#ffd17c',[neck,shoulder,arm.elbow,arm.wrist],2);
+    for(const point of [shoulder,arm.elbow,arm.wrist]) ellipse(c,'#ffd17c',...point,5,5);
   }
+  for(const point of [neck,pelvis]) ellipse(c,'#ffd17c',...point,5,5);
   c.restore();
 }
 
@@ -264,9 +276,14 @@ function backdrop(c, project, pan) {
   drawChair(c,{...project.chair,...chairPlacement(project,pan)});
 }
 
-function cast(c, project, time, selected) {
+function cast(c,project,time,selected,view) {
+  const {shot}=view;
+  const lights=shot.lighting?.cast ?? {};
   [...project.actors].sort((a,b)=>actorPose(b,time).depth-actorPose(a,time).depth)
-    .forEach(actor=>drawActor(c,actor,project,time,selected===actor.id));
+    .forEach(actor=>{
+      const light=Object.prototype.hasOwnProperty.call(lights,actor.id)?lights[actor.id]:null;
+      drawActor(c,actor,project,time,selected===actor.id,light,focusAmount(shot.focus,time-shot.start,actor.id),view);
+    });
 }
 
 function vignette(c) {
@@ -329,18 +346,21 @@ function weatherLayer(c,weather,time,foreground) {
 }
 
 function drawBackground(c,project,time,view) {
-  c.save();
-  cameraTransform(c,view);
-  backdrop(c,project,(640-view.x)/3);
-  c.restore();
+  const {shot}=view;
+  const softness=focusAmount(shot.focus,time-shot.start,'');
+  const target=softness>0?effectLayer('set',1312,752):c;
+  target.save();
+  if(target!==c)target.translate(16,16);
+  cameraTransform(target,view);
+  backdrop(target,project,(640-view.x)/3);
+  if(shot.lighting?.practical)practicalLight(target,shot.lighting.practical);
+  target.restore();
+  if(target!==c)c.drawImage(softLayer(target.canvas,softness*10),-16,-16);
   weatherLayer(c,project.weather,time,false);
 }
 
 function drawCast(c,project,time,view,selected) {
-  c.save();
-  cameraTransform(c,view);
-  cast(c,project,time,selected);
-  c.restore();
+  cast(c,project,time,selected,view);
 }
 
 function finishFrame(c,project,time) {

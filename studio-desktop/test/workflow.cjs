@@ -354,6 +354,59 @@ const {chromium} = require('playwright');
     const closeup=await preview();
     await seekFrame(48);
     assert.equal(new Set([wide,closeup,await preview()]).size,3);
+    await seekFrame(0);
+    const portrait=(x,y)=>page.locator('#viewport').evaluate((canvas,{x,y})=>
+      Array.from(canvas.getContext('2d').getImageData(x,y,56,56).data),{x,y});
+    const leftFace=()=>portrait(452,339), rightFace=()=>portrait(738,304);
+    const nevaehUnlit=await leftFace(), havicUnlit=await rightFace();
+    await native('lighting');
+    await edit('Key level (%)','58');
+    await edit('Fill level (%)','14');
+    assert.notDeepEqual(await leftFace(),nevaehUnlit);
+    assert.deepEqual(await rightFace(),havicUnlit);
+    const nevaehLit=await leftFace();
+    await page.getByLabel('Actor',{exact:true}).selectOption('havic');
+    await page.getByLabel('Key direction',{exact:true}).selectOption('right');
+    await edit('Exposure adjustment','-20');
+    assert.deepEqual(await leftFace(),nevaehLit);
+    assert.notDeepEqual(await rightFace(),havicUnlit);
+    const beforePractical=await portrait(897,178);
+    await native('practical');
+    await page.getByLabel('Enable practical light').check();
+    await edit('Practical level (%)','50');
+    assert.notDeepEqual(await portrait(897,178),beforePractical);
+    await native('rack-focus');
+    assert.equal(await page.locator('#focus-heading').evaluate(el=>document.activeElement===el),true);
+    await page.getByLabel('Enable selective focus').check();
+    await page.getByLabel('Focus from').selectOption('nevaeh');
+    await page.getByLabel('Focus to').selectOption('havic');
+    await edit('Rack start after cut (s)','0.125');
+    await edit('Rack duration (s)','0.625');
+    await edit('Defocus amount (%)','85');
+    const detail=data=>{
+      let total=0;
+      for(let i=4;i<data.length;i+=4){
+        if(i%(56*4)!==0)total+=Math.abs(data[i]-data[i-4]);
+      }
+      return total;
+    };
+    const startNevaeh=detail(await leftFace()), startHavic=detail(await rightFace());
+    await seekFrame(20);
+    assert.ok(detail(await leftFace())<startNevaeh*.85,'Nevaeh softens during the rack');
+    assert.ok(detail(await rightFace())>startHavic*1.15,'Havic sharpens during the rack');
+    const [lightingSave]=await Promise.all([page.waitForEvent('download'),native('save')]);
+    const lightingPath=path.join(output,'Waiting-Room-Lighting.ltkstudio');
+    await lightingSave.saveAs(lightingPath);
+    const checked=JSON.parse(await fs.readFile(lightingPath,'utf8'));
+    assert.deepEqual(checked.shots[0].focus,{from:'nevaeh',to:'havic',start:.125,duration:.625,strength:85});
+    assert.equal(checked.shots[0].lighting.cast.nevaeh.key,58);
+    assert.equal(checked.shots[0].lighting.cast.havic.exposure,-20);
+    assert.equal(checked.shots[0].lighting.practical.intensity,50);
+    assert.equal(checked.shots[1].focus,undefined);
+    await page.locator('#project-file').setInputFiles(lightingPath);
+    await page.waitForFunction(()=>document.querySelector('#status').textContent==='Project opened');
+    assert.equal(await page.getByLabel('Focus to').inputValue(),'havic');
+    assert.equal(detail(await leftFace()),startNevaeh);
     const [roomMovie]=await Promise.all([page.waitForEvent('download',{timeout:120000}),native('export')]);
     await roomMovie.saveAs(path.join(output,'Waiting-Room-Proof.mp4'));
     const importPreset=(kind,name,dimensions)=>page.locator('#dimension-preset-file').setInputFiles({
@@ -377,7 +430,7 @@ const {chromium} = require('playwright');
     assert.equal(await page.getByLabel('Left wall',{exact:true}).isChecked(),false);
     assert.equal(await page.getByLabel('Prop name').count(),0);
     assert.deepEqual(errors,[]);
-    console.log('Exported Signed and the measured room. Verified set reuse, floor placement, and Blender preset import.');
+    console.log('Exported Signed and the measured room. Verified separate cast lighting, a Nevaeh-to-Havic rack, and Blender preset import.');
   } finally {
     await browser.close();
   }

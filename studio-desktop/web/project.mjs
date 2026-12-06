@@ -1,3 +1,4 @@
+import {validFocus,validLighting} from './cinematography.mjs';
 import {validateSet} from './measured-set.mjs';
 import {validatePattern} from './score.mjs';
 import {screenplayLimit,notesLimit} from './screenplay.mjs';
@@ -229,6 +230,8 @@ export function readProject(p) {
       || !p.shots.some(s => s.start === 0)
       || p.shots.some(s => !text(s.id) || !text(s.name) || !number(s.focal,14,135)
         || !stamp(s.start,p.duration) || (s.target !== 'both' && !ids.has(s.target))
+        || (s.focus !== undefined && !validFocus(s.focus,ids))
+        || (s.lighting !== undefined && !validLighting(s.lighting,ids))
         || (s.gate !== undefined && !Object.prototype.hasOwnProperty.call(cameraGates,s.gate))
         || (s.squeeze !== undefined && !number(s.squeeze,1,2.2))
         || (s.frameX !== undefined && !number(s.frameX,-25,25))

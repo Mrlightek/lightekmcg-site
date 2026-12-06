@@ -67,6 +67,9 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         addCommand("Save Measured Set…", "set-save", to: stage)
         addCommand("World Conditions…", "weather", to: stage)
         addCommand("Camera and Lens", "camera", to: stage)
+        addCommand("Rack Focus…", "rack-focus", to: stage)
+        addCommand("Actor-Follow Lighting…", "lighting", to: stage)
+        addCommand("Set Practical Light…", "practical", to: stage)
         addCommand("Create Shot Camera at Playhead", "add-cut", to: stage)
         addCommand("Apply Lens to Shot…", "apply-lens", to: stage)
         addCommand("Toggle Framing Guides", "guides", to: stage)
@@ -75,8 +78,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
                          "Build Set or Prop", "Build Sign from Recipe", "Apply Sign Recipe",
                          "Make Asset from Selection", "Create Set Assembly", "Place Asset in Set",
                          "Open Set Assembly", "Stage Set in Scene", "Save Set Collection", "Build Set Scene",
-                         "Place Anchor at Mark", "Apply Actor Facing",
-                         "Build Actor-Follow Lighting", "Add Practical or Gobo"], to: stage)
+                         "Place Anchor at Mark", "Apply Actor Facing", "Add Gobo"], to: stage)
 
         let animate = menu("Animate")
         addCommand("Voice Studio", "voice", to: animate)

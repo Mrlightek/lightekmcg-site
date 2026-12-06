@@ -12,8 +12,9 @@ button.accent{background:var(--accent);color:#2d201a;border-color:transparent;fo
 .avatar{width:23px;height:25px;object-fit:cover;object-position:top;border-radius:4px;background:#4d3e37}.bin-foot{margin-top:auto;padding:14px}.bin-foot button{width:100%;text-align:left}
 .stage{grid-column:2;min-width:0;display:flex;flex-direction:column;background:#131216}.stage-head{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 16px;border-bottom:1px solid #29252b;font-size:11px}
 .stage-head #shot-label{color:#dfbb98;font-weight:650;letter-spacing:.015em}
-#guides{padding:3px 8px;font-size:10px;color:var(--muted);background:transparent}
-#guides[aria-pressed=true]{color:var(--accent);border-color:#8b6347}
+.monitor-tools{display:flex;align-items:center;gap:5px}
+#guides,#metal-preview{padding:3px 8px;font-size:10px;color:var(--muted);background:transparent}
+#guides[aria-pressed=true],#metal-preview[aria-pressed=true]{color:var(--accent);border-color:#8b6347}
 .screen{flex:1;padding:10px 16px 4px;display:grid;place-items:center;overflow:hidden}
 .monitor{position:relative;width:min(100%,99.5vh);background:#211a19;box-shadow:0 4px 28px #0009}
 .monitor canvas{display:block;width:100%;height:auto}

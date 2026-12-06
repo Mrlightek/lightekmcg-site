@@ -1,5 +1,6 @@
 import {sample,readProject,fps,finishColors,chairNames,expressions,activeTake,lastAt,clamp,attachChair,setAnchors,horizontalOffsetLimit,groundSurfaces,cameraMoves} from './project.mjs';
 import {stage,cameraView,loadArt} from './scene.mjs';
+import {createMetalPreview} from './metal-preview.mjs';
 import {beatPresets,emptyPattern} from './score.mjs';
 import {scoreWorkspace} from './score-view.mjs';
 import {amplitudeCues,decode,makeMix,preparePlayback,toData} from './sound.mjs';
@@ -11,6 +12,7 @@ async function startStudio() {
   let playing=false, exporting=false, canceled=false, rig=false, dirty=false;
   let player, playbackAttempt=0, bassOctave=2, beatPlaying=false;
   let exportHeight=540;
+  let metalPreview=null;
   const pendingSaves=new Map();
   const references=new Map();
   window.lightekSaveResult=(request,result)=>{
@@ -95,10 +97,17 @@ async function startStudio() {
     requestAnimationFrame(tick);
   }
 
+  function renderFrame() {
+    if(tab==='Music')return;
+    const selected=tab==='Rig'&&rig?actorId:null;
+    const guides=!$('framing-guides').hidden;
+    if(!metalPreview?.render(project,time(),selected,guides))stage(canvas,project,time(),selected);
+  }
+
   function seek(value) {
     frame=clamp(Math.round(value),0,frameCount()-1);
     const shot=cameraView(project,time()).shot;
-    stage(canvas,project,time(),tab==='Rig'&&rig?actorId:null);
+    renderFrame();
     $('scrub').value=frame; $('clock').textContent=format(time());
     $('shot-label').textContent=shot.name+' · '+shot.focal+' mm';
     if($('lanes').dataset.liveShot!==shot.id) {
@@ -135,6 +144,7 @@ async function startStudio() {
     $('music-workspace').setAttribute('aria-pressed',String(active));
     $('music-workspace').textContent=active?'Back to edit':'Music workspace';
     document.querySelector('.workspace').classList.toggle('music-mode',active);
+    if(active)metalPreview?.hide();
     if(active)$('score-workspace').innerHTML=scoreWorkspace(project.scorePattern ?? emptyPattern(),
       Math.ceil(project.duration*project.bpm/240),bassOctave);
   }
@@ -618,6 +628,7 @@ async function startStudio() {
   function showGuides(show) {
     $('framing-guides').hidden=!show;
     $('guides').setAttribute('aria-pressed',String(show));
+    renderFrame();
   }
   $('guides').addEventListener('click',()=>showGuides($('framing-guides').hidden));
 
@@ -666,6 +677,7 @@ async function startStudio() {
   $('cancel').addEventListener('click',()=>{canceled=true;});
   window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
   await loadArt(project);
+  metalPreview=createMetalPreview(canvas,$('metal-preview'),renderFrame);
   redraw();status('Local workspace ready');
   applyPreferences(window.lightekPreferences);
   window.lightekSetPreferences=applyPreferences;

@@ -6,6 +6,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
     private weak var webView: WKWebView?
     private var process: Process?
     private var origin: URL?
+    private var metalStage: MetalStage?
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         let main = NSMenu()
@@ -189,7 +190,20 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         )
         window.title = "Lightek Studio"
         window.minSize = NSSize(width: 780, height: 610)
-        window.contentView = webView
+        let content = NSView(frame: window.contentLayoutRect)
+        webView.frame = content.bounds
+        webView.autoresizingMask = [.width, .height]
+        content.addSubview(webView)
+        if let viewport = MetalStage(over: content, webView: webView),
+           let script = javaScriptJSON(viewport.profile) {
+            metalStage = viewport
+            webView.configuration.userContentController.add(self, name: "metalStage")
+            webView.configuration.userContentController.addUserScript(WKUserScript(
+                source: "window.lightekMetalProfile = \(script)", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
+        window.contentView = content
+        NotificationCenter.default.addObserver(self, selector: #selector(windowDidResize(_:)),
+                                               name: NSWindow.didResizeNotification, object: window)
         window.center()
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
@@ -266,8 +280,37 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         alert.beginSheetModal(for: window) { completionHandler($0 == .alertFirstButtonReturn) }
     }
 
+    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+        metalStage?.hide()
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        metalStage?.hide()
+    }
+
+    @objc private func windowDidResize(_ notification: Notification) {
+        metalStage?.hide()
+        webView?.evaluateJavaScript("window.lightekMetalRelayout?.()")
+    }
+
+    private func metalMessage(_ message: WKScriptMessage) {
+        guard message.frameInfo.isMainFrame, let url = message.frameInfo.request.url,
+              let origin = origin, url.scheme == origin.scheme, url.host == origin.host, url.port == origin.port,
+              let body = message.body as? [String: Any], let viewport = metalStage
+        else { return }
+        if body["type"] as? String == "hide" { viewport.hide(); return }
+        guard body["type"] as? String == "frame", let id = body["id"] as? Int, id > 0,
+              let png = body["png"] as? String, let box = body["rect"] as? [String: CGFloat],
+              let x = box["x"], let y = box["y"], let width = box["width"], let height = box["height"],
+              let bounds = window.contentView?.bounds else { return }
+        viewport.present(png: png, rect: CGRect(x: x, y: y, width: width, height: height), bounds: bounds) { [weak self] success in
+            self?.webView?.evaluateJavaScript("window.lightekMetalResult?.(\(id),\(success))")
+        }
+    }
+
     func userContentController(_ userContentController: WKUserContentController,
                                didReceive message: WKScriptMessage) {
+        if message.name == "metalStage" { metalMessage(message); return }
         guard message.frameInfo.isMainFrame,
               let body = message.body as? [String: String],
               let file = body["file"], let source = body["data"],
@@ -302,8 +345,13 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
     }
 }
 
-let app = NSApplication.shared
-let delegate = StudioApplication()
-app.setActivationPolicy(.regular)
-app.delegate = delegate
-app.run()
+@main
+enum StudioMain {
+    static func main() {
+        let app = NSApplication.shared
+        let delegate = StudioApplication()
+        app.setActivationPolicy(.regular)
+        app.delegate = delegate
+        app.run()
+    }
+}

@@ -251,21 +251,65 @@ export function cameraView(project,time) {
   return {shot,scale,x,y};
 }
 
-export function stage(canvas, project, time, selected=null) {
-  const c=canvas.getContext('2d');
-  const {scale,x,y}=cameraView(project,time);
-  c.save(); c.scale(canvas.width/1280,canvas.height/720);
-  c.translate(640,360); c.scale(scale,scale); c.translate(-x,-y);
-  const pan = (640-x)/3;
+function backdrop(c, project, pan) {
   const outside=project.ground && project.ground.surface!=='room';
   if(outside) exterior(c,project.ground);
   else room(c,pan,project.planter ?? setAnchors.planter);
   drawChair(c,{...project.chair,...chairPlacement(project,pan)});
+}
+
+function cast(c, project, time, selected) {
   [...project.actors].sort((a,b)=>b.depth-a.depth)
     .forEach(actor=>drawActor(c,actor,project,time,selected===actor.id));
+}
+
+function vignette(c) {
+  const shade=c.createRadialGradient(640,330,230,640,340,760);
+  shade.addColorStop(0,'#1f121400');shade.addColorStop(1,'#180f1178');
+  rect(c,shade,0,0,1280,720);
+}
+
+function guides(c) {
+  c.save();
+  c.strokeStyle='#ffffff80';
+  c.lineWidth=1.6;
+  for(const fraction of [1/3,2/3]) {
+    path(c,c.strokeStyle,[[1280*fraction,0],[1280*fraction,720]],1.6);
+    path(c,c.strokeStyle,[[0,720*fraction],[1280,720*fraction]],1.6);
+  }
+  c.strokeStyle='#ffffffaa';c.setLineDash([6,5]);
+  c.strokeRect(64,36,1152,648);c.restore();
+}
+
+function cameraTransform(c,{scale,x,y}) {
+  c.translate(640,360);c.scale(scale,scale);c.translate(-x,-y);
+}
+
+export function stage(canvas,project,time,selected=null) {
+  const c=canvas.getContext('2d'), view=cameraView(project,time);
+  c.save();c.scale(canvas.width/1280,canvas.height/720);
+  c.save();cameraTransform(c,view);
+  backdrop(c,project,(640-view.x)/3);
+  cast(c,project,time,selected);
   c.restore();
-  c.save(); c.scale(canvas.width/1280,canvas.height/720);
-  const vignette=c.createRadialGradient(640,330,230,640,340,760);
-  vignette.addColorStop(0,'#1f121400');vignette.addColorStop(1,'#180f1178');
-  rect(c,vignette,0,0,1280,720); c.restore();
+  vignette(c);c.restore();
+}
+
+// Stack transparent passes in the same order as the Canvas preview.
+// Each pass is clipped independently before the native GPU composites it.
+export function stageLayers(canvas,project,time,selected,showGuides) {
+  const c=canvas.getContext('2d'), view=cameraView(project,time);
+  const width=canvas.width,height=canvas.height/3;
+  c.clearRect(0,0,canvas.width,canvas.height);
+  const passes=[
+    c=>{cameraTransform(c,view);backdrop(c,project,(640-view.x)/3);},
+    c=>{cameraTransform(c,view);cast(c,project,time,selected);},
+    c=>{vignette(c);if(showGuides)guides(c);}
+  ];
+  for(let i=0;i<passes.length;i++) {
+    c.save();c.translate(0,i*height);
+    c.beginPath();c.rect(0,0,width,height);c.clip();
+    c.scale(width/1280,height/720);
+    passes[i](c);c.restore();
+  }
 }

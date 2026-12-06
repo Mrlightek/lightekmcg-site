@@ -1,6 +1,16 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+ltk_universal=false
+case "${1:-}" in
+  "") ;;
+  --universal) ltk_universal=true ;;
+  *) printf 'Usage: %s [--universal]\n' "$0" >&2; exit 2 ;;
+esac
+if [ "$#" -gt 1 ]; then
+  printf 'Usage: %s [--universal]\n' "$0" >&2
+  exit 2
+fi
 ltk_destination="$PWD/Lightek Studio.app"
 ltk_scratch="$(mktemp -d "$PWD/.lightek-mac-build.XXXXXX")"
 trap 'rm -rf "$ltk_scratch"' EXIT
@@ -21,21 +31,37 @@ cat > "$ltk_app/Contents/Info.plist" <<'PLIST'
 <key>CFBundleIconFile</key><string>AppIcon.icns</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>0.1.0</string>
-<key>CFBundleVersion</key><string>3</string>
+<key>CFBundleVersion</key><string>4</string>
 <key>LSMinimumSystemVersion</key><string>11.0</string>
 <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
 </dict></plist>
 PLIST
 ltk_arch="$(uname -m)"
 ltk_executable="$ltk_app/Contents/MacOS/LightekStudio"
-xcrun swiftc -O -target "$ltk_arch-apple-macos11.0" macos/Studio.swift -o "$ltk_executable"
+ltk_sources=(macos/Studio.swift macos/MetalStage.swift)
+if "$ltk_universal"; then
+  ltk_arches=(x86_64 arm64)
+  ltk_slices=()
+  for arch in "${ltk_arches[@]}"; do
+    slice="$ltk_scratch/LightekStudio-$arch"
+    xcrun swiftc -O -target "$arch-apple-macos11.0" "${ltk_sources[@]}" -o "$slice"
+    ltk_slices+=("$slice")
+  done
+  xcrun lipo -create "${ltk_slices[@]}" -output "$ltk_executable"
+else
+  ltk_arches=("$ltk_arch")
+  xcrun swiftc -O -target "$ltk_arch-apple-macos11.0" "${ltk_sources[@]}" -o "$ltk_executable"
+fi
 chmod 755 "$ltk_executable"
 
 plutil -lint "$ltk_app/Contents/Info.plist"
-case " $(xcrun lipo -archs "$ltk_executable") " in
-  *" $ltk_arch "*) ;;
-  *) printf 'The Studio executable does not contain a %s slice.\n' "$ltk_arch" >&2; exit 1 ;;
-esac
+ltk_built_arches="$(xcrun lipo -archs "$ltk_executable")"
+for arch in "${ltk_arches[@]}"; do
+  case " $ltk_built_arches " in
+    *" $arch "*) ;;
+    *) printf 'The Studio executable does not contain a %s slice.\n' "$arch" >&2; exit 1 ;;
+  esac
+done
 codesign --force --sign - "$ltk_app"
 codesign --verify --strict "$ltk_app"
 

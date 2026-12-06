@@ -88,7 +88,7 @@ function embed(url,studio=false){
    }
    if(studio){
     const visibleDocument=current && frame.contentDocument?.body;
-    studioFrameStatus(frame,visibleDocument?.textContent.trim()?'':'Media Studio did not load here. Try Studio home or Open full page.');
+    studioFrameStatus(frame,visibleDocument?.textContent.trim()?'':'Media Studio did not load here. Try Studio home or open Media Studio in a new tab.');
     if(frame===activeFrame())fullStudioLink(frame,url);
    }
   });

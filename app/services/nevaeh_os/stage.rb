@@ -27,7 +27,7 @@ module NevaehOs
       when 'studio'
         site = Studio::Broadcasting::Access.sites(@actor).find(data['site_id']) if data['site_id'].present?
         Studio::Broadcasting::Access.authorize!(@actor.reload, site) if site
-        {'key' => 'studio', 'kind' => 'studio', 'label' => 'Studio', 'site_id' => site&.id}.compact
+        {'key' => 'studio', 'kind' => 'studio', 'label' => 'Media Studio', 'site_id' => site&.id}.compact
       when 'action'
         action=NevaehOsAction.where(user:@actor).find(data.fetch('id'))
         {'key'=>"action:#{action.id}",'kind'=>kind,'id'=>action.id,'label'=>"Task ##{action.id}"}

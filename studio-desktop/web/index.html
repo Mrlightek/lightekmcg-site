@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lightek Studio</title><link rel="stylesheet" href="studio.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/" aria-label="Lightek Studio"><span class="logo">◈</span><span>Lightek <b>Studio</b></span></a>
+  <span class="divider"></span><div class="project-label"><b id="title"></b><small id="subtitle"></small></div>
+  <div class="top-actions">
+    <span id="connection" class="connection">Local workspace</span>
+    <button id="open">Open</button><button id="save">Save project</button><button id="export" class="accent">Export MP4</button>
+  </div>
+</header>
+<main class="workspace">
+  <aside class="bin">
+    <h2>Production</h2>
+    <div class="bin-section"><h3>Scenes</h3><button class="scene-current" id="scene-name"></button></div>
+    <div class="bin-section"><h3>Cast</h3><div id="cast"></div></div>
+    <div class="bin-section"><h3>Set &amp; props</h3><button data-tab="Set">▧ <span>Waiting-room chair</span></button></div>
+    <div class="bin-section"><h3>Cameras</h3><div id="shot-list"></div></div>
+    <div class="bin-foot"><button id="import">Import .blend</button></div>
+  </aside>
+  <section class="stage">
+    <div class="stage-head"><span>CAMERA PREVIEW</span><span id="shot-label"></span></div>
+    <div class="screen"><canvas id="viewport" width="1280" height="720" aria-label="2.5D camera preview"></canvas></div>
+    <div class="transport"><button id="play" aria-label="Play">▶</button><span id="clock">00:00:00</span>
+      <input id="scrub" type="range" min="0" max="479" value="0" aria-label="Playhead">
+      <span id="duration">00:20:00</span><span class="fps">24 FPS</span></div>
+  </section>
+  <aside class="inspector">
+    <h2>Inspector</h2>
+    <nav id="tabs"><button data-tab="Camera">Camera</button><button data-tab="Set">Set</button>
+      <button data-tab="Rig">Rig</button><button data-tab="Voice">Voice</button><button data-tab="Music">Music</button>
+      <button data-tab="Import" id="import-tab" hidden>Import</button></nav>
+    <div id="panel"></div>
+  </aside>
+  <section class="timeline">
+    <div class="timeline-head"><h2>Timeline</h2><span id="timeline-state">Picture · Dialogue · Score</span></div>
+    <div id="lanes"></div>
+  </section>
+</main>
+<footer><span id="status" role="status">Opening project…</span><button id="cancel" hidden>Cancel export</button><span class="version">STUDIO DESKTOP · 0.1</span></footer>
+<input id="project-file" type="file" accept=".ltkstudio,application/json" hidden>
+<input id="blend-file" type="file" accept=".blend" hidden>
+<script src="studio-music-core.js"></script>
+<script type="module" src="studio.mjs"></script>
+</body>
+</html>

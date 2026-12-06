@@ -1,0 +1,75 @@
+/* Run with an available Playwright installation. See the Studio README. */
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const {chromium} = require('playwright');
+
+(async()=>{
+  const output = process.env.LTK_TEST_OUTPUT || '/tmp';
+  const browser = await chromium.launch({headless:true,executablePath:process.env.LTK_CHROMIUM,
+    args:['--no-sandbox','--autoplay-policy=no-user-gesture-required']});
+  const page = await browser.newPage({viewport:{width:1440,height:880},acceptDownloads:true});
+  const errors=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  try {
+    await page.goto(process.env.LTK_STUDIO_URL || 'http://127.0.0.1:18739/');
+    await page.waitForFunction(()=>document.querySelector('#status').textContent==='Local workspace ready');
+    assert.equal(await page.locator('#shot-label').textContent(),'Waiting room · 35 mm');
+    await page.locator('#tabs [data-tab=Set]').click();
+    await page.getByLabel('Upholstery').selectOption('VELVET');
+    await page.getByLabel('Style',{exact:true}).selectOption('DINING');
+    await page.locator('#tabs [data-tab=Rig]').click();
+    await page.getByLabel('Show skeleton').check();
+    await page.getByLabel('Head angle (°)').fill('7');
+    await page.getByLabel('Head angle (°)').press('Tab');
+    await page.locator('#tabs [data-tab=Camera]').click();
+    await page.getByLabel('Lens',{exact:true}).selectOption('50');
+    assert.equal(await page.locator('#shot-label').textContent(),'Waiting room · 50 mm');
+    await page.locator('#tabs [data-tab=Voice]').click();
+    for(let i=0;i<4;i++){
+      await page.getByLabel('Line',{exact:true}).selectOption({index:i});
+      await page.getByRole('button',{name:'Generate take'}).click();
+      await page.waitForFunction(()=>document.querySelector('#status').textContent.startsWith('Take ready'));
+    }
+    await page.locator('#tabs [data-tab=Music]').click();
+    await page.getByLabel('Tempo (BPM)').fill('82');
+    await page.getByLabel('Tempo (BPM)').press('Tab');
+    await page.getByLabel('4-bar pattern · MIDI note numbers').fill('50 55 58 62 45 52 55 59 43 50 53 57 46 53 57 60');
+    await page.getByLabel('4-bar pattern · MIDI note numbers').press('Tab');
+    await page.getByRole('button',{name:'Play',exact:true}).click();
+    await page.waitForFunction(()=>document.getElementById('play').getAttribute('aria-label')==='Pause');
+    await page.waitForTimeout(350);
+    await page.getByRole('button',{name:'Pause',exact:true}).click();
+    const [saved]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Save project'}).click()]);
+    const savedPath=path.join(output,'Signed.ltkstudio');
+    await saved.saveAs(savedPath);
+    const json=JSON.parse(await fs.readFile(savedPath,'utf8'));
+    assert.equal(json.version,1);
+    assert.equal(json.chair.finish,'VELVET');
+    assert.equal(json.actors[0].rig.headAngle,7);
+    assert.equal(json.shots[0].focal,50);
+    assert.equal(json.bpm,82);
+    assert.equal(json.scoreNotes[0],50);
+    assert.ok(json.lines.every(l=>l.takes[0].cues.length>0));
+    await page.locator('#project-file').setInputFiles(savedPath);
+    await page.waitForFunction(()=>document.querySelector('#status').textContent==='Project opened');
+    await page.screenshot({path:path.join(output,'Lightek-Studio-Desktop.jpg'),type:'jpeg',quality:91});
+    const [movie]=await Promise.all([page.waitForEvent('download',{timeout:180000}),page.getByRole('button',{name:'Export MP4'}).click()]);
+    await movie.saveAs(path.join(output,'Lightek-Studio-Signed-Proof.mp4'));
+    if(process.env.LTK_BLEND_FIXTURE){
+      await page.locator('#blend-file').setInputFiles(process.env.LTK_BLEND_FIXTURE);
+      await page.waitForFunction(()=>document.querySelector('#status').textContent.startsWith('Imported '),null,{timeout:120000});
+      assert.match(await page.locator('#panel').textContent(),/24\.0 mm/);
+      const [migration]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Save project'}).click()]);
+      await migration.saveAs(path.join(output,'Migrated.ltkstudio'));
+      const migrated=JSON.parse(await fs.readFile(path.join(output,'Migrated.ltkstudio'),'utf8'));
+      assert.ok(migrated.blend.objects.length>100);
+      assert.equal(migrated.shots[0].focal,24);
+      console.log('Legacy .blend imported with',migrated.blend.objects.length,'objects.');
+    }
+    assert.deepEqual(errors,[]);
+    console.log('Edited rig, chair, and lens. Generated four takes. Played, saved, reopened, and exported the 20-second cut.');
+  } finally {
+    await browser.close();
+  }
+})().catch(error=>{console.error(error);process.exitCode=1});

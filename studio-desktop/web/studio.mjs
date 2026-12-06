@@ -1,0 +1,391 @@
+import {sample,readProject,fps,finishColors,chairNames,activeTake,lastAt,clamp} from './project.mjs';
+import {stage,cameraView,loadArt} from './scene.mjs';
+import {amplitudeCues,decode,makeMix,toData} from './sound.mjs';
+
+async function startStudio() {
+  const $=id=>document.getElementById(id);
+  const caps=await fetch('/api/status').then(r=>r.json());
+  let project=sample(), frame=0, tab='Camera', actorId='nevaeh', lineId='opening', shotId='master';
+  let playing=false, exporting=false, canceled=false, rig=false, dirty=false;
+  let player, playbackURL, playbackAttempt=0;
+  const pendingSaves=new Map();
+  const references=new Map();
+  window.lightekSaveResult=(request,result)=>{
+    const pending=pendingSaves.get(request);
+    if(!pending)return;
+    pendingSaves.delete(request);
+    if(result==='saved')pending.resolve(true);
+    else if(result==='canceled')pending.resolve(false);
+    else pending.reject(new Error('The file could not be saved.'));
+  };
+  const canvas=$('viewport');
+  const escapeHTML=v=>String(v).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+  const id=()=>globalThis.crypto.randomUUID ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint32Array(4)),n=>n.toString(36)).join('-');
+  const frameCount=()=>Math.round(project.duration*fps);
+  const time=()=>frame/fps;
+  const selectedActor=()=>project.actors.find(a=>a.id===actorId)??project.actors[0];
+  const selectedShot=()=>project.shots.find(s=>s.id===shotId)??project.shots[0];
+  const selectedLine=()=>project.lines.find(l=>l.id===lineId)??project.lines[0];
+  const format=t=>[Math.floor(t/60),Math.floor(t)%60,Math.floor((t%1)*fps+.00001)].map(v=>String(v).padStart(2,'0')).join(':');
+  const status=(message,bad=false)=>{$('status').textContent=message;$('status').classList.toggle('failure',bad);};
+  const mark=()=>{dirty=true;status('Unsaved changes');};
+  const report=error=>status(error.message||String(error),true);
+  const cleanName=()=>project.title.replace(/[^a-z0-9_-]+/gi,'-').replace(/^-|-$/g,'')||'Lightek-Studio';
+
+  function button(label,attrs='') {return `<button ${attrs}>${escapeHTML(label)}</button>`;}
+  function option(value,label,current) {return `<option value="${escapeHTML(value)}" ${String(value)===String(current)?'selected':''}>${escapeHTML(label)}</option>`;}
+  function select(label,key,options,value) {return `<label>${label}<select aria-label="${escapeHTML(label)}" data-field="${key}">${options.map(([v,n])=>option(v,n,value)).join('')}</select></label>`;}
+  function field(label,key,value,min,max,step=.01) {
+    return `<label>${label}<input type="number" data-field="${key}" value="${value}" min="${min}" max="${max}" step="${step}"></label>`;
+  }
+
+  async function api(path,body) {
+    const result=await fetch('/api/'+path,{method:'POST',headers:{'X-Studio-Token':caps.token},body});
+    if(!result.ok) {
+      const problem=await result.json();
+      throw new Error(problem.error||'Studio could not complete the operation.');
+    }
+    return result;
+  }
+
+  async function download(blob,filename) {
+    if(window.webkit?.messageHandlers?.saveFile) {
+      const data=await toData(blob), request=id();
+      return new Promise((resolve,reject)=>{
+        pendingSaves.set(request,{resolve,reject});
+        window.webkit.messageHandlers.saveFile.postMessage({file:filename,data,request});
+      });
+    }
+    const url=URL.createObjectURL(blob);
+    const anchor=document.createElement('a');anchor.href=url;anchor.download=filename;
+    anchor.click();setTimeout(()=>URL.revokeObjectURL(url),30000);return true;
+  }
+
+  function stop() {
+    playbackAttempt++; playing=false;
+    if(player) {player.pause();player=null;}
+    if(playbackURL){URL.revokeObjectURL(playbackURL);playbackURL=null;}
+    $('play').textContent='▶'; $('play').setAttribute('aria-label','Play');
+  }
+
+  async function play() {
+    if(playing) {stop();return;}
+    const attempt=++playbackAttempt;
+    const mix=await makeMix(project);
+    if(attempt!==playbackAttempt || exporting)return;
+    playbackURL=URL.createObjectURL(mix);player=new Audio(playbackURL);
+    if(frame>=frameCount()-1)frame=0;
+    player.currentTime=time();
+    await player.play();
+    if(attempt!==playbackAttempt)return;
+    playing=true;$('play').textContent='Ⅱ'; $('play').setAttribute('aria-label','Pause');
+    const tick=()=>{
+      if(!playing||attempt!==playbackAttempt)return;
+      if(player.ended) {seek(frameCount()-1);stop();return;}
+      seek(Math.floor(player.currentTime*fps));
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+
+  function seek(value) {
+    frame=clamp(Math.round(value),0,frameCount()-1);
+    stage(canvas,project,time(),tab==='Rig'&&rig?actorId:null);
+    $('scrub').value=frame; $('clock').textContent=format(time());
+    $('shot-label').textContent=cameraView(project,time()).shot.name+' · '+cameraView(project,time()).shot.focal+' mm';
+    const pointer=$('lanes').querySelector('.play-line');
+    if(pointer)pointer.style.left=`calc(86px + (100% - 101px) * ${frame/frameCount()})`;
+  }
+  function jump(t) {
+    stop();seek(t*fps);
+  }
+
+  function switchTab(next) {
+    stop();tab=next;drawPanel();seek(frame);
+  }
+
+  function drawPanel() {
+    const section=$('panel');
+    for(const b of $('tabs').querySelectorAll('button')) b.classList.toggle('active',b.dataset.tab===tab);
+    const heading=(title,body)=>`<h3>${escapeHTML(title)}</h3>${body}`;
+    if(tab==='Camera') {
+      const s=selectedShot();
+      const optics=[[18,'18 mm · Interior Wide'],[24,'24 mm · Wide'],[35,'35 mm · Narrative'],
+        [50,'50 mm · Standard'],[65,'65 mm · Dialogue'],[85,'85 mm · Portrait'],[100,'100 mm · Detail']];
+      if(!optics.some(x=>x[0]===s.focal))optics.push([s.focal,`${s.focal.toFixed(1)} mm · Custom`]);
+      section.innerHTML=heading(s.name, select('Shot','shot',project.shots.map(s=>[s.id,s.name]),s.id)+
+        select('Lens','focal',optics,s.focal)+select('Frame target','target',[['both','Whole set'],
+        ...project.actors.map(a=>[a.id,a.name])],s.target)+field('Cut in (seconds)','cut',s.start,0,project.duration-.05)+
+        '<div class="actions">'+button('Add cut at playhead','data-action="add-cut"')+'</div>');
+    } else if(tab==='Set') {
+      const c=project.chair;
+      section.innerHTML=heading('Waiting-room chair',
+        select('Style','style',Object.entries(chairNames),c.style)+
+        select('Upholstery','finish',[['WEAVE','Linen weave'],['LEATHER','Cognac leather'],['VELVET','Burgundy velvet'],['RATTAN','Honey rattan']],c.finish)+
+        '<div class="group">'+field('Horizontal position','chair-x',c.x,0,1)+field('Depth','chair-depth',c.depth,.65,1.8)+
+        field('Height (m)','chair-height',c.height,.4,1.5)+'</div>');
+    } else if(tab==='Rig') {
+      const a=selectedActor(), r=a.rig;
+      section.innerHTML=heading(a.name,
+        select('Actor','actor',project.actors.map(v=>[v.id,v.name]),a.id)+
+        '<label class="inline"><input type="checkbox" data-field="rig" '+(rig?'checked':'')+'> Show skeleton</label>'+
+        '<div class="group">'+field('Height (m)','height',r.height,1,2.5)+field('Shoulders (m)','shoulderWidth',r.shoulderWidth,.24,.75)+
+        field('Upper arm (m)','upperArm',r.upperArm,.15,.55)+field('Forearm (m)','forearm',r.forearm,.15,.50)+
+        field('Head angle (°)','headAngle',r.headAngle,-35,35,1)+field('Horizontal position','actor-x',a.x,0,1)+
+        field('Depth','actor-depth',a.depth,.65,1.8)+field('Left wrist X','left-x',r.left.wrist[0],0,1)+
+        field('Left wrist Y','left-y',r.left.wrist[1],0,1)+field('Right wrist X','right-x',r.right.wrist[0],0,1)+
+        field('Right wrist Y','right-y',r.right.wrist[1],0,1)+'</div>'+
+        '<label>Replace portrait artwork<input type="file" data-field="art" accept="image/png,image/jpeg,image/webp"></label>');
+    } else if(tab==='Voice') {
+      const line=selectedLine();
+      const add=button('Add dialogue at playhead','data-action="add-line"');
+      if(!line){section.innerHTML=heading('Dialogue',add);return;}
+      section.innerHTML=heading('Dialogue',
+        select('Line','line',project.lines.map(l=>[l.id,l.text.slice(0,49)]),line.id)+
+        select('Speaker','speaker',project.actors.map(a=>[a.id,a.name]),line.actor)+
+        `<label>Script<textarea data-field="line-text" maxlength="450">${escapeHTML(line.text)}</textarea></label>`+
+        field('Start (seconds)','line-start',line.start,0,project.duration-.05)+
+        select('Selected take','take',[['','Silence'],...line.takes.map(t=>[t.id,t.label])],line.active||'')+
+        '<div class="actions">'+button('Generate take','data-action="voice"')+
+        button('Audition','data-action="audition" '+(!activeTake(line)?'disabled':''))+'</div>'+
+        '<label>Add recorded take<input type="file" data-field="audio" accept="audio/*"></label>'+
+        (caps.customVoice?'<label>Optional voice reference<input type="file" data-field="reference" accept="audio/*"></label>'+
+          '<p>'+ (references.has(line.actor)?'Reference loaded for this speaker.':'Choose an authorized 3–15 second recording.')+'</p>':'')+
+        '<div class="actions">'+add+'</div>'+
+        '<p>Local voice engine. '+(caps.rhubarb?'Rhubarb lip sync available.':'Audio-driven mouth movement.')+'</p>');
+    } else if(tab==='Music') {
+      section.innerHTML=heading('Score',
+        '<label class="inline"><input type="checkbox" data-field="music" '+(project.music?'checked':'')+'> Include score</label>'+
+        field('Tempo (BPM)','bpm',project.bpm,40,200,1)+field('Score gain','musicGain',project.musicGain,0,1)+
+        '<label>4-bar pattern · MIDI note numbers<textarea data-field="score-notes">'+project.scoreNotes.join(' ')+'</textarea></label>'+
+        '<div class="actions">'+button('Audition cut','data-action="review"')+button('Bounce WAV','data-action="bounce"')+'</div>'+
+        '<p>The local score plays against the current cut. Edit tempo and gain before bouncing.</p>');
+    } else {
+      const info=project.blend;
+      if(!info){section.innerHTML='';return;}
+      const cameras=info.objects.filter(x=>x.camera);
+      section.innerHTML=heading('Legacy scene',
+        `<p>${escapeHTML(info.name)} · ${info.objects.length} objects · ${cameras.length} cameras</p>`+
+        cameras.map(c=>`<p>${escapeHTML(c.name)} · ${c.camera.lens.toFixed(1)} mm</p>`).join('')+
+        info.notes.map(note=>`<p>${escapeHTML(note)}</p>`).join(''));
+    }
+  }
+
+  function redraw() {
+    $('title').textContent=project.title; $('subtitle').textContent=project.show;
+    $('scene-name').textContent=project.scene; $('duration').textContent=format(project.duration);
+    $('scrub').max=frameCount()-1;
+    $('import-tab').hidden=!project.blend;
+    $('cast').innerHTML=project.actors.map(a=>`<button data-actor="${escapeHTML(a.id)}"><img class="avatar" alt="" src="${escapeHTML(a.art)}">${escapeHTML(a.name)}</button>`).join('');
+    $('shot-list').innerHTML=project.shots.map(s=>button(s.name,`data-shot="${escapeHTML(s.id)}" class="${s.id===shotId?'current':''}"`)).join('');
+    timeline();drawPanel();seek(frame);
+  }
+
+  function timeline() {
+    const d=project.duration, pct=t=>`${clamp(t/d,0,1)*100}%`;
+    const clip=(label,at,duration,kind,attribute,active=false)=>
+      button(label,`class="clip ${kind} ${active?'active':''}" ${attribute} style="left:${pct(at)};width:${pct(Math.min(duration,d-at))}" title="${escapeHTML(label)}"`);
+    const shots=[...project.shots].sort((a,b)=>a.start-b.start);
+    const row=(name,content,clazz='')=>`<div class="row ${clazz}"><span>${name}</span><div class="track">${content}</div></div>`;
+    const ruler=Array.from({length:5},(_,i)=>`<span class="tick" style="left:${pct(i*d/5)}">${(i*d/5).toFixed(0)}s</span>`).join('');
+    $('lanes').innerHTML=row('',ruler,'ruler')+
+      row('Picture',shots.map((s,i)=>clip(s.name,s.start,(shots[i+1]?.start??d)-s.start,'',`data-shot="${escapeHTML(s.id)}"`,s.id===shotId)).join(''))+
+      row('Dialogue',project.lines.map(l=>clip(project.actors.find(a=>a.id===l.actor)?.name||'Dialogue',l.start,activeTake(l)?.duration??2.4,'voice',`data-line="${escapeHTML(l.id)}"`,l.id===lineId&&tab==='Voice')).join(''))+
+      row('Score',project.music?clip('Waiting-room score',0,d,'music','data-tab="Music"'): '')+
+      '<div class="play-line"></div>';
+  }
+
+  async function newTake(line,blob,label) {
+    if(line.takes.length>=12)throw new Error('This dialogue line already has 12 takes.');
+    if(blob.size>21_000_000)throw new Error('Choose a take smaller than 21 MB.');
+    const audio=await toData(blob);
+    const buffer=await decode(audio);
+    if(buffer.duration>120)throw new Error('Choose a take under two minutes.');
+    let cues=amplitudeCues(buffer);
+    if(caps.rhubarb&&blob.type==='audio/wav') {
+      try {
+        const result=await api('lip-sync',blob).then(r=>r.json());
+        cues=result.mouthCues.filter(c=>c.start<=buffer.duration).map(c=>({...c,end:Math.min(c.end,buffer.duration)}));
+      } catch(error){status('Rhubarb failed. Using audio-driven mouth cues.');}
+    }
+    if(!project.lines.includes(line))return;
+    const take={id:id(),label,audio,duration:buffer.duration,cues};
+    line.takes.push(take);line.active=take.id;mark();redraw();
+  }
+
+  async function fieldChanged(input) {
+    if(exporting){drawPanel();return;}
+    const {field:key}=input.dataset,v=input.value,a=selectedActor(),s=selectedShot(),line=selectedLine();
+    if(input.type==='number'&&(v===''||!Number.isFinite(input.valueAsNumber))) {drawPanel();return;}
+    const n=input.type==='number'?clamp(input.valueAsNumber,Number(input.min),Number(input.max)):Number(v);
+    if(key==='actor'){actorId=v;drawPanel();seek(frame);return;}
+    if(key==='rig'){rig=input.checked;seek(frame);return;}
+    if(key==='shot'){shotId=v;jump(selectedShot().start);redraw();return;}
+    if(key==='line'){lineId=v;jump(selectedLine().start);redraw();return;}
+    if(key==='art') {
+      const f=input.files[0]; if(!f)return;
+      if(!['image/png','image/jpeg','image/webp'].includes(f.type)||f.size>8_000_000)throw new Error('Choose a PNG, JPEG, or WebP under 8 MB.');
+      const data=await toData(f);
+      const candidate={...project,actors:project.actors.map(actor=>actor===a?{...a,art:data}:actor)};
+      await loadArt(candidate);a.art=data;
+    } else if(key==='audio') {
+      const f=input.files[0];
+      if(f)await newTake(line,f,'Recording '+(line.takes.length+1));
+      return;
+    } else if(key==='reference') {
+      const f=input.files[0];
+      if(f){
+        if(!f.type.startsWith('audio/')||f.size>9_000_000)throw new Error('Choose an audio reference under 9 MB.');
+        references.set(line.actor,await toData(f));
+        drawPanel();status('Voice reference loaded for this session');
+      }
+      return;
+    } else if(key==='score-notes') {
+      const notes=v.trim().split(/[ ,\n]+/).map(Number);
+      if(notes.length!==16||notes.some(n=>!Number.isInteger(n)||n<24||n>96)){
+        drawPanel();throw new Error('Enter 16 MIDI note numbers from 24 through 96.');
+      }
+      project.scoreNotes=notes;
+    } else if(key==='focal'||key==='target'||key==='cut') {
+      if(key==='cut'&&s.start===0&&n!==0){drawPanel();throw new Error('The opening shot starts at zero. Add another cut at the playhead.');}
+      if(key==='cut'&&project.shots.some(x=>x!==s&&x.start===n)){drawPanel();throw new Error('A cut already starts at that time.');}
+      if(key==='cut'){s.start=n;jump(n);} else s[key]=key==='focal'?n:v;
+    } else if(key==='style'||key==='finish')project.chair[key]=v;
+    else if(key.startsWith('chair-'))project.chair[key.slice(6)]=n;
+    else if(key.startsWith('actor-'))a[key.slice(6)]=n;
+    else if(/^(left|right)-[xy]$/.test(key)) {
+      const [side,axis]=key.split('-');a.rig[side].wrist[axis==='x'?0:1]=n;
+    } else if(['height','shoulderWidth','upperArm','forearm','headAngle'].includes(key))a.rig[key]=n;
+    else if(key==='take')line.active=v||null;
+    else if(key==='speaker')line.actor=v;
+    else if(key==='line-text'){if(!v.trim()){drawPanel();throw new Error('Enter dialogue before saving the line.');}line.text=v.trim();}
+    else if(key==='line-start')line.start=n;
+    else if(key==='music')project.music=input.checked;
+    else if(['bpm','musicGain'].includes(key))project[key]=n;
+    stop();mark();redraw();
+  }
+
+  async function action(key) {
+    if(exporting)return;
+    const line=selectedLine();
+    if(key==='voice') {
+      const trigger=$('panel').querySelector('[data-action=voice]');trigger.disabled=true;
+      const actor=project.actors.find(a=>a.id===line.actor);
+      status('Generating a local dialogue take…');
+      try {
+        const response=await api('voice',JSON.stringify({text:line.text,voice:actor.id==='nevaeh'?'warm':'deep',reference:references.get(actor.id)}));
+        await newTake(line,await response.blob(),'Local take '+(line.takes.length+1));
+        status('Take ready · save project to keep it');
+      } finally {trigger.disabled=false;}
+    } else if(key==='audition') {
+      const take=activeTake(line);if(take)await new Audio(take.audio).play();
+    } else if(key==='review') {await play();}
+    else if(key==='bounce') {await download(await makeMix(project),cleanName()+'-Mix.wav');status('Mix ready');}
+    else if(key==='add-cut') {
+      if(project.shots.length>=48)throw new Error('This project already has 48 cuts.');
+      if(project.shots.some(s=>s.start===time()))throw new Error('Move the playhead away from an existing cut.');
+      const previous=selectedShot();
+      const shot={id:id(),name:'Shot '+(project.shots.length+1),start:time(),focal:previous.focal,target:previous.target};
+      project.shots.push(shot);shotId=shot.id;mark();redraw();
+    } else if(key==='add-line') {
+      if(project.lines.length>=80)throw new Error('This project already has 80 lines.');
+      const row={id:id(),actor:actorId,start:time(),text:'New dialogue',takes:[],active:null};
+      project.lines.push(row);lineId=row.id;mark();redraw();
+    }
+  }
+
+  function jpg(source){return new Promise((resolve,reject)=>source.toBlob(b=>b?resolve(b):reject(new Error('Frame encoding failed.')),'image/jpeg',.88));}
+  async function exportCut() {
+    if(exporting)return;
+    stop();
+    if(!caps.ffmpeg)throw new Error('Install FFmpeg before exporting MP4.');
+    readProject(project);
+    const snapshot=JSON.parse(JSON.stringify(project));
+    const renderCanvas=document.createElement('canvas');renderCanvas.width=960;renderCanvas.height=540;
+    exporting=true;canceled=false;$('export').disabled=true;$('cancel').hidden=false;
+    let job;
+    try {
+      status('Preparing local export…');
+      const mix=await makeMix(snapshot);
+      ({job}=await api('render').then(r=>r.json()));
+      const count=Math.round(snapshot.duration*fps);
+      let frames=[];
+      for(let i=0;i<count;i++) {
+        if(canceled)throw new Error('Export canceled.');
+        stage(renderCanvas,snapshot,i/fps);
+        frames.push(await jpg(renderCanvas));
+        if(frames.length===16||i===count-1) {
+          await api(`render/${job}/frames`,new Blob(frames,{type:'application/octet-stream'}));frames=[];
+          status(`Rendering locally · ${Math.floor((i+1)/count*100)}%`);
+        }
+      }
+      if(canceled)throw new Error('Export canceled.');
+      $('cancel').hidden=true;status('Encoding picture and audio…');
+      const file=await api(`render/${job}/finish`,mix).then(r=>r.blob());
+      job=null;status(await download(file,cleanName()+'-Cut.mp4')?'MP4 export ready':'Save canceled');
+    } finally {
+      if(job)await api(`render/${job}/cancel`).catch(()=>{});
+      exporting=false;$('export').disabled=false;$('cancel').hidden=true;
+    }
+  }
+
+  async function openProject(file) {
+    if(exporting)throw new Error('Wait for the current export to finish.');
+    if(file.size>96_000_000)throw new Error('This build opens project files up to 96 MB.');
+    const next=readProject(JSON.parse(await file.text()));
+    stop();await loadArt(next);project=next;frame=0;references.clear();
+    actorId=project.actors[0].id;shotId=project.shots[0].id;lineId=project.lines[0]?.id;
+    tab='Camera';dirty=false;redraw();status('Project opened');
+  }
+
+  document.addEventListener('click',event=>{
+    const button=event.target.closest('button');
+    if(!button)return;
+    const {actor,shot,line,tab:destination,action:work}=button.dataset;
+    if(actor){actorId=actor;switchTab('Rig');}
+    else if(shot){shotId=shot;jump(selectedShot().start);tab='Camera';redraw();}
+    else if(line){lineId=line;jump(selectedLine().start);tab='Voice';redraw();}
+    else if(destination)switchTab(destination);
+    else if(work)action(work).catch(report);
+  });
+  $('panel').addEventListener('change',e=>{if(e.target.dataset.field)fieldChanged(e.target).catch(report);});
+  $('play').addEventListener('click',()=>play().catch(report));
+  $('scrub').addEventListener('input',e=>{stop();seek(Number(e.target.value));});
+  $('lanes').addEventListener('pointerdown',e=>{
+    const ruler=e.target.closest('.ruler .track');if(!ruler)return;
+    const box=ruler.getBoundingClientRect();jump((e.clientX-box.left)/box.width*project.duration);
+  });
+  $('open').addEventListener('click',()=>{if(!dirty||confirm('Open a different project and discard unsaved changes?'))$('project-file').click();});
+  $('import').addEventListener('click',()=>$('blend-file').click());
+  $('save').addEventListener('click',async()=>{
+    try{
+      readProject(project);const blob=new Blob([JSON.stringify(project)],{type:'application/json'});
+      if(blob.size>96_000_000)throw new Error('Project exceeds the 96 MB save limit.');
+      if(await download(blob,cleanName()+'.ltkstudio')){dirty=false;status('Project save ready');}
+    }catch(error){report(error);}
+  });
+  $('project-file').addEventListener('change',e=>{
+    const file=e.target.files[0];e.target.value='';if(file)openProject(file).catch(report);
+  });
+  $('blend-file').addEventListener('change',async e=>{
+    const file=e.target.files[0];e.target.value='';if(!file)return;
+    try{
+      if(exporting)throw new Error('Wait for the current export to finish.');
+      if(!caps.blender)throw new Error('Install Blender to import legacy .blend files.');
+      status('Reading Blender scene locally…');
+      const info=await api('import',file).then(r=>r.json());
+      project.blend=info;
+      const match=info.objects.find(o=>o.name===info.activeCamera&&o.camera);
+      if(match)selectedShot().focal=clamp(match.camera.lens,14,135);
+      mark();tab='Import';redraw();status(`Imported ${info.objects.length} objects · source layout saved with project`);
+    }catch(error){report(error);}
+  });
+  $('export').addEventListener('click',()=>exportCut().catch(report));
+  $('cancel').addEventListener('click',()=>{canceled=true;});
+  window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
+  await loadArt(project);
+  redraw();status('Local workspace ready');
+}
+startStudio().catch(error=>{
+  document.getElementById('status').textContent='Studio could not start: '+error.message;
+});

@@ -1,0 +1,205 @@
+import {activeTake, finishColors, lastAt, solveArm} from './project.mjs';
+
+const images = new Map();
+export async function loadArt(project) {
+  const sources = new Set(project.actors.map(actor => actor.art));
+  for (const url of images.keys()) {
+    if (!sources.has(url)) images.delete(url);
+  }
+  await Promise.all([...sources].map(async url => {
+    if (images.has(url)) return;
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    images.set(url, image);
+  }));
+}
+
+function rect(c, color, x, y, w, h) {
+  c.fillStyle = color;
+  c.fillRect(x, y, w, h);
+}
+
+function round(c, color, x, y, w, h, r) {
+  c.fillStyle = color;
+  c.beginPath();
+  c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r);
+  c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.fill();
+}
+
+function ellipse(c,color,x,y,rx,ry) {
+  c.fillStyle = color; c.beginPath(); c.ellipse(x,y,rx,ry,0,0,Math.PI*2); c.fill();
+}
+
+function path(c, color, points, width = 0) {
+  c.beginPath();
+  points.forEach(([x,y],i) => i ? c.lineTo(x,y) : c.moveTo(x,y));
+  if (width) { c.lineWidth = width; c.strokeStyle = color; c.stroke(); }
+  else { c.fillStyle = color; c.fill(); }
+}
+
+function room(c, pan) {
+  const wall = c.createLinearGradient(100,0,1050,625);
+  wall.addColorStop(0,'#58483f'); wall.addColorStop(.46,'#9e8168'); wall.addColorStop(1,'#3d3837');
+  rect(c,wall,-600,-380,2450,900);
+  rect(c,'#393636',-600,510,2450,850);
+  for (let x=-1000; x<2400; x+=125) path(c,'#28282a',[[640+(x-640)*.26,514],[x,955]],2);
+  for (const y of [565,640,740,900]) rect(c,'#302d2d',-600,y,2450,2);
+  rect(c,'#272829',-600,503,2450,13);
+  rect(c,'#57463c',-600,495,2450,7);
+
+  c.save(); c.translate(pan*.12,0);
+  rect(c,'#342b28',64,32,362,289); rect(c,'#bcaa83',74,40,342,272);
+  const glass=c.createLinearGradient(80,30,450,320);
+  glass.addColorStop(0,'#f7df9d'); glass.addColorStop(.6,'#9bb5aa'); glass.addColorStop(1,'#586d76');
+  rect(c,glass,80,47,329,253);
+  for (let i=0;i<9;i++) rect(c,i%2?'#637d78':'#758c83',84+i*36,154+(i*53)%75,28,143-(i*53)%75);
+  for (const x of [186,299]) rect(c,'#5f5446',x,47,7,253);
+  rect(c,'#5f5446',80,171,329,7); rect(c,'#44362d',58,305,374,17);
+  const sunlight=c.createLinearGradient(100,400,760,670);
+  sunlight.addColorStop(0,'#d9b77a48');sunlight.addColorStop(1,'#d9b77a00');
+  path(c,sunlight,[[89,514],[425,514],[861,706],[317,706]]);
+  c.restore();
+
+  c.save(); c.translate(pan*.21,0);
+  rect(c,'#372e2b',1020,62,167,449); rect(c,'#605047',1030,73,147,429);
+  rect(c,'#846858',1043,90,121,224); rect(c,'#ac7d64',1046,94,115,215);
+  rect(c,'#d8cbb4',1067,145,73,99); rect(c,'#946852',1077,157,51,5);
+  for (const y of [173,181,189,209,217]) rect(c,'#8f8779',1078,y,46,2);
+  ellipse(c,'#b99057',1146,380,8,8);
+  for (const [x,y] of [[527,100],[625,122]]) {
+    rect(c,'#534239',x,y,77,102); rect(c,'#d0baa2',x+5,y+5,67,92);
+    rect(c,'#92775e',x+11,y+11,55,80); ellipse(c,'#ad9c76',x+38,y+45,14,27);
+  }
+  path(c,'#2c4034',[[194,553],[184,439],[199,491],[205,405],[214,495],[252,439],[217,557]],6);
+  for(const [x,y] of [[178,450],[195,476],[213,437],[237,465],[218,482]]) ellipse(c,'#52624b',x,y,19,8);
+  path(c,'#75534a',[[170,540],[236,540],[226,600],[179,600]]);
+  c.restore();
+}
+
+function drawChair(c,p) {
+  const x=p.x*1280,y=637,scale=p.height/.85/p.depth;
+  const colors=finishColors[p.finish];
+  c.save(); c.translate(x,y); c.scale(scale,scale*.95);
+  ellipse(c,'#13161866',4,-4,112,18);
+  const wide = p.style === 'CINEMA' ? 112 : p.style === 'DINING' ? 70 : 94;
+  const top = p.style === 'CINEMA' ? -195 : p.style === 'DINING' ? -163 : -145;
+  for (const foot of [-wide*.81,wide*.8]) path(c,'#362824',[[foot,-36],[foot-7,0]],10);
+  round(c,'#312926',-wide,top-3,wide*2,-top-33,19);
+  round(c,colors,-wide+4,top,wide*2-8,-top-37,16);
+  c.save(); c.globalAlpha=.30;
+  for(let i=-wide+12;i<wide-10;i+=5) path(c,'#241c1a',[[i,top+8],[i,-56]],1);
+  c.restore();
+  round(c,colors,-wide-4,-70,wide*2+8,29,10);
+  if(p.style!=='DINING') {
+    round(c,colors,-wide-13,-102,29,60,11); round(c,colors,wide-16,-102,29,60,11);
+    path(c,'#f4c49643',[[-wide-4,-92],[-wide+9,-92]],2);
+  }
+  path(c,'#241c1a80',[[-wide+12,-53],[wide-12,-53]],2);
+  c.restore();
+}
+
+function talk(project, actor, time) {
+  for (const line of project.lines) {
+    if (line.actor !== actor.id || line.start > time) continue;
+    const take=activeTake(line);
+    if (!take || time >= line.start + take.duration) continue;
+    const cue = take.cues.find(x => time-line.start >= x.start && time-line.start < x.end);
+    if(cue && !['X','A','0'].includes(cue.value)) return cue.value === 'B' ? .3 : .65;
+  }
+  return 0;
+}
+
+function actorFrame(a) {
+  const img = images.get(a.art);
+  const h = 465 * a.rig.height / 1.72 / a.depth;
+  const w = h * (img ? img.width / img.height : .67);
+  return [a.x*1280-w*.5, 718-h, w, h];
+}
+
+// Warp full-width texture bands through the neck so a head tilt keeps the portrait joined.
+function warpPortrait(c,img,w,h,angle) {
+  function at(x,y) {
+    const weight=Math.min(1,Math.max(0,(.59-y/h)/.18));
+    const radians=angle*weight, dx=x-w*.5, dy=y-h*.46;
+    return [w*.5+dx*Math.cos(radians)-dy*Math.sin(radians),
+      h*.46+dx*Math.sin(radians)+dy*Math.cos(radians)];
+  }
+  function triangle(y,dw,dh,a,b,d) {
+    c.save();
+    c.beginPath();
+    c.moveTo(...a);c.lineTo(...b);c.lineTo(...d);c.closePath();c.clip();
+    const horizontal=[b[0]-a[0],b[1]-a[1]];
+    const vertical=[d[0]-a[0],d[1]-a[1]];
+    c.transform(horizontal[0]/dw,horizontal[1]/dw,vertical[0]/dh,vertical[1]/dh,...a);
+    c.drawImage(img,0,-y,w,h);
+    c.restore();
+  }
+  if(!angle){c.drawImage(img,0,0,w,h);return at;}
+  const bands=24;
+  for(let i=0;i<bands;i++){
+    const y=i*h/bands, bottom=(i+1)*h/bands+.45;
+    const a=at(0,y),b=at(w,y),d=at(0,bottom),e=at(w,bottom);
+    triangle(y,w,bottom-y,a,b,d);
+    c.save();c.beginPath();c.moveTo(...b);c.lineTo(...d);c.lineTo(...e);c.closePath();c.clip();
+    const dx=[e[0]-d[0],e[1]-d[1]], dy=[e[0]-b[0],e[1]-b[1]];
+    c.transform(dx[0]/w,dx[1]/w,dy[0]/(bottom-y),dy[1]/(bottom-y),
+      b[0]-dx[0],b[1]-dx[1]);
+    c.drawImage(img,0,-y,w,h);c.restore();
+  }
+  return at;
+}
+
+function drawActor(c,a,p,time,showRig) {
+  const img=images.get(a.art);
+  if (!img) return;
+  const [x,y,w,h]=actorFrame(a);
+  const rock=Math.sin(time*2+a.x*5)*2, bend=a.rig.headAngle*Math.PI/180;
+  const lineY=h*.48;
+  c.save(); c.translate(x,y+rock);
+  const point=warpPortrait(c,img,w,h,bend);
+  const mouth=talk(p,a,time);
+  if(mouth){
+    const [mx,my]=point(w*a.mouth[0],h*a.mouth[1]);
+    c.save();c.translate(mx,my);c.rotate(bend);
+    ellipse(c,'#461e21',0,0,w*.062,h*.017*mouth);
+    c.restore();
+  }
+  if(showRig) {
+    const bodyWidth = a.rig.shoulderWidth/a.rig.height*h;
+    const shoulders = [w*.5-bodyWidth*.5,w*.5+bodyWidth*.5];
+    const neck = [w*.5,lineY], pelvis = [w*.5,h*.89];
+    path(c,'#ffd17c',[neck,pelvis],2);
+    for (const [i, side] of ['left','right'].entries()) {
+      const shoulder = [shoulders[i], h*.55], target = a.rig[side].wrist.map((v,j)=>v*[w,h][j]);
+      const upper = a.rig.upperArm/a.rig.height*h, lower = a.rig.forearm/a.rig.height*h;
+      const arm = solveArm(shoulder,target,upper,lower,i===0?1:-1);
+      path(c,'#ffd17c',[neck,shoulder,arm.elbow,arm.wrist],2);
+      for(const point of [shoulder,arm.elbow,arm.wrist]) ellipse(c,'#ffd17c',...point,5,5);
+    }
+    for(const point of [neck,pelvis]) ellipse(c,'#ffd17c',...point,5,5);
+  }
+  c.restore();
+}
+
+export function cameraView(project,time) {
+  const shot=lastAt(project.shots,time) ?? project.shots[0];
+  const target=project.actors.find(a=>a.id===shot.target);
+  return {shot, scale:shot.focal/35, x:target?target.x*1280:640, y:target?470:360};
+}
+
+export function stage(canvas, project, time, selected=null) {
+  const c=canvas.getContext('2d');
+  const {scale,x,y}=cameraView(project,time);
+  c.save(); c.scale(canvas.width/1280,canvas.height/720);
+  c.translate(640,360); c.scale(scale,scale); c.translate(-x,-y);
+  room(c,(640-x)/3);
+  drawChair(c,project.chair);
+  [...project.actors].sort((a,b)=>b.depth-a.depth)
+    .forEach(actor=>drawActor(c,actor,project,time,selected===actor.id));
+  c.restore();
+  c.save(); c.scale(canvas.width/1280,canvas.height/720);
+  const vignette=c.createRadialGradient(640,330,230,640,340,760);
+  vignette.addColorStop(0,'#1f121400');vignette.addColorStop(1,'#180f1178');
+  rect(c,vignette,0,0,1280,720); c.restore();
+}

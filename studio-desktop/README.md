@@ -1,0 +1,41 @@
+# Lightek Studio Desktop
+
+Studio Desktop 0.1 is an offline 2.5D production build. The included **Signed** scene is a 20-second Nerd Gang workflow test. The portraits come from the Studio 3.4.9 sample cast and stand in for Nevaeh and Havic.
+
+## Launch
+
+Keep the `studio-desktop` directory in the source checkout. Launch `Launch-Lightek-Studio.command` from Finder, or run `python3 studio.py` from this directory. The local editor opens in your browser and the Terminal process owns the local worker. Leave it running while editing.
+
+- Python 3.9 or later runs the editor and local worker.
+- FFmpeg with H.264 and AAC encoders handles the MP4. FFmpeg handles the audio conversion for stock and custom voices. The Linux stock voice path also needs a libflite-enabled build.
+- Blender is used for legacy `.blend` import. Studio's native 2.5D edit, preview, score, and MP4 paths run without Blender.
+- Rhubarb is optional. Studio uses it when available for WAV takes and otherwise derives mouth timing from the audio.
+
+On macOS with Apple Command Line Tools, run `macos/Build-Lightek-Studio.command` to build and open an ad-hoc signed `Lightek Studio.app`. This source build targets macOS 11 or later and the compiler host's architecture. The AppKit window hosts the same local editor. Apple hardware and signing or notarization for public distribution are separate acceptance steps.
+
+## Make the cut
+
+1. Open the waiting-room shot. Select the chair in **Set** and change style or upholstery.
+2. In **Rig**, change a character's dimensions or head angle. Use **Show skeleton** to see how the measured arm chains respond, or replace the portrait with your own transparent artwork.
+3. In **Camera**, pick a different lens or add a cut at the current playhead position.
+4. In **Voice**, select each line and generate a local take or attach a recording. Audition and select the take that should play in the cut.
+5. In **Music**, set a tempo, edit the 16-note pattern, and audition against picture. The existing Studio Music pattern engine expands repeats for both playback and WAV/MP4 export.
+6. Use **Save project** to write a versioned `.ltkstudio` JSON project with the editable timeline and embedded takes and replacement artwork. Open it again, then choose **Export MP4**. The proof exports at 960 × 540, 24 fps, with an AAC mix.
+
+For a custom voice on an environment with the existing Pocket TTS dependencies and models installed, set `LIGHTEK_POCKET_MODELS` to the model directory and optionally set `LIGHTEK_VOICE_PYTHON` to the dedicated Python runtime. Start Studio from that shell. The Voice panel accepts an authorized 3–15 second reference recording for the current speaker. The reference is held for the session. Generated WAV takes are saved in the project. Refer to the existing dependency manifest and model notice in `docker/studio-media/voice` for the worker and installation context.
+
+## Legacy migration
+
+**Import .blend** launches a headless Blender subprocess with embedded scripts disabled. It records the source scene object hierarchy, world and local matrices, units, dimensions, camera data, material references, pose skeleton rest data, and supported object action curves inside the Lightek project. The selected native shot picks up the source camera's focal length. The prototype's stage renders the native waiting-room elements. Translating imported mesh surfaces, skeleton binding, custom drivers, lighting and procedural shading to fully native assets remains future work.
+
+The native rig preview includes arm IK guides, root placement, height and portrait head deformation. Limb bindings for arbitrary layered art, full 3D skin deformation, the full Studio Music workstation, and verified Mac packaging are later milestones.
+
+## Acceptance check
+
+With the local worker running on port 18739, run:
+
+```sh
+LTK_CHROMIUM=/path/to/chromium node studio-desktop/test/workflow.cjs
+```
+
+The test uses Playwright from the caller's Node environment. Set `LTK_STUDIO_URL` for another port and `LTK_TEST_OUTPUT` for the output directory. Set `LTK_BLEND_FIXTURE` to the original **Lightek-Date-Night-Furniture-and-Lenses.blend** to include the migration check. The test generates four takes, edits cast and set values, saves and reopens the project, and exports the full cut.

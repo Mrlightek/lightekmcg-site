@@ -1,7 +1,7 @@
 bl_info = {
     "name": "Lightek Nevaeh Bridge",
     "author": "LightekMCG",
-    "version": (1, 2, 3),
+    "version": (1, 2, 4),
     "blender": (3, 6, 0),
     "location": "3D Viewport or Image Editor > Sidebar > Nevaeh",
     "description": "Run Lightek Shot Tools requests from local Nevaeh",
@@ -23,7 +23,7 @@ from bpy.app.handlers import persistent
 
 CATALOG = json.loads(Path(__file__).with_name("operators.json").read_text(encoding="utf-8"))
 CATALOGS = {tuple(CATALOG["version"]): CATALOG}
-for catalog_name in ("operators-3.4.5.json", "operators-3.4.4.json", "operators-3.4.3.json"):
+for catalog_name in ("operators-3.4.6.json", "operators-3.4.5.json", "operators-3.4.4.json", "operators-3.4.3.json"):
     catalog = json.loads(Path(__file__).with_name(catalog_name).read_text(encoding="utf-8"))
     CATALOGS[tuple(catalog["version"])] = catalog
 OPERATORS = CATALOG["operators"]
@@ -109,7 +109,7 @@ def connect(window):
     global _session, _lock, _window, _status, _active_catalog, OPERATORS
     catalog = installed_catalog()
     if catalog is None:
-        raise ValueError("Enable Lightek Studio 3.4.3 through 3.4.6 before connecting.")
+        raise ValueError("Enable Lightek Studio 3.4.3 through 3.4.7 before connecting.")
     if _session:
         return
     path = root() / "connection.lock"

@@ -16,7 +16,7 @@ module NevaehOs
     module_function
 
     def catalog(version = nil)
-      catalogs = (@catalogs ||= %w[operators.json operators-3.4.5.json operators-3.4.4.json operators-3.4.3.json operators-3.3.2.json operators-3.3.0.json].map do |file|
+      catalogs = (@catalogs ||= %w[operators.json operators-3.4.6.json operators-3.4.5.json operators-3.4.4.json operators-3.4.3.json operators-3.3.2.json operators-3.3.0.json].map do |file|
         JSON.parse(Rails.root.join("blender/lightek_nevaeh_bridge", file).read)
       end)
       version ? catalogs.find { |entry| entry.fetch("version") == version } : catalogs.first

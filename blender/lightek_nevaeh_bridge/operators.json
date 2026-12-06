@@ -2,7 +2,7 @@
   "version": [
     3,
     4,
-    6
+    7
   ],
   "operators": {
     "add_dialogue": {
@@ -611,6 +611,12 @@
       "invoke": false,
       "modal": false
     },
+    "reference_build": {
+      "label": "Build Reference Asset",
+      "category": "reference_assets",
+      "invoke": false,
+      "modal": false
+    },
     "reference_build_photo": {
       "label": "Convert Photo to 2.5D",
       "category": "reference_canvas",
@@ -647,9 +653,45 @@
       "invoke": true,
       "modal": true
     },
+    "reference_load": {
+      "label": "Load Reference Photo",
+      "category": "reference_assets",
+      "invoke": true,
+      "modal": true
+    },
+    "reference_materials": {
+      "label": "Add Starter Materials",
+      "category": "reference_assets",
+      "invoke": false,
+      "modal": false
+    },
+    "reference_pack": {
+      "label": "Save Reference on Asset",
+      "category": "reference_assets",
+      "invoke": false,
+      "modal": false
+    },
+    "reference_photo_material": {
+      "label": "Make Photo Texture",
+      "category": "reference_assets",
+      "invoke": false,
+      "modal": false
+    },
     "reference_return": {
       "label": "Return to 3D Viewport",
       "category": "reference_canvas",
+      "invoke": false,
+      "modal": false
+    },
+    "reference_save": {
+      "label": "Save Library Asset",
+      "category": "reference_assets",
+      "invoke": true,
+      "modal": true
+    },
+    "reference_showcase": {
+      "label": "Build Dream Home Example",
+      "category": "reference_assets",
       "invoke": false,
       "modal": false
     },
@@ -658,6 +700,18 @@
       "category": "reference_canvas",
       "invoke": true,
       "modal": true
+    },
+    "reference_update": {
+      "label": "Update Shared Asset",
+      "category": "reference_assets",
+      "invoke": false,
+      "modal": false
+    },
+    "reference_view": {
+      "label": "View Asset Reference",
+      "category": "reference_assets",
+      "invoke": false,
+      "modal": false
     },
     "reference_whole": {
       "label": "Use Entire Reference as Layer",

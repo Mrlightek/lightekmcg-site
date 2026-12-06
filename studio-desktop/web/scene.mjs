@@ -1,4 +1,4 @@
-import {lastAt, solveArm} from './project.mjs';
+import {lastAt, solveArm, chairPlacement, floorHorizon, floorYAtDepth, setPropParallax, setAnchors} from './project.mjs';
 import {speakingPortrait,speechPose} from './mouth.mjs';
 import {animateUpperFace,upperFacePose} from './upper-face.mjs';
 import {applyMouthReaction,dialogueReaction} from './reaction.mjs';
@@ -9,10 +9,8 @@ const chairRows = ['DINING', 'LOUNGE', 'CINEMA', 'PATIO'];
 const chairColumns = ['WEAVE', 'LEATHER', 'VELVET', 'RATTAN'];
 const chairCell = 320;
 const chairGroundAnchor = .875;
-const floorHorizon = 360;
 const floorStart = 516;
 const floorEnd = 1360;
-const chairGroundY = 637;
 
 export async function loadArt(project) {
   const sources = new Set([chairAtlas, ...project.actors.map(actor => actor.art)]);
@@ -44,7 +42,7 @@ function path(c, color, points, width = 0) {
   else { c.fillStyle = color; c.fill(); }
 }
 
-function room(c, pan) {
+function room(c, pan, planter) {
   const wall = c.createLinearGradient(100,0,1050,625);
   wall.addColorStop(0,'#58483f'); wall.addColorStop(.46,'#9e8168'); wall.addColorStop(1,'#3d3837');
   rect(c,wall,-600,-380,2450,900);
@@ -74,7 +72,7 @@ function room(c, pan) {
   path(c,sunlight,[[89,514],[425,514],[861,706],[317,706]]);
   c.restore();
 
-  c.save(); c.translate(pan*.21,0);
+  c.save(); c.translate(pan*setPropParallax,0);
   rect(c,'#372e2b',1020,62,167,449); rect(c,'#605047',1030,73,147,429);
   rect(c,'#846858',1043,90,121,224); rect(c,'#ac7d64',1046,94,115,215);
   rect(c,'#d8cbb4',1067,145,73,99); rect(c,'#946852',1077,157,51,5);
@@ -84,6 +82,10 @@ function room(c, pan) {
     rect(c,'#534239',x,y,77,102); rect(c,'#d0baa2',x+5,y+5,67,92);
     rect(c,'#92775e',x+11,y+11,55,80); ellipse(c,'#ad9c76',x+38,y+45,14,27);
   }
+  const planterScale = setAnchors.planter.depth/planter.depth;
+  c.translate(planter.x*1280,floorYAtDepth(planter.depth));
+  c.scale(planterScale,planterScale);
+  c.translate(-setAnchors.planter.x*1280,-floorYAtDepth(setAnchors.planter.depth));
   path(c,'#2c4034',[[194,553],[184,439],[199,491],[205,405],[214,495],[252,439],[217,557]],6);
   for(const [x,y] of [[178,450],[195,476],[213,437],[237,465],[218,482]]) ellipse(c,'#52624b',x,y,19,8);
   path(c,'#75534a',[[170,540],[236,540],[226,600],[179,600]]);
@@ -93,7 +95,7 @@ function room(c, pan) {
 function drawChair(c,p) {
   const size = 224 * p.height / .85 / p.depth;
   const x = p.x * 1280;
-  const y = floorHorizon + (chairGroundY-floorHorizon)/p.depth;
+  const y = floorYAtDepth(p.depth);
   const column = chairColumns.indexOf(p.finish), row = chairRows.indexOf(p.style);
   // The baked contact shadows share the feet's ground anchor.
   c.drawImage(images.get(chairAtlas), column*chairCell, row*chairCell, chairCell, chairCell,
@@ -187,8 +189,9 @@ export function stage(canvas, project, time, selected=null) {
   const {scale,x,y}=cameraView(project,time);
   c.save(); c.scale(canvas.width/1280,canvas.height/720);
   c.translate(640,360); c.scale(scale,scale); c.translate(-x,-y);
-  room(c,(640-x)/3);
-  drawChair(c,project.chair);
+  const pan = (640-x)/3;
+  room(c,pan,project.planter ?? setAnchors.planter);
+  drawChair(c,{...project.chair,...chairPlacement(project,pan)});
   [...project.actors].sort((a,b)=>b.depth-a.depth)
     .forEach(actor=>drawActor(c,actor,project,time,selected===actor.id));
   c.restore();

@@ -3,6 +3,51 @@ export const finishColors = {
 };
 export const chairNames = {DINING: 'Dining', LOUNGE: 'Lounge', CINEMA: 'Cinema', PATIO: 'Patio'};
 export const fps = 24;
+export const floorHorizon = 360;
+export const chairGroundY = 637;
+export const setPropParallax = .21;
+export const horizontalOffsetLimit = 1.04;
+export const floorYAtDepth = depth => floorHorizon+(chairGroundY-floorHorizon)/depth;
+const depthOnFloor = y => (chairGroundY-floorHorizon)/(y-floorHorizon);
+export const setAnchors = {
+  doorway: {label:'Doorway', x:1104/1280, depth:depthOnFloor(516)},
+  planter: {label:'Planter', x:203/1280, depth:depthOnFloor(600)}
+};
+
+function attachmentTarget(project, target) {
+  if(target==='planter') return project.planter ?? setAnchors.planter;
+  if(target==='doorway') return setAnchors.doorway;
+  return null;
+}
+
+export function chairPlacement(project, pan=0) {
+  const {chair} = project;
+  const link = chair.attachment;
+  const anchor = link && attachmentTarget(project,link.target);
+  if(!anchor) return {x:chair.x, depth:chair.depth};
+  return {
+    x:clamp(anchor.x+link.offsetX+pan*setPropParallax/1280,0,1),
+    depth:clamp(anchor.depth+link.offsetDepth,.65,1.8)
+  };
+}
+
+export function attachChair(project, target, pan) {
+  const {chair} = project;
+  const position = chairPlacement(project,pan);
+  const anchor = attachmentTarget(project,target);
+  chair.x = clamp(position.x,0,1);
+  chair.depth = position.depth;
+  if(!anchor) {
+    delete chair.attachment;
+    return;
+  }
+  chair.attachment = {
+    target,
+    offsetX:position.x-pan*setPropParallax/1280-anchor.x,
+    offsetDepth:position.depth-anchor.depth
+  };
+}
+
 export const defaultNotes = [48,55,58,62,45,52,55,59,43,50,53,57,46,53,57,60];
 export const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
 const left = {shoulder: [0.23, 0.53], elbow: [0.18, 0.75], wrist: [0.25, 0.89]};
@@ -83,6 +128,15 @@ export function readProject(p) {
         || !point(a.rig.left?.wrist) || !point(a.rig.right?.wrist)) {
       throw new Error('A character has an invalid rig or artwork.');
     }
+  }
+  const planter = p.planter;
+  if(planter !== undefined && (!planter || !number(planter.x,0,1) || !number(planter.depth,.65,1.8))) {
+    throw new Error('The planter has an invalid position.');
+  }
+  const attachment = p.chair.attachment;
+  if(attachment !== undefined && (!attachment || !attachmentTarget(p,attachment.target)
+      || !number(attachment.offsetX,-horizontalOffsetLimit,horizontalOffsetLimit) || !number(attachment.offsetDepth,-1.15,1.15))) {
+    throw new Error('The chair has an invalid placement anchor or offset.');
   }
   const ids = new Set(actors.map(a => a.id));
   if (ids.size !== actors.length || !Array.isArray(p.shots) || !p.shots.length || p.shots.length > 48

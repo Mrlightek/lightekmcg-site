@@ -1,4 +1,4 @@
-import {sample,readProject,fps,finishColors,chairNames,expressions,activeTake,lastAt,clamp} from './project.mjs';
+import {sample,readProject,fps,finishColors,chairNames,expressions,activeTake,lastAt,clamp,attachChair,setAnchors,horizontalOffsetLimit} from './project.mjs';
 import {stage,cameraView,loadArt} from './scene.mjs';
 import {amplitudeCues,decode,makeMix,toData} from './sound.mjs';
 
@@ -119,12 +119,20 @@ async function startStudio() {
         ...project.actors.map(a=>[a.id,a.name])],s.target)+field('Cut in (seconds)','cut',s.start,0,project.duration-.05)+
         '<div class="actions">'+button('Add cut at playhead','data-action="add-cut"')+'</div>');
     } else if(tab==='Set') {
-      const c=project.chair;
+      const c=project.chair, link=c.attachment;
+      const planter=project.planter ?? setAnchors.planter;
+      const anchors=[['','Room (absolute)'],...Object.entries(setAnchors).map(([id,anchor])=>[id,anchor.label])];
+      const placement=link
+        ? field('Horizontal offset','chair-offsetX',Number(link.offsetX.toFixed(3)),-horizontalOffsetLimit,horizontalOffsetLimit,.001)
+          + field('Depth offset','chair-offsetDepth',Number(link.offsetDepth.toFixed(3)),-1.15,1.15,.001)
+        : field('Horizontal position','chair-x',c.x,0,1)+field('Depth','chair-depth',c.depth,.65,1.8);
       section.innerHTML=heading('Waiting-room chair',
         select('Style','style',Object.entries(chairNames),c.style)+
         select('Upholstery','finish',[['WEAVE','Linen weave'],['LEATHER','Cognac leather'],['VELVET','Burgundy velvet'],['RATTAN','Honey rattan']],c.finish)+
-        '<div class="group">'+field('Horizontal position','chair-x',c.x,0,1)+field('Depth','chair-depth',c.depth,.65,1.8)+
-        field('Height (m)','chair-height',c.height,.4,1.5)+'</div>');
+        select('Place relative to','chair-anchor',anchors,link?.target ?? '')+
+        '<div class="group">'+placement+field('Height (m)','chair-height',c.height,.4,1.5)+'</div>')+
+        heading('Planter','<div class="group">'+field('Planter horizontal position','planter-x',Number(planter.x.toFixed(3)),0,1,.001)+
+        field('Planter depth','planter-depth',Number(planter.depth.toFixed(3)),.65,1.8,.001)+'</div>');
     } else if(tab==='Rig') {
       const a=selectedActor(), r=a.rig;
       section.innerHTML=heading(a.name,
@@ -260,8 +268,13 @@ async function startStudio() {
       if(key==='cut'&&project.shots.some(x=>x!==s&&x.start===n)){drawPanel();throw new Error('A cut already starts at that time.');}
       if(key==='cut'){s.start=n;jump(n);} else s[key]=key==='focal'?n:v;
     } else if(key==='style'||key==='finish')project.chair[key]=v;
+    else if(key==='chair-anchor')attachChair(project,v,(640-cameraView(project,time()).x)/3);
+    else if(key==='chair-offsetX'||key==='chair-offsetDepth')project.chair.attachment[key.slice(6)]=n;
     else if(key.startsWith('chair-'))project.chair[key.slice(6)]=n;
-    else if(key.startsWith('actor-'))a[key.slice(6)]=n;
+    else if(key.startsWith('planter-')) {
+      project.planter ??= {x:setAnchors.planter.x, depth:setAnchors.planter.depth};
+      project.planter[key.slice(8)]=n;
+    } else if(key.startsWith('actor-'))a[key.slice(6)]=n;
     else if(/^(left|right)-[xy]$/.test(key)) {
       const [side,axis]=key.split('-');a.rig[side].wrist[axis==='x'?0:1]=n;
     } else if(['height','shoulderWidth','upperArm','forearm','headAngle'].includes(key))a.rig[key]=n;

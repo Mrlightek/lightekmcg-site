@@ -2,7 +2,7 @@
   "version": [
     3,
     4,
-    5
+    6
   ],
   "operators": {
     "add_dialogue": {
@@ -830,6 +830,36 @@
     "set_voice_take_mastering": {
       "label": "Apply Loudness Settings to Take",
       "category": "voice",
+      "invoke": false,
+      "modal": false
+    },
+    "sign_build": {
+      "label": "Build Sign from Recipe",
+      "category": "procedural_sign",
+      "invoke": false,
+      "modal": false
+    },
+    "sign_load_photo": {
+      "label": "Load Sign Reference",
+      "category": "procedural_sign",
+      "invoke": true,
+      "modal": true
+    },
+    "sign_mark_photo": {
+      "label": "Mark Photo Corners",
+      "category": "procedural_sign",
+      "invoke": true,
+      "modal": true
+    },
+    "sign_reference_view": {
+      "label": "Open Sign Reference",
+      "category": "procedural_sign",
+      "invoke": false,
+      "modal": false
+    },
+    "sign_update": {
+      "label": "Apply Sign Recipe",
+      "category": "procedural_sign",
       "invoke": false,
       "modal": false
     },

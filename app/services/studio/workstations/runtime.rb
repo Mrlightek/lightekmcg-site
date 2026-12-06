@@ -12,6 +12,38 @@ module Studio
       def self.directory(session) = root.join("sessions",session.session_key)
       def self.work(session) = directory(session).join("work")
       def self.secret_path = root.join("gateway.key")
+      def self.addon_configured?
+        ENV["LIGHTEK_BLENDER_ADDON_DIR"].present? || ENV["LIGHTEK_BLENDER_ADDON_ZIP"].present?
+      end
+
+      def self.addon_arguments(session)
+        return [] unless addon_configured?
+
+        staged = directory(session).join("verified-addon")
+        FileUtils.mkdir_p(staged, mode: 0700)
+        NevaehOs::LocalBlenderPreview.stage_addon!(staged)
+        ["--mount", "type=bind,source=#{staged},target=/lightek-addon,readonly"]
+      end
+
+      def self.addon_status(session)
+        path = work(session).join(".studio-addon-status.json")
+        File.open(path, File::RDONLY | File::NOFOLLOW | File::NONBLOCK) do |file|
+          return unless file.stat.file? && file.stat.size <= 1024
+
+          data = JSON.parse(file.read(1024))
+          return unless data.is_a?(Hash)
+          return {"status" => "failed"} if data["status"] == "failed"
+
+          version = data["version"]
+          if data["status"] == "ready" && version.is_a?(Array) && version.size == 3 &&
+             version.all? { |part| part.is_a?(Integer) && part.between?(0, 999) }
+            return {"status" => "ready", "version" => version}
+          end
+          nil
+        end
+      rescue Errno::ENOENT, Errno::ELOOP, Errno::EACCES, JSON::ParserError
+        nil
+      end
       def self.write_state(session)
         path=directory(session);FileUtils.mkdir_p(path,mode:0700)
         data={session_key:session.session_key,owner_id:session.owner_id,site_id:session.site_id,status:session.status,container_id:session.container_id,expires_at:session.expires_at.to_i,origin:session.metadata.fetch("origin")}

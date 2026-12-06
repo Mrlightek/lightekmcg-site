@@ -135,11 +135,15 @@ class StudioPerformanceTest < StudioAuthoringTest
     assert_equal 200,client.response.status,client.response.body
     assert_includes client.response.body,"Production library"
     assert_includes client.response.body,actor.name
-    client.get "/dashboard/studio-broadcasting/workspace/#{@scene.id}",params:{workspace:"performance",advanced:"1"},headers:headers.merge("Accept"=>"text/html")
+    client.get "/dashboard/studio-broadcasting/workspace/#{@scene.id}",params:{workspace:"performance"},headers:headers.merge("Accept"=>"text/html")
     assert_equal 200,client.response.status,client.response.body
     refute_includes client.response.body,"<iframe"
     assert_includes client.response.body,"lightek-studio-dashboard"
     assert_includes client.response.body,"studio-dashboard.js"
+    assert_includes client.response.body,"studio-toolbox.js"
+    client.get "/dashboard/studio-broadcasting/workspace/#{@scene.id}",params:{workspace:"edit",advanced:"0"},headers:headers.merge("Accept"=>"text/html")
+    assert_equal 200,client.response.status,client.response.body
+    assert_includes client.response.body,"data-unified-studio"
     foreign=StudioProject.create!(owner:@bob,site:@other_site,name:"Private").studio_scenes.first
     client.get "/dashboard/studio-broadcasting/workspace/#{foreign.id}",headers:headers.merge("Accept"=>"text/html")
     assert_equal 404,client.response.status

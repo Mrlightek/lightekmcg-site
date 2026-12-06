@@ -61,9 +61,9 @@ class Dashboard::MediaStudioController < Dashboard::SettingsHomeController
       raise ActiveRecord::RecordNotFound unless @scene.studio_project.site_id==@site.id
     end
     mode=params[:workspace].presence || "edit"
-    raise ArgumentError,"Choose an available production workspace" unless %w[shots ai workflows media color stage edit cast scene camera deliver performance 3d timeline script publish music].include?(mode)
+    raise ArgumentError,"Choose an available production workspace" unless %w[shots ai workflows media color stage edit cast scene camera look assets deliver performance 3d timeline script publish music tools].include?(mode)
     @workspace_mode=mode
-    @advanced_workspace = params[:advanced] == "1" || %w[shots scene camera script music 3d].include?(mode)
+    @advanced_workspace = params[:advanced] != "0"
   end
   # Native Dashboard transport; user, site and origin are always server supplied.
   def workspace_execute
@@ -76,6 +76,10 @@ class Dashboard::MediaStudioController < Dashboard::SettingsHomeController
     payload.merge!("user_id"=>current_user.id,"site_id"=>@site.id,"origin"=>request.base_url,"scope_site"=>true)
     result=if slug=="studio.pwa.bootstrap"
       Studio::Workers::Pwa.perform("bootstrap",payload.merge("scope_site"=>true))
+    elsif slug=="studio.workspace.blender.bridge.catalog"
+      runtime = Studio::Workstations::Runtime
+      NevaehOs::BlenderBridge.toolbox(current_user).merge(workstation_available: runtime.secret_path.file?,
+        workstation_addon_configured: runtime.addon_configured?)
     elsif slug=="studio.scene_object.transform"
       scene=Studio::PwaAccess.new(payload).scene!(payload.fetch("scene_id"))
       raise ActiveRecord::RecordNotFound unless scene.studio_project.site_id==@site.id

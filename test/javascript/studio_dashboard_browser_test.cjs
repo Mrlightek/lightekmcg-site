@@ -21,10 +21,22 @@ const artifacts=path.join(repo,'tmp/studio-dashboard-browser');fs.mkdirSync(arti
    definition:{native_type:'MESH',shape_keys:[{name:'Smile',value:0}]}}];
  const characterScene={id:4,name:'Detective Avery',settings:{...characterInventory?.settings,active_camera:characterInventory?.active_camera,
    rigged_character:true,studio_entry:'stage',native_blender_asset_id:previewId},objects:stageObjects,lock_version:0};
- const modules=['nevaeh-client','studio-dashboard','studio-app','studio-native','studio-authoring','studio-media','studio-create','studio-performance','studio-visual','vendor/tone/Tone-15.1.22','vendor/tone/Midi-2.0.28','studio-music-core','studio-music-audio','studio-music','studio-production','studio-edit-workbench','studio-ai','studio-delivery'];
- const html=`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;padding:16px;background:#080b12}*{box-sizing:border-box}</style>${['studio-visual','studio-authoring','studio-music','studio-dashboard','studio-edit-workbench','studio-ai','studio-delivery'].map(n=>`<link rel="stylesheet" href="/lightek/${n}.css">`).join('')}<main id="lightek-studio-dashboard" class="media-studio-focus" data-site-id="2" data-user-id="42" data-scene-id="1" data-csrf-token="csrf"><div id="studio-root"></div></main>${modules.map(n=>`<script defer src="/lightek/${n}.js"></script>`).join('')}<script type="importmap">{"imports":{"three":"/lightek/vendor/three/three.module.js"}}</script><script type="module" src="/lightek/studio-viewport.js"></script>`;
+ const modules=['nevaeh-client','studio-dashboard','studio-app','studio-native','studio-authoring','studio-media','studio-create','studio-performance','studio-visual','vendor/tone/Tone-15.1.22','vendor/tone/Midi-2.0.28','studio-music-core','studio-music-audio','studio-music','studio-toolbox','studio-production','studio-edit-workbench','studio-ai','studio-delivery'];
+ const html=`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;padding:16px;background:#080b12}*{box-sizing:border-box}</style>${['studio-visual','studio-authoring','studio-music','studio-dashboard','studio-edit-workbench','studio-ai','studio-delivery','studio-toolbox'].map(n=>`<link rel="stylesheet" href="/lightek/${n}.css">`).join('')}<main id="lightek-studio-dashboard" class="media-studio-focus" data-site-id="2" data-user-id="42" data-scene-id="1" data-csrf-token="csrf"><div id="studio-root"></div></main>${modules.map(n=>`<script defer src="/lightek/${n}.js"></script>`).join('')}<script type="importmap">{"imports":{"three":"/lightek/vendor/three/three.module.js"}}</script><script type="module" src="/lightek/studio-viewport.js"></script>`;
  await page.route('http://localhost:18447/**',async route=>{
  const u=new URL(route.request().url());
+ if(u.pathname==='/dashboard/nevaeh/ask'){
+   assert.equal(route.request().postDataJSON().q,'/blender run portrait_build {"return_to_viewport":true}');
+   return route.fulfill({json:{action_id:70,status:'dispatched',text:'Ready in Blender.'}});
+ }
+ if(u.pathname==='/dashboard/nevaeh/actions/70'){
+   return route.fulfill({json:{status:'opened',result:{text:'Finish in Blender.'}}});
+ }
+ if(u.pathname==='/dashboard/studio/workstations'&&route.request().method()==='POST'){
+   assert.equal(u.searchParams.get('site_id'),'2');
+   assert.equal(route.request().postDataJSON().scene_id,1);
+   return route.fulfill({json:{url:'/dashboard/studio/workstations/testing?site_id=2'}});
+ }
  if(u.pathname.endsWith('/uploads')){
    assert.match(route.request().headers()['content-type'],/multipart\/form-data/);
    if(route.request().postData().includes('guest-rig.blend')){
@@ -39,7 +51,11 @@ const artifacts=path.join(repo,'tmp/studio-dashboard-browser');fs.mkdirSync(arti
    photoUploads++;
    return route.fulfill({json:{signed_id:'portrait-test-token'}});
  }
- if(u.pathname.endsWith('/execute')){const req=route.request().postDataJSON();let result={};if(req.capability.endsWith('cast.create')){
+ if(u.pathname.endsWith('/execute')){const req=route.request().postDataJSON();let result={};if(req.capability==='studio.workspace.blender.bridge.catalog'){
+   result={available:true,connected:true,workstation_available:true,version:[3,4,3],operators:[
+     {key:'portrait_build',label:'Build Portrait Rig',category:'portrait_studio',opens_dialog:true},
+     {key:'build_camera',label:'Build Camera',category:'camera',opens_dialog:false}]};
+ }else if(req.capability.endsWith('cast.create')){
    assert.equal(req.payload.photo_signed_id,'portrait-test-token');assert.equal(req.payload.name,'Photo lead');
    photoBuilds++;result={asset_id:41,status:'processing'};
  }else if(req.capability.endsWith('starter.scene.create')){if(req.payload.character){
@@ -267,6 +283,23 @@ const artifacts=path.join(repo,'tmp/studio-dashboard-browser');fs.mkdirSync(arti
  assert.equal(await page.locator('.ew-clip').count(),1,'reopening a handoff must not duplicate the saved clip');
  await page.getByRole('navigation',{name:'Edit actions'}).getByRole('button',{name:'Export',exact:true}).click();
  await page.waitForFunction(()=>document.querySelector('[data-production-shell]').dataset.mode==='deliver');
- assert.deepEqual(errors,[]);console.log('STUDIO_BROWSER_PASS responsive navigation, draft persistence, first photo import, saved edit reload and export navigation');
+ await page.goto(editUrl+'#/studio/1/tools');
+ await page.getByText('Connected to Lightek add-on 3.4.3').waitFor();
+ const toolbox=page.locator('[data-studio-toolbox]');
+ assert.equal(await toolbox.getByRole('link',{name:/Character Design/}).getAttribute('href'),'/dashboard/nevaeh?character_design=1&character_site_id=2');
+ await toolbox.getByRole('searchbox',{name:'Search add-on tools'}).fill('portrait');
+ assert.equal(await toolbox.getByRole('button',{name:/Queue Build Camera/}).count(),0);
+ await toolbox.getByText('Operator settings',{exact:true}).click();
+ await toolbox.getByLabel('Properties as JSON for the next queued tool').fill('{"return_to_viewport":true}');
+ await toolbox.getByRole('button',{name:'Queue Build Portrait Rig in Blender'}).click();
+ await toolbox.getByText('Finish in Blender.',{exact:true}).waitFor();
+ await toolbox.getByRole('button',{name:'Prepare workstation'}).click();
+ assert.equal(await toolbox.getByRole('link',{name:'Open workstation'}).getAttribute('href'),'/dashboard/studio/workstations/testing?site_id=2');
+ await toolbox.getByRole('link',{name:/Look & materials/}).click();
+ await page.waitForFunction(()=>location.hash==='#/studio/1/look');
+ await page.goto(editUrl+'#/studio/tools');
+ await page.getByText('Choose a production scene to open a workstation.').waitFor();
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ assert.deepEqual(errors,[]);console.log('STUDIO_BROWSER_PASS responsive editors, production navigation, Toolbox bridge receipts and native workstation handoff');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});

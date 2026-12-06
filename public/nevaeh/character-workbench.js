@@ -584,7 +584,12 @@
   };
   $('open-character-workbench').onclick = openWorkbench;
   for (const button of viewButtons) button.onclick = () => showView(button.dataset.characterView);
-  if (new URLSearchParams(location.search).get('character_design') === '1') openWorkbench();
+  const query = new URLSearchParams(location.search);
+  if (query.get('character_design') === '1') {
+    const requestedSite = query.get('character_site_id');
+    if ([...siteField.options].some(option => option.value === requestedSite)) siteField.value = requestedSite;
+    openWorkbench();
+  }
   $('character-workbench-close').onclick = () => dialog.close();
   dialog.onclose = () => {
     clearTimeout(timer);

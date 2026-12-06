@@ -44,7 +44,7 @@ class NevaehBlenderBridgeChecks < Minitest::Test
   end
 
   def test_catalog_has_the_registered_release_and_filters_by_label
-    assert_equal 164, Bridge.catalog.fetch("operators").size
+    assert_equal 171, Bridge.catalog.fetch("operators").size
     assert_includes Bridge.catalog_reply(@admin, "")["text"], "/blender tools character_studio"
     assert_includes Bridge.catalog_reply(@admin, "lip sync")["text"], "/blender run cutout_mouth"
     assert_includes Bridge.catalog_reply(@admin, "portrait_studio")["text"], "/blender run portrait_build"
@@ -67,6 +67,22 @@ class NevaehBlenderBridgeChecks < Minitest::Test
       receipt = NevaehOs::Receipts.for(action)
       assert_equal "opened", receipt[:status]
       assert_equal "Finish in Blender.", receipt[:result]["text"]
+    end
+  end
+
+  def test_toolbox_lists_the_connected_version_without_disclosing_session_identity
+    with_session do
+      connected = Bridge.toolbox(@admin)
+      assert_equal [3, 3, 0], connected[:version]
+      assert connected[:available]
+      assert connected[:connected]
+      assert_includes connected[:operators].map { |tool| tool[:key] }, "studio_build_character"
+      refute_includes JSON.generate(connected), "a" * 32
+
+      viewer = Bridge.toolbox(User.new(8, "client"))
+      assert_equal [3, 4, 3], viewer[:version]
+      refute viewer[:available]
+      refute viewer[:connected]
     end
   end
 

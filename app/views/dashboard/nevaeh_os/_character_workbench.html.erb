@@ -1,20 +1,32 @@
 <dialog id="character-workbench" aria-labelledby="character-workbench-title">
-  <header class="character-workbench-heading">
-    <h2 id="character-workbench-title">Character design</h2>
-    <div class="character-actions">
-      <a href="#studio-artwork">Image artwork</a>
+  <header class="character-workbench-header">
+    <div class="character-workbench-heading">
+      <h2 id="character-workbench-title">Character design</h2>
       <button type="button" class="btn" id="character-workbench-close">Close</button>
     </div>
+    <div class="character-workbench-heading">
+      <nav class="character-actions character-workbench-nav" aria-label="Character design views">
+        <button type="button" class="btn" data-character-view="library" aria-controls="character-library" aria-pressed="true">Library</button>
+        <button type="button" class="btn" data-character-view="portraits" aria-controls="character-portraits" aria-pressed="false">Portraits</button>
+        <button type="button" class="btn" data-character-view="build" aria-controls="character-build-view" aria-pressed="false">Build</button>
+      </nav>
+      <label class="character-site-field" for="character-site"><span>Studio site</span>
+        <select id="character-site">
+          <% Studio::Broadcasting::Access.sites(current_user).order(:name, :id).each do |site| %>
+            <option value="<%= site.id %>"><%= site.name.presence || site.host %></option>
+          <% end %>
+        </select>
+      </label>
+    </div>
   </header>
-  <label for="character-site">Studio site</label>
-  <select id="character-site">
-    <% Studio::Broadcasting::Access.sites(current_user).order(:name, :id).each do |site| %>
-      <option value="<%= site.id %>"><%= site.name.presence || site.host %></option>
-    <% end %>
-  </select>
   <p role="status" id="character-workbench-status"></p>
   <a class="btn" id="character-studio-setup" href="/dashboard/nevaeh?studio=1" hidden>Open Studio setup</a>
-  <div class="character-workbench-columns">
+  <div id="character-reference-bar" class="character-reference-bar" hidden>
+    <label for="character-portrait">Reference image</label>
+    <select id="character-portrait"><option value="">Choose a saved image</option></select>
+    <div id="character-reference-preview"></div>
+  </div>
+  <div id="character-portraits" hidden>
     <section aria-labelledby="character-concepts-title">
       <h3 id="character-concepts-title">Portrait references</h3>
       <form id="character-upload">
@@ -38,17 +50,16 @@
       <form id="character-image-form">
         <label for="character-image-prompt">Describe the portrait or the changes to make</label>
         <textarea id="character-image-prompt" rows="4" maxlength="2000" required></textarea>
-        <label for="character-portrait">Reference image</label>
-        <select id="character-portrait"><option value="">Choose a saved image</option></select>
-        <div id="character-reference-preview"></div>
         <div class="character-actions">
           <button type="submit" class="btn primary">Generate portrait</button>
           <button type="submit" class="btn" id="character-revise-image" value="revise">Revise selected image</button>
         </div>
       </form>
     </section>
-    <section aria-labelledby="character-cast-title">
-      <h3 id="character-cast-title">Template Cast rigs</h3>
+  </div>
+  <div id="character-build-view" hidden>
+    <details class="character-template">
+      <summary>Template Cast rigs</summary>
       <p>Apply a portrait texture to a stock illustrated performer with preset facial features, hair, and body. Use Image artwork to keep the face and hair from the photo.</p>
       <form id="character-build">
         <input id="character-parent" type="hidden">
@@ -68,8 +79,7 @@
           <button type="button" class="btn" id="character-build-clear" hidden>Start a new build</button>
         </div>
       </form>
-    </section>
-  </div>
+    </details>
   <section id="studio-artwork" aria-labelledby="studio-artwork-title">
     <h3 id="studio-artwork-title">Image artwork</h3>
     <p>Use your selected image. For independent parts or depth, add prepared layers from front to back.</p>
@@ -127,7 +137,33 @@
       <button type="submit" class="btn primary" id="character-artwork-submit">Build photo artwork</button>
     </form>
   </section>
-  <h3>Recent images, artwork and Cast versions</h3>
+  </div>
+  <section id="character-library" aria-label="Library">
+    <div class="character-library-tools">
+      <label for="character-library-search">Search library
+        <input id="character-library-search" type="search" placeholder="Name or asset number">
+      </label>
+      <div class="character-library-field">
+        <label for="character-library-filter">Show</label>
+        <select id="character-library-filter">
+          <option value="active">All active</option>
+          <option value="images">Images</option>
+          <option value="rigs">Rigs and artwork</option>
+          <option value="failed">Failed attempts</option>
+          <option value="archived">Archived</option>
+        </select>
+      </div>
+      <div class="character-actions">
+        <button type="button" class="btn" id="character-organize" aria-pressed="false">Organize</button>
+        <button type="button" class="btn" id="character-refresh">Refresh</button>
+      </div>
+    </div>
+    <div id="character-organize-controls" class="character-actions character-organize-controls" hidden>
+      <button type="button" class="btn" id="character-select-visible">Select visible</button>
+      <button type="button" class="btn" id="character-clear-selection">Clear selection</button>
+      <button type="button" class="btn primary" id="character-archive-selected" disabled>Archive selected</button>
+      <span id="character-organize-count" role="status"></span>
+    </div>
   <section id="character-preview-panel" aria-labelledby="character-preview-label" hidden>
     <div class="character-workbench-heading">
       <h4 id="character-preview-label"></h4>
@@ -136,7 +172,8 @@
     <div id="character-rig-preview"></div>
   </section>
   <div id="character-assets" class="character-assets"></div>
-  <button type="button" class="btn" id="character-refresh">Refresh</button>
+  <button type="button" class="btn" id="character-load-older" hidden>Load more results</button>
+  </section>
   <dialog id="character-head-cutout" aria-labelledby="character-cutout-title">
     <header class="character-workbench-heading">
       <h3 id="character-cutout-title">Create head cutout</h3>

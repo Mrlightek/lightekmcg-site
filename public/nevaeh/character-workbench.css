@@ -1,19 +1,42 @@
-#character-workbench{box-sizing:border-box;width:min(920px,calc(100% - 24px));max-height:90vh;overflow:auto;border:1px solid #60516e;border-radius:14px;background:#191420;color:#f3edf8;padding:20px}
+#character-workbench{box-sizing:border-box;width:min(1060px,calc(100% - 24px));min-height:min(620px,90vh);max-height:90vh;overflow:auto;border:1px solid #60516e;border-radius:14px;background:#191420;color:#f3edf8;padding:0 20px 20px}
 #character-workbench::backdrop{background:#0c0911bb}
 .character-workbench-heading,.character-actions,.character-colors{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .character-workbench-heading{justify-content:space-between}
 .character-workbench-heading h2{margin:0}
-.character-workbench-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
-.character-workbench-columns section,#studio-artwork{border:1px solid #50425b;border-radius:10px;padding:14px;min-width:0}
+.character-workbench-header{position:sticky;top:0;z-index:2;background:#191420;border-bottom:1px solid #50425b;padding:14px 0 10px;display:grid;gap:10px}
+.character-workbench-nav [aria-pressed=true],#character-organize[aria-pressed=true]{background:#513576;color:#fff}
+.character-site-field {display:flex;align-items:center;gap:8px;max-width:100%}
+.character-site-field span{white-space:nowrap}
+.character-reference-bar:not([hidden]){display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;border:1px solid #50425b;border-radius:8px;padding:10px;margin:0 0 12px}
+.character-library-tools{display:grid;grid-template-columns:minmax(130px,1fr) minmax(130px,210px) auto;align-items:end;gap:10px;margin-bottom:12px}
+.character-library-tools label,.character-library-field{display:grid;gap:4px}
+.character-organize-controls:not([hidden]){background:#251a34;border-radius:8px;padding:8px;margin-bottom:12px}
+.character-asset-selection{display:flex;gap:6px;align-items:center}
+.character-assets details small{display:block}
+.character-assets details p{margin:5px 0}
+.character-assets strong{font-size:.98rem}
+.character-asset-caption{width:fit-content;color:#d4c8de;background:#292034;border-radius:5px;padding:3px 6px}
+.character-asset-caption[data-status=failed]{color:#ffcfbf;background:#442a2e}
+.character-asset-caption[data-status=processing],.character-asset-caption[data-status=uploaded]{color:#e8d3ff;background:#3a2652}
+#character-portraits section,.character-template,#studio-artwork{border:1px solid #50425b;border-radius:10px;padding:14px;min-width:0}
+#character-portraits,#character-build-view{max-width:780px;margin-inline:auto}
+.character-template[open] summary{margin-bottom:10px}
 #character-workbench form{display:grid;gap:9px;margin-bottom:12px}
 #character-workbench input:not([type=color],[type=checkbox]),#character-workbench textarea,#character-workbench select{box-sizing:border-box;width:100%;max-width:100%;background:#110e17;color:inherit;border:1px solid #695975;border-radius:7px;padding:8px;font:inherit}
 #character-workbench input[type=color]{width:32px;height:28px;padding:0;vertical-align:middle}
 .character-assets{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:9px;margin-bottom:12px}
 .character-assets article{display:grid;align-content:start;gap:7px;border:1px solid #50425b;border-radius:7px;padding:10px;overflow-wrap:anywhere}
 #character-reference-preview img,.character-assets img{max-width:100%;height:100px;object-fit:contain;object-position:left}
+#character-reference-preview img{max-width:56px;height:44px;vertical-align:middle}
 #character-workbench a{color:#d6baff}
 #character-workbench-status{min-height:1.5em}
-@media(max-width:640px){.character-workbench-columns{grid-template-columns:1fr}#character-workbench{padding:12px}}
+@media(max-width:640px){
+  #character-workbench{padding:0 12px 12px}
+  .character-library-tools{grid-template-columns:1fr 1fr}
+  .character-library-tools .character-actions{grid-column:1/-1}
+  .character-reference-bar:not([hidden]){grid-template-columns:1fr auto}
+  .character-reference-bar label{grid-column:1/-1}
+}
 
 #studio-artwork{margin-top:20px;scroll-margin:12px}
 #character-artwork details[open]{display:grid;gap:6px}

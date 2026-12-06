@@ -26,7 +26,23 @@
   const prefix = '/dashboard/studio-broadcasting';
   const csrf = document.querySelector('meta[name="csrf-token"]')?.content;
   const pending = new Set(['uploaded', 'processing']);
+  const libraryFilter = $('character-library-filter');
+  const librarySearch = $('character-library-search');
+  const organizeButton = $('character-organize');
+  const organizeControls = $('character-organize-controls');
+  const archiveButton = $('character-archive-selected');
+  const loadOlderButton = $('character-load-older');
+  const viewButtons = [...dialog.querySelectorAll('[data-character-view]')];
+  const picked = new Set();
   let assets = [];
+  let archivedAssets = [];
+  let activeCursor;
+  let archivedCursor;
+  let activeTailLoaded = false;
+  let archiveLoaded = false;
+  let visibleLimit = 24;
+  let organizing = false;
+  let libraryLoading = false;
   let selected = '';
   let followImage = null;
   let followCutout = null;
@@ -77,6 +93,21 @@
     $('character-build-submit').disabled = disabled || (
       (!$('character-parent').value || $('character-replace').checked) && !portrait.value
     );
+    organizeButton.disabled = disabled;
+    libraryFilter.disabled = disabled;
+    librarySearch.disabled = disabled;
+    updateOrganize();
+  }
+
+  function showView(view) {
+    for (const button of viewButtons) {
+      const active = button.dataset.characterView === view;
+      button.setAttribute('aria-pressed', String(active));
+      $(button.getAttribute('aria-controls')).hidden = !active;
+    }
+    $('character-reference-bar').hidden = view === 'library';
+    dialog.scrollTop = 0;
+    if (view === 'library' && libraryFilter.value === 'archived') loadArchive();
   }
 
   function renderReference() {
@@ -102,6 +133,8 @@
   }
 
   function reviseCast(asset) {
+    showView('build');
+    $('character-build').closest('details').open = true;
     clearRevision();
     const build = asset.metadata.performer_build;
     $('character-parent').value = asset.id;
@@ -224,22 +257,84 @@
       layer.value = choices.some(asset => String(asset.id) === current) ? current : '';
     }
     renderReference();
+    renderLibrary();
+    updateButtons();
+  }
+
+  function libraryResults() {
+    const filter = libraryFilter.value;
+    const query = librarySearch.value.trim().toLowerCase();
+    const list = filter === 'archived' ? archivedAssets : assets;
+    return list.filter(asset => {
+      const matches = filter === 'images' ? asset.kind === 'image'
+        : filter === 'rigs' ? asset.kind === 'blend' : filter === 'failed' ? asset.status === 'failed' : true;
+      return matches && (!query || asset.name.toLowerCase().includes(query) || String(asset.id) === query.replace(/^#/, ''));
+    });
+  }
+
+  function updateOrganize() {
+    const archived = libraryFilter.value === 'archived';
+    organizeControls.hidden = !organizing;
+    organizeButton.setAttribute('aria-pressed', String(organizing));
+    archiveButton.textContent = archived ? 'Restore selected' : 'Archive selected';
+    archiveButton.disabled = busy || !picked.size;
+    $('character-organize-count').textContent = picked.size + ' selected';
+    $('character-select-visible').disabled = busy || !libraryResults().slice(0, visibleLimit).some(asset => asset.metadata?.can_organize);
+    $('character-clear-selection').disabled = busy || !picked.size;
+    for (const checkbox of $('character-assets').querySelectorAll('.character-asset-selection input')) {
+      checkbox.disabled = busy;
+    }
+  }
+
+  function renderLibrary() {
     const list = $('character-assets');
     list.replaceChildren();
-    for (const asset of assets.slice(0, 30)) {
+    const archived = libraryFilter.value === 'archived';
+    const matches = libraryResults();
+    for (const asset of matches.slice(0, visibleLimit)) {
       const row = document.createElement('article');
       const metadata = asset.metadata || {};
       const artworkKind = metadata.portrait_performance ? 'Portrait performance' : metadata.photo_artwork ? 'Photo artwork'
         : metadata.grease_pencil ? 'Grease Pencil' : null;
       const kind = artworkKind || (metadata.registered_cast ? 'Cast' : asset.kind === 'blend' ? 'Rig' : 'Image');
       const phase = metadata.artwork_phase || metadata.performer_phase || metadata.ai_phase || asset.status;
-      row.append(text(asset.name, 'strong'), text(kind + ' #' + asset.id + ' · ' + phase.replaceAll('_', ' '), 'small'));
-      if (metadata.reference_asset_id) row.append(text(
+      if (organizing && metadata.can_organize) {
+        const label = text('Select #' + asset.id, 'label');
+        label.className = 'character-asset-selection';
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.checked = picked.has(asset.id);
+        checkbox.setAttribute('aria-label', 'Select ' + asset.name + ' #' + asset.id);
+        checkbox.onchange = () => {
+          if (checkbox.checked && picked.size === 100) {
+            checkbox.checked = false;
+            status.textContent = 'Archive or restore up to 100 assets at a time.';
+            return;
+          }
+          if (checkbox.checked) picked.add(asset.id);
+          else picked.delete(asset.id);
+          updateOrganize();
+        };
+        label.prepend(checkbox);
+        row.append(label);
+      }
+      const caption = text(kind + ' #' + asset.id + ' · ' + phase.replaceAll('_', ' '), 'small');
+      caption.className = 'character-asset-caption';
+      caption.dataset.status = asset.status;
+      row.append(text(asset.name, 'strong'), caption);
+      const details = document.createElement('details');
+      details.append(text(asset.error ? 'Failure details' : 'Details', 'summary'));
+      if (metadata.reference_asset_id) details.append(text(
         (metadata.portrait_illustration ? 'Source image #' : 'Revision of image #') + metadata.reference_asset_id, 'small'));
-      if (metadata.illustration_revision_of_id) row.append(text('Revision of illustration #' + metadata.illustration_revision_of_id, 'small'));
-      if (metadata.revision_of_asset_id) row.append(text('Revision of Cast #' + metadata.revision_of_asset_id, 'small'));
-      if (metadata.face_body_asset_id) row.append(text('Mounted on Cast #' + metadata.face_body_asset_id, 'small'));
-      if (asset.error) row.append(text(metadata.portrait_illustration ? illustrationError(asset) : asset.error));
+      if (metadata.illustration_revision_of_id) details.append(text('Revision of illustration #' + metadata.illustration_revision_of_id, 'small'));
+      if (metadata.revision_of_asset_id) details.append(text('Revision of Cast #' + metadata.revision_of_asset_id, 'small'));
+      if (metadata.face_body_asset_id) details.append(text('Mounted on Cast #' + metadata.face_body_asset_id, 'small'));
+      if (asset.error) details.append(text(metadata.portrait_illustration ? illustrationError(asset) : asset.error));
+      if (details.children.length > 1) row.append(details);
+      if (archived || organizing) {
+        list.append(row);
+        continue;
+      }
       if (asset.kind === 'image' && (asset.proxy_url || asset.url) && asset.status === 'ready') {
         const preview = document.createElement('img');
         preview.alt = asset.name;
@@ -248,7 +343,13 @@
         const button = text(metadata.portrait_illustration ? 'Preview illustration' : 'Use as portrait', 'button');
         button.type = 'button';
         button.className = 'btn';
-        button.onclick = () => metadata.portrait_illustration ? reviewIllustration(asset) : selectPortrait(asset.id);
+        button.onclick = () => {
+          if (metadata.portrait_illustration) reviewIllustration(asset);
+          else {
+            selectPortrait(asset.id);
+            showView('portraits');
+          }
+        };
         row.append(preview, button);
       }
       if (metadata.portrait_illustration && asset.status === 'failed') {
@@ -298,7 +399,8 @@
         row.append(player);
       }
       if (artworkKind && asset.native_url && asset.status === 'ready') {
-        const original = choices.find(image => image.id === metadata.photo_source_id);
+        const original = assets.find(image => image.id === metadata.photo_source_id && image.kind === 'image' &&
+          image.status === 'ready' && (image.thumbnail_url || image.proxy_url || image.url));
         if (original) {
           const reference = document.createElement('img');
           reference.alt = asset.name + ' · uploaded photo';
@@ -341,8 +443,14 @@
       }
       list.append(row);
     }
-    if (!assets.length) list.append(text('Upload a portrait or generate a concept to begin.'));
-    updateButtons();
+    if (!matches.length) {
+      list.append(text(libraryLoading ? 'Loading assets…' : archived ? 'No archived assets match this view.' :
+        librarySearch.value || libraryFilter.value !== 'active' ? 'No active assets match this view.' :
+          'Your active library is empty. Open Portraits to add an image.'));
+    }
+    loadOlderButton.hidden = matches.length <= visibleLimit && !(archived ? archivedCursor : activeCursor);
+    loadOlderButton.disabled = libraryLoading || busy;
+    updateOrganize();
   }
 
   async function refresh() {
@@ -353,14 +461,77 @@
     try {
       const data = await call('assets.list', {surface: 'character_design'});
       if (activeGeneration !== generation || !dialog.open) return;
-      assets = data.assets;
-      render();
+      const fresh = data.assets;
+      const lastId = fresh.at(-1)?.id;
+      const older = activeTailLoaded && lastId ? assets.filter(asset => asset.id < lastId) : [];
+      const nextAssets = [...fresh, ...older];
+      const changed = JSON.stringify(assets) !== JSON.stringify(nextAssets);
+      assets = nextAssets;
+      if (!activeTailLoaded) activeCursor = data.next_before;
+      if (changed || followImage || followCutout || followIllustration) render();
+      else loadOlderButton.hidden = libraryResults().length <= visibleLimit &&
+        !(libraryFilter.value === 'archived' ? archivedCursor : activeCursor);
       timer = setTimeout(refresh, assets.some(asset => pending.has(asset.status)) ? 2500 : 10000);
     } catch (error) {
       if (activeGeneration === generation) status.textContent = error.message;
     } finally {
       loading = false;
       if (activeGeneration !== generation && dialog.open) refresh();
+    }
+  }
+
+  async function loadArchive() {
+    if (archiveLoaded || libraryLoading || !siteField.value) return;
+    libraryLoading = true;
+    const revision = generation;
+    renderLibrary();
+    try {
+      const data = await call('assets.list', {surface: 'character_design', archived: true});
+      if (revision !== generation || !dialog.open) return;
+      archivedAssets = data.assets;
+      archivedCursor = data.next_before;
+      archiveLoaded = true;
+    } catch (error) {
+      if (revision === generation) status.textContent = error.message;
+    } finally {
+      libraryLoading = false;
+      if (dialog.open) renderLibrary();
+      if (revision !== generation && dialog.open && libraryFilter.value === 'archived') loadArchive();
+    }
+  }
+
+  async function loadOlder() {
+    if (libraryLoading || busy || !siteField.value) return;
+    const archived = libraryFilter.value === 'archived';
+    const before = archived ? archivedCursor : activeCursor;
+    visibleLimit += 24;
+    if (libraryResults().length >= visibleLimit || !before) {
+      renderLibrary();
+      return;
+    }
+    libraryLoading = true;
+    const revision = generation;
+    try {
+      const data = await call('assets.list', {surface: 'character_design', before, ...(archived ? {archived: true} : {})});
+      if (revision !== generation || !dialog.open) return;
+      if (archived) {
+        const seen = new Set(archivedAssets.map(asset => asset.id));
+        archivedAssets = [...archivedAssets, ...data.assets.filter(asset => !seen.has(asset.id))];
+        archivedCursor = data.next_before;
+      } else {
+        const seen = new Set(assets.map(asset => asset.id));
+        assets = [...assets, ...data.assets.filter(asset => !seen.has(asset.id))];
+        activeCursor = data.next_before;
+        activeTailLoaded = true;
+      }
+    } catch (error) {
+      if (revision === generation) status.textContent = error.message;
+    } finally {
+      libraryLoading = false;
+      if (dialog.open) {
+        render();
+        if (libraryFilter.value === 'archived' && !archiveLoaded) loadArchive();
+      }
     }
   }
 
@@ -388,6 +559,7 @@
     setup.hidden = !noWorkspace;
     siteField.disabled = noWorkspace;
     status.textContent = noWorkspace ? 'No Studio workspace is available. Open Studio to set one up.' : '';
+    showView('library');
     updateButtons();
     refresh();
   }
@@ -400,6 +572,7 @@
       followCutout = String(result.asset_id);
       status.textContent = 'Head cutout #' + result.asset_id + ' saved. Studio is preparing it.';
       await refresh();
+      showView('build');
     } finally {
       busy = false;
       updateButtons();
@@ -410,6 +583,7 @@
     cutoutEditor.open(asset && {name: asset.name, url: assetUrl(asset, 'cutout-source')});
   };
   $('open-character-workbench').onclick = openWorkbench;
+  for (const button of viewButtons) button.onclick = () => showView(button.dataset.characterView);
   if (new URLSearchParams(location.search).get('character_design') === '1') openWorkbench();
   $('character-workbench-close').onclick = () => dialog.close();
   dialog.onclose = () => {
@@ -418,7 +592,63 @@
     cutoutEditor.close();
     closeRigPreview();
   };
-  $('character-refresh').onclick = refresh;
+  $('character-refresh').onclick = () => {
+    if (libraryFilter.value === 'archived') {
+      archiveLoaded = false;
+      loadArchive();
+    } else refresh();
+  };
+  function resetLibrarySelection() {
+    picked.clear();
+    visibleLimit = 24;
+    closeRigPreview();
+  }
+  libraryFilter.onchange = () => {
+    resetLibrarySelection();
+    renderLibrary();
+    if (libraryFilter.value === 'archived') loadArchive();
+  };
+  librarySearch.oninput = () => {
+    resetLibrarySelection();
+    renderLibrary();
+  };
+  organizeButton.onclick = () => {
+    organizing = !organizing;
+    picked.clear();
+    closeRigPreview();
+    renderLibrary();
+  };
+  $('character-clear-selection').onclick = () => {
+    picked.clear();
+    renderLibrary();
+  };
+  $('character-select-visible').onclick = () => {
+    for (const asset of libraryResults().slice(0, visibleLimit)) {
+      if (asset.metadata?.can_organize && picked.size < 100) picked.add(asset.id);
+    }
+    renderLibrary();
+  };
+  loadOlderButton.onclick = loadOlder;
+  archiveButton.onclick = () => run(async () => {
+    const ids = [...picked];
+    const archived = libraryFilter.value !== 'archived';
+    await call('assets.archive', {asset_ids: ids, archived});
+    generation++;
+    picked.clear();
+    if (archived) {
+      assets = assets.filter(asset => !ids.includes(asset.id));
+      if (ids.includes(Number(selected))) selected = '';
+      if (ids.includes(Number(approvedIllustration))) approvedIllustration = '';
+      if (ids.includes(Number($('character-parent').value))) clearRevision();
+    } else {
+      archivedAssets = archivedAssets.filter(asset => !ids.includes(asset.id));
+    }
+    archiveLoaded = false;
+    render();
+    if (!archived) await loadArchive();
+    status.textContent = ids.length + (ids.length === 1 ? ' asset ' : ' assets ') +
+      (archived ? 'archived. Restore from Archived.' : 'restored to the active library.');
+  });
   siteField.onchange = () => {
     generation++;
     selected = '';
@@ -428,6 +658,13 @@
     closeRigPreview();
     status.textContent = '';
     assets = [];
+    archivedAssets = [];
+    activeCursor = archivedCursor = undefined;
+    activeTailLoaded = archiveLoaded = false;
+    organizing = false;
+    libraryFilter.value = 'active';
+    librarySearch.value = '';
+    resetLibrarySelection();
     artworkForm.reset();
     marks.length = 0;
     markedImage = '';
@@ -466,7 +703,8 @@
   async function queueIllustration(input) {
     const result = await call('artwork.illustrate', {...input, request_key: requestKey()});
     followIllustration = String(result.asset_id);
-    status.textContent = 'Illustration #' + result.asset_id + ' queued. Review it below when it is ready.';
+    status.textContent = 'Illustration #' + result.asset_id + ' queued. Review it in Library when it is ready.';
+    showView('library');
   }
 
   if (illustrationForm) illustrationForm.onsubmit = event => {
@@ -485,6 +723,7 @@
     illustrationReview.close();
     approvedIllustration = String(asset.id);
     selectPortrait(asset.id);
+    showView('build');
     look.value = 'portrait';
     $('character-artwork-name').value = asset.name.slice(0, 160);
     describeArtworkLook();
@@ -630,7 +869,8 @@
         request_key: requestKey()
       });
       closeRigPreview();
-      status.textContent = 'Artwork #' + result.asset_id + ' queued. Find the result below when it is ready.';
+      status.textContent = 'Artwork #' + result.asset_id + ' queued. Review it in Library when it is ready.';
+      showView('library');
     });
   };
 
@@ -648,7 +888,8 @@
         payload.portrait_asset_id = Number(portrait.value);
       }
       const result = await call('cast.create', payload);
-      status.textContent = 'Cast #' + result.asset_id + ' queued. Review it here when Blender finishes.';
+      status.textContent = 'Cast #' + result.asset_id + ' queued. Review it in Library when Blender finishes.';
+      showView('library');
     });
   };
 })();

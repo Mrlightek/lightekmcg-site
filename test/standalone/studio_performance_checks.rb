@@ -289,6 +289,36 @@ class StudioPerformanceTest < StudioAuthoringTest
     assert_equal illustration.id, StudioAsset.find(accepted.fetch(:asset_id)).metadata.dig("grease_pencil_build", "layers", 0, "source_id")
   end
 
+  def test_character_design_archive_is_scoped_reversible_and_keeps_asset_links
+    actor = ready_actor
+    portrait = StudioAsset.create!(owner: @alice, site: @site, name: "Old illustration",
+      kind: "image", status: "failed", request_key: SecureRandom.uuid)
+    pending = StudioAsset.create!(owner: @alice, site: @site, name: "In progress",
+      kind: "image", status: "processing", request_key: SecureRandom.uuid)
+    foreign = StudioAsset.create!(owner: @bob, site: @site, name: "Other owner's portrait",
+      kind: "image", status: "ready", request_key: SecureRandom.uuid)
+    assert_raises(ArgumentError) { action("assets_archive", asset_ids: [portrait.id, pending.id], archived: true) }
+    assert_raises(ActiveRecord::RecordNotFound) { action("assets_archive", asset_ids: [portrait.id, foreign.id], archived: true) }
+    refute portrait.reload.metadata.key?("character_design_archived_at")
+
+    ids = [portrait.id, actor.id]
+    native_id = actor.native.blob.id
+    receipt = action("assets_archive", asset_ids: ids, archived: true)
+    assert_equal ids, receipt[:asset_ids]
+    assert_equal receipt, action("assets_archive", asset_ids: ids, archived: true)
+    active = action("assets_list", surface: "character_design").fetch(:assets)
+    archived = action("assets_list", surface: "character_design", archived: true).fetch(:assets)
+    assert_empty active.map { |asset| asset[:id] } & ids
+    assert_equal ids.sort, archived.map { |asset| asset[:id] }.sort
+    assert_equal native_id, actor.reload.native.blob.id
+    assert_equal "ready", actor.status
+    assert_includes action("assets_list", asset_ids: [actor.id]).fetch(:assets).map { |asset| asset[:id] }, actor.id
+
+    action("assets_archive", asset_ids: [actor.id], archived: false)
+    assert_includes action("assets_list", surface: "character_design").fetch(:assets).map { |asset| asset[:id] }, actor.id
+    refute actor.reload.metadata.key?("character_design_archived_at")
+  end
+
   def test_dashboard_build_uses_the_installed_portrait_rig_and_animates_the_mouth
     skip "Use Blender 3.6 and set LIGHTEK_BLENDER_ADDON_DIR to the verified release" unless ENV["LIGHTEK_TEST_PORTRAIT_ADDON"] == "1"
     %w[nevaeh_os/local_blender_preview screenplay_engine/audio_synthesizer screenplay_engine/neural_voice

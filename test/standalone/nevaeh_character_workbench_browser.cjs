@@ -23,6 +23,7 @@ const html = '<meta name="csrf-token" content="test"><link rel="stylesheet" href
     await emptyPage.goto('https://empty.test/dashboard/nevaeh?character_design=1');
     await emptyPage.getByText('No Studio workspace is available.', {exact: false}).waitFor();
     assert.equal(await emptyPage.getByRole('link', {name: 'Open Studio setup'}).getAttribute('href'), '/dashboard/nevaeh?studio=1');
+    await emptyPage.getByRole('button', {name: 'Portraits', exact: true}).click();
     assert.equal(await emptyPage.getByRole('button', {name: 'Upload image'}).isDisabled(), true);
     await emptyPage.close();
     const errors = [];
@@ -42,9 +43,12 @@ const html = '<meta name="csrf-token" content="test"><link rel="stylesheet" href
     const png = await sampleImage('image/png');
     const assets = [{id: 11, name: 'Earlier illustration', kind: 'image', status: 'failed',
       error: 'Open Artwork Engine and click Setup Artwork Engine first. /private/path',
-      metadata: {portrait_illustration: true, reference_asset_id: 10}},
+      metadata: {portrait_illustration: true, reference_asset_id: 10, can_organize: true}},
+    {id: 10, name: 'Earlier rig attempt', kind: 'blend', status: 'failed',
+      metadata: {can_organize: true}},
     {id: 20, name: 'Existing body', kind: 'blend', status: 'ready', native_url: 'present',
       metadata: {face_mount_body: true}}];
+    const archived = new Set();
     page.on('pageerror', error => errors.push(error.message));
 
     await page.route('https://studio.test/**', async route => {
@@ -93,7 +97,16 @@ const html = '<meta name="csrf-token" content="test"><link rel="stylesheet" href
         switch (capability) {
           case 'studio.workspace.assets.list':
             assert.equal(payload.surface, 'character_design');
-            result = {assets: [...assets].reverse()};
+            result = {assets: assets.filter(asset => archived.has(asset.id) === !!payload.archived).reverse()};
+            break;
+          case 'studio.workspace.assets.archive':
+            assert.ok(payload.asset_ids.length);
+            for (const id of payload.asset_ids) {
+              assert.ok(assets.find(asset => asset.id === id)?.metadata.can_organize);
+              if (payload.archived) archived.add(id);
+              else archived.delete(id);
+            }
+            result = {asset_ids: payload.asset_ids, archived: payload.archived};
             break;
           case 'studio.workspace.asset.import': {
             const id = { 'portrait-blob': 12, 'cutout-1': 16, 'cutout-2': 17 }[payload.signed_id];
@@ -186,17 +199,44 @@ const html = '<meta name="csrf-token" content="test"><link rel="stylesheet" href
     await page.goto('https://studio.test/dashboard/nevaeh');
     await page.getByRole('button', {name: 'Character design'}).click();
     await page.getByRole('dialog', {name: 'Character design'}).waitFor();
+    const view = name => page.getByRole('button', {name, exact: true}).click();
+    assert.equal(await page.getByRole('button', {name: 'Library', exact: true}).getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.getByRole('button', {name: 'Upload image'}).count(), 0);
     await page.getByRole('button', {name: 'Review failed illustration'}).click();
     await page.getByRole('dialog', {name: 'Illustration #11'}).getByText(/Finish Setup Artwork Engine/).waitFor();
     assert.equal(await page.getByText('/private/path', {exact: false}).count(), 0);
     assert.equal(await page.getByRole('button', {name: 'Approve illustration for rig'}).count(), 0);
     await page.getByRole('button', {name: 'Close illustration review'}).click();
+    await page.getByLabel('Show', {exact: true}).selectOption('failed');
+    await view('Organize');
+    await view('Select visible');
+    await page.getByText('2 selected', {exact: true}).waitFor();
+    await view('Archive selected');
+    await page.getByText('2 assets archived. Restore from Archived.').waitFor();
+    assert.equal(await page.getByText('Earlier illustration', {exact: true}).count(), 0);
+    await page.goto('https://studio.test/dashboard/nevaeh?character_design=1');
+    await page.getByText('Existing body', {exact: true}).waitFor();
+    assert.equal(await page.getByText('Earlier illustration', {exact: true}).count(), 0);
+    await page.getByLabel('Show', {exact: true}).selectOption('archived');
+    await view('Organize');
+    await page.getByRole('checkbox', {name: 'Select Earlier illustration #11'}).check();
+    await view('Restore selected');
+    await page.getByText('1 asset restored to the active library.').waitFor();
+    await page.getByText('Earlier rig attempt', {exact: true}).waitFor();
+    await page.getByLabel('Show', {exact: true}).selectOption('active');
+    await view('Organize');
+    await page.getByLabel('Search library').fill('#11');
+    await page.getByText('Earlier illustration', {exact: true}).waitFor();
+    assert.equal(await page.getByText('Existing body', {exact: true}).count(), 0);
+    await page.getByLabel('Search library').clear();
+    await view('Portraits');
     await page.locator('#character-file').setInputFiles({name: 'Portrait.png', mimeType: 'image/png', buffer: Buffer.from('test')});
     await page.getByRole('button', {name: 'Upload image'}).click();
     await page.waitForFunction(() => document.querySelector('#character-portrait').value === '12');
     await page.locator('#character-image-prompt').fill('Use a teal jacket.');
     await page.getByRole('button', {name: 'Revise selected image'}).click();
     await page.waitForFunction(() => document.querySelector('#character-portrait').value === '13');
+    await view('Build');
     await page.getByLabel('Artwork name').fill('Maya artwork');
     await page.getByLabel('Dimension').selectOption('2_5d');
     await page.getByLabel('Add a pose control for each layer').check();
@@ -204,11 +244,13 @@ const html = '<meta name="csrf-token" content="test"><link rel="stylesheet" href
     const photo = page.getByRole('link', {name: 'Download photo artwork'});
     await photo.waitFor();
     assert.equal(await photo.getAttribute('href'), '/dashboard/studio-broadcasting/assets/31/native?site_id=4');
+    await view('Build');
     await page.getByLabel('Appearance').selectOption('trace');
     await page.getByRole('button', {name: 'Build Grease Pencil artwork'}).click();
     const artwork = page.getByRole('link', {name: 'Download Grease Pencil project'});
     await artwork.waitFor();
     assert.equal(await artwork.getAttribute('href'), '/dashboard/studio-broadcasting/assets/30/native?site_id=4');
+    await view('Portraits');
     await page.getByRole('button', {name: 'Generate illustrated portrait locally'}).click();
     const originalCard = page.locator('article').filter({hasText: 'Image #14'});
     await originalCard.getByRole('button', {name: 'Preview illustration'}).click();
@@ -239,15 +281,19 @@ const html = '<meta name="csrf-token" content="test"><link rel="stylesheet" href
     await buildPerformance.click();
     const performance = page.getByRole('link', {name: 'Download portrait performance rig'});
     await performance.waitFor();
+    await page.locator('article').filter({hasText: 'Portrait performance #32'}).locator('summary').click();
     await page.getByText('Mounted on Cast #20').waitFor();
     assert.equal(await performance.getAttribute('href'), '/dashboard/studio-broadcasting/assets/32/native?site_id=4');
     assert.equal(await page.locator('video[aria-label$="rendered portrait preview"]').getAttribute('src'), '/dashboard/studio-broadcasting/assets/32/proxy?site_id=4');
+    await view('Build');
+    await page.getByText('Template Cast rigs', {exact: true}).click();
     await page.locator('#character-portrait').selectOption('13');
     await page.getByLabel('Character name').fill('Maya');
     await page.getByRole('button', {name: 'Build template Cast rig'}).click();
     await page.getByRole('button', {name: 'Revise Cast'}).click();
     await page.locator('#character-wardrobe').fill('#794351');
     await page.getByRole('button', {name: 'Save new Cast revision'}).click();
+    await page.locator('article').filter({hasText: 'Cast #22'}).locator('summary').click();
     await page.getByText('Revision of Cast #21').waitFor();
     assert.equal(await page.getByRole('link', {name: 'Download Blender rig'}).count(), 2);
     assert.equal(await page.getByRole('link', {name: 'Download Blender rig'}).first().getAttribute('href'),
@@ -255,7 +301,8 @@ const html = '<meta name="csrf-token" content="test"><link rel="stylesheet" href
     assert.equal(calls.filter(item => item.capability === 'studio.workspace.cast.create').length, 2);
     await page.goto('https://studio.test/dashboard/nevaeh?character_design=1');
     await page.getByRole('dialog', {name: 'Character design'}).waitFor();
-    await page.getByText('Revision of Cast #21').waitFor();
+    await page.locator('article').filter({hasText: 'Cast #22'}).waitFor();
+    await view('Portraits');
     await page.locator('#character-portrait').selectOption('13');
     await page.getByRole('button', {name: 'Create head cutout'}).click();
     const cutout = page.getByRole('dialog', {name: 'Create head cutout'});
@@ -308,6 +355,7 @@ const html = '<meta name="csrf-token" content="test"><link rel="stylesheet" href
     ]);
     assert.deepEqual(mountRequest.postDataJSON().payload.image_ids, [16]);
     await page.locator('#character-assets article').filter({hasText: 'Mount the saved cutout'}).waitFor({state: 'attached'});
+    await view('Portraits');
     await page.getByRole('button', {name: 'Create head cutout'}).click();
     const jpeg = await sampleImage('image/jpeg');
     await cutout.getByLabel('Choose a front-facing JPG or PNG').setInputFiles(
@@ -317,7 +365,7 @@ const html = '<meta name="csrf-token" content="test"><link rel="stylesheet" href
     await page.waitForFunction(() => document.querySelector('#character-portrait').value === '17');
     assert.equal(cutoutUploads, 2);
     assert.deepEqual(errors, []);
-    console.log('Passed dashboard upload, illustration review, rigging, and both PNG and JPG head-cutout workflows.');
+    console.log('Passed Character Design navigation, archive and restore, illustration review, rigging, and JPG/PNG cutouts.');
   } finally {
     await browser.close();
   }

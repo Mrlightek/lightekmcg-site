@@ -2,7 +2,7 @@
 module Studio
   module Workers
     class Workspace
-      ACTIONS = %w[sequence_catalog sequence_prepare sequence_status sequence_retry sequence_quote character_scene_catalog character_template_use character_scene_prepare character_scene_status character_scene_retry character_scene_quote workflow_status workflow_plan workflow_save workflow_quote workflow_create look_status look_save material_save motion_save performance_analyze performance_analysis ai_setup_status ai_setup_install shots_save shots_list starter_scene_create starter_scene_status ai_status ai_generate ai_jobs social_accounts social_options project_create artifact_use music_save music_place cast_create cast_retry artwork_create artwork_retry artwork_illustrate cast_register cast_place performance_save performance_remove performance_preview content_generate writing_profiles scene_save project_delete template_save template_use render_quote render_resume render_checkout operations_list artifact_reuse artifact_publish director_execute visual_save asset_import assets_list voice_generate voice_profiles voice_profile_remove timeline_save timeline_quote asset_place asset_use asset_publish asset_retry library_apply blender_template_use blender_camera_create blender_camera_save blender_demo_import blender_prepare blender_preset_use blender_object_save blender_preview blender_runtime_status blender_library_install blender_create blender_asset_save blender_authoring_edit blender_authoring_preview].freeze
+      ACTIONS = %w[sequence_catalog sequence_prepare sequence_status sequence_retry sequence_quote character_scene_catalog character_template_use character_scene_prepare character_scene_status character_scene_retry character_scene_quote workflow_status workflow_plan workflow_save workflow_quote workflow_create look_status look_save material_save motion_save performance_analyze performance_analysis ai_setup_status ai_setup_install shots_save shots_list starter_scene_create starter_scene_status ai_status ai_generate ai_jobs social_accounts social_options project_create artifact_use music_save music_place cast_create cast_retry artwork_create artwork_retry artwork_illustrate cast_register cast_place performance_save performance_remove performance_preview content_generate writing_profiles scene_save project_delete template_save template_use render_quote render_resume render_checkout operations_list artifact_reuse artifact_publish director_execute visual_save asset_import assets_list assets_archive voice_generate voice_profiles voice_profile_remove timeline_save timeline_quote asset_place asset_use asset_publish asset_retry library_apply blender_template_use blender_camera_create blender_camera_save blender_demo_import blender_prepare blender_preset_use blender_object_save blender_preview blender_runtime_status blender_library_install blender_create blender_asset_save blender_authoring_edit blender_authoring_preview].freeze
       def self.perform(action, payload = {}) = new(action, payload).perform
       def initialize(action, payload)
         @action = action.to_s
@@ -517,7 +517,7 @@ module Studio
       end
 
       def assets_list
-        scope=StudioAsset.for_actor(@access).where("COALESCE(CAST(metadata ->> 'private_social_source' AS TEXT), 'false') NOT IN ('true', '1')").order(id: :desc)
+        scope=listed_assets.order(id: :desc)
         if @payload.key?("asset_ids")
           ids=@payload.fetch("asset_ids")
           raise ArgumentError,"Request at most 64 media references" unless ids.is_a?(Array) && ids.length<=64
@@ -535,7 +535,9 @@ module Studio
         scope=scope.where(kind:%w[blend audio video]) if @payload["surface"]=="performance"
         design = @payload["surface"] == "character_design"
         if design
+          archived = @payload["archived"] == true
           scope = scope.where(site_id: @access.site_id, kind: %w[image blend])
+            .where("metadata ->> 'character_design_archived_at' IS #{archived ? 'NOT NULL' : 'NULL'}")
             .includes(:file_attachment, :native_attachment, :bundle_attachment, :proxy_attachment, :thumbnail_attachment, :character_photo_attachment)
         end
         records=scope.limit(101).to_a
@@ -553,6 +555,41 @@ module Studio
             url:asset.file.attached? ? "/api/lightek/pwa/assets/#{asset.id}/original" : nil,bundle_url:asset.bundle.attached? ? "/api/lightek/pwa/assets/#{asset.id}/bundle" : nil,native_url:asset.native.attached? ? "/api/lightek/pwa/assets/#{asset.id}/native" : nil,proxy_url:asset.proxy.attached? ? "/api/lightek/pwa/assets/#{asset.id}/proxy" : nil,
             thumbnail_url:asset.thumbnail.attached? ? "/api/lightek/pwa/assets/#{asset.id}/thumbnail" : nil } })
       end
+
+      def assets_archive
+        ids = @payload["asset_ids"]
+        archive = @payload["archived"]
+        unless @access.site_id && [true, false].include?(archive) && ids.is_a?(Array) &&
+               ids.length.between?(1, 100) && ids.all? { |id| id.is_a?(Integer) && id.positive? } && ids.uniq == ids
+          raise ArgumentError, "Select up to 100 finished assets to archive or restore"
+        end
+
+        StudioAsset.transaction do
+          records = listed_assets.where(owner: @access.user, site_id: @access.site_id,
+            kind: %w[image blend], id: ids).order(:id).lock.to_a
+          raise ActiveRecord::RecordNotFound unless records.length == ids.length
+          unless records.all? { |asset| %w[ready failed].include?(asset.status) }
+            raise ArgumentError, "Wait until the selected assets have finished processing"
+          end
+
+          archived_at = Time.current.iso8601
+          records.each do |asset|
+            metadata = asset.metadata
+            next if metadata["character_design_archived_at"].present? == archive
+
+            updated = archive ? metadata.merge("character_design_archived_at" => archived_at) :
+              metadata.except("character_design_archived_at")
+            asset.update!(metadata: updated)
+          end
+        end
+        {asset_ids: ids, archived: archive}
+      end
+
+      def listed_assets
+        StudioAsset.for_actor(@access)
+          .where("COALESCE(CAST(metadata ->> 'private_social_source' AS TEXT), 'false') NOT IN ('true', '1')")
+      end
+      private :listed_assets
 
       def asset_list_metadata(asset, design:)
         if design
@@ -575,6 +612,7 @@ module Studio
             end
           end
           metadata.merge("registered_cast" => asset.metadata["character_profile"].present?,
+            "can_organize" => asset.owner_id == @access.user.id && %w[ready failed].include?(asset.status),
             "face_mount_body" => asset.metadata.dig("character_profile", "bones", "head").present? && !asset.bundle.attached?,
             "can_revise" => asset.owner_id == @access.user.id && asset.status == "ready" &&
               asset.metadata["performer_build"].present? && asset.metadata["character_profile"].present? && asset.character_photo.attached?)

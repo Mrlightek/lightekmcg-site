@@ -1,11 +1,16 @@
-import {finishColors, lastAt, solveArm} from './project.mjs';
+import {lastAt, solveArm} from './project.mjs';
 import {speakingPortrait,speechPose} from './mouth.mjs';
 import {animateUpperFace,upperFacePose} from './upper-face.mjs';
 import {applyMouthReaction,dialogueReaction} from './reaction.mjs';
 
 const images = new Map();
+const chairAtlas = './assets/chairs-3.4.9.webp';
+const chairRows = ['DINING', 'LOUNGE', 'CINEMA', 'PATIO'];
+const chairColumns = ['WEAVE', 'LEATHER', 'VELVET', 'RATTAN'];
+const chairCell = 320;
+
 export async function loadArt(project) {
-  const sources = new Set(project.actors.map(actor => actor.art));
+  const sources = new Set([chairAtlas, ...project.actors.map(actor => actor.art)]);
   for (const url of images.keys()) {
     if (!sources.has(url)) images.delete(url);
   }
@@ -21,13 +26,6 @@ export async function loadArt(project) {
 function rect(c, color, x, y, w, h) {
   c.fillStyle = color;
   c.fillRect(x, y, w, h);
-}
-
-function round(c, color, x, y, w, h, r) {
-  c.fillStyle = color;
-  c.beginPath();
-  c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r);
-  c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.fill();
 }
 
 function ellipse(c,color,x,y,rx,ry) {
@@ -81,25 +79,12 @@ function room(c, pan) {
 }
 
 function drawChair(c,p) {
-  const x=p.x*1280,y=637,scale=p.height/.85/p.depth;
-  const colors=finishColors[p.finish];
-  c.save(); c.translate(x,y); c.scale(scale,scale*.95);
-  ellipse(c,'#13161866',4,-4,112,18);
-  const wide = p.style === 'CINEMA' ? 112 : p.style === 'DINING' ? 70 : 94;
-  const top = p.style === 'CINEMA' ? -195 : p.style === 'DINING' ? -163 : -145;
-  for (const foot of [-wide*.81,wide*.8]) path(c,'#362824',[[foot,-36],[foot-7,0]],10);
-  round(c,'#312926',-wide,top-3,wide*2,-top-33,19);
-  round(c,colors,-wide+4,top,wide*2-8,-top-37,16);
-  c.save(); c.globalAlpha=.30;
-  for(let i=-wide+12;i<wide-10;i+=5) path(c,'#241c1a',[[i,top+8],[i,-56]],1);
-  c.restore();
-  round(c,colors,-wide-4,-70,wide*2+8,29,10);
-  if(p.style!=='DINING') {
-    round(c,colors,-wide-13,-102,29,60,11); round(c,colors,wide-16,-102,29,60,11);
-    path(c,'#f4c49643',[[-wide-4,-92],[-wide+9,-92]],2);
-  }
-  path(c,'#241c1a80',[[-wide+12,-53],[wide-12,-53]],2);
-  c.restore();
+  const size = 213 * p.height / .85 / p.depth;
+  const x = p.x * 1280, y = 637;
+  const column = chairColumns.indexOf(p.finish), row = chairRows.indexOf(p.style);
+  ellipse(c,'#13161866',x,y-2,size*.39,size*.061);
+  c.drawImage(images.get(chairAtlas), column*chairCell, row*chairCell, chairCell, chairCell,
+    x-size*.5, y-size*(296/chairCell), size, size);
 }
 
 function actorFrame(a) {

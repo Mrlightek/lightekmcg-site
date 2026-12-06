@@ -15,7 +15,7 @@ On macOS with Apple Command Line Tools, run `macos/Build-Lightek-Studio.command`
 
 ## Make the cut
 
-1. Open the waiting-room shot. Select the chair in **Set** and change style or upholstery.
+1. Open the waiting-room shot. Select the chair in **Set** and change style or upholstery. The four chair models and four finishes from Studio 3.4.9 are baked into transparent 2.5D assets for the local preview and export. Position, apparent depth and height stay editable in the project.
 2. In **Rig**, change a character's dimensions or head angle. Use **Show skeleton** to see how the measured arm chains respond, or replace the portrait with your own transparent artwork.
 3. In **Camera**, pick a different lens or add a cut at the current playhead position.
 4. In **Voice**, select each line and generate a local take or attach a recording. Audition and select the take that should play in the cut.

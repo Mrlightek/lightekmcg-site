@@ -75,19 +75,23 @@ function creaseAt(landmarks,x) {
 
 // Trace a continuous silhouette instead of painting mouth interiors as
 // individual columns. Pixel coverage is shared along the entire contour.
-function fillContour(context, samples, top, bottom, paint) {
-  if(samples.length<2)return;
+function contourPath(samples, top, bottom) {
+  const path=new Path2D();
+  if(samples.length<2)return path;
   const points=samples.map(p=>[p.x,top(p)])
     .concat(samples.slice().reverse().map(p=>[p.x,bottom(p)]));
-  context.beginPath();
-  context.moveTo(...points[0]);
+  path.moveTo(...points[0]);
   for(let i=1;i<points.length;i++) {
     const [x,y]=points[i], [nextX,nextY]=points[(i+1)%points.length];
-    context.quadraticCurveTo(x,y,(x+nextX)*.5,(y+nextY)*.5);
+    path.quadraticCurveTo(x,y,(x+nextX)*.5,(y+nextY)*.5);
   }
-  context.closePath();
+  path.closePath();
+  return path;
+}
+
+function fillContour(context,samples,top,bottom,paint) {
   context.fillStyle=paint;
-  context.fill();
+  context.fill(contourPath(samples,top,bottom));
 }
 
 // Map each visible lip corner to its pose target, anchoring the outer cheek.
@@ -171,40 +175,53 @@ export function speakingPortrait(image, actor, pose) {
     const sourceUpper=Math.max(top+1,seam-clearance*.34);
     const sourceLower=Math.min(bottom-1,seam+clearance);
 
-    const side=Math.abs(u), profile=Math.sqrt(Math.max(0,1-(side/.72)**2));
-    const slot=side<.245?side/.245:(side-.245)/.19;
-    const contact=smooth(clamp(Math.abs(slot-Math.round(slot))/.19,0,1));
+    const side=Math.abs(u), profile=Math.sqrt(Math.max(0,1-(side/.78)**2));
+    const slot=side<.24?side/.24:(side-.24)/.17;
+    const contact=smooth(clamp(Math.abs(slot-Math.round(slot))/.22,0,1));
     const visibleGap=lower-upper;
     const exposure=smooth(clamp((visibleGap-spread*.024)/(spread*.14),0,1));
-    const toothTop=upper+Math.min(visibleGap*.095,1.4)*(1-bite);
-    const enamelDepth=Math.min(visibleGap*(.36+.60*bite),spread*.116,lower-toothTop)
-      *teeth*(exposure+(1-exposure)*bite)*profile*(.78+.22*contact);
-    const tongueDepth=visibleGap*.70*tongue*Math.pow(Math.max(0,1-(u/.40)**2),.6);
+    // Anchor the teeth to the upper jaw. The lip mask hides their roots,
+    // and the deeper centers and shorter edges suggest curved crowns.
+    const toothTop=upper-spread*.034;
+    const crown=spread*.23*teeth*profile*(.76+.24*contact);
+    const toothBottom=Math.min(lower,upper+crown*(exposure+(1-exposure)*bite));
+    const tongueShape=Math.pow(Math.max(0,1-(u/(.64-.22*tongue))**2),.7);
+    const tongueDepth=visibleGap*(.23*opening*(1-rounding)+.58*tongue)*tongueShape;
     columns.push({x:center,srcX,upper,lower,sourceUpper,sourceLower,
-      toothTop,toothBottom:toothTop+enamelDepth,tongueTop:lower-tongueDepth,gap:visibleGap});
+      toothTop,toothBottom,tongueTop:lower-tongueDepth,gap:visibleGap});
   }
 
   const open=columns.filter(p=>p.gap>.045);
   if(open.length>=2) {
-    const lift=spread*.15;
-    const cavity=c.createRadialGradient(cx,cy+lift,spread*.025,cx,cy+lift,spread*.84);
-    cavity.addColorStop(0,warmPortrait?'#653732':'#542c2c');
-    cavity.addColorStop(.53,warmPortrait?'#472322':'#3a2021');
-    cavity.addColorStop(1,warmPortrait?'#6b3b32':'#53312e');
     const peak=open.reduce((largest,p)=>Math.max(largest,p.gap),0);
-    c.globalAlpha=smooth(clamp(peak/(spread*.095),0,1));
-    fillContour(c,open,p=>p.upper-.32,p=>p.lower+.32,cavity);
-    c.globalAlpha=1;
+    const opacity=smooth(clamp(peak/(spread*.095),0,1));
+    const silhouette=contourPath(open,p=>p.upper-.23,p=>p.lower+.23);
+    const cavity=c.createRadialGradient(cx,cy+peak*.36,spread*.05,cx,cy+peak*.21,spread*.88);
+    cavity.addColorStop(0,warmPortrait?'#552823':'#482220');
+    cavity.addColorStop(.62,warmPortrait?'#3b1c1d':'#2c1517');
+    cavity.addColorStop(1,warmPortrait?'#613228':'#512b27');
+    c.save();
+    c.globalAlpha=opacity;
+    c.fillStyle=cavity;
+    c.fill(silhouette);
+    c.clip(silhouette);
 
-    const tonguePaint=c.createLinearGradient(0,cy-1,0,cy+spread*.48);
-    tonguePaint.addColorStop(0,warmPortrait?'#a9665e':'#965953');
-    tonguePaint.addColorStop(1,'#663a36');
-    fillContour(c,open.filter(p=>p.lower-p.tongueTop>.10),p=>p.tongueTop,p=>p.lower,tonguePaint);
-    const enamel=c.createLinearGradient(0,cy-spread*.19,0,cy+spread*.23);
-    enamel.addColorStop(0,'#9c7261');
-    enamel.addColorStop(.56,warmPortrait?'#c7a38a':'#b99c87');
-    enamel.addColorStop(1,'#91705e');
-    fillContour(c,open.filter(p=>p.toothBottom-p.toothTop>.10),p=>p.toothTop,p=>p.toothBottom,enamel);
+    const floor=c.createLinearGradient(0,cy+peak*.35,0,cy+peak);
+    floor.addColorStop(0,warmPortrait?'#733a35':'#683633');
+    floor.addColorStop(1,warmPortrait?'#82473e':'#754039');
+    fillContour(c,open.filter(p=>p.lower-p.tongueTop>.10),p=>p.tongueTop,p=>p.lower,floor);
+
+    const enamel=c.createLinearGradient(0,cy-peak*.31,0,cy+spread*.20);
+    enamel.addColorStop(0,'#895b4d');
+    enamel.addColorStop(.48,warmPortrait?'#c5a18a':'#bfa087');
+    enamel.addColorStop(.8,warmPortrait?'#d6b79f':'#c6a68f');
+    enamel.addColorStop(1,'#ab846e');
+    fillContour(c,open.filter(p=>p.toothBottom-p.upper>.16),p=>p.toothTop,p=>p.toothBottom,enamel);
+
+    // The shadow falls onto the teeth along the same curve as the upper lip.
+    c.globalAlpha=opacity*.46;
+    fillContour(c,open,p=>p.upper-.24,p=>Math.min(p.lower,p.upper+spread*.032),'#381e1a');
+    c.restore();
   }
 
   for(const p of columns)drawFaceTexture(c,image,p,step,top,bottom,spread);

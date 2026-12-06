@@ -1,4 +1,4 @@
-import {lastAt, solveArm, chairPlacement, floorHorizon, floorYAtDepth, setPropParallax, setAnchors, groundSurfaces} from './project.mjs';
+import {lastAt, solveArm, chairPlacement, floorHorizon, floorYAtDepth, setPropParallax, setAnchors, groundSurfaces, fps} from './project.mjs';
 import {speakingPortrait,speechPose} from './mouth.mjs';
 import {animateUpperFace,upperFacePose} from './upper-face.mjs';
 import {applyMouthReaction,dialogueReaction} from './reaction.mjs';
@@ -235,7 +235,20 @@ function drawActor(c,a,p,time,showRig) {
 export function cameraView(project,time) {
   const shot=lastAt(project.shots,time) ?? project.shots[0];
   const target=project.actors.find(a=>a.id===shot.target);
-  return {shot, scale:shot.focal/35, x:target?target.x*1280:640, y:target?470:360};
+  const end=project.shots.reduce((next,cut)=>cut.start>shot.start?Math.min(next,cut.start):next,project.duration);
+  const fraction=Math.min(1,Math.max(0,(time-shot.start)/Math.max(1/fps,end-shot.start-1/fps)));
+  const progress=fraction*fraction*(3-2*fraction);
+  const amount=(shot.moveAmount ?? 12)/100;
+  let scale=shot.focal/35;
+  let x=(target?target.x*1280:640)+(shot.frameX ?? 0)*12.8;
+  const y=(target?470:360)+(shot.frameY ?? 0)*7.2;
+  switch(shot.move) {
+    case 'push': scale*=1+amount*progress; break;
+    case 'pull': scale*=1+amount*(1-progress); break;
+    case 'left': x-=1280*amount*progress/scale; break;
+    case 'right': x+=1280*amount*progress/scale; break;
+  }
+  return {shot,scale,x,y};
 }
 
 export function stage(canvas, project, time, selected=null) {

@@ -23,9 +23,25 @@
     <div class="bin-foot"><button id="import">Import .blend</button></div>
   </aside>
   <section class="stage">
-    <div class="stage-head"><span>CAMERA PREVIEW</span><span id="shot-label"></span></div>
-    <div class="screen"><canvas id="viewport" width="1280" height="720" aria-label="2.5D camera preview"></canvas></div>
-    <div class="transport"><button id="play" aria-label="Play">▶</button><span id="clock">00:00:00</span>
+    <div class="stage-head">
+      <span id="shot-label"></span>
+      <button id="guides" type="button" aria-pressed="false" title="Show safe area and thirds">Framing guides</button>
+    </div>
+    <div class="screen">
+      <div class="monitor">
+        <canvas id="viewport" width="1280" height="720" aria-label="Camera preview"></canvas>
+        <div id="framing-guides" aria-hidden="true" hidden></div>
+      </div>
+    </div>
+    <div class="transport">
+      <div class="transport-controls">
+        <button data-transport="previous-cut" aria-label="Previous cut" title="Previous cut (↑)">‹│</button>
+        <button data-transport="back" aria-label="Previous frame" title="Previous frame (←)">‹</button>
+        <button id="play" aria-label="Play" title="Play or pause (Space)"></button>
+        <button data-transport="forward" aria-label="Next frame" title="Next frame (→)">›</button>
+        <button data-transport="next-cut" aria-label="Next cut" title="Next cut (↓)">│›</button>
+      </div>
+      <span id="clock">00:00:00</span>
       <input id="scrub" type="range" min="0" max="479" value="0" aria-label="Playhead">
       <span id="duration">00:20:00</span><span class="fps">24 FPS</span></div>
   </section>
@@ -37,7 +53,7 @@
     <div id="panel"></div>
   </aside>
   <section class="timeline">
-    <div class="timeline-head"><h2>Timeline</h2><span id="timeline-state">Picture · Dialogue · Score</span></div>
+    <div class="timeline-head"><h2>Timeline</h2></div>
     <div id="lanes"></div>
   </section>
 </main>

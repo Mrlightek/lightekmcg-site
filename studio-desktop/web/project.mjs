@@ -10,6 +10,13 @@ export const groundSurfaces = {
   sand: {label:'Sand', color:'#bf9b67'}
 };
 export const fps = 24;
+export const cameraMoves = {
+  locked: 'Locked',
+  push: 'Push in',
+  pull: 'Pull back',
+  left: 'Pan left',
+  right: 'Pan right'
+};
 export const floorHorizon = 360;
 export const chairGroundY = 637;
 export const setPropParallax = .21;
@@ -159,7 +166,11 @@ export function readProject(p) {
   if (ids.size !== actors.length || !Array.isArray(p.shots) || !p.shots.length || p.shots.length > 48
       || !p.shots.some(s => s.start === 0)
       || p.shots.some(s => !text(s.id) || !text(s.name) || !number(s.focal,14,135)
-        || !stamp(s.start,p.duration) || (s.target !== 'both' && !ids.has(s.target)))
+        || !stamp(s.start,p.duration) || (s.target !== 'both' && !ids.has(s.target))
+        || (s.frameX !== undefined && !number(s.frameX,-25,25))
+        || (s.frameY !== undefined && !number(s.frameY,-25,25))
+        || (s.move !== undefined && !Object.prototype.hasOwnProperty.call(cameraMoves,s.move))
+        || (s.moveAmount !== undefined && !number(s.moveAmount,1,25)))
       || !Array.isArray(p.lines) || p.lines.length > 80
       || p.lines.some(l => !text(l.id) || !text(l.text,450) || !ids.has(l.actor) || !stamp(l.start,p.duration)
         || !expression(l.delivery) || !expression(l.reaction)

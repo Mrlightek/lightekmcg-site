@@ -1,4 +1,4 @@
-import {sample,readProject,fps,finishColors,chairNames,expressions,activeTake,lastAt,clamp,attachChair,setAnchors,horizontalOffsetLimit,groundSurfaces} from './project.mjs';
+import {sample,readProject,fps,finishColors,chairNames,expressions,activeTake,lastAt,clamp,attachChair,setAnchors,horizontalOffsetLimit,groundSurfaces,cameraMoves} from './project.mjs';
 import {stage,cameraView,loadArt} from './scene.mjs';
 import {amplitudeCues,decode,makeMix,preparePlayback,toData} from './sound.mjs';
 
@@ -65,17 +65,18 @@ async function startStudio() {
   function stop() {
     playbackAttempt++; playing=false;
     if(player) {player.stop();player=null;}
-    $('play').textContent='▶'; $('play').setAttribute('aria-label','Play');
+    $('play').setAttribute('aria-label','Play');
   }
 
   async function play() {
+    if(exporting)return;
     if(playing) {stop();return;}
     const attempt=++playbackAttempt;
     const startPlayback=await preparePlayback(project);
     if(attempt!==playbackAttempt || exporting)return;
     if(frame>=frameCount()-1)seek(0);
     player=startPlayback(time());
-    playing=true;$('play').textContent='Ⅱ'; $('play').setAttribute('aria-label','Pause');
+    playing=true;$('play').setAttribute('aria-label','Pause');
     const tick=now=>{
       if(!playing||attempt!==playbackAttempt)return;
       const position=player.time(now);
@@ -89,14 +90,32 @@ async function startStudio() {
 
   function seek(value) {
     frame=clamp(Math.round(value),0,frameCount()-1);
+    const shot=cameraView(project,time()).shot;
     stage(canvas,project,time(),tab==='Rig'&&rig?actorId:null);
     $('scrub').value=frame; $('clock').textContent=format(time());
-    $('shot-label').textContent=cameraView(project,time()).shot.name+' · '+cameraView(project,time()).shot.focal+' mm';
+    $('shot-label').textContent=shot.name+' · '+shot.focal+' mm';
+    if($('lanes').dataset.liveShot!==shot.id) {
+      $('lanes').dataset.liveShot=shot.id;
+      $('lanes').querySelectorAll('.clip.picture').forEach(clip=>clip.classList.toggle('on-air',clip.dataset.shot===shot.id));
+    }
     const pointer=$('lanes').querySelector('.play-line');
-    if(pointer)pointer.style.left=`calc(86px + (100% - 101px) * ${frame/frameCount()})`;
+    if(pointer)pointer.style.left=`calc(var(--lane-label) + (100% - var(--lane-label) - var(--lane-inset)) * ${frame/frameCount()})`;
   }
   function jump(t) {
     stop();seek(t*fps);
+  }
+
+  function navigate(command) {
+    if(exporting)return;
+    if(command==='back'||command==='forward') {
+      stop();seek(frame+(command==='back'?-1:1));
+      return;
+    }
+    const cutFrames=project.shots.map(shot=>Math.ceil(shot.start*fps-1e-8));
+    const cue=command==='previous-cut'
+      ? Math.max(0,...cutFrames.filter(cut=>cut<frame))
+      : Math.min(frameCount()-1,...cutFrames.filter(cut=>cut>frame));
+    stop();seek(cue);
   }
 
   function switchTab(next) {
@@ -115,6 +134,10 @@ async function startStudio() {
       section.innerHTML=heading(s.name, select('Shot','shot',project.shots.map(s=>[s.id,s.name]),s.id)+
         select('Lens','focal',optics,s.focal)+select('Frame target','target',[['both','Whole set'],
         ...project.actors.map(a=>[a.id,a.name])],s.target)+field('Cut in (seconds)','cut',s.start,0,project.duration-.05)+
+        '<div class="group">'+field('Frame X (%)','frameX',s.frameX ?? 0,-25,25,1)+
+        field('Frame Y (%)','frameY',s.frameY ?? 0,-25,25,1)+'</div>'+
+        select('Camera move','camera-move',Object.entries(cameraMoves),s.move ?? 'locked')+
+        (s.move && s.move!=='locked'?field('Move amount (%)','moveAmount',s.moveAmount ?? 12,1,25,1):'')+
         '<div class="actions">'+button('Add cut at playhead','data-action="add-cut"')+'</div>');
     } else if(tab==='Set') {
       const c=project.chair, link=c.attachment;
@@ -209,8 +232,9 @@ async function startStudio() {
     const shots=[...project.shots].sort((a,b)=>a.start-b.start);
     const row=(name,content,clazz='')=>`<div class="row ${clazz}"><span>${name}</span><div class="track">${content}</div></div>`;
     const ruler=Array.from({length:5},(_,i)=>`<span class="tick" style="left:${pct(i*d/5)}">${(i*d/5).toFixed(0)}s</span>`).join('');
+    $('lanes').dataset.liveShot='';
     $('lanes').innerHTML=row('',ruler,'ruler')+
-      row('Picture',shots.map((s,i)=>clip(s.name,s.start,(shots[i+1]?.start??d)-s.start,'',`data-shot="${escapeHTML(s.id)}"`,s.id===shotId)).join(''))+
+      row('Picture',shots.map((s,i)=>clip(s.name,s.start,(shots[i+1]?.start??d)-s.start,'picture',`data-shot="${escapeHTML(s.id)}"`,s.id===shotId)).join(''))+
       row('Dialogue',project.lines.map(l=>clip(project.actors.find(a=>a.id===l.actor)?.name||'Dialogue',l.start,activeTake(l)?.duration??2.4,'voice',`data-line="${escapeHTML(l.id)}"`,l.id===lineId&&tab==='Voice')).join(''))+
       row('Score',project.music?clip('Waiting-room score',0,d,'music','data-tab="Music"'): '')+
       '<div class="play-line"></div>';
@@ -275,7 +299,9 @@ async function startStudio() {
       if(key==='cut'&&s.start===0&&n!==0){drawPanel();throw new Error('The opening shot starts at zero. Add another cut at the playhead.');}
       if(key==='cut'&&project.shots.some(x=>x!==s&&x.start===n)){drawPanel();throw new Error('A cut already starts at that time.');}
       if(key==='cut'){s.start=n;jump(n);} else s[key]=key==='focal'?n:v;
-    } else if(key==='ground-surface') {
+    } else if(key==='camera-move')s.move=v;
+    else if(['frameX','frameY','moveAmount'].includes(key))s[key]=n;
+    else if(key==='ground-surface') {
       const pan=(640-cameraView(project,time()).x)/3;
       if(v!=='room'&&project.chair.attachment&&project.chair.attachment.target!=='floor')attachChair(project,'floor',pan);
       project.ground={surface:v};
@@ -333,8 +359,9 @@ async function startStudio() {
     else if(key==='add-cut') {
       if(project.shots.length>=48)throw new Error('This project already has 48 cuts.');
       if(project.shots.some(s=>s.start===time()))throw new Error('Move the playhead away from an existing cut.');
-      const previous=selectedShot();
-      const shot={id:id(),name:'Shot '+(project.shots.length+1),start:time(),focal:previous.focal,target:previous.target};
+      const previous=cameraView(project,time()).shot;
+      const shot={id:id(),name:'Shot '+(project.shots.length+1),start:time(),focal:previous.focal,
+        target:previous.target,frameX:previous.frameX ?? 0,frameY:previous.frameY ?? 0};
       project.shots.push(shot);shotId=shot.id;mark();redraw();
     } else if(key==='add-line') {
       if(project.lines.length>=80)throw new Error('This project already has 80 lines.');
@@ -390,19 +417,42 @@ async function startStudio() {
   document.addEventListener('click',event=>{
     const button=event.target.closest('button');
     if(!button)return;
-    const {actor,shot,line,tab:destination,action:work}=button.dataset;
+    const {actor,shot,line,tab:destination,action:work,transport}=button.dataset;
     if(actor){actorId=actor;switchTab('Rig');}
     else if(shot){shotId=shot;jump(selectedShot().start);tab='Camera';redraw();}
     else if(line){lineId=line;jump(selectedLine().start);tab='Voice';redraw();}
     else if(destination)switchTab(destination);
     else if(work)action(work).catch(report);
+    else if(transport)navigate(transport);
   });
   $('panel').addEventListener('change',e=>{if(e.target.dataset.field)fieldChanged(e.target).catch(report);});
   $('play').addEventListener('click',()=>play().catch(report));
   $('scrub').addEventListener('input',e=>{stop();seek(Number(e.target.value));});
-  $('lanes').addEventListener('pointerdown',e=>{
-    const ruler=e.target.closest('.ruler .track');if(!ruler)return;
-    const box=ruler.getBoundingClientRect();jump((e.clientX-box.left)/box.width*project.duration);
+  const lanes=$('lanes');
+  function scrubTimeline(e) {
+    const box=lanes.querySelector('.ruler .track').getBoundingClientRect();
+    seek((e.clientX-box.left)/box.width*frameCount());
+  }
+  lanes.addEventListener('pointerdown',e=>{
+    if(exporting||e.button!==0||!e.target.closest('.ruler .track'))return;
+    stop();lanes.setPointerCapture(e.pointerId);scrubTimeline(e);
+  });
+  lanes.addEventListener('pointermove',e=>{if(lanes.hasPointerCapture(e.pointerId))scrubTimeline(e);});
+  $('guides').addEventListener('click',()=>{
+    const show=$('framing-guides').hidden;
+    $('framing-guides').hidden=!show;
+    $('guides').setAttribute('aria-pressed',String(show));
+  });
+  const transportKeys={ArrowLeft:'back',ArrowRight:'forward',ArrowUp:'previous-cut',ArrowDown:'next-cut'};
+  document.addEventListener('keydown',e=>{
+    if(e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||
+      e.target.closest('input,select,textarea,[contenteditable]'))return;
+    if(e.code==='Space'&&!e.target.closest('button,a')) {
+      e.preventDefault();
+      if(!e.repeat)play().catch(report);
+    } else if(transportKeys[e.key]) {
+      e.preventDefault();navigate(transportKeys[e.key]);
+    }
   });
   $('open').addEventListener('click',()=>{if(!dirty||confirm('Open a different project and discard unsaved changes?'))$('project-file').click();});
   $('import').addEventListener('click',()=>$('blend-file').click());

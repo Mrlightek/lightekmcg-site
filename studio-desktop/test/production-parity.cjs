@@ -213,6 +213,7 @@ function skinnedFixture(){
     await click('Queue render');
     const multiVideo=await save(()=>click('Run render queue'),'Editorial-Multitrack.mp4');
     assert.equal((await readFile(multiVideo)).subarray(4,8).toString(),'ftyp');
+    if(await page.locator('button[data-tab="Sequence"]').isHidden())await page.locator('[data-mode="editorial"]').click();
     await page.locator('button[data-tab="Sequence"]').click();
     await page.locator('[data-editorial-track="3"][data-editorial-clip="0"]').click();
     await edit('Record start frame',12);

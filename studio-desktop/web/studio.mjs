@@ -170,7 +170,12 @@ async function startStudio() {
     const tick=now=>{
       if(!playing||attempt!==playbackAttempt)return;
       const position=player.time(now);
-      if(position>=displayDuration()) {seek(frameCount()-1);stop();return;}
+      if(position>=displayDuration()){
+        stop();
+        seek(loopPlayback?0:frameCount()-1);
+        if(loopPlayback)play().catch(report);
+        return;
+      }
       const next=Math.floor(position*fps);
       if(next!==displayFrame())seek(next);
       requestAnimationFrame(tick);
@@ -230,6 +235,30 @@ async function startStudio() {
       ? Math.max(0,...cutFrames.filter(cut=>cut<at))
       : Math.min(frameCount()-1,...cutFrames.filter(cut=>cut>at));
     stop();seek(cue);
+  }
+
+  const studioModes={
+    stage:['Camera','Set','Light','3D','Import'],
+    cast:['Rig','Artwork','Voice'],
+    director:['Plan','Nevaeh'],
+    editorial:['Sequence','Music','Finish','Queue']
+  };
+  const lastModeTools=new Map();
+  const collapsedInspectorCards=new Set();
+  let loopPlayback=false;
+
+  function drawModeNavigation(){
+    const mode=Object.keys(studioModes).find(key=>studioModes[key].includes(tab))??'stage';
+    lastModeTools.set(mode,tab);
+    for(const button of $('studio-modes').querySelectorAll('button')){
+      button.setAttribute('aria-pressed',String(button.dataset.mode===mode));
+    }
+    for(const button of $('tabs').querySelectorAll('button')){
+      const current=button.dataset.tab===tab;
+      button.hidden=!studioModes[mode].includes(button.dataset.tab)||(button.id==='import-tab'&&!project.blend);
+      button.classList.toggle('active',current);
+      button.setAttribute('aria-pressed',String(current));
+    }
   }
 
   function switchTab(next) {
@@ -1677,8 +1706,12 @@ async function startStudio() {
     drawScoreWorkspace();
     drawPlanWorkspace();
     const section=$('panel');
-    for(const b of $('tabs').querySelectorAll('button')) b.classList.toggle('active',b.dataset.tab===tab);
-    const heading=(title,body)=>`<h3>${escapeHTML(title)}</h3>${body}`;
+    drawModeNavigation();
+    const heading=(title,body)=>{
+      const key=tab+':'+title;
+      return `<details class="inspector-card" data-inspector-card="${escapeHTML(key)}"${collapsedInspectorCards.has(key)?'':' open'}>
+        <summary><h3>${escapeHTML(title)}</h3></summary><div class="inspector-card-body">${body}</div></details>`;
+    };
     if(tab==='Plan') {
       drawPlanInspector();
     } else if(sequencing()) {
@@ -1826,7 +1859,6 @@ async function startStudio() {
     $('set-label').textContent=using3D()?'3D stage':project.measuredSet?.name ?? (project.emptyStage?'Empty stage':(groundSurfaces[project.ground?.surface]?.label ?? 'Room set'));
     $('scene-name').textContent=project.scene; $('duration').textContent=format(displayDuration());
     $('scrub').max=Math.max(0,frameCount()-1);
-    $('import-tab').hidden=!project.blend;
     $('cast').innerHTML=project.actors.map(a=>`<button data-actor="${escapeHTML(a.id)}"><img class="avatar" alt="" src="${escapeHTML(a.art)}">${escapeHTML(a.name)}</button>`).join('');
     $('shot-list').innerHTML=project.shots.map(s=>button(s.name,`data-shot="${escapeHTML(s.id)}" class="${s.id===shotId?'current':''}"`)).join('');
     timeline();drawPanel();seek(displayFrame());
@@ -2497,6 +2529,13 @@ async function startStudio() {
     if(!button)return;
     const {actor,shot,line,tab:destination,action:work,transport}=button.dataset;
     if(button.dataset.file)window.lightekNativeCommand(button.dataset.file);
+    else if(button.dataset.mode){
+      const mode=button.dataset.mode;
+      if(button.getAttribute('aria-pressed')!=='true'){
+        const last=lastModeTools.get(mode);
+        switchTab(last==='Import'&&!project.blend?studioModes[mode][0]:last??studioModes[mode][0]);
+      }
+    }
     else if(button.dataset.plan)planAction(button.dataset.plan).catch(report);
     else if(actor){actorId=actor;switchTab('Rig');}
     else if(shot){shotId=shot;jump(selectedShot().start);tab='Camera';redraw();}
@@ -2568,6 +2607,12 @@ async function startStudio() {
       exact.value=exact.dataset.units?displayLength(Number(e.target.value),exact.dataset.units):e.target.value;
     }
   });
+  $('panel').addEventListener('toggle',event=>{
+    const card=event.target;
+    if(!card.isConnected||!card.dataset.inspectorCard)return;
+    if(card.open)collapsedInspectorCards.delete(card.dataset.inspectorCard);
+    else collapsedInspectorCards.add(card.dataset.inspectorCard);
+  },true);
   $('panel').addEventListener('keydown',e=>{
     if(e.key==='Enter'&&e.target.closest('.slider-field [data-field]')){
       e.preventDefault();e.target.blur();
@@ -2591,6 +2636,19 @@ async function startStudio() {
     }
   });
   $('play').addEventListener('click',()=>play().catch(report));
+  $('loop').addEventListener('click',()=>{
+    loopPlayback=!loopPlayback;
+    $('loop').setAttribute('aria-pressed',String(loopPlayback));
+  });
+  $('production-toggle').addEventListener('click',()=>{
+    const toggle=$('production-toggle');
+    const open=toggle.getAttribute('aria-expanded')==='true';
+    toggle.setAttribute('aria-expanded',String(!open));
+    $('production-bin').hidden=open;
+    document.querySelector('.workspace').classList.toggle('hide-production',open);
+    metalPreview?.hide();
+    renderFrame();
+  });
   $('scrub').addEventListener('input',e=>{stop();seek(Number(e.target.value));});
   const lanes=$('lanes');
   let drag=null;

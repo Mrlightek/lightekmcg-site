@@ -2,15 +2,14 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ltk_universal=false
-case "${1:-}" in
-  "") ;;
-  --universal) ltk_universal=true ;;
-  *) printf 'Usage: %s [--universal]\n' "$0" >&2; exit 2 ;;
-esac
-if [ "$#" -gt 1 ]; then
-  printf 'Usage: %s [--universal]\n' "$0" >&2
-  exit 2
-fi
+ltk_verify=false
+for option in "$@"; do
+  case "$option" in
+    --universal) ltk_universal=true ;;
+    --verify-metal) ltk_verify=true ;;
+    *) printf 'Usage: %s [--universal] [--verify-metal]\n' "$0" >&2; exit 2 ;;
+  esac
+done
 ltk_destination="$PWD/Lightek Studio.app"
 ltk_scratch="$(mktemp -d "$PWD/.lightek-mac-build.XXXXXX")"
 trap 'rm -rf "$ltk_scratch"' EXIT
@@ -20,7 +19,7 @@ cp studio.py blend_import.py nevaeh_director.py "$ltk_app/Contents/Resources/"
 cp -R web "$ltk_app/Contents/Resources/"
 mkdir -p "$ltk_app/Contents/Resources/dialogue"
 cp dialogue/*.py dialogue/pose_vision.js "$ltk_app/Contents/Resources/dialogue/"
-cp macos/AppIcon.icns "$ltk_app/Contents/Resources/"
+cp macos/Stage3D.metal macos/AppIcon.icns "$ltk_app/Contents/Resources/"
 mkdir -p "$ltk_app/Contents/Resources/dependencies"
 cp ../public/lightek/studio-music-core.js ../docker/studio-media/voice/clone.py "$ltk_app/Contents/Resources/dependencies/"
 cat > "$ltk_app/Contents/Info.plist" <<'PLIST'
@@ -40,7 +39,7 @@ cat > "$ltk_app/Contents/Info.plist" <<'PLIST'
 PLIST
 ltk_arch="$(uname -m)"
 ltk_executable="$ltk_app/Contents/MacOS/LightekStudio"
-ltk_sources=(macos/Studio.swift macos/MetalStage.swift macos/PortraitFit.swift)
+ltk_sources=(macos/Studio.swift macos/MetalStage.swift macos/MetalMeshRenderer.swift macos/PortraitFit.swift)
 ltk_sdk="$(xcrun --sdk macosx --show-sdk-version)"
 if [ "${ltk_sdk%%.*}" -ge 12 ]; then
   ltk_sources+=(-D LIGHTEK_PERSON_SEGMENTATION)
@@ -70,6 +69,10 @@ for arch in "${ltk_arches[@]}"; do
 done
 codesign --force --sign - "$ltk_app"
 codesign --verify --strict "$ltk_app"
+
+if "$ltk_verify"; then
+  "$ltk_executable" --verify-metal
+fi
 
 ltk_backup=""
 if [ -e "$ltk_destination" ]; then

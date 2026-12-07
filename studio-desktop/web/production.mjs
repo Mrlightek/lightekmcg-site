@@ -161,6 +161,49 @@ export function editableCuts(sequence) {
   });
 }
 
+function editorialTracks(sequence,cuts){
+  const original=sequence.editorial?.tracks??[];
+  const duration=sequenceFrames(sequence.clips);
+  const tracks=original.map(layer=>({name:layer.name,kind:layer.kind,
+    entries:layer.clips.filter(item=>item.start<duration).map(item=>{
+      const source=sequence.editorial.sources[item.source];
+      return {name:item.name,record:item.start,duration:Math.min(item.end,duration)-item.start,
+        media:source.mediaName,sourceFrames:sceneFrames(source.scene),inFrame:item.inFrame};
+    })}));
+  if(!original.some(layer=>layer.kind==='Video'))tracks.unshift({name:'Picture',kind:'Video',entries:cuts});
+  if(!original.some(layer=>layer.kind==='Audio'))tracks.push({name:'Scene mix',kind:'Audio',entries:cuts});
+  return tracks;
+}
+
+function multitrackXML(sequence,rate,cuts){
+  const sources=new Map();
+  const tracks=editorialTracks(sequence,cuts);
+  const trackXML=track=>{
+    const kind=track.kind.toLowerCase();
+    const clips=track.entries.map((item,index)=>{
+      const key=JSON.stringify([item.media,item.sourceFrames]);
+      let file=sources.get(key),fileXML;
+      if(!file){
+        file='source-'+(sources.size+1);
+        sources.set(key,file);
+        const path=xmlEscape(urlFor(item.media));
+        fileXML='<file id="'+file+'"><name>'+xmlEscape(item.media)+'</name><pathurl>'+path+'</pathurl>'+
+          '<duration>'+item.sourceFrames+'</duration>'+rate+'<media><video/><audio/></media></file>';
+      }else fileXML='<file id="'+file+'"/>';
+      const id=kind+'-'+(tracks.indexOf(track)+1)+'-'+(index+1);
+      return '<clipitem id="'+id+'"><name>'+xmlEscape(item.name)+'</name><duration>'+item.sourceFrames+'</duration>'+rate+
+        '<start>'+item.record+'</start><end>'+(item.record+item.duration)+'</end><in>'+item.inFrame+'</in>'+
+        '<out>'+(item.inFrame+item.duration)+'</out>'+fileXML+
+        '<sourcetrack><mediatype>'+kind+'</mediatype><trackindex>1</trackindex></sourcetrack></clipitem>';
+    }).join('');
+    return '<track><name>'+xmlEscape(track.name)+'</name>'+clips+'</track>';
+  };
+  const part=kind=>'<'+kind.toLowerCase()+'>'+tracks.filter(track=>track.kind===kind).map(trackXML).join('')+'</'+kind.toLowerCase()+'>';
+  return '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE xmeml>\n<xmeml version="5"><sequence><name>'+
+    xmlEscape(sequence.title)+'</name><duration>'+sequenceFrames(sequence.clips)+'</duration>'+rate+
+    '<media>'+part('Video')+part('Audio')+'</media></sequence></xmeml>';
+}
+
 export function editorialFile(sequence,kind) {
   const cuts=editableCuts(sequence), title=sequence.title;
   if(!cuts.length)throw new Error('Add a scene to the sequence before exporting an edit.');
@@ -185,20 +228,13 @@ export function editorialFile(sequence,kind) {
       }
       return tag('Track.1',{name,kind,source_range:null,effects:[],markers:[],metadata:{},children});
     };
-    const original=sequence.editorial?.tracks??[];
-    const duration=sequenceFrames(sequence.clips);
-    const tracks=original.map(layer=>track(layer.name,layer.kind,layer.clips.filter(item=>item.start<duration).map(item=>{
-      const source=sequence.editorial.sources[item.source];
-      return {name:item.name,record:item.start,duration:Math.min(item.end,duration)-item.start,
-        media:source.mediaName,sourceFrames:sceneFrames(source.scene),inFrame:item.inFrame};
-    })));
-    if(!original.some(layer=>layer.kind==='Video'))tracks.unshift(track('Picture','Video',cuts));
-    if(!original.some(layer=>layer.kind==='Audio'))tracks.push(track('Scene mix','Audio',cuts));
+    const tracks=editorialTracks(sequence,cuts).map(layer=>track(layer.name,layer.kind,layer.entries));
     return JSON.stringify(tag('Timeline.1',{name:title,metadata:{},global_start_time:rational(0),
       tracks:tag('Stack.1',{name:'tracks',source_range:null,children:tracks,effects:[],markers:[],metadata:{}})}),null,2);
   }
   if(kind!=='xml')throw new Error('Choose OTIO, CMX EDL, or XML.');
   const rate='<rate><timebase>'+fps+'</timebase><ntsc>FALSE</ntsc></rate>';
+  if(sequence.editorial)return multitrackXML(sequence,rate,cuts);
   const elements=(audio)=>cuts.map((c,i)=>`<clipitem id="${c.reel}-${audio?'a':'v'}"><name>${xmlEscape(c.name)}</name>`+
     `<duration>${c.sourceFrames}</duration>${rate}<start>${c.record}</start><end>${c.record+c.duration}</end>`+
     `<in>${c.inFrame}</in><out>${c.outFrame}</out>`+

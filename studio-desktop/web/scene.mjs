@@ -525,3 +525,15 @@ export function stageLayers(canvas,project,time,selected,showGuides) {
     passes[i](c);c.restore();
   }
 }
+
+
+export function stageOverlay(canvas,project,time,showGuides){
+  const c=canvas.getContext('2d'), {shot}=cameraView(project,time);
+  c.clearRect(0,0,canvas.width,canvas.height);
+  c.save();c.scale(canvas.width/1280,canvas.height/720);
+  if(shot.lighting?.practical)practicalLight(c,shot.lighting.practical);
+  weatherLayer(c,project.weather,time,false);
+  finishFrame(c,project,time);
+  if(showGuides)guides(c);
+  c.restore();
+}

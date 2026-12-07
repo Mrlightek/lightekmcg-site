@@ -185,6 +185,13 @@ function skinnedFixture(){
     await native('render-queue');
     const multiOtio=await save(()=>click('Export OpenTimelineIO'),'Editorial-Multitrack.otio');
     assert.equal(JSON.parse(await readFile(multiOtio)).tracks.children.length,4);
+    const multiXml=await save(()=>click('Export Final Cut Pro 7 XML'),'Editorial-Multitrack.xml');
+    const fromXml=await page.evaluate(async ({xml,sequence})=>{
+      const {importEditorial}=await import('/production.mjs');
+      let index=0;
+      return importEditorial(xml,'xml',sequence,()=>String(++index)).editorial.tracks.map(track=>[track.name,track.kind,track.clips.length]);
+    },{xml:await readFile(multiXml,'utf8'),sequence:multitrack});
+    assert.deepEqual(fromXml,[['Picture','Video',7],['Inserts','Video',1],['Scene mix','Audio',7],['Accent','Audio',1]]);
 
     const channels=await page.evaluate(async ({xml,original})=>{
       const {importEditorial}=await import('/production.mjs');

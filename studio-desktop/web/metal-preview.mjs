@@ -1,4 +1,5 @@
-import {stageLayers} from './scene.mjs';
+import {cameraView,stageLayers,stageOverlay} from './scene.mjs';
+import {nativeMeshFrame} from './metal-mesh.mjs';
 
 export function createMetalPreview(canvas,button,fallback) {
   const bridge=window.webkit?.messageHandlers?.metalStage;
@@ -7,7 +8,15 @@ export function createMetalPreview(canvas,button,fallback) {
 
   const sheet=document.createElement('canvas');
   sheet.width=profile.width;sheet.height=profile.height*3;
+  const overlay=document.createElement('canvas');
+  overlay.width=profile.width;overlay.height=profile.height;
   let enabled=false, displayed=false, request=0, inFlight=0, timeout, queued;
+  let known=new Set(),meshReady=profile.mesh===true,renderingMesh=false;
+  function meshFailed(){
+    meshReady=false;
+    reset();
+    button.title=profile.title;
+  }
   button.hidden=false;
   button.title=profile.title;
 
@@ -35,8 +44,20 @@ export function createMetalPreview(canvas,button,fallback) {
     queued=null;
     const id=++request;
     inFlight=id;
-    timeout=setTimeout(()=>reset(true),2000);
+    renderingMesh=false;
+    timeout=setTimeout(()=>renderingMesh?meshFailed():reset(true),2500);
     try {
+      if(meshReady&&frame.project.use3D!==false&&frame.project.stage3d){
+        const view=cameraView(frame.project,frame.time);
+        const mesh=nativeMeshFrame(frame.project.stage3d,view,known);
+        if(mesh){
+          renderingMesh=true;
+          stageOverlay(overlay,frame.project,frame.time,frame.guides);
+          mesh.overlay=overlay.toDataURL('image/png').split(',')[1];
+          bridge.postMessage({type:'mesh',id,rect,frame:mesh});
+          return;
+        }
+      }
       stageLayers(sheet,frame.project,frame.time,frame.selected,frame.guides);
       sheet.toBlob(blob=>{
         if(id!==inFlight)return;
@@ -51,14 +72,16 @@ export function createMetalPreview(canvas,button,fallback) {
         };
         reader.readAsDataURL(blob);
       },'image/png');
-    }catch(_){reset(true);}
+    }catch(_){if(renderingMesh)meshFailed();else reset(true);}
   }
 
-  window.lightekMetalResult=(id,success)=>{
+  window.lightekMetalResult=(id,success,textures)=>{
     if(id!==inFlight)return;
     clearTimeout(timeout);
     inFlight=0;
-    if(!success){reset(true);return;}
+    if(!success){if(renderingMesh)meshFailed();else reset(true);return;}
+    if(renderingMesh)known=new Set(textures??[]);
+    button.title=renderingMesh?'Metal 3D mesh renderer':profile.title;
     displayed=true;
     requestAnimationFrame(send);
   };

@@ -2,6 +2,9 @@
 
 Studio Desktop 0.1 is an offline 2.5D production build. The included **Signed** scene is a 20-second Nerd Gang workflow test. The portraits come from the Studio 3.4.9 sample cast and stand in for Nevaeh and Havic.
 
+
+On Intel macOS Big Sur, run `bash studio-desktop/macos/Build-Lightek-Studio.command --verify-metal` from the repository root to check the GPU before replacing the installed app. The check renders overlapping meshes in the signed build and reads back the visible color. Open a 3D scene and turn on **Metal preview** to use the native viewport. Its tooltip identifies the renderer in use.
+
 ## Launch
 
 Keep the `studio-desktop` directory in the source checkout. Launch `Launch-Lightek-Studio.command` from Finder, or run `python3 studio.py` from this directory. The local editor opens in your browser and the Terminal process owns the local worker. Leave it running while editing.
@@ -108,7 +111,7 @@ GLB import supports embedded PNG, JPEG, and WebP maps, four joint influences per
   Coordinates are X, Y, Z in meters. Grip takes X, Y, Z travel. Focus takes f-stop and near/end focus distances in meters. Power takes an effect name and duration. Storm takes first flash time, intensity percent, and interval in seconds.
 
 - In **Queue**, snapshot the current scene, sequence, or six-angle dailies. Choose the frame range and output size, then run the local MP4 queue. Frame range ends are exclusive. Jobs survive an app restart, and an interrupted job can be run again. The queue supports 12 jobs and 192 MB of source snapshots. The timeline uses 24 fps. Delivery frame rate is selectable in Queue. For an all-3D source, choose **EXR with Cryptomatte** to export a ZIP of numbered RGBA, camera-space Z, and antialiased object matte frames. The EXR color channels contain the linearized preview. Queue up to 120 frames per EXR range and keep each archive under 160 MB. Studio includes a manifest in the archive and Cryptomatte metadata in each frame.
-- Export the current sequence to OpenTimelineIO, CMX 3600 EDL, or Final Cut Pro 7 XML. Studio uses each scene's MP4 as the media reference. You can set a clip's **Editorial media reference** in **Sequence** to link an existing render. OTIO and XML describe picture and scene-mix tracks. CMX exports picture cuts. Use **Import editorial cut** to apply 24 fps cuts to source scenes already loaded in the sequence. OTIO and XML import picture and audio tracks. Studio uses the uppermost picture cut and mixes active audio clips. OpenTimelineIO export retains imported tracks. CMX and XML export the resulting picture cut, with linked scene mix in XML. Match the editorial media reference for each source and cover any picture gaps. Bake transitions and retimes before import.
+- Export the current sequence to OpenTimelineIO, CMX 3600 EDL, or Final Cut Pro 7 XML. Studio uses each scene's MP4 as the media reference. You can set a clip's **Editorial media reference** in **Sequence** to link an existing render. OTIO and XML describe picture and scene-mix tracks. CMX exports picture cuts. Use **Import editorial cut** to apply 24 fps cuts to source scenes already loaded in the sequence. OTIO and XML import picture and audio tracks. Studio uses the uppermost picture cut and mixes active audio clips. OpenTimelineIO and XML exports retain imported tracks. CMX exports the resulting picture cut. Match the editorial media reference for each source and cover any picture gaps. Bake transitions and retimes before import.
 
 ### Authoring and episode delivery
 

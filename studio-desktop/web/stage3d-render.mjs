@@ -1,7 +1,10 @@
+import {stageSparks} from './stage3d-effects.mjs';
 import {defaultCamera3D,objectElevation} from './stage3d-project.mjs';
-import {cameraPose,subtract,cross,unit,dot} from './stage3d-cinema.mjs';
+import {cameraPose,subtract,dot} from './stage3d-cinema.mjs';
 import {motionPosition,stormFlash} from './stage3d-motion.mjs';
 import {poseRig,textureImage} from './stage3d-assets.mjs';
+
+import {interleaved,makeSignArtwork,primitives,rgb} from './stage3d-geometry.mjs';
 
 const vertices=`
 attribute vec3 position;
@@ -247,48 +250,6 @@ void main(){
 }
 `;
 
-const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);
-
-function interleaved(positions,smooth=false,uv=null,normals=null) {
-  const values=[];
-  for(let i=0;i<positions.length;i+=9){
-    const trio=[positions.slice(i,i+3),positions.slice(i+3,i+6),positions.slice(i+6,i+9)];
-    const normal=unit(cross(subtract(trio[1],trio[0]),subtract(trio[2],trio[0])));
-    trio.forEach((p,j)=>values.push(...p,...(normals?normals.slice(i+j*3,i+j*3+3):smooth?unit(p):normal),
-      ...(uv?uv.slice(i/3*2+j*2,i/3*2+j*2+2):[p[0]+.5,.5-p[1]])));
-  }
-  return new Float32Array(values);
-}
-
-function primitives(){
-  const box=[],sphere=[],cylinder=[];
-  const quad=(list,a,b,c,d)=>list.push(...a,...b,...c,...a,...c,...d);
-  const size=.5;
-  for(const axis of [0,1,2]){
-    for(const sign of [-1,1]){
-      const p=(a,b)=>{const v=[];v[axis]=size*sign;v[(axis+1)%3]=a;v[(axis+2)%3]=b;return v;};
-      const corners=[p(-size,-size),p(size,-size),p(size,size),p(-size,size)];
-      quad(box,...(sign===1?corners:corners.reverse()));
-    }
-  }
-  const count=24;
-  for(let i=0;i<count;i++){
-    const a=i*2*Math.PI/count,b=(i+1)*2*Math.PI/count;
-    const ring=(angle,y)=>[size*Math.cos(angle),y,size*Math.sin(angle)];
-    quad(cylinder,ring(b,-size),ring(a,-size),ring(a,size),ring(b,size));
-    cylinder.push(0,size,0,...ring(b,size),...ring(a,size),0,-size,0,...ring(a,-size),...ring(b,-size));
-    const globe=(angle,lat)=>[size*Math.cos(angle)*Math.sin(lat),size*Math.cos(lat),size*Math.sin(angle)*Math.sin(lat)];
-    for(let j=0;j<12;j++){
-      const north=j*Math.PI/12,south=(j+1)*Math.PI/12;
-      quad(sphere,globe(a,north),globe(b,north),globe(b,south),globe(a,south));
-    }
-  }
-  const floor=[],sign=[];
-  quad(sign,[-.5,-.5,.502],[.5,-.5,.502],[.5,.5,.502],[-.5,.5,.502]);
-  quad(floor,[-40,0,-40],[-40,0,40],[40,0,40],[40,0,-40]);
-  return {floor:interleaved(floor),sign:interleaved(sign),box:interleaved(box),sphere:interleaved(sphere,true),cylinder:interleaved(cylinder)};
-}
-
 let viewport,renderer;
 function createRenderer(canvas) {
   const gl=canvas.getContext('webgl',{alpha:false,antialias:true,preserveDrawingBuffer:true});
@@ -357,7 +318,6 @@ function createRenderer(canvas) {
     return {buffer,count:data.length/8,bottom};
   }
   const built=Object.fromEntries(Object.entries(primitives()).map(([kind,data])=>[kind,upload(data)]));
-  const sparkMesh=built.box;
   function drops(rain){
     const points=[];
     for(let i=0;i<1000;i++){
@@ -383,26 +343,7 @@ function createRenderer(canvas) {
   function signTexture(object){
     const text=object.lettering??'',type=object.typography??{},key=JSON.stringify([text,type]);
     if(signs.has(key))return signs.get(key);
-    const sheet=document.createElement('canvas');
-    sheet.width=512;sheet.height=256;
-    const c=sheet.getContext('2d');
-    c.fillStyle=type.ink??'#faf3d8';
-    const size=type.size??106;
-    c.font=(type.italic?'italic ':'')+(type.weight??700)+' '+size+'px '+(type.font??'sans-serif');
-    c.textAlign=type.align??'center';c.textBaseline='middle';
-    const x=c.textAlign==='left'?26:c.textAlign==='right'?486:256;
-    const lines=text.split('|').slice(0,4);
-    lines.forEach((line,i)=>{
-      const y=128+(i-(lines.length-1)/2)*size*(type.leading??1.05);
-      if(type.tracking){
-        const count=[...line],width=count.reduce((n,cx)=>n+c.measureText(cx).width,0)+Math.max(0,count.length-1)*type.tracking;
-        c.save();c.translate(x,y);c.scale(Math.min(1,458/Math.max(1,width)),1);
-        let cursor=c.textAlign==='center'?-width/2:c.textAlign==='right'?-width:0;
-        c.textAlign='left';
-        for(const glyph of count){c.fillText(glyph,cursor,0);cursor+=c.measureText(glyph).width+type.tracking;}
-        c.restore();
-      }else c.fillText(line,x,y,458);
-    });
+    const sheet=makeSignArtwork(object);
     const texture=gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D,texture);
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,sheet);
@@ -549,58 +490,7 @@ function createRenderer(canvas) {
       if(object.kind==='sign')draw(built.sign,object,position,dimensions,object.rotation,{lettering:true});
     }
 
-    for(const object of matte?[]:stage.objects){
-      const [x,y,z]=motionPosition(stage,object,time);
-      const effect=object.power, t=time-(effect?.start??0), power=effect?.kind!=='none'&&effect&&t>=0&&t<effect.duration;
-      const spark={color:effect?.color??'#7ddcff',roughness:.4,metallic:0};
-      if(power){
-        const f=t/effect.duration, radius=effect.radius??1.5, center=[x,y+object.height*.55,z];
-        const speed=effect.speed??3, progress=1-Math.pow(1-f,3);
-        const bead=(point,size=.13,glow=1.7)=>draw(sparkMesh,spark,point,[size,size,size],0,{glow});
-        if(effect.kind==='strength'){
-          draw(built.box,spark,[x+object.width*.55,y+.42+radius*progress,z+.4],[.55,.35,.42],0,{glow:1.4});
-        }else if(effect.kind==='shield'||effect.kind==='solar'){
-          for(let i=0;i<36;i++){
-            const angle=i*Math.PI/18, r=radius*progress;
-            if(effect.kind==='shield'){
-              const a=Math.cos(angle)*r,b=Math.sin(angle)*r;
-              bead([center[0]+a,center[1]+b,z],.12);
-              bead([center[0]+a,center[1],z+b],.12);
-              bead([center[0],center[1]+a,z+b],.12);
-            }else{
-              const beam=Math.floor(i/3)*Math.PI/6, distance=r*(.43+(i%3)*.24);
-              bead([x+Math.cos(beam)*distance,center[1]+distance*(.14+Math.sin(beam)*.25),z+Math.sin(beam)*distance],
-                .12+(i%3)*.025,2.8);
-            }
-          }
-        }else if(effect.kind==='speed'||effect.kind==='flight'){
-          const angle=object.rotation*Math.PI/180, length=Math.min(24,speed*effect.duration);
-          for(let i=0;i<18;i++){
-            const u=Math.max(0,f-i*.024),distance=length*u;
-            const height=effect.kind==='flight'?radius*Math.sin(Math.PI*u*.5):0;
-            bead([center[0]+Math.sin(angle)*distance,center[1]+height,z+Math.cos(angle)*distance],
-              .14*(1-i/24),2.2*(1-i/20));
-          }
-        }else{
-          const ring=effect.kind==='impact', orbit=effect.kind==='orbit';
-          for(let i=0;i<(ring?24:12);i++){
-            const angle=i*Math.PI/(ring?12:6)+t*(orbit?4:1);
-            const spread=ring?.3+f*radius*2:object.width*.6+.28;
-            const size=(ring?.18:.14)*(1-f*.7);
-            const height=ring?.12:object.height*(.48+Math.sin(angle*2+t)*.35);
-            bead([x+Math.cos(angle)*spread,y+height,z+Math.sin(angle)*spread],size,1.5*(1-f));
-          }
-        }
-      }
-      if(object.motion?.trail&&time>object.motion.start){
-        for(let i=1;i<=9;i++){
-          const past=Math.max(object.motion.start,time-i*.035),old=motionPosition(stage,object,past);
-          if(Math.hypot(old[0]-x,old[1]-y,old[2]-z)<i*.018)continue;
-          const d=.03+(10-i)*.012;
-          draw(sparkMesh,spark,[old[0],old[1]+object.height*.35,old[2]],[d,d,d],0,{glow:(10-i)*.3});
-        }
-      }
-    }
+    if(!matte)stageSparks(stage,time,(material,point,size,glow)=>draw(built.box,material,point,size,0,{glow}));
     if(!capture&&stage.precipitation?.amount>0&&['rain','snow'].includes(stage.precipitation.kind)){
       const rain=stage.precipitation.kind==='rain', mesh=rain?rainMesh:snowMesh;
       const count=Math.round(stage.precipitation.amount*10)*(rain?2:1);

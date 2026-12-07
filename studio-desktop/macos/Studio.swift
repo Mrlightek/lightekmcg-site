@@ -1,3 +1,4 @@
+import Darwin
 import AppKit
 import WebKit
 
@@ -347,12 +348,26 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
               let body = message.body as? [String: Any], let viewport = metalStage
         else { return }
         if body["type"] as? String == "hide" { viewport.hide(); return }
-        guard body["type"] as? String == "frame", let id = body["id"] as? Int, id > 0,
-              let png = body["png"] as? String, let box = body["rect"] as? [String: CGFloat],
+        guard let id = body["id"] as? Int, id > 0,
+              let box = body["rect"] as? [String: CGFloat],
               let x = box["x"], let y = box["y"], let width = box["width"], let height = box["height"],
               let bounds = window.contentView?.bounds else { return }
-        viewport.present(png: png, rect: CGRect(x: x, y: y, width: width, height: height), bounds: bounds) { [weak self] success in
-            self?.webView?.evaluateJavaScript("window.lightekMetalResult?.(\(id),\(success))")
+        let rect = CGRect(x: x, y: y, width: width, height: height)
+        if body["type"] as? String == "mesh",
+           let packet = body["frame"] as? [String: Any],
+           let data = try? JSONSerialization.data(withJSONObject: packet),
+           let frame = try? JSONDecoder().decode(MeshFrame.self, from: data) {
+            viewport.present(mesh: frame, rect: rect, bounds: bounds) { [weak self] success, keys in
+                let payload = (try? JSONEncoder().encode(keys)).flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
+                self?.webView?.evaluateJavaScript("window.lightekMetalResult?.(\(id),\(success),\(payload))")
+            }
+        } else if body["type"] as? String == "frame", let png = body["png"] as? String {
+            viewport.present(png: png, rect: rect, bounds: bounds) { [weak self] success in
+                self?.webView?.evaluateJavaScript("window.lightekMetalResult?.(\(id),\(success))")
+            }
+        } else {
+            viewport.hide()
+            webView?.evaluateJavaScript("window.lightekMetalResult?.(\(id),false)")
         }
     }
 
@@ -420,6 +435,15 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
 @main
 enum StudioMain {
     static func main() {
+        if Array(CommandLine.arguments.dropFirst()) == ["--verify-metal"] {
+            do {
+                try MetalMeshRenderer.verify()
+            } catch {
+                FileHandle.standardError.write(Data(("Metal verification failed: \(error.localizedDescription)\n").utf8))
+                exit(EXIT_FAILURE)
+            }
+            return
+        }
         let app = NSApplication.shared
         let delegate = StudioApplication()
         app.setActivationPolicy(.regular)

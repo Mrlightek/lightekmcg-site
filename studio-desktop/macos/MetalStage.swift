@@ -21,6 +21,8 @@ final class MetalStage: NSObject, MTKViewDelegate {
     private let queue: MTLCommandQueue
     private let container = PassiveViewport()
     private let colorSpace: CGColorSpace
+    private let meshRenderer: MetalMeshRenderer?
+    private var meshFrame: (MeshFrame, (Bool, [String]) -> Void)?
     private var pending: (CIImage, (Bool) -> Void)?
     private var generation = 0
     private let width: Int
@@ -41,7 +43,9 @@ final class MetalStage: NSObject, MTKViewDelegate {
         let stageHeight = highResolution ? 540 : 360
         width = stageWidth
         height = stageHeight
-        profile = ["width": stageWidth, "height": stageHeight,
+        let nativeRenderer = try? MetalMeshRenderer(device: device, width: stageWidth, height: stageHeight)
+        meshRenderer = nativeRenderer
+        profile = ["width": stageWidth, "height": stageHeight, "mesh": nativeRenderer != nil,
                    "title": highResolution ? "Metal preview · High resolution" : "Metal preview · Standard"]
         view = MTKView(frame: .zero, device: device)
         context = CIContext(mtlDevice: device, options: [
@@ -67,6 +71,7 @@ final class MetalStage: NSObject, MTKViewDelegate {
     func hide() {
         generation += 1
         pending = nil
+        meshFrame = nil
         container.isHidden = true
     }
 
@@ -89,17 +94,59 @@ final class MetalStage: NSObject, MTKViewDelegate {
                 .transformed(by: CGAffineTransform(translationX: 0, y: -y))
         }
         let composed = pass(2).composited(over: pass(1).composited(over: pass(0)))
+        pending = (composed, completion)
+        show(rect, in: bounds)
+    }
+
+    func present(mesh: MeshFrame, rect: CGRect, bounds: CGRect, completion: @escaping (Bool, [String]) -> Void) {
+        guard meshRenderer != nil, rect.width >= 2, rect.height >= 2,
+              [rect.minX, rect.minY, rect.width, rect.height].allSatisfy({ $0.isFinite }),
+              bounds.insetBy(dx: -1, dy: -1).contains(rect) else {
+            hide()
+            completion(false, [])
+            return
+        }
+        meshFrame = (mesh, completion)
+        show(rect, in: bounds)
+    }
+
+    private func show(_ rect: CGRect, in bounds: CGRect) {
         container.frame = CGRect(x: rect.minX, y: bounds.height - rect.maxY,
                                  width: rect.width, height: rect.height)
         container.isHidden = false
         container.layoutSubtreeIfNeeded()
-        pending = (composed, completion)
         view.draw()
     }
 
     func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
 
     func draw(in view: MTKView) {
+        if let (frame, completion) = meshFrame {
+            meshFrame = nil
+            guard let drawable = view.currentDrawable, let buffer = queue.makeCommandBuffer(), let renderer = meshRenderer else {
+                hide()
+                completion(false, [])
+                return
+            }
+            do {
+                let textures = try renderer.encode(frame, to: drawable.texture, on: buffer)
+                let presentedGeneration = generation
+                buffer.present(drawable)
+                buffer.addCompletedHandler { [weak self] result in
+                    let success = result.status == .completed
+                    DispatchQueue.main.async {
+                        guard let self = self, self.generation == presentedGeneration else { return }
+                        if !success { self.hide() }
+                        completion(success, success ? textures : [])
+                    }
+                }
+                buffer.commit()
+            } catch {
+                hide()
+                completion(false, [])
+            }
+            return
+        }
         guard let (image, completion) = pending else { return }
         pending = nil
         guard let drawable = view.currentDrawable, let buffer = queue.makeCommandBuffer() else {

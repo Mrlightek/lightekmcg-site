@@ -31,7 +31,7 @@ CPP
 printf '%s\n' OrtSessionOptionsAppendExecutionProvider_CoreML >> onnxruntime/core/providers/cpu/symbols.txt
 MACOSX_DEPLOYMENT_TARGET=11.0 python3 tools/ci_build/build.py \
   --build_dir "$work/build" --config Release --cmake_generator Ninja --parallel 4 \
-  --build_shared_lib --skip_tests --skip_submodule_sync \
+  --build_shared_lib --skip_tests --skip_submodule_sync --compile_no_warning_as_error \
   --cmake_extra_defines CMAKE_OSX_ARCHITECTURES=x86_64 CMAKE_OSX_DEPLOYMENT_TARGET=11.0 \
   CMAKE_POLICY_VERSION_MINIMUM=3.5 onnxruntime_BUILD_UNIT_TESTS=OFF
 

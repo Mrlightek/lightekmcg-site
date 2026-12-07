@@ -38,7 +38,7 @@ cat > "$ltk_app/Contents/Info.plist" <<'PLIST'
 PLIST
 ltk_arch="$(uname -m)"
 ltk_executable="$ltk_app/Contents/MacOS/LightekStudio"
-ltk_sources=(macos/Studio.swift macos/MetalStage.swift)
+ltk_sources=(macos/Studio.swift macos/MetalStage.swift macos/PortraitFit.swift)
 if "$ltk_universal"; then
   ltk_arches=(x86_64 arm64)
   ltk_slices=()

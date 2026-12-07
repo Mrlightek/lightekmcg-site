@@ -1,3 +1,4 @@
+import {cueDuration,directedLook} from './performance.mjs';
 import {activeTake,clamp} from './project.mjs';
 import {resample} from './lower-face.mjs';
 import {compositeEyeLayers,lidContour,lidCoverage,shadeEyeballPixel} from './eyeball.mjs';
@@ -47,8 +48,8 @@ export function upperFacePose(project,actor,time,reaction={brow:0,inner:0,lookDo
   blink=blinkAt(time,phase+Math.floor((time-phase)/interval)*interval);
   for(const line of project.lines) {
     const take=activeTake(line);
-    if(!take)continue;
-    const finish=line.start+take.duration;
+    if(!take&&!line.direction)continue;
+    const finish=line.start+cueDuration(line);
     if(line.actor===actor.id)blink=Math.max(blink,blinkAt(time,finish+.13));
     if(line.start<=time&&finish>time&&line.start>=start) {
       start=line.start;end=finish;
@@ -58,7 +59,8 @@ export function upperFacePose(project,actor,time,reaction={brow:0,inner:0,lookDo
   const listening=Boolean(speaker&&speaker!==actor);
   const beat=speaker?smooth((time-start)/.18)*(1-smooth((time-start-.23)/.63)):0;
   const attention=speaker?smooth((time-start)/.21)*(1-.36*smooth((time-end+.26)/.26)):0;
-  const gaze=directionTo(listening?speaker:other)*(.24+attention*(listening?.65:.29));
+  const directed=directedLook(project,actor,time);
+  const gaze=directionTo(directed.speaker??(listening?speaker:other))*(.24+attention*(listening?.65:.29))*(1-directed.strength*.66);
   return {blink,gaze:gaze*(1-blink*.76),gazeDown:reaction.lookDown*(1-blink),
     brow:beat*(listening?.60:.34)+reaction.brow,inner:reaction.inner,
     asymmetry:directionTo(other)*beat*.22};

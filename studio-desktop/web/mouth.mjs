@@ -72,8 +72,8 @@ let patch;
 function portraitLandmarks(image, actor) {
   if(portraits[actor.art])return portraits[actor.art];
   const [x,y]=actor.mouth.map((v,i)=>v*[image.width,image.height][i]);
-  const half=image.width*.085;
-  return [[x-half,y-1],[x,y],[x+half,y-1]];
+  const half=image.width*(actor.mouthWidth ?? .17)/2;
+  return [[Math.max(0,x-half),y-1],[x,y],[Math.min(image.width-1,x+half),y-1]];
 }
 
 function creaseAt(landmarks,x) {

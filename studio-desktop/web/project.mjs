@@ -120,6 +120,7 @@ export function solveArm(shoulder, wrist, upper, lower, side) {
 
 export const expressions = Object.freeze({
   neutral: {label:'Neutral',brow:0,inner:0,smile:0,lookDown:0,tilt:0},
+  quiet: {label:'Quiet',brow:.11,inner:.26,smile:-.18,lookDown:.12,tilt:.38},
   concerned: {label:'Concerned',brow:.43,inner:.85,smile:-.82,lookDown:.45,tilt:.85},
   doubtful: {label:'Doubtful',brow:-.25,inner:.60,smile:-.61,lookDown:.30,tilt:-1.1},
   reassured: {label:'Reassured',brow:.26,inner:.14,smile:.72,lookDown:.06,tilt:-.72},
@@ -160,6 +161,19 @@ const expression = name => name===undefined
   || (typeof name==='string' && Object.prototype.hasOwnProperty.call(expressions,name));
 const text = (v, max = 100) => typeof v === 'string' && v.length > 0 && v.length <= max;
 
+export function validateActor(a) {
+  if (!a || !text(a.id) || !text(a.name) || !image(a.art) || !point(a.mouth)
+      || (a.mouthWidth!==undefined&&!number(a.mouthWidth,.03,.35))
+      || (a.voice!==undefined&&!['warm','deep'].includes(a.voice))
+      || !number(a.x,0,1) || !number(a.depth,.65,1.8) || !number(a.rig?.height,1,2.5)
+      || !number(a.rig.shoulderWidth,.24,.75) || !number(a.rig.upperArm,.15,.55)
+      || !number(a.rig.forearm,.15,.50) || !number(a.rig.headAngle,-35,35)
+      || !point(a.rig.left?.wrist) || !point(a.rig.right?.wrist)) {
+    throw new Error('A character has an invalid rig or artwork.');
+  }
+  return a;
+}
+
 export function readProject(p) {
   if (!p || p.format !== 'lightek.studio' || p.version !== 1) {
     throw new Error('Choose a version 1 .ltkstudio project.');
@@ -173,15 +187,7 @@ export function readProject(p) {
       || !number(p.chair.x,0,1) || !number(p.chair.depth,.65,1.8) || !number(p.chair.height,.4,1.5)) {
     throw new Error('Project geometry or settings are outside the supported range.');
   }
-  for (const a of actors) {
-    if (!text(a.id) || !text(a.name) || !image(a.art) || !point(a.mouth)
-        || !number(a.x,0,1) || !number(a.depth,.65,1.8) || !number(a.rig?.height,1,2.5)
-        || !number(a.rig.shoulderWidth,.24,.75) || !number(a.rig.upperArm,.15,.55)
-        || !number(a.rig.forearm,.15,.50) || !number(a.rig.headAngle,-35,35)
-        || !point(a.rig.left?.wrist) || !point(a.rig.right?.wrist)) {
-      throw new Error('A character has an invalid rig or artwork.');
-    }
-  }
+  actors.forEach(validateActor);
   if(actors.some(a=>a.poses!==undefined&&(!Array.isArray(a.poses)||a.poses.length>120
       ||a.poses.some((key,i)=>!key||!stamp(key.time,p.duration)||key.time>=p.duration
         ||(i>0&&!(key.time>a.poses[i-1].time))||!number(key.x,0,1)||!number(key.depth,.65,1.8)
@@ -242,6 +248,10 @@ export function readProject(p) {
       || p.lines.some(l => !text(l.id) || !text(l.text,450) || !ids.has(l.actor) || !stamp(l.start,p.duration)
         || (l.plannedDuration!==undefined&&!number(l.plannedDuration,0,60))
         || !expression(l.delivery) || !expression(l.reaction)
+        || (l.level!==undefined&&!number(l.level,0,1))
+        || (l.direction!==undefined&&(!l.direction||!ids.has(l.direction.listener)
+          ||l.direction.listener===l.actor||!number(l.direction.hold,0,4)
+          ||!['natural','notice'].includes(l.direction.look)))
         || !Array.isArray(l.takes) || l.takes.length > 12
         || (l.active !== null && !l.takes.some(t => t.id === l.active))
         || l.takes.some(t => !text(t.id) || !text(t.label) || !audio(t.audio) || !number(t.duration,0,120)

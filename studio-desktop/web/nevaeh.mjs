@@ -1,4 +1,5 @@
-import {activeTake,fps,readProject} from './project.mjs';
+import {applyPerformance,cueDuration,validPerformance} from './performance.mjs';
+import {fps,readProject} from './project.mjs';
 
 const normalized=value=>value.normalize('NFKC').replace(/[’‘]/g,"'").toLowerCase();
 const expression=value=>value.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
@@ -8,17 +9,42 @@ const actorsNamed=(actors,text)=>actors.map(actor=>({
   actor,index:text.search(new RegExp(`(?:^|[^\\p{L}\\p{N}])${pattern(actor)}(?=$|[^\\p{L}\\p{N}])`,'u'))
 })).filter(match=>match.index>=0).sort((a,b)=>a.index-b.index).map(match=>match.actor);
 
+function parsePerformance(project,text,lines) {
+  const quiet=/\bquiet(?:ly)?\b/.test(text), wantsLook=/\blook (?:at|down at|down to) (?:the )?notice\b/.test(text);
+  const holdMatch=/\bhold(?: on (.+?))? for (?:(half|a half) a second|(\d+(?:\.\d+)?) seconds?|a second)/.exec(text);
+  if(!quiet&&!wantsLook&&!holdMatch)return null;
+  const quote=/["“]([^"”]+)["”]/.exec(text)?.[1];
+  const scrub=value=>normalized(value).replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+  let index=quote?lines.findIndex(line=>scrub(line.text)===scrub(quote)):-1;
+  if(quote&&index<0)throw new Error('The quoted dialogue was not found in this scene.');
+  if(index<0){
+    const explicit=/\b(?:line) (\d+)\b/.exec(text)?.[1];
+    const speaker=actorsNamed(project.actors,text.split(/\b(?:say|deliver|speak)\b/,1)[0])[0];
+    if(explicit)index=Number(explicit)-1;
+    else if(speaker)index=lines.reduce((last,line,i)=>line.actor===speaker.id?i:last,-1);
+  }
+  const cue=lines[index];
+  if(!cue)throw new Error('Quote the dialogue or name its line number to direct the performance.');
+  const subject=holdMatch?.[1]&&actorsNamed(project.actors,holdMatch[1])[0];
+  const listener=subject ?? project.actors.find(actor=>actor.id!==cue.actor);
+  if(!listener)throw new Error('Choose a listener for the performance.');
+  const hold=holdMatch?(holdMatch[2]?.includes('half')?.5:Number(holdMatch[3]??1)):0;
+  return {line:index+1,listener:listener.id,delivery:quiet?'quiet':cue.delivery??'neutral',
+    look:wantsLook?'notice':'natural',hold};
+}
+
 export function requestPlan(project,request) {
   const text=normalized(request);
   const staging=/\b(?:stage|block)\s+(.+?)(?=,|[.!?]|\s+(?:and\s+)?(?:put|add|place|insert)\b|$)/.exec(text);
   const marks=staging?actorsNamed(project.actors,staging[1]).map(actor=>actor.id):[];
   if(staging&&!marks.length)throw new Error('Name the cast members you want to stage.');
+  const lines=chronological(project);
+  const performance=parsePerformance(project,text,lines);
   const wantsReaction=/\breaction (?:shot|cut)\b/.test(text);
   let reaction=null;
   if(wantsReaction){
     const cue=/\bafter\s+(?:line\s+(\d+)|(.+?)'s\s+(?:(first|last)\s+)?line)\b/.exec(text);
     if(!cue)throw new Error('Say which line the reaction follows, such as “after Havic’s line” or “after line 2.”');
-    const lines=chronological(project);
     let line=Number(cue[1]);
     if(cue[2]){
       const speaker=actorsNamed(project.actors,cue[2]).pop();
@@ -32,15 +58,16 @@ export function requestPlan(project,request) {
     if(!listener)throw new Error('Name a cast member for the reaction shot.');
     reaction={line,target:listener.id};
   }
-  if(!marks.length&&!reaction)throw new Error('Studio commands support staging named actors and adding reaction cuts after a line. Try a request with one of those actions.');
-  return {marks,reaction};
+  if(!reaction&&performance&&/\bhold on\b/.test(text))reaction={line:performance.line,target:performance.listener};
+  if(!marks.length&&!reaction&&!performance)throw new Error('Try staging named actors, adding a reaction shot, or directing a line.');
+  return {marks,reaction,...(performance?{performance}:{})};
 }
 
 export function sceneContext(project) {
   return {
     scene:project.scene,
     cast:project.actors.map(({id,name})=>({id,name})),
-    lines:chronological(project).map(({actor,text},i)=>({line:i+1,actor,text:text.slice(0,180)})).slice(0,80),
+    lines:chronological(project).map(({actor,text,delivery},i)=>({line:i+1,actor,text:text.slice(0,180),delivery:delivery??'neutral'})).slice(0,80),
     shots:project.shots.map(({start,target,name})=>({start,target,name}))
   };
 }
@@ -51,7 +78,8 @@ export function buildDraft(project,plan) {
   if(!plan||!Array.isArray(plan.marks)||plan.marks.length>8||new Set(plan.marks).size!==plan.marks.length
       ||plan.marks.some(id=>!actors.has(id))||!(plan.reaction===null||(
         Number.isInteger(plan.reaction?.line)&&lines[plan.reaction.line-1]&&actors.has(plan.reaction.target)))
-      ||(!plan.marks.length&&!plan.reaction)) {
+      ||(plan.performance!=null&&!validPerformance(plan.performance,lines,actors))
+      ||(!plan.marks.length&&!plan.reaction&&!plan.performance)) {
     throw new Error('Nevaeh did not return a usable plan for this scene.');
   }
   const draft=JSON.parse(JSON.stringify(project));
@@ -61,11 +89,15 @@ export function buildDraft(project,plan) {
     moveDraftActor(actor,x);
     return id;
   });
+  const original=lines.map(({id,start,level})=>({id,start,level}));
+  const performance=plan.performance??null;
+  const performanceLine=performance?applyPerformance(draft,performance,original):null;
+  const draftLines=chronological(draft);
   let cutId=null, line=null, cutMinFrame=null;
   if(plan.reaction){
     if(draft.shots.length>=48)throw new Error('This scene already has 48 cuts.');
-    const cue=lines[plan.reaction.line-1], target=actors.get(plan.reaction.target);
-    const hold=activeTake(cue)?.duration??cue.plannedDuration??Math.max(1,cue.text.trim().split(/\s+/).length*.42);
+    const cue=draftLines[plan.reaction.line-1], target=actors.get(plan.reaction.target);
+    const hold=cueDuration(cue);
     const occupied=new Set(draft.shots.map(shot=>Math.round(shot.start*fps)));
     cutMinFrame=Math.max(1,Math.ceil((cue.start+hold)*fps-1e-8));
     let frame=cutMinFrame;
@@ -78,7 +110,7 @@ export function buildDraft(project,plan) {
     draft.duration=Math.min(60,Math.max(draft.duration,(frame+fps)/fps));
     line=plan.reaction.line;
   }
-  return {scene:readProject(draft),marks,cutId,line,cutMinFrame};
+  return {scene:readProject(draft),marks,cutId,line,cutMinFrame,performance,performanceLine,original};
 }
 
 export function moveDraftActor(actor,x) {

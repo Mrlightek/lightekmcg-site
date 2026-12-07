@@ -230,6 +230,12 @@ function drawActor(c,a,p,time,showRig,light,softness,view) {
   c.save();
   cameraTransform(c,view);
   c.translate(x,y+rock);
+  if(a.art.startsWith('data:')){
+    const [mx,my]=a.mouth;
+    const half=(a.mouthWidth ?? .17)*w/2;
+    path(c,'#69d9df',[[mx*w-half,my*h],[mx*w+half,my*h]],2);
+    ellipse(c,'#69d9df',mx*w,my*h,3,3);
+  }
   const bodyWidth = a.rig.shoulderWidth/a.rig.height*h;
   const shoulders = [w*.5-bodyWidth*.5,w*.5+bodyWidth*.5];
   const neck = [w*.5,lineY], pelvis = [w*.5,h*.89];

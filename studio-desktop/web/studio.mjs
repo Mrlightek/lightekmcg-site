@@ -1,3 +1,5 @@
+import {applyPerformance} from './performance.mjs';
+import {characterFile,createCharacter,fitPortrait,openCharacterFile,portraitFile} from './characters.mjs';
 import {buildDraft,moveDraftActor,requestPlan,sceneContext} from './nevaeh.mjs';
 import {blankSequence,clipLimit,clipPositions,documentBytes,readSequence,sceneFrames,sequenceFrames,sequenceLimit,sourceAt} from './sequence.mjs';
 import {neutralLight,standardPractical} from './cinematography.mjs';
@@ -463,7 +465,7 @@ async function startStudio() {
       `<label>Direction<textarea id="director-request" aria-label="Direction" maxlength="600" rows="4" placeholder="Stage Nevaeh and Havic, and put the reaction shot after Havic’s line.">${escapeHTML(directorRequest)}</textarea></label>`+
       '<div class="actions">'+button(directorBusy?'Drafting…':'Draft scene','data-action="director-build" '+(directorBusy?'disabled':''))+'</div>';
     if(!directorDraft)return heading('Nevaeh',inputs);
-    const {scene,source:method,marks,cutId,line,cutMinFrame}=directorDraft;
+    const {scene,source:method,marks,cutId,line,cutMinFrame,performance,performanceLine}=directorDraft;
     const stale=directorDraft.revision!==projectRevision;
     const cut=scene.shots.find(item=>item.id===cutId);
     const review=marks.map(id=>{
@@ -473,6 +475,11 @@ async function startStudio() {
       (cut?select('Reaction target','director-target',scene.actors.map(actor=>[actor.id,actor.name]),cut.target)+
         field('Reaction cut (frame)','director-cut',Math.round(cut.start*fps),cutMinFrame,sceneFrames(scene)-1,1)+
         `<p>Reaction follows dialogue line ${line}.</p>`:'')+
+      (performance?heading('Performance',
+        '<p>'+escapeHTML(scene.lines.find(line=>line.id===performanceLine).text)+'</p>'+
+        select('Directed delivery','director-performance-delivery',expressionOptions,performance.delivery)+
+        select('Listener gaze','director-performance-look',[['natural','Natural'],['notice','Notice, then speaker']],performance.look)+
+        field('Listener hold (seconds)','director-performance-hold',performance.hold,0,4,.125)): '')+
       (method==='script'?'<p>Applying this draft replaces the timeline with the selected screenplay scene.</p>':'')+
       (stale?'<p>The source scene changed. Draft again to apply an updated version.</p>':'')+
       '<div class="actions">'+button('Apply draft','data-action="director-apply" '+(stale||directorBusy?'disabled':''))+
@@ -486,7 +493,14 @@ async function startStudio() {
     if(key==='director-mode'){directorMode=input.value;return;}
     if(!directorDraft)return;
     const {scene,cutId}=directorDraft;
-    if(key.startsWith('director-mark-')){
+    if(key.startsWith('director-performance-')){
+      const name=key.slice(21);
+      const next={...directorDraft.performance,[name]:name==='hold'?n:input.value};
+      try{
+        applyPerformance(scene,next,directorDraft.original);
+        directorDraft.performance=next;
+      }catch(error){drawPanel();throw error;}
+    } else if(key.startsWith('director-mark-')){
       const actor=scene.actors.find(item=>item.id===key.slice(14));
       if(actor)moveDraftActor(actor,n/100);
     } else {
@@ -523,8 +537,9 @@ async function startStudio() {
     }
     if(key==='director-apply'&&directorDraft){
       if(directorDraft.revision!==projectRevision)throw new Error('The source scene changed. Draft again before applying.');
-      const reviewFrame=directorFrame;
+      const reviewFrame=directorFrame, performanceLine=directorDraft.performanceLine;
       await showProject(readProject(directorDraft.scene),{preserveReferences:true});
+      if(performanceLine){lineId=performanceLine;tab='Voice';drawPanel();}
       mark();seek(reviewFrame);status('Nevaeh draft applied to the scene');return;
     }
     if(key!=='director-build')return;
@@ -545,6 +560,50 @@ async function startStudio() {
       directorFrame=0;
       status('Draft ready · scrub or adjust it before applying');
     }finally{directorBusy=false;redraw();}
+  }
+
+  function characterPanel(heading,actor) {
+    const custom=actor.art.startsWith('data:');
+    const actions='<div class="actions">'+button('New portrait character','data-action="character-new"')+
+      button('Import character','data-action="character-import"')+
+      button('Save character','data-action="character-save"')+'</div>';
+    const portrait=custom?'<div class="group">'+field('Mouth center X (%)','mouth-x',Number((actor.mouth[0]*100).toFixed(2)),0,100,.1)+
+      field('Mouth center Y (%)','mouth-y',Number((actor.mouth[1]*100).toFixed(2)),0,100,.1)+
+      field('Mouth width (%)','mouth-width',Number(((actor.mouthWidth ?? .17)*100).toFixed(2)),3,35,.1)+'</div>'+
+      (window.webkit?.messageHandlers?.portraitFit?
+        '<div class="actions">'+button('Fit mouth with Vision','data-action="character-fit"')+'</div>':''):'';
+    return heading('Character creator',actions+textField('Character name','character-name',actor.name,100)+
+      select('Stock voice','character-voice',[['warm','Warm'],['deep','Deep']],actor.voice ?? (actor.id==='nevaeh'?'warm':'deep'))+portrait);
+  }
+
+  async function installCharacter(next) {
+    if(project.actors.length>=8)throw new Error('A scene supports up to eight cast members.');
+    const current=project, revision=projectRevision;
+    const candidate={...current,actors:[...current.actors,next]};
+    readProject(candidate);
+    await loadWorkspaceArt(candidate);
+    if(exporting||project!==current||revision!==projectRevision){await loadWorkspaceArt();return;}
+    current.actors.push(next);
+    actorId=next.id;tab='Rig';rig=true;
+    stop();mark();redraw();status(next.name+' added to the cast');
+  }
+
+  async function characterAction(key) {
+    if(key==='character-new'){$('character-portrait-file').click();return;}
+    if(key==='character-import'){$('character-file').click();return;}
+    const actor=selectedActor();
+    if(key==='character-save'){
+      const blob=new Blob([JSON.stringify(characterFile(actor))],{type:'application/json'});
+      if(await download(blob,cleanName(actor.name)+'.ltkactor'))status('Character saved');
+      return;
+    }
+    if(!actor.art.startsWith('data:'))throw new Error('Import a portrait before fitting its mouth.');
+    const art=actor.art, current=project, revision=projectRevision;
+    status('Finding the mouth with Apple Vision…');
+    const fitted=await fitPortrait(art);
+    if(!exporting&&current===project&&revision===projectRevision&&actor.art===art){
+      Object.assign(actor,fitted);rig=true;mark();redraw();status('Mouth fitted · adjust the guide in Rig');
+    }
   }
 
   function drawPanel() {
@@ -609,7 +668,7 @@ async function startStudio() {
         world;
     } else if(tab==='Rig') {
       const a=selectedActor(), r=a.rig, pose=selectedPose(a);
-      section.innerHTML=heading(a.name,
+      section.innerHTML=characterPanel(heading,a)+heading(a.name,
         select('Actor','actor',project.actors.map(v=>[v.id,v.name]),a.id)+
         '<label class="inline"><input type="checkbox" data-field="rig" '+(rig?'checked':'')+'> Show skeleton</label>'+
         '<div class="group">'+field('Height (m)','height',r.height,1,2.5)+field('Shoulders (m)','shoulderWidth',r.shoulderWidth,.24,.75)+
@@ -631,10 +690,11 @@ async function startStudio() {
       section.innerHTML=heading('Dialogue',
         select('Line','line',project.lines.map(l=>[l.id,l.text.slice(0,49)]),line.id)+
         select('Speaker','speaker',project.actors.map(a=>[a.id,a.name]),line.actor)+
-        `<label>Script<textarea data-field="line-text" maxlength="450">${escapeHTML(line.text)}</textarea></label>`+
+        `<label>Script<textarea data-field="line-text" aria-label="Script" maxlength="450">${escapeHTML(line.text)}</textarea></label>`+
         field('Start (seconds)','line-start',line.start,0,project.duration-.05)+
         '<div class="group">'+select('Delivery','delivery',expressionOptions,line.delivery||'neutral')+
-        select('Listener reaction','reaction',expressionOptions,line.reaction||'neutral')+'</div>'+
+        select('Listener reaction','reaction',expressionOptions,line.reaction||'neutral')+
+        field('Dialogue level (%)','line-level',Math.round((line.level ?? 1)*100),0,100,1)+'</div>'+
         select('Selected take','take',[['','Silence'],...line.takes.map(t=>[t.id,t.label])],line.active||'')+
         (activeTake(line)?field('Mouth timing (ms)','lip-offset',activeTake(line).lipOffset ?? 0,-1000,1000,10)+
           '<p>Negative moves the mouth earlier. Positive moves it later.</p>':'')+
@@ -752,12 +812,22 @@ async function startStudio() {
     if(key==='pose-time'){poseTimes.set(a,n);jump(n);redraw();return;}
     if(key==='title-choice'){titleId=v;jump(selectedTitle().start);redraw();return;}
     if(key==='line'){lineId=v;jump(selectedLine().start);redraw();return;}
-    if(key==='art') {
+    if(key==='character-name'){
+      if(!v.trim()){drawPanel();throw new Error('Enter a character name.');}
+      a.name=v.trim();
+    } else if(key==='character-voice')a.voice=v;
+    else if(key.startsWith('mouth-')){
+      if(key==='mouth-width')a.mouthWidth=n/100;
+      else a.mouth[key==='mouth-x'?0:1]=n/100;
+      rig=true;
+    } else if(key==='art') {
       const f=input.files[0]; if(!f)return;
-      if(!['image/png','image/jpeg','image/webp'].includes(f.type)||f.size>8_000_000)throw new Error('Choose a PNG, JPEG, or WebP under 8 MB.');
-      const data=await toData(f);
-      const candidate={...project,actors:project.actors.map(actor=>actor===a?{...a,art:data}:actor)};
-      await loadWorkspaceArt(candidate);a.art=data;
+      const source=project, data=await portraitFile(f);
+      if(exporting||project!==source)return;
+      const candidate={...source,actors:source.actors.map(actor=>actor===a?{...a,art:data}:actor)};
+      await loadWorkspaceArt(candidate);
+      if(exporting||project!==source)return;
+      a.art=data;
     } else if(key==='audio') {
       const f=input.files[0];
       if(f)await newTake(line,f,'Recording '+(line.takes.length+1));
@@ -850,6 +920,7 @@ async function startStudio() {
     else if(key==='speaker')line.actor=v;
     else if(key==='line-text'){if(!v.trim()){drawPanel();throw new Error('Enter dialogue before saving the line.');}line.text=v.trim();}
     else if(key==='line-start')line.start=n;
+    else if(key==='line-level')line.level=n/100;
     else if(['delivery','reaction'].includes(key))line[key]=v;
     else if(key==='music')project.music=input.checked;
     else if(['bpm','musicGain'].includes(key))project[key]=n;
@@ -884,13 +955,14 @@ async function startStudio() {
     if(key.startsWith('set-'))return setAction(key);
     if(key.startsWith('sequence-'))return sequenceAction(key);
     if(key.startsWith('director-'))return directorAction(key);
+    if(key.startsWith('character-'))return characterAction(key);
     const line=selectedLine();
     if(key==='voice') {
       const trigger=$('panel').querySelector('[data-action=voice]');trigger.disabled=true;
       const actor=project.actors.find(a=>a.id===line.actor);
       status('Generating a local dialogue take…');
       try {
-        const response=await api('voice',JSON.stringify({text:line.text,voice:actor.id==='nevaeh'?'warm':'deep',reference:references.get(actor.id)}));
+        const response=await api('voice',JSON.stringify({text:line.text,voice:actor.voice ?? (actor.id==='nevaeh'?'warm':'deep'),reference:references.get(actor.id)}));
         await newTake(line,await response.blob(),'Local take '+(line.takes.length+1));
         status('Take ready · save project to keep it');
       } finally {trigger.disabled=false;}
@@ -906,7 +978,12 @@ async function startStudio() {
         if(project.lines.includes(line)){mark();redraw();status('Lip sync aligned · save project to keep it');}
       } finally {trigger.disabled=false;}
     } else if(key==='audition') {
-      const take=activeTake(line);if(take)await new Audio(take.audio).play();
+      const take=activeTake(line);
+      if(take){
+        const audition=new Audio(take.audio);
+        audition.volume=line.level ?? 1;
+        await audition.play();
+      }
     } else if(key==='review') {switchTab('Camera');await play();}
     else if(key==='play-beat') {await playBeat();}
     else if(key==='bounce-score') {
@@ -1357,6 +1434,26 @@ async function startStudio() {
     }catch(error){report(error);}
     finally{sequenceLoading=false;}
   });
+  $('character-portrait-file').addEventListener('change',async e=>{
+    const file=e.target.files[0];e.target.value='';
+    if(!file||exporting||sequenceLoading)return;
+    try{
+      const current=project, art=await portraitFile(file);
+      if(exporting||project!==current)return;
+      const name=file.name.replace(/\.[^.]+$/,'').trim().slice(0,100)||'New character';
+      await installCharacter(createCharacter(id(),name,art));
+    }catch(error){report(error);}
+  });
+  $('character-file').addEventListener('change',async e=>{
+    const file=e.target.files[0];e.target.value='';
+    if(!file||exporting||sequenceLoading)return;
+    try{
+      if(file.size>16_000_000)throw new Error('Choose a character file under 16 MB.');
+      const current=project, source=JSON.parse(await file.text());
+      if(exporting||project!==current)return;
+      await installCharacter(openCharacterFile(source,id()));
+    }catch(error){report(error);}
+  });
   $('project-file').addEventListener('change',e=>{
     const file=e.target.files[0];e.target.value='';if(file)openProject(file).catch(report);
   });
@@ -1394,6 +1491,7 @@ async function startStudio() {
     };
   }
   const nativeCommands=new Map([
+    ...['new','import','fit'].map(key=>['character-'+key,()=>{switchTab('Rig');return characterAction('character-'+key);}]),
     ['nevaeh',showTab('Nevaeh')],
     ['sequence',showTab('Sequence')],
     ...['add','import','new'].map(key=>['sequence-'+key,()=>{switchTab('Sequence');return sequenceAction('sequence-'+key);}]),

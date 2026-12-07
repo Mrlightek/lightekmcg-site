@@ -121,7 +121,7 @@ async function mixSamples(project) {
     const take=activeTake(line);
     if(!take) continue;
     const audio=await decode(take.audio);
-    const gain=.84/audio.numberOfChannels, offset=Math.round(line.start*sampleRate);
+    const gain=.84*(line.level ?? 1)/audio.numberOfChannels, offset=Math.round(line.start*sampleRate);
     for(let channel=0;channel<audio.numberOfChannels;channel++) {
       soundSample(output,offset,audio.getChannelData(channel),audio.sampleRate,gain);
     }

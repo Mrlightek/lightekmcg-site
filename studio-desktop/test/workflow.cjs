@@ -526,8 +526,53 @@ const {chromium} = require('playwright');
       assert.equal(await page.locator('[data-draft-shot]').count(),0);
       assert.equal(await page.locator('.clip.picture').count(),2);
     }
+    await native('nevaeh');
+    await page.getByLabel('Scene source').selectOption('timeline');
+    await page.getByLabel('Interpret with').selectOption('studio');
+    await page.getByLabel('Direction',{exact:true}).fill(
+      'Have Havic say “I signed off on it” quietly. Hold on Nevaeh for half a second before she answers. Let her look at the notice, then back at him.');
+    await page.getByRole('button',{name:'Draft scene',exact:true}).click();
+    assert.equal(await page.getByLabel('Directed delivery').inputValue(),'quiet');
+    assert.equal(await page.getByLabel('Listener gaze').inputValue(),'notice');
+    assert.equal(await page.getByLabel('Listener hold (seconds)').inputValue(),'0.5');
+    await edit('Listener hold (seconds)','0.75');
+    await page.getByRole('button',{name:'Apply draft',exact:true}).click();
+    await page.waitForFunction(()=>document.querySelector('#status').textContent==='Nevaeh draft applied to the scene');
+    assert.equal(await page.getByLabel('Dialogue level (%)').inputValue(),'64');
+    const [performanceDownload]=await Promise.all([page.waitForEvent('download'),native('save')]);
+    const performancePath=path.join(output,'Directed-Performance.ltkstudio');
+    await performanceDownload.saveAs(performancePath);
+    const staged=JSON.parse(await fs.readFile(performancePath,'utf8'));
+    assert.equal(staged.lines[1].delivery,'quiet');
+    assert.deepEqual(staged.lines[1].direction,{listener:'nevaeh',hold:.75,look:'notice'});
+    await native('rig');
+    await page.locator('#character-portrait-file').setInputFiles(path.join(__dirname,'../web/assets/nia.webp'));
+    await page.waitForFunction(()=>document.querySelectorAll('#cast [data-actor]').length===3);
+    await edit('Character name','Miss Denise');
+    await edit('Mouth width (%)','14');
+    await page.getByLabel('Stock voice').selectOption('deep');
+    await page.evaluate(()=>{
+      window.webkit={messageHandlers:{portraitFit:{postMessage:({request})=>
+        window.lightekPortraitResult(request,{mouth:[.48,.32],width:.15})}}};
+    });
+    await native('character-fit');
+    await page.waitForFunction(()=>document.querySelector('#status').textContent.startsWith('Mouth fitted'));
+    assert.equal(await page.getByLabel('Mouth center X (%)').inputValue(),'48');
+    assert.equal(await page.getByLabel('Mouth width (%)').inputValue(),'15');
+    const [characterDownload]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Save character'}).click()]);
+    const characterPath=path.join(output,'Miss-Denise.ltkactor');
+    await characterDownload.saveAs(characterPath);
+    const character=JSON.parse(await fs.readFile(characterPath,'utf8'));
+    assert.equal(character.character.name,'Miss Denise');
+    assert.match(character.character.art,/^data:image\/png;base64,/);
+    await page.locator('#character-file').setInputFiles(characterPath);
+    await page.waitForFunction(()=>document.querySelectorAll('#cast [data-actor]').length===4);
+    assert.equal(await page.getByLabel('Character name').inputValue(),'Miss Denise');
+    assert.equal(await page.getByLabel('Mouth center Y (%)').inputValue(),'32');
+    assert.equal(await page.getByLabel('Stock voice').inputValue(),'deep');
+    await page.evaluate(()=>{delete window.webkit;});
     assert.deepEqual(errors,[]);
-    console.log('Verified scene editing, two-scene export, and Nevaeh drafting, review, and apply.');
+    console.log('Verified scene editing, two-scene export, performance direction, and character creation, Vision bridge, and reuse.');
   } finally {
     await browser.close();
   }

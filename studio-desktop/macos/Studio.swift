@@ -55,8 +55,11 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         addCommand("Open Production Notes", "plan-notes", to: plan)
 
         let cast = menu("Cast")
+        addCommand("Create Portrait Character…", "character-new", to: cast)
+        addCommand("Import Character…", "character-import", to: cast)
+        addCommand("Fit Portrait with Vision…", "character-fit", to: cast)
         addCommand("Character Rig", "rig", to: cast)
-        addBlenderTools(["Create Rigged Character", "Build Illustrated Character", "Build 2D / 2.5D Character",
+        addBlenderTools(["Create Mesh Character", "Build Illustrated Character", "Build 2D / 2.5D Character",
                          "Open Artwork Canvas", "Mark Portrait", "Build Portrait Rig",
                          "Apply Character Shader Style"], to: cast)
 
@@ -198,6 +201,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
     func applicationDidFinishLaunching(_ notification: Notification) {
         let configuration = WKWebViewConfiguration()
         configuration.userContentController.add(self, name: "saveFile")
+        configuration.userContentController.add(self, name: "portraitFit")
         if let script = javaScriptJSON(preferences) {
             configuration.userContentController.addUserScript(WKUserScript(
                 source: "window.lightekPreferences = \(script)", injectionTime: .atDocumentStart, forMainFrameOnly: true))
@@ -331,9 +335,28 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         }
     }
 
+    private func portraitMessage(_ message: WKScriptMessage) {
+        guard message.frameInfo.isMainFrame, let url = message.frameInfo.request.url,
+              let origin = origin, url.scheme == origin.scheme, url.host == origin.host, url.port == origin.port,
+              let body = message.body as? [String: String],
+              let request = body["request"], let art = body["art"], art.utf8.count <= 16_000_000,
+              let comma = art.firstIndex(of: ","),
+              ["data:image/png;base64", "data:image/jpeg;base64", "data:image/webp;base64"].contains(String(art[..<comma])),
+              let data = Data(base64Encoded: String(art[art.index(after: comma)...])),
+              let webView = message.webView else { return }
+        DispatchQueue.global(qos: .userInitiated).async { [weak self, weak webView] in
+            let result = PortraitFit.landmarks(from: data)
+            DispatchQueue.main.async {
+                guard let script = self?.javaScriptJSON([request, result] as [Any]) else { return }
+                webView?.evaluateJavaScript("window.lightekPortraitResult?.(...\(script))")
+            }
+        }
+    }
+
     func userContentController(_ userContentController: WKUserContentController,
                                didReceive message: WKScriptMessage) {
         if message.name == "metalStage" { metalMessage(message); return }
+        if message.name == "portraitFit" { portraitMessage(message); return }
         guard message.frameInfo.isMainFrame,
               let body = message.body as? [String: String],
               let file = body["file"], let source = body["data"],

@@ -3,11 +3,13 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 ltk_universal=false
 ltk_verify=false
+ltk_build_only=false
 for option in "$@"; do
   case "$option" in
     --universal) ltk_universal=true ;;
     --verify-metal) ltk_verify=true ;;
-    *) printf 'Usage: %s [--universal] [--verify-metal]\n' "$0" >&2; exit 2 ;;
+    --build-only) ltk_build_only=true ;;
+    *) printf 'Usage: %s [--universal] [--verify-metal] [--build-only]\n' "$0" >&2; exit 2 ;;
   esac
 done
 ltk_destination="$PWD/Lightek Studio.app"
@@ -88,7 +90,7 @@ if ! mv "$ltk_app" "$ltk_destination"; then
   exit 1
 fi
 
-if ! open -n "$ltk_destination"; then
+if ! "$ltk_build_only" && ! open -n "$ltk_destination"; then
   printf 'Launch Services could not open the verified app bundle. Starting Studio directly.\n' >&2
   "$ltk_destination/Contents/MacOS/LightekStudio"
 fi

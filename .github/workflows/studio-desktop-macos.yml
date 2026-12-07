@@ -1,0 +1,24 @@
+name: Studio desktop Intel Mac build
+
+on:
+  push:
+    branches: [studio/standalone-desktop]
+    paths:
+      - 'studio-desktop/**'
+      - '.github/workflows/studio-desktop-macos.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  mac-build:
+    runs-on: macos-15-intel
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and verify the signed universal bundle
+        run: bash studio-desktop/macos/Build-Lightek-Studio.command --universal --build-only
+      - name: Compile the Metal shader against the Big Sur target
+        run: xcrun -sdk macosx metal -std=macos-metal2.3 -mmacosx-version-min=11.0 -c studio-desktop/macos/Stage3D.metal -o "$RUNNER_TEMP/Stage3D.air"

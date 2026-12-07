@@ -209,8 +209,18 @@ function renderWave(samples,from,to,lead){
   out.set(selected,prefix);
   return wav(out);
 }
-export async function makeMix(project,from=0,to=Infinity,lead=0) {
-  return renderWave(await mixSamples(project),from,to,lead);
+export async function makeMix(project,from=0,to=Infinity,lead=0,ranges=null) {
+  const samples=await mixSamples(project);
+  if(!ranges)return renderWave(samples,from,to,lead);
+  const scale=sampleRate/fps;
+  let offset=Math.round(lead*sampleRate);
+  const length=ranges.reduce((total,[a,b])=>total+(b-a)*scale,offset);
+  const output=new Float32Array(length);
+  for(const [a,b] of ranges){
+    const chunk=samples.subarray(a*scale,b*scale);
+    output.set(chunk,offset);offset+=chunk.length;
+  }
+  return wav(output);
 }
 
 async function* mixedEditorialChunks(positions,from,to,windowFrames,cache=new Map()){

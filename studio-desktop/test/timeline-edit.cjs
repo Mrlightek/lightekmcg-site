@@ -157,6 +157,24 @@ function take(){
     assert.deepEqual(probe.streams.map(stream=>stream.codec_name),['h264','aac']);
     assert.ok(Math.abs(Number(probe.format.duration)-3.5)<.06);
 
+    // The leading, interior and trailing gaps contain no clips on any track.
+    const base=sample.shots[0];
+    await open({...final,music:false,shots:[
+      {...base,id:'first',start:.5,edit:{length:12,inFrame:0,sourceLength:12}},
+      {...base,id:'second',start:1.5,edit:{length:12,inFrame:0,sourceLength:12}}
+    ],lines:[{...final.lines[0],start:1.5,edit:{length:12,inFrame:72}}],titles:[]});
+    const [compact]=await Promise.all([page.waitForEvent('download',{timeout:120000}),native('export')]);
+    const compactInfo=JSON.parse(execFileSync('ffprobe',['-v','error','-show_entries','format=duration','-of','json',await compact.path()]));
+    assert.ok(Math.abs(Number(compactInfo.format.duration)-1)<.06);
+    const pcm=execFileSync('ffmpeg',['-v','error','-i',await compact.path(),'-map','0:a:0','-ar','48000','-f','s16le','-']);
+    const peakAt=(a,b)=>{
+      let peak=0;
+      for(let at=Math.round(a*48000)*2;at<Math.round(b*48000)*2;at+=2)peak=Math.max(peak,Math.abs(pcm.readInt16LE(at)));
+      return peak;
+    };
+    assert.ok(peakAt(.08,.35)<50);
+    assert.ok(peakAt(.6,.85)>8000);
+
     const block={id:'linked',actor:sample.actors[0].id,text:'A linked line.',shot:'master',frames:72};
     await open({...sample,duration:6,music:false,storyboard:{start:0,blocks:[block]},
       shots:[{...sample.shots[0],id:'storyboard-shot-linked',start:0,target:'both',focal:35}],

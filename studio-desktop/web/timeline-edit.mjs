@@ -39,14 +39,24 @@ export function timelineClips(project){
     ...scoreTrack(project).map(item=>({...item,kind:'music',item}))];
 }
 
+export function timelineRanges(project,from=0,to=timelineCapacity(project)){
+  const ranges=project.timelineEdited?[
+    ...timelineClips(project).map(({start,length})=>[start,start+length]),
+    ...(project.titles??[]).map(title=>[frame(title.start),ceiling(title.start+title.duration)])
+  ]:[[0,timelineCapacity(project)]];
+  const merged=[];
+  for(const [start,end] of ranges.sort((a,b)=>a[0]-b[0])){
+    const a=Math.max(start,from),b=Math.min(end,to),last=merged[merged.length-1];
+    if(b<=a)continue;
+    if(last&&a<=last[1])last[1]=Math.max(last[1],b);
+    else merged.push([a,b]);
+  }
+  return merged;
+}
+
 export function timelineBounds(project){
-  const capacity=timelineCapacity(project);
-  if(!project.timelineEdited)return {start:0,end:capacity};
-  const clips=[...timelineClips(project).map(({start,length})=>[start,start+length]),
-    ...(project.titles??[]).map(title=>[frame(title.start),ceiling(title.start+title.duration)])];
-  if(!clips.length)return {start:0,end:0};
-  return {start:Math.min(...clips.map(([start])=>start)),
-    end:Math.min(capacity,Math.max(...clips.map(([,end])=>end)))};
+  const ranges=timelineRanges(project);
+  return {start:ranges[0]?.[0]??0,end:ranges[ranges.length-1]?.[1]??0};
 }
 
 export const timelineEnd=project=>timelineBounds(project).end;

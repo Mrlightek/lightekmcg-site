@@ -68,7 +68,7 @@ Numeric inspector fields pair sliders with exact-value entry. Drag the slider fo
 
 Click a clip to open the **Timeline Clip Inspector**. Drag its body to move it and its edges to trim it. **Snap** aligns the moving edges to nearby clips and the playhead. Use each track’s **+** button to add a clip. Use **Delete** or **Backspace** to remove the selected clip, **⌘D** to duplicate it at the playhead or in the next open space after the source, and **⌘B** to split it at the playhead. Windows uses **Ctrl+D** and **Ctrl+B**.
 
-Trimmed and split dialogue uses the original take’s source range for audio and mouth cues. Editing a bound Storyboard clip detaches that block and preserves its companion clip as an independent edit. After the first timeline edit, scene MP4 export uses the occupied range across Picture, Dialogue, Score, and Titles. Intentional gaps inside that range keep their timing. The working scene length is still available for placing new clips.
+Trimmed and split dialogue uses the original take’s source range for audio and mouth cues. Editing a bound Storyboard clip detaches that block and preserves its companion clip as an independent edit. After the first timeline edit, scene MP4 export skips frames with no clips on Picture, Dialogue, Score, or Titles. Picture gaps with audio or titles stay in sync. The working timeline keeps its original frame positions for scrubbing and placing clips.
 
 ### Pocket TTS voices
 

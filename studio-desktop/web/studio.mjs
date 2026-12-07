@@ -1,5 +1,5 @@
 import {adjustedRange,freezePicture,pictureAt,pictureTrack,removeTimelineClip,scoreTrack,timelineCapacity,
-  timelineBounds,timelineClips,timelineEnd,timelineLimit,writeRange} from './timeline-edit.mjs';
+  timelineBounds,timelineClips,timelineEnd,timelineLimit,timelineRanges,writeRange} from './timeline-edit.mjs';
 import {blankVocalGrid,copyGrid,gridAnchor,gridHz,noteNames,retimeBeatCues,snapPitch,vocalBeatPlan} from './vocal-grid.mjs';
 import {mountVocalGrid} from './vocal-grid-view.mjs';
 import {blankRack,nativeRackAvailable,processRack,rackHasEffects,rackSpeedChanges,rackValues,retimeMouthCues} from './voice-rack.mjs';
@@ -2894,7 +2894,10 @@ async function startStudio() {
     renderCanvas.width=renderCanvas.height*16/9;
     const range=assembling?{start:0,end:sequenceFrames(snapshot.clips)}:timelineBounds(snapshot);
     const first=queued?.from??range.start,end=queued?.to??range.end;
-    if(end<=first)throw new Error('Add a timeline clip before exporting.');
+    const compact=!assembling&&snapshot.timelineEdited&&(!queued||queued.kind==='scene');
+    const ranges=compact?timelineRanges(snapshot,first,end):[[first,end]];
+    const duration=ranges.reduce((total,[a,b])=>total+b-a,0);
+    if(duration<=0)throw new Error('Add a timeline clip in the export range.');
     const rate=rateNumber(queued?.rate),lead=queued?.slate?Math.ceil(queued.slate.seconds*rate):0;
     exporting=true;canceled=false;$('export').disabled=true;$('cancel').hidden=false;
     let job;
@@ -2912,17 +2915,23 @@ async function startStudio() {
           if(canceled)throw new Error('Export canceled.');
           await api(`render/${job}/audio`,chunk);
         }
-      }else mix=await (assembling?makeSequenceMix(snapshot.clips,first,end,lead/rate):makeMix(snapshot,first,end,lead/rate));
-      const count=deliveryFrames(end-first,rate)+lead;
+      }else mix=await (assembling?makeSequenceMix(snapshot.clips,first,end,lead/rate):makeMix(snapshot,first,end,lead/rate,compact?ranges:null));
+      const count=deliveryFrames(duration,rate)+lead;
       let frames=[], bytes=0;
       async function sendFrames(processed) {
         await api(`render/${job}/frames`,new Blob(frames,{type:'application/octet-stream'}));
         frames=[];bytes=0;
         status(`Rendering locally · ${Math.floor(processed/count*100)}%`);
       }
+      let segment=0,elapsed=0;
       for(let i=0;i<count;i++) {
         if(canceled)throw new Error('Export canceled.');
-        const position=first+(i-lead)*fps/rate, selected=assembling&&i>=lead?sourceAt(cut,position):null;
+        const offset=(i-lead)*fps/rate;
+        while(segment<ranges.length-1&&offset>=elapsed+ranges[segment][1]-ranges[segment][0]){
+          elapsed+=ranges[segment][1]-ranges[segment][0];segment++;
+        }
+        const position=ranges[segment][0]+offset-elapsed;
+        const selected=assembling&&i>=lead?sourceAt(cut,position):null;
         if(i<lead)paintSlate(renderCanvas,queued.slate,rate,first,end);
         else if(queued?.kind==='dailies')dailiesFrame(renderCanvas,snapshot,position/fps);
         else if(queued?.kind==='iso')stage(renderCanvas,{...snapshot,timelineEdited:false,shots:[dailyShot(snapshot,position/fps,queued.angle)]},position/fps);
@@ -3284,13 +3293,13 @@ async function startStudio() {
     const clip=currentNle();
     if(!clip)return '';
     const name=clip.kind==='picture'?clip.item.name:clip.kind==='voice'?clip.item.text:'Scene score';
-    const delivery=timelineBounds(project);
+    const delivery=timelineRanges(project).reduce((total,[a,b])=>total+b-a,0);
     return heading('Timeline Clip Inspector',
       '<p>'+escapeHTML(name)+' · '+clip.length+' frames</p>'+
       '<div class="group">'+field('Clip start (frame)','timeline-start',clip.start,0,timelineLimit-clip.length,1)+
       field('Clip end (exclusive)','timeline-end',clip.start+clip.length,clip.start+1,timelineLimit,1)+'</div>'+
       '<p>'+(clip.kind!=='picture'?'Source in · '+clip.inFrame+' frames · ':'')+
-      'Delivery · '+format((delivery.end-delivery.start)/fps)+'</p>'+
+      'Delivery · '+format(delivery/fps)+'</p>'+
       '<div class="actions">'+button('Remove Clip','data-action="timeline-delete"')+
       button('Duplicate Clip','data-action="timeline-duplicate"')+
       button('Split at Playhead','data-action="timeline-split"')+

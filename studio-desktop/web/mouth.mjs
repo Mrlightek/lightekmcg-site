@@ -75,6 +75,13 @@ function portraitLandmarks(image, actor) {
     const center=[(upper[0]+lower[0])*.5,(upper[1]+lower[1])*.5];
     return [left,center,right].map(([x,y])=>[x*image.width,y*image.height]);
   }
+  if(actor.portraitTrace){
+    const seam=actor.portraitTrace.mouth,[x,y]=actor.mouth;
+    const [sx,sy]=seam[Math.floor(seam.length/2)];
+    const span=Math.max(.005,seam[seam.length-1][0]-seam[0][0]);
+    const scale=(actor.mouthWidth??.17)/span;
+    return seam.map(([u,v])=>[(x+(u-sx)*scale)*image.width,(y+v-sy)*image.height]);
+  }
   if(portraits[actor.art])return portraits[actor.art];
   const [x,y]=actor.mouth.map((v,i)=>v*[image.width,image.height][i]);
   const half=image.width*(actor.mouthWidth ?? .17)/2;

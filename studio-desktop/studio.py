@@ -20,6 +20,7 @@ from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile
 
 import local_setup
 import nevaeh_director
+from portrait_trace import fit_portrait
 from dialogue import utterance, performance_render
 
 ROOT = Path(__file__).resolve().parent
@@ -159,6 +160,8 @@ class StudioHandler(SimpleHTTPRequestHandler):
                 else:
                     local_setup.install(request["tool"], custom_worker_file().is_file())
                 self.send_json({"started": True}, 202)
+            elif path == ["", "api", "portrait", "trace"]:
+                self.send_json({"trace": fit_portrait(json.loads(self.body(205_000)))})
             elif path == ["", "api", "asset", "usdz"]:
                 self.import_usdz()
             elif path[:3] == ["", "api", "utterance"] and len(path) == 4:

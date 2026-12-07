@@ -390,6 +390,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
             let result: [String: Any]
             switch body["operation"] as? String {
             case "cutout": result = PortraitFit.cutout(from: data)
+            case "autotrace": result = PortraitFit.landmarks(from: data, forTrace: true)
             case "trace": result = PortraitFit.trace(from: data, outline: body["outline"] as? [[Double]] ?? [])
             default: result = PortraitFit.landmarks(from: data)
             }

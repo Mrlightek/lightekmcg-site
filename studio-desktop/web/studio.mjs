@@ -19,7 +19,7 @@ import {artworkRoles,cutoutPivot,defaultDepth} from './artwork.mjs';
 import {generateSet,setRecipes} from './procedural-set.mjs';
 import {createPortraitPrep,hasCutout,loadPortrait} from './portrait-prep.mjs';
 import {applyPerformance} from './performance.mjs';
-import {characterFile,createCharacter,fitPortrait,openCharacterFile,portraitFile} from './characters.mjs';
+import {autotracePortrait,characterFile,createCharacter,fitPortrait,openCharacterFile,portraitFile} from './characters.mjs';
 import {buildDraft,moveDraftActor,requestPlan,sceneContext} from './nevaeh.mjs';
 import {blankSequence,clipPositions,documentBytes,editLimits,readSequence,sceneFrames,sequenceAudioPositions,sequenceFrames,sourceAt} from './sequence.mjs';
 import {neutralLight,standardPractical} from './cinematography.mjs';
@@ -1047,6 +1047,17 @@ async function startStudio() {
     finally{preparingPortrait=false;renderFrame();}
   }
 
+  async function importPortrait(art,source,revision) {
+    status('Tracing the face…');
+    const traced=await autotracePortrait(art,api);
+    if(exporting||source!==project||revision!==projectRevision)return null;
+    if(traced)return traced;
+    if(hasCutout(await loadPortrait(art)))return {art};
+    const manual=await preparePortrait(art);
+    if(!manual&&source===project&&revision===projectRevision)status('Portrait import canceled');
+    return manual;
+  }
+
   function openCastMark(actors) {
     if(!actors.length)return .5;
     const x=actors.map(actor=>actor.x).sort((a,b)=>a-b);
@@ -1057,7 +1068,7 @@ async function startStudio() {
   }
 
   async function replaceCharacterPortrait(actor,next,source,revision) {
-    const actors=source.actors.map(item=>item===actor?{...actor,...next}:item);
+    const actors=source.actors.map(item=>item===actor?{...actor,...next,portraitTrace:next.portraitTrace,lipMarks:undefined}:item);
     readProject({...source,actors});
     await loadWorkspaceArt({...source,actors});
     if(exporting||project!==source||projectRevision!==revision){
@@ -1065,8 +1076,10 @@ async function startStudio() {
       return;
     }
     Object.assign(actor,next);
+    if(!next.portraitTrace)delete actor.portraitTrace;
     delete actor.lipMarks;
     rig=true;mark();redraw();
+    status(next.portraitTrace?'Portrait replaced with a traced facial rig':'Portrait updated');
   }
 
   async function installCharacter(next,workspace='Rig') {
@@ -1079,7 +1092,7 @@ async function startStudio() {
     if(exporting||project!==current||revision!==projectRevision){await loadWorkspaceArt();return;}
     current.actors.push(next);
     actorId=next.id;tab=workspace;rig=true;
-    stop();mark();redraw();$('panel').scrollTop=0;status(next.name+' added to the cast');
+    stop();mark();redraw();$('panel').scrollTop=0;status(next.name+(next.portraitTrace?' added with a traced facial rig':' added to the cast'));
   }
 
   async function characterAction(key) {
@@ -2007,7 +2020,7 @@ async function startStudio() {
       const f=input.files[0]; if(!f)return;
       const source=project, revision=projectRevision, art=await portraitFile(f);
       if(exporting||source!==project||revision!==projectRevision)return;
-      const next=hasCutout(await loadPortrait(art))?{art}:await preparePortrait(art,a);
+      const next=await importPortrait(art,source,revision);
       if(next&&source===project&&revision===projectRevision)await replaceCharacterPortrait(a,next,source,revision);
       return;
     } else if(key==='audio') {
@@ -2803,7 +2816,9 @@ async function startStudio() {
     try{
       const current=project, revision=projectRevision, art=await portraitFile(file);
       if(exporting||project!==current||revision!==projectRevision)return;
-      const prepared=hasCutout(await loadPortrait(art))?{art}:await preparePortrait(art);
+      const prepared=layered
+        ?(hasCutout(await loadPortrait(art))?{art}:await preparePortrait(art))
+        :await importPortrait(art,current,revision);
       if(!prepared||exporting||project!==current||revision!==projectRevision)return;
       const base=file.name.replace(/\.[^.]+$/,'').trim().slice(0,100);
       const name=!base||/^unnamed$/i.test(base)?'New character':base;

@@ -1,6 +1,7 @@
 import {graphDocument,validatePinned} from './dialogue-graph.mjs';
 import {validateProduction} from './production-format.mjs';
 import {validateCamera3D,validateStage3D} from './stage3d-project.mjs';
+import {validPortraitTrace} from './portrait-mesh.mjs';
 import {validArtwork,validLipMarks} from './artwork.mjs';
 import {validFocus,validLighting} from './cinematography.mjs';
 import {validateSet} from './measured-set.mjs';
@@ -177,6 +178,7 @@ export function validateActor(a) {
   if (!a || !text(a.id) || !text(a.name) || !image(a.art) || !point(a.mouth)
       || (a.layers!==undefined&&!validArtwork(a.layers,image))
       || (a.layerMode!==undefined&&!['flat','depth'].includes(a.layerMode))
+      || (a.portraitTrace!==undefined&&!validPortraitTrace(a.portraitTrace))
       || (a.lipMarks!==undefined&&!validLipMarks(a.lipMarks))
       || (a.mouthWidth!==undefined&&!number(a.mouthWidth,.03,.35))
       || (a.voice!==undefined&&!['warm','deep'].includes(a.voice))

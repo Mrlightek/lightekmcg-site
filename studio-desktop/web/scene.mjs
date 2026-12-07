@@ -8,6 +8,7 @@ import {drawMeasuredStage} from './measured-stage.mjs';
 import {lastAt, solveArm, chairPlacement, floorHorizon, floorYAtDepth, setPropParallax, setAnchors, groundSurfaces, fps, actorPose, cameraGates} from './project.mjs';
 import {speakingPortrait,speechPose} from './mouth.mjs';
 import {animateUpperFace,upperFacePose} from './upper-face.mjs';
+import {drawPortraitRelief} from './portrait-mesh.mjs';
 import {applyMouthReaction,dialogueReaction} from './reaction.mjs';
 
 const images = new Map();
@@ -167,9 +168,10 @@ function drawChair(c,p) {
 
 function actorFrame(a) {
   const img = images.get(a.art);
-  const h = 465 * a.rig.height / 1.72 / a.depth;
+  const height = 465 * a.rig.height / 1.72 / a.depth;
+  const h = a.portraitTrace ? height * .59 : height;
   const w = h * (img ? img.width / img.height : .67);
-  return [a.x*1280-w*.5, 718-h, w, h];
+  return [a.x*1280-w*.5, 718-height, w, h];
 }
 
 // Give adjacent triangle clips a small overlap so independently antialiased
@@ -258,14 +260,16 @@ function drawActor(c,a,p,time,showRig,light,softness,view) {
   const rock=Math.sin(time*2+a.x*5)*2, bend=(poseTransform.headAngle+reaction.tilt)*Math.PI/180;
   const lineY=h*.48;
   const pose=applyMouthReaction(speechPose(p,a,time),reaction);
-  const portrait=animateUpperFace(speakingPortrait(img,a,pose),a,upperFacePose(p,a,time,reaction));
+  const face=upperFacePose(p,a,time,reaction);
+  const portrait=animateUpperFace(speakingPortrait(img,a,pose),a,face);
   const isolated=light||softness>0?effectLayer('portrait',1312,752):null;
   const target=isolated ?? c;
   target.save();
   if(isolated)target.translate(16,16);
   cameraTransform(target,view);
   target.translate(x,y+rock);
-  warpPortrait(target,portrait,w,h,bend);
+  if(a.portraitTrace)drawPortraitRelief(target,portrait,w,h,a.portraitTrace,bend,pose,face);
+  else warpPortrait(target,portrait,w,h,bend);
   portraitLight(target,light,w,h);
   target.restore();
   if(isolated)c.drawImage(softLayer(isolated.canvas,softness*12),-16,-16);
@@ -273,6 +277,17 @@ function drawActor(c,a,p,time,showRig,light,softness,view) {
   c.save();
   cameraTransform(c,view);
   c.translate(x,y+rock);
+  if(a.portraitTrace){
+    const drawPath=(points,color)=>path(c,color,points.map(([u,v])=>[u*w,v*h]),1.2);
+    drawPath([...a.portraitTrace.outline,a.portraitTrace.outline[0]],'#ffd17c');
+    for(const lid of a.portraitTrace.lids)drawPath([...lid,lid[0]],'#69d9df');
+    for(const [u,v] of a.portraitTrace.eyes)ellipse(c,'#69d9df',u*w,v*h,2.5,2.5);
+    const seam=a.portraitTrace.mouth, [cx,cy]=seam[Math.floor(seam.length/2)];
+    const span=Math.max(.005,seam[seam.length-1][0]-seam[0][0]);
+    drawPath(a.lipMarks?[a.lipMarks[0],a.lipMarks[2],a.lipMarks[1]]:seam.map(([u,v])=>
+      [a.mouth[0]+(u-cx)*(a.mouthWidth??.17)/span,a.mouth[1]+v-cy]),'#69d9df');
+    c.restore();return;
+  }
   if(a.lipMarks){
     for(const [mx,my] of a.lipMarks)ellipse(c,'#69d9df',mx*w,my*h,3,3);
   }else if(a.art.startsWith('data:')){

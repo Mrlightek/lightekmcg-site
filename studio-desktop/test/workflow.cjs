@@ -602,8 +602,26 @@ const {chromium} = require('playwright');
     assert.equal(staged.lines[1].delivery,'quiet');
     assert.deepEqual(staged.lines[1].direction,{listener:'nevaeh',hold:.75,look:'notice'});
     await native('rig');
-    await page.locator('#character-portrait-file').setInputFiles(path.join(__dirname,'../web/assets/nia.webp'));
-    await page.waitForFunction(()=>document.querySelectorAll('#cast [data-actor]').length===3);
+    const portraitInput=page.locator('#character-portrait-file');
+    const sourcePortraits=await page.evaluate(async()=>{
+      const image=new Image();image.src='assets/nia.webp';await image.decode();
+      const canvas=document.createElement('canvas');canvas.width=image.width;canvas.height=image.height;
+      const context=canvas.getContext('2d');
+      context.drawImage(image,0,0);
+      const png=canvas.toDataURL('image/png').split(',')[1];
+      context.globalCompositeOperation='destination-over';context.fillStyle='#e1d8cb';
+      context.fillRect(0,0,canvas.width,canvas.height);
+      const jpg=canvas.toDataURL('image/jpeg',.92).split(',')[1];
+      return {png,jpg};
+    });
+    await portraitInput.setInputFiles({name:'portrait.png',mimeType:'image/png',buffer:Buffer.from(sourcePortraits.png,'base64')});
+    await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('added with a traced facial rig'));
+    assert.equal(await page.locator('#cast [data-actor]').count(),3);
+    assert.equal(await page.getByRole('dialog',{name:'Prepare portrait'}).count(),0);
+    await page.getByLabel('Replace portrait artwork').setInputFiles({
+      name:'portrait.jpg',mimeType:'image/jpeg',buffer:Buffer.from(sourcePortraits.jpg,'base64')
+    });
+    await page.waitForFunction(()=>document.querySelector('#status').textContent==='Portrait replaced with a traced facial rig');
     await edit('Character name','Miss Denise');
     await edit('Mouth width (%)','14');
     await page.getByLabel('Stock voice').selectOption('deep');
@@ -621,6 +639,43 @@ const {chromium} = require('playwright');
     const character=JSON.parse(await fs.readFile(characterPath,'utf8'));
     assert.equal(character.character.name,'Miss Denise');
     assert.match(character.character.art,/^data:image\/png;base64,/);
+    const trace=character.character.portraitTrace;
+    assert.equal(trace.outline.length,32);
+    assert.equal(trace.eyes.length,2);
+    assert.ok(trace.eyes[0][0]<trace.eyes[1][0]);
+    assert.ok(trace.eyes.every(eye=>eye[1]<trace.mouth[4][1]));
+    const relief=await page.evaluate(async actor=>{
+      const trace=actor.portraitTrace;
+      const {projectPortrait,tracedMouth}=await import('/portrait-mesh.mjs');
+      const rest=projectPortrait(trace,0,[0],{gaze:0,blink:0,brow:0});
+      const pose=projectPortrait(trace,0,[1],{gaze:0,blink:1,brow:0});
+      const jaw=rest.mesh.vertices.findIndex(v=>v.jaw>.15);
+      const lid=rest.mesh.vertices.findIndex(v=>Math.max(...v.lid)>.25&&v.jaw===0);
+      const {blankProject}=await import('/project.mjs');
+      const {stage,loadArt}=await import('/scene.mjs');
+      const project=blankProject();
+      project.actors=[{...actor,...tracedMouth(trace)}];
+      const canvas=document.createElement('canvas');
+      canvas.width=640;canvas.height=360;
+      const context=canvas.getContext('2d');
+      await loadArt(project);
+      stage(canvas,project,.28);
+      const idle=context.getImageData(0,0,640,360).data;
+      project.lines=[{actor:actor.id,start:0,text:'Hello',active:'cue',
+        takes:[{id:'cue',alignment:'rhubarb',duration:1,cues:[{start:0,end:1,value:'D'}]}]}];
+      stage(canvas,project,.28);
+      const speaking=context.getImageData(0,0,640,360).data;
+      let changedPixels=0;
+      for(let i=0;i<idle.length;i+=4){
+        if(Math.abs(idle[i]-speaking[i])+Math.abs(idle[i+1]-speaking[i+1])+Math.abs(idle[i+2]-speaking[i+2])>40)changedPixels++;
+      }
+      return {triangles:rest.mesh.triangles.length, uv:rest.mesh.vertices[0].uv,
+        depth:rest.mesh.vertices[0].position[2],jaw:pose.points[jaw][1]-rest.points[jaw][1],
+        lid:pose.points[lid][1]-rest.points[lid][1],changedPixels};
+    },character.character);
+    assert.ok(relief.triangles>150&&relief.depth>0);
+    assert.deepEqual(relief.uv,trace.center);
+    assert.ok(relief.jaw>0&&Math.abs(relief.lid)>.0001&&relief.changedPixels>80);
     await page.locator('#character-file').setInputFiles(characterPath);
     await page.waitForFunction(()=>document.querySelectorAll('#cast [data-actor]').length===4);
     assert.equal(await page.getByLabel('Character name').inputValue(),'Miss Denise');

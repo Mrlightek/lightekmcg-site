@@ -6,7 +6,7 @@ import ImageIO
 import Vision
 
 enum PortraitFit {
-    static func landmarks(from data: Data) -> [String: Any] {
+    static func landmarks(from data: Data, forTrace: Bool = false) -> [String: Any] {
         let request = VNDetectFaceLandmarksRequest()
         do {
             try VNImageRequestHandler(data: data, orientation: .up, options: [:]).perform([request])
@@ -30,7 +30,38 @@ enum PortraitFit {
         }
         let x = bounds.minX + (minX + maxX) * 0.5 * bounds.width
         let y = 1 - (bounds.minY + (minY + maxY) * 0.5 * bounds.height)
-        return ["mouth": [Double(x), Double(y)], "width": Double(width)]
+        if !forTrace { return ["mouth": [Double(x), Double(y)], "width": Double(width)] }
+        guard let leftEye = face.landmarks?.leftEye, let rightEye = face.landmarks?.rightEye else {
+            return ["error": "Vision could not locate both eyes."]
+        }
+        func sourcePoint(_ x: CGFloat, _ y: CGFloat) -> [Double] {
+            [Double(bounds.minX + x * bounds.width), Double(1 - bounds.minY - y * bounds.height)]
+        }
+        func eyeCenter(_ eye: VNFaceLandmarkRegion2D) -> [Double] {
+            let samples = eye.normalizedPoints
+            let count = CGFloat(max(1, samples.count))
+            return sourcePoint(samples.map { $0.x }.reduce(0, +) / count,
+                               samples.map { $0.y }.reduce(0, +) / count)
+        }
+        let inner = face.landmarks?.innerLips?.normalizedPoints ?? []
+        let seam = (0...12).map { index -> [Double] in
+            let at = minX + (maxX - minX) * CGFloat(index) / 12
+            func crossings(_ contour: [CGPoint]) -> [CGFloat] {
+                contour.indices.compactMap { i in
+                    let a = contour[i], b = contour[(i + 1) % contour.count]
+                    guard a.x != b.x, min(a.x, b.x) <= at, at <= max(a.x, b.x) else { return nil }
+                    return a.y + (b.y - a.y) * (at - a.x) / (b.x - a.x)
+                }
+            }
+            let middle = crossings(inner)
+            let available = middle.isEmpty ? crossings(points) : middle
+            let low = available.min() ?? (minY + maxY) / 2
+            let high = available.max() ?? low
+            return sourcePoint(at, (low + high) / 2)
+        }
+        let eyeRegions = [leftEye, rightEye].sorted { eyeCenter($0)[0] < eyeCenter($1)[0] }
+        return ["eyes": eyeRegions.map(eyeCenter), "mouth": seam,
+                "lids": eyeRegions.map { $0.normalizedPoints.map { sourcePoint($0.x, $0.y) } }]
     }
     static func trace(from data: Data, outline: [[Double]]) -> [String: Any] {
         guard (3...300).contains(outline.count),

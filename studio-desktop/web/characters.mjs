@@ -1,5 +1,6 @@
 import {clamp,defaultRig,validateActor} from './project.mjs';
 import {toData} from './sound.mjs';
+import {prepareTracedTexture} from './portrait-mesh.mjs';
 
 export function createCharacter(id,name,art) {
   return validateActor({id,name,art,mouth:[.5,.37],mouthWidth:.17,voice:'warm',x:.5,depth:1.05,rig:defaultRig()});
@@ -55,7 +56,7 @@ function requestPortrait(art,operation,options={}) {
       if(result?.error)reject(new Error(result.error));
       else resolve(result);
     };
-    const timeout=setTimeout(()=>complete({error:'Vision processing timed out.'}),25000);
+    const timeout=setTimeout(()=>complete({error:'Vision processing timed out.'}),operation==='autotrace'?3500:25000);
     pending.set(request,complete);
     try{api.postMessage({request,art,operation,...options});}
     catch(_){complete({error:'Could not start the native Vision tool.'});}
@@ -85,4 +86,32 @@ export async function tracePortrait(art,outline) {
     throw new Error('Core Graphics could not trace this portrait.');
   }
   return result.art;
+}
+
+export async function autotracePortrait(art,api) {
+  const source=new Image();
+  source.src=art;
+  await source.decode();
+  const sample=document.createElement('canvas');
+  const scale=192/Math.max(source.naturalWidth,source.naturalHeight);
+  sample.width=Math.round(source.naturalWidth*scale);
+  sample.height=Math.round(source.naturalHeight*scale);
+  if(Math.min(sample.width,sample.height)<24)return null;
+  const context=sample.getContext('2d',{willReadFrequently:true});
+  context.drawImage(source,0,0,sample.width,sample.height);
+  const {data}=context.getImageData(0,0,sample.width,sample.height);
+  // Only the small analysis raster goes to the local worker. UVs use the color source.
+  const chunks=[];
+  for(let i=0;i<data.length;i+=8192)chunks.push(String.fromCharCode(...data.subarray(i,i+8192)));
+  let landmarks;
+  if(window.webkit?.messageHandlers?.portraitFit){
+    try{landmarks=await requestPortrait(art,'autotrace');}catch(_){}
+  }
+  const body={width:sample.width,height:sample.height,pixels:btoa(chunks.join(''))};
+  const trace=async guide=>(await api('portrait/trace',JSON.stringify({...body,landmarks:guide}))).json();
+  // Older native hosts may have only the manual mouth fitter.
+  const native=Array.isArray(landmarks?.eyes)&&Array.isArray(landmarks?.mouth)?landmarks:undefined;
+  let result=await trace(native);
+  if(native&&!result.trace)result=await trace();
+  return result.trace?prepareTracedTexture(source,result.trace,sample.width,sample.height):null;
 }

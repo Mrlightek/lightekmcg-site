@@ -10,7 +10,12 @@ out="$(cd "$1" && pwd -P)"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 version=1.23.2
-git clone --depth=1 --branch "v$version" https://github.com/microsoft/onnxruntime.git "$work/source"
+# The Qualcomm and pykeio mirrors both expose this upstream release commit.
+source_commit=a83fc4d58cb48eb68890dd689f94f28288cf2278
+git init -q "$work/source"
+git -C "$work/source" fetch --depth=1 https://github.com/qualcomm/onnxruntime.git "$source_commit"
+git -C "$work/source" checkout -q --detach FETCH_HEAD
+test "$(git -C "$work/source" rev-parse HEAD)" = "$source_commit"
 git -C "$work/source" rev-parse HEAD > "$work/onnxruntime-source.txt"
 cd "$work/source"
 MACOSX_DEPLOYMENT_TARGET=11.0 python3 tools/ci_build/build.py \

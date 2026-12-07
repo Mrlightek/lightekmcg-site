@@ -171,7 +171,7 @@ function editorialTracks(sequence,cuts){
         media:source.mediaName,sourceFrames:sceneFrames(source.scene),inFrame:item.inFrame};
     })}));
   if(!original.some(layer=>layer.kind==='Video'))tracks.unshift({name:'Picture',kind:'Video',entries:cuts});
-  if(!original.some(layer=>layer.kind==='Audio'))tracks.push({name:'Scene mix',kind:'Audio',entries:cuts});
+  if(!sequence.editorial)tracks.push({name:'Scene mix',kind:'Audio',entries:cuts});
   return tracks;
 }
 
@@ -365,21 +365,45 @@ export function importEditorial(source,kind,sequence,id){
         source,start:event.record-origin,end:event.end-origin,inFrame:event.start};
     }).sort((a,b)=>a.start-b.start)
   }));
+  const next={...sequence,title:sequence.title.slice(0,91)+' · Edit'};
+  const applied=applyEditorialTracks(next,{tracks,sources},id);
+  if(kind==='edl')delete applied.editorial;
+  return applied;
+}
+
+export function editableTrackDocument(sequence) {
+  const previous=sequence.editorial??{tracks:[],sources:[]};
+  const tracks=previous.tracks.slice(),sources=previous.sources.slice();
+  const clips=editableCuts(sequence).map((cut,index)=>{
+    const scene=sequence.clips[index].scene;
+    let source=sources.findIndex(entry=>entry.scene===scene&&entry.mediaName===cut.media);
+    if(source<0){source=sources.length;sources.push({scene,mediaName:cut.media});}
+    return {name:cut.name,source,start:cut.record,end:cut.record+cut.duration,inFrame:cut.inFrame};
+  });
+  if(!tracks.some(track=>track.kind==='Video'))tracks.unshift({name:'Picture',kind:'Video',clips});
+  if(!sequence.editorial)tracks.push({name:'Scene mix',kind:'Audio',clips});
+  return {tracks,sources};
+}
+
+export function applyEditorialTracks(sequence,editorial,id){
+  readSequence({...sequence,editorial});
+  const {tracks,sources}=editorial,limits=editLimits(sequence);
   const picture=tracks.filter(track=>track.kind==='Video'),audio=tracks.filter(track=>track.kind==='Audio');
   const changes=[...new Set([0,...picture.flatMap(track=>track.clips.flatMap(clip=>[clip.start,clip.end]))])].sort((a,b)=>a-b);
-  const clips=changes.slice(0,-1).map((start,index)=>{
-    const end=changes[index+1];
+  const clips=[];
+  let previous;
+  for(let index=0;index+1<changes.length;index++){
+    const start=changes[index],end=changes[index+1];
     const covered=picture.map(track=>track.clips.find(clip=>clip.start<=start&&clip.end>=end)).filter(Boolean);
     const item=covered[covered.length-1];
-    if(!item)throw new Error('Cover picture gaps with a linked scene before importing.');
-    const inFrame=item.inFrame+start-item.start;
-    return {id:id(),name:item.name,...sources[item.source],inFrame,outFrame:inFrame+end-start};
-  });
+    if(!item)throw new Error('Cover picture gaps with a linked scene before applying the tracks.');
+    const inFrame=item.inFrame+start-item.start,outFrame=inFrame+end-start;
+    if(previous===item)clips[clips.length-1].outFrame=outFrame;
+    else clips.push({id:id(),name:item.name,...sources[item.source],inFrame,outFrame});
+    previous=item;
+  }
   if(!clips.length||clips.length>limits.clips)throw new Error('The resulting picture cut exceeds this edit’s scene limit.');
   if(audio.some(track=>track.clips.some(item=>item.end>sequenceFrames(clips))))
-    throw new Error('Extend picture to cover the imported audio.');
-  const next={...sequence,title:sequence.title.slice(0,91)+' · Edit',clips};
-  if(kind==='edl')delete next.editorial;
-  else next.editorial={tracks,sources};
-  return readSequence(next);
+    throw new Error('Extend picture to cover the audio.');
+  return readSequence({...sequence,clips,editorial});
 }

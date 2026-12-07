@@ -29,7 +29,7 @@ export function sourceAt(positions,frame) {
 }
 
 export function sequenceAudioPositions(cut) {
-  if(!cut.editorial?.tracks.some(track=>track.kind==='Audio'))return clipPositions(cut.clips);
+  if(!cut.editorial)return clipPositions(cut.clips);
   return cut.editorial.tracks.filter(track=>track.kind==='Audio').flatMap(track=>track.clips.map(item=>({
     start:item.start,end:item.end,clip:{scene:cut.editorial.sources[item.source].scene,
       inFrame:item.inFrame,outFrame:item.inFrame+item.end-item.start}

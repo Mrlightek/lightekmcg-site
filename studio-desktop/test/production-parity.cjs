@@ -213,6 +213,22 @@ function skinnedFixture(){
     await click('Queue render');
     const multiVideo=await save(()=>click('Run render queue'),'Editorial-Multitrack.mp4');
     assert.equal((await readFile(multiVideo)).subarray(4,8).toString(),'ftyp');
+    await page.locator('button[data-tab="Sequence"]').click();
+    await page.locator('[data-editorial-track="3"][data-editorial-clip="0"]').click();
+    await edit('Record start frame',12);
+    await page.waitForFunction(()=>document.getElementById('status').textContent==='Unsaved sequence changes');
+    assert.equal(await field('Record end frame').inputValue(),'18');
+    await click('Add audio track');
+    await page.waitForFunction(()=>document.querySelector('select[data-field="track-select"]').options.length===5);
+    await click('Insert selected scene at playhead');
+    await field('Track clip').waitFor();
+    const edited=await save(()=>native('save'),'Editorial-Track-Edits.ltkcut');
+    const applied=JSON.parse(await readFile(edited));
+    assert.equal(applied.editorial.tracks[3].clips[0].start,12);
+    assert.equal(applied.editorial.tracks[4].clips.length,1);
+    await page.locator('#project-file').setInputFiles(edited);
+    await page.waitForFunction(()=>document.getElementById('status').textContent==='Sequence opened');
+    assert.equal(await field('Editorial track').locator('option').count(),5);
 
     await native('plan-refresh');
     await page.locator('#plan-script').fill('Title: Proof\n\nINT. STAGE - DAY\n\nStart on the empty room.\n\n'+

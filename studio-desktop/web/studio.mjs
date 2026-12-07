@@ -7,7 +7,7 @@ import {graphDocument,pinTake,recoverTake,takeSchema} from './dialogue-graph.mjs
 import {openEXR} from './exr.mjs';
 import {renderStage3D} from './stage3d-render.mjs';
 import {blankBible,readBible,readPack} from './production-format.mjs';
-import {assembleEpisode,biblePack,buildPackReels,editorialFile,importEditorial,productionCatalog,readSeries,resolveBible} from './production.mjs';
+import {applyEditorialTracks,assembleEpisode,biblePack,buildPackReels,editableCuts,editableTrackDocument,editorialFile,importEditorial,productionCatalog,readSeries,resolveBible} from './production.mjs';
 import {deliveryFrames,deliveryRates,rateNumber,renderJob,renderRange} from './render-queue.mjs';
 import {parseGLB,loadStageTextures,textureURL} from './stage3d-assets.mjs';
 import {dailyAngles,groupBlocking,lensKits} from './stage3d-cinema.mjs';
@@ -37,6 +37,7 @@ async function startStudio() {
   let project=blankProject(), frame=0, tab='Set', actorId, lineId, shotId='master';
   let proceduralRecipe='interior',proceduralSeed=1;
   let playing=false, exporting=false, canceled=false, rig=false, dirty=false;
+  let trackIndex=0, trackClip=0;
   let sequence=blankSequence(), positions=[], sequenceFrame=0, clipId, sequenceDirty=false, sequenceLoading=false;
   let directorDraft=null, directorFrame=0, directorBusy=false, projectRevision=0;
   let directorRequest='',directorMode='studio',directorSource='',directorScene=0;
@@ -699,17 +700,110 @@ async function startStudio() {
       button('Open scene copy','data-action="sequence-edit"')+button('Remove clip','data-action="sequence-remove"')+'</div>':'';
     return heading('Sequence',textField('Sequence name','sequence-title',sequence.title,100)+actions)+
       (clip?heading('Selected clip',order):'')+
-      (sequence.editorial?heading('Imported tracks','<ul>'+sequence.editorial.tracks.map(track=>
-        '<li>'+escapeHTML(track.name)+' · '+track.kind+' · '+track.clips.length+'</li>').join('')+'</ul>'):'');
+      heading('Editorial tracks',tracksPanel());
   }
 
-  function sequenceChanged(next,selected) {
-    if(next.editorial&&sequence.clips!==next.clips){
+  function tracksPanel(){
+    if(!sequence.clips.length)return '';
+    const editorial=sequence.editorial;
+    if(!editorial?.tracks.some(track=>track.kind==='Video'))
+      return button('Edit independent tracks','data-action="track-enable"');
+    const track=editorial.tracks[trackIndex]??editorial.tracks[0], item=track.clips[trackClip];
+    const frameLimit=editLimits(sequence).frames;
+    return select('Editorial track','track-select',editorial.tracks.map(({name,kind},i)=>[i,name+' · '+kind]),editorial.tracks.indexOf(track))+
+      textField('Track name','track-name',track.name,100)+
+      '<div class="actions">'+button('Add picture track','data-action="track-add-Video"')+
+      button('Add audio track','data-action="track-add-Audio"')+
+      button('Remove editorial track','data-action="track-remove"')+'</div>'+
+      (item?select('Track clip','track-clip',track.clips.map((clip,i)=>[i,clip.name]),trackClip)+
+        select('Linked scene','track-source',editorial.sources.map((source,i)=>[i,source.mediaName]),item.source)+
+        '<div class="group">'+field('Record start frame','track-start',item.start,0,frameLimit-1,1)+
+        field('Record end frame','track-end',item.end,item.start+1,frameLimit,1)+
+        field('Source start frame','track-in',item.inFrame,0,sceneFrames(editorial.sources[item.source].scene)-1,1)+'</div>':'')+
+      '<div class="actions">'+button('Insert selected scene at playhead','data-action="track-insert"')+
+      (item?button('Remove track clip','data-action="track-delete"'):'')+'</div>';
+  }
+
+  async function changeTracks(editorial,selectedTrack,selectedItem){
+    const previous=sequence;
+    try{
+      const next=applyEditorialTracks(previous,editorial,id);
+      await loadWorkspaceArt(project,next);
+      if(previous!==sequence||exporting)return;
+      trackIndex=selectedTrack;trackClip=selectedItem;
+      sequenceChanged(next,null,true);
+    }catch(error){drawPanel();throw error;}
+  }
+
+  function trackField(key,input,n){
+    const editorial=editableTrackDocument(sequence);
+    if(key==='track-select'){trackIndex=n;trackClip=0;timeline();drawPanel();return;}
+    if(key==='track-clip'){
+      trackClip=n;
+      seek(editorial.tracks[trackIndex].clips[n].start);
+      timeline();drawPanel();return;
+    }
+    const track=editorial.tracks[trackIndex];
+    const updated={...track,clips:track.clips.slice()};
+    editorial.tracks[trackIndex]=updated;
+    if(key==='track-name'){
+      const name=input.value.trim();
+      if(!name){drawPanel();throw new Error('Enter a track name.');}
+      updated.name=name;
+      return changeTracks(editorial,trackIndex,trackClip);
+    }
+    const original=updated.clips[trackClip],item={...original};
+    if(key==='track-source')item.source=n;
+    if(key==='track-in')item.inFrame=Math.round(n);
+    if(key==='track-end')item.end=Math.round(n);
+    if(key==='track-start'){
+      item.start=Math.round(n);
+      item.end=item.start+original.end-original.start;
+    }
+    updated.clips[trackClip]=item;
+    updated.clips.sort((a,b)=>a.start-b.start);
+    return changeTracks(editorial,trackIndex,updated.clips.indexOf(item));
+  }
+
+  function trackAction(key){
+    const edit=editableTrackDocument(sequence);
+    if(key==='track-enable')return changeTracks(edit,0,0);
+    if(key.startsWith('track-add-')){
+      const kind=key.slice(10),i=edit.tracks.length;
+      edit.tracks.push({kind,name:(kind==='Video'?'Picture':'Audio')+' '+(i+1),clips:[]});
+      return changeTracks(edit,i,0);
+    }
+    if(key==='track-remove'){
+      const next=edit.tracks.filter((_,i)=>i!==trackIndex);
+      if(!next.some(track=>track.kind==='Video'))throw new Error('Keep a picture track for this sequence.');
+      return changeTracks({...edit,tracks:next},Math.min(trackIndex,next.length-1),0);
+    }
+    const track={...edit.tracks[trackIndex]};
+    track.clips=track.clips.slice();
+    edit.tracks[trackIndex]=track;
+    if(key==='track-delete'){
+      track.clips.splice(trackClip,1);
+      return changeTracks(edit,trackIndex,Math.max(0,Math.min(trackClip,track.clips.length-1)));
+    }
+    const clip=selectedClip(),start=sequenceFrame;
+    const media=editableCuts(sequence)[sequence.clips.indexOf(clip)].media;
+    let source=edit.sources.findIndex(candidate=>candidate.scene===clip.scene&&candidate.mediaName===media);
+    if(source<0){source=edit.sources.length;edit.sources.push({scene:clip.scene,mediaName:media});}
+    const next=track.clips.find(item=>item.start>start);
+    const end=Math.min(start+clip.outFrame-clip.inFrame,next?.start??Infinity,frameCount());
+    if(end<=start)throw new Error('Place the playhead before the end of the sequence.');
+    const item={name:clip.name,source,start,end,inFrame:clip.inFrame};
+    track.clips.push(item);track.clips.sort((a,b)=>a.start-b.start);
+    return changeTracks(edit,trackIndex,track.clips.indexOf(item));
+  }
+
+  function sequenceChanged(next,selected,preserveTracks=false) {
+    if(!preserveTracks&&next.editorial&&sequence.clips!==next.clips){
       next={...next,editorial:{...next.editorial,tracks:next.editorial.tracks.filter(track=>track.kind==='Audio')}};
     }
     sequence=next;positions=clipPositions(next.clips);clipId=selected;
     const entry=positions.find(({clip})=>clip.id===selected);
-    sequenceFrame=entry?.start??0;
+    sequenceFrame=entry?.start??(preserveTracks?Math.min(sequenceFrame,Math.max(0,sequenceFrames(next.clips)-1)):0);
     sequenceDirty=true;
     stop();redraw();status('Unsaved sequence changes');
   }
@@ -1718,7 +1812,10 @@ async function startStudio() {
     if(sequencing()){
       const video=positions.map(({clip:entry,start,end})=>clip(entry.name,start/fps,(end-start)/fps,'sequence',
         `data-sequence-clip="${escapeHTML(entry.id)}"`,entry.id===selectedClip()?.id)).join('');
-      $('lanes').innerHTML=row('',d?ruler:'','ruler')+row('Scenes',video)+playhead;
+      const editorial=(sequence.editorial?.tracks??[]).map((track,i)=>row(escapeHTML(track.name),track.clips.map((item,j)=>
+        clip(item.name,item.start/fps,(item.end-item.start)/fps,track.kind==='Audio'?'voice':'sequence',
+          `data-editorial-track="${i}" data-editorial-clip="${j}"`,i===trackIndex&&j===trackClip)).join(''))).join('');
+      $('lanes').innerHTML=row('',d?ruler:'','ruler')+row('Scenes',video)+editorial+playhead;
       return;
     }
     $('lanes').innerHTML=row('',ruler,'ruler')+
@@ -1763,6 +1860,7 @@ async function startStudio() {
     if(numeric&&!Number.isFinite(parsed)){drawPanel();throw new Error('Enter a valid number.');}
     const n=numeric?clamp(parsed,Number(input.dataset.min),Number(input.dataset.max)):Number(v);
     if(/^(set|prop|door|wall|divider)-/.test(key)){changeMeasuredSet(key,input);return;}
+    if(key.startsWith('track-'))return trackField(key,input,n);
     if(key.startsWith('sequence-')){sequenceField(key,input,n);return;}
     if(key.startsWith('director-')){directorField(key,input,n);return;}
     if(key.startsWith('3d-')){stage3DField(key,input,n);return;}
@@ -1971,6 +2069,7 @@ async function startStudio() {
     if(key.startsWith('utterance-'))return dialogueAction(key);
     if(key.startsWith('rigedit-'))return rigAction(key);
     if(key.startsWith('set-'))return setAction(key);
+    if(key.startsWith('track-'))return trackAction(key);
     if(key.startsWith('sequence-'))return sequenceAction(key);
     if(key.startsWith('director-'))return directorAction(key);
     if(key.startsWith('character-'))return characterAction(key);
@@ -2224,7 +2323,7 @@ async function startStudio() {
     sequenceLoading=true;
     try{
       stop();await loadWorkspaceArt(project,next);
-      sequence=next;positions=clipPositions(next.clips);clipId=null;sequenceFrame=0;
+      sequence=next;positions=clipPositions(next.clips);clipId=null;sequenceFrame=0;trackIndex=0;trackClip=0;
       sequenceDirty=false;tab='Sequence';redraw();status('Sequence opened');
     }finally{sequenceLoading=false;}
   }
@@ -2366,6 +2465,11 @@ async function startStudio() {
     else if(shot){shotId=shot;jump(selectedShot().start);tab='Camera';redraw();}
     else if(line){lineId=line;jump(selectedLine().start);tab='Voice';redraw();}
     else if(button.dataset.titleClip){titleId=button.dataset.titleClip;jump(selectedTitle().start);tab='Finish';redraw();}
+    else if(button.dataset.editorialTrack!==undefined){
+      trackIndex=Number(button.dataset.editorialTrack);trackClip=Number(button.dataset.editorialClip);
+      seek(sequence.editorial.tracks[trackIndex].clips[trackClip].start);
+      timeline();drawPanel();
+    }
     else if(button.dataset.sequenceClip){
       clipId=button.dataset.sequenceClip;
       jump(positions.find(entry=>entry.clip.id===clipId).start/fps);

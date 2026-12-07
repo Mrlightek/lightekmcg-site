@@ -65,8 +65,8 @@ fragment float4 stageSurface(Raster in [[stage_in]], constant Stage &stage [[buf
         rough*=pixel.g;metalness*=pixel.b;
     }
     if((maps&4u)!=0){
-        float3 dp=ddx(in.world), dq=ddy(in.world);
-        float2 du=ddx(in.uv), dv=ddy(in.uv);
+        float3 dp=dfdx(in.world), dq=dfdy(in.world);
+        float2 du=dfdx(in.uv), dv=dfdy(in.uv);
         float3 t=dp*dv.y-dq*du.y, b=dq*du.x-dp*dv.x;
         float denom=max(dot(t,t),dot(b,b));
         if(denom>1e-12){

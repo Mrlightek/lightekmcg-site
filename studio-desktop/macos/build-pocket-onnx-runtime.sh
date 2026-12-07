@@ -28,7 +28,7 @@ ORT_API_STATUS_IMPL(OrtSessionOptionsAppendExecutionProvider_CoreML, OrtSessionO
   return OrtApis::CreateStatus(ORT_NOT_IMPLEMENTED, "The Lightek Studio Pocket TTS runtime uses the CPU provider.");
 }
 CPP
-printf '%s\n' OrtSessionOptionsAppendExecutionProvider_CoreML >> onnxruntime/core/providers/cpu/symbols.txt
+printf '\n%s\n' OrtSessionOptionsAppendExecutionProvider_CoreML >> onnxruntime/core/providers/cpu/symbols.txt
 MACOSX_DEPLOYMENT_TARGET=11.0 python3 tools/ci_build/build.py \
   --build_dir "$work/build" --config Release --cmake_generator Ninja --parallel 4 \
   --build_shared_lib --skip_tests --skip_submodule_sync --compile_no_warning_as_error \

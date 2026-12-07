@@ -64,6 +64,13 @@ Numeric inspector fields pair sliders with exact-value entry. Drag the slider fo
 - Try a directing note like “Have Havic say ‘I signed off on it’ quietly. Hold on Nevaeh for half a second before she answers. Let her look at the notice, then back at him.” Use double quotation marks around the dialogue when entering it. Edit delivery, hold, and gaze in the draft. Applying the performance opens the directed line in **Voice**. You can generate and align a new take there, and existing takes remain selectable. Quiet delivery reduces the line's mix level. Preset portraits have animated gaze, and imported portraits use a head tilt for the notice cue.
 - Character creation in this build is a 2.5D portrait-and-rig workflow. Metal remains available for native preview compositing. Vision fitting and playback on Intel Big Sur require an on-device check.
 
+### Artwork Canvas and layered characters
+
+- **Cast → Build Illustrated Character** opens the illustrated base picker. Choose a sample base, add it to the cast, then replace or layer your own art.
+- **Cast → Build 2D / 2.5D Character** imports a base image. In **Artwork**, assign transparent PNG or WebP parts to the head, torso, hips, or limb slots. Their order follows the Blender cutout workflow. Position each layer, adjust opacity, and use **2.5D · parallax** to give layers different screen-space depth as the camera reframes. For predictable registration, export all parts on the same canvas as the base.
+- **Cast → Mark Portrait** lets you mark the two mouth corners and the upper and lower inner lips. Studio saves those marks with the character and uses them in speech deformation. Artwork layers and marks remain editable after reopening a .ltkstudio or importing a saved .ltkactor.
+- On the Mac app, a manually traced outline is rasterized with Core Graphics. The reference preview still uses the Studio stage, and **Metal preview** composites the stage passes. Studio's MP4 export uses the shared scene renderer.
+
 ### Multi-scene sequences
 
 1. Open the **Sequence** tab or choose **Finish → Open Sequence Workspace**. Add the current scene or import one or more saved `.ltkstudio` scenes.

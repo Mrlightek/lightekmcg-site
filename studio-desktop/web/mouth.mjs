@@ -70,6 +70,11 @@ export function speechPose(project, actor, time) {
 
 let patch;
 function portraitLandmarks(image, actor) {
+  if(actor.lipMarks){
+    const [left,right,upper,lower]=actor.lipMarks;
+    const center=[(upper[0]+lower[0])*.5,(upper[1]+lower[1])*.5];
+    return [left,center,right].map(([x,y])=>[x*image.width,y*image.height]);
+  }
   if(portraits[actor.art])return portraits[actor.art];
   const [x,y]=actor.mouth.map((v,i)=>v*[image.width,image.height][i]);
   const half=image.width*(actor.mouthWidth ?? .17)/2;
@@ -143,7 +148,7 @@ export function speakingPortrait(image, actor, pose) {
   const [opening,width,teeth,rounding,bite,tongue,cornerLift]=pose;
   if(opening<.012 && Math.abs(1-width)<.012 && Math.abs(cornerLift)<.012)return image;
   const landmarks=portraitLandmarks(image,actor);
-  const upperRim=upperRims[actor.art];
+  const upperRim=actor.lipMarks?null:upperRims[actor.art];
   // Portrait-specific tint only. Both characters share the same motion and visibility rules.
   const warmPortrait=actor.art==='assets/nia.webp';
   const left=landmarks[0], right=landmarks[landmarks.length-1];

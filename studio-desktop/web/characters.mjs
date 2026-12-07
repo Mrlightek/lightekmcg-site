@@ -45,7 +45,7 @@ window.lightekPortraitResult=(request,result)=>{
   if(complete)complete(result);
 };
 
-function requestPortrait(art,operation) {
+function requestPortrait(art,operation,options={}) {
   const api=window.webkit?.messageHandlers?.portraitFit;
   if(!api)return Promise.reject(new Error('Open the Mac app for Vision tools, or use the manual controls.'));
   const request=Array.from(crypto.getRandomValues(new Uint32Array(3)),n=>n.toString(36)).join('-');
@@ -57,7 +57,7 @@ function requestPortrait(art,operation) {
     };
     const timeout=setTimeout(()=>complete({error:'Vision processing timed out.'}),25000);
     pending.set(request,complete);
-    try{api.postMessage({request,art,operation});}
+    try{api.postMessage({request,art,operation,...options});}
     catch(_){complete({error:'Could not start the native Vision tool.'});}
   });
 }
@@ -75,6 +75,14 @@ export async function cutOutPerson(art) {
   const result=await requestPortrait(art,'cutout');
   if(typeof result?.art!=='string'||!result.art.startsWith('data:image/png;base64,')){
     throw new Error('Vision could not remove the background.');
+  }
+  return result.art;
+}
+
+export async function tracePortrait(art,outline) {
+  const result=await requestPortrait(art,'trace',{outline});
+  if(typeof result?.art!=='string'||!result.art.startsWith('data:image/png;base64,')){
+    throw new Error('Core Graphics could not trace this portrait.');
   }
   return result.art;
 }

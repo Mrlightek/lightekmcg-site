@@ -1,3 +1,4 @@
+import {validArtwork,validLipMarks} from './artwork.mjs';
 import {validFocus,validLighting} from './cinematography.mjs';
 import {validateSet} from './measured-set.mjs';
 import {validatePattern} from './score.mjs';
@@ -171,6 +172,9 @@ const text = (v, max = 100) => typeof v === 'string' && v.length > 0 && v.length
 
 export function validateActor(a) {
   if (!a || !text(a.id) || !text(a.name) || !image(a.art) || !point(a.mouth)
+      || (a.layers!==undefined&&!validArtwork(a.layers,image))
+      || (a.layerMode!==undefined&&!['flat','depth'].includes(a.layerMode))
+      || (a.lipMarks!==undefined&&!validLipMarks(a.lipMarks))
       || (a.mouthWidth!==undefined&&!number(a.mouthWidth,.03,.35))
       || (a.voice!==undefined&&!['warm','deep'].includes(a.voice))
       || !number(a.x,0,1) || !number(a.depth,.65,1.8) || !number(a.rig?.height,1,2.5)

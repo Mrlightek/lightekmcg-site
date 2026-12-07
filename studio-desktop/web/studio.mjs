@@ -1,3 +1,4 @@
+import {artworkRoles,defaultDepth} from './artwork.mjs';
 import {generateSet,setRecipes} from './procedural-set.mjs';
 import {createPortraitPrep,hasCutout,loadPortrait} from './portrait-prep.mjs';
 import {applyPerformance} from './performance.mjs';
@@ -41,6 +42,7 @@ async function startStudio() {
   const canvas=$('viewport');
   const portraitPrep=createPortraitPrep($('portrait-prep'));
   let preparingPortrait=false;
+  let artworkRole='head', artworkBase='nevaeh', artworkImport=false;
   const expressionOptions=Object.entries(expressions).map(([id,profile])=>[id,profile.label]);
   const escapeHTML=v=>String(v).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   const id=()=>globalThis.crypto.randomUUID ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint32Array(4)),n=>n.toString(36)).join('-');
@@ -622,10 +624,11 @@ async function startStudio() {
       return;
     }
     Object.assign(actor,next);
+    delete actor.lipMarks;
     rig=true;mark();redraw();
   }
 
-  async function installCharacter(next) {
+  async function installCharacter(next,workspace='Rig') {
     if(project.actors.length>=8)throw new Error('A scene supports up to eight cast members.');
     const current=project, revision=projectRevision;
     next.x=openCastMark(current.actors);
@@ -634,18 +637,27 @@ async function startStudio() {
     await loadWorkspaceArt(candidate);
     if(exporting||project!==current||revision!==projectRevision){await loadWorkspaceArt();return;}
     current.actors.push(next);
-    actorId=next.id;tab='Rig';rig=true;
+    actorId=next.id;tab=workspace;rig=true;
     stop();mark();redraw();$('panel').scrollTop=0;status(next.name+' added to the cast');
   }
 
   async function characterAction(key) {
-    if(key==='character-new'){$('character-portrait-file').click();return;}
+    if(key==='character-new'){artworkImport=false;$('character-portrait-file').click();return;}
     if(key==='character-import'){$('character-file').click();return;}
     const actor=selectedActor();
     if(!actor)throw new Error('Add a character to the cast first.');
     if(key==='character-save'){
       const blob=new Blob([JSON.stringify(characterFile(actor))],{type:'application/json'});
+      if(blob.size>documentBytes)throw new Error('The character exceeds the 96 MB save limit.');
       if(await download(blob,cleanName(actor.name)+'.ltkactor'))status('Character saved');
+      return;
+    }
+    if(key==='character-mark'){
+      const source=project, revision=projectRevision;
+      const guide=await preparePortrait(actor.art,{...actor,markOnly:true});
+      if(guide&&source===project&&revision===projectRevision){
+        Object.assign(actor,guide);rig=true;stop();mark();redraw();status('Four lip landmarks saved');
+      }
       return;
     }
     if(!actor.art.startsWith('data:'))throw new Error('Import a portrait before preparing it.');
@@ -658,7 +670,61 @@ async function startStudio() {
     status('Finding the mouth with Apple Vision…');
     const fitted=await fitPortrait(art);
     if(!exporting&&current===project&&revision===projectRevision&&actor.art===art){
-      Object.assign(actor,fitted);rig=true;mark();redraw();status('Mouth fitted · adjust the guide in Rig');
+      Object.assign(actor,fitted);delete actor.lipMarks;rig=true;mark();redraw();status('Mouth fitted · adjust the guide in Rig');
+    }
+  }
+
+  function artworkPanel(heading) {
+    const actor=selectedActor(), layer=actor?.layers?.[artworkRole];
+    const roots=heading('Artwork Canvas','<div class="actions">'+
+      button('Import character base','data-action="artwork-root"')+
+      button('Mark portrait','data-action="character-mark" '+(!actor?'disabled':''))+'</div>'+
+      select('Illustrated base','artwork-base',[['nevaeh','Nevaeh'],['havic','Havic']],artworkBase)+
+      '<div class="actions">'+button('Add illustrated character','data-action="artwork-illustrated"')+'</div>');
+    if(!actor)return roots;
+    return roots+heading('Layered character',
+      select('Actor','actor',project.actors.map(item=>[item.id,item.name]),actor.id)+
+      select('Layer mode','artwork-mode',[['flat','2D · flat'],['depth','2.5D · parallax']],actor.layerMode??'flat')+
+      select('Artwork layer','artwork-role',Object.entries(artworkRoles).map(([role,name])=>[
+        role,actor.layers?.[role]?name+' · Added':name]),artworkRole)+
+      '<div class="actions">'+button(layer?'Replace layer PNG':'Import layer PNG','data-action="artwork-layer"')+
+      (layer?button('Remove layer','data-action="artwork-remove"'):'')+'</div>'+
+      (layer?'<div class="group">'+field('Layer X (%)','artwork-x',layer.x*100,-50,50,1)+
+        field('Layer Y (%)','artwork-y',layer.y*100,-50,50,1)+
+        field('Layer opacity (%)','artwork-opacity',layer.opacity*100,0,100,1)+
+        (actor.layerMode==='depth'?field('Layer depth','artwork-depth',layer.depth,-100,100,1):'')+'</div>':''));
+  }
+
+  function artworkField(key,value,n) {
+    if(key==='artwork-role'){artworkRole=value;drawPanel();return;}
+    if(key==='artwork-base'){artworkBase=value;return;}
+    const actor=selectedActor();
+    if(!actor)return;
+    if(key==='artwork-mode')actor.layerMode=value;
+    else {
+      const field=key.slice(8);
+      const layer=actor.layers?.[artworkRole];
+      if(!layer)return;
+      layer[field]=field==='depth'?n:n/100;
+    }
+    stop();mark();redraw();
+  }
+
+  async function artworkAction(key) {
+    if(key==='artwork-root'){
+      artworkImport=true;
+      $('character-portrait-file').click();
+    }else if(key==='artwork-illustrated'){
+      const base=sample().actors.find(actor=>actor.id===artworkBase);
+      await installCharacter({...base,id:id(),name:base.name+' Illustrated',layerMode:'flat'},'Artwork');
+    }else if(key==='artwork-layer'){
+      if(!selectedActor())throw new Error('Add a character before importing layers.');
+      $('artwork-layer-file').click();
+    }else if(key==='artwork-remove'){
+      const actor=selectedActor();
+      if(!actor?.layers?.[artworkRole])return;
+      delete actor.layers[artworkRole];
+      stop();mark();redraw();
     }
   }
 
@@ -736,6 +802,8 @@ async function startStudio() {
         select('Place relative to','chair-anchor',anchors,link?.target ?? '')+
         '<div class="group">'+placement+field('Height (m)','chair-height',c.height,.4,1.5)+'</div>'))+planterFields+
         world;
+    } else if(tab==='Artwork') {
+      section.innerHTML=artworkPanel(heading);
     } else if(tab==='Rig') {
       const a=selectedActor();
       if(!a){section.innerHTML=characterPanel(heading,a);return;}
@@ -880,6 +948,7 @@ async function startStudio() {
     if(/^(set|prop|door|wall)-/.test(key)){changeMeasuredSet(key,input);return;}
     if(key.startsWith('sequence-')){sequenceField(key,input,n);return;}
     if(key.startsWith('director-')){directorField(key,input,n);return;}
+    if(key.startsWith('artwork-')){artworkField(key,v,n);return;}
     if(key==='plan-scene'){outlineIndex=n;drawPlanInspector();return;}
     if(key==='actor'){actorId=v;drawPanel();seek(frame);return;}
     if(key==='rig'){rig=input.checked;seek(frame);return;}
@@ -909,6 +978,7 @@ async function startStudio() {
       a.name=v.trim();
     } else if(key==='character-voice')a.voice=v;
     else if(key.startsWith('mouth-')){
+      delete a.lipMarks;
       if(key==='mouth-width')a.mouthWidth=n/100;
       else a.mouth[key==='mouth-x'?0:1]=n/100;
       rig=true;
@@ -1047,6 +1117,7 @@ async function startStudio() {
     if(key.startsWith('sequence-'))return sequenceAction(key);
     if(key.startsWith('director-'))return directorAction(key);
     if(key.startsWith('character-'))return characterAction(key);
+    if(key.startsWith('artwork-'))return artworkAction(key);
     if(key==='procedural-generate'){
       if(project.measuredSet&&!confirm('Replace the current measured set?'))return;
       const generated=generateSet(proceduralRecipe,proceduralSeed);
@@ -1573,7 +1644,7 @@ async function startStudio() {
     finally{sequenceLoading=false;}
   });
   $('character-portrait-file').addEventListener('change',async e=>{
-    const file=e.target.files[0];e.target.value='';
+    const file=e.target.files[0], layered=artworkImport;e.target.value='';artworkImport=false;
     if(!file||exporting||sequenceLoading)return;
     try{
       const current=project, revision=projectRevision, art=await portraitFile(file);
@@ -1582,14 +1653,29 @@ async function startStudio() {
       if(!prepared||exporting||project!==current||revision!==projectRevision)return;
       const base=file.name.replace(/\.[^.]+$/,'').trim().slice(0,100);
       const name=!base||/^unnamed$/i.test(base)?'New character':base;
-      await installCharacter({...createCharacter(id(),name,prepared.art),...prepared});
+      await installCharacter({...createCharacter(id(),name,prepared.art),...prepared,
+        ...(layered?{layerMode:'depth'}:{})},layered?'Artwork':'Rig');
+    }catch(error){report(error);}
+  });
+  $('artwork-layer-file').addEventListener('change',async e=>{
+    const file=e.target.files[0], actor=selectedActor(), role=artworkRole;e.target.value='';
+    if(!file||!actor||exporting||sequenceLoading)return;
+    const current=project, revision=projectRevision;
+    try{
+      const art=await portraitFile(file);
+      if(!hasCutout(await loadPortrait(art)))throw new Error('Use a transparent PNG or WebP for each artwork layer.');
+      if(current!==project||revision!==projectRevision||exporting)return;
+      const layers={...actor.layers,[role]:{x:0,y:0,opacity:1,depth:defaultDepth(role),...actor.layers?.[role],art}};
+      await loadWorkspaceArt({...current,actors:current.actors.map(item=>item===actor?{...actor,layers}:item)});
+      if(current!==project||revision!==projectRevision||exporting){await loadWorkspaceArt();return;}
+      actor.layers=layers;stop();mark();redraw();status(artworkRoles[role]+' layer ready');
     }catch(error){report(error);}
   });
   $('character-file').addEventListener('change',async e=>{
     const file=e.target.files[0];e.target.value='';
     if(!file||exporting||sequenceLoading)return;
     try{
-      if(file.size>16_000_000)throw new Error('Choose a character file under 16 MB.');
+      if(file.size>documentBytes)throw new Error('Choose a character file under 96 MB.');
       const current=project, source=JSON.parse(await file.text());
       if(exporting||project!==current)return;
       await installCharacter(openCharacterFile(source,id()));
@@ -1633,6 +1719,10 @@ async function startStudio() {
   }
   const nativeCommands=new Map([
     ...['new','import','fit','prepare'].map(key=>['character-'+key,()=>{switchTab('Rig');return characterAction('character-'+key);}]),
+    ['artwork',showTab('Artwork')],
+    ['artwork-root',()=>{switchTab('Artwork');return artworkAction('artwork-root');}],
+    ['artwork-illustrated',()=>{switchTab('Artwork');$('panel').querySelector('[data-field=artwork-base]').focus();}],
+    ['character-mark',()=>{switchTab('Artwork');return characterAction('character-mark');}],
     ['nevaeh',showTab('Nevaeh')],
     ['sequence',showTab('Sequence')],
     ...['add','import','new'].map(key=>['sequence-'+key,()=>{switchTab('Sequence');return sequenceAction('sequence-'+key);}]),

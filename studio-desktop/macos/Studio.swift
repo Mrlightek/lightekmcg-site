@@ -62,9 +62,11 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         addCommand("Prepare Current Portrait…", "character-prepare", to: cast)
         addCommand("Fit Portrait with Vision…", "character-fit", to: cast)
         addCommand("Character Rig", "rig", to: cast)
-        addBlenderTools(["Create Mesh Character", "Build Illustrated Character", "Build 2D / 2.5D Character",
-                         "Open Artwork Canvas", "Mark Portrait", "Build Portrait Rig",
-                         "Apply Character Shader Style"], to: cast)
+        addCommand("Open Artwork Canvas", "artwork", to: cast)
+        addCommand("Build Illustrated Character…", "artwork-illustrated", to: cast)
+        addCommand("Build 2D / 2.5D Character…", "artwork-root", to: cast)
+        addCommand("Mark Portrait…", "character-mark", to: cast)
+        addBlenderTools(["Create Mesh Character", "Build Portrait Rig", "Apply Character Shader Style"], to: cast)
 
         let stage = menu("Stage")
         addCommand("Set and Props", "set", to: stage)
@@ -205,6 +207,9 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         let configuration = WKWebViewConfiguration()
         configuration.userContentController.add(self, name: "saveFile")
         configuration.userContentController.add(self, name: "portraitFit")
+        configuration.userContentController.addUserScript(WKUserScript(
+            source: "window.lightekNativePortraitTrace = true",
+            injectionTime: .atDocumentStart, forMainFrameOnly: true))
         if PortraitFit.supportsCutout {
             configuration.userContentController.addUserScript(WKUserScript(
                 source: "window.lightekPortraitCutoutAvailable = true",
@@ -346,18 +351,18 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
     private func portraitMessage(_ message: WKScriptMessage) {
         guard message.frameInfo.isMainFrame, let url = message.frameInfo.request.url,
               let origin = origin, url.scheme == origin.scheme, url.host == origin.host, url.port == origin.port,
-              let body = message.body as? [String: String],
-              let request = body["request"], let art = body["art"], art.utf8.count <= 16_000_000,
+              let body = message.body as? [String: Any],
+              let request = body["request"] as? String, let art = body["art"] as? String, art.utf8.count <= 16_000_000,
               let comma = art.firstIndex(of: ","),
               ["data:image/png;base64", "data:image/jpeg;base64", "data:image/webp;base64"].contains(String(art[..<comma])),
               let data = Data(base64Encoded: String(art[art.index(after: comma)...])),
               let webView = message.webView else { return }
         DispatchQueue.global(qos: .userInitiated).async { [weak self, weak webView] in
             let result: [String: Any]
-            if body["operation"] == "cutout" {
-                result = PortraitFit.cutout(from: data)
-            } else {
-                result = PortraitFit.landmarks(from: data)
+            switch body["operation"] as? String {
+            case "cutout": result = PortraitFit.cutout(from: data)
+            case "trace": result = PortraitFit.trace(from: data, outline: body["outline"] as? [[Double]] ?? [])
+            default: result = PortraitFit.landmarks(from: data)
             }
             DispatchQueue.main.async {
                 guard let script = self?.javaScriptJSON([request, result] as [Any]) else { return }

@@ -668,8 +668,58 @@ const {chromium} = require('playwright');
     await prep.getByRole('button',{name:'Cancel',exact:true}).click();
     await repeatPreparation;
     assert.equal(await page.locator('#cast [data-actor]').count(),1);
+    await native('artwork-illustrated');
+    await page.getByRole('button',{name:'Add illustrated character'}).click();
+    await page.waitForFunction(()=>document.querySelectorAll('#cast [data-actor]').length===2);
+    await page.getByLabel('Layer mode').selectOption('depth');
+    const bareArtwork=await preview();
+    const layer=await page.evaluate(()=>{
+      const canvas=document.createElement('canvas');
+      canvas.width=374;canvas.height=635;
+      const ctx=canvas.getContext('2d');
+      ctx.fillStyle='#de3143';
+      ctx.fillRect(93,295,160,140);
+      return canvas.toDataURL().split(',')[1];
+    });
+    await page.getByLabel('Artwork layer').selectOption('torso');
+    await page.locator('#artwork-layer-file').setInputFiles({
+      name:'jacket.png',mimeType:'image/png',buffer:Buffer.from(layer,'base64')
+    });
+    await page.waitForFunction(()=>document.querySelector('#status').textContent==='Torso layer ready');
+    assert.notEqual(await preview(),bareArtwork);
+    const withLayer=await preview();
+    await edit('Layer X (%)','18');
+    await edit('Layer opacity (%)','65');
+    await edit('Layer depth','23');
+    assert.notEqual(await preview(),withLayer);
+    const marking=native('character-mark');
+    const marks=page.getByRole('dialog',{name:'Mark portrait'});
+    await marks.waitFor();
+    const markBox=await marks.getByLabel('Portrait cutout preview').boundingBox();
+    for(const [x,y] of [[.43,.32],[.62,.32],[.52,.322],[.52,.34]]){
+      await page.mouse.click(markBox.x+x*markBox.width,markBox.y+y*markBox.height);
+    }
+    await marks.getByRole('button',{name:'Save landmarks'}).click();
+    await marking;
+    assert.match(await page.locator('#status').textContent(),/Four lip landmarks saved/);
+    const [layeredDownload]=await Promise.all([page.waitForEvent('download'),native('save')]);
+    const layeredPath=path.join(output,'Layered-Actor.ltkstudio');
+    await layeredDownload.saveAs(layeredPath);
+    const layered=JSON.parse(await fs.readFile(layeredPath,'utf8'));
+    const layeredActor=layered.actors.find(actor=>actor.name==='Nevaeh Illustrated');
+    assert.equal(layeredActor.layerMode,'depth');
+    assert.equal(layeredActor.layers.torso.x,.18);
+    assert.equal(layeredActor.layers.torso.opacity,.65);
+    assert.equal(layeredActor.layers.torso.depth,23);
+    assert.equal(layeredActor.lipMarks.length,4);
+    await page.locator('#project-file').setInputFiles(layeredPath);
+    await page.waitForFunction(()=>document.querySelector('#status').textContent==='Project opened');
+    await page.locator('#cast button').last().click();
+    await native('artwork');
+    await page.getByLabel('Artwork layer').selectOption('torso');
+    assert.equal(await page.getByLabel('Layer X (%)',{exact:true}).inputValue(),'18');
     assert.deepEqual(errors,[]);
-    console.log('Verified scene editing, two-scene export, performance direction, character reuse, and manual portrait cutout.');
+    console.log('Verified scene editing, two-scene export, performance direction, character reuse, layered artwork, four-point portrait marking, and manual portrait cutout.');
   } finally {
     await browser.close();
   }

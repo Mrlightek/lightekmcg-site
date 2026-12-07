@@ -1,3 +1,4 @@
+import {orderedLayers} from './artwork.mjs';
 import {focusAmount} from './cinematography.mjs';
 import {effectLayer,portraitLight,practicalLight,softLayer} from './shot-effects.mjs';
 import {drawMeasuredStage} from './measured-stage.mjs';
@@ -16,7 +17,7 @@ const floorStart = 516;
 const floorEnd = 1360;
 
 export async function loadArt(project) {
-  const sources = new Set([chairAtlas, ...project.actors.map(actor => actor.art)]);
+  const sources = new Set([chairAtlas, ...project.actors.flatMap(actor => [actor.art,...orderedLayers(actor.layers).map(layer=>layer.art)])]);
   const entries=await Promise.all([...sources].map(async url => {
     if(images.has(url))return [url,images.get(url)];
     const image=new Image();
@@ -208,9 +209,29 @@ function warpPortrait(c,img,w,h,angle) {
   }
 }
 
+function layeredPortrait(actor,base,view) {
+  const layers=orderedLayers(actor.layers);
+  if(!layers.length)return base;
+  const c=effectLayer('character-artwork',base.naturalWidth,base.naturalHeight);
+  const {width,height}=c.canvas;
+  c.drawImage(base,0,0);
+  for(const layer of layers){
+    const art=images.get(layer.art);
+    if(!art||!layer.opacity)continue;
+    const scale=Math.min(width/art.naturalWidth,height/art.naturalHeight);
+    const w=art.naturalWidth*scale,h=art.naturalHeight*scale;
+    const pan=actor.layerMode==='depth'?(640-view.x)*layer.depth*.002/1280:0;
+    c.globalAlpha=layer.opacity;
+    c.drawImage(art,(width-w)/2+(layer.x+pan)*width,(height-h)/2+layer.y*height,w,h);
+  }
+  c.globalAlpha=1;
+  return c.canvas;
+}
+
 function drawActor(c,a,p,time,showRig,light,softness,view) {
-  const img=images.get(a.art);
-  if (!img) return;
+  const base=images.get(a.art);
+  if(!base)return;
+  const img=layeredPortrait(a,base,view);
   const poseTransform=actorPose(a,time);
   const [x,y,w,h]=actorFrame({...a,...poseTransform});
   const reaction=dialogueReaction(p,a,time);
@@ -232,7 +253,9 @@ function drawActor(c,a,p,time,showRig,light,softness,view) {
   c.save();
   cameraTransform(c,view);
   c.translate(x,y+rock);
-  if(a.art.startsWith('data:')){
+  if(a.lipMarks){
+    for(const [mx,my] of a.lipMarks)ellipse(c,'#69d9df',mx*w,my*h,3,3);
+  }else if(a.art.startsWith('data:')){
     const [mx,my]=a.mouth;
     const half=(a.mouthWidth ?? .17)*w/2;
     path(c,'#69d9df',[[mx*w-half,my*h],[mx*w+half,my*h]],2);

@@ -1,5 +1,6 @@
+import {lipGuide,lipMarkLabels,validLipMarks} from './artwork.mjs';
 import {clamp} from './project.mjs';
-import {cutOutPerson,fitPortrait} from './characters.mjs';
+import {cutOutPerson,fitPortrait,tracePortrait} from './characters.mjs';
 
 export async function loadPortrait(art) {
   const image=new Image();
@@ -103,14 +104,18 @@ export function createPortraitPrep(element) {
       }
       context.restore();
     }
+    for(const [index,[x,y]] of session.marks.entries()){
+      context.fillStyle='#68e9eb';context.beginPath();context.arc(x*w,y*h,4,0,Math.PI*2);context.fill();
+      context.font='12px system-ui';context.fillText(String(index+1),x*w+6,y*h-6);
+    }
     const half=Number(find('width').value)*w/200;
     context.beginPath();context.moveTo(mouth[0]*w-half,mouth[1]*h);context.lineTo(mouth[0]*w+half,mouth[1]*h);
     context.lineWidth=2;context.strokeStyle='#68e9eb';context.stroke();
     context.beginPath();context.arc(mouth[0]*w,mouth[1]*h,3,0,Math.PI*2);context.fillStyle='#68e9eb';context.fill();
     find('outline').setAttribute('aria-pressed',String(mode==='outline'));
     find('mouth').setAttribute('aria-pressed',String(mode==='mouth'));
-    find('undo').disabled=working||!points.length;
-    find('use').disabled=working||(!session.ready&&points.length<3);
+    find('undo').disabled=working||!(session.markOnly?session.marks.length:points.length);
+    find('use').disabled=working||(session.markOnly?!validLipMarks(session.marks):(!session.ready&&points.length<3));
     find('auto').disabled=working;
     find('fit').disabled=working;
   }
@@ -122,24 +127,28 @@ export function createPortraitPrep(element) {
     current.resolve(value);
   }
 
-  async function open(art,{mouth=[.5,.37],mouthWidth=.17}={}) {
+  async function open(art,{mouth=[.5,.37],mouthWidth=.17,lipMarks,markOnly=false}={}) {
     if(session)throw new Error('Finish the open portrait first.');
     const image=await loadPortrait(art);
     if(session)throw new Error('Finish the open portrait first.');
     const previous=document.activeElement;
     element.hidden=false;
-    find('auto').hidden=!window.lightekPortraitCutoutAvailable;
-    find('fit').hidden=!window.webkit?.messageHandlers?.portraitFit;
+    find('heading').textContent=markOnly?'Mark portrait':'Prepare portrait';
+    for(const name of ['outline','mouth','width-label'])find(name).hidden=markOnly;
+    find('use').textContent=markOnly?'Save landmarks':'Use cutout';
+    find('auto').hidden=markOnly||!window.lightekPortraitCutoutAvailable;
+    find('fit').hidden=markOnly||!window.webkit?.messageHandlers?.portraitFit;
     canvas.width=Math.max(1,Math.round(image.naturalWidth*Math.min(1,580/image.naturalHeight,760/image.naturalWidth)));
     canvas.height=Math.max(1,Math.round(image.naturalHeight*Math.min(1,580/image.naturalHeight,760/image.naturalWidth)));
     find('width').value=mouthWidth*100;
     const result=new Promise(resolve=>{
-      session={image,art,mouth:[...mouth],points:[],mode:'outline',ready:hasCutout(image),working:false,resolve,previous};
+      session={image,art,mouth:[...mouth],points:[],marks:markOnly?(lipMarks??[]).map(point=>[...point]):[],
+        markOnly,mode:markOnly?'marks':'outline',ready:hasCutout(image),working:false,resolve,previous};
     });
-    find('status').textContent=session.ready?'Adjust the mouth guide or refine the cutout.':
+    find('status').textContent=markOnly?(session.marks.length?'Click to replace the four marks.':'Click the left corner of the lips.') : session.ready?'Adjust the mouth guide or refine the cutout.':
       'Click around the person to trace the outline, then place the mouth guide.';
     draw();
-    find('outline').focus();
+    (markOnly?find('cancel'):find('outline')).focus();
     return result;
   }
 
@@ -147,7 +156,13 @@ export function createPortraitPrep(element) {
     if(!session||session.working)return;
     const box=canvas.getBoundingClientRect();
     const point=[clamp((event.clientX-box.left)/box.width,0,1),clamp((event.clientY-box.top)/box.height,0,1)];
-    if(session.mode==='outline'){
+    if(session.markOnly){
+      if(session.marks.length===4)session.marks=[];
+      session.marks.push(point);
+      const next=lipMarkLabels[session.marks.length];
+      find('status').textContent=next?'Click '+next.toLowerCase()+'.':
+        validLipMarks(session.marks)?'Review the four marks, then save them.':'Check the mark order. Undo a point to adjust it.';
+    } else if(session.mode==='outline'){
       if(session.points.length<300)session.points.push(point);
     }
     else session.mouth=point;
@@ -159,13 +174,34 @@ export function createPortraitPrep(element) {
     draw();
   });
   find('width').addEventListener('input',()=>draw());
-  find('undo').addEventListener('click',()=>{session.points.pop();draw();});
+  find('undo').addEventListener('click',()=>{
+    if(session.markOnly){
+      session.marks.pop();
+      find('status').textContent='Click '+lipMarkLabels[session.marks.length].toLowerCase()+'.';
+    }else session.points.pop();
+    draw();
+  });
   find('cancel').addEventListener('click',()=>finish(null));
-  find('use').addEventListener('click',()=>{
+  find('use').addEventListener('click',async()=>{
     if(find('use').disabled)return;
+    const current=session;
+    current.working=true;
+    draw();
     try{
-      finish(crop(buildCutout(session.image,session.points),session.mouth,Number(find('width').value)/100));
-    }catch(error){find('status').textContent=error.message;}
+      if(current.markOnly){finish(lipGuide(current.marks));return;}
+      let canvas;
+      if(window.lightekNativePortraitTrace&&current.points.length>=3){
+        find('status').textContent='Tracing the cutout with Core Graphics…';
+        const art=await tracePortrait(current.art,current.points);
+        const image=await loadPortrait(art);
+        canvas=buildCutout(image,[]);
+      }else canvas=buildCutout(current.image,current.points);
+      if(session===current)finish(crop(canvas,current.mouth,Number(find('width').value)/100));
+    }catch(error){
+      if(session===current)find('status').textContent=error.message;
+    }finally{
+      if(session===current){current.working=false;draw();}
+    }
   });
   for(const name of ['auto','fit'])find(name).addEventListener('click',async()=>{
     const current=session;

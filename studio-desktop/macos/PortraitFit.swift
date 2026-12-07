@@ -2,6 +2,7 @@ import AppKit
 import CoreImage
 import CoreVideo
 import Foundation
+import ImageIO
 import Vision
 
 enum PortraitFit {
@@ -31,6 +32,36 @@ enum PortraitFit {
         let y = 1 - (bounds.minY + (minY + maxY) * 0.5 * bounds.height)
         return ["mouth": [Double(x), Double(y)], "width": Double(width)]
     }
+    static func trace(from data: Data, outline: [[Double]]) -> [String: Any] {
+        guard (3...300).contains(outline.count),
+              outline.allSatisfy({ $0.count == 2 && $0.allSatisfy { $0.isFinite && (0...1).contains($0) } }),
+              let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
+              (1...4096).contains(image.width), (1...4096).contains(image.height),
+              let colors = CGColorSpace(name: CGColorSpace.sRGB),
+              let canvas = CGContext(data: nil, width: image.width, height: image.height,
+                                     bitsPerComponent: 8, bytesPerRow: 0, space: colors,
+                                     bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+            return ["error": "Studio could not read the portrait or its outline."]
+        }
+        let width = CGFloat(image.width), height = CGFloat(image.height)
+        canvas.setAllowsAntialiasing(true)
+        canvas.setShouldAntialias(true)
+        canvas.beginPath()
+        for (index, pair) in outline.enumerated() {
+            let point = CGPoint(x: CGFloat(pair[0]) * width, y: CGFloat(1 - pair[1]) * height)
+            if index == 0 { canvas.move(to: point) } else { canvas.addLine(to: point) }
+        }
+        canvas.closePath()
+        canvas.clip()
+        canvas.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        guard let result = canvas.makeImage(),
+              let png = NSBitmapImageRep(cgImage: result).representation(using: .png, properties: [:]) else {
+            return ["error": "Studio could not render the traced portrait."]
+        }
+        return ["art": "data:image/png;base64," + png.base64EncodedString()]
+    }
+
     static var supportsCutout: Bool {
         #if LIGHTEK_PERSON_SEGMENTATION
         if #available(macOS 12.0, *) { return true }

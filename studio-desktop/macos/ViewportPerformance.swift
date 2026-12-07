@@ -13,6 +13,7 @@ struct ViewportPerformance {
     private(set) var quality = Quality.full
     private(set) var frameMilliseconds: Double = 0
     private(set) var latestMilliseconds: Double = 0
+    private(set) var workMilliseconds: Double = 0
     private var slowFrames = 0
     private var fastFrames = 0
     private var lastEnd: Double?
@@ -30,19 +31,26 @@ struct ViewportPerformance {
         latestMilliseconds = sample
         if !recent {
             frameMilliseconds = sample
+            workMilliseconds = max(1, render)
             slowFrames = 0
             fastFrames = 0
         } else {
             frameMilliseconds += (sample - frameMilliseconds) * 0.2
+            workMilliseconds += (max(1, render) - workMilliseconds) * 0.2
         }
-        if frameMilliseconds > 1000 / 24.0 {
+        // The editor intentionally requests 24 frames a second. Display-link
+        // quantization adds jitter to those intervals even on a fast renderer.
+        // Use actual work to judge headroom and a small cadence tolerance
+        // before treating missed delivery as load.
+        let deliveryBehind = continuous && frameMilliseconds > 44
+        if workMilliseconds > 1000 / 24.0 || deliveryBehind {
             slowFrames += 1
             fastFrames = 0
             if slowFrames >= 5, let lower = Quality(rawValue: quality.rawValue + 1) {
                 quality = lower
                 slowFrames = 0
             }
-        } else if frameMilliseconds <= 1000 / 28.0 {
+        } else if workMilliseconds <= 1000 / 28.0 {
             fastFrames += 1
             slowFrames = 0
             if fastFrames >= 48, let higher = Quality(rawValue: quality.rawValue - 1) {
@@ -67,8 +75,14 @@ struct ViewportPerformance {
         guard monitor.quality == .interactive, monitor.fps < 24 else { throw VerificationError() }
         monitor.record(start: 15, end: 15.015, preparationMilliseconds: 0, continuous: false)
         guard monitor.quality == .interactive else { throw VerificationError() }
-        exercise(0.022, count: 100, startingAt: 15.022)
-        guard monitor.quality == .full, monitor.fps > 28 else { throw VerificationError() }
+        // Healthy playback is intentionally capped at 24 fps. With input
+        // intervals quantized to 60 Hz, it still needs to restore full quality.
+        var start = 15.024
+        for i in 0..<110 {
+            start += (i % 2 == 0 ? 2.0 : 3.0) / 60.0
+            monitor.record(start: start, end: start + 0.014, preparationMilliseconds: 4, continuous: true)
+        }
+        guard monitor.quality == .full, (23...26).contains(monitor.fps) else { throw VerificationError() }
     }
 
     private struct VerificationError: LocalizedError {

@@ -148,7 +148,7 @@ final class MetalStage: NSObject, MTKViewDelegate {
                         let value = self.performance
                         completion(success, success ? textures : [], [
                             "fps": value.fps, "milliseconds": value.frameMilliseconds,
-                            "sampleMilliseconds": value.latestMilliseconds,
+                            "sampleMilliseconds": value.latestMilliseconds, "workMilliseconds": value.workMilliseconds,
                             "shadowSize": quality.shadowSize, "postEffects": quality.postEffects,
                             "scale": quality.scale, "gpu": renderer.deviceName
                         ])

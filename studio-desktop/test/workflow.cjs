@@ -253,11 +253,20 @@ const {chromium} = require('playwright');
       await migration.saveAs(path.join(output,'Migrated.ltkstudio'));
       const migrated=JSON.parse(await fs.readFile(path.join(output,'Migrated.ltkstudio'),'utf8'));
       assert.ok(migrated.blend.objects.length>100);
-      assert.equal(migrated.shots[0].focal,24);
+      const activeCamera=migrated.blend.objects.find(object=>object.camera&&object.name===migrated.blend.activeCamera);
+      assert.ok(activeCamera,'The legacy fixture should include its active camera.');
+      const activeShot=migrated.shots.find(shot=>shot.name==='Weather insert');
+      assert.equal(activeShot.focal,Math.min(135,Math.max(14,activeCamera.camera.lens)));
       console.log('Legacy .blend imported with',migrated.blend.objects.length,'objects.');
     }
-    page.once('dialog',dialog=>dialog.accept());
-    await page.evaluate(()=>window.lightekNativeCommand('new'));
+    const confirmNew=dialog=>dialog.accept();
+    page.once('dialog',confirmNew);
+    try {
+      await page.evaluate(()=>window.lightekNativeCommand('new'));
+    } finally {
+      // The optional migration test saves the project, so New may need no confirmation.
+      page.off('dialog',confirmNew);
+    }
     assert.equal(await page.locator('#title').textContent(),'Untitled');
     assert.equal(await page.locator('.clip.voice').count(),0);
     assert.equal(await page.locator('#cast [data-actor]').count(),0);

@@ -112,9 +112,11 @@ export function createMetalPreview(canvas,button,fallback) {
     performanceReport(){
       if(!samples.length)return null;
       const ms=samples.map(sample=>sample.sampleMilliseconds??sample.milliseconds).sort((a,b)=>a-b);
+      const median=(ms[Math.floor((ms.length-1)/2)]+ms[Math.ceil((ms.length-1)/2)])/2;
       return {gpu:samples[samples.length-1].gpu, frameCount:samples.length,
-        medianFps:1000/ms[Math.floor((ms.length-1)*.5)],
-        p95FrameMilliseconds:ms[Math.floor((ms.length-1)*.95)],
+        averageFps:1000*ms.length/ms.reduce((sum,value)=>sum+value,0),
+        medianFps:1000/median,
+        p95FrameMilliseconds:ms[Math.ceil(ms.length*.95)-1],
         reducedQualitySamples:samples.filter(sample=>!sample.postEffects).length,
         samples:samples.slice()};
     },

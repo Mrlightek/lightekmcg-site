@@ -1,3 +1,4 @@
+import {validateStoryboard} from './storyboard.mjs';
 import {graphDocument,validatePinned} from './dialogue-graph.mjs';
 import {validateProduction} from './production-format.mjs';
 import {validateCamera3D,validateStage3D} from './stage3d-project.mjs';
@@ -255,6 +256,7 @@ export function readProject(p) {
     throw new Error('The chair has an invalid placement anchor or offset.');
   }
   const ids = new Set(actors.map(a => a.id));
+  if(p.storyboard!==undefined)validateStoryboard(p.storyboard,ids,fps);
   const planning=p.planning;
   if(planning!==undefined&&(!planning||typeof planning.script!=='string'||planning.script.length>screenplayLimit
       ||typeof planning.notes!=='string'||planning.notes.length>notesLimit

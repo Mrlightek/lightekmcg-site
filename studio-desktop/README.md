@@ -64,6 +64,12 @@ In **Set**, name the project and scene and set the duration. Choose a **Procedur
 
 Numeric inspector fields pair sliders with exact-value entry. Drag the slider for quick adjustments, or enter the value and press Return. Measured sets still accept feet and inches.
 
+### Storyboard & Scene Manifest
+
+In **Director & Plan → Storyboard**, add scene blocks and choose the cast rig, dialogue, camera preset, and duration for each. Set the start frame in the inspector. **Apply to timeline** binds the ordered blocks to Picture and Dialogue. Studio preserves other picture cuts and reports overlaps. Reorder blocks in the storyboard, then apply again to move the linked clips and their takes together.
+
+Enable Pocket TTS and Rhubarb in **Local Dependency Setup** and load an authorized 3–15 second voice reference for each speaker. **Queue dialogue** applies the binding, generates a local voice take, and attaches Rhubarb mouth cues to the dialogue clip. Each block reserves its own time. If a generated line exceeds it, extend the block and retry. **Go to dialogue** opens the linked clip in Voice. Project saves retain the storyboard and generated takes. The reference recordings are held for the session.
+
 ### Character creator and performance direction
 
 - In **Cast & Rig → Rig**, choose **New portrait character** and select a frontal PNG, JPEG, or WebP. Studio traces the head, eyes, and lip line locally, maps the color image onto a 2.5D relief, and connects it to the existing dialogue and expression controls. The native Mac app can supply Vision landmarks, and the local image tracer also works in browser mode.

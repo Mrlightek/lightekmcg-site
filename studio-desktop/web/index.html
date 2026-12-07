@@ -62,6 +62,16 @@
       <textarea id="plan-notes" maxlength="64000" rows="5"></textarea>
     </div>
   </section>
+  <section id="storyboard-workspace" class="storyboard-workspace" aria-label="Storyboard and Scene Manifest" hidden>
+    <header class="plan-toolbar">
+      <h2>Storyboard &amp; Scene Manifest</h2>
+      <div class="plan-actions">
+        <button type="button" data-board-action="add">Add scene block</button>
+        <button type="button" data-board-action="bind">Apply to timeline</button>
+      </div>
+    </header>
+    <div id="storyboard-grid"></div>
+  </section>
   <section id="score-workspace" class="score-workspace" aria-label="Music workspace" hidden></section>
   <aside class="inspector">
     <nav id="studio-modes" aria-label="Studio modes">
@@ -70,7 +80,7 @@
       <button type="button" data-mode="director" aria-pressed="false" aria-controls="tabs"><svg aria-hidden="true"><use href="#mode-director-icon" xlink:href="#mode-director-icon"/></svg>Director &amp; Plan</button>
       <button type="button" data-mode="editorial" aria-pressed="false" aria-controls="tabs"><svg aria-hidden="true"><use href="#mode-editorial-icon" xlink:href="#mode-editorial-icon"/></svg>Editorial &amp; Delivery</button>
     </nav>
-    <nav id="tabs" aria-label="Mode tools"><button data-tab="Plan">Plan</button><button data-tab="Camera">Camera</button><button data-tab="Set">Set</button><button data-tab="3D">3D</button><button data-tab="Light">Light</button>
+    <nav id="tabs" aria-label="Mode tools"><button data-tab="Plan">Plan</button><button data-tab="Storyboard">Storyboard</button><button data-tab="Camera">Camera</button><button data-tab="Set">Set</button><button data-tab="3D">3D</button><button data-tab="Light">Light</button>
       <button data-tab="Rig">Rig</button><button data-tab="Artwork">Artwork</button><button data-tab="Voice">Voice</button><button data-tab="Music">Music</button>
       <button data-tab="Finish">Finish</button><button data-tab="Queue">Queue</button><button data-tab="Sequence">Sequence</button><button data-tab="Nevaeh">Nevaeh</button><button data-tab="Import" id="import-tab" hidden>Import</button></nav>
     <div id="panel"></div>

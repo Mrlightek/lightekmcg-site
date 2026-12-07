@@ -1,3 +1,4 @@
+import {bindStoryboard,boardLineId,boardShotId,boardSpans,boundBlock,readyBlock,storyboardLimit,storyboardShots} from './storyboard.mjs';
 import {applyCutoutMotion,captureCutout} from './pose-capture.mjs';
 import {depthSamples,reliefMesh,reliefMorph} from './photo-relief.mjs';
 import {appendJoint,autoWeights,createMeshRig,exportMotion,keyJoint,meshRig,retargetMotion,setVertexWeight} from './rig-authoring.mjs';
@@ -184,7 +185,7 @@ async function startStudio() {
   }
 
   function renderFrame() {
-    if(tab==='Music'||tab==='Plan'||preparingPortrait)return;
+    if(tab==='Music'||tab==='Plan'||tab==='Storyboard'||preparingPortrait)return;
     const selected=tab==='Rig'&&rig?actorId:null;
     const guides=!$('framing-guides').hidden;
     const source=monitorSource();
@@ -240,7 +241,7 @@ async function startStudio() {
   const studioModes={
     stage:['Camera','Set','Light','3D','Import'],
     cast:['Rig','Artwork','Voice'],
-    director:['Plan','Nevaeh'],
+    director:['Plan','Storyboard','Nevaeh'],
     editorial:['Sequence','Music','Finish','Queue']
   };
   const lastModeTools=new Map();
@@ -291,6 +292,206 @@ async function startStudio() {
       field('Title weight','title-style-weight',t.weight,100,900,100)+field('Title tracking','title-style-tracking',t.tracking,-5,24,1)+
       field('Title line gap','title-style-leading',t.leading,0,50,1)+field('Title X (%)','title-style-x',t.x,0,100,1)+
       field('Title Y (%)','title-style-y',t.y,0,100,1)+field('Title backing opacity (%)','title-style-opacity',t.opacity,0,100,1)+'</div>');
+  }
+
+  const boardWorkspace=$('storyboard-workspace'),boardGrid=$('storyboard-grid');
+  const boardJobs=new WeakMap();
+  let dialogueQueue=Promise.resolve();
+
+  function boardStatus() {
+    const board=project.storyboard;
+    if(!board||tab!=='Storyboard')return;
+    const jobs=boardJobs.get(project);
+    const spans=boardSpans(board);
+    for(const [i,card] of [...boardGrid.children].entries()){
+      const span=spans[i];
+      if(!span)break;
+      const {block,from,to}=span;
+      const job=jobs?.get(block.id);
+      const line=boundBlock(project,{block,from},fps);
+      const task=card.querySelector('[data-board-action=queue]');
+      card.querySelector('.storyboard-time').textContent=format(from/fps)+' – '+format(to/fps);
+      const take=line&&activeTake(line);
+      card.querySelector('.storyboard-state').textContent=job?.message??(
+        take?.alignment==='rhubarb'&&take.source==='storyboard'?'Pocket TTS and Rhubarb ready':line?'On timeline':'Draft');
+      card.querySelector('.storyboard-reference').textContent=references.has(block.actor)
+        ?'Voice reference loaded':'Authorized voice reference';
+      card.querySelector('[data-board-field=reference]').disabled=!block.actor;
+      card.querySelector('[data-board-action=locate]').disabled=!line;
+      task.disabled=!readyBlock(block)||Boolean(job&&job.state!=='failed');
+    }
+  }
+
+  function drawStoryboard() {
+    const active=tab==='Storyboard';
+    boardWorkspace.hidden=!active;
+    document.querySelector('.workspace').classList.toggle('storyboard-mode',active);
+    if(!active)return;
+    metalPreview?.hide();
+    const blocks=project.storyboard?.blocks??[];
+    const rigs=[['','Select cast rig'],...project.actors.map(actor=>[actor.id,actor.name])];
+    const presets=Object.entries(storyboardShots).map(([key,shot])=>[key,shot.name]);
+    const picker=(label,key,choices,value)=>'<label>'+label+'<select data-board-field="'+key+'">'+
+      choices.map(([id,name])=>option(id,name,value)).join('')+'</select></label>';
+    boardGrid.innerHTML=blocks.length?blocks.map((block,index)=>`
+      <article class="storyboard-block" data-board-block="${escapeHTML(block.id)}" aria-labelledby="board-heading-${index}">
+        <header><h3 id="board-heading-${index}">Scene block ${index+1}</h3><span class="storyboard-time"></span></header>
+        <div class="storyboard-fields">
+          ${picker('Character rig','actor',rigs,block.actor)}
+          ${picker('Camera shot','shot',presets,block.shot)}
+        </div>
+        <label>Dialogue<textarea data-board-field="text" maxlength="450">${escapeHTML(block.text)}</textarea></label>
+        <div class="storyboard-fields">
+          <label>Duration (frames)<input type="number" data-board-field="frames" min="1" max="${60*fps}" value="${block.frames}"></label>
+          <label><span class="storyboard-reference"></span><input type="file" data-board-field="reference" accept="audio/*"></label>
+        </div>
+        <p class="storyboard-state" role="status"></p>
+        <div class="actions">
+          ${button('Queue dialogue','data-board-action="queue"')}
+          ${button('Go to dialogue','data-board-action="locate"')}
+          ${button('Move earlier','data-board-action="earlier" '+(!index?'disabled':''))}
+          ${button('Move later','data-board-action="later" '+(index===blocks.length-1?'disabled':''))}
+          ${button('Remove block','data-board-action="remove"')}
+        </div>
+      </article>`).join(''):'<p>Add a scene block, then choose a cast rig, camera shot, and dialogue.</p>';
+    boardWorkspace.querySelector('[data-board-action=bind]').disabled=!blocks.length;
+    boardWorkspace.querySelector('[data-board-action=add]').disabled=blocks.length>=storyboardLimit;
+    boardStatus();
+  }
+
+  function storyboardInspector(heading){
+    const board=project.storyboard;
+    const dependencies=['Pocket TTS '+(caps.customVoice?'ready':'needed'),'Rhubarb '+(caps.rhubarb?'ready':'needed')];
+    return heading('Timeline binding',
+      '<label>Start frame<input type="number" min="0" max="'+(Math.min(60*fps,sceneFrames(project))-1)+
+        '" value="'+(board?.start??0)+'" data-board-field="start"></label>'+
+      '<p>Blocks follow in order. Duration sets the time reserved for each shot and line.</p>')+
+      heading('Local dialogue','<p>'+dependencies.join(' · ')+'</p>'+
+        '<p>Load an authorized 3–15 second voice reference for each speaker. Studio keeps references for this session.</p>'+
+        button('Local dependency setup','data-action="local-dependency-setup"'));
+  }
+
+  function applyStoryboard(board=project.storyboard,previous){
+    const candidate={...project,storyboard:board};
+    const tracks=bindStoryboard(candidate,fps,previous);
+    readProject({...candidate,...tracks});
+    stop();Object.assign(project,tracks,{storyboard:board});mark();redraw();
+  }
+
+  async function loadVoiceReference(source,actor,file){
+    if(!file.type.startsWith('audio/')||file.size>9_000_000)throw new Error('Choose an audio reference under 9 MB.');
+    const audio=await toData(file);
+    if(project!==source||!project.actors.some(item=>item.id===actor))return;
+    references.set(actor,audio);
+    drawPanel();status('Voice reference loaded for this session');
+  }
+
+  function queueBlock(block){
+    if(!readyBlock(block))throw new Error('Choose a cast rig and enter dialogue.');
+    if(!caps.customVoice||!caps.rhubarb)throw new Error('Enable Pocket TTS and Rhubarb in Local Dependency Setup.');
+    const reference=references.get(block.actor);
+    if(!reference)throw new Error('Load an authorized voice reference for this speaker.');
+    const source=project;
+    let jobs=boardJobs.get(source);
+    if(!jobs){jobs=new Map();boardJobs.set(source,jobs);}
+    const existing=jobs.get(block.id);
+    if(existing&&existing.state!=='failed')return;
+    applyStoryboard();
+    const span=boardSpans(source.storyboard).find(item=>item.block===block);
+    const line=boundBlock(source,span,fps);
+    if(line.takes.length>=12)throw new Error('This dialogue line already has 12 takes.');
+    const position=span.from,frames=block.frames,actor=block.actor,text=block.text.trim(),camera=block.shot;
+    const job={state:'queued',message:'Queued for Pocket TTS'};
+    jobs.set(block.id,job);boardStatus();
+
+    function currentLine(){
+      if(project!==source||exporting||sequenceLoading||!source.storyboard)return null;
+      const current=boardSpans(source.storyboard).find(item=>item.block.id===block.id);
+      const b=current?.block;
+      return current?.from===position&&b.frames===frames&&b.actor===actor&&b.text.trim()===text&&b.shot===camera
+        ?boundBlock(source,current,fps):null;
+    }
+    dialogueQueue=dialogueQueue.then(async()=>{
+      try{
+        if(!currentLine())throw new Error('Block changed. Apply it and queue the line again.');
+        job.state='running';job.message='Generating with Pocket TTS…';
+        if(project===source)boardStatus();
+        const response=await api('voice',JSON.stringify({text,reference}));
+        const blob=await response.blob();
+        const {audio,buffer}=await readDialogueAudio(blob);
+        if(buffer.duration>frames/fps+.001){
+          throw new Error('The take is longer than this block ('+buffer.duration.toFixed(2)+' s). Increase its duration and retry.');
+        }
+        if(!currentLine())throw new Error('Block changed. Apply it and queue the line again.');
+        job.message='Aligning mouth shapes with Rhubarb…';
+        if(project===source)boardStatus();
+        const timing=await alignTake(blob,text,buffer.duration);
+        if(!timing.cues.length)throw new Error('Rhubarb returned no mouth shapes. Retry the line.');
+        const target=currentLine();
+        if(!target||target.takes.length>=12)throw new Error('Timeline changed. Apply the block and queue the line again.');
+        const take={id:id(),label:'Storyboard take '+(target.takes.length+1),audio,duration:buffer.duration,
+          ...timing,source:'storyboard'};
+        readProject({...source,lines:source.lines.map(line=>line===target?{...target,takes:[...target.takes,take],active:take.id}:line)});
+        stop();target.takes.push(take);target.active=take.id;mark();
+        timeline();seek(displayFrame());
+        if(tab==='Voice'&&selectedLine()===target)drawPanel();
+        jobs.delete(block.id);status('Storyboard dialogue ready');
+      }catch(error){
+        job.state='failed';job.message=error.message;
+      }finally{
+        if(project===source)boardStatus();
+      }
+    });
+  }
+
+  function storyboardAction(key,blockId){
+    if(exporting||sequenceLoading)return;
+    const board=project.storyboard;
+    const block=board?.blocks.find(block=>block.id===blockId);
+    if(key==='add'){
+      const next=project.storyboard??={start:Math.min(frame,sceneFrames(project)-1),blocks:[]};
+      if(next.blocks.length>=storyboardLimit)return;
+      next.blocks.push({id:id(),actor:selectedActor()?.id??'',text:'',shot:'master',frames:4*fps});
+      mark();drawStoryboard();$('panel').querySelector('[data-board-field=start]').value=next.start;
+    }else if(key==='bind'){
+      applyStoryboard();status('Storyboard applied to the timeline');
+    }else if(block){
+      if(key==='queue'){queueBlock(block);return;}
+      if(key==='locate'){
+        const line=boundBlock(project,boardSpans(board).find(item=>item.block===block),fps);
+        if(line){lineId=line.id;shotId=boardShotId(block.id);switchTab('Voice');jump(line.start);redraw();}
+        return;
+      }
+      const blocks=board.blocks.slice(),index=blocks.indexOf(block);
+      if(key==='remove'){
+        const linked=project.lines.some(line=>line.id===boardLineId(block.id));
+        if(linked&&!confirm('Remove this storyboard block and its linked timeline clips?'))return;
+        blocks.splice(index,1);
+        if(linked){applyStoryboard({...board,blocks},board.blocks);return;}
+      }else{
+        const other=index+(key==='earlier'?-1:1);
+        if(other<0||other>=blocks.length)return;
+        [blocks[index],blocks[other]]=[blocks[other],blocks[index]];
+      }
+      project.storyboard={...board,blocks};
+      mark();drawStoryboard();
+    }
+  }
+
+  function storyboardInput(input){
+    const key=input.dataset.boardField;
+    if(!key||key==='reference'||exporting||sequenceLoading)return;
+    const id=input.closest('[data-board-block]')?.dataset.boardBlock;
+    const block=project.storyboard?.blocks.find(block=>block.id===id);
+    if(key==='start'){
+      const start=input.valueAsNumber;
+      if(!Number.isInteger(start)||!input.validity.valid)return;
+      (project.storyboard??={start,blocks:[]}).start=start;
+    }else if(block){
+      if(key==='frames'&&(!Number.isInteger(input.valueAsNumber)||!input.validity.valid))return;
+      block[key]=key==='frames'?input.valueAsNumber:input.value;
+    }else return;
+    mark();boardStatus();
   }
 
   function drawPlanWorkspace() {
@@ -1718,6 +1919,7 @@ async function startStudio() {
   function drawPanel() {
     drawScoreWorkspace();
     drawPlanWorkspace();
+    drawStoryboard();
     const section=$('panel');
     drawModeNavigation();
     const heading=(title,body)=>{
@@ -1727,6 +1929,8 @@ async function startStudio() {
     };
     if(tab==='Plan') {
       drawPlanInspector();
+    } else if(tab==='Storyboard'){
+      section.innerHTML=storyboardInspector(heading);
     } else if(sequencing()) {
       section.innerHTML=sequencePanel(heading);
     } else if(tab==='Nevaeh') {
@@ -1915,12 +2119,17 @@ async function startStudio() {
     return {cues,alignment:'rhubarb'};
   }
 
-  async function newTake(line,blob,label,directed=null) {
-    if(line.takes.length>=12)throw new Error('This dialogue line already has 12 takes.');
+  async function readDialogueAudio(blob) {
     if(blob.size>21_000_000)throw new Error('Choose a take smaller than 21 MB.');
     const audio=await toData(blob);
     const buffer=await decode(audio);
     if(buffer.duration>120)throw new Error('Choose a take under two minutes.');
+    return {audio,buffer};
+  }
+
+  async function newTake(line,blob,label,directed=null) {
+    if(line.takes.length>=12)throw new Error('This dialogue line already has 12 takes.');
+    const {audio,buffer}=await readDialogueAudio(blob);
     let timing={cues:amplitudeCues(buffer),alignment:'energy'};
     if(caps.rhubarb && /^audio\/(wav|wave|x-wav)$/.test(blob.type)) {
       timing=await alignTake(blob,directed?.transcript??line.text,buffer.duration);
@@ -2029,11 +2238,7 @@ async function startStudio() {
       return;
     } else if(key==='reference') {
       const f=input.files[0];
-      if(f){
-        if(!f.type.startsWith('audio/')||f.size>9_000_000)throw new Error('Choose an audio reference under 9 MB.');
-        references.set(line.actor,await toData(f));
-        drawPanel();status('Voice reference loaded for this session');
-      }
+      if(f)await loadVoiceReference(project,line.actor,f);
       return;
     } else if(key==='score-notes') {
       const notes=v.trim().split(/[ ,\n]+/).map(Number);
@@ -2549,6 +2754,10 @@ async function startStudio() {
         switchTab(last==='Import'&&!project.blend?studioModes[mode][0]:last??studioModes[mode][0]);
       }
     }
+    else if(button.dataset.boardAction){
+      try{storyboardAction(button.dataset.boardAction,button.closest('[data-board-block]')?.dataset.boardBlock);}
+      catch(error){report(error);}
+    }
     else if(button.dataset.plan)planAction(button.dataset.plan).catch(report);
     else if(actor){actorId=actor;switchTab('Rig');}
     else if(shot){shotId=shot;jump(selectedShot().start);tab='Camera';redraw();}
@@ -2572,6 +2781,13 @@ async function startStudio() {
     } else if(destination)switchTab(destination);
     else if(work)action(work).catch(report);
     else if(transport)navigate(transport);
+  });
+  document.addEventListener('input',event=>storyboardInput(event.target));
+  boardGrid.addEventListener('change',event=>{
+    const input=event.target;
+    if(input.dataset.boardField!=='reference'||!input.files[0]||exporting)return;
+    const block=project.storyboard?.blocks.find(block=>block.id===input.closest('[data-board-block]')?.dataset.boardBlock);
+    if(block?.actor)loadVoiceReference(project,block.actor,input.files[0]).catch(report);
   });
   $('music-workspace').addEventListener('click',()=>switchTab(tab==='Music'?'Camera':'Music'));
   $('score-workspace').addEventListener('click',e=>{
@@ -3105,7 +3321,7 @@ async function startStudio() {
     ['artwork-root',()=>{switchTab('Artwork');return artworkAction('artwork-root');}],
     ['artwork-illustrated',()=>{switchTab('Artwork');$('panel').querySelector('[data-field=artwork-base]').focus();}],
     ['character-mark',()=>{switchTab('Artwork');return characterAction('character-mark');}],
-    ['nevaeh',showTab('Nevaeh')],
+    ['nevaeh',showTab('Nevaeh')],['storyboard',showTab('Storyboard')],
     ['sequence',showTab('Sequence')],
     ...['add','import','new'].map(key=>['sequence-'+key,()=>{switchTab('Sequence');return sequenceAction('sequence-'+key);}]),
     ['new',newProject],['new-scene',newDialogueScene],['sample',openSample],['open',()=>$('open').click()],['save',()=>$('save').click()],

@@ -18,6 +18,17 @@ git -C "$work/source" checkout -q --detach FETCH_HEAD
 test "$(git -C "$work/source" rev-parse HEAD)" = "$source_commit"
 git -C "$work/source" rev-parse HEAD > "$work/onnxruntime-source.txt"
 cd "$work/source"
+# Sherpa's Intel wheel references this legacy entry point even when it generates speech on CPU.
+# Export the normal ABI with an explicit unsupported status, without linking CoreML.
+cat >> onnxruntime/core/providers/cpu/cpu_provider_factory.cc <<'CPP'
+
+#include "core/providers/coreml/coreml_provider_factory.h"
+
+ORT_API_STATUS_IMPL(OrtSessionOptionsAppendExecutionProvider_CoreML, OrtSessionOptions*, uint32_t) {
+  return OrtApis::CreateStatus(ORT_NOT_IMPLEMENTED, "The Lightek Studio Pocket TTS runtime uses the CPU provider.");
+}
+CPP
+printf '%s\n' OrtSessionOptionsAppendExecutionProvider_CoreML >> onnxruntime/core/providers/cpu/symbols.txt
 MACOSX_DEPLOYMENT_TARGET=11.0 python3 tools/ci_build/build.py \
   --build_dir "$work/build" --config Release --cmake_generator Ninja --parallel 4 \
   --build_shared_lib --skip_tests --skip_submodule_sync \
@@ -46,6 +57,7 @@ class ApiBase(ctypes.Structure):
 library.OrtGetApiBase.restype = ctypes.POINTER(ApiBase)
 api = library.OrtGetApiBase().contents
 assert api.version() == b"1.23.2" and api.get_api(23)
+assert library.OrtSessionOptionsAppendExecutionProvider_CoreML
 PY
 mkdir "$work/package"
 cp "$lib" LICENSE ThirdPartyNotices.txt "$work/onnxruntime-source.txt" "$work/package/"

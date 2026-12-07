@@ -1,3 +1,7 @@
+import {blankStage3D,defaultCamera3D,newObject3D,validateStage3D} from './stage3d-project.mjs';
+import {gripNames} from './stage3d-cinema.mjs';
+import {powerNames,workshopLayout,worldNames} from './stage3d-motion.mjs';
+
 export const screenplayLimit=256_000;
 export const notesLimit=64_000;
 export const emptyPlanning=()=>({script:'',notes:'',casting:{}});
@@ -19,7 +23,7 @@ export function parseScreenplay(source) {
     if(!line){speech=null;continue;}
     const forced=/^\.[^.\s]/.test(line);
     if(slug.test(line)||forced) {
-      scene={heading:line.slice(forced?1:0).trim(),offset:lineStart,line:index+1,shots:[],dialogue:[]};
+      scene={heading:line.slice(forced?1:0).trim(),offset:lineStart,line:index+1,shots:[],dialogue:[],directions:[],actions:[]};
       scenes.push(scene);speech=null;continue;
     }
     if(!scene){
@@ -32,6 +36,8 @@ export function parseScreenplay(source) {
     if(/^\[\[\s*SHOT\b/i.test(line)){
       scene.shots.push({time:NaN,view:'',line:index+1});speech=null;continue;
     }
+    const direction=/^\[\[(WORLD|BLOCK|POWER|GRIP|FOCUS|STORM)\s+(.+)\]\]$/i.exec(line);
+    if(direction){scene.directions.push({kind:direction[1].toUpperCase(),value:direction[2].trim(),line:index+1});speech=null;continue;}
     if(/^\[\[.*\]\]$/.test(line))continue;
     const following=rows[index+1]?.trim();
     const key=speakerKey(line);
@@ -44,6 +50,7 @@ export function parseScreenplay(source) {
       scene.dialogue.push(speech);continue;
     }
     if(speech&&!/^\([^)]*\)$/.test(line))speech.text+=(speech.text?' ':'')+line;
+    else if(!speech)scene.actions.push(line);
   }
   for(const scene of scenes)scene.dialogue=scene.dialogue.filter(line=>line.text);
   return {title,scenes};
@@ -52,6 +59,7 @@ export function parseScreenplay(source) {
 const cueFrames={
   WIDE:['Wide Two-Shot',35,'both'], A:['Actor A Close-Up',65,0], B:['Actor B Close-Up',65,1],
   ESTABLISH:['Establishing Wide',24,'both'], FULL_A:['Actor A Full Shot',35,0], FULL_B:['Actor B Full Shot',35,1],
+  INSERT:['Detail insert',85,'both'], TOP:['High angle',35,'both'], REVERSE:['Reverse angle',50,'both'],
   MED_A:['Actor A Medium Shot',50,0], MED_B:['Actor B Medium Shot',50,1],
   PUSH_A:['Push In on Actor A',65,0,'push'], PUSH_B:['Push In on Actor B',65,1,'push']
 };
@@ -87,13 +95,75 @@ export function blockScreenplayScene(project,scene,title,fps) {
     const [name,focal,subject,move]=preset;
     const target=subject==='both'?subject:project.actors[subject]?.id;
     if(!target)throw new Error('Camera cue '+cue.view+' needs two cast positions.');
-    cuts.set(frame,{id:'script-shot-'+frame,name,start,focal,target,...(move?{move}:{})});
+    const angle={TOP:{elevation:55},REVERSE:{azimuth:160},INSERT:{distance:3}}[cue.view];
+    cuts.set(frame,{id:'script-shot-'+frame,name,start,focal,target,...(move?{move}:{}),
+      ...(angle?{camera3d:{...defaultCamera3D,...angle}}:{})});
     end=Math.max(end,start+1);
   }
   const shots=[...cuts.values()].sort((a,b)=>a.start-b.start);
   if(shots.length>48)throw new Error('A blocked scene supports up to 48 cuts.');
-  const duration=Math.max(project.duration,Math.ceil(end*fps)/fps);
+  const compiled=scene.directions?.length?compileStageDirections(project,scene.directions,shots,fps):null;
+  const duration=Math.max(project.duration,Math.ceil(end*fps)/fps,compiled?.end??0);
   if(duration>60)throw new Error('This scene exceeds 60 seconds. Split it into shorter screenplay scenes.');
   return {...project,title:scene.heading.slice(0,100),show:(title||project.show).slice(0,100),
-    scene:scene.heading.slice(0,100),duration,shots,lines};
+    scene:scene.heading.slice(0,100),duration,shots,lines,
+    ...(compiled?{stage3d:validateStage3D(compiled.stage,duration),use3D:true}:{}),
+    ...(scene.actions?.length?{planning:{...(project.planning??emptyPlanning()),
+      notes:[project.planning?.notes,scene.actions.join('\n')].filter(Boolean).join('\n\n').slice(0,notesLimit)}}:{})};
+}
+
+function compileStageDirections(project,directions,shots,fps) {
+  const stage=JSON.parse(JSON.stringify(project.stage3d??blankStage3D()));
+  let end=0,index=0;
+  const token=()=> 'script-stage-'+(++index);
+  const actor=name=>stage.objects.find(o=>speakerKey(o.name)===speakerKey(name));
+  const time=value=>{
+    const n=Number(value),t=Math.round(n*fps)/fps;
+    if(!Number.isFinite(t)||t<0||t>=60)throw new Error('Cue time must be within the first 60 seconds.');
+    end=Math.max(end,t+1/fps);return t;
+  };
+  const take=(value,min,max)=>{
+    const n=Number(value);
+    if(!Number.isFinite(n)||n<min||n>max)throw new Error('Cue value must be between '+min+' and '+max+'.');
+    return n;
+  };
+  for(const cue of directions){
+    try{
+      const values=(cue.value.match(/"[^"]+"|[^\s"]+/g)??[]).map(v=>v.replace(/^"|"$/g,''));
+      const [first,second,third,fourth,fifth]=values;
+      if(cue.kind==='WORLD'){
+        if(!Object.prototype.hasOwnProperty.call(worldNames,first))throw new Error('Use courtyard, rooftop, or arena.');
+        stage.objects.push(...workshopLayout(first,(kind,name)=>newObject3D(kind,token(),name)));
+        stage.shadows=true;
+      }else if(cue.kind==='BLOCK'){
+        const at=time(first);
+        if(!second)throw new Error('Give the performer name and X, Y, Z coordinates.');
+        const location=[take(third,-12,12),take(fourth,0,12),take(fifth,-12,12)];
+        let object=actor(second);
+        if(!object){
+          object={...newObject3D('box',token(),second.slice(0,100)),performer:true,width:.46,height:1.7,depth:.38};
+          [object.x,object.y,object.z]=location;
+          stage.objects.push(object);
+        }
+        const keys=(object.blocking??[]).filter(key=>key.time!==at);
+        object.blocking=[...keys,{time:at,location}].sort((a,b)=>a.time-b.time);
+      }else if(cue.kind==='POWER'){
+        const start=time(first),object=actor(second??'');
+        if(!object||!Object.prototype.hasOwnProperty.call(powerNames,third))throw new Error('Use an existing performer and aura, impact, orbit, or none.');
+        object.power={kind:third,start,duration:fourth===undefined?1.5:take(fourth,.1,15),color:'#7ddcff'};
+      }else if(cue.kind==='STORM'){
+        stage.storm={start:time(first),strength:take(second,0,100),interval:third===undefined?7:take(third,2,30)};
+      }else{
+        const at=time(first),shot=shots.filter(s=>s.start<=at).pop();
+        const camera=shot.camera3d??={...defaultCamera3D};
+        if(cue.kind==='GRIP'){
+          if(!Object.prototype.hasOwnProperty.call(gripNames,second))throw new Error('Use orbit, rail, crane, or steadicam.');
+          Object.assign(camera,{grip:second,travelX:take(third,-12,12),travelY:take(fourth,-12,12),travelZ:take(fifth,-12,12)});
+        }else{
+          Object.assign(camera,{aperture:take(second,1.4,32),focusNear:take(third,.2,55),focusFar:take(fourth,.2,55)});
+        }
+      }
+    }catch(error){throw new Error('Screenplay line '+cue.line+' — '+error.message);}
+  }
+  return {stage,end};
 }

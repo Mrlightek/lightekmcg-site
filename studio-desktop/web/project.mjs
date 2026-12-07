@@ -1,3 +1,4 @@
+import {validateProduction} from './production-format.mjs';
 import {validateCamera3D,validateStage3D} from './stage3d-project.mjs';
 import {validArtwork,validLipMarks} from './artwork.mjs';
 import {validFocus,validLighting} from './cinematography.mjs';
@@ -192,6 +193,7 @@ export function readProject(p) {
     throw new Error('Choose a version 1 .ltkstudio project.');
   }
   if(p.measuredSet!==undefined)validateSet(p.measuredSet);
+  validateProduction(p);
   if(p.stage3d!==undefined)validateStage3D(p.stage3d,p.duration);
   if(p.use3D!==undefined&&(typeof p.use3D!=='boolean'||(p.use3D&&!p.stage3d)))throw new Error('The stage mode is invalid.');
   const actors = p.actors;
@@ -215,6 +217,13 @@ export function readProject(p) {
   if(titles!==undefined&&(!Array.isArray(titles)||titles.length>48
       ||titles.some(title=>!title||!text(title.id)||!text(title.text,64)
         ||typeof title.detail!=='string'||title.detail.length>80
+        ||(title.style!==undefined&&(!title.style||
+          !['sans-serif','serif','monospace'].includes(title.style.font)||!['left','center','right'].includes(title.style.align)||
+          !['ink','background','accent'].every(key=>typeof title.style[key]==='string'&&/^#[0-9a-f]{6}$/i.test(title.style[key]))||
+          !number(title.style.size,18,100)||!number(title.style.detailSize,12,72)||!number(title.style.weight,100,900)||
+          !number(title.style.tracking,-5,24)||!number(title.style.leading,0,50)||
+          !number(title.style.x,0,100)||!number(title.style.y,0,100)||!number(title.style.opacity,0,100)||
+          typeof title.style.italic!=='boolean'))
         ||!stamp(title.start,p.duration)||title.start>=p.duration
         ||!number(title.duration,Math.min(1/fps,p.duration-title.start),p.duration)||title.start+title.duration>p.duration+1e-8)
       ||new Set(titles.map(title=>title.id)).size!==titles.length)) {

@@ -4,34 +4,27 @@ This inventory compares the Blender 3.4.9 add-on with the standalone editor. “
 
 | Add-on workflow | Standalone coverage | Remaining work |
 | --- | --- | --- |
-| Scene compiler, show bibles, screenplay, production catalog | Partial. Fountain editing and interchange, scene outline, production notes, casting, and shot notes that block into a separate editable scene. | Show and episode catalogs, automatic physical staging from action lines, advanced camera cues and production pack import. |
-| Cameras, grip, optics, staging, multicam | Partial. Named cuts and cameras, focal presets, horizontal sensor-gate framing, anamorphic framing, targets, pans, pushes, pull-backs, timed rack focus across 2.5D subject layers, and 3D perspective with per-shot aiming, dolly, orbit, and focal-length zoom. | Zoom lens profiles, physical aperture and depth of field, Technocrane, Steadicam and rail grip rigs, eyelines, spacing, 180° checks, and multicam dailies. |
-| Editorial, finishing, slates, render queue | Partial. Picture, dialogue, and score lanes, cut-boundary edits, dialogue placement, a timed lower-third track, guides, and one-file MP4 export from trimmed, reordered multi-scene assemblies. | Editorial interchange, additional tracks, render range and FPS, render queue, slates, and dailies burn-ins. |
+| Scene compiler, show bibles, screenplay, production catalog | Fountain outline, scene casting, show bibles, production packs and reel compiler, and timed blocking, grip, focus, storm, and power cues. | Automatic staging from unstructured action lines and a multi-episode catalog workspace. |
+| Cameras, grip, optics, staging, multicam | 2.5D layer focus, per-shot 3D lens and aperture, grip rigs, performer marks and stage formations, continuity checks, and six-angle dailies. | Full lens profiles, occlusion-aware eyelines, and separately recorded camera ISOs. |
+| Editorial, finishing, slates, render queue | Picture, dialogue, score, and lower thirds, mixed 2.5D/3D sequences, persistent ranged MP4 and 3D EXR/Cryptomatte queue, dailies with burn-ins, and OTIO, CMX EDL, and XML exports. | Multi-track editorial import, additional tracks, slates, variable FPS, and HDR lighting pass exports. |
 | Voices, performance, lip sync, utterance graphs | Partial. Local stock and reference voices, WAV takes, dialogue placement, Rhubarb, mouth timing, and Nevaeh delivery, hold, and gaze drafts. | Utterance graph import and export, per-syllable direction, take recovery, pinned take manifests, and performance capture. |
-| Character creator, cutouts, pose and motion tools | Partial. Bundled characters, portrait-based and illustrated character creation, Blender cutout layer slots with positioning and parallax, four-point lip marking, Vision mouth fitting, reusable character files, facial motion, 2.5D head deformation, arm IK guides, and editable staging keys for horizontal position, depth, and head angle. | Pose capture, bone-bound limbs, authored mouth drawings, wardrobe masks, editable relief, reusable motions, and custom mesh characters. |
-| Material and lighting tools, character finishes | Partial. Baked 3.4.9 chair finishes, per-shot actor-follow key and fill, exposure, and a set practical, and 3D solid color, roughness, metalness and editable sign lettering. | Texture-driven PBR materials, geometry-aware lighting and shadows, gobos, skin and hair controls, and a native finishing path. |
+| Character creator, cutouts, pose and motion tools | Skinned GLB import and joint poses, bundled characters, portrait-based and illustrated character creation, Blender cutout layer slots with positioning and parallax, four-point lip marking, Vision mouth fitting, reusable character files, facial motion, 2.5D head deformation, arm IK guides, and editable staging keys for horizontal position, depth, and head angle. | Pose capture, bone-bound limbs, authored mouth drawings, wardrobe masks, editable relief, reusable motions, and in-app mesh authoring, IK, and morph targets. |
+| Material and lighting tools, character finishes | Texture-driven PBR, skin and hair shading, shadow maps, and gobos in 3D. Baked chair finishes, per-shot portrait light, exposure, and practicals in 2.5D. | Custom gobo textures, subsurface scattering, groom shading, and a native finishing path. |
 | Set and Prop Builder, asset library, CAD, signs | Partial. Measured rooms with editable floor, walls, and rear doorway, feet/inches entry, chair/desk/bench presets, floor placement, grid snapping, and reusable .ltkset assemblies, and Blender dimension-preset import for rooms, chairs, and desks. The sample scene keeps its furniture finishes, placement anchors, and outdoor presets. The 3D stage supports primitives and editable OBJ placement. | Freeform walls, mesh authoring and full sign recipes, photo fit, rotation and wall snapping, and broader asset libraries. |
 | Photo-to-2.5D, Reference Canvas, Scan Studio | Partial. Transparent portrait import, manual outline tracing with a Core Graphics path on Mac, and legacy Blender metadata intake. | Automatic photo-layer extraction, depth relief, scan reconstruction, and editable asset conversion. |
-| World Conditions, weather, stagecraft | Partial. Deterministic rain, snow, and fog layers with intensity and wind for precipitation, and a 3D gravity drop to the floor. | Object collisions, bounce, jumps, slides, trails, gusts that affect scene objects, visibility checks, sleet, hail, frost, thunder and lightning, and solver-driven stage motion. |
+| World Conditions, weather, stagecraft | Local box contacts, gravity, bounce, friction, trails, height-based 3D fog volume, lightning and thunder, deterministic 2.5D rain and snow, and Workshop worlds and powers. | Mesh colliders and constraints, gust forces, visibility checks, precipitation accumulation, sleet, hail, and frost. |
 
 The Music workspace uses the same project format, playback and export pipeline across the Mac and Windows launch paths. Track platform acceptance separately from feature coverage.
 
 
-## Native graphics order
-
-1. Complete the add-on foundations. Finish the mesh and rig controls, then port the stage assembly, rendering, and motion interchange commands still listed in the Mac menus.
-2. Port additive graphics tools using editable Studio scene data. This includes signs, artwork shapes and masks, and shot slates.
-3. Bring over effects with preview and export parity. This includes gobos, advanced weather, and cinematic finishing. Keep the CPU renderer path for export and systems without a usable Metal device.
-
-The source add-on folders also include the Blender workspace and Nevaeh bridge. The workspace navigation and selected assistant directing actions have standalone equivalents. Blender-specific operators and datasets are tracked by the workflow rows above.
-
-
 ## 3D production checklist
 
-| Area | In standalone | Next parity checks |
+| Area | In standalone | Remaining parity and acceptance |
 | --- | --- | --- |
-| 3D scene and camera | Depth-tested meshes, primitive props, OBJ import, per-shot orbit, dolly and lens zoom | Rigged mesh import, shared geometry and asset instances, Technocrane, Steadicam and dolly rail rigs, f-stop and depth-based focus, eyeline and 180° checks, group blocking, six-angle multicam dailies |
-| Graphics and materials | 3D sign lettering, color, roughness, metalness, key lighting | Sign recipes and editable typography, photo surfaces, PBR maps, skin and hair shading, shadows, gobos, bloom and lens streaks |
-| Motion and world | Timeline gravity drop to first floor contact | Collisions and rebound, jumps and slides, glowing trails, volumetric weather, lightning and thunder, Creator Workshop layouts and power previews |
-| Production planning and handoff | Fountain and Nevaeh draft controls, timed cuts, multi-scene MP4 | Show-bible and production-pack import, more script-to-stage cues, EXR and Cryptomatte, render queue and editorial interchange |
-| Runtime | Shared WebGL 3D frames and Metal compositing input | Verify WebGL, native Metal presentation, and export on the Intel Big Sur Mac |
+| Characters and materials | GLB skin weights and animation, joint offsets, texture-driven PBR, skin and hair shading modes, shadow maps, and window/blinds gobos | Mesh and skeleton authoring, facial morph animation, IK and retargeting, groom curves, subsurface scattering, and arbitrary Blender materials |
+| Camera and production | Technocrane, Steadicam, dolly rail, focus rack and aperture, 180°/framing/facing checks, group formations, and six-angle PNG or MP4 dailies | Full lens profiles, occlusion-aware eyeline checks, and separately recorded camera ISOs |
+| Graphics and effects | Editable sign and lower-third typography, bloom and lens streaks, box contacts, jumps, slides, trails, depth-based fog, rain and snow volumes, lightning and thunder, Creator Workshop worlds and powers | Full rigid-body shapes and constraints, fog shadows, richer precipitation volumes, and reusable sign and effects recipes |
+| Planning and finishing | 3.4.9 show bibles and production packs, timed reel compilation, explicit Fountain stage cues, persistent ranged MP4 and EXR/Cryptomatte queue, and linked OTIO/EDL/XML cuts in and out | Free-form action-to-staging, full episode editorial beyond reels, scene-linear HDR lighting passes, variable render FPS, and multi-track editorial import |
+| Platform acceptance | Shared local scene renderer, projects, and export pipeline on the Mac and Windows launch paths | On-device native Mac Big Sur and Windows acceptance, and a native Metal mesh renderer |
+
+The add-on's Blender workspace and Nevaeh bridge also include authoring, operator and asset workflows tracked in the table above.

@@ -82,11 +82,33 @@ A sequence stores scene snapshots. **Open scene copy** opens a snapshot in the s
 
 ### 3D stage
 
-Open **Stage → Open 3D Stage**, then activate it. Add boxes, spheres, cylinders, or a sign with editable lettering. **Import OBJ Mesh** imports geometry from a single OBJ file and fits its longest dimension to one meter. The importer supports vertices and polygon faces, including negative indices, with triangle fan conversion for convex faces. Materials and geometry remain editable in the Studio project. A scene supports 24 objects and 12,000 imported triangles.
+Open **Stage → Open 3D Stage**, then activate it. The scene can hold up to 24 objects and 12,000 imported triangles. **Switch to 2.5D stage** keeps the 3D setup in the project. Sequences can mix 2.5D and 3D scenes. WebGL renders the 3D stage and supplies picture layers to the macOS Metal preview compositor. Preview and local MP4 share the same camera, rig, lighting, motion and effects code.
 
-- **3D** controls object size, position, elevation, yaw, base color, roughness, and metalness. Set the floor, backdrop, and key-light level. Raise an object and choose **Drop at playhead** to cue gravity toward the floor.
-- **Camera** controls the 3D camera position and aim per shot. Choose a dolly or orbit move and optionally animate the focal length. Studio reuses the existing lens and gate settings.
-- **Switch to 2.5D stage** returns to the existing stage while preserving the 3D setup. Saved sequences can mix 2.5D and 3D scenes. The 3D view uses WebGL and feeds the existing Metal preview compositor on Mac. Local MP4 export renders the same 3D view and composites dialogue, weather, and titles through the shared Studio pipeline.
+- **Objects and characters.** Add primitives and editable signs, import a convex-polygon OBJ, or use **Import rigged GLB** for embedded glTF 2.0 triangle meshes. Imported assets fit their longest dimension to the object scale. GLB keeps joint weights, node hierarchy, UV maps, normals, and skeletal clips. Pick a clip, set its start and speed, and adjust the roll of individual joints. Use embedded images or set base-color, packed roughness/metalness (green/blue), and normal maps. Use **Skin** or **Hair** on an entire object or a named GLB material slot.
+- **Camera and blocking.** Set a camera's starting position and choose **Technocrane**, **Steadicam**, **Dolly rail**, or **Free orbit**. Adjust rig travel, inertia, boom, swing, weight shift, and camera roll where applicable. The camera's starting and ending focus distances drive a rack across the shot, with defocus computed from the depth buffer, focal length, film gate, and f-stop. Mark performers for line, arc, or staggered group formations. Pick the two continuity subjects, set the reference side, and check framing and facing. **Export six-angle dailies** saves a contact sheet at the playhead. **Queue** can render the same layout as MP4 with timecode and scene audio.
+- **Lighting and graphics.** Enable depth-map cast shadows and set a window or blinds gobo, bloom, lens streaks, and fog density and tint. Sign and lower-third text have typeface, size, weight, alignment, tracking, line spacing, italics, and color controls. A vertical bar starts a new sign line.
+- **Stagecraft.** Use **Drop**, **Jump**, or **Slide with collisions** at the playhead. Mark props as collision solids. Motion uses fixed 60 Hz contact steps with gravity, bounce, floor friction, mass, and optional trails. Collision shapes use yaw-expanded boxes. Set depth-tested rain or snow, wind, fog, and lightning in the 3D inspector. Thunder renders to the same audio mix as the timeline. Creator Workshop can build city, island, frontier, resort, rooftop, courtyard, and arena layouts as editable props. Assign and cue flight, speed, strength, shield, solar light, and other power effects independently of the character animation.
+
+GLB import supports embedded PNG, JPEG, and WebP maps, four joint influences per vertex, and standard skeletal translation, rotation, and scale tracks. Export Blender assets as triangulated, simplified GLBs. Blender procedural shader graphs, morph-target animation, compressed GLB geometry, groom curves, and IK constraints need conversion or further porting.
+
+### Show bibles, production packs, and editorial
+
+- In **Plan**, open **Load built-in catalog** for the 3.4.9 show bibles and original production templates, including *Nerd Gang · Signed*. Save or import .ltkbible and .ltkpack documents. Edit bible sections or pack segments and build editable reels. Long productions are divided into .ltkcut reels under the existing four-minute and 24-clip limits. Timed camera coverage, cue notes, titles, and editable set layouts are carried into the scenes.
+- Fountain recognizes the following stage directions. Wrap names with spaces in double quotes. A blocking cue moves an existing 3D object of the same name, or creates a stand-in. Unstructured action lines remain in the scene notes.
+
+      [[WORLD courtyard]]
+      [[BLOCK 0 "Lead Actor" -1 0 0]]
+      [[BLOCK 3 "Lead Actor" 1.5 0 0]]
+      [[SHOT 0 TOP]]
+      [[GRIP 0 crane 2 1 -1]]
+      [[FOCUS 0 2.8 4 7]]
+      [[POWER 3 "Lead Actor" shield 2]]
+      [[STORM 4 65 8]]
+
+  Coordinates are X, Y, Z in meters. Grip takes X, Y, Z travel. Focus takes f-stop and near/end focus distances in meters. Power takes an effect name and duration. Storm takes first flash time, intensity percent, and interval in seconds.
+
+- In **Queue**, snapshot the current scene, sequence, or six-angle dailies. Choose the frame range and output size, then run the local MP4 queue. Frame range ends are exclusive. Jobs survive an app restart, and an interrupted job can be run again. The queue supports 12 jobs and 192 MB of source snapshots. Output is 24 fps. For an all-3D source, choose **EXR with Cryptomatte** to export a ZIP of numbered RGBA, camera-space Z, and antialiased object matte frames. The EXR color channels contain the linearized preview. Queue up to 120 frames per EXR range and keep each archive under 160 MB. Studio includes a manifest in the archive and Cryptomatte metadata in each frame.
+- Export the current sequence to OpenTimelineIO, CMX 3600 EDL, or Final Cut Pro 7 XML. Studio uses each scene's MP4 as the media reference. You can set a clip's **Editorial media reference** in **Sequence** to link an existing render. OTIO and XML describe picture and scene-mix tracks. CMX exports picture cuts. Use **Import editorial cut** to apply 24 fps cuts from OTIO, EDL, or XML to source scenes already loaded in the sequence. Match the editorial media reference for each source. Transitions, speed changes, and gaps need to be flattened before import.
 
 ### Measured sets
 

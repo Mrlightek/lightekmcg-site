@@ -6,20 +6,46 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
+import re
 import secrets
 import shutil
 import sys
 import subprocess
 import tempfile
+from threading import Lock
 from urllib.parse import parse_qs, urlsplit
 import webbrowser
+from zipfile import ZIP_DEFLATED, ZipFile
 
 import nevaeh_director
 
 ROOT = Path(__file__).resolve().parent
 TOKEN = secrets.token_urlsafe(24)
 JOBS = None
+QUEUE_LOCK = Lock()
+QUEUE_JOB_CAP = 12
+QUEUE_BYTES_CAP = 192_000_000
 REPOSITORY = Path(os.environ.get("LIGHTEK_STUDIO_REPO", ROOT.parent))
+
+
+def queue_directory():
+    if os.environ.get("LIGHTEK_RENDER_QUEUE"):
+        return Path(os.environ["LIGHTEK_RENDER_QUEUE"])
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Application Support" / "Lightek Studio" / "Render Queue"
+    base = os.environ.get("LOCALAPPDATA") if os.name == "nt" else os.environ.get("XDG_DATA_HOME")
+    return (Path(base) if base else Path.home() / ".local" / "share") / "lightek-studio" / "renders"
+
+
+def atomic_bytes(target, data):
+    with tempfile.NamedTemporaryFile(dir=target.parent, prefix=".render-", delete=False) as handle:
+        pending = Path(handle.name)
+        try:
+            handle.write(data)
+            handle.close()
+            pending.replace(target)
+        finally:
+            pending.unlink(missing_ok=True)
 
 
 def dependency(relative):
@@ -118,6 +144,8 @@ class StudioHandler(SimpleHTTPRequestHandler):
                 self.send_json(nevaeh_director.interpret(json.loads(self.body(96_000))))
             elif path == ["", "api", "import"]:
                 self.import_blend()
+            elif path[:3] == ["", "api", "render-queue"]:
+                self.render_queue(path[3:])
             elif path == ["", "api", "render"]:
                 self.send_json({"job": Path(tempfile.mkdtemp(dir=JOBS)).name})
             elif len(path) == 5 and path[1:3] == ["api", "render"]:
@@ -133,6 +161,65 @@ class StudioHandler(SimpleHTTPRequestHandler):
             self.send_json({"error": str(error)}, 400)
         except (KeyError, TypeError):
             self.send_json({"error": "Invalid Studio request."}, 400)
+
+    def render_queue(self, parts):
+        directory = queue_directory()
+        if parts == ["list"]:
+            with QUEUE_LOCK:
+                entries = [json.loads(file.read_bytes()) for file in directory.glob("*.job.json")]
+            self.send_json({"jobs": entries})
+            return
+        if len(parts) != 2 or not re.fullmatch(r"[a-zA-Z0-9-]{1,80}", parts[1]):
+            raise ValueError("Invalid queue operation.")
+        action, identifier = parts
+        snapshot = directory / (identifier + ".source.json")
+        metadata = directory / (identifier + ".job.json")
+        if action == "get":
+            with QUEUE_LOCK:
+                if not metadata.is_file() or not snapshot.is_file():
+                    raise ValueError("The render snapshot no longer exists.")
+                source = snapshot.read_bytes()
+            self.send_data(source, "application/json")
+            return
+        if action == "remove":
+            with QUEUE_LOCK:
+                metadata.unlink(missing_ok=True)
+                snapshot.unlink(missing_ok=True)
+            self.send_json({"removed": True})
+            return
+        if action != "add" and action != "state":
+            raise ValueError("Invalid queue operation.")
+        item = json.loads(self.body(96_010_000 if action == "add" else 4096))
+        if not isinstance(item, dict):
+            raise ValueError("Invalid queue job.")
+        with QUEUE_LOCK:
+            directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+            if action == "add":
+                info, source = item.get("meta"), item.get("source")
+                if not isinstance(info, dict) or info.get("id") != identifier or not isinstance(source, dict):
+                    raise ValueError("A render job requires metadata and a source snapshot.")
+                if metadata.exists() or sum(1 for _ in directory.glob("*.job.json")) >= QUEUE_JOB_CAP:
+                    raise ValueError("The render queue already contains this job or has 12 jobs.")
+                data = json.dumps(source, ensure_ascii=False, separators=(",", ":")).encode()
+                total = sum(file.stat().st_size for file in directory.glob("*.source.json"))
+                if len(data)>96_000_000 or total+len(data)>QUEUE_BYTES_CAP:
+                    raise ValueError("Render snapshots exceed local queue storage. Remove a completed job.")
+                serialized = json.dumps(info).encode()
+                if len(serialized)>4096:
+                    raise ValueError("Invalid queue metadata.")
+                atomic_bytes(snapshot, data)
+                try:
+                    atomic_bytes(metadata, serialized)
+                except OSError:
+                    snapshot.unlink(missing_ok=True)
+                    raise
+            else:
+                if item.get("state") not in ("queued", "rendering", "done", "failed"):
+                    raise ValueError("Invalid queue state.")
+                info = json.loads(metadata.read_bytes())
+                info.update(state=item["state"], message=str(item["message"])[:600] if item.get("message") else None)
+                atomic_bytes(metadata, json.dumps(info).encode())
+        self.send_json({"saved": True})
 
     def voice(self):
         ffmpeg = executable("ffmpeg")
@@ -259,6 +346,12 @@ try {
             shutil.rmtree(job)
             self.send_json({"canceled": True})
             return
+        if action == "exr":
+            self.append_exr(job)
+            return
+        if action == "finish-exr":
+            self.finish_exr(job)
+            return
         if action == "frames":
             data = self.body(10_000_000)
             file = job / "frames.mjpeg"
@@ -280,6 +373,43 @@ try {
              "-shortest", str(out)], timeout=300)
         self.send_data(out.read_bytes(), "video/mp4", filename="Lightek-Studio-Cut.mp4")
         shutil.rmtree(job)
+
+    def append_exr(self, job):
+        archive = job / "frames.zip"
+        if archive.exists() and archive.stat().st_size > 160_000_000:
+            raise ValueError("The EXR archive exceeds the local save limit. Queue a shorter range.")
+        number = parse_qs(urlsplit(self.path).query).get("frame", [""])[0]
+        if not re.fullmatch(r"[0-9]{1,6}", number):
+            raise ValueError("Invalid EXR frame number.")
+        data = self.body(80_000_000)
+        if not data.startswith(b"\x76\x2f\x31\x01") or len(data) < 250:
+            raise ValueError("Studio could not encode the EXR frame.")
+        with ZipFile(archive, "a", compression=ZIP_DEFLATED, compresslevel=1) as frames:
+            name = f"frame-{int(number):06}.exr"
+            if name in frames.namelist() or len(frames.namelist()) >= 120:
+                raise ValueError("Duplicate frame or EXR range limit reached.")
+            frames.writestr(name, data)
+        self.send_json({"frame": int(number)})
+
+    def finish_exr(self, job):
+        archive = job / "frames.zip"
+        if not archive.is_file() or archive.stat().st_size > 160_000_000:
+            raise ValueError("The EXR archive is empty or exceeds the local save limit.")
+        description = json.loads(self.body(8192))
+        if not isinstance(description, dict):
+            raise ValueError("Invalid EXR manifest.")
+        with ZipFile(archive, "a", compression=ZIP_DEFLATED) as frames:
+            frames.writestr("manifest.json", json.dumps(description, indent=2))
+        try:
+            self.send_response(200)
+            self.send_header("Content-Type", "application/zip")
+            self.send_header("Content-Length", str(archive.stat().st_size))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            with archive.open("rb") as source:
+                shutil.copyfileobj(source, self.wfile)
+        finally:
+            shutil.rmtree(job)
 
 
 def main():

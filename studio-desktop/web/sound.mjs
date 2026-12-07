@@ -1,3 +1,4 @@
+import {thunderCues} from './stage3d-motion.mjs';
 import {activeTake,fps} from './project.mjs';
 import {channels,drums} from './score.mjs';
 
@@ -117,6 +118,18 @@ function wav(samples) {
 async function mixSamples(project) {
   const output=new Float32Array(Math.round(project.duration*sampleRate));
   if(project.music) score(output,project);
+  const storm=project.use3D!==false?project.stage3d?.storm:null;
+  for(const cue of thunderCues(storm,project.duration)){
+    const offset=Math.round((cue+.28)*sampleRate);
+    let low=0,seed=(offset|0)+897;
+    for(let i=0;i<2*sampleRate&&offset+i<output.length;i++){
+      seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;
+      const t=i/sampleRate,noise=(seed>>>0)/2147483648-1;
+      low+=(noise-low)*.022;
+      const rumble=low*.83+Math.sin(t*211)*Math.exp(-t*4)*.16;
+      output[offset+i]+=rumble*storm.strength/100*Math.min(1,t*60)*Math.exp(-t*2.2);
+    }
+  }
   for(const line of project.lines) {
     const take=activeTake(line);
     if(!take) continue;
@@ -130,8 +143,8 @@ async function mixSamples(project) {
 }
 
 
-export async function makeMix(project) {
-  return wav(await mixSamples(project));
+export async function makeMix(project,from=0,to=Infinity) {
+  return wav((await mixSamples(project)).subarray(from*sampleRate/fps,to*sampleRate/fps));
 }
 
 async function sequenceSamples(clips) {
@@ -154,8 +167,8 @@ async function sequenceSamples(clips) {
   return output;
 }
 
-export async function makeSequenceMix(clips) {
-  return wav(await sequenceSamples(clips));
+export async function makeSequenceMix(clips,from=0,to=Infinity) {
+  return wav((await sequenceSamples(clips)).subarray(from*sampleRate/fps,to*sampleRate/fps));
 }
 
 export function preparePlayback(project,options) {

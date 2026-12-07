@@ -1,3 +1,5 @@
+import {loadStageTextures} from './stage3d-assets.mjs';
+import {stormFlash} from './stage3d-motion.mjs';
 import {renderStage3D} from './stage3d-render.mjs';
 import {orderedLayers} from './artwork.mjs';
 import {focusAmount} from './cinematography.mjs';
@@ -18,6 +20,7 @@ const floorStart = 516;
 const floorEnd = 1360;
 
 export async function loadArt(project) {
+  await loadStageTextures(project.stage3d);
   const sources = new Set([chairAtlas, ...project.actors.flatMap(actor => [actor.art,...orderedLayers(actor.layers).map(layer=>layer.art)])]);
   const entries=await Promise.all([...sources].map(async url => {
     if(images.has(url))return [url,images.get(url)];
@@ -296,7 +299,7 @@ export function cameraView(project,time) {
     case 'left': x-=1280*amount*progress/scale; break;
     case 'right': x+=1280*amount*progress/scale; break;
   }
-  return {shot,scale,x,y,progress,time};
+  return {shot,scale,x,y,progress,time,effectiveWidth};
 }
 
 function backdrop(c, project, pan) {
@@ -404,14 +407,59 @@ function drawCast(c,project,time,view,selected) {
 
 function finishFrame(c,project,time) {
   weatherLayer(c,project.weather,time,true);
+  const storm=project.use3D!==false?project.stage3d?.storm:null, flash=stormFlash(storm,time);
+  if(flash>.04){
+    c.save();
+    c.globalAlpha=Math.min(1,flash);
+    const seed=Math.floor((time-storm.start)/storm.interval), x=400+((seed*199)%610);
+    const points=Array.from({length:10},(_,i)=>[x+i*9+Math.sin(i*3.23+seed)*31,i*39]);
+    path(c,'#a3caff80',points,9);
+    path(c,'#e8f4ff',points,2);
+    path(c,'#abbfff',[[points[4][0],156],[x-39,200],[x-78,277]],1.4);
+    c.restore();
+  }
   vignette(c);
   lowerThird(c,project,time);
+}
+
+export const defaultTitleStyle={font:'sans-serif',align:'left',ink:'#fff5ea',background:'#201a1a',accent:'#f1b071',
+  size:32,detailSize:21,weight:700,tracking:0,leading:10,x:5,y:92,opacity:93,italic:false};
+
+function styleTitle(c,title){
+  const style=title.style, padding=16;
+  const font=(size,weight)=>(style.italic?'italic ':'')+weight+' '+size+'px '+style.font;
+  const measure=text=>[...text].reduce((width,char)=>width+c.measureText(char).width,0)+Math.max(0,[...text].length-1)*style.tracking;
+  c.font=font(style.size,style.weight);
+  const headlineWidth=measure(title.text);
+  c.font=font(style.detailSize,400);
+  const detailWidth=title.detail?measure(title.detail):0;
+  const width=Math.min(1200,Math.max(headlineWidth,detailWidth)+2*padding);
+  const height=2*padding+style.size+(title.detail?style.leading+style.detailSize:0);
+  const align=style.align==='center'?.5:style.align==='right'?1:0;
+  const x=Math.max(0,Math.min(1280-width,1280*style.x/100-width*align));
+  const y=Math.max(0,Math.min(720-height,720*style.y/100-height));
+  c.save();c.globalAlpha=style.opacity/100;
+  rect(c,style.background,x,y,width,height);rect(c,style.accent,x,y,4,height);
+  c.restore();
+  c.fillStyle=style.ink;
+  c.textBaseline='middle';
+  const line=(text,at)=>{
+    const widthText=measure(text), fit=Math.min(1,(width-padding*2)/Math.max(1,widthText));
+    c.save();c.translate(x+padding+(width-padding*2-widthText*fit)*align,at);c.scale(fit,1);
+    if(style.tracking){
+      for(const char of text){c.fillText(char,0,0);c.translate(c.measureText(char).width+style.tracking,0);}
+    }else c.fillText(text,0,0);
+    c.restore();
+  };
+  c.font=font(style.size,style.weight);line(title.text,y+padding+style.size/2);
+  if(title.detail){c.font=font(style.detailSize,400);line(title.detail,y+padding+style.size+style.leading+style.detailSize/2);}
 }
 
 function lowerThird(c,project,time) {
   const title=lastAt((project.titles ?? []).filter(item=>time<item.start+item.duration-1e-8),time);
   if(!title)return;
   c.save();
+  if(title.style){styleTitle(c,title);c.restore();return;}
   c.textBaseline='alphabetic';
   c.font='bold 32px -apple-system, system-ui, sans-serif';
   const headlineWidth=c.measureText(title.text).width;

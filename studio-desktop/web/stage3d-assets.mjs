@@ -1,0 +1,279 @@
+const assetLimit=8_000_000;
+const components={SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT4:16};
+const kinds={5120:[1,'getInt8',127],5121:[1,'getUint8',255],5122:[2,'getInt16',32767],
+  5123:[2,'getUint16',65535],5125:[4,'getUint32',4294967295],5126:[4,'getFloat32',1]};
+const identity=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1];
+const multiply=(a,b)=>identity.map((_,i)=>{
+  const row=i%4,col=i-row;
+  return a[row]*b[col]+a[4+row]*b[col+1]+a[8+row]*b[col+2]+a[12+row]*b[col+3];
+});
+const transform=(m,p)=>[0,1,2].map(i=>m[i]*p[0]+m[i+4]*p[1]+m[i+8]*p[2]+m[i+12]);
+function normalMatrix(m){
+  const a=m[0],b=m[4],c=m[8],d=m[1],e=m[5],f=m[9],g=m[2],h=m[6],i=m[10];
+  const values=[e*i-f*h,c*h-b*i,b*f-c*e, f*g-d*i,a*i-c*g,c*d-a*f, d*h-e*g,b*g-a*h,a*e-b*d];
+  const det=a*values[0]+b*values[3]+c*values[6];
+  return Math.abs(det)>1e-8?p=>[0,1,2].map(i=>(values[i]*p[0]+values[i+3]*p[1]+values[i+6]*p[2])/det):p=>p;
+}
+const lerp=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
+
+function matrix(node,pose) {
+  if(node.matrix)return node.matrix;
+  const [x,y,z,w]=pose.rotation??node.rotation??[0,0,0,1];
+  const [sx,sy,sz]=pose.scale??node.scale??[1,1,1];
+  const [tx,ty,tz]=pose.translation??node.translation??[0,0,0];
+  return [(1-2*y*y-2*z*z)*sx,(2*x*y+2*w*z)*sx,(2*x*z-2*w*y)*sx,0,
+    (2*x*y-2*w*z)*sy,(1-2*x*x-2*z*z)*sy,(2*y*z+2*w*x)*sy,0,
+    (2*x*z+2*w*y)*sz,(2*y*z-2*w*x)*sz,(1-2*x*x-2*y*y)*sz,0,tx,ty,tz,1];
+}
+
+function access(data,binary,index,type) {
+  const a=data.accessors?.[index],view=data.bufferViews?.[a?.bufferView];
+  const kind=kinds[a?.componentType],width=components[a?.type];
+  if(!a||!view||view.buffer!==0||a.sparse||!kind||a.type!==type||
+    !Number.isInteger(a.count)||a.count<0||a.count>40_000)throw new Error('Unsupported GLB accessor.');
+  const [size,read,max]=kind,stride=view.byteStride??width*size;
+  const offset=(view.byteOffset??0)+(a.byteOffset??0);
+  if(!Number.isInteger(offset)||offset<0||stride<width*size||offset+(a.count-1)*stride+width*size>binary.byteLength||
+      offset+(a.count-1)*stride+width*size>(view.byteOffset??0)+view.byteLength)
+    throw new Error('A GLB accessor runs beyond its binary buffer.');
+  return Array.from({length:a.count},(_,i)=>Array.from({length:width},(_,j)=>{
+    const number=binary[read](offset+i*stride+j*size,true);
+    if(!Number.isFinite(number))throw new Error('The GLB contains non-finite values.');
+    return a.normalized?Math.max(-1,number/max):number;
+  }));
+}
+
+export function parseGLB(buffer) {
+  if(buffer.byteLength<28||buffer.byteLength>assetLimit)throw new Error('Choose an embedded GLB up to 8 MB.');
+  const view=new DataView(buffer);
+  if(view.getUint32(0,true)!==0x46546c67||view.getUint32(4,true)!==2||view.getUint32(8,true)!==buffer.byteLength)
+    throw new Error('Choose a glTF 2.0 binary GLB.');
+  let data,bin;
+  for(let offset=12;offset+8<=view.byteLength;){
+    const length=view.getUint32(offset,true),kind=view.getUint32(offset+4,true);
+    offset+=8;
+    if(offset+length>view.byteLength)throw new Error('Truncated GLB chunk.');
+    if(kind===0x4e4f534a)data=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,offset,length)));
+    if(kind===0x004e4942)bin=new DataView(buffer,offset,length);
+    offset+=length;
+  }
+  if(!data||!bin||!Array.isArray(data.nodes)||data.nodes.length>256)throw new Error('The GLB requires embedded mesh and node data.');
+  const read=(index,type)=>access(data,bin,index,type);
+  const nodes=data.nodes.map((node,i)=>({name:String(node.name??'Joint '+(i+1)).slice(0,100),
+    matrix:node.matrix,translation:node.translation,rotation:node.rotation,scale:node.scale,parent:-1}));
+  data.nodes.forEach((node,i)=>(node.children??[]).forEach(child=>{
+    if(!nodes[child]||nodes[child].parent!==-1)throw new Error('Invalid GLB node hierarchy.');
+    nodes[child].parent=i;
+  }));
+  let triangleCount=0;
+  const parts=[];
+  const skins=(data.skins??[]).map(s=>({joints:s.joints,bind:s.inverseBindMatrices===undefined?
+    s.joints.map(()=>identity):read(s.inverseBindMatrices,'MAT4')}));
+  for(const [nodeIndex,node] of data.nodes.entries()){
+    if(node.mesh===undefined)continue;
+    for(const p of data.meshes[node.mesh].primitives){
+      if((p.mode??4)!==4)throw new Error('Use triangle primitives for GLB meshes.');
+      const points=read(p.attributes.POSITION,'VEC3');
+      const indices=p.indices===undefined?points.map((_,i)=>i):read(p.indices,'SCALAR').flat();
+      if(indices.length%3||indices.some(i=>!Number.isInteger(i)||!points[i]))throw new Error('Invalid GLB triangle indices.');
+      triangleCount+=indices.length/3;
+      if(triangleCount>12_000)throw new Error('Reduce the GLB to 12,000 triangles before import.');
+      const normals=p.attributes.NORMAL===undefined?null:read(p.attributes.NORMAL,'VEC3');
+      const uv=p.attributes.TEXCOORD_0===undefined?null:read(p.attributes.TEXCOORD_0,'VEC2');
+      const joints=node.skin===undefined?null:read(p.attributes.JOINTS_0,'VEC4');
+      const weights=node.skin===undefined?null:read(p.attributes.WEIGHTS_0,'VEC4');
+      parts.push({node:nodeIndex,skin:node.skin,points,normals,indices,uv,joints,weights,
+        material:p.material});
+    }
+  }
+  const clips=(data.animations??[]).slice(0,24).map((animation,i)=>({
+    name:String(animation.name??'Animation '+(i+1)).slice(0,100),
+    channels:animation.channels.filter(c=>['translation','rotation','scale'].includes(c.target.path)).map(c=>{
+      const sampler=animation.samplers[c.sampler],rotation=c.target.path==='rotation';
+      const cubic=sampler.interpolation==='CUBICSPLINE';
+      const times=read(sampler.input,'SCALAR').flat(),values=read(sampler.output,rotation?'VEC4':'VEC3');
+      if(!nodes[c.target.node]||!times.length||times.some((t,i)=>t<0||t>3600||(i>0&&t<=times[i-1]))||
+        values.length!==times.length*(cubic?3:1))throw new Error('Invalid GLB animation keys.');
+      return {node:c.target.node,path:c.target.path,times,values,mode:sampler.interpolation??'LINEAR'};
+    })
+  }));
+  const image=reference=>{
+    if(reference===undefined)return undefined;
+    const source=data.images?.[data.textures?.[reference.index]?.source];
+    if(!source||source.bufferView===undefined||!['image/png','image/jpeg','image/webp'].includes(source.mimeType))return undefined;
+    const v=data.bufferViews[source.bufferView];
+    if(v.buffer!==0||v.byteLength>2_000_000)throw new Error('Embedded GLB textures must be up to 2 MB each.');
+    const bytes=new Uint8Array(bin.buffer,bin.byteOffset+(v.byteOffset??0),v.byteLength);
+    let encoded='';
+    for(let i=0;i<bytes.length;i+=8192)encoded+=String.fromCharCode(...bytes.subarray(i,i+8192));
+    return 'data:'+source.mimeType+';base64,'+btoa(encoded);
+  };
+  const materials=(data.materials??[]).slice(0,64).map((m,i)=>{
+    const p=m.pbrMetallicRoughness??{};
+    return {name:String(m.name??'Material '+(i+1)).slice(0,100),base:p.baseColorFactor??[1,1,1,1],metallic:p.metallicFactor??1,roughness:p.roughnessFactor??1,
+      baseMap:image(p.baseColorTexture),surfaceMap:image(p.metallicRoughnessTexture),normalMap:image(m.normalTexture)};
+  });
+  const rig={nodes,skins,parts,clips,materials};
+  validateRig(rig);
+  const bounds=[[Infinity,Infinity,Infinity],[-Infinity,-Infinity,-Infinity]];
+  for(const {positions} of poseRig(rig,-1,0)){
+    positions.forEach((n,i)=>{const axis=i%3;bounds[0][axis]=Math.min(n,bounds[0][axis]);bounds[1][axis]=Math.max(n,bounds[1][axis]);});
+  }
+  const extent=bounds[0].map((min,i)=>bounds[1][i]-min),size=Math.max(...extent);
+  if(!Number.isFinite(size)||size<.000001)throw new Error('The GLB has no measurable mesh.');
+  rig.fit={center:bounds[0].map((v,i)=>v+extent[i]/2),size,bottom:-extent[1]/2/size};
+  return rig;
+}
+
+const numbers=(array,length)=>Array.isArray(array)&&array.length===length&&array.every(v=>Number.isFinite(v)&&Math.abs(v)<=1e9);
+export const textureURL=value=>typeof value==='string'&&value.length<=2_700_000&&/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(value);
+export function validateRig(r) {
+  if(!r||!Array.isArray(r.nodes)||!r.nodes.length||r.nodes.length>256||!Array.isArray(r.skins)||
+    !Array.isArray(r.parts)||!r.parts.length||r.parts.length>128||!Array.isArray(r.materials)||r.materials.length>64||
+    !Array.isArray(r.clips)||r.clips.length>24)throw new Error('Invalid GLB character data.');
+  const exists=n=>Number.isInteger(n)&&n>=0&&n<r.nodes.length;
+  for(const node of r.nodes){
+    if(!node||typeof node.name!=='string'||node.name.length>100||(!exists(node.parent)&&node.parent!==-1)||
+      ['matrix','translation','rotation','scale'].some((key,i)=>node[key]!==undefined&&!numbers(node[key],[16,3,4,3][i])))
+      throw new Error('Invalid character node.');
+    let current=node,depth=0;
+    while(current?.parent>=0){current=r.nodes[current.parent];if(++depth>r.nodes.length)throw new Error('Character rig hierarchy has a cycle.');}
+  }
+  for(const skin of r.skins){
+    if(!skin||!Array.isArray(skin.joints)||!skin.joints.length||skin.joints.length>256||
+      !skin.joints.every(exists)||!Array.isArray(skin.bind)||skin.bind.length!==skin.joints.length||
+      !skin.bind.every(matrix=>numbers(matrix,16)))throw new Error('Invalid character skin.');
+  }
+  let triangles=0;
+  for(const p of r.parts){
+    if(!p||!exists(p.node)||!Array.isArray(p.points)||p.points.length>40_000||!p.points.every(v=>numbers(v,3))||
+      !Array.isArray(p.indices)||p.indices.length%3||p.indices.some(i=>!Number.isInteger(i)||i<0||i>=p.points.length)||
+      (p.normals!=null&&(!Array.isArray(p.normals)||p.normals.length!==p.points.length||!p.normals.every(v=>numbers(v,3))))||
+      (p.material!==undefined&&(!Number.isInteger(p.material)||!r.materials[p.material]))||
+      (p.uv!==null&&(!Array.isArray(p.uv)||p.uv.length!==p.points.length||!p.uv.every(v=>numbers(v,2)))))
+      throw new Error('Invalid character mesh.');
+    triangles+=p.indices.length/3;
+    if(p.skin!==undefined){
+      const skin=r.skins[p.skin];
+      if(!skin||!Array.isArray(p.joints)||!Array.isArray(p.weights)||p.joints.length!==p.points.length||
+        p.weights.length!==p.points.length||!p.joints.every(v=>numbers(v,4)&&v.every(i=>Number.isInteger(i)&&i>=0&&i<skin.joints.length))||
+        !p.weights.every(v=>numbers(v,4)&&v.every(w=>w>=0&&w<=1)))throw new Error('Invalid character mesh weights.');
+    }
+  }
+  for(const clip of r.clips){
+    if(!clip||typeof clip.name!=='string'||clip.name.length>100||!Array.isArray(clip.channels)||clip.channels.length>256)
+      throw new Error('Invalid character animation.');
+    for(const c of clip.channels){
+      if(!c||!exists(c.node)||!['translation','rotation','scale'].includes(c.path)||
+        !['STEP','LINEAR','CUBICSPLINE'].includes(c.mode)||!Array.isArray(c.times)||!c.times.length||c.times.length>40_000||
+        c.times.some((t,i)=>!Number.isFinite(t)||t<0||t>3600||(i>0&&t<=c.times[i-1]))||!Array.isArray(c.values)||
+        c.values.length!==c.times.length*(c.mode==='CUBICSPLINE'?3:1)||!c.values.every(v=>numbers(v,c.path==='rotation'?4:3)))
+        throw new Error('Invalid character animation channel.');
+    }
+  }
+  for(const m of r.materials){
+    if(!m||!numbers(m.base,4)||!Number.isFinite(m.roughness)||!Number.isFinite(m.metallic)||
+      ['baseMap','surfaceMap','normalMap'].some(key=>m[key]!==undefined&&!textureURL(m[key])))throw new Error('Invalid character material.');
+  }
+  if(!triangles||triangles>12_000||r.fit&&(!numbers(r.fit.center,3)||!Number.isFinite(r.fit.size)||r.fit.size<=0||
+      !Number.isFinite(r.fit.bottom)))throw new Error('Invalid character bounds.');
+  return triangles;
+}
+
+function interpolate(channel,time) {
+  const {times,values,mode,path}=channel,cubic=mode==='CUBICSPLINE';
+  let left=0,right=times.length;
+  while(left+1<right){const mid=(left+right)>>1;if(times[mid]<=time)left=mid;else right=mid;}
+  const index=i=>cubic?3*i+1:i;
+  const a=values[index(left)];
+  if(right===times.length||time<=times[left]||mode==='STEP')return a;
+  const gap=times[right]-times[left],t=(time-times[left])/gap;
+  let b=values[index(right)],out;
+  if(cubic){
+    const t2=t*t,t3=t*t*t;
+    out=a.map((v,i)=>(2*t3-3*t2+1)*v+(t3-2*t2+t)*gap*values[index(left)+1][i]
+      +(-2*t3+3*t2)*b[i]+(t3-t2)*gap*values[index(right)-1][i]);
+  }else if(path==='rotation'){
+    let dot=a.reduce((sum,v,i)=>sum+v*b[i],0);
+    if(dot<0){b=b.map(v=>-v);dot=-dot;}
+    if(dot>.9995)out=lerp(a,b,t);
+    else{
+      const angle=Math.acos(Math.min(1,dot)),factor=Math.sin(angle);
+      out=a.map((v,i)=>(v*Math.sin((1-t)*angle)+b[i]*Math.sin(t*angle))/factor);
+    }
+  }else out=lerp(a,b,t);
+  if(path==='rotation'){
+    const length=Math.hypot(...out)||1;
+    return out.map(v=>v/length);
+  }
+  return out;
+}
+
+export function poseRig(rig,clip,time,pose,poses) {
+  const offsets=rig.nodes.map(()=>({})),matrices=[];
+  const channels=rig.clips[clip]?.channels??[];
+  const seconds=channels.reduce((max,c)=>Math.max(max,c.times[c.times.length-1]),0);
+  for(const c of channels)offsets[c.node][c.path]=interpolate(c,seconds?Math.max(0,time)%seconds:0);
+  function world(i){
+    if(matrices[i])return matrices[i];
+    const node=rig.nodes[i];
+    let local=matrix(node,offsets[i]);
+    const turn=poses?.[i]??(pose?.joint===i?pose.turn:0);
+    if(turn){
+      const angle=turn*Math.PI/360;
+      local=multiply(local,matrix({rotation:[0,0,Math.sin(angle),Math.cos(angle)]},{}));
+    }
+    return matrices[i]=node.parent<0?local:multiply(world(node.parent),local);
+  }
+  const palettes=rig.skins.map(s=>s.joints.map((joint,i)=>multiply(world(joint),s.bind[i])));
+  return rig.parts.map(part=>{
+    const placement=world(part.node),palette=palettes[part.skin];
+    const points=part.points.map((point,i)=>{
+      let p;
+      if(palette){
+        const weights=part.weights[i],total=weights.reduce((a,b)=>a+b,0);
+        p=[0,0,0];
+        if(total>1e-8)weights.forEach((w,j)=>{
+          if(w)transform(palette[part.joints[i][j]],point).forEach((n,axis)=>{p[axis]+=n*w/total;});
+        });
+        else p=transform(placement,point);
+      }else p=transform(placement,point);
+      return rig.fit?p.map((v,axis)=>(v-rig.fit.center[axis])/rig.fit.size):p;
+    });
+    let directions=null;
+    if(part.normals){
+      const worldNormal=normalMatrix(placement), jointNormals=palette?.map(normalMatrix);
+      directions=part.normals.map((normal,i)=>{
+        if(!jointNormals)return worldNormal(normal);
+        const sum=[0,0,0];
+        part.weights[i].forEach((weight,j)=>{
+          if(weight)jointNormals[part.joints[i][j]](normal).forEach((n,axis)=>{sum[axis]+=n*weight;});
+        });
+        return Math.hypot(...sum)>1e-8?sum:worldNormal(normal);
+      });
+    }
+    return {positions:part.indices.flatMap(i=>points[i]),uv:part.uv?part.indices.flatMap(i=>part.uv[i]):null,
+      normals:directions?part.indices.flatMap(i=>directions[i]):null,material:rig.materials[part.material],slot:part.material};
+  });
+}
+
+const images=new Map();
+export function textureImage(url) {
+  return url?images.get(url):null;
+}
+
+export async function loadStageTextures(stage) {
+  const urls=new Set();
+  for(const o of stage?.objects??[]){
+    for(const m of [o,...(o.rig?.materials??[])])
+      for(const key of ['baseMap','surfaceMap','normalMap'])if(m[key])urls.add(m[key]);
+  }
+  await Promise.all([...urls].map(async url=>{
+    if(images.has(url))return;
+    const image=new Image();
+    image.src=url;
+    await image.decode();
+    if(image.width>4096||image.height>4096)throw new Error('Use material images up to 4096 pixels per side.');
+    images.set(url,image);
+  }));
+}

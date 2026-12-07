@@ -33,7 +33,9 @@ export function readSequence(document) {
   }
   const ids=new Set();
   for(const clip of document.clips){
-    if(!clip||!text(clip.id,100)||ids.has(clip.id)||!text(clip.name,100)){
+    if(!clip||!text(clip.id,100)||ids.has(clip.id)||!text(clip.name,100)||
+      (clip.mediaName!==undefined&&(!text(clip.mediaName,350)||/[\x00-\x1f]/.test(clip.mediaName)||
+        (/^[a-z][a-z0-9+.-]*:/i.test(clip.mediaName)&&!/^file:\/\/|^[a-z]:[\\/]/i.test(clip.mediaName))))){
       throw new Error('The sequence has an invalid or duplicate clip.');
     }
     readProject(clip.scene);

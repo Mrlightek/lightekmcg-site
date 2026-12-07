@@ -55,6 +55,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         addCommand("Refresh Scene Outline", "plan-refresh", to: plan)
         addCommand("Block Selected Scene…", "plan-block", to: plan)
         addCommand("Open Production Notes", "plan-notes", to: plan)
+        addCommand("Show Bible and Production Catalog…", "production-catalog", to: plan)
 
         let cast = menu("Cast")
         addCommand("Create Portrait Character…", "character-new", to: cast)
@@ -71,7 +72,10 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         let stage = menu("Stage")
         addCommand("Set and Props", "set", to: stage)
         addCommand("Open 3D Stage", "stage3d", to: stage)
+        addCommand("Configure 3D Gobo…", "3d-gobo", to: stage)
         addCommand("Import OBJ Mesh…", "3d-import", to: stage)
+        addCommand("Import Rigged GLB…", "3d-character", to: stage)
+        addCommand("Export Six-Angle Dailies…", "3d-dailies", to: stage)
         addCommand("Add 3D Sign", "3d-sign", to: stage)
         addCommand("Import Blender Dimensions…", "set-import", to: stage)
         addCommand("New Measured Set…", "set-build", to: stage)
@@ -90,7 +94,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
                          "Build Set or Prop", "Build Sign from Recipe", "Apply Sign Recipe",
                          "Make Asset from Selection", "Create Set Assembly", "Place Asset in Set",
                          "Open Set Assembly", "Stage Set in Scene", "Save Set Collection", "Build Set Scene",
-                         "Place Anchor at Mark", "Apply Actor Facing", "Add Gobo"], to: stage)
+                         "Place Anchor at Mark"], to: stage)
 
         let animate = menu("Animate")
         addCommand("Voice Studio", "voice", to: animate)
@@ -108,6 +112,8 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         addCommand("Bounce Full Mix WAV…", "mix-wav", to: music)
 
         let finish = menu("Finish")
+        addCommand("Render Queue and Editorial…", "render-queue", to: finish)
+        addCommand("Queue Current Shot", "queue-shot", to: finish)
         addCommand("Cut to Camera at Playhead", "add-cut", to: finish)
         addCommand("New Sequence", "sequence-new", to: finish)
         addCommand("Open Sequence Workspace", "sequence", to: finish)
@@ -115,8 +121,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         addCommand("Import Scenes into Sequence…", "sequence-import", to: finish)
         addCommand("Add Lower Third at Playhead", "add-title", to: finish)
         addCommand("Render Preview MP4…", "export", to: finish, key: "e")
-        addBlenderTools(["Apply Range and FPS",
-                         "Queue Current Shot", "Render EXR and Cryptomatte Queue"], to: finish)
+        addBlenderTools(["Apply Frame Rate"], to: finish)
 
         let windowMenu = menu("Window")
         windowMenu.addItem(withTitle: "Minimize", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")

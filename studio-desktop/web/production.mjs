@@ -1,0 +1,272 @@
+import {blankProject,fps,readProject} from './project.mjs';
+import {blankStage3D,defaultCamera3D,newObject3D} from './stage3d-project.mjs';
+import {workshopLayout} from './stage3d-motion.mjs';
+import {clipLimit,sceneFrames,sequenceLimit} from './sequence.mjs';
+
+import {readBible,readPack} from './production-format.mjs';
+
+function mergeBible(base,override){
+  const result={...base};
+  for(const [key,value] of Object.entries(override)){
+    if(['__proto__','constructor','prototype'].includes(key))continue;
+    result[key]=value&&typeof value==='object'&&!Array.isArray(value)&&base[key]&&typeof base[key]==='object'&&!Array.isArray(base[key])?
+      mergeBible(base[key],value):value;
+  }
+  return result;
+}
+
+export function resolveBible(value,catalog,chain=[]){
+  const bible=readBible(value);
+  if(chain.includes(bible.key)||chain.length>12)throw new Error('The show bible inherits itself.');
+  let body={};
+  for(const key of Array.isArray(bible.inherits)?bible.inherits:[]){
+    const parent=catalog.find(item=>item.key===key);
+    if(parent)body=mergeBible(body,resolveBible(parent,catalog,[...chain,bible.key]).body);
+  }
+  return {...bible,body:mergeBible(body,bible.body)};
+}
+
+export function biblePack(bible,episodeIndex=0){
+  const episode=bible.episodes?.[episodeIndex],plan=episode?.segments??bible.shot_plan;
+  if(!Array.isArray(plan)||!plan.length)throw new Error('This show bible needs a timed shot plan or episode.');
+  const title=(episode?.title?bible.title+' · '+episode.title:bible.title).slice(0,100);
+  const segments=plan.map(shot=>{
+    const name=String(shot.name??shot.slug??'Scene').replace(/_/g,' ');
+    const generator=shot.scene_generator??bible.config?.scene_generator??'';
+    const set_recipe=generator==='game_show_stage'?'tpl_game_show':generator==='sports_broadcast_set'?'tpl_sports':generator==='dating_show_set'?'tpl_dating':'tpl_single_camera_drama';
+    return {name,duration_seconds:shot.duration_seconds,brief:shot.purpose??'Timed shot from '+bible.title,
+      setup:{set_recipe},coverage:[shot.camera_grammar==='camera/hero_push_in'?'PUSH_A':/confessional|analysis/i.test(name)?'A':'WIDE'],
+      mode:shot.overlay==='title_card'?'TITLE':shot.overlay==='logo_endcard'?'IDENT':'',
+      lower_third:shot.lower_third,overlay_title:shot.title_overlay};
+  });
+  return readPack({kind:'production_template',version:'1.0.0',key:bible.key,title,segments});
+}
+
+export function buildPackReels(pack,id){
+  readPack(pack);
+  const reels=[];
+  let clips=[],frames=0;
+  const commit=()=>{
+    if(!clips.length)return;
+    const title=pack.title.slice(0,84)+' · Reel '+(reels.length+1);
+    reels.push({format:'lightek.sequence',version:1,title,clips});
+    clips=[];frames=0;
+  };
+  for(const segment of pack.segments){
+    const length=Math.round(segment.duration_seconds*fps);
+    const style=Array.isArray(segment.coverage)?segment.coverage:[];
+    const coverageAngles={
+      WIDE:[35,[0,-8,2]],ESTABLISH:[24,[2,-10,3]],A:[75,[2,-5,1.8]],B:[75,[-2,-5,1.8]],
+      OTS_A:[50,[3,-4,1.65]],OTS_B:[50,[-3,-4,1.65]],MED_A:[50,[2,-5,1.8]],MED_B:[50,[-2,-5,1.8]],
+      PUSH_A:[65,[2,-6,1.8]],INSERT:[85,[0,-3,1.4]],DUTCH:[35,[4,-6,2.1]]
+    };
+    const authored=segment.setup?.coverage??style.map((name,i)=>{
+      const [lens,location]=coverageAngles[name]??coverageAngles.WIDE;
+      return {name,lens,location,start_seconds:segment.duration_seconds*i/style.length};
+    });
+    const coverage=authored.slice().sort((a,b)=>a.start_seconds-b.start_seconds);
+    for(let start=0;start<length;start+=60*fps){
+      const end=Math.min(length,start+60*fps), duration=(end-start)/fps;
+      const name=(segment.name+(length>60*fps?' · '+(start/(60*fps)+1):'')).slice(0,100);
+      const scene=blankProject({title:name,show:pack.title});
+      scene.scene=name;scene.duration=duration;scene.use3D=true;scene.stage3d=blankStage3D();
+      const recipe=segment.setup?.set_recipe??'';
+      const isExterior=/exterior|crime|outdoor/.test(recipe);
+      scene.stage3d.objects=isExterior?workshopLayout('courtyard',(kind,label)=>newObject3D(kind,id(),label)):[
+        {...newObject3D('box',id(),'Rear wall'),x:0,z:-4,width:10,height:3.2,depth:.2,color:'#6e665e',collider:true},
+        {...newObject3D('box',id(),'Blocking table'),x:0,z:-1.5,width:2.1,height:.74,depth:.88,color:'#77635b',collider:true}
+      ];
+      if(/game_show|sports|dating/.test(recipe)){
+        const [platform,wall]=recipe==='tpl_game_show'?['#505b8e','#332c68']:recipe==='tpl_sports'?['#31597b','#162c46']:['#b57a87','#5d3c50'];
+        scene.stage3d.objects=[
+          {...newObject3D('box',id(),'Stage deck'),width:8,height:.35,depth:5,color:platform,collider:true},
+          {...newObject3D('box',id(),'Backdrop'),z:-2.6,width:8,height:3.4,depth:.18,color:wall,collider:true},
+          ...[-1.9,1.9].map((x,i)=>({...newObject3D(recipe==='tpl_game_show'?'cylinder':'box',id(),'Presenter station '+(i+1)),
+            x,y:.35,width:1,height:1.1,depth:.72,color:platform,collider:true}))
+        ];
+      }
+      scene.stage3d.shadows=true;
+      const previous=coverage.filter(s=>s.start_seconds<=start/fps).pop();
+      const settings=coverage.filter(s=>s.start_seconds>start/fps&&s.start_seconds<end/fps);
+      const shots=new Map([[0,previous]]);
+      for(const shot of settings)shots.set(Math.round(shot.start_seconds*fps)-start,shot);
+      scene.shots=[...shots.entries()].filter(([frame])=>frame<end-start).map(([frame,preset])=>{
+        if(!preset)return {id:id(),name:'Master shot',start:0,focal:35,target:'both',camera3d:{...defaultCamera3D}};
+        const [x,z,y]=preset.location, horizontal=Math.hypot(x,z)||1;
+        return {id:id(),name:preset.name,start:frame/fps,focal:preset.lens,target:'both',
+          camera3d:{...defaultCamera3D,azimuth:Math.atan2(x,-z)*180/Math.PI,
+            elevation:Math.max(-15,Math.min(85,Math.atan2(y-1,horizontal)*180/Math.PI)),
+            distance:Math.max(1,Math.min(30,Math.hypot(horizontal,y-1))) }};
+      });
+      const notes=[String(segment.brief??''),'Set recipe: '+recipe];
+      for(const [key,label] of [['performance_cues','Performance'],['music_cues','Music']]){
+        for(const cue of (Array.isArray(segment[key])?segment[key]:[])){
+          const when=Number(cue.time??cue.start);
+          if(when>=start/fps&&when<end/fps)notes.push(label+' '+(when-start/fps).toFixed(2)+' s — '+
+            String(cue.direction??[cue.purpose,cue.instrumentation,cue.sync].filter(Boolean).join(' · ')));
+        }
+      }
+      scene.planning={script:'',casting:{},notes:notes.join('\n').slice(0,64_000)};
+      if(typeof segment.lower_third==='string'||['TITLE','IDENT','CREDITS'].includes(segment.mode)){
+        scene.titles=[{id:id(),text:String(segment.lower_third??segment.overlay_title??pack.branding?.series_title??pack.title).slice(0,64)||pack.title.slice(0,64),
+          detail:segment.name.slice(0,80),start:0,duration}];
+      }
+      if(clips.length>=clipLimit||frames+end-start>sequenceLimit)commit();
+      clips.push({id:id(),name,scene:readProject(scene),inFrame:0,outFrame:sceneFrames(scene)});
+      frames+=end-start;
+    }
+  }
+  commit();
+  return reels;
+}
+
+const tc=frames=>{
+  const total=Math.max(0,frames),sec=Math.floor(total/fps);
+  return [Math.floor(sec/3600),Math.floor(sec/60)%60,sec%60,total%fps].map(n=>String(n).padStart(2,'0')).join(':');
+};
+const urlFor=path=>/^file:\/\//i.test(path)?path:encodeURI(path.replace(/\\/g,'/')).replace(/#/g,'%23').replace(/\?/g,'%3F');
+const fileName=name=>(name.replace(/[^a-z0-9_-]+/gi,'-').replace(/^-|-$/g,'')||'Lightek-Studio')+'-Cut.mp4';
+const tag=(schema,fields={})=>({OTIO_SCHEMA:schema,...fields});
+const rational=value=>tag('RationalTime.1',{rate:fps,value});
+const range=(start,length)=>tag('TimeRange.1',{start_time:rational(start),duration:rational(length)});
+const xmlEscape=value=>String(value).replace(/[<>&"']/g,key=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&apos;'}[key]));
+
+export function editableCuts(sequence) {
+  let record=0;
+  return sequence.clips.map((clip,i)=>{
+    const duration=clip.outFrame-clip.inFrame;
+    const cut={name:clip.name,reel:'LTK'+String(i+1).padStart(3,'0'),media:clip.mediaName??fileName(clip.scene.title),
+      inFrame:clip.inFrame,outFrame:clip.outFrame,sourceFrames:sceneFrames(clip.scene),record,duration};
+    record+=duration;
+    return cut;
+  });
+}
+
+export function editorialFile(sequence,kind) {
+  const cuts=editableCuts(sequence), title=sequence.title;
+  if(!cuts.length)throw new Error('Add a scene to the sequence before exporting an edit.');
+  if(kind==='edl'){
+    return ['TITLE: '+title.replace(/[\r\n]/g,' '),'FCM: NON-DROP FRAME','',
+      ...cuts.flatMap((c,i)=>[String(i+1).padStart(3,'0')+'  '+c.reel+'   V     C        '+
+        [c.inFrame,c.outFrame,c.record,c.record+c.duration].map(tc).join(' '),
+      '* FROM CLIP NAME: '+c.media.replace(/[\r\n]/g,' '),''])].join('\n');
+  }
+  if(kind==='otio'){
+    const track=(name,kind)=>tag('Track.1',{name,kind,source_range:null,effects:[],markers:[],metadata:{},
+      children:cuts.map(c=>tag('Clip.2',{name:c.name,source_range:range(c.inFrame,c.duration),
+        media_references:{DEFAULT_MEDIA:tag('ExternalReference.1',{target_url:urlFor(c.media),
+          available_range:range(0,c.sourceFrames),metadata:{}})},active_media_reference_key:'DEFAULT_MEDIA',
+        effects:[],markers:[],metadata:{reel:c.reel}}))});
+    return JSON.stringify(tag('Timeline.1',{name:title,metadata:{},global_start_time:rational(0),
+      tracks:tag('Stack.1',{name:'tracks',source_range:null,children:[track('Picture','Video'),track('Scene mix','Audio')],
+        effects:[],markers:[],metadata:{}})}),null,2);
+  }
+  if(kind!=='xml')throw new Error('Choose OTIO, CMX EDL, or XML.');
+  const rate='<rate><timebase>'+fps+'</timebase><ntsc>FALSE</ntsc></rate>';
+  const elements=(audio)=>cuts.map((c,i)=>`<clipitem id="${c.reel}-${audio?'a':'v'}"><name>${xmlEscape(c.name)}</name>`+
+    `<duration>${c.sourceFrames}</duration>${rate}<start>${c.record}</start><end>${c.record+c.duration}</end>`+
+    `<in>${c.inFrame}</in><out>${c.outFrame}</out>`+
+    (audio?`<file id="${c.reel}"/>`:`<file id="${c.reel}"><name>${xmlEscape(c.media)}</name><pathurl>${xmlEscape(urlFor(c.media))}</pathurl>`+
+    `<duration>${c.sourceFrames}</duration>${rate}<media><video/><audio/></media></file>`)+
+    `<sourcetrack><mediatype>${audio?'audio':'video'}</mediatype><trackindex>1</trackindex></sourcetrack>`+
+    `<link><linkclipref>${c.reel}-${audio?'v':'a'}</linkclipref><mediatype>${audio?'video':'audio'}</mediatype>`+
+    `<trackindex>1</trackindex><clipindex>${i+1}</clipindex></link></clipitem>`).join('');
+  return '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE xmeml>\n<xmeml version="5"><sequence><name>'+
+    xmlEscape(title)+'</name><duration>'+cuts.reduce((sum,c)=>sum+c.duration,0)+'</duration>'+rate+
+    '<media><video><track>'+elements(false)+'</track></video><audio><track>'+elements(true)+
+    '</track></audio></media></sequence></xmeml>';
+}
+
+export async function productionCatalog(){
+  const read=async name=>{
+    const response=await fetch('./assets/production/'+name+'.json');
+    if(!response.ok)throw new Error('Studio could not open the production catalog.');
+    return response.json();
+  };
+  const [bibles,packs,formats]=await Promise.all([read('show_bible_packs'),read('production_packs'),read('production_formats')]);
+  return {bibles:bibles.map(item=>resolveBible(item,bibles)),packs:[...packs,...formats]};
+}
+
+
+const decodeMedia=value=>{
+  try{return decodeURIComponent(value).replace(/\\/g,'/').split('/').pop().toLowerCase();}
+  catch(_){return String(value).toLowerCase();}
+};
+const clockFrame=value=>{
+  const match=/^(\d{2}):(\d{2}):(\d{2}):(\d{2})$/.exec(value);
+  if(!match||Number(match[2])>59||Number(match[3])>59||Number(match[4])>=fps)throw new Error('Use 24 fps non-drop-frame timecode.');
+  const [hh,mm,ss,ff]=match.slice(1).map(Number);
+  return ((hh*60+mm)*60+ss)*fps+ff;
+};
+const timed=value=>{
+  if(!value||value.rate!==fps||!Number.isInteger(value.value))throw new Error('Import editorial at 24 fps.');
+  return value.value;
+};
+
+function otioEvents(source){
+  const timeline=JSON.parse(source),video=timeline.tracks?.children?.filter(track=>track.kind==='Video')??[];
+  if(!timeline.OTIO_SCHEMA?.startsWith('Timeline.')||video.length!==1)throw new Error('Import an OTIO timeline with one picture track.');
+  return video[0].children.map(clip=>{
+    if(!clip.OTIO_SCHEMA?.startsWith('Clip.')||clip.effects?.length)throw new Error('Import picture cuts without gaps, transitions or retimes.');
+    const range=clip.source_range, media=clip.media_reference??clip.media_references?.[clip.active_media_reference_key];
+    return {name:clip.name,media:media?.target_url,start:timed(range?.start_time),count:timed(range?.duration)};
+  });
+}
+
+function xmlEvents(source){
+  const xml=new DOMParser().parseFromString(source,'text/xml');
+  const root=xml.querySelector('xmeml > sequence');
+  const tracks=root?.querySelectorAll('media > video > track')??[];
+  if(tracks.length!==1||tracks[0].querySelector('transitionitem')||
+    root.querySelector('rate > timebase')?.textContent!==String(fps)||root.querySelector('rate > ntsc')?.textContent==='TRUE')
+    throw new Error('Import a 24 fps Final Cut Pro 7 XML with a single picture track and cuts.');
+  const text=(node,tag)=>node.querySelector(tag)?.textContent;
+  const files=new Map([...xml.querySelectorAll('file[id]')].filter(f=>text(f,'pathurl')||text(f,'name')).
+    map(f=>[f.getAttribute('id'),text(f,'pathurl')??text(f,'name')]));
+  return [...tracks[0].querySelectorAll('clipitem')].map(item=>{
+    if(item.querySelector('filter > effect > effectid')?.textContent==='timeremap')throw new Error('Bake XML retimes before importing.');
+    return {name:text(item,'name'),media:files.get(item.querySelector('file')?.getAttribute('id')),
+      start:Number(text(item,'in')),count:Number(text(item,'out'))-Number(text(item,'in')),
+      record:Number(text(item,'start')),end:Number(text(item,'end'))};
+  });
+}
+
+function edlEvents(source){
+  if(/FCM:\s*DROP FRAME/i.test(source))throw new Error('Use non-drop-frame CMX timecode.');
+  const cuts=[];
+  for(const line of source.split(/\r?\n/)){
+    const mark=/^\*\s*FROM CLIP NAME:\s*(.+)$/i.exec(line);
+    if(mark&&cuts.length){cuts[cuts.length-1].media=mark[1].trim();continue;}
+    const event=/^\s*\d+\s+(\S+)\s+V\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s*$/.exec(line);
+    if(!event)continue;
+    const [,reel,type,from,to,start,end]=event;
+    if(type!=='C')throw new Error('Import CMX picture cuts without transitions.');
+    const first=clockFrame(from);
+    cuts.push({name:reel,media:reel,start:first,count:clockFrame(to)-first,record:clockFrame(start),end:clockFrame(end)});
+  }
+  return cuts;
+}
+
+export function importEditorial(source,kind,sequence,id){
+  const read={otio:otioEvents,xml:xmlEvents,edl:edlEvents}[kind];
+  if(!read)throw new Error('Choose an OTIO, EDL, or Final Cut Pro 7 XML file.');
+  const events=read(source);
+  if(!events.length||events.length>clipLimit)throw new Error('The edit must contain 1–24 picture cuts.');
+  const known=editableCuts(sequence);
+  let record=events[0].record??0;
+  const clips=events.map(event=>{
+    const media=event.media?decodeMedia(event.media):'';
+    const matches=known.map((entry,i)=>({entry,item:sequence.clips[i]})).filter(({entry})=>
+      (media&&decodeMedia(entry.media)===media)||entry.reel===event.media);
+    const unique=[...new Map(matches.map(match=>[match.item.scene.title+'\0'+match.entry.media,match])).values()];
+    if(unique.length!==1)throw new Error('Set a unique source media reference for '+String(event.media??event.name??'the incoming clip')+'.');
+    const {item,entry}=unique[0];
+    if(!Number.isInteger(event.start)||!Number.isInteger(event.count)||event.start<0||event.count<=0||
+      event.start+event.count>sceneFrames(item.scene)||(event.record!==undefined&&
+        (event.record!==record||event.end-event.record!==event.count)))throw new Error('The edit has unsupported gaps or source ranges.');
+    record+=event.count;
+    return {...item,id:id(),name:String(event.name??item.name).slice(0,100)||item.name,
+      mediaName:entry.media,inFrame:event.start,outFrame:event.start+event.count};
+  });
+  return {...sequence,title:(sequence.title.slice(0,91)+' · Edit'),clips};
+}

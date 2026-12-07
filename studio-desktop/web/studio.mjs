@@ -1,3 +1,12 @@
+import {openEXR} from './exr.mjs';
+import {renderStage3D} from './stage3d-render.mjs';
+import {blankBible,readBible,readPack} from './production-format.mjs';
+import {biblePack,buildPackReels,editorialFile,importEditorial,productionCatalog,resolveBible} from './production.mjs';
+import {renderJob,renderRange} from './render-queue.mjs';
+import {parseGLB,loadStageTextures,textureURL} from './stage3d-assets.mjs';
+import {dailyAngles,groupBlocking} from './stage3d-cinema.mjs';
+import {invalidateMotion,motionPosition,workshopLayout} from './stage3d-motion.mjs';
+import {extendedStageControls,extendedObjectControls,gripControls,typeDefaults,atmosphereDefaults,precipitationDefaults,stormDefaults} from './stage3d-controls.mjs';
 import {blankStage3D,defaultCamera3D,newObject3D,objectLimit3D,parseOBJ,shapes3D,validateStage3D} from './stage3d-project.mjs';
 import {artworkRoles,defaultDepth} from './artwork.mjs';
 import {generateSet,setRecipes} from './procedural-set.mjs';
@@ -9,7 +18,7 @@ import {blankSequence,clipLimit,clipPositions,documentBytes,readSequence,sceneFr
 import {neutralLight,standardPractical} from './cinematography.mjs';
 import {sample,blankProject,readProject,fps,finishColors,chairNames,expressions,activeTake,lastAt,clamp,attachChair,setAnchors,horizontalOffsetLimit,groundSurfaces,cameraMoves,cameraGates,lensProfiles,actorPose,weatherPresets} from './project.mjs';
 import {blankSet,displayLength,importDimensionPreset,parseLength,placeProp,propPresets,readSetFile,snapProp,validateSet} from './measured-set.mjs';
-import {stage,cameraView,loadArt} from './scene.mjs';
+import {stage,cameraView,defaultTitleStyle,loadArt} from './scene.mjs';
 import {createMetalPreview} from './metal-preview.mjs';
 import {assignedActor,blockScreenplayScene,emptyPlanning,parseScreenplay,screenplayLimit} from './screenplay.mjs';
 import {beatPresets,emptyPattern} from './score.mjs';
@@ -26,7 +35,10 @@ async function startStudio() {
   let directorDraft=null, directorFrame=0, directorBusy=false, projectRevision=0;
   let directorRequest='',directorMode='studio',directorSource='',directorScene=0;
   let player, playbackAttempt=0, bassOctave=2, beatPlaying=false;
-  let exportHeight=540;
+  let exportHeight=540,queue=[],queueRunning=false,queueLoading=false,reviewStart=0,reviewEnd=null;
+  let catalog=null,catalogPending=null,bibleChoice=0,bibleEpisode=0,packChoice=0,packSegment=0,productionReels=[],reelChoice=0;
+  let renderSource='scene',renderOutput='mp4';
+  const maximumQueueJobs=12;
   let metalPreview=null;
   let outlineIndex=0, titleId, propId;
   const poseTimes=new WeakMap();
@@ -65,7 +77,7 @@ async function startStudio() {
   const selectedLine=()=>project.lines.find(l=>l.id===lineId)??project.lines[0];
   const format=t=>[Math.floor(t/60),Math.floor(t)%60,Math.floor((t%1)*fps+.00001)].map(v=>String(v).padStart(2,'0')).join(':');
   const status=(message,bad=false)=>{$('status').textContent=message;$('status').classList.toggle('failure',bad);};
-  const mark=()=>{projectRevision++;dirty=true;status('Unsaved changes');};
+  const mark=()=>{invalidateMotion();projectRevision++;dirty=true;status('Unsaved changes');};
   const report=error=>status(error.message||String(error),true);
   const cleanName=(name=project.title)=>name.replace(/[^a-z0-9_-]+/gi,'-').replace(/^-|-$/g,'')||'Lightek-Studio';
 
@@ -113,7 +125,8 @@ async function startStudio() {
   }
 
   function loadWorkspaceArt(scene=project,cut=sequence) {
-    return loadArt({actors:[...scene.actors,...cut.clips.flatMap(clip=>clip.scene.actors)]});
+    return Promise.all([loadArt({actors:[...scene.actors,...cut.clips.flatMap(clip=>clip.scene.actors)]}),
+      ...[scene,...cut.clips.map(clip=>clip.scene)].map(item=>loadStageTextures(item.stage3d))]);
   }
 
   function monitorSource() {
@@ -225,6 +238,20 @@ async function startStudio() {
       Math.ceil(project.duration*project.bpm/240),bassOctave);
   }
 
+  function titleTypography(heading,title){
+    const {picker,check}=stageUI(heading),t=title.style??defaultTitleStyle;
+    return heading('Title typography',
+      select('Title typeface','title-style-font',[['sans-serif','Sans serif'],['serif','Serif'],['monospace','Monospace']],t.font)+
+      select('Title alignment','title-style-align',[['left','Left'],['center','Center'],['right','Right']],t.align)+
+      check('Title italic','title-style-italic',t.italic)+
+      '<div class="group">'+picker('Title text color','title-style-ink',t.ink)+
+      picker('Title backing color','title-style-background',t.background)+picker('Title accent','title-style-accent',t.accent)+
+      field('Headline size','title-style-size',t.size,18,100,1)+field('Detail size','title-style-detailSize',t.detailSize,12,72,1)+
+      field('Title weight','title-style-weight',t.weight,100,900,100)+field('Title tracking','title-style-tracking',t.tracking,-5,24,1)+
+      field('Title line gap','title-style-leading',t.leading,0,50,1)+field('Title X (%)','title-style-x',t.x,0,100,1)+
+      field('Title Y (%)','title-style-y',t.y,0,100,1)+field('Title backing opacity (%)','title-style-opacity',t.opacity,0,100,1)+'</div>');
+  }
+
   function drawPlanWorkspace() {
     const active=tab==='Plan';
     $('plan-workspace').hidden=!active;
@@ -257,7 +284,179 @@ async function startStudio() {
       button('Refresh outline','data-plan="refresh"')+'</div>'+
       (speakers.length?'<h3>Scene casting</h3>'+casting:'')+
       '<div class="actions">'+button('Block selected scene','data-plan="block" '+(!scene?'disabled':''))+'</div>'+
-      (scene?'<p>Save the selected scene as a separate Studio project.</p>':'');
+      (scene?'<p>Save the selected scene as a separate Studio project.</p>':'')+productionPanel();
+  }
+
+  function productionPanel(){
+    const bible=project.showBible,pack=project.productionPack,segment=pack?.segments[packSegment];
+    const plain=(label,key,value,max)=>textField(label,key,typeof value==='string'?value:'',max);
+    return '<h3>Show bible</h3><div class="actions">'+button('New show bible','data-plan="bible-new"')+
+      button('Import show bible','data-plan="bible-import"')+
+      (bible?button('Save show bible','data-plan="bible-save"'):'')+'</div>'+
+      (catalog?.bibles.length?select('Bible template','production-bible',
+        catalog.bibles.map((item,i)=>[i,item.title]),bibleChoice)+button('Use bible template','data-plan="bible-template"'):'')+
+      (bible?textField('Bible title','production-bibleTitle',bible.title,100)+
+        plain('Logline','production-logline',bible.body.logline,300)+
+        plain('World','production-world',bible.body.world,400)+
+        '<label>Bible sections (JSON)<textarea data-field="production-bibleBody" spellcheck="false">'+
+        escapeHTML(JSON.stringify(bible.body,null,2))+'</textarea></label>'+
+        (Array.isArray(bible.episodes)&&bible.episodes.length?select('Bible episode','production-bibleEpisode',
+          bible.episodes.map((episode,i)=>[i,episode.title??'Episode '+(i+1)]),bibleEpisode):'')+
+        (bible.shot_plan?.length||bible.episodes?.length||catalog?.packs.some(pack=>pack.key===bible.key)?button('Build timed bible episode','data-plan="pack-from-bible"'):''):'')+
+      '<h3>Production packs</h3><div class="actions">'+button('Import production pack','data-plan="pack-import"')+
+        button('Load built-in catalog','data-plan="catalog"')+
+        (pack?button('Save production pack','data-plan="pack-save"'):'')+'</div>'+
+      (catalog?.packs.length?select('Production template','production-pack',
+        catalog.packs.map((item,i)=>[i,item.title]),packChoice)+button('Use production template','data-plan="pack-template"'):'')+
+      (pack?'<p>'+escapeHTML(pack.title)+' · '+pack.segments.length+' segments</p>'+
+        '<p>'+escapeHTML(String(pack.production?.summary??'').slice(0,450))+'</p>'+
+        button('Build editable production reels','data-plan="pack-build"')+
+        select('Pack segment','production-segment',pack.segments.map((item,i)=>[i,item.name]),packSegment)+
+        (segment?textField('Segment name','production-segmentName',segment.name,150)+
+          textField('Scene brief','production-segmentBrief',String(segment.brief??''),600)+
+          field('Segment duration (s)','production-segmentLength',segment.duration_seconds,1,600,1/24):''):'')+
+      (productionReels.length?select('Production reel','production-reel',productionReels.map((reel,i)=>[i,reel.title]),reelChoice)+
+        '<div class="actions">'+button('Open production reel','data-plan="reel-open"')+
+        button('Save production reel','data-plan="reel-save"')+'</div>':'');
+  }
+
+  async function libraryPlan(command){
+    const saveJSON=(data,name)=>download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),name);
+    if(command==='catalog'){
+      status('Reading production templates…');
+      if(!catalogPending)catalogPending=productionCatalog().finally(()=>{catalogPending=null;});
+      catalog=await catalogPending;
+      status('Production catalog loaded');
+    }else if(command.endsWith('-import'))$(command+'-file').click();
+    else if(command==='bible-save')await saveJSON(project.showBible,cleanName(project.showBible.title)+'.ltkbible');
+    else if(command==='pack-save')await saveJSON(project.productionPack,cleanName(project.productionPack.title)+'.ltkpack');
+    else if(command==='reel-save'){
+      const reel=productionReels[reelChoice];
+      await saveJSON(reel,cleanName(reel.title)+'.ltkcut');
+    }else if(command==='reel-open'){
+      if(sequenceDirty&&!confirm('Open a production reel and discard unsaved sequence changes?'))return;
+      await openSequence(JSON.parse(JSON.stringify(productionReels[reelChoice])));return;
+    }else if(command.startsWith('bible-')){
+      if(project.showBible&&!confirm('Replace the current show bible?'))return;
+      project.showBible=command==='bible-new'?blankBible(project.show):readBible(JSON.parse(JSON.stringify(catalog.bibles[bibleChoice])));
+      bibleEpisode=0;mark();
+    }else if(command==='pack-template'){
+      if(project.productionPack&&!confirm('Replace the current production pack?'))return;
+      project.productionPack=readPack(JSON.parse(JSON.stringify(catalog.packs[packChoice])));
+      productionReels=[];packSegment=0;mark();
+    }else if(command==='pack-build'||command==='pack-from-bible'){
+      const pack=command==='pack-build'?project.productionPack:
+        catalog?.packs.find(pack=>pack.key===project.showBible.key)??biblePack(project.showBible,bibleEpisode);
+      productionReels=buildPackReels(pack,id);reelChoice=0;
+      status(productionReels.length+' editable production reels ready');
+    }
+    if(tab==='Plan')drawPlanInspector();
+  }
+
+  function productionEdit(key,input,n){
+    if(key==='production-bible')bibleChoice=n;
+    else if(key==='production-bibleEpisode')bibleEpisode=n;
+    else if(key==='production-pack')packChoice=n;
+    else if(key==='production-reel')reelChoice=n;
+    else if(key==='production-segment'){packSegment=n;drawPlanInspector();}
+    else if(key.startsWith('production-segment')){
+      const pack=project.productionPack,segments=pack.segments.slice(),segment={...segments[packSegment]};
+      if(key==='production-segmentName')segment.name=input.value.trim();
+      else if(key==='production-segmentBrief')segment.brief=input.value.trim();
+      else{
+        const duration=n,ratio=duration/segment.duration_seconds;
+        segment.duration_seconds=duration;
+        if(segment.setup?.coverage)segment.setup={...segment.setup,coverage:segment.setup.coverage.map(shot=>({...shot,
+          start_seconds:shot.start_seconds*ratio,...(Number.isFinite(shot.duration_seconds)?{duration_seconds:shot.duration_seconds*ratio}:{})}))};
+        for(const key of ['performance_cues','music_cues'])if(Array.isArray(segment[key]))segment[key]=segment[key].map(cue=>({
+          ...cue,...Object.fromEntries(['time','start','end'].filter(t=>Number.isFinite(cue[t])).map(t=>[t,cue[t]*ratio]))
+        }));
+      }
+      segments[packSegment]=segment;
+      let elapsed=0;
+      project.productionPack=readPack({...pack,
+        segments:segments.map(item=>{const at=elapsed;elapsed+=item.duration_seconds;return {...item,episode_start_seconds:at};}),
+        production:{...pack.production,runtime_seconds:segments.reduce((sum,item)=>sum+item.duration_seconds,0)}});
+      productionReels=[];mark();drawPlanInspector();
+    }
+    else {
+      try{
+        const next={...project.showBible};
+        if(key==='production-bibleTitle')next.title=input.value.trim();
+        else if(key==='production-bibleBody')next.body=JSON.parse(input.value);
+        else next.body={...next.body,[key.slice(11)]:input.value.trim()};
+        project.showBible=readBible(next);mark();drawPlanInspector();
+      }catch(error){throw new Error('Show bible needs a title and valid JSON sections. '+error.message);}
+    }
+  }
+
+  function queuePanel(heading){
+    const total=renderSource==='sequence'?sequenceFrames(sequence.clips):sceneFrames(project);
+    const finish=Math.max(1,Math.min(total,reviewEnd??total));
+    return heading('Local render queue',
+      select('Render source','queue-source',[['scene','Current scene'],['sequence','Current sequence'],
+        ...(using3D()?[['dailies','Six-angle video dailies']]:[])],renderSource)+
+      '<div class="group">'+field('First frame','queue-from',Math.min(reviewStart,finish-1),0,finish-1,1)+
+      field('End frame (exclusive)','queue-to',finish,1,Math.max(1,total),1)+'</div>'+
+      select('Output format','queue-output',[['mp4','MP4 delivery'],['exr','EXR with Cryptomatte']],renderOutput)+
+      select('Render size','queue-height',[[540,'540p'],[720,'720p'],[1080,'1080p']],exportHeight)+
+      '<div class="actions">'+button('Queue render','data-action="queue-add" '+(!total||queueRunning?'disabled':''))+
+      button(queueRunning?'Rendering queue…':'Run render queue','data-action="queue-run" '+(queueRunning||!queue.some(j=>j.state!=='done')?'disabled':''))+'</div>'+
+      (queue.length?'<ol>'+queue.map(j=>'<li><strong>'+escapeHTML(j.title)+'</strong><br><small>'+
+        escapeHTML(renderRange(j)+' · '+j.height+'p · '+(j.output==='exr'?'EXR · ':'')+(j.message??j.state))+'</small> '+
+        button('Remove job','data-action="queue-remove-'+escapeHTML(j.id)+'" '+(queueRunning?'disabled':''))+'</li>').join('')+'</ol>':
+        '<p>Queued jobs hold a snapshot of the source and its frame range.</p>'))+
+      heading('Editorial interchange','<p>Link cuts to the scene media references in the current sequence.</p><div class="actions">'+
+        button('Import editorial cut','data-action="queue-edit-import" '+(!sequence.clips.length?'disabled':''))+
+        [['otio','OpenTimelineIO'],['edl','CMX 3600 EDL'],['xml','Final Cut Pro 7 XML']].map(([key,title])=>
+          button('Export '+title,'data-action="queue-edit-'+key+'" '+(!sequence.clips.length?'disabled':''))).join('')+'</div>');
+  }
+
+  function updateQueueState(job){
+    return api('render-queue/state/'+job.id,JSON.stringify({state:job.state,message:job.message}));
+  }
+  async function queueAction(key){
+    if(key==='queue-edit-import'){$('editorial-file').click();return;}
+    if(key.startsWith('queue-edit-')){
+      const kind=key.slice(11),data=editorialFile(readSequence(sequence),kind);
+      await download(new Blob([data],{type:'text/plain;charset=utf-8'}),cleanName(sequence.title)+'.'+kind);return;
+    }
+    if(queueRunning||queueLoading)return;
+    queueLoading=true;
+    try{
+      if(key==='queue-add'){
+        if(queue.length>=maximumQueueJobs)throw new Error('Remove a job before adding more than 12 renders.');
+        const source=JSON.parse(JSON.stringify(renderSource==='sequence'?readSequence(sequence):readProject(project)));
+        if(renderSource==='dailies'&&!using3D())throw new Error('Activate a 3D stage to make video dailies.');
+        const total=renderSource==='sequence'?sequenceFrames(source.clips):sceneFrames(source);
+        const to=Math.min(total,reviewEnd??total),from=Math.min(reviewStart,to-1);
+        const job=renderJob({id:id(),title:source.title,source,kind:renderSource,output:renderOutput,
+          height:exportHeight,from,to,state:'queued',added:Date.now()});
+        const {source:snapshot,...meta}=job;
+        await api('render-queue/add/'+job.id,JSON.stringify({meta,source:snapshot}));
+        queue.push(meta);status('Render queued');
+      }else if(key.startsWith('queue-remove-')){
+        const job=key.slice(13);await api('render-queue/remove/'+job);queue=queue.filter(item=>item.id!==job);
+      }else if(key==='queue-run'){
+        queueRunning=true;drawPanel();
+        for(const job of queue.filter(j=>j.state!=='done')){
+          job.state='rendering';job.message=undefined;await updateQueueState(job);drawPanel();
+          try{
+            const source=await api('render-queue/get/'+job.id).then(response=>response.json());
+            const validated=renderJob({...job,source});
+            const saved=validated.output==='exr'?await exportEXR(validated):await exportCut(validated);
+            job.state=saved?'done':'queued';
+            if(!saved)break;
+          }catch(error){
+            job.state=canceled?'queued':'failed';job.message=error.message;report(error);
+            if(canceled)break;
+          }finally{await updateQueueState(job);}
+        }
+      }else queue=(await api('render-queue/list').then(res=>res.json())).jobs.sort((a,b)=>a.added-b.added).map(job=>job.state==='rendering'?{...job,state:'queued'}:job);
+    }finally{
+      queueRunning=false;queueLoading=false;
+      if(tab==='Queue')drawPanel();
+    }
   }
 
   function measuredInspector(heading) {
@@ -391,6 +590,7 @@ async function startStudio() {
       button('Import scenes','data-action="sequence-import"')+button('New sequence','data-action="sequence-new"')+'</div>';
     const order=clip?select('Sequence clip','sequence-select',sequence.clips.map((entry,i)=>[entry.id,`${i+1}. ${entry.name}`]),clip.id)+
       textField('Clip name','sequence-name',clip.name,100)+
+      textField('Editorial media reference','sequence-media',clip.mediaName??'',350)+
       '<div class="group">'+field('Source in (frames)','sequence-in',clip.inFrame,0,clip.outFrame-1,1)+
       field('Source out (exclusive)','sequence-out',clip.outFrame,clip.inFrame+1,sceneFrames(clip.scene),1)+'</div>'+
       '<div class="actions">'+button('Move earlier',`data-action="sequence-up" ${index===0?'disabled':''}`)+
@@ -414,6 +614,12 @@ async function startStudio() {
       clipId=input.value;
       jump(positions.find(entry=>entry.clip.id===clipId).start/fps);
       redraw();return;
+    }
+    if(key==='sequence-media'){
+      const changed={...clip},name=input.value.trim();
+      if(name)changed.mediaName=name;else delete changed.mediaName;
+      const next={...sequence,clips:sequence.clips.map(item=>item===clip?changed:item)};
+      readSequence(next);sequenceChanged(next,clip.id);return;
     }
     if(key==='sequence-title'||key==='sequence-name'){
       const value=input.value.trim();
@@ -733,13 +939,19 @@ async function startStudio() {
     }
   }
 
+  function stageUI(heading){
+    const picker=(label,key,value)=>`<label>${label}<input type="color" data-field="${key}" value="${value}"></label>`;
+    const check=(label,key,on)=>`<label class="inline"><input type="checkbox" data-field="${key}" ${on?'checked':''}> ${label}</label>`;
+    return {heading,picker,check,escapeHTML,button,select,field,duration:project.duration};
+  }
   function stage3DPanel(heading) {
     const stage=project.stage3d, object=selectedObject3D();
     const actions='<div class="actions">'+button(using3D()?'Switch to 2.5D stage':'Activate 3D stage','data-action="3d-toggle"')+
       (stage?button('Add box','data-action="3d-box"')+button('Add sphere','data-action="3d-sphere"')+
         button('Add cylinder','data-action="3d-cylinder"')+button('Add 3D sign','data-action="3d-sign"'):'')+
-      button('Import OBJ mesh','data-action="3d-import"')+'</div>';
-    const picker=(label,key,value)=>`<label>${label}<input type="color" data-field="${key}" value="${value}"></label>`;
+      button('Import OBJ mesh','data-action="3d-import"')+
+      button('Import rigged GLB','data-action="3d-character"')+'</div>';
+    const ui=stageUI(heading), {picker}=ui;
     return heading('3D stage',actions+(stage?'<div class="group">'+picker('Floor color','3d-stage-floor',stage.floor)+
       picker('Backdrop color','3d-stage-sky',stage.sky)+field('Key light (%)','3d-stage-light',stage.light,0,100,1)+'</div>':''))+
       (object?heading('Selected object',
@@ -762,7 +974,8 @@ async function startStudio() {
           '<div class="actions">'+button('Drop at playhead','data-action="3d-drop"')+
           (object.drop?button('Remove drop','data-action="3d-undrop"'):'')+'</div>')+
         '<div class="actions">'+button('Aim camera at object','data-action="3d-aim"')+
-        button('Remove object','data-action="3d-remove"')+'</div>'):'');
+        button('Remove object','data-action="3d-remove"')+'</div>')+extendedObjectControls(ui,object):'')+
+        (stage?extendedStageControls(ui,stage,selectedShot()):'');
   }
 
   function camera3DPanel(shot) {
@@ -774,25 +987,44 @@ async function startStudio() {
       field('Aim height (m)','3d-camera-targetY',camera.targetY,0,12,.1)+
       field('Aim Z (m)','3d-camera-targetZ',camera.targetZ,-12,12,.1)+'</div>'+
       `<label class="inline"><input type="checkbox" data-field="3d-camera-zoom" ${camera.zoomTo!==undefined?'checked':''}> Animate focal length</label>`+
-      (camera.zoomTo!==undefined?field('End focal length (mm)','3d-camera-zoomTo',camera.zoomTo,14,135,.1):'');
+      (camera.zoomTo!==undefined?field('End focal length (mm)','3d-camera-zoomTo',camera.zoomTo,14,135,.1):'')+
+      gripControls({field,select},camera);
   }
 
   function stage3DField(key,input,n) {
     if(key==='3d-select'){object3DId=input.value;drawPanel();return;}
     const [,kind,property]=key.split('-');
     const stage=project.stage3d, object=selectedObject3D();
-    if(kind==='camera'){
+    if(kind==='shading'){
+      object.materialStyles??={};
+      if(input.value==='default')delete object.materialStyles[property];
+      else object.materialStyles[property]=input.value;
+    }else if(kind==='camera'){
       const shot=selectedShot(), camera=shot.camera3d??={...defaultCamera3D};
       if(property==='zoom'){
         if(input.checked)camera.zoomTo=shot.focal;
         else delete camera.zoomTo;
-      }else camera[property]=n;
-    }else if(kind==='drop')object.drop[property]=n;
-    else{
-      const string=['name','lettering','color','floor','sky'].includes(property);
-      if(string&&!input.value.trim()){drawPanel();throw new Error('Enter a value.');}
-      const target=kind==='stage'?stage:object;
-      target[property]=string?input.value.trim():n;
+      }else camera[property]=property==='grip'?input.value:n;
+    }else{
+      const target={
+        stage,object,drop:object?.drop,motion:object?.motion,
+        type:()=>object.typography??={...typeDefaults},
+        atmosphere:()=>stage.atmosphere??={...atmosphereDefaults},
+        storm:()=>stage.storm??={...stormDefaults},
+        precip:()=>stage.precipitation??={...precipitationDefaults},
+        power:()=>object.power??={kind:'none',color:'#7ddcff',start:time(),duration:1.5},
+        pose:()=>object.pose??={joint:object.rig.skins[0].joints[0],turn:0}
+      }[kind];
+      const receiver=typeof target==='function'?target():target;
+      if(!receiver)return;
+      const string=['name','lettering','color','floor','sky','gobo','axisFirst','axisSecond','shading','ink','font','align','kind'].includes(property);
+      const value=input.type==='checkbox'?input.checked:string?input.value.trim():n;
+      if(['name','lettering'].includes(property)&&!value){drawPanel();throw new Error('Enter a value.');}
+      if(kind==='pose'){
+        object.jointRolls??={[receiver.joint]:receiver.turn};
+        if(property==='joint'){receiver.joint=value;receiver.turn=object.jointRolls[value]??0;}
+        else{receiver.turn=value;object.jointRolls[receiver.joint]=value;}
+      }else receiver[property]=value;
     }
     stop();mark();redraw();
   }
@@ -808,15 +1040,94 @@ async function startStudio() {
     stop();mark();redraw();
   }
 
+  let materialTarget;
+  const dailyImage=document.createElement('canvas');
+  function dailiesFrame(sheet,source,at){
+    const current=cameraView(source,at).shot, world=source.stage3d;
+    const image=dailyImage;
+    const width=sheet.width/3, height=width*9/16;
+    image.width=Math.ceil(width);image.height=Math.ceil(height);
+    const c=sheet.getContext('2d');
+    c.save();c.scale(sheet.width/1440,sheet.height/620);
+    c.fillStyle='#171821';c.fillRect(0,0,1440,620);
+    c.font='600 17px system-ui';c.fillStyle='#f6e7da';
+    const cast=world.objects.filter(o=>o.performer??!!o.rig);
+    const pair=[world.objects.find(o=>o.id===world.axisFirst)??cast[0],world.objects.find(o=>o.id===world.axisSecond)??cast[1]];
+    const mark=object=>{
+      const [x,y,z]=motionPosition(world,object,at);
+      return [x,y+object.height*.8,z];
+    };
+    const a=pair[0]?mark(pair[0]):null,b=pair[1]?mark(pair[1]):null;
+    const group=a&&b?a.map((v,i)=>(v+b[i])*.5):a??b;
+    const heading=a&&b?Math.atan2(b[2]-a[2],a[0]-b[0])*180/Math.PI:0;
+    const spread=a&&b?Math.hypot(a[0]-b[0],a[2]-b[2]):0;
+    dailyAngles.forEach(([label,azimuth,elevation,distance,focal],i)=>{
+      const target=i===1?a??group:i===2?b??group:group;
+      const shot={...current,focal,start:0,move:undefined,camera3d:{...(current.camera3d??defaultCamera3D),
+        ...(target?{targetX:target[0],targetY:target[1],targetZ:target[2]}:{}),
+        azimuth:(azimuth+heading+540)%360-180,elevation,roll:0,distance:Math.max(distance,i===1||i===2?0:spread+3),
+        grip:'orbit',zoomTo:undefined}};
+      stage(image,{...source,stage3d:world,use3D:true,shots:[shot]},at);
+      const x=i%3*480,y=Math.floor(i/3)*310;
+      c.drawImage(image,x,y,480,270);
+      c.fillText(label+' · '+focal+' mm · '+format(at),x+12,y+294);
+    });
+    c.restore();
+  }
+  async function exportDailies(){
+    stop();
+    const sheet=document.createElement('canvas');
+    sheet.width=1440;sheet.height=620;
+    dailiesFrame(sheet,project,time());
+    const file=await new Promise((resolve,reject)=>sheet.toBlob(blob=>blob?resolve(blob):reject(new Error('Dailies encoding failed.')),'image/png'));
+    await download(file,cleanName()+'-Six-Angle-Dailies.png');
+  }
   function stage3DAction(key) {
     if(key==='3d-toggle'){
       project.use3D=!using3D();
       if(project.use3D)project.stage3d??=blankStage3D();
     }else if(key==='3d-import'){$('obj-file').click();return;}
+    else if(key==='3d-character'){$('glb-file').click();return;}
+    else if(key==='3d-dailies')return exportDailies();
+    else if(key==='3d-joints-clear'){delete selectedObject3D().pose;delete selectedObject3D().jointRolls;}
+    else if(key.startsWith('3d-map-')){
+      materialTarget={project,object:selectedObject3D(),map:key.slice(7)};
+      $('material-file').click();return;
+    }else if(key.startsWith('3d-unmap-'))delete selectedObject3D()[key.slice(9)];
+    else if(key.startsWith('3d-world-')){
+      const world=project.stage3d;
+      const objects=workshopLayout(key.slice(9),(kind,name)=>newObject3D(kind,id(),name));
+      project.stage3d=validateStage3D({...world,shadows:true,objects:[...world.objects,...objects]},project.duration);
+      project.use3D=true; object3DId=objects[0].id;
+    }else if(key.startsWith('3d-group-')){
+      if(!groupBlocking(project.stage3d.objects,key.slice(9),project.stage3d.spacing??1.25))throw new Error('Tag at least one stage object as a performer.');
+    }else if(key==='3d-eyelines'){
+      const world=project.stage3d, first=world.objects.find(o=>o.id===world.axisFirst),second=world.objects.find(o=>o.id===world.axisSecond);
+      if(!first||!second||first===second)throw new Error('Choose two different performers first.');
+      const yaw=(a,b)=>Math.atan2(b.x-a.x,b.z-a.z)*180/Math.PI;
+      first.rotation=yaw(first,second);second.rotation=yaw(second,first);
+    }else if(key==='3d-block-key'||key==='3d-block-clear'){
+      const object=selectedObject3D();
+      if(key==='3d-block-clear')delete object.blocking;
+      else{
+        const at=time(),keys=(object.blocking??[]).filter(k=>k.time!==at);
+        if(keys.length>=128)throw new Error('This object already has 128 placement keys.');
+        object.blocking=[...keys,{time:at,location:[object.x,Math.max(0,object.y),object.z]}].sort((a,b)=>a.time-b.time);
+      }
+    }else if(key.startsWith('3d-motion-')){
+      const object=selectedObject3D(), kind=key.slice(10);
+      if(kind==='clear')delete object.motion;
+      else{
+        if(object.y<0)throw new Error('Keep the object at or above ground for physical motion.');
+        delete object.drop;
+        object.motion={kind,start:time(),vx:kind==='drop'?0:2,vz:0,launch:4,bounce:.25,friction:.45,trail:false};
+      }
+    }else if(key==='3d-power-cue')selectedObject3D().power.start=time();
     else if(key==='3d-remove'){
       const object=selectedObject3D();
       if(!object)return;
       project.stage3d.objects=project.stage3d.objects.filter(item=>item!==object);
+      for(const key of ['axisFirst','axisSecond'])if(project.stage3d[key]===object.id)delete project.stage3d[key];
       object3DId=null;
     }else if(key==='3d-drop'||key==='3d-undrop'){
       const object=selectedObject3D();
@@ -824,7 +1135,7 @@ async function startStudio() {
       if(key==='3d-undrop')delete object.drop;
       else{
         if(object.y<=0)throw new Error('Raise the object above the stage before adding a drop.');
-        object.drop={start:time(),gravity:9.81};
+        delete object.motion;object.drop={start:time(),gravity:9.81};
       }
     }else if(key==='3d-aim'){
       const object=selectedObject3D();
@@ -961,6 +1272,8 @@ async function startStudio() {
         '<div class="actions">'+add+'</div>'+
         '<p>'+ (activeTake(line)?.alignment==='rhubarb'?'Transcript-aligned lip sync.':
         caps.rhubarb?'Rhubarb ready for new or existing WAV takes.':'Audio-driven preview. Install Rhubarb for lip sync.')+'</p>');
+    } else if(tab==='Queue') {
+      section.innerHTML=queuePanel(heading);
     } else if(tab==='Finish') {
       const title=selectedTitle();
       const controls=title?select('Lower third','title-choice',project.titles.map(item=>[item.id,item.text]),title.id)+
@@ -969,7 +1282,7 @@ async function startStudio() {
         field('Title duration (seconds)','title-length',title.duration,Math.min(1/fps,project.duration-title.start),project.duration-title.start)+'</div>':'';
       section.innerHTML=heading('Lower thirds',controls+'<div class="actions">'+
         button('Add lower third at playhead','data-action="add-title"')+
-        (title?button('Remove lower third','data-action="remove-title"'):'')+'</div>');
+        (title?button('Remove lower third','data-action="remove-title"'):'')+'</div>')+(title?titleTypography(heading,title):'');
     } else if(tab==='Music') {
       section.innerHTML=heading('Score',
         '<label class="inline"><input type="checkbox" data-field="music" '+(project.music?'checked':'')+'> Include score</label>'+
@@ -1063,6 +1376,25 @@ async function startStudio() {
     if(key.startsWith('sequence-')){sequenceField(key,input,n);return;}
     if(key.startsWith('director-')){directorField(key,input,n);return;}
     if(key.startsWith('3d-')){stage3DField(key,input,n);return;}
+    if(key.startsWith('production-'))return productionEdit(key,input,n);
+    if(key.startsWith('title-style-')){
+      const title=selectedTitle();
+      if(!title)return;
+      const style=title.style??={...defaultTitleStyle};
+      style[key.slice(12)]=input.type==='checkbox'?input.checked:numeric?n:v;
+      stop();mark();redraw();return;
+    }
+    if(key.startsWith('queue-')){
+      if(key==='queue-source'){renderSource=v;reviewStart=0;reviewEnd=null;}
+      if(key==='queue-from')reviewStart=Math.round(n);
+      if(key==='queue-to'){reviewEnd=Math.round(n);reviewStart=Math.min(reviewStart,reviewEnd-1);}
+      if(key==='queue-height')exportHeight=n;
+      if(key==='queue-output'){
+        renderOutput=v;
+        if(v==='exr')reviewEnd=Math.min(renderSource==='sequence'?sequenceFrames(sequence.clips):sceneFrames(project),reviewStart+120);
+      }
+      drawPanel();return;
+    }
     if(key.startsWith('artwork-')){artworkField(key,v,n);return;}
     if(key==='plan-scene'){outlineIndex=n;drawPlanInspector();return;}
     if(key==='actor'){actorId=v;drawPanel();seek(frame);return;}
@@ -1234,6 +1566,7 @@ async function startStudio() {
     if(key.startsWith('character-'))return characterAction(key);
     if(key.startsWith('artwork-'))return artworkAction(key);
     if(key.startsWith('3d-'))return stage3DAction(key);
+    if(key.startsWith('queue-'))return queueAction(key);
     if(key==='procedural-generate'){
       if(project.measuredSet&&!confirm('Replace the current measured set?'))return;
       const generated=generateSet(proceduralRecipe,proceduralSeed);
@@ -1337,27 +1670,69 @@ async function startStudio() {
   }
 
   function jpg(source){return new Promise((resolve,reject)=>source.toBlob(b=>b?resolve(b):reject(new Error('Frame encoding failed.')),'image/jpeg',.88));}
-  async function exportCut() {
+  async function exportEXR(task){
+    if(exporting||sequenceLoading)return false;
+    stop();
+    const sequence=task.kind==='sequence',cut=sequence?clipPositions(task.source.clips):null;
+    const canvas=document.createElement('canvas');
+    canvas.width=task.height*16/9;canvas.height=task.height;
+    const picture=canvas.getContext('2d',{willReadFrequently:true});
+    exporting=true;canceled=false;$('export').disabled=true;$('cancel').hidden=false;
+    let job;
+    try{
+      await (sequence?loadWorkspaceArt(project,task.source):loadWorkspaceArt(task.source));
+      ({job}=await api('render').then(r=>r.json()));
+      const size=task.to-task.from;
+      for(let frame=task.from;frame<task.to;frame++){
+        if(canceled)throw new Error('Export canceled.');
+        const selected=cut?sourceAt(cut,frame):null, scene=selected?.clip.scene??task.source;
+        const time=(selected?.frame??frame)/fps, settings=scene.stage3d;
+        stage(canvas,scene,time);
+        const beauty=picture.getImageData(0,0,canvas.width,canvas.height);
+        const mattes=renderStage3D(settings,cameraView(scene,time),canvas.width*2,canvas.height*2,true);
+        const names=settings.objects.map(o=>o.name+' ['+o.id+']');
+        const data=openEXR(beauty,mattes,names);
+        await api('render/'+job+'/exr?frame='+frame,new Blob([data],{type:'application/octet-stream'}));
+        status('Rendering EXR · '+(frame-task.from+1)+' / '+size);
+      }
+      if(canceled)throw new Error('Export canceled.');
+      const blob=await api('render/'+job+'/finish-exr',JSON.stringify({fps,width:canvas.width,height:canvas.height,
+        startFrame:task.from,endFrameExclusive:task.to,channels:['Linearized preview RGBA','Camera-space Z (m)','CryptoObject00']})).then(r=>r.blob());
+      job=null; $('cancel').hidden=true;
+      const saved=await download(blob,cleanName(task.title)+'-EXR.zip');
+      status(saved?'EXR archive ready':'Save canceled');
+      return saved;
+    }finally{
+      if(job)await api('render/'+job+'/cancel').catch(()=>{});
+      exporting=false;$('export').disabled=false;$('cancel').hidden=true;
+      await loadWorkspaceArt();renderFrame();
+    }
+  }
+
+  async function exportCut(queued=null) {
     if(exporting||sequenceLoading)return;
     stop();
-    if(directing())throw new Error('Apply the draft before exporting it from this project.');
+    if(!queued&&directing())throw new Error('Apply the draft before exporting it from this project.');
     if(!caps.ffmpeg)throw new Error('Install FFmpeg before exporting MP4.');
-    readProject(project);
-    const assembling=sequencing();
-    if(assembling&&!sequence.clips.length)throw new Error('Add a scene to the sequence before exporting.');
-    const title=assembling?sequence.title:project.title;
-    const snapshot=JSON.parse(JSON.stringify(assembling?readSequence(sequence):project));
+    const assembling=queued?queued.kind==='sequence':sequencing();
+    if(!queued&&assembling&&!sequence.clips.length)throw new Error('Add a scene to the sequence before exporting.');
+    const snapshot=queued?.source??JSON.parse(JSON.stringify(assembling?readSequence(sequence):readProject(project)));
+    const title=queued?.title??snapshot.title;
     const cut=assembling?clipPositions(snapshot.clips):null;
     const renderCanvas=document.createElement('canvas');
-    renderCanvas.width=exportHeight*16/9;
-    renderCanvas.height=exportHeight;
+    renderCanvas.height=queued?.height??exportHeight;
+    renderCanvas.width=renderCanvas.height*16/9;
+    const first=queued?.from??0, end=queued?.to??(assembling?sequenceFrames(snapshot.clips):sceneFrames(snapshot));
     exporting=true;canceled=false;$('export').disabled=true;$('cancel').hidden=false;
     let job;
     try {
       status('Preparing local export…');
-      const mix=await (assembling?makeSequenceMix(snapshot.clips):makeMix(snapshot));
+      if(queued){
+        await (assembling?loadWorkspaceArt(project,snapshot):loadWorkspaceArt(snapshot));
+      }
+      const mix=await (assembling?makeSequenceMix(snapshot.clips,first,end):makeMix(snapshot,first,end));
       ({job}=await api('render').then(r=>r.json()));
-      const count=assembling?sequenceFrames(snapshot.clips):sceneFrames(snapshot);
+      const count=end-first;
       let frames=[], bytes=0;
       async function sendFrames(processed) {
         await api(`render/${job}/frames`,new Blob(frames,{type:'application/octet-stream'}));
@@ -1366,8 +1741,9 @@ async function startStudio() {
       }
       for(let i=0;i<count;i++) {
         if(canceled)throw new Error('Export canceled.');
-        const selected=assembling?sourceAt(cut,i):null;
-        stage(renderCanvas,selected?.clip.scene??snapshot,(selected?.frame??i)/fps);
+        const position=first+i, selected=assembling?sourceAt(cut,position):null;
+        if(queued?.kind==='dailies')dailiesFrame(renderCanvas,snapshot,position/fps);
+        else stage(renderCanvas,selected?.clip.scene??snapshot,(selected?.frame??position)/fps);
         const image=await jpg(renderCanvas);
         if(frames.length&&bytes+image.size>8_000_000)await sendFrames(i);
         frames.push(image);bytes+=image.size;
@@ -1376,10 +1752,14 @@ async function startStudio() {
       if(canceled)throw new Error('Export canceled.');
       $('cancel').hidden=true;status('Encoding picture and audio…');
       const file=await api(`render/${job}/finish`,mix).then(r=>r.blob());
-      job=null;status(await download(file,cleanName(title)+'-Cut.mp4')?'MP4 export ready':'Save canceled');
+      job=null;
+      const saved=await download(file,cleanName(title)+(queued?.kind==='dailies'?'-Dailies.mp4':'-Cut.mp4'));
+      status(saved?'MP4 export ready':'Save canceled');
+      return saved;
     } finally {
       if(job)await api(`render/${job}/cancel`).catch(()=>{});
       exporting=false;$('export').disabled=false;$('cancel').hidden=true;
+      if(queued){await loadWorkspaceArt();renderFrame();}
     }
   }
 
@@ -1413,6 +1793,7 @@ async function startStudio() {
     stop();await loadWorkspaceArt(next,cut);drag=null;project=next;projectRevision++;frame=0;bassOctave=2;
     if(!preserveReferences)references.clear();
     directorDraft=null;directorFrame=0;directorScene=0;directorSource='';
+    productionReels=[];reelChoice=0;bibleEpisode=0;packSegment=0;reviewStart=0;reviewEnd=null;renderSource='scene';renderOutput='mp4';
     actorId=project.actors[0]?.id;shotId=project.shots[0].id;lineId=project.lines[0]?.id;
     if(cut!==sequence){sequence=cut;positions=[];sequenceFrame=0;clipId=null;sequenceDirty=false;}
     proceduralRecipe=Object.prototype.hasOwnProperty.call(setRecipes,project.procedural?.recipe)?project.procedural.recipe:'interior';
@@ -1442,6 +1823,7 @@ async function startStudio() {
     if(exporting)return;
     if(tab!=='Plan')switchTab('Plan');
     const source=project.planning?.script ?? '';
+    if(/^(bible-|pack-|reel-|catalog$)/.test(command))return libraryPlan(command);
     if(command==='new') {
       if(source&&!confirm('Replace the screenplay in this project?'))return;
       const planning=project.planning ??= emptyPlanning();
@@ -1777,6 +2159,59 @@ async function startStudio() {
         ...(layered?{layerMode:'depth'}:{})},layered?'Artwork':'Rig');
     }catch(error){report(error);}
   });
+  $('editorial-file').addEventListener('change',async e=>{
+    const file=e.target.files[0],previous=sequence;e.target.value='';
+    if(!file||exporting||sequenceLoading)return;
+    try{
+      if(file.size>2_000_000)throw new Error('Choose an editorial file up to 2 MB.');
+      const kind=file.name.split('.').pop().toLowerCase(), source=await file.text();
+      if(previous!==sequence||exporting)return;
+      const cut=readSequence(importEditorial(source,kind,sequence,id));
+      if(sequenceDirty&&!confirm('Apply this edit and replace the unsaved sequence?'))return;
+      await openSequence(cut);sequenceDirty=true;status('Editorial cut applied · save the sequence');
+    }catch(error){report(error);}
+  });
+  $('glb-file').addEventListener('change',async e=>{
+    const file=e.target.files[0],current=project;e.target.value='';
+    if(!file||exporting||sequenceLoading)return;
+    try{
+      if(file.size>8_000_000)throw new Error('Choose a GLB up to 8 MB.');
+      const rig=parseGLB(await file.arrayBuffer());
+      const name=file.name.replace(/\.glb$/i,'').trim().slice(0,100)||'Imported character';
+      const object={...newObject3D('character',id(),name),rig,clip:rig.clips.length?0:-1,
+        performer:true,color:'#ffffff',width:1.72,height:1.72,depth:1.72};
+      await loadStageTextures({objects:[object]});
+      if(current!==project||exporting)return;
+      addObject3D(object);
+      switchTab('3D');status(name+' imported into the 3D stage');
+    }catch(error){report(error);}
+  });
+  $('material-file').addEventListener('change',async e=>{
+    const file=e.target.files[0],target=materialTarget;e.target.value='';materialTarget=null;
+    if(!file||!target||exporting||sequenceLoading)return;
+    try{
+      if(file.size>2_000_000)throw new Error('Choose a material image up to 2 MB.');
+      const url=await toData(file);
+      if(!textureURL(url))throw new Error('Choose a PNG, JPEG or WebP material image.');
+      await loadStageTextures({objects:[{[target.map]:url}]});
+      if(target.project!==project||!project.stage3d.objects.includes(target.object)||exporting)return;
+      target.object[target.map]=url;stop();mark();redraw();
+    }catch(error){report(error);}
+  });
+  for(const [kind,property,read] of [['bible','showBible',readBible],['pack','productionPack',readPack]]){
+    $(kind+'-import-file').addEventListener('change',async e=>{
+      const file=e.target.files[0],current=project;e.target.value='';
+      if(!file||exporting||sequenceLoading)return;
+      try{
+        if(file.size>1_000_000)throw new Error('Choose a production JSON file up to 1 MB.');
+        const document=JSON.parse(await file.text());
+        if(current!==project||exporting)return;
+        const item=kind==='bible'?resolveBible(document,catalog?.bibles??[]):read(document);
+        if(project[property]&&!confirm('Replace the current '+(kind==='bible'?'show bible':'production pack')+'?'))return;
+        project[property]=item;productionReels=[];bibleEpisode=0;packSegment=0;mark();drawPlanInspector();
+      }catch(error){report(error);}
+    });
+  }
   $('obj-file').addEventListener('change',async e=>{
     const file=e.target.files[0];e.target.value='';
     if(!file||exporting||sequenceLoading)return;
@@ -1830,6 +2265,7 @@ async function startStudio() {
       mark();tab='Import';redraw();status(`Imported ${info.objects.length} objects · source layout saved with project`);
     }catch(error){report(error);}
   });
+  queueAction('queue-load').catch(report);
   $('export').addEventListener('click',()=>exportCut().catch(report));
   $('cancel').addEventListener('click',()=>{canceled=true;});
   window.addEventListener('beforeunload',e=>{if(dirty||sequenceDirty){e.preventDefault();e.returnValue='';}});
@@ -1853,7 +2289,18 @@ async function startStudio() {
   const nativeCommands=new Map([
     ...['new','import','fit','prepare'].map(key=>['character-'+key,()=>{switchTab('Rig');return characterAction('character-'+key);}]),
     ['stage3d',showTab('3D')],
+    ['production-catalog',()=>planAction('catalog')],
+    ['render-queue',()=>{switchTab('Queue');return queueAction('queue-load');}],
+    ['queue-shot',()=>{
+      const shot=selectedShot(),next=project.shots.filter(item=>item.start>shot.start).sort((a,b)=>a.start-b.start)[0];
+      renderSource='scene';reviewStart=Math.round(shot.start*fps);reviewEnd=Math.round((next?.start??project.duration)*fps);
+      switchTab('Queue');return queueAction('queue-add');
+    }],
+    ['3d-gobo',()=>{switchTab('3D');if(!using3D())stage3DAction('3d-toggle');
+      $('panel').querySelector('[data-field="3d-stage-gobo"]').focus();}],
     ['3d-import',()=>{switchTab('3D');return stage3DAction('3d-import');}],
+    ['3d-character',()=>{switchTab('3D');return stage3DAction('3d-character');}],
+    ['3d-dailies',()=>{switchTab('3D');return stage3DAction('3d-dailies');}],
     ['3d-sign',()=>{switchTab('3D');return stage3DAction('3d-sign');}],
     ['artwork',showTab('Artwork')],
     ['artwork-root',()=>{switchTab('Artwork');return artworkAction('artwork-root');}],

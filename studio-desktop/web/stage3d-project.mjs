@@ -1,4 +1,8 @@
-export const shapes3D={box:'Box',sphere:'Sphere',cylinder:'Cylinder',sign:'Sign',mesh:'OBJ mesh'};
+import {textureURL,validateRig} from './stage3d-assets.mjs';
+import {gripNames} from './stage3d-cinema.mjs';
+import {motionNames,powerNames} from './stage3d-motion.mjs';
+
+export const shapes3D={box:'Box',sphere:'Sphere',cylinder:'Cylinder',sign:'Sign',mesh:'OBJ mesh',character:'GLB character'};
 export const blankStage3D=()=>({objects:[],floor:'#444b55',sky:'#252936',light:75});
 export const defaultCamera3D={azimuth:25,elevation:15,distance:7,targetX:0,targetY:1,targetZ:0};
 export const objectLimit3D=24;
@@ -12,7 +16,14 @@ export function validateCamera3D(camera) {
   return camera&&finite(camera.azimuth,-180,180)&&finite(camera.elevation,-15,85)
     &&finite(camera.distance,1,30)&&finite(camera.targetX,-12,12)
     &&finite(camera.targetY,0,12)&&finite(camera.targetZ,-12,12)
-    &&(camera.zoomTo===undefined||finite(camera.zoomTo,14,135));
+    &&(camera.zoomTo===undefined||finite(camera.zoomTo,14,135))
+    &&(camera.grip===undefined||own(gripNames,camera.grip))
+    &&['travelX','travelY','travelZ'].every(key=>camera[key]===undefined||finite(camera[key],-12,12))
+    &&(camera.aperture===undefined||finite(camera.aperture,1.4,32))
+    &&['focusNear','focusFar'].every(key=>camera[key]===undefined||finite(camera[key],.2,55))
+    &&(camera.boom===undefined||finite(camera.boom,-40,60))&&(camera.swing===undefined||finite(camera.swing,-100,100))
+    &&(camera.sway===undefined||finite(camera.sway,0,.5))&&(camera.inertia===undefined||finite(camera.inertia,.3,3))
+    &&(camera.roll===undefined||finite(camera.roll,-45,45));
 }
 
 export function validateStage3D(stage,duration=60) {
@@ -20,6 +31,16 @@ export function validateStage3D(stage,duration=60) {
      !color(stage.floor)||!color(stage.sky)||!finite(stage.light,0,100)){
     throw new Error('The 3D stage has invalid settings.');
   }
+  if((stage.shadows!==undefined&&typeof stage.shadows!=='boolean')||
+    (stage.gobo!==undefined&&!['none','window','blinds'].includes(stage.gobo))||
+    ['bloom','streak'].some(key=>stage[key]!==undefined&&!finite(stage[key],0,100))||
+    (stage.atmosphere!==undefined&&(!stage.atmosphere||!color(stage.atmosphere.color)||!finite(stage.atmosphere.density,0,100)))||
+    (stage.precipitation!==undefined&&(!stage.precipitation||!['none','rain','snow'].includes(stage.precipitation.kind)||
+      !finite(stage.precipitation.amount,0,100)||!finite(stage.precipitation.wind,-100,100)))||
+    (stage.storm!==undefined&&(!stage.storm||!finite(stage.storm.start,0,duration)||
+      !finite(stage.storm.interval,2,30)||!finite(stage.storm.strength,0,100)))||
+    (stage.spacing!==undefined&&!finite(stage.spacing,.3,5))||
+    (stage.axisSide!==undefined&&![1,-1].includes(stage.axisSide)))throw new Error('Invalid 3D lighting or continuity settings.');
   const ids=new Set();
   let triangles=0;
   for(const object of stage.objects){
@@ -32,6 +53,48 @@ export function validateStage3D(stage,duration=60) {
     if(object.drop!==undefined&&(!object.drop||!finite(object.drop.start,0,duration)||
       !finite(object.drop.gravity,.1,30)||object.y<0))throw new Error('A drop needs a valid cue, gravity and starting elevation.');
     if(object.kind==='sign'&&!text(object.lettering))throw new Error('A sign needs lettering up to 100 characters.');
+    if(['baseMap','surfaceMap','normalMap'].some(key=>object[key]!==undefined&&!textureURL(object[key]))||
+      (object.shading!==undefined&&!['standard','skin','hair'].includes(object.shading))||
+      ['performer','collider'].some(key=>object[key]!==undefined&&typeof object[key]!=='boolean'))
+      throw new Error('Invalid object shading or stage role.');
+    if(object.typography!==undefined){
+      const t=object.typography;
+      if(!t||!color(t.ink)||!['serif','sans-serif','monospace'].includes(t.font)||
+        !['left','center','right'].includes(t.align)||!finite(t.size,16,170)||!finite(t.weight,100,900)||
+        !finite(t.leading,.65,2)||!finite(t.tracking,-5,28)||typeof t.italic!=='boolean')
+        throw new Error('Invalid sign typography.');
+    }
+    if(object.motion!==undefined){
+      const m=object.motion;
+      if(!m||!own(motionNames,m.kind)||object.y<0||!finite(m.start,0,duration)||
+        !finite(m.vx,-10,10)||!finite(m.vz,-10,10)||!finite(m.launch,0,12)||
+        !finite(m.bounce,0,.9)||!finite(m.friction,0,1)||(m.mass!==undefined&&!finite(m.mass,.1,500))||typeof m.trail!=='boolean')
+        throw new Error('Invalid 3D motion cue.');
+    }
+    if(object.blocking!==undefined&&(!Array.isArray(object.blocking)||object.blocking.length>128||
+      object.blocking.some((k,i)=>!k||!finite(k.time,0,duration)||(i>0&&k.time<=object.blocking[i-1].time)||
+        !Array.isArray(k.location)||k.location.length!==3||!k.location.every((v,j)=>finite(v,j===1?0:-12,12)))))
+      throw new Error('Invalid 3D blocking keys.');
+    if(object.power!==undefined){
+      const p=object.power;
+      if(!p||!own(powerNames,p.kind)||!color(p.color)||!finite(p.start,0,duration)||!finite(p.duration,.1,15)||
+        (p.radius!==undefined&&!finite(p.radius,.1,8))||(p.speed!==undefined&&!finite(p.speed,.1,12)))
+        throw new Error('Invalid power effect.');
+    }
+    if(object.kind==='character'){
+      triangles+=validateRig(object.rig);
+      const r=object.rig;
+      if(!r.fit||!Number.isInteger(object.clip??-1)||!finite(object.clip??-1,-1,r.clips.length-1)||
+        (object.clipRate!==undefined&&!finite(object.clipRate,.1,3))||
+        (object.clipStart!==undefined&&!finite(object.clipStart,0,duration))||
+        (object.pose!==undefined&&(!object.pose||!Number.isInteger(object.pose.joint)||
+          !finite(object.pose.joint,0,r.nodes.length-1)||!finite(object.pose.turn,-180,180)))||
+        (object.jointRolls!==undefined&&(!object.jointRolls||typeof object.jointRolls!=='object'||Array.isArray(object.jointRolls)||
+          Object.entries(object.jointRolls).some(([key,v])=>!/^\d+$/.test(key)||!finite(Number(key),0,r.nodes.length-1)||!finite(v,-180,180))))||
+        (object.materialStyles!==undefined&&(!object.materialStyles||typeof object.materialStyles!=='object'||Array.isArray(object.materialStyles)||
+          Object.entries(object.materialStyles).some(([key,v])=>!/^\d+$/.test(key)||!r.materials[key]||!['skin','hair','standard'].includes(v)))))
+        throw new Error('Invalid character performance cue.');
+    }
     if(object.kind==='mesh'){
       const mesh=object.geometry;
       if(!Array.isArray(mesh)||mesh.length<9||mesh.length%9!==0||
@@ -42,6 +105,8 @@ export function validateStage3D(stage,duration=60) {
     }
   }
   if(triangles>triangleLimit)throw new Error('A 3D scene supports up to 12,000 imported triangles.');
+  for(const key of ['axisFirst','axisSecond'])if(stage[key]!==undefined&&stage[key]!==''&&!ids.has(stage[key]))
+    throw new Error('A continuity target is missing.');
   return stage;
 }
 

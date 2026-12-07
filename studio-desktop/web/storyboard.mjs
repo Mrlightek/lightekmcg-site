@@ -19,6 +19,11 @@ export function validateStoryboard(board,actorIds,fps){
      ||new Set(board.blocks.map(block=>block?.id)).size!==board.blocks.length
      ||board.blocks.some(block=>!block||!validId(block.id)||(block.actor!==''&&!actorIds.has(block.actor))
        ||(block.detached!==undefined&&block.detached!==true)
+       ||(block.action!==undefined&&(typeof block.action!=='string'||block.action.length>1200))
+       ||(block.castTags!==undefined&&(!block.castTags||typeof block.castTags!=='object'
+         ||Array.isArray(block.castTags)||Object.keys(block.castTags).length>8
+         ||Object.entries(block.castTags).some(([profile,ids])=>!validId(profile)||!Array.isArray(ids)
+           ||ids.length>24||!ids.every(validId)||new Set(ids).size!==ids.length)))
        ||typeof block.text!=='string'||block.text.length>450||!hasPreset(block.shot)
        ||!Number.isInteger(block.frames)||block.frames<1||block.frames>60*fps)){
     throw new Error('The storyboard contains an invalid scene block.');

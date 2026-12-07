@@ -1,3 +1,4 @@
+import {validateBibleLibrary,voicePresets} from './series-bible.mjs';
 import {timelineFps,validateTimeline} from './timeline-edit.mjs';
 import {validRack} from './voice-rack.mjs';
 import {validateStoryboard} from './storyboard.mjs';
@@ -11,9 +12,7 @@ import {validateSet} from './measured-set.mjs';
 import {validatePattern} from './score.mjs';
 import {screenplayLimit,notesLimit} from './screenplay.mjs';
 
-export const pocketVoicePresets = [
-  ['warm','Warm'],['clear','Clear'],['full','Lower & Fuller']
-];
+export const pocketVoicePresets=voicePresets;
 
 export const finishColors = {
   WEAVE: '#a58b63', LEATHER: '#934a33', VELVET: '#583348', RATTAN: '#ae8248'
@@ -321,6 +320,7 @@ export function readProject(p) {
     for(const take of line.takes)validatePinned(take);
   }
   validateTimeline(p);
+  validateBibleLibrary(p.seriesBibles);
   return p;
 }
 

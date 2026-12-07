@@ -62,6 +62,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         addCommand("Show Bible and Production Catalog…", "production-catalog", to: plan)
 
         let cast = menu("Cast")
+        addCommand("Series & Character Bible", "series-bible", to: cast)
         addCommand("Create Portrait Character…", "character-new", to: cast)
         addCommand("Import Character…", "character-import", to: cast)
         addCommand("Prepare Current Portrait…", "character-prepare", to: cast)

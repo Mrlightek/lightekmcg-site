@@ -82,6 +82,14 @@ Enable **Use beat grid** for 16 or 32 sixteenth-note cells. Set **Phrase steps**
 
 **Preview effects** auditions the local render. **Render as new take** retains the source and selects a processed WAV for playback and export. **Apply rack to new Pocket TTS takes** does the same automatically for local reference-voice generation, including queued storyboard dialogue. When Rhubarb is available, Studio realigns the rendered grid take and any previously Rhubarb-aligned take whose playback rate changes. The rack settings and processed takes save in the project. Rendering uses the native Mac app.
 
+### Series & Character Bible
+
+Open **Cast & Rig → Series Bible**. Create a Show Profile from **Ultra-Photorealistic Live-Action Micro-Drama**, **Stylized 3D Animated Comedy / Spoof**, or a custom style. Unlock the series style to edit render, lighting, lens/framing, aspect ratio, and negative constraints, then lock it again. Each profile keeps its own Character Bible entries and reference assets.
+
+Add a Character Bible entry, link it to a cast rig, and lock its identity, wardrobe, and reference images when approved. Fill the front, side, and close-up slots, then choose **Assemble Character Sheet** or upload an existing sheet. **Autotrace Close-Up Rig** uses the close-up as the source for Studio’s portrait workflow. The character’s preset, optional 3–15 second saved reference, and Voice FX defaults follow the linked rig in the active show. A session reference can override the saved voice. The native Voice FX processor applies the Bible rack on generated takes that use Pocket TTS and have no line-level rack.
+
+A **Show Profile** file (.ltkshow) carries the series settings, entries, and embedded references into another episode. **New Scene** carries the existing library forward. In **Director & Plan → Storyboard**, tag characters for a block, enter its action and dialogue, and choose its camera framing. **Copy Prompt** copies the compiled text. **Export Reference Pack** writes a ZIP with the prompt, JSON manifest, and available visual references, assembling a sheet from the uploaded views when needed. **Place Tagged Cast** creates rigs for unlinked tagged entries with a Close-Up Portrait. Visual tokens direct the exported prompt and appear in the reference manifest. Stage placement uses the character artwork and rig.
+
 ### Storyboard & Scene Manifest
 
 In **Director & Plan → Storyboard**, add scene blocks and choose the cast rig, dialogue, camera preset, and duration for each. Set the start frame in the inspector. **Apply to timeline** binds the ordered blocks to Picture and Dialogue. Studio preserves other picture cuts and reports overlaps. Reorder blocks in the storyboard, then apply again to move the linked clips and their takes together.

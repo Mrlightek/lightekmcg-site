@@ -1,3 +1,7 @@
+import {activeBible,actingFields,assetPath,aspects as bibleAspects,bibleForActor,bibleLimit,characterLimit,compileBibleScene,
+  identityFields,newBible,newBibleCharacter,portableBible,presets as biblePresets,styleFields,taggedBibleEntries,
+  validateBibleLibrary,views as bibleViews} from './series-bible.mjs';
+import {compileReferencePack} from './reference-pack.mjs';
 import {adjustedRange,freezePicture,pictureAt,pictureTrack,removeTimelineClip,scoreTrack,timelineCapacity,
   timelineBounds,timelineClips,timelineEnd,timelineLimit,timelineRanges,writeRange} from './timeline-edit.mjs';
 import {blankVocalGrid,copyGrid,gridAnchor,gridHz,noteNames,retimeBeatCues,snapPitch,vocalBeatPlan} from './vocal-grid.mjs';
@@ -42,6 +46,7 @@ async function startStudio() {
   const $=id=>document.getElementById(id);
   const caps=await fetch('/api/status').then(r=>r.json());
   let project=blankProject(), frame=0, tab='Set', actorId, lineId, shotId='master';
+  let bibleEntry=null,biblePreset='drama';
   let proceduralRecipe='interior',proceduralSeed=1,selectedNle=null;
   let rackBusy=false,rackStep=0,rackAudition,vocalGridView;
   let gridTool='pitch',gridBrush=100;
@@ -197,7 +202,7 @@ async function startStudio() {
   }
 
   function renderFrame() {
-    if(tab==='Music'||tab==='Voice FX'||tab==='Plan'||tab==='Storyboard'||preparingPortrait)return;
+    if(tab==='Music'||tab==='Voice FX'||tab==='Plan'||tab==='Storyboard'||tab==='Bible'||preparingPortrait)return;
     const selected=tab==='Rig'&&rig?actorId:null;
     const guides=!$('framing-guides').hidden;
     const source=monitorSource();
@@ -256,7 +261,7 @@ async function startStudio() {
 
   const studioModes={
     stage:['Camera','Set','Light','3D','Import'],
-    cast:['Rig','Artwork','Voice'],
+    cast:['Rig','Bible','Artwork','Voice'],
     director:['Plan','Storyboard','Nevaeh'],
     editorial:['Sequence','Music','Voice FX','Finish','Queue']
   };
@@ -326,7 +331,7 @@ async function startStudio() {
     const key=input.dataset.gridField;
     if(key==='tool'){gridTool=input.value;return;}
     if(key==='brush'){if(Number.isInteger(input.valueAsNumber))gridBrush=input.valueAsNumber;return;}
-    const take=activeTake(line),rack=structuredRack(line.voiceRack??blankRack());
+    const take=activeTake(line),rack=structuredRack(effectiveRack(line));
     const dry=line.takes.find(candidate=>candidate.id===take?.rackSource)??take;
     const grid=rack.grid??blankVocalGrid(dry?.duration,project.bpm);
     if(key==='enabled')grid.enabled=input.checked;
@@ -355,7 +360,7 @@ async function startStudio() {
     if(!active)return;
     metalPreview?.hide();
     const line=selectedLine(),take=line&&activeTake(line),available=nativeRackAvailable();
-    const rack=line?.voiceRack??blankRack(), step=rack.steps[rackStep];
+    const rack=effectiveRack(line), step=rack.steps[rackStep];
     const dry=line?.takes.find(candidate=>candidate.id===take?.rackSource)??take;
     const grid=rack.grid??blankVocalGrid(dry?.duration,project.bpm);
     const control=(label,key,value,min,max,increment)=>`<label>${label}<input data-rack-field="${key}" type="number"
@@ -378,7 +383,8 @@ async function startStudio() {
         ${available?'':'<p>Open the native Mac app to render this rack.</p>'}
         ${take?.rackSource?'<p>Selected take contains rendered effects.</p>':''}
         <div class="actions">${button('Reset rack','data-action="rack-reset" '+(rackBusy?'disabled':''))}
-          ${take?.rackSettings?button('Recall take settings','data-action="rack-recall" '+(rackBusy?'disabled':'')):''}</div></section>
+          ${take?.rackSettings?button('Recall take settings','data-action="rack-recall" '+(rackBusy?'disabled':'')):''}
+          ${line.voiceRack&&characterRack(line)?button('Use Character Defaults','data-action="rack-character" '+(rackBusy?'disabled':'')):''}</div></section>
         <section class="voice-rack-card" aria-label="Vocal equalizer"><h3>Vocal EQ</h3>
           <div class="voice-rack-fields">${controls(['warmth','presence','air'])}</div></section>
         ${gridPanel(grid,project.bpm,line.start)}
@@ -399,7 +405,7 @@ async function startStudio() {
         bpm:project.bpm,start:line.start,cursor:displayFrame()/fps,tool:()=>gridTool,brush:()=>gridBrush,
         commit(next){
           if(project!==source||selectedLine()!==line||exporting||sequenceLoading)return;
-          stop();line.voiceRack={...structuredRack(line.voiceRack??blankRack()),grid:next};
+          stop();line.voiceRack={...structuredRack(effectiveRack(line)),grid:next};
           workspace.querySelector('[data-grid-field=length]').value=next.length;
           const timing=workspace.querySelector('.voice-grid-time');
           const {start,unit}=gridAnchor(project.bpm,line.start);
@@ -415,7 +421,7 @@ async function startStudio() {
     const line=selectedLine(),key=input.dataset.rackField;
     if(!line||!key||exporting||sequenceLoading)return;
     if(!input.validity.valid||(input.type==='number'&&!Number.isFinite(input.valueAsNumber))){drawVoiceRack();return;}
-    const rack=structuredRack(line.voiceRack??blankRack());
+    const rack=structuredRack(effectiveRack(line));
     if(key==='enabled'||key==='automation')rack[key]=input.checked;
     else if(key==='step-pitch')rack.steps[rackStep].pitch=input.valueAsNumber;
     else if(key==='step-rate')rack.steps[rackStep].rate=input.valueAsNumber/100;
@@ -432,15 +438,33 @@ async function startStudio() {
   const structuredRack=rack=>({...rack,steps:rack.steps.map(step=>({...step})),...(rack.grid?{grid:copyGrid(rack.grid)}:{})});
   const workspaceStepButton=()=>$('voice-rack-workspace').querySelector('[aria-pressed=true][data-action^="rack-step-"]');
   const stockVoice=actor=>actor.voice??(actor.id==='nevaeh'?'warm':'deep');
-  const pocketPreset=actor=>actor.voicePreset??(stockVoice(actor)==='warm'?'warm':'full');
+  const pocketPreset=actor=>bibleForActor(project,actor.id)?.voice.preset
+    ??(!activeBible(project)?actor.voicePreset:undefined)??(stockVoice(actor)==='warm'?'warm':'full');
+  const savedVoice=actor=>project.seriesBibles?.assets[bibleForActor(project,actor)?.voice.reference]?.data;
+  function setPocketPreset(actor,preset){
+    const entry=bibleForActor(project,actor.id);
+    if(entry)entry.voice.preset=preset;
+    else if(!activeBible(project))actor.voicePreset=preset;
+  }
   function voiceSource(actor){
     const voice=stockVoice(actor);
-    const reference=references.get(actor.id);
+    const reference=references.get(actor.id)??savedVoice(actor.id);
     if(caps.customVoice)return reference?{voice,reference}:{voice,preset:pocketPreset(actor)};
     return {voice};
   }
-  const automaticRack=(line,source)=>(source.reference||source.preset)&&line.voiceRack?.enabled&&rackHasEffects(line.voiceRack)
-    ?structuredRack(line.voiceRack):null;
+  function characterRack(line){
+    const saved=line&&bibleForActor(project,line.actor)?.voice;
+    return saved?{...blankRack(),enabled:true,warmth:saved.warmth,presence:saved.presence,air:saved.air,
+      pitch:saved.pitch,rate:saved.rate}:null;
+  }
+  function effectiveRack(line){
+    return line?.voiceRack??characterRack(line)??blankRack();
+  }
+  function automaticRack(line,source){
+    if(!source.reference&&!source.preset)return null;
+    const rack=line.voiceRack??(nativeRackAvailable()?characterRack(line):null);
+    return rack?.enabled&&rackHasEffects(rack)?structuredRack(rack):null;
+  }
 
   async function makeRackTake(dry,buffer,rack,transcript,label,{align=true,bpm,start}={}){
     const plan=rack.grid?.enabled?vocalBeatPlan(rack.grid,bpm,start,Math.round(buffer.duration*gridHz)):null;
@@ -468,12 +492,15 @@ async function startStudio() {
       rackStep=Number(key.slice(10));drawVoiceRack();workspaceStepButton()?.focus();return;
     }
     if(rackBusy)return;
+    if(key==='rack-character'){
+      delete line.voiceRack;mark();drawVoiceRack();return;
+    }
     if(key==='rack-reset'||key==='rack-recall'){
       line.voiceRack=key==='rack-recall'&&take?.rackSettings?structuredRack(take.rackSettings):blankRack();
       mark();drawVoiceRack();return;
     }
     if(!take)return;
-    const preview=key==='rack-preview',rack=structuredRack(line.voiceRack??blankRack());
+    const preview=key==='rack-preview',rack=structuredRack(effectiveRack(line));
     if(!preview&&line.takes.length>=12)throw new Error('This dialogue line already has 12 takes.');
     if(!rackHasEffects(rack))throw new Error('Adjust the rack or enable non-neutral automation first.');
     const current=project,dry=take.rackSource?line.takes.find(candidate=>candidate.id===take.rackSource):take;
@@ -557,10 +584,10 @@ async function startStudio() {
       const actor=project.actors.find(actor=>actor.id===block.actor);
       const preset=card.querySelector('[data-board-field=voice-preset]');
       preset.value=actor?pocketPreset(actor):'warm';
-      preset.disabled=!actor;
+      preset.disabled=!actor||Boolean(activeBible(project)&&!bibleForActor(project,actor.id));
       const reference=references.has(block.actor);
       card.querySelector('.storyboard-reference').textContent=reference
-        ?'Voice reference loaded':'Optional voice reference';
+        ?'Voice reference loaded':savedVoice(block.actor)?'Override saved voice reference':'Optional voice reference';
       card.querySelector('[data-board-field=reference]').disabled=!actor;
       card.querySelector('[data-board-action=clear-reference]').hidden=!reference;
       card.querySelector('[data-board-action=locate]').disabled=!line;
@@ -574,7 +601,7 @@ async function startStudio() {
     document.querySelector('.workspace').classList.toggle('storyboard-mode',active);
     if(!active)return;
     metalPreview?.hide();
-    const blocks=project.storyboard?.blocks??[];
+    const blocks=project.storyboard?.blocks??[],profile=activeBible(project);
     const rigs=[['','Select cast rig'],...project.actors.map(actor=>[actor.id,actor.name])];
     const presets=Object.entries(storyboardShots).map(([key,shot])=>[key,shot.name]);
     const picker=(label,key,choices,value)=>'<label>'+label+'<select aria-label="'+label+'" data-board-field="'+key+'">'+
@@ -587,6 +614,11 @@ async function startStudio() {
           ${picker('Camera shot','shot',presets,block.shot)}
         </div>
         <label>Dialogue<textarea data-board-field="text" maxlength="450">${escapeHTML(block.text)}</textarea></label>
+        <label>Scene action<textarea aria-label="Scene action" data-board-field="action" maxlength="1200">${escapeHTML(block.action??'')}</textarea></label>
+        ${profile?`<fieldset class="bible-tags"><legend>Cast in ${escapeHTML(profile.name)}</legend>
+          ${profile.characters.map(entry=>`<label><input type="checkbox" data-board-field="character-tag" data-character="${entry.id}"
+            ${taggedBibleEntries(profile,block).includes(entry)?'checked':''}> ${escapeHTML(entry.identity.name)}</label>`).join('')||'Add entries in Series Bible.'}
+          </fieldset>`:''}
         <div class="storyboard-fields">
           <label>Duration (frames)<input type="number" data-board-field="frames" min="1" max="${60*fps}" value="${block.frames}"></label>
           ${picker('Pocket TTS voice','voice-preset',pocketVoicePresets,'warm')}
@@ -596,6 +628,9 @@ async function startStudio() {
         <p class="storyboard-state" role="status"></p>
         <div class="actions">
           ${button('Queue dialogue','data-board-action="queue"')}
+          ${profile?button('Copy Prompt','data-board-action="copy-prompt"')+
+            button('Export Reference Pack','data-board-action="export-references"')+
+            button('Place Tagged Cast','data-board-action="place-cast"'):''}
           ${button('Go to dialogue','data-board-action="locate"')}
           ${button('Move earlier','data-board-action="earlier" '+(!index?'disabled':''))}
           ${button('Move later','data-board-action="later" '+(index===blocks.length-1?'disabled':''))}
@@ -614,6 +649,8 @@ async function startStudio() {
       '<label>Start frame<input type="number" min="0" max="'+(Math.min(60*fps,sceneFrames(project))-1)+
         '" value="'+(board?.start??0)+'" data-board-field="start"></label>'+
       '<p>Blocks follow in order. Duration sets the time reserved for each shot and line.</p>')+
+      heading('Scene references',activeBible(project)?'<p>'+escapeHTML(activeBible(project).name)+'</p>'+
+        button('Open Series Bible','data-tab="Bible"'):button('Choose a Show Profile','data-tab="Bible"'))+
       heading('Local dialogue','<p>'+dependencies.join(' · ')+'</p>'+
         '<p>Voice choices follow the cast rig across blocks. An optional 3–15 second reference overrides the preset for this session.</p>'+
         button('Local dependency setup','data-action="local-dependency-setup"'));
@@ -628,8 +665,9 @@ async function startStudio() {
 
   async function loadVoiceReference(source,actor,file){
     if(!file.type.startsWith('audio/')||file.size>9_000_000)throw new Error('Choose an audio reference under 9 MB.');
+    const profile=activeBible(project)?.id;
     const audio=await toData(file);
-    if(project!==source||!project.actors.some(item=>item.id===actor))return;
+    if(project!==source||activeBible(project)?.id!==profile||!project.actors.some(item=>item.id===actor))return;
     references.set(actor,audio);
     drawPanel();status('Voice reference loaded for this session');
   }
@@ -638,6 +676,7 @@ async function startStudio() {
     if(!readyBlock(block))throw new Error('Choose a cast rig and enter dialogue.');
     if(!caps.customVoice||!caps.rhubarb)throw new Error('Enable Pocket TTS and Rhubarb in Local Dependency Setup.');
     const voice=voiceSource(project.actors.find(actor=>actor.id===block.actor));
+    const profile=activeBible(project)?.id;
     const source=project;
     let jobs=boardJobs.get(source);
     if(!jobs){jobs=new Map();boardJobs.set(source,jobs);}
@@ -652,7 +691,8 @@ async function startStudio() {
     jobs.set(block.id,job);boardStatus();
 
     function currentLine(){
-      if(project!==source||exporting||sequenceLoading||!source.storyboard||(rack?.grid?.enabled&&source.bpm!==bpm))return null;
+      if(project!==source||activeBible(project)?.id!==profile||exporting||sequenceLoading||!source.storyboard||
+        (rack?.grid?.enabled&&source.bpm!==bpm))return null;
       const current=boardSpans(source.storyboard).find(item=>item.block.id===block.id);
       const b=current?.block;
       return current?.from===position&&b.frames===frames&&b.actor===actor&&b.text.trim()===text&&b.shot===camera
@@ -686,7 +726,7 @@ async function startStudio() {
     });
   }
 
-  function storyboardAction(key,blockId){
+  async function storyboardAction(key,blockId){
     if(exporting||sequenceLoading)return;
     const board=project.storyboard;
     const block=board?.blocks.find(block=>block.id===blockId);
@@ -699,6 +739,21 @@ async function startStudio() {
       applyStoryboard();status('Storyboard applied to the timeline');
     }else if(block){
       if(key==='queue'){queueBlock(block);return;}
+      if(['copy-prompt','export-references','place-cast'].includes(key)){
+        const result=compileBibleScene(project,block,storyboardShots[block.shot],block.frames/fps);
+        if(key==='place-cast'){await placeBibleCast(result.characters);return;}
+        if(key==='export-references'){
+          const assets={...project.seriesBibles.assets};
+          const characters=await Promise.all(result.characters.map(async entry=>{
+            if(entry.views.sheet||!Object.keys(entry.views).length)return entry;
+            const path=assetPath(entry,'sheet');
+            assets[path]={data:await assembleBibleSheet(entry,assets)};
+            return {...entry,views:{...entry.views,sheet:path}};
+          }));
+          await download(compileReferencePack({...result,characters},assets),cleanName(result.profile.name)+'-References.zip');
+        }else await copyBiblePrompt(result.prompt);
+        return;
+      }
       if(key==='clear-reference'){references.delete(block.actor);drawPanel();return;}
       if(key==='locate'){
         const line=boundBlock(project,boardSpans(board).find(item=>item.block===block),fps);
@@ -735,10 +790,259 @@ async function startStudio() {
       if(key==='voice-preset'){
         const actor=project.actors.find(actor=>actor.id===block.actor);
         if(!actor)return;
-        actor.voicePreset=input.value;
+        setPocketPreset(actor,input.value);
+      }else if(key==='character-tag'){
+        const profile=activeBible(project);
+        if(!profile?.characters.some(entry=>entry.id===input.dataset.character))return;
+        const tags=new Set(taggedBibleEntries(profile,block).map(entry=>entry.id));
+        if(input.checked)tags.add(input.dataset.character);else tags.delete(input.dataset.character);
+        block.castTags={...block.castTags,[profile.id]:[...tags]};
       }else block[key]=key==='frames'?input.valueAsNumber:input.value;
     }else return;
     mark();boardStatus();
+  }
+
+  const bibleWorkspace=$('series-bible-workspace');
+  const pendingBibleAssets=new WeakMap();
+  const bibleCharacter=()=>activeBible(project)?.characters.find(entry=>entry.id===bibleEntry);
+  const bibleLibrary=()=>project.seriesBibles??={active:null,profiles:[],assets:{}};
+
+  function chooseBible(id){
+    bibleLibrary().active=id||null;
+    bibleEntry=null;
+    references.clear();
+    stop();mark();redraw();
+  }
+
+  function drawSeriesBible(){
+    const active=tab==='Bible';
+    bibleWorkspace.hidden=!active;
+    document.querySelector('.workspace').classList.toggle('bible-mode',active);
+    if(!active)return;
+    metalPreview?.hide();
+    const profile=activeBible(project),entry=bibleCharacter(),library=project.seriesBibles;
+    const locked=Boolean(profile?.locked),characterLocked=Boolean(entry?.locked);
+    const picker=(label,key,choices,value,disabled=false)=>
+      `<label>${label}<select aria-label="${label}" data-bible="${key}" ${disabled?'disabled':''}>${choices.map(([id,name])=>option(id,name,value)).join('')}</select></label>`;
+    const words=(label,key,value,max,disabled=false)=>
+      `<label>${label}<textarea aria-label="${label}" data-bible="${key}" maxlength="${max}" rows="2" ${disabled?'disabled':''}>${escapeHTML(value)}</textarea></label>`;
+    const input=(label,key,value,max,disabled=false)=>
+      `<label>${label}<input aria-label="${label}" data-bible="${key}" maxlength="${max}" value="${escapeHTML(value)}" ${disabled?'disabled':''}></label>`;
+    const task=(label,action,attrs='')=>button(label,`type="button" data-action="bible-${action}" ${attrs}`);
+    const choices=Object.entries(biblePresets).map(([key,value])=>[key,value.name]);
+    const images=entry?bibleViews.map(([slot,label])=>{
+      const data=library.assets[entry.views[slot]]?.data;
+      return `<div class="bible-reference"><label>${label}<input data-bible="view-${slot}" type="file" accept="image/png,image/jpeg,image/webp" ${characterLocked?'disabled':''}></label>
+        ${data?`<img loading="lazy" src="${escapeHTML(data)}" alt="${label}">`:'<span class="bible-empty">No reference</span>'}
+        ${data&&!characterLocked?task('Remove '+label,'remove-view-'+slot):''}</div>`;
+    }).join(''):'';
+    const actorChoices=[['','Unlinked'],...project.actors.filter(actor=>actor.id===entry?.actor||
+      !profile?.characters.some(other=>other.actor===actor.id)).map(actor=>[actor.id,actor.name])];
+    bibleWorkspace.innerHTML=`<header class="plan-toolbar"><h2>Series &amp; Character Bible</h2>
+      <div class="actions">${task('Import Show Profile','import')}${profile?task('Export Show Profile','export'):''}</div></header>
+      <div class="bible-content"><section class="storyboard-block" aria-label="Series Visual Bible"><h3>Series Visual Bible</h3>
+        <div class="bible-fields">${picker('Series / Show Profile','active',[['','Unassigned'],
+          ...(library?.profiles??[]).map(item=>[item.id,item.name])],library?.active??'')}
+        ${picker('New profile preset','new-preset',choices,biblePreset)}</div>
+        <div class="actions">${task('Create Show Profile','create')}</div>
+        ${profile?`<div class="bible-fields">${input('Show name','profile-name',profile.name,100,locked)}
+          ${picker('Style preset','style-preset',choices,profile.preset,locked)}
+          ${picker('Aspect ratio','style-aspect',bibleAspects.map(value=>[value,value]),profile.style.aspect,locked)}</div>
+          ${styleFields.map(([key,label])=>words(label,'style-'+key,profile.style[key],900,locked)).join('')}
+          <div class="actions">${task(locked?'Unlock Series Style':'Lock Series Style','lock-style')}</div>`:''}
+      </section>
+      ${profile?`<section class="storyboard-block" aria-label="Character Bible"><h3>Character Bible</h3>
+        <div class="bible-fields">${picker('Character Bible entry','character',[['','Select an entry'],
+          ...profile.characters.map(item=>[item.id,item.identity.name])],entry?.id??'')}
+        ${entry?picker('Linked cast rig','link-actor',actorChoices,project.actors.some(actor=>actor.id===entry.actor)?entry.actor:''):''}</div>
+        <div class="actions">${task('Add Character Bible Entry','new-character')}
+        ${selectedActor()&&!profile.characters.some(item=>item.actor===selectedActor().id)?task('Add Selected Cast Member','new-linked'):''}</div>
+        ${entry?`<h4>Identity &amp; Physical Lock</h4><div class="bible-fields">
+          ${identityFields.map(([key,label])=>input(label,'identity-'+key,entry.identity[key],400,characterLocked)).join('')}</div>
+          <h4>Personality &amp; Acting</h4>${actingFields.map(([key,label])=>words(label,'acting-'+key,entry.acting[key],400)).join('')}
+          <h4>Multi-View References</h4><div class="bible-images">${images}</div>
+          <div class="actions">${task(characterLocked?'Unlock Character Design':'Lock Character Design','lock-character')}
+            ${task('Assemble Character Sheet','assemble',characterLocked?'disabled':'')}
+            ${entry.views.close?task('Autotrace Close-Up Rig','trace'):''}</div>
+          <h4>Voice Profile</h4><div class="bible-fields">${picker('Bible Pocket TTS voice','voice-preset',pocketVoicePresets,entry.voice.preset)}
+          ${Object.entries(rackValues).filter(([key])=>key!=='range').map(([key,[label,min,max,step]])=>
+            `<label>${label}<input data-bible="voice-${key}" type="number" min="${min}" max="${max}" step="${step}" value="${entry.voice[key]}"></label>`).join('')}</div>
+          <label>Saved custom voice reference<input data-bible="voice-file" type="file" accept="audio/*"></label>
+          ${entry.voice.reference?task('Remove Saved Voice Reference','remove-voice'):''}
+          `:''}</section>`:''}</div>`;
+  }
+
+  function setBibleAsset(entry,slot,data){
+    const library=bibleLibrary(),path=assetPath(entry,slot);
+    const field=slot==='voice'?entry.voice:entry.views;
+    const key=slot==='voice'?'reference':slot;
+    const old=library.assets[path],rigSource=entry.rigSource;
+    if(slot==='close')delete entry.rigSource;
+    if(data){library.assets[path]={data};field[key]=path;}
+    else{delete library.assets[path];delete field[key];}
+    try{validateBibleLibrary(library);}
+    catch(error){
+      if(rigSource)entry.rigSource=rigSource;
+      if(old){library.assets[path]=old;field[key]=path;}
+      else{delete library.assets[path];delete field[key];}
+      throw error;
+    }
+    mark();drawSeriesBible();
+  }
+
+  async function bibleInput(input){
+    if(exporting||sequenceLoading)return;
+    const {bible:key}=input.dataset;
+    if(!key)return;
+    const value=input.value,profile=activeBible(project),entry=bibleCharacter();
+    if(key==='active'){chooseBible(value);return;}
+    if(key==='new-preset'){biblePreset=value;return;}
+    if(key==='character'){bibleEntry=value;drawSeriesBible();return;}
+    if(!profile)return;
+    if(key==='link-actor'&&entry){
+      if(profile.characters.some(other=>other!==entry&&value&&other.actor===value))return;
+      entry.actor=value;
+    }else if(key==='profile-name'&&!profile.locked){
+      if(!value.trim()){input.value=profile.name;return;}
+      profile.name=value.trim();
+    }else if(key==='style-preset'&&!profile.locked){
+      profile.preset=value;
+      profile.style=newBible(profile.id,profile.name,value).style;
+      mark();drawSeriesBible();return;
+    }else if(key.startsWith('style-')&&!profile.locked)profile.style[key.slice(6)]=value;
+    else if(key.startsWith('identity-')&&entry&&!entry.locked){
+      if(key==='identity-name'&&!value.trim()){input.value=entry.identity.name;return;}
+      entry.identity[key.slice(9)]=value;
+    }else if(key.startsWith('acting-')&&entry)entry.acting[key.slice(7)]=value;
+    else if(entry&&(key==='voice-file'||key.startsWith('view-'))){
+      const slot=key==='voice-file'?'voice':key.slice(5),file=input.files[0],source=project;
+      if(!file||(slot!=='voice'&&entry.locked))return;
+      const pending=pendingBibleAssets.get(entry)??new Map(),selection={};
+      pendingBibleAssets.set(entry,pending);pending.set(slot,selection);
+      let data;
+      if(slot==='voice'){
+        if(!file.type.startsWith('audio/')||file.size>9_000_000)throw new Error('Choose an audio reference under 9 MB.');
+        data=await toData(file);
+        const buffer=await decode(data);
+        if(buffer.duration<3||buffer.duration>15)throw new Error('Choose a 3–15 second voice reference.');
+      }else data=await portraitFile(file);
+      if(source!==project||profile!==activeBible(project)||!profile.characters.includes(entry)
+        ||pending.get(slot)!==selection||(slot!=='voice'&&entry.locked))return;
+      pending.delete(slot);
+      setBibleAsset(entry,slot,data);return;
+    }else if(entry&&key.startsWith('voice-')){
+      if(input.type==='number'&&(!input.validity.valid||!Number.isFinite(input.valueAsNumber))){
+        input.value=entry.voice[key.slice(6)];return;
+      }
+      entry.voice[key.slice(6)]=input.type==='number'?input.valueAsNumber:value;
+    }else return;
+    mark();
+  }
+
+  async function assembleBibleSheet(entry,assets){
+    const slots=bibleViews.filter(([slot])=>slot!=='sheet');
+    if(!slots.some(([slot])=>entry.views[slot]))throw new Error('Add a front, side, or close-up image to assemble a sheet.');
+    const canvas=document.createElement('canvas');
+    canvas.width=1440;canvas.height=860;
+    const c=canvas.getContext('2d');
+    c.fillStyle='#141b26';c.fillRect(0,0,canvas.width,canvas.height);
+    c.fillStyle='#f2f5fb';c.font='bold 32px system-ui';c.fillText(entry.identity.name,24,56,1392);
+    for(const [i,[slot,label]] of slots.entries()){
+      const x=i*480+16,y=96,w=448,h=692;
+      c.fillStyle='#222d40';c.fillRect(x,y,w,h);
+      if(entry.views[slot]){
+        const art=await loadPortrait(assets[entry.views[slot]].data);
+        const scale=Math.min(w/art.width,h/art.height);
+        const width=art.width*scale,height=art.height*scale;
+        c.drawImage(art,x+(w-width)/2,y+(h-height)/2,width,height);
+      }
+      c.fillStyle='#f2f5fb';c.font='22px system-ui';c.fillText(label,x,823,w);
+    }
+    return canvas.toDataURL('image/png');
+  }
+
+  async function placeBibleCast(entries,{trace=false}={}){
+    const source=project,profile=activeBible(project),revision=projectRevision;
+    const actors=project.actors.slice(),bindings=[];
+    const pending=entries.filter(entry=>trace||!actors.some(actor=>actor.id===entry.actor));
+    if(!entries.length)throw new Error('Tag at least one Character Bible entry.');
+    for(const entry of pending){
+      const art=source.seriesBibles.assets[entry.views.close]?.data;
+      if(!art)throw new Error('Add a Close-Up Portrait for '+entry.identity.name+' first.');
+      const actor=actors.find(actor=>actor.id===entry.actor);
+      const traced=trace?await importPortrait(art,source,revision):{art};
+      if(!traced||project!==source||projectRevision!==revision||exporting)return;
+      if(actor){
+        const updated={...actor,...traced,portraitTrace:traced.portraitTrace,lipMarks:undefined};
+        actors[actors.indexOf(actor)]=updated;
+        bindings.push([entry,updated]);
+      }else{
+        if(actors.length>=8)throw new Error('A scene supports up to eight cast members.');
+        const placed={...createCharacter(id(),entry.identity.name,art),...traced,x:openCastMark(actors)};
+        actors.push(placed);bindings.push([entry,placed]);
+      }
+    }
+    if(!pending.length){status('Tagged cast is already on Stage');return;}
+    readProject({...source,actors});
+    await loadWorkspaceArt({...source,actors});
+    if(project!==source||projectRevision!==revision||exporting){await loadWorkspaceArt();return;}
+    source.actors=actors;
+    for(const [entry,actor] of bindings){entry.actor=actor.id;if(trace)entry.rigSource=entry.views.close;}
+    actorId=bindings[0][1].id;
+    if(trace){tab='Rig';rig=true;}
+    stop();mark();redraw();
+    status(trace?'Close-up linked to the cast rig':'Tagged cast placed on Stage');
+  }
+
+  async function bibleAction(key){
+    const profile=activeBible(project),entry=bibleCharacter(),source=project;
+    if(key==='import'){$('show-profile-file').click();return;}
+    if(key==='create'){
+      const library=bibleLibrary();
+      if(library.profiles.length>=bibleLimit)throw new Error('A project supports up to eight show profiles.');
+      const next=newBible(id(),biblePreset==='custom'?project.show.slice(0,94)+' style':'',biblePreset);
+      if(biblePreset==='custom')next.locked=false;
+      library.profiles.push(next);chooseBible(next.id);return;
+    }
+    if(!profile)return;
+    if(key==='export'){
+      const file=portableBible(project.seriesBibles,profile);
+      await download(new Blob([JSON.stringify(file)],{type:'application/json'}),cleanName(profile.name)+'.ltkshow');
+      return;
+    }
+    if(key==='lock-style')profile.locked=!profile.locked;
+    else if(key==='new-character'||key==='new-linked'){
+      if(profile.characters.length>=characterLimit)throw new Error('A show profile supports up to 24 Character Bible entries.');
+      const actor=key==='new-linked'?selectedActor():null;
+      if(actor&&profile.characters.some(entry=>entry.actor===actor.id))return;
+      const next=newBibleCharacter(id(),actor);
+      profile.characters.push(next);bibleEntry=next.id;
+    }else if(!entry)return;
+    else if(key==='lock-character')entry.locked=!entry.locked;
+    else if(key==='trace'){await placeBibleCast([entry],{trace:true});return;}
+    else if(key==='remove-voice'){setBibleAsset(entry,'voice',null);return;}
+    else if(!entry.locked&&key.startsWith('remove-view-')){setBibleAsset(entry,key.slice(12),null);return;}
+    else if(!entry.locked&&key==='assemble'){
+      const revision=projectRevision,data=await assembleBibleSheet(entry,project.seriesBibles.assets);
+      if(source===project&&projectRevision===revision)setBibleAsset(entry,'sheet',data);
+      return;
+    }else return;
+    mark();drawSeriesBible();
+  }
+
+  async function copyBiblePrompt(prompt){
+    if(navigator.clipboard?.writeText){
+      try{await navigator.clipboard.writeText(prompt);status('Scene prompt copied');return;}catch(_){}
+    }
+    const previous=boardWorkspace.querySelector('.bible-copy');
+    previous?.remove();
+    const fallback=document.createElement('textarea');
+    fallback.className='bible-copy';fallback.setAttribute('aria-label','Compiled scene prompt');
+    fallback.readOnly=true;fallback.value=prompt;
+    boardWorkspace.querySelector('.plan-toolbar').after(fallback);
+    fallback.select();
+    if(document.execCommand('copy')){fallback.remove();status('Scene prompt copied');}
+    else status('Prompt selected. Use Copy to put it on the clipboard.');
   }
 
   function drawPlanWorkspace() {
@@ -2171,6 +2475,7 @@ async function startStudio() {
     drawVoiceRack();
     drawPlanWorkspace();
     drawStoryboard();
+    drawSeriesBible();
     const section=$('panel');
     drawModeNavigation();
     const heading=(title,body)=>{
@@ -2182,6 +2487,8 @@ async function startStudio() {
       drawPlanInspector();
     } else if(tab==='Storyboard'){
       section.innerHTML=storyboardInspector(heading);
+    } else if(tab==='Bible'){
+      section.innerHTML=characterPanel(heading,selectedActor());
     } else if(tab==='Voice FX'){
       section.innerHTML=heading('Dialogue',button('Open in Voice','data-tab="Voice"')+
         button('Music workspace','data-tab="Music"'));
@@ -2288,8 +2595,10 @@ async function startStudio() {
         button('Audition','data-action="audition" '+(!activeTake(line)?'disabled':''))+
       (caps.rhubarb?button('Align selected take','data-action="align" '+(!activeTake(line)?'disabled':'')):'')+'</div>'+
         '<label>Add recorded take<input type="file" data-field="audio" accept="audio/*"></label>'+
-        (caps.customVoice?select('Pocket TTS voice','voice-preset',pocketVoicePresets,
-          pocketPreset(project.actors.find(actor=>actor.id===line.actor)))+
+        (caps.customVoice?((!activeBible(project)||bibleForActor(project,line.actor))
+          ?select('Pocket TTS voice','voice-preset',pocketVoicePresets,pocketPreset(project.actors.find(actor=>actor.id===line.actor)))
+          :button('Link a Character Bible Entry','data-tab="Bible"'))+
+          (savedVoice(line.actor)?'<p>Using the saved voice reference from the Character Bible.</p>':'')+
           '<label>Optional voice reference<input type="file" data-field="reference" accept="audio/*"></label>'+
           (references.has(line.actor)?'<p>Custom reference overrides this preset for the session.</p>'+
             button('Use built-in voice','data-action="clear-reference"'):''):'')+
@@ -2558,7 +2867,7 @@ async function startStudio() {
       if(f)await newTake(line,f,'Recording '+(line.takes.length+1));
       return;
     } else if(key==='voice-preset') {
-      project.actors.find(actor=>actor.id===line.actor).voicePreset=v;
+      setPocketPreset(project.actors.find(actor=>actor.id===line.actor),v);
     } else if(key==='reference') {
       const f=input.files[0];
       if(f)await loadVoiceReference(project,line.actor,f);
@@ -2681,6 +2990,7 @@ async function startStudio() {
   }
 
   async function action(key) {
+    if(key.startsWith('bible-')){if(!exporting&&!sequenceLoading)await bibleAction(key.slice(6));return;}
     if(key.startsWith('timeline-')){
       if(exporting||sequenceLoading||sequencing()||directing())return;
       if(key==='timeline-add-music'){addScoreClip();return;}
@@ -2727,14 +3037,14 @@ async function startStudio() {
     }
     if(key==='voice') {
       const actor=project.actors.find(a=>a.id===line.actor);
-      const voice=voiceSource(actor),rack=automaticRack(line,voice),text=line.text;
+      const voice=voiceSource(actor),rack=automaticRack(line,voice),text=line.text,profile=activeBible(project)?.id;
       checkDialogueSlots(line,rack);
       const trigger=$('panel').querySelector('[data-action=voice]');trigger.disabled=true;
       status('Generating a local dialogue take…');
       try {
         const response=await api('voice',JSON.stringify({text,...voice}));
         const blob=await response.blob();
-        if(!project.lines.includes(line)||text!==line.text||actor.id!==line.actor)return;
+        if(!project.lines.includes(line)||text!==line.text||actor.id!==line.actor||activeBible(project)?.id!==profile)return;
         if(await newTake(line,blob,'Local take '+(line.takes.length+1),null,rack))status('Take ready · save project to keep it');
       } finally {trigger.disabled=false;}
     } else if(key==='align') {
@@ -2987,7 +3297,7 @@ async function startStudio() {
     if(sequenceLoading)throw new Error('Wait for the sequence to finish opening.');
     stop();await loadWorkspaceArt(next,cut);drag=null;project=next;projectRevision++;frame=0;bassOctave=2;
     if(!preserveReferences)references.clear();
-    selectedNle=null;directorDraft=null;directorFrame=0;directorScene=0;directorSource='';
+    bibleEntry=null;selectedNle=null;directorDraft=null;directorFrame=0;directorScene=0;directorSource='';
     productionReels=[];reelChoice=0;bibleEpisode=0;packSegment=0;reviewStart=0;reviewEnd=null;renderSource='scene';renderOutput='mp4';
     actorId=project.actors[0]?.id;shotId=project.shots[0].id;lineId=project.lines[0]?.id;
     if(cut!==sequence){sequence=cut;positions=[];sequenceFrame=0;clipId=null;sequenceDirty=false;}
@@ -3004,7 +3314,9 @@ async function startStudio() {
 
   async function newDialogueScene() {
     if(dirty&&!confirm('Start a new scene and discard unsaved scene changes?'))return;
-    await showProject(blankProject({title:project.title,show:project.show}),{workspace:'Set'});
+    const next=blankProject({title:project.title,show:project.show});
+    if(project.seriesBibles)next.seriesBibles=JSON.parse(JSON.stringify(project.seriesBibles));
+    await showProject(next,{workspace:'Set'});
     mark();status('New scene · empty stage');
   }
 
@@ -3126,8 +3438,7 @@ async function startStudio() {
       selectNle(button.dataset.nle,button.dataset.nleId);
     }
     else if(button.dataset.boardAction){
-      try{storyboardAction(button.dataset.boardAction,button.closest('[data-board-block]')?.dataset.boardBlock);}
-      catch(error){report(error);}
+      storyboardAction(button.dataset.boardAction,button.closest('[data-board-block]')?.dataset.boardBlock).catch(report);
     }
     else if(button.dataset.plan)planAction(button.dataset.plan).catch(report);
     else if(actor){actorId=actor;switchTab('Rig');}
@@ -3152,6 +3463,31 @@ async function startStudio() {
     } else if(destination)switchTab(destination);
     else if(work)action(work).catch(report);
     else if(transport)navigate(transport);
+  });
+  bibleWorkspace.addEventListener('change',event=>bibleInput(event.target).catch(report));
+  $('show-profile-file').addEventListener('change',async event=>{
+    const input=event.target,file=input.files[0],source=project;
+    input.value='';
+    if(!file||exporting||sequenceLoading)return;
+    try{
+      if(file.size>70_000_000)throw new Error('Choose a show profile under 70 MB.');
+      const document=JSON.parse(await file.text());
+      if(source!==project||exporting)return;
+      if(document?.format!=='lightek.show-profile'||document.version!==1)throw new Error('Choose a version 1 .ltkshow file.');
+      const incoming={active:document.profile?.id,profiles:[document.profile],assets:document.assets};
+      validateBibleLibrary(incoming);
+      const current=project.seriesBibles??{active:null,profiles:[],assets:{}};
+      if(current.profiles.some(profile=>profile.id===incoming.active)){
+        chooseBible(incoming.active);status('Selected the copy of this show already in the project');return;
+      }
+      if(Object.keys(incoming.assets).some(path=>Object.prototype.hasOwnProperty.call(current.assets,path))){
+        throw new Error('This show has reference paths that are already in the project.');
+      }
+      const library={active:incoming.active,profiles:[...current.profiles,...incoming.profiles],
+        assets:{...current.assets,...incoming.assets}};
+      validateBibleLibrary(library);
+      project.seriesBibles=library;chooseBible(library.active);status('Show profile imported');
+    }catch(error){report(error);}
   });
   document.addEventListener('input',event=>storyboardInput(event.target));
   boardGrid.addEventListener('change',event=>{
@@ -3823,7 +4159,7 @@ async function startStudio() {
     ['artwork-root',()=>{switchTab('Artwork');return artworkAction('artwork-root');}],
     ['artwork-illustrated',()=>{switchTab('Artwork');$('panel').querySelector('[data-field=artwork-base]').focus();}],
     ['character-mark',()=>{switchTab('Artwork');return characterAction('character-mark');}],
-    ['voice-rack',showTab('Voice FX')],['nevaeh',showTab('Nevaeh')],['storyboard',showTab('Storyboard')],
+    ['voice-rack',showTab('Voice FX')],['nevaeh',showTab('Nevaeh')],['storyboard',showTab('Storyboard')],['series-bible',showTab('Bible')],
     ['sequence',showTab('Sequence')],
     ...['add','import','new'].map(key=>['sequence-'+key,()=>{switchTab('Sequence');return sequenceAction('sequence-'+key);}]),
     ['new',newProject],['new-scene',newDialogueScene],['sample',openSample],['open',()=>$('open').click()],['save',()=>$('save').click()],

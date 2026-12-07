@@ -32,7 +32,7 @@ import {createMetalPreview} from './metal-preview.mjs';
 import {assignedActor,blockScreenplayScene,emptyPlanning,inferBlocking,parseScreenplay,screenplayLimit} from './screenplay.mjs';
 import {beatPresets,emptyPattern} from './score.mjs';
 import {scoreWorkspace} from './score-view.mjs';
-import {amplitudeCues,decode,monoVoiceWav,editorialWaveChunks,episodeWaveChunks,makeMix,makeSequenceMix,prepareEditorialPlayback,prepareEpisodePlayback,preparePlayback,prepareSequencePlayback,toData} from './sound.mjs';
+import {amplitudeCues,decode,monoVoiceWav,prepareVoiceAudition,editorialWaveChunks,episodeWaveChunks,makeMix,makeSequenceMix,prepareEditorialPlayback,prepareEpisodePlayback,preparePlayback,prepareSequencePlayback,toData} from './sound.mjs';
 
 async function startStudio() {
   const $=id=>document.getElementById(id);
@@ -148,7 +148,7 @@ async function startStudio() {
   }
 
   function stop() {
-    rackAudition?.pause();rackAudition=null;
+    rackAudition?.();rackAudition=null;
     playbackAttempt++; playing=false;beatPlaying=false;
     if(player) {player.stop();player=null;}
     $('play').setAttribute('aria-label','Play');
@@ -382,21 +382,31 @@ async function startStudio() {
     const preview=key==='rack-preview',rack=structuredRack(line.voiceRack??blankRack());
     if(!preview&&line.takes.length>=12)throw new Error('This dialogue line already has 12 takes.');
     if(!rackHasEffects(rack))throw new Error('Adjust the rack or enable non-neutral automation first.');
-    const current=project,dry=line.takes.find(candidate=>candidate.id===take.rackSource)??take;
+    const current=project,dry=take.rackSource?line.takes.find(candidate=>candidate.id===take.rackSource):take;
+    if(!dry)throw new Error('Open the source take to revise these rendered effects.');
     const revision=projectRevision;
     const transcript=dry.pin?.graph?.segments.filter(segment=>segment.kind==='speech').map(segment=>segment.text).join(' ')??line.text;
-    stop();rackBusy=true;drawVoiceRack();status(preview?'Rendering voice preview…':'Rendering voice effects…');
+    stop();const attempt=playbackAttempt;
+    rackBusy=true;drawVoiceRack();status(preview?'Rendering voice preview…':'Rendering voice effects…');
     try{
+      // Unlock playback in the Preview click before waiting for the native worker.
+      const audition=preview?await prepareVoiceAudition():null;
       const wet=await makeRackTake(dry,await decode(dry.audio),rack,transcript,'Voice FX take '+(line.takes.length+1),!preview);
-      if(project!==current||revision!==projectRevision||exporting||sequenceLoading||selectedLine()!==line)return;
+      if(project!==current)return;
+      if(revision!==projectRevision||selectedLine()!==line){
+        status('Rack or take changed during rendering. Render again.');return;
+      }
+      if(exporting||sequenceLoading)return;
       if(!preview){
         if(line.takes.length>=12)throw new Error('This dialogue line already has 12 takes.');
         if(dry.source==='storyboard'&&line.plannedDuration!==undefined&&wet.duration>line.plannedDuration+.001){
           throw new Error('The processed take exceeds this storyboard block. Extend the block or raise the playback rate.');
         }
         appendDialogueTakes(line,[wet]);mark();redraw();status('Voice FX take ready');
-      }else if(tab==='Voice FX'){
-        rackAudition=new Audio(wet.audio);rackAudition.volume=line.level??1;await rackAudition.play();
+      }else if(tab==='Voice FX'&&attempt===playbackAttempt){
+        const buffer=await decode(wet.audio);
+        if(attempt!==playbackAttempt)return;
+        rackAudition=audition(buffer,line.level??1);
         status('Auditioning voice effects');
       }
     }finally{rackBusy=false;drawVoiceRack();}

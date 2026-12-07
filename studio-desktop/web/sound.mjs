@@ -28,6 +28,21 @@ export async function decode(source) {
   return audioCache.get(source);
 }
 
+
+export async function prepareVoiceAudition(){
+  const clock=context();
+  await clock.resume();
+  return (buffer,volume)=>{
+    const source=clock.createBufferSource(),gain=clock.createGain();
+    source.buffer=buffer;gain.gain.value=volume;
+    source.connect(gain);gain.connect(clock.destination);
+    let ended=false;
+    source.onended=()=>{ended=true;source.disconnect();gain.disconnect();};
+    source.start();
+    return ()=>{if(!ended)source.stop();};
+  };
+}
+
 export function amplitudeCues(audio) {
   const wave=audio.getChannelData(0), stride=Math.round(audio.sampleRate*.067), cues=[];
   for(let i=0;i<wave.length;i+=stride) {

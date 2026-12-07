@@ -65,6 +65,9 @@ function wav(seconds){
     await rack.getByRole('button',{name:/^Step 2 /}).click();
     await edit('Step 2 pitch','4');
     await edit('Step 2 rate (%)','90');
+    await rack.getByRole('button',{name:'Preview effects',exact:true}).click();
+    await page.getByText('Auditioning voice effects',{exact:true}).waitFor();
+    assert.deepEqual(alignments,[2]);
     await rack.getByRole('button',{name:'Render as new take',exact:true}).click();
     await page.getByText('Voice FX take ready',{exact:true}).waitFor();
     const readProject=async()=>{

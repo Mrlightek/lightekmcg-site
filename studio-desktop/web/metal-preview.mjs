@@ -11,6 +11,8 @@ export function createMetalPreview(canvas,button,fallback) {
   const overlay=document.createElement('canvas');
   overlay.width=profile.width;overlay.height=profile.height;
   let enabled=false, displayed=false, request=0, inFlight=0, timeout, queued;
+  let metrics=null;
+  const samples=[];
   let known=new Set(),meshReady=profile.mesh===true,renderingMesh=false;
   function meshFailed(){
     meshReady=false;
@@ -24,6 +26,7 @@ export function createMetalPreview(canvas,button,fallback) {
     clearTimeout(timeout);
     inFlight=0;queued=null;displayed=false;
     if(disable)enabled=false;
+    delete button.dataset.performance;
     button.setAttribute('aria-pressed',String(enabled));
     try {bridge.postMessage({type:'hide'});}catch(_){}
     if(repaint)fallback();
@@ -46,6 +49,7 @@ export function createMetalPreview(canvas,button,fallback) {
     inFlight=id;
     renderingMesh=false;
     timeout=setTimeout(()=>renderingMesh?meshFailed():reset(true),2500);
+    const started=performance.now();
     try {
       if(meshReady&&frame.project.use3D!==false&&frame.project.stage3d){
         const view=cameraView(frame.project,frame.time);
@@ -54,7 +58,8 @@ export function createMetalPreview(canvas,button,fallback) {
           renderingMesh=true;
           stageOverlay(overlay,frame.project,frame.time,frame.guides);
           mesh.overlay=overlay.toDataURL('image/png').split(',')[1];
-          bridge.postMessage({type:'mesh',id,rect,frame:mesh});
+          bridge.postMessage({type:'mesh',id,rect,frame:mesh,continuous:frame.continuous,
+            preparationMilliseconds:performance.now()-started});
           return;
         }
       }
@@ -75,13 +80,20 @@ export function createMetalPreview(canvas,button,fallback) {
     }catch(_){if(renderingMesh)meshFailed();else reset(true);}
   }
 
-  window.lightekMetalResult=(id,success,textures)=>{
+  window.lightekMetalResult=(id,success,textures,performanceMetrics)=>{
     if(id!==inFlight)return;
     clearTimeout(timeout);
     inFlight=0;
     if(!success){if(renderingMesh)meshFailed();else reset(true);return;}
     if(renderingMesh)known=new Set(textures??[]);
-    button.title=renderingMesh?'Metal 3D mesh renderer':profile.title;
+    metrics=renderingMesh&&performanceMetrics?.fps>0?performanceMetrics:null;
+    button.title=metrics?`Metal 3D mesh renderer · ${metrics.fps.toFixed(1)} fps · ${metrics.milliseconds.toFixed(1)} ms · ${metrics.shadowSize}px shadows`:renderingMesh?'Metal 3D mesh renderer':profile.title;
+    if(metrics){
+      button.dataset.performance=JSON.stringify(metrics);
+      samples.push({...metrics,capturedAt:new Date().toISOString()});
+      if(samples.length>300)samples.shift();
+    }
+    else delete button.dataset.performance;
     displayed=true;
     requestAnimationFrame(send);
   };
@@ -91,12 +103,22 @@ export function createMetalPreview(canvas,button,fallback) {
   window.addEventListener('scroll',window.lightekMetalRelayout,true);
 
   return {
-    render(project,time,selected,guides) {
+    render(project,time,selected,guides,continuous=false) {
       if(!enabled||!visibleRect())return false;
-      queued={project,time,selected,guides};
+      queued={project,time,selected,guides,continuous};
       send();
       return displayed;
     },
+    performanceReport(){
+      if(!samples.length)return null;
+      const ms=samples.map(sample=>sample.sampleMilliseconds??sample.milliseconds).sort((a,b)=>a-b);
+      return {gpu:samples[samples.length-1].gpu, frameCount:samples.length,
+        medianFps:1000/ms[Math.floor((ms.length-1)*.5)],
+        p95FrameMilliseconds:ms[Math.floor((ms.length-1)*.95)],
+        reducedQualitySamples:samples.filter(sample=>!sample.postEffects).length,
+        samples:samples.slice()};
+    },
     hide() {if(enabled)reset(false,false);}
+
   };
 }

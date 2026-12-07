@@ -16,8 +16,9 @@ import tempfile
 from threading import Lock
 from urllib.parse import parse_qs, urlsplit
 import webbrowser
-from zipfile import ZIP_DEFLATED, ZipFile
+from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile
 
+import local_setup
 import nevaeh_director
 from dialogue import utterance, performance_render
 
@@ -55,10 +56,13 @@ def dependency(relative):
     return packaged if packaged.is_file() else REPOSITORY / relative
 
 
+def custom_worker_file():
+    return dependency("docker/studio-media/voice/clone.py")
+
+
 def custom_worker():
-    worker = dependency("docker/studio-media/voice/clone.py")
-    model = os.environ.get("LIGHTEK_POCKET_MODELS")
-    return worker if worker.is_file() and model and Path(model).is_dir() else None
+    worker = custom_worker_file()
+    return worker if worker.is_file() and local_setup.pocket() else None
 
 
 def executable(name):
@@ -68,10 +72,14 @@ def executable(name):
 
 
 def rhubarb_executable():
-    configured = os.environ.get("LIGHTEK_RHUBARB")
-    if configured and Path(configured).is_file() and os.access(configured, os.X_OK):
-        return str(Path(configured).resolve())
-    return executable("rhubarb")
+    return local_setup.rhubarb(executable("rhubarb"))
+
+
+def usdz_reader():
+    if sys.platform != "darwin":
+        return None
+    path = ROOT.parent / "MacOS" / "LightekStudio"
+    return str(path) if path.is_file() and os.access(path, os.X_OK) else None
 
 
 def run(args, timeout=90):
@@ -110,10 +118,13 @@ class StudioHandler(SimpleHTTPRequestHandler):
                 self.send_data(core.read_bytes(), "text/javascript")
             else:
                 self.send_error(404, "Studio Music source is missing. Keep the app with its repository.")
+        elif path == "/api/setup":
+            self.send_json(local_setup.status(executable("rhubarb"), custom_worker_file().is_file()))
         elif path == "/api/status":
             self.send_json({"token": TOKEN, "ffmpeg": bool(executable("ffmpeg")),
                             "blender": bool(self.blender()), "rhubarb": bool(rhubarb_executable()),
                             "customVoice": custom_worker() is not None,
+                            "nativeUSDZ": bool(usdz_reader()),
                             "poseCapture": sys.platform == "darwin" and bool(executable("osascript")) and bool(executable("ffprobe")),
                             "nevaehModel": nevaeh_director.model_name()})
         else:
@@ -141,6 +152,15 @@ class StudioHandler(SimpleHTTPRequestHandler):
         try:
             if path == ["", "api", "voice"]:
                 self.voice()
+            elif path == ["", "api", "setup"]:
+                request = json.loads(self.body(2048))
+                if request.get("dismiss") is True:
+                    local_setup.dismiss()
+                else:
+                    local_setup.install(request["tool"], custom_worker_file().is_file())
+                self.send_json({"started": True}, 202)
+            elif path == ["", "api", "asset", "usdz"]:
+                self.import_usdz()
             elif path[:3] == ["", "api", "utterance"] and len(path) == 4:
                 self.utterance_graph(path[3])
             elif path[:3] == ["", "api", "take-recovery"] and len(path) == 4:
@@ -166,7 +186,7 @@ class StudioHandler(SimpleHTTPRequestHandler):
                 self.render(job, path[4])
             else:
                 self.send_json({"error": "Unknown Studio operation."}, 404)
-        except (ValueError, OSError, subprocess.TimeoutExpired) as error:
+        except (ValueError, OSError, BadZipFile, subprocess.TimeoutExpired) as error:
             self.send_json({"error": str(error)}, 400)
         except (KeyError, TypeError):
             self.send_json({"error": "Invalid Studio request."}, 400)
@@ -409,7 +429,7 @@ try {
     def custom_voice(ffmpeg, folder, reference, line, output):
         worker = custom_worker()
         if worker is None:
-            raise ValueError("Set LIGHTEK_POCKET_MODELS to enable the existing Pocket TTS worker.")
+            raise ValueError("Open Local Dependency Setup to enable reference voices.")
         header, separator, encoded = reference.partition(",")
         if not separator or not header.startswith("data:audio/") or not header.endswith(";base64"):
             raise ValueError("Choose a local audio reference recording.")
@@ -422,10 +442,10 @@ try {
         normalized = folder / "reference.wav"
         run([ffmpeg, "-nostdin", "-v", "error", "-i", str(source), "-t", "15.1", "-ar", "24000",
              "-ac", "1", "-c:a", "pcm_s16le", str(normalized)])
-        python = os.environ.get("LIGHTEK_VOICE_PYTHON", sys.executable)
+        python, models = local_setup.pocket()
         result = subprocess.run([python, str(worker), "--reference", str(normalized),
                                  "--output", str(output)], input=line.encode("utf-8"),
-                                capture_output=True, timeout=180)
+                                capture_output=True, timeout=180, env=dict(os.environ, LIGHTEK_POCKET_MODELS=str(models)))
         if result.returncode:
             lines = result.stderr.decode(errors="replace").strip().splitlines()
             raise ValueError(lines[-1] if lines else "Pocket TTS could not create the take.")
@@ -447,6 +467,21 @@ try {
                 args += ["--dialogFile", str(script)]
             result = run([*args, str(audio)])
             self.send_json(json.loads(result.stdout))
+
+    def import_usdz(self):
+        reader = usdz_reader()
+        if not reader:
+            raise ValueError("Open the native Mac app to import USDZ with Apple Model I/O.")
+        with tempfile.TemporaryDirectory(prefix="studio-usdz-") as folder:
+            asset = Path(folder) / "asset.usdz"
+            asset.write_bytes(self.body(24_000_000))
+            with ZipFile(asset) as archive:
+                entries = archive.infolist()
+                if (len(entries) > 128 or sum(item.file_size for item in entries) > 40_000_000
+                        or any(Path(item.filename).is_absolute() or ".." in Path(item.filename).parts for item in entries)):
+                    raise ValueError("The USDZ contains unsupported package contents.")
+            result = run([reader, "--read-usdz", str(asset)], timeout=30)
+            self.send_data(result.stdout, "application/json")
 
     def import_blend(self):
         blender = self.blender()

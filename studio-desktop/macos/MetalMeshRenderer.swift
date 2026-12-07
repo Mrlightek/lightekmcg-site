@@ -20,13 +20,14 @@ struct MeshFrame: Decodable {
 
 final class MetalMeshRenderer {
     private let device: MTLDevice
+    var deviceName: String { device.name }
     private let surface: MTLRenderPipelineState
     private let shadow: MTLRenderPipelineState
     private let finish: MTLRenderPipelineState
     private let depthTest: MTLDepthStencilState
-    private let color: MTLTexture
-    private let depth: MTLTexture
-    private let shadowDepth: MTLTexture
+    private let width: Int
+    private let height: Int
+    private var targets: (quality: ViewportPerformance.Quality, color: MTLTexture, depth: MTLTexture, shadow: MTLTexture)?
     private let loader: MTKTextureLoader
     private let empty: MTLTexture
     private var textures: [String: MTLTexture] = [:]
@@ -52,24 +53,36 @@ final class MetalMeshRenderer {
         let test = MTLDepthStencilDescriptor()
         test.depthCompareFunction = .less
         test.isDepthWriteEnabled = true
-        func texture(_ format: MTLPixelFormat, _ w: Int, _ h: Int, _ usage: MTLTextureUsage) -> MTLTexture? {
-            let config = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: format, width: w, height: h, mipmapped: false)
-            config.storageMode = .private
-            config.usage = usage
-            return device.makeTexture(descriptor: config)
-        }
         guard let depthTest = device.makeDepthStencilState(descriptor: test),
-              let color = texture(.rgba16Float, width, height, [.renderTarget, .shaderRead]),
-              let depth = texture(.depth32Float, width, height, [.renderTarget]),
-              let shadowDepth = texture(.depth32Float, 1024, 1024, [.renderTarget, .shaderRead]),
-              let empty = texture(.rgba8Unorm, 1, 1, [.shaderRead])
+              let empty = Self.texture(device, .rgba8Unorm, 1, 1, [.shaderRead])
         else { throw NSError(domain: "LightekMetal", code: 1) }
         self.depthTest = depthTest
-        self.color = color
-        self.depth = depth
-        self.shadowDepth = shadowDepth
+        self.width = width
+        self.height = height
         self.empty = empty
         loader = MTKTextureLoader(device: device)
+    }
+
+    private static func texture(_ device: MTLDevice, _ format: MTLPixelFormat, _ w: Int, _ h: Int,
+                                _ usage: MTLTextureUsage) -> MTLTexture? {
+        let config = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: format, width: w, height: h, mipmapped: false)
+        config.storageMode = .private
+        config.usage = usage
+        return device.makeTexture(descriptor: config)
+    }
+
+    private func renderTargets(_ quality: ViewportPerformance.Quality) throws
+        -> (ViewportPerformance.Quality, MTLTexture, MTLTexture, MTLTexture) {
+        if let targets = targets, targets.quality == quality { return targets }
+        let w = max(1, Int(Double(width) * quality.scale)), h = max(1, Int(Double(height) * quality.scale))
+        guard let color = Self.texture(device, .rgba16Float, w, h, [.renderTarget, .shaderRead]),
+              let depth = Self.texture(device, .depth32Float, w, h, [.renderTarget]),
+              let shadow = Self.texture(device, .depth32Float, quality.shadowSize, quality.shadowSize,
+                                        [.renderTarget, .shaderRead])
+        else { throw NSError(domain: "LightekMetal", code: 1) }
+        let updated = (quality, color, depth, shadow)
+        targets = updated
+        return updated
     }
 
     private func load(_ png: String) throws -> MTLTexture {
@@ -77,7 +90,8 @@ final class MetalMeshRenderer {
         return try loader.newTexture(data: bytes, options: [.SRGB: false, .origin: MTKTextureLoader.Origin.topLeft])
     }
 
-    func encode(_ frame: MeshFrame, to destination: MTLTexture, on buffer: MTLCommandBuffer) throws -> [String] {
+    func encode(_ frame: MeshFrame, to destination: MTLTexture, on buffer: MTLCommandBuffer,
+                quality: ViewportPerformance.Quality = .full) throws -> [String] {
         guard frame.vertices.utf8.count <= 6_850_000,
               let data = Data(base64Encoded: frame.vertices),
               data.count > 0, data.count % 32 == 0, data.count / 32 <= 160_000,
@@ -110,6 +124,12 @@ final class MetalMeshRenderer {
                 throw NSError(domain: "LightekMetal", code: 6)
             }
         }
+        let (_, color, depth, shadowDepth) = try renderTargets(quality)
+        var stage = frame.values
+        if !quality.postEffects {
+            stage[30] = 0 // Bloom
+            stage[31] = 0 // Lens streaks
+        }
         let overlay = try load(frame.overlay)
         let byte = MemoryLayout<Float>.stride
         func pass(to depthTexture: MTLTexture, colorTexture: MTLTexture?, shadowPass: Bool) throws {
@@ -131,7 +151,7 @@ final class MetalMeshRenderer {
             encoder.setDepthStencilState(depthTest)
             encoder.setFrontFacing(.counterClockwise)
             encoder.setVertexBuffer(vertices, offset: 0, index: 0)
-            frame.values.withUnsafeBufferPointer { bytes in
+            stage.withUnsafeBufferPointer { bytes in
                 encoder.setVertexBytes(bytes.baseAddress!, length: byte * bytes.count, index: 1)
                 if !shadowPass { encoder.setFragmentBytes(bytes.baseAddress!, length: byte * bytes.count, index: 1) }
             }
@@ -170,7 +190,7 @@ final class MetalMeshRenderer {
             throw NSError(domain: "LightekMetal", code: 8)
         }
         encoder.setRenderPipelineState(finish)
-        frame.values.withUnsafeBufferPointer {
+        stage.withUnsafeBufferPointer {
             encoder.setFragmentBytes($0.baseAddress!, length: $0.count * byte, index: 1)
         }
         encoder.setFragmentTexture(color, index: 0)
@@ -185,6 +205,7 @@ final class MetalMeshRenderer {
 
 extension MetalMeshRenderer {
     static func verify() throws {
+        try ViewportPerformance.verify()
         struct SmokeError: LocalizedError {
             var errorDescription: String? { "Metal did not render the expected depth-tested triangle." }
         }

@@ -24,6 +24,8 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
                             action: #selector(showAbout(_:)), keyEquivalent: "").target = self
         application.addItem(withTitle: "Preferences…",
                             action: #selector(showPreferences(_:)), keyEquivalent: ",").target = self
+        addCommand("Local Dependency Setup…", "setup", to: application)
+        addCommand("Save Metal Performance Readings…", "metal-performance", to: application)
         application.addItem(.separator())
         application.addItem(withTitle: "Quit Lightek Studio",
                             action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q").target = NSApp
@@ -35,7 +37,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         addCommand("Open Project…", "open", to: file, key: "o")
         addCommand("Save Project…", "save", to: file, key: "s")
         file.addItem(.separator())
-        addCommand("Import Blender Scene…", "import", to: file)
+        addCommand("Import Legacy Blender Metadata…", "import", to: file)
 
         let edit = menu("Edit")
         for (label, action, key) in [("Cut", "cut:", "x"), ("Copy", "copy:", "c"),
@@ -74,6 +76,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         addCommand("Set and Props", "set", to: stage)
         addCommand("Open 3D Stage", "stage3d", to: stage)
         addCommand("Configure 3D Gobo…", "3d-gobo", to: stage)
+        addCommand("Import USDZ Asset…", "3d-usdz", to: stage)
         addCommand("Import OBJ Mesh…", "3d-import", to: stage)
         addCommand("Import Rigged GLB…", "3d-character", to: stage)
         addCommand("Export Six-Angle Dailies…", "3d-dailies", to: stage)
@@ -357,9 +360,12 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
            let packet = body["frame"] as? [String: Any],
            let data = try? JSONSerialization.data(withJSONObject: packet),
            let frame = try? JSONDecoder().decode(MeshFrame.self, from: data) {
-            viewport.present(mesh: frame, rect: rect, bounds: bounds) { [weak self] success, keys in
-                let payload = (try? JSONEncoder().encode(keys)).flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
-                self?.webView?.evaluateJavaScript("window.lightekMetalResult?.(\(id),\(success),\(payload))")
+            let prep = (body["preparationMilliseconds"] as? Double) ?? 0
+            viewport.present(mesh: frame, rect: rect, bounds: bounds,
+                             preparationMilliseconds: prep.isFinite ? prep : 0,
+                             continuous: body["continuous"] as? Bool ?? false) { [weak self] success, keys, metrics in
+                guard let payload = self?.javaScriptJSON([id, success, keys, metrics] as [Any]) else { return }
+                self?.webView?.evaluateJavaScript("window.lightekMetalResult?.(...\(payload))")
             }
         } else if body["type"] as? String == "frame", let png = body["png"] as? String {
             viewport.present(png: png, rect: rect, bounds: bounds) { [weak self] success in
@@ -440,6 +446,15 @@ enum StudioMain {
                 try MetalMeshRenderer.verify()
             } catch {
                 FileHandle.standardError.write(Data(("Metal verification failed: \(error.localizedDescription)\n").utf8))
+                exit(EXIT_FAILURE)
+            }
+            return
+        }
+        if CommandLine.arguments.count == 3 && CommandLine.arguments[1] == "--read-usdz" {
+            do {
+                FileHandle.standardOutput.write(try AssetReader.readUSDZ(URL(fileURLWithPath: CommandLine.arguments[2])))
+            } catch {
+                FileHandle.standardError.write(Data((error.localizedDescription + "\n").utf8))
                 exit(EXIT_FAILURE)
             }
             return

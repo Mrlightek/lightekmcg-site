@@ -66,6 +66,9 @@ export function validateStage3D(stage,duration=60) {
       (object.colliderShape!==undefined&&(!['bounds','mesh'].includes(object.colliderShape)||(object.colliderShape==='mesh'&&object.kind!=='mesh')))||
       ['performer','collider'].some(key=>object[key]!==undefined&&typeof object[key]!=='boolean'))
       throw new Error('Invalid object shading or stage role.');
+    if(object.assetFormat!==undefined&&!(object.kind==='mesh'&&object.assetFormat==='OBJ')&&
+       !(object.kind==='character'&&['OBJ','GLB','USDZ'].includes(object.assetFormat)))
+      throw new Error('Invalid imported asset format.');
     if(object.typography!==undefined){
       const t=object.typography;
       if(!t||!color(t.ink)||!['serif','sans-serif','monospace'].includes(t.font)||

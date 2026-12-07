@@ -112,6 +112,11 @@ footer{min-height:40px;display:flex;align-items:center;gap:10px;padding:6px 16px
 
 .portrait-prep{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:16px;background:#100e13e8}
 .portrait-prep[hidden]{display:none}
+.dependency-card{width:min(32rem,92vw);max-height:90vh;overflow:auto;padding:1.35rem;background:var(--panel);border:1px solid var(--border);border-radius:12px;box-shadow:0 20px 70px #0009}
+.dependency-card h2,.dependency-card h3{margin:0 0 .4rem}
+.dependency-card p{margin:.35rem 0}
+.dependency-card article{border-top:1px solid var(--border);padding:.8rem 0}
+.dependency-card #dependency-close{margin-top:.7rem}
 .portrait-prep-card{width:min(820px,100%);max-height:100%;overflow:auto;padding:18px;background:var(--panel);border:1px solid var(--border);border-radius:10px;box-shadow:0 14px 50px #000a}
 .portrait-prep-tools,.portrait-prep-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:12px 0}
 .portrait-prep-tools label{display:flex;align-items:center;gap:5px;color:var(--muted)}

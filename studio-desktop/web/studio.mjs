@@ -9,7 +9,8 @@ import {renderStage3D} from './stage3d-render.mjs';
 import {blankBible,readBible,readPack} from './production-format.mjs';
 import {applyEditorialTracks,assembleEpisode,biblePack,buildPackReels,editableCuts,editableTrackDocument,editorialFile,importEditorial,productionCatalog,readSeries,resolveBible} from './production.mjs';
 import {deliveryFrames,deliveryRates,rateNumber,renderJob,renderRange} from './render-queue.mjs';
-import {parseGLB,loadStageTextures,textureURL} from './stage3d-assets.mjs';
+import {parseGLB,loadStageTextures,textureURL,validateRig} from './stage3d-assets.mjs';
+import {dependencySetup} from './local-setup.mjs';
 import {dailyAngles,groupBlocking,lensKits} from './stage3d-cinema.mjs';
 import {invalidateMotion,motionPosition,workshopLayout} from './stage3d-motion.mjs';
 import {extendedStageControls,extendedObjectControls,gripControls,typeDefaults,atmosphereDefaults,precipitationDefaults,stormDefaults} from './stage3d-controls.mjs';
@@ -188,7 +189,7 @@ async function startStudio() {
       return;
     }
     try{
-      if(!metalPreview?.render(source.scene,source.time,selected,guides))stage(canvas,source.scene,source.time,selected);
+      if(!metalPreview?.render(source.scene,source.time,selected,guides,playing))stage(canvas,source.scene,source.time,selected);
     }catch(error){stop();report(error);}
   }
 
@@ -1189,18 +1190,41 @@ async function startStudio() {
     const check=(label,key,on)=>`<label class="inline"><input type="checkbox" data-field="${key}" ${on?'checked':''}> ${label}</label>`;
     return {heading,picker,check,escapeHTML,button,select,field,textField,duration:project.duration};
   }
+  const inspectedMaterials=new WeakMap();
+
+  function importedMaterialPanel(object,{heading,picker,select,field}){
+    if(!object.assetFormat||!object.rig?.materials.length)return '';
+    const index=inspectedMaterials.get(object)??0, material=object.rig.materials[index];
+    const color='#'+material.base.slice(0,3).map(value=>Math.round(clamp(value,0,1)*255).toString(16).padStart(2,'0')).join('');
+    return heading('Imported material',select('Material slot','3d-material-select',
+      object.rig.materials.map((slot,i)=>[i,slot.name||'Material '+(i+1)]),index)+
+      '<div class="group">'+picker('Material base color','3d-material-color',color)+
+      field('Material roughness','3d-material-roughness',material.roughness,0,1,.01)+
+      field('Material metalness','3d-material-metallic',material.metallic,0,1,.01)+'</div>');
+  }
+
+  function assetProperties(object){
+    if(!object.assetFormat)return '';
+    const rig=object.rig;
+    if(!rig&&!object.geometry)return '';
+    const triangles=rig?rig.parts.reduce((sum,p)=>sum+p.indices.length/3,0):object.geometry.length/9;
+    const detail=rig?` · ${rig.materials.length} materials · ${rig.clips.length} animation clips`:'';
+    return `<p>${object.assetFormat} · ${triangles.toLocaleString()} triangles${detail}</p>`;
+  }
+
   function stage3DPanel(heading) {
     const stage=project.stage3d, object=selectedObject3D();
     const actions='<div class="actions">'+button(using3D()?'Switch to 2.5D stage':'Activate 3D stage','data-action="3d-toggle"')+
       (stage?button('Add box','data-action="3d-box"')+button('Add sphere','data-action="3d-sphere"')+
         button('Add cylinder','data-action="3d-cylinder"')+button('Add 3D sign','data-action="3d-sign"'):'')+
+      (caps.nativeUSDZ?button('Import USDZ asset','data-action="3d-usdz"'):'')+
       button('Import OBJ mesh','data-action="3d-import"')+
       button('Import rigged GLB','data-action="3d-character"')+button('Import photo relief','data-action="3d-relief"')+
       button('Create editable mesh','data-action="rigedit-create"')+'</div>';
     const ui=stageUI(heading), {picker}=ui;
     return heading('3D stage',actions+(stage?'<div class="group">'+picker('Floor color','3d-stage-floor',stage.floor)+
       picker('Backdrop color','3d-stage-sky',stage.sky)+field('Key light (%)','3d-stage-light',stage.light,0,100,1)+'</div>':''))+
-      (object?heading('Selected object',
+      (object?heading('Selected object',assetProperties(object)+
         select('3D object','3d-select',stage.objects.map(item=>[item.id,item.name]),object.id)+
         textField('Object name','3d-object-name',object.name,100)+
         (object.kind==='sign'?textField('Sign lettering','3d-object-lettering',object.lettering,100):'')+
@@ -1211,9 +1235,10 @@ async function startStudio() {
         field('Object width (m)','3d-object-width',object.width,.05,12,.05)+
         field('Object height (m)','3d-object-height',object.height,.05,12,.05)+
         field('Object depth (m)','3d-object-depth',object.depth,.05,12,.05)+'</div>'+
+        (object.assetFormat&&object.rig?.materials.length?importedMaterialPanel(object,ui):
         heading('Material','<div class="group">'+picker('Base color','3d-object-color',object.color)+
           field('Roughness','3d-object-roughness',object.roughness,0,1,.01)+
-          field('Metalness','3d-object-metallic',object.metallic,0,1,.01)+'</div>')+
+          field('Metalness','3d-object-metallic',object.metallic,0,1,.01)+'</div>'))+
         heading('Motion', (object.drop?'<div class="group">'+
           field('Drop start (s)','3d-drop-start',object.drop.start,0,project.duration-1/fps,1/fps)+
           field('Drop gravity (m/s²)','3d-drop-gravity',object.drop.gravity,.1,30,.1)+'</div>':'')+
@@ -1353,7 +1378,13 @@ async function startStudio() {
     if(key==='3d-select'){object3DId=input.value;drawPanel();return;}
     const [,kind,property]=key.split('-');
     const stage=project.stage3d, object=selectedObject3D();
-    if(kind==='constraint'){
+    if(kind==='material'){
+      if(property==='select'){inspectedMaterials.set(object,n);drawPanel();return;}
+      const index=inspectedMaterials.get(object)??0, material=object?.rig?.materials[index];
+      if(!material)return;
+      if(property==='color')material.base=[1,3,5].map(i=>parseInt(input.value.slice(i,i+2),16)/255).concat(material.base[3]);
+      else material[property]=n;
+    }else if(kind==='constraint'){
       if(!object.motion)return;
       if(property==='anchor'){
         if(!input.value)delete object.motion.constraint;
@@ -1470,6 +1501,10 @@ async function startStudio() {
       if(project.use3D)project.stage3d??=blankStage3D();
     }else if(key==='3d-import'){$('obj-file').click();return;}
     else if(key==='3d-character'){$('glb-file').click();return;}
+    else if(key==='3d-usdz'){
+      if(!caps.nativeUSDZ)throw new Error('Open Lightek Studio on a Mac to import USDZ.');
+      $('usdz-file').click();return;
+    }
     else if(key==='3d-gobo-file'){$('gobo-file').click();return;}
     else if(key==='3d-relief'||key==='3d-relief-depthfile'){$(key==='3d-relief'?'relief-photo-file':'relief-depth-file').click();return;}
     else if(key==='3d-dailies')return exportDailies();
@@ -1753,7 +1788,8 @@ async function startStudio() {
           '<p>'+ (references.has(line.actor)?'Reference loaded for this speaker.':'Choose an authorized 3–15 second recording.')+'</p>':'')+
         '<div class="actions">'+add+'</div>'+
         '<p>'+ (activeTake(line)?.alignment==='rhubarb'?'Transcript-aligned lip sync.':
-        caps.rhubarb?'Rhubarb ready for new or existing WAV takes.':'Audio-driven preview. Install Rhubarb for lip sync.')+'</p>')+dialogueControls(line,heading);
+        caps.rhubarb?'Rhubarb ready for new or existing WAV takes.':'Audio-driven preview. Install Rhubarb for lip sync.')+'</p>'+
+        button('Local dependency setup','data-action="local-dependency-setup"'))+dialogueControls(line,heading);
     } else if(tab==='Queue') {
       section.innerHTML=queuePanel(heading);
     } else if(tab==='Finish') {
@@ -2066,6 +2102,7 @@ async function startStudio() {
 
   async function action(key) {
     if(exporting||sequenceLoading)return;
+    if(key==='local-dependency-setup')return setup.open();
     if(key.startsWith('utterance-'))return dialogueAction(key);
     if(key.startsWith('rigedit-'))return rigAction(key);
     if(key.startsWith('set-'))return setAction(key);
@@ -2808,21 +2845,26 @@ async function startStudio() {
       Object.assign(project.stage3d,{goboImage:url,gobo:'image'});stop();mark();redraw();
     }catch(error){report(error);}
   });
-  $('glb-file').addEventListener('change',async e=>{
-    const file=e.target.files[0],current=project;e.target.value='';
-    if(!file||exporting||sequenceLoading)return;
-    try{
-      if(file.size>8_000_000)throw new Error('Choose a GLB up to 8 MB.');
-      const rig=parseGLB(await file.arrayBuffer());
-      const name=file.name.replace(/\.glb$/i,'').trim().slice(0,100)||'Imported character';
-      const object={...newObject3D('character',id(),name),rig,clip:rig.clips.length?0:-1,
-        performer:true,color:'#ffffff',width:1.72,height:1.72,depth:1.72};
-      await loadStageTextures({objects:[object]});
-      if(current!==project||exporting)return;
-      addObject3D(object);
-      switchTab('3D');status(name+' imported into the 3D stage');
-    }catch(error){report(error);}
-  });
+  for(const format of ['GLB','USDZ']){
+    $(format.toLowerCase()+'-file').addEventListener('change',async event=>{
+      const file=event.target.files[0],current=project;event.target.value='';
+      if(!file||exporting||sequenceLoading)return;
+      try{
+        const size=format==='USDZ'?24:8;
+        if(file.size>size*1_000_000)throw new Error(`Choose a ${format} up to ${size} MB.`);
+        const rig=format==='USDZ'?(await api('asset/usdz',file).then(response=>response.json())).rig:
+          parseGLB(await file.arrayBuffer());
+        validateRig(rig);
+        const name=file.name.replace(/\.(glb|usdz)$/i,'').trim().slice(0,100)||'Imported asset';
+        const object={...newObject3D('character',id(),name),rig,clip:rig.clips.length?0:-1,
+          assetFormat:format,performer:format==='GLB',color:'#ffffff',width:1.72,height:1.72,depth:1.72};
+        await loadStageTextures({objects:[object]});
+        if(current!==project||exporting)return;
+        addObject3D(object);
+        switchTab('3D');status(name+' imported into the 3D stage');
+      }catch(error){report(error);}
+    });
+  }
   $('material-file').addEventListener('change',async e=>{
     const file=e.target.files[0],target=materialTarget;e.target.value='';materialTarget=null;
     if(!file||!target||exporting||sequenceLoading)return;
@@ -2858,7 +2900,7 @@ async function startStudio() {
       if(project!==current||exporting)return;
       const name=file.name.replace(/\.obj$/i,'').trim().slice(0,100)||'Imported mesh';
       const geometry=parseOBJ(source);
-      addObject3D({...newObject3D('mesh',id(),name),geometry});
+      addObject3D({...newObject3D('mesh',id(),name),geometry,assetFormat:'OBJ'});
       switchTab('3D');status(name+' imported into the 3D stage');
     }catch(error){report(error);}
   });
@@ -2961,7 +3003,16 @@ async function startStudio() {
       return action(key);
     };
   }
+  const setup=dependencySetup({api,capabilities:caps,escapeHTML,changed:drawPanel,onError:report});
+  if(caps.nativeUSDZ)setup.firstRun().catch(report);
   const nativeCommands=new Map([
+    ['setup',()=>setup.open()],
+    ['metal-performance',async()=>{
+      const sample=metalPreview?.performanceReport();
+      if(!sample)throw new Error('Enable Metal preview in a 3D scene and play or scrub before saving performance readings.');
+      await download(new Blob([JSON.stringify(sample,null,2)],{type:'application/json'}),'Lightek-Metal-Performance.json');
+    }],
+    ['3d-usdz',()=>{switchTab('3D');return stage3DAction('3d-usdz');}],
     ...['new','import','fit','prepare'].map(key=>['character-'+key,()=>{switchTab('Rig');return characterAction('character-'+key);}]),
     ['stage3d',showTab('3D')],
     ['production-catalog',()=>planAction('catalog')],

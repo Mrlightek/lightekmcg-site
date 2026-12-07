@@ -22,6 +22,8 @@ jobs:
         run: xcrun -sdk macosx metal -std=macos-metal2.3 -mmacosx-version-min=11.0 -c studio-desktop/macos/Stage3D.metal -o "$RUNNER_TEMP/Stage3D.air"
       - name: Build and verify the signed universal bundle
         run: bash studio-desktop/macos/Build-Lightek-Studio.command --universal --build-only
+      - name: Read a local USDZ using the packaged Model I/O importer
+        run: python3 studio-desktop/test/native-assets.py "studio-desktop/Lightek Studio.app/Contents/MacOS/LightekStudio"
       - name: Render a depth-tested mesh when the runner exposes a GPU
         run: |
           device="$(swift -e 'import Metal; print(MTLCreateSystemDefaultDevice()?.name ?? "")')"
@@ -30,3 +32,13 @@ jobs:
             exit 0
           fi
           "studio-desktop/Lightek Studio.app/Contents/MacOS/LightekStudio" --verify-metal
+
+  dependency-setup:
+    runs-on: macos-15-intel
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify clean Rhubarb and Pocket TTS installation
+        run: python3 studio-desktop/test/local-dependencies.py

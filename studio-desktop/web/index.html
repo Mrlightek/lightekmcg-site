@@ -83,6 +83,14 @@
     <div id="timeline-scroll"><div id="lanes"></div></div>
   </section>
 </main>
+<section id="dependency-setup" class="portrait-prep" role="dialog" aria-modal="true" aria-labelledby="dependency-heading" hidden>
+  <div class="dependency-card">
+    <h2 id="dependency-heading">Local dialogue tools</h2>
+    <p>Install the tools you want to use. You can start editing and use stock voices now.</p>
+    <div id="dependency-rows"></div>
+    <button id="dependency-close" type="button">Done</button>
+  </div>
+</section>
 <section id="portrait-prep" class="portrait-prep" role="dialog" aria-modal="true" aria-labelledby="portrait-heading" hidden>
   <div class="portrait-prep-card">
     <h2 id="portrait-heading">Prepare portrait</h2>
@@ -116,6 +124,7 @@
 <input id="pack-import-file" type="file" accept=".ltkpack,.json,application/json" hidden>
 <input id="glb-file" type="file" accept=".glb,model/gltf-binary" hidden>
 <input id="material-file" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+<input id="usdz-file" type="file" accept=".usdz,model/vnd.usdz+zip" hidden>
 <input id="obj-file" type="file" accept=".obj,text/plain" hidden>
 <input id="cutout-motion-file" type="file" accept=".json,.ltkmotion,application/json" hidden>
 <input id="pose-video-file" type="file" accept=".mov,.mp4,video/mp4,video/quicktime" hidden>

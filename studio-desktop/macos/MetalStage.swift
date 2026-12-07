@@ -22,7 +22,8 @@ final class MetalStage: NSObject, MTKViewDelegate {
     private let container = PassiveViewport()
     private let colorSpace: CGColorSpace
     private let meshRenderer: MetalMeshRenderer?
-    private var meshFrame: (MeshFrame, (Bool, [String]) -> Void)?
+    private var performance = ViewportPerformance()
+    private var meshFrame: (MeshFrame, Double, Bool, (Bool, [String], [String: Any]) -> Void)?
     private var pending: (CIImage, (Bool) -> Void)?
     private var generation = 0
     private let width: Int
@@ -98,15 +99,16 @@ final class MetalStage: NSObject, MTKViewDelegate {
         show(rect, in: bounds)
     }
 
-    func present(mesh: MeshFrame, rect: CGRect, bounds: CGRect, completion: @escaping (Bool, [String]) -> Void) {
+    func present(mesh: MeshFrame, rect: CGRect, bounds: CGRect, preparationMilliseconds: Double,
+                 continuous: Bool, completion: @escaping (Bool, [String], [String: Any]) -> Void) {
         guard meshRenderer != nil, rect.width >= 2, rect.height >= 2,
               [rect.minX, rect.minY, rect.width, rect.height].allSatisfy({ $0.isFinite }),
               bounds.insetBy(dx: -1, dy: -1).contains(rect) else {
             hide()
-            completion(false, [])
+            completion(false, [], [:])
             return
         }
-        meshFrame = (mesh, completion)
+        meshFrame = (mesh, min(2000, max(0, preparationMilliseconds)), continuous, completion)
         show(rect, in: bounds)
     }
 
@@ -121,29 +123,41 @@ final class MetalStage: NSObject, MTKViewDelegate {
     func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
 
     func draw(in view: MTKView) {
-        if let (frame, completion) = meshFrame {
+        if let (frame, preparation, continuous, completion) = meshFrame {
+            let start = ProcessInfo.processInfo.systemUptime
             meshFrame = nil
             guard let drawable = view.currentDrawable, let buffer = queue.makeCommandBuffer(), let renderer = meshRenderer else {
                 hide()
-                completion(false, [])
+                completion(false, [], [:])
                 return
             }
             do {
-                let textures = try renderer.encode(frame, to: drawable.texture, on: buffer)
+                let quality = performance.quality
+                let textures = try renderer.encode(frame, to: drawable.texture, on: buffer, quality: quality)
                 let presentedGeneration = generation
                 buffer.present(drawable)
                 buffer.addCompletedHandler { [weak self] result in
                     let success = result.status == .completed
+                    let end = ProcessInfo.processInfo.systemUptime
                     DispatchQueue.main.async {
                         guard let self = self, self.generation == presentedGeneration else { return }
-                        if !success { self.hide() }
-                        completion(success, success ? textures : [])
+                        if success {
+                            self.performance.record(start: start, end: end, preparationMilliseconds: preparation,
+                                                    continuous: continuous)
+                        } else { self.hide() }
+                        let value = self.performance
+                        completion(success, success ? textures : [], [
+                            "fps": value.fps, "milliseconds": value.frameMilliseconds,
+                            "sampleMilliseconds": value.latestMilliseconds,
+                            "shadowSize": quality.shadowSize, "postEffects": quality.postEffects,
+                            "scale": quality.scale, "gpu": renderer.deviceName
+                        ])
                     }
                 }
                 buffer.commit()
             } catch {
                 hide()
-                completion(false, [])
+                completion(false, [], [:])
             }
             return
         }

@@ -28,6 +28,42 @@ export function sourceAt(positions,frame) {
   return {clip:entry.clip,frame:entry.clip.inFrame+frame-entry.start};
 }
 
+export function sequenceAudioPositions(cut) {
+  if(!cut.editorial?.tracks.some(track=>track.kind==='Audio'))return clipPositions(cut.clips);
+  return cut.editorial.tracks.filter(track=>track.kind==='Audio').flatMap(track=>track.clips.map(item=>({
+    start:item.start,end:item.end,clip:{scene:cut.editorial.sources[item.source].scene,
+      inFrame:item.inFrame,outFrame:item.inFrame+item.end-item.start}
+  }))).sort((a,b)=>a.start-b.start);
+}
+
+function validateEditorial(edit,limits) {
+  if(!Array.isArray(edit.sources)||!Array.isArray(edit.tracks)||edit.tracks.length>16||edit.sources.length>limits.clips*4)
+    throw new Error('The sequence has invalid editorial tracks.');
+  for(const source of edit.sources){
+    if(!source||!text(source.mediaName,350)||/[\x00-\x1f]/.test(source.mediaName)||
+        (/^[a-z][a-z0-9+.-]*:/i.test(source.mediaName)&&!/^file:\/\/|^[a-z]:[\\/]/i.test(source.mediaName)))
+      throw new Error('An editorial source has an invalid media reference.');
+    readProject(source.scene);
+  }
+  let count=0;
+  for(const track of edit.tracks){
+    if(!track||!text(track.name,100)||!['Video','Audio'].includes(track.kind)||!Array.isArray(track.clips))
+      throw new Error('An editorial track is malformed.');
+    count+=track.clips.length;
+    if(count>limits.clips*4)throw new Error('This edit has too many editorial clips.');
+    let prior=0;
+    for(const item of track.clips){
+      const source=edit.sources[item?.source];
+      if(!item||!Number.isInteger(item.source)||!source||!text(item.name,100)||
+         ![item.inFrame,item.start,item.end].every(Number.isInteger)||item.inFrame<0||
+         item.start<prior||item.end<=item.start||item.end>limits.frames||
+         item.inFrame+item.end-item.start>sceneFrames(source.scene))
+        throw new Error('An editorial track has an invalid or overlapping source range.');
+      prior=item.end;
+    }
+  }
+}
+
 export function readSequence(document) {
   const limits=editLimits(document);
   if(document?.format!=='lightek.sequence'||document.version!==1||!text(document.title,100)
@@ -50,5 +86,9 @@ export function readSequence(document) {
     ids.add(clip.id);
   }
   if(sequenceFrames(document.clips)>limits.frames)throw new Error('This edit exceeds its duration limit. Trim a clip or start another sequence.');
+  if(document.editorial!==undefined){
+    if(!document.editorial)throw new Error('The sequence has invalid editorial tracks.');
+    validateEditorial(document.editorial,limits);
+  }
   return document;
 }

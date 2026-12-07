@@ -20,7 +20,7 @@ import {createPortraitPrep,hasCutout,loadPortrait} from './portrait-prep.mjs';
 import {applyPerformance} from './performance.mjs';
 import {characterFile,createCharacter,fitPortrait,openCharacterFile,portraitFile} from './characters.mjs';
 import {buildDraft,moveDraftActor,requestPlan,sceneContext} from './nevaeh.mjs';
-import {blankSequence,clipPositions,documentBytes,editLimits,readSequence,sceneFrames,sequenceFrames,sourceAt} from './sequence.mjs';
+import {blankSequence,clipPositions,documentBytes,editLimits,readSequence,sceneFrames,sequenceAudioPositions,sequenceFrames,sourceAt} from './sequence.mjs';
 import {neutralLight,standardPractical} from './cinematography.mjs';
 import {sample,blankProject,readProject,fps,finishColors,chairNames,expressions,activeTake,lastAt,clamp,attachChair,setAnchors,horizontalOffsetLimit,groundSurfaces,cameraMoves,cameraGates,lensProfiles,actorPose,weatherPresets} from './project.mjs';
 import {blankSet,displayLength,importDimensionPreset,parseLength,placeProp,propPresets,readSetFile,snapProp,snapPropWall,validateSet} from './measured-set.mjs';
@@ -29,7 +29,7 @@ import {createMetalPreview} from './metal-preview.mjs';
 import {assignedActor,blockScreenplayScene,emptyPlanning,inferBlocking,parseScreenplay,screenplayLimit} from './screenplay.mjs';
 import {beatPresets,emptyPattern} from './score.mjs';
 import {scoreWorkspace} from './score-view.mjs';
-import {amplitudeCues,decode,episodeWaveChunks,makeMix,makeSequenceMix,prepareEpisodePlayback,preparePlayback,prepareSequencePlayback,toData} from './sound.mjs';
+import {amplitudeCues,decode,editorialWaveChunks,episodeWaveChunks,makeMix,makeSequenceMix,prepareEditorialPlayback,prepareEpisodePlayback,preparePlayback,prepareSequencePlayback,toData} from './sound.mjs';
 
 async function startStudio() {
   const $=id=>document.getElementById(id);
@@ -159,6 +159,7 @@ async function startStudio() {
     if(displayFrame()>=frameCount()-1)seek(0);
     const attempt=++playbackAttempt;
     const startPlayback=await (sequencing()?
+      sequence.editorial?prepareEditorialPlayback(sequenceAudioPositions(sequence),displayFrame(),frameCount()):
       sequence.episode?prepareEpisodePlayback(positions,displayFrame()):prepareSequencePlayback(sequence.clips):
       preparePlayback(monitorProject()));
     if(attempt!==playbackAttempt || exporting)return;
@@ -697,10 +698,15 @@ async function startStudio() {
       button('Move later',`data-action="sequence-down" ${index===sequence.clips.length-1?'disabled':''}`)+
       button('Open scene copy','data-action="sequence-edit"')+button('Remove clip','data-action="sequence-remove"')+'</div>':'';
     return heading('Sequence',textField('Sequence name','sequence-title',sequence.title,100)+actions)+
-      (clip?heading('Selected clip',order):'');
+      (clip?heading('Selected clip',order):'')+
+      (sequence.editorial?heading('Imported tracks','<ul>'+sequence.editorial.tracks.map(track=>
+        '<li>'+escapeHTML(track.name)+' · '+track.kind+' · '+track.clips.length+'</li>').join('')+'</ul>'):'');
   }
 
   function sequenceChanged(next,selected) {
+    if(next.editorial&&sequence.clips!==next.clips){
+      next={...next,editorial:{...next.editorial,tracks:next.editorial.tracks.filter(track=>track.kind==='Audio')}};
+    }
     sequence=next;positions=clipPositions(next.clips);clipId=selected;
     const entry=positions.find(({clip})=>clip.id===selected);
     sequenceFrame=entry?.start??0;
@@ -726,8 +732,8 @@ async function startStudio() {
       if(!value){drawPanel();throw new Error('Enter a name.');}
       if(key==='sequence-title')sequence={...sequence,title:value};
       else{
-        sequence={...sequence,clips:sequence.clips.map(item=>item===clip?{...item,name:value}:item)};
-        positions=clipPositions(sequence.clips);
+        const next={...sequence,clips:sequence.clips.map(item=>item===clip?{...item,name:value}:item)};
+        sequenceChanged(next,clip.id);return;
       }
       sequenceDirty=true;redraw();status('Unsaved sequence changes');return;
     }
@@ -2154,8 +2160,10 @@ async function startStudio() {
       }
       ({job}=await api('render').then(r=>r.json()));
       let mix;
-      if(assembling&&snapshot.episode){
-        for await(const chunk of episodeWaveChunks(cut,first,end,lead/rate)){
+      if(assembling&&(snapshot.episode||snapshot.editorial)){
+        const audio=snapshot.editorial?editorialWaveChunks(sequenceAudioPositions(snapshot),first,end,lead/rate):
+          episodeWaveChunks(cut,first,end,lead/rate);
+        for await(const chunk of audio){
           if(canceled)throw new Error('Export canceled.');
           await api(`render/${job}/audio`,chunk);
         }

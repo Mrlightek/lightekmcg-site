@@ -1,7 +1,7 @@
 import {blankProject,fps,readProject} from './project.mjs';
 import {blankStage3D,defaultCamera3D,newObject3D} from './stage3d-project.mjs';
 import {workshopLayout} from './stage3d-motion.mjs';
-import {clipLimit,editLimits,readSequence,sceneFrames,sequenceLimit} from './sequence.mjs';
+import {clipLimit,editLimits,readSequence,sceneFrames,sequenceFrames,sequenceLimit} from './sequence.mjs';
 
 import {readBible,readPack} from './production-format.mjs';
 
@@ -171,14 +171,31 @@ export function editorialFile(sequence,kind) {
       '* FROM CLIP NAME: '+c.media.replace(/[\r\n]/g,' '),''])].join('\n');
   }
   if(kind==='otio'){
-    const track=(name,kind)=>tag('Track.1',{name,kind,source_range:null,effects:[],markers:[],metadata:{},
-      children:cuts.map(c=>tag('Clip.2',{name:c.name,source_range:range(c.inFrame,c.duration),
-        media_references:{DEFAULT_MEDIA:tag('ExternalReference.1',{target_url:urlFor(c.media),
-          available_range:range(0,c.sourceFrames),metadata:{}})},active_media_reference_key:'DEFAULT_MEDIA',
-        effects:[],markers:[],metadata:{reel:c.reel}}))});
+    const track=(name,kind,entries)=>{
+      const children=[];
+      let position=0;
+      for(const entry of entries){
+        if(entry.record>position)children.push(tag('Gap.1',{name:'',source_range:range(0,entry.record-position),
+          effects:[],markers:[],metadata:{}}));
+        children.push(tag('Clip.2',{name:entry.name,source_range:range(entry.inFrame,entry.duration),
+          media_references:{DEFAULT_MEDIA:tag('ExternalReference.1',{target_url:urlFor(entry.media),
+            available_range:range(0,entry.sourceFrames),metadata:{}})},active_media_reference_key:'DEFAULT_MEDIA',
+          effects:[],markers:[],metadata:entry.reel?{reel:entry.reel}:{}}));
+        position=entry.record+entry.duration;
+      }
+      return tag('Track.1',{name,kind,source_range:null,effects:[],markers:[],metadata:{},children});
+    };
+    const original=sequence.editorial?.tracks??[];
+    const duration=sequenceFrames(sequence.clips);
+    const tracks=original.map(layer=>track(layer.name,layer.kind,layer.clips.filter(item=>item.start<duration).map(item=>{
+      const source=sequence.editorial.sources[item.source];
+      return {name:item.name,record:item.start,duration:Math.min(item.end,duration)-item.start,
+        media:source.mediaName,sourceFrames:sceneFrames(source.scene),inFrame:item.inFrame};
+    })));
+    if(!original.some(layer=>layer.kind==='Video'))tracks.unshift(track('Picture','Video',cuts));
+    if(!original.some(layer=>layer.kind==='Audio'))tracks.push(track('Scene mix','Audio',cuts));
     return JSON.stringify(tag('Timeline.1',{name:title,metadata:{},global_start_time:rational(0),
-      tracks:tag('Stack.1',{name:'tracks',source_range:null,children:[track('Picture','Video'),track('Scene mix','Audio')],
-        effects:[],markers:[],metadata:{}})}),null,2);
+      tracks:tag('Stack.1',{name:'tracks',source_range:null,children:tracks,effects:[],markers:[],metadata:{}})}),null,2);
   }
   if(kind!=='xml')throw new Error('Choose OTIO, CMX EDL, or XML.');
   const rate='<rate><timebase>'+fps+'</timebase><ntsc>FALSE</ntsc></rate>';
@@ -222,31 +239,48 @@ const timed=value=>{
   return value.value;
 };
 
-function otioEvents(source){
-  const timeline=JSON.parse(source),video=timeline.tracks?.children?.filter(track=>track.kind==='Video')??[];
-  if(!timeline.OTIO_SCHEMA?.startsWith('Timeline.')||video.length!==1)throw new Error('Import an OTIO timeline with one picture track.');
-  return video[0].children.map(clip=>{
-    if(!clip.OTIO_SCHEMA?.startsWith('Clip.')||clip.effects?.length)throw new Error('Import picture cuts without gaps, transitions or retimes.');
-    const range=clip.source_range, media=clip.media_reference??clip.media_references?.[clip.active_media_reference_key];
-    return {name:clip.name,media:media?.target_url,start:timed(range?.start_time),count:timed(range?.duration)};
+function otioTracks(source) {
+  const timeline=JSON.parse(source);
+  if(!timeline.OTIO_SCHEMA?.startsWith('Timeline.')||!Array.isArray(timeline.tracks?.children))
+    throw new Error('Choose an OpenTimelineIO timeline.');
+  return timeline.tracks.children.map(track=>{
+    if(!['Video','Audio'].includes(track.kind)||track.effects?.length||track.source_range)
+      throw new Error('Import picture and audio tracks without track effects or trims.');
+    const clips=[];
+    let record=0;
+    for(const item of track.children){
+      const range=item.source_range,count=timed(range?.duration);
+      if(count<=0)throw new Error('Each editorial item needs a positive duration.');
+      if(item.OTIO_SCHEMA?.startsWith('Clip.')&&!item.effects?.length){
+        const media=item.media_reference??item.media_references?.[item.active_media_reference_key];
+        clips.push({name:item.name,media:media?.target_url,start:timed(range?.start_time),record,end:record+count,count});
+      }else if(!item.OTIO_SCHEMA?.startsWith('Gap.')){
+        throw new Error('Bake transitions and retimes before importing.');
+      }
+      record+=count;
+    }
+    return {name:track.name,kind:track.kind,clips};
   });
 }
 
-function xmlEvents(source){
+function xmlTracks(source) {
   const xml=new DOMParser().parseFromString(source,'text/xml');
   const root=xml.querySelector('xmeml > sequence');
-  const tracks=root?.querySelectorAll('media > video > track')??[];
-  if(tracks.length!==1||tracks[0].querySelector('transitionitem')||
-    root.querySelector('rate > timebase')?.textContent!==String(fps)||root.querySelector('rate > ntsc')?.textContent==='TRUE')
-    throw new Error('Import a 24 fps Final Cut Pro 7 XML with a single picture track and cuts.');
+  if(!root||root.querySelector('rate > timebase')?.textContent!==String(fps)||
+      root.querySelector('rate > ntsc')?.textContent==='TRUE')
+    throw new Error('Import Final Cut Pro 7 XML at 24 fps.');
   const text=(node,tag)=>node.querySelector(tag)?.textContent;
   const files=new Map([...xml.querySelectorAll('file[id]')].filter(f=>text(f,'pathurl')||text(f,'name')).
     map(f=>[f.getAttribute('id'),text(f,'pathurl')??text(f,'name')]));
-  return [...tracks[0].querySelectorAll('clipitem')].map(item=>{
-    if(item.querySelector('filter > effect > effectid')?.textContent==='timeremap')throw new Error('Bake XML retimes before importing.');
-    return {name:text(item,'name'),media:files.get(item.querySelector('file')?.getAttribute('id')),
-      start:Number(text(item,'in')),count:Number(text(item,'out'))-Number(text(item,'in')),
-      record:Number(text(item,'start')),end:Number(text(item,'end'))};
+  return [...root.querySelectorAll('media > video > track, media > audio > track')].map((track,index)=>{
+    if(track.querySelector('transitionitem'))throw new Error('Bake XML transitions before importing.');
+    return {kind:track.parentElement.tagName==='video'?'Video':'Audio',name:text(track,':scope > name')??'Track '+(index+1),
+      clips:[...track.querySelectorAll(':scope > clipitem')].map(item=>{
+        if(item.querySelector('filter > effect > effectid')?.textContent==='timeremap')throw new Error('Bake XML retimes before importing.');
+        const start=Number(text(item,'in')),count=Number(text(item,'out'))-start;
+        return {name:text(item,'name'),media:files.get(item.querySelector('file')?.getAttribute('id')),start,count,
+          record:Number(text(item,'start')),end:Number(text(item,'end'))};
+      })};
   });
 }
 
@@ -267,25 +301,49 @@ function edlEvents(source){
 }
 
 export function importEditorial(source,kind,sequence,id){
-  const read={otio:otioEvents,xml:xmlEvents,edl:edlEvents}[kind];
-  if(!read)throw new Error('Choose an OTIO, EDL, or Final Cut Pro 7 XML file.');
-  const events=read(source);
-  if(!events.length||events.length>editLimits(sequence).clips)throw new Error('The editorial cut count exceeds this edit’s limit.');
-  const known=editableCuts(sequence);
-  let record=events[0].record??0;
-  const clips=events.map(event=>{
-    const media=event.media?decodeMedia(event.media):'';
-    const matches=known.map((entry,i)=>({entry,item:sequence.clips[i]})).filter(({entry})=>
-      (media&&decodeMedia(entry.media)===media)||entry.reel===event.media);
-    const unique=[...new Map(matches.map(match=>[match.item.scene.title+'\0'+match.entry.media,match])).values()];
-    if(unique.length!==1)throw new Error('Set a unique source media reference for '+String(event.media??event.name??'the incoming clip')+'.');
-    const {item,entry}=unique[0];
-    if(!Number.isInteger(event.start)||!Number.isInteger(event.count)||event.start<0||event.count<=0||
-      event.start+event.count>sceneFrames(item.scene)||(event.record!==undefined&&
-        (event.record!==record||event.end-event.record!==event.count)))throw new Error('The edit has unsupported gaps or source ranges.');
-    record+=event.count;
-    return {...item,id:id(),name:String(event.name??item.name).slice(0,100)||item.name,
-      mediaName:entry.media,inFrame:event.start,outFrame:event.start+event.count};
+  const readers={otio:otioTracks,xml:xmlTracks,edl:source=>[{kind:'Video',name:'Picture',clips:edlEvents(source)}]};
+  if(!readers[kind])throw new Error('Choose an OTIO, EDL, or Final Cut Pro 7 XML file.');
+  const raw=readers[kind](source);
+  const limits=editLimits(sequence);
+  if(raw.length>16||raw.reduce((sum,track)=>sum+track.clips.length,0)>limits.clips*4)
+    throw new Error('This edit exceeds its editorial track or item limit.');
+  const known=editableCuts(sequence).map((entry,i)=>({item:sequence.clips[i],media:entry.media,reel:entry.reel}));
+  const pool=[...known,...(sequence.editorial?.sources??[]).map(item=>({item,media:item.mediaName}))];
+  const sources=[];
+  const origin=kind==='edl'?raw[0].clips[0]?.record??0:0;
+  const tracks=raw.map(track=>({
+    name:String(track.name||track.kind).slice(0,100),kind:track.kind,
+    clips:track.clips.map(event=>{
+      const media=event.media?decodeMedia(event.media):'';
+      const matches=pool.filter(entry=>(media&&decodeMedia(entry.media)===media)||entry.reel===event.media&&Boolean(entry.reel));
+      const unique=[...new Map(matches.map(match=>[match.item.scene.title+'\0'+match.media,match])).values()];
+      if(unique.length!==1)throw new Error('Set a unique source media reference for '+String(event.media??event.name??'the incoming clip')+'.');
+      const {item,media:mediaName}=unique[0];
+      if(!Number.isInteger(event.start)||!Number.isInteger(event.count)||event.start<0||event.count<=0||
+          event.start+event.count>sceneFrames(item.scene)||!Number.isInteger(event.record)||event.record<origin||
+          event.end-event.record!==event.count||event.end-origin>limits.frames)
+        throw new Error('The edit has an invalid source or record range.');
+      let source=sources.findIndex(entry=>entry.scene===item.scene&&entry.mediaName===mediaName);
+      if(source<0){source=sources.length;sources.push({scene:item.scene,mediaName});}
+      return {name:String(event.name??item.name).slice(0,100)||item.scene.title,
+        source,start:event.record-origin,end:event.end-origin,inFrame:event.start};
+    }).sort((a,b)=>a.start-b.start)
+  }));
+  const picture=tracks.filter(track=>track.kind==='Video'),audio=tracks.filter(track=>track.kind==='Audio');
+  const changes=[...new Set([0,...picture.flatMap(track=>track.clips.flatMap(clip=>[clip.start,clip.end]))])].sort((a,b)=>a-b);
+  const clips=changes.slice(0,-1).map((start,index)=>{
+    const end=changes[index+1];
+    const covered=picture.map(track=>track.clips.find(clip=>clip.start<=start&&clip.end>=end)).filter(Boolean);
+    const item=covered[covered.length-1];
+    if(!item)throw new Error('Cover picture gaps with a linked scene before importing.');
+    const inFrame=item.inFrame+start-item.start;
+    return {id:id(),name:item.name,...sources[item.source],inFrame,outFrame:inFrame+end-start};
   });
-  return {...sequence,title:(sequence.title.slice(0,91)+' · Edit'),clips};
+  if(!clips.length||clips.length>limits.clips)throw new Error('The resulting picture cut exceeds this edit’s scene limit.');
+  if(audio.some(track=>track.clips.some(item=>item.end>sequenceFrames(clips))))
+    throw new Error('Extend picture to cover the imported audio.');
+  const next={...sequence,title:sequence.title.slice(0,91)+' · Edit',clips};
+  if(kind==='edl')delete next.editorial;
+  else next.editorial={tracks,sources};
+  return readSequence(next);
 }

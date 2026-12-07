@@ -155,6 +155,71 @@ export async function makeMix(project,from=0,to=Infinity,lead=0) {
   return renderWave(await mixSamples(project),from,to,lead);
 }
 
+async function* mixedEditorialChunks(positions,from,to,windowFrames,cache=new Map()){
+  const perFrame=sampleRate/fps;
+  for(let start=from;start<to;start+=windowFrames){
+    const end=Math.min(to,start+windowFrames), output=new Float32Array((end-start)*perFrame);
+    const active=positions.filter(position=>position.start<end&&position.end>start);
+    const needed=new Set(active.map(position=>position.clip.scene));
+    for(const scene of cache.keys())if(!needed.has(scene))cache.delete(scene);
+    for(const {clip,start:record,end:finish} of active){
+      if(!cache.has(clip.scene))cache.set(clip.scene,await mixSamples(clip.scene));
+      const raw=cache.get(clip.scene);
+      const first=Math.max(start,record),last=Math.min(end,finish);
+      const input=(clip.inFrame+first-record)*perFrame,destination=(first-start)*perFrame;
+      const length=(last-first)*perFrame, fade=Math.min(Math.round(sampleRate*.004),(finish-record)*perFrame/2);
+      for(let i=0;i<length;i++){
+        const relative=(first-record)*perFrame+i, remaining=(finish-first)*perFrame-i-1;
+        output[destination+i]+=raw[input+i]*Math.min(1,relative/fade,remaining/fade);
+      }
+    }
+    yield {start,end,output};
+  }
+}
+
+export async function prepareEditorialPlayback(positions,from,to){
+  const clock=context();
+  await clock.resume();
+  const chunks=mixedEditorialChunks(positions,from,to,6*fps);
+  let next=await chunks.next();
+  return offset=>{
+    const start=clock.currentTime+.05, sources=new Set();
+    let active=true,pending=false,heard=offset;
+    function schedule(){
+      if(!active||pending||next.done||next.value.start/fps>heard+7)return;
+      const {output,start:frame}=next.value;
+      const when=start+frame/fps-offset, passed=Math.max(0,clock.currentTime-when);
+      if(passed<output.length/sampleRate){
+        const buffer=clock.createBuffer(1,output.length,sampleRate),source=clock.createBufferSource();
+        buffer.copyToChannel(output,0);
+        source.buffer=buffer;source.connect(clock.destination);
+        source.onended=()=>{sources.delete(source);source.disconnect();};
+        source.start(Math.max(when,clock.currentTime),passed);
+        sources.add(source);
+      }
+      pending=true;
+      chunks.next().then(chunk=>{next=chunk;pending=false;}).catch(()=>{pending=false;active=false;});
+    }
+    schedule();
+    return {time(now){
+      const stamp=clock.getOutputTimestamp?.();
+      const current=stamp?.performanceTime>0?Math.min(clock.currentTime,stamp.contextTime+(now-stamp.performanceTime)/1000):
+        clock.currentTime-(clock.baseLatency||0)-(clock.outputLatency||0);
+      heard=Math.max(heard,offset+current-start);schedule();return heard;
+    },stop(){
+      active=false;
+      for(const source of sources){source.stop();source.disconnect();}
+      sources.clear();
+      void chunks.return();
+    }};
+  };
+}
+
+export async function* editorialWaveChunks(positions,from,to,lead=0){
+  if(lead>0)yield wav(new Float32Array(Math.round(sampleRate*lead))).slice(44);
+  for await(const {output} of mixedEditorialChunks(positions,from,to,6*fps))yield wav(output).slice(44);
+}
+
 export async function* episodeWaveChunks(positions,from,to,lead=0){
   if(lead>0)yield wav(new Float32Array(Math.round(sampleRate*lead))).slice(44);
   for(const {clip,start,end} of positions){

@@ -163,6 +163,50 @@ function skinnedFixture(){
     const remix=await save(()=>native('save'),'Editorial-Roundtrip.ltkcut');
     assert.equal(JSON.parse(await readFile(remix)).clips.length,7);
 
+    const layered=JSON.parse(await readFile(otio));
+    const picture=layered.tracks.children[0], mix=layered.tracks.children[1];
+    const upper=JSON.parse(JSON.stringify(picture.children[1]));
+    upper.name='Editorial insert';
+    upper.source_range.duration.value=6;
+    layered.tracks.children.push({...picture,name:'Inserts',children:[upper]});
+    const accent=JSON.parse(JSON.stringify(mix.children[0]));
+    accent.source_range.duration.value=6;
+    layered.tracks.children.push({...mix,name:'Accent',children:[accent]});
+    page.once('dialog',dialog=>dialog.accept());
+    await page.locator('#editorial-file').setInputFiles({
+      name:'Multitrack.otio',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(layered))
+    });
+    await page.waitForFunction(()=>document.getElementById('status').textContent.startsWith('Editorial cut applied'));
+    const multiCut=await save(()=>native('save'),'Editorial-Multitrack.ltkcut');
+    const multitrack=JSON.parse(await readFile(multiCut));
+    assert.equal(multitrack.editorial.tracks.length,4);
+    assert.equal(multitrack.clips[0].name,'Editorial insert');
+    assert.equal(multitrack.clips[0].outFrame-multitrack.clips[0].inFrame,6);
+    await native('render-queue');
+    const multiOtio=await save(()=>click('Export OpenTimelineIO'),'Editorial-Multitrack.otio');
+    assert.equal(JSON.parse(await readFile(multiOtio)).tracks.children.length,4);
+
+    const channels=await page.evaluate(async ({xml,original})=>{
+      const {importEditorial}=await import('/production.mjs');
+      const {sequenceAudioPositions}=await import('/sequence.mjs');
+      const {editorialWaveChunks}=await import('/sound.mjs');
+      const scene={duration:1,lines:[],use3D:true,stage3d:{storm:{kind:'lightning',strength:100,start:0}}};
+      const clip={scene,inFrame:0,outFrame:24};
+      const positions=[{clip,start:0,end:24}];
+      const sizes=[];
+      for await(const chunk of editorialWaveChunks(positions,0,24,.5))sizes.push(chunk.size);
+      let number=0;
+      const parsed=importEditorial(xml,'xml',original,()=>String(++number));
+      return {sizes,xmlTracks:parsed.editorial.tracks.length,
+        fallback:sequenceAudioPositions({clips:[clip]}).length};
+    },{xml:await readFile(xml,'utf8'),original:JSON.parse(await readFile(remix))});
+    assert.deepEqual(channels,{sizes:[48000,96000],xmlTracks:2,fallback:1});
+    await field('Render source').selectOption('sequence');
+    await edit('End frame (exclusive)',8);
+    await click('Queue render');
+    const multiVideo=await save(()=>click('Run render queue'),'Editorial-Multitrack.mp4');
+    assert.equal((await readFile(multiVideo)).subarray(4,8).toString(),'ftyp');
+
     await native('plan-refresh');
     await page.locator('#plan-script').fill('Title: Proof\n\nINT. STAGE - DAY\n\nStart on the empty room.\n\n'+
       '[[WORLD courtyard]]\n[[BLOCK 0 "Lead" -1 0 0]]\n[[BLOCK 1.5 "Lead" 1 0 0]]\n'+

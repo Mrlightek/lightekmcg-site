@@ -1,3 +1,4 @@
+import {validRack} from './voice-rack.mjs';
 import {validateStoryboard} from './storyboard.mjs';
 import {graphDocument,validatePinned} from './dialogue-graph.mjs';
 import {validateProduction} from './production-format.mjs';
@@ -280,6 +281,7 @@ export function readProject(p) {
         || (s.moveAmount !== undefined && !number(s.moveAmount,1,25)))
       || !Array.isArray(p.lines) || p.lines.length > 80
       || p.lines.some(l => !text(l.id) || !text(l.text,450) || !ids.has(l.actor) || !stamp(l.start,p.duration)
+        || (l.voiceRack!==undefined&&!validRack(l.voiceRack))
         || (l.plannedDuration!==undefined&&!number(l.plannedDuration,0,60))
         || !expression(l.delivery) || !expression(l.reaction)
         || (l.level!==undefined&&!number(l.level,0,1))
@@ -289,6 +291,8 @@ export function readProject(p) {
         || !Array.isArray(l.takes) || l.takes.length > 12
         || (l.active !== null && !l.takes.some(t => t.id === l.active))
         || l.takes.some(t => !text(t.id) || !text(t.label) || !audio(t.audio) || !number(t.duration,0,120)
+          || (t.rackSource!==undefined&&(!text(t.rackSource)||t.rackSource===t.id))
+          || (t.rackSettings!==undefined&&!validRack(t.rackSettings))
           || (t.lipOffset !== undefined && !number(t.lipOffset,-1000,1000))
           || !Array.isArray(t.cues) || t.cues.length > 12000
           || t.cues.some(c => !number(c.start,0,t.duration) || !number(c.end,c.start,t.duration)

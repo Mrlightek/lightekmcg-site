@@ -1,3 +1,4 @@
+import {blankRack,nativeRackAvailable,processRack,rackHasEffects,rackSpeedChanges,rackValues,retimeMouthCues} from './voice-rack.mjs';
 import {bindStoryboard,boardLineId,boardShotId,boardSpans,boundBlock,readyBlock,storyboardLimit,storyboardShots} from './storyboard.mjs';
 import {applyCutoutMotion,captureCutout} from './pose-capture.mjs';
 import {depthSamples,reliefMesh,reliefMorph} from './photo-relief.mjs';
@@ -31,13 +32,14 @@ import {createMetalPreview} from './metal-preview.mjs';
 import {assignedActor,blockScreenplayScene,emptyPlanning,inferBlocking,parseScreenplay,screenplayLimit} from './screenplay.mjs';
 import {beatPresets,emptyPattern} from './score.mjs';
 import {scoreWorkspace} from './score-view.mjs';
-import {amplitudeCues,decode,editorialWaveChunks,episodeWaveChunks,makeMix,makeSequenceMix,prepareEditorialPlayback,prepareEpisodePlayback,preparePlayback,prepareSequencePlayback,toData} from './sound.mjs';
+import {amplitudeCues,decode,monoVoiceWav,editorialWaveChunks,episodeWaveChunks,makeMix,makeSequenceMix,prepareEditorialPlayback,prepareEpisodePlayback,preparePlayback,prepareSequencePlayback,toData} from './sound.mjs';
 
 async function startStudio() {
   const $=id=>document.getElementById(id);
   const caps=await fetch('/api/status').then(r=>r.json());
   let project=blankProject(), frame=0, tab='Set', actorId, lineId, shotId='master';
   let proceduralRecipe='interior',proceduralSeed=1;
+  let rackBusy=false,rackStep=0,rackAudition;
   let playing=false, exporting=false, canceled=false, rig=false, dirty=false;
   let trackIndex=0, trackClip=0;
   let sequence=blankSequence(), positions=[], sequenceFrame=0, clipId, sequenceDirty=false, sequenceLoading=false;
@@ -146,6 +148,7 @@ async function startStudio() {
   }
 
   function stop() {
+    rackAudition?.pause();rackAudition=null;
     playbackAttempt++; playing=false;beatPlaying=false;
     if(player) {player.stop();player=null;}
     $('play').setAttribute('aria-label','Play');
@@ -185,7 +188,7 @@ async function startStudio() {
   }
 
   function renderFrame() {
-    if(tab==='Music'||tab==='Plan'||tab==='Storyboard'||preparingPortrait)return;
+    if(tab==='Music'||tab==='Voice FX'||tab==='Plan'||tab==='Storyboard'||preparingPortrait)return;
     const selected=tab==='Rig'&&rig?actorId:null;
     const guides=!$('framing-guides').hidden;
     const source=monitorSource();
@@ -242,7 +245,7 @@ async function startStudio() {
     stage:['Camera','Set','Light','3D','Import'],
     cast:['Rig','Artwork','Voice'],
     director:['Plan','Storyboard','Nevaeh'],
-    editorial:['Sequence','Music','Finish','Queue']
+    editorial:['Sequence','Music','Voice FX','Finish','Queue']
   };
   const lastModeTools=new Map();
   const collapsedInspectorCards=new Set();
@@ -277,7 +280,126 @@ async function startStudio() {
     document.querySelector('.workspace').classList.toggle('music-mode',active);
     if(active)metalPreview?.hide();
     if(active)$('score-workspace').innerHTML=scoreWorkspace(project.scorePattern ?? emptyPattern(),
-      Math.ceil(project.duration*project.bpm/240),bassOctave);
+      Math.ceil(project.duration*project.bpm/240),bassOctave)+'<div class="plan-actions">'+
+      button('Voice effects & pitch stepper','data-action="rack-open"')+'</div>';
+  }
+
+  function drawVoiceRack(){
+    const active=tab==='Voice FX',workspace=$('voice-rack-workspace');
+    workspace.hidden=!active;
+    document.querySelector('.workspace').classList.toggle('voice-rack-mode',active);
+    if(!active)return;
+    metalPreview?.hide();
+    const line=selectedLine(),take=line&&activeTake(line),available=nativeRackAvailable();
+    const rack=line?.voiceRack??blankRack(), step=rack.steps[rackStep];
+    const control=(label,key,value,min,max,increment)=>`<label>${label}<input data-rack-field="${key}" type="number"
+      value="${value}" min="${min}" max="${max}" step="${increment}"></label>`;
+    const toggle=(label,key,checked)=>`<label class="rack-switch"><input data-rack-field="${key}" type="checkbox" ${checked?'checked':''}> ${label}</label>`;
+    const controls=keys=>keys.map(key=>{
+      const [label,min,max,increment]=rackValues[key];
+      return control(label,key,rack[key],min,max,increment);
+    }).join('');
+    const disabled=!available||!take||rackBusy?'disabled':'';
+    workspace.innerHTML=`<header class="plan-toolbar"><h2>Audio Effects &amp; Pitch Stepper</h2>
+      <div class="plan-actions">${button('Preview effects','data-action="rack-preview" '+disabled)}
+      ${button('Render as new take','data-action="rack-render" '+disabled)}</div></header>
+      <div class="voice-rack-body">${!line?'<p>Add a dialogue clip to shape its voice.</p>':`
+        <section class="voice-rack-card" aria-label="Dialogue source"><div class="voice-rack-fields">
+          ${select('Dialogue line','rack-line',project.lines.map(item=>[item.id,item.text.slice(0,52)]),line.id)}
+          ${select('Take','rack-take',[['','Silence'],...line.takes.map(item=>[item.id,item.label])],line.active??'')}
+        </div>
+        ${toggle('Apply rack to new Pocket TTS takes','enabled',rack.enabled)}
+        ${available?'':'<p>Open the native Mac app to render this rack.</p>'}
+        ${take?.rackSource?'<p>Selected take contains rendered effects.</p>':''}
+        <div class="actions">${button('Reset rack','data-action="rack-reset" '+(rackBusy?'disabled':''))}
+          ${take?.rackSettings?button('Recall take settings','data-action="rack-recall" '+(rackBusy?'disabled':'')):''}</div></section>
+        <section class="voice-rack-card" aria-label="Vocal equalizer"><h3>Vocal EQ</h3>
+          <div class="voice-rack-fields">${controls(['warmth','presence','air'])}</div></section>
+        <section class="voice-rack-card" aria-label="Pitch and playback rate"><h3>Pitch &amp; rate</h3>
+          <div class="voice-rack-fields">${controls(['pitch','range','rate'])}</div></section>
+        <section class="voice-rack-card" aria-label="MIDI pitch and rate steps"><h3>Pitch stepper</h3>
+          ${toggle('Automate pitch and rate','automation',rack.automation)}
+          <div class="voice-rack-steps">${rack.steps.map((value,index)=>`<button type="button" data-action="rack-step-${index}"
+            aria-pressed="${index===rackStep}"><strong>Step ${index+1}</strong><span>${value.pitch>0?'+':''}${value.pitch} st</span><span>${Math.round(value.rate*100)}%</span></button>`).join('')}</div>
+          <div class="voice-rack-fields">${control('Step '+(rackStep+1)+' pitch','step-pitch',step.pitch,-12,12,1)}
+            ${control('Step '+(rackStep+1)+' rate (%)','step-rate',Math.round(step.rate*100),50,150,1)}</div>
+          <p>Steps divide the source take evenly. Step pitch adds to the base pitch, and step rate multiplies playback rate.</p>
+        </section>`}</div>`;
+  }
+
+  function changeVoiceRack(input){
+    const line=selectedLine(),key=input.dataset.rackField;
+    if(!line||!key||exporting||sequenceLoading)return;
+    if(!input.validity.valid||(input.type==='number'&&!Number.isFinite(input.valueAsNumber))){drawVoiceRack();return;}
+    const rack=structuredRack(line.voiceRack??blankRack());
+    if(key==='enabled'||key==='automation')rack[key]=input.checked;
+    else if(key==='step-pitch')rack.steps[rackStep].pitch=input.valueAsNumber;
+    else if(key==='step-rate')rack.steps[rackStep].rate=input.valueAsNumber/100;
+    else if(Object.prototype.hasOwnProperty.call(rackValues,key))rack[key]=input.valueAsNumber;
+    line.voiceRack=rack;mark();
+    const step=workspaceStepButton();
+    if(step){
+      const value=rack.steps[rackStep];
+      step.children[1].textContent=(value.pitch>0?'+':'')+value.pitch+' st';
+      step.children[2].textContent=Math.round(value.rate*100)+'%';
+    }
+  }
+
+  const structuredRack=rack=>({...rack,steps:rack.steps.map(step=>({...step}))});
+  const workspaceStepButton=()=>$('voice-rack-workspace').querySelector('[aria-pressed=true][data-action^="rack-step-"]');
+  const automaticRack=(line,reference)=>reference&&line.voiceRack?.enabled&&rackHasEffects(line.voiceRack)
+    ?structuredRack(line.voiceRack):null;
+
+  async function makeRackTake(dry,buffer,rack,transcript,label,align=true){
+    const wav=await monoVoiceWav(buffer);
+    const audio=await processRack(await toData(wav),rack);
+    const wet=await decode(audio);
+    if(wet.duration>120||wet.duration<=0)throw new Error('The processed take must be under two minutes.');
+    let timing={alignment:dry.alignment,cues:retimeMouthCues(dry.cues,dry.duration,wet.duration,rack)};
+    if(align&&dry.alignment==='rhubarb'&&caps.rhubarb&&rackSpeedChanges(rack)){
+      const blob=await fetch(audio).then(response=>response.blob());
+      timing=await alignTake(blob,transcript,wet.duration);
+      if(!timing.cues.length)throw new Error('Rhubarb could not align the processed take.');
+    }
+    return {id:id(),label,audio,duration:wet.duration,...timing,
+      ...(dry.lipOffset!==undefined?{lipOffset:dry.lipOffset}:{}),
+      ...(dry.source?{source:dry.source}:{}),rackSource:dry.id,rackSettings:rack};
+  }
+
+  async function voiceRackAction(key){
+    if(key==='rack-open'){switchTab('Voice FX');return;}
+    const line=selectedLine(),take=line&&activeTake(line);
+    if(!line)return;
+    if(key.startsWith('rack-step-')){
+      rackStep=Number(key.slice(10));drawVoiceRack();workspaceStepButton()?.focus();return;
+    }
+    if(rackBusy)return;
+    if(key==='rack-reset'||key==='rack-recall'){
+      line.voiceRack=key==='rack-recall'&&take?.rackSettings?structuredRack(take.rackSettings):blankRack();
+      mark();drawVoiceRack();return;
+    }
+    if(!take)return;
+    const preview=key==='rack-preview',rack=structuredRack(line.voiceRack??blankRack());
+    if(!preview&&line.takes.length>=12)throw new Error('This dialogue line already has 12 takes.');
+    if(!rackHasEffects(rack))throw new Error('Adjust the rack or enable non-neutral automation first.');
+    const current=project,dry=line.takes.find(candidate=>candidate.id===take.rackSource)??take;
+    const revision=projectRevision;
+    const transcript=dry.pin?.graph?.segments.filter(segment=>segment.kind==='speech').map(segment=>segment.text).join(' ')??line.text;
+    stop();rackBusy=true;drawVoiceRack();status(preview?'Rendering voice preview…':'Rendering voice effects…');
+    try{
+      const wet=await makeRackTake(dry,await decode(dry.audio),rack,transcript,'Voice FX take '+(line.takes.length+1),!preview);
+      if(project!==current||revision!==projectRevision||exporting||sequenceLoading||selectedLine()!==line)return;
+      if(!preview){
+        if(line.takes.length>=12)throw new Error('This dialogue line already has 12 takes.');
+        if(dry.source==='storyboard'&&line.plannedDuration!==undefined&&wet.duration>line.plannedDuration+.001){
+          throw new Error('The processed take exceeds this storyboard block. Extend the block or raise the playback rate.');
+        }
+        appendDialogueTakes(line,[wet]);mark();redraw();status('Voice FX take ready');
+      }else if(tab==='Voice FX'){
+        rackAudition=new Audio(wet.audio);rackAudition.volume=line.level??1;await rackAudition.play();
+        status('Auditioning voice effects');
+      }
+    }finally{rackBusy=false;drawVoiceRack();}
   }
 
   function titleTypography(heading,title){
@@ -398,8 +520,8 @@ async function startStudio() {
     if(existing&&existing.state!=='failed')return;
     applyStoryboard();
     const span=boardSpans(source.storyboard).find(item=>item.block===block);
-    const line=boundBlock(source,span,fps);
-    if(line.takes.length>=12)throw new Error('This dialogue line already has 12 takes.');
+    const line=boundBlock(source,span,fps),rack=automaticRack(line,reference);
+    checkDialogueSlots(line,rack);
     const position=span.from,frames=block.frames,actor=block.actor,text=block.text.trim(),camera=block.shot;
     const job={state:'queued',message:'Queued for Pocket TTS'};
     jobs.set(block.id,job);boardStatus();
@@ -418,21 +540,16 @@ async function startStudio() {
         if(project===source)boardStatus();
         const response=await api('voice',JSON.stringify({text,reference}));
         const blob=await response.blob();
-        const {audio,buffer}=await readDialogueAudio(blob);
-        if(buffer.duration>frames/fps+.001){
-          throw new Error('The take is longer than this block ('+buffer.duration.toFixed(2)+' s). Increase its duration and retry.');
-        }
         if(!currentLine())throw new Error('Block changed. Apply it and queue the line again.');
-        job.message='Aligning mouth shapes with Rhubarb…';
+        job.message=rack?'Rendering voice effects and aligning mouth shapes…':'Aligning mouth shapes with Rhubarb…';
         if(project===source)boardStatus();
-        const timing=await alignTake(blob,text,buffer.duration);
-        if(!timing.cues.length)throw new Error('Rhubarb returned no mouth shapes. Retry the line.');
+        const takes=await prepareDialogueTakes(blob,'Storyboard take '+(line.takes.length+1),text,
+          {rack,source:'storyboard',strict:true,blockLimit:frames/fps});
         const target=currentLine();
-        if(!target||target.takes.length>=12)throw new Error('Timeline changed. Apply the block and queue the line again.');
-        const take={id:id(),label:'Storyboard take '+(target.takes.length+1),audio,duration:buffer.duration,
-          ...timing,source:'storyboard'};
-        readProject({...source,lines:source.lines.map(line=>line===target?{...target,takes:[...target.takes,take],active:take.id}:line)});
-        stop();target.takes.push(take);target.active=take.id;mark();
+        if(!target)throw new Error('Timeline changed. Apply the block and queue the line again.');
+        checkDialogueSlots(target,rack);
+        appendDialogueTakes(target,takes);
+        stop();mark();
         timeline();seek(displayFrame());
         if(tab==='Voice'&&selectedLine()===target)drawPanel();
         jobs.delete(block.id);status('Storyboard dialogue ready');
@@ -1896,20 +2013,20 @@ async function startStudio() {
       if(!saved())return;
       take.pin=pin;
     }else if(key==='utterance-render'){
-      if(line.takes.length>=12)throw new Error('This dialogue line already has 12 takes.');
       const actor=project.actors.find(value=>value.id===line.actor);
+      const reference=references.get(actor.id),rack=automaticRack(line,reference);
+      checkDialogueSlots(line,rack);
       const graph=JSON.parse(JSON.stringify(line.utterance));
       const trigger=$('panel').querySelector('[data-action=utterance-render]');
       trigger.disabled=true;
       status('Rendering the utterance graph locally…');
       try {
-        const result=await api('utterance/render',JSON.stringify({graph,voice:actor.voice,reference:references.get(actor.id)})).then(response=>response.json());
+        const result=await api('utterance/render',JSON.stringify({graph,voice:actor.voice,reference})).then(response=>response.json());
         if(!saved())return;
         const transcript=graph.segments.filter(segment=>segment.kind==='speech').map(segment=>segment.text).join(' ');
         const audio='data:audio/wav;base64,'+result.audio;
         const blob=await fetch(audio).then(response=>response.blob());
-        await newTake(line,blob,'Directed take '+(line.takes.length+1),{graph,transcript});
-        status('Directed take rendered and pinned');
+        if(await newTake(line,blob,'Directed take '+(line.takes.length+1),{graph,transcript},rack))status('Directed take rendered and pinned');
       }finally{trigger.disabled=false;}
       return;
     }
@@ -1918,6 +2035,7 @@ async function startStudio() {
 
   function drawPanel() {
     drawScoreWorkspace();
+    drawVoiceRack();
     drawPlanWorkspace();
     drawStoryboard();
     const section=$('panel');
@@ -1931,6 +2049,9 @@ async function startStudio() {
       drawPlanInspector();
     } else if(tab==='Storyboard'){
       section.innerHTML=storyboardInspector(heading);
+    } else if(tab==='Voice FX'){
+      section.innerHTML=heading('Dialogue',button('Open in Voice','data-tab="Voice"')+
+        button('Music workspace','data-tab="Music"'));
     } else if(sequencing()) {
       section.innerHTML=sequencePanel(heading);
     } else if(tab==='Nevaeh') {
@@ -2039,7 +2160,8 @@ async function startStudio() {
         '<div class="actions">'+add+'</div>'+
         '<p>'+ (activeTake(line)?.alignment==='rhubarb'?'Transcript-aligned lip sync.':
         caps.rhubarb?'Rhubarb ready for new or existing WAV takes.':'Audio-driven preview. Install Rhubarb for lip sync.')+'</p>'+
-        button('Local dependency setup','data-action="local-dependency-setup"'))+dialogueControls(line,heading);
+        button('Local dependency setup','data-action="local-dependency-setup"')+
+        button('Voice effects & pitch stepper','data-action="rack-open"'))+dialogueControls(line,heading);
     } else if(tab==='Queue') {
       section.innerHTML=queuePanel(heading);
     } else if(tab==='Finish') {
@@ -2127,18 +2249,55 @@ async function startStudio() {
     return {audio,buffer};
   }
 
-  async function newTake(line,blob,label,directed=null) {
-    if(line.takes.length>=12)throw new Error('This dialogue line already has 12 takes.');
-    const {audio,buffer}=await readDialogueAudio(blob);
-    let timing={cues:amplitudeCues(buffer),alignment:'energy'};
-    if(caps.rhubarb && /^audio\/(wav|wave|x-wav)$/.test(blob.type)) {
-      timing=await alignTake(blob,directed?.transcript??line.text,buffer.duration);
+  function checkDialogueSlots(line,rack){
+    if(rack&&!nativeRackAvailable())throw new Error('Open the native Mac app to apply the enabled voice rack.');
+    if(line.takes.length+(rack?2:1)>12)throw new Error(rack
+      ?'The rack requires two free take slots for the source and processed audio.'
+      :'This dialogue line already has 12 takes.');
+  }
+
+  function checkBlockDuration(duration,limit){
+    if(limit!==undefined&&duration>limit+.001){
+      throw new Error('The take is longer than this block ('+duration.toFixed(2)+' s). Increase its duration and retry.');
     }
-    if(!project.lines.includes(line))return;
-    const take={id:id(),label,audio,duration:buffer.duration,...timing};
-    if(directed){take.pin=await pinTake(take,directed.graph,id());await rememberTake(take);}
-    if(!project.lines.includes(line)||line.takes.length>=12)return;
-    line.takes.push(take);line.active=take.id;mark();redraw();
+  }
+
+  async function prepareDialogueTakes(blob,label,transcript,{rack,source,strict=false,blockLimit}={}){
+    const {audio,buffer}=await readDialogueAudio(blob);
+    if(!rack)checkBlockDuration(buffer.duration,blockLimit);
+    let timing={cues:amplitudeCues(buffer),alignment:'energy'};
+    if(caps.rhubarb&&/^audio\/(wav|wave|x-wav)$/.test(blob.type)){
+      timing=await alignTake(blob,transcript,buffer.duration);
+    }
+    if(strict&&(timing.alignment!=='rhubarb'||!timing.cues.length)){
+      throw new Error('Rhubarb returned no mouth shapes. Retry the line.');
+    }
+    const dry={id:id(),label:rack?label+' (source)':label,audio,duration:buffer.duration,...timing,
+      ...(source?{source}:{})};
+    if(!rack)return [dry];
+    const wet=await makeRackTake(dry,buffer,rack,transcript,label+' (Voice FX)');
+    checkBlockDuration(wet.duration,blockLimit);
+    return [dry,wet];
+  }
+
+  function appendDialogueTakes(line,takes){
+    const active=takes[takes.length-1].id;
+    readProject({...project,lines:project.lines.map(item=>item===line?{...line,takes:[...line.takes,...takes],active}:item)});
+    line.takes.push(...takes);line.active=active;
+  }
+
+  async function newTake(line,blob,label,directed=null,rack=null){
+    checkDialogueSlots(line,rack);
+    const projectAtStart=project, text=line.text,actor=line.actor;
+    const current=()=>project===projectAtStart&&!exporting&&!sequenceLoading&&project.lines.includes(line)
+      &&line.text===text&&line.actor===actor;
+    const takes=await prepareDialogueTakes(blob,label,directed?.transcript??text,{rack});
+    if(!current())return false;
+    const active=takes[takes.length-1];
+    if(directed){active.pin=await pinTake(active,directed.graph,id());await rememberTake(active);}
+    if(!current())return false;
+    checkDialogueSlots(line,rack);
+    appendDialogueTakes(line,takes);mark();redraw();return true;
   }
 
   async function fieldChanged(input) {
@@ -2150,6 +2309,12 @@ async function startStudio() {
     if(numeric&&!Number.isFinite(parsed)){drawPanel();throw new Error('Enter a valid number.');}
     const n=numeric?clamp(parsed,Number(input.dataset.min),Number(input.dataset.max)):Number(v);
     if(/^(set|prop|door|wall|divider)-/.test(key)){changeMeasuredSet(key,input);return;}
+    if(key==='rack-line'){
+      lineId=v;stop();jump(selectedLine().start);drawVoiceRack();return;
+    }
+    if(key==='rack-take'){
+      stop();line.active=v||null;mark();redraw();return;
+    }
     if(key.startsWith('track-'))return trackField(key,input,n);
     if(key.startsWith('sequence-')){sequenceField(key,input,n);return;}
     if(key.startsWith('director-')){directorField(key,input,n);return;}
@@ -2353,6 +2518,7 @@ async function startStudio() {
   async function action(key) {
     if(exporting||sequenceLoading)return;
     if(key==='local-dependency-setup')return setup.open();
+    if(key.startsWith('rack-')&&key!=='rack-focus')return voiceRackAction(key);
     if(key.startsWith('utterance-'))return dialogueAction(key);
     if(key.startsWith('rigedit-'))return rigAction(key);
     if(key.startsWith('set-'))return setAction(key);
@@ -2380,13 +2546,16 @@ async function startStudio() {
     }
     const line=selectedLine();
     if(key==='voice') {
-      const trigger=$('panel').querySelector('[data-action=voice]');trigger.disabled=true;
       const actor=project.actors.find(a=>a.id===line.actor);
+      const reference=references.get(actor.id),rack=automaticRack(line,reference), text=line.text;
+      checkDialogueSlots(line,rack);
+      const trigger=$('panel').querySelector('[data-action=voice]');trigger.disabled=true;
       status('Generating a local dialogue take…');
       try {
-        const response=await api('voice',JSON.stringify({text:line.text,voice:actor.voice ?? (actor.id==='nevaeh'?'warm':'deep'),reference:references.get(actor.id)}));
-        await newTake(line,await response.blob(),'Local take '+(line.takes.length+1));
-        status('Take ready · save project to keep it');
+        const response=await api('voice',JSON.stringify({text,voice:actor.voice ?? (actor.id==='nevaeh'?'warm':'deep'),reference}));
+        const blob=await response.blob();
+        if(!project.lines.includes(line)||text!==line.text||actor.id!==line.actor)return;
+        if(await newTake(line,blob,'Local take '+(line.takes.length+1),null,rack))status('Take ready · save project to keep it');
       } finally {trigger.disabled=false;}
     } else if(key==='align') {
       const take=activeTake(line);
@@ -2846,6 +3015,10 @@ async function startStudio() {
     if(e.key==='Enter'&&e.target.closest('.slider-field [data-field]')){
       e.preventDefault();e.target.blur();
     }
+  });
+  $('voice-rack-workspace').addEventListener('change',e=>{
+    if(e.target.dataset.rackField)changeVoiceRack(e.target);
+    else if(e.target.dataset.field)fieldChanged(e.target).catch(report);
   });
   $('panel').addEventListener('change',e=>{
     if(e.target.dataset.slider){
@@ -3321,7 +3494,7 @@ async function startStudio() {
     ['artwork-root',()=>{switchTab('Artwork');return artworkAction('artwork-root');}],
     ['artwork-illustrated',()=>{switchTab('Artwork');$('panel').querySelector('[data-field=artwork-base]').focus();}],
     ['character-mark',()=>{switchTab('Artwork');return characterAction('character-mark');}],
-    ['nevaeh',showTab('Nevaeh')],['storyboard',showTab('Storyboard')],
+    ['voice-rack',showTab('Voice FX')],['nevaeh',showTab('Nevaeh')],['storyboard',showTab('Storyboard')],
     ['sequence',showTab('Sequence')],
     ...['add','import','new'].map(key=>['sequence-'+key,()=>{switchTab('Sequence');return sequenceAction('sequence-'+key);}]),
     ['new',newProject],['new-scene',newDialogueScene],['sample',openSample],['open',()=>$('open').click()],['save',()=>$('save').click()],

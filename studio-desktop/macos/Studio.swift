@@ -103,6 +103,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
 
         let animate = menu("Animate")
         addCommand("Voice Studio", "voice", to: animate)
+        addCommand("Voice Effects & Pitch Stepper", "voice-rack", to: animate)
         addCommand("Add Dialogue Clip at Playhead", "add-line", to: animate)
         addCommand("Generate Dialogue WAV", "generate", to: animate)
         addCommand("Align Selected Take", "align", to: animate)
@@ -220,6 +221,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         let configuration = WKWebViewConfiguration()
         configuration.userContentController.add(self, name: "saveFile")
         configuration.userContentController.add(self, name: "portraitFit")
+        configuration.userContentController.add(self, name: "voiceRack")
         configuration.userContentController.addUserScript(WKUserScript(
             source: "window.lightekNativePortraitTrace = true",
             injectionTime: .atDocumentStart, forMainFrameOnly: true))
@@ -402,10 +404,38 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         }
     }
 
+    private let voiceRackWorker = DispatchQueue(label: "com.lightek.studio.voice-rack", qos: .userInitiated)
+
+    private func voiceRackMessage(_ message: WKScriptMessage) {
+        guard message.frameInfo.isMainFrame, let url = message.frameInfo.request.url,
+              let origin = origin, url.scheme == origin.scheme, url.host == origin.host, url.port == origin.port,
+              let body = message.body as? [String: Any],
+              let request = body["request"] as? String, request.count <= 60,
+              let audio = body["audio"] as? String, audio.utf8.count <= 8_000_000,
+              let wav = Data(base64Encoded: audio),
+              let settings = body["settings"] as? [String: Any],
+              let json = try? JSONSerialization.data(withJSONObject: settings),
+              let webView = message.webView else { return }
+        voiceRackWorker.async { [weak self, weak webView] in
+            let result: [String: String]
+            do {
+                let rack = try JSONDecoder().decode(VoiceRack.self, from: json)
+                result = ["audio": try rack.process(wav).base64EncodedString()]
+            } catch {
+                result = ["error": error.localizedDescription]
+            }
+            DispatchQueue.main.async {
+                guard let script = self?.javaScriptJSON([request, result] as [Any]) else { return }
+                webView?.evaluateJavaScript("window.lightekVoiceRackResult?.(...\(script))")
+            }
+        }
+    }
+
     func userContentController(_ userContentController: WKUserContentController,
                                didReceive message: WKScriptMessage) {
         if message.name == "metalStage" { metalMessage(message); return }
         if message.name == "portraitFit" { portraitMessage(message); return }
+        if message.name == "voiceRack" { voiceRackMessage(message); return }
         guard message.frameInfo.isMainFrame,
               let body = message.body as? [String: String],
               let file = body["file"], let source = body["data"],
@@ -455,6 +485,18 @@ enum StudioMain {
         if CommandLine.arguments.count == 3 && CommandLine.arguments[1] == "--read-usdz" {
             do {
                 FileHandle.standardOutput.write(try AssetReader.readUSDZ(URL(fileURLWithPath: CommandLine.arguments[2])))
+            } catch {
+                FileHandle.standardError.write(Data((error.localizedDescription + "\n").utf8))
+                exit(EXIT_FAILURE)
+            }
+            return
+        }
+        let arguments = CommandLine.arguments
+        if arguments.count == 5 && arguments[1] == "--process-voice-rack" {
+            do {
+                let settings = try Data(contentsOf: URL(fileURLWithPath: arguments[4]))
+                let rack = try JSONDecoder().decode(VoiceRack.self, from: settings)
+                try rack.render(input: URL(fileURLWithPath: arguments[2]), output: URL(fileURLWithPath: arguments[3]))
             } catch {
                 FileHandle.standardError.write(Data((error.localizedDescription + "\n").utf8))
                 exit(EXIT_FAILURE)

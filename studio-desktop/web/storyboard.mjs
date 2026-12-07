@@ -73,7 +73,7 @@ export function bindStoryboard(project,fps,previous=project.storyboard.blocks){
     const previousLine=project.lines.find(line=>line.id===lineId);
     const sameScript=previousLine?.text===text&&previousLine.actor===block.actor;
     const fits=previousLine?.takes.find(take=>take.id===previousLine.active)?.duration<=block.frames/fps+.001;
-    const line={...(sameScript?previousLine:{}),id:lineId,actor:block.actor,text,start,
+    const line={...(sameScript?previousLine:{voiceRack:previousLine?.voiceRack}),id:lineId,actor:block.actor,text,start,
       plannedDuration:block.frames/fps,takes:previousLine?.takes??[],
       active:sameScript&&fits?previousLine.active:null};
     const unchanged=boundBlock(project,{block,from},fps);

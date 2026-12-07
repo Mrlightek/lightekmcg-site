@@ -64,6 +64,12 @@ In **Set**, name the project and scene and set the duration. Choose a **Procedur
 
 Numeric inspector fields pair sliders with exact-value entry. Drag the slider for quick adjustments, or enter the value and press Return. Measured sets still accept feet and inches.
 
+### Voice effects and pitch stepper
+
+Open **Editorial & Delivery → Voice FX** or choose **Voice effects & pitch stepper** from Music or Voice. Select a dialogue line and take. Warmth, presence, and air apply low-shelf, midrange, and high-shelf EQ. Pitch is in semitones and playback rate controls duration independently. Enable automation to divide the source take into eight steps. Intonation range scales the pitch steps while their rate multipliers continue to control time.
+
+**Preview effects** auditions the local render. **Render as new take** retains the source and selects a processed WAV for playback and export. **Apply rack to new Pocket TTS takes** does the same automatically for local reference-voice generation, including queued storyboard dialogue. Studio realigns Rhubarb cues when rate changes and Rhubarb is available. The rack settings and processed takes save in the project. Rendering uses the native Mac app.
+
 ### Storyboard & Scene Manifest
 
 In **Director & Plan → Storyboard**, add scene blocks and choose the cast rig, dialogue, camera preset, and duration for each. Set the start frame in the inspector. **Apply to timeline** binds the ordered blocks to Picture and Dialogue. Studio preserves other picture cuts and reports overlaps. Reorder blocks in the storyboard, then apply again to move the linked clips and their takes together.

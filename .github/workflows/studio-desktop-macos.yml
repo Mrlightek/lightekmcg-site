@@ -28,6 +28,8 @@ jobs:
           staged="studio-desktop/Lightek Studio.app/Contents/Resources/dependencies/$runtime"
           test "$(shasum -a 256 "$staged" | awk '{print $1}')" = "$(cat "studio-desktop/macos/voice-runtime/$runtime.sha256")"
           cmp "$staged.sha256" "studio-desktop/macos/voice-runtime/$runtime.sha256"
+      - name: Render and measure the native voice effects rack
+        run: python3 studio-desktop/test/native-voice-rack.py "studio-desktop/Lightek Studio.app/Contents/MacOS/LightekStudio"
       - name: Read a local USDZ using the packaged Model I/O importer
         run: python3 studio-desktop/test/native-assets.py "studio-desktop/Lightek Studio.app/Contents/MacOS/LightekStudio"
       - name: Render a depth-tested mesh when the runner exposes a GPU

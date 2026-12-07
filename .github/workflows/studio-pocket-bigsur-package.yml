@@ -1,0 +1,46 @@
+name: Package the verified Studio Intel runtime
+
+on:
+  push:
+    branches: [studio/standalone-desktop]
+    paths: [.github/workflows/studio-pocket-bigsur-package.yml]
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  package:
+    if: github.event.deleted == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 68
+    env:
+      RUNTIME_BUILD_RUN: '47833772118'
+      RUNTIME_BUILD_COMMIT: '8559afefe7fdb5766761605797c08cf1c2e51134'
+    steps:
+      - name: Wait for the pinned build and synthesis test
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          test "$(gh run view "$RUNTIME_BUILD_RUN" --json headSha --jq .headSha)" = "$RUNTIME_BUILD_COMMIT"
+          gh run watch "$RUNTIME_BUILD_RUN" --exit-status --interval 45 --compact
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ env.RUNTIME_BUILD_RUN }}
+          name: pocket-onnxruntime-macos11-x86_64
+          path: studio-desktop/macos/voice-runtime
+      - name: Add the verified archive to the standalone branch
+        run: |
+          archive=studio-desktop/macos/voice-runtime/onnxruntime-1.23.2-macos11-x86_64.tar.gz
+          test "$(sha256sum "$archive" | cut -d ' ' -f 1)" = "$(cat "$archive.sha256")"
+          tar -tzf "$archive" ./libonnxruntime.1.23.2.dylib ./LICENSE ./ThirdPartyNotices.txt ./onnxruntime-source.txt
+          git add -- "$archive" "$archive.sha256"
+          git rm .github/workflows/studio-pocket-bigsur-package.yml
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m "Package the verified Big Sur Pocket TTS runtime"
+          git push origin HEAD:refs/heads/studio/standalone-desktop

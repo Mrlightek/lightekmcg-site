@@ -1,3 +1,4 @@
+import {timelineFps,validateTimeline} from './timeline-edit.mjs';
 import {validRack} from './voice-rack.mjs';
 import {validateStoryboard} from './storyboard.mjs';
 import {graphDocument,validatePinned} from './dialogue-graph.mjs';
@@ -26,7 +27,7 @@ export const groundSurfaces = {
   sand: {label:'Sand', color:'#bf9b67'}
 };
 export const weatherPresets = {clear:'Clear',rain:'Rain',snow:'Snow',fog:'Fog'};
-export const fps = 24;
+export const fps = timelineFps;
 export const cameraMoves = {
   locked: 'Locked',
   push: 'Push in',
@@ -271,7 +272,7 @@ export function readProject(p) {
     throw new Error('The screenplay, production notes, or casting assignments are invalid.');
   }
   if (ids.size !== actors.length || !Array.isArray(p.shots) || !p.shots.length || p.shots.length > 48
-      || !p.shots.some(s => s.start === 0)
+      || (!p.timelineEdited&&!p.shots.some(s => s.start === 0))
       || p.shots.some(s => !text(s.id) || !text(s.name) || !number(s.focal,8,600)
         || !stamp(s.start,p.duration) || (s.target !== 'both' && !ids.has(s.target))
         || (s.camera3d !== undefined && (!validateCamera3D(s.camera3d)||
@@ -319,6 +320,7 @@ export function readProject(p) {
     if(line.utterance!==undefined)graphDocument(line.utterance);
     for(const take of line.takes)validatePinned(take);
   }
+  validateTimeline(p);
   return p;
 }
 

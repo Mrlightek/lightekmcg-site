@@ -1,3 +1,4 @@
+import {dialogueWindow} from './timeline-edit.mjs';
 import {activeTake,clamp} from './project.mjs';
 import {moveLowerFace} from './lower-face.mjs';
 import {mouthRadius} from './reaction.mjs';
@@ -41,16 +42,19 @@ function transitionTime(left,right) {
 
 export function speechPose(project, actor, time) {
   // Prefer the most recent audible take when the same actor's clips overlap.
-  let active, from=-Infinity;
+  let active, sourceTime, from=-Infinity;
   for(const line of project.lines) {
     if(line.actor!==actor.id || line.start<from)continue;
     const take=activeTake(line);
     if(!take)continue;
-    const cueStart=line.start+(take.lipOffset ?? 0)/1000;
-    if(cueStart<=time && time-cueStart<take.duration){active=take;from=line.start;}
+    const local=time-line.start;
+    const window=dialogueWindow(line,take);
+    if(line.edit&&(local<0||local>=window.length))continue;
+    const source=local+window.start-(take.lipOffset??0)/1000;
+    if(source>=0&&source<take.duration){active=take;from=line.start;sourceTime=source;}
   }
   if(!active)return rest;
-  const t=time-from-(active.lipOffset ?? 0)/1000;
+  const t=sourceTime;
   const i=active.cues.findIndex(c=>t>=c.start&&t<c.end);
   if(i<0)return rest;
   const cue=active.cues[i], previous=active.cues[i-1], next=active.cues[i+1];

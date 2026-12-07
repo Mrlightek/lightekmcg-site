@@ -1,3 +1,4 @@
+import {pictureAt} from './timeline-edit.mjs';
 import {loadStageTextures} from './stage3d-assets.mjs';
 import {stormFlash} from './stage3d-motion.mjs';
 import {renderStage3D} from './stage3d-render.mjs';
@@ -312,10 +313,14 @@ function drawActor(c,a,p,time,showRig,light,softness,view) {
 }
 
 export function cameraView(project,time) {
-  const shot=lastAt(project.shots,time) ?? project.shots[0];
+  const edit=project.timelineEdited?pictureAt(project,time):null;
+  const fallback=lastAt(project.shots,time)??project.shots[0];
+  const origin=edit?(edit.start-edit.inFrame)/fps:fallback.start;
+  const shot=edit?{...edit.item,start:origin}:fallback;
   const target=project.actors.find(a=>a.id===shot.target);
-  const end=project.shots.reduce((next,cut)=>cut.start>shot.start?Math.min(next,cut.start):next,project.duration);
-  const fraction=Math.min(1,Math.max(0,(time-shot.start)/Math.max(1/fps,end-shot.start-1/fps)));
+  const end=edit?origin+edit.sourceLength/fps:
+    project.shots.reduce((next,cut)=>cut.start>shot.start?Math.min(next,cut.start):next,project.duration);
+  const fraction=Math.min(1,Math.max(0,(time-origin)/Math.max(1/fps,end-origin-1/fps)));
   const progress=fraction*fraction*(3-2*fraction);
   const amount=(shot.moveAmount ?? 12)/100;
   const gate=cameraGates[shot.gate ?? 'full'];
@@ -330,7 +335,7 @@ export function cameraView(project,time) {
     case 'left': x-=1280*amount*progress/scale; break;
     case 'right': x+=1280*amount*progress/scale; break;
   }
-  return {shot,scale,x,y,progress,time,effectiveWidth};
+  return {shot,scale,x,y,progress,time,effectiveWidth,gap:project.timelineEdited&&!edit};
 }
 
 function backdrop(c, project, pan) {
@@ -516,8 +521,11 @@ export function stage(canvas,project,time,selected=null) {
   const c=canvas.getContext('2d'), view=cameraView(project,time);
   c.clearRect(0,0,canvas.width,canvas.height);
   c.save();c.scale(canvas.width/1280,canvas.height/720);
-  drawBackground(c,project,time,view);
-  drawCast(c,project,time,view,selected);
+  if(view.gap)rect(c,'#000',0,0,1280,720);
+  else{
+    drawBackground(c,project,time,view);
+    drawCast(c,project,time,view,selected);
+  }
   finishFrame(c,project,time);
   c.restore();
 }

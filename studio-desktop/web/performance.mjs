@@ -1,6 +1,7 @@
+import {timelineFps} from './timeline-edit.mjs';
 import {activeTake,clamp,expressions,fps} from './project.mjs';
 
-export const cueDuration = line => activeTake(line)?.duration ?? line.plannedDuration ??
+export const cueDuration = line => line.edit?line.edit.length/timelineFps:activeTake(line)?.duration ?? line.plannedDuration ??
   Math.max(1,line.text.trim().split(/\s+/).length*.42);
 
 export function validPerformance(direction,lines,actors) {

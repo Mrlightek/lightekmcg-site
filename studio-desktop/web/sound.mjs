@@ -1,3 +1,4 @@
+import {dialogueWindow,scoreTrack} from './timeline-edit.mjs';
 import {thunderCues} from './stage3d-motion.mjs';
 import {activeTake,fps} from './project.mjs';
 import {channels,drums} from './score.mjs';
@@ -39,7 +40,7 @@ export async function prepareVoiceAudition(){
     let backing,backingEnded=false;
     if(scoreProject?.music&&clipStart+offset<scoreProject.duration){
       const samples=new Float32Array(Math.round(scoreProject.duration*sampleRate));
-      score(samples,scoreProject);
+      mixScore(samples,scoreProject);
       const track=clock.createBuffer(1,samples.length,sampleRate);
       track.getChannelData(0).set(samples);
       backing=clock.createBufferSource();backing.buffer=track;backing.connect(clock.destination);
@@ -71,10 +72,10 @@ export function amplitudeCues(audio) {
   return cues;
 }
 
-function soundSample(target, offset, wave, rate, volume) {
+function soundSample(target, offset, wave, rate, volume, source=0, length=Infinity) {
   const ratio = rate/sampleRate;
-  for(let i=0;i*ratio<wave.length-1 && offset+i<target.length;i++) {
-    const position = i*ratio, left=Math.floor(position), mix=position-left;
+  for(let i=0;i<length&&source+i*ratio<wave.length-1&&offset+i<target.length;i++) {
+    const position = source+i*ratio, left=Math.floor(position), mix=position-left;
     target[offset+i] += (wave[left]*(1-mix)+wave[left+1]*mix)*volume;
   }
 }
@@ -156,9 +157,23 @@ export async function monoVoiceWav(audio){
   return wav(mono.getChannelData(0),hz);
 }
 
+function mixScore(output,project){
+  if(!project.scoreClips){score(output,project);return;}
+  const clips=scoreTrack(project);
+  if(!clips.length)return;
+  const samplesPerFrame=sampleRate/fps;
+  const source=new Float32Array(Math.max(...clips.map(clip=>clip.inFrame+clip.length))*samplesPerFrame);
+  score(source,{...project,duration:source.length/sampleRate});
+  for(const clip of clips){
+    const start=clip.start*samplesPerFrame,from=clip.inFrame*samplesPerFrame;
+    const count=Math.min(clip.length*samplesPerFrame,output.length-start);
+    for(let i=0;i<count;i++)output[start+i]+=source[from+i];
+  }
+}
+
 async function mixSamples(project) {
   const output=new Float32Array(Math.round(project.duration*sampleRate));
-  if(project.music) score(output,project);
+  if(project.music) mixScore(output,project);
   const storm=project.use3D!==false?project.stage3d?.storm:null;
   for(const cue of thunderCues(storm,project.duration)){
     const offset=Math.round((cue+.28)*sampleRate);
@@ -176,8 +191,10 @@ async function mixSamples(project) {
     if(!take) continue;
     const audio=await decode(take.audio);
     const gain=.84*(line.level ?? 1)/audio.numberOfChannels, offset=Math.round(line.start*sampleRate);
+    const window=dialogueWindow(line,take);
     for(let channel=0;channel<audio.numberOfChannels;channel++) {
-      soundSample(output,offset,audio.getChannelData(channel),audio.sampleRate,gain);
+      soundSample(output,offset,audio.getChannelData(channel),audio.sampleRate,gain,
+        window.start*audio.sampleRate,Math.round(window.length*sampleRate));
     }
   }
   return output;

@@ -190,7 +190,7 @@ const {chromium} = require('playwright');
     };
     await dragBy(page.locator('.clip[data-line=opening]'),.5);
     assert.equal(await page.getByLabel('Start (seconds)',{exact:true}).inputValue(),'2.5');
-    await dragBy(page.locator('.clip[data-shot=nevaeh-shot] .trim-handle'),.5);
+    await dragBy(page.locator('.clip[data-shot=nevaeh-shot] [data-trim=left]'),.5);
     assert.equal(await page.getByLabel('Cut in (seconds)',{exact:true}).inputValue(),'6.5');
     await openTool('Music');
     await page.getByLabel('Beat preset').selectOption('boom-bap');

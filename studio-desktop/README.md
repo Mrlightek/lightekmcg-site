@@ -64,6 +64,12 @@ In **Set**, name the project and scene and set the duration. Choose a **Procedur
 
 Numeric inspector fields pair sliders with exact-value entry. Drag the slider for quick adjustments, or enter the value and press Return. Measured sets still accept feet and inches.
 
+### Edit Picture, Dialogue, and Score on the timeline
+
+Click a clip to open the **Timeline Clip Inspector**. Drag its body to move it and its edges to trim it. **Snap** aligns the moving edges to nearby clips and the playhead. Use each track’s **+** button to add a clip. Use **Delete** or **Backspace** to remove the selected clip, **⌘D** to duplicate it at the playhead or in the next open space after the source, and **⌘B** to split it at the playhead. Windows uses **Ctrl+D** and **Ctrl+B**.
+
+Trimmed and split dialogue uses the original take’s source range for audio and mouth cues. Editing a bound Storyboard clip detaches that block and preserves its companion clip as an independent edit. After the first timeline edit, scene MP4 export uses the occupied range across Picture, Dialogue, Score, and Titles. Intentional gaps inside that range keep their timing. The working scene length is still available for placing new clips.
+
 ### Pocket TTS voices
 
 Once Pocket TTS is ready in **Local Dependency Setup**, select **Warm**, **Clear**, or **Lower & Fuller** under **Pocket TTS voice** in **Cast & Rig → Voice** or **Director & Plan → Storyboard**. The default uses the character's stock voice style. Studio generates each preset reference locally from the platform's built-in speech voices. A preset follows its cast rig across both workspaces and is saved with the project. To override it for the session, load a 3–15 second audio reference you have permission to use. Choose **Use built-in voice** to clear the override. With Pocket TTS unavailable, Voice can still generate system speech.

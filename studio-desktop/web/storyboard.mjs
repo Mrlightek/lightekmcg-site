@@ -11,13 +11,14 @@ export const boardShotId=id=>'storyboard-shot-'+id;
 const defaultShot=()=>({id:'master',name:'Master shot',start:0,focal:35,target:'both'});
 const isDefaultShot=shot=>Object.entries(defaultShot()).every(([key,value])=>shot[key]===value)
   &&Object.keys(shot).length===5;
-export const readyBlock=block=>Boolean(block.actor&&block.text.trim());
+export const readyBlock=block=>Boolean(!block.detached&&block.actor&&block.text.trim());
 
 export function validateStoryboard(board,actorIds,fps){
   if(!board||!Number.isInteger(board.start)||board.start<0||board.start>=60*fps
      ||!Array.isArray(board.blocks)||board.blocks.length>storyboardLimit
      ||new Set(board.blocks.map(block=>block?.id)).size!==board.blocks.length
      ||board.blocks.some(block=>!block||!validId(block.id)||(block.actor!==''&&!actorIds.has(block.actor))
+       ||(block.detached!==undefined&&block.detached!==true)
        ||typeof block.text!=='string'||block.text.length>450||!hasPreset(block.shot)
        ||!Number.isInteger(block.frames)||block.frames<1||block.frames>60*fps)){
     throw new Error('The storyboard contains an invalid scene block.');
@@ -34,6 +35,7 @@ export function boardSpans(board){
 }
 
 export function boundBlock(project,{block,from},fps){
+  if(block.detached)return null;
   const shot=project.shots.find(shot=>shot.id===boardShotId(block.id));
   const line=project.lines.find(line=>line.id===boardLineId(block.id));
   const profile=storyboardShots[block.shot];
@@ -46,9 +48,10 @@ export function boundBlock(project,{block,from},fps){
 export function bindStoryboard(project,fps,previous=project.storyboard.blocks){
   const ownedShots=new Set(previous.map(block=>boardShotId(block.id)));
   const ownedLines=new Set(previous.map(block=>boardLineId(block.id)));
-  const shots=project.shots.filter(shot=>!ownedShots.has(shot.id));
+  const shots=project.shots.filter(shot=>!ownedShots.has(shot.id)&&!shot.timelineHidden);
   const lines=project.lines.filter(line=>!ownedLines.has(line.id));
   for(const {block,from,to} of boardSpans(project.storyboard)){
+    if(block.detached)continue;
     if(!readyBlock(block)){
       if(project.lines.some(line=>line.id===boardLineId(block.id))){
         throw new Error('Complete the linked block or remove it from the storyboard.');
@@ -69,7 +72,8 @@ export function bindStoryboard(project,fps,previous=project.storyboard.blocks){
     const shotId=boardShotId(block.id),lineId=boardLineId(block.id);
     const preset=storyboardShots[block.shot],text=block.text.trim();
     const previousShot=project.shots.find(shot=>shot.id===shotId);
-    shots.push({...previousShot,id:shotId,...preset,start,target:block.shot==='master'?'both':block.actor});
+    shots.push({...previousShot,id:shotId,...preset,start,target:block.shot==='master'?'both':block.actor,
+      ...(project.timelineEdited?{edit:{length:to-from,inFrame:0,sourceLength:to-from}}:{})});
     const previousLine=project.lines.find(line=>line.id===lineId);
     const sameScript=previousLine?.text===text&&previousLine.actor===block.actor;
     const fits=previousLine?.takes.find(take=>take.id===previousLine.active)?.duration<=block.frames/fps+.001;
@@ -79,9 +83,10 @@ export function bindStoryboard(project,fps,previous=project.storyboard.blocks){
     const unchanged=boundBlock(project,{block,from},fps);
     lines.push(unchanged&&unchanged.active===line.active?unchanged:line);
   }
-  if(!shots.some(shot=>shot.start===0)){
+  if(!shots.length||(!project.timelineEdited&&!shots.some(shot=>shot.start===0))){
     const shot=defaultShot();
     if(shots.some(existing=>existing.id===shot.id))shot.id='storyboard-base';
+    if(project.timelineEdited)shot.timelineHidden=true;
     shots.push(shot);
   }
   return {shots:shots.sort((a,b)=>a.start-b.start),lines:lines.sort((a,b)=>a.start-b.start)};

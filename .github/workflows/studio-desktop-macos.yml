@@ -22,6 +22,12 @@ jobs:
         run: xcrun -sdk macosx metal -std=macos-metal2.3 -mmacosx-version-min=11.0 -c studio-desktop/macos/Stage3D.metal -o "$RUNNER_TEMP/Stage3D.air"
       - name: Build and verify the signed universal bundle
         run: bash studio-desktop/macos/Build-Lightek-Studio.command --universal --build-only
+      - name: Verify the Big Sur voice runtime is in the signed bundle
+        run: |
+          runtime=onnxruntime-1.23.2-macos11-x86_64.tar.gz
+          staged="studio-desktop/Lightek Studio.app/Contents/Resources/dependencies/$runtime"
+          test "$(shasum -a 256 "$staged" | awk '{print $1}')" = "$(cat "studio-desktop/macos/voice-runtime/$runtime.sha256")"
+          cmp "$staged.sha256" "studio-desktop/macos/voice-runtime/$runtime.sha256"
       - name: Read a local USDZ using the packaged Model I/O importer
         run: python3 studio-desktop/test/native-assets.py "studio-desktop/Lightek Studio.app/Contents/MacOS/LightekStudio"
       - name: Render a depth-tested mesh when the runner exposes a GPU

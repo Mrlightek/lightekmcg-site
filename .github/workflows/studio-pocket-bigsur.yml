@@ -1,0 +1,27 @@
+name: Studio Pocket TTS Big Sur runtime
+
+on:
+  push:
+    branches: [studio/standalone-desktop]
+    paths:
+      - studio-desktop/macos/build-pocket-onnx-runtime.sh
+      - .github/workflows/studio-pocket-bigsur.yml
+
+permissions:
+  contents: read
+
+jobs:
+  build-runtime:
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build the Intel macOS 11 CPU runtime
+        run: bash studio-desktop/macos/build-pocket-onnx-runtime.sh "$RUNNER_TEMP/pocket-bigsur"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pocket-onnxruntime-macos11-x86_64
+          path: ${{ runner.temp }}/pocket-bigsur/onnxruntime-1.23.2-macos11-x86_64.tar.gz
+          if-no-files-found: error

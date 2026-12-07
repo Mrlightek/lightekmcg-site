@@ -1,3 +1,4 @@
+import {buildDraft,moveDraftActor,requestPlan,sceneContext} from './nevaeh.mjs';
 import {blankSequence,clipLimit,clipPositions,documentBytes,readSequence,sceneFrames,sequenceFrames,sequenceLimit,sourceAt} from './sequence.mjs';
 import {neutralLight,standardPractical} from './cinematography.mjs';
 import {sample,readProject,fps,finishColors,chairNames,expressions,activeTake,lastAt,clamp,attachChair,setAnchors,horizontalOffsetLimit,groundSurfaces,cameraMoves,cameraGates,lensProfiles,actorPose,weatherPresets} from './project.mjs';
@@ -15,6 +16,8 @@ async function startStudio() {
   let project=sample(), frame=0, tab='Camera', actorId='nevaeh', lineId='opening', shotId='master';
   let playing=false, exporting=false, canceled=false, rig=false, dirty=false;
   let sequence=blankSequence(), positions=[], sequenceFrame=0, clipId, sequenceDirty=false, sequenceLoading=false;
+  let directorDraft=null, directorFrame=0, directorBusy=false, projectRevision=0;
+  let directorRequest='',directorMode='studio',directorSource='',directorScene=0;
   let player, playbackAttempt=0, bassOctave=2, beatPlaying=false;
   let exportHeight=540;
   let metalPreview=null;
@@ -35,9 +38,11 @@ async function startStudio() {
   const escapeHTML=v=>String(v).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   const id=()=>globalThis.crypto.randomUUID ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint32Array(4)),n=>n.toString(36)).join('-');
   const sequencing=()=>tab==='Sequence';
-  const displayFrame=()=>sequencing()?sequenceFrame:frame;
-  const frameCount=()=>sequencing()?positions[positions.length-1]?.end??0:sceneFrames(project);
-  const displayDuration=()=>sequencing()?frameCount()/fps:project.duration;
+  const directing=()=>tab==='Nevaeh'&&directorDraft!==null;
+  const monitorProject=()=>directing()?directorDraft.scene:project;
+  const displayFrame=()=>sequencing()?sequenceFrame:directing()?directorFrame:frame;
+  const frameCount=()=>sequencing()?positions[positions.length-1]?.end??0:sceneFrames(monitorProject());
+  const displayDuration=()=>sequencing()?frameCount()/fps:monitorProject().duration;
   const selectedClip=()=>sequence.clips.find(clip=>clip.id===clipId)??sequence.clips[0];
   const time=()=>frame/fps;
   const selectedActor=()=>project.actors.find(a=>a.id===actorId)??project.actors[0];
@@ -48,7 +53,7 @@ async function startStudio() {
   const selectedLine=()=>project.lines.find(l=>l.id===lineId)??project.lines[0];
   const format=t=>[Math.floor(t/60),Math.floor(t)%60,Math.floor((t%1)*fps+.00001)].map(v=>String(v).padStart(2,'0')).join(':');
   const status=(message,bad=false)=>{$('status').textContent=message;$('status').classList.toggle('failure',bad);};
-  const mark=()=>{dirty=true;status('Unsaved changes');};
+  const mark=()=>{projectRevision++;dirty=true;status('Unsaved changes');};
   const report=error=>status(error.message||String(error),true);
   const cleanName=(name=project.title)=>name.replace(/[^a-z0-9_-]+/gi,'-').replace(/^-|-$/g,'')||'Lightek-Studio';
 
@@ -56,7 +61,7 @@ async function startStudio() {
   function option(value,label,current) {return `<option value="${escapeHTML(value)}" ${String(value)===String(current)?'selected':''}>${escapeHTML(label)}</option>`;}
   function select(label,key,options,value) {return `<label>${label}<select aria-label="${escapeHTML(label)}" data-field="${key}">${options.map(([v,n])=>option(v,n,value)).join('')}</select></label>`;}
   function field(label,key,value,min,max,step=.01) {
-    return `<label>${label}<input type="number" data-field="${key}" value="${value}" min="${min}" max="${max}" step="${step}"></label>`;
+    return `<label>${label}<input type="number" data-field="${escapeHTML(key)}" value="${value}" min="${min}" max="${max}" step="${step}"></label>`;
   }
 
   function textField(label,key,value,max) {
@@ -90,7 +95,7 @@ async function startStudio() {
   }
 
   function monitorSource() {
-    if(!sequencing())return {scene:project,time:time()};
+    if(!sequencing())return {scene:monitorProject(),time:displayFrame()/fps};
     const selected=sourceAt(positions,sequenceFrame);
     return selected?{scene:selected.clip.scene,time:selected.frame/fps,name:selected.clip.name}:null;
   }
@@ -110,7 +115,7 @@ async function startStudio() {
     if(!frameCount())throw new Error('Add a scene to the sequence before playing.');
     if(beatPlaying)stop();
     const attempt=++playbackAttempt;
-    const startPlayback=await (sequencing()?prepareSequencePlayback(sequence.clips):preparePlayback(project));
+    const startPlayback=await (sequencing()?prepareSequencePlayback(sequence.clips):preparePlayback(monitorProject()));
     if(attempt!==playbackAttempt || exporting)return;
     if(displayFrame()>=frameCount()-1)seek(0);
     player=startPlayback(displayFrame()/fps);
@@ -141,18 +146,18 @@ async function startStudio() {
 
   function seek(value) {
     const at=clamp(Math.round(value),0,Math.max(0,frameCount()-1));
-    if(sequencing())sequenceFrame=at;else frame=at;
+    if(sequencing())sequenceFrame=at;else if(directing())directorFrame=at;else frame=at;
     const source=monitorSource();
     const shot=source?cameraView(source.scene,source.time).shot:null;
     renderFrame();
     $('scrub').value=at; $('clock').textContent=format(at/fps);
-    $('shot-label').textContent=shot?(source.name?source.name+' · ':'')+shot.name+' · '+shot.focal+' mm':'Empty sequence';
+    $('shot-label').textContent=shot?(source.name?source.name+' · ':'')+(directing()?'Draft · ':'')+shot.name+' · '+shot.focal+' mm':'Empty sequence';
     if(sequencing()){
       const active=sourceAt(positions,at)?.clip.id;
       $('lanes').querySelectorAll('.clip.sequence').forEach(clip=>clip.classList.toggle('on-air',clip.dataset.sequenceClip===active));
     } else if($('lanes').dataset.liveShot!==shot.id) {
       $('lanes').dataset.liveShot=shot.id;
-      $('lanes').querySelectorAll('.clip.picture').forEach(clip=>clip.classList.toggle('on-air',clip.dataset.shot===shot.id));
+      $('lanes').querySelectorAll('.clip.picture').forEach(clip=>clip.classList.toggle('on-air',(clip.dataset.shot??clip.dataset.draftShot)===shot.id));
     }
     const pointer=$('lanes').querySelector('.play-line');
     if(pointer)pointer.style.left=`calc(var(--lane-label) + (100% - var(--lane-label) - var(--lane-inset)) * ${at/Math.max(1,frameCount())})`;
@@ -171,7 +176,7 @@ async function startStudio() {
     const cutFrame=shot=>Math.ceil(shot.start*fps-1e-8);
     const cutFrames=sequencing()?positions.flatMap(({clip,start})=>[
       start,...clip.scene.shots.map(cutFrame).filter(cut=>cut>clip.inFrame&&cut<clip.outFrame).map(cut=>start+cut-clip.inFrame)
-    ]):project.shots.map(cutFrame);
+    ]):monitorProject().shots.map(cutFrame);
     const cue=command==='previous-cut'
       ? Math.max(0,...cutFrames.filter(cut=>cut<at))
       : Math.min(frameCount()-1,...cutFrames.filter(cut=>cut>at));
@@ -179,7 +184,7 @@ async function startStudio() {
   }
 
   function switchTab(next) {
-    const changeTimeline=sequencing()||next==='Sequence';
+    const changeTimeline=sequencing()||next==='Sequence'||tab==='Nevaeh'||next==='Nevaeh';
     stop();tab=next;
     if(changeTimeline)redraw();
     else{drawPanel();seek(frame);}
@@ -447,6 +452,101 @@ async function startStudio() {
     }
   }
 
+  function directorPanel(heading) {
+    const parsed=parseScreenplay(project.planning?.script ?? '');
+    const source=parsed.scenes.length?(directorSource||'script'):'timeline';
+    const inputs=select('Scene source','director-source',
+      [['timeline','Current timeline'],...(parsed.scenes.length?[['script','Screenplay scene']]:[])],source)+
+      (source==='script'?select('Screenplay scene','director-scene',
+        parsed.scenes.map((scene,i)=>[i,`${i+1}. ${scene.heading}`]),Math.min(directorScene,parsed.scenes.length-1)):'')+
+      select('Interpret with','director-mode',[['studio','Studio commands'],['model','Local Ollama · '+caps.nevaehModel]],directorMode)+
+      `<label>Direction<textarea id="director-request" aria-label="Direction" maxlength="600" rows="4" placeholder="Stage Nevaeh and Havic, and put the reaction shot after Havic’s line.">${escapeHTML(directorRequest)}</textarea></label>`+
+      '<div class="actions">'+button(directorBusy?'Drafting…':'Draft scene','data-action="director-build" '+(directorBusy?'disabled':''))+'</div>';
+    if(!directorDraft)return heading('Nevaeh',inputs);
+    const {scene,source:method,marks,cutId,line,cutMinFrame}=directorDraft;
+    const stale=directorDraft.revision!==projectRevision;
+    const cut=scene.shots.find(item=>item.id===cutId);
+    const review=marks.map(id=>{
+      const actor=scene.actors.find(item=>item.id===id);
+      return field(actor.name+' horizontal mark (%)','director-mark-'+id,Number((actor.x*100).toFixed(2)),0,100,1);
+    }).join('')+
+      (cut?select('Reaction target','director-target',scene.actors.map(actor=>[actor.id,actor.name]),cut.target)+
+        field('Reaction cut (frame)','director-cut',Math.round(cut.start*fps),cutMinFrame,sceneFrames(scene)-1,1)+
+        `<p>Reaction follows dialogue line ${line}.</p>`:'')+
+      (method==='script'?'<p>Applying this draft replaces the timeline with the selected screenplay scene.</p>':'')+
+      (stale?'<p>The source scene changed. Draft again to apply an updated version.</p>':'')+
+      '<div class="actions">'+button('Apply draft','data-action="director-apply" '+(stale||directorBusy?'disabled':''))+
+      button('Save draft copy','data-action="director-save"')+button('Discard draft','data-action="director-discard"')+'</div>';
+    return heading('Nevaeh',inputs)+heading('Draft review',review);
+  }
+
+  function directorField(key,input,n) {
+    if(key==='director-source'){directorSource=input.value;drawPanel();return;}
+    if(key==='director-scene'){directorScene=n;return;}
+    if(key==='director-mode'){directorMode=input.value;return;}
+    if(!directorDraft)return;
+    const {scene,cutId}=directorDraft;
+    if(key.startsWith('director-mark-')){
+      const actor=scene.actors.find(item=>item.id===key.slice(14));
+      if(actor)moveDraftActor(actor,n/100);
+    } else {
+      const cut=scene.shots.find(item=>item.id===cutId);
+      if(!cut)return;
+      if(key==='director-target'){
+        const actor=scene.actors.find(item=>item.id===input.value);
+        cut.target=actor.id;cut.name=(actor.name+' Reaction').slice(0,100);
+      } else {
+        const at=Math.round(n);
+        if(scene.shots.some(item=>item!==cut&&Math.round(item.start*fps)===at)){
+          drawPanel();throw new Error('A camera cut already starts on that frame.');
+        }
+        cut.start=at/fps;
+        scene.shots.sort((a,b)=>a.start-b.start);
+        directorFrame=at;
+      }
+    }
+    stop();redraw();
+  }
+
+  async function directorAction(key) {
+    if(directorBusy)return;
+    if(key==='director-discard'){
+      directorDraft=null;directorFrame=0;
+      stop();redraw();status('Draft discarded');return;
+    }
+    if(key==='director-save'&&directorDraft){
+      const scene=readProject(directorDraft.scene);
+      const blob=new Blob([JSON.stringify(scene)],{type:'application/json'});
+      if(blob.size>documentBytes)throw new Error('The draft exceeds the 96 MB save limit.');
+      if(await download(blob,cleanName(scene.title)+'-Draft.ltkstudio'))status('Draft copy saved');
+      return;
+    }
+    if(key==='director-apply'&&directorDraft){
+      if(directorDraft.revision!==projectRevision)throw new Error('The source scene changed. Draft again before applying.');
+      const reviewFrame=directorFrame;
+      await showProject(readProject(directorDraft.scene),{preserveReferences:true});
+      mark();seek(reviewFrame);status('Nevaeh draft applied to the scene');return;
+    }
+    if(key!=='director-build')return;
+    const request=directorRequest.trim();
+    if(!request)throw new Error('Enter a directing request.');
+    const revision=projectRevision, original=project;
+    const parsed=parseScreenplay(project.planning?.script ?? '');
+    const source=parsed.scenes.length?(directorSource||'script'):'timeline';
+    const base=source==='script'?blockScreenplayScene(project,parsed.scenes[Math.min(directorScene,parsed.scenes.length-1)],parsed.title,fps):project;
+    const useModel=directorMode==='model';
+    stop();directorBusy=true;drawPanel();
+    try{
+      status(useModel?'Interpreting with local Ollama…':'Drafting scene…');
+      const plan=useModel?await api('nevaeh',JSON.stringify({request,scene:sceneContext(base)})).then(result=>result.json()):
+        requestPlan(base,request);
+      if(exporting||original!==project||projectRevision!==revision)throw new Error('The source scene changed. Draft again.');
+      directorDraft={...buildDraft(base,plan),revision,source};
+      directorFrame=0;
+      status('Draft ready · scrub or adjust it before applying');
+    }finally{directorBusy=false;redraw();}
+  }
+
   function drawPanel() {
     drawScoreWorkspace();
     drawPlanWorkspace();
@@ -457,6 +557,8 @@ async function startStudio() {
       drawPlanInspector();
     } else if(sequencing()) {
       section.innerHTML=sequencePanel(heading);
+    } else if(tab==='Nevaeh') {
+      section.innerHTML=directorPanel(heading);
     } else if(tab==='Camera') {
       const s=selectedShot();
       const profile=s.focal+':'+(s.squeeze ?? 1);
@@ -588,10 +690,11 @@ async function startStudio() {
   function timeline() {
     const d=displayDuration(), pct=t=>`${d?clamp(t/d,0,1)*100:0}%`;
     const clip=(label,at,duration,kind,attribute,active=false)=>{
-      const trim=kind==='picture'&&at>0?'<span class="trim-handle" data-trim aria-hidden="true"></span>':'';
+      const trim=kind==='picture'&&at>0&&!directing()?'<span class="trim-handle" data-trim aria-hidden="true"></span>':'';
       return `<button class="clip ${kind} ${active?'active':''}" ${attribute} style="left:${pct(at)};width:${pct(Math.min(duration,d-at))}" title="${escapeHTML(label)}">${trim}${escapeHTML(label)}</button>`;
     };
-    const shots=[...project.shots].sort((a,b)=>a.start-b.start);
+    const scene=monitorProject(), draft=directing();
+    const shots=[...scene.shots].sort((a,b)=>a.start-b.start);
     const row=(name,content,clazz='')=>`<div class="row ${clazz}"><span>${name}</span><div class="track">${content}</div></div>`;
     const marks=Math.ceil(5*Number($('timeline-zoom').value));
     const ruler=Array.from({length:marks},(_,i)=>`<span class="tick" style="left:${pct(i*d/marks)}">${Number((i*d/marks).toFixed(1))}s</span>`).join('');
@@ -604,11 +707,11 @@ async function startStudio() {
       return;
     }
     $('lanes').innerHTML=row('',ruler,'ruler')+
-      row('Picture',shots.map((s,i)=>clip(s.name,s.start,(shots[i+1]?.start??d)-s.start,'picture',`data-shot="${escapeHTML(s.id)}"`,s.id===shotId)).join(''))+
-      row('Dialogue',project.lines.map(l=>clip(project.actors.find(a=>a.id===l.actor)?.name||'Dialogue',l.start,activeTake(l)?.duration??l.plannedDuration??2.4,'voice',`data-line="${escapeHTML(l.id)}"`,l.id===lineId&&tab==='Voice')).join(''))+
-      row('Score',project.music?clip('Waiting-room score',0,d,'music','data-tab="Music"'): '')+
-      (project.titles?.length?row('Titles',project.titles.map(title=>clip(title.text,title.start,title.duration,
-        'title',`data-title-clip="${escapeHTML(title.id)}"`,selectedTitle()?.id===title.id&&tab==='Finish')).join('')):'')+
+      row('Picture',shots.map((s,i)=>clip(s.name,s.start,(shots[i+1]?.start??d)-s.start,'picture',`data-${draft?'draft-shot':'shot'}="${escapeHTML(s.id)}"`,!draft&&s.id===shotId)).join(''))+
+      row('Dialogue',scene.lines.map(l=>clip(scene.actors.find(a=>a.id===l.actor)?.name||'Dialogue',l.start,activeTake(l)?.duration??l.plannedDuration??2.4,'voice',`data-${draft?'draft-line':'line'}="${escapeHTML(l.id)}"`,!draft&&l.id===lineId&&tab==='Voice')).join(''))+
+      row('Score',scene.music?clip('Waiting-room score',0,d,'music','data-tab="Music"'): '')+
+      (scene.titles?.length?row('Titles',scene.titles.map(title=>clip(title.text,title.start,title.duration,
+        'title',`data-${draft?'draft-title':'title-clip'}="${escapeHTML(title.id)}"`,selectedTitle()?.id===title.id&&tab==='Finish')).join('')):'')+
       playhead;
   }
 
@@ -641,6 +744,7 @@ async function startStudio() {
     const n=input.type==='number'?clamp(input.valueAsNumber,Number(input.min),Number(input.max)):Number(v);
     if(/^(set|prop|door|wall)-/.test(key)){changeMeasuredSet(key,input);return;}
     if(key.startsWith('sequence-')){sequenceField(key,input);return;}
+    if(key.startsWith('director-')){directorField(key,input,n);return;}
     if(key==='plan-scene'){outlineIndex=n;drawPlanInspector();return;}
     if(key==='actor'){actorId=v;drawPanel();seek(frame);return;}
     if(key==='rig'){rig=input.checked;seek(frame);return;}
@@ -779,6 +883,7 @@ async function startStudio() {
     if(exporting||sequenceLoading)return;
     if(key.startsWith('set-'))return setAction(key);
     if(key.startsWith('sequence-'))return sequenceAction(key);
+    if(key.startsWith('director-'))return directorAction(key);
     const line=selectedLine();
     if(key==='voice') {
       const trigger=$('panel').querySelector('[data-action=voice]');trigger.disabled=true;
@@ -858,6 +963,7 @@ async function startStudio() {
   async function exportCut() {
     if(exporting||sequenceLoading)return;
     stop();
+    if(directing())throw new Error('Apply the draft before exporting it from this project.');
     if(!caps.ffmpeg)throw new Error('Install FFmpeg before exporting MP4.');
     readProject(project);
     const assembling=sequencing();
@@ -925,9 +1031,11 @@ async function startStudio() {
     }finally{sequenceLoading=false;}
   }
 
-  async function showProject(next) {
+  async function showProject(next,{preserveReferences=false}={}) {
     if(sequenceLoading)throw new Error('Wait for the sequence to finish opening.');
-    stop();await loadWorkspaceArt(next);drag=null;project=next;frame=0;bassOctave=2;references.clear();
+    stop();await loadWorkspaceArt(next);drag=null;project=next;projectRevision++;frame=0;bassOctave=2;
+    if(!preserveReferences)references.clear();
+    directorDraft=null;directorFrame=0;directorScene=0;directorSource='';
     actorId=project.actors[0].id;shotId=project.shots[0].id;lineId=project.lines[0]?.id;
     tab='Camera';outlineIndex=0;propId=null;dirty=false;redraw();
   }
@@ -1047,6 +1155,12 @@ async function startStudio() {
       clipId=button.dataset.sequenceClip;
       jump(positions.find(entry=>entry.clip.id===clipId).start/fps);
       redraw();
+    } else if(button.dataset.draftShot||button.dataset.draftLine||button.dataset.draftTitle){
+      const scene=directorDraft?.scene;
+      const item=scene?.shots.find(shot=>shot.id===button.dataset.draftShot)
+        ??scene?.lines.find(line=>line.id===button.dataset.draftLine)
+        ??scene?.titles?.find(title=>title.id===button.dataset.draftTitle);
+      if(item)jump(item.start);
     } else if(destination)switchTab(destination);
     else if(work)action(work).catch(report);
     else if(transport)navigate(transport);
@@ -1090,6 +1204,9 @@ async function startStudio() {
       drawScoreWorkspace();$('beat-preset').focus();
     }
     mark();
+  });
+  $('panel').addEventListener('input',e=>{
+    if(e.target.id==='director-request')directorRequest=e.target.value;
   });
   $('panel').addEventListener('change',e=>{
     if(e.target.dataset.field)fieldChanged(e.target).catch(report);
@@ -1277,6 +1394,7 @@ async function startStudio() {
     };
   }
   const nativeCommands=new Map([
+    ['nevaeh',showTab('Nevaeh')],
     ['sequence',showTab('Sequence')],
     ...['add','import','new'].map(key=>['sequence-'+key,()=>{switchTab('Sequence');return sequenceAction('sequence-'+key);}]),
     ['new',newDialogueScene],['open',()=>$('open').click()],['save',()=>$('save').click()],

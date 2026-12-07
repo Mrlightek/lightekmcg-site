@@ -475,8 +475,59 @@ const {chromium} = require('playwright');
     assert.equal(await preview(),roomSequenceFrame);
     const [assemblyMovie]=await Promise.all([page.waitForEvent('download',{timeout:120000}),native('export')]);
     await assemblyMovie.saveAs(path.join(output,'Signed-Assembly.mp4'));
+    page.once('dialog',dialog=>dialog.accept());
+    await page.locator('#project-file').setInputFiles(lightingPath);
+    await page.waitForFunction(()=>document.querySelector('#status').textContent==='Project opened');
+    await native('plan-new');
+    const directorScript=[
+      'Title: Nerd Gang','', 'INT. WAITING ROOM - DAY','', 'NEVAEH','Take a seat.','',
+      'HAVIC','I signed off on it.',''
+    ].join('\n');
+    await page.getByLabel('Fountain screenplay').fill(directorScript);
+    await native('nevaeh');
+    await page.getByLabel('Direction',{exact:true}).fill(
+      'Take this waiting-room page, stage Nevaeh and Havic, and put the reaction shot after Havic’s line.');
+    await page.getByRole('button',{name:'Draft scene',exact:true}).click();
+    assert.equal(await page.getByLabel('Reaction target').inputValue(),'nevaeh');
+    assert.equal(await page.locator('[data-draft-shot]').count(),2);
+    assert.equal(await page.locator('[data-draft-line]').count(),2);
+    await page.locator('[data-draft-shot]').last().click();
+    assert.match(await page.locator('#shot-label').textContent(),/^Draft · Nevaeh Reaction/);
+    const proposed=Number(await page.getByLabel('Reaction cut (frame)').inputValue());
+    await edit('Nevaeh horizontal mark (%)','34');
+    await edit('Reaction cut (frame)',String(proposed+2));
+    await native('camera');
+    assert.equal(await page.locator('.clip.picture').count(),3);
+    assert.equal(await page.locator('.clip.voice').count(),0);
+    await native('nevaeh');
+    const [draftDownload]=await Promise.all([page.waitForEvent('download'),
+      page.getByRole('button',{name:'Save draft copy'}).click()]);
+    const draftPath=path.join(output,'Nevaeh-Draft.ltkstudio');
+    await draftDownload.saveAs(draftPath);
+    const directed=JSON.parse(await fs.readFile(draftPath,'utf8'));
+    assert.equal(directed.actors[0].x,.34);
+    assert.equal(directed.shots[1].start,(proposed+2)/24);
+    assert.strictEqual(directed.shots[1].target,'nevaeh');
+    assert.ok(directed.shots[1].start>=directed.lines[1].start+directed.lines[1].plannedDuration);
+    await page.getByRole('button',{name:'Apply draft',exact:true}).click();
+    await page.waitForFunction(()=>document.querySelector('#status').textContent==='Nevaeh draft applied to the scene');
+    assert.equal(await page.locator('.clip.picture').count(),2);
+    assert.equal(await page.locator('.clip.voice').count(),2);
+    assert.equal(await page.locator('[data-draft-shot]').count(),0);
+    if(process.env.LTK_NEVAEH_FIXTURE){
+      await native('nevaeh');
+      await page.getByLabel('Scene source').selectOption('timeline');
+      await page.getByLabel('Interpret with').selectOption('model');
+      await page.getByLabel('Direction',{exact:true}).fill('Try the reaction on a different character.');
+      await page.getByRole('button',{name:'Draft scene',exact:true}).click();
+      await page.waitForFunction(()=>document.querySelector('#status').textContent.startsWith('Draft ready'));
+      assert.equal(await page.getByLabel('Reaction target').inputValue(),'havic');
+      await page.getByRole('button',{name:'Discard draft'}).click();
+      assert.equal(await page.locator('[data-draft-shot]').count(),0);
+      assert.equal(await page.locator('.clip.picture').count(),2);
+    }
     assert.deepEqual(errors,[]);
-    console.log('Verified scene editing, lighting, Blender preset import, and a trimmed two-scene sequence with continuous playback and export.');
+    console.log('Verified scene editing, two-scene export, and Nevaeh drafting, review, and apply.');
   } finally {
     await browser.close();
   }

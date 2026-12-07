@@ -14,6 +14,8 @@ import tempfile
 from urllib.parse import parse_qs, urlsplit
 import webbrowser
 
+import nevaeh_director
+
 ROOT = Path(__file__).resolve().parent
 TOKEN = secrets.token_urlsafe(24)
 JOBS = None
@@ -83,7 +85,8 @@ class StudioHandler(SimpleHTTPRequestHandler):
         elif path == "/api/status":
             self.send_json({"token": TOKEN, "ffmpeg": bool(executable("ffmpeg")),
                             "blender": bool(self.blender()), "rhubarb": bool(rhubarb_executable()),
-                            "customVoice": custom_worker() is not None})
+                            "customVoice": custom_worker() is not None,
+                            "nevaehModel": nevaeh_director.model_name()})
         else:
             super().do_GET()
 
@@ -111,6 +114,8 @@ class StudioHandler(SimpleHTTPRequestHandler):
                 self.voice()
             elif path == ["", "api", "lip-sync"]:
                 self.lip_sync()
+            elif path == ["", "api", "nevaeh"]:
+                self.send_json(nevaeh_director.interpret(json.loads(self.body(96_000))))
             elif path == ["", "api", "import"]:
                 self.import_blend()
             elif path == ["", "api", "render"]:

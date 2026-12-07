@@ -16,7 +16,7 @@ ltk_scratch="$(mktemp -d "$PWD/.lightek-mac-build.XXXXXX")"
 trap 'rm -rf "$ltk_scratch"' EXIT
 ltk_app="$ltk_scratch/Lightek Studio.app"
 mkdir -p "$ltk_app/Contents/MacOS" "$ltk_app/Contents/Resources"
-cp studio.py blend_import.py "$ltk_app/Contents/Resources/"
+cp studio.py blend_import.py nevaeh_director.py "$ltk_app/Contents/Resources/"
 cp -R web "$ltk_app/Contents/Resources/"
 cp macos/AppIcon.icns "$ltk_app/Contents/Resources/"
 mkdir -p "$ltk_app/Contents/Resources/dependencies"

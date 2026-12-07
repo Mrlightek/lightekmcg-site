@@ -41,6 +41,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         }
 
         let plan = menu("Plan")
+        addCommand("Nevaeh Director…", "nevaeh", to: plan)
         addCommand("New Dialogue Scene", "new", to: plan)
         addCommand("Open Project…", "open", to: plan)
         plan.addItem(.separator())

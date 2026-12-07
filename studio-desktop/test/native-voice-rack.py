@@ -62,13 +62,21 @@ def main(binary):
         compressed = run(binary, root, tone, "range", automation=True, range=0, steps=steps)
         assert len(compressed) == len(stepped)
         assert power(compressed, 220, 1.34) > 4 * max(1, power(compressed, 440, 1.34))
+        spans = [dict(frames=3000, inputFrames=2500 if i < 8 else 3500,
+                      pitch=0 if i < 8 else 12) for i in range(16)]
+        grid = run(binary, root, tone, "vocal-grid", pitch=-5, range=17,
+                   beatPlan=dict(leadFrames=1200, spans=spans))
+        assert len(grid) == 49200
+        assert max(abs(value) for value in grid[:1200]) == 0
+        assert power(grid, 220, .45) > 4 * max(1, power(grid, 440, .45))
+        assert power(grid, 440, 1.45) > 4 * max(1, power(grid, 220, 1.45))
         broad = root / "sample.wav"
         write_tone(broad, [100, 2500, 9000])
         for control, frequency in (("warmth",100),("presence",2500),("air",9000)):
             eq = run(binary, root, broad, control, **{control: 8})
             assert len(eq) == 2 * HZ
             assert power(eq, frequency, .4) > 1.5 * 2150, control
-        print("Verified native EQ, independent tempo and pitch, and step automation with pitch range.")
+        print("Verified native EQ, independent tempo and pitch, step automation with pitch range, and fixed-beat vocal rendering.")
 
 
 if __name__ == "__main__":

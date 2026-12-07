@@ -32,14 +32,30 @@ export async function decode(source) {
 export async function prepareVoiceAudition(){
   const clock=context();
   await clock.resume();
-  return (buffer,volume)=>{
+  return (buffer,volume,{offset=0,scoreProject,clipStart=0}={})=>{
     const source=clock.createBufferSource(),gain=clock.createGain();
     source.buffer=buffer;gain.gain.value=volume;
     source.connect(gain);gain.connect(clock.destination);
+    let backing,backingEnded=false;
+    if(scoreProject?.music&&clipStart+offset<scoreProject.duration){
+      const samples=new Float32Array(Math.round(scoreProject.duration*sampleRate));
+      score(samples,scoreProject);
+      const track=clock.createBuffer(1,samples.length,sampleRate);
+      track.getChannelData(0).set(samples);
+      backing=clock.createBufferSource();backing.buffer=track;backing.connect(clock.destination);
+      backing.onended=()=>{backingEnded=true;backing.disconnect();};
+    }
     let ended=false;
     source.onended=()=>{ended=true;source.disconnect();gain.disconnect();};
-    source.start();
-    return ()=>{if(!ended)source.stop();};
+    const start=clock.currentTime+.03;
+    source.start(start,offset);
+    if(backing)backing.start(start,clipStart+offset,buffer.duration-offset);
+    const stop=()=>{
+      if(!ended)source.stop();
+      if(backing&&!backingEnded)backing.stop();
+    };
+    stop.position=()=>Math.min(buffer.duration,offset+Math.max(0,clock.currentTime-start));
+    return stop;
   };
 }
 

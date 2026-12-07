@@ -25,7 +25,21 @@ function wav(seconds){
         const pcm=atob(message.audio);
         const header=new DataView(Uint8Array.from(pcm.slice(0,44),ch=>ch.charCodeAt(0)).buffer);
         window.rackCalls.push({settings:message.settings,sourceHz:header.getUint32(24,true),samples:header.getUint32(40,true)/2});
-        window.lightekVoiceRackResult(message.request,{audio:output});
+        let audio=output;
+        const plan=message.settings.beatPlan;
+        if(plan){
+          const frames=plan.leadFrames+plan.spans.reduce((sum,span)=>sum+span.frames,0);
+          const bytes=new Uint8Array(44+frames*2);
+          bytes.set(Uint8Array.from(pcm.slice(0,44),ch=>ch.charCodeAt(0)));
+          const view=new DataView(bytes.buffer);
+          view.setUint32(4,bytes.length-8,true);
+          view.setUint32(40,frames*2,true);
+          for(let i=plan.leadFrames;i<frames;i++)view.setInt16(44+i*2,5000*Math.sin(2*Math.PI*220*i/24000),true);
+          let binary='';
+          for(let i=0;i<bytes.length;i+=4096)binary+=String.fromCharCode(...bytes.subarray(i,i+4096));
+          audio=btoa(binary);
+        }
+        window.lightekVoiceRackResult(message.request,{audio});
       }}}};
     },wav(1.6).toString('base64'));
     await page.route('**/api/status',async route=>{
@@ -113,7 +127,82 @@ function wav(seconds){
     await page.getByText('Project opened',{exact:true}).waitFor();
     await native('voice-rack');
     assert.equal(await rack.getByLabel('Pitch (semitones)',{exact:true}).inputValue(),'2');
+    document.bpm=120;
+    document.lines[0].start=.2;
+    await page.locator('#project-file').setInputFiles({name:'grid.ltkstudio',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(document))});
+    await page.getByText('Project opened',{exact:true}).waitFor();
+    await native('voice-rack');
+    await rack.getByLabel('Use beat grid').check();
+    await rack.getByLabel('Grid steps',{exact:true}).selectOption('32');
+    await rack.getByLabel('Scale lock',{exact:true}).selectOption('major');
+    await edit('Phrase steps','16');
+    await rack.getByText('120 BPM · 1/16 · Starts at 0.250 s · 2.000 s phrase').waitFor();
+    const canvas=rack.getByLabel('Vocal MIDI grid',{exact:true});
+    await canvas.scrollIntoViewIfNeeded();
+    async function paint(from,to,y){
+      const box=await canvas.boundingBox();
+      const x=step=>box.x+57+(step+.5)*(box.width-57)/32;
+      await page.mouse.move(x(from),box.y+y);
+      await page.mouse.down();
+      await page.mouse.move(x(to),box.y+y,{steps:6});
+      await page.mouse.up();
+    }
+    const row=26+5.5*349/15; // E above the source tonic on the C-major grid.
+    await paint(0,2,row);
+    await rack.getByLabel('Paint tool').selectOption('sustain');
+    await canvas.scrollIntoViewIfNeeded();
+    await paint(0,3,row);
+    await edit('Rate brush (%)','135');
+    await canvas.scrollIntoViewIfNeeded();
+    await paint(4,5,390);
+    const initialScrub=await page.locator('#scrub').inputValue();
+    await rack.getByRole('button',{name:'Preview effects',exact:true}).click();
+    await page.getByText('Auditioning voice effects',{exact:true}).waitFor();
+    await page.waitForFunction(initial=>document.querySelector('#scrub').value!==initial,initialScrub);
+    await rack.getByRole('button',{name:'Render as new take',exact:true}).click();
+    await page.getByText('Voice FX take ready',{exact:true}).waitFor();
+    const beatCalls=await page.evaluate(()=>window.rackCalls.slice(-2));
+    assert.equal(beatCalls.length,2);
+    assert.deepEqual(beatCalls[0],beatCalls[1]);
+    const {grid,beatPlan}=beatCalls[0].settings;
+    assert.equal(grid.size,32);
+    assert.deepEqual(grid.notes,[{at:0,length:4,pitch:4}]);
+    assert.deepEqual(grid.rates.slice(4,6),[135,135]);
+    assert.equal(beatPlan.leadFrames,1200);
+    assert.equal(beatPlan.spans.length,16);
+    assert.ok(beatPlan.spans.every(span=>span.frames===3000));
+    assert.equal(beatPlan.spans.reduce((sum,span)=>sum+span.inputFrames,0),48000);
+    assert.ok(beatPlan.spans[0].inputFrames<beatPlan.spans[6].inputFrames);
+    assert.ok(beatPlan.spans[4].inputFrames>beatPlan.spans[6].inputFrames);
+    const processed=await readProject();
+    line=processed.lines[0];
+    const beatTake=line.takes.at(-1);
+    assert.equal(line.takes.length,5);
+    assert.equal(beatTake.rackSource,line.takes[2].id);
+    assert.equal(beatTake.duration,2.05);
+    assert.equal(alignments.at(-1),2.05);
+    assert.equal(beatTake.cues.at(-1).end,2.05);
+    const [leadPeak,phrasePeak,tailPeak]=await page.evaluate(async project=>{
+      const {makeMix}=await import('/sound.mjs');
+      const wav=await makeMix({...project,music:false,lines:[project.lines[0]]});
+      const samples=new Int16Array((await wav.arrayBuffer()).slice(44));
+      return [[.21,.24],[.27,.31],[2.26,2.3]].map(([start,end])=>{
+        let peak=0;
+        for(let frame=Math.round(start*48000);frame<Math.round(end*48000);frame++){
+          peak=Math.max(peak,Math.abs(samples[frame]));
+        }
+        return peak;
+      });
+    },processed);
+    assert.equal(leadPeak,0);
+    assert.ok(phrasePeak>300);
+    assert.equal(tailPeak,0);
+    await page.locator('#project-file').setInputFiles({name:'grid-reopen.ltkstudio',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(processed))});
+    await page.getByText('Project opened',{exact:true}).waitFor();
+    await native('voice-rack');
+    assert.equal(await rack.getByLabel('Grid steps',{exact:true}).inputValue(),'32');
+    assert.equal(await rack.getByLabel('Scale lock',{exact:true}).inputValue(),'major');
     assert.deepEqual(errors,[]);
-    console.log('Verified Voice FX settings, rack bridge, dry/processed take preservation, Pocket TTS automation, Rhubarb timing, and project reopen.');
+    console.log('Verified Voice FX, vocal grid editing and beat timing, dry take preservation, Pocket TTS automation, Rhubarb alignment, export mix, and project reopen.');
   }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

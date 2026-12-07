@@ -206,3 +206,8 @@ footer {min-height:var(--status-height);padding:3px 12px;background:var(--panel)
 .voice-rack-steps span,.voice-rack-card p {color:var(--muted);font-size:.9em}
 @media(max-width:1040px){.voice-rack-steps {grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:560px){.voice-rack-workspace {min-height:240px}}
+.voice-grid-toolbar {display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:8px}
+.voice-grid-scroll {overflow:auto;border:1px solid var(--border);border-radius:5px}
+#voice-midi-grid {display:block;width:100%;height:405px;touch-action:none;cursor:crosshair}
+#voice-midi-grid:focus-visible {outline:2px solid var(--accent);outline-offset:-2px}
+.voice-grid-announcement {color:var(--muted);font-size:.85em}

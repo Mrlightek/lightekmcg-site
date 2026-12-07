@@ -1,3 +1,5 @@
+import {blankVocalGrid,copyGrid,gridAnchor,gridHz,noteNames,retimeBeatCues,snapPitch,vocalBeatPlan} from './vocal-grid.mjs';
+import {mountVocalGrid} from './vocal-grid-view.mjs';
 import {blankRack,nativeRackAvailable,processRack,rackHasEffects,rackSpeedChanges,rackValues,retimeMouthCues} from './voice-rack.mjs';
 import {bindStoryboard,boardLineId,boardShotId,boardSpans,boundBlock,readyBlock,storyboardLimit,storyboardShots} from './storyboard.mjs';
 import {applyCutoutMotion,captureCutout} from './pose-capture.mjs';
@@ -39,7 +41,8 @@ async function startStudio() {
   const caps=await fetch('/api/status').then(r=>r.json());
   let project=blankProject(), frame=0, tab='Set', actorId, lineId, shotId='master';
   let proceduralRecipe='interior',proceduralSeed=1;
-  let rackBusy=false,rackStep=0,rackAudition;
+  let rackBusy=false,rackStep=0,rackAudition,vocalGridView;
+  let gridTool='pitch',gridBrush=100;
   let playing=false, exporting=false, canceled=false, rig=false, dirty=false;
   let trackIndex=0, trackClip=0;
   let sequence=blankSequence(), positions=[], sequenceFrame=0, clipId, sequenceDirty=false, sequenceLoading=false;
@@ -159,7 +162,7 @@ async function startStudio() {
 
   async function play() {
     if(exporting)return;
-    if(playing) {stop();return;}
+    if(playing||rackAudition) {stop();return;}
     if(!frameCount())throw new Error('Add a scene to the sequence before playing.');
     if(beatPlaying)stop();
     if(displayFrame()>=frameCount()-1)seek(0);
@@ -209,6 +212,7 @@ async function startStudio() {
     const shot=source?cameraView(source.scene,source.time).shot:null;
     renderFrame();
     $('scrub').value=at; $('clock').textContent=format(at/fps);
+    vocalGridView?.seek(at/fps);
     $('shot-label').textContent=shot?(source.name?source.name+' · ':'')+(directing()?'Draft · ':'')+shot.name+' · '+shot.focal+' mm':'Empty sequence';
     if(sequencing()){
       const active=sourceAt(positions,at)?.clip.id;
@@ -284,14 +288,67 @@ async function startStudio() {
       button('Voice effects & pitch stepper','data-action="rack-open"')+'</div>';
   }
 
+  function gridPanel(grid,bpm,start){
+    const choice=(label,key,values,value)=>'<label>'+label+'<select aria-label="'+label+'" data-grid-field="'+key+'">'+
+      values.map(([v,name])=>option(v,name,value)).join('')+'</select></label>';
+    const number=(label,key,value,min,max)=>`<label>${label}<input data-grid-field="${key}" type="number" value="${value}" min="${min}" max="${max}" step="1"></label>`;
+    const anchor=gridAnchor(bpm,start);
+    return `<section class="voice-rack-card" aria-label="Vocal rhythm and MIDI grid">
+      <h3>Vocal Rhythm &amp; MIDI Grid</h3>
+      <label class="rack-switch"><input type="checkbox" data-grid-field="enabled" ${grid.enabled?'checked':''}> Use beat grid</label>
+      ${grid.enabled?`<div class="voice-grid-toolbar">
+        ${choice('Grid steps','size',[[16,'16'],[32,'32']],grid.size)}
+        ${number('Phrase steps','length',grid.length,1,grid.size)}
+        ${choice('Source tonic','root',noteNames.map((name,i)=>[i,name]),grid.root)}
+        ${choice('Scale lock','scale',[['chromatic','Chromatic'],['major','Major'],['minor','Minor'],['pentatonic','Major pentatonic']],grid.scale)}
+        ${choice('Paint tool','tool',[['pitch','Pitch'],['sustain','Sustain'],['rate','Rate'],['erase','Erase']],gridTool)}
+        ${number('Rate brush (%)','brush',gridBrush,50,150)}
+      </div>
+      <p class="voice-grid-time">${bpm} BPM · 1/16 · Starts at ${anchor.start.toFixed(3)} s · ${(grid.length*anchor.unit).toFixed(3)} s phrase</p>
+      <div class="voice-grid-scroll"><canvas id="voice-midi-grid" aria-label="Vocal MIDI grid" aria-describedby="voice-grid-help" tabindex="0" style="min-width:${57+grid.size*26}px">Vocal MIDI grid</canvas></div>
+      <p id="voice-grid-help">Drag to paint. Sustain holds a note and stretches its source audio. Rate accents redistribute time within the phrase. Keyboard arrows select a cell, Enter paints, and Delete erases. Notes shift from the source tonic.</p>
+      <output id="voice-grid-announcement" class="voice-grid-announcement" aria-live="polite"></output>`:''}
+    </section>`;
+  }
+
+  function changeVocalGrid(input){
+    const line=selectedLine();
+    if(!line||!input.validity.valid||exporting||sequenceLoading)return;
+    const key=input.dataset.gridField;
+    if(key==='tool'){gridTool=input.value;return;}
+    if(key==='brush'){if(Number.isInteger(input.valueAsNumber))gridBrush=input.valueAsNumber;return;}
+    const take=activeTake(line),rack=structuredRack(line.voiceRack??blankRack());
+    const dry=line.takes.find(candidate=>candidate.id===take?.rackSource)??take;
+    const grid=rack.grid??blankVocalGrid(dry?.duration,project.bpm);
+    if(key==='enabled')grid.enabled=input.checked;
+    else if(key==='size'){
+      const size=Number(input.value);
+      grid.size=size;grid.length=Math.min(grid.length,size);
+      grid.rates=Array.from({length:size},(_,i)=>grid.rates[i]??100);
+      grid.notes=grid.notes.filter(note=>note.at<size).map(note=>({...note,length:Math.min(note.length,size-note.at)}));
+    }else if(key==='length'){
+      if(!Number.isInteger(input.valueAsNumber)){drawVoiceRack();return;}
+      grid.length=input.valueAsNumber;
+    }else if(key==='root')grid.root=Number(input.value);
+    else if(key==='scale'){
+      grid.scale=input.value;
+      grid.notes=grid.notes.map(note=>({...note,pitch:snapPitch(note.pitch,grid.scale)}));
+    }
+    stop();line.voiceRack={...rack,grid};mark();drawVoiceRack();
+    $('voice-rack-workspace').querySelector('[data-grid-field="'+key+'"]')?.focus();
+  }
+
   function drawVoiceRack(){
     const active=tab==='Voice FX',workspace=$('voice-rack-workspace');
     workspace.hidden=!active;
+    vocalGridView?.unmount();vocalGridView=null;
     document.querySelector('.workspace').classList.toggle('voice-rack-mode',active);
     if(!active)return;
     metalPreview?.hide();
     const line=selectedLine(),take=line&&activeTake(line),available=nativeRackAvailable();
     const rack=line?.voiceRack??blankRack(), step=rack.steps[rackStep];
+    const dry=line?.takes.find(candidate=>candidate.id===take?.rackSource)??take;
+    const grid=rack.grid??blankVocalGrid(dry?.duration,project.bpm);
     const control=(label,key,value,min,max,increment)=>`<label>${label}<input data-rack-field="${key}" type="number"
       value="${value}" min="${min}" max="${max}" step="${increment}"></label>`;
     const toggle=(label,key,checked)=>`<label class="rack-switch"><input data-rack-field="${key}" type="checkbox" ${checked?'checked':''}> ${label}</label>`;
@@ -315,7 +372,8 @@ async function startStudio() {
           ${take?.rackSettings?button('Recall take settings','data-action="rack-recall" '+(rackBusy?'disabled':'')):''}</div></section>
         <section class="voice-rack-card" aria-label="Vocal equalizer"><h3>Vocal EQ</h3>
           <div class="voice-rack-fields">${controls(['warmth','presence','air'])}</div></section>
-        <section class="voice-rack-card" aria-label="Pitch and playback rate"><h3>Pitch &amp; rate</h3>
+        ${gridPanel(grid,project.bpm,line.start)}
+        ${grid.enabled?'':`<section class="voice-rack-card" aria-label="Pitch and playback rate"><h3>Pitch &amp; rate</h3>
           <div class="voice-rack-fields">${controls(['pitch','range','rate'])}</div></section>
         <section class="voice-rack-card" aria-label="MIDI pitch and rate steps"><h3>Pitch stepper</h3>
           ${toggle('Automate pitch and rate','automation',rack.automation)}
@@ -324,7 +382,24 @@ async function startStudio() {
           <div class="voice-rack-fields">${control('Step '+(rackStep+1)+' pitch','step-pitch',step.pitch,-12,12,1)}
             ${control('Step '+(rackStep+1)+' rate (%)','step-rate',Math.round(step.rate*100),50,150,1)}</div>
           <p>Steps divide the source take evenly. Step pitch adds to the base pitch, and step rate multiplies playback rate.</p>
-        </section>`}</div>`;
+        </section>`}`}</div>`;
+    const canvas=workspace.querySelector('#voice-midi-grid');
+    if(canvas&&line){
+      const source=project;
+      vocalGridView=mountVocalGrid(canvas,grid,{
+        bpm:project.bpm,start:line.start,cursor:displayFrame()/fps,tool:()=>gridTool,brush:()=>gridBrush,
+        commit(next){
+          if(project!==source||selectedLine()!==line||exporting||sequenceLoading)return;
+          stop();line.voiceRack={...structuredRack(line.voiceRack??blankRack()),grid:next};
+          workspace.querySelector('[data-grid-field=length]').value=next.length;
+          const timing=workspace.querySelector('.voice-grid-time');
+          const {start,unit}=gridAnchor(project.bpm,line.start);
+          timing.textContent=project.bpm+' BPM · 1/16 · Starts at '+start.toFixed(3)+' s · '+(next.length*unit).toFixed(3)+' s phrase';
+          mark();
+        },
+        seek:jump,announce:value=>{workspace.querySelector('#voice-grid-announcement').textContent=value;}
+      });
+    }
   }
 
   function changeVoiceRack(input){
@@ -345,18 +420,20 @@ async function startStudio() {
     }
   }
 
-  const structuredRack=rack=>({...rack,steps:rack.steps.map(step=>({...step}))});
+  const structuredRack=rack=>({...rack,steps:rack.steps.map(step=>({...step})),...(rack.grid?{grid:copyGrid(rack.grid)}:{})});
   const workspaceStepButton=()=>$('voice-rack-workspace').querySelector('[aria-pressed=true][data-action^="rack-step-"]');
   const automaticRack=(line,reference)=>reference&&line.voiceRack?.enabled&&rackHasEffects(line.voiceRack)
     ?structuredRack(line.voiceRack):null;
 
-  async function makeRackTake(dry,buffer,rack,transcript,label,align=true){
+  async function makeRackTake(dry,buffer,rack,transcript,label,{align=true,bpm,start}={}){
+    const plan=rack.grid?.enabled?vocalBeatPlan(rack.grid,bpm,start,Math.round(buffer.duration*gridHz)):null;
     const wav=await monoVoiceWav(buffer);
-    const audio=await processRack(await toData(wav),rack);
+    const audio=await processRack(await toData(wav),rack,plan);
     const wet=await decode(audio);
     if(wet.duration>120||wet.duration<=0)throw new Error('The processed take must be under two minutes.');
-    let timing={alignment:dry.alignment,cues:retimeMouthCues(dry.cues,dry.duration,wet.duration,rack)};
-    if(align&&dry.alignment==='rhubarb'&&caps.rhubarb&&rackSpeedChanges(rack)){
+    let timing={alignment:dry.alignment,cues:plan?retimeBeatCues(dry.cues,plan,dry.duration,wet.duration)
+      :retimeMouthCues(dry.cues,dry.duration,wet.duration,rack)};
+    if(align&&caps.rhubarb&&(plan||(dry.alignment==='rhubarb'&&rackSpeedChanges(rack)))){
       const blob=await fetch(audio).then(response=>response.blob());
       timing=await alignTake(blob,transcript,wet.duration);
       if(!timing.cues.length)throw new Error('Rhubarb could not align the processed take.');
@@ -384,14 +461,14 @@ async function startStudio() {
     if(!rackHasEffects(rack))throw new Error('Adjust the rack or enable non-neutral automation first.');
     const current=project,dry=take.rackSource?line.takes.find(candidate=>candidate.id===take.rackSource):take;
     if(!dry)throw new Error('Open the source take to revise these rendered effects.');
-    const revision=projectRevision;
+    const revision=projectRevision,bpm=project.bpm,start=line.start;
     const transcript=dry.pin?.graph?.segments.filter(segment=>segment.kind==='speech').map(segment=>segment.text).join(' ')??line.text;
     stop();const attempt=playbackAttempt;
     rackBusy=true;drawVoiceRack();status(preview?'Rendering voice preview…':'Rendering voice effects…');
     try{
       // Unlock playback in the Preview click before waiting for the native worker.
       const audition=preview?await prepareVoiceAudition():null;
-      const wet=await makeRackTake(dry,await decode(dry.audio),rack,transcript,'Voice FX take '+(line.takes.length+1),!preview);
+      const wet=await makeRackTake(dry,await decode(dry.audio),rack,transcript,'Voice FX take '+(line.takes.length+1),{align:!preview,bpm,start});
       if(project!==current)return;
       if(revision!==projectRevision||selectedLine()!==line){
         status('Rack or take changed during rendering. Render again.');return;
@@ -406,7 +483,20 @@ async function startStudio() {
       }else if(tab==='Voice FX'&&attempt===playbackAttempt){
         const buffer=await decode(wet.audio);
         if(attempt!==playbackAttempt)return;
-        rackAudition=audition(buffer,line.level??1);
+        const offset=rack.grid?.enabled&&time()>=start&&time()<start+buffer.duration?time()-start:0;
+        const playback=audition(buffer,line.level??1,{offset,clipStart:start,scoreProject:rack.grid?.enabled?project:null});
+        rackAudition=playback;
+        $('play').setAttribute('aria-label','Pause');
+        if(rack.grid?.enabled){
+          const tick=()=>{
+            if(rackAudition!==playback)return;
+            const position=playback.position();
+            if(position>=buffer.duration||start+position>=project.duration){stop();return;}
+            seek((start+position)*fps);
+            requestAnimationFrame(tick);
+          };
+          requestAnimationFrame(tick);
+        }else setTimeout(()=>{if(rackAudition===playback)stop();},buffer.duration*1000+60);
         status('Auditioning voice effects');
       }
     }finally{rackBusy=false;drawVoiceRack();}
@@ -532,12 +622,12 @@ async function startStudio() {
     const span=boardSpans(source.storyboard).find(item=>item.block===block);
     const line=boundBlock(source,span,fps),rack=automaticRack(line,reference);
     checkDialogueSlots(line,rack);
-    const position=span.from,frames=block.frames,actor=block.actor,text=block.text.trim(),camera=block.shot;
+    const position=span.from,frames=block.frames,actor=block.actor,text=block.text.trim(),camera=block.shot,bpm=source.bpm;
     const job={state:'queued',message:'Queued for Pocket TTS'};
     jobs.set(block.id,job);boardStatus();
 
     function currentLine(){
-      if(project!==source||exporting||sequenceLoading||!source.storyboard)return null;
+      if(project!==source||exporting||sequenceLoading||!source.storyboard||(rack?.grid?.enabled&&source.bpm!==bpm))return null;
       const current=boardSpans(source.storyboard).find(item=>item.block.id===block.id);
       const b=current?.block;
       return current?.from===position&&b.frames===frames&&b.actor===actor&&b.text.trim()===text&&b.shot===camera
@@ -554,7 +644,7 @@ async function startStudio() {
         job.message=rack?'Rendering voice effects and aligning mouth shapes…':'Aligning mouth shapes with Rhubarb…';
         if(project===source)boardStatus();
         const takes=await prepareDialogueTakes(blob,'Storyboard take '+(line.takes.length+1),text,
-          {rack,source:'storyboard',strict:true,blockLimit:frames/fps});
+          {rack,source:'storyboard',strict:true,blockLimit:frames/fps,bpm,start:position/fps});
         const target=currentLine();
         if(!target)throw new Error('Timeline changed. Apply the block and queue the line again.');
         checkDialogueSlots(target,rack);
@@ -2272,7 +2362,7 @@ async function startStudio() {
     }
   }
 
-  async function prepareDialogueTakes(blob,label,transcript,{rack,source,strict=false,blockLimit}={}){
+  async function prepareDialogueTakes(blob,label,transcript,{rack,source,strict=false,blockLimit,bpm,start}={}){
     const {audio,buffer}=await readDialogueAudio(blob);
     if(!rack)checkBlockDuration(buffer.duration,blockLimit);
     let timing={cues:amplitudeCues(buffer),alignment:'energy'};
@@ -2285,7 +2375,7 @@ async function startStudio() {
     const dry={id:id(),label:rack?label+' (source)':label,audio,duration:buffer.duration,...timing,
       ...(source?{source}:{})};
     if(!rack)return [dry];
-    const wet=await makeRackTake(dry,buffer,rack,transcript,label+' (Voice FX)');
+    const wet=await makeRackTake(dry,buffer,rack,transcript,label+' (Voice FX)',{bpm,start});
     checkBlockDuration(wet.duration,blockLimit);
     return [dry,wet];
   }
@@ -2298,10 +2388,10 @@ async function startStudio() {
 
   async function newTake(line,blob,label,directed=null,rack=null){
     checkDialogueSlots(line,rack);
-    const projectAtStart=project, text=line.text,actor=line.actor;
+    const projectAtStart=project, text=line.text,actor=line.actor,bpm=project.bpm,start=line.start;
     const current=()=>project===projectAtStart&&!exporting&&!sequenceLoading&&project.lines.includes(line)
-      &&line.text===text&&line.actor===actor;
-    const takes=await prepareDialogueTakes(blob,label,directed?.transcript??text,{rack});
+      &&line.text===text&&line.actor===actor&&(!rack?.grid?.enabled||(project.bpm===bpm&&line.start===start));
+    const takes=await prepareDialogueTakes(blob,label,directed?.transcript??text,{rack,bpm,start});
     if(!current())return false;
     const active=takes[takes.length-1];
     if(directed){active.pin=await pinTake(active,directed.graph,id());await rememberTake(active);}
@@ -3027,7 +3117,8 @@ async function startStudio() {
     }
   });
   $('voice-rack-workspace').addEventListener('change',e=>{
-    if(e.target.dataset.rackField)changeVoiceRack(e.target);
+    if(e.target.dataset.gridField)changeVocalGrid(e.target);
+    else if(e.target.dataset.rackField)changeVoiceRack(e.target);
     else if(e.target.dataset.field)fieldChanged(e.target).catch(report);
   });
   $('panel').addEventListener('change',e=>{

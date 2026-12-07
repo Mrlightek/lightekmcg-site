@@ -7,6 +7,17 @@ struct VoiceRack: Decodable {
         let rate: Double
     }
 
+    struct BeatPlan: Decodable {
+        struct Span: Decodable {
+            let frames: Int
+            let inputFrames: Int
+            let pitch: Double
+        }
+        let leadFrames: Int
+        let spans: [Span]
+    }
+
+    let beatPlan: BeatPlan?
     let warmth: Double
     let presence: Double
     let air: Double
@@ -57,22 +68,43 @@ struct VoiceRack: Decodable {
         source.frameLength = source.frameCapacity
         for i in inputLength..<Int(source.frameLength) { inputData[i] = 0 }
         let pattern = automation ? steps : [Step(pitch: 0, rate: 1)]
-        var start = 0
         var boundaries = [Int]()
         var speeds = [Double]()
         var pitches = [Double]()
         var outputCount = 0.0
-        for (index, step) in pattern.enumerated() {
-            let end = (index + 1) * inputLength / pattern.count
-            let speed = min(2, max(0.5, rate * step.rate))
-            speeds.append(speed)
-            pitches.append(min(24, max(-24, pitch + step.pitch * range / 100)) * 100)
-            outputCount += Double(end - start) / speed
-            boundaries.append(Int(outputCount.rounded()))
-            start = end
+        let lead = beatPlan?.leadFrames ?? 0
+        func cents(_ shift: Double) -> Double {
+            min(24, max(-24, pitch + shift * range / 100)) * 100
         }
-        guard let frames = boundaries.last, frames > 0, Double(frames) <= 120 * hz else {
-            throw RackError("The processed take must stay under two minutes. Increase playback rate.")
+        if let plan = beatPlan {
+            guard (0...9000).contains(lead), (1...32).contains(plan.spans.count),
+                  plan.spans.allSatisfy({ span in
+                      (1800...9000).contains(span.frames) && (1...18000).contains(span.inputFrames)
+                      && (-12...12).contains(span.pitch)
+                      && span.inputFrames >= span.frames / 2 && span.inputFrames <= 2 * span.frames + 1
+                  }), plan.spans.reduce(0, { $0 + $1.inputFrames }) == inputLength else {
+                throw RackError("The vocal beat grid does not match the source audio.")
+            }
+            for span in plan.spans {
+                speeds.append(Double(span.inputFrames) / Double(span.frames))
+                pitches.append(span.pitch * 100)
+                outputCount += Double(span.frames)
+                boundaries.append(Int(outputCount))
+            }
+        } else {
+            var start = 0
+            for (index, step) in pattern.enumerated() {
+                let end = (index + 1) * inputLength / pattern.count
+                let speed = min(2, max(0.5, rate * step.rate))
+                speeds.append(speed)
+                pitches.append(cents(step.pitch))
+                outputCount += Double(end - start) / speed
+                boundaries.append(Int(outputCount.rounded()))
+                start = end
+            }
+        }
+        guard let frames = boundaries.last, frames > 0, Double(frames + lead) <= 120 * hz else {
+            throw RackError("The processed take must stay under two minutes.")
         }
 
         let engine = AVAudioEngine()
@@ -109,18 +141,19 @@ struct VoiceRack: Decodable {
         let delay = timePitch.bypass ? 0 : Int((timePitch.auAudioUnit.latency * hz).rounded())
         guard (0...Int(hz / 2)).contains(delay),
               let block = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: engine.manualRenderingMaximumFrameCount),
-              let result = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(frames)),
+              let result = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(frames + lead)),
               let outputData = result.floatChannelData?[0] else {
             throw RackError("Studio could not allocate the offline audio buffers.")
         }
         player.scheduleBuffer(source, at: nil)
         player.play()
-        result.frameLength = AVAudioFrameCount(frames)
+        result.frameLength = AVAudioFrameCount(frames + lead)
+        for frame in 0..<lead { outputData[frame] = 0 }
         var rendered = 0
         var step = 0
         var stalls = 0
         var peak: Float = 0
-        let automated = pattern.count > 1
+        let automated = speeds.count > 1
         let stride = automated ? 128 : 1024
         let ramp = Int(hz * 0.007)
         var appliedRate = Float(speeds[0])
@@ -162,14 +195,14 @@ struct VoiceRack: Decodable {
             for i in 0..<Int(block.frameLength) where rendered + i >= delay && rendered + i - delay < frames {
                 let sample = samples[i]
                 guard sample.isFinite else { throw RackError("The voice processor produced an invalid sample.") }
-                outputData[rendered + i - delay] = sample
+                outputData[lead + rendered + i - delay] = sample
                 peak = max(peak, abs(sample))
             }
             rendered += Int(block.frameLength)
         }
         if peak > 0.98 {
             let gain: Float = 0.98 / peak
-            for i in 0..<frames { outputData[i] *= gain }
+            for i in lead..<(frames + lead) { outputData[i] *= gain }
         }
         let outputFile = try AVAudioFile(forWriting: output, settings: [
             AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: hz, AVNumberOfChannelsKey: 1,

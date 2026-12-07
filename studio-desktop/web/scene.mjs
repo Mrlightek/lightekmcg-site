@@ -1,3 +1,4 @@
+import {renderStage3D} from './stage3d-render.mjs';
 import {orderedLayers} from './artwork.mjs';
 import {focusAmount} from './cinematography.mjs';
 import {effectLayer,portraitLight,practicalLight,softLayer} from './shot-effects.mjs';
@@ -295,7 +296,7 @@ export function cameraView(project,time) {
     case 'left': x-=1280*amount*progress/scale; break;
     case 'right': x+=1280*amount*progress/scale; break;
   }
-  return {shot,scale,x,y};
+  return {shot,scale,x,y,progress,time};
 }
 
 function backdrop(c, project, pan) {
@@ -378,12 +379,19 @@ function weatherLayer(c,weather,time,foreground) {
 
 function drawBackground(c,project,time,view) {
   const {shot}=view;
-  const softness=focusAmount(shot.focus,time-shot.start,'');
+  const world=project.use3D!==false?project.stage3d:null;
+  const softness=world?0:focusAmount(shot.focus,time-shot.start,'');
   const target=softness>0?effectLayer('set',1312,752):c;
   target.save();
   if(target!==c)target.translate(16,16);
-  cameraTransform(target,view);
-  backdrop(target,project,(640-view.x)/3);
+  if(world){
+    const density=c.getTransform().a;
+    const stage=renderStage3D(world,view,Math.round(1280*density),Math.round(720*density));
+    target.drawImage(stage,0,0,1280,720);
+  }else{
+    cameraTransform(target,view);
+    backdrop(target,project,(640-view.x)/3);
+  }
   if(shot.lighting?.practical)practicalLight(target,shot.lighting.practical);
   target.restore();
   if(target!==c)c.drawImage(softLayer(target.canvas,softness*10),-16,-16);
@@ -391,7 +399,7 @@ function drawBackground(c,project,time,view) {
 }
 
 function drawCast(c,project,time,view,selected) {
-  cast(c,project,time,selected,view);
+  if(!project.stage3d||project.use3D===false)cast(c,project,time,selected,view);
 }
 
 function finishFrame(c,project,time) {

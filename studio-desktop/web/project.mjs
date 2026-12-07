@@ -1,3 +1,4 @@
+import {validateCamera3D,validateStage3D} from './stage3d-project.mjs';
 import {validArtwork,validLipMarks} from './artwork.mjs';
 import {validFocus,validLighting} from './cinematography.mjs';
 import {validateSet} from './measured-set.mjs';
@@ -191,6 +192,8 @@ export function readProject(p) {
     throw new Error('Choose a version 1 .ltkstudio project.');
   }
   if(p.measuredSet!==undefined)validateSet(p.measuredSet);
+  if(p.stage3d!==undefined)validateStage3D(p.stage3d,p.duration);
+  if(p.use3D!==undefined&&(typeof p.use3D!=='boolean'||(p.use3D&&!p.stage3d)))throw new Error('The stage mode is invalid.');
   const actors = p.actors;
   if (!text(p.title) || !text(p.show) || !text(p.scene) || !number(p.duration, 1, 60)
       || !number(p.bpm, 40, 200) || typeof p.music !== 'boolean' || !number(p.musicGain, 0, 1)
@@ -251,6 +254,7 @@ export function readProject(p) {
       || !p.shots.some(s => s.start === 0)
       || p.shots.some(s => !text(s.id) || !text(s.name) || !number(s.focal,14,135)
         || !stamp(s.start,p.duration) || (s.target !== 'both' && !ids.has(s.target))
+        || (s.camera3d !== undefined && !validateCamera3D(s.camera3d))
         || (s.focus !== undefined && !validFocus(s.focus,ids))
         || (s.lighting !== undefined && !validLighting(s.lighting,ids))
         || (s.gate !== undefined && !Object.prototype.hasOwnProperty.call(cameraGates,s.gate))

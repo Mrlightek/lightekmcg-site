@@ -1,0 +1,96 @@
+export const shapes3D={box:'Box',sphere:'Sphere',cylinder:'Cylinder',sign:'Sign',mesh:'OBJ mesh'};
+export const blankStage3D=()=>({objects:[],floor:'#444b55',sky:'#252936',light:75});
+export const defaultCamera3D={azimuth:25,elevation:15,distance:7,targetX:0,targetY:1,targetZ:0};
+export const objectLimit3D=24;
+const triangleLimit=12_000;
+const finite=(n,min,max)=>Number.isFinite(n)&&n>=min&&n<=max;
+const color=value=>typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value);
+const text=value=>typeof value==='string'&&value.trim().length>0&&value.length<=100;
+const own=(object,key)=>Object.prototype.hasOwnProperty.call(object,key);
+
+export function validateCamera3D(camera) {
+  return camera&&finite(camera.azimuth,-180,180)&&finite(camera.elevation,-15,85)
+    &&finite(camera.distance,1,30)&&finite(camera.targetX,-12,12)
+    &&finite(camera.targetY,0,12)&&finite(camera.targetZ,-12,12)
+    &&(camera.zoomTo===undefined||finite(camera.zoomTo,14,135));
+}
+
+export function validateStage3D(stage,duration=60) {
+  if(!stage||!Array.isArray(stage.objects)||stage.objects.length>objectLimit3D||
+     !color(stage.floor)||!color(stage.sky)||!finite(stage.light,0,100)){
+    throw new Error('The 3D stage has invalid settings.');
+  }
+  const ids=new Set();
+  let triangles=0;
+  for(const object of stage.objects){
+    if(!object||!text(object.id)||ids.has(object.id)||!text(object.name)||!own(shapes3D,object.kind)
+      ||!finite(object.x,-12,12)||!finite(object.y,-6,12)||!finite(object.z,-12,12)
+      ||!finite(object.rotation,-180,180)||!finite(object.width,.05,12)||!finite(object.height,.05,12)
+      ||!finite(object.depth,.05,12)||!color(object.color)||!finite(object.roughness,0,1)
+      ||!finite(object.metallic,0,1))throw new Error('A 3D object has invalid placement or material settings.');
+    ids.add(object.id);
+    if(object.drop!==undefined&&(!object.drop||!finite(object.drop.start,0,duration)||
+      !finite(object.drop.gravity,.1,30)||object.y<0))throw new Error('A drop needs a valid cue, gravity and starting elevation.');
+    if(object.kind==='sign'&&!text(object.lettering))throw new Error('A sign needs lettering up to 100 characters.');
+    if(object.kind==='mesh'){
+      const mesh=object.geometry;
+      if(!Array.isArray(mesh)||mesh.length<9||mesh.length%9!==0||
+        mesh.length>triangleLimit*9||mesh.some(value=>!finite(value,-1,1))){
+        throw new Error('An imported object has invalid mesh geometry.');
+      }
+      triangles+=mesh.length/9;
+    }
+  }
+  if(triangles>triangleLimit)throw new Error('A 3D scene supports up to 12,000 imported triangles.');
+  return stage;
+}
+
+export function newObject3D(kind,id,name=shapes3D[kind]) {
+  return {id,name,kind,x:0,y:0,z:0,rotation:0,width:1,height:1,depth:1,
+    ...(kind==='sign'?{lettering:'LIGHTEK',width:2,height:.7,depth:.10,y:1.5}:{}),
+    color:kind==='sphere'?'#bc7960':kind==='cylinder'?'#c1ad78':'#5c92a5',roughness:.48,metallic:0};
+}
+
+export function objectElevation(object,time) {
+  if(!object.drop)return object.y;
+  const seconds=Math.max(0,time-object.drop.start);
+  return Math.max(0,object.y-.5*object.drop.gravity*seconds*seconds);
+}
+
+export function parseOBJ(source) {
+  const vertices=[], triangles=[];
+  for(const raw of source.split(/\r?\n/)){
+    const [kind,...values]=raw.split('#',1)[0].trim().split(/\s+/);
+    if(kind==='v'){
+      const point=values.slice(0,3).map(Number);
+      if(point.length!==3||!point.every(n=>finite(n,-1_000_000,1_000_000)))throw new Error('The OBJ has an invalid vertex.');
+      if(vertices.length>=40_000)throw new Error('The OBJ contains too many vertices for this stage.');
+      vertices.push(point);
+    }
+    if(kind==='f'){
+      if(values.length<3||values.length>64)throw new Error('The OBJ contains an unsupported face.');
+      const face=values.map(value=>{
+        const key=value.split('/')[0], n=Number(key);
+        const index=n<0?vertices.length+n:n-1;
+        if(!/^-?\d+$/.test(key)||!Number.isSafeInteger(n)||!vertices[index])throw new Error('The OBJ contains an invalid face index.');
+        return vertices[index];
+      });
+      for(let i=1;i<face.length-1;i++){
+        if(triangles.length>=triangleLimit)throw new Error('Import an OBJ under 12,000 triangles.');
+        triangles.push([face[0],face[i],face[i+1]]);
+      }
+    }
+  }
+  if(!triangles.length)throw new Error('The OBJ has no faces.');
+  const minimum=[Infinity,Infinity,Infinity], maximum=[-Infinity,-Infinity,-Infinity];
+  for(const triangle of triangles){
+    for(const vertex of triangle)vertex.forEach((n,i)=>{
+      minimum[i]=Math.min(n,minimum[i]);maximum[i]=Math.max(n,maximum[i]);
+    });
+  }
+  const extent=maximum.map((n,i)=>n-minimum[i]), size=Math.max(...extent);
+  if(size<1e-8)throw new Error('The OBJ has no measurable dimensions.');
+  const center=extent.map((n,i)=>minimum[i]+n*.5);
+  return triangles.flatMap(triangle=>triangle.flatMap(vertex=>vertex.map((n,i)=>
+    Math.round((n-center[i])/size*1e6)/1e6)));
+}

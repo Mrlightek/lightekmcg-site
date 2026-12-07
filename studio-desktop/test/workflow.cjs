@@ -7,7 +7,7 @@ const {chromium} = require('playwright');
 (async()=>{
   const output = process.env.LTK_TEST_OUTPUT || '/tmp';
   const browser = await chromium.launch({headless:true,executablePath:process.env.LTK_CHROMIUM,
-    args:['--no-sandbox','--autoplay-policy=no-user-gesture-required']});
+    args:['--no-sandbox','--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required']});
   const page = await browser.newPage({viewport:{width:1440,height:880},acceptDownloads:true});
   const errors=[];
   page.on('pageerror',error=>errors.push(error.message));
@@ -718,8 +718,61 @@ const {chromium} = require('playwright');
     await native('artwork');
     await page.getByLabel('Artwork layer').selectOption('torso');
     assert.equal(await page.getByLabel('Layer X (%)',{exact:true}).inputValue(),'18');
+    const acceptNewProject = dialog=>dialog.accept();
+    page.on('dialog',acceptNewProject);
+    try {
+      await native('new');
+    } finally {
+      page.off('dialog',acceptNewProject);
+    }
+    assert.equal(await page.locator('#status').textContent(),'New project · empty stage');
+    await edit('Scene length (seconds)','2');
+    await native('stage3d');
+    await page.getByRole('button',{name:'Activate 3D stage',exact:true}).click();
+    const floor=await preview();
+    assert.equal(await page.locator('#viewport').evaluate(c=>c.getContext('2d').getImageData(450,600,1,1).data[3]),255);
+    await page.getByRole('button',{name:'Add box',exact:true}).click();
+    assert.notEqual(await preview(),floor);
+    await page.getByRole('button',{name:'Add 3D sign',exact:true}).click();
+    await edit('Sign lettering','SIGNED');
+    const signFrame=await preview();
+    await edit('Sign lettering','NERD GANG');
+    assert.notEqual(await preview(),signFrame);
+    await page.locator('#obj-file').setInputFiles({name:'Pyramid.obj',mimeType:'text/plain',buffer:Buffer.from(
+      'v -1 0 -1\nv 1 0 -1\nv 1 0 1\nv -1 0 1\nv 0 2 0\nf 1 2 3 4\nf 1 5 2\nf 2 5 3\nf 3 5 4\nf 4 5 1\n')});
+    await page.waitForFunction(()=>document.querySelector('#status').textContent.startsWith('Pyramid imported'));
+    await edit('Object elevation (m)','1.2');
+    await edit('Roughness','0.2');
+    await seekFrame(12);
+    await page.getByRole('button',{name:'Drop at playhead',exact:true}).click();
+    const airborne=await preview();
+    await seekFrame(35);
+    assert.notEqual(await preview(),airborne);
+    await native('camera');
+    await edit('Camera azimuth (°)','-20');
+    await page.getByLabel('Camera move',{exact:true}).selectOption('push');
+    await page.getByLabel('Animate focal length').check();
+    await edit('End focal length (mm)','58');
+    await seekFrame(0);
+    const first3D=await preview();
+    await seekFrame(40);
+    assert.notEqual(await preview(),first3D);
+    const [scene3DFile]=await Promise.all([page.waitForEvent('download'),native('save')]);
+    const stagePath=path.join(output,'Stage-3D.ltkstudio');
+    await scene3DFile.saveAs(stagePath);
+    const stage3d=JSON.parse(await fs.readFile(stagePath,'utf8'));
+    assert.equal(stage3d.stage3d.objects.length,3);
+    assert.equal(stage3d.stage3d.objects[1].lettering,'NERD GANG');
+    assert.equal(stage3d.stage3d.objects[2].geometry.length,54);
+    assert.deepEqual(stage3d.stage3d.objects[2].drop,{start:.5,gravity:9.81});
+    assert.equal(stage3d.shots[0].camera3d.zoomTo,58);
+    await page.locator('#project-file').setInputFiles(stagePath);
+    await page.waitForFunction(()=>document.querySelector('#status').textContent==='Project opened');
+    assert.equal(await preview(),first3D);
+    const [stageMovie]=await Promise.all([page.waitForEvent('download',{timeout:120000}),native('export')]);
+    await stageMovie.saveAs(path.join(output,'Stage-3D.mp4'));
     assert.deepEqual(errors,[]);
-    console.log('Verified scene editing, two-scene export, performance direction, character reuse, layered artwork, four-point portrait marking, and manual portrait cutout.');
+    console.log('Verified scene editing, two-scene export, performance direction, character reuse, layered artwork, portrait preparation, and 3D staging through MP4 export.');
   } finally {
     await browser.close();
   }

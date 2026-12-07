@@ -80,6 +80,14 @@ Numeric inspector fields pair sliders with exact-value entry. Drag the slider fo
 
 A sequence stores scene snapshots. **Open scene copy** opens a snapshot in the scene editor so it can be saved independently. The sequence supports 24 clips, a four-minute edit, and a 96 MB project file.
 
+### 3D stage
+
+Open **Stage → Open 3D Stage**, then activate it. Add boxes, spheres, cylinders, or a sign with editable lettering. **Import OBJ Mesh** imports geometry from a single OBJ file and fits its longest dimension to one meter. The importer supports vertices and polygon faces, including negative indices, with triangle fan conversion for convex faces. Materials and geometry remain editable in the Studio project. A scene supports 24 objects and 12,000 imported triangles.
+
+- **3D** controls object size, position, elevation, yaw, base color, roughness, and metalness. Set the floor, backdrop, and key-light level. Raise an object and choose **Drop at playhead** to cue gravity toward the floor.
+- **Camera** controls the 3D camera position and aim per shot. Choose a dolly or orbit move and optionally animate the focal length. Studio reuses the existing lens and gate settings.
+- **Switch to 2.5D stage** returns to the existing stage while preserving the 3D setup. Saved sequences can mix 2.5D and 3D scenes. The 3D view uses WebGL and feeds the existing Metal preview compositor on Mac. Local MP4 export renders the same 3D view and composites dialogue, weather, and titles through the shared Studio pipeline.
+
 ### Measured sets
 
 1. Open **Stage → New Measured Set** or choose **New measured set** in the **Set** inspector. Studio starts with a bare room and an optional doorway on the back wall.

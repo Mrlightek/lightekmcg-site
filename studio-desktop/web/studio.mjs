@@ -1,3 +1,4 @@
+import {blankStage3D,defaultCamera3D,newObject3D,objectLimit3D,parseOBJ,shapes3D,validateStage3D} from './stage3d-project.mjs';
 import {artworkRoles,defaultDepth} from './artwork.mjs';
 import {generateSet,setRecipes} from './procedural-set.mjs';
 import {createPortraitPrep,hasCutout,loadPortrait} from './portrait-prep.mjs';
@@ -41,7 +42,7 @@ async function startStudio() {
   };
   const canvas=$('viewport');
   const portraitPrep=createPortraitPrep($('portrait-prep'));
-  let preparingPortrait=false;
+  let preparingPortrait=false, object3DId;
   let artworkRole='head', artworkBase='nevaeh', artworkImport=false;
   const expressionOptions=Object.entries(expressions).map(([id,profile])=>[id,profile.label]);
   const escapeHTML=v=>String(v).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
@@ -56,6 +57,8 @@ async function startStudio() {
   const time=()=>frame/fps;
   const selectedActor=()=>project.actors.find(a=>a.id===actorId)??project.actors[0];
   const selectedShot=()=>project.shots.find(s=>s.id===shotId)??project.shots[0];
+  const using3D=()=>project.stage3d&&project.use3D!==false;
+  const selectedObject3D=()=>project.stage3d?.objects.find(object=>object.id===object3DId)??project.stage3d?.objects[0];
   const selectedProp=()=>project.measuredSet?.props.find(prop=>prop.id===propId)??project.measuredSet?.props[0];
   const selectedTitle=()=>project.titles?.find(title=>title.id===titleId)??project.titles?.[0];
   const selectedPose=actor=>actor.poses?.find(pose=>pose.time===poseTimes.get(actor))??actor.poses?.[0];
@@ -160,7 +163,9 @@ async function startStudio() {
       canvas.getContext('2d').clearRect(0,0,canvas.width,canvas.height);
       return;
     }
-    if(!metalPreview?.render(source.scene,source.time,selected,guides))stage(canvas,source.scene,source.time,selected);
+    try{
+      if(!metalPreview?.render(source.scene,source.time,selected,guides))stage(canvas,source.scene,source.time,selected);
+    }catch(error){stop();report(error);}
   }
 
   function seek(value) {
@@ -728,6 +733,110 @@ async function startStudio() {
     }
   }
 
+  function stage3DPanel(heading) {
+    const stage=project.stage3d, object=selectedObject3D();
+    const actions='<div class="actions">'+button(using3D()?'Switch to 2.5D stage':'Activate 3D stage','data-action="3d-toggle"')+
+      (stage?button('Add box','data-action="3d-box"')+button('Add sphere','data-action="3d-sphere"')+
+        button('Add cylinder','data-action="3d-cylinder"')+button('Add 3D sign','data-action="3d-sign"'):'')+
+      button('Import OBJ mesh','data-action="3d-import"')+'</div>';
+    const picker=(label,key,value)=>`<label>${label}<input type="color" data-field="${key}" value="${value}"></label>`;
+    return heading('3D stage',actions+(stage?'<div class="group">'+picker('Floor color','3d-stage-floor',stage.floor)+
+      picker('Backdrop color','3d-stage-sky',stage.sky)+field('Key light (%)','3d-stage-light',stage.light,0,100,1)+'</div>':''))+
+      (object?heading('Selected object',
+        select('3D object','3d-select',stage.objects.map(item=>[item.id,item.name]),object.id)+
+        textField('Object name','3d-object-name',object.name,100)+
+        (object.kind==='sign'?textField('Sign lettering','3d-object-lettering',object.lettering,100):'')+
+        '<div class="group">'+field('Object X (m)','3d-object-x',object.x,-12,12,.05)+
+        field('Object elevation (m)','3d-object-y',object.y,object.drop?0:-6,12,.05)+
+        field('Object Z (m)','3d-object-z',object.z,-12,12,.05)+
+        field('Object yaw (°)','3d-object-rotation',object.rotation,-180,180,1)+
+        field('Object width (m)','3d-object-width',object.width,.05,12,.05)+
+        field('Object height (m)','3d-object-height',object.height,.05,12,.05)+
+        field('Object depth (m)','3d-object-depth',object.depth,.05,12,.05)+'</div>'+
+        heading('Material','<div class="group">'+picker('Base color','3d-object-color',object.color)+
+          field('Roughness','3d-object-roughness',object.roughness,0,1,.01)+
+          field('Metalness','3d-object-metallic',object.metallic,0,1,.01)+'</div>')+
+        heading('Motion', (object.drop?'<div class="group">'+
+          field('Drop start (s)','3d-drop-start',object.drop.start,0,project.duration-1/fps,1/fps)+
+          field('Drop gravity (m/s²)','3d-drop-gravity',object.drop.gravity,.1,30,.1)+'</div>':'')+
+          '<div class="actions">'+button('Drop at playhead','data-action="3d-drop"')+
+          (object.drop?button('Remove drop','data-action="3d-undrop"'):'')+'</div>')+
+        '<div class="actions">'+button('Aim camera at object','data-action="3d-aim"')+
+        button('Remove object','data-action="3d-remove"')+'</div>'):'');
+  }
+
+  function camera3DPanel(shot) {
+    const camera=shot.camera3d??defaultCamera3D;
+    return '<div class="group">'+field('Camera azimuth (°)','3d-camera-azimuth',camera.azimuth,-180,180,1)+
+      field('Camera elevation (°)','3d-camera-elevation',camera.elevation,-15,85,1)+
+      field('Camera distance (m)','3d-camera-distance',camera.distance,1,30,.1)+
+      field('Aim X (m)','3d-camera-targetX',camera.targetX,-12,12,.1)+
+      field('Aim height (m)','3d-camera-targetY',camera.targetY,0,12,.1)+
+      field('Aim Z (m)','3d-camera-targetZ',camera.targetZ,-12,12,.1)+'</div>'+
+      `<label class="inline"><input type="checkbox" data-field="3d-camera-zoom" ${camera.zoomTo!==undefined?'checked':''}> Animate focal length</label>`+
+      (camera.zoomTo!==undefined?field('End focal length (mm)','3d-camera-zoomTo',camera.zoomTo,14,135,.1):'');
+  }
+
+  function stage3DField(key,input,n) {
+    if(key==='3d-select'){object3DId=input.value;drawPanel();return;}
+    const [,kind,property]=key.split('-');
+    const stage=project.stage3d, object=selectedObject3D();
+    if(kind==='camera'){
+      const shot=selectedShot(), camera=shot.camera3d??={...defaultCamera3D};
+      if(property==='zoom'){
+        if(input.checked)camera.zoomTo=shot.focal;
+        else delete camera.zoomTo;
+      }else camera[property]=n;
+    }else if(kind==='drop')object.drop[property]=n;
+    else{
+      const string=['name','lettering','color','floor','sky'].includes(property);
+      if(string&&!input.value.trim()){drawPanel();throw new Error('Enter a value.');}
+      const target=kind==='stage'?stage:object;
+      target[property]=string?input.value.trim():n;
+    }
+    stop();mark();redraw();
+  }
+
+  function addObject3D(object) {
+    const current=project.stage3d??blankStage3D();
+    if(current.objects.length>=objectLimit3D)throw new Error('This scene already has 24 3D objects.');
+    object.x=([0,-1.5,1.5,-3,3])[current.objects.length%5];
+    object.z=-Math.floor(current.objects.length/5)*1.5;
+    project.stage3d=validateStage3D({...current,objects:[...current.objects,object]},project.duration);
+    project.use3D=true;
+    object3DId=object.id;
+    stop();mark();redraw();
+  }
+
+  function stage3DAction(key) {
+    if(key==='3d-toggle'){
+      project.use3D=!using3D();
+      if(project.use3D)project.stage3d??=blankStage3D();
+    }else if(key==='3d-import'){$('obj-file').click();return;}
+    else if(key==='3d-remove'){
+      const object=selectedObject3D();
+      if(!object)return;
+      project.stage3d.objects=project.stage3d.objects.filter(item=>item!==object);
+      object3DId=null;
+    }else if(key==='3d-drop'||key==='3d-undrop'){
+      const object=selectedObject3D();
+      if(!object)return;
+      if(key==='3d-undrop')delete object.drop;
+      else{
+        if(object.y<=0)throw new Error('Raise the object above the stage before adding a drop.');
+        object.drop={start:time(),gravity:9.81};
+      }
+    }else if(key==='3d-aim'){
+      const object=selectedObject3D();
+      if(!object)return;
+      const shot=selectedShot(), camera=shot.camera3d??={...defaultCamera3D};
+      Object.assign(camera,{targetX:object.x,targetY:clamp(object.y+object.height/2,0,12),targetZ:object.z});
+    }else{
+      addObject3D(newObject3D(key.slice(3),id()));return;
+    }
+    stop();mark();redraw();
+  }
+
   function sceneSetup(heading) {
     return heading('Scene',textField('Project title','scene-project-title',project.title,100)+
       textField('Scene name','scene-label',project.scene,100)+field('Scene length (seconds)','scene-length',project.duration,1,60,1/fps))+
@@ -748,6 +857,8 @@ async function startStudio() {
       section.innerHTML=sequencePanel(heading);
     } else if(tab==='Nevaeh') {
       section.innerHTML=directorPanel(heading);
+    } else if(tab==='3D') {
+      section.innerHTML=stage3DPanel(heading);
     } else if(tab==='Camera') {
       const s=selectedShot();
       const profile=s.focal+':'+(s.squeeze ?? 1);
@@ -757,13 +868,16 @@ async function startStudio() {
         field('Focal length (mm)','focal',s.focal,14,135,.1)+
         select('Sensor gate','camera-gate',Object.entries(cameraGates).map(([key,gate])=>[key,gate.label]),s.gate ?? 'full')+
         field('Anamorphic squeeze','squeeze',s.squeeze ?? 1,1,2.2,.05)+
-        select('Frame target','target',[['both','Whole set'],
-        ...project.actors.map(a=>[a.id,a.name])],s.target)+field('Cut in (seconds)','cut',s.start,0,project.duration-.05)+
-        '<div class="group">'+field('Frame X (%)','frameX',s.frameX ?? 0,-25,25,1)+
-        field('Frame Y (%)','frameY',s.frameY ?? 0,-25,25,1)+'</div>'+
-        select('Camera move','camera-move',Object.entries(cameraMoves),s.move ?? 'locked')+
+        (using3D()?camera3DPanel(s):select('Frame target','target',[['both','Whole set'],
+          ...project.actors.map(a=>[a.id,a.name])],s.target)+
+          '<div class="group">'+field('Frame X (%)','frameX',s.frameX ?? 0,-25,25,1)+
+          field('Frame Y (%)','frameY',s.frameY ?? 0,-25,25,1)+'</div>')+
+        field('Cut in (seconds)','cut',s.start,0,project.duration-.05)+
+        select('Camera move','camera-move',Object.entries(using3D()?{
+          locked:'Locked',push:'Dolly in',pull:'Dolly back',left:'Orbit left',right:'Orbit right'
+        }:cameraMoves),s.move ?? 'locked')+
         (s.move && s.move!=='locked'?field('Move amount (%)','moveAmount',s.moveAmount ?? 12,1,25,1):'')+
-        '<div class="actions">'+button('Add cut at playhead','data-action="add-cut"')+'</div>')+cameraFocus(s);
+        '<div class="actions">'+button('Add cut at playhead','data-action="add-cut"')+'</div>')+(using3D()?'':cameraFocus(s));
     } else if(tab==='Light') {
       section.innerHTML=lightingPanel(heading);
     } else if(tab==='Set') {
@@ -878,7 +992,7 @@ async function startStudio() {
   function redraw() {
     $('title').textContent=sequencing()?sequence.title:project.title;
     $('subtitle').textContent=sequencing()?'Sequence':project.show;
-    $('set-label').textContent=project.measuredSet?.name ?? (project.emptyStage?'Empty stage':(groundSurfaces[project.ground?.surface]?.label ?? 'Room set'));
+    $('set-label').textContent=using3D()?'3D stage':project.measuredSet?.name ?? (project.emptyStage?'Empty stage':(groundSurfaces[project.ground?.surface]?.label ?? 'Room set'));
     $('scene-name').textContent=project.scene; $('duration').textContent=format(displayDuration());
     $('scrub').max=Math.max(0,frameCount()-1);
     $('import-tab').hidden=!project.blend;
@@ -948,6 +1062,7 @@ async function startStudio() {
     if(/^(set|prop|door|wall)-/.test(key)){changeMeasuredSet(key,input);return;}
     if(key.startsWith('sequence-')){sequenceField(key,input,n);return;}
     if(key.startsWith('director-')){directorField(key,input,n);return;}
+    if(key.startsWith('3d-')){stage3DField(key,input,n);return;}
     if(key.startsWith('artwork-')){artworkField(key,v,n);return;}
     if(key==='plan-scene'){outlineIndex=n;drawPlanInspector();return;}
     if(key==='actor'){actorId=v;drawPanel();seek(frame);return;}
@@ -1118,6 +1233,7 @@ async function startStudio() {
     if(key.startsWith('director-'))return directorAction(key);
     if(key.startsWith('character-'))return characterAction(key);
     if(key.startsWith('artwork-'))return artworkAction(key);
+    if(key.startsWith('3d-'))return stage3DAction(key);
     if(key==='procedural-generate'){
       if(project.measuredSet&&!confirm('Replace the current measured set?'))return;
       const generated=generateSet(proceduralRecipe,proceduralSeed);
@@ -1176,6 +1292,10 @@ async function startStudio() {
       const previous=cameraView(project,time()).shot;
       const shot={id:id(),name:'Shot '+(project.shots.length+1),start:time(),focal:previous.focal,
         target:previous.target,gate:previous.gate,squeeze:previous.squeeze,frameX:previous.frameX ?? 0,frameY:previous.frameY ?? 0};
+      if(previous.camera3d){
+        shot.camera3d={...previous.camera3d};
+        delete shot.camera3d.zoomTo;
+      }
       if(previous.lighting)shot.lighting=JSON.parse(JSON.stringify(previous.lighting));
       project.shots.push(shot);shotId=shot.id;mark();redraw();
     } else if(key==='key-pose') {
@@ -1297,7 +1417,7 @@ async function startStudio() {
     if(cut!==sequence){sequence=cut;positions=[];sequenceFrame=0;clipId=null;sequenceDirty=false;}
     proceduralRecipe=Object.prototype.hasOwnProperty.call(setRecipes,project.procedural?.recipe)?project.procedural.recipe:'interior';
     proceduralSeed=Number.isInteger(project.procedural?.seed)?clamp(project.procedural.seed,0,99999):1;
-    tab=workspace;outlineIndex=0;propId=null;dirty=false;redraw();
+    tab=workspace;outlineIndex=0;propId=null;object3DId=null;dirty=false;redraw();
   }
 
   async function newProject() {
@@ -1657,6 +1777,19 @@ async function startStudio() {
         ...(layered?{layerMode:'depth'}:{})},layered?'Artwork':'Rig');
     }catch(error){report(error);}
   });
+  $('obj-file').addEventListener('change',async e=>{
+    const file=e.target.files[0];e.target.value='';
+    if(!file||exporting||sequenceLoading)return;
+    try{
+      if(file.size>4_000_000)throw new Error('Choose an OBJ file under 4 MB.');
+      const current=project, source=await file.text();
+      if(project!==current||exporting)return;
+      const name=file.name.replace(/\.obj$/i,'').trim().slice(0,100)||'Imported mesh';
+      const geometry=parseOBJ(source);
+      addObject3D({...newObject3D('mesh',id(),name),geometry});
+      switchTab('3D');status(name+' imported into the 3D stage');
+    }catch(error){report(error);}
+  });
   $('artwork-layer-file').addEventListener('change',async e=>{
     const file=e.target.files[0], actor=selectedActor(), role=artworkRole;e.target.value='';
     if(!file||!actor||exporting||sequenceLoading)return;
@@ -1719,6 +1852,9 @@ async function startStudio() {
   }
   const nativeCommands=new Map([
     ...['new','import','fit','prepare'].map(key=>['character-'+key,()=>{switchTab('Rig');return characterAction('character-'+key);}]),
+    ['stage3d',showTab('3D')],
+    ['3d-import',()=>{switchTab('3D');return stage3DAction('3d-import');}],
+    ['3d-sign',()=>{switchTab('3D');return stage3DAction('3d-sign');}],
     ['artwork',showTab('Artwork')],
     ['artwork-root',()=>{switchTab('Artwork');return artworkAction('artwork-root');}],
     ['artwork-illustrated',()=>{switchTab('Artwork');$('panel').querySelector('[data-field=artwork-base]').focus();}],

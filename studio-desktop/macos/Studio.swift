@@ -70,6 +70,9 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
 
         let stage = menu("Stage")
         addCommand("Set and Props", "set", to: stage)
+        addCommand("Open 3D Stage", "stage3d", to: stage)
+        addCommand("Import OBJ Mesh…", "3d-import", to: stage)
+        addCommand("Add 3D Sign", "3d-sign", to: stage)
         addCommand("Import Blender Dimensions…", "set-import", to: stage)
         addCommand("New Measured Set…", "set-build", to: stage)
         addCommand("Open Measured Set…", "set-open", to: stage)

@@ -151,6 +151,14 @@ export const sample = () => ({
   ]
 });
 
+export function blankProject({title='Untitled',show='Lightek Studio'}={}) {
+  return {format:'lightek.studio',version:1,title,show,scene:'Untitled scene',
+    duration:20,bpm:78,music:false,musicGain:.20,scoreNotes:defaultNotes.slice(),
+    emptyStage:true,showChair:false,
+    chair:{style:'LOUNGE',finish:'LEATHER',x:.71,depth:1.02,height:.85},
+    actors:[],shots:[{id:'master',name:'Master shot',start:0,focal:35,target:'both'}],lines:[]};
+}
+
 const number = (n, min, max) => typeof n === 'number' && Number.isFinite(n) && n >= min && n <= max;
 const point = p => Array.isArray(p) && p.length === 2 && p.every(n => number(n, 0, 1));
 const stamp = (n, d) => number(n, 0, d);
@@ -182,7 +190,9 @@ export function readProject(p) {
   const actors = p.actors;
   if (!text(p.title) || !text(p.show) || !text(p.scene) || !number(p.duration, 1, 60)
       || !number(p.bpm, 40, 200) || typeof p.music !== 'boolean' || !number(p.musicGain, 0, 1)
-      || !actors?.length || !Array.isArray(actors) || actors.length > 8
+      || !Array.isArray(actors) || actors.length > 8
+      || (p.emptyStage!==undefined&&typeof p.emptyStage!=='boolean')
+      || (p.showChair!==undefined&&typeof p.showChair!=='boolean')
       || !p.chair || !Object.prototype.hasOwnProperty.call(finishColors,p.chair.finish) || !Object.prototype.hasOwnProperty.call(chairNames,p.chair.style)
       || !number(p.chair.x,0,1) || !number(p.chair.depth,.65,1.8) || !number(p.chair.height,.4,1.5)) {
     throw new Error('Project geometry or settings are outside the supported range.');
@@ -210,6 +220,7 @@ export function readProject(p) {
   const ground = p.ground;
   if(ground !== undefined && (!ground || !Object.prototype.hasOwnProperty.call(groundSurfaces,ground.surface)
       || (ground.color !== undefined && (typeof ground.color !== 'string' || !/^#[0-9a-f]{6}$/i.test(ground.color)))
+      || (ground.seed!==undefined&&(!Number.isInteger(ground.seed)||!number(ground.seed,0,99999)))
       || (ground.roadWidth !== undefined && !number(ground.roadWidth,20,100)))) {
     throw new Error('The ground has an invalid surface, color or road width.');
   }

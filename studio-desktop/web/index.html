@@ -17,7 +17,9 @@
 <main class="workspace">
   <aside class="bin">
     <h2>Production</h2>
-    <div class="bin-section"><h3>Scenes</h3><button class="scene-current" id="scene-name"></button></div>
+    <div class="bin-section"><h3>Scenes</h3><button class="scene-current" id="scene-name" data-tab="Set"></button>
+      <button data-file="new">New project</button><button data-file="new-scene">New scene</button>
+      <button data-file="sample">Open Signed example</button></div>
     <div class="bin-section"><h3>Cast</h3><div id="cast"></div></div>
     <div class="bin-section"><h3>Set &amp; props</h3><button data-tab="Set">▧ <span id="set-label">Waiting-room chair</span></button></div>
     <div class="bin-section"><h3>Cameras</h3><div id="shot-list"></div></div>
@@ -81,6 +83,25 @@
     <div id="timeline-scroll"><div id="lanes"></div></div>
   </section>
 </main>
+<section id="portrait-prep" class="portrait-prep" role="dialog" aria-modal="true" aria-labelledby="portrait-heading" hidden>
+  <div class="portrait-prep-card">
+    <h2 id="portrait-heading">Prepare portrait</h2>
+    <div class="portrait-prep-tools">
+      <button id="portrait-outline" type="button">Trace person</button>
+      <button id="portrait-mouth" type="button">Place mouth</button>
+      <button id="portrait-undo" type="button">Undo point</button>
+      <button id="portrait-auto" type="button" hidden>Remove background with Vision</button>
+      <button id="portrait-fit" type="button" hidden>Fit mouth with Vision</button>
+      <label>Mouth width <input id="portrait-width" type="range" min="3" max="35" value="17" step=".5"></label>
+    </div>
+    <div class="portrait-prep-image"><canvas aria-label="Portrait cutout preview"></canvas></div>
+    <p id="portrait-status" role="status"></p>
+    <div class="portrait-prep-actions">
+      <button id="portrait-cancel" type="button">Cancel</button>
+      <button id="portrait-use" class="accent" type="button">Use cutout</button>
+    </div>
+  </div>
+</section>
 <footer><span id="status" role="status">Opening project…</span><button id="cancel" hidden>Cancel export</button><span class="version">STUDIO DESKTOP · 0.1</span></footer>
 <input id="character-portrait-file" type="file" accept="image/png,image/jpeg,image/webp" hidden>
 <input id="character-file" type="file" accept=".ltkactor,application/json" hidden>

@@ -28,7 +28,9 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
                             action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q").target = NSApp
 
         let file = menu("File")
-        addCommand("New Dialogue Scene", "new", to: file, key: "n")
+        addCommand("New Project", "new", to: file, key: "n")
+        addCommand("New Scene", "new-scene", to: file, key: "n", modifiers: [.command, .shift])
+        addCommand("Open Signed Example", "sample", to: file)
         addCommand("Open Project…", "open", to: file, key: "o")
         addCommand("Save Project…", "save", to: file, key: "s")
         file.addItem(.separator())
@@ -42,7 +44,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
 
         let plan = menu("Plan")
         addCommand("Nevaeh Director…", "nevaeh", to: plan)
-        addCommand("New Dialogue Scene", "new", to: plan)
+        addCommand("New Scene", "new-scene", to: plan)
         addCommand("Open Project…", "open", to: plan)
         plan.addItem(.separator())
         addCommand("New Fountain Screenplay", "plan-new", to: plan)
@@ -57,6 +59,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         let cast = menu("Cast")
         addCommand("Create Portrait Character…", "character-new", to: cast)
         addCommand("Import Character…", "character-import", to: cast)
+        addCommand("Prepare Current Portrait…", "character-prepare", to: cast)
         addCommand("Fit Portrait with Vision…", "character-fit", to: cast)
         addCommand("Character Rig", "rig", to: cast)
         addBlenderTools(["Create Mesh Character", "Build Illustrated Character", "Build 2D / 2.5D Character",
@@ -202,6 +205,11 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         let configuration = WKWebViewConfiguration()
         configuration.userContentController.add(self, name: "saveFile")
         configuration.userContentController.add(self, name: "portraitFit")
+        if PortraitFit.supportsCutout {
+            configuration.userContentController.addUserScript(WKUserScript(
+                source: "window.lightekPortraitCutoutAvailable = true",
+                injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
         if let script = javaScriptJSON(preferences) {
             configuration.userContentController.addUserScript(WKUserScript(
                 source: "window.lightekPreferences = \(script)", injectionTime: .atDocumentStart, forMainFrameOnly: true))
@@ -345,7 +353,12 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
               let data = Data(base64Encoded: String(art[art.index(after: comma)...])),
               let webView = message.webView else { return }
         DispatchQueue.global(qos: .userInitiated).async { [weak self, weak webView] in
-            let result = PortraitFit.landmarks(from: data)
+            let result: [String: Any]
+            if body["operation"] == "cutout" {
+                result = PortraitFit.cutout(from: data)
+            } else {
+                result = PortraitFit.landmarks(from: data)
+            }
             DispatchQueue.main.async {
                 guard let script = self?.javaScriptJSON([request, result] as [Any]) else { return }
                 webView?.evaluateJavaScript("window.lightekPortraitResult?.(...\(script))")

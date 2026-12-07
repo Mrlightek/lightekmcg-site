@@ -45,22 +45,36 @@ window.lightekPortraitResult=(request,result)=>{
   if(complete)complete(result);
 };
 
-export function fitPortrait(art) {
+function requestPortrait(art,operation) {
   const api=window.webkit?.messageHandlers?.portraitFit;
-  if(!api)return Promise.reject(new Error('Open the Mac app for Vision fitting, or place the mouth guide manually.'));
+  if(!api)return Promise.reject(new Error('Open the Mac app for Vision tools, or use the manual controls.'));
   const request=Array.from(crypto.getRandomValues(new Uint32Array(3)),n=>n.toString(36)).join('-');
   return new Promise((resolve,reject)=>{
     const complete=result=>{
       clearTimeout(timeout);pending.delete(request);
-      if(!Array.isArray(result?.mouth)||result.mouth.length!==2||
-          !result.mouth.every(Number.isFinite)||!Number.isFinite(result.width)){
-        reject(new Error(result?.error||'Vision could not fit a mouth on this portrait.'));return;
-      }
-      resolve({mouth:result.mouth.map(value=>clamp(value,0,1)),mouthWidth:clamp(result.width,.03,.35)});
+      if(result?.error)reject(new Error(result.error));
+      else resolve(result);
     };
-    const timeout=setTimeout(()=>complete({error:'Vision fitting timed out.'}),15000);
+    const timeout=setTimeout(()=>complete({error:'Vision processing timed out.'}),25000);
     pending.set(request,complete);
-    try{api.postMessage({request,art});}
-    catch(_){complete({error:'Could not start native portrait fitting.'});}
+    try{api.postMessage({request,art,operation});}
+    catch(_){complete({error:'Could not start the native Vision tool.'});}
   });
+}
+
+export async function fitPortrait(art) {
+  const result=await requestPortrait(art,'fit');
+  if(!Array.isArray(result?.mouth)||result.mouth.length!==2||
+      !result.mouth.every(Number.isFinite)||!Number.isFinite(result.width)){
+    throw new Error('Vision could not fit a mouth on this portrait.');
+  }
+  return {mouth:result.mouth.map(value=>clamp(value,0,1)),mouthWidth:clamp(result.width,.03,.35)};
+}
+
+export async function cutOutPerson(art) {
+  const result=await requestPortrait(art,'cutout');
+  if(typeof result?.art!=='string'||!result.art.startsWith('data:image/png;base64,')){
+    throw new Error('Vision could not remove the background.');
+  }
+  return result.art;
 }

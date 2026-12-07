@@ -49,10 +49,18 @@ For a custom voice on an environment with the existing Pocket TTS dependencies a
 
 Drafting from Fountain creates a fresh dialogue timeline with estimated timing. Drafting from the current timeline keeps its takes and uses the active take length for the reaction cue. The director also supports line delivery, listener holds, and the notice-to-speaker reaction described below.
 
+### Starting a production
+
+Studio opens on an empty stage. **File → New Project** clears the current scene and sequence. **File → New Scene** starts an empty scene while keeping the sequence open. Use **Open Signed Example** to load the sample waiting-room scene.
+
+In **Set**, name the project and scene and set the duration. Choose a **Procedural set** recipe and seed to generate an editable furnished room, road, or park. Reusing a seed with the same recipe gives the same starting layout. Scenes and sets remain editable after generation.
+
+Numeric inspector fields pair sliders with exact-value entry. Drag the slider for quick adjustments, or enter the value and press Return. Measured sets still accept feet and inches.
+
 ### Character creator and performance direction
 
-- **Cast → Create Portrait Character** imports your PNG, JPEG, or WebP as a new cast member. A transparent PNG preserves the cutout. The **Rig** inspector edits the name, voice, body measurements, mouth center, and mouth width. Use **Show skeleton** to see the mouth alignment guide in the monitor.
-- **Fit mouth with Vision** uses the native Mac app to find the lips locally. Use one front-facing portrait, then refine the coordinates by hand. **Save character** writes a reusable `.ltkactor` including the portrait, rig, and stock voice setting.
+- **Cast → Create Portrait Character** imports your PNG, JPEG, or WebP as a new cast member. A transparent PNG goes straight to the cast. For a photo with a background, **Prepare portrait** opens before the actor is added. Trace around the person, click **Place mouth** and mark the center of the lips, then choose **Use cutout**. On supported macOS 12 or later builds, **Remove background with Vision** can start the cutout for you. The **Rig** inspector edits the name, voice, body measurements, mouth center, and mouth width. Use **Show skeleton** to see the mouth alignment guide in the monitor.
+- **Fit mouth with Vision** uses the native Mac app to find the lips locally. Use one front-facing portrait, then refine the coordinates by hand. **Prepare current portrait** also works on an actor already added from a rectangular photo. **Save character** writes a reusable `.ltkactor` including the portrait, rig, and stock voice setting.
 - Try a directing note like “Have Havic say ‘I signed off on it’ quietly. Hold on Nevaeh for half a second before she answers. Let her look at the notice, then back at him.” Use double quotation marks around the dialogue when entering it. Edit delivery, hold, and gaze in the draft. Applying the performance opens the directed line in **Voice**. You can generate and align a new take there, and existing takes remain selectable. Quiet delivery reduces the line's mix level. Preset portraits have animated gaze, and imported portraits use a head tilt for the notice cue.
 - Character creation in this build is a 2.5D portrait-and-rig workflow. Metal remains available for native preview compositing. Vision fitting and playback on Intel Big Sur require an on-device check.
 

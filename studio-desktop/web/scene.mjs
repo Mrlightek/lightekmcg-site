@@ -99,7 +99,7 @@ const surfaceMarks = Array.from({length:280},(_,i)=>{
   return {x:-1800+(n*197%4601), depth:1/(.15+(n*149%997)/1000*5.8), size:1+(n*23%11)};
 });
 
-function exterior(c,{surface,color,roadWidth=64}) {
+function exterior(c,{surface,color,roadWidth=64,seed=0}) {
   const sky=c.createLinearGradient(0,-180,0,floorHorizon+12);
   sky.addColorStop(0,'#72a4ca');
   sky.addColorStop(1,surface==='sand'?'#f6dcad':'#e4ecda');
@@ -134,7 +134,9 @@ function exterior(c,{surface,color,roadWidth=64}) {
   rect(c,light,-1300,floorHorizon,3900,1740);
 
   c.save();
-  for(const {x,depth,size} of surfaceMarks) {
+  for(const mark of surfaceMarks) {
+    const {depth,size}=mark;
+    const x=seed?((mark.x+1800+seed*67)%4601)-1800:mark.x;
     const y=floorHorizon+360*depth;
     const [px,py]=plane(x,y);
     const w=Math.max(.5,size*depth);
@@ -275,10 +277,11 @@ export function cameraView(project,time) {
 
 function backdrop(c, project, pan) {
   if(project.measuredSet){drawMeasuredStage(c,project.measuredSet);return;}
+  if(project.emptyStage){rect(c,'#222029',-6500,-3500,14300,8000);return;}
   const outside=project.ground && project.ground.surface!=='room';
   if(outside) exterior(c,project.ground);
   else room(c,pan,project.planter ?? setAnchors.planter);
-  drawChair(c,{...project.chair,...chairPlacement(project,pan)});
+  if(project.showChair!==false)drawChair(c,{...project.chair,...chairPlacement(project,pan)});
 }
 
 function cast(c,project,time,selected,view) {

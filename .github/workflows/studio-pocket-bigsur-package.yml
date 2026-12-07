@@ -40,7 +40,6 @@ jobs:
           test "$(sha256sum "$archive" | cut -d ' ' -f 1)" = "$(cat "$archive.sha256")"
           tar -tzf "$archive" ./libonnxruntime.1.23.2.dylib ./LICENSE ./ThirdPartyNotices.txt ./onnxruntime-source.txt
           git add -- "$archive" "$archive.sha256"
-          git rm .github/workflows/studio-pocket-bigsur-package.yml
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
             commit -m "Package the verified Big Sur Pocket TTS runtime"
           git push origin HEAD:refs/heads/studio/standalone-desktop

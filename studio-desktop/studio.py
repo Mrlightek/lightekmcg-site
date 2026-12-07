@@ -272,7 +272,7 @@ try {
         run([ffmpeg, "-nostdin", "-y", "-v", "error", "-threads", "2", "-r", "24", "-f",
              "mjpeg", "-i", str(job / "frames.mjpeg"), "-i", str(sound), "-c:v", "libx264",
              "-threads", "2", "-pix_fmt", "yuv420p", "-c:a", "aac", "-movflags", "+faststart",
-             "-shortest", str(out)], timeout=150)
+             "-shortest", str(out)], timeout=300)
         self.send_data(out.read_bytes(), "video/mp4", filename="Lightek-Studio-Cut.mp4")
         shutil.rmtree(job)
 

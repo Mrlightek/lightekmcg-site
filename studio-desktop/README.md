@@ -40,6 +40,15 @@ Use **Plan** to write or import a Fountain screenplay and add production notes i
 For a custom voice on an environment with the existing Pocket TTS dependencies and models installed, set `LIGHTEK_POCKET_MODELS` to the model directory and optionally set `LIGHTEK_VOICE_PYTHON` to the dedicated Python runtime. Start Studio from that shell. The Voice panel accepts an authorized 3–15 second reference recording for the current speaker. The reference is held for the session. Generated WAV takes are saved in the project. Refer to the existing dependency manifest and model notice in `docker/studio-media/voice` for the worker and installation context.
 
 
+### Multi-scene sequences
+
+1. Open the **Sequence** tab or choose **Finish → Open Sequence Workspace**. Add the current scene or import one or more saved `.ltkstudio` scenes.
+2. Select a clip in the **Scenes** lane. Set its source In and Out in frames and use **Move earlier** or **Move later** to reorder it. Out is exclusive. A range from frame 24 to frame 48 plays one second at 24 fps.
+3. Scrub or play across the sequence. The preview and exported MP4 use each source's own cameras, titles, dialogue, and score. Trims apply to both picture and audio.
+4. **Save project** writes a self-contained `.ltkcut` while the **Sequence** tab is open. Reopen it through **File → Open Project**. **Export MP4** exports the sequence while this tab is active.
+
+A sequence stores scene snapshots. **Open scene copy** opens a snapshot in the scene editor so it can be saved independently. The sequence supports 24 clips, a four-minute edit, and a 96 MB project file.
+
 ### Measured sets
 
 1. Open **Stage → New Measured Set** or choose **New measured set** in the **Set** inspector. Studio starts with a bare room and an optional doorway on the back wall.

@@ -17,16 +17,15 @@ const floorEnd = 1360;
 
 export async function loadArt(project) {
   const sources = new Set([chairAtlas, ...project.actors.map(actor => actor.art)]);
-  for (const url of images.keys()) {
-    if (!sources.has(url)) images.delete(url);
-  }
-  await Promise.all([...sources].map(async url => {
-    if (images.has(url)) return;
-    const image = new Image();
-    image.src = url;
+  const entries=await Promise.all([...sources].map(async url => {
+    if(images.has(url))return [url,images.get(url)];
+    const image=new Image();
+    image.src=url;
     await image.decode();
-    images.set(url, image);
+    return [url,image];
   }));
+  for(const url of images.keys())if(!sources.has(url))images.delete(url);
+  for(const [url,image] of entries)images.set(url,image);
 }
 
 function rect(c, color, x, y, w, h) {

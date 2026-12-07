@@ -68,7 +68,7 @@
     <h2>Inspector</h2>
     <nav id="tabs"><button data-tab="Plan">Plan</button><button data-tab="Camera">Camera</button><button data-tab="Set">Set</button><button data-tab="Light">Light</button>
       <button data-tab="Rig">Rig</button><button data-tab="Voice">Voice</button><button data-tab="Music">Music</button>
-      <button data-tab="Finish">Finish</button><button data-tab="Import" id="import-tab" hidden>Import</button></nav>
+      <button data-tab="Finish">Finish</button><button data-tab="Sequence">Sequence</button><button data-tab="Import" id="import-tab" hidden>Import</button></nav>
     <div id="panel"></div>
   </aside>
   <section class="timeline">
@@ -84,7 +84,8 @@
 <footer><span id="status" role="status">Opening project…</span><button id="cancel" hidden>Cancel export</button><span class="version">STUDIO DESKTOP · 0.1</span></footer>
 <input id="dimension-preset-file" type="file" accept=".json,application/json" hidden>
 <input id="measured-set-file" type="file" accept=".ltkset,application/json" hidden>
-<input id="project-file" type="file" accept=".ltkstudio,application/json" hidden>
+<input id="project-file" type="file" accept=".ltkstudio,.ltkcut,application/json" hidden>
+<input id="sequence-scenes-file" type="file" accept=".ltkstudio,application/json" multiple hidden>
 <input id="screenplay-file" type="file" accept=".fountain,.txt,text/plain" hidden>
 <input id="blend-file" type="file" accept=".blend" hidden>
 <script src="studio-music-core.js"></script>

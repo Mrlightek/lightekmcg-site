@@ -1,0 +1,48 @@
+import {fps,readProject} from './project.mjs';
+
+export const documentBytes = 96_000_000;
+export const sequenceLimit = 240*fps;
+export const clipLimit = 24;
+const text = (value,limit) => typeof value==='string' && value.trim().length>0 && value.length<=limit;
+
+export const blankSequence = () => ({format:'lightek.sequence',version:1,title:'Untitled sequence',clips:[]});
+export const sceneFrames = scene => Math.round(scene.duration*fps);
+export const clipFrames = clip => clip.outFrame-clip.inFrame;
+export const sequenceFrames = clips => clips.reduce((sum,clip)=>sum+clipFrames(clip),0);
+
+export function clipPositions(clips) {
+  let start=0;
+  return clips.map(clip=>{
+    const end=start+clipFrames(clip);
+    const entry={clip,start,end};
+    start=end;
+    return entry;
+  });
+}
+
+export function sourceAt(positions,frame) {
+  const entry=positions.find(({end})=>frame<end);
+  if(!entry)return null;
+  return {clip:entry.clip,frame:entry.clip.inFrame+frame-entry.start};
+}
+
+export function readSequence(document) {
+  if(document?.format!=='lightek.sequence'||document.version!==1||!text(document.title,100)
+      ||!Array.isArray(document.clips)||document.clips.length>clipLimit) {
+    throw new Error('Choose a version 1 .ltkcut sequence with up to 24 clips.');
+  }
+  const ids=new Set();
+  for(const clip of document.clips){
+    if(!clip||!text(clip.id,100)||ids.has(clip.id)||!text(clip.name,100)){
+      throw new Error('The sequence has an invalid or duplicate clip.');
+    }
+    readProject(clip.scene);
+    if(!Number.isInteger(clip.inFrame)||!Number.isInteger(clip.outFrame)
+        ||clip.inFrame<0||clip.outFrame<=clip.inFrame||clip.outFrame>sceneFrames(clip.scene)) {
+      throw new Error('A sequence clip has an invalid source range.');
+    }
+    ids.add(clip.id);
+  }
+  if(sequenceFrames(document.clips)>sequenceLimit)throw new Error('This sequence is longer than four minutes. Trim a clip or start another sequence.');
+  return document;
+}

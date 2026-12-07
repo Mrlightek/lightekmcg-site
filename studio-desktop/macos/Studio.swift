@@ -97,9 +97,13 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
 
         let finish = menu("Finish")
         addCommand("Cut to Camera at Playhead", "add-cut", to: finish)
+        addCommand("New Sequence", "sequence-new", to: finish)
+        addCommand("Open Sequence Workspace", "sequence", to: finish)
+        addCommand("Add Current Scene to Sequence", "sequence-add", to: finish)
+        addCommand("Import Scenes into Sequence…", "sequence-import", to: finish)
         addCommand("Add Lower Third at Playhead", "add-title", to: finish)
         addCommand("Render Preview MP4…", "export", to: finish, key: "e")
-        addBlenderTools(["Apply Range and FPS", "Add Shot to Edit at Playhead",
+        addBlenderTools(["Apply Range and FPS",
                          "Queue Current Shot", "Render EXR and Cryptomatte Queue"], to: finish)
 
         let windowMenu = menu("Window")

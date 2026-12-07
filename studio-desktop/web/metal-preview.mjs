@@ -11,13 +11,13 @@ export function createMetalPreview(canvas,button,fallback) {
   button.hidden=false;
   button.title=profile.title;
 
-  function reset(disable=false) {
+  function reset(disable=false,repaint=true) {
     clearTimeout(timeout);
     inFlight=0;queued=null;displayed=false;
     if(disable)enabled=false;
     button.setAttribute('aria-pressed',String(enabled));
     try {bridge.postMessage({type:'hide'});}catch(_){}
-    fallback();
+    if(repaint)fallback();
   }
 
   function visibleRect() {
@@ -74,6 +74,6 @@ export function createMetalPreview(canvas,button,fallback) {
       send();
       return displayed;
     },
-    hide() {if(enabled)reset();}
+    hide() {if(enabled)reset(false,false);}
   };
 }

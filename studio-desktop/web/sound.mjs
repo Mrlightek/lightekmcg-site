@@ -1,4 +1,4 @@
-import {activeTake} from './project.mjs';
+import {activeTake,fps} from './project.mjs';
 import {channels,drums} from './score.mjs';
 
 const Context = window.AudioContext || window.webkitAudioContext;
@@ -134,11 +134,43 @@ export async function makeMix(project) {
   return wav(await mixSamples(project));
 }
 
-export async function preparePlayback(project,{loop=false}={}) {
+async function sequenceSamples(clips) {
+  const perFrame=sampleRate/fps;
+  const total=clips.reduce((sum,clip)=>sum+clip.outFrame-clip.inFrame,0);
+  const output=new Float32Array(total*perFrame);
+  let offset=0;
+  for(const {scene,inFrame,outFrame} of clips) {
+    // Slice the complete source mix so a trim keeps the original score and dialogue timing.
+    const mixed=await mixSamples(scene);
+    const selected=mixed.subarray(inFrame*perFrame,outFrame*perFrame);
+    const fade=Math.min(Math.round(sampleRate*.004),Math.floor(selected.length/2));
+    for(let i=0;i<fade;i++){
+      selected[i]*=i/fade;
+      selected[selected.length-i-1]*=i/fade;
+    }
+    output.set(selected,offset);
+    offset+=(outFrame-inFrame)*perFrame;
+  }
+  return output;
+}
+
+export async function makeSequenceMix(clips) {
+  return wav(await sequenceSamples(clips));
+}
+
+export function preparePlayback(project,options) {
+  return prepareSamples(()=>mixSamples(project),options);
+}
+
+export function prepareSequencePlayback(clips) {
+  return prepareSamples(()=>sequenceSamples(clips));
+}
+
+async function prepareSamples(mix,{loop=false}={}) {
   const clock = context();
   // Start Web Audio within the Play click, before decoding the dialogue takes.
   await clock.resume();
-  const samples = await mixSamples(project);
+  const samples = await mix();
   const buffer = clock.createBuffer(1,samples.length,sampleRate);
   buffer.getChannelData(0).set(samples);
   return offset => {

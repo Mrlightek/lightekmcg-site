@@ -20,9 +20,10 @@ git -C "$work/source" rev-parse HEAD > "$work/onnxruntime-source.txt"
 cd "$work/source"
 # Sherpa's Intel wheel references this legacy entry point even when it generates speech on CPU.
 # Export the normal ABI with an explicit unsupported status, without linking CoreML.
+# The symbol generator includes the CPU provider header when CoreML is disabled.
+printf '\n#include "core/providers/coreml/coreml_provider_factory.h"\n' \
+  >> include/onnxruntime/core/providers/cpu/cpu_provider_factory.h
 cat >> onnxruntime/core/providers/cpu/cpu_provider_factory.cc <<'CPP'
-
-#include "core/providers/coreml/coreml_provider_factory.h"
 
 ORT_API_STATUS_IMPL(OrtSessionOptionsAppendExecutionProvider_CoreML, OrtSessionOptions*, uint32_t) {
   return OrtApis::CreateStatus(ORT_NOT_IMPLEMENTED, "The Lightek Studio Pocket TTS runtime uses the CPU provider.");

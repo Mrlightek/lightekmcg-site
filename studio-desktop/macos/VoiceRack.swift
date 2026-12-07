@@ -123,6 +123,8 @@ struct VoiceRack: Decodable {
         let automated = pattern.count > 1
         let stride = automated ? 128 : 1024
         let ramp = Int(hz * 0.007)
+        var appliedRate = Float(speeds[0])
+        var appliedPitch = Float(pitches[0])
         while rendered < frames + delay {
             let count = min(stride, frames + delay - rendered)
             let position = max(0, rendered + count / 2 - delay)
@@ -135,12 +137,18 @@ struct VoiceRack: Decodable {
                 let previous = step > 0 && position < boundaries[step - 1] + ramp
                 if next || previous {
                     let left = next ? step : step - 1
-                    let mix = Double(position - boundaries[left] + ramp) / Double(2 * ramp)
+                    let mix = min(1, max(0, Double(position - boundaries[left] + ramp) / Double(2 * ramp)))
                     speed = speeds[left] + (speeds[left + 1] - speeds[left]) * mix
                     cents = pitches[left] + (pitches[left + 1] - pitches[left]) * mix
                 }
-                timePitch.rate = Float(speed)
-                timePitch.pitch = Float(cents)
+                if Float(speed) != appliedRate {
+                    appliedRate = Float(speed)
+                    timePitch.rate = appliedRate
+                }
+                if Float(cents) != appliedPitch {
+                    appliedPitch = Float(cents)
+                    timePitch.pitch = appliedPitch
+                }
             }
             let state = try engine.renderOffline(AVAudioFrameCount(count), to: block)
             if state == .cannotDoInCurrentContext {

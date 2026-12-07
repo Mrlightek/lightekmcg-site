@@ -15,8 +15,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 68
     env:
-      RUNTIME_BUILD_RUN: '47833772118'
-      RUNTIME_BUILD_COMMIT: '8559afefe7fdb5766761605797c08cf1c2e51134'
+      RUNTIME_BUILD_RUN: '47834722978'
+      RUNTIME_BUILD_COMMIT: 'b229b1f0f4a2dadd738949e6dd237c4ef2461f4c'
     steps:
       - name: Wait for the pinned build and synthesis test
         env:

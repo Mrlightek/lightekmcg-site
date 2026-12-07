@@ -3,6 +3,8 @@ import {fps,readProject} from './project.mjs';
 export const documentBytes = 96_000_000;
 export const sequenceLimit = 240*fps;
 export const clipLimit = 24;
+export const episodeLimits={frames:3600*fps,clips:360};
+export const editLimits=cut=>cut?.episode===true?episodeLimits:{frames:sequenceLimit,clips:clipLimit};
 const text = (value,limit) => typeof value==='string' && value.trim().length>0 && value.length<=limit;
 
 export const blankSequence = () => ({format:'lightek.sequence',version:1,title:'Untitled sequence',clips:[]});
@@ -27,9 +29,11 @@ export function sourceAt(positions,frame) {
 }
 
 export function readSequence(document) {
+  const limits=editLimits(document);
   if(document?.format!=='lightek.sequence'||document.version!==1||!text(document.title,100)
-      ||!Array.isArray(document.clips)||document.clips.length>clipLimit) {
-    throw new Error('Choose a version 1 .ltkcut sequence with up to 24 clips.');
+      ||(document.episode!==undefined&&typeof document.episode!=='boolean')||
+      !Array.isArray(document.clips)||document.clips.length>limits.clips) {
+    throw new Error('Choose a valid .ltkcut edit within its scene limit.');
   }
   const ids=new Set();
   for(const clip of document.clips){
@@ -45,6 +49,6 @@ export function readSequence(document) {
     }
     ids.add(clip.id);
   }
-  if(sequenceFrames(document.clips)>sequenceLimit)throw new Error('This sequence is longer than four minutes. Trim a clip or start another sequence.');
+  if(sequenceFrames(document.clips)>limits.frames)throw new Error('This edit exceeds its duration limit. Trim a clip or start another sequence.');
   return document;
 }

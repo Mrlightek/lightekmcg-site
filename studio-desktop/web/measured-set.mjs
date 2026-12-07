@@ -40,7 +40,11 @@ export function displayLength(meters,units) {
 export const propPresets={
   chair:{name:'Chair',width:.54,depth:.55,height:.87,seat:.46,color:'#976545'},
   desk:{name:'Desk',width:1.4,depth:.68,height:.75,color:'#89664b'},
-  bench:{name:'Bench',width:1.6,depth:.48,height:.46,color:'#7c5463'}
+  bench:{name:'Bench',width:1.6,depth:.48,height:.46,color:'#7c5463'},
+  counter:{name:'Counter',width:1.65,depth:.68,height:1.05,color:'#775745'},
+  shelf:{name:'Shelving',width:1,depth:.36,height:1.8,color:'#716358'},
+  plinth:{name:'Plinth',width:.75,depth:.65,height:.82,color:'#66677a'},
+  sign:{name:'Sign',width:1.05,depth:.33,height:1.5,color:'#50485c',lettering:'LIGHTEK',ink:'#f7ead6',recipe:'wayfinding'}
 };
 
 export function blankSet() {
@@ -50,10 +54,39 @@ export function blankSet() {
     props:[]};
 }
 
-export const propBounds=(set,prop)=>({
-  left:-set.width/2+prop.width/2,right:set.width/2-prop.width/2,
-  near:.65+prop.depth/2,far:set.depth-prop.depth/2
-});
+export function footprint(prop){
+  const radians=(prop.yaw??0)*Math.PI/180;
+  const x=Math.abs(Math.cos(radians)),z=Math.abs(Math.sin(radians));
+  return [(prop.width*x+prop.depth*z)/2,(prop.width*z+prop.depth*x)/2];
+}
+
+export function propBounds(set,prop){
+  const [width,depth]=footprint(prop);
+  return {left:-set.width/2+width,right:set.width/2-width,near:.65+depth,far:set.depth-depth};
+}
+
+export function snapPropWall(set,prop,wall){
+  const yaw=wall==='left'?90:wall==='right'?-90:wall==='back'?0:
+    Math.atan2(wall.z2-wall.z1,wall.x2-wall.x1)*180/Math.PI*-1;
+  const {left,right,near,far}=propBounds(set,{...prop,yaw});
+  if(left>right||near>far)throw new Error('This prop does not fit along the selected wall.');
+  const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
+  let x=prop.x,z=prop.z;
+  if(wall==='left')x=left;
+  else if(wall==='right')x=right;
+  else if(wall==='back')z=far;
+  else{
+    const dx=wall.x2-wall.x1,dz=wall.z2-wall.z1,length=Math.hypot(dx,dz);
+    const inset=prop.width/(2*length);
+    if(inset>.5)throw new Error('This prop is wider than the selected wall.');
+    const position=clamp(((x-wall.x1)*dx+(z-wall.z1)*dz)/(length*length),inset,1-inset);
+    const px=wall.x1+position*dx,pz=wall.z1+position*dz, offset=prop.depth/2+(wall.thickness??.08)/2;
+    const nx=dz/length,nz=-dx/length;
+    const side=(x-px)*nx+(z-pz)*nz>=0?1:-1;
+    x=px+side*nx*offset;z=pz+side*nz*offset;
+  }
+  return {...prop,yaw:rounded(yaw),x:rounded(clamp(x,left,right)),z:rounded(clamp(z,near,far))};
+}
 
 export function snapProp(set,prop) {
   const {left,right,near,far}=propBounds(set,prop);
@@ -76,9 +109,11 @@ export function placeProp(set,prop) {
   for(const z of zMarks){
     for(const x of xMarks){
       const candidate=snapProp(set,{...prop,x,z});
-      const overlaps=set.props.some(other=>
-        Math.abs(other.x-candidate.x)<(other.width+prop.width)/2-1e-6&&
-        Math.abs(other.z-candidate.z)<(other.depth+prop.depth)/2-1e-6);
+      const [hx,hz]=footprint(candidate);
+      const overlaps=set.props.some(other=>{
+        const [ox,oz]=footprint(other);
+        return Math.abs(other.x-candidate.x)<ox+hx-1e-6&&Math.abs(other.z-candidate.z)<oz+hz-1e-6;
+      });
       if(!overlaps)return candidate;
     }
   }
@@ -92,6 +127,11 @@ export function validateSet(set) {
   if(set.walls!==undefined&&(!set.walls||['left','right','back'].some(side=>typeof set.walls[side]!=='boolean'))){
     throw new Error('The set has invalid wall visibility.');
   }
+  if(set.dividers!==undefined&&(!Array.isArray(set.dividers)||set.dividers.length>32||
+    new Set(set.dividers.map(item=>item?.id)).size!==set.dividers.length||set.dividers.some(wall=>!wall||!name(wall.id)||
+      !name(wall.name)||!color(wall.color)||![wall.x1,wall.x2].every(x=>range(x,-set.width/2,set.width/2))||
+      ![wall.z1,wall.z2].every(z=>range(z,.65,set.depth))||Math.hypot(wall.x2-wall.x1,wall.z2-wall.z1)<.15||
+      !range(wall.height,.2,set.height)||!range(wall.thickness,.03,.5))))throw new Error('Place each partition inside the floor with a length of at least 15 cm.');
   const door=set.doorway;
   if(!door||typeof door.enabled!=='boolean'||!range(door.width,.5,3)||!range(door.height,1.5,4)
     ||!range(door.x,-10,10)||(door.enabled&&set.walls?.back!==false&&(door.height>set.height-.05+1e-6||
@@ -104,7 +144,9 @@ export function validateSet(set) {
     if(!prop||!name(prop.id)||ids.has(prop.id)||!name(prop.name)
       ||!Object.prototype.hasOwnProperty.call(propPresets,prop.kind)||!color(prop.color)
       ||!range(prop.width,.2,4)||!range(prop.depth,.2,2)||!range(prop.height,.2,Math.min(2,set.height))
-      ||(prop.kind==='chair'&&!range(prop.seat,.15,prop.height-.08))) {
+      ||(prop.yaw!==undefined&&!range(prop.yaw,-180,180))||
+      (prop.kind==='sign'&&(!name(prop.lettering)||!color(prop.ink)||!['wayfinding','plaque','theater','neon'].includes(prop.recipe)))||
+      (prop.kind==='chair'&&!range(prop.seat,.15,prop.height-.08))) {
       throw new Error('Check the prop dimensions and seat height.');
     }
     const {left,right,near,far}=propBounds(set,prop);

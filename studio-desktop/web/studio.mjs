@@ -1,29 +1,35 @@
+import {applyCutoutMotion,captureCutout} from './pose-capture.mjs';
+import {depthSamples,reliefMesh,reliefMorph} from './photo-relief.mjs';
+import {appendJoint,autoWeights,createMeshRig,exportMotion,keyJoint,meshRig,retargetMotion,setVertexWeight} from './rig-authoring.mjs';
+import {rigEditorState,rigInspector} from './rig-inspector.mjs';
+import {solveRigPose} from './stage3d-assets.mjs';
+import {graphDocument,pinTake,recoverTake,takeSchema} from './dialogue-graph.mjs';
 import {openEXR} from './exr.mjs';
 import {renderStage3D} from './stage3d-render.mjs';
 import {blankBible,readBible,readPack} from './production-format.mjs';
-import {biblePack,buildPackReels,editorialFile,importEditorial,productionCatalog,resolveBible} from './production.mjs';
-import {renderJob,renderRange} from './render-queue.mjs';
+import {assembleEpisode,biblePack,buildPackReels,editorialFile,importEditorial,productionCatalog,readSeries,resolveBible} from './production.mjs';
+import {deliveryFrames,deliveryRates,rateNumber,renderJob,renderRange} from './render-queue.mjs';
 import {parseGLB,loadStageTextures,textureURL} from './stage3d-assets.mjs';
-import {dailyAngles,groupBlocking} from './stage3d-cinema.mjs';
+import {dailyAngles,groupBlocking,lensKits} from './stage3d-cinema.mjs';
 import {invalidateMotion,motionPosition,workshopLayout} from './stage3d-motion.mjs';
 import {extendedStageControls,extendedObjectControls,gripControls,typeDefaults,atmosphereDefaults,precipitationDefaults,stormDefaults} from './stage3d-controls.mjs';
 import {blankStage3D,defaultCamera3D,newObject3D,objectLimit3D,parseOBJ,shapes3D,validateStage3D} from './stage3d-project.mjs';
-import {artworkRoles,defaultDepth} from './artwork.mjs';
+import {artworkRoles,cutoutPivot,defaultDepth} from './artwork.mjs';
 import {generateSet,setRecipes} from './procedural-set.mjs';
 import {createPortraitPrep,hasCutout,loadPortrait} from './portrait-prep.mjs';
 import {applyPerformance} from './performance.mjs';
 import {characterFile,createCharacter,fitPortrait,openCharacterFile,portraitFile} from './characters.mjs';
 import {buildDraft,moveDraftActor,requestPlan,sceneContext} from './nevaeh.mjs';
-import {blankSequence,clipLimit,clipPositions,documentBytes,readSequence,sceneFrames,sequenceFrames,sequenceLimit,sourceAt} from './sequence.mjs';
+import {blankSequence,clipPositions,documentBytes,editLimits,readSequence,sceneFrames,sequenceFrames,sourceAt} from './sequence.mjs';
 import {neutralLight,standardPractical} from './cinematography.mjs';
 import {sample,blankProject,readProject,fps,finishColors,chairNames,expressions,activeTake,lastAt,clamp,attachChair,setAnchors,horizontalOffsetLimit,groundSurfaces,cameraMoves,cameraGates,lensProfiles,actorPose,weatherPresets} from './project.mjs';
-import {blankSet,displayLength,importDimensionPreset,parseLength,placeProp,propPresets,readSetFile,snapProp,validateSet} from './measured-set.mjs';
+import {blankSet,displayLength,importDimensionPreset,parseLength,placeProp,propPresets,readSetFile,snapProp,snapPropWall,validateSet} from './measured-set.mjs';
 import {stage,cameraView,defaultTitleStyle,loadArt} from './scene.mjs';
 import {createMetalPreview} from './metal-preview.mjs';
-import {assignedActor,blockScreenplayScene,emptyPlanning,parseScreenplay,screenplayLimit} from './screenplay.mjs';
+import {assignedActor,blockScreenplayScene,emptyPlanning,inferBlocking,parseScreenplay,screenplayLimit} from './screenplay.mjs';
 import {beatPresets,emptyPattern} from './score.mjs';
 import {scoreWorkspace} from './score-view.mjs';
-import {amplitudeCues,decode,makeMix,makeSequenceMix,preparePlayback,prepareSequencePlayback,toData} from './sound.mjs';
+import {amplitudeCues,decode,episodeWaveChunks,makeMix,makeSequenceMix,prepareEpisodePlayback,preparePlayback,prepareSequencePlayback,toData} from './sound.mjs';
 
 async function startStudio() {
   const $=id=>document.getElementById(id);
@@ -37,8 +43,9 @@ async function startStudio() {
   let player, playbackAttempt=0, bassOctave=2, beatPlaying=false;
   let exportHeight=540,queue=[],queueRunning=false,queueLoading=false,reviewStart=0,reviewEnd=null;
   let catalog=null,catalogPending=null,bibleChoice=0,bibleEpisode=0,packChoice=0,packSegment=0,productionReels=[],reelChoice=0;
-  let renderSource='scene',renderOutput='mp4';
+  let renderSource='scene',renderOutput='mp4',renderRate='24',slateText='',slateSeconds=2,includeSlate=false,includeHDR=false,reviewAngle=0;
   const maximumQueueJobs=12;
+  let series={format:'lightek.series',version:1,title:'Untitled series',episodes:[]},seriesSelection=0,builtEpisodeTitle='';
   let metalPreview=null;
   let outlineIndex=0, titleId, propId;
   const poseTimes=new WeakMap();
@@ -149,10 +156,12 @@ async function startStudio() {
     if(playing) {stop();return;}
     if(!frameCount())throw new Error('Add a scene to the sequence before playing.');
     if(beatPlaying)stop();
-    const attempt=++playbackAttempt;
-    const startPlayback=await (sequencing()?prepareSequencePlayback(sequence.clips):preparePlayback(monitorProject()));
-    if(attempt!==playbackAttempt || exporting)return;
     if(displayFrame()>=frameCount()-1)seek(0);
+    const attempt=++playbackAttempt;
+    const startPlayback=await (sequencing()?
+      sequence.episode?prepareEpisodePlayback(positions,displayFrame()):prepareSequencePlayback(sequence.clips):
+      preparePlayback(monitorProject()));
+    if(attempt!==playbackAttempt || exporting)return;
     player=startPlayback(displayFrame()/fps);
     playing=true;$('play').setAttribute('aria-label','Pause');
     const tick=now=>{
@@ -283,7 +292,8 @@ async function startStudio() {
       '<div class="actions">'+button('Open script at scene','data-plan="focus" '+(!scene?'disabled':''))+
       button('Refresh outline','data-plan="refresh"')+'</div>'+
       (speakers.length?'<h3>Scene casting</h3>'+casting:'')+
-      '<div class="actions">'+button('Block selected scene','data-plan="block" '+(!scene?'disabled':''))+'</div>'+
+      '<div class="actions">'+button('Block selected scene','data-plan="block" '+(!scene?'disabled':''))+
+      button('Infer blocking from action','data-plan="infer" '+(!scene?.actions.length?'disabled':''))+'</div>'+
       (scene?'<p>Save the selected scene as a separate Studio project.</p>':'')+productionPanel();
   }
 
@@ -317,7 +327,17 @@ async function startStudio() {
           field('Segment duration (s)','production-segmentLength',segment.duration_seconds,1,600,1/24):''):'')+
       (productionReels.length?select('Production reel','production-reel',productionReels.map((reel,i)=>[i,reel.title]),reelChoice)+
         '<div class="actions">'+button('Open production reel','data-plan="reel-open"')+
-        button('Save production reel','data-plan="reel-save"')+'</div>':'');
+        button('Save production reel','data-plan="reel-save"')+
+        button('Assemble full episode','data-plan="series-assemble"')+'</div>':'')+
+      '<h3>Series workspace</h3>'+textField('Series workspace title','production-seriesTitle',series.title,100)+
+      (series.episodes.length?select('Workspace episode','production-seriesEpisode',
+        series.episodes.map((episode,i)=>[i,episode.name]),seriesSelection)+
+        button('Open workspace episode','data-plan="series-openEpisode"')+
+        button('Remove workspace episode','data-plan="series-removeEpisode"'):'')+
+      '<div class="actions">'+button('Start episode edit','data-plan="series-new"')+
+      button('Store current episode edit','data-plan="series-store" '+(sequence.episode?'':'disabled'))+
+      button('Import series workspace','data-plan="series-import"')+
+      button('Save series workspace','data-plan="series-save"')+'</div>';
   }
 
   async function libraryPlan(command){
@@ -327,6 +347,34 @@ async function startStudio() {
       if(!catalogPending)catalogPending=productionCatalog().finally(()=>{catalogPending=null;});
       catalog=await catalogPending;
       status('Production catalog loaded');
+    }else if(command==='series-assemble'||command==='series-new'||command==='series-openEpisode'){
+      if(sequenceDirty&&!confirm('Replace the unsaved sequence with this episode?'))return;
+      const episode=command==='series-assemble'?assembleEpisode(productionReels,builtEpisodeTitle):
+        command==='series-openEpisode'?series.episodes[seriesSelection]?.edit:{...blankSequence(),title:'Untitled episode',episode:true};
+      if(!episode)throw new Error('Choose an episode first.');
+      sequenceBlob(episode);
+      await openSequence(JSON.parse(JSON.stringify(episode)));
+      return;
+    }else if(command==='series-store'){
+      if(!sequence.episode)throw new Error('Open or assemble an episode edit first.');
+      const entry={id:id(),name:sequence.title,edit:JSON.parse(JSON.stringify(sequence))};
+      const index=series.episodes.findIndex(item=>item.name===entry.name);
+      if(index>=0&&!confirm('Update the stored edit for '+entry.name+'?'))return;
+      const episodes=series.episodes.slice();
+      if(index>=0){entry.id=episodes[index].id;episodes[index]=entry;}else episodes.push(entry);
+      const next=readSeries({...series,episodes});
+      if(JSON.stringify(next).length>documentBytes)throw new Error('The workspace exceeds 96 MB.');
+      series=next;seriesSelection=index>=0?index:episodes.length-1;
+      status('Episode stored · save the series workspace');
+    }else if(command==='series-removeEpisode'){
+      const episode=series.episodes[seriesSelection];
+      if(!episode||!confirm('Remove '+episode.name+' from this workspace?'))return;
+      series={...series,episodes:series.episodes.filter(item=>item!==episode)};
+      seriesSelection=Math.max(0,Math.min(seriesSelection,series.episodes.length-1));
+    }else if(command==='series-save'){
+      const blob=new Blob([JSON.stringify(readSeries(series))],{type:'application/json'});
+      if(blob.size>documentBytes)throw new Error('The workspace exceeds 96 MB.');
+      await download(blob,cleanName(series.title)+'.ltkseries');
     }else if(command.endsWith('-import'))$(command+'-file').click();
     else if(command==='bible-save')await saveJSON(project.showBible,cleanName(project.showBible.title)+'.ltkbible');
     else if(command==='pack-save')await saveJSON(project.productionPack,cleanName(project.productionPack.title)+'.ltkpack');
@@ -347,7 +395,7 @@ async function startStudio() {
     }else if(command==='pack-build'||command==='pack-from-bible'){
       const pack=command==='pack-build'?project.productionPack:
         catalog?.packs.find(pack=>pack.key===project.showBible.key)??biblePack(project.showBible,bibleEpisode);
-      productionReels=buildPackReels(pack,id);reelChoice=0;
+      productionReels=buildPackReels(pack,id);builtEpisodeTitle=pack.title;reelChoice=0;
       status(productionReels.length+' editable production reels ready');
     }
     if(tab==='Plan')drawPlanInspector();
@@ -358,6 +406,11 @@ async function startStudio() {
     else if(key==='production-bibleEpisode')bibleEpisode=n;
     else if(key==='production-pack')packChoice=n;
     else if(key==='production-reel')reelChoice=n;
+    else if(key==='production-seriesEpisode')seriesSelection=n;
+    else if(key==='production-seriesTitle'){
+      const title=input.value.trim();
+      series=readSeries({...series,title});
+    }
     else if(key==='production-segment'){packSegment=n;drawPlanInspector();}
     else if(key.startsWith('production-segment')){
       const pack=project.productionPack,segments=pack.segments.slice(),segment={...segments[packSegment]};
@@ -395,10 +448,16 @@ async function startStudio() {
     const finish=Math.max(1,Math.min(total,reviewEnd??total));
     return heading('Local render queue',
       select('Render source','queue-source',[['scene','Current scene'],['sequence','Current sequence'],
-        ...(using3D()?[['dailies','Six-angle video dailies']]:[])],renderSource)+
+        ...(using3D()?[['dailies','Six-angle video dailies'],['iso','Individual camera recording']]:[])],renderSource)+
+      (renderSource==='iso'?select('Recording angle','queue-angle',dailyAngles.map((angle,i)=>[i,angle[0]]),reviewAngle):'')+
       '<div class="group">'+field('First frame','queue-from',Math.min(reviewStart,finish-1),0,finish-1,1)+
       field('End frame (exclusive)','queue-to',finish,1,Math.max(1,total),1)+'</div>'+
       select('Output format','queue-output',[['mp4','MP4 delivery'],['exr','EXR with Cryptomatte']],renderOutput)+
+      select('Render frame rate','queue-rate',deliveryRates.map(rate=>[rate,Number(rateNumber(rate).toFixed(3))+' fps']),renderRate)+
+      (renderOutput==='mp4'?'<label class="inline"><input type="checkbox" data-field="queue-slate" '+(includeSlate?'checked':'')+'> Opening slate</label>'+
+        (includeSlate?textField('Slate label','queue-slateLabel',slateText,100)+
+          field('Slate duration (s)','queue-slateSeconds',slateSeconds,.5,5,.25):''):
+        '<label class="inline"><input type="checkbox" data-field="queue-hdr" '+(includeHDR?'checked':'')+'> Scene-linear HDR lighting passes</label>')+
       select('Render size','queue-height',[[540,'540p'],[720,'720p'],[1080,'1080p']],exportHeight)+
       '<div class="actions">'+button('Queue render','data-action="queue-add" '+(!total||queueRunning?'disabled':''))+
       button(queueRunning?'Rendering queue…':'Run render queue','data-action="queue-run" '+(queueRunning||!queue.some(j=>j.state!=='done')?'disabled':''))+'</div>'+
@@ -427,11 +486,13 @@ async function startStudio() {
       if(key==='queue-add'){
         if(queue.length>=maximumQueueJobs)throw new Error('Remove a job before adding more than 12 renders.');
         const source=JSON.parse(JSON.stringify(renderSource==='sequence'?readSequence(sequence):readProject(project)));
-        if(renderSource==='dailies'&&!using3D())throw new Error('Activate a 3D stage to make video dailies.');
+        if(['iso','dailies'].includes(renderSource)&&!using3D())throw new Error('Activate a 3D stage to make video dailies.');
         const total=renderSource==='sequence'?sequenceFrames(source.clips):sceneFrames(source);
         const to=Math.min(total,reviewEnd??total),from=Math.min(reviewStart,to-1);
         const job=renderJob({id:id(),title:source.title,source,kind:renderSource,output:renderOutput,
-          height:exportHeight,from,to,state:'queued',added:Date.now()});
+          height:exportHeight,rate:renderRate,from,to,state:'queued',added:Date.now(),hdr:renderOutput==='exr'&&includeHDR,
+          ...(renderSource==='iso'?{angle:reviewAngle}:{}),
+          ...(includeSlate&&renderOutput==='mp4'?{slate:{title:source.title,label:slateText,seconds:slateSeconds}}:{})});
         const {source:snapshot,...meta}=job;
         await api('render-queue/add/'+job.id,JSON.stringify({meta,source:snapshot}));
         queue.push(meta);status('Render queued');
@@ -459,6 +520,7 @@ async function startStudio() {
     }
   }
 
+  let dividerId='',snapWall='back';
   function measuredInspector(heading) {
     const set=project.measuredSet;
     const actions='<div class="actions">'+button('New measured set','data-action="set-build"')+
@@ -469,7 +531,9 @@ async function startStudio() {
     const unit=set.units==='metric'?'m':'ft/in';
     const bounds={'set-width':[2,20],'set-depth':[2,20],'set-height':[2,8],'set-grid':[.01,1],
       'door-width':[.5,3],'door-height':[1.5,4],'door-x':[-10,10],'prop-width':[.2,4],'prop-depth':[.2,2],
-      'prop-height':[.2,2],'prop-seat':[.15,1.92],'prop-x':[-10,10],'prop-z':[.65,20]};
+      'prop-height':[.2,2],'prop-seat':[.15,1.92],'prop-x':[-10,10],'prop-z':[.65,20],
+      'divider-x1':[-10,10],'divider-x2':[-10,10],'divider-z1':[.65,20],'divider-z2':[.65,20],
+      'divider-height':[.2,8],'divider-thickness':[.03,.5]};
     const length=(label,key,value)=>sliderField(label+' ('+unit+')',key,value,...bounds[key],.01,
       displayLength(value,set.units),set.units);
     const tint=(label,key,value)=>`<label>${label}<input type="color" data-field="${key}" value="${value}"></label>`;
@@ -489,29 +553,49 @@ async function startStudio() {
       checkbox('Include doorway','door-enabled',door.enabled)+
       (door.enabled?'<div class="group">'+length('Doorway width','door-width',door.width)+
         length('Doorway height','door-height',door.height)+length('Doorway from center','door-x',door.x)+'</div>':'')):'';
+    const dividers=set.dividers??[], divider=dividers.find(item=>item.id===dividerId)??dividers[0];
+    const partitions=heading('Freeform walls',
+      '<div class="actions">'+button('Add wall segment','data-action="set-divider-add"')+
+      (divider?button('Remove wall segment','data-action="set-divider-remove"'):'')+'</div>'+
+      (divider?select('Wall segment','divider-choice',dividers.map(item=>[item.id,item.name]),divider.id)+
+        textField('Wall segment name','divider-name',divider.name,80)+
+        '<div class="group">'+length('Wall start X','divider-x1',divider.x1)+length('Wall start depth','divider-z1',divider.z1)+
+        length('Wall end X','divider-x2',divider.x2)+length('Wall end depth','divider-z2',divider.z2)+
+        length('Wall height','divider-height',divider.height)+length('Wall thickness','divider-thickness',divider.thickness)+
+        tint('Wall segment color','divider-color',divider.color)+'</div>':''));
+    const wallChoices=['left','right','back'].filter(side=>walls[side]).map(side=>[side,side[0].toUpperCase()+side.slice(1)+' wall'])
+      .concat(dividers.map(item=>[item.id,item.name]));
     const propControls=heading('Furniture','<div class="actions">'+presetButtons+'</div>'+
       (prop?select('Prop','prop-choice',set.props.map(item=>[item.id,item.name]),prop.id)+textField('Prop name','prop-name',prop.name,80)+
         '<div class="group">'+length('Prop width','prop-width',prop.width)+length('Prop depth','prop-depth',prop.depth)+
         length('Prop height','prop-height',prop.height)+(prop.kind==='chair'?length('Seat height','prop-seat',prop.seat):'')+
         length('From room center','prop-x',prop.x)+length('From camera wall','prop-z',prop.z)+
-        tint('Furniture color','prop-color',prop.color)+'</div><div class="actions">'+
-        button('Snap prop to grid','data-action="set-snap"')+
+        tint('Furniture color','prop-color',prop.color)+field('Prop yaw (°)','prop-yaw',prop.yaw??0,-180,180,1)+'</div>'+
+        (prop.kind==='sign'?textField('Sign text','prop-lettering',prop.lettering,80)+tint('Sign ink','prop-ink',prop.ink)+
+          select('Sign recipe','prop-recipe',[['wayfinding','Wayfinding'],['plaque','Plaque'],['theater','Theater'],['neon','Neon']],prop.recipe):'')+
+        (wallChoices.length?select('Wall snap target','prop-wallTarget',wallChoices,snapWall)+
+          button('Snap prop to wall','data-action="set-wall-snap"'):'')+
+        '<div class="actions">'+button('Snap prop to grid','data-action="set-snap"')+
         button('Remove prop','data-action="set-remove"')+'</div>':''));
-    return actions+room+doorControls+propControls;
+    return actions+room+doorControls+partitions+propControls;
   }
 
   function changeMeasuredSet(key,input) {
     const current=project.measuredSet;
     const [group,field]=key.split('-');
     if(key==='prop-choice'){propId=input.value;drawPanel();return;}
+    if(key==='divider-choice'){dividerId=input.value;drawPanel();return;}
+    if(key==='prop-wallTarget'){snapWall=input.value;return;}
     const prop=selectedProp();
-    const next={...current,doorway:{...current.doorway},props:current.props.map(item=>({...item}))};
+    const next={...current,doorway:{...current.doorway},props:current.props.map(item=>({...item})),
+      dividers:(current.dividers??[]).map(item=>({...item}))};
     if(group==='wall')next.walls={left:true,right:true,back:true,...current.walls,[field]:input.checked};
-    const target=group==='door'?next.doorway:group==='prop'?next.props.find(item=>item.id===prop.id):next;
-    const textFields=['name','units','wallColor','floorColor','color'];
+    const target=group==='door'?next.doorway:group==='prop'?next.props.find(item=>item.id===prop.id):
+      group==='divider'?next.dividers.find(item=>item.id===dividerId)??next.dividers[0]:next;
+    const textFields=['name','units','wallColor','floorColor','color','lettering','ink','recipe'];
     try{
       if(group!=='wall')target[field]=field==='enabled'?input.checked:textFields.includes(field)?input.value.trim():
-        parseLength(input.value,current.units);
+        field==='yaw'?Number(input.value):parseLength(input.value,current.units);
       project.measuredSet=validateSet(next);
     } catch(error){drawPanel();throw error;}
     stop();mark();redraw();
@@ -535,7 +619,23 @@ async function startStudio() {
       project.measuredSet=blankSet();propId=null;
     } else if(current) {
       const prop=selectedProp();
-      const next={...current,props:[...current.props]};
+      const next={...current,props:[...current.props],dividers:[...(current.dividers??[])]};
+      if(key==='set-divider-add'){
+        dividerId=id();
+        next.dividers.push({id:dividerId,name:'Partition '+(next.dividers.length+1),x1:-current.width/4,
+          x2:current.width/4,z1:current.depth*.75,z2:current.depth*.75,height:current.height*.88,thickness:.08,color:current.wallColor});
+      }
+      if(key==='set-divider-remove'){
+        const divider=next.dividers.find(item=>item.id===dividerId)??next.dividers[0];
+        next.dividers=next.dividers.filter(item=>item!==divider);
+      }
+      if(key==='set-wall-snap'&&prop){
+        const picked=next.dividers.find(item=>item.id===snapWall)??snapWall;
+        const wall=typeof picked==='object'||['left','right','back'].includes(picked)&&next.walls?.[picked]!==false?
+          picked:['left','right','back'].find(side=>next.walls?.[side]!==false)??next.dividers[0];
+        if(!wall)throw new Error('Add a wall before snapping.');
+        next.props=next.props.map(item=>item===prop?snapPropWall(next,prop,wall):item);
+      }
       if(key==='set-snap'&&prop)next.props=next.props.map(item=>item===prop?snapProp(next,prop):item);
       if(key==='set-remove'&&prop)next.props=next.props.filter(item=>item!==prop);
       if(key.startsWith('set-add-')){
@@ -635,7 +735,7 @@ async function startStudio() {
     const field=key==='sequence-in'?'inFrame':'outFrame';
     changed[field]=Math.round(n);
     const next={...sequence,clips:sequence.clips.map(item=>item===clip?changed:item)};
-    if(sequenceFrames(next.clips)>sequenceLimit){drawPanel();throw new Error('Keep the sequence under four minutes.');}
+    if(sequenceFrames(next.clips)>editLimits(next).frames){drawPanel();throw new Error('This trim exceeds the edit’s duration limit.');}
     sequenceChanged(next,clip.id);
   }
 
@@ -893,17 +993,28 @@ async function startStudio() {
       select('Illustrated base','artwork-base',[['nevaeh','Nevaeh'],['havic','Havic']],artworkBase)+
       '<div class="actions">'+button('Add illustrated character','data-action="artwork-illustrated"')+'</div>');
     if(!actor)return roots;
-    return roots+heading('Layered character',
+    return roots+heading('Cutout performance','<div class="actions">'+
+      button('Import cutout motion','data-action="artwork-motion-import"')+
+      button('Try sample wave','data-action="artwork-motion-sample"')+
+      (caps.poseCapture?button('Track local video with Vision','data-action="artwork-motion-video"'):'')+'</div>')+
+      heading('Layered character',
       select('Actor','actor',project.actors.map(item=>[item.id,item.name]),actor.id)+
       select('Layer mode','artwork-mode',[['flat','2D · flat'],['depth','2.5D · parallax']],actor.layerMode??'flat')+
       select('Artwork layer','artwork-role',Object.entries(artworkRoles).map(([role,name])=>[
         role,actor.layers?.[role]?name+' · Added':name]),artworkRole)+
       '<div class="actions">'+button(layer?'Replace layer PNG':'Import layer PNG','data-action="artwork-layer"')+
-      (layer?button('Remove layer','data-action="artwork-remove"'):'')+'</div>'+
+      (layer?button('Remove layer','data-action="artwork-remove"')+
+        button(layer.mask?'Replace wardrobe mask':'Import wardrobe mask','data-action="artwork-mask"')+
+        (layer.mask?button('Clear wardrobe mask','data-action="artwork-unmask"'):'')+
+        (layer.joint?button('Key limb at playhead','data-action="artwork-key"')+button('Clear limb keys','data-action="artwork-unkey"'):
+          button('Bind cutout layer','data-action="artwork-bind"')):'')+'</div>'+
       (layer?'<div class="group">'+field('Layer X (%)','artwork-x',layer.x*100,-50,50,1)+
         field('Layer Y (%)','artwork-y',layer.y*100,-50,50,1)+
         field('Layer opacity (%)','artwork-opacity',layer.opacity*100,0,100,1)+
-        (actor.layerMode==='depth'?field('Layer depth','artwork-depth',layer.depth,-100,100,1):'')+'</div>':''));
+        (actor.layerMode==='depth'?field('Layer depth','artwork-depth',layer.depth,-100,100,1):'')+
+        (layer.joint?field('Joint pivot X (%)','artwork-pivotX',layer.joint.pivot[0]*100,0,100,.5)+
+          field('Joint pivot Y (%)','artwork-pivotY',layer.joint.pivot[1]*100,0,100,.5)+
+          field('Limb rotation (°)','artwork-rotation',layer.joint.rotation,-180,180,1):'')+'</div>':''));
   }
 
   function artworkField(key,value,n) {
@@ -916,12 +1027,33 @@ async function startStudio() {
       const field=key.slice(8);
       const layer=actor.layers?.[artworkRole];
       if(!layer)return;
-      layer[field]=field==='depth'?n:n/100;
+      if(field==='pivotX'||field==='pivotY')layer.joint.pivot[field==='pivotX'?0:1]=n/100;
+      else if(field==='rotation')layer.joint.rotation=n;
+      else layer[field]=field==='depth'?n:n/100;
     }
     stop();mark();redraw();
   }
 
+  function placeCutoutMotion(actor,document,at){
+    const layers=applyCutoutMotion(actor.layers??{},document,at,project.duration);
+    readProject({...project,actors:project.actors.map(item=>item===actor?{...actor,layers}:item)});
+    actor.layers=layers;stop();mark();redraw();status('Cutout performance placed at playhead');
+  }
+
   async function artworkAction(key) {
+    if(key==='artwork-motion-import'||key==='artwork-motion-video'){
+      $(key==='artwork-motion-video'?'pose-video-file':'cutout-motion-file').click();return;
+    }
+    if(key==='artwork-motion-sample'){
+      const actor=selectedActor(), current=project,at=time();
+      if(!actor)throw new Error('Select a layered character.');
+      const payload=await fetch('./assets/performance/practice.json').then(response=>{
+        if(!response.ok)throw new Error('The practice motion is unavailable.');
+        return response.json();
+      });
+      if(current===project&&project.actors.includes(actor))placeCutoutMotion(actor,captureCutout(payload),at);
+      return;
+    }
     if(key==='artwork-root'){
       artworkImport=true;
       $('character-portrait-file').click();
@@ -931,6 +1063,19 @@ async function startStudio() {
     }else if(key==='artwork-layer'){
       if(!selectedActor())throw new Error('Add a character before importing layers.');
       $('artwork-layer-file').click();
+    }else if(['artwork-mask','artwork-unmask','artwork-bind','artwork-key','artwork-unkey'].includes(key)){
+      const layer=selectedActor()?.layers?.[artworkRole];
+      if(!layer)return;
+      if(key==='artwork-mask'){$('artwork-mask-file').click();return;}
+      if(key==='artwork-unmask')delete layer.mask;
+      if(key==='artwork-bind')layer.joint={pivot:cutoutPivot(artworkRole).slice(),rotation:0};
+      if(key==='artwork-unkey')delete layer.joint.keys;
+      if(key==='artwork-key'){
+        const stamp=time(),keys=(layer.joint.keys??[]).filter(item=>item.time!==stamp);
+        if(keys.length>=180)throw new Error('This limb already has 180 keys.');
+        layer.joint.keys=[...keys,{time:stamp,rotation:layer.joint.rotation}].sort((a,b)=>a.time-b.time);
+      }
+      stop();mark();redraw();
     }else if(key==='artwork-remove'){
       const actor=selectedActor();
       if(!actor?.layers?.[artworkRole])return;
@@ -942,7 +1087,7 @@ async function startStudio() {
   function stageUI(heading){
     const picker=(label,key,value)=>`<label>${label}<input type="color" data-field="${key}" value="${value}"></label>`;
     const check=(label,key,on)=>`<label class="inline"><input type="checkbox" data-field="${key}" ${on?'checked':''}> ${label}</label>`;
-    return {heading,picker,check,escapeHTML,button,select,field,duration:project.duration};
+    return {heading,picker,check,escapeHTML,button,select,field,textField,duration:project.duration};
   }
   function stage3DPanel(heading) {
     const stage=project.stage3d, object=selectedObject3D();
@@ -950,7 +1095,8 @@ async function startStudio() {
       (stage?button('Add box','data-action="3d-box"')+button('Add sphere','data-action="3d-sphere"')+
         button('Add cylinder','data-action="3d-cylinder"')+button('Add 3D sign','data-action="3d-sign"'):'')+
       button('Import OBJ mesh','data-action="3d-import"')+
-      button('Import rigged GLB','data-action="3d-character"')+'</div>';
+      button('Import rigged GLB','data-action="3d-character"')+button('Import photo relief','data-action="3d-relief"')+
+      button('Create editable mesh','data-action="rigedit-create"')+'</div>';
     const ui=stageUI(heading), {picker}=ui;
     return heading('3D stage',actions+(stage?'<div class="group">'+picker('Floor color','3d-stage-floor',stage.floor)+
       picker('Backdrop color','3d-stage-sky',stage.sky)+field('Key light (%)','3d-stage-light',stage.light,0,100,1)+'</div>':''))+
@@ -974,12 +1120,124 @@ async function startStudio() {
           '<div class="actions">'+button('Drop at playhead','data-action="3d-drop"')+
           (object.drop?button('Remove drop','data-action="3d-undrop"'):'')+'</div>')+
         '<div class="actions">'+button('Aim camera at object','data-action="3d-aim"')+
-        button('Remove object','data-action="3d-remove"')+'</div>')+extendedObjectControls(ui,object):'')+
+        button('Remove object','data-action="3d-remove"')+'</div>')+extendedObjectControls(ui,object,stage)+
+        (object.rig?.parts[0]?.morphs?.[0]?.name===reliefMorph?heading('Photo fit and depth',
+          field('Relief depth','3d-relief-depth',object.morphWeights?.[reliefMorph]??0,0,1,.02)+
+          button('Import grayscale depth map','data-action="3d-relief-depthfile"')):'')+rigInspector(ui,object,rigState(object)):'')+
         (stage?extendedStageControls(ui,stage,selectedShot()):'');
+  }
+
+  const rigStates=new WeakMap();
+  function rigState(object){
+    if(!rigStates.has(object))rigStates.set(object,rigEditorState());
+    return rigStates.get(object);
+  }
+
+  function editRig(edit){
+    const object=selectedObject3D();
+    if(!object?.rig)throw new Error('Select a rigged mesh first.');
+    const state=rigState(object), draft=JSON.parse(JSON.stringify(object)), {rig}=draft;
+    const part=rig.parts[Math.min(state.part,rig.parts.length-1)], vertex=Math.min(state.vertex,part.points.length-1);
+    const skin=rig.skins[part.skin], joint=skin?.joints.includes(state.joint)?state.joint:skin?.joints[0];
+    const result=edit({draft,rig,part,skin,joint,vertex,state});
+    const world=project.stage3d;
+    validateStage3D({...world,objects:world.objects.map(entry=>entry===object?draft:entry)},project.duration);
+    Object.assign(object,draft);
+    if(!draft.ik)delete object.ik;
+    stop();mark();redraw();
+    return result;
+  }
+
+  function rigField(key,input,n){
+    const object=selectedObject3D(), state=rigState(object), prop=key.slice(8);
+    if(['face','boneName','clipName','morphName','mapping'].includes(prop)){state[prop]=input.value;return;}
+    if(['part','vertex','joint','slot','morph','root','tip'].includes(prop)){
+      const value=Math.round(n);state[prop]=value;
+      if(prop==='part'){state.vertex=0;state.morph=0;}
+      if((prop==='root'||prop==='tip')&&object.ik?.length)editRig(({draft})=>{draft.ik[0][prop]=value;});
+      else drawPanel();
+      return;
+    }
+    if(/^bone[0-2]$/.test(prop)){state.bone[Number(prop.slice(-1))]=n;return;}
+    editRig(({draft,part,vertex})=>{
+      const axis=Number(prop.slice(-1)), morph=part.morphs?.[state.morph];
+      if(/^point[0-2]$/.test(prop)){part.points[vertex][axis]=n;part.normals=null;}
+      if(/^delta[0-2]$/.test(prop)&&morph)morph.deltas[vertex][axis]=n;
+      if(prop==='morphWeight'&&morph)(draft.morphWeights??={})[morph.name]=n;
+      if(prop==='weightJoint')part.joints[vertex][state.slot]=n;
+      if(prop==='weight')setVertexWeight(part,vertex,state.slot,n);
+      if(/^target[0-2]$/.test(prop))draft.ik[0].target[axis]=n;
+      if(prop==='influence')draft.ik[0].influence=n;
+    });
+  }
+
+  async function rigAction(key){
+    const object=selectedObject3D();
+    if(key==='rigedit-create'){
+      addObject3D({...newObject3D('character',id(),'Editable mesh'),rig:createMeshRig(),clip:-1,performer:true});
+      return;
+    }
+    if(key==='rigedit-convert'){
+      const draft={...object,kind:'character',rig:meshRig(object.geometry),clip:-1};
+      delete draft.geometry;
+      const world=project.stage3d;
+      project.stage3d=validateStage3D({...world,objects:world.objects.map(entry=>entry===object?draft:entry)},project.duration);
+      stop();mark();redraw();return;
+    }
+    if(key==='rigedit-import'){$('rig-motion-file').click();return;}
+    if(key==='rigedit-export'){
+      const motion=exportMotion(object.rig,object.rig.clips[object.clip]);
+      await download(new Blob([JSON.stringify(motion)],{type:'application/json'}),cleanName(motion.name)+'.ltkrigmotion');
+      return;
+    }
+    editRig(({draft,rig,part,skin,joint,vertex,state})=>{
+      if(key==='rigedit-vertex'){
+        if(part.points.length>=40_000)throw new Error('This mesh already has 40,000 points.');
+        part.points.push(part.points[vertex].slice());part.normals=null;
+        if(part.uv)part.uv.push(part.uv[vertex].slice());
+        if(part.joints){part.joints.push(part.joints[vertex].slice());part.weights.push(part.weights[vertex].slice());}
+        for(const morph of part.morphs??[])morph.deltas.push(morph.deltas[vertex].slice());
+        state.vertex=part.points.length-1;
+      }else if(key==='rigedit-face'){
+        const ids=state.face.trim().split(/[\s,]+/).map(Number);
+        if(ids.length!==3||new Set(ids).size!==3||ids.some(i=>!Number.isInteger(i)||i<0||i>=part.points.length))
+          throw new Error('Enter three different vertex indices in the surface.');
+        part.indices.push(...ids);part.normals=null;
+      }else if(key==='rigedit-unface'){
+        if(part.indices.length<6)throw new Error('Keep at least one triangle in the surface.');
+        part.indices.splice(-3);part.normals=null;
+      }else if(key==='rigedit-bone'){
+        appendJoint(rig,part.skin,joint,state.boneName.trim(),state.bone);state.joint=rig.nodes.length-1;
+        state.root=skin.joints[0];state.tip=state.joint;
+      }else if(key==='rigedit-weights')autoWeights(rig,part);
+      else if(key==='rigedit-morph'){
+        const name=state.morphName.trim();
+        if(!name||part.morphs?.some(target=>target.name===name))throw new Error('Enter a unique name for this morph.');
+        (part.morphs??=[]).push({name,deltas:part.points.map(()=>[0,0,0])});
+        state.morph=part.morphs.length-1;
+      }else if(key==='rigedit-ik'){
+        if(draft.ik?.length)throw new Error('Clear the current chain before adding a new one.');
+        if(state.root===state.tip)throw new Error('Choose separate root and end joints.');
+        const pose=solveRigPose(rig,draft.clip,time(),draft.pose,draft.jointRolls);
+        draft.ik=[{root:state.root,tip:state.tip,target:pose[state.tip].slice(12,15),influence:1}];
+      }else if(key==='rigedit-unik')delete draft.ik;
+      else if(key==='rigedit-clip'){
+        const name=state.clipName.trim();
+        if(!name||rig.clips.length>=24)throw new Error('Enter a name and keep up to 24 clips.');
+        rig.clips.push({name,channels:[]});draft.clip=rig.clips.length-1;draft.clipStart=time();
+      }else if(key==='rigedit-key'){
+        const at=Math.max(0,time()-(draft.clipStart??0))*(draft.clipRate??1);
+        const angle=(draft.jointRolls?.[joint]??0)*Math.PI/360;
+        keyJoint(rig.clips[draft.clip],joint,'rotation',at,[0,0,Math.sin(angle),Math.cos(angle)]);
+        if(draft.jointRolls)delete draft.jointRolls[joint];
+        if(draft.pose?.joint===joint)draft.pose.turn=0;
+      }
+    });
   }
 
   function camera3DPanel(shot) {
     const camera=shot.camera3d??defaultCamera3D;
+    const kit=lensKits[camera.lensKit];
     return '<div class="group">'+field('Camera azimuth (°)','3d-camera-azimuth',camera.azimuth,-180,180,1)+
       field('Camera elevation (°)','3d-camera-elevation',camera.elevation,-15,85,1)+
       field('Camera distance (m)','3d-camera-distance',camera.distance,1,30,.1)+
@@ -987,15 +1245,26 @@ async function startStudio() {
       field('Aim height (m)','3d-camera-targetY',camera.targetY,0,12,.1)+
       field('Aim Z (m)','3d-camera-targetZ',camera.targetZ,-12,12,.1)+'</div>'+
       `<label class="inline"><input type="checkbox" data-field="3d-camera-zoom" ${camera.zoomTo!==undefined?'checked':''}> Animate focal length</label>`+
-      (camera.zoomTo!==undefined?field('End focal length (mm)','3d-camera-zoomTo',camera.zoomTo,14,135,.1):'')+
-      gripControls({field,select},camera);
+      (camera.zoomTo!==undefined?field('End focal length (mm)','3d-camera-zoomTo',camera.zoomTo,kit?.[5]??8,kit?.[6]??600,.1):'')+
+      gripControls({field,select},camera,project.stage3d?.objects);
   }
 
   function stage3DField(key,input,n) {
     if(key==='3d-select'){object3DId=input.value;drawPanel();return;}
     const [,kind,property]=key.split('-');
     const stage=project.stage3d, object=selectedObject3D();
-    if(kind==='shading'){
+    if(kind==='constraint'){
+      if(!object.motion)return;
+      if(property==='anchor'){
+        if(!input.value)delete object.motion.constraint;
+        else{
+          const anchor=stage.objects.find(item=>item.id===input.value);
+          object.motion.constraint={kind:'tether',anchor:anchor.id,
+            length:clamp(Math.hypot(object.x-anchor.x,object.y-anchor.y,object.z-anchor.z),.05,30)};
+        }
+      }else if(object.motion.constraint)object.motion.constraint[property]=property==='kind'?input.value:n;
+    }else if(kind==='relief'){(object.morphWeights??={})[reliefMorph]=n;}
+    else if(kind==='shading'){
       object.materialStyles??={};
       if(input.value==='default')delete object.materialStyles[property];
       else object.materialStyles[property]=input.value;
@@ -1004,7 +1273,15 @@ async function startStudio() {
       if(property==='zoom'){
         if(input.checked)camera.zoomTo=shot.focal;
         else delete camera.zoomTo;
-      }else camera[property]=property==='grip'?input.value:n;
+      }else if(property==='lensKit'){
+        const kit=lensKits[input.value];
+        if(kit){
+          const [,focal,aperture,squeeze,blades,min,max]=kit;
+          Object.assign(shot,{focal,squeeze});
+          Object.assign(camera,{lensKit:input.value,aperture,blades});
+          if(camera.zoomTo!==undefined)camera.zoomTo=clamp(camera.zoomTo,min??8,max??600);
+        }else delete camera.lensKit;
+      }else camera[property]=['grip','focusObject'].includes(property)?input.value:n;
     }else{
       const target={
         stage,object,drop:object?.drop,motion:object?.motion,
@@ -1017,7 +1294,7 @@ async function startStudio() {
       }[kind];
       const receiver=typeof target==='function'?target():target;
       if(!receiver)return;
-      const string=['name','lettering','color','floor','sky','gobo','axisFirst','axisSecond','shading','ink','font','align','kind'].includes(property);
+      const string=['name','lettering','color','floor','sky','gobo','axisFirst','axisSecond','colliderShape','shading','ink','font','align','kind'].includes(property);
       const value=input.type==='checkbox'?input.checked:string?input.value.trim():n;
       if(['name','lettering'].includes(property)&&!value){drawPanel();throw new Error('Enter a value.');}
       if(kind==='pose'){
@@ -1043,7 +1320,6 @@ async function startStudio() {
   let materialTarget;
   const dailyImage=document.createElement('canvas');
   function dailiesFrame(sheet,source,at){
-    const current=cameraView(source,at).shot, world=source.stage3d;
     const image=dailyImage;
     const width=sheet.width/3, height=width*9/16;
     image.width=Math.ceil(width);image.height=Math.ceil(height);
@@ -1051,6 +1327,17 @@ async function startStudio() {
     c.save();c.scale(sheet.width/1440,sheet.height/620);
     c.fillStyle='#171821';c.fillRect(0,0,1440,620);
     c.font='600 17px system-ui';c.fillStyle='#f6e7da';
+    dailyAngles.forEach(([label,,, ,focal],i)=>{
+      stage(image,{...source,shots:[dailyShot(source,at,i)]},at);
+      const x=i%3*480,y=Math.floor(i/3)*310;
+      c.drawImage(image,x,y,480,270);
+      c.fillText(label+' · '+focal+' mm · '+format(at),x+12,y+294);
+    });
+    c.restore();
+  }
+
+  function dailyShot(source,at,index){
+    const current=cameraView(source,at).shot, world=source.stage3d;
     const cast=world.objects.filter(o=>o.performer??!!o.rig);
     const pair=[world.objects.find(o=>o.id===world.axisFirst)??cast[0],world.objects.find(o=>o.id===world.axisSecond)??cast[1]];
     const mark=object=>{
@@ -1061,19 +1348,14 @@ async function startStudio() {
     const group=a&&b?a.map((v,i)=>(v+b[i])*.5):a??b;
     const heading=a&&b?Math.atan2(b[2]-a[2],a[0]-b[0])*180/Math.PI:0;
     const spread=a&&b?Math.hypot(a[0]-b[0],a[2]-b[2]):0;
-    dailyAngles.forEach(([label,azimuth,elevation,distance,focal],i)=>{
-      const target=i===1?a??group:i===2?b??group:group;
-      const shot={...current,focal,start:0,move:undefined,camera3d:{...(current.camera3d??defaultCamera3D),
-        ...(target?{targetX:target[0],targetY:target[1],targetZ:target[2]}:{}),
-        azimuth:(azimuth+heading+540)%360-180,elevation,roll:0,distance:Math.max(distance,i===1||i===2?0:spread+3),
-        grip:'orbit',zoomTo:undefined}};
-      stage(image,{...source,stage3d:world,use3D:true,shots:[shot]},at);
-      const x=i%3*480,y=Math.floor(i/3)*310;
-      c.drawImage(image,x,y,480,270);
-      c.fillText(label+' · '+focal+' mm · '+format(at),x+12,y+294);
-    });
-    c.restore();
+    const [,azimuth,elevation,distance,focal]=dailyAngles[index];
+    const target=index===1?a??group:index===2?b??group:group;
+    return {...current,focal,start:0,move:undefined,camera3d:{...(current.camera3d??defaultCamera3D),
+      ...(target?{targetX:target[0],targetY:target[1],targetZ:target[2]}:{}),
+      azimuth:(azimuth+heading+540)%360-180,elevation,roll:0,distance:Math.max(distance,index===1||index===2?0:spread+3),
+      grip:'orbit',zoomTo:undefined}};
   }
+
   async function exportDailies(){
     stop();
     const sheet=document.createElement('canvas');
@@ -1088,6 +1370,8 @@ async function startStudio() {
       if(project.use3D)project.stage3d??=blankStage3D();
     }else if(key==='3d-import'){$('obj-file').click();return;}
     else if(key==='3d-character'){$('glb-file').click();return;}
+    else if(key==='3d-gobo-file'){$('gobo-file').click();return;}
+    else if(key==='3d-relief'||key==='3d-relief-depthfile'){$(key==='3d-relief'?'relief-photo-file':'relief-depth-file').click();return;}
     else if(key==='3d-dailies')return exportDailies();
     else if(key==='3d-joints-clear'){delete selectedObject3D().pose;delete selectedObject3D().jointRolls;}
     else if(key.startsWith('3d-map-')){
@@ -1128,6 +1412,8 @@ async function startStudio() {
       if(!object)return;
       project.stage3d.objects=project.stage3d.objects.filter(item=>item!==object);
       for(const key of ['axisFirst','axisSecond'])if(project.stage3d[key]===object.id)delete project.stage3d[key];
+      for(const shot of project.shots)if(shot.camera3d?.focusObject===object.id)delete shot.camera3d.focusObject;
+      for(const item of project.stage3d.objects)if(item.motion?.constraint?.anchor===object.id)delete item.motion.constraint;
       object3DId=null;
     }else if(key==='3d-drop'||key==='3d-undrop'){
       const object=selectedObject3D();
@@ -1156,6 +1442,102 @@ async function startStudio() {
         '<div class="actions">'+button('Generate editable set','data-action="procedural-generate"')+'</div>');
   }
 
+  let utterancePart=0,utteranceMark=0;
+  function dialogueControls(line,heading){
+    const graph=line.utterance, take=activeTake(line), speech=graph?.segments.filter(segment=>segment.kind==='speech')??[];
+    const part=Math.min(utterancePart,Math.max(0,speech.length-1)), segment=speech[part];
+    const index=Math.min(utteranceMark,Math.max(0,(segment?.syllables.length??0)-1)),mark=segment?.syllables[index];
+    return heading('Timed Utterance Graph',
+      '<div class="actions">'+button(graph?'Recompile dialogue graph':'Compile dialogue graph','data-action="utterance-compile"')+
+      button('Import graph','data-action="utterance-import"')+
+      (graph?button('Export graph','data-action="utterance-export"')+button('Render directed take','data-action="utterance-render"'):'')+'</div>'+
+      (segment?select('Speech segment','utterance-part',speech.map((value,i)=>[i,value.text.slice(0,60)]),part):'')+
+      (mark?select('Syllable','utterance-mark',segment.syllables.map((value,i)=>[i,value.word+' · '+value.label]),index)+
+        '<div class="group">'+field('Syllable emphasis','utterance-emphasis',mark.emphasis??0,0,1,.05)+
+        field('Syllable articulation','utterance-articulation',mark.articulation??.55,0,1,.05)+
+        field('Syllable pitch (semitones)','utterance-pitch_offset',mark.pitch_offset??0,-12,12,.1)+
+        field('Syllable gain (dB)','utterance-gain_db',mark.gain_db??0,-30,18,.1)+
+        field('Syllable rate','utterance-rate',mark.rate??4.3,.1,18,.1)+'</div>':'')
+    )+heading('Take revisions','<div class="actions">'+
+      (take?(take.pin?button('Save pinned take manifest','data-action="utterance-manifest"'):
+        button('Pin selected take','data-action="utterance-pin"')):'')+
+      button('Recover pinned take','data-action="utterance-recover"')+
+      button('Recover latest local pin','data-action="utterance-recoverLatest"')+'</div>');
+  }
+
+  function recoveryTake(actorLine,take){
+    const actor=selectedActor();
+    if(!actorLine&&!actor)throw new Error('Add a cast member before recovering dialogue.');
+    const transcript=take.pin.graph?.segments.filter(segment=>segment.kind==='speech').map(segment=>segment.text).join(' ')??'Recovered dialogue';
+    const draft=actorLine?{...actorLine,takes:actorLine.takes.slice()}:
+      {id:id(),actor:actor.id,start:time(),text:transcript,takes:[],active:null};
+    const existing=draft.takes.find(candidate=>candidate.id===take.id);
+    if(existing&&existing.pin?.sha256!==take.pin.sha256)throw new Error('That take ID already exists with another revision.');
+    if(!existing)draft.takes.push(take);
+    draft.active=take.id;
+    if(take.pin.graph)draft.utterance=take.pin.graph;
+    const lines=actorLine?project.lines.map(line=>line===actorLine?draft:line):[...project.lines,draft];
+    readProject({...project,lines});
+    project.lines=lines;lineId=draft.id;utterancePart=0;utteranceMark=0;
+    stop();mark();switchTab('Voice');redraw();status('Pinned take recovered');
+  }
+
+  async function rememberTake(take){
+    await api('take-recovery/save',JSON.stringify({format:takeSchema,version:1,take}));
+  }
+
+  async function dialogueAction(key){
+    const line=selectedLine();
+    if(key==='utterance-import'||key==='utterance-recover'){
+      $(key==='utterance-import'?'utterance-file':'take-manifest-file').click();return;
+    }
+    if(key==='utterance-recoverLatest'){
+      const current=project, revision=projectRevision;
+      const document=await api('take-recovery/read').then(response=>response.json()), take=await recoverTake(document);
+      if(project===current&&projectRevision===revision&&!exporting)recoveryTake(line,take);
+      return;
+    }
+    if(!line)throw new Error('Select a dialogue line.');
+    const take=activeTake(line), current=project, revision=projectRevision;
+    const saved=()=>current===project&&revision===projectRevision&&!exporting;
+    if(key==='utterance-export'||key==='utterance-manifest'){
+      const document=key==='utterance-export'?line.utterance:{format:takeSchema,version:1,take};
+      const suffix=key==='utterance-export'?'.ltkutterance':'.ltktake';
+      await download(new Blob([JSON.stringify(document,null,2)],{type:'application/json'}),cleanName(line.text).slice(0,65)+suffix);
+      return;
+    }
+    if(key==='utterance-compile'){
+      if(line.utterance&&!confirm('Replace the current utterance graph?'))return;
+      const result=await api('utterance/compile',JSON.stringify({text:line.text})).then(response=>response.json());
+      if(!saved())return;
+      line.utterance=graphDocument(result.graph);utterancePart=0;utteranceMark=0;
+    }else if(key==='utterance-pin'&&take){
+      const pin=await pinTake(take,null,id());
+      if(!saved())return;
+      await rememberTake({...take,pin});
+      if(!saved())return;
+      take.pin=pin;
+    }else if(key==='utterance-render'){
+      if(line.takes.length>=12)throw new Error('This dialogue line already has 12 takes.');
+      const actor=project.actors.find(value=>value.id===line.actor);
+      const graph=JSON.parse(JSON.stringify(line.utterance));
+      const trigger=$('panel').querySelector('[data-action=utterance-render]');
+      trigger.disabled=true;
+      status('Rendering the utterance graph locally…');
+      try {
+        const result=await api('utterance/render',JSON.stringify({graph,voice:actor.voice,reference:references.get(actor.id)})).then(response=>response.json());
+        if(!saved())return;
+        const transcript=graph.segments.filter(segment=>segment.kind==='speech').map(segment=>segment.text).join(' ');
+        const audio='data:audio/wav;base64,'+result.audio;
+        const blob=await fetch(audio).then(response=>response.blob());
+        await newTake(line,blob,'Directed take '+(line.takes.length+1),{graph,transcript});
+        status('Directed take rendered and pinned');
+      }finally{trigger.disabled=false;}
+      return;
+    }
+    stop();mark();redraw();
+  }
+
   function drawPanel() {
     drawScoreWorkspace();
     drawPlanWorkspace();
@@ -1176,7 +1558,7 @@ async function startStudio() {
       section.innerHTML=heading(s.name, select('Shot','shot',project.shots.map(s=>[s.id,s.name]),s.id)+
         textField('Shot name','shot-name',s.name,100)+
         select('Lens','lens-profile',lensProfiles,lensProfiles.some(([key])=>key===profile)?profile:'')+
-        field('Focal length (mm)','focal',s.focal,14,135,.1)+
+        field('Focal length (mm)','focal',s.focal,lensKits[s.camera3d?.lensKit]?.[5]??8,lensKits[s.camera3d?.lensKit]?.[6]??600,.1)+
         select('Sensor gate','camera-gate',Object.entries(cameraGates).map(([key,gate])=>[key,gate.label]),s.gate ?? 'full')+
         field('Anamorphic squeeze','squeeze',s.squeeze ?? 1,1,2.2,.05)+
         (using3D()?camera3DPanel(s):select('Frame target','target',[['both','Whole set'],
@@ -1251,7 +1633,7 @@ async function startStudio() {
     } else if(tab==='Voice') {
       const line=selectedLine();
       const add=button('Add dialogue at playhead','data-action="add-line"');
-      if(!line){section.innerHTML=heading('Dialogue',add);return;}
+      if(!line){section.innerHTML=heading('Dialogue',add)+heading('Recovery',button('Recover pinned take','data-action="utterance-recover"')+button('Recover latest local pin','data-action="utterance-recoverLatest"'));return;}
       section.innerHTML=heading('Dialogue',
         select('Line','line',project.lines.map(l=>[l.id,l.text.slice(0,49)]),line.id)+
         select('Speaker','speaker',project.actors.map(a=>[a.id,a.name]),line.actor)+
@@ -1271,7 +1653,7 @@ async function startStudio() {
           '<p>'+ (references.has(line.actor)?'Reference loaded for this speaker.':'Choose an authorized 3–15 second recording.')+'</p>':'')+
         '<div class="actions">'+add+'</div>'+
         '<p>'+ (activeTake(line)?.alignment==='rhubarb'?'Transcript-aligned lip sync.':
-        caps.rhubarb?'Rhubarb ready for new or existing WAV takes.':'Audio-driven preview. Install Rhubarb for lip sync.')+'</p>');
+        caps.rhubarb?'Rhubarb ready for new or existing WAV takes.':'Audio-driven preview. Install Rhubarb for lip sync.')+'</p>')+dialogueControls(line,heading);
     } else if(tab==='Queue') {
       section.innerHTML=queuePanel(heading);
     } else if(tab==='Finish') {
@@ -1349,7 +1731,7 @@ async function startStudio() {
     return {cues,alignment:'rhubarb'};
   }
 
-  async function newTake(line,blob,label) {
+  async function newTake(line,blob,label,directed=null) {
     if(line.takes.length>=12)throw new Error('This dialogue line already has 12 takes.');
     if(blob.size>21_000_000)throw new Error('Choose a take smaller than 21 MB.');
     const audio=await toData(blob);
@@ -1357,10 +1739,12 @@ async function startStudio() {
     if(buffer.duration>120)throw new Error('Choose a take under two minutes.');
     let timing={cues:amplitudeCues(buffer),alignment:'energy'};
     if(caps.rhubarb && /^audio\/(wav|wave|x-wav)$/.test(blob.type)) {
-      timing=await alignTake(blob,line.text,buffer.duration);
+      timing=await alignTake(blob,directed?.transcript??line.text,buffer.duration);
     }
     if(!project.lines.includes(line))return;
     const take={id:id(),label,audio,duration:buffer.duration,...timing};
+    if(directed){take.pin=await pinTake(take,directed.graph,id());await rememberTake(take);}
+    if(!project.lines.includes(line)||line.takes.length>=12)return;
     line.takes.push(take);line.active=take.id;mark();redraw();
   }
 
@@ -1372,10 +1756,22 @@ async function startStudio() {
     const parsed=/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(value)?Number(value):NaN;
     if(numeric&&!Number.isFinite(parsed)){drawPanel();throw new Error('Enter a valid number.');}
     const n=numeric?clamp(parsed,Number(input.dataset.min),Number(input.dataset.max)):Number(v);
-    if(/^(set|prop|door|wall)-/.test(key)){changeMeasuredSet(key,input);return;}
+    if(/^(set|prop|door|wall|divider)-/.test(key)){changeMeasuredSet(key,input);return;}
     if(key.startsWith('sequence-')){sequenceField(key,input,n);return;}
     if(key.startsWith('director-')){directorField(key,input,n);return;}
     if(key.startsWith('3d-')){stage3DField(key,input,n);return;}
+    if(key.startsWith('rigedit-'))return rigField(key,input,n);
+    if(key.startsWith('utterance-')){
+      if(key==='utterance-part'){utterancePart=n;utteranceMark=0;drawPanel();return;}
+      if(key==='utterance-mark'){utteranceMark=n;drawPanel();return;}
+      const speech=line.utterance?.segments.filter(segment=>segment.kind==='speech')??[];
+      const event=speech[Math.min(utterancePart,speech.length-1)];
+      const entry=event?.syllables[Math.min(utteranceMark,event.syllables.length-1)];
+      if(!entry)return;
+      entry[key.slice(10)]=n;
+      entry.split='sequenced';
+      mark();drawPanel();return;
+    }
     if(key.startsWith('production-'))return productionEdit(key,input,n);
     if(key.startsWith('title-style-')){
       const title=selectedTitle();
@@ -1389,9 +1785,15 @@ async function startStudio() {
       if(key==='queue-from')reviewStart=Math.round(n);
       if(key==='queue-to'){reviewEnd=Math.round(n);reviewStart=Math.min(reviewStart,reviewEnd-1);}
       if(key==='queue-height')exportHeight=n;
+      if(key==='queue-rate')renderRate=v;
+      if(key==='queue-angle')reviewAngle=n;
+      if(key==='queue-slate')includeSlate=input.checked;
+      if(key==='queue-hdr')includeHDR=input.checked;
+      if(key==='queue-slateLabel')slateText=v;
+      if(key==='queue-slateSeconds')slateSeconds=n;
       if(key==='queue-output'){
         renderOutput=v;
-        if(v==='exr')reviewEnd=Math.min(renderSource==='sequence'?sequenceFrames(sequence.clips):sceneFrames(project),reviewStart+120);
+        if(v==='exr')reviewEnd=Math.min(renderSource==='sequence'?sequenceFrames(sequence.clips):sceneFrames(project),reviewStart+Math.floor(120*fps/rateNumber(renderRate)));
       }
       drawPanel();return;
     }
@@ -1560,6 +1962,8 @@ async function startStudio() {
 
   async function action(key) {
     if(exporting||sequenceLoading)return;
+    if(key.startsWith('utterance-'))return dialogueAction(key);
+    if(key.startsWith('rigedit-'))return rigAction(key);
     if(key.startsWith('set-'))return setAction(key);
     if(key.startsWith('sequence-'))return sequenceAction(key);
     if(key.startsWith('director-'))return directorAction(key);
@@ -1682,8 +2086,9 @@ async function startStudio() {
     try{
       await (sequence?loadWorkspaceArt(project,task.source):loadWorkspaceArt(task.source));
       ({job}=await api('render').then(r=>r.json()));
-      const size=task.to-task.from;
-      for(let frame=task.from;frame<task.to;frame++){
+      const rate=rateNumber(task.rate),size=deliveryFrames(task.to-task.from,rate);
+      for(let index=0;index<size;index++){
+        const frame=task.from+index*fps/rate;
         if(canceled)throw new Error('Export canceled.');
         const selected=cut?sourceAt(cut,frame):null, scene=selected?.clip.scene??task.source;
         const time=(selected?.frame??frame)/fps, settings=scene.stage3d;
@@ -1691,13 +2096,16 @@ async function startStudio() {
         const beauty=picture.getImageData(0,0,canvas.width,canvas.height);
         const mattes=renderStage3D(settings,cameraView(scene,time),canvas.width*2,canvas.height*2,true);
         const names=settings.objects.map(o=>o.name+' ['+o.id+']');
-        const data=openEXR(beauty,mattes,names);
-        await api('render/'+job+'/exr?frame='+frame,new Blob([data],{type:'application/octet-stream'}));
-        status('Rendering EXR · '+(frame-task.from+1)+' / '+size);
+        const lighting={};
+        if(task.hdr)for(const type of ['ambient','direct','emission'])
+          lighting[type]=renderStage3D(settings,cameraView(scene,time),canvas.width,canvas.height,type);
+        const data=openEXR(beauty,mattes,names,lighting);
+        await api('render/'+job+'/exr?frame='+(task.from+index),new Blob([data],{type:'application/octet-stream'}));
+        status('Rendering EXR · '+(index+1)+' / '+size);
       }
       if(canceled)throw new Error('Export canceled.');
-      const blob=await api('render/'+job+'/finish-exr',JSON.stringify({fps,width:canvas.width,height:canvas.height,
-        startFrame:task.from,endFrameExclusive:task.to,channels:['Linearized preview RGBA','Camera-space Z (m)','CryptoObject00']})).then(r=>r.blob());
+      const blob=await api('render/'+job+'/finish-exr',JSON.stringify({fps:rate,frameRate:task.rate??'24',sourceFrameRate:fps,width:canvas.width,height:canvas.height,
+        startFrame:task.from,endFrameExclusive:task.to,channels:['Linearized preview RGBA','Camera-space Z (m)','CryptoObject00',...(task.hdr?['Scene-linear HDR ambient','Scene-linear HDR direct','Scene-linear HDR emission']:[])]})).then(r=>r.blob());
       job=null; $('cancel').hidden=true;
       const saved=await download(blob,cleanName(task.title)+'-EXR.zip');
       status(saved?'EXR archive ready':'Save canceled');
@@ -1707,6 +2115,19 @@ async function startStudio() {
       exporting=false;$('export').disabled=false;$('cancel').hidden=true;
       await loadWorkspaceArt();renderFrame();
     }
+  }
+
+  function paintSlate(canvas,slate,rate,first,end){
+    const c=canvas.getContext('2d');
+    c.save();c.scale(canvas.width/1280,canvas.height/720);
+    c.fillStyle='#11151e';c.fillRect(0,0,1280,720);
+    c.fillStyle='#e0ac5b';c.fillRect(100,130,6,437);
+    c.font='600 23px system-ui';c.fillText('LIGHTEK STUDIO',133,189);
+    c.fillStyle='#f5f0e8';c.font='700 58px system-ui';c.fillText(slate.title,133,298,1040);
+    c.font='400 31px system-ui';c.fillText(slate.label||'Local review',133,372,1040);
+    c.fillStyle='#c2c7d0';c.font='400 24px system-ui';
+    c.fillText(Number(rate.toFixed(3))+' fps · Source frames '+first+'–'+(end-1),133,515);
+    c.restore();
   }
 
   async function exportCut(queued=null) {
@@ -1723,6 +2144,7 @@ async function startStudio() {
     renderCanvas.height=queued?.height??exportHeight;
     renderCanvas.width=renderCanvas.height*16/9;
     const first=queued?.from??0, end=queued?.to??(assembling?sequenceFrames(snapshot.clips):sceneFrames(snapshot));
+    const rate=rateNumber(queued?.rate),lead=queued?.slate?Math.ceil(queued.slate.seconds*rate):0;
     exporting=true;canceled=false;$('export').disabled=true;$('cancel').hidden=false;
     let job;
     try {
@@ -1730,9 +2152,15 @@ async function startStudio() {
       if(queued){
         await (assembling?loadWorkspaceArt(project,snapshot):loadWorkspaceArt(snapshot));
       }
-      const mix=await (assembling?makeSequenceMix(snapshot.clips,first,end):makeMix(snapshot,first,end));
       ({job}=await api('render').then(r=>r.json()));
-      const count=end-first;
+      let mix;
+      if(assembling&&snapshot.episode){
+        for await(const chunk of episodeWaveChunks(cut,first,end,lead/rate)){
+          if(canceled)throw new Error('Export canceled.');
+          await api(`render/${job}/audio`,chunk);
+        }
+      }else mix=await (assembling?makeSequenceMix(snapshot.clips,first,end,lead/rate):makeMix(snapshot,first,end,lead/rate));
+      const count=deliveryFrames(end-first,rate)+lead;
       let frames=[], bytes=0;
       async function sendFrames(processed) {
         await api(`render/${job}/frames`,new Blob(frames,{type:'application/octet-stream'}));
@@ -1741,8 +2169,10 @@ async function startStudio() {
       }
       for(let i=0;i<count;i++) {
         if(canceled)throw new Error('Export canceled.');
-        const position=first+i, selected=assembling?sourceAt(cut,position):null;
-        if(queued?.kind==='dailies')dailiesFrame(renderCanvas,snapshot,position/fps);
+        const position=first+(i-lead)*fps/rate, selected=assembling&&i>=lead?sourceAt(cut,position):null;
+        if(i<lead)paintSlate(renderCanvas,queued.slate,rate,first,end);
+        else if(queued?.kind==='dailies')dailiesFrame(renderCanvas,snapshot,position/fps);
+        else if(queued?.kind==='iso')stage(renderCanvas,{...snapshot,shots:[dailyShot(snapshot,position/fps,queued.angle)]},position/fps);
         else stage(renderCanvas,selected?.clip.scene??snapshot,(selected?.frame??position)/fps);
         const image=await jpg(renderCanvas);
         if(frames.length&&bytes+image.size>8_000_000)await sendFrames(i);
@@ -1751,9 +2181,9 @@ async function startStudio() {
       }
       if(canceled)throw new Error('Export canceled.');
       $('cancel').hidden=true;status('Encoding picture and audio…');
-      const file=await api(`render/${job}/finish`,mix).then(r=>r.blob());
+      const file=await api(`render/${job}/finish?fps=${encodeURIComponent(queued?.rate??'24')}`,mix).then(r=>r.blob());
       job=null;
-      const saved=await download(file,cleanName(title)+(queued?.kind==='dailies'?'-Dailies.mp4':'-Cut.mp4'));
+      const saved=await download(file,cleanName(title)+(queued?.kind==='dailies'?'-Dailies.mp4':queued?.kind==='iso'?'-'+cleanName(dailyAngles[queued.angle][0])+'.mp4':'-Cut.mp4'));
       status(saved?'MP4 export ready':'Save canceled');
       return saved;
     } finally {
@@ -1767,6 +2197,9 @@ async function startStudio() {
     if(exporting||sequenceLoading)throw new Error('Wait for the current operation to finish.');
     if(file.size>96_000_000)throw new Error('This build opens project files up to 96 MB.');
     const document=JSON.parse(await file.text());
+    if(document?.format==='lightek.series'){
+      series=readSeries(document);seriesSelection=0;switchTab('Plan');status('Series workspace opened');return;
+    }
     if(document?.format==='lightek.sequence'){
       if(sequenceDirty&&!confirm('Open another sequence and discard unsaved sequence changes?'))return;
       await openSequence(document);
@@ -1823,7 +2256,7 @@ async function startStudio() {
     if(exporting)return;
     if(tab!=='Plan')switchTab('Plan');
     const source=project.planning?.script ?? '';
-    if(/^(bible-|pack-|reel-|catalog$)/.test(command))return libraryPlan(command);
+    if(/^(bible-|pack-|reel-|series-|catalog$)/.test(command))return libraryPlan(command);
     if(command==='new') {
       if(source&&!confirm('Replace the screenplay in this project?'))return;
       const planning=project.planning ??= emptyPlanning();
@@ -1840,7 +2273,7 @@ async function startStudio() {
     } else if(command==='notes') {
       $('plan-notes').focus();
       $('plan-notes').scrollIntoView({block:'nearest'});
-    } else if(command==='focus'||command==='block') {
+    } else if(command==='focus'||command==='block'||command==='infer') {
       const {title,scenes}=parseScreenplay(source), scene=scenes[outlineIndex];
       if(!scene)throw new Error('Select a screenplay scene first.');
       if(command==='focus') {
@@ -1850,7 +2283,9 @@ async function startStudio() {
         editor.scrollTop=Math.max(0,(scene.line-2)*parseFloat(getComputedStyle(editor).lineHeight));
         return;
       }
-      const blocked=readProject(blockScreenplayScene(project,scene,title,fps));
+      const draft=command==='infer'?
+        {...scene,directions:[...inferBlocking(project,scene,fps),...scene.directions]}:scene;
+      const blocked=readProject(blockScreenplayScene(project,draft,title,fps));
       const data=new Blob([JSON.stringify(blocked)],{type:'application/json'});
       if(data.size>96_000_000)throw new Error('Blocked scene exceeds the 96 MB save limit.');
       if(await download(data,cleanName()+'-Scene-'+(outlineIndex+1)+'.ltkstudio')) {
@@ -2128,10 +2563,20 @@ async function startStudio() {
       if(await download(blob,cleanName()+'.ltkstudio')){dirty=false;status('Project save ready');}
     }catch(error){report(error);}
   });
+  $('series-import-file').addEventListener('change',async e=>{
+    const file=e.target.files[0];e.target.value='';
+    if(!file||exporting)return;
+    try{
+      if(file.size>documentBytes)throw new Error('The workspace exceeds 96 MB.');
+      const next=readSeries(JSON.parse(await file.text()));
+      if(series.episodes.length&&!confirm('Replace the current series workspace?'))return;
+      series=next;seriesSelection=0;drawPlanInspector();status('Series workspace opened');
+    }catch(error){report(error);}
+  });
   $('sequence-scenes-file').addEventListener('change',async e=>{
     const files=Array.from(e.target.files);e.target.value='';
     if(!files.length||exporting||sequenceLoading)return;
-    if(files.length+sequence.clips.length>clipLimit){report(new Error('A sequence supports up to 24 clips.'));return;}
+    if(files.length+sequence.clips.length>editLimits(sequence).clips){report(new Error('This edit exceeds its scene limit.'));return;}
     if(files.reduce((total,file)=>total+file.size,0)>documentBytes){report(new Error('Choose scenes totaling at most 96 MB.'));return;}
     sequenceLoading=true;
     try{
@@ -2159,6 +2604,28 @@ async function startStudio() {
         ...(layered?{layerMode:'depth'}:{})},layered?'Artwork':'Rig');
     }catch(error){report(error);}
   });
+  for(const [element,recovery] of [['utterance-file',false],['take-manifest-file',true]]){
+    $(element).addEventListener('change',async e=>{
+      const file=e.target.files[0], current=project, revision=projectRevision, selected=selectedLine();e.target.value='';
+      if(!file||exporting)return;
+      try{
+        if(file.size>(recovery?30_000_000:1_000_000))throw new Error('The dialogue file is too large.');
+        const payload=JSON.parse(await file.text());
+        const result=recovery?await recoverTake(payload):await api('utterance/validate',JSON.stringify({graph:payload})).then(r=>r.json());
+        if(project!==current||projectRevision!==revision||exporting)return;
+        if(recovery){recoveryTake(selected,result);return;}
+        const transcript=result.transcript, actor=selectedActor();
+        if(!selected&&!actor)throw new Error('Add a cast member before importing dialogue.');
+        const draft=selected?{...selected}:{id:id(),actor:actor.id,start:time(),text:transcript,takes:[],active:null};
+        if(draft.utterance&&!confirm('Replace the current utterance graph?'))return;
+        draft.utterance=result.graph;draft.text=transcript;
+        const lines=selected?project.lines.map(line=>line===selected?draft:line):[...project.lines,draft];
+        readProject({...project,lines});
+        project.lines=lines;lineId=draft.id;utterancePart=0;utteranceMark=0;
+        stop();mark();switchTab('Voice');redraw();status(recovery?'Pinned take recovered':'Utterance graph imported');
+      }catch(error){report(error);}
+    });
+  }
   $('editorial-file').addEventListener('change',async e=>{
     const file=e.target.files[0],previous=sequence;e.target.value='';
     if(!file||exporting||sequenceLoading)return;
@@ -2169,6 +2636,64 @@ async function startStudio() {
       const cut=readSequence(importEditorial(source,kind,sequence,id));
       if(sequenceDirty&&!confirm('Apply this edit and replace the unsaved sequence?'))return;
       await openSequence(cut);sequenceDirty=true;status('Editorial cut applied · save the sequence');
+    }catch(error){report(error);}
+  });
+  $('rig-motion-file').addEventListener('change',async e=>{
+    const file=e.target.files[0], object=selectedObject3D(), current=project;e.target.value='';
+    if(!file||!object?.rig||exporting)return;
+    try{
+      if(file.size>2_000_000)throw new Error('Choose a rig motion up to 2 MB.');
+      const document=JSON.parse(await file.text());
+      if(project!==current||object!==selectedObject3D()||exporting)return;
+      editRig(({draft,rig,state})=>{
+        const mapping=state.mapping.trim()?JSON.parse(state.mapping):{};
+        if(!mapping||typeof mapping!=='object'||Array.isArray(mapping))throw new Error('Use a JSON object for joint names.');
+        rig.clips.push(retargetMotion(rig,document,mapping));draft.clip=rig.clips.length-1;draft.clipStart=time();
+      });
+      status('Motion retargeted to matching joints');
+    }catch(error){report(error);}
+  });
+  for(const [idName,depth] of [['relief-photo-file',false],['relief-depth-file',true]]){
+    $(idName).addEventListener('change',async e=>{
+      const file=e.target.files[0],current=project,object=selectedObject3D();e.target.value='';
+      if(!file||exporting)return;
+      try{
+        if(file.size>2_000_000)throw new Error('Choose a photo or depth map up to 2 MB.');
+        const url=await toData(file);
+        if(!textureURL(url))throw new Error('Choose a PNG, JPEG or WebP image.');
+        const image=await loadPortrait(url);
+        if(image.naturalWidth>4096||image.naturalHeight>4096)throw new Error('Choose an image up to 4096 pixels a side.');
+        if(depth){
+          const samples=await depthSamples(url);
+          if(current!==project||exporting||object!==selectedObject3D())return;
+          editRig(({part})=>{
+            const morph=part.morphs?.find(item=>item.name===reliefMorph);
+            if(!morph||morph.deltas.length!==samples.length)throw new Error('Select an unmodified Studio photo relief surface.');
+            morph.deltas=samples.map(value=>[0,0,value*.45]);
+          });
+          status('Depth map fitted to the photo');
+        }else{
+          const rig=reliefMesh(image.naturalWidth/image.naturalHeight);
+          const name=file.name.replace(/\.[^.]+$/,'').slice(0,100)||'Photo relief';
+          const next={...newObject3D('character',id(),name),rig,baseMap:url,
+            color:'#ffffff',width:2,height:2,depth:1,morphWeights:{[reliefMorph]:.35},clip:-1};
+          await loadStageTextures({objects:[next]});
+          if(current!==project||exporting)return;
+          addObject3D(next);status('Editable photo relief added');
+        }
+      }catch(error){report(error);}
+    });
+  }
+  $('gobo-file').addEventListener('change',async e=>{
+    const file=e.target.files[0],current=project;e.target.value='';
+    if(!file||!project.stage3d||exporting)return;
+    try{
+      if(file.size>2_000_000)throw new Error('Choose a gobo image up to 2 MB.');
+      const url=await toData(file);
+      if(!textureURL(url))throw new Error('Choose a PNG, JPEG or WebP gobo image.');
+      await loadStageTextures({goboImage:url});
+      if(current!==project||exporting)return;
+      Object.assign(project.stage3d,{goboImage:url,gobo:'image'});stop();mark();redraw();
     }catch(error){report(error);}
   });
   $('glb-file').addEventListener('change',async e=>{
@@ -2223,6 +2748,44 @@ async function startStudio() {
       const geometry=parseOBJ(source);
       addObject3D({...newObject3D('mesh',id(),name),geometry});
       switchTab('3D');status(name+' imported into the 3D stage');
+    }catch(error){report(error);}
+  });
+  for(const [element,video] of [['cutout-motion-file',false],['pose-video-file',true]]){
+    $(element).addEventListener('change',async e=>{
+      const file=e.target.files[0],current=project,actor=selectedActor(),revision=projectRevision,at=time();e.target.value='';
+      if(!file||!actor||exporting)return;
+      try{
+        if(file.size>(video?100_000_000:2_000_000))throw new Error('The performance file exceeds this tool’s size limit.');
+        let document;
+        if(video){
+          status('Tracking a local video with Apple Vision…');
+          document=captureCutout(await api('pose-capture',file).then(response=>response.json()));
+        }else{
+          const source=JSON.parse(await file.text());
+          document=source.frames?captureCutout(source):source;
+        }
+        if(project!==current||projectRevision!==revision||exporting)return;
+        placeCutoutMotion(actor,document,at);
+      }catch(error){report(error);}
+    });
+  }
+  $('artwork-mask-file').addEventListener('change',async e=>{
+    const file=e.target.files[0],current=project,actor=selectedActor(),role=artworkRole;e.target.value='';
+    const layer=actor?.layers?.[role];
+    if(!file||!layer||exporting)return;
+    try{
+      const mask=await portraitFile(file);
+      if(current!==project||actor.layers[role]!==layer||exporting)return;
+      const image=await loadPortrait(mask);
+      const canvas=document.createElement('canvas');canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;
+      const paint=canvas.getContext('2d');paint.drawImage(image,0,0);
+      const pixels=paint.getImageData(0,0,canvas.width,canvas.height);
+      for(let i=0;i<pixels.data.length;i+=4)pixels.data[i+3]*=(.2126*pixels.data[i]+.7152*pixels.data[i+1]+.0722*pixels.data[i+2])/255;
+      paint.putImageData(pixels,0,0);
+      const encoded=canvas.toDataURL('image/png'),layers={...actor.layers,[role]:{...layer,mask:encoded}};
+      await loadWorkspaceArt({...current,actors:current.actors.map(item=>item===actor?{...actor,layers}:item)});
+      if(current!==project||actor.layers[role]!==layer||exporting){await loadWorkspaceArt();return;}
+      actor.layers=layers;stop();mark();redraw();status('Wardrobe mask loaded');
     }catch(error){report(error);}
   });
   $('artwork-layer-file').addEventListener('change',async e=>{

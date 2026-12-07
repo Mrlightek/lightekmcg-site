@@ -37,13 +37,16 @@ const linear=Float32Array.from({length:256},(_,i)=>{
   const v=i/255;
   return v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4);
 });
-const channels=['A','B','CryptoObject00.A','CryptoObject00.B','CryptoObject00.G','CryptoObject00.R','G','R','Z'];
+const coreChannels=['A','B','CryptoObject00.A','CryptoObject00.B','CryptoObject00.G','CryptoObject00.R','G','R','Z'];
 const type='CryptoObject';
 
-export function openEXR(beauty,matte,names) {
+export function openEXR(beauty,matte,names,lighting={}) {
   const {width,height,data}=beauty, samples=matte.width/width;
   if((samples!==1&&samples!==2)||matte.height!==height*samples)throw new Error('Mismatched render passes.');
   const hashes=names.map(matteHash),ids=[0,...hashes.map(asFloatBits)];
+  const layers=['ambient','direct','emission'].filter(key=>lighting[key]);
+  for(const key of layers)if(lighting[key].width!==width||lighting[key].height!==height)throw new Error('Mismatched lighting pass.');
+  const channels=[...coreChannels,...layers.flatMap(key=>['B','G','R'].map(color=>'light.'+key+'.'+color))];
   const manifest=JSON.stringify(Object.fromEntries(names.map((name,i)=>[name,hex(hashes[i])])));
   const key='cryptomatte/'+hex(matteHash(type)).slice(0,7)+'/';
   const channelInfo=channels.map(name=>list(cstr(name),int(2),int(0),int(1),int(1)));
@@ -91,6 +94,12 @@ export function openEXR(beauty,matte,names) {
       view.setFloat32(offset+stride*6,linear[data[pixel+1]],true);
       view.setFloat32(offset+stride*7,linear[data[pixel]],true);
       view.setFloat32(offset+stride*8,z,true);
+      const lightPixel=((height-1-y)*width+x)*4;
+      for(const [index,key] of layers.entries()){
+        const light=lighting[key].data;
+        const gain=light[lightPixel+3]?2**(light[lightPixel+3]-128)/255:0;
+        for(let color=0;color<3;color++)view.setFloat32(offset+stride*(9+index*3+color),light[lightPixel+2-color]*gain,true);
+      }
       for(let j=0;j<total;j++)counts[touched[j]]=0;
     }
   }

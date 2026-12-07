@@ -35,5 +35,41 @@ const range=(value,min,max)=>Number.isFinite(value)&&value>=min&&value<=max;
 export function validArtwork(layers,validImage) {
   return layers&&typeof layers==='object'&&!Array.isArray(layers)&&Object.entries(layers).every(([role,layer])=>
     Object.prototype.hasOwnProperty.call(artworkRoles,role)&&layer&&validImage(layer.art)&&
-    range(layer.x,-.5,.5)&&range(layer.y,-.5,.5)&&range(layer.opacity,0,1)&&range(layer.depth,-100,100));
+    range(layer.x,-.5,.5)&&range(layer.y,-.5,.5)&&range(layer.opacity,0,1)&&range(layer.depth,-100,100)&&
+    (layer.mask===undefined||validImage(layer.mask))&&(layer.joint===undefined||validateCutoutJoint(layer.joint)));
+}
+
+export const cutoutParents={
+  head:'torso',torso:'hips',
+  upper_arm_R:'torso',forearm_R:'upper_arm_R',hand_R:'forearm_R',
+  upper_arm_L:'torso',forearm_L:'upper_arm_L',hand_L:'forearm_L',
+  thigh_R:'hips',shin_R:'thigh_R',foot_R:'shin_R',thigh_L:'hips',shin_L:'thigh_L',foot_L:'shin_L'
+};
+const pivots={head:[.5,.42],torso:[.5,.74],hips:[.5,.76],upper_arm_R:[.33,.5],forearm_R:[.26,.65],
+  hand_R:[.25,.77],upper_arm_L:[.67,.5],forearm_L:[.74,.65],hand_L:[.75,.77],
+  thigh_R:[.45,.76],shin_R:[.44,.89],foot_R:[.44,.97],thigh_L:[.55,.76],shin_L:[.56,.89],foot_L:[.56,.97]};
+export const cutoutPivot=role=>pivots[role];
+const channel=(keys,time)=>{
+  const index=keys.findIndex(key=>key.time>time);
+  if(index<=0)return index===0?keys[0].rotation:keys[keys.length-1].rotation;
+  const a=keys[index-1],b=keys[index],t=(time-a.time)/(b.time-a.time);
+  const delta=(b.rotation-a.rotation+540)%360-180;
+  return a.rotation+delta*t*t*(3-2*t);
+};
+
+export function cutoutChain(layers,role,time){
+  const chain=[];
+  for(let part=role;part;part=cutoutParents[part]){
+    const joint=layers[part]?.joint;
+    if(!joint)continue;
+    const angle=joint.keys?.length?channel(joint.keys,time):joint.rotation;
+    chain.unshift({pivot:joint.pivot,angle:angle*Math.PI/180});
+  }
+  return chain;
+}
+
+export function validateCutoutJoint(joint){
+  return joint&&Array.isArray(joint.pivot)&&joint.pivot.length===2&&joint.pivot.every(unit)&&
+    range(joint.rotation,-180,180)&&(joint.keys===undefined||Array.isArray(joint.keys)&&joint.keys.length<=180&&
+      joint.keys.every((key,i)=>key&&range(key.time,0,60)&&range(key.rotation,-180,180)&&(!i||key.time>joint.keys[i-1].time)));
 }

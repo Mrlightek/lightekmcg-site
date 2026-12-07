@@ -209,26 +209,78 @@ function interpolate(channel,time) {
   return out;
 }
 
-export function poseRig(rig,clip,time,pose,poses) {
+const vectorSubtract=(a,b)=>a.map((v,i)=>v-b[i]);
+const vectorDot=(a,b)=>a.reduce((sum,n,i)=>sum+n*b[i],0);
+const vectorCross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const positionOf=m=>m.slice(12,15);
+function inverseDirection(m,v) {
+  const a=m.slice(0,3),b=m.slice(4,7),c=m.slice(8,11), bc=vectorCross(b,c);
+  const determinant=vectorDot(a,bc);
+  return Math.abs(determinant)>1e-10?[bc,vectorCross(c,a),vectorCross(a,b)].map(axis=>vectorDot(v,axis)/determinant):null;
+}
+
+function rotationBetween(first,second) {
+  const a=Math.hypot(...first),b=Math.hypot(...second);
+  if(!a||!b)return null;
+  const dot=Math.max(-1,Math.min(1,vectorDot(first,second)/(a*b)));
+  if(dot>.999999)return null;
+  let axis=vectorCross(first,second);
+  if(Math.hypot(...axis)<1e-10)axis=vectorCross(first,Math.abs(first[0]/a)>.8?[0,1,0]:[1,0,0]);
+  const scale=Math.sin(Math.min(.64,Math.acos(dot))*.5)/Math.hypot(...axis);
+  return [...axis.map(n=>n*scale),Math.sqrt(Math.max(0,1-(Math.hypot(...axis)*scale)**2))];
+}
+
+export function solveRigPose(rig,clip,time,pose,poses,ik=[]) {
   const offsets=rig.nodes.map(()=>({})),matrices=[];
   const channels=rig.clips[clip]?.channels??[];
   const seconds=channels.reduce((max,c)=>Math.max(max,c.times[c.times.length-1]),0);
-  for(const c of channels)offsets[c.node][c.path]=interpolate(c,seconds?Math.max(0,time)%seconds:0);
+  const playhead=seconds?time<=seconds?Math.max(time,0):time%seconds:0;
+  for(const c of channels)offsets[c.node][c.path]=interpolate(c,playhead);
+  const locals=rig.nodes.map((node,i)=>{
+    const local=matrix(node,offsets[i]),turn=poses?.[i]??(pose?.joint===i?pose.turn:0);
+    if(!turn)return local;
+    const angle=turn*Math.PI/360;
+    return multiply(local,matrix({rotation:[0,0,Math.sin(angle),Math.cos(angle)]},{}));
+  });
   function world(i){
     if(matrices[i])return matrices[i];
-    const node=rig.nodes[i];
-    let local=matrix(node,offsets[i]);
-    const turn=poses?.[i]??(pose?.joint===i?pose.turn:0);
-    if(turn){
-      const angle=turn*Math.PI/360;
-      local=multiply(local,matrix({rotation:[0,0,Math.sin(angle),Math.cos(angle)]},{}));
-    }
-    return matrices[i]=node.parent<0?local:multiply(world(node.parent),local);
+    const {parent}=rig.nodes[i];
+    return matrices[i]=parent<0?locals[i]:multiply(world(parent),locals[i]);
   }
+  for(const rule of ik){
+    if(!rule.influence)continue;
+    const chain=[];
+    for(let i=rig.nodes[rule.tip].parent;i>=0;i=rig.nodes[i].parent){
+      chain.push(i);
+      if(i===rule.root)break;
+    }
+    if(!chain.includes(rule.root))continue;
+    const goal=lerp(positionOf(world(rule.tip)),rule.target,rule.influence);
+    for(let iteration=0;iteration<24;iteration++){
+      if(Math.hypot(...vectorSubtract(goal,positionOf(world(rule.tip))))<.0001)break;
+      for(const joint of chain){
+        const origin=world(joint), pivot=positionOf(origin), end=positionOf(world(rule.tip));
+        const from=inverseDirection(origin,vectorSubtract(end,pivot)),to=inverseDirection(origin,vectorSubtract(goal,pivot));
+        if(!from||!to)continue;
+        const rotation=rotationBetween(from,to);
+        if(!rotation)continue;
+        locals[joint]=multiply(locals[joint],matrix({rotation},{}));
+        matrices.length=0;
+      }
+    }
+  }
+  return rig.nodes.map((_,i)=>world(i));
+}
+
+export function poseRig(rig,clip,time,pose,poses,morphWeights={},ik=[]) {
+  const matrices=solveRigPose(rig,clip,time,pose,poses,ik);
+  const world=i=>matrices[i];
   const palettes=rig.skins.map(s=>s.joints.map((joint,i)=>multiply(world(joint),s.bind[i])));
   return rig.parts.map(part=>{
     const placement=world(part.node),palette=palettes[part.skin];
-    const points=part.points.map((point,i)=>{
+    const activeMorphs=(part.morphs??[]).filter(target=>morphWeights[target.name]>0);
+    const points=part.points.map((vertex,i)=>{
+      const point=activeMorphs.reduce((p,target)=>p.map((n,axis)=>n+target.deltas[i][axis]*morphWeights[target.name]),vertex);
       let p;
       if(palette){
         const weights=part.weights[i],total=weights.reduce((a,b)=>a+b,0);
@@ -241,7 +293,7 @@ export function poseRig(rig,clip,time,pose,poses) {
       return rig.fit?p.map((v,axis)=>(v-rig.fit.center[axis])/rig.fit.size):p;
     });
     let directions=null;
-    if(part.normals){
+    if(part.normals&&!activeMorphs.length){
       const worldNormal=normalMatrix(placement), jointNormals=palette?.map(normalMatrix);
       directions=part.normals.map((normal,i)=>{
         if(!jointNormals)return worldNormal(normal);
@@ -263,7 +315,7 @@ export function textureImage(url) {
 }
 
 export async function loadStageTextures(stage) {
-  const urls=new Set();
+  const urls=new Set(stage?.goboImage?[stage.goboImage]:[]);
   for(const o of stage?.objects??[]){
     for(const m of [o,...(o.rig?.materials??[])])
       for(const key of ['baseMap','surfaceMap','normalMap'])if(m[key])urls.add(m[key]);

@@ -1,5 +1,6 @@
+import {validateRigEdits} from './rig-authoring.mjs';
 import {textureURL,validateRig} from './stage3d-assets.mjs';
-import {gripNames} from './stage3d-cinema.mjs';
+import {gripNames,lensKits} from './stage3d-cinema.mjs';
 import {motionNames,powerNames} from './stage3d-motion.mjs';
 
 export const shapes3D={box:'Box',sphere:'Sphere',cylinder:'Cylinder',sign:'Sign',mesh:'OBJ mesh',character:'GLB character'};
@@ -16,14 +17,17 @@ export function validateCamera3D(camera) {
   return camera&&finite(camera.azimuth,-180,180)&&finite(camera.elevation,-15,85)
     &&finite(camera.distance,1,30)&&finite(camera.targetX,-12,12)
     &&finite(camera.targetY,0,12)&&finite(camera.targetZ,-12,12)
-    &&(camera.zoomTo===undefined||finite(camera.zoomTo,14,135))
+    &&(camera.zoomTo===undefined||finite(camera.zoomTo,8,600))
     &&(camera.grip===undefined||own(gripNames,camera.grip))
     &&['travelX','travelY','travelZ'].every(key=>camera[key]===undefined||finite(camera[key],-12,12))
-    &&(camera.aperture===undefined||finite(camera.aperture,1.4,32))
+    &&(camera.aperture===undefined||finite(camera.aperture,.7,32))
     &&['focusNear','focusFar'].every(key=>camera[key]===undefined||finite(camera[key],.2,55))
     &&(camera.boom===undefined||finite(camera.boom,-40,60))&&(camera.swing===undefined||finite(camera.swing,-100,100))
     &&(camera.sway===undefined||finite(camera.sway,0,.5))&&(camera.inertia===undefined||finite(camera.inertia,.3,3))
-    &&(camera.roll===undefined||finite(camera.roll,-45,45));
+    &&(camera.roll===undefined||finite(camera.roll,-45,45))
+    &&(camera.lensKit===undefined||own(lensKits,camera.lensKit))
+    &&(camera.blades===undefined||Number.isInteger(camera.blades)&&(camera.blades===0||finite(camera.blades,3,16)))
+    &&(camera.focusObject===undefined||camera.focusObject===''||text(camera.focusObject));
 }
 
 export function validateStage3D(stage,duration=60) {
@@ -32,11 +36,15 @@ export function validateStage3D(stage,duration=60) {
     throw new Error('The 3D stage has invalid settings.');
   }
   if((stage.shadows!==undefined&&typeof stage.shadows!=='boolean')||
-    (stage.gobo!==undefined&&!['none','window','blinds'].includes(stage.gobo))||
+    (stage.gobo!==undefined&&!['none','window','blinds','foliage','image'].includes(stage.gobo))||
+    (stage.goboImage!==undefined&&!textureURL(stage.goboImage))||
+    (stage.goboScale!==undefined&&!finite(stage.goboScale,.2,12))||
+    (stage.goboRotation!==undefined&&!finite(stage.goboRotation,-180,180))||
     ['bloom','streak'].some(key=>stage[key]!==undefined&&!finite(stage[key],0,100))||
     (stage.atmosphere!==undefined&&(!stage.atmosphere||!color(stage.atmosphere.color)||!finite(stage.atmosphere.density,0,100)))||
     (stage.precipitation!==undefined&&(!stage.precipitation||!['none','rain','snow'].includes(stage.precipitation.kind)||
-      !finite(stage.precipitation.amount,0,100)||!finite(stage.precipitation.wind,-100,100)))||
+      !finite(stage.precipitation.amount,0,100)||!finite(stage.precipitation.wind,-100,100)||
+      (stage.precipitation.accumulation!==undefined&&!finite(stage.precipitation.accumulation,0,100))))||
     (stage.storm!==undefined&&(!stage.storm||!finite(stage.storm.start,0,duration)||
       !finite(stage.storm.interval,2,30)||!finite(stage.storm.strength,0,100)))||
     (stage.spacing!==undefined&&!finite(stage.spacing,.3,5))||
@@ -55,6 +63,7 @@ export function validateStage3D(stage,duration=60) {
     if(object.kind==='sign'&&!text(object.lettering))throw new Error('A sign needs lettering up to 100 characters.');
     if(['baseMap','surfaceMap','normalMap'].some(key=>object[key]!==undefined&&!textureURL(object[key]))||
       (object.shading!==undefined&&!['standard','skin','hair'].includes(object.shading))||
+      (object.colliderShape!==undefined&&(!['bounds','mesh'].includes(object.colliderShape)||(object.colliderShape==='mesh'&&object.kind!=='mesh')))||
       ['performer','collider'].some(key=>object[key]!==undefined&&typeof object[key]!=='boolean'))
       throw new Error('Invalid object shading or stage role.');
     if(object.typography!==undefined){
@@ -83,6 +92,7 @@ export function validateStage3D(stage,duration=60) {
     }
     if(object.kind==='character'){
       triangles+=validateRig(object.rig);
+      validateRigEdits(object);
       const r=object.rig;
       if(!r.fit||!Number.isInteger(object.clip??-1)||!finite(object.clip??-1,-1,r.clips.length-1)||
         (object.clipRate!==undefined&&!finite(object.clipRate,.1,3))||
@@ -105,6 +115,12 @@ export function validateStage3D(stage,duration=60) {
     }
   }
   if(triangles>triangleLimit)throw new Error('A 3D scene supports up to 12,000 imported triangles.');
+  for(const object of stage.objects){
+    const constraint=object.motion?.constraint;
+    if(constraint!==undefined&&(!constraint||!['tether','rod'].includes(constraint.kind)||
+      !ids.has(constraint.anchor)||constraint.anchor===object.id||!finite(constraint.length,.05,30)))
+      throw new Error('A motion constraint needs an anchor and a valid distance.');
+  }
   for(const key of ['axisFirst','axisSecond'])if(stage[key]!==undefined&&stage[key]!==''&&!ids.has(stage[key]))
     throw new Error('A continuity target is missing.');
   return stage;

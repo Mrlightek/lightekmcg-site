@@ -1,7 +1,7 @@
 import {loadStageTextures} from './stage3d-assets.mjs';
 import {stormFlash} from './stage3d-motion.mjs';
 import {renderStage3D} from './stage3d-render.mjs';
-import {orderedLayers} from './artwork.mjs';
+import {artworkRoles,cutoutChain,orderedLayers} from './artwork.mjs';
 import {focusAmount} from './cinematography.mjs';
 import {effectLayer,portraitLight,practicalLight,softLayer} from './shot-effects.mjs';
 import {drawMeasuredStage} from './measured-stage.mjs';
@@ -21,7 +21,7 @@ const floorEnd = 1360;
 
 export async function loadArt(project) {
   await loadStageTextures(project.stage3d);
-  const sources = new Set([chairAtlas, ...project.actors.flatMap(actor => [actor.art,...orderedLayers(actor.layers).map(layer=>layer.art)])]);
+  const sources = new Set([chairAtlas, ...project.actors.flatMap(actor => [actor.art,...orderedLayers(actor.layers).flatMap(layer=>layer.mask?[layer.art,layer.mask]:[layer.art])])]);
   const entries=await Promise.all([...sources].map(async url => {
     if(images.has(url))return [url,images.get(url)];
     const image=new Image();
@@ -213,20 +213,36 @@ function warpPortrait(c,img,w,h,angle) {
   }
 }
 
-function layeredPortrait(actor,base,view) {
-  const layers=orderedLayers(actor.layers);
+function layeredPortrait(actor,base,view,time) {
+  const layers=Object.keys(artworkRoles).filter(role=>actor.layers?.[role]);
   if(!layers.length)return base;
   const c=effectLayer('character-artwork',base.naturalWidth,base.naturalHeight);
   const {width,height}=c.canvas;
   c.drawImage(base,0,0);
-  for(const layer of layers){
+  for(const role of layers){
+    const layer=actor.layers[role];
     const art=images.get(layer.art);
     if(!art||!layer.opacity)continue;
     const scale=Math.min(width/art.naturalWidth,height/art.naturalHeight);
     const w=art.naturalWidth*scale,h=art.naturalHeight*scale;
     const pan=actor.layerMode==='depth'?(640-view.x)*layer.depth*.002/1280:0;
+    let source=art;
+    const mask=images.get(layer.mask);
+    if(mask){
+      const stencil=effectLayer('cutout-mask',art.naturalWidth,art.naturalHeight);
+      stencil.drawImage(art,0,0);
+      stencil.globalCompositeOperation='destination-in';
+      stencil.drawImage(mask,0,0,art.naturalWidth,art.naturalHeight);
+      stencil.globalCompositeOperation='source-over';
+      source=stencil.canvas;
+    }
+    c.save();
     c.globalAlpha=layer.opacity;
-    c.drawImage(art,(width-w)/2+(layer.x+pan)*width,(height-h)/2+layer.y*height,w,h);
+    for(const {pivot,angle} of cutoutChain(actor.layers,role,time)){
+      c.translate(pivot[0]*width,pivot[1]*height);c.rotate(angle);c.translate(-pivot[0]*width,-pivot[1]*height);
+    }
+    c.drawImage(source,(width-w)/2+(layer.x+pan)*width,(height-h)/2+layer.y*height,w,h);
+    c.restore();
   }
   c.globalAlpha=1;
   return c.canvas;
@@ -235,7 +251,7 @@ function layeredPortrait(actor,base,view) {
 function drawActor(c,a,p,time,showRig,light,softness,view) {
   const base=images.get(a.art);
   if(!base)return;
-  const img=layeredPortrait(a,base,view);
+  const img=layeredPortrait(a,base,view,time);
   const poseTransform=actorPose(a,time);
   const [x,y,w,h]=actorFrame({...a,...poseTransform});
   const reaction=dialogueReaction(p,a,time);

@@ -4,6 +4,7 @@ import base64
 import binascii
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
+import hashlib
 import os
 from pathlib import Path
 import re
@@ -18,6 +19,7 @@ import webbrowser
 from zipfile import ZIP_DEFLATED, ZipFile
 
 import nevaeh_director
+from dialogue import utterance, performance_render
 
 ROOT = Path(__file__).resolve().parent
 TOKEN = secrets.token_urlsafe(24)
@@ -112,6 +114,7 @@ class StudioHandler(SimpleHTTPRequestHandler):
             self.send_json({"token": TOKEN, "ffmpeg": bool(executable("ffmpeg")),
                             "blender": bool(self.blender()), "rhubarb": bool(rhubarb_executable()),
                             "customVoice": custom_worker() is not None,
+                            "poseCapture": sys.platform == "darwin" and bool(executable("osascript")) and bool(executable("ffprobe")),
                             "nevaehModel": nevaeh_director.model_name()})
         else:
             super().do_GET()
@@ -138,6 +141,12 @@ class StudioHandler(SimpleHTTPRequestHandler):
         try:
             if path == ["", "api", "voice"]:
                 self.voice()
+            elif path[:3] == ["", "api", "utterance"] and len(path) == 4:
+                self.utterance_graph(path[3])
+            elif path[:3] == ["", "api", "take-recovery"] and len(path) == 4:
+                self.take_recovery(path[3])
+            elif path == ["", "api", "pose-capture"]:
+                self.pose_capture()
             elif path == ["", "api", "lip-sync"]:
                 self.lip_sync()
             elif path == ["", "api", "nevaeh"]:
@@ -222,42 +231,152 @@ class StudioHandler(SimpleHTTPRequestHandler):
         self.send_json({"saved": True})
 
     def voice(self):
-        ffmpeg = executable("ffmpeg")
-        if not ffmpeg:
-            raise ValueError("Install FFmpeg to generate dialogue.")
         data = json.loads(self.body(18_000_000))
         line = str(data["text"]).strip()
         if not line or len(line) > 450:
             raise ValueError("Enter a line of up to 450 characters.")
-        style = data.get("voice")
+        ffmpeg = executable("ffmpeg")
+        if not ffmpeg:
+            raise ValueError("Install FFmpeg to generate dialogue.")
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory)
-            output = folder / "take.wav"
-            script = folder / "line.txt"
-            script.write_text(line, encoding="utf-8")
-            if data.get("reference"):
-                self.custom_voice(ffmpeg, folder, data["reference"], line, output)
-                self.send_data(output.read_bytes(), "audio/wav")
-                return
-            if Path("/usr/bin/say").is_file():
-                source = folder / "take.aiff"
-                run(["/usr/bin/say", "-v", "Samantha" if style == "warm" else "Alex",
-                     "-f", str(script), "-o", str(source)])
-                args = ["-i", str(source)]
-            elif sys.platform == "win32":
-                source = folder / "system-voice.wav"
-                self.windows_voice(script, source, style)
-                args = ["-i", str(source)]
-            else:
-                voice = "slt" if style == "warm" else "awb"
-                args = ["-f", "lavfi", "-i", f"flite=textfile=line.txt:voice={voice}"]
-            result = subprocess.run([ffmpeg, "-nostdin", "-v", "error", *args, "-ar", "48000",
-                                     "-ac", "1", str(output)], cwd=folder, capture_output=True, timeout=60)
-            if result.returncode:
-                if args[0] != "-f":
-                    raise ValueError("FFmpeg could not convert the generated speech.")
-                raise ValueError("Install a build of FFmpeg with libflite for Linux stock voices.")
+            output = self.render_voice(ffmpeg, folder, line, data.get("voice"), data.get("reference"))
             self.send_data(output.read_bytes(), "audio/wav")
+
+    def render_voice(self, ffmpeg, folder, line, style, reference=None, pace=None):
+        output = folder / "take.wav"
+        script = folder / "line.txt"
+        script.write_text(line, encoding="utf-8")
+        if reference:
+            self.custom_voice(ffmpeg, folder, reference, line, output)
+            return output
+        if Path("/usr/bin/say").is_file():
+            source = folder / "take.aiff"
+            args = ["/usr/bin/say", "-v", "Samantha" if style == "warm" else "Alex"]
+            if pace is not None:
+                args.extend(["-r", str(pace)])
+            run([*args, "-f", str(script), "-o", str(source)])
+            args = ["-i", str(source)]
+        elif sys.platform == "win32":
+            source = folder / "system-voice.wav"
+            self.windows_voice(script, source, style)
+            args = ["-i", str(source)]
+        else:
+            voice = "slt" if style == "warm" else "awb"
+            args = ["-f", "lavfi", "-i", f"flite=textfile=line.txt:voice={voice}"]
+        result = subprocess.run([ffmpeg, "-nostdin", "-v", "error", *args, "-ar", "48000",
+                                 "-ac", "1", str(output)], cwd=folder, capture_output=True, timeout=60)
+        if result.returncode:
+            if args[0] != "-f":
+                raise ValueError("FFmpeg could not convert the generated speech.")
+            raise ValueError("Install a build of FFmpeg with libflite for Linux stock voices.")
+        return output
+
+    def take_recovery(self, action):
+        explicit = os.environ.get("LIGHTEK_VOICE_RECOVERY")
+        folder = Path(explicit) if explicit else queue_directory().parent / "Voice Recovery"
+        target = folder / "last-pinned-take.json"
+        if action == "read":
+            with QUEUE_LOCK:
+                if not target.is_file():
+                    raise ValueError("There is no recent pinned take to recover.")
+                data = target.read_bytes()
+            self.send_data(data, "application/json")
+            return
+        if action != "save":
+            raise ValueError("Unknown take recovery operation.")
+        data = self.body(30_000_000)
+        manifest = json.loads(data)
+        try:
+            if manifest["format"] != "lightek.desktop.take-manifest" or manifest["version"] != 1:
+                raise ValueError("Invalid take recovery manifest.")
+            take = manifest["take"]
+            prefix, encoded = take["audio"].split(",", 1)
+            if not prefix.startswith("data:audio/") or not prefix.endswith(";base64"):
+                raise ValueError("Invalid recovery audio.")
+            audio = base64.b64decode(encoded, validate=True)
+            if hashlib.sha256(audio).hexdigest() != take["pin"]["sha256"]:
+                raise ValueError("The recovery audio does not match its pin.")
+        except (TypeError, KeyError, AttributeError, binascii.Error) as error:
+            raise ValueError("Invalid take recovery manifest.") from error
+        with QUEUE_LOCK:
+            folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+            atomic_bytes(target, data)
+        self.send_json({"saved": True})
+
+    def pose_capture(self):
+        if sys.platform != "darwin":
+            raise ValueError("Local video capture uses Apple Vision on macOS.")
+        ffmpeg, ffprobe = executable("ffmpeg"), executable("ffprobe")
+        if not ffmpeg or not ffprobe:
+            raise ValueError("Install FFmpeg and FFprobe before tracking video.")
+        payload = self.body(100_000_000)
+        if len(payload)<12 or payload[4:8] not in {b"ftyp", b"wide", b"moov", b"mdat"}:
+            raise ValueError("Choose a local MP4 or MOV clip.")
+        with tempfile.TemporaryDirectory(prefix="lightek-pose-") as directory:
+            folder = Path(directory)
+            video = folder / "source.mov"
+            video.write_bytes(payload)
+            run([ffmpeg,"-nostdin","-v","error","-protocol_whitelist","file,pipe","-i",str(video),
+                 "-vf","fps=8,scale=960:960:force_original_aspect_ratio=decrease","-frames:v","96",
+                 str(folder/"frame-%03d.jpg")], timeout=90)
+            images = sorted(folder.glob("frame-*.jpg"))
+            if len(images)<3:
+                raise ValueError("Choose a front-facing clip with at least three frames.")
+            data = run([ffprobe,"-v","error","-select_streams","v:0","-show_entries","stream=width,height",
+                        "-of","json",str(images[0])], timeout=20)
+            dimensions = json.loads(data.stdout)["streams"][0]
+            manifest = {"aspect":dimensions["width"]/dimensions["height"],
+                        "frames":[{"file":file.name,"time":i/8} for i,file in enumerate(images)]}
+            (folder/"frames.json").write_text(json.dumps(manifest),encoding="utf-8")
+            capture = run(["/usr/bin/osascript","-l","JavaScript",str(ROOT/"dialogue"/"pose_vision.js"),
+                           str(folder)], timeout=240)
+            self.send_json(json.loads(capture.stdout))
+
+    def utterance_graph(self, action):
+        data = json.loads(self.body(18_000_000 if action == "render" else 1_000_000))
+        try:
+            if action == "compile":
+                transcript = data["text"]
+                if not isinstance(transcript, str) or not 0 < len(transcript.strip()) <= 450:
+                    raise ValueError("Enter a line of up to 450 characters.")
+                base = {"rate":4.3, "pitch":0., "gain":0., "valence":0., "arousal":0.,
+                        "timbre":utterance.spec("neutral", [0, 0, 0])}
+                graph = utterance.validate(utterance.conversation(transcript, base, utterance.Clock(120), drift=False))
+            else:
+                graph = utterance.decode(data["graph"])
+            if len(graph.segments) > 64 or graph.segments[-1].end > 120_000:
+                raise ValueError("A standalone dialogue graph supports 64 segments and up to two minutes.")
+            transcript = " ".join(event.text for event in graph.segments if event.kind == "speech")
+            if len(transcript) > 450:
+                raise ValueError("Spoken dialogue must fit in 450 characters.")
+            if action in ("compile", "validate"):
+                self.send_json({"graph": graph.data(), "transcript": transcript})
+                return
+            if action != "render":
+                raise ValueError("Unknown utterance operation.")
+            ffmpeg = executable("ffmpeg")
+            if not ffmpeg:
+                raise ValueError("Install FFmpeg to render a directed take.")
+            with tempfile.TemporaryDirectory(prefix="lightek-utterance-") as directory:
+                folder = Path(directory)
+                pieces = []
+                for index, event in enumerate(graph.segments):
+                    if event.kind != "speech":
+                        continue
+                    piece = folder / str(index)
+                    piece.mkdir()
+                    pieces.append(self.render_voice(ffmpeg, piece, event.text, data.get("voice"),
+                                                   data.get("reference"), performance_render.native_pace(event)))
+                take = folder / "directed.wav"
+                timing = performance_render.compile_wave(graph, pieces, take, ffmpeg, False)
+                if graph.mastering:
+                    performance_render.normalize_take(ffmpeg, take, graph.mastering)
+                payload = take.read_bytes()
+                self.send_json({"audio":base64.b64encode(payload).decode("ascii"), "timing":timing,
+                                "sha256":hashlib.sha256(payload).hexdigest()})
+        except (AttributeError, IndexError, KeyError, TypeError) as error:
+            raise ValueError("The utterance graph contains malformed fields.") from error
 
     @staticmethod
     def windows_voice(script, output, style):
@@ -352,6 +471,14 @@ try {
         if action == "finish-exr":
             self.finish_exr(job)
             return
+        if action == "audio":
+            chunk = self.body(6_000_000)
+            if not chunk or len(chunk) % 2:
+                raise ValueError("The episode audio chunk is invalid.")
+            with (job / "sound.pcm").open("ab") as sound:
+                sound.write(chunk)
+            self.send_json({"bytes": len(chunk)})
+            return
         if action == "frames":
             data = self.body(10_000_000)
             file = job / "frames.mjpeg"
@@ -364,15 +491,32 @@ try {
         ffmpeg = executable("ffmpeg")
         if not ffmpeg:
             raise ValueError("Install FFmpeg to export MP4.")
-        sound = job / "sound.wav"
-        sound.write_bytes(self.body(25_000_000))
+        rate = parse_qs(urlsplit(self.path).query).get("fps", ["24"])[0]
+        if rate not in {"24000/1001", "24", "25", "30000/1001", "30", "50", "60000/1001", "60"}:
+            raise ValueError("Unsupported delivery frame rate.")
+        pcm = job / "sound.pcm"
+        if pcm.is_file():
+            audio = ["-f", "s16le", "-ar", "48000", "-ac", "1", "-i", str(pcm)]
+        else:
+            sound = job / "sound.wav"
+            sound.write_bytes(self.body(25_000_000))
+            audio = ["-i", str(sound)]
         out = job / "cut.mp4"
-        run([ffmpeg, "-nostdin", "-y", "-v", "error", "-threads", "2", "-r", "24", "-f",
-             "mjpeg", "-i", str(job / "frames.mjpeg"), "-i", str(sound), "-c:v", "libx264",
+        run([ffmpeg, "-nostdin", "-y", "-v", "error", "-threads", "2", "-r", rate, "-f",
+             "mjpeg", "-i", str(job / "frames.mjpeg"), *audio, "-c:v", "libx264",
              "-threads", "2", "-pix_fmt", "yuv420p", "-c:a", "aac", "-movflags", "+faststart",
-             "-shortest", str(out)], timeout=300)
-        self.send_data(out.read_bytes(), "video/mp4", filename="Lightek-Studio-Cut.mp4")
+             "-shortest", str(out)], timeout=1800 if pcm.is_file() else 300)
+        self.send_file(out, "video/mp4")
         shutil.rmtree(job)
+
+    def send_file(self, path, mime):
+        self.send_response(200)
+        self.send_header("Content-Type", mime)
+        self.send_header("Content-Length", str(path.stat().st_size))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        with path.open("rb") as source:
+            shutil.copyfileobj(source, self.wfile)
 
     def append_exr(self, job):
         archive = job / "frames.zip"
@@ -381,7 +525,7 @@ try {
         number = parse_qs(urlsplit(self.path).query).get("frame", [""])[0]
         if not re.fullmatch(r"[0-9]{1,6}", number):
             raise ValueError("Invalid EXR frame number.")
-        data = self.body(80_000_000)
+        data = self.body(155_000_000)
         if not data.startswith(b"\x76\x2f\x31\x01") or len(data) < 250:
             raise ValueError("Studio could not encode the EXR frame.")
         with ZipFile(archive, "a", compression=ZIP_DEFLATED, compresslevel=1) as frames:

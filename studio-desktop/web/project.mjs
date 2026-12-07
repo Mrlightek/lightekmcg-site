@@ -1,3 +1,4 @@
+import {graphDocument,validatePinned} from './dialogue-graph.mjs';
 import {validateProduction} from './production-format.mjs';
 import {validateCamera3D,validateStage3D} from './stage3d-project.mjs';
 import {validArtwork,validLipMarks} from './artwork.mjs';
@@ -261,9 +262,10 @@ export function readProject(p) {
   }
   if (ids.size !== actors.length || !Array.isArray(p.shots) || !p.shots.length || p.shots.length > 48
       || !p.shots.some(s => s.start === 0)
-      || p.shots.some(s => !text(s.id) || !text(s.name) || !number(s.focal,14,135)
+      || p.shots.some(s => !text(s.id) || !text(s.name) || !number(s.focal,8,600)
         || !stamp(s.start,p.duration) || (s.target !== 'both' && !ids.has(s.target))
-        || (s.camera3d !== undefined && !validateCamera3D(s.camera3d))
+        || (s.camera3d !== undefined && (!validateCamera3D(s.camera3d)||
+          (s.camera3d.focusObject&&!p.stage3d?.objects.some(object=>object.id===s.camera3d.focusObject))))
         || (s.focus !== undefined && !validFocus(s.focus,ids))
         || (s.lighting !== undefined && !validLighting(s.lighting,ids))
         || (s.gate !== undefined && !Object.prototype.hasOwnProperty.call(cameraGates,s.gate))
@@ -299,6 +301,10 @@ export function readProject(p) {
     ||!Array.isArray(p.blend.notes)||p.blend.objects.some(o=>!o||!text(o.name,1000)
       ||(o.camera&&!number(o.camera.lens,.01,100000))))) {
     throw new Error('The legacy scene data is invalid.');
+  }
+  for(const line of p.lines){
+    if(line.utterance!==undefined)graphDocument(line.utterance);
+    for(const take of line.takes)validatePinned(take);
   }
   return p;
 }

@@ -143,8 +143,86 @@ async function mixSamples(project) {
 }
 
 
-export async function makeMix(project,from=0,to=Infinity) {
-  return wav((await mixSamples(project)).subarray(from*sampleRate/fps,to*sampleRate/fps));
+function renderWave(samples,from,to,lead){
+  const selected=samples.subarray(from*sampleRate/fps,to*sampleRate/fps);
+  const prefix=Math.round(lead*sampleRate);
+  if(!prefix)return wav(selected);
+  const out=new Float32Array(prefix+selected.length);
+  out.set(selected,prefix);
+  return wav(out);
+}
+export async function makeMix(project,from=0,to=Infinity,lead=0) {
+  return renderWave(await mixSamples(project),from,to,lead);
+}
+
+export async function* episodeWaveChunks(positions,from,to,lead=0){
+  if(lead>0)yield wav(new Float32Array(Math.round(sampleRate*lead))).slice(44);
+  for(const {clip,start,end} of positions){
+    const first=Math.max(from,start),last=Math.min(to,end);
+    if(last<=first)continue;
+    const raw=await mixSamples(clip.scene);
+    const select=raw.subarray((first-start+clip.inFrame)*sampleRate/fps,(last-start+clip.inFrame)*sampleRate/fps);
+    const fade=Math.min(Math.round(sampleRate*.004),Math.floor(select.length/2));
+    for(let i=0;i<fade;i++){
+      select[i]*=i/fade;select[select.length-1-i]*=i/fade;
+    }
+    yield wav(select).slice(44);
+  }
+}
+
+export async function prepareEpisodePlayback(positions,frame){
+  const clock=context();
+  await clock.resume();
+  const first=positions.findIndex(entry=>frame<entry.end);
+  const buffers=new Map(),playing=new Set();
+  const load=index=>{
+    if(!positions[index])return Promise.resolve(null);
+    if(!buffers.has(index)){
+      const {clip}=positions[index];
+      buffers.set(index,mixSamples(clip.scene).then(samples=>{
+        const data=samples.subarray(clip.inFrame*sampleRate/fps,clip.outFrame*sampleRate/fps);
+        const buffer=clock.createBuffer(1,data.length,sampleRate);
+        buffer.copyToChannel(data,0);
+        return buffer;
+      }));
+    }
+    return buffers.get(index);
+  };
+  const initial=await load(first);
+  return offset=>{
+    if(!initial)throw new Error('The episode has no media at this time.');
+    const start=clock.currentTime+.05;
+    let active=true, scheduled=first, heard=offset;
+    function schedule(buffer,index){
+      if(!active||!buffer)return;
+      const entry=positions[index], when=start+entry.start/fps-offset, passed=Math.max(0,clock.currentTime-when);
+      if(passed>=buffer.duration)return;
+      const source=clock.createBufferSource();
+      source.buffer=buffer;source.connect(clock.destination);
+      source.start(Math.max(clock.currentTime,when),passed);
+      playing.add(source);
+      source.onended=()=>{playing.delete(source);source.disconnect();buffers.delete(index);};
+    }
+    schedule(initial,first);
+    function lookahead(){
+      if(!active||scheduled+1>=positions.length)return;
+      const next=scheduled+1;
+      if(positions[next].start/fps>heard+7)return;
+      scheduled=next;
+      load(next).then(buffer=>schedule(buffer,next)).catch(()=>{});
+    }
+    return {time(now){
+      const stamp=clock.getOutputTimestamp?.();
+      const current=stamp?.performanceTime>0?Math.min(clock.currentTime,stamp.contextTime+(now-stamp.performanceTime)/1000):
+        clock.currentTime-(clock.baseLatency||0)-(clock.outputLatency||0);
+      heard=Math.max(heard,offset+current-start);
+      lookahead();return heard;
+    },stop(){
+      active=false;
+      for(const source of playing){source.stop();source.disconnect();}
+      playing.clear();buffers.clear();
+    }};
+  };
 }
 
 async function sequenceSamples(clips) {
@@ -167,8 +245,8 @@ async function sequenceSamples(clips) {
   return output;
 }
 
-export async function makeSequenceMix(clips,from=0,to=Infinity) {
-  return wav((await sequenceSamples(clips)).subarray(from*sampleRate/fps,to*sampleRate/fps));
+export async function makeSequenceMix(clips,from=0,to=Infinity,lead=0) {
+  return renderWave(await sequenceSamples(clips),from,to,lead);
 }
 
 export function preparePlayback(project,options) {

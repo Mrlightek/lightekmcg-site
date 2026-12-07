@@ -1,7 +1,7 @@
 import {blankProject,fps,readProject} from './project.mjs';
 import {blankStage3D,defaultCamera3D,newObject3D} from './stage3d-project.mjs';
 import {workshopLayout} from './stage3d-motion.mjs';
-import {clipLimit,sceneFrames,sequenceLimit} from './sequence.mjs';
+import {clipLimit,editLimits,readSequence,sceneFrames,sequenceLimit} from './sequence.mjs';
 
 import {readBible,readPack} from './production-format.mjs';
 
@@ -118,6 +118,25 @@ export function buildPackReels(pack,id){
   }
   commit();
   return reels;
+}
+
+export function assembleEpisode(reels,title){
+  if(!Array.isArray(reels)||!reels.length)throw new Error('Build production reels before assembling this episode.');
+  return readSequence({format:'lightek.sequence',version:1,episode:true,title:String(title).slice(0,100),
+    clips:reels.flatMap(reel=>reel.clips)});
+}
+
+export function readSeries(document){
+  if(document?.format!=='lightek.series'||document.version!==1||typeof document.title!=='string'||!document.title.trim()||
+    document.title.length>100||!Array.isArray(document.episodes)||document.episodes.length>40)throw new Error('Choose a .ltkseries workspace.');
+  const seen=new Set();
+  for(const episode of document.episodes){
+    if(!episode||typeof episode.id!=='string'||!episode.id||seen.has(episode.id)||
+      typeof episode.name!=='string'||!episode.name.trim()||episode.name.length>100||!episode.edit?.episode)
+      throw new Error('The workspace contains an invalid episode.');
+    seen.add(episode.id);readSequence(episode.edit);
+  }
+  return document;
 }
 
 const tc=frames=>{
@@ -251,7 +270,7 @@ export function importEditorial(source,kind,sequence,id){
   const read={otio:otioEvents,xml:xmlEvents,edl:edlEvents}[kind];
   if(!read)throw new Error('Choose an OTIO, EDL, or Final Cut Pro 7 XML file.');
   const events=read(source);
-  if(!events.length||events.length>clipLimit)throw new Error('The edit must contain 1–24 picture cuts.');
+  if(!events.length||events.length>editLimits(sequence).clips)throw new Error('The editorial cut count exceeds this edit’s limit.');
   const known=editableCuts(sequence);
   let record=events[0].record??0;
   const clips=events.map(event=>{

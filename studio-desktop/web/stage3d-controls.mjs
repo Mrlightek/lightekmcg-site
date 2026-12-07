@@ -1,4 +1,4 @@
-import {blockingCheck,gripDefaults,gripNames} from './stage3d-cinema.mjs';
+import {blockingCheck,gripDefaults,gripNames,lensKits} from './stage3d-cinema.mjs';
 import {motionNames,powerNames,worldNames} from './stage3d-motion.mjs';
 import {defaultCamera3D} from './stage3d-project.mjs';
 
@@ -15,7 +15,10 @@ export function extendedStageControls(ui,stage,shot) {
   const selected=key=>stage.objects.find(o=>o.id===stage[key]);
   return heading('Lighting and atmosphere',
     check('Cast shadows','3d-stage-shadows',stage.shadows)+
-    select('Gobo','3d-stage-gobo',[['none','Open beam'],['window','Window grid'],['blinds','Blinds']],stage.gobo??'none')+
+    select('Gobo','3d-stage-gobo',[['none','Open beam'],['window','Window grid'],['blinds','Blinds'],['foliage','Foliage'],...(stage.goboImage?[['image','Custom image']]:[])],stage.gobo??'none')+
+    button('Load gobo image','data-action="3d-gobo-file"')+
+    (stage.gobo==='image'?field('Gobo projection width (m)','3d-stage-goboScale',stage.goboScale??4,.2,12,.1)+
+      field('Gobo rotation (°)','3d-stage-goboRotation',stage.goboRotation??0,-180,180,1):'')+
     '<div class="group">'+field('Bloom (%)','3d-stage-bloom',stage.bloom??0,0,100,1)+
     field('Lens streak (%)','3d-stage-streak',stage.streak??0,0,100,1)+
     field('Volume density (%)','3d-atmosphere-density',a.density,0,100,1)+picker('Volume tint','3d-atmosphere-color',a.color)+
@@ -24,7 +27,8 @@ export function extendedStageControls(ui,stage,shot) {
     field('Lightning interval (s)','3d-storm-interval',s.interval,2,30,.25)+'</div>'+
     select('Volume precipitation','3d-precip-kind',[['none','None'],['rain','Rain'],['snow','Snow']],p.kind)+
     (p.kind!=='none'?'<div class="group">'+field('Precipitation amount (%)','3d-precip-amount',p.amount,0,100,1)+
-      field('Precipitation wind (%)','3d-precip-wind',p.wind,-100,100,1)+'</div>':''))+
+      field('Precipitation wind (%)','3d-precip-wind',p.wind,-100,100,1)+
+      field('Surface accumulation (%)','3d-precip-accumulation',p.accumulation??0,0,100,1)+'</div>':''))+
 
     heading('Creator Workshop','<div class="actions">'+Object.entries(worldNames).map(([key,label])=>
       button('Build '+label,'data-action="3d-world-'+key+'"')).join('')+'</div>')+
@@ -40,11 +44,13 @@ export function extendedStageControls(ui,stage,shot) {
       button('Export six-angle dailies','data-action="3d-dailies"')+'</div>');
 }
 
-export function extendedObjectControls(ui,object) {
+export function extendedObjectControls(ui,object,stage) {
   const {field,select,button,heading,picker,check}=ui;
   const motion=object.motion, power=object.power;
   return heading('Stage role',check('Performer','3d-object-performer',object.performer??!!object.rig)+
-    check('Collision solid','3d-object-collider',object.collider))+
+    check('Collision solid','3d-object-collider',object.collider)+
+    (object.kind==='mesh'&&object.collider?select('Collision shape','3d-object-colliderShape',
+      [['bounds','Box bounds'],['mesh','Static triangle mesh']],object.colliderShape??'bounds'):'') )+
     heading('Surface and maps',
       select('Shading model','3d-object-shading',[['standard','PBR'],['skin','Skin'],['hair','Hair']],object.shading??'standard')+
       '<div class="actions">'+[['baseMap','Base color'],['surfaceMap','Roughness and metalness'],['normalMap','Normal']].map(([key,label])=>
@@ -62,7 +68,10 @@ export function extendedObjectControls(ui,object) {
         field('Jump speed (m/s)','3d-motion-launch',motion.launch,0,12,.1)+field('Bounce','3d-motion-bounce',motion.bounce,0,.9,.05)+
         field('Floor friction','3d-motion-friction',motion.friction,0,1,.05)+
         field('Motion mass','3d-motion-mass',motion.mass??Math.max(.1,Math.min(500,object.width*object.height*object.depth)),.1,500,.1)+'</div>'+
-        check('Glowing trail','3d-motion-trail',motion.trail):''))+
+        check('Glowing trail','3d-motion-trail',motion.trail)+
+        select('Motion anchor','3d-constraint-anchor',[['','Free motion'],...stage.objects.filter(o=>o!==object).map(o=>[o.id,o.name])],motion.constraint?.anchor??'')+
+        (motion.constraint?select('Constraint','3d-constraint-kind',[['tether','Tether'],['rod','Fixed-length link']],motion.constraint.kind)+
+          field('Constraint length (m)','3d-constraint-length',motion.constraint.length,.05,30,.05):''):''))+
     heading('Power effect',select('Power','3d-power-kind',Object.entries(powerNames),power?.kind??'none')+
       (power?.kind&&power.kind!=='none'?picker('Power color','3d-power-color',power.color)+
         '<div class="group">'+field('Power start (s)','3d-power-start',power.start,0,ui.duration-1/24,1/24)+
@@ -98,9 +107,12 @@ function rigControls({field,select,heading,duration,button},object) {
       [['default','Use object shader'],['standard','PBR'],['skin','Skin'],['hair','Hair']],object.materialStyles?.[i]??'default')).join(''));
 }
 
-export function gripControls({field,select},camera) {
+export function gripControls({field,select},camera,objects=[]) {
   const c={...gripDefaults,...camera};
-  return select('Camera rig','3d-camera-grip',Object.entries(gripNames),c.grip)+
+  return select('Optical lens kit','3d-camera-lensKit',[['','Custom'],...Object.entries(lensKits).map(([key,kit])=>[key,kit[0]])],camera.lensKit??'')+
+    select('Focus tracking target','3d-camera-focusObject',[['','Manual rack'],...objects.map(object=>[object.id,object.name])],camera.focusObject??'')+
+    select('Aperture blades','3d-camera-blades',[[0,'Round'],...Array.from({length:14},(_,i)=>[i+3,String(i+3)])],camera.blades??0)+
+    select('Camera rig','3d-camera-grip',Object.entries(gripNames),c.grip)+
     '<div class="group">'+(c.grip!=='orbit'?field('Rig travel X (m)','3d-camera-travelX',c.travelX,-12,12,.1)+
       (c.grip!=='rail'?field('Rig travel Y (m)','3d-camera-travelY',c.travelY,-12,12,.1):'')+
       field('Rig travel Z (m)','3d-camera-travelZ',c.travelZ,-12,12,.1)+
@@ -108,7 +120,7 @@ export function gripControls({field,select},camera) {
     (c.grip==='crane'?field('Boom pitch (°)','3d-camera-boom',c.boom,-40,60,1)+field('Turret swing (°)','3d-camera-swing',c.swing,-100,100,1):'')+
     (c.grip==='steadicam'?field('Weight shift (m)','3d-camera-sway',c.sway,0,.5,.005):'')+
     field('Camera roll (°)','3d-camera-roll',c.roll,-45,45,1)+
-    field('Aperture (f-stop)','3d-camera-aperture',camera.aperture??32,1.4,32,.1)+
+    field('Aperture (f-stop)','3d-camera-aperture',camera.aperture??32,.7,32,.1)+
     field('Focus at cut in (m)','3d-camera-focusNear',c.focusNear,.2,55,.1)+
     field('Focus at cut out (m)','3d-camera-focusFar',c.focusFar,.2,55,.1)+'</div>';
 }

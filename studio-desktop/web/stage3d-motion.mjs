@@ -1,3 +1,4 @@
+import {buildMeshContact,constrainBody,intersectMesh} from './stage3d-contacts.mjs';
 export const motionNames={jump:'Jump',slide:'Slide',drop:'Drop'};
 export const powerNames={none:'None',aura:'Aura',impact:'Impact ring',orbit:'Orbit sparks',flight:'Flight',speed:'Speed',strength:'Strength',shield:'Shield',solar:'Solar light'};
 export const worldNames={courtyard:'Courtyard',rooftop:'Rooftop',arena:'Training arena',city:'City district',island:'Island',frontier:'Frontier',resort:'Creator resort'};
@@ -38,26 +39,48 @@ function bodyAt(object,time){
 function staticContacts(object,body,obstacles) {
   const {position:p,velocity:v}=body,{bounce,friction}=object.motion;
   let [x,y,z]=p;
-  const wall=(px,pz)=>obstacles.some(b=>y<b.y+b.height-.001&&y+object.height>b.y&&overlaps(object,px,pz,b));
+  const boxes=obstacles.filter(item=>!item.meshContact), meshes=obstacles.filter(item=>item.meshContact);
+  const [halfX,halfZ]=footprint(object);
+  const corners=[[0,0],[-halfX*.96,-halfZ*.96],[-halfX*.96,halfZ*.96],[halfX*.96,-halfZ*.96],[halfX*.96,halfZ*.96]];
+  const sweep=(from,to)=>meshes.some(mesh=>{
+    const hit=intersectMesh(mesh,from,to);
+    return hit!==null&&hit>.0001;
+  });
+  const wall=(px,pz)=>boxes.some(b=>y<b.y+b.height-.001&&y+object.height>b.y&&overlaps(object,px,pz,b))||
+    meshes.length&&corners.some(([dx,dz])=>[.1,.5,.9].some(level=>{
+      const h=y+object.height*level;
+      return sweep([x+dx,h,z+dz],[px+dx,h,pz+dz]);
+    }));
   if(wall(x+v[0]*stepSize,z))v[0]*=-bounce;
   else x+=v[0]*stepSize;
   if(wall(x,z+v[2]*stepSize))v[2]*=-bounce;
   else z+=v[2]*stepSize;
   v[1]-=9.81*stepSize;
   const newY=y+v[1]*stepSize;
-  const surface=obstacles.reduce((floor,b)=>{
+  let surface=boxes.reduce((floor,b)=>{
     const top=b.y+b.height;
     return y>=top-.001&&overlaps(object,x,z,b)?Math.max(floor,top):floor;
   },0);
-  if(newY<=surface){
-    y=surface;
-    v[1]=v[1]<-.45?-v[1]*bounce:0;
+  if(v[1]<=0)for(const [dx,dz] of corners){
+    for(const mesh of meshes){
+      const top=y+.007, bottom=newY-.007;
+      const hit=intersectMesh(mesh,[x+dx,top,z+dz],[x+dx,bottom,z+dz]);
+      if(hit!==null)surface=Math.max(surface,top+(bottom-top)*hit);
+    }
+  }
+  if(newY<=surface+.0001){
+    y=surface;v[1]=v[1]<-.45?-v[1]*bounce:0;
     const drag=1-stepSize*friction*8;
     v[0]*=drag;v[2]*=drag;
   }else{
-    const ceiling=obstacles.find(b=>v[1]>0&&y+object.height<=b.y&&newY+object.height>=b.y&&overlaps(object,x,z,b));
-    y=ceiling?ceiling.y-object.height:newY;
-    if(ceiling)v[1]*=-bounce;
+    const ceiling=boxes.find(b=>v[1]>0&&y+object.height<=b.y&&newY+object.height>=b.y&&overlaps(object,x,z,b));
+    let maximum=ceiling?ceiling.y-object.height:Infinity;
+    if(v[1]>0)for(const [dx,dz] of corners)for(const mesh of meshes){
+      const hit=intersectMesh(mesh,[x+dx,y+object.height,z+dz],[x+dx,newY+object.height,z+dz]);
+      if(hit!==null&&hit>.0001)maximum=Math.min(maximum,y+(newY-y)*hit);
+    }
+    y=Math.min(newY,maximum);
+    if(maximum<Infinity)v[1]*=-bounce;
   }
   body.position=[x,y,z];
 }
@@ -86,7 +109,8 @@ export function motionPosition(stage,object,time) {
   let sim=cache.get(stage);
   if(!sim){
     const moving=stage.objects.filter(o=>o.motion);
-    sim={step:0,moving,static:stage.objects.filter(o=>o.collider&&!o.motion&&!o.drop),
+    sim={step:0,moving,static:stage.objects.filter(o=>o.collider&&!o.motion&&!o.drop).map(o=>[o,
+        o.colliderShape==='mesh'&&o.geometry?buildMeshContact(o):null]),
       history:new Map(moving.map(o=>[o,[blockingPosition(o,0)]])),bodies:new Map()};
     cache.set(stage,sim);
   }
@@ -94,9 +118,9 @@ export function motionPosition(stage,object,time) {
   while(sim.step<steps){
     const tick=++sim.step*stepSize;
     const active=[];
-    const solids=sim.static.map(o=>{
+    const solids=sim.static.map(([o,meshContact])=>{
       const [x,y,z]=blockingPosition(o,tick);
-      return {...o,x,y,z};
+      return {...o,x,y,z,meshContact};
     });
     for(const o of sim.moving){
       if(tick<o.motion.start-1e-8)continue;
@@ -108,6 +132,10 @@ export function motionPosition(stage,object,time) {
     for(let i=0;i<active.length;i++)for(let j=0;j<i;j++){
       const a=active[i],b=active[j];
       dynamicContact(a,b,sim.bodies.get(a),sim.bodies.get(b));
+    }
+    for(const o of sim.moving)if(o.motion.constraint&&sim.bodies.has(o)){
+      const rule=o.motion.constraint,target=stage.objects.find(item=>item.id===rule.anchor);
+      if(target)constrainBody(sim.bodies.get(o),rule,sim.bodies.get(target)?.position??blockingPosition(target,tick));
     }
     for(const o of sim.moving)sim.history.get(o).push(sim.bodies.get(o)?.position.slice()??blockingPosition(o,tick));
   }

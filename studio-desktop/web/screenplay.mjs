@@ -23,7 +23,7 @@ export function parseScreenplay(source) {
     if(!line){speech=null;continue;}
     const forced=/^\.[^.\s]/.test(line);
     if(slug.test(line)||forced) {
-      scene={heading:line.slice(forced?1:0).trim(),offset:lineStart,line:index+1,shots:[],dialogue:[],directions:[],actions:[]};
+      scene={heading:line.slice(forced?1:0).trim(),offset:lineStart,line:index+1,shots:[],dialogue:[],directions:[],actions:[],actionLines:[]};
       scenes.push(scene);speech=null;continue;
     }
     if(!scene){
@@ -50,7 +50,7 @@ export function parseScreenplay(source) {
       scene.dialogue.push(speech);continue;
     }
     if(speech&&!/^\([^)]*\)$/.test(line))speech.text+=(speech.text?' ':'')+line;
-    else if(!speech)scene.actions.push(line);
+    else if(!speech){scene.actions.push(line);scene.actionLines.push(index+1);}
   }
   for(const scene of scenes)scene.dialogue=scene.dialogue.filter(line=>line.text);
   return {title,scenes};
@@ -110,6 +110,47 @@ export function blockScreenplayScene(project,scene,title,fps) {
     ...(compiled?{stage3d:validateStage3D(compiled.stage,duration),use3D:true}:{}),
     ...(scene.actions?.length?{planning:{...(project.planning??emptyPlanning()),
       notes:[project.planning?.notes,scene.actions.join('\n')].filter(Boolean).join('\n\n').slice(0,notesLimit)}}:{})};
+}
+
+export function inferBlocking(project,scene,fps) {
+  if(!scene?.actions.length)throw new Error('Select a scene with screenplay action.');
+  const cast=[...project.actors,...(project.stage3d?.objects.filter(object=>object.performer)||[])].map(actor=>actor.name)
+    .filter((name,index,all)=>all.indexOf(name)===index).sort((a,b)=>b.length-a.length);
+  const existing=project.stage3d?.objects??[], marks=new Map(), cues=[];
+  const mentions=(text,name)=>(' '+speakerKey(text).replace(/[^\p{L}\p{N} ]/gu,' ')+' ').includes(' '+speakerKey(name)+' ');
+  const point=(value)=>parseFloat(value.toFixed(3));
+  const cue=(time,actor,location,line)=>({kind:'BLOCK',value:(Math.round(time*fps)/fps)+' '+JSON.stringify(actor)+' '+location.map(point).join(' '),line});
+  let clock=0;
+  scene.actions.forEach((action,i)=>{
+    const actor=cast.find(name=>mentions(action,name)), line=scene.actionLines?.[i]??scene.line;
+    const verb=/\b(enters?|cross(?:es)?|walks?|moves?|steps?|approaches?|exits?|leaves?)\b/i.exec(action);
+    if(!actor||!verb||clock>=57)return;
+    const lower=action.toLowerCase(), previous=marks.get(actor)??[0,0,0];
+    const toward=existing.find(object=>object.name!==actor&&mentions(action.slice(verb.index+verb[0].length),object.name));
+    let x=previous[0],z=previous[2];
+    if(toward){x=toward.x;z=toward.z+Math.max(.7,toward.depth*.5+.3);}
+    if(/\bright\b/i.test(lower))x=2.4;
+    if(/\bleft\b/i.test(lower))x=-2.4;
+    if(/\bcenter\b/i.test(lower))x=0;
+    if(/\bupstage\b/i.test(lower))z=-2;
+    if(/\bdownstage\b/i.test(lower))z=2;
+    if(/^cross/i.test(verb[0])&&x===previous[0])x=previous[0]>0?-2.4:2.4;
+    if(/^enters?/i.test(verb[0])){
+      const entry=/\bright\b/i.test(lower)?5:-5;
+      cues.push(cue(clock,actor,[entry,0,z],line));
+      x=/\bto\b/i.test(lower)?x:entry*.36;
+      clock+=1.2;
+    }else{
+      if(!marks.has(actor))cues.push(cue(clock,actor,previous,line));
+      if(/^(exits?|leaves?)/i.test(verb[0]))x=x>0?5:-5;
+      clock+=1.25;
+    }
+    const next=[Math.max(-12,Math.min(12,x)),0,Math.max(-12,Math.min(12,z))];
+    cues.push(cue(clock,actor,next,line));marks.set(actor,next);
+    clock+=.45;
+  });
+  if(!cues.length)throw new Error('No named performer entrances, exits, or moves to stage marks were recognized.');
+  return cues;
 }
 
 function compileStageDirections(project,directions,shots,fps) {

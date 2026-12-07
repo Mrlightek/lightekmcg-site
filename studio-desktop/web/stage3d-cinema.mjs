@@ -1,3 +1,16 @@
+import {motionPosition} from './stage3d-motion.mjs';
+import {poseRig} from './stage3d-assets.mjs';
+
+export const lensKits={
+  wide14:['14 mm Extreme Wide',14,5.6,1,9],wide18:['18 mm Interior Wide',18,4,1,9],
+  prime24:['24 mm Wide Prime',24,4,1,9],prime35:['35 mm Narrative Prime',35,2.8,1,9],
+  prime50:['50 mm Standard Prime',50,2,1,9],prime65:['65 mm Dialogue Prime',65,2.8,1,9],
+  prime85:['85 mm Portrait Prime',85,2,1,11],prime100:['100 mm Detail Prime',100,4,1,9],
+  prime135:['135 mm Long Prime',135,2.8,1,11],anam40:['40 mm Anamorphic 1.5×',40,2.8,1.5,9],
+  anam50:['50 mm Anamorphic 2×',50,2.8,2,9],anam75:['75 mm Anamorphic 2×',75,2.8,2,9],
+  zoom24:['24–70 mm Standard Zoom',35,2.8,1,9,24,70],zoom70:['70–200 mm Telephoto Zoom',100,2.8,1,9,70,200]
+};
+
 export const gripNames={orbit:'Free orbit',rail:'Dolly rail',crane:'Technocrane',steadicam:'Steadicam'};
 export const gripDefaults={grip:'orbit',travelX:2,travelY:1,travelZ:-1,aperture:16,focusNear:7,focusFar:7,boom:15,swing:12,sway:.045,inertia:1,roll:0};
 export const radians=degrees=>degrees*Math.PI/180;
@@ -38,6 +51,60 @@ export function cameraPose(camera,shot,progress,time) {
   return {origin,forward,right:right.map((v,i)=>v*c+up[i]*s),up:up.map((v,i)=>v*c-right[i]*s),framing:1+amount*dolly};
 }
 
+function rayBox(a,b,extent){
+  let near=.001,far=.999;
+  for(let i=0;i<3;i++){
+    const d=b[i]-a[i],[min,max]=extent[i];
+    if(Math.abs(d)<1e-9){
+      if(a[i]<min||a[i]>max)return false;
+      continue;
+    }
+    const t=(min-a[i])/d,u=(max-a[i])/d;
+    near=Math.max(near,Math.min(t,u));far=Math.min(far,Math.max(t,u));
+    if(near>far)return false;
+  }
+  return true;
+}
+
+function rayTriangle(origin,direction,a,b,c){
+  const first=subtract(b,a),second=subtract(c,a),p=cross(direction,second),det=dot(first,p);
+  if(Math.abs(det)<1e-10)return false;
+  const offset=subtract(origin,a),u=dot(offset,p)/det;
+  if(u<0||u>1)return false;
+  const q=cross(offset,first),v=dot(direction,q)/det,t=dot(second,q)/det;
+  return v>=0&&u+v<=1&&t>.001&&t<.999;
+}
+
+export function visibilityBlocker(stage,from,to,excluded=[],time=0){
+  for(const object of stage.objects){
+    if(excluded.includes(object))continue;
+    const [x,y,z]=motionPosition(stage,object,time);
+    const angle=radians(object.rotation),cos=Math.cos(angle),sin=Math.sin(angle);
+    const local=([wx,wy,wz])=>{
+      const dx=wx-x,dz=wz-z;
+      return [cos*dx-sin*dz,wy-y,sin*dx+cos*dz];
+    };
+    const a=local(from),b=local(to);
+    const data=object.rig?poseRig(object.rig,object.clip??-1,Math.max(0,time-(object.clipStart??0))*(object.clipRate??1),
+      object.pose,object.jointRolls,object.morphWeights,object.ik).map(part=>part.positions):object.geometry?[object.geometry]:null;
+    if(!data){
+      if(rayBox(a,b,[[-object.width/2,object.width/2],[0,object.height],[-object.depth/2,object.depth/2]]))return object;
+      continue;
+    }
+    let bottom=object.rig?.fit.bottom;
+    if(bottom===undefined){
+      bottom=Infinity;
+      for(let i=1;i<object.geometry.length;i+=3)bottom=Math.min(bottom,object.geometry[i]);
+    }
+    const toPoint=(positions,index)=>[positions[index]*object.width,(positions[index+1]-bottom)*object.height,positions[index+2]*object.depth];
+    const ray=subtract(b,a);
+    for(const part of data)for(let i=0;i<part.length;i+=9){
+      if(rayTriangle(a,ray,toPoint(part,i),toPoint(part,i+3),toPoint(part,i+6)))return object;
+    }
+  }
+  return null;
+}
+
 export function blockingCheck(stage,first,second,camera,shot) {
   if(!first||!second||first===second)return 'Choose two distinct performers for continuity.';
   const {origin,forward,right,up}=cameraPose(camera,shot,0,0);
@@ -53,11 +120,15 @@ export function blockingCheck(stage,first,second,camera,shot) {
   const secondGaze=unit([Math.sin(radians(second.rotation)),0,Math.cos(radians(second.rotation))]);
   const axis=unit([b[0]-a[0],0,b[2]-a[2]]);
   const matched=dot(firstGaze,axis)>.75&&dot(secondGaze,axis)<-.75;
+  const blocker=visibilityBlocker(stage,a,b,[first,second],shot.start??0);
+  const cameraBlocker=visibilityBlocker(stage,origin,a,[first],shot.start??0)||
+    visibilityBlocker(stage,origin,b,[second],shot.start??0);
   const spacing=Math.hypot(b[0]-a[0],b[2]-a[2]);
   const clearance=spacing>(Math.hypot(first.width,first.depth)+Math.hypot(second.width,second.depth))*.5;
   return (actual!==endSide?'Camera move crosses the 180° axis':actual===reference?'180° side matches':actual?'Camera crosses the 180° axis':'Camera lies on the axis')+
     (eyeline?' · Both eye positions in frame':' · An eyeline is outside frame')+
-    (matched?' · Eyelines meet':' · Eyelines do not meet')+(clearance?'':' · Performer footprints overlap');
+    (blocker?' · Eyeline blocked by '+blocker.name:matched?' · Eyelines meet':' · Eyelines do not meet')+
+    (cameraBlocker?' · Camera view blocked by '+cameraBlocker.name:'')+(clearance?'':' · Performer footprints overlap');
 }
 
 export function groupBlocking(objects,formation,spacing) {

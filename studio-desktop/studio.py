@@ -91,6 +91,17 @@ def run(args, timeout=90):
     return result
 
 
+# Use the platform voices already available to Studio as Pocket TTS references.
+# The fuller preset lowers the reference by two semitones and softens its top end.
+POCKET_VOICE_PRESETS = {
+    "warm": ("warm", "anull"),
+    "clear": ("deep", "anull"),
+    "full": ("deep", "asetrate=42763,aresample=48000,bass=g=3:f=180,treble=g=-2:f=3500"),
+}
+PRESET_SCRIPT = ("I left the window open this morning. When the rain started, "
+                 "I heard it falling softly across the garden.")
+
+
 class StudioHandler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(ROOT / "web"), **kwargs)
@@ -263,8 +274,32 @@ class StudioHandler(SimpleHTTPRequestHandler):
             raise ValueError("Install FFmpeg to generate dialogue.")
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory)
-            output = self.render_voice(ffmpeg, folder, line, data.get("voice"), data.get("reference"))
+            reference = self.voice_reference(ffmpeg, folder, data)
+            output = self.render_voice(ffmpeg, folder, line, data.get("voice"), reference)
             self.send_data(output.read_bytes(), "audio/wav")
+
+    def voice_reference(self, ffmpeg, folder, data):
+        reference = data.get("reference")
+        if reference is not None:
+            if not isinstance(reference, str):
+                raise ValueError("Choose a local audio reference recording.")
+            if reference:
+                return reference
+        preset = data.get("preset")
+        if preset is None:
+            return None
+        if not isinstance(preset, str) or preset not in POCKET_VOICE_PRESETS:
+            raise ValueError("Choose a built-in Pocket TTS voice.")
+        if custom_worker() is None:
+            raise ValueError("Open Local Dependency Setup to enable Pocket TTS voices.")
+        style, filters = POCKET_VOICE_PRESETS[preset]
+        seed_folder = folder / "preset"
+        seed_folder.mkdir()
+        source = self.render_voice(ffmpeg, seed_folder, PRESET_SCRIPT, style, pace=150)
+        normalized = seed_folder / "reference.wav"
+        run([ffmpeg, "-nostdin", "-v", "error", "-i", str(source), "-af", filters,
+             "-ar", "24000", "-ac", "1", "-c:a", "pcm_s16le", str(normalized)])
+        return normalized
 
     def render_voice(self, ffmpeg, folder, line, style, reference=None, pace=None):
         output = folder / "take.wav"
@@ -383,6 +418,7 @@ class StudioHandler(SimpleHTTPRequestHandler):
                 raise ValueError("Install FFmpeg to render a directed take.")
             with tempfile.TemporaryDirectory(prefix="lightek-utterance-") as directory:
                 folder = Path(directory)
+                reference = self.voice_reference(ffmpeg, folder, data)
                 pieces = []
                 for index, event in enumerate(graph.segments):
                     if event.kind != "speech":
@@ -390,7 +426,7 @@ class StudioHandler(SimpleHTTPRequestHandler):
                     piece = folder / str(index)
                     piece.mkdir()
                     pieces.append(self.render_voice(ffmpeg, piece, event.text, data.get("voice"),
-                                                   data.get("reference"), performance_render.native_pace(event)))
+                                                   reference, performance_render.native_pace(event)))
                 take = folder / "directed.wav"
                 timing = performance_render.compile_wave(graph, pieces, take, ffmpeg, False)
                 if graph.mastering:
@@ -433,18 +469,21 @@ try {
         worker = custom_worker()
         if worker is None:
             raise ValueError("Open Local Dependency Setup to enable reference voices.")
-        header, separator, encoded = reference.partition(",")
-        if not separator or not header.startswith("data:audio/") or not header.endswith(";base64"):
-            raise ValueError("Choose a local audio reference recording.")
-        try:
-            audio = base64.b64decode(encoded, validate=True)
-        except binascii.Error as error:
-            raise ValueError("The voice reference cannot be decoded.") from error
-        source = folder / "source"
-        source.write_bytes(audio)
-        normalized = folder / "reference.wav"
-        run([ffmpeg, "-nostdin", "-v", "error", "-i", str(source), "-t", "15.1", "-ar", "24000",
-             "-ac", "1", "-c:a", "pcm_s16le", str(normalized)])
+        if isinstance(reference, Path):
+            normalized = reference
+        else:
+            header, separator, encoded = reference.partition(",")
+            if not separator or not header.startswith("data:audio/") or not header.endswith(";base64"):
+                raise ValueError("Choose a local audio reference recording.")
+            try:
+                audio = base64.b64decode(encoded, validate=True)
+            except binascii.Error as error:
+                raise ValueError("The voice reference cannot be decoded.") from error
+            source = folder / "source"
+            source.write_bytes(audio)
+            normalized = folder / "reference.wav"
+            run([ffmpeg, "-nostdin", "-v", "error", "-i", str(source), "-t", "15.1", "-ar", "24000",
+                 "-ac", "1", "-c:a", "pcm_s16le", str(normalized)])
         python, models = local_setup.pocket()
         result = subprocess.run([python, str(worker), "--reference", str(normalized),
                                  "--output", str(output)], input=line.encode("utf-8"),

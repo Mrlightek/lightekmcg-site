@@ -10,6 +10,10 @@ import {validateSet} from './measured-set.mjs';
 import {validatePattern} from './score.mjs';
 import {screenplayLimit,notesLimit} from './screenplay.mjs';
 
+export const pocketVoicePresets = [
+  ['warm','Warm'],['clear','Clear'],['full','Lower & Fuller']
+];
+
 export const finishColors = {
   WEAVE: '#a58b63', LEATHER: '#934a33', VELVET: '#583348', RATTAN: '#ae8248'
 };
@@ -184,6 +188,7 @@ export function validateActor(a) {
       || (a.lipMarks!==undefined&&!validLipMarks(a.lipMarks))
       || (a.mouthWidth!==undefined&&!number(a.mouthWidth,.03,.35))
       || (a.voice!==undefined&&!['warm','deep'].includes(a.voice))
+      || (a.voicePreset!==undefined&&!pocketVoicePresets.some(([key])=>key===a.voicePreset))
       || !number(a.x,0,1) || !number(a.depth,.65,1.8) || !number(a.rig?.height,1,2.5)
       || !number(a.rig.shoulderWidth,.24,.75) || !number(a.rig.upperArm,.15,.55)
       || !number(a.rig.forearm,.15,.50) || !number(a.rig.headAngle,-35,35)

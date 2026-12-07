@@ -27,7 +27,7 @@ import {autotracePortrait,characterFile,createCharacter,fitPortrait,openCharacte
 import {buildDraft,moveDraftActor,requestPlan,sceneContext} from './nevaeh.mjs';
 import {blankSequence,clipPositions,documentBytes,editLimits,readSequence,sceneFrames,sequenceAudioPositions,sequenceFrames,sourceAt} from './sequence.mjs';
 import {neutralLight,standardPractical} from './cinematography.mjs';
-import {sample,blankProject,readProject,fps,finishColors,chairNames,expressions,activeTake,lastAt,clamp,attachChair,setAnchors,horizontalOffsetLimit,groundSurfaces,cameraMoves,cameraGates,lensProfiles,actorPose,weatherPresets} from './project.mjs';
+import {sample,blankProject,readProject,fps,finishColors,chairNames,expressions,activeTake,lastAt,clamp,attachChair,setAnchors,horizontalOffsetLimit,groundSurfaces,cameraMoves,cameraGates,lensProfiles,actorPose,weatherPresets,pocketVoicePresets} from './project.mjs';
 import {blankSet,displayLength,importDimensionPreset,parseLength,placeProp,propPresets,readSetFile,snapProp,snapPropWall,validateSet} from './measured-set.mjs';
 import {stage,cameraView,defaultTitleStyle,loadArt} from './scene.mjs';
 import {createMetalPreview} from './metal-preview.mjs';
@@ -422,7 +422,15 @@ async function startStudio() {
 
   const structuredRack=rack=>({...rack,steps:rack.steps.map(step=>({...step})),...(rack.grid?{grid:copyGrid(rack.grid)}:{})});
   const workspaceStepButton=()=>$('voice-rack-workspace').querySelector('[aria-pressed=true][data-action^="rack-step-"]');
-  const automaticRack=(line,reference)=>reference&&line.voiceRack?.enabled&&rackHasEffects(line.voiceRack)
+  const stockVoice=actor=>actor.voice??(actor.id==='nevaeh'?'warm':'deep');
+  const pocketPreset=actor=>actor.voicePreset??(stockVoice(actor)==='warm'?'warm':'full');
+  function voiceSource(actor){
+    const voice=stockVoice(actor);
+    const reference=references.get(actor.id);
+    if(caps.customVoice)return reference?{voice,reference}:{voice,preset:pocketPreset(actor)};
+    return {voice};
+  }
+  const automaticRack=(line,source)=>(source.reference||source.preset)&&line.voiceRack?.enabled&&rackHasEffects(line.voiceRack)
     ?structuredRack(line.voiceRack):null;
 
   async function makeRackTake(dry,buffer,rack,transcript,label,{align=true,bpm,start}={}){
@@ -536,9 +544,15 @@ async function startStudio() {
       const take=line&&activeTake(line);
       card.querySelector('.storyboard-state').textContent=job?.message??(
         take?.alignment==='rhubarb'&&take.source==='storyboard'?'Pocket TTS and Rhubarb ready':line?'On timeline':'Draft');
-      card.querySelector('.storyboard-reference').textContent=references.has(block.actor)
-        ?'Voice reference loaded':'Authorized voice reference';
-      card.querySelector('[data-board-field=reference]').disabled=!block.actor;
+      const actor=project.actors.find(actor=>actor.id===block.actor);
+      const preset=card.querySelector('[data-board-field=voice-preset]');
+      preset.value=actor?pocketPreset(actor):'warm';
+      preset.disabled=!actor;
+      const reference=references.has(block.actor);
+      card.querySelector('.storyboard-reference').textContent=reference
+        ?'Voice reference loaded':'Optional voice reference';
+      card.querySelector('[data-board-field=reference]').disabled=!actor;
+      card.querySelector('[data-board-action=clear-reference]').hidden=!reference;
       card.querySelector('[data-board-action=locate]').disabled=!line;
       task.disabled=!readyBlock(block)||Boolean(job&&job.state!=='failed');
     }
@@ -553,7 +567,7 @@ async function startStudio() {
     const blocks=project.storyboard?.blocks??[];
     const rigs=[['','Select cast rig'],...project.actors.map(actor=>[actor.id,actor.name])];
     const presets=Object.entries(storyboardShots).map(([key,shot])=>[key,shot.name]);
-    const picker=(label,key,choices,value)=>'<label>'+label+'<select data-board-field="'+key+'">'+
+    const picker=(label,key,choices,value)=>'<label>'+label+'<select aria-label="'+label+'" data-board-field="'+key+'">'+
       choices.map(([id,name])=>option(id,name,value)).join('')+'</select></label>';
     boardGrid.innerHTML=blocks.length?blocks.map((block,index)=>`
       <article class="storyboard-block" data-board-block="${escapeHTML(block.id)}" aria-labelledby="board-heading-${index}">
@@ -565,8 +579,10 @@ async function startStudio() {
         <label>Dialogue<textarea data-board-field="text" maxlength="450">${escapeHTML(block.text)}</textarea></label>
         <div class="storyboard-fields">
           <label>Duration (frames)<input type="number" data-board-field="frames" min="1" max="${60*fps}" value="${block.frames}"></label>
-          <label><span class="storyboard-reference"></span><input type="file" data-board-field="reference" accept="audio/*"></label>
+          ${picker('Pocket TTS voice','voice-preset',pocketVoicePresets,'warm')}
         </div>
+        <label><span class="storyboard-reference"></span><input type="file" data-board-field="reference" accept="audio/*"></label>
+        ${button('Use built-in voice','data-board-action="clear-reference" hidden')}
         <p class="storyboard-state" role="status"></p>
         <div class="actions">
           ${button('Queue dialogue','data-board-action="queue"')}
@@ -589,7 +605,7 @@ async function startStudio() {
         '" value="'+(board?.start??0)+'" data-board-field="start"></label>'+
       '<p>Blocks follow in order. Duration sets the time reserved for each shot and line.</p>')+
       heading('Local dialogue','<p>'+dependencies.join(' · ')+'</p>'+
-        '<p>Load an authorized 3–15 second voice reference for each speaker. Studio keeps references for this session.</p>'+
+        '<p>Voice choices follow the cast rig across blocks. An optional 3–15 second reference overrides the preset for this session.</p>'+
         button('Local dependency setup','data-action="local-dependency-setup"'));
   }
 
@@ -611,8 +627,7 @@ async function startStudio() {
   function queueBlock(block){
     if(!readyBlock(block))throw new Error('Choose a cast rig and enter dialogue.');
     if(!caps.customVoice||!caps.rhubarb)throw new Error('Enable Pocket TTS and Rhubarb in Local Dependency Setup.');
-    const reference=references.get(block.actor);
-    if(!reference)throw new Error('Load an authorized voice reference for this speaker.');
+    const voice=voiceSource(project.actors.find(actor=>actor.id===block.actor));
     const source=project;
     let jobs=boardJobs.get(source);
     if(!jobs){jobs=new Map();boardJobs.set(source,jobs);}
@@ -620,7 +635,7 @@ async function startStudio() {
     if(existing&&existing.state!=='failed')return;
     applyStoryboard();
     const span=boardSpans(source.storyboard).find(item=>item.block===block);
-    const line=boundBlock(source,span,fps),rack=automaticRack(line,reference);
+    const line=boundBlock(source,span,fps),rack=automaticRack(line,voice);
     checkDialogueSlots(line,rack);
     const position=span.from,frames=block.frames,actor=block.actor,text=block.text.trim(),camera=block.shot,bpm=source.bpm;
     const job={state:'queued',message:'Queued for Pocket TTS'};
@@ -638,7 +653,7 @@ async function startStudio() {
         if(!currentLine())throw new Error('Block changed. Apply it and queue the line again.');
         job.state='running';job.message='Generating with Pocket TTS…';
         if(project===source)boardStatus();
-        const response=await api('voice',JSON.stringify({text,reference}));
+        const response=await api('voice',JSON.stringify({text,...voice}));
         const blob=await response.blob();
         if(!currentLine())throw new Error('Block changed. Apply it and queue the line again.');
         job.message=rack?'Rendering voice effects and aligning mouth shapes…':'Aligning mouth shapes with Rhubarb…';
@@ -674,6 +689,7 @@ async function startStudio() {
       applyStoryboard();status('Storyboard applied to the timeline');
     }else if(block){
       if(key==='queue'){queueBlock(block);return;}
+      if(key==='clear-reference'){references.delete(block.actor);drawPanel();return;}
       if(key==='locate'){
         const line=boundBlock(project,boardSpans(board).find(item=>item.block===block),fps);
         if(line){lineId=line.id;shotId=boardShotId(block.id);switchTab('Voice');jump(line.start);redraw();}
@@ -706,7 +722,11 @@ async function startStudio() {
       (project.storyboard??={start,blocks:[]}).start=start;
     }else if(block){
       if(key==='frames'&&(!Number.isInteger(input.valueAsNumber)||!input.validity.valid))return;
-      block[key]=key==='frames'?input.valueAsNumber:input.value;
+      if(key==='voice-preset'){
+        const actor=project.actors.find(actor=>actor.id===block.actor);
+        if(!actor)return;
+        actor.voicePreset=input.value;
+      }else block[key]=key==='frames'?input.valueAsNumber:input.value;
     }else return;
     mark();boardStatus();
   }
@@ -2114,14 +2134,14 @@ async function startStudio() {
       take.pin=pin;
     }else if(key==='utterance-render'){
       const actor=project.actors.find(value=>value.id===line.actor);
-      const reference=references.get(actor.id),rack=automaticRack(line,reference);
+      const voice=voiceSource(actor),rack=automaticRack(line,voice);
       checkDialogueSlots(line,rack);
       const graph=JSON.parse(JSON.stringify(line.utterance));
       const trigger=$('panel').querySelector('[data-action=utterance-render]');
       trigger.disabled=true;
       status('Rendering the utterance graph locally…');
       try {
-        const result=await api('utterance/render',JSON.stringify({graph,voice:actor.voice,reference})).then(response=>response.json());
+        const result=await api('utterance/render',JSON.stringify({graph,...voice})).then(response=>response.json());
         if(!saved())return;
         const transcript=graph.segments.filter(segment=>segment.kind==='speech').map(segment=>segment.text).join(' ');
         const audio='data:audio/wav;base64,'+result.audio;
@@ -2255,8 +2275,11 @@ async function startStudio() {
         button('Audition','data-action="audition" '+(!activeTake(line)?'disabled':''))+
       (caps.rhubarb?button('Align selected take','data-action="align" '+(!activeTake(line)?'disabled':'')):'')+'</div>'+
         '<label>Add recorded take<input type="file" data-field="audio" accept="audio/*"></label>'+
-        (caps.customVoice?'<label>Optional voice reference<input type="file" data-field="reference" accept="audio/*"></label>'+
-          '<p>'+ (references.has(line.actor)?'Reference loaded for this speaker.':'Choose an authorized 3–15 second recording.')+'</p>':'')+
+        (caps.customVoice?select('Pocket TTS voice','voice-preset',pocketVoicePresets,
+          pocketPreset(project.actors.find(actor=>actor.id===line.actor)))+
+          '<label>Optional voice reference<input type="file" data-field="reference" accept="audio/*"></label>'+
+          (references.has(line.actor)?'<p>Custom reference overrides this preset for the session.</p>'+
+            button('Use built-in voice','data-action="clear-reference"'):''):'')+
         '<div class="actions">'+add+'</div>'+
         '<p>'+ (activeTake(line)?.alignment==='rhubarb'?'Transcript-aligned lip sync.':
         caps.rhubarb?'Rhubarb ready for new or existing WAV takes.':'Audio-driven preview. Install Rhubarb for lip sync.')+'</p>'+
@@ -2501,6 +2524,8 @@ async function startStudio() {
       const f=input.files[0];
       if(f)await newTake(line,f,'Recording '+(line.takes.length+1));
       return;
+    } else if(key==='voice-preset') {
+      project.actors.find(actor=>actor.id===line.actor).voicePreset=v;
     } else if(key==='reference') {
       const f=input.files[0];
       if(f)await loadVoiceReference(project,line.actor,f);
@@ -2645,14 +2670,17 @@ async function startStudio() {
       stop();mark();redraw();return;
     }
     const line=selectedLine();
+    if(key==='clear-reference'&&line){
+      references.delete(line.actor);drawPanel();return;
+    }
     if(key==='voice') {
       const actor=project.actors.find(a=>a.id===line.actor);
-      const reference=references.get(actor.id),rack=automaticRack(line,reference), text=line.text;
+      const voice=voiceSource(actor),rack=automaticRack(line,voice),text=line.text;
       checkDialogueSlots(line,rack);
       const trigger=$('panel').querySelector('[data-action=voice]');trigger.disabled=true;
       status('Generating a local dialogue take…');
       try {
-        const response=await api('voice',JSON.stringify({text,voice:actor.voice ?? (actor.id==='nevaeh'?'warm':'deep'),reference}));
+        const response=await api('voice',JSON.stringify({text,...voice}));
         const blob=await response.blob();
         if(!project.lines.includes(line)||text!==line.text||actor.id!==line.actor)return;
         if(await newTake(line,blob,'Local take '+(line.takes.length+1),null,rack))status('Take ready · save project to keep it');

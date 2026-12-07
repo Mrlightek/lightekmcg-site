@@ -47,7 +47,9 @@ function wav(seconds){
       await route.fulfill({response,json:{...await response.json(),rhubarb:true,customVoice:true}});
     });
     await page.route('**/api/voice',async route=>{
-      assert.match(route.request().postDataJSON().reference,/^data:audio\//);
+      const voice=route.request().postDataJSON();
+      if(voice.reference)assert.match(voice.reference,/^data:audio\//);
+      else assert.equal(voice.preset,'full');
       await route.fulfill({body:wav(2),contentType:'audio/wav'});
     });
     await page.route('**/api/lip-sync?*',async route=>{
@@ -102,6 +104,8 @@ function wav(seconds){
     assert.equal(call.settings.range,75);
     await rack.getByLabel('Apply rack to new Pocket TTS takes').check();
     await page.getByRole('button',{name:'Open in Voice',exact:true}).click();
+    await page.getByLabel('Pocket TTS voice',{exact:true}).selectOption('full');
+    await page.getByRole('button',{name:'Use built-in voice',exact:true}).click();
     await page.getByRole('button',{name:'Generate take',exact:true}).click();
     await page.getByText('Take ready · save project to keep it',{exact:true}).waitFor();
     document=await readProject();line=document.lines[0];

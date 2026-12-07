@@ -64,6 +64,10 @@ In **Set**, name the project and scene and set the duration. Choose a **Procedur
 
 Numeric inspector fields pair sliders with exact-value entry. Drag the slider for quick adjustments, or enter the value and press Return. Measured sets still accept feet and inches.
 
+### Pocket TTS voices
+
+Once Pocket TTS is ready in **Local Dependency Setup**, select **Warm**, **Clear**, or **Lower & Fuller** under **Pocket TTS voice** in **Cast & Rig → Voice** or **Director & Plan → Storyboard**. The default uses the character's stock voice style. Studio generates each preset reference locally from the platform's built-in speech voices. A preset follows its cast rig across both workspaces and is saved with the project. To override it for the session, load a 3–15 second audio reference you have permission to use. Choose **Use built-in voice** to clear the override. With Pocket TTS unavailable, Voice can still generate system speech.
+
 ### Voice effects and pitch stepper
 
 Open **Editorial & Delivery → Voice FX** or choose **Voice effects & pitch stepper** from Music or Voice. Select a dialogue line and take. Warmth, presence, and air apply low-shelf, midrange, and high-shelf EQ. Pitch is in semitones and playback rate controls duration independently. Enable automation to divide the source take into eight steps. Intonation range scales the pitch steps while their rate multipliers continue to control time.
@@ -76,7 +80,7 @@ Enable **Use beat grid** for 16 or 32 sixteenth-note cells. Set **Phrase steps**
 
 In **Director & Plan → Storyboard**, add scene blocks and choose the cast rig, dialogue, camera preset, and duration for each. Set the start frame in the inspector. **Apply to timeline** binds the ordered blocks to Picture and Dialogue. Studio preserves other picture cuts and reports overlaps. Reorder blocks in the storyboard, then apply again to move the linked clips and their takes together.
 
-Enable Pocket TTS and Rhubarb in **Local Dependency Setup** and load an authorized 3–15 second voice reference for each speaker. **Queue dialogue** applies the binding, generates a local voice take, and attaches Rhubarb mouth cues to the dialogue clip. Each block reserves its own time. If a generated line exceeds it, extend the block and retry. **Go to dialogue** opens the linked clip in Voice. Project saves retain the storyboard and generated takes. The reference recordings are held for the session.
+Enable Pocket TTS and Rhubarb in **Local Dependency Setup**. Pick a built-in voice or load an optional reference. **Queue dialogue** applies the binding, generates a local voice take, and attaches Rhubarb mouth cues to the dialogue clip. Each block reserves its own time. If a generated line exceeds it, extend the block and retry. **Go to dialogue** opens the linked clip in Voice. Project saves retain the storyboard and generated takes. The reference recordings are held for the session.
 
 ### Character creator and performance direction
 

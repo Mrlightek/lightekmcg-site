@@ -29,7 +29,13 @@ function testWav(seconds){
     });
     await page.route('**/api/voice',async route=>{
       const payload=route.request().postDataJSON();events.push('voice:'+payload.text);
-      assert.match(payload.reference,/^data:audio\//);
+      if(payload.text==='First line.'){
+        assert.equal(payload.preset,'clear');
+        assert.equal(payload.reference,undefined);
+      }else{
+        assert.match(payload.reference,/^data:audio\//);
+        assert.equal(payload.preset,undefined);
+      }
       if(!real&&payload.text==='First line.')await voiceGate;
       if(real)await route.continue();
       else await route.fulfill({contentType:'audio/wav',body:testWav(1)});
@@ -75,10 +81,12 @@ function testWav(seconds){
     assert.equal(events.length,0);
     const reference=real?process.env.LTK_STORYBOARD_REFERENCE:
       {name:'voice.wav',mimeType:'audio/wav',buffer:testWav(4)};
-    await first.locator('input[type=file]').setInputFiles(reference);
-    await first.getByText('Voice reference loaded',{exact:true}).waitFor();
+    await first.getByLabel('Pocket TTS voice',{exact:true}).selectOption('clear');
+    assert.equal(await second.getByLabel('Pocket TTS voice',{exact:true}).inputValue(),'full');
     await second.locator('input[type=file]').setInputFiles(reference);
     await second.getByText('Voice reference loaded',{exact:true}).waitFor();
+    await second.getByRole('button',{name:'Use built-in voice',exact:true}).click();
+    await second.getByLabel('Optional voice reference',{exact:true}).setInputFiles(reference);
     await first.getByRole('button',{name:'Queue dialogue',exact:true}).click();
     await second.getByRole('button',{name:'Queue dialogue',exact:true}).click();
     if(!real){
@@ -100,6 +108,7 @@ function testWav(seconds){
     assert.deepEqual(events.slice(0,4),['voice:First line.','align:First line.','voice:Second line.','align:Second line.']);
     const saved=await exportProject();
     assert.equal(saved.storyboard.blocks.length,2);
+    assert.equal(saved.actors.find(actor=>actor.id==='nevaeh').voicePreset,'clear');
     assert.deepEqual(saved.shots.map(shot=>[shot.start,shot.focal,shot.target]),[[0,35,'both'],[6,85,'havic']]);
     assert.deepEqual(saved.lines.map(line=>[line.start,line.text]),[[0,'First line.'],[6,'Second line.']]);
     for(const line of saved.lines){
@@ -114,6 +123,7 @@ function testWav(seconds){
     await page.getByRole('button',{name:'Apply to timeline',exact:true}).click();
     await first.getByRole('button',{name:'Go to dialogue',exact:true}).click();
     await page.getByLabel('Selected take',{exact:true}).waitFor();
+    assert.equal(await page.locator('#panel').getByLabel('Pocket TTS voice',{exact:true}).inputValue(),'full');
     const reordered=await exportProject();
     assert.deepEqual(reordered.lines.map(line=>[line.start,line.text]),[[0,'Second line.'],[6,'First line.']]);
     assert.deepEqual(reordered.lines.map(line=>line.active),saved.lines.map(line=>line.active).reverse());

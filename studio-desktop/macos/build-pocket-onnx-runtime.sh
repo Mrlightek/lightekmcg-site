@@ -49,5 +49,6 @@ assert api.version() == b"1.23.2" and api.get_api(23)
 PY
 mkdir "$work/package"
 cp "$lib" LICENSE ThirdPartyNotices.txt "$work/onnxruntime-source.txt" "$work/package/"
-tar -czf "$out/onnxruntime-1.23.2-macos11-x86_64.tar.gz" -C "$work/package" .
-shasum -a 256 "$out/onnxruntime-1.23.2-macos11-x86_64.tar.gz"
+archive="$out/onnxruntime-1.23.2-macos11-x86_64.tar.gz"
+tar -czf "$archive" -C "$work/package" .
+shasum -a 256 "$archive" | awk '{print $1}' | tee "$archive.sha256"

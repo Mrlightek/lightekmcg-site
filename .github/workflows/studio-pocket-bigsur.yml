@@ -20,8 +20,10 @@ jobs:
           persist-credentials: false
       - name: Build the Intel macOS 11 CPU runtime
         run: bash studio-desktop/macos/build-pocket-onnx-runtime.sh "$RUNNER_TEMP/pocket-bigsur"
+      - name: Install the Intel runtime and generate dialogue
+        run: python3 studio-desktop/test/local-dependencies.py "$RUNNER_TEMP/pocket-bigsur/onnxruntime-1.23.2-macos11-x86_64.tar.gz"
       - uses: actions/upload-artifact@v4
         with:
           name: pocket-onnxruntime-macos11-x86_64
-          path: ${{ runner.temp }}/pocket-bigsur/onnxruntime-1.23.2-macos11-x86_64.tar.gz
+          path: ${{ runner.temp }}/pocket-bigsur/
           if-no-files-found: error

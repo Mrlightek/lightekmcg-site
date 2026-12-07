@@ -24,6 +24,10 @@ cp dialogue/*.py dialogue/pose_vision.js "$ltk_app/Contents/Resources/dialogue/"
 cp macos/Stage3D.metal macos/AppIcon.icns "$ltk_app/Contents/Resources/"
 mkdir -p "$ltk_app/Contents/Resources/dependencies"
 cp ../public/lightek/studio-music-core.js ../docker/studio-media/voice/clone.py "$ltk_app/Contents/Resources/dependencies/"
+ltk_pocket_runtime=macos/voice-runtime/onnxruntime-1.23.2-macos11-x86_64.tar.gz
+if [[ -f "$ltk_pocket_runtime" && -f "$ltk_pocket_runtime.sha256" ]]; then
+  cp "$ltk_pocket_runtime" "$ltk_pocket_runtime.sha256" "$ltk_app/Contents/Resources/dependencies/"
+fi
 cat > "$ltk_app/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

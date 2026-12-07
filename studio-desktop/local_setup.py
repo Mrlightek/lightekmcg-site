@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import platform
 import shutil
 import subprocess
 import sys
@@ -14,6 +15,13 @@ import urllib.request
 from zipfile import ZipFile
 
 SHERPA_VERSION = "1.12.39"
+INTEL_MAC_SHERPA_VERSION = "1.12.35"
+INTEL_MAC_RUNTIME = "onnxruntime-1.23.2-macos11-x86_64.tar.gz"
+INTEL_MAC_LIBRARY = "libonnxruntime.1.23.2.dylib"
+INTEL_MAC_RUNTIME_UNAVAILABLE = (
+    "Pocket TTS needs the Big Sur-compatible Intel runtime for this version of macOS. "
+    "This Studio build is missing that runtime. Stock voices are available."
+)
 RHUBARB_PACKAGES = {
     # The upstream 1.14.0 Mac executable requires macOS 13.7.
     "darwin": ("1.13.0", "macOS", "2d25c0ad89c0435d864a0f9ddb9d44757def8bf354b86be28eb3b5e7e9d78f62"),
@@ -70,6 +78,28 @@ def venv_python(root):
     return root / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 
 
+def needs_intel_mac_runtime():
+    if sys.platform != "darwin" or platform.machine() != "x86_64":
+        return False
+    version = platform.mac_ver()[0]
+    return bool(version) and tuple(map(int, version.split(".")[:2])) < (15, 5)
+
+
+def intel_mac_runtime_archive():
+    root = Path(__file__).resolve().parent
+    for folder in (root / "dependencies", root / "macos/voice-runtime"):
+        archive = folder / INTEL_MAC_RUNTIME
+        if archive.is_file() and archive.with_suffix(".gz.sha256").is_file():
+            return archive
+    return None
+
+
+def pocket_folder():
+    if needs_intel_mac_runtime():
+        return "pocket-" + INTEL_MAC_SHERPA_VERSION + "-intel-mac"
+    return "pocket-" + SHERPA_VERSION
+
+
 @lru_cache(maxsize=8)
 def pocket_runtime_works(python):
     try:
@@ -79,12 +109,12 @@ def pocket_runtime_works(python):
 
 
 def pocket():
-    root = directory() / ("pocket-" + SHERPA_VERSION)
     models = os.environ.get("LIGHTEK_POCKET_MODELS")
     python = os.environ.get("LIGHTEK_VOICE_PYTHON")
-    managed = (str(venv_python(root / "runtime")), root / "models")
     candidates = [(python or sys.executable, Path(models))] if models else []
-    candidates.append(managed)
+    for name in dict.fromkeys((pocket_folder(), "pocket-" + SHERPA_VERSION)):
+        root = directory() / name
+        candidates.append((str(venv_python(root / "runtime")), root / "models"))
     for executable, folder in candidates:
         if all((folder / name).is_file() and (folder / name).stat().st_size > 0 for name in POCKET_FILES.values()):
             if pocket_runtime_works(executable):
@@ -95,12 +125,17 @@ def pocket():
 def status(rhubarb_path, worker_present):
     with LOCK:
         jobs = {key: value.copy() for key, value in JOBS.items()}
+    pocket_ready = bool(worker_present and pocket())
+    pocket_unavailable = needs_intel_mac_runtime() and intel_mac_runtime_archive() is None
+    pocket_status = {"ready": pocket_ready, "installable": bool(worker_present and not pocket_unavailable),
+                     **jobs.get("pocket", {})}
+    if worker_present and pocket_unavailable and not pocket_ready:
+        pocket_status["message"] = INTEL_MAC_RUNTIME_UNAVAILABLE
     return {
         "firstRun": sys.platform == "darwin" and not (directory() / "setup-seen").is_file(),
         "rhubarb": {"ready": bool(rhubarb(rhubarb_path)), "installable": sys.platform in RHUBARB_PACKAGES,
                     **jobs.get("rhubarb", {})},
-        "pocket": {"ready": bool(worker_present and pocket()), "installable": bool(worker_present),
-                   **jobs.get("pocket", {})},
+        "pocket": pocket_status,
     }
 
 
@@ -141,7 +176,67 @@ def install_rhubarb(workspace, target):
         raise ValueError("The Rhubarb binary or speech resources could not run on this Mac.")
 
 
+def setup_failure(stage, result):
+    path = directory() / "pocket-setup.log"
+    try:
+        with open(path, "w", encoding="utf-8", opener=lambda file, flags: os.open(file, flags, 0o600)) as log:
+            log.write(f"{stage}\n{result.stdout[-8000:]}\n{result.stderr[-8000:]}\n")
+    except OSError:
+        return ValueError(stage)
+    return ValueError(stage + f" Details: {path}")
+
+
+def install_intel_mac_library(python, runtime, archive):
+    digest = hashlib.sha256()
+    with archive.open("rb") as source:
+        while chunk := source.read(1024 * 1024):
+            digest.update(chunk)
+    if digest.hexdigest() != archive.with_suffix(".gz.sha256").read_text(encoding="ascii").strip():
+        raise ValueError("The Intel Pocket TTS runtime failed SHA-256 verification.")
+
+    result = check([python, "-I", "-c", "import sysconfig; print(sysconfig.get_path('purelib'))"])
+    if result.returncode:
+        raise setup_failure("Studio could not locate the Pocket TTS package.", result)
+    lib_dir = (Path(result.stdout.strip()) / "sherpa_onnx/lib").resolve()
+    if not lib_dir.is_relative_to(runtime.resolve()) or not (lib_dir / INTEL_MAC_LIBRARY).is_file():
+        raise ValueError("Studio could not find the expected Intel Pocket TTS library.")
+    if (lib_dir / INTEL_MAC_LIBRARY).is_symlink():
+        raise ValueError("The Intel Pocket TTS library has an unexpected layout.")
+    with tarfile.open(archive, "r:gz") as package:
+        member = package.getmember("./" + INTEL_MAC_LIBRARY)
+        if not member.isfile() or not 0 < member.size < 100_000_000:
+            raise ValueError("The Intel Pocket TTS archive has an invalid library.")
+        with package.extractfile(member) as source, (lib_dir / INTEL_MAC_LIBRARY).open("wb") as output:
+            shutil.copyfileobj(source, output)
+    alias = lib_dir / "libonnxruntime.dylib"
+    alias.unlink(missing_ok=True)
+    alias.symlink_to(INTEL_MAC_LIBRARY)
+
+
 def install_pocket(workspace, target):
+    intel_mac = needs_intel_mac_runtime()
+    intel_runtime = intel_mac_runtime_archive() if intel_mac else None
+    if intel_mac and intel_runtime is None:
+        raise ValueError(INTEL_MAC_RUNTIME_UNAVAILABLE)
+    sherpa_version = INTEL_MAC_SHERPA_VERSION if intel_mac else SHERPA_VERSION
+    runtime = target / "runtime"
+    result = check([sys.executable, "-I", "-m", "venv", runtime], timeout=100)
+    if result.returncode:
+        raise setup_failure("Python could not create the isolated Pocket TTS environment.", result)
+    python = venv_python(runtime)
+    numpy = "1.26.4" if sys.version_info < (3, 13) else ("2.2.6" if sys.version_info < (3, 14) else "2.3.5")
+    result = check([python, "-I", "-m", "pip", "--isolated", "install", "--disable-pip-version-check",
+                    "--only-binary=:all:", "--index-url", "https://pypi.org/simple", "--no-deps",
+                    "numpy==" + numpy, "sherpa-onnx==" + sherpa_version, "sherpa-onnx-core==" + sherpa_version],
+                   timeout=480)
+    if result.returncode:
+        raise setup_failure("Pocket TTS could not install its Python packages.", result)
+    if intel_runtime:
+        install_intel_mac_library(python, runtime, intel_runtime)
+    result = check([python, "-I", "-c", PROBE], timeout=10)
+    if result.returncode:
+        raise setup_failure("macOS could not load the Pocket TTS runtime." if sys.platform == "darwin" else
+                            "Studio could not load the Pocket TTS runtime.", result)
     archive = workspace / "pocket.tar.bz2"
     download("https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/" + POCKET_ARCHIVE,
              archive, POCKET_SHA, 300_000_000)
@@ -156,25 +251,13 @@ def install_pocket(workspace, target):
                     shutil.copyfileobj(source, out)
     if not all((models / name).is_file() for name in POCKET_FILES.values()):
         raise ValueError("The Pocket TTS archive is missing model components.")
-    runtime = target / "runtime"
-    result = check([sys.executable, "-I", "-m", "venv", runtime], timeout=100)
-    if result.returncode:
-        raise ValueError("The current Python needs venv and pip to install Pocket TTS.")
-    python = venv_python(runtime)
-    numpy = "1.26.4" if sys.version_info < (3, 13) else ("2.2.6" if sys.version_info < (3, 14) else "2.3.5")
-    result = check([python, "-I", "-m", "pip", "--isolated", "install", "--disable-pip-version-check",
-                    "--only-binary=:all:", "--index-url", "https://pypi.org/simple", "--no-deps",
-                    "numpy==" + numpy, "sherpa-onnx==" + SHERPA_VERSION, "sherpa-onnx-core==" + SHERPA_VERSION],
-                   timeout=480)
-    if result.returncode or not pocket_runtime_works(str(python)):
-        raise ValueError("A compatible Pocket TTS runtime could not be installed for this Python and processor.")
     verify = ("import json,sys,sherpa_onnx as s; "
               "p=s.OfflineTtsPocketModelConfig(**json.loads(sys.argv[1])); "
               "s.OfflineTts(s.OfflineTtsConfig(model=s.OfflineTtsModelConfig(pocket=p,num_threads=1,provider='cpu')))")
     result = check([python, "-I", "-c", verify, json.dumps({key: str(models / name) for key, name in POCKET_FILES.items()})],
                    timeout=120)
     if result.returncode:
-        raise ValueError("Pocket TTS could not open the downloaded model on this computer.")
+        raise setup_failure("Pocket TTS could not open the downloaded model on this computer.", result)
 
 
 def dismiss():
@@ -188,6 +271,8 @@ def install(which, worker_present):
         raise ValueError("This dependency installer is unavailable on this platform.")
     if which == "pocket" and not worker_present:
         raise ValueError("The Studio reference voice worker is missing.")
+    if which == "pocket" and needs_intel_mac_runtime() and not intel_mac_runtime_archive():
+        raise ValueError(INTEL_MAC_RUNTIME_UNAVAILABLE)
     with LOCK:
         if JOBS.get(which, {}).get("state") == "installing":
             return
@@ -197,7 +282,7 @@ def install(which, worker_present):
         try:
             root = directory()
             root.mkdir(mode=0o700, parents=True, exist_ok=True)
-            name = rhubarb_folder() if which == "rhubarb" else "pocket-" + SHERPA_VERSION
+            name = rhubarb_folder() if which == "rhubarb" else pocket_folder()
             installer = install_rhubarb if which == "rhubarb" else install_pocket
             with tempfile.TemporaryDirectory(dir=root, prefix=".setup-") as folder:
                 workspace = Path(folder)

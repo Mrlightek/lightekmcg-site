@@ -209,8 +209,7 @@ extension MetalMeshRenderer {
         struct SmokeError: LocalizedError {
             var errorDescription: String? { "Metal did not render the expected depth-tested triangle." }
         }
-        guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue(),
-              let command = queue.makeCommandBuffer() else { throw SmokeError() }
+        guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue() else { throw SmokeError() }
         let size = 64
         let renderer = try MetalMeshRenderer(device: device, width: size, height: size)
         let texture = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: size, height: size, mipmapped: false)
@@ -234,19 +233,22 @@ extension MetalMeshRenderer {
         }, values: [0,0,0,2, 0,0,1,0.8, 1,0,0,0, 0,1,0,0, 0,0,0,0,
                     4,0,1,0, 0,7,35,36, 0,1,0,0, 0,0,0,0], clear: [0,0,0.75],
             draws: draws, gobo: "", textures: [:], overlay: png)
-        _ = try renderer.encode(frame, to: destination, on: command)
-        guard let blit = command.makeBlitCommandEncoder() else { throw SmokeError() }
-        blit.copy(from: destination, sourceSlice: 0, sourceLevel: 0, sourceOrigin: MTLOrigin(x: 0, y: 0, z: 0),
-                  sourceSize: MTLSize(width: size, height: size, depth: 1), to: pixels,
-                  destinationOffset: 0, destinationBytesPerRow: stride, destinationBytesPerImage: stride * size)
-        blit.endEncoding()
-        command.commit()
-        command.waitUntilCompleted()
-        guard command.status == .completed else { throw command.error ?? SmokeError() }
-        let bytes = pixels.contents().assumingMemoryBound(to: UInt8.self), center = stride * 32 + 32 * 4
-        guard bytes[0] > 120, bytes[2] < 30, bytes[center + 2] > 140, bytes[center + 1] < 55 else {
-            throw SmokeError()
+        for quality in [ViewportPerformance.Quality.full, .balanced, .interactive, .full] {
+            guard let command = queue.makeCommandBuffer() else { throw SmokeError() }
+            _ = try renderer.encode(frame, to: destination, on: command, quality: quality)
+            guard let blit = command.makeBlitCommandEncoder() else { throw SmokeError() }
+            blit.copy(from: destination, sourceSlice: 0, sourceLevel: 0, sourceOrigin: MTLOrigin(x: 0, y: 0, z: 0),
+                      sourceSize: MTLSize(width: size, height: size, depth: 1), to: pixels,
+                      destinationOffset: 0, destinationBytesPerRow: stride, destinationBytesPerImage: stride * size)
+            blit.endEncoding()
+            command.commit()
+            command.waitUntilCompleted()
+            guard command.status == .completed else { throw command.error ?? SmokeError() }
+            let bytes = pixels.contents().assumingMemoryBound(to: UInt8.self), center = stride * 32 + 32 * 4
+            guard bytes[0] > 120, bytes[2] < 30, bytes[center + 2] > 140, bytes[center + 1] < 55 else {
+                throw SmokeError()
+            }
         }
-        print("Metal mesh, shadow, and finishing passes rendered on \(device.name)")
+        print("Metal mesh, shadows, and finishing passed at all adaptive quality levels on \(device.name)")
     }
 }

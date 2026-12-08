@@ -1,3 +1,4 @@
+from contextlib import closing
 import copy
 import json
 from pathlib import Path
@@ -142,7 +143,7 @@ class Credentials(unittest.TestCase):
 
     def test_verification_replays_hashes_and_hides_raw_inputs(self):
         record = self.u.record(self.completed_course())
-        with sqlite3.connect(self.ledger) as db:
+        with closing(sqlite3.connect(self.ledger)) as db, db:
             row, stored = db.execute("SELECT seq, record FROM ledger ORDER BY seq DESC LIMIT 1").fetchone()
             event = json.loads(stored)
             event["data"]["raw_credential"] = "fixture-private-value"

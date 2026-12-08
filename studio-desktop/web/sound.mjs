@@ -173,7 +173,7 @@ function mixScore(output,project){
 }
 
 async function mixRenderedAudio(output,project){
-  if(!project.shots.some(shot=>shot.media?.generatedAudio))return;
+  if(!project.shots?.some(shot=>shot.media?.generatedAudio))return;
   const samplesPerFrame=sampleRate/fps,clock=context(),cache=new Map(),track=pictureTrack(project);
   for(let frame=0;frame<timelineCapacity(project);frame++){
     const clip=pictureAt(project,frame/fps,track),media=clip?.item.media;

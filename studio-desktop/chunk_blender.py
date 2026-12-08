@@ -108,7 +108,7 @@ def main():
     bpy.context.collection.objects.link(camera)
     scene.camera = camera
     meta = job["camera"]
-    lens = max(16, min(135, meta["focal"]))
+    lens = max(8, min(600, meta["focal"]))
     camera.data.lens = lens
     target = next((entry for entry in cast if entry.get("actor") == meta["target"]), None) if meta["target"] != "both" else None
     x = (target.get("x", .5)-.5)*3.5 if target else 0

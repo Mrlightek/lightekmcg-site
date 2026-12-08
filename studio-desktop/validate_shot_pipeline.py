@@ -17,11 +17,7 @@ COMMON = "shot-pipeline-common.v1.schema.json"
 MAX_BYTES = 4 * 1024 * 1024
 RESERVED = re.compile(r"(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\.|$)", re.I)
 SECRET = re.compile(r"^(?:gh[pousr]_|github_pat_|sk-(?:proj-)?|AKIA[A-Z0-9]{16}$)", re.I)
-FILTERS = {
-    "gaussian_blur": {"radius_x_px": (0, 128), "radius_y_px": (0, 128)},
-    "opacity": {"amount": (0, 1)},
-    "brightness_contrast": {"brightness": (-1, 1), "contrast": (-1, 1)},
-}
+FILTERS = json.loads((SCHEMAS.parent / "web" / "raster-filter-contracts.json").read_text(encoding="utf-8"))
 OVERLAYS = {"flash_hit", "speed_lines", "grade_warm", "grade_cool"}
 MOTION_BOUNDS = {
     "x_mm": (-10000000, 10000000),
@@ -182,6 +178,7 @@ def validate_shot(shot):
     for layer in layers.values():
         require(lookup(assets, layer["raster_id"], "gimp.layers.raster_id")["role"] == "layer",
                 "gimp.layers.raster_id", "expected a color layer asset")
+        require("mask_id" in layer or "mask_channel" not in layer, "gimp.layers", "mask channel requires a mask")
         if "mask_id" in layer:
             check_mask(layer["mask_id"])
 
@@ -191,8 +188,13 @@ def validate_shot(shot):
         defs = indexed(effect["parameters"], f"filter {name}", key="name")
         allowed = FILTERS[effect["operation"]]
         require(defs.keys() <= allowed.keys(), f"filter {name}", "undeclared operation parameter")
+        if effect["operation"] == "mask_feather":
+            require("mask_id" in layers[effect["layer_id"]], f"filter {name}", "mask feather requires a layer mask")
         for prop, spec in defs.items():
-            low, high = allowed[prop]
+            contract = allowed[prop]
+            low, high = contract["min"], contract["max"]
+            require(contract["type"] != "integer" or spec["type"] == "integer",
+                    f"filter {name}.{prop}", "registered parameter requires an integer contract")
             values = [spec[key] for key in ("min", "default", "max")]
             require(low <= values[0] <= values[1] <= values[2] <= high, f"filter {name}.{prop}", "invalid parameter bounds")
             require(spec["type"] != "integer" or all(int(value) == value for value in values),
@@ -237,14 +239,26 @@ def validate_shot(shot):
         require(all(low <= key["value"] <= high for key in track["keyframes"]),
                 "js.motion", f"{prop} value out of bounds")
 
+    def check_injection(props, defs, name):
+        for prop, value in props.items():
+            spec = lookup(defs, prop, f"filter {name}")
+            require(spec["min"] <= value <= spec["max"] and (spec["type"] != "integer" or int(value) == value),
+                    f"filter {name}.{prop}", "injected value violates the parameter declaration")
+
     for name, injection in indexed(motion["filter_injections"], "js.filter_injections", "filter_id").items():
         defs = lookup(parameters, name, "js.filter_injections.filter_id")
         key_order(injection["keyframes"], count, f"js.filter_injections.{name}")
         for key in injection["keyframes"]:
-            for prop, value in key["props"].items():
-                spec = lookup(defs, prop, f"filter {name}")
-                require(spec["min"] <= value <= spec["max"] and (spec["type"] != "integer" or int(value) == value),
-                        f"filter {name}.{prop}", "injected value violates the parameter declaration")
+            check_injection(key["props"], defs, name)
+
+    fx = indexed(motion["fx"], "js.fx")
+    fx_pairs = set()
+    for binding in gimp.get("fx_bindings", []):
+        name, cue = binding["filter_id"], binding["cue_id"]
+        lookup(fx, cue, "gimp.fx_bindings.cue_id")
+        require((name, cue) not in fx_pairs, "gimp.fx_bindings", "duplicate filter and FX binding")
+        fx_pairs.add((name, cue))
+        check_injection(binding["props"], lookup(parameters, name, "gimp.fx_bindings.filter_id"), name)
 
     transition = motion["transition_in"]
     require((transition["frames"] == 0 if transition["type"] == "cut" else 0 < transition["frames"] < count),

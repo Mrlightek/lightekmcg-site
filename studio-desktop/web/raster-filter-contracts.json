@@ -1,0 +1,29 @@
+{
+  "gaussian_blur": {
+    "radius_x_px": {"type": "number", "min": 0, "max": 128, "default": 0},
+    "radius_y_px": {"type": "number", "min": 0, "max": 128, "default": 0}
+  },
+  "opacity": {
+    "amount": {"type": "number", "min": 0, "max": 1, "default": 1}
+  },
+  "brightness_contrast": {
+    "brightness": {"type": "number", "min": -1, "max": 1, "default": 0},
+    "contrast": {"type": "number", "min": -1, "max": 1, "default": 0}
+  },
+  "glow": {
+    "radius_px": {"type": "number", "min": 0, "max": 128, "default": 12},
+    "strength": {"type": "number", "min": 0, "max": 1, "default": 0},
+    "threshold": {"type": "number", "min": 0, "max": 1, "default": 0.7}
+  },
+  "color_tone": {
+    "warmth": {"type": "number", "min": -1, "max": 1, "default": 0},
+    "saturation": {"type": "number", "min": 0, "max": 2, "default": 1}
+  },
+  "mask_feather": {
+    "radius_px": {"type": "number", "min": 0, "max": 128, "default": 0}
+  },
+  "grain": {
+    "amount": {"type": "number", "min": 0, "max": 1, "default": 0},
+    "seed_offset": {"type": "integer", "min": 0, "max": 128, "default": 0}
+  }
+}

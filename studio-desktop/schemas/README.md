@@ -20,6 +20,8 @@ The fixture describes a four-second vertical *Nerd Gang* dolly shot in two 48-fr
 
 Both sidecars use JSON Schema Draft 2020-12 and share `shot-pipeline-common.v1.schema.json`. Workers should reject unknown format versions. A project-aware caller resolves the show, characters and Storyboard IDs against the active project before dispatch. Existing voice presets, NLE edits (including captions, foley and beat sync), Series and Character Bibles, AI Director cues, and lazy site/PWA workspaces remain owned by their current Studio workflows. The existing Blender MP4 queue still runs on its current input format. The sidecars define a PNG-first worker handoff for that queue to adopt.
 
+For raster execution and the JavaScript injection interface, see the [raster worker](RASTER.md).
+
 ## Stage rules
 
 - GIMP color layers reference PNG/JPG files. Alpha masks and mattes reference non-color PNG files. Composition follows ascending `z_order` with document order as the tie-breaker. Filter definitions declare a registered operation, target layer, parameter types, and bounds. Preflight checks those definitions against the operation allowlist. Raster bytes, plugins, scripts and executable expressions are excluded.

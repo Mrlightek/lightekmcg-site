@@ -228,7 +228,8 @@
                 "enum": [
                   "character",
                   "clothing",
-                  "scene"
+                  "scene",
+                  "prop"
                 ]
               },
               "z_order": {
@@ -243,6 +244,54 @@
               },
               "mask_id": {
                 "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+              },
+              "blend_mode": {
+                "enum": [
+                  "normal",
+                  "multiply",
+                  "screen",
+                  "overlay",
+                  "darken",
+                  "lighten"
+                ]
+              },
+              "mask_channel": {
+                "enum": [
+                  "luma",
+                  "alpha"
+                ]
+              },
+              "placement": {
+                "type": "object",
+                "properties": {
+                  "x": {
+                    "type": "integer",
+                    "minimum": -8192,
+                    "maximum": 8192
+                  },
+                  "y": {
+                    "type": "integer",
+                    "minimum": -8192,
+                    "maximum": 8192
+                  },
+                  "width": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 8192
+                  },
+                  "height": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 8192
+                  }
+                },
+                "required": [
+                  "x",
+                  "y",
+                  "width",
+                  "height"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
@@ -272,7 +321,11 @@
                 "enum": [
                   "gaussian_blur",
                   "opacity",
-                  "brightness_contrast"
+                  "brightness_contrast",
+                  "glow",
+                  "color_tone",
+                  "mask_feather",
+                  "grain"
                 ]
               },
               "parameters": {
@@ -323,6 +376,90 @@
               "layer_id",
               "operation",
               "parameters"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0,
+          "maxItems": 128
+        },
+        "fx_bindings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "filter_id": {
+                "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+              },
+              "cue_id": {
+                "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+              },
+              "props": {
+                "type": "object",
+                "minProperties": 1,
+                "additionalProperties": false,
+                "properties": {
+                  "radius_x_px": {
+                    "type": "number",
+                    "minimum": -128,
+                    "maximum": 128
+                  },
+                  "radius_y_px": {
+                    "type": "number",
+                    "minimum": -128,
+                    "maximum": 128
+                  },
+                  "amount": {
+                    "type": "number",
+                    "minimum": -128,
+                    "maximum": 128
+                  },
+                  "brightness": {
+                    "type": "number",
+                    "minimum": -128,
+                    "maximum": 128
+                  },
+                  "contrast": {
+                    "type": "number",
+                    "minimum": -128,
+                    "maximum": 128
+                  },
+                  "radius_px": {
+                    "type": "number",
+                    "minimum": -128,
+                    "maximum": 128
+                  },
+                  "strength": {
+                    "type": "number",
+                    "minimum": -128,
+                    "maximum": 128
+                  },
+                  "threshold": {
+                    "type": "number",
+                    "minimum": -128,
+                    "maximum": 128
+                  },
+                  "warmth": {
+                    "type": "number",
+                    "minimum": -128,
+                    "maximum": 128
+                  },
+                  "saturation": {
+                    "type": "number",
+                    "minimum": -128,
+                    "maximum": 128
+                  },
+                  "seed_offset": {
+                    "type": "number",
+                    "minimum": -128,
+                    "maximum": 128
+                  }
+                }
+              }
+            },
+            "required": [
+              "filter_id",
+              "cue_id",
+              "props"
             ],
             "additionalProperties": false
           },
@@ -669,6 +806,36 @@
                           "maximum": 128
                         },
                         "contrast": {
+                          "type": "number",
+                          "minimum": -128,
+                          "maximum": 128
+                        },
+                        "radius_px": {
+                          "type": "number",
+                          "minimum": -128,
+                          "maximum": 128
+                        },
+                        "strength": {
+                          "type": "number",
+                          "minimum": -128,
+                          "maximum": 128
+                        },
+                        "threshold": {
+                          "type": "number",
+                          "minimum": -128,
+                          "maximum": 128
+                        },
+                        "warmth": {
+                          "type": "number",
+                          "minimum": -128,
+                          "maximum": 128
+                        },
+                        "saturation": {
+                          "type": "number",
+                          "minimum": -128,
+                          "maximum": 128
+                        },
+                        "seed_offset": {
                           "type": "number",
                           "minimum": -128,
                           "maximum": 128

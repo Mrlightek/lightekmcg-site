@@ -1,0 +1,109 @@
+"""Exercise the real serial scheduler, FFmpeg normalization, and both plug-in transports."""
+import base64
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+from threading import Thread
+import time
+
+STUDIO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(STUDIO))
+from chunk_queue import ChunkQueue
+from studio import StudioHandler, atomic_bytes, executable
+
+with TemporaryDirectory() as root:
+    os.environ["LIGHTEK_VIDEO_COMMAND"] = str(Path(__file__).with_name("chunk-video-fixture.py"))
+    os.environ.pop("LIGHTEK_VIDEO_ENDPOINT", None)
+    os.environ.pop("LIGHTEK_VIDEO_TOKEN", None)
+    worker = ChunkQueue(root, atomic_bytes, executable, StudioHandler.blender)
+
+    def call(action, **kwargs):
+        return worker.dispatch(action, {"episodeId": "test-episode", **kwargs})
+
+    def wait(job_id, statuses, seconds=70):
+        until = time.monotonic() + seconds
+        while time.monotonic() < until:
+            record = next(job for job in call("list")["jobs"] if job["id"] == job_id)
+            if record["status"] in statuses:
+                return record
+            time.sleep(.12)
+        raise AssertionError(record)
+
+    def spec(identifier, backend, prompt="shot", **extra):
+        return dict(id=identifier, sceneTitle="Test", blockId="test-block", chunkIndex=0, startFrame=0, endFrame=6,
+                    width=96, height=96, backend=backend, prompt=prompt, aspect="1:1", style={}, stylePreset="drama",
+                    referencePaths=[], cast=[], lighting=None, camera=dict(name="Shot", focal=35, target="both"),
+                    voice={"cues": []}, **extra)
+
+    def assert_clip(identifier):
+        record = wait(identifier, {"completed", "failed"})
+        assert record["status"] == "completed", record
+        output = Path(root) / record["outputClipPath"]
+        codecs = subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "stream=codec_name",
+                                         "-of", "csv=p=0", str(output)], text=True)
+        assert codecs.split() == ["h264", "aac"], codecs
+        return output
+
+    blender, ai = "headless_blender", "pluggable_ai_video"
+    jobs = [spec("plugin", ai), spec("cancel", ai, "cancel-example")]
+    assets = {"reference.webp": base64.b64encode((STUDIO / "web/assets/nia.webp").read_bytes()).decode()}
+    if worker.blender():
+        local = spec("blender", blender)
+        local.update(referencePaths=["reference.webp"], cast=[dict(name="Nia", image="reference.webp", x=.5)])
+        jobs.insert(0, local)
+    call("add", batchId="local", jobs=jobs, assets=assets)
+    call("run")
+    if worker.blender():
+        assert_clip("blender")
+    mp4 = assert_clip("plugin").read_bytes()
+    wait("cancel", {"running"})
+    call("cancel", id="cancel")
+    wait("cancel", {"cancelled"})
+    deadline = time.monotonic() + 5
+    while worker.active and time.monotonic() < deadline:
+        time.sleep(.1)
+    assert not worker.active
+
+    class Endpoint(BaseHTTPRequestHandler):
+        def do_POST(self):
+            assert self.headers["Authorization"] == "Bearer fake-test-credential"
+            assert self.headers["X-Lightek-Job"] in ("remote", "cancel")
+            payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            assert payload["duration"] == .25
+            self.send_response(200)
+            self.send_header("Content-Type", "application/x-ndjson")
+            self.end_headers()
+            self.wfile.write(b'{"progress":0.6}\n')
+            self.wfile.flush()
+            time.sleep(.35)
+            self.wfile.write(json.dumps({"video": base64.b64encode(mp4).decode()}).encode() + b"\n")
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Endpoint) as endpoint:
+        Thread(target=endpoint.serve_forever, daemon=True).start()
+        os.environ.pop("LIGHTEK_VIDEO_COMMAND")
+        os.environ["LIGHTEK_VIDEO_ENDPOINT"] = "http://127.0.0.1:" + str(endpoint.server_port) + "/render"
+        os.environ["LIGHTEK_VIDEO_TOKEN"] = "fake-test-credential"
+        call("add", batchId="remote", jobs=[spec("remote", ai)], assets={})
+        call("start", id="remote", backend=ai)
+        assert_clip("remote")
+        call("retry", id="cancel")
+        assert_clip("cancel")
+        call("clear")
+        endpoint.shutdown()
+    os.environ["LIGHTEK_VIDEO_COMMAND"] = str(Path(__file__).with_name("chunk-video-fixture.py"))
+    call("add", batchId="restart", jobs=[spec("interrupted", ai, "cancel-example")], assets={})
+    call("start", id="interrupted", backend=ai)
+    wait("interrupted", {"running"})
+    worker.shutdown()
+    reopened = ChunkQueue(root, atomic_bytes, executable, StudioHandler.blender)
+    records = reopened.dispatch("list", {"episodeId": "test-episode"})["jobs"]
+    assert all(row["archived"] and row["status"] == "completed" for row in records if row["id"] != "interrupted")
+    interrupted = next(row for row in records if row["id"] == "interrupted")
+    assert interrupted["status"] == "queued" and interrupted["progress"] == 0
+    assert all("fake-test-credential" not in file.read_text() for file in Path(root).rglob("job.json"))
+    reopened.shutdown()
+    print("Verified serial chunk execution, Blender references when installed, CLI and HTTP, progress, cancellation, retry, archive, and reopen.")

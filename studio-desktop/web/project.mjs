@@ -1,3 +1,4 @@
+import {validRenderedMedia,validVideoRender} from './chunk-render.mjs';
 import {validateBibleLibrary,voicePresets} from './series-bible.mjs';
 import {timelineFps,validateTimeline} from './timeline-edit.mjs';
 import {validRack} from './voice-rack.mjs';
@@ -270,7 +271,7 @@ export function readProject(p) {
       ||Object.entries(planning.casting).some(([speaker,actor])=>!text(speaker,160)||!ids.has(actor)))) {
     throw new Error('The screenplay, production notes, or casting assignments are invalid.');
   }
-  if (ids.size !== actors.length || !Array.isArray(p.shots) || !p.shots.length || p.shots.length > 48
+  if (ids.size !== actors.length || !Array.isArray(p.shots) || !p.shots.length || p.shots.length > 288 || p.shots.filter(shot=>!shot.media).length > 48
       || (!p.timelineEdited&&!p.shots.some(s => s.start === 0))
       || p.shots.some(s => !text(s.id) || !text(s.name) || !number(s.focal,8,600)
         || !stamp(s.start,p.duration) || (s.target !== 'both' && !ids.has(s.target))
@@ -320,6 +321,12 @@ export function readProject(p) {
     for(const take of line.takes)validatePinned(take);
   }
   validateTimeline(p);
+  if((p.videoRender!==undefined&&!validVideoRender(p.videoRender))
+    ||p.shots.some(shot=>(shot.media!==undefined&&(!validRenderedMedia(shot.media)||!shot.edit||
+      shot.edit.inFrame+shot.edit.length>shot.media.frames))||
+      (shot.renderPlaceholder!==undefined&&typeof shot.renderPlaceholder!=='boolean'))){
+    throw new Error('The scene has invalid rendered video information.');
+  }
   validateBibleLibrary(p.seriesBibles);
   return p;
 }

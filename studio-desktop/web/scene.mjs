@@ -517,6 +517,13 @@ function lowerThird(c,project,time) {
   c.restore();
 }
 
+export function renderDeliveryOverlay(canvas,project,time){
+  const context=canvas.getContext('2d');
+  context.save();context.scale(canvas.width/1280,canvas.height/720);
+  finishFrame(context,project,time);
+  context.restore();
+}
+
 export function stage(canvas,project,time,selected=null) {
   const c=canvas.getContext('2d'), view=cameraView(project,time);
   c.clearRect(0,0,canvas.width,canvas.height);

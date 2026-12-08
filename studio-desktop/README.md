@@ -96,6 +96,20 @@ In **Director & Plan → Storyboard**, add scene blocks and choose the cast rig,
 
 Enable Pocket TTS and Rhubarb in **Local Dependency Setup**. Pick a built-in voice or load an optional reference. **Queue dialogue** applies the binding, generates a local voice take, and attaches Rhubarb mouth cues to the dialogue clip. Each block reserves its own time. If a generated line exceeds it, extend the block and retry. **Go to dialogue** opens the linked clip in Voice. Project saves retain the storyboard and generated takes. The reference recordings are held for the session.
 
+### Render Storyboard video chunks
+
+In **Director & Plan → Storyboard**, mark the blocks you want, then choose **Queue Selected Blocks** or **Queue Entire Storyboard**. In **Editorial & Delivery → Chunks**, set the preferred chunk length (3 seconds initially, 1–6 seconds supported) and choose **Run Chunk Queue**. The worker runs one chunk at a time. You can also run, cancel, retry, or change the backend for individual jobs. A block or chunk can override the series and project backend defaults.
+
+Each job captures its shot, show style, prompt, tagged reference images, and the active linked dialogue take and Rhubarb cues when present. Headless Blender builds a CPU-rendered 3D reference-card scene with the shot framing and authored portraits. Pluggable AI video sends the job to a configured renderer. The local worker normalizes both outputs to H.264/AAC at 24 fps and the selected aspect ratio. If a linked dialogue take exists, its audio is used for the standalone chunk. Picture playback uses the existing Dialogue and Score tracks, and mixes provider audio when no linked dialogue was baked into that chunk.
+
+Completed jobs place a clip into an eligible Picture range after the app sees the result. Existing authored clips, edited blocks, and changed show styles can block automatic placement. Those MP4 files are still available through **Save Chunk MP4**. Save the project to retain the edit. **Clear Completed** archives queue entries and keeps the video files. Jobs and media live in Application Support on macOS under `Lightek Studio/Rendered Chunks/<episode-id>/`. Keep that episode folder when moving the project to another computer. Interrupted jobs return to queued on restart.
+
+**Blender.** The queue discovers Blender on PATH or in Applications. To choose another installation, enter its executable path in **Blender executable** and select **Save Blender Path**. The bundled script uses background mode. FFmpeg is required for deliverable encoding.
+
+**Local AI video.** Set `LIGHTEK_VIDEO_COMMAND` to an absolute executable path in the environment inherited by the Studio process. Optionally set `LIGHTEK_VIDEO_ARGS` to a JSON array of extra arguments. Studio appends the job JSON path and the destination MP4 path. The JSON includes an absolute `referenceDirectory` for relative image and audio paths. The executable can write progress events such as `{"progress":0.4}` to standard output. It must save an MP4 at the destination before exiting successfully.
+
+**Remote AI video.** Instead of a command, set `LIGHTEK_VIDEO_ENDPOINT` to the endpoint URL and optionally supply `LIGHTEK_VIDEO_TOKEN` in the worker environment. Studio POSTs the job JSON with base64 `assets`, optional `audioBase64`, and the `X-Lightek-Job` header. The response can be an MP4, a JSON object with a base64 `video`, or newline-delimited JSON with progress and final video events. For long jobs, send response headers and update progress within each 30-second read window. Cancel sends a best-effort DELETE to the same endpoint with the job header. Use HTTPS for remote bearer tokens. Settings and credentials stay outside project files.
+
 ### Character creator and performance direction
 
 - In **Cast & Rig → Rig**, choose **New portrait character** and select a frontal PNG, JPEG, or WebP. Studio traces the head, eyes, and lip line locally, maps the color image onto a 2.5D relief, and connects it to the existing dialogue and expression controls. The native Mac app can supply Vision landmarks, and the local image tracer also works in browser mode.

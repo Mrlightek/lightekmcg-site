@@ -1,0 +1,542 @@
+"""Persistent, serial Storyboard render jobs for the local Studio worker."""
+import base64
+import json
+import os
+from pathlib import Path
+import queue
+import re
+import shutil
+import signal
+import subprocess
+from threading import Event, RLock, Thread
+import time
+from urllib.error import HTTPError
+from urllib.parse import urlsplit
+from urllib.request import HTTPRedirectHandler, Request, build_opener
+
+BACKENDS = ("headless_blender", "pluggable_ai_video")
+ID = re.compile(r"[a-zA-Z0-9-]{1,64}\Z")
+ASSET = re.compile(r"[a-zA-Z0-9_./-]{1,240}\Z")
+MAX_VIDEO = 100_000_000
+
+
+class Cancelled(Exception):
+    pass
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+class VideoRenderBackend:
+    def render_chunk(self, job, files, output, on_progress, cancelled):
+        raise NotImplementedError
+
+    def cancel_chunk(self, job_id):
+        pass
+
+
+def check_id(value):
+    if not isinstance(value, str) or not ID.fullmatch(value):
+        raise ValueError("Invalid project or chunk identifier.")
+    return value
+
+
+def checked_path(value):
+    if not isinstance(value, str) or not ASSET.fullmatch(value) or any(
+        part in ("", ".", "..") for part in value.split("/")
+    ):
+        raise ValueError("Invalid render reference path.")
+    return value
+
+
+def stop_process(process):
+    try:
+        if os.name == "posix":
+            os.killpg(process.pid, signal.SIGKILL)
+        else:
+            process.kill()
+    except ProcessLookupError:
+        pass
+
+
+def run_process(args, folder, cancelled, on_line=lambda line: None, timeout=3600, env=None):
+    if cancelled.is_set():
+        raise Cancelled()
+    process = subprocess.Popen(args, cwd=folder, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                               text=True, errors="replace", start_new_session=os.name == "posix", env=env)
+    messages = queue.Queue(maxsize=256)
+    end = object()
+
+    def read():
+        with process.stdout:
+            while True:
+                line = process.stdout.readline(4096)
+                if not line:
+                    break
+                try:
+                    messages.put(line.rstrip(), timeout=1)
+                except queue.Full:
+                    if cancelled.is_set():
+                        return
+        try:
+            messages.put(end, timeout=1)
+        except queue.Full:
+            pass
+
+    Thread(target=read, daemon=True).start()
+    deadline = time.monotonic() + timeout
+    tail = []
+    try:
+        while True:
+            if cancelled.is_set():
+                raise Cancelled()
+            if time.monotonic() >= deadline:
+                raise ValueError("The render process exceeded its time limit.")
+            try:
+                line = messages.get(timeout=.2)
+            except queue.Empty:
+                if process.poll() is not None:
+                    break
+                continue
+            if line is end:
+                break
+            tail = (tail + [line])[-12:]
+            on_line(line)
+        if process.wait(timeout=5):
+            raise ValueError("Render process failed. " + "\n".join(tail)[-3000:])
+    finally:
+        if process.poll() is None:
+            stop_process(process)
+            process.wait()
+
+
+class BlenderBackend(VideoRenderBackend):
+    def __init__(self, binary, ffmpeg):
+        self.binary, self.ffmpeg = binary, ffmpeg
+
+    def render_chunk(self, job, files, output, on_progress, cancelled):
+        if not self.binary:
+            raise ValueError("Set the Blender executable in the chunk queue.")
+        folder = output.parent
+        config = folder / "blender-job.json"
+        config.write_text(json.dumps({**job, "files": str(files), "frames": str(folder / "frame-")}))
+        script = Path(__file__).with_name("chunk_blender.py")
+
+        def progress(line):
+            if line.startswith("LTK_PROGRESS "):
+                try:
+                    on_progress(float(line.split()[1]))
+                except (ValueError, IndexError):
+                    pass
+
+        run_process([self.binary, "--background", "--factory-startup", "--threads", "2",
+                     "--python-exit-code", "2", "--python", str(script), "--", str(config)],
+                    folder, cancelled, progress)
+        run_process([self.ffmpeg, "-nostdin", "-loglevel", "error", "-y", "-framerate", "24",
+                     "-i", str(folder / "frame-%04d.png"), "-c:v", "libx264", "-preset", "veryfast",
+                     "-pix_fmt", "yuv420p", str(output)], folder, cancelled, timeout=180)
+
+
+class PluggableBackend(VideoRenderBackend):
+    def __init__(self):
+        self.command = os.environ.get("LIGHTEK_VIDEO_COMMAND", "")
+        self.endpoint = os.environ.get("LIGHTEK_VIDEO_ENDPOINT", "")
+        self.token = os.environ.get("LIGHTEK_VIDEO_TOKEN", "")
+
+    def render_chunk(self, job, files, output, on_progress, cancelled):
+        if self.command:
+            binary = Path(self.command).expanduser().resolve()
+            if not binary.is_file() or not os.access(binary, os.X_OK):
+                raise ValueError("LIGHTEK_VIDEO_COMMAND must name an executable file.")
+            args = json.loads(os.environ.get("LIGHTEK_VIDEO_ARGS", "[]"))
+            if not isinstance(args, list) or not all(isinstance(value, str) for value in args):
+                raise ValueError("LIGHTEK_VIDEO_ARGS must be a JSON string array.")
+            spec = output.parent / "worker-job.json"
+            spec.write_text(json.dumps({**job, "referenceDirectory": str(files)}))
+            env = {key: value for key, value in os.environ.items() if key not in ("LIGHTEK_VIDEO_TOKEN", "LIGHTEK_VIDEO_ENDPOINT")}
+
+            def progress(line):
+                try:
+                    item = json.loads(line)
+                    if isinstance(item, dict) and "progress" in item:
+                        on_progress(item["progress"])
+                except ValueError:
+                    pass
+
+            run_process([str(binary), *args, str(spec), str(output)], output.parent, cancelled, progress, env=env)
+            return
+        if not self.endpoint:
+            raise ValueError("Configure LIGHTEK_VIDEO_COMMAND or LIGHTEK_VIDEO_ENDPOINT before running AI video jobs.")
+        payload = {**job, "assets": {name: base64.b64encode((files / name).read_bytes()).decode("ascii")
+                                    for name in job["referencePaths"]}}
+        if job.get("audio"):
+            payload["audioBase64"] = base64.b64encode((files / job["audio"]).read_bytes()).decode("ascii")
+        headers = self.headers(job["id"])
+        headers["Content-Type"] = "application/json"
+        headers["Accept"] = "video/mp4, application/x-ndjson"
+        deadline = time.monotonic() + 3600
+        try:
+            with self.open_request(self.endpoint, headers, json.dumps(payload).encode()) as response:
+                media = response.headers.get_content_type()
+                if media in ("video/mp4", "application/octet-stream"):
+                    size = 0
+                    with output.open("wb") as file:
+                        while True:
+                            if cancelled.is_set():
+                                raise Cancelled()
+                            if time.monotonic() >= deadline:
+                                raise ValueError("The remote worker exceeded its time limit.")
+                            block = response.read(65536)
+                            if not block:
+                                break
+                            size += len(block)
+                            if size > MAX_VIDEO:
+                                raise ValueError("The remote chunk exceeds the 100 MB limit.")
+                            file.write(block)
+                elif media in ("application/x-ndjson", "application/json"):
+                    limit = MAX_VIDEO * 4 // 3 + 8192
+                    records = (response.read(limit),) if media == "application/json" else iter(lambda: response.readline(limit), b"")
+                    for line in records:
+                        if len(line) >= limit:
+                            raise ValueError("The remote response exceeds the chunk limit.")
+                        if cancelled.is_set():
+                            raise Cancelled()
+                        if time.monotonic() >= deadline:
+                            raise ValueError("The remote worker exceeded its time limit.")
+                        item = json.loads(line)
+                        if "progress" in item:
+                            on_progress(item["progress"])
+                        if "video" in item:
+                            data = base64.b64decode(item["video"], validate=True)
+                            if len(data) > MAX_VIDEO:
+                                raise ValueError("The remote chunk exceeds the 100 MB limit.")
+                            output.write_bytes(data)
+                            break
+                        if "error" in item:
+                            raise ValueError("The remote worker reported a render error.")
+                else:
+                    raise ValueError("The remote worker must respond with MP4 or newline-delimited JSON.")
+        except HTTPError as error:
+            raise ValueError("Remote worker returned HTTP " + str(error.code) + ".") from None
+        except OSError:
+            raise ValueError("The configured remote worker did not respond.") from None
+
+    def headers(self, job_id):
+        headers = {"X-Lightek-Job": job_id}
+        if self.token:
+            headers["Authorization"] = "Bearer " + self.token
+        return headers
+
+    @staticmethod
+    def open_request(endpoint, headers, data=None, method="POST"):
+        parsed = urlsplit(endpoint)
+        if parsed.scheme not in ("http", "https") or not parsed.hostname or parsed.username or parsed.password:
+            raise ValueError("Use an HTTP or HTTPS endpoint without embedded credentials.")
+        if parsed.scheme == "http" and "Authorization" in headers and parsed.hostname not in ("localhost", "127.0.0.1", "::1"):
+            raise ValueError("Use HTTPS for a remote worker that requires a bearer token.")
+        timeout = 10 if method == "DELETE" else 30
+        return build_opener(NoRedirect()).open(Request(endpoint, data=data, headers=headers, method=method), timeout=timeout)
+
+    def cancel_chunk(self, job_id):
+        if self.endpoint and not self.command:
+            try:
+                with self.open_request(self.endpoint, self.headers(job_id), method="DELETE"):
+                    pass
+            except (OSError, ValueError):
+                pass
+
+
+class ChunkQueue:
+    def __init__(self, root, atomic, executable, blender):
+        self.root, self.atomic, self.executable, self.discover_blender = Path(root), atomic, executable, blender
+        self.lock = RLock()
+        self.jobs, self.active = {}, {}
+        self.pending = queue.Queue()
+        self.stopping = Event()
+        self.root.mkdir(parents=True, exist_ok=True, mode=0o700)
+        for path in self.root.glob("*/*/job.json"):
+            try:
+                job = json.loads(path.read_bytes())
+                if job["status"] == "running":
+                    job.update(status="queued", progress=0, errorLog="Interrupted by a worker restart.")
+                    self.save(job)
+                self.jobs[(job["episodeId"], job["id"])] = job
+            except (OSError, ValueError, KeyError):
+                continue
+        self.thread = Thread(target=self.worker, daemon=True, name="studio-chunk-renderer")
+        self.thread.start()
+
+    def shutdown(self):
+        self.stopping.set()
+        with self.lock:
+            for key, (event, backend) in self.active.items():
+                event.set()
+                if backend:
+                    Thread(target=backend.cancel_chunk, args=(key[1],), daemon=True).start()
+            self.pending.put(None)
+        self.thread.join(timeout=4)
+
+    def folder(self, episode, job_id):
+        return self.root / check_id(episode) / check_id(job_id)
+
+    def save(self, job):
+        self.atomic(self.folder(job["episodeId"], job["id"]) / "job.json", json.dumps(job).encode())
+
+    def blender(self):
+        settings = self.root / "settings.json"
+        path = json.loads(settings.read_bytes()).get("blender", "") if settings.is_file() else ""
+        path = path or os.environ.get("LIGHTEK_BLENDER", "")
+        if path:
+            target = Path(path).expanduser()
+            return str(target.resolve()) if target.is_file() and os.access(target, os.X_OK) else None
+        return self.discover_blender()
+
+    def settings(self):
+        ai = PluggableBackend()
+        return {"blender": self.blender() or "", "worker": "Local command" if ai.command else "HTTP endpoint" if ai.endpoint else "",
+                "ffmpeg": bool(self.executable("ffmpeg")), "parallelism": 1}
+
+    def dispatch(self, command, data):
+        if command == "settings":
+            if "blender" in data:
+                value = data["blender"]
+                if not isinstance(value, str) or len(value) > 1024:
+                    raise ValueError("Choose a valid Blender executable path.")
+                path = Path(value).expanduser()
+                if value and (not path.is_absolute() or not path.is_file() or not os.access(path, os.X_OK)
+                              or path.name.lower() not in ("blender", "blender.exe")):
+                    raise ValueError("Choose the Blender executable, for example Blender.app/Contents/MacOS/Blender.")
+                self.atomic(self.root / "settings.json", json.dumps({"blender": str(path) if value else ""}).encode())
+            return self.settings()
+        episode = check_id(data["episodeId"])
+        with self.lock:
+            jobs = [job for (project, _), job in self.jobs.items() if project == episode]
+            if command == "list":
+                fields = ("id", "episodeId", "sceneTitle", "camera", "chunkIndex", "startFrame", "endFrame",
+                          "blockId", "blockStamp", "profileId", "profileStamp", "startOffset", "backend", "status",
+                          "progress", "archived", "errorLog", "outputClipPath", "generatedAudio")
+                return {"jobs": [{name: job.get(name) for name in fields} for job in jobs]}
+            if command == "add":
+                return self.add(episode, data)
+            if command in ("run", "clear"):
+                for job in jobs:
+                    if command == "run" and job["status"] == "queued":
+                        self.schedule(job)
+                    elif command == "clear" and job["status"] == "completed":
+                        job["archived"] = True
+                        self.save(job)
+                return {"ok": True}
+            key = (episode, check_id(data["id"]))
+            if key not in self.jobs:
+                raise ValueError("The chunk job no longer exists.")
+            job = self.jobs[key]
+            if command == "cancel":
+                if job["status"] in ("queued", "running"):
+                    pending = self.active.get(key)
+                    if pending:
+                        pending[0].set()
+                        if pending[1] and job["status"] == "running":
+                            Thread(target=pending[1].cancel_chunk, args=(job["id"],), daemon=True).start()
+                    job.update(status="cancelled", errorLog="")
+                    self.save(job)
+            elif command == "backend":
+                if key in self.active or job["status"] not in ("queued", "failed", "cancelled"):
+                    raise ValueError("Change the backend before running the chunk.")
+                if data["backend"] not in BACKENDS:
+                    raise ValueError("Unknown video backend.")
+                job["backend"] = data["backend"]
+                self.save(job)
+            elif command == "start":
+                if job["status"] != "queued":
+                    raise ValueError("Only queued chunks can be started.")
+                if data.get("backend") and data["backend"] != job["backend"]:
+                    raise ValueError("The selected backend changed. Refresh the queue.")
+                self.schedule(job)
+            elif command == "retry":
+                if key in self.active or job["status"] not in ("failed", "cancelled"):
+                    raise ValueError("Wait until the previous attempt stops before retrying.")
+                job.update(status="queued", progress=0, errorLog="")
+                self.save(job)
+                self.schedule(job)
+            else:
+                raise ValueError("Unknown chunk queue action.")
+            return {"ok": True}
+
+    def add(self, episode, data):
+        specs, assets = data["jobs"], data["assets"]
+        count = sum(key[0] == episode and not job.get("archived") for key, job in self.jobs.items())
+        if not isinstance(specs, list) or not 1 <= len(specs) <= 240 or count + len(specs) > 240:
+            raise ValueError("This project supports up to 240 active chunk jobs.")
+        if not isinstance(assets, dict) or len(assets) > 500:
+            raise ValueError("Too many chunk assets.")
+        batch = check_id(data["batchId"])
+        folder = self.root / episode / ("inputs-" + batch)
+        if folder.exists():
+            raise ValueError("This batch was already submitted.")
+        files = {}
+        for name, encoded in assets.items():
+            checked_path(name)
+            raw = base64.b64decode(encoded, validate=True)
+            if len(raw) > 10_000_000:
+                raise ValueError("A single chunk asset exceeds 10 MB.")
+            files[name] = raw
+        prepared, ids = [], set()
+        for job in specs:
+            job_id = check_id(job["id"])
+            refs = job["referencePaths"]
+            if job_id in ids or (episode, job_id) in self.jobs or job["backend"] not in BACKENDS:
+                raise ValueError("Duplicate chunk or unknown backend.")
+            check_id(job["blockId"])
+            start, end, index = (job[k] for k in ("startFrame", "endFrame", "chunkIndex"))
+            width, height = job["width"], job["height"]
+            if (not all(type(n) is int for n in (start, end, index, width, height)) or not 0 <= start < end <= 1440
+                or end - start > 144 or not 0 <= index < 240 or not (64 <= width <= 1920 and 64 <= height <= 1920)
+                or width % 2 or height % 2 or not isinstance(job["prompt"], str) or len(job["prompt"]) > 32_000
+                or not isinstance(refs, list) or len(refs) > 96
+                or any(checked_path(path) not in files for path in refs)
+                or job.get("audio") and checked_path(job["audio"]) not in files
+                or not isinstance(job["cast"], list) or len(job["cast"]) > 24
+                or any(not isinstance(item, dict) or item.get("image") and item["image"] not in refs for item in job["cast"])):
+                raise ValueError("A storyboard chunk has an invalid range, resolution, prompt, or references.")
+            ids.add(job_id)
+            prepared.append({**job, "id": job_id, "episodeId": episode, "batchId": batch,
+                             "duration": (end - start) / 24, "status": "queued", "progress": 0,
+                             "outputClipPath": None, "errorLog": "", "archived": False, "generatedAudio": False})
+        written = []
+        try:
+            folder.mkdir(parents=True, mode=0o700)
+            for name, raw in files.items():
+                target = folder / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                self.atomic(target, raw)
+            for job in prepared:
+                directory = self.folder(episode, job["id"])
+                directory.mkdir(mode=0o700)
+                written.append(directory)
+                self.save(job)
+        except (OSError, ValueError):
+            for directory in written:
+                shutil.rmtree(directory, ignore_errors=True)
+            shutil.rmtree(folder, ignore_errors=True)
+            raise
+        self.jobs.update({(episode, job["id"]): job for job in prepared})
+        return {"jobs": prepared}
+
+    def schedule(self, job):
+        key = (job["episodeId"], job["id"])
+        if key not in self.active:
+            self.active[key] = [Event(), None]
+            self.pending.put(key)
+
+    def worker(self):
+        while True:
+            key = self.pending.get()
+            try:
+                if key is None:
+                    return
+                self.execute(key)
+            except OSError:
+                with self.lock:
+                    self.active.pop(key, None)
+                    self.jobs[key].update(status="failed", errorLog="Could not write local chunk data.")
+            finally:
+                self.pending.task_done()
+
+    def execute(self, key):
+        with self.lock:
+            job = self.jobs[key]
+            pending = self.active[key]
+            cancelled = pending[0]
+            if cancelled.is_set():
+                self.active.pop(key)
+                return
+            job.update(status="running", progress=.01, errorLog="")
+            self.save(job)
+
+        def progress(value):
+            if type(value) not in (int, float) or not 0 <= value <= 1:
+                return
+            with self.lock:
+                newer = min(.9, .02 + value * .87)
+                if job["status"] == "running" and newer >= job["progress"] + .01:
+                    job["progress"] = newer
+                    self.save(job)
+
+        directory = self.folder(*key)
+        inputs = self.root / key[0] / ("inputs-" + job["batchId"])
+        workspace = directory / "working"
+        try:
+            ffmpeg = self.executable("ffmpeg")
+            if not ffmpeg:
+                raise ValueError("Install FFmpeg before rendering video chunks.")
+            backend = BlenderBackend(self.blender(), ffmpeg) if job["backend"] == BACKENDS[0] else PluggableBackend()
+            with self.lock:
+                pending[1] = backend
+            shutil.rmtree(workspace, ignore_errors=True)
+            workspace.mkdir(mode=0o700)
+            raw = workspace / "source.mp4"
+            backend.render_chunk({k: v for k, v in job.items() if k not in
+                                  ("status", "progress", "outputClipPath", "errorLog", "archived")},
+                                 inputs, raw, progress, cancelled)
+            if cancelled.is_set():
+                raise Cancelled()
+            if not raw.is_file() or not 0 < raw.stat().st_size <= MAX_VIDEO:
+                raise ValueError("The worker did not return an MP4 under 100 MB.")
+            generated_audio = self.finish(ffmpeg, job, raw, inputs, cancelled)
+            with self.lock:
+                if cancelled.is_set():
+                    raise Cancelled()
+                (workspace / "clip.mp4").replace(directory / "clip.mp4")
+                if generated_audio:
+                    (workspace / "clip.wav").replace(directory / "clip.wav")
+                job.update(status="completed", progress=1, generatedAudio=generated_audio,
+                           outputClipPath=key[0] + "/" + key[1] + "/clip.mp4")
+                self.save(job)
+        except Cancelled:
+            with self.lock:
+                if self.stopping.is_set():
+                    job.update(status="queued", progress=0, errorLog="Interrupted by a worker restart.")
+                else:
+                    job.update(status="cancelled", errorLog="")
+                self.save(job)
+        except Exception as error:
+            with self.lock:
+                message = str(error)
+                for value in (os.environ.get("LIGHTEK_VIDEO_TOKEN"), os.environ.get("LIGHTEK_VIDEO_ENDPOINT")):
+                    if value:
+                        message = message.replace(value, "[redacted]")
+                job.update(status="cancelled" if cancelled.is_set() else "failed",
+                           errorLog="" if cancelled.is_set() else message[-3500:])
+                self.save(job)
+        finally:
+            shutil.rmtree(workspace, ignore_errors=True)
+            with self.lock:
+                self.active.pop(key, None)
+
+    def finish(self, ffmpeg, job, raw, inputs, cancelled):
+        folder = raw.parent
+        base = [ffmpeg, "-nostdin", "-loglevel", "error", "-y", "-threads", "2", "-i", str(raw)]
+        seconds = str(job["duration"])
+        audio = job.get("audio")
+        generated = False
+        if not audio and job["backend"] == BACKENDS[1]:
+            try:
+                run_process(base + ["-map", "0:a:0", "-af", "apad", "-t", seconds, "-ar", "48000",
+                                    "-ac", "1", str(folder / "clip.wav")], folder, cancelled, timeout=120)
+                generated = True
+            except ValueError:
+                pass
+        if audio or generated:
+            base += ["-i", str(inputs / audio if audio else folder / "clip.wav")]
+        else:
+            base += ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=mono"]
+        w, h = job["width"], job["height"]
+        filters = (f"fps=24,scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,"
+                   "setsar=1,tpad=stop_mode=clone:stop_duration=" + seconds)
+        run_process(base + ["-map", "0:v:0", "-map", "1:a:0", "-vf", filters, "-af", "apad", "-t", seconds,
+                            "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-threads", "2",
+                            "-c:a", "aac", "-ar", "48000", "-movflags", "+faststart", str(folder / "clip.mp4")],
+                    folder, cancelled, timeout=180)
+        return generated

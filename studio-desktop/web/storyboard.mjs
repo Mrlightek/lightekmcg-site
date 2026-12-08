@@ -19,6 +19,7 @@ export function validateStoryboard(board,actorIds,fps){
      ||new Set(board.blocks.map(block=>block?.id)).size!==board.blocks.length
      ||board.blocks.some(block=>!block||!validId(block.id)||(block.actor!==''&&!actorIds.has(block.actor))
        ||(block.detached!==undefined&&block.detached!==true)
+       ||(block.videoBackend!==undefined&&!['headless_blender','pluggable_ai_video'].includes(block.videoBackend))
        ||(block.action!==undefined&&(typeof block.action!=='string'||block.action.length>1200))
        ||(block.castTags!==undefined&&(!block.castTags||typeof block.castTags!=='object'
          ||Array.isArray(block.castTags)||Object.keys(block.castTags).length>8
@@ -71,7 +72,7 @@ export function bindStoryboard(project,fps,previous=project.storyboard.blocks){
       const placeholder=shots.findIndex(isDefaultShot);
       if(placeholder>=0)shots.splice(placeholder,1);
     }
-    if(shots.some(shot=>shot.start>=start-1e-8&&shot.start<end-1e-8)){
+    if(shots.some(shot=>!shot.media&&shot.start>=start-1e-8&&shot.start<end-1e-8)){
       throw new Error('An existing camera cut overlaps the storyboard. Move the storyboard or the existing camera cut.');
     }
     const shotId=boardShotId(block.id),lineId=boardLineId(block.id);

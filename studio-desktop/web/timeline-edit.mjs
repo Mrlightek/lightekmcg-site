@@ -61,9 +61,11 @@ export function timelineBounds(project){
 
 export const timelineEnd=project=>timelineBounds(project).end;
 
-export function pictureAt(project,time){
+export function pictureAt(project,time,track=pictureTrack(project)){
   const at=time*timelineFps+1e-7;
-  return pictureTrack(project).reverse().find(clip=>clip.start<=at&&at<clip.start+clip.length);
+  const visible=track.filter(clip=>clip.start<=at&&at<clip.start+clip.length).reverse();
+  return visible.find(clip=>!clip.item.renderPlaceholder&&!clip.item.media)
+    ??visible.find(clip=>clip.item.media)??visible[0];
 }
 
 const limit=(value,low,high)=>Math.max(low,Math.min(high,value));
@@ -71,11 +73,11 @@ export function adjustedRange(project,clip,operation,at,capacity=timelineCapacit
   const {start,length,inFrame,kind}=clip,end=start+length;
   if(operation==='move')return {...clip,start:limit(at,0,capacity-length)};
   if(operation==='left'){
-    const next=limit(at,Math.max(0,start-(kind==='picture'?start:inFrame)),end-1);
+    const next=limit(at,Math.max(0,start-(kind==='picture'&&!clip.item.media?start:inFrame)),end-1);
     return {...clip,start:next,inFrame:Math.max(0,inFrame+next-start),length:end-next};
   }
   const sourceEnd=kind==='voice'?Math.max(length,ceiling(active(clip.item)?.duration??clip.item.plannedDuration??2.4)-inFrame):
-    Math.min(capacity-start,timelineLimit*2-inFrame);
+    Math.min(capacity-start,(clip.item.media?.frames??timelineLimit*2)-inFrame);
   return {...clip,length:limit(at-start,1,Math.min(capacity-start,sourceEnd))};
 }
 
@@ -97,6 +99,7 @@ export function writeRange(project,clip,id=clip.id){
   const key=kind==='picture'?'shots':'lines';
   const range=kind==='picture'?{length,inFrame,sourceLength}:{length,inFrame};
   const next={...item,id,start:start/timelineFps,edit:range};
+  delete next.renderPlaceholder;
   if(kind==='voice'&&id!==item.id)next.takes=item.takes.map(take=>({...take}));
   project[key]=[...project[key].filter(item=>item.id!==id&&!item.timelineHidden),next].sort((a,b)=>a.start-b.start);
 }
@@ -109,7 +112,7 @@ export function removeTimelineClip(project,clip){
   const key=clip.kind==='picture'?'shots':'lines';
   project[key]=project[key].filter(item=>item.id!==clip.id);
   if(key==='shots'&&!project.shots.length){
-    const {edit,...fallback}=clip.item;
+    const {edit,media,renderPlaceholder,...fallback}=clip.item;
     project.shots=[{...fallback,id:'timeline-camera',start:0,timelineHidden:true}];
   }
 }

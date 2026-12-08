@@ -1,0 +1,81 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs/promises');
+const {execFileSync}=require('node:child_process');
+const {chromium}=require('playwright');
+
+(async()=>{
+  const browser=await chromium.launch({executablePath:process.env.LTK_CHROMIUM,args:['--no-sandbox']});
+  try{
+    const page=await browser.newPage({viewport:{width:1440,height:900},acceptDownloads:true});
+    const errors=[];page.on('pageerror',error=>errors.push(error.message));
+    page.setDefaultTimeout(30000);
+    const native=key=>page.evaluate(key=>window.lightekNativeCommand(key),key);
+    const button=name=>page.getByRole('button',{name,exact:true});
+    const download=async trigger=>{
+      const [file]=await Promise.all([page.waitForEvent('download'),trigger()]);
+      return file.path();
+    };
+    const save=async()=>JSON.parse(await fs.readFile(await download(()=>native('save')),'utf8'));
+    const open=async project=>{
+      await page.locator('#project-file').setInputFiles({name:'Chunk.ltkstudio',mimeType:'application/json',
+        buffer:Buffer.from(JSON.stringify(project))});
+      await page.getByText('Project opened',{exact:true}).waitFor();
+    };
+    const scrub=at=>page.locator('#scrub').evaluate((slider,at)=>{
+      slider.value=at;slider.dispatchEvent(new Event('input',{bubbles:true}));
+    },at);
+    await page.goto(process.env.LTK_STUDIO_URL);
+    await page.getByText('Local workspace ready',{exact:true}).waitFor();
+    await native('sample');await page.getByText('Signed example opened',{exact:true}).waitFor();
+    const sample=await save();
+    await open({...sample,duration:4,music:false,lines:[],titles:[],
+      shots:[{id:'master',name:'Master shot',start:0,focal:35,target:'both'},
+        {id:'manual',name:'Authored insert',start:1.5,focal:60,target:'both'}]});
+    await native('storyboard');
+    await button('Add scene block').click();
+    await page.getByLabel('Scene action').fill('The cast waits by the door.');
+    await page.getByLabel('Duration (frames)').fill('72');
+    await page.getByLabel('Video backend',{exact:true}).selectOption('pluggable_ai_video');
+    await page.getByLabel('Select block for render').check();
+    await button('Queue Selected Blocks').click();
+    await page.getByText('1 storyboard video chunks queued',{exact:true}).waitFor();
+    const seconds=page.getByLabel('Seconds per chunk',{exact:true});
+    await seconds.fill('1');await seconds.press('Enter');
+    await button('Open Storyboard').click();
+    await button('Queue Entire Storyboard').click();
+    await page.getByText('3 storyboard video chunks queued',{exact:true}).waitFor();
+    const jobs=page.locator('.chunk-job');
+    await jobs.first().getByRole('button',{name:'Cancel Chunk',exact:true}).click();
+    await button('Run Chunk Queue').click();
+    await page.getByText(/Picture placed/).waitFor({timeout:12000});
+    await page.getByText(/A Picture clip already occupies this range/).first().waitFor();
+    assert.equal(await page.locator('.clip.picture.media').count(),1);
+    assert.equal(await page.locator('[data-shot="manual"]').count(),2); // Bin and timeline.
+    const current=await save();
+    assert.equal(current.shots.find(shot=>shot.id==='manual').start,1.5);
+    const media=current.shots.find(shot=>shot.media).media;
+    assert.ok(media.generatedAudio);
+    assert.equal(media.frames,24);
+    const rendered=await download(()=>jobs.filter({hasText:'Picture placed'}).getByRole('button',{name:'Save Chunk MP4'}).click());
+    const codecs=execFileSync('ffprobe',['-v','error','-show_entries','stream=codec_name','-of','csv=p=0',rendered],{encoding:'utf8'});
+    assert.deepEqual(codecs.trim().split(/\s+/),['h264','aac']);
+    await open(current);
+    await scrub(8);
+    const video=page.locator('#chunk-preview');
+    await video.waitFor({state:'visible'});
+    await page.waitForFunction(()=>document.querySelector('#chunk-preview').readyState>=2);
+    const output=await download(()=>native('export'));
+    const pcm=execFileSync('ffmpeg',['-v','error','-i',output,'-map','0:a:0','-ar','48000','-f','s16le','-']);
+    const peak=(a,b)=>{
+      let max=0;
+      for(let i=a*96000;i<b*96000;i+=2)max=Math.max(max,Math.abs(pcm.readInt16LE(i)));
+      return max;
+    };
+    assert.ok(peak(.2,.7)>200);
+    assert.ok(peak(1.8,2.3)<50);
+    const pixel=execFileSync('ffmpeg',['-v','error','-ss','0.2','-i',output,'-frames:v','1','-vf','crop=2:2:450:200,scale=1:1','-f','rawvideo','-pix_fmt','rgb24','-']);
+    assert.ok(pixel[2]>150&&pixel[0]<40);
+    assert.deepEqual(errors,[]);
+    console.log('Verified Storyboard chunks, manual Picture protection, saved queue media, clip preview, and H.264/AAC export.');
+  }finally{await browser.close();}
+})().catch(error=>{console.error(error);process.exitCode=1;});

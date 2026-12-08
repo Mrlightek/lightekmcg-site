@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 import secrets
 import shutil
+import signal
 import sys
 import subprocess
 import tempfile
@@ -19,6 +20,7 @@ import webbrowser
 from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile
 
 import local_setup
+from chunk_queue import ChunkQueue
 import nevaeh_director
 from portrait_trace import fit_portrait
 from dialogue import utterance, performance_render
@@ -26,6 +28,7 @@ from dialogue import utterance, performance_render
 ROOT = Path(__file__).resolve().parent
 TOKEN = secrets.token_urlsafe(24)
 JOBS = None
+CHUNKS = None
 QUEUE_LOCK = Lock()
 QUEUE_JOB_CAP = 12
 QUEUE_BYTES_CAP = 192_000_000
@@ -130,6 +133,30 @@ class StudioHandler(SimpleHTTPRequestHandler):
                 self.send_data(core.read_bytes(), "text/javascript")
             else:
                 self.send_error(404, "Studio Music source is missing. Keep the app with its repository.")
+        elif path.startswith("/api/chunk-media/"):
+            parts = path.split("/")
+            if (len(parts) != 6 or parts[-1] not in ("clip.mp4", "clip.wav")
+                    or not secrets.compare_digest(self.headers.get("X-Studio-Token", ""), TOKEN)):
+                self.send_error(403)
+                return
+            try:
+                target = CHUNKS.folder(parts[3], parts[4]) / parts[-1]
+                with CHUNKS.lock:
+                    job = CHUNKS.jobs.get((parts[3], parts[4]))
+                    if not job or job["status"] != "completed" or not target.is_file():
+                        self.send_error(404)
+                        return
+                with target.open("rb") as media:
+                    self.send_response(200)
+                    self.send_header("Content-Type", "video/mp4" if target.suffix == ".mp4" else "audio/wav")
+                    self.send_header("Content-Length", str(target.stat().st_size))
+                    self.send_header("Cache-Control", "no-store")
+                    self.end_headers()
+                    shutil.copyfileobj(media, self.wfile)
+            except ValueError:
+                self.send_error(404)
+            except (BrokenPipeError, ConnectionResetError):
+                pass
         elif path == "/api/setup":
             self.send_json(local_setup.status(executable("rhubarb"), custom_worker_file().is_file()))
         elif path == "/api/status":
@@ -187,6 +214,9 @@ class StudioHandler(SimpleHTTPRequestHandler):
                 self.send_json(nevaeh_director.interpret(json.loads(self.body(96_000))))
             elif path == ["", "api", "import"]:
                 self.import_blend()
+            elif path[:3] == ["", "api", "chunks"] and len(path) == 4:
+                limit = 100_000_000 if path[3] == "add" else 8192
+                self.send_json(CHUNKS.dispatch(path[3], json.loads(self.body(limit))))
             elif path[:3] == ["", "api", "render-queue"]:
                 self.render_queue(path[3:])
             elif path == ["", "api", "render"]:
@@ -634,21 +664,29 @@ try {
 
 
 def main():
-    global JOBS
+    global JOBS, CHUNKS
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", default=0, type=int)
     parser.add_argument("--no-browser", action="store_true")
     options = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="lightek-studio-") as JOBS:
         with ThreadingHTTPServer(("127.0.0.1", options.port), StudioHandler) as server:
+            chunks = os.environ.get("LIGHTEK_CHUNK_DIR") or (queue_directory().parent / "Rendered Chunks")
+            CHUNKS = ChunkQueue(chunks, atomic_bytes, executable, StudioHandler.blender)
             url = f"http://127.0.0.1:{server.server_port}/"
             print(url, flush=True)
             if not options.no_browser:
                 webbrowser.open(url)
+            def terminate(_signum, _frame):
+                raise SystemExit(0)
+
+            signal.signal(signal.SIGTERM, terminate)
             try:
                 server.serve_forever()
             except KeyboardInterrupt:
                 pass
+            finally:
+                CHUNKS.shutdown()
 
 
 if __name__ == "__main__":

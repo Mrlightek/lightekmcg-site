@@ -1,4 +1,5 @@
-import {dialogueWindow,scoreTrack} from './timeline-edit.mjs';
+import {renderedAudio} from './chunk-media.mjs';
+import {dialogueWindow,pictureAt,pictureTrack,scoreTrack,timelineCapacity} from './timeline-edit.mjs';
 import {thunderCues} from './stage3d-motion.mjs';
 import {activeTake,fps} from './project.mjs';
 import {channels,drums} from './score.mjs';
@@ -171,6 +172,21 @@ function mixScore(output,project){
   }
 }
 
+async function mixRenderedAudio(output,project){
+  if(!project.shots.some(shot=>shot.media?.generatedAudio))return;
+  const samplesPerFrame=sampleRate/fps,clock=context(),cache=new Map(),track=pictureTrack(project);
+  for(let frame=0;frame<timelineCapacity(project);frame++){
+    const clip=pictureAt(project,frame/fps,track),media=clip?.item.media;
+    if(!media?.generatedAudio)continue;
+    const key=media.episodeId+'/'+media.id;
+    if(!cache.has(key))cache.set(key,await clock.decodeAudioData(await renderedAudio(media)));
+    const buffer=cache.get(key);
+    const source=(frame-clip.start+clip.inFrame)*buffer.sampleRate/fps;
+    for(let channel=0;channel<buffer.numberOfChannels;channel++)soundSample(output,frame*samplesPerFrame,
+      buffer.getChannelData(channel),buffer.sampleRate,.84/buffer.numberOfChannels,source,samplesPerFrame);
+  }
+}
+
 async function mixSamples(project) {
   const output=new Float32Array(Math.round(project.duration*sampleRate));
   if(project.music) mixScore(output,project);
@@ -197,6 +213,7 @@ async function mixSamples(project) {
         window.start*audio.sampleRate,Math.round(window.length*sampleRate));
     }
   }
+  await mixRenderedAudio(output,project);
   return output;
 }
 

@@ -1,3 +1,5 @@
+import {effectiveVideoBackend,placementProblem,placeRenderedClip,planChunks,VideoRenderBackend,videoBackends} from './chunk-render.mjs';
+import {attachChunkPreview,chunkExportPainter,connectChunkMedia,renderMediaAt} from './chunk-media.mjs';
 import {activeBible,actingFields,assetPath,aspects as bibleAspects,bibleForActor,bibleLimit,characterLimit,compileBibleScene,
   identityFields,newBible,newBibleCharacter,portableBible,presets as biblePresets,styleFields,taggedBibleEntries,
   validateBibleLibrary,views as bibleViews} from './series-bible.mjs';
@@ -35,7 +37,7 @@ import {blankSequence,clipPositions,documentBytes,editLimits,readSequence,sceneF
 import {neutralLight,standardPractical} from './cinematography.mjs';
 import {sample,blankProject,readProject,fps,finishColors,chairNames,expressions,activeTake,lastAt,clamp,attachChair,setAnchors,horizontalOffsetLimit,groundSurfaces,cameraMoves,cameraGates,lensProfiles,actorPose,weatherPresets,pocketVoicePresets} from './project.mjs';
 import {blankSet,displayLength,importDimensionPreset,parseLength,placeProp,propPresets,readSetFile,snapProp,snapPropWall,validateSet} from './measured-set.mjs';
-import {stage,cameraView,defaultTitleStyle,loadArt} from './scene.mjs';
+import {stage,cameraView,defaultTitleStyle,loadArt,renderDeliveryOverlay} from './scene.mjs';
 import {createMetalPreview} from './metal-preview.mjs';
 import {assignedActor,blockScreenplayScene,emptyPlanning,inferBlocking,parseScreenplay,screenplayLimit} from './screenplay.mjs';
 import {beatPresets,emptyPattern} from './score.mjs';
@@ -75,6 +77,13 @@ async function startStudio() {
     else pending.reject(new Error('The file could not be saved.'));
   };
   const canvas=$('viewport');
+  async function authenticatedChunkMedia(url){
+    const response=await fetch(url,{headers:{'X-Studio-Token':caps.token}});
+    if(!response.ok)throw new Error('The local rendered chunk is unavailable.');
+    return response;
+  }
+  connectChunkMedia(authenticatedChunkMedia);
+  const chunkPreview=attachChunkPreview($('chunk-preview'),()=>status('The local rendered chunk could not be previewed.',true));
   const portraitPrep=createPortraitPrep($('portrait-prep'));
   let preparingPortrait=false, object3DId;
   let artworkRole='head', artworkBase='nevaeh', artworkImport=false;
@@ -160,7 +169,7 @@ async function startStudio() {
   }
 
   function stop() {
-    rackAudition?.();rackAudition=null;
+    rackAudition?.();rackAudition=null;chunkPreview.pause();
     playbackAttempt++; playing=false;beatPlaying=false;
     if(player) {player.stop();player=null;}
     $('play').setAttribute('aria-label','Play');
@@ -202,17 +211,21 @@ async function startStudio() {
   }
 
   function renderFrame() {
-    if(tab==='Music'||tab==='Voice FX'||tab==='Plan'||tab==='Storyboard'||tab==='Bible'||preparingPortrait)return;
+    if(['Music','Voice FX','Plan','Storyboard','Bible','Chunks'].includes(tab)||preparingPortrait){chunkPreview.hide();return;}
     const selected=tab==='Rig'&&rig?actorId:null;
     const guides=!$('framing-guides').hidden;
     const source=monitorSource();
     if(!source){
-      metalPreview?.hide();
+      chunkPreview.hide();metalPreview?.hide();
       canvas.getContext('2d').clearRect(0,0,canvas.width,canvas.height);
       return;
     }
     try{
-      if(source.scene.timelineEdited&&!pictureAt(source.scene,source.time)){
+      const clip=source.scene.timelineEdited?pictureAt(source.scene,source.time):null;
+      const media=renderMediaAt(clip,source.time);
+      if(media){if(!chunkPreview.active())metalPreview?.hide();chunkPreview.show(media,playing);return;}
+      chunkPreview.hide();
+      if(source.scene.timelineEdited&&!clip){
         metalPreview?.hide();stage(canvas,source.scene,source.time,selected);
       }else if(!metalPreview?.render(source.scene,source.time,selected,guides,playing))stage(canvas,source.scene,source.time,selected);
     }catch(error){stop();report(error);}
@@ -263,7 +276,7 @@ async function startStudio() {
     stage:['Camera','Set','Light','3D','Import'],
     cast:['Rig','Bible','Artwork','Voice'],
     director:['Plan','Storyboard','Nevaeh'],
-    editorial:['Sequence','Music','Voice FX','Finish','Queue']
+    editorial:['Sequence','Music','Voice FX','Finish','Queue','Chunks']
   };
   const lastModeTools=new Map();
   const collapsedInspectorCards=new Set();
@@ -286,6 +299,7 @@ async function startStudio() {
   function switchTab(next) {
     const changeTimeline=sequencing()||next==='Sequence'||tab==='Nevaeh'||next==='Nevaeh';
     stop();tab=next;
+    if(next==='Chunks'&&!chunkSettings)refreshChunkSettings().catch(report);
     if(changeTimeline)redraw();
     else{drawPanel();seek(frame);}
   }
@@ -561,6 +575,142 @@ async function startStudio() {
       field('Title Y (%)','title-style-y',t.y,0,100,1)+field('Title backing opacity (%)','title-style-opacity',t.opacity,0,100,1)+'</div>');
   }
 
+  const chunkWorkspace=$('chunk-workspace'),selectedBlocks=new Set();
+  let chunkJobs=[],chunkSettings=null,chunkBusy=false,chunkEpisode=null,chunkSignature='',chunkTimer;
+  let chunkSeconds=3,chunkBackend=videoBackends[0][0];
+  const chunkRequest=(command,data)=>api('chunks/'+command,JSON.stringify(data)).then(response=>response.json());
+  const backendFor=key=>new VideoRenderBackend(key,chunkRequest);
+
+  function chunkConfig(){
+    return project.videoRender??={episodeId:id(),backend:chunkBackend,chunkSeconds,placed:[]};
+  }
+
+  async function pollChunks(){
+    clearTimeout(chunkTimer);
+    const source=project,key=source.videoRender?.episodeId;
+    try{
+      if(!key){
+        if(chunkEpisode){chunkJobs=[];chunkEpisode=null;chunkSignature='';drawChunks();}
+        return;
+      }
+      const response=await chunkRequest('list',{episodeId:key});
+      if(project!==source)return;
+      chunkEpisode=key;
+      chunkJobs=response.jobs;
+      let changed=false;
+      if(!exporting&&!sequenceLoading){
+        for(const job of chunkJobs){
+          if(job.status!=='completed'||source.videoRender.placed.includes(job.id))continue;
+          if(placementProblem(source,job))continue;
+          const next=placeRenderedClip(source,job);
+          readProject(next);Object.assign(source,next);
+          changed=true;
+        }
+      }
+      const signature=JSON.stringify(chunkJobs.map(job=>[
+        job.id,job.status,job.progress,job.backend,job.archived,job.errorLog,source.videoRender.placed.includes(job.id)
+      ]));
+      if(changed){
+        mark();timeline();seek(displayFrame());drawChunks();
+        status('Rendered chunk added to Picture');
+      }
+      else if(signature!==chunkSignature)drawChunks();
+      chunkSignature=signature;
+    }catch(error){
+      if(tab==='Chunks')report(error);
+    }finally{
+      clearTimeout(chunkTimer);
+      chunkTimer=setTimeout(pollChunks,tab==='Chunks'||chunkJobs.some(job=>['queued','running'].includes(job.status))?850:2600);
+    }
+  }
+
+  function drawChunks(){
+    const active=tab==='Chunks';
+    chunkWorkspace.hidden=!active;
+    document.querySelector('.workspace').classList.toggle('chunks-mode',active);
+    if(!active)return;
+    metalPreview?.hide();
+    chunkPreview.hide();
+    const jobs=chunkEpisode===project.videoRender?.episodeId?chunkJobs.filter(job=>!job.archived):[];
+    chunkWorkspace.innerHTML=`<header class="plan-toolbar"><h2>Chunked Render Queue</h2><div class="actions">
+      ${button('Run Chunk Queue','data-action="chunks-run" '+(!jobs.some(job=>job.status==='queued')?'disabled':''))}
+      ${button('Clear Completed','data-action="chunks-clear" '+(!jobs.some(job=>job.status==='completed')?'disabled':''))}
+      ${button('Open Storyboard','data-tab="Storyboard"')}
+    </div></header><div class="chunk-jobs">${jobs.length?jobs.map(job=>{
+      const completed=job.status==='completed',placed=project.videoRender?.placed.includes(job.id);
+      const mutable=['queued','failed','cancelled'].includes(job.status);
+      const details=job.archived?'':job.errorLog;
+      return `<article class="storyboard-block chunk-job" data-chunk-id="${escapeHTML(job.id)}">
+        <header><h3>${escapeHTML(job.camera.name)} · Chunk ${job.chunkIndex+1}</h3>
+          <span>${format(job.startFrame/fps)} – ${format(job.endFrame/fps)}</span></header>
+        <label>Chunk backend<select aria-label="Chunk backend" data-chunk-backend ${mutable?'':'disabled'}>
+          ${videoBackends.map(([key,label])=>option(key,label,job.backend)).join('')}
+        </select></label>
+        <progress value="${job.progress}" max="1" aria-label="Render progress"></progress>
+        <p class="storyboard-state">${escapeHTML(job.status)} · ${Math.floor(job.progress*100)}%
+          ${completed?' · '+escapeHTML(placed?'Picture placed':placementProblem(project,job)??'Ready for placement'):''}</p>
+        ${details?`<pre>${escapeHTML(details)}</pre>`:''}
+        <div class="actions">
+        ${job.status==='queued'?button('Run Chunk','data-action="chunks-start"'):''}
+        ${['queued','running'].includes(job.status)?button('Cancel Chunk','data-action="chunks-cancel"'):''}
+        ${['failed','cancelled'].includes(job.status)?button('Retry Chunk','data-action="chunks-retry"'):''}
+        ${completed?button('Save Chunk MP4','data-action="chunks-download"'):''}
+        </div></article>`;
+    }).join(''):'<p>Choose blocks in Storyboard to queue their video chunks.</p>'}</div>`;
+  }
+
+  function chunkPanel(heading){
+    const config=project.videoRender??{backend:chunkBackend,chunkSeconds};
+    const info=chunkSettings;
+    return heading('Chunk render settings',
+      select('Project video backend','chunks-projectBackend',videoBackends,config.backend)+
+      field('Seconds per chunk','chunks-seconds',config.chunkSeconds,1,6,1)+
+      '<label>Blender executable<input id="chunk-blender-path" value="'+escapeHTML(info?.blender??'')+
+      '" placeholder="Auto-discover Blender"></label>'+
+      '<div class="actions">'+button('Save Blender Path','data-action="chunks-settings"')+
+      button('Refresh Worker Status','data-action="chunks-refresh"')+'</div>'+
+      '<p>'+escapeHTML(info?(info.blender?'Blender ready':'Blender unavailable')+' · '+
+        (info.worker||'AI worker unconfigured')+' · '+(info.ffmpeg?'FFmpeg ready':'FFmpeg required'):'Checking render workers…')+'</p>'+
+      '<p>One chunk runs at a time. AI jobs use the locally configured command or HTTP worker.</p>');
+  }
+
+  async function refreshChunkSettings(data={}){
+    chunkSettings=await chunkRequest('settings',data);
+    if(tab==='Chunks')drawPanel();
+  }
+
+  async function chunksAction(key,idValue){
+    if(key==='refresh'){await refreshChunkSettings();return;}
+    if(key==='settings'){await refreshChunkSettings({blender:$('chunk-blender-path').value.trim()});return;}
+    const episodeId=project.videoRender?.episodeId;
+    if(!episodeId)return;
+    const job=chunkJobs.find(job=>job.id===idValue&&job.episodeId===episodeId);
+    if(key==='run'||key==='clear')await chunkRequest(key,{episodeId});
+    else if(job&&key==='cancel')await backendFor(job.backend).cancelChunk(job.id,episodeId);
+    else if(job&&(key==='retry'||key==='start'))await backendFor(job.backend).renderChunk(job);
+    else if(job&&key==='download'){
+      const response=await authenticatedChunkMedia('/api/chunk-media/'+episodeId+'/'+job.id+'/clip.mp4');
+      await download(await response.blob(),cleanName(job.sceneTitle)+'-Chunk-'+job.id.slice(0,8)+'.mp4');
+    }
+    await pollChunks();
+  }
+
+  async function queueStoryboardVideo(selection){
+    if(chunkBusy||exporting||sequenceLoading)return;
+    const source=project;
+    chunkConfig();mark();
+    const snapshot=JSON.parse(JSON.stringify(source));
+    chunkBusy=true;
+    status('Preparing storyboard render inputs…');
+    try{
+      const batch=await planChunks(snapshot,selection?new Set(selection):null,{id,makeAudio:makeMix,toData});
+      if(source!==project)return;
+      await chunkRequest('add',batch);
+      switchTab('Chunks');await refreshChunkSettings();await pollChunks();
+      status(batch.jobs.length+' storyboard video chunks queued');
+    }finally{chunkBusy=false;}
+  }
+
   const boardWorkspace=$('storyboard-workspace'),boardGrid=$('storyboard-grid');
   const boardJobs=new WeakMap();
   let dialogueQueue=Promise.resolve();
@@ -613,6 +763,8 @@ async function startStudio() {
           ${picker('Character rig','actor',rigs,block.actor)}
           ${picker('Camera shot','shot',presets,block.shot)}
         </div>
+        <label><input type="checkbox" data-board-field="render-select" ${selectedBlocks.has(block.id)?'checked':''}> Select block for render</label>
+        ${picker('Video backend','videoBackend',[['','Project / series default'],...videoBackends],block.videoBackend??'')}
         <label>Dialogue<textarea data-board-field="text" maxlength="450">${escapeHTML(block.text)}</textarea></label>
         <label>Scene action<textarea aria-label="Scene action" data-board-field="action" maxlength="1200">${escapeHTML(block.action??'')}</textarea></label>
         ${profile?`<fieldset class="bible-tags"><legend>Cast in ${escapeHTML(profile.name)}</legend>
@@ -649,6 +801,10 @@ async function startStudio() {
       '<label>Start frame<input type="number" min="0" max="'+(Math.min(60*fps,sceneFrames(project))-1)+
         '" value="'+(board?.start??0)+'" data-board-field="start"></label>'+
       '<p>Blocks follow in order. Duration sets the time reserved for each shot and line.</p>')+
+      heading('Storyboard video',
+        button('Queue Entire Storyboard','data-board-action="queue-video-all"')+
+        button('Queue Selected Blocks','data-board-action="queue-video-selected"')+
+        button('Open Chunk Queue','data-tab="Chunks"'))+
       heading('Scene references',activeBible(project)?'<p>'+escapeHTML(activeBible(project).name)+'</p>'+
         button('Open Series Bible','data-tab="Bible"'):button('Choose a Show Profile','data-tab="Bible"'))+
       heading('Local dialogue','<p>'+dependencies.join(' · ')+'</p>'+
@@ -730,6 +886,9 @@ async function startStudio() {
     if(exporting||sequenceLoading)return;
     const board=project.storyboard;
     const block=board?.blocks.find(block=>block.id===blockId);
+    if(key==='queue-video-all'||key==='queue-video-selected'){
+      await queueStoryboardVideo(key==='queue-video-all'?null:selectedBlocks);return;
+    }
     if(key==='add'){
       const next=project.storyboard??={start:Math.min(frame,sceneFrames(project)-1),blocks:[]};
       if(next.blocks.length>=storyboardLimit)return;
@@ -786,6 +945,14 @@ async function startStudio() {
       if(!Number.isInteger(start)||!input.validity.valid)return;
       (project.storyboard??={start,blocks:[]}).start=start;
     }else if(block){
+      if(key==='render-select'){
+        if(input.checked)selectedBlocks.add(block.id);else selectedBlocks.delete(block.id);
+        return;
+      }
+      if(key==='videoBackend'){
+        if(input.value)block.videoBackend=input.value;else delete block.videoBackend;
+        mark();return;
+      }
       if(key==='frames'&&(!Number.isInteger(input.valueAsNumber)||!input.validity.valid))return;
       if(key==='voice-preset'){
         const actor=project.actors.find(actor=>actor.id===block.actor);
@@ -847,7 +1014,8 @@ async function startStudio() {
         <div class="actions">${task('Create Show Profile','create')}</div>
         ${profile?`<div class="bible-fields">${input('Show name','profile-name',profile.name,100,locked)}
           ${picker('Style preset','style-preset',choices,profile.preset,locked)}
-          ${picker('Aspect ratio','style-aspect',bibleAspects.map(value=>[value,value]),profile.style.aspect,locked)}</div>
+          ${picker('Aspect ratio','style-aspect',bibleAspects.map(value=>[value,value]),profile.style.aspect,locked)}
+          ${picker('Series video backend','video-backend',[['','Project default'],...videoBackends],profile.videoBackend??'')}</div>
           ${styleFields.map(([key,label])=>words(label,'style-'+key,profile.style[key],900,locked)).join('')}
           <div class="actions">${task(locked?'Unlock Series Style':'Lock Series Style','lock-style')}</div>`:''}
       </section>
@@ -899,7 +1067,9 @@ async function startStudio() {
     if(key==='new-preset'){biblePreset=value;return;}
     if(key==='character'){bibleEntry=value;drawSeriesBible();return;}
     if(!profile)return;
-    if(key==='link-actor'&&entry){
+    if(key==='video-backend'){
+      if(value)profile.videoBackend=value;else delete profile.videoBackend;
+    }else if(key==='link-actor'&&entry){
       if(profile.characters.some(other=>other!==entry&&value&&other.actor===value))return;
       entry.actor=value;
     }else if(key==='profile-name'&&!profile.locked){
@@ -2476,6 +2646,7 @@ async function startStudio() {
     drawPlanWorkspace();
     drawStoryboard();
     drawSeriesBible();
+    drawChunks();
     const section=$('panel');
     drawModeNavigation();
     const heading=(title,body)=>{
@@ -2483,7 +2654,9 @@ async function startStudio() {
       return `<details class="inspector-card" data-inspector-card="${escapeHTML(key)}"${collapsedInspectorCards.has(key)?'':' open'}>
         <summary><h3>${escapeHTML(title)}</h3></summary><div class="inspector-card-body">${body}</div></details>`;
     };
-    if(tab==='Plan') {
+    if(tab==='Chunks'){
+      section.innerHTML=chunkPanel(heading);
+    } else if(tab==='Plan') {
       drawPlanInspector();
     } else if(tab==='Storyboard'){
       section.innerHTML=storyboardInspector(heading);
@@ -2683,7 +2856,8 @@ async function startStudio() {
         const legacy=kind==='picture'?'shot':kind==='voice'?'line':'score';
         const data=`data-${draft?'draft-':''}${legacy}="${escapeHTML(id)}"`+
           (draft?'':` data-nle="${kind}" data-nle-id="${escapeHTML(id)}"`);
-        return clip(name,start/fps,length/fps,kind,data,!draft&&selectedNle?.kind===kind&&selectedNle.id===id);
+        const presentation=item.item.media?' media':item.item.renderPlaceholder?' reference-underlay':'';
+        return clip(name,start/fps,length/fps,kind+presentation,data,!draft&&selectedNle?.kind===kind&&selectedNle.id===id);
       }).join('');
       return `<div class="row"><span>${label}${actions}</span><div class="track">${items}</div></div>`;
     };
@@ -2771,6 +2945,11 @@ async function startStudio() {
     if(numeric&&!Number.isFinite(parsed)){drawPanel();throw new Error('Enter a valid number.');}
     const n=numeric?clamp(parsed,Number(input.dataset.min),Number(input.dataset.max)):Number(v);
     if(/^(set|prop|door|wall|divider)-/.test(key)){changeMeasuredSet(key,input);return;}
+    if(key==='chunks-projectBackend'||key==='chunks-seconds'){
+      if(key==='chunks-projectBackend')chunkConfig().backend=v;
+      else if(Number.isFinite(n))chunkConfig().chunkSeconds=Math.round(n);
+      mark();return;
+    }
     if(key==='timeline-start'||key==='timeline-end'){
       editTimeline(key==='timeline-start'?'move':'right',Math.round(n));return;
     }
@@ -3199,7 +3378,7 @@ async function startStudio() {
     const snapshot=queued?.source??JSON.parse(JSON.stringify(assembling?readSequence(sequence):readProject(project)));
     const title=queued?.title??snapshot.title;
     const cut=assembling?clipPositions(snapshot.clips):null;
-    const renderCanvas=document.createElement('canvas');
+    const renderCanvas=document.createElement('canvas'),paintChunk=chunkExportPainter();
     renderCanvas.height=queued?.height??exportHeight;
     renderCanvas.width=renderCanvas.height*16/9;
     const range=assembling?{start:0,end:sequenceFrames(snapshot.clips)}:timelineBounds(snapshot);
@@ -3245,7 +3424,12 @@ async function startStudio() {
         if(i<lead)paintSlate(renderCanvas,queued.slate,rate,first,end);
         else if(queued?.kind==='dailies')dailiesFrame(renderCanvas,snapshot,position/fps);
         else if(queued?.kind==='iso')stage(renderCanvas,{...snapshot,timelineEdited:false,shots:[dailyShot(snapshot,position/fps,queued.angle)]},position/fps);
-        else stage(renderCanvas,selected?.clip.scene??snapshot,(selected?.frame??position)/fps);
+        else{
+          const scene=selected?.clip.scene??snapshot,time=(selected?.frame??position)/fps;
+          const media=scene.timelineEdited?renderMediaAt(pictureAt(scene,time),time):null;
+          if(media){await paintChunk.draw(renderCanvas,media);renderDeliveryOverlay(renderCanvas,scene,time);}
+          else stage(renderCanvas,scene,time);
+        }
         const image=await jpg(renderCanvas);
         if(frames.length&&bytes+image.size>8_000_000)await sendFrames(i);
         frames.push(image);bytes+=image.size;
@@ -3259,6 +3443,7 @@ async function startStudio() {
       status(saved?'MP4 export ready':'Save canceled');
       return saved;
     } finally {
+      paintChunk.dispose();
       if(job)await api(`render/${job}/cancel`).catch(()=>{});
       exporting=false;$('export').disabled=false;$('cancel').hidden=true;
       if(queued){await loadWorkspaceArt();renderFrame();}
@@ -3297,6 +3482,7 @@ async function startStudio() {
     if(sequenceLoading)throw new Error('Wait for the sequence to finish opening.');
     stop();await loadWorkspaceArt(next,cut);drag=null;project=next;projectRevision++;frame=0;bassOctave=2;
     if(!preserveReferences)references.clear();
+    selectedBlocks.clear();chunkJobs=[];chunkEpisode=null;chunkSignature='';
     bibleEntry=null;selectedNle=null;directorDraft=null;directorFrame=0;directorScene=0;directorSource='';
     productionReels=[];reelChoice=0;bibleEpisode=0;packSegment=0;reviewStart=0;reviewEnd=null;renderSource='scene';renderOutput='mp4';
     actorId=project.actors[0]?.id;shotId=project.shots[0].id;lineId=project.lines[0]?.id;
@@ -3304,6 +3490,7 @@ async function startStudio() {
     proceduralRecipe=Object.prototype.hasOwnProperty.call(setRecipes,project.procedural?.recipe)?project.procedural.recipe:'interior';
     proceduralSeed=Number.isInteger(project.procedural?.seed)?clamp(project.procedural.seed,0,99999):1;
     tab=workspace;outlineIndex=0;propId=null;object3DId=null;dirty=false;redraw();
+    if(next.videoRender)pollChunks();
   }
 
   async function newProject() {
@@ -3461,6 +3648,7 @@ async function startStudio() {
         ??scene?.titles?.find(title=>title.id===button.dataset.draftTitle);
       if(item)jump(item.start);
     } else if(destination)switchTab(destination);
+    else if(work?.startsWith('chunks-'))chunksAction(work.slice(7),button.closest('[data-chunk-id]')?.dataset.chunkId).catch(report);
     else if(work)action(work).catch(report);
     else if(transport)navigate(transport);
   });
@@ -3488,6 +3676,12 @@ async function startStudio() {
       validateBibleLibrary(library);
       project.seriesBibles=library;chooseBible(library.active);status('Show profile imported');
     }catch(error){report(error);}
+  });
+  chunkWorkspace.addEventListener('change',event=>{
+    const input=event.target,id=input.closest('[data-chunk-id]')?.dataset.chunkId;
+    if(input.hasAttribute('data-chunk-backend')&&id&&project.videoRender){
+      chunkRequest('backend',{episodeId:project.videoRender.episodeId,id,backend:input.value}).then(pollChunks).catch(report);
+    }
   });
   document.addEventListener('input',event=>storyboardInput(event.target));
   boardGrid.addEventListener('change',event=>{
@@ -3671,8 +3865,8 @@ async function startStudio() {
       throw new Error('Place the playhead inside the selected clip to split it.');
     }
     if(operation==='duplicate'||operation==='split'){
-      const count=clip.kind==='picture'?pictureTrack(project).length:clip.kind==='voice'?project.lines.length:scoreTrack(project).length;
-      if(count>=(clip.kind==='voice'?80:48))throw new Error('This track has reached its clip limit.');
+      const count=clip.kind==='picture'?(clip.item.media?project.shots.length:project.shots.filter(shot=>!shot.media).length):clip.kind==='voice'?project.lines.length:scoreTrack(project).length;
+      if(count>=(clip.kind==='voice'?80:clip.item.media?288:48))throw new Error('This track has reached its clip limit.');
     }
     const next={...project,timelineEdited:true};
     const duplicate=operation==='duplicate',split=operation==='split';
@@ -4159,7 +4353,7 @@ async function startStudio() {
     ['artwork-root',()=>{switchTab('Artwork');return artworkAction('artwork-root');}],
     ['artwork-illustrated',()=>{switchTab('Artwork');$('panel').querySelector('[data-field=artwork-base]').focus();}],
     ['character-mark',()=>{switchTab('Artwork');return characterAction('character-mark');}],
-    ['voice-rack',showTab('Voice FX')],['nevaeh',showTab('Nevaeh')],['storyboard',showTab('Storyboard')],['series-bible',showTab('Bible')],
+    ['voice-rack',showTab('Voice FX')],['nevaeh',showTab('Nevaeh')],['storyboard',showTab('Storyboard')],['chunk-queue',showTab('Chunks')],['series-bible',showTab('Bible')],
     ['sequence',showTab('Sequence')],
     ...['add','import','new'].map(key=>['sequence-'+key,()=>{switchTab('Sequence');return sequenceAction('sequence-'+key);}]),
     ['new',newProject],['new-scene',newDialogueScene],['sample',openSample],['open',()=>$('open').click()],['save',()=>$('save').click()],

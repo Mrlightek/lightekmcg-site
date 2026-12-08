@@ -1,0 +1,83 @@
+{
+  "format": "lightek.png-chunk-manifest",
+  "version": 1,
+  "show_profile_id": "nerd-gang",
+  "episode_id": "signed",
+  "shot_id": "waiting-room-push",
+  "fps": 24,
+  "frame_count": 96,
+  "render_engine": "headless_blender",
+  "routing": {
+    "mode": "indexed_peers",
+    "central_index_id": "studio-render-index",
+    "local_fallback": [
+      "local-mac",
+      "local-win",
+      "local-linux"
+    ]
+  },
+  "default_quality": "draft",
+  "target_resolution": {
+    "width": 1080,
+    "height": 1920
+  },
+  "chunks": [
+    {
+      "id": "push-00",
+      "assembly_order": 0,
+      "start_frame": 0,
+      "end_frame_exclusive": 48,
+      "continuity_hash": "559a7ec851c69a7b3ca935bc8aedfa965eccf8b4220ccb5c1a8fcea671838dc5",
+      "sequences": {
+        "draft": {
+          "directory": "frames/draft/waiting-room-push/push-00",
+          "filename_pattern": "frame-%06d.png",
+          "resolution": {
+            "width": 540,
+            "height": 960
+          }
+        },
+        "final": {
+          "directory": "frames/final/waiting-room-push/push-00",
+          "filename_pattern": "frame-%06d.png",
+          "resolution": {
+            "width": 1080,
+            "height": 1920
+          }
+        }
+      }
+    },
+    {
+      "id": "push-01",
+      "assembly_order": 1,
+      "start_frame": 48,
+      "end_frame_exclusive": 96,
+      "continuity_hash": "559a7ec851c69a7b3ca935bc8aedfa965eccf8b4220ccb5c1a8fcea671838dc5",
+      "sequences": {
+        "draft": {
+          "directory": "frames/draft/waiting-room-push/push-01",
+          "filename_pattern": "frame-%06d.png",
+          "resolution": {
+            "width": 540,
+            "height": 960
+          }
+        },
+        "final": {
+          "directory": "frames/final/waiting-room-push/push-01",
+          "filename_pattern": "frame-%06d.png",
+          "resolution": {
+            "width": 1080,
+            "height": 1920
+          }
+        }
+      }
+    }
+  ],
+  "mux": {
+    "video_codec": "h264",
+    "audio_codec": "aac",
+    "output": "video/waiting-room-push.mp4",
+    "audio_source": "project_timeline",
+    "quality": "final"
+  }
+}

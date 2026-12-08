@@ -1,0 +1,925 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lightekmcg.com/schemas/ltkshow-shot-pipeline.v1.schema.json",
+  "title": "Lightek .ltkshow shot pipeline extension v1",
+  "type": "object",
+  "properties": {
+    "format": {
+      "const": "lightek.shot-pipeline"
+    },
+    "version": {
+      "const": 1
+    },
+    "show": {
+      "type": "object",
+      "properties": {
+        "profile_id": {
+          "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+        },
+        "profile_version": {
+          "const": 1
+        },
+        "path": {
+          "allOf": [
+            {
+              "$ref": "shot-pipeline-common.v1.schema.json#/$defs/path"
+            },
+            {
+              "type": "string",
+              "pattern": "\\.(?:ltkshow)(?![\\s\\S])",
+              "maxLength": 240
+            }
+          ]
+        }
+      },
+      "required": [
+        "profile_id",
+        "profile_version",
+        "path"
+      ],
+      "additionalProperties": false
+    },
+    "episode_id": {
+      "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+    },
+    "storyboard_block_id": {
+      "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+    },
+    "shot_id": {
+      "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+    },
+    "timeline_start_frame": {
+      "$ref": "shot-pipeline-common.v1.schema.json#/$defs/frame"
+    },
+    "fps": {
+      "const": 24
+    },
+    "frame_count": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 86400
+    },
+    "character_bible_ids": {
+      "type": "array",
+      "items": {
+        "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+      },
+      "minItems": 0,
+      "maxItems": 64,
+      "uniqueItems": true
+    },
+    "aspect_ratio": {
+      "type": "object",
+      "properties": {
+        "width": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 120
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 120
+        }
+      },
+      "required": [
+        "width",
+        "height"
+      ],
+      "additionalProperties": false
+    },
+    "continuity": {
+      "type": "object",
+      "properties": {
+        "state_id": {
+          "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+        },
+        "version": {
+          "const": 1
+        },
+        "scene_id": {
+          "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "coordinate_system": {
+          "const": "right-handed-z-up-mm"
+        },
+        "axis_side": {
+          "enum": [
+            -1,
+            1
+          ]
+        },
+        "anchors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+              },
+              "position_mm": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": -10000000,
+                  "maximum": 10000000
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "parent_id": {
+                "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+              }
+            },
+            "required": [
+              "id",
+              "position_mm"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1,
+          "maxItems": 256
+        },
+        "active_camera_id": {
+          "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+        },
+        "previous_hash": {
+          "$ref": "shot-pipeline-common.v1.schema.json#/$defs/hash"
+        }
+      },
+      "required": [
+        "state_id",
+        "version",
+        "scene_id",
+        "seed",
+        "coordinate_system",
+        "axis_side",
+        "anchors",
+        "active_camera_id"
+      ],
+      "additionalProperties": false
+    },
+    "gimp": {
+      "type": "object",
+      "properties": {
+        "assets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+              },
+              "path": {
+                "allOf": [
+                  {
+                    "$ref": "shot-pipeline-common.v1.schema.json#/$defs/path"
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "\\.(?:png|jpg|jpeg)(?![\\s\\S])",
+                    "maxLength": 240
+                  }
+                ]
+              },
+              "role": {
+                "enum": [
+                  "layer",
+                  "alpha_mask",
+                  "matte"
+                ]
+              },
+              "color_space": {
+                "enum": [
+                  "srgb",
+                  "linear",
+                  "non_color"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "path",
+              "role",
+              "color_space"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1,
+          "maxItems": 512
+        },
+        "layers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+              },
+              "raster_id": {
+                "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+              },
+              "role": {
+                "enum": [
+                  "character",
+                  "clothing",
+                  "scene"
+                ]
+              },
+              "z_order": {
+                "type": "integer",
+                "minimum": -1000,
+                "maximum": 1000
+              },
+              "opacity": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "mask_id": {
+                "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+              }
+            },
+            "required": [
+              "id",
+              "raster_id",
+              "role",
+              "z_order",
+              "opacity"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1,
+          "maxItems": 256
+        },
+        "filters": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+              },
+              "layer_id": {
+                "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+              },
+              "operation": {
+                "enum": [
+                  "gaussian_blur",
+                  "opacity",
+                  "brightness_contrast"
+                ]
+              },
+              "parameters": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+                    },
+                    "type": {
+                      "enum": [
+                        "number",
+                        "integer"
+                      ]
+                    },
+                    "min": {
+                      "type": "number",
+                      "minimum": -128,
+                      "maximum": 128
+                    },
+                    "max": {
+                      "type": "number",
+                      "minimum": -128,
+                      "maximum": 128
+                    },
+                    "default": {
+                      "type": "number",
+                      "minimum": -128,
+                      "maximum": 128
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "type",
+                    "min",
+                    "max",
+                    "default"
+                  ],
+                  "additionalProperties": false
+                },
+                "minItems": 1,
+                "maxItems": 2
+              }
+            },
+            "required": [
+              "id",
+              "layer_id",
+              "operation",
+              "parameters"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0,
+          "maxItems": 128
+        }
+      },
+      "required": [
+        "assets",
+        "layers",
+        "filters"
+      ],
+      "additionalProperties": false
+    },
+    "cad": {
+      "type": "object",
+      "properties": {
+        "continuity_state_id": {
+          "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+        },
+        "geometry": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+              },
+              "primitive": {
+                "enum": [
+                  "plane",
+                  "box",
+                  "cylinder",
+                  "relief"
+                ]
+              },
+              "anchor_id": {
+                "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+              },
+              "dimensions_mm": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "character_bible_id": {
+                "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+              }
+            },
+            "required": [
+              "id",
+              "primitive",
+              "anchor_id",
+              "dimensions_mm"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0,
+          "maxItems": 256
+        },
+        "cameras": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+              },
+              "anchor_id": {
+                "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+              },
+              "target_anchor_id": {
+                "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+              },
+              "rig": {
+                "enum": [
+                  "static",
+                  "dolly",
+                  "steadicam",
+                  "technocrane"
+                ]
+              },
+              "focal_length_mm": {
+                "type": "number",
+                "minimum": 8,
+                "maximum": 300
+              },
+              "aperture_f": {
+                "type": "number",
+                "minimum": 0.7,
+                "maximum": 64
+              }
+            },
+            "required": [
+              "id",
+              "anchor_id",
+              "target_anchor_id",
+              "rig",
+              "focal_length_mm",
+              "aperture_f"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1,
+          "maxItems": 32
+        },
+        "bindings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "geometry_id": {
+                "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+              },
+              "layer_id": {
+                "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+              },
+              "projection": {
+                "const": "uv_0_1"
+              },
+              "mask_id": {
+                "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+              }
+            },
+            "required": [
+              "geometry_id",
+              "layer_id",
+              "projection"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0,
+          "maxItems": 512
+        }
+      },
+      "required": [
+        "continuity_state_id",
+        "geometry",
+        "cameras",
+        "bindings"
+      ],
+      "additionalProperties": false
+    },
+    "js": {
+      "type": "object",
+      "properties": {
+        "continuity_state_id": {
+          "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+        },
+        "motion": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "target_type": {
+                "enum": [
+                  "geometry",
+                  "camera"
+                ]
+              },
+              "target_id": {
+                "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+              },
+              "property": {
+                "enum": [
+                  "x_mm",
+                  "y_mm",
+                  "z_mm",
+                  "rotation_deg",
+                  "scale",
+                  "focal_length_mm",
+                  "aperture_f"
+                ]
+              },
+              "keyframes": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "frame": {
+                      "$ref": "shot-pipeline-common.v1.schema.json#/$defs/frame"
+                    },
+                    "value": {
+                      "type": "number",
+                      "minimum": -10000000,
+                      "maximum": 10000000
+                    },
+                    "easing": {
+                      "oneOf": [
+                        {
+                          "enum": [
+                            "hold",
+                            "linear",
+                            "ease_in",
+                            "ease_out",
+                            "ease_in_out"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "x1": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            "y1": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            "x2": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            "y2": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            }
+                          },
+                          "required": [
+                            "x1",
+                            "y1",
+                            "x2",
+                            "y2"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "frame",
+                    "value",
+                    "easing"
+                  ],
+                  "additionalProperties": false
+                },
+                "minItems": 1,
+                "maxItems": 1024
+              }
+            },
+            "required": [
+              "target_type",
+              "target_id",
+              "property",
+              "keyframes"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0,
+          "maxItems": 512
+        },
+        "filter_injections": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "filter_id": {
+                "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+              },
+              "keyframes": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "frame": {
+                      "$ref": "shot-pipeline-common.v1.schema.json#/$defs/frame"
+                    },
+                    "easing": {
+                      "oneOf": [
+                        {
+                          "enum": [
+                            "hold",
+                            "linear",
+                            "ease_in",
+                            "ease_out",
+                            "ease_in_out"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "x1": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            "y1": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            "x2": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            "y2": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            }
+                          },
+                          "required": [
+                            "x1",
+                            "y1",
+                            "x2",
+                            "y2"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "props": {
+                      "type": "object",
+                      "minProperties": 1,
+                      "additionalProperties": false,
+                      "properties": {
+                        "radius_x_px": {
+                          "type": "number",
+                          "minimum": -128,
+                          "maximum": 128
+                        },
+                        "radius_y_px": {
+                          "type": "number",
+                          "minimum": -128,
+                          "maximum": 128
+                        },
+                        "amount": {
+                          "type": "number",
+                          "minimum": -128,
+                          "maximum": 128
+                        },
+                        "brightness": {
+                          "type": "number",
+                          "minimum": -128,
+                          "maximum": 128
+                        },
+                        "contrast": {
+                          "type": "number",
+                          "minimum": -128,
+                          "maximum": 128
+                        }
+                      }
+                    }
+                  },
+                  "required": [
+                    "frame",
+                    "easing",
+                    "props"
+                  ],
+                  "additionalProperties": false
+                },
+                "minItems": 1,
+                "maxItems": 1024
+              }
+            },
+            "required": [
+              "filter_id",
+              "keyframes"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0,
+          "maxItems": 128
+        },
+        "beat_grid": {
+          "type": "object",
+          "properties": {
+            "bpm": {
+              "type": "integer",
+              "minimum": 20,
+              "maximum": 400
+            },
+            "ticks_per_beat": {
+              "const": 960
+            },
+            "origin_frame": {
+              "$ref": "shot-pipeline-common.v1.schema.json#/$defs/frame"
+            },
+            "triggers": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+                  },
+                  "tick": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 10000000
+                  },
+                  "frame": {
+                    "$ref": "shot-pipeline-common.v1.schema.json#/$defs/frame"
+                  },
+                  "cue_id": {
+                    "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+                  }
+                },
+                "required": [
+                  "id",
+                  "tick",
+                  "frame"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 0,
+              "maxItems": 512
+            }
+          },
+          "required": [
+            "bpm",
+            "ticks_per_beat",
+            "origin_frame",
+            "triggers"
+          ],
+          "additionalProperties": false
+        },
+        "fx": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+              },
+              "name": {
+                "enum": [
+                  "shake_light",
+                  "shake_heavy",
+                  "bloom_dramatic",
+                  "particles_sparks",
+                  "particles_dust",
+                  "dof_focus",
+                  "flash_hit",
+                  "speed_lines",
+                  "grade_warm",
+                  "grade_cool"
+                ]
+              },
+              "frame": {
+                "$ref": "shot-pipeline-common.v1.schema.json#/$defs/frame"
+              },
+              "frames": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 86400
+              },
+              "layer": {
+                "enum": [
+                  "overlay",
+                  "blender"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "frame",
+              "frames",
+              "layer"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0,
+          "maxItems": 48
+        },
+        "physics": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+              },
+              "name": {
+                "enum": [
+                  "none",
+                  "rigid_drop",
+                  "bounce",
+                  "collide",
+                  "cloth_sway",
+                  "pendulum_swing"
+                ]
+              },
+              "frame": {
+                "$ref": "shot-pipeline-common.v1.schema.json#/$defs/frame"
+              },
+              "target_id": {
+                "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+              },
+              "partner_id": {
+                "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+              },
+              "mass": {
+                "type": "number",
+                "minimum": 0.1,
+                "maximum": 100
+              },
+              "restitution": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "gravity": {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "minimum": -30,
+                  "maximum": 30
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "wind": {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "minimum": -20,
+                  "maximum": 20
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "preroll": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 120
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "frame"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0,
+          "maxItems": 48
+        },
+        "transition_in": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "enum": [
+                "cut",
+                "crossfade",
+                "fade_to_black"
+              ]
+            },
+            "frames": {
+              "$ref": "shot-pipeline-common.v1.schema.json#/$defs/frame"
+            }
+          },
+          "required": [
+            "type",
+            "frames"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "continuity_state_id",
+        "motion",
+        "filter_injections",
+        "beat_grid",
+        "fx",
+        "physics",
+        "transition_in"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "format",
+    "version",
+    "show",
+    "episode_id",
+    "storyboard_block_id",
+    "shot_id",
+    "timeline_start_frame",
+    "fps",
+    "frame_count",
+    "character_bible_ids",
+    "aspect_ratio",
+    "continuity",
+    "gimp",
+    "cad",
+    "js"
+  ],
+  "additionalProperties": false
+}

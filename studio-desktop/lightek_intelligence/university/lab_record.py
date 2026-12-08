@@ -78,7 +78,8 @@ def evaluated_checks(result, rubric):
         {"name": "Accuracy", "score": result["accuracy"] * 60 / 100, "max_score": 60,
          "passed": result["accuracy"] >= rubric["accuracy"]},
         {"name": "Reliability", "score": result["reliability"] * 25 / 100, "max_score": 25,
-         "passed": result["failed_builds"] == 0 and result["reliability"] >= rubric["reliability"]},
+         "passed": result["failed_builds"] == 0 and result["reliability"] >= rubric["reliability"]
+         and result.get("shot_passed", True)},
         {"name": ADVISORY, "score": result["efficiency"] * 15 / 100, "max_score": 15,
          "passed": result["operations"] <= rubric["operation_budget"]},
     ]

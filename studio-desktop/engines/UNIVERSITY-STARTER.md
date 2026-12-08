@@ -44,6 +44,23 @@ A passing Final that advances `main` records an assessment award. The first comp
 | [Draft remediation](../schemas/fixtures/university-starter/should-recommended.json) | A failed Draft recommends a `should/*` branch and retains a pending credential. |
 | [Honors recommendation](../schemas/fixtures/university-starter/could-recommended.json), [Honors Final](../schemas/fixtures/university-starter/could-issued.json) | A core capstone unlocks `could/*`, and a passing honors Final issues its own credential. |
 
+## Run a lab in Studio
+
+1. Place the playhead on a Picture clip. Open **University** in the toolbar, or **Plan → Lightek University** in the Mac menu.
+2. Choose a course and lab. Check any prerequisites, then select **Capture Shot**. The capture is a snapshot. After editing the shot in Studio, capture again to use the new measurements.
+3. Build the recipe in the operation editor. Use input registers such as `r0` and results from earlier operations. Choose the output register for each required output. For Motion’s first lab, use **Maximum** on clip start and playhead, then **Minimum** on clip end and that result. Return the latter register.
+4. Run **Draft Practice** and compare your outputs with the captured shot’s expected values. Run **Final Assessment** when ready. A successful Final that improves verified mastery can be reviewed and merged into University `main`. Use **Save Lab Record** to export its receipt. Use **Load Recipe** to resume a previous attempt after reopening Studio.
+
+| Course | What Capture Shot reads |
+| --- | --- |
+| Graphics | A small on-demand preview and working dimensions from the Series frame and export size. Click the picture to sample foreground and background red values. Enter the matte coverage to test. |
+| CAD | The measured back-wall doorway and selected prop. It uses millimeters and the prop’s width projected across the doorway axis. Enter the safety margin per side. |
+| Motion | The inclusive Picture frame range, playhead, and beat interval rounded to a whole frame. Enter the requested transition length. |
+| Pipeline | Picture start and length, the configured chunk duration, and an estimated decoded footprint in KiB. Enter the number of contiguous PNG chunks you have verified from the shot start. |
+| Production Craft | Picture clip source in, exclusive source out, source length, and timeline frame rate. Enter the requested handle length. |
+
+The grade includes the captured shot as an additional case, and it must pass for the attempt to advance. Review compares the structured measurements and outputs. Rendering, visual review, and validating actual PNG files stay in their existing Studio tools. The learning ledger retains the bounded numeric measurements and recipe in local storage. The lab submission leaves the project, timeline, media, and Intelligence workflow `main` separate.
+
 ## Script and Studio workflow
 
 From `studio-desktop`, open the starter catalog, submit a recipe against a private initialized University ledger, and inspect its report. Use `--ledger` after `university` if you keep more than one learner database. For a manual merge, use the Final attempt’s digest. Add `--branch "$branch"` when submitting to a learning branch returned by `enroll`.

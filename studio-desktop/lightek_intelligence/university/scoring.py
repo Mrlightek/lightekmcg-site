@@ -80,14 +80,54 @@ def run(compiled, inputs):
     return [resolve(item, values) for item in outputs]
 
 
-def mastery(lab, recipe):
+def shot_inputs(lab, case):
+    """Accept only numeric measurements in the pinned assessment register order."""
+    check(type(case) is list and len(case) == len(lab["inputs"])
+          and all(type(value) is int and -100_000_000 <= value <= 100_000_000 for value in case),
+          "Invalid Studio shot measurements.")
+    course = lab["course"]
+    if course == "graphics":
+        fg, bg, alpha, width, height = case
+        check(all(0 <= value <= 255 for value in (fg, bg, alpha))
+              and 0 < width <= 8192 and 0 < height <= 8192, "Invalid raster inputs.")
+    elif course == "cad":
+        check(min(case[2:]) >= 0, "Clearance dimensions must be nonnegative.")
+    elif course == "motion":
+        start, end, playhead, beat, transition = case
+        check(0 <= start <= end and playhead >= 0 and beat > 0 and transition >= 0, "Invalid timing inputs.")
+    elif course == "pipeline":
+        first, frames, chunk, size, ready = case
+        check(first >= 0 and frames > 0 and chunk > 0 and size > 0 and 0 <= ready <= -(-frames // chunk),
+              "Invalid PNG sequence measurements.")
+    else:
+        start, end, handles, source_end, fps = case
+        check(0 <= start < end <= source_end and handles >= 0 and fps > 0, "Invalid editorial measurements.")
+    check(all(abs(value) <= 1_000_000_000 for value in REFERENCES[course](*case)), "Shot measurements exceed the lab range.")
+    return case
+
+
+def shot_review(lab, recipe, case):
+    case = shot_inputs(lab, case)
+    count = len(lab["outputs"])
+    actual = run(compile_recipe(recipe, len(lab["inputs"]), count), case)
+    expected = REFERENCES[lab["course"]](*case)[:count]
+    return {"inputs": dict(zip(lab["inputs"], case)), "actual": actual, "expected": expected,
+            "outputs": lab["outputs"], "passed": actual == expected}
+
+
+def mastery(lab, recipe, shot_case=None):
     count = len(lab["outputs"])
     compiled = compile_recipe(recipe, len(lab["inputs"]), count)
     cases = lab["cases"]
+    if shot_case is not None:
+        cases = [*cases, shot_inputs(lab, shot_case)]
+    shot_passed = None
     correct = reliable = failed = 0
-    for case in cases:
+    for index, case in enumerate(cases):
         expected = REFERENCES[lab["course"]](*case)[:count]
         result = run(compiled, case)
+        if shot_case is not None and index == len(cases) - 1:
+            shot_passed = result == expected
         if result is None:
             failed += 1
             continue
@@ -103,5 +143,6 @@ def mastery(lab, recipe):
     return {"cases": len(cases), "failed_builds": failed, "operations": steps,
             "accuracy": accuracy, "reliability": reliability, "efficiency": efficiency,
             "mastery": score, "passed": failed == 0 and score >= rubric["mastery"]
-            and accuracy >= rubric["accuracy"] and reliability >= rubric["reliability"],
+            and accuracy >= rubric["accuracy"] and reliability >= rubric["reliability"] and shot_passed is not False,
+            **({"shot_passed": shot_passed} if shot_case is not None else {}),
             "recipe_sha256": content_id(recipe)}

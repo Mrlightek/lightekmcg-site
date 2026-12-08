@@ -11,7 +11,7 @@ from uuid import uuid4
 from ..policy import DIGEST, check, content_id
 from .catalog import Curriculum
 from .lab_record import project, verify_projection
-from .scoring import mastery
+from .scoring import mastery, shot_inputs, shot_review
 
 APP_ID = 0x4C54554E
 MAX_EVENTS = 10000
@@ -86,8 +86,10 @@ class Progress:
             self.branches[data["name"]] = {**data, "status": "open"}
         elif kind == "attempt":
             fields = "target branch recipe result"
-            if type(data) is dict and "preset_mode" in data:
-                fields += " preset_mode"
+            if type(data) is dict:
+                for optional in ("preset_mode", "shot_case"):
+                    if optional in data:
+                        fields += " " + optional
             shape(data, fields)
             preset = data.get("preset_mode", "final")
             check(preset in ("draft", "final"), "Invalid University preset mode.")
@@ -100,7 +102,8 @@ class Progress:
                       "Attempt must use an open branch for this assessment.")
             if assessment["kind"] in OPTIONAL:
                 check(branch is not None, "Enroll in an honors or elective branch first.")
-            check(content_id(data["result"]) == content_id(mastery(assessment, data["recipe"])),
+            case = shot_inputs(assessment, data["shot_case"]) if "shot_case" in data else None
+            check(content_id(data["result"]) == content_id(mastery(assessment, data["recipe"], case)),
                   "Lab telemetry does not match the evaluated build.")
             self.attempts[digest] = {**data, "at": record["at"], "preset_mode": preset,
                                      "previous_score": self.passed.get(target, 0)}
@@ -243,12 +246,13 @@ class University:
             return {"branch": None, "target": target}
         return self.transact(operation, write=True)
 
-    def submit(self, target, recipe, branch=None, *, preset_mode="final"):
+    def submit(self, target, recipe, branch=None, *, preset_mode="final", shot_case=None):
         def operation(p, append):
             lab = p.catalog.get(target)
-            result = mastery(lab, recipe)
+            result = mastery(lab, recipe, shot_case)
+            evidence = {"shot_case": shot_case} if shot_case is not None else {}
             receipt = append("attempt", {"target": target, "branch": branch, "recipe": recipe,
-                                         "result": result, "preset_mode": preset_mode})
+                                         "result": result, "preset_mode": preset_mode, **evidence})
             remedy = None
             if not result["passed"] and p.policy["auto_enroll"] and target not in p.passed:
                 remedy = self.open(p, append, target, "remediation", automatic=True)
@@ -262,6 +266,33 @@ class University:
 
     def record(self, receipt):
         return self.transact(lambda p, _: project(p, receipt))
+
+    def lesson(self, target, receipt=None):
+        def read(progress, _):
+            lab = progress.catalog.get(target)
+            attempts = [{"receipt": key, "at": attempt["at"], "preset": attempt["preset_mode"],
+                         "score": attempt["result"]["mastery"], "passed": attempt["result"]["passed"]}
+                        for key, attempt in reversed(tuple(progress.attempts.items())) if attempt["target"] == target][:30]
+            selected = receipt or (attempts[0]["receipt"] if attempts else None)
+            review = None
+            if selected:
+                check(type(selected) is str and selected in progress.attempts
+                      and progress.attempts[selected]["target"] == target, "Attempt is outside this lesson.")
+                attempt = progress.attempts[selected]
+                reason = None
+                try:
+                    progress.mergeable(selected, False)
+                except ValueError as error:
+                    reason = str(error)
+                case = attempt.get("shot_case")
+                review = {"record": project(progress, selected), "merge_blocker": reason,
+                          "result": attempt["result"], "recipe": attempt["recipe"],
+                          "shot": shot_review(lab, attempt["recipe"], case) if case is not None else None}
+            return {"attempts": attempts, "review": review, "requires": progress.catalog.missing(target, progress.passed),
+                    "optional": lab["kind"] in OPTIONAL, "main_score": progress.passed.get(target),
+                    "branches": [branch for branch in progress.branches.values() if branch["target"] == target
+                                 and branch["status"] == "open"]}
+        return self.transact(read)
 
     def verify_record(self, record):
         return self.transact(lambda p, _: verify_projection(p, record))

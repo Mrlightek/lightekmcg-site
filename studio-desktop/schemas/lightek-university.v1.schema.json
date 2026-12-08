@@ -343,6 +343,9 @@
         "passed": {
           "type": "boolean"
         },
+        "shot_passed": {
+          "type": "boolean"
+        },
         "recipe_sha256": {
           "type": "string",
           "minLength": 1,
@@ -735,6 +738,16 @@
                 "result"
               ],
               "properties": {
+                "shot_case": {
+                  "type": "array",
+                  "minItems": 5,
+                  "maxItems": 5,
+                  "items": {
+                    "type": "integer",
+                    "minimum": -100000000,
+                    "maximum": 100000000
+                  }
+                },
                 "preset_mode": {
                   "type": "string",
                   "enum": [

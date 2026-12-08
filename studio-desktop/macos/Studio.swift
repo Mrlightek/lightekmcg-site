@@ -50,6 +50,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         }
 
         let plan = menu("Plan")
+        addCommand("Lightek University…", "university", to: plan)
         addCommand("Storyboard & Scene Manifest", "storyboard", to: plan)
         addCommand("Storyboard Chunk Queue", "chunk-queue", to: plan)
         addCommand("Nevaeh Director…", "nevaeh", to: plan)

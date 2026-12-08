@@ -25,6 +25,7 @@ import local_setup
 from chunk_queue import ChunkQueue
 from intelligence_service import IntelligenceService
 from lightek_intelligence.store import default_workflow_path
+from lightek_intelligence.university.studio import action as university_action
 from png_sequence import encoding_frames, store_frame_batch
 import nevaeh_director
 from portrait_trace import fit_portrait
@@ -220,6 +221,8 @@ class StudioHandler(SimpleHTTPRequestHandler):
                 self.send_json(nevaeh_director.interpret(json.loads(self.body(96_000))))
             elif path == ["", "api", "import"]:
                 self.import_blend()
+            elif path[:3] == ["", "api", "university"] and len(path) == 4:
+                self.send_json(university_action(path[3], json.loads(self.body(32768))))
             elif path[:3] == ["", "api", "intelligence"] and len(path) == 4 and INTELLIGENCE:
                 data = json.loads(self.body(4096))
                 if path[3] == "activity":

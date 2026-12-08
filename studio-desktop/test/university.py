@@ -1,10 +1,12 @@
 import copy
 from datetime import datetime, timezone
 import json
+from http.client import HTTPConnection
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from threading import Thread
 import unittest
 from unittest.mock import patch
 from uuid import UUID
@@ -332,6 +334,68 @@ class UniversityTest(unittest.TestCase):
         self.assertEqual(records["could-recommended"]["branches"][0]["status"], "recommended")
         self.assertEqual(records["could-issued"]["branches"][0]["status"], "merged_to_main")
         self.assertTrue(verify(demo.export(), demo.status()["head"])["anchored"])
+
+    def test_studio_api_captures_grades_and_merges_actual_shot(self):
+        import studio
+        from lightek_intelligence.university.studio import action
+
+        target = "motion/hold"
+        with patch.object(studio, "university_action", lambda name, data: action(name, data, self.university)), studio.ThreadingHTTPServer(
+                ("127.0.0.1", 0), studio.StudioHandler) as server:
+            thread = Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            connection = HTTPConnection("127.0.0.1", server.server_port, timeout=5)
+            try:
+                origin = f"http://127.0.0.1:{server.server_port}"
+                headers = {"Origin": origin, "X-Studio-Token": studio.TOKEN}
+
+                def request(endpoint, payload, authenticated=True):
+                    connection.request("POST", "/api/university/" + endpoint, body=json.dumps(payload),
+                                       headers=headers if authenticated else {})
+                    response = connection.getresponse()
+                    return response.status, json.loads(response.read())
+
+                self.assertEqual(request("catalog", {}, False)[0], 403)
+                self.assertEqual(request("catalog", {})[0], 200)
+                case = [145, 196, 132, 12, 4]
+                passing = builds()[target]
+                payload = {"assessment": target, "branch": None, "preset": "draft", "recipe": passing,
+                           "shot_case": case}
+                self.assertEqual(request("submit", {**payload, "shot_case": None})[0], 400)
+                self.assertEqual(request("submit", {**payload, "shot_case": [*case[:3], 0, 4]})[0], 400)
+                self.assertEqual(request("submit", {**payload, "shot_case": case, "project_path": "/local"})[0], 400)
+
+                status, draft = request("submit", payload)
+                self.assertEqual(status, 200)
+                self.assertEqual(request("merge", {"receipt": draft["receipt"]})[0], 400)
+                _, review = request("lesson", {"assessment": target, "receipt": draft["receipt"]})
+                self.assertEqual(review["review"]["shot"]["actual"], [145])
+                self.assertEqual(review["review"]["shot"]["expected"], [145])
+
+                # A recipe that passes the pinned cases can still fail on the captured shot.
+                misleading = copy.deepcopy(passing)
+                misleading["steps"] += [{"op": "min", "a": ref(6), "b": 100}]
+                misleading["outputs"] = [ref(7)]
+                self.assertTrue(mastery(self.catalog.get(target), misleading)["passed"])
+                _, bad = request("submit", {**payload, "preset": "final", "recipe": misleading})
+                _, review = request("lesson", {"assessment": target, "receipt": bad["receipt"]})
+                self.assertFalse(review["review"]["record"]["lab"]["passed"])
+                self.assertFalse(review["review"]["result"]["shot_passed"])
+                self.assertEqual(request("merge", {"receipt": bad["receipt"]})[0], 400)
+                self.assertEqual(self.university.status()["main"], self.initial["main"])
+
+                _, final = request("submit", {**payload, "preset": "final"})
+                status, merged = request("merge", {"receipt": final["receipt"]})
+                self.assertEqual(status, 200)
+                _, report = request("export-record", {"receipt": final["receipt"]})
+                self.assertEqual(report["credential_ledger"]["status"], "issued")
+                self.assertEqual(report["credential_ledger"]["verified_hash"], merged["main"])
+                exported = self.university.export()
+                self.assertTrue(verify(exported, exported["head"])["anchored"])
+            finally:
+                connection.close()
+                server.shutdown()
+                thread.join()
 
     def test_workflow_database_isolated_and_cli_export(self):
         workflow = self.root / "workflow.sqlite3"

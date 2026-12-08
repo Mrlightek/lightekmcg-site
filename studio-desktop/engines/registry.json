@@ -17,7 +17,7 @@
       ]
     },
     "lightek-intelligence": {
-      "version": "1.6.0",
+      "version": "1.7.0",
       "requires": {},
       "files": [
         "engines/university-curriculum.v1.json",
@@ -35,6 +35,7 @@
         "lightek_intelligence/university/lab_record.py",
         "lightek_intelligence/university/ledger.py",
         "lightek_intelligence/university/scoring.py",
+        "lightek_intelligence/university/studio.py",
         "rollback.command",
         "schemas/intelligence-sme-report.v1.schema.json",
         "schemas/intelligence-telemetry.v1.schema.json",

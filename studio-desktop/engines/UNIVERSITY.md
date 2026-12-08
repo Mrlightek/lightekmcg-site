@@ -2,7 +2,7 @@
 
 University is a local Lightek Intelligence program with an ordered curriculum, deterministic lab builds, verified progression, and an exportable credential ledger. Its versioned [curriculum](university-curriculum.v1.json) and [JSON contracts](../schemas/lightek-university.v1.schema.json) ship with the Intelligence engine.
 
-For hands-on Studio assignments, remediation drills, and sample receipts, see the [starter course guide](UNIVERSITY-STARTER.md). Run `python3 -m lightek_intelligence university catalog --starter` to get the machine-readable guide joined to the pinned rubric.
+Open **University** in the Studio toolbar to capture a Picture shot, run a lab, compare results, and merge a passing Final into University `main`. For hands-on Studio assignments, remediation drills, and sample receipts, see the [starter course guide](UNIVERSITY-STARTER.md). Run `python3 -m lightek_intelligence university catalog --starter` to get the machine-readable guide joined to the pinned rubric.
 
 | Department | Starter course | Capstone |
 | --- | --- | --- |

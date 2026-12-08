@@ -3386,8 +3386,39 @@ async function startStudio() {
     requestAnimationFrame(tick);
   }
 
-  let cloudWorkspace;
+  let cloudWorkspace, universityWorkspace;
+
+  async function captureUniversityShot(withPreview) {
+    const source=monitorSource();
+    const clip=source&&pictureAt(source.scene,source.time);
+    if(!clip)throw new Error('Place the playhead inside a Picture clip, then capture again.');
+    const frame=Math.round(source.time*fps), height=exportHeight;
+    const scene=source.scene;
+    const metadata={measuredSet:scene.measuredSet,bpm:scene.bpm,videoRender:scene.videoRender};
+    const prop=scene===project?selectedProp():scene.measuredSet?.props[0];
+    const snapshot={scene:JSON.parse(JSON.stringify(metadata)),clip:{start:clip.start,length:clip.length,
+      inFrame:clip.inFrame,sourceLength:clip.sourceLength},frame,fps,height,prop:prop?{...prop}:null,
+      aspect:seriesAspect(scene),label:clip.item.name};
+    if(!withPreview)return snapshot;
+    const preview=document.createElement('canvas');
+    preview.width=480;preview.height=270;
+    const media=renderMediaAt(clip,source.time);
+    if(media){
+      const painter=chunkExportPainter();
+      try{await painter.draw(preview,media);}
+      finally{painter.dispose();}
+    }else stage(preview,scene,source.time);
+    return {...snapshot,preview};
+  }
   async function action(key) {
+    if(key==='university'){
+      stop();
+      universityWorkspace??=await import('./university-workspace.mjs').then(({mountUniversity})=>mountUniversity(
+        $('university-workspace'),{request:async(name,data={})=>(await api('university/'+name,JSON.stringify(data))).json(),
+          capture:captureUniversityShot,download}));
+      universityWorkspace.open();
+      return;
+    }
     if(key==='cloud-workspaces'){
       cloudWorkspace??=await import('./lightek-cloud.mjs').then(({mountLightekCloud})=>mountLightekCloud($('cloud-workspaces'),{
         activeProject:()=>project.title,
@@ -4400,7 +4431,7 @@ async function startStudio() {
   }
   const transportKeys={ArrowLeft:'back',ArrowRight:'forward',ArrowUp:'previous-cut',ArrowDown:'next-cut'};
   document.addEventListener('keydown',e=>{
-    if(preparingPortrait||e.defaultPrevented||e.altKey||e.shiftKey||
+    if(preparingPortrait||!$('university-workspace').hidden||e.defaultPrevented||e.altKey||e.shiftKey||
       e.target.closest('input,select,textarea,[contenteditable]'))return;
     if(currentNle()&&!exporting){
       const command=(e.metaKey||e.ctrlKey)
@@ -4771,7 +4802,7 @@ async function startStudio() {
     ['new',newProject],['new-scene',newDialogueScene],['sample',openSample],['open',()=>$('open').click()],['save',()=>$('save').click()],
     ['import',()=>$('import').click()],['rig',showTab('Rig')],['set',showTab('Set')],
     ['camera',showTab('Camera')],['voice',showTab('Voice')],['music',showTab('Music')],
-    ['cloud-workspaces',()=>action('cloud-workspaces')],['captions',showTab('Captions')],['guides',()=>$('guides').click()],['add-line',()=>{switchTab('Voice');return action('add-line');}],
+    ['university',()=>action('university')],['cloud-workspaces',()=>action('cloud-workspaces')],['captions',showTab('Captions')],['guides',()=>$('guides').click()],['add-line',()=>{switchTab('Voice');return action('add-line');}],
     ['generate',voiceAction('voice')],['align',voiceAction('align')],
     ['loop',()=>{if(tab!=='Music')switchTab('Music');return playBeat();}],
     ['score-wav',()=>action('bounce-score')],['mix-wav',()=>action('bounce')],

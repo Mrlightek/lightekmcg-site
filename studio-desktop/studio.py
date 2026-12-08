@@ -24,6 +24,7 @@ from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile
 import local_setup
 from chunk_queue import ChunkQueue
 from intelligence_service import IntelligenceService
+from lightek_intelligence.store import default_workflow_path
 from png_sequence import encoding_frames, store_frame_batch
 import nevaeh_director
 from portrait_trace import fit_portrait
@@ -714,7 +715,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="lightek-studio-") as JOBS:
         with ThreadingHTTPServer(("127.0.0.1", options.port), StudioHandler) as server:
             chunks = os.environ.get("LIGHTEK_CHUNK_DIR") or (queue_directory().parent / "Rendered Chunks")
-            workflow = options.workflow_store or queue_directory().parent / "Intelligence" / "workflow.sqlite3"
+            workflow = options.workflow_store or default_workflow_path()
             INTELLIGENCE = IntelligenceService(workflow, lambda: CHUNKS.dispatch("busy", {})["busy"], lambda: CHUNKS.blender())
             CHUNKS = ChunkQueue(chunks, atomic_bytes, executable, StudioHandler.blender,
                                 workflow=INTELLIGENCE.render_config)

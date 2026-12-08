@@ -87,6 +87,18 @@ class IntelligenceHostTest(unittest.TestCase):
         self.service.action("rollback", {"commit": None})
         self.assertEqual(self.service.render_config(), dict(DEFAULT_CONFIG))
 
+    def test_idle_scheduler_can_apply_an_explicitly_allowed_experiment(self):
+        self.service.action("settings", {"enabled": True, "min_score_delta": 4,
+                                         "allow_could_branches": True, "allowed": ["render_threads"]})
+        self.service.queue("render_threads")
+        self.idle()
+        self.service.tick()
+        self.service.tick()
+        status = self.service.status()
+        self.assertEqual(status["main"]["config"]["render_threads"], 1)
+        self.assertEqual(status["history"][0]["kind"], "auto-merge")
+        self.assertTrue(status["history"][0]["branch"].startswith("could/"))
+
     def test_interrupt_requeues_and_cancel_discards_partial_evidence(self):
         def interrupted(config, field, engine, stop, progress, blender):
             self.service.activity("editor", True)

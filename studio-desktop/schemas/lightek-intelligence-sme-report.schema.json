@@ -1,0 +1,210 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lightekmcg.com/schemas/lightek-intelligence-sme-report.schema.json",
+  "title": "LightekIntelligenceSmeReport",
+  "type": "object",
+  "properties": {
+    "report_version": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 20
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time",
+      "maxLength": 40
+    },
+    "job_id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,119}(?![\\s\\S])"
+    },
+    "target_branch": {
+      "type": "string",
+      "const": "main"
+    },
+    "auto_merge_policy": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "min_score_delta": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "allow_could_branches": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "enabled",
+        "min_score_delta",
+        "allow_could_branches"
+      ],
+      "additionalProperties": false
+    },
+    "rollback": {
+      "type": "object",
+      "properties": {
+        "previous_main_commit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+        },
+        "snapshot_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+        },
+        "command": {
+          "type": "string",
+          "maxLength": 100
+        }
+      },
+      "required": [
+        "previous_main_commit",
+        "snapshot_id",
+        "command"
+      ],
+      "additionalProperties": false
+    },
+    "branches": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "branch_name": {
+            "type": "string",
+            "pattern": "^(should|could)/[a-z0-9._-]{1,120}(?![\\s\\S])"
+          },
+          "branch_type": {
+            "type": "string",
+            "enum": [
+              "should",
+              "could"
+            ]
+          },
+          "sme_role": {
+            "type": "string",
+            "enum": [
+              "graphics_lookdev",
+              "cad_scene",
+              "motion_timing",
+              "render_pipeline"
+            ]
+          },
+          "score_before": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "score_after": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "score_delta": {
+            "type": "number",
+            "minimum": -100,
+            "maximum": 100
+          },
+          "sme_note": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 240
+                },
+                "op": {
+                  "type": "string",
+                  "enum": [
+                    "set",
+                    "add",
+                    "remove"
+                  ]
+                },
+                "summary": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 400
+                }
+              },
+              "required": [
+                "path",
+                "op",
+                "summary"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "maxItems": 100
+          },
+          "merge_state": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "pending_review",
+                  "merged",
+                  "skipped",
+                  "rolled_back"
+                ]
+              },
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "manual",
+                  "auto"
+                ]
+              },
+              "merged_commit": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+              }
+            },
+            "required": [
+              "status",
+              "mode"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "branch_name",
+          "branch_type",
+          "sme_role",
+          "score_before",
+          "score_after",
+          "score_delta",
+          "sme_note",
+          "changes",
+          "merge_state"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1,
+      "maxItems": 100
+    }
+  },
+  "required": [
+    "report_version",
+    "generated_at",
+    "job_id",
+    "target_branch",
+    "auto_merge_policy",
+    "rollback",
+    "branches"
+  ],
+  "additionalProperties": false
+}

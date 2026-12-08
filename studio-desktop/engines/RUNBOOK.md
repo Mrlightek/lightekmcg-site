@@ -50,7 +50,7 @@ Set `base_digest` to the commit shown by status. Prepare `benchmark.json` using 
 This example opts in to lossless PNG compression changes with a minimum score of 12.
 
 ```sh
-python3 -m lightek_intelligence --store "$workflow_db" enable-auto --allow png_compression --min-score 12
+python3 -m lightek_intelligence --store "$workflow_db" enable-auto --allow png_compression --min-score-delta 6
 verified_set="$(python3 engine_packages.py verify)"
 python3 -m lightek_intelligence --store "$workflow_db" auto-merge should/another-candidate --verified-engine-set "$verified_set"
 ```
@@ -66,3 +66,15 @@ python3 -m lightek_intelligence --store "$workflow_db" status
 Pass an earlier main digest to `rollback` to restore that snapshot. For database recovery, use an SQLite backup through the host backup mechanism or take a file copy with all processes closed. Retain the damaged file for diagnosis and restore the verified backup. Verify the recovered policy and leave auto-merge off until after review.
 
 To test the local coordinator and native loopback contract, run `python3 studio-desktop/test/native-intelligence.py` from the repository root. Set `LTK_LIVE_BENCHMARK=1` to exercise actual Blender and FFmpeg measurements. Build the native app on macOS and check the Preferences workflow there as part of platform acceptance.
+
+## Restore a snapshot from an SME report
+
+Copy the snapshot ID from a report for the merged proposal. From the Studio source or packaged resources directory on macOS or Linux, run the trusted wrapper. Replace the placeholder with the 64-character snapshot ID.
+
+```sh
+LIGHTEK_WORKFLOW_STORE="$workflow_db" ./rollback.command "$snapshot_id"
+```
+
+The wrapper uses Studio's default workflow store when the environment override is absent. On Windows, run `python -m lightek_intelligence --store <workflow-db> rollback <snapshot-id>` from Studio. Rollback verifies the digest against main's stored history. It writes a new main commit, restores the full settings snapshot, and leaves running renders pinned to their current configuration. Review later merges before choosing an older snapshot. The command restores the entire selected workflow.
+
+To allow automatic merge of experiments, explicitly add `--allow-could-branches` to `enable-auto` or enable **Allow could/ experiments** in Intelligence Preferences. The setting allowlist and benchmark checks still apply.

@@ -137,7 +137,10 @@ class IntelligenceService:
         needs = {"status": set(), "settings": {"enabled", "min_score", "allowed"}, "benchmark": {"setting"},
                  "cancel-benchmark": set(), "merge": {"branch"}, "rollback": {"commit"},
                  "report": {"branch", "voice"}}
-        if action not in needs or data.keys() != needs[action]:
+        modern_policy = action == "settings" and data.keys() == {
+            "enabled", "min_score_delta", "allow_could_branches", "allowed"
+        }
+        if action not in needs or (data.keys() != needs[action] and not modern_policy):
             raise ValueError("Invalid Intelligence request.")
         if action == "report":
             try:

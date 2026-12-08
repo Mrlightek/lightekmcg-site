@@ -1,6 +1,7 @@
 """Closed workflow settings, telemetry validation, and deterministic scoring."""
 
 from fractions import Fraction
+import math
 import hashlib
 import json
 import re
@@ -10,7 +11,7 @@ from types import MappingProxyType
 
 DEFAULT_CONFIG = MappingProxyType({"render_threads": 2, "png_compression": 3})
 SETTING_LIMITS = {"render_threads": (1, 4), "png_compression": (1, 6)}
-DEFAULT_POLICY = MappingProxyType({"enabled": False, "min_score": 8, "allowed": ()})
+DEFAULT_POLICY = MappingProxyType({"enabled": False, "min_score_delta": 4, "allow_could_branches": False, "allowed": ()})
 DIGEST = re.compile(r"[0-9a-f]{64}\Z")
 MEASUREMENTS = {
     "frames": (1, 86400), "elapsed_ms": (1, 86400000), "peak_rss_mib": (1, 1048576),
@@ -41,14 +42,26 @@ def configuration(value):
 
 
 def auto_policy(value):
+    if type(value) is dict and value.keys() == {"enabled", "min_score", "allowed"}:
+        integer(value["min_score"], "Minimum auto-merge score", 8, 100)
+        value = {"enabled": value["enabled"], "min_score_delta": value["min_score"] / 2,
+                 "allow_could_branches": False, "allowed": value["allowed"]}
     check(type(value) is dict and value.keys() == DEFAULT_POLICY.keys(), "Unknown or missing auto-merge policy fields.")
-    check(type(value["enabled"]) is bool, "Auto-merge enabled must be a boolean.")
-    integer(value["min_score"], "Minimum auto-merge score", 8, 100)
+    check(type(value["enabled"]) is bool and type(value["allow_could_branches"]) is bool,
+          "Auto-merge flags must be booleans.")
+    threshold = value["min_score_delta"]
+    check(type(threshold) in (int, float) and 0 <= threshold <= 100 and math.isfinite(threshold),
+          "Minimum auto-merge score delta must be from 0 to 100.")
     fields = value["allowed"]
     check(type(fields) in (list, tuple) and all(type(name) is str and name in SETTING_LIMITS for name in fields)
           and len(set(fields)) == len(fields), "Unknown or duplicate auto-merge setting.")
     check(not value["enabled"] or fields, "Opt-in requires at least one allowed setting.")
-    return {"enabled": value["enabled"], "min_score": value["min_score"], "allowed": sorted(fields)}
+    return {**value, "allowed": sorted(fields)}
+
+
+def score_delta(rating):
+    """Map the relative performance score onto the contract's centered 0–100 scale."""
+    return round(rating["score"] / 2, 5)
 
 
 def telemetry(report):

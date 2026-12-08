@@ -75,7 +75,7 @@ def archive(name, engine):
         for path, contents in sorted(members.items()):
             info = ZipInfo(path, (1980, 1, 1, 0, 0, 0))
             info.create_system = 3
-            info.external_attr = (0o100755 if path.endswith(".sh") else 0o100644) << 16
+            info.external_attr = (0o100755 if path.endswith((".sh", ".command")) else 0o100644) << 16
             package.writestr(info, contents)
     return buffer.getvalue()
 
@@ -127,7 +127,7 @@ def stage(destination, engines, cache=None):
         path = destination / relative
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(content)
-        if relative.endswith(".sh"):
+        if relative.endswith((".sh", ".command")):
             path.chmod(0o755)
     metadata = destination / "engines"
     metadata.mkdir(parents=True, exist_ok=True)

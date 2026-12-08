@@ -3,6 +3,8 @@
 from dataclasses import dataclass
 from types import MappingProxyType
 
+from .policy import score_delta
+
 
 @dataclass(frozen=True)
 class Voice:
@@ -41,7 +43,7 @@ GATE_TEXT = MappingProxyType({
     "stale-base": "Proposal is stale. Benchmark a new branch against current main.",
     "benchmark-failed": "Benchmark failed a workflow acceptance gate.",
     "auto-disabled": "Auto-merge is off.",
-    "experimental": "Experimental could/ proposals require manual merge.",
+    "experimental": "Experimental could/ proposals require manual merge unless could-branch auto-merge is enabled.",
     "scope": "Proposal changes a setting outside the auto-merge allowlist.",
     "threshold": "Proposal score is below the auto-merge threshold.",
     "runtime": "Auto-merge evidence must match this platform and verified engine set.",
@@ -71,7 +73,7 @@ def format_report(summary, diff, voice_id):
     lines = [
         f"{voice.title} · {category}",
         f"{path} → main",
-        f"Score delta {rating['score']:+.2f} points against the benchmark baseline",
+        f"Score delta {score_delta(rating):+.5g} points against the benchmark baseline",
         "",
         "Workflow diff",
     ]
@@ -99,7 +101,7 @@ def format_report(summary, diff, voice_id):
         lines.append(label + " available" if not reasons else label + " blocked · " + " ".join(
             GATE_TEXT[reason] for reason in reasons))
     if branch["merged_commit"]:
-        lines.append(f"Recorded {branch['merge_kind']} commit {branch['merged_commit']}")
+        lines.append(f"Recorded {branch['merge_kind']} commit {branch['merged_commit']} · {branch['status']}")
         lines.append(f"Restore the pre-merge snapshot with rollback {branch['restore_commit']}")
     else:
         lines.append(f"Branch base {branch['base_commit']}")

@@ -18,10 +18,11 @@ final class IntelligencePreferences: NSObject {
     private let summary = NSTextField(wrappingLabelWithString: "")
     private let review = NSTextField(wrappingLabelWithString: "")
     private let status = NSTextField(wrappingLabelWithString: "")
-    private let enable = NSButton(checkboxWithTitle: "Automatically merge approved fixes when idle", target: nil, action: nil)
+    private let enable = NSButton(checkboxWithTitle: "Automatically merge eligible branches when idle", target: nil, action: nil)
     private let compression = NSButton(checkboxWithTitle: "PNG compression", target: nil, action: nil)
     private let threads = NSButton(checkboxWithTitle: "Render threads", target: nil, action: nil)
-    private let score = NSTextField(string: "8")
+    private let could = NSButton(checkboxWithTitle: "Allow could/ experiments", target: nil, action: nil)
+    private let score = NSTextField(string: "4")
     private let pick = NSPopUpButton(frame: .zero, pullsDown: false)
     private let proposals = NSPopUpButton(frame: .zero, pullsDown: false)
     private let history = NSPopUpButton(frame: .zero, pullsDown: false)
@@ -50,7 +51,7 @@ final class IntelligencePreferences: NSObject {
         status.textColor = .secondaryLabelColor
         review.textColor = .secondaryLabelColor
         score.alignment = .right
-        score.toolTip = "Minimum improvement score, from 8 to 100"
+        score.toolTip = "Minimum score delta, from 0 to 100"
         score.widthAnchor.constraint(equalToConstant: 58).isActive = true
         pick.addItems(withTitles: ["PNG compression", "Render threads"])
         voice.addItems(withTitles: ["Graphics & look-dev", "CAD & scene", "Motion & timing", "Render & pipeline"])
@@ -78,8 +79,8 @@ final class IntelligencePreferences: NSObject {
         }
         let content = NSStackView(views: [
             heading("Trusted workflow"), trusted, NSBox(),
-            heading("Automatic updates"), enable, row([compression, threads]),
-            row([NSTextField(labelWithString: "Minimum score"), score, save]), NSBox(),
+            heading("Automatic updates"), enable, row([compression, threads, could]),
+            row([NSTextField(labelWithString: "Minimum score delta"), score, save]), NSBox(),
             heading("Local benchmark"), row([pick, queue, cancel]), summary,
             heading("Review proposals"), row([proposals, merge]), review, row([voice, report]),
             heading("Restore history"), row([history, rollback]), status
@@ -187,7 +188,8 @@ final class IntelligencePreferences: NSObject {
             let allowed = policy["allowed"] as? [String] ?? []
             compression.state = allowed.contains("png_compression") ? .on : .off
             threads.state = allowed.contains("render_threads") ? .on : .off
-            score.stringValue = String(policy["min_score"] as? Int ?? 8)
+            score.stringValue = String(policy["min_score_delta"] as? Double ?? 4)
+            could.state = policy["allow_could_branches"] as? Bool == true ? .on : .off
             loadedPolicy = true
         }
 
@@ -253,12 +255,12 @@ final class IntelligencePreferences: NSObject {
 
     @objc private func updateReview() {
         if let row = selection {
-            let score = row["score"] as? Double ?? 0
+            let score = (row["score"] as? Double ?? 0) / 2
             let outcome: String
             if row["merged"] as? Bool == true { outcome = "Merged" }
             else if row["stale"] as? Bool == true { outcome = "Stale benchmark" }
             else { outcome = row["passed"] as? Bool == true ? "Checks passed" : "Output or regression check failed" }
-            review.stringValue = "\(outcome)  •  Score \(String(format: "%+.2f", score))"
+            review.stringValue = "\(outcome)  •  Score delta \(String(format: "%+.2f", score))"
         } else {
             review.stringValue = "Completed benchmarks appear here."
         }
@@ -286,15 +288,16 @@ final class IntelligencePreferences: NSObject {
         var fields: [String] = []
         if compression.state == .on { fields.append("png_compression") }
         if threads.state == .on { fields.append("render_threads") }
-        guard let threshold = Int(score.stringValue), (8...100).contains(threshold) else {
-            status.stringValue = "Enter a minimum score from 8 to 100."
+        guard let threshold = Double(score.stringValue), threshold.isFinite, (0...100).contains(threshold) else {
+            status.stringValue = "Enter a minimum score delta from 0 to 100."
             return
         }
         guard enable.state != .on || !fields.isEmpty else {
             status.stringValue = "Select at least one allowed setting before enabling automatic merge."
             return
         }
-        request("settings", ["enabled": enable.state == .on, "min_score": threshold, "allowed": fields])
+        request("settings", ["enabled": enable.state == .on, "min_score_delta": threshold,
+                             "allow_could_branches": could.state == .on, "allowed": fields])
     }
 
     @objc private func mergeBranch() {

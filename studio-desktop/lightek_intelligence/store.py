@@ -2,18 +2,20 @@
 
 from contextlib import contextmanager
 import json
+import os
 from pathlib import Path
 import re
 import sqlite3
 import sys
 
+from .contract import ROLE, envelope
 from .sme import GATE_TEXT, format_report, settings_diff
-from .policy import DEFAULT_CONFIG, DEFAULT_POLICY, DIGEST, auto_policy, check, configuration, content_id, evaluate, summarize
+from .policy import DEFAULT_CONFIG, DEFAULT_POLICY, DIGEST, auto_policy, check, configuration, content_id, evaluate, summarize, score_delta
 
 
-BRANCH = re.compile(r"(?:should|could)/[a-z0-9][a-z0-9-]{0,55}\Z")
+BRANCH = re.compile(r"(?:should|could)/[a-z0-9._-]{1,120}\Z")
 VERSION = 1
-SECRET_SLUG = re.compile(r"(?:^|-)(?:sk-(?:proj-)?|gh[pousr]-|github-pat-|xox[baprs]-)[a-z0-9-]{8,}")
+SECRET_SLUG = re.compile(r"(?:^|[._-])(?:sk[-_](?:proj[-_])?|gh[pousr][-_]|github[-_]pat[-_]|xox[baprs][-_])[a-z0-9_-]{8,}")
 
 
 def encode(data):
@@ -30,6 +32,21 @@ def platform_id():
     return None
 
 
+def default_workflow_path():
+    override = os.environ.get("LIGHTEK_WORKFLOW_STORE")
+    if override:
+        return Path(override)
+    queue = os.environ.get("LIGHTEK_RENDER_QUEUE")
+    if queue:
+        root = Path(queue).parent
+    elif sys.platform == "darwin":
+        root = Path.home() / "Library" / "Application Support" / "Lightek Studio"
+    else:
+        base = os.environ.get("LOCALAPPDATA" if os.name == "nt" else "XDG_DATA_HOME")
+        root = (Path(base) if base else Path.home() / ".local" / "share") / "lightek-studio"
+    return root / "Intelligence" / "workflow.sqlite3"
+
+
 def trusted_config(path):
     """Read one pinned main snapshot without creating or modifying a store."""
     uri = Path(path).resolve().as_uri() + "?mode=ro"
@@ -38,7 +55,8 @@ def trusted_config(path):
 
 
 def validate_branch(branch):
-    check(type(branch) is str and BRANCH.fullmatch(branch) and not SECRET_SLUG.search(branch.split("/", 1)[1]),
+    check(type(branch) is str and BRANCH.fullmatch(branch) and branch.split("/", 1)[1] not in (".", "..")
+          and not SECRET_SLUG.search(branch.split("/", 1)[1]),
           "Use a should/ or could/ branch and a safe lowercase slug.")
 
 
@@ -55,11 +73,11 @@ def merge_blockers(branch, main, candidate, score, evidence, engine_set, merged)
     changed = {name for name in main["config"] if main["config"][name] != candidate["config"][name]}
     if not rule["enabled"]:
         auto.append("auto-disabled")
-    if branch.startswith("could/"):
+    if branch.startswith("could/") and not rule["allow_could_branches"]:
         auto.append("experimental")
     if not changed <= set(rule["allowed"]):
         auto.append("scope")
-    if score["score"] < rule["min_score"]:
+    if score_delta(score) < rule["min_score_delta"]:
         auto.append("threshold")
     if evidence["platform"] != platform_id() or evidence["engine_set_sha256"] != engine_set:
         auto.append("runtime")
@@ -142,7 +160,7 @@ class WorkflowStore:
         main = self.main()["commit"]
         query = "SELECT branch, candidate, evidence, merged FROM proposals"
         if pending_local:
-            query += " WHERE merged IS NULL AND branch LIKE 'should/%'"
+            query += " WHERE merged IS NULL"
         rows = self.db.execute(query + " ORDER BY rowid DESC LIMIT ?", (limit,))
         result = []
         for branch, candidate, evidence, merged in rows:
@@ -204,25 +222,46 @@ class WorkflowStore:
         check(summary["rating"]["evidence_sha256"] == candidate["evidence_sha256"], "Proposal evidence digest mismatch.")
         return candidate_id, candidate, evidence, summary, merged
 
-    def report(self, branch, voice="render", *, current_engine_set=None):
-        """Project authenticated snapshots into an SME report without mutating any refs."""
+    def active_merge(self, merged, head):
+        while head:
+            if head == merged:
+                return True
+            snapshot = self.snapshot(head)
+            head = snapshot.get("restores") or snapshot["parent"]
+        return False
+
+    def _report(self, branch, voice, main, engine_set):
         validate_branch(branch)
+        candidate_id, candidate, evidence, summary, merged = self.branch_evidence(branch)
+        base = self.snapshot(candidate["parent"])
+        merge = self.snapshot(merged) if merged else {}
+        summary["actions"] = merge_blockers(branch, main, candidate, summary["rating"], evidence, engine_set, merged)
+        summary["branch"] = {
+            "name": branch, "base_commit": candidate["parent"], "candidate_commit": candidate_id,
+            "main_commit": main["commit"], "merged_commit": merged, "merge_kind": merge.get("kind"),
+            "restore_commit": merge.get("pre_merge_snapshot", merge.get("parent")),
+            "main_restores": self.snapshot(main["commit"]).get("restores"),
+            "status": ("merged" if self.active_merge(merged, main["commit"]) else "rolled_back") if merged else None,
+        }
+        profile = next((key for key, role in ROLE.items() if role == voice), voice)
+        return format_report(summary, settings_diff(base["config"], candidate["config"]), profile)
+
+    def report(self, branch, voice="render", *, current_engine_set=None):
+        """Keep the detailed report projection used by Preferences and existing clients."""
         with self.db:
             self.db.execute("BEGIN")
-            candidate_id, candidate, evidence, summary, merged = self.branch_evidence(branch)
             main = self.main()
-            base = self.snapshot(candidate["parent"])
-            merge = self.snapshot(merged) if merged else {}
-            actions = merge_blockers(branch, main, candidate, summary["rating"], evidence, current_engine_set, merged)
-            summary["branch"] = {
-                "name": branch, "base_commit": candidate["parent"], "candidate_commit": candidate_id,
-                "main_commit": main["commit"], "merged_commit": merged, "merge_kind": merge.get("kind"),
-                "restore_commit": merge.get("parent"),
-                "main_restores": self.snapshot(main["commit"]).get("restores"),
-            }
-            summary["actions"] = actions
-            diff = settings_diff(base["config"], candidate["config"])
-        return format_report(summary, diff, voice)
+            detail = self._report(branch, voice, main, current_engine_set)
+            detail["contract"] = envelope([detail], main["auto_merge"])
+            return detail
+
+    def contract(self, branches, voice="render", *, current_engine_set=None):
+        check(1 <= len(branches) <= 100, "Choose one to 100 proposals.")
+        with self.db:
+            self.db.execute("BEGIN")
+            main = self.main()
+            return envelope([self._report(name, voice, main, current_engine_set) for name in branches],
+                            main["auto_merge"])
 
     def merge(self, branch, *, automatic=False, current_engine_set=None):
         with self.write():
@@ -233,12 +272,13 @@ class WorkflowStore:
             reasons = blockers["auto" if automatic else "manual"]
             check(not reasons, GATE_TEXT[reasons[0]] if reasons else "")
             digest = self.commit({"kind": "auto-merge" if automatic else "merge",
-                                  "parent": main["commit"], "candidate": candidate_id, "branch": branch,
+                                  "parent": main["commit"], "pre_merge_snapshot": main["commit"],
+                                  "candidate": candidate_id, "branch": branch,
                                   "config": candidate["config"], "evidence_sha256": score["evidence_sha256"]})
             self.db.execute("UPDATE settings SET main=? WHERE id=1", (digest,))
             self.db.execute("UPDATE proposals SET merged=? WHERE branch=?", (digest, branch))
             self.event({"kind": "merge", "branch": branch, "commit": digest, "automatic": automatic})
-            return {"ref": "main", "commit": digest, "config": candidate["config"]}
+            return {"ref": "main", "commit": digest, "config": candidate["config"], "snapshot_id": main["commit"]}
 
     def rollback(self, target=None):
         with self.write():

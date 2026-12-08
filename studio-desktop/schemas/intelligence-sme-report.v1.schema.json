@@ -82,6 +82,13 @@
               "type": "null"
             }
           ]
+        },
+        "status": {
+          "enum": [
+            "merged",
+            "rolled_back",
+            null
+          ]
         }
       },
       "required": [
@@ -208,6 +215,9 @@
     },
     "text": {
       "type": "string"
+    },
+    "contract": {
+      "$ref": "lightek-intelligence-sme-report.schema.json"
     }
   },
   "required": [

@@ -467,7 +467,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
             do { result = try await cloud.command(payload) }
             catch { result = ["error": error.localizedDescription] }
             if let script = self.javaScriptJSON([id, result] as [Any]) {
-                message.webView?.evaluateJavaScript("window.lightekCloudResult?.(...\(script))")
+                message.webView?.evaluateJavaScript("window.lightekCloudResult?.(...\(script))", completionHandler: nil)
             }
         }
     }

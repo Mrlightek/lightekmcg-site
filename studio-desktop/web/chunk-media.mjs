@@ -1,3 +1,4 @@
+import {drawChunkOverlays,renderFPS} from './chunk-fx.mjs';
 let fetchMedia;
 export function connectChunkMedia(fetcher){fetchMedia=fetcher;}
 
@@ -31,7 +32,12 @@ export function renderMediaAt(clip,time){
     time-clip.start/24+clip.inFrame/24))};
 }
 
-export function attachChunkPreview(video,onError){
+export function applyRenderedOverlays(canvas,item){
+  if(item.media.overlaysEnabled!==false)drawChunkOverlays(canvas.getContext('2d'),canvas.width,canvas.height,
+    item.media.overlays,item.time*renderFPS);
+}
+
+export function attachChunkPreview(video,overlay,onError){
   let key=null,desired,playing;
   const sync=()=>{
     if(!desired||video.readyState<2)return;
@@ -43,6 +49,11 @@ export function attachChunkPreview(video,onError){
   return {
     show(item,run){
       desired=item;playing=run;
+      overlay.hidden=!item.media.overlays?.length||item.media.overlaysEnabled===false;
+      if(!overlay.hidden){
+        overlay.getContext('2d').clearRect(0,0,overlay.width,overlay.height);
+        applyRenderedOverlays(overlay,item);
+      }
       const current=videoKey(item.media);
       if(key!==current){
         key=current;video.pause();video.hidden=true;
@@ -56,7 +67,7 @@ export function attachChunkPreview(video,onError){
       }
     },
     active(){return Boolean(desired);},
-    hide(){video.pause();video.hidden=true;desired=null;key=null;},
+    hide(){video.pause();video.hidden=true;overlay.hidden=true;desired=null;key=null;},
     pause(){playing=false;video.pause();}
   };
 }

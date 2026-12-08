@@ -1,3 +1,4 @@
+import {clipOverlays,compileEffects,compileMotion,validChunkOverlays} from './chunk-fx.mjs';
 import {activeBible,compileBibleScene} from './series-bible.mjs';
 import {boardShotId,boardSpans,boundBlock,storyboardShots} from './storyboard.mjs';
 import {dialogueWindow,freezePicture,pictureAt,pictureTrack,timelineCapacity} from './timeline-edit.mjs';
@@ -11,7 +12,9 @@ export const validVideoRender=value=>value&&safeId(value.episodeId)&&isVideoBack
   Number.isInteger(value.chunkSeconds)&&value.chunkSeconds>=1&&value.chunkSeconds<=6&&Array.isArray(value.placed)&&
   value.placed.length<=2000&&value.placed.every(safeId)&&new Set(value.placed).size===value.placed.length;
 export const validRenderedMedia=value=>value&&safeId(value.episodeId)&&safeId(value.id)&&typeof value.generatedAudio==='boolean'&&
-  Number.isInteger(value.frames)&&value.frames>=1&&value.frames<=144;
+  Number.isInteger(value.frames)&&value.frames>=1&&value.frames<=144&&
+  (value.overlays===undefined||validChunkOverlays(value.overlays))&&
+  (value.overlaysEnabled===undefined||typeof value.overlaysEnabled==='boolean');
 
 /**
  * Backends share the queue protocol. Implementations can run a local process or
@@ -89,6 +92,7 @@ export async function planChunks(project,blockIds,{id,makeAudio,toData}){
       }
       cast.push({id:entry.id,actor:entry.actor,name:entry.identity.name,identity:entry.identity,acting:entry.acting,views,
         image:views.close??views.front??views.side??views.sheet??(rig?await addReference('cast/'+entry.id,rig.art):null),
+        sheetLayout:entry.sheetLayout,uvRegions:entry.uvRegions,visemeRegions:entry.visemeRegions,visemeView:entry.visemeView,
         x:rig?.x??(index+1)/(compiled.characters.length+1),depth:rig?.depth??1,height:rig?.rig?.height,voicePreset:entry.voice.preset});
     }
     if(!cast.length){
@@ -102,6 +106,8 @@ export async function planChunks(project,blockIds,{id,makeAudio,toData}){
     const take=line?.takes.find(take=>take.id===line.active);
     const window=take?dialogueWindow(line,take):null;
     const backend=effectiveVideoBackend(project,block);
+    const effects=compileEffects(compiled.prompt,to-from);
+    const motion=compileMotion(project,cast,block.action??'',from,to);
     for(let first=from,index=0;first<to;first+=episode.chunkSeconds*24,index++){
       const last=Math.min(to,first+episode.chunkSeconds*24), duration=(last-first)/24,jobId=id();
       const offset=(first-from)/24;
@@ -117,6 +123,7 @@ export async function planChunks(project,blockIds,{id,makeAudio,toData}){
       jobs.push({id:jobId,episodeId:episode.episodeId,projectTitle:project.title,sceneTitle:project.scene,blockId:block.id,chunkIndex:index,
         blockStamp:blockStamp(block),profileId:profile?.id??null,profileStamp:JSON.stringify(profile?.style??{}),startFrame:first,endFrame:last,startOffset:offset,endOffset:offset+duration,duration,
         ...size,aspect,backend,prompt:compiled.prompt+'\nRender window: '+offset.toFixed(3)+'–'+(offset+duration).toFixed(3)+' s of the block. Deliver '+duration.toFixed(3)+' s.',style:profile?.style??{},stylePreset:profile?.preset??'custom',
+        effects,motion,overlays:clipOverlays(effects,first-from,last-from),
         referencePaths:[...referencePaths],cast,audio,voice:{actor:block.actor,takeId:take?.id??null,alignment:take?.alignment??null,cues},
         camera:{name:recorded?.name??shot.name,focal:recorded?.focal??shot.focal,target:recorded?.target??(block.shot==='master'?'both':block.actor),
           move:stage?.move??'locked',rig:stage?.camera3d??null},
@@ -158,6 +165,7 @@ export function placeRenderedClip(project,job){
   next.shots=next.shots.filter(shot=>!shot.timelineHidden);
   next.shots.push({id:'render-'+job.id,start:job.startFrame/24,name:(job.camera.name+' · Chunk '+(job.chunkIndex+1)).slice(0,100),
     focal:job.camera.focal,target:'both',edit:{length,inFrame:0,sourceLength:length},
-    media:{episodeId:job.episodeId,id:job.id,frames:length,generatedAudio:job.generatedAudio===true}});
+    media:{episodeId:job.episodeId,id:job.id,frames:length,generatedAudio:job.generatedAudio===true,
+      ...(validChunkOverlays(job.overlays)?{overlays:job.overlays}:{})}});
   return next;
 }

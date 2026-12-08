@@ -53,12 +53,22 @@ with TemporaryDirectory() as root:
     assets = {"reference.webp": base64.b64encode((STUDIO / "web/assets/nia.webp").read_bytes()).decode()}
     if worker.blender():
         local = spec("blender", blender)
-        local.update(referencePaths=["reference.webp"], cast=[dict(name="Nia", image="reference.webp", x=.5)])
+        local.update(referencePaths=["reference.webp"], cast=[dict(name="Nia", image="reference.webp", x=.5)],
+                     startFrame=12, endFrame=18, startOffset=.5,
+                     motion=dict(total=24, camera=[dict(frame=16, properties=dict(pan=.1), interpolation="LINEAR")],
+                                 cast=[dict(keys=[dict(frame=16, properties=dict(x=.65, scale=1.1),
+                                                       interpolation="BEZIER")])]),
+                     effects=[dict(name=name, at=10, frames=12, layer="blender") for name in
+                              ("shake_light", "bloom_dramatic", "particles_dust", "dof_focus")],
+                     overlays=[dict(name="flash_hit", at=1, frames=3)])
         jobs.insert(0, local)
     call("add", batchId="local", jobs=jobs, assets=assets)
     call("run")
     if worker.blender():
         assert_clip("blender")
+        rendered = wait("blender", {"completed"})
+        assert rendered["renderer"] in ("eevee", "cycles") and rendered["overlays"][0]["name"] == "flash_hit"
+        print("Blender engine:", rendered["renderer"])
     mp4 = assert_clip("plugin").read_bytes()
     wait("cancel", {"running"})
     call("cancel", id="cancel")

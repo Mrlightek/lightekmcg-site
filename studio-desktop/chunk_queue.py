@@ -1,6 +1,7 @@
 """Persistent, serial Storyboard render jobs for the local Studio worker."""
 import base64
 import json
+import math
 import os
 from pathlib import Path
 import queue
@@ -22,6 +23,12 @@ MAX_VIDEO = 100_000_000
 
 class Cancelled(Exception):
     pass
+
+
+class RenderProcessError(ValueError):
+    def __init__(self, status, tail):
+        self.status = status
+        super().__init__("Render process failed (exit " + str(status) + "). " + tail)
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -49,6 +56,42 @@ def checked_path(value):
     ):
         raise ValueError("Invalid render reference path.")
     return value
+
+
+FX = {
+    "shake_light", "shake_heavy", "bloom_dramatic", "particles_sparks", "particles_dust",
+    "dof_focus", "speed_lines", "flash_hit", "grade_warm", "grade_cool"
+}
+OVERLAYS = {"speed_lines", "flash_hit", "grade_warm", "grade_cool"}
+BEAT_FIELDS = {"x", "depth", "lift", "scale", "squash", "rotate", "zoom", "pan", "tilt"}
+
+
+def valid_tween(job):
+    def events(items, overlay_only=False):
+        return isinstance(items, list) and len(items) <= 48 and all(
+            isinstance(fx, dict) and fx.get("name") in (OVERLAYS if overlay_only else FX)
+            and (overlay_only or fx.get("layer") == ("overlay" if fx["name"] in OVERLAYS else "blender"))
+            and type(fx.get("at")) is int and (-1440 if overlay_only else 0) <= fx["at"] <= 1440
+            and type(fx.get("frames")) is int and 1 <= fx["frames"] <= 1440 for fx in items)
+
+    def beats(keys):
+        return isinstance(keys, list) and len(keys) <= 200 and all(
+            isinstance(beat, dict) and type(beat.get("frame")) is int and -1440 <= beat["frame"] <= 1440
+            and beat.get("interpolation") in ("BEZIER", "LINEAR")
+            and isinstance(beat.get("properties"), dict)
+            and all(k in BEAT_FIELDS and type(v) in (int, float) and math.isfinite(v) and abs(v) <= 120
+                    for k, v in beat["properties"].items()) for beat in keys)
+
+    offset = job.get("startOffset", 0)
+    if (type(offset) not in (int, float) or not 0 <= offset < 60
+        or not events(job.get("effects", [])) or not events(job.get("overlays", []), True)):
+        return False
+    motion = job.get("motion")
+    return motion is None or (
+        isinstance(motion, dict) and type(motion.get("total")) is int and 1 <= motion["total"] <= 1440
+        and isinstance(motion.get("cast"), list) and len(motion["cast"]) <= 24
+        and all(isinstance(item, dict) and beats(item.get("keys")) for item in motion["cast"])
+        and beats(motion.get("camera")))
 
 
 def stop_process(process):
@@ -104,8 +147,9 @@ def run_process(args, folder, cancelled, on_line=lambda line: None, timeout=3600
                 break
             tail = (tail + [line])[-12:]
             on_line(line)
-        if process.wait(timeout=5):
-            raise ValueError("Render process failed. " + "\n".join(tail)[-3000:])
+        status = process.wait(timeout=5)
+        if status:
+            raise RenderProcessError(status, "\n".join(tail)[-3000:])
     finally:
         if process.poll() is None:
             stop_process(process)
@@ -121,7 +165,7 @@ class BlenderBackend(VideoRenderBackend):
             raise ValueError("Set the Blender executable in the chunk queue.")
         folder = output.parent
         config = folder / "blender-job.json"
-        config.write_text(json.dumps({**job, "files": str(files), "frames": str(folder / "frame-")}))
+
         script = Path(__file__).with_name("chunk_blender.py")
 
         def progress(line):
@@ -131,12 +175,34 @@ class BlenderBackend(VideoRenderBackend):
                 except (ValueError, IndexError):
                     pass
 
-        run_process([self.binary, "--background", "--factory-startup", "--threads", "2",
-                     "--python-exit-code", "2", "--python", str(script), "--", str(config)],
-                    folder, cancelled, progress)
+        def render(engine):
+            config.write_text(json.dumps({**job, "files": str(files), "frames": str(folder / "frame-"),
+                                          "engine": engine}))
+            run_process([self.binary, "--background", "--factory-startup", "--threads", "2",
+                         "--python-exit-code", "2", "--python", str(script), "--", str(config)],
+                        folder, cancelled, progress, timeout=900)
+
+        engine = "cycles" if os.environ.get("LIGHTEK_BLENDER_ENGINE") == "cycles" else "eevee"
+        try:
+            render(engine)
+        except RenderProcessError as error:
+            graphics = ("egl", "gpu", "opengl", "graphics context", "vulkan", "blender_eevee", "failed to create a context")
+            if engine != "eevee" or (error.status == 2 and not any(hint in str(error).lower() for hint in graphics)):
+                raise
+            for frame in folder.glob("frame-*.png"):
+                frame.unlink()
+            engine = "cycles"
+            try:
+                render(engine)
+            except ValueError as fallback:
+                raise ValueError("EEVEE graphics initialization failed. CPU fallback: " + str(fallback)) from fallback
+        first = round(job.get("startOffset", 0)*24)+1
         run_process([self.ffmpeg, "-nostdin", "-loglevel", "error", "-y", "-framerate", "24",
-                     "-i", str(folder / "frame-%04d.png"), "-c:v", "libx264", "-preset", "veryfast",
-                     "-pix_fmt", "yuv420p", str(output)], folder, cancelled, timeout=180)
+                     "-start_number", str(first), "-i", str(folder / "frame-%04d.png"),
+                     "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", str(output)],
+                    folder, cancelled, timeout=180)
+        return engine
+
 
 
 class PluggableBackend(VideoRenderBackend):
@@ -316,7 +382,7 @@ class ChunkQueue:
             if command == "list":
                 fields = ("id", "episodeId", "sceneTitle", "camera", "chunkIndex", "startFrame", "endFrame",
                           "blockId", "blockStamp", "profileId", "profileStamp", "startOffset", "backend", "status",
-                          "progress", "archived", "errorLog", "outputClipPath", "generatedAudio")
+                          "progress", "archived", "errorLog", "outputClipPath", "generatedAudio", "renderer", "overlays")
                 return {"jobs": [{name: job.get(name) for name in fields} for job in jobs]}
             if command == "add":
                 return self.add(episode, data)
@@ -398,7 +464,10 @@ class ChunkQueue:
                 or any(checked_path(path) not in files for path in refs)
                 or job.get("audio") and checked_path(job["audio"]) not in files
                 or not isinstance(job["cast"], list) or len(job["cast"]) > 24
-                or any(not isinstance(item, dict) or item.get("image") and item["image"] not in refs for item in job["cast"])):
+                or any(not isinstance(item, dict) or (item.get("image") and item["image"] not in refs)
+                       or not isinstance(item.get("views", {}), dict)
+                       or any(path not in refs for path in item.get("views", {}).values()) for item in job["cast"])
+                or not valid_tween(job)):
                 raise ValueError("A storyboard chunk has an invalid range, resolution, prompt, or references.")
             ids.add(job_id)
             prepared.append({**job, "id": job_id, "episodeId": episode, "batchId": batch,
@@ -477,7 +546,7 @@ class ChunkQueue:
             shutil.rmtree(workspace, ignore_errors=True)
             workspace.mkdir(mode=0o700)
             raw = workspace / "source.mp4"
-            backend.render_chunk({k: v for k, v in job.items() if k not in
+            renderer = backend.render_chunk({k: v for k, v in job.items() if k not in
                                   ("status", "progress", "outputClipPath", "errorLog", "archived")},
                                  inputs, raw, progress, cancelled)
             if cancelled.is_set():
@@ -491,7 +560,7 @@ class ChunkQueue:
                 (workspace / "clip.mp4").replace(directory / "clip.mp4")
                 if generated_audio:
                     (workspace / "clip.wav").replace(directory / "clip.wav")
-                job.update(status="completed", progress=1, generatedAudio=generated_audio,
+                job.update(status="completed", progress=1, generatedAudio=generated_audio, renderer=renderer,
                            outputClipPath=key[0] + "/" + key[1] + "/clip.mp4")
                 self.save(job)
         except Cancelled:

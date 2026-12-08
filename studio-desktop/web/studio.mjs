@@ -1,5 +1,5 @@
 import {effectiveVideoBackend,placementProblem,placeRenderedClip,planChunks,VideoRenderBackend,videoBackends} from './chunk-render.mjs';
-import {attachChunkPreview,chunkExportPainter,connectChunkMedia,renderMediaAt} from './chunk-media.mjs';
+import {applyRenderedOverlays,attachChunkPreview,chunkExportPainter,connectChunkMedia,renderMediaAt} from './chunk-media.mjs';
 import {activeBible,actingFields,assetPath,aspects as bibleAspects,bibleForActor,bibleLimit,characterLimit,compileBibleScene,
   identityFields,newBible,newBibleCharacter,portableBible,presets as biblePresets,styleFields,taggedBibleEntries,
   validateBibleLibrary,views as bibleViews} from './series-bible.mjs';
@@ -83,7 +83,7 @@ async function startStudio() {
     return response;
   }
   connectChunkMedia(authenticatedChunkMedia);
-  const chunkPreview=attachChunkPreview($('chunk-preview'),()=>status('The local rendered chunk could not be previewed.',true));
+  const chunkPreview=attachChunkPreview($('chunk-preview'),$('chunk-effects'),()=>status('The local rendered chunk could not be previewed.',true));
   const portraitPrep=createPortraitPrep($('portrait-prep'));
   let preparingPortrait=false, object3DId;
   let artworkRole='head', artworkBase='nevaeh', artworkImport=false;
@@ -648,6 +648,7 @@ async function startStudio() {
         </select></label>
         <progress value="${job.progress}" max="1" aria-label="Render progress"></progress>
         <p class="storyboard-state">${escapeHTML(job.status)} · ${Math.floor(job.progress*100)}%
+          ${job.renderer?' · '+(job.renderer==='eevee'?'EEVEE':'Cycles CPU'):''}
           ${completed?' · '+escapeHTML(placed?'Picture placed':placementProblem(project,job)??'Ready for placement'):''}</p>
         ${details?`<pre>${escapeHTML(details)}</pre>`:''}
         <div class="actions">
@@ -1040,17 +1041,21 @@ async function startStudio() {
           `:''}</section>`:''}</div>`;
   }
 
-  function setBibleAsset(entry,slot,data){
+  function setBibleAsset(entry,slot,data,sheetLayout){
     const library=bibleLibrary(),path=assetPath(entry,slot);
     const field=slot==='voice'?entry.voice:entry.views;
     const key=slot==='voice'?'reference':slot;
-    const old=library.assets[path],rigSource=entry.rigSource;
+    const old=library.assets[path],rigSource=entry.rigSource,previousLayout=entry.sheetLayout;
+    if(slot==='sheet'){
+      if(sheetLayout)entry.sheetLayout=sheetLayout;else delete entry.sheetLayout;
+    }
     if(slot==='close')delete entry.rigSource;
     if(data){library.assets[path]={data};field[key]=path;}
     else{delete library.assets[path];delete field[key];}
     try{validateBibleLibrary(library);}
     catch(error){
       if(rigSource)entry.rigSource=rigSource;
+      if(previousLayout)entry.sheetLayout=previousLayout;else delete entry.sheetLayout;
       if(old){library.assets[path]=old;field[key]=path;}
       else{delete library.assets[path];delete field[key];}
       throw error;
@@ -1194,7 +1199,7 @@ async function startStudio() {
     else if(!entry.locked&&key.startsWith('remove-view-')){setBibleAsset(entry,key.slice(12),null);return;}
     else if(!entry.locked&&key==='assemble'){
       const revision=projectRevision,data=await assembleBibleSheet(entry,project.seriesBibles.assets);
-      if(source===project&&projectRevision===revision)setBibleAsset(entry,'sheet',data);
+      if(source===project&&projectRevision===revision)setBibleAsset(entry,'sheet',data,'studio-three-panel');
       return;
     }else return;
     mark();drawSeriesBible();
@@ -2950,6 +2955,11 @@ async function startStudio() {
       else if(Number.isFinite(n))chunkConfig().chunkSeconds=Math.round(n);
       mark();return;
     }
+    if(key==='chunk-overlays'){
+      const item=currentNle()?.item;
+      if(item?.media){item.media={...item.media,overlaysEnabled:input.checked};mark();seek(displayFrame());}
+      return;
+    }
     if(key==='timeline-start'||key==='timeline-end'){
       editTimeline(key==='timeline-start'?'move':'right',Math.round(n));return;
     }
@@ -3427,7 +3437,10 @@ async function startStudio() {
         else{
           const scene=selected?.clip.scene??snapshot,time=(selected?.frame??position)/fps;
           const media=scene.timelineEdited?renderMediaAt(pictureAt(scene,time),time):null;
-          if(media){await paintChunk.draw(renderCanvas,media);renderDeliveryOverlay(renderCanvas,scene,time);}
+          if(media){
+            await paintChunk.draw(renderCanvas,media);
+            applyRenderedOverlays(renderCanvas,media);renderDeliveryOverlay(renderCanvas,scene,time);
+          }
           else stage(renderCanvas,scene,time);
         }
         const image=await jpg(renderCanvas);
@@ -3824,7 +3837,10 @@ async function startStudio() {
     if(!clip)return '';
     const name=clip.kind==='picture'?clip.item.name:clip.kind==='voice'?clip.item.text:'Scene score';
     const delivery=timelineRanges(project).reduce((total,[a,b])=>total+b-a,0);
+    const media=clip.item.media;
     return heading('Timeline Clip Inspector',
+      (media?.overlays?.length?'<label class="inline"><input type="checkbox" data-field="chunk-overlays" '+
+        (media.overlaysEnabled===false?'':'checked')+'> Chunk FX overlays</label>':'')+
       '<p>'+escapeHTML(name)+' · '+clip.length+' frames</p>'+
       '<div class="group">'+field('Clip start (frame)','timeline-start',clip.start,0,timelineLimit-clip.length,1)+
       field('Clip end (exclusive)','timeline-end',clip.start+clip.length,clip.start+1,timelineLimit,1)+'</div>'+

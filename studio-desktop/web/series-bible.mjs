@@ -54,6 +54,11 @@ export function profilePaths(profile){
   ]))];
 }
 
+const validRegion=value=>Array.isArray(value)&&value.length===4&&value.every(Number.isFinite)&&
+  value[0]>=0&&value[1]>=0&&value[2]>0&&value[3]>0&&value[0]+value[2]<=1.000001&&value[1]+value[3]<=1.000001;
+const validRegions=(items,keys)=>items===undefined||(items&&typeof items==='object'&&!Array.isArray(items)&&
+  Object.entries(items).every(([key,value])=>keys.includes(key)&&validRegion(value)));
+
 export function validateBibleLibrary(library){
   if(library===undefined)return;
   const invalid=()=>{throw new Error('The series bible library has an invalid profile, character, or asset.');};
@@ -82,6 +87,9 @@ export function validateBibleLibrary(library){
         if(!views.some(([key])=>key===slot)||path!==assetPath(entry,slot))invalid();
         references.set(path,'image/');
       }
+      if((entry.sheetLayout!==undefined&&(entry.sheetLayout!=='studio-three-panel'||!entry.views.sheet))||
+        (entry.visemeView!==undefined&&!views.some(([key])=>key===entry.visemeView))||
+        !validRegions(entry.uvRegions,views.map(([key])=>key))||!validRegions(entry.visemeRegions,[...'ABCDEFGHX']))invalid();
       if(entry.rigSource!==undefined&&entry.rigSource!==entry.views.close)invalid();
       if(entry.voice.reference!==undefined){
         if(entry.voice.reference!==assetPath(entry,'voice'))invalid();

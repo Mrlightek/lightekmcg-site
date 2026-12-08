@@ -240,3 +240,5 @@ footer {min-height:var(--status-height);padding:3px 12px;background:var(--panel)
 .chunk-job pre {white-space:pre-wrap;overflow-wrap:anywhere;font-size:.82em;color:var(--muted)}
 .clip.media {box-shadow:inset 0 2px #79dacc}
 .clip.reference-underlay {opacity:.45}
+
+#chunk-effects {position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none}

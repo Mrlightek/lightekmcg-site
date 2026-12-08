@@ -114,6 +114,8 @@ def main():
     camera.data.lens = lens
     target = next((entry for entry in cast if entry.get("actor") == meta["target"]), None) if meta["target"] != "both" else None
     x = (target.get("x", .5)-.5)*3.5 if target else 0
+    if meta.get("directed"):
+        x += max(-25, min(25, meta.get("frameX", 0))) * .035
     distance = lens / 11
     camera.location = (x, -distance, 1.48)
     look_at(camera, (x, 0, 1.12))

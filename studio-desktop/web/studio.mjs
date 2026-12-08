@@ -1,3 +1,5 @@
+import {applyDirectorDraft,directorApproaches,directorDraft as draftDirectorBoard} from './storyboard-director.mjs';
+import {boardCamera,directorMoves} from './storyboard-camera.mjs';
 import {effectiveVideoBackend,placementProblem,placeRenderedClip,planChunks,VideoRenderBackend,videoBackends} from './chunk-render.mjs';
 import {applyRenderedOverlays,attachChunkPreview,chunkExportPainter,connectChunkMedia,renderMediaAt} from './chunk-media.mjs';
 import {activeBible,actingFields,assetPath,aspects as bibleAspects,bibleForActor,bibleLimit,characterLimit,compileBibleScene,
@@ -722,6 +724,109 @@ async function startStudio() {
 
   const boardWorkspace=$('storyboard-workspace'),boardGrid=$('storyboard-grid');
   const boardJobs=new WeakMap();
+  const boardDirector=$('storyboard-director');
+  const modelBridge=window.webkit?.messageHandlers?.storyboardModel;
+  let boardDirectorDraft,boardDirectorBusy=false;
+  const pendingBoardModels=new Map();
+  window.lightekStoryboardModelResult=(request,result)=>{
+    const pending=pendingBoardModels.get(request);
+    if(!pending)return;
+    pendingBoardModels.delete(request);
+    clearTimeout(pending.timeout);
+    if(result?.error)pending.reject(new Error(result.error));
+    else if(!result?.plan)pending.reject(new Error('The configured model returned no shot list.'));
+    else pending.resolve(result.plan);
+  };
+  function boardModel(context){
+    return new Promise((resolve,reject)=>{
+      const request=id();
+      const timeout=setTimeout(()=>{
+        pendingBoardModels.delete(request);
+        reject(new Error('The configured model took too long. Generate with Studio rules instead.'));
+      },60000);
+      pendingBoardModels.set(request,{resolve,reject,timeout});
+      try{modelBridge.postMessage({request,context});}
+      catch(error){clearTimeout(timeout);pendingBoardModels.delete(request);reject(error);}
+    });
+  }
+  $('board-director-approach').innerHTML=Object.entries(directorApproaches)
+    .map(([key,label])=>option(key,label,'comedy')).join('');
+  $('board-director-engine').options[1].disabled=!modelBridge;
+
+  function drawBoardDirector(){
+    const mode=$('board-director-mode').value,source=$('board-director-source');
+    source.options[2].disabled=mode!=='redirect';
+    if(mode!=='redirect'&&source.value==='board')source.value='input';
+    $('board-director-source-label').hidden=mode==='concept';
+    $('board-director-input-label').hidden=mode!=='concept'&&source.value!=='input';
+    $('board-director-input').placeholder=mode==='concept'?'Enter a scene premise':'Paste screenplay action and dialogue';
+    const draft=boardDirectorDraft?.project===project?boardDirectorDraft:null;
+    const available=draft?.revision===projectRevision&&!boardDirectorBusy;
+    boardDirector.querySelector('[data-board-action=director-generate]').disabled=boardDirectorBusy;
+    boardDirector.querySelector('[data-board-action=director-apply]').disabled=!available||
+      (!draft.current&&Boolean(project.storyboard?.blocks.length));
+    boardDirector.querySelector('[data-board-action=director-append]').disabled=!available||
+      (project.storyboard?.blocks.length??0)+draft.blocks.length>storyboardLimit;
+    $('board-director-status').textContent=boardDirectorBusy?'Generating shot list…':!draft?'':!available?
+      'Project changed. Generate a fresh shot list.':
+      draft.blocks.length+' beats · '+format(draft.blocks.reduce((sum,block)=>sum+block.frames,0)/fps)+
+        (draft.profile?' · '+activeBible(project).name:'');
+    const profile=activeBible(project);
+    $('board-director-preview').innerHTML=draft&&available?draft.blocks.map(block=>{
+      const direction=block.director,camera=boardCamera(block);
+      const cast=profile?taggedBibleEntries(profile,block).map(entry=>entry.identity.name).join(', '):'';
+      const subject=project.actors.find(actor=>actor.id===camera.target)?.name??'Whole set';
+      return '<li><strong>'+escapeHTML(camera.name+' · '+camera.focal+' mm · '+format(block.frames/fps))+'</strong>'+
+        (block.detached?'<p>Detached block kept as written.</p>':direction?
+          '<p>'+escapeHTML(directorMoves[direction.move]+' · '+subject+(cast?' · '+cast:''))+'</p>'+
+          '<p>'+escapeHTML(direction.mood+' '+direction.continuity)+'</p>':'')+
+        '<p>'+escapeHTML([block.text,block.action,direction?.cues].filter(Boolean).join(' '))+'</p></li>';
+    }).join(''):'';
+  }
+
+  async function boardDirectorAction(action){
+    if(boardDirectorBusy)return;
+    if(action!=='director-generate'){
+      const draft=boardDirectorDraft;
+      if(draft?.project!==project||draft.revision!==projectRevision)throw new Error('Generate a fresh shot list first.');
+      const next=applyDirectorDraft(project,draft,action==='director-append',displayFrame(),id);
+      readProject({...project,storyboard:next});
+      project.storyboard=next;
+      boardDirectorDraft=null;mark();drawStoryboard();drawPanel();
+      status('Director coverage saved to Storyboard');
+      return;
+    }
+    const mode=$('board-director-mode').value;
+    const options={mode,source:mode==='concept'?'input':$('board-director-source').value,
+      approach:$('board-director-approach').value,input:$('board-director-input').value,planScene:outlineIndex};
+    const source=project,revision=projectRevision,provider=$('board-director-engine').value;
+    boardDirectorDraft=null;boardDirectorBusy=true;drawBoardDirector();
+    const inputs=boardDirector.querySelectorAll('select,textarea');
+    for(const input of inputs)input.disabled=true;
+    let failure='';
+    try{
+      const local=draftDirectorBoard(source,options);
+      const plan=provider==='model'&&modelBridge?await boardModel(local.context):null;
+      if(project!==source||revision!==projectRevision){
+        throw new Error('Project changed. Generate a fresh shot list.');
+      }
+      boardDirectorDraft={...(plan?draftDirectorBoard(source,options,plan):local),project:source,revision};
+    }catch(error){
+      failure=error.message;
+      throw error;
+    }finally{
+      boardDirectorBusy=false;
+      for(const input of inputs)input.disabled=false;
+      drawBoardDirector();
+      if(failure)$('board-director-status').textContent=failure;
+    }
+  }
+
+  boardDirector.addEventListener('input',event=>{
+    if(!event.target.matches('select,textarea'))return;
+    boardDirectorDraft=null;
+    drawBoardDirector();
+  });
   let dialogueQueue=Promise.resolve();
 
   function boardStatus() {
@@ -738,8 +843,9 @@ async function startStudio() {
       const task=card.querySelector('[data-board-action=queue]');
       card.querySelector('.storyboard-time').textContent=format(from/fps)+' – '+format(to/fps);
       const take=line&&activeTake(line);
+      const actionShot=!readyBlock(block)&&block.director&&project.shots.some(shot=>shot.id===boardShotId(block.id)&&shot.start===from/fps);
       card.querySelector('.storyboard-state').textContent=job?.message??(
-        block.detached?'Detached from timeline':take?.alignment==='rhubarb'&&take.source==='storyboard'?'Pocket TTS and Rhubarb ready':line?'On timeline':'Draft');
+        block.detached?'Detached from timeline':take?.alignment==='rhubarb'&&take.source==='storyboard'?'Pocket TTS and Rhubarb ready':line||actionShot?'On timeline':'Draft');
       const actor=project.actors.find(actor=>actor.id===block.actor);
       const preset=card.querySelector('[data-board-field=voice-preset]');
       preset.value=actor?pocketPreset(actor):'warm';
@@ -760,6 +866,7 @@ async function startStudio() {
     document.querySelector('.workspace').classList.toggle('storyboard-mode',active);
     if(!active)return;
     metalPreview?.hide();
+    drawBoardDirector();
     const blocks=project.storyboard?.blocks??[],profile=activeBible(project);
     const rigs=[['','Select cast rig'],...project.actors.map(actor=>[actor.id,actor.name])];
     const presets=Object.entries(storyboardShots).map(([key,shot])=>[key,shot.name]);
@@ -772,6 +879,8 @@ async function startStudio() {
           ${picker('Character rig','actor',rigs,block.actor)}
           ${picker('Camera shot','shot',presets,block.shot)}
         </div>
+        ${block.director?`<details><summary>Director coverage · ${escapeHTML(directorMoves[block.director.move])} · ${block.director.focal} mm</summary>
+          <p>${escapeHTML([block.director.mood,block.director.continuity,block.director.cues].filter(Boolean).join(' '))}</p></details>`:''}
         <label><input type="checkbox" data-board-field="render-select" ${selectedBlocks.has(block.id)?'checked':''}> Select block for render</label>
         ${picker('Video backend','videoBackend',[['','Project / series default'],...videoBackends],block.videoBackend??'')}
         <label>Dialogue<textarea data-board-field="text" maxlength="450">${escapeHTML(block.text)}</textarea></label>
@@ -895,6 +1004,7 @@ async function startStudio() {
     if(exporting||sequenceLoading)return;
     const board=project.storyboard;
     const block=board?.blocks.find(block=>block.id===blockId);
+    if(key.startsWith('director-')){await boardDirectorAction(key);return;}
     if(key==='queue-video-all'||key==='queue-video-selected'){
       await queueStoryboardVideo(key==='queue-video-all'?null:selectedBlocks);return;
     }
@@ -908,7 +1018,7 @@ async function startStudio() {
     }else if(block){
       if(key==='queue'){queueBlock(block);return;}
       if(['copy-prompt','export-references','place-cast'].includes(key)){
-        const result=compileBibleScene(project,block,storyboardShots[block.shot],block.frames/fps);
+        const result=compileBibleScene(project,block,boardCamera(block),block.frames/fps);
         if(key==='place-cast'){await placeBibleCast(result.characters);return;}
         if(key==='export-references'){
           const assets={...project.seriesBibles.assets};
@@ -973,7 +1083,14 @@ async function startStudio() {
         const tags=new Set(taggedBibleEntries(profile,block).map(entry=>entry.id));
         if(input.checked)tags.add(input.dataset.character);else tags.delete(input.dataset.character);
         block.castTags={...block.castTags,[profile.id]:[...tags]};
-      }else block[key]=key==='frames'?input.valueAsNumber:input.value;
+      }else{
+        if(block.director&&key==='shot'){
+          block.director={...block.director,focal:storyboardShots[input.value].focal,
+            subject:['master','wide'].includes(input.value)?'both':block.actor||'both',frameX:0};
+          delete block.director.shoulder;
+        }
+        block[key]=key==='frames'?input.valueAsNumber:input.value;
+      }
     }else return;
     mark();boardStatus();
   }

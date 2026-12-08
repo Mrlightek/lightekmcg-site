@@ -219,11 +219,16 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         }
     }
 
+    private let storyboardModel = StoryboardModel(environment: ProcessInfo.processInfo.environment)
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         let configuration = WKWebViewConfiguration()
         configuration.userContentController.add(self, name: "saveFile")
         configuration.userContentController.add(self, name: "portraitFit")
         configuration.userContentController.add(self, name: "voiceRack")
+        if storyboardModel != nil {
+            configuration.userContentController.add(self, name: "storyboardModel")
+        }
         configuration.userContentController.addUserScript(WKUserScript(
             source: "window.lightekNativePortraitTrace = true",
             injectionTime: .atDocumentStart, forMainFrameOnly: true))
@@ -433,11 +438,23 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         }
     }
 
+    private func storyboardModelMessage(_ message: WKScriptMessage) {
+        guard message.frameInfo.isMainFrame, let source = message.frameInfo.request.url,
+              let origin = origin, source.scheme == origin.scheme, source.host == origin.host, source.port == origin.port,
+              let body = message.body as? [String: Any], let request = body["request"] as? String, request.count <= 60,
+              let context = body["context"] as? [String: Any], let webView = message.webView else { return }
+        storyboardModel?.direct(context: context) { [weak self, weak webView] result in
+            guard let script = self?.javaScriptJSON([request, result] as [Any]) else { return }
+            webView?.evaluateJavaScript("window.lightekStoryboardModelResult?.(...\(script))")
+        }
+    }
+
     func userContentController(_ userContentController: WKUserContentController,
                                didReceive message: WKScriptMessage) {
         if message.name == "metalStage" { metalMessage(message); return }
         if message.name == "portraitFit" { portraitMessage(message); return }
         if message.name == "voiceRack" { voiceRackMessage(message); return }
+        if message.name == "storyboardModel" { storyboardModelMessage(message); return }
         guard message.frameInfo.isMainFrame,
               let body = message.body as? [String: String],
               let file = body["file"], let source = body["data"],

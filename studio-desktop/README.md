@@ -96,6 +96,16 @@ In **Director & Plan → Storyboard**, add scene blocks and choose the cast rig,
 
 Enable Pocket TTS and Rhubarb in **Local Dependency Setup**. Pick a built-in voice or load an optional reference. **Queue dialogue** applies the binding, generates a local voice take, and attaches Rhubarb mouth cues to the dialogue clip. Each block reserves its own time. If a generated line exceeds it, extend the block and retry. **Go to dialogue** opens the linked clip in Voice. Project saves retain the storyboard and generated takes. The reference recordings are held for the session.
 
+### AI Director in Storyboard
+
+Open **Director & Plan → Storyboard → AI Director**. Use **Concept-to-Storyboard** for a premise, **Script-to-Storyboard** for a pasted screenplay or the selected scene in Plan, or **Re-Direct / Alternate Take** for a different treatment of existing storyboard blocks or script. Studio rules run locally and produce a shot list ordered by beat. Unmapped speakers in screenplay dialogue need a cast rig. The draft includes shot lengths, lens and movement, cast tags, lighting direction, and continuity notes. Existing storyboard dialogue and action carry through an alternate take as written. To change the story, edit the source text or the applied blocks.
+
+**Apply to Storyboard** saves a draft to an empty storyboard or updates the coverage of the current storyboard. **Append Beats** adds a separate version with new block IDs. Both actions leave the timeline alone. Use **Apply to timeline** to bind shots and dialogue after review. Standalone action and reaction blocks bind to Picture. An overlapping manual or detached Picture or Dialogue clip blocks the bind. Extend the scene or move the storyboard start if more room is needed.
+
+Local rules use 2–4 second beats for new coverage, honor explicit focal ranges and locked camera language in the active Series Bible, and plan coverage from the same side of the stage. Lighting and continuity directions are included in compiled prompts. Review generated cues before queuing video. A script can carry its own `[FX: ...]` and `[PHYS: ...]` tags.
+
+In the native Mac app, set `LIGHTEK_STORYBOARD_ENDPOINT` to a full OpenAI-compatible chat completions URL and `LIGHTEK_STORYBOARD_MODEL` to its model name in the app’s launch environment. HTTPS or loopback HTTP is supported. Set `LIGHTEK_STORYBOARD_TOKEN` in that environment if the endpoint uses bearer authentication. Restart Studio and select **Configured model** before generating. That selection sends the beat text, cast descriptions, and active show style to the endpoint. Model results are limited to coverage and concept actions. Script dialogue and existing storyboard text stay under local control.
+
 ### Render Storyboard video chunks
 
 In **Director & Plan → Storyboard**, mark the blocks you want, then choose **Queue Selected Blocks** or **Queue Entire Storyboard**. In **Editorial & Delivery → Chunks**, set the preferred chunk length (3 seconds initially, 1–6 seconds supported) and choose **Run Chunk Queue**. The worker runs one chunk at a time. You can also run, cancel, retry, or change the backend for individual jobs. A block or chunk can override the series and project backend defaults.

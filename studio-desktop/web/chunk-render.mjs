@@ -1,7 +1,8 @@
 import {clipOverlays,compileEffects,compileMotion,validChunkOverlays} from './chunk-fx.mjs';
+import {boardCamera,directorPrompt} from './storyboard-camera.mjs';
 import {compilePhysics} from './chunk-physics.mjs';
 import {activeBible,compileBibleScene} from './series-bible.mjs';
-import {boardShotId,boardSpans,boundBlock,storyboardShots} from './storyboard.mjs';
+import {boardShotId,boardSpans,boundBlock} from './storyboard.mjs';
 import {dialogueWindow,freezePicture,pictureAt,pictureTrack,timelineCapacity} from './timeline-edit.mjs';
 
 export const videoBackends=[
@@ -49,7 +50,7 @@ function sizeFor(aspect){
   return w>h?{width:max,height:even(max*h/w)}:{width:even(max*w/h),height:max};
 }
 
-const blockStamp=block=>JSON.stringify([block.id,block.frames,block.text,block.action??'',block.actor,block.shot,block.castTags??{}]);
+const blockStamp=block=>JSON.stringify([block.id,block.frames,block.text,block.action??'',block.actor,block.shot,block.castTags??{},...(block.director?[block.director]:[])]);
 
 export async function planChunks(project,blockIds,{id,makeAudio,toData}){
   const profile=activeBible(project),episode=project.videoRender;
@@ -72,11 +73,11 @@ export async function planChunks(project,blockIds,{id,makeAudio,toData}){
     const {block,from,to}=span;
     if(blockIds&&!blockIds.has(block.id))continue;
     if(to>timelineCapacity(project))throw new Error('Extend the scene to contain the storyboard block before rendering it.');
-    const shot=storyboardShots[block.shot];
+    const shot=boardCamera(block);
     const recorded=project.shots.find(shot=>shot.id===boardShotId(block.id));
     const stage=recorded??pictureAt(project,from/24)?.item;
     const compiled=profile?compileBibleScene(project,block,shot,(to-from)/24):{
-      prompt:[`SERIES: ${project.show}`,`Camera: ${shot.name} (${shot.focal} mm)`,block.action,block.text].filter(Boolean).join('\n'),
+      prompt:[`SERIES: ${project.show}`,`Camera: ${shot.name} (${shot.focal} mm)`,...directorPrompt(block),block.action,block.text].filter(Boolean).join('\n'),
       characters:[]
     };
     const referencePaths=new Set(),cast=[];
@@ -97,7 +98,8 @@ export async function planChunks(project,blockIds,{id,makeAudio,toData}){
         x:rig?.x??(index+1)/(compiled.characters.length+1),depth:rig?.depth??1,height:rig?.rig?.height,voicePreset:entry.voice.preset});
     }
     if(!cast.length){
-      const rigs=project.actors.filter(actor=>block.shot==='master'||actor.id===block.actor);
+      const rigs=project.actors.filter(actor=>shot.target==='both'||actor.id===shot.target||
+        actor.id===shot.directorShoulder||actor.id===block.actor);
       for(const [index,rig] of rigs.entries()){
         const image=await addReference('cast/'+block.id+'-'+index,rig.art);
         cast.push({actor:rig.id,name:rig.name,x:rig.x,depth:rig.depth,height:rig.rig?.height,image,views:{close:image}});
@@ -127,8 +129,10 @@ export async function planChunks(project,blockIds,{id,makeAudio,toData}){
         ...size,aspect,backend,prompt:compiled.prompt+'\nRender window: '+offset.toFixed(3)+'–'+(offset+duration).toFixed(3)+' s of the block. Deliver '+duration.toFixed(3)+' s.',style:profile?.style??{},stylePreset:profile?.preset??'custom',
         effects,motion,physics,overlays:clipOverlays(effects,first-from,last-from),
         referencePaths:[...referencePaths],cast,audio,voice:{actor:block.actor,takeId:take?.id??null,alignment:take?.alignment??null,cues},
-        camera:{name:recorded?.name??shot.name,focal:recorded?.focal??shot.focal,target:recorded?.target??(block.shot==='master'?'both':block.actor),
-          move:stage?.move??'locked',rig:stage?.camera3d??null},
+        camera:{name:recorded?.name??shot.name,focal:recorded?.focal??shot.focal,target:recorded?.target??shot.target,
+          move:recorded?.move??shot.move??stage?.move??'locked',rig:block.director?recorded?.camera3d??null:stage?.camera3d??null,
+          ...(block.director?{directed:true,frameX:recorded?.frameX??shot.frameX,moveAmount:recorded?.moveAmount??shot.moveAmount,
+            ...(shot.directorShoulder?{shoulder:shot.directorShoulder}:{})}:{})},
         lighting:stage?.lighting??null,stage:project.use3D!==false&&project.stage3d?{floor:project.stage3d.floor,
           sky:project.stage3d.sky,light:project.stage3d.light}:null});
     }

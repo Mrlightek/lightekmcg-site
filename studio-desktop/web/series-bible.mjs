@@ -1,3 +1,5 @@
+import {directorPrompt} from './storyboard-camera.mjs';
+
 export const identityFields=[
   ['name','Name'],['role','Role / archetype'],['age','Age'],['build','Build / proportions'],
   ['skin','Skin tone'],['face','Facial features'],['hair','Hair'],['wardrobe','Signature wardrobe']
@@ -130,6 +132,7 @@ export function compileBibleScene(project,block,shot,seconds){
     ...describe(styleFields.filter(([key])=>key!=='negative'),profile.style),
     ...(cast.length?['\nCHARACTERS',cast.join('\n\n')]:[]),
     '\nSCENE','Camera: '+shot.name+' ('+shot.focal+' mm)','Duration: '+Number(seconds.toFixed(3))+' s',
+    ...directorPrompt(block),
     ...(block.action?.trim()?['Action: '+block.action.trim()]:[]),
     ...(dialogue?['Dialogue'+(speaker?' — '+speaker:'')+': '+dialogue]:[]),
     ...describe(styleFields.filter(([key])=>key==='negative'),profile.style)

@@ -72,6 +72,31 @@
         <button type="button" data-board-action="bind">Apply to timeline</button>
       </div>
     </header>
+    <details id="storyboard-director" class="storyboard-block storyboard-director">
+      <summary>AI Director</summary>
+      <div class="storyboard-fields">
+        <label>Director mode<select id="board-director-mode">
+          <option value="concept">Concept-to-Storyboard</option><option value="script">Script-to-Storyboard</option>
+          <option value="redirect">Re-Direct / Alternate Take</option>
+        </select></label>
+        <label>Directing approach<select id="board-director-approach"></select></label>
+        <label id="board-director-source-label">Director source<select id="board-director-source">
+          <option value="input">Paste script</option><option value="plan">Selected scene in Plan</option>
+          <option value="board">Current storyboard</option>
+        </select></label>
+        <label>Director engine<select id="board-director-engine">
+          <option value="rules">Studio rules · local</option><option value="model" disabled>Configured model</option>
+        </select></label>
+      </div>
+      <label id="board-director-input-label">Director input
+        <textarea id="board-director-input" rows="5" maxlength="24000" placeholder="Enter a scene premise"></textarea>
+      </label>
+      <div class="actions"><button type="button" data-board-action="director-generate">Generate shot list</button>
+        <button type="button" data-board-action="director-apply" disabled>Apply to Storyboard</button>
+        <button type="button" data-board-action="director-append" disabled>Append Beats</button></div>
+      <p id="board-director-status" class="storyboard-state" role="status"></p>
+      <ol id="board-director-preview" aria-label="Draft shot list"></ol>
+    </details>
     <div id="storyboard-grid"></div>
   </section>
   <section id="series-bible-workspace" class="storyboard-workspace" aria-label="Series and Character Bible" hidden></section>

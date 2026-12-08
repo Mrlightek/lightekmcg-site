@@ -1,3 +1,4 @@
+import {cameraMoveProgress} from './storyboard-camera.mjs';
 import {pictureAt} from './timeline-edit.mjs';
 import {loadStageTextures} from './stage3d-assets.mjs';
 import {stormFlash} from './stage3d-motion.mjs';
@@ -328,12 +329,16 @@ export function cameraView(project,time) {
   const effectiveWidth=gate.width*(shot.squeeze ?? 1);
   let scale=shot.focal/35*cameraGates.full.width/effectiveWidth;
   let x=(target?actorPose(target,time).x*1280:640)+(shot.frameX ?? 0)*12.8;
-  const y=(target?470:360)+(shot.frameY ?? 0)*7.2;
+  let y=(target?470:360)+(shot.frameY ?? 0)*7.2;
+  const motion=cameraMoveProgress(shot.move,progress);
   switch(shot.move) {
     case 'push': scale*=1+amount*progress; break;
     case 'pull': scale*=1+amount*(1-progress); break;
-    case 'left': x-=1280*amount*progress/scale; break;
-    case 'right': x+=1280*amount*progress/scale; break;
+    case 'snapLeft':
+    case 'left': x-=1280*amount*motion/scale; break;
+    case 'snapRight':
+    case 'right': x+=1280*amount*motion/scale; break;
+    case 'tilt': y-=720*amount*progress; break;
   }
   return {shot,scale,x,y,progress,time,effectiveWidth,gap:project.timelineEdited&&!edit};
 }

@@ -183,15 +183,24 @@ def animate_camera(camera, meta, native, motion):
     initial_lens = camera.data.lens
     move = meta.get("move")
     travel = [native.get("travelX", 0), native.get("travelZ", 0), native.get("travelY", 0)]
+    amount = max(.01, min(.25, meta.get("moveAmount", 8)/100))
     if not native and move in ("push", "pull"):
-        travel[1] = base_location.y * (-.08 if move == "push" else .08)
+        travel[1] = base_location.y * (-amount if move == "push" else amount)
     if not native and move in ("left", "right"):
         travel[0] = -.24 if move == "left" else .24
+    quick = move in ("snapLeft", "snapRight")
+    directed_pan = quick or (meta.get("directed") and move in ("left", "right"))
+    if directed_pan:
+        travel[0] = 0
     timeline = {0: ({}, "BEZIER"), last: ({}, "BEZIER")}
+    snap_start, snap_end = round(last*.35), round(last*.59)
+    if quick:
+        timeline.setdefault(snap_start, ({}, "BEZIER"))
+        timeline.setdefault(snap_end, ({}, "BEZIER"))
     for beat in motion.get("camera", []):
         at = beat["frame"]
         timeline[at] = ({**timeline.get(at, ({}, None))[0], **beat["properties"]}, beat["interpolation"])
-    if not (any(travel) or native.get("zoomTo") or motion.get("camera")):
+    if not (any(travel) or native.get("zoomTo") or motion.get("camera") or directed_pan or move == "tilt"):
         return
     state = {"pan": 0, "lift": 0, "depth": 1, "rotate": 0, "tilt": 0, "zoom": 1}
     modes = {}
@@ -203,8 +212,12 @@ def animate_camera(camera, meta, native, motion):
         camera.location.y += (state["depth"]-1)*2
         camera.location.z += state["lift"]
         camera.rotation_euler = base_rotation
-        camera.rotation_euler.x += math.radians(state["tilt"])
-        camera.rotation_euler.z += math.radians(state["rotate"])
+        camera.rotation_euler.x += math.radians(state["tilt"] + (amount*90*phase if move == "tilt" else 0))
+        pan = 0
+        if directed_pan:
+            span = min(1, max(0, (tick-snap_start)/max(1, snap_end-snap_start))) if quick else phase
+            pan = (1 if move in ("left", "snapLeft") else -1)*amount*55*span
+        camera.rotation_euler.z += math.radians(state["rotate"] + pan)
         camera.data.lens = max(8, min(600, (initial_lens+(native.get("zoomTo", initial_lens)-initial_lens)*phase)*state["zoom"]))
         modes[tick+1] = interpolation
         camera.keyframe_insert("location", frame=tick+1)

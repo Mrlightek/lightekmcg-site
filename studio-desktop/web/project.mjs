@@ -33,7 +33,10 @@ export const cameraMoves = {
   push: 'Push in',
   pull: 'Pull back',
   left: 'Pan left',
-  right: 'Pan right'
+  right: 'Pan right',
+  tilt:'Tilt up',
+  snapLeft:'Snap left',
+  snapRight:'Snap right'
 };
 export const cameraGates = {
   full: {label:'Full frame · 36 × 24 mm', width:36},

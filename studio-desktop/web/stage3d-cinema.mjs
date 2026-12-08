@@ -1,3 +1,4 @@
+import {cameraMoveProgress} from './storyboard-camera.mjs';
 import {motionPosition} from './stage3d-motion.mjs';
 import {poseRig} from './stage3d-assets.mjs';
 
@@ -21,9 +22,11 @@ export const unit=a=>{const length=Math.hypot(...a)||1;return a.map(v=>v/length)
 
 export function cameraPose(camera,shot,progress,time) {
   const aim=[camera.targetX,camera.targetY,camera.targetZ];
+  if(shot.directorCoverage)aim[0]+=(shot.frameX??0)*.035;
   const grip=camera.grip??'orbit', amount=(shot.moveAmount??12)/100;
   const orbit=grip==='orbit';
-  const arc=(shot.move==='left'?-1:shot.move==='right'?1:0)*amount*200*progress;
+  const arc=(['left','snapLeft'].includes(shot.move)?-1:['right','snapRight'].includes(shot.move)?1:0)
+    *amount*(shot.directorCoverage?55:200)*cameraMoveProgress(shot.move,progress);
   const azimuth=radians(camera.azimuth+(orbit?arc:0));
   const elevation=radians(camera.elevation);
   const dolly=shot.move==='push'?progress:shot.move==='pull'?1-progress:0;
@@ -46,6 +49,7 @@ export function cameraPose(camera,shot,progress,time) {
     }
   }
   const origin=aim.map((v,i)=>v+seed[i]+(orbit?0:travel[i]));
+  if(shot.move==='tilt')aim[1]+=distance*Math.tan(radians(amount*90*progress));
   const forward=unit(subtract(aim,origin)),right=unit(cross(forward,[0,1,0]));
   const up=cross(right,forward),roll=radians(camera.roll??0),c=Math.cos(roll),s=Math.sin(roll);
   return {origin,forward,right:right.map((v,i)=>v*c+up[i]*s),up:up.map((v,i)=>v*c-right[i]*s),framing:1+amount*dolly};

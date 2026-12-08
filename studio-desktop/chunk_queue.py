@@ -14,8 +14,10 @@ import time
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
+from uuid import uuid4
 
 from chunk_physics import physics_in_chunk, valid_physics
+from chunk_quality import QUALITIES, output_size
 
 BACKENDS = ("headless_blender", "pluggable_ai_video")
 ID = re.compile(r"[a-zA-Z0-9-]{1,64}\Z")
@@ -49,6 +51,12 @@ class VideoRenderBackend:
 def check_id(value):
     if not isinstance(value, str) or not ID.fullmatch(value):
         raise ValueError("Invalid project or chunk identifier.")
+    return value
+
+
+def checked_quality(value):
+    if not isinstance(value, str) or value not in QUALITIES:
+        raise ValueError("Choose Draft Preview or Final Render.")
     return value
 
 
@@ -391,8 +399,12 @@ class ChunkQueue:
                 fields = ("id", "episodeId", "sceneTitle", "camera", "chunkIndex", "startFrame", "endFrame",
                           "blockId", "blockStamp", "profileId", "profileStamp", "startOffset", "backend", "status",
                           "progress", "archived", "errorLog", "outputClipPath", "generatedAudio", "renderer", "overlays",
-                          "physicsStatus", "physicsCacheKey", "physicsEnabled")
-                return {"jobs": [{name: job.get(name) for name in fields} for job in jobs]}
+                          "physicsStatus", "physicsCacheKey", "physicsEnabled", "promotionOf")
+                promoted = {job.get("promotionOf") for job in jobs}
+                return {"jobs": [{**{name: job.get(name) for name in fields},
+                                  "quality": job.get("quality", "final"), "resolution": output_size(job),
+                                  "scheduled": (episode, job["id"]) in self.active, "promoted": job["id"] in promoted}
+                                 for job in jobs]}
             if command == "clear-physics":
                 if any(project == episode for project, _ in self.active):
                     raise ValueError("Wait until this episode’s active renders have stopped.")
@@ -402,6 +414,15 @@ class ChunkQueue:
                 return {"ok": True}
             if command == "add":
                 return self.add(episode, data)
+            if command == "queued-quality":
+                quality = checked_quality(data.get("quality"))
+                changed = 0
+                for job in jobs:
+                    if job["status"] != "queued" or job.get("promotionOf") or (episode, job["id"]) in self.active:
+                        continue
+                    self.set_quality(job, quality)
+                    changed += 1
+                return {"changed": changed}
             if command in ("run", "clear"):
                 for job in jobs:
                     if command == "run" and job["status"] == "queued":
@@ -414,6 +435,8 @@ class ChunkQueue:
             if key not in self.jobs:
                 raise ValueError("The chunk job no longer exists.")
             job = self.jobs[key]
+            if command == "promote":
+                return self.promote(job, jobs)
             if command == "cancel":
                 if job["status"] in ("queued", "running"):
                     pending = self.active.get(key)
@@ -430,6 +453,10 @@ class ChunkQueue:
                     raise ValueError("Unknown video backend.")
                 job["backend"] = data["backend"]
                 self.save(job)
+            elif command == "quality":
+                if key in self.active or job["status"] not in ("queued", "failed", "cancelled") or job.get("promotionOf"):
+                    raise ValueError("Choose render quality before starting the chunk.")
+                self.set_quality(job, checked_quality(data.get("quality")))
             elif command == "start":
                 if job["status"] != "queued":
                     raise ValueError("Only queued chunks can be started.")
@@ -445,6 +472,36 @@ class ChunkQueue:
             else:
                 raise ValueError("Unknown chunk queue action.")
             return {"ok": True}
+
+    def set_quality(self, job, quality):
+        if job.get("quality", "final") == quality:
+            return
+        updated = {**job, "quality": quality, "physicsStatus": None, "physicsCacheKey": None}
+        self.save(updated)
+        job.update(updated)
+
+    def promote(self, draft, jobs):
+        if draft["status"] != "completed" or draft.get("quality", "final") != "draft":
+            raise ValueError("Finish the Draft Preview before promoting it.")
+        existing = next((job for job in jobs if job.get("promotionOf") == draft["id"]), None)
+        if existing:
+            return {"id": existing["id"]}
+        if sum(not job.get("archived") for job in jobs) >= 240:
+            raise ValueError("Archive completed render jobs to make room for a Final Render.")
+        episode, identifier = draft["episodeId"], uuid4().hex
+        job = {**draft, "id": identifier, "promotionOf": draft["id"], "quality": "final",
+               "status": "queued", "progress": 0, "errorLog": "", "archived": False, "renderer": None,
+               "outputClipPath": None, "generatedAudio": False, "physicsStatus": None, "physicsCacheKey": None}
+        folder = self.folder(episode, identifier)
+        folder.mkdir(mode=0o700)
+        try:
+            self.save(job)
+        except OSError:
+            shutil.rmtree(folder, ignore_errors=True)
+            raise
+        self.jobs[(episode, identifier)] = job
+        self.schedule(job)
+        return {"id": identifier}
 
     def add(self, episode, data):
         specs, assets = data["jobs"], data["assets"]
@@ -487,8 +544,9 @@ class ChunkQueue:
                 raise ValueError("A storyboard chunk has an invalid range, resolution, prompt, or references.")
             if not valid_physics(job):
                 raise ValueError("A storyboard chunk has invalid physics cues.")
+            quality = checked_quality(job.get("quality", "final"))
             ids.add(job_id)
-            prepared.append({**job, "id": job_id, "episodeId": episode, "batchId": batch,
+            prepared.append({**job, "id": job_id, "quality": quality, "promotionOf": None, "episodeId": episode, "batchId": batch,
                              "duration": (end - start) / 24, "status": "queued", "progress": 0,
                              "outputClipPath": None, "errorLog": "", "archived": False, "generatedAudio": False,
                              "physicsStatus": None, "physicsCacheKey": None,
@@ -579,10 +637,13 @@ class ChunkQueue:
             shutil.rmtree(workspace, ignore_errors=True)
             workspace.mkdir(mode=0o700)
             raw = workspace / "source.mp4"
-            renderer = backend.render_chunk({k: v for k, v in job.items() if k not in
-                                  ("status", "progress", "outputClipPath", "errorLog", "archived",
-                                   "physicsStatus", "physicsCacheKey", "physicsEnabled")},
-                                 inputs, raw, progress, cancelled)
+            spec = {k: v for k, v in job.items() if k not in
+                    ("status", "progress", "outputClipPath", "errorLog", "archived", "promotionOf",
+                     "physicsStatus", "physicsCacheKey", "physicsEnabled")}
+            spec["quality"] = job.get("quality", "final")
+            if job["backend"] == BACKENDS[1]:
+                spec["width"], spec["height"] = output_size(job)
+            renderer = backend.render_chunk(spec, inputs, raw, progress, cancelled)
             if cancelled.is_set():
                 raise Cancelled()
             if not raw.is_file() or not 0 < raw.stat().st_size <= MAX_VIDEO:
@@ -637,7 +698,7 @@ class ChunkQueue:
             base += ["-i", str(inputs / audio if audio else folder / "clip.wav")]
         else:
             base += ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=mono"]
-        w, h = job["width"], job["height"]
+        w, h = output_size(job)
         filters = (f"fps=24,scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,"
                    "setsar=1,tpad=stop_mode=clone:stop_duration=" + seconds)
         run_process(base + ["-map", "0:v:0", "-map", "1:a:0", "-vf", filters, "-af", "apad", "-t", seconds,

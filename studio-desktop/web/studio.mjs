@@ -1,6 +1,7 @@
 import {applyDirectorDraft,directorApproaches,directorDraft as draftDirectorBoard} from './storyboard-director.mjs';
 import {boardCamera,directorMoves} from './storyboard-camera.mjs';
-import {effectiveVideoBackend,placementProblem,placeRenderedClip,planChunks,VideoRenderBackend,videoBackends} from './chunk-render.mjs';
+import {chunkQualities} from './chunk-quality.mjs';
+import {effectiveVideoBackend,effectiveVideoQuality,placementProblem,placeRenderedClip,planChunks,VideoRenderBackend,videoBackends} from './chunk-render.mjs';
 import {applyRenderedOverlays,attachChunkPreview,chunkExportPainter,connectChunkMedia,renderMediaAt} from './chunk-media.mjs';
 import {activeBible,actingFields,assetPath,aspects as bibleAspects,bibleForActor,bibleLimit,characterLimit,compileBibleScene,
   identityFields,newBible,newBibleCharacter,portableBible,presets as biblePresets,styleFields,taggedBibleEntries,
@@ -580,11 +581,12 @@ async function startStudio() {
   const chunkWorkspace=$('chunk-workspace'),selectedBlocks=new Set();
   let chunkJobs=[],chunkSettings=null,chunkBusy=false,chunkEpisode=null,chunkSignature='',chunkTimer;
   let chunkSeconds=3,chunkBackend=videoBackends[0][0];
+  const batchQualities=new WeakMap();
   const chunkRequest=(command,data)=>api('chunks/'+command,JSON.stringify(data)).then(response=>response.json());
   const backendFor=key=>new VideoRenderBackend(key,chunkRequest);
 
   function chunkConfig(){
-    return project.videoRender??={episodeId:id(),backend:chunkBackend,chunkSeconds,placed:[]};
+    return project.videoRender??={episodeId:id(),backend:chunkBackend,chunkSeconds,quality:'final',placed:[]};
   }
 
   async function pollChunks(){
@@ -599,22 +601,26 @@ async function startStudio() {
       if(project!==source)return;
       chunkEpisode=key;
       chunkJobs=response.jobs;
-      let changed=false;
+      let changed=false,replacedDraft=false;
       if(!exporting&&!sequenceLoading){
         for(const job of chunkJobs){
           if(job.status!=='completed'||source.videoRender.placed.includes(job.id))continue;
           if(placementProblem(source,job))continue;
+          if(job.promotionOf&&source.shots.some(shot=>shot.id==='render-'+job.promotionOf&&shot.media?.id===job.promotionOf)){
+            replacedDraft=true;
+          }
           const next=placeRenderedClip(source,job);
           readProject(next);Object.assign(source,next);
           changed=true;
         }
       }
       const signature=JSON.stringify(chunkJobs.map(job=>[
-        job.id,job.status,job.progress,job.backend,job.archived,job.errorLog,job.physicsStatus,source.videoRender.placed.includes(job.id)
+        job.id,job.status,job.progress,job.backend,job.quality,job.archived,job.errorLog,job.physicsStatus,
+        job.scheduled,job.promoted,source.videoRender.placed.includes(job.id)
       ]));
       if(changed){
         mark();timeline();seek(displayFrame());drawChunks();
-        status('Rendered chunk added to Picture');
+        status(replacedDraft?'Final Render replaced its draft on Picture':'Rendered chunk added to Picture');
       }
       else if(signature!==chunkSignature)drawChunks();
       chunkSignature=signature;
@@ -634,34 +640,49 @@ async function startStudio() {
     metalPreview?.hide();
     chunkPreview.hide();
     const jobs=chunkEpisode===project.videoRender?.episodeId?chunkJobs.filter(job=>!job.archived):[];
+    const mediaOnPicture=new Set(project.shots.map(shot=>shot.media?.id).filter(Boolean));
+    const replacedDrafts=new Set(chunkJobs.filter(job=>job.promotionOf&&mediaOnPicture.has(job.id)).map(job=>job.promotionOf));
     const physicsStates={preparing:'Preparing physics proxies',baking:'Baking physics',baked:'Physics baked',reused:'Physics cache reused',failed:'Physics bake failed'};
     chunkWorkspace.innerHTML=`<header class="plan-toolbar"><h2>Chunked Render Queue</h2><div class="actions">
+      <label>Queued quality<select data-queued-quality ${jobs.some(job=>job.status==='queued'&&!job.scheduled&&!job.promotionOf)?'':'disabled'}>
+        <option value="" selected disabled>Set queued jobs…</option>
+        ${chunkQualities.map(([key,label])=>option(key,label,'')).join('')}
+      </select></label>
       ${button('Run Chunk Queue','data-action="chunks-run" '+(!jobs.some(job=>job.status==='queued')?'disabled':''))}
       ${button('Clear Completed','data-action="chunks-clear" '+(!jobs.some(job=>job.status==='completed')?'disabled':''))}
       ${button('Clear Physics Cache','data-action="chunks-clear-physics" '+(jobs.some(job=>job.status==='running')?'disabled':''))}
       ${button('Open Storyboard','data-tab="Storyboard"')}
     </div></header><div class="chunk-jobs">${jobs.length?jobs.map(job=>{
       const completed=job.status==='completed',placed=project.videoRender?.placed.includes(job.id);
-      const mutable=['queued','failed','cancelled'].includes(job.status);
+      const placement=!completed?'':mediaOnPicture.has(job.id)?'Picture placed':replacedDrafts.has(job.id)?
+        'Final Render on Picture':placed?'Picture clip removed':placementProblem(project,job)??'Ready for placement';
+      const mutable=!job.scheduled&&['queued','failed','cancelled'].includes(job.status);
+      const quality=job.quality??'final';
       const details=job.archived?'':job.errorLog;
       const physicsState=physicsStates[job.physicsStatus]||
         (job.physicsEnabled&&job.backend==='headless_blender'&&job.status==='queued'?'Physics queued':'');
       return `<article class="storyboard-block chunk-job" data-chunk-id="${escapeHTML(job.id)}">
         <header><h3>${escapeHTML(job.camera.name)} · Chunk ${job.chunkIndex+1}</h3>
-          <span>${format(job.startFrame/fps)} – ${format(job.endFrame/fps)}</span></header>
+          <span><strong class="chunk-quality-badge ${quality}">${quality==='draft'?'DRAFT':'FINAL'}</strong>
+            ${format(job.startFrame/fps)} – ${format(job.endFrame/fps)}</span></header>
+        <label>Chunk quality<select aria-label="Chunk quality" data-chunk-quality ${mutable&&!job.promotionOf?'':'disabled'}>
+          ${chunkQualities.map(([key,label])=>option(key,label,quality)).join('')}
+        </select></label>
         <label>Chunk backend<select aria-label="Chunk backend" data-chunk-backend ${mutable?'':'disabled'}>
           ${videoBackends.map(([key,label])=>option(key,label,job.backend)).join('')}
         </select></label>
         <progress value="${job.progress}" max="1" aria-label="Render progress"></progress>
         <p class="storyboard-state">${escapeHTML(job.status)} · ${Math.floor(job.progress*100)}%
+          ${job.resolution?' · '+job.resolution.join(' × '):''}
           ${job.renderer?' · '+(job.renderer==='eevee'?'EEVEE':'Cycles CPU'):''}
           ${physicsState?' · '+physicsState:''}
-          ${completed?' · '+escapeHTML(placed?'Picture placed':placementProblem(project,job)??'Ready for placement'):''}</p>
+          ${completed?' · '+escapeHTML(placement):''}</p>
         ${details?`<pre>${escapeHTML(details)}</pre>`:''}
         <div class="actions">
         ${job.status==='queued'?button('Run Chunk','data-action="chunks-start"'):''}
         ${['queued','running'].includes(job.status)?button('Cancel Chunk','data-action="chunks-cancel"'):''}
         ${['failed','cancelled'].includes(job.status)?button('Retry Chunk','data-action="chunks-retry"'):''}
+        ${completed&&quality==='draft'&&!job.promoted?button('Promote to Final','data-action="chunks-promote"'):''}
         ${completed?button('Save Chunk MP4','data-action="chunks-download"'):''}
         </div></article>`;
     }).join(''):'<p>Choose blocks in Storyboard to queue their video chunks.</p>'}</div>`;
@@ -672,6 +693,7 @@ async function startStudio() {
     const info=chunkSettings;
     return heading('Chunk render settings',
       select('Project video backend','chunks-projectBackend',videoBackends,config.backend)+
+      select('Project render quality','chunks-projectQuality',chunkQualities,config.quality??'final')+
       field('Seconds per chunk','chunks-seconds',config.chunkSeconds,1,6,1)+
       '<label>Blender executable<input id="chunk-blender-path" value="'+escapeHTML(info?.blender??'')+
       '" placeholder="Auto-discover Blender"></label>'+
@@ -697,11 +719,15 @@ async function startStudio() {
       await chunkRequest(key,{episodeId});
       status('Physics cache cleared');
     }else if(key==='run'||key==='clear')await chunkRequest(key,{episodeId});
-    else if(job&&key==='cancel')await backendFor(job.backend).cancelChunk(job.id,episodeId);
+    else if(job&&key==='promote'){
+      await chunkRequest('promote',{episodeId,id:job.id});
+      status('Final Render queued');
+    }else if(job&&key==='cancel')await backendFor(job.backend).cancelChunk(job.id,episodeId);
     else if(job&&(key==='retry'||key==='start'))await backendFor(job.backend).renderChunk(job);
     else if(job&&key==='download'){
       const response=await authenticatedChunkMedia('/api/chunk-media/'+episodeId+'/'+job.id+'/clip.mp4');
-      await download(await response.blob(),cleanName(job.sceneTitle)+'-Chunk-'+job.id.slice(0,8)+'.mp4');
+      await download(await response.blob(),cleanName(job.sceneTitle)+'-'+(job.quality==='draft'?'Draft':'Final')+
+        '-Chunk-'+job.id.slice(0,8)+'.mp4');
     }
     await pollChunks();
   }
@@ -714,7 +740,7 @@ async function startStudio() {
     chunkBusy=true;
     status('Preparing storyboard render inputs…');
     try{
-      const batch=await planChunks(snapshot,selection?new Set(selection):null,{id,makeAudio:makeMix,toData});
+      const batch=await planChunks(snapshot,selection?new Set(selection):null,{id,makeAudio:makeMix,toData,quality:batchQualities.get(source)});
       if(source!==project)return;
       await chunkRequest('add',batch);
       switchTab('Chunks');await refreshChunkSettings();await pollChunks();
@@ -920,6 +946,9 @@ async function startStudio() {
         '" value="'+(board?.start??0)+'" data-board-field="start"></label>'+
       '<p>Blocks follow in order. Duration sets the time reserved for each shot and line.</p>')+
       heading('Storyboard video',
+        '<label>Batch render quality<select data-board-field="render-quality">'+
+        [['','Use series / project default ('+chunkQualities.find(([key])=>key===effectiveVideoQuality(project))[1]+')'],...chunkQualities]
+          .map(([key,label])=>option(key,label,batchQualities.get(project)??'')).join('')+'</select></label>'+
         button('Queue Entire Storyboard','data-board-action="queue-video-all"')+
         button('Queue Selected Blocks','data-board-action="queue-video-selected"')+
         button('Open Chunk Queue','data-tab="Chunks"'))+
@@ -1059,6 +1088,10 @@ async function startStudio() {
     if(!key||key==='reference'||exporting||sequenceLoading)return;
     const id=input.closest('[data-board-block]')?.dataset.boardBlock;
     const block=project.storyboard?.blocks.find(block=>block.id===id);
+    if(key==='render-quality'){
+      batchQualities.set(project,input.value);
+      return;
+    }
     if(key==='start'){
       const start=input.valueAsNumber;
       if(!Number.isInteger(start)||!input.validity.valid)return;
@@ -1141,7 +1174,8 @@ async function startStudio() {
         ${profile?`<div class="bible-fields">${input('Show name','profile-name',profile.name,100,locked)}
           ${picker('Style preset','style-preset',choices,profile.preset,locked)}
           ${picker('Aspect ratio','style-aspect',bibleAspects.map(value=>[value,value]),profile.style.aspect,locked)}
-          ${picker('Series video backend','video-backend',[['','Project default'],...videoBackends],profile.videoBackend??'')}</div>
+          ${picker('Series video backend','video-backend',[['','Project default'],...videoBackends],profile.videoBackend??'')}
+          ${picker('Series render quality','video-quality',[['','Project default'],...chunkQualities],profile.videoQuality??'')}</div>
           ${styleFields.map(([key,label])=>words(label,'style-'+key,profile.style[key],900,locked)).join('')}
           <div class="actions">${task(locked?'Unlock Series Style':'Lock Series Style','lock-style')}</div>`:''}
       </section>
@@ -1199,6 +1233,8 @@ async function startStudio() {
     if(!profile)return;
     if(key==='video-backend'){
       if(value)profile.videoBackend=value;else delete profile.videoBackend;
+    }else if(key==='video-quality'){
+      if(value)profile.videoQuality=value;else delete profile.videoQuality;
     }else if(key==='link-actor'&&entry){
       if(profile.characters.some(other=>other!==entry&&value&&other.actor===value))return;
       entry.actor=value;
@@ -3075,8 +3111,9 @@ async function startStudio() {
     if(numeric&&!Number.isFinite(parsed)){drawPanel();throw new Error('Enter a valid number.');}
     const n=numeric?clamp(parsed,Number(input.dataset.min),Number(input.dataset.max)):Number(v);
     if(/^(set|prop|door|wall|divider)-/.test(key)){changeMeasuredSet(key,input);return;}
-    if(key==='chunks-projectBackend'||key==='chunks-seconds'){
+    if(['chunks-projectBackend','chunks-projectQuality','chunks-seconds'].includes(key)){
       if(key==='chunks-projectBackend')chunkConfig().backend=v;
+      else if(key==='chunks-projectQuality')chunkConfig().quality=v;
       else if(Number.isFinite(n))chunkConfig().chunkSeconds=Math.round(n);
       mark();return;
     }
@@ -3817,8 +3854,16 @@ async function startStudio() {
   });
   chunkWorkspace.addEventListener('change',event=>{
     const input=event.target,id=input.closest('[data-chunk-id]')?.dataset.chunkId;
-    if(input.hasAttribute('data-chunk-backend')&&id&&project.videoRender){
-      chunkRequest('backend',{episodeId:project.videoRender.episodeId,id,backend:input.value}).then(pollChunks).catch(report);
+    const episodeId=project.videoRender?.episodeId;
+    if(!episodeId)return;
+    if(input.hasAttribute('data-chunk-backend')&&id){
+      chunkRequest('backend',{episodeId,id,backend:input.value}).then(pollChunks).catch(report);
+    }else if(input.hasAttribute('data-chunk-quality')&&id){
+      chunkRequest('quality',{episodeId,id,quality:input.value}).then(pollChunks).catch(report);
+    }else if(input.hasAttribute('data-queued-quality')&&input.value){
+      const quality=input.value;
+      input.value='';
+      chunkRequest('queued-quality',{episodeId,quality}).then(pollChunks).catch(report);
     }
   });
   document.addEventListener('input',event=>storyboardInput(event.target));

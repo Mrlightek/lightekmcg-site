@@ -237,6 +237,10 @@ footer {min-height:var(--status-height);padding:3px 12px;background:var(--panel)
 #chunk-preview {position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;z-index:1;pointer-events:none}
 .chunk-jobs {display:grid;gap:10px;padding:14px}
 .chunk-job progress {width:100%;accent-color:#73aef5}
+.chunk-quality-badge {display:inline-block;border:1px solid var(--border);border-radius:4px;padding:1px 5px;
+  margin-right:4px;font-size:.75em}
+.chunk-quality-badge.draft {color:#f4c279}
+.chunk-quality-badge.final {color:#94d0b5}
 .chunk-job pre {white-space:pre-wrap;overflow-wrap:anywhere;font-size:.82em;color:var(--muted)}
 .clip.media {box-shadow:inset 0 2px #79dacc}
 .clip.reference-underlay {opacity:.45}

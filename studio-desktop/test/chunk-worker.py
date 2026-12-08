@@ -49,6 +49,12 @@ with TemporaryDirectory() as root:
         assert codecs.split() == ["h264", "aac"], codecs
         return output
 
+    def video_shape(file):
+        data = subprocess.check_output(["ffprobe", "-v", "error", "-select_streams", "v:0",
+                                        "-show_entries", "stream=width,height,nb_frames", "-of", "json", str(file)])
+        stream = json.loads(data)["streams"][0]
+        return stream["width"], stream["height"], int(stream["nb_frames"])
+
     blender, ai = "headless_blender", "pluggable_ai_video"
     def physics(name, actor=0, partner=-1, at=0, **overrides):
         return {**dict(name=name, at=at, actor=actor, partner=partner, mass=1, restitution=.75,
@@ -84,6 +90,12 @@ with TemporaryDirectory() as root:
                               ("shake_light", "bloom_dramatic", "particles_dust", "dof_focus")],
                      overlays=[dict(name="flash_hit", at=1, frames=3)])
         jobs.insert(0, local)
+    try:
+        call("add", batchId="invalid-quality", jobs=[spec("invalid", ai, quality="ultra")], assets={})
+    except ValueError as error:
+        assert "Draft Preview or Final Render" in str(error)
+    else:
+        raise AssertionError("Invalid quality accepted")
     call("add", batchId="local", jobs=jobs, assets=assets)
     call("run")
     if worker.blender():
@@ -105,7 +117,7 @@ with TemporaryDirectory() as root:
 
     if worker.blender():
         baked = [{**local, "id": f"physics-{index}", "startFrame": start, "endFrame": start+6,
-                  "startOffset": start/24, "chunkIndex": index, "physics": [physics("bounce")]}
+                  "startOffset": start/24, "chunkIndex": index, "quality": "draft", "physics": [physics("bounce")]}
                  for index, start in enumerate((6, 12))]
         try:
             call("add", batchId="bad-physics", jobs=[{**baked[0], "physics": [physics("bounce", mass=0)]}], assets=assets)
@@ -115,7 +127,8 @@ with TemporaryDirectory() as root:
             raise AssertionError("Invalid simulation mass accepted")
         call("add", batchId="physics", jobs=baked, assets=assets)
         call("start", id="physics-0", backend=blender)
-        assert_clip("physics-0")
+        draft_clip = assert_clip("physics-0")
+        assert video_shape(draft_clip) == (48, 48, 6)
         finished = wait("physics-0", {"completed"})
         assert finished["physicsStatus"] == "baked", finished
         worker.shutdown()
@@ -125,6 +138,15 @@ with TemporaryDirectory() as root:
         adjacent = wait("physics-1", {"completed"})
         assert adjacent["physicsStatus"] == "reused" and adjacent["physicsCacheKey"] == finished["physicsCacheKey"]
         assert (cache / (finished["physicsCacheKey"] + ".json")).is_file()
+        original = draft_clip.read_bytes()
+        promotion = call("promote", id="physics-0")["id"]
+        assert call("promote", id="physics-0")["id"] == promotion
+        final_clip = assert_clip(promotion)
+        final_job = wait(promotion, {"completed"})
+        assert final_clip != draft_clip and draft_clip.read_bytes() == original
+        assert video_shape(final_clip) == (96, 96, 6)
+        assert final_job["physicsStatus"] == "baked" and final_job["physicsCacheKey"] != finished["physicsCacheKey"]
+        assert final_job["quality"] == "final" and final_job["promotionOf"] == "physics-0"
         deadline = time.monotonic() + 5
         while any(key[1] == "physics-1" for key in worker.active) and time.monotonic() < deadline:
             time.sleep(.1)
@@ -174,4 +196,17 @@ with TemporaryDirectory() as root:
     assert interrupted["status"] == "queued" and interrupted["progress"] == 0
     assert all("fake-test-credential" not in file.read_text() for file in Path(root).rglob("job.json"))
     reopened.shutdown()
-    print("Verified physics presets, Blender MP4 and cache reuse across restart, cache clearing, and queue recovery.")
+    os.environ.pop("LIGHTEK_BLENDER", None)
+    missing = ChunkQueue(Path(root) / "missing", atomic_bytes, executable, lambda: None)
+    missing.dispatch("add", {"episodeId": "missing", "batchId": "draft", "jobs": [spec("no-blender", blender, quality="draft")], "assets": {}})
+    missing.dispatch("start", {"episodeId": "missing", "id": "no-blender"})
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline:
+        failure = missing.dispatch("list", {"episodeId": "missing"})["jobs"][0]
+        if failure["status"] == "failed":
+            break
+        time.sleep(.05)
+    assert failure["status"] == "failed" and "Set the Blender executable" in failure["errorLog"]
+    assert failure["quality"] == "draft"
+    missing.shutdown()
+    print("Verified physics cache reuse, Draft/Final MP4 promotion, missing Blender errors, and queue recovery.")

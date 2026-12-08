@@ -51,7 +51,7 @@ def bloom(scene, events):
     original = tree.nodes.new("CompositorNodeRLayers")
     glare = tree.nodes.new("CompositorNodeGlare")
     glare.glare_type = "FOG_GLOW"
-    glare.quality = "LOW"
+    glare.quality = "MEDIUM"
     if hasattr(glare, "threshold"):
         glare.threshold = .65
     if hasattr(glare, "size"):
@@ -106,7 +106,7 @@ def particle_mesh(sparks):
     return mesh
 
 
-def particles(events, seed, scene):
+def particles(events, seed, scene, divisor):
     for fx in events[:12]:
         sparks = fx["name"] == "particles_sparks"
         first, last = range_of(fx)
@@ -114,7 +114,7 @@ def particles(events, seed, scene):
             continue
         rng = random.Random(seed + first*61 + sparks)
         mesh = particle_mesh(sparks)
-        for index in range(12 if sparks else 8):
+        for index in range((12 if sparks else 8) // divisor):
             obj = bpy.data.objects.new(mesh.name+" "+str(index+1), mesh)
             bpy.context.collection.objects.link(obj)
             origin = Vector((rng.uniform(-1.6, 1.6), rng.uniform(-.5, .4), rng.uniform(.45, 1.5)))
@@ -127,12 +127,13 @@ def particles(events, seed, scene):
             set_interpolation(obj, default="LINEAR")
 
 
-def apply_effects(scene, camera, job, distance):
+def apply_effects(scene, camera, job, distance, quality):
     # Use the same seed for every chunk of a storyboard block.
     seed = zlib.crc32(job["blockId"].encode())
     events = [fx for fx in job.get("effects", []) if fx.get("layer") == "blender"]
     active = [fx for fx in events if range_of(fx)[0]<=scene.frame_end and range_of(fx)[1]>=scene.frame_start]
     shake(camera, [fx for fx in active if fx["name"].startswith("shake_")], seed)
-    bloom(scene, [fx for fx in active if fx["name"] == "bloom_dramatic"])
-    focus(camera, [fx for fx in active if fx["name"] == "dof_focus"], distance)
-    particles([fx for fx in events if fx["name"].startswith("particles_")], seed, scene)
+    if quality.full_effects:
+        bloom(scene, [fx for fx in active if fx["name"] == "bloom_dramatic"])
+        focus(camera, [fx for fx in active if fx["name"] == "dof_focus"], distance)
+    particles([fx for fx in events if fx["name"].startswith("particles_")], seed, scene, quality.particle_divisor)

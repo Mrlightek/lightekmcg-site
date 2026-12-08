@@ -10,6 +10,7 @@ from mathutils import Vector
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from chunk_blender_fx import apply_effects
 from chunk_physics import bake_physics, physics_in_chunk
+from chunk_quality import output_size, quality_for
 from chunk_proxy import animate_camera, animate_proxy, animate_visemes, build_proxy
 
 
@@ -41,10 +42,12 @@ def main():
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.object.delete(use_global=False)
     scene = bpy.context.scene
+    quality = quality_for(job)
     if job.get("engine") == "cycles":
         scene.render.engine = "CYCLES"
         scene.cycles.device = "CPU"
-        scene.cycles.samples = 1
+        scene.cycles.samples = quality.cycles_samples
+        # An available Cycles CPU engine does not guarantee an available denoiser.
         scene.cycles.use_denoising = False
     else:
         try:
@@ -53,11 +56,14 @@ def main():
             scene.render.engine = "BLENDER_EEVEE"
         settings = getattr(scene, "eevee", None)
         if settings:
-            for key, value in (("taa_render_samples", 8), ("use_volumetric_shadows", False),
-                               ("use_gtao", False), ("use_ssr", False)):
+            for key, value in (("taa_render_samples", quality.eevee_samples),
+                               ("use_volumetric_shadows", quality.full_effects),
+                               ("use_gtao", quality.full_effects), ("use_ssr", quality.full_effects),
+                               ("shadow_ray_count", 2 if quality.full_effects else 1),
+                               ("shadow_step_count", 6 if quality.full_effects else 2)):
                 if hasattr(settings, key):
                     setattr(settings, key, value)
-    scene.render.resolution_x, scene.render.resolution_y = job["width"], job["height"]
+    scene.render.resolution_x, scene.render.resolution_y = output_size(job)
     scene.render.resolution_percentage = 100
     scene.render.threads_mode, scene.render.threads = "FIXED", 2
     scene.render.fps = 24
@@ -128,12 +134,13 @@ def main():
         camera.location = target + Vector((math.sin(az)*math.cos(elevation), -math.cos(az)*math.cos(elevation),
                                           math.sin(elevation))) * distance
         look_at(camera, target)
-    if native.get("aperture"):
+    if native.get("aperture") and quality.full_effects:
         camera.data.dof.use_dof = True
         camera.data.dof.focus_distance = native.get("focusNear", distance)
         camera.data.dof.aperture_fstop = max(.7, min(32, native["aperture"]))
     animate_camera(camera, meta, native, motion)
-    apply_effects(scene, camera, job, distance)
+    apply_effects(scene, camera, job, distance, quality)
+    scene["Lightek render quality"] = job.get("quality", "final")
     scene["Lightek chunk engine"] = scene.render.engine
     if len(args) == 3 and args[1] == "--inspect":
         bpy.ops.wm.save_as_mainfile(filepath=args[2])

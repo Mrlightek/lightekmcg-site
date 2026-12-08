@@ -5,10 +5,10 @@ import math
 from pathlib import Path
 import random
 
+from chunk_quality import QUALITIES, quality_for
+
 PRESETS = {"none", "rigid_drop", "bounce", "collide", "cloth_sway", "pendulum_swing"}
-SUBSTEPS = 4
-DT = 1 / (24 * SUBSTEPS)
-CACHE_VERSION = 1
+CACHE_VERSION = 2
 REST = (0, 0, 0, 0, ())
 
 
@@ -71,7 +71,7 @@ def physics_in_chunk(job):
     return bool(active)
 
 
-def rigid(event, poses):
+def rigid(event, poses, dt):
     """Advance box proxies against the ground and an optional lateral contact."""
     pose = poses[event["actor"]]
     partner = event["partner"]
@@ -99,21 +99,21 @@ def rigid(event, poses):
     def step():
         nonlocal peer_x, peer_velocity, hit
         for axis in range(3):
-            velocity[axis] += acceleration[axis]*DT
-            position[axis] += velocity[axis]*DT
+            velocity[axis] += acceleration[axis]*dt
+            position[axis] += velocity[axis]*dt
         if position[2] <= 0:
             position[2] = 0
             if velocity[2] < -.35:
                 velocity[2] *= -event["restitution"]
             else:
                 velocity[2] = max(0, velocity[2])
-            drag = .985 if not collide or hit else .999
+            drag = (.985 if not collide or hit else .999) ** (dt * 96)
             velocity[0] *= drag
             velocity[1] *= drag
         if not collide:
             return
-        peer_x += peer_velocity*DT
-        peer_velocity *= .987
+        peer_x += peer_velocity*dt
+        peer_velocity *= .987 ** (dt * 96)
         overlapping = (other is None or
                        (abs(position[1]-other[1]) <= pose[4]+other[4]
                         and position[2] <= other[2]+other[5] and other[2] <= position[2]+pose[5]))
@@ -137,7 +137,7 @@ def rigid(event, poses):
     return step, sample
 
 
-def pendulum(event, pose):
+def pendulum(event, pose, dt):
     length = max(.35, pose[5])
     angle, velocity = .37, 0
     gravity = max(0, -event["gravity"][2])
@@ -145,8 +145,8 @@ def pendulum(event, pose):
 
     def step():
         nonlocal angle, velocity
-        velocity += (force - gravity/length*math.sin(angle) - .9*velocity)*DT
-        angle = max(-.8, min(.8, angle+velocity*DT))
+        velocity += (force - gravity/length*math.sin(angle) - .9*velocity)*dt
+        angle = max(-.8, min(.8, angle+velocity*dt))
 
     def sample():
         return {event["actor"]: (-length*math.sin(angle), 0, length*(1-math.cos(angle)), angle, ())}
@@ -154,7 +154,7 @@ def pendulum(event, pose):
     return step, sample
 
 
-def cloth(event, pose, seed):
+def cloth(event, pose, seed, dt):
     """Pinned rows with damped springs, using a repeatable low-frequency gust."""
     rows = pose[6]
     positions = [[0., 0.] for _ in range(rows+1)]
@@ -164,7 +164,7 @@ def cloth(event, pose, seed):
 
     def step():
         nonlocal age
-        age += DT
+        age += dt
         old = [row[:] for row in positions]
         tension = 36 + 2*abs(event["gravity"][2])
         for row in range(rows):
@@ -174,9 +174,9 @@ def cloth(event, pose, seed):
                 gust = .8*math.sin(4*age + phase + row*.2)
                 force = event["gravity"][axis] + (event["wind"][axis] + (gust if axis == 1 else 0))/event["mass"]
                 v = velocities[row][axis]
-                v += (tension*bend - 8*old[row][axis] - 3*v + force)*DT
+                v += (tension*bend - 8*old[row][axis] - 3*v + force)*dt
                 velocities[row][axis] = v
-                positions[row][axis] = max(-.45, min(.45, old[row][axis]+v*DT))
+                positions[row][axis] = max(-.45, min(.45, old[row][axis]+v*dt))
 
     def sample():
         offsets = tuple(tuple(row) for row in positions[:-1])
@@ -194,7 +194,8 @@ def actor_pose(obj):
             max(.14, max(vertex.co.y for vertex in vertices)*size[1]), max(heights)*size[2], len(heights)-1)
 
 
-def sample_tracks(events, total, poses, block):
+def sample_tracks(events, total, poses, block, substeps=QUALITIES["final"].physics_substeps):
+    dt = 1 / (24 * substeps)
     tracks = {}
     for index, (event, pose) in enumerate(zip(events, poses)):
         actor, at, name = event["actor"], event["at"], event["name"]
@@ -206,12 +207,12 @@ def sample_tracks(events, total, poses, block):
             continue
         if name == "cloth_sway":
             seed = int.from_bytes(hashlib.sha256(f"{block}:{index}".encode()).digest()[:8], "big")
-            step, sample = cloth(event, pose[actor], seed)
+            step, sample = cloth(event, pose[actor], seed, dt)
         elif name == "pendulum_swing":
-            step, sample = pendulum(event, pose[actor])
+            step, sample = pendulum(event, pose[actor], dt)
         else:
-            step, sample = rigid(event, pose)
-        for _ in range(event["preroll"]*SUBSTEPS):
+            step, sample = rigid(event, pose, dt)
+        for _ in range(event["preroll"]*substeps):
             step()
         for frame in range(at, total):
             for target, state in sample().items():
@@ -220,7 +221,7 @@ def sample_tracks(events, total, poses, block):
                     del track[at:]
                     track.extend([REST]*(at-len(track)))
                 track.append(state)
-            for _ in range(SUBSTEPS):
+            for _ in range(substeps):
                 step()
     return {str(actor): track + [REST]*(total-len(track)) for actor, track in tracks.items() if track}
 
@@ -235,7 +236,8 @@ def baked_tracks(job, scene, objects):
     for event in events:
         scene.frame_set(event["at"]+1)
         poses.append([actor_pose(obj) for obj in objects])
-    descriptor = [CACHE_VERSION, job["blockId"], total, events, poses]
+    substeps = quality_for(job).physics_substeps
+    descriptor = [CACHE_VERSION, substeps, job["blockId"], total, events, poses]
     key = hashlib.sha256(encode(descriptor)).hexdigest()
     root = job.get("physicsCache")
     target = Path(root) / (key + ".json") if root else None
@@ -248,7 +250,7 @@ def baked_tracks(job, scene, objects):
         except (OSError, ValueError, KeyError, TypeError):
             pass
     print("LTK_PHYSICS baking", flush=True)
-    tracks = sample_tracks(events, total, poses, job["blockId"])
+    tracks = sample_tracks(events, total, poses, job["blockId"], substeps)
     if target:
         target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         # The worker clears its per-attempt directory after completion or cancellation.

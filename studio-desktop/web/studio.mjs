@@ -3545,7 +3545,7 @@ async function startStudio() {
     }
   }
 
-  function jpg(source){return new Promise((resolve,reject)=>source.toBlob(b=>b?resolve(b):reject(new Error('Frame encoding failed.')),'image/jpeg',.88));}
+  function png(source){return new Promise((resolve,reject)=>source.toBlob(b=>b?resolve(b):reject(new Error('PNG frame encoding failed.')),'image/png'));}
   async function exportEXR(task){
     if(exporting||sequenceLoading)return false;
     stop();
@@ -3644,7 +3644,13 @@ async function startStudio() {
       const count=deliveryFrames(duration,rate)+lead;
       let frames=[], bytes=0;
       async function sendFrames(processed) {
-        await api(`render/${job}/frames`,new Blob(frames,{type:'application/octet-stream'}));
+        const start=processed-frames.length;
+        const payload=frames.flatMap(frame=>{
+          const header=new DataView(new ArrayBuffer(4));
+          header.setUint32(0,frame.size);
+          return [header.buffer,frame];
+        });
+        await api(`render/${job}/png-frames?start=${start}`,new Blob(payload,{type:'application/octet-stream'}));
         frames=[];bytes=0;
         status(`Rendering locally · ${Math.floor(processed/count*100)}%`);
       }
@@ -3672,14 +3678,14 @@ async function startStudio() {
           }
           else stage(renderCanvas,scene,time,null,false,true);
         }
-        const image=await jpg(renderCanvas);
+        const image=await png(renderCanvas);
         if(frames.length&&bytes+image.size>8_000_000)await sendFrames(i);
         frames.push(image);bytes+=image.size;
         if(frames.length===16||i===count-1)await sendFrames(i+1);
       }
       if(canceled)throw new Error('Export canceled.');
       $('cancel').hidden=true;status('Encoding picture and audio…');
-      const file=await api(`render/${job}/finish?fps=${encodeURIComponent(queued?.rate??'24')}`,mix).then(r=>r.blob());
+      const file=await api(`render/${job}/finish-png?count=${count}&fps=${encodeURIComponent(queued?.rate??'24')}`,mix).then(r=>r.blob());
       job=null;
       const saved=await download(file,cleanName(title)+(queued?.kind==='dailies'?'-Dailies.mp4':queued?.kind==='iso'?'-'+cleanName(dailyAngles[queued.angle][0])+'.mp4':'-Cut.mp4'));
       status(saved?'MP4 export ready':'Save canceled');

@@ -18,7 +18,7 @@ trap 'rm -rf "$ltk_scratch"' EXIT
 ltk_app="$ltk_scratch/Lightek Studio.app"
 mkdir -p "$ltk_app/Contents/MacOS" "$ltk_app/Contents/Resources"
 cp studio.py chunk_queue.py chunk_blender.py chunk_blender_fx.py chunk_proxy.py chunk_physics.py chunk_quality.py local_setup.py blend_import.py nevaeh_director.py portrait_trace.py "$ltk_app/Contents/Resources/"
-cp cad_scene.py cad_worker.py cad_blender.py raster_worker.py validate_shot_pipeline.py validate-render-inputs.sh "$ltk_app/Contents/Resources/"
+cp png_sequence.py sequence_worker.py shot-frame-cli.mjs smoke-render-local.sh cad_scene.py cad_worker.py cad_blender.py raster_worker.py validate_shot_pipeline.py validate-render-inputs.sh "$ltk_app/Contents/Resources/"
 cp -R web schemas "$ltk_app/Contents/Resources/"
 mkdir -p "$ltk_app/Contents/Resources/dialogue"
 cp dialogue/*.py dialogue/pose_vision.js "$ltk_app/Contents/Resources/dialogue/"

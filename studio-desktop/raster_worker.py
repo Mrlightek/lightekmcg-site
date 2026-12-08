@@ -191,7 +191,7 @@ class RasterRenderer:
             source = self.with_alpha(color, source.getchannel("A"))
         return self.image.alpha_composite(backdrop, source)
 
-    def make_layer(self, layer, frame, injected, pass_size):
+    def make_layer(self, layer, frame, injected, pass_size, pose=None):
         layer_id = layer["id"]
         placement = layer.get("placement")
         if placement:
@@ -217,7 +217,17 @@ class RasterRenderer:
                 image = self.operations[operation](image, value, stamp)
         if mask is not None:
             image = self.with_alpha(image, self.chops.multiply(image.getchannel("A"), mask))
-        image = self.opacity(image, {"amount": layer["opacity"]}, None)
+        opacity = layer["opacity"] if pose is None else pose["opacity"]
+        image = self.opacity(image, {"amount": opacity}, None)
+        if pose is not None and (pose["x_px"] or pose["y_px"] or pose["rotation_deg"] or pose["scale"] != 1):
+            angle = math.radians(pose["rotation_deg"])
+            a = math.cos(angle) / pose["scale"]
+            sine = math.sin(angle) / pose["scale"]
+            ax, ay = size[0] * pose["anchor_x"], size[1] * pose["anchor_y"]
+            ox, oy = ax + self.sx * pose["x_px"], ay + self.sy * pose["y_px"]
+            matrix = (a, sine, ax - a * ox - sine * oy,
+                      -sine, a, ay + sine * ox - a * oy)
+            image = image.transform(size, self.image.Transform.AFFINE, matrix, self.image.Resampling.BICUBIC)
         if not placement:
             return image
 
@@ -225,10 +235,10 @@ class RasterRenderer:
         canvas.paste(image, (x, y))
         return canvas
 
-    def render(self, frame, injected, selected, write_pass):
+    def render(self, frame, injected, selected, write_pass, poses=None):
         composite = self.image.new("RGBA", self.size)
         for layer in self.layers:
-            image = self.make_layer(layer, frame, injected, self.size)
+            image = self.make_layer(layer, frame, injected, self.size, poses.get(layer["id"]) if poses else None)
             if layer["id"] in selected:
                 write_pass(layer["id"], image)
             composite = self.composite(composite, image, layer.get("blend_mode", "normal"))

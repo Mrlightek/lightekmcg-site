@@ -27,6 +27,7 @@ class CadChunkRequest:
     continuity_hash: str
     scene_hash: str
     action: str
+    frame_states: str = ""
 
 
 def local_node(platform):
@@ -132,10 +133,10 @@ class CadChunkAdapter:
         atomic_json(output_path(self.root, relative), artifact)
         return relative
 
-    def execute(self, chunk_id, *, action, quality=None, blender=None, discover=None, cancelled=None, on_line=None):
+    def execute(self, chunk_id, *, action, quality=None, blender=None, discover=None, cancelled=None, on_line=None, frame_states=""):
         require(action in ("build", "render"), "CAD chunk", "choose build or render")
         artifact = self.export(chunk_id, quality)
-        request = CadChunkRequest(artifact, chunk_id, self.scene["continuity_hash"], self.scene_hash, action)
+        request = CadChunkRequest(artifact, chunk_id, self.scene["continuity_hash"], self.scene_hash, action, frame_states)
         cancellation = cancelled if cancelled is not None else Event()
 
         def local_run(work):
@@ -145,7 +146,7 @@ class CadChunkAdapter:
             script = Path(__file__).resolve().with_name("cad_blender.py")
             command = [binary, "-b", "--factory-startup", "--threads", "2", "--python-exit-code", "2",
                        "--python", str(script), "--", str(self.root), work.artifact, work.action,
-                       work.continuity_hash, work.scene_hash]
+                       work.continuity_hash, work.scene_hash, work.frame_states or "-"]
             try:
                 run_process(command, self.root, cancellation, on_line or (lambda line: None), timeout=900)
             except FileNotFoundError as exc:

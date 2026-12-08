@@ -21,6 +21,7 @@ from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile
 
 import local_setup
 from chunk_queue import ChunkQueue
+from png_sequence import encoding_frames, store_frame_batch
 import nevaeh_director
 from portrait_trace import fit_portrait
 from dialogue import utterance, performance_render
@@ -586,6 +587,14 @@ try {
                 sound.write(chunk)
             self.send_json({"bytes": len(chunk)})
             return
+        if action == "png-frames":
+            query = parse_qs(urlsplit(self.path).query)
+            start = query.get("start", [""])[0]
+            if not re.fullmatch(r"[0-9]{1,6}", start):
+                raise ValueError("Invalid PNG batch start frame.")
+            store_frame_batch(job, int(start), self.body(32_000_000))
+            self.send_json({"stored": True})
+            return
         if action == "frames":
             data = self.body(10_000_000)
             file = job / "frames.mjpeg"
@@ -593,7 +602,7 @@ try {
                 frames.write(data)
             self.send_json({"bytes": len(data)})
             return
-        if action != "finish":
+        if action not in ("finish", "finish-png"):
             raise ValueError("Invalid render operation.")
         ffmpeg = executable("ffmpeg")
         if not ffmpeg:
@@ -609,6 +618,18 @@ try {
             sound.write_bytes(self.body(25_000_000))
             audio = ["-i", str(sound)]
         out = job / "cut.mp4"
+        query = parse_qs(urlsplit(self.path).query)
+        if action == "finish-png":
+            count = query.get("count", [""])[0]
+            if not re.fullmatch(r"[0-9]{1,6}", count) or int(count) <= 0:
+                raise ValueError("Invalid PNG frame count.")
+            frames = sorted(job.glob("frame-*.png"))
+            if len(frames) != int(count) or any(path.name != f"frame-{i:06d}.png" for i, path in enumerate(frames)):
+                raise ValueError("PNG sequence has missing or unexpected frames.")
+            encoding_frames(frames, out, ffmpeg, lambda cmd: run(cmd, timeout=1800), rate, audio=[audio])
+            self.send_file(out, "video/mp4")
+            shutil.rmtree(job)
+            return
         run([ffmpeg, "-nostdin", "-y", "-v", "error", "-threads", "2", "-r", rate, "-f",
              "mjpeg", "-i", str(job / "frames.mjpeg"), *audio, "-c:v", "libx264",
              "-threads", "2", "-pix_fmt", "yuv420p", "-c:a", "aac", "-movflags", "+faststart",

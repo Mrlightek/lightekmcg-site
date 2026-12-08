@@ -1140,6 +1140,105 @@
             "frames"
           ],
           "additionalProperties": false
+        },
+        "layer_motion": {
+          "type": "array",
+          "minItems": 0,
+          "maxItems": 512,
+          "items": {
+            "type": "object",
+            "properties": {
+              "layer_id": {
+                "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+              },
+              "property": {
+                "enum": [
+                  "x_px",
+                  "y_px",
+                  "scale",
+                  "rotation_deg",
+                  "anchor_x",
+                  "anchor_y",
+                  "opacity"
+                ]
+              },
+              "keyframes": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "frame": {
+                      "$ref": "shot-pipeline-common.v1.schema.json#/$defs/frame"
+                    },
+                    "value": {
+                      "type": "number",
+                      "minimum": -8192,
+                      "maximum": 8192
+                    },
+                    "easing": {
+                      "oneOf": [
+                        {
+                          "enum": [
+                            "hold",
+                            "linear",
+                            "ease_in",
+                            "ease_out",
+                            "ease_in_out"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "x1": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            "y1": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            "x2": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            "y2": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            }
+                          },
+                          "required": [
+                            "x1",
+                            "y1",
+                            "x2",
+                            "y2"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "frame",
+                    "value",
+                    "easing"
+                  ],
+                  "additionalProperties": false
+                },
+                "minItems": 1,
+                "maxItems": 1024
+              }
+            },
+            "required": [
+              "layer_id",
+              "property",
+              "keyframes"
+            ],
+            "additionalProperties": false
+          }
         }
       },
       "required": [

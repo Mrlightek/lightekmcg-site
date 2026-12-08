@@ -223,17 +223,17 @@ def build_scene(payload, root):
     return scene, materials, objects, cameras, layers
 
 
-def apply_frame(payload, stage, frame):
+def apply_frame(payload, stage, frame, evaluated=None):
     scene, materials, objects, cameras, layers = stage
     scene.frame_set(frame + 1)
     for name, obj in objects.items():
-        current = evaluate_target(payload, "geometry", name, frame)
+        current = evaluated["geometry"][name] if evaluated else evaluate_target(payload, "geometry", name, frame)
         obj.location = meters(current["position_mm"])
         pose = Matrix(current["basis"]) @ Matrix.Rotation(math.radians(current["rotation_deg"]), 3, "Z")
         obj.rotation_euler = pose.to_euler()
         obj.scale = (current["scale"],) * 3
     for name, obj in cameras.items():
-        current = evaluate_target(payload, "camera", name, frame)
+        current = evaluated["cameras"][name] if evaluated else evaluate_target(payload, "camera", name, frame)
         obj.location = meters(current["position_mm"])
         direction = meters(current["target_mm"]) - obj.location
         require(direction.length > .000001, name, "animated camera coincides with its target")
@@ -243,13 +243,13 @@ def apply_frame(payload, stage, frame):
         # Camera scale acts as an optical zoom multiplier.
         obj.data.lens *= current["scale"]
         obj.data.dof.use_dof = True
-        obj.data.dof.focus_distance = direction.length
+        obj.data.dof.focus_distance = direction.length * current.get("focus_scale", 1)
         obj.data.dof.aperture_fstop = current["aperture_f"]
     materials.set_frame(layers, frame)
 
 
 def main():
-    root_arg, relative, action, continuity, scene_hash = sys.argv[sys.argv.index("--") + 1:]
+    root_arg, relative, action, continuity, scene_hash, state_path = sys.argv[sys.argv.index("--") + 1:]
     root = Path(root_arg).resolve()
     with project_path(root, relative).open(encoding="utf-8") as file:
         payload = json.load(file)
@@ -261,11 +261,20 @@ def main():
     chunk = payload["chunk"]
     sequence = chunk["sequence"]
     directory = sequence["directory"]
+    states = {}
+    if state_path != "-":
+        with project_path(root, state_path).open(encoding="utf-8") as source:
+            rendered = json.load(source)
+        expected = list(range(chunk["start_frame"], chunk["end_frame_exclusive"]))
+        require(rendered["scene_hash"] == scene_hash and rendered["continuity_hash"] == continuity
+                and [state["frame"] for state in rendered["frames"]] == expected,
+                "CAD frame states", "evaluated frame range or hash does not match this chunk")
+        states = {state["frame"]: state for state in rendered["frames"]}
     stage = build_scene(payload, root)
     scene = stage[0]
     scene.frame_start, scene.frame_end = chunk["start_frame"] + 1, chunk["end_frame_exclusive"]
     if action == "build":
-        apply_frame(payload, stage, chunk["start_frame"])
+        apply_frame(payload, stage, chunk["start_frame"], states.get(chunk["start_frame"]))
         for image in bpy.data.images:
             if image.source == "FILE" and image.users:
                 image.pack()
@@ -279,7 +288,7 @@ def main():
         destination = output_path(root, directory)
         with TemporaryDirectory(dir=destination, prefix=".cad-frames-") as temporary:
             for frame in range(chunk["start_frame"], chunk["end_frame_exclusive"]):
-                apply_frame(payload, stage, frame)
+                apply_frame(payload, stage, frame, states.get(frame))
                 filename = sequence["filename_pattern"] % frame
                 planned = Path(temporary) / filename
                 scene.render.filepath = str(planned)

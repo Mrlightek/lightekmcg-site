@@ -22,6 +22,7 @@ Both sidecars use JSON Schema Draft 2020-12 and share `shot-pipeline-common.v1.s
 
 For raster execution and the JavaScript injection interface, see the [raster worker](RASTER.md).
 For CAD scene resolution and background Blender rendering, see the [CAD adapter](CAD.md).
+For shot-frame evaluation, chunk dispatch and verified MP4 assembly, see [PNG delivery](SEQUENCE.md).
 
 ## Stage rules
 

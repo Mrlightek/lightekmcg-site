@@ -239,6 +239,19 @@ def validate_shot(shot):
         require(all(low <= key["value"] <= high for key in track["keyframes"]),
                 "js.motion", f"{prop} value out of bounds")
 
+    layer_tracks = set()
+    layer_limits = {"x_px": (-8192, 8192), "y_px": (-8192, 8192), "scale": (.01, 100),
+                    "rotation_deg": (-360, 360), "anchor_x": (0, 1), "anchor_y": (0, 1), "opacity": (0, 1)}
+    for track in motion.get("layer_motion", []):
+        layer, prop = track["layer_id"], track["property"]
+        lookup(layers, layer, "js.layer_motion.layer_id")
+        require((layer, prop) not in layer_tracks, "js.layer_motion", "duplicate layer property")
+        layer_tracks.add((layer, prop))
+        key_order(track["keyframes"], count, "js.layer_motion")
+        low, high = layer_limits[prop]
+        require(all(low <= key["value"] <= high for key in track["keyframes"]),
+                "js.layer_motion", f"{prop} value out of bounds")
+
     def check_injection(props, defs, name):
         for prop, value in props.items():
             spec = lookup(defs, prop, f"filter {name}")
@@ -358,7 +371,7 @@ def project_path(root, relative):
     return resolved
 
 
-def check_files(root, shot, manifest, quality):
+def check_files(root, shot, manifest, quality, full_png=False):
     root = root.resolve()
     require(root.is_dir(), root, "project root must be a directory")
     for path in [shot["show"]["path"], *(asset["path"] for asset in shot["gimp"]["assets"])]:
@@ -376,6 +389,10 @@ def check_files(root, shot, manifest, quality):
             path = f'{sequence["directory"]}/{sequence["filename_pattern"] % frame}'
             absolute = project_path(root, path)
             require(absolute.is_file(), path, "rendered frame is missing")
+            if full_png:
+                from png_sequence import verify_png
+                verify_png(absolute, expected)
+                continue
             with absolute.open("rb") as source:
                 header = source.read(24)
             require(len(header) == 24 and header[:16] == b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR",
@@ -389,15 +406,19 @@ def main():
     parser.add_argument("manifest", type=Path)
     parser.add_argument("--project-root", type=Path, help="also check referenced local inputs and path containment")
     parser.add_argument("--check-frames", action="store_true", help="also verify PNG headers for the mux quality")
+    parser.add_argument("--verify-png", action="store_true", help="verify complete PNG data in addition to headers")
+    parser.add_argument("--quality", choices=("draft", "final"), help="override mux quality for frame checks")
     args = parser.parse_args()
+    if (args.verify_png or args.quality) and not args.check_frames:
+        parser.error("--verify-png and --quality require --check-frames")
     if args.check_frames and args.project_root is None:
         parser.error("--check-frames requires --project-root")
     try:
         shot, manifest = load(args.shot), load(args.manifest)
         validate(shot, manifest)
         if args.project_root is not None:
-            quality = manifest["mux"]["quality"] if args.check_frames else None
-            check_files(args.project_root, shot, manifest, quality)
+            quality = (args.quality or manifest["mux"]["quality"]) if args.check_frames else None
+            check_files(args.project_root, shot, manifest, quality, full_png=args.verify_png)
     except (OSError, ValueError, RuntimeError) as exc:
         print(f"Invalid render inputs: {exc}", file=sys.stderr)
         return 1

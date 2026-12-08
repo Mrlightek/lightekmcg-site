@@ -17,7 +17,7 @@
       ]
     },
     "lightek-intelligence": {
-      "version": "1.9.0",
+      "version": "1.10.0",
       "requires": {
         "cad": 1,
         "frame-evaluator": 1,
@@ -38,6 +38,7 @@
         "lightek_intelligence/university/artifacts.py",
         "lightek_intelligence/university/catalog.py",
         "lightek_intelligence/university/cli.py",
+        "lightek_intelligence/university/credentials.py",
         "lightek_intelligence/university/lab_record.py",
         "lightek_intelligence/university/ledger.py",
         "lightek_intelligence/university/scoring.py",
@@ -50,6 +51,7 @@
         "schemas/lightek-intelligence-sme-report.schema.json",
         "schemas/lightek-university-lab-record.schema.json",
         "schemas/lightek-university.v1.schema.json",
+        "schemas/lightek-university-transcript.v1.schema.json",
         "schemas/fixtures/university-artifacts/build_fixture.py",
         "schemas/fixtures/waiting-room.png-chunk-manifest.json",
         "schemas/fixtures/waiting-room.shot-pipeline.json"

@@ -54,6 +54,8 @@ Set `attempt_id` to the receipt returned by `submit`. The worked matte recipe de
 
 ## Credential ledger and verification
 
+Use the [credential verification and transcript guide](UNIVERSITY-CREDENTIALS.md) to verify an award and export a shareable summary. The private ledger export below is for replay and recovery.
+
 SQLite transactions append genesis, policy, enrollment, attempt, merge, and reset events. A merge records the previous main snapshot, the evaluated attempt, and the issued awards. Each event carries a sequence number, UTC timestamp, previous digest, and SHA-256 digest of its canonical JSON fields. Credentials include assessment/module/course identifier, initial verified mastery, award time, attempt digest, and merge receipt. Later improvements advance mastery on main and retain the original credentials.
 
 Export includes the opaque learner ID, curriculum digest, trusted progression head, event log head, entries, and credentials. Entries include the evaluated numeric recipes, so the verifier can reproduce rubric scores, validate prerequisite and branch transitions, and recompute awards. Keep the historical curriculum and scorer with historical exports.

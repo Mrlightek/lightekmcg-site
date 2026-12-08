@@ -1,0 +1,134 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Lightek University transcript",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "target_branch": {
+      "type": "string",
+      "const": "main"
+    },
+    "ledger_head": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}(?![\\s\\S])"
+    },
+    "curriculum_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}(?![\\s\\S])"
+    },
+    "credentials": {
+      "type": "array",
+      "minItems": 0,
+      "maxItems": 30000,
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "lab",
+              "checkpoint",
+              "capstone",
+              "module",
+              "course",
+              "elective",
+              "honors"
+            ]
+          },
+          "award_ref": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+(?:/[a-z0-9-]+)?(?![\\s\\S])",
+            "maxLength": 160
+          },
+          "mastery": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "issued_at": {
+            "type": "string",
+            "format": "date-time",
+            "maxLength": 40
+          },
+          "credential_ledger": {
+            "type": "object",
+            "properties": {
+              "entry_id": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}(?![\\s\\S])"
+              },
+              "target_branch": {
+                "type": "string",
+                "const": "main"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "issued",
+                  "revoked"
+                ]
+              },
+              "credential_id": {
+                "type": "string",
+                "pattern": "^ltk-credential-[a-f0-9]{64}(?![\\s\\S])"
+              },
+              "verified_hash": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}(?![\\s\\S])"
+              }
+            },
+            "required": [
+              "entry_id",
+              "target_branch",
+              "status",
+              "credential_id",
+              "verified_hash"
+            ],
+            "additionalProperties": false
+          },
+          "revoked_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "maxLength": 40
+          },
+          "revocation_hash": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[a-f0-9]{64}(?![\\s\\S])"
+          }
+        },
+        "required": [
+          "kind",
+          "award_ref",
+          "mastery",
+          "issued_at",
+          "credential_ledger",
+          "revoked_at",
+          "revocation_hash"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "transcript_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}(?![\\s\\S])"
+    }
+  },
+  "required": [
+    "schema_version",
+    "target_branch",
+    "ledger_head",
+    "curriculum_sha256",
+    "credentials",
+    "transcript_sha256"
+  ],
+  "additionalProperties": false
+}

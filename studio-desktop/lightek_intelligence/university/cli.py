@@ -8,6 +8,7 @@ import sqlite3
 from ..policy import check
 from ..store import default_workflow_path
 from . import Curriculum, University, verify
+from .credentials import status as credential_status, verify_transcript
 from .lab_record import validate as validate_record
 
 
@@ -35,7 +36,7 @@ def register(parser):
     parser.add_argument("--ledger", type=Path)
     commands = parser.add_subparsers(dest="university_command", required=True)
     commands.add_parser("catalog").add_argument("--starter", action="store_true")
-    for name in ("init", "status", "export"):
+    for name in ("init", "status", "export", "transcript"):
         commands.add_parser(name)
     enroll = commands.add_parser("enroll")
     enroll.add_argument("assessment")
@@ -51,6 +52,13 @@ def register(parser):
     commands.add_parser("record").add_argument("attempt")
     for name in ("validate-record", "verify-record"):
         commands.add_parser(name).add_argument("record", type=Path)
+    verify_credential = commands.add_parser("verify-credential")
+    verify_credential.add_argument("claim", type=Path, help="Lab Record or credential_ledger JSON")
+    verify_credential.add_argument("--expected-head", help="Trusted current ledger head")
+    commands.add_parser("revoke-credential").add_argument("credential_id")
+    transcript_verifier = commands.add_parser("verify-transcript")
+    transcript_verifier.add_argument("transcript", type=Path)
+    transcript_verifier.add_argument("--expected-sha256", help="Independently trusted transcript digest")
     commands.add_parser("merge").add_argument("attempt")
     reset = commands.add_parser("reset")
     reset.add_argument("branch")
@@ -76,6 +84,31 @@ def run(args, read_json):
         return {"valid": True, "verified_against_ledger": False}
     path = args.ledger or default_workflow_path().parent / "university.sqlite3"
     ledger = University(path)
+    if command in ("verify-credential", "verify-transcript"):
+        source = args.claim if command == "verify-credential" else args.transcript
+        try:
+            document = read_json(source, maximum=8 * 1024 * 1024)
+        except FileNotFoundError:
+            return credential_status("missing", "verification_file_not_found")
+        except (ValueError, RecursionError):
+            return credential_status("tampered", "invalid_verification_file")
+        except OSError:
+            return credential_status("unavailable", "verification_file_unreadable")
+        if command == "verify-credential":
+            return ledger.verify_credential(document, args.expected_head)
+        local = None
+        if args.ledger is not None:
+            if not path.is_file():
+                return credential_status("missing", "ledger_not_found")
+            local = private_transcript(ledger)
+        return verify_transcript(document, args.expected_sha256, local)
+    if command == "transcript":
+        return private_transcript(ledger)
+    if command == "revoke-credential":
+        try:
+            return ledger.revoke_credential(args.credential_id)
+        except (OSError, sqlite3.Error):
+            raise ValueError("Credential ledger could not be written.") from None
     if command == "init":
         return ledger.init()
     if command == "status":
@@ -102,3 +135,10 @@ def run(args, read_json):
     if command == "policy":
         return {"receipt": ledger.policy(args.auto_enroll == "on", args.auto_merge == "on")}
     raise ValueError("Unknown University command.")
+
+
+def private_transcript(ledger):
+    try:
+        return ledger.transcript()
+    except (ValueError, OSError, sqlite3.Error, TypeError, KeyError, RecursionError, OverflowError):
+        raise ValueError("Credential transcript requires a readable, verified University ledger.") from None

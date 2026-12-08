@@ -11,6 +11,7 @@ from uuid import uuid4
 from ..policy import DIGEST, check, content_id
 from .artifacts import TARGET, score as artifact_score
 from .catalog import Curriculum
+from .credentials import CREDENTIAL_ID, award_by_id, read_claim, status as credential_status, transcript, verify_claim
 from .lab_record import project, verify_projection
 from .scoring import mastery, shot_inputs, shot_review
 
@@ -44,6 +45,7 @@ class Progress:
         self.latest = {}
         self.passed = {}
         self.credentials = {}
+        self.revocations = {}
 
     def apply(self, record):
         shape(record, "seq previous at kind data digest")
@@ -132,6 +134,13 @@ class Progress:
                                          "receipt": digest, "attempt": data["attempt"]}
             if attempt["branch"]:
                 self.branches[attempt["branch"]]["status"] = "merged"
+        elif kind == "revoke_credential":
+            shape(data, "credential_id")
+            identifier = data["credential_id"]
+            check(type(identifier) is str and CREDENTIAL_ID.fullmatch(identifier)
+                  and award_by_id(self, identifier) is not None and identifier not in self.revocations,
+                  "Revocation requires an issued main credential.")
+            self.revocations[identifier] = {"at": record["at"], "digest": digest}
         elif kind == "reset":
             shape(data, "branch snapshot")
             name = data["branch"]
@@ -330,6 +339,47 @@ class University:
 
     def verify_record(self, record):
         return self.transact(lambda p, _: verify_projection(p, record))
+
+    def verify_credential(self, document, expected_head=None):
+        try:
+            claim = read_claim(document)
+        except (ValueError, TypeError, OverflowError, RecursionError):
+            return credential_status("tampered", "invalid_claim")
+        if not self.path.is_file():
+            return credential_status("missing", "ledger_not_found")
+        def operation(p, _):
+            if expected_head is not None and p.events[-1]["digest"] != expected_head:
+                return credential_status("tampered", "ledger_head_mismatch")
+            result = verify_claim(p, claim)
+            if result["hash_verified"] and "credential_ledger" in document:
+                expected = project(p, claim["entry_id"])
+                if any(document[key] != expected[key] for key in expected if key not in ("branches", "credential_ledger")):
+                    return credential_status("tampered", "record_mismatch")
+            if result["hash_verified"]:
+                result["anchored"] = expected_head is not None
+            return result
+
+        check(expected_head is None or (type(expected_head) is str and DIGEST.fullmatch(expected_head)),
+              "Expected ledger head must be a lowercase SHA-256 digest.")
+        try:
+            return self.transact(operation)
+        except (ValueError, TypeError, KeyError, OverflowError, RecursionError):
+            return credential_status("tampered", "ledger_integrity")
+        except (OSError, sqlite3.Error):
+            return credential_status("unavailable", "ledger_unreadable")
+
+    def transcript(self):
+        return self.transact(lambda p, _: transcript(p))
+
+    def revoke_credential(self, identifier):
+        check(type(identifier) is str and CREDENTIAL_ID.fullmatch(identifier), "Invalid credential ID.")
+
+        def operation(p, append):
+            existing = p.revocations.get(identifier)
+            receipt = existing["digest"] if existing else append("revoke_credential", {"credential_id": identifier})
+            return {"status": "revoked", "credential_id": identifier, "revocation_hash": receipt}
+
+        return self.transact(operation, write=True)
 
     def apply_merge(self, p, append, receipt, automatic=False):
         attempt = p.mergeable(receipt, automatic)

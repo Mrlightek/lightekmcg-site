@@ -7,6 +7,7 @@ from pathlib import Path
 
 from ..contract import safe_path, structural
 from ..policy import check, content_id
+from .credentials import main_receipt
 
 SCHEMA = Path(__file__).resolve().parents[2] / "schemas" / "lightek-university-lab-record.schema.json"
 TRACKS = {"graphics": "graphics_lookdev", "cad": "cad_spatial", "motion": "motion_timing",
@@ -114,8 +115,6 @@ def project(progress, receipt):
     lab = progress.catalog.get(target)
     grade = result["mastery"]
     previous = attempt["previous_score"]
-    merge = progress.advancements.get(receipt)
-    credential = progress.credentials.get(lab["kind"] + ":" + target) if merge else None
     lab_id = target.split("/")[1]
     return validate({
         "schema_version": "1.0.0", "recorded_at": attempt["at"], "learner_ref": progress.learner,
@@ -126,9 +125,7 @@ def project(progress, receipt):
         "mastery": {"score": grade, "threshold": lab["rubric"]["mastery"], "level": tier(grade),
                     "previous_score": previous, "delta": grade - previous},
         "branches": branches_for(progress, target, not result["passed"]),
-        "credential_ledger": {"entry_id": receipt, "target_branch": "main", "status": "issued" if merge else "pending",
-                              "credential_id": "ltk-credential-" + credential["receipt"] if credential else None,
-                              "verified_hash": merge or receipt},
+        "credential_ledger": main_receipt(progress, receipt),
     })
 
 

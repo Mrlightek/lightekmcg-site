@@ -31,7 +31,7 @@ def structural(value, spec, path):
     types = spec["type"]
     predicates = {"object": lambda x: type(x) is dict, "array": lambda x: type(x) is list,
                   "string": lambda x: type(x) is str, "boolean": lambda x: type(x) is bool,
-                  "number": number, "null": lambda x: x is None}
+                  "number": number, "integer": lambda x: type(x) is int, "null": lambda x: x is None}
     check(any(predicates[kind](value) for kind in ([types] if isinstance(types, str) else types)),
           f"{path} has the wrong type.")
     if value is None:

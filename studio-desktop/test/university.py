@@ -1,14 +1,18 @@
 import copy
+from datetime import datetime, timezone
 import json
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
+from uuid import UUID
 
 STUDIO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(STUDIO))
 
+from lightek_intelligence.contract import safe_path
 from lightek_intelligence.policy import content_id
 from lightek_intelligence.store import WorkflowStore
 from lightek_intelligence.university import Curriculum, University, verify
@@ -57,6 +61,35 @@ def builds():
         "production/handles": recipe(production[:5], [5, 7, 9]),
         "production/editorial-capstone": recipe(production, [5, 7, 9, 11]),
     }
+
+
+def starter_records(university):
+    # Fix demo metadata so the published receipt hashes are reproducible.
+    with patch("lightek_intelligence.university.ledger.datetime", wraps=datetime) as clock, patch(
+            "lightek_intelligence.university.ledger.uuid4", return_value=UUID(int=0x4C54554E)):
+        clock.now.return_value = datetime(2026, 12, 8, 12, tzinfo=timezone.utc)
+        university.init()
+        build = builds()
+        failed = university.submit("graphics/matte", {"steps": [], "outputs": [0]}, preset_mode="draft")
+        recovery = university.enroll("graphics/matte")["branch"]
+        records = {"should-recommended": failed["record"]}
+        for course, assessments in university.catalog.courses.items():
+            if course == "production":
+                break
+            for target in assessments:
+                branch = recovery if target == "graphics/matte" else None
+                final = university.submit(target, build[target], branch)
+                university.merge(final["attempt"])
+                if target == assessments[0]:
+                    records[course + "-issued"] = university.record(final["attempt"])
+                if target == "pipeline/delivery-capstone":
+                    records["could-recommended"] = university.record(final["attempt"])
+        honors = "pipeline/delivery-honors"
+        optional = university.enroll(honors)["branch"]
+        final = university.submit(honors, build[honors], optional)
+        university.merge(final["attempt"])
+        records["could-issued"] = university.record(final["attempt"])
+        return records
 
 
 class UniversityTest(unittest.TestCase):
@@ -257,6 +290,48 @@ class UniversityTest(unittest.TestCase):
             result = json.loads(subprocess.check_output([*cli, action, str(record_path)], cwd=STUDIO))
             self.assertTrue(result["valid"])
             self.assertEqual(result["verified_against_ledger"], verified)
+
+    def test_starter_catalog_reads_live_curriculum(self):
+        cmd = [sys.executable, "-m", "lightek_intelligence", "university", "catalog", "--starter"]
+        catalog = json.loads(subprocess.check_output(cmd, cwd=STUDIO))
+        self.assertEqual(catalog["curriculum_sha256"], self.catalog.digest)
+        self.assertEqual([track["track"] for track in catalog["tracks"]],
+                         ["graphics_lookdev", "cad_spatial", "motion_timing", "pipeline_systems"])
+        for track in catalog["tracks"]:
+            self.assertEqual([lesson["assessment"] for lesson in track["assessments"]],
+                             self.catalog.courses[track["course_id"]])
+            for lesson in track["assessments"]:
+                assessment = self.catalog.get(lesson["assessment"])
+                self.assertEqual(track["module_id"], assessment["module"])
+                self.assertEqual(lesson["prerequisites"], list(assessment["assessments_required"]))
+                self.assertEqual(lesson["evaluation"]["rubric"], assessment["rubric"])
+                self.assertTrue(all(safe_path(path) for path in lesson["practice_artifacts"]))
+        honors = catalog["shared_honors"]
+        self.assertEqual(honors["prerequisites"], self.catalog.missing(honors["assessment"], {}))
+        production = catalog["production_bridge"]
+        capstone = production["assessments"][-1]
+        self.assertEqual(production["requires_courses"], self.catalog.get(capstone)["courses_required"])
+        self.assertEqual(production["assessments"], self.catalog.courses["production"])
+        for row in catalog["tiers"]:
+            for score in range(row["min_score"], row["max_score"] + 1):
+                self.assertEqual(tier(score), row["name"])
+
+    def test_starter_records_reproduce_exact_receipts(self):
+        demo = University(self.root / "starter.sqlite3")
+        records = starter_records(demo)
+        fixture = STUDIO / "schemas" / "fixtures" / "university-starter"
+        self.assertEqual(set(records), {path.stem for path in fixture.glob("*.json")})
+        for name, record in records.items():
+            with self.subTest(name=name):
+                self.assertEqual(record, json.loads((fixture / (name + ".json")).read_text(encoding="utf-8")))
+                validate(record)
+                if name.endswith("-issued"):
+                    self.assertTrue(demo.verify_record(record)["verified_against_ledger"])
+        self.assertEqual(records["should-recommended"]["branches"][0]["status"], "recommended")
+        self.assertEqual(records["graphics-issued"]["branches"][0]["status"], "merged_to_main")
+        self.assertEqual(records["could-recommended"]["branches"][0]["status"], "recommended")
+        self.assertEqual(records["could-issued"]["branches"][0]["status"], "merged_to_main")
+        self.assertTrue(verify(demo.export(), demo.status()["head"])["anchored"])
 
     def test_workflow_database_isolated_and_cli_export(self):
         workflow = self.root / "workflow.sqlite3"

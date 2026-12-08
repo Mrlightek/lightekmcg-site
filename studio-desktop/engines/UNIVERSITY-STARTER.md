@@ -1,0 +1,79 @@
+# Lightek University · Studio starter courses
+
+Pick a track or complete all four to unlock Production Craft. Each course takes the same route from a foundational lab through a checkpoint to a capstone. Use the [starter catalog](university-starter-catalog.v1.json) for course and assessment IDs, prerequisites, practice steps, review artifacts, remediation drills, and credential milestones. In Lightek Intelligence, `university catalog --starter` adds the live input registers, test cases, expected output names, and rubric for each linked assessment. The existing `university catalog` command still returns the pinned grading curriculum.
+
+## Course map
+
+| Track and module | Foundation | Checkpoint | Capstone |
+| --- | --- | --- | --- |
+| Graphics & Look Development · Raster Compositing · Mattes | `graphics/matte` builds a straight-alpha composite and checks edge behavior. | `graphics/coverage` calculates a full-resolution RGBA budget. | `graphics/look-capstone` hands a consistent matte and texture into CAD and budgets Draft and Final. |
+| CAD & Spatial Systems · Scene Layout · Clearance | `cad/anchor` resolves a cast mark from its parent anchor. | `cad/fit` measures signed clearance with margins. | `cad/layout-capstone` widens a blocked opening and carries stable anchors, textures, and camera/rig bindings across a chunk seam. |
+| Motion & Timing · Shot Timing · Timing | `motion/hold` tests inclusive keyframe holds. | `motion/snap` snaps a held frame to the beat grid and rehearses caption, dialogue, and foley alignment. | `motion/timing-capstone` places a transition and checks beat, FX, and PHYS timing around a seam. |
+| Pipeline & Systems Engineering · Sequence Delivery · Delivery | `pipeline/chunks` plans a short final PNG chunk. | `pipeline/budget` budgets picture storage and rehearses worker fallback. | `pipeline/delivery-capstone` verifies a contiguous PNG prefix before resume, then checks the Final picture and audio mux. |
+
+Start any foundational lab with no prior course credit. Within a course, merge the preceding required assessment to unlock the next one. For integrated practice, finish Graphics first, then carry its matte into CAD, its anchors into Motion, and the timed shot into Pipeline. The local grader checks its bounded recipe against pinned cases. Review the Studio exercise and its visual, editorial, or worker evidence separately.
+
+Every track points to the shared **Sequence Delivery Honors** assessment, `pipeline/delivery-honors`. Master all three Pipeline assessments to unlock it, then enroll in a `could/*` branch. Learners bring their track’s handoff, such as a matte, camera anchor, or timed cue, into the same verified-prefix and peer-fallback drill. Honors earns its own credential. Four completed starter courses unlock `production/picture`, then `production/handles` and `production/editorial-capstone`. Production Craft combines those handoffs in a frame-accurate cut with bounded source handles and timed sound.
+
+## Scoring, feedback, and records
+
+| Assessment | Accuracy | Reliability | Minimum mastery |
+| --- | ---: | ---: | ---: |
+| Starter lab | 75 | 75 | 85 |
+| Checkpoint | 100 | 100 | 90 |
+| Capstone | 100 | 100 | 95 |
+| Sequence Delivery Honors | 100 | 100 | 98 |
+
+All gates also require zero failed builds. Operation budgets are per assessment. Accuracy contributes up to 60 points, Reliability 25, and Efficiency 15. Mastery floors the combined percentage. Tiers describe the skill demonstrated by a score. Advancement also requires the gate for that specific assessment.
+
+| Tier | Score | Expected evidence |
+| --- | ---: | --- |
+| `novice` | 0–59 | Identify the stage inputs and explain a reproduced mismatch. |
+| `practitioner` | 60–79 | Solve nominal Draft cases and isolate failing boundary cases. |
+| `proficient` | 80–94 | Reproduce the result and satisfy the particular assessment’s gates before merging Final. |
+| `ivy_distinction` | 95–100 | Satisfy capstone checks and explain the handoff and edge cases. Honors also requires its 98-point gate. |
+
+`should/*` is targeted remediation or prerequisite practice. Start with the catalog’s `should_drill` for the assessment and retest the failing boundary. `could/*` is optional honors work. Practice with a Draft attempt, then submit a Final on the active branch. A verified improvement can merge into `main` through manual review or opt-in auto-merge. Enrollment and automatic merge are separate settings and both start off. A reset uses the branch’s recorded base snapshot and preserves earned progression.
+
+A passing Final that advances `main` records an assessment award. The first completion of all required assessments also records module and course awards. A Lab Record reflects the attempted assessment, with `credential_ledger.status` moving from `pending` to `issued` when that Final is merged. Use the full ledger export for module and course award details. The public examples are synthetic records generated by the same evaluator and replay code.
+
+| Example | Demonstrates |
+| --- | --- |
+| [Graphics Final](../schemas/fixtures/university-starter/graphics-issued.json) | A passing matte lab merged from a remediation branch. |
+| [CAD Final](../schemas/fixtures/university-starter/cad-issued.json), [Motion Final](../schemas/fixtures/university-starter/motion-issued.json), [Pipeline Final](../schemas/fixtures/university-starter/pipeline-issued.json) | Starter assessments on `main` with issued receipts. |
+| [Draft remediation](../schemas/fixtures/university-starter/should-recommended.json) | A failed Draft recommends a `should/*` branch and retains a pending credential. |
+| [Honors recommendation](../schemas/fixtures/university-starter/could-recommended.json), [Honors Final](../schemas/fixtures/university-starter/could-issued.json) | A core capstone unlocks `could/*`, and a passing honors Final issues its own credential. |
+
+## Script and Studio workflow
+
+From `studio-desktop`, open the starter catalog, submit a recipe against a private initialized University ledger, and inspect its report. Use `--ledger` after `university` if you keep more than one learner database. For a manual merge, use the Final attempt’s digest. Add `--branch "$branch"` when submitting to a learning branch returned by `enroll`.
+
+```sh
+python3 -m lightek_intelligence university catalog --starter
+python3 -m lightek_intelligence university init
+python3 -m lightek_intelligence university submit graphics/matte schemas/fixtures/university-matte-recipe.json --preset-mode draft
+python3 -m lightek_intelligence university submit graphics/matte schemas/fixtures/university-matte-recipe.json --preset-mode final
+python3 -m lightek_intelligence university merge "$attempt_receipt"
+python3 -m lightek_intelligence university record "$attempt_receipt" > "$private_record"
+python3 -m lightek_intelligence university verify-record "$private_record"
+python3 -m lightek_intelligence university validate-record schemas/fixtures/university-starter/could-issued.json
+python3 test/university.py
+```
+
+Feed render validation only the shot and chunk manifests. Apply raster layers and alpha mattes in GIMP, resolve CAD geometry and camera/rig anchors against `SceneContinuityState`, and use JS to evaluate deterministic keyframes, transitions, beat cues, and compiled `[FX: ...]` and `[PHYS: ...]` inputs. Keep the same timeline and continuity constraints between quality presets. Verify a chosen quality’s PNG sequence before mux. In the NLE exercise, use the Series and Character Bibles (`a94ddca`) for reference and framing, the voice presets (`e638edb`) for dialogue, and the timeline editing, captions, foley, and beat sync workflows (`6567100`) for editorial checks. Use the Studio NLE export when captions must be burned in. The standalone mux command takes project-timeline audio, with caption appearance already accounted for in picture.
+
+```sh
+python3 validate_shot_pipeline.py "$practice_root/shot/shot-pipeline.json" "$practice_root/shot/chunks.json" --project-root "$practice_root"
+python3 sequence_worker.py --project-root "$practice_root" --shot shot/shot-pipeline.json --manifest shot/chunks.json --quality draft --png-only
+python3 sequence_worker.py --project-root "$practice_root" --shot shot/shot-pipeline.json --manifest shot/chunks.json --quality final --png-only
+python3 validate_shot_pipeline.py "$practice_root/shot/shot-pipeline.json" "$practice_root/shot/chunks.json" --project-root "$practice_root" --check-frames --verify-png --quality final
+python3 sequence_worker.py --project-root "$practice_root" --shot shot/shot-pipeline.json --manifest shot/chunks.json --quality final --mux-only --audio audio/timeline-mix.wav
+```
+
+The Python entry points match `validate-render-inputs.sh` and `smoke-render-local.sh`. Give the two positional validator inputs paths relative to your shell’s working directory, or explicit paths to the files inside the practice root. The worker’s shot, manifest, and audio arguments are relative to `--project-root`. The Pipeline exercise calls for observing the last verified prefix and retrying missing work through the available worker workflow. The numeric lab grades the resume calculation. See the [sequence runner contract](../schemas/SEQUENCE.md) for exact frame-range and verification rules.
+
+The Napster-style index discovers eligible peers through an installed provider, supplied with `--peer-provider module:function` when practicing distributed rendering. The chosen worker renders short chunks. Simulate unreachable discovery or peers using the test provider, then observe the matching local fallback (`local-mac`, `local-win`, or `local-linux`). On a Big Sur Intel Mac, keep Draft chunks short and render serially in practice. Start production-size Final work once the approved shot and worker are ready.
+
+Use relative forward-slash asset paths in lab evidence, project files, and render metadata. The grade runs locally without model weights, network services, or GPU-dependent scoring. Keep private learner ledgers and their exports outside project bundles. Keep authentication in LightekVault::Service or the OS keychain and out of practice assets, manifests, and telemetry. iOS, Android, and LightekOS can consume the same catalog and report contracts through host adapters.
+
+For maintenance, link new lessons to the pinned grader instead of editing its versioned cases in place. A grading change needs a versioned curriculum and an explicit ledger replay or migration strategy. Validate example records structurally with `validate-record`. The University integration test replays their synthetic history and checks the exact receipt hashes. Live credential attestations use the originating ledger or its separately trusted export head.

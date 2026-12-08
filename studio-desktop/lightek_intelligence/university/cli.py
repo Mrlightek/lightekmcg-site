@@ -11,7 +11,8 @@ from .lab_record import validate as validate_record
 def register(parser):
     parser.add_argument("--ledger", type=Path)
     commands = parser.add_subparsers(dest="university_command", required=True)
-    for name in ("catalog", "init", "status", "export"):
+    commands.add_parser("catalog").add_argument("--starter", action="store_true")
+    for name in ("init", "status", "export"):
         commands.add_parser(name)
     enroll = commands.add_parser("enroll")
     enroll.add_argument("assessment")
@@ -39,7 +40,8 @@ def run(args, read_json):
     check(not args.store, "Use --ledger for University records. The workflow store is separate.")
     command = args.university_command
     if command == "catalog":
-        return Curriculum().data
+        curriculum = Curriculum()
+        return curriculum.starter() if args.starter else curriculum.data
     if command == "verify":
         return verify(read_json(args.export, maximum=64 * 1024 * 1024), args.expected_head)
     if command == "validate-record":

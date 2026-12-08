@@ -9,6 +9,8 @@ from .scoring import REFERENCES
 
 CATALOG = Path(__file__).resolve().parents[2] / "engines" / "university-curriculum.v1.json"
 
+STARTER = CATALOG.with_name("university-starter-catalog.v1.json")
+
 
 class Curriculum:
     def __init__(self):
@@ -50,6 +52,20 @@ class Curriculum:
                 check(required, "A module requires a mastery assessment.")
                 self.courses[course_id].extend(required)
             check(self.courses[course_id], "A course requires a mastery module.")
+
+    def starter(self):
+        """Join learning activities with the pinned evidence and grading definitions."""
+        catalog = json.loads(STARTER.read_text(encoding="utf-8"))
+        check(catalog["schema_version"] == 1, "Unsupported University starter catalog version.")
+        for track in catalog["tracks"]:
+            for lesson in track["assessments"]:
+                assessment = self.get(lesson["assessment"])
+                lesson["evaluation"] = {key: assessment[key] for key in ("rubric", "inputs", "cases", "outputs")}
+        honors = catalog["shared_honors"]
+        honors["evaluation"] = {key: self.get(honors["assessment"])[key]
+                                for key in ("rubric", "inputs", "cases", "outputs")}
+        catalog["curriculum_sha256"] = self.digest
+        return catalog
 
     def get(self, assessment):
         check(type(assessment) is str and assessment in self.assessments, "Unknown University assessment.")

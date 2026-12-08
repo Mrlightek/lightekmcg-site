@@ -68,7 +68,7 @@ export function mountUniversity(root,{request,capture,download}) {
 
   function paintReview() {
     if(!state?.review)return '<p>No attempts yet for this lab.</p>';
-    const {record,shot:comparison,merge_blocker:blocker,result}=state.review;
+    const {record,shot:comparison,merge_blocker:blocker,result,sme_report}=state.review;
     const {mastery,credential_ledger:credential}=record;
     const receipt=credential.entry_id;
     return `<label>Attempt <select data-university="history">${state.attempts.map(item=>option(item.receipt,
@@ -89,6 +89,9 @@ export function mountUniversity(root,{request,capture,download}) {
       ${record.branches.length?`<ul class="university-branches">${record.branches.map(branch=>
         `<li><code>${escape(branch.branch_name)}</code> · ${escape(pretty(branch.status))}</li>`).join('')}</ul>`:''}
       ${!record.lab.passed?`<p>${escape(currentLesson().should_drill)}</p>`:''}
+      ${sme_report?`<details><summary>SME Branch Report</summary>
+        <p>${escape(sme_report.branches[0].sme_note)}</p>
+        <p>Merge status · ${escape(pretty(sme_report.branches[0].merge_state.status))}</p></details>`:''}
       <p>Main · credential ${escape(credential.status)}
         ${credential.credential_id?`<span title="${escape(credential.credential_id)}">${escape(credential.credential_id.slice(0,27))}…</span>`:''}</p>
       ${blocker&&credential.status!=='issued'?`<p>${escape(blocker)}</p>`:''}

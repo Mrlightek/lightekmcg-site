@@ -11,7 +11,7 @@ from uuid import uuid4
 from ..policy import DIGEST, check, content_id
 from .artifacts import TARGET, score as artifact_score
 from .catalog import Curriculum
-from .credentials import CREDENTIAL_ID, award_by_id, read_claim, status as credential_status, transcript, verify_claim
+from .credentials import CREDENTIAL_ID, award_by_id, credential_id, read_claim, status as credential_status, transcript, verify_claim
 from .lab_record import project, verify_projection
 from .scoring import mastery, shot_inputs, shot_review
 
@@ -42,6 +42,10 @@ class Progress:
         self.branches = {}
         self.attempts = {}
         self.advancements = {}
+        self.merges = {}
+        self.attempt_rollbacks = {}
+        self.issued_awards = {}
+        self.attempt_awards = {}
         self.latest = {}
         self.passed = {}
         self.credentials = {}
@@ -64,7 +68,8 @@ class Progress:
                   "University ledger curriculum or learner mismatch.")
             self.learner, self.main = data["learner"], digest
         elif kind == "policy":
-            shape(data, "auto_enroll auto_merge")
+            fields = "auto_enroll auto_merge"
+            shape(data, fields + " allow_could" if type(data) is dict and "allow_could" in data else fields)
             check(all(type(value) is bool for value in data.values()), "Invalid University policy flags.")
             self.policy = dict(data)
         elif kind == "enroll":
@@ -83,7 +88,8 @@ class Progress:
             if elective:
                 check(assessment["kind"] in OPTIONAL, "Only elective or honors work uses could branches.")
             elif data["reason"] == "remediation":
-                check(latest and not self.attempts[latest]["result"]["passed"], "Remediation requires a failed attempt.")
+                check(latest and (not self.attempts[latest]["result"]["passed"] or latest in self.attempt_rollbacks),
+                      "Remediation requires a failed or rolled-back attempt.")
             else:
                 check(target not in self.passed, "Prerequisite already mastered.")
             self.branches[data["name"]] = {**data, "status": "open"}
@@ -125,6 +131,7 @@ class Progress:
             target, score = attempt["target"], attempt["result"]["mastery"]
             awards = self.catalog.completions(target, self.passed) if target not in self.passed else []
             check(data["previous_main"] == self.main and data["awards"] == awards, "Invalid progression merge.")
+            self.merges[digest] = {**data, "previous_score": self.passed.get(target)}
             self.main = digest
             self.passed[target] = score
             self.advancements[data["attempt"]] = digest
@@ -132,8 +139,32 @@ class Progress:
                 key = award["kind"] + ":" + award["id"]
                 self.credentials[key] = {**award, "mastery": self.award_score(award, score), "at": record["at"],
                                          "receipt": digest, "attempt": data["attempt"]}
+                self.issued_awards[credential_id(self.credentials[key])] = self.credentials[key]
+            assessment = self.catalog.get(target)
+            self.attempt_awards[data["attempt"]] = self.credentials[assessment["kind"] + ":" + target]
             if attempt["branch"]:
                 self.branches[attempt["branch"]]["status"] = "merged"
+        elif kind == "rollback_merge":
+            shape(data, "merge snapshot")
+            check(type(data["merge"]) is str and data["merge"] == self.main and data["merge"] in self.merges
+                  and data["snapshot"] == self.merges[self.main]["previous_main"],
+                  "Rollback requires the current merge and its exact preceding snapshot.")
+            merge = self.merges[self.main]
+            receipt = merge["attempt"]
+            attempt = self.attempts[receipt]
+            target = attempt["target"]
+            if merge["previous_score"] is None:
+                del self.passed[target]
+            else:
+                self.passed[target] = merge["previous_score"]
+            event = {"at": record["at"], "digest": digest}
+            self.attempt_rollbacks[receipt] = event
+            for award in merge["awards"]:
+                current = self.credentials.pop(award["kind"] + ":" + award["id"])
+                self.revocations.setdefault(credential_id(current), event)
+            if attempt["branch"]:
+                self.branches[attempt["branch"]]["status"] = "reset"
+            self.main = digest
         elif kind == "revoke_credential":
             shape(data, "credential_id")
             identifier = data["credential_id"]
@@ -164,11 +195,17 @@ class Progress:
         return next((name for name, branch in self.branches.items() if branch["target"] == target
                      and branch["status"] == "open" and name.startswith(prefix + "/")), None)
 
+    def allows_auto(self, branch):
+        return self.policy["auto_merge"] and (not branch or not branch.startswith("could/")
+               or self.policy.get("allow_could", self.policy["auto_merge"]))
+
     def mergeable(self, receipt, automatic):
         check(type(automatic) is bool and (not automatic or self.policy["auto_merge"]), "Automatic progression is off.")
         check(type(receipt) is str and receipt in self.attempts, "Unknown University attempt receipt.")
         attempt = self.attempts[receipt]
         target = attempt["target"]
+        check(receipt not in self.attempt_rollbacks, "Submit a fresh attempt after rollback.")
+        check(not automatic or self.allows_auto(attempt["branch"]), "Could branch auto-merge is off.")
         check(attempt["preset_mode"] == "final", "A passing Final attempt is required to merge.")
         check(attempt["result"]["passed"] and not self.catalog.missing(target, self.passed),
               "Mastery and prerequisites are required before merging.")
@@ -236,8 +273,11 @@ class University:
     def status(self):
         return self.transact(lambda p, _: p.status())
 
-    def policy(self, auto_enroll, auto_merge):
-        return self.transact(lambda p, a: a("policy", {"auto_enroll": auto_enroll, "auto_merge": auto_merge}), write=True)
+    def policy(self, auto_enroll, auto_merge, allow_could=None):
+        data = {"auto_enroll": auto_enroll, "auto_merge": auto_merge}
+        if allow_could is not None:
+            data["allow_could"] = allow_could
+        return self.transact(lambda p, a: a("policy", data), write=True)
 
     @staticmethod
     def open(progress, append, target, reason, automatic=False):
@@ -257,7 +297,8 @@ class University:
                 needed = missing[0]
                 return {"branch": self.open(p, append, needed, "prerequisite"), "target": needed}
             latest = p.latest.get(target)
-            if latest and not p.attempts[latest]["result"]["passed"]:
+            if latest and (not p.attempts[latest]["result"]["passed"]
+                           or (latest in p.attempt_rollbacks and lab["kind"] not in OPTIONAL)):
                 return {"branch": self.open(p, append, target, "remediation"), "target": target}
             if lab["kind"] in OPTIONAL:
                 return {"branch": self.open(p, append, target, "elective"), "target": target}
@@ -301,7 +342,7 @@ class University:
         if not result["passed"] and p.policy["auto_enroll"] and target not in p.passed:
             remedy = self.open(p, append, target, "remediation", automatic=True)
         merged = None
-        if (preset_mode == "final" and result["passed"] and p.policy["auto_merge"]
+        if (preset_mode == "final" and result["passed"] and p.allows_auto(branch)
                 and result["mastery"] > p.passed.get(target, -1)):
             merged = self.apply_merge(p, append, receipt, automatic=True)
         return {"attempt": receipt, "result": result, "should_enroll": target if not result["passed"] else None,
@@ -322,13 +363,12 @@ class University:
                 check(type(selected) is str and selected in progress.attempts
                       and progress.attempts[selected]["target"] == target, "Attempt is outside this lesson.")
                 attempt = progress.attempts[selected]
-                reason = None
-                try:
-                    progress.mergeable(selected, False)
-                except ValueError as error:
-                    reason = str(error)
+                from .workflow import summarize
+
+                review_data = summarize(progress, selected)
                 case = attempt.get("shot_case")
-                review = {"record": project(progress, selected), "merge_blocker": reason,
+                review = {"record": review_data["lab_record"], "merge_blocker": review_data["merge_blocker"],
+                          "sme_report": review_data["sme_report"],
                           "result": attempt["result"], "recipe": attempt.get("recipe"),
                           "shot": shot_review(lab, attempt["recipe"], case) if case is not None else None}
             return {"attempts": attempts, "review": review, "requires": progress.catalog.missing(target, progress.passed),
@@ -399,6 +439,12 @@ class University:
 
     def reset(self, branch, snapshot):
         return self.transact(lambda p, a: a("reset", {"branch": branch, "snapshot": snapshot}), write=True)
+
+    def rollback(self, snapshot, expected_main):
+        def operation(progress, append):
+            restored = append("rollback_merge", {"merge": expected_main, "snapshot": snapshot})
+            return {"main": restored, "rolled_back": expected_main, "snapshot": snapshot}
+        return self.transact(operation, write=True)
 
     def export(self):
         return self.transact(lambda p, _: {"schema_version": 1, "learner": p.learner,

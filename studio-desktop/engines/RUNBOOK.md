@@ -43,6 +43,8 @@ The [Studio University smoke workflow](../../.github/workflows/studio-university
 | Grader or validator exits unexpectedly | Run the [artifact lab example](UNIVERSITY-ARTIFACT-LAB.md#run-the-sample) with a separate fixture folder and ledger, then rerun `university validate-record` on the resulting JSON. |
 | Unexpected score, branch, or receipt | Run `python studio-desktop/test/university-artifacts.py` and compare the failing check with the artifact lab rubric. Keep the fixture and grader on the same Studio revision. |
 
+The [University review workflow](UNIVERSITY-WORKFLOW.md) describes how to review a lab branch and roll back a University merge.
+
 ## Use Intelligence Preferences
 
 1. On macOS, choose **Lightek Studio → Intelligence Preferences**. Select **PNG compression** or **Render threads**, then choose **Queue Benchmark**. The benchmark runs on built-in synthetic assets after the editor and render workers become quiet.

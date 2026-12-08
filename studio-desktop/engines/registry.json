@@ -17,7 +17,7 @@
       ]
     },
     "lightek-intelligence": {
-      "version": "1.10.0",
+      "version": "1.11.0",
       "requires": {
         "cad": 1,
         "frame-evaluator": 1,
@@ -44,6 +44,7 @@
         "lightek_intelligence/university/scoring.py",
         "lightek_intelligence/university/smoke.py",
         "lightek_intelligence/university/studio.py",
+        "lightek_intelligence/university/workflow.py",
         "rollback.command",
         "schemas/intelligence-sme-report.v1.schema.json",
         "schemas/intelligence-telemetry.v1.schema.json",

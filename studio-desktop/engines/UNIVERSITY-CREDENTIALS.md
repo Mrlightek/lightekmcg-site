@@ -37,7 +37,7 @@ Replace `TRUSTED_TRANSCRIPT_DIGEST` with the full `transcript_sha256` from a sep
 
 The transcript contains award types and curriculum references, mastery at issuance, UTC dates, main receipts, and revocation hashes when applicable. It omits learner identifiers, recipes, grading evidence, branch payloads, and local paths. References such as `pipeline/delivery-capstone` are portable curriculum IDs. Credential IDs and receipts are opaque public integrity references. Authentication and signing material belong in LightekVault::Service or the OS keychain. The JSON and CLI exit codes give future hosts a verification interface independent of the Studio UI.
 
-A transcript includes issued and revoked awards, with the original issuance receipt for each. Assessment, course, and module awards earned in the same merge have distinct IDs. Keep the existing `university export` command for private ledger backup or full replay. Its contents are richer than the public transcript.
+A transcript includes issued and revoked awards, with the original issuance receipt for each. If a [University rollback](UNIVERSITY-WORKFLOW.md#roll-back-the-latest-merge) revokes an award and a fresh merge later qualifies again, the transcript includes both the revoked award and the new credential. Assessment, course, and module awards earned in the same merge have distinct IDs. Keep the existing `university export` command for private ledger backup or full replay. Its contents are richer than the public transcript.
 
 ## Record a revocation
 

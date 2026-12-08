@@ -10,6 +10,7 @@ from ..store import default_workflow_path
 from . import Curriculum, University, verify
 from .credentials import status as credential_status, verify_transcript
 from .lab_record import validate as validate_record
+from .workflow import review
 
 
 def artifact_options(parser):
@@ -45,7 +46,18 @@ def register(parser):
     build.add_argument("recipe", type=Path)
     build.add_argument("--branch")
     build.add_argument("--preset-mode", choices=("draft", "final"), default="final")
-    artifact_options(commands.add_parser("grade-artifacts"))
+    build.add_argument("--workflow", action="store_true")
+    grade = commands.add_parser("grade-artifacts")
+    artifact_options(grade)
+    grade.add_argument("--workflow", action="store_true")
+    flow = commands.add_parser("workflow")
+    flow.add_argument("attempt")
+    flow.add_argument("--merge", choices=("manual", "auto"))
+    flow.add_argument("--expect-main")
+    flow.add_argument("--transcript", action="store_true")
+    rollback = commands.add_parser("rollback")
+    rollback.add_argument("snapshot")
+    rollback.add_argument("--expect-main", required=True)
     verify_artifacts = commands.add_parser("verify-artifacts")
     verify_artifacts.add_argument("attempt")
     verify_artifacts.add_argument("project", type=Path)
@@ -66,6 +78,7 @@ def register(parser):
     policy = commands.add_parser("policy")
     policy.add_argument("--auto-enroll", choices=("on", "off"), required=True)
     policy.add_argument("--auto-merge", choices=("on", "off"), required=True)
+    policy.add_argument("--allow-could", action="store_true")
     verify = commands.add_parser("verify")
     verify.add_argument("export", type=Path)
     verify.add_argument("--expected-head")
@@ -118,10 +131,16 @@ def run(args, read_json):
     if command == "enroll":
         return ledger.enroll(args.assessment)
     if command == "submit":
-        return ledger.submit(args.assessment, read_json(args.recipe, maximum=32768), args.branch,
-                             preset_mode=args.preset_mode)
+        result = ledger.submit(args.assessment, read_json(args.recipe, maximum=32768), args.branch,
+                               preset_mode=args.preset_mode)
+        return review(ledger, result["attempt"]) if args.workflow else result
     if command == "grade-artifacts":
-        return ledger.submit_artifacts(args.project, args.preset_mode, args.branch)["record"]
+        result = ledger.submit_artifacts(args.project, args.preset_mode, args.branch)
+        return review(ledger, result["attempt"]) if args.workflow else result["record"]
+    if command == "workflow":
+        return review(ledger, args.attempt, args.merge, args.expect_main, args.transcript)
+    if command == "rollback":
+        return ledger.rollback(args.snapshot, args.expect_main)
     if command == "verify-artifacts":
         return ledger.verify_artifacts(args.attempt, args.project)
     if command == "record":
@@ -133,7 +152,7 @@ def run(args, read_json):
     if command == "reset":
         return ledger.reset(args.branch, args.snapshot)
     if command == "policy":
-        return {"receipt": ledger.policy(args.auto_enroll == "on", args.auto_merge == "on")}
+        return {"receipt": ledger.policy(args.auto_enroll == "on", args.auto_merge == "on", args.allow_could)}
     raise ValueError("Unknown University command.")
 
 

@@ -81,7 +81,8 @@ def validate_report(report):
     snapshot = report["rollback"]
     check(snapshot["snapshot_id"] == snapshot["previous_main_commit"],
           "The snapshot ID must identify the previous main commit.")
-    check(snapshot["command"] == rollback_command(snapshot["snapshot_id"]), "Invalid rollback command.")
+    command = university_rollback_command if report["report_version"] == "university-1" else rollback_command
+    check(snapshot["command"] == command(snapshot["snapshot_id"]), "Invalid rollback command.")
     names = set()
     for branch in report["branches"]:
         name = branch["branch_name"]
@@ -102,6 +103,10 @@ def validate_report(report):
 
 def rollback_command(snapshot):
     return "./rollback.command " + snapshot
+
+
+def university_rollback_command(snapshot):
+    return "university rollback " + snapshot
 
 
 def report_entry(detail):

@@ -43,3 +43,5 @@ jobs:
         run: python studio-desktop/test/university-artifacts.py
       - name: Check University credential verification and transcript privacy
         run: python studio-desktop/test/university-credentials.py
+      - name: Check University lab review, branch merges, and snapshot rollback
+        run: python studio-desktop/test/university-workflow.py

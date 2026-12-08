@@ -27,19 +27,18 @@ def credential_id(award):
 
 
 def award_by_id(progress, identifier):
-    return next((award for award in progress.credentials.values() if credential_id(award) == identifier), None)
+    return progress.issued_awards.get(identifier)
 
 
 def main_receipt(progress, entry):
-    attempt = progress.attempts[entry]
     merge = progress.advancements.get(entry)
-    award = progress.credentials.get(progress.catalog.get(attempt["target"])["kind"] + ":" + attempt["target"])
     if merge is None:
         return {"entry_id": entry, "target_branch": "main", "status": "pending",
                 "credential_id": None, "verified_hash": entry}
-    identifier = credential_id(award)
+    identifier = credential_id(progress.attempt_awards[entry])
+    revoked = identifier in progress.revocations or entry in progress.attempt_rollbacks
     return {"entry_id": entry, "target_branch": "main",
-            "status": "revoked" if identifier in progress.revocations else "issued",
+            "status": "revoked" if revoked else "issued",
             "credential_id": identifier, "verified_hash": merge}
 
 
@@ -80,8 +79,9 @@ def verify_claim(progress, claim):
         return status("tampered", "status_mismatch")
     result = status("valid" if expected["status"] == "issued" else expected["status"])
     result["credential_ledger"] = expected
-    if request_id in progress.revocations:
-        result["revocation_hash"] = progress.revocations[request_id]["digest"]
+    revocation = progress.revocations.get(request_id) or progress.attempt_rollbacks.get(entry)
+    if revocation:
+        result["revocation_hash"] = revocation["digest"]
     return result
 
 
@@ -98,7 +98,7 @@ def award_row(progress, award):
 def transcript(progress):
     body = {"schema_version": 1, "target_branch": "main", "ledger_head": progress.events[-1]["digest"],
             "curriculum_sha256": progress.catalog.digest,
-            "credentials": [award_row(progress, award) for _, award in sorted(progress.credentials.items())]}
+            "credentials": [award_row(progress, award) for _, award in sorted(progress.issued_awards.items())]}
     return {**body, "transcript_sha256": content_id(body)}
 
 
@@ -114,7 +114,7 @@ def verify_transcript(document, expected_hash=None, local=None):
             item = row["credential_ledger"]
             ref = row["kind"], row["award_ref"]
             revoked = item["status"] == "revoked"
-            check(safe_path(row["award_ref"]) and ref not in seen and item["verified_hash"] != item["entry_id"]
+            check(safe_path(row["award_ref"]) and (revoked or ref not in seen) and item["verified_hash"] != item["entry_id"]
                   and (row["revoked_at"] is not None) == (row["revocation_hash"] is not None) == revoked,
                   "Invalid transcript award.")
             if row["kind"] in ("course", "module"):
@@ -123,7 +123,8 @@ def verify_transcript(document, expected_hash=None, local=None):
                 calculated = "ltk-credential-" + item["verified_hash"]
             check(item["credential_id"] == calculated and calculated not in identifiers,
                   "Invalid or duplicate transcript credential ID.")
-            seen.add(ref)
+            if not revoked:
+                seen.add(ref)
             identifiers.add(calculated)
     except ValueError:
         return {"status": "tampered", "valid": False, "reason": "invalid_transcript"}

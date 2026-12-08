@@ -52,6 +52,10 @@ python3 -m lightek_intelligence university status
 
 Set `attempt_id` to the receipt returned by `submit`. The worked matte recipe demonstrates register syntax. To submit branch work, pass `--branch "$branch_name"`. To reset it, run `university reset "$branch_name" --snapshot "$branch_snapshot"`. To enable automatic enrollment while keeping manual review, run `university policy --auto-enroll on --auto-merge off`. Use the existing native Python launcher on Windows.
 
+## Branch review and rollback
+
+Use the [University review workflow](UNIVERSITY-WORKFLOW.md) to combine the Lab Record, SME branch report, reviewed merge, and credential verification. The Studio University panel displays the same SME assessment for a named branch.
+
 ## Credential ledger and verification
 
 Use the [credential verification and transcript guide](UNIVERSITY-CREDENTIALS.md) to verify an award and export a shareable summary. The private ledger export below is for replay and recovery.

@@ -262,3 +262,16 @@ LTK_CHROMIUM=/path/to/chromium node studio-desktop/test/workflow.cjs
 ```
 
 The test uses Playwright from the caller's Node environment. Set `LTK_STUDIO_URL` for another port and `LTK_TEST_OUTPUT` for the output directory. Set `LTK_BLEND_FIXTURE` to the original **Lightek-Date-Night-Furniture-and-Lenses.blend** to include the migration check. The test generates four takes, edits cast and set values, saves and reopens the project, and exports the full cut.
+
+
+## Cloud Workspaces on macOS
+
+Use **Cloud** in the toolbar or **Cloud → Cloud Workspaces** in the Mac menu. Choose Production, Staging, or Local. Set the origin to the website or member backend that owns the content. Production starts at `https://lightekmcg.com`. Staging accepts an explicit HTTPS origin. Local defaults to `http://localhost:3000`.
+
+Choose **Sign in**, complete the site's regular sign-in flow, return to Studio, and select **Verify account**. The isolated cloud view opens existing PWA and dashboard workflows for social, communities, channels, pages, sections, campaigns, commerce, business, direct messages, and email. When a provider's login or a download requires a separate browser, use **Open in Browser**. The app stores the origin's session with macOS Keychain. The web server retains its existing Vault, account, site and permission checks.
+
+**Queue an action** saves a post, comment, reply, media publication, or page-title update to the Mac's outbox. Use the latest saved MP4 or show bundle, choose a file, or save the current Stage frame. A blank community slug publishes to the account's public feed. A slug sends to that community under the existing posting policy. Publishing a .ltkshow shares its included assets. Keep private references out of public bundles.
+
+The app can attempt a sync after queueing while online, or when the open Cloud workspace sees a connection return. **Sync now** processes a bounded batch and checks previously accepted receipts. During playback and rendering, actions remain queued. A message whose delivery is uncertain is held for review so retrying a connection does not send a second reply. Scope is checked again against the signed-in account and site before submitting the outbox.
+
+The server routes in this branch add version-checked page-title updates and .ltkshow uploads and downloads. Deploy those Rails and PWA changes to the chosen environment before using those two operations. Other editing and business workflows use the existing online PWA and dashboard surfaces.

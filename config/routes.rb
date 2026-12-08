@@ -1022,6 +1022,9 @@ get "manifest"       => "rails/pwa#manifest",       as: :pwa_manifest
   post "/api/lightek/pwa/studio/spatial", to: "api/lightek_pwa#spatial_session"
   post "/internal/studio/spatial/commit", to: "api/studio/spatial_commits#create"
   post "/api/lightek/pwa/uploads", to: "api/lightek_pwa#upload"
+  get "/api/studio-desktop/pages/:id", to: "api/studio/desktop_cloud#page"
+  patch "/api/studio-desktop/pages/:id", to: "api/studio/desktop_cloud#update_page"
+  post "/api/studio-desktop/show-uploads", to: "api/studio/desktop_cloud#show_upload"
   get "/api/nevaeh/executions/:id", to: "api/nevaeh#execution"
 
   get "/api/nevaeh/bootstrap",

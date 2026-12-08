@@ -8,6 +8,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
     private var process: Process?
     private var origin: URL?
     private var metalStage: MetalStage?
+    private var cloud: LightekCloudBridge?
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         let main = NSMenu()
@@ -132,6 +133,9 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         addCommand("Render Preview MP4…", "export", to: finish, key: "e")
         addBlenderTools(["Apply Frame Rate"], to: finish)
 
+        let cloudMenu = menu("Cloud")
+        addCommand("Cloud Workspaces…", "cloud-workspaces", to: cloudMenu)
+
         let windowMenu = menu("Window")
         windowMenu.addItem(withTitle: "Minimize", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
         windowMenu.addItem(withTitle: "Zoom", action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")
@@ -227,6 +231,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         configuration.userContentController.add(self, name: "saveFile")
         configuration.userContentController.add(self, name: "portraitFit")
         configuration.userContentController.add(self, name: "voiceRack")
+        configuration.userContentController.add(self, name: "lightekCloud")
         if storyboardModel != nil {
             configuration.userContentController.add(self, name: "storyboardModel")
         }
@@ -252,6 +257,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
             backing: .buffered, defer: false
         )
         window.title = "Lightek Studio"
+        cloud = LightekCloudBridge(window: window)
         window.minSize = NSSize(width: 780, height: 610)
         let content = NSView(frame: window.contentLayoutRect)
         webView.frame = content.bounds
@@ -451,8 +457,24 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         }
     }
 
+    private func cloudMessage(_ message: WKScriptMessage) {
+        guard message.frameInfo.isMainFrame, let url = message.frameInfo.request.url,
+              let local = origin, url.scheme == local.scheme, url.host == local.host, url.port == local.port,
+              let payload = message.body as? [String: Any], let id = payload["request"] as? String,
+              id.count <= 80, let cloud = cloud else { return }
+        Task { @MainActor in
+            let result: [String: Any]
+            do { result = try await cloud.command(payload) }
+            catch { result = ["error": error.localizedDescription] }
+            if let script = self.javaScriptJSON([id, result] as [Any]) {
+                message.webView?.evaluateJavaScript("window.lightekCloudResult?.(...\(script))")
+            }
+        }
+    }
+
     func userContentController(_ userContentController: WKUserContentController,
                                didReceive message: WKScriptMessage) {
+        if message.name == "lightekCloud" { cloudMessage(message); return }
         if message.name == "metalStage" { metalMessage(message); return }
         if message.name == "portraitFit" { portraitMessage(message); return }
         if message.name == "voiceRack" { voiceRackMessage(message); return }
@@ -470,6 +492,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
             if answer == .OK, let url = panel.url {
                 do {
                     try data.write(to: url, options: .atomic)
+                    self.cloud?.remember(url)
                     result = "saved"
                 } catch {
                     self.showError(error.localizedDescription)

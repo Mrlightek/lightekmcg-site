@@ -22,6 +22,13 @@ jobs:
         run: xcrun -sdk macosx metal -std=macos-metal2.3 -mmacosx-version-min=11.0 -c studio-desktop/macos/Stage3D.metal -o "$RUNNER_TEMP/Stage3D.air"
       - name: Build and verify the signed universal bundle
         run: bash studio-desktop/macos/Build-Lightek-Studio.command --universal --build-only
+      - name: Verify Cloud origin and outbox behavior
+        run: |
+          python3 studio-desktop/test/native-cloud-outbox.py
+          ruby -c app/controllers/api/studio/desktop_cloud_controller.rb
+          ruby -c app/controllers/api/lightek_pwa_controller.rb
+          ruby -c app/models/post.rb
+          ruby -c config/routes.rb
       - name: Verify the native Storyboard model transport
         run: python3 studio-desktop/test/native-storyboard-model.py
       - name: Verify the Big Sur voice runtime is in the signed bundle

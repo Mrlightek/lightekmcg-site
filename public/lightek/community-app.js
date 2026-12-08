@@ -55,6 +55,7 @@
       // or executable URLs even when a legacy record contains one.
       const url = String(file.url || '');
       if (!url.startsWith('/api/lightek/pwa/posts/')) return '';
+      if(file.content_type==='application/vnd.lightek.show+json')return `<p><a class="btn sm" href="${esc(url)}" download>Download ${esc(file.filename||'show.ltkshow')}</a></p>`;
       if (file.content_type.startsWith('image/')) return `<img class="pwa-media" src="${esc(url)}" alt="${esc(p.title || file.filename)}" loading="lazy">`;
       if (file.content_type.startsWith('video/')) return `<video class="pwa-media" src="${esc(url)}" controls playsinline preload="metadata"></video>`;
       return `<audio class="pwa-media" src="${esc(url)}" controls preload="none"></audio>`;

@@ -381,6 +381,9 @@ class ChunkQueue:
                 "ffmpeg": bool(self.executable("ffmpeg")), "parallelism": 1}
 
     def dispatch(self, command, data):
+        if command == "busy":
+            with self.lock:
+                return {"busy": bool(self.active)}
         if command == "settings":
             if "blender" in data:
                 value = data["blender"]

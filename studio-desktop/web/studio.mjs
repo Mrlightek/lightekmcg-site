@@ -3374,7 +3374,33 @@ async function startStudio() {
     requestAnimationFrame(tick);
   }
 
+  let cloudWorkspace;
   async function action(key) {
+    if(key==='cloud-workspaces'){
+      cloudWorkspace??=await import('./lightek-cloud.mjs').then(({mountLightekCloud})=>mountLightekCloud($('cloud-workspaces'),{
+        activeProject:()=>project.title,
+        busy:async()=>playing||exporting||queueRunning||chunkBusy||Boolean((await chunkRequest('busy',{})).busy),
+        frameFile:async()=>{
+          const source=monitorSource();
+          if(!source)throw new Error('Select a Studio frame first.');
+          const clip=source.scene.timelineEdited?pictureAt(source.scene,source.time):null;
+          const media=renderMediaAt(clip,source.time);
+          const frame=document.createElement('canvas');
+          frame.width=960;frame.height=540;
+          if(media){
+            const painter=chunkExportPainter();
+            try{
+              await painter.draw(frame,media);
+              applyRenderedOverlays(frame,media);renderDeliveryOverlay(frame,source.scene,source.time);
+            }finally{painter.dispose();}
+          }else stage(frame,source.scene,source.time);
+          const blob=await new Promise(resolve=>frame.toBlob(resolve,'image/png'));
+          if(!blob)throw new Error('This frame could not be prepared.');
+          return download(blob,cleanName(project.title)+'-Frame.png');
+        }
+      }));
+      cloudWorkspace.open();return;
+    }
     if(key.startsWith('bible-')){if(!exporting&&!sequenceLoading)await bibleAction(key.slice(6));return;}
     if(key.startsWith('timeline-')){
       if(exporting||sequenceLoading||sequencing()||directing())return;
@@ -4723,7 +4749,7 @@ async function startStudio() {
     ['new',newProject],['new-scene',newDialogueScene],['sample',openSample],['open',()=>$('open').click()],['save',()=>$('save').click()],
     ['import',()=>$('import').click()],['rig',showTab('Rig')],['set',showTab('Set')],
     ['camera',showTab('Camera')],['voice',showTab('Voice')],['music',showTab('Music')],
-    ['captions',showTab('Captions')],['guides',()=>$('guides').click()],['add-line',()=>{switchTab('Voice');return action('add-line');}],
+    ['cloud-workspaces',()=>action('cloud-workspaces')],['captions',showTab('Captions')],['guides',()=>$('guides').click()],['add-line',()=>{switchTab('Voice');return action('add-line');}],
     ['generate',voiceAction('voice')],['align',voiceAction('align')],
     ['loop',()=>{if(tab!=='Music')switchTab('Music');return playBeat();}],
     ['score-wav',()=>action('bounce-score')],['mix-wav',()=>action('bounce')],

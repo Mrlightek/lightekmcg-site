@@ -258,3 +258,18 @@ footer {min-height:var(--status-height);padding:3px 12px;background:var(--panel)
 .clip.caption {background:#5a3a1b;border-color:#ad7945}
 .caption-colors {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .caption-colors input {width:100%;height:34px}
+#cloud-workspaces {position:fixed;inset:0;z-index:42;background:#0b1019bc;display:grid;place-items:center;padding:20px}
+#cloud-workspaces[hidden],.lightek-cloud [hidden] {display:none}
+.lightek-cloud {width:min(775px,100%);max-height:91vh;overflow:auto;padding:20px;background:var(--panel);border:1px solid var(--border);border-radius:10px}
+.lightek-cloud header {display:flex;align-items:center;justify-content:space-between}
+.lightek-cloud h2,.lightek-cloud h3 {margin:0}
+.lightek-cloud fieldset {margin:0;padding:0;border:0}
+.lightek-cloud input,.lightek-cloud textarea,.lightek-cloud select {width:100%;margin-bottom:8px}
+.lightek-cloud button {margin:3px 5px 4px 0}
+.cloud-connection {display:grid;grid-template-columns:minmax(90px,1fr) minmax(140px,2fr) auto;gap:10px;align-items:end}
+.cloud-modules {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}
+.cloud-modules section,.lightek-cloud details {padding:10px;border:1px solid var(--border);border-radius:5px}
+.lightek-cloud details {margin-top:8px}
+.lightek-cloud summary {cursor:pointer;font-weight:700}
+.lightek-cloud li {padding:8px 0;border-top:1px solid var(--border)}
+.lightek-cloud li span,.lightek-cloud li small {display:block;color:var(--muted)}

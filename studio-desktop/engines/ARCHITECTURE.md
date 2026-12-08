@@ -43,3 +43,5 @@ Future hosts can implement platform command adapters around the same contracts. 
 See the [update and rollback runbook](RUNBOOK.md) and [workflow rules](WORKFLOWS.md).
 
 See [SME report voices and evidence](SME-REPORTS.md) for the proposal-report interface.
+
+[Lightek University](UNIVERSITY.md) runs bounded lab recipes and retains private progression in a separate SQLite ledger. Its learning refs and credentials use their own data model.

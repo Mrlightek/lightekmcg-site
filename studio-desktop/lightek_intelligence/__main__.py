@@ -10,6 +10,7 @@ from .policy import SETTING_LIMITS, evaluate, recommend
 from .store import WorkflowStore, default_workflow_path
 from .contract import validate_report, ROLE
 from .sme import VOICES
+from .university import cli as university
 
 
 def evidence(path, maximum=65536):
@@ -56,11 +57,14 @@ def main():
     enable.add_argument("--allow-could-branches", action="store_true")
     commands.add_parser("validate-report").add_argument("report", type=Path)
     commands.add_parser("rollback").add_argument("commit", nargs="?")
+    university.register(commands.add_parser("university"))
     args = parser.parse_args()
     try:
         if args.command == "enable-auto" and args.min_score_delta is None and not 8 <= args.min_score <= 100:
             raise ValueError("Legacy minimum auto-merge score must be from 8 to 100.")
-        if args.command in ("evaluate", "recommend"):
+        if args.command == "university":
+            result = university.run(args, evidence)
+        elif args.command in ("evaluate", "recommend"):
             result = (evaluate if args.command == "evaluate" else recommend)(evidence(args.report))
         elif args.command == "validate-report":
             validate_report(evidence(args.report, maximum=1024 * 1024))

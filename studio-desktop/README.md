@@ -35,6 +35,10 @@ Studio packages its shot contracts, Intelligence, raster, CAD, JavaScript frame 
 - [SME voices and proposal reports](engines/SME-REPORTS.md)
 - [Update, package staging and recovery runbook](engines/RUNBOOK.md)
 
+## Lightek University
+
+Use `python3 -m lightek_intelligence university catalog` from `studio-desktop` to explore the curriculum. Lab builds, mastery milestones, branch practice, and credential verification run locally against a separate learner ledger. See the [University guide](engines/UNIVERSITY.md).
+
 ## Plan a scene
 
 Use **Plan** to write or import a Fountain screenplay and add production notes inside the Studio project. Select a scene in the outline and assign its speaker roles to the existing cast. Add timed camera notes such as **[[SHOT 0 WIDE]]** and **[[SHOT 3 PUSH_A]]** on their own lines. The current views are **WIDE**, **A**, **B**, **ESTABLISH**, **FULL_A**, **FULL_B**, **MED_A**, **MED_B**, **PUSH_A**, and **PUSH_B**. A and B refer to the first and second cast positions.

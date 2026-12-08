@@ -1,0 +1,1019 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lightekmcg.com/schemas/lightek-university.v1.schema.json",
+  "title": "Lightek University contracts v1",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/curriculum"
+    },
+    {
+      "$ref": "#/$defs/recipe"
+    },
+    {
+      "$ref": "#/$defs/branch"
+    },
+    {
+      "$ref": "#/$defs/credential"
+    },
+    {
+      "$ref": "#/$defs/ledger"
+    }
+  ],
+  "$defs": {
+    "rubric": {
+      "type": "object",
+      "required": [
+        "mastery",
+        "accuracy",
+        "reliability",
+        "operation_budget"
+      ],
+      "properties": {
+        "mastery": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "accuracy": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "reliability": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "operation_budget": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64
+        }
+      },
+      "additionalProperties": false
+    },
+    "curriculum": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "title",
+        "courses"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "courses": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "department",
+              "title",
+              "requires",
+              "modules"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60,
+                "pattern": "^[a-z][a-z0-9-]*$"
+              },
+              "department": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "requires": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60,
+                  "pattern": "^[a-z][a-z0-9-]*$"
+                },
+                "minItems": 0,
+                "maxItems": 16
+              },
+              "modules": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "inputs",
+                    "cases",
+                    "assessments"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 60,
+                      "pattern": "^[a-z][a-z0-9-]*$"
+                    },
+                    "inputs": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 60,
+                        "pattern": "^[a-z][a-z0-9_-]*$"
+                      },
+                      "minItems": 1,
+                      "maxItems": 8
+                    },
+                    "cases": {
+                      "type": "array",
+                      "items": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": -100000,
+                          "maximum": 100000
+                        },
+                        "minItems": 1,
+                        "maxItems": 8
+                      },
+                      "minItems": 3,
+                      "maxItems": 64
+                    },
+                    "assessments": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "kind",
+                          "assignment",
+                          "outputs",
+                          "rubric"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 60,
+                            "pattern": "^[a-z][a-z0-9-]*$"
+                          },
+                          "kind": {
+                            "enum": [
+                              "lab",
+                              "checkpoint",
+                              "capstone",
+                              "elective",
+                              "honors"
+                            ]
+                          },
+                          "assignment": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 1000
+                          },
+                          "outputs": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 60,
+                              "pattern": "^[a-z][a-z0-9_-]*$"
+                            },
+                            "minItems": 1,
+                            "maxItems": 8
+                          },
+                          "rubric": {
+                            "$ref": "#/$defs/rubric"
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      "minItems": 1,
+                      "maxItems": 64
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "minItems": 1,
+                "maxItems": 16
+              }
+            },
+            "additionalProperties": false
+          },
+          "minItems": 1,
+          "maxItems": 16
+        }
+      },
+      "additionalProperties": false
+    },
+    "operand": {
+      "oneOf": [
+        {
+          "type": "integer",
+          "minimum": -100000,
+          "maximum": 100000
+        },
+        {
+          "type": "object",
+          "required": [
+            "ref"
+          ],
+          "properties": {
+            "ref": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 71
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "recipe": {
+      "type": "object",
+      "required": [
+        "steps",
+        "outputs"
+      ],
+      "properties": {
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "op",
+              "a",
+              "b"
+            ],
+            "properties": {
+              "op": {
+                "enum": [
+                  "add",
+                  "sub",
+                  "mul",
+                  "div",
+                  "min",
+                  "max",
+                  "ceil_div"
+                ]
+              },
+              "a": {
+                "$ref": "#/$defs/operand"
+              },
+              "b": {
+                "$ref": "#/$defs/operand"
+              }
+            },
+            "additionalProperties": false
+          },
+          "minItems": 0,
+          "maxItems": 64
+        },
+        "outputs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/operand"
+          },
+          "minItems": 1,
+          "maxItems": 8
+        }
+      },
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object",
+      "required": [
+        "cases",
+        "failed_builds",
+        "operations",
+        "accuracy",
+        "reliability",
+        "efficiency",
+        "mastery",
+        "passed",
+        "recipe_sha256"
+      ],
+      "properties": {
+        "cases": {
+          "type": "integer",
+          "minimum": 3,
+          "maximum": 64
+        },
+        "failed_builds": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 64
+        },
+        "operations": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 64
+        },
+        "accuracy": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "reliability": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "efficiency": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "mastery": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "passed": {
+          "type": "boolean"
+        },
+        "recipe_sha256": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "policy": {
+      "type": "object",
+      "required": [
+        "auto_enroll",
+        "auto_merge"
+      ],
+      "properties": {
+        "auto_enroll": {
+          "type": "boolean"
+        },
+        "auto_merge": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "enrollment": {
+      "type": "object",
+      "required": [
+        "name",
+        "target",
+        "reason",
+        "snapshot",
+        "automatic"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140,
+          "pattern": "^(should|could)/[a-z0-9-]+$"
+        },
+        "target": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 121,
+          "pattern": "^[a-z][a-z0-9-]*/[a-z][a-z0-9-]*$"
+        },
+        "reason": {
+          "enum": [
+            "elective",
+            "remediation",
+            "prerequisite"
+          ]
+        },
+        "snapshot": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "automatic": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "branch": {
+      "type": "object",
+      "required": [
+        "name",
+        "target",
+        "reason",
+        "snapshot",
+        "automatic",
+        "status"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140,
+          "pattern": "^(should|could)/[a-z0-9-]+$"
+        },
+        "target": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 121,
+          "pattern": "^[a-z][a-z0-9-]*/[a-z][a-z0-9-]*$"
+        },
+        "reason": {
+          "enum": [
+            "elective",
+            "remediation",
+            "prerequisite"
+          ]
+        },
+        "snapshot": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "automatic": {
+          "type": "boolean"
+        },
+        "status": {
+          "enum": [
+            "open",
+            "merged",
+            "reset"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "credential": {
+      "type": "object",
+      "required": [
+        "kind",
+        "id",
+        "mastery",
+        "at",
+        "receipt",
+        "attempt"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "lab",
+            "checkpoint",
+            "capstone",
+            "elective",
+            "honors",
+            "course",
+            "module"
+          ]
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60,
+              "pattern": "^[a-z][a-z0-9-]*$"
+            },
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 121,
+              "pattern": "^[a-z][a-z0-9-]*/[a-z][a-z0-9-]*$"
+            }
+          ]
+        },
+        "mastery": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{6}Z$"
+        },
+        "receipt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "attempt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "entry": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "seq",
+            "previous",
+            "at",
+            "kind",
+            "data",
+            "digest"
+          ],
+          "properties": {
+            "seq": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9999
+            },
+            "previous": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "pattern": "^[a-f0-9]{64}$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "at": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{6}Z$"
+            },
+            "kind": {
+              "const": "genesis"
+            },
+            "data": {
+              "type": "object",
+              "required": [
+                "learner",
+                "curriculum"
+              ],
+              "properties": {
+                "learner": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 32,
+                  "pattern": "^[a-f0-9]{32}$"
+                },
+                "curriculum": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "additionalProperties": false
+            },
+            "digest": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "seq",
+            "previous",
+            "at",
+            "kind",
+            "data",
+            "digest"
+          ],
+          "properties": {
+            "seq": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9999
+            },
+            "previous": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "pattern": "^[a-f0-9]{64}$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "at": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{6}Z$"
+            },
+            "kind": {
+              "const": "policy"
+            },
+            "data": {
+              "$ref": "#/$defs/policy"
+            },
+            "digest": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "seq",
+            "previous",
+            "at",
+            "kind",
+            "data",
+            "digest"
+          ],
+          "properties": {
+            "seq": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9999
+            },
+            "previous": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "pattern": "^[a-f0-9]{64}$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "at": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{6}Z$"
+            },
+            "kind": {
+              "const": "enroll"
+            },
+            "data": {
+              "$ref": "#/$defs/enrollment"
+            },
+            "digest": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "seq",
+            "previous",
+            "at",
+            "kind",
+            "data",
+            "digest"
+          ],
+          "properties": {
+            "seq": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9999
+            },
+            "previous": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "pattern": "^[a-f0-9]{64}$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "at": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{6}Z$"
+            },
+            "kind": {
+              "const": "attempt"
+            },
+            "data": {
+              "type": "object",
+              "required": [
+                "target",
+                "branch",
+                "recipe",
+                "result"
+              ],
+              "properties": {
+                "target": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 121,
+                  "pattern": "^[a-z][a-z0-9-]*/[a-z][a-z0-9-]*$"
+                },
+                "branch": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 140,
+                      "pattern": "^(should|could)/[a-z0-9-]+$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "recipe": {
+                  "$ref": "#/$defs/recipe"
+                },
+                "result": {
+                  "$ref": "#/$defs/result"
+                }
+              },
+              "additionalProperties": false
+            },
+            "digest": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "seq",
+            "previous",
+            "at",
+            "kind",
+            "data",
+            "digest"
+          ],
+          "properties": {
+            "seq": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9999
+            },
+            "previous": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "pattern": "^[a-f0-9]{64}$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "at": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{6}Z$"
+            },
+            "kind": {
+              "const": "merge"
+            },
+            "data": {
+              "type": "object",
+              "required": [
+                "attempt",
+                "previous_main",
+                "automatic",
+                "awards"
+              ],
+              "properties": {
+                "attempt": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "pattern": "^[a-f0-9]{64}$"
+                },
+                "previous_main": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "pattern": "^[a-f0-9]{64}$"
+                },
+                "automatic": {
+                  "type": "boolean"
+                },
+                "awards": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "kind",
+                      "id"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "enum": [
+                          "lab",
+                          "checkpoint",
+                          "capstone",
+                          "elective",
+                          "honors",
+                          "course",
+                          "module"
+                        ]
+                      },
+                      "id": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 60,
+                            "pattern": "^[a-z][a-z0-9-]*$"
+                          },
+                          {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 121,
+                            "pattern": "^[a-z][a-z0-9-]*/[a-z][a-z0-9-]*$"
+                          }
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "minItems": 0,
+                  "maxItems": 3
+                }
+              },
+              "additionalProperties": false
+            },
+            "digest": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "seq",
+            "previous",
+            "at",
+            "kind",
+            "data",
+            "digest"
+          ],
+          "properties": {
+            "seq": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9999
+            },
+            "previous": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "pattern": "^[a-f0-9]{64}$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "at": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{6}Z$"
+            },
+            "kind": {
+              "const": "reset"
+            },
+            "data": {
+              "type": "object",
+              "required": [
+                "branch",
+                "snapshot"
+              ],
+              "properties": {
+                "branch": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 140,
+                  "pattern": "^(should|could)/[a-z0-9-]+$"
+                },
+                "snapshot": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "additionalProperties": false
+            },
+            "digest": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "ledger": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "learner",
+        "curriculum_sha256",
+        "main",
+        "head",
+        "entries",
+        "credentials"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "learner": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[a-f0-9]{32}$"
+        },
+        "curriculum_sha256": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "main": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "head": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/entry"
+          },
+          "minItems": 1,
+          "maxItems": 10000
+        },
+        "credentials": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/credential"
+          },
+          "minItems": 0,
+          "maxItems": 10000
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

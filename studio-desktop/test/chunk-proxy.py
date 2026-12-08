@@ -17,6 +17,8 @@ s=bpy.context.scene
 s.frame_set(13)
 obj=bpy.data.objects['Nevaeh proxy']
 mesh=obj.data
+physics=s.get('Lightek physics cache')
+cloth=[key.value for key in mesh.shape_keys.key_blocks if key.name!='Basis'] if mesh.shape_keys else []
 uv=list(mesh.uv_layers.active.data)
 values=[tuple(loop.uv) for loop in uv]
 anim=s.camera.animation_data.action
@@ -26,7 +28,7 @@ print("RESULT: "+json.dumps(dict(vertices=len(mesh.vertices),faces=len(mesh.poly
  lens=s.camera.data.lens,rot=list(s.camera.rotation_euler),engine=s.render.engine,view=obj['Reference view'],first=s.frame_start,last=s.frame_end,
  bloom=any(n.bl_idname=='CompositorNodeGlare' for n in s.node_tree.nodes),focus=s.camera.data.dof.use_dof,
  particles=sum('billboard' in item.name for item in s.objects),modes=sorted({key.interpolation for c in curves for key in c.keyframe_points}),
- noise=sum(len(c.modifiers) for c in curves))))
+ noise=sum(len(c.modifiers) for c in curves),physics=physics,cloth=cloth,delta=list(obj.delta_location))))
 """
 
 with tempfile.TemporaryDirectory() as directory:
@@ -45,13 +47,17 @@ with tempfile.TemporaryDirectory() as directory:
                    dict(frame=0, properties=dict(x=.4), interpolation="BEZIER"),
                    dict(frame=24, properties=dict(x=.6, scale=1.15, squash=.9, rotate=6), interpolation="LINEAR")
                ])], camera=[dict(frame=24, properties=dict(pan=.2, zoom=1.1), interpolation="LINEAR")]))
+    job["physicsCache"] = str(root / "physics")
+    job["physics"] = [dict(name="cloth_sway", at=0, actor=0, partner=-1, mass=1, restitution=.1,
+                           gravity=[0, 0, -9.81], wind=[0, 2, 0], preroll=8)]
     results = []
     for start in (0, 12):
         config, blend = root / "job.json", root / f"chunk-{start}.blend"
         config.write_text(json.dumps({**job, "startFrame": start, "endFrame": start+24, "startOffset": start/24}))
-        subprocess.run([BLENDER, "--background", "--factory-startup", "--threads", "2", "--python-exit-code", "2",
+        render = subprocess.run([BLENDER, "--background", "--factory-startup", "--threads", "2", "--python-exit-code", "2",
                         "--python", str(STUDIO / "chunk_blender.py"), "--", str(config), "--inspect", str(blend)],
-                       check=True, timeout=75, capture_output=True)
+                       check=True, timeout=75, capture_output=True, text=True)
+        assert ("LTK_PHYSICS baked " if start == 0 else "LTK_PHYSICS reused ") in render.stdout
         output = subprocess.run([BLENDER, "--background", str(blend), "--threads", "2", "--python-exit-code", "2",
                                  "--python", str(inspect)], check=True, timeout=75, capture_output=True, text=True).stdout
         results.append(json.loads(next(line.split("RESULT: ",1)[1] for line in output.splitlines() if "RESULT: " in line)))
@@ -61,7 +67,9 @@ with tempfile.TemporaryDirectory() as directory:
     assert first["first"] == 1 and second["first"] == 13
     assert first["bloom"] and first["focus"] and first["particles"] == 12 and first["noise"] == 3
     assert first["modes"] == ["BEZIER", "LINEAR"]
-    for key in ("position", "camera", "lens", "rot"):
+    assert first["physics"] and max(first["cloth"]) > .01
+    assert len(list((root / "physics").glob("*.json"))) == 1
+    for key in ("position", "camera", "lens", "rot", "physics", "cloth", "delta"):
         assert first[key] == second[key], (key, first[key], second[key])
     assert first["position"][0] > -.35
-    print("Verified Blender UV islands, selected texture view, sparse F-curves, FX recipes, and deterministic overlap between chunks.")
+    print("Verified Blender UV islands, selected texture view, sparse F-curves, FX, and a cached cloth mesh pose shared across chunks.")

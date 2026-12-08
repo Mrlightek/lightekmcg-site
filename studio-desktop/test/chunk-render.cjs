@@ -4,6 +4,16 @@ const {execFileSync}=require('node:child_process');
 const {chromium}=require('playwright');
 
 (async()=>{
+  const {compilePhysics}=await import('../web/chunk-physics.mjs');
+  const cast=[{actor:'nevaeh',name:'Nevaeh'},{actor:'havic',name:'Havic James'}];
+  assert.equal(compilePhysics('No cues. [FX: flash_hit]',cast,72),undefined);
+  assert.equal(compilePhysics('[PHYS: none]',cast,72),undefined);
+  const cues=compilePhysics('[PHYS: collide @ .5 actor=Nevaeh with="Havic James" wind=0,1,0 preroll=4] [PHYS: none @ 2]',cast,72);
+  assert.deepEqual(cues.map(({name,at,actor,partner,wind,preroll})=>({name,at,actor,partner,wind,preroll})),[
+    {name:'collide',at:12,actor:0,partner:1,wind:[0,1,0],preroll:4},
+    {name:'none',at:48,actor:-1,partner:-1,wind:[0,0,0],preroll:0}
+  ]);
+  assert.throws(()=>compilePhysics('[PHYS: bounce wind=0,21,0]',cast,72),/wind needs/);
   const browser=await chromium.launch({executablePath:process.env.LTK_CHROMIUM,args:['--no-sandbox']});
   try{
     const page=await browser.newPage({viewport:{width:1440,height:900},acceptDownloads:true});
@@ -33,7 +43,7 @@ const {chromium}=require('playwright');
         {id:'manual',name:'Authored insert',start:1.5,focal:60,target:'both'}]});
     await native('storyboard');
     await button('Add scene block').click();
-    await page.getByLabel('Scene action').fill('The cast waits by the door. [FX: flash_hit @ .1 + .24] [BEAT: nevaeh @ .5 x=.55 scale=1.1]');
+    await page.getByLabel('Scene action').fill('The cast waits by the door. [FX: flash_hit @ .1 + .24] [BEAT: nevaeh @ .5 x=.55 scale=1.1] [PHYS: bounce @ .2 actor=Nevaeh preroll=3]');
     await page.getByLabel('Duration (frames)').fill('72');
     await page.getByLabel('Video backend',{exact:true}).selectOption('pluggable_ai_video');
     await page.getByLabel('Select block for render').check();
@@ -45,7 +55,11 @@ const {chromium}=require('playwright');
     await button('Queue Entire Storyboard').click();
     await page.getByText('3 storyboard video chunks queued',{exact:true}).waitFor();
     const jobs=page.locator('.chunk-job');
+    await jobs.first().getByLabel('Chunk backend').selectOption('headless_blender');
+    await jobs.first().getByText(/Physics queued/).waitFor();
     await jobs.first().getByRole('button',{name:'Cancel Chunk',exact:true}).click();
+    await button('Clear Physics Cache').click();
+    await page.getByText('Physics cache cleared',{exact:true}).waitFor();
     await button('Run Chunk Queue').click();
     await page.getByText(/Picture placed/).waitFor({timeout:12000});
     await page.getByText(/A Picture clip already occupies this range/).first().waitFor();

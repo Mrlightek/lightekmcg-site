@@ -608,7 +608,7 @@ async function startStudio() {
         }
       }
       const signature=JSON.stringify(chunkJobs.map(job=>[
-        job.id,job.status,job.progress,job.backend,job.archived,job.errorLog,source.videoRender.placed.includes(job.id)
+        job.id,job.status,job.progress,job.backend,job.archived,job.errorLog,job.physicsStatus,source.videoRender.placed.includes(job.id)
       ]));
       if(changed){
         mark();timeline();seek(displayFrame());drawChunks();
@@ -632,14 +632,18 @@ async function startStudio() {
     metalPreview?.hide();
     chunkPreview.hide();
     const jobs=chunkEpisode===project.videoRender?.episodeId?chunkJobs.filter(job=>!job.archived):[];
+    const physicsStates={preparing:'Preparing physics proxies',baking:'Baking physics',baked:'Physics baked',reused:'Physics cache reused',failed:'Physics bake failed'};
     chunkWorkspace.innerHTML=`<header class="plan-toolbar"><h2>Chunked Render Queue</h2><div class="actions">
       ${button('Run Chunk Queue','data-action="chunks-run" '+(!jobs.some(job=>job.status==='queued')?'disabled':''))}
       ${button('Clear Completed','data-action="chunks-clear" '+(!jobs.some(job=>job.status==='completed')?'disabled':''))}
+      ${button('Clear Physics Cache','data-action="chunks-clear-physics" '+(jobs.some(job=>job.status==='running')?'disabled':''))}
       ${button('Open Storyboard','data-tab="Storyboard"')}
     </div></header><div class="chunk-jobs">${jobs.length?jobs.map(job=>{
       const completed=job.status==='completed',placed=project.videoRender?.placed.includes(job.id);
       const mutable=['queued','failed','cancelled'].includes(job.status);
       const details=job.archived?'':job.errorLog;
+      const physicsState=physicsStates[job.physicsStatus]||
+        (job.physicsEnabled&&job.backend==='headless_blender'&&job.status==='queued'?'Physics queued':'');
       return `<article class="storyboard-block chunk-job" data-chunk-id="${escapeHTML(job.id)}">
         <header><h3>${escapeHTML(job.camera.name)} · Chunk ${job.chunkIndex+1}</h3>
           <span>${format(job.startFrame/fps)} – ${format(job.endFrame/fps)}</span></header>
@@ -649,6 +653,7 @@ async function startStudio() {
         <progress value="${job.progress}" max="1" aria-label="Render progress"></progress>
         <p class="storyboard-state">${escapeHTML(job.status)} · ${Math.floor(job.progress*100)}%
           ${job.renderer?' · '+(job.renderer==='eevee'?'EEVEE':'Cycles CPU'):''}
+          ${physicsState?' · '+physicsState:''}
           ${completed?' · '+escapeHTML(placed?'Picture placed':placementProblem(project,job)??'Ready for placement'):''}</p>
         ${details?`<pre>${escapeHTML(details)}</pre>`:''}
         <div class="actions">
@@ -686,7 +691,10 @@ async function startStudio() {
     const episodeId=project.videoRender?.episodeId;
     if(!episodeId)return;
     const job=chunkJobs.find(job=>job.id===idValue&&job.episodeId===episodeId);
-    if(key==='run'||key==='clear')await chunkRequest(key,{episodeId});
+    if(key==='clear-physics'){
+      await chunkRequest(key,{episodeId});
+      status('Physics cache cleared');
+    }else if(key==='run'||key==='clear')await chunkRequest(key,{episodeId});
     else if(job&&key==='cancel')await backendFor(job.backend).cancelChunk(job.id,episodeId);
     else if(job&&(key==='retry'||key==='start'))await backendFor(job.backend).renderChunk(job);
     else if(job&&key==='download'){

@@ -1,4 +1,5 @@
 import {clipOverlays,compileEffects,compileMotion,validChunkOverlays} from './chunk-fx.mjs';
+import {compilePhysics} from './chunk-physics.mjs';
 import {activeBible,compileBibleScene} from './series-bible.mjs';
 import {boardShotId,boardSpans,boundBlock,storyboardShots} from './storyboard.mjs';
 import {dialogueWindow,freezePicture,pictureAt,pictureTrack,timelineCapacity} from './timeline-edit.mjs';
@@ -107,6 +108,7 @@ export async function planChunks(project,blockIds,{id,makeAudio,toData}){
     const window=take?dialogueWindow(line,take):null;
     const backend=effectiveVideoBackend(project,block);
     const effects=compileEffects(compiled.prompt,to-from);
+    const physics=compilePhysics(compiled.prompt,cast,to-from,block.actor);
     const motion=compileMotion(project,cast,block.action??'',from,to);
     for(let first=from,index=0;first<to;first+=episode.chunkSeconds*24,index++){
       const last=Math.min(to,first+episode.chunkSeconds*24), duration=(last-first)/24,jobId=id();
@@ -123,7 +125,7 @@ export async function planChunks(project,blockIds,{id,makeAudio,toData}){
       jobs.push({id:jobId,episodeId:episode.episodeId,projectTitle:project.title,sceneTitle:project.scene,blockId:block.id,chunkIndex:index,
         blockStamp:blockStamp(block),profileId:profile?.id??null,profileStamp:JSON.stringify(profile?.style??{}),startFrame:first,endFrame:last,startOffset:offset,endOffset:offset+duration,duration,
         ...size,aspect,backend,prompt:compiled.prompt+'\nRender window: '+offset.toFixed(3)+'–'+(offset+duration).toFixed(3)+' s of the block. Deliver '+duration.toFixed(3)+' s.',style:profile?.style??{},stylePreset:profile?.preset??'custom',
-        effects,motion,overlays:clipOverlays(effects,first-from,last-from),
+        effects,motion,physics,overlays:clipOverlays(effects,first-from,last-from),
         referencePaths:[...referencePaths],cast,audio,voice:{actor:block.actor,takeId:take?.id??null,alignment:take?.alignment??null,cues},
         camera:{name:recorded?.name??shot.name,focal:recorded?.focal??shot.focal,target:recorded?.target??(block.shot==='master'?'both':block.actor),
           move:stage?.move??'locked',rig:stage?.camera3d??null},

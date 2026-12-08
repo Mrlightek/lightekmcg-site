@@ -15,6 +15,8 @@ from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
+from chunk_physics import physics_in_chunk, valid_physics
+
 BACKENDS = ("headless_blender", "pluggable_ai_video")
 ID = re.compile(r"[a-zA-Z0-9-]{1,64}\Z")
 ASSET = re.compile(r"[a-zA-Z0-9_./-]{1,240}\Z")
@@ -157,8 +159,9 @@ def run_process(args, folder, cancelled, on_line=lambda line: None, timeout=3600
 
 
 class BlenderBackend(VideoRenderBackend):
-    def __init__(self, binary, ffmpeg):
+    def __init__(self, binary, ffmpeg, physics_cache=None, physics_status=None):
         self.binary, self.ffmpeg = binary, ffmpeg
+        self.physics_cache, self.physics_status = physics_cache, physics_status
 
     def render_chunk(self, job, files, output, on_progress, cancelled):
         if not self.binary:
@@ -169,6 +172,10 @@ class BlenderBackend(VideoRenderBackend):
         script = Path(__file__).with_name("chunk_blender.py")
 
         def progress(line):
+            if self.physics_status and line.startswith("LTK_PHYSICS "):
+                fields = line.split()
+                if len(fields) >= 2:
+                    self.physics_status(fields[1], fields[2] if len(fields) > 2 else None)
             if line.startswith("LTK_PROGRESS "):
                 try:
                     on_progress(float(line.split()[1]))
@@ -177,7 +184,8 @@ class BlenderBackend(VideoRenderBackend):
 
         def render(engine):
             config.write_text(json.dumps({**job, "files": str(files), "frames": str(folder / "frame-"),
-                                          "engine": engine}))
+                                          "engine": engine,
+                                          "physicsCache": str(self.physics_cache) if self.physics_cache else None}))
             run_process([self.binary, "--background", "--factory-startup", "--threads", "2",
                          "--python-exit-code", "2", "--python", str(script), "--", str(config)],
                         folder, cancelled, progress, timeout=900)
@@ -326,7 +334,7 @@ class ChunkQueue:
             try:
                 job = json.loads(path.read_bytes())
                 if job["status"] == "running":
-                    job.update(status="queued", progress=0, errorLog="Interrupted by a worker restart.")
+                    job.update(status="queued", progress=0, errorLog="Interrupted by a worker restart.", physicsStatus=None)
                     self.save(job)
                 self.jobs[(job["episodeId"], job["id"])] = job
             except (OSError, ValueError, KeyError):
@@ -382,8 +390,16 @@ class ChunkQueue:
             if command == "list":
                 fields = ("id", "episodeId", "sceneTitle", "camera", "chunkIndex", "startFrame", "endFrame",
                           "blockId", "blockStamp", "profileId", "profileStamp", "startOffset", "backend", "status",
-                          "progress", "archived", "errorLog", "outputClipPath", "generatedAudio", "renderer", "overlays")
+                          "progress", "archived", "errorLog", "outputClipPath", "generatedAudio", "renderer", "overlays",
+                          "physicsStatus", "physicsCacheKey", "physicsEnabled")
                 return {"jobs": [{name: job.get(name) for name in fields} for job in jobs]}
+            if command == "clear-physics":
+                if any(project == episode for project, _ in self.active):
+                    raise ValueError("Wait until this episode’s active renders have stopped.")
+                cache = self.root / episode / ".physics-cache"
+                if cache.is_dir():
+                    shutil.rmtree(cache)
+                return {"ok": True}
             if command == "add":
                 return self.add(episode, data)
             if command in ("run", "clear"):
@@ -405,7 +421,7 @@ class ChunkQueue:
                         pending[0].set()
                         if pending[1] and job["status"] == "running":
                             Thread(target=pending[1].cancel_chunk, args=(job["id"],), daemon=True).start()
-                    job.update(status="cancelled", errorLog="")
+                    job.update(status="cancelled", errorLog="", physicsStatus=None)
                     self.save(job)
             elif command == "backend":
                 if key in self.active or job["status"] not in ("queued", "failed", "cancelled"):
@@ -469,10 +485,14 @@ class ChunkQueue:
                        or any(path not in refs for path in item.get("views", {}).values()) for item in job["cast"])
                 or not valid_tween(job)):
                 raise ValueError("A storyboard chunk has an invalid range, resolution, prompt, or references.")
+            if not valid_physics(job):
+                raise ValueError("A storyboard chunk has invalid physics cues.")
             ids.add(job_id)
             prepared.append({**job, "id": job_id, "episodeId": episode, "batchId": batch,
                              "duration": (end - start) / 24, "status": "queued", "progress": 0,
-                             "outputClipPath": None, "errorLog": "", "archived": False, "generatedAudio": False})
+                             "outputClipPath": None, "errorLog": "", "archived": False, "generatedAudio": False,
+                             "physicsStatus": None, "physicsCacheKey": None,
+                             "physicsEnabled": physics_in_chunk(job)})
         written = []
         try:
             folder.mkdir(parents=True, mode=0o700)
@@ -521,7 +541,7 @@ class ChunkQueue:
             if cancelled.is_set():
                 self.active.pop(key)
                 return
-            job.update(status="running", progress=.01, errorLog="")
+            job.update(status="running", progress=.01, errorLog="", physicsStatus=None, physicsCacheKey=None)
             self.save(job)
 
         def progress(value):
@@ -533,6 +553,16 @@ class ChunkQueue:
                     job["progress"] = newer
                     self.save(job)
 
+        def physics_status(phase, cache_key):
+            if phase not in ("preparing", "baking", "baked", "reused"):
+                return
+            if phase in ("baked", "reused") and not (cache_key and re.fullmatch("[a-f0-9]{64}", cache_key)):
+                return
+            with self.lock:
+                if job["status"] == "running":
+                    job.update(physicsStatus=phase, physicsCacheKey=cache_key)
+                    self.save(job)
+
         directory = self.folder(*key)
         inputs = self.root / key[0] / ("inputs-" + job["batchId"])
         workspace = directory / "working"
@@ -540,14 +570,18 @@ class ChunkQueue:
             ffmpeg = self.executable("ffmpeg")
             if not ffmpeg:
                 raise ValueError("Install FFmpeg before rendering video chunks.")
-            backend = BlenderBackend(self.blender(), ffmpeg) if job["backend"] == BACKENDS[0] else PluggableBackend()
+            if job["backend"] == BACKENDS[0]:
+                backend = BlenderBackend(self.blender(), ffmpeg, inputs.parent / ".physics-cache", physics_status)
+            else:
+                backend = PluggableBackend()
             with self.lock:
                 pending[1] = backend
             shutil.rmtree(workspace, ignore_errors=True)
             workspace.mkdir(mode=0o700)
             raw = workspace / "source.mp4"
             renderer = backend.render_chunk({k: v for k, v in job.items() if k not in
-                                  ("status", "progress", "outputClipPath", "errorLog", "archived")},
+                                  ("status", "progress", "outputClipPath", "errorLog", "archived",
+                                   "physicsStatus", "physicsCacheKey", "physicsEnabled")},
                                  inputs, raw, progress, cancelled)
             if cancelled.is_set():
                 raise Cancelled()
@@ -566,9 +600,9 @@ class ChunkQueue:
         except Cancelled:
             with self.lock:
                 if self.stopping.is_set():
-                    job.update(status="queued", progress=0, errorLog="Interrupted by a worker restart.")
+                    job.update(status="queued", progress=0, errorLog="Interrupted by a worker restart.", physicsStatus=None)
                 else:
-                    job.update(status="cancelled", errorLog="")
+                    job.update(status="cancelled", errorLog="", physicsStatus=None)
                 self.save(job)
         except Exception as error:
             with self.lock:
@@ -576,6 +610,8 @@ class ChunkQueue:
                 for value in (os.environ.get("LIGHTEK_VIDEO_TOKEN"), os.environ.get("LIGHTEK_VIDEO_ENDPOINT")):
                     if value:
                         message = message.replace(value, "[redacted]")
+                if job.get("physicsStatus") in ("preparing", "baking"):
+                    job["physicsStatus"] = None if cancelled.is_set() else "failed"
                 job.update(status="cancelled" if cancelled.is_set() else "failed",
                            errorLog="" if cancelled.is_set() else message[-3500:])
                 self.save(job)

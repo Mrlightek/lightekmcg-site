@@ -9,6 +9,7 @@ from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from chunk_blender_fx import apply_effects
+from chunk_physics import bake_physics, physics_in_chunk
 from chunk_proxy import animate_camera, animate_proxy, animate_visemes, build_proxy
 
 
@@ -93,6 +94,7 @@ def main():
     meta = job["camera"]
     motion = job.get("motion") or {"total": scene.frame_end, "cast": [], "camera": []}
     files = Path(job["files"])
+    proxies = []
     for i, entry in enumerate(cast):
         x = entry.get("x", (i+1)/(len(cast)+1))
         entry = {**entry, "motionX": x}
@@ -100,8 +102,11 @@ def main():
                                     entry.get("height") or 2.04, meta, files, spoof)
         keys = motion["cast"][i]["keys"] if i < len(motion["cast"]) else []
         animate_proxy(obj, entry, keys)
+        proxies.append(obj)
         if obj["Reference view"] == entry.get("visemeView", "close"):
             animate_visemes(uv, base, entry, job.get("voice") or {}, offset)
+    if physics_in_chunk(job):
+        bake_physics(job, scene, proxies)
     camera = bpy.data.objects.new("Storyboard Camera", bpy.data.cameras.new("Storyboard Camera"))
     bpy.context.collection.objects.link(camera)
     scene.camera = camera

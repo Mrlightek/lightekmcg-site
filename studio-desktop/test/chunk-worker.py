@@ -13,6 +13,7 @@ import time
 STUDIO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(STUDIO))
 from chunk_queue import ChunkQueue
+from chunk_physics import physics_in_chunk, sample_tracks
 from studio import StudioHandler, atomic_bytes, executable
 
 with TemporaryDirectory() as root:
@@ -49,6 +50,27 @@ with TemporaryDirectory() as root:
         return output
 
     blender, ai = "headless_blender", "pluggable_ai_video"
+    def physics(name, actor=0, partner=-1, at=0, **overrides):
+        return {**dict(name=name, at=at, actor=actor, partner=partner, mass=1, restitution=.75,
+                       gravity=[0, 0, -9.81], wind=[0, 0, 0], preroll=0), **overrides}
+
+    poses = [(0, 0, .01, .25, .14, 1.8, 3), (1.2, 0, .01, .25, .14, 1.8, 3)]
+    bounce = sample_tracks([physics("bounce")], 50, [poses], "physics")["0"]
+    drop = sample_tracks([physics("rigid_drop", restitution=.06)], 50, [poses], "physics")["0"]
+    assert bounce[0][2] > 1 and bounce[12][2] < .2 and bounce[20][2] > .4
+    assert abs(drop[-1][2]) < .02
+    pre_roll = sample_tracks([physics("bounce", preroll=12)], 30, [poses], "physics")["0"]
+    assert pre_roll[0] == bounce[12]
+    collision = sample_tracks([physics("collide", partner=1)], 30, [poses], "physics")
+    assert collision["1"][0][0] == 0 and collision["1"][24][0] > .3
+    stop = physics("none", actor=-1, at=12)
+    pendulum = sample_tracks([physics("pendulum_swing"), stop], 30, [poses, poses], "physics")["0"]
+    assert pendulum[0][3] > pendulum[8][3] and pendulum[12][3] == 0
+    cue_range = dict(startFrame=0, endFrame=6, physics=[physics("bounce", at=6), stop])
+    assert not physics_in_chunk(cue_range)
+    assert physics_in_chunk({**cue_range, "startOffset": 6/24})
+    assert not physics_in_chunk({**cue_range, "startOffset": 12/24})
+
     jobs = [spec("plugin", ai), spec("cancel", ai, "cancel-example")]
     assets = {"reference.webp": base64.b64encode((STUDIO / "web/assets/nia.webp").read_bytes()).decode()}
     if worker.blender():
@@ -68,6 +90,9 @@ with TemporaryDirectory() as root:
         assert_clip("blender")
         rendered = wait("blender", {"completed"})
         assert rendered["renderer"] in ("eevee", "cycles") and rendered["overlays"][0]["name"] == "flash_hit"
+        cache = Path(root) / "test-episode" / ".physics-cache"
+        assert not cache.exists() and rendered["physicsStatus"] is None
+
         print("Blender engine:", rendered["renderer"])
     mp4 = assert_clip("plugin").read_bytes()
     wait("cancel", {"running"})
@@ -77,6 +102,32 @@ with TemporaryDirectory() as root:
     while worker.active and time.monotonic() < deadline:
         time.sleep(.1)
     assert not worker.active
+
+    if worker.blender():
+        baked = [{**local, "id": f"physics-{index}", "startFrame": start, "endFrame": start+6,
+                  "startOffset": start/24, "chunkIndex": index, "physics": [physics("bounce")]}
+                 for index, start in enumerate((6, 12))]
+        try:
+            call("add", batchId="bad-physics", jobs=[{**baked[0], "physics": [physics("bounce", mass=0)]}], assets=assets)
+        except ValueError as error:
+            assert "invalid physics" in str(error)
+        else:
+            raise AssertionError("Invalid simulation mass accepted")
+        call("add", batchId="physics", jobs=baked, assets=assets)
+        call("start", id="physics-0", backend=blender)
+        assert_clip("physics-0")
+        finished = wait("physics-0", {"completed"})
+        assert finished["physicsStatus"] == "baked", finished
+        worker.shutdown()
+        worker = ChunkQueue(root, atomic_bytes, executable, StudioHandler.blender)
+        call("start", id="physics-1", backend=blender)
+        assert_clip("physics-1")
+        adjacent = wait("physics-1", {"completed"})
+        assert adjacent["physicsStatus"] == "reused" and adjacent["physicsCacheKey"] == finished["physicsCacheKey"]
+        assert (cache / (finished["physicsCacheKey"] + ".json")).is_file()
+        deadline = time.monotonic() + 5
+        while any(key[1] == "physics-1" for key in worker.active) and time.monotonic() < deadline:
+            time.sleep(.1)
 
     class Endpoint(BaseHTTPRequestHandler):
         def do_POST(self):
@@ -103,6 +154,13 @@ with TemporaryDirectory() as root:
         call("retry", id="cancel")
         assert_clip("cancel")
         call("clear")
+        if worker.blender():
+            deadline = time.monotonic() + 5
+            while worker.active and time.monotonic() < deadline:
+                time.sleep(.1)
+            call("clear-physics")
+            assert not cache.exists()
+            assert (Path(root) / adjacent["outputClipPath"]).is_file()
         endpoint.shutdown()
     os.environ["LIGHTEK_VIDEO_COMMAND"] = str(Path(__file__).with_name("chunk-video-fixture.py"))
     call("add", batchId="restart", jobs=[spec("interrupted", ai, "cancel-example")], assets={})
@@ -116,4 +174,4 @@ with TemporaryDirectory() as root:
     assert interrupted["status"] == "queued" and interrupted["progress"] == 0
     assert all("fake-test-credential" not in file.read_text() for file in Path(root).rglob("job.json"))
     reopened.shutdown()
-    print("Verified serial chunk execution, Blender references when installed, CLI and HTTP, progress, cancellation, retry, archive, and reopen.")
+    print("Verified physics presets, Blender MP4 and cache reuse across restart, cache clearing, and queue recovery.")

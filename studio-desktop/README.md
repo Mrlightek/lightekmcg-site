@@ -100,7 +100,7 @@ Enable Pocket TTS and Rhubarb in **Local Dependency Setup**. Pick a built-in voi
 
 In **Director & Plan → Storyboard**, mark the blocks you want, then choose **Queue Selected Blocks** or **Queue Entire Storyboard**. In **Editorial & Delivery → Chunks**, set the preferred chunk length (3 seconds initially, 1–6 seconds supported) and choose **Run Chunk Queue**. The worker runs one chunk at a time. You can also run, cancel, retry, or change the backend for individual jobs. A block or chunk can override the series and project backend defaults.
 
-Each job captures its shot, show style, prompt, tagged reference images, and the active linked dialogue take and Rhubarb cues when present. Headless Blender builds a CPU-rendered 3D reference-card scene with the shot framing and authored portraits. Pluggable AI video sends the job to a configured renderer. The local worker normalizes both outputs to H.264/AAC at 24 fps and the selected aspect ratio. If a linked dialogue take exists, its audio is used for the standalone chunk. Picture playback uses the existing Dialogue and Score tracks, and mixes provider audio when no linked dialogue was baked into that chunk.
+Each job captures its shot, show style, prompt, tagged reference images, and the active linked dialogue take and Rhubarb cues when present. Headless Blender renders a 3D proxy scene with the shot framing and authored portraits. Pluggable AI video sends the job to a configured renderer. The local worker normalizes both outputs to H.264/AAC at 24 fps and the selected aspect ratio. If a linked dialogue take exists, its audio is used for the standalone chunk. Picture playback uses the existing Dialogue and Score tracks, and mixes provider audio when no linked dialogue was baked into that chunk.
 
 Completed jobs place a clip into an eligible Picture range after the app sees the result. Existing authored clips, edited blocks, and changed show styles can block automatic placement. Those MP4 files are still available through **Save Chunk MP4**. Save the project to retain the edit. **Clear Completed** archives queue entries and keeps the video files. Jobs and media live in Application Support on macOS under `Lightek Studio/Rendered Chunks/<episode-id>/`. Keep that episode folder when moving the project to another computer. Interrupted jobs return to queued on restart.
 
@@ -111,6 +111,21 @@ Completed jobs place a clip into an eligible Picture range after the app sees th
 In a block's **Scene action**, add sparse motion cues such as `[BEAT: Nevaeh @ .5 x=.55 depth=1.15 scale=1.08 squash=.92 rotate=5]` and `[BEAT: camera @ 1.25 pan=.2 zoom=1.1 linear]`. Times are in seconds within the block. Actor names and rig IDs work as targets. Actor keys accept `x`, `depth`, `lift`, `scale`, `squash`, and `rotate`. Camera keys accept `pan`, `depth`, `lift`, `tilt`, `rotate`, and `zoom`. Existing Stage pose keys and camera moves are sampled on the same clock. Bezier easing is the default. Add `linear` for a linear beat.
 
 Use `[FX: shake_heavy @ 1.2 + .4]` for a 0.4-second effect starting at 1.2 seconds. Supported Blender presets are `shake_light`, `shake_heavy`, `bloom_dramatic`, `particles_sparks`, `particles_dust`, and `dof_focus`. `flash_hit`, `speed_lines`, `grade_warm`, and `grade_cool` travel as separate source-time overlays. Toggle them with **Chunk FX overlays** in the Timeline Clip Inspector. Studio previews and exports them without rerendering the Blender chunk.
+
+**Blender physics.** Physics is off by default. In **Scene action**, add a cue such as `[PHYS: bounce @ .75 actor=Nevaeh mass=1.2 restitution=.72 preroll=6]`. Times are in seconds from the start of the block. With no time, the cue starts at frame one. If you omit `actor`, the shot’s dialogue actor is used when present, then the first cast member. Quote names that contain spaces.
+
+| Preset | Behavior |
+| --- | --- |
+| `rigid_drop` | Drops a box proxy against the stage floor. A lifted pose supplies the starting height. |
+| `bounce` | Uses the same proxy with higher default restitution. |
+| `collide` | Sends a box toward an invisible static collider, or into another cast proxy when you specify `with=Havic`. Stage both actors in the same depth lane for contact. |
+| `cloth_sway` | Sways the textured proxy with spring-driven mesh rows pinned along the top. |
+| `pendulum_swing` | Swings the proxy around its top edge. |
+| `none` | Clears active physics from its cue time. Add `actor=Nevaeh` to clear one character. |
+
+Tags accept `mass=.1…100`, `restitution=0…1`, `gravity=0,0,-9.81` (m/s²), `wind=0,.5,0` (force), and `preroll=0…120` (frames before the cue becomes visible). Use Blender axes for vectors, with Z up. A later cue replaces physics for its target. The lightweight solver layers proxy offsets over authored F-curves. It uses box contacts, a ground plane, and pinned spring rows.
+
+The first applicable chunk bakes the block on a fixed 24 fps clock. Adjacent chunks and retries reuse the same block cache when its inputs match. The queue reports baking, cache reuse, and bake failures. **Clear Physics Cache** purges the episode’s physics samples after active renders stop. It leaves completed video and Picture clips intact. Physics is rendered into the Blender MP4.
 
 Optional atlas references in a Character Bible can supply `uvRegions` keyed by view, and `visemeRegions` keyed by Rhubarb state (A–H or X). A rectangle is `[u, v, width, height]` within the 0–1 UV island, measured from the lower left. Set `visemeView` to the view containing the atlas (the default is `close`). Imported .ltkshow profiles preserve these fields. The atlas needs actual alternate artwork for each state.
 

@@ -257,7 +257,6 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
             backing: .buffered, defer: false
         )
         window.title = "Lightek Studio"
-        cloud = LightekCloudBridge(window: window)
         window.minSize = NSSize(width: 780, height: 610)
         let content = NSView(frame: window.contentLayoutRect)
         webView.frame = content.bounds
@@ -457,14 +456,22 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         }
     }
 
+    @MainActor
+    private func cloudBridge() -> LightekCloudBridge {
+        if let cloud = cloud { return cloud }
+        let bridge = LightekCloudBridge(window: window)
+        cloud = bridge
+        return bridge
+    }
+
     private func cloudMessage(_ message: WKScriptMessage) {
         guard message.frameInfo.isMainFrame, let url = message.frameInfo.request.url,
               let local = origin, url.scheme == local.scheme, url.host == local.host, url.port == local.port,
               let payload = message.body as? [String: Any], let id = payload["request"] as? String,
-              id.count <= 80, let cloud = cloud else { return }
+              id.count <= 80 else { return }
         Task { @MainActor in
             let result: [String: Any]
-            do { result = try await cloud.command(payload) }
+            do { result = try await self.cloudBridge().command(payload) }
             catch { result = ["error": error.localizedDescription] }
             if let script = self.javaScriptJSON([id, result] as [Any]) {
                 message.webView?.evaluateJavaScript("window.lightekCloudResult?.(...\(script))", completionHandler: nil)
@@ -488,18 +495,21 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         let panel = NSSavePanel()
         panel.nameFieldStringValue = URL(fileURLWithPath: file).lastPathComponent
         panel.beginSheetModal(for: window) { answer in
-            var result = "canceled"
-            if answer == .OK, let url = panel.url {
-                do {
-                    try data.write(to: url, options: .atomic)
-                    self.cloud?.remember(url)
-                    result = "saved"
-                } catch {
-                    self.showError(error.localizedDescription)
-                    result = "failed"
+            // Older AppKit SDKs do not declare this completion handler main-actor isolated.
+            DispatchQueue.main.async {
+                var result = "canceled"
+                if answer == .OK, let url = panel.url {
+                    do {
+                        try data.write(to: url, options: .atomic)
+                        self.cloudBridge().remember(url)
+                        result = "saved"
+                    } catch {
+                        self.showError(error.localizedDescription)
+                        result = "failed"
+                    }
                 }
+                message.webView?.evaluateJavaScript("window.lightekSaveResult('\(request)','\(result)')", completionHandler: nil)
             }
-            message.webView?.evaluateJavaScript("window.lightekSaveResult('\(request)','\(result)')")
         }
     }
 

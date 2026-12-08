@@ -144,6 +144,39 @@ class SequenceTest(unittest.TestCase):
         pcm = subprocess.check_output(["ffmpeg", "-v", "error", "-i", str(final), "-vn", "-f", "s16le", "-"])
         self.assertGreater(max(abs(value[0]) for value in struct.iter_unpack("<h", pcm[:4000])), 1000)
 
+    @unittest.skipUnless(all(shutil.which(command) for command in ("node", "blender")),
+                         "Node and Blender are required for workflow integration")
+    def test_workflow_store_controls_lossless_render_settings(self):
+        from PIL import Image
+        from lightek_intelligence import WorkflowStore
+        from lightek_intelligence.store import platform_id
+
+        project = self.root / "project"
+        shot, manifest, chunks = self.fixture(project, [(0, 4)])
+        execute(project, shot, manifest, quality="draft", png_only=True)
+        target = project / chunks[0]["sequences"]["draft"]["directory"] / "frame-000003.png"
+        pristine = target.read_bytes()
+        with Image.open(target) as image:
+            pixels = image.tobytes()
+        store_path = self.root / "local-workflow.sqlite3"
+        with WorkflowStore(store_path) as store:
+            main = store.main()
+            sample = {"frames": 4, "elapsed_ms": 2000, "peak_rss_mib": 1000, "failed_frames": 0,
+                      "pixel_match": True, "av_match": True, "continuity_match": True}
+            evidence = {"version": 1, "platform": platform_id(), "workload_sha256": "1" * 64,
+                        "engine_set_sha256": "2" * 64,
+                        "baseline": {"config": main["config"], "samples": [sample] * 3},
+                        "candidate": {"config": {"render_threads": 1, "png_compression": 1},
+                                      "samples": [{**sample, "elapsed_ms": 1600}] * 3}}
+            store.propose("should/faster-png", evidence, base=main["commit"])
+            store.merge("should/faster-png")
+        subprocess.run([sys.executable, str(STUDIO / "sequence_worker.py"), "--project-root", str(project),
+                        "--shot", str(shot), "--manifest", str(manifest), "--quality", "draft", "--png-only",
+                        "--workflow-store", str(store_path)], check=True, capture_output=True)
+        self.assertNotEqual(target.read_bytes(), pristine)
+        with Image.open(target) as image:
+            self.assertEqual(image.tobytes(), pixels)
+
     @unittest.skipUnless(shutil.which("ffmpeg"), "FFmpeg is required for HTTP delivery")
     def test_timeline_http_png_delivery(self):
         import studio

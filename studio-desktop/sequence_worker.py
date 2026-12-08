@@ -6,6 +6,7 @@ import importlib
 import json
 from pathlib import Path
 import shutil
+import sqlite3
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -79,7 +80,10 @@ def finish_frame(path, state, previous, quality):
 
 
 def execute(project_root, shot_path, manifest_path, *, quality=None, blender=None, ffmpeg=None,
-            node=None, discover=None, audio=(), previous_path=None, mux_only=False, png_only=False):
+            node=None, discover=None, audio=(), previous_path=None, mux_only=False, png_only=False,
+            render_threads=2, png_compression=3):
+    require(type(render_threads) is int and 1 <= render_threads <= 4, "sequence", "invalid render thread count")
+    require(type(png_compression) is int and 1 <= png_compression <= 6, "sequence", "invalid PNG compression")
     root = Path(project_root).resolve()
     shot, manifest = load(shot_path), load(manifest_path)
     adapter = CadChunkAdapter(root, shot, manifest)
@@ -135,7 +139,7 @@ def execute(project_root, shot_path, manifest_path, *, quality=None, blender=Non
                     filename = sequence["filename_pattern"] % frame
 
                     def write_pass(layer_id, image):
-                        output_png(root, f"{directory}/raster/layers/{layer_id}", filename, image)
+                        output_png(root, f"{directory}/raster/layers/{layer_id}", filename, image, compression=png_compression)
 
                     renderer.render(frame, state["filters"], used_layers, write_pass, state["layers"])
                 # Only this run's Blender or peer outputs can satisfy verification.
@@ -143,11 +147,11 @@ def execute(project_root, shot_path, manifest_path, *, quality=None, blender=Non
                     filename = sequence["filename_pattern"] % frame
                     output_path(root, f"{directory}/{filename}").unlink(missing_ok=True)
                 adapter.execute(name, action="render", quality=quality, blender=blender,
-                                discover=discover, frame_states=state_path)
+                                discover=discover, frame_states=state_path, render_threads=render_threads)
                 for path, state in zip(frame_paths(root, sequence, first, end), frames):
                     verify_png(path, pass_size)
                     image = finish_frame(path, state, previous, quality)
-                    output_png(root, directory, path.name, image)
+                    output_png(root, directory, path.name, image, compression=png_compression)
 
     def ordered_frames():
         for chunk in chunks:
@@ -180,6 +184,7 @@ def main():
     parser.add_argument("--blender", help="local Blender executable")
     parser.add_argument("--ffmpeg", help="local FFmpeg executable")
     parser.add_argument("--node", help="local Node executable")
+    parser.add_argument("--workflow-store", type=Path, help="local trusted Lightek Intelligence store")
     parser.add_argument("--peer-provider", help="trusted installed module:function implementing discover(index_id)")
     stage = parser.add_mutually_exclusive_group()
     stage.add_argument("--png-only", action="store_true")
@@ -190,12 +195,16 @@ def main():
         if args.peer_provider:
             module, method = args.peer_provider.split(":", 1)
             discover = getattr(importlib.import_module(module), method)
+        config = {}
+        if args.workflow_store:
+            from lightek_intelligence import trusted_config
+            config = trusted_config(args.workflow_store)
         path = execute(args.project_root, args.shot, args.manifest, quality=args.quality, audio=args.audio,
                        blender=args.blender, ffmpeg=args.ffmpeg, node=args.node,
                        previous_path=args.previous_frame, discover=discover, mux_only=args.mux_only,
-                       png_only=args.png_only)
+                       png_only=args.png_only, **config)
         print(path or "Verified PNG sequence")
-    except (ValueError, OSError, RuntimeError, ImportError, AttributeError, subprocess.SubprocessError) as exc:
+    except (ValueError, OSError, RuntimeError, ImportError, AttributeError, sqlite3.Error, subprocess.SubprocessError) as exc:
         print(f"PNG sequence: {exc}", file=sys.stderr)
         return 1
     return 0

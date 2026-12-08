@@ -26,6 +26,14 @@ On Windows, run **Launch-Lightek-Studio.cmd** from the checkout with Python 3.9+
 
 See [Blender 3.4.9 migration coverage](BLENDER-MIGRATION.md) for the remaining native workflows.
 
+## Engine updates and workflow optimization
+
+Studio packages its shot contracts, Intelligence, raster, CAD, JavaScript frame evaluator, and PNG delivery as separately versioned engines. The application build verifies the pinned engine set. Lightek Intelligence scores local benchmarks and can merge bounded settings into trusted `main` with an explicit opt-in policy. Use the local workflow store with the sequence runner to apply trusted render-thread and PNG-compression settings.
+
+- [Engine architecture and implementation plan](engines/ARCHITECTURE.md)
+- [Workflow branches, scoring, auto-merge and rollback](engines/WORKFLOWS.md)
+- [Update, package staging and recovery runbook](engines/RUNBOOK.md)
+
 ## Plan a scene
 
 Use **Plan** to write or import a Fountain screenplay and add production notes inside the Studio project. Select a scene in the outline and assign its speaker roles to the existing cast. Add timed camera notes such as **[[SHOT 0 WIDE]]** and **[[SHOT 3 PUSH_A]]** on their own lines. The current views are **WIDE**, **A**, **B**, **ESTABLISH**, **FULL_A**, **FULL_B**, **MED_A**, **MED_B**, **PUSH_A**, and **PUSH_B**. A and B refer to the first and second cast positions.

@@ -24,6 +24,8 @@ For raster execution and the JavaScript injection interface, see the [raster wor
 For CAD scene resolution and background Blender rendering, see the [CAD adapter](CAD.md).
 For shot-frame evaluation, chunk dispatch and verified MP4 assembly, see [PNG delivery](SEQUENCE.md).
 
+Local optimization evidence and policy use separate [Intelligence schemas](../engines/WORKFLOWS.md). Keep workflow settings and telemetry outside the shot and chunk contracts.
+
 ## Stage rules
 
 - GIMP color layers reference PNG/JPG files. Alpha masks and mattes reference non-color PNG files. Composition follows ascending `z_order` with document order as the tie-breaker. Filter definitions declare a registered operation, target layer, parameter types, and bounds. Preflight checks those definitions against the operation allowlist. Raster bytes, plugins, scripts and executable expressions are excluded.

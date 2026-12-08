@@ -7,3 +7,10 @@ db/schema.rb linguist-generated
 vendor/* linguist-vendored
 config/credentials/*.yml.enc diff=rails_credentials
 config/credentials.yml.enc diff=rails_credentials
+
+# Engine archives hash their source bytes across Studio platforms.
+studio-desktop/**/*.py text eol=lf
+studio-desktop/**/*.mjs text eol=lf
+studio-desktop/**/*.mts text eol=lf
+studio-desktop/**/*.json text eol=lf
+studio-desktop/**/*.sh text eol=lf

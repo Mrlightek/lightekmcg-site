@@ -390,7 +390,7 @@ def check_files(root, shot, manifest, quality, full_png=False):
             absolute = project_path(root, path)
             require(absolute.is_file(), path, "rendered frame is missing")
             if full_png:
-                from png_sequence import verify_png
+                from png_verify import verify_png
                 verify_png(absolute, expected)
                 continue
             with absolute.open("rb") as source:

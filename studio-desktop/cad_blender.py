@@ -150,7 +150,7 @@ def meters(coords):
     return Vector([value / 1000 for value in coords])
 
 
-def build_scene(payload, root):
+def build_scene(payload, root, render_threads=2):
     scene = bpy.context.scene
     for item in list(scene.objects):
         bpy.data.objects.remove(item, do_unlink=True)
@@ -215,7 +215,7 @@ def build_scene(payload, root):
     scene.cycles.samples = quality_for(payload["chunk"]).cycles_samples
     scene.cycles.use_denoising = False
     scene.render.threads_mode = "FIXED"
-    scene.render.threads = 2
+    scene.render.threads = render_threads
     scene.view_settings.view_transform = "Standard"
     scene.render.film_transparent = True
     scene.render.image_settings.file_format = "PNG"
@@ -249,7 +249,7 @@ def apply_frame(payload, stage, frame, evaluated=None):
 
 
 def main():
-    root_arg, relative, action, continuity, scene_hash, state_path = sys.argv[sys.argv.index("--") + 1:]
+    root_arg, relative, action, continuity, scene_hash, state_path, threads = sys.argv[sys.argv.index("--") + 1:]
     root = Path(root_arg).resolve()
     with project_path(root, relative).open(encoding="utf-8") as file:
         payload = json.load(file)
@@ -270,7 +270,9 @@ def main():
                 and [state["frame"] for state in rendered["frames"]] == expected,
                 "CAD frame states", "evaluated frame range or hash does not match this chunk")
         states = {state["frame"]: state for state in rendered["frames"]}
-    stage = build_scene(payload, root)
+    render_threads = int(threads)
+    require(1 <= render_threads <= 4, "CAD scene", "invalid render thread count")
+    stage = build_scene(payload, root, render_threads)
     scene = stage[0]
     scene.frame_start, scene.frame_end = chunk["start_frame"] + 1, chunk["end_frame_exclusive"]
     if action == "build":

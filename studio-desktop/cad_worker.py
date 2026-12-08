@@ -12,7 +12,7 @@ from tempfile import NamedTemporaryFile
 from threading import Event
 
 from cad_scene import resolve_scene
-from chunk_queue import run_process
+from worker_process import run_process
 from validate_shot_pipeline import Invalid, load, project_path, require, validate
 
 
@@ -28,6 +28,7 @@ class CadChunkRequest:
     scene_hash: str
     action: str
     frame_states: str = ""
+    render_threads: int = 2
 
 
 def local_node(platform):
@@ -133,10 +134,12 @@ class CadChunkAdapter:
         atomic_json(output_path(self.root, relative), artifact)
         return relative
 
-    def execute(self, chunk_id, *, action, quality=None, blender=None, discover=None, cancelled=None, on_line=None, frame_states=""):
+    def execute(self, chunk_id, *, action, quality=None, blender=None, discover=None, cancelled=None, on_line=None, frame_states="",
+                render_threads=2):
         require(action in ("build", "render"), "CAD chunk", "choose build or render")
+        require(type(render_threads) is int and 1 <= render_threads <= 4, "CAD chunk", "invalid render thread count")
         artifact = self.export(chunk_id, quality)
-        request = CadChunkRequest(artifact, chunk_id, self.scene["continuity_hash"], self.scene_hash, action, frame_states)
+        request = CadChunkRequest(artifact, chunk_id, self.scene["continuity_hash"], self.scene_hash, action, frame_states, render_threads)
         cancellation = cancelled if cancelled is not None else Event()
 
         def local_run(work):
@@ -144,9 +147,9 @@ class CadChunkAdapter:
             if not binary:
                 raise WorkerUnavailable(f"Blender is unavailable. The CAD scene is ready at {work.artifact}.")
             script = Path(__file__).resolve().with_name("cad_blender.py")
-            command = [binary, "-b", "--factory-startup", "--threads", "2", "--python-exit-code", "2",
+            command = [binary, "-b", "--factory-startup", "--threads", str(work.render_threads), "--python-exit-code", "2",
                        "--python", str(script), "--", str(self.root), work.artifact, work.action,
-                       work.continuity_hash, work.scene_hash, work.frame_states or "-"]
+                       work.continuity_hash, work.scene_hash, work.frame_states or "-", str(work.render_threads)]
             try:
                 run_process(command, self.root, cancellation, on_line or (lambda line: None), timeout=900)
             except FileNotFoundError as exc:

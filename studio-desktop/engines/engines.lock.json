@@ -1,0 +1,35 @@
+{
+  "engines": {
+    "cad": {
+      "archive": "cad-1.0.0.zip",
+      "sha256": "e08dc93589879b4a31bee0a3f8983b98183f6f584b5f3db4d7f903f265c7af80",
+      "version": "1.0.0"
+    },
+    "frame-evaluator": {
+      "archive": "frame-evaluator-1.0.0.zip",
+      "sha256": "bfe57a68b86ba385eadedab6fb959a960b3c80fb2fb5403a47974b1e5c9d26dc",
+      "version": "1.0.0"
+    },
+    "lightek-intelligence": {
+      "archive": "lightek-intelligence-1.0.0.zip",
+      "sha256": "60824f1dc4c12ce88cdbba6160cdfbaa50750661b91c595faa068f5ceb823489",
+      "version": "1.0.0"
+    },
+    "png-delivery": {
+      "archive": "png-delivery-1.0.0.zip",
+      "sha256": "a5982a18e248f8e58d255442f277b6c163fb62b0ea4924c7ccef747ac81b6cf7",
+      "version": "1.0.0"
+    },
+    "raster": {
+      "archive": "raster-1.0.0.zip",
+      "sha256": "745840ef6f888eb5006b4b9e425fd9edaf7a155cc707df892183c408f14dc9b6",
+      "version": "1.0.0"
+    },
+    "shot-contracts": {
+      "archive": "shot-contracts-1.0.0.zip",
+      "sha256": "897b5086bb1bf6c2d9abc41d2c7bb0d9fac7d8531cc8ae765ab63243bb39e99f",
+      "version": "1.0.0"
+    }
+  },
+  "version": 1
+}

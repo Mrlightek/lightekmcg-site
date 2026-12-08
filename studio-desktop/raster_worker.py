@@ -245,9 +245,10 @@ class RasterRenderer:
         return composite
 
 
-def output_png(root, directory, filename, image):
+def output_png(root, directory, filename, image, *, compression=3):
     from PIL.PngImagePlugin import PngInfo
 
+    require(type(compression) is int and 1 <= compression <= 6, "PNG", "invalid compression level")
     target = root / directory / filename
     require(project_path(root, f"{directory}/{filename}") == target, directory, "PNG output cannot use symlinks")
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -256,7 +257,7 @@ def output_png(root, directory, filename, image):
     try:
         metadata = PngInfo()
         metadata.add(b"sRGB", b"\0")
-        image.save(temporary, format="PNG", compress_level=3, pnginfo=metadata)
+        image.save(temporary, format="PNG", compress_level=compression, pnginfo=metadata)
         temporary.replace(target)
     finally:
         temporary.unlink(missing_ok=True)

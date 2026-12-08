@@ -1,0 +1,294 @@
+import AppKit
+import Foundation
+
+private final class IntelligenceRedirectGuard: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
+        completionHandler(nil)
+    }
+}
+
+@MainActor
+final class IntelligencePreferences: NSObject {
+    private let origin: URL
+    private lazy var session = URLSession(configuration: .ephemeral, delegate: IntelligenceRedirectGuard(), delegateQueue: nil)
+    private let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 650, height: 610),
+                                styleMask: [.titled, .closable], backing: .buffered, defer: false)
+    private let trusted = NSTextField(wrappingLabelWithString: "")
+    private let summary = NSTextField(wrappingLabelWithString: "")
+    private let review = NSTextField(wrappingLabelWithString: "")
+    private let status = NSTextField(wrappingLabelWithString: "")
+    private let enable = NSButton(checkboxWithTitle: "Automatically merge approved fixes when idle", target: nil, action: nil)
+    private let compression = NSButton(checkboxWithTitle: "PNG compression", target: nil, action: nil)
+    private let threads = NSButton(checkboxWithTitle: "Render threads", target: nil, action: nil)
+    private let score = NSTextField(string: "8")
+    private let pick = NSPopUpButton(frame: .zero, pullsDown: false)
+    private let proposals = NSPopUpButton(frame: .zero, pullsDown: false)
+    private let history = NSPopUpButton(frame: .zero, pullsDown: false)
+    private let merge = NSButton(title: "Merge into main", target: nil, action: nil)
+    private let rollback = NSButton(title: "Restore Snapshot…", target: nil, action: nil)
+    private let queue = NSButton(title: "Queue Benchmark", target: nil, action: nil)
+    private let cancel = NSButton(title: "Cancel Benchmark", target: nil, action: nil)
+    private let save = NSButton(title: "Save Policy", target: nil, action: nil)
+    private var rows: [[String: Any]] = []
+    private var snapshots: [[String: Any]] = []
+    private var token: String?
+    private var requesting = false
+    private var loadedPolicy = false
+    private var benchmarkPhase = "idle"
+    private var timer: Timer?
+
+    init(origin: URL) {
+        self.origin = origin
+        super.init()
+        panel.title = "Lightek Intelligence Preferences"
+        panel.isReleasedWhenClosed = false
+        panel.hidesOnDeactivate = false
+        trusted.font = NSFont.monospacedSystemFont(ofSize: 12, weight: .medium)
+        status.textColor = .secondaryLabelColor
+        review.textColor = .secondaryLabelColor
+        score.alignment = .right
+        score.toolTip = "Minimum improvement score, from 8 to 100"
+        score.widthAnchor.constraint(equalToConstant: 58).isActive = true
+        pick.addItems(withTitles: ["PNG compression", "Render threads"])
+        for (control, action) in [(queue, #selector(startBenchmark)), (cancel, #selector(cancelBenchmark)),
+                                  (save, #selector(savePolicy)), (merge, #selector(mergeBranch)),
+                                  (rollback, #selector(restoreSnapshot))] {
+            control.target = self
+            control.action = action
+        }
+        proposals.target = self
+        proposals.action = #selector(updateReview)
+
+        func heading(_ title: String) -> NSTextField {
+            let field = NSTextField(labelWithString: title)
+            field.font = .boldSystemFont(ofSize: 13)
+            return field
+        }
+        func row(_ views: [NSView]) -> NSStackView {
+            let stack = NSStackView(views: views)
+            stack.orientation = .horizontal
+            stack.alignment = .centerY
+            stack.spacing = 10
+            return stack
+        }
+        let content = NSStackView(views: [
+            heading("Trusted workflow"), trusted, NSBox(),
+            heading("Automatic updates"), enable, row([compression, threads]),
+            row([NSTextField(labelWithString: "Minimum score"), score, save]), NSBox(),
+            heading("Local benchmark"), row([pick, queue, cancel]), summary,
+            heading("Review proposals"), row([proposals, merge]), review,
+            heading("Restore history"), row([history, rollback]), status
+        ])
+        content.orientation = .vertical
+        content.alignment = .leading
+        content.spacing = 9
+        content.translatesAutoresizingMaskIntoConstraints = false
+        let view = NSView()
+        view.addSubview(content)
+        panel.contentView = view
+        NSLayoutConstraint.activate([
+            content.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 22),
+            content.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -22),
+            content.topAnchor.constraint(equalTo: view.topAnchor, constant: 20),
+            content.bottomAnchor.constraint(lessThanOrEqualTo: view.bottomAnchor, constant: -16),
+            summary.widthAnchor.constraint(equalTo: content.widthAnchor),
+            status.widthAnchor.constraint(equalTo: content.widthAnchor),
+            review.widthAnchor.constraint(equalTo: content.widthAnchor)
+        ])
+        for box in content.arrangedSubviews.compactMap({ $0 as? NSBox }) {
+            box.boxType = .separator
+            box.widthAnchor.constraint(equalTo: content.widthAnchor).isActive = true
+        }
+        proposals.widthAnchor.constraint(equalToConstant: 326).isActive = true
+        history.widthAnchor.constraint(equalToConstant: 326).isActive = true
+        updateButtons()
+    }
+
+    func show() {
+        panel.center()
+        panel.makeKeyAndOrderFront(nil)
+        loadedPolicy = false
+        request("status")
+        timer?.invalidate()
+        timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] timer in
+            DispatchQueue.main.async {
+                guard let self = self, self.panel.isVisible else { timer.invalidate(); return }
+                self.request("status")
+            }
+        }
+    }
+
+    private func request(_ action: String, _ payload: [String: Any] = [:]) {
+        guard !requesting else { return }
+        if token == nil {
+            guard let url = URL(string: "/api/status", relativeTo: origin) else { return }
+            requesting = true
+            updateButtons()
+            session.dataTask(with: URLRequest(url: url, timeoutInterval: 5)) { [weak self] data, response, _ in
+                let body = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+                DispatchQueue.main.async {
+                    guard let self = self else { return }
+                    self.requesting = false
+                    if (response as? HTTPURLResponse)?.statusCode == 200, let value = body?["token"] as? String {
+                        self.token = value
+                        self.request(action, payload)
+                    } else {
+                        self.status.stringValue = "The local Studio worker is unavailable."
+                        self.updateButtons()
+                    }
+                }
+            }.resume()
+            return
+        }
+        guard let url = URL(string: "/api/intelligence/" + action, relativeTo: origin),
+              let data = try? JSONSerialization.data(withJSONObject: payload) else { return }
+        var request = URLRequest(url: url, timeoutInterval: 8)
+        request.httpMethod = "POST"
+        request.setValue(origin.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/")), forHTTPHeaderField: "Origin")
+        request.setValue(token, forHTTPHeaderField: "X-Studio-Token")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = data
+        requesting = true
+        updateButtons()
+        session.dataTask(with: request) { [weak self] data, response, _ in
+            let body = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                self.requesting = false
+                let code = (response as? HTTPURLResponse)?.statusCode
+                if code == 200, let body = body {
+                    self.present(body, updatePolicy: action == "settings" || !self.loadedPolicy)
+                    if action != "status" { self.status.stringValue = "Workflow updated." }
+                } else {
+                    if code == 403 { self.token = nil }
+                    self.status.stringValue = body?["error"] as? String ?? "The local Studio worker is unavailable."
+                }
+                self.updateButtons()
+            }
+        }.resume()
+    }
+
+    private func present(_ body: [String: Any], updatePolicy: Bool) {
+        let main = body["main"] as? [String: Any] ?? [:]
+        let config = main["config"] as? [String: Int] ?? [:]
+        let commit = main["commit"] as? String ?? ""
+        trusted.stringValue = "main (commit.prefix(12))   •   (config["render_threads"] ?? 2) threads   •   PNG (config["png_compression"] ?? 3)"
+        if updatePolicy, let policy = main["auto_merge"] as? [String: Any] {
+            enable.state = policy["enabled"] as? Bool == true ? .on : .off
+            let allowed = policy["allowed"] as? [String] ?? []
+            compression.state = allowed.contains("png_compression") ? .on : .off
+            threads.state = allowed.contains("render_threads") ? .on : .off
+            score.stringValue = String(policy["min_score"] as? Int ?? 8)
+            loadedPolicy = true
+        }
+
+        let job = body["benchmark"] as? [String: Any] ?? [:]
+        benchmarkPhase = job["phase"] as? String ?? "idle"
+        switch benchmarkPhase {
+        case "queued": summary.stringValue = "Queued. Starts after Studio is idle."
+        case "running": summary.stringValue = "Measuring local render time and memory ((job["completed"] ?? 0)/(job["total"] ?? 0))."
+        case "complete": summary.stringValue = "Benchmark complete. Review the measured proposal below."
+        case "cancelled": summary.stringValue = "Benchmark cancelled."
+        case "failed": summary.stringValue = job["message"] as? String ?? "Benchmark failed."
+        default: summary.stringValue = "Runs on synthetic assets. Playback or rendering takes priority."
+        }
+
+        let oldBranches = rows.compactMap { $0["branch"] as? String }
+        rows = (body["proposals"] as? [[String: Any]] ?? []).filter { $0["merged"] as? Bool != true }
+        if proposals.numberOfItems == 0 || oldBranches != rows.compactMap({ $0["branch"] as? String }) {
+            let old = proposals.selectedItem?.representedObject as? String
+            proposals.removeAllItems()
+            for row in rows {
+                if let branch = row["branch"] as? String {
+                    proposals.addItem(withTitle: branch)
+                    proposals.lastItem?.representedObject = branch
+                }
+            }
+            if rows.isEmpty { proposals.addItem(withTitle: "No pending proposals") }
+            if let old = old, let item = proposals.itemArray.first(where: { $0.representedObject as? String == old }) {
+                proposals.select(item)
+            }
+        }
+
+        let oldHistory = snapshots.compactMap { $0["commit"] as? String }
+        snapshots = Array((body["history"] as? [[String: Any]] ?? []).dropFirst())
+        if history.numberOfItems == 0 || oldHistory != snapshots.compactMap({ $0["commit"] as? String }) {
+            let prior = history.selectedItem?.representedObject as? String
+            history.removeAllItems()
+            for snapshot in snapshots {
+                if let digest = snapshot["commit"] as? String {
+                    let kind = snapshot["kind"] as? String ?? "snapshot"
+                    history.addItem(withTitle: "\(digest.prefix(12))  •  \(kind)")
+                    history.lastItem?.representedObject = digest
+                }
+            }
+            if snapshots.isEmpty { history.addItem(withTitle: "No earlier snapshots") }
+            if let prior = prior, let item = history.itemArray.first(where: { $0.representedObject as? String == prior }) {
+                history.select(item)
+            }
+        }
+        updateReview()
+    }
+
+    private var selection: [String: Any]? {
+        guard let id = proposals.selectedItem?.representedObject as? String else { return nil }
+        return rows.first { $0["branch"] as? String == id }
+    }
+
+    @objc private func updateReview() {
+        if let row = selection {
+            let score = row["score"] as? Double ?? 0
+            let outcome = row["stale"] as? Bool == true ? "Stale benchmark" :
+                (row["passed"] as? Bool == true ? "Checks passed" : "Output or regression check failed")
+            review.stringValue = "(outcome)  •  Score (String(format: "%.2f", score))"
+        } else {
+            review.stringValue = "Completed benchmarks appear here."
+        }
+        updateButtons()
+    }
+
+    private func updateButtons() {
+        let active = benchmarkPhase == "queued" || benchmarkPhase == "running"
+        queue.isEnabled = !requesting && !active
+        cancel.isEnabled = !requesting && active
+        save.isEnabled = !requesting && loadedPolicy
+        merge.isEnabled = !requesting && (selection?["stale"] as? Bool != true) && (selection?["passed"] as? Bool == true)
+        rollback.isEnabled = !requesting && (history.selectedItem?.representedObject is String)
+    }
+
+    @objc private func startBenchmark() {
+        request("benchmark", ["setting": pick.indexOfSelectedItem == 0 ? "png_compression" : "render_threads"])
+    }
+
+    @objc private func cancelBenchmark() { request("cancel-benchmark") }
+
+    @objc private func savePolicy() {
+        var fields: [String] = []
+        if compression.state == .on { fields.append("png_compression") }
+        if threads.state == .on { fields.append("render_threads") }
+        guard let threshold = Int(score.stringValue), (8...100).contains(threshold) else {
+            status.stringValue = "Enter a minimum score from 8 to 100."
+            return
+        }
+        guard enable.state != .on || !fields.isEmpty else {
+            status.stringValue = "Select at least one allowed setting before enabling automatic merge."
+            return
+        }
+        request("settings", ["enabled": enable.state == .on, "min_score": threshold, "allowed": fields])
+    }
+
+    @objc private func mergeBranch() {
+        if let branch = selection?["branch"] as? String { request("merge", ["branch": branch]) }
+    }
+
+    @objc private func restoreSnapshot() {
+        guard let digest = history.selectedItem?.representedObject as? String else { return }
+        let alert = NSAlert()
+        alert.messageText = "Restore workflow (digest.prefix(12))?"
+        alert.informativeText = "The restored settings apply to the next render. Running jobs keep their current settings."
+        alert.addButton(withTitle: "Restore")
+        alert.addButton(withTitle: "Cancel")
+        if alert.runModal() == .alertFirstButtonReturn { request("rollback", ["commit": digest]) }
+    }
+}

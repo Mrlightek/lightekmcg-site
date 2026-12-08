@@ -149,6 +149,18 @@ async function startStudio() {
     return result;
   }
 
+  const intelligenceEditor=id();
+  let intelligenceLast=0, intelligenceBusy=false, intelligencePending=Promise.resolve();
+  function publishIntelligenceActivity(interaction=false) {
+    const busy=Boolean(playing||exporting||beatPlaying||rackAudition||queueRunning);
+    const now=Date.now();
+    if(!interaction&&busy===intelligenceBusy&&(!busy||now-intelligenceLast<8000))return;
+    if(interaction&&busy===intelligenceBusy&&now-intelligenceLast<1000)return;
+    intelligenceLast=now;intelligenceBusy=busy;
+    intelligencePending=intelligencePending.then(()=>api('intelligence/activity',
+      JSON.stringify({id:intelligenceEditor,busy}))).catch(()=>{});
+  }
+
   async function download(blob,filename) {
     if(window.webkit?.messageHandlers?.saveFile) {
       const data=await toData(blob), request=id();
@@ -175,7 +187,7 @@ async function startStudio() {
 
   function stop() {
     rackAudition?.();rackAudition=null;chunkPreview.pause();
-    playbackAttempt++; playing=false;beatPlaying=false;
+    playbackAttempt++; playing=false;beatPlaying=false;publishIntelligenceActivity();
     if(player) {player.stop();player=null;}
     $('play').setAttribute('aria-label','Play');
     const beatButton=$('panel').querySelector('[data-action="play-beat"]');
@@ -198,7 +210,7 @@ async function startStudio() {
       preparePlayback(monitorProject()));
     if(attempt!==playbackAttempt || exporting)return;
     player=startPlayback(displayFrame()/fps);
-    playing=true;$('play').setAttribute('aria-label','Pause');
+    playing=true;publishIntelligenceActivity();$('play').setAttribute('aria-label','Pause');
     const tick=now=>{
       if(!playing||attempt!==playbackAttempt)return;
       const position=player.time(now);
@@ -559,7 +571,7 @@ async function startStudio() {
         if(attempt!==playbackAttempt)return;
         const offset=rack.grid?.enabled&&time()>=start&&time()<start+buffer.duration?time()-start:0;
         const playback=audition(buffer,line.level??1,{offset,clipStart:start,scoreProject:rack.grid?.enabled?project:null});
-        rackAudition=playback;
+        rackAudition=playback;publishIntelligenceActivity();
         $('play').setAttribute('aria-label','Pause');
         if(rack.grid?.enabled){
           const tick=()=>{
@@ -1636,7 +1648,7 @@ async function startStudio() {
       }else if(key.startsWith('queue-remove-')){
         const job=key.slice(13);await api('render-queue/remove/'+job);queue=queue.filter(item=>item.id!==job);
       }else if(key==='queue-run'){
-        queueRunning=true;drawPanel();
+        queueRunning=true;publishIntelligenceActivity();drawPanel();
         for(const job of queue.filter(j=>j.state!=='done')){
           job.state='rendering';job.message=undefined;await updateQueueState(job);drawPanel();
           try{
@@ -1652,7 +1664,7 @@ async function startStudio() {
         }
       }else queue=(await api('render-queue/list').then(res=>res.json())).jobs.sort((a,b)=>a.added-b.added).map(job=>job.state==='rendering'?{...job,state:'queued'}:job);
     }finally{
-      queueRunning=false;queueLoading=false;
+      queueRunning=false;queueLoading=false;publishIntelligenceActivity();
       if(tab==='Queue')drawPanel();
     }
   }
@@ -3358,7 +3370,7 @@ async function startStudio() {
     const scorePattern={...(project.scorePattern ?? emptyPattern()),skipBars:[]};
     const start=await preparePlayback({...project,duration,music:true,scoreClips:undefined,scorePattern,lines:[]},{loop:true});
     if(playbackAttempt!==attempt || exporting || tab!=='Music')return;
-    player=start(0);beatPlaying=true;
+    player=start(0);beatPlaying=true;publishIntelligenceActivity();
     $('panel').querySelector('[data-action="play-beat"]').textContent='Stop beat';
     let previous=-1;
     const tick=now=>{
@@ -3553,7 +3565,7 @@ async function startStudio() {
     const canvas=document.createElement('canvas');
     canvas.width=task.height*16/9;canvas.height=task.height;
     const picture=canvas.getContext('2d',{willReadFrequently:true});
-    exporting=true;canceled=false;$('export').disabled=true;$('cancel').hidden=false;
+    exporting=true;publishIntelligenceActivity();canceled=false;$('export').disabled=true;$('cancel').hidden=false;
     let job;
     try{
       await (sequence?loadWorkspaceArt(project,task.source):loadWorkspaceArt(task.source));
@@ -3584,7 +3596,7 @@ async function startStudio() {
       return saved;
     }finally{
       if(job)await api('render/'+job+'/cancel').catch(()=>{});
-      exporting=false;$('export').disabled=false;$('cancel').hidden=true;
+      exporting=false;publishIntelligenceActivity();$('export').disabled=false;$('cancel').hidden=true;
       await loadWorkspaceArt();renderFrame();
     }
   }
@@ -3624,7 +3636,7 @@ async function startStudio() {
     const duration=ranges.reduce((total,[a,b])=>total+b-a,0);
     if(duration<=0)throw new Error('Add a timeline clip in the export range.');
     const rate=rateNumber(queued?.rate),lead=queued?.slate?Math.ceil(queued.slate.seconds*rate):0;
-    exporting=true;canceled=false;$('export').disabled=true;$('cancel').hidden=false;
+    exporting=true;publishIntelligenceActivity();canceled=false;$('export').disabled=true;$('cancel').hidden=false;
     let job;
     try {
       status('Preparing local export…');
@@ -3693,7 +3705,7 @@ async function startStudio() {
     } finally {
       paintChunk.dispose();
       if(job)await api(`render/${job}/cancel`).catch(()=>{});
-      exporting=false;$('export').disabled=false;$('cancel').hidden=true;
+      exporting=false;publishIntelligenceActivity();$('export').disabled=false;$('cancel').hidden=true;
       if(queued){await loadWorkspaceArt();renderFrame();}
     }
   }
@@ -4701,6 +4713,10 @@ async function startStudio() {
   queueAction('queue-load').catch(report);
   $('export').addEventListener('click',()=>exportCut().catch(report));
   $('cancel').addEventListener('click',()=>{canceled=true;});
+  window.addEventListener('pointerdown',()=>publishIntelligenceActivity(true),{capture:true,passive:true});
+  window.addEventListener('pointermove',event=>{if(event.buttons)publishIntelligenceActivity(true);},{capture:true,passive:true});
+  window.addEventListener('keydown',()=>publishIntelligenceActivity(true),{capture:true,passive:true});
+  setInterval(publishIntelligenceActivity,2000);
   window.addEventListener('beforeunload',e=>{if(dirty||sequenceDirty){e.preventDefault();e.returnValue='';}});
   await loadArt(project);
   metalPreview=createMetalPreview(canvas,$('metal-preview'),renderFrame);

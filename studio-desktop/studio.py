@@ -1,5 +1,7 @@
 """Local HTTP bridge for Lightek Studio. All working media stays on this machine."""
 import argparse
+from contextlib import nullcontext
+import sqlite3
 import base64
 import binascii
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -21,6 +23,7 @@ from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile
 
 import local_setup
 from chunk_queue import ChunkQueue
+from intelligence_service import IntelligenceService
 from png_sequence import encoding_frames, store_frame_batch
 import nevaeh_director
 from portrait_trace import fit_portrait
@@ -30,6 +33,7 @@ ROOT = Path(__file__).resolve().parent
 TOKEN = secrets.token_urlsafe(24)
 JOBS = None
 CHUNKS = None
+INTELLIGENCE = None
 QUEUE_LOCK = Lock()
 QUEUE_JOB_CAP = 12
 QUEUE_BYTES_CAP = 192_000_000
@@ -215,24 +219,40 @@ class StudioHandler(SimpleHTTPRequestHandler):
                 self.send_json(nevaeh_director.interpret(json.loads(self.body(96_000))))
             elif path == ["", "api", "import"]:
                 self.import_blend()
+            elif path[:3] == ["", "api", "intelligence"] and len(path) == 4 and INTELLIGENCE:
+                data = json.loads(self.body(4096))
+                if path[3] == "activity":
+                    if type(data) is not dict or data.keys() != {"id", "busy"}:
+                        raise ValueError("Invalid editor activity.")
+                    INTELLIGENCE.activity(data["id"], data["busy"])
+                    self.send_json({})
+                else:
+                    self.send_json(INTELLIGENCE.action(path[3], data))
             elif path[:3] == ["", "api", "chunks"] and len(path) == 4:
                 limit = 100_000_000 if path[3] == "add" else 8192
-                self.send_json(CHUNKS.dispatch(path[3], json.loads(self.body(limit))))
+                data = json.loads(self.body(limit))
+                production = path[3] in ("run", "promote", "start", "retry")
+                with INTELLIGENCE.production() if production and INTELLIGENCE else nullcontext():
+                    self.send_json(CHUNKS.dispatch(path[3], data))
             elif path[:3] == ["", "api", "render-queue"]:
                 self.render_queue(path[3:])
             elif path == ["", "api", "render"]:
-                self.send_json({"job": Path(tempfile.mkdtemp(dir=JOBS)).name})
+                with INTELLIGENCE.production() if INTELLIGENCE else nullcontext():
+                    self.send_json({"job": Path(tempfile.mkdtemp(dir=JOBS)).name})
             elif len(path) == 5 and path[1:3] == ["api", "render"]:
                 job = Path(JOBS) / path[3]
                 if not path[3].isalnum() and not path[3].replace("_", "").isalnum():
                     raise ValueError("Invalid render job.")
                 if not job.is_dir():
                     raise ValueError("Render job expired.")
-                self.render(job, path[4])
+                with INTELLIGENCE.production() if INTELLIGENCE else nullcontext():
+                    self.render(job, path[4])
             else:
                 self.send_json({"error": "Unknown Studio operation."}, 404)
         except (ValueError, OSError, BadZipFile, subprocess.TimeoutExpired) as error:
             self.send_json({"error": str(error)}, 400)
+        except sqlite3.Error:
+            self.send_json({"error": "Local workflow storage is unavailable."}, 400)
         except (KeyError, TypeError):
             self.send_json({"error": "Invalid Studio request."}, 400)
 
@@ -685,15 +705,24 @@ try {
 
 
 def main():
-    global JOBS, CHUNKS
+    global JOBS, CHUNKS, INTELLIGENCE
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", default=0, type=int)
     parser.add_argument("--no-browser", action="store_true")
+    parser.add_argument("--workflow-store", type=Path)
     options = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="lightek-studio-") as JOBS:
         with ThreadingHTTPServer(("127.0.0.1", options.port), StudioHandler) as server:
             chunks = os.environ.get("LIGHTEK_CHUNK_DIR") or (queue_directory().parent / "Rendered Chunks")
-            CHUNKS = ChunkQueue(chunks, atomic_bytes, executable, StudioHandler.blender)
+            workflow = options.workflow_store or queue_directory().parent / "Intelligence" / "workflow.sqlite3"
+            INTELLIGENCE = IntelligenceService(workflow, lambda: CHUNKS.dispatch("busy", {})["busy"], lambda: CHUNKS.blender())
+            CHUNKS = ChunkQueue(chunks, atomic_bytes, executable, StudioHandler.blender,
+                                workflow=INTELLIGENCE.render_config)
+            try:
+                INTELLIGENCE.start()
+            except (ValueError, OSError, sqlite3.Error):
+                # A local optimizer store issue must not prevent editing.
+                pass
             url = f"http://127.0.0.1:{server.server_port}/"
             print(url, flush=True)
             if not options.no_browser:
@@ -707,6 +736,7 @@ def main():
             except KeyboardInterrupt:
                 pass
             finally:
+                INTELLIGENCE.close()
                 CHUNKS.shutdown()
 
 

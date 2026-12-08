@@ -11,14 +11,14 @@
       "version": "1.0.0"
     },
     "lightek-intelligence": {
-      "archive": "lightek-intelligence-1.0.0.zip",
-      "sha256": "60824f1dc4c12ce88cdbba6160cdfbaa50750661b91c595faa068f5ceb823489",
-      "version": "1.0.0"
+      "archive": "lightek-intelligence-1.1.0.zip",
+      "sha256": "33dbed018aca817d982e067ca45c296a01d02e3d0e711be13ac28352380087d4",
+      "version": "1.1.0"
     },
     "png-delivery": {
-      "archive": "png-delivery-1.0.0.zip",
-      "sha256": "a5982a18e248f8e58d255442f277b6c163fb62b0ea4924c7ccef747ac81b6cf7",
-      "version": "1.0.0"
+      "archive": "png-delivery-1.1.0.zip",
+      "sha256": "54775e7fe85d9c54e07da7e8a642592d69e52e6ec57100d60806e4acc6dce7a2",
+      "version": "1.1.0"
     },
     "raster": {
       "archive": "raster-1.0.0.zip",

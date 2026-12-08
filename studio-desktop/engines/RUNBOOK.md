@@ -23,6 +23,14 @@ A failed digest or dependency check blocks staging. Recover by restoring the pin
 
 Roll back engine releases by rebuilding from the previous trusted checkout and cache as a compatible set, or restoring the previous signed app backup. Verify the previous lock before rebuilding.
 
+## Use Intelligence Preferences
+
+1. On macOS, choose **Lightek Studio → Intelligence Preferences**. Select **PNG compression** or **Render threads**, then choose **Queue Benchmark**. The benchmark runs on built-in synthetic assets after the editor and render workers become quiet.
+2. Review the measured elapsed time and RSS gains, score, and output checks. Choose **Merge into main** for a proposal that passes. Studio pins the settings for each Blender chunk or standalone sequence at job start. The legacy Blender writer maps PNG compression levels to its own lossless scale. For standalone runs, use the same workflow store to share the production idle lease.
+3. To opt in, check **Automatically merge approved fixes when idle**, select the allowed settings, set the minimum score, and choose **Save Policy**. The idle coordinator reviews measured local should/ proposals. Use **Restore Snapshot** to restore an earlier main and review the resulting commit.
+
+Install Node, Pillow, Blender, FFmpeg and FFprobe where the Studio worker can find them. The collector discards partial measurement sets when a benchmark is interrupted and requeues it when the editor becomes busy. Cancel removes the queued or running benchmark. Measured proposals persist in the workflow database. The default database is the user-scoped Studio Intelligence directory. Pass `--workflow-store` to the Python host for an explicitly chosen location. The macOS panel uses Studio’s local session authentication. Windows and Linux can use the same Python host and CLI workflow tools.
+
 ## Apply or roll back a workflow
 
 From `studio-desktop`, assign a local workflow store. The examples use a shell variable. On Windows, call the same module with the equivalent PowerShell variable.
@@ -56,3 +64,5 @@ python3 -m lightek_intelligence --store "$workflow_db" status
 ```
 
 Pass an earlier main digest to `rollback` to restore that snapshot. For database recovery, use an SQLite backup through the host backup mechanism or take a file copy with all processes closed. Retain the damaged file for diagnosis and restore the verified backup. Verify the recovered policy and leave auto-merge off until after review.
+
+To test the local coordinator and native loopback contract, run `python3 studio-desktop/test/native-intelligence.py` from the repository root. Set `LTK_LIVE_BENCHMARK=1` to exercise actual Blender and FFmpeg measurements. Build the native app on macOS and check the Preferences workflow there as part of platform acceptance.

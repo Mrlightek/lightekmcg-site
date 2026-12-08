@@ -28,7 +28,7 @@ See [Blender 3.4.9 migration coverage](BLENDER-MIGRATION.md) for the remaining n
 
 ## Engine updates and workflow optimization
 
-Studio packages its shot contracts, Intelligence, raster, CAD, JavaScript frame evaluator, and PNG delivery as separately versioned engines. The application build verifies the pinned engine set. Lightek Intelligence scores local benchmarks and can merge bounded settings into trusted `main` with an explicit opt-in policy. Use the local workflow store with the sequence runner to apply trusted render-thread and PNG-compression settings.
+Studio packages its shot contracts, Intelligence, raster, CAD, JavaScript frame evaluator, and PNG delivery as separately versioned engines. The application build verifies the pinned engine set. Lightek Intelligence scores local benchmarks and can merge bounded settings into trusted `main` with an explicit opt-in policy. On macOS, open **Lightek Studio → Intelligence Preferences** or **Preferences → Lightek Intelligence**. Queue a benchmark, review the proposal, and use the same panel to merge or restore a snapshot. The native render queue reads trusted render-thread and PNG-compression settings at job start. Standalone sequences can read the same settings using `--workflow-store`.
 
 - [Engine architecture and implementation plan](engines/ARCHITECTURE.md)
 - [Workflow branches, scoring, auto-merge and rollback](engines/WORKFLOWS.md)

@@ -105,10 +105,27 @@ class WorkflowStore:
                 for name, candidate, merged in self.db.execute(
                     "SELECT branch, candidate, merged FROM proposals ORDER BY branch")]
 
-    def history(self):
+    def review(self, limit=30, *, pending_local=False):
+        """Small proposal projection for hosts. Raw benchmark samples stay local."""
+        main = self.main()["commit"]
+        query = "SELECT branch, candidate, evidence, merged FROM proposals"
+        if pending_local:
+            query += " WHERE merged IS NULL AND branch LIKE 'should/%'"
+        rows = self.db.execute(query + " ORDER BY rowid DESC LIMIT ?", (limit,))
+        result = []
+        for branch, candidate, evidence, merged in rows:
+            snapshot = self.snapshot(candidate)
+            if pending_local and (snapshot["parent"] != main or not snapshot.get("local_benchmark", False)):
+                continue
+            result.append({"branch": branch, "config": snapshot["config"], "merged": merged is not None,
+                           "stale": snapshot["parent"] != main,
+                           "local_benchmark": snapshot.get("local_benchmark", False), **evaluate(json.loads(evidence))})
+        return result
+
+    def history(self, limit=None):
         head = self.main()["commit"]
         result = []
-        while head is not None:
+        while head is not None and (limit is None or len(result) < limit):
             snapshot = self.snapshot(head)
             result.append({"commit": head, **snapshot})
             head = snapshot["parent"]
@@ -128,7 +145,7 @@ class WorkflowStore:
             self.event({"kind": "auto-merge-policy", "policy": policy})
         return policy
 
-    def propose(self, branch, report, *, base):
+    def propose(self, branch, report, *, base, local_benchmark=False):
         check(type(branch) is str and BRANCH.fullmatch(branch), "Use a should/ or could/ branch and a safe lowercase slug.")
         score = evaluate(report)
         with self.write():
@@ -140,6 +157,7 @@ class WorkflowStore:
             check(not self.db.execute("SELECT 1 FROM proposals WHERE branch=?", (branch,)).fetchone(),
                   "Proposal branch already exists. Use a fresh branch name.")
             digest = self.commit({"kind": "proposal", "branch": branch, "parent": base, "config": candidate,
+                                  "local_benchmark": bool(local_benchmark),
                                   "evidence_sha256": score["evidence_sha256"]})
             self.db.execute("INSERT INTO proposals VALUES (?, ?, ?, NULL)", (branch, digest, encode(report)))
             self.event({"kind": "proposal", "branch": branch, "commit": digest, "score": score})

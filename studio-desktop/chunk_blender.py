@@ -65,13 +65,16 @@ def main():
                     setattr(settings, key, value)
     scene.render.resolution_x, scene.render.resolution_y = output_size(job)
     scene.render.resolution_percentage = 100
-    scene.render.threads_mode, scene.render.threads = "FIXED", 2
+    scene.render.threads_mode, scene.render.threads = "FIXED", job.get("renderThreads", 2)
     scene.render.fps = 24
     offset = job.get("startOffset", 0)
     scene.frame_start = round(offset*24)+1
     scene.frame_end = scene.frame_start + job["endFrame"] - job["startFrame"] - 1
     scene.render.filepath = job["frames"]
     scene.render.image_settings.file_format = "PNG"
+    compression = job.get("pngCompression", 3)
+    if compression != 3:
+        scene.render.image_settings.compression = max(0, 15 + (compression - 3) * 10)
     scene.view_settings.view_transform = "Standard"
 
     style = job["style"]

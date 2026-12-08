@@ -9,6 +9,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
     private var origin: URL?
     private var metalStage: MetalStage?
     private var cloud: LightekCloudBridge?
+    private var intelligencePreferences: IntelligencePreferences?
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         let main = NSMenu()
@@ -25,6 +26,8 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
                             action: #selector(showAbout(_:)), keyEquivalent: "").target = self
         application.addItem(withTitle: "Preferences…",
                             action: #selector(showPreferences(_:)), keyEquivalent: ",").target = self
+        application.addItem(withTitle: "Intelligence Preferences…",
+                            action: #selector(showIntelligencePreferences(_:)), keyEquivalent: "").target = self
         addCommand("Local Dependency Setup…", "setup", to: application)
         addCommand("Save Metal Performance Readings…", "metal-performance", to: application)
         application.addItem(.separator())
@@ -215,12 +218,31 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         alert.accessoryView = accessory
         alert.addButton(withTitle: "Apply")
         alert.addButton(withTitle: "Cancel")
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        alert.addButton(withTitle: "Lightek Intelligence…")
+        let decision = alert.runModal()
+        if decision == .alertThirdButtonReturn {
+            showIntelligencePreferences(nil)
+            return
+        }
+        guard decision == .alertFirstButtonReturn else { return }
         defaults.set(guides.state == .on, forKey: "showGuides")
         defaults.set(snap.state == .on, forKey: "snapTimeline")
         defaults.set(exportHeights[size.indexOfSelectedItem], forKey: "exportHeight")
         if let script = javaScriptJSON(preferences) {
             webView?.evaluateJavaScript("window.lightekPreferences = \(script); window.lightekSetPreferences?.(window.lightekPreferences)")
+        }
+    }
+
+    @objc private func showIntelligencePreferences(_ sender: Any?) {
+        DispatchQueue.main.async {
+            guard let origin = self.origin else {
+                self.showError("Wait for the local Studio worker to start.")
+                return
+            }
+            if self.intelligencePreferences == nil {
+                self.intelligencePreferences = IntelligencePreferences(origin: origin)
+            }
+            self.intelligencePreferences?.show()
         }
     }
 

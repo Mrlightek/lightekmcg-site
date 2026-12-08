@@ -21,7 +21,7 @@ ltk_app="$ltk_scratch/Lightek Studio.app"
 mkdir -p "$ltk_app/Contents/MacOS" "$ltk_app/Contents/Resources"
 python3 engine_packages.py stage "$ltk_app/Contents/Resources/" ${ltk_engine_cache[@]+"${ltk_engine_cache[@]}"}
 python3 engine_packages.py stage-host-assets "$ltk_app/Contents/Resources/"
-cp studio.py engine_packages.py chunk_queue.py chunk_blender.py chunk_blender_fx.py chunk_proxy.py chunk_physics.py local_setup.py blend_import.py nevaeh_director.py portrait_trace.py "$ltk_app/Contents/Resources/"
+cp studio.py engine_packages.py intelligence_service.py studio_benchmark.py benchmark_process.py chunk_queue.py chunk_blender.py chunk_blender_fx.py chunk_proxy.py chunk_physics.py local_setup.py blend_import.py nevaeh_director.py portrait_trace.py "$ltk_app/Contents/Resources/"
 mkdir -p "$ltk_app/Contents/Resources/dialogue"
 cp dialogue/*.py dialogue/pose_vision.js "$ltk_app/Contents/Resources/dialogue/"
 cp macos/Stage3D.metal macos/AppIcon.icns "$ltk_app/Contents/Resources/"
@@ -48,7 +48,7 @@ cat > "$ltk_app/Contents/Info.plist" <<'PLIST'
 PLIST
 ltk_arch="$(uname -m)"
 ltk_executable="$ltk_app/Contents/MacOS/LightekStudio"
-ltk_sources=(macos/Studio.swift macos/MetalStage.swift macos/MetalMeshRenderer.swift macos/ViewportPerformance.swift macos/AssetReader.swift macos/PortraitFit.swift macos/VoiceRack.swift macos/StoryboardModel.swift macos/CloudOutbox.swift macos/LightekCloudBridge.swift)
+ltk_sources=(macos/Studio.swift macos/IntelligencePreferences.swift macos/MetalStage.swift macos/MetalMeshRenderer.swift macos/ViewportPerformance.swift macos/AssetReader.swift macos/PortraitFit.swift macos/VoiceRack.swift macos/StoryboardModel.swift macos/CloudOutbox.swift macos/LightekCloudBridge.swift)
 ltk_sdk="$(xcrun --sdk macosx --show-sdk-version)"
 if [ "${ltk_sdk%%.*}" -ge 12 ]; then
   ltk_sources+=(-D LIGHTEK_PERSON_SEGMENTATION)

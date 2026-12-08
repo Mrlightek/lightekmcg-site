@@ -94,9 +94,11 @@ def valid_tween(job):
 
 
 class BlenderBackend(VideoRenderBackend):
-    def __init__(self, binary, ffmpeg, physics_cache=None, physics_status=None):
+    def __init__(self, binary, ffmpeg, physics_cache=None, physics_status=None, workflow=None):
         self.binary, self.ffmpeg = binary, ffmpeg
         self.physics_cache, self.physics_status = physics_cache, physics_status
+        self.render_threads = (workflow or {}).get("render_threads", 2)
+        self.png_compression = (workflow or {}).get("png_compression", 3)
 
     def render_chunk(self, job, files, output, on_progress, cancelled):
         if not self.binary:
@@ -119,9 +121,9 @@ class BlenderBackend(VideoRenderBackend):
 
         def render(engine):
             config.write_text(json.dumps({**job, "files": str(files), "frames": str(folder / "frame-"),
-                                          "engine": engine,
-                                          "physicsCache": str(self.physics_cache) if self.physics_cache else None}))
-            run_process([self.binary, "--background", "--factory-startup", "--threads", "2",
+                                          "engine": engine, "renderThreads": self.render_threads,
+                                          "pngCompression": self.png_compression, "physicsCache": str(self.physics_cache) if self.physics_cache else None}))
+            run_process([self.binary, "--background", "--factory-startup", "--threads", str(self.render_threads),
                          "--python-exit-code", "2", "--python", str(script), "--", str(config)],
                         folder, cancelled, progress, timeout=900)
 
@@ -258,8 +260,9 @@ class PluggableBackend(VideoRenderBackend):
 
 
 class ChunkQueue:
-    def __init__(self, root, atomic, executable, blender):
+    def __init__(self, root, atomic, executable, blender, workflow=None):
         self.root, self.atomic, self.executable, self.discover_blender = Path(root), atomic, executable, blender
+        self.workflow = workflow
         self.lock = RLock()
         self.jobs, self.active = {}, {}
         self.pending = queue.Queue()
@@ -559,7 +562,8 @@ class ChunkQueue:
             if not ffmpeg:
                 raise ValueError("Install FFmpeg before rendering video chunks.")
             if job["backend"] == BACKENDS[0]:
-                backend = BlenderBackend(self.blender(), ffmpeg, inputs.parent / ".physics-cache", physics_status)
+                workflow = self.workflow() if self.workflow else None
+                backend = BlenderBackend(self.blender(), ffmpeg, inputs.parent / ".physics-cache", physics_status, workflow)
             else:
                 backend = PluggableBackend()
             with self.lock:

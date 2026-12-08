@@ -17,11 +17,12 @@
       ]
     },
     "lightek-intelligence": {
-      "version": "1.0.0",
+      "version": "1.1.0",
       "requires": {},
       "files": [
         "lightek_intelligence/__init__.py",
         "lightek_intelligence/__main__.py",
+        "lightek_intelligence/activity.py",
         "lightek_intelligence/policy.py",
         "lightek_intelligence/store.py",
         "schemas/intelligence-telemetry.v1.schema.json",
@@ -64,7 +65,7 @@
       ]
     },
     "png-delivery": {
-      "version": "1.0.0",
+      "version": "1.1.0",
       "requires": {
         "cad": 1,
         "frame-evaluator": 1,

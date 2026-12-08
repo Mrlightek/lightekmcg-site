@@ -22,6 +22,7 @@ jobs:
         run: |
           python3 studio-desktop/engine_packages.py verify
           python3 studio-desktop/test/lightek-intelligence.py
+          python3 studio-desktop/test/native-intelligence.py
       - name: Compile the Metal shader against the Big Sur target
         run: xcrun -sdk macosx metal -std=macos-metal2.3 -mmacosx-version-min=11.0 -c studio-desktop/macos/Stage3D.metal -o "$RUNNER_TEMP/Stage3D.air"
       - name: Build and verify the signed universal bundle

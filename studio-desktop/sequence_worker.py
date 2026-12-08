@@ -1,6 +1,7 @@
 """Run raster preparation, CAD chunks, verified PNG assembly, and audio muxing."""
 
 import argparse
+from contextlib import nullcontext
 from fractions import Fraction
 import importlib
 import json
@@ -195,14 +196,15 @@ def main():
         if args.peer_provider:
             module, method = args.peer_provider.split(":", 1)
             discover = getattr(importlib.import_module(module), method)
-        config = {}
         if args.workflow_store:
             from lightek_intelligence import trusted_config
-            config = trusted_config(args.workflow_store)
-        path = execute(args.project_root, args.shot, args.manifest, quality=args.quality, audio=args.audio,
-                       blender=args.blender, ffmpeg=args.ffmpeg, node=args.node,
-                       previous_path=args.previous_frame, discover=discover, mux_only=args.mux_only,
-                       png_only=args.png_only, **config)
+            from lightek_intelligence.activity import render_lease
+        with render_lease(args.workflow_store) if args.workflow_store else nullcontext():
+            config = trusted_config(args.workflow_store) if args.workflow_store else {}
+            path = execute(args.project_root, args.shot, args.manifest, quality=args.quality, audio=args.audio,
+                           blender=args.blender, ffmpeg=args.ffmpeg, node=args.node,
+                           previous_path=args.previous_frame, discover=discover, mux_only=args.mux_only,
+                           png_only=args.png_only, **config)
         print(path or "Verified PNG sequence")
     except (ValueError, OSError, RuntimeError, ImportError, AttributeError, sqlite3.Error, subprocess.SubprocessError) as exc:
         print(f"PNG sequence: {exc}", file=sys.stderr)

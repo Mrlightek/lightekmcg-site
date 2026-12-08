@@ -1,7 +1,7 @@
 import Foundation
 
 /// Optional OpenAI-compatible transport. Studio's local storyboard rules require no model.
-final class StoryboardModel: NSObject, URLSessionDataDelegate {
+final class StoryboardModel: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     private let endpoint: URL
     private let model: String
     private let token: String?

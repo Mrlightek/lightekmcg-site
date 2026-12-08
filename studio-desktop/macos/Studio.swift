@@ -283,6 +283,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         worker.arguments = ["python3", script.path, "--no-browser"]
         var env = ProcessInfo.processInfo.environment
         env["PATH"] = "/usr/local/bin:/usr/bin:/bin:/opt/homebrew/bin:" + (env["PATH"] ?? "")
+        env.removeValue(forKey: "LIGHTEK_STORYBOARD_TOKEN")
         worker.environment = env
         worker.standardOutput = stream
         do {

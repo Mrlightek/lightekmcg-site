@@ -1,3 +1,4 @@
+import {validateCaptions} from './captions.mjs';
 // Timeline records use integer project frames. Dialogue keeps source takes and cues intact.
 export const timelineFps=24;
 export const timelineLimit=60*timelineFps;
@@ -36,12 +37,13 @@ export function timelineClips(project){
       const length=line.edit?.length??Math.min(capacity-start,Math.max(1,ceiling(dialogueWindow(line).length)));
       return length>0?[{kind:'voice',id:line.id,item:line,start,length,inFrame:line.edit?.inFrame??0}]:[];
     }),
-    ...scoreTrack(project).map(item=>({...item,kind:'music',item}))];
+    ...scoreTrack(project).map(item=>({...item,kind:'music',item})),
+    ...(project.captions??[]).map(item=>({...item,kind:'caption',item}))];
 }
 
 export function timelineRanges(project,from=0,to=timelineCapacity(project)){
   const ranges=project.timelineEdited?[
-    ...timelineClips(project).map(({start,length})=>[start,start+length]),
+    ...timelineClips(project).filter(clip=>clip.kind!=='caption').map(({start,length})=>[start,start+length]),
     ...(project.titles??[]).map(title=>[frame(title.start),ceiling(title.start+title.duration)])
   ]:[[0,timelineCapacity(project)]];
   const merged=[];
@@ -76,7 +78,7 @@ export function adjustedRange(project,clip,operation,at,capacity=timelineCapacit
     const next=limit(at,Math.max(0,start-(kind==='picture'&&!clip.item.media?start:inFrame)),end-1);
     return {...clip,start:next,inFrame:Math.max(0,inFrame+next-start),length:end-next};
   }
-  const sourceEnd=kind==='voice'?Math.max(length,ceiling(active(clip.item)?.duration??clip.item.plannedDuration??2.4)-inFrame):
+  const sourceEnd=kind==='caption'?capacity-start:kind==='voice'?Math.max(length,ceiling(active(clip.item)?.duration??clip.item.plannedDuration??2.4)-inFrame):
     Math.min(capacity-start,(clip.item.media?.frames??timelineLimit*2)-inFrame);
   return {...clip,length:limit(at-start,1,Math.min(capacity-start,sourceEnd))};
 }
@@ -91,6 +93,11 @@ export function freezePicture(project){
 
 export function writeRange(project,clip,id=clip.id){
   const {kind,item,start,length,inFrame,sourceLength}=clip;
+  if(kind==='caption'){
+    const next={...item,id,start,length,inFrame,sourceLength:Math.max(sourceLength,inFrame+length)};
+    project.captions=[...(project.captions??[]).filter(cue=>cue.id!==id),next].sort((a,b)=>a.start-b.start);
+    return;
+  }
   if(kind==='music'){
     project.scoreClips=[...(project.scoreClips??scoreTrack(project)).filter(clip=>clip.id!==id),{id,start,length,inFrame}].sort((a,b)=>a.start-b.start);
     project.music=true;
@@ -105,6 +112,10 @@ export function writeRange(project,clip,id=clip.id){
 }
 
 export function removeTimelineClip(project,clip){
+  if(clip.kind==='caption'){
+    project.captions=project.captions.filter(cue=>cue.id!==clip.id);
+    return;
+  }
   if(clip.kind==='music'){
     project.scoreClips=scoreTrack(project).filter(item=>item.id!==clip.id);
     return;
@@ -126,6 +137,7 @@ export function validateTimeline(project){
       &&(!picture||integer(item.sourceLength,1,timelineLimit));
   }
   const {timelineEdited,scoreClips}=project;
+  validateCaptions(project,capacity);
   if((timelineEdited!==undefined&&typeof timelineEdited!=='boolean')
      ||project.shots.some(shot=>(shot.timelineHidden!==undefined&&
         (shot.timelineHidden!==true||!timelineEdited||project.shots.length!==1||shot.start!==0||shot.edit!==undefined))

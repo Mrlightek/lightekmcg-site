@@ -120,6 +120,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         addCommand("Bounce Full Mix WAV…", "mix-wav", to: music)
 
         let finish = menu("Finish")
+        addCommand("Captions and Subtitles", "captions", to: finish)
         addCommand("Render Queue and Editorial…", "render-queue", to: finish)
         addCommand("Queue Current Shot", "queue-shot", to: finish)
         addCommand("Cut to Camera at Playhead", "add-cut", to: finish)

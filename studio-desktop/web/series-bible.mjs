@@ -1,3 +1,4 @@
+import {validCaptionStyle} from './captions.mjs';
 import {isChunkQuality} from './chunk-quality.mjs';
 import {directorPrompt} from './storyboard-camera.mjs';
 
@@ -73,7 +74,7 @@ export function validateBibleLibrary(library){
   const references=new Map(),characterIds=new Set();
   for(const profile of library.profiles){
     if(!profile||!uid(profile.id)||!text(profile.name,100)||!profile.name.trim()||!own(presets,profile.preset)||
-      typeof profile.locked!=='boolean'||(profile.videoBackend!==undefined&&!['headless_blender','pluggable_ai_video'].includes(profile.videoBackend))||(profile.videoQuality!==undefined&&!isChunkQuality(profile.videoQuality))||!fields(profile.style,styleFields,900)||!aspects.includes(profile.style.aspect)||
+      typeof profile.locked!=='boolean'||(profile.captionStyle!==undefined&&!validCaptionStyle(profile.captionStyle))||(profile.videoBackend!==undefined&&!['headless_blender','pluggable_ai_video'].includes(profile.videoBackend))||(profile.videoQuality!==undefined&&!isChunkQuality(profile.videoQuality))||!fields(profile.style,styleFields,900)||!aspects.includes(profile.style.aspect)||
       !Array.isArray(profile.characters)||profile.characters.length>characterLimit||
       new Set(profile.characters.map(entry=>entry?.id)).size!==profile.characters.length)invalid();
     const linked=new Set();

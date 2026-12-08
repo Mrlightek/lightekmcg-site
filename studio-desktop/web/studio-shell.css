@@ -253,3 +253,8 @@ footer {min-height:var(--status-height);padding:3px 12px;background:var(--panel)
 #board-director-preview {margin:0;padding:0 0 0 24px;display:grid;gap:8px}
 #board-director-preview li {border-top:1px solid var(--border);padding:8px 0}
 #board-director-preview p {margin:.35em 0;overflow-wrap:anywhere}
+
+#caption-media {position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none}
+.clip.caption {background:#5a3a1b;border-color:#ad7945}
+.caption-colors {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.caption-colors input {width:100%;height:34px}

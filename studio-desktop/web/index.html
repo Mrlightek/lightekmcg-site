@@ -41,6 +41,7 @@
     <div class="screen">
       <div class="monitor">
         <video id="chunk-preview" muted playsinline hidden aria-label="Rendered chunk preview"></video>
+        <canvas id="caption-media" width="640" height="360" aria-hidden="true" hidden></canvas>
         <canvas id="chunk-effects" width="640" height="360" aria-hidden="true" hidden></canvas>
         <canvas id="viewport" width="1280" height="720" aria-label="Camera preview"></canvas>
         <div id="framing-guides" aria-hidden="true" hidden></div>
@@ -100,6 +101,7 @@
     <div id="storyboard-grid"></div>
   </section>
   <section id="series-bible-workspace" class="storyboard-workspace" aria-label="Series and Character Bible" hidden></section>
+  <input id="caption-file" type="file" accept=".srt,text/plain,application/x-subrip" hidden>
   <input id="show-profile-file" type="file" accept=".ltkshow,application/json" hidden>
   <section id="chunk-workspace" class="storyboard-workspace" aria-label="Chunked Render Queue" hidden></section>
   <section id="voice-rack-workspace" class="voice-rack-workspace" aria-label="Audio Effects and Pitch Stepper" hidden></section>
@@ -113,7 +115,7 @@
     </nav>
     <nav id="tabs" aria-label="Mode tools"><button data-tab="Plan">Plan</button><button data-tab="Storyboard">Storyboard</button><button data-tab="Camera">Camera</button><button data-tab="Set">Set</button><button data-tab="3D">3D</button><button data-tab="Light">Light</button>
       <button data-tab="Rig">Rig</button><button data-tab="Bible">Series Bible</button><button data-tab="Artwork">Artwork</button><button data-tab="Voice">Voice</button><button data-tab="Music">Music</button><button data-tab="Voice FX">Voice FX</button>
-      <button data-tab="Finish">Finish</button><button data-tab="Queue">Queue</button><button data-tab="Chunks">Chunks</button><button data-tab="Sequence">Sequence</button><button data-tab="Nevaeh">Nevaeh</button><button data-tab="Import" id="import-tab" hidden>Import</button></nav>
+      <button data-tab="Captions">Captions</button><button data-tab="Finish">Finish</button><button data-tab="Queue">Queue</button><button data-tab="Chunks">Chunks</button><button data-tab="Sequence">Sequence</button><button data-tab="Nevaeh">Nevaeh</button><button data-tab="Import" id="import-tab" hidden>Import</button></nav>
     <div id="panel"></div>
   </aside>
   <section class="timeline">

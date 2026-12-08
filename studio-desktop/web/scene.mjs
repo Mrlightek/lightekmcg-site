@@ -1,3 +1,4 @@
+import {captionFrame,paintCaptions,seriesAspect} from './caption-paint.mjs';
 import {cameraMoveProgress} from './storyboard-camera.mjs';
 import {pictureAt} from './timeline-edit.mjs';
 import {loadStageTextures} from './stage3d-assets.mjs';
@@ -522,17 +523,39 @@ function lowerThird(c,project,time) {
   c.restore();
 }
 
-export function renderDeliveryOverlay(canvas,project,time){
-  const context=canvas.getContext('2d');
-  context.save();context.scale(canvas.width/1280,canvas.height/720);
-  finishFrame(context,project,time);
-  context.restore();
+function centerStage(context,width,height){
+  const scale=Math.max(width/1280,height/720);
+  context.translate((width-1280*scale)/2,(height-720*scale)/2);
+  context.scale(scale,scale);
 }
 
-export function stage(canvas,project,time,selected=null) {
+function captionOverlay(context,project,time,width,height,showGuides){
+  const frame=captionFrame(width,height,seriesAspect(project));
+  paintCaptions(context,project,time,frame,showGuides);
+  if(showGuides&&frame.w<width-1){
+    context.save();context.strokeStyle='#9de2dcc0';context.strokeRect(frame.x,frame.y,frame.w,frame.h);context.restore();
+  }
+}
+
+export function renderCaptionMonitor(canvas,project,time,showGuides){
+  const context=canvas.getContext('2d');
+  context.clearRect(0,0,canvas.width,canvas.height);
+  captionOverlay(context,project,time,canvas.width,canvas.height,showGuides);
+}
+
+export function renderDeliveryOverlay(canvas,project,time){
+  const context=canvas.getContext('2d');
+  context.save();
+  centerStage(context,canvas.width,canvas.height);
+  finishFrame(context,project,time);
+  context.restore();
+  paintCaptions(context,project,time,{x:0,y:0,w:canvas.width,h:canvas.height});
+}
+
+export function stage(canvas,project,time,selected=null,showGuides=false,delivery=false) {
   const c=canvas.getContext('2d'), view=cameraView(project,time);
   c.clearRect(0,0,canvas.width,canvas.height);
-  c.save();c.scale(canvas.width/1280,canvas.height/720);
+  c.save();centerStage(c,canvas.width,canvas.height);
   if(view.gap)rect(c,'#000',0,0,1280,720);
   else{
     drawBackground(c,project,time,view);
@@ -540,6 +563,8 @@ export function stage(canvas,project,time,selected=null) {
   }
   finishFrame(c,project,time);
   c.restore();
+  if(delivery)paintCaptions(c,project,time,{x:0,y:0,w:canvas.width,h:canvas.height});
+  else captionOverlay(c,project,time,canvas.width,canvas.height,showGuides);
 }
 
 // Stack transparent passes in the same order as the Canvas preview.
@@ -558,6 +583,11 @@ export function stageLayers(canvas,project,time,selected,showGuides) {
     c.beginPath();c.rect(0,0,width,height);c.clip();
     c.scale(width/1280,height/720);
     passes[i](c);c.restore();
+    if(i===2){
+      c.save();c.translate(0,i*height);
+      captionOverlay(c,project,time,width,height,showGuides);
+      c.restore();
+    }
   }
 }
 
@@ -571,4 +601,5 @@ export function stageOverlay(canvas,project,time,showGuides){
   finishFrame(c,project,time);
   if(showGuides)guides(c);
   c.restore();
+  captionOverlay(c,project,time,canvas.width,canvas.height,showGuides);
 }

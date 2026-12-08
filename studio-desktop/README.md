@@ -96,6 +96,16 @@ In **Director & Plan → Storyboard**, add scene blocks and choose the cast rig,
 
 Enable Pocket TTS and Rhubarb in **Local Dependency Setup**. Pick a built-in voice or load an optional reference. **Queue dialogue** applies the binding, generates a local voice take, and attaches Rhubarb mouth cues to the dialogue clip. Each block reserves its own time. If a generated line exceeds it, extend the block and retry. **Go to dialogue** opens the linked clip in Voice. Project saves retain the storyboard and generated takes. The reference recordings are held for the session.
 
+### Captions for shorts and micro-dramas
+
+Use the **Captions** lane or **Editorial & Delivery → Captions**. Add a caption at the playhead, edit its text in the Timeline Clip Inspector, and drag its body or trim handles. **Split at Playhead** (Cmd+B), **Duplicate Clip** (Cmd+D), and Delete work the same way as on other tracks. With Snap on, captions can snap to Dialogue and other clip edges as well as BPM beats. Captions are independent edits. They do not lengthen the scene or fill a gap that the MP4 export would otherwise skip.
+
+**Generate from dialogue** respects current dialogue placement, take trims, and timed utterance word cues when available. With Rhubarb alone, Studio estimates word timing inside the voiced interval. **Generate from script** uses timed Storyboard blocks or estimates timing from the selected Fountain scene at the playhead. Both add captions around existing captions. Review generated timing before delivery.
+
+Choose a bold font, size, vertical position, colors, outline, shadow, pill, and word or line highlighting. **Toggle safe-zone guides** draws the target frame and subtitle-safe inset in the monitor. **Save as Series default** carries the style in the active .ltkshow profile. A scene can override it independently.
+
+Scene MP4s use the active Series Visual Bible aspect ratio and burn in captions. For narrow output the Stage is center-cropped to the guides. Fixed-size rendered chunks keep their own aspect. **Export SRT** uses the same compacted scene clock as the normal MP4. **Import SRT** maps delivery time back onto the edit. **Import SRT at scene time** uses the original scene clock. SRT carries text and cue times. Studio keeps styling and word timing in the project.
+
 ### AI Director in Storyboard
 
 Open **Director & Plan → Storyboard → AI Director**. Use **Concept-to-Storyboard** for a premise, **Script-to-Storyboard** for a pasted screenplay or the selected scene in Plan, or **Re-Direct / Alternate Take** for a different treatment of existing storyboard blocks or script. Studio rules run locally and produce a shot list ordered by beat. Unmapped speakers in screenplay dialogue need a cast rig. The draft includes shot lengths, lens and movement, cast tags, lighting direction, and continuity notes. Existing storyboard dialogue and action carry through an alternate take as written. To change the story, edit the source text or the applied blocks.

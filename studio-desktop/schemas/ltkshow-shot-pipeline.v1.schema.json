@@ -134,6 +134,16 @@
               },
               "parent_id": {
                 "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+              },
+              "rotation_mdeg": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": -360000,
+                  "maximum": 360000
+                },
+                "minItems": 3,
+                "maxItems": 3
               }
             },
             "required": [
@@ -511,6 +521,9 @@
               },
               "character_bible_id": {
                 "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+              },
+              "assembly_id": {
+                "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
               }
             },
             "required": [
@@ -555,6 +568,9 @@
                 "type": "number",
                 "minimum": 0.7,
                 "maximum": 64
+              },
+              "guide_anchor_id": {
+                "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
               }
             },
             "required": [
@@ -597,6 +613,73 @@
           },
           "minItems": 0,
           "maxItems": 512
+        },
+        "assemblies": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+              },
+              "anchor_id": {
+                "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+              },
+              "parent_id": {
+                "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+              }
+            },
+            "required": [
+              "id",
+              "anchor_id"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0,
+          "maxItems": 128
+        },
+        "dimension_constraints": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "geometry_id": {
+                "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+              },
+              "axis": {
+                "enum": [
+                  "x",
+                  "y",
+                  "z"
+                ]
+              },
+              "source_geometry_id": {
+                "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+              },
+              "source_axis": {
+                "enum": [
+                  "x",
+                  "y",
+                  "z"
+                ]
+              },
+              "offset_mm": {
+                "type": "integer",
+                "minimum": -1000000,
+                "maximum": 1000000
+              }
+            },
+            "required": [
+              "geometry_id",
+              "axis",
+              "source_geometry_id",
+              "source_axis",
+              "offset_mm"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0,
+          "maxItems": 256
         }
       },
       "required": [

@@ -21,6 +21,7 @@ The fixture describes a four-second vertical *Nerd Gang* dolly shot in two 48-fr
 Both sidecars use JSON Schema Draft 2020-12 and share `shot-pipeline-common.v1.schema.json`. Workers should reject unknown format versions. A project-aware caller resolves the show, characters and Storyboard IDs against the active project before dispatch. Existing voice presets, NLE edits (including captions, foley and beat sync), Series and Character Bibles, AI Director cues, and lazy site/PWA workspaces remain owned by their current Studio workflows. The existing Blender MP4 queue still runs on its current input format. The sidecars define a PNG-first worker handoff for that queue to adopt.
 
 For raster execution and the JavaScript injection interface, see the [raster worker](RASTER.md).
+For CAD scene resolution and background Blender rendering, see the [CAD adapter](CAD.md).
 
 ## Stage rules
 

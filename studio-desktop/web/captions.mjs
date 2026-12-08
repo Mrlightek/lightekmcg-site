@@ -23,8 +23,10 @@ export function validateCaptions(project,capacity){
   if(project.captions===undefined)return;
   const items=project.captions;
   if(!Array.isArray(items)||items.length>captionLimit||items.some(item=>!item||typeof item.id!=='string'||
-    !/^[A-Za-z0-9-]{1,100}$/.test(item.id)||!integer(item.start,0,capacity-1)||
-    !integer(item.length,1,capacity-item.start)||!integer(item.inFrame,0,1440)||
+    !/^[A-Za-z0-9-]{1,100}$/.test(item.id)||!integer(item.start,0,(item.link?1440:capacity)-1)||
+    !integer(item.length,1,(item.link?1440:capacity)-item.start)||
+    item.link!==undefined&&(!item.link||typeof item.link.id!=='string'||!project.lines.some(line=>line.id===item.link.id)||
+      !integer(item.link.from,0,2880-item.length))||!integer(item.inFrame,0,1440)||
     !integer(item.sourceLength,item.inFrame+item.length,2880)||
     typeof item.text!=='string'||item.text.length>450||
     item.words!==undefined&&(!Array.isArray(item.words)||item.words.length!==tokens(item.text).length||
@@ -35,7 +37,7 @@ export function validateCaptions(project,capacity){
 
 export const newCaption=(id,start,length,text)=>({id,start,length,text,inFrame:0,sourceLength:length});
 export const captionStyle=(project,profile)=>({...captionDefaults,...profile?.captionStyle,...project.captionStyle});
-export const captionAt=(project,frame)=>(project.captions??[]).filter(cue=>cue.start<=frame&&frame<cue.start+cue.length&&cue.text.trim());
+export const captionAt=(captions,frame)=>captions.filter(cue=>cue.start<=frame&&frame<cue.start+cue.length&&cue.text.trim());
 
 function estimatedWords(text,start,end){
   const words=tokens(text);
@@ -99,10 +101,34 @@ export function generateCaptions(records,existing,id,fps){
         const b=Math.max(a+1,Math.min(cue.length,Math.round(word.to)-from));
         return [a,b];
       });
+      if(line?.id)cue.link={id:line.id,from:(line.edit?.inFrame??0)+from};
       output.push(cue);
     }
   }
   return output;
+}
+
+export function projectCaption(cue,voice) {
+  if(!cue.link)return cue;
+  if(!voice)return null;
+  const from=Math.max(cue.link.from,voice.inFrame);
+  const to=Math.min(cue.link.from+cue.length,voice.inFrame+voice.length);
+  if(to<=from)return null;
+  return {...cue,start:voice.start+from-voice.inFrame,length:to-from,inFrame:cue.inFrame+from-cue.link.from};
+}
+
+export function editDialogueCaptions(captions,oldId,newId,operation,splitAt,id){
+  return captions.flatMap(cue=>{
+    if(cue.link?.id!==oldId)return [cue];
+    if(operation==='delete')return [];
+    if(operation==='duplicate')return [cue,{...cue,id:id(),link:{...cue.link,id:newId}}];
+    const from=cue.link.from,to=from+cue.length;
+    if(splitAt>=to)return [cue];
+    if(splitAt<=from)return [{...cue,link:{...cue.link,id:newId}}];
+    const leftLength=splitAt-from;
+    return [{...cue,length:leftLength},{...cue,id:id(),inFrame:cue.inFrame+leftLength,length:to-splitAt,
+      link:{id:newId,from:splitAt}}];
+  });
 }
 
 const timestamp=/^(\d{2,}):([0-5]\d):([0-5]\d)[,.](\d{3})$/;

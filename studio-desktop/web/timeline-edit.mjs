@@ -1,4 +1,4 @@
-import {validateCaptions} from './captions.mjs';
+import {projectCaption,validateCaptions} from './captions.mjs';
 // Timeline records use integer project frames. Dialogue keeps source takes and cues intact.
 export const timelineFps=24;
 export const timelineLimit=60*timelineFps;
@@ -29,21 +29,33 @@ export function scoreTrack(project){
   return project.scoreClips??[{id:'scene-score',start:0,length:timelineCapacity(project),inFrame:0}];
 }
 
-export function timelineClips(project){
+export function dialogueTrack(project){
   const capacity=timelineCapacity(project);
-  return [...pictureTrack(project),
-    ...project.lines.flatMap(line=>{
-      const start=frame(line.start);
-      const length=line.edit?.length??Math.min(capacity-start,Math.max(1,ceiling(dialogueWindow(line).length)));
-      return length>0?[{kind:'voice',id:line.id,item:line,start,length,inFrame:line.edit?.inFrame??0}]:[];
-    }),
+  return project.lines.flatMap(line=>{
+    const start=frame(line.start);
+    const length=line.edit?.length??Math.min(capacity-start,Math.max(1,ceiling(dialogueWindow(line).length)));
+    return length>0?[{kind:'voice',id:line.id,item:line,start,length,inFrame:line.edit?.inFrame??0}]:[];
+  });
+}
+
+export function captionTrack(project,voice){
+  const captions=project.captions??[];
+  if(!captions.some(cue=>cue.link))return captions;
+  const clips=new Map((voice??dialogueTrack(project)).map(clip=>[clip.id,clip]));
+  return captions.map(cue=>projectCaption(cue,clips.get(cue.link?.id))).filter(Boolean)
+    .sort((a,b)=>a.start-b.start);
+}
+
+export function timelineClips(project){
+  const voice=dialogueTrack(project);
+  return [...pictureTrack(project),...voice,
     ...scoreTrack(project).map(item=>({...item,kind:'music',item})),
-    ...(project.captions??[]).map(item=>({...item,kind:'caption',item}))];
+    ...captionTrack(project,voice).map(item=>({...item,kind:'caption',item}))];
 }
 
 export function timelineRanges(project,from=0,to=timelineCapacity(project)){
   const ranges=project.timelineEdited?[
-    ...timelineClips(project).filter(clip=>clip.kind!=='caption').map(({start,length})=>[start,start+length]),
+    ...[...pictureTrack(project),...dialogueTrack(project),...scoreTrack(project)].map(({start,length})=>[start,start+length]),
     ...(project.titles??[]).map(title=>[frame(title.start),ceiling(title.start+title.duration)])
   ]:[[0,timelineCapacity(project)]];
   const merged=[];

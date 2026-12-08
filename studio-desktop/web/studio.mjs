@@ -1,4 +1,4 @@
-import {captionFonts,captionLimit,captionStyle,exportSRT,generateCaptions,importSRT,newCaption} from './captions.mjs';
+import {captionFonts,captionLimit,captionStyle,editDialogueCaptions,exportSRT,generateCaptions,importSRT,newCaption} from './captions.mjs';
 import {seriesAspect} from './caption-paint.mjs';
 import {applyDirectorDraft,directorApproaches,directorDraft as draftDirectorBoard} from './storyboard-director.mjs';
 import {boardCamera,directorMoves} from './storyboard-camera.mjs';
@@ -9,7 +9,7 @@ import {activeBible,actingFields,assetPath,aspects as bibleAspects,bibleForActor
   identityFields,newBible,newBibleCharacter,portableBible,presets as biblePresets,styleFields,taggedBibleEntries,
   validateBibleLibrary,views as bibleViews} from './series-bible.mjs';
 import {compileReferencePack} from './reference-pack.mjs';
-import {adjustedRange,freezePicture,pictureAt,pictureTrack,removeTimelineClip,scoreTrack,timelineCapacity,
+import {adjustedRange,captionTrack,dialogueTrack,freezePicture,pictureAt,pictureTrack,removeTimelineClip,scoreTrack,timelineCapacity,
   timelineBounds,timelineClips,timelineEnd,timelineLimit,timelineRanges,writeRange} from './timeline-edit.mjs';
 import {blankVocalGrid,copyGrid,gridAnchor,gridHz,noteNames,retimeBeatCues,snapPitch,vocalBeatPlan} from './vocal-grid.mjs';
 import {mountVocalGrid} from './vocal-grid-view.mjs';
@@ -974,6 +974,8 @@ async function startStudio() {
   function applyStoryboard(board=project.storyboard,previous){
     const candidate={...project,storyboard:board};
     const tracks=bindStoryboard(candidate,fps,previous);
+    const lineIds=new Set(tracks.lines.map(line=>line.id));
+    if(candidate.captions)tracks.captions=candidate.captions.filter(cue=>!cue.link||lineIds.has(cue.link.id));
     readProject({...candidate,...tracks});
     stop();Object.assign(project,tracks,{storyboard:board});mark();redraw();
   }
@@ -3008,7 +3010,7 @@ async function startStudio() {
     const d=displayDuration(), pct=t=>`${d?clamp(t/d,0,1)*100:0}%`;
     const clip=(label,at,duration,kind,attribute,active=false)=>{
       const editable=attribute.includes('data-nle=');
-      const handles=editable?'<span class="trim-handle" data-trim="left" aria-hidden="true"></span><span class="trim-handle trim-end" data-trim="right" aria-hidden="true"></span>':'';
+      const handles=editable&&!attribute.includes('data-caption-linked')?'<span class="trim-handle" data-trim="left" aria-hidden="true"></span><span class="trim-handle trim-end" data-trim="right" aria-hidden="true"></span>':'';
       return `<button type="button" class="clip ${kind} ${active?'active':''}" ${attribute}${editable?` aria-pressed="${active}"`:''} style="left:${pct(at)};width:${pct(Math.min(duration,d-at))}" title="${escapeHTML(label)}">${handles}${escapeHTML(label)}</button>`;
     };
     const scene=monitorProject(), draft=directing();
@@ -3035,7 +3037,8 @@ async function startStudio() {
           ?scene.actors.find(a=>a.id===item.item.actor)?.name??'Dialogue':kind==='caption'?item.item.text||'Caption':'Scene score';
         const legacy=kind==='picture'?'shot':kind==='voice'?'line':kind==='caption'?'caption':'score';
         const data=`data-${draft?'draft-':''}${legacy}="${escapeHTML(id)}"`+
-          (draft?'':` data-nle="${kind}" data-nle-id="${escapeHTML(id)}"`);
+          (draft?'':` data-nle="${kind}" data-nle-id="${escapeHTML(id)}"`)+
+          (kind==='caption'&&item.item.link?' data-caption-linked':'');
         const presentation=item.item.media?' media':item.item.renderPlaceholder?' reference-underlay':'';
         return clip(name,start/fps,length/fps,kind+presentation,data,!draft&&selectedNle?.kind===kind&&selectedNle.id===id);
       }).join('');
@@ -3141,8 +3144,9 @@ async function startStudio() {
     if(key==='caption-text'){
       const cue=currentNle();
       if(cue?.kind==='caption'){
-        cue.item.text=input.value;
-        delete cue.item.words;
+        const caption=project.captions.find(item=>item.id===cue.id);
+        caption.text=input.value;
+        delete caption.words;
         mark();timeline();seek(displayFrame());
       }
       return;
@@ -4046,7 +4050,7 @@ async function startStudio() {
     const color=(key,label)=>'<label>'+label+'<input type="color" data-field="caption-style-'+key+'" value="'+style[key]+'"></label>';
     const checkbox=(key,label)=>'<label class="inline"><input type="checkbox" data-field="caption-style-'+key+'" '+
       (style[key]?'checked':'')+'> '+label+'</label>';
-    const occupied=(project.captions??[]).some(cue=>cue.text.trim());
+    const occupied=captionTrack(project).some(cue=>cue.text.trim());
     const hasSeries=Boolean(activeBible(project));
     return heading('Captions',
       '<div class="actions">'+button('Add caption','data-action="caption-add"')+
@@ -4078,8 +4082,14 @@ async function startStudio() {
   function captionScriptRecords(){
     const capacity=timelineCapacity(project);
     const spans=project.storyboard?boardSpans(project.storyboard):[];
+    const voice=new Map(dialogueTrack(project).map(clip=>[clip.id,clip]));
     const scripted=spans.filter(({block,from})=>!block.detached&&block.text.trim()&&from<capacity)
-      .map(({block,from,to})=>({start:from,length:Math.min(to,capacity)-from,text:block.text}));
+      .map(span=>{
+        const {block,from,to}=span,line=boundBlock(project,span,fps);
+        const clip=voice.get(line?.id);
+        return clip?{start:clip.start,length:clip.length,text:line.text,line,take:activeTake(line)}:
+          {start:from,length:Math.min(to,capacity)-from,text:block.text};
+      });
     if(scripted.length)return scripted;
     const source=project.planning?.script??'';
     const parsed=parseScreenplay(source);
@@ -4101,18 +4111,26 @@ async function startStudio() {
       const caption=newCaption(id(),frame,Math.min(fps*2,timelineCapacity(project)-frame),'Caption');
       appendCaptions([caption]);selectNle('caption',caption.id,false);
     }else if(key==='dialogue'||key==='script'){
-      const records=key==='dialogue'?timelineClips(project).filter(clip=>clip.kind==='voice').map(clip=>({
+      const records=key==='dialogue'?dialogueTrack(project).map(clip=>({
         start:clip.start,length:clip.length,text:clip.item.text,line:clip.item,take:activeTake(clip.item)
       })):captionScriptRecords();
       if(!records.length)throw new Error('Add dialogue or select a screenplay scene with dialogue.');
-      const captions=generateCaptions(records,project.captions??[],id,fps);
+      const captions=generateCaptions(records,captionTrack(project),id,fps);
       if(!captions.length)throw new Error('There is no uncaptioned dialogue in this range.');
       appendCaptions(captions);status(captions.length+' captions added');
+    }else if(key==='detach'){
+      const clip=currentNle();
+      if(clip?.kind!=='caption'||!clip.item.link)return;
+      const {link,...detached}=clip.item;
+      const captions=project.captions.map(cue=>cue.id===detached.id?detached:cue);
+      readProject({...project,captions});
+      project.captions=captions;stop();mark();redraw();
+      status('Caption detached from dialogue');
     }else if(key==='import'||key==='import-source'){
       captionImportTiming=key==='import'?'delivery':'source';
       $('caption-file').click();
     }else if(key==='export'){
-      const text=exportSRT(project.captions??[],timelineRanges(project),fps);
+      const text=exportSRT(captionTrack(project),timelineRanges(project),fps);
       if(!text)throw new Error('No captions fall inside the delivery ranges.');
       if(await download(new Blob([text],{type:'application/x-subrip'}),cleanName(project.title)+'.srt'))status('Captions exported');
     }else if(key==='reset'){
@@ -4147,20 +4165,22 @@ async function startStudio() {
     if(!clip)return '';
     const name=clip.kind==='picture'?clip.item.name:clip.kind==='voice'?clip.item.text:clip.kind==='caption'?'Caption':'Scene score';
     const delivery=timelineRanges(project).reduce((total,[a,b])=>total+b-a,0);
-    const media=clip.item.media;
+    const media=clip.item.media,linked=clip.kind==='caption'&&clip.item.link;
     return heading('Timeline Clip Inspector',
       (media?.overlays?.length?'<label class="inline"><input type="checkbox" data-field="chunk-overlays" '+
         (media.overlaysEnabled===false?'':'checked')+'> Chunk FX overlays</label>':'')+
       '<p>'+escapeHTML(name)+' · '+clip.length+' frames</p>'+
       (clip.kind==='caption'?'<label>Caption text<textarea aria-label="Caption text" data-field="caption-text" rows="3" maxlength="450">'+
         escapeHTML(clip.item.text)+'</textarea></label>':'')+
+      (linked?'<p>Linked to Dialogue · '+format(clip.start/fps)+' – '+format((clip.start+clip.length)/fps)+'</p>'+
+        button('Detach from Dialogue','data-action="caption-detach"'):
       '<div class="group">'+field('Clip start (frame)','timeline-start',clip.start,0,(clip.kind==='caption'?timelineCapacity(project):timelineLimit)-clip.length,1)+
-      field('Clip end (exclusive)','timeline-end',clip.start+clip.length,clip.start+1,clip.kind==='caption'?timelineCapacity(project):timelineLimit,1)+'</div>'+
+      field('Clip end (exclusive)','timeline-end',clip.start+clip.length,clip.start+1,clip.kind==='caption'?timelineCapacity(project):timelineLimit,1)+'</div>')+
       '<p>'+(clip.kind!=='picture'?'Source in · '+clip.inFrame+' frames · ':'')+
       'Delivery · '+format(delivery/fps)+'</p>'+
       '<div class="actions">'+button('Remove Clip','data-action="timeline-delete"')+
-      button('Duplicate Clip','data-action="timeline-duplicate"')+
-      button('Split at Playhead','data-action="timeline-split"')+
+      button('Duplicate Clip','data-action="timeline-duplicate" '+(linked?'disabled':''))+
+      button('Split at Playhead','data-action="timeline-split" '+(linked?'disabled':''))+
       (clip.kind==='music'?button('Open Score','data-tab="Music"'):'')+'</div>');
   }
 
@@ -4172,6 +4192,8 @@ async function startStudio() {
     const line=boardLineId(block.id),shot=boardShotId(block.id),lineCopy=id(),shotCopy=id();
     next.storyboard={...next.storyboard,blocks:next.storyboard.blocks.map(item=>item===block?{...item,detached:true}:item)};
     next.lines=next.lines.map(item=>item.id===line?{...item,id:lineCopy}:item);
+    if(next.captions)next.captions=next.captions.map(cue=>cue.link?.id===line?
+      {...cue,link:{...cue.link,id:lineCopy}}:cue);
     next.shots=next.shots.map(item=>item.id===shot?{...item,id:shotCopy}:item);
     return clip.kind==='voice'?lineCopy:shotCopy;
   }
@@ -4189,6 +4211,9 @@ async function startStudio() {
 
   function editTimeline(operation,at,clip=currentNle()){
     if(!clip||exporting||sequenceLoading||directing()||sequencing())return;
+    if(clip.kind==='caption'&&clip.item.link&&operation!=='delete'){
+      throw new Error('Detach the caption from Dialogue to edit its timing.');
+    }
     if(operation==='split'&&(at<=clip.start||at>=clip.start+clip.length)){
       throw new Error('Place the playhead inside the selected clip to split it.');
     }
@@ -4221,6 +4246,9 @@ async function startStudio() {
     }else{
       if(duplicate)selected=id();
       writeRange(next,{...original,start:placement.start,length:placement.length,inFrame:placement.inFrame},selected);
+    }
+    if(clip.kind==='voice'&&next.captions&&(duplicate||split||operation==='delete')){
+      next.captions=editDialogueCaptions(next.captions,key,selected,operation,clip.inFrame+at-clip.start,id);
     }
     readProject(next);Object.assign(project,next);
     stop();mark();
@@ -4256,7 +4284,7 @@ async function startStudio() {
       return;
     }
     const node=e.target.closest('[data-nle]');
-    if(!node)return;
+    if(!node||node.hasAttribute('data-caption-linked'))return;
     const clip=timelineClips(project).find(item=>item.kind===node.dataset.nle&&item.id===node.dataset.nleId);
     if(!clip)return;
     drag={pointer:e.pointerId,clip,node,operation:e.target.closest('[data-trim]')?.dataset.trim??'move',

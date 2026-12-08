@@ -1,3 +1,4 @@
+import {captionTrack} from './timeline-edit.mjs';
 import {activeCaptionWord,captionAt,captionStyle} from './captions.mjs';
 import {activeBible} from './series-bible.mjs';
 
@@ -39,7 +40,7 @@ function rowsFor(c,text,maximum){
 // Coordinates are in the delivered frame, or its guide rectangle inside the Stage monitor.
 export function paintCaptions(c,project,time,{x,y,w,h},guides=false){
   const frame=time*24+1e-7,profile=activeBible(project);
-  const cues=captionAt(project,frame).slice(-4);
+  const cues=project.captions?.length?captionAt(captionTrack(project),frame).slice(-4):[];
   const style=captionStyle(project,profile);
   const side=w*(w<h?.12:.08),safeTop=y+h*.14,safeBottom=y+h*.83,available=w-2*side;
   if(guides){

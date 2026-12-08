@@ -107,6 +107,7 @@ export function blockScreenplayScene(project,scene,title,fps) {
   if(duration>60)throw new Error('This scene exceeds 60 seconds. Split it into shorter screenplay scenes.');
   return {...project,title:scene.heading.slice(0,100),show:(title||project.show).slice(0,100),
     scene:scene.heading.slice(0,100),duration,shots,lines,storyboard:undefined,
+    ...(project.captions?{captions:project.captions.filter(cue=>!cue.link)}:{}),
     ...(compiled?{stage3d:validateStage3D(compiled.stage,duration),use3D:true}:{}),
     ...(scene.actions?.length?{planning:{...(project.planning??emptyPlanning()),
       notes:[project.planning?.notes,scene.actions.join('\n')].filter(Boolean).join('\n\n').slice(0,notesLimit)}}:{})};

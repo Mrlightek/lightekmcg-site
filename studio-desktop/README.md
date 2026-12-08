@@ -37,7 +37,7 @@ Studio packages its shot contracts, Intelligence, raster, CAD, JavaScript frame 
 
 ## Lightek University
 
-Use `python3 -m lightek_intelligence university catalog` from `studio-desktop` to explore the curriculum. Lab builds, mastery milestones, branch practice, and credential verification run locally against a separate learner ledger. See the [University guide](engines/UNIVERSITY.md).
+Use `python3 -m lightek_intelligence university catalog` from `studio-desktop` to explore the curriculum. Lab builds, mastery milestones, branch practice, and credential verification run locally against a separate learner ledger. Use `university validate-record` to check exported lab reports and `university verify-record` to verify them against the local ledger. See the [University guide](engines/UNIVERSITY.md).
 
 ## Plan a scene
 

@@ -12,6 +12,7 @@ sys.path.insert(0, str(STUDIO))
 from lightek_intelligence.policy import content_id
 from lightek_intelligence.store import WorkflowStore
 from lightek_intelligence.university import Curriculum, University, verify
+from lightek_intelligence.university.lab_record import tier, validate
 from lightek_intelligence.university.scoring import mastery
 
 
@@ -70,11 +71,19 @@ class UniversityTest(unittest.TestCase):
 
     def test_all_rubrics_and_capstones(self):
         self.university.policy(True, True)
+        tracks = set()
         for target, build in builds().items():
             branch = self.university.enroll(target)["branch"] if target.endswith("honors") else None
             result = self.university.submit(target, build, branch)
             self.assertTrue(result["result"]["passed"], (target, result))
             self.assertIsNotNone(result["merged"])
+            record = result["record"]
+            tracks.add(validate(record)["track"])
+            self.assertEqual(record["credential_ledger"]["verified_hash"], result["merged"]["main"])
+            if branch:
+                self.assertIn("merged_to_main", [row["status"] for row in record["branches"]])
+        self.assertEqual(tracks, {"graphics_lookdev", "cad_spatial", "motion_timing", "pipeline_systems",
+                                  "production_craft"})
         export = self.university.export()
         self.assertTrue(verify(export, export["head"])["anchored"])
         self.assertFalse(verify(export)["anchored"])
@@ -97,6 +106,7 @@ class UniversityTest(unittest.TestCase):
         self.assertEqual(bad["remediation_branch"], prefix)
         staged = self.university.submit("graphics/matte", builds()["graphics/matte"], prefix)
         self.university.reset(prefix, self.initial["main"])
+        self.assertEqual(self.university.record(staged["attempt"])["branches"][0]["status"], "deferred")
         with self.assertRaisesRegex(ValueError, "closed"):
             self.university.merge(staged["attempt"])
         self.assertEqual(self.university.status()["main"], self.initial["main"])
@@ -152,6 +162,101 @@ class UniversityTest(unittest.TestCase):
         result = mastery(lab, {"steps": [{"op": "div", "a": 5, "b": 0}], "outputs": [ref(5)]})
         self.assertEqual(result["failed_builds"], 4)
         self.assertFalse(result["passed"])
+
+    def test_lab_records_manual_and_automatic_progression(self):
+        lab = "graphics/matte"
+        self.university.policy(True, True)
+        failed = self.university.submit(lab, {"steps": [], "outputs": [0]}, preset_mode="draft")
+        branch = failed["remediation_branch"]
+        self.assertEqual(failed["record"]["branches"][0]["status"], "active")
+        practice = self.university.submit(lab, builds()[lab], branch, preset_mode="draft")
+        self.assertEqual(practice["record"]["mastery"]["score"], 100)
+        self.assertEqual(practice["record"]["credential_ledger"]["status"], "pending")
+        with self.assertRaisesRegex(ValueError, "Final attempt"):
+            self.university.merge(practice["attempt"])
+        self.assertEqual(self.university.status()["main"], self.initial["main"])
+        self.university.policy(True, False)
+        final = self.university.submit(lab, builds()[lab], branch)
+        self.assertEqual(final["record"]["credential_ledger"]["status"], "pending")
+        self.university.merge(final["attempt"])
+        updated = self.university.record(final["attempt"])
+        self.assertEqual(updated["credential_ledger"]["status"], "issued")
+        self.assertEqual(updated["branches"][0]["status"], "merged_to_main")
+        self.assertTrue(self.university.verify_record(updated)["verified_against_ledger"])
+        with self.assertRaisesRegex(ValueError, "differs"):
+            self.university.verify_record(final["record"])
+        later = self.university.submit(lab, {"steps": [], "outputs": [0]}, preset_mode="draft")["record"]
+        self.assertEqual(later["mastery"]["previous_score"], 100)
+        self.assertLess(later["mastery"]["delta"], 0)
+
+    def test_record_recommends_remediation_and_honors_before_enrollment(self):
+        failed = self.university.submit("graphics/matte", {"steps": [], "outputs": [0]})
+        remediation = failed["record"]["branches"][0]
+        self.assertEqual((remediation["branch_type"], remediation["status"]), ("should", "recommended"))
+        for target, build in builds().items():
+            if target.endswith("honors"):
+                break
+            submission = self.university.submit(target, build)
+            self.university.merge(submission["attempt"])
+        record = self.university.record(submission["attempt"])
+        honors = next(branch for branch in record["branches"] if branch["branch_type"] == "could")
+        self.assertEqual(honors["status"], "recommended")
+        self.assertEqual(honors["target_ref"], "pipeline/delivery-honors")
+
+    def test_record_validation_tampering_and_tiers(self):
+        final = self.university.submit("graphics/matte", builds()["graphics/matte"])
+        self.university.merge(final["attempt"])
+        valid = self.university.record(final["attempt"])
+        for key, field, value in [
+            ("mastery", "delta", -10), ("mastery", "level", "novice"),
+            ("lab", "preset_mode", "draft"), ("lab", "passed", False),
+            ("credential_ledger", "target_branch", "could/example"),
+            ("lab", "checks", [{"name": "Accuracy", "score": 2, "max_score": 1, "passed": True}]),
+            ("lab", "checks", [{"name": "Accuracy", "score": 0, "max_score": 0, "passed": False}]),
+        ]:
+            altered = copy.deepcopy(valid)
+            altered[key][field] = value
+            with self.subTest(key=key, field=field, value=value), self.assertRaises(ValueError):
+                validate(altered)
+        for key, value in [("branch_name", "main/example"), ("branch_type", "could"),
+                           ("status", "merged"), ("target_ref", "../matte")]:
+            branch = {"branch_name": "should/matte", "branch_type": "should", "focus": "Practice.",
+                      "target_ref": "graphics/matte", "status": "recommended"}
+            altered = {**valid, "branches": [{**branch, key: value}]}
+            with self.subTest(key=key, value=value), self.assertRaises(ValueError):
+                validate(altered)
+        for key, value in [("learner_ref", "learner@example.com"), ("track", "production")]:
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                validate({**valid, key: value})
+        altered = copy.deepcopy(valid)
+        altered["credential_ledger"]["verified_hash"] = "0" * 64
+        validate(altered)
+        with self.assertRaisesRegex(ValueError, "differs"):
+            self.university.verify_record(altered)
+        self.assertEqual([tier(score) for score in (59, 60, 79, 80, 94, 95)],
+                         ["novice", "practitioner", "practitioner", "proficient", "proficient", "ivy_distinction"])
+
+    def test_legacy_attempt_replays_as_final(self):
+        self.university.submit("graphics/matte", builds()["graphics/matte"])
+        export = self.university.export()
+        entry = export["entries"][-1]
+        del entry["data"]["preset_mode"]
+        entry["digest"] = export["head"] = content_id({key: value for key, value in entry.items() if key != "digest"})
+        self.assertTrue(verify(export, export["head"])["anchored"])
+
+    def test_lab_record_cli(self):
+        command = [sys.executable, "-m", "lightek_intelligence", "university"]
+        ledger = [*command, "--ledger", str(self.path)]
+        submission = json.loads(subprocess.check_output([
+            *ledger, "submit", "graphics/matte", "schemas/fixtures/university-matte-recipe.json",
+            "--preset-mode", "draft"], cwd=STUDIO))
+        record_path = self.root / "record.json"
+        record_path.write_bytes(subprocess.check_output([*ledger, "record", submission["attempt"]], cwd=STUDIO))
+        self.assertEqual(json.loads(record_path.read_bytes()), submission["record"])
+        for cli, action, verified in [(command, "validate-record", False), (ledger, "verify-record", True)]:
+            result = json.loads(subprocess.check_output([*cli, action, str(record_path)], cwd=STUDIO))
+            self.assertTrue(result["valid"])
+            self.assertEqual(result["verified_against_ledger"], verified)
 
     def test_workflow_database_isolated_and_cli_export(self):
         workflow = self.root / "workflow.sqlite3"

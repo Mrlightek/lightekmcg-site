@@ -5,6 +5,7 @@ from pathlib import Path
 from ..policy import check
 from ..store import default_workflow_path
 from . import Curriculum, University, verify
+from .lab_record import validate as validate_record
 
 
 def register(parser):
@@ -18,6 +19,10 @@ def register(parser):
     build.add_argument("assessment")
     build.add_argument("recipe", type=Path)
     build.add_argument("--branch")
+    build.add_argument("--preset-mode", choices=("draft", "final"), default="final")
+    commands.add_parser("record").add_argument("attempt")
+    for name in ("validate-record", "verify-record"):
+        commands.add_parser(name).add_argument("record", type=Path)
     commands.add_parser("merge").add_argument("attempt")
     reset = commands.add_parser("reset")
     reset.add_argument("branch")
@@ -37,6 +42,9 @@ def run(args, read_json):
         return Curriculum().data
     if command == "verify":
         return verify(read_json(args.export, maximum=64 * 1024 * 1024), args.expected_head)
+    if command == "validate-record":
+        validate_record(read_json(args.record, maximum=131072))
+        return {"valid": True, "verified_against_ledger": False}
     path = args.ledger or default_workflow_path().parent / "university.sqlite3"
     ledger = University(path)
     if command == "init":
@@ -48,7 +56,12 @@ def run(args, read_json):
     if command == "enroll":
         return ledger.enroll(args.assessment)
     if command == "submit":
-        return ledger.submit(args.assessment, read_json(args.recipe, maximum=32768), args.branch)
+        return ledger.submit(args.assessment, read_json(args.recipe, maximum=32768), args.branch,
+                             preset_mode=args.preset_mode)
+    if command == "record":
+        return ledger.record(args.attempt)
+    if command == "verify-record":
+        return ledger.verify_record(read_json(args.record, maximum=131072))
     if command == "merge":
         return ledger.merge(args.attempt)
     if command == "reset":

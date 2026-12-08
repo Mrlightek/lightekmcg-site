@@ -64,3 +64,33 @@ python3 -m lightek_intelligence university verify "$private_export" --expected-h
 Obtain `trusted_head` from the originating system over a separate trusted channel. An anchored verification checks the replayed ledger against that digest. Verification without an anchor establishes internal consistency. Learner identity and institutional attestation require separate issuer authentication. The local database format is distinct from the Studio workflow-profile database. University stores integer recipes, local policy, and opaque learner IDs. Authentication belongs in LightekVault::Service or OS keychain integrations. Studio projects and media manifests remain separate.
 
 For script integration, invoke the commands as subprocesses and consume their JSON responses. Put global Intelligence options before the command and University options immediately after `university`. Policy, merge, and reset are explicit local learner operations. The Python API lives in `lightek_intelligence.university`. The CLI and schemas provide integration points for future native screens, mobile hosts, and LightekOS.
+
+## Lab record contract
+
+[Intelligence Lab Record schema](../schemas/lightek-university-lab-record.schema.json) defines the portable report for one evaluated attempt. The [sample record](../schemas/fixtures/lightek-university-lab-record.json) shows a Final matte lab that advanced `main` through a remediation branch. It uses a synthetic learner and is useful for validator and UI development.
+
+`submit` returns the report in its `record` field. Use `record` with the original attempt receipt to get current branch and credential status after a merge or reset. Attempt time and scores stay fixed. `learner_ref` is the opaque ID of the ledger, and `course_id`, `module_id`, and `lab_id` identify the curriculum location. Track names are `graphics_lookdev`, `cad_spatial`, `motion_timing`, `pipeline_systems`, and `production_craft`.
+
+| Field | Rule |
+| --- | --- |
+| `lab.checks` | Accuracy, Reliability, and Efficiency contribute up to 60, 25, and 15 points respectively. Scores add up before flooring the percentage. Accuracy and Reliability must pass their rubric gates, including zero failed builds for Reliability. The Efficiency flag shows whether the operation budget was met. Its points still contribute if it misses that budget. |
+| `mastery` | Uses the rubric's mastery threshold. Delta is the attempt's score minus the verified score for that assessment at submission, defaulting to zero as the baseline for a first attempt. |
+| `lab.preset_mode` | Draft grades practice and can recommend remediation. A passing Final is eligible for manual or opted-in automatic merge, subject to prerequisites, branch state, and improving verified mastery. The CLI defaults to Final, and earlier ledger attempts replay as Final. These labels apply to University attempts. |
+| `branches` | `should/*` is remediation or prerequisite practice. `could/*` is eligible elective or honors work. `recommended` means available to enroll, `active` means open for submissions, `merged_to_main` means accepted, and `deferred` means reset. Branch targets are portable curriculum references. |
+| `credential_ledger` | `entry_id` is the attempt SHA-256 receipt. A pending record has a null credential ID and repeats the attempt receipt in `verified_hash`. An issued record carries the stable credential ID from the first qualifying merge for that assessment and the SHA-256 merge receipt for this attempt in `verified_hash`. Imports can structurally represent `revoked`, while this local ledger records issuance and preserves earned credentials on branch resets. |
+
+| Mastery score | Tier |
+| --- | --- |
+| 0–59 | `novice` |
+| 60–79 | `practitioner` |
+| 80–94 | `proficient` |
+| 95–100 | `ivy_distinction` |
+
+```sh
+python3 -m lightek_intelligence university submit graphics/matte schemas/fixtures/university-matte-recipe.json --preset-mode draft
+python3 -m lightek_intelligence university record "$attempt_id" > "$private_lab_record"
+python3 -m lightek_intelligence university validate-record "$private_lab_record"
+python3 -m lightek_intelligence university verify-record "$private_lab_record"
+```
+
+`validate-record` checks the versioned JSON contract plus cross-field rules for point bounds, score and delta arithmetic, branch types and paths, and credential status. `verify-record` replays the selected local ledger and compares the report with its current projection, including the recorded curriculum and award receipts. Refresh the report after any branch or credential status change. For portable verification of a historical state, export and verify the full ledger with its independently obtained trusted head. Scripts can use the packaged test fixture for shape and semantic validation and the local ledger for attestation. A lab record contains neither submitted recipes nor auth material. Keep exports separate from project bundles and share learner records only as intended.

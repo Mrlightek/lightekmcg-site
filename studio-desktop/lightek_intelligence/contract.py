@@ -65,7 +65,8 @@ def structural(value, spec, path):
             except ValueError:
                 raise ValueError(f"{path} must be an RFC 3339 timestamp.") from None
     elif number(value):
-        check(spec["minimum"] <= value <= spec["maximum"], f"{path} is out of range.")
+        check(spec.get("minimum", value) <= value <= spec.get("maximum", value), f"{path} is out of range.")
+        check("exclusiveMinimum" not in spec or value > spec["exclusiveMinimum"], f"{path} is out of range.")
 
 
 def safe_path(path):

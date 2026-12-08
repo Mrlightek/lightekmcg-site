@@ -1,0 +1,247 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lightekmcg.com/schemas/lightek-university-lab-record.schema.json",
+  "title": "LightekUniversityLabRecord",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "recorded_at",
+    "learner_ref",
+    "track",
+    "course_id",
+    "module_id",
+    "lab",
+    "mastery",
+    "branches",
+    "credential_ledger"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "pattern": "^1(?:\\.0){0,2}(?![\\s\\S])"
+    },
+    "recorded_at": {
+      "type": "string",
+      "format": "date-time",
+      "maxLength": 40
+    },
+    "learner_ref": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{32}(?![\\s\\S])"
+    },
+    "track": {
+      "type": "string",
+      "enum": [
+        "graphics_lookdev",
+        "cad_spatial",
+        "motion_timing",
+        "pipeline_systems",
+        "production_craft"
+      ]
+    },
+    "course_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,119}(?![\\s\\S])"
+    },
+    "module_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,119}(?![\\s\\S])"
+    },
+    "lab": {
+      "type": "object",
+      "required": [
+        "lab_id",
+        "title",
+        "preset_mode",
+        "passed",
+        "checks"
+      ],
+      "properties": {
+        "lab_id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,119}(?![\\s\\S])"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "preset_mode": {
+          "type": "string",
+          "enum": [
+            "draft",
+            "final"
+          ]
+        },
+        "passed": {
+          "type": "boolean"
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "score",
+              "max_score",
+              "passed"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "score": {
+                "type": "number",
+                "minimum": 0
+              },
+              "max_score": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "passed": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false
+          },
+          "minItems": 1,
+          "maxItems": 64
+        }
+      },
+      "additionalProperties": false
+    },
+    "mastery": {
+      "type": "object",
+      "required": [
+        "score",
+        "threshold",
+        "level",
+        "previous_score",
+        "delta"
+      ],
+      "properties": {
+        "score": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "threshold": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "level": {
+          "type": "string",
+          "enum": [
+            "novice",
+            "practitioner",
+            "proficient",
+            "ivy_distinction"
+          ]
+        },
+        "previous_score": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "delta": {
+          "type": "number",
+          "minimum": -100,
+          "maximum": 100
+        }
+      },
+      "additionalProperties": false
+    },
+    "branches": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "branch_name",
+          "branch_type",
+          "focus",
+          "target_ref",
+          "status"
+        ],
+        "properties": {
+          "branch_name": {
+            "type": "string",
+            "pattern": "^(should|could)/[a-z0-9._-]{1,120}(?![\\s\\S])"
+          },
+          "branch_type": {
+            "type": "string",
+            "enum": [
+              "should",
+              "could"
+            ]
+          },
+          "focus": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 220
+          },
+          "target_ref": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 180
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "recommended",
+              "active",
+              "merged_to_main",
+              "deferred"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "minItems": 0,
+      "maxItems": 100
+    },
+    "credential_ledger": {
+      "type": "object",
+      "required": [
+        "entry_id",
+        "target_branch",
+        "status",
+        "credential_id",
+        "verified_hash"
+      ],
+      "properties": {
+        "entry_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}(?![\\s\\S])"
+        },
+        "target_branch": {
+          "type": "string",
+          "const": "main"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "issued",
+            "revoked"
+          ]
+        },
+        "credential_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^ltk-credential-[a-f0-9]{64}(?![\\s\\S])"
+        },
+        "verified_hash": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}(?![\\s\\S])"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

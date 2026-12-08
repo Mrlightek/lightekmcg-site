@@ -735,6 +735,13 @@
                 "result"
               ],
               "properties": {
+                "preset_mode": {
+                  "type": "string",
+                  "enum": [
+                    "draft",
+                    "final"
+                  ]
+                },
                 "target": {
                   "type": "string",
                   "minLength": 1,

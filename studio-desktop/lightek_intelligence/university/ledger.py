@@ -10,6 +10,7 @@ from uuid import uuid4
 
 from ..policy import DIGEST, check, content_id
 from .catalog import Curriculum
+from .lab_record import project, verify_projection
 from .scoring import mastery
 
 APP_ID = 0x4C54554E
@@ -38,6 +39,7 @@ class Progress:
         self.policy = dict(DEFAULT_POLICY)
         self.branches = {}
         self.attempts = {}
+        self.advancements = {}
         self.latest = {}
         self.passed = {}
         self.credentials = {}
@@ -83,7 +85,12 @@ class Progress:
                 check(target not in self.passed, "Prerequisite already mastered.")
             self.branches[data["name"]] = {**data, "status": "open"}
         elif kind == "attempt":
-            shape(data, "target branch recipe result")
+            fields = "target branch recipe result"
+            if type(data) is dict and "preset_mode" in data:
+                fields += " preset_mode"
+            shape(data, fields)
+            preset = data.get("preset_mode", "final")
+            check(preset in ("draft", "final"), "Invalid University preset mode.")
             target, branch = data["target"], data["branch"]
             assessment = self.catalog.get(target)
             check(not self.catalog.missing(target, self.passed), "University prerequisites are incomplete.")
@@ -95,7 +102,8 @@ class Progress:
                 check(branch is not None, "Enroll in an honors or elective branch first.")
             check(content_id(data["result"]) == content_id(mastery(assessment, data["recipe"])),
                   "Lab telemetry does not match the evaluated build.")
-            self.attempts[digest] = {**data, "at": record["at"]}
+            self.attempts[digest] = {**data, "at": record["at"], "preset_mode": preset,
+                                     "previous_score": self.passed.get(target, 0)}
             self.latest[target] = digest
         elif kind == "merge":
             shape(data, "attempt previous_main automatic awards")
@@ -105,6 +113,7 @@ class Progress:
             check(data["previous_main"] == self.main and data["awards"] == awards, "Invalid progression merge.")
             self.main = digest
             self.passed[target] = score
+            self.advancements[data["attempt"]] = digest
             for award in awards:
                 key = award["kind"] + ":" + award["id"]
                 self.credentials[key] = {**award, "mastery": self.award_score(award, score), "at": record["at"],
@@ -139,6 +148,7 @@ class Progress:
         check(type(receipt) is str and receipt in self.attempts, "Unknown University attempt receipt.")
         attempt = self.attempts[receipt]
         target = attempt["target"]
+        check(attempt["preset_mode"] == "final", "A passing Final attempt is required to merge.")
         check(attempt["result"]["passed"] and not self.catalog.missing(target, self.passed),
               "Mastery and prerequisites are required before merging.")
         check(attempt["result"]["mastery"] > self.passed.get(target, -1), "Attempt does not improve verified mastery.")
@@ -233,20 +243,28 @@ class University:
             return {"branch": None, "target": target}
         return self.transact(operation, write=True)
 
-    def submit(self, target, recipe, branch=None):
+    def submit(self, target, recipe, branch=None, *, preset_mode="final"):
         def operation(p, append):
             lab = p.catalog.get(target)
             result = mastery(lab, recipe)
-            receipt = append("attempt", {"target": target, "branch": branch, "recipe": recipe, "result": result})
+            receipt = append("attempt", {"target": target, "branch": branch, "recipe": recipe,
+                                         "result": result, "preset_mode": preset_mode})
             remedy = None
             if not result["passed"] and p.policy["auto_enroll"] and target not in p.passed:
                 remedy = self.open(p, append, target, "remediation", automatic=True)
             merged = None
-            if result["passed"] and p.policy["auto_merge"] and result["mastery"] > p.passed.get(target, -1):
+            if (preset_mode == "final" and result["passed"] and p.policy["auto_merge"]
+                    and result["mastery"] > p.passed.get(target, -1)):
                 merged = self.apply_merge(p, append, receipt, automatic=True)
             return {"attempt": receipt, "result": result, "should_enroll": target if not result["passed"] else None,
-                    "remediation_branch": remedy, "merged": merged}
+                    "remediation_branch": remedy, "merged": merged, "record": project(p, receipt)}
         return self.transact(operation, write=True)
+
+    def record(self, receipt):
+        return self.transact(lambda p, _: project(p, receipt))
+
+    def verify_record(self, record):
+        return self.transact(lambda p, _: verify_projection(p, record))
 
     def apply_merge(self, p, append, receipt, automatic=False):
         attempt = p.mergeable(receipt, automatic)

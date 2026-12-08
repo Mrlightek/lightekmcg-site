@@ -1,0 +1,43 @@
+name: Studio University smoke
+
+on:
+  push:
+    branches: [studio/standalone-desktop]
+    paths:
+      - 'studio-desktop/**'
+      - '.github/workflows/studio-university-smoke.yml'
+  pull_request:
+    branches: [studio/standalone-desktop]
+    paths:
+      - 'studio-desktop/**'
+      - '.github/workflows/studio-university-smoke.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  university-smoke:
+    name: University smoke (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15-intel, windows-2022, ubuntu-24.04]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify pinned Studio engines
+        run: python studio-desktop/engine_packages.py verify
+      - name: Grade and validate the PNG handoff fixture
+        run: python studio-desktop/sequence_worker.py --university-smoke
+      - name: Check artifact grading and ledger regressions
+        run: python studio-desktop/test/university-artifacts.py

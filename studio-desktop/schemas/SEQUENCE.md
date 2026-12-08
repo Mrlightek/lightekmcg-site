@@ -20,6 +20,10 @@ The runner requires Python, Pillow, Node, Blender and FFmpeg. PNG-only runs omit
 
 Use `--png-only` to stop after full verification or `--mux-only` to encode a completed set. To verify it separately, run `studio-desktop/validate-render-inputs.sh shot.json chunks.json --project-root /path/to/project --check-frames --verify-png --quality draft`. Draft and Final use their own directories and dimensions. An explicit quality different from the manifest mux quality adds the quality to the MP4 name.
 
+## Smoke-check the University handoff
+
+Run `python studio-desktop/sequence_worker.py --university-smoke` from the repository root. The shell wrapper accepts the same flag. This standalone mode checks a synthetic two-chunk Draft and Final handoff with the packaged grader and Lab Record schema. It finishes before rendering or muxing. The normal shot flags continue to run the full sequence workflow. See the [University smoke runbook](../engines/RUNBOOK.md#run-the-university-smoke-check).
+
 ## Worker routing
 
 Run locally on macOS, Windows or Linux, or provide an installed, trusted discovery callback via `--peer-provider module:function`. It uses the existing CAD adapter contract, taking the central index ID and returning ordered peer callbacks. Each callback receives the artifact and evaluated state paths plus hashes, renders that chunk and places its PNGs in the manifest directory. Worker registration, deadlines and asset transfer are supplied by the provider. Index or peer connectivity errors fall back to the current platform’s `local-mac`, `local-win` or `local-linux` worker. Credentials belong to runtime Vault or Keychain configuration. Sidecars, chunk metadata and frame states contain no secrets. Browser cloud workspaces continue to load on demand.

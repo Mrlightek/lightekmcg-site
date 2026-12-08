@@ -44,4 +44,4 @@ See the [update and rollback runbook](RUNBOOK.md) and [workflow rules](WORKFLOWS
 
 See [SME report voices and evidence](SME-REPORTS.md) for the proposal-report interface.
 
-[Lightek University](UNIVERSITY.md) runs bounded lab recipes and retains private progression in a separate SQLite ledger. Its learning refs and credentials use their own data model.
+[Lightek University](UNIVERSITY.md) runs bounded lab recipes and retains private progression in a separate SQLite ledger. Its learning refs and credentials use their own data model. The University smoke mode builds a short synthetic handoff and runs the production grader and Lab Record validator as separate commands. The matrix CI job uses that same portable Python entry point on Intel macOS, Windows, and Linux. Its scratch University ledger stays outside the project and the workflow database. See the [smoke runbook](RUNBOOK.md#run-the-university-smoke-check).

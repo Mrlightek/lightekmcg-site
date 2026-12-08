@@ -44,6 +44,8 @@ python3 test/university-artifacts.py
 
 `python3 -m lightek_intelligence.university.artifact_grader --ledger demo-university.sqlite3 lab-work --preset-mode final` is a standalone script entry point for the same grader. Successful CLI invocations emit one JSON record to standard output whether the lab passes or fails. Inspect `lab.passed` in automation. An invalid invocation or ledger error exits nonzero. Only the merge issues a credential.
 
+For the automated local and CI smoke workflow, run `python studio-desktop/sequence_worker.py --university-smoke` from the repository root. See the [smoke runbook](RUNBOOK.md#run-the-university-smoke-check) for platform coverage and troubleshooting.
+
 ## Use a Studio handoff
 
 - Copy the shot and chunk sidecars into the lab folder as `shot.json` and `chunks.json`. Keep declared inputs and output paths relative. For the sample rubric, use two or more chunks and no more than 120 frames, with each assessed PNG at most 16 MiB.

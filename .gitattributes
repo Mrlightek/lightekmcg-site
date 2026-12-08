@@ -14,3 +14,4 @@ studio-desktop/**/*.mjs text eol=lf
 studio-desktop/**/*.mts text eol=lf
 studio-desktop/**/*.json text eol=lf
 studio-desktop/**/*.sh text eol=lf
+studio-desktop/**/*.command text eol=lf

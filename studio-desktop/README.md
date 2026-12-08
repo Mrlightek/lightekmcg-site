@@ -35,6 +35,16 @@ Studio packages its shot contracts, Intelligence, raster, CAD, JavaScript frame 
 - [SME voices and proposal reports](engines/SME-REPORTS.md)
 - [Update, package staging and recovery runbook](engines/RUNBOOK.md)
 
+## Run the University smoke check
+
+From the repository root on macOS, Windows, or Linux, run:
+
+```text
+python studio-desktop/sequence_worker.py --university-smoke
+```
+
+Use `python3` where that is the local launcher. On macOS and Linux, `bash studio-desktop/smoke-render-local.sh --university-smoke` runs the same check. It creates a fresh two-chunk fixture, runs the real grader and Lab Record schema validator, and exercises remediation, honors eligibility, and a Final merge into a disposable University ledger. See the [smoke runbook](engines/RUNBOOK.md#run-the-university-smoke-check) for requirements, CI coverage, and troubleshooting.
+
 ## Lightek University
 
 Use `python3 -m lightek_intelligence university catalog` from `studio-desktop` to explore the curriculum. Lab builds, mastery milestones, branch practice, and credential verification run locally against a separate learner ledger. Use `university validate-record` to check exported lab reports and `university verify-record` to verify them against the local ledger. See the [University guide](engines/UNIVERSITY.md).

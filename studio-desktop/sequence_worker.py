@@ -175,7 +175,14 @@ def execute(project_root, shot_path, manifest_path, *, quality=None, blender=Non
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    if sys.argv[1:] == ["--university-smoke"]:
+        try:
+            from lightek_intelligence.university.smoke import main as university_smoke
+        except ImportError:
+            print("University smoke failed: The Studio Intelligence engine is missing.", file=sys.stderr)
+            return 1
+        return university_smoke()
+    parser = argparse.ArgumentParser(description=__doc__, epilog="Run --university-smoke by itself for the offline lab check.")
     parser.add_argument("--project-root", required=True, type=Path)
     parser.add_argument("--shot", required=True, type=Path)
     parser.add_argument("--manifest", required=True, type=Path)

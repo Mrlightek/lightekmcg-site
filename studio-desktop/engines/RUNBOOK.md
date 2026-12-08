@@ -23,6 +23,26 @@ A failed digest or dependency check blocks staging. Recover by restoring the pin
 
 Roll back engine releases by rebuilding from the previous trusted checkout and cache as a compatible set, or restoring the previous signed app backup. Verify the previous lock before rebuilding.
 
+## Run the University smoke check
+
+From the repository root, use Python 3.9 or later and put a Node executable compatible with your OS on PATH. The smoke does not need Blender, FFmpeg, Pillow, a GPU, a network connection, or a live learner account.
+
+```text
+python studio-desktop/sequence_worker.py --university-smoke
+```
+
+On macOS or Linux, use `python3` if `python` is unavailable, or call `bash studio-desktop/smoke-render-local.sh --university-smoke`. Run the flag by itself. Windows can use the Python entry point from PowerShell or Command Prompt.
+
+The runner builds a short two-chunk fixture and isolated ledger in a temporary directory. It validates each grading record via `university validate-record`. It also checks that a missing schema field and inconsistent mastery arithmetic are rejected, and removes the repeat PNG, evaluated state, and GIMP mask in turn to confirm the expected 80, 60, and 40 mastery scores. It verifies that failed Finals and Drafts leave University `main` unchanged, then restores the files, grades a 100-point Final on its remediation branch, and verifies the issued receipt and honors enrollment. Only a fixed summary or a failure diagnostic appears in the terminal.
+
+The [Studio University smoke workflow](../../.github/workflows/studio-university-smoke.yml) runs the same command on Intel macOS, Windows, and Linux. It verifies the pinned engines and runs the artifact regression suite. It runs on pushes and pull requests against `studio/standalone-desktop` that touch Studio or the workflow, and supports manual dispatch. The hosted Intel runner covers current macOS. Use the same local command on an Intel Big Sur workstation for OS and runtime acceptance. Native app builds, GPU rendering, peer transfer, and muxing have their own checks.
+
+| Failure | Check |
+| --- | --- |
+| Node or fixture builder missing | Verify `node --version`. If running staged Studio resources, verify and restage the pinned engine set. |
+| Grader or validator exits unexpectedly | Run the [artifact lab example](UNIVERSITY-ARTIFACT-LAB.md#run-the-sample) with a separate fixture folder and ledger, then rerun `university validate-record` on the resulting JSON. |
+| Unexpected score, branch, or receipt | Run `python studio-desktop/test/university-artifacts.py` and compare the failing check with the artifact lab rubric. Keep the fixture and grader on the same Studio revision. |
+
 ## Use Intelligence Preferences
 
 1. On macOS, choose **Lightek Studio → Intelligence Preferences**. Select **PNG compression** or **Render threads**, then choose **Queue Benchmark**. The benchmark runs on built-in synthetic assets after the editor and render workers become quiet.

@@ -17,7 +17,7 @@
       ]
     },
     "lightek-intelligence": {
-      "version": "1.8.0",
+      "version": "1.9.0",
       "requires": {
         "cad": 1,
         "frame-evaluator": 1,
@@ -41,6 +41,7 @@
         "lightek_intelligence/university/lab_record.py",
         "lightek_intelligence/university/ledger.py",
         "lightek_intelligence/university/scoring.py",
+        "lightek_intelligence/university/smoke.py",
         "lightek_intelligence/university/studio.py",
         "rollback.command",
         "schemas/intelligence-sme-report.v1.schema.json",
@@ -48,7 +49,10 @@
         "schemas/intelligence-workflow.v1.schema.json",
         "schemas/lightek-intelligence-sme-report.schema.json",
         "schemas/lightek-university-lab-record.schema.json",
-        "schemas/lightek-university.v1.schema.json"
+        "schemas/lightek-university.v1.schema.json",
+        "schemas/fixtures/university-artifacts/build_fixture.py",
+        "schemas/fixtures/waiting-room.png-chunk-manifest.json",
+        "schemas/fixtures/waiting-room.shot-pipeline.json"
       ]
     },
     "raster": {
@@ -87,7 +91,7 @@
       ]
     },
     "png-delivery": {
-      "version": "1.1.0",
+      "version": "1.2.0",
       "requires": {
         "cad": 1,
         "frame-evaluator": 1,

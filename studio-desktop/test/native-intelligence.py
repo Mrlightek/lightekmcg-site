@@ -157,6 +157,9 @@ class IntelligenceHostTest(unittest.TestCase):
     def test_native_loopback_contract(self):
         import studio
 
+        with WorkflowStore(self.path) as store:
+            main = store.main()
+            store.propose("should/review-png", report(main["config"], "png_compression"), base=main["commit"])
         with patch.object(studio, "INTELLIGENCE", self.service), studio.ThreadingHTTPServer(
                 ("127.0.0.1", 0), studio.StudioHandler) as server:
             thread = Thread(target=server.serve_forever, daemon=True)
@@ -173,6 +176,11 @@ class IntelligenceHostTest(unittest.TestCase):
                     return response.status, json.loads(response.read())
 
                 self.assertEqual(request("status", {}, use_headers=False)[0], 403)
+                status, result = request("report", {"branch": "should/review-png", "voice": "graphics"})
+                self.assertEqual(status, 200)
+                self.assertIn("Decoded-frame parity", result["text"])
+                self.assertEqual(result["diff"][0]["after"], 2)
+                self.assertEqual(request("report", {"branch": "should/review-png", "voice": "other"})[0], 400)
                 self.assertEqual(request("settings", {"enabled": False, "allowed": [], "min_score": 8})[0], 200)
                 self.assertEqual(request("benchmark", {"setting": "unknown"})[0], 400)
                 response = request("benchmark", {"setting": "png_compression"})

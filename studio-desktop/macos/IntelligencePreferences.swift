@@ -12,7 +12,7 @@ private final class IntelligenceRedirectGuard: NSObject, URLSessionTaskDelegate,
 final class IntelligencePreferences: NSObject {
     private let origin: URL
     private lazy var session = URLSession(configuration: .ephemeral, delegate: IntelligenceRedirectGuard(), delegateQueue: nil)
-    private let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 650, height: 610),
+    private let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 650, height: 640),
                                 styleMask: [.titled, .closable], backing: .buffered, defer: false)
     private let trusted = NSTextField(wrappingLabelWithString: "")
     private let summary = NSTextField(wrappingLabelWithString: "")
@@ -25,6 +25,8 @@ final class IntelligencePreferences: NSObject {
     private let pick = NSPopUpButton(frame: .zero, pullsDown: false)
     private let proposals = NSPopUpButton(frame: .zero, pullsDown: false)
     private let history = NSPopUpButton(frame: .zero, pullsDown: false)
+    private let voice = NSPopUpButton(frame: .zero, pullsDown: false)
+    private let report = NSButton(title: "SME Report…", target: nil, action: nil)
     private let merge = NSButton(title: "Merge into main", target: nil, action: nil)
     private let rollback = NSButton(title: "Restore Snapshot…", target: nil, action: nil)
     private let queue = NSButton(title: "Queue Benchmark", target: nil, action: nil)
@@ -51,9 +53,11 @@ final class IntelligencePreferences: NSObject {
         score.toolTip = "Minimum improvement score, from 8 to 100"
         score.widthAnchor.constraint(equalToConstant: 58).isActive = true
         pick.addItems(withTitles: ["PNG compression", "Render threads"])
+        voice.addItems(withTitles: ["Graphics & look-dev", "CAD & scene", "Motion & timing", "Render & pipeline"])
+        voice.selectItem(at: 3)
         for (control, action) in [(queue, #selector(startBenchmark)), (cancel, #selector(cancelBenchmark)),
                                   (save, #selector(savePolicy)), (merge, #selector(mergeBranch)),
-                                  (rollback, #selector(restoreSnapshot))] {
+                                  (rollback, #selector(restoreSnapshot)), (report, #selector(showReport))] {
             control.target = self
             control.action = action
         }
@@ -77,7 +81,7 @@ final class IntelligencePreferences: NSObject {
             heading("Automatic updates"), enable, row([compression, threads]),
             row([NSTextField(labelWithString: "Minimum score"), score, save]), NSBox(),
             heading("Local benchmark"), row([pick, queue, cancel]), summary,
-            heading("Review proposals"), row([proposals, merge]), review,
+            heading("Review proposals"), row([proposals, merge]), review, row([voice, report]),
             heading("Restore history"), row([history, rollback]), status
         ])
         content.orientation = .vertical
@@ -158,8 +162,12 @@ final class IntelligencePreferences: NSObject {
                 self.requesting = false
                 let code = (response as? HTTPURLResponse)?.statusCode
                 if code == 200, let body = body {
-                    self.present(body, updatePolicy: action == "settings" || !self.loadedPolicy)
-                    if action != "status" { self.status.stringValue = "Workflow updated." }
+                    if action == "report", let text = body["text"] as? String {
+                        self.presentReport(text)
+                    } else {
+                        self.present(body, updatePolicy: action == "settings" || !self.loadedPolicy)
+                        if action != "status" { self.status.stringValue = "Workflow updated." }
+                    }
                 } else {
                     if code == 403 { self.token = nil }
                     self.status.stringValue = body?["error"] as? String ?? "The local Studio worker is unavailable."
@@ -173,7 +181,7 @@ final class IntelligencePreferences: NSObject {
         let main = body["main"] as? [String: Any] ?? [:]
         let config = main["config"] as? [String: Int] ?? [:]
         let commit = main["commit"] as? String ?? ""
-        trusted.stringValue = "main (commit.prefix(12))   •   (config["render_threads"] ?? 2) threads   •   PNG (config["png_compression"] ?? 3)"
+        trusted.stringValue = "main \(commit.prefix(12))   •   \(config["render_threads"] ?? 2) threads   •   PNG \(config["png_compression"] ?? 3)"
         if updatePolicy, let policy = main["auto_merge"] as? [String: Any] {
             enable.state = policy["enabled"] as? Bool == true ? .on : .off
             let allowed = policy["allowed"] as? [String] ?? []
@@ -187,25 +195,32 @@ final class IntelligencePreferences: NSObject {
         benchmarkPhase = job["phase"] as? String ?? "idle"
         switch benchmarkPhase {
         case "queued": summary.stringValue = "Queued. Starts after Studio is idle."
-        case "running": summary.stringValue = "Measuring local render time and memory ((job["completed"] ?? 0)/(job["total"] ?? 0))."
+        case "running": summary.stringValue = "Measuring local render time and memory (\(job["completed"] ?? 0)/\(job["total"] ?? 0))."
         case "complete": summary.stringValue = "Benchmark complete. Review the measured proposal below."
         case "cancelled": summary.stringValue = "Benchmark cancelled."
         case "failed": summary.stringValue = job["message"] as? String ?? "Benchmark failed."
         default: summary.stringValue = "Runs on synthetic assets. Playback or rendering takes priority."
         }
 
-        let oldBranches = rows.compactMap { $0["branch"] as? String }
-        rows = (body["proposals"] as? [[String: Any]] ?? []).filter { $0["merged"] as? Bool != true }
-        if proposals.numberOfItems == 0 || oldBranches != rows.compactMap({ $0["branch"] as? String }) {
+        let oldRows = rows.map { ($0["branch"] as? String ?? "") + String($0["merged"] as? Bool == true) }
+        rows = (body["proposals"] as? [[String: Any]] ?? []).sorted {
+            let left = $0["merged"] as? Bool == true
+            let right = $1["merged"] as? Bool == true
+            return left != right ? !left : ($0["branch"] as? String ?? "") > ($1["branch"] as? String ?? "")
+        }
+        let newRows = rows.map { ($0["branch"] as? String ?? "") + String($0["merged"] as? Bool == true) }
+        if proposals.numberOfItems == 0 || oldRows != newRows {
             let old = proposals.selectedItem?.representedObject as? String
             proposals.removeAllItems()
             for row in rows {
                 if let branch = row["branch"] as? String {
-                    proposals.addItem(withTitle: branch)
+                    let kind = branch.hasPrefix("should/") ? "Fix" : "Experiment"
+                    let state = row["merged"] as? Bool == true ? " · Merged" : ""
+                    proposals.addItem(withTitle: "\(kind) · \(branch)\(state)")
                     proposals.lastItem?.representedObject = branch
                 }
             }
-            if rows.isEmpty { proposals.addItem(withTitle: "No pending proposals") }
+            if rows.isEmpty { proposals.addItem(withTitle: "No proposals") }
             if let old = old, let item = proposals.itemArray.first(where: { $0.representedObject as? String == old }) {
                 proposals.select(item)
             }
@@ -239,9 +254,11 @@ final class IntelligencePreferences: NSObject {
     @objc private func updateReview() {
         if let row = selection {
             let score = row["score"] as? Double ?? 0
-            let outcome = row["stale"] as? Bool == true ? "Stale benchmark" :
-                (row["passed"] as? Bool == true ? "Checks passed" : "Output or regression check failed")
-            review.stringValue = "(outcome)  •  Score (String(format: "%.2f", score))"
+            let outcome: String
+            if row["merged"] as? Bool == true { outcome = "Merged" }
+            else if row["stale"] as? Bool == true { outcome = "Stale benchmark" }
+            else { outcome = row["passed"] as? Bool == true ? "Checks passed" : "Output or regression check failed" }
+            review.stringValue = "\(outcome)  •  Score \(String(format: "%+.2f", score))"
         } else {
             review.stringValue = "Completed benchmarks appear here."
         }
@@ -253,7 +270,9 @@ final class IntelligencePreferences: NSObject {
         queue.isEnabled = !requesting && !active
         cancel.isEnabled = !requesting && active
         save.isEnabled = !requesting && loadedPolicy
-        merge.isEnabled = !requesting && (selection?["stale"] as? Bool != true) && (selection?["passed"] as? Bool == true)
+        merge.isEnabled = !requesting && (selection?["stale"] as? Bool != true)
+            && (selection?["merged"] as? Bool != true) && (selection?["passed"] as? Bool == true)
+        report.isEnabled = !requesting && selection != nil
         rollback.isEnabled = !requesting && (history.selectedItem?.representedObject is String)
     }
 
@@ -282,10 +301,36 @@ final class IntelligencePreferences: NSObject {
         if let branch = selection?["branch"] as? String { request("merge", ["branch": branch]) }
     }
 
+    @objc private func showReport() {
+        let profiles = ["graphics", "cad", "motion", "render"]
+        guard let branch = selection?["branch"] as? String, profiles.indices.contains(voice.indexOfSelectedItem) else { return }
+        request("report", ["branch": branch, "voice": profiles[voice.indexOfSelectedItem]])
+    }
+
+    private func presentReport(_ text: String) {
+        guard panel.attachedSheet == nil else { return }
+        let alert = NSAlert()
+        alert.messageText = "Workflow Evidence"
+        let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: 600, height: 430))
+        scroll.hasVerticalScroller = true
+        let content = NSTextView(frame: NSRect(origin: .zero, size: scroll.contentSize))
+        content.isEditable = false
+        content.isSelectable = true
+        content.isVerticallyResizable = true
+        content.autoresizingMask = [.width]
+        content.textContainer?.widthTracksTextView = true
+        content.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
+        content.string = text
+        scroll.documentView = content
+        alert.accessoryView = scroll
+        alert.addButton(withTitle: "Done")
+        alert.beginSheetModal(for: panel, completionHandler: nil)
+    }
+
     @objc private func restoreSnapshot() {
         guard let digest = history.selectedItem?.representedObject as? String else { return }
         let alert = NSAlert()
-        alert.messageText = "Restore workflow (digest.prefix(12))?"
+        alert.messageText = "Restore workflow \(digest.prefix(12))?"
         alert.informativeText = "The restored settings apply to the next render. Running jobs keep their current settings."
         alert.addButton(withTitle: "Restore")
         alert.addButton(withTitle: "Cancel")

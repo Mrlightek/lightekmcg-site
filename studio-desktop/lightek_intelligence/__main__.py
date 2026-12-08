@@ -8,6 +8,7 @@ import sys
 
 from .policy import SETTING_LIMITS, evaluate, recommend
 from .store import WorkflowStore
+from .sme import VOICES
 
 
 def evidence(path):
@@ -37,6 +38,11 @@ def main():
     propose.add_argument("branch")
     propose.add_argument("report", type=Path)
     propose.add_argument("--base", required=True)
+    review = commands.add_parser("report")
+    review.add_argument("branch")
+    review.add_argument("--voice", choices=tuple(VOICES), default="render")
+    review.add_argument("--verified-engine-set")
+    review.add_argument("--json", action="store_true")
     commands.add_parser("merge").add_argument("branch")
     auto = commands.add_parser("auto-merge")
     auto.add_argument("branch")
@@ -56,6 +62,7 @@ def main():
                 operations = {
                     "status": store.main, "history": store.history, "events": store.events, "branches": store.proposals,
                     "propose": lambda: store.propose(args.branch, evidence(args.report), base=args.base),
+                    "report": lambda: store.report(args.branch, args.voice, current_engine_set=args.verified_engine_set),
                     "merge": lambda: store.merge(args.branch),
                     "auto-merge": lambda: store.merge(args.branch, automatic=True, current_engine_set=args.verified_engine_set),
                     "enable-auto": lambda: store.set_policy({"enabled": True, "allowed": args.allow, "min_score": args.min_score}),
@@ -63,7 +70,10 @@ def main():
                     "rollback": lambda: store.rollback(args.commit),
                 }
                 result = operations[args.command]()
-        print(json.dumps(result, indent=2, sort_keys=True))
+        if args.command == "report" and not args.json:
+            print(result["text"])
+        else:
+            print(json.dumps(result, indent=2, sort_keys=True))
     except (ValueError, OSError, sqlite3.Error, RecursionError) as exc:
         print(f"Lightek Intelligence: {exc}", file=sys.stderr)
         return 1

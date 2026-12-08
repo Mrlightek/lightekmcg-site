@@ -135,9 +135,17 @@ class IntelligenceService:
         if type(data) is not dict:
             raise ValueError("Invalid Intelligence request.")
         needs = {"status": set(), "settings": {"enabled", "min_score", "allowed"}, "benchmark": {"setting"},
-                 "cancel-benchmark": set(), "merge": {"branch"}, "rollback": {"commit"}}
+                 "cancel-benchmark": set(), "merge": {"branch"}, "rollback": {"commit"},
+                 "report": {"branch", "voice"}}
         if action not in needs or data.keys() != needs[action]:
             raise ValueError("Invalid Intelligence request.")
+        if action == "report":
+            try:
+                engine_set = self.verify_engines()
+            except (OSError, ValueError):
+                engine_set = None
+            with self.lock, WorkflowStore(self.store) as store:
+                return store.report(data["branch"], data["voice"], current_engine_set=engine_set)
         if action == "benchmark":
             self.queue(data["setting"])
         elif action == "cancel-benchmark":

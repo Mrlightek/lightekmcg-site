@@ -5,7 +5,7 @@ Studio is the host. It owns native windows, the editor, project bundles, NLE, Vo
 | Package | Public boundary | Owned source layout |
 | --- | --- | --- |
 | `shot-contracts` | Shot and chunk schema v1, filter registry, preflight, PNG verification, process cancellation and Draft/Final profiles | Pipeline schemas, `validate_shot_pipeline.py`, `png_verify.py`, `worker_process.py`, `chunk_quality.py`, filter contract data |
-| `lightek-intelligence` | Evidence validation, scoring, recommendations, workflow snapshots, policy and rollback | `lightek_intelligence/{policy,store,__main__}.py`, Intelligence schemas |
+| `lightek-intelligence` | Evidence validation, scoring, recommendations, workflow snapshots, policy, rollback and read-only SME reports | `lightek_intelligence/{policy,store,__main__}.py`, Intelligence schemas |
 | `raster` | `RasterRenderer` consumes filter maps and layer poses, returns isolated layers and composites | `raster_worker.py`, Pillow-backed image operations |
 | `cad` | Scene/anchor lookup, deterministic artifact export, headless Blender and worker dispatch | `cad_scene.py`, `cad_worker.py`, `cad_blender.py`, `web/cad-scene.mjs` |
 | `frame-evaluator` | Pure JS evaluation at shot frame N and a Node CLI adapter | `web/{shot-frame,keyframe-sampling,raster-state}.mjs`, TypeScript declarations, `shot-frame-cli.mjs` |
@@ -41,3 +41,5 @@ Future hosts can implement platform command adapters around the same contracts. 
 | Release acceptance | Use a real off-box provider and confirm offline fallback. Exercise Big Sur Intel, native Windows and Linux with the Signed production. Verify restoring main while a render is pinned to the previous snapshot. Mobile and LightekOS acceptance follow their host adapters. |
 
 See the [update and rollback runbook](RUNBOOK.md) and [workflow rules](WORKFLOWS.md).
+
+See [SME report voices and evidence](SME-REPORTS.md) for the proposal-report interface.

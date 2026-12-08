@@ -7,11 +7,13 @@ import re
 import sqlite3
 import sys
 
-from .policy import DEFAULT_CONFIG, DEFAULT_POLICY, DIGEST, auto_policy, check, configuration, content_id, evaluate
+from .sme import GATE_TEXT, format_report, settings_diff
+from .policy import DEFAULT_CONFIG, DEFAULT_POLICY, DIGEST, auto_policy, check, configuration, content_id, evaluate, summarize
 
 
 BRANCH = re.compile(r"(?:should|could)/[a-z0-9][a-z0-9-]{0,55}\Z")
 VERSION = 1
+SECRET_SLUG = re.compile(r"(?:^|-)(?:sk-(?:proj-)?|gh[pousr]-|github-pat-|xox[baprs]-)[a-z0-9-]{8,}")
 
 
 def encode(data):
@@ -33,6 +35,36 @@ def trusted_config(path):
     uri = Path(path).resolve().as_uri() + "?mode=ro"
     with WorkflowStore(path, uri=uri) as store:
         return store.main()["config"]
+
+
+def validate_branch(branch):
+    check(type(branch) is str and BRANCH.fullmatch(branch) and not SECRET_SLUG.search(branch.split("/", 1)[1]),
+          "Use a should/ or could/ branch and a safe lowercase slug.")
+
+
+def merge_blockers(branch, main, candidate, score, evidence, engine_set, merged):
+    manual = []
+    if merged:
+        manual.append("already-merged")
+    if candidate["parent"] != main["commit"]:
+        manual.append("stale-base")
+    if not score["passed"]:
+        manual.append("benchmark-failed")
+    auto = list(manual)
+    rule = main["auto_merge"]
+    changed = {name for name in main["config"] if main["config"][name] != candidate["config"][name]}
+    if not rule["enabled"]:
+        auto.append("auto-disabled")
+    if branch.startswith("could/"):
+        auto.append("experimental")
+    if not changed <= set(rule["allowed"]):
+        auto.append("scope")
+    if score["score"] < rule["min_score"]:
+        auto.append("threshold")
+    if evidence["platform"] != platform_id() or evidence["engine_set_sha256"] != engine_set:
+        auto.append("runtime")
+    idle = auto + ([] if candidate.get("local_benchmark", False) else ["manual-evidence"])
+    return {"manual": manual, "auto": auto, "idle_auto": idle}
 
 
 class WorkflowStore:
@@ -146,7 +178,7 @@ class WorkflowStore:
         return policy
 
     def propose(self, branch, report, *, base, local_benchmark=False):
-        check(type(branch) is str and BRANCH.fullmatch(branch), "Use a should/ or could/ branch and a safe lowercase slug.")
+        validate_branch(branch)
         score = evaluate(report)
         with self.write():
             main = self.main()
@@ -163,26 +195,43 @@ class WorkflowStore:
             self.event({"kind": "proposal", "branch": branch, "commit": digest, "score": score})
         return {"branch": branch, "commit": digest, **score}
 
+    def branch_evidence(self, branch):
+        row = self.db.execute("SELECT candidate, evidence, merged FROM proposals WHERE branch=?", (branch,)).fetchone()
+        check(row is not None, "Expected an existing unmerged proposal or historical branch.")
+        candidate_id, raw, merged = row
+        candidate, evidence = self.snapshot(candidate_id), json.loads(raw)
+        summary = summarize(evidence)
+        check(summary["rating"]["evidence_sha256"] == candidate["evidence_sha256"], "Proposal evidence digest mismatch.")
+        return candidate_id, candidate, evidence, summary, merged
+
+    def report(self, branch, voice="render", *, current_engine_set=None):
+        """Project authenticated snapshots into an SME report without mutating any refs."""
+        validate_branch(branch)
+        with self.db:
+            self.db.execute("BEGIN")
+            candidate_id, candidate, evidence, summary, merged = self.branch_evidence(branch)
+            main = self.main()
+            base = self.snapshot(candidate["parent"])
+            merge = self.snapshot(merged) if merged else {}
+            actions = merge_blockers(branch, main, candidate, summary["rating"], evidence, current_engine_set, merged)
+            summary["branch"] = {
+                "name": branch, "base_commit": candidate["parent"], "candidate_commit": candidate_id,
+                "main_commit": main["commit"], "merged_commit": merged, "merge_kind": merge.get("kind"),
+                "restore_commit": merge.get("parent"),
+                "main_restores": self.snapshot(main["commit"]).get("restores"),
+            }
+            summary["actions"] = actions
+            diff = settings_diff(base["config"], candidate["config"])
+        return format_report(summary, diff, voice)
+
     def merge(self, branch, *, automatic=False, current_engine_set=None):
         with self.write():
-            row = self.db.execute("SELECT candidate, evidence, merged FROM proposals WHERE branch=?", (branch,)).fetchone()
-            check(row is not None and row[2] is None, "Expected an existing unmerged proposal.")
-            candidate_id, report_json, _ = row
-            candidate, report = self.snapshot(candidate_id), json.loads(report_json)
+            candidate_id, candidate, evidence, summary, merged = self.branch_evidence(branch)
             main = self.main()
-            check(candidate["parent"] == main["commit"], "Proposal is stale. Benchmark a new branch against current main.")
-            score = evaluate(report)
-            check(score["evidence_sha256"] == candidate["evidence_sha256"], "Proposal evidence digest mismatch.")
-            check(score["passed"], "Benchmark failed a workflow acceptance gate.")
-            changed = {name for name in main["config"] if main["config"][name] != candidate["config"][name]}
-            if automatic:
-                rule = main["auto_merge"]
-                check(rule["enabled"], "Auto-merge is off.")
-                check(branch.startswith("should/"), "Experimental could/ proposals require manual merge.")
-                check(changed <= set(rule["allowed"]), "Proposal changes a setting outside the auto-merge allowlist.")
-                check(score["score"] >= rule["min_score"], "Proposal score is below the auto-merge threshold.")
-                check(report["platform"] == platform_id() and report["engine_set_sha256"] == current_engine_set,
-                      "Auto-merge evidence must match this platform and verified engine set.")
+            score = summary["rating"]
+            blockers = merge_blockers(branch, main, candidate, score, evidence, current_engine_set, merged)
+            reasons = blockers["auto" if automatic else "manual"]
+            check(not reasons, GATE_TEXT[reasons[0]] if reasons else "")
             digest = self.commit({"kind": "auto-merge" if automatic else "merge",
                                   "parent": main["commit"], "candidate": candidate_id, "branch": branch,
                                   "config": candidate["config"], "evidence_sha256": score["evidence_sha256"]})

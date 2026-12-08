@@ -11,9 +11,9 @@
       "version": "1.0.0"
     },
     "lightek-intelligence": {
-      "archive": "lightek-intelligence-1.1.0.zip",
-      "sha256": "33dbed018aca817d982e067ca45c296a01d02e3d0e711be13ac28352380087d4",
-      "version": "1.1.0"
+      "archive": "lightek-intelligence-1.2.0.zip",
+      "sha256": "3e84889870dcadcd9359122c727ce3e565a3ebb258420b4821905af14587f6e7",
+      "version": "1.2.0"
     },
     "png-delivery": {
       "archive": "png-delivery-1.1.0.zip",

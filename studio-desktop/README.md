@@ -32,6 +32,7 @@ Studio packages its shot contracts, Intelligence, raster, CAD, JavaScript frame 
 
 - [Engine architecture and implementation plan](engines/ARCHITECTURE.md)
 - [Workflow branches, scoring, auto-merge and rollback](engines/WORKFLOWS.md)
+- [SME voices and proposal reports](engines/SME-REPORTS.md)
 - [Update, package staging and recovery runbook](engines/RUNBOOK.md)
 
 ## Plan a scene

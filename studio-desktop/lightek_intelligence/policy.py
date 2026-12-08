@@ -78,8 +78,8 @@ def telemetry(report):
     return report
 
 
-def evaluate(report):
-    """Return score and hard acceptance checks. No environment or clock is consulted."""
+def summarize(report):
+    """Compute evidence and score before presentation. No environment or clock is consulted."""
     report = telemetry(report)
     baseline = report["baseline"]["samples"]
     candidate = report["candidate"]["samples"]
@@ -98,11 +98,26 @@ def evaluate(report):
         reasons.append("elapsed-regression-over-5-percent")
     if rss_gain < -5:
         reasons.append("memory-regression-over-5-percent")
+    def side(samples, elapsed, rss):
+        return {"ms_per_frame": round(float(elapsed), 4), "rss_mib": float(rss),
+                "failed_frames": sum(item["failed_frames"] for item in samples),
+                "checks": {key: all(item[key] for item in samples) for key in CHECKS}}
+
     return {
-        "score": round(float((4 * bound(time_gain) + bound(rss_gain)) / 5), 4),
-        "elapsed_gain_percent": round(float(time_gain), 4), "rss_gain_percent": round(float(rss_gain), 4),
-        "passed": not reasons, "reasons": reasons, "evidence_sha256": content_id(report),
+        "platform": report["platform"], "frames_per_sample": baseline[0]["frames"],
+        "samples_per_side": len(baseline), "baseline": side(baseline, base_time, base_rss),
+        "candidate": side(candidate, new_time, new_rss),
+        "rating": {
+            "score": round(float((4 * bound(time_gain) + bound(rss_gain)) / 5), 4),
+            "elapsed_gain_percent": round(float(time_gain), 4), "rss_gain_percent": round(float(rss_gain), 4),
+            "passed": not reasons, "reasons": reasons, "evidence_sha256": content_id(report),
+        },
     }
+
+
+def evaluate(report):
+    """Return the relative score and the existing hard-gate result."""
+    return summarize(report)["rating"]
 
 
 def recommend(report):

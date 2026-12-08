@@ -17,14 +17,16 @@
       ]
     },
     "lightek-intelligence": {
-      "version": "1.1.0",
+      "version": "1.2.0",
       "requires": {},
       "files": [
         "lightek_intelligence/__init__.py",
         "lightek_intelligence/__main__.py",
         "lightek_intelligence/activity.py",
         "lightek_intelligence/policy.py",
+        "lightek_intelligence/sme.py",
         "lightek_intelligence/store.py",
+        "schemas/intelligence-sme-report.v1.schema.json",
         "schemas/intelligence-telemetry.v1.schema.json",
         "schemas/intelligence-workflow.v1.schema.json"
       ]

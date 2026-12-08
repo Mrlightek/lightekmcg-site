@@ -1,0 +1,294 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lightekmcg.com/schemas/intelligence-sme-report.v1.schema.json",
+  "title": "Lightek Intelligence SME report v1",
+  "type": "object",
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "voice": {
+      "enum": [
+        "graphics",
+        "cad",
+        "motion",
+        "render"
+      ]
+    },
+    "title": {
+      "type": "string"
+    },
+    "category": {
+      "enum": [
+        "What should be better",
+        "What could be better"
+      ]
+    },
+    "branch": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^(?:should|could)/[a-z0-9][a-z0-9-]{0,55}(?![\\s\\S])"
+        },
+        "base_commit": {
+          "$ref": "#/$defs/snapshotDigest"
+        },
+        "candidate_commit": {
+          "$ref": "#/$defs/snapshotDigest"
+        },
+        "main_commit": {
+          "$ref": "#/$defs/snapshotDigest"
+        },
+        "merged_commit": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/snapshotDigest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "merge_kind": {
+          "oneOf": [
+            {
+              "enum": [
+                "merge",
+                "auto-merge"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "restore_commit": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/snapshotDigest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "main_restores": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/snapshotDigest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "base_commit",
+        "candidate_commit",
+        "main_commit",
+        "merged_commit",
+        "merge_kind",
+        "restore_commit",
+        "main_restores"
+      ],
+      "additionalProperties": false
+    },
+    "platform": {
+      "enum": [
+        "local-mac",
+        "local-win",
+        "local-linux"
+      ]
+    },
+    "frames_per_sample": {
+      "type": "integer"
+    },
+    "samples_per_side": {
+      "type": "integer"
+    },
+    "baseline": {
+      "$ref": "#/$defs/measurement"
+    },
+    "candidate": {
+      "$ref": "#/$defs/measurement"
+    },
+    "rating": {
+      "type": "object",
+      "properties": {
+        "score": {
+          "type": "number"
+        },
+        "elapsed_gain_percent": {
+          "type": "number"
+        },
+        "rss_gain_percent": {
+          "type": "number"
+        },
+        "passed": {
+          "type": "boolean"
+        },
+        "reasons": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "reference-or-output-check-failed",
+              "elapsed-regression-over-5-percent",
+              "memory-regression-over-5-percent"
+            ]
+          }
+        },
+        "evidence_sha256": {
+          "$ref": "#/$defs/snapshotDigest"
+        }
+      },
+      "required": [
+        "score",
+        "elapsed_gain_percent",
+        "rss_gain_percent",
+        "passed",
+        "reasons",
+        "evidence_sha256"
+      ],
+      "additionalProperties": false
+    },
+    "actions": {
+      "type": "object",
+      "properties": {
+        "manual": {
+          "$ref": "#/$defs/mergeBlockers"
+        },
+        "auto": {
+          "$ref": "#/$defs/mergeBlockers"
+        },
+        "idle_auto": {
+          "$ref": "#/$defs/mergeBlockers"
+        }
+      },
+      "required": [
+        "manual",
+        "auto",
+        "idle_auto"
+      ],
+      "additionalProperties": false
+    },
+    "diff": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "setting": {
+            "enum": [
+              "render_threads",
+              "png_compression"
+            ]
+          },
+          "before": {
+            "type": "integer"
+          },
+          "after": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "setting",
+          "before",
+          "after"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "follow_up": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "text": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "version",
+    "voice",
+    "title",
+    "category",
+    "branch",
+    "platform",
+    "frames_per_sample",
+    "samples_per_side",
+    "baseline",
+    "candidate",
+    "rating",
+    "actions",
+    "diff",
+    "follow_up",
+    "text"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "measurement": {
+      "type": "object",
+      "properties": {
+        "ms_per_frame": {
+          "type": "number"
+        },
+        "rss_mib": {
+          "type": "number"
+        },
+        "failed_frames": {
+          "type": "integer"
+        },
+        "checks": {
+          "type": "object",
+          "properties": {
+            "pixel_match": {
+              "type": "boolean"
+            },
+            "av_match": {
+              "type": "boolean"
+            },
+            "continuity_match": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "pixel_match",
+            "av_match",
+            "continuity_match"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "ms_per_frame",
+        "rss_mib",
+        "failed_frames",
+        "checks"
+      ],
+      "additionalProperties": false
+    },
+    "snapshotDigest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}(?![\\s\\S])"
+    },
+    "mergeBlockers": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "already-merged",
+          "stale-base",
+          "benchmark-failed",
+          "auto-disabled",
+          "experimental",
+          "scope",
+          "threshold",
+          "runtime",
+          "manual-evidence"
+        ]
+      }
+    }
+  }
+}

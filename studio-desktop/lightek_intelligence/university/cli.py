@@ -1,11 +1,34 @@
 """University CLI embedded in Lightek Intelligence."""
 
+import argparse
+import json
 from pathlib import Path
+import sqlite3
 
 from ..policy import check
 from ..store import default_workflow_path
 from . import Curriculum, University, verify
 from .lab_record import validate as validate_record
+
+
+def artifact_options(parser):
+    parser.add_argument("project", type=Path)
+    parser.add_argument("--preset-mode", choices=("draft", "final"), required=True)
+    parser.add_argument("--branch")
+
+
+def artifact_entrypoint():
+    parser = argparse.ArgumentParser(description="Grade the University pipeline delivery capstone artifact handoff.")
+    parser.add_argument("--ledger", type=Path)
+    artifact_options(parser)
+    args = parser.parse_args()
+    ledger = University(args.ledger or default_workflow_path().parent / "university.sqlite3")
+    try:
+        result = ledger.submit_artifacts(args.project, args.preset_mode, args.branch)
+    except (ValueError, OSError, sqlite3.Error) as error:
+        parser.exit(1, f"University artifact grade: {error}\n")
+    print(json.dumps(result["record"], indent=2))
+    return 0
 
 
 def register(parser):
@@ -21,6 +44,10 @@ def register(parser):
     build.add_argument("recipe", type=Path)
     build.add_argument("--branch")
     build.add_argument("--preset-mode", choices=("draft", "final"), default="final")
+    artifact_options(commands.add_parser("grade-artifacts"))
+    verify_artifacts = commands.add_parser("verify-artifacts")
+    verify_artifacts.add_argument("attempt")
+    verify_artifacts.add_argument("project", type=Path)
     commands.add_parser("record").add_argument("attempt")
     for name in ("validate-record", "verify-record"):
         commands.add_parser(name).add_argument("record", type=Path)
@@ -60,6 +87,10 @@ def run(args, read_json):
     if command == "submit":
         return ledger.submit(args.assessment, read_json(args.recipe, maximum=32768), args.branch,
                              preset_mode=args.preset_mode)
+    if command == "grade-artifacts":
+        return ledger.submit_artifacts(args.project, args.preset_mode, args.branch)["record"]
+    if command == "verify-artifacts":
+        return ledger.verify_artifacts(args.attempt, args.project)
     if command == "record":
         return ledger.record(args.attempt)
     if command == "verify-record":

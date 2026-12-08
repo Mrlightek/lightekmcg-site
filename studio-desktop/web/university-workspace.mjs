@@ -79,13 +79,13 @@ export function mountUniversity(root,{request,capture,download}) {
       <table><thead><tr><th>Check</th><th>Points</th><th>Result</th></tr></thead><tbody>
         ${record.lab.checks.map(check=>`<tr><th scope="row">${escape(check.name)}</th><td>${check.score} / ${check.max_score}</td>
           <td>${check.passed?'Met':'Missed'}</td></tr>`).join('')}</tbody></table>
-      <p>${result.cases} cases · ${result.operations} operations · ${result.failed_builds} runtime failures</p>
+      ${state.review.recipe?`<p>${result.cases} cases · ${result.operations} operations · ${result.failed_builds} runtime failures</p>`:''}
       ${comparison?`<h4>Captured shot · ${comparison.passed?'Passed':'Missed'}</h4>
         <details><summary>Captured inputs</summary><dl class="university-inputs">${Object.entries(comparison.inputs).map(([name,value],i)=>
           `<div><dt>${escape(inputLabels[course][i]??pretty(name))}</dt><dd>${value}</dd></div>`).join('')}</dl></details>
         <table><thead><tr><th>Output</th><th>Your result</th><th>Expected</th></tr></thead><tbody>${comparison.outputs.map((name,i)=>
         `<tr><th scope="row">${escape(pretty(name))}</th><td>${comparison.actual?.[i]??'Build failed'}</td><td>${comparison.expected[i]}</td></tr>`).join('')}</tbody></table>`
-        :'<p>This earlier attempt used the curriculum cases.</p>'}
+        :state.review.recipe?'<p>This earlier attempt used the curriculum cases.</p>':'<p>This attempt graded the pipeline artifact handoff.</p>'}
       ${record.branches.length?`<ul class="university-branches">${record.branches.map(branch=>
         `<li><code>${escape(branch.branch_name)}</code> · ${escape(pretty(branch.status))}</li>`).join('')}</ul>`:''}
       ${!record.lab.passed?`<p>${escape(currentLesson().should_drill)}</p>`:''}
@@ -93,7 +93,7 @@ export function mountUniversity(root,{request,capture,download}) {
         ${credential.credential_id?`<span title="${escape(credential.credential_id)}">${escape(credential.credential_id.slice(0,27))}…</span>`:''}</p>
       ${blocker&&credential.status!=='issued'?`<p>${escape(blocker)}</p>`:''}
       <div class="actions"><button type="button" class="accent" data-university="merge" ${blocker?'disabled':''}>Merge Final into main</button>
-        <button type="button" data-university="reuse">Load Recipe</button>
+        ${state.review.recipe?'<button type="button" data-university="reuse">Load Recipe</button>':''}
         <button type="button" data-university="export">Save Lab Record</button></div>`;
   }
 

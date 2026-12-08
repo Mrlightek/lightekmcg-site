@@ -734,7 +734,6 @@
               "required": [
                 "target",
                 "branch",
-                "recipe",
                 "result"
               ],
               "properties": {
@@ -777,11 +776,187 @@
                 "recipe": {
                   "$ref": "#/$defs/recipe"
                 },
-                "result": {
-                  "$ref": "#/$defs/result"
+                "result": {},
+                "artifact_evidence": {
+                  "type": "object",
+                  "required": [
+                    "version",
+                    "preset_mode",
+                    "stages"
+                  ],
+                  "properties": {
+                    "version": {
+                      "const": 1
+                    },
+                    "preset_mode": {
+                      "enum": [
+                        "draft",
+                        "final"
+                      ]
+                    },
+                    "stages": {
+                      "type": "object",
+                      "required": [
+                        "contract",
+                        "raster",
+                        "cad",
+                        "timing",
+                        "png"
+                      ],
+                      "properties": {
+                        "contract": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "pattern": "^[a-f0-9]{64}$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "raster": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "pattern": "^[a-f0-9]{64}$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "cad": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "pattern": "^[a-f0-9]{64}$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "timing": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "pattern": "^[a-f0-9]{64}$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "png": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "pattern": "^[a-f0-9]{64}$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
                 }
               },
-              "additionalProperties": false
+              "additionalProperties": false,
+              "oneOf": [
+                {
+                  "required": [
+                    "recipe"
+                  ],
+                  "not": {
+                    "required": [
+                      "artifact_evidence"
+                    ]
+                  },
+                  "properties": {
+                    "result": {
+                      "$ref": "#/$defs/result"
+                    }
+                  }
+                },
+                {
+                  "required": [
+                    "artifact_evidence",
+                    "preset_mode"
+                  ],
+                  "not": {
+                    "anyOf": [
+                      {
+                        "required": [
+                          "recipe"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "shot_case"
+                        ]
+                      }
+                    ]
+                  },
+                  "properties": {
+                    "result": {
+                      "type": "object",
+                      "required": [
+                        "mastery",
+                        "passed",
+                        "checks"
+                      ],
+                      "properties": {
+                        "mastery": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 100
+                        },
+                        "passed": {
+                          "type": "boolean"
+                        },
+                        "checks": {
+                          "type": "array",
+                          "minItems": 5,
+                          "maxItems": 5,
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "name",
+                              "score",
+                              "max_score",
+                              "passed"
+                            ],
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "score": {
+                                "enum": [
+                                  0,
+                                  20
+                                ]
+                              },
+                              "max_score": {
+                                "const": 20
+                              },
+                              "passed": {
+                                "type": "boolean"
+                              }
+                            },
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              ]
             },
             "digest": {
               "type": "string",

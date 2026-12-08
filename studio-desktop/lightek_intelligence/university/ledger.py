@@ -9,6 +9,7 @@ import sqlite3
 from uuid import uuid4
 
 from ..policy import DIGEST, check, content_id
+from .artifacts import TARGET, score as artifact_score
 from .catalog import Curriculum
 from .lab_record import project, verify_projection
 from .scoring import mastery, shot_inputs, shot_review
@@ -85,9 +86,11 @@ class Progress:
                 check(target not in self.passed, "Prerequisite already mastered.")
             self.branches[data["name"]] = {**data, "status": "open"}
         elif kind == "attempt":
-            fields = "target branch recipe result"
+            fields = "target branch result"
+            artifacts = type(data) is dict and "artifact_evidence" in data
+            fields += " artifact_evidence" if artifacts else " recipe"
             if type(data) is dict:
-                for optional in ("preset_mode", "shot_case"):
+                for optional in (("preset_mode",) if artifacts else ("preset_mode", "shot_case")):
                     if optional in data:
                         fields += " " + optional
             shape(data, fields)
@@ -102,8 +105,14 @@ class Progress:
                       "Attempt must use an open branch for this assessment.")
             if assessment["kind"] in OPTIONAL:
                 check(branch is not None, "Enroll in an honors or elective branch first.")
-            case = shot_inputs(assessment, data["shot_case"]) if "shot_case" in data else None
-            check(content_id(data["result"]) == content_id(mastery(assessment, data["recipe"], case)),
+            if artifacts:
+                evidence = data["artifact_evidence"]
+                result = artifact_score(evidence, assessment["rubric"]["mastery"])
+                check(target == TARGET and evidence["preset_mode"] == preset, "Invalid artifact lab or preset.")
+            else:
+                case = shot_inputs(assessment, data["shot_case"]) if "shot_case" in data else None
+                result = mastery(assessment, data["recipe"], case)
+            check(content_id(data["result"]) == content_id(result),
                   "Lab telemetry does not match the evaluated build.")
             self.attempts[digest] = {**data, "at": record["at"], "preset_mode": preset,
                                      "previous_score": self.passed.get(target, 0)}
@@ -251,18 +260,43 @@ class University:
             lab = p.catalog.get(target)
             result = mastery(lab, recipe, shot_case)
             evidence = {"shot_case": shot_case} if shot_case is not None else {}
-            receipt = append("attempt", {"target": target, "branch": branch, "recipe": recipe,
-                                         "result": result, "preset_mode": preset_mode, **evidence})
-            remedy = None
-            if not result["passed"] and p.policy["auto_enroll"] and target not in p.passed:
-                remedy = self.open(p, append, target, "remediation", automatic=True)
-            merged = None
-            if (preset_mode == "final" and result["passed"] and p.policy["auto_merge"]
-                    and result["mastery"] > p.passed.get(target, -1)):
-                merged = self.apply_merge(p, append, receipt, automatic=True)
-            return {"attempt": receipt, "result": result, "should_enroll": target if not result["passed"] else None,
-                    "remediation_branch": remedy, "merged": merged, "record": project(p, receipt)}
+            return self.record_attempt(p, append, target, branch, preset_mode, result, {"recipe": recipe, **evidence})
         return self.transact(operation, write=True)
+
+    def submit_artifacts(self, root, preset_mode, branch=None):
+        from .artifact_grader import inspect
+        evidence = inspect(root, preset_mode)
+
+        def operation(p, append):
+            result = artifact_score(evidence, p.catalog.get(TARGET)["rubric"]["mastery"])
+            return self.record_attempt(p, append, TARGET, branch, preset_mode, result, {"artifact_evidence": evidence})
+        return self.transact(operation, write=True)
+
+    def verify_artifacts(self, receipt, root):
+        from .artifact_grader import inspect
+
+        def evidence(p, _):
+            check(type(receipt) is str and receipt in p.attempts and "artifact_evidence" in p.attempts[receipt],
+                  "Choose an artifact attempt receipt.")
+            return p.attempts[receipt]["artifact_evidence"]
+
+        expected = self.transact(evidence)
+        check(all(expected["stages"].values()), "Only a complete artifact handoff has all stage receipts.")
+        check(inspect(root, expected["preset_mode"]) == expected, "Lab artifacts differ from the stored evidence.")
+        return {"valid": True, "entry_id": receipt}
+
+    def record_attempt(self, p, append, target, branch, preset_mode, result, evidence):
+        receipt = append("attempt", {"target": target, "branch": branch, "preset_mode": preset_mode,
+                                     "result": result, **evidence})
+        remedy = None
+        if not result["passed"] and p.policy["auto_enroll"] and target not in p.passed:
+            remedy = self.open(p, append, target, "remediation", automatic=True)
+        merged = None
+        if (preset_mode == "final" and result["passed"] and p.policy["auto_merge"]
+                and result["mastery"] > p.passed.get(target, -1)):
+            merged = self.apply_merge(p, append, receipt, automatic=True)
+        return {"attempt": receipt, "result": result, "should_enroll": target if not result["passed"] else None,
+                "remediation_branch": remedy, "merged": merged, "record": project(p, receipt)}
 
     def record(self, receipt):
         return self.transact(lambda p, _: project(p, receipt))
@@ -286,7 +320,7 @@ class University:
                     reason = str(error)
                 case = attempt.get("shot_case")
                 review = {"record": project(progress, selected), "merge_blocker": reason,
-                          "result": attempt["result"], "recipe": attempt["recipe"],
+                          "result": attempt["result"], "recipe": attempt.get("recipe"),
                           "shot": shot_review(lab, attempt["recipe"], case) if case is not None else None}
             return {"attempts": attempts, "review": review, "requires": progress.catalog.missing(target, progress.passed),
                     "optional": lab["kind"] in OPTIONAL, "main_score": progress.passed.get(target),

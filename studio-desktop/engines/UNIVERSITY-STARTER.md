@@ -44,6 +44,8 @@ A passing Final that advances `main` records an assessment award. The first comp
 | [Draft remediation](../schemas/fixtures/university-starter/should-recommended.json) | A failed Draft recommends a `should/*` branch and retains a pending credential. |
 | [Honors recommendation](../schemas/fixtures/university-starter/could-recommended.json), [Honors Final](../schemas/fixtures/university-starter/could-issued.json) | A core capstone unlocks `could/*`, and a passing honors Final issues its own credential. |
 
+For a graded file-based alternative to the delivery capstone recipe, use the [automated PNG handoff grader](UNIVERSITY-ARTIFACT-LAB.md). It reads real shot-sidecar, frame-state, and PNG files and records its checks in the same University ledger.
+
 ## Run a lab in Studio
 
 1. Place the playhead on a Picture clip. Open **University** in the toolbar, or **Plan → Lightek University** in the Mac menu.

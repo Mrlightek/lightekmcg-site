@@ -17,8 +17,12 @@
       ]
     },
     "lightek-intelligence": {
-      "version": "1.7.0",
-      "requires": {},
+      "version": "1.8.0",
+      "requires": {
+        "cad": 1,
+        "frame-evaluator": 1,
+        "shot-contracts": 1
+      },
       "files": [
         "engines/university-curriculum.v1.json",
         "engines/university-starter-catalog.v1.json",
@@ -30,6 +34,8 @@
         "lightek_intelligence/sme.py",
         "lightek_intelligence/store.py",
         "lightek_intelligence/university/__init__.py",
+        "lightek_intelligence/university/artifact_grader.py",
+        "lightek_intelligence/university/artifacts.py",
         "lightek_intelligence/university/catalog.py",
         "lightek_intelligence/university/cli.py",
         "lightek_intelligence/university/lab_record.py",

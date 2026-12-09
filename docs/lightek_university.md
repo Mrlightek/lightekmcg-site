@@ -29,3 +29,17 @@ RAILS_ENV=test LIGHTEK_UNIVERSITY_ACCEPTANCE=1 bin/rails runner script/lightek/u
 ```
 
 Both commands must use the same disposable database, Redis URL, issuer key and engine version. The acceptance runner leaves its records available for inspection and checks that no other work added entries to its test ledger.
+
+## Live workspace
+
+Open `/dashboard/university/workspace` to choose a lab, upload or paste the
+manifest's UTF-8 inputs, and submit them to the assessment queue. **Load starter
+files** fills in the curriculum's reference inputs for a practice run with the real
+grader. You can edit them before submitting. **Intelligence calibration** uses
+the same flow for engine assessments and requires training administration access.
+
+The workspace reads the signed-in account's receipts from the dashboard API.
+It shows server scores, failed checks, remediation branches, extensions, telemetry
+downloads, and issued credentials. A queued receipt remains available in recent
+assessments, where it can be reopened or refreshed. The product-page simulators
+continue to use demo state.

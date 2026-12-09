@@ -18,6 +18,33 @@ class Dashboard::UniversityController < ApplicationController
     head :not_found
   end
 
+  def workspace
+    @learner_type = learner_type
+    LightekUniversityHost::Submissions.authorize!(current_user, @learner_type)
+    @engine_access = Ability.new(current_user).can?(:manage, NevaehTrainingDataset)
+    render layout: false
+  rescue CanCan::AccessDenied => error
+    @access_error = error.message
+    render layout: false, status: :forbidden
+  end
+
+  def lab
+    LightekUniversityHost::Submissions.authorize!(current_user, learner_type)
+    manifest = LightekUniversity::Curriculum.default.fetch(params[:lab_id])
+    starters = manifest.data.fetch("inputs").select { |input| input["source"] == "submission" }.to_h do |input|
+      path = input.fetch("path")
+      bytes = LightekUniversity::Files.read(manifest.root, path, limit: LightekUniversityHost::Submissions::LIMIT)
+      unless LightekUniversity::Canonical.sha256(bytes) == input.fetch("sha256")
+        raise LightekUniversity::ConfigurationError, "The starter file for #{path} does not match the lab manifest"
+      end
+      [path, bytes.force_encoding(Encoding::UTF_8)]
+    end
+    render json: manifest.data.slice("lab_id", "lab_version", "rubric", "telemetry_gates").merge(
+      starter_inputs: starters, pass_score: LightekUniversity::Rubric::PASS_SCORE,
+      criterion_limits: LightekUniversity::Rubric::LIMITS
+    )
+  end
+
   def index
     render json: {
       catalog: LightekUniversity::Curriculum.default.catalog,

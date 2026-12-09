@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Lightek University Workspace</title>
+    <meta name="description" content="Interactive learner and engine workspace" />
+    <link rel="stylesheet" href="tokens.css" />
+    <link rel="stylesheet" href="components.css" />
+    <link rel="stylesheet" href="utilities.css" />
+    <script src="app-state.js" defer></script>
+    <script src="workspace.js" defer></script>
+  </head>
+  <body data-pillar="university">
+    <main id="main" tabindex="-1">
+      <div class="wrap mt-4">
+        <a class="btn btn-ghost" href="/dashboard/university/workspace"
+          >Open live University workspace</a
+        >
+      </div>
+      <div class="wrap workspace">
+        <div class="row row-spread">
+          <h1 class="workspace-title">Workspace</h1>
+          <div class="row" role="group" aria-label="Mode">
+            <button class="btn btn-sm" data-m="learner_demo_001">Human learner</button
+            ><button class="btn btn-sm" data-m="engine_li_001">Engine degree</button>
+          </div>
+        </div>
+        <div class="tabs mt-4" role="tablist" id="tabs" aria-label="Views"></div>
+        <div id="view" role="tabpanel"></div>
+      </div>
+    </main>
+    <noscript><p class="wrap">Enable JavaScript to try the interactive product demos.</p></noscript>
+  </body>
+</html>

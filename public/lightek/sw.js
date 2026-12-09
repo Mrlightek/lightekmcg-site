@@ -1,6 +1,14 @@
-const CACHE = "lightek-shell-v138-voice-profiles"
+const CACHE = "lightek-shell-v139-product-pages"
+
+const PRODUCTS = [
+  "studio.html", "intelligence.html", "university.html", "workspace.html", "design-system.html",
+  "studio.js", "intelligence.js", "university.js", "workspace.js", "design-system.js", "app-state.js",
+  "tokens.css", "components.css", "utilities.css"
+].map(file => "/lightek/products/" + file)
+const PRODUCT_PAGES = new Set(PRODUCTS.filter(path => path.endsWith(".html")))
 
 const SHELL = [
+  ...PRODUCTS,
   "/lightek/index.html",
   "/lightek/guided-tour.css?v=1",
   "/lightek/guided-tour.js?v=1",
@@ -108,6 +116,15 @@ self.addEventListener("fetch", event => {
   if (url.origin !== self.location.origin) return
 
   if (!url.pathname.startsWith("/lightek/")) return
+
+  if (event.request.mode === "navigate" && PRODUCT_PAGES.has(url.pathname)) {
+    // Deep links share the same HTML. Their query stays in the browser URL.
+    event.respondWith(fetch(event.request).catch(async () => {
+      const cache = await caches.open(CACHE)
+      return (await cache.match(url.pathname)) || Response.error()
+    }))
+    return
+  }
 
   if (
     event.request.mode === "navigate"

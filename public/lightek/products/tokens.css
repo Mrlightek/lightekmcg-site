@@ -1,0 +1,59 @@
+/* Lightek shared design tokens */
+:root {
+  --bg-canvas: #0c1014;
+  --bg-surface: #131a21;
+  --bg-elevated: #1a232c;
+  --bg-inset: #090c0f;
+  --border-subtle: #25303b;
+  --border-strong: #3a4856;
+  --text-primary: #eef2f6;
+  --text-secondary: #b6c0cb;
+  --text-muted: #8e99a6;
+  --studio: #e9b24c;
+  --studio-alt: #4fd1e6;
+  --main: #2fd3a0;
+  --should: #ff8c69;
+  --could: #9aa8ff;
+  --danger: #ff6161;
+  --uni: #dcb866;
+  --verify: #41d98a;
+  --accent: var(--studio);
+  --font-display: "ITC Cheltenham", "Cheltenham", Georgia, "Times New Roman", serif;
+  --font-ui: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", "JetBrains Mono", monospace;
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --s7: 56px;
+  --r1: 4px;
+  --r2: 8px;
+  --r3: 14px;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 18px rgba(0, 0, 0, 0.25);
+  --ring: 0 0 0 2px var(--bg-canvas), 0 0 0 4px var(--accent);
+  --dur: 0.15s;
+  --bp-md: 760px;
+  --bp-lg: 900px;
+  --bp-xl: 1180px;
+}
+body[data-pillar="intelligence"] {
+  --accent: var(--main);
+}
+body[data-pillar="university"] {
+  --accent: var(--uni);
+}
+:focus-visible {
+  outline: none;
+  box-shadow: var(--ring);
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}

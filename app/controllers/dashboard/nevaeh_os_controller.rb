@@ -8,9 +8,6 @@ class Dashboard::NevaehOsController < ::ApplicationController
   end
   rate_limit to: 12, within: 1.minute, only: :speech
   rate_limit to: 60, within: 1.minute, only: :ask
-  rate_limit to: 8, within: 1.minute, only: :coding, by: -> { current_user.id }
-  rate_limit to: 10, within: 1.minute, only: :create_coding_session, by: -> { current_user.id }
-  rate_limit to: 4, within: 1.minute, only: :run_coding_artifact, by: -> { current_user.id }
   rate_limit to: 12, within: 1.minute, only: :stage_script_draft
   rescue_from ArgumentError, ActiveRecord::RecordInvalid, ActiveRecord::StaleObjectError, ActiveRecord::RecordNotDestroyed do |error|
     render json: {error:error.message}, status: :unprocessable_entity
@@ -161,46 +158,6 @@ class Dashboard::NevaehOsController < ::ApplicationController
       page_context:params[:page_context].respond_to?(:to_unsafe_h) ? params[:page_context].to_unsafe_h : nil,page_action:params[:page_action].respond_to?(:to_unsafe_h) ? params[:page_action].to_unsafe_h : nil,binding_id:params[:binding_id],binding_fingerprint:params[:binding_fingerprint],language_slots:params[:language_slots].respond_to?(:to_unsafe_h) ? params[:language_slots].to_unsafe_h : params[:language_slots],interval_minutes:params[:interval_minutes],dialogue_id:params[:dialogue_id],dialogue_action:params[:dialogue_action],dialogue_values:params[:dialogue_values].respond_to?(:to_unsafe_h) ? params[:dialogue_values].to_unsafe_h : (params[:dialogue_values] || {}),
       chat_history: params[:chat_history].is_a?(Array) ? params[:chat_history].last(3) : nil, &stream)
   end
-  def coding_sessions
-    render json: { sessions: current_user.coding_sessions.order(updated_at: :desc, id: :desc).limit(30)
-      .map { |session| NevaehOs::CodingConversation.summary(session) } }
-  end
-
-  def create_coding_session
-    session = current_user.coding_sessions.create!(title: "New coding conversation")
-    render json: NevaehOs::CodingConversation.transcript(session), status: :created
-  end
-
-  def coding_session
-    session = current_user.coding_sessions.find(params[:id])
-    render json: NevaehOs::CodingConversation.transcript(session)
-  end
-
-  def run_coding_artifact
-    session = current_user.coding_sessions.find(params[:id])
-    message = session.coding_messages.where(role: "assistant").find(params[:message_id])
-    render json: { execution: message.run_artifact!(params.require(:filename)) }
-  rescue AiCoder::SandboxRunner::Unavailable => error
-    render json: { error: error.message }, status: :service_unavailable
-  end
-
-  def coding
-    if ENV["LLM_ENABLED"] != "true"
-      return render json: { error: "Nevaeh’s coding model is currently unavailable." }, status: :service_unavailable
-    end
-
-    session = current_user.coding_sessions.find(params.require(:session_id))
-    result = NevaehOs::CodingConversation.call(user: current_user, session: session,
-      prompt: params.require(:prompt), request_id: params.require(:request_id))
-    render json: result
-  rescue CodingSession::Changed => error
-    render json: { error: error.message }, status: :conflict
-  rescue AiCoder::LocalStreamService::Error => error
-    Rails.logger.warn("Nevaeh coding assistant unavailable (#{error.class})")
-    render json: { error: "Nevaeh couldn’t finish this coding reply. Try a shorter request or try again." },
-      status: :service_unavailable
-  end
-
   def download
     NevaehOs::UbuntuPackages.authorize!(current_user)
     path=NevaehOs::Applications.checked_path(NevaehOs::Applications.workspace(current_user),params.require(:filename),existing:true)

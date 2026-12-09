@@ -1,6 +1,8 @@
 # Nevaeh Coding Assistant
 
-Open **Coding assistant** in Nevaeh to write, explain, debug, or revise code. Choose a conversation to reopen its recent messages and generated files. **View files** opens a reply's code. **Preview page** displays generated HTML and CSS in an isolated browser frame. Copy or download JavaScript, Ruby, Python, and other code for use in your own tools.
+Open **Coding assistant** in Nevaeh to launch the split-pane workspace. The conversation displays Markdown and highlighted code. **Cmd/Ctrl+Enter** submits the prompt. The model menu queries the configured local Ollama server and Rails verifies the selection against its installed model list. The separate **Quick coding** launcher retains the compact dialog.
+
+Choose a conversation to reopen recent messages and generated files. **View files** restores an earlier reply's files. The artifact tabs support arrow keys, Home and End. Copy or download a file, run a standalone snippet in the configured Docker sandbox, or toggle **Live Preview** for HTML, CSS and browser scripts. The preview loads project-local artifact references inside an iframe with only the `allow-scripts` sandbox permission. The preview does not install packages or bundle module imports.
 
 Run the Rails migration and set `LLM_ENABLED=true`. Coding connects to Ollama's native streaming chat endpoint using the following deployment settings.
 
@@ -52,11 +54,11 @@ NEVAEH_CODING_URL=http://localhost:3000/dashboard/nevaeh \
   node test/standalone/nevaeh_coding_live.cjs
 ```
 
-Use an authenticated test account for the live check. Keep browser state outside the repository.
+Use an authenticated test account for the live check. The compact-dialog live check starts at `/dashboard/nevaeh`. The split-pane browser contract is `test/standalone/nevaeh_coding_workspace_browser.cjs` and uses the installed Stimulus and Turbo assets. Keep browser state outside the repository.
 
 ## Run generated snippets locally
 
-**Run snippet** sends the selected filename to Rails. Rails loads the source from the signed-in user's saved assistant message. The UI displays the latest stdout, stderr, exit code, and elapsed time for that file. Those results are stored in the message's metadata and reopen with the conversation.
+**Run in Sandbox** sends the selected filename to Rails. Rails loads the source from the signed-in user's saved assistant message. The UI displays the latest stdout, stderr, exit code, and elapsed time for that file. Those results are stored in the message's metadata and reopen with the conversation.
 
 Supported standalone files are Ruby, JavaScript including ES modules, Swift, C#, C++, and Python. SwiftUI-labeled files follow the Swift path. Code importing Apple's SwiftUI framework requires the Apple SDK and returns a compiler diagnostic in the Linux sandbox. A standalone Swift fallback guarded by `canImport(SwiftUI)` can run there.
 

@@ -4,7 +4,7 @@ module NevaehOs
   module CodingConversation
     module_function
 
-    def call(user:, session:, prompt:, request_id:)
+    def call(user:, session:, prompt:, request_id:, model: nil)
       raise ActiveRecord::RecordNotFound unless session.user_id == user.id
 
       recent = session.coding_messages.where(role: %w[user assistant]).order(id: :desc).limit(6).to_a
@@ -19,7 +19,9 @@ module NevaehOs
       raise ArgumentError, "Invalid coding request ID" unless CodingMessage::REQUEST_ID.match?(request_id.to_s)
 
       pending = session.coding_messages.build(role: "assistant")
-      result = CodingAssistant.call(prompt: prompt, history: history) do |partial|
+      options = { prompt: prompt, history: history }
+      options[:client] = AiCoder::LocalStreamService.new(model: model) if model
+      result = CodingAssistant.call(**options) do |partial|
         pending.stream_content(request_id, partial)
       end
       session.class.transaction do
@@ -49,7 +51,7 @@ module NevaehOs
     def transcript(session)
       messages = session.coding_messages.where(role: %w[user assistant]).order(id: :desc).limit(30).reverse
       { "session" => summary(session), "stream" => Turbo::StreamsChannel.signed_stream_name(session.stream_name), "messages" => messages.map do |message|
-        message.as_json(only: %i[id role]).merge("content" => message.display_content, "code_artifacts" => message.display_artifacts)
+        message.as_json(only: %i[id role]).merge("content" => message.display_content, "markdown" => message.content, "code_artifacts" => message.display_artifacts)
       end }
     end
   end

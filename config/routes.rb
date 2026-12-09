@@ -379,13 +379,15 @@ end
   get "/dashboard/nevaeh/files/*filename", to: "dashboard/nevaeh_os#download", format: false
   post "/dashboard/nevaeh/files", to: "dashboard/nevaeh_os#upload"
   post "/dashboard/nevaeh/ask", to: "dashboard/nevaeh_os#ask"
-  post "/dashboard/nevaeh/coding", to: "dashboard/nevaeh_os#coding", as: :dashboard_nevaeh_coding
-  get "/dashboard/nevaeh/coding/sessions", to: "dashboard/nevaeh_os#coding_sessions", as: :dashboard_nevaeh_coding_sessions
-  post "/dashboard/nevaeh/coding/sessions", to: "dashboard/nevaeh_os#create_coding_session"
-  get "/dashboard/nevaeh/coding/sessions/:id", to: "dashboard/nevaeh_os#coding_session",
-    constraints: { id: /[0-9]+/ }
-  post "/dashboard/nevaeh/coding/sessions/:id/messages/:message_id/run", to: "dashboard/nevaeh_os#run_coding_artifact",
-    constraints: { id: /[0-9]+/, message_id: /[0-9]+/ }
+  scope "/dashboard/nevaeh/coding", controller: "coding_sessions" do
+    get "/", action: :index, as: :dashboard_nevaeh_coding_workspace
+    post "/", action: :reply, as: :dashboard_nevaeh_coding
+    get "/models", action: :models, as: :dashboard_nevaeh_coding_models
+    get "/sessions", action: :index, as: :dashboard_nevaeh_coding_sessions, defaults: { format: :json }
+    post "/sessions", action: :create
+    get "/sessions/:id", action: :show, as: :dashboard_nevaeh_coding_session, constraints: { id: /[0-9]+/ }
+    post "/sessions/:id/messages/:message_id/run", action: :run, constraints: { id: /[0-9]+/, message_id: /[0-9]+/ }
+  end
   get "/dashboard/nevaeh/actions/:id", to: "dashboard/nevaeh_os#action"
   patch "/dashboard/nevaeh/consent", to: "dashboard/nevaeh_os#consent"
   post "/dashboard/nevaeh/memories", to: "dashboard/nevaeh_os#remember"

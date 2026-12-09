@@ -17,7 +17,7 @@ const { chromium } = require("playwright");
     const page = await context.newPage();
     page.setDefaultTimeout(150_000);
     await page.goto(process.env.NEVAEH_CODING_URL);
-    await page.getByRole("button", { name: "Coding assistant", exact: true }).click();
+    await page.locator("#open-nevaeh-coding").click();
 
     async function send(prompt) {
       const response = page.waitForResponse((value) => value.url().endsWith("/dashboard/nevaeh/coding") &&
@@ -51,7 +51,7 @@ const { chromium } = require("playwright");
     if (colors.length) assert.ok(colors.some((color) => html.code.toLowerCase().includes(color.toLowerCase())));
 
     await page.reload();
-    await page.getByRole("button", { name: "Coding assistant", exact: true }).click();
+    await page.locator("#open-nevaeh-coding").click();
     await page.getByLabel("Conversation", { exact: true }).selectOption(String(written.session.id));
     await page.getByText(answer.content, { exact: true }).waitFor();
     await page.getByRole("button", { name: "Preview page" }).click();

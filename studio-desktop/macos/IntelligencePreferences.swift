@@ -65,12 +65,12 @@ final class IntelligencePreferences: NSObject {
         proposals.target = self
         proposals.action = #selector(updateReview)
 
-        func heading(_ title: String) -> NSTextField {
+        @MainActor func heading(_ title: String) -> NSTextField {
             let field = NSTextField(labelWithString: title)
             field.font = .boldSystemFont(ofSize: 13)
             return field
         }
-        func row(_ views: [NSView]) -> NSStackView {
+        @MainActor func row(_ views: [NSView]) -> NSStackView {
             let stack = NSStackView(views: views)
             stack.orientation = .horizontal
             stack.alignment = .centerY
@@ -117,63 +117,72 @@ final class IntelligencePreferences: NSObject {
         request("status")
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] timer in
+            guard let preferences = self else { timer.invalidate(); return }
             DispatchQueue.main.async {
-                guard let self = self, self.panel.isVisible else { timer.invalidate(); return }
-                self.request("status")
+                guard preferences.panel.isVisible else {
+                    preferences.timer?.invalidate()
+                    preferences.timer = nil
+                    return
+                }
+                preferences.request("status")
             }
         }
     }
 
     private func request(_ action: String, _ payload: [String: Any] = [:]) {
-        guard !requesting else { return }
+        guard !requesting, let data = try? JSONSerialization.data(withJSONObject: payload) else { return }
+        send(action, data)
+    }
+
+    private func send(_ action: String, _ requestBody: Data) {
         if token == nil {
             guard let url = URL(string: "/api/status", relativeTo: origin) else { return }
             requesting = true
             updateButtons()
             session.dataTask(with: URLRequest(url: url, timeoutInterval: 5)) { [weak self] data, response, _ in
-                let body = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+                guard let preferences = self else { return }
+                let code = (response as? HTTPURLResponse)?.statusCode
                 DispatchQueue.main.async {
-                    guard let self = self else { return }
-                    self.requesting = false
-                    if (response as? HTTPURLResponse)?.statusCode == 200, let value = body?["token"] as? String {
-                        self.token = value
-                        self.request(action, payload)
+                    let body = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+                    preferences.requesting = false
+                    if code == 200, let value = body?["token"] as? String {
+                        preferences.token = value
+                        preferences.send(action, requestBody)
                     } else {
-                        self.status.stringValue = "The local Studio worker is unavailable."
-                        self.updateButtons()
+                        preferences.status.stringValue = "The local Studio worker is unavailable."
+                        preferences.updateButtons()
                     }
                 }
             }.resume()
             return
         }
-        guard let url = URL(string: "/api/intelligence/" + action, relativeTo: origin),
-              let data = try? JSONSerialization.data(withJSONObject: payload) else { return }
+        guard let url = URL(string: "/api/intelligence/" + action, relativeTo: origin) else { return }
         var request = URLRequest(url: url, timeoutInterval: 8)
         request.httpMethod = "POST"
         request.setValue(origin.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/")), forHTTPHeaderField: "Origin")
         request.setValue(token, forHTTPHeaderField: "X-Studio-Token")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = data
+        request.httpBody = requestBody
         requesting = true
         updateButtons()
         session.dataTask(with: request) { [weak self] data, response, _ in
-            let body = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+            guard let preferences = self else { return }
+            let code = (response as? HTTPURLResponse)?.statusCode
             DispatchQueue.main.async {
-                guard let self = self else { return }
-                self.requesting = false
-                let code = (response as? HTTPURLResponse)?.statusCode
+                let body = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+                preferences.requesting = false
                 if code == 200, let body = body {
                     if action == "report", let text = body["text"] as? String {
-                        self.presentReport(text)
+                        preferences.presentReport(text)
                     } else {
-                        self.present(body, updatePolicy: action == "settings" || !self.loadedPolicy)
-                        if action != "status" { self.status.stringValue = "Workflow updated." }
+                        preferences.present(body, updatePolicy: action == "settings" || !preferences.loadedPolicy)
+                        if action != "status" { preferences.status.stringValue = "Workflow updated." }
                     }
                 } else {
-                    if code == 403 { self.token = nil }
-                    self.status.stringValue = body?["error"] as? String ?? "The local Studio worker is unavailable."
+                    if code == 403 { preferences.token = nil }
+                    preferences.status.stringValue = body?["error"] as? String ?? "The local Studio worker is unavailable."
                 }
-                self.updateButtons()
+                preferences.updateButtons()
             }
         }.resume()
     }

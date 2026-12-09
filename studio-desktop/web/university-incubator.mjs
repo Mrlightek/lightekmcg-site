@@ -1,8 +1,8 @@
 import {cloudCommand} from './lightek-cloud.mjs';
 
 const steps=[
-  {id:'venture',title:'Sign Up & Lock the Venture Bible',action:'Lock Venture',summary:'Sign up or sign in, connect the venture’s Lightek website, and lock the show and character identities in Studio.',
-    deliverables:['Verified Lightek account','Locked Series and Character Bibles','Saved Studio venture project'],
+  {id:'venture',title:'Sign Up & Lock the Venture Bible',action:'Lock Venture',summary:'Lock the show and character identities in Studio. Connect your Lightek website now or when you’re ready to publish.',
+    deliverables:['Local draft or verified Lightek account','Locked Series and Character Bibles','Saved Studio venture project'],
     fix:'Review the connected account and unlock, correct, then relock any incomplete Bible entries.',upgrade:'Develop an alternative audience or positioning brief.'},
   {id:'render',title:'Build the Shot, Timing & Render Pass',action:'Export Render Pass',summary:'Build on the Picture timeline, then save the timed MP4 render from this project.',
     deliverables:['Picture cut and timing','Saved Studio MP4','Render frame count and fingerprint'],
@@ -11,7 +11,7 @@ const steps=[
     deliverables:['Studio .ltkshow package','Public MP4 post','Public show package post'],
     fix:'Check each post’s visibility and attachment against the files saved by Studio.',upgrade:'Plan an alternate community or campaign route.'},
   {id:'operations',title:'Wire Creator Cards, Susu & Accounting',action:'Verify Business Setup',summary:'Complete the creator profile, join or set up Susu, and create an accounting book with the venture’s exact name in Lightek.',
-    deliverables:['Creator Card profile','Susu membership or organizer link','Accessible business accounting book'],
+    deliverables:['Creator Card profile','Susu membership or organizer link','Accessible business accounting book','Separate subscription, hosting, card-load and Susu status'],
     fix:'Open the workspace for the missing service and verify its access or setup.',upgrade:'Plan an optional reporting or bookkeeping improvement.'},
   {id:'launch',title:'Verify Infrastructure & Go Live',action:'Verify & Go Live',summary:'Publish your site and an offering from Lightek Hosting and Commerce. Studio checks the live host, the published drop, and your recovery checkpoint.',
     deliverables:['Published storefront offering','Healthy Lightek-hosted site','Verified launch checkpoint and rollback snapshot'],
@@ -20,6 +20,22 @@ const steps=[
 const names={cut:'Public MP4 post',bundle:'Public show package post',creator_card:'Creator Card profile',
   susu:'Susu membership or organizer link',accounting:'Business accounting book',storefront:'Published offering',
   infrastructure:'Published Lightek-hosted homepage',health:'Public site health check'};
+const moneyStatus={
+  creator_subscription:['Creator subscription',{offer_enabled:'Support offer enabled',offer_not_enabled:'No support offer enabled',unavailable:'Creator support unavailable'}],
+  infrastructure_fee:['Infrastructure fee',{personal:'Verified Personal entitlement',business:'Verified Business entitlement',no_verified_plan:'No verified paid plan for this site'}],
+  monthly_card_balance_load:['Monthly card balance load',{unavailable:'Unavailable on this network connection'}],
+  susu_ledger:['Susu ledger',{no_settled_contribution:'No settled contribution recorded',settled_contribution_on_record:'Settled contribution recorded'}]
+};
+
+function readMoneyReceipt(result){
+  if(result.rules_version!==2)throw new Error('This site needs the Lightek readiness rules update.');
+  const rules=result.money_rules;
+  if(!rules||Object.keys(rules).length!==Object.keys(moneyStatus).length||
+     Object.entries(moneyStatus).some(([key,[,statuses]])=>!Object.prototype.hasOwnProperty.call(statuses,rules[key])))
+    throw new Error('The site did not return a valid business readiness receipt.');
+  return {rules_version:2,money_rules:rules};
+}
+
 const escape=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const button=(key,label,props='')=>`<button type="button" data-venture="${key}" ${props}>${label}</button>`;
 
@@ -30,6 +46,7 @@ export function mountIncubator(root,{request,go,bible,saveProject,render,downloa
   const first=()=>state?Math.min(state.done.length,steps.length-1):0;
   const active=()=>steps[selected];
   const account=()=>state.done[0];
+  const local=()=>account()?.mode==='local-mac';
   const ready=()=>state.done.length===steps.length;
   const valueFrom=name=>root.querySelector('[data-input="'+name+'"]')?.value.trim()??'';
   const checkpoint=(stage,evidence)=>request('complete',{main:state.main,stage,evidence});
@@ -55,21 +72,34 @@ export function mountIncubator(root,{request,go,bible,saveProject,render,downloa
   async function launch(checkpointRun,openSite=false){
     const result=await verify('launch',dropFields(),openSite?'ventureOpenSite':'ventureReadiness');
     visibilityChecks(result.checks);
+    const receipt=readMoneyReceipt(result);
     if(checkpointRun){
       if(!state.history.some(item=>item.stages===3))throw new Error('The business setup snapshot must be recoverable.');
-      state=await checkpoint('launch',{host:result.host,checks:{...result.checks,rollback:true}});
+      state=await checkpoint('launch',{host:result.host,checks:{...result.checks,rollback:true},...receipt});
     }
     present('Verified live on Lightek.');
+  }
+
+  async function networkIdentity(){
+    const identity=await cloud('ventureVerifyAccount');
+    return {account:identity.account,site:identity.siteId,origin:identity.originDigest};
+  }
+
+  async function lockVenture(localOnly){
+    if(!title)throw new Error('Enter a public venture name.');
+    const pack=await bible();
+    const identity=localOnly?{mode:'local-mac'}:await networkIdentity();
+    if(!await saveProject()){present('Save the venture project to continue.');return;}
+    state=await checkpoint('venture',{title,bible:pack.sha256,...identity});
+    selected=first();
+    present(localOnly?'Local venture saved. Build and export the cut in Studio.':'Checkpoint saved.');
   }
 
   async function advance(){
     const step=active();
     if(step.id==='venture'){
-      if(!title)throw new Error('Enter a public venture name.');
-      const identity=await cloud('ventureVerifyAccount');
-      const pack=await bible();
-      if(!await saveProject()){present('Save the venture project to continue.');return;}
-      state=await checkpoint('venture',{title,account:identity.account,site:identity.siteId,origin:identity.originDigest,bible:pack.sha256});
+      await lockVenture(false);
+      return;
     }else if(step.id==='render'){
       const pack=await bible();
       if(pack.sha256!==account().bible)throw new Error('Open the locked venture Bible before rendering.');
@@ -81,6 +111,11 @@ export function mountIncubator(root,{request,go,bible,saveProject,render,downloa
       });
       if(!recorded){present('Save the MP4 to record this stage.');return;}
     }else if(step.id==='drop'){
+      if(local()){
+        state=await request('connect',{main:state.main,identity:await networkIdentity()});
+        present('Connected to Lightek. Your saved render checkpoint is ready for the show drop.');
+        return;
+      }
       if(!bundle){
         const pack=await bible();
         if(pack.sha256!==account().bible)throw new Error('Open the locked venture Bible before packaging.');
@@ -96,9 +131,9 @@ export function mountIncubator(root,{request,go,bible,saveProject,render,downloa
       visibilityChecks(checks);
       state=await checkpoint('drop',{cut_post:posts.cut,bundle_post:posts.bundle,bundle_checksum:bundle.checksum,checks});
     }else if(step.id==='operations'){
-      const {checks}=await verify('operations');
-      visibilityChecks(checks);
-      state=await checkpoint('operations',{checks});
+      const result=await verify('operations');
+      visibilityChecks(result.checks);
+      state=await checkpoint('operations',{checks:result.checks,...readMoneyReceipt(result)});
     }else {
       await launch(true);
       return;
@@ -117,16 +152,18 @@ export function mountIncubator(root,{request,go,bible,saveProject,render,downloa
     if(selected===0)return link('signUp','Sign Up')+link('signIn','Sign In')+link('hosting','Set Up a Lightek Site')+
       editor('cloud-workspaces','Connect Site')+editor('bible','Open Series & Character Bible');
     if(selected===1)return editor('storyboard','Open Storyboard')+editor('camera','Open Timeline');
+    if(selected===2&&local())return link('signIn','Sign In')+link('hosting','Set Up a Lightek Site')+editor('cloud-workspaces','Connect Site Settings');
     if(selected===2&&bundle)return button('publish','Publish Cut','data-ext="mp4"')+
       button('publish','Publish Show Package','data-ext="ltkshow"')+link('channels','Open Channel');
-    if(selected===3)return link('channels','Creator Card')+link('susu','Susu')+link('accounting','Books & Accounting')+link('business','Business Workspace');
+    if(selected===3)return link('channels','Creator Profile & Support')+link('membership','Infrastructure Membership')+link('susu','Susu')+link('accounting','Books & Accounting');
     if(selected===4)return link('hosting','Lightek Hosting')+link('pages','Publish Homepage')+link('commerce','Manage Offerings');
     return '';
   }
 
   function renderStage(){
     const step=active(), done=state.done[selected], stageActive=selected===state.done.length;
-    const primary=selected===2&&bundle?'Verify Routed Drop':step.action;
+    const primary=selected===2?(local()?'Connect to Lightek':bundle?'Verify Routed Drop':step.action):step.action;
+    const statuses=done?.money_rules;
     return `<main class="ui-stage">
       <p class="ui-overline">Stage ${selected+1} of ${steps.length}</p>
       <h2>${step.title}</h2><p class="ui-summary">${step.summary}</p>
@@ -135,7 +172,11 @@ export function mountIncubator(root,{request,go,bible,saveProject,render,downloa
         ${stageActive?button('advance',primary,'class="ui-primary"'):''}
         ${ready()&&selected===4?button('recheck','Recheck Live Status','class="ui-primary"'):''}
         ${done?'<strong class="ui-status-good">Checkpoint recorded</strong>':''}</div>
-      <div class="ui-links">${destinations()}</div>
+      <div class="ui-links">${stageActive&&selected===0?button('local','Start in Local Studio'):''}${destinations()}</div>
+      ${stageActive&&selected===2&&local()?'<p class="ui-saved">Local render saved. Connect your Lightek website to publish and verify the drop.</p>':''}
+      ${selected===3?'<p class="ui-saved">Creator support, hosting charges, card funding and Susu contributions are separate. Use the Lightek service for any payment.</p>':''}
+      ${statuses?`<dl class="ui-money-status">${Object.entries(moneyStatus).map(([key,[label,values]])=>
+        `<dt>${label}</dt><dd>${values[statuses[key]]}</dd>`).join('')}</dl>`:''}
       ${done&&selected===1?`<p class="ui-saved">${done.frames} frames · Studio MP4 recorded</p>`:''}
       ${done&&selected===2?`<p class="ui-saved">Cut post ${escape(done.cut_post)} · Show package post ${escape(done.bundle_post)}</p>`:''}
       ${ready()&&selected===4?`<div class="ui-live">${button('open-site','Open '+escape(state.done[4].host))}</div>`:''}
@@ -225,6 +266,7 @@ export function mountIncubator(root,{request,go,bible,saveProject,render,downloa
     if(busy)return;
     if(key==='retry')run(load);
     if(key==='advance')run(advance);
+    if(key==='local')run(()=>lockVenture(true));
     if(key==='recheck')run(()=>launch(false));
     if(key==='open-site')run(()=>launch(false,true));
     if(key==='step'){

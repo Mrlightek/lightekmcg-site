@@ -94,13 +94,6 @@ final class LightekCloudBridge: NSObject, WKNavigationDelegate, WKUIDelegate, WK
             defaults.set(origin.url.absoluteString, forKey: "cloud.origin." + environment)
             return ["origin": origin.url.absoluteString]
         }
-        let origin = try endpoint(environment)
-        if operation == "open" {
-            guard !working, let module = CloudWorkspace(rawValue: body["module"] as? String ?? "") else {
-                throw CloudFailure("Choose a workspace after sync finishes.")
-            }
-            show(module, origin); return [:]
-        }
         if operation == "fileProof" {
             let ext = body["recent"] as? String ?? ""
             guard ["mp4", "ltkshow"].contains(ext), let file = lastFiles[ext] else {
@@ -120,6 +113,13 @@ final class LightekCloudBridge: NSObject, WKNavigationDelegate, WKUIDelegate, WK
                 return ["sha256": sha.finalize().map { String(format: "%02x", $0) }.joined(),
                         "checksum": Data(compatible.finalize()).base64EncodedString()]
             }
+        }
+        let origin = try endpoint(environment)
+        if operation == "open" {
+            guard !working, let module = CloudWorkspace(rawValue: body["module"] as? String ?? "") else {
+                throw CloudFailure("Choose a workspace after sync finishes.")
+            }
+            show(module, origin); return [:]
         }
         let store = try outbox.get()
         let login = CloudKeychain.read(origin)
@@ -234,7 +234,10 @@ final class LightekCloudBridge: NSObject, WKNavigationDelegate, WKUIDelegate, WK
                 checks["health"] = scalar(health?["site_id"]) == account.site && scalar(health?["domain"]) == host
                     && !(scalar(health?["application_key"]) ?? "").isEmpty
                 response["checks"] = checks
-                if operation == "ventureOpenSite", !checks.isEmpty,
+                if operation == "ventureOpenSite", response["rules_version"] as? Int == 2,
+                   let rules = response["money_rules"] as? [String: String], rules["susu_ledger"] != nil,
+                   Set(checks.keys) == Set(["cut", "bundle", "creator_card", "susu", "accounting",
+                                             "storefront", "infrastructure", "health"]),
                    checks.values.allSatisfy({ ($0 as? Bool) == true }) {
                     NSWorkspace.shared.open(publicOrigin.url)
                 }

@@ -78,7 +78,12 @@ module Api
           checks[:infrastructure] = site.manifest.to_h["hosted_application_key"].present? &&
             !!(page&.published? && page.sections.exists?)
         end
-        render json: { checks: checks, posts: posts, host: phase == "launch" ? site.host : nil }
+        readiness = { checks: checks, posts: posts, host: phase == "launch" ? site.host : nil }
+        if %w[operations launch].include?(phase)
+          readiness[:rules_version] = 2
+          readiness[:money_rules] = LightekPwa::VentureMoneyReadiness.new(user: current_user, site: site).summary(susu_linked: checks.fetch(:susu))
+        end
+        render json: readiness
       end
 
       private

@@ -7,20 +7,29 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from lightek_intelligence.store import WorkflowStore
-from venture_incubator import STAGES, action
+from venture_incubator import STAGES, action, record
 
 SHA = "b" * 64
 CHECKSUM = "AAAAAAAAAAAAAAAAAAAAAA=="
 
 
 def fixture():
+    money = {
+        "rules_version": 2,
+        "money_rules": {
+            "creator_subscription": "offer_enabled",
+            "infrastructure_fee": "no_verified_plan",
+            "monthly_card_balance_load": "unavailable",
+            "susu_ledger": "no_settled_contribution",
+        },
+    }
     return [
         {"title": "Nerd Gang", "account": "44", "site": "28", "origin": SHA, "bible": SHA},
         {"bible": SHA, "sha256": SHA, "checksum": CHECKSUM, "frames": 240},
         {"cut_post": "84", "bundle_post": "85", "bundle_checksum": CHECKSUM, "checks": {"cut": True, "bundle": True}},
-        {"checks": {"creator_card": True, "susu": True, "accounting": True}},
+        {"checks": {"creator_card": True, "susu": True, "accounting": True}, **money},
         {"host": "venture.example.test", "checks": {name: True for name in (
-            "cut", "bundle", "creator_card", "susu", "accounting", "storefront", "infrastructure", "health", "rollback")}},
+            "cut", "bundle", "creator_card", "susu", "accounting", "storefront", "infrastructure", "health", "rollback")}, **money},
     ]
 
 
@@ -83,6 +92,49 @@ class VentureTest(unittest.TestCase):
             self.complete(1, state, {**self.reports[1], "bible": "a" * 64})
         with self.assertRaises(ValueError):
             self.complete(1, state, {**self.reports[1], "sha256": "/Users/example/movie.mp4"})
+
+    def test_local_draft_renders_without_network_and_connect_is_reversible(self):
+        start = self.call("status")
+        local = self.complete(0, start, {"title": "Nerd Gang", "bible": SHA, "mode": "local-mac"})
+        rendered = self.complete(1, local)
+        with self.assertRaisesRegex(ValueError, "Connect the venture"):
+            self.complete(2, rendered)
+        identity = {"account": "44", "site": "28", "origin": SHA}
+        with self.assertRaisesRegex(ValueError, "Unexpected venture evidence fields"):
+            self.call("connect", main=rendered["main"], identity={**identity, "payment_token": "fixture"})
+        connected = self.call("connect", main=rendered["main"], identity=identity)
+        self.assertEqual(connected["done"][0], self.reports[0])
+        self.assertEqual(connected["done"][1], rendered["done"][1])
+        with self.assertRaisesRegex(ValueError, "unconnected local venture"):
+            self.call("connect", main=connected["main"], identity=identity)
+        dropped = self.complete(2, connected)
+        restored = self.call("restore", main=dropped["main"], snapshot=rendered["main"])
+        self.assertEqual(restored["done"], rendered["done"])
+        self.assertEqual(self.call("status"), restored)
+
+    def test_money_receipts_are_versioned_and_closed_to_secrets_and_false_settlement(self):
+        state = self.call("status")
+        for number in range(3):
+            state = self.complete(number, state)
+        modern = self.reports[3]
+        legacy = {"checks": modern["checks"]}
+        for invalid in [
+            legacy,
+            {**modern, "rules_version": True},
+            {**modern, "money_rules": {**modern["money_rules"], "stripe_token": "fixture"}},
+            {**modern, "money_rules": {**modern["money_rules"], "monthly_card_balance_load": "settled"}},
+            {**modern, "money_rules": {**modern["money_rules"], "susu_ledger": "pending"}},
+        ]:
+            with self.assertRaises(ValueError):
+                self.complete(3, state, invalid)
+            self.assertEqual(self.call("status"), state)
+
+        # A genuine older checkpoint still replays and accepts a new versioned launch.
+        with WorkflowStore(self.path) as store, store.write():
+            record(store, state, "complete", {"stage": "operations", "evidence": legacy})
+        old = self.call("status")
+        self.assertEqual(old["done"][3], legacy)
+        self.assertEqual(self.complete(4, old)["done"][-1]["rules_version"], 2)
 
     def test_tampered_snapshot_refused(self):
         self.complete(0, self.call("status"))

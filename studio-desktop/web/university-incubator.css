@@ -76,3 +76,7 @@
   .ui-layout {grid-template-columns:minmax(0,1fr)}
   .ui-header-venture {display:none}
 }
+
+.ui-money-status { display:grid; grid-template-columns:minmax(8rem,1fr) 1.5fr; gap:.5rem 1rem; }
+.ui-money-status dt { font-weight:600; }
+.ui-money-status dd { margin:0; color:#c8c0b4; }

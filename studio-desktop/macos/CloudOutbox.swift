@@ -1,7 +1,7 @@
 import Foundation
 
 enum CloudWorkspace: String {
-    case signIn, signUp, susu, accounting, hosting, social, communities, channels, pages, sections, marketing, commerce, business, messages, email
+    case signIn, signUp, susu, accounting, hosting, membership, social, communities, channels, pages, sections, marketing, commerce, business, messages, email
 
     var path: String {
         switch self {
@@ -10,6 +10,7 @@ enum CloudWorkspace: String {
         case .susu: return "/dashboard/susu"
         case .accounting: return "/dashboard/accounting"
         case .hosting: return "/dashboard/hosting/packages"
+        case .membership: return "/lightek/index.html#/membership"
         case .social: return "/lightek/index.html#/home"
         case .communities: return "/lightek/index.html#/communities"
         case .channels: return "/lightek/index.html#/space"

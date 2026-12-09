@@ -38,31 +38,74 @@ def flags(value, names):
     check(all(item is True for item in value.values()), "Complete every service check before continuing.")
 
 
-def evidence(stage, payload, done):
+MONEY_RULES = {
+    "creator_subscription": {"unavailable", "offer_enabled", "offer_not_enabled"},
+    "infrastructure_fee": {"no_verified_plan", "personal", "business"},
+    "monthly_card_balance_load": {"unavailable"},
+    "susu_ledger": {"no_settled_contribution", "settled_contribution_on_record"},
+}
+
+
+def network_identity(value):
+    exact(value, "account site origin")
+    check(valid(value["account"], ID) and valid(value["site"], ID) and valid(value["origin"], SHA),
+          "Verify the venture account and Lightek website.")
+
+
+def money_receipt(value):
+    exact(value, "rules_version money_rules")
+    check(type(value["rules_version"]) is int and value["rules_version"] == 2,
+          "The Lightek site must support readiness rules version 2.")
+    rules = value["money_rules"]
+    exact(rules, " ".join(MONEY_RULES))
+    check(all(type(status) is str and status in MONEY_RULES[key] for key, status in rules.items()),
+          "Invalid business service readiness status.")
+
+
+def evidence(stage, payload, done, *, replay=False):
     if stage == "venture":
-        exact(payload, "title account site origin bible")
+        if type(payload) is dict and payload.get("mode") == "local-mac":
+            exact(payload, "title bible mode")
+        else:
+            exact(payload, "title account site origin bible")
+            network_identity({key: payload[key] for key in ("account", "site", "origin")})
         check(valid(payload["title"], TITLE) and not SECRET.search(payload["title"]), "Use a public venture name.")
-        check(valid(payload["account"], ID) and valid(payload["site"], ID) and valid(payload["origin"], SHA) and valid(payload["bible"], SHA),
-              "Verify the network account and lock the Studio Bible.")
+        check(valid(payload["bible"], SHA), "Lock the Studio Bible.")
     elif stage == "render":
         exact(payload, "bible sha256 checksum frames")
         check(payload["bible"] == done[0]["bible"], "Open the locked venture Bible before rendering.")
         check(valid(payload["sha256"], SHA) and checksum(payload["checksum"]) and
               type(payload["frames"]) is int and 0 < payload["frames"] <= 86400, "Save a verified Studio MP4 render.")
     elif stage == "drop":
+        check("account" in done[0], "Connect the venture to Lightek before verifying publication.")
         exact(payload, "cut_post bundle_post bundle_checksum checks")
         check(valid(payload["cut_post"], ID) and valid(payload["bundle_post"], ID)
               and payload["cut_post"] != payload["bundle_post"] and checksum(payload["bundle_checksum"]),
               "Provide two published Lightek post IDs and the saved show package.")
         flags(payload["checks"], "cut bundle")
     elif stage == "operations":
-        exact(payload, "checks")
+        service_evidence(payload, "checks", replay=replay)
         flags(payload["checks"], "creator_card susu accounting")
     else:
-        exact(payload, "host checks")
+        service_evidence(payload, "host checks", replay=replay)
         check(valid(payload["host"], re.compile(r"[a-z0-9](?:[a-z0-9.-]{0,251})[a-z0-9]\Z"))
               and "." in payload["host"], "Lightek hosting did not return a public domain.")
         flags(payload["checks"], "cut bundle creator_card susu accounting storefront infrastructure health rollback")
+
+
+def service_evidence(payload, fields, *, replay):
+    legacy = replay and type(payload) is dict and payload.keys() == set(fields.split())
+    exact(payload, fields if legacy else fields + " rules_version money_rules")
+    if not legacy:
+        money_receipt({key: payload[key] for key in ("rules_version", "money_rules")})
+
+
+def bind_network_identity(done, value):
+    check(0 < len(done) <= 2 and done[0].get("mode") == "local-mac",
+          "Only an unconnected local venture can be linked.")
+    network_identity(value)
+    local = done[0]
+    return [{"title": local["title"], "bible": local["bible"], **value}, *done[1:]]
 
 
 def read(store):
@@ -78,11 +121,13 @@ def read(store):
         if op == "complete":
             index = len(state["done"])
             check(index < len(STAGES) and payload["stage"] == STAGES[index], "Invalid venture stage order.")
-            evidence(payload["stage"], payload["evidence"], state["done"])
+            evidence(payload["stage"], payload["evidence"], state["done"], replay=True)
             state["done"].append(payload["evidence"])
             for branch in state["branches"]:
                 if branch["stage"] == payload["stage"] and branch["status"] == "open" and branch["name"].startswith("should/"):
                     branch["status"] = "resolved"
+        elif op == "connect":
+            state["done"] = bind_network_identity(state["done"], payload)
         elif op == "branch":
             check(payload["stage"] == STAGES[min(len(state["done"]), len(STAGES)-1)]
                   and payload["base"] == state["main"] and payload["lane"] in ("should", "could"),
@@ -131,9 +176,13 @@ def action(command, data, path=None):
                     check(index < len(STAGES) and data["stage"] == STAGES[index], "Complete the current stage first.")
                     evidence(data["stage"], data["evidence"], state["done"])
                     if data["stage"] == "launch":
-                        check(any(len(item["done"]) == 3 for item in state["history"]),
+                        check(any(item["done"] == state["done"][:-1] for item in state["history"]),
                               "Save a recoverable business setup snapshot before completing launch.")
                     record(store, state, "complete", {"stage": data["stage"], "evidence": data["evidence"]})
+                elif command == "connect":
+                    exact(data, "main identity")
+                    bind_network_identity(state["done"], data["identity"])
+                    record(store, state, "connect", data["identity"])
                 elif command == "branch":
                     exact(data, "main lane")
                     check(data["lane"] in ("should", "could"), "Choose a fix or optional improvement.")

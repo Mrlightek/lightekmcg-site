@@ -24,6 +24,7 @@ class Post < ApplicationRecord
     Rails.logger.error("[PWA publication sync] post=#{id} #{error.class}")
   end
   MEDIA_TYPES = %w[image/jpeg image/png image/webp image/gif video/mp4 video/webm video/quicktime audio/mpeg audio/mp4 audio/wav audio/x-wav audio/ogg audio/flac].freeze
+  SHOW_PACKAGE_TYPE = "application/vnd.lightek.show+json"
   KINDS = %w[post article photo story video clip audio live event playlist series].freeze
   has_one_attached :spatial_scene
   has_many_attached :spatial_files
@@ -55,7 +56,9 @@ class Post < ApplicationRecord
   def media_constraints
     errors.add(:media, "cannot exceed 8 files") if media.size > 8
     media.each do |attachment|
-      errors.add(:media, "must be an image, video or audio file") unless MEDIA_TYPES.include?(attachment.blob.content_type)
+      unless MEDIA_TYPES.include?(attachment.blob.content_type) || (kind == "post" && attachment.blob.content_type == SHOW_PACKAGE_TYPE)
+        errors.add(:media, "must be an image, video, audio, or Studio show file")
+      end
       errors.add(:media, "must be smaller than 250 MB") if attachment.blob.byte_size > 250.megabytes
     end
   end

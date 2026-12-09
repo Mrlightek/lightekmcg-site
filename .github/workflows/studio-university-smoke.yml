@@ -5,11 +5,13 @@ on:
     branches: [studio/standalone-desktop]
     paths:
       - 'studio-desktop/**'
+      - 'blender/lightek_workspace_addon/**'
       - '.github/workflows/studio-university-smoke.yml'
   pull_request:
     branches: [studio/standalone-desktop]
     paths:
       - 'studio-desktop/**'
+      - 'blender/lightek_workspace_addon/**'
       - '.github/workflows/studio-university-smoke.yml'
   workflow_dispatch:
 

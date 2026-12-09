@@ -112,7 +112,7 @@
       ]
     },
     "blender-bridge": {
-      "version": "1.0.0",
+      "version": "1.1.0",
       "requires": {
         "cad": 1,
         "lightek-intelligence": 1,
@@ -120,6 +120,7 @@
       },
       "files": [
         "blender_bridge.py",
+        "blender_bridge_actions.py",
         "blender_bridge_detector.py",
         "blender_bridge_worker.py",
         "schemas/blender-bridge-job.v1.schema.json",

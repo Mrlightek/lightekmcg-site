@@ -1,0 +1,64 @@
+{
+  "schema_version": "1.0",
+  "job_id": "headless-waiting-room",
+  "action": "render_chunk",
+  "scene_path": "scenes/waiting-room.blend",
+  "character_bible_ref": "nerd-gang/nevaeh",
+  "camera_preset": "standard_35",
+  "preset_mode": "draft",
+  "frame_range": {
+    "start": 1,
+    "end": 5
+  },
+  "output_dir": "bridge/headless-waiting-room-draft",
+  "continuity_state": {
+    "state_id": "waiting-room-state",
+    "version": 1,
+    "scene_id": "waiting-room",
+    "seed": 318,
+    "coordinate_system": "right-handed-z-up-mm",
+    "axis_side": 1,
+    "anchors": [
+      {
+        "id": "room",
+        "position_mm": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "id": "nevaeh-mark",
+        "parent_id": "room",
+        "position_mm": [
+          -320,
+          0,
+          0
+        ]
+      },
+      {
+        "id": "eyeline",
+        "parent_id": "nevaeh-mark",
+        "position_mm": [
+          0,
+          0,
+          1590
+        ]
+      },
+      {
+        "id": "camera-start",
+        "parent_id": "room",
+        "position_mm": [
+          -80,
+          -3400,
+          1480
+        ]
+      }
+    ],
+    "active_camera_id": "slow-push"
+  },
+  "action_options": {
+    "camera_anchor_id": "camera-start",
+    "camera_target_anchor_id": "eyeline"
+  }
+}

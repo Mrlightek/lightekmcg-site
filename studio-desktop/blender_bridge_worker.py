@@ -1,5 +1,6 @@
 """Trusted script executed inside an isolated headless Blender process."""
 
+import argparse
 from pathlib import Path
 import sys
 import time
@@ -8,7 +9,10 @@ from tempfile import TemporaryDirectory
 import bpy
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from blender_bridge import JOB, project_file, read_contract, response
+from blender_bridge import (JOB, RESULT_NAME, manifest_job, output_contract, project_file,
+                            read_contract, response, verify_outputs)
+from blender_bridge_actions import (ActionFailure, assemble_sign, camera_metrics, extract_photo,
+                                     isolate_lookdev, retarget, save_scene, subject_bounds)
 from blender_bridge_detector import PACKAGE, addon_metadata, supports_version
 from cad_worker import atomic_json
 from validate_shot_pipeline import continuity_hash
@@ -98,7 +102,11 @@ def bake_lookdev(scene, output, job):
         nodes.active = texture
     scene.render.engine = "CYCLES"
     scene.cycles.device = "CPU"
-    scene.cycles.samples = 4
+    scene.cycles.samples = 4 if job["preset_mode"] == "draft" else 32
+    scene.cycles.seed = 0
+    scene.cycles.use_animated_seed = False
+    scene.render.threads_mode = "FIXED"
+    scene.render.threads = 2
     scene.frame_set(scene.frame_start)
     if bpy.ops.object.bake(type="DIFFUSE", pass_filter={"COLOR"}, margin=4, use_clear=True) != {"FINISHED"}:
         raise RuntimeError("Diffuse color bake failed")
@@ -107,6 +115,7 @@ def bake_lookdev(scene, output, job):
     image.file_format = "PNG"
     image.save()
     strip_png_metadata(path)
+    return subject_bounds(scene, mesh)
 
 
 def render_preview(scene, output, preset):
@@ -125,36 +134,128 @@ def render_preview(scene, output, preset):
         movie.replace(output / "preview.mp4")
 
 
+ACTION_ERRORS = {
+    "apply_camera_preset": "invalid_scene",
+    "assemble_sign_recipe": "invalid_sign",
+    "bake_lookdev_pass": "invalid_lookdev",
+    "extract_photo_layers": "invalid_photo",
+    "mesh_retarget_pass": "invalid_rig",
+    "render_addon_preview": "worker_failed",
+    "render_chunk": "worker_failed",
+}
+
+
+def execute(root, job, addon, output):
+    started = time.monotonic()
+    action = job["action"]
+
+    def elapsed():
+        return min(round((time.monotonic() - started) * 1000), 86400000)
+
+    try:
+        metadata = addon_metadata(addon)
+        if metadata is None:
+            raise ActionFailure("addon_missing")
+        minimum, _ = metadata
+        if not supports_version(bpy.app.version, minimum):
+            raise ActionFailure("incompatible_version")
+        if bpy.ops.wm.open_mainfile(filepath=str(project_file(root, job["scene_path"])),
+                                    use_scripts=False) != {"FINISHED"}:
+            raise ActionFailure("invalid_scene")
+        sys.path.insert(0, str(addon.parent))
+        module = __import__(PACKAGE)
+        if Path(module.__file__).resolve() != (addon / "__init__.py").resolve():
+            raise ActionFailure("addon_missing")
+        module.register()
+        scene = bpy.context.scene
+        configure(scene, job)
+        scene.frame_set(scene.frame_start)
+    except ActionFailure as exc:
+        return response(job, "failed", elapsed(), str(exc))
+    except Exception:
+        return response(job, "failed", elapsed(), "invalid_scene")
+
+    try:
+        metrics = camera_metrics(scene, job)
+        if action == "apply_camera_preset":
+            save_scene(output / "camera-preset.blend")
+        elif action == "bake_lookdev_pass":
+            mode = job.get("action_options", {}).get("lookdev_pass", "diffuse")
+            if mode == "diffuse":
+                metrics.update(bake_lookdev(scene, output, job))
+            else:
+                metrics.update(isolate_lookdev(scene, job, mode))
+        elif action == "render_addon_preview":
+            render_preview(scene, output, job["preset_mode"])
+        elif action == "mesh_retarget_pass":
+            metrics.update(retarget(scene, job, output))
+        elif action == "extract_photo_layers":
+            metrics.update(extract_photo(scene, job, root, output, strip_png_metadata))
+        elif action == "assemble_sign_recipe":
+            metrics.update(assemble_sign(scene, job, output))
+        elif action == "render_chunk":
+            subjects = [obj for obj in scene.objects if obj.type == "MESH"
+                        and obj.get("lightek_character_bible_ref") == job["character_bible_ref"]]
+            if len(subjects) == 1:
+                metrics.update(subject_bounds(scene, subjects[0]))
+        frames = 0
+        if output_contract(job)[0]:
+            render_started = time.monotonic()
+            frames = render_pngs(scene, output, job["preset_mode"])
+            metrics["render_ms"] = min(round((time.monotonic() - render_started) * 1000), 86400000)
+        return response(job, "completed", elapsed(), registered=True, frames=frames, measurements=metrics)
+    except ActionFailure as exc:
+        return response(job, "failed", elapsed(), str(exc))
+    except Exception:
+        return response(job, "failed", elapsed(), ACTION_ERRORS[action])
+
+
 def main():
-    start = time.monotonic()
     root, manifest, addon, output = map(Path, sys.argv[sys.argv.index("--") + 1:])
     job = read_contract(manifest, JOB)
-    minimum, _ = addon_metadata(addon)
-    if not supports_version(bpy.app.version, minimum):
-        raise ValueError("Blender version changed")
-    bpy.ops.wm.open_mainfile(filepath=str(project_file(root, job["scene_path"])), use_scripts=False)
-    # Explicitly selected, trusted package. Headless startup ignores global
-    # Blender add-ons/preferences, and embedded .blend scripts stay disabled.
-    sys.path.insert(0, str(addon.parent))
-    module = __import__(PACKAGE)
-    if Path(module.__file__).resolve() != (addon / "__init__.py").resolve():
-        raise ValueError("Unexpected Studio add-on package")
-    module.register()
-    scene = bpy.context.scene
-    configure(scene, job)
-    frames = 0
-    if job["action"] == "render_chunk":
-        frames = render_pngs(scene, output, job["preset_mode"])
-    elif job["action"] == "apply_camera_preset":
-        bpy.ops.wm.save_as_mainfile(filepath=str(output / "camera-preset.blend"), copy=True)
-    elif job["action"] == "bake_lookdev_pass":
-        bake_lookdev(scene, output, job)
-    elif job["action"] == "render_addon_preview":
-        render_preview(scene, output, job["preset_mode"])
-    else:
-        raise ValueError("Unsupported bridge action")
-    atomic_json(output / "result.json", response(job, "completed", round((time.monotonic() - start) * 1000),
-                                                 registered=True, frames=frames))
+    result = execute(root, job, addon, output)
+    atomic_json(output / RESULT_NAME, result)
+    if result["exit_code"]:
+        raise SystemExit(result["exit_code"])
+
+
+def direct_entry(args, default_addon):
+    parser = argparse.ArgumentParser(prog="lightek-headless")
+    parser.add_argument("--lightek-job", required=True)
+    parser.add_argument("--project-root", type=Path, default=Path.cwd())
+    parser.add_argument("--addon", type=Path, default=default_addon)
+    options = parser.parse_args(args)
+    root = options.project_root.resolve()
+    try:
+        job = manifest_job(root, options.lightek_job)
+        destination = project_file(root, job["output_dir"])
+        if destination.exists():
+            return 1
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        with TemporaryDirectory(prefix=".lightek-add-on-", dir=destination.parent) as temp:
+            staging = Path(temp)
+            output = staging / "output"
+            output.mkdir()
+            addon = options.addon if options.addon.is_absolute() else root / options.addon
+            result = execute(root, job, addon.resolve(), output)
+            atomic_json(output / RESULT_NAME, result)
+            if not result["exit_code"]:
+                try:
+                    verify_outputs(output, job, result)
+                except (OSError, ValueError):
+                    result = response(job, "failed", result["elapsed_ms"], "invalid_artifacts")
+            if result["exit_code"]:
+                # Publish only the receipt when an operation leaves incomplete outputs.
+                output = staging / "failure"
+                output.mkdir()
+                atomic_json(output / RESULT_NAME, result)
+            project_file(root, job["output_dir"])
+            if destination.exists():
+                return 1
+            output.rename(destination)
+            return result["exit_code"]
+    except (OSError, ValueError):
+        return 1
 
 
 if __name__ == "__main__":

@@ -15,7 +15,8 @@
         "render_addon_preview",
         "bake_lookdev_pass",
         "extract_photo_layers",
-        "mesh_retarget_pass"
+        "mesh_retarget_pass",
+        "assemble_sign_recipe"
       ]
     },
     "scene_path": {
@@ -145,6 +146,74 @@
         "anchors",
         "active_camera_id"
       ],
+      "additionalProperties": false
+    },
+    "action_options": {
+      "type": "object",
+      "properties": {
+        "camera_anchor_id": {
+          "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+        },
+        "camera_target_anchor_id": {
+          "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+        },
+        "source_armature": {
+          "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+        },
+        "target_armature": {
+          "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+        },
+        "bone_map": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 128,
+          "items": {
+            "type": "object",
+            "properties": {
+              "source": {
+                "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+              },
+              "target": {
+                "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+              }
+            },
+            "required": [
+              "source",
+              "target"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "lookdev_pass": {
+          "enum": [
+            "diffuse",
+            "material",
+            "groom",
+            "sss"
+          ]
+        },
+        "lookdev_subject": {
+          "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+        },
+        "photo_path": {
+          "$ref": "shot-pipeline-common.v1.schema.json#/$defs/path"
+        },
+        "sign_anchor_id": {
+          "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+        },
+        "sign_recipe": {
+          "enum": [
+            "wall_plate",
+            "wayfinding"
+          ]
+        },
+        "sign_label": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_]{1,36}$",
+          "maxLength": 36
+        }
+      },
+      "required": [],
       "additionalProperties": false
     }
   },

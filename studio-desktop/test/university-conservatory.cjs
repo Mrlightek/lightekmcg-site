@@ -15,7 +15,7 @@ const {chromium}=require('playwright');
     await page.getByText('Local workspace ready',{exact:true}).waitFor();
     await page.evaluate(()=>window.lightekNativeCommand('sample'));
     await page.getByText('Signed example opened',{exact:true}).waitFor();
-    await page.evaluate(()=>window.lightekNativeCommand('university'));
+    await page.evaluate(()=>window.lightekNativeCommand('university-labs'));
     await area.getByRole('heading',{name:'Academy Curriculum'}).waitFor();
     await area.getByRole('heading',{name:'Screening Room'}).waitFor();
     assert.equal(await area.locator('.uc-telemetry').getAttribute('open'),null);

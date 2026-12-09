@@ -36,6 +36,7 @@ jobs:
         run: |
           python3 studio-desktop/test/native-cloud-outbox.py
           ruby -c app/controllers/api/studio/desktop_cloud_controller.rb
+          ruby -c app/services/lightek_pwa/source_runtime.rb
           ruby -c app/controllers/api/lightek_pwa_controller.rb
           ruby -c app/models/post.rb
           ruby -c config/routes.rb

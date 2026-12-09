@@ -3393,7 +3393,7 @@ async function startStudio() {
     requestAnimationFrame(tick);
   }
 
-  let cloudWorkspace, universityWorkspace;
+  let cloudWorkspace, universityWorkspace, ventureWorkspace;
 
   async function captureUniversityShot(withPreview) {
     const source=monitorSource();
@@ -3426,8 +3426,50 @@ async function startStudio() {
     }else stage(preview,scene,source.time);
     return {...snapshot,preview};
   }
-  async function action(key) {
+  async function saveStudioProject(){
+    const scene=project, revision=projectRevision;
+    readProject(scene);
+    const file=new Blob([JSON.stringify(scene)],{type:'application/json'});
+    if(file.size>96_000_000)throw new Error('Project exceeds the 96 MB save limit.');
+    const saved=await download(file,cleanName(scene.title)+'.ltkstudio');
+    if(saved){
+      if(project===scene&&revision===projectRevision)dirty=false;
+      status('Project save ready');
+    }
+    return saved;
+  }
+
+  async function ventureBible(){
+    const profile=activeBible(project);
+    if(!profile?.locked||!profile.characters.length||
+       profile.characters.some(character=>!character.locked||!character.identity.name.trim()))
+      throw new Error('Lock the active Series Visual Bible and every named Character Bible entry first.');
+    const packageData=JSON.stringify(portableBible(project.seriesBibles,profile));
+    const bytes=new TextEncoder().encode(packageData);
+    if(bytes.length>70*1024*1024)throw new Error('Keep the show package under 70 MB.');
+    const hash=await crypto.subtle.digest('SHA-256',bytes);
+    return {sha256:Array.from(new Uint8Array(hash),byte=>byte.toString(16).padStart(2,'0')).join(''),
+      file:new Blob([bytes],{type:'application/json'}),name:cleanName(profile.name)+'.ltkshow'};
+  }
+
+  async function action(key,details=null) {
     if(key==='university'){
+      stop();
+      ventureWorkspace??=await import('./university-incubator.mjs').then(({mountIncubator})=>mountIncubator(
+        $('university-incubator'),{request:async(name,data={})=>(await api('incubator/'+name,JSON.stringify(data))).json(),
+          go:(name,payload)=>{
+            if(name==='bible'||name==='storyboard'||name==='camera'){
+              switchTab({bible:'Bible',storyboard:'Storyboard',camera:'Camera'}[name]);
+            }else return action(name==='labs'?'university-labs':name,payload);
+          }, bible:ventureBible,saveProject:saveStudioProject,
+          render:async(onSave)=>{
+            if(sequencing())throw new Error('Open the venture scene timeline before exporting its render pass.');
+            return exportCut(null,onSave);
+          },download}));
+      ventureWorkspace.open();
+      return;
+    }
+    if(key==='university-labs'){
       stop();
       universityWorkspace??=await import('./university-workspace.mjs').then(({mountUniversity})=>mountUniversity(
         $('university-workspace'),{request:async(name,data={})=>(await api('university/'+name,JSON.stringify(data))).json(),
@@ -3458,7 +3500,7 @@ async function startStudio() {
           return download(blob,cleanName(project.title)+'-Frame.png');
         }
       }));
-      cloudWorkspace.open();return;
+      cloudWorkspace.open(details);return;
     }
     if(key.startsWith('bible-')){if(!exporting&&!sequenceLoading)await bibleAction(key.slice(6));return;}
     if(key.startsWith('timeline-')){
@@ -3662,7 +3704,7 @@ async function startStudio() {
     c.restore();
   }
 
-  async function exportCut(queued=null) {
+  async function exportCut(queued=null,ventureReceipt=null) {
     if(exporting||sequenceLoading)return;
     stop();
     if(!queued&&directing())throw new Error('Apply the draft before exporting it from this project.');
@@ -3749,6 +3791,7 @@ async function startStudio() {
       job=null;
       const saved=await download(file,cleanName(title)+(queued?.kind==='dailies'?'-Dailies.mp4':queued?.kind==='iso'?'-'+cleanName(dailyAngles[queued.angle][0])+'.mp4':'-Cut.mp4'));
       status(saved?'MP4 export ready':'Save canceled');
+      if(saved&&ventureReceipt)await ventureReceipt(count);
       return saved;
     } finally {
       paintChunk.dispose();
@@ -4481,9 +4524,7 @@ async function startStudio() {
         }
         return;
       }
-      readProject(project);const blob=new Blob([JSON.stringify(project)],{type:'application/json'});
-      if(blob.size>96_000_000)throw new Error('Project exceeds the 96 MB save limit.');
-      if(await download(blob,cleanName()+'.ltkstudio')){dirty=false;status('Project save ready');}
+      await saveStudioProject();
     }catch(error){report(error);}
   });
   $('series-import-file').addEventListener('change',async e=>{
@@ -4826,7 +4867,7 @@ async function startStudio() {
     ['new',newProject],['new-scene',newDialogueScene],['sample',openSample],['open',()=>$('open').click()],['save',()=>$('save').click()],
     ['import',()=>$('import').click()],['rig',showTab('Rig')],['set',showTab('Set')],
     ['camera',showTab('Camera')],['voice',showTab('Voice')],['music',showTab('Music')],
-    ['university',()=>action('university')],['cloud-workspaces',()=>action('cloud-workspaces')],['captions',showTab('Captions')],['guides',()=>$('guides').click()],['add-line',()=>{switchTab('Voice');return action('add-line');}],
+    ['university',()=>action('university')],['university-labs',()=>action('university-labs')],['cloud-workspaces',()=>action('cloud-workspaces')],['captions',showTab('Captions')],['guides',()=>$('guides').click()],['add-line',()=>{switchTab('Voice');return action('add-line');}],
     ['generate',voiceAction('voice')],['align',voiceAction('align')],
     ['loop',()=>{if(tab!=='Music')switchTab('Music');return playBeat();}],
     ['score-wav',()=>action('bounce-score')],['mix-wav',()=>action('bounce')],

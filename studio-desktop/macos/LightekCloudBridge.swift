@@ -1,3 +1,4 @@
+import CryptoKit
 import AppKit
 import WebKit
 import Security
@@ -100,6 +101,26 @@ final class LightekCloudBridge: NSObject, WKNavigationDelegate, WKUIDelegate, WK
             }
             show(module, origin); return [:]
         }
+        if operation == "fileProof" {
+            let ext = body["recent"] as? String ?? ""
+            guard ["mp4", "ltkshow"].contains(ext), let file = lastFiles[ext] else {
+                throw CloudFailure("Save the venture export first.")
+            }
+            return try await io {
+                let values = try file.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
+                guard values.isRegularFile == true, let size = values.fileSize, size > 0, size <= 250 * 1024 * 1024 else {
+                    throw CloudFailure("Choose a regular Studio export up to 250 MB.")
+                }
+                let handle = try FileHandle(forReadingFrom: file)
+                defer { try? handle.close() }
+                var sha = SHA256(), compatible = Insecure.MD5()
+                while let bytes = try handle.read(upToCount: 1024 * 1024), !bytes.isEmpty {
+                    sha.update(data: bytes); compatible.update(data: bytes)
+                }
+                return ["sha256": sha.finalize().map { String(format: "%02x", $0) }.joined(),
+                        "checksum": Data(compatible.finalize()).base64EncodedString()]
+            }
+        }
         let store = try outbox.get()
         let login = CloudKeychain.read(origin)
         if operation == "outbox" {
@@ -163,7 +184,63 @@ final class LightekCloudBridge: NSObject, WKNavigationDelegate, WKUIDelegate, WK
         }
         let account = CloudAccount(user: user, site: siteID)
         try CloudKeychain.write(CloudLogin(account: account, cookies: cookieRecords(session.configuration.httpCookieStorage?.cookies ?? [], origin)), origin)
-        if operation == "verify" { return ["account": account.user, "site": site?["name"] as? String ?? account.site] }
+        let originDigest = SHA256.hash(data: Data(origin.url.absoluteString.utf8))
+            .map { String(format: "%02x", $0) }.joined()
+        if operation == "verify" || operation == "ventureVerifyAccount" {
+            if operation == "ventureVerifyAccount" {
+                let enrollment = try await ventureStatus(session, origin, csrf, ["phase": "enrollment"])
+                guard scalar(enrollment["site_id"]) == account.site else {
+                    throw CloudFailure("Connect the venture’s Lightek website before locking the venture.")
+                }
+            }
+            return ["account": account.user, "site": site?["name"] as? String ?? account.site,
+                    "siteId": account.site, "originDigest": originDigest]
+        }
+        if operation == "ventureReadiness" || operation == "ventureOpenSite" {
+            guard scalar(body["account"]) == account.user, scalar(body["site"]) == account.site,
+                  scalar(body["origin"]) == originDigest,
+                  let phase = body["phase"] as? String, ["drop", "operations", "launch"].contains(phase) else {
+                throw CloudFailure("Reconnect the original venture account and Lightek site.")
+            }
+            guard operation != "ventureOpenSite" || phase == "launch" else {
+                throw CloudFailure("Verify the venture launch before opening the site.")
+            }
+            var input: [String: Any] = ["phase": phase, "venture_title": try text(body, "ventureTitle", max: 80)]
+            if phase != "operations" {
+                for key in ["cut_post", "bundle_post"] where phase == "launch" {
+                    guard let id = scalar(body[key]), positiveID(id), id.count <= 19 else {
+                        throw CloudFailure("Enter the published Lightek post IDs.")
+                    }
+                    input[key] = id
+                }
+                for key in ["cut_checksum", "bundle_checksum"] {
+                    let digest = try text(body, key, max: 24)
+                    guard let data = Data(base64Encoded: digest), data.count == 16 else {
+                        throw CloudFailure("Save the Studio render and show package before verifying the delivery.")
+                    }
+                    input[key] = digest
+                }
+            }
+            var response = try await ventureStatus(session, origin, csrf, input)
+            if phase == "launch", var checks = response["checks"] as? [String: Any],
+               let host = response["host"] as? String {
+                let publicOrigin = try CloudOrigin("https://" + host)
+                let configuration = URLSessionConfiguration.ephemeral
+                configuration.httpShouldSetCookies = false
+                configuration.timeoutIntervalForRequest = 10
+                let probe = URLSession(configuration: configuration, delegate: CloudRedirectGuard(), delegateQueue: nil)
+                defer { probe.finishTasksAndInvalidate() }
+                let health = try? await json(probe, publicOrigin, "/__lightek/site-health")
+                checks["health"] = scalar(health?["site_id"]) == account.site && scalar(health?["domain"]) == host
+                    && !(scalar(health?["application_key"]) ?? "").isEmpty
+                response["checks"] = checks
+                if operation == "ventureOpenSite", !checks.isEmpty,
+                   checks.values.allSatisfy({ ($0 as? Bool) == true }) {
+                    NSWorkspace.shared.open(publicOrigin.url)
+                }
+            }
+            return response
+        }
         if operation == "page" {
             let id = try text(body, "target", max: 24)
             guard positiveID(id) else { throw CloudFailure("Enter a page ID.") }
@@ -179,6 +256,22 @@ final class LightekCloudBridge: NSObject, WKNavigationDelegate, WKUIDelegate, WK
             return ["jobs": rows(store, origin, account)]
         }
         throw CloudFailure("Unknown cloud action.")
+    }
+
+    private func ventureStatus(_ session: URLSession, _ origin: CloudOrigin, _ csrf: String,
+                               _ input: [String: Any]) async throws -> [String: Any] {
+        do {
+            return try await json(session, origin, "/api/studio-desktop/venture-readiness",
+                                  method: "POST", csrf: csrf, body: input)
+        } catch let failure as HTTPFailure {
+            if failure.code == 404 {
+                throw CloudFailure("Connect a managed Lightek website with Venture Incubator support.")
+            }
+            if [401, 403].contains(failure.code) {
+                throw CloudFailure("Verify the account’s Lightek website access and sign in again.")
+            }
+            throw CloudFailure("Lightek could not verify this venture stage. Check the connected site and try again.")
+        }
     }
 
     private func sync(_ original: CloudJob, _ store: CloudOutbox, _ session: URLSession, _ origin: CloudOrigin, _ csrf: String) async throws {

@@ -1025,6 +1025,7 @@ get "manifest"       => "rails/pwa#manifest",       as: :pwa_manifest
   get "/api/studio-desktop/pages/:id", to: "api/studio/desktop_cloud#page"
   patch "/api/studio-desktop/pages/:id", to: "api/studio/desktop_cloud#update_page"
   post "/api/studio-desktop/show-uploads", to: "api/studio/desktop_cloud#show_upload"
+  post "/api/studio-desktop/venture-readiness", to: "api/studio/desktop_cloud#venture_readiness"
   get "/api/nevaeh/executions/:id", to: "api/nevaeh#execution"
 
   get "/api/nevaeh/bootstrap",

@@ -21,6 +21,7 @@ from urllib.parse import parse_qs, urlsplit
 import webbrowser
 from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile
 
+import venture_incubator
 import local_setup
 from blender_setup import BlenderSetup, SetupError
 from chunk_queue import ChunkQueue
@@ -234,6 +235,8 @@ class StudioHandler(SimpleHTTPRequestHandler):
                 self.send_json(nevaeh_director.interpret(json.loads(self.body(96_000))))
             elif path == ["", "api", "import"]:
                 self.import_blend()
+            elif path[:3] == ["", "api", "incubator"] and len(path) == 4:
+                self.send_json(venture_incubator.action(path[3], json.loads(self.body(16384))))
             elif path[:3] == ["", "api", "university"] and len(path) == 4:
                 self.send_json(university_action(path[3], json.loads(self.body(32768))))
             elif path[:3] == ["", "api", "intelligence"] and len(path) == 4 and INTELLIGENCE:

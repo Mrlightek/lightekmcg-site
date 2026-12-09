@@ -11,33 +11,37 @@ function element(tag,text){
   return node;
 }
 
-export function mountLightekCloud(root,{busy,activeProject,frameFile}){
+const pendingCloud=new Map();
+
+export function cloudCommand(operation,fields={},environment='production'){
   const native=window.webkit?.messageHandlers?.lightekCloud;
-  const pending=new Map();
-  let environment='production',origins={},recent=[],account='',requesting=false,visible=false,previousFocus;
-  let pageRevision=null;
-  const $=id=>root.querySelector('[data-cloud="'+id+'"]');
-  if(native)window.lightekCloudResult=(id,result)=>{
-    const action=pending.get(id);
+  if(!native)return Promise.reject(new Error('Open the macOS app to use Lightek services.'));
+  window.lightekCloudResult=(id,result)=>{
+    const action=pendingCloud.get(id);
     if(!action)return;
-    pending.delete(id);
+    pendingCloud.delete(id);
     clearTimeout(action.timeout);
     if(result?.error)action.reject(new Error(result.error));
     else action.resolve(result??{});
   };
-  function call(operation,fields={}){
-    if(!native)return Promise.reject(new Error('Open the macOS app to use Cloud Workspaces.'));
-    return new Promise((resolve,reject)=>{
-      const id=crypto.randomUUID();
-      const timeout=setTimeout(()=>{
-        pending.delete(id);
-        reject(new Error('Cloud operation is still pending. Refresh the outbox before retrying.'));
-      },2400000);
-      pending.set(id,{resolve,reject,timeout});
-      try{native.postMessage({request:id,environment,operation,...fields});}
-      catch(error){clearTimeout(timeout);pending.delete(id);reject(error);}
-    });
-  }
+  return new Promise((resolve,reject)=>{
+    const id=crypto.randomUUID();
+    const timeout=setTimeout(()=>{
+      pendingCloud.delete(id);
+      reject(new Error('Cloud operation is still pending. Refresh the outbox before retrying.'));
+    },2400000);
+    pendingCloud.set(id,{resolve,reject,timeout});
+    try{native.postMessage({request:id,environment,operation,...fields});}
+    catch(error){clearTimeout(timeout);pendingCloud.delete(id);reject(error);}
+  });
+}
+
+export function mountLightekCloud(root,{busy,activeProject,frameFile}){
+  const native=window.webkit?.messageHandlers?.lightekCloud;
+  let environment='production',origins={},recent=[],account='',requesting=false,visible=false,previousFocus;
+  let pageRevision=null;
+  const $=id=>root.querySelector('[data-cloud="'+id+'"]');
+  const call=(operation,fields={})=>cloudCommand(operation,fields,environment);
   function notice(message){$('status').textContent=message;}
   function button(label,run){
     const node=element('button',label);
@@ -102,7 +106,7 @@ export function mountLightekCloud(root,{busy,activeProject,frameFile}){
       <div class="cloud-connection"><label>Environment<select aria-label="Environment" data-cloud="environment"><option>production</option><option>staging</option><option>local</option></select></label>
       <label>Endpoint origin<input type="url" data-cloud="origin" placeholder="https://"></label><div data-cloud="session"></div></div>
       <div class="cloud-modules" data-cloud="modules"></div>
-      <details><summary>Queue an action</summary>
+      <details data-cloud="queue"><summary>Queue an action</summary>
         <label>Action<select aria-label="Action" data-cloud="kind"><option value="post">Community or creator post</option><option value="comment">Reply to a post</option>
         <option value="message">Reply to a conversation</option><option value="media">Publish a Studio export</option><option value="page">Edit a page title</option></select></label>
         <label><span data-cloud="target-label"></span><input data-cloud="target" maxlength="160"></label>
@@ -180,7 +184,7 @@ export function mountLightekCloud(root,{busy,activeProject,frameFile}){
   window.addEventListener('online',()=>{
     if(visible&&account&&origins[environment])perform(sync);
   });
-  return {open(){
+  return {open(publish=null){
     previousFocus=document.activeElement;
     root.hidden=false;visible=true;$('close').focus();
     editFields();
@@ -189,7 +193,14 @@ export function mountLightekCloud(root,{busy,activeProject,frameFile}){
       const state=await call('settings');
       origins=state.origins;recent=state.recent;
       $('origin').value=origins[environment]||'';
-      editFields();await refresh();
+      if(publish){
+        environment='production';$('environment').value=environment;$('origin').value=origins[environment]||'';
+        $('kind').value='media';$('title').value=publish.title;$('target').value='';
+        $('queue').open=true;
+      }
+      editFields();
+      if(publish&&recent.includes(publish.ext))$('media-source').value=publish.ext;
+      await refresh();
     });
   }};
 }

@@ -57,3 +57,5 @@ jobs:
         run: python studio-desktop/test/bridge-acceptance.py
       - name: Verify Conservatory VM authoring, promotion, rollback, and transcripts
         run: python studio-desktop/test/university-conservatory.py
+      - name: Check venture evidence, ordered checkpoints, and local rollback
+        run: python studio-desktop/test/venture-incubator.py

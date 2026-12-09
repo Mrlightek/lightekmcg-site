@@ -21,7 +21,7 @@ ltk_app="$ltk_scratch/Lightek Studio.app"
 mkdir -p "$ltk_app/Contents/MacOS" "$ltk_app/Contents/Resources"
 python3 engine_packages.py stage "$ltk_app/Contents/Resources/" ${ltk_engine_cache[@]+"${ltk_engine_cache[@]}"}
 python3 engine_packages.py stage-host-assets "$ltk_app/Contents/Resources/"
-cp studio.py engine_packages.py intelligence_service.py studio_benchmark.py benchmark_process.py chunk_queue.py chunk_blender.py chunk_blender_fx.py chunk_proxy.py chunk_physics.py local_setup.py blender_setup.py blender_setup_files.py blender_setup_probe.py blend_import.py nevaeh_director.py portrait_trace.py "$ltk_app/Contents/Resources/"
+cp studio.py venture_incubator.py engine_packages.py intelligence_service.py studio_benchmark.py benchmark_process.py chunk_queue.py chunk_blender.py chunk_blender_fx.py chunk_proxy.py chunk_physics.py local_setup.py blender_setup.py blender_setup_files.py blender_setup_probe.py blend_import.py nevaeh_director.py portrait_trace.py "$ltk_app/Contents/Resources/"
 mkdir -p "$ltk_app/Contents/Resources/dialogue"
 cp dialogue/*.py dialogue/pose_vision.js "$ltk_app/Contents/Resources/dialogue/"
 cp macos/Stage3D.metal macos/AppIcon.icns "$ltk_app/Contents/Resources/"

@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from uuid import uuid4
 
-from blender_bridge_detector import Readiness, detect
+from blender_bridge_detector import PACKAGE, Readiness, detect, runtime_environment
 from chunk_physics import physics_in_chunk, valid_physics
 from chunk_quality import QUALITIES, output_size
 from worker_process import Cancelled, RenderProcessError, run_process, stop_process
@@ -95,9 +95,10 @@ def valid_tween(job):
 
 
 class BlenderBackend(VideoRenderBackend):
-    def __init__(self, binary, ffmpeg, physics_cache=None, physics_status=None, workflow=None):
+    def __init__(self, binary, ffmpeg, physics_cache=None, physics_status=None, workflow=None, managed_addon=None):
         self.binary, self.ffmpeg = binary, ffmpeg
         self.physics_cache, self.physics_status = physics_cache, physics_status
+        self.managed_addon = managed_addon
         self.render_threads = (workflow or {}).get("render_threads", 2)
         self.png_compression = (workflow or {}).get("png_compression", 3)
 
@@ -124,11 +125,17 @@ class BlenderBackend(VideoRenderBackend):
             config.write_text(json.dumps({**job, "files": str(files), "frames": str(folder / "frame-"),
                                           "engine": engine, "renderThreads": self.render_threads,
                                           "pngCompression": self.png_compression, "physicsCache": str(self.physics_cache) if self.physics_cache else None}))
-            run_process([self.binary, "--background", "--factory-startup", "--threads", str(self.render_threads),
-                         "--python-exit-code", "2", "--python", str(script), "--", str(config)],
-                        folder, cancelled, progress, timeout=900)
+            command = [self.binary, "--background", "--factory-startup", "--threads", str(self.render_threads)]
+            env = None
+            if self.managed_addon:
+                command.extend(["--disable-autoexec", "--addons", PACKAGE])
+                env = runtime_environment()
+                env.update(BLENDER_USER_SCRIPTS=str(self.managed_addon.parent.parent),
+                           BLENDER_USER_CONFIG=str(folder / "blender-config"))
+            command.extend(["--python-exit-code", "2", "--python", str(script), "--", str(config)])
+            run_process(command, folder, cancelled, progress, timeout=900, env=env)
 
-        engine = "cycles" if os.environ.get("LIGHTEK_BLENDER_ENGINE") == "cycles" else "eevee"
+        engine = "cycles" if self.managed_addon or os.environ.get("LIGHTEK_BLENDER_ENGINE") == "cycles" else "eevee"
         try:
             render(engine)
         except RenderProcessError as error:
@@ -261,8 +268,9 @@ class PluggableBackend(VideoRenderBackend):
 
 
 class ChunkQueue:
-    def __init__(self, root, atomic, executable, blender, workflow=None):
+    def __init__(self, root, atomic, executable, blender, workflow=None, blender_setup=None):
         self.root, self.atomic, self.executable, self.discover_blender = Path(root), atomic, executable, blender
+        self.blender_setup = blender_setup
         self.workflow = workflow
         self.lock = RLock()
         self.jobs, self.active = {}, {}
@@ -298,6 +306,9 @@ class ChunkQueue:
         self.atomic(self.folder(job["episodeId"], job["id"]) / "job.json", json.dumps(job).encode())
 
     def blender(self):
+        return self.blender_setup.binary(self.legacy_blender) if self.blender_setup else self.legacy_blender()
+
+    def legacy_blender(self):
         settings = self.root / "settings.json"
         path = json.loads(settings.read_bytes()).get("blender", "") if settings.is_file() else ""
         path = path or os.environ.get("LIGHTEK_BLENDER", "")
@@ -310,10 +321,13 @@ class ChunkQueue:
         ai = PluggableBackend()
         blender = self.blender()
         try:
-            bridge = detect(Path(__file__).resolve().parent, blender=blender).public()
+            def discover():
+                return detect(Path(__file__).resolve().parent, blender=blender).public()
+            bridge = self.blender_setup.bridge_status(discover) if self.blender_setup else discover()
         except (OSError, ValueError, RuntimeError):
             bridge = Readiness("incompatible_version").public()
-        return {"blender": blender or "", "worker": "Local command" if ai.command else "HTTP endpoint" if ai.endpoint else "",
+        guided = self.blender_setup is not None and self.blender_setup.system == "darwin"
+        return {"blender": (bool(blender) if guided else blender or ""), "guidedBlenderSetup": guided, "worker": "Local command" if ai.command else "HTTP endpoint" if ai.endpoint else "",
                 "ffmpeg": bool(self.executable("ffmpeg")), "parallelism": 1, "bridge": bridge}
 
     def dispatch(self, command, data):
@@ -569,7 +583,9 @@ class ChunkQueue:
                 raise ValueError("Install FFmpeg before rendering video chunks.")
             if job["backend"] == BACKENDS[0]:
                 workflow = self.workflow() if self.workflow else None
-                backend = BlenderBackend(self.blender(), ffmpeg, inputs.parent / ".physics-cache", physics_status, workflow)
+                addon = self.blender_setup.managed_addon() if self.blender_setup else None
+                backend = BlenderBackend(self.blender(), ffmpeg, inputs.parent / ".physics-cache", physics_status, workflow,
+                                         managed_addon=addon)
             else:
                 backend = PluggableBackend()
             with self.lock:

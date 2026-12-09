@@ -29,6 +29,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         application.addItem(withTitle: "Intelligence Preferences…",
                             action: #selector(showIntelligencePreferences(_:)), keyEquivalent: "").target = self
         addCommand("Local Dependency Setup…", "setup", to: application)
+        addCommand("Blender & Add-on Setup…", "blender-setup", to: application)
         addCommand("Save Metal Performance Readings…", "metal-performance", to: application)
         application.addItem(.separator())
         application.addItem(withTitle: "Quit Lightek Studio",
@@ -252,6 +253,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
     func applicationDidFinishLaunching(_ notification: Notification) {
         let configuration = WKWebViewConfiguration()
         configuration.userContentController.add(self, name: "saveFile")
+        configuration.userContentController.add(self, name: "blenderSetupPicker")
         configuration.userContentController.add(self, name: "portraitFit")
         configuration.userContentController.add(self, name: "voiceRack")
         configuration.userContentController.add(self, name: "lightekCloud")
@@ -502,8 +504,32 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         }
     }
 
+    private func blenderSetupPicker(_ message: WKScriptMessage) {
+        guard message.frameInfo.isMainFrame, let url = message.frameInfo.request.url,
+              let local = origin, url.scheme == local.scheme, url.host == local.host, url.port == local.port,
+              let kind = message.body as? String, kind == "bundle" || kind == "addon" else { return }
+        DispatchQueue.main.async {
+            let panel = NSOpenPanel()
+            panel.title = kind == "bundle" ? "Choose Blender.app" : "Choose the Studio add-on folder"
+            panel.canChooseFiles = kind == "bundle"
+            panel.canChooseDirectories = kind == "addon"
+            panel.allowsMultipleSelection = false
+            if kind == "bundle" { panel.allowedFileTypes = ["app"] }
+            panel.beginSheetModal(for: self.window) { answer in
+                DispatchQueue.main.async {
+                    let path = answer == .OK ? panel.url?.path ?? "" : ""
+                    if let script = self.javaScriptJSON([kind, path]) {
+                        message.webView?.evaluateJavaScript("window.lightekBlenderSetupPick?.(...\(script))",
+                                                            completionHandler: nil)
+                    }
+                }
+            }
+        }
+    }
+
     func userContentController(_ userContentController: WKUserContentController,
                                didReceive message: WKScriptMessage) {
+        if message.name == "blenderSetupPicker" { blenderSetupPicker(message); return }
         if message.name == "lightekCloud" { cloudMessage(message); return }
         if message.name == "metalStage" { metalMessage(message); return }
         if message.name == "portraitFit" { portraitMessage(message); return }

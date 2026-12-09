@@ -69,3 +69,15 @@ jobs:
           persist-credentials: false
       - name: Verify clean Rhubarb and Pocket TTS installation
         run: python3 studio-desktop/test/local-dependencies.py
+
+  blender-setup:
+    runs-on: macos-15-intel
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify Blender guided install on the Intel runner
+        env:
+          LTK_BLENDER_SETUP_LIVE_MAC: '1'
+        run: python3 studio-desktop/test/blender-setup.py SetupTest.test_real_mac_download_mount_and_registration

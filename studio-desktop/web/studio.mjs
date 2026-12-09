@@ -28,6 +28,7 @@ import {applyEditorialTracks,assembleEpisode,biblePack,buildPackReels,editableCu
 import {deliveryFrames,deliveryRates,rateNumber,renderJob,renderRange} from './render-queue.mjs';
 import {parseGLB,loadStageTextures,textureURL,validateRig} from './stage3d-assets.mjs';
 import {dependencySetup} from './local-setup.mjs';
+import {blenderSetup} from './blender-setup.mjs';
 import {dailyAngles,groupBlocking,lensKits} from './stage3d-cinema.mjs';
 import {invalidateMotion,motionPosition,workshopLayout} from './stage3d-motion.mjs';
 import {extendedStageControls,extendedObjectControls,gripControls,typeDefaults,atmosphereDefaults,precipitationDefaults,stormDefaults} from './stage3d-controls.mjs';
@@ -716,16 +717,16 @@ async function startStudio() {
     const config=project.videoRender??{backend:chunkBackend,chunkSeconds};
     const info=chunkSettings;
     const readiness={ready:'Add-on bridge ready',blender_missing:'Blender missing',
-      addon_missing:'Lightek Studio add-on missing',incompatible_version:'Incompatible Blender or add-on version'};
+      standalone:'Standalone mode (local-mac)',addon_missing:'Lightek Studio add-on missing',incompatible_version:'Incompatible Blender or add-on version'};
     const bridge=info?.bridge;
     return heading('Chunk render settings',
       select('Project video backend','chunks-projectBackend',videoBackends,config.backend)+
       select('Project render quality','chunks-projectQuality',chunkQualities,config.quality??'final')+
       field('Seconds per chunk','chunks-seconds',config.chunkSeconds,1,6,1)+
-      '<label>Blender executable<input id="chunk-blender-path" value="'+escapeHTML(info?.blender??'')+
-      '" placeholder="Auto-discover Blender"></label>'+
-      '<div class="actions">'+button('Save Blender Path','data-action="chunks-settings"')+
-      button('Refresh Worker Status','data-action="chunks-refresh"')+'</div>'+
+      (info?.guidedBlenderSetup?'<div class="actions">'+button('Blender & Add-on Setup','data-action="blender-setup"')+'</div>':
+        '<label>Blender executable<input id="chunk-blender-path" value="'+escapeHTML(info?.blender??'')+
+        '" placeholder="Auto-discover Blender"></label><div class="actions">'+button('Save Blender Path','data-action="chunks-settings"')+'</div>')+
+      '<div class="actions">'+button('Refresh Worker Status','data-action="chunks-refresh"')+'</div>'+
       '<p>'+escapeHTML(info?(info.blender?'Blender executable found':'Blender unavailable')+' · '+
         (info.worker||'AI worker unconfigured')+' · '+(info.ffmpeg?'FFmpeg ready':'FFmpeg required'):'Checking render workers…')+'</p>'+
       (bridge?'<p>'+escapeHTML((readiness[bridge.state]??bridge.state)+
@@ -3467,6 +3468,7 @@ async function startStudio() {
     if(exporting||sequenceLoading)return;
     if(key.startsWith('caption-'))return captionAction(key.slice(8));
     if(key==='local-dependency-setup')return setup.open();
+    if(key==='blender-setup')return blenderInstaller.open();
     if(key.startsWith('rack-')&&key!=='rack-focus')return voiceRackAction(key);
     if(key.startsWith('utterance-'))return dialogueAction(key);
     if(key.startsWith('rigedit-'))return rigAction(key);
@@ -4772,10 +4774,15 @@ async function startStudio() {
       return action(key);
     };
   }
+  const blenderInstaller=blenderSetup({api,changed:async result=>{
+    caps.blender=result.blender;
+    if(tab==='Chunks')await refreshChunkSettings();
+  }});
   const setup=dependencySetup({api,capabilities:caps,escapeHTML,changed:drawPanel,onError:report});
   if(caps.nativeUSDZ)setup.firstRun().catch(report);
   const nativeCommands=new Map([
     ['setup',()=>setup.open()],
+    ['blender-setup',()=>blenderInstaller.open()],
     ['metal-performance',async()=>{
       const sample=metalPreview?.performanceReport();
       if(!sample)throw new Error('Enable Metal preview in a 3D scene and play or scrub before saving performance readings.');

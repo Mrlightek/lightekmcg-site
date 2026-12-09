@@ -13,6 +13,22 @@ The bridge supports the Studio add-on series 3.4.4 through 3.x. Blender 3.6 is t
 
 By default Studio searches PATH, the trusted Studio resource directory, Mac Applications, standard Windows installations, and the current platform’s Blender add-on profile. Explicit overrides are `--blender` and `--addon` or the local `LIGHTEK_BLENDER` and `LIGHTEK_BLENDER_ADDON` environment settings. The add-on path can be the extracted `lightek_blender_tools` folder or its parent. An explicit relative path is resolved from the project root for CLI jobs. The app readiness check resolves its relative add-on override from Studio resources. Automatic discovery ignores executable packages placed inside a project.
 
+## Set up Blender from the Mac app
+
+Open **Lightek Studio → Blender & Add-on Setup…** or **Chunk render settings → Blender & Add-on Setup**. The setup window opens on request and downloads only after you choose **Download and Install**.
+
+| Choice | What happens |
+| --- | --- |
+| **Auto-Detect Existing Blender** | Scans standard installations and verifies the executable and add-on pairing. Use the native pickers to choose a specific `Blender.app` or Lightek Studio add-on folder, then **Verify and Link**. Studio saves the link after a one-frame headless CPU render verifies the bridge. |
+| **Guided Install** | Downloads the pinned Blender 3.6.23 disk image for Intel or Apple silicon, verifies its SHA-256 against the official Blender release checksums, and verifies the bundled Lightek Studio 3.4.4 add-on ZIP. Studio copies Blender into its private Tools directory, installs and enables the add-on for Studio's managed worker, and runs the same headless PNG test before activating the install. |
+| **Standalone Mode** | Persists the `local-mac` selection. Native Stage, PNG-first rendering and editorial delivery remain available. Choose a Blender configuration again to run jobs that explicitly target the headless Blender backend. |
+
+Progress shows checking, downloading, SHA-256 verification, installation, bridge verification, and readiness. Closing the setup dialog lets the task continue. **Cancel Setup** stops the task and removes incomplete files after the current disk-image operation can be safely cleaned up. A failed or canceled setup preserves the prior selection. Guided installation needs about 2 GB of free space. Studio uses the current user's Application Support directory and a relative installation identifier. Existing app links are stored locally as absolute file paths. Project bundles carry neither those paths nor installer data.
+
+Blender settings and the add-on from Guided Install are scoped to Studio's worker. The managed worker uses Cycles CPU so it can run on the Intel Iris baseline without depending on GPU compute. Setup does not request administrator privileges or write to the system Blender installation. The installer exposes fixed diagnostic codes, and raw child output stays out of its logs.
+
+Run the portable setup tests with `python3 studio-desktop/test/blender-setup.py`. Set `LTK_BLENDER_SETUP_TEST_BINARY` to a verified Blender 3.6 executable to test the real bundled add-on and a PNG dry run. On macOS, `LTK_BLENDER_SETUP_LIVE_MAC=1` enables the end-to-end disk image installation test in a temporary Tools folder. The Intel macOS CI runner exercises the installation separately from Big Sur hardware acceptance.
+
 ## Submit a job
 
 From the repository root, use Python 3.9+ and a local trusted Blender and add-on installation:

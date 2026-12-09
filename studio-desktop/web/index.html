@@ -150,6 +150,39 @@
     <button id="dependency-close" type="button">Done</button>
   </div>
 </section>
+<section id="blender-setup" class="portrait-prep" role="dialog" aria-modal="true" aria-labelledby="blender-setup-title" hidden>
+  <div class="dependency-card">
+    <h2 id="blender-setup-title">Blender &amp; Add-on Setup</h2>
+    <p id="blender-setup-mode"></p>
+    <div id="blender-setup-options">
+      <article>
+        <h3>Auto-Detect Existing Blender</h3>
+        <p>Check standard locations, or choose Blender.app and an optional add-on folder.</p>
+        <button type="button" data-blender-action="detect">Auto-Detect</button>
+        <button type="button" data-blender-picker="bundle">Choose Blender.app…</button>
+        <button type="button" data-blender-picker="addon">Choose Add-on Folder…</button>
+        <button type="button" data-blender-action="link" hidden>Verify and Link</button>
+        <p id="blender-setup-selection" hidden></p>
+      </article>
+      <article>
+        <h3>Guided Install</h3>
+        <p>Download Blender <span id="blender-setup-release"></span> from Blender.org and install the bundled Studio add-on in this app’s local Tools folder.</p>
+        <button type="button" data-blender-action="install">Download and Install</button>
+      </article>
+      <article>
+        <h3>Standalone Mode</h3>
+        <p>Use the native GIMP → CAD → JS → PNG pipeline with the local-mac worker.</p>
+        <button type="button" data-blender-action="standalone">Use Standalone Mode</button>
+      </article>
+    </div>
+    <p id="blender-setup-progress" role="status" aria-live="polite"></p>
+    <progress id="blender-setup-percent" max="100" aria-label="Blender download progress" hidden></progress>
+    <div class="actions">
+      <button id="blender-setup-cancel" type="button" data-blender-action="cancel" hidden>Cancel Setup</button>
+      <button id="blender-setup-close" type="button">Done</button>
+    </div>
+  </div>
+</section>
 <section id="portrait-prep" class="portrait-prep" role="dialog" aria-modal="true" aria-labelledby="portrait-heading" hidden>
   <div class="portrait-prep-card">
     <h2 id="portrait-heading">Prepare portrait</h2>

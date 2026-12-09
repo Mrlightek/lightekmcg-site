@@ -22,6 +22,7 @@ import webbrowser
 from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile
 
 import local_setup
+from blender_setup import BlenderSetup, SetupError
 from chunk_queue import ChunkQueue
 from intelligence_service import IntelligenceService
 from lightek_intelligence.store import default_workflow_path
@@ -35,6 +36,7 @@ ROOT = Path(__file__).resolve().parent
 TOKEN = secrets.token_urlsafe(24)
 JOBS = None
 CHUNKS = None
+BLENDER_SETUP = None
 INTELLIGENCE = None
 QUEUE_LOCK = Lock()
 QUEUE_JOB_CAP = 12
@@ -178,6 +180,10 @@ class StudioHandler(SimpleHTTPRequestHandler):
 
     @staticmethod
     def blender():
+        return BLENDER_SETUP.binary(StudioHandler.discover_blender) if BLENDER_SETUP else StudioHandler.discover_blender()
+
+    @staticmethod
+    def discover_blender():
         mac = Path("/Applications/Blender.app/Contents/MacOS/Blender")
         return executable("blender") or (str(mac) if mac.is_file() else None)
 
@@ -205,6 +211,13 @@ class StudioHandler(SimpleHTTPRequestHandler):
                 else:
                     local_setup.install(request["tool"], custom_worker_file().is_file())
                 self.send_json({"started": True}, 202)
+            elif path == ["", "api", "blender-setup"] and BLENDER_SETUP:
+                try:
+                    self.send_json(BLENDER_SETUP.start(json.loads(self.body(16384))))
+                except SetupError as error:
+                    self.send_json({"error": str(error)}, 400)
+                except (ValueError, OSError):
+                    self.send_json({"error": "setup_failed"}, 400)
             elif path == ["", "api", "portrait", "trace"]:
                 self.send_json({"trace": fit_portrait(json.loads(self.body(205_000)))})
             elif path == ["", "api", "asset", "usdz"]:
@@ -709,7 +722,7 @@ try {
 
 
 def main():
-    global JOBS, CHUNKS, INTELLIGENCE
+    global JOBS, CHUNKS, INTELLIGENCE, BLENDER_SETUP
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", default=0, type=int)
     parser.add_argument("--no-browser", action="store_true")
@@ -718,10 +731,11 @@ def main():
     with tempfile.TemporaryDirectory(prefix="lightek-studio-") as JOBS:
         with ThreadingHTTPServer(("127.0.0.1", options.port), StudioHandler) as server:
             chunks = os.environ.get("LIGHTEK_CHUNK_DIR") or (queue_directory().parent / "Rendered Chunks")
+            BLENDER_SETUP = BlenderSetup(queue_directory().parent / "Tools" / "Blender")
             workflow = options.workflow_store or default_workflow_path()
             INTELLIGENCE = IntelligenceService(workflow, lambda: CHUNKS.dispatch("busy", {})["busy"], lambda: CHUNKS.blender())
-            CHUNKS = ChunkQueue(chunks, atomic_bytes, executable, StudioHandler.blender,
-                                workflow=INTELLIGENCE.render_config)
+            CHUNKS = ChunkQueue(chunks, atomic_bytes, executable, StudioHandler.discover_blender,
+                                workflow=INTELLIGENCE.render_config, blender_setup=BLENDER_SETUP)
             try:
                 INTELLIGENCE.start()
             except (ValueError, OSError, sqlite3.Error):
@@ -741,6 +755,7 @@ def main():
                 pass
             finally:
                 INTELLIGENCE.close()
+                BLENDER_SETUP.shutdown()
                 CHUNKS.shutdown()
 
 

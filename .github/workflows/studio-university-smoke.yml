@@ -51,3 +51,5 @@ jobs:
         run: python studio-desktop/test/university-degree.py
       - name: Check local Blender bridge readiness and contracts
         run: python studio-desktop/test/blender-bridge.py
+      - name: Check optional Blender setup, rollback, and standalone mode
+        run: python studio-desktop/test/blender-setup.py

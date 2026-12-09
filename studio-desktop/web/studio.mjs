@@ -4786,6 +4786,8 @@ async function startStudio() {
     ['metal-performance',async()=>{
       const sample=metalPreview?.performanceReport();
       if(!sample)throw new Error('Enable Metal preview in a 3D scene and play or scrub before saving performance readings.');
+      const bridge=(await chunkRequest('settings',{})).bridge;
+      sample.bridgeMode=bridge?.state==='ready'?'bridge':bridge?.state==='standalone'?'standalone':'unverified';
       await download(new Blob([JSON.stringify(sample,null,2)],{type:'application/json'}),'Lightek-Metal-Performance.json');
     }],
     ['3d-usdz',()=>{switchTab('3D');return stage3DAction('3d-usdz');}],

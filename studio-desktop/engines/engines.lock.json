@@ -1,9 +1,9 @@
 {
   "engines": {
     "blender-bridge": {
-      "archive": "blender-bridge-1.1.0.zip",
-      "sha256": "ef343710073de03a6971669ff1185f9db9a6757c2214b3885167b3c09dd70184",
-      "version": "1.1.0"
+      "archive": "blender-bridge-1.2.0.zip",
+      "sha256": "79525e37c99d93897c05943c01fc4b7781673427e14fbf8c4ff3be6c06fcff0d",
+      "version": "1.2.0"
     },
     "cad": {
       "archive": "cad-1.0.0.zip",
@@ -16,9 +16,9 @@
       "version": "1.0.0"
     },
     "lightek-intelligence": {
-      "archive": "lightek-intelligence-1.12.0.zip",
-      "sha256": "ff3af450d826a49f724d10eeeabc6109494ac3975540d6488d0df0914c1068ff",
-      "version": "1.12.0"
+      "archive": "lightek-intelligence-1.13.0.zip",
+      "sha256": "4a81bce556ce18d78524456d1dceffcfbd86dcf5130beff724a8341abe407438",
+      "version": "1.13.0"
     },
     "png-delivery": {
       "archive": "png-delivery-1.2.0.zip",

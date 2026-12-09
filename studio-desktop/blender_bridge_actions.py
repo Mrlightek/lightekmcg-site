@@ -4,6 +4,7 @@ from array import array
 import math
 
 import bpy
+from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Matrix, Vector
 
 from blender_bridge import project_file
@@ -39,7 +40,14 @@ def camera_metrics(scene, job):
     error = (position - Vector(points[origin]["world_position_mm"])).length
     if not math.isfinite(error) or error > 1:
         raise ActionFailure("camera_anchor_mismatch")
-    metrics = {"camera_error_mm": round(error)}
+    metrics = {"camera_error_mm": round(error), "camera_focal_um": round(camera.data.lens * 1000)}
+    frame_anchor = options.get("camera_frame_anchor_id")
+    if frame_anchor:
+        world = Vector(points[frame_anchor]["world_position_mm"]) / unit_mm(scene)
+        view = world_to_camera_view(scene, camera, world)
+        if view.z <= 0 or not all(math.isfinite(value) and abs(value) <= 100 for value in (view.x, view.y)):
+            raise ActionFailure("camera_anchor_mismatch")
+        metrics["camera_frame_ppm"] = [round(value * 1000000) for value in (view.x, view.y)]
     target = options.get("camera_target_anchor_id")
     if target:
         aim = Vector(points[target]["world_position_mm"]) - position

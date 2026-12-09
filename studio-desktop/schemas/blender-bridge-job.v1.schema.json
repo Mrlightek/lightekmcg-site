@@ -211,6 +211,9 @@
           "type": "string",
           "pattern": "^[A-Za-z0-9_]{1,36}$",
           "maxLength": 36
+        },
+        "camera_frame_anchor_id": {
+          "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
         }
       },
       "required": [],

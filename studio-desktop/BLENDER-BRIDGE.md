@@ -69,3 +69,37 @@ python studio-desktop/test/blender-bridge.py
 ```
 
 Set `LTK_LIVE_BRIDGE=1` to run the Blender smoke tests with the local executable. They exercise the packaged entry-point layout with a synthetic add-on, both PNG presets, camera locks, retargeting, material/groom/SSS passes, alpha extraction, sign assembly, and failure cleanup. Use the same command on Intel Big Sur with a compatible Blender release for native acceptance.
+
+## Intel Big Sur acceptance · Signed / Nerd Gang
+
+Run this from a checkout of `studio/standalone-desktop` with Python 3.9+, Pillow, Node, FFmpeg, and ffprobe. In the Mac app, start from **File → Open Signed Example**. The acceptance script produces its own small waiting-room geometry from the Signed CAD fixture and keeps it separate from the editable `Signed` project.
+
+### Saved project and viewport evidence
+
+Collect **standalone first**, then **bridge**, so the verified Blender selection is active when you start the command. Use a clean sample copy for each session:
+
+1. Select **Standalone Mode** in **Blender & Add-on Setup**. Name the show project `Signed Bridge QA standalone` and change the **Waiting room** master shot focal length to **24 mm**. Generate or import and select a take on one dialogue line. Keep Nevaeh and Havic, and keep all three camera cuts. Save to `standalone/edited.ltkstudio`.
+2. Reopen that file in the app. Play through the camera cuts and confirm the take is audible and the 24 mm change survived. Save the reopened project to `standalone/reopened.ltkstudio`. Export the complete timeline to `standalone/timeline.mp4`. Save a plain text file called `standalone/playback-confirmed.txt` containing `standalone` only after reviewing playback.
+3. Enable the 3D Stage and **Metal preview** for the viewport capture. Play continuously for at least 3 seconds, then choose **Save Metal Performance Readings…** and save to `standalone/metal.json`. Use a fresh app session for each mode so the sample buffer contains that mode’s readings.
+4. Select or install a verified Blender and Studio add-on pair. Repeat the project steps with the title `Signed Bridge QA bridge`, the evidence files in `bridge/`, and the playback marker `bridge`. In this mode, run a **Headless Blender** Storyboard chunk and verify it appears on Picture before publishing a separate bridge-backed editorial export if the chunk is detached from the original timeline. Record the Metal samples while the CPU Blender worker is active to measure contention. The acceptance harness verifies the manifest-based PNG-to-mux path separately from these editor actions.
+
+The two mode folders share one parent directory. Preserve the edited and reopened project copies exactly. The harness verifies the saved title, cast, focal edit, active take, reopened project equivalence, and H.264/AAC export timing in each mode. The playback marker is a human observation. Metal validation uses continuous frame samples from both captures, recomputes p95 and max, and checks that captures identify Intel Iris on an x86_64 Big Sur host. A frame of 100 ms or more is a stall. A p95 above 50 ms without a stall opens an optimization finding. Missing or insufficient device evidence leaves hardware acceptance open.
+
+```sh
+python3 studio-desktop/verify_bridge.py \
+  --output ./bridge-acceptance-final \
+  --evidence ./signed-device-evidence \
+  --quality final \
+  --workflow-store "$HOME/Library/Application Support/Lightek Studio/Intelligence/workflow.sqlite3" \
+  --learner engine_li_001
+```
+
+Choose a new output directory each run. If using an external install, add `--blender /path/to/Blender` and `--addon /path/to/lightek_blender_tools`. Without `--evidence` the script performs the automated checks only. Exit 0 means every rubric check passed, 2 means the report was written with incomplete or failed checks, and 1 means the harness could not evaluate its inputs. Open the evidence report at `acceptance.json`. The three render receipts remain in their preset folders alongside the separate camera reference and saved request manifests. The approved Standard 35 PNGs pass through Studio’s evaluated JS frame states, animated raster blur and overlays, and the same PNG assembly/mux function used by the NLE. The harness checks both codec streams, frame count, synchronized duration, and non-silent test audio.
+
+### Intelligence review and University grading
+
+With `--workflow-store`, the run automatically records bridge capability, camera drift, bad PNG handoff, failed round trip, and frame-stall findings on `should/*`. Outside the stall threshold, p95 overruns create `could/*` benchmark candidates. Reported metrics use the validated job receipts and normalized frame observations. The Native Intelligence Preferences panel shows these alongside workflow proposals. A finding retains its exact `main` snapshot and cannot merge by itself. Run a separate controlled optimizer benchmark before merging any configuration change. To reset an evidence branch while leaving trusted configuration untouched, use `verify_bridge.py --workflow-store <db> --reset-branch <branch> --snapshot <original-main>`.
+
+In **Plan → Lightek University**, expand **LAB-BRG-302-01 · Headless Blender Bridge**, choose the creator or **Lightek Intelligence** candidate, and load `acceptance.json`. This grades the same pinned checks and saves a hash-chained calibration event on the corresponding learner ledger. You can export the schema-valid lab record. Calibration leaves credentials pending and makes no changes to University `main` or the engine’s routing rules. The engine display name is `engine_li_001`; its ledger learner reference uses the existing opaque engine format.
+
+Run the portable tests with `python3 studio-desktop/test/bridge-acceptance.py`. Set `LTK_BLENDER_QA_BINARY` to an installed Blender 3.6 executable to exercise real camera preset rendering and verified muxing with the bundled add-on. That run is portable and does not substitute for Intel Iris viewport and Mac UI acceptance.

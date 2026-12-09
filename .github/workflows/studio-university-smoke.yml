@@ -53,3 +53,5 @@ jobs:
         run: python studio-desktop/test/blender-bridge.py
       - name: Check optional Blender setup, rollback, and standalone mode
         run: python studio-desktop/test/blender-setup.py
+      - name: Check bridge acceptance, workflow snapshots, and both University candidates
+        run: python studio-desktop/test/bridge-acceptance.py

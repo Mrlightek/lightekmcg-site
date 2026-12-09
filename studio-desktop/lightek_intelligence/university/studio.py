@@ -21,6 +21,12 @@ def action(name, data, ledger=None):
             for assessment in [university.catalog.get(target)]
         ]
         return catalog
+    if name == "bridge-grade" and data.keys() == {"telemetry", "candidate"}:
+        check(data["candidate"] in ("creator", "engine_li_001"), "Unknown bridge lab candidate.")
+        if data["candidate"] == "engine_li_001":
+            from .degree_rules import DegreeCurriculum
+            university = University(university.path.with_name("intelligence-degree.sqlite3"), DegreeCurriculum())
+        return university.submit_bridge(data["telemetry"])
     if name == "lesson" and data.keys() == {"assessment", "receipt"}:
         return university.lesson(data["assessment"], data["receipt"])
     if name == "enroll" and data.keys() == {"assessment"}:

@@ -69,13 +69,13 @@ def validate_manifest(job):
         "assemble_sign_recipe": {"sign_anchor_id", "sign_recipe", "sign_label"},
     }
     required = per_action.get(job["action"], set())
-    allowed = required | {"camera_anchor_id", "camera_target_anchor_id"}
+    allowed = required | {"camera_anchor_id", "camera_target_anchor_id", "camera_frame_anchor_id"}
     if job["action"] == "bake_lookdev_pass":
         allowed |= {"lookdev_pass", "lookdev_subject"}
         require((options.get("lookdev_pass", "diffuse") != "diffuse") == ("lookdev_subject" in options),
                 "bridge", "camera-space look development requires a named subject")
     require(required <= options.keys() <= allowed, "bridge", "invalid action options")
-    require("camera_target_anchor_id" not in options or "camera_anchor_id" in options,
+    require(not ({"camera_target_anchor_id", "camera_frame_anchor_id"} & options.keys()) or "camera_anchor_id" in options,
             "bridge", "camera aim lock requires a position anchor")
     if "photo_path" in options:
         portable(options["photo_path"], "bridge")
@@ -86,7 +86,7 @@ def validate_manifest(job):
                     "bridge", "bone map must be one-to-one")
     try:
         anchors = resolve_anchors(job["continuity_state"]["anchors"])
-        for key in ("camera_anchor_id", "camera_target_anchor_id", "sign_anchor_id"):
+        for key in ("camera_anchor_id", "camera_target_anchor_id", "camera_frame_anchor_id", "sign_anchor_id"):
             require(key not in options or options[key] in anchors, "bridge", "unknown action anchor")
     except Invalid:
         raise Invalid("Bridge continuity anchors are invalid.") from None

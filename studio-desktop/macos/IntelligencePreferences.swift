@@ -263,7 +263,9 @@ final class IntelligencePreferences: NSObject {
     }
 
     @objc private func updateReview() {
-        if let row = selection {
+        if let note = selection?["bridge_note"] as? String {
+            review.stringValue = note
+        } else if let row = selection {
             let score = (row["score"] as? Double ?? 0) / 2
             let outcome: String
             if row["merged"] as? Bool == true { outcome = "Merged" }

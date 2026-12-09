@@ -23,7 +23,7 @@ const inputLabels={graphics:['Foreground red','Background red','Matte coverage',
 
 export function mountUniversity(root,{request,capture,download}) {
   let catalog, tracks=[], course='graphics', lessonId, state, shot, busy=false, message='', failed=false;
-  let draftBranch='', sampleRole='foreground', focusReturn;
+  let draftBranch='', sampleRole='foreground', focusReturn, bridgeAttempt, bridgeCandidate='creator';
   const recipes=new Map();
   const options={preset:'draft',alpha:128,margin:50,transition:0,ready:0,handles:12};
   const currentTrack=()=>tracks.find(track=>track.course_id===course);
@@ -108,6 +108,18 @@ export function mountUniversity(root,{request,capture,download}) {
       if(!busy)root.insertAdjacentHTML('beforeend','<button type="button" data-university="retry">Retry</button>');
       return;
     }
+    root.insertAdjacentHTML('beforeend',`<details class="university-bridge" ${bridgeAttempt?'open':''}>
+      <summary>LAB-BRG-302-01 · Headless Blender Bridge</summary>
+      <p>Grade an acceptance.json file from the Intel Mac verification harness.</p>
+      <label>Candidate <select data-university="bridge-candidate" ${busy?'disabled':''}>
+        ${option('creator','My University record',bridgeCandidate)}
+        ${option('engine_li_001','Lightek Intelligence',bridgeCandidate)}</select></label>
+      <label>Acceptance report <input type="file" accept=".json,application/json" data-university="bridge-file" ${busy?'disabled':''}></label>
+      ${bridgeAttempt?`<p>Mastery ${bridgeAttempt.mastery.score}/100 · ${bridgeAttempt.lab.passed?'Passed':'Needs practice'} · Credential pending</p>
+        <ul>${bridgeAttempt.lab.checks.map(check=>`<li>${escape(check.name)} · ${check.passed?'Met':'Missing or failed'}</li>`).join('')}</ul>
+        ${bridgeAttempt.branches.length?`<ul>${bridgeAttempt.branches.map(branch=>`<li><code>${escape(branch.branch_name)}</code> · ${escape(branch.focus)}</li>`).join('')}</ul>`:''}
+        <button type="button" data-university="bridge-export">Save Bridge Lab Record</button>`:''}
+    </details>`);
     const lab=currentLesson(), grade=lab.evaluation.rubric, draft=recipe(), {values,problem}=measurements();
     const blocked=state?.requires.length||!state||(state.optional&&!draftBranch);
     root.insertAdjacentHTML('beforeend',`<fieldset class="university-body" ${busy?'disabled':''}>
@@ -168,6 +180,18 @@ export function mountUniversity(root,{request,capture,download}) {
   });
   root.addEventListener('change',event=>{
     const target=event.target, action=target.dataset.university;
+    if(action==='bridge-candidate'){bridgeCandidate=target.value;return;}
+    if(action==='bridge-file'){
+      const file=target.files[0];
+      if(file)perform(async()=>{
+        if(file.size>512000)throw new Error('Choose a small acceptance.json report.');
+        const artifact=JSON.parse(await file.text());
+        const result=await request('bridge-grade',{telemetry:artifact.telemetry,candidate:bridgeCandidate});
+        bridgeAttempt=result.record;
+        announce('Bridge calibration recorded.');
+      });
+      return;
+    }
     if(action==='course'||action==='lesson'){
       perform(async()=>{
         if(action==='course'){course=target.value;shot=null;options.ready=0;}
@@ -194,6 +218,9 @@ export function mountUniversity(root,{request,capture,download}) {
         y:Math.min(shot.preview.height-1,Math.max(0,Math.floor((event.clientY-top)/height*shot.preview.height)))};
       paint();return;
     }
+    if(action==='bridge-export')perform(async()=>{
+      await download(new Blob([JSON.stringify(bridgeAttempt,null,2)+'\n'],{type:'application/json'}),'LAB-BRG-302-01-record.json');
+    });
     if(action==='retry')perform(initialize);
     if(action==='add'){recipe().steps.push({op:'add',a:'',b:''});paint();}
     if(action==='remove'){recipe().steps.pop();paint();}

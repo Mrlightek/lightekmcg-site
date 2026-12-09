@@ -13,7 +13,7 @@ export function createMetalPreview(canvas,button,fallback) {
   let enabled=false, displayed=false, request=0, inFlight=0, timeout, queued;
   let metrics=null;
   const samples=[];
-  let known=new Set(),meshReady=profile.mesh===true,renderingMesh=false;
+  let known=new Set(),meshReady=profile.mesh===true,renderingMesh=false,renderingContinuous=false;
   function meshFailed(){
     meshReady=false;
     reset();
@@ -48,7 +48,15 @@ export function createMetalPreview(canvas,button,fallback) {
     const id=++request;
     inFlight=id;
     renderingMesh=false;
-    timeout=setTimeout(()=>renderingMesh?meshFailed():reset(true),2500);
+    renderingContinuous=frame.continuous;
+    timeout=setTimeout(()=>{
+      if(renderingMesh&&renderingContinuous&&samples.length){
+        const previous=samples[samples.length-1];
+        samples.push({...previous,continuous:true,sampleMilliseconds:2500,timeout:true,capturedAt:new Date().toISOString()});
+        if(samples.length>300)samples.shift();
+      }
+      if(renderingMesh)meshFailed();else reset(true);
+    },2500);
     const started=performance.now();
     try {
       if(meshReady&&frame.project.use3D!==false&&frame.project.stage3d){
@@ -90,7 +98,7 @@ export function createMetalPreview(canvas,button,fallback) {
     button.title=metrics?`Metal 3D mesh renderer · ${metrics.fps.toFixed(1)} fps · ${metrics.milliseconds.toFixed(1)} ms · ${metrics.shadowSize}px shadows`:renderingMesh?'Metal 3D mesh renderer':profile.title;
     if(metrics){
       button.dataset.performance=JSON.stringify(metrics);
-      samples.push({...metrics,capturedAt:new Date().toISOString()});
+      samples.push({...metrics,continuous:renderingContinuous,capturedAt:new Date().toISOString()});
       if(samples.length>300)samples.shift();
     }
     else delete button.dataset.performance;

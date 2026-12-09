@@ -43,6 +43,7 @@ class Progress:
         self.policy = dict(DEFAULT_POLICY)
         self.branches = {}
         self.attempts = {}
+        self.bridge_calibrations = {}
         self.advancements = {}
         self.merges = {}
         self.attempt_rollbacks = {}
@@ -99,6 +100,12 @@ class Progress:
             else:
                 check(target not in self.passed, "Prerequisite already mastered.")
             self.branches[data["name"]] = {**data, "status": "open"}
+        elif kind == "bridge_calibration":
+            from ..bridge_telemetry import lab_record
+            shape(data, "evidence lab_record")
+            expected = lab_record(data["evidence"], self.learner, recorded_at=record["at"])
+            check(content_id(expected) == content_id(data["lab_record"]), "Bridge calibration evidence mismatch.")
+            self.bridge_calibrations[digest] = data["lab_record"]
         elif kind == "attempt":
             fields = "target branch result"
             artifacts = type(data) is dict and "artifact_evidence" in data
@@ -273,6 +280,10 @@ class University:
                 def append(kind, data):
                     record = {"seq": len(progress.events), "previous": progress.events[-1]["digest"] if progress.events else None,
                               "at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ"), "kind": kind, "data": data}
+                    if kind == "bridge_calibration":
+                        from ..bridge_telemetry import lab_record
+                        record["data"] = {**data, "lab_record": lab_record(data["evidence"], progress.learner,
+                                                                          recorded_at=record["at"])}
                     record["digest"] = content_id(record)
                     progress.apply(record)
                     db.execute("INSERT INTO ledger VALUES (?, ?)", (record["seq"], json.dumps(record, separators=(",", ":"))))
@@ -366,6 +377,12 @@ class University:
             merged = self.apply_merge(p, append, receipt, automatic=True)
         return {"attempt": receipt, "result": result, "should_enroll": target if not result["passed"] else None,
                 "remediation_branch": remedy, "merged": merged, "record": project(p, receipt)}
+
+    def submit_bridge(self, evidence):
+        def operation(p, append):
+            entry = append("bridge_calibration", {"evidence": evidence})
+            return {"receipt": entry, "record": p.bridge_calibrations[entry], "snapshot": p.main}
+        return self.transact(operation, write=True, initialize=True)
 
     def record(self, receipt):
         return self.transact(lambda p, _: project(p, receipt))

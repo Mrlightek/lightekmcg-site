@@ -1,6 +1,7 @@
 """Local host policy, cancellable idle jobs, and Preferences projections."""
 
 from contextlib import contextmanager
+import json
 from pathlib import Path
 import re
 import sqlite3
@@ -12,6 +13,7 @@ from benchmark_process import BenchmarkInterrupted
 from engine_packages import canonical, digest, registry, verified_packages
 from lightek_intelligence import DEFAULT_CONFIG, WorkflowStore, evaluate, trusted_config
 from lightek_intelligence.activity import render_active
+from lightek_intelligence.bridge_telemetry import projected
 from lightek_intelligence.policy import SETTING_LIMITS
 from studio_benchmark import collect
 
@@ -127,7 +129,10 @@ class IntelligenceService:
 
     def status(self):
         with self.lock, WorkflowStore(self.store) as store:
-            return {"main": store.main(), "proposals": store.review(),
+            bridge = [{"branch": finding["branch"], "bridge_note": finding["note"],
+                       "stale": finding["snapshot"] != store.main()["commit"], "passed": False}
+                      for finding in reversed(projected(store)) if not finding["reset"]][:30]
+            return {"main": store.main(), "proposals": store.review() + bridge,
                     "history": store.history(limit=15), "benchmark": dict(self.job),
                     "waiting_for_idle": self.active() or self.clock() - self.last_activity < QUIET_SECONDS}
 
@@ -143,6 +148,13 @@ class IntelligenceService:
         if action not in needs or (data.keys() != needs[action] and not modern_policy):
             raise ValueError("Invalid Intelligence request.")
         if action == "report":
+            with self.lock, WorkflowStore(self.store) as store:
+                finding = next((row for row in projected(store) if row["branch"] == data["branch"]), None)
+            if finding is not None:
+                text = "\n".join((finding["branch"], finding["role"], finding["note"],
+                                   "Main snapshot " + finding["snapshot"], "",
+                                   json.dumps(finding["evidence"], sort_keys=True, indent=2)))
+                return {"text": text, "bridge_finding": finding}
             try:
                 engine_set = self.verify_engines()
             except (OSError, ValueError):

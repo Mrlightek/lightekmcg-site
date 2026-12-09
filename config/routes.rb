@@ -339,8 +339,10 @@ end
   get "/api/studio/capabilities", to: "api/studio/capabilities#index", as: :api_studio_capabilities
   get "/employee/software-library", to: "employee/software_library#index", as: :employee_software_library
   get "/dashboard/nevaeh", to: "dashboard/nevaeh_os#index", as: :dashboard_nevaeh_os
+  get "/dashboard/university/workspace", to: "dashboard/university#workspace", as: :university_workspace, format: false
   scope "/dashboard/university", controller: "dashboard/university", defaults: { format: :json } do
     get "/", action: :index, as: :dashboard_university
+    get "/labs/:lab_id", action: :lab, constraints: { lab_id: /[A-Z0-9-]+/ }
     post "/", action: :create
     get "/:id", action: :show, constraints: { id: /[0-9]+/ }
     get "/:id/evidence", action: :evidence, constraints: { id: /[0-9]+/ }

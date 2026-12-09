@@ -31,6 +31,9 @@ module NevaehOs
       end
       if %w[converse 0 operate 1].include?(mode.to_s) && (selected&.system_key || agent.presence || 'nevaeh') == 'nevaeh' &&
           !page_action && !binding_id && !dialogue_id && !dialogue_action
+        university = University.reply(actor: @actor, text: text) if defined?(University)
+        return university.merge('mode' => mode, 'page_context' => @page_context) if university
+
         studio = StudioDelivery.reply(actor: @actor, text: text, page_context: @page_context, request_key: request_key)
         return studio.merge('mode' => mode, 'page_context' => @page_context) if studio
       end

@@ -339,6 +339,12 @@ end
   get "/api/studio/capabilities", to: "api/studio/capabilities#index", as: :api_studio_capabilities
   get "/employee/software-library", to: "employee/software_library#index", as: :employee_software_library
   get "/dashboard/nevaeh", to: "dashboard/nevaeh_os#index", as: :dashboard_nevaeh_os
+  scope "/dashboard/university", controller: "dashboard/university", defaults: { format: :json } do
+    get "/", action: :index, as: :dashboard_university
+    post "/", action: :create
+    get "/:id", action: :show, constraints: { id: /[0-9]+/ }
+    get "/:id/evidence", action: :evidence, constraints: { id: /[0-9]+/ }
+  end
   get "/dashboard/nevaeh/ceo", to: "dashboard/nevaeh_executive#show", as: :dashboard_nevaeh_executive
   get "/dashboard/nevaeh/guide", to: "dashboard/nevaeh_os#guide", as: :dashboard_nevaeh_guide
   get "/dashboard/nevaeh/page-help", to: "dashboard/nevaeh_os#page_help", as: :dashboard_nevaeh_page_help

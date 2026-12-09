@@ -10,6 +10,7 @@ module NevaehOs
       /operations — specialist review tasks, inputs and scheduling examples
       /guide public_relations — releases, outreach and media monitoring
       /guide — open the operating manual and tutorials
+      /university labs · /university status [ID] · /university engine [ID] — lab catalog and account-scoped assessment feedback
       /page commands How do I delegate? — ask the SME for one documentation page
       /describe susu.list — inputs, permissions, examples and verification
       /code Studio CPU — search the engineering code map (administrators)

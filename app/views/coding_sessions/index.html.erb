@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Coding assistant · Nevaeh</title>
+  <%= csrf_meta_tags %>
+  <%= javascript_importmap_tags "nevaeh_coding_workspace" %>
+  <link rel="stylesheet" href="/nevaeh/coding-workspace.css?v=1">
+</head>
+<body data-controller="coding-session coding-artifacts"
+      data-action="coding-session:artifacts->coding-artifacts#load"
+      data-coding-session-id-value="<%= @session&.id %>"
+      data-coding-session-sessions-value="<%= dashboard_nevaeh_coding_sessions_path %>"
+      data-coding-session-models-value="<%= dashboard_nevaeh_coding_models_path %>"
+      data-coding-session-reply-value="<%= dashboard_nevaeh_coding_path %>"
+      data-coding-artifacts-sessions-value="<%= dashboard_nevaeh_coding_sessions_path %>">
+  <header class="workspace-header">
+    <a href="/dashboard/nevaeh" data-turbo="false">← Nevaeh</a>
+    <h1>Coding assistant</h1>
+  </header>
+  <main class="workspace">
+    <section class="conversation" aria-label="Coding conversation">
+      <div class="session-bar">
+        <label for="workspace-session">Conversation</label>
+        <select id="workspace-session" data-coding-session-target="selector" data-action="change->coding-session#choose">
+          <option value="">New conversation</option>
+          <% @sessions.each do |session| %>
+            <option value="<%= session.id %>" <%= "selected" if session == @session %>><%= session.title %></option>
+          <% end %>
+        </select>
+        <button type="button" data-coding-session-target="reset" data-action="coding-session#reset">New</button>
+      </div>
+      <div class="transcript" data-coding-session-target="scroll" role="log" aria-label="Conversation messages">
+        <div id="<%= "coding-transcript-#{@session.id}" if @session %>" data-coding-session-target="messages"
+             data-action="click->coding-session#showFiles">
+          <%= render partial: "dashboard/nevaeh_os/coding_message", collection: @messages, as: :message %>
+        </div>
+        <div data-coding-session-target="pending"></div>
+      </div>
+      <% if @session %>
+        <%= turbo_stream_from @session.stream_name, channel: CodingSessionChannel, data: { coding_session_target: "stream" } %>
+      <% end %>
+      <form class="prompt" data-action="submit->coding-session#send keydown->coding-session#shortcut" data-turbo="false">
+        <label for="workspace-prompt">Prompt or code</label>
+        <textarea id="workspace-prompt" rows="5" maxlength="12000" required data-coding-session-target="prompt"
+                  placeholder="Write a component, explain an error, or paste a snippet."></textarea>
+        <div class="prompt-controls">
+          <label for="workspace-model">Model</label>
+          <select id="workspace-model" data-coding-session-target="model"><option value="">Loading local models…</option></select>
+          <button type="submit" class="primary" data-coding-session-target="submit">Send</button>
+        </div>
+        <p class="status" role="status" data-coding-session-target="status"></p>
+      </form>
+    </section>
+    <section class="artifacts" aria-label="Code and preview">
+      <h2>Files</h2>
+      <p data-coding-artifacts-target="empty">Generated files will appear here.</p>
+      <div data-coding-artifacts-target="panel" hidden>
+        <div role="tablist" aria-label="Generated files" class="artifact-tabs"
+             data-coding-artifacts-target="tabs" data-action="click->coding-artifacts#select keydown->coding-artifacts#navigate"></div>
+        <div role="tabpanel" id="coding-artifact-panel" data-coding-artifacts-target="activePanel">
+          <div class="artifact-controls">
+            <button type="button" data-action="coding-artifacts#copy">Copy</button>
+            <button type="button" data-action="coding-artifacts#download">Download</button>
+            <button type="button" data-coding-artifacts-target="runButton" data-action="coding-artifacts#run">Run in Sandbox</button>
+            <button type="button" aria-pressed="false" aria-controls="coding-live-preview"
+                    data-coding-artifacts-target="previewButton" data-action="coding-artifacts#togglePreview">Live Preview</button>
+          </div>
+          <pre class="source" tabindex="0"><code data-coding-artifacts-target="source"></code></pre>
+          <iframe id="coding-live-preview" sandbox="allow-scripts" referrerpolicy="no-referrer" title="Live artifact preview"
+                  data-coding-artifacts-target="frame" hidden></iframe>
+          <section class="execution" aria-label="Sandbox output" data-coding-artifacts-target="execution" hidden>
+            <p data-coding-artifacts-target="result"></p>
+            <pre aria-label="Standard output" data-coding-artifacts-target="stdout"></pre>
+            <pre aria-label="Standard error" data-coding-artifacts-target="stderr"></pre>
+          </section>
+          <p class="status" role="status" data-coding-artifacts-target="status"></p>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

@@ -47,6 +47,13 @@ Use `python3` where that is the local launcher. On macOS and Linux, `bash studio
 
 ## Lightek University
 
+Open **University** from the Studio toolbar to enter the Creative Conservatory. Choose **Creator Studio** for shot-based labs or **Lightek Intelligence (engine_li_001)** for the protected degree benchmarks. Academy Curriculum shows prerequisites, reviewed scores, and verified mastery.
+
+Put the playhead on a Picture clip before opening the workspace. In the Screening Room, use **Capture Frame** to refresh the study, **Before / Split / After** to compare it, and **Capture & Grade Shot** to submit the screened frame. The studio sliders set the same shot registers used by the VM. Method switches assemble a recipe and show its operation count against the lab budget. **Engine Telemetry** exposes the register order, editable recipe, and evaluated outputs for Creator Studio. Intelligence mode opens telemetry by default and shows the verified benchmark rule profile rather than editable creator registers. Select **Headless Blender Bridge** in Pipeline & Systems Engineering to grade an acceptance report for either candidate.
+
+Review failed rubric checks and open the suggested `should/*` fix or an eligible `could/*` lab. Promote a passing Final attempt to the reviewed `main` snapshot. **Snapshot Rollback** restores the previous snapshot for the currently reviewed merge and revokes credentials issued by that merge. The **Credential & Transcript** card copies the SHA-256 digest and exports the Lab Record JSON or the selected candidate’s transcript.
+
+
 Use `python3 -m lightek_intelligence university catalog` from `studio-desktop` to explore the curriculum. Lab builds, mastery milestones, branch practice, and credential verification run locally against a separate learner ledger. Use `university validate-record` to check exported lab reports and `university verify-record` to verify them against the local ledger. See the [University guide](engines/UNIVERSITY.md).
 
 ## Plan a scene

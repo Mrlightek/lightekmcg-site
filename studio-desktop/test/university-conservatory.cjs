@@ -1,0 +1,61 @@
+/* Optional UI integration against a clean local Studio worker. */
+const assert=require('node:assert/strict');
+const fs=require('node:fs/promises');
+const {chromium}=require('playwright');
+
+(async()=>{
+  const browser=await chromium.launch({executablePath:process.env.LTK_CHROMIUM,args:['--no-sandbox']});
+  try{
+    const page=await browser.newPage({viewport:{width:1440,height:940},acceptDownloads:true});
+    const errors=[];
+    page.on('pageerror',error=>errors.push(error.message));
+    const button=name=>page.getByRole('button',{name,exact:true});
+    const area=page.locator('#university-workspace');
+    await page.goto(process.env.LTK_STUDIO_URL);
+    await page.getByText('Local workspace ready',{exact:true}).waitFor();
+    await page.evaluate(()=>window.lightekNativeCommand('sample'));
+    await page.getByText('Signed example opened',{exact:true}).waitFor();
+    await page.evaluate(()=>window.lightekNativeCommand('university'));
+    await area.getByRole('heading',{name:'Academy Curriculum'}).waitFor();
+    await area.getByRole('heading',{name:'Screening Room'}).waitFor();
+    assert.equal(await area.locator('.uc-telemetry').getAttribute('open'),null);
+    await area.locator('.uc-monitor canvas').waitFor();
+    await button('Before').click();
+    assert.equal(await button('Before').getAttribute('aria-pressed'),'true');
+    await button('Split').click();
+    await area.getByRole('slider',{name:'Split position'}).fill('66');
+    await area.getByRole('switch',{name:'Blend both samples'}).uncheck();
+    await button('Capture & Grade Shot').click();
+    await button('Open should/* Fix').waitFor();
+    await button('Open should/* Fix').click();
+    await area.getByRole('status').filter({hasText:'Opened should/'}).waitFor();
+    await area.getByRole('switch',{name:'Blend both samples'}).check();
+    await area.getByLabel('Assessment',{exact:true}).selectOption('final');
+    await button('Capture & Grade Shot').click();
+    await area.getByText('Ivy Distinction',{exact:true}).waitFor();
+    await button('Promote to main').click();
+    await area.getByText('Issued · main',{exact:true}).waitFor();
+    assert.match(await area.locator('.uc-credential').textContent(),/sha256:[a-f0-9]{64}/);
+    await page.context().grantPermissions(['clipboard-read','clipboard-write']);
+    await button('Copy SHA-256').click();
+    await area.getByRole('status').filter({hasText:'Verified hash copied.'}).waitFor();
+    assert.match(await page.evaluate(()=>navigator.clipboard.readText()),/^sha256:[a-f0-9]{64}$/);
+    const [lab]=await Promise.all([page.waitForEvent('download'),button('Export JSON').click()]);
+    const record=JSON.parse(await fs.readFile(await lab.path(),'utf8'));
+    assert.equal(record.credential_ledger.status,'issued');
+    const [transcript]=await Promise.all([page.waitForEvent('download'),button('Export Transcript').click()]);
+    assert.equal(transcript.suggestedFilename(),'lightek-university-creator-transcript.json');
+    assert.equal(JSON.parse(await fs.readFile(await transcript.path(),'utf8')).target_branch,'main');
+    page.once('dialog',dialog=>dialog.accept());
+    await button('Snapshot Rollback').click();
+    await area.getByText('Revoked · main',{exact:true}).waitFor();
+    await area.getByLabel('Candidate',{exact:true}).selectOption('engine_li_001');
+    await button('Run Final Benchmark').waitFor();
+    assert.equal(await area.locator('.uc-telemetry').getAttribute('open'),'');
+    await button('Run Final Benchmark').click();
+    await area.getByRole('status').filter({hasText:'Benchmark ·'}).waitFor();
+    await area.getByText('Rule profile SHA-256',{exact:true}).waitFor();
+    assert.deepEqual(errors,[]);
+    console.log('Creator Screening, should branch, main promotion, transcript and rollback, plus engine benchmark passed.');
+  }finally{await browser.close();}
+})().catch(error=>{console.error(error);process.exitCode=1;});

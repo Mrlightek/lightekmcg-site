@@ -1,279 +1,452 @@
 import {operand,shotRegisters} from './university-shot.mjs';
+import {editableRecipe,studioRecipe,tools} from './university-method.mjs';
+import {framePalette,paintScreen} from './university-screening.mjs';
 
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const option=(value,label,current)=>`<option value="${escape(value)}" ${value===current?'selected':''}>${escape(label)}</option>`;
-const pretty=value=>String(value).replace(/_/g,' ');
-const numberField=(key,label,value,min,max)=>`<label>${label}<input type="number" data-setting="${key}" min="${min}" max="${max}" step="1" value="${value}"></label>`;
-const operations=[['add','Add'],['sub','Subtract'],['mul','Multiply'],['div','Divide and round down'],
+const title=value=>String(value).split(/[_-]/).map(word=>word[0]?.toUpperCase()+word.slice(1)).join(' ');
+const ops=[['add','Add'],['sub','Subtract'],['mul','Multiply'],['div','Divide and round down'],
   ['ceil_div','Divide and round up'],['min','Minimum'],['max','Maximum']];
-const courseTitles={graphics:'Graphics & Look Development',cad:'CAD & Spatial Systems',motion:'Motion & Timing',
-  pipeline:'Pipeline & Systems Engineering',production:'Production Craft'};
-const settings={
-  graphics:[['alpha','Matte coverage (0–255)',0,255]],
-  cad:[['margin','Clearance margin per side (mm)',0,10000]],
-  motion:[['transition','Requested transition (frames)',0,1440]],
-  pipeline:[['ready','Verified PNG chunks from shot start',0,1440]],
-  production:[['handles','Requested handle (frames)',0,1440]]
+const domains={
+  graphics:{id:'graphics_lookdev',label:'Graphics & Look Development',glyph:'◐',setting:['alpha','Matte coverage',255]},
+  cad:{id:'cad_spatial',label:'CAD & Spatial Systems',glyph:'⌖',setting:['margin','Clearance per side (mm)',10000]},
+  motion:{id:'motion_timing',label:'Motion & Timing',glyph:'∿',setting:['transition','Transition (frames)',1440]},
+  pipeline:{id:'pipeline_systems',label:'Pipeline & Systems Engineering',glyph:'▤',setting:['ready','Verified PNG prefix',1440]},
+  production:{id:'production_craft',label:'Production Craft',glyph:'▧',setting:['handles','Source handle (frames)',1440]}
 };
-const inputLabels={graphics:['Foreground red','Background red','Matte coverage','Working width (px)','Working height (px)'],
-  cad:['Doorway anchor (mm)','Prop offset (mm)','Opening (mm)','Prop width (mm)','Margin per side (mm)'],
-  motion:['Clip start','Clip last frame','Playhead','Frames per beat','Transition frames'],
-  pipeline:['Shot start','Shot frames','Frames per chunk','Decoded KiB per frame (estimate)','Verified prefix chunks'],
-  production:['Source in','Source out (exclusive)','Requested handle','Source end (exclusive)','Frames per second']};
+const degreeTracks={telemetry:'graphics',routing:'cad',consensus:'motion',integrity:'pipeline',intelligence:'production'};
+const tier=score=>score>=95?'Ivy Distinction':score>=80?'Proficient':score>=60?'Practitioner':'Novice';
+const button=(action,label,attrs='')=>`<button type="button" data-university="${action}" ${attrs}>${label}</button>`;
+const pendingDigest=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value)?'sha256:'+value:'Awaiting review';
 
 export function mountUniversity(root,{request,capture,download}) {
-  let catalog, tracks=[], course='graphics', lessonId, state, shot, busy=false, message='', failed=false;
-  let draftBranch='', sampleRole='foreground', focusReturn, bridgeAttempt, bridgeCandidate='creator';
-  const recipes=new Map();
+  let tracks=[], course='graphics', assessment, candidate='creator', state, shot, progress;
+  let busy=false, message='', failure=false, refocus, pendingFocus, draftBranch='', sampleRole='foreground';
+  let comparison='split',split=50, telemetryOpen=false, showingBridge=false, bridgeRecords={};
   const options={preset:'draft',alpha:128,margin:50,transition:0,ready:0,handles:12};
-  const currentTrack=()=>tracks.find(track=>track.course_id===course);
-  const currentLesson=()=>currentTrack()?.assessments.find(lab=>lab.assessment===lessonId);
-  const recipe=()=>{
-    if(!recipes.has(lessonId))recipes.set(lessonId,{steps:[],outputs:currentLesson().evaluation.outputs.map(()=> '')});
-    return recipes.get(lessonId);
-  };
+  const edits=new Map(), switches=new Map();
+  const isEngine=()=>candidate==='engine_li_001';
+  const currentTrack=()=>tracks.find(track=>track.key===course);
+  const lab=()=>currentTrack()?.assessments.find(item=>item.assessment===assessment);
+  const send=(name,data={})=>request(name,{...data,candidate});
+  const flags=()=>switches.get(assessment)??{};
+  const generated=()=>studioRecipe(course,lab().evaluation.outputs,flags());
+  const editor=()=>edits.get(assessment)??editableRecipe(generated());
+  const record=()=>showingBridge?bridgeRecords[candidate]:state?.review?.record;
+  const alert=(note,bad=false)=>{message=note;failure=bad;};
+  const snapshot=()=>showingBridge?null:state?.rollback;
+  const blocked=()=>!state||state.requires.length>0||(state.optional&&!draftBranch&&!isEngine());
+  const activeBranch=()=>state?.branches.find(branch=>branch.name===draftBranch);
 
-  function announce(text,bad=false){message=text;failed=bad;}
-  async function perform(run) {
-    if(busy)return;
-    busy=true;announce('');paint();
-    try{await run();}
-    catch(error){announce(error.message,true);}
-    finally{busy=false;paint();}
+  function measurements(){
+    if(!shot)return {error:'Place the playhead inside a Picture clip and capture the shot.'};
+    try{return {values:shotRegisters(course,shot,options)};}
+    catch(error){return {error:error.message};}
   }
 
-  async function loadLesson(receipt=null) {
-    state=await request('lesson',{assessment:lessonId,receipt});
+  async function operate(work){
+    if(busy)return;
+    pendingFocus=root.contains(document.activeElement)?{...document.activeElement.dataset}:null;
+    busy=true;alert('');paint();
+    try{await work();}catch(error){alert(error.message,true);}
+    finally{busy=false;paint();pendingFocus=null;}
+  }
+
+  async function loadLesson(receipt=null){
+    state=await send('lesson',{assessment,receipt});
     if(!state.branches.some(branch=>branch.name===draftBranch))draftBranch=state.branches[0]?.name??'';
   }
 
-  async function initialize() {
-    const next=await request('catalog');
-    const honors=next.shared_honors;
-    const optional={...honors,title:'Sequence Delivery Honors',recipe_check:honors.rubric_checks.join(' '),
-      should_drill:'Retry the verified-prefix calculation within the tighter operation budget.'};
-    tracks=next.tracks.map(track=>track.course_id==='pipeline'?
-      {...track,assessments:[...track.assessments,optional]}:track);
-    tracks.push({course_id:'production',assessments:next.production_lessons});
-    catalog=next;
-    lessonId=tracks[0].assessments[0].assessment;
+  async function refresh(receipt=null){
+    await loadLesson(receipt);
+    progress=await send('progress');
+  }
+
+  async function loadCurriculum(){
+    const data=await send('catalog');
+    progress=data.progress;
+    if(isEngine()){
+      tracks=data.degree_courses.map(item=>({key:degreeTracks[item.id],
+        assessments:[{assessment:item.id+'/'+item.lab,title:item.title,recipe_check:item.capstone}]}));
+    }else{
+      tracks=data.tracks.map(item=>({key:item.course_id,assessments:item.assessments}));
+      tracks.find(item=>item.key==='pipeline').assessments.push({...data.shared_honors,title:'Sequence Delivery Honors',
+        recipe_check:data.shared_honors.rubric_checks.join(' '),
+        should_drill:'Check the verified prefix while preserving the operation budget.'});
+      tracks.push({key:'production',assessments:data.production_lessons});
+    }
+    if(!currentTrack())course=tracks[0].key;
+    assessment=currentTrack().assessments[0].assessment;draftBranch='';showingBridge=false;
     await loadLesson();
   }
 
-  function measurements() {
-    if(!shot)return {problem:'Place the playhead on the shot you want, then choose Capture Shot.'};
-    try{return {values:shotRegisters(course,shot,options)};}
-    catch(error){return {problem:error.message};}
+  async function captureShot(){
+    shot=await capture(true);
+    const preview=shot.preview;
+    options.ready=0;
+    options.foreground={x:Math.floor(preview.width*.43),y:Math.floor(preview.height*.54)};
+    options.background={x:Math.floor(preview.width*.72),y:Math.floor(preview.height*.25)};
   }
 
-  function paintReview() {
-    if(!state?.review)return '<p>No attempts yet for this lab.</p>';
-    const {record,shot:comparison,merge_blocker:blocker,result,sme_report}=state.review;
-    const {mastery,credential_ledger:credential}=record;
-    const receipt=credential.entry_id;
-    return `<label>Attempt <select data-university="history">${state.attempts.map(item=>option(item.receipt,
-      `${item.at.slice(0,16).replace('T',' ')} UTC · ${item.preset} · ${item.score}/100`,receipt)).join('')}</select></label>
-      <div class="university-mastery"><strong>${mastery.score}<small>/100</small></strong><div>${escape(pretty(mastery.level))}
-        <small>${record.lab.passed?'Passed':'Needs practice'} · ${escape(record.lab.preset_mode)} · threshold ${mastery.threshold}
-        · ${mastery.delta>=0?'+':''}${mastery.delta} vs. prior main</small></div></div>
-      <table><thead><tr><th>Check</th><th>Points</th><th>Result</th></tr></thead><tbody>
-        ${record.lab.checks.map(check=>`<tr><th scope="row">${escape(check.name)}</th><td>${check.score} / ${check.max_score}</td>
-          <td>${check.passed?'Met':'Missed'}</td></tr>`).join('')}</tbody></table>
-      ${state.review.recipe?`<p>${result.cases} cases · ${result.operations} operations · ${result.failed_builds} runtime failures</p>`:''}
-      ${comparison?`<h4>Captured shot · ${comparison.passed?'Passed':'Missed'}</h4>
-        <details><summary>Captured inputs</summary><dl class="university-inputs">${Object.entries(comparison.inputs).map(([name,value],i)=>
-          `<div><dt>${escape(inputLabels[course][i]??pretty(name))}</dt><dd>${value}</dd></div>`).join('')}</dl></details>
-        <table><thead><tr><th>Output</th><th>Your result</th><th>Expected</th></tr></thead><tbody>${comparison.outputs.map((name,i)=>
-        `<tr><th scope="row">${escape(pretty(name))}</th><td>${comparison.actual?.[i]??'Build failed'}</td><td>${comparison.expected[i]}</td></tr>`).join('')}</tbody></table>`
-        :state.review.recipe?'<p>This earlier attempt used the curriculum cases.</p>':'<p>This attempt graded the pipeline artifact handoff.</p>'}
-      ${record.branches.length?`<ul class="university-branches">${record.branches.map(branch=>
-        `<li><code>${escape(branch.branch_name)}</code> · ${escape(pretty(branch.status))}</li>`).join('')}</ul>`:''}
-      ${!record.lab.passed?`<p>${escape(currentLesson().should_drill)}</p>`:''}
-      ${sme_report?`<details><summary>SME Branch Report</summary>
-        <p>${escape(sme_report.branches[0].sme_note)}</p>
-        <p>Merge status · ${escape(pretty(sme_report.branches[0].merge_state.status))}</p></details>`:''}
-      <p>Main · credential ${escape(credential.status)}
-        ${credential.credential_id?`<span title="${escape(credential.credential_id)}">${escape(credential.credential_id.slice(0,27))}…</span>`:''}</p>
-      ${blocker&&credential.status!=='issued'?`<p>${escape(blocker)}</p>`:''}
-      <div class="actions"><button type="button" class="accent" data-university="merge" ${blocker?'disabled':''}>Merge Final into main</button>
-        ${state.review.recipe?'<button type="button" data-university="reuse">Load Recipe</button>':''}
-        <button type="button" data-university="export">Save Lab Record</button></div>`;
+  function rail(){
+    const buttons=tracks.map(({key})=>{
+      const domain=domains[key];
+      return button('track',`<span class="uc-glyph" aria-hidden="true">${domain.glyph}</span>${domain.label}`,
+        `data-track="${domain.id}" data-value="${key}" aria-pressed="${key===course}"`);
+    }).join('');
+    const labs=currentTrack().assessments.map(item=>{
+      const id=item.assessment, main=progress?.mastery?.[id], attempted=progress?.attempted?.[id];
+      const score=main??attempted, status=main!=null?'Verified':attempted!=null?'In review':
+        progress?.locked?.includes(id)?'Prerequisite required':'Available';
+      return button('lesson',`<span>${escape(item.title)}</span><small>${status}${score==null?'':' · '+score+' / 100'}</small>`,
+        `data-value="${escape(id)}" aria-pressed="${!showingBridge&&id===assessment}"`);
+    }).join('');
+    return `<aside class="uc-rail uc-curriculum" aria-label="Academy Curriculum">
+      <h2>Academy Curriculum</h2>
+      <label class="uc-label">Candidate<select data-university="candidate" aria-label="Candidate">
+        ${option('creator','Creator Studio',candidate)}
+        ${option('engine_li_001','Lightek Intelligence (engine_li_001)',candidate)}</select></label>
+      <nav class="uc-tracks" aria-label="Tracks">${buttons}</nav>
+      <div class="uc-labs" aria-label="Labs">${labs}
+        ${course==='pipeline'?button('bridge','<span>Headless Blender Bridge</span><small>LAB-BRG-302-01 · Calibration</small>',
+          `aria-pressed="${showingBridge}"`):''}</div>
+    </aside>`;
   }
 
-  function paint() {
-    const focused=root.contains(document.activeElement)?document.activeElement.dataset.university:undefined;
-    root.innerHTML=`<header class="university-heading"><h2>Lightek University</h2><button type="button" data-university="close">Back to Studio</button></header>
-      <p role="status" class="university-status ${failed?'failure':''}">${escape(busy?'Working…':message)}</p>`;
-    if(!catalog){
-      if(!busy)root.insertAdjacentHTML('beforeend','<button type="button" data-university="retry">Retry</button>');
+  function referenceStrip(){
+    const ref=shot?.reference, colors=framePalette(shot);
+    return `<section class="uc-reference" aria-label="Character & Scene Bible">
+      <div><h3>Character &amp; Scene Bible</h3><span>${escape(ref?.name??'Capture a shot to load its references')}</span></div>
+      ${ref?`<div class="uc-swatch-group" aria-label="${ref.palette?.length?'Bible':'Frame'} palette">
+        ${colors.filter(color=>/^#[0-9a-f]{6}$/i.test(color)).map(color=>`<i style="--swatch:${color}" title="${color}"></i>`).join('')}</div>
+        <div><strong>${escape(ref.camera)}</strong><span>${escape(ref.cast.join(' · '))}</span></div>`:''}
+    </section>`;
+  }
+
+  function screening(){
+    const viewModes=[['before','Before'],['split','Split'],['after','After']];
+    const final=isEngine()||options.preset==='final';
+    return `<section class="uc-screening" aria-label="Screening Room">
+      <div class="uc-screen-head"><div><h2>Screening Room</h2><small>${escape(shot?.label??'Active Studio shot')}${shot?' · Frame '+shot.frame:''}</small></div>
+        <span class="uc-badge ${final?'is-final':''}">${final?'Final':'Draft'}</span></div>
+      <div class="uc-monitor">${shot?.preview?`<canvas width="480" height="270" aria-label="Shot comparison preview"></canvas>`:
+        '<div class="uc-empty-frame"><span aria-hidden="true">⌑</span><p>Place the Studio playhead on a Picture clip.</p></div>'}</div>
+      <div class="uc-screen-tools"><div class="uc-segment" aria-label="Shot comparison">
+        ${viewModes.map(([mode,label])=>button('compare',label,`data-value="${mode}" aria-pressed="${mode===comparison}" ${!shot?.preview?'disabled':''}`)).join('')}
+        </div>
+        ${comparison==='split'&&shot?.preview?'<label class="uc-split">Split position<input data-university="split" type="range" min="5" max="95" aria-label="Split position"></label>':''}
+        <div class="uc-actions">${button('capture','Capture Frame')}
+        ${showingBridge?'':button('grade-shot',isEngine()?'Run Final Benchmark':'Capture &amp; Grade Shot',
+          `class="uc-primary" ${blocked()?'disabled':''}`)}</div></div>
+    </section>`;
+  }
+
+  function studioControls(){
+    const [setting,label,limit]=domains[course].setting;
+    const max=setting==='ready'&&shot?Math.max(1,Math.ceil(shot.clip.length/Math.max(1,Math.round((shot.scene.videoRender?.chunkSeconds??3)*shot.fps)))):limit;
+    const {rubric}=lab().evaluation;
+    const steps=editor().steps.length;
+    return `<section class="uc-controls" aria-label="Studio Controls">
+      <div class="uc-card-heading"><h3>Studio Controls</h3><span class="uc-budget ${steps>rubric.operation_budget?'is-over':''}" aria-live="polite">${steps} / ${rubric.operation_budget} ops</span></div>
+      <label class="uc-range"><span>${label} <output data-readout="${setting}">${options[setting]}</output></span>
+        <input type="range" data-setting="${setting}" min="0" max="${max}" step="1" value="${options[setting]}"></label>
+      <div class="uc-methods">${tools[course].map(([key,name])=>`<label class="uc-switch">
+        <input type="checkbox" role="switch" data-method="${key}" ${flags()[key]!==false?'checked':''}>${name}</label>`).join('')}</div>
+      ${edits.has(assessment)?`<div class="uc-actions"><small>Custom VM recipe active</small>${button('use-controls','Use Studio Controls')}</div>`:''}
+      ${course==='graphics'?'<p class="uc-help">Pick a swatch, then click the frame to update that sample.</p><div class="uc-segment">'
+        +['foreground','background'].map(role=>button('sample',title(role),`data-value="${role}" aria-pressed="${role===sampleRole}"`)).join('')+'</div>':''}
+      <div class="uc-actions uc-submit"><label class="uc-label">Assessment<select data-university="preset" aria-label="Assessment">
+        ${option('draft','Draft Practice',options.preset)}${option('final','Final Assessment',options.preset)}</select></label>
+      </div></section>`;
+  }
+
+  function telemetry(){
+    const draft=isEngine()||showingBridge?null:editor();
+    const {values,error}=measurements();
+    const review=state?.review?.shot, degreeEvidence=state?.review?.degree_telemetry;
+    return `<details class="uc-telemetry" ${telemetryOpen?'open':''}><summary>Engine Telemetry</summary>
+      ${draft?`<p>${escape(error??'Captured shot inputs in VM order.')}</p>
+        ${values?`<dl class="uc-registers">${lab().evaluation.inputs.map((name,index)=>
+          `<div><dt>r${index} · ${escape(title(name))}</dt><dd>${values[index]}</dd></div>`).join('')}</dl>`:''}
+        <ol class="uc-operations">${draft.steps.map((step,index)=>`<li><code>r${lab().evaluation.inputs.length+index}</code>
+          <select aria-label="Operation ${index+1}" data-step="${index}" data-part="op">${ops.map(([key,label])=>option(key,label,step.op)).join('')}</select>
+          <input aria-label="Step ${index+1} left operand" data-step="${index}" data-part="a" value="${escape(step.a)}">
+          <input aria-label="Step ${index+1} right operand" data-step="${index}" data-part="b" value="${escape(step.b)}"></li>`).join('')}</ol>
+        <div class="uc-actions">${button('add','Add Operation',draft.steps.length>=64?'disabled':'')}
+          ${button('remove','Remove Last Operation',draft.steps.length?'':'disabled')}
+          ${state?.review?.recipe?button('reuse','Load Reviewed Recipe'):''}</div>
+        <div class="uc-register-outputs">${lab().evaluation.outputs.map((name,index)=>`<label>${escape(title(name))}
+          <input data-output="${index}" value="${escape(draft.outputs[index])}" placeholder="r0"></label>`).join('')}</div>
+        ${review?`<table><thead><tr><th>Output</th><th>Result</th><th>Expected</th></tr></thead><tbody>
+          ${review.outputs.map((name,index)=>`<tr><th>${escape(title(name))}</th><td>${review.actual?.[index]??'Failed'}</td><td>${review.expected[index]}</td></tr>`).join('')}
+          </tbody></table>`:''}`:`<p>${showingBridge?'Grades the verified bridge evidence.':'Uses the degree’s protected benchmark and promotion gates.'}</p>
+        ${degreeEvidence&&!showingBridge?`<dl class="uc-registers">${Object.entries(degreeEvidence.candidate).map(([name,value])=>
+          `<div><dt>${escape(title(name))}</dt><dd>${escape(value)}</dd></div>`).join('')}</dl>
+          <dl class="uc-ids"><dt>Rule profile SHA-256</dt><dd>${pendingDigest(degreeEvidence.base)}</dd>
+          <dt>Branch lane</dt><dd>${escape(degreeEvidence.category)}</dd></dl>`:''}
+        ${state?.main&&!showingBridge?`<dl class="uc-ids"><dt>Reviewed main</dt><dd>${escape(pendingDigest(state.main))}</dd></dl>`:''}`}
+      </details>`;
+  }
+
+  function labStage(){
+    return `<article class="uc-stage" aria-label="Screening & Critique">
+      ${screening()}${referenceStrip()}
+      <section class="uc-brief"><h2>${showingBridge?'Headless Blender Bridge':escape(lab().title)}</h2>
+      <p>${showingBridge?'Grade a bridge acceptance report for the selected candidate.':escape(lab().recipe_check)}</p>
+      ${!showingBridge&&lab().studio_practice?.length?`<details><summary>Studio exercise</summary><ol>
+        ${lab().studio_practice.map(note=>`<li>${escape(note)}</li>`).join('')}</ol></details>`:''}
+      ${!showingBridge&&state?.requires.length?`<p class="uc-help">Required first · ${escape(state.requires.map(id=>title(id.split('/')[1])).join(', '))}</p>`:''}
+      ${!showingBridge&&state?.branches.length&&!isEngine()?`<label class="uc-label">Learning branch <select data-university="branch">
+        ${!state.optional?option('','Core lab',draftBranch):''}
+        ${state.branches.map(branch=>option(branch.name,branch.name,draftBranch)).join('')}</select></label>`:''}</section>
+      ${showingBridge?`<section class="uc-controls"><label class="uc-label">Acceptance report
+        <input type="file" accept=".json,application/json" data-university="bridge-file"></label></section>`:
+        isEngine()?'':studioControls()}
+      ${telemetry()}
+    </article>`;
+  }
+
+  function critique(attempt){
+    const active=state?.review, note=active?.sme_report?.branches?.[0]?.sme_note;
+    const canPromote=attempt&&!showingBridge&&active&&!active.merge_blocker&&attempt.credential_ledger.status==='pending';
+    const creatorBranch=!isEngine()&&!showingBridge&&state&&((attempt&&!attempt.lab.passed)||state.optional||state.requires.length);
+    const branchLabel=state?.optional?'Open <code>could/*</code> Lab':state?.requires.length?'Open Prerequisite':'Open <code>should/*</code> Fix';
+    return `<section class="uc-critique"><h3>Director’s SME Critique</h3>
+      ${attempt?`<p>${escape(!showingBridge&&note?note:attempt.lab.passed?
+        'The submitted evidence meets this lab’s required checks.':
+        showingBridge?'Complete the missing bridge checks before submitting another calibration.':
+        lab().should_drill??'Review the gates that missed their target.')}</p>
+        <ul class="uc-rubric">${attempt.lab.checks.map(check=>`<li><span>${escape(check.name)}</span>
+          <span class="${check.passed?'uc-pass':'uc-miss'}">${check.passed?'Met':'Missed'} · ${check.score}/${check.max_score}</span></li>`).join('')}</ul>
+        ${attempt.branches.length?`<ul class="uc-branches">${attempt.branches.map(branch=>
+          `<li><code>${escape(branch.branch_name)}</code> · ${escape(title(branch.status))}</li>`).join('')}</ul>`:''}
+        ${!showingBridge&&active?.merge_blocker&&attempt.credential_ledger.status==='pending'?'<small>'+escape(active.merge_blocker)+'</small>':''}`:
+        '<p>Grade a shot to see the rubric and the director’s notes.</p>'}
+      <div class="uc-actions">
+        ${creatorBranch?button('enroll',branchLabel):''}
+        ${!showingBridge?button('promote','Promote to <code>main</code>',canPromote?'class="uc-primary"':'disabled'):''}
+        ${!showingBridge?button('rollback','Snapshot Rollback',snapshot()?'':'disabled'):''}
+      </div></section>`;
+  }
+
+  function credentials(attempt){
+    const entry=attempt?.credential_ledger;
+    return `<section class="uc-credential"><h3>Credential &amp; Transcript</h3>
+      <p>${entry?escape(title(entry.status))+' · <code>main</code>':'Awaiting an assessment'}</p>
+      ${entry?`<dl class="uc-ids">
+        <dt>Credential ID</dt><dd>${escape(entry.credential_id??'Pending')}</dd>
+        <dt>Entry ID</dt><dd>${escape(entry.entry_id)}</dd>
+        <dt>Verified hash</dt><dd>${pendingDigest(entry.verified_hash)}</dd></dl>`:''}
+      <div class="uc-actions">${entry?button('copy','Copy SHA-256')+button('export','Export JSON'):''}
+        ${button('transcript','Export Transcript')}</div></section>`;
+  }
+
+  function masteryRail(){
+    const attempt=record(), score=attempt?.mastery.score??state?.main_score??null;
+    const position=Math.max(0,Math.min(100,score??0));
+    return `<aside class="uc-rail uc-review" aria-label="Mastery & Credential Seal">
+      <section class="uc-ivy"><p class="uc-eyebrow">Mastery &amp; Credential Seal</p><h2>Digital Ivy</h2>
+        <div class="uc-score"><strong>${score??'—'}<small> / 100</small></strong>
+          ${score!=null?`<span class="uc-tier">${tier(score)}</span>`:''}</div>
+        <progress max="95" value="${Math.min(95,position)}" aria-label="Mastery toward Ivy Distinction"></progress>
+        <small>Ivy Distinction · 95.0+</small>
+        ${!showingBridge&&state?.attempts.length?`<label class="uc-label">Reviewed attempt <select data-university="history">
+          ${state.attempts.map(item=>option(item.receipt,
+            `${item.at.slice(0,16).replace('T',' ')} UTC · ${title(item.preset)} · ${item.score}/100`,attempt?.credential_ledger.entry_id)).join('')}
+        </select></label>`:''}</section>
+      ${critique(attempt)}
+      ${credentials(attempt)}
+    </aside>`;
+  }
+
+  function paintPreview(){
+    const screen=root.querySelector('.uc-monitor canvas');
+    if(screen)paintScreen(screen,shot,course,comparison,split,measurements().values,options,flags());
+    const slider=root.querySelector('[data-university="split"]');
+    if(slider)slider.value=split;
+  }
+
+  function paint(){
+    const focus=root.contains(document.activeElement)?document.activeElement:null;
+    const active=focus?.dataset??pendingFocus;
+    const action=active?.university, item=active?.value;
+    root.innerHTML=`<header class="uc-header"><div class="uc-identity"><span aria-hidden="true" class="uc-monogram">LU</span>
+      <div><h1>Lightek University</h1><p>Creative Conservatory</p></div></div>
+      ${button('close','Back to Studio')}</header>
+      <p class="uc-status ${failure?'is-error':''}" role="status">${escape(busy?'Working…':message)}</p>`;
+    if(!tracks.length){
+      if(!busy)root.insertAdjacentHTML('beforeend',button('retry','Retry'));
       return;
     }
-    root.insertAdjacentHTML('beforeend',`<details class="university-bridge" ${bridgeAttempt?'open':''}>
-      <summary>LAB-BRG-302-01 · Headless Blender Bridge</summary>
-      <p>Grade an acceptance.json file from the Intel Mac verification harness.</p>
-      <label>Candidate <select data-university="bridge-candidate" ${busy?'disabled':''}>
-        ${option('creator','My University record',bridgeCandidate)}
-        ${option('engine_li_001','Lightek Intelligence',bridgeCandidate)}</select></label>
-      <label>Acceptance report <input type="file" accept=".json,application/json" data-university="bridge-file" ${busy?'disabled':''}></label>
-      ${bridgeAttempt?`<p>Mastery ${bridgeAttempt.mastery.score}/100 · ${bridgeAttempt.lab.passed?'Passed':'Needs practice'} · Credential pending</p>
-        <ul>${bridgeAttempt.lab.checks.map(check=>`<li>${escape(check.name)} · ${check.passed?'Met':'Missing or failed'}</li>`).join('')}</ul>
-        ${bridgeAttempt.branches.length?`<ul>${bridgeAttempt.branches.map(branch=>`<li><code>${escape(branch.branch_name)}</code> · ${escape(branch.focus)}</li>`).join('')}</ul>`:''}
-        <button type="button" data-university="bridge-export">Save Bridge Lab Record</button>`:''}
-    </details>`);
-    const lab=currentLesson(), grade=lab.evaluation.rubric, draft=recipe(), {values,problem}=measurements();
-    const blocked=state?.requires.length||!state||(state.optional&&!draftBranch);
-    root.insertAdjacentHTML('beforeend',`<fieldset class="university-body" ${busy?'disabled':''}>
-      <aside class="university-nav"><label>Course <select data-university="course">${tracks.map(track=>
-        option(track.course_id,courseTitles[track.course_id],course)).join('')}</select></label>
-        <label>Lab <select data-university="lesson">${currentTrack().assessments.map(item=>
-          option(item.assessment,item.title,lessonId)).join('')}</select></label>
-        <p>Main mastery ${state?.main_score??'—'}</p>
-        <p>Minimum ${grade.mastery} mastery · ${grade.accuracy}% accuracy · ${grade.reliability}% reliability · ${grade.operation_budget} operation budget</p>
-        ${state?.requires.length?`<p>Required first<br>${state.requires.map(escape).join('<br>')}</p>`:''}
-        ${state?.optional&&!draftBranch?'<p>Open a could branch for this optional lab.</p>':''}
-        ${state?.branches.length?`<label>Learning branch <select data-university="branch">
-          ${!state.optional?option('','Core lab',draftBranch):''}${state.branches.map(branch=>option(branch.name,branch.name,draftBranch)).join('')}
-        </select></label>`:''}
-        ${state&&(state.requires.length||state.optional||state.review?.record.lab.passed===false)?
-          '<button type="button" data-university="enroll">Open Learning Branch</button>':''}
-      </aside>
-      <article class="university-lab"><h3>${escape(lab.title)}</h3><p>${escape(lab.recipe_check)}</p>
-        <details><summary>Studio exercise</summary><ol>${lab.studio_practice.map(item=>`<li>${escape(item)}</li>`).join('')}</ol></details>
-        <div class="actions university-capture"><button type="button" data-university="capture">Capture Shot</button>
-        <label>Attempt preset <select data-university="preset">${option('draft','Draft Practice',options.preset)}${option('final','Final Assessment',options.preset)}</select></label></div>
-        ${shot?`<p>${escape(shot.label)} · Playhead frame ${shot.frame} · Picture frames ${shot.clip.start}–${shot.clip.start+shot.clip.length-1}</p>`:''}
-        ${shot?.preview?`<div class="university-preview"></div><p>Click the frame to sample the selected channel input (red).</p>
-          <div class="actions"><button type="button" data-university="foreground" aria-pressed="${sampleRole==='foreground'}">Sample Foreground</button>
-          <button type="button" data-university="background" aria-pressed="${sampleRole==='background'}">Sample Background</button></div>`:''}
-        <div class="university-settings">${settings[course].map(([key,label,min,max])=>numberField(key,label,options[key],min,max)).join('')}</div>
-        ${problem?`<p>${escape(problem)}</p>`:`<dl class="university-inputs">${values.map((value,index)=>
-          `<div><dt>r${index} · ${escape(inputLabels[course][index])}</dt><dd>${value}</dd></div>`).join('')}</dl>`}
-        <h4>Recipe</h4><p>Use an earlier register such as r0, or a whole number. Each operation adds a register.</p>
-        <div class="university-steps">${draft.steps.map((step,index)=>`<div class="university-step">
-          <code>r${lab.evaluation.inputs.length+index}</code><select aria-label="Operation ${index+1}" data-step="${index}" data-part="op">
-            ${operations.map(([key,label])=>option(key,label,step.op)).join('')}</select>
-          <input aria-label="Step ${index+1} left operand" data-step="${index}" data-part="a" value="${escape(step.a)}">
-          <input aria-label="Step ${index+1} right operand" data-step="${index}" data-part="b" value="${escape(step.b)}"></div>`).join('')}</div>
-        <div class="actions"><button type="button" data-university="add" ${draft.steps.length===64?'disabled':''}>Add Operation</button>
-          <button type="button" data-university="remove" ${draft.steps.length?'':'disabled'}>Remove Last Operation</button></div>
-        <div class="university-outputs">${lab.evaluation.outputs.map((name,index)=>
-          `<label>${escape(pretty(name))}<input data-output="${index}" value="${escape(draft.outputs[index])}" placeholder="r0"></label>`).join('')}</div>
-        <button type="button" class="accent" data-university="run" ${blocked||problem?'disabled':''}>Run ${options.preset==='draft'?'Draft':'Final'} Lab</button>
-      </article>
-      <aside class="university-review" aria-label="Mastery and credentials"><h3>Mastery &amp; Credentials</h3>${paintReview()}</aside>
-    </fieldset>`);
-    if(shot?.preview)root.querySelector('.university-preview')?.append(shot.preview);
-    if(focused)root.querySelector(`[data-university="${focused}"]:not([disabled])`)?.focus({preventScroll:true});
+    root.insertAdjacentHTML('beforeend',`<fieldset class="uc-layout" ${busy?'disabled':''}>
+      ${rail()}${labStage()}${masteryRail()}</fieldset>`);
+    paintPreview();
+    if(action&&!busy&&!root.hidden)[...root.querySelectorAll('[data-university]')].find(element=>
+      element.dataset.university===action&&element.dataset.value===item&&!element.matches(':disabled'))?.focus({preventScroll:true});
   }
 
-  function close(){
-    root.hidden=true;
-    focusReturn?.focus();
+  async function gradeShot(){
+    if(isEngine()){
+      const result=await send('train',{assessment});
+      await refresh(result.lab_record.credential_ledger.entry_id);
+      alert(`Benchmark · ${result.benchmark.after}/${result.benchmark.cases} passing, previously ${result.benchmark.before}.`);
+      return;
+    }
+    // Use the frame already screened when present, so sampled pixels survive the button press.
+    if(!shot)await captureShot();
+    const {values,error}=measurements();
+    if(error)throw new Error(error);
+    const draft=editor();
+    const recipe={steps:draft.steps.map(({op,a,b})=>({op,a:operand(a),b:operand(b)})),outputs:draft.outputs.map(operand)};
+    const result=await send('submit',{assessment,recipe,branch:draftBranch||null,preset:options.preset,shot_case:values});
+    await refresh(result.receipt);
+    alert(result.merged?'Verified Final merged into main.':'Shot graded.');
   }
+
+  async function enroll(){
+    const result=await send('enroll',{assessment});
+    if(result.target!==assessment){
+      const next=tracks.find(track=>track.assessments.some(item=>item.assessment===result.target));
+      if(next){course=next.key;assessment=result.target;options.ready=0;}
+    }
+    draftBranch=result.branch??'';await loadLesson();
+    alert(result.branch?'Opened '+result.branch:'This core assessment is available for review.');
+  }
+
+  async function copyHash(){
+    const hash=pendingDigest(record()?.credential_ledger.verified_hash);
+    try{
+      if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(hash);return;}
+    }catch{}
+    const field=document.createElement('textarea');
+    field.value=hash;field.className='uc-copy-source';root.append(field);field.select();
+    const copied=document.execCommand('copy');field.remove();
+    if(!copied)throw new Error('Select the verified hash in the credential card to copy it.');
+  }
+
+  function saveJson(data,name){
+    return download(new Blob([JSON.stringify(data,null,2)+'\n'],{type:'application/json'}),name);
+  }
+
+  root.addEventListener('toggle',event=>{
+    if(event.target.matches('.uc-telemetry')&&root.contains(event.target))telemetryOpen=event.target.open;
+  },true);
+  function close(){root.hidden=true;refocus?.focus();}
   root.addEventListener('keydown',event=>{
-    if(event.key==='Escape'){event.preventDefault();close();}
+    if(event.key==='Escape'){event.preventDefault();event.stopPropagation();close();return;}
+    if(event.key!=='Tab')return;
+    const tabbable=[...root.querySelectorAll('button, select, input, summary')].filter(element=>
+      !element.matches(':disabled')&&element.getClientRects().length);
+    if(!tabbable.length)return;
+    const index=tabbable.indexOf(document.activeElement);
+    if((event.shiftKey&&index<=0)||(!event.shiftKey&&index===tabbable.length-1)){
+      event.preventDefault();
+      tabbable[event.shiftKey?tabbable.length-1:0].focus();
+    }
   });
-  root.addEventListener('input',event=>{
-    const {step,part,output}=event.target.dataset;
-    if(step!==undefined)recipe().steps[step][part]=event.target.value;
-    if(output!==undefined)recipe().outputs[output]=event.target.value;
+  root.addEventListener('input',({target})=>{
+    if(target.dataset.university==='split'){split=target.valueAsNumber;paintPreview();return;}
+    if(target.dataset.setting){
+      const key=target.dataset.setting;
+      options[key]=target.valueAsNumber;
+      root.querySelector('[data-readout="'+key+'"]').value=options[key];
+      paintPreview();return;
+    }
+    const {step,part,output}=target.dataset;
+    if(step===undefined&&output===undefined)return;
+    const draft=editor();
+    if(step!==undefined)draft.steps[step][part]=target.value;
+    if(output!==undefined)draft.outputs[output]=target.value;
+    edits.set(assessment,draft);
   });
-  root.addEventListener('change',event=>{
-    const target=event.target, action=target.dataset.university;
-    if(action==='bridge-candidate'){bridgeCandidate=target.value;return;}
+  root.addEventListener('change',({target})=>{
+    const action=target.dataset.university;
+    const method=target.dataset.method;
+    if(method){
+      switches.set(assessment,{...flags(),[method]:target.checked});
+      edits.delete(assessment);paint();return;
+    }
+    if(action==='candidate')operate(async()=>{
+      candidate=target.value;telemetryOpen=isEngine();options.preset='draft';
+      tracks=[];state=null;progress=null;
+      await loadCurriculum();
+    });
+    if(action==='branch'){draftBranch=target.value;paint();}
+    if(action==='preset'){options.preset=target.value;paint();}
+    if(action==='history')operate(()=>loadLesson(target.value));
     if(action==='bridge-file'){
       const file=target.files[0];
-      if(file)perform(async()=>{
+      if(file)operate(async()=>{
         if(file.size>512000)throw new Error('Choose a small acceptance.json report.');
         const artifact=JSON.parse(await file.text());
-        const result=await request('bridge-grade',{telemetry:artifact.telemetry,candidate:bridgeCandidate});
-        bridgeAttempt=result.record;
-        announce('Bridge calibration recorded.');
+        const result=await send('bridge-grade',{telemetry:artifact.telemetry});
+        bridgeRecords[candidate]=result.record;alert('Bridge calibration recorded.');
       });
-      return;
-    }
-    if(action==='course'||action==='lesson'){
-      perform(async()=>{
-        if(action==='course'){course=target.value;shot=null;options.ready=0;}
-        lessonId=action==='lesson'?target.value:currentTrack().assessments[0].assessment;
-        state=null;draftBranch='';await loadLesson();
-      });
-    }else if(action==='history')perform(()=>loadLesson(target.value));
-    else if(action==='branch'){draftBranch=target.value;paint();}
-    else if(action==='preset'){options.preset=target.value;paint();}
-    else if(target.dataset.setting){
-      const value=target.valueAsNumber;
-      if(Number.isInteger(value)&&value>=Number(target.min)&&value<=Number(target.max))options[target.dataset.setting]=value;
-      else announce(`Enter a whole number from ${target.min} through ${target.max}.`,true);
-      paint();
     }
   });
   root.addEventListener('click',event=>{
-    const action=event.target.closest('button')?.dataset.university;
+    const control=event.target.closest('button'),action=control?.dataset.university;
     if(action==='close'){close();return;}
     if(busy)return;
-    if(event.target===shot?.preview){
-      const {width,height,left,top}=shot.preview.getBoundingClientRect();
-      options[sampleRole]={x:Math.min(shot.preview.width-1,Math.max(0,Math.floor((event.clientX-left)/width*shot.preview.width))),
-        y:Math.min(shot.preview.height-1,Math.max(0,Math.floor((event.clientY-top)/height*shot.preview.height)))};
-      paint();return;
+    if(event.target.matches('.uc-monitor canvas')&&course==='graphics'&&!isEngine()&&shot?.preview){
+      const rect=event.target.getBoundingClientRect(), w=shot.preview.width, h=shot.preview.height;
+      const scale=Math.min(rect.width/w,rect.height/h);
+      if(!scale)return;
+      const x=Math.floor((event.clientX-rect.left-(rect.width-w*scale)/2)/scale);
+      const y=Math.floor((event.clientY-rect.top-(rect.height-h*scale)/2)/scale);
+      if(x>=0&&x<w&&y>=0&&y<h){options[sampleRole]={x,y};paintPreview();}
+      return;
     }
-    if(action==='bridge-export')perform(async()=>{
-      await download(new Blob([JSON.stringify(bridgeAttempt,null,2)+'\n'],{type:'application/json'}),'LAB-BRG-302-01-record.json');
+    if(action==='retry')operate(loadCurriculum);
+    if(action==='track'||action==='lesson')operate(async()=>{
+      if(action==='track'){course=control.dataset.value;options.ready=0;}
+      assessment=action==='lesson'?control.dataset.value:currentTrack().assessments[0].assessment;
+      showingBridge=false;draftBranch='';state=null;await loadLesson();
     });
-    if(action==='retry')perform(initialize);
-    if(action==='add'){recipe().steps.push({op:'add',a:'',b:''});paint();}
-    if(action==='remove'){recipe().steps.pop();paint();}
-    if(action==='foreground'||action==='background'){sampleRole=action;paint();}
-    if(action==='capture')perform(async()=>{
-      shot=null;
-      shot=await capture(course==='graphics');
-      options.ready=0;
-      if(shot.preview){
-        options.foreground={x:Math.floor(shot.preview.width/2),y:Math.floor(shot.preview.height/2)};
-        options.background={x:0,y:0};
-      }
-    });
-    if(action==='enroll')perform(async()=>{
-      const result=await request('enroll',{assessment:lessonId});
-      if(result.target!==lessonId){
-        const next=tracks.find(track=>track.assessments.some(item=>item.assessment===result.target));
-        if(next){course=next.course_id;lessonId=result.target;shot=null;options.ready=0;}
-      }
-      draftBranch=result.branch??'';await loadLesson();
-      announce(result.branch?`Opened ${result.branch}`:'This core lab can run on main for review.');
-    });
-    if(action==='reuse'){
-      const submitted=state.review.recipe, toText=value=>typeof value==='number'?String(value):'r'+value.ref;
-      recipes.set(lessonId,{steps:submitted.steps.map(({op,a,b})=>({op,a:toText(a),b:toText(b)})),
-        outputs:submitted.outputs.map(toText)});
-      announce('Recipe loaded into this lab.');paint();
+    if(action==='bridge'){showingBridge=true;paint();}
+    if(action==='compare'){comparison=control.dataset.value;paint();}
+    if(action==='sample'){sampleRole=control.dataset.value;paint();}
+    if(action==='capture')operate(captureShot);
+    if(action==='grade-shot')operate(gradeShot);
+    if(action==='enroll')operate(enroll);
+    if(action==='use-controls'){edits.delete(assessment);paint();}
+    if(action==='add'||action==='remove'){
+      const draft=editor();
+      if(action==='add')draft.steps.push({op:'add',a:'',b:''});else draft.steps.pop();
+      edits.set(assessment,draft);paint();
     }
-    if(action==='run')perform(async()=>{
-      const {values,problem}=measurements();
-      if(problem)throw new Error(problem);
-      const draft=recipe();
-      const built={steps:draft.steps.map(({op,a,b})=>({op,a:operand(a),b:operand(b)})),outputs:draft.outputs.map(operand)};
-      const result=await request('submit',{assessment:lessonId,recipe:built,branch:draftBranch||null,preset:options.preset,shot_case:values});
-      await loadLesson(result.receipt);
-      announce(result.merged?'Final merged into main by your University policy.':'Attempt recorded.');
+    if(action==='reuse'){edits.set(assessment,editableRecipe(state.review.recipe));paint();}
+    if(action==='promote')operate(async()=>{
+      const receipt=record().credential_ledger.entry_id;
+      const result=await send('promote',{receipt,main:state.main});
+      await refresh(receipt);
+      alert(result.rollback?'Post-promotion verification restored the snapshot.':'Final promoted to main.');
     });
-    if(action==='merge')perform(async()=>{
-      const receipt=state.review.record.credential_ledger.entry_id;
-      await request('merge',{receipt});await loadLesson(receipt);
-      announce('Final merged into main. Credential issued.');
+    if(action==='rollback'&&snapshot()&&confirm('Restore the snapshot before this promotion? Credentials issued by the promotion will be revoked.')){
+      operate(async()=>{
+        const receipt=record().credential_ledger.entry_id;
+        await send('rollback',snapshot());
+        await refresh(receipt);alert('Main restored to the reviewed snapshot.');
+      });
+    }
+    if(action==='copy'){
+      // Keep this in the click gesture for WebKit pasteboard permissions.
+      copyHash().then(()=>{alert('Verified hash copied.');paint();},error=>{alert(error.message,true);paint();});
+    }
+    if(action==='export')operate(async()=>{
+      const data=showingBridge?record():await send('export-record',{receipt:record().credential_ledger.entry_id});
+      await saveJson(data,(showingBridge?'LAB-BRG-302-01':assessment.replace('/','-'))+'-record.json');
     });
-    if(action==='export')perform(async()=>{
-      const record=await request('export-record',{receipt:state.review.record.credential_ledger.entry_id});
-      await download(new Blob([JSON.stringify(record,null,2)+'\n'],{type:'application/json'}),lessonId.replace('/','-')+'-lab-record.json');
-    });
+    if(action==='transcript')operate(async()=>saveJson(await send('transcript'),'lightek-university-'+candidate+'-transcript.json'));
   });
+
   return {open(){
-    if(root.hidden){
-      focusReturn=document.activeElement;root.hidden=false;
-      paint();root.querySelector('[data-university="close"]').focus();
-    }
-    if(!catalog)perform(initialize);
-    else perform(()=>loadLesson(state?.review?.record.credential_ledger.entry_id??null));
+    if(root.hidden){refocus=document.activeElement;root.hidden=false;paint();root.querySelector('[data-university=close]')?.focus();}
+    return operate(async()=>{
+      if(!tracks.length)await loadCurriculum();
+      else await refresh(state?.review?.record.credential_ledger.entry_id??null);
+      // The shot can be unavailable at the playhead. The curriculum stays usable.
+      try{await captureShot();}catch{shot=null;}
+    });
   }};
 }

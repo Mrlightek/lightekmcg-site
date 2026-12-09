@@ -55,3 +55,5 @@ jobs:
         run: python studio-desktop/test/blender-setup.py
       - name: Check bridge acceptance, workflow snapshots, and both University candidates
         run: python studio-desktop/test/bridge-acceptance.py
+      - name: Verify Conservatory VM authoring, promotion, rollback, and transcripts
+        run: python studio-desktop/test/university-conservatory.py

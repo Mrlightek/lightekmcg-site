@@ -3403,9 +3403,18 @@ async function startStudio() {
     const scene=source.scene;
     const metadata={measuredSet:scene.measuredSet,bpm:scene.bpm,videoRender:scene.videoRender};
     const prop=scene===project?selectedProp():scene.measuredSet?.props[0];
+    const bible=activeBible(scene);
+    const lens=clip.item.focal;
+    const palette=[...new Set(Object.values(bible?.style??{}).filter(value=>typeof value==='string')
+      .flatMap(value=>value.match(/#[a-f0-9]{6}\b/gi)??[]))].slice(0,5);
+    const cast=scene.actors.filter(actor=>['both','set'].includes(clip.item.target)||actor.id===clip.item.target);
+    const shape=bible?.style.aspect??'16:9';
+    const reference={name:bible?.name??scene.show,palette,
+      camera:[clip.item.name,Number.isFinite(lens)?lens+' mm':'',shape].filter(Boolean).join(' · '),
+      cast:cast.map(actor=>bibleForActor(scene,actor.id)?.identity.name||actor.name).slice(0,4)};
     const snapshot={scene:JSON.parse(JSON.stringify(metadata)),clip:{start:clip.start,length:clip.length,
       inFrame:clip.inFrame,sourceLength:clip.sourceLength},frame,fps,height,prop:prop?{...prop}:null,
-      aspect:seriesAspect(scene),label:clip.item.name};
+      aspect:seriesAspect(scene),label:clip.item.name,reference};
     if(!withPreview)return snapshot;
     const preview=document.createElement('canvas');
     preview.width=480;preview.height=270;

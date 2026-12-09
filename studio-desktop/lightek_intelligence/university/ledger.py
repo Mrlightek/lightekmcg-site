@@ -407,7 +407,13 @@ class University:
                           "sme_report": review_data["sme_report"],
                           "result": attempt["result"], "recipe": attempt.get("recipe"),
                           "shot": shot_review(lab, attempt["recipe"], case) if case is not None else None}
-            return {"attempts": attempts, "review": review, "requires": progress.catalog.missing(target, progress.passed),
+                if progress.degree_rules is not None:
+                    evidence = attempt["degree_evidence"]
+                    review["degree_telemetry"] = {key: evidence[key] for key in ("candidate", "base", "category")}
+            merge = progress.merges.get(progress.main)
+            rollback = ({"main": progress.main, "snapshot": merge["previous_main"]}
+                        if merge and merge["attempt"] == selected else None)
+            return {"attempts": attempts, "review": review, "main": progress.main, "rollback": rollback, "requires": progress.catalog.missing(target, progress.passed),
                     "optional": lab["kind"] in OPTIONAL, "main_score": progress.passed.get(target),
                     "branches": [branch for branch in progress.branches.values() if branch["target"] == target
                                  and branch["status"] == "open"]}

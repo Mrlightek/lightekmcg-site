@@ -3,6 +3,7 @@
 require "minitest/autorun"
 require "tmpdir"
 require_relative "../../app/services/ai_coder/local_stream_service"
+require_relative "../../app/services/ai_coder/syntax_checker"
 require_relative "../../app/services/ai_coder/rules"
 require_relative "../../app/services/nevaeh_os/coding_assistant"
 

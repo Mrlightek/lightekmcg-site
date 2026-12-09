@@ -10,6 +10,7 @@ Run the Rails migration and set `LLM_ENABLED=true`. Coding connects to Ollama's 
 | `NEVAEH_CODER_MODEL` | `LLM_MODEL` if set, otherwise `qwen3:1.7b` |
 | `NEVAEH_CODER_TIMEOUT` | 120 seconds |
 | `NEVAEH_CODER_RULES_PATH` | `config/ai_coder_rules.yml` in the application |
+| `NEVAEH_CODER_PYTHON` | `python3` on native installs. The Docker image sets its bundled virtual environment. |
 
 Pull the configured model into the local Ollama server before opening the workspace. The native request uses NDJSON and sends no API key. Models can return prose alone or fenced files such as `ruby:app/services/report.rb`. A bare language fence can be assigned a filename when the prompt gives one matching path or the language has a standard web filename. Ambiguous paths fail validation. Nevaeh streams partial text into the draft message approximately every 100 ms. The completed exchange stores the validated reply text and parsed file paths, languages, and code. Turbo appends committed messages to the account-owned conversation.
 
@@ -27,9 +28,19 @@ rules:
     forbid: "ActiveRecord::Base.connection"
 ```
 
-The linter also checks Ruby and JSON syntax and rejects placeholder comments. It parses generated source without executing it. A failed check sends the findings back to the model for one targeted correction, then the same rules run again. A second failure returns the findings and leaves the rejected turn out of the transcript. Accepted replies store the model, policy fingerprint, and correction count. Review and version changes to the policy in Git. Generated code and chat prompts have no authority to modify the policy or model.
+The linter checks Ruby, JSON, Swift, SwiftUI source, C#, C++, and Python syntax and rejects placeholder comments. Syntax findings for Swift, SwiftUI, C#, C++, and Python include file, line, and column when available. It parses generated source without executing it. A failed check sends the findings back to the model for one targeted correction, then the same rules run again. A second failure returns the findings and leaves the rejected turn out of the transcript. Accepted replies store the model, policy fingerprint, and correction count. Review and version changes to the policy in Git. Generated code and chat prompts have no authority to modify the policy or model.
 
-Architecture checks match literal source text against file paths. Broader semantic design rules still need project tests or human review.
+SwiftUI views use the Swift parser. These checks cover source syntax. Framework APIs, types, package resolution, and full project builds are separate checks. Architecture rules match literal source text against file paths.
+
+For a native install, provision the parser environment and point the Rails process at it.
+
+```bash
+python3 -m venv /path/to/nevaeh-syntax
+/path/to/nevaeh-syntax/bin/pip install -r script/ai_coder/requirements.txt
+export NEVAEH_CODER_PYTHON=/path/to/nevaeh-syntax/bin/python
+```
+
+The syntax fixtures in `test/standalone/nevaeh_coding_syntax_test.rb` use that same environment. A missing parser dependency fails the syntax check before the assistant stores the generated reply.
 
 ## Acceptance
 

@@ -17,7 +17,7 @@ module AiCoder
     OPEN_FENCE = /\A[ ]{0,3}(`{3,})([^\r\n]*)\r?\n?\z/
 
     WEB_DEFAULTS = { "html" => "index.html", "css" => "style.css", "javascript" => "script.js", "js" => "script.js" }.freeze
-    EXTENSIONS = { "ruby" => %w[rb], "rb" => %w[rb], "python" => %w[py], "py" => %w[py],
+    EXTENSIONS = { "ruby" => %w[rb], "rb" => %w[rb],
       "html" => %w[html htm], "css" => %w[css], "javascript" => %w[js mjs cjs], "js" => %w[js mjs cjs],
       "typescript" => %w[ts tsx], "json" => %w[json], "sql" => %w[sql], "bash" => %w[sh], "sh" => %w[sh] }.freeze
     MENTIONED_PATH = %r{(?<![A-Za-z0-9_./-])(?:[A-Za-z0-9][A-Za-z0-9_.-]*/)*[A-Za-z0-9][A-Za-z0-9_.-]*\.[a-zA-Z][a-zA-Z0-9]{0,7}(?![A-Za-z0-9_/-])}
@@ -88,7 +88,7 @@ module AiCoder
         end
         fence = marker.length
         language = label.strip.downcase
-        extensions = EXTENSIONS.fetch(language, [])
+        extensions = EXTENSIONS[language] || SyntaxChecker::EXTENSIONS.fetch(SyntaxChecker::LABELS[language], [])
         candidates = paths.select { |path| extensions.include?(File.extname(path).delete_prefix(".").downcase) }
         filename = candidates.first if candidates.one?
         filename ||= WEB_DEFAULTS[language] if paths.empty? && candidates.empty?

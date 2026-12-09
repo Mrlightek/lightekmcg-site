@@ -13,7 +13,7 @@ module AiCoder
 
     attr_reader :fingerprint
 
-    def initialize(path: Rails.configuration.x.ai_coder.rules_path)
+    def initialize(path: Rails.configuration.x.ai_coder.rules_path, syntax_checker: SyntaxChecker.new)
       source = File.read(path, 16_385)
       raise LocalStreamService::Error, "Coding rules file is too large" if source.bytesize > 16_384
 
@@ -23,6 +23,7 @@ module AiCoder
           @rules.map { |rule| rule["id"] }.uniq.size == @rules.size
         raise LocalStreamService::Error, "Invalid coding rules"
       end
+      @syntax_checker = syntax_checker
       @fingerprint = Digest::SHA256.hexdigest(source)
     rescue Errno::ENOENT, Errno::EACCES, Psych::Exception
       raise LocalStreamService::Error, "Coding rules could not be loaded", cause: nil
@@ -36,11 +37,16 @@ module AiCoder
     end
 
     def lint(files)
+      syntax_findings = @syntax_checker.lint(files)
       files.flat_map do |file|
         path, code = file.values_at(:filename, :code)
         findings = []
         findings << "#{path}: remove placeholder comments" if PLACEHOLDER.match?(code)
-        findings << "#{path}: invalid source syntax" unless valid_syntax?(path, code)
+        if syntax_findings.key?(path)
+          findings << syntax_findings.fetch(path)
+        elsif !valid_syntax?(path, code)
+          findings << "#{path}: invalid source syntax"
+        end
         @rules.each do |rule|
           next unless File.fnmatch?(rule.fetch("match"), path, FLAGS)
 

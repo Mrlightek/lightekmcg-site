@@ -137,6 +137,17 @@ class LTK_OT_set_create_assembly(bpy.types.Operator):
         return {"FINISHED"}
 
 
+def selectable_assembly(view_layer, assembly):
+    # A collection may appear more than once in the view-layer tree.
+    pending = [view_layer.layer_collection]
+    while pending:
+        layer = pending.pop()
+        if layer.collection == assembly and layer.is_visible and not assembly.hide_select:
+            return True
+        pending.extend(layer.children)
+    return False
+
+
 class LTK_OT_set_place_asset(bpy.types.Operator):
     bl_idname = "lightek.set_place_asset"
     bl_label = "Place Asset in Set"
@@ -146,7 +157,12 @@ class LTK_OT_set_place_asset(bpy.types.Operator):
     @classmethod
     def poll(cls, context):
         settings = context.scene.lightek_set_workflow
-        return context.mode == "OBJECT" and is_set(settings.assembly) and is_asset(settings.asset)
+        if context.mode != "OBJECT" or not is_set(settings.assembly) or not is_asset(settings.asset):
+            return False
+        if not selectable_assembly(context.view_layer, settings.assembly):
+            cls.poll_message_set("Show the set collection and enable selection in this view layer.")
+            return False
+        return True
 
     def execute(self, context):
         settings = context.scene.lightek_set_workflow

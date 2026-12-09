@@ -1,5 +1,5 @@
 """Meter-scale geometry for the Studio reference asset library."""
-from math import cos, pi, sin, tau
+from math import cos, hypot, pi, sin, tau
 from random import Random
 
 from . import cad_geometry, chair_geometry
@@ -49,7 +49,20 @@ class Geometry(cad_geometry.Geometry):
         self.vertices.extend(vertices)
         self.faces.append(tuple(range(offset, offset + len(vertices))))
         self.slots.append(SLOTS.index(slot))
-        self.uv_faces.append(uv or [(x, y) for x, y, _ in vertices])
+        if uv is None:
+            edges = zip(vertices, vertices[1:] + vertices[:1])
+            nx = ny = nz = 0
+            for (x, y, z), (a, b, c) in edges:
+                nx += y*c - z*b
+                ny += z*a - x*c
+                nz += x*b - y*a
+            horizontal = hypot(nx, ny)
+            if horizontal > abs(nz):
+                # Project along the wall at full width, including angled pool segments.
+                uv = [((x*ny - y*nx) / horizontal, z) for x, y, z in vertices]
+            else:
+                uv = [(x, y) for x, y, _ in vertices]
+        self.uv_faces.append(uv)
 
     def indexed_face(self, indices, slot, smooth=False):
         if smooth:

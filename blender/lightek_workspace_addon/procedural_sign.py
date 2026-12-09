@@ -192,8 +192,8 @@ def update_letters(parts, recipe, width, height):
         curve.bevel_depth = height * .002
 
 
-def reshape(parts, recipe, origin, units):
-    width, height, depth = (value / units for value in (recipe.width, recipe.height, recipe.depth))
+def reshape(parts, recipe, origin):
+    width, height, depth = shape_values(recipe)
     frame, artwork = parts["frame"], parts["artwork"]
     frame.location = origin
     frame.scale = (width, depth, height)
@@ -236,10 +236,8 @@ def update_surface(parts, recipe):
 def create_sign(context, recipe, project):
     scene = context.scene
     origin = scene.cursor.location.copy()
-    units = scene.unit_settings.scale_length or 1
     asset = bpy.data.collections.new(f"{recipe.title.strip()} · Sign")
     asset[TAG] = 1
-    asset["lightek_sign_units"] = units
     asset.instance_offset = origin
     asset.use_fake_user = True
     copy_recipe(recipe, asset.lightek_sign_recipe)
@@ -254,7 +252,7 @@ def create_sign(context, recipe, project):
     part(asset, "title", "Venue name", text_part("Venue name"), glow)
     part(asset, "subtitle", "Main lettering", text_part("Main lettering"), amber)
     parts = sign_parts(asset)
-    reshape(parts, recipe, origin, units)
+    reshape(parts, recipe, origin)
     map_face(parts["artwork"], project)
     update_surface(parts, recipe)
     remember_shape(asset, recipe)
@@ -282,13 +280,15 @@ def apply_recipe(asset):
     project = validate(recipe)
     parts = sign_parts(asset)
     pack_reference(recipe)
-    units = asset["lightek_sign_units"]
     shape = shape_values(recipe)
     corner_values = tuple(recipe.corners) if recipe.face == "PHOTO" else ()
-    if tuple(asset.get("lightek_sign_shape", ())) != shape:
-        reshape(parts, recipe, asset.instance_offset, units)
+    # Applying a legacy recipe also corrects geometry built with the old conversion.
+    if asset.get("lightek_sign_units", 1) != 1 or tuple(asset.get("lightek_sign_shape", ())) != shape:
+        reshape(parts, recipe, asset.instance_offset)
     else:
-        update_letters(parts, recipe, shape[0] / units, shape[1] / units)
+        update_letters(parts, recipe, recipe.width, recipe.height)
+    if "lightek_sign_units" in asset:
+        del asset["lightek_sign_units"]
     if tuple(asset.get("lightek_sign_corner_values", ())) != corner_values:
         map_face(parts["artwork"], project)
     remember_shape(asset, recipe)

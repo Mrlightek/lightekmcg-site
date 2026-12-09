@@ -16,6 +16,8 @@ ROOM = "lightek_production_room"
 ROOT = "lightek_room_origin"
 SHELL = "lightek_room_shell"
 CEILING = "lightek_room_ceiling"
+SHOT_ISOLATED = "lightek_shot_isolated"
+SHOT_CEILINGS = "lightek_shot_ceilings"
 STYLE = {
     "NEUTRAL": ("Studio Neutral", (.52, .45, .37, 1), "WOOD", (1, .86, .7)),
     "POOL": ("Pool Hall", (.067, .078, .10, 1), "WOOD", (1, .75, .46)),
@@ -130,6 +132,35 @@ def ceiling_layer(room_layer):
     return next((child for child in room_layer.children if child.collection.get(CEILING) == 1), None)
 
 
+def set_new_room_visibility(house, room, assembly_view):
+    ceiling_layer(assembly_view.layer_collection.children[house.name].children[room.name]).exclude = True
+    for scene in bpy.data.scenes:
+        if house_for(scene) != house:
+            continue
+        assembly = scene.lightek_set_workflow.assembly == house
+        shot_room = room_for(scene)
+        if not assembly and not shot_room:
+            continue
+        for view in scene.view_layers:
+            house_layer = view.layer_collection.children.get(house.name)
+            if not house_layer:
+                continue
+            new_layer = house_layer.children[room.name]
+            if assembly:
+                ceiling_layer(new_layer).exclude = True
+                continue
+            # For older shot scenes, read the settings from their existing layer exclusions.
+            shot_layer = house_layer.children.get(shot_room.name)
+            if not shot_layer:
+                continue
+            old_ceiling = ceiling_layer(shot_layer)
+            other_layers = [item for item in house_layer.children if item not in (shot_layer, new_layer)]
+            isolated = scene.get(SHOT_ISOLATED, bool(other_layers) and all(item.exclude for item in other_layers))
+            show_ceilings = scene.get(SHOT_CEILINGS, not old_ceiling or not old_ceiling.exclude)
+            new_layer.exclude = isolated
+            ceiling_layer(new_layer).exclude = not show_ceilings
+
+
 def add_room(house, recipe, center, units, view_layer):
     mesh = room_mesh(recipe)
     group = bpy.data.collections.new(recipe.title.strip())
@@ -153,8 +184,7 @@ def add_room(house, recipe, center, units, view_layer):
     roof = add_box(ceiling, "Ceiling", (0, 0, 0), (1, 1, 1), mesh.materials[0])
     roof.parent = root
     set_ceiling_dimensions(roof, recipe)
-    room_layer = view_layer.layer_collection.children[house.name].children[group.name]
-    ceiling_layer(room_layer).exclude = True
+    set_new_room_visibility(house, group, view_layer)
     for field in FIELDS:
         setattr(group.lightek_room_recipe, field, getattr(recipe, field))
     return group
@@ -195,26 +225,29 @@ def room_shot(context, name, room, room_only, show_ceilings=True):
     if not house or not origin:
         raise ValueError("Select a production room with an origin.")
     recipe = room.lightek_room_recipe
+    context.view_layer.update()
+    transform = origin.matrix_world.copy()
     scene = fresh_scene(source, name.strip() or f"{room.name} · Wide")
     scene.lightek_set_workflow.source_set = house
     scene.lightek_production_room = room
+    scene[SHOT_ISOLATED] = room_only
+    scene[SHOT_CEILINGS] = show_ceilings
     scene.collection.children.link(house)
     layer = scene.view_layers[0].layer_collection.children.get(house.name)
     for item in layer.children:
+        if room_only:
+            item.exclude = item.collection != room
         ceiling = ceiling_layer(item)
         if ceiling:
             ceiling.exclude = not show_ceilings
-        if room_only:
-            item.exclude = item.collection != room
-    unit = origin.scale.x
-    center = origin.location
+    unit = transform.to_scale().x
     lens = bpy.data.cameras.new(f"{scene.name} · lens")
     lens.lens = 23
     lens.clip_start = .03 * unit
     camera = bpy.data.objects.new(f"{scene.name} · camera", lens)
     scene.collection.objects.link(camera)
-    camera.location = center + Vector((recipe.width*.41, -recipe.depth*.43, min(recipe.height*.62, 1.76))) * unit
-    aim(camera, center + Vector((-recipe.width*.20, recipe.depth*.14, min(recipe.height*.40, 1.05))) * unit)
+    camera.location = transform @ Vector((recipe.width*.41, -recipe.depth*.43, min(recipe.height*.62, 1.76)))
+    aim(camera, transform @ Vector((-recipe.width*.20, recipe.depth*.14, min(recipe.height*.40, 1.05))))
     scene.camera = camera
     temp = STYLE[recipe.style][3]
     for label, location, target, power, size, color in (
@@ -226,9 +259,9 @@ def room_shot(context, name, room, room_only, show_ceilings=True):
         lamp.energy, lamp.size, lamp.color = power * unit**2, size * unit, color
         lamp_object = bpy.data.objects.new(lamp.name, lamp)
         scene.collection.objects.link(lamp_object)
-        factors = Vector((recipe.width, recipe.depth, recipe.height)) * unit
-        lamp_object.location = center + Vector([a*b for a,b in zip(location,factors)])
-        aim(lamp_object, center + Vector([a*b for a,b in zip(target,factors)]))
+        dimensions = (recipe.width, recipe.depth, recipe.height)
+        lamp_object.location = transform @ Vector([a*b for a,b in zip(location, dimensions)])
+        aim(lamp_object, transform @ Vector([a*b for a,b in zip(target, dimensions)]))
     if scene.render.engine == "CYCLES":
         scene.cycles.samples = 32
         scene.cycles.use_denoising = True

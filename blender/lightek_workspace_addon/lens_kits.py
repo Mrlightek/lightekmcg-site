@@ -29,6 +29,10 @@ SENSORS = {
 }
 
 
+def sensor_width_without_squeeze(data):
+    return data.sensor_width / max(1, data.get("lightek_anamorphic_squeeze", 1.0))
+
+
 def choose_profile(settings, _context):
     _, settings.focal, settings.fstop, settings.squeeze, settings.blades, _ = LENSES[settings.profile]
 
@@ -104,10 +108,8 @@ def apply(context, camera, settings):
         camera.data = data = data.copy()
     # Preserve physical dimensions when switching between spherical and anamorphic lenses.
     prior_squeeze = data.get("lightek_anamorphic_squeeze",1.0)
-    original_width = data.get("lightek_gate_width_mm",data.sensor_width/max(1,prior_squeeze))
-    original_height = data.get("lightek_gate_height_mm",data.sensor_height)
     if settings.sensor == "CURRENT":
-        width,height = original_width,original_height
+        width, height = sensor_width_without_squeeze(data), data.sensor_height
     else:
         gate,width,height = SENSORS[settings.sensor]
         data["lightek_gate"] = gate
@@ -179,7 +181,7 @@ class LTK_PT_lens_kit(bpy.types.Panel):
                 panel.prop(settings,"distance")
         if camera.data.type == "PERSP":
             as_is = camera.data
-            width = (as_is.get("lightek_gate_width_mm",as_is.sensor_width)
+            width = (sensor_width_without_squeeze(as_is)
                      if settings.sensor == "CURRENT" else SENSORS[settings.sensor][1])
             angle = degrees(2*atan(width*settings.squeeze/(2*settings.focal)))
             panel.label(text=f"Gate-based horizontal field: {angle:.1f}°")

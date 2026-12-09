@@ -3,6 +3,8 @@ from pathlib import Path
 
 import bpy
 
+from . import bl_info
+
 WORKSPACE_NAME = "Lightek Studio"
 TEMPLATE_NAME = "Lightek Studio Template"
 WORKSPACE_TAG = "lightek_studio_workspace"
@@ -64,12 +66,22 @@ class LTK_MT_workspace_cast(ProductionMenu, bpy.types.Menu):
 
 class LTK_MT_workspace_stage(ProductionMenu, bpy.types.Menu):
     bl_label = "Stage"
-    operations = ("production_set_new", "production_date_house", "production_room_shot", None,
-                  "reference_showcase", "reference_build", "reference_update", None, "cad_build", "sign_build",
-                  "sign_update", None, "set_make_asset", "set_create_assembly", "set_place_asset",
-                  "set_open_assembly", "set_stage_scene", "set_export_assembly", None,
-                  "build_set", "place_actor", "apply_blocking_facing",
-                  None, "build_camera", "apply_lens_kit", "build_lighting_look", "build_practical")
+    version = bl_info["version"]
+    operations = (
+        *(("production_set_new", "production_date_house", "production_room_shot", None)
+          if version >= (3, 4, 8) else ()),
+        *(("reference_showcase", "reference_build", "reference_update", None)
+          if version >= (3, 4, 7) else ()),
+        "cad_build",
+        *(("sign_build", "sign_update") if version >= (3, 4, 6) else ()),
+        None,
+        *(("set_make_asset", "set_create_assembly", "set_place_asset", "set_open_assembly",
+           "set_stage_scene", "set_export_assembly", None) if version >= (3, 4, 5) else ()),
+        "build_set", "place_actor", "apply_blocking_facing",
+        None, "build_camera",
+        *(("apply_lens_kit",) if version >= (3, 4, 9) else ()),
+        "build_lighting_look", "build_practical",
+    )
 
 
 class LTK_MT_workspace_animate(ProductionMenu, bpy.types.Menu):

@@ -31,7 +31,7 @@ def build(base, output):
                 raise ValueError(f"Unexpected 3.4.5 package layout for {before.strip()}.")
             code = code.replace(before, after, 1)
         init.write_text(code, encoding="utf-8")
-        for name in ("procedural_sign.py", "studio_workspace.py"):
+        for name in ("procedural_sign.py", "studio_workspace.py", "set_workflow.py"):
             (addon / name).write_bytes((SOURCE / name).read_bytes())
         with (addon / "README.md").open("a", encoding="utf-8") as readme:
             readme.write(

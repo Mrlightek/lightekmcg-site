@@ -32,7 +32,8 @@ def build(base, output):
             code = code.replace(before, after, 1)
         init.write_text(code, encoding="utf-8")
         for name in ("chair_geometry.py", "furniture_materials.py", "reference_geometry.py", "reference_assets.py",
-                     "date_house.py", "lens_kits.py", "studio_workspace.py"):
+                     "date_house.py", "lens_kits.py", "studio_workspace.py", "production_sets.py",
+                     "procedural_sign.py", "set_workflow.py"):
             (addon / name).write_bytes((SOURCE / name).read_bytes())
         with (addon / "README.md").open("a", encoding="utf-8") as readme:
             readme.write(

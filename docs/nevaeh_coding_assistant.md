@@ -53,3 +53,28 @@ NEVAEH_CODING_URL=http://localhost:3000/dashboard/nevaeh \
 ```
 
 Use an authenticated test account for the live check. Keep browser state outside the repository.
+
+## Run generated snippets locally
+
+**Run snippet** sends the selected filename to Rails. Rails loads the source from the signed-in user's saved assistant message. The UI displays the latest stdout, stderr, exit code, and elapsed time for that file. Those results are stored in the message's metadata and reopen with the conversation.
+
+Supported standalone files are Ruby, JavaScript including ES modules, Swift, C#, C++, and Python. SwiftUI-labeled files follow the Swift path. Code importing Apple's SwiftUI framework requires the Apple SDK and returns a compiler diagnostic in the Linux sandbox. A standalone Swift fallback guarded by `canImport(SwiftUI)` can run there.
+
+Use a dedicated local rootless Docker daemon on a Linux host with cgroup v2, seccomp, and resource limits enabled. Configure the Rails process with `NEVAEH_SANDBOX_ENABLED=true` and `NEVAEH_SANDBOX_DOCKER_HOST=unix:///run/user/<uid>/docker.sock`. `NEVAEH_SANDBOX_DOCKER` optionally selects the local Docker executable. The rootless socket is used by the local runner and is never attached to a snippet container.
+
+Preload these runtime images on that daemon through your normal image provisioning process.
+
+| Language | Runtime image |
+| --- | --- |
+| Ruby | `ruby:3.3-slim` |
+| JavaScript | `node:22-slim` |
+| Swift | `swift:6.0-jammy` |
+| C# | `mcr.microsoft.com/dotnet/sdk:8.0` |
+| C++ | `gcc:14` |
+| Python | `python:3.12-slim` |
+
+Runs use a fresh auto-removed container, a read-only root filesystem, a temporary workspace, no network, a non-root UID, dropped capabilities, and CPU, memory, PID, time and output limits. Source travels over stdin. Pulls, host project mounts, environment inheritance, and package installation are excluded from the run. The verification path refuses images that declare volumes.
+
+Run `ruby test/standalone/nevaeh_sandbox_runner_test.rb` to check the Docker invocation, rejected runtime configuration, output cap, and timeout cleanup. Those checks use a disposable Docker CLI double.
+
+After provisioning the real daemon and images, run `ruby script/ai_coder/sandbox_smoke.rb` with the same environment as Rails to verify the runtimes.

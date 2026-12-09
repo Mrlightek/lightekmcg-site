@@ -25,10 +25,16 @@
         <select id="coding-file"></select>
         <button class="btn" type="button" id="coding-copy">Copy</button>
         <button class="btn" type="button" id="coding-download">Download</button>
+        <button class="btn" type="button" id="coding-run" hidden>Run snippet</button>
         <button class="btn" type="button" id="coding-preview" aria-expanded="false" aria-controls="coding-frame" hidden>Preview page</button>
       </div>
       <p id="coding-placeholder">Generated files will appear here.</p>
       <pre id="coding-source" tabindex="0" aria-label="Generated code" hidden><code></code></pre>
+      <section id="coding-execution" aria-label="Execution output" aria-live="polite" hidden>
+        <p id="coding-execution-summary"></p>
+        <pre id="coding-stdout" aria-label="Standard output" hidden></pre>
+        <pre id="coding-stderr" aria-label="Standard error" hidden></pre>
+      </section>
       <iframe id="coding-frame" title="Static HTML and CSS preview" sandbox="" referrerpolicy="no-referrer" hidden></iframe>
       <p id="coding-preview-note" hidden>HTML and CSS preview. Scripts and network requests are disabled.</p>
     </section>

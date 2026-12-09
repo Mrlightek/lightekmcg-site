@@ -384,6 +384,8 @@ end
   post "/dashboard/nevaeh/coding/sessions", to: "dashboard/nevaeh_os#create_coding_session"
   get "/dashboard/nevaeh/coding/sessions/:id", to: "dashboard/nevaeh_os#coding_session",
     constraints: { id: /[0-9]+/ }
+  post "/dashboard/nevaeh/coding/sessions/:id/messages/:message_id/run", to: "dashboard/nevaeh_os#run_coding_artifact",
+    constraints: { id: /[0-9]+/, message_id: /[0-9]+/ }
   get "/dashboard/nevaeh/actions/:id", to: "dashboard/nevaeh_os#action"
   patch "/dashboard/nevaeh/consent", to: "dashboard/nevaeh_os#consent"
   post "/dashboard/nevaeh/memories", to: "dashboard/nevaeh_os#remember"

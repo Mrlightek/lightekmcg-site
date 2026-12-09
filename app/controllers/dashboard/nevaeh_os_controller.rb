@@ -10,6 +10,7 @@ class Dashboard::NevaehOsController < ::ApplicationController
   rate_limit to: 60, within: 1.minute, only: :ask
   rate_limit to: 8, within: 1.minute, only: :coding, by: -> { current_user.id }
   rate_limit to: 10, within: 1.minute, only: :create_coding_session, by: -> { current_user.id }
+  rate_limit to: 4, within: 1.minute, only: :run_coding_artifact, by: -> { current_user.id }
   rate_limit to: 12, within: 1.minute, only: :stage_script_draft
   rescue_from ArgumentError, ActiveRecord::RecordInvalid, ActiveRecord::StaleObjectError, ActiveRecord::RecordNotDestroyed do |error|
     render json: {error:error.message}, status: :unprocessable_entity
@@ -173,6 +174,14 @@ class Dashboard::NevaehOsController < ::ApplicationController
   def coding_session
     session = current_user.coding_sessions.find(params[:id])
     render json: NevaehOs::CodingConversation.transcript(session)
+  end
+
+  def run_coding_artifact
+    session = current_user.coding_sessions.find(params[:id])
+    message = session.coding_messages.where(role: "assistant").find(params[:message_id])
+    render json: { execution: message.run_artifact!(params.require(:filename)) }
+  rescue AiCoder::SandboxRunner::Unavailable => error
+    render json: { error: error.message }, status: :service_unavailable
   end
 
   def coding

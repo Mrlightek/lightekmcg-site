@@ -19,7 +19,8 @@ const root = path.resolve(__dirname, "../..");
     let messages = [];
     const files = [
       { filename: "web/index.html", language: "html", code: '<style>@import "https://untrusted.test/theme.css";</style><h1>Preview heading</h1><details><summary>Expand</summary>Visible details</details><img src="https://untrusted.test/asset" onerror="alert(1)"><script>document.body.innerHTML="unsafe"</script><a href="https://untrusted.test/nav">External</a>' },
-      { filename: "web/style.css", language: "css", code: "h1 { color: rgb(42, 71, 150); }" }
+      { filename: "web/style.css", language: "css", code: "h1 { color: rgb(42, 71, 150); }" },
+      { filename: "main.js", language: "javascript", code: 'console.log("Output <tag>");', runnable: true }
     ];
     const base = "/dashboard/nevaeh/coding";
     const turboAsset = process.env.TURBO_ASSET;
@@ -43,6 +44,12 @@ const root = path.resolve(__dirname, "../..");
         return route.fulfill({ status: 201, json: { session, stream: token, messages } });
       }
       if (name === base + "/sessions/12") return route.fulfill({ json: { session, stream: token, messages } });
+      if (name === base + "/sessions/12/messages/2/run") {
+        assert.deepEqual(route.request().postDataJSON(), { filename: "main.js" });
+        const execution = { stdout: "Output <tag>", stderr: "", exit_code: 0, duration_ms: 34 };
+        files[2].execution = execution;
+        return route.fulfill({ json: { execution } });
+      }
       if (name === base) {
         const request = route.request().postDataJSON();
         assert.equal(request.session_id, 12);
@@ -60,7 +67,7 @@ const root = path.resolve(__dirname, "../..");
       }
       const dialog = fs.readFileSync(path.join(root, "app/views/dashboard/nevaeh_os/_coding_assistant.html.erb"), "utf8")
         .replace("<%= dashboard_nevaeh_coding_path %>", base).replace("<%= dashboard_nevaeh_coding_sessions_path %>", base + "/sessions");
-      return route.fulfill({ contentType: "text/html", body: `<meta name="viewport" content="width=device-width"><link rel="stylesheet" href="/nevaeh/coding-assistant.css"><button id="open-nevaeh-coding">Coding assistant</button>${dialog}<script type="module" src="/turbo.js"></script><script src="/nevaeh/coding-assistant.js" defer></script>` });
+      return route.fulfill({ contentType: "text/html", body: `<meta charset="utf-8"><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="/nevaeh/coding-assistant.css"><button id="open-nevaeh-coding">Coding assistant</button>${dialog}<script type="module" src="/turbo.js"></script><script src="/nevaeh/coding-assistant.js" defer></script>` });
     });
 
     await page.goto("https://coding.test/");
@@ -81,11 +88,18 @@ const root = path.resolve(__dirname, "../..");
     assert.ok(requests.every((url) => !url.includes("untrusted.test")));
     assert.equal(await page.locator("#coding-frame").getAttribute("sandbox"), "");
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.getByLabel("File", { exact: true }).selectOption("2");
+    await page.getByRole("button", { name: "Run snippet" }).click();
+    await page.getByText("Exit 0 · 34 ms").waitFor();
+    await page.getByText("Output <tag>", { exact: true }).waitFor();
+    assert.equal(await page.locator("#coding-stdout tag").count(), 0);
     await page.getByRole("button", { name: "New conversation" }).click();
     await page.getByLabel("Conversation", { exact: true }).selectOption("12");
     await page.getByText("Here’s your code.", { exact: true }).waitFor();
+    await page.getByLabel("File", { exact: true }).selectOption("2");
+    await page.getByText("Exit 0 · 34 ms").waitFor();
     assert.deepEqual(errors, []);
-    console.log("PASS: real Turbo rendering over a simulated Cable subscription, saved thread, mobile UI and isolated preview");
+    console.log("PASS: real Turbo rendering over a simulated Cable subscription, saved thread, sandbox output, mobile UI and isolated preview");
   } finally {
     await browser.close();
   }

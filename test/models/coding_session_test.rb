@@ -62,4 +62,26 @@ class CodingSessionTest < ActiveSupport::TestCase
     end
   end
 
+  test "stores per-file execution results on the generated message" do
+    files = [
+      { "filename" => "main.rb", "language" => "ruby", "code" => "puts 42" },
+      { "filename" => "other.py", "language" => "python", "code" => "print(7)" }
+    ]
+    message = @session.coding_messages.create!(role: "assistant", content: "Two files.",
+      code_artifacts: files, metadata: { "model" => "test-model" })
+    runner = Object.new
+    runner.define_singleton_method(:call) do |filename:, source:|
+      raise "Source not passed through verbatim" unless files.any? { |file| file.values_at("filename", "code") == [filename, source] }
+
+      { "stdout" => source, "stderr" => "", "exit_code" => 0, "duration_ms" => 17 }
+    end
+
+    first = message.run_artifact!("main.rb", runner: runner)
+    second = message.run_artifact!("other.py", runner: runner)
+    assert_equal({ "main.rb" => first, "other.py" => second }, message.reload.metadata.fetch("executions"))
+    assert_equal "test-model", message.metadata.fetch("model")
+    assert_equal [first, second], message.display_artifacts.pluck("execution")
+    assert_raises(ActiveRecord::RecordNotFound) { message.run_artifact!("missing.rb", runner: runner) }
+  end
+
 end

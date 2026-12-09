@@ -42,13 +42,29 @@ class CodingMessage < ApplicationRecord
   end
 
   def display_artifacts
+    executions = metadata.fetch("executions", {})
     code_artifacts.map do |artifact|
-      if artifact.key?("filename")
+      file = if artifact.key?("filename")
         artifact
       else
         { "filename" => artifact.fetch("name"), "language" => artifact.fetch("language"), "code" => artifact.fetch("content") }
       end
+      name = file.fetch("filename")
+      file.merge("execution" => executions[name], "runnable" => AiCoder::SandboxRunner.enabled? &&
+        role == "assistant" && AiCoder::SandboxRunner.runtime_for(name).present?)
     end
+  end
+
+  def run_artifact!(filename, runner: AiCoder::SandboxRunner.new)
+    artifact = display_artifacts.find { |file| file.fetch("filename") == filename }
+    raise ActiveRecord::RecordNotFound unless role == "assistant" && artifact
+
+    result = runner.call(filename: filename, source: artifact.fetch("code"))
+    with_lock do
+      executions = metadata.fetch("executions", {}).merge(filename => result)
+      update!(metadata: metadata.merge("executions" => executions))
+    end
+    result
   end
 
   private
@@ -64,8 +80,8 @@ class CodingMessage < ApplicationRecord
     if !code_artifacts.is_a?(Array) || code_artifacts.length > 8 || !code_artifacts.all? { |artifact| valid_artifact?(artifact) }
       errors.add(:code_artifacts, "must contain up to eight valid code files")
     end
-    unless metadata.is_a?(Hash) && JSON.generate(metadata).bytesize <= 8_192
-      errors.add(:metadata, "must be an object up to 8 KB")
+    unless metadata.is_a?(Hash) && JSON.generate(metadata).bytesize <= 65_536
+      errors.add(:metadata, "must be an object up to 64 KB")
     end
   end
 

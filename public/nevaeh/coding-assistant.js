@@ -14,6 +14,7 @@
   let activeSession = null;
   let stream = null;
   let files = [];
+  let activeMessageId = null;
   let busy = false;
 
   const tags = new Set(("a abbr article aside b blockquote br button caption code dd details div dl dt em figcaption figure " +
@@ -84,6 +85,8 @@
     form.querySelector('[type="submit"]').disabled = value;
     selector.disabled = value;
     find("reset").disabled = value;
+    find("run").disabled = value;
+    fileSelect.disabled = value;
   }
 
   function hidePreview() {
@@ -94,8 +97,10 @@
     find("preview").textContent = "Preview page";
   }
 
-  function showFiles(nextFiles) {
+  function showFiles(nextFiles, messageId = null) {
+    activeMessageId = messageId;
     files = nextFiles.map((file) => ({
+      ...file,
       filename: file.filename || file.name,
       code: file.code ?? file.content
     }));
@@ -109,7 +114,17 @@
   }
 
   function showSource() {
-    find("source").firstElementChild.textContent = files[fileSelect.value]?.code || "";
+    const file = files[fileSelect.value];
+    find("source").firstElementChild.textContent = file?.code || "";
+    find("run").hidden = !file?.runnable;
+    const execution = file?.execution;
+    find("execution").hidden = !execution;
+    find("execution-summary").textContent = execution ? `Exit ${execution.exit_code} · ${execution.duration_ms} ms` : "";
+    for (const key of ["stdout", "stderr"]) {
+      const output = find(key);
+      output.textContent = execution?.[key] || "";
+      output.hidden = !output.textContent;
+    }
   }
 
   function previewFile() {
@@ -133,6 +148,7 @@
       button.className = "btn";
       button.textContent = "View files";
       button.dataset.codingFiles = JSON.stringify(message.code_artifacts);
+      button.dataset.codingMessage = message.id;
       article.append(button);
     }
     return article;
@@ -148,7 +164,7 @@
     else selector.add(new Option(activeSession.title, activeSession.id));
     selector.value = activeSession.id;
     const latest = result.messages.findLast((message) => message.code_artifacts?.length);
-    showFiles(latest?.code_artifacts || []);
+    showFiles(latest?.code_artifacts || [], latest?.id);
   }
 
   function subscribe(result) {
@@ -257,7 +273,7 @@
 
   transcript.addEventListener("click", (event) => {
     const button = event.target.closest("[data-coding-files]");
-    if (button) showFiles(JSON.parse(button.dataset.codingFiles));
+    if (button && !busy) showFiles(JSON.parse(button.dataset.codingFiles), button.dataset.codingMessage);
   });
   fileSelect.addEventListener("change", showSource);
   find("preview").addEventListener("click", () => {
@@ -269,6 +285,25 @@
     find("preview-note").hidden = false;
     find("preview").setAttribute("aria-expanded", "true");
     find("preview").textContent = "Close preview";
+  });
+  find("run").addEventListener("click", async () => {
+    const file = files[fileSelect.value];
+    if (busy || !activeMessageId || !file?.runnable) return;
+    setBusy(true);
+    status.textContent = "Running in the local sandbox…";
+    try {
+      const path = `${dialog.dataset.sessions}/${activeSession.id}/messages/${activeMessageId}/run`;
+      const result = await api(path, { filename: file.filename });
+      file.execution = result.execution;
+      const button = document.getElementById("coding_message_" + activeMessageId)?.querySelector("[data-coding-files]");
+      if (button) button.dataset.codingFiles = JSON.stringify(files);
+      showSource();
+      status.textContent = "";
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      setBusy(false);
+    }
   });
   find("copy").addEventListener("click", async () => {
     try {

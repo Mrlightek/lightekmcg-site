@@ -10,3 +10,5 @@ pin "@rails/actioncable", to: "actioncable.esm.js"
 pin_all_from "app/javascript/channels", under: "channels"
 
 pin "macro_maker/form_values", to: "macro_maker/form_values.js"
+
+pin "nevaeh_coding_streams"

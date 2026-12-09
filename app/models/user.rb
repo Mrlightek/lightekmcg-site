@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 class User < ApplicationRecord
+  has_many :coding_sessions, dependent: :destroy
   # ── Rails 8 native authentication ─────────────────────────────────────────────
   def access_active?
     access_suspended_at.nil? && (!has_attribute?(:staging_access_expires_at) ||

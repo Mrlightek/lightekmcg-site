@@ -1,0 +1,7 @@
+<article id="<%= dom_id(message) %>" data-coding-role="<%= message.role %>">
+  <strong><%= message.role == "user" ? "You" : "Nevaeh" %></strong>
+  <p><%= message.content %></p>
+  <% if message.code_artifacts.any? %>
+    <button type="button" class="btn" data-coding-files="<%= message.code_artifacts.to_json %>">View files</button>
+  <% end %>
+</article>

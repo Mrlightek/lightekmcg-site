@@ -17,17 +17,18 @@ module Llm
       @config = config
     end
 
-    def chat(messages:, system_prompt: nil, temperature: 0.2, json_mode: false, tools: nil, &on_text)
+    def chat(messages:, system_prompt: nil, temperature: 0.2, json_mode: false, tools: nil, max_tokens: nil, &on_text)
       uri = completion_uri
       request = Net::HTTP::Post.new(uri)
       request["Content-Type"] = "application/json"
-      streaming = on_text && !json_mode && !tools
+      streaming = on_text && !tools
       request["Accept"] = streaming ? "text/event-stream" : "application/json"
       request["Authorization"] = "Bearer #{@config.api_key}" unless @config.api_key.to_s.empty?
       request_messages = system_prompt ? [{ role: "system", content: system_prompt }, *messages] : messages
       payload = { model: @config.model, messages: request_messages, temperature: temperature, stream: !!streaming }
       payload[:response_format] = { type: "json_object" } if json_mode
       payload[:tools] = tools if tools
+      payload[:max_tokens] = max_tokens if max_tokens
       request.body = JSON.generate(payload)
 
       perform_request(uri, request) do |response|

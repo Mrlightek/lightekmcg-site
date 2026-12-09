@@ -379,6 +379,11 @@ end
   get "/dashboard/nevaeh/files/*filename", to: "dashboard/nevaeh_os#download", format: false
   post "/dashboard/nevaeh/files", to: "dashboard/nevaeh_os#upload"
   post "/dashboard/nevaeh/ask", to: "dashboard/nevaeh_os#ask"
+  post "/dashboard/nevaeh/coding", to: "dashboard/nevaeh_os#coding", as: :dashboard_nevaeh_coding
+  get "/dashboard/nevaeh/coding/sessions", to: "dashboard/nevaeh_os#coding_sessions", as: :dashboard_nevaeh_coding_sessions
+  post "/dashboard/nevaeh/coding/sessions", to: "dashboard/nevaeh_os#create_coding_session"
+  get "/dashboard/nevaeh/coding/sessions/:id", to: "dashboard/nevaeh_os#coding_session",
+    constraints: { id: /[0-9]+/ }
   get "/dashboard/nevaeh/actions/:id", to: "dashboard/nevaeh_os#action"
   patch "/dashboard/nevaeh/consent", to: "dashboard/nevaeh_os#consent"
   post "/dashboard/nevaeh/memories", to: "dashboard/nevaeh_os#remember"

@@ -1,0 +1,164 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "job_id": {
+      "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+    },
+    "action": {
+      "enum": [
+        "render_chunk",
+        "apply_camera_preset",
+        "render_addon_preview",
+        "bake_lookdev_pass",
+        "extract_photo_layers",
+        "mesh_retarget_pass"
+      ]
+    },
+    "scene_path": {
+      "$ref": "shot-pipeline-common.v1.schema.json#/$defs/path"
+    },
+    "character_bible_ref": {
+      "$ref": "shot-pipeline-common.v1.schema.json#/$defs/path"
+    },
+    "camera_preset": {
+      "enum": [
+        "scene",
+        "wide_24",
+        "standard_35",
+        "portrait_85"
+      ]
+    },
+    "preset_mode": {
+      "enum": [
+        "draft",
+        "final"
+      ]
+    },
+    "frame_range": {
+      "type": "object",
+      "properties": {
+        "start": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "end": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000001
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "additionalProperties": false
+    },
+    "output_dir": {
+      "$ref": "shot-pipeline-common.v1.schema.json#/$defs/path"
+    },
+    "continuity_state": {
+      "type": "object",
+      "properties": {
+        "state_id": {
+          "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+        },
+        "version": {
+          "const": 1
+        },
+        "scene_id": {
+          "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "coordinate_system": {
+          "const": "right-handed-z-up-mm"
+        },
+        "axis_side": {
+          "enum": [
+            -1,
+            1
+          ]
+        },
+        "anchors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+              },
+              "position_mm": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": -10000000,
+                  "maximum": 10000000
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "parent_id": {
+                "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+              },
+              "rotation_mdeg": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": -360000,
+                  "maximum": 360000
+                },
+                "minItems": 3,
+                "maxItems": 3
+              }
+            },
+            "required": [
+              "id",
+              "position_mm"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1,
+          "maxItems": 256
+        },
+        "active_camera_id": {
+          "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+        },
+        "previous_hash": {
+          "$ref": "shot-pipeline-common.v1.schema.json#/$defs/hash"
+        }
+      },
+      "required": [
+        "state_id",
+        "version",
+        "scene_id",
+        "seed",
+        "coordinate_system",
+        "axis_side",
+        "anchors",
+        "active_camera_id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "schema_version",
+    "job_id",
+    "action",
+    "scene_path",
+    "character_bible_ref",
+    "camera_preset",
+    "preset_mode",
+    "frame_range",
+    "output_dir",
+    "continuity_state"
+  ],
+  "additionalProperties": false
+}

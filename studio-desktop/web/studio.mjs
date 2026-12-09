@@ -715,6 +715,9 @@ async function startStudio() {
   function chunkPanel(heading){
     const config=project.videoRender??{backend:chunkBackend,chunkSeconds};
     const info=chunkSettings;
+    const readiness={ready:'Add-on bridge ready',blender_missing:'Blender missing',
+      addon_missing:'Lightek Studio add-on missing',incompatible_version:'Incompatible Blender or add-on version'};
+    const bridge=info?.bridge;
     return heading('Chunk render settings',
       select('Project video backend','chunks-projectBackend',videoBackends,config.backend)+
       select('Project render quality','chunks-projectQuality',chunkQualities,config.quality??'final')+
@@ -723,8 +726,11 @@ async function startStudio() {
       '" placeholder="Auto-discover Blender"></label>'+
       '<div class="actions">'+button('Save Blender Path','data-action="chunks-settings"')+
       button('Refresh Worker Status','data-action="chunks-refresh"')+'</div>'+
-      '<p>'+escapeHTML(info?(info.blender?'Blender ready':'Blender unavailable')+' · '+
+      '<p>'+escapeHTML(info?(info.blender?'Blender executable found':'Blender unavailable')+' · '+
         (info.worker||'AI worker unconfigured')+' · '+(info.ffmpeg?'FFmpeg ready':'FFmpeg required'):'Checking render workers…')+'</p>'+
+      (bridge?'<p>'+escapeHTML((readiness[bridge.state]??bridge.state)+
+        (bridge.state==='ready'?' · Blender '+bridge.blender_version.join('.')+' · Add-on '+bridge.addon_version.join('.'):
+          ' · Standalone mode available ('+bridge.fallback+')'))+'</p>':'')+
       '<p>One chunk runs at a time. AI jobs use the locally configured command or HTTP worker.</p>');
   }
 

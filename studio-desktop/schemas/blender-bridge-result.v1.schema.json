@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "job_id": {
+      "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+    },
+    "status": {
+      "enum": [
+        "completed",
+        "fallback",
+        "failed"
+      ]
+    },
+    "exit_code": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 255
+    },
+    "frames_rendered": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 240
+    },
+    "elapsed_ms": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 86400000
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "blender_missing",
+          "addon_missing",
+          "incompatible_version",
+          "unsupported_action",
+          "worker_failed",
+          "worker_timeout",
+          "invalid_worker_result"
+        ]
+      },
+      "minItems": 0,
+      "maxItems": 1
+    },
+    "sme_metrics": {
+      "type": "object",
+      "properties": {
+        "manifest_sha256": {
+          "$ref": "shot-pipeline-common.v1.schema.json#/$defs/hash"
+        },
+        "continuity_hash": {
+          "$ref": "shot-pipeline-common.v1.schema.json#/$defs/hash"
+        },
+        "expected_frames": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 240
+        },
+        "addon_registered": {
+          "enum": [
+            "yes",
+            "no"
+          ]
+        }
+      },
+      "required": [
+        "manifest_sha256",
+        "continuity_hash",
+        "expected_frames",
+        "addon_registered"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "schema_version",
+    "job_id",
+    "status",
+    "exit_code",
+    "frames_rendered",
+    "elapsed_ms",
+    "warnings",
+    "sme_metrics"
+  ],
+  "additionalProperties": false
+}

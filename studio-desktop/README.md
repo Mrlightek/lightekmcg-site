@@ -24,7 +24,7 @@ The Mac app menu includes **About Lightek Studio** and **Preferences** (⌘,). P
 
 On Windows, run **Launch-Lightek-Studio.cmd** from the checkout with Python 3.9+ installed. It opens the same workspace and projects in your default browser. FFmpeg and optional Rhubarb should be on PATH. Windows stock voices use installed System.Speech voices through Windows PowerShell. The Windows launcher needs a VM runtime check.
 
-See [Blender 3.4.9 migration coverage](BLENDER-MIGRATION.md) for the remaining native workflows.
+See [Blender 3.4.9 migration coverage](BLENDER-MIGRATION.md) for the remaining native workflows. The [headless add-on bridge](BLENDER-BRIDGE.md) documents readiness, compatibility, and submitting project jobs from Studio’s bundled CLI.
 
 ## Engine updates and workflow optimization
 

@@ -47,3 +47,5 @@ jobs:
         run: python studio-desktop/test/university-workflow.py
       - name: Check deterministic degree calibration and rollback
         run: python studio-desktop/test/university-degree.py
+      - name: Check local Blender bridge readiness and contracts
+        run: python studio-desktop/test/blender-bridge.py

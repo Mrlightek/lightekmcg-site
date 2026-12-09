@@ -110,6 +110,21 @@
         "sequence_worker.py",
         "smoke-render-local.sh"
       ]
+    },
+    "blender-bridge": {
+      "version": "1.0.0",
+      "requires": {
+        "cad": 1,
+        "lightek-intelligence": 1,
+        "shot-contracts": 1
+      },
+      "files": [
+        "blender_bridge.py",
+        "blender_bridge_detector.py",
+        "blender_bridge_worker.py",
+        "schemas/blender-bridge-job.v1.schema.json",
+        "schemas/blender-bridge-result.v1.schema.json"
+      ]
     }
   }
 }

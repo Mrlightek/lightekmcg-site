@@ -14,6 +14,7 @@ from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from uuid import uuid4
 
+from blender_bridge_detector import Readiness, detect
 from chunk_physics import physics_in_chunk, valid_physics
 from chunk_quality import QUALITIES, output_size
 from worker_process import Cancelled, RenderProcessError, run_process, stop_process
@@ -307,8 +308,13 @@ class ChunkQueue:
 
     def settings(self):
         ai = PluggableBackend()
-        return {"blender": self.blender() or "", "worker": "Local command" if ai.command else "HTTP endpoint" if ai.endpoint else "",
-                "ffmpeg": bool(self.executable("ffmpeg")), "parallelism": 1}
+        blender = self.blender()
+        try:
+            bridge = detect(Path(__file__).resolve().parent, blender=blender).public()
+        except (OSError, ValueError, RuntimeError):
+            bridge = Readiness("incompatible_version").public()
+        return {"blender": blender or "", "worker": "Local command" if ai.command else "HTTP endpoint" if ai.endpoint else "",
+                "ffmpeg": bool(self.executable("ffmpeg")), "parallelism": 1, "bridge": bridge}
 
     def dispatch(self, command, data):
         if command == "busy":

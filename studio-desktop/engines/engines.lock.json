@@ -1,5 +1,10 @@
 {
   "engines": {
+    "blender-bridge": {
+      "archive": "blender-bridge-1.0.0.zip",
+      "sha256": "7ac373cc0409c62d384bd704882c06f2b7ced2d2df6eae93788fcf0b3c01c625",
+      "version": "1.0.0"
+    },
     "cad": {
       "archive": "cad-1.0.0.zip",
       "sha256": "e08dc93589879b4a31bee0a3f8983b98183f6f584b5f3db4d7f903f265c7af80",

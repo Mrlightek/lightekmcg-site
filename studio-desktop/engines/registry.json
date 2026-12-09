@@ -17,13 +17,15 @@
       ]
     },
     "lightek-intelligence": {
-      "version": "1.11.0",
+      "version": "1.12.0",
       "requires": {
         "cad": 1,
         "frame-evaluator": 1,
         "shot-contracts": 1
       },
       "files": [
+        "engines/intelligence-degree-benchmarks.v1.json",
+        "engines/intelligence-degree.v1.json",
         "engines/university-curriculum.v1.json",
         "engines/university-starter-catalog.v1.json",
         "lightek_intelligence/__init__.py",
@@ -39,6 +41,8 @@
         "lightek_intelligence/university/catalog.py",
         "lightek_intelligence/university/cli.py",
         "lightek_intelligence/university/credentials.py",
+        "lightek_intelligence/university/degree.py",
+        "lightek_intelligence/university/degree_rules.py",
         "lightek_intelligence/university/lab_record.py",
         "lightek_intelligence/university/ledger.py",
         "lightek_intelligence/university/scoring.py",

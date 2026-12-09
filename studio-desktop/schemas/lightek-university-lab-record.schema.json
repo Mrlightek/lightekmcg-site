@@ -27,7 +27,7 @@
     },
     "learner_ref": {
       "type": "string",
-      "pattern": "^[a-f0-9]{32}(?![\\s\\S])"
+      "pattern": "^(?:engine-)?[a-f0-9]{32}(?![\\s\\S])"
     },
     "track": {
       "type": "string",
@@ -36,7 +36,8 @@
         "cad_spatial",
         "motion_timing",
         "pipeline_systems",
-        "production_craft"
+        "production_craft",
+        "intelligence_systems"
       ]
     },
     "course_id": {

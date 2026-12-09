@@ -576,8 +576,8 @@
                 "learner": {
                   "type": "string",
                   "minLength": 1,
-                  "maxLength": 32,
-                  "pattern": "^[a-f0-9]{32}$"
+                  "maxLength": 39,
+                  "pattern": "^(?:engine-)?[a-f0-9]{32}$"
                 },
                 "curriculum": {
                   "type": "string",
@@ -867,6 +867,86 @@
                     }
                   },
                   "additionalProperties": false
+                },
+                "degree_evidence": {
+                  "type": "object",
+                  "required": [
+                    "candidate",
+                    "base",
+                    "category",
+                    "history"
+                  ],
+                  "properties": {
+                    "candidate": {
+                      "type": "object",
+                      "required": [
+                        "draft_gap",
+                        "final_gap",
+                        "optional_gain",
+                        "render_vote",
+                        "review_age"
+                      ],
+                      "properties": {
+                        "draft_gap": {
+                          "type": "integer",
+                          "minimum": 5,
+                          "maximum": 8
+                        },
+                        "final_gap": {
+                          "type": "integer",
+                          "minimum": 2,
+                          "maximum": 5
+                        },
+                        "optional_gain": {
+                          "type": "integer",
+                          "minimum": 2,
+                          "maximum": 5
+                        },
+                        "render_vote": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 3
+                        },
+                        "review_age": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 3
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    "base": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "category": {
+                      "enum": [
+                        "should",
+                        "could"
+                      ]
+                    },
+                    "history": {
+                      "type": "array",
+                      "maxItems": 1000,
+                      "items": {
+                        "type": "array",
+                        "minItems": 2,
+                        "maxItems": 2,
+                        "prefixItems": [
+                          {
+                            "enum": [
+                              "draft",
+                              "final"
+                            ]
+                          },
+                          {
+                            "type": "boolean"
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "additionalProperties": false
                 }
               },
               "additionalProperties": false,
@@ -876,8 +956,17 @@
                     "recipe"
                   ],
                   "not": {
-                    "required": [
-                      "artifact_evidence"
+                    "anyOf": [
+                      {
+                        "required": [
+                          "artifact_evidence"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "degree_evidence"
+                        ]
+                      }
                     ]
                   },
                   "properties": {
@@ -894,13 +983,22 @@
                   "not": {
                     "anyOf": [
                       {
-                        "required": [
-                          "recipe"
+                        "anyOf": [
+                          {
+                            "required": [
+                              "recipe"
+                            ]
+                          },
+                          {
+                            "required": [
+                              "shot_case"
+                            ]
+                          }
                         ]
                       },
                       {
                         "required": [
-                          "shot_case"
+                          "degree_evidence"
                         ]
                       }
                     ]
@@ -946,6 +1044,88 @@
                               },
                               "max_score": {
                                 "const": 20
+                              },
+                              "passed": {
+                                "type": "boolean"
+                              }
+                            },
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                {
+                  "required": [
+                    "degree_evidence",
+                    "preset_mode"
+                  ],
+                  "not": {
+                    "anyOf": [
+                      {
+                        "required": [
+                          "recipe"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "shot_case"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "artifact_evidence"
+                        ]
+                      }
+                    ]
+                  },
+                  "properties": {
+                    "result": {
+                      "type": "object",
+                      "required": [
+                        "mastery",
+                        "passed",
+                        "checks"
+                      ],
+                      "properties": {
+                        "mastery": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 100
+                        },
+                        "passed": {
+                          "type": "boolean"
+                        },
+                        "checks": {
+                          "type": "array",
+                          "minItems": 3,
+                          "maxItems": 4,
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "name",
+                              "score",
+                              "max_score",
+                              "passed"
+                            ],
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "score": {
+                                "enum": [
+                                  0,
+                                  25,
+                                  33
+                                ]
+                              },
+                              "max_score": {
+                                "enum": [
+                                  25,
+                                  33
+                                ]
                               },
                               "passed": {
                                 "type": "boolean"
@@ -1296,8 +1476,8 @@
         "learner": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 32,
-          "pattern": "^[a-f0-9]{32}$"
+          "maxLength": 39,
+          "pattern": "^(?:engine-)?[a-f0-9]{32}$"
         },
         "curriculum_sha256": {
           "type": "string",

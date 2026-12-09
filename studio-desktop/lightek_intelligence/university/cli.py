@@ -8,6 +8,8 @@ import sqlite3
 from ..policy import check
 from ..store import default_workflow_path
 from . import Curriculum, University, verify
+from .degree import evaluate_main, observations, placement, promote, route, train
+from .degree_rules import DegreeCurriculum
 from .credentials import status as credential_status, verify_transcript
 from .lab_record import validate as validate_record
 from .workflow import review
@@ -35,8 +37,23 @@ def artifact_entrypoint():
 
 def register(parser):
     parser.add_argument("--ledger", type=Path)
+    parser.add_argument("--engine", action="store_true", help="Use the Lightek Intelligence degree learner ledger.")
     commands = parser.add_subparsers(dest="university_command", required=True)
     commands.add_parser("catalog").add_argument("--starter", action="store_true")
+    for name in ("degree-placement", "degree-train"):
+        runner = commands.add_parser(name)
+        runner.add_argument("--history-record", type=Path, action="append", default=[])
+        runner.add_argument("--history-ledger", type=Path)
+        if name == "degree-train":
+            runner.add_argument("assessment")
+    promotion = commands.add_parser("degree-promote")
+    promotion.add_argument("attempt")
+    promotion.add_argument("--expect-main", required=True)
+    promotion.add_argument("--post-handoff", type=Path)
+    commands.add_parser("degree-route").add_argument("project", type=Path)
+    evaluate = commands.add_parser("degree-evaluate")
+    evaluate.add_argument("course", choices=("telemetry", "routing", "consensus", "integrity"))
+    evaluate.add_argument("signals", type=Path)
     for name in ("init", "status", "export", "transcript"):
         commands.add_parser(name)
     enroll = commands.add_parser("enroll")
@@ -87,7 +104,13 @@ def register(parser):
 def run(args, read_json):
     check(not args.store, "Use --ledger for University records. The workflow store is separate.")
     command = args.university_command
+    curriculum = DegreeCurriculum() if args.engine else None
+    if command.startswith("degree-"):
+        check(args.engine, "Use --engine before the degree command.")
     if command == "catalog":
+        if curriculum is not None:
+            return {"curriculum": curriculum.data, "benchmark_cases": len(curriculum.cases),
+                    "curriculum_sha256": curriculum.digest}
         curriculum = Curriculum()
         return curriculum.starter() if args.starter else curriculum.data
     if command == "verify":
@@ -95,8 +118,19 @@ def run(args, read_json):
     if command == "validate-record":
         validate_record(read_json(args.record, maximum=131072))
         return {"valid": True, "verified_against_ledger": False}
-    path = args.ledger or default_workflow_path().parent / "university.sqlite3"
-    ledger = University(path)
+    filename = "intelligence-degree.sqlite3" if args.engine else "university.sqlite3"
+    path = args.ledger or default_workflow_path().parent / filename
+    ledger = University(path, curriculum)
+    if command in ("degree-placement", "degree-train"):
+        records = [read_json(path, maximum=131072) for path in args.history_record]
+        history = observations(records, University(args.history_ledger) if args.history_ledger else None)
+        return placement(ledger, history) if command == "degree-placement" else train(ledger, args.assessment, history)
+    if command == "degree-promote":
+        return promote(ledger, args.attempt, args.expect_main, args.post_handoff)
+    if command == "degree-route":
+        return route(ledger, args.project)
+    if command == "degree-evaluate":
+        return evaluate_main(ledger, args.course, read_json(args.signals, maximum=4096))
     if command in ("verify-credential", "verify-transcript"):
         source = args.claim if command == "verify-credential" else args.transcript
         try:
@@ -128,6 +162,8 @@ def run(args, read_json):
         return ledger.status()
     if command == "export":
         return ledger.export()
+    if args.engine and command in ("enroll", "submit", "grade-artifacts", "policy"):
+        raise ValueError("Use degree-train and degree-promote for the engine candidate.")
     if command == "enroll":
         return ledger.enroll(args.assessment)
     if command == "submit":

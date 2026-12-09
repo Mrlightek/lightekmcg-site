@@ -6,7 +6,8 @@ from ..sme import VOICES
 from .credentials import transcript, verify_claim
 from .lab_record import project
 
-DOMAIN = {"graphics": "graphics", "cad": "cad", "motion": "motion", "pipeline": "render", "production": "render"}
+DOMAIN = {"graphics": "graphics", "cad": "cad", "motion": "motion", "pipeline": "render", "production": "render", "telemetry": "graphics", "routing": "cad",
+          "consensus": "motion", "integrity": "render", "intelligence": "render"}
 
 
 def blockers(progress, receipt):
@@ -37,8 +38,8 @@ def report(progress, lab, attempt, receipt, merge, blocker):
     merged = progress.advancements.get(receipt)
     rolled_back = receipt in progress.attempt_rollbacks
     state = "rolled_back" if rolled_back else "merged" if merged else "skipped" if blocker else "pending_review"
-    verdict = ("Merge rolled back." if rolled_back else "Merged into University main." if merged
-               else blocker or "Ready for a reviewed Final merge.")
+    ready = "Ready for reviewed degree promotion." if progress.degree_rules is not None else "Ready for a reviewed Final merge."
+    verdict = ("Merge rolled back." if rolled_back else "Merged into University main." if merged else blocker or ready)
     snapshot = merge["previous_main"] if merge else progress.main
     note = f"{VOICES[voice].title} · {focus}. {attempt['preset_mode'].title()} rubric: {checks}. {verdict}"
     if blocker and not merged:

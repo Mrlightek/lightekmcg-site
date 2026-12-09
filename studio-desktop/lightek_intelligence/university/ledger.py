@@ -11,6 +11,7 @@ from uuid import uuid4
 from ..policy import DIGEST, check, content_id
 from .artifacts import TARGET, score as artifact_score
 from .catalog import Curriculum
+from .degree_rules import DegreeCurriculum, category as degree_category, score as degree_score
 from .credentials import CREDENTIAL_ID, award_by_id, credential_id, read_claim, status as credential_status, transcript, verify_claim
 from .lab_record import project, verify_projection
 from .scoring import mastery, shot_inputs, shot_review
@@ -35,6 +36,7 @@ class Progress:
     """Replay validates every receipt, including the rubric and all advancement decisions."""
     def __init__(self, curriculum):
         self.catalog = curriculum
+        self.degree_rules = curriculum.initial_rules() if isinstance(curriculum, DegreeCurriculum) else None
         self.events = []
         self.learner = None
         self.main = None
@@ -64,7 +66,7 @@ class Progress:
         if index == 0:
             shape(data, "learner curriculum")
             check(kind == "genesis" and data["curriculum"] == self.catalog.digest
-                  and type(data["learner"]) is str and re.fullmatch(r"[a-f0-9]{32}", data["learner"]),
+                  and type(data["learner"]) is str and re.fullmatch((r"engine-" if self.degree_rules is not None else "") + r"[a-f0-9]{32}", data["learner"]),
                   "University ledger curriculum or learner mismatch.")
             self.learner, self.main = data["learner"], digest
         elif kind == "policy":
@@ -77,6 +79,10 @@ class Progress:
             target = data["target"]
             assessment = self.catalog.get(target)
             latest = self.latest.get(target)
+            degree = self.degree_rules is not None
+            if degree:
+                check(data["reason"] == ("elective" if degree_category(target) == "could" else "prerequisite"),
+                      "Degree branch category does not match its course.")
             check(type(data["reason"]) is str and data["reason"] in ("elective", "remediation", "prerequisite"),
                   "Invalid University enrollment reason.")
             elective = data["reason"] == "elective"
@@ -86,7 +92,7 @@ class Progress:
                   and not self.active_branch(target, prefix) and not self.catalog.missing(target, self.passed),
                   "Invalid or duplicate University enrollment.")
             if elective:
-                check(assessment["kind"] in OPTIONAL, "Only elective or honors work uses could branches.")
+                check(assessment["kind"] in OPTIONAL or degree, "Only elective, honors, or degree heuristic work uses could branches.")
             elif data["reason"] == "remediation":
                 check(latest and (not self.attempts[latest]["result"]["passed"] or latest in self.attempt_rollbacks),
                       "Remediation requires a failed or rolled-back attempt.")
@@ -96,9 +102,11 @@ class Progress:
         elif kind == "attempt":
             fields = "target branch result"
             artifacts = type(data) is dict and "artifact_evidence" in data
-            fields += " artifact_evidence" if artifacts else " recipe"
+            degree = type(data) is dict and "degree_evidence" in data
+            check(degree == (self.degree_rules is not None), "Degree evidence belongs in the engine learner ledger.")
+            fields += " degree_evidence" if degree else " artifact_evidence" if artifacts else " recipe"
             if type(data) is dict:
-                for optional in (("preset_mode",) if artifacts else ("preset_mode", "shot_case")):
+                for optional in (("preset_mode",) if artifacts or degree else ("preset_mode", "shot_case")):
                     if optional in data:
                         fields += " " + optional
             shape(data, fields)
@@ -113,7 +121,10 @@ class Progress:
                       "Attempt must use an open branch for this assessment.")
             if assessment["kind"] in OPTIONAL:
                 check(branch is not None, "Enroll in an honors or elective branch first.")
-            if artifacts:
+            if degree:
+                check(branch and branch.startswith(degree_category(target) + "/"), "Attach degree evidence to its branch.")
+                result = degree_score(self.catalog, target, self.degree_rules, data["degree_evidence"])
+            elif artifacts:
                 evidence = data["artifact_evidence"]
                 result = artifact_score(evidence, assessment["rubric"]["mastery"])
                 check(target == TARGET and evidence["preset_mode"] == preset, "Invalid artifact lab or preset.")
@@ -132,6 +143,11 @@ class Progress:
             awards = self.catalog.completions(target, self.passed) if target not in self.passed else []
             check(data["previous_main"] == self.main and data["awards"] == awards, "Invalid progression merge.")
             self.merges[digest] = {**data, "previous_score": self.passed.get(target)}
+            if self.degree_rules is not None:
+                evidence = attempt["degree_evidence"]
+                check(evidence["base"] == content_id(self.degree_rules), "Degree candidate is stale.")
+                self.merges[digest]["previous_rules"] = self.degree_rules
+                self.degree_rules = dict(evidence["candidate"])
             self.main = digest
             self.passed[target] = score
             self.advancements[data["attempt"]] = digest
@@ -150,6 +166,8 @@ class Progress:
                   and data["snapshot"] == self.merges[self.main]["previous_main"],
                   "Rollback requires the current merge and its exact preceding snapshot.")
             merge = self.merges[self.main]
+            if self.degree_rules is not None:
+                self.degree_rules = merge["previous_rules"]
             receipt = merge["attempt"]
             attempt = self.attempts[receipt]
             target = attempt["target"]
@@ -196,7 +214,7 @@ class Progress:
                      and branch["status"] == "open" and name.startswith(prefix + "/")), None)
 
     def allows_auto(self, branch):
-        return self.policy["auto_merge"] and (not branch or not branch.startswith("could/")
+        return self.degree_rules is None and self.policy["auto_merge"] and (not branch or not branch.startswith("could/")
                or self.policy.get("allow_could", self.policy["auto_merge"]))
 
     def mergeable(self, receipt, automatic):
@@ -262,7 +280,8 @@ class University:
 
                 if not progress.events:
                     check(initialize, "University ledger is missing its initial entry.")
-                    append("genesis", {"learner": uuid4().hex, "curriculum": self.catalog.digest})
+                    prefix = "engine-" if progress.degree_rules is not None else ""
+                    append("genesis", {"learner": prefix + uuid4().hex, "curriculum": self.catalog.digest})
                 return operation(progress, append)
         finally:
             db.close()
@@ -339,7 +358,7 @@ class University:
         receipt = append("attempt", {"target": target, "branch": branch, "preset_mode": preset_mode,
                                      "result": result, **evidence})
         remedy = None
-        if not result["passed"] and p.policy["auto_enroll"] and target not in p.passed:
+        if p.degree_rules is None and not result["passed"] and p.policy["auto_enroll"] and target not in p.passed:
             remedy = self.open(p, append, target, "remediation", automatic=True)
         merged = None
         if (preset_mode == "final" and result["passed"] and p.allows_auto(branch)
@@ -421,13 +440,14 @@ class University:
 
         return self.transact(operation, write=True)
 
-    def apply_merge(self, p, append, receipt, automatic=False):
+    def apply_merge(self, p, append, receipt, automatic=False, *, degree=False):
+        check(p.degree_rules is None or degree, "Use degree-promote to validate the rule profile after promotion.")
         attempt = p.mergeable(receipt, automatic)
         target = attempt["target"]
         snapshot = p.main
         awards = p.catalog.completions(target, p.passed) if target not in p.passed else []
         main = append("merge", {"attempt": receipt, "previous_main": snapshot, "automatic": automatic, "awards": awards})
-        if p.policy["auto_enroll"]:
+        if p.degree_rules is None and p.policy["auto_enroll"]:
             for aid, lab in p.catalog.assessments.items():
                 introduced = any(branch["target"] == aid for branch in p.branches.values())
                 if lab["kind"] in OPTIONAL and not introduced and not p.catalog.missing(aid, p.passed):
@@ -455,7 +475,8 @@ class University:
 
 def verify(export, expected_head=None):
     shape(export, "schema_version learner curriculum_sha256 main head entries credentials")
-    p = Progress(Curriculum())
+    curriculum = DegreeCurriculum() if isinstance(export["learner"], str) and export["learner"].startswith("engine-") else Curriculum()
+    p = Progress(curriculum)
     check(type(export["schema_version"]) is int and export["schema_version"] == 1 and
           export["curriculum_sha256"] == p.catalog.digest and type(export["entries"]) is list and
           1 <= len(export["entries"]) <= MAX_EVENTS, "Invalid University export version or curriculum.")

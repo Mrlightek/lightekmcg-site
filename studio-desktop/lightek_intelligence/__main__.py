@@ -94,6 +94,8 @@ def main():
             print("\n\n".join(branch["sme_note"] for branch in result["branches"]))
         else:
             print(json.dumps(result, indent=2, sort_keys=True))
+        if args.command == "university" and args.university_command == "degree-promote":
+            return 1 if result["rollback"] else 0
         if args.command == "university" and args.university_command in ("verify-credential", "verify-transcript"):
             return 0 if result["valid"] else 1
     except (ValueError, OSError, sqlite3.Error, RecursionError) as exc:

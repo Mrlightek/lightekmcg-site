@@ -11,7 +11,8 @@ from .credentials import main_receipt
 
 SCHEMA = Path(__file__).resolve().parents[2] / "schemas" / "lightek-university-lab-record.schema.json"
 TRACKS = {"graphics": "graphics_lookdev", "cad": "cad_spatial", "motion": "motion_timing",
-          "pipeline": "pipeline_systems", "production": "production_craft"}
+          "pipeline": "pipeline_systems", "production": "production_craft",
+          **dict.fromkeys(("telemetry", "routing", "consensus", "integrity", "intelligence"), "intelligence_systems")}
 BRANCH_STATES = {"open": "active", "merged": "merged_to_main", "reset": "deferred"}
 FOCUS = {"remediation": "Practice the assessment's unmet checks.",
          "prerequisite": "Master the required prerequisite.",
@@ -43,6 +44,8 @@ def total(rows):
 def validate(record):
     """Validate shape and arithmetic; local ledger attestation is a separate check."""
     structural(record, schema(), "lab_record")
+    check(record["learner_ref"].startswith("engine-") == (record["track"] == "intelligence_systems"),
+          "Engine learner reference and degree track must match.")
     lab, rating, receipt = (record[key] for key in ("lab", "mastery", "credential_ledger"))
     check(all(safe_path(ref) for ref in (record["course_id"], record["module_id"], lab["lab_id"])),
           "Lab curriculum references must be portable.")
@@ -121,7 +124,7 @@ def project(progress, receipt):
         "track": TRACKS[lab["course"]], "course_id": lab["course"], "module_id": lab["module"].split("/")[1],
         "lab": {"lab_id": lab_id, "title": lab_id.replace("-", " ").title(), "preset_mode": attempt["preset_mode"],
                 "passed": result["passed"],
-                "checks": result["checks"] if "artifact_evidence" in attempt else evaluated_checks(result, lab["rubric"])},
+                "checks": result["checks"] if "checks" in result else evaluated_checks(result, lab["rubric"])},
         "mastery": {"score": grade, "threshold": lab["rubric"]["mastery"], "level": tier(grade),
                     "previous_score": previous, "delta": grade - previous},
         "branches": branches_for(progress, target, not result["passed"]),

@@ -4,7 +4,8 @@ class CodingMessage < ApplicationRecord
   belongs_to :coding_session
 
   validates :role, inclusion: { in: %w[user assistant system tool] }
-  validates :content, presence: true, length: { maximum: 12_000 }
+  validates :content, presence: true, length: { maximum: 12_000 }, unless: -> { role == "assistant" }
+  validates :content, presence: true, length: { maximum: AiCoder::LocalStreamService::MAX_RESPONSE }, if: -> { role == "assistant" }
   validate :valid_json_fields
 
   REQUEST_ID = /\A[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\z/
@@ -28,6 +29,28 @@ class CodingMessage < ApplicationRecord
     Rails.logger.warn("Coding stream delivery unavailable (#{error.class})")
   end
 
+  def stream_content(request_id, partial)
+    self.content = partial
+    self.class.broadcast_chunk(coding_session, request_id, content)
+  end
+
+  def display_content
+    return content unless role == "assistant" && code_artifacts.present?
+
+    prose = AiCoder::LocalStreamService.prose(content)
+    prose.presence || "Generated files are ready."
+  end
+
+  def display_artifacts
+    code_artifacts.map do |artifact|
+      if artifact.key?("filename")
+        artifact
+      else
+        { "filename" => artifact.fetch("name"), "language" => artifact.fetch("language"), "code" => artifact.fetch("content") }
+      end
+    end
+  end
+
   private
 
   def broadcast_to_session
@@ -47,11 +70,18 @@ class CodingMessage < ApplicationRecord
   end
 
   def valid_artifact?(artifact)
-    return false unless artifact.is_a?(Hash) && artifact.keys.sort == %w[content language name]
+    return false unless artifact.is_a?(Hash)
 
-    name, language, code = artifact.values_at("name", "language", "content")
-    name.is_a?(String) && NevaehOs::CodingAssistant::FILENAME.match?(name) &&
-      language.is_a?(String) && language.length.between?(1, 32) &&
-      code.is_a?(String) && code.bytesize <= 32_000 && !code.include?("\0")
+    case artifact.keys.sort
+    when %w[code filename language]
+      name, language, code = artifact.values_at("filename", "language", "code")
+    when %w[content language name]
+      name, language, code = artifact.values_at("name", "language", "content")
+    else
+      return false
+    end
+    AiCoder::LocalStreamService.filename_valid?(name) &&
+      language.is_a?(String) && AiCoder::LocalStreamService::LANGUAGE.match?(language) &&
+      code.is_a?(String) && code.bytesize <= AiCoder::LocalStreamService::MAX_FILE && !code.include?("\0")
   end
 end

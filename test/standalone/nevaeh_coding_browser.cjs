@@ -18,8 +18,8 @@ const root = path.resolve(__dirname, "../..");
     const token = "signed-test-session";
     let messages = [];
     const files = [
-      { name: "index.html", language: "HTML", content: '<style>@import "https://untrusted.test/theme.css";</style><h1>Preview heading</h1><details><summary>Expand</summary>Visible details</details><img src="https://untrusted.test/asset" onerror="alert(1)"><script>document.body.innerHTML="unsafe"</script><a href="https://untrusted.test/nav">External</a>' },
-      { name: "style.css", language: "CSS", content: "h1 { color: rgb(42, 71, 150); }" }
+      { filename: "web/index.html", language: "html", code: '<style>@import "https://untrusted.test/theme.css";</style><h1>Preview heading</h1><details><summary>Expand</summary>Visible details</details><img src="https://untrusted.test/asset" onerror="alert(1)"><script>document.body.innerHTML="unsafe"</script><a href="https://untrusted.test/nav">External</a>' },
+      { filename: "web/style.css", language: "css", code: "h1 { color: rgb(42, 71, 150); }" }
     ];
     const base = "/dashboard/nevaeh/coding";
     const turboAsset = process.env.TURBO_ASSET;

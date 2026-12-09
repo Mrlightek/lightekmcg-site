@@ -14,12 +14,13 @@ module NevaehOs
       history = recent.reverse.each_slice(2).filter_map do |question, answer|
         next unless question.role == "user" && answer&.role == "assistant"
 
-        [question.content, JSON.generate(text: answer.content, files: answer.code_artifacts)]
+        [question.content, answer.content]
       end
       raise ArgumentError, "Invalid coding request ID" unless CodingMessage::REQUEST_ID.match?(request_id.to_s)
 
+      pending = session.coding_messages.build(role: "assistant")
       result = CodingAssistant.call(prompt: prompt, history: history) do |partial|
-        CodingMessage.broadcast_chunk(session, request_id, partial)
+        pending.stream_content(request_id, partial)
       end
       session.class.transaction do
         session.lock!
@@ -32,8 +33,8 @@ module NevaehOs
         end
 
         session.coding_messages.create!(role: "user", content: prompt)
-        session.coding_messages.create!(role: "assistant", content: result.fetch("text"),
-          code_artifacts: result.fetch("files"), metadata: { "model" => Rails.configuration.x.llm.model.to_s.first(128) })
+        pending.assign_attributes(content: result.fetch("text"), code_artifacts: result.fetch("files"), metadata: result.fetch("metadata"))
+        pending.save!
         languages = result.fetch("files").pluck("language") - ["Text"]
         session.update!(language_stack: (session.language_stack + languages).uniq.first(20), updated_at: Time.current)
       end
@@ -48,7 +49,7 @@ module NevaehOs
     def transcript(session)
       messages = session.coding_messages.where(role: %w[user assistant]).order(id: :desc).limit(30).reverse
       { "session" => summary(session), "stream" => Turbo::StreamsChannel.signed_stream_name(session.stream_name), "messages" => messages.map do |message|
-        message.as_json(only: %i[id role content code_artifacts])
+        message.as_json(only: %i[id role]).merge("content" => message.display_content, "code_artifacts" => message.display_artifacts)
       end }
     end
   end

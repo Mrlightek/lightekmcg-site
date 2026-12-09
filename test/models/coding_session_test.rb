@@ -36,13 +36,13 @@ class CodingSessionTest < ActiveSupport::TestCase
     assert_includes frames.last, "&lt;strong&gt;Draft&lt;/strong&gt;"
   end
   test "persists both sides of a turn and keeps code in its originating session" do
-    source = { "name" => "main.rb", "language" => "Ruby", "content" => "puts 42" }
+    source = { "filename" => "app/main.rb", "language" => "ruby", "code" => "puts 42" }
     request_id = "b5738291-ee00-42da-9f27-6331ac90718f"
     fake = lambda do |prompt:, history:, &stream|
       assert_equal "Write a number printer", prompt
       assert_empty history
       stream.call("Writing a Ruby example.")
-      { "text" => "Prints a number.", "files" => [source] }
+      { "text" => "Prints a number.", "files" => [source], "metadata" => { "model" => "test-model" } }
     end
 
     NevaehOs::CodingAssistant.stub(:call, fake) do
@@ -50,7 +50,7 @@ class CodingSessionTest < ActiveSupport::TestCase
         prompt: "Write a number printer", request_id: request_id)
       assert_equal %w[user assistant], result.fetch("messages").map { |message| message.fetch("role") }
       assert_equal [source], @session.coding_messages.order(:id).last.code_artifacts
-      assert_equal ["Ruby"], @session.reload.language_stack
+      assert_equal ["ruby"], @session.reload.language_stack
       assert_equal @session.stream_name, Turbo::StreamsChannel.verified_stream_name(result.fetch("stream"))
     end
 

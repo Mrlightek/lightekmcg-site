@@ -95,9 +95,12 @@
   }
 
   function showFiles(nextFiles) {
-    files = nextFiles;
+    files = nextFiles.map((file) => ({
+      filename: file.filename || file.name,
+      code: file.code ?? file.content
+    }));
     hidePreview();
-    fileSelect.replaceChildren(...files.map((file, index) => new Option(file.name, index)));
+    fileSelect.replaceChildren(...files.map((file, index) => new Option(file.filename, index)));
     find("tools").hidden = files.length === 0;
     find("placeholder").hidden = files.length > 0;
     find("source").hidden = files.length === 0;
@@ -106,13 +109,13 @@
   }
 
   function showSource() {
-    find("source").firstElementChild.textContent = files[fileSelect.value]?.content || "";
+    find("source").firstElementChild.textContent = files[fileSelect.value]?.code || "";
   }
 
   function previewFile() {
     const selected = files[fileSelect.value];
-    if (selected && /\.html?$/i.test(selected.name)) return selected;
-    return files.find((file) => /^index\.html?$/i.test(file.name)) || files.find((file) => /\.html?$/i.test(file.name));
+    if (selected && /\.html?$/i.test(selected.filename)) return selected;
+    return files.find((file) => /(?:^|\/)index\.html?$/i.test(file.filename)) || files.find((file) => /\.html?$/i.test(file.filename));
   }
 
   function messageNode(message) {
@@ -261,7 +264,7 @@
     if (!frame.hidden) return hidePreview();
     const file = previewFile();
     if (!file) return;
-    frame.srcdoc = staticDocument(file.content, files.filter((item) => /\.css$/i.test(item.name)).map((item) => item.content));
+    frame.srcdoc = staticDocument(file.code, files.filter((item) => /\.css$/i.test(item.filename)).map((item) => item.code));
     frame.hidden = false;
     find("preview-note").hidden = false;
     find("preview").setAttribute("aria-expanded", "true");
@@ -269,7 +272,7 @@
   });
   find("copy").addEventListener("click", async () => {
     try {
-      await navigator.clipboard.writeText(files[fileSelect.value].content);
+      await navigator.clipboard.writeText(files[fileSelect.value].code);
       status.textContent = "Code copied.";
     } catch {
       status.textContent = "Clipboard unavailable. Select the code or download the file.";
@@ -277,10 +280,10 @@
   });
   find("download").addEventListener("click", () => {
     const file = files[fileSelect.value];
-    const url = URL.createObjectURL(new Blob([file.content], { type: "text/plain;charset=utf-8" }));
+    const url = URL.createObjectURL(new Blob([file.code], { type: "text/plain;charset=utf-8" }));
     const link = document.createElement("a");
     link.href = url;
-    link.download = file.name;
+    link.download = file.filename.split("/").at(-1);
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   });

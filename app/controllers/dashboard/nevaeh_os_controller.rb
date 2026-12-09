@@ -186,7 +186,7 @@ class Dashboard::NevaehOsController < ::ApplicationController
     render json: result
   rescue CodingSession::Changed => error
     render json: { error: error.message }, status: :conflict
-  rescue Llm::ConnectionError, Llm::ResponseError => error
+  rescue AiCoder::LocalStreamService::Error => error
     Rails.logger.warn("Nevaeh coding assistant unavailable (#{error.class})")
     render json: { error: "Nevaeh couldn’t finish this coding reply. Try a shorter request or try again." },
       status: :service_unavailable

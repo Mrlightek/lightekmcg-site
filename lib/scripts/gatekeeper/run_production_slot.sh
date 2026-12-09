@@ -27,7 +27,7 @@ case "$role" in
     flock -n 9 || { echo "Another production slot owns the worker lock" >&2; exit 1; }
     legacy="$(systemctl show --property=ActiveState --value lightekmcg-site-sidekiq.service)"
     [[ "$legacy" == inactive || "$legacy" == failed ]] || { echo "Legacy production worker is active" >&2; exit 1; }
-    exec bundle exec sidekiq -q default -q mailers -t 35 ;;
+    exec bundle exec sidekiq -q default -q mailers -q lightek_university -t 35 ;;
   verify-worker)
     expected="${3:?Expected release SHA required}"
     [[ "$expected" =~ ^[0-9a-f]{40}$ ]] || exit 2

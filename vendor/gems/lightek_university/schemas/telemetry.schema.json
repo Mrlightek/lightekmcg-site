@@ -1,0 +1,593 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lightekmcg.com/schemas/lightek_university/v1/telemetry.schema.json",
+  "title": "Telemetry",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "lab_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "pattern": "^LAB-[A-Z0-9]+(?:-[A-Z0-9]+)+$"
+    },
+    "lab_version": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._+-]*$"
+    },
+    "manifest_sha256": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "track": {
+      "enum": [
+        "graphics",
+        "cad",
+        "motion",
+        "pipeline_engineering"
+      ]
+    },
+    "stage": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 4
+    },
+    "learner": {
+      "$ref": "#/$defs/learner"
+    },
+    "engine_version": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._+-]*$"
+    },
+    "runner_version": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._+-]*$"
+    },
+    "inputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240,
+            "pattern": "^(?:[a-zA-Z0-9_-][a-zA-Z0-9_.-]*/)*[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$"
+          },
+          "measurement": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/measurement"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "issue": {
+            "oneOf": [
+              {
+                "enum": [
+                  "unavailable",
+                  "hash_mismatch",
+                  "too_small",
+                  "invalid_format"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "path",
+          "measurement",
+          "issue"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1,
+      "maxItems": 64
+    },
+    "runs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/run"
+      },
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "determinism": {
+      "type": "object",
+      "properties": {
+        "passed": {
+          "type": "boolean"
+        },
+        "result_sha256": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "mismatched_outputs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240,
+            "pattern": "^(?:[a-zA-Z0-9_-][a-zA-Z0-9_.-]*/)*[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$"
+          },
+          "minItems": 0,
+          "maxItems": 64
+        }
+      },
+      "required": [
+        "passed",
+        "result_sha256",
+        "mismatched_outputs"
+      ],
+      "additionalProperties": false
+    },
+    "rubric_checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "^[a-z0-9][a-z0-9_-]*$"
+          },
+          "passed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "passed"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 5,
+      "maxItems": 160
+    },
+    "telemetry_checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "^[a-z0-9][a-z0-9_-]*$"
+          },
+          "passed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "passed"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 5,
+      "maxItems": 36
+    },
+    "score": {
+      "$ref": "#/$defs/score"
+    },
+    "branches": {
+      "type": "object",
+      "properties": {
+        "should": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "branch": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 90,
+                "pattern": "^should/[a-z0-9][a-z0-9_-]*$"
+              },
+              "instructions": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "reasons": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:@-]*$"
+                },
+                "minItems": 1,
+                "maxItems": 48
+              }
+            },
+            "required": [
+              "branch",
+              "instructions",
+              "reasons"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0,
+          "maxItems": 7
+        },
+        "could": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "branch": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 90,
+                "pattern": "^could/[a-z0-9][a-z0-9_-]*$"
+              },
+              "instructions": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "status": {
+                "enum": [
+                  "unlocked",
+                  "earned"
+                ]
+              },
+              "bonus_points": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100
+              }
+            },
+            "required": [
+              "branch",
+              "instructions",
+              "status",
+              "bonus_points"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0,
+          "maxItems": 16
+        }
+      },
+      "required": [
+        "should",
+        "could"
+      ],
+      "additionalProperties": false
+    },
+    "distinction": {
+      "type": "object",
+      "properties": {
+        "earned": {
+          "type": "boolean"
+        },
+        "bonus_points": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        }
+      },
+      "required": [
+        "earned",
+        "bonus_points"
+      ],
+      "additionalProperties": false
+    },
+    "ruby_version": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._+-]*$"
+    }
+  },
+  "required": [
+    "schema_version",
+    "lab_id",
+    "lab_version",
+    "manifest_sha256",
+    "track",
+    "stage",
+    "learner",
+    "engine_version",
+    "runner_version",
+    "ruby_version",
+    "inputs",
+    "runs",
+    "determinism",
+    "rubric_checks",
+    "telemetry_checks",
+    "score",
+    "branches",
+    "distinction"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "learner": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:@-]*$"
+        },
+        "type": {
+          "enum": [
+            "human",
+            "engine"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "type"
+      ],
+      "additionalProperties": false
+    },
+    "measurement": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240,
+          "pattern": "^(?:[a-zA-Z0-9_-][a-zA-Z0-9_.-]*/)*[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$"
+        },
+        "sha256": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 67108864
+        }
+      },
+      "required": [
+        "path",
+        "sha256",
+        "bytes"
+      ],
+      "additionalProperties": false
+    },
+    "metrics": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 80,
+        "pattern": "^[a-z0-9][a-z0-9_-]*$"
+      },
+      "additionalProperties": {
+        "type": [
+          "string",
+          "number",
+          "boolean",
+          "null"
+        ]
+      },
+      "maxProperties": 128
+    },
+    "run": {
+      "type": "object",
+      "properties": {
+        "number": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80,
+                "pattern": "^[a-z0-9][a-z0-9_-]*$"
+              },
+              "state": {
+                "enum": [
+                  "passed",
+                  "failed",
+                  "timeout",
+                  "blocked"
+                ]
+              },
+              "exit_code": {
+                "oneOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2147483647
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "state",
+              "exit_code"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1,
+          "maxItems": 16
+        },
+        "outputs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 240,
+                "pattern": "^(?:[a-zA-Z0-9_-][a-zA-Z0-9_.-]*/)*[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$"
+              },
+              "measurement": {
+                "oneOf": [
+                  {
+                    "$ref": "#/$defs/measurement"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "issue": {
+                "oneOf": [
+                  {
+                    "enum": [
+                      "unavailable",
+                      "hash_mismatch",
+                      "too_small",
+                      "invalid_format"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "path",
+              "measurement",
+              "issue"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1,
+          "maxItems": 64
+        },
+        "metrics": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "^[a-z0-9][a-z0-9_-]*$"
+          },
+          "additionalProperties": {
+            "type": [
+              "string",
+              "number",
+              "boolean",
+              "null"
+            ]
+          },
+          "maxProperties": 128
+        },
+        "metrics_valid": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "number",
+        "steps",
+        "outputs",
+        "metrics",
+        "metrics_valid"
+      ],
+      "additionalProperties": false
+    },
+    "score": {
+      "type": "object",
+      "properties": {
+        "total": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "criteria": {
+          "type": "object",
+          "properties": {
+            "execution_reproducibility": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 25
+            },
+            "pipeline_handoff_integrity": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 20
+            },
+            "craft_spec_fidelity": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 25
+            },
+            "edge_cases_telemetry": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 15
+            },
+            "documentation_packaging": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 15
+            }
+          },
+          "required": [
+            "execution_reproducibility",
+            "pipeline_handoff_integrity",
+            "craft_spec_fidelity",
+            "edge_cases_telemetry",
+            "documentation_packaging"
+          ],
+          "additionalProperties": false
+        },
+        "passed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "total",
+        "criteria",
+        "passed"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

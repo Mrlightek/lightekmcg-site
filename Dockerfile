@@ -4,7 +4,7 @@ FROM ruby:3.3.6-slim
 # Install Postfix alongside essential build tools
 RUN apt-get update -qq && apt-get install -y --no-install-recommends \
     build-essential libpq-dev libyaml-dev libffi-dev pkg-config \
-    git openssh-client postgresql-client curl postfix ffmpeg \
+    git openssh-client postgresql-client curl postfix ffmpeg nodejs \
   && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
@@ -12,6 +12,7 @@ WORKDIR /app
 RUN mkdir -p -m 0700 ~/.ssh && ssh-keyscan github.com >> ~/.ssh/known_hosts
 
 COPY Gemfile Gemfile.lock ./
+COPY vendor/gems/lightek_university ./vendor/gems/lightek_university
 RUN --mount=type=ssh bundle install --jobs 1
 
 COPY . .

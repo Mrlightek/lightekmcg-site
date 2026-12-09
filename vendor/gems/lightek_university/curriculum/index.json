@@ -1,0 +1,285 @@
+{
+  "schema_version": 1,
+  "tracks": {
+    "graphics": [
+      {
+        "lab_id": "LAB-GFX-101-01",
+        "lab_version": "1.0.0",
+        "stage": 1,
+        "title": "Palette proof",
+        "brief": "Create a copper GIMP swatch and verify that the exported color survives rasterization.",
+        "manifest": "manifests/LAB-GFX-101-01.json",
+        "manifest_sha256": "8011fe3ba01965a4f165d8ae3c5a94abbd317094d9b0a728b02fe897626aec8c",
+        "prior_lab_id": null,
+        "inputs": [
+          "inputs/graphics.gpl",
+          "inputs/graphics.dxf",
+          "inputs/graphics-1.json"
+        ],
+        "frames": 2,
+        "fps": 24
+      },
+      {
+        "lab_id": "LAB-GFX-102-01",
+        "lab_version": "1.0.0",
+        "stage": 2,
+        "title": "Transparent matte review",
+        "brief": "Inspect the transparent pixels and submit the three-frame critique strip.",
+        "manifest": "manifests/LAB-GFX-102-01.json",
+        "manifest_sha256": "127aa395135b9c36c15d977b980f7964bb933fc716b06c9290b574bc44a88ae7",
+        "prior_lab_id": "LAB-GFX-101-01",
+        "inputs": [
+          "inputs/graphics.gpl",
+          "inputs/graphics.dxf",
+          "inputs/graphics-2.json"
+        ],
+        "frames": 3,
+        "fps": 24
+      },
+      {
+        "lab_id": "LAB-GFX-103-01",
+        "lab_version": "1.0.0",
+        "stage": 3,
+        "title": "Color-locked sprite release",
+        "brief": "Ship a four-frame sprite pack with reproducible color and delivery hashes.",
+        "manifest": "manifests/LAB-GFX-103-01.json",
+        "manifest_sha256": "4f5193c9eb465249e267b265fdf28ca88e71a99c3ec3fc6880e02888d634cd87",
+        "prior_lab_id": "LAB-GFX-102-01",
+        "inputs": [
+          "inputs/graphics.gpl",
+          "inputs/graphics.dxf",
+          "inputs/graphics-3.json"
+        ],
+        "frames": 4,
+        "fps": 24
+      },
+      {
+        "lab_id": "LAB-GFX-104-01",
+        "lab_version": "1.0.0",
+        "stage": 4,
+        "title": "Palette showcase",
+        "brief": "Prepare six transparent turntable positions and a shareable delivery manifest.",
+        "manifest": "manifests/LAB-GFX-104-01.json",
+        "manifest_sha256": "c13d94d0661181774d396754623eb92bb3e21d4e3ee856a7ef57e058335e97b2",
+        "prior_lab_id": "LAB-GFX-103-01",
+        "inputs": [
+          "inputs/graphics.gpl",
+          "inputs/graphics.dxf",
+          "inputs/graphics-4.json"
+        ],
+        "frames": 6,
+        "fps": 30
+      }
+    ],
+    "cad": [
+      {
+        "lab_id": "LAB-CAD-101-01",
+        "lab_version": "1.0.0",
+        "stage": 1,
+        "title": "Dimensioned profile",
+        "brief": "Draft a closed DXF cutout and validate the 150 \u00d7 90 mm handoff.",
+        "manifest": "manifests/LAB-CAD-101-01.json",
+        "manifest_sha256": "707ebee739c0c67f7763c2ad5051c97f448d145a6704b486515a835bc5f13fc7",
+        "prior_lab_id": null,
+        "inputs": [
+          "inputs/cad.gpl",
+          "inputs/cad.dxf",
+          "inputs/cad-1.json"
+        ],
+        "frames": 2,
+        "fps": 24
+      },
+      {
+        "lab_id": "LAB-CAD-102-01",
+        "lab_version": "1.0.0",
+        "stage": 2,
+        "title": "Scale and clearance review",
+        "brief": "Prove the nominal model stays on the 5 mm pixel grid through every working position.",
+        "manifest": "manifests/LAB-CAD-102-01.json",
+        "manifest_sha256": "ce05ba28e7f0f74872cf6f4bf5cb8dd0a6c7646e37bc96bfb85bf6e71bc22dff",
+        "prior_lab_id": "LAB-CAD-101-01",
+        "inputs": [
+          "inputs/cad.gpl",
+          "inputs/cad.dxf",
+          "inputs/cad-2.json"
+        ],
+        "frames": 3,
+        "fps": 24
+      },
+      {
+        "lab_id": "LAB-CAD-103-01",
+        "lab_version": "1.0.0",
+        "stage": 3,
+        "title": "CAD interchange release",
+        "brief": "Ship the dimensioned model and four raster proofs as a verified handoff.",
+        "manifest": "manifests/LAB-CAD-103-01.json",
+        "manifest_sha256": "eeffb0291c8032bede37cd3b77331f1e4cd00492d382739cb021af81f7217e4e",
+        "prior_lab_id": "LAB-CAD-102-01",
+        "inputs": [
+          "inputs/cad.gpl",
+          "inputs/cad.dxf",
+          "inputs/cad-3.json"
+        ],
+        "frames": 4,
+        "fps": 24
+      },
+      {
+        "lab_id": "LAB-CAD-104-01",
+        "lab_version": "1.0.0",
+        "stage": 4,
+        "title": "Tolerance showcase",
+        "brief": "Produce six spaced views that retain the nominal geometry and clear the frame boundary.",
+        "manifest": "manifests/LAB-CAD-104-01.json",
+        "manifest_sha256": "0a0bcf9146d8d2d80595acb98ce4221556a3d2473723b7a9a3500473168318fd",
+        "prior_lab_id": "LAB-CAD-103-01",
+        "inputs": [
+          "inputs/cad.gpl",
+          "inputs/cad.dxf",
+          "inputs/cad-4.json"
+        ],
+        "frames": 6,
+        "fps": 30
+      }
+    ],
+    "motion": [
+      {
+        "lab_id": "LAB-MOT-101-01",
+        "lab_version": "1.0.0",
+        "stage": 1,
+        "title": "Two-pose blocking",
+        "brief": "Block a start pose and a finish pose using whole-pixel timing coordinates.",
+        "manifest": "manifests/LAB-MOT-101-01.json",
+        "manifest_sha256": "9c41a393a9e4f8876ad9870491c50e6c1416252f51f7778fcf680531bd39d42c",
+        "prior_lab_id": null,
+        "inputs": [
+          "inputs/motion.gpl",
+          "inputs/motion.dxf",
+          "inputs/motion-1.json"
+        ],
+        "frames": 2,
+        "fps": 24
+      },
+      {
+        "lab_id": "LAB-MOT-102-01",
+        "lab_version": "1.0.0",
+        "stage": 2,
+        "title": "Spacing and cadence review",
+        "brief": "Submit three contiguous ticks and inspect x/y travel against the motion brief.",
+        "manifest": "manifests/LAB-MOT-102-01.json",
+        "manifest_sha256": "ed0d9e4d4b5094d2793d455b3a904d81b307334d0ae7077d1b1bb887df0027b0",
+        "prior_lab_id": "LAB-MOT-101-01",
+        "inputs": [
+          "inputs/motion.gpl",
+          "inputs/motion.dxf",
+          "inputs/motion-2.json"
+        ],
+        "frames": 3,
+        "fps": 24
+      },
+      {
+        "lab_id": "LAB-MOT-103-01",
+        "lab_version": "1.0.0",
+        "stage": 3,
+        "title": "Motion sequence release",
+        "brief": "Ship four contiguous frames at 24 fps with a reproducible timing sheet.",
+        "manifest": "manifests/LAB-MOT-103-01.json",
+        "manifest_sha256": "3b96e04ca302ef4d5881f954cbebc2f8a3e7cfc4f8b561c9afc05be89556c51f",
+        "prior_lab_id": "LAB-MOT-102-01",
+        "inputs": [
+          "inputs/motion.gpl",
+          "inputs/motion.dxf",
+          "inputs/motion-3.json"
+        ],
+        "frames": 4,
+        "fps": 24
+      },
+      {
+        "lab_id": "LAB-MOT-104-01",
+        "lab_version": "1.0.0",
+        "stage": 4,
+        "title": "Creator motion reel",
+        "brief": "Package six 30 fps poses with a hashed timing handoff for the showcase.",
+        "manifest": "manifests/LAB-MOT-104-01.json",
+        "manifest_sha256": "5fd02363a09baf2298f5151a889ebdeee99f1977051d6359fd4017982ac3794d",
+        "prior_lab_id": "LAB-MOT-103-01",
+        "inputs": [
+          "inputs/motion.gpl",
+          "inputs/motion.dxf",
+          "inputs/motion-4.json"
+        ],
+        "frames": 6,
+        "fps": 30
+      }
+    ],
+    "pipeline_engineering": [
+      {
+        "lab_id": "LAB-PIPE-101-01",
+        "lab_version": "1.0.0",
+        "stage": 1,
+        "title": "GIMP to PNG prototype",
+        "brief": "Connect the palette, DXF, JS timeline, and RGBA export as a replayable job.",
+        "manifest": "manifests/LAB-PIPE-101-01.json",
+        "manifest_sha256": "0f9558666f43a1454cb2ae1a8d20e4d084c8f8ba06d688bf5c6ac06e4d036f5b",
+        "prior_lab_id": null,
+        "inputs": [
+          "inputs/pipeline_engineering.gpl",
+          "inputs/pipeline_engineering.dxf",
+          "inputs/pipeline_engineering-1.json"
+        ],
+        "frames": 2,
+        "fps": 24
+      },
+      {
+        "lab_id": "LAB-PIPE-102-01",
+        "lab_version": "1.0.0",
+        "stage": 2,
+        "title": "Telemetry and branch triage",
+        "brief": "Review matte, cadence, handoff and hash checks across both runs.",
+        "manifest": "manifests/LAB-PIPE-102-01.json",
+        "manifest_sha256": "8fdffe1667d6951b43a8e6fcedf291599be424d4009bbe63fbb3716b05accca9",
+        "prior_lab_id": "LAB-PIPE-101-01",
+        "inputs": [
+          "inputs/pipeline_engineering.gpl",
+          "inputs/pipeline_engineering.dxf",
+          "inputs/pipeline_engineering-2.json"
+        ],
+        "frames": 3,
+        "fps": 24
+      },
+      {
+        "lab_id": "LAB-PIPE-103-01",
+        "lab_version": "1.0.0",
+        "stage": 3,
+        "title": "Deterministic handoff release",
+        "brief": "Ship the four-frame production bundle with machine-verifiable delivery hashes.",
+        "manifest": "manifests/LAB-PIPE-103-01.json",
+        "manifest_sha256": "d38a0fb7d3f2708fe89f73318c9a35a2305cc7767d5b8610f9ba474c10417d5a",
+        "prior_lab_id": "LAB-PIPE-102-01",
+        "inputs": [
+          "inputs/pipeline_engineering.gpl",
+          "inputs/pipeline_engineering.dxf",
+          "inputs/pipeline_engineering-3.json"
+        ],
+        "frames": 4,
+        "fps": 24
+      },
+      {
+        "lab_id": "LAB-PIPE-104-01",
+        "lab_version": "1.0.0",
+        "stage": 4,
+        "title": "Pipeline demo gate",
+        "brief": "Deliver six positions, a hashed demo manifest, and both runs of signed assessment evidence.",
+        "manifest": "manifests/LAB-PIPE-104-01.json",
+        "manifest_sha256": "b1a220d808661155312cd1a35ace0091fc50e4381f9d88532d9c73dcc2daab2d",
+        "prior_lab_id": "LAB-PIPE-103-01",
+        "inputs": [
+          "inputs/pipeline_engineering.gpl",
+          "inputs/pipeline_engineering.dxf",
+          "inputs/pipeline_engineering-4.json"
+        ],
+        "frames": 6,
+        "fps": 30
+      }
+    ]
+  }
+}

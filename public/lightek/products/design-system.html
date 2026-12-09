@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Lightek Design System</title>
+    <meta name="description" content="Living styleguide for tokens and components" />
+    <link rel="stylesheet" href="tokens.css" />
+    <link rel="stylesheet" href="components.css" />
+    <link rel="stylesheet" href="utilities.css" />
+    <script src="app-state.js" defer></script>
+    <script src="design-system.js" defer></script>
+  </head>
+  <body data-pillar="studio">
+    <main id="main" tabindex="-1">
+      <div class="wrap design-system">
+        <h1>Design System</h1>
+        <p class="lead">Tokens, type and components shared by Studio, Intelligence and University.</p>
+        <section>
+          <h2>Color</h2>
+          <div class="grid" id="sw"></div>
+        </section>
+        <section>
+          <h2>Typography</h2>
+          <p class="display-sample">Display serif heading</p>
+          <p>UI body sans with tabular numerals: 0123456789 &middot; +4.5</p>
+          <p class="mono">main &middot; should/* &middot; could/* &middot; sha256:9f2c&hellip;</p>
+        </section>
+        <section>
+          <h2>Buttons &amp; pills</h2>
+          <div class="row">
+            <button class="btn">Primary</button><button class="btn btn-ghost">Ghost</button
+            ><button class="btn btn-danger">Rollback</button
+            ><button class="btn" disabled>Disabled</button>
+          </div>
+          <div class="row mt-4">
+            <span class="pill pill-draft">Draft</span><span class="pill pill-final">Final</span
+            ><span class="pill pill-main">main</span><span class="pill pill-should">should/*</span
+            ><span class="pill pill-could">could/*</span><span class="pill pill-issued">issued</span
+            ><span class="pill pill-pending">pending</span><span class="pill pill-revoked">revoked</span
+            ><span class="chip">+4.5</span>
+          </div>
+        </section>
+        <section>
+          <h2>Pipeline stepper</h2>
+          <ol class="stepper">
+            <li class="step"><span class="node">1</span><span class="lbl">GIMP</span></li>
+            <li class="step" aria-current="step">
+              <span class="node">2</span><span class="lbl">CAD</span>
+            </li>
+            <li class="step"><span class="node">3</span><span class="lbl">JS</span></li>
+            <li class="step"><span class="node">4</span><span class="lbl">PNG Chunks</span></li>
+            <li class="step"><span class="node">5</span><span class="lbl">Mux</span></li>
+          </ol>
+        </section>
+        <section>
+          <h2>Branch card, mastery &amp; ledger</h2>
+          <div class="split">
+            <div class="stack" id="ds-b"></div>
+            <div class="card" id="ds-m"></div>
+          </div>
+          <div class="tbl-wrap mt-4">
+            <table class="tbl">
+              <tbody id="ds-l"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </main>
+    <noscript><p class="wrap">Enable JavaScript to try the interactive product demos.</p></noscript>
+  </body>
+</html>

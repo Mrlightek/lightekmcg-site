@@ -1,0 +1,130 @@
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+}
+.stack > * + * {
+  margin-top: var(--s3);
+}
+.muted {
+  color: var(--text-muted);
+}
+.small {
+  font-size: 0.85rem;
+}
+.num {
+  font-variant-numeric: tabular-nums;
+}
+.mt-4 {
+  margin-top: var(--s5);
+}
+.center {
+  text-align: center;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+[hidden] {
+  display: none !important;
+}
+
+.hero-actions {
+  margin: var(--s5) 0;
+}
+.row-centered {
+  justify-content: center;
+}
+.row-spread {
+  justify-content: space-between;
+}
+.stage-panel {
+  margin-top: var(--s4);
+}
+.verifier {
+  max-width: 680px;
+}
+.design-system {
+  padding-block: var(--s6);
+}
+.display-sample {
+  font: 2.4rem var(--font-display, Georgia, serif);
+}
+.workspace {
+  padding-block: var(--s5) var(--s7);
+}
+.workspace-title {
+  font-size: 1.8rem;
+  margin: 0;
+}
+.active-preset {
+  border-color: var(--accent);
+}
+.preset-description {
+  margin-top: var(--s2);
+}
+.feedback-card {
+  margin-bottom: var(--s2);
+}
+.gate-message {
+  color: var(--should);
+}
+.mastery-progress {
+  width: 100%;
+  height: 0.65rem;
+  margin-block: var(--s3);
+  accent-color: var(--accent);
+}
+.swatch-bg-canvas {
+  background: var(--bg-canvas);
+}
+.swatch-bg-surface {
+  background: var(--bg-surface);
+}
+.swatch-bg-elevated {
+  background: var(--bg-elevated);
+}
+.swatch-bg-inset {
+  background: var(--bg-inset);
+}
+.swatch-border-strong {
+  background: var(--border-strong);
+}
+.swatch-text-primary {
+  background: var(--text-primary);
+}
+.swatch-text-secondary {
+  background: var(--text-secondary);
+}
+.swatch-text-muted {
+  background: var(--text-muted);
+}
+.swatch-studio {
+  background: var(--studio);
+}
+.swatch-studio-alt {
+  background: var(--studio-alt);
+}
+.swatch-main {
+  background: var(--main);
+}
+.swatch-should {
+  background: var(--should);
+}
+.swatch-could {
+  background: var(--could);
+}
+.swatch-danger {
+  background: var(--danger);
+}
+.swatch-uni {
+  background: var(--uni);
+}
+.swatch-verify {
+  background: var(--verify);
+}

@@ -23,6 +23,8 @@ from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile
 
 import venture_incubator
 import local_setup
+from blender_bridge_detector import detect as detect_blender_bridge
+from character_tools import author as author_character
 from blender_setup import BlenderSetup, SetupError
 from chunk_queue import ChunkQueue
 from intelligence_service import IntelligenceService
@@ -219,6 +221,14 @@ class StudioHandler(SimpleHTTPRequestHandler):
                     self.send_json({"error": str(error)}, 400)
                 except (ValueError, OSError):
                     self.send_json({"error": "setup_failed"}, 400)
+            elif path == ["", "api", "character", "author"]:
+                binary = self.blender()
+                if not binary:
+                    raise ValueError("Link Blender in Blender & Add-on Setup before baking a 3D character.")
+                addon = BLENDER_SETUP.paths()[1] if BLENDER_SETUP else None
+                ready = detect_blender_bridge(ROOT, binary, str(addon) if addon else None)
+                with INTELLIGENCE.production() if INTELLIGENCE else nullcontext():
+                    self.send_json(author_character(json.loads(self.body(74_000_000)), ready))
             elif path == ["", "api", "portrait", "trace"]:
                 self.send_json({"trace": fit_portrait(json.loads(self.body(205_000)))})
             elif path == ["", "api", "asset", "usdz"]:

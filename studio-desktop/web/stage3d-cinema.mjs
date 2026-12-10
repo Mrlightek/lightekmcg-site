@@ -90,7 +90,7 @@ export function visibilityBlocker(stage,from,to,excluded=[],time=0){
     };
     const a=local(from),b=local(to);
     const data=object.rig?poseRig(object.rig,object.clip??-1,Math.max(0,time-(object.clipStart??0))*(object.clipRate??1),
-      object.pose,object.jointRolls,object.morphWeights,object.ik).map(part=>part.positions):object.geometry?[object.geometry]:null;
+      object.pose,object.jointRolls,object.morphWeights,object.ik,object.jointYaws).map(part=>part.positions):object.geometry?[object.geometry]:null;
     if(!data){
       if(rayBox(a,b,[[-object.width/2,object.width/2],[0,object.height],[-object.depth/2,object.depth/2]]))return object;
       continue;

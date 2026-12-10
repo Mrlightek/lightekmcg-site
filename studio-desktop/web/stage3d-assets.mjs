@@ -230,7 +230,12 @@ function rotationBetween(first,second) {
   return [...axis.map(n=>n*scale),Math.sqrt(Math.max(0,1-(Math.hypot(...axis)*scale)**2))];
 }
 
-export function solveRigPose(rig,clip,time,pose,poses,ik=[]) {
+export function jointRotation(yaw,roll){
+  const y=yaw*Math.PI/360, z=roll*Math.PI/360;
+  return [Math.sin(y)*Math.sin(z),Math.sin(y)*Math.cos(z),Math.cos(y)*Math.sin(z),Math.cos(y)*Math.cos(z)];
+}
+
+export function solveRigPose(rig,clip,time,pose,poses,ik=[],yaws) {
   const offsets=rig.nodes.map(()=>({})),matrices=[];
   const channels=rig.clips[clip]?.channels??[];
   const seconds=channels.reduce((max,c)=>Math.max(max,c.times[c.times.length-1]),0);
@@ -238,9 +243,8 @@ export function solveRigPose(rig,clip,time,pose,poses,ik=[]) {
   for(const c of channels)offsets[c.node][c.path]=interpolate(c,playhead);
   const locals=rig.nodes.map((node,i)=>{
     const local=matrix(node,offsets[i]),turn=poses?.[i]??(pose?.joint===i?pose.turn:0);
-    if(!turn)return local;
-    const angle=turn*Math.PI/360;
-    return multiply(local,matrix({rotation:[0,0,Math.sin(angle),Math.cos(angle)]},{}));
+    const yaw=yaws?.[i]??0;
+    return yaw||turn?multiply(local,matrix({rotation:jointRotation(yaw,turn)},{})):local;
   });
   function world(i){
     if(matrices[i])return matrices[i];
@@ -272,8 +276,8 @@ export function solveRigPose(rig,clip,time,pose,poses,ik=[]) {
   return rig.nodes.map((_,i)=>world(i));
 }
 
-export function poseRig(rig,clip,time,pose,poses,morphWeights={},ik=[]) {
-  const matrices=solveRigPose(rig,clip,time,pose,poses,ik);
+export function poseRig(rig,clip,time,pose,poses,morphWeights={},ik=[],yaws) {
+  const matrices=solveRigPose(rig,clip,time,pose,poses,ik,yaws);
   const world=i=>matrices[i];
   const palettes=rig.skins.map(s=>s.joints.map((joint,i)=>multiply(world(joint),s.bind[i])));
   return rig.parts.map(part=>{

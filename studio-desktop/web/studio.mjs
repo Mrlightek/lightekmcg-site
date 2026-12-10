@@ -26,7 +26,7 @@ import {renderStage3D} from './stage3d-render.mjs';
 import {blankBible,readBible,readPack} from './production-format.mjs';
 import {applyEditorialTracks,assembleEpisode,biblePack,buildPackReels,editableCuts,editableTrackDocument,editorialFile,importEditorial,productionCatalog,readSeries,resolveBible} from './production.mjs';
 import {deliveryFrames,deliveryRates,rateNumber,renderJob,renderRange} from './render-queue.mjs';
-import {parseGLB,loadStageTextures,textureURL,validateRig} from './stage3d-assets.mjs';
+import {jointRotation,parseGLB,loadStageTextures,textureURL,validateRig} from './stage3d-assets.mjs';
 import {dependencySetup} from './local-setup.mjs';
 import {blenderSetup} from './blender-setup.mjs';
 import {dailyAngles,groupBlocking,lensKits} from './stage3d-cinema.mjs';
@@ -2148,9 +2148,29 @@ async function startStudio() {
     }finally{directorBusy=false;redraw();}
   }
 
+  let characterTools;
+  async function openCharacterTools(){
+    stop();
+    characterTools??=await import('./character-tools.mjs').then(({mountCharacterTools})=>mountCharacterTools(
+      $('character-tools'),{api,toData,download,openSetup:()=>action('blender-setup'),getProject:()=>project,
+        stage:async(name,buffer,source)=>{
+          const rig=parseGLB(buffer);
+          const character={...newObject3D('character',id(),name),rig,clip:-1,assetFormat:'GLB',performer:true,
+            color:'#ffffff',width:1.72,height:1.72,depth:1.72};
+          await loadStageTextures({objects:[character]});
+          if(project!==source||exporting||sequenceLoading)
+            throw new Error('Open the original project to add the character.');
+          addObject3D(character);
+          switchTab('3D');
+          status(name+' · ready to pose');
+        }}));
+    characterTools.open();
+  }
+
   function characterPanel(heading,actor) {
     const custom=actor?.art.startsWith('data:');
     const actions='<div class="actions">'+button('New portrait character','data-action="character-new"')+
+      button('3D Character Workshop','data-action="character-workshop"')+
       button('Import character','data-action="character-import"')+
       button('Save character','data-action="character-save"')+'</div>';
     const portrait=custom?'<div class="group">'+field('Mouth center X (%)','mouth-x',Number((actor.mouth[0]*100).toFixed(2)),0,100,.1)+
@@ -2509,7 +2529,7 @@ async function startStudio() {
       }else if(key==='rigedit-ik'){
         if(draft.ik?.length)throw new Error('Clear the current chain before adding a new one.');
         if(state.root===state.tip)throw new Error('Choose separate root and end joints.');
-        const pose=solveRigPose(rig,draft.clip,time(),draft.pose,draft.jointRolls);
+        const pose=solveRigPose(rig,draft.clip,time(),draft.pose,draft.jointRolls,[],draft.jointYaws);
         draft.ik=[{root:state.root,tip:state.tip,target:pose[state.tip].slice(12,15),influence:1}];
       }else if(key==='rigedit-unik')delete draft.ik;
       else if(key==='rigedit-clip'){
@@ -2518,9 +2538,10 @@ async function startStudio() {
         rig.clips.push({name,channels:[]});draft.clip=rig.clips.length-1;draft.clipStart=time();
       }else if(key==='rigedit-key'){
         const at=Math.max(0,time()-(draft.clipStart??0))*(draft.clipRate??1);
-        const angle=(draft.jointRolls?.[joint]??0)*Math.PI/360;
-        keyJoint(rig.clips[draft.clip],joint,'rotation',at,[0,0,Math.sin(angle),Math.cos(angle)]);
+        const rotation=jointRotation(draft.jointYaws?.[joint]??0,draft.jointRolls?.[joint]??0);
+        keyJoint(rig.clips[draft.clip],joint,'rotation',at,rotation);
         if(draft.jointRolls)delete draft.jointRolls[joint];
+        if(draft.jointYaws)delete draft.jointYaws[joint];
         if(draft.pose?.joint===joint)draft.pose.turn=0;
       }
     });
@@ -2597,6 +2618,7 @@ async function startStudio() {
       if(kind==='pose'){
         object.jointRolls??={[receiver.joint]:receiver.turn};
         if(property==='joint'){receiver.joint=value;receiver.turn=object.jointRolls[value]??0;}
+        else if(property==='yaw'){(object.jointYaws??={})[receiver.joint]=value;}
         else{receiver.turn=value;object.jointRolls[receiver.joint]=value;}
       }else receiver[property]=value;
     }
@@ -2674,7 +2696,7 @@ async function startStudio() {
     else if(key==='3d-gobo-file'){$('gobo-file').click();return;}
     else if(key==='3d-relief'||key==='3d-relief-depthfile'){$(key==='3d-relief'?'relief-photo-file':'relief-depth-file').click();return;}
     else if(key==='3d-dailies')return exportDailies();
-    else if(key==='3d-joints-clear'){delete selectedObject3D().pose;delete selectedObject3D().jointRolls;}
+    else if(key==='3d-joints-clear'){delete selectedObject3D().pose;delete selectedObject3D().jointRolls;delete selectedObject3D().jointYaws;}
     else if(key.startsWith('3d-map-')){
       materialTarget={project,object:selectedObject3D(),map:key.slice(7)};
       $('material-file').click();return;
@@ -3527,6 +3549,7 @@ async function startStudio() {
     if(key.startsWith('track-'))return trackAction(key);
     if(key.startsWith('sequence-'))return sequenceAction(key);
     if(key.startsWith('director-'))return directorAction(key);
+    if(key==='character-workshop')return openCharacterTools();
     if(key.startsWith('character-'))return characterAction(key);
     if(key.startsWith('artwork-'))return artworkAction(key);
     if(key.startsWith('3d-'))return stage3DAction(key);

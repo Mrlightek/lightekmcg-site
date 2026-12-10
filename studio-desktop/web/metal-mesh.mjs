@@ -35,7 +35,7 @@ function signImage(style){
 function parts(object,time){
   if(object.rig){
     const elapsed=Math.max(0,time-(object.clipStart??0))*(object.clipRate??1);
-    return poseRig(object.rig,object.clip??-1,elapsed,object.pose,object.jointRolls,object.morphWeights,object.ik).map(part=>{
+    return poseRig(object.rig,object.clip??-1,elapsed,object.pose,object.jointRolls,object.morphWeights,object.ik,object.jointYaws).map(part=>{
       const mat=part.material;
       return {data:interleaved(part.positions,false,part.uv,part.normals),bottom:object.rig.fit.bottom,style:mat?{
         ...object,...mat,shading:object.materialStyles?.[part.slot]??object.shading,

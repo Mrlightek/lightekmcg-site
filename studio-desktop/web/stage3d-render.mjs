@@ -405,9 +405,9 @@ function createRenderer(canvas) {
       cached={meshes:[]};
       rigBuffers.set(object.rig,cached);
     }
-    const key=JSON.stringify([object.clip??-1,object.clip>=0?poseTime:0,object.pose,object.jointRolls,object.morphWeights,object.ik]);
+    const key=JSON.stringify([object.clip??-1,object.clip>=0?poseTime:0,object.pose,object.jointRolls,object.morphWeights,object.ik,object.jointYaws]);
     if(cached.key!==key){
-      const parts=poseRig(object.rig,object.clip??-1,poseTime,object.pose,object.jointRolls,object.morphWeights,object.ik);
+      const parts=poseRig(object.rig,object.clip??-1,poseTime,object.pose,object.jointRolls,object.morphWeights,object.ik,object.jointYaws);
       parts.forEach((part,i)=>{
         const data=interleaved(part.positions,false,part.uv,part.normals), mesh=cached.meshes[i]?.mesh;
         if(mesh){

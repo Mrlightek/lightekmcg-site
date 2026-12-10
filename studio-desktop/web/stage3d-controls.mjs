@@ -101,6 +101,7 @@ function rigControls({field,select,heading,duration,button},object) {
     '<div class="group">'+field('Clip start (s)','3d-object-clipStart',object.clipStart??0,0,duration-1/24,1/24)+
     field('Clip playback rate','3d-object-clipRate',object.clipRate??1,.1,3,.05)+'</div>'+
     (joints.length?select('Pose joint','3d-pose-joint',joints.map(i=>[i,rig.nodes[i].name]),joint)+
+      field('Joint yaw (°)','3d-pose-yaw',object.jointYaws?.[joint]??0,-180,180,1)+
       field('Joint roll (°)','3d-pose-turn',object.jointRolls?.[joint]??object.pose?.turn??0,-180,180,1)+
       button('Reset joint offsets','data-action="3d-joints-clear"'):'')+
     rig.materials.map((m,i)=>select(m.name??'Material '+(i+1),'3d-shading-'+i,

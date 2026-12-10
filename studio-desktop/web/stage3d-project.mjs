@@ -102,8 +102,8 @@ export function validateStage3D(stage,duration=60) {
         (object.clipStart!==undefined&&!finite(object.clipStart,0,duration))||
         (object.pose!==undefined&&(!object.pose||!Number.isInteger(object.pose.joint)||
           !finite(object.pose.joint,0,r.nodes.length-1)||!finite(object.pose.turn,-180,180)))||
-        (object.jointRolls!==undefined&&(!object.jointRolls||typeof object.jointRolls!=='object'||Array.isArray(object.jointRolls)||
-          Object.entries(object.jointRolls).some(([key,v])=>!/^\d+$/.test(key)||!finite(Number(key),0,r.nodes.length-1)||!finite(v,-180,180))))||
+        [object.jointRolls,object.jointYaws].some(values=>values!==undefined&&(!values||typeof values!=='object'||Array.isArray(values)||
+          Object.entries(values).some(([key,v])=>!/^\d+$/.test(key)||!finite(Number(key),0,r.nodes.length-1)||!finite(v,-180,180))))||
         (object.materialStyles!==undefined&&(!object.materialStyles||typeof object.materialStyles!=='object'||Array.isArray(object.materialStyles)||
           Object.entries(object.materialStyles).some(([key,v])=>!/^\d+$/.test(key)||!r.materials[key]||!['skin','hair','standard'].includes(v)))))
         throw new Error('Invalid character performance cue.');

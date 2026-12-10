@@ -39,6 +39,11 @@ def package(base, blender, output):
             if '"version": (3, 4, 23)' not in code or "    studio_workspace.register()" not in code:
                 raise ValueError("The pinned Documentary base has an unexpected workspace layout.")
             code = code.replace('"version": (3, 4, 23)', '"version": (3, 4, 24)', 1)
+            code = code.replace("    studio_workspace.register()\n",
+                                "    studio_workspace.register()\n    documentary_workspace.register()\n", 1)
+            code = code.replace("    studio_workspace.unregister()\n",
+                                "    documentary_workspace.unregister()\n    studio_workspace.unregister()\n", 1)
+            code += "\nfrom . import documentary_workspace\n"
             for module in sorted(SOURCE.glob("documentary_*")):
                 if module.suffix in {".py", ".json"}:
                     (addon / module.name).write_bytes(module.read_bytes())
@@ -50,7 +55,8 @@ def package(base, blender, output):
             code = code.replace('    cinematic_panel.register()\n', '    cinematic_panel.register()\n    studio_workspace.register()\n', 1)
             code = code.replace('    cinematic_panel.unregister()\n', '    studio_workspace.unregister()\n    cinematic_panel.unregister()\n', 1)
         init.write_text(code, encoding="utf-8")
-        (addon / "studio_workspace.py").write_bytes((SOURCE / "studio_workspace.py").read_bytes())
+        if not documentary:
+            (addon / "studio_workspace.py").write_bytes((SOURCE / "studio_workspace.py").read_bytes())
         (addon / "headless.py").write_bytes((SOURCE / "headless.py").read_bytes())
         with (addon / "README.md").open("a", encoding="utf-8") as readme:
             readme.write("\n## Lightek Studio workspace\n\n"
@@ -61,9 +67,10 @@ def package(base, blender, output):
                          "Save the project to keep the workspace tab in that file.\n\n"
                          "For batch finishing, run headless.py with Blender --background and pass "
                          "--lightek-job and --studio-runtime after --. See Studio’s BLENDER-BRIDGE.md.\n")
-        subprocess.run([str(blender), "--background", "--factory-startup", "--disable-autoexec", "--threads", "2",
-                        "--python-exit-code", "1", "--python", str(SOURCE / "build_template.py"), "--",
-                        str(addon / "studio_workspace.blend")], check=True)
+        if not documentary:
+            subprocess.run([str(blender), "--background", "--factory-startup", "--disable-autoexec", "--threads", "2",
+                            "--python-exit-code", "1", "--python", str(SOURCE / "build_template.py"), "--",
+                            str(addon / "studio_workspace.blend")], check=True)
         bundle = output / (DOCUMENTARY_OUTPUT if documentary else OUTPUT_NAME)
         with ZipFile(bundle, "w", ZIP_DEFLATED, compresslevel=8) as archive:
             for file in sorted(file for file in addon.rglob("*") if file.is_file()):

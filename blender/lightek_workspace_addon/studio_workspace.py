@@ -3,11 +3,6 @@ from pathlib import Path
 
 import bpy
 
-if Path(__file__).with_name("documentary_workspace.py").is_file():
-    from . import documentary_workspace
-else:
-    documentary_workspace = None
-
 WORKSPACE_NAME = "Lightek Studio"
 TEMPLATE_NAME = "Lightek Studio Template"
 WORKSPACE_TAG = "lightek_studio_workspace"
@@ -103,8 +98,6 @@ def draw_viewport_menus(self, context):
 def draw_window_menu(self, _context):
     self.layout.separator()
     self.layout.operator(LTK_OT_open_studio_workspace.bl_idname)
-    if documentary_workspace:
-        self.layout.operator("lightek.open_documentary_workspace")
 
 
 class LTK_PT_workspace_index(bpy.types.Panel):
@@ -114,8 +107,6 @@ class LTK_PT_workspace_index(bpy.types.Panel):
     bl_category = "Studio"
 
     def draw(self, context):
-        if documentary_workspace:
-            self.layout.operator("lightek.open_documentary_workspace")
         if not is_studio(context):
             self.layout.operator(LTK_OT_open_studio_workspace.bl_idname)
             return
@@ -130,15 +121,11 @@ CLASSES = (LTK_OT_open_studio_workspace, *MENUS, LTK_PT_workspace_index)
 def register():
     for cls in CLASSES:
         bpy.utils.register_class(cls)
-    if documentary_workspace:
-        documentary_workspace.register()
     bpy.types.TOPBAR_MT_window.append(draw_window_menu)
     bpy.types.VIEW3D_MT_editor_menus.append(draw_viewport_menus)
 
 
 def unregister():
-    if documentary_workspace:
-        documentary_workspace.unregister()
     bpy.types.VIEW3D_MT_editor_menus.remove(draw_viewport_menus)
     bpy.types.TOPBAR_MT_window.remove(draw_window_menu)
     for cls in reversed(CLASSES):

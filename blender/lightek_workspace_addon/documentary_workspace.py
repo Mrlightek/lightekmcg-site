@@ -126,10 +126,10 @@ class LTK_OT_documentary_generate(bpy.types.Operator):
                 if not source.is_file() or source.stat().st_size > 2_000_000:
                     raise ValueError("Choose a local research dossier up to 2 MB.")
             request = {"topic": text(self.topic or value.topic,180), "duration": self.duration or value.duration,
-                       "series": self.series if self.is_property_set("series") else value.series,
-                       "premise": self.premise if self.is_property_set("premise") else value.premise,
+                       "series": self.series if self.properties.is_property_set("series") else value.series,
+                       "premise": self.premise if self.properties.is_property_set("premise") else value.premise,
                        "model": value.model, "quality": value.quality, "narrator": text(value.narrator,80),
-                       "render": self.render if self.is_property_set("render") else value.render}
+                       "render": self.render if self.properties.is_property_set("render") else value.render}
             directory = Path(tempfile.mkdtemp(prefix="documentary-", dir=output_folder(value)))
             if source:
                 shutil.copyfile(source, directory / "research-input.json")
@@ -199,15 +199,21 @@ CLASSES = (LTK_DocumentarySettings, LTK_OT_open_documentary_workspace,
            LTK_OT_documentary_generate, LTK_OT_documentary_render, LTK_OT_documentary_status, LTK_PT_documentary)
 
 
+def window_menu(self, _context):
+    self.layout.operator("lightek.open_documentary_workspace")
+
+
 def register():
     for cls in CLASSES:
         bpy.utils.register_class(cls)
     bpy.types.Scene.lightek_documentary = bpy.props.PointerProperty(type=LTK_DocumentarySettings)
+    bpy.types.TOPBAR_MT_window.append(window_menu)
 
 
 def unregister():
     if bpy.app.timers.is_registered(refresh):
         bpy.app.timers.unregister(refresh)
+    bpy.types.TOPBAR_MT_window.remove(window_menu)
     del bpy.types.Scene.lightek_documentary
     for cls in reversed(CLASSES):
         bpy.utils.unregister_class(cls)

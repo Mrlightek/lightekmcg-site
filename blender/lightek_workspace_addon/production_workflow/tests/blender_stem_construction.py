@@ -12,7 +12,7 @@ from lightek_blender_tools import construction_panel as ui, procedural_surface a
 from lightek_blender_tools.construction_spec import STAGES, method_record, presets, textile_spec
 from lightek_blender_tools.reference_engineering import analyze
 import lightek_nevaeh_bridge as bridge
-assert bridge.installed_catalog()["version"]==[3,4,33]
+assert bridge.installed_catalog()["version"]==[3,4,34]
 bridge.OPERATORS=bridge.installed_catalog()["operators"]
 assert "surface_recipe" in bridge.OPERATORS and "workflow_review" not in bridge.OPERATORS
 

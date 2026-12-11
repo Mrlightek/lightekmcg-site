@@ -13,9 +13,9 @@ from lightek_blender_tools.character_spec import CharacterSpec
 import lightek_nevaeh_bridge as bridge
 
 out=Path(sys.argv[sys.argv.index("--")+1]).resolve()
-assert bl_info["version"]==(3, 4, 33)
+assert bl_info["version"]==(3, 4, 34)
 catalog=bridge.installed_catalog()
-assert catalog["version"]==[3, 4, 33]
+assert catalog["version"]==[3, 4, 34]
 bridge.OPERATORS=catalog["operators"]
 assert "build_weighted_character" in bridge.OPERATORS
 assert "workflow_review" not in bridge.OPERATORS

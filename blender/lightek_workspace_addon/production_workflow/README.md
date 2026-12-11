@@ -1,6 +1,6 @@
 # Lightek Studio Production Command Center
 
-Studio add-on 3.4.34 · Nevaeh Bridge 1.2.12 · Lightek Standard 1.0
+Studio add-on 3.4.35 · Nevaeh Bridge 1.2.13 · Lightek Standard 1.0
 
 ## Start or onboard a project
 
@@ -62,3 +62,5 @@ The output folder must be new for each dailies run. Inspect the contact sheet, m
 ## Release boundaries
 
 The validation run used Blender 3.6.23 on Linux x86-64. The add-on declares 3.6.0 compatibility. Native Intel Big Sur, interactive panel screenshots, the standalone editor, authenticated publishing, and distributed worker orchestration remain unverified or unimplemented. The director and publishing decisions in the render regression exist only inside its isolated test fixture. The WHAT IF? episode carries no release approval from those tests.
+
+See [Reference stippling and pointillism](REFERENCE-POINTS.md) for the shared points and optional UV bake.

@@ -11,7 +11,7 @@ for module in ('lightek_blender_tools','lightek_nevaeh_bridge'):
     assert bpy.ops.preferences.addon_enable(module=module)=={"FINISHED"}
 from lightek_blender_tools import reconstruction as r, reconstruction_math as m
 import lightek_nevaeh_bridge as bridge
-assert bridge.installed_catalog()["version"]==[3,4,34]
+assert bridge.installed_catalog()["version"]==[3,4,35]
 assert "workflow_review" not in bridge.installed_catalog()["operators"]
 image=np.ones((128,128,3),np.float32)*[.24,.16,.11]
 other=image*.47

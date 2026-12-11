@@ -1,3 +1,4 @@
+import {constructionGuides,setTraceConstruction} from './mesh-trace-construction.mjs';
 import {changeTracingLayer,useTracingOutline} from './mesh-tracing.mjs';
 import {drawTracing,mountTracing,tracingMarkup} from './mesh-tracing-editor.mjs';
 import {add,scale,sub} from './mesh-topology.mjs';
@@ -114,6 +115,17 @@ export function mountWorkplanes(panel,api){
     sheet,key:()=>activePlane()?activePlane().id+':'+layer:null,seed:()=>activePlane()?.image,
     convert,metres:n=>n*planeUnits[state().units],save:saveSheet,paint:api.paint,status:api.status,visible:api.visible,
     parametric:()=>!!api.mesh().head,
+    linked:()=>api.mesh().construction,
+    appliedSmoothing:()=>api.mesh().constructionSmoothing,
+    construct(value,params,stage){
+      const current=state(),plane=activePlane();
+      if(!plane)throw new Error('Choose a tracing plane first.');
+      const workplanes={...current,planes:current.planes.map(p=>p===plane?{...p,sheets:{...p.sheets,[layer]:value}}:p)};
+      validateWorkplanes(workplanes);
+      api.construction(setTraceConstruction({...api.mesh(),workplanes},plane.id,layer,params,stage),stage);
+      tracing.stop();sync();api.paint();
+    },
+    detach(){api.detachConstruction();sync();api.paint();},
     start(){tool.value='';api.finish();},
     threshold:()=>Math.max(.003,16/drawingZoom),
     transfer(value){
@@ -307,9 +319,11 @@ export function mountWorkplanes(panel,api){
         if(frame)frameList.push({plane,index,layer:i,frame,live:index===active&&i===layer});
       }
     });
+    if(tracing.showGuides())for(const {plane,frame,label} of constructionGuides(api.mesh()))
+      frameList.push({plane,frame,label});
     frameList.sort((a,b)=>screen(a.frame.origin)[2]-screen(b.frame.origin)[2]);
-    for(const {plane,index,layer:i,frame,live} of frameList){
-      const [u,v]=planeCoordinates(frame,view.center),size=Math.min(view.perspective?view.distance*.55:6,520/view.zoom);
+    for(const {plane,layer:i,frame,live,label} of frameList){
+      const [u,v]=planeCoordinates(frame,view.center),size=Math.min(view.perspective?view.distance*.55:6,(label?220:520)/view.zoom);
       const nominal=plane.spacing,step=nominal*Math.max(1,Math.ceil((live?12:24)/(nominal*view.zoom)));
       const value=plane.sheets?.[i];
       if(value){
@@ -324,19 +338,19 @@ export function mountWorkplanes(panel,api){
         ctx.moveTo(start[0],start[1]);ctx.lineTo(end[0],end[1]);
       };
       ctx.beginPath();ctx.lineWidth=1;
-      ctx.strokeStyle=live?'#5d829295':'#3c677a4d';
+      ctx.strokeStyle=label?'#b1855950':live?'#5d829295':'#3c677a4d';
       for(let k=Math.ceil((u-size)/step);k<=Math.floor((u+size)/step);k++)
         line(planePoint(frame,k*step,v-size),planePoint(frame,k*step,v+size));
       for(let k=Math.ceil((v-size)/step);k<=Math.floor((v+size)/step);k++)
         line(planePoint(frame,u-size,k*step),planePoint(frame,u+size,k*step));
       ctx.stroke();
-      ctx.lineWidth=live?2:1;ctx.beginPath();ctx.strokeStyle=live?'#65cddd':'#55768e';
+      ctx.lineWidth=live?2:1;ctx.beginPath();ctx.strokeStyle=label?'#bc936272':live?'#65cddd':'#55768e';
       line(planePoint(frame,-size,0),planePoint(frame,size,0));
       line(planePoint(frame,0,-size),planePoint(frame,0,size));ctx.stroke();
       if(labels.checked){
         const center=screen(frame.origin);
-        ctx.font=(live?'600 13px':'12px')+' system-ui';ctx.fillStyle=live?'#a9e8ed':'#82a2b4';
-        if(!api.clipped(center))ctx.fillText(plane.axes+' '+plane.id+'.'+(i+1)+(live?' · U/V origin':''),center[0]+6,center[1]-6);
+        ctx.font=(live?'600 13px':'12px')+' system-ui';ctx.fillStyle=label?'#e6bf92':live?'#a9e8ed':'#82a2b4';
+        if(!api.clipped(center))ctx.fillText(label??(plane.axes+' '+plane.id+'.'+(i+1)+(live?' · U/V origin':'')),center[0]+6,center[1]-6);
         if(live){
           const major=step*Math.max(1,Math.ceil(58/(step*view.zoom)));
           for(let k=Math.ceil(-size/major);k<=Math.floor(size/major);k++)if(k){

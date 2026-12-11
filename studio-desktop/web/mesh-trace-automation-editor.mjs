@@ -88,7 +88,7 @@ export function mountTraceAutomation(panel,api){
     return changeTracingLayer(sheet,kind,{[property]:[...existing[property].filter(mark=>!mark.generated),...items],
       automation:{source}});
   }
-  async function execute(action){
+  async function execute(action,finish=null){
     if(busy)return;
     const original=api.sheet(),key=api.key(),serial=session;
     const image=original?.layers.find(item=>item.kind==='reference')?.image;
@@ -105,7 +105,7 @@ export function mountTraceAutomation(panel,api){
       if(serial!==session||key!==api.key()||api.sheet()!==original||!api.visible())throw new Error('The working sheet changed. Choose the step again.');
       let next=original,paths=null,found=null,dotCount=0,colorCount=0;
       if(action==='pixels'){message=raster.width+' × '+raster.height+' aligned pixels read.';}
-      if(['find','outline','all'].includes(action)){
+      if(['find','outline','all','construct'].includes(action)){
         const key=opts.boundary+'/'+opts.detail;
         if(cached.contourKey!==key){
           cached.contours=traceBoundaries(raster,opts);
@@ -120,7 +120,7 @@ export function mountTraceAutomation(panel,api){
           message=paths.length+' editable Bézier paths built.';
         }
       }
-      if(action==='stipple'||action==='all'){
+      if(['stipple','all','construct'].includes(action)){
         const dots=stippleTrace(raster,image,found?.mask??foregroundPixels(raster,opts.boundary),opts.density);
         dotCount=dots.length;
         next=replaceGenerated(next,'stipple','dots',dots,source+'/'+opts.boundary+'/'+opts.density);
@@ -135,7 +135,10 @@ export function mountTraceAutomation(panel,api){
         message=colorCount+' reference RGB values assigned at the stipple coordinates.';
       }
       if(next!==original)next={...next,tracingSettings:opts};
-      if(action==='transfer'||action==='all'){
+      if(action==='construct'){
+        finish(next);
+        message=paths.length+' Bézier paths and '+dotCount+' grayscale stipple dots generated.';
+      }else if(action==='transfer'||action==='all'){
         const outline=next.layers.find(item=>item.kind==='outline');
         if(outline.automation?.source!==source+'/'+opts.boundary+'/'+opts.detail){
           throw new Error('Regenerate the outline for this reference and settings before transferring.');
@@ -144,7 +147,7 @@ export function mountTraceAutomation(panel,api){
         message=action==='all'?paths.length+' curves · '+dotCount+' stipple dots · '+colorCount+' colors. Curves transferred.':'Generated curves transferred to native geometry.';
       }else if(next!==original)api.save(next);
       api.status('');
-    }catch(error){message=error.message;api.status(error.message);}
+    }catch(error){message=error.message;api.status(error.message);if(action==='construct')throw error;}
     finally{busy=false;sync();api.paint();}
   }
   panel.addEventListener('click',event=>{
@@ -157,5 +160,5 @@ export function mountTraceAutomation(panel,api){
     if(event.target.matches('[data-auto-setting]'))sync();
   });
   panel.addEventListener('change',event=>event.stopPropagation());
-  return {sync,reset(){session++;context=null;storedSettings=undefined;cached=null;message='';}};
+  return {sync,traceAndBuild:finish=>execute('construct',finish),reset(){session++;context=null;storedSettings=undefined;cached=null;message='';}};
 }

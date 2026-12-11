@@ -1,3 +1,4 @@
+import {detachTraceConstruction,editConstructionProfile,editConstructionSurface,refreshTraceConstruction} from './mesh-trace-construction.mjs';
 import {mountWorkplanes,workplaneMarkup} from './mesh-workplane-editor.mjs';
 import {buildHead, changeHeadRing, defaultHeadRelationship, headDimensions, contourDimensions, headFrames, headRegions, headSurfaceControls, headWithContour, updateHeadRelationship, withHeadDetail} from './mesh-head.mjs';
 import {contourKnot, contourRing, loftContours, sampleContour, smoothContour} from './mesh-contours.mjs';
@@ -335,6 +336,7 @@ export function mountMeshEditor(root) {
       knots[id] = {p: xyz, in: add(original.in, delta), out: add(original.out, delta)};
     } else knots[id] = {...original, [part]:xyz};
     list[index] = {...current, knots};
+    if(current.constructionProfile!==undefined)return editConstructionProfile(source,current.constructionProfile,list[index]);
     return source.head ? rebuildHead(headWithContour(source.head,index,list[index]),source) : {...source,curves:list};
   }
   function curveCommand(operation) {
@@ -342,6 +344,9 @@ export function mountMeshEditor(root) {
       throw new Error('Use Duplicate as Mesh to change the contour structure.');
     }
     const previous = mesh, list = [...contours()], current = curve(), control = knot();
+    if(mesh.construction&&(operation==='loft'||(current?.constructionProfile!==undefined&&
+        !['curve-read','curve-set','curve-new','curve-ring','curve-smooth'].includes(operation))))
+      throw new Error('Use the construction controls to change linked topology, or detach the construction.');
     const values = axes.map(input => input.valueAsNumber);
     if (['curve-ring', 'curve-add', 'curve-set'].includes(operation) && !values.every(Number.isFinite)) {
       throw new Error('Enter a number for each XYZ coordinate.');
@@ -379,7 +384,9 @@ export function mountMeshEditor(root) {
         if (operation === 'curve-delete') list[activeCurve] = {...current, knots:current.knots.filter((_, i) => i !== activeKnot)};
         if (operation === 'curve-closed') list[activeCurve] = {...current, closed:get('[data-curve-closed]').checked};
         if (operation === 'curve-smooth') list[activeCurve] = smoothContour(current, get('[data-tension]').valueAsNumber);
-        replace(mesh.head ? rebuildHead(headWithContour(mesh.head,activeCurve,list[activeCurve])) : {...mesh,curves:list}, true);
+        replace(mesh.head ? rebuildHead(headWithContour(mesh.head,activeCurve,list[activeCurve])) :
+          current.constructionProfile!==undefined ? editConstructionProfile(mesh,current.constructionProfile,list[activeCurve]) :
+          {...mesh,curves:list}, true);
         if (operation === 'curve-add') { activeKnot = current.knots.length; partMenu.value = 'p'; }
       }
     }
@@ -595,16 +602,21 @@ export function mountMeshEditor(root) {
     redo.length = 0;
   }
   function replace(next, committed) {
+    next=refreshTraceConstruction(next,mesh);
     save(next, committed);
     mesh = next;
   }
   function replaceSurface(next, before, committed) {
-    if (next !== before) replace(before.head ? withHeadDetail(before,next) : next,committed);
+    if (next !== before) replace(before.head ? withHeadDetail(before,next) :
+      before.construction ? editConstructionSurface(before,next) : next,committed);
   }
   function command(operation) {
     status('');
     try {
       commitHeadInput();
+      const contourDelete=operation==='delete'&&mode.value==='curve';
+      if(mesh.construction&&!contourDelete&&['primitive','point','connect','face','extrude','subdivide','subdivide-all','delete'].includes(operation))
+        throw new Error('Use the construction controls to change linked topology, or detach the construction.');
       if (mesh.head && ['primitive','point','connect','face','extrude','subdivide','subdivide-all','delete'].includes(operation)) {
         throw new Error('Use Duplicate as Mesh to change the Head topology.');
       }
@@ -683,6 +695,7 @@ export function mountMeshEditor(root) {
   function placeOnPaper(kind,point,plane){
     const previous=mesh;
     let measured=null;
+    if(mesh.construction&&kind!=='contour')throw new Error('Detach the construction before adding mesh points.');
     if(kind==='contour'){
       const curves=[...contours()];
       const continuing=paperChain?.kind==='contour'&&paperChain.plane===plane&&curves[paperChain.index];
@@ -726,6 +739,26 @@ export function mountMeshEditor(root) {
     },
     clipped:point=>perspective()&&point[2]>=cameraDistance*.94,
     place:placeOnPaper,finish:finishPaperChain,
+    construction(next,stage){
+      commitHeadInput();
+      const before=mesh;
+      replace(next,true);
+      remember(before);
+      selected=[];
+      if(!before.construction||before.construction.stage!==stage){
+        mode.value=stage==='profiles'?'curve':'face';
+        activeCurve=mesh.curves.length-1;activeKnot=0;
+        if(!before.construction)fit();
+      }
+      syncCurves();
+    },
+    detachConstruction(){
+      if(!mesh.construction)return;
+      const before=mesh;
+      replace(detachTraceConstruction(mesh),true);
+      remember(before);
+      syncCurves();
+    },
     geometry(next){
       if(mesh.head)throw new Error('Duplicate the Head as Mesh before adding traced geometry.');
       const before=mesh;
@@ -792,6 +825,7 @@ export function mountMeshEditor(root) {
         gesture = {kind: 'brush', origin: p, last: p, before: mesh};
         dab(p);
       } else if (place.checked) {
+        if(mesh.construction)throw new Error('Detach the construction before adding mesh points.');
         const depth = -dot(center, basis[2]);
         const world = add(add(center, scale(basis[2], depth)), planar([p[0] - width / 2, p[1] - height / 2], depth));
         const onPlane = snapped(world);

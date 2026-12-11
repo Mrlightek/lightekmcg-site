@@ -1,7 +1,87 @@
+import {constructionDefaults,constructionFields} from './mesh-trace-construction.mjs';
 import {automationMarkup,mountTraceAutomation} from './mesh-trace-automation-editor.mjs';
 import {planePoint} from './mesh-workplanes.mjs';
 import {sampleContour,smoothContour} from './mesh-contours.mjs';
 import {tracingLayers,newTracingSheet,changeTracingLayer,addTracingDot,addTracingKnot,editTracingKnot} from './mesh-tracing.mjs';
+
+const constructionMarkup=`
+  <details class="mesh-tool-group" data-trace-construction>
+    <summary>Construct a mesh from this trace</summary>
+    <div class="mesh-head-grid">${constructionFields.map(([key,label,min,max,step])=>`
+      <div class="mesh-head-field">
+        <label>${label}<input type="range" min="${min}" max="${max}" step="${step}" data-construction-range="${key}"></label>
+        <input aria-label="${label} value" type="number" min="${min}" max="${max}" step="${step}" data-construction-number="${key}">
+      </div>`).join('')}
+    </div>
+    <div class="mesh-auto-actions">
+      <button type="button" data-build-trace="trace">Trace &amp; build</button>
+      <button type="button" data-build-trace="profiles">Construction contours</button>
+      <button type="button" data-build-trace="loft">Loft contours</button>
+      <button type="button" data-build-trace="finish">Subdivide &amp; smooth</button>
+      <button type="button" data-build-trace="detach">Detach construction</button>
+    </div>
+    <label><input type="checkbox" data-construction-guides checked> Show construction planes</label>
+    <output data-construction-status role="status"></output>
+  </details>`;
+
+function mountConstruction(panel,api,automation){
+  const field=(type,key)=>panel.querySelector('[data-construction-'+type+'="'+key+'"]');
+  const status=panel.querySelector('[data-construction-status]');
+  const guides=panel.querySelector('[data-construction-guides]');
+  const attached=()=>api.linked()&&api.key()===api.linked().plane+':'+api.linked().layer;
+  let context,prior,busy=false;
+  function write(p){
+    for(const [key] of constructionFields)for(const type of ['range','number'])field(type,key).value=p[key];
+  }
+  const read=()=>Object.fromEntries(constructionFields.map(([key])=>[key,field('number',key).valueAsNumber]));
+  function sync(){
+    const recipe=api.linked(),linked=attached(),key=api.key();
+    if(prior!==recipe||context!==key){
+      write(linked?recipe.params:constructionDefaults);
+      context=key;prior=recipe;
+    }
+    for(const element of panel.querySelectorAll('[data-build-trace], [data-construction-range], [data-construction-number]')){
+      element.disabled=busy||api.parametric()||(element.dataset.buildTrace==='detach'?!linked:!!recipe&&!linked);
+    }
+    panel.querySelector('[data-build-trace="trace"]').disabled||=!api.sheet()?.layers.some(l=>l.kind==='reference'&&l.image);
+    guides.disabled=!recipe;
+    status.textContent=linked?recipe.stage==='profiles'?'Four linked construction contours':recipe.stage==='loft'?
+      'Closed native loft':'Closed native surface · Smoothing applied '+Math.round(api.appliedSmoothing()*1000)/10+'%':'';
+  }
+  function fail(error){
+    write(attached()?api.linked().params:constructionDefaults);
+    api.status(error.message);
+    status.textContent=error.message;
+  }
+  panel.addEventListener('input',event=>{
+    const key=event.target.dataset.constructionRange??event.target.dataset.constructionNumber;
+    if(key)field(event.target.dataset.constructionRange?'number':'range',key).value=event.target.value;
+  });
+  panel.addEventListener('change',event=>{
+    event.stopPropagation();
+    if(event.target===guides){api.paint();return;}
+    const key=event.target.dataset.constructionRange??event.target.dataset.constructionNumber;
+    if(!key||!attached())return;
+    try{api.construct(api.sheet(),read(),api.linked().stage);api.status('');}
+    catch(error){fail(error);}
+  });
+  panel.addEventListener('click',async event=>{
+    const action=event.target.closest('[data-build-trace]')?.dataset.buildTrace;
+    if(!action||busy)return;
+    event.stopPropagation();
+    try{
+      if(action==='detach')api.detach();
+      else if(action==='trace'){
+        const params=read();
+        busy=true;sync();
+        await automation.traceAndBuild(sheet=>api.construct(sheet,params,'finish'));
+        busy=false;sync();
+      }else api.construct(api.sheet(),read(),action);
+      api.status('');
+    }catch(error){busy=false;sync();fail(error);}
+  });
+  return {sync,showGuides:()=>guides.checked,reset(){context=undefined;prior=undefined;guides.checked=true;}};
+}
 
 export const tracingMarkup=`
   <fieldset data-tracing-panel hidden><legend>Backlit tracing paper</legend>
@@ -42,6 +122,7 @@ export const tracingMarkup=`
       <label>Transfer <select data-trace-scope><option value="all">All outline marks</option><option value="closed">Closed paths only</option></select></label>
       <button type="button" data-trace-geometry>Use outline as geometry</button>
       ${automationMarkup}
+      ${constructionMarkup}
     </div>
   </fieldset>`;
 
@@ -52,6 +133,7 @@ const optionText=layer=>tracingLayers[layer.kind]+(layer.visible?'':' (hidden)')
 export function mountTracing(panel,api){
   const get=key=>panel.querySelector('[data-trace-'+key+']');
   const automation=mountTraceAutomation(panel.querySelector('[data-trace-automation]'),api);
+  const construction=mountConstruction(get('construction'),api,automation);
   let kind='outline',context=null,selection=null,continuing=-1;
   const layer=()=>api.sheet()?.layers.find(layer=>layer.kind===kind);
   function sync(){
@@ -60,7 +142,7 @@ export function mountTracing(panel,api){
     panel.hidden=key===null;
     get('add').hidden=!!sheet;
     get('controls').hidden=!sheet;
-    automation.sync();
+    automation.sync();construction.sync();
     if(!sheet)return;
     const layers=sheet.layers,current=layer(),i=layers.indexOf(current);
     get('backlight').checked=sheet.backlight;
@@ -206,8 +288,8 @@ export function mountTracing(panel,api){
       }
     });
   });
-  return {sync,
-    reset(){automation.reset();context=null;selection=null;continuing=-1;kind='outline';get('size').value='';get('tool').value='';},
+  return {sync,showGuides:construction.showGuides,
+    reset(){automation.reset();construction.reset();context=null;selection=null;continuing=-1;kind='outline';get('size').value='';get('tool').value='';},
     stop(){get('tool').value='';continuing=-1;},
     active:()=>api.sheet()&&kind!=='reference'&&!!get('tool').value,
     click(p,radius){run(()=>place(p,radius));},

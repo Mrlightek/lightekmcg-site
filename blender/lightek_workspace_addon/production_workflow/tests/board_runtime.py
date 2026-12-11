@@ -10,7 +10,7 @@ for module in ("lightek_blender_tools", "lightek_nevaeh_bridge"):
 from lightek_blender_tools import art_direction_panel, workflow_panel
 import lightek_nevaeh_bridge as bridge
 
-assert bridge.installed_catalog()["version"] == [3, 4, 32]
+assert bridge.installed_catalog()["version"] == [3, 4, 33]
 assert "direction_review" not in bridge.installed_catalog()["operators"]
 assert bpy.types.LTK_PT_art_direction.bl_parent_id == "LTK_PT_workflow"
 with tempfile.TemporaryDirectory() as folder:

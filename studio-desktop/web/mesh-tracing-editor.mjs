@@ -1,3 +1,4 @@
+import {traceSurfaceDefaults} from './mesh-trace-surface.mjs';
 import {constructionDefaults,constructionFields} from './mesh-trace-construction.mjs';
 import {automationMarkup,mountTraceAutomation} from './mesh-trace-automation-editor.mjs';
 import {planePoint} from './mesh-workplanes.mjs';
@@ -22,6 +23,20 @@ const constructionMarkup=`
     </div>
     <label><input type="checkbox" data-construction-guides checked> Show construction planes</label>
     <output data-construction-status role="status"></output>
+    <fieldset data-construction-surface hidden>
+      <legend>Trace surface</legend>
+      <label>Appearance <select data-surface-field="appearance">
+        <option value="clay">Uncolored mesh</option>
+        <option value="smooth">Interpolated pigment</option>
+        <option value="points">Pointillist pigment</option>
+        <option value="values">Stipple values</option>
+      </select></label>
+      <label>Lighting <select data-surface-field="light">
+        <option value="studio">Lit material</option>
+        <option value="reference">Unlit reference color</option>
+      </select></label>
+      <label>Surface value strength <input type="range" min="0" max="1" step=".01" data-surface-field="valueStrength"></label>
+    </fieldset>
   </details>`;
 
 function mountConstruction(panel,api,automation){
@@ -45,6 +60,15 @@ function mountConstruction(panel,api,automation){
     }
     panel.querySelector('[data-build-trace="trace"]').disabled||=!api.sheet()?.layers.some(l=>l.kind==='reference'&&l.image);
     guides.disabled=!recipe;
+    const surface=panel.querySelector('[data-construction-surface]');
+    surface.hidden=!api.surfaceAvailable()||!!recipe&&!linked;
+    const style=api.appearance()??traceSurfaceDefaults;
+    for(const input of surface.querySelectorAll('[data-surface-field]')){
+      const name=input.dataset.surfaceField;
+      input.value=style[name];
+      input.disabled=(name==='light'&&style.appearance==='clay')||
+        (name==='valueStrength'&&(style.light==='reference'||!['smooth','points'].includes(style.appearance)));
+    }
     status.textContent=linked?recipe.stage==='profiles'?'Four linked construction contours':recipe.stage==='loft'?
       'Closed native loft':'Closed native surface · Smoothing applied '+Math.round(api.appliedSmoothing()*1000)/10+'%':'';
   }
@@ -60,6 +84,14 @@ function mountConstruction(panel,api,automation){
   panel.addEventListener('change',event=>{
     event.stopPropagation();
     if(event.target===guides){api.paint();return;}
+    const field=event.target.dataset.surfaceField;
+    if(field){
+      try{
+        api.surfaceAppearance({[field]:field==='valueStrength'?event.target.valueAsNumber:event.target.value});
+        api.status('');
+      }catch(error){fail(error);}
+      return;
+    }
     const key=event.target.dataset.constructionRange??event.target.dataset.constructionNumber;
     if(!key||!attached())return;
     try{api.construct(api.sheet(),read(),api.linked().stage);api.status('');}

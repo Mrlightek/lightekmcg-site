@@ -33,8 +33,7 @@ function area(path){
   return areas.get(path);
 }
 
-function source(mesh){
-  const spec=mesh.construction;
+function source(mesh,spec=mesh.construction){
   if(spec?.version!==1||!stages.includes(spec.stage)||!Number.isInteger(spec.layer))
     throw new Error('Invalid tracing construction recipe.');
   const plane=mesh.workplanes?.planes.find(item=>item.id===spec.plane);
@@ -179,6 +178,13 @@ export function editConstructionProfile(mesh,index,curve){
   return {...mesh,construction:{...spec,profiles:{...spec.profiles,[index]:offsets}}};
 }
 
+export function constructionRegistration(mesh,spec=mesh.construction){
+  const {plane,frame,boundary}=source(mesh,spec);
+  const samples=sampled(boundary,spec.params.samples);
+  return {frame,sheet:plane.sheets[spec.layer],bounds:[span(samples,0),span(samples,1)],
+    dimensions:[spec.params.width,spec.params.height]};
+}
+
 export function constructionGuides(mesh){
   if(!mesh.construction)return [];
   const {plane,frame}=source(mesh);
@@ -188,6 +194,10 @@ export function constructionGuides(mesh){
 
 export function detachTraceConstruction(mesh){
   const {construction,constructionSmoothing,...ordinary}=mesh;
+  if(ordinary.traceSurface){
+    const {version,plane,layer,stage,params}=construction;
+    ordinary.traceSurface={...ordinary.traceSurface,anchor:{version,plane,layer,stage,params}};
+  }
   return {...ordinary,curves:ordinary.curves.map(({constructionProfile,...curve})=>curve)};
 }
 

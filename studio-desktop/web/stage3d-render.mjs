@@ -1,3 +1,4 @@
+import {traceSurfaceArtwork,traceSurfaceMapping,traceTriangleUVs} from './mesh-trace-surface.mjs';
 import {meshSurface} from './mesh-topology.mjs';
 import {stageSparks} from './stage3d-effects.mjs';
 import {defaultCamera3D,objectElevation} from './stage3d-project.mjs';
@@ -62,7 +63,7 @@ varying mediump vec2 texturePoint, materialUV;
 uniform mediump vec3 origin;
 uniform mediump vec3 forwardAxis;
 uniform vec3 paint,fogColor,mapFlags;
-uniform float roughness, metallic, key, ground, lettering, shading, shadows, fog, gobo, flash, glow, mattePass, objectId, lightingPass;
+uniform float traceUnlit, roughness, metallic, key, ground, lettering, shading, shadows, fog, gobo, flash, glow, mattePass, objectId, lightingPass;
 uniform mediump float shadowPass, precipitation;
 varying mediump vec3 lightSpace;
 uniform sampler2D signTexture,baseMap,surfaceMap,normalMap,shadowTexture,goboTexture;
@@ -144,6 +145,10 @@ void main(){
     vec4 sampleColor=texture2D(baseMap,materialUV);
     if(sampleColor.a<.42)discard;
     base*=sampleColor.rgb;
+  }
+  if(traceUnlit>.5){
+    gl_FragColor=lightingPass>.5?packLight(lightingPass>2.5?pow(base,vec3(2.2)):vec3(0.0)):vec4(base,min(.999,log2(1.0+planeDepth())/6.0));
+    return;
   }
   if(mapFlags.y>.5){
     vec4 sampleSurface=texture2D(surfaceMap,materialUV);
@@ -307,7 +312,7 @@ function createRenderer(canvas) {
   }
   const uniform=Object.fromEntries(['origin','rightAxis','upAxis','forwardAxis','offset','scale','rotation',
     'lens','aspect','paint','roughness','metallic','key','ground','lettering','signTexture',
-    'shading','shadowPass','shadows','shadowTexture','fog','fogColor','gobo','flash','glow','baseMap','surfaceMap','normalMap','mapFlags','mattePass','objectId','weatherClock','precipitation','goboTexture','goboTransform','lightingPass','surfaceWeather']
+    'traceUnlit','shading','shadowPass','shadows','shadowTexture','fog','fogColor','gobo','flash','glow','baseMap','surfaceMap','normalMap','mapFlags','mattePass','objectId','weatherClock','precipitation','goboTexture','goboTransform','lightingPass','surfaceWeather']
     .map(name=>[name,gl.getUniformLocation(program,name)]));
   const position=gl.getAttribLocation(program,'position'),normal=gl.getAttribLocation(program,'normal');
   const uv=gl.getAttribLocation(program,'uv'),corner=gl.getAttribLocation(post,'corner');
@@ -335,12 +340,13 @@ function createRenderer(canvas) {
     if(object.kind!=='mesh')return built[object.kind==='sign'?'box':object.kind];
     const surface=meshSurface(object);
     if(!surface.length)return null;
-    if(!imported.has(surface)){
+    const mapping=traceSurfaceMapping(object.topology),key=mapping??surface;
+    if(!imported.has(key)){
       let bottom=Infinity;
       for(let i=1;i<surface.length;i+=3)bottom=Math.min(bottom,surface[i]);
-      imported.set(surface,upload(interleaved(surface),bottom));
+      imported.set(key,upload(interleaved(surface,false,mapping?traceTriangleUVs(object.topology,mapping):null),bottom));
     }
-    return imported.get(surface);
+    return imported.get(key);
   }
   const signs=new Map();
   function signTexture(object){
@@ -361,8 +367,8 @@ function createRenderer(canvas) {
     return texture;
   }
   const maps=new WeakMap(),rigBuffers=new WeakMap();
-  function materialMap(url){
-    const image=textureImage(url);
+  function materialMap(url,artwork){
+    const image=artwork??textureImage(url);
     if(!image)return null;
     if(maps.has(image))return maps.get(image);
     const texture=gl.createTexture();
@@ -388,12 +394,13 @@ function createRenderer(canvas) {
     gl.uniform1f(uniform.lettering,Number(lettering));
     gl.uniform1f(uniform.shading,style.shading==='skin'?1:style.shading==='hair'?2:0);
     gl.uniform1f(uniform.glow,glow);
+    gl.uniform1f(uniform.traceUnlit,Number(!!style.traceUnlit));
     gl.activeTexture(gl.TEXTURE0);
     const empty=signTexture({});
     gl.bindTexture(gl.TEXTURE_2D,lettering?signTexture(style):empty);
     const flags=['baseMap','surfaceMap','normalMap'].map((key,i)=>{
       gl.activeTexture(gl.TEXTURE1+i);
-      const texture=materialMap(style[key]);
+      const texture=materialMap(style[key],key==='baseMap'?style.traceMap:null);
       gl.bindTexture(gl.TEXTURE_2D,texture||empty);
       return Number(!!texture);
     });
@@ -403,7 +410,10 @@ function createRenderer(canvas) {
   function posed(object,time){
     if(!object.rig){
       const mesh=geometry(object);
-      return mesh?[{mesh,style:object}]:[];
+      const mapping=traceSurfaceMapping(object.topology);
+      const style=mapping?{...object,base:[1,1,1],traceMap:traceSurfaceArtwork(mapping).canvas,
+        traceUnlit:mapping.style.light==='reference'}:object;
+      return mesh?[{mesh,style}]:[];
     }
     const poseTime=Math.max(0,time-(object.clipStart??0))*(object.clipRate??1);
     let cached=rigBuffers.get(object.rig);

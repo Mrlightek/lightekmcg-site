@@ -1,3 +1,4 @@
+import {traceSurfaceArtwork,traceSurfaceMapping,traceTriangleUVs} from './mesh-trace-surface.mjs';
 import {meshSurface} from './mesh-topology.mjs';
 import {stageSparks} from './stage3d-effects.mjs';
 import {cameraPose, dot, subtract} from './stage3d-cinema.mjs';
@@ -47,12 +48,15 @@ function parts(object,time){
   if(object.kind==='mesh'){
     const surface=meshSurface(object);
     if(!surface.length)return [];
-    if(!imported.has(surface)){
+    const mapping=traceSurfaceMapping(object.topology),key=mapping??surface;
+    if(!imported.has(key)){
       let bottom=Infinity;
       for(let i=1;i<surface.length;i+=3)bottom=Math.min(bottom,surface[i]);
-      imported.set(surface,{data:interleaved(surface),bottom});
+      imported.set(key,{data:interleaved(surface,false,mapping?traceTriangleUVs(object.topology,mapping):null),bottom});
     }
-    return [{...imported.get(surface),style:object}];
+    const style=mapping?{...object,base:[1,1,1],traceMap:traceSurfaceArtwork(mapping).canvas,
+      traceUnlit:mapping.style.light==='reference'}:object;
+    return [{...imported.get(key),style}];
   }
   return [{data:built[object.kind==='sign'?'box':object.kind],bottom:-.5,style:object}];
 }
@@ -89,12 +93,12 @@ export function nativeMeshFrame(stage,view,known=new Set()){
       geometries.set(data,count);
       count+=data.length/8;
     }
-    const maps=[...['baseMap','surfaceMap','normalMap'].map(key=>texture(prepareImage(textureImage(style[key])))),
+    const maps=[...['baseMap','surfaceMap','normalMap'].map(key=>texture(prepareImage(key==='baseMap'&&style.traceMap?style.traceMap:textureImage(style[key])))),
       texture(options.lettering?signImage(style):null)];
     const tint=(style.base??rgb(style.color)).slice(0,3);
     draws.push({start:geometries.get(data),count:data.length/8,maps,
       values:[...position,rotation*Math.PI/180,...scale,options.ground??0,...tint,style.roughness,
-        style.metallic,style.shading==='skin'?1:style.shading==='hair'?2:0,options.lettering?1:0,options.glow??0,options.unlit??0,0,0,0]});
+        style.metallic,style.shading==='skin'?1:style.shading==='hair'?2:0,options.lettering?1:0,options.glow??0,style.traceUnlit?2:options.unlit??0,0,0,0]});
   }
   add(built.floor,{color:stage.floor,roughness:1,metallic:0},[0,-.013,0],[1,1,1],0,{ground:1});
   for(const object of stage.objects){

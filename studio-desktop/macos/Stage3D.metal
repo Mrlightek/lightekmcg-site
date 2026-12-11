@@ -53,13 +53,14 @@ fragment float4 stageSurface(Raster in [[stage_in]], constant Stage &stage [[buf
     float height=max(0.0,stage.eyeLens.y),span=(max(0.0,in.world.y)-height)*.28;
     float volume=exp(-height*.28)*(abs(span)<.015?1.0:(1.0-exp(-span))/span);
     float transmittance=exp(-length(view)*stage.upFog.w*volume);
-    if(obj.effects.x>.5)return float4(mix(stage.fogGobo.rgb,base,transmittance),opacity);
+    if(obj.effects.x>.5 && obj.effects.x<1.5)return float4(mix(stage.fogGobo.rgb,base,transmittance),opacity);
     float rough=obj.colorRoughness.w, metalness=obj.material.x;
     if((maps&1u)!=0){
         float4 pixel=baseMap.sample(sampleMap,in.uv);
         if(pixel.a<.42)discard_fragment();
         base*=pixel.rgb;
     }
+    if(obj.effects.x>1.5)return float4(base,opacity);
     if((maps&2u)!=0){
         float4 pixel=surfaceMap.sample(sampleMap,in.uv);
         rough*=pixel.g;metalness*=pixel.b;

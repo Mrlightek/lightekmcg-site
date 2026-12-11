@@ -419,3 +419,11 @@ Open **Mesh Modeling → Graph paper → Backlit tracing paper → Construct a m
 - The existing surface validator rejects open, inverted, intersecting, or disconnected results. An invalid edit leaves the last valid construction in place. A tracing plane anchored to the result's own bounds would create a circular dependency, so linked construction starts from **Mesh origin**.
 
 Run `node studio-desktop/test/mesh-trace-construction.mjs` for the deterministic geometry and validation checks. Run `studio-desktop/test/mesh-trace-construction-workspace.cjs` with Node and Playwright against the local Studio worker. Set `LTK_STUDIO_URL` and set `LTK_LEAF_REFERENCE` to the saved manual leaf study or leaf trace comparison. Set `LTK_TEST_OUTPUT` to capture each stage and save an editable project.
+
+#### Transfer trace color and values
+
+On a lofted construction, generate grayscale stipple and choose **Automate tracing → Color stipple** to sample RGB from the original reference. In **Construct a mesh from this trace → Trace surface**, choose **Interpolated pigment**, **Pointillist pigment**, **Stipple values**, or **Uncolored mesh**. **Unlit reference color** isolates the selected color layer. **Lit material** shows surface shading and blends in the grayscale values at the selected strength.
+
+The trace surface derives planar UVs from the registered sheet, including on rotated construction planes. Both sides of the loft use the same trace. The continuous view interpolates the existing pigment samples and uses no reference-image pixels as a replacement color texture. Editing pigment or stipple marks updates the material. Paper visibility controls only the paper preview. The mesh stays separate from the editable tracing layers. Resizing the construction recalculates the UVs without rewriting either artwork layer. Detaching the construction keeps the sheet registration for ordinary mesh editing.
+
+The material runs in the modeling viewport and uses the existing texture path in WebGL Stage and native Metal preview. Run `node studio-desktop/test/mesh-trace-surface.mjs` for the mapping and layer checks. The Playwright test `studio-desktop/test/mesh-trace-surface-workspace.cjs` uses the linked leaf project via `LTK_LEAF_REFERENCE` and the standalone worker at `LTK_STUDIO_URL`. Set `LTK_TEST_OUTPUT` to capture previews and save the painted project.

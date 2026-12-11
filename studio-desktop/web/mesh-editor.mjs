@@ -1,3 +1,5 @@
+import {traceSurfaceArtwork,traceSurfaceDefaults,traceSurfaceMapping} from './mesh-trace-surface.mjs';
+import {paintTraceTriangle} from './mesh-trace-surface-preview.mjs';
 import {detachTraceConstruction,editConstructionProfile,editConstructionSurface,refreshTraceConstruction} from './mesh-trace-construction.mjs';
 import {mountWorkplanes,workplaneMarkup} from './mesh-workplane-editor.mjs';
 import {buildHead, changeHeadRing, defaultHeadRelationship, headDimensions, contourDimensions, headFrames, headRegions, headSurfaceControls, headWithContour, updateHeadRelationship, withHeadDetail} from './mesh-head.mjs';
@@ -442,6 +444,8 @@ export function mountMeshEditor(root) {
     if(!paper.draw(ctx,screen,{center,zoom,distance:cameraDistance,perspective:perspective()}))drawGrid();
     const wire = shading.value === 'Wireframe';
     const light = unit(add(basis[2], add(scale(basis[1], .8), scale(basis[0], -.5))));
+    const mapping=wire?null:traceSurfaceMapping(mesh);
+    const artwork=mapping?traceSurfaceArtwork(mapping):null;
     for (const {face, ids, xy} of triangles) {
       if (wire && !(mode.value === 'face' && selected.includes(face))) continue;
       const value = 32 + Math.round(115 * Math.max(0, dot(normal(mesh, ids), light)));
@@ -450,7 +454,14 @@ export function mountMeshEditor(root) {
       ctx.moveTo(...xy[0].slice(0, 2));
       ctx.lineTo(...xy[1].slice(0, 2));
       ctx.lineTo(...xy[2].slice(0, 2));
-      ctx.closePath(); ctx.fill();
+      ctx.closePath();
+      if(artwork&&!(mode.value==='face'&&selected.includes(face))){
+        // Fill beneath antialiased clip edges, then apply the registered atlas.
+        const strength=mapping.style.light==='reference'?1:.37+.63*Math.max(0,dot(normal(mesh,ids),light));
+        paintTraceTriangle(ctx,artwork,ids.map(i=>mapping.uv[i]),xy,strength);
+        continue;
+      }
+      ctx.fill();
       if (!wire) {
         ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = .7; ctx.stroke();
       }
@@ -461,6 +472,7 @@ export function mountMeshEditor(root) {
       const p = projected[a], q = projected[b], middle = scale(add(p, q), .5);
       const occluded = depthCheck && (surfaceAt(middle)?.depth ?? -Infinity) > middle[2] + .004;
       const active = mode.value === 'edge' && selected.includes(index);
+      if(artwork&&mode.value!=='edge'&&!loose.has(edgeKey([a,b])))return;
       ctx.strokeStyle = active ? '#ffc080' : wire ? '#a5c9db' : occluded ? '#a7c1d021' : loose.has(edgeKey([a, b])) ? '#8dc4d8' : '#9bb5c87d';
       ctx.lineWidth = active ? 4 : wire ? 2.2 : 1.5;
       ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke();
@@ -751,6 +763,11 @@ export function mountMeshEditor(root) {
         if(!before.construction)fit();
       }
       syncCurves();
+    },
+    surfaceAppearance(update){
+      const before=mesh;
+      replace({...mesh,traceSurface:{...(mesh.traceSurface??traceSurfaceDefaults),...update}},true);
+      remember(before);
     },
     detachConstruction(){
       if(!mesh.construction)return;

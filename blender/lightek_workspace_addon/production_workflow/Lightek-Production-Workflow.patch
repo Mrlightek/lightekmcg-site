@@ -1,8 +1,8 @@
 diff --git a/lightek_blender_tools/README.md b/lightek_blender_tools/README.md
-index c994e95b45c749e6294fd61d5a96be1893ffe60a..0462bea43dadbf37bcd7a71ed2d04f1e24e61ff2 100644
+index c994e95b45c749e6294fd61d5a96be1893ffe60a..ce02367b00eb83d3824b5d2020e2d830d8077283 100644
 --- a/lightek_blender_tools/README.md
 +++ b/lightek_blender_tools/README.md
-@@ -1355,3 +1355,12 @@ drivers and Blender builds.
+@@ -1355,3 +1355,23 @@ drivers and Blender builds.
  Headless Shot Manifest jobs now emit `lint_report.json` before preview or final
  rendering. See [STANDARD.md](STANDARD.md) for the Mac command, profile controls,
  findings, and the Linux worker integration.
@@ -15,11 +15,22 @@ index c994e95b45c749e6294fd61d5a96be1893ffe60a..0462bea43dadbf37bcd7a71ed2d04f1e
 +render service. Use the verified final master for a separately approved local
 +export. Older projects begin with a fresh workflow and require current evidence.
 +The existing Blender controls remain available for experimental work.
++
++## Weighted human candidates in 3.4.30
++
++Character Creator can build a weighted human candidate from a validated JSON
++specification. Aligned rest joints and fitted cloth share the anatomical
++dimensions. These settings create a new candidate rather than changing an
++approved character in place. The existing stylized rig and its animation tools
++are still available. The weighted rig's grounded walk and lip-sync adapters
++require separate integration. The packaged assets are pinned core MakeHuman
++CC0 mesh, rigging data and morph offsets. No external service is required to
++build a character after installation.
 diff --git a/lightek_blender_tools/STANDARD.md b/lightek_blender_tools/STANDARD.md
-index 672a51a3df013d5dc0ac32925eeb0dcc182c8eb5..b37ca61fdea3b4e8f837b3c42cfb5a07e2031a98 100644
+index 672a51a3df013d5dc0ac32925eeb0dcc182c8eb5..7d6d9c1e1842de888fcc744352ac27f46bf6dc84 100644
 --- a/lightek_blender_tools/STANDARD.md
 +++ b/lightek_blender_tools/STANDARD.md
-@@ -215,3 +215,14 @@ checks classification and source presence. The audience review checks that
+@@ -215,3 +215,23 @@ checks classification and source presence. The audience review checks that
  the film makes the distinction clear on screen. Route bounds are checked
  numerically and the map mesh is checked for framing. Map fidelity and claim
  verification remain human review responsibilities.
@@ -34,8 +45,17 @@ index 672a51a3df013d5dc0ac32925eeb0dcc182c8eb5..b37ca61fdea3b4e8f837b3c42cfb5a07
 +Approved headless renders resume from their own image sequences. Only outputs
 +recorded under the current approval are eligible for final-master validation.
 +See the Production Workflow Guide for setup, evidence, migration and execution.
++
++## Documentary artistic evidence in Studio 3.4.30
++
++Documentary director decisions require an artistic assessment tied to the
++exact dailies motion SHA-256. The reviewer records observable evidence for the
++twelve acceptance criteria. Unfinished storyboard footage and a failed
++criterion prevent promotion. This is separate from the four objective gates.
++The rejected WHAT IF? S01E01 Recast Vertical file digest is explicitly denied
++by the QA, mastering and publishing evidence validators.
 diff --git a/lightek_blender_tools/__init__.py b/lightek_blender_tools/__init__.py
-index f06f4a90d31032fc09bcda1a81f7a72433dea2ef..0456c144cbb1d90494ba9520b2296d4a426ae1f6 100644
+index f06f4a90d31032fc09bcda1a81f7a72433dea2ef..befdd78e8b4c5719d4625c3c4178ac1cdc39e20e 100644
 --- a/lightek_blender_tools/__init__.py
 +++ b/lightek_blender_tools/__init__.py
 @@ -1,7 +1,7 @@
@@ -43,7 +63,7 @@ index f06f4a90d31032fc09bcda1a81f7a72433dea2ef..0456c144cbb1d90494ba9520b2296d4a
      "name": "Lightek Studio",
      "author": "LightekMCG",
 -    "version": (3, 4, 28),
-+    "version": (3, 4, 29),
++    "version": (3, 4, 30),
      "blender": (3, 6, 0),
      "location": "3D Viewport > Sidebar > Lightek",
      "description": "Set up dialogue shots, animate characters and render previews",
@@ -69,10 +89,23 @@ index f06f4a90d31032fc09bcda1a81f7a72433dea2ef..0456c144cbb1d90494ba9520b2296d4a
      body_measurements.unregister()
      wardrobe_motion.unregister()
 diff --git a/lightek_blender_tools/animated_short.py b/lightek_blender_tools/animated_short.py
-index 4e70babec497790b8530a5381b7958bb8cc33dbd..11503e897067b855eca1c89dce21bb15e7aee7cd 100644
+index 4e70babec497790b8530a5381b7958bb8cc33dbd..16a989bb2034ac0ad2aa63bc2c5fed995328f50e 100644
 --- a/lightek_blender_tools/animated_short.py
 +++ b/lightek_blender_tools/animated_short.py
-@@ -365,7 +365,7 @@ class LTK_PT_animated_short(bpy.types.Panel):
+@@ -124,6 +124,12 @@ def create_actor(context, name, profile, pos, yaw, outfit, age="ADULT", *, surfa
+ 
+ def manifest_actor(context, spec):
+     """Build the regular short-film rig with relative body and surface settings."""
++    if "character" in spec:
++        from math import radians
++        raw=dict(spec["character"],position=spec["position"],yaw=radians(spec["yaw_deg"]))
++        rig=character_creator.build_from_character_spec(context,raw)[0]
++        rig["lightek_manifest_actor"]=spec["id"]
++        return rig
+     profile = spec["profile"]
+     surfaces = spec.get("surface", {})
+     outfit = surfaces.get("outfit", stylized_human.PRESETS[profile][4])
+@@ -365,7 +371,7 @@ class LTK_PT_animated_short(bpy.types.Panel):
          layout.operator("lightek.build_animated_short", text="Create 3D Blocking Version").illustrated = False
          if context.scene.get(SCENE_TAG):
              layout.label(text="Play to see the acting and cuts", icon="TIME")
@@ -81,8 +114,600 @@ index 4e70babec497790b8530a5381b7958bb8cc33dbd..11503e897067b855eca1c89dce21bb15
  
  
  CLASSES = (LTK_OT_animated_short, LTK_PT_animated_short)
+diff --git a/lightek_blender_tools/character_creator.py b/lightek_blender_tools/character_creator.py
+index dd9bc8a9447962c4fd73dd00939c3f7800f78516..10a19206fc428f891be7082dd0839370251b1dbc 100644
+--- a/lightek_blender_tools/character_creator.py
++++ b/lightek_blender_tools/character_creator.py
+@@ -1,5 +1,6 @@
+ """Character Creator panel and integration with Lightek casting and animation."""
+ 
++import json
+ from pathlib import Path
+ 
+ import bpy
+@@ -109,6 +110,39 @@ def build_character(context,name,skin,styles,starter,*,human=None,age="ADULT"):
+         raise
+ 
+ 
++def build_from_character_spec(context, spec):
++    """One reviewed-candidate builder for the UI, manifest runner and documentary cast."""
++    from .documentary_human import build_from_spec
++    if context.mode!="OBJECT":
++        raise ValueError("Switch to Object Mode to build a weighted human candidate.")
++    rig,body,wardrobe=build_from_spec(context.scene,spec)
++    rig["lightek_workflow_origin"]="studio_character_creator"
++    rig["lightek_workflow_classification"]="draft"
++    select_active(context,rig)
++    context.view_layer.update()
++    return rig,body,wardrobe
++
++
++class LTK_OT_build_weighted_character(bpy.types.Operator):
++    bl_idname="lightek.build_weighted_character"
++    bl_label="Build Weighted Human from Specification"
++    bl_description="Create a new review candidate from named anatomical parameters"
++    bl_options={"REGISTER","UNDO"}
++
++    specification: StringProperty(name="Character specification JSON",maxlen=4000)
++
++    def invoke(self,context,event):
++        return context.window_manager.invoke_props_dialog(self,width=650)
++
++    def execute(self,context):
++        try:
++            build_from_character_spec(context,json.loads(self.specification))
++        except (ValueError, OSError, RuntimeError) as error:
++            self.report({"ERROR"},str(error))
++            return {"CANCELLED"}
++        return {"FINISHED"}
++
++
+ class LTK_WardrobeAsset(bpy.types.PropertyGroup):
+     pass
+ 
+@@ -416,6 +450,7 @@ class LTK_PT_character_creator(bpy.types.Panel):
+         if settings.style=="TOON":
+             layout.prop(settings,"switch_eevee")
+         layout.operator("lightek.create_character")
++        layout.operator("lightek.build_weighted_character")
+         rig = selected_rig(context)
+         if rig is None:
+             return
+@@ -528,7 +563,7 @@ class LTK_PT_creator_wardrobe(bpy.types.Panel):
+             box.operator("lightek.equip_wardrobe",text="Equip Selected Collection").preset = False
+ 
+ 
+-CLASSES = (LTK_WardrobeAsset,LTK_CreatorSettings,LTK_OT_create_character,LTK_OT_style_stylized_human,LTK_OT_use_character,
++CLASSES = (LTK_OT_build_weighted_character,LTK_WardrobeAsset,LTK_CreatorSettings,LTK_OT_create_character,LTK_OT_style_stylized_human,LTK_OT_use_character,
+            LTK_OT_select_character_face,LTK_OT_switch_ik,LTK_OT_creator_style,LTK_OT_choose_wardrobe,
+            LTK_OT_equip_wardrobe,LTK_OT_remove_wardrobe,LTK_PT_character_creator,
+            LTK_PT_creator_morphs,LTK_PT_creator_kinematics,LTK_PT_creator_wardrobe)
+diff --git a/lightek_blender_tools/character_spec.py b/lightek_blender_tools/character_spec.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..508863c31e75fa995c866330e760708dc0610aa6
+--- /dev/null
++++ b/lightek_blender_tools/character_spec.py
+@@ -0,0 +1,129 @@
++"""Shared Studio specification for the weighted human mesh backend."""
++from dataclasses import dataclass
++from math import exp, isfinite
++from mathutils import Vector
++
++DIMENSIONS = {
++    "height": (.85, 1.16), "shoulders": (.85, 1.16), "chest": (.82, 1.22),
++    "bust": (.83, 1.19), "waist": (.81, 1.22), "hips": (.83, 1.21),
++    "pelvis": (.88, 1.15), "torso_length": (.90, 1.11), "neck_length": (.88, 1.13),
++    "neck_width": (.85, 1.17), "arm_length": (.90, 1.12), "upper_arm": (.82, 1.21),
++    "forearm_length": (.88, 1.13), "forearm": (.82, 1.20), "leg_length": (.89, 1.13),
++    "thigh": (.83, 1.20), "calf": (.82, 1.21), "hand": (.86, 1.16), "foot": (.85, 1.16),
++    "muscularity": (.83, 1.20), "fat_distribution": (.82, 1.20), "body_shape": (.86, 1.17),
++    "head_width": (.86, 1.15), "head_height": (.86, 1.14), "jaw": (.83, 1.23),
++    "nose": (.82, 1.21), "cheek": (.81, 1.21), "lips": (.82, 1.23), "eye_spacing": (.88, 1.12),
++}
++AGE = ("african-male-young", "african-male-old", "african-female-young")
++
++
++def _sequence(raw, key, count, default, lo, hi):
++    value=raw.get(key, default)
++    if not isinstance(value,(list,tuple)) or len(value)!=count or any(
++            type(item) not in (int,float) or not isfinite(item) or not lo<=item<=hi for item in value):
++        raise ValueError(f'{key} requires {count} finite values between {lo} and {hi}.')
++    return tuple(value)
++
++
++@dataclass(frozen=True)
++class CharacterSpec:
++    name: str
++    template: str
++    dimensions: dict
++    skin: tuple
++    cloth: tuple
++    trim: tuple
++    position: tuple
++    yaw: float
++    look: str
++    brief: str
++
++    @classmethod
++    def read(cls, raw):
++        if not isinstance(raw,dict):
++            raise ValueError("Character specification must be an object.")
++        allowed=set(cls.__dataclass_fields__)
++        if unknown:=set(raw)-allowed:
++            raise ValueError("Unrecognized character fields: " + ", ".join(sorted(unknown)))
++        name=raw.get('name','')
++        template=raw.get('template')
++        look=raw.get('look','wrapped')
++        if not isinstance(name,str) or not name.strip() or len(name)>96 or template not in AGE:
++            raise ValueError("Specify a character name and a supported anatomy template.")
++        if look not in {'wrapped','seller'}:
++            raise ValueError("Unknown period wardrobe treatment.")
++        dimensions=raw.get('dimensions',{})
++        if not isinstance(dimensions,dict):
++            raise ValueError("Dimensions must contain named scale multipliers.")
++        for key,val in dimensions.items():
++            band=DIMENSIONS.get(key)
++            if band is None or type(val) not in (int,float) or not isfinite(val) or not band[0]<=val<=band[1]:
++                raise ValueError(f'{key} is outside its supported dimension range.')
++        yaw=raw.get('yaw',0.)
++        brief=raw.get('brief','')
++        if type(yaw) not in (int,float) or not isfinite(yaw) or abs(yaw)>6.284 or not isinstance(brief,str):
++            raise ValueError("Invalid character placement or creative brief.")
++        return cls(name, template, {key:float(dimensions.get(key,1.)) for key in DIMENSIONS},
++                   _sequence(raw,'skin',3,(.16,.069,.035),0,1),
++                   _sequence(raw,'cloth',3,(.04,.105,.136),0,1),
++                   _sequence(raw,'trim',3,(.25,.15,.07),0,1),
++                   _sequence(raw,'position',3,(0,0,0),-1000,1000),
++                   float(yaw),look,brief)
++
++
++def band(z, center, width):
++    return exp(-((z-center)/width)**2)
++
++
++def weights_for_point(point, dims, anchors):
++    """Continuous rest-space deformation applied to body and skeletal landmarks."""
++    x,y,z=point
++    g=lambda key:dims[key]-1.
++    zz=z/anchors['height']
++    head=band(zz,.946,.075)
++    neck=band(zz,.884,.034)
++    front=max(0,min(1,(-y-.040)*18))
++    shoulder=band(zz,.823,.058)
++    chest=band(zz,.770,.084)
++    waist=band(zz,.655,.068)
++    hip=band(zz,.562,.071)
++    pelvis=band(zz,.539,.055)
++    arms=max(0,min(1,(abs(x)-.137)/.16))*max(0,min(1,(zz-.530)/.19))
++    legs=max(0,min(1,(.54-zz)/.13))
++    side=1 if x>=0 else -1
++    hand=arms*band(abs(x),.432,.071)
++    foot=legs*band(zz,.032,.050)
++    thigh=legs*band(zz,.435,.095)
++    calf=legs*band(zz,.235,.091)
++    upper=arms*band(abs(x),.238,.070)
++    lower=arms*band(abs(x),.365,.070)
++    trunk=1-arms
++    sx=1+trunk*(g('shoulders')*shoulder+g('chest')*chest+g('waist')*waist+
++             g('hips')*hip+g('pelvis')*pelvis+g('neck_width')*neck+g('body_shape')*.45*chest)
++    sx+=head*(g('head_width')+.67*g('jaw')*band(zz,.886,.040))
++    sx+=front*head*g('eye_spacing')*band(zz,.947,.023)
++    nx=x*sx
++    nx += side*(g('arm_length')*max(0,abs(x)-.133)*arms+g('forearm_length')*
++                max(0,abs(x)-.27)*arms+g('hand')*max(0,abs(x)-.407)*hand)
++    nx+=(x-side*.12)*(g('thigh')*thigh+g('calf')*calf+g('foot')*foot)*.65
++    ny=y*(1+trunk*(g('chest')*chest+g('waist')*waist+g('hips')*hip+g('neck_width')*neck+
++                    g('fat_distribution')*(.65*waist+.48*hip))+g('foot')*foot+
++          g('thigh')*.75*thigh+g('calf')*.79*calf)
++    ny+=min(y,0)*(.58*g('bust')*front*chest+
++                  g('cheek')*.39*head*front*band(zz,.927,.031)+
++                  g('nose')*.61*head*front*band(zz,.928,.024)*band(x,0,.022)+
++                  g('lips')*.42*head*front*band(zz,.906,.015)*band(x,0,.028))
++    # Upper/lower arm girth is measured around the authored arm center line.
++    center_y=-.008-.17*max(0,min(1,(abs(x)-.228)/.21))
++    muscle=g('muscularity')*(.55*upper+.22*lower+.22*thigh)
++    span=g('upper_arm')*upper+g('forearm')*lower+muscle+g('hand')*hand
++    ny+=(y-center_y)*span
++    center_z=anchors['height']*(.80-.70*max(0,abs(x)-.16))
++    nz=z+(z-center_z)*span
++    nz+=anchors['height']*(min(zz,.53)*g('leg_length')+
++            max(0,min(zz-.53,.31))*g('torso_length')+
++            max(0,min(zz-.84,.059))*g('neck_length')+
++            max(0,zz-.90)*g('head_height'))
++    nz-=arms*(g('arm_length')*.14+g('forearm_length')*.064+g('hand')*.027)
++    factor=dims['height']
++    return Vector((nx*factor,ny*factor,nz*factor))
+diff --git a/lightek_blender_tools/documentary_human.py b/lightek_blender_tools/documentary_human.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..c52ec10a49c2da7881d27b103681ce24ee54363e
+--- /dev/null
++++ b/lightek_blender_tools/documentary_human.py
+@@ -0,0 +1,383 @@
++"""Weighted MakeHuman meshes and authored period wardrobe for Studio documentary close-ups."""
++from collections import defaultdict
++from functools import lru_cache
++import json
++from math import cos, exp, pi, sin, tau
++from pathlib import Path
++from random import Random
++
++import bpy
++from mathutils import Matrix, Quaternion, Vector
++
++ASSETS = Path(__file__).resolve().parent / 'character_cc0'
++
++
++@lru_cache(maxsize=1)
++def source_data():
++    vertices, uv, groups = [], [], defaultdict(list)
++    group = ''
++    for line in (ASSETS / 'base.obj').read_text().splitlines():
++        fields = line.split()
++        if not fields:
++            continue
++        if fields[0] == 'v':
++            vertices.append(tuple(map(float, fields[1:4])))
++        elif fields[0] == 'vt':
++            uv.append(tuple(map(float, fields[1:3])))
++        elif fields[0] == 'g':
++            group = fields[1]
++        elif fields[0] == 'f':
++            groups[group].append(tuple(tuple(int(x)-1 for x in value.split('/')[:2]) for value in fields[1:]))
++    rig = json.loads((ASSETS / 'default.mhskel').read_text())
++    weights = json.loads((ASSETS / 'default_weights.mhw').read_text())['weights']
++    return vertices, uv, groups, rig, weights
++
++
++def mesh(name, coords, faces, material, collection):
++    data = bpy.data.meshes.new(name)
++    data.from_pydata(coords, [], faces)
++    data.update()
++    ob = bpy.data.objects.new(name, data)
++    collection.objects.link(ob)
++    if material:
++        data.materials.append(material)
++    for poly in data.polygons:
++        poly.use_smooth = True
++    return ob
++
++
++def simple(name, color, rough=.46, metal=0):
++    m = bpy.data.materials.new(name)
++    m.diffuse_color = (*color, 1)
++    m.use_nodes = True
++    bs = m.node_tree.nodes.get('Principled BSDF')
++    bs.inputs['Base Color'].default_value = (*color, 1)
++    bs.inputs['Roughness'].default_value = rough
++    bs.inputs['Metallic'].default_value = metal
++    return m
++
++
++def textile(name, color, weather=.18):
++    m = simple(name, color, .7)
++    n,l = m.node_tree.nodes, m.node_tree.links
++    p=n.get('Principled BSDF');p.inputs['Sheen'].default_value=.27
++    t=n.new('ShaderNodeTexCoord')
++    dye=n.new('ShaderNodeTexNoise');dye.inputs['Scale'].default_value=8
++    dye.inputs['Detail'].default_value=3
++    mottling=n.new('ShaderNodeValToRGB')
++    for e, f in zip(mottling.color_ramp.elements,(.59,1.46)):
++        e.color=(*[min(1,c*f) for c in color],1)
++    l.new(t.outputs['Object'],dye.inputs[0]);l.new(dye.outputs['Fac'],mottling.inputs[0])
++    l.new(mottling.outputs[0],p.inputs['Base Color'])
++    tex=n.new('ShaderNodeTexNoise');tex.inputs['Scale'].default_value=410
++    tex.inputs['Roughness'].default_value=.62
++    l.new(t.outputs['Object'],tex.inputs[0])
++    bump=n.new('ShaderNodeBump');bump.inputs['Strength'].default_value=.43
++    bump.inputs['Distance'].default_value=.00062
++    l.new(tex.outputs[0],bump.inputs['Height']);l.new(bump.outputs[0],p.inputs['Normal'])
++    return m
++
++
++def skin_shader(name, color):
++    m=simple(name, color, .55)
++    n,l=m.node_tree.nodes,m.node_tree.links
++    p=n.get('Principled BSDF')
++    p.inputs['Subsurface'].default_value=.075
++    p.inputs['Subsurface Radius'].default_value=(.011,.005,.003)
++    p.inputs['Subsurface Color'].default_value=(*color,1)
++    p.inputs['Specular'].default_value=.27
++    coord=n.new('ShaderNodeTexCoord')
++    mask=n.new('ShaderNodeVertexColor');mask.layer_name='Epidermis'
++    l.new(mask.outputs[0],p.inputs['Base Color'])
++    pore=n.new('ShaderNodeTexNoise')
++    pore.inputs['Scale'].default_value=590
++    pore.inputs['Detail'].default_value=2
++    l.new(coord.outputs['Object'],pore.inputs['Vector'])
++    rough=n.new('ShaderNodeMapRange')
++    rough.inputs['To Min'].default_value=.46
++    rough.inputs['To Max'].default_value=.64
++    l.new(pore.outputs[0],rough.inputs[0]);l.new(rough.outputs[0],p.inputs['Roughness'])
++    bump=n.new('ShaderNodeBump');bump.inputs['Distance'].default_value=.00035
++    bump.inputs['Strength'].default_value=.24
++    l.new(pore.outputs[0],bump.inputs['Height']);l.new(bump.outputs[0],p.inputs['Normal'])
++    return m
++
++
++def tube_curves(name, paths, material, collection, radius, resolution=1):
++    data=bpy.data.curves.new(name,'CURVE');data.dimensions='3D'
++    data.resolution_u=2;data.bevel_depth=radius;data.bevel_resolution=resolution
++    for points in paths:
++        s=data.splines.new('POLY');s.points.add(len(points)-1)
++        for i,(p,xyz) in enumerate(zip(s.points,points)):
++            p.co=(*xyz,1)
++            p.radius=min(1,max(.13,(len(points)-i)/4))
++    ob=bpy.data.objects.new(name,data);collection.objects.link(ob);data.materials.append(material)
++    return ob
++
++
++def bone_parent(ob, arm, bone):
++    ob.parent=arm;ob.parent_type='BONE';ob.parent_bone=bone
++    pose=arm.pose.bones[bone]
++    ob.matrix_parent_inverse=(pose.matrix @ Matrix.Translation((0,pose.length,0))).inverted()
++
++
++def build_character(scene, name, target, skin, cloth, accent, position, yaw, hero=False, dimensions=None):
++    original, uvs, groups, skeleton, weights=source_data()
++    vertices=[Vector(co) for co in original]
++    for line in (ASSETS / f'{target}.target').read_text().splitlines():
++        fields=line.split()
++        if len(fields)==4 and fields[0].isdigit():
++            vertices[int(fields[0])]+=Vector(map(float, fields[1:]))
++    floor=min(v.y for v in vertices[:13380])
++    xyz=[Vector((v.x*.1,-v.z*.1,(v.y-floor)*.1)) for v in vertices]
++    reference_xyz=xyz
++    warp_dimensions=None
++    if dimensions is not None and any(value!=1. for value in dimensions.values()):
++        from .character_spec import weights_for_point
++        anchors={'height':max(v.z for v in xyz[:13380])}
++        def warp_dimensions(point):
++            return weights_for_point(Vector(point),dimensions,anchors)
++        xyz=[warp_dimensions(v) for v in xyz]
++    c=bpy.data.collections.new(name);scene.collection.children.link(c)
++    arm=bpy.data.objects.new(name+' • deformation rig',bpy.data.armatures.new(name))
++    c.objects.link(arm);arm.show_in_front=True
++    arm['studio_character_pipeline']='weighted CC0 MakeHuman topology + Lightek authored look'
++    bpy.context.view_layer.objects.active=arm
++    bpy.ops.object.mode_set(mode='EDIT')
++    gb=skeleton['bones']
++    def joint(key):
++        ids=skeleton['joints'][key]
++        return sum((xyz[i] for i in ids),Vector())/len(ids)
++    for key, spec in gb.items():
++        bone=arm.data.edit_bones.new(key)
++        bone.head=joint(spec['head']);bone.tail=joint(spec['tail'])
++    for key,spec in gb.items():
++        if spec['parent']:
++            arm.data.edit_bones[key].parent=arm.data.edit_bones[spec['parent']]
++    bpy.ops.object.mode_set(mode='OBJECT')
++    skin_mat=skin_shader(name+' • layered skin',skin)
++    dyed=textile(name+' • woven field',cloth)
++    hem=textile(name+' • hand-finished selvedge',accent)
++    hair=simple(name+' • low sheen fiber',(.018,.012,.009) if hero else (.011,.008,.006),.63)
++    eye_heads=[joint(gb[f'eye.{side}']['head']) for side in 'LR']
++    ez=sum(v.z for v in eye_heads)*.5
++    reference_eye_z=sum(sum(reference_xyz[i].z for i in skeleton['joints'][gb['eye.'+side]['head']])/len(skeleton['joints'][gb['eye.'+side]['head']]) for side in ('L','R'))*.5
++
++    def weighted(name, parts, material, expand=0, mask=lambda face: True, warp=None, epidermis=False):
++        packed=[poly for g in parts for poly in groups[g] if mask(poly)]
++        indices=sorted({i for poly in packed for i,_ in poly})
++        remap={old:new for new,old in enumerate(indices)}
++        ob=mesh(name,[xyz[i] for i in indices],[tuple(remap[i] for i,_ in f) for f in packed],material,c)
++        uv=ob.data.uv_layers.new(name='Surface UV')
++        for polygon, face in zip(ob.data.polygons,packed):
++            for loop,(_,j) in zip(polygon.loop_indices,face):
++                if j>=0: uv.data[loop].uv=uvs[j]
++        if expand:
++            normals=[v.normal.copy() for v in ob.data.vertices]
++            for v,n in zip(ob.data.vertices,normals):
++                v.co+=n*(expand+(warp(v.co) if warp else 0))
++        if epidermis:
++            attr=ob.data.color_attributes.new(name='Epidermis',type='FLOAT_COLOR',domain='POINT')
++            for v in ob.data.vertices:
++                x,y,z=v.co
++                front=max(0,min(1,(-y-.067)*31))
++                lips=front*exp(-((z-(ez-.067))/.012)**2-(x/.044)**2)
++                eyes=front*exp(-((z-ez)/.019)**2-((abs(x)-.039)/.030)**2)
++                beard=front*exp(-((z-(ez-.112))/.025)**2-(x/.068)**2) if hero else 0
++                cheek=front*exp(-((z-(ez-.032))/.026)**2-((abs(x)-.064)/.028)**2)
++                mm=.94+.075*sin(x*93+z*67)*sin(y*48-z*27)-.30*eyes-.34*beard
++                attr.data[v.index].color=tuple(max(.001,val*(mm+[.16,-.16,-.09][j]*lips+[.07,-.03,-.02][j]*cheek))
++                                              for j,val in enumerate(skin))+(1,)
++        totals=defaultdict(float)
++        for bone,pairs in weights.items():
++            if bone in arm.data.bones:
++                for old,w in pairs:
++                    if old in remap: totals[old]+=w
++        for bone,pairs in weights.items():
++            if bone in arm.data.bones and any(old in remap and w>0 for old,w in pairs):
++                group=ob.vertex_groups.new(name=bone)
++                for old,w in pairs:
++                    if old in remap and w>0:group.add([remap[old]],w/totals[old],'REPLACE')
++        ob.parent=arm
++        mod=ob.modifiers.new('Character deformation','ARMATURE');mod.object=arm;mod.use_deform_preserve_volume=True
++        sub=ob.modifiers.new('Smooth quad surface','SUBSURF');sub.levels=1;sub.render_levels=1
++        return ob
++
++    def cloth_face(face):
++        v=sum((reference_xyz[i] for i,_ in face),Vector())/len(face)
++        torso = .74<v.z<reference_eye_z-.160 and abs(v.x)<(.36 if v.z>1.13 else .273)
++        hemline = .30<v.z<=.76 and abs(v.x)<.31
++        shoulder = 1.32<v.z<reference_eye_z-.129 and .083<abs(v.x)<.225
++        return torso or hemline or shoulder
++
++    body=weighted(name+' • anatomical skin',['body'],skin_mat,mask=lambda f:not cloth_face(f),epidermis=True)
++
++    def rings(name, rows, material, fn, fitted=False):
++        n=72
++        vertices=[fn(i,z,w,d,tau*j/n) for i,(z,w,d) in enumerate(rows) for j in range(n)]
++        faces=[(i*n+j,i*n+(j+1)%n,(i+1)*n+(j+1)%n,(i+1)*n+j)
++               for i in range(len(rows)-1) for j in range(n)]
++        ob=mesh(name,vertices,faces,material,c)
++        if fitted and warp_dimensions is not None:
++            for vertex in ob.data.vertices:
++                vertex.co=warp_dimensions(vertex.co)
++        return ob,n
++
++    neckline=reference_eye_z-.119
++    upper,n=rings(name+' • draped manuscript seller tunic',
++                  [(.764,.237,.159),(.86,.228,.158),(.96,.216,.151),(1.06,.207,.148),(1.15,.202,.147),
++                   (1.23,.207,.151),(1.31,.217,.153),(1.39,.245,.163),(1.45,.215,.137),
++                   (neckline-.019,.123,.079),(neckline,.071,.058)],dyed,
++                  lambda i,z,w,d,t:((w+.009*cos(8*t+.17*i)+.005*cos(15*t))*cos(t),
++                                    (d+.014*cos(7*t+.27*i)+.005*sin(19*t))*sin(t)-.018,
++                                    z-.017*max(0,-sin(t))-.008*sin(2*t+i*.3)),fitted=True)
++    upper.parent=arm
++    rig_modifier=upper.modifiers.new('Spine-deformed tunic','ARMATURE')
++    rig_modifier.object=arm;rig_modifier.use_deform_preserve_volume=True
++    for label in ('spine02','spine04'):
++        upper.vertex_groups.new(name=label)
++    for vertex in upper.data.vertices:
++        influence=max(0,min(1,(vertex.co.z-1.03)/.39))
++        upper.vertex_groups['spine02'].add([vertex.index],influence,'REPLACE')
++        upper.vertex_groups['spine04'].add([vertex.index],1-influence,'REPLACE')
++    sub=upper.modifiers.new('Continuous drape','SUBSURF');sub.levels=2
++    thickness=upper.modifiers.new('Dyed cotton thickness','SOLIDIFY');thickness.thickness=.004
++    upper.data.materials.append(hem)
++    for poly in upper.data.polygons:
++        if poly.index//n in (0,9):poly.material_index=1
++
++    for side in ('L','R'):
++        a,b,cuff=[arm.data.bones[key+'.'+side].head_local for key in ('upperarm01','lowerarm01','wrist')]
++        axis=(b-a).normalized()
++        up=Vector((0,1,0));around=axis.cross(up).normalized()
++        sleeve_rows=[(a-axis*.076,.024),(a-axis*.037,.049),(a.lerp(b,.14),.086),(a.lerp(b,.74),.073),
++                     (b,.075),(b.lerp(cuff,.48),.061),(b.lerp(cuff,.62),.058)]
++        sleeve_n=40;co=[];faces=[]
++        for i,(center,radius) in enumerate(sleeve_rows):
++            for j in range(sleeve_n):
++                t=tau*j/sleeve_n
++                wave=.005*sin(6*t+i*.40)+.003*cos(11*t-i)
++                co.append(center+(radius+wave)*(up*cos(t)+around*sin(t)))
++                if i:
++                    k=i*sleeve_n+j;j2=i*sleeve_n+(j+1)%sleeve_n
++                    faces.append((k-sleeve_n,j2-sleeve_n,j2,k))
++        sleeve=mesh(name+' • inset sleeve '+side,co,faces,dyed,c)
++        sleeve.parent=arm
++        md=sleeve.modifiers.new('Sleeve follows shoulder and elbow','ARMATURE')
++        md.object=arm;md.use_deform_preserve_volume=True
++        up_group=sleeve.vertex_groups.new(name='upperarm01.'+side)
++        lower_group=sleeve.vertex_groups.new(name='lowerarm01.'+side)
++        for i,influence in enumerate([1.,1.,.99,.83,.43,.045,0.]):
++            ids=list(range(i*sleeve_n,(i+1)*sleeve_n))
++            up_group.add(ids,influence,'REPLACE');lower_group.add(ids,1-influence,'REPLACE')
++        sub=sleeve.modifiers.new('Cuffed textile finish','SUBSURF');sub.levels=2
++        edge=sleeve.modifiers.new('Folded cuff thickness','SOLIDIFY');edge.thickness=.005
++        sleeve.data.materials.append(hem)
++        for poly in list(sleeve.data.polygons)[-sleeve_n:]:poly.material_index=1
++    robe=upper
++
++    skirt,n=rings(name+' • pleated cotton robe',
++                 [(.265,.268,.167),(.31,.269,.170),(.48,.256,.165),(.63,.242,.156),(.79,.219,.149),
++                  (.89,.201,.155),(.97,.181,.132)],dyed,
++                 lambda i,z,w,d,t:((w+.018*cos(12*t+.13*i)+.009*cos(21*t))*cos(t),
++                                    (d+.022*cos(12*t+.13*i))*sin(t)+.018,z+.006*sin(5*t+i*.2)),fitted=True)
++    skirt.parent=arm
++    skirt.data.materials.append(hem)
++    for p in skirt.data.polygons:
++        if p.index//n in (0,1):p.material_index=1
++    solid=skirt.modifiers.new('Bound cotton edge','SOLIDIFY');solid.thickness=.003
++    sub=skirt.modifiers.new('Hang of pleats','SUBSURF');sub.levels=1
++    skirt.shape_key_add(name='Basis')
++    flutter=skirt.shape_key_add(name='Hem weight transfer')
++    for p in flutter.data:
++        d=max(0,.85-p.co.z);p.co.y+=.048*d*sin(p.co.x*19)
++    for f,v in ((1,.15),(48,.75),(103,.32),(152,.66),(220,.10),(300,.65)):
++        flutter.value=v;flutter.keyframe_insert('value',frame=f)
++
++    crown=max(v.z for v in xyz[:13380]);cz=crown-.065
++    wrap,n=rings(name+' • layered headwrap',
++                 [(cz-.026,.089,.099),(cz-.012,.107,.119),(cz+.025,.117,.121),(cz+.048,.112,.112),
++                  (cz+.073,.087,.088),(cz+.088,.057,.059),(cz+.090,.002,.002)],hem if not hero else dyed,
++                 lambda i,z,w,d,t:((w+.002*cos(7*t+i))*cos(t),-.010+(d+.002*cos(7*t+i))*sin(t),
++                                    z+.009*sin(t+.8)+.0018*sin(12*t+i*.33)))
++    bone_parent(wrap,arm,'head'); sub=wrap.modifiers.new('Draped folds','SUBSURF');sub.levels=1
++    folds=[]
++    for j in range(9):
++        z=cz-.017+j*.005
++        rw=.101+.0014*j
++        folds.append([(rw*cos(t),-.010+(rw+.005)*sin(t),z+.009*sin(t+.8)+.003*sin(2*t+j*.23))
++                      for t in (tau*i/120 for i in range(121))])
++    bone_parent(tube_curves(name+' • wrap fold seams',folds,dyed if not hero else hem,c,.00085),arm,'head')
++    rng=Random(name)
++    wisps=[]
++    for side in (-1,1):
++        for j in range(115 if hero else 38):
++            z=cz+rng.uniform(-.041,.014);y=rng.uniform(-.062,.057)
++            x=side*rng.uniform(.069,.085);r=rng.uniform(.0006,.0022)
++            wisps.append([(x+side*r*sin(i*.82+j),y+r*cos(i*.82+j),z-.00068*i)
++                          for i in range(13)])
++    bone_parent(tube_curves(name+' • side hair fibers',wisps,hair,c,.00045),arm,'head')
++    if hero:
++        beard=[]
++        for j in range(730):
++            x=rng.uniform(-.067,.067);z=ez-rng.uniform(.073,.139)
++            if (abs(x)/.071)**2+((z-(ez-.105))/.054)**2>1 or abs(x)<.027 and z>ez-.086:continue
++            beard.append((x,z,j))
++        threads=[]
++        surface=[v for v in xyz[:13380] if v.y<-.043 and ez-.155<v.z<ez-.064]
++        for x,z,j in beard:
++            q=min(surface,key=lambda v:(v.x-x)**2+(v.z-z)**2)
++            if abs(q.x-x)>.013 or abs(q.z-z)>.013:continue
++            y=q.y-.0007
++            threads.append([(x+.00065*i*sin(j),y-.00045*i,z-i*.0014) for i in range(5)])
++        bone_parent(tube_curves(name+' • short beard fibers',threads,hair,c,.00029),arm,'head')
++
++    eye_material=simple(name+' • wet eye with integrated iris',(.36,.29,.234),.29)
++    n,l=eye_material.node_tree.nodes,eye_material.node_tree.links
++    tc=n.new('ShaderNodeTexCoord')
++    vec=n.new('ShaderNodeVectorMath');vec.operation='MULTIPLY'
++    l.new(tc.outputs['Generated'],vec.inputs[0]);vec.inputs[1].default_value=(1,0,1)
++    dist=n.new('ShaderNodeVectorMath');dist.operation='DISTANCE'
++    l.new(vec.outputs[0],dist.inputs[0]);dist.inputs[1].default_value=(.49,0,.50)
++    ramp=n.new('ShaderNodeValToRGB')
++    ramp.color_ramp.elements[0].position=.11;ramp.color_ramp.elements[0].color=(.0025,.0018,.0014,1)
++    ramp.color_ramp.elements[1].position=.245;ramp.color_ramp.elements[1].color=(.021,.012,.006,1)
++    ramp.color_ramp.elements.new(.142).color=(.107,.045,.016,1)
++    ramp.color_ramp.elements.new(.286).color=(.39,.314,.243,1)
++    l.new(dist.outputs['Value'],ramp.inputs[0])
++    l.new(ramp.outputs['Color'],n.get('Principled BSDF').inputs['Base Color'])
++    for side,origin in zip('LR',eye_heads):
++        center=origin+Vector((0,-.0003,0))
++        bpy.ops.mesh.primitive_uv_sphere_add(segments=32,ring_count=20,radius=.0124,location=center)
++        eye=bpy.context.object;eye.name=name+' • eye '+side
++        for col in list(eye.users_collection):col.objects.unlink(eye)
++        c.objects.link(eye);eye.data.materials.append(eye_material)
++        for polygon in eye.data.polygons:polygon.use_smooth=True
++        eye.data.transform(eye.matrix_basis);eye.matrix_basis=Matrix.Identity(4)
++        bone_parent(eye,arm,'eye.'+side)
++        x=center.x
++        brow_y=center.y-.028
++        brows=[[(x-.027+.052*i/15,brow_y+.004*((i-8)/8)**2+.001*j,
++                 ez+.020+.008*sin(pi*i/15)+.0007*j) for i in range(16)] for j in range(6)]
++        bone_parent(tube_curves(name+' • eyebrow '+side,brows,hair,c,.00048),arm,'head')
++
++    arm.location=position;arm.rotation_euler.z=yaw
++    return arm,body,robe
++
++
++def rotate_global(arm,key,axis,angle,frame):
++    bone=arm.pose.bones[key]
++    local=bone.bone.matrix_local.to_3x3().inverted() @ Vector(axis)
++    bone.rotation_mode='QUATERNION';bone.rotation_quaternion=Quaternion(local,angle)
++    bone.keyframe_insert('rotation_quaternion',frame=frame)
++
++
++def build_from_spec(scene, raw):
++    from .character_spec import CharacterSpec
++    spec=CharacterSpec.read(raw)
++    arm,body,wardrobe=build_character(scene,spec.name,spec.template,spec.skin,spec.cloth,spec.trim,
++                                     spec.position,spec.yaw,spec.look=='seller',spec.dimensions)
++    from dataclasses import asdict
++    arm['lightek_character_spec']=json.dumps(asdict(spec),sort_keys=True,ensure_ascii=False)
++    arm['lightek_character_status']='candidate'
++    return arm,body,wardrobe
 diff --git a/lightek_blender_tools/documentary_stage.py b/lightek_blender_tools/documentary_stage.py
-index 688662eed979b2da74fd7e0bf5cac00480c132d1..aeeaa4dce731a87b7b3626775fd3969324906efe 100644
+index 688662eed979b2da74fd7e0bf5cac00480c132d1..ba6af904c96337c319fd623d55c2fdc10fc83c83 100644
 --- a/lightek_blender_tools/documentary_stage.py
 +++ b/lightek_blender_tools/documentary_stage.py
 @@ -1,6 +1,5 @@
@@ -130,7 +755,7 @@ index 688662eed979b2da74fd7e0bf5cac00480c132d1..aeeaa4dce731a87b7b3626775fd39693
      if future:
          for i in range(10):
              x,y,z = rng.uniform(-5,5), rng.uniform(0,8), rng.uniform(1,5)
-@@ -271,6 +247,43 @@ def world_set(scene, shot, plan, palette, layout, index, draft):
+@@ -271,6 +247,52 @@ def world_set(scene, shot, plan, palette, layout, index, draft):
      lamp(scene,"Fill", "AREA", (5,-6,3), 650, (.76,.86,1))
  
  
@@ -146,6 +771,15 @@ index 688662eed979b2da74fd7e0bf5cac00480c132d1..aeeaa4dce731a87b7b3626775fd39693
 +        ("Partner", "DEFINED", .115, 1.55, (.31, .13, .067, 1), (.28, .12, .047, 1), 15),
 +    )
 +    try:
++        if specs := shot.get("character_specs"):
++            from .character_creator import build_from_character_spec
++            from .documentary_human import rotate_global
++            for spec in specs:
++                rig=build_from_character_spec(context,spec)[0]
++                for f,angle in ((1,-.04),(max(2,scene.frame_end//2),.08),(scene.frame_end,-.025)):
++                    rotate_global(rig,"head",(0,0,1),angle,f)
++            scene["lightek_cast_origin"]="studio_character_creator"
++            return
 +        for role, profile, x, y, skin, outfit, heading in performers:
 +            actor = animated_short.create_actor(context, f"{shot['id']} · {role}", profile,
 +                                                 (x * span, y, 0), heading, outfit, surfaces={"skin": skin})
@@ -294,7 +928,7 @@ index 7235d3b8e0683d311ea611e3d6d2b39052120b9b..8e78660c174f501d5b241056a81d3a49
      def execute(self, context):
          settings = context.scene.lightek_finishing
 diff --git a/lightek_blender_tools/headless_shot_runner.py b/lightek_blender_tools/headless_shot_runner.py
-index 4df1b71486be1238da80b21eb570183fe77d1502..2dd1da7784df1371d558252b839e341c276763d6 100644
+index 4df1b71486be1238da80b21eb570183fe77d1502..1fd00fc1530feac8d12636f1e86bd3c1541101bf 100644
 --- a/lightek_blender_tools/headless_shot_runner.py
 +++ b/lightek_blender_tools/headless_shot_runner.py
 @@ -23,7 +23,8 @@ def options(argv=None):
@@ -307,7 +941,17 @@ index 4df1b71486be1238da80b21eb570183fe77d1502..2dd1da7784df1371d558252b839e341c
      args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
      return parser.parse_args(args if argv is None else argv)
  
-@@ -283,7 +284,8 @@ def run_dailies_gates(bpy, args, scene, plan, cast, output, lint, receipt):
+@@ -92,6 +93,9 @@ def build(bpy, plan, signature):
+         if actor.name not in context.view_layer.objects:
+             raise ValueError(f"{name} is outside the active view layer.")
+         beats = [beat for beat in plan["blocking"] if beat["actor"] == name]
++        if actor.get("lightek_character_spec") and (beats or any(
++                take["actor"]==name for take in plan["utterances"])):
++            raise ValueError("Weighted humans need authored animation in a native checkpoint. Legacy blocking and lip-sync are not retargeted.")
+         if not beats or beats[0]["mode"] != "walk":
+             blocking.manifest_block(context, actor, beats, plan["set"]["floor_m"])
+             continue
+@@ -283,7 +287,8 @@ def run_dailies_gates(bpy, args, scene, plan, cast, output, lint, receipt):
          dailies_checklist="dailies_review.md", human_review_required=review["human_review_required"],
          gates=[{"gate": gate["gate"], "status": gate["status"]} for gate in results])
      review_required = args.render and review["human_review_required"]
@@ -317,7 +961,7 @@ index 4df1b71486be1238da80b21eb570183fe77d1502..2dd1da7784df1371d558252b839e341c
      return 2 if failed is not None or review_required or "review_approval_error" in receipt else 0
  
  
-@@ -315,7 +317,7 @@ def main(argv=None):
+@@ -315,7 +320,7 @@ def main(argv=None):
          if args.render or args.preview_sheet or args.review_approval:
              raise ValueError("Use retry plans with --dailies or --lint-only. Full rendering is a separate approved job.")
          return qa_governance.run_retries(bpy, args, Path(__file__).resolve())
@@ -326,7 +970,7 @@ index 4df1b71486be1238da80b21eb570183fe77d1502..2dd1da7784df1371d558252b839e341c
          output.mkdir(parents=True)
      try:
          plan = shot_manifest.read(path)
-@@ -340,6 +342,24 @@ def main(argv=None):
+@@ -340,6 +345,24 @@ def main(argv=None):
              if kind in take:
                  inputs[f"{take['id']}:{kind}"] = file_digest(take[kind])
      signature = sha256(json.dumps([manifest_digest, inputs], sort_keys=True).encode()).hexdigest()
@@ -351,7 +995,7 @@ index 4df1b71486be1238da80b21eb570183fe77d1502..2dd1da7784df1371d558252b839e341c
      bpy.ops.wm.read_factory_settings(use_empty=True)
      register()
      output.mkdir(parents=True, exist_ok=True)
-@@ -364,6 +384,7 @@ def main(argv=None):
+@@ -364,6 +387,7 @@ def main(argv=None):
      }
      bpy.context.preferences.filepaths.save_version = 0
      bpy.ops.wm.save_as_mainfile(filepath=str(output / "shot.blend"), compress=True)
@@ -359,7 +1003,7 @@ index 4df1b71486be1238da80b21eb570183fe77d1502..2dd1da7784df1371d558252b839e341c
      built = perf_counter()
      sources = [Path(__file__), Path(__file__).with_name("headless.py"), *args.lint_source]
      lint = production.manifest_render_gate(bpy.context, scene, plan, cast, output, source_paths=sources)
-@@ -374,6 +395,11 @@ def main(argv=None):
+@@ -374,6 +398,11 @@ def main(argv=None):
      if args.dailies or args.render:
          decision = run_dailies_gates(bpy, args, scene, plan, cast, output, lint, receipt)
          receipt.update(production.manifest_qa_payload(receipt))
@@ -371,7 +1015,7 @@ index 4df1b71486be1238da80b21eb570183fe77d1502..2dd1da7784df1371d558252b839e341c
          production_qa.write_json(receipt_path, receipt)
          production_qa.write_json(output / "change_log.json", {
              "schema": "lightek.qa-changes/1", "source_manifest_sha256": manifest_digest,
-@@ -391,10 +417,6 @@ def main(argv=None):
+@@ -391,10 +420,6 @@ def main(argv=None):
          return 2
      if args.preview_sheet:
          receipt["preview"] = previews(bpy, scene, plan, output)
@@ -465,10 +1109,10 @@ index 88ba5963bbeed8d184205a261981e373cf82cd77..d5c2f295ce482d3ddb8672442f4e50fd
          if settings.final_job:
 diff --git a/lightek_blender_tools/production_workflow.py b/lightek_blender_tools/production_workflow.py
 new file mode 100644
-index 0000000000000000000000000000000000000000..23fc7f9e522835ab3180804bb24e4d2fcb518590
+index 0000000000000000000000000000000000000000..735a0e9539ab285cd78707416735c23e8e0cf428
 --- /dev/null
 +++ b/lightek_blender_tools/production_workflow.py
-@@ -0,0 +1,368 @@
+@@ -0,0 +1,377 @@
 +"""Shared approval ledger for governed Studio productions. No Blender dependency."""
 +
 +from contextlib import contextmanager
@@ -481,6 +1125,7 @@ index 0000000000000000000000000000000000000000..23fc7f9e522835ab3180804bb24e4d2f
 +from time import time
 +from uuid import uuid4
 +
++from .workflow_artistic import ArtisticRevision
 +from .workflow_requirements import SCOPES, STAGES, required, verify
 +
 +STATE = "production-workflow.json"
@@ -721,7 +1366,7 @@ index 0000000000000000000000000000000000000000..23fc7f9e522835ab3180804bb24e4d2f
 +                       ((value["path"], value) for value in artifacts.values())):
 +                    raise WorkflowError("An artifact changed during validation.")
 +            except (KeyError, TypeError, OSError, ValueError) as error:
-+                task["state"] = "failed_validation"
++                task["state"] = "revision_required" if isinstance(error, ArtisticRevision) else "failed_validation"
 +                task["reason"] = str(error)
 +                failure = task["reason"]
 +                self.event(state, key, "validation_failed", reason=failure, tool=STAGES[task["stage"]].tool)
@@ -801,12 +1446,20 @@ index 0000000000000000000000000000000000000000..23fc7f9e522835ab3180804bb24e4d2f
 +                temporary.unlink(missing_ok=True)
 +        return destination
 +
++    @contextmanager
++    def _record_artistic_revision(self, key):
++        try:
++            yield
++        except ArtisticRevision as error:
++            self.revise(key, str(error))
++            raise WorkflowError(str(error)) from error
++
 +    def _director_action(self, key, name, notes, evidence=None):
 +        """Called only from Studio's explicit interactive confirmation."""
 +        if not name.strip() or not notes.strip():
 +            raise WorkflowError("Enter your name and review notes.")
 +        self.refresh()
-+        with self.transaction() as state:
++        with self._record_artistic_revision(key), self.transaction() as state:
 +            task = state["tasks"][key]
 +            if self.blocked(state, key):
 +                raise WorkflowError("Outstanding prerequisites: " + ", ".join(self.blocked(state, key)))
@@ -837,6 +1490,84 @@ index 0000000000000000000000000000000000000000..23fc7f9e522835ab3180804bb24e4d2f
 +            task["state"], task["approval"] = "approved", approval
 +            self.event(state, key, "approved", approval=approval)
 +            return approval
+diff --git a/lightek_blender_tools/shot_manifest.py b/lightek_blender_tools/shot_manifest.py
+index adadea6f94ad5ab2daeb023c588a22dbcea909d9..df61f434d5bacf60b26ff5424b91ba94289bedb4 100644
+--- a/lightek_blender_tools/shot_manifest.py
++++ b/lightek_blender_tools/shot_manifest.py
+@@ -104,7 +104,10 @@ def read(path):
+     floor = number(set_spec.setdefault("floor_m", 0.), "set.floor_m", -500, 500)
+ 
+     cast = {}
+-    for item in entries(plan["cast"], "cast", ("profile", "position"), ("age", "yaw_deg", "body", "surface")):
++    for item in entries(plan["cast"], "cast", ("profile", "position"), ("age", "yaw_deg", "body", "surface", "character")):
++        if "character" in item:
++            from .character_spec import CharacterSpec
++            CharacterSpec.read(item["character"])
+         if text(item["profile"], "cast.profile") not in HUMAN_PROFILES or item.get("age", "ADULT") not in ("ADULT", "CHILD"):
+             raise ValueError("Cast needs a Creator profile and ADULT or CHILD proportions.")
+         vector(item["position"], "cast.position", 3, -500, 500)
+diff --git a/lightek_blender_tools/workflow_artistic.py b/lightek_blender_tools/workflow_artistic.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..fa28145fdeccc98ce819eeee1c9c7c0f99b462d7
+--- /dev/null
++++ b/lightek_blender_tools/workflow_artistic.py
+@@ -0,0 +1,56 @@
++"""Artistic acceptance checks for the governed documentary workflow."""
++from pathlib import Path
++import json
++
++
++BASELINE_SOURCE_SHA256 = "7bf9726495626399a62a46284b47a24a375bb9ce995e2788e7bc9c595aa02fdc"
++CRITERIA = (
++    "anatomy", "individuality", "facial_detail", "wardrobe", "materials",
++    "animals", "landscape_and_architecture", "environmental_detail", "lighting_and_atmosphere",
++    "composition", "civilization_identity", "branding_restraint",
++)
++
++
++class ArtisticRevision(ValueError):
++    """A visible artistic defect was recorded against the supplied review artifact."""
++
++
++def deny_known_previs(fingerprint):
++    if fingerprint["sha256"] == BASELINE_SOURCE_SHA256:
++        raise ArtisticRevision("WHAT IF? S01E01 Recast Vertical is PREVIS / ANIMATED STORYBOARD. Artistic revision is required.")
++
++
++def verify_artistic_assessment(workflow, motion, assessment):
++    """Validate reviewer evidence, independently of numerical QA and the final director action."""
++    artifact=workflow.fingerprint(motion)
++    deny_known_previs(artifact)
++    if not isinstance(assessment,str) or not assessment.strip():
++        raise ValueError("Attach the project's artistic assessment before documentary director approval.")
++    name=workflow.relative(assessment)
++    data=json.loads((workflow.root / name).read_text(encoding="utf-8"))
++    if not isinstance(data,dict) or data.get("motion_sha256") != artifact["sha256"]:
++        raise ValueError("The artistic assessment must identify the exact reviewed motion.")
++    purpose=data.get("classification")
++    if purpose in {"PREVIS","ANIMATED_STORYBOARD","PREVIS / ANIMATED STORYBOARD"}:
++        raise ArtisticRevision("Storyboard and previs footage requires artistic revision before promotion.")
++    if purpose!="PRODUCTION_CANDIDATE" or not str(data.get("reviewer","")).strip():
++        raise ValueError("A named reviewer must assess the production candidate.")
++    findings=data.get("findings")
++    if not isinstance(findings,dict) or set(findings)!=set(CRITERIA):
++        raise ValueError("Record a finding for every artistic acceptance criterion.")
++    revision=[]
++    for criterion in CRITERIA:
++        finding=findings[criterion]
++        if not isinstance(finding,dict) or not isinstance(finding.get("evidence"),str) or not finding["evidence"].strip():
++            raise ValueError(f"Record timestamps or visible evidence for {criterion}.")
++        status=finding.get("status")
++        if status=="revision_required":
++            revision.append(criterion)
++        elif status=="not_applicable":
++            if criterion not in {"animals","civilization_identity"}:
++                raise ValueError(f"{criterion} must be assessed for this production.")
++        elif status!="pass":
++            raise ValueError(f"{criterion} is awaiting human assessment.")
++    if revision:
++        raise ArtisticRevision("Artistic revision required for " + ", ".join(revision) + ".")
++    return name
 diff --git a/lightek_blender_tools/workflow_panel.py b/lightek_blender_tools/workflow_panel.py
 new file mode 100644
 index 0000000000000000000000000000000000000000..abea473c7093006817c30024627d543d9c3401dc
@@ -1360,10 +2091,10 @@ index 0000000000000000000000000000000000000000..09e3ae3d1bab5303ef003332c94aee7d
 +            window.scene = previous_scene
 diff --git a/lightek_blender_tools/workflow_requirements.py b/lightek_blender_tools/workflow_requirements.py
 new file mode 100644
-index 0000000000000000000000000000000000000000..16206fb17204c111e0447ca1dfc5a5afde36a4a2
+index 0000000000000000000000000000000000000000..02ac065d8db0dc3cc8ea45d2c5615a011fb6eda8
 --- /dev/null
 +++ b/lightek_blender_tools/workflow_requirements.py
-@@ -0,0 +1,284 @@
+@@ -0,0 +1,292 @@
 +"""Stage contracts and local production evidence validators."""
 +
 +from dataclasses import dataclass
@@ -1375,6 +2106,8 @@ index 0000000000000000000000000000000000000000..16206fb17204c111e0447ca1dfc5a5af
 +import shutil
 +import struct
 +import subprocess
++
++from .workflow_artistic import deny_known_previs, verify_artistic_assessment
 +
 +
 +@dataclass(frozen=True)
@@ -1427,7 +2160,8 @@ index 0000000000000000000000000000000000000000..16206fb17204c111e0447ca1dfc5a5af
 +SCOPES = ("franchise", "series", "season", "episode", "film", "project", "sequence", "scene", "shot",
 +          "character", "environment", "asset", "task")
 +DOCUMENTARY = {"pre_production": ("research", "sources", "factual_claims", "speculative_claims", "cultural_context"),
-+               "world_environment": ("historical_references", "cultural_review")}
++               "world_environment": ("historical_references", "cultural_review"),
++               "director_approval": ("artistic_assessment",)}
 +FILE_KEYS = {"checkpoint", "manifest", "screenplay", "storyboard", "rights", "asset_licenses", "music_rights",
 +             "voice_likeness", "credits", "captions", "thumbnail", "master"}
 +NUMERIC = {"runtime_seconds", "duration_frames", "focal_length_mm"}
@@ -1510,6 +2244,9 @@ index 0000000000000000000000000000000000000000..16206fb17204c111e0447ca1dfc5a5af
 +            raise ValueError("Actual rendered dailies are required.")
 +        artifacts.update({key: item["path"] for key, item in qa.items() if key != "evidence"})
 +        validate_delivery_specs(values["deliveries"])
++        if state["profile"]=="documentary":
++            artifacts["artistic_assessment"]=verify_artistic_assessment(
++                workflow, artifacts["motion"], values.get("artistic_assessment"))
 +    if stage == "final_mastering":
 +        artifacts.update(verify_masters(workflow, state, values))
 +    if stage == "distribution_publishing":
@@ -1550,6 +2287,7 @@ index 0000000000000000000000000000000000000000..16206fb17204c111e0447ca1dfc5a5af
 +        if workflow.fingerprint(paths[name])["sha256"] != receipt.get("dailies_sha256", {}).get(name):
 +            raise ValueError(f"Rendered {name.replace('_', ' ')} does not match the QA receipt.")
 +    png_dimensions(workflow.root / paths["contact_sheet"])
++    deny_known_previs(workflow.fingerprint(paths["motion"]))
 +    probe(workflow.root / paths["motion"])
 +    if values.get("manifest"):
 +        paths["manifest"] = validate_file(workflow, "manifest", values["manifest"])
@@ -1612,6 +2350,7 @@ index 0000000000000000000000000000000000000000..16206fb17204c111e0447ca1dfc5a5af
 +        if not receipt or receipt["approval"] != state["tasks"]["director_approval"]["approval"]["id"] or (
 +                receipt["artifact"] != workflow.fingerprint(target)):
 +            raise ValueError(f"{label} does not match an output rendered under the current approval.")
++        deny_known_previs(workflow.fingerprint(target))
 +        candidate = workflow.root / target
 +        info, video = probe(candidate)
 +        if (video["width"], video["height"], Fraction(video["avg_frame_rate"]), int(video.get("nb_frames", 0))) != (
@@ -1649,7 +2388,7 @@ index 0000000000000000000000000000000000000000..16206fb17204c111e0447ca1dfc5a5af
 +        previous = last
 +    return artifacts
 diff --git a/lightek_nevaeh_bridge/__init__.py b/lightek_nevaeh_bridge/__init__.py
-index c429a3df4f930a58c5c162253c92040825b2b3d0..29f887f35c3bc4ee78cf8c6d46fb0e7f08b6286f 100644
+index c429a3df4f930a58c5c162253c92040825b2b3d0..c83ce482843491e92609ebe6be961d4fedf863d0 100644
 --- a/lightek_nevaeh_bridge/__init__.py
 +++ b/lightek_nevaeh_bridge/__init__.py
 @@ -1,7 +1,7 @@
@@ -1657,21 +2396,22 @@ index c429a3df4f930a58c5c162253c92040825b2b3d0..29f887f35c3bc4ee78cf8c6d46fb0e7f
      "name": "Lightek Nevaeh Bridge",
      "author": "LightekMCG",
 -    "version": (1, 2, 6),
-+    "version": (1, 2, 7),
++    "version": (1, 2, 8),
      "blender": (3, 6, 0),
      "location": "3D Viewport or Image Editor > Sidebar > Nevaeh",
      "description": "Run Lightek Shot Tools requests from local Nevaeh",
-@@ -28,7 +28,8 @@ SERIES_CATALOG = json.loads(Path(__file__).with_name("operators-3.4.25.json").re
+@@ -28,7 +28,9 @@ SERIES_CATALOG = json.loads(Path(__file__).with_name("operators-3.4.25.json").re
  VOICE_CATALOG = json.loads(Path(__file__).with_name("operators-3.4.26.json").read_text(encoding="utf-8"))
  CINEMATIC_CATALOG = json.loads(Path(__file__).with_name("operators-3.4.27.json").read_text(encoding="utf-8"))
  PERFORMANCE_CATALOG = json.loads(Path(__file__).with_name("operators-3.4.28.json").read_text(encoding="utf-8"))
 -CATALOGS = {tuple(catalog["version"]): catalog for catalog in (CATALOG, PREVIOUS_CATALOG, DOCUMENTARY_CATALOG, SERIES_CATALOG, VOICE_CATALOG, CINEMATIC_CATALOG, PERFORMANCE_CATALOG)}
 +WORKFLOW_CATALOG = json.loads(Path(__file__).with_name("operators-3.4.29.json").read_text(encoding="utf-8"))
-+CATALOGS = {tuple(catalog["version"]): catalog for catalog in (CATALOG, PREVIOUS_CATALOG, DOCUMENTARY_CATALOG, SERIES_CATALOG, VOICE_CATALOG, CINEMATIC_CATALOG, PERFORMANCE_CATALOG, WORKFLOW_CATALOG)}
++CHARACTER_CATALOG = json.loads(Path(__file__).with_name("operators-3.4.30.json").read_text(encoding="utf-8"))
++CATALOGS = {tuple(catalog["version"]): catalog for catalog in (CATALOG, PREVIOUS_CATALOG, DOCUMENTARY_CATALOG, SERIES_CATALOG, VOICE_CATALOG, CINEMATIC_CATALOG, PERFORMANCE_CATALOG, WORKFLOW_CATALOG, CHARACTER_CATALOG)}
  OPERATORS = CATALOG["operators"]
  TOKEN = re.compile("[0-9a-f]{32}", re.ASCII)
  MAX_MESSAGE = 8192
-@@ -40,7 +41,7 @@ AUTO_RUN = frozenset({
+@@ -40,7 +42,7 @@ AUTO_RUN = frozenset({
      "cad_snap", "cad_snap_angle", "camera_cut", "check_clearance",
      "check_screen_direction", "key_blocking_move", "key_pose", "place_actor",
      "rack_focus", "set_shot_range", "swap_blocking_roles", "track_gaze_bone",
@@ -1680,7 +2420,35 @@ index c429a3df4f930a58c5c162253c92040825b2b3d0..29f887f35c3bc4ee78cf8c6d46fb0e7f
  })
  _session = None
  _lock = None
-@@ -216,6 +217,12 @@ def invoke(item):
+@@ -168,7 +170,7 @@ def requests(directory, session, now):
+     return sorted(entries, key=lambda entry: (entry.get("queued_at", entry["expires_at"]), entry["id"]))
+ 
+ 
+-def operator_options(operator, values):
++def operator_options(operator, values, operator_key=None):
+     if not isinstance(values, dict) or len(values) > 16:
+         raise ValueError("Use a JSON object of operator properties.")
+     properties = operator.get_rna_type().properties
+@@ -181,7 +183,8 @@ def operator_options(operator, values):
+         allowed = {
+             "BOOLEAN": (bool,), "INT": (int,), "FLOAT": (int, float), "ENUM": (str,), "STRING": (str,)
+         }.get(prop.type, ())
+-        if type(value) not in allowed or type(value) is str and (len(value) > 256 or "\0" in value):
++        limit=4000 if operator_key=="build_weighted_character" and key=="specification" else 256
++        if type(value) not in allowed or type(value) is str and (len(value) > limit or "\0" in value):
+             raise ValueError(f"Invalid value for Blender property {key}.")
+         if type(value) in (int, float) and not max(-1_000_000, prop.hard_min) <= value <= min(1_000_000, prop.hard_max):
+             raise ValueError(f"Blender property {key} is outside its allowed range.")
+@@ -194,7 +197,7 @@ def invoke(item):
+     operator = getattr(bpy.ops.lightek, key)
+     options = dict(item["options"])
+     prompt = options.pop("prompt", None) if key == "portrait_generate" else None
+-    options = operator_options(operator, options)
++    options = operator_options(operator, options, key)
+     if prompt is not None and (
+         not isinstance(prompt, str) or not prompt.strip() or len(prompt.encode("utf-8")) > 256
+         or "\0" in prompt or options.get("mode") not in {"TEXT", "PHOTO"}
+@@ -216,6 +219,12 @@ def invoke(item):
      if "RUNNING_MODAL" in result or "INTERFACE" in result:
          return "opened", f"{entry['label']} opened in Blender. Finish it in Blender and check the result there."
      if result == {"FINISHED"}:
@@ -1693,7 +2461,7 @@ index c429a3df4f930a58c5c162253c92040825b2b3d0..29f887f35c3bc4ee78cf8c6d46fb0e7f
          if key in {"what_if_initialize", "what_if_library"}:
              from lightek_blender_tools.documentary_workspace import what_if_receipt
              return "completed", what_if_receipt(bpy.context)
-@@ -249,7 +256,11 @@ def settle(item, run):
+@@ -249,7 +258,11 @@ def settle(item, run):
          status, text = invoke(item) if run else ("cancelled", "Cancelled in Blender.")
      except (AttributeError, KeyError, OSError, RuntimeError, TypeError, ValueError) as error:
          status, text = "failed", " ".join(str(error).split())[:450] or "Blender could not run the tool."
@@ -2808,6 +3576,1119 @@ index 0000000000000000000000000000000000000000..7f5cccfcdea2925e897eb84ed901c966
 +    "workflow_run_dailies": {
 +      "label": "Run governed production dailies",
 +      "category": "production",
++      "invoke": false,
++      "modal": false
++    }
++  }
++}
+diff --git a/lightek_nevaeh_bridge/operators-3.4.30.json b/lightek_nevaeh_bridge/operators-3.4.30.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..7d6e082bd1b455e9e7ec0095e399663cd61d7018
+--- /dev/null
++++ b/lightek_nevaeh_bridge/operators-3.4.30.json
+@@ -0,0 +1,1107 @@
++{
++  "version": [
++    3,
++    4,
++    30
++  ],
++  "operators": {
++    "add_dialogue": {
++      "label": "Add Dialogue Audio at Playhead",
++      "category": "shot_tools",
++      "invoke": true,
++      "modal": true
++    },
++    "add_lower_third": {
++      "label": "Add Lower Third at Playhead",
++      "category": "production",
++      "invoke": false,
++      "modal": false
++    },
++    "add_scene_strip": {
++      "label": "Add Shot to Edit at Playhead",
++      "category": "screenplay",
++      "invoke": false,
++      "modal": false
++    },
++    "add_voice_profile": {
++      "label": "Add Voice Profile",
++      "category": "voice",
++      "invoke": false,
++      "modal": false
++    },
++    "analyze_generated_take": {
++      "label": "Generate Mouth Cues for Selected Take",
++      "category": "voice",
++      "invoke": false,
++      "modal": false
++    },
++    "append_asset": {
++      "label": "Append Collection",
++      "category": "shot_tools",
++      "invoke": false,
++      "modal": false
++    },
++    "apply_blocking_facing": {
++      "label": "Apply Actor Facing",
++      "category": "blocking",
++      "invoke": false,
++      "modal": false
++    },
++    "apply_character_style": {
++      "label": "Apply Character Shader Style",
++      "category": "character_creator",
++      "invoke": false,
++      "modal": false
++    },
++    "apply_cinematic_character": {
++      "label": "Apply Cinematic Setup",
++      "category": "cinematic_panel",
++      "invoke": false,
++      "modal": false
++    },
++    "apply_gate": {
++      "label": "Apply Cinema Gate and Glass",
++      "category": "grip",
++      "invoke": false,
++      "modal": false
++    },
++    "apply_generated_cues": {
++      "label": "Apply Selected Take Cues to Active Character",
++      "category": "voice",
++      "invoke": false,
++      "modal": false
++    },
++    "apply_take_voice_source": {
++      "label": "Apply Source Changes",
++      "category": "voice",
++      "invoke": false,
++      "modal": false
++    },
++    "artwork_apple_tools": {
++      "label": "Install Apple Command Line Tools",
++      "category": "portrait_studio",
++      "invoke": false,
++      "modal": true
++    },
++    "artwork_cancel": {
++      "label": "Cancel Artwork Job",
++      "category": "portrait_studio",
++      "invoke": false,
++      "modal": false
++    },
++    "artwork_setup": {
++      "label": "Setup Artwork Engine",
++      "category": "portrait_studio",
++      "invoke": false,
++      "modal": true
++    },
++    "attach_show_bible": {
++      "label": "Attach Editable Show Bible",
++      "category": "show_bibles",
++      "invoke": false,
++      "modal": false
++    },
++    "bind_voice_speaker": {
++      "label": "Bind Speaker to Actor",
++      "category": "voice",
++      "invoke": false,
++      "modal": false
++    },
++    "block_script_scene": {
++      "label": "Block Selected Scene",
++      "category": "screenplay",
++      "invoke": false,
++      "modal": false
++    },
++    "build_animated_short": {
++      "label": "Create One More Roll",
++      "category": "animated_short",
++      "invoke": false,
++      "modal": false
++    },
++    "build_camera": {
++      "label": "Create Shot Camera",
++      "category": "cameras",
++      "invoke": false,
++      "modal": false
++    },
++    "build_cutout": {
++      "label": "Build Rig from PNG Layers",
++      "category": "cutout",
++      "invoke": true,
++      "modal": true
++    },
++    "build_grip": {
++      "label": "Build Grip Rig From Active Camera",
++      "category": "grip",
++      "invoke": false,
++      "modal": false
++    },
++    "build_illustrated_actor": {
++      "label": "Build Illustrated Character",
++      "category": "illustrated_actor",
++      "invoke": false,
++      "modal": false
++    },
++    "build_image_prop": {
++      "label": "Build Prop from Image",
++      "category": "props",
++      "invoke": true,
++      "modal": true
++    },
++    "build_lighting_look": {
++      "label": "Build Actor-Follow Lighting",
++      "category": "lighting",
++      "invoke": false,
++      "modal": false
++    },
++    "build_multicam_dailies": {
++      "label": "Build Six-Angle Multicam Dailies",
++      "category": "stagecraft",
++      "invoke": false,
++      "modal": false
++    },
++    "build_practical": {
++      "label": "Add Practical or Gobo",
++      "category": "lighting",
++      "invoke": false,
++      "modal": false
++    },
++    "build_production": {
++      "label": "Build Production and Master Edit",
++      "category": "production",
++      "invoke": false,
++      "modal": false
++    },
++    "build_set": {
++      "label": "Build Set Scene",
++      "category": "production",
++      "invoke": false,
++      "modal": false
++    },
++    "build_show_bible_episode": {
++      "label": "Build Episode from Show Bible",
++      "category": "show_bibles",
++      "invoke": false,
++      "modal": false
++    },
++    "build_title": {
++      "label": "Build Title or Credits Scene",
++      "category": "production",
++      "invoke": false,
++      "modal": false
++    },
++    "cad_apply_dimensions": {
++      "label": "Apply Dimensions",
++      "category": "set_builder",
++      "invoke": false,
++      "modal": false
++    },
++    "cad_build": {
++      "label": "Build Set or Prop",
++      "category": "set_builder",
++      "invoke": true,
++      "modal": true
++    },
++    "cad_clone": {
++      "label": "Build Another Copy at Cursor",
++      "category": "set_builder",
++      "invoke": false,
++      "modal": false
++    },
++    "cad_export": {
++      "label": "Export Dimension Preset",
++      "category": "set_builder",
++      "invoke": true,
++      "modal": true
++    },
++    "cad_import": {
++      "label": "Load Dimension Preset",
++      "category": "set_builder",
++      "invoke": true,
++      "modal": true
++    },
++    "cad_load_defaults": {
++      "label": "Reset to Preset Dimensions",
++      "category": "set_builder",
++      "invoke": false,
++      "modal": false
++    },
++    "cad_measure_guide": {
++      "label": "Copy Guide Measurements",
++      "category": "set_builder",
++      "invoke": false,
++      "modal": false
++    },
++    "cad_monitor_screen": {
++      "label": "Choose Screen Image",
++      "category": "set_builder",
++      "invoke": true,
++      "modal": true
++    },
++    "cad_place_at_wall": {
++      "label": "Place Prop Along Wall",
++      "category": "set_builder",
++      "invoke": false,
++      "modal": false
++    },
++    "cad_snap": {
++      "label": "Snap Selected to Grid",
++      "category": "set_builder",
++      "invoke": false,
++      "modal": false
++    },
++    "cad_snap_angle": {
++      "label": "Snap Selected Heading",
++      "category": "set_builder",
++      "invoke": false,
++      "modal": false
++    },
++    "cad_use_guide": {
++      "label": "Use Selected as Guide",
++      "category": "set_builder",
++      "invoke": false,
++      "modal": false
++    },
++    "camera_cut": {
++      "label": "Cut to Camera at Playhead",
++      "category": "shot_tools",
++      "invoke": false,
++      "modal": false
++    },
++    "capture_cast": {
++      "label": "Set Formation Cast From Selection",
++      "category": "stagecraft",
++      "invoke": false,
++      "modal": false
++    },
++    "cast_created_character": {
++      "label": "Assign Blocking Role",
++      "category": "character_creator",
++      "invoke": false,
++      "modal": false
++    },
++    "character_set_height": {
++      "label": "Set Character Height",
++      "category": "character_height",
++      "invoke": false,
++      "modal": false
++    },
++    "check_clearance": {
++      "label": "Check Actor Spacing",
++      "category": "blocking",
++      "invoke": false,
++      "modal": false
++    },
++    "check_pocket_voice": {
++      "label": "Check Custom Voice Setup",
++      "category": "voice",
++      "invoke": false,
++      "modal": false
++    },
++    "check_scan_tools": {
++      "label": "Check Local Scan Tools",
++      "category": "scan_studio",
++      "invoke": false,
++      "modal": false
++    },
++    "check_screen_direction": {
++      "label": "Check Screen Direction and Eyelines",
++      "category": "grip",
++      "invoke": false,
++      "modal": false
++    },
++    "choose_assets": {
++      "label": "Choose Asset .blend",
++      "category": "shot_tools",
++      "invoke": true,
++      "modal": true
++    },
++    "choose_wardrobe_file": {
++      "label": "Choose Wardrobe .blend",
++      "category": "character_creator",
++      "invoke": true,
++      "modal": true
++    },
++    "clear_blocking_facing": {
++      "label": "Remove Live Facing",
++      "category": "blocking",
++      "invoke": false,
++      "modal": false
++    },
++    "correct_voice_syllables": {
++      "label": "Correct Syllable Split",
++      "category": "voice",
++      "invoke": true,
++      "modal": true
++    },
++    "create_character": {
++      "label": "Create Rigged Character",
++      "category": "character_creator",
++      "invoke": false,
++      "modal": false
++    },
++    "cut_dailies": {
++      "label": "Cut to Dailies Angle",
++      "category": "stagecraft",
++      "invoke": false,
++      "modal": false
++    },
++    "cutout_mouth": {
++      "label": "Import Cutout Lip Sync JSON",
++      "category": "cutout",
++      "invoke": true,
++      "modal": true
++    },
++    "edit_take_voice_source": {
++      "label": "Edit Take Source",
++      "category": "voice",
++      "invoke": false,
++      "modal": false
++    },
++    "equip_wardrobe": {
++      "label": "Equip Wardrobe",
++      "category": "character_creator",
++      "invoke": false,
++      "modal": false
++    },
++    "export_editorial": {
++      "label": "Export Editorial Timeline",
++      "category": "interchange",
++      "invoke": true,
++      "modal": true
++    },
++    "export_script": {
++      "label": "Export Fountain",
++      "category": "screenplay",
++      "invoke": true,
++      "modal": true
++    },
++    "export_utterance": {
++      "label": "Export Utterance JSON",
++      "category": "voice",
++      "invoke": true,
++      "modal": true
++    },
++    "form_group": {
++      "label": "Build Live Group Formation",
++      "category": "stagecraft",
++      "invoke": false,
++      "modal": false
++    },
++    "generate_voice": {
++      "label": "Generate Dialogue WAV",
++      "category": "voice",
++      "invoke": false,
++      "modal": false
++    },
++    "import_completed_scan": {
++      "label": "Import Completed Scan OBJ",
++      "category": "scan_studio",
++      "invoke": true,
++      "modal": true
++    },
++    "import_mouth": {
++      "label": "Import Rhubarb JSON at Playhead",
++      "category": "shot_tools",
++      "invoke": true,
++      "modal": true
++    },
++    "import_script": {
++      "label": "Import Fountain",
++      "category": "screenplay",
++      "invoke": true,
++      "modal": true
++    },
++    "import_utterance": {
++      "label": "Import Utterance JSON",
++      "category": "voice",
++      "invoke": true,
++      "modal": true
++    },
++    "insert_generated_take": {
++      "label": "Insert Selected Take at Playhead",
++      "category": "voice",
++      "invoke": false,
++      "modal": false
++    },
++    "key_blocking_move": {
++      "label": "Key Move to Mark",
++      "category": "blocking",
++      "invoke": false,
++      "modal": false
++    },
++    "key_pose": {
++      "label": "Key Selected Bones",
++      "category": "shot_tools",
++      "invoke": false,
++      "modal": false
++    },
++    "link_editorial_media": {
++      "label": "Link Render for Editorial",
++      "category": "interchange",
++      "invoke": true,
++      "modal": true
++    },
++    "list_system_voices": {
++      "label": "List System Voices",
++      "category": "voice",
++      "invoke": false,
++      "modal": false
++    },
++    "load_original_voice_input": {
++      "label": "Load Original Input",
++      "category": "voice",
++      "invoke": false,
++      "modal": false
++    },
++    "load_voice_starters": {
++      "label": "Load Havic and Nevaeh Starter Voices",
++      "category": "voice",
++      "invoke": false,
++      "modal": false
++    },
++    "lock_voice_timbre": {
++      "label": "Toggle Timbre Lock",
++      "category": "voice",
++      "invoke": false,
++      "modal": false
++    },
++    "new_dialogue": {
++      "label": "New Dialogue Scene",
++      "category": "shot_tools",
++      "invoke": false,
++      "modal": false
++    },
++    "new_script": {
++      "label": "New Fountain Screenplay",
++      "category": "screenplay",
++      "invoke": false,
++      "modal": false
++    },
++    "open_notes": {
++      "label": "Open Production Notes",
++      "category": "production",
++      "invoke": false,
++      "modal": false
++    },
++    "open_reference_canvas": {
++      "label": "Open Reference Canvas",
++      "category": "reference_canvas",
++      "invoke": false,
++      "modal": false
++    },
++    "open_script": {
++      "label": "Open Script at Selected Scene",
++      "category": "screenplay",
++      "invoke": false,
++      "modal": false
++    },
++    "open_show_bible": {
++      "label": "Open Show Bible",
++      "category": "show_bibles",
++      "invoke": false,
++      "modal": false
++    },
++    "open_studio_workspace": {
++      "label": "Open Lightek Studio Workspace",
++      "category": "studio_workspace",
++      "invoke": false,
++      "modal": false
++    },
++    "open_voice_text": {
++      "label": "Edit Voice Text",
++      "category": "voice",
++      "invoke": false,
++      "modal": false
++    },
++    "place_actor": {
++      "label": "Place Anchor at Mark",
++      "category": "blocking",
++      "invoke": false,
++      "modal": false
++    },
++    "place_motion": {
++      "label": "Add Motion at Playhead",
++      "category": "cutout",
++      "invoke": false,
++      "modal": false
++    },
++    "place_prop_motion": {
++      "label": "Add Prop Motion at Playhead",
++      "category": "props",
++      "invoke": false,
++      "modal": false
++    },
++    "portrait_auto_trace": {
++      "label": "Auto Trace & Mark Mouth",
++      "category": "portrait_studio",
++      "invoke": false,
++      "modal": true
++    },
++    "portrait_build": {
++      "label": "Build Portrait Rig",
++      "category": "portrait_studio",
++      "invoke": false,
++      "modal": false
++    },
++    "portrait_canvas": {
++      "label": "Open Artwork Canvas",
++      "category": "portrait_studio",
++      "invoke": false,
++      "modal": false
++    },
++    "portrait_generate": {
++      "label": "Generate Artwork",
++      "category": "portrait_studio",
++      "invoke": false,
++      "modal": true
++    },
++    "portrait_import": {
++      "label": "Load Portrait Image",
++      "category": "portrait_studio",
++      "invoke": true,
++      "modal": true
++    },
++    "portrait_mark": {
++      "label": "Mark Portrait",
++      "category": "portrait_studio",
++      "invoke": true,
++      "modal": true
++    },
++    "pose_capture_sample": {
++      "label": "Try Sample Wave",
++      "category": "pose_capture",
++      "invoke": false,
++      "modal": false
++    },
++    "pose_capture_video": {
++      "label": "Animate from Local Video",
++      "category": "pose_capture",
++      "invoke": true,
++      "modal": true
++    },
++    "practice_cutout": {
++      "label": "Add Practice Character",
++      "category": "cutout",
++      "invoke": false,
++      "modal": false
++    },
++    "queue_exr_edit": {
++      "label": "Queue Edit’s Blender Shots",
++      "category": "finishing",
++      "invoke": false,
++      "modal": false
++    },
++    "queue_exr_shot": {
++      "label": "Queue Current Shot",
++      "category": "finishing",
++      "invoke": false,
++      "modal": false
++    },
++    "rack_focus": {
++      "label": "Key Rack Focus",
++      "category": "grip",
++      "invoke": false,
++      "modal": false
++    },
++    "recover_voice_session": {
++      "label": "Recover Session From Disk",
++      "category": "voice",
++      "invoke": false,
++      "modal": false
++    },
++    "reference_build_photo": {
++      "label": "Convert Photo to 2.5D",
++      "category": "reference_canvas",
++      "invoke": false,
++      "modal": false
++    },
++    "reference_build_scene": {
++      "label": "Build Layered Scene",
++      "category": "reference_canvas",
++      "invoke": false,
++      "modal": false
++    },
++    "reference_clear": {
++      "label": "Remove Layer Assignment",
++      "category": "reference_canvas",
++      "invoke": false,
++      "modal": false
++    },
++    "reference_display": {
++      "label": "View Reference",
++      "category": "reference_canvas",
++      "invoke": false,
++      "modal": false
++    },
++    "reference_export": {
++      "label": "Export Selected Layer PNG",
++      "category": "reference_canvas",
++      "invoke": true,
++      "modal": true
++    },
++    "reference_import": {
++      "label": "Import Reference Image",
++      "category": "reference_canvas",
++      "invoke": true,
++      "modal": true
++    },
++    "reference_return": {
++      "label": "Return to 3D Viewport",
++      "category": "reference_canvas",
++      "invoke": false,
++      "modal": false
++    },
++    "reference_trace": {
++      "label": "Trace a Layer",
++      "category": "reference_canvas",
++      "invoke": true,
++      "modal": true
++    },
++    "reference_whole": {
++      "label": "Use Entire Reference as Layer",
++      "category": "reference_canvas",
++      "invoke": false,
++      "modal": false
++    },
++    "refresh_outline": {
++      "label": "Refresh Scene Outline",
++      "category": "screenplay",
++      "invoke": false,
++      "modal": false
++    },
++    "refresh_voice_session": {
++      "label": "Rebuild Voice Session",
++      "category": "voice",
++      "invoke": false,
++      "modal": false
++    },
++    "release_group": {
++      "label": "Release Selected Followers",
++      "category": "stagecraft",
++      "invoke": false,
++      "modal": false
++    },
++    "relink_voice_wav": {
++      "label": "Relink WAV",
++      "category": "voice",
++      "invoke": true,
++      "modal": true
++    },
++    "remove_render_job": {
++      "label": "Remove Selected Queue Item",
++      "category": "finishing",
++      "invoke": false,
++      "modal": false
++    },
++    "remove_voice_profile": {
++      "label": "Remove Voice Profile",
++      "category": "voice",
++      "invoke": false,
++      "modal": false
++    },
++    "remove_wardrobe": {
++      "label": "Unequip Slot",
++      "category": "character_creator",
++      "invoke": false,
++      "modal": false
++    },
++    "render_preview": {
++      "label": "Render Preview MP4",
++      "category": "shot_tools",
++      "invoke": false,
++      "modal": false
++    },
++    "repeat_prop": {
++      "label": "Repeat Prop Across Layer",
++      "category": "props",
++      "invoke": false,
++      "modal": false
++    },
++    "restore_voice_revision": {
++      "label": "Restore Session Revision",
++      "category": "voice",
++      "invoke": false,
++      "modal": false
++    },
++    "retry_voice_native_pace": {
++      "label": "Retry at Native Pace",
++      "category": "voice",
++      "invoke": false,
++      "modal": false
++    },
++    "revert_voice_lane": {
++      "label": "Revert to Source",
++      "category": "voice",
++      "invoke": false,
++      "modal": false
++    },
++    "run_exr_queue": {
++      "label": "Render EXR and Cryptomatte Queue",
++      "category": "finishing",
++      "invoke": false,
++      "modal": false
++    },
++    "run_local_scan": {
++      "label": "Reconstruct and Import Scan",
++      "category": "scan_studio",
++      "invoke": false,
++      "modal": true
++    },
++    "save_voice_contour": {
++      "label": "Save Pitch as Character Contour",
++      "category": "voice",
++      "invoke": false,
++      "modal": false
++    },
++    "select_created_face": {
++      "label": "Select Face Mesh",
++      "category": "character_creator",
++      "invoke": false,
++      "modal": false
++    },
++    "set_asset_append": {
++      "label": "Append Collection from Blend",
++      "category": "set_asset_library",
++      "invoke": true,
++      "modal": true
++    },
++    "set_asset_glb": {
++      "label": "Export Built-in Asset as GLB",
++      "category": "set_asset_library",
++      "invoke": true,
++      "modal": true
++    },
++    "set_asset_insert": {
++      "label": "Insert Set Asset",
++      "category": "set_asset_library",
++      "invoke": false,
++      "modal": false
++    },
++    "set_asset_save": {
++      "label": "Save Custom Collection",
++      "category": "set_asset_library",
++      "invoke": true,
++      "modal": true
++    },
++    "set_shot_range": {
++      "label": "Apply Range and FPS",
++      "category": "shot_tools",
++      "invoke": false,
++      "modal": false
++    },
++    "set_voice_take_mastering": {
++      "label": "Apply Loudness Settings to Take",
++      "category": "voice",
++      "invoke": false,
++      "modal": false
++    },
++    "stage_parentheticals": {
++      "label": "Stage Parentheticals in Shot",
++      "category": "stagecraft",
++      "invoke": false,
++      "modal": false
++    },
++    "stem_apply": {
++      "label": "Apply Compiled Plan",
++      "category": "stem_scene",
++      "invoke": false,
++      "modal": false
++    },
++    "stem_compile": {
++      "label": "Compile Direction",
++      "category": "stem_scene",
++      "invoke": false,
++      "modal": false
++    },
++    "stem_example": {
++      "label": "Load Direction Example",
++      "category": "stem_scene",
++      "invoke": false,
++      "modal": false
++    },
++    "stem_export": {
++      "label": "Export Compiled Plan",
++      "category": "stem_scene",
++      "invoke": true,
++      "modal": true
++    },
++    "stress_voice_syllable": {
++      "label": "Set Syllable Stress",
++      "category": "voice",
++      "invoke": true,
++      "modal": true
++    },
++    "studio_apply_motion": {
++      "label": "Apply Saved Motion at Playhead",
++      "category": "character_studio",
++      "invoke": false,
++      "modal": false
++    },
++    "studio_build_character": {
++      "label": "Build 2D / 2.5D Character",
++      "category": "character_studio",
++      "invoke": false,
++      "modal": false
++    },
++    "studio_capture_motion": {
++      "label": "Capture Pose",
++      "category": "character_studio",
++      "invoke": false,
++      "modal": false
++    },
++    "studio_character_camera": {
++      "label": "Frame Character in Camera",
++      "category": "character_studio",
++      "invoke": false,
++      "modal": false
++    },
++    "studio_character_layer": {
++      "label": "Choose or Replace PNG",
++      "category": "character_studio",
++      "invoke": true,
++      "modal": true
++    },
++    "studio_clear_layer": {
++      "label": "Clear Artwork",
++      "category": "character_studio",
++      "invoke": false,
++      "modal": false
++    },
++    "studio_export_motion": {
++      "label": "Export Motion JSON",
++      "category": "character_studio",
++      "invoke": true,
++      "modal": true
++    },
++    "studio_import_motion": {
++      "label": "Import Motion JSON",
++      "category": "character_studio",
++      "invoke": true,
++      "modal": true
++    },
++    "studio_make_relief": {
++      "label": "Create Editable Depth Mesh",
++      "category": "character_studio",
++      "invoke": false,
++      "modal": false
++    },
++    "studio_practice_layers": {
++      "label": "Load Practice Layers",
++      "category": "character_studio",
++      "invoke": false,
++      "modal": false
++    },
++    "studio_save_motion": {
++      "label": "Save Motion Template",
++      "category": "character_studio",
++      "invoke": false,
++      "modal": false
++    },
++    "studio_switch_relief": {
++      "label": "Switch Flat / Relief",
++      "category": "character_studio",
++      "invoke": false,
++      "modal": false
++    },
++    "style_stylized_human": {
++      "label": "Apply Hair and Colors",
++      "category": "character_creator",
++      "invoke": false,
++      "modal": false
++    },
++    "suggest_character": {
++      "label": "Suggest Body Layers and Joints",
++      "category": "reference_canvas",
++      "invoke": false,
++      "modal": false
++    },
++    "swap_blocking_roles": {
++      "label": "Swap Anchor and Target",
++      "category": "blocking",
++      "invoke": false,
++      "modal": false
++    },
++    "switch_character_ik": {
++      "label": "Match and Switch IK/FK",
++      "category": "character_creator",
++      "invoke": false,
++      "modal": false
++    },
++    "template_apply": {
++      "label": "Apply Template",
++      "category": "template_library",
++      "invoke": false,
++      "modal": false
++    },
++    "template_lesson": {
++      "label": "Open Practice Scene",
++      "category": "template_library",
++      "invoke": false,
++      "modal": false
++    },
++    "template_save_motion": {
++      "label": "Save Motion to Project",
++      "category": "template_library",
++      "invoke": false,
++      "modal": false
++    },
++    "template_smooth_motion": {
++      "label": "Save Smoothed Copy",
++      "category": "template_library",
++      "invoke": false,
++      "modal": false
++    },
++    "track_gaze_bone": {
++      "label": "Track Gaze Bone",
++      "category": "blocking",
++      "invoke": false,
++      "modal": false
++    },
++    "weather_build": {
++      "label": "Build Weather",
++      "category": "weather",
++      "invoke": false,
++      "modal": false
++    },
++    "weather_clear": {
++      "label": "Clear Generated Weather",
++      "category": "weather",
++      "invoke": false,
++      "modal": false
++    },
++    "weather_preset": {
++      "label": "Load Weather Preset",
++      "category": "weather",
++      "invoke": false,
++      "modal": false
++    },
++    "workshop_cue": {
++      "label": "Add Experience Cue at Playhead",
++      "category": "creator_workshop",
++      "invoke": false,
++      "modal": false
++    },
++    "workshop_export": {
++      "label": "Export Creator Plan",
++      "category": "creator_workshop",
++      "invoke": true,
++      "modal": true
++    },
++    "workshop_export_geometry": {
++      "label": "Export Location Geometry",
++      "category": "creator_workshop",
++      "invoke": true,
++      "modal": true
++    },
++    "workshop_hero": {
++      "label": "Create or Update Hero",
++      "category": "creator_workshop",
++      "invoke": false,
++      "modal": false
++    },
++    "workshop_load_hero": {
++      "label": "Load Selected Hero Profile",
++      "category": "creator_workshop",
++      "invoke": false,
++      "modal": false
++    },
++    "workshop_location": {
++      "label": "Build Location",
++      "category": "creator_workshop",
++      "invoke": false,
++      "modal": false
++    },
++    "workshop_preview": {
++      "label": "Stage Power Preview",
++      "category": "creator_workshop",
++      "invoke": false,
++      "modal": false
++    },
++    "world_air_preset": {
++      "label": "Set Atmosphere",
++      "category": "world_conditions",
++      "invoke": false,
++      "modal": false
++    },
++    "world_earth_gravity": {
++      "label": "Set Standard Earth Gravity",
++      "category": "world_conditions",
++      "invoke": false,
++      "modal": false
++    },
++    "world_sightline": {
++      "label": "Check Sightline",
++      "category": "world_conditions",
++      "invoke": false,
++      "modal": false
++    },
++    "open_documentary_workspace": {
++      "label": "Open Documentary Workspace",
++      "category": "documentary",
++      "invoke": false,
++      "modal": false
++    },
++    "documentary_generate": {
++      "label": "Generate Documentary",
++      "category": "documentary",
++      "invoke": false,
++      "modal": true
++    },
++    "documentary_render": {
++      "label": "Render Latest Documentary",
++      "category": "documentary",
++      "invoke": false,
++      "modal": true
++    },
++    "documentary_status": {
++      "label": "Documentary Production Status",
++      "category": "documentary",
++      "invoke": false,
++      "modal": false
++    },
++    "what_if_initialize": {
++      "label": "Initialize WHAT IF? Series",
++      "category": "documentary",
++      "invoke": false,
++      "modal": false
++    },
++    "what_if_library": {
++      "label": "WHAT IF? Episode Library",
++      "category": "documentary",
++      "invoke": false,
++      "modal": false
++    },
++    "what_if_courtyard": {
++      "label": "Add Cinematic Courtyard",
++      "category": "documentary",
++      "invoke": false,
++      "modal": false
++    },
++    "what_if_walk_study": {
++      "label": "Add Courtyard Walk Study",
++      "category": "documentary",
++      "invoke": false,
++      "modal": false
++    },
++    "workflow_status": {
++      "label": "Production workflow status",
++      "category": "production",
++      "invoke": false,
++      "modal": false
++    },
++    "workflow_run_dailies": {
++      "label": "Run governed production dailies",
++      "category": "production",
++      "invoke": false,
++      "modal": false
++    },
++    "build_weighted_character": {
++      "label": "Build Weighted Human from Specification",
++      "category": "character_creator",
 +      "invoke": false,
 +      "modal": false
 +    }

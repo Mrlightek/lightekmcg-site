@@ -725,7 +725,15 @@ export function mountMeshEditor(root) {
       return {origin,direction:sub(point,origin)};
     },
     clipped:point=>perspective()&&point[2]>=cameraDistance*.94,
-    place:placeOnPaper,finish:finishPaperChain
+    place:placeOnPaper,finish:finishPaperChain,
+    geometry(next){
+      if(mesh.head)throw new Error('Duplicate the Head as Mesh before adding traced geometry.');
+      const before=mesh;
+      replace(next,true);
+      if(before!==mesh)remember(before);
+      if(mesh.curves?.length){mode.value='curve';contourPanel.open=true;activeCurve=mesh.curves.length-1;activeKnot=0;}
+      syncCurves();
+    }
   });
 
   function dragOffset([x, y], anchor) {

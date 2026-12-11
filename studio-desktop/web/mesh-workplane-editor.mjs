@@ -1,3 +1,5 @@
+import {changeTracingLayer,useTracingOutline} from './mesh-tracing.mjs';
+import {drawTracing,mountTracing,tracingMarkup} from './mesh-tracing-editor.mjs';
 import {add,scale,sub} from './mesh-topology.mjs';
 import {planeAxes,planeUnits,newWorkplanes,newWorkplane,validateWorkplanes,
   meshBoundsFrame,resolveWorkplane,planePoint,planeCoordinates,planeIntersection,snapPlaneCoordinates} from './mesh-workplanes.mjs';
@@ -39,6 +41,7 @@ export const workplaneMarkup=`
       <button type="button" data-wp-finish>End chain or contour</button>
       <output data-wp-coordinate></output>
     </fieldset>
+    ${tracingMarkup}
     <fieldset data-wp-image-panel hidden><legend>Reference image</legend>
       <label>Image <input type="file" data-wp-file accept="image/png,image/jpeg,image/webp"></label>
       <button type="button" data-wp-clear-image>Remove image</button>
@@ -97,6 +100,29 @@ export function mountWorkplanes(panel,api){
   const activePlane=()=>state().planes[active];
   const convert=n=>round(n/planeUnits[state().units]);
   const targets=()=>({bounds:meshBoundsFrame(api.mesh()),...api.targets()});
+  const sheet=()=>activePlane()?.sheets?.[layer];
+  const referenceLayer=()=>sheet()?.layers.find(item=>item.kind==='reference');
+  const referenceImage=()=>sheet()?referenceLayer()?.image:activePlane()?.image;
+  const saveSheet=next=>update({sheets:{...activePlane().sheets,[layer]:next}});
+  function changeImage(image){
+    if(!sheet()){update({image});return;}
+    if(referenceLayer()?.locked)throw new Error('Unlock the Original reference layer before changing its image.');
+    saveSheet(changeTracingLayer(sheet(),'reference',{image}));
+  }
+  let drawingZoom=245;
+  const tracing=mountTracing(get('[data-tracing-panel]'),{
+    sheet,key:()=>activePlane()?activePlane().id+':'+layer:null,seed:()=>activePlane()?.image,
+    convert,metres:n=>n*planeUnits[state().units],save:saveSheet,paint:api.paint,status:api.status,
+    parametric:()=>!!api.mesh().head,
+    start(){tool.value='';api.finish();},
+    threshold:()=>Math.max(.003,16/drawingZoom),
+    geometry(value,scope){
+      const frame=workingFrame();
+      if(!frame)throw new Error('Choose an available attachment for this plane.');
+      api.geometry(useTracingOutline(api.mesh(),value,p=>planePoint(frame,p[0],p[1]),scope));
+      tracing.stop();api.paint();
+    }
+  });
   function sync(){
     const current=state(), planes=current.planes;
     if(active>=planes.length||active<0)active=planes.length?0:-1;
@@ -107,7 +133,7 @@ export function mountWorkplanes(panel,api){
     for(const key of ['fields','place-panel','image-panel'])get('[data-wp-'+key+']').hidden=!plane;
     get('[data-wp-remove]').disabled=!plane;
     get('[data-wp-face]').disabled=!plane;
-    if(!plane)return;
+    if(!plane){tracing.sync();return;}
     layer=Math.min(layer,plane.count-1);
     layerMenu.replaceChildren(...Array.from({length:plane.count},(_,i)=>new Option('Layer '+(i+1),i)));
     layerMenu.value=String(layer);
@@ -123,11 +149,16 @@ export function mountWorkplanes(panel,api){
       get('[data-wp-origin="'+i+'"]').value=String(convert(plane.origin[i]));
       get('[data-wp-rotation="'+i+'"]').value=String(plane.rotation[i]);
     }
-    get('[data-wp-image-controls]').hidden=!plane.image;
-    if(plane.image)for(const key of ['width','u','v','opacity']){
-      get('[data-wp-image="'+key+'"]').value=String(key==='opacity'?plane.image[key]:convert(plane.image[key]));
+    const image=referenceImage(),locked=!!referenceLayer()?.locked;
+    get('[data-wp-image-controls]').hidden=!image;
+    if(image)for(const key of ['width','u','v','opacity']){
+      const input=get('[data-wp-image="'+key+'"]');
+      input.value=String(key==='opacity'?image[key]:convert(image[key]));
+      input.disabled=locked;
     }
-    get('[data-wp-clear-image]').disabled=!plane.image;
+    get('[data-wp-file]').disabled=locked;
+    get('[data-wp-clear-image]').disabled=!image||locked;
+    tracing.sync();
     // Reference images are editor-only. Parametric meshes accept guides, not added vertices.
     get('[data-wp-place-panel]').hidden=!!api.mesh().head;
   }
@@ -180,18 +211,24 @@ export function mountWorkplanes(panel,api){
       }
     }
     const property=input.dataset.wpImage;
-    if(property&&p.image)update({image:{...p.image,[property]:input.valueAsNumber*(property==='opacity'?1:factor)}});
+    const image=referenceImage();
+    if(property&&image)changeImage({...image,[property]:input.valueAsNumber*(property==='opacity'?1:factor)});
   }
   panel.addEventListener('change',event=>run(()=>{
     const input=event.target;
     if(input===get('[data-wp-file]'))return;
     if(input===unit){
       const from=planeUnits[state().units],to=planeUnits[input.value];
-      if(from!==to){for(const k of ['u','v']){const field=get('[data-wp-'+k+']');field.value=String(round(field.valueAsNumber*from/to));}}
+      if(from!==to){
+        for(const key of ['wp-u','wp-v','trace-u','trace-v','trace-size']){
+          const field=get('[data-'+key+']');
+          if(Number.isFinite(field.valueAsNumber))field.value=String(round(field.valueAsNumber*from/to));
+        }
+      }
       save({...state(),units:input.value});
     }else if(input===activeMenu){active=Number(input.value);layer=0;sync();api.paint();}
-    else if(input===layerMenu){layer=Number(input.value);api.paint();}
-    else if(input===tool){measured=null;api.finish();api.paint();}
+    else if(input===layerMenu){layer=Number(input.value);sync();api.paint();}
+    else if(input===tool){if(tool.value)tracing.stop();measured=null;api.finish();api.paint();}
     else if(input===labels||input===snapped)api.paint();
     else settings(input);
   }));
@@ -215,21 +252,21 @@ export function mountWorkplanes(panel,api){
         const factor=planeUnits[current.units];
         place(...['u','v'].map(k=>get('[data-wp-'+k+']').valueAsNumber*factor));
       }else if(button.matches('[data-wp-finish]')){measured=null;api.finish();api.paint();}
-      else if(button.matches('[data-wp-clear-image]'))update({image:undefined});
+      else if(button.matches('[data-wp-clear-image]'))changeImage(undefined);
     });
   });
   get('[data-wp-file]').addEventListener('change',async event=>{
-    const input=event.target,file=input.files[0],plane=activePlane(),version=context;
+    const input=event.target,file=input.files[0],plane=activePlane(),version=context,imageLayer=layer;
     input.value='';
     if(!file||!plane)return;
     try{
       const result=await localImage(file);
-      if(version!==context||plane.id!==activePlane()?.id||!api.visible())return;
-      update({image:{...result,width:1,u:0,v:0,opacity:.45}});
+      if(version!==context||plane.id!==activePlane()?.id||imageLayer!==layer||!api.visible())return;
+      changeImage({...result,width:1,u:0,v:0,opacity:.45});
     }catch(error){api.status(error.message);}
   });
 
-  function drawReference(ctx,frame,reference,screen,perspective){
+  function drawReference(ctx,frame,reference,screen,perspective,layerOpacity=1){
     if(!reference)return;
     if(!cache.has(reference.src)){
       if(cache.size>=8)cache.delete(cache.keys().next().value);
@@ -240,7 +277,7 @@ export function mountWorkplanes(panel,api){
     if(!image)return;
     const rows=perspective?5:1,wide=reference.width,tall=wide/reference.aspect;
     const point=(u,v)=>screen(planePoint(frame,reference.u+(u-.5)*wide,reference.v+(.5-v)*tall));
-    ctx.save();ctx.globalAlpha=reference.opacity;
+    ctx.save();ctx.globalAlpha=reference.opacity*layerOpacity;
     for(let i=0;i<rows;i++)for(let j=0;j<rows;j++){
       const x=i/rows,y=j/rows,x1=(i+1)/rows,y1=(j+1)/rows;
       const corners=[[x,y],[x1,y],[x1,y1],[x,y1]];
@@ -252,6 +289,7 @@ export function mountWorkplanes(panel,api){
     ctx.restore();
   }
   function draw(ctx,screen,view){
+    drawingZoom=view.zoom;
     const current=state();
     if(!current.planes.length)return false;
     const reference=targets(),frameList=[];
@@ -261,11 +299,17 @@ export function mountWorkplanes(panel,api){
         if(frame)frameList.push({plane,index,layer:i,frame,live:index===active&&i===layer});
       }
     });
-    frameList.sort((a,b)=>Number(a.live)-Number(b.live));
+    frameList.sort((a,b)=>screen(a.frame.origin)[2]-screen(b.frame.origin)[2]);
     for(const {plane,index,layer:i,frame,live} of frameList){
       const [u,v]=planeCoordinates(frame,view.center),size=Math.min(view.perspective?view.distance*.55:6,520/view.zoom);
       const nominal=plane.spacing,step=nominal*Math.max(1,Math.ceil((live?12:24)/(nominal*view.zoom)));
-      if(live)drawReference(ctx,frame,plane.image,screen,view.perspective);
+      const value=plane.sheets?.[i];
+      if(value){
+        const reference=value.layers.find(layer=>layer.kind==='reference')?.image;
+        drawTracing(ctx,value,frame,screen,{zoom:view.zoom,reference,clipped:api.clipped,
+          selected:item=>tracing.selected(item,live),
+          drawReference:(image,opacity)=>drawReference(ctx,frame,image,screen,view.perspective,opacity)});
+      }else if(live)drawReference(ctx,frame,plane.image,screen,view.perspective);
       const line=(a,b)=>{
         const start=screen(a),end=screen(b);
         if(api.clipped(start)||api.clipped(end))return;
@@ -310,7 +354,7 @@ export function mountWorkplanes(panel,api){
         ctx.fillText(length,middle[0]+9,middle[1]-8);
       }
     }
-    if(!hover||!tool.value)return;
+    if(!hover||(!tool.value&&!tracing.active()))return;
     const p=screen(hover.world);
     if(api.clipped(p))return;
     ctx.beginPath();ctx.arc(p[0],p[1],4.5,0,Math.PI*2);
@@ -318,10 +362,20 @@ export function mountWorkplanes(panel,api){
   }
   return{
     sync,draw,cursor,workingFrame,
-    reset(){context++;active=state().planes.length?0:-1;layer=0;tool.value='';hover=null;measured=null;api.finish();sync();},
+    reset(){context++;active=state().planes.length?0:-1;layer=0;tool.value='';hover=null;measured=null;tracing.reset();api.finish();sync();},
     clearMeasurement(){measured=null;},
-    move(point){hover=tool.value&&point?hit(point):null;return !!tool.value;},
+    move(point){
+      const enabled=tool.value||tracing.active();
+      hover=enabled&&point?hit(point):null;
+      return !!enabled;
+    },
     click(point){
+      if(tracing.active()){
+        const value=hit(point);
+        if(!value)api.status('Face the working plane to trace.');
+        else tracing.click([...value.uv,0],Math.max(.003,16/drawingZoom));
+        return true;
+      }
       if(!tool.value||api.mesh().head)return false;
       run(()=>{const value=hit(point);if(!value)throw new Error('Choose a view facing the working plane or rotate Perspective.');place(...value.uv);});
       return true;

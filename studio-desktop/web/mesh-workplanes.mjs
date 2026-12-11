@@ -1,3 +1,4 @@
+import {validateTracingSheet} from './mesh-tracing.mjs';
 import {add,dot,scale,sub} from './mesh-topology.mjs';
 import {rotateStructuralPoint} from './mesh-structure.mjs';
 
@@ -27,15 +28,23 @@ export function validateWorkplanes(state){
       !range(plane.interval,.0001,12)||![-.5,0,.5].includes(plane.anchor)||
       !/^(local|bounds|ring[0-6])$/.test(plane.target))throw new Error('Invalid construction plane settings.');
     ids.add(plane.id);
-    if(plane.image){
-      const im=plane.image;
-      if(typeof im.src!=='string'||im.src.length>1400000||
-        !/^data:image\/(png|jpeg);base64,[a-zA-Z0-9+/]+={0,2}$/.test(im.src)||
-        !range(im.aspect,.01,100)||!range(im.width,.001,24)||!range(im.opacity,0,1)||
-        !range(im.u,-12,12)||!range(im.v,-12,12))throw new Error('Invalid reference image settings.');
+    if(plane.image!==undefined)validateWorkplaneImage(plane.image);
+    if(plane.sheets!==undefined){
+      if(!plane.sheets||typeof plane.sheets!=='object'||Array.isArray(plane.sheets))throw new Error('Invalid tracing surfaces.');
+      for(const [layer,sheet] of Object.entries(plane.sheets)){
+        if(!/^[0-7]$/.test(layer)||Number(layer)>=plane.count)throw new Error('Keep each tracing sheet on an existing layer.');
+        validateTracingSheet(sheet,validateWorkplaneImage);
+      }
     }
   }
   states.add(state);
+}
+
+function validateWorkplaneImage(im){
+  if(!im||typeof im.src!=='string'||im.src.length>1400000||
+    !/^data:image\/(png|jpeg);base64,[a-zA-Z0-9+/]+={0,2}$/.test(im.src)||
+    !range(im.aspect,.01,100)||!range(im.width,.001,24)||!range(im.opacity,0,1)||
+    !range(im.u,-12,12)||!range(im.v,-12,12))throw new Error('Invalid reference image settings.');
 }
 
 export function meshBoundsFrame(mesh){

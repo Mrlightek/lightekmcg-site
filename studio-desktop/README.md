@@ -387,3 +387,13 @@ Use **Attach to → Mesh bounds** to follow the current dimensions of a modeled 
 Choose a local reference image to position it on the working plane. **Image width**, **Image U/V**, and **Opacity** control its scale, position, and visibility. Workplane settings and embedded references persist in the Studio project. Reference images are viewport guides and are drawn on the selected layer of their plane set.
 
 Run `node studio-desktop/test/mesh-workplanes.mjs` for projection, snap, units, attachment, and persistence checks. Run `studio-desktop/test/mesh-workplane-workspace.cjs` with Node and Playwright against the local Studio worker. Set `LTK_TEST_OUTPUT` to capture a dimensioned loft and Head attachment studies.
+
+### Backlit tracing paper
+
+In **Graph paper**, select a working layer, choose **Face plane**, then **Add tracing sheet to layer**. Load a local image in **Reference image**, position it, and lock **Original reference**. Turn on **Backlight** for a light drawing surface. Each sheet holds four editable layers in the same U/V coordinates. Use the layer controls to show, hide, lock, change opacity, or reorder them. You can inspect a locked layer while its marks stay protected.
+
+Use **Transparent outlines** to trace points, line paths, and Bézier paths. Choose **Close path** for a closed contour. Select an existing mark to reposition it, adjust its size, or edit a Bézier knot or handle. Click the drawing or enter precise U/V values. The graph-paper snap setting applies to mouse placement. The **Grayscale stippling** layer uses pen size and gray value. The **Color pointillism** layer uses pen size and ink color. Each parallel layer or separate plane can carry its own sheet.
+
+**Use outline as geometry** transfers outline points, line edges, and editable curves through the current plane frame. Choose **Closed paths only** to transfer matched contours for lofting without including open details. Transferred geometry and the original traced marks can then be edited separately. Reference pixels, gray dots, and color dots remain on their tracing layers.
+
+Run `node studio-desktop/test/mesh-tracing.mjs` to verify coordinate registration and conversion. The Playwright workflow `studio-desktop/test/mesh-tracing-workspace.cjs` verifies hand-placed drawing operations, lock and layer controls, native loft, and project reopening. Set `LTK_TEST_OUTPUT` to save the tracing stages and the study.

@@ -1,3 +1,4 @@
+import {mountWorkplanes,workplaneMarkup} from './mesh-workplane-editor.mjs';
 import {buildHead, changeHeadRing, defaultHeadRelationship, headDimensions, contourDimensions, headFrames, headRegions, headSurfaceControls, headWithContour, updateHeadRelationship, withHeadDetail} from './mesh-head.mjs';
 import {contourKnot, contourRing, loftContours, sampleContour, smoothContour} from './mesh-contours.mjs';
 import {appendPrimitive, createPrimitive, modelingPrimitives} from './mesh-primitives.mjs';
@@ -32,7 +33,7 @@ export function mountMeshEditor(root) {
         <button type="button" data-mesh="close">Done</button></header>
       <div class="mesh-bar">
         <label>Select <select data-mode><option value="vertex">Vertex</option><option value="edge">Edge</option><option value="face">Face</option><option value="curve">Contour</option></select></label>
-        <label>View <select data-view><option>Front</option><option>Side</option><option>Top</option><option value="Orbit">Perspective</option></select></label>
+        <label>View <select data-view><option>Front</option><option>Side</option><option>Top</option><option value="Orbit">Perspective</option><option value="Paper">Work plane</option></select></label>
         <label>Shading <select data-shading><option>Solid</option><option>Wireframe</option></select></label>
         <button type="button" data-mesh="fit">Fit view</button>
         <button type="button" data-mesh="undo">Undo</button><button type="button" data-mesh="redo">Redo</button>
@@ -41,6 +42,7 @@ export function mountMeshEditor(root) {
       <div class="mesh-body">
         <canvas width="${width}" height="${height}" tabindex="0" aria-label="Mesh modeling viewport"></canvas>
         <div class="mesh-tools">
+          ${workplaneMarkup}
           <section data-head-panel hidden>
             <fieldset><legend>Head dimensions</legend>${headFields(headDimensions,'head')}</fieldset>
             <fieldset><legend>Contour dimensions and position</legend>
@@ -182,6 +184,11 @@ export function mountMeshEditor(root) {
   }
   const headPanel = get('[data-head-panel]'), headRegion = get('[data-head-region]');
   let headChange, headFrame = 0;
+  // Keep editor annotations while regenerating the parametric Head.
+  function rebuildHead(spec,source=mesh) {
+    const result=buildHead(spec);
+    return source.workplanes?{...result,workplanes:source.workplanes}:result;
+  }
   function syncStructure() {
     if(!mesh.head)return;
     const spec=mesh.head, i=Number(headRegion.value), link=spec.rings[i].relationship??defaultHeadRelationship();
@@ -221,7 +228,7 @@ export function mountMeshEditor(root) {
           next=updateHeadRelationship(spec,i,{[key]:setting});
         }
       }
-      replace(buildHead(next),true);remember(previous);
+      replace(rebuildHead(next),true);remember(previous);
       if(previous.points.length!==mesh.points.length)selected=[];
       status(''); paint();
     } catch(error) { status(error.message); }
@@ -251,7 +258,7 @@ export function mountMeshEditor(root) {
     try {
       const next = ring ? changeHeadRing(spec,index,key,value) :
         {...spec,[key]:value};
-      replace(buildHead(next),false);
+      replace(rebuildHead(next),false);
       if (key === 'samples' || key === 'subdivisions') selected = [];
       const mate = [...headPanel.querySelectorAll('[data-head-key]')]
         .find(other=>other!==input && other.dataset.headKey===key && other.dataset.scope===input.dataset.scope);
@@ -328,7 +335,7 @@ export function mountMeshEditor(root) {
       knots[id] = {p: xyz, in: add(original.in, delta), out: add(original.out, delta)};
     } else knots[id] = {...original, [part]:xyz};
     list[index] = {...current, knots};
-    return source.head ? buildHead(headWithContour(source.head,index,list[index])) : {...source,curves:list};
+    return source.head ? rebuildHead(headWithContour(source.head,index,list[index]),source) : {...source,curves:list};
   }
   function curveCommand(operation) {
     if (mesh.head && !['curve-set','curve-read','curve-smooth'].includes(operation)) {
@@ -372,7 +379,7 @@ export function mountMeshEditor(root) {
         if (operation === 'curve-delete') list[activeCurve] = {...current, knots:current.knots.filter((_, i) => i !== activeKnot)};
         if (operation === 'curve-closed') list[activeCurve] = {...current, closed:get('[data-curve-closed]').checked};
         if (operation === 'curve-smooth') list[activeCurve] = smoothContour(current, get('[data-tension]').valueAsNumber);
-        replace(mesh.head ? buildHead(headWithContour(mesh.head,activeCurve,list[activeCurve])) : {...mesh,curves:list}, true);
+        replace(mesh.head ? rebuildHead(headWithContour(mesh.head,activeCurve,list[activeCurve])) : {...mesh,curves:list}, true);
         if (operation === 'curve-add') { activeKnot = current.knots.length; partMenu.value = 'p'; }
       }
     }
@@ -410,7 +417,9 @@ export function mountMeshEditor(root) {
 
   function paint() {
     const ca = Math.cos(yaw), sa = Math.sin(yaw), cb = Math.cos(pitch), sb = Math.sin(pitch);
-    basis = views[view.value] ?? [[ca, 0, -sa], [-sa * sb, cb, -ca * sb], [sa * cb, sb, ca * cb]];
+    const working=view.value==='Paper'?paper.workingFrame():null;
+    basis=working?[working.right,working.up,working.normal]:
+      view.value==='Paper'?views.Front:views[view.value]??[[ca,0,-sa],[-sa*sb,cb,-ca*sb],[sa*cb,sb,ca*cb]];
     projected = mesh.points.map(screen);
     edges = meshEdges(mesh);
     triangles = meshTriangles(mesh).map(part => ({
@@ -423,7 +432,7 @@ export function mountMeshEditor(root) {
     })).sort((a, b) => a.depth - b.depth);
     ctx.fillStyle = '#15191f';
     ctx.fillRect(0, 0, width, height);
-    drawGrid();
+    if(!paper.draw(ctx,screen,{center,zoom,distance:cameraDistance,perspective:perspective()}))drawGrid();
     const wire = shading.value === 'Wireframe';
     const light = unit(add(basis[2], add(scale(basis[1], .8), scale(basis[0], -.5))));
     for (const {face, ids, xy} of triangles) {
@@ -460,6 +469,7 @@ export function mountMeshEditor(root) {
       }
     });
     if (mode.value === 'curve') drawContours();
+    paper.cursor(ctx,screen);
     if (hover && brush.value) {
       ctx.strokeStyle = '#ffc080'; ctx.lineWidth = 1.5;
       circle(ctx, ...hover, Number(get('[data-radius]').value) * zoom * projectionScale(surfaceAt(hover)?.depth ?? 0)); ctx.stroke();
@@ -599,6 +609,7 @@ export function mountMeshEditor(root) {
         throw new Error('Use Duplicate as Mesh to change the Head topology.');
       }
       if (operation === 'close') {
+        cancelAnimationFrame(paperFrame);paperFrame=0;
         finishGesture(false);
         root.hidden = true;
         finished();
@@ -628,7 +639,7 @@ export function mountMeshEditor(root) {
         if (!from.length) return;
         const previous = mesh;
         replace(from[from.length - 1], true);
-        from.pop(); to.push(previous); selected = []; syncCurves(); syncHead();
+        from.pop(); to.push(previous); selected = []; finishPaperChain(); paper.clearMeasurement(); syncCurves(); syncHead(); paper.sync();
       } else {
         if (mode.value === 'curve' && operation !== 'scale-all' && operation !== 'point') {
           throw new Error('Choose Vertex, Edge or Face to edit the mesh.');
@@ -666,6 +677,56 @@ export function mountMeshEditor(root) {
     const size = zoom * projectionScale(depth);
     return add(scale(basis[0], x / size), scale(basis[1], -y / size));
   };
+
+  let paperChain=null,paperFrame=0;
+  function finishPaperChain(){paperChain=null;}
+  function placeOnPaper(kind,point,plane){
+    const previous=mesh;
+    let measured=null;
+    if(kind==='contour'){
+      const curves=[...contours()];
+      const continuing=paperChain?.kind==='contour'&&paperChain.plane===plane&&curves[paperChain.index];
+      const index=continuing?paperChain.index:curves.length;
+      const curve=continuing?curves[index]:{closed:false,knots:[]};
+      if(curve.knots.some(k=>Math.hypot(...sub(k.p,point))<1e-7))throw new Error('This contour already has a knot at that point.');
+      curves[index]=smoothContour({...curve,knots:[...curve.knots,contourKnot(point)]});
+      replace({...mesh,curves},true);
+      paperChain={kind,plane,index};
+      mode.value='curve';contourPanel.open=true;activeCurve=index;activeKnot=curves[index].knots.length-1;partMenu.value='p';
+      syncCurves();
+    }else{
+      let index=mesh.points.findIndex(p=>Math.hypot(...sub(p,point))<1e-7);
+      let next=mesh;
+      if(index===-1){index=mesh.points.length;next=meshEdit(mesh,'point',[],point);}
+      if(kind==='edge'&&paperChain?.kind==='edge'&&paperChain.index!==index){
+        if(!meshEdges(next).some(edge=>edgeKey(edge)===edgeKey([paperChain.index,index]))){
+          next=meshEdit(next,'connect',[paperChain.index,index]);
+        }
+        measured=[next.points[paperChain.index],next.points[index]];
+      }
+      if(next!==mesh)replace(next,true);
+      paperChain=kind==='edge'?{kind,index}:null;
+      mode.value='vertex';selected=[index];
+    }
+    place.checked=false;brush.value='';
+    if(mesh!==previous)remember(previous);
+    return measured;
+  }
+  const paper=mountWorkplanes(get('[data-workplanes-panel]'),{
+    mesh:()=>mesh,visible:()=>!root.hidden,paint,status,
+    commit(next){commitHeadInput();const before=mesh;replace({...mesh,workplanes:next.workplanes},true);remember(before);},
+    face(frame){view.value='Paper';center=[...frame.origin];paint();},
+    targets:()=>mesh.head?Object.fromEntries(headFrames(mesh.head).map((frame,i)=>['ring'+i,frame])):{},
+    targetLabels:()=>mesh.head?headRegions.map((name,i)=>['ring'+i,name]):[],
+    ray([x,y]){
+      const point=add(center,planar([x-width/2,y-height/2]));
+      if(!perspective())return {origin:add(point,scale(basis[2],30)),direction:scale(basis[2],-1)};
+      const origin=add(center,scale(basis[2],cameraDistance));
+      return {origin,direction:sub(point,origin)};
+    },
+    clipped:point=>perspective()&&point[2]>=cameraDistance*.94,
+    place:placeOnPaper,finish:finishPaperChain
+  });
 
   function dragOffset([x, y], anchor) {
     const locked = axis(), origin = screen(anchor);
@@ -711,6 +772,7 @@ export function mountMeshEditor(root) {
     if (event.button === 2 && !perspective()) return;
     try {
       if (event.button === 2) gesture = {kind: 'orbit', origin: p, yaw, pitch};
+      else if (paper.click(p)) return;
       else if (mode.value === 'curve') {
         const control = pickControl(p);
         if (control) {
@@ -748,7 +810,10 @@ export function mountMeshEditor(root) {
   canvas.addEventListener('pointermove', event => {
     const p = pointer(event);
     hover = p;
-    if (!gesture && !brush.value) return;
+    if (!gesture && !brush.value) {
+      if(paper.move(p)&&!paperFrame)paperFrame=requestAnimationFrame(()=>{paperFrame=0;if(!root.hidden)paint();});
+      return;
+    }
     try {
       if (gesture) {
         const [x, y] = sub(p, gesture.origin);
@@ -783,7 +848,7 @@ export function mountMeshEditor(root) {
   canvas.addEventListener('pointerup', () => finishGesture(false));
   canvas.addEventListener('pointercancel', () => finishGesture(true));
   canvas.addEventListener('lostpointercapture', () => finishGesture(true));
-  canvas.addEventListener('pointerleave', () => { hover = null; paint(); });
+  canvas.addEventListener('pointerleave', () => { hover = null; paper.move(null); paint(); });
   view.addEventListener('change', paint);
   shading.addEventListener('change', paint);
   primitive.addEventListener('change', updatePrimitive);
@@ -837,7 +902,7 @@ export function mountMeshEditor(root) {
       activeCurve = mesh.head ? 3 : 0; activeKnot = 0; partMenu.value = 'p'; syncCurves();
       get('[data-proportional]').checked = false; get('[data-mirror]').value = 'Off';
       get('[data-loft-first]').value = '1'; get('[data-loft-last]').value = '';
-      updatePrimitive();
+      updatePrimitive(); paper.reset();
       axes.forEach(input => { input.value = '0'; });
       get('[data-mesh-name]').textContent = object.name;
       status('');

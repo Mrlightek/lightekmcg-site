@@ -1,3 +1,4 @@
+import {validateWorkplanes} from './mesh-workplanes.mjs';
 import {validateStructuralSurface} from './mesh-integrity.mjs';
 import {validateHead} from './mesh-head.mjs';
 import {meshSurface} from './mesh-topology.mjs';
@@ -113,6 +114,7 @@ export function validateStage3D(stage,duration=60) {
     }
     if(object.kind==='mesh'){
       if(object.topology!==undefined){
+        validateWorkplanes(object.topology?.workplanes);
         if(object.topology?.head!==undefined){
           validateHead(object.topology.head);
           if(object.topology.head.structure)validateStructuralSurface(object.topology);

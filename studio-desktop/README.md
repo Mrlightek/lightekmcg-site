@@ -375,3 +375,15 @@ New Heads preserve symmetry across X. In **Structural relationships**, select wh
 The reusable resolver accepts parent IDs, absolute measurements, proportions of arbitrary reference dimensions, bounded sizes, aligned positions, parent-space frames, relative or absolute orientation and explicit axis overrides. Contour transitions use monotone interpolation between existing samples. Structured lofts reject overlapping contour bands, invalid face geometry, open or disconnected surfaces, inconsistent winding, inverted edits and detected triangle intersections. Invalid adjustments keep the previous geometry.
 
 Run `node studio-desktop/test/mesh-structure.mjs` for the non-Head relationship example and geometry checks. The browser workflow `studio-desktop/test/mesh-structure-workspace.cjs` verifies live Head resizing, overrides, rejection and reopening. Set `LTK_TEST_OUTPUT` to save the visual demonstration.
+
+### 3D graph paper
+
+Open **Graph paper** in **Mesh Modeling** and choose **Add plane**. Choose XY, XZ, or YZ, choose a unit, and enter the grid spacing, origin offset, and XYZ rotation. Use **Parallel planes** and **Plane interval** for a stack. Select a **Working layer**. **Face plane** gives an orthographic view aligned to that layer. The labels and U/V entry fields use the selected unit. The XZ plane uses +X for U and −Z for V so successive layers move up in +Y.
+
+Choose **Vertex**, **Edge chain**, or **Bézier knots** and click on the plane, or enter U/V and choose **Place at U,V**. Snapping is evaluated in the plane's own coordinates. An edge chain can span layers. Its latest span shows the three-dimensional length in the chosen unit. Bézier placement starts a separate contour when the plane or layer changes. Close or smooth those contours in **Bézier contours**, then loft them in the usual way. Matching the starting knots and their order keeps the loft seam aligned.
+
+Use **Attach to → Mesh bounds** to follow the current dimensions of a modeled object. On a parametric Head, attach to a named structural contour to follow its center and orientation. **Normal anchor** chooses the low, middle, or high extent along the plane's base normal. Plane offsets and parallel intervals remain in physical units. On a Head, the planes serve as construction guides. Use **Duplicate as Mesh** to add geometry by tracing.
+
+Choose a local reference image to position it on the working plane. **Image width**, **Image U/V**, and **Opacity** control its scale, position, and visibility. Workplane settings and embedded references persist in the Studio project. Reference images are viewport guides and are drawn on the selected layer of their plane set.
+
+Run `node studio-desktop/test/mesh-workplanes.mjs` for projection, snap, units, attachment, and persistence checks. Run `studio-desktop/test/mesh-workplane-workspace.cjs` with Node and Playwright against the local Studio worker. Set `LTK_TEST_OUTPUT` to capture a dimensioned loft and Head attachment studies.

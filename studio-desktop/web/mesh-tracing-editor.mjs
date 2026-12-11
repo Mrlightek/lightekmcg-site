@@ -1,3 +1,4 @@
+import {automationMarkup,mountTraceAutomation} from './mesh-trace-automation-editor.mjs';
 import {planePoint} from './mesh-workplanes.mjs';
 import {sampleContour,smoothContour} from './mesh-contours.mjs';
 import {tracingLayers,newTracingSheet,changeTracingLayer,addTracingDot,addTracingKnot,editTracingKnot} from './mesh-tracing.mjs';
@@ -40,6 +41,7 @@ export const tracingMarkup=`
       </div>
       <label>Transfer <select data-trace-scope><option value="all">All outline marks</option><option value="closed">Closed paths only</option></select></label>
       <button type="button" data-trace-geometry>Use outline as geometry</button>
+      ${automationMarkup}
     </div>
   </fieldset>`;
 
@@ -49,6 +51,7 @@ const optionText=layer=>tracingLayers[layer.kind]+(layer.visible?'':' (hidden)')
 
 export function mountTracing(panel,api){
   const get=key=>panel.querySelector('[data-trace-'+key+']');
+  const automation=mountTraceAutomation(panel.querySelector('[data-trace-automation]'),api);
   let kind='outline',context=null,selection=null,continuing=-1;
   const layer=()=>api.sheet()?.layers.find(layer=>layer.kind===kind);
   function sync(){
@@ -57,6 +60,7 @@ export function mountTracing(panel,api){
     panel.hidden=key===null;
     get('add').hidden=!!sheet;
     get('controls').hidden=!sheet;
+    automation.sync();
     if(!sheet)return;
     const layers=sheet.layers,current=layer(),i=layers.indexOf(current);
     get('backlight').checked=sheet.backlight;
@@ -179,7 +183,7 @@ export function mountTracing(panel,api){
       if(button===get('close')){
         const i=pathIndex(),path=l.paths[i];
         if(!path||path.knots.length<3)throw new Error('A closed path needs at least three knots.');
-        let closed={...path,closed:true};
+        let closed={...path,generated:false,closed:true};
         if(path.kind==='bezier')closed=smoothContour(closed);
         continuing=-1;commit({paths:l.paths.map((p,j)=>i===j?closed:p)});return;
       }
@@ -197,13 +201,13 @@ export function mountTracing(panel,api){
         else commit({paths:l.paths.map((path,i)=>{
           if(i!==selected.path)return path;
           const knots=path.knots.filter((_,j)=>j!==selected.knot);
-          return {...path,knots,closed:path.closed&&knots.length>=3};
+          return {...path,generated:false,knots,closed:path.closed&&knots.length>=3};
         }).filter(path=>path.knots.length)});
       }
     });
   });
   return {sync,
-    reset(){context=null;selection=null;continuing=-1;kind='outline';get('size').value='';get('tool').value='';},
+    reset(){automation.reset();context=null;selection=null;continuing=-1;kind='outline';get('size').value='';get('tool').value='';},
     stop(){get('tool').value='';continuing=-1;},
     active:()=>api.sheet()&&kind!=='reference'&&!!get('tool').value,
     click(p,radius){run(()=>place(p,radius));},

@@ -112,10 +112,18 @@ export function mountWorkplanes(panel,api){
   let drawingZoom=245;
   const tracing=mountTracing(get('[data-tracing-panel]'),{
     sheet,key:()=>activePlane()?activePlane().id+':'+layer:null,seed:()=>activePlane()?.image,
-    convert,metres:n=>n*planeUnits[state().units],save:saveSheet,paint:api.paint,status:api.status,
+    convert,metres:n=>n*planeUnits[state().units],save:saveSheet,paint:api.paint,status:api.status,visible:api.visible,
     parametric:()=>!!api.mesh().head,
     start(){tool.value='';api.finish();},
     threshold:()=>Math.max(.003,16/drawingZoom),
+    transfer(value){
+      const frame=workingFrame(),current=state(),plane=activePlane();
+      if(!frame||!plane)throw new Error('Select the construction plane before transferring contours.');
+      const workplanes={...current,planes:current.planes.map(p=>p===plane?{...p,sheets:{...p.sheets,[layer]:value}}:p)};
+      validateWorkplanes(workplanes);
+      api.geometry(useTracingOutline({...api.mesh(),workplanes},value,p=>planePoint(frame,p[0],p[1]),'generated',plane.id+':'+layer));
+      tracing.stop();sync();api.paint();
+    },
     geometry(value,scope){
       const frame=workingFrame();
       if(!frame)throw new Error('Choose an available attachment for this plane.');

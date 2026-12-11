@@ -1,0 +1,451 @@
+diff --git a/lightek_blender_tools/__init__.py b/lightek_blender_tools/__init__.py
+index b82ef204e0d1f3dd1802d56c11e594c8d0880160..78907a280304452aad81aa99adee5144ac696091 100644
+--- a/lightek_blender_tools/__init__.py
++++ b/lightek_blender_tools/__init__.py
+@@ -1,7 +1,7 @@
+ bl_info = {
+     "name": "Lightek Studio",
+     "author": "LightekMCG",
+-    "version": (3, 4, 34),
++    "version": (3, 4, 35),
+     "blender": (3, 6, 0),
+     "location": "3D Viewport > Sidebar > Lightek",
+     "description": "Set up dialogue shots, animate characters and render previews",
+diff --git a/lightek_blender_tools/reconstruction.py b/lightek_blender_tools/reconstruction.py
+index 402fa0cef5d6235168e551c9c614f20e4bfa6adb..86d307467682dc3099e7c11ea4103923547a8440 100644
+--- a/lightek_blender_tools/reconstruction.py
++++ b/lightek_blender_tools/reconstruction.py
+@@ -7,6 +7,7 @@ import bpy
+ import numpy as np
+ 
+ from . import pbr_map_builder as pbr, procedural_surface as brushes, reconstruction_math as math
++from . import reference_points
+ 
+ FIT_KEY="Reference fit"
+ MAX_PIXELS=16_000_000
+@@ -44,6 +45,12 @@ def read_spec(raw):
+         if view["kind"] in ("front","profile") and (len(view.get("landmarks",{}))>96 or
+                 not isinstance(view.get("registration"),list) or len(view["registration"])<2):
+             raise ValueError("Front and profile fitting need two or more registration anchors.")
++    if raw.get("pigment_sampling","pixels") not in ("pixels","points"):
++        raise ValueError("Use pixel or adaptive point pigmentation.")
++    spacing=raw.get("point_min_spacing",2)
++    seed=raw.get("point_seed",19)
++    if spacing not in (2,4,8) or type(seed) is not int or not 0<=seed<2**32:
++        raise ValueError("Use a 2, 4 or 8 pixel spacing and a 32-bit point seed.")
+     return {**raw,"resolution":n}
+ 
+ 
+@@ -68,6 +75,14 @@ def source_pixels(workflow,view):
+         bpy.data.images.remove(image)
+ 
+ 
++def adaptive_points(view,rgb,spec):
++    """Anchor refinement to the existing annotated eye, jaw and other features."""
++    x0,y0,_,_=view["crop"]
++    features=[(item[1]-x0,item[2]-y0) for item in view.get("landmarks",{}).values()]
++    return reference_points.sample(rgb,features,seed=spec.get("point_seed",19),
++                                   minimum_spacing=spec.get("point_min_spacing",2))
++
++
+ def registration(view, vertices):
+     axes=np.array([[1.,0,0],[0,0,-1.]]) if view["kind"]=="front" else np.array([[0.,-1.,0],[0,0,-1.]])
+     frame=view["landmarks"]
+@@ -257,13 +272,30 @@ def skin_layers(body,raw,sources):
+     centers=[]
+     colors=[]
+     regional_data=[]
+-    for view,rgb in sources:
++    prepared=[]
++    use_points=spec.get("pigment_sampling")=="points"
++    point_counts={}
++    for view,original in sources:
++        support=None
++        rgb=original
++        if use_points:
++            samples=adaptive_points(view,original,spec)
++            valid_points=reference_points.skin_points(samples,view)
++            rgb,support=reference_points.interpolate(samples,valid_points)
++            point_counts[view["key"]]={"total":len(samples.xy),"skin":int(valid_points.sum())}
++        prepared.append((view,rgb,support,original))
+         x0,y0,_,_=view["crop"]
+         for sample in view.get("samples",[]):
+             key,index,x,y=sample
+             if not 0<=index<len(model) or not (x0+6<=x<x0+rgb.shape[1]-6 and y0+6<=y<y0+rgb.shape[0]-6):
+                 raise ValueError("Pigmentation samples must be inside the source crop.")
+-            color=np.median(rgb[y-y0-6:y-y0+7,x-x0-6:x-x0+7].reshape(-1,3),axis=0)
++            patch=rgb[y-y0-6:y-y0+7,x-x0-6:x-x0+7]
++            if support is not None:
++                eligible=support[y-y0-6:y-y0+7,x-x0-6:x-x0+7]>.3
++                if not np.any(eligible):
++                    continue
++                patch=patch[eligible]
++            color=np.median(patch.reshape(-1,3),axis=0)
+             c=math.chromatic_color(color,np.asarray(standard@math.LUMA),cap=.44)
+             centers.append(fit[index])
+             colors.append(.58*c+.42*standard)
+@@ -289,13 +321,18 @@ def skin_layers(body,raw,sources):
+     total=np.zeros_like(regional)
+     weights=np.zeros(len(flat),np.float32)
+     source_detail=np.zeros(len(flat),np.float32)
+-    for view,rgb in sources:
++    for view,rgb,support,original in prepared:
+         if view["kind"] not in {"front","profile"}:
+             continue
+         low=math.box_blur(rgb,4)
+-        raw,w,iy,ix=projection(flat,normals[mask],view,low,model)
++        projected=rgb if support is not None else low
++        raw,w,iy,ix=projection(flat,normals[mask],view,projected,model)
++        if support is not None:
++            w*=support[iy,ix]
+         # Use local texture energy as a bounded intensity modifier. It never becomes a height value.
+-        lower_detail=np.abs((rgb-low)@math.LUMA)
++        if support is not None:
++            low=math.box_blur(original,4)
++        lower_detail=np.abs((original-low)@math.LUMA)
+         local_energy=math.box_blur(np.minimum(lower_detail,.05),5)
+         source_detail+=local_energy[iy,ix]*w
+         total+=math.chromatic_color(raw,regional@math.LUMA,cap=.43)*w[:,None]
+@@ -348,7 +385,8 @@ def skin_layers(body,raw,sources):
+     math.pad_layers(mask,[v for k,v in layers.items() if k!="observed"],5)
+     layers["normal"]=pbr.normal_map(layers["relief_m"],resolution/.17,False)
+     layers["uv_coverage"]=mask.astype(np.float32)
+-    report={"body_uv_texels":int(mask.sum()),"source_influenced_texels":int((coverage>.15).sum()),
++    report={"pigmentation_sampling":"adaptive_points" if use_points else "pixels",
++            "point_counts":point_counts,"body_uv_texels":int(mask.sum()),"source_influenced_texels":int((coverage>.15).sum()),
+                         "head_uv_texels":int((z>midz-.175).sum()),
+             "head_source_texels":int(((z>midz-.175)&(coverage>.15)).sum()),
+             "max_reference_weight":.54,"skin_samples":regional_data,
+diff --git a/lightek_blender_tools/reconstruction_panel.py b/lightek_blender_tools/reconstruction_panel.py
+index 3d35e18020d2801efe5877bcdd7c3c81cf0f4cfd..a35e16b879ff5869366ba824a72dbc49a9aa180c 100644
+--- a/lightek_blender_tools/reconstruction_panel.py
++++ b/lightek_blender_tools/reconstruction_panel.py
+@@ -5,7 +5,7 @@ import json
+ import bpy
+ from bpy.props import EnumProperty, PointerProperty, StringProperty
+ 
+-from . import reconstruction as tool, workflow_panel
++from . import reconstruction as tool, reference_points, workflow_panel
+ 
+ 
+ def specification(context, direct):
+@@ -46,11 +46,69 @@ class LTK_OT_character_reference_fit(bpy.types.Operator):
+         return {"FINISHED"}
+ 
+ 
++class LTK_OT_character_reference_points(bpy.types.Operator):
++    bl_idname="lightek.character_reference_points"
++    bl_label="Build Stippling and Pointillism"
++    bl_options={"REGISTER","UNDO"}
++    specification: StringProperty()
++    index: bpy.props.IntProperty(name="Reference view index", min=0, max=5)
++
++    def execute(self,context):
++        import numpy as np
++        try:
++            spec=specification(context,self.specification.strip())
++            body=tool.body_for(context.active_object)
++            view=spec["views"][self.index]
++            rgb,source=tool.source_pixels(workflow_panel.current(),view)
++            points=tool.adaptive_points(view,rgb,spec)
++            continuous,_=reference_points.interpolate(points)
++            maps={"stippling":reference_points.dot_image(points)[::-1],
++                  "pointillism":tool.pbr.srgb(reference_points.dot_image(points, ground=.77*continuous+.008))[::-1],
++                  "point_gradient":tool.pbr.srgb(continuous)[::-1]}
++            images=tool.pbr.pack_maps(view["key"]+" points",maps,retain=True)
++            for key in ("pointillism","point_gradient"):
++                images[key].colorspace_settings.name="sRGB"
++            # One vertex-only mesh retains the exact same coordinates and source samples.
++            mesh=bpy.data.meshes.new(view["key"]+" • Reference samples")
++            mesh.vertices.add(len(points.xy))
++            xy=np.zeros((len(points.xy),3),np.float32)
++            xy[:,:2]=points.xy+view["crop"][:2]
++            mesh.vertices.foreach_set("co",xy.ravel())
++            rgba=np.ones((len(points.xy),4),np.float32)
++            rgba[:,:3]=points.rgb
++            mesh.color_attributes.new(name="Source RGB linear",type="FLOAT_COLOR",domain="POINT").data.foreach_set("color",rgba.ravel())
++            for label,values in (("Gray linear",points.gray),("Spacing source pixels",points.spacing),
++                                 ("Radius source pixels",reference_points.radii(points)),
++                                 ("Skin sample",reference_points.skin_points(points,view))):
++                attribute=mesh.attributes.new(name=label,type="FLOAT",domain="POINT")
++                attribute.data.foreach_set("value",np.asarray(values,dtype=np.float32))
++            mesh.update()
++            obj=bpy.data.objects.new(mesh.name,mesh)
++            context.collection.objects.link(obj)
++            obj.hide_render=True
++            obj.hide_set(True)
++            obj["reference_board_key"]=view["key"]
++            obj["reference_sha256"]=source["sha256"]
++            obj["reference_crop_xyxy"]=view["crop"]
++            obj["point_seed"]=spec.get("point_seed",19)
++            obj["minimum_spacing"]=spec.get("point_min_spacing",2)
++            analysis=body.get("lightek_reference_analysis",{})
++            point_views={k:dict(v.items()) for k,v in analysis.items()}
++            point_views.setdefault(view["key"],{}).update({name:image.name for name,image in images.items()})
++            body["lightek_reference_analysis"]=point_views
++            self.report({"INFO"},f"Built {len(points.xy):,} shared reference points.")
++        except (ValueError,RuntimeError,TypeError,AttributeError,IndexError,KeyError,OSError) as error:
++            self.report({"ERROR"},str(error))
++            return {"CANCELLED"}
++        return {"FINISHED"}
++
++
+ class LTK_OT_character_reference_skin(bpy.types.Operator):
+     bl_idname="lightek.character_reference_skin"
+     bl_label="Bake Reference Skin Layers"
+     bl_options={"REGISTER","UNDO"}
+     specification: StringProperty()
++    use_points: bpy.props.BoolProperty(name="Use adaptive point colors",default=False)
+ 
+     def execute(self,context):
+         try:
+@@ -59,6 +117,8 @@ class LTK_OT_character_reference_skin(bpy.types.Operator):
+             if not raw:
+                 raise ValueError("Fit the weighted character and review its neutral shape before baking.")
+             spec=tool.read_spec(json.loads(raw))
++            if self.use_points:
++                spec={**spec,"pigment_sampling":"points"}
+             workflow=workflow_panel.current()
+             layers,result=tool.skin_layers(body,spec,[(view,tool.source_pixels(workflow,view)[0]) for view in spec["views"]])
+             variants,images=tool.packed_materials(body,layers,spec.get("base_linear_rgb",(.27,.133,.079)))
+@@ -95,7 +155,7 @@ class LTK_OT_character_reference_analysis(bpy.types.Operator):
+     bl_label="View Reference Analysis"
+     index: bpy.props.IntProperty(name="Reference view index",min=0,max=5)
+     layer: EnumProperty(name="Analysis layer",items=tuple((name,name.replace("_"," ").title(),"") for name in
+-                      ("grayscale","contrast","edges","fine","sketch","contours","region_mask")))
++                      ("grayscale","contrast","edges","fine","sketch","contours","region_mask","stippling","pointillism","point_gradient")))
+ 
+     def invoke(self,context,event):
+         return context.window_manager.invoke_props_dialog(self,width=420)
+@@ -126,24 +186,29 @@ class LTK_PT_character_reconstruction(bpy.types.Panel):
+     def draw(self,context):
+         self.layout.prop(context.scene,"lightek_character_reference_document")
+         self.layout.operator("lightek.character_reference_fit")
++        self.layout.operator("lightek.character_reference_points").index=context.scene.lightek_point_reference_index
++        self.layout.prop(context.scene,"lightek_point_reference_index")
+         self.layout.operator("lightek.character_reference_analysis")
+         self.layout.operator("lightek.character_reference_skin")
++        self.layout.operator("lightek.character_reference_skin",text="Bake Pointillism to Skin").use_points=True
+         row=self.layout.row(align=True)
+         for mode in tool.MODES:
+             row.operator("lightek.character_skin_variant",text=mode.title()).mode=mode
+ 
+ 
+-CLASSES=(LTK_OT_character_reference_fit,LTK_OT_character_reference_skin,LTK_OT_character_skin_variant,
++CLASSES=(LTK_OT_character_reference_fit,LTK_OT_character_reference_points,LTK_OT_character_reference_skin,LTK_OT_character_skin_variant,
+          LTK_OT_character_reference_analysis,LTK_PT_character_reconstruction)
+ 
+ 
+ def register():
+     for cls in CLASSES:
+         bpy.utils.register_class(cls)
++    bpy.types.Scene.lightek_point_reference_index=bpy.props.IntProperty(name="Point reference view",min=0,max=5)
+     bpy.types.Scene.lightek_character_reference_document=PointerProperty(name="Reference specification",type=bpy.types.Text)
+ 
+ 
+ def unregister():
+     del bpy.types.Scene.lightek_character_reference_document
++    del bpy.types.Scene.lightek_point_reference_index
+     for cls in reversed(CLASSES):
+         bpy.utils.unregister_class(cls)
+diff --git a/lightek_blender_tools/reference_points.py b/lightek_blender_tools/reference_points.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..c576d8a958b2971c3c3bdac404aec1f44787d870
+--- /dev/null
++++ b/lightek_blender_tools/reference_points.py
+@@ -0,0 +1,161 @@
++"""Adaptive image samples shared by stippling, pointillism and UV pigmentation."""
++
++from dataclasses import dataclass
++
++import numpy as np
++
++from .reconstruction_math import LUMA, polygon_mask
++
++
++@dataclass(frozen=True)
++class ReferencePoints:
++    xy: np.ndarray
++    rgb: np.ndarray
++    gray: np.ndarray
++    spacing: np.ndarray
++    shape: tuple[int, int]
++
++
++def _integral(values):
++    return np.pad(values, ((1, 0), (1, 0))).cumsum(0, dtype=np.float64).cumsum(1)
++
++
++def _sum(table, x, y, right, bottom):
++    return table[bottom, right] - table[y, right] - table[bottom, x] + table[y, x]
++
++
++def sample(rgb, features=(), *, seed=19, minimum_spacing=2):
++    """Density follows image contrast plus the vicinity of annotated features."""
++    if rgb.ndim != 3 or rgb.shape[2] != 3 or not rgb.size or rgb.shape[0] * rgb.shape[1] > 3_000_000:
++        raise ValueError("Use one RGB crop with at most 3 million pixels.")
++    if minimum_spacing not in (2, 4, 8) or type(seed) is not int or not 0 <= seed < 2**32:
++        raise ValueError("Use a supported spacing and a 32-bit seed.")
++    height, width = rgb.shape[:2]
++    features = np.asarray(features, dtype=float).reshape(-1, 2)
++    if len(features) > 96 or not np.isfinite(features).all():
++        raise ValueError("Use at most 96 finite feature positions.")
++    gray = np.asarray(rgb @ LUMA, dtype=np.float32)
++    gray_sum, gray_square = _integral(gray), _integral(gray * gray)
++    chroma = np.asarray(rgb[:, :, 0] - rgb[:, :, 2], dtype=np.float32)
++    chroma_sum, chroma_square = _integral(chroma), _integral(chroma * chroma)
++    x, y = np.meshgrid(np.arange(0, width, 16), np.arange(0, height, 16))
++    x, y = x.ravel(), y.ravel()
++    rng = np.random.default_rng(seed)
++    locations, spacing = [], []
++    window = max(12., min(width, height) * .036)
++    for size in (16, 8, 4, 2):
++        if not x.size:
++            break
++        right, bottom = np.minimum(x+size,width), np.minimum(y+size,height)
++        area = (right-x)*(bottom-y)
++        mean = _sum(gray_sum,x,y,right,bottom)/area
++        contrast = np.maximum(0, _sum(gray_square,x,y,right,bottom)/area-mean**2)
++        hue = _sum(chroma_sum,x,y,right,bottom)/area
++        contrast += .45*np.maximum(0,_sum(chroma_square,x,y,right,bottom)/area-hue**2)
++        nearby = np.zeros(x.shape,dtype=bool)
++        for fx, fy in features:
++            nearby |= (x+size*.5-fx)**2+(y+size*.5-fy)**2 < window**2
++        split = ((contrast > {16:.00045,8:.00066,4:.00120,2:1.}[size]) |
++                 ((mean < .105) & (size > 8)) | (nearby & (size > 2)))
++        split &= (size > minimum_spacing) & (area > 1)
++        keep = ~split
++        spans = np.maximum(right[keep]-x[keep],bottom[keep]-y[keep])
++        # Keep the jitter inside each adaptive cell. The original pixel is sampled exactly.
++        jitter = rng.uniform(.31,.69,size=(keep.sum(),2))
++        px = x[keep] + (jitter[:,0]*(right[keep]-x[keep])).astype(int)
++        py = y[keep] + (jitter[:,1]*(bottom[keep]-y[keep])).astype(int)
++        locations.append(np.column_stack((px,py)))
++        spacing.append(np.maximum(spans,2))
++        half = size//2
++        x, y = (x[split,None]+[0,half,0,half]).ravel(),(y[split,None]+[0,0,half,half]).ravel()
++        inside = (x<width)&(y<height)
++        x, y = x[inside], y[inside]
++    xy = np.concatenate(locations).astype(np.int32)
++    ix, iy = xy.T
++    return ReferencePoints(xy,rgb[iy,ix].copy(),gray[iy,ix].copy(),
++                           np.concatenate(spacing).astype(np.uint8),(height,width))
++
++
++def _spread(data, radius, axis):
++    """Compact separable Gaussian with zero padding and a bounded footprint."""
++    result = np.zeros_like(data)
++    sigma = max(.9, radius*.48)
++    for delta in range(-radius,radius+1):
++        direction = [slice(None)]*data.ndim
++        target = direction.copy()
++        if delta < 0:
++            direction[axis],target[axis] = slice(-delta,None),slice(None,delta)
++        elif delta > 0:
++            direction[axis],target[axis] = slice(None,-delta),slice(delta,None)
++        result[tuple(target)] += data[tuple(direction)]*np.exp(-.5*(delta/sigma)**2)
++    return result
++
++
++def interpolate(points, allowed=None):
++    """Constant-preserving local interpolation from the same sparse RGB points."""
++    if allowed is not None and allowed.shape != points.gray.shape:
++        raise ValueError("Point mask must match the sample array.")
++    stack = np.zeros((*points.shape,4),np.float32)
++    for spacing in np.unique(points.spacing):
++        select = points.spacing == spacing
++        if allowed is not None:
++            select &= allowed
++        x,y = points.xy[select].T
++        if not x.size:
++            continue
++        splat = np.zeros_like(stack)
++        splat[y,x,:3] = points.rgb[select]
++        splat[y,x,3] = 1
++        stack += _spread(_spread(splat,int(spacing),0),int(spacing),1)
++    weights = stack[:,:,3]
++    values = stack[:,:,:3]/np.maximum(weights[:,:,None],1e-8)
++    return values,np.minimum(weights,1)
++
++
++def skin_points(points, view):
++    x,y = points.xy.T
++    x,y = x+view["crop"][0],y+view["crop"][1]
++    allowed=np.ones(len(x),bool)
++    if len(view.get("mask",())) >= 3:
++        allowed &= polygon_mask(x,y,np.asarray(view["mask"],dtype=float))
++    for hole in view.get("exclude",()):
++        allowed &= ~polygon_mask(x,y,np.asarray(hole,dtype=float))
++    return allowed
++
++
++def radii(points):
++    # Disk area follows perceived darkness. White paper supplies the light tones.
++    return points.spacing*np.sqrt(np.maximum(0.004,1-np.power(np.clip(points.gray,0,1),1/2.2))/np.pi)
++
++
++def dot_image(points, ground=None):
++    """Rasterize both presentations from identical point coordinates and radii."""
++    if ground is not None and ground.shape != (*points.shape,3):
++        raise ValueError("Pointillist ground must match the source dimensions.")
++    result=ground.copy() if ground is not None else np.ones(points.shape,np.float32)
++    applied=np.zeros(points.shape,np.float32) if ground is not None else None
++    radius=radii(points)
++    h,w=points.shape
++    for spacing in np.unique(points.spacing):
++        take=points.spacing==spacing
++        x,y=points.xy[take].T
++        r=radius[take]
++        rgb=points.rgb[take]
++        extent=int(np.ceil(max(r,default=0)+.5))
++        for dy in range(-extent,extent+1):
++            for dx in range(-extent,extent+1):
++                distance=float(np.hypot(dx,dy))
++                cover=np.clip(r+.5-distance,0,1)
++                a,b=x+dx,y+dy
++                inside=(cover>0)&(a>=0)&(a<w)&(b>=0)&(b<h)
++                if not np.any(inside):
++                    continue
++                a,b,opacity=a[inside],b[inside],cover[inside]
++                if ground is not None:
++                    keep=opacity>applied[b,a]
++                    a,b,weight=a[keep],b[keep],opacity[keep]
++                    result[b,a]=ground[b,a]+weight[:,None]*(rgb[inside][keep]-ground[b,a])
++                    applied[b,a]=weight
++                else:
++                    np.minimum.at(result,(b,a),1-opacity)
++    return result
+diff --git a/lightek_nevaeh_bridge/__init__.py b/lightek_nevaeh_bridge/__init__.py
+index e0bacde739f64a3fbcee6a10e0f1939cb31395a6..24c2b7ab95d6c1d418234678cb1f8b0a3a430579 100644
+--- a/lightek_nevaeh_bridge/__init__.py
++++ b/lightek_nevaeh_bridge/__init__.py
+@@ -1,7 +1,7 @@
+ bl_info = {
+     "name": "Lightek Nevaeh Bridge",
+     "author": "LightekMCG",
+-    "version": (1, 2, 12),
++    "version": (1, 2, 13),
+     "blender": (3, 6, 0),
+     "location": "3D Viewport or Image Editor > Sidebar > Nevaeh",
+     "description": "Run Lightek Shot Tools requests from local Nevaeh",
+@@ -42,7 +42,10 @@ RECONSTRUCTION_CATALOG = {**CONSTRUCTION_CATALOG, "version": [3, 4, 34],
+     "operators": {**CONSTRUCTION_CATALOG["operators"],
+         "character_reference_fit": {"label": "Fit Reference Landmarks", "category": "production", "invoke": False, "modal": False},
+         "character_reference_skin": {"label": "Bake Reference Skin Layers", "category": "production", "invoke": False, "modal": False}}}
+-CATALOGS = {tuple(catalog["version"]): catalog for catalog in (CATALOG, PREVIOUS_CATALOG, DOCUMENTARY_CATALOG, SERIES_CATALOG, VOICE_CATALOG, CINEMATIC_CATALOG, PERFORMANCE_CATALOG, WORKFLOW_CATALOG, CHARACTER_CATALOG, ART_DIRECTION_CATALOG, CHARACTER_REFINEMENT_CATALOG, CONSTRUCTION_CATALOG, RECONSTRUCTION_CATALOG)}
++POINTILLISM_CATALOG = {**RECONSTRUCTION_CATALOG, "version": [3, 4, 35],
++    "operators": {**RECONSTRUCTION_CATALOG["operators"],
++        "character_reference_points": {"label": "Build Stippling and Pointillism", "category": "production", "invoke": False, "modal": False}}}
++CATALOGS = {tuple(catalog["version"]): catalog for catalog in (CATALOG, PREVIOUS_CATALOG, DOCUMENTARY_CATALOG, SERIES_CATALOG, VOICE_CATALOG, CINEMATIC_CATALOG, PERFORMANCE_CATALOG, WORKFLOW_CATALOG, CHARACTER_CATALOG, ART_DIRECTION_CATALOG, CHARACTER_REFINEMENT_CATALOG, CONSTRUCTION_CATALOG, RECONSTRUCTION_CATALOG, POINTILLISM_CATALOG)}
+ OPERATORS = CATALOG["operators"]
+ TOKEN = re.compile("[0-9a-f]{32}", re.ASCII)
+ MAX_MESSAGE = 8192
+@@ -195,7 +198,7 @@ def operator_options(operator, values, operator_key=None):
+         allowed = {
+             "BOOLEAN": (bool,), "INT": (int,), "FLOAT": (int, float), "ENUM": (str,), "STRING": (str,)
+         }.get(prop.type, ())
+-        limit=4000 if operator_key in {"build_weighted_character","surface_recipe","founder_method","character_reference_fit","character_reference_skin"} and key=="specification" else (4000 if operator_key=="reference_inspect" and key=="graph" else 256)
++        limit=4000 if operator_key in {"build_weighted_character","surface_recipe","founder_method","character_reference_fit","character_reference_skin","character_reference_points"} and key=="specification" else (4000 if operator_key=="reference_inspect" and key=="graph" else 256)
+         if type(value) not in allowed or type(value) is str and (len(value) > limit or "\0" in value):
+             raise ValueError(f"Invalid value for Blender property {key}.")
+         if type(value) in (int, float) and not max(-1_000_000, prop.hard_min) <= value <= min(1_000_000, prop.hard_max):

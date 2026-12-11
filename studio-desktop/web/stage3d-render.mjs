@@ -1,3 +1,4 @@
+import {meshSurface} from './mesh-topology.mjs';
 import {stageSparks} from './stage3d-effects.mjs';
 import {defaultCamera3D,objectElevation} from './stage3d-project.mjs';
 import {cameraPose,subtract,dot} from './stage3d-cinema.mjs';
@@ -332,12 +333,14 @@ function createRenderer(canvas) {
   const imported=new WeakMap();
   function geometry(object){
     if(object.kind!=='mesh')return built[object.kind==='sign'?'box':object.kind];
-    if(!imported.has(object.geometry)){
+    const surface=meshSurface(object);
+    if(!surface.length)return null;
+    if(!imported.has(surface)){
       let bottom=Infinity;
-      for(let i=1;i<object.geometry.length;i+=3)bottom=Math.min(bottom,object.geometry[i]);
-      imported.set(object.geometry,upload(interleaved(object.geometry),bottom));
+      for(let i=1;i<surface.length;i+=3)bottom=Math.min(bottom,surface[i]);
+      imported.set(surface,upload(interleaved(surface),bottom));
     }
-    return imported.get(object.geometry);
+    return imported.get(surface);
   }
   const signs=new Map();
   function signTexture(object){
@@ -398,7 +401,10 @@ function createRenderer(canvas) {
     gl.drawArrays(topology,0,count);
   }
   function posed(object,time){
-    if(!object.rig)return [{mesh:geometry(object),style:object}];
+    if(!object.rig){
+      const mesh=geometry(object);
+      return mesh?[{mesh,style:object}]:[];
+    }
     const poseTime=Math.max(0,time-(object.clipStart??0))*(object.clipRate??1);
     let cached=rigBuffers.get(object.rig);
     if(!cached){

@@ -1,3 +1,4 @@
+import {meshSurface} from './mesh-topology.mjs';
 import {stageSparks} from './stage3d-effects.mjs';
 import {cameraPose, dot, subtract} from './stage3d-cinema.mjs';
 import {defaultCamera3D, objectElevation} from './stage3d-project.mjs';
@@ -44,12 +45,14 @@ function parts(object,time){
     });
   }
   if(object.kind==='mesh'){
-    if(!imported.has(object.geometry)){
+    const surface=meshSurface(object);
+    if(!surface.length)return [];
+    if(!imported.has(surface)){
       let bottom=Infinity;
-      for(let i=1;i<object.geometry.length;i+=3)bottom=Math.min(bottom,object.geometry[i]);
-      imported.set(object.geometry,{data:interleaved(object.geometry),bottom});
+      for(let i=1;i<surface.length;i+=3)bottom=Math.min(bottom,surface[i]);
+      imported.set(surface,{data:interleaved(surface),bottom});
     }
-    return [{...imported.get(object.geometry),style:object}];
+    return [{...imported.get(surface),style:object}];
   }
   return [{data:built[object.kind==='sign'?'box':object.kind],bottom:-.5,style:object}];
 }

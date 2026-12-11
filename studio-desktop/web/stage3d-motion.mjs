@@ -1,3 +1,4 @@
+import {meshSurface} from './mesh-topology.mjs';
 import {buildMeshContact,constrainBody,intersectMesh} from './stage3d-contacts.mjs';
 export const motionNames={jump:'Jump',slide:'Slide',drop:'Drop'};
 export const powerNames={none:'None',aura:'Aura',impact:'Impact ring',orbit:'Orbit sparks',flight:'Flight',speed:'Speed',strength:'Strength',shield:'Shield',solar:'Solar light'};
@@ -110,7 +111,7 @@ export function motionPosition(stage,object,time) {
   if(!sim){
     const moving=stage.objects.filter(o=>o.motion);
     sim={step:0,moving,static:stage.objects.filter(o=>o.collider&&!o.motion&&!o.drop).map(o=>[o,
-        o.colliderShape==='mesh'&&o.geometry?buildMeshContact(o):null]),
+        o.colliderShape==='mesh'&&meshSurface(o)?.length?buildMeshContact(o):null]),
       history:new Map(moving.map(o=>[o,[blockingPosition(o,0)]])),bodies:new Map()};
     cache.set(stage,sim);
   }

@@ -1,3 +1,4 @@
+import {emptyMesh} from './mesh-topology.mjs';
 import {captionFonts,captionLimit,captionStyle,editDialogueCaptions,exportSRT,generateCaptions,importSRT,newCaption} from './captions.mjs';
 import {seriesAspect} from './caption-paint.mjs';
 import {applyDirectorDraft,directorApproaches,directorDraft as draftDirectorBoard} from './storyboard-director.mjs';
@@ -231,6 +232,7 @@ async function startStudio() {
   function renderFrame() {
     const captionMedia=$('caption-media');
     captionMedia.hidden=true;
+    if(!$('mesh-workspace').hidden){chunkPreview.hide();metalPreview?.hide();return;}
     if(['Music','Voice FX','Plan','Storyboard','Bible','Chunks'].includes(tab)||preparingPortrait){chunkPreview.hide();return;}
     const selected=tab==='Rig'&&rig?actorId:null;
     const guides=!$('framing-guides').hidden;
@@ -2406,11 +2408,12 @@ async function startStudio() {
       (caps.nativeUSDZ?button('Import USDZ asset','data-action="3d-usdz"'):'')+
       button('Import OBJ mesh','data-action="3d-import"')+
       button('Import rigged GLB','data-action="3d-character"')+button('Import photo relief','data-action="3d-relief"')+
-      button('Create editable mesh','data-action="rigedit-create"')+'</div>';
+      button('New modeling mesh','data-action="mesh-new"')+button('Create rig mesh','data-action="rigedit-create"')+'</div>';
     const ui=stageUI(heading), {picker}=ui;
     return heading('3D stage',actions+(stage?'<div class="group">'+picker('Floor color','3d-stage-floor',stage.floor)+
       picker('Backdrop color','3d-stage-sky',stage.sky)+field('Key light (%)','3d-stage-light',stage.light,0,100,1)+'</div>':''))+
       (object?heading('Selected object',assetProperties(object)+
+        (object.topology?button('Edit mesh topology','data-action="mesh-edit"'):'')+
         select('3D object','3d-select',stage.objects.map(item=>[item.id,item.name]),object.id)+
         textField('Object name','3d-object-name',object.name,100)+
         (object.kind==='sign'?textField('Sign lettering','3d-object-lettering',object.lettering,100):'')+
@@ -3474,7 +3477,28 @@ async function startStudio() {
       file:new Blob([bytes],{type:'application/json'}),name:cleanName(profile.name)+'.ltkshow'};
   }
 
+  let meshWorkspace;
   async function action(key,details=null) {
+    if(key==='mesh-new'||key==='mesh-edit'){
+      if(key==='mesh-new'){
+        addObject3D({...newObject3D('mesh',id(),'Modeling mesh'),topology:emptyMesh(),width:1,height:1,depth:1});
+        switchTab('3D');
+      }
+      const model=selectedObject3D();
+      if(!model?.topology)throw new Error('Select a modeling mesh in the 3D Stage.');
+      const stage=project.stage3d;
+      stop();
+      meshWorkspace??=(await import('./mesh-editor.mjs')).mountMeshEditor($('mesh-workspace'));
+      meshWorkspace.open(model,(topology, committed)=>{
+        // Check the scene triangle budget before replacing the mesh.
+        if(stage!==project.stage3d||!stage.objects.includes(model))throw new Error('Reopen the mesh from the current scene.');
+        validateStage3D({...stage,objects:stage.objects.map(object=>object===model?{...model,topology}:object)},project.duration);
+        model.topology=topology;
+        if(committed)mark();
+      },renderFrame);
+      renderFrame();
+      return;
+    }
     if(key==='university'){
       stop();
       ventureWorkspace??=await import('./university-incubator.mjs').then(({mountIncubator})=>mountIncubator(
@@ -4514,7 +4538,7 @@ async function startStudio() {
   }
   const transportKeys={ArrowLeft:'back',ArrowRight:'forward',ArrowUp:'previous-cut',ArrowDown:'next-cut'};
   document.addEventListener('keydown',e=>{
-    if(preparingPortrait||!$('university-workspace').hidden||e.defaultPrevented||e.altKey||e.shiftKey||
+    if(preparingPortrait||!$('mesh-workspace').hidden||!$('university-workspace').hidden||e.defaultPrevented||e.altKey||e.shiftKey||
       e.target.closest('input,select,textarea,[contenteditable]'))return;
     if(currentNle()&&!exporting){
       const command=(e.metaKey||e.ctrlKey)
@@ -4876,6 +4900,7 @@ async function startStudio() {
     }],
     ['3d-gobo',()=>{switchTab('3D');if(!using3D())stage3DAction('3d-toggle');
       $('panel').querySelector('[data-field="3d-stage-gobo"]').focus();}],
+    ['mesh-new',()=>action('mesh-new')],['mesh-edit',()=>{switchTab('3D');return action('mesh-edit');}],
     ['3d-import',()=>{switchTab('3D');return stage3DAction('3d-import');}],
     ['3d-character',()=>{switchTab('3D');return stage3DAction('3d-character');}],
     ['3d-dailies',()=>{switchTab('3D');return stage3DAction('3d-dailies');}],
@@ -4906,7 +4931,7 @@ async function startStudio() {
     ...['new','import','export','refresh','notes','focus','block'].map(key=>['plan-'+key,()=>planAction(key)])
   ]);
   window.lightekNativeCommand=async command=>{
-    if(exporting||sequenceLoading||preparingPortrait)return;
+    if(exporting||sequenceLoading||preparingPortrait||(!$('mesh-workspace').hidden&&command!=='save'))return;
     try{await nativeCommands.get(command)?.();}catch(error){report(error);}
   };
 }

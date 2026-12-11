@@ -13,9 +13,9 @@ from lightek_blender_tools.character_spec import CharacterSpec
 import lightek_nevaeh_bridge as bridge
 
 out=Path(sys.argv[sys.argv.index("--")+1]).resolve()
-assert bl_info["version"]==(3, 4, 31)
+assert bl_info["version"]==(3, 4, 32)
 catalog=bridge.installed_catalog()
-assert catalog["version"]==[3, 4, 31]
+assert catalog["version"]==[3, 4, 32]
 bridge.OPERATORS=catalog["operators"]
 assert "build_weighted_character" in bridge.OPERATORS
 assert "workflow_review" not in bridge.OPERATORS
@@ -55,3 +55,18 @@ out.write_text(json.dumps({"blender":bpy.app.version_string,"bridge_status":stat
                            "same_topology_and_uvs":True,"joint_realignment":True,
                            "finite_weighted_geometry":True,"valid_scope":"installed Linux background Blender"},indent=2))
 print("WEIGHTED_CHARACTER_PACKAGE_PASS")
+
+for candidate, skin in ((rig,body),(other,base)):
+    data=skin.data
+    toned=data.color_attributes['Epidermis'].data
+    assert max(toned[i].color[0] for i in range(len(toned))) < .98
+    assert len({round(toned[i].color[0],3) for i in range(len(toned))}) > 10
+    roughness=data.attributes['Skin roughness'].data
+    assert max(x.value for x in roughness)-min(x.value for x in roughness)>.10
+    assert set(s.name for s in data.shape_keys.key_blocks)=={
+        'Basis','Blink.L','Blink.R','Brow inquiry','Mouth corner'}
+    assert sum('wrap strip' in child.name for child in candidate.children)==5
+    assert sum('upper lash fibers' in child.name for child in candidate.children)==2
+    evaluated=candidate.evaluated_get(context.evaluated_depsgraph_get())
+    assert evaluated.type=='ARMATURE'
+print("REFINED_CHARACTER_SKIN_LID_AND_WRAP_PASS")

@@ -1,0 +1,416 @@
+diff --git a/lightek_blender_tools/__init__.py b/lightek_blender_tools/__init__.py
+index 16b75a50a99c8f8d8af0866b14337a2c600709fb..2d71f2a63cba3d9a243dc76582b22c1895ec5c56 100644
+--- a/lightek_blender_tools/__init__.py
++++ b/lightek_blender_tools/__init__.py
+@@ -1,7 +1,7 @@
+ bl_info = {
+     "name": "Lightek Studio",
+     "author": "LightekMCG",
+-    "version": (3, 4, 31),
++    "version": (3, 4, 32),
+     "blender": (3, 6, 0),
+     "location": "3D Viewport > Sidebar > Lightek",
+     "description": "Set up dialogue shots, animate characters and render previews",
+diff --git a/lightek_blender_tools/documentary_human.py b/lightek_blender_tools/documentary_human.py
+index aa782a4474131a8bbe8b34036f66e4b6d09450b0..069a3d99a161135b6713703d88443a86fe6df0b8 100644
+--- a/lightek_blender_tools/documentary_human.py
++++ b/lightek_blender_tools/documentary_human.py
+@@ -8,6 +8,7 @@ from random import Random
+ 
+ import bpy
+ from mathutils import Matrix, Quaternion, Vector
++from mathutils.bvhtree import BVHTree
+ 
+ ASSETS = Path(__file__).resolve().parent / 'character_cc0'
+ 
+@@ -133,7 +134,17 @@ def skin_shader(name, color):
+     rough=n.new('ShaderNodeMapRange')
+     rough.inputs['To Min'].default_value=.46
+     rough.inputs['To Max'].default_value=.64
+-    l.new(pore.outputs[0],rough.inputs[0]);l.new(rough.outputs[0],p.inputs['Roughness'])
++    l.new(pore.outputs[0],rough.inputs[0])
++    rough.inputs['To Min'].default_value=-.055
++    rough.inputs['To Max'].default_value=.055
++    surface=n.new("ShaderNodeAttribute")
++    surface.attribute_name="Skin roughness"
++    total=n.new("ShaderNodeMath")
++    total.operation="ADD"
++    total.use_clamp=True
++    l.new(surface.outputs["Fac"],total.inputs[0])
++    l.new(rough.outputs["Result"],total.inputs[1])
++    l.new(total.outputs[0],p.inputs["Roughness"])
+     bump=n.new('ShaderNodeBump');bump.inputs['Distance'].default_value=.00048
+     bump.inputs['Strength'].default_value=.24
+     l.new(pore.outputs[0],bump.inputs['Height']);l.new(bump.outputs[0],p.inputs['Normal'])
+@@ -158,6 +169,90 @@ def bone_parent(ob, arm, bone):
+     ob.matrix_parent_inverse=(pose.matrix @ Matrix.Translation((0,pose.length,0))).inverted()
+ 
+ 
++def facial_form(point, eyes, asymmetry):
++    """Millimetre-scale sculpt on the existing rest vertices and facial landmarks."""
++    x, y, z = point
++    center = (eyes[0] + eyes[1]) * .5
++    dz = z - center.z
++    front = max(0., min(1., (-y - .067) / .045))
++    if front == 0 or not -.13 < dz < .105:
++        return point
++    def area(xx, zz, width, height):
++        return exp(-((x-xx)/width)**2-((dz-zz)/height)**2)
++    sign = 1. if x >= 0 else -1.
++    eye = eyes[0] if x >= 0 else eyes[1]
++    dx = x - eye.x
++    aperture = exp(-(dx/.011)**4)
++    lid = exp(-((z-eye.z+.0037)/.011)**2)
++    # Preserve the inner and outer canthi while opening the lid and shaping the cheek.
++    z += front*aperture*lid*(.0018 if dz > -.0037 else -.0009)
++    y -= front*(.0025*area(sign*.053,-.032,.020,.022)
++                +.0030*area(sign*.028,.017,.026,.009)
++                +.0022*area(0.,-.063,.034,.008)
++                +.0021*area(0.,-.096,.030,.019))
++    y += front*(.0012*area(sign*.021,-.034,.007,.014)
++                +.0012*area(sign*.033,-.058,.009,.012)
++                +.0012*area(sign*.041,.003,.022,.006))
++    z += front*sign*asymmetry*(.0014*area(sign*.037,.020,.024,.029)
++                               +.0011*area(sign*.030,-.065,.018,.013))
++    return Vector((x,y,z))
++
++
++def face_shapes(obj, eyes):
++    """Keep facial corrections editable alongside the weighted rig."""
++    obj.shape_key_add(name="Basis", from_mix=False)
++    for side, center in zip(("L", "R"), eyes):
++        blink = obj.shape_key_add(name="Blink."+side, from_mix=False)
++        for vertex in blink.data:
++            x, y, z = vertex.co - center
++            front = max(0., min(1., (-y-.003)/.009))
++            influence = front*exp(-(x/.014)**4-((z+.003)/.013)**2)
++            vertex.co.z += (-.0069 if z > -.0038 else .0037)*influence
++            vertex.co.y -= .0024*influence
++    brow = obj.shape_key_add(name="Brow inquiry", from_mix=False)
++    mouth = obj.shape_key_add(name="Mouth corner", from_mix=False)
++    mid = (eyes[0] + eyes[1])*.5
++    for base, upper, lower in zip(obj.data.vertices,brow.data,mouth.data):
++        x,y,z = base.co
++        front = max(0.,min(1.,(-y-.075)/.027))
++        d = z-mid.z
++        upper.co.z += .0038*front*exp(-((x-mid.x-.029)/.026)**2-((d-.017)/.011)**2)
++        lower.co.z += .0042*front*exp(-((x-mid.x-.024)/.017)**2-((d+.069)/.012)**2)
++        lower.co.x += .0014*front*exp(-((x-mid.x-.024)/.016)**2-((d+.069)/.012)**2)
++
++
++def wrapped_strips(name, center, radii, bias, base, edge, collection, arm):
++    """Create overlapping woven strips with folded edges and a tucked end."""
++    nx, ny, nz = radii
++    for layer in range(5):
++        vertices, faces = [], []
++        for step in range(97):
++            turn = step/96
++            angle = tau*turn + bias + layer*.36
++            for col in range(7):
++                across = col/6
++                latitude = -.51+layer*.245+.28*across+.13*sin(angle+.39*layer)
++                bulge = .0014 + .0045*sin(pi*across)**.7 + layer*.00085
++                tuck = .004*sin(pi*turn)**2
++                vertices.append(center+Vector((
++                    (nx*cos(latitude)+bulge)*cos(angle),
++                    (ny*cos(latitude)+bulge)*sin(angle),
++                    nz*sin(latitude)+tuck*sin(angle*2)+.006*(turn-.5),
++                )))
++                if step and col:
++                    a = step*7+col
++                    faces.append((a-8,a-7,a,a-1))
++        strip = mesh(f"{name} • wrap strip {layer+1}", vertices, faces, base, collection)
++        strip.data.materials.append(edge)
++        textile_uv(strip.data, 7)
++        for face in strip.data.polygons:
++            if face.index%6 in (0,5):
++                face.material_index = 1
++        thick = strip.modifiers.new("Folded textile thickness","SOLIDIFY")
++        thick.thickness = .00115
++        bone_parent(strip,arm,"head")
++
++
+ def build_character(scene, name, target, skin, cloth, accent, position, yaw, hero=False, dimensions=None):
+     original, uvs, groups, skeleton, weights=source_data()
+     vertices=[Vector(co) for co in original]
+@@ -175,6 +270,10 @@ def build_character(scene, name, target, skin, cloth, accent, position, yaw, her
+         def warp_dimensions(point):
+             return weights_for_point(Vector(point),dimensions,anchors)
+         xyz=[warp_dimensions(v) for v in xyz]
++    eye_landmarks = [sum((xyz[i] for i in skeleton["joints"][skeleton["bones"][f"eye.{side}"]["head"]]),Vector())
++                     /len(skeleton["joints"][skeleton["bones"][f"eye.{side}"]["head"]]) for side in "LR"]
++    xyz = [facial_form(point, eye_landmarks, .66 if hero else -.45) if index < 13380 else point
++           for index, point in enumerate(xyz)]
+     c=bpy.data.collections.new(name);scene.collection.children.link(c)
+     arm=bpy.data.objects.new(name+' • deformation rig',bpy.data.armatures.new(name))
+     c.objects.link(arm);arm.show_in_front=True
+@@ -214,7 +313,10 @@ def build_character(scene, name, target, skin, cloth, accent, position, yaw, her
+             for v,n in zip(ob.data.vertices,normals):
+                 v.co+=n*(expand+(warp(v.co) if warp else 0))
+         if epidermis:
+-            attr=ob.data.color_attributes.new(name='Epidermis',type='FLOAT_COLOR',domain='POINT')
++            ob.data.color_attributes.new(name='Epidermis',type='FLOAT_COLOR',domain='POINT')
++            ob.data.attributes.new(name='Skin roughness',type='FLOAT',domain='POINT')
++            attr=ob.data.color_attributes['Epidermis']
++            roughness=ob.data.attributes['Skin roughness']
+             for v in ob.data.vertices:
+                 x,y,z=v.co
+                 front=max(0,min(1,(-y-.067)*31))
+@@ -222,6 +324,9 @@ def build_character(scene, name, target, skin, cloth, accent, position, yaw, her
+                 eyes=front*exp(-((z-ez)/.019)**2-((abs(x)-.039)/.030)**2)
+                 beard=front*exp(-((z-(ez-.112))/.025)**2-(x/.068)**2) if hero else 0
+                 cheek=front*exp(-((z-(ez-.032))/.026)**2-((abs(x)-.064)/.028)**2)
++                nose=front*exp(-((z-(ez-.027))/.026)**2-(x/.019)**2)
++                forehead=front*exp(-((z-(ez+.048))/.024)**2-(x/.048)**2)
++                roughness.data[v.index].value=.54-.12*nose-.065*forehead-.095*lips+.055*beard+.028*cheek
+                 mm=.94+.075*sin(x*93+z*67)*sin(y*48-z*27)-.30*eyes-.34*beard
+                 attr.data[v.index].color=tuple(max(.001,val*(mm+[.16,-.16,-.09][j]*lips+[.07,-.03,-.02][j]*cheek))
+                                               for j,val in enumerate(skin))+(1,)
+@@ -248,6 +353,7 @@ def build_character(scene, name, target, skin, cloth, accent, position, yaw, her
+         return torso or hemline or shoulder
+ 
+     body=weighted(name+' • anatomical skin',['body'],skin_mat,mask=lambda f:not cloth_face(f),epidermis=True)
++    face_shapes(body, eye_heads)
+ 
+     def rings(name, rows, material, fn, fitted=False):
+         n=72
+@@ -264,8 +370,8 @@ def build_character(scene, name, target, skin, cloth, accent, position, yaw, her
+     neckline=reference_eye_z-.119
+     upper,n=rings(name+' • draped manuscript seller tunic',
+                   [(.764,.237,.159),(.86,.228,.158),(.96,.216,.151),(1.06,.207,.148),(1.15,.202,.147),
+-                   (1.23,.207,.151),(1.31,.217,.153),(1.39,.245,.163),(1.45,.215,.137),
+-                   (neckline-.019,.123,.079),(neckline,.071,.058)],dyed,
++                   (1.23,.207,.151),(1.31,.217,.153),(1.39,.260,.163),(1.45,.239,.141),
++                   (neckline-.027,.128,.087),(neckline-.008,.082,.068),(neckline,.075,.064)],dyed,
+                   lambda i,z,w,d,t:((w+.009*cos(8*t+.17*i)+.005*cos(15*t))*cos(t),
+                                     (d+.014*cos(7*t+.27*i)+.005*sin(19*t))*sin(t)-.018,
+                                     z-.017*max(0,-sin(t))-.008*sin(2*t+i*.3)),fitted=True)
+@@ -278,17 +384,22 @@ def build_character(scene, name, target, skin, cloth, accent, position, yaw, her
+         influence=max(0,min(1,(vertex.co.z-1.03)/.39))
+         upper.vertex_groups['spine02'].add([vertex.index],influence,'REPLACE')
+         upper.vertex_groups['spine04'].add([vertex.index],1-influence,'REPLACE')
++    bind = upper.modifiers.new("Smooth shoulder deformation", "CORRECTIVE_SMOOTH")
++    bind.factor = .35
++    bind.iterations = 3
++    bind.use_pin_boundary = True
+     sub=upper.modifiers.new('Continuous drape','SUBSURF');sub.levels=2
+     thickness=upper.modifiers.new('Dyed cotton thickness','SOLIDIFY');thickness.thickness=.004
+     upper.data.materials.append(hem)
+     for poly in upper.data.polygons:
+-        if poly.index//n in (0,9):poly.material_index=1
++        if poly.index//n in (0,9,10):poly.material_index=1
++
+ 
+     for side in ('L','R'):
+         a,b,cuff=[arm.data.bones[key+'.'+side].head_local for key in ('upperarm01','lowerarm01','wrist')]
+         axis=(b-a).normalized()
+         up=Vector((0,1,0));around=axis.cross(up).normalized()
+-        sleeve_rows=[(a-axis*.076,.024),(a-axis*.037,.049),(a.lerp(b,.14),.086),(a.lerp(b,.74),.073),
++        sleeve_rows=[(a-axis*.129,.058),(a-axis*.073,.075),(a.lerp(b,.11),.088),(a.lerp(b,.72),.077),
+                      (b,.075),(b.lerp(cuff,.48),.061),(b.lerp(cuff,.62),.058)]
+         sleeve_n=40;co=[];faces=[]
+         for i,(center,radius) in enumerate(sleeve_rows):
+@@ -306,9 +417,16 @@ def build_character(scene, name, target, skin, cloth, accent, position, yaw, her
+         md.object=arm;md.use_deform_preserve_volume=True
+         up_group=sleeve.vertex_groups.new(name='upperarm01.'+side)
+         lower_group=sleeve.vertex_groups.new(name='lowerarm01.'+side)
+-        for i,influence in enumerate([1.,1.,.99,.83,.43,.045,0.]):
++        chest=sleeve.vertex_groups.new(name='spine04')
++        for i,(influence, root_pin) in enumerate(((1.,.94),(1.,.69),(.99,.11),(.83,0),(.43,0),(.045,0),(0.,0))):
+             ids=list(range(i*sleeve_n,(i+1)*sleeve_n))
+-            up_group.add(ids,influence,'REPLACE');lower_group.add(ids,1-influence,'REPLACE')
++            up_group.add(ids,influence*(1-root_pin),'REPLACE')
++            lower_group.add(ids,(1-influence)*(1-root_pin),'REPLACE')
++            chest.add(ids,root_pin,'REPLACE')
++        blend=sleeve.modifiers.new("Ease across shoulder seam","CORRECTIVE_SMOOTH")
++        blend.factor=.32
++        blend.iterations=3
++        blend.use_pin_boundary=True
+         sub=sleeve.modifiers.new('Cuffed textile finish','SUBSURF');sub.levels=2
+         edge=sleeve.modifiers.new('Folded cuff thickness','SOLIDIFY');edge.thickness=.005
+         sleeve.data.materials.append(hem)
+@@ -340,13 +458,8 @@ def build_character(scene, name, target, skin, cloth, accent, position, yaw, her
+                  lambda i,z,w,d,t:((w+.002*cos(7*t+i))*cos(t),-.010+(d+.002*cos(7*t+i))*sin(t),
+                                     z+.009*sin(t+.8)+.0018*sin(12*t+i*.33)))
+     bone_parent(wrap,arm,'head'); sub=wrap.modifiers.new('Draped folds','SUBSURF');sub.levels=1
+-    folds=[]
+-    for j in range(9):
+-        z=cz-.017+j*.005
+-        rw=.101+.0014*j
+-        folds.append([(rw*cos(t),-.010+(rw+.005)*sin(t),z+.009*sin(t+.8)+.003*sin(2*t+j*.23))
+-                      for t in (tau*i/120 for i in range(121))])
+-    bone_parent(tube_curves(name+' • wrap fold seams',folds,dyed if not hero else hem,c,.00085),arm,'head')
++    wrapped_strips(name, Vector((0,-.013,cz+.020)), (.117,.122,.075),
++                   .5 if hero else 1.2, dyed if hero else hem, hem if hero else dyed,c,arm)
+     rng=Random(name)
+     wisps=[]
+     for side in (-1,1):
+@@ -371,7 +484,11 @@ def build_character(scene, name, target, skin, cloth, accent, position, yaw, her
+             threads.append([(x+.00065*i*sin(j),y-.00045*i,z-i*.0014) for i in range(5)])
+         bone_parent(tube_curves(name+' • short beard fibers',threads,hair,c,.00029),arm,'head')
+ 
+-    eye_material=simple(name+' • wet eye with integrated iris',(.36,.29,.234),.29)
++    eye_material=simple(name+' • sclera, radial iris and corneal sheen',(.36,.29,.234),.24)
++    eye_shader=eye_material.node_tree.nodes.get('Principled BSDF')
++    eye_shader.inputs['Clearcoat'].default_value=.27
++    eye_shader.inputs['Clearcoat Roughness'].default_value=.115
++    eye_shader.inputs['Specular'].default_value=.42
+     n,l=eye_material.node_tree.nodes,eye_material.node_tree.links
+     tc=n.new('ShaderNodeTexCoord')
+     vec=n.new('ShaderNodeVectorMath');vec.operation='MULTIPLY'
+@@ -380,14 +497,21 @@ def build_character(scene, name, target, skin, cloth, accent, position, yaw, her
+     l.new(vec.outputs[0],dist.inputs[0]);dist.inputs[1].default_value=(.49,0,.50)
+     ramp=n.new('ShaderNodeValToRGB')
+     ramp.color_ramp.elements[0].position=.11;ramp.color_ramp.elements[0].color=(.0025,.0018,.0014,1)
+-    ramp.color_ramp.elements[1].position=.245;ramp.color_ramp.elements[1].color=(.021,.012,.006,1)
++    ramp.color_ramp.elements[1].position=.276;ramp.color_ramp.elements[1].color=(.021,.012,.006,1)
+     ramp.color_ramp.elements.new(.142).color=(.107,.045,.016,1)
+-    ramp.color_ramp.elements.new(.286).color=(.39,.314,.243,1)
++    ramp.color_ramp.elements.new(.319).color=(.30,.255,.215,1)
+     l.new(dist.outputs['Value'],ramp.inputs[0])
+     l.new(ramp.outputs['Color'],n.get('Principled BSDF').inputs['Base Color'])
++    face_surface = BVHTree.FromPolygons([v.co for v in body.data.vertices],
++                                        [tuple(poly.vertices) for poly in body.data.polygons])
++
++    def hair_root(x,z):
++        point, _, _, _ = face_surface.ray_cast(Vector((x,-.36,z)),Vector((0,1,0)),.30)
++        return point
++
+     for side,origin in zip('LR',eye_heads):
+-        center=origin+Vector((0,-.0003,0))
+-        bpy.ops.mesh.primitive_uv_sphere_add(segments=32,ring_count=20,radius=.0124,location=center)
++        center=origin+Vector((0,-.0027,-.0035))
++        bpy.ops.mesh.primitive_uv_sphere_add(segments=48,ring_count=32,radius=.0128,location=center)
+         eye=bpy.context.object;eye.name=name+' • eye '+side
+         for col in list(eye.users_collection):col.objects.unlink(eye)
+         c.objects.link(eye);eye.data.materials.append(eye_material)
+@@ -395,10 +519,28 @@ def build_character(scene, name, target, skin, cloth, accent, position, yaw, her
+         eye.data.transform(eye.matrix_basis);eye.matrix_basis=Matrix.Identity(4)
+         bone_parent(eye,arm,'eye.'+side)
+         x=center.x
+-        brow_y=center.y-.028
+-        brows=[[(x-.027+.052*i/15,brow_y+.004*((i-8)/8)**2+.001*j,
+-                 ez+.020+.008*sin(pi*i/15)+.0007*j) for i in range(16)] for j in range(6)]
+-        bone_parent(tube_curves(name+' • eyebrow '+side,brows,hair,c,.00048),arm,'head')
++        direction = 1 if side == "L" else -1
++        brows, lashes = [], []
++        for _ in range(160 if hero else 122):
++            across=rng.random()
++            xx=x+direction*(-.018+.042*across)
++            zz=ez+.010+.007*sin(pi*across)+rng.uniform(-.0014,.0014)
++            root=hair_root(xx,zz)
++            if root is not None:
++                length=rng.uniform(.0014,.0047)
++                brows.append([root+Vector((direction*length*t,-.0005-.0008*sin(pi*t),length*(.58-across)*t))
++                              for t in (0.,.25,.55,1.)])
++        for at in range(28):
++            across=.08+.84*at/27
++            xx=x+direction*(-.016+.031*across)
++            zz=center.z+.0007+.0051*sin(pi*across)
++            root=hair_root(xx,zz)
++            if root is not None:
++                length=rng.uniform(.0013,.0034)
++                lashes.append([root+Vector((direction*.0014*t,-length*t,-.0008*t+.0012*t*t))
++                               for t in (0.,.34,.68,1.)])
++        bone_parent(tube_curves(name+' • eyebrow fibers '+side,brows,hair,c,.00012),arm,'head')
++        bone_parent(tube_curves(name+' • upper lash fibers '+side,lashes,hair,c,.000085),arm,'head')
+ 
+     arm.location=position;arm.rotation_euler.z=yaw
+     return arm,body,robe
+@@ -411,6 +553,73 @@ def rotate_global(arm,key,axis,angle,frame):
+     bone.keyframe_insert('rotation_quaternion',frame=frame)
+ 
+ 
++def key_folio_contact(scene, rig, folio, frames, *, side, thickness, pickup):
++    """Refine articulated contact on an already blocked weighted-rig performance.
++
++    The prop origin denotes the midpoint on its grasp edge. Two proxy points
++    represent the thumb and index pads. The result remains ordinary keyframes.
++    """
++    frames = tuple(frames)
++    if not frames or side not in {"L","R"} or not .004 <= thickness <= .10:
++        raise ValueError("Provide the keyed frame range, contact side and thickness in meters.")
++    names = {digit: [f"finger{digit}-{joint}.{side}" for joint in (1,2,3)] for digit in (1,2)}
++    poses = rig.pose.bones
++    if any(name not in poses for chain in names.values() for name in chain):
++        raise ValueError("The selected rig is missing its weighted finger chain.")
++    context = bpy.context
++    previous = context.window.scene
++    scratch = bpy.data.scenes.new("Folio • temporary contact evaluation")
++    for obj in (rig,folio):
++        scratch.collection.objects.link(obj)
++    try:
++        context.window.scene = scratch
++        view = context.view_layer
++        # Snapshot the incoming action before inserting edits into its curves.
++        samples = []
++        for frame in frames:
++            scratch.frame_set(frame)
++            graph=context.evaluated_depsgraph_get()
++            sampled=rig.evaluated_get(graph)
++            prop=folio.evaluated_get(graph).matrix_world
++            samples.append((frame,prop.translation.copy(),prop.to_quaternion(),
++                           {name: sampled.pose.bones[name].matrix_basis.copy() for chain in names.values() for name in chain}))
++        for frame, position, turn, rest in samples:
++            scratch.frame_set(frame)
++            for name, transform in rest.items():
++                poses[name].rotation_mode="QUATERNION"
++                poses[name].matrix_basis=transform
++            view.update()
++            inverse=rig.matrix_world.inverted()
++            edge=turn@Vector((0,0,1))
++            for digit, sign in ((1,1),(2,-1)):
++                chain=[poses[name] for name in names[digit]]
++                aim=inverse@(position+edge*(sign*thickness*.5))
++                tip=chain[-1]
++                for _ in range(6):
++                    for joint in reversed(chain):
++                        anchor=joint.head
++                        first,second=tip.tail-anchor,aim-anchor
++                        if min(first.length_squared,second.length_squared)<1e-9:
++                            continue
++                        delta=first.rotation_difference(second)
++                        if delta.angle>.15:
++                            delta=Quaternion(delta.axis,.15)
++                        transform=(delta.to_matrix()@joint.matrix.to_3x3()).to_4x4()
++                        transform.translation=anchor
++                        joint.matrix=transform
++                        view.update()
++                for joint in chain:
++                    joint.keyframe_insert("rotation_quaternion",frame=frame,group=joint.name)
++            if frame>=pickup:
++                thumb,index=(rig.matrix_world@poses[names[digit][-1]].tail for digit in (1,2))
++                # Center the carried prop on the pads while preserving the authored tilt.
++                folio.location=(thumb+index)*.5
++                folio.keyframe_insert("location",frame=frame)
++    finally:
++        context.window.scene=previous
++        bpy.data.scenes.remove(scratch)
++
++
+ def build_from_spec(scene, raw):
+     from .character_spec import CharacterSpec
+     spec=CharacterSpec.read(raw)
+diff --git a/lightek_nevaeh_bridge/__init__.py b/lightek_nevaeh_bridge/__init__.py
+index 68d33d9d8181db45f91d83bef078bd69433744ca..13f3db8c136a2701e3097ebaec8960bf25b37a21 100644
+--- a/lightek_nevaeh_bridge/__init__.py
++++ b/lightek_nevaeh_bridge/__init__.py
+@@ -1,7 +1,7 @@
+ bl_info = {
+     "name": "Lightek Nevaeh Bridge",
+     "author": "LightekMCG",
+-    "version": (1, 2, 9),
++    "version": (1, 2, 10),
+     "blender": (3, 6, 0),
+     "location": "3D Viewport or Image Editor > Sidebar > Nevaeh",
+     "description": "Run Lightek Shot Tools requests from local Nevaeh",
+@@ -31,7 +31,8 @@ PERFORMANCE_CATALOG = json.loads(Path(__file__).with_name("operators-3.4.28.json
+ WORKFLOW_CATALOG = json.loads(Path(__file__).with_name("operators-3.4.29.json").read_text(encoding="utf-8"))
+ CHARACTER_CATALOG = json.loads(Path(__file__).with_name("operators-3.4.30.json").read_text(encoding="utf-8"))
+ ART_DIRECTION_CATALOG = {**CHARACTER_CATALOG, "version": [3, 4, 31]}
+-CATALOGS = {tuple(catalog["version"]): catalog for catalog in (CATALOG, PREVIOUS_CATALOG, DOCUMENTARY_CATALOG, SERIES_CATALOG, VOICE_CATALOG, CINEMATIC_CATALOG, PERFORMANCE_CATALOG, WORKFLOW_CATALOG, CHARACTER_CATALOG, ART_DIRECTION_CATALOG)}
++CHARACTER_REFINEMENT_CATALOG = {**ART_DIRECTION_CATALOG, "version": [3, 4, 32]}
++CATALOGS = {tuple(catalog["version"]): catalog for catalog in (CATALOG, PREVIOUS_CATALOG, DOCUMENTARY_CATALOG, SERIES_CATALOG, VOICE_CATALOG, CINEMATIC_CATALOG, PERFORMANCE_CATALOG, WORKFLOW_CATALOG, CHARACTER_CATALOG, ART_DIRECTION_CATALOG, CHARACTER_REFINEMENT_CATALOG)}
+ OPERATORS = CATALOG["operators"]
+ TOKEN = re.compile("[0-9a-f]{32}", re.ASCII)
+ MAX_MESSAGE = 8192

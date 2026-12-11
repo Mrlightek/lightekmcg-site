@@ -1,6 +1,6 @@
 # Lightek Studio Production Command Center
 
-Studio add-on 3.4.31 · Nevaeh Bridge 1.2.9 · Lightek Standard 1.0
+Studio add-on 3.4.32 · Nevaeh Bridge 1.2.10 · Lightek Standard 1.0
 
 ## Start or onboard a project
 

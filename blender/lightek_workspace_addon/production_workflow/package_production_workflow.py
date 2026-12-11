@@ -1,4 +1,4 @@
-"""Build the integrated workflow release over Studio 3.4.30 and Bridge 1.2.8."""
+"""Build the integrated workflow release over Studio 3.4.31 and Bridge 1.2.9."""
 import argparse
 from hashlib import sha256
 import json
@@ -9,8 +9,8 @@ from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, ZipFile
 
 BASELINES = {
-    "lightek_blender_tools": ((3, 4, 30), "Lightek-Studio-Blender-3.6-Production-Workflow-v3.4.31.zip"),
-    "lightek_nevaeh_bridge": ((1, 2, 8), "Lightek-Nevaeh-Bridge-v1.2.9.zip"),
+    "lightek_blender_tools": ((3, 4, 31), "Lightek-Studio-Blender-3.6-Production-Workflow-v3.4.32.zip"),
+    "lightek_nevaeh_bridge": ((1, 2, 9), "Lightek-Nevaeh-Bridge-v1.2.10.zip"),
 }
 
 
@@ -48,7 +48,7 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--character-assets", type=Path, help="Use a local copy of the pinned CC0 assets")
     args = parser.parse_args()
-    patch = Path(__file__).with_name("Lightek-Art-Direction.patch")
+    patch = Path(__file__).with_name("Lightek-Character-Revision.patch")
     args.output.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix="lightek-studio-workflow-") as folder:
         staging = Path(folder)

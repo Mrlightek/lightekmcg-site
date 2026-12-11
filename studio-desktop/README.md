@@ -365,3 +365,13 @@ Switch to **Contour** selection to move individual knots or tangent handles and 
 The project persists the Head controls, source curves, and surface. **Edit Head** reopens the controls. **Duplicate Head** copies the complete object. **Duplicate as Mesh** makes a separate geometry copy for operations that change connectivity, such as extruding or deleting faces.
 
 Run `node studio-desktop/test/mesh-head.mjs` for topology and regeneration checks. Run `node studio-desktop/test/mesh-head-workspace.cjs` against the local Studio worker with Playwright. Set `LTK_TEST_OUTPUT` to capture the featureless Head variants and an editable sample project.
+
+### Responsive structure
+
+New Heads preserve symmetry across X. In **Structural relationships**, select which symmetry planes to preserve, add transition rings for smoothly interpolated spans, or explicitly allow asymmetric mesh editing. Select a contour region to follow the parent or another contour. **Anchor** chooses the reference edge or center. The existing position is retained when the relationship is assigned. Moving a referenced contour then moves its followers; resizing the parent updates relative sizes and offsets. Local overrides change their component and its dependents in the shared profile frame.
+
+**Fixed dimensions and offsets** captures the current scale for a contour. A contour with a fixed offset can still move with its anchor. **Allow asymmetry and skew** releases symmetry for the selected region, including its center, knots, and local rotation. Set minimum and maximum contour width to bound responsive sizing. The resolved center, width, and depth are displayed below the controls.
+
+The reusable resolver accepts parent IDs, absolute measurements, proportions of arbitrary reference dimensions, bounded sizes, aligned positions, parent-space frames, relative or absolute orientation and explicit axis overrides. Contour transitions use monotone interpolation between existing samples. Structured lofts reject overlapping contour bands, invalid face geometry, open or disconnected surfaces, inconsistent winding, inverted edits and detected triangle intersections. Invalid adjustments keep the previous geometry.
+
+Run `node studio-desktop/test/mesh-structure.mjs` for the non-Head relationship example and geometry checks. The browser workflow `studio-desktop/test/mesh-structure-workspace.cjs` verifies live Head resizing, overrides, rejection and reopening. Set `LTK_TEST_OUTPUT` to save the visual demonstration.

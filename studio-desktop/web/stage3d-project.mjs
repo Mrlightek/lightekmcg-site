@@ -1,3 +1,4 @@
+import {validateStructuralSurface} from './mesh-integrity.mjs';
 import {validateHead} from './mesh-head.mjs';
 import {meshSurface} from './mesh-topology.mjs';
 import {validateRigEdits} from './rig-authoring.mjs';
@@ -112,7 +113,10 @@ export function validateStage3D(stage,duration=60) {
     }
     if(object.kind==='mesh'){
       if(object.topology!==undefined){
-        if(object.topology?.head!==undefined)validateHead(object.topology.head);
+        if(object.topology?.head!==undefined){
+          validateHead(object.topology.head);
+          if(object.topology.head.structure)validateStructuralSurface(object.topology);
+        }
         triangles+=meshSurface(object).length/9;
         continue;
       }

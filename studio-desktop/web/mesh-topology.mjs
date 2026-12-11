@@ -270,6 +270,17 @@ function mirrorEdits(mesh, draft, axis, weights) {
   }
 }
 
+export function mirrorSurfaceChanges(mesh, edited, axes) {
+  if (!axes.length) return edited;
+  const next={...edited,points:edited.points.map(p=>[...p])};
+  for(const axis of axes){
+    const weights=next.points.flatMap((p,i)=>length(sub(p,mesh.points[i]))>1e-8?[[i,1]]:[]);
+    mirrorEdits(mesh,next,axis,weights);
+  }
+  analyze(next);
+  return next;
+}
+
 function smooth(mesh, draft, weights) {
   const neighbors = mesh.points.map(() => []);
   for (const [a, b] of meshEdges(mesh)) {

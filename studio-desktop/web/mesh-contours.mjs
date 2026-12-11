@@ -1,3 +1,4 @@
+import {checkContourSeparation,smoothStructuralSpan} from './mesh-structure.mjs';
 import {add, scale, sub, meshTriangles} from './mesh-topology.mjs';
 import {appendPrimitive} from './mesh-primitives.mjs';
 
@@ -38,7 +39,7 @@ export function contourRing(center, rx, rz) {
   })};
 }
 
-export function loftContours(mesh, curves, samples, caps) {
+export function loftContours(mesh, curves, samples, caps, options={}) {
   if (!Number.isInteger(samples) || samples < 4 || samples > 64) {
     throw new Error('Loft samples must be a whole number from 4 to 64.');
   }
@@ -47,10 +48,19 @@ export function loftContours(mesh, curves, samples, caps) {
     throw new Error('Use at least two complete contours, all open or all closed.');
   }
   const closed = curves[0].closed, seal = caps && closed;
-  const points = curves.flatMap(curve => Array.from({length: samples}, (_, i) =>
-    sampleContour(curve, i / (closed ? samples : samples - 1))));
+  const rows = curves.map(curve => Array.from({length:samples},(_,i)=>
+    sampleContour(curve,i/(closed?samples:samples-1))));
+  if (options.axis) checkContourSeparation(rows,options.axis);
+  const transitions=options.transitions??0;
+  if(!Number.isInteger(transitions)||transitions<0||transitions>3)throw new Error('Use 0 to 3 transition rings per span.');
+  const sections=rows.flatMap((row,i)=>{
+    if(i===rows.length-1)return [row];
+    return [row,...Array.from({length:transitions},(_,k)=>row.map((point,j)=>
+      smoothStructuralSpan(rows[i-1]?.[j],point,rows[i+1][j],rows[i+2]?.[j],(k+1)/(transitions+1))))];
+  });
+  const points=sections.flat();
   const faces = [];
-  for (let i = 0; i < curves.length - 1; i++) {
+  for (let i = 0; i < sections.length - 1; i++) {
     for (let j = 0; j < samples - (closed ? 0 : 1); j++) {
       const a = i * samples + j, b = i * samples + (j + 1) % samples;
       faces.push([a, a + samples, b + samples, b]);

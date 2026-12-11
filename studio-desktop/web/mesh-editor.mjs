@@ -1,4 +1,4 @@
-import {buildHead, headDimensions, contourDimensions, headRegions, headSurfaceControls, headWithContour, withHeadDetail} from './mesh-head.mjs';
+import {buildHead, changeHeadRing, defaultHeadRelationship, headDimensions, contourDimensions, headFrames, headRegions, headSurfaceControls, headWithContour, updateHeadRelationship, withHeadDetail} from './mesh-head.mjs';
 import {contourKnot, contourRing, loftContours, sampleContour, smoothContour} from './mesh-contours.mjs';
 import {appendPrimitive, createPrimitive, modelingPrimitives} from './mesh-primitives.mjs';
 import {add, dot, edgeKey, meshBrush, meshEdges, meshEdit, meshTriangles, normal, scale, sub, unit} from './mesh-topology.mjs';
@@ -47,6 +47,26 @@ export function mountMeshEditor(root) {
               <label>Region <select data-head-region>${headRegions.map((label,i)=>`<option value="${i}">${label}</option>`).join('')}</select></label>
               ${headFields(contourDimensions,'ring')}
             </fieldset>
+            <details class="mesh-tool-group" data-structure-panel>
+              <summary>Structural relationships</summary>
+              <fieldset><legend>Head structure</legend>
+                <label>Symmetry <select data-root-symmetry><option value="x">X plane</option><option value="z">Z plane</option><option value="xz">X and Z planes</option><option value="none">Off</option></select></label>
+                <label>Transition rings <input type="number" min="0" max="3" step="1" data-transition-rings></label>
+                <label><input type="checkbox" data-surface-asymmetry> Allow asymmetric mesh edits</label>
+              </fieldset>
+              <fieldset><legend>Selected contour</legend>
+                <label>Follow <select data-relationship="neighbor"><option value="">Parent</option>${headRegions.map((label,i)=>`<option value="${i}">${label}</option>`).join('')}</select></label>
+                <label>Anchor <select data-relationship="anchor"><option value="min">Lower</option><option value="center">Center</option><option value="max">Upper</option></select></label>
+                <label><input type="checkbox" data-relationship="fixed"> Fixed dimensions and offsets</label>
+                <label><input type="checkbox" data-relationship="asymmetric"> Allow asymmetry and skew</label>
+                <div class="mesh-parameters">
+                  <label>Minimum width<input type="number" min=".02" max="3" step=".01" data-relationship="minWidth"></label>
+                  <label>Maximum width<input type="number" min=".02" max="3" step=".01" data-relationship="maxWidth"></label>
+                  ${['X','Y','Z'].map((axis,i)=>`<label>Rotate ${axis} (°)<input type="number" min="-25" max="25" step="1" data-tilt="${i}"></label>`).join('')}
+                </div>
+                <output data-resolved-frame></output>
+              </fieldset>
+            </details>
             <fieldset><legend>Surface</legend>${headFields(headSurfaceControls,'head')}</fieldset>
           </section>
           <fieldset data-baked-only><legend>Primitives</legend>
@@ -162,6 +182,51 @@ export function mountMeshEditor(root) {
   }
   const headPanel = get('[data-head-panel]'), headRegion = get('[data-head-region]');
   let headChange, headFrame = 0;
+  function syncStructure() {
+    if(!mesh.head)return;
+    const spec=mesh.head, i=Number(headRegion.value), link=spec.rings[i].relationship??defaultHeadRelationship();
+    get('[data-root-symmetry]').value=spec.structure?.symmetry??'none';
+    get('[data-transition-rings]').value=spec.structure?.transitions??0;
+    get('[data-surface-asymmetry]').checked=!!spec.structure?.surfaceAsymmetry;
+    headPanel.querySelectorAll('[data-relationship]').forEach(control=>{
+      const key=control.dataset.relationship;
+      if(control.type==='checkbox')control.checked=!!link[key];
+      else control.value=link[key]??'';
+    });
+    headPanel.querySelectorAll('[data-tilt]').forEach(control=>{control.value=link.tilt[Number(control.dataset.tilt)];});
+    const follow=get('[data-relationship="neighbor"]');
+    [...follow.options].forEach(option=>{option.disabled=option.value===String(i);});
+    const frame=headFrames(spec)[i], format=n=>Number(n.toFixed(3));
+    get('[data-resolved-frame]').textContent='Resolved XYZ '+frame.center.map(format).join(', ')+
+      ' · width '+format(frame.dimensions[0])+' · depth '+format(frame.dimensions[2]);
+  }
+  function changeStructure(input) {
+    const {value,checked,valueAsNumber}=input;
+    commitHeadInput();
+    const previous=mesh, spec=mesh.head, i=Number(headRegion.value);
+    const structure=spec.structure??{symmetry:'none',transitions:0};
+    try {
+      let next;
+      if(input.matches('[data-root-symmetry],[data-transition-rings],[data-surface-asymmetry]')){
+        const updated=input.matches('[data-root-symmetry]')?{symmetry:value}:
+          input.matches('[data-surface-asymmetry]')?{surfaceAsymmetry:checked}:{transitions:valueAsNumber};
+        next={...spec,structure:{...structure,...updated}};
+      } else {
+        const key=input.dataset.relationship, link=spec.rings[i].relationship??defaultHeadRelationship();
+        if(input.matches('[data-tilt]')){
+          next=updateHeadRelationship(spec,i,{tilt:link.tilt.map((n,j)=>j===Number(input.dataset.tilt)?valueAsNumber:n)});
+        } else {
+          const setting=input.type==='checkbox'?checked:key==='anchor'?value:
+            key==='neighbor'?(value===''?undefined:Number(value)):valueAsNumber;
+          next=updateHeadRelationship(spec,i,{[key]:setting});
+        }
+      }
+      replace(buildHead(next),true);remember(previous);
+      if(previous.points.length!==mesh.points.length)selected=[];
+      status(''); paint();
+    } catch(error) { status(error.message); }
+    syncHead();
+  }
   function syncHead() {
     headPanel.hidden = !mesh.head;
     root.classList.toggle('mesh-parametric',!!mesh.head);
@@ -170,6 +235,7 @@ export function mountMeshEditor(root) {
       const source = input.dataset.scope === 'ring' ? mesh.head.rings[Number(headRegion.value)] : mesh.head;
       input.value = source[input.dataset.headKey];
     });
+    syncStructure();
   }
   function applyHeadInput() {
     cancelAnimationFrame(headFrame); headFrame = 0;
@@ -183,14 +249,14 @@ export function mountMeshEditor(root) {
     const previous = ring ? spec.rings[index][key] : spec[key];
     if (previous === value) { status(''); return; }
     try {
-      const next = ring ? {...spec,rings:spec.rings.map((r,i)=>i===index?{...r,[key]:value}:r)} :
+      const next = ring ? changeHeadRing(spec,index,key,value) :
         {...spec,[key]:value};
       replace(buildHead(next),false);
       if (key === 'samples' || key === 'subdivisions') selected = [];
       const mate = [...headPanel.querySelectorAll('[data-head-key]')]
         .find(other=>other!==input && other.dataset.headKey===key && other.dataset.scope===input.dataset.scope);
       mate.value = value;
-      status(''); paint();
+      syncStructure(); status(''); paint();
     } catch (error) { status(error.message); }
   }
   function commitHeadInput() {
@@ -219,6 +285,9 @@ export function mountMeshEditor(root) {
       activeCurve = Number(headRegion.value);
       activeKnot = 0; syncCurves(); syncHead(); paint();
     } else if (event.target.matches('[data-head-key]')) commitHeadInput();
+    else if (event.target.matches('[data-root-symmetry],[data-transition-rings],[data-surface-asymmetry],[data-relationship],[data-tilt]')) {
+      changeStructure(event.target);
+    }
   });
   const contourPanel = get('[data-contours]'), curveMenu = get('[data-curve-active]');
   const knotMenu = get('[data-curve-knot]'), partMenu = get('[data-curve-part]');

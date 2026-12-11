@@ -1,3 +1,4 @@
+import {contourKnot, contourRing, loftContours, sampleContour, smoothContour} from './mesh-contours.mjs';
 import {appendPrimitive, createPrimitive, modelingPrimitives} from './mesh-primitives.mjs';
 import {add, dot, edgeKey, meshBrush, meshEdges, meshEdit, meshTriangles, normal, scale, sub, unit} from './mesh-topology.mjs';
 
@@ -24,7 +25,7 @@ export function mountMeshEditor(root) {
       <header><div><h2 id="mesh-title">Mesh Modeling</h2><span data-mesh-name></span></div>
         <button type="button" data-mesh="close">Done</button></header>
       <div class="mesh-bar">
-        <label>Select <select data-mode><option value="vertex">Vertex</option><option value="edge">Edge</option><option value="face">Face</option></select></label>
+        <label>Select <select data-mode><option value="vertex">Vertex</option><option value="edge">Edge</option><option value="face">Face</option><option value="curve">Contour</option></select></label>
         <label>View <select data-view><option>Front</option><option>Side</option><option>Top</option><option value="Orbit">Perspective</option></select></label>
         <label>Shading <select data-shading><option>Solid</option><option>Wireframe</option></select></label>
         <button type="button" data-mesh="fit">Fit view</button>
@@ -59,11 +60,56 @@ export function mountMeshEditor(root) {
               <label class="mesh-snap"><input type="checkbox" data-snap> Snap to grid</label>
               <label>Grid spacing<input type="number" min=".01" max="6" step=".01" value=".25" data-spacing></label>
             </div>
+            <button type="button" data-mesh="select-all">Select all</button>
             <button type="button" data-mesh="set-vertex">Set vertex XYZ</button>
             <button type="button" data-mesh="move">Move</button><button type="button" data-mesh="extrude">Extrude</button>
             <button type="button" data-mesh="subdivide">Subdivide</button><button type="button" data-mesh="subdivide-all">Subdivide mesh</button>
             <button type="button" data-mesh="smooth">Smooth</button><button type="button" data-mesh="delete">Delete</button>
           </fieldset>
+          <details class="mesh-tool-group" data-organic>
+            <summary>Organic form tools</summary>
+            <fieldset><legend>Scale and deform</legend>
+              <div class="mesh-inputs">${['X', 'Y', 'Z'].map((axis, i) =>
+                `<label>Scale ${axis}<input type="number" min=".01" max="10" step=".01" data-factor="${i}" value="1"></label>`).join('')}</div>
+              <button type="button" data-mesh="scale">Scale selection</button>
+              <button type="button" data-mesh="scale-all">Scale mesh</button>
+              <label>Mirror <select data-mirror><option>Off</option><option>X</option><option>Y</option><option>Z</option></select></label>
+              <label><input type="checkbox" data-proportional> Proportional editing</label>
+              <label>Influence radius <input type="number" min=".01" max="12" step=".01" value=".35" data-influence></label>
+              <label>Smoothing strength <input type="range" min="0" max="1" step=".05" value=".35" data-smoothing></label>
+            </fieldset>
+          </details>
+          <details class="mesh-tool-group" data-contours>
+            <summary>Bézier contours</summary>
+            <fieldset><legend>Contour</legend>
+              <div class="mesh-parameters">
+                <label>X radius<input type="number" min=".01" max="12" step=".01" value=".5" data-ring-x></label>
+                <label>Z radius<input type="number" min=".01" max="12" step=".01" value=".5" data-ring-z></label>
+              </div>
+              <button type="button" data-mesh="curve-new">New empty contour</button>
+              <button type="button" data-mesh="curve-ring">Add XZ ring at XYZ</button>
+              <label>Active contour <select data-curve-active></select></label>
+              <label><input type="checkbox" data-curve-closed> Closed</label>
+              <button type="button" data-mesh="curve-remove">Delete contour</button>
+              <button type="button" data-mesh="curve-add">Add knot at XYZ</button>
+              <label>Knot <select data-curve-knot></select></label>
+              <label>Control <select data-curve-part><option value="p">Knot</option><option value="in">In handle</option><option value="out">Out handle</option></select></label>
+              <button type="button" data-mesh="curve-read">Read control XYZ</button>
+              <button type="button" data-mesh="curve-set">Set control XYZ</button>
+              <button type="button" data-mesh="curve-delete">Delete knot</button>
+              <label>Handle tension <input type="range" min="0" max="2" step=".05" value="1" data-tension></label>
+              <button type="button" data-mesh="curve-smooth">Smooth handles</button>
+            </fieldset>
+            <fieldset><legend>Loft in contour order</legend>
+              <div class="mesh-parameters">
+                <label>First contour<input type="number" min="1" max="24" value="1" data-loft-first></label>
+                <label>Last contour<input type="number" min="1" max="24" placeholder="Last" data-loft-last></label>
+                <label>Samples per contour<input type="number" min="4" max="64" value="24" data-loft-samples></label>
+              </div>
+              <label><input type="checkbox" data-loft-caps checked> Cap closed ends</label>
+              <button type="button" data-mesh="loft">Build loft mesh</button>
+            </fieldset>
+          </details>
           <fieldset><legend>Sculpt</legend>
             <label>Brush <select data-brush><option value="">Off</option><option value="raise">Raise</option><option value="lower">Lower</option><option value="smooth">Smooth</option></select></label>
             <label>Radius <input aria-label="Brush radius" type="range" data-radius min=".04" max="2" step=".01" value=".55"></label>
@@ -100,6 +146,93 @@ export function mountMeshEditor(root) {
     get('[data-segments-row]').hidden = !spec.radial;
     get('[data-latitude-row]').hidden = !spec.latitude;
   }
+  const contourPanel = get('[data-contours]'), curveMenu = get('[data-curve-active]');
+  const knotMenu = get('[data-curve-knot]'), partMenu = get('[data-curve-part]');
+  let activeCurve = 0, activeKnot = 0;
+  const contours = () => mesh.curves ?? [];
+  const curve = () => contours()[activeCurve];
+  const knot = () => curve()?.knots[activeKnot];
+  const factors = () => [...root.querySelectorAll('[data-factor]')].map(input => input.valueAsNumber);
+  function editOptions() {
+    const proportional = get('[data-proportional]').checked;
+    const radius = proportional ? get('[data-influence]').valueAsNumber : 0;
+    if (proportional && (!Number.isFinite(radius) || radius < .01 || radius > 12)) {
+      throw new Error('Influence radius must be from 0.01 to 12.');
+    }
+    return {radius, mirror: ['X', 'Y', 'Z'].indexOf(get('[data-mirror]').value),
+      strength: get('[data-smoothing]').valueAsNumber};
+  }
+  function syncCurves() {
+    const list = contours();
+    activeCurve = Math.min(activeCurve, Math.max(0, list.length - 1));
+    const count = curve()?.knots.length ?? 0;
+    activeKnot = Math.min(activeKnot, Math.max(0, count - 1));
+    curveMenu.replaceChildren(...list.map((_, i) => new Option('Contour ' + (i + 1), i)));
+    knotMenu.replaceChildren(...Array.from({length:count}, (_, i) => new Option('Knot ' + (i + 1), i)));
+    curveMenu.value = String(activeCurve);
+    knotMenu.value = String(activeKnot);
+    get('[data-curve-closed]').checked = curve()?.closed ?? false;
+    get('[data-curve-closed]').disabled = !curve();
+  }
+  function applyControl(source, index, id, part, xyz) {
+    const list = [...source.curves], current = list[index], knots = [...current.knots], original = knots[id];
+    if (part === 'p') {
+      const delta = sub(xyz, original.p);
+      knots[id] = {p: xyz, in: add(original.in, delta), out: add(original.out, delta)};
+    } else knots[id] = {...original, [part]:xyz};
+    list[index] = {...current, knots};
+    return {...source, curves:list};
+  }
+  function curveCommand(operation) {
+    const previous = mesh, list = [...contours()], current = curve(), control = knot();
+    const values = axes.map(input => input.valueAsNumber);
+    if (['curve-ring', 'curve-add', 'curve-set'].includes(operation) && !values.every(Number.isFinite)) {
+      throw new Error('Enter a number for each XYZ coordinate.');
+    }
+    if (operation === 'loft') {
+      const first = get('[data-loft-first]').valueAsNumber;
+      const lastInput = get('[data-loft-last]');
+      const last = lastInput.value === '' ? list.length : lastInput.valueAsNumber;
+      if (!Number.isInteger(first) || !Number.isInteger(last) || first < 1 || last > list.length || last <= first) {
+        throw new Error('Choose first and last contours in ascending order.');
+      }
+      replace(loftContours(mesh, list.slice(first - 1, last), get('[data-loft-samples]').valueAsNumber,
+        get('[data-loft-caps]').checked), true);
+      mode.value = 'face'; selected = [];
+    } else if (operation === 'curve-new' || operation === 'curve-ring') {
+      const next = operation === 'curve-new' ? {closed:false, knots:[]} :
+        contourRing(snapped(values), get('[data-ring-x]').valueAsNumber, get('[data-ring-z]').valueAsNumber);
+      list.push(next);
+      replace({...mesh, curves:list}, true);
+      activeCurve = list.length - 1; activeKnot = 0; partMenu.value = 'p';
+    } else {
+      if (!current) throw new Error('Add a contour first.');
+      if (['curve-set', 'curve-delete', 'curve-read'].includes(operation) && !control) throw new Error('Add a knot first.');
+      if (operation === 'curve-read') {
+        control[partMenu.value].forEach((n, i) => { axes[i].value = round(n); });
+        return;
+      }
+      if (operation === 'curve-set') {
+        replace(applyControl(mesh, activeCurve, activeKnot, partMenu.value, snapped(values)), true);
+      } else {
+        if (operation === 'curve-remove') list.splice(activeCurve, 1);
+        if (operation === 'curve-add') {
+          list[activeCurve] = {...current, knots:[...current.knots, contourKnot(snapped(values))]};
+        }
+        if (operation === 'curve-delete') list[activeCurve] = {...current, knots:current.knots.filter((_, i) => i !== activeKnot)};
+        if (operation === 'curve-closed') list[activeCurve] = {...current, closed:get('[data-curve-closed]').checked};
+        if (operation === 'curve-smooth') list[activeCurve] = smoothContour(current, get('[data-tension]').valueAsNumber);
+        replace({...mesh, curves:list}, true);
+        if (operation === 'curve-add') { activeKnot = current.knots.length; partMenu.value = 'p'; }
+      }
+    }
+    if (operation !== 'loft') {
+      mode.value = 'curve'; place.checked = false; brush.value = ''; selected = []; contourPanel.open = true;
+    }
+    syncCurves();
+    remember(previous);
+    if (['curve-ring', 'loft'].includes(operation)) fit();
+  }
   let gesture, hover, yaw, pitch, cameraDistance;
   const perspective = () => view.value === 'Orbit';
   const projectionScale = depth => perspective() ? cameraDistance / Math.max(cameraDistance * .05, cameraDistance - depth) : 1;
@@ -110,14 +243,15 @@ export function mountMeshEditor(root) {
     return [width / 2 + dot(delta, basis[0]) * size, height / 2 - dot(delta, basis[1]) * size, depth];
   };
   function fit() {
-    if (!mesh.points.length) {
+    const points = mode.value === 'curve' ? [...mesh.points, ...contours().flatMap(c => c.knots.map(k => k.p))] : mesh.points;
+    if (!points.length) {
       center = [0, 0, 0];
       zoom = 245;
       cameraDistance = 4;
       return;
     }
     const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
-    for (const p of mesh.points) p.forEach((n, i) => { min[i] = Math.min(min[i], n); max[i] = Math.max(max[i], n); });
+    for (const p of points) p.forEach((n, i) => { min[i] = Math.min(min[i], n); max[i] = Math.max(max[i], n); });
     center = scale(add(min, max), .5);
     const extent = Math.max(.8, Math.hypot(...sub(max, min)));
     zoom = Math.min(550, 420 / extent);
@@ -175,6 +309,7 @@ export function mountMeshEditor(root) {
         ctx.font = '15px system-ui'; ctx.fillText(String(id + 1), x + 9, y - 8);
       }
     });
+    if (mode.value === 'curve') drawContours();
     if (hover && brush.value) {
       ctx.strokeStyle = '#ffc080'; ctx.lineWidth = 1.5;
       circle(ctx, ...hover, Number(get('[data-radius]').value) * zoom * projectionScale(surfaceAt(hover)?.depth ?? 0)); ctx.stroke();
@@ -183,10 +318,60 @@ export function mountMeshEditor(root) {
     ctx.fillText((perspective() ? 'Perspective · right-drag to orbit' : view.value) + ' · ' + shading.value, 18, 30);
     const vertex = mode.value === 'vertex' && selected.length === 1 ? mesh.points[selected[0]] : null;
     get('[data-mesh-count]').textContent = mesh.points.length + ' vertices · ' + edges.length + ' edges · ' + mesh.faces.length + ' faces' +
+      (mode.value === 'curve' ? ' · ' + contours().length + ' contours' : '') +
       (vertex ? ' · XYZ ' + vertex.map(n => round(n)).join(', ') :
         selected.length ? ' · ' + selected.length + ' selected' : '');
     get('[data-mesh=undo]').disabled = !history.length;
     get('[data-mesh=redo]').disabled = !redo.length;
+  }
+
+  function drawContours() {
+    const line = (a, b) => {
+      ctx.beginPath(); ctx.moveTo(...screen(a).slice(0, 2)); ctx.lineTo(...screen(b).slice(0, 2)); ctx.stroke();
+    };
+    contours().forEach((shape, index) => {
+      if (shape.knots.length > 1) {
+        const count = shape.knots.length * 12;
+        ctx.beginPath();
+        for (let i = 0; i <= count; i++) {
+          const [x,y] = screen(sampleContour(shape, i / count));
+          if (i) ctx.lineTo(x,y); else ctx.moveTo(x,y);
+        }
+        ctx.strokeStyle = index === activeCurve ? '#80e9e2' : '#5797a7';
+        ctx.lineWidth = index === activeCurve ? 3 : 2;
+        ctx.stroke();
+      }
+      for (const [i, point] of shape.knots.entries()) {
+        const highlight = index === activeCurve && i === activeKnot;
+        if (highlight) {
+          ctx.strokeStyle = '#f0bd80'; ctx.lineWidth = 1;
+          line(point.p, point.in); line(point.p, point.out);
+        }
+        for (const part of highlight ? ['p','in','out'] : ['p']) {
+          const [x,y] = screen(point[part]);
+          ctx.fillStyle = highlight && part === partMenu.value ? '#ffc080' : '#b9e8ed';
+          if (part === 'p') ctx.fillRect(x-4,y-4,8,8);
+          else { circle(ctx,x,y,4); ctx.fill(); }
+        }
+      }
+    });
+  }
+
+  function pickControl(position) {
+    let nearest;
+    for (const [index, shape] of contours().entries()) {
+      for (const [id, point] of shape.knots.entries()) {
+        const parts = index === activeCurve && id === activeKnot ? ['p','in','out'] : ['p'];
+        parts.forEach(part => {
+          const [x,y] = screen(point[part]);
+          const distance = Math.hypot(x-position[0], y-position[1]);
+          if (distance <= 13 && (!nearest || distance < nearest.distance)) {
+            nearest = {index,id,part,distance,anchor:point[part]};
+          }
+        });
+      }
+    }
+    return nearest;
   }
 
   function drawGrid() {
@@ -264,6 +449,14 @@ export function mountMeshEditor(root) {
         return;
       }
       if (operation === 'fit') fit();
+      else if (operation === 'select-all') {
+        const list = {vertex:mesh.points, edge:edges, face:mesh.faces}[mode.value];
+        if (!list) throw new Error('Choose Vertex, Edge or Face to select mesh elements.');
+        selected = list.map((_, i) => i);
+      }
+      else if (operation.startsWith('curve-') || operation === 'loft' || (operation === 'delete' && mode.value === 'curve')) {
+        curveCommand(operation === 'delete' ? 'curve-delete' : operation);
+      }
       else if (operation === 'primitive') {
         const previous = mesh;
         const options = Object.fromEntries(['size', 'height', 'segments', 'latitude', 'subdivisions']
@@ -278,8 +471,11 @@ export function mountMeshEditor(root) {
         if (!from.length) return;
         const previous = mesh;
         replace(from[from.length - 1], true);
-        from.pop(); to.push(previous); selected = [];
+        from.pop(); to.push(previous); selected = []; syncCurves();
       } else {
+        if (mode.value === 'curve' && operation !== 'scale-all' && operation !== 'point') {
+          throw new Error('Choose Vertex, Edge or Face to edit the mesh.');
+        }
         const previous = mesh;
         let values = axes.map(input => input.valueAsNumber);
         if (['point', 'move', 'extrude', 'set-vertex'].includes(operation) && !values.every(Number.isFinite)) throw new Error('Enter a number for each axis.');
@@ -293,7 +489,9 @@ export function mountMeshEditor(root) {
             .map((n, i) => locked < 0 || locked === i ? n : 0);
           operation = 'move';
         }
-        replace(meshEdit(mesh, operation, selected, values, mode.value), true);
+        if (operation.startsWith('scale')) values = factors();
+        const options = ['move', 'scale', 'scale-all', 'smooth'].includes(operation) ? editOptions() : {};
+        replace(meshEdit(mesh, operation, selected, values, mode.value, options), true);
         remember(previous);
         if (operation === 'point') {
           mode.value = 'vertex';
@@ -355,7 +553,14 @@ export function mountMeshEditor(root) {
     if (event.button === 2 && !perspective()) return;
     try {
       if (event.button === 2) gesture = {kind: 'orbit', origin: p, yaw, pitch};
-      else if (brush.value) {
+      else if (mode.value === 'curve') {
+        const control = pickControl(p);
+        if (control) {
+          activeCurve = control.index; activeKnot = control.id; partMenu.value = control.part;
+          syncCurves();
+          gesture = {kind:'control', origin:p, before:mesh, ...control};
+        }
+      } else if (brush.value) {
         gesture = {kind: 'brush', origin: p, last: p, before: mesh};
         dab(p);
       } else if (place.checked) {
@@ -394,9 +599,12 @@ export function mountMeshEditor(root) {
           pitch = Math.max(-1.53, Math.min(1.53, gesture.pitch + y / 220));
         } else if (gesture.kind === 'brush' && Math.hypot(...sub(p, gesture.last)) >= 8) {
           dab(p); gesture.last = p;
+        } else if (gesture.kind === 'control' && (mesh !== gesture.before || Math.hypot(x, y) > 3)) {
+          const {before,index,id,part,anchor} = gesture;
+          replace(applyControl(before,index,id,part,add(anchor,dragOffset([x,y],anchor))),false);
         } else if (gesture.kind === 'move' && (mesh !== gesture.before || Math.hypot(x, y) > 3)) {
           gesture.moved = true;
-          replace(meshEdit(gesture.before, 'move', selected, dragOffset([x, y], gesture.anchor), mode.value), false);
+          replace(meshEdit(gesture.before, 'move', selected, dragOffset([x, y], gesture.anchor), mode.value, editOptions()), false);
         }
       }
     } catch (error) { status(error.message); }
@@ -422,9 +630,24 @@ export function mountMeshEditor(root) {
   primitive.addEventListener('change', updatePrimitive);
   snap.addEventListener('change', paint);
   spacing.addEventListener('input', paint);
-  mode.addEventListener('change', () => { selected = []; place.checked = false; paint(); });
+  mode.addEventListener('change', () => {
+    selected = []; place.checked = false;
+    if (mode.value === 'curve') { brush.value = ''; contourPanel.open = true; }
+    paint();
+  });
+  curveMenu.addEventListener('change', () => {
+    activeCurve = Number(curveMenu.value); activeKnot = 0; partMenu.value = 'p';
+    mode.value = 'curve'; brush.value = ''; place.checked = false;
+    syncCurves(); paint();
+  });
+  knotMenu.addEventListener('change', () => { activeKnot = Number(knotMenu.value); paint(); });
+  partMenu.addEventListener('change', paint);
+  get('[data-curve-closed]').addEventListener('change', () => command('curve-closed'));
   place.addEventListener('change', () => { if (place.checked) { mode.value = 'vertex'; brush.value = ''; selected = []; paint(); } });
-  brush.addEventListener('change', () => { if (brush.value) place.checked = false; paint(); });
+  brush.addEventListener('change', () => {
+    if (brush.value) { place.checked = false; if (mode.value === 'curve') mode.value = 'vertex'; }
+    paint();
+  });
   root.addEventListener('click', event => {
     const operation = event.target.closest('[data-mesh]')?.dataset.mesh;
     if (operation) command(operation);
@@ -450,6 +673,9 @@ export function mountMeshEditor(root) {
       history = []; redo = []; selected = []; gesture = null; hover = null;
       yaw = .55; pitch = .34; mode.value = 'vertex'; view.value = 'Front'; brush.value = ''; place.checked = false;
       shading.value = 'Solid'; constraint.value = 'Free'; snap.checked = false;
+      activeCurve = 0; activeKnot = 0; partMenu.value = 'p'; syncCurves();
+      get('[data-proportional]').checked = false; get('[data-mirror]').value = 'Off';
+      get('[data-loft-first]').value = '1'; get('[data-loft-last]').value = '';
       updatePrimitive();
       axes.forEach(input => { input.value = '0'; });
       get('[data-mesh-name]').textContent = object.name;

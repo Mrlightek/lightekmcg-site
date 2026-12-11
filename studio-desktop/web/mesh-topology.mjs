@@ -12,7 +12,7 @@ const cross = (a, b) => [
 const mean = points => scale(points.reduce(add, [0, 0, 0]), 1 / points.length);
 const rim = face => face.map((id, i) => [id, face[(i + 1) % face.length]]);
 const copy = mesh => ({
-  points: mesh.points.map(p => [...p]), edges: mesh.edges.map(e => [...e]), faces: mesh.faces.map(f => [...f])
+  ...mesh, points: mesh.points.map(p => [...p]), edges: mesh.edges.map(e => [...e]), faces: mesh.faces.map(f => [...f])
 });
 export const normal = (mesh, face) => unit(rim(face).reduce(
   (n, [a, b]) => add(n, cross(mesh.points[a], mesh.points[b])), [0, 0, 0]
@@ -64,6 +64,15 @@ function analyze(mesh) {
       mesh.points.some(p => !Array.isArray(p) || p.length !== 3 || p.some(n => !Number.isFinite(n) || Math.abs(n) > 12))) {
     throw new Error('Invalid mesh or modeling limits exceeded.');
   }
+  if (mesh.curves !== undefined) {
+    const validPoint = point => Array.isArray(point) && point.length === 3 &&
+      point.every(value => Number.isFinite(value) && Math.abs(value) <= 12);
+    if (!Array.isArray(mesh.curves) || mesh.curves.length > 24 || mesh.curves.some(curve =>
+      !curve || typeof curve.closed !== 'boolean' || !Array.isArray(curve.knots) || curve.knots.length > 32 ||
+      curve.knots.some(knot => !knot || ![knot.p, knot.in, knot.out].every(validPoint)))) {
+      throw new Error('Invalid Bézier contour or contour limits exceeded.');
+    }
+  }
   const isIndex = id => Number.isInteger(id) && id >= 0 && id < mesh.points.length;
   const valid = (list, min, max) => Array.isArray(list) && list.length >= min && list.length <= max &&
     list.every(isIndex) && new Set(list).size === list.length;
@@ -95,7 +104,7 @@ function analyze(mesh) {
 
 export const meshTriangles = mesh => analyze(mesh).triangles;
 export const meshSurface = object => object.topology !== undefined ? analyze(object.topology).surface : object.geometry;
-export function meshEdit(mesh, operation, selection = [], values = [0, 0, 0], mode = 'vertex') {
+export function meshEdit(mesh, operation, selection = [], values = [0, 0, 0], mode = 'vertex', options = {}) {
   if (operation === 'subdivide-all' || (operation === 'subdivide' && mode === 'face')) {
     const target = new Set(selection);
     const prepared = [], remapped = [];
@@ -123,7 +132,7 @@ export function meshEdit(mesh, operation, selection = [], values = [0, 0, 0], mo
   if (picks.some(part => !part)) throw new Error('Select mesh elements first.');
   const ids = [...new Set(picks.flat())];
   const point = xyz => draft.points.push(xyz) - 1;
-  if (!ids.length && !['point', 'subdivide-all'].includes(operation)) throw new Error('Select mesh elements first.');
+  if (!ids.length && !['point', 'subdivide-all', 'scale-all'].includes(operation)) throw new Error('Select mesh elements first.');
   if (operation === 'point') point(values);
   if (operation === 'connect') {
     if (mode !== 'vertex' || ids.length !== 2) throw new Error('Select two vertices to connect.');
@@ -134,8 +143,33 @@ export function meshEdit(mesh, operation, selection = [], values = [0, 0, 0], mo
     if (mode !== 'vertex' || ids.length < 3) throw new Error('Select three or more vertices in boundary order.');
     draft.faces.push(ids);
   }
-  if (operation === 'move') ids.forEach(id => { draft.points[id] = add(mesh.points[id], values); });
-  if (operation === 'smooth') smooth(mesh, draft, ids.map(id => [id, .35]));
+  if (['move', 'scale', 'scale-all', 'smooth'].includes(operation)) {
+    const targets = operation === 'scale-all' ? mesh.points.map((_, i) => i) : ids;
+    if (!targets.length) throw new Error('Add vertices before scaling.');
+    if (operation.startsWith('scale') && values.some(value => !Number.isFinite(value) || value < .01 || value > 10)) {
+      throw new Error('Set each scale factor from 0.01 to 10.');
+    }
+    const pivot = mean(targets.map(id => mesh.points[id]));
+    const radius = options.radius ?? 0, strength = options.strength ?? .35;
+    if (!Number.isFinite(radius) || radius < 0 || !Number.isFinite(strength) || strength < 0 || strength > 1) {
+      throw new Error('Use a valid radius and a smoothing strength from 0 to 1.');
+    }
+    const chosen = new Set(targets);
+    const weights = mesh.points.flatMap((p, id) => {
+      if (chosen.has(id)) return [[id, 1]];
+      if (!radius) return [];
+      let distance = radius;
+      for (const selected of targets) distance = Math.min(distance, length(sub(p, mesh.points[selected])));
+      return distance < radius ? [[id, (1 - distance / radius) ** 2]] : [];
+    });
+    if (operation === 'smooth') smooth(mesh, draft, weights.map(([id, w]) => [id, w * strength]));
+    else for (const [id, weight] of weights) {
+      const p = mesh.points[id];
+      const delta = operation === 'move' ? values : p.map((n, i) => (n - pivot[i]) * (values[i] - 1));
+      draft.points[id] = add(p, scale(delta, weight));
+    }
+    if ([0, 1, 2].includes(options.mirror)) mirrorEdits(mesh, draft, options.mirror, weights);
+  }
   if (operation === 'delete') {
     if (mode === 'face') draft.faces = draft.faces.filter((_, i) => !selection.includes(i));
     if (mode === 'edge') {
@@ -209,6 +243,31 @@ export function meshEdit(mesh, operation, selection = [], values = [0, 0, 0], mo
   }
   analyze(draft);
   return draft;
+}
+
+function mirrorEdits(mesh, draft, axis, weights) {
+  const reflected = p => p.map((n, i) => i === axis ? -n : n);
+  const key = p => p.map(n => Math.round(n * 1e6)).join(':');
+  const lookup = new Map(mesh.points.map((p, i) => [key(p), i]));
+  const strength = new Map(weights), applied = new Set();
+  for (const [id, weight] of weights) {
+    if (applied.has(id)) continue;
+    const p = mesh.points[id];
+    if (Math.abs(p[axis]) < 1e-6) {
+      draft.points[id][axis] = 0;
+      continue;
+    }
+    const other = lookup.get(key(reflected(p)));
+    if (other === undefined || other === id || applied.has(other)) continue;
+    const direct = sub(draft.points[id], p);
+    const opposite = reflected(sub(draft.points[other], mesh.points[other]));
+    const otherWeight = strength.get(other) ?? 0;
+    const delta = otherWeight === weight ? scale(add(direct, opposite), .5) :
+      otherWeight > weight ? opposite : direct;
+    draft.points[id] = add(p, delta);
+    draft.points[other] = add(mesh.points[other], reflected(delta));
+    applied.add(id); applied.add(other);
+  }
 }
 
 function smooth(mesh, draft, weights) {

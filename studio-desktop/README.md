@@ -342,3 +342,14 @@ In **Primitives**, choose Triangle, Square, Circle, Cube, Cylinder, Cone, or Sph
 Choose **Solid** or **Wireframe** in Front, Side, Top, or Perspective. Wireframe reveals edges behind the visible surface. Choose an **Axis** or press **X**, **Y**, or **Z** while the viewport has focus to lock drag, Move, and Extrude to that axis. With **Snap to grid** enabled, mouse moves snap the selection anchor at the specified interval. **Set vertex XYZ** places one selected vertex at an absolute position. Move and Extrude accept exact offsets. Simply disable snapping to place an absolute vertex at an off-grid position.
 
 Run `node studio-desktop/test/mesh-primitives.mjs` to check topology and render normals. Run `node studio-desktop/test/mesh-primitive-workspace.cjs` against the local Studio worker with Playwright installed to test creation, editing, both shading modes, and project reopening. Set `LTK_TEST_OUTPUT` to capture the seven shapes and the four wireframe views.
+
+
+### Curves and organic forms
+
+**Organic form tools** provides XYZ scale factors around the selection center, or around the mesh center with **Scale mesh**. **Proportional editing** adds quadratic falloff within the influence radius. Move, scale, and selection smoothing honor the chosen **Mirror** axis across the object's local origin. Matching reflected vertices receive mirrored edits, and points on the mirror plane stay on it. **Smooth** uses the adjustable smoothing strength on the current selection. Select all to smooth the whole form.
+
+In **Bézier contours**, start an empty contour and add knots at XYZ, or add a four-knot XZ ring at XYZ. Edit a knot or either tangent handle with the mouse or **Set control XYZ**. **Read control XYZ** loads the selected control into the coordinate fields. Moving a knot carries its two handles. **Smooth handles** derives linked tangents using the tension slider. Switch back to **Vertex**, **Edge**, or **Face** to work on the surface geometry.
+
+**Build loft mesh** joins a range of open or closed contours in creation order. Align the first knot and direction of each contour to control the seam. Caps are available for closed contours. The result is an editable mesh alongside the source curves, which remain editable in the project. Changing a source curve leaves the existing surface in place. Undo the loft or remove its faces before rebuilding if you want to replace it.
+
+Run `node studio-desktop/test/mesh-organic.mjs` for geometry checks. The Playwright workflow in `studio-desktop/test/mesh-organic-workspace.cjs` covers the editable progression and saves both the loft and its source contours. Set `LTK_TEST_OUTPUT` to capture the four stages and the additional view angles.

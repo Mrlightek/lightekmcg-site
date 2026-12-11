@@ -80,6 +80,7 @@ export function createPrimitive(kind, {size = 1, height = 1, segments = 24, lati
 export function appendPrimitive(mesh, primitive) {
   const offset = mesh.points.length;
   const appended = {
+    ...mesh,
     points: [...mesh.points, ...primitive.points],
     edges: [...mesh.edges, ...primitive.edges.map(edge => edge.map(id => id + offset))],
     faces: [...mesh.faces, ...primitive.faces.map(face => face.map(id => id + offset))]

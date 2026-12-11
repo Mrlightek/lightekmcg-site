@@ -1,3 +1,4 @@
+import {validateHead} from './mesh-head.mjs';
 import {meshSurface} from './mesh-topology.mjs';
 import {validateRigEdits} from './rig-authoring.mjs';
 import {textureURL,validateRig} from './stage3d-assets.mjs';
@@ -111,6 +112,7 @@ export function validateStage3D(stage,duration=60) {
     }
     if(object.kind==='mesh'){
       if(object.topology!==undefined){
+        if(object.topology?.head!==undefined)validateHead(object.topology.head);
         triangles+=meshSurface(object).length/9;
         continue;
       }

@@ -353,3 +353,15 @@ In **Bézier contours**, start an empty contour and add knots at XYZ, or add a f
 **Build loft mesh** joins a range of open or closed contours in creation order. Align the first knot and direction of each contour to control the seam. Caps are available for closed contours. The result is an editable mesh alongside the source curves, which remain editable in the project. Changing a source curve leaves the existing surface in place. Undo the loft or remove its faces before rebuilding if you want to replace it.
 
 Run `node studio-desktop/test/mesh-organic.mjs` for geometry checks. The Playwright workflow in `studio-desktop/test/mesh-organic-workspace.cjs` covers the editable progression and saves both the loft and its source contours. Set `LTK_TEST_OUTPUT` to capture the four stages and the additional view angles.
+
+### Parametric Head
+
+Open **Stage → New Parametric Head** on macOS, or **Stage → 3D → New parametric Head** in the Studio inspector. Head starts with seven closed Bézier contours from chin to crown top and a featureless loft.
+
+Use the paired sliders and number fields for overall width, height, and depth. Choose a **Region** to shape its X and Z radii and adjust its center in profile coordinates. The overall dimensions scale the entire profile. **Samples per contour**, **Subdivisions**, and **Smoothing** update the surface live. Each slider gesture commits as one undo step.
+
+Switch to **Contour** selection to move individual knots or tangent handles and update the loft. Switch to **Vertex**, **Edge**, or **Face** to edit generated coordinates with Move, Scale, Smooth, or the sculpt brush. Vertex displacements are saved on the Head and carried through proportion edits at the same sampling and subdivision settings. A different resolution has its own displacement layer. Returning to the original resolution restores its edits.
+
+The project persists the Head controls, source curves, and surface. **Edit Head** reopens the controls. **Duplicate Head** copies the complete object. **Duplicate as Mesh** makes a separate geometry copy for operations that change connectivity, such as extruding or deleting faces.
+
+Run `node studio-desktop/test/mesh-head.mjs` for topology and regeneration checks. Run `node studio-desktop/test/mesh-head-workspace.cjs` against the local Studio worker with Playwright. Set `LTK_TEST_OUTPUT` to capture the featureless Head variants and an editable sample project.

@@ -171,3 +171,8 @@ footer{min-height:40px;display:flex;align-items:center;gap:10px;padding:6px 16px
 .mesh-tool-group input[type=number]{max-width:100%;width:65px;padding:4px}
 .mesh-body canvas{position:sticky;top:0}
 @media(max-width:760px){.mesh-body canvas{position:relative}.mesh-tool-group{width:100%}}
+.mesh-parametric [data-baked-only]{display:none}
+.mesh-head-field{display:grid;grid-template-columns:minmax(0,1fr) 68px;align-items:end;gap:6px;width:100%}
+.mesh-head-field label{display:grid;gap:2px;min-width:0}
+.mesh-head-field input[type=range]{width:100%;min-width:0}
+.mesh-head-field input[type=number]{width:100%;min-width:0;padding:4px}

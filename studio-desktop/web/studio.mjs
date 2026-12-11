@@ -1,3 +1,4 @@
+import {buildHead,copyHeadMesh} from './mesh-head.mjs';
 import {emptyMesh} from './mesh-topology.mjs';
 import {captionFonts,captionLimit,captionStyle,editDialogueCaptions,exportSRT,generateCaptions,importSRT,newCaption} from './captions.mjs';
 import {seriesAspect} from './caption-paint.mjs';
@@ -2408,12 +2409,14 @@ async function startStudio() {
       (caps.nativeUSDZ?button('Import USDZ asset','data-action="3d-usdz"'):'')+
       button('Import OBJ mesh','data-action="3d-import"')+
       button('Import rigged GLB','data-action="3d-character"')+button('Import photo relief','data-action="3d-relief"')+
-      button('New modeling mesh','data-action="mesh-new"')+button('Create rig mesh','data-action="rigedit-create"')+'</div>';
+      button('New modeling mesh','data-action="mesh-new"')+button('New parametric Head','data-action="head-new"')+button('Create rig mesh','data-action="rigedit-create"')+'</div>';
     const ui=stageUI(heading), {picker}=ui;
     return heading('3D stage',actions+(stage?'<div class="group">'+picker('Floor color','3d-stage-floor',stage.floor)+
       picker('Backdrop color','3d-stage-sky',stage.sky)+field('Key light (%)','3d-stage-light',stage.light,0,100,1)+'</div>':''))+
       (object?heading('Selected object',assetProperties(object)+
-        (object.topology?button('Edit mesh topology','data-action="mesh-edit"'):'')+
+        (object.topology?button(object.topology.head?'Edit Head':'Edit mesh topology','data-action="mesh-edit"'):'')+
+        (object.topology?.head?button('Duplicate Head','data-action="head-duplicate"')+
+          button('Duplicate as Mesh','data-action="head-bake"'):'')+
         select('3D object','3d-select',stage.objects.map(item=>[item.id,item.name]),object.id)+
         textField('Object name','3d-object-name',object.name,100)+
         (object.kind==='sign'?textField('Sign lettering','3d-object-lettering',object.lettering,100):'')+
@@ -3479,8 +3482,18 @@ async function startStudio() {
 
   let meshWorkspace;
   async function action(key,details=null) {
-    if(key==='mesh-new'||key==='mesh-edit'){
-      if(key==='mesh-new'){
+    if(['mesh-new','mesh-edit','head-new','head-duplicate','head-bake'].includes(key)){
+      if(key==='head-new'){
+        addObject3D({...newObject3D('mesh',id(),'Head'),topology:buildHead(),width:1,height:1,depth:1,color:'#89959b'});
+        switchTab('3D');
+      }else if(key==='head-duplicate'||key==='head-bake'){
+        const source=selectedObject3D();
+        if(!source?.topology?.head)throw new Error('Select a parametric Head in the 3D Stage.');
+        const baked=key==='head-bake';
+        const topology=baked?copyHeadMesh(source.topology):JSON.parse(JSON.stringify(source.topology));
+        addObject3D({...source,id:id(),name:source.name.slice(0,88)+(baked?' mesh':' copy'),topology});
+        switchTab('3D');
+      }else if(key==='mesh-new'){
         addObject3D({...newObject3D('mesh',id(),'Modeling mesh'),topology:emptyMesh(),width:1,height:1,depth:1});
         switchTab('3D');
       }
@@ -4900,7 +4913,7 @@ async function startStudio() {
     }],
     ['3d-gobo',()=>{switchTab('3D');if(!using3D())stage3DAction('3d-toggle');
       $('panel').querySelector('[data-field="3d-stage-gobo"]').focus();}],
-    ['mesh-new',()=>action('mesh-new')],['mesh-edit',()=>{switchTab('3D');return action('mesh-edit');}],
+    ['head-new',()=>action('head-new')],['mesh-new',()=>action('mesh-new')],['mesh-edit',()=>{switchTab('3D');return action('mesh-edit');}],
     ['3d-import',()=>{switchTab('3D');return stage3DAction('3d-import');}],
     ['3d-character',()=>{switchTab('3D');return stage3DAction('3d-character');}],
     ['3d-dailies',()=>{switchTab('3D');return stage3DAction('3d-dailies');}],

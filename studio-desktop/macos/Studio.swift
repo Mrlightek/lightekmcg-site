@@ -85,6 +85,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         addCommand("Set and Props", "set", to: stage)
         addCommand("Open 3D Stage", "stage3d", to: stage)
         addCommand("New Modeling Mesh", "mesh-new", to: stage)
+        addCommand("New Parametric Head", "head-new", to: stage)
         addCommand("Edit Mesh Topology", "mesh-edit", to: stage)
         addCommand("Configure 3D Gobo…", "3d-gobo", to: stage)
         addCommand("Import USDZ Asset…", "3d-usdz", to: stage)

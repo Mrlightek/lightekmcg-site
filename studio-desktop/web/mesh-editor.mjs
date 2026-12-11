@@ -1,3 +1,4 @@
+import {appendPrimitive, createPrimitive, modelingPrimitives} from './mesh-primitives.mjs';
 import {add, dot, edgeKey, meshBrush, meshEdges, meshEdit, meshTriangles, normal, scale, sub, unit} from './mesh-topology.mjs';
 
 const views = {
@@ -24,7 +25,8 @@ export function mountMeshEditor(root) {
         <button type="button" data-mesh="close">Done</button></header>
       <div class="mesh-bar">
         <label>Select <select data-mode><option value="vertex">Vertex</option><option value="edge">Edge</option><option value="face">Face</option></select></label>
-        <label>View <select data-view><option>Front</option><option>Side</option><option>Top</option><option>Orbit</option></select></label>
+        <label>View <select data-view><option>Front</option><option>Side</option><option>Top</option><option value="Orbit">Perspective</option></select></label>
+        <label>Shading <select data-shading><option>Solid</option><option>Wireframe</option></select></label>
         <button type="button" data-mesh="fit">Fit view</button>
         <button type="button" data-mesh="undo">Undo</button><button type="button" data-mesh="redo">Redo</button>
         <span data-mesh-count></span>
@@ -32,6 +34,18 @@ export function mountMeshEditor(root) {
       <div class="mesh-body">
         <canvas width="${width}" height="${height}" tabindex="0" aria-label="Mesh modeling viewport"></canvas>
         <div class="mesh-tools">
+          <fieldset><legend>Primitives</legend>
+            <label>Shape <select data-primitive>${Object.entries(modelingPrimitives).map(([id, spec]) =>
+              `<option value="${id}">${spec.label}</option>`).join('')}</select></label>
+            <div class="mesh-parameters">
+              <label><span data-size-label>Width</span><input type="number" min=".01" max="24" step=".01" value="1" data-size></label>
+              <label data-height-row>Height<input type="number" min=".01" max="24" step=".01" value="1" data-height></label>
+              <label data-segments-row hidden>Segments<input type="number" min="3" max="64" value="24" data-segments></label>
+              <label data-latitude-row hidden>Latitude segments<input type="number" min="2" max="48" value="12" data-latitude></label>
+              <label>Subdivisions<input type="number" min="0" max="2" value="0" data-subdivisions></label>
+            </div>
+            <button type="button" data-mesh="primitive">Add at origin</button>
+          </fieldset>
           <fieldset><legend>Construct</legend>
             <div class="mesh-inputs">${['X', 'Y', 'Z'].map((axis, i) => `<label>${axis}<input type="number" step=".01" data-axis="${i}" value="0"></label>`).join('')}</div>
             <button type="button" data-mesh="point">Add vertex at XYZ</button>
@@ -39,7 +53,13 @@ export function mountMeshEditor(root) {
             <button type="button" data-mesh="connect">Connect vertices</button><button type="button" data-mesh="face">Make face</button>
           </fieldset>
           <fieldset><legend>Edit selection</legend>
-            <span class="mesh-note">Use XYZ as offsets for Move and Extrude.</span>
+            <span class="mesh-note">XYZ offsets for Move and Extrude. Set vertex uses absolute coordinates.</span>
+            <label>Axis <select data-constraint><option>Free</option><option>X</option><option>Y</option><option>Z</option></select></label>
+            <div class="mesh-parameters">
+              <label class="mesh-snap"><input type="checkbox" data-snap> Snap to grid</label>
+              <label>Grid spacing<input type="number" min=".01" max="6" step=".01" value=".25" data-spacing></label>
+            </div>
+            <button type="button" data-mesh="set-vertex">Set vertex XYZ</button>
             <button type="button" data-mesh="move">Move</button><button type="button" data-mesh="extrude">Extrude</button>
             <button type="button" data-mesh="subdivide">Subdivide</button><button type="button" data-mesh="subdivide-all">Subdivide mesh</button>
             <button type="button" data-mesh="smooth">Smooth</button><button type="button" data-mesh="delete">Delete</button>
@@ -59,22 +79,49 @@ export function mountMeshEditor(root) {
   const mode = get('[data-mode]'), brush = get('[data-brush]'), place = get('[data-place]');
   const axes = [...root.querySelectorAll('[data-axis]')];
   let mesh, save, finished, opener, selected, history, redo, center, zoom, basis, projected, triangles, edges;
-  let gesture, hover, yaw, pitch;
+  const primitive = get('[data-primitive]'), shading = get('[data-shading]'), constraint = get('[data-constraint]');
+  const snap = get('[data-snap]'), spacing = get('[data-spacing]');
+  const axis = () => ['X', 'Y', 'Z'].indexOf(constraint.value);
+  const round = n => Math.round(n * 1e9) / 1e9;
+  function gridStep() {
+    const step = spacing.valueAsNumber;
+    if (!Number.isFinite(step) || step < .01 || step > 6) throw new Error('Grid spacing must be from 0.01 to 6.');
+    return step;
+  }
+  function snapped(p, enabled = () => true) {
+    if (!snap.checked) return p;
+    const step = gridStep();
+    return p.map((n, i) => enabled(i) ? round(Math.round(n / step) * step) : n);
+  }
+  function updatePrimitive() {
+    const spec = modelingPrimitives[primitive.value];
+    get('[data-size-label]').textContent = spec.dimensions[0];
+    get('[data-height-row]').hidden = spec.dimensions.length < 2;
+    get('[data-segments-row]').hidden = !spec.radial;
+    get('[data-latitude-row]').hidden = !spec.latitude;
+  }
+  let gesture, hover, yaw, pitch, cameraDistance;
+  const perspective = () => view.value === 'Orbit';
+  const projectionScale = depth => perspective() ? cameraDistance / Math.max(cameraDistance * .05, cameraDistance - depth) : 1;
   const status = message => { get('[data-mesh-status]').textContent = message; };
   const screen = point => {
     const delta = sub(point, center);
-    return [width / 2 + dot(delta, basis[0]) * zoom, height / 2 - dot(delta, basis[1]) * zoom, dot(delta, basis[2])];
+    const depth = dot(delta, basis[2]), size = projectionScale(depth) * zoom;
+    return [width / 2 + dot(delta, basis[0]) * size, height / 2 - dot(delta, basis[1]) * size, depth];
   };
   function fit() {
     if (!mesh.points.length) {
       center = [0, 0, 0];
       zoom = 245;
+      cameraDistance = 4;
       return;
     }
     const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
     for (const p of mesh.points) p.forEach((n, i) => { min[i] = Math.min(min[i], n); max[i] = Math.max(max[i], n); });
     center = scale(add(min, max), .5);
-    zoom = Math.min(550, 420 / Math.max(.8, Math.hypot(...sub(max, min))));
+    const extent = Math.max(.8, Math.hypot(...sub(max, min)));
+    zoom = Math.min(550, 420 / extent);
+    cameraDistance = extent * 2.3;
   }
 
   function paint() {
@@ -92,31 +139,30 @@ export function mountMeshEditor(root) {
     })).sort((a, b) => a.depth - b.depth);
     ctx.fillStyle = '#15191f';
     ctx.fillRect(0, 0, width, height);
-    const origin = screen([0, 0, 0]);
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = '#252d36';
-    ctx.beginPath();
-    for (let x = origin[0] % 40; x < width; x += 40) { ctx.moveTo(x, 0); ctx.lineTo(x, height); }
-    for (let y = origin[1] % 40; y < height; y += 40) { ctx.moveTo(0, y); ctx.lineTo(width, y); }
-    ctx.stroke();
+    drawGrid();
+    const wire = shading.value === 'Wireframe';
     const light = unit(add(basis[2], add(scale(basis[1], .8), scale(basis[0], -.5))));
     for (const {face, ids, xy} of triangles) {
-      const value = 32 + Math.round(115 * Math.abs(dot(normal(mesh, ids), light)));
+      if (wire && !(mode.value === 'face' && selected.includes(face))) continue;
+      const value = 32 + Math.round(115 * Math.max(0, dot(normal(mesh, ids), light)));
       ctx.fillStyle = mode.value === 'face' && selected.includes(face) ? '#916638' : `rgb(${value},${value + 13},${value + 22})`;
       ctx.beginPath();
       ctx.moveTo(...xy[0].slice(0, 2));
       ctx.lineTo(...xy[1].slice(0, 2));
       ctx.lineTo(...xy[2].slice(0, 2));
       ctx.closePath(); ctx.fill();
+      if (!wire) {
+        ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = .7; ctx.stroke();
+      }
     }
     const loose = new Set(mesh.edges.map(edgeKey));
-    const depthCheck = triangles.length < 1500;
+    const depthCheck = !wire && triangles.length < 1500;
     edges.forEach(([a, b], index) => {
       const p = projected[a], q = projected[b], middle = scale(add(p, q), .5);
       const occluded = depthCheck && (surfaceAt(middle)?.depth ?? -Infinity) > middle[2] + .004;
       const active = mode.value === 'edge' && selected.includes(index);
-      ctx.strokeStyle = active ? '#ffc080' : occluded ? '#a7c1d021' : loose.has(edgeKey([a, b])) ? '#8dc4d8' : '#9bb5c87d';
-      ctx.lineWidth = active ? 4 : 1.5;
+      ctx.strokeStyle = active ? '#ffc080' : wire ? '#a5c9db' : occluded ? '#a7c1d021' : loose.has(edgeKey([a, b])) ? '#8dc4d8' : '#9bb5c87d';
+      ctx.lineWidth = active ? 4 : wire ? 2.2 : 1.5;
       ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke();
     });
     if (mode.value === 'vertex') projected.forEach(([x, y, z], id) => {
@@ -131,14 +177,37 @@ export function mountMeshEditor(root) {
     });
     if (hover && brush.value) {
       ctx.strokeStyle = '#ffc080'; ctx.lineWidth = 1.5;
-      circle(ctx, ...hover, Number(get('[data-radius]').value) * zoom); ctx.stroke();
+      circle(ctx, ...hover, Number(get('[data-radius]').value) * zoom * projectionScale(surfaceAt(hover)?.depth ?? 0)); ctx.stroke();
     }
     ctx.fillStyle = '#bbd0dd'; ctx.font = '15px system-ui';
-    ctx.fillText(view.value + (view.value === 'Orbit' ? ' · right-drag to orbit' : ''), 18, 30);
+    ctx.fillText((perspective() ? 'Perspective · right-drag to orbit' : view.value) + ' · ' + shading.value, 18, 30);
+    const vertex = mode.value === 'vertex' && selected.length === 1 ? mesh.points[selected[0]] : null;
     get('[data-mesh-count]').textContent = mesh.points.length + ' vertices · ' + edges.length + ' edges · ' + mesh.faces.length + ' faces' +
-      (selected.length ? ' · ' + selected.length + ' selected' : '');
+      (vertex ? ' · XYZ ' + vertex.map(n => round(n)).join(', ') :
+        selected.length ? ' · ' + selected.length + ' selected' : '');
     get('[data-mesh=undo]').disabled = !history.length;
     get('[data-mesh=redo]').disabled = !redo.length;
+  }
+
+  function drawGrid() {
+    let step = .25;
+    if (snap.checked && spacing.validity.valid && spacing.value !== '') step = spacing.valueAsNumber;
+    const gridCenter = perspective() ? [center[0], 0, center[2]] :
+      sub(center, scale(basis[2], dot(center, basis[2])));
+    const [right, up] = perspective() ? [views.Top[0], views.Top[1]] : basis;
+    const extent = Math.min(perspective() ? cameraDistance / 2 : Infinity, width / zoom);
+    // Draw only every nth line when zoomed out. The underlying snap spacing stays exact.
+    const majorStep = step * Math.max(1, Math.ceil(12 / (step * zoom)));
+    const lines = (along, across) => {
+      const middle = dot(gridCenter, across), first = Math.floor((middle - extent) / majorStep);
+      for (let i = first; i * majorStep <= middle + extent; i++) {
+        const p = add(gridCenter, scale(across, i * majorStep - middle));
+        const a = screen(add(p, scale(along, -extent))), b = screen(add(p, scale(along, extent)));
+        ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]);
+      }
+    };
+    ctx.lineWidth = 1; ctx.strokeStyle = '#28333d'; ctx.beginPath();
+    lines(right, up); lines(up, right); ctx.stroke();
   }
 
   function surfaceAt(xy) {
@@ -147,8 +216,11 @@ export function mountMeshEditor(root) {
       if (triangle.bounds.some(([min, max], axis) => xy[axis] < min || xy[axis] > max)) continue;
       const weights = barycentric(xy, triangle.xy);
       if (!weights) continue;
-      const depth = weights.reduce((sum, weight, i) => sum + weight * triangle.xy[i][2], 0);
-      if (!hit || depth > hit.depth) hit = {face: triangle.face, ids: triangle.ids, weights, depth};
+      const world = weights.map((weight, i) => weight / projectionScale(triangle.xy[i][2]));
+      const total = world.reduce((sum, weight) => sum + weight, 0);
+      const corrected = world.map(weight => weight / total);
+      const depth = corrected.reduce((sum, weight, i) => sum + weight * triangle.xy[i][2], 0);
+      if (!hit || depth > hit.depth) hit = {face: triangle.face, ids: triangle.ids, weights: corrected, depth};
     }
     return hit;
   }
@@ -161,10 +233,12 @@ export function mountMeshEditor(root) {
       const start = projected[a], end = projected[b] ?? start, delta = sub(end, start);
       const norm = delta[0] ** 2 + delta[1] ** 2;
       const amount = norm ? Math.max(0, Math.min(1, dot(sub(p, start), delta.slice(0, 2)) / norm)) : 0;
-      const [x, y, depth] = add(start, scale(delta, amount));
+      const [x, y] = add(start, scale(delta, amount));
+      const endWeight = amount / projectionScale(end[2]), startWeight = (1 - amount) / projectionScale(start[2]);
+      const depth = (start[2] * startWeight + end[2] * endWeight) / (startWeight + endWeight);
       const distance = Math.hypot(p[0] - x, p[1] - y);
       if (distance > 13 || (best && distance > best.distance + 1) ||
-          (surfaceAt([x, y])?.depth ?? -Infinity) > depth + .006) continue;
+          (shading.value === 'Solid' && (surfaceAt([x, y])?.depth ?? -Infinity) > depth + .006)) continue;
       if (!best || distance < best.distance - 1 || depth > best.depth) best = {id, depth, distance};
     }
     return best?.id;
@@ -190,6 +264,15 @@ export function mountMeshEditor(root) {
         return;
       }
       if (operation === 'fit') fit();
+      else if (operation === 'primitive') {
+        const previous = mesh;
+        const options = Object.fromEntries(['size', 'height', 'segments', 'latitude', 'subdivisions']
+          .map(name => [name, get('[data-' + name + ']').valueAsNumber]));
+        replace(appendPrimitive(mesh, createPrimitive(primitive.value, options)), true);
+        remember(previous);
+        selected = [];
+        fit();
+      }
       else if (operation === 'undo' || operation === 'redo') {
         const from = operation === 'undo' ? history : redo, to = operation === 'undo' ? redo : history;
         if (!from.length) return;
@@ -198,8 +281,18 @@ export function mountMeshEditor(root) {
         from.pop(); to.push(previous); selected = [];
       } else {
         const previous = mesh;
-        const values = axes.map(input => input.valueAsNumber);
-        if (['point', 'move', 'extrude'].includes(operation) && !values.every(Number.isFinite)) throw new Error('Enter a number for each axis.');
+        let values = axes.map(input => input.valueAsNumber);
+        if (['point', 'move', 'extrude', 'set-vertex'].includes(operation) && !values.every(Number.isFinite)) throw new Error('Enter a number for each axis.');
+        const locked = axis();
+        if (operation === 'point') values = snapped(values);
+        if (['move', 'extrude'].includes(operation)) values = values.map((n, i) => locked < 0 || locked === i ? n : 0);
+        if (operation === 'set-vertex') {
+          if (mode.value !== 'vertex' || selected.length !== 1) throw new Error('Select one vertex to set its XYZ position.');
+          const original = mesh.points[selected[0]];
+          values = sub(snapped(values, i => locked < 0 || locked === i), original)
+            .map((n, i) => locked < 0 || locked === i ? n : 0);
+          operation = 'move';
+        }
         replace(meshEdit(mesh, operation, selected, values, mode.value), true);
         remember(previous);
         if (operation === 'point') {
@@ -214,7 +307,27 @@ export function mountMeshEditor(root) {
     const rect = canvas.getBoundingClientRect();
     return [(event.clientX - rect.left) * width / rect.width, (event.clientY - rect.top) * height / rect.height];
   };
-  const planar = ([x, y]) => add(scale(basis[0], x / zoom), scale(basis[1], -y / zoom));
+  const planar = ([x, y], depth = 0) => {
+    const size = zoom * projectionScale(depth);
+    return add(scale(basis[0], x / size), scale(basis[1], -y / size));
+  };
+
+  function dragOffset([x, y], anchor) {
+    const locked = axis(), origin = screen(anchor);
+    let delta = planar([x, y], origin[2]);
+    if (locked >= 0) {
+      const next = screen(anchor.map((n, i) => n + (locked === i ? .1 : 0)));
+      const [dx, dy, depth] = sub(next, origin), norm = dx * dx + dy * dy;
+      if (norm < .04) throw new Error('Choose a view that shows the ' + constraint.value + ' axis.');
+      const projectedAmount = (x * dx + y * dy) / norm;
+      const factor = perspective() ? (cameraDistance - origin[2]) /
+        Math.max(cameraDistance * .05, cameraDistance - next[2] + projectedAmount * depth) : 1;
+      delta = [0, 0, 0];
+      delta[locked] = .1 * projectedAmount * factor;
+    }
+    // Round the active coordinates of the anchor and move the whole selection together.
+    return sub(snapped(add(anchor, delta), i => Math.abs(delta[i]) > 1e-8), anchor);
+  }
   function dab(p) {
     const hit = surfaceAt(p);
     if (!hit) return;
@@ -239,15 +352,16 @@ export function mountMeshEditor(root) {
     status('');
     canvas.focus();
     const p = pointer(event);
-    if (event.button === 2 && view.value !== 'Orbit') return;
+    if (event.button === 2 && !perspective()) return;
     try {
       if (event.button === 2) gesture = {kind: 'orbit', origin: p, yaw, pitch};
       else if (brush.value) {
         gesture = {kind: 'brush', origin: p, last: p, before: mesh};
         dab(p);
       } else if (place.checked) {
-        const world = add(center, planar([p[0] - width / 2, p[1] - height / 2]));
-        const onPlane = sub(world, scale(basis[2], dot(world, basis[2])));
+        const depth = -dot(center, basis[2]);
+        const world = add(add(center, scale(basis[2], depth)), planar([p[0] - width / 2, p[1] - height / 2], depth));
+        const onPlane = snapped(world);
         const previous = mesh;
         replace(meshEdit(mesh, 'point', [], onPlane), true);
         remember(previous);
@@ -259,7 +373,9 @@ export function mountMeshEditor(root) {
         } else if (id === undefined) selected = [];
         else {
           if (!selected.includes(id)) selected = [id];
-          gesture = {kind: 'move', origin: p, before: mesh, clicked: id};
+          const ids = mode.value === 'face' ? mesh.faces[id] : mode.value === 'edge' ? edges[id] : [id];
+          const anchor = scale(ids.reduce((sum, point) => add(sum, mesh.points[point]), [0, 0, 0]), 1 / ids.length);
+          gesture = {kind: 'move', origin: p, before: mesh, clicked: id, anchor};
         }
       }
       if (gesture) canvas.setPointerCapture(event.pointerId);
@@ -269,6 +385,7 @@ export function mountMeshEditor(root) {
   canvas.addEventListener('pointermove', event => {
     const p = pointer(event);
     hover = p;
+    if (!gesture && !brush.value) return;
     try {
       if (gesture) {
         const [x, y] = sub(p, gesture.origin);
@@ -279,7 +396,7 @@ export function mountMeshEditor(root) {
           dab(p); gesture.last = p;
         } else if (gesture.kind === 'move' && (mesh !== gesture.before || Math.hypot(x, y) > 3)) {
           gesture.moved = true;
-          replace(meshEdit(gesture.before, 'move', selected, planar([x, y]), mode.value), false);
+          replace(meshEdit(gesture.before, 'move', selected, dragOffset([x, y], gesture.anchor), mode.value), false);
         }
       }
     } catch (error) { status(error.message); }
@@ -301,6 +418,10 @@ export function mountMeshEditor(root) {
   canvas.addEventListener('lostpointercapture', () => finishGesture(true));
   canvas.addEventListener('pointerleave', () => { hover = null; paint(); });
   view.addEventListener('change', paint);
+  shading.addEventListener('change', paint);
+  primitive.addEventListener('change', updatePrimitive);
+  snap.addEventListener('change', paint);
+  spacing.addEventListener('input', paint);
   mode.addEventListener('change', () => { selected = []; place.checked = false; paint(); });
   place.addEventListener('change', () => { if (place.checked) { mode.value = 'vertex'; brush.value = ''; selected = []; paint(); } });
   brush.addEventListener('change', () => { if (brush.value) place.checked = false; paint(); });
@@ -310,6 +431,11 @@ export function mountMeshEditor(root) {
   });
   root.addEventListener('keydown', event => {
     if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); if (gesture) finishGesture(true); else command('close'); }
+    if (event.target === canvas && !event.metaKey && !event.ctrlKey && /^[xyz]$/i.test(event.key)) {
+      const key = event.key.toUpperCase();
+      constraint.value = constraint.value === key ? 'Free' : key;
+      status(constraint.value === 'Free' ? 'Free movement' : constraint.value + ' axis locked');
+    }
     if (event.target === canvas && ['Delete', 'Backspace'].includes(event.key)) {
       event.preventDefault(); event.stopPropagation(); command('delete');
     }
@@ -323,6 +449,8 @@ export function mountMeshEditor(root) {
       mesh = object.topology; save = onSave; finished = onDone;
       history = []; redo = []; selected = []; gesture = null; hover = null;
       yaw = .55; pitch = .34; mode.value = 'vertex'; view.value = 'Front'; brush.value = ''; place.checked = false;
+      shading.value = 'Solid'; constraint.value = 'Free'; snap.checked = false;
+      updatePrimitive();
       axes.forEach(input => { input.value = '0'; });
       get('[data-mesh-name]').textContent = object.name;
       status('');

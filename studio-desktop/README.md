@@ -327,7 +327,7 @@ Open **Stage → New Modeling Mesh** on macOS, or choose **New modeling mesh** i
 
 1. Add a vertex at exact XYZ coordinates, or turn on **Place vertices on view plane**. Front uses XY, Side uses YZ, and Top uses XZ.
 2. Shift-click two vertices and choose **Connect vertices**. Select three or more in boundary order to **Make face**.
-3. Select a vertex, boundary edge, or face and enter an XYZ offset to **Extrude**. Switch to **Orbit** and right-drag to inspect the form. Scroll to zoom or choose **Fit view**.
+3. Select a vertex, boundary edge, or face and enter an XYZ offset to **Extrude**. Switch to **Perspective** and right-drag to inspect the form. Scroll to zoom or choose **Fit view**.
 4. Select a vertex, edge, or face and drag in the view plane. Use **Move** and XYZ for an exact offset. **Subdivide** splits selected edges or faces and shares midpoints with adjoining faces. **Subdivide mesh** adds density over the whole form. **Smooth** relaxes the selection.
 5. Choose **Raise**, **Lower**, or **Smooth** and set a radius and strength. The brush works on visible surface vertices within its falloff. One stroke is one undo step. Sculpt after subdivision when the original surface has too few vertices under the brush.
 6. Choose **Done** to inspect the form under Stage lighting, then **Save project**. The project stores editable lists of vertices, edges, and faces. Stage preview and export derive triangles from the faces. Construction points and loose edges are visible while modeling.
@@ -335,3 +335,10 @@ Open **Stage → New Modeling Mesh** on macOS, or choose **New modeling mesh** i
 The modeling overlay runs in the existing AppKit app, with the same mesh available to the native Metal Stage. The modeling tool runs locally without Blender. The reusable foundations support hand-built studies such as the cheek and jaw plane exercise. The existing rig authoring tools remain available in Cast & Rig.
 
 Run the topology and Metal frame packet checks with `node studio-desktop/test/mesh-topology.mjs`. Run `node studio-desktop/test/mesh-modeling.cjs` against a running local Studio worker with Playwright installed. Set `LTK_STUDIO_URL` if using a nondefault port and `LTK_TEST_OUTPUT` to save the seven visual checkpoints.
+
+
+In **Primitives**, choose Triangle, Square, Circle, Cube, Cylinder, Cone, or Sphere. Set the dimensions, segment counts for round shapes, and up to two initial **Subdivisions**, then choose **Add at origin**. The first three shapes are flat faces. The four solids have closed surfaces. Each insertion adds editable topology to the current mesh and is one undo step. **New Modeling Mesh** starts a separate object.
+
+Choose **Solid** or **Wireframe** in Front, Side, Top, or Perspective. Wireframe reveals edges behind the visible surface. Choose an **Axis** or press **X**, **Y**, or **Z** while the viewport has focus to lock drag, Move, and Extrude to that axis. With **Snap to grid** enabled, mouse moves snap the selection anchor at the specified interval. **Set vertex XYZ** places one selected vertex at an absolute position. Move and Extrude accept exact offsets. Simply disable snapping to place an absolute vertex at an off-grid position.
+
+Run `node studio-desktop/test/mesh-primitives.mjs` to check topology and render normals. Run `node studio-desktop/test/mesh-primitive-workspace.cjs` against the local Studio worker with Playwright installed to test creation, editing, both shading modes, and project reopening. Set `LTK_TEST_OUTPUT` to capture the seven shapes and the four wireframe views.

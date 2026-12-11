@@ -320,3 +320,18 @@ Choose **Sign in**, complete the site's regular sign-in flow, return to Studio, 
 The app can attempt a sync after queueing while online, or when the open Cloud workspace sees a connection return. **Sync now** processes a bounded batch and checks previously accepted receipts. During playback and rendering, actions remain queued. A message whose delivery is uncertain is held for review so retrying a connection does not send a second reply. Scope is checked again against the signed-in account and site before submitting the outbox.
 
 The server routes in this branch add version-checked page-title updates and .ltkshow uploads and downloads. Deploy those Rails and PWA changes to the chosen environment before using those two operations. Other editing and business workflows use the existing online PWA and dashboard surfaces.
+
+## Mesh Modeling
+
+Open **Stage → New Modeling Mesh** on macOS, or choose **New modeling mesh** in the 3D Stage inspector. The mesh starts empty. Use **Edit Mesh Topology** to reopen the selected modeling object.
+
+1. Add a vertex at exact XYZ coordinates, or turn on **Place vertices on view plane**. Front uses XY, Side uses YZ, and Top uses XZ.
+2. Shift-click two vertices and choose **Connect vertices**. Select three or more in boundary order to **Make face**.
+3. Select a vertex, boundary edge, or face and enter an XYZ offset to **Extrude**. Switch to **Orbit** and right-drag to inspect the form. Scroll to zoom or choose **Fit view**.
+4. Select a vertex, edge, or face and drag in the view plane. Use **Move** and XYZ for an exact offset. **Subdivide** splits selected edges or faces and shares midpoints with adjoining faces. **Subdivide mesh** adds density over the whole form. **Smooth** relaxes the selection.
+5. Choose **Raise**, **Lower**, or **Smooth** and set a radius and strength. The brush works on visible surface vertices within its falloff. One stroke is one undo step. Sculpt after subdivision when the original surface has too few vertices under the brush.
+6. Choose **Done** to inspect the form under Stage lighting, then **Save project**. The project stores editable lists of vertices, edges, and faces. Stage preview and export derive triangles from the faces. Construction points and loose edges are visible while modeling.
+
+The modeling overlay runs in the existing AppKit app, with the same mesh available to the native Metal Stage. The modeling tool runs locally without Blender. The reusable foundations support hand-built studies such as the cheek and jaw plane exercise. The existing rig authoring tools remain available in Cast & Rig.
+
+Run the topology and Metal frame packet checks with `node studio-desktop/test/mesh-topology.mjs`. Run `node studio-desktop/test/mesh-modeling.cjs` against a running local Studio worker with Playwright installed. Set `LTK_STUDIO_URL` if using a nondefault port and `LTK_TEST_OUTPUT` to save the seven visual checkpoints.

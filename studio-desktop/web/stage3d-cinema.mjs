@@ -1,3 +1,4 @@
+import {meshSurface} from './mesh-topology.mjs';
 import {cameraMoveProgress} from './storyboard-camera.mjs';
 import {motionPosition} from './stage3d-motion.mjs';
 import {poseRig} from './stage3d-assets.mjs';
@@ -89,8 +90,9 @@ export function visibilityBlocker(stage,from,to,excluded=[],time=0){
       return [cos*dx-sin*dz,wy-y,sin*dx+cos*dz];
     };
     const a=local(from),b=local(to);
+    const surface=meshSurface(object);
     const data=object.rig?poseRig(object.rig,object.clip??-1,Math.max(0,time-(object.clipStart??0))*(object.clipRate??1),
-      object.pose,object.jointRolls,object.morphWeights,object.ik,object.jointYaws).map(part=>part.positions):object.geometry?[object.geometry]:null;
+      object.pose,object.jointRolls,object.morphWeights,object.ik,object.jointYaws).map(part=>part.positions):surface?[surface]:null;
     if(!data){
       if(rayBox(a,b,[[-object.width/2,object.width/2],[0,object.height],[-object.depth/2,object.depth/2]]))return object;
       continue;
@@ -98,7 +100,7 @@ export function visibilityBlocker(stage,from,to,excluded=[],time=0){
     let bottom=object.rig?.fit.bottom;
     if(bottom===undefined){
       bottom=Infinity;
-      for(let i=1;i<object.geometry.length;i+=3)bottom=Math.min(bottom,object.geometry[i]);
+      for(let i=1;i<surface.length;i+=3)bottom=Math.min(bottom,surface[i]);
     }
     const toPoint=(positions,index)=>[positions[index]*object.width,(positions[index+1]-bottom)*object.height,positions[index+2]*object.depth];
     const ray=subtract(b,a);

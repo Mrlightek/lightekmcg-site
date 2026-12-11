@@ -1,3 +1,4 @@
+import {meshSurface} from './mesh-topology.mjs';
 const sub=(a,b)=>a.map((n,i)=>n-b[i]);
 const dot=(a,b)=>a.reduce((sum,n,i)=>sum+n*b[i],0);
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
@@ -12,7 +13,7 @@ export function triangleFraction(start,end,face) {
 }
 
 export function buildMeshContact(object) {
-  const geometry=object.geometry;
+  const geometry=meshSurface(object);
   const angle=object.rotation*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
   let bottom=Infinity;
   for(let i=1;i<geometry.length;i+=3)bottom=Math.min(bottom,geometry[i]);

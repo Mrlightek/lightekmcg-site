@@ -1,3 +1,4 @@
+import {meshSurface} from './mesh-topology.mjs';
 import {validateRigEdits} from './rig-authoring.mjs';
 import {textureURL,validateRig} from './stage3d-assets.mjs';
 import {gripNames,lensKits} from './stage3d-cinema.mjs';
@@ -109,6 +110,10 @@ export function validateStage3D(stage,duration=60) {
         throw new Error('Invalid character performance cue.');
     }
     if(object.kind==='mesh'){
+      if(object.topology!==undefined){
+        triangles+=meshSurface(object).length/9;
+        continue;
+      }
       const mesh=object.geometry;
       if(!Array.isArray(mesh)||mesh.length<9||mesh.length%9!==0||
         mesh.length>triangleLimit*9||mesh.some(value=>!finite(value,-1,1))){
@@ -117,7 +122,7 @@ export function validateStage3D(stage,duration=60) {
       triangles+=mesh.length/9;
     }
   }
-  if(triangles>triangleLimit)throw new Error('A 3D scene supports up to 12,000 imported triangles.');
+  if(triangles>triangleLimit)throw new Error('A 3D scene supports up to 12,000 mesh triangles.');
   for(const object of stage.objects){
     const constraint=object.motion?.constraint;
     if(constraint!==undefined&&(!constraint||!['tether','rod'].includes(constraint.kind)||

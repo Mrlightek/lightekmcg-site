@@ -469,3 +469,13 @@ Switch the same shot to **Production camera** to use its external camera setting
 **Stage → 3D → Objects in camera** shows which objects intersect the active view frustum, their distance from the lens to the bounds center, projected size, and the active model detail. This readout can include a model that is obscured by another object. Both renderers and exports use the same camera transform and detail selection. The Camera inspector shows the horizontal and vertical field of view.
 
 Run `node studio-desktop/test/stage-camera-attachment.mjs` for the transform, angular interpolation, frustum, and Metal frame contract. The Playwright test `studio-desktop/test/stage-camera-attachment-workspace.cjs` uses `LTK_MAPLE` and `LTK_STUDIO_URL` to exercise the hierarchy and switching with the saved maple configurations. Set `LTK_TEST_OUTPUT` to save the editable proof and rendered views.
+
+#### Eye cameras
+
+In an object-relative 3D shot, choose **Eye view → Left eye**, **Right eye**, or **Binocular**. Open each eye's controls to set its local position, pitch/yaw/roll offset, horizontal field of view, focus distance, lid opening, and visibility. **Shared gaze** sets pitch, yaw, and the convergence target distance for both eyes. The head's existing blocking keys move and rotate the cameras. Switch to **Production camera** for external coverage.
+
+Use **Blink left**, **Blink right**, or **Blink both** at the playhead to add a 0.32-second blink cue. Eyelids progressively restrict the view as they close. A synchronized full closure produces an opaque black frame. The same time-evaluated head state exposes gaze and lid opening for future anatomical eye animation. Eye settings and cues are saved on the parent object, so eye views in different shots share them.
+
+**Objects in camera** identifies the observing eye or eyes and shows the active detail configuration for each where they differ. Each eye starts with the existing projected-size bands. Detail drops one band beyond twice or within half the focus distance and one band in the periphery. Manual choices and detail pins still take precedence. Binocular playback composites both existing Stage render passes into a flat image with a shared center and extended side coverage. It uses the existing viewport compositor and supports MP4 delivery. Use a single-eye shot for EXR depth and lighting passes.
+
+Run `node studio-desktop/test/stage-eye-state.mjs` for gaze, convergence, per-eye settings, blinks, and detail selection. Run `studio-desktop/test/stage-eye-workspace.cjs` with `LTK_STUDIO_URL`, `LTK_CHROMIUM`, and `LTK_EYE_PROJECT` set to the saved head-and-maples eye-camera study. Set `LTK_TEST_OUTPUT` to capture the rendered views.

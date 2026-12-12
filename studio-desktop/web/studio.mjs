@@ -1,3 +1,4 @@
+import {eyeModes,eyeSides,newEyeState,validateEyeState} from './stage-eye-state.mjs';
 import {cameraDetailBands,defaultModelCameraDetail,validateModelCameraDetail} from './mesh-configurations.mjs';
 import {cameraDetailRequests,observeCameraStage,planModelCameraDetail,prepareCameraDetail} from './model-camera-detail.mjs';
 import {buildHead,copyHeadMesh} from './mesh-head.mjs';
@@ -246,16 +247,18 @@ async function startStudio() {
       request.then(()=>renderFrame(),error=>report(error));
     }
     const hierarchy=document.querySelector('[data-camera-hierarchy]');
+    let observed;
     const fov=document.querySelector('[data-camera-fov]');
     if((hierarchy||fov)&&!view.gap){
-      const {observations,horizontalFov,verticalFov}=observeCameraStage(scene.stage3d,view);
+      observed=observeCameraStage(scene.stage3d,view);
+      const {observations,horizontalFov,verticalFov}=observed;
       const angles=horizontalFov.toFixed(1)+'° horizontal · '+verticalFov.toFixed(1)+'° vertical';
       if(fov&&fov.textContent!==angles)fov.textContent=angles;
       if(hierarchy){
         const rows=observations.map(row=>{
           const details=row.parent?'Camera mount':row.visible?
             row.distance.toFixed(2)+' m · '+(Number.isFinite(row.pixels)?Math.round(row.pixels)+' px':'Near plane')+
-            ' · '+row.active+(row.preparing?' → '+row.preparing+' preparing':'')+(row.pinned?' · pinned region':''):
+            ' · '+row.active+(row.preparing?' → '+row.preparing+' preparing':'')+(row.pinned?' · pinned region':'')+(row.eyes?' · '+row.eyes.map(eye=>eye==='left'?'L':'R').join('+'):''):
             'Outside camera frame';
           return '<li data-camera-object="'+escapeHTML(row.id)+'"><strong>'+escapeHTML(row.name)+'</strong><br>'+
             escapeHTML(details)+'</li>';
@@ -268,6 +271,11 @@ async function startStudio() {
     }
     const output=document.querySelector('[data-camera-detail-status]'),object=selectedObject3D();
     if(output&&object&&scene.stage3d.objects.includes(object)&&!view.gap){
+      if(observed?.eyeView){
+        const row=observed.observations.find(item=>item.id===object.id);
+        output.textContent=row?.visible?row.active:'Outside eye view';
+        return;
+      }
       const detail=planModelCameraDetail(scene.stage3d,object,view);
       const size=Number.isFinite(detail?.pixels)?' · '+Math.round(detail.pixels)+' projected px':'';
       const label=detail?(requests.length?'Preparing ':'')+detail.name+size+
@@ -2619,6 +2627,59 @@ async function startStudio() {
     });
   }
 
+  function eyeControls(mount,objects){
+    const parent=objects.find(object=>object.id===mount.object),state=parent?.eyeState??newEyeState();
+    const layout=[['','Head camera'],['left','Left eye'],['right','Right eye'],['binocular','Binocular']];
+    return select('Eye view','3d-camera-eyeView',layout,mount.eyeView??'')+(mount.eyeView?
+      '<fieldset><legend>Shared gaze</legend><div class="group">'+
+      field('Gaze pitch (°)','3d-eye-gazePitch',state.gaze[0],-45,45,1)+
+      field('Gaze yaw (°)','3d-eye-gazeYaw',state.gaze[1],-45,45,1)+
+      field('Convergence distance (m)','3d-eye-convergence',state.convergence,.2,80,.05)+'</div>'+
+      '<div class="actions">'+button('Blink left','data-action="3d-eye-blink-left"')+
+      button('Blink right','data-action="3d-eye-blink-right"')+
+      button('Blink both','data-action="3d-eye-blink-both"')+
+      button('Clear blink cues','data-action="3d-eye-blink-clear"')+'</div></fieldset>'+
+      eyeSides.map(side=>{
+        const label=side==='left'?'Left eye':'Right eye',eye=state[side];
+        const key='3d-eye-'+side;
+        const expanded=$('panel').querySelector('[data-eye-controls="'+side+'"]')?.open;
+        return '<details class="group" data-eye-controls="'+side+'" '+(expanded?'open':'')+'><summary>'+label+'</summary>'+
+          `<label class="inline"><input type="checkbox" data-field="${key}Visible" ${eye.visible?'checked':''}> Visible</label>`+
+          field('Lid opening (%)',key+'Lid',eye.lid*100,0,100,1)+
+          field('Horizontal field of view (°)',key+'Fov',eye.fov,20,105,1)+
+          field('Focus distance (m)',key+'Focus',eye.focus,.2,80,.05)+
+          ['X','Y','Z'].map((axis,i)=>field('Offset '+axis+' (m)',key+axis,eye.position[i],-2,2,.001)).join('')+
+          ['Pitch','Yaw','Roll'].map((axis,i)=>field(axis+' offset (°)',key+axis,eye.rotation[i],-65,65,1)).join('')+
+          '<output>'+eye.blinks.length+' blink cues</output></details>';
+      }).join(''):'');
+  }
+
+  function eyeParent(){
+    const mount=selectedShot().camera3d?.attachment;
+    return mount?.enabled?project.stage3d?.objects.find(object=>object.id===mount.object):null;
+  }
+
+  function changeEyeProperty(property,input,n){
+    const parent=eyeParent();
+    if(!parent)throw new Error('Attach the camera before editing eye settings.');
+    const state=parent.eyeState??newEyeState();
+    const next={...state};
+    if(property==='gazePitch'||property==='gazeYaw'){
+      next.gaze=state.gaze.map((value,i)=>i===(property==='gazePitch'?0:1)?n:value);
+    }else if(property==='convergence')next.convergence=n;
+    else{
+      const match=/^(left|right)(Visible|Lid|Fov|Focus|X|Y|Z|Pitch|Yaw|Roll)$/.exec(property);
+      if(!match)return;
+      const [,side,control]=match,eye=next[side]={...state[side]};
+      const position=['X','Y','Z'].indexOf(control),rotation=['Pitch','Yaw','Roll'].indexOf(control);
+      if(position>=0)eye.position=eye.position.map((value,i)=>i===position?n:value);
+      else if(rotation>=0)eye.rotation=eye.rotation.map((value,i)=>i===rotation?n:value);
+      else eye[control.toLowerCase()]=control==='Visible'?input.checked:control==='Lid'?n/100:n;
+    }
+    validateEyeState(next,project.duration);
+    parent.eyeState=next;
+  }
+
   function camera3DPanel(shot) {
     const camera=shot.camera3d??defaultCamera3D;
     const kit=lensKits[camera.lensKit];
@@ -2637,6 +2698,7 @@ async function startStudio() {
       field('Aim height (m)','3d-camera-targetY',camera.targetY,0,12,.1)+
       field('Aim Z (m)','3d-camera-targetZ',camera.targetZ,-12,12,.1)+'</div>';
     return select('Camera viewpoint','3d-camera-viewpoint',modes,attached?'attached':'production')+control+
+      (attached?eyeControls(mount,objects):'')+
       '<output data-camera-fov></output>'+
       `<label class="inline"><input type="checkbox" data-field="3d-camera-zoom" ${camera.zoomTo!==undefined?'checked':''}> Animate focal length</label>`+
       (camera.zoomTo!==undefined?field('End focal length (mm)','3d-camera-zoomTo',camera.zoomTo,kit?.[5]??8,kit?.[6]??600,.1):'')+
@@ -2647,7 +2709,8 @@ async function startStudio() {
     if(key==='3d-select'){object3DId=input.value;drawPanel();renderFrame();return;}
     const [,kind,property]=key.split('-');
     const stage=project.stage3d, object=selectedObject3D();
-    if(kind==='detail'){
+    if(kind==='eye'){changeEyeProperty(property,input,n);}
+    else if(kind==='detail'){
       const prior=object.cameraDetail??defaultModelCameraDetail(object.topology);
       if(!prior)return;
       const selected={...prior,[property]:input.value};
@@ -2686,7 +2749,15 @@ async function startStudio() {
       }else if(property==='mountParent'){
         const parent=stage?.objects.find(object=>object.id===input.value);
         if(!parent)throw new Error('Choose an object in this scene.');
-        camera.attachment=defaultCameraAttachment(parent);
+        camera.attachment={...defaultCameraAttachment(parent),eyeView:camera.attachment?.eyeView};
+        if(camera.attachment.eyeView&&!parent.eyeState)parent.eyeState=newEyeState();
+      }else if(property==='eyeView'&&camera.attachment){
+        if(eyeModes.includes(input.value)){
+          const parent=eyeParent();
+          if(!parent)throw new Error('Choose a camera parent.');
+          parent.eyeState??=newEyeState();
+          camera.attachment.eyeView=input.value;
+        }else delete camera.attachment.eyeView;
       }else if(property.startsWith('mount')&&camera.attachment){
         const axis=property.slice(5);
         const position=['X','Y','Z'].indexOf(axis),rotation=['Pitch','Yaw','Roll'].indexOf(axis);
@@ -2791,7 +2862,20 @@ async function startStudio() {
     await download(file,cleanName()+'-Six-Angle-Dailies.png');
   }
   function stage3DAction(key) {
-    if(key==='3d-toggle'){
+    if(key.startsWith('3d-eye-blink-')){
+      const parent=eyeParent();
+      if(!parent)throw new Error('Attach the camera before adding a blink.');
+      const state=parent.eyeState??newEyeState(),next={...state},action=key.slice('3d-eye-blink-'.length);
+      for(const side of eyeSides){
+        if(action==='clear')next[side]={...state[side],blinks:[]};
+        else if(action==='both'||action===side){
+          const start=time(),blinks=state[side].blinks.filter(cue=>cue.start!==start);
+          next[side]={...state[side],blinks:[...blinks,{start,duration:.32}].sort((a,b)=>a.start-b.start)};
+        }
+      }
+      validateEyeState(next,project.duration);
+      parent.eyeState=next;
+    }else if(key==='3d-toggle'){
       project.use3D=!using3D();
       if(project.use3D)project.stage3d??=blankStage3D();
     }else if(key==='3d-import'){$('obj-file').click();return;}

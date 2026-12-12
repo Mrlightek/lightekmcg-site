@@ -1,3 +1,4 @@
+import {eyeCameraViews} from './stage-eye-state.mjs';
 import {captionFrame,paintCaptions,seriesAspect} from './caption-paint.mjs';
 import {cameraMoveProgress} from './storyboard-camera.mjs';
 import {pictureAt} from './timeline-edit.mjs';
@@ -554,6 +555,17 @@ export function renderDeliveryOverlay(canvas,project,time){
 
 export function stage(canvas,project,time,selected=null,showGuides=false,delivery=false) {
   const c=canvas.getContext('2d'), view=cameraView(project,time);
+  const eyes=project.use3D!==false?eyeCameraViews(project.stage3d,view):null;
+  if(eyes){
+    const open=eyes.some(channel=>channel.eye.open>0);
+    c.save();centerStage(c,canvas.width,canvas.height);
+    if(open&&!view.gap){
+      const density=c.getTransform().a;
+      c.drawImage(renderStage3D(project.stage3d,view,Math.round(1280*density),Math.round(720*density)),0,0,1280,720);
+    }else rect(c,'#000',0,0,1280,720);
+    c.restore();
+    return;
+  }
   c.clearRect(0,0,canvas.width,canvas.height);
   c.save();centerStage(c,canvas.width,canvas.height);
   if(view.gap)rect(c,'#000',0,0,1280,720);

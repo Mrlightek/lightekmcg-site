@@ -1,3 +1,4 @@
+import {eyeModes,validateEyeState} from './stage-eye-state.mjs';
 import {validateModelCameraDetail,validateModelConfigurations} from './mesh-configurations.mjs';
 import {validateTraceSurface} from './mesh-trace-surface.mjs';
 import {validateTraceConstruction} from './mesh-trace-construction.mjs';
@@ -22,7 +23,7 @@ const own=(object,key)=>Object.prototype.hasOwnProperty.call(object,key);
 
 function validCameraAttachment(value){
   const vector=(point,min,max)=>Array.isArray(point)&&point.length===3&&point.every(n=>finite(n,min,max));
-  return value&&text(value.object)&&typeof value.enabled==='boolean'&&
+  return value&&text(value.object)&&typeof value.enabled==='boolean'&&(value.eyeView===undefined||eyeModes.includes(value.eyeView))&&
     vector(value.position,-12,12)&&vector(value.rotation,-180,180);
 }
 
@@ -74,6 +75,7 @@ export function validateStage3D(stage,duration=60) {
     ids.add(object.id);
     if(object.drop!==undefined&&(!object.drop||!finite(object.drop.start,0,duration)||
       !finite(object.drop.gravity,.1,30)||object.y<0))throw new Error('A drop needs a valid cue, gravity and starting elevation.');
+    validateEyeState(object.eyeState,duration);
     validateModelCameraDetail(object);
     if(object.kind==='sign'&&!text(object.lettering))throw new Error('A sign needs lettering up to 100 characters.');
     if(['baseMap','surfaceMap','normalMap'].some(key=>object[key]!==undefined&&!textureURL(object[key]))||

@@ -22,7 +22,7 @@ export const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1
 export const dot=(a,b)=>a.reduce((sum,v,i)=>sum+v*b[i],0);
 export const unit=a=>{const length=Math.hypot(...a)||1;return a.map(v=>v/length);};
 
-export function cameraPose(camera,shot,progress,time,stage){
+export function cameraPose(camera,shot,progress,time,stage,eyeBasis){
   const mount=camera.attachment;
   const parent=mount?.enabled&&stage?.objects.find(object=>object.id===mount.object);
   if(parent){
@@ -31,8 +31,10 @@ export function cameraPose(camera,shot,progress,time,stage){
     const [pitch,localYaw,roll]=mount.rotation;
     const orient=point=>turn(rotateStructuralPoint(point,[-pitch,localYaw,0]));
     const origin=turn(mount.position).map((n,i)=>n+position[i]);
-    const forward=orient([0,0,1]),right=orient([-1,0,0]),up=orient([0,1,0]);
-    const c=Math.cos(radians(roll)),s=Math.sin(radians(roll));
+    const forward=eyeBasis?turn(eyeBasis.forward):orient([0,0,1]);
+    const right=eyeBasis?turn(eyeBasis.right):orient([-1,0,0]);
+    const up=eyeBasis?turn(eyeBasis.up):orient([0,1,0]);
+    const c=Math.cos(radians(eyeBasis?0:roll)),s=Math.sin(radians(eyeBasis?0:roll));
     const dolly=shot.move==='push'?progress:shot.move==='pull'?1-progress:0;
     return {origin,forward,right:right.map((v,i)=>v*c+up[i]*s),up:up.map((v,i)=>v*c-right[i]*s),
       framing:1+((shot.moveAmount??12)/100)*dolly,attachmentObject:parent.id};
@@ -71,10 +73,10 @@ export function cameraPose(camera,shot,progress,time,stage){
   return {origin,forward,right:right.map((v,i)=>v*c+up[i]*s),up:up.map((v,i)=>v*c-right[i]*s),framing:1+amount*dolly};
 }
 
-export function cameraStageProjection(camera,{shot,scale,progress,time},stage){
-  const pose=cameraPose(camera,shot,progress,time,stage);
+export function cameraStageProjection(camera,{shot,scale,progress,time,eye},stage){
+  const pose=cameraPose(camera,shot,progress,time,stage,eye?.basis);
   const zoom=camera.zoomTo===undefined?1:1+(camera.zoomTo/shot.focal-1)*progress;
-  return {...pose,zoom,lens:scale/pose.framing*zoom*(70/36)*(16/9)};
+  return {...pose,zoom,lens:eye?.lens??scale/pose.framing*zoom*(70/36)*(16/9)};
 }
 
 const modelBounds=new WeakMap();

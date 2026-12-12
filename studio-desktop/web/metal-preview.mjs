@@ -1,3 +1,4 @@
+import {eyeCameraViews} from './stage-eye-state.mjs';
 import {cameraView,stageLayers,stageOverlay} from './scene.mjs';
 import {nativeMeshFrame} from './metal-mesh.mjs';
 
@@ -113,6 +114,10 @@ export function createMetalPreview(canvas,button,fallback) {
   return {
     render(project,time,selected,guides,continuous=false) {
       if(!enabled||!visibleRect())return false;
+      if(project.use3D!==false&&eyeCameraViews(project.stage3d,cameraView(project,time))){
+        if(inFlight||queued||displayed)reset(false,false);
+        return false;
+      }
       queued={project,time,selected,guides,continuous};
       send();
       return displayed;

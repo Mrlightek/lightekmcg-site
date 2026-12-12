@@ -1,3 +1,4 @@
+import {eyeCameraViews,eyeWindow} from './stage-eye-state.mjs';
 import {modelAtCameraDetail} from './model-camera-detail.mjs';
 import {traceSurfaceArtwork,traceSurfaceMapping,traceTriangleUVs} from './mesh-trace-surface.mjs';
 import {meshSurface} from './mesh-topology.mjs';
@@ -537,7 +538,7 @@ function createRenderer(canvas) {
     gl.uniform1i(postUniform.picture,0);
     gl.uniform2f(postUniform.pixel,1/canvas.width,1/canvas.height);
     gl.uniform1f(postUniform.aperture,camera.aperture??0);
-    gl.uniform1f(postUniform.focal,shot.focal*zoom);
+    gl.uniform1f(postUniform.focal,view.eye?35*lens/((70/36)*(16/9)):shot.focal*zoom);
     gl.uniform1f(postUniform.gate,effectiveWidth);
     const focusObject=stage.objects.find(object=>object.id===camera.focusObject);
     let distance=(camera.focusNear??7)+((camera.focusFar??7)-(camera.focusNear??7))*progress;
@@ -556,7 +557,7 @@ function createRenderer(canvas) {
   };
 }
 
-export function renderStage3D(stage,view,width=1280,height=720,capture=false) {
+function renderStagePass(stage,view,width,height,capture) {
   if(!viewport){
     viewport=document.createElement('canvas');
     viewport.addEventListener('webglcontextlost',event=>{event.preventDefault();renderer=null;});
@@ -566,4 +567,88 @@ export function renderStage3D(stage,view,width=1280,height=720,capture=false) {
   renderer??=createRenderer(viewport);
   const data=renderer(stage,view,capture);
   return capture?data:viewport;
+}
+
+const eyesCanvases=[];
+function eyeCanvas(index,width,height){
+  const canvas=eyesCanvases[index]??(eyesCanvases[index]=document.createElement('canvas'));
+  if(canvas.width!==width)canvas.width=width;
+  if(canvas.height!==height)canvas.height=height;
+  return canvas;
+}
+
+function lidPath(ctx,x,y,width,height,open){
+  ctx.beginPath();
+  if(open>=1){ctx.rect(x,y,width,height);return;}
+  const h=height*open/2,middle=y+height/2,edge=h*(.25+.75*open),arc=h*(1+.24*(1-open));
+  ctx.moveTo(x,middle-edge);
+  ctx.bezierCurveTo(x+width*.28,middle-arc,x+width*.72,middle-arc,x+width,middle-edge);
+  ctx.lineTo(x+width,middle+edge);
+  ctx.bezierCurveTo(x+width*.72,middle+arc,x+width*.28,middle+arc,x,middle+edge);
+  ctx.closePath();
+}
+
+export function renderStage3D(stage,view,width=1280,height=720,capture=false){
+  const channels=eyeCameraViews(stage,view);
+  if(!channels)return renderStagePass(stage,view,width,height,capture);
+  const open=channels.filter(channel=>channel.eye.open>0);
+  if(capture){
+    if(!open.length)return {width,height,data:new Uint8Array(width*height*4)};
+    if(channels.length>1)throw new Error('Choose a single eye for EXR depth and lighting passes.');
+    const pass=renderStagePass(stage,open[0],width,height,capture);
+    if(open[0].eye.open>=1)return pass;
+    const mask=eyeCanvas(2,width,height).getContext('2d',{willReadFrequently:true});
+    mask.clearRect(0,0,width,height);
+    lidPath(mask,0,0,width,height,open[0].eye.open);
+    mask.fillStyle='#fff';mask.fill();
+    const alpha=mask.getImageData(0,0,width,height).data;
+    for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+      if(alpha[((height-1-y)*width+x)*4+3]<128){
+        const i=(y*width+x)*4;pass.data.fill(0,i,i+4);
+      }
+    }
+    return pass;
+  }
+  const result=eyeCanvas(0,width,height),ctx=result.getContext('2d');
+  ctx.fillStyle='#000';ctx.fillRect(0,0,width,height);
+  const window=eyeWindow(channels);
+  const scale=Math.min(width/window.width,height/window.height);
+  const paired=channels.length===2;
+  const rectangle=eye=>paired?[
+    (width-window.width*scale)/2+(eye.x-eye.horizontal/2-window.left)*scale,
+    (height-window.height*scale)/2+(window.top-eye.y-eye.vertical/2)*scale,
+    eye.horizontal*scale,eye.vertical*scale
+  ]:[0,0,width,height];
+  const draw=(paint,channel,box)=>{
+    paint.save();
+    lidPath(paint,...box,channel.eye.open);
+    paint.clip();
+    paint.drawImage(renderStagePass(stage,channel,width,height,false),...box);
+    paint.restore();
+  };
+  if(!open.length)return result;
+  const [primary,secondary]=open,box=rectangle(primary.eye);
+  draw(ctx,primary,box);
+  if(secondary){
+    const paint=eyeCanvas(1,width,height).getContext('2d'),other=rectangle(secondary.eye);
+    paint.clearRect(0,0,width,height);
+    draw(paint,secondary,other);
+    // Keep a crisp central image. Blend over a narrow strip where the
+    // secondary eye extends past the primary eye's optical window.
+    const [x,,w]=box,[otherX,,otherW]=other;
+    const keep='rgba(0,0,0,'+primary.eye.open+')';
+    const seam=paint.createLinearGradient(x,0,x+w,0);
+    seam.addColorStop(0,otherX<x?'transparent':keep);
+    seam.addColorStop(.12,keep);
+    seam.addColorStop(.88,keep);
+    seam.addColorStop(1,otherX+otherW>x+w?'transparent':keep);
+    paint.save();
+    paint.globalCompositeOperation='destination-out';
+    paint.fillStyle=seam;
+    lidPath(paint,...box,primary.eye.open);
+    paint.fill();
+    paint.restore();
+    ctx.drawImage(paint.canvas,0,0);
+  }
+  return result;
 }

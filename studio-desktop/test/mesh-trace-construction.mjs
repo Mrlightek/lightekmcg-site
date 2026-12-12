@@ -86,3 +86,18 @@ assert.deepEqual(detached.points,resized.points);
 assert.equal(detached.curves.length,4);
 assert.ok(meshEdit(detached,'subdivide',[0],[],'face').faces.length>detached.faces.length);
 console.log('Trace construction geometry, validation and responsive edits passed.');
+
+const focusImage={u:0,v:0,width:2,aspect:1};
+const focusSource={...finished,workplanes:{...finished.workplanes,planes:finished.workplanes.planes.map(plane=>{
+  const sheet=plane.sheets[0];
+  return {...plane,sheets:{...plane.sheets,0:{...sheet,tracingSettings:{focusX:54,focusY:53,focusSize:15},
+    layers:sheet.layers.map(layer=>layer.kind==='reference'?{...layer,image:focusImage}:layer)}}};
+})}};
+const refined=refreshTraceConstruction(focusSource,finished);
+assert.ok(refined.constructionLocalFaces>0&&refined.constructionLocalFaces<finished.faces.length);
+assert.ok(refined.points.length>finished.points.length);
+validateStructuralSurface(refined);
+const resizedFocus=build(refined,{...p,width:1.13});
+validateStructuralSurface(resizedFocus);
+assert.equal(resizedFocus.constructionLocalFaces,refined.constructionLocalFaces);
+console.log('A tracing region locally subdivides a watertight mesh and follows a resize.');

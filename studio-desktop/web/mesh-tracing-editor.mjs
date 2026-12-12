@@ -43,6 +43,7 @@ const constructionMarkup=`
       <label>Trace line thickness <input type="range" min=".4" max="3" step=".05" data-surface-field="detailWidth"></label>
       <label>Trace line color <input type="color" data-surface-field="detailColor"></label>
       <label>Trace relief <input type="range" min="0" max="1" step=".01" data-surface-field="detailRelief"></label>
+      <label>Pigment interpolation strength <input type="range" min=".25" max="2" step=".05" data-surface-field="interpolation"></label>
       <label>Surface value strength <input type="range" min="0" max="1" step=".01" data-surface-field="valueStrength"></label>
     </fieldset>
   </details>`;
@@ -75,13 +76,14 @@ function mountConstruction(panel,api,automation){
     for(const input of surface.querySelectorAll('[data-surface-field]')){
       const name=input.dataset.surfaceField;
       input.value=style[name];
-      input.disabled=(name==='light'&&style.appearance==='clay')||
+      input.disabled=(name==='light'&&style.appearance==='clay')||(name==='interpolation'&&style.appearance!=='smooth')||
         (name==='valueStrength'&&(style.light==='reference'||!pigment))||
         (name.startsWith('detail')&&(!pigment||(name!=='detailPaths'&&style.detailPaths==='off')||
           (name==='detailRelief'&&style.light==='reference')));
     }
     status.textContent=linked?recipe.stage==='profiles'?'Four linked construction contours':recipe.stage==='loft'?
-      'Closed native loft':'Closed native surface · Smoothing applied '+Math.round(api.appliedSmoothing()*1000)/10+'%':'';
+      'Closed native loft':'Closed native surface · Smoothing applied '+Math.round(api.appliedSmoothing()*1000)/10+'%'+
+      (api.refinedFaces()?' · '+api.refinedFaces()+' faces refined locally':''):'';
   }
   function fail(error){
     write(attached()?api.linked().params:constructionDefaults);
@@ -340,7 +342,7 @@ export function mountTracing(panel,api){
   };
 }
 
-export function drawTracing(ctx,sheet,frame,screen,{zoom,reference,selected,clipped,drawReference}){
+export function drawTracing(ctx,sheet,frame,screen,{zoom,reference,selected,clipped,drawReference,active}){
   const map=p=>screen(planePoint(frame,p[0],p[1]));
   const textInk='#174c60';
   const stroke=(points,color,width,close=false,fill=false)=>{
@@ -393,5 +395,15 @@ export function drawTracing(ctx,sheet,frame,screen,{zoom,reference,selected,clip
       if(picked?.dot===i)stroke(sides,'#148ba5',1.5,true);
     });
     ctx.restore();
+  }
+  const region=sheet.tracingSettings;
+  if(active&&reference&&region?.focusSize>0&&sheet.layers.find(layer=>layer.kind==='reference').visible){
+    const half=region.focusSize/200;
+    const extents=(center)=>[Math.max(0,center/100-half),Math.min(1,center/100+half)];
+    const [left,right]=extents(region.focusX??50),[top,bottom]=extents(region.focusY??50);
+    const bounds=[[left,top],[right,top],[right,bottom],[left,bottom]].map(([x,y])=>[
+      reference.u+(x-.5)*reference.width,reference.v+(.5-y)*reference.width/reference.aspect
+    ]);
+    ctx.save();ctx.setLineDash([5,4]);stroke(bounds,'#37b2c4',2,true);ctx.restore();
   }
 }

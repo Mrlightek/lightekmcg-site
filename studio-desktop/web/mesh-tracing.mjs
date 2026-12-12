@@ -1,3 +1,4 @@
+import {validateAutomationSettings} from './mesh-trace-automation.mjs';
 import {meshEdit,meshEdges,edgeKey,meshTriangles} from './mesh-topology.mjs';
 import {contourKnot,smoothContour} from './mesh-contours.mjs';
 
@@ -19,12 +20,7 @@ export function validateTracingSheet(sheet,validateImage){
   if(!sheet||typeof sheet.backlight!=='boolean'||!Array.isArray(sheet.layers)||sheet.layers.length!==4||
     new Set(sheet.layers.map(layer=>layer?.kind)).size!==4)throw new Error('A tracing sheet needs its four aligned layers.');
   if(checked.has(sheet))return;
-  if(sheet.tracingSettings!==undefined){
-    const settings=sheet.tracingSettings;
-    if(!settings||!bounded(settings.boundary,1,255)||!bounded(settings.detail,1,255)||!bounded(settings.density,.25,2)){
-      throw new Error('Invalid automated tracing settings.');
-    }
-  }
+  if(sheet.tracingSettings!==undefined)validateAutomationSettings(sheet.tracingSettings);
   for(const layer of sheet.layers){
     if(!kinds.includes(layer?.kind)||typeof layer.visible!=='boolean'||typeof layer.locked!=='boolean'||!bounded(layer.opacity,0,1)){
       throw new Error('Invalid tracing layer settings.');
@@ -36,7 +32,7 @@ export function validateTracingSheet(sheet,validateImage){
       !uv(dot?.p)||!bounded(dot.radius,.0001,.5)||!inks(layer.kind,dot.ink)))throw new Error('Invalid tracing dots.');
     if(layer.kind==='outline'&&(!Array.isArray(layer.paths)||layer.paths.length>128||layer.paths.some(path=>
       !['line','bezier'].includes(path?.kind)||typeof path.closed!=='boolean'||!bounded(path.width,.0001,.5)||
-      !Array.isArray(path.knots)||!path.knots.length||path.knots.length>32||(path.closed&&path.knots.length<3)||
+      !Array.isArray(path.knots)||!path.knots.length||path.knots.length>64||(path.closed&&path.knots.length<3)||
       path.knots.some(k=>!k||!uv(k.p)||!uv(k.in)||!uv(k.out)))))throw new Error('Invalid tracing paths.');
   }
   checked.add(sheet);

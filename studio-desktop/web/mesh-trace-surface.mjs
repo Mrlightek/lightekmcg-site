@@ -3,14 +3,14 @@ import {constructionRegistration} from './mesh-trace-construction.mjs';
 import {planeCoordinates} from './mesh-workplanes.mjs';
 import {meshTriangles} from './mesh-topology.mjs';
 
-const detailDefaults={detailPaths:'off',detailWidth:1.2,detailColor:'#c7d68c',detailRelief:.22};
+const detailDefaults={interpolation:1,detailPaths:'off',detailWidth:1.2,detailColor:'#c7d68c',detailRelief:.22};
 export const traceSurfaceDefaults={appearance:'clay',light:'studio',valueStrength:.25,...detailDefaults};
 const pathModes=['off','all','drawn'];
 const range=(value,min,max)=>Number.isFinite(value)&&value>=min&&value<=max;
 const appearances=['clay','smooth','points','values'];
 const clamp=(n,min=0,max=1)=>Math.min(max,Math.max(min,n));
 const neutral=[157,164,165];
-const size=144;
+const baseSize=144;
 const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
 const caches=new WeakMap(), atlasCache=new WeakMap();
 
@@ -29,7 +29,7 @@ export function validateTraceSurface(mesh){
   const detail={...detailDefaults,...style};
   if(!pathModes.includes(detail.detailPaths)||!range(detail.detailWidth,.4,3)||
     typeof detail.detailColor!=='string'||!/^#[0-9a-f]{6}$/i.test(detail.detailColor)||
-    !range(detail.detailRelief,0,1))throw new Error('Invalid trace detail settings.');
+    !range(detail.detailRelief,0,1)||!range(detail.interpolation,.25,2))throw new Error('Invalid trace detail settings.');
   // A linked mesh may be returned to the construction-contour step before lofting again.
   if(!mesh.construction||mesh.points.length)registration(mesh);
 }
@@ -43,7 +43,8 @@ export function traceSurfaceMapping(mesh){
     const [u,v]=planeCoordinates(frame,point);
     return [clamp(.5+(u-bounds[0].mid)/dimensions[0]),clamp(.5-(v-bounds[1].mid)/dimensions[1])];
   });
-  const result={sheet,bounds,uv,style:{...detailDefaults,...style}};
+  const size=Math.min(288,Math.max(baseSize,Math.round((sheet.tracingSettings?.resolution??256)*.45)));
+  const result={sheet,bounds,uv,size,style:{...detailDefaults,...style}};
   caches.set(mesh,result);
   return result;
 }
@@ -53,22 +54,22 @@ export function traceTriangleUVs(mesh,mapping){
 }
 
 // Both vector strokes and point samples use the same tracing-sheet projection.
-function sheetPixel([u,v],[x,y]){
+function sheetPixel(size,[u,v],[x,y]){
   return [(.5+(x-u.mid)/u.size)*size-.5,(.5-(y-v.mid)/v.size)*size-.5];
 }
 
 function samplesFor(mapping,kind){
-  const [u,v]=mapping.bounds;
+  const {bounds:[u,v],size}=mapping;
   const layer=mapping.sheet.layers.find(item=>item.kind===kind);
   return layer.dots.map(({p,radius,ink})=>{
-    const [x,y]=sheetPixel(mapping.bounds,p);
+    const [x,y]=sheetPixel(size,mapping.bounds,p);
     return {x,y,rx:radius/u.size*size,ry:radius/v.size*size,values:kind==='stipple'?[ink]:rgb(ink)};
   });
 }
 
-function continuous(samples,channels,fallback){
+function continuous(size,samples,channels,fallback,interpolation=1){
   const stride=channels+1,out=new Float32Array(size*size*stride);
-  const spread=clamp(size*1.25/Math.sqrt(Math.max(1,samples.length)),4,size);
+  const spread=clamp(size*1.25*interpolation/Math.sqrt(Math.max(1,samples.length)),4,size);
   for(const {x,y,rx,ry,values} of samples){
     const sx=clamp(Math.max(rx,spread),4,size),sy=clamp(Math.max(ry,spread),4,size);
     for(let row=Math.max(0,Math.ceil(y-sy));row<=Math.min(size-1,y+sy);row++){
@@ -103,7 +104,7 @@ function continuous(samples,channels,fallback){
 }
 
 function detailCoverage(mapping){
-  const {bounds,sheet,style:{appearance,detailPaths,detailWidth}}=mapping;
+  const {bounds,sheet,size,style:{appearance,detailPaths,detailWidth}}=mapping;
   if(!['smooth','points'].includes(appearance)||!detailPaths||detailPaths==='off')return null;
   const paths=sheet.layers.find(layer=>layer.kind==='outline').paths.filter(path=>
     !path.closed&&path.knots.length>=2&&(detailPaths==='all'||!path.generated));
@@ -116,7 +117,7 @@ function detailCoverage(mapping){
     const count=(path.knots.length-1)*8;
     const points=path.kind==='line'?path.knots.map(knot=>knot.p):
       Array.from({length:count+1},(_,i)=>sampleContour(path,i/count));
-    const projected=points.map(point=>sheetPixel(bounds,point));
+    const projected=points.map(point=>sheetPixel(size,bounds,point));
     for(let j=1;j<points.length;j++){
       const [a,b]=projected.slice(j-1,j+1);
       const dx=(b[0]-a[0])*step[0],dy=(b[1]-a[1])*step[1],length=dx*dx+dy*dy;
@@ -137,7 +138,7 @@ function detailCoverage(mapping){
   return coverage;
 }
 
-function detailMaterial(bytes,coverage,style){
+function detailMaterial(size,bytes,coverage,style){
   const ink=rgb(style.detailColor);
   for(let i=0;i<coverage.length;i++)for(let c=0;c<3;c++)
     bytes[i*4+c]+=(ink[c]-bytes[i*4+c])*coverage[i];
@@ -158,9 +159,10 @@ function detailMaterial(bytes,coverage,style){
 
 export function bakeTraceSurface(mapping){
   const {appearance,light,valueStrength}=mapping.style;
+  const {size}=mapping;
   const pigment=samplesFor(mapping,'pigment'),stipple=samplesFor(mapping,'stipple');
-  const colors=continuous(appearance==='smooth'?pigment:[],3,neutral);
-  const tones=appearance==='values'||(light==='studio'&&valueStrength>0)?continuous(stipple,1,[128]):()=>128;
+  const colors=continuous(size,appearance==='smooth'?pigment:[],3,neutral,mapping.style.interpolation??1);
+  const tones=appearance==='values'||(light==='studio'&&valueStrength>0)?continuous(size,stipple,1,[128]):()=>128;
   const bytes=new Uint8ClampedArray(size*size*4);
   const value=light==='reference'?0:valueStrength;
   const put=(i,c,n)=>{bytes[i*4+c]=n;};
@@ -186,13 +188,13 @@ export function bakeTraceSurface(mapping){
     }
   }
   const coverage=detailCoverage(mapping);
-  return {width:size,height:size,bytes,...(coverage?detailMaterial(bytes,coverage,mapping.style):{})};
+  return {width:size,height:size,bytes,...(coverage?detailMaterial(size,bytes,coverage,mapping.style):{})};
 }
 
 export function traceSurfaceArtwork(mapping){
   const {sheet,bounds,style}=mapping;
-  const key=JSON.stringify([bounds,style.appearance,style.light,style.valueStrength,
-    style.detailPaths,style.detailWidth,style.detailColor,style.detailRelief]);
+  const key=JSON.stringify([mapping.size,bounds,style.appearance,style.light,style.valueStrength,
+    style.detailPaths,style.detailWidth,style.detailColor,style.detailRelief,style.interpolation]);
   if(!atlasCache.has(sheet))atlasCache.set(sheet,new Map());
   const atlas=atlasCache.get(sheet);
   if(atlas.has(key))return atlas.get(key);

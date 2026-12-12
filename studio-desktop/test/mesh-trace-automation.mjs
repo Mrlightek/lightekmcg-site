@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {buildTraceCurves,colorTrace,foregroundPixels,rasterPoint,referenceSignature,stippleSignature,
+import {automationDefaults,buildTraceCurves,colorTrace,pigmentTrace,referenceUV,foregroundPixels,rasterPoint,referenceSignature,stippleSignature,
   stippleTrace,traceBoundaries,traceRaster} from '../web/mesh-trace-automation.mjs';
 import {changeTracingLayer,newTracingSheet,useTracingOutline,validateTracingSheet} from '../web/mesh-tracing.mjs';
 import {emptyMesh} from '../web/mesh-topology.mjs';
@@ -55,3 +55,26 @@ assert.equal(transferred.curves[0].knots[0].p[2],.4);
 assert.throws(()=>traceRaster(3,3,new Uint8ClampedArray(35)),/pixel array/);
 assert.throws(()=>traceBoundaries(traceRaster(8,8,new Uint8ClampedArray(256))),/No reference boundary/);
 console.log('Deterministic exterior, holes, internal edges, tonal density, exact RGB registration, and native refresh passed.');
+
+const focus={...automationDefaults,focusX:35,focusY:50,focusSize:30,dotSize:.6};
+const concentrated=stippleTrace(raster,image,result.mask,1,focus);
+const rightZone=dot=>referenceUV(image,dot.p)[0]>.56;
+assert.deepEqual(concentrated.filter(rightZone).map(d=>d.p),dots.filter(rightZone).map(d=>d.p));
+assert.ok(concentrated.filter(rightZone)[0].radius<dots.filter(rightZone)[0].radius);
+assert.ok(concentrated.length>dots.length);
+assert.ok(pigmentTrace(raster,image,dots,{...automationDefaults,pointDensity:1.7}).length>dots.length);
+assert.ok(pigmentTrace(raster,image,dots,{...automationDefaults,pointDensity:.5}).length<dots.length);
+
+const interrupted=new Uint8ClampedArray(width*height*4);
+for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  const inside=x>=10&&x<118&&y>=10&&y<86;
+  const contrast=.12+.88*Math.min(1,Math.max(0,Math.abs(x-64)-1)/10);
+  const value=inside?Math.round(202-Math.exp(-((y-43)**2)/2)*106*contrast):0;
+  interrupted.set([value,value,value,inside?255:0],4*(y*width+x));
+}
+const interruptedRaster=traceRaster(width,height,interrupted);
+const lengths=connect=>traceBoundaries(interruptedRaster,{detail:18,connect}).paths
+  .filter(path=>path.type==='detail').map(path=>path.points.length);
+assert.ok(Math.max(...lengths(8))>1.8*Math.max(...lengths(0)));
+assert.equal(lengths(8).length,2);
+console.log('Localized dot sampling, independent pointillism density and connected weak features passed.');

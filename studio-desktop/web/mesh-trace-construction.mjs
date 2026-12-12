@@ -1,3 +1,4 @@
+import {inDetailRegion,referenceUV,traceSignature} from './mesh-trace-automation.mjs';
 import {loftContours,sampleContour} from './mesh-contours.mjs';
 import {validateStructuralSurface} from './mesh-integrity.mjs';
 import {resolveStructure} from './mesh-structure.mjs';
@@ -68,7 +69,16 @@ const localFrames=p=>{
 const toWorld=(frame,point)=>add(planePoint(frame,point[0],point[1]),scale(frame.normal,point[2]));
 const mapCurve=(curve,convert)=>({...curve,knots:curve.knots.map(knot=>
   Object.fromEntries(controls.map(part=>[part,convert(knot[part])])))});
-const offsetKey=spec=>[spec.stage,spec.params.samples,spec.stage==='finish'?spec.params.subdivisions:0].join(':');
+function refinement(plane,spec){
+  const sheet=plane.sheets?.[spec.layer];
+  const options=sheet?.tracingSettings;
+  const image=sheet?.layers.find(layer=>layer.kind==='reference')?.image;
+  return options?.focusSize>0&&image?{options,image}:null;
+}
+function offsetKey(spec,mesh){
+  const key=[spec.stage,spec.params.samples,spec.stage==='finish'?spec.params.subdivisions:0].join(':');
+  return mesh.constructionLocalFaces?key+':'+traceSignature(mesh.faces):key;
+}
 
 function profileCurves(boundary,p,offsets){
   const points=sampled(boundary,p.samples);
@@ -116,19 +126,39 @@ function finishSurface(surface,p){
   throw new Error('Smoothing collapsed the construction.');
 }
 
+function refineSurface(surface,local,dimensions,region){
+  if(!region)return {surface,localFaces:0};
+  // Recover the source sheet coordinates from the full-width construction profile.
+  const source=[0,1].map(axis=>span(sampled(local.boundary,local.samples),axis));
+  const select=surface.faces.flatMap((face,i)=>{
+    const center=[0,1].map(axis=>face.reduce((sum,id)=>sum+surface.points[id][axis],0)/face.length);
+    const sheetPoint=center.map((n,axis)=>source[axis].mid+
+      (n-source[axis].mid)*source[axis].size/dimensions[axis]);
+    return inDetailRegion(region.options,...referenceUV(region.image,sheetPoint))?[i]:[];
+  });
+  if(!select.length)return {surface,localFaces:0};
+  const refined=meshEdit(surface,'subdivide',select,[0,0,0],'face');
+  return {surface:validateStructuralSurface(refined),localFaces:select.length};
+}
+
 function build(mesh,details=true){
-  const spec=mesh.construction,p=spec.params,{frame,boundary}=source(mesh),dimensions=sizes(p);
+  const spec=mesh.construction,p=spec.params,{plane,frame,boundary}=source(mesh),dimensions=sizes(p);
   const local=profileCurves(boundary,p,spec.profiles);
   // A loft is also a cheap integrity check when only the guides are visible.
   let surface=validateStructuralSurface(loftContours(emptyMesh(),local,p.samples,true,{axis:'z'}));
-  let strength=0;
-  if(spec.stage==='finish')({surface,strength}=finishSurface(surface,p));
+  let strength=0,localFaces=0;
+  if(spec.stage==='finish'){
+    ({surface,strength}=finishSurface(surface,p));
+    ({surface,localFaces}=refineSurface(surface,{boundary,samples:p.samples},dimensions,refinement(plane,spec)));
+  }
   if(spec.stage==='profiles')surface=emptyMesh();
   const curves=[...(mesh.curves??[]).filter(c=>c.constructionProfile===undefined&&c.traceSource!==spec.plane+':'+spec.layer),
     ...local.map(curve=>mapCurve(curve,point=>toWorld(frame,point)))];
-  const offsets=details?spec.detail?.[offsetKey(spec)]:null;
   const points=surface.points.map(p=>toWorld(frame,p));
   const base={...mesh,...surface,points,curves,constructionSmoothing:strength};
+  delete base.constructionLocalFaces;
+  if(localFaces)base.constructionLocalFaces=localFaces;
+  const offsets=details?spec.detail?.[offsetKey(spec,base)]:null;
   if(!offsets)return base;
   if(offsets.length!==points.length)throw new Error('Surface edits do not match the construction resolution.');
   const edited={...base,points:points.map((point,i)=>offsets[i]?
@@ -150,7 +180,13 @@ export function refreshTraceConstruction(next,previous){
   if(next.construction===previous?.construction&&next.workplanes===previous.workplanes)return next;
   if(next.construction===previous?.construction){
     const a=source(next),b=source(previous);
-    if(a.boundary===b.boundary&&JSON.stringify(a.frame)===JSON.stringify(b.frame))return next;
+    const region=({plane})=>{
+      const detail=refinement(plane,next.construction);
+      return detail?[detail.options.focusX,detail.options.focusY,detail.options.focusSize,
+        detail.image.u,detail.image.v,detail.image.width,detail.image.aspect]:null;
+    };
+    if(a.boundary===b.boundary&&JSON.stringify(a.frame)===JSON.stringify(b.frame)&&
+      JSON.stringify(region(a))===JSON.stringify(region(b)))return next;
   }
   return build(next);
 }
@@ -165,7 +201,7 @@ export function editConstructionSurface(before,edited){
     const offset=a.map((n,axis)=>(n-b[axis])/dimensions[axis]);
     return offset.every(n=>Math.abs(n)<1e-10)?null:offset;
   });
-  return {...edited,construction:{...spec,detail:{...spec.detail,[offsetKey(spec)]:offsets}}};
+  return {...edited,construction:{...spec,detail:{...spec.detail,[offsetKey(spec,base)]:offsets}}};
 }
 
 export function editConstructionProfile(mesh,index,curve){
@@ -193,7 +229,7 @@ export function constructionGuides(mesh){
 }
 
 export function detachTraceConstruction(mesh){
-  const {construction,constructionSmoothing,...ordinary}=mesh;
+  const {construction,constructionSmoothing,constructionLocalFaces,...ordinary}=mesh;
   if(ordinary.traceSurface){
     const {version,plane,layer,stage,params}=construction;
     ordinary.traceSurface={...ordinary.traceSurface,anchor:{version,plane,layer,stage,params}};

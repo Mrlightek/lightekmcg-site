@@ -1,6 +1,36 @@
 import {contourKnot,smoothContour} from './mesh-contours.mjs';
 
-export const automationDefaults={boundary:30,detail:17,density:1};
+export const automationFields=[
+  ['resolution','Maximum pixel dimension',96,768,1,256],
+  ['boundary','Background tolerance',1,255,1,30],
+  ['precision','Contour precision',.5,2,.05,1],
+  ['simplify','Bézier simplification',.25,2,.05,1],
+  ['detail','Feature threshold',1,255,1,17],
+  ['connect','Connect gaps (pixels)',0,8,1,0],
+  ['density','Stipple density',.25,3,.05,1],
+  ['dotSize','Stipple dot size',.3,2,.05,1],
+  ['pointDensity','Pointillism density',.25,2,.05,1],
+  ['focusX','Detail region center X (%)',0,100,1,50],
+  ['focusY','Detail region center Y (%)',0,100,1,50],
+  ['focusSize','Detail region width (%)',0,70,1,0]
+];
+export const automationDefaults=Object.fromEntries(automationFields.map(([key,,,,,value])=>[key,value]));
+
+export function validateAutomationSettings(values){
+  if(!values||automationFields.some(([key,,min,max,step])=>{
+    const n=values[key]===undefined?automationDefaults[key]:values[key];
+    return !Number.isFinite(n)||n<min||n>max||(step===1&&!Number.isInteger(n));
+  }))throw new Error('Tracing settings are outside their displayed limits.');
+}
+
+export function inDetailRegion(options,u,v){
+  const size=options.focusSize??0;
+  return size>0&&Math.abs(u*100-options.focusX)<=size/2&&Math.abs(v*100-options.focusY)<=size/2;
+}
+
+export function referenceUV(reference,[u,v]){
+  return [.5+(u-reference.u)/reference.width,.5-(v-reference.v)*reference.aspect/reference.width];
+}
 const orthogonal=[[1,0],[0,1],[-1,0],[0,-1]];
 const diagonals=[[1,1],[-1,1],[-1,-1],[1,-1]];
 const around=[...orthogonal,...diagonals];
@@ -8,7 +38,7 @@ const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 
 export function traceRaster(width,height,data){
-  if(!Number.isInteger(width)||!Number.isInteger(height)||width<3||height<3||width>320||height>320||
+  if(!Number.isInteger(width)||!Number.isInteger(height)||width<3||height<3||width>768||height>768||
     !(data instanceof Uint8ClampedArray)||data.length!==width*height*4)throw new Error('Invalid tracing pixel array.');
   const gray=new Uint8Array(width*height);
   const border=[[],[],[]];
@@ -94,32 +124,33 @@ function segmentDistance(p,a,b){
   return Math.hypot(p[0]-a[0]-dx*t,p[1]-a[1]-dy*t);
 }
 
-function simplify(points,tolerance){
+function simplify(points,tolerance,weight){
   const keep=new Uint8Array(points.length), pending=[[0,points.length-1]];
   keep[0]=keep[points.length-1]=1;
   while(pending.length){
     const [a,b]=pending.pop();
     let peak=tolerance,index=-1;
     for(let i=a+1;i<b;i++){
-      const error=segmentDistance(points[i],points[a],points[b]);
+      const error=segmentDistance(points[i],points[a],points[b])*(weight?.(points[i])??1);
       if(error>peak){peak=error;index=i;}
     }
     if(index!==-1){keep[index]=1;pending.push([a,index],[index,b]);}
   }
   return points.filter((_,i)=>keep[i]);
 }
-function controls(path){
+function controls(path,options,weight){
   const input=path.closed?[...path.points,path.points[0]]:path.points;
-  let tolerance=path.type==='detail'?.95:.75, knots;
+  let tolerance=(path.type==='detail'?.95:.75)*options.simplify/options.precision, knots;
+  const limit=Math.min(64,Math.round(32*options.precision));
   do{
-    knots=simplify(input,tolerance);
+    knots=simplify(input,tolerance,weight);
     if(path.closed)knots.pop();
     tolerance*=1.28;
-  }while(knots.length>32);
+  }while(knots.length>limit);
   return knots;
 }
 
-function details(raster,mask,threshold=automationDefaults.detail){
+function details(raster,mask,threshold=automationDefaults.detail,options=automationDefaults){
   const {width:w,height:h,gray}=raster;
   if(!Number.isFinite(threshold)||threshold<1||threshold>255)throw new Error('Feature sensitivity must be from 1 to 255.');
   const magnitude=new Float32Array(mask.length),direction=new Uint8Array(mask.length);
@@ -135,15 +166,50 @@ function details(raster,mask,threshold=automationDefaults.detail){
   }
   const thin=new Uint8Array(mask.length), dirs=[1,w+1,w,w-1];
   for(let i=0;i<thin.length;i++){
-    if(magnitude[i]<threshold)continue;
+    if(magnitude[i]<threshold*(inDetailRegion(options,(i%w)/w,Math.floor(i/w)/h)?.7:1))continue;
     const d=dirs[direction[i]];
     if(magnitude[i]>=magnitude[i-d]&&magnitude[i]>magnitude[i+d])thin[i]=1;
   }
-  const linked=p=>{
+  const neighbors=p=>{
     const x=p%w,y=Math.floor(p/w);
     return around.filter(([dx,dy])=>thin[(y+dy)*w+x+dx]&&
       (!dx||!dy||(!thin[y*w+x+dx]&&!thin[(y+dy)*w+x]))).map(([dx,dy])=>(y+dy)*w+x+dx);
   };
+  const bridges=new Map();
+  const linked=p=>bridges.has(p)?[...neighbors(p),bridges.get(p)]:neighbors(p);
+  if(options.connect){
+    const ends=[];
+    for(let p=0;p<thin.length;p++){
+      if(!thin[p])continue;
+      const adjacent=neighbors(p);
+      if(adjacent.length===1)ends.push([p,adjacent[0]]);
+    }
+    const byPixel=new Map(ends);
+    const xy=p=>[p%w,Math.floor(p/w)];
+    const alignment=(p,inside,q)=>{
+      const [x,y]=xy(p),[a,b]=xy(inside),[u,v]=xy(q);
+      return ((x-a)*(u-x)+(y-b)*(v-y))/(Math.hypot(x-a,y-b)*Math.hypot(u-x,v-y));
+    };
+    const gap=options.connect;
+    for(const [p,inside] of ends){
+      if(bridges.has(p))continue;
+      const [x,y]=xy(p);
+      let target,nearest=gap+.01;
+      for(let dy=-gap;dy<=gap;dy++)for(let dx=-gap;dx<=gap;dx++){
+        const length=Math.hypot(dx,dy),q=(y+dy)*w+x+dx;
+        if(x+dx<0||x+dx>=w||y+dy<0||y+dy>=h||length<=Math.SQRT2||length>=nearest||!byPixel.has(q)||bridges.has(q)||
+          alignment(p,inside,q)<.62||alignment(q,byPixel.get(q),p)<.62)continue;
+        const steps=Math.ceil(length);
+        const joins=Array.from({length:steps-1},(_,k)=>{
+          const t=(k+1)/steps;
+          return (y+Math.round(dy*t))*w+x+Math.round(dx*t);
+        });
+        if(joins.some(i=>!mask[i]||thin[i])||!joins.some(i=>magnitude[i]>=threshold*.25))continue;
+        target=q;nearest=length;
+      }
+      if(target!==undefined){bridges.set(p,target);bridges.set(target,p);}
+    }
+  }
   const used=new Set(), paths=[];
   const edge=(a,b)=>Math.min(a,b)*thin.length+Math.max(a,b);
   function walk(start,first){
@@ -169,11 +235,13 @@ function details(raster,mask,threshold=automationDefaults.detail){
   return paths.sort((a,b)=>b.score-a.score).slice(0,32);
 }
 
-export function traceBoundaries(raster,{boundary,detail}={}){
+export function traceBoundaries(raster,settings={}){
+  const options={...automationDefaults,...settings},{boundary,detail}=options;
+  validateAutomationSettings(options);
   const mask=foregroundPixels(raster,boundary);
   const exterior=boundaries(mask,raster.width,raster.height).slice(0,24);
   if(!exterior.some(path=>path.type==='boundary'))throw new Error('No reference boundary found. Try changing the background tolerance.');
-  return {mask,paths:[...exterior,...(exterior.length<24?details(raster,mask,detail).slice(0,24-exterior.length):[])]};
+  return {mask,paths:[...exterior,...(exterior.length<24?details(raster,mask,detail,options).slice(0,24-exterior.length):[])]};
 }
 
 export function rasterPoint(raster,reference,[x,y]){
@@ -181,13 +249,15 @@ export function rasterPoint(raster,reference,[x,y]){
     reference.v+(.5-y/raster.height)*reference.width/reference.aspect,0];
 }
 
-export function buildTraceCurves(raster,reference,result){
+export function buildTraceCurves(raster,reference,result,settings={}){
+  const options={...automationDefaults,...settings};
+  const weight=options.focusSize?([x,y])=>inDetailRegion(options,x/raster.width,y/raster.height)?2:1:null;
   const paths=[];
   for(const path of result.paths){
-    const points=controls(path);
+    const points=controls(path,options,weight);
     if(points.length<(path.closed?3:2))continue;
     const knots=points.map(point=>contourKnot(rasterPoint(raster,reference,point)));
-    paths.push({...smoothContour({kind:'bezier',closed:path.closed,knots},path.type==='detail'?.55:.42),
+    paths.push({...smoothContour({kind:'bezier',closed:path.closed,knots},(path.type==='detail'?.55:.42)/Math.max(1,options.precision)),
       width:clamp(reference.width/raster.width*(path.type==='detail'?1:1.45),.0001,.05),
       generated:true,feature:path.type});
   }
@@ -201,23 +271,44 @@ function hash(x,y,salt=0){
   return ((n^(n>>>16))>>>0)/4294967296;
 }
 
-export function stippleTrace(raster,reference,mask,density=1){
-  if(!Number.isFinite(density)||density<.25||density>2)throw new Error('Stipple density must be between 0.25 and 2.');
+export function stippleTrace(raster,reference,mask,density=1,settings={},salt=0){
+  const options={...automationDefaults,...settings};
+  validateAutomationSettings({...options,density});
   const {width,height,gray}=raster,dots=[],step=Math.max(5,Math.ceil(Math.sqrt(width*height/2800)));
-  const radius=clamp(reference.width/width*step*.22,.0001,.15);
-  for(let y=0;y<height;y+=step)for(let x=0;x<width;x+=step){
-    const a=Math.min(width-1,x+Math.floor(hash(x,y,1)*step)),b=Math.min(height-1,y+Math.floor(hash(x,y,2)*step));
+  function sample(x,y,stride){
+    const a=Math.min(width-1,x+Math.floor(hash(x,y,1+salt)*stride));
+    const b=Math.min(height-1,y+Math.floor(hash(x,y,2+salt)*stride));
     const i=b*width+a,ink=gray[i];
-    if(mask[i]&&hash(x,y,3)<clamp((1-ink/255)*density,0,1)){
+    if(mask[i]&&hash(x,y,3+salt)<clamp((1-ink/255)*density,0,1)){
+      const radius=clamp(reference.width/width*stride*.22*options.dotSize,.0001,.15);
       dots.push({p:rasterPoint(raster,reference,[a+.5,b+.5]),radius,ink,generated:true});
     }
   }
-  return dots;
+  for(let y=0;y<height;y+=step)for(let x=0;x<width;x+=step){
+    if(inDetailRegion(options,(x+step/2)/width,(y+step/2)/height)){
+      const stride=Math.max(2,Math.floor(step/2));
+      for(const dx of [0,stride])for(const dy of [0,stride])sample(x+dx,y+dy,stride);
+    }else sample(x,y,step);
+  }
+  return dots.slice(0,2800);
+}
+
+export function pigmentTrace(raster,reference,dots,options){
+  const density=options.pointDensity;
+  if(density===1)return colorTrace(raster,reference,dots);
+  const count=Math.min(4000,Math.round(dots.length*density));
+  if(density<1){
+    const picked=Array.from({length:count},(_,i)=>dots[Math.floor(i*dots.length/count)]);
+    return colorTrace(raster,reference,picked);
+  }
+  const extra=stippleTrace(raster,reference,foregroundPixels(raster,options.boundary),options.density,options,11);
+  const used=new Set(dots.map(d=>d.p.join(',')));
+  return colorTrace(raster,reference,[...dots,...extra.filter(dot=>!used.has(dot.p.join(',')))].slice(0,count));
 }
 
 export function colorTrace(raster,reference,dots){
   return dots.map(({p,radius})=>{
-    const u=(p[0]-reference.u)/reference.width+.5,v=.5-(p[1]-reference.v)*reference.aspect/reference.width;
+    const [u,v]=referenceUV(reference,p);
     if(u<0||v<0||u>1||v>1)throw new Error('A stipple point falls outside the reference. Move it into the image before assigning color.');
     const x=Math.min(raster.width-1,Math.floor(u*raster.width)),y=Math.min(raster.height-1,Math.floor(v*raster.height));
     const i=(y*raster.width+x)*4;

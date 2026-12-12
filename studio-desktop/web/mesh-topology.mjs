@@ -68,7 +68,7 @@ function analyze(mesh) {
     const validPoint = point => Array.isArray(point) && point.length === 3 &&
       point.every(value => Number.isFinite(value) && Math.abs(value) <= 12);
     if (!Array.isArray(mesh.curves) || mesh.curves.length > 24 || mesh.curves.some(curve =>
-      !curve || typeof curve.closed !== 'boolean' || !Array.isArray(curve.knots) || curve.knots.length > 32 ||
+      !curve || typeof curve.closed !== 'boolean' || !Array.isArray(curve.knots) || curve.knots.length > 64 ||
       curve.knots.some(knot => !knot || ![knot.p, knot.in, knot.out].every(validPoint)))) {
       throw new Error('Invalid Bézier contour or contour limits exceeded.');
     }

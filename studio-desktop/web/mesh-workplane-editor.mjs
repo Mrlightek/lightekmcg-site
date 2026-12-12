@@ -120,6 +120,7 @@ export function mountWorkplanes(panel,api){
     surfaceAvailable:()=>!!api.mesh().faces.length&&!!(api.mesh().construction||api.mesh().traceSurface?.anchor),
     surfaceAppearance(update){api.surfaceAppearance(update);sync();api.paint();},
     appliedSmoothing:()=>api.mesh().constructionSmoothing,
+    refinedFaces:()=>api.mesh().constructionLocalFaces??0,
     construct(value,params,stage){
       const current=state(),plane=activePlane();
       if(!plane)throw new Error('Choose a tracing plane first.');
@@ -331,7 +332,7 @@ export function mountWorkplanes(panel,api){
       const value=plane.sheets?.[i];
       if(value){
         const reference=value.layers.find(layer=>layer.kind==='reference')?.image;
-        drawTracing(ctx,value,frame,screen,{zoom:view.zoom,reference,clipped:api.clipped,
+        drawTracing(ctx,value,frame,screen,{zoom:view.zoom,reference,clipped:api.clipped,active:live,
           selected:item=>tracing.selected(item,live),
           drawReference:(image,opacity)=>drawReference(ctx,frame,image,screen,view.perspective,opacity)});
       }else if(live)drawReference(ctx,frame,plane.image,screen,view.perspective);

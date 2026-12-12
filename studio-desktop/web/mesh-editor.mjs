@@ -568,7 +568,7 @@ export function mountMeshEditor(root) {
       ctx.drawImage(overlayCanvas,0,0);
       ctx.restore();
       paper.draw(ctx,screen,{...planeView,outlinesOnly:true});
-      if(view.value==='XZ'&&opacity.valueAsNumber){
+      if(view.value===(mesh.nose?.profile?.rimView==='front'?'XY':'XZ')&&opacity.valueAsNumber){
         ctx.save();
         ctx.setLineDash([5,3]);ctx.strokeStyle='#8ef1ee';ctx.lineWidth=1.75;
         for(const inlet of mesh.noseInlets??[]){
@@ -600,7 +600,7 @@ export function mountMeshEditor(root) {
       circle(ctx, ...hover, Number(get('[data-radius]').value) * zoom * projectionScale(surfaceAt(hover)?.depth ?? 0)); ctx.stroke();
     }
     ctx.fillStyle = '#bbd0dd'; ctx.font = '15px system-ui';
-    ctx.fillText(registered?view.value+' · Amber trace · Gray mesh'+(view.value==='XZ'?' · Cyan opening rims':''):
+    ctx.fillText(registered?view.value+' · Amber trace · Gray mesh'+(view.value===(mesh.nose?.profile?.rimView==='front'?'XY':'XZ')?' · Cyan opening rims':''):
       (perspective() ? 'Perspective · right-drag to orbit' : view.value) + ' · ' + shading.value, 18, 30);
     const vertex = mode.value === 'vertex' && selected.length === 1 ? mesh.points[selected[0]] : null;
     get('[data-mesh-count]').textContent = mesh.points.length + ' vertices · ' + edges.length + ' edges · ' + mesh.faces.length + ' faces' +

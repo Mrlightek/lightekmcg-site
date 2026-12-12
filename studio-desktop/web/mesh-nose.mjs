@@ -9,6 +9,9 @@ export const noseFields=[
   ['bridge','Bridge depth',.09,.30,.01],['tip','Tip projection',.18,.58,.01],
   ['nostrilWidth','Nostril width / nose width',.12,.31,.01],['nostrilHeight','Nostril height / tip projection',.13,.37,.01],
   ['nostrilDepth','Nostril internal depth',.015,.09,.005],['nostrilAngle','Nostril opening angle (°)',28,58,1],['nostrilSweep','Nostril rim sweep',-.4,.4,.02],['offset','Asymmetric tip offset',-.15,.15,.005],
+  ['tipBreadth','Tip breadth',.75,1.55,.01],['tipFullness','Tip fullness',.5,1.8,.05],
+  ['alarFullness','Shared wing fullness',.65,1.65,.05],['alarLift','Wing lift / nose height',0,.10,.005],
+  ['columellaDrop','Columella drop',.5,1.6,.05],
   ['rightScale','Right nostril scale',.75,1.30,.05],
   ['leftWidth','Left opening width / nose width',.12,.31,.01],['rightWidth','Right opening width / nose width',.12,.31,.01],
   ['leftHeight','Left opening height / tip projection',.13,.37,.01],['rightHeight','Right opening height / tip projection',.13,.37,.01],
@@ -29,7 +32,7 @@ const sections=[
 
 export function newNose(){
   return {width:.53,height:.73,bridge:.18,tip:.34,nostrilWidth:.22,nostrilHeight:.25,
-    nostrilDepth:.055,nostrilAngle:44,nostrilSweep:0,asymmetry:false,offset:0,rightScale:1,
+    nostrilDepth:.055,nostrilAngle:44,nostrilSweep:0,tipBreadth:1,tipFullness:1,alarFullness:1,alarLift:0,columellaDrop:1,asymmetry:false,offset:0,rightScale:1,
     leftWidth:.22,rightWidth:.22,leftHeight:.25,rightHeight:.25,leftAngle:44,rightAngle:44,
     leftDepth:.055,rightDepth:.055,leftAla:1,rightAla:1,samples:24,subdivisions:1,smoothing:.20,local:false};
 }
@@ -67,7 +70,13 @@ export function validateNose(input){
     (spec.profile.basalCenter!==undefined&&(!Number.isFinite(spec.profile.basalCenter)||
       spec.profile.basalCenter<.16||spec.profile.basalCenter>.34))))
     throw new Error('Invalid anatomical landmarks from the side sheet.');
-  const {landmarks,rims,wings}=spec.profile??{};
+  const {landmarks,rims,wings,tipRegion,columellaWidth}=spec.profile??{};
+  if(columellaWidth!==undefined&&(!Number.isFinite(columellaWidth)||columellaWidth<.06||columellaWidth>.14))
+    throw new Error('Invalid frontal columella contour.');
+  if(tipRegion!==undefined&&(!Array.isArray(tipRegion)||tipRegion.length!==3||
+    tipRegion.some(n=>!Number.isFinite(n))||tipRegion[0]<-.4||tipRegion[0]>-.12||
+    tipRegion[1]<.08||tipRegion[1]>.28||tipRegion[2]<.08||tipRegion[2]>.28))
+    throw new Error('Invalid frontal tip contour.');
   if(wings!==undefined&&(!Array.isArray(wings)||wings.length!==2||wings.some(wing=>
     !Array.isArray(wing)||wing.length!==2||!Number.isFinite(wing[0])||wing[0]<.13||wing[0]>.40||
     !Number.isFinite(wing[1])||wing[1]<-.48||wing[1]>-.23)))
@@ -75,6 +84,8 @@ export function validateNose(input){
   if(landmarks!==undefined&&(!Array.isArray(landmarks)||landmarks.length!==sections.length||
     landmarks.some(row=>!Array.isArray(row)||row.length!==2||row.some(n=>!Number.isFinite(n)||Math.abs(n)>1))))
     throw new Error('Invalid registered construction sections.');
+  if(spec.profile?.rimView!==undefined&&spec.profile.rimView!=='front')
+    throw new Error('Invalid nostril trace projection.');
   if(rims!==undefined&&(!Array.isArray(rims)||rims.length!==2||rims.some(rim=>!rim||
     ![rim.x,rim.z,rim.width,rim.height,rim.sweep].every(n=>Number.isFinite(n)&&Math.abs(n)<=2)||
     rim.width<=0||rim.height<=0||!Array.isArray(rim.outline)||rim.outline.length!==rimSamples||
@@ -136,9 +147,11 @@ function mapKnots(knots,map){
 
 function sectionKnots(nose,index){
   if(nose.edits?.[index])return nose.edits[index];
-  if(!nose.profile?.landmarks||index<3||index>7)return template;
-  // Flatter front tangents across the lobule blend it into neighboring rings.
-  const rounding=[.08,.22,.28,.20,.08][index-3];
+  if(index<3||index>7)return template;
+  // Widen the front tangents locally to round the tip and keep the rear contour.
+  const weight=[.26,.74,.93,.67,.26][index-3];
+  const rounding=weight*((nose.profile?.landmarks ? .30 : 0)+(nose.tipBreadth-1)*.78);
+  if(!rounding)return template;
   return template.map((k,i)=>i===1?{
     p:k.p,in:[k.in[0]*(1+rounding),k.in[1],k.in[2]],
     out:[k.out[0]*(1+rounding),k.out[1],k.out[2]]
@@ -200,7 +213,9 @@ function nostrilPatch(mesh,nose,side){
   if(trace){
     const clampShift=(delta,limit)=>Math.max(-limit,Math.min(limit,delta));
     center[0]+=clampShift(side*nose.width*registeredValue('x')-center[0],.028*nose.width);
-    center[2]+=clampShift(nose.tip*registeredValue('z')-center[2],.045*nose.tip);
+    if(nose.profile.rimView==='front')
+      center[1]+=clampShift(nose.height*registeredValue('z')-center[1],.047*nose.height);
+    else center[2]+=clampShift(nose.tip*registeredValue('z')-center[2],.045*nose.tip);
   }
   const prefix=nose.asymmetry?(side>0?'right':'left'):'nostril';
   const rightScale=nose.asymmetry&&side>0?nose.rightScale:1;
@@ -208,7 +223,7 @@ function nostrilPatch(mesh,nose,side){
   const up=Math.sin(angle),forward=Math.cos(angle);
   const inward=[-side*.32,forward,-up];
   const width=nose.width*nose[prefix+'Width']*.46*rightScale*(trace?registeredValue('width'):1);
-  const height=nose.tip*nose[prefix+'Height']*.72*rightScale*(trace?registeredValue('height')/forward:1);
+  const height=nose.tip*nose[prefix+'Height']*.72*rightScale*(trace?registeredValue('height')/(nose.profile.rimView==='front'?up:forward):1);
   const depth=nose[prefix+'Depth'];
   // Keep the original loft patch and wall extrusion. The basal Bézier trace
   // supplies the perimeter sampled along the same spokes as the patch boundary.
@@ -283,13 +298,18 @@ function baseNose(nose){
     const u=Math.abs(x)/nose.width,v=y/nose.height,w=z/nose.tip;
     const front=Math.min(1,Math.max(0,(w-.07)/.47));
     const fullness=nose.asymmetry?(x>0?nose.rightAla:nose.leftAla):1;
-    const ala=.23*fullness*bell(u,.375,.14)*bell(v,-.392,.09);
-    const lobule=(nose.profile?.landmarks ? .045 : .12)*bell(u,0,.16)*bell(v,-.328,.079);
+    const alarRegion=bell(u,.375,.14)*bell(v,-.392,.104);
+    const ala=.23*fullness*nose.alarFullness*bell(u,.375,.14)*bell(v,-.392,.09);
+    const [tipCenter,tipRadius,tipFalloff]=nose.profile?.tipRegion??[-.328,.16,.079];
+    const tipStrength=nose.profile?.tipRegion ? .19 : nose.profile?.landmarks ? .045 : .12;
+    const dome=bell(u,0,tipRadius*nose.tipBreadth);
+    const lobule=tipStrength*nose.tipFullness*dome*bell(v,tipCenter,tipFalloff);
+    const infratip=nose.profile?.tipRegion ? .13*dome*bell(v,tipCenter-.135,tipFalloff*.52) : 0;
     const wings=nose.profile?.wings;
     const [grooveX,grooveY]=wings?(nose.asymmetry?wings[Number(x>0)]:wings[0].map((n,i)=>(n+wings[1][i])*.5)):[.242,-.287];
     const groove=(nose.profile?.landmarks ? .095 : .16)*bell(u,grooveX,.066)*bell(v,grooveY,.115);
-    const columella=(nose.profile?.landmarks ? .025 : .063)*bell(u,0,.105)*bell(v,-.47,.065);
-    return [x,y-front*nose.height*columella,z+front*nose.tip*(lobule+ala-groove)];
+    const columella=(nose.profile?.landmarks ? .025 : .063)*nose.columellaDrop*bell(u,0,nose.profile?.columellaWidth??.105)*bell(v,-.47,.065);
+    return [x,y+front*nose.height*(nose.alarLift*alarRegion-columella),z+front*nose.tip*(lobule+ala-groove-infratip)];
   });
   const basal=openNostrils({...mesh,points},nose);
   mesh=basal.mesh;
@@ -300,7 +320,10 @@ function baseNose(nose){
     // Relax the supratip and dorsum without pulling on the rims or adding faces.
     const exterior=mesh.points.flatMap(([x,y,z],i)=>{
       const bridge=y>-.26*nose.height&&y<.32*nose.height&&z>.34*nose.tip&&Math.abs(x)<.32*nose.width;
-      const tip=y>-.408*nose.height&&y<=-.26*nose.height&&z>.72*nose.tip&&Math.abs(x)<.16*nose.width;
+      const relativeY=y/nose.height,relativeX=Math.abs(x)/nose.width;
+      const tip=nose.profile?.tipRegion?
+        relativeY>-.388&&relativeY<-.085&&z>.47*nose.tip&&relativeX<.32:
+        relativeY>-.408&&relativeY<=-.26&&z>.72*nose.tip&&relativeX<.16;
       return bridge||tip?[i]:[];
     });
     if(exterior.length){
@@ -354,27 +377,35 @@ export function fitNoseToTracing(mesh){
     }));
   }
   const frontal=tracing('XY',2),profilePaths=tracing('YZ',0),basal=tracing('XZ',1);
-  const border=curves=>curves.find(({path})=>path.closed&&!['hole','detail'].includes(path.feature))?.points;
+  const border=curves=>curves.find(({path})=>path.closed&&!['hole','detail','tip'].includes(path.feature))?.points;
   const front=border(frontal),side=border(profilePaths);
-  if(!front||!side)throw new Error('Add closed exterior contours to aligned local XY and YZ tracing sheets.');
+  if(!front)throw new Error('Add a closed exterior contour to the aligned local XY tracing sheet.');
   const limits=(points,axis)=>[Math.min(...points.map(p=>p[axis])),Math.max(...points.map(p=>p[axis]))];
   const [left,right]=limits(front,0),[bottom,top]=limits(front,1);
-  const [rear,forward]=limits(side,2),[sideBottom,sideTop]=limits(side,1);
-  const bridgeBand=side.filter(p=>p[1]>sideBottom+.62*(sideTop-sideBottom)&&p[1]<sideBottom+.77*(sideTop-sideBottom));
-  if(!bridgeBand.length)throw new Error('Trace the exterior bridge in the side sheet.');
-  const depth=forward-rear,datum=rear+depth*.16,sideHeight=sideTop-sideBottom;
-  const tipPoint=side.reduce((peak,p)=>p[2]>peak[2]?p:peak);
-  const baseBand=side.filter(p=>p[1]<sideBottom+.09*sideHeight);
-  const columella=limits(baseBand,2)[1];
-  const bridgeFront=limits(bridgeBand,2)[1]-datum;
-  // Solve the bridge and lobule contributions against the traced front edge.
-  const tip=(forward-datum-.07*bridgeFront)/(1.18-.07*.14);
   const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
-  const profile={tipLevel:clamp((tipPoint[1]-sideBottom)/sideHeight-.515,-.382,-.315),
-    columellaShare:clamp((columella-datum)/tip,.30,.65)};
-  const width=right-left,bridge=bridgeFront-.14*tip;
+  const source=upgradedNose(mesh.nose);
+  const width=right-left,height=top-bottom;
+  const profile={tipLevel:source.profile?.tipLevel??-.345,columellaShare:source.profile?.columellaShare??.42};
+  let {tip,bridge}=source;
+  const [sideBottom,sideTop]=side?limits(side,1):[0,0];
+  const sideHeight=sideTop-sideBottom;
+  let datum;
+  if(side){
+    const [rear,forward]=limits(side,2);
+    const bridgeBand=side.filter(p=>p[1]>sideBottom+.62*(sideTop-sideBottom)&&p[1]<sideBottom+.77*(sideTop-sideBottom));
+    if(!bridgeBand.length)throw new Error('Trace the exterior bridge in the side sheet.');
+    datum=rear+(forward-rear)*.16;
+    const tipPoint=side.reduce((peak,p)=>p[2]>peak[2]?p:peak);
+    const baseBand=side.filter(p=>p[1]<sideBottom+.09*sideHeight);
+    const columella=limits(baseBand,2)[1];
+    const bridgeFront=limits(bridgeBand,2)[1]-datum;
+    tip=(forward-datum-.07*bridgeFront)/(1.18-.07*.14);
+    bridge=bridgeFront-.14*tip;
+    profile.tipLevel=clamp((tipPoint[1]-sideBottom)/sideHeight-.515,-.382,-.315);
+    profile.columellaShare=clamp((columella-datum)/tip,.30,.65);
+  }
   const dorsum=profilePaths.find(({path})=>!path.closed&&path.feature==='dorsum')?.points;
-  if(dorsum){
+  if(dorsum&&side){
     const band=(points,y,tolerance)=>points.filter(p=>Math.abs(p[1]-y)<tolerance);
     const measured=(points,y,axis,tolerance)=>{
       const nearby=band(points,y,tolerance);
@@ -389,7 +420,18 @@ export function fitNoseToTracing(mesh){
       return sample?clamp((sample[1]-sample[0])/(width*2*x),.70,1.22):1;
     });
   }
-  if(basal.length){
+  const tipOutline=frontal.find(({path})=>path.closed&&path.feature==='tip')?.points;
+  if(tipOutline){
+    const [minX,maxX]=limits(tipOutline,0),[minY,maxY]=limits(tipOutline,1);
+    profile.tipRegion=[clamp((minY+.28*(maxY-minY))/height,-.4,-.12),
+      clamp((maxX-minX)*.45/width,.08,.28),clamp((maxY-minY)*.52/height,.08,.28)];
+  }
+  const columellaOutline=frontal.find(({path})=>!path.closed&&path.feature==='columella')?.points;
+  if(columellaOutline){
+    const [minX,maxX]=limits(columellaOutline,0);
+    profile.columellaWidth=clamp((maxX-minX)*.5/width,.06,.14);
+  }
+  if(basal.length||!side){
     const basalBorder=border(basal);
     const wingTraces=frontal.filter(({path})=>!path.closed&&path.feature==='alar');
     if(wingTraces.length===2){
@@ -409,7 +451,7 @@ export function fitNoseToTracing(mesh){
     profile.landmarks=sections.map(([level,half,a,b],i)=>{
       const y=i===4?profile.tipLevel:level;
       const frontX=crossings(front,clamp(y*(top-bottom),bottom+.004,top-.004),0);
-      const sideZ=crossings(side,clamp(y*(top-bottom),sideBottom+.004,sideTop-.004),2);
+      const sideZ=side?crossings(side,clamp(y*height,sideBottom+.004,sideTop-.004),2):[];
       const halfWidth=half*(profile.front?.[i-5]??1);
       const widthCorrection=frontX.length?clamp((Math.max(...frontX)-Math.min(...frontX))*.5/width-halfWidth,-.14,.14):0;
       const lobule=i===0?profile.columellaShare*.55:i===1?profile.columellaShare:b;
@@ -423,17 +465,20 @@ export function fitNoseToTracing(mesh){
         forwardCorrection*[.35,.34,.36,.60,1,1,1,1,1,1,1,1][i]];
     });
   }
-  const holes=basal.filter(({path})=>path.closed&&path.feature==='hole');
-  let draft={...mesh.nose,width,height:top-bottom,tip,bridge,profile};
+  const isHole=({path})=>path.closed&&path.feature==='hole';
+  const basalHoles=basal.filter(isHole);
+  const observedAxis=basalHoles.length===2?2:1;
+  const holes=observedAxis===2?basalHoles:frontal.filter(isHole);
+  let draft={...source,width,height,tip,bridge,profile};
   if(holes.length===2){
     const measurements=holes.map(({points})=>{
-      const [min,max]=limits(points,2),half=(max+min)*.5,[left,right]=limits(points,0);
+      const [min,max]=limits(points,observedAxis),half=(max+min)*.5,[left,right]=limits(points,0);
       const height=max-min,mid=(left+right)*.5;
       if(height<.001)return null;
-      const top=points.filter(p=>p[2]>half+height*.26),bottom=points.filter(p=>p[2]<half-height*.26);
+      const top=points.filter(p=>p[observedAxis]>half+height*.26),bottom=points.filter(p=>p[observedAxis]<half-height*.26);
       const average=rows=>rows.reduce((sum,p)=>sum+p[0],0)/rows.length;
       const side=Math.sign(mid),width=right-left;
-      const normalized=points.map(p=>[(p[0]-mid)*side*2/width,(p[2]-half)*2/height]);
+      const normalized=points.map(p=>[(p[0]-mid)*side*2/width,(p[observedAxis]-half)*2/height]);
       const outline=Array.from({length:rimSamples},(_,i)=>{
         const angle=i*2*Math.PI/rimSamples,cos=Math.cos(angle),sin=Math.sin(angle);
         const distances=[];
@@ -457,11 +502,13 @@ export function fitNoseToTracing(mesh){
       }
       if(measurements[0].side<0&&measurements[1].side>0&&measurements.every(r=>r.outline.every(n=>n>=.1&&n<=2))){
         profile.rims=measurements.map(r=>({
-          x:clamp(r.center/width,.16,.34),z:clamp(r.z/tip,.63,.94),
+          x:clamp(r.center/width,.16,.34),
+          z:observedAxis===1?clamp(r.z/height,-.51,-.29):clamp(r.z/tip,.63,.94),
           width:clamp(r.width/(width*draft.nostrilWidth*.92),.55,1.12),
           height:clamp(r.height/(tip*draft.nostrilHeight*1.44),.55,1.12),
           outline:r.outline,sweep:draft.nostrilSweep
         }));
+        if(observedAxis===1)profile.rimView='front';
       }
     }
   }

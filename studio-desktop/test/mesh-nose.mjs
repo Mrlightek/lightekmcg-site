@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
-import {buildNose,newNose,noseFrames,noseWithContour,validateNose,withNoseDetail} from '../web/mesh-nose.mjs';
+import {buildNose,fitNoseToTracing,newNose,noseFrames,noseWithContour,validateNose,withNoseDetail} from '../web/mesh-nose.mjs';
+import {contourKnot,smoothContour} from '../web/mesh-contours.mjs';
+import {newTracingSheet,changeTracingLayer} from '../web/mesh-tracing.mjs';
+import {newWorkplane} from '../web/mesh-workplanes.mjs';
 import {triangleFraction} from '../web/stage3d-contacts.mjs';
 import {add,meshSurface,meshTriangles,meshVertexNormals,scale} from '../web/mesh-topology.mjs';
 import {validateStructuralSurface} from '../web/mesh-integrity.mjs';
@@ -65,4 +68,29 @@ for(const model of [region,low,medium,high])for(const inlet of model.noseInlets)
 }
 assert.ok(medium.points.every((p,i)=>p.every((n,j)=>Math.abs(n-detailed.points[i][j])<1e-8)));
 assert.throws(()=>validateNose({...spec,samples:4}),/detail/);
+// A lone registered photograph can describe frontal anatomy and apertures
+// without overwriting the estimated profile dimensions.
+const path=(feature,closed,points)=>({...smoothContour({closed,knots:points.map(([x,y])=>contourKnot([x,y,0]))},.72),
+  kind:'bezier',feature,width:.002});
+const outline=path('boundary',true,[[-.16,.34],[.16,.34],[.23,.18],[.34,-.02],[.397,-.17],[.391,-.26],
+  [.29,-.31],[.15,-.27],[.055,-.305],[0,-.33],[-.055,-.305],[-.15,-.27],[-.29,-.31],[-.391,-.26],[-.397,-.17],[-.34,-.02],[-.23,.18]]);
+const tip=path('tip',true,[[0,.025],[.13,-.025],[.12,-.125],[.062,-.185],[0,-.196],[-.062,-.185],[-.12,-.125],[-.13,-.025]]);
+const right=path('hole',true,[[.096,-.26],[.14,-.225],[.22,-.218],[.292,-.243],[.253,-.27],[.19,-.281],[.125,-.278]]);
+const left=path('hole',true,right.knots.map(({p:[x,y]})=>[-x,y]));
+const columella=path('columella',false,[[-.07,-.22],[-.05,-.29],[0,-.32],[.054,-.29],[.07,-.22]]);
+const sheet=changeTracingLayer(newTracingSheet(),'outline',{paths:[outline,tip,right,left,columella]});
+const frontal=fitNoseToTracing({...basic,workplanes:{units:'m',nextId:2,planes:[{...newWorkplane(1),sheets:{0:sheet}}]}});
+assert.equal(frontal.nose.bridge,spec.bridge);
+assert.equal(frontal.nose.tip,spec.tip);
+assert.equal(frontal.nose.profile.rimView,'front');
+assert.equal(frontal.curves.length,12);
+assert.ok(frontal.nose.profile.tipRegion.length===3);
+assert.ok(frontal.nose.profile.columellaWidth>.06);
+for(const inlet of frontal.noseInlets)assert.ok(Math.abs(firstHit(frontal,inlet,[0,0,0])-inlet.depth)<.007);
+const controls={...frontal.nose,tipBreadth:1.28,tipFullness:1.2,alarFullness:1.24,alarLift:.015,columellaDrop:1.15};
+const responsive=buildNose(controls,frontal);
+assert.notDeepEqual(responsive.curves[4],frontal.curves[4]);
+assert.notDeepEqual(responsive.points,frontal.points);
+validateStructuralSurface(responsive);
+assert.equal(responsive.nose.subdivisions,frontal.nose.subdivisions);
 console.log('Nose measurements, symmetry, asymmetric edit, open nostril rims and interior walls, localized density, Bézier and vertex edits, and detail presets passed.');

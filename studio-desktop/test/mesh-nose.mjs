@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {buildNose,newNose,noseFrames,noseWithContour,validateNose,withNoseDetail} from '../web/mesh-nose.mjs';
-import {meshSurface,meshVertexNormals} from '../web/mesh-topology.mjs';
+import {triangleFraction} from '../web/stage3d-contacts.mjs';
+import {add,meshSurface,meshTriangles,meshVertexNormals,scale} from '../web/mesh-topology.mjs';
 import {validateStructuralSurface} from '../web/mesh-integrity.mjs';
 import {activateModelConfiguration,presetModelParameters,storeModelConfiguration} from '../web/mesh-configurations.mjs';
 
@@ -14,12 +15,33 @@ assert.ok(bounds(buildNose({...spec,height:.89}),1)>bounds(basic,1));
 assert.ok(bounds(buildNose({...spec,tip:.44}),2)>bounds(basic,2));
 assert.ok(noseFrames({...spec,bridge:.22})[8].dimensions[2]>noseFrames(spec)[8].dimensions[2]);
 assert.ok(basic.points.every(([x,y,z])=>basic.points.some(([a,b,c])=>Math.hypot(x+a,y-b,z-c)<1e-8)));
+function firstHit(mesh,inlet,offset){
+  const start=add(add(inlet.center,offset),scale(inlet.inward,-.12));
+  const end=add(start,scale(inlet.inward,.30));
+  const hit=Math.min(...meshTriangles(mesh).map(({ids})=>triangleFraction(start,end,ids.map(id=>mesh.points[id]))??Infinity));
+  return hit*.30-.12;
+}
+for(const inlet of basic.noseInlets){
+  const center=firstHit(basic,inlet,[0,0,0]);
+  assert.ok(Math.abs(center-inlet.depth)<.003,'The center ray must pass the mouth without a skin face.');
+  const wall=firstHit(basic,inlet,[inlet.width*.66,0,0]);
+  assert.ok(wall>.012&&wall<center-.01,'An off-axis ray must hit an inward-extending wall.');
+  assert.ok(firstHit(basic,inlet,[inlet.width*.95,0,0])<.012,'A rim ray should hit near the entrance.');
+}
 const shallow=buildNose({...spec,nostrilDepth:.025});
-assert.ok(basic.points.filter((point,i)=>point[1]>shallow.points[i][1]+.003).length>4);
+assert.ok(firstHit(shallow,shallow.noseInlets[0],[0,0,0])<firstHit(basic,basic.noseInlets[0],[0,0,0])-.02);
 assert.notDeepEqual(buildNose({...spec,nostrilWidth:.30}).points,basic.points);
 assert.notDeepEqual(buildNose({...spec,nostrilHeight:.35}).points,basic.points);
-const offset=buildNose({...spec,asymmetry:true,offset:.032,rightScale:1.22});
+const offset=buildNose({...spec,asymmetry:true,offset:.032,rightScale:1.05,leftWidth:.17,rightDepth:.07,rightAngle:51});
 assert.ok(offset.curves[4].knots[1].p[0]>.02);
+assert.ok(offset.noseInlets[1].width<offset.noseInlets[0].width);
+assert.equal(offset.noseInlets[1].depth,spec.nostrilDepth);
+assert.equal(offset.noseInlets[0].depth,.07);
+assert.notEqual(offset.noseInlets[0].inward[1],offset.noseInlets[1].inward[1]);
+const shaped=buildNose({...spec,asymmetry:true,rightAla:1.22});
+assert.ok(shaped.points.some((p,i)=>p[0]>.13&&Math.abs(p[2]-basic.points[i][2])>.003));
+const tipFrame=noseFrames(spec)[4],bridgeFrame=noseFrames(spec)[8];
+assert.ok(tipFrame.center[2]+tipFrame.dimensions[2]/2>bridgeFrame.center[2]+bridgeFrame.dimensions[2]/2+.12);
 const region=buildNose({...spec,local:true});
 assert.ok(region.points.length>basic.points.length);
 assert.deepEqual(region.curves,basic.curves);
@@ -38,6 +60,9 @@ const low=await activateModelConfiguration(configured,'Low');
 const high=await activateModelConfiguration(configured,'High');
 const medium=await activateModelConfiguration(low,'Medium');
 assert.ok(low.points.length<medium.points.length&&medium.points.length<high.points.length);
+for(const model of [region,low,medium,high])for(const inlet of model.noseInlets){
+  assert.ok(Math.abs(firstHit(model,inlet,[0,0,0])-inlet.depth)<.005);
+}
 assert.ok(medium.points.every((p,i)=>p.every((n,j)=>Math.abs(n-detailed.points[i][j])<1e-8)));
 assert.throws(()=>validateNose({...spec,samples:4}),/detail/);
-console.log('Nose measurements, symmetry, asymmetric edit, nostril wells, localized density, Bézier and vertex edits, and detail presets passed.');
+console.log('Nose measurements, symmetry, asymmetric edit, open nostril rims and interior walls, localized density, Bézier and vertex edits, and detail presets passed.');

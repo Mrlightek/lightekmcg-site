@@ -1,4 +1,4 @@
-import {buildNose,fitNoseToTracing,noseFields,noseWithContour,withNoseDetail} from './mesh-nose.mjs';
+import {buildNose,changeNoseParameter,fitNoseToTracing,noseFields,noseWithContour,withNoseDetail} from './mesh-nose.mjs';
 import {activateModelConfiguration,configurationPresets,modelingToolFields,presetModelParameters,
   storeModelConfiguration,trackModelConfiguration} from './mesh-configurations.mjs';
 import {rebuildConfiguredTracing} from './mesh-trace-automation-editor.mjs';
@@ -9,11 +9,13 @@ import {mountWorkplanes,workplaneMarkup} from './mesh-workplane-editor.mjs';
 import {buildHead, changeHeadRing, defaultHeadRelationship, headDimensions, contourDimensions, headFrames, headRegions, headSurfaceControls, headWithContour, updateHeadRelationship, withHeadDetail} from './mesh-head.mjs';
 import {contourKnot, contourRing, loftContours, sampleContour, smoothContour} from './mesh-contours.mjs';
 import {appendPrimitive, createPrimitive, modelingPrimitives} from './mesh-primitives.mjs';
-import {add, dot, edgeKey, meshBrush, meshEdges, meshEdit, meshTriangles, normal, scale, sub, unit} from './mesh-topology.mjs';
+import {add, dot, edgeKey, meshBrush, meshEdges, meshEdit, meshTriangles, meshVertexNormals, normal, scale, sub, unit} from './mesh-topology.mjs';
 
 const views = {
   Front: [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
   Side: [[0, 0, -1], [0, 1, 0], [1, 0, 0]],
+  Left: [[0, 0, 1], [0, 1, 0], [-1, 0, 0]],
+  Underside: [[1, 0, 0], [0, 0, 1], [0, -1, 0]],
   Top: [[1, 0, 0], [0, 0, -1], [0, 1, 0]]
 };
 const width = 1000, height = 600;
@@ -40,8 +42,8 @@ export function mountMeshEditor(root) {
         <button type="button" data-mesh="close">Done</button></header>
       <div class="mesh-bar">
         <label>Select <select data-mode><option value="vertex">Vertex</option><option value="edge">Edge</option><option value="face">Face</option><option value="curve">Contour</option></select></label>
-        <label>View <select data-view><option>Front</option><option>Side</option><option>Top</option><option value="Orbit">Perspective</option><option value="Paper">Work plane</option></select></label>
-        <label>Shading <select data-shading><option>Solid</option><option>Wireframe</option></select></label>
+        <label>View <select data-view><option>Front</option><option value="Side">Right profile</option><option value="Left">Left profile</option><option>Top</option><option>Underside</option><option value="Orbit">Perspective</option><option value="Paper">Work plane</option></select></label>
+        <label>Shading <select data-shading><option>Solid</option><option>Wireframe</option><option>Matte</option></select></label>
         <button type="button" data-mesh="fit">Fit view</button>
         <button type="button" data-mesh="undo">Undo</button><button type="button" data-mesh="redo">Redo</button>
         <span data-mesh-count></span>
@@ -269,7 +271,7 @@ export function mountMeshEditor(root) {
       if(input.type==='checkbox')input.checked=mesh.nose[key];
       else{
         input.value=mesh.nose[key];
-        input.disabled=!mesh.nose.asymmetry&&['offset','rightScale'].includes(key);
+        input.disabled=mesh.nose.asymmetry?key.startsWith('nostril'):/^(left|right|offset)/.test(key);
       }
     });
   }
@@ -278,7 +280,7 @@ export function mountMeshEditor(root) {
     if(!mesh.nose||!key)return;
     const before=mesh,value=input.type==='checkbox'?input.checked:input.valueAsNumber;
     try{
-      replace(buildNose({...mesh.nose,[key]:value},mesh),true);
+      replace(buildNose(changeNoseParameter(mesh.nose,key,value),mesh),true);
       remember(before);selected=[];syncCurves();status('');paint();
     }catch(error){status(error.message);}
     syncNose();
@@ -480,7 +482,9 @@ export function mountMeshEditor(root) {
       view.value==='Paper'?views.Front:views[view.value]??[[ca,0,-sa],[-sa*sb,cb,-ca*sb],[sa*cb,sb,ca*cb]];
     projected = mesh.points.map(screen);
     edges = meshEdges(mesh);
-    triangles = meshTriangles(mesh).map(part => ({
+    const matte=shading.value==='Matte',normals=matte?meshVertexNormals(mesh):null;
+    triangles = meshTriangles(mesh).map((part,i) => ({
+      index:i,
       ...part, xy: part.ids.map(id => projected[id]),
       depth: part.ids.reduce((z, id) => z + projected[id][2] / 3, 0),
       bounds: [0, 1].map(axis => {
@@ -490,16 +494,20 @@ export function mountMeshEditor(root) {
     })).sort((a, b) => a.depth - b.depth);
     ctx.fillStyle = '#15191f';
     ctx.fillRect(0, 0, width, height);
-    if(!paper.draw(ctx,screen,{center,zoom,distance:cameraDistance,perspective:perspective()}))drawGrid();
+    if(!matte&&!paper.draw(ctx,screen,{center,zoom,distance:cameraDistance,perspective:perspective()}))drawGrid();
     const wire = shading.value === 'Wireframe';
-    const light = unit(add(basis[2], add(scale(basis[1], .8), scale(basis[0], -.5))));
-    const mapping=wire?null:traceSurfaceMapping(mesh);
+    const light = unit(add(scale(basis[2],matte?.78:1), add(scale(basis[1], .8), scale(basis[0], -.5))));
+    const mapping=wire||matte?null:traceSurfaceMapping(mesh);
     const atlas=mapping?traceSurfaceArtwork(mapping):null;
     const artwork=atlas?.preview??atlas;
-    for (const {face, ids, xy} of triangles) {
+    for (const {face, ids, xy,index} of triangles) {
       if (wire && !(mode.value === 'face' && selected.includes(face))) continue;
-      const value = 32 + Math.round(115 * Math.max(0, dot(normal(mesh, ids), light)));
-      ctx.fillStyle = mode.value === 'face' && selected.includes(face) ? '#916638' : `rgb(${value},${value + 13},${value + 22})`;
+      const i=index*9;
+      const direction=matte?unit([0,1,2].map(axis=>normals[i+axis]+normals[i+axis+3]+normals[i+axis+6])):normal(mesh,ids);
+      const shade=Math.max(0,dot(direction,light));
+      const value=32+Math.round(115*shade);
+      const gray=49+Math.round(158*shade);
+      ctx.fillStyle = matte?`rgb(${gray},${gray},${gray})`:mode.value === 'face' && selected.includes(face) ? '#916638' : `rgb(${value},${value + 13},${value + 22})`;
       ctx.beginPath();
       ctx.moveTo(...xy[0].slice(0, 2));
       ctx.lineTo(...xy[1].slice(0, 2));
@@ -518,7 +526,7 @@ export function mountMeshEditor(root) {
     }
     const loose = new Set(mesh.edges.map(edgeKey));
     const depthCheck = !wire && triangles.length < (mesh.head ? 700 : 1500);
-    edges.forEach(([a, b], index) => {
+    if(!matte)edges.forEach(([a, b], index) => {
       const p = projected[a], q = projected[b], middle = scale(add(p, q), .5);
       const occluded = depthCheck && (surfaceAt(middle)?.depth ?? -Infinity) > middle[2] + .004;
       const active = mode.value === 'edge' && selected.includes(index);
@@ -527,7 +535,7 @@ export function mountMeshEditor(root) {
       ctx.lineWidth = active ? 4 : wire ? 2.2 : 1.5;
       ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke();
     });
-    if (mode.value === 'vertex') projected.forEach(([x, y, z], id) => {
+    if (!matte&&mode.value === 'vertex') projected.forEach(([x, y, z], id) => {
       const occluded = depthCheck && (surfaceAt([x, y])?.depth ?? -Infinity) > z + .004;
       const active = selected.includes(id);
       if (occluded && !active) return;
@@ -537,9 +545,9 @@ export function mountMeshEditor(root) {
         ctx.font = '15px system-ui'; ctx.fillText(String(id + 1), x + 9, y - 8);
       }
     });
-    if (mode.value === 'curve') drawContours();
-    paper.cursor(ctx,screen);
-    if (hover && brush.value) {
+    if (!matte&&mode.value === 'curve') drawContours();
+    if(!matte)paper.cursor(ctx,screen);
+    if (!matte&&hover && brush.value) {
       ctx.strokeStyle = '#ffc080'; ctx.lineWidth = 1.5;
       circle(ctx, ...hover, Number(get('[data-radius]').value) * zoom * projectionScale(surfaceAt(hover)?.depth ?? 0)); ctx.stroke();
     }

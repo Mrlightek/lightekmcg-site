@@ -3807,7 +3807,7 @@ async function startStudio() {
           (key==='head-bake'&&!source.topology.head&&!source.topology.nose))throw new Error('Select a compatible model in the 3D Stage.');
         const baked=key==='head-bake';
         const topology=baked?copyHeadMesh(source.topology):JSON.parse(JSON.stringify(source.topology));
-        if(baked)delete topology.nose;
+        if(baked){delete topology.nose;delete topology.noseInlets;}
         addObject3D({...source,id:id(),name:source.name.slice(0,88)+(baked?' mesh':' copy'),topology});
         switchTab('3D');
       }else if(key==='mesh-new'){

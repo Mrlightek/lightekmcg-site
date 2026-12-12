@@ -1,3 +1,4 @@
+import {buildNose} from './mesh-nose.mjs';
 import {validRenderedMedia,validVideoRender} from './chunk-render.mjs';
 import {validateBibleLibrary,voicePresets} from './series-bible.mjs';
 import {timelineFps,validateTimeline} from './timeline-edit.mjs';
@@ -208,7 +209,17 @@ export function readProject(p) {
   }
   if(p.measuredSet!==undefined)validateSet(p.measuredSet);
   validateProduction(p);
-  if(p.stage3d!==undefined)validateStage3D(p.stage3d,p.duration);
+  if(p.stage3d!==undefined){
+    validateStage3D(p.stage3d,p.duration);
+    if(p.stage3d.objects.some(object=>object.topology?.nose&&object.topology.nose.nostrilAngle===undefined)){
+      const objects=p.stage3d.objects.map(object=>{
+        const topology=object.topology;
+        return topology?.nose&&topology.nose.nostrilAngle===undefined?
+          {...object,topology:buildNose(topology.nose,topology)}:object;
+      });
+      p={...p,stage3d:validateStage3D({...p.stage3d,objects},p.duration)};
+    }
+  }
   if(p.use3D!==undefined&&(typeof p.use3D!=='boolean'||(p.use3D&&!p.stage3d)))throw new Error('The stage mode is invalid.');
   const actors = p.actors;
   if (!text(p.title) || !text(p.show) || !text(p.scene) || !number(p.duration, 1, 60)

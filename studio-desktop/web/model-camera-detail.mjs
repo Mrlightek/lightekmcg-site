@@ -1,53 +1,57 @@
 import {activateModelConfiguration,cameraDetailBands,resolveModelConfiguration} from './mesh-configurations.mjs';
 import {rebuildConfiguredTracing} from './mesh-trace-automation-editor.mjs';
 import {refreshTraceConstruction} from './mesh-trace-construction.mjs';
-import {cameraStageProjection,dot,subtract} from './stage3d-cinema.mjs';
-import {motionPosition} from './stage3d-motion.mjs';
-import {objectElevation,defaultCamera3D} from './stage3d-project.mjs';
+import {cameraStageProjection,dot,stageObjectBounds,subtract} from './stage3d-cinema.mjs';
+import {blockingRotation,stageObjectPosition} from './stage3d-motion.mjs';
+import {defaultCamera3D} from './stage3d-project.mjs';
 
 const thresholds=[110,250,520];
-const variants=new WeakMap(),boundsCache=new WeakMap();
+const variants=new WeakMap();
 let pending=Promise.resolve();
 
-function bounds(topology){
-  if(boundsCache.has(topology))return boundsCache.get(topology);
-  const limits=[[Infinity,Infinity,Infinity],[-Infinity,-Infinity,-Infinity]];
-  for(const point of topology.points)for(let i=0;i<3;i++){
-    limits[0][i]=Math.min(limits[0][i],point[i]);
-    limits[1][i]=Math.max(limits[1][i],point[i]);
-  }
-  boundsCache.set(topology,limits);
-  return limits;
+// Project the authored bounds with the same lens, stage placement and yaw as
+// both renderers. The larger projected dimension uses the logical 720p gate.
+export function projectStageObject(stage,object,view,projection){
+  const [min,max]=stageObjectBounds(object);
+  const {origin,forward,right,up,lens}=projection;
+  const [x,y,z]=stageObjectPosition(stage,object,view.time);
+  const angle=blockingRotation(object,view.time)*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
+  const cameraPoint=(a,b,d)=>{
+    const u=a*object.width,v=d*object.depth;
+    const ray=subtract([x+c*u+s*v,y+(b-min[1])*object.height,z-s*u+c*v],origin);
+    return [dot(ray,right)*lens,dot(ray,up)*lens,dot(ray,forward)];
+  };
+  const corners=[];
+  for(const a of [min[0],max[0]])for(const b of [min[1],max[1]])for(const d of [min[2],max[2]])corners.push(cameraPoint(a,b,d));
+  const planes=[
+    ([,,d])=>d<.1,([,,d])=>d>80,
+    ([h,,d])=>h< -d*16/9,([h,,d])=>h>d*16/9,
+    ([,v,d])=>v< -d,([,v,d])=>v>d
+  ];
+  const center=min.map((n,i)=>(n+max[i])/2);
+  const [u,v,d]=cameraPoint(...center);
+  const distance=Math.hypot(u/lens,v/lens,d);
+  if(object.id===projection.attachmentObject)return {visible:false,pixels:0,distance,depth:d,parent:true};
+  if(planes.some(plane=>corners.every(plane)))return {visible:false,pixels:0,distance,depth:d};
+  if(corners.some(([,,depth])=>depth<=.1))return {visible:true,pixels:Infinity,distance,depth:d};
+  const horizontal=corners.map(([x,,depth])=>x*360/depth);
+  const vertical=corners.map(([,y,depth])=>y*360/depth);
+  const span=values=>Math.max(...values)-Math.min(...values);
+  return {visible:true,pixels:Math.max(span(horizontal),span(vertical)),distance,depth:d};
 }
 
 export function projectedModelPixels(stage,object,view,projection){
-  const [min,max]=bounds(object.topology);
-  const {origin,forward,right,up,lens}=projection;
-  const [x,y,z]=object.drop?[object.x,objectElevation(object,view.time),object.z]:motionPosition(stage,object,view.time);
-  const angle=object.rotation*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
-  let left=Infinity,rightmost=-Infinity,bottom=Infinity,top=-Infinity;
-  let near=Infinity,far=-Infinity;
-  for(const a of [min[0],max[0]])for(const b of [min[1],max[1]])for(const d of [min[2],max[2]]){
-    const u=a*object.width,v=d*object.depth;
-    const point=subtract([x+c*u+s*v,y+(b-min[1])*object.height,z-s*u+c*v],origin);
-    const depth=dot(point,forward);
-    near=Math.min(near,depth);far=Math.max(far,depth);
-    if(depth<=.1)continue;
-    const screenX=dot(point,right)*lens*360/depth;
-    const screenY=dot(point,up)*lens*360/depth;
-    left=Math.min(left,screenX);rightmost=Math.max(rightmost,screenX);
-    bottom=Math.min(bottom,screenY);top=Math.max(top,screenY);
-  }
-  if(far<=.1||left>640||rightmost< -640||bottom>360||top< -360)return 0;
-  if(near<=.1)return Infinity;
-  return Math.max(rightmost-left,top-bottom);
+  return projectStageObject(stage,object,view,projection).pixels;
 }
 
 export function planModelCameraDetail(stage,object,view,projection){
   const settings=object.cameraDetail;
   if(!settings||!object.topology?.points.length||!(object.topology.head||object.topology.construction))return null;
+  const pose=projection??cameraStageProjection(view.shot.camera3d??defaultCamera3D,view,stage);
+  if(object.id===pose.attachmentObject)return null;
   if(settings.mode==='manual')return settings.manual?{name:settings.manual,key:'manual:'+settings.manual}:null;
-  const pixels=projectedModelPixels(stage,object,view,projection??cameraStageProjection(view.shot.camera3d??defaultCamera3D,view));
+  const pixels=projectedModelPixels(stage,object,view,pose);
+  if(!pixels&&settings.pin==='none')return null;
   const band=thresholds.filter(limit=>pixels>=limit).length;
   const level=cameraDetailBands[Math.max(settings.pin==='object'?2:0,band)];
   const name=settings[level];
@@ -99,7 +103,7 @@ export function cameraDetailRequests(stage,view){
   if(!stage||view?.gap||!view?.shot)return [];
   const objects=stage.objects.filter(object=>object.cameraDetail);
   if(!objects.length)return [];
-  const projection=cameraStageProjection(view.shot.camera3d??defaultCamera3D,view);
+  const projection=cameraStageProjection(view.shot.camera3d??defaultCamera3D,view,stage);
   return objects.flatMap(object=>{
     const plan=planModelCameraDetail(stage,object,view,projection);
     if(!plan)return [];
@@ -116,4 +120,19 @@ export function modelAtCameraDetail(stage,object,view,projection){
   const plan=planModelCameraDetail(stage,object,view,projection);
   const topology=plan?variants.get(object.topology)?.get(plan.key)?.topology:null;
   return topology?{...object,topology}:object;
+}
+
+
+export function observeCameraStage(stage,view){
+  const projection=cameraStageProjection(view.shot.camera3d??defaultCamera3D,view,stage);
+  const observations=stage.objects.map(object=>{
+    const framing=projectStageObject(stage,object,view,projection);
+    const plan=framing.visible?planModelCameraDetail(stage,object,view,projection):null;
+    const loaded=plan&&variants.get(object.topology)?.get(plan.key)?.topology;
+    const active=loaded?plan.name:object.topology?.configurations?.active??'Authored';
+    return {...framing,id:object.id,name:object.name,active,
+      preparing:plan&&!loaded?plan.name:null,pinned:loaded&&plan.region!==plan.name?plan.region:null};
+  });
+  const toDegrees=ratio=>Math.atan(ratio/projection.lens)*360/Math.PI;
+  return {attachmentObject:projection.attachmentObject,horizontalFov:toDegrees(16/9),verticalFov:toDegrees(1),observations};
 }

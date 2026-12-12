@@ -459,3 +459,13 @@ In **Stage → 3D → Selected object → Camera detail**, choose **Automatic by
 Automatic rendering uses the existing configuration and construction operations. It changes density, subdivision, smoothing, tracing precision, and pigment interpolation where applicable. It retains the authored dimensions, transforms, material settings, and shared source data. The modeling editor continues to edit the authored object. The preview displays authored geometry while a missing render variant is built. Completed variants are cached by source topology and configuration, with up to four retained per source. WebGL and the Metal bridge use the same cached variants. Local video, EXR, and dailies await the selected detail before drawing each frame.
 
 Run `node studio-desktop/test/model-camera-detail.mjs` for camera math, animated thresholds, overrides, and caching. Run `studio-desktop/test/model-camera-detail-workspace.cjs` with `LTK_STUDIO_URL`, `LTK_MAPLE` set to the saved named maple study, and optionally `LTK_TEST_OUTPUT` to write the rendered proof and timing data.
+
+#### Attach a camera to a stage object
+
+In the **Camera** inspector for a 3D shot, set **Camera viewpoint → Object-relative camera** and choose the parent. Local X, Y, and Z are meter offsets from the object's stage pivot. Local pitch, yaw, and roll are independent camera offsets. The mount follows the parent's animated placement and yaw. A parametric Head starts near nominal eye height and just ahead of its featureless surface. Its local +Z axis points forward.
+
+Switch the same shot to **Production camera** to use its external camera settings. The attachment offsets stay saved for switching back. The parent is hidden in its own camera view and appears from the external camera. Add existing 3D blocking keys to animate the parent's position and yaw. Existing position-only keys continue to use the object's yaw setting.
+
+**Stage → 3D → Objects in camera** shows which objects intersect the active view frustum, their distance from the lens to the bounds center, projected size, and the active model detail. This readout can include a model that is obscured by another object. Both renderers and exports use the same camera transform and detail selection. The Camera inspector shows the horizontal and vertical field of view.
+
+Run `node studio-desktop/test/stage-camera-attachment.mjs` for the transform, angular interpolation, frustum, and Metal frame contract. The Playwright test `studio-desktop/test/stage-camera-attachment-workspace.cjs` uses `LTK_MAPLE` and `LTK_STUDIO_URL` to exercise the hierarchy and switching with the saved maple configurations. Set `LTK_TEST_OUTPUT` to save the editable proof and rendered views.

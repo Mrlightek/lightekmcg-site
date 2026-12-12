@@ -1,0 +1,50 @@
+import assert from 'node:assert/strict';
+import {buildHead,newHead} from '../web/mesh-head.mjs';
+import {cameraStageProjection,defaultCameraAttachment,dot} from '../web/stage3d-cinema.mjs';
+import {blockingRotation} from '../web/stage3d-motion.mjs';
+import {observeCameraStage} from '../web/model-camera-detail.mjs';
+import {nativeMeshFrame} from '../web/metal-mesh.mjs';
+import {blankStage3D,defaultCamera3D,newObject3D,validateCamera3D,validateStage3D} from '../web/stage3d-project.mjs';
+
+const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,a+' ≠ '+b);
+const xyz=(a,b)=>a.forEach((n,i)=>near(n,b[i]));
+const head={...newObject3D('mesh','head','Head'),
+  x:1,y:.25,z:2,rotation:0,topology:buildHead({...newHead(),subdivisions:0}),
+  blocking:[{time:0,location:[1,.25,2],rotation:0},{time:2,location:[3,.5,4],rotation:90}]};
+const mark=(id,x,z)=>({...newObject3D('box',id,id),x,z,y:.55,height:.7,width:.7,depth:.7});
+const front=mark('front',1,5),right=mark('right',7,4),behind=mark('behind',1,-4);
+const stage=validateStage3D({...blankStage3D(),objects:[head,front,right,behind]});
+const attachment={object:head.id,enabled:true,position:[.2,.8,.6],rotation:[0,0,0]};
+const camera={...defaultCamera3D,attachment};
+const view=(time,camera3d=camera,scale=1)=>({shot:{focal:35,camera3d},progress:0,time,scale});
+const pose=(time,config=camera)=>cameraStageProjection(config,view(time,config),stage);
+xyz(pose(0).origin,[1.2,1.05,2.6]);
+xyz(pose(0).forward,[0,0,1]);
+xyz(pose(2).origin,[3.6,1.3,3.8]);
+xyz(pose(2).forward,[1,0,0]);
+near(blockingRotation(head,1),45);
+near(blockingRotation({...head,blocking:[{time:0,location:[1,0,0],rotation:170},
+  {time:2,location:[1,0,0],rotation:-170}]},1),180);
+const rotated=pose(2,{...camera,attachment:{...attachment,rotation:[12,-15,23]}});
+assert.ok(rotated.forward[1]>0);
+near(dot(rotated.forward,rotated.right),0);
+near(dot(rotated.forward,rotated.up),0);
+near(dot(rotated.up,rotated.right),0);
+xyz(rotated.origin,pose(2).origin);
+const look0=observeCameraStage(stage,view(0));
+const look2=observeCameraStage(stage,view(2));
+assert.equal(look0.attachmentObject,'head');
+assert.ok(look0.observations.find(o=>o.id==='front').visible);
+assert.ok(!look0.observations.find(o=>o.id==='behind').visible);
+assert.ok(look2.observations.find(o=>o.id==='right').visible);
+assert.ok(!look2.observations.find(o=>o.id==='front').visible);
+assert.ok(!look2.observations.find(o=>o.id==='head').visible);
+assert.ok(observeCameraStage(stage,view(0,camera,2)).verticalFov<look0.verticalFov);
+const external={...camera,attachment:{...attachment,enabled:false}};
+xyz(pose(0,external).origin,pose(2,external).origin);
+assert.equal(pose(2,external).attachmentObject,undefined);
+assert.equal(nativeMeshFrame(stage,view(0)).draws.length,nativeMeshFrame(stage,view(0,external)).draws.length-1);
+assert.ok(defaultCameraAttachment(head).position[1]>0);
+assert.ok(validateCamera3D(camera));
+assert.ok(!validateCamera3D({...camera,attachment:{...attachment,position:[0,13,0]}}));
+console.log('Mounted camera offsets, keyed parent position and yaw, field of view, frustum and production switch passed.');

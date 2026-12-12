@@ -1,5 +1,5 @@
 import {cameraDetailBands,defaultModelCameraDetail,validateModelCameraDetail} from './mesh-configurations.mjs';
-import {cameraDetailRequests,planModelCameraDetail,prepareCameraDetail} from './model-camera-detail.mjs';
+import {cameraDetailRequests,observeCameraStage,planModelCameraDetail,prepareCameraDetail} from './model-camera-detail.mjs';
 import {buildHead,copyHeadMesh} from './mesh-head.mjs';
 import {emptyMesh} from './mesh-topology.mjs';
 import {captionFonts,captionLimit,captionStyle,editDialogueCaptions,exportSRT,generateCaptions,importSRT,newCaption} from './captions.mjs';
@@ -33,7 +33,7 @@ import {deliveryFrames,deliveryRates,rateNumber,renderJob,renderRange} from './r
 import {jointRotation,parseGLB,loadStageTextures,textureURL,validateRig} from './stage3d-assets.mjs';
 import {dependencySetup} from './local-setup.mjs';
 import {blenderSetup} from './blender-setup.mjs';
-import {dailyAngles,groupBlocking,lensKits} from './stage3d-cinema.mjs';
+import {dailyAngles,defaultCameraAttachment,groupBlocking,lensKits} from './stage3d-cinema.mjs';
 import {invalidateMotion,motionPosition,workshopLayout} from './stage3d-motion.mjs';
 import {extendedStageControls,extendedObjectControls,gripControls,typeDefaults,atmosphereDefaults,precipitationDefaults,stormDefaults} from './stage3d-controls.mjs';
 import {blankStage3D,defaultCamera3D,newObject3D,objectLimit3D,parseOBJ,shapes3D,validateStage3D} from './stage3d-project.mjs';
@@ -238,12 +238,33 @@ async function startStudio() {
     return prepareCameraDetail(scene.stage3d,view??cameraView(scene,at));
   }
   function previewSceneDetail(scene,at){
-    if(scene.use3D===false||!scene.stage3d?.objects.some(object=>object.cameraDetail))return;
+    if(scene.use3D===false||!scene.stage3d)return;
     const view=cameraView(scene,at);
     const requests=cameraDetailRequests(scene.stage3d,view);
     for(const request of requests)if(!watchedDetail.has(request)){
       watchedDetail.add(request);
       request.then(()=>renderFrame(),error=>report(error));
+    }
+    const hierarchy=document.querySelector('[data-camera-hierarchy]');
+    const fov=document.querySelector('[data-camera-fov]');
+    if((hierarchy||fov)&&!view.gap){
+      const {observations,horizontalFov,verticalFov}=observeCameraStage(scene.stage3d,view);
+      const angles=horizontalFov.toFixed(1)+'° horizontal · '+verticalFov.toFixed(1)+'° vertical';
+      if(fov&&fov.textContent!==angles)fov.textContent=angles;
+      if(hierarchy){
+        const rows=observations.map(row=>{
+          const details=row.parent?'Camera mount':row.visible?
+            row.distance.toFixed(2)+' m · '+(Number.isFinite(row.pixels)?Math.round(row.pixels)+' px':'Near plane')+
+            ' · '+row.active+(row.preparing?' → '+row.preparing+' preparing':'')+(row.pinned?' · pinned region':''):
+            'Outside camera frame';
+          return '<li data-camera-object="'+escapeHTML(row.id)+'"><strong>'+escapeHTML(row.name)+'</strong><br>'+
+            escapeHTML(details)+'</li>';
+        }).join('');
+        if(hierarchy.dataset.rows!==rows){hierarchy.dataset.rows=rows;hierarchy.innerHTML=rows;}
+      }
+    }else if(view.gap){
+      if(hierarchy){hierarchy.replaceChildren();delete hierarchy.dataset.rows;}
+      if(fov)fov.textContent='';
     }
     const output=document.querySelector('[data-camera-detail-status]'),object=selectedObject3D();
     if(output&&object&&scene.stage3d.objects.includes(object)&&!view.gap){
@@ -2462,6 +2483,7 @@ async function startStudio() {
           button('Duplicate as Mesh','data-action="head-bake"'):'')+
         select('3D object','3d-select',stage.objects.map(item=>[item.id,item.name]),object.id)+
         textField('Object name','3d-object-name',object.name,100)+
+        heading('Objects in camera','<ul data-camera-hierarchy></ul><small>Frustum check · distance to bounds center</small>')+
         cameraDetailInspector(heading,object)+
         (object.kind==='sign'?textField('Sign lettering','3d-object-lettering',object.lettering,100):'')+
         '<div class="group">'+field('Object X (m)','3d-object-x',object.x,-12,12,.05)+
@@ -2600,19 +2622,29 @@ async function startStudio() {
   function camera3DPanel(shot) {
     const camera=shot.camera3d??defaultCamera3D;
     const kit=lensKits[camera.lensKit];
-    return '<div class="group">'+field('Camera azimuth (°)','3d-camera-azimuth',camera.azimuth,-180,180,1)+
+    const mount=camera.attachment,attached=!!mount?.enabled,objects=project.stage3d?.objects??[];
+    const modes=[['production','Production camera'],...(objects.length?[['attached','Object-relative camera']]:[])];
+    const control=attached?
+      select('Camera parent','3d-camera-mountParent',objects.map(object=>[object.id,object.name]),mount.object)+
+      '<div class="group">'+['X','Y','Z'].map((axis,i)=>field('Local '+axis+' (m)','3d-camera-mount'+axis,
+        mount.position[i],-12,12,.01)).join('')+
+      ['Pitch','Yaw','Roll'].map((axis,i)=>field('Local '+axis+' (°)','3d-camera-mount'+axis,
+        mount.rotation[i],-180,180,1)).join('')+'</div>':
+      '<div class="group">'+field('Camera azimuth (°)','3d-camera-azimuth',camera.azimuth,-180,180,1)+
       field('Camera elevation (°)','3d-camera-elevation',camera.elevation,-15,85,1)+
       field('Camera distance (m)','3d-camera-distance',camera.distance,1,30,.1)+
       field('Aim X (m)','3d-camera-targetX',camera.targetX,-12,12,.1)+
       field('Aim height (m)','3d-camera-targetY',camera.targetY,0,12,.1)+
-      field('Aim Z (m)','3d-camera-targetZ',camera.targetZ,-12,12,.1)+'</div>'+
+      field('Aim Z (m)','3d-camera-targetZ',camera.targetZ,-12,12,.1)+'</div>';
+    return select('Camera viewpoint','3d-camera-viewpoint',modes,attached?'attached':'production')+control+
+      '<output data-camera-fov></output>'+
       `<label class="inline"><input type="checkbox" data-field="3d-camera-zoom" ${camera.zoomTo!==undefined?'checked':''}> Animate focal length</label>`+
       (camera.zoomTo!==undefined?field('End focal length (mm)','3d-camera-zoomTo',camera.zoomTo,kit?.[5]??8,kit?.[6]??600,.1):'')+
-      gripControls({field,select},camera,project.stage3d?.objects);
+      (attached?'':gripControls({field,select},camera,project.stage3d?.objects));
   }
 
   function stage3DField(key,input,n) {
-    if(key==='3d-select'){object3DId=input.value;drawPanel();return;}
+    if(key==='3d-select'){object3DId=input.value;drawPanel();renderFrame();return;}
     const [,kind,property]=key.split('-');
     const stage=project.stage3d, object=selectedObject3D();
     if(kind==='detail'){
@@ -2645,7 +2677,23 @@ async function startStudio() {
       else object.materialStyles[property]=input.value;
     }else if(kind==='camera'){
       const shot=selectedShot(), camera=shot.camera3d??={...defaultCamera3D};
-      if(property==='zoom'){
+      if(property==='viewpoint'){
+        if(input.value==='attached'){
+          const parent=stage?.objects.find(object=>object.id===camera.attachment?.object)??selectedObject3D();
+          if(!parent)throw new Error('Add an object to attach the camera.');
+          camera.attachment=camera.attachment?{...camera.attachment,enabled:true}:defaultCameraAttachment(parent);
+        }else if(camera.attachment)camera.attachment={...camera.attachment,enabled:false};
+      }else if(property==='mountParent'){
+        const parent=stage?.objects.find(object=>object.id===input.value);
+        if(!parent)throw new Error('Choose an object in this scene.');
+        camera.attachment=defaultCameraAttachment(parent);
+      }else if(property.startsWith('mount')&&camera.attachment){
+        const axis=property.slice(5);
+        const position=['X','Y','Z'].indexOf(axis),rotation=['Pitch','Yaw','Roll'].indexOf(axis);
+        const mount=camera.attachment;
+        if(position>=0)mount.position=mount.position.map((v,i)=>i===position?n:v);
+        if(rotation>=0)mount.rotation=mount.rotation.map((v,i)=>i===rotation?n:v);
+      }else if(property==='zoom'){
         if(input.checked)camera.zoomTo=shot.focal;
         else delete camera.zoomTo;
       }else if(property==='lensKit'){
@@ -2731,7 +2779,7 @@ async function startStudio() {
     return {...current,focal,start:0,move:undefined,camera3d:{...(current.camera3d??defaultCamera3D),
       ...(target?{targetX:target[0],targetY:target[1],targetZ:target[2]}:{}),
       azimuth:(azimuth+heading+540)%360-180,elevation,roll:0,distance:Math.max(distance,index===1||index===2?0:spread+3),
-      grip:'orbit',zoomTo:undefined}};
+      grip:'orbit',zoomTo:undefined,attachment:undefined}};
   }
 
   async function exportDailies(){
@@ -2778,7 +2826,7 @@ async function startStudio() {
       else{
         const at=time(),keys=(object.blocking??[]).filter(k=>k.time!==at);
         if(keys.length>=128)throw new Error('This object already has 128 placement keys.');
-        object.blocking=[...keys,{time:at,location:[object.x,Math.max(0,object.y),object.z]}].sort((a,b)=>a.time-b.time);
+        object.blocking=[...keys,{time:at,location:[object.x,Math.max(0,object.y),object.z],rotation:object.rotation}].sort((a,b)=>a.time-b.time);
       }
     }else if(key.startsWith('3d-motion-')){
       const object=selectedObject3D(), kind=key.slice(10);
@@ -2794,7 +2842,10 @@ async function startStudio() {
       if(!object)return;
       project.stage3d.objects=project.stage3d.objects.filter(item=>item!==object);
       for(const key of ['axisFirst','axisSecond'])if(project.stage3d[key]===object.id)delete project.stage3d[key];
-      for(const shot of project.shots)if(shot.camera3d?.focusObject===object.id)delete shot.camera3d.focusObject;
+      for(const shot of [...project.shots,...pictureTrack(project).map(clip=>clip.item)]){
+        if(shot?.camera3d?.focusObject===object.id)delete shot.camera3d.focusObject;
+        if(shot?.camera3d?.attachment?.object===object.id)delete shot.camera3d.attachment;
+      }
       for(const item of project.stage3d.objects)if(item.motion?.constraint?.anchor===object.id)delete item.motion.constraint;
       object3DId=null;
     }else if(key==='3d-drop'||key==='3d-undrop'){
@@ -2810,6 +2861,7 @@ async function startStudio() {
       if(!object)return;
       const shot=selectedShot(), camera=shot.camera3d??={...defaultCamera3D};
       Object.assign(camera,{targetX:object.x,targetY:clamp(object.y+object.height/2,0,12),targetZ:object.z});
+      if(camera.attachment)camera.attachment.enabled=false;
     }else{
       addObject3D(newObject3D(key.slice(3),id()));return;
     }

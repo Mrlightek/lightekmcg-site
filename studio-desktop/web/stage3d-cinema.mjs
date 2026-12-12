@@ -1,6 +1,7 @@
+import {rotateStructuralPoint} from './mesh-structure.mjs';
 import {meshSurface} from './mesh-topology.mjs';
 import {cameraMoveProgress} from './storyboard-camera.mjs';
-import {motionPosition} from './stage3d-motion.mjs';
+import {blockingRotation,stageObjectPosition} from './stage3d-motion.mjs';
 import {poseRig} from './stage3d-assets.mjs';
 
 export const lensKits={
@@ -21,7 +22,21 @@ export const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1
 export const dot=(a,b)=>a.reduce((sum,v,i)=>sum+v*b[i],0);
 export const unit=a=>{const length=Math.hypot(...a)||1;return a.map(v=>v/length);};
 
-export function cameraPose(camera,shot,progress,time) {
+export function cameraPose(camera,shot,progress,time,stage){
+  const mount=camera.attachment;
+  const parent=mount?.enabled&&stage?.objects.find(object=>object.id===mount.object);
+  if(parent){
+    const yaw=blockingRotation(parent,time),position=stageObjectPosition(stage,parent,time);
+    const turn=point=>rotateStructuralPoint(point,[0,yaw,0]);
+    const [pitch,localYaw,roll]=mount.rotation;
+    const orient=point=>turn(rotateStructuralPoint(point,[-pitch,localYaw,0]));
+    const origin=turn(mount.position).map((n,i)=>n+position[i]);
+    const forward=orient([0,0,1]),right=orient([-1,0,0]),up=orient([0,1,0]);
+    const c=Math.cos(radians(roll)),s=Math.sin(radians(roll));
+    const dolly=shot.move==='push'?progress:shot.move==='pull'?1-progress:0;
+    return {origin,forward,right:right.map((v,i)=>v*c+up[i]*s),up:up.map((v,i)=>v*c-right[i]*s),
+      framing:1+((shot.moveAmount??12)/100)*dolly,attachmentObject:parent.id};
+  }
   const aim=[camera.targetX,camera.targetY,camera.targetZ];
   if(shot.directorCoverage)aim[0]+=(shot.frameX??0)*.035;
   const grip=camera.grip??'orbit', amount=(shot.moveAmount??12)/100;
@@ -56,10 +71,43 @@ export function cameraPose(camera,shot,progress,time) {
   return {origin,forward,right:right.map((v,i)=>v*c+up[i]*s),up:up.map((v,i)=>v*c-right[i]*s),framing:1+amount*dolly};
 }
 
-export function cameraStageProjection(camera,{shot,scale,progress,time}){
-  const pose=cameraPose(camera,shot,progress,time);
+export function cameraStageProjection(camera,{shot,scale,progress,time},stage){
+  const pose=cameraPose(camera,shot,progress,time,stage);
   const zoom=camera.zoomTo===undefined?1:1+(camera.zoomTo/shot.focal-1)*progress;
   return {...pose,zoom,lens:scale/pose.framing*zoom*(70/36)*(16/9)};
+}
+
+const modelBounds=new WeakMap();
+const primitiveBounds=[[-.5,-.5,-.5],[.5,.5,.5]];
+export function stageObjectBounds(object){
+  const points=object.topology?.points,raw=object.geometry;
+  const geometry=points?.length?points:raw?.length?raw:null;
+  if(!geometry)return primitiveBounds;
+  if(!modelBounds.has(geometry)){
+    const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
+    if(geometry===points){
+      for(const point of points)for(let axis=0;axis<3;axis++){
+        min[axis]=Math.min(min[axis],point[axis]);max[axis]=Math.max(max[axis],point[axis]);
+      }
+    }else{
+      for(let i=0;i<raw.length;i++){
+        const axis=i%3;
+        min[axis]=Math.min(min[axis],raw[i]);max[axis]=Math.max(max[axis],raw[i]);
+      }
+    }
+    modelBounds.set(geometry,[min,max]);
+  }
+  return modelBounds.get(geometry);
+}
+
+export function defaultCameraAttachment(object){
+  const [min,max]=stageObjectBounds(object);
+  const height=(max[1]-min[1])*object.height;
+  return {object:object.id,enabled:true,rotation:[0,0,0],position:[
+    (min[0]+max[0])*object.width/2,
+    height*(object.topology?.head?.rings?.length ? .59 : .5),
+    max[2]*object.depth+.04
+  ].map(value=>Math.max(-12,Math.min(12,Number(value.toFixed(4)))))};
 }
 
 function rayBox(a,b,extent){
@@ -89,8 +137,8 @@ function rayTriangle(origin,direction,a,b,c){
 export function visibilityBlocker(stage,from,to,excluded=[],time=0){
   for(const object of stage.objects){
     if(excluded.includes(object))continue;
-    const [x,y,z]=motionPosition(stage,object,time);
-    const angle=radians(object.rotation),cos=Math.cos(angle),sin=Math.sin(angle);
+    const [x,y,z]=stageObjectPosition(stage,object,time);
+    const angle=radians(blockingRotation(object,time)),cos=Math.cos(angle),sin=Math.sin(angle);
     const local=([wx,wy,wz])=>{
       const dx=wx-x,dz=wz-z;
       return [cos*dx-sin*dz,wy-y,sin*dx+cos*dz];
@@ -119,11 +167,11 @@ export function visibilityBlocker(stage,from,to,excluded=[],time=0){
 
 export function blockingCheck(stage,first,second,camera,shot) {
   if(!first||!second||first===second)return 'Choose two distinct performers for continuity.';
-  const {origin,forward,right,up}=cameraPose(camera,shot,0,0);
+  const {origin,forward,right,up,attachmentObject}=cameraPose(camera,shot,0,shot.start??0,stage);
   const a=[first.x,first.y+first.height*.86,first.z],b=[second.x,second.y+second.height*.86,second.z];
   const side=point=>Math.sign(cross(subtract(b,a),subtract(point,a))[1]);
   const reference=stage.axisSide??1;
-  const actual=side(origin),endSide=side(cameraPose(camera,shot,1,1).origin);
+  const actual=side(origin),endSide=side(cameraPose(camera,shot,1,(shot.start??0)+1,stage).origin);
   const eyeline=[a,b].every(point=>{
     const ray=subtract(point,origin),depth=dot(ray,forward),lens=shot.focal/18;
     return depth>0&&Math.abs(dot(ray,right))*lens<depth&&Math.abs(dot(ray,up))*lens<depth*9/16;
@@ -133,8 +181,9 @@ export function blockingCheck(stage,first,second,camera,shot) {
   const axis=unit([b[0]-a[0],0,b[2]-a[2]]);
   const matched=dot(firstGaze,axis)>.75&&dot(secondGaze,axis)<-.75;
   const blocker=visibilityBlocker(stage,a,b,[first,second],shot.start??0);
-  const cameraBlocker=visibilityBlocker(stage,origin,a,[first],shot.start??0)||
-    visibilityBlocker(stage,origin,b,[second],shot.start??0);
+  const parent=stage.objects.find(object=>object.id===attachmentObject);
+  const cameraBlocker=visibilityBlocker(stage,origin,a,[first,parent],shot.start??0)||
+    visibilityBlocker(stage,origin,b,[second,parent],shot.start??0);
   const spacing=Math.hypot(b[0]-a[0],b[2]-a[2]);
   const clearance=spacing>(Math.hypot(first.width,first.depth)+Math.hypot(second.width,second.depth))*.5;
   return (actual!==endSide?'Camera move crosses the 180° axis':actual===reference?'180° side matches':actual?'Camera crosses the 180° axis':'Camera lies on the axis')+

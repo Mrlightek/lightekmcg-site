@@ -2,9 +2,9 @@ import {modelAtCameraDetail} from './model-camera-detail.mjs';
 import {traceSurfaceArtwork,traceSurfaceMapping,traceTriangleUVs} from './mesh-trace-surface.mjs';
 import {meshSurface} from './mesh-topology.mjs';
 import {stageSparks} from './stage3d-effects.mjs';
-import {defaultCamera3D,objectElevation} from './stage3d-project.mjs';
+import {defaultCamera3D} from './stage3d-project.mjs';
 import {cameraStageProjection,subtract,dot} from './stage3d-cinema.mjs';
-import {motionPosition,stormFlash} from './stage3d-motion.mjs';
+import {blockingRotation,stageObjectPosition,stormFlash} from './stage3d-motion.mjs';
 import {poseRig,textureImage} from './stage3d-assets.mjs';
 
 import {interleaved,makeSignArtwork,primitives,rgb} from './stage3d-geometry.mjs';
@@ -444,7 +444,7 @@ function createRenderer(canvas) {
     const {shot,progress,time,effectiveWidth=36}=view;
     const matte=capture===true,lighting={ambient:1,direct:2,emission:3}[capture]??0;
     const camera=shot.camera3d??defaultCamera3D;
-    const projection=cameraStageProjection(camera,view);
+    const projection=cameraStageProjection(camera,view,stage);
     const {origin,forward,right,up,lens,zoom}=projection;
     gl.activeTexture(gl.TEXTURE0);
     bindTarget();
@@ -481,11 +481,12 @@ function createRenderer(canvas) {
     gl.uniform1i(uniform.shadowTexture,4);
     const prepared=[];
     for(const [index,object] of stage.objects.entries()){
+      if(object.id===projection.attachmentObject)continue;
       const parts=posed(modelAtCameraDetail(stage,object,view,projection),time), dimensions=[object.width,object.height,object.depth];
-      const [x,y,z]=object.drop?[object.x,objectElevation(object,time),object.z]:motionPosition(stage,object,time);
+      const [x,y,z]=stageObjectPosition(stage,object,time);
       for(const {mesh,style} of parts){
         const position=[x,y-mesh.bottom*object.height,z];
-        prepared.push({mesh,style,position,dimensions,object,index});
+        prepared.push({mesh,style,position,dimensions,object,index,rotation:blockingRotation(object,time)});
       }
     }
     if(stage.shadows&&!matte){
@@ -495,7 +496,7 @@ function createRenderer(canvas) {
       gl.activeTexture(gl.TEXTURE4);
       gl.bindTexture(gl.TEXTURE_2D,signTexture({}));
       gl.uniform1f(uniform.shadowPass,1);gl.uniform1f(uniform.shadows,0);gl.uniform1f(uniform.lightingPass,0);
-      for(const {mesh,style,position,dimensions,object} of prepared)draw(mesh,style,position,dimensions,object.rotation);
+      for(const {mesh,style,position,dimensions,rotation} of prepared)draw(mesh,style,position,dimensions,rotation);
       gl.bindFramebuffer(gl.FRAMEBUFFER,framebuffer);
       gl.viewport(0,0,canvas.width,canvas.height);
     }
@@ -503,10 +504,10 @@ function createRenderer(canvas) {
     gl.uniform1f(uniform.shadowPass,0);gl.uniform1f(uniform.shadows,Number(!!stage.shadows));gl.uniform1f(uniform.lightingPass,lighting);
     gl.uniform1f(uniform.objectId,0);
     draw(built.floor,{color:stage.floor,roughness:1,metallic:0},[0,-.013,0],[1,1,1],0,{ground:1});
-    for(const {mesh,style,position,dimensions,object,index} of prepared){
+    for(const {mesh,style,position,dimensions,object,index,rotation} of prepared){
       gl.uniform1f(uniform.objectId,index+1);
-      draw(mesh,style,position,dimensions,object.rotation);
-      if(object.kind==='sign')draw(built.sign,object,position,dimensions,object.rotation,{lettering:true});
+      draw(mesh,style,position,dimensions,rotation);
+      if(object.kind==='sign')draw(built.sign,object,position,dimensions,rotation,{lettering:true});
     }
 
     if(!matte)stageSparks(stage,time,(material,point,size,glow)=>draw(built.box,material,point,size,0,{glow}));
@@ -541,7 +542,7 @@ function createRenderer(canvas) {
     const focusObject=stage.objects.find(object=>object.id===camera.focusObject);
     let distance=(camera.focusNear??7)+((camera.focusFar??7)-(camera.focusNear??7))*progress;
     if(focusObject){
-      const target=motionPosition(stage,focusObject,time);
+      const target=stageObjectPosition(stage,focusObject,time);
       target[1]+=focusObject.height*.5;
       distance=Math.max(.2,dot(subtract(target,origin),forward));
     }

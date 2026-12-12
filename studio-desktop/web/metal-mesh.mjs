@@ -3,8 +3,8 @@ import {traceSurfaceArtwork,traceSurfaceMapping,traceTriangleUVs} from './mesh-t
 import {meshSurface} from './mesh-topology.mjs';
 import {stageSparks} from './stage3d-effects.mjs';
 import {cameraStageProjection, dot, subtract} from './stage3d-cinema.mjs';
-import {defaultCamera3D, objectElevation} from './stage3d-project.mjs';
-import {motionPosition, stormFlash} from './stage3d-motion.mjs';
+import {defaultCamera3D} from './stage3d-project.mjs';
+import {blockingRotation,stageObjectPosition, stormFlash} from './stage3d-motion.mjs';
 import {poseRig, textureImage} from './stage3d-assets.mjs';
 import {interleaved, makeSignArtwork, primitives, rgb} from './stage3d-geometry.mjs';
 
@@ -72,12 +72,12 @@ function base64(bytes){
 export function nativeMeshFrame(stage,view,known=new Set()){
   const {shot,progress,time,effectiveWidth=36}=view;
   const camera=shot.camera3d??defaultCamera3D;
-  const projection=cameraStageProjection(camera,view);
+  const projection=cameraStageProjection(camera,view,stage);
   const {origin,forward,right,up,lens,zoom}=projection;
   let focus=(camera.focusNear??7)+((camera.focusFar??7)-(camera.focusNear??7))*progress;
   const target=stage.objects.find(object=>object.id===camera.focusObject);
   if(target){
-    const position=motionPosition(stage,target,time);
+    const position=stageObjectPosition(stage,target,time);
     position[1]+=target.height*.5;
     focus=Math.max(.2,dot(subtract(position,origin),forward));
   }
@@ -107,12 +107,13 @@ export function nativeMeshFrame(stage,view,known=new Set()){
   }
   add(built.floor,{color:stage.floor,roughness:1,metallic:0},[0,-.013,0],[1,1,1],0,{ground:1});
   for(const object of stage.objects){
-    const position=object.drop?[object.x,objectElevation(object,time),object.z]:motionPosition(stage,object,time);
+    if(object.id===projection.attachmentObject)continue;
+    const position=stageObjectPosition(stage,object,time);
     const dimensions=[object.width,object.height,object.depth];
     for(const {data,bottom,style} of parts(modelAtCameraDetail(stage,object,view,projection),time)){
       const offset=[position[0],position[1]-bottom*object.height,position[2]];
-      add(data,style,offset,dimensions,object.rotation);
-      if(object.kind==='sign'&&object.lettering)add(built.sign,style,offset,dimensions,object.rotation,{lettering:true});
+      add(data,style,offset,dimensions,blockingRotation(object,time));
+      if(object.kind==='sign'&&object.lettering)add(built.sign,style,offset,dimensions,blockingRotation(object,time),{lettering:true});
     }
     if(count>meshLimit||draws.length>512)return null;
   }

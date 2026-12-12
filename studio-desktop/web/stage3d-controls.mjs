@@ -57,7 +57,7 @@ export function extendedObjectControls(ui,object,stage) {
         button(label+' map','data-action="3d-map-'+key+'"')+
         (object[key]?button('Clear '+label+' map','data-action="3d-unmap-'+key+'"'):'')).join('')+'</div>')+
     (object.kind==='sign'?typeControls(ui,object):'')+(object.rig?rigControls(ui,object):'')+
-    heading('Blocking keys','<p>'+String(object.blocking?.length??0)+' placement keys</p><div class="actions">'+
+    heading('Blocking keys','<p>'+String(object.blocking?.length??0)+' transform keys</p><div class="actions">'+
       button('Key placement at playhead','data-action="3d-block-key"')+
       (object.blocking?.length?button('Clear placement keys','data-action="3d-block-clear"'):'')+'</div>')+
     heading('Stage motion',

@@ -279,7 +279,8 @@ export function readProject(p) {
       || p.shots.some(s => !text(s.id) || !text(s.name) || !number(s.focal,8,600)
         || !stamp(s.start,p.duration) || (s.target !== 'both' && !ids.has(s.target))
         || (s.camera3d !== undefined && (!validateCamera3D(s.camera3d)||
-          (s.camera3d.focusObject&&!p.stage3d?.objects.some(object=>object.id===s.camera3d.focusObject))))
+          (s.camera3d.focusObject&&!p.stage3d?.objects.some(object=>object.id===s.camera3d.focusObject))||
+          (s.camera3d.attachment&&!p.stage3d?.objects.some(object=>object.id===s.camera3d.attachment.object))))
         || (s.focus !== undefined && !validFocus(s.focus,ids))
         || (s.lighting !== undefined && !validLighting(s.lighting,ids))
         || (s.gate !== undefined && !Object.prototype.hasOwnProperty.call(cameraGates,s.gate))

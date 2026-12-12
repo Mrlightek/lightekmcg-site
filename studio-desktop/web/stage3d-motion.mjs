@@ -29,6 +29,31 @@ export function blockingPosition(object,time){
   return earlier.location;
 }
 
+// Blocking yaw uses the same eased clock as translation and takes the short arc.
+export function blockingRotation(object,time){
+  let earlier={time:0,rotation:object.rotation};
+  for(const key of object.blocking??[]){
+    const rotation=key.rotation??object.rotation;
+    if(key.time>time){
+      const t=Math.max(0,(time-earlier.time)/(key.time-earlier.time)),amount=t*t*(3-2*t);
+      const delta=((rotation-earlier.rotation+540)%360)-180;
+      return earlier.rotation+delta*amount;
+    }
+    earlier={time:key.time,rotation};
+  }
+  return earlier.rotation;
+}
+
+export function objectElevation(object,time){
+  if(!object.drop)return object.y;
+  const seconds=Math.max(0,time-object.drop.start);
+  return Math.max(0,object.y-.5*object.drop.gravity*seconds*seconds);
+}
+
+export function stageObjectPosition(stage,object,time){
+  return object.drop?[object.x,objectElevation(object,time),object.z]:motionPosition(stage,object,time);
+}
+
 // Stage collision bodies are yaw-expanded boxes. The fixed 60 Hz scene clock also
 // evaluates trim/export and trail samples without relying on playback history.
 const stepSize=1/60;

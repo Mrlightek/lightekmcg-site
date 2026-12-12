@@ -1,6 +1,5 @@
 import {modelAtCameraDetail} from './model-camera-detail.mjs';
-import {traceSurfaceArtwork,traceSurfaceMapping,traceTriangleUVs} from './mesh-trace-surface.mjs';
-import {meshSurface} from './mesh-topology.mjs';
+import {preparedStageMesh,preparedStageArtwork} from './stage-mesh-preparation.mjs';
 import {stageSparks} from './stage3d-effects.mjs';
 import {cameraStageProjection, dot, subtract} from './stage3d-cinema.mjs';
 import {defaultCamera3D} from './stage3d-project.mjs';
@@ -10,7 +9,7 @@ import {interleaved, makeSignArtwork, primitives, rgb} from './stage3d-geometry.
 
 const meshLimit=160_000;
 const built=primitives();
-const imported=new WeakMap(), images=new WeakMap(), signs=new Map();
+const images=new WeakMap(), signs=new Map();
 let nextImage=0;
 
 function prepareImage(image){
@@ -47,18 +46,12 @@ function parts(object,time){
     });
   }
   if(object.kind==='mesh'){
-    const surface=meshSurface(object);
-    if(!surface.length)return [];
-    const mapping=traceSurfaceMapping(object.topology),key=mapping??surface;
-    if(!imported.has(key)){
-      let bottom=Infinity;
-      for(let i=1;i<surface.length;i+=3)bottom=Math.min(bottom,surface[i]);
-      imported.set(key,{data:interleaved(surface,false,mapping?traceTriangleUVs(object.topology,mapping):null),bottom});
-    }
-    const artwork=mapping?traceSurfaceArtwork(mapping):null;
+    const mesh=preparedStageMesh(object);
+    if(!mesh)return [];
+    const artwork=preparedStageArtwork(mesh);
     const style=artwork?{...object,base:[1,1,1],traceMap:artwork.canvas,traceNormal:artwork.normal,
-      traceUnlit:mapping.style.light==='reference'}:object;
-    return [{...imported.get(key),style}];
+      traceUnlit:mesh.mapping.style.light==='reference'}:object;
+    return [{...mesh,style}];
   }
   return [{data:built[object.kind==='sign'?'box':object.kind],bottom:-.5,style:object}];
 }

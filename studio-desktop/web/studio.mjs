@@ -1,4 +1,5 @@
-import {eyeModes,eyeSides,newEyeState,validateEyeState} from './stage-eye-state.mjs';
+import {eyeModes,eyeSides,eyeViewMode,hasEyeRig,newEyeState,validateEyeState} from './stage-eye-state.mjs';
+import {createThirdEye,thirdEyeAttachment} from './stage-third-eye.mjs';
 import {cameraDetailBands,defaultModelCameraDetail,validateModelCameraDetail} from './mesh-configurations.mjs';
 import {cameraDetailRequests,observeCameraStage,planModelCameraDetail,prepareCameraDetail} from './model-camera-detail.mjs';
 import {buildHead,copyHeadMesh} from './mesh-head.mjs';
@@ -238,9 +239,53 @@ async function startStudio() {
     if(scene.use3D===false||!scene.stage3d?.objects.some(object=>object.cameraDetail))return;
     return prepareCameraDetail(scene.stage3d,view??cameraView(scene,at));
   }
+  const thirdEyes=new WeakMap();
+  function previewThirdEye(scene,view){
+    const panel=document.querySelector('[data-third-eye]');
+    const mount=thirdEyeAttachment(scene,view,scene===project?selectedObject3D():null);
+    if(!mount){if(panel)panel.replaceChildren();return;}
+    let observers=thirdEyes.get(scene);
+    if(!observers){observers=new Map();thirdEyes.set(scene,observers);}
+    let observer=observers.get(mount.object);
+    if(!observer||observer.revision!==projectRevision){
+      observer={engine:createThirdEye(),revision:projectRevision,at:-Infinity};
+      observers.set(mount.object,observer);
+    }
+    if(observer.at!==view.time&&(!playing||Math.abs(view.time-observer.at)>=1/8)){
+      observer.result=observer.engine.sample(scene.stage3d,mount,view.time,scene.duration);
+      observer.at=view.time;
+    }
+    const next=observer.result?.jobs.find(job=>job.info.status==='queued');
+    if(next&&!observer.busy){
+      observer.busy=true;
+      observer.engine.prepare(scene.stage3d,next).finally(()=>{
+        observer.busy=false;
+        if(!playing&&observers.get(mount.object)===observer)renderFrame();
+      });
+    }
+    if(!panel)return;
+    const report=observer.engine.snapshot();
+    if(!report)return;
+    const parent=scene.stage3d.objects.find(object=>object.id===report.object);
+    const names=new Map(scene.stage3d.objects.map(object=>[object.id,object.name]));
+    const tuple=values=>values.map(value=>value.toFixed(2)).join(', ');
+    const html='<p><strong>'+escapeHTML(parent.name)+'</strong> · '+report.time.toFixed(2)+
+      ' s · '+report.lookAhead.toFixed(2)+' s ahead</p><ul>'+report.objects.map(row=>{
+        const visibility=row.visibility==='occluded'?'Occluded by '+names.get(row.blocker):row.visibility==='clear'?'Clear center ray':'Outside visual field';
+        const memory=row.lastObserved?'Last observed '+row.lastObserved.time.toFixed(2)+' s · world '+tuple(row.lastObserved.position):'No last observation';
+        return '<li><strong>'+escapeHTML(row.name)+'</strong> · '+row.distance.toFixed(2)+' m<br>'+
+          'Local '+tuple(row.relative)+' m · velocity '+tuple(row.velocity)+' m/s<br>'+
+          escapeHTML(visibility)+' · '+escapeHTML(row.prediction)+'<br>'+
+          escapeHTML(memory)+row.preparation.map(asset=>'<br>'+escapeHTML(asset.configuration)+' · '+escapeHTML(asset.status)+
+            (asset.status==='ready'?' · '+asset.vertices+' vertices · '+asset.textures+' maps':'')).join('')+'</li>';
+      }).join('')+'</ul>';
+    if(panel.dataset.report!==html){panel.dataset.report=html;panel.innerHTML=html;}
+  }
+
   function previewSceneDetail(scene,at){
     if(scene.use3D===false||!scene.stage3d)return;
     const view=cameraView(scene,at);
+    previewThirdEye(scene,view);
     const requests=cameraDetailRequests(scene.stage3d,view);
     for(const request of requests)if(!watchedDetail.has(request)){
       watchedDetail.add(request);
@@ -301,6 +346,7 @@ async function startStudio() {
       const clip=source.scene.timelineEdited?pictureAt(source.scene,source.time):null;
       const media=renderMediaAt(clip,source.time);
       if(media){
+        if(source.scene.use3D!==false&&source.scene.stage3d)previewThirdEye(source.scene,cameraView(source.scene,source.time));
         if(!chunkPreview.active())metalPreview?.hide();
         chunkPreview.show(media,playing);
         if(guides||source.scene.captions?.length){
@@ -2492,6 +2538,7 @@ async function startStudio() {
         select('3D object','3d-select',stage.objects.map(item=>[item.id,item.name]),object.id)+
         textField('Object name','3d-object-name',object.name,100)+
         heading('Objects in camera','<ul data-camera-hierarchy></ul><small>Frustum check · distance to bounds center</small>')+
+        (stage.objects.some(hasEyeRig)?heading('Third Eye','<small>Scene geometry and motion · independent of eyelids</small><div data-third-eye></div>'):'')+
         cameraDetailInspector(heading,object)+
         (object.kind==='sign'?textField('Sign lettering','3d-object-lettering',object.lettering,100):'')+
         '<div class="group">'+field('Object X (m)','3d-object-x',object.x,-12,12,.05)+
@@ -2629,8 +2676,9 @@ async function startStudio() {
 
   function eyeControls(mount,objects){
     const parent=objects.find(object=>object.id===mount.object),state=parent?.eyeState??newEyeState();
-    const layout=[['','Head camera'],['left','Left eye'],['right','Right eye'],['binocular','Binocular']];
-    return select('Eye view','3d-camera-eyeView',layout,mount.eyeView??'')+(mount.eyeView?
+    const mode=eyeViewMode(parent,mount);
+    const layout=[...(hasEyeRig(parent)?[]:[['','Mounted camera']]),['left','Left eye'],['right','Right eye'],['binocular','Binocular']];
+    return select('Eye view','3d-camera-eyeView',layout,mode)+(mode?
       '<fieldset><legend>Shared gaze</legend><div class="group">'+
       field('Gaze pitch (°)','3d-eye-gazePitch',state.gaze[0],-45,45,1)+
       field('Gaze yaw (°)','3d-eye-gazeYaw',state.gaze[1],-45,45,1)+

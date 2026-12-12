@@ -146,6 +146,12 @@ export function visibilityBlocker(stage,from,to,excluded=[],time=0){
       return [cos*dx-sin*dz,wy-y,sin*dx+cos*dz];
     };
     const a=local(from),b=local(to);
+    if(!object.rig){
+      const [min,max]=stageObjectBounds(object);
+      const bounds=[[min[0]*object.width,max[0]*object.width],[0,(max[1]-min[1])*object.height],
+        [min[2]*object.depth,max[2]*object.depth]];
+      if(!rayBox(a,b,bounds))continue;
+    }
     const surface=meshSurface(object);
     const data=object.rig?poseRig(object.rig,object.clip??-1,Math.max(0,time-(object.clipStart??0))*(object.clipRate??1),
       object.pose,object.jointRolls,object.morphWeights,object.ik,object.jointYaws).map(part=>part.positions):surface?[surface]:null;

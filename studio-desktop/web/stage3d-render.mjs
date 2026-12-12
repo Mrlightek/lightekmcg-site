@@ -1,7 +1,6 @@
 import {eyeCameraViews,eyeWindow} from './stage-eye-state.mjs';
 import {modelAtCameraDetail} from './model-camera-detail.mjs';
-import {traceSurfaceArtwork,traceSurfaceMapping,traceTriangleUVs} from './mesh-trace-surface.mjs';
-import {meshSurface} from './mesh-topology.mjs';
+import {preparedStageMesh,preparedStageArtwork} from './stage-mesh-preparation.mjs';
 import {stageSparks} from './stage3d-effects.mjs';
 import {defaultCamera3D} from './stage3d-project.mjs';
 import {cameraStageProjection,subtract,dot} from './stage3d-cinema.mjs';
@@ -340,15 +339,10 @@ function createRenderer(canvas) {
   const imported=new WeakMap();
   function geometry(object){
     if(object.kind!=='mesh')return built[object.kind==='sign'?'box':object.kind];
-    const surface=meshSurface(object);
-    if(!surface.length)return null;
-    const mapping=traceSurfaceMapping(object.topology),key=mapping??surface;
-    if(!imported.has(key)){
-      let bottom=Infinity;
-      for(let i=1;i<surface.length;i+=3)bottom=Math.min(bottom,surface[i]);
-      imported.set(key,upload(interleaved(surface,false,mapping?traceTriangleUVs(object.topology,mapping):null),bottom));
-    }
-    return imported.get(key);
+    const mesh=preparedStageMesh(object);
+    if(!mesh)return null;
+    if(!imported.has(mesh))imported.set(mesh,upload(mesh.data,mesh.bottom));
+    return imported.get(mesh);
   }
   const signs=new Map();
   function signTexture(object){
@@ -412,10 +406,10 @@ function createRenderer(canvas) {
   function posed(object,time){
     if(!object.rig){
       const mesh=geometry(object);
-      const mapping=traceSurfaceMapping(object.topology);
-      const artwork=mapping?traceSurfaceArtwork(mapping):null;
+      const prepared=preparedStageMesh(object);
+      const artwork=preparedStageArtwork(prepared);
       const style=artwork?{...object,base:[1,1,1],traceMap:artwork.canvas,traceNormal:artwork.normal,
-        traceUnlit:mapping.style.light==='reference'}:object;
+        traceUnlit:prepared.mapping.style.light==='reference'}:object;
       return mesh?[{mesh,style}]:[];
     }
     const poseTime=Math.max(0,time-(object.clipStart??0))*(object.clipRate??1);

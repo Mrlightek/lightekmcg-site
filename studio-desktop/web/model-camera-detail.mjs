@@ -116,9 +116,13 @@ export function cameraDetailRequests(stage,view){
   return objects.flatMap(object=>{
     const plan=planModelCameraDetail(stage,object,view,projection);
     if(!plan)return [];
-    const entry=getVariant(object.topology,plan);
-    return entry.topology?[]:[entry.ready];
+    return cameraDetailRequest(object,plan)??[];
   });
+}
+
+export function cameraDetailRequest(object,plan){
+  const entry=getVariant(object.topology,plan);
+  return entry.topology?null:entry.ready;
 }
 
 export function prepareCameraDetail(stage,view){
@@ -148,7 +152,7 @@ export function observeCameraStage(stage,view){
         pixels:Math.max(...channels.map(item=>item.pixels)),eyes:channels.map(item=>item.side)};
     });
     return {attachmentObject:observed[0].attachmentObject,horizontalFov:window.width,
-      verticalFov:window.height,observations,eyeView:view.shot.camera3d.attachment.eyeView};
+      verticalFov:window.height,observations,eyeView:eyes.length===2?'binocular':eyes[0].eye.side};
   }
   const projection=cameraStageProjection(view.shot.camera3d??defaultCamera3D,view,stage);
   const observations=stage.objects.map(object=>{

@@ -40,7 +40,7 @@ assert.equal(right.shot.camera3d.focusNear,8);
 assert.ok(project(left).lens<project(right).lens);
 assert.ok(eyeWindow([left,right]).width>left.eye.horizontal);
 assert.equal(channels(0,'right')[0].eye.side,'right');
-assert.equal(channels(0,''),null);
+assert.equal(channels(0,'').length,2);
 assert.ok(evaluateEyeState(state,'left',.56).open<1);
 assert.deepEqual(channels(.7).map(channel=>channel.eye.open),[0,1]);
 assert.deepEqual(channels(1.7).map(channel=>channel.eye.open),[0,0]);

@@ -46,16 +46,24 @@ export function evaluateEyeState(state,side,time){
     yaw:eyeAngle(Math.atan2(x,z))+eye.rotation[1]};
 }
 
+export const hasEyeRig=object=>!!(object?.eyeState||object?.topology?.head);
+
+export function eyeViewMode(parent,mount){
+  return eyeModes.includes(mount.eyeView)?mount.eyeView:(hasEyeRig(parent)?'binocular':'');
+}
+
 export function eyeCameraViews(stage,view){
   if(view.eye)return null;
   const camera=view.shot?.camera3d,mount=camera?.attachment;
-  if(!mount?.enabled||!eyeModes.includes(mount.eyeView))return null;
+  if(!mount?.enabled)return null;
   const parent=stage?.objects.find(object=>object.id===mount.object);
   if(!parent)return null;
+  const mode=eyeViewMode(parent,mount);
+  if(!eyeModes.includes(mode))return null;
   const state=parent.eyeState??newEyeState();
   const [pitch,yaw,roll]=mount.rotation,c=Math.cos(radians(roll)),s=Math.sin(radians(roll));
   const turn=([x,y,z])=>rotateStructuralPoint([c*x+s*y,-s*x+c*y,z],[-pitch,yaw,0]);
-  const sides=mount.eyeView==='binocular'?eyeSides:[mount.eyeView];
+  const sides=mode==='binocular'?eyeSides:[mode];
   return sides.map(side=>{
     const eye=evaluateEyeState(state,side,view.time);
     const orient=point=>turn(rotateStructuralPoint(point,[-eye.pitch,eye.yaw,0]));

@@ -16,6 +16,7 @@ const views = {
   Side: [[0, 0, -1], [0, 1, 0], [1, 0, 0]],
   Left: [[0, 0, 1], [0, 1, 0], [-1, 0, 0]],
   Underside: [[1, 0, 0], [0, 0, 1], [0, -1, 0]],
+  Basal: [[1, 0, 0], [0, .5, Math.sqrt(3)/2], [0, -Math.sqrt(3)/2, .5]],
   Top: [[1, 0, 0], [0, 0, -1], [0, 1, 0]]
 };
 const width = 1000, height = 600;
@@ -42,7 +43,7 @@ export function mountMeshEditor(root) {
         <button type="button" data-mesh="close">Done</button></header>
       <div class="mesh-bar">
         <label>Select <select data-mode><option value="vertex">Vertex</option><option value="edge">Edge</option><option value="face">Face</option><option value="curve">Contour</option></select></label>
-        <label>View <select data-view><option>Front</option><option value="Side">Right profile</option><option value="Left">Left profile</option><option>Top</option><option>Underside</option><option value="Orbit">Perspective</option><option value="Paper">Work plane</option></select></label>
+        <label>View <select data-view><option>Front</option><option value="Side">Right profile</option><option value="Left">Left profile</option><option>Top</option><option>Underside</option><option>Basal</option><option value="Orbit">Perspective</option><option value="Paper">Work plane</option></select></label>
         <label>Shading <select data-shading><option>Solid</option><option>Wireframe</option><option>Matte</option></select></label>
         <button type="button" data-mesh="fit">Fit view</button>
         <button type="button" data-mesh="undo">Undo</button><button type="button" data-mesh="redo">Redo</button>
@@ -271,7 +272,7 @@ export function mountMeshEditor(root) {
       if(input.type==='checkbox')input.checked=mesh.nose[key];
       else{
         input.value=mesh.nose[key];
-        input.disabled=mesh.nose.asymmetry?key.startsWith('nostril'):/^(left|right|offset)/.test(key);
+        input.disabled=mesh.nose.asymmetry?key.startsWith('nostril')&&key!=='nostrilSweep':/^(left|right|offset)/.test(key);
       }
     });
   }

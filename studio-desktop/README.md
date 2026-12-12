@@ -536,3 +536,13 @@ In **Edit Nose**, the shared width, height, opening angle, and internal depth co
 Earlier nose studies update on open. Authored Bézier edits and named configurations are retained. Vertex offsets from the older closed-depression topology remain in the file under their original resolution keys. New sculpt edits are stored against the open-entrance topology.
 
 Run `studio-desktop/test/mesh-nose-refinement-workspace.cjs` using the original study as `LTK_NOSE_STUDY`, with `LTK_STUDIO_URL`, `LTK_CHROMIUM`, and optionally `LTK_TEST_OUTPUT`. The geometry test casts rays through each open rim to verify that the first surface hit is on the interior wall or the internal end.
+
+#### Photographic nose refinement
+
+The photographic study uses three views of the same subject and time point from the right column of Figure 1, cropped to the nasal region. The frontal photo is registered to XY, profile to YZ, and inferior view to XZ. Their backlit sheets carry manually placed Bézier landmarks and grayscale stipple sampled within the traced region. The photographs stay on the construction planes and the sculpture keeps its matte grayscale material.
+
+**Fit dimensions to tracing sheets** accepts an optional open profile landmark tagged `dorsum` and two closed underside landmarks tagged `hole`. The photographic study includes those landmarks already. They guide normalized bridge curvature, frontal widths, columella projection, basal placement, and rim sweep on the existing twelve sections. The native local-detail configuration adds precision around the tip and alae. The same cavity walls, symmetry controls, and independent alar and nostril settings remain editable. Relief edits are stored with the topology revision that produced them.
+
+Photographs by Paweł Szychta, 2024. The study uses crops of Figure 1, right column, rows 1, 2, and 4. Graphic-paper registration and hand tracing were added in Studio. [Source figure](https://pmc.ncbi.nlm.nih.gov/articles/PMC10963707/#Fig1) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+
+Run `studio-desktop/test/mesh-nose-photographs-workspace.cjs` with `LTK_NOSE_STUDY` pointing to the earlier open-nostril study and `LTK_NOSE_PHOTOGRAPH` pointing to the published 786 × 797 figure. Set `LTK_STUDIO_URL` and `LTK_CHROMIUM` to exercise editing and reopening. Set `LTK_TEST_OUTPUT` to save the photographic studio study and matching matte views.

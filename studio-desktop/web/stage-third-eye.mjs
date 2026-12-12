@@ -1,5 +1,6 @@
-import {eyeCameraViews,hasEyeRig} from './stage-eye-state.mjs';
-import {cameraStageProjection,defaultCameraAttachment,dot,radians,stageObjectBounds,subtract,visibilityBlocker} from './stage3d-cinema.mjs';
+import {attentionEpoch,newThirdEyeSettings,setStageAttention,stageAttention} from './stage-attention.mjs';
+import {eyeAngle,eyeCameraViews,hasEyeRig} from './stage-eye-state.mjs';
+import {cameraStageProjection,defaultCameraAttachment,dot,radians,stageObjectBounds,subtract,unit,visibilityBlocker} from './stage3d-cinema.mjs';
 import {blockingRotation,stageObjectPosition} from './stage3d-motion.mjs';
 import {cameraDetailRequest,modelAtCameraDetail,planModelCameraDetail,projectStageObject} from './model-camera-detail.mjs';
 import {preparedStageArtwork,preparedStageMesh} from './stage-mesh-preparation.mjs';
@@ -7,16 +8,23 @@ import {textureImage} from './stage3d-assets.mjs';
 
 const lookAhead=.5;
 const projectionFor=(view,stage)=>cameraStageProjection(view.shot.camera3d,view,stage);
-const dataView=(attachment,time)=>({time,scale:1,progress:0,shot:{focal:35,camera3d:{attachment}}});
+const dataView=(attachment,time,authored=false)=>({time,authored,scale:1,progress:0,shot:{focal:35,camera3d:{attachment}}});
+const limit=(n,min,max)=>Math.max(min,Math.min(max,n));
+const settings=object=>object.thirdEye??defaultSettings;
+const defaultSettings=newThirdEyeSettings();
 
 export function thirdEyeAttachment(scene,view,selected){
   const objects=scene.stage3d?.objects??[];
   const active=view.shot?.camera3d?.attachment;
-  const cameraFor=object=>scene.shots.find(shot=>shot.camera3d?.attachment?.object===object.id&&
-    shot.camera3d.attachment.enabled)?.camera3d.attachment;
-  if(active?.enabled&&hasEyeRig(objects.find(object=>object.id===active.object)))return active;
+  const attached=active?.enabled&&objects.find(object=>object.id===active.object&&hasEyeRig(object));
+  if(attached)return attached.thirdEye?observerMount(scene,attached):active;
   const parent=hasEyeRig(selected)&&objects.includes(selected)?selected:objects.find(hasEyeRig);
-  return parent?(cameraFor(parent)??defaultCameraAttachment(parent)):null;
+  return parent?observerMount(scene,parent):null;
+}
+
+function observerMount(scene,parent){
+  return scene.shots.find(shot=>shot.camera3d?.attachment?.object===parent.id&&
+    shot.camera3d.attachment.enabled)?.camera3d.attachment??defaultCameraAttachment(parent);
 }
 
 function centerAt(stage,object,time){
@@ -24,6 +32,114 @@ function centerAt(stage,object,time){
   const yaw=radians(blockingRotation(object,time)),c=Math.cos(yaw),s=Math.sin(yaw);
   const u=(min[0]+max[0])/2*object.width,v=(min[2]+max[2])/2*object.depth;
   return [x+c*u+s*v,y+(max[1]-min[1])/2*object.height,z-s*u+c*v];
+}
+
+const scanCache=new WeakMap();
+function scanProbe(stage,mount,time,lens){
+  const [pitch,yaw,roll]=mount.rotation;
+  return projectionFor(dataView({...mount,enabled:true,
+    rotation:[pitch+lens.pitch,yaw+lens.yaw,roll]},time,true),stage);
+}
+
+function lensRegion(probe,center,lens,type){
+  const delta=subtract(center,probe.origin),distance=Math.hypot(...delta);
+  if(distance>lens.distance||(type==='distant'&&distance<lens.distance*.35))return false;
+  return !distance||lens.coverage===360||dot(unit(delta),probe.forward)>=Math.cos(radians(lens.coverage/2));
+}
+
+function scanAt(stage,parent,mount,time,duration,type,lens){
+  const tick=Math.floor(time*lens.frequency+1e-8),at=tick/lens.frequency;
+  const epoch=attentionEpoch();
+  let entry=scanCache.get(stage);
+  if(entry?.epoch!==epoch){entry={epoch,lenses:new Map()};scanCache.set(stage,entry);}
+  const key=JSON.stringify([parent.id,mount.position,mount.rotation,type,lens,duration]);
+  if(!entry.lenses.has(key)){
+    if(entry.lenses.size>=96)entry.lenses.delete(entry.lenses.keys().next().value);
+    entry.lenses.set(key,new Map());
+  }
+  const frames=entry.lenses.get(key);
+  if(frames.has(tick))return frames.get(tick);
+  const probe=scanProbe(stage,mount,at,lens),past=Math.max(0,at-1/24);
+  const end=Math.min(duration,at+lookAhead);
+  const future=type==='predictive'?scanProbe(stage,mount,end,lens):null;
+  const threshold=.05+(1-lens.sensitivity)*1.5;
+  const hits=[];
+  for(const object of stage.objects){
+    if(object===parent)continue;
+    const position=centerAt(stage,object,at),later=future?centerAt(stage,object,end):null;
+    const inside=lensRegion(probe,position,lens,type),ahead=future&&lensRegion(future,later,lens,type);
+    if(!inside&&!ahead)continue;
+    const speed=at>past?Math.hypot(...subtract(position,centerAt(stage,object,past)))/(at-past):0;
+    const predicted=!!ahead&&!inside,changed=speed>=threshold||predicted;
+    if(type==='motion'&&!changed)continue;
+    const sample=predicted?later:position,origin=predicted?future.origin:probe.origin;
+    const blocker=visibilityBlocker(stage,origin,sample,[parent,object],predicted?end:at);
+    hits.push({id:object.id,name:object.name,position:sample,distance:Math.hypot(...subtract(sample,origin)),
+      speed,predicted,changed,blocker:blocker?.id??null});
+  }
+  hits.sort((a,b)=>a.distance-b.distance);
+  const result={type,at,priority:lens.priority,frequency:lens.frequency,hits};
+  if(frames.size>=20)frames.delete(frames.keys().next().value);
+  frames.set(tick,result);
+  return result;
+}
+
+export function scanThirdEye(stage,parent,mount,time,duration){
+  return Object.entries(settings(parent).lenses).flatMap(([type,lens])=>
+    lens.enabled?[scanAt(stage,parent,mount,time,duration,type,lens)]:[]);
+}
+
+function responseTarget(scans){
+  let choice=null;
+  for(const scan of scans){
+    if(!scan.priority)continue;
+    for(const hit of scan.hits){
+      if(hit.blocker||!hit.changed)continue;
+      const score=scan.priority*100+Math.min(40,hit.speed*3)+10/(1+hit.distance)-(hit.predicted?1:0);
+      if(!choice||score>choice.score)choice={...hit,source:scan.type,score};
+    }
+  }
+  return choice;
+}
+
+function targetAngles(probe,point){
+  const delta=subtract(point,probe.origin);
+  const x=-dot(delta,probe.right),y=dot(delta,probe.up),z=dot(delta,probe.forward);
+  return [eyeAngle(Math.atan2(y,Math.hypot(x,z))),eyeAngle(Math.atan2(x,z))];
+}
+
+// Evaluate the same sampled detections when playing, scrubbing or exporting.
+export function prepareStageAttention(scene,time){
+  const stage=scene.use3D===false?null:scene.stage3d;
+  if(!stage)return;
+  for(const parent of stage.objects){
+    if(!parent.thirdEye?.respond||!hasEyeRig(parent)||stageAttention(parent,time))continue;
+    const mount=observerMount(scene,parent),probe=scanProbe(stage,mount,time,{yaw:0,pitch:0});
+    const decisions=new Map();
+    const decision=lag=>{
+      const at=Math.max(0,time-lag);
+      if(!decisions.has(at)){
+        const target=responseTarget(scanThirdEye(stage,parent,mount,at,scene.duration));
+        const object=target&&stage.objects.find(object=>object.id===target.id);
+        const position=object&&!target.predicted?centerAt(stage,object,time):target?.position;
+        decisions.set(at,{target,position,angles:position?targetAngles(probe,position):null});
+      }
+      return decisions.get(at);
+    };
+    const selected=decision(0);
+    const headYaw=[.12,.24,.36,.48].reduce((sum,lag)=>
+      sum+limit((decision(lag).angles?.[1]??0)*.78,-70,70),0)/4;
+    const original=parent.eyeState?.gaze??[0,0];
+    const gaze=[0,.06,.12].reduce((sum,lag)=>{
+      const angles=decision(lag).angles;
+      return [sum[0]+(angles?.[0]??original[0]),
+        sum[1]+(angles?angles[1]-headYaw:original[1])];
+    },[0,0]).map(value=>limit(value/3,-65,65));
+    const distance=selected.position?limit(Math.hypot(...subtract(selected.position,probe.origin)),.2,80):
+      (parent.eyeState?.convergence??5);
+    setStageAttention(parent,time,{target:selected.target?.id??null,source:selected.target?.source??null,
+      phase:selected.target?(Math.abs(headYaw)<2?'eyes redirecting':'tracking'):'scanning',gaze,headYaw,distance});
+  }
 }
 
 function fieldsOfView(stage,mount,time){
@@ -65,6 +181,11 @@ export function createThirdEye(){
     const end=Math.min(duration,time+lookAhead),earlier=Math.max(0,time-1/24);
     const probe=projectionFor(dataView({...mount,enabled:true},time),stage);
     const now=fieldsOfView(stage,mount,time),next=fieldsOfView(stage,mount,end);
+    const scans=scanThirdEye(stage,parent,mount,time,duration);
+    const scanRanks=new Map();
+    for(const scan of scans)for(const hit of scan.hits){
+      if(!hit.blocker)scanRanks.set(hit.id,Math.max(scanRanks.get(hit.id)??0,scan.priority));
+    }
     const jobs=[];
     const rows=stage.objects.filter(object=>object!==parent).map(object=>{
       const center=centerAt(stage,object,time),delta=subtract(center,probe.origin);
@@ -79,6 +200,10 @@ export function createThirdEye(){
         const plan=planModelCameraDetail(stage,object,view,pose);
         const key=plan?.key??'authored';
         if(!planned.has(key))planned.set(key,{plan,view,pose});
+      }
+      if(!planned.size&&parent.thirdEye&&scanRanks.has(object.id)){
+        const {view,pose}=next[0];
+        planned.set('authored',{plan:null,view,pose});
       }
       const preparation=Array.from(planned,([key,{plan,view,pose}])=>{
         let cached=assets.get(object);
@@ -95,7 +220,9 @@ export function createThirdEye(){
         visibility,blocker,prediction:current.length?(predicted?'stays in view':'leaving view'):(predicted?'entering view':'outside view'),
         lastObserved:history.get(object.id)??null,preparation};
     });
-    const snapshot={object:parent.id,time,lookAhead:end-time,origin:probe.origin,objects:rows};
+    jobs.sort((a,b)=>(scanRanks.get(b.object.id)??0)-(scanRanks.get(a.object.id)??0));
+    const snapshot={object:parent.id,time,lookAhead:end-time,origin:probe.origin,objects:rows,scans,
+      behavior:stageAttention(parent,time)};
     latest=snapshot;
     return {snapshot,jobs};
   }

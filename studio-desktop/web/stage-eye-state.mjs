@@ -1,3 +1,4 @@
+import {stageAttention} from './stage-attention.mjs';
 import {rotateStructuralPoint} from './mesh-structure.mjs';
 
 export const eyeModes=['left','right','binocular'];
@@ -60,7 +61,9 @@ export function eyeCameraViews(stage,view){
   if(!parent)return null;
   const mode=eyeViewMode(parent,mount);
   if(!eyeModes.includes(mode))return null;
-  const state=parent.eyeState??newEyeState();
+  const authoredState=parent.eyeState??newEyeState();
+  const attention=view.authored?null:stageAttention(parent,view.time);
+  const state=attention?.gaze?{...authoredState,gaze:attention.gaze,convergence:attention.distance}:authoredState;
   const [pitch,yaw,roll]=mount.rotation,c=Math.cos(radians(roll)),s=Math.sin(radians(roll));
   const turn=([x,y,z])=>rotateStructuralPoint([c*x+s*y,-s*x+c*y,z],[-pitch,yaw,0]);
   const sides=mode==='binocular'?eyeSides:[mode];

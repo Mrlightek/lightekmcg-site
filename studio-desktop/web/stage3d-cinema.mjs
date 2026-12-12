@@ -1,7 +1,7 @@
 import {rotateStructuralPoint} from './mesh-structure.mjs';
 import {meshSurface} from './mesh-topology.mjs';
 import {cameraMoveProgress} from './storyboard-camera.mjs';
-import {blockingRotation,stageObjectPosition} from './stage3d-motion.mjs';
+import {blockingRotation,stageObjectPosition,stageObjectRotation} from './stage3d-motion.mjs';
 import {poseRig} from './stage3d-assets.mjs';
 
 export const lensKits={
@@ -22,11 +22,11 @@ export const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1
 export const dot=(a,b)=>a.reduce((sum,v,i)=>sum+v*b[i],0);
 export const unit=a=>{const length=Math.hypot(...a)||1;return a.map(v=>v/length);};
 
-export function cameraPose(camera,shot,progress,time,stage,eyeBasis){
+export function cameraPose(camera,shot,progress,time,stage,eyeBasis,authored=false){
   const mount=camera.attachment;
   const parent=mount?.enabled&&stage?.objects.find(object=>object.id===mount.object);
   if(parent){
-    const yaw=blockingRotation(parent,time),position=stageObjectPosition(stage,parent,time);
+    const yaw=(authored?blockingRotation:stageObjectRotation)(parent,time),position=stageObjectPosition(stage,parent,time);
     const turn=point=>rotateStructuralPoint(point,[0,yaw,0]);
     const [pitch,localYaw,roll]=mount.rotation;
     const orient=point=>turn(rotateStructuralPoint(point,[-pitch,localYaw,0]));
@@ -73,8 +73,8 @@ export function cameraPose(camera,shot,progress,time,stage,eyeBasis){
   return {origin,forward,right:right.map((v,i)=>v*c+up[i]*s),up:up.map((v,i)=>v*c-right[i]*s),framing:1+amount*dolly};
 }
 
-export function cameraStageProjection(camera,{shot,scale,progress,time,eye},stage){
-  const pose=cameraPose(camera,shot,progress,time,stage,eye?.basis);
+export function cameraStageProjection(camera,{shot,scale,progress,time,eye,authored},stage){
+  const pose=cameraPose(camera,shot,progress,time,stage,eye?.basis,authored);
   const zoom=camera.zoomTo===undefined?1:1+(camera.zoomTo/shot.focal-1)*progress;
   return {...pose,zoom,lens:eye?.lens??scale/pose.framing*zoom*(70/36)*(16/9)};
 }

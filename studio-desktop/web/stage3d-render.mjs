@@ -4,7 +4,7 @@ import {preparedStageMesh,preparedStageArtwork} from './stage-mesh-preparation.m
 import {stageSparks} from './stage3d-effects.mjs';
 import {defaultCamera3D} from './stage3d-project.mjs';
 import {cameraStageProjection,subtract,dot} from './stage3d-cinema.mjs';
-import {blockingRotation,stageObjectPosition,stormFlash} from './stage3d-motion.mjs';
+import {stageObjectRotation,stageObjectPosition,stormFlash} from './stage3d-motion.mjs';
 import {poseRig,textureImage} from './stage3d-assets.mjs';
 
 import {interleaved,makeSignArtwork,primitives,rgb} from './stage3d-geometry.mjs';
@@ -481,7 +481,7 @@ function createRenderer(canvas) {
       const [x,y,z]=stageObjectPosition(stage,object,time);
       for(const {mesh,style} of parts){
         const position=[x,y-mesh.bottom*object.height,z];
-        prepared.push({mesh,style,position,dimensions,object,index,rotation:blockingRotation(object,time)});
+        prepared.push({mesh,style,position,dimensions,object,index,rotation:stageObjectRotation(object,time)});
       }
     }
     if(stage.shadows&&!matte){

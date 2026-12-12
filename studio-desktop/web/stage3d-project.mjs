@@ -1,3 +1,4 @@
+import {validateThirdEyeSettings} from './stage-attention.mjs';
 import {eyeModes,validateEyeState} from './stage-eye-state.mjs';
 import {validateModelCameraDetail,validateModelConfigurations} from './mesh-configurations.mjs';
 import {validateTraceSurface} from './mesh-trace-surface.mjs';
@@ -76,6 +77,7 @@ export function validateStage3D(stage,duration=60) {
     if(object.drop!==undefined&&(!object.drop||!finite(object.drop.start,0,duration)||
       !finite(object.drop.gravity,.1,30)||object.y<0))throw new Error('A drop needs a valid cue, gravity and starting elevation.');
     validateEyeState(object.eyeState,duration);
+    validateThirdEyeSettings(object.thirdEye);
     validateModelCameraDetail(object);
     if(object.kind==='sign'&&!text(object.lettering))throw new Error('A sign needs lettering up to 100 characters.');
     if(['baseMap','surfaceMap','normalMap'].some(key=>object[key]!==undefined&&!textureURL(object[key]))||

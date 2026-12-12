@@ -1,3 +1,4 @@
+import {prepareStageAttention} from './stage-third-eye.mjs';
 import {eyeCameraViews} from './stage-eye-state.mjs';
 import {captionFrame,paintCaptions,seriesAspect} from './caption-paint.mjs';
 import {cameraMoveProgress} from './storyboard-camera.mjs';
@@ -316,6 +317,7 @@ function drawActor(c,a,p,time,showRig,light,softness,view) {
 }
 
 export function cameraView(project,time) {
+  prepareStageAttention(project,time);
   const edit=project.timelineEdited?pictureAt(project,time):null;
   const fallback=lastAt(project.shots,time)??project.shots[0];
   const origin=edit?(edit.start-edit.inFrame)/fps:fallback.start;

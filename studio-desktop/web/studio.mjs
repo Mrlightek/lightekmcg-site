@@ -1,3 +1,4 @@
+import {newThirdEyeSettings,scanFields,scanLensNames,validateThirdEyeSettings} from './stage-attention.mjs';
 import {eyeModes,eyeSides,eyeViewMode,hasEyeRig,newEyeState,validateEyeState} from './stage-eye-state.mjs';
 import {createThirdEye,thirdEyeAttachment} from './stage-third-eye.mjs';
 import {cameraDetailBands,defaultModelCameraDetail,validateModelCameraDetail} from './mesh-configurations.mjs';
@@ -269,8 +270,17 @@ async function startStudio() {
     const parent=scene.stage3d.objects.find(object=>object.id===report.object);
     const names=new Map(scene.stage3d.objects.map(object=>[object.id,object.name]));
     const tuple=values=>values.map(value=>value.toFixed(2)).join(', ');
+    const behavior=report.behavior;
+    const responding=behavior?.target?names.get(behavior.target):null;
+    const response=behavior?'<p data-scan-response><strong>'+escapeHTML(behavior.phase)+'</strong>'+
+      (responding?' · '+escapeHTML(responding)+' · '+escapeHTML(scanLensNames[behavior.source]):'')+
+      '<br>Head yaw '+behavior.headYaw.toFixed(1)+'° · eye yaw '+behavior.gaze[1].toFixed(1)+'°</p>':'';
+    const scans='<ul aria-label="Lens results">'+report.scans.map(scan=>
+      '<li data-scan-result="'+scan.type+'"><strong>'+escapeHTML(scanLensNames[scan.type])+'</strong> · '+
+      scan.hits.length+' in range · '+scan.at.toFixed(2)+' s · '+scan.frequency+' Hz'+
+      (scan.hits.length?'<br>'+scan.hits.map(hit=>escapeHTML(hit.name+(hit.blocker?' (occluded)':hit.predicted?' (predicted)':hit.changed?' (change)':''))).join(', '):'')+'</li>').join('')+'</ul>';
     const html='<p><strong>'+escapeHTML(parent.name)+'</strong> · '+report.time.toFixed(2)+
-      ' s · '+report.lookAhead.toFixed(2)+' s ahead</p><ul>'+report.objects.map(row=>{
+      ' s · '+report.lookAhead.toFixed(2)+' s ahead</p>'+response+'<ul aria-label="Spatial observations">'+report.objects.map(row=>{
         const visibility=row.visibility==='occluded'?'Occluded by '+names.get(row.blocker):row.visibility==='clear'?'Clear center ray':'Outside visual field';
         const memory=row.lastObserved?'Last observed '+row.lastObserved.time.toFixed(2)+' s · world '+tuple(row.lastObserved.position):'No last observation';
         return '<li><strong>'+escapeHTML(row.name)+'</strong> · '+row.distance.toFixed(2)+' m<br>'+
@@ -278,7 +288,7 @@ async function startStudio() {
           escapeHTML(visibility)+' · '+escapeHTML(row.prediction)+'<br>'+
           escapeHTML(memory)+row.preparation.map(asset=>'<br>'+escapeHTML(asset.configuration)+' · '+escapeHTML(asset.status)+
             (asset.status==='ready'?' · '+asset.vertices+' vertices · '+asset.textures+' maps':'')).join('')+'</li>';
-      }).join('')+'</ul>';
+      }).join('')+'</ul>'+scans;
     if(panel.dataset.report!==html){panel.dataset.report=html;panel.innerHTML=html;}
   }
 
@@ -2538,7 +2548,7 @@ async function startStudio() {
         select('3D object','3d-select',stage.objects.map(item=>[item.id,item.name]),object.id)+
         textField('Object name','3d-object-name',object.name,100)+
         heading('Objects in camera','<ul data-camera-hierarchy></ul><small>Frustum check · distance to bounds center</small>')+
-        (stage.objects.some(hasEyeRig)?heading('Third Eye','<small>Scene geometry and motion · independent of eyelids</small><div data-third-eye></div>'):'')+
+        (stage.objects.some(hasEyeRig)?heading('Third Eye','<small>Scene geometry and motion · independent of eyelids</small>'+thirdEyeControls(object)+'<div data-third-eye></div>'):'')+
         cameraDetailInspector(heading,object)+
         (object.kind==='sign'?textField('Sign lettering','3d-object-lettering',object.lettering,100):'')+
         '<div class="group">'+field('Object X (m)','3d-object-x',object.x,-12,12,.05)+
@@ -2674,6 +2684,33 @@ async function startStudio() {
     });
   }
 
+  function thirdEyeControls(object){
+    if(!hasEyeRig(object))return '';
+    const config=object.thirdEye??newThirdEyeSettings();
+    const expanded=$('panel').querySelector('[data-scan-settings]')?.open;
+    return '<details data-scan-settings '+(expanded?'open':'')+'><summary>Scanning lenses</summary>'+
+      `<label class="inline"><input type="checkbox" data-field="3d-scan-respond" ${config.respond?'checked':''}> Respond to detected changes</label>`+
+      Object.entries(scanLensNames).map(([kind,label])=>{
+        const lens=config.lenses[kind],key='3d-scan-'+kind+'-';
+        const open=$('panel').querySelector('[data-scan-controls="'+kind+'"]')?.open;
+        return '<details data-scan-controls="'+kind+'" '+(open?'open':'')+'><summary>'+label+'</summary>'+
+          `<label class="inline"><input type="checkbox" data-field="${key}enabled" ${lens.enabled?'checked':''}> Enabled</label>`+
+          '<div class="group">'+Object.entries(scanFields).map(([name,[title,min,max,step]])=>
+            field(title,key+name,lens[name],min,max,step)).join('')+'</div></details>';
+      }).join('')+'</details>';
+  }
+
+  function changeScanProperty(object,lens,property,input,value){
+    if(!hasEyeRig(object))return;
+    const prior=object.thirdEye??newThirdEyeSettings();
+    const next={...prior};
+    if(lens==='respond')next.respond=input.checked;
+    else if(prior.lenses[lens])next.lenses={...prior.lenses,[lens]:{...prior.lenses[lens],
+      [property]:property==='enabled'?input.checked:value}};
+    validateThirdEyeSettings(next);
+    object.thirdEye=next;
+  }
+
   function eyeControls(mount,objects){
     const parent=objects.find(object=>object.id===mount.object),state=parent?.eyeState??newEyeState();
     const mode=eyeViewMode(parent,mount);
@@ -2755,9 +2792,10 @@ async function startStudio() {
 
   function stage3DField(key,input,n) {
     if(key==='3d-select'){object3DId=input.value;drawPanel();renderFrame();return;}
-    const [,kind,property]=key.split('-');
+    const [,kind,property,detail]=key.split('-');
     const stage=project.stage3d, object=selectedObject3D();
-    if(kind==='eye'){changeEyeProperty(property,input,n);}
+    if(kind==='scan'){changeScanProperty(object,property,detail,input,n);}
+    else if(kind==='eye'){changeEyeProperty(property,input,n);}
     else if(kind==='detail'){
       const prior=object.cameraDetail??defaultModelCameraDetail(object.topology);
       if(!prior)return;

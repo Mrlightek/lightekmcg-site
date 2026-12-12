@@ -1,3 +1,4 @@
+import {invalidateAttention,stageAttention} from './stage-attention.mjs';
 import {meshSurface} from './mesh-topology.mjs';
 import {buildMeshContact,constrainBody,intersectMesh} from './stage3d-contacts.mjs';
 export const motionNames={jump:'Jump',slide:'Slide',drop:'Drop'};
@@ -14,7 +15,7 @@ const overlaps=(a,x,z,b)=>{
 };
 
 let cache=new WeakMap();
-export function invalidateMotion(){cache=new WeakMap();}
+export function invalidateMotion(){cache=new WeakMap();invalidateAttention();}
 export function blockingPosition(object,time){
   const keys=object.blocking??[];
   if(!keys.length)return [object.x,object.y,object.z];
@@ -42,6 +43,10 @@ export function blockingRotation(object,time){
     earlier={time:key.time,rotation};
   }
   return earlier.rotation;
+}
+
+export function stageObjectRotation(object,time){
+  return blockingRotation(object,time)+(stageAttention(object,time)?.headYaw??0);
 }
 
 export function objectElevation(object,time){

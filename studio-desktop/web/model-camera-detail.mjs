@@ -3,7 +3,7 @@ import {activateModelConfiguration,cameraDetailBands,resolveModelConfiguration} 
 import {rebuildConfiguredTracing} from './mesh-trace-automation-editor.mjs';
 import {refreshTraceConstruction} from './mesh-trace-construction.mjs';
 import {cameraStageProjection,dot,stageObjectBounds,subtract} from './stage3d-cinema.mjs';
-import {blockingRotation,stageObjectPosition} from './stage3d-motion.mjs';
+import {stageObjectRotation,stageObjectPosition} from './stage3d-motion.mjs';
 import {defaultCamera3D} from './stage3d-project.mjs';
 
 const thresholds=[110,250,520];
@@ -16,7 +16,7 @@ export function projectStageObject(stage,object,view,projection){
   const [min,max]=stageObjectBounds(object);
   const {origin,forward,right,up,lens}=projection;
   const [x,y,z]=stageObjectPosition(stage,object,view.time);
-  const angle=blockingRotation(object,view.time)*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
+  const angle=stageObjectRotation(object,view.time)*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
   const cameraPoint=(a,b,d)=>{
     const u=a*object.width,v=d*object.depth;
     const ray=subtract([x+c*u+s*v,y+(b-min[1])*object.height,z-s*u+c*v],origin);

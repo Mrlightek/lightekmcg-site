@@ -3,7 +3,7 @@ import {preparedStageMesh,preparedStageArtwork} from './stage-mesh-preparation.m
 import {stageSparks} from './stage3d-effects.mjs';
 import {cameraStageProjection, dot, subtract} from './stage3d-cinema.mjs';
 import {defaultCamera3D} from './stage3d-project.mjs';
-import {blockingRotation,stageObjectPosition, stormFlash} from './stage3d-motion.mjs';
+import {stageObjectRotation,stageObjectPosition, stormFlash} from './stage3d-motion.mjs';
 import {poseRig, textureImage} from './stage3d-assets.mjs';
 import {interleaved, makeSignArtwork, primitives, rgb} from './stage3d-geometry.mjs';
 
@@ -105,8 +105,8 @@ export function nativeMeshFrame(stage,view,known=new Set()){
     const dimensions=[object.width,object.height,object.depth];
     for(const {data,bottom,style} of parts(modelAtCameraDetail(stage,object,view,projection),time)){
       const offset=[position[0],position[1]-bottom*object.height,position[2]];
-      add(data,style,offset,dimensions,blockingRotation(object,time));
-      if(object.kind==='sign'&&object.lettering)add(built.sign,style,offset,dimensions,blockingRotation(object,time),{lettering:true});
+      add(data,style,offset,dimensions,stageObjectRotation(object,time));
+      if(object.kind==='sign'&&object.lettering)add(built.sign,style,offset,dimensions,stageObjectRotation(object,time),{lettering:true});
     }
     if(count>meshLimit||draws.length>512)return null;
   }

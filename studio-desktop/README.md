@@ -489,3 +489,22 @@ The hierarchy lists head-relative X/Y/Z and distance, world-space object velocit
 The local `createThirdEye()` service in `web/stage-third-eye.mjs` exposes a JSON-compatible `snapshot()` for the hierarchy and future Nevaeh integration. It includes the observing object's ID, timestamp, forecast interval, and per-object spatial data, motion direction, occluder ID, last observed position, and preparation state. It reuses the Stage detail rules, shared CPU mesh buffers, and tracing atlases. Playback samples up to eight times per second and queues one preparation job at a time for the current observer. GPU uploads remain on the visual renderer's normal path.
 
 Run `node studio-desktop/test/stage-third-eye.mjs` for the spatial, motion, memory, and preparation checks. The Playwright test `studio-desktop/test/stage-third-eye-workspace.cjs` uses `LTK_STUDIO_URL`, `LTK_CHROMIUM`, and `LTK_THIRD_EYE_PROJECT` with the saved Third Eye maple project. Set `LTK_TEST_OUTPUT` to save actual viewport frames and matching hierarchy readouts.
+
+##### Computational scanning lenses and response
+
+Select the Head in **Stage → 3D → Third Eye**, then expand **Scanning lenses**. Each lens has independent enable, yaw, pitch, coverage, range, sensitivity, priority, and frequency settings. The scope is a 3D cone around the lens direction, with 360° available for an omnidirectional scan. Frequencies are scene-time samples from 0.5 to 8 Hz per lens. Sensitivity controls how much movement qualifies as a change. A priority of zero reports detections without nominating a response target.
+
+| Lens | Scan behavior |
+| --- | --- |
+| Wide-angle | Broad coverage around the forehead mount |
+| Directional | Narrow coverage centered on its own yaw and pitch |
+| Distant | Skips the near third of its configured range |
+| Motion | Reports qualifying changes in scene-object position |
+| Spatial | Nearby positions, distances, and occlusion across the configured coverage |
+| Predictive | Checks where scene objects and the authored mount will be 0.5 seconds ahead |
+
+Enable **Respond to detected changes** to let clear changes drive the Head. Priority ranks eligible detections and movement breaks most ties. A short gaze response redirects the existing eye optics first, followed by a bounded yaw offset applied through the existing Head transform. Both offsets settle when detection ends. The response is disabled by default and leaves the authored pose, gaze, and blocking keys intact. Scans use authored geometry and mount orientation, including during blinks, so the response itself cannot create a scan feedback loop. The character's evaluated response is identical when sampled at the same frame during scrubbing or export.
+
+The local Third Eye snapshot exposes per-lens sample times, hits, occluder IDs, priorities, and a response containing target ID, source lens, phase, gaze, head yaw, and convergence distance. The console and rendering use the same evaluated character state. The lens controls save with their parent object. Scan history and caches are reconstructed in the current scene session.
+
+Run `node studio-desktop/test/stage-third-eye-lenses.mjs` for configuration, regions, cadence, and deterministic gaze and head evaluation. Run `studio-desktop/test/stage-third-eye-lenses-workspace.cjs` with `LTK_STUDIO_URL`, `LTK_CHROMIUM`, and `LTK_LENS_PROJECT` set to the editable lens study. Set `LTK_TEST_OUTPUT` to capture rendered frames and the matching response readout.

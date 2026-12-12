@@ -1,3 +1,6 @@
+import {activateModelConfiguration,configurationPresets,modelingToolFields,presetModelParameters,
+  storeModelConfiguration,trackModelConfiguration} from './mesh-configurations.mjs';
+import {rebuildConfiguredTracing} from './mesh-trace-automation-editor.mjs';
 import {traceSurfaceArtwork,traceSurfaceDefaults,traceSurfaceMapping} from './mesh-trace-surface.mjs';
 import {paintTraceTriangle} from './mesh-trace-surface-preview.mjs';
 import {detachTraceConstruction,editConstructionProfile,editConstructionSurface,refreshTraceConstruction} from './mesh-trace-construction.mjs';
@@ -45,6 +48,17 @@ export function mountMeshEditor(root) {
       <div class="mesh-body">
         <canvas width="${width}" height="${height}" tabindex="0" aria-label="Mesh modeling viewport"></canvas>
         <div class="mesh-tools">
+          <details class="mesh-tool-group" data-model-config>
+            <summary>Model configurations</summary>
+            <div class="mesh-auto-actions">${configurationPresets.map(name=>
+              `<button type="button" data-config-preset="${name}">${name}</button>`).join('')}</div>
+            <label>Saved configuration <select data-config-selected></select></label>
+            <button type="button" data-config-apply>Apply configuration</button>
+            <label>Name <input type="text" maxlength="48" placeholder="Configuration name" data-config-name></label>
+            <label>Inherit from <select data-config-parent></select></label>
+            <button type="button" data-config-save>Save named configuration</button>
+            <output data-config-status role="status"></output>
+          </details>
           ${workplaneMarkup}
           <section data-head-panel hidden>
             <fieldset><legend>Head dimensions</legend>${headFields(headDimensions,'head')}</fieldset>
@@ -190,7 +204,7 @@ export function mountMeshEditor(root) {
   // Keep editor annotations while regenerating the parametric Head.
   function rebuildHead(spec,source=mesh) {
     const result=buildHead(spec);
-    return source.workplanes?{...result,workplanes:source.workplanes}:result;
+    return {...source,...result};
   }
   function syncStructure() {
     if(!mesh.head)return;
@@ -615,10 +629,104 @@ export function mountMeshEditor(root) {
     redo.length = 0;
   }
   function replace(next, committed) {
-    next=refreshTraceConstruction(next,mesh);
+    next=trackModelConfiguration(mesh,refreshTraceConstruction(next,mesh));
     save(next, committed);
     mesh = next;
+    syncConfiguration();
   }
+  const configPanel=get('[data-model-config]');
+  const configField=key=>configPanel.querySelector('[data-config-'+key+']');
+  const configTool=key=>get('[data-'+key+']');
+  let configList,configPending=false,configRequest=0,toolDefaults;
+  const readModelingTools=()=>Object.fromEntries(modelingToolFields.map(key=>{
+    const input=configTool(key);
+    return [key,input.type==='checkbox'?input.checked:input.tagName==='SELECT'?input.value:input.valueAsNumber];
+  }));
+  function writeModelingTools(){
+    toolDefaults??=readModelingTools();
+    const values={...toolDefaults,...mesh.configurationTools};
+    for(const key of modelingToolFields){
+      const value=values[key];
+      const input=configTool(key);
+      if(input.type==='checkbox')input.checked=value;
+      else if(input.tagName!=='SELECT'||[...input.options].some(option=>option.value===value))input.value=value;
+    }
+    updatePrimitive();
+  }
+  function syncConfiguration(){
+    const current=mesh.configurations,active=current?.active;
+    if(current!==configList||!configField('selected').options.length){
+      const old=configField('selected').value;
+      const entries=current?.entries??[];
+      configField('selected').replaceChildren(new Option('Choose configuration',''),
+        ...entries.map(item=>new Option(item.name,item.name)));
+      configField('selected').value=active??(entries.some(item=>item.name===old)?old:'');
+      const parent=configField('parent').value;
+      configField('parent').replaceChildren(new Option('None',''),
+        ...entries.map(item=>new Option(item.name,item.name)));
+      configField('parent').value=entries.some(item=>item.name===parent)?parent:'';
+      configList=current;
+    }
+    configField('status').textContent=configPending?'Updating model…':active?'Active: '+active:'';
+    configPanel.querySelectorAll('button, input, select').forEach(control=>control.disabled=configPending);
+    configField('apply').disabled=configPending||!configField('selected').value;
+  }
+  function configurationSnapshot(){
+    const tools=readModelingTools();
+    if(Object.values(tools).some(value=>typeof value==='number'&&!Number.isFinite(value)))
+      throw new Error('Enter valid modeling tool values before saving.');
+    return {...mesh,configurationTools:tools};
+  }
+  function configurationChanged(before){
+    remember(before);
+    selected=[];finishPaperChain();paper.clearMeasurement();syncCurves();syncHead();paper.sync();
+    writeModelingTools();paint();
+  }
+  configField('selected').addEventListener('change',()=>{
+    const name=configField('selected').value;
+    const entry=mesh.configurations?.entries.find(item=>item.name===name);
+    if(entry){
+      configField('name').value=name;
+      configField('parent').value=entry.parent??'';
+    }
+    syncConfiguration();
+  });
+  async function configure(button){
+    if(configPending)return;
+    const request=++configRequest;
+    status('');
+    try{
+      commitHeadInput();finishGesture(false);
+      const before=mesh;
+      if(button===configField('save')){
+        replace(storeModelConfiguration(configurationSnapshot(),configField('name').value.trim(),
+          configField('parent').value||null),true);
+        configurationChanged(before);
+        return;
+      }
+      const preset=button.dataset.configPreset;
+      const name=preset??configField('selected').value;
+      if(!name)return;
+      let source=mesh;
+      if(preset&&!source.configurations?.entries.some(item=>item.name===name)){
+        const snapshot=configurationSnapshot();
+        source=storeModelConfiguration(snapshot,name,null,presetModelParameters(snapshot,name));
+      }
+      configPending=true;syncConfiguration();
+      const next=await activateModelConfiguration(source,name,rebuildConfiguredTracing);
+      if(request!==configRequest||root.hidden||mesh!==before)return;
+      replace(next,true);
+      configField('name').value=name;
+      configField('parent').value=mesh.configurations.entries.find(item=>item.name===name).parent??'';
+      configurationChanged(before);
+    }catch(error){if(request===configRequest)status(error.message);}
+    finally{if(request===configRequest){configPending=false;syncConfiguration();}}
+  }
+  configPanel.addEventListener('click',event=>{
+    const button=event.target.closest('button');
+    if(button)configure(button);
+  });
+
   function replaceSurface(next, before, committed) {
     if (next !== before) replace(before.head ? withHeadDetail(before,next) :
       before.construction ? editConstructionSurface(before,next) : next,committed);
@@ -664,7 +772,7 @@ export function mountMeshEditor(root) {
         if (!from.length) return;
         const previous = mesh;
         replace(from[from.length - 1], true);
-        from.pop(); to.push(previous); selected = []; finishPaperChain(); paper.clearMeasurement(); syncCurves(); syncHead(); paper.sync();
+        from.pop(); to.push(previous); selected = []; writeModelingTools(); finishPaperChain(); paper.clearMeasurement(); syncCurves(); syncHead(); paper.sync();
       } else {
         if (mode.value === 'curve' && operation !== 'scale-all' && operation !== 'point') {
           throw new Error('Choose Vertex, Edge or Face to edit the mesh.');
@@ -932,6 +1040,12 @@ export function mountMeshEditor(root) {
     if (brush.value) { place.checked = false; if (mode.value === 'curve') mode.value = 'vertex'; }
     paint();
   });
+  root.addEventListener('change',event=>{
+    if(!mesh.configurations?.active||!modelingToolFields.some(key=>event.target===configTool(key)))return;
+    const before=mesh;
+    try{replace(configurationSnapshot(),true);remember(before);paint();}
+    catch(error){status(error.message);writeModelingTools();}
+  });
   root.addEventListener('click', event => {
     const operation = event.target.closest('[data-mesh]')?.dataset.mesh;
     if (operation) command(operation);
@@ -954,6 +1068,10 @@ export function mountMeshEditor(root) {
     open(object, onSave, onDone) {
       opener = document.activeElement;
       mesh = object.topology; save = onSave; finished = onDone;
+      configRequest++;configPending=false;configList=null;
+      configField('name').value='';configField('parent').value='';
+      const entry=mesh.configurations?.entries.find(item=>item.name===mesh.configurations.active);
+      if(entry)configField('name').value=entry.name;
       headChange = null; cancelAnimationFrame(headFrame); headFrame = 0;
       headRegion.value = '3'; syncHead();
       history = []; redo = []; selected = []; gesture = null; hover = null;
@@ -962,7 +1080,9 @@ export function mountMeshEditor(root) {
       activeCurve = mesh.head ? 3 : 0; activeKnot = 0; partMenu.value = 'p'; syncCurves();
       get('[data-proportional]').checked = false; get('[data-mirror]').value = 'Off';
       get('[data-loft-first]').value = '1'; get('[data-loft-last]').value = '';
-      updatePrimitive(); paper.reset();
+      writeModelingTools(); paper.reset();
+      syncConfiguration();
+      if(entry)configField('parent').value=entry.parent??'';
       axes.forEach(input => { input.value = '0'; });
       get('[data-mesh-name]').textContent = object.name;
       status('');

@@ -116,6 +116,7 @@ export function mountWorkplanes(panel,api){
     convert,metres:n=>n*planeUnits[state().units],save:saveSheet,paint:api.paint,status:api.status,visible:api.visible,
     parametric:()=>!!api.mesh().head,
     linked:()=>api.mesh().construction,
+    configured:()=>!!api.mesh().configurations?.active,
     appearance:()=>api.mesh().traceSurface,
     surfaceAvailable:()=>!!api.mesh().faces.length&&!!(api.mesh().construction||api.mesh().traceSurface?.anchor),
     surfaceAppearance(update){api.surfaceAppearance(update);sync();api.paint();},

@@ -317,7 +317,7 @@ export function mountTracing(panel,api){
       if(!mark())throw new Error('Select a mark on the active layer.');
       if(button===get('apply')){
         if(selection.dot!==undefined){
-          commit({dots:l.dots.map((dot,i)=>i===selection.dot?{p:coords(),radius:api.metres(get('size').valueAsNumber)/2,ink:ink()}:dot)});
+          commit({dots:l.dots.map((dot,i)=>i===selection.dot?{p:coords(),radius:api.metres(get('size').valueAsNumber)/2,ink:ink(),generated:false}:dot)});
         }else{
           const next=editTracingKnot(l,selection.path,selection.knot,control(),coords());
           commit({paths:next.paths.map((p,i)=>i===selection.path?{...p,width:api.metres(get('size').valueAsNumber)}:p)});

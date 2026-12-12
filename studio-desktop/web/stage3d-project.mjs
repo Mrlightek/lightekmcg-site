@@ -1,3 +1,4 @@
+import {validateModelConfigurations} from './mesh-configurations.mjs';
 import {validateTraceSurface} from './mesh-trace-surface.mjs';
 import {validateTraceConstruction} from './mesh-trace-construction.mjs';
 import {validateWorkplanes} from './mesh-workplanes.mjs';
@@ -117,6 +118,7 @@ export function validateStage3D(stage,duration=60) {
     if(object.kind==='mesh'){
       if(object.topology!==undefined){
         validateWorkplanes(object.topology?.workplanes);
+        validateModelConfigurations(object.topology.configurations);
         validateTraceConstruction(object.topology);
         validateTraceSurface(object.topology);
         if(object.topology?.head!==undefined){

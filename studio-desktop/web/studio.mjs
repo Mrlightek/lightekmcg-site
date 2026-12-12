@@ -2415,6 +2415,7 @@ async function startStudio() {
       picker('Backdrop color','3d-stage-sky',stage.sky)+field('Key light (%)','3d-stage-light',stage.light,0,100,1)+'</div>':''))+
       (object?heading('Selected object',assetProperties(object)+
         (object.topology?button(object.topology.head?'Edit Head':'Edit mesh topology','data-action="mesh-edit"'):'')+
+        (object.topology&&!object.topology.head?button('Duplicate model','data-action="mesh-duplicate"'):'')+
         (object.topology?.head?button('Duplicate Head','data-action="head-duplicate"')+
           button('Duplicate as Mesh','data-action="head-bake"'):'')+
         select('3D object','3d-select',stage.objects.map(item=>[item.id,item.name]),object.id)+
@@ -3482,13 +3483,13 @@ async function startStudio() {
 
   let meshWorkspace;
   async function action(key,details=null) {
-    if(['mesh-new','mesh-edit','head-new','head-duplicate','head-bake'].includes(key)){
+    if(['mesh-new','mesh-edit','mesh-duplicate','head-new','head-duplicate','head-bake'].includes(key)){
       if(key==='head-new'){
         addObject3D({...newObject3D('mesh',id(),'Head'),topology:buildHead(),width:1,height:1,depth:1,color:'#89959b'});
         switchTab('3D');
-      }else if(key==='head-duplicate'||key==='head-bake'){
+      }else if(['mesh-duplicate','head-duplicate','head-bake'].includes(key)){
         const source=selectedObject3D();
-        if(!source?.topology?.head)throw new Error('Select a parametric Head in the 3D Stage.');
+        if(!source?.topology||(key!=='mesh-duplicate'&&!source.topology.head))throw new Error('Select a compatible model in the 3D Stage.');
         const baked=key==='head-bake';
         const topology=baked?copyHeadMesh(source.topology):JSON.parse(JSON.stringify(source.topology));
         addObject3D({...source,id:id(),name:source.name.slice(0,88)+(baked?' mesh':' copy'),topology});

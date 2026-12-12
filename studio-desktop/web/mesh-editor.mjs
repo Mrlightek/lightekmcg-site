@@ -1,3 +1,4 @@
+import {buildNose,fitNoseToTracing,noseFields,noseWithContour,withNoseDetail} from './mesh-nose.mjs';
 import {activateModelConfiguration,configurationPresets,modelingToolFields,presetModelParameters,
   storeModelConfiguration,trackModelConfiguration} from './mesh-configurations.mjs';
 import {rebuildConfiguredTracing} from './mesh-trace-automation-editor.mjs';
@@ -87,6 +88,14 @@ export function mountMeshEditor(root) {
               </fieldset>
             </details>
             <fieldset><legend>Surface</legend>${headFields(headSurfaceControls,'head')}</fieldset>
+          </section>
+          <section data-nose-panel hidden>
+            <fieldset><legend>Nose construction</legend>
+              ${headFields(noseFields,'nose').replaceAll('data-head-','data-nose-')}
+              <label><input type="checkbox" data-nose-flag="asymmetry"> Allow asymmetry</label>
+              <label><input type="checkbox" data-nose-flag="local"> Refine under the tip and alae</label>
+              <button type="button" data-mesh="nose-fit-tracing">Fit dimensions to tracing sheets</button>
+            </fieldset>
           </section>
           <fieldset data-baked-only><legend>Primitives</legend>
             <label>Shape <select data-primitive>${Object.entries(modelingPrimitives).map(([id, spec]) =>
@@ -251,9 +260,33 @@ export function mountMeshEditor(root) {
     } catch(error) { status(error.message); }
     syncHead();
   }
+  const nosePanel=get('[data-nose-panel]');
+  function syncNose(){
+    nosePanel.hidden=!mesh.nose;
+    if(!mesh.nose)return;
+    nosePanel.querySelectorAll('[data-nose-key],[data-nose-flag]').forEach(input=>{
+      const key=input.dataset.noseKey??input.dataset.noseFlag;
+      if(input.type==='checkbox')input.checked=mesh.nose[key];
+      else{
+        input.value=mesh.nose[key];
+        input.disabled=!mesh.nose.asymmetry&&['offset','rightScale'].includes(key);
+      }
+    });
+  }
+  nosePanel.addEventListener('change',event=>{
+    const input=event.target,key=input.dataset.noseKey??input.dataset.noseFlag;
+    if(!mesh.nose||!key)return;
+    const before=mesh,value=input.type==='checkbox'?input.checked:input.valueAsNumber;
+    try{
+      replace(buildNose({...mesh.nose,[key]:value},mesh),true);
+      remember(before);selected=[];syncCurves();status('');paint();
+    }catch(error){status(error.message);}
+    syncNose();
+  });
   function syncHead() {
     headPanel.hidden = !mesh.head;
-    root.classList.toggle('mesh-parametric',!!mesh.head);
+    root.classList.toggle('mesh-parametric',!!(mesh.head||mesh.nose));
+    syncNose();
     if (!mesh.head) return;
     headPanel.querySelectorAll('[data-head-key]').forEach(input => {
       const source = input.dataset.scope === 'ring' ? mesh.head.rings[Number(headRegion.value)] : mesh.head;
@@ -353,10 +386,11 @@ export function mountMeshEditor(root) {
     } else knots[id] = {...original, [part]:xyz};
     list[index] = {...current, knots};
     if(current.constructionProfile!==undefined)return editConstructionProfile(source,current.constructionProfile,list[index]);
-    return source.head ? rebuildHead(headWithContour(source.head,index,list[index]),source) : {...source,curves:list};
+    return source.head ? rebuildHead(headWithContour(source.head,index,list[index]),source) :
+      source.nose ? noseWithContour(source,index,list[index]) : {...source,curves:list};
   }
   function curveCommand(operation) {
-    if (mesh.head && !['curve-set','curve-read','curve-smooth'].includes(operation)) {
+    if ((mesh.head||mesh.nose) && !['curve-set','curve-read','curve-smooth'].includes(operation)) {
       throw new Error('Use Duplicate as Mesh to change the contour structure.');
     }
     const previous = mesh, list = [...contours()], current = curve(), control = knot();
@@ -401,6 +435,7 @@ export function mountMeshEditor(root) {
         if (operation === 'curve-closed') list[activeCurve] = {...current, closed:get('[data-curve-closed]').checked};
         if (operation === 'curve-smooth') list[activeCurve] = smoothContour(current, get('[data-tension]').valueAsNumber);
         replace(mesh.head ? rebuildHead(headWithContour(mesh.head,activeCurve,list[activeCurve])) :
+          mesh.nose ? noseWithContour(mesh,activeCurve,list[activeCurve]) :
           current.constructionProfile!==undefined ? editConstructionProfile(mesh,current.constructionProfile,list[activeCurve]) :
           {...mesh,curves:list}, true);
         if (operation === 'curve-add') { activeKnot = current.knots.length; partMenu.value = 'p'; }
@@ -729,17 +764,23 @@ export function mountMeshEditor(root) {
 
   function replaceSurface(next, before, committed) {
     if (next !== before) replace(before.head ? withHeadDetail(before,next) :
-      before.construction ? editConstructionSurface(before,next) : next,committed);
+      before.nose ? withNoseDetail(before,next) : before.construction ? editConstructionSurface(before,next) : next,committed);
   }
   function command(operation) {
     status('');
     try {
       commitHeadInput();
+      if(operation==='nose-fit-tracing'){
+        const before=mesh;
+        replace(fitNoseToTracing(mesh),true);remember(before);selected=[];
+        status('Dimensions measured from the frontal and side outlines.');syncHead();syncCurves();fit();paint();
+        return;
+      }
       const contourDelete=operation==='delete'&&mode.value==='curve';
       if(mesh.construction&&!contourDelete&&['primitive','point','connect','face','extrude','subdivide','subdivide-all','delete'].includes(operation))
         throw new Error('Use the construction controls to change linked topology, or detach the construction.');
-      if (mesh.head && ['primitive','point','connect','face','extrude','subdivide','subdivide-all','delete'].includes(operation)) {
-        throw new Error('Use Duplicate as Mesh to change the Head topology.');
+      if ((mesh.head||mesh.nose) && ['primitive','point','connect','face','extrude','subdivide','subdivide-all','delete'].includes(operation)) {
+        throw new Error('Use Duplicate as Mesh to change the topology.');
       }
       if (operation === 'close') {
         cancelAnimationFrame(paperFrame);paperFrame=0;
@@ -886,7 +927,7 @@ export function mountMeshEditor(root) {
       syncCurves();
     },
     geometry(next){
-      if(mesh.head)throw new Error('Duplicate the Head as Mesh before adding traced geometry.');
+      if(mesh.head||mesh.nose)throw new Error('Duplicate this component as Mesh before adding traced geometry.');
       const before=mesh;
       replace(next,true);
       if(before!==mesh)remember(before);

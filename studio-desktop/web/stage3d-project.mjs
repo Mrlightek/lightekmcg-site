@@ -1,3 +1,4 @@
+import {validateNose} from './mesh-nose.mjs';
 import {validateThirdEyeSettings} from './stage-attention.mjs';
 import {eyeModes,validateEyeState} from './stage-eye-state.mjs';
 import {validateModelCameraDetail,validateModelConfigurations} from './mesh-configurations.mjs';
@@ -137,6 +138,10 @@ export function validateStage3D(stage,duration=60) {
         if(object.topology?.head!==undefined){
           validateHead(object.topology.head);
           if(object.topology.head.structure)validateStructuralSurface(object.topology);
+        }
+        if(object.topology.nose!==undefined){
+          validateNose(object.topology.nose);
+          validateStructuralSurface(object.topology);
         }
         triangles+=meshSurface(object).length/9;
         continue;

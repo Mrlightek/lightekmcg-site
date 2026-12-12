@@ -516,3 +516,13 @@ The Reactive and Anticipatory studies replay identical Stage blocking through a 
 Use **Third Eye diagnostics** in the monitor toolbar to show the lens and target, response state, eye and head yaw, focus distance, and current eye detail. This preview overlay stays out of the standard Studio export. **Camera → Camera viewpoint → Production camera** opens external inspection using the saved framing for the shot. Switch back to **Object-relative camera** to restore the binocular view.
 
 Run `studio-desktop/test/stage-third-eye-first-person.cjs` with `LTK_STUDIO_URL`, `LTK_CHROMIUM`, and `LTK_FIRST_PERSON_PROJECTS` pointing to the directory containing both first-person studies. Set `LTK_TEST_OUTPUT` to capture the monitor with diagnostics enabled.
+
+### Independent nose study
+
+Create a nose from **Stage → 3D → New parametric Nose** or open the editable nose study and choose **Edit Nose**. The study includes original grayscale frontal and profile drawings on aligned XY and YZ graph-paper planes. Each sheet keeps its reference, editable exterior and anatomical Bézier paths, and grayscale stipple on separate layers. There is no pigmentation in the study.
+
+**Fit dimensions to tracing sheets** measures the closed frontal and profile outlines. For custom sheets, place the exterior path on layer 1 of a local XY front plane and a local YZ side plane, with vertical alignment to Stage Y. Native contour frames use relative measurements for the root, bridge, tip, alae, and nostril recesses. Use the Nose controls to adjust alar width, height, bridge depth, tip projection, and nostril width, height, or recess. Symmetry is enabled by default. **Allow asymmetry** enables a tip offset, a right nostril scale, and independent contour and surface edits.
+
+Use **Contour** selection to edit the Bézier knots or their handles. Move vertices or use the existing surface tools to make local adjustments. The study includes **Low**, **Medium**, **High**, and **Localized nostril detail** configurations. The localized option subdivides the faces beneath the tip and alae. Surface edits are retained with the matching mesh resolution. The nostrils are recessed into a closed mesh, and the Stage uses smooth vertex normals to show the matte form. The nose is a separate model that can be duplicated or placed independently.
+
+Run `node studio-desktop/test/mesh-nose.mjs` for dimensions, symmetry, contour and surface edits, and named detail. Run `studio-desktop/test/mesh-nose-workspace.cjs` against `LTK_STUDIO_URL` using `LTK_CHROMIUM`. Set `LTK_TEST_OUTPUT` to save the editable study and its reference, wireframe, and Stage views.

@@ -114,7 +114,7 @@ export function mountWorkplanes(panel,api){
   const tracing=mountTracing(get('[data-tracing-panel]'),{
     sheet,key:()=>activePlane()?activePlane().id+':'+layer:null,seed:()=>activePlane()?.image,
     convert,metres:n=>n*planeUnits[state().units],save:saveSheet,paint:api.paint,status:api.status,visible:api.visible,
-    parametric:()=>!!api.mesh().head,
+    parametric:()=>!!(api.mesh().head||api.mesh().nose),
     linked:()=>api.mesh().construction,
     configured:()=>!!api.mesh().configurations?.active,
     appearance:()=>api.mesh().traceSurface,
@@ -185,7 +185,7 @@ export function mountWorkplanes(panel,api){
     get('[data-wp-clear-image]').disabled=!image||locked;
     tracing.sync();
     // Reference images are editor-only. Parametric meshes accept guides, not added vertices.
-    get('[data-wp-place-panel]').hidden=!!api.mesh().head;
+    get('[data-wp-place-panel]').hidden=!!(api.mesh().head||api.mesh().nose);
   }
   function save(next){
     validateWorkplanes(next);

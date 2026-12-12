@@ -50,7 +50,7 @@ export function projectedModelPixels(stage,object,view,projection){
 
 export function planModelCameraDetail(stage,object,view,projection){
   const settings=object.cameraDetail;
-  if(!settings||!object.topology?.points.length||!(object.topology.head||object.topology.construction))return null;
+  if(!settings||!object.topology?.points.length||!(object.topology.head||object.topology.construction||object.topology.nose))return null;
   const pose=projection??cameraStageProjection(view.shot.camera3d??defaultCamera3D,view,stage);
   if(object.id===pose.attachmentObject)return null;
   if(settings.mode==='manual')return settings.manual?{name:settings.manual,key:'manual:'+settings.manual}:null;
@@ -70,7 +70,7 @@ function detailParameters(mesh,plan,values){
   if(plan.key.startsWith('manual:'))return values;
   const link=mesh.construction,sheet=link?'sheet.'+link.plane+'.'+link.layer+'.':null;
   const selected=Object.fromEntries(Object.entries(values).filter(([key])=>
-    /^(trace|head)\.(samples|subdivisions|smoothing)$/.test(key)||key==='surface.interpolation'||
+    /^(trace|head|nose)\.(samples|subdivisions|smoothing|local)$/.test(key)||key==='surface.interpolation'||
     sheet&&key.startsWith(sheet)));
   if(plan.region&&sheet){
     const pinned=resolveModelConfiguration(mesh.configurations,plan.region);

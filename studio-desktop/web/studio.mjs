@@ -1,3 +1,4 @@
+import {buildNose} from './mesh-nose.mjs';
 import {newThirdEyeSettings,scanFields,scanLensNames,stageAttention,validateThirdEyeSettings} from './stage-attention.mjs';
 import {eyeCameraViews,eyeModes,eyeSides,eyeViewMode,hasEyeRig,newEyeState,validateEyeState} from './stage-eye-state.mjs';
 import {createThirdEye,thirdEyeAttachment} from './stage-third-eye.mjs';
@@ -2572,15 +2573,15 @@ async function startStudio() {
       (caps.nativeUSDZ?button('Import USDZ asset','data-action="3d-usdz"'):'')+
       button('Import OBJ mesh','data-action="3d-import"')+
       button('Import rigged GLB','data-action="3d-character"')+button('Import photo relief','data-action="3d-relief"')+
-      button('New modeling mesh','data-action="mesh-new"')+button('New parametric Head','data-action="head-new"')+button('Create rig mesh','data-action="rigedit-create"')+'</div>';
+      button('New modeling mesh','data-action="mesh-new"')+button('New parametric Head','data-action="head-new"')+button('New parametric Nose','data-action="nose-new"')+button('Create rig mesh','data-action="rigedit-create"')+'</div>';
     const ui=stageUI(heading), {picker}=ui;
     return heading('3D stage',actions+(stage?'<div class="group">'+picker('Floor color','3d-stage-floor',stage.floor)+
       picker('Backdrop color','3d-stage-sky',stage.sky)+field('Key light (%)','3d-stage-light',stage.light,0,100,1)+'</div>':''))+
       (object?heading('Selected object',assetProperties(object)+
-        (object.topology?button(object.topology.head?'Edit Head':'Edit mesh topology','data-action="mesh-edit"'):'')+
+        (object.topology?button(object.topology.head?'Edit Head':object.topology.nose?'Edit Nose':'Edit mesh topology','data-action="mesh-edit"'):'')+
         (object.topology&&!object.topology.head?button('Duplicate model','data-action="mesh-duplicate"'):'')+
-        (object.topology?.head?button('Duplicate Head','data-action="head-duplicate"')+
-          button('Duplicate as Mesh','data-action="head-bake"'):'')+
+        (object.topology?.head?button('Duplicate Head','data-action="head-duplicate"'):'')+
+        (object.topology?.head||object.topology?.nose?button('Duplicate as Mesh','data-action="head-bake"'):'')+
         select('3D object','3d-select',stage.objects.map(item=>[item.id,item.name]),object.id)+
         textField('Object name','3d-object-name',object.name,100)+
         heading('Objects in camera','<ul data-camera-hierarchy></ul><small>Frustum check · distance to bounds center</small>')+
@@ -3793,15 +3794,20 @@ async function startStudio() {
 
   let meshWorkspace;
   async function action(key,details=null) {
-    if(['mesh-new','mesh-edit','mesh-duplicate','head-new','head-duplicate','head-bake'].includes(key)){
+    if(['mesh-new','mesh-edit','mesh-duplicate','head-new','nose-new','head-duplicate','head-bake'].includes(key)){
       if(key==='head-new'){
         addObject3D({...newObject3D('mesh',id(),'Head'),topology:buildHead(),width:1,height:1,depth:1,color:'#89959b'});
         switchTab('3D');
+      }else if(key==='nose-new'){
+        addObject3D({...newObject3D('mesh',id(),'Nose'),topology:buildNose(),width:1,height:1,depth:1,color:'#a6a6a6',roughness:1});
+        switchTab('3D');
       }else if(['mesh-duplicate','head-duplicate','head-bake'].includes(key)){
         const source=selectedObject3D();
-        if(!source?.topology||(key!=='mesh-duplicate'&&!source.topology.head))throw new Error('Select a compatible model in the 3D Stage.');
+        if(!source?.topology||(key==='head-duplicate'&&!source.topology.head)||
+          (key==='head-bake'&&!source.topology.head&&!source.topology.nose))throw new Error('Select a compatible model in the 3D Stage.');
         const baked=key==='head-bake';
         const topology=baked?copyHeadMesh(source.topology):JSON.parse(JSON.stringify(source.topology));
+        if(baked)delete topology.nose;
         addObject3D({...source,id:id(),name:source.name.slice(0,88)+(baked?' mesh':' copy'),topology});
         switchTab('3D');
       }else if(key==='mesh-new'){
@@ -5238,7 +5244,7 @@ async function startStudio() {
     }],
     ['3d-gobo',()=>{switchTab('3D');if(!using3D())stage3DAction('3d-toggle');
       $('panel').querySelector('[data-field="3d-stage-gobo"]').focus();}],
-    ['head-new',()=>action('head-new')],['mesh-new',()=>action('mesh-new')],['mesh-edit',()=>{switchTab('3D');return action('mesh-edit');}],
+    ['head-new',()=>action('head-new')],['nose-new',()=>action('nose-new')],['mesh-new',()=>action('mesh-new')],['mesh-edit',()=>{switchTab('3D');return action('mesh-edit');}],
     ['3d-import',()=>{switchTab('3D');return stage3DAction('3d-import');}],
     ['3d-character',()=>{switchTab('3D');return stage3DAction('3d-character');}],
     ['3d-dailies',()=>{switchTab('3D');return stage3DAction('3d-dailies');}],

@@ -1,4 +1,4 @@
-import {meshSurface} from './mesh-topology.mjs';
+import {meshSurface,meshVertexNormals} from './mesh-topology.mjs';
 import {traceSurfaceArtwork,traceSurfaceMapping,traceTriangleUVs} from './mesh-trace-surface.mjs';
 import {interleaved} from './stage3d-geometry.mjs';
 
@@ -12,7 +12,8 @@ export function preparedStageMesh(object){
   if(!meshes.has(key)){
     let bottom=Infinity;
     for(let i=1;i<surface.length;i+=3)bottom=Math.min(bottom,surface[i]);
-    meshes.set(key,{data:interleaved(surface,false,mapping?traceTriangleUVs(object.topology,mapping):null),bottom,mapping});
+    const normals=object.topology?.nose?meshVertexNormals(object.topology):null;
+    meshes.set(key,{data:interleaved(surface,false,mapping?traceTriangleUVs(object.topology,mapping):null,normals),bottom,mapping});
   }
   return meshes.get(key);
 }

@@ -1,3 +1,4 @@
+import {buildNose,noseFields} from './mesh-nose.mjs';
 import {automationDefaults} from './mesh-trace-automation.mjs';
 import {buildHead,contourDimensions,headDimensions,headSurfaceControls} from './mesh-head.mjs';
 import {constructionFields} from './mesh-trace-construction.mjs';
@@ -8,6 +9,7 @@ const hasOwn=(object,key)=>Object.prototype.hasOwnProperty.call(object,key);
 
 const headFields=[...headDimensions,...headSurfaceControls].map(([key])=>key);
 const ringFields=contourDimensions.map(([key])=>key);
+const noseKeys=[...noseFields.map(([key])=>key),'local','asymmetry'];
 const traceFields=constructionFields.map(([key])=>key);
 const toolFields=['primitive','size','height','segments','latitude','subdivisions','smoothing','loft-samples','loft-caps'];
 const knownFields=(fields,name)=>fields.includes(name);
@@ -23,6 +25,8 @@ function validParameter(key,value){
   const [group,a,b,c,other]=key.split('.');
   if(other!==undefined)return false;
   switch(group){
+    case 'nose':return b===undefined&&noseKeys.includes(a)&&
+      (['local','asymmetry'].includes(a)?typeof value==='boolean':Number.isFinite(value));
     case 'trace':return knownFields(traceFields,a)&&b===undefined&&Number.isFinite(value);
     case 'head':
       if(a==='ring')return /^[0-6]$/.test(b)&&
@@ -89,6 +93,7 @@ export function modelParameters(mesh){
   if(mesh.construction)assign('trace.',pick(mesh.construction.params,traceFields));
   if(mesh.traceSurface)assign('surface.',pick({...traceSurfaceDefaults,...mesh.traceSurface},Object.keys(traceSurfaceDefaults)));
   if(mesh.configurationTools)assign('tool.',pick(mesh.configurationTools,toolFields));
+  if(mesh.nose)assign('nose.',pick(mesh.nose,noseKeys));
   if(mesh.head){
     assign('head.',{...pick(mesh.head,headFields),structure:mesh.head.structure??null});
     mesh.head.rings.forEach((ring,i)=>assign('head.ring.'+i+'.',{...pick(ring,ringFields),relationship:ring.relationship??null}));
@@ -131,6 +136,7 @@ export function presetModelParameters(mesh,name){
   const values=modelParameters(mesh);
   const preset={
     'trace.samples':[24,48,64],'trace.subdivisions':[0,1,1],'trace.smoothing':[.18,.12,.026],
+    'nose.samples':[16,24,40],'nose.subdivisions':[1,1,1],'nose.smoothing':[.15,.2,.26],'nose.local':[false,false,false],
     'head.samples':[16,24,36],'head.subdivisions':[0,1,1],'head.smoothing':[.22,.35,.32],
     'surface.interpolation':[1.25,1,.45],
     'tool.segments':[12,24,48],'tool.latitude':[6,12,24],'tool.subdivisions':[0,1,2],
@@ -161,6 +167,7 @@ export async function activateModelConfiguration(mesh,name,rebuildSheet,selectPa
     });
     next={...next,...buildHead({...mesh.head,...settings,rings})};
   }
+  if(mesh.nose)next=buildNose({...mesh.nose,...section(values,'nose.')},next);
   if(mesh.construction){
     const params={...mesh.construction.params,...section(values,'trace.')};
     if(!equal(params,mesh.construction.params))next.construction={...mesh.construction,params};
@@ -191,7 +198,7 @@ export async function activateModelConfiguration(mesh,name,rebuildSheet,selectPa
 export const cameraDetailBands=['wide','medium','close','extreme'];
 export function defaultModelCameraDetail(topology){
   const config=topology?.configurations;
-  if(!config?.entries.length||!(topology.construction||topology.head))return null;
+  if(!config?.entries.length||!(topology.construction||topology.head||topology.nose))return null;
   const exact=name=>config.entries.find(entry=>entry.name.toLowerCase()===name)?.name;
   const low=exact('low')??config.active??config.entries[0].name;
   const medium=exact('medium')??low,high=exact('high')??medium;

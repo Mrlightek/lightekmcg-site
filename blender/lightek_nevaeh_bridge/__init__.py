@@ -1,7 +1,7 @@
 bl_info = {
     "name": "Lightek Nevaeh Bridge",
     "author": "LightekMCG",
-    "version": (1, 2, 1),
+    "version": (1, 2, 2),
     "blender": (3, 6, 0),
     "location": "3D Viewport or Image Editor > Sidebar > Nevaeh",
     "description": "Run Lightek Shot Tools requests from local Nevaeh",
@@ -23,7 +23,8 @@ from bpy.app.handlers import persistent
 
 CATALOG = json.loads(Path(__file__).with_name("operators.json").read_text(encoding="utf-8"))
 PREVIOUS_CATALOG = json.loads(Path(__file__).with_name("operators-3.4.3.json").read_text(encoding="utf-8"))
-CATALOGS = {tuple(catalog["version"]): catalog for catalog in (CATALOG, PREVIOUS_CATALOG)}
+DOCUMENTARY_CATALOG = json.loads(Path(__file__).with_name("operators-3.4.24.json").read_text(encoding="utf-8"))
+CATALOGS = {tuple(catalog["version"]): catalog for catalog in (CATALOG, PREVIOUS_CATALOG, DOCUMENTARY_CATALOG)}
 OPERATORS = CATALOG["operators"]
 TOKEN = re.compile("[0-9a-f]{32}", re.ASCII)
 MAX_MESSAGE = 8192
@@ -107,7 +108,7 @@ def connect(window):
     global _session, _lock, _window, _status, _active_catalog, OPERATORS
     catalog = installed_catalog()
     if catalog is None:
-        raise ValueError("Enable Lightek Studio 3.4.4 or 3.4.3 before connecting.")
+        raise ValueError("Enable Lightek Studio 3.4.24, 3.4.4 or 3.4.3 before connecting.")
     if _session:
         return
     path = root() / "connection.lock"
@@ -211,6 +212,10 @@ def invoke(item):
     if "RUNNING_MODAL" in result or "INTERFACE" in result:
         return "opened", f"{entry['label']} opened in Blender. Finish it in Blender and check the result there."
     if result == {"FINISHED"}:
+        if key in {"documentary_generate", "documentary_render", "documentary_status"}:
+            from lightek_blender_tools import documentary_workspace
+            state = "completed" if key == "documentary_status" else "opened"
+            return state, documentary_workspace.receipt() or "No Documentary production has started in this session."
         if key == "portrait_generate":
             return "opened", "Blender started artwork generation. Check progress in Photo to Portrait Rig."
         if key == "artwork_setup":

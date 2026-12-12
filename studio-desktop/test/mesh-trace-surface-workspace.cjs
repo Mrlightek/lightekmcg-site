@@ -131,6 +131,86 @@ const {chromium}=require('playwright');
     assert.notDeepEqual(resized.stage3d.objects[0].topology.points,painted.points);
     assert.deepEqual(resized.stage3d.objects[0].topology.workplanes,painted.workplanes);
     if(output)await writeFile(join(output,'Lightek-Leaf-Surface.ltkstudio'),JSON.stringify(study,null,2));
+    if(process.env.LTK_LEAF_MANUAL){
+      const manual=JSON.parse(await readFile(process.env.LTK_LEAF_MANUAL));
+      const old=manual.stage3d.objects[0].topology.workplanes.planes[0].sheets[0];
+      const image=item=>item.layers.find(l=>l.kind==='reference').image;
+      assert.equal(image(old).src,image(sheet).src);
+      const paths=old.layers.find(l=>l.kind==='outline').paths.filter(path=>!path.closed);
+      const leaf=structuredClone(study);
+      const layers=leaf.stage3d.objects[0].topology.workplanes.planes[0].sheets[0].layers;
+      layers.find(l=>l.kind==='outline').paths.push(...paths);
+      await load(leaf);await edit();
+      await f('construction-guides').uncheck();
+      await f('wp-labels').uncheck();
+      await f('wp-face').click();
+      await f('mode').selectOption('face');
+      await command('fit');
+      await capture('07-pigment-only');
+      await field('detailPaths').selectOption('drawn');
+      await field('detailColor').fill('#d5df9c');
+      await capture('08-veins-unlit');
+      await field('light').selectOption('studio');
+      await field('detailRelief').fill('.31');
+      await capture('09-veins-lit');
+      await f('view').selectOption('Orbit');
+      const target=await canvas.boundingBox();
+      await page.mouse.move(target.x+550,target.y+300);
+      await page.mouse.down({button:'right'});
+      await page.mouse.move(target.x+496,target.y+320,{steps:6});
+      await page.mouse.up({button:'right'});
+      await capture('10-veins-rotated');
+      await command('close');
+      const finished=await save();
+      const topology=finished.stage3d.objects[0].topology;
+      assert.deepEqual(topology.points,painted.points);
+      assert.deepEqual(topology.workplanes,leaf.stage3d.objects[0].topology.workplanes);
+      assert.equal(topology.traceSurface.detailColor,'#d5df9c');
+      assert.equal(topology.traceSurface.detailRelief,.31);
+      const verified=await page.evaluate(async ({stage,shot,paths})=>{
+        const {nativeMeshFrame}=await import('/metal-mesh.mjs');
+        const {renderStage3D}=await import('/stage3d-render.mjs');
+        const {bakeTraceSurface,traceSurfaceMapping}=await import('/mesh-trace-surface.mjs');
+        const mesh=stage.objects[0].topology;
+        const model=style=>({...mesh,traceSurface:{...mesh.traceSurface,...style}});
+        const mapping=traceSurfaceMapping(model({light:'reference'}));
+        const atlas=bakeTraceSurface(mapping);
+        const base=bakeTraceSurface(traceSurfaceMapping(model({light:'reference',detailPaths:'off'})));
+        const [bx,by]=mapping.bounds;
+        const samples=paths.map((path,i)=>{
+          // Use the middle of the midrib and the outer half of both sides of each branch.
+          const segments=i===0?[1]:[0,3];
+          return segments.map(index=>{
+            const a=path.knots[index].p,b=path.knots[index+1].p;
+            const x=Math.floor((.5+((a[0]+b[0])/2-bx.mid)/bx.size)*atlas.width);
+            const y=Math.floor((.5-((a[1]+b[1])/2-by.mid)/by.size)*atlas.height);
+            const j=(y*atlas.width+x)*4;
+            return atlas.bytes[j]-base.bytes[j];
+          });
+        });
+        const view={shot,scale:1,progress:0,time:0};
+        const packet=nativeMeshFrame(stage,view),draw=packet.draws.at(-1);
+        const rotated={...stage,objects:stage.objects.map(o=>({...o,rotation:30}))};
+        const render=source=>{
+          const frame=renderStage3D(source,view,320,180);
+          const proof=document.createElement('canvas');
+          proof.width=320;proof.height=180;
+          const ctx=proof.getContext('2d');ctx.drawImage(frame,0,0);
+          return ctx.getImageData(0,0,320,180).data;
+        };
+        const on=render(rotated);
+        rotated.objects[0].topology=model({detailRelief:0});
+        const off=render(rotated);
+        const responsive=on.reduce((sum,value,i)=>sum+(Math.abs(value-off[i])>3?1:0),0);
+        return {samples,normal:!!packet.textures[draw.maps[2]],responsive};
+      },{stage:finished.stage3d,shot:finished.shots[0],paths});
+      console.log(verified);
+      assert.ok(verified.samples.flat().every(delta=>delta>10));
+      assert.ok(verified.normal&&verified.responsive>10);
+      await load(finished);await edit();
+      assert.equal(await field('detailPaths').inputValue(),'drawn');
+      if(output)await writeFile(join(output,'Lightek-Leaf-Veins.ltkstudio'),JSON.stringify(finished,null,2));
+    }
     assert.deepEqual(errors,[]);
     console.log('Leaf previews, source-color bands, Stage texture packet, and save/reopen passed.');
   }finally{await browser.close();}

@@ -54,7 +54,8 @@ function parts(object,time){
       for(let i=1;i<surface.length;i+=3)bottom=Math.min(bottom,surface[i]);
       imported.set(key,{data:interleaved(surface,false,mapping?traceTriangleUVs(object.topology,mapping):null),bottom});
     }
-    const style=mapping?{...object,base:[1,1,1],traceMap:traceSurfaceArtwork(mapping).canvas,
+    const artwork=mapping?traceSurfaceArtwork(mapping):null;
+    const style=artwork?{...object,base:[1,1,1],traceMap:artwork.canvas,traceNormal:artwork.normal,
       traceUnlit:mapping.style.light==='reference'}:object;
     return [{...imported.get(key),style}];
   }
@@ -93,12 +94,15 @@ export function nativeMeshFrame(stage,view,known=new Set()){
       geometries.set(data,count);
       count+=data.length/8;
     }
-    const maps=[...['baseMap','surfaceMap','normalMap'].map(key=>texture(prepareImage(key==='baseMap'&&style.traceMap?style.traceMap:textureImage(style[key])))),
+    const maps=[...['baseMap','surfaceMap','normalMap'].map(key=>{
+        const artwork=key==='baseMap'?style.traceMap:key==='normalMap'?style.traceNormal:null;
+        return texture(prepareImage(artwork??textureImage(style[key])));
+      }),
       texture(options.lettering?signImage(style):null)];
     const tint=(style.base??rgb(style.color)).slice(0,3);
     draws.push({start:geometries.get(data),count:data.length/8,maps,
       values:[...position,rotation*Math.PI/180,...scale,options.ground??0,...tint,style.roughness,
-        style.metallic,style.shading==='skin'?1:style.shading==='hair'?2:0,options.lettering?1:0,options.glow??0,style.traceUnlit?2:options.unlit??0,0,0,0]});
+        style.metallic,style.shading==='skin'?1:style.shading==='hair'?2:0,options.lettering?1:0,options.glow??0,style.traceUnlit?2:options.unlit??0,style.traceNormal?1:0,0,0]});
   }
   add(built.floor,{color:stage.floor,roughness:1,metallic:0},[0,-.013,0],[1,1,1],0,{ground:1});
   for(const object of stage.objects){

@@ -68,3 +68,37 @@ assert.deepEqual(traceSurfaceMapping(detached).uv,mapping.uv);
 assert.deepEqual(bakeTraceSurface(traceSurfaceMapping(JSON.parse(JSON.stringify(mesh)))),atlas);
 assert.throws(()=>validateTraceSurface({...mesh,traceSurface:{...mesh.traceSurface,valueStrength:2}}),/Invalid linked trace surface/);
 console.log('Registered UVs, continuous and pointillist pigment, stipple values, resize, detach and save round-trip passed.');
+
+const veins=[[[0,-.5],[0,.5]],[[-.24,.31],[0,.10],[.24,.31]]].map(points=>({
+  kind:'line',closed:false,width:.016,knots:points.map(p=>contourKnot([...p,0]))
+}));
+const detailedSheet={...registered,layers:registered.layers.map(layer=>layer.kind==='outline'?
+  {...layer,paths:[outline,...veins]}:layer)};
+const detailedPlane={...plane,sheets:{0:detailedSheet}};
+const detailSettings={detailPaths:'drawn',detailWidth:1.4,detailColor:'#e9e9a2',detailRelief:.4,valueStrength:0};
+const detailed={...mesh,workplanes:{...mesh.workplanes,planes:[detailedPlane]},traceSurface:{...mesh.traceSurface,...detailSettings}};
+const detailAtlas=model=>bakeTraceSurface(traceSurfaceMapping(model));
+const unlit=detailAtlas(detailed);
+const lit=detailAtlas({...detailed,traceSurface:{...detailed.traceSurface,light:'studio'}});
+assert.ok(pixel(unlit,.5,.45)[0]>205);
+assert.ok(pixel(unlit,.35,.314)[0]>205);
+assert.deepEqual(pixel(unlit,.12,.52),pixel(atlas,.12,.52));
+assert.deepEqual(lit.bytes,unlit.bytes,'relief is separate from pigmentation');
+assert.ok(lit.normalBytes.some((n,i)=>i%4===0&&n!==128));
+assert.notDeepEqual(lit.previewBytes,lit.bytes);
+assert.equal(unlit.normalBytes,undefined);
+const styleAtlas=update=>detailAtlas({...detailed,traceSurface:{...detailed.traceSurface,...update}});
+assert.notDeepEqual(styleAtlas({detailWidth:2.2}).bytes,unlit.bytes);
+assert.notDeepEqual(styleAtlas({detailColor:'#abc369'}).bytes,unlit.bytes);
+assert.equal(styleAtlas({light:'studio',detailRelief:0}).normalBytes,undefined);
+assert.deepEqual(detailAtlas(build(detailed,{...spec,width:1.1,depth:.18})),unlit);
+const outlineEdit={...outline,knots:outline.knots.map((knot,i)=>i!==0?knot:
+  Object.fromEntries(Object.entries(knot).map(([part,[x,y,z]])=>[part,[x-.06,y,z]])))};
+const reshapedPlane={...detailedPlane,sheets:{0:{...detailedSheet,layers:detailedSheet.layers.map(layer=>
+  layer.kind==='outline'?{...layer,paths:[outlineEdit,...veins]}:layer)}}};
+const reshape=refreshTraceConstruction({...detailed,workplanes:{...mesh.workplanes,planes:[reshapedPlane]}},detailed);
+const reshapeMapping=traceSurfaceMapping(reshape);
+const centerU=.5-reshapeMapping.bounds[0].mid/reshapeMapping.bounds[0].size;
+assert.ok(pixel(detailAtlas(reshape),centerU,.45)[0]>205);
+assert.deepEqual(reshapedPlane.sheets[0].layers.find(l=>l.kind==='outline').paths.slice(1),veins);
+console.log('Vein registration, independent relief, color and thickness, resize and contour edits passed.');

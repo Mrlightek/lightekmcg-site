@@ -71,7 +71,8 @@ fragment float4 stageSurface(Raster in [[stage_in]], constant Stage &stage [[buf
         float3 t=dp*dv.y-dq*du.y, b=dq*du.x-dp*dv.x;
         float denom=max(dot(t,t),dot(b,b));
         if(denom>1e-12){
-            float inv=rsqrt(denom);
+            float handedness=obj.effects.y>.5 && du.x*dv.y-du.y*dv.x<0.0?-1.0:1.0;
+            float inv=rsqrt(denom)*handedness;
             float3 mapped=normalMap.sample(sampleMap,in.uv).xyz*2.0-1.0;
             n=normalize(float3x3(t*inv,b*inv,n)*mapped);
         }

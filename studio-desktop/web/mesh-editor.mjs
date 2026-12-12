@@ -445,7 +445,8 @@ export function mountMeshEditor(root) {
     const wire = shading.value === 'Wireframe';
     const light = unit(add(basis[2], add(scale(basis[1], .8), scale(basis[0], -.5))));
     const mapping=wire?null:traceSurfaceMapping(mesh);
-    const artwork=mapping?traceSurfaceArtwork(mapping):null;
+    const atlas=mapping?traceSurfaceArtwork(mapping):null;
+    const artwork=atlas?.preview??atlas;
     for (const {face, ids, xy} of triangles) {
       if (wire && !(mode.value === 'face' && selected.includes(face))) continue;
       const value = 32 + Math.round(115 * Math.max(0, dot(normal(mesh, ids), light)));

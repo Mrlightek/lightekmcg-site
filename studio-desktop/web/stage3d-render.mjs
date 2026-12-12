@@ -400,7 +400,7 @@ function createRenderer(canvas) {
     gl.bindTexture(gl.TEXTURE_2D,lettering?signTexture(style):empty);
     const flags=['baseMap','surfaceMap','normalMap'].map((key,i)=>{
       gl.activeTexture(gl.TEXTURE1+i);
-      const texture=materialMap(style[key],key==='baseMap'?style.traceMap:null);
+      const texture=materialMap(style[key],key==='baseMap'?style.traceMap:key==='normalMap'?style.traceNormal:null);
       gl.bindTexture(gl.TEXTURE_2D,texture||empty);
       return Number(!!texture);
     });
@@ -411,7 +411,8 @@ function createRenderer(canvas) {
     if(!object.rig){
       const mesh=geometry(object);
       const mapping=traceSurfaceMapping(object.topology);
-      const style=mapping?{...object,base:[1,1,1],traceMap:traceSurfaceArtwork(mapping).canvas,
+      const artwork=mapping?traceSurfaceArtwork(mapping):null;
+      const style=artwork?{...object,base:[1,1,1],traceMap:artwork.canvas,traceNormal:artwork.normal,
         traceUnlit:mapping.style.light==='reference'}:object;
       return mesh?[{mesh,style}]:[];
     }

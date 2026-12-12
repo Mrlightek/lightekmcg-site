@@ -35,6 +35,14 @@ const constructionMarkup=`
         <option value="studio">Lit material</option>
         <option value="reference">Unlit reference color</option>
       </select></label>
+      <label>Internal tracing paths <select data-surface-field="detailPaths">
+        <option value="off">Hide on surface</option>
+        <option value="all">All open paths</option>
+        <option value="drawn">Hand-drawn open paths</option>
+      </select></label>
+      <label>Trace line thickness <input type="range" min=".4" max="3" step=".05" data-surface-field="detailWidth"></label>
+      <label>Trace line color <input type="color" data-surface-field="detailColor"></label>
+      <label>Trace relief <input type="range" min="0" max="1" step=".01" data-surface-field="detailRelief"></label>
       <label>Surface value strength <input type="range" min="0" max="1" step=".01" data-surface-field="valueStrength"></label>
     </fieldset>
   </details>`;
@@ -62,12 +70,15 @@ function mountConstruction(panel,api,automation){
     guides.disabled=!recipe;
     const surface=panel.querySelector('[data-construction-surface]');
     surface.hidden=!api.surfaceAvailable()||!!recipe&&!linked;
-    const style=api.appearance()??traceSurfaceDefaults;
+    const style={...traceSurfaceDefaults,...api.appearance()};
+    const pigment=['smooth','points'].includes(style.appearance);
     for(const input of surface.querySelectorAll('[data-surface-field]')){
       const name=input.dataset.surfaceField;
       input.value=style[name];
       input.disabled=(name==='light'&&style.appearance==='clay')||
-        (name==='valueStrength'&&(style.light==='reference'||!['smooth','points'].includes(style.appearance)));
+        (name==='valueStrength'&&(style.light==='reference'||!pigment))||
+        (name.startsWith('detail')&&(!pigment||(name!=='detailPaths'&&style.detailPaths==='off')||
+          (name==='detailRelief'&&style.light==='reference')));
     }
     status.textContent=linked?recipe.stage==='profiles'?'Four linked construction contours':recipe.stage==='loft'?
       'Closed native loft':'Closed native surface · Smoothing applied '+Math.round(api.appliedSmoothing()*1000)/10+'%':'';
@@ -87,7 +98,7 @@ function mountConstruction(panel,api,automation){
     const field=event.target.dataset.surfaceField;
     if(field){
       try{
-        api.surfaceAppearance({[field]:field==='valueStrength'?event.target.valueAsNumber:event.target.value});
+        api.surfaceAppearance({[field]:event.target.type==='range'?event.target.valueAsNumber:event.target.value});
         api.status('');
       }catch(error){fail(error);}
       return;

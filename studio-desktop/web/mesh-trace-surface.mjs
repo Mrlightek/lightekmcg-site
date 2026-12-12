@@ -1,8 +1,12 @@
+import {sampleContour} from './mesh-contours.mjs';
 import {constructionRegistration} from './mesh-trace-construction.mjs';
 import {planeCoordinates} from './mesh-workplanes.mjs';
 import {meshTriangles} from './mesh-topology.mjs';
 
-export const traceSurfaceDefaults={appearance:'clay',light:'studio',valueStrength:.25};
+const detailDefaults={detailPaths:'off',detailWidth:1.2,detailColor:'#c7d68c',detailRelief:.22};
+export const traceSurfaceDefaults={appearance:'clay',light:'studio',valueStrength:.25,...detailDefaults};
+const pathModes=['off','all','drawn'];
+const range=(value,min,max)=>Number.isFinite(value)&&value>=min&&value<=max;
 const appearances=['clay','smooth','points','values'];
 const clamp=(n,min=0,max=1)=>Math.min(max,Math.max(min,n));
 const neutral=[157,164,165];
@@ -22,6 +26,10 @@ export function validateTraceSurface(mesh){
   if(!style||!appearances.includes(style.appearance)||!['studio','reference'].includes(style.light)||
     !Number.isFinite(style.valueStrength)||style.valueStrength<0||style.valueStrength>1||
     (!mesh.construction&&!style.anchor))throw new Error('Invalid linked trace surface settings.');
+  const detail={...detailDefaults,...style};
+  if(!pathModes.includes(detail.detailPaths)||!range(detail.detailWidth,.4,3)||
+    typeof detail.detailColor!=='string'||!/^#[0-9a-f]{6}$/i.test(detail.detailColor)||
+    !range(detail.detailRelief,0,1))throw new Error('Invalid trace detail settings.');
   // A linked mesh may be returned to the construction-contour step before lofting again.
   if(!mesh.construction||mesh.points.length)registration(mesh);
 }
@@ -35,7 +43,7 @@ export function traceSurfaceMapping(mesh){
     const [u,v]=planeCoordinates(frame,point);
     return [clamp(.5+(u-bounds[0].mid)/dimensions[0]),clamp(.5-(v-bounds[1].mid)/dimensions[1])];
   });
-  const result={sheet,bounds,uv,style};
+  const result={sheet,bounds,uv,style:{...detailDefaults,...style}};
   caches.set(mesh,result);
   return result;
 }
@@ -44,14 +52,18 @@ export function traceTriangleUVs(mesh,mapping){
   return meshTriangles(mesh).flatMap(({ids})=>ids.flatMap(i=>mapping.uv[i]));
 }
 
+// Both vector strokes and point samples use the same tracing-sheet projection.
+function sheetPixel([u,v],[x,y]){
+  return [(.5+(x-u.mid)/u.size)*size-.5,(.5-(y-v.mid)/v.size)*size-.5];
+}
+
 function samplesFor(mapping,kind){
   const [u,v]=mapping.bounds;
   const layer=mapping.sheet.layers.find(item=>item.kind===kind);
-  return layer.dots.map(({p,radius,ink})=>({
-    x:(.5+(p[0]-u.mid)/u.size)*size-.5,y:(.5-(p[1]-v.mid)/v.size)*size-.5,
-    rx:radius/u.size*size,ry:radius/v.size*size,
-    values:kind==='stipple'?[ink]:rgb(ink)
-  }));
+  return layer.dots.map(({p,radius,ink})=>{
+    const [x,y]=sheetPixel(mapping.bounds,p);
+    return {x,y,rx:radius/u.size*size,ry:radius/v.size*size,values:kind==='stipple'?[ink]:rgb(ink)};
+  });
 }
 
 function continuous(samples,channels,fallback){
@@ -90,6 +102,60 @@ function continuous(samples,channels,fallback){
   return (i,c)=>filled[i]?out[i*stride+c+1]:fallback[c];
 }
 
+function detailCoverage(mapping){
+  const {bounds,sheet,style:{appearance,detailPaths,detailWidth}}=mapping;
+  if(!['smooth','points'].includes(appearance)||!detailPaths||detailPaths==='off')return null;
+  const paths=sheet.layers.find(layer=>layer.kind==='outline').paths.filter(path=>
+    !path.closed&&path.knots.length>=2&&(detailPaths==='all'||!path.generated));
+  if(!paths.length)return null;
+  const coverage=new Float32Array(size*size);
+  const step=bounds.map(({size:span})=>span/size),feather=Math.min(...step);
+  for(const path of paths){
+    const radius=path.width*detailWidth*.5;
+    const pad=step.map(n=>(radius+feather)/n);
+    const count=(path.knots.length-1)*8;
+    const points=path.kind==='line'?path.knots.map(knot=>knot.p):
+      Array.from({length:count+1},(_,i)=>sampleContour(path,i/count));
+    const projected=points.map(point=>sheetPixel(bounds,point));
+    for(let j=1;j<points.length;j++){
+      const [a,b]=projected.slice(j-1,j+1);
+      const dx=(b[0]-a[0])*step[0],dy=(b[1]-a[1])*step[1],length=dx*dx+dy*dy;
+      if(!length)continue;
+      const left=Math.max(0,Math.ceil(Math.min(a[0],b[0])-pad[0]));
+      const right=Math.min(size-1,Math.floor(Math.max(a[0],b[0])+pad[0]));
+      const top=Math.max(0,Math.ceil(Math.min(a[1],b[1])-pad[1]));
+      const bottom=Math.min(size-1,Math.floor(Math.max(a[1],b[1])+pad[1]));
+      for(let y=top;y<=bottom;y++)for(let x=left;x<=right;x++){
+        const px=(x-a[0])*step[0],py=(y-a[1])*step[1];
+        const t=clamp((px*dx+py*dy)/length);
+        const alpha=clamp((radius-Math.hypot(px-t*dx,py-t*dy))/feather+.5);
+        const index=y*size+x;
+        coverage[index]=Math.max(coverage[index],alpha);
+      }
+    }
+  }
+  return coverage;
+}
+
+function detailMaterial(bytes,coverage,style){
+  const ink=rgb(style.detailColor);
+  for(let i=0;i<coverage.length;i++)for(let c=0;c<3;c++)
+    bytes[i*4+c]+=(ink[c]-bytes[i*4+c])*coverage[i];
+  if(style.light!=='studio'||!style.detailRelief)return {};
+  const normalBytes=new Uint8ClampedArray(bytes.length),previewBytes=bytes.slice();
+  const relief=style.detailRelief*.8;
+  for(let i=0;i<coverage.length;i++){
+    const x=i%size,y=Math.floor(i/size),offset=i*4;
+    const dx=(coverage[y*size+Math.max(0,x-1)]-coverage[y*size+Math.min(size-1,x+1)])*relief;
+    const dy=(coverage[Math.max(0,y-1)*size+x]-coverage[Math.min(size-1,y+1)*size+x])*relief;
+    const length=Math.hypot(dx,dy,1);
+    normalBytes.set([127.5+127.5*dx/length,127.5+127.5*dy/length,127.5+127.5/length,255],offset);
+    const shade=1+.34*(dx+dy)/length;
+    for(let c=0;c<3;c++)previewBytes[offset+c]*=shade;
+  }
+  return {normalBytes,previewBytes};
+}
+
 export function bakeTraceSurface(mapping){
   const {appearance,light,valueStrength}=mapping.style;
   const pigment=samplesFor(mapping,'pigment'),stipple=samplesFor(mapping,'stipple');
@@ -119,21 +185,27 @@ export function bakeTraceSurface(mapping){
       }
     }
   }
-  return {width:size,height:size,bytes};
+  const coverage=detailCoverage(mapping);
+  return {width:size,height:size,bytes,...(coverage?detailMaterial(bytes,coverage,mapping.style):{})};
 }
 
 export function traceSurfaceArtwork(mapping){
   const {sheet,bounds,style}=mapping;
-  const key=JSON.stringify([bounds,style.appearance,style.light,style.valueStrength]);
+  const key=JSON.stringify([bounds,style.appearance,style.light,style.valueStrength,
+    style.detailPaths,style.detailWidth,style.detailColor,style.detailRelief]);
   if(!atlasCache.has(sheet))atlasCache.set(sheet,new Map());
   const atlas=atlasCache.get(sheet);
   if(atlas.has(key))return atlas.get(key);
-  const {width,height,bytes}=bakeTraceSurface(mapping);
-  const canvas=document.createElement('canvas');
-  canvas.width=width;canvas.height=height;
-  const ctx=canvas.getContext('2d');
-  ctx.putImageData(new ImageData(bytes,width,height),0,0);
-  const result={canvas,bytes,width,height};
+  const {width,height,bytes,normalBytes,previewBytes}=bakeTraceSurface(mapping);
+  function texture(pixels){
+    const canvas=document.createElement('canvas');
+    canvas.width=width;canvas.height=height;
+    canvas.getContext('2d').putImageData(new ImageData(pixels,width,height),0,0);
+    return canvas;
+  }
+  const canvas=texture(bytes);
+  const result={canvas,bytes,width,height,normal:normalBytes?texture(normalBytes):null,
+    preview:previewBytes?{canvas:texture(previewBytes),bytes:previewBytes,width,height}:null};
   if(atlas.size===4)atlas.delete(atlas.keys().next().value);
   atlas.set(key,result);
   return result;

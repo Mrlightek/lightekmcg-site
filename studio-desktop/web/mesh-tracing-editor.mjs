@@ -342,9 +342,9 @@ export function mountTracing(panel,api){
   };
 }
 
-export function drawTracing(ctx,sheet,frame,screen,{zoom,reference,selected,clipped,drawReference,active}){
+export function drawTracing(ctx,sheet,frame,screen,{zoom,reference,selected,clipped,drawReference,active,registered=false,outlinesOnly=false}){
   const map=p=>screen(planePoint(frame,p[0],p[1]));
-  const textInk='#174c60';
+  const textInk=registered?'#ffd295':'#174c60';
   const stroke=(points,color,width,close=false,fill=false)=>{
     const projected=points.map(map);
     if(!projected.length||projected.some(clipped))return;
@@ -354,14 +354,14 @@ export function drawTracing(ctx,sheet,frame,screen,{zoom,reference,selected,clip
     if(fill){ctx.fillStyle=color;ctx.fill();}
     else{ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineJoin='round';ctx.lineCap='round';ctx.stroke();}
   };
-  if(sheet.backlight){
+  if(sheet.backlight&&!outlinesOnly){
     const wide=reference?.width??1.6,tall=reference?wide/reference.aspect:1.3;
     const u=reference?.u??0,v=reference?.v??0;
     const bounds=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([x,y])=>[u+x*wide*.515,v+y*tall*.515]);
     stroke(bounds,'#edf3f0',1,true,true);
   }
   for(const layer of sheet.layers){
-    if(!layer.visible||layer.opacity===0)continue;
+    if(!layer.visible||layer.opacity===0||registered&&layer.kind!==(outlinesOnly?'outline':'reference'))continue;
     ctx.save();ctx.globalAlpha=layer.opacity;
     if(layer.kind==='reference')drawReference(layer.image,layer.opacity);
     const picked=selected(layer);
@@ -369,7 +369,7 @@ export function drawTracing(ctx,sheet,frame,screen,{zoom,reference,selected,clip
       const count=Math.max(12,path.knots.length*12);
       const points=path.kind==='bezier'&&path.knots.length>1?
         Array.from({length:count+1},(_,j)=>sampleContour(path,j/count)):path.knots.map(k=>k.p);
-      stroke(points,pathInk,Math.max(.7,path.width*zoom),path.closed);
+      stroke(points,registered?textInk:pathInk,Math.max(registered?1.9:.7,path.width*zoom),path.closed);
       if(path.knots.length===1){
         const p=map(path.knots[0].p);
         ctx.fillStyle=pathInk;ctx.fillRect(p[0]-2,p[1]-2,4,4);

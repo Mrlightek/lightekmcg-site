@@ -5,6 +5,7 @@ import {rebuildConfiguredTracing} from './mesh-trace-automation-editor.mjs';
 import {traceSurfaceArtwork,traceSurfaceDefaults,traceSurfaceMapping} from './mesh-trace-surface.mjs';
 import {paintTraceTriangle} from './mesh-trace-surface-preview.mjs';
 import {detachTraceConstruction,editConstructionProfile,editConstructionSurface,refreshTraceConstruction} from './mesh-trace-construction.mjs';
+import {planePoint} from './mesh-workplanes.mjs';
 import {mountWorkplanes,workplaneMarkup} from './mesh-workplane-editor.mjs';
 import {buildHead, changeHeadRing, defaultHeadRelationship, headDimensions, contourDimensions, headFrames, headRegions, headSurfaceControls, headWithContour, updateHeadRelationship, withHeadDetail} from './mesh-head.mjs';
 import {contourKnot, contourRing, loftContours, sampleContour, smoothContour} from './mesh-contours.mjs';
@@ -43,8 +44,9 @@ export function mountMeshEditor(root) {
         <button type="button" data-mesh="close">Done</button></header>
       <div class="mesh-bar">
         <label>Select <select data-mode><option value="vertex">Vertex</option><option value="edge">Edge</option><option value="face">Face</option><option value="curve">Contour</option></select></label>
-        <label>View <select data-view><option>Front</option><option value="Side">Right profile</option><option value="Left">Left profile</option><option>Top</option><option>Underside</option><option>Basal</option><option value="Orbit">Perspective</option><option value="Paper">Work plane</option></select></label>
+        <label>View <select data-view><option>Front</option><option value="Side">Right profile</option><option value="Left">Left profile</option><option>Top</option><option>Underside</option><option>Basal</option><option value="Orbit">Perspective</option><option value="Paper">Work plane</option><optgroup label="Registered tracing sheets" data-trace-views hidden><option value="XY">XY · Frontal overlay</option><option value="YZ">YZ · Profile overlay</option><option value="XZ">XZ · Basal overlay</option></optgroup></select></label>
         <label>Shading <select data-shading><option>Solid</option><option>Wireframe</option><option>Matte</option></select></label>
+        <label data-overlay-controls hidden>Mesh opacity <input aria-label="Overlay mesh opacity" type="range" min="0" max="100" value="48" data-overlay-opacity></label>
         <button type="button" data-mesh="fit">Fit view</button>
         <button type="button" data-mesh="undo">Undo</button><button type="button" data-mesh="redo">Redo</button>
         <span data-mesh-count></span>
@@ -97,7 +99,7 @@ export function mountMeshEditor(root) {
               ${headFields(noseFields,'nose').replaceAll('data-head-','data-nose-')}
               <label><input type="checkbox" data-nose-flag="asymmetry"> Allow asymmetry</label>
               <label><input type="checkbox" data-nose-flag="local"> Refine under the tip and alae</label>
-              <button type="button" data-mesh="nose-fit-tracing">Fit dimensions to tracing sheets</button>
+              <button type="button" data-mesh="nose-fit-tracing">Fit construction to tracing sheets</button>
             </fieldset>
           </section>
           <fieldset data-baked-only><legend>Primitives</legend>
@@ -186,7 +188,13 @@ export function mountMeshEditor(root) {
         <span data-mesh-status role="status"></span></footer>
     </div>`;
   const get = selector => root.querySelector(selector);
-  const canvas = get('canvas'), ctx = canvas.getContext('2d'), view = get('[data-view]');
+  const canvas = get('canvas'), view = get('[data-view]');
+  const display=canvas.getContext('2d'), overlayCanvas=document.createElement('canvas');
+  overlayCanvas.width=width;overlayCanvas.height=height;
+  const overlay=overlayCanvas.getContext('2d'),opacity=get('[data-overlay-opacity]');
+  let ctx=display,viewingRegistration=false;
+  const traceViews=get('[data-trace-views]');
+  const tracingView=()=>paper.tracingView(view.value);
   const mode = get('[data-mode]'), brush = get('[data-brush]'), place = get('[data-place]');
   const axes = [...root.querySelectorAll('[data-axis]')];
   let mesh, save, finished, opener, selected, history, redo, center, zoom, basis, projected, triangles, edges;
@@ -461,6 +469,13 @@ export function mountMeshEditor(root) {
     return [width / 2 + dot(delta, basis[0]) * size, height / 2 - dot(delta, basis[1]) * size, depth];
   };
   function fit() {
+    const registered=tracingView();
+    if(registered?.image){
+      const {frame,image}=registered;
+      center=planePoint(frame,image.u,image.v);
+      zoom=Math.min((width-130)/image.width,(height-100)/(image.width/image.aspect));
+      return;
+    }
     const points = mode.value === 'curve' ? [...mesh.points, ...contours().flatMap(c => c.knots.map(k => k.p))] : mesh.points;
     if (!points.length) {
       center = [0, 0, 0];
@@ -478,12 +493,17 @@ export function mountMeshEditor(root) {
 
   function paint() {
     const ca = Math.cos(yaw), sa = Math.sin(yaw), cb = Math.cos(pitch), sb = Math.sin(pitch);
-    const working=view.value==='Paper'?paper.workingFrame():null;
+    const registered=tracingView();
+    for(const option of traceViews.children)option.disabled=!paper.tracingView(option.value);
+    traceViews.hidden=[...traceViews.children].every(option=>option.disabled);
+    viewingRegistration=!!registered;
+    get('[data-overlay-controls]').hidden=!registered;
+    const working=registered?.frame??(view.value==='Paper'?paper.workingFrame():null);
     basis=working?[working.right,working.up,working.normal]:
       view.value==='Paper'?views.Front:views[view.value]??[[ca,0,-sa],[-sa*sb,cb,-ca*sb],[sa*cb,sb,ca*cb]];
     projected = mesh.points.map(screen);
     edges = meshEdges(mesh);
-    const matte=shading.value==='Matte',normals=matte?meshVertexNormals(mesh):null;
+    const matte=shading.value==='Matte'||!!registered&&shading.value!=='Wireframe',normals=matte?meshVertexNormals(mesh):null;
     triangles = meshTriangles(mesh).map((part,i) => ({
       index:i,
       ...part, xy: part.ids.map(id => projected[id]),
@@ -495,7 +515,12 @@ export function mountMeshEditor(root) {
     })).sort((a, b) => a.depth - b.depth);
     ctx.fillStyle = '#15191f';
     ctx.fillRect(0, 0, width, height);
-    if(!matte&&!paper.draw(ctx,screen,{center,zoom,distance:cameraDistance,perspective:perspective()}))drawGrid();
+    const planeView={center,zoom,distance:cameraDistance,perspective:perspective(),registered:view.value};
+    if(registered){
+      paper.draw(ctx,screen,planeView);
+      overlay.clearRect(0,0,width,height);
+      ctx=overlay;
+    }else if(!matte&&!paper.draw(ctx,screen,{...planeView,registered:null}))drawGrid();
     const wire = shading.value === 'Wireframe';
     const light = unit(add(scale(basis[2],matte?.78:1), add(scale(basis[1], .8), scale(basis[0], -.5))));
     const mapping=wire||matte?null:traceSurfaceMapping(mesh);
@@ -536,7 +561,29 @@ export function mountMeshEditor(root) {
       ctx.lineWidth = active ? 4 : wire ? 2.2 : 1.5;
       ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke();
     });
-    if (!matte&&mode.value === 'vertex') projected.forEach(([x, y, z], id) => {
+    if(registered){
+      ctx=display;
+      ctx.save();
+      ctx.globalAlpha=opacity.valueAsNumber/100;
+      ctx.drawImage(overlayCanvas,0,0);
+      ctx.restore();
+      paper.draw(ctx,screen,{...planeView,outlinesOnly:true});
+      if(view.value==='XZ'&&opacity.valueAsNumber){
+        ctx.save();
+        ctx.setLineDash([5,3]);ctx.strokeStyle='#8ef1ee';ctx.lineWidth=1.75;
+        for(const inlet of mesh.noseInlets??[]){
+          if(!inlet.rim?.length||!inlet.rim.every(id=>projected[id]))continue;
+          ctx.beginPath();
+          inlet.rim.forEach((id,i)=>{
+            const [x,y]=projected[id];
+            if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);
+          });
+          ctx.closePath();ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+    if (!registered&&!matte&&mode.value === 'vertex') projected.forEach(([x, y, z], id) => {
       const occluded = depthCheck && (surfaceAt([x, y])?.depth ?? -Infinity) > z + .004;
       const active = selected.includes(id);
       if (occluded && !active) return;
@@ -546,14 +593,15 @@ export function mountMeshEditor(root) {
         ctx.font = '15px system-ui'; ctx.fillText(String(id + 1), x + 9, y - 8);
       }
     });
-    if (!matte&&mode.value === 'curve') drawContours();
+    if (!registered&&!matte&&mode.value === 'curve') drawContours();
     if(!matte)paper.cursor(ctx,screen);
     if (!matte&&hover && brush.value) {
       ctx.strokeStyle = '#ffc080'; ctx.lineWidth = 1.5;
       circle(ctx, ...hover, Number(get('[data-radius]').value) * zoom * projectionScale(surfaceAt(hover)?.depth ?? 0)); ctx.stroke();
     }
     ctx.fillStyle = '#bbd0dd'; ctx.font = '15px system-ui';
-    ctx.fillText((perspective() ? 'Perspective · right-drag to orbit' : view.value) + ' · ' + shading.value, 18, 30);
+    ctx.fillText(registered?view.value+' · Amber trace · Gray mesh'+(view.value==='XZ'?' · Cyan opening rims':''):
+      (perspective() ? 'Perspective · right-drag to orbit' : view.value) + ' · ' + shading.value, 18, 30);
     const vertex = mode.value === 'vertex' && selected.length === 1 ? mesh.points[selected[0]] : null;
     get('[data-mesh-count]').textContent = mesh.points.length + ' vertices · ' + edges.length + ' edges · ' + mesh.faces.length + ' faces' +
       (mode.value === 'curve' ? ' · ' + contours().length + ' contours' : '') +
@@ -782,7 +830,8 @@ export function mountMeshEditor(root) {
       if(operation==='nose-fit-tracing'){
         const before=mesh;
         replace(fitNoseToTracing(mesh),true);remember(before);selected=[];
-        status('Dimensions measured from the frontal and side outlines.');syncHead();syncCurves();fit();paint();
+        status(mesh.nose.profile?.rims?'Construction fitted from the registered tracing sheets.':
+          'Dimensions measured from the frontal and side outlines.');syncHead();syncCurves();fit();paint();
         return;
       }
       const contourDelete=operation==='delete'&&mode.value==='curve';
@@ -1067,7 +1116,13 @@ export function mountMeshEditor(root) {
   canvas.addEventListener('pointercancel', () => finishGesture(true));
   canvas.addEventListener('lostpointercapture', () => finishGesture(true));
   canvas.addEventListener('pointerleave', () => { hover = null; paper.move(null); paint(); });
-  view.addEventListener('change', paint);
+  view.addEventListener('change',()=>{
+    const registration=tracingView();
+    if(registration)paper.selectTracingPlane(registration.plane);
+    if(registration||viewingRegistration)fit();
+    paint();
+  });
+  opacity.addEventListener('input',paint);
   shading.addEventListener('change', paint);
   primitive.addEventListener('change', updatePrimitive);
   snap.addEventListener('change', paint);
@@ -1131,6 +1186,7 @@ export function mountMeshEditor(root) {
       get('[data-proportional]').checked = false; get('[data-mirror]').value = 'Off';
       get('[data-loft-first]').value = '1'; get('[data-loft-last]').value = '';
       writeModelingTools(); paper.reset();
+      opacity.value=48;
       syncConfiguration();
       if(entry)configField('parent').value=entry.parent??'';
       axes.forEach(input => { input.value = '0'; });

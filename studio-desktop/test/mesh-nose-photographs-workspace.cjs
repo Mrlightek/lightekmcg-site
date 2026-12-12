@@ -28,8 +28,8 @@ const {chromium}=require('playwright');
           exterior:[[566,88],[586,88],[588,97],[589,106],[596,111],[600,116],[599,121],[593,124],[586,124],[579,128],
             [575,128],[570,125],[561,125],[555,122],[553,117],[556,113],[562,110],[565,102]],
           details:[
-            ['detail',[[569,94],[569,105],[565,111],[563,118]]],
-            ['detail',[[583,94],[586,103],[589,110],[592,117]]],
+            ['alar',[[569,94],[569,105],[566,111],[565,115],[563,118]]],
+            ['alar',[[583,94],[586,103],[589,110],[590,114],[592,117]]],
             ['detail',[[566,120],[572,122],[577,123],[584,121],[590,119]]],
             ['detail',[[577,122],[577,126],[577,129]]]]},
         {name:'profile',axes:'YZ',rotation:[-90,0,0],origin:[-.55,0,0],crop:[510,247,52,76],center:[551,286],scale:.0104,
@@ -39,7 +39,7 @@ const {chromium}=require('playwright');
             ['dorsum',[[541,253],[542,260],[539,267],[534,276],[528,285],[521,295],[517,303]]],
             ['detail',[[520,309],[526,312],[534,315],[541,317]]],
             ['detail',[[528,311],[535,309],[543,311],[547,315]]]]},
-        {name:'underside',axes:'XZ',rotation:[180,0,0],origin:[0,-.50,0],crop:[582,672,49,33],center:[606,704],scale:.0155,
+        {name:'underside',axes:'XZ',rotation:[180,0,0],origin:[0,-.50,0],crop:[582,672,49,33],center:[606,710],scale:.0155,verticalScale:.60,
           exterior:[[591,680],[596,676],[605,674],[613,675],[621,679],[626,688],[625,695],[619,699],[613,695],[605,694],
             [598,695],[592,699],[586,696],[584,690],[586,684]],
           details:[
@@ -52,18 +52,18 @@ const {chromium}=require('playwright');
       const credit={author:'Pawel Szychta',year:2024,figure:'Figure 1, right column, rows 1, 2 and 4',
         source:'https://pmc.ncbi.nlm.nih.gov/articles/PMC10963707/#Fig1',
         license:'https://creativecommons.org/licenses/by/4.0/',
-        changes:'Nose-area crops resized and registered to Studio workplanes'};
+        changes:'Nose-area crops hand registered to Studio workplanes, with basal depth compressed to account for perspective'};
       const references={};
-      const planes=panels.map(({name,axes,rotation,origin,crop,center,scale,exterior,details},index)=>{
+      const planes=panels.map(({name,axes,rotation,origin,crop,center,scale,verticalScale=1,exterior,details},index)=>{
         const [x,y,w,h]=crop,zoom=6;
         const canvas=document.createElement('canvas');canvas.width=w*zoom;canvas.height=h*zoom;
         const context=canvas.getContext('2d');
         context.drawImage(image,x,y,w,h,0,0,canvas.width,canvas.height);
         const src=canvas.toDataURL('image/jpeg',.94);
-        const ref={src,width:w*scale,aspect:w/h,u:(x+w/2-center[0])*scale,v:(center[1]-y-h/2)*scale,opacity:1};
+        const ref={src,width:w*scale,aspect:w/(h*verticalScale),u:(x+w/2-center[0])*scale,v:(center[1]-y-h/2)*scale*verticalScale,opacity:1};
         references[name]=src;
         const path=(feature,closed,landmarks)=>({...smoothContour({closed,knots:landmarks.map(([a,b])=>
-          contourKnot([(a-center[0])*scale,(center[1]-b)*scale,0]))},.68),kind:'bezier',feature,width:.002});
+          contourKnot([(a-center[0])*scale,(center[1]-b)*scale*verticalScale,0]))},.68),kind:'bezier',feature,width:.002});
         const outer=path('boundary',true,exterior);
         let sheet=newTracingSheet(ref);
         sheet=changeTracingLayer(sheet,'reference',{opacity:.60});
@@ -76,7 +76,7 @@ const {chromium}=require('playwright');
         context.beginPath();
         for(let i=0;i<256;i++){
           const [u,v]=sampleContour(outer,i/256);
-          const point=[(u/scale+center[0]-x)*zoom,(center[1]-v/scale-y)*zoom];
+          const point=[(u/scale+center[0]-x)*zoom,(center[1]-v/(scale*verticalScale)-y)*zoom];
           if(i)context.lineTo(...point);else context.moveTo(...point);
         }
         context.closePath();context.fill();
@@ -100,17 +100,43 @@ const {chromium}=require('playwright');
         topology=storeModelConfiguration(topology,entry.name,entry.parent,values);
       }
       topology=buildNose(topology.nose,topology);
+      // Edits to the basal outline and frontal outline must affect geometry at
+      // the same face density. Preserve the two user-editable source sheets.
+      const editedTrace=(axes,edit)=>{
+        const changed=structuredClone(topology);
+        const plane=changed.workplanes.planes.find(p=>p.axes===axes);
+        edit(plane.sheets[0].layers.find(l=>l.kind==='outline').paths);
+        return fitNoseToTracing(changed);
+      };
+      const alteredRim=editedTrace('XZ',paths=>{
+        const knot=paths.find(p=>p.feature==='hole').knots[2];
+        for(const point of [knot.p,knot.in,knot.out])point[1]+=.013;
+      });
+      const alteredSection=editedTrace('XY',paths=>{
+        const {knots}=paths.find(p=>p.feature==='boundary');
+        for(const knot of knots.slice(1,4))for(const point of [knot.p,knot.in,knot.out])point[0]+=.028;
+      });
+      for(const rebuilt of [alteredRim,alteredSection]){
+        if(rebuilt.nose.samples!==topology.nose.samples||rebuilt.nose.subdivisions!==topology.nose.subdivisions||
+          rebuilt.nose.local!==topology.nose.local||rebuilt.curves.length!==12||rebuilt.noseInlets.length!==2)
+          throw new Error('Edited traces must retain the native loft, cavity count, and detail settings.');
+      }
+      if(alteredRim.nose.profile.rims[0].outline.every((n,i)=>n===topology.nose.profile.rims[0].outline[i]))
+        throw new Error('Basal trace edits must change the aperture profile.');
+      if(JSON.stringify(alteredSection.curves)===JSON.stringify(topology.curves))
+        throw new Error('Frontal trace edits must change the loft sections.');
       const {add,scale,meshTriangles}=await import('/mesh-topology.mjs');
       const {triangleFraction}=await import('/stage3d-contacts.mjs');
       for(const {name} of topology.configurations.entries){
         const current=await activateModelConfiguration(topology,name,async sheet=>sheet);
         for(const inlet of current.noseInlets){
+          if(!inlet.rim?.every(id=>current.points[id]))throw new Error('A fitted nostril lost its editable rim.');
           const a=add(inlet.center,scale(inlet.inward,-.12)),b=add(inlet.center,scale(inlet.inward,.18));
           const hit=Math.min(...meshTriangles(current).map(({ids})=>triangleFraction(a,b,ids.map(id=>current.points[id]))??1));
           if(Math.abs(hit*.30-.12-inlet.depth)>.005)throw new Error('A fitted nostril is obstructed in '+name+'.');
         }
       }
-      return {project:{...source,title:'Lightek · Photographic nose refinement',referenceAttribution:credit,
+      return {project:{...source,title:'Lightek · Nose tracing alignment',referenceAttribution:credit,
         stage3d:{...source.stage3d,objects:[{...original,topology}]}},references};
     },{source,photograph});
 
@@ -120,6 +146,11 @@ const {chromium}=require('playwright');
     assert.equal(nose.topology.noseInlets.length,2);
     assert.ok(nose.topology.nose.profile.dorsum.some(n=>Math.abs(n)>.02));
     assert.ok(Math.abs(nose.topology.nose.nostrilSweep)>.08);
+    assert.equal(nose.topology.nose.profile.landmarks.length,12);
+    assert.equal(nose.topology.nose.profile.wings.length,2);
+    const [left,right]=nose.topology.nose.profile.rims;
+    assert.notDeepEqual(left.outline,right.outline);
+    assert.ok(left.outline.some(value=>value<.8)&&left.outline.some(value=>value>1.1));
     assert.equal(nose.topology.workplanes.planes.length,3);
     assert.deepEqual(nose.topology.configurations.entries.map(x=>x.name),source.stage3d.objects[0].topology.configurations.entries.map(x=>x.name));
     for(const plane of nose.topology.workplanes.planes){
@@ -127,7 +158,7 @@ const {chromium}=require('playwright');
       assert.ok(layers.find(l=>l.kind==='stipple').dots.length>90);
       assert.equal(layers.find(l=>l.kind==='pigment').dots.length,0);
     }
-    if(output)await writeFile(join(output,'Lightek-Nose-Photographic-Study.ltkstudio'),JSON.stringify(project));
+
 
     const panel=page.locator('#mesh-workspace'),canvas=panel.locator('canvas');
     const field=name=>panel.locator('[data-'+name+']');
@@ -151,15 +182,33 @@ const {chromium}=require('playwright');
         await writeFile(join(output,'photo-'+name+'.jpg'),Buffer.from(references[name].split(',')[1],'base64'));
       }
     }
+    for(const [view,name] of [['XY','front'],['YZ','profile'],['XZ','underside']]){
+      await field('view').selectOption(view);
+      assert.ok(await field('overlay-opacity').isVisible());
+      await page.waitForFunction(name=>{
+        const canvas=document.querySelector('canvas[aria-label="Mesh modeling viewport"]');
+        const pixels=canvas.getContext('2d').getImageData(0,40,canvas.width,canvas.height-40).data;
+        let amber=false,cyan=false;
+        for(let i=0;i<pixels.length;i+=4){
+          const [r,g,b]=[pixels[i],pixels[i+1],pixels[i+2]];
+          amber||=r>240&&g>190&&g<220&&b>130&&b<160;
+          cyan||=r>125&&r<160&&g>228&&b>222;
+          if(amber&&(name!=='underside'||cyan))return true;
+        }
+        return false;
+      },name);
+      if(output)await canvas.screenshot({path:join(output,'overlay-'+name+'.png')});
+    }
     await field('view').selectOption('Orbit');
     await field('shading').selectOption('Wireframe');
     await field('mode').selectOption('curve');
     if(output)await canvas.screenshot({path:join(output,'construction.png')});
     await panel.locator('[data-mesh="nose-fit-tracing"]').click();
-    assert.match(await field('mesh-status').textContent(),/measured from/);
+    assert.match(await field('mesh-status').textContent(),/fitted from/);
     await panel.locator('[data-mesh="close"]').click();
     const saved=await save();
     await load(saved);
+    if(output)await writeFile(join(output,'Lightek-Nose-Tracing-Alignment.ltkstudio'),saved);
     assert.equal((await field('nose-panel').isVisible()),true);
     assert.deepEqual(errors,[]);
     console.log('Matched photographs, three tracing planes, grayscale stipples, profile calibration, open nostrils, preserved configurations and reopening passed.');

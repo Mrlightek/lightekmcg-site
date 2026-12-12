@@ -34,6 +34,7 @@ export function newNose(){
     leftDepth:.055,rightDepth:.055,leftAla:1,rightAla:1,samples:24,subdivisions:1,smoothing:.20,local:false};
 }
 
+const rimSamples=48;
 const sides=['left','right'];
 const inletFields=['Width','Height','Angle','Depth'];
 export function upgradedNose(spec){
@@ -66,6 +67,19 @@ export function validateNose(input){
     (spec.profile.basalCenter!==undefined&&(!Number.isFinite(spec.profile.basalCenter)||
       spec.profile.basalCenter<.16||spec.profile.basalCenter>.34))))
     throw new Error('Invalid anatomical landmarks from the side sheet.');
+  const {landmarks,rims,wings}=spec.profile??{};
+  if(wings!==undefined&&(!Array.isArray(wings)||wings.length!==2||wings.some(wing=>
+    !Array.isArray(wing)||wing.length!==2||!Number.isFinite(wing[0])||wing[0]<.13||wing[0]>.40||
+    !Number.isFinite(wing[1])||wing[1]<-.48||wing[1]>-.23)))
+    throw new Error('Invalid frontal nostril wing traces.');
+  if(landmarks!==undefined&&(!Array.isArray(landmarks)||landmarks.length!==sections.length||
+    landmarks.some(row=>!Array.isArray(row)||row.length!==2||row.some(n=>!Number.isFinite(n)||Math.abs(n)>1))))
+    throw new Error('Invalid registered construction sections.');
+  if(rims!==undefined&&(!Array.isArray(rims)||rims.length!==2||rims.some(rim=>!rim||
+    ![rim.x,rim.z,rim.width,rim.height,rim.sweep].every(n=>Number.isFinite(n)&&Math.abs(n)<=2)||
+    rim.width<=0||rim.height<=0||!Array.isArray(rim.outline)||rim.outline.length!==rimSamples||
+    rim.outline.some(n=>!Number.isFinite(n)||n<.1||n>2))))
+    throw new Error('Invalid basal nostril traces.');
   if(spec.edits!==undefined&&(!spec.edits||typeof spec.edits!=='object'||Array.isArray(spec.edits)||Object.keys(spec.edits).length>sections.length||
     Object.entries(spec.edits).some(([index,knots])=>!/^\d+$/.test(index)||Number(index)>=sections.length||
       !Array.isArray(knots)||knots.length!==4||knots.some(k=>!k||['p','in','out'].some(part=>
@@ -89,10 +103,11 @@ export function noseFrames(nose){
     const columella=nose.profile?.columellaShare??.42;
     const level=i===4?(nose.profile?.tipLevel??y):y;
     const projection=i===0?columella*.55:i===1?columella:tip;
-    const front=bridge*nose.bridge+(projection+(nose.profile?.dorsum?.[i-5]??0))*nose.tip;
+    const [widthCorrection,projectionCorrection]=nose.profile?.landmarks?.[i]??[0,0];
+    const front=bridge*nose.bridge+(projection+(nose.profile?.dorsum?.[i-5]??0)+projectionCorrection)*nose.tip;
     const frontal=nose.profile?.front?.[i-5]??1;
     const rear=-back*nose.tip;
-    return {id:'contour'+i,dimensions:{x:relative(2*x*frontal),y:0,z:front-rear},position:{
+    return {id:'contour'+i,dimensions:{x:relative(2*Math.max(.06,x*frontal+widthCorrection)),y:0,z:front-rear},position:{
       x:nose.asymmetry?nose.offset*tip:0,y:{offset:relative(level)},z:(front+rear)*.5}};
   });
   const frames=resolveStructure({dimensions:[nose.width,nose.height,nose.tip]},components);
@@ -119,10 +134,21 @@ function mapKnots(knots,map){
   return knots.map(k=>Object.fromEntries(parts.map(part=>[part,map(k[part])])));
 }
 
+function sectionKnots(nose,index){
+  if(nose.edits?.[index])return nose.edits[index];
+  if(!nose.profile?.landmarks||index<3||index>7)return template;
+  // Flatter front tangents across the lobule blend it into neighboring rings.
+  const rounding=[.08,.22,.28,.20,.08][index-3];
+  return template.map((k,i)=>i===1?{
+    p:k.p,in:[k.in[0]*(1+rounding),k.in[1],k.in[2]],
+    out:[k.out[0]*(1+rounding),k.out[1],k.out[2]]
+  }:k);
+}
+
 export function noseWithContour(mesh,index,curve){
   const nose=mesh.nose,frame=noseFrames(nose)[index],size=scaleOf(frame,nose);
   const knots=mapKnots(curve.knots,p=>p.map((n,i)=>(n-frame.center[i])/size[i]));
-  const previous=nose.edits?.[index]??template;
+  const previous=sectionKnots(nose,index);
   const edited=nose.asymmetry?knots:mirroredKnots(knots,mirroredKnots(previous));
   return buildNose({...nose,edits:{...nose.edits,[index]:edited}},mesh);
 }
@@ -167,21 +193,40 @@ function nostrilPatch(mesh,nose,side){
     const desired=side*nose.width*nose.profile.basalCenter;
     center[0]+=Math.max(-.023*nose.width,Math.min(.023*nose.width,desired-center[0]));
   }
+  const traces=nose.profile?.rims;
+  const trace=traces?.[side>0?1:0];
+  const opposite=traces?.[side>0?0:1];
+  const registeredValue=key=>nose.asymmetry?trace[key]:(trace[key]+opposite[key])*.5;
+  if(trace){
+    const clampShift=(delta,limit)=>Math.max(-limit,Math.min(limit,delta));
+    center[0]+=clampShift(side*nose.width*registeredValue('x')-center[0],.028*nose.width);
+    center[2]+=clampShift(nose.tip*registeredValue('z')-center[2],.045*nose.tip);
+  }
   const prefix=nose.asymmetry?(side>0?'right':'left'):'nostril';
   const rightScale=nose.asymmetry&&side>0?nose.rightScale:1;
   const angle=nose[prefix+'Angle']*Math.PI/180;
   const up=Math.sin(angle),forward=Math.cos(angle);
   const inward=[-side*.32,forward,-up];
-  const width=nose.width*nose[prefix+'Width']*.46*rightScale;
-  const height=nose.tip*nose[prefix+'Height']*.72*rightScale;
+  const width=nose.width*nose[prefix+'Width']*.46*rightScale*(trace?registeredValue('width'):1);
+  const height=nose.tip*nose[prefix+'Height']*.72*rightScale*(trace?registeredValue('height')/forward:1);
   const depth=nose[prefix+'Depth'];
-  // Map the rectangular loft patch onto an elliptical mouth in the basal plane.
-  // The surrounding exterior stays connected to the new rim by a transition ring.
+  // Keep the original loft patch and wall extrusion. The basal Bézier trace
+  // supplies the perimeter sampled along the same spokes as the patch boundary.
+  const registeredValueForSample=i=>nose.asymmetry?trace.outline[i]:(trace.outline[i]+opposite.outline[i])*.5;
   const vertices=rim.map(id=>{
     const u=(id%n-middle)/((hi-lo)/2),v=(Math.floor(id/n)-(from+to)/2)/((to-from)/2);
-    const theta=Math.atan2(v,u),y=height*Math.sin(theta);
-    const sweep=nose.nostrilSweep;
-    const x=-width*Math.cos(theta)*(1-.13*Math.abs(sweep)*Math.sin(theta))+side*sweep*y;
+    const theta=Math.atan2(v,u);
+    const horizontal=-Math.cos(theta),vertical=Math.sin(theta);
+    if(trace){
+      const t=(Math.atan2(vertical,side*horizontal)/(2*Math.PI)+1)%1*rimSamples;
+      const i=Math.floor(t),j=(i+1)%rimSamples;
+      const radius=registeredValueForSample(i)*(1-(t-i))+registeredValueForSample(j)*(t-i);
+      const z=height*vertical*radius;
+      const sweep=nose.nostrilSweep-registeredValue('sweep');
+      return add(center,[width*horizontal*radius+side*sweep*z*forward,z*up,z*forward]);
+    }
+    const y=height*vertical,sweep=nose.nostrilSweep;
+    const x=width*horizontal*(1-.13*Math.abs(sweep)*vertical)+side*sweep*y;
     return add(center,[x,y*up,y*forward]);
   });
   return {faces,rim,vertices,center,inward,width,height,depth};
@@ -194,13 +239,14 @@ function openNostrils(mesh,nose){
   for(const [i,face] of mesh.faces.entries()){
     if(patches.some(p=>p.faces.has(i)))continue;
     const sector=(i%nose.samples+.5)/nose.samples;
-    const tipDetail=nose.profile?.dorsum&&i>=4*nose.samples&&i<7*nose.samples&&sector>.155&&sector<.345;
+    const tipDetail=(nose.profile?.dorsum||nose.profile?.landmarks)&&i>=4*nose.samples&&i<7*nose.samples&&sector>.155&&sector<.345;
     if((i>=nose.samples&&i<4*nose.samples)||tipDetail)localFaces.push(faces.length);
     faces.push(face);
   }
   let next={...mesh,points:[...mesh.points],faces};
   for(const patch of patches){
     const mouth=patch.vertices.map(p=>next.points.push(p)-1);
+    patch.mouth=mouth;
     patch.rim.forEach((a,i)=>{
       const j=(i+1)%mouth.length;
       localFaces.push(next.faces.length);
@@ -218,7 +264,7 @@ function openNostrils(mesh,nose){
   // Remove original loft vertices that were entirely inside the cut patches.
   const used=new Set(next.faces.flat()),remap=new Map();
   const points=next.points.filter((_,i)=>{if(!used.has(i))return false;remap.set(i,remap.size);return true;});
-  const inlets=patches.map(({center,inward,width,height,depth})=>({center,inward,width,height,depth}));
+  const inlets=patches.map(({center,inward,width,height,depth,mouth})=>({center,inward,width,height,depth,rim:mouth.map(id=>remap.get(id))}));
   return {mesh:{...next,points,faces:next.faces.map(face=>face.map(id=>remap.get(id)))},localFaces,inlets};
 }
 
@@ -226,7 +272,7 @@ function baseNose(nose){
   if(baseCache.has(nose))return baseCache.get(nose);
   validateNose(nose);
   const curves=noseFrames(nose).map((frame,index)=>{
-    const edited=nose.edits?.[index]??template;
+    const edited=sectionKnots(nose,index);
     const knots=nose.asymmetry?edited:mirroredKnots(edited);
     const size=scaleOf(frame,nose);
     return {closed:true,knots:mapKnots(knots,p=>p.map((n,i)=>frame.center[i]+size[i]*n))};
@@ -238,9 +284,11 @@ function baseNose(nose){
     const front=Math.min(1,Math.max(0,(w-.07)/.47));
     const fullness=nose.asymmetry?(x>0?nose.rightAla:nose.leftAla):1;
     const ala=.23*fullness*bell(u,.375,.14)*bell(v,-.392,.09);
-    const lobule=.12*bell(u,0,.16)*bell(v,-.328,.079);
-    const groove=.16*bell(u,.242,.066)*bell(v,-.287,.115);
-    const columella=.063*bell(u,0,.105)*bell(v,-.47,.065);
+    const lobule=(nose.profile?.landmarks ? .045 : .12)*bell(u,0,.16)*bell(v,-.328,.079);
+    const wings=nose.profile?.wings;
+    const [grooveX,grooveY]=wings?(nose.asymmetry?wings[Number(x>0)]:wings[0].map((n,i)=>(n+wings[1][i])*.5)):[.242,-.287];
+    const groove=(nose.profile?.landmarks ? .095 : .16)*bell(u,grooveX,.066)*bell(v,grooveY,.115);
+    const columella=(nose.profile?.landmarks ? .025 : .063)*bell(u,0,.105)*bell(v,-.47,.065);
     return [x,y-front*nose.height*columella,z+front*nose.tip*(lobule+ala-groove)];
   });
   const basal=openNostrils({...mesh,points},nose);
@@ -248,7 +296,7 @@ function baseNose(nose){
   if(nose.local)mesh=meshEdit(mesh,'subdivide',basal.localFaces,[0,0,0],'face');
   for(let i=0;i<nose.subdivisions;i++)mesh=meshEdit(mesh,'subdivide-all');
   if(nose.smoothing)mesh=meshEdit(mesh,'smooth',mesh.points.map((_,i)=>i),[],'vertex',{strength:nose.smoothing});
-  if(nose.profile?.dorsum){
+  if(nose.profile?.dorsum||nose.profile?.landmarks){
     // Relax the supratip and dorsum without pulling on the rims or adding faces.
     const exterior=mesh.points.flatMap(([x,y,z],i)=>{
       const bridge=y>-.26*nose.height&&y<.32*nose.height&&z>.34*nose.tip&&Math.abs(x)<.32*nose.width;
@@ -341,6 +389,40 @@ export function fitNoseToTracing(mesh){
       return sample?clamp((sample[1]-sample[0])/(width*2*x),.70,1.22):1;
     });
   }
+  if(basal.length){
+    const basalBorder=border(basal);
+    const wingTraces=frontal.filter(({path})=>!path.closed&&path.feature==='alar');
+    if(wingTraces.length===2){
+      profile.wings=wingTraces.map(({points})=>points.at(-1)).sort((a,b)=>a[0]-b[0]).map(p=>
+        [clamp(Math.abs(p[0])/width,.13,.40),clamp(p[1]/(top-bottom)+.09,-.48,-.23)]);
+    }
+    // Intersect the traced boundaries at each native ring level. The terminal
+    // rings retain clearance for the loft caps and the nostril wall junction.
+    const crossings=(points,y,axis)=>{
+      const row=[];
+      points.forEach((a,i)=>{
+        const b=points[(i+1)%points.length];
+        if((a[1]<=y&&b[1]>y)||(b[1]<=y&&a[1]>y))row.push(a[axis]+(b[axis]-a[axis])*(y-a[1])/(b[1]-a[1]));
+      });
+      return row;
+    };
+    profile.landmarks=sections.map(([level,half,a,b],i)=>{
+      const y=i===4?profile.tipLevel:level;
+      const frontX=crossings(front,clamp(y*(top-bottom),bottom+.004,top-.004),0);
+      const sideZ=crossings(side,clamp(y*(top-bottom),sideBottom+.004,sideTop-.004),2);
+      const halfWidth=half*(profile.front?.[i-5]??1);
+      const widthCorrection=frontX.length?clamp((Math.max(...frontX)-Math.min(...frontX))*.5/width-halfWidth,-.14,.14):0;
+      const lobule=i===0?profile.columellaShare*.55:i===1?profile.columellaShare:b;
+      const sectionFront=a*bridge+(lobule+(profile.dorsum?.[i-5]??0))*tip;
+      const forwardCorrection=sideZ.length?clamp((Math.max(...sideZ)-sectionFront)/tip,-.30,.38):0;
+      // Match the alar span in both elevation and the basal plane, leaving
+      // clearance for the existing transition faces around each cavity.
+      const basalWidth=basalBorder&&i>=2&&i<=3?(limits(basalBorder,0)[1]-limits(basalBorder,0)[0])*.5/width:null;
+      const basalCorrection=basalWidth===null?0:clamp(basalWidth-halfWidth,-.10,.10)*.16;
+      return [widthCorrection*[.15,.30,.25,.25,1,1,1,1,1,1,1,.65][i]+basalCorrection,
+        forwardCorrection*[.35,.34,.36,.60,1,1,1,1,1,1,1,1][i]];
+    });
+  }
   const holes=basal.filter(({path})=>path.closed&&path.feature==='hole');
   let draft={...mesh.nose,width,height:top-bottom,tip,bridge,profile};
   if(holes.length===2){
@@ -350,15 +432,36 @@ export function fitNoseToTracing(mesh){
       if(height<.001)return null;
       const top=points.filter(p=>p[2]>half+height*.26),bottom=points.filter(p=>p[2]<half-height*.26);
       const average=rows=>rows.reduce((sum,p)=>sum+p[0],0)/rows.length;
-      return {sweep:Math.sign(mid)*(average(top)-average(bottom))/height,center:Math.abs(mid),width:right-left,height};
+      const side=Math.sign(mid),width=right-left;
+      const normalized=points.map(p=>[(p[0]-mid)*side*2/width,(p[2]-half)*2/height]);
+      const outline=Array.from({length:rimSamples},(_,i)=>{
+        const angle=i*2*Math.PI/rimSamples,cos=Math.cos(angle),sin=Math.sin(angle);
+        const distances=[];
+        normalized.forEach(([x,z],j)=>{
+          const [a,b]=normalized[(j+1)%normalized.length];
+          const u=x*cos+z*sin,v=x*sin-z*cos,w=a*sin-b*cos;
+          if((v<=0&&w>0)||(w<=0&&v>0))distances.push(u+((a-x)*cos+(b-z)*sin)*v/(v-w));
+        });
+        return Math.max(...distances.filter(n=>n>0));
+      });
+      return {sweep:side*(average(top)-average(bottom))/height,center:Math.abs(mid),width,height,z:half,outline,side};
     });
     if(measurements.every(Boolean)){
+      measurements.sort((a,b)=>a.side-b.side);
       const mean=key=>(measurements[0][key]+measurements[1][key])*.5;
       profile.basalCenter=clamp(mean('center')/width,.16,.34);
       draft={...draft,nostrilSweep:clamp(mean('sweep'),-.4,.4)};
       if(!draft.asymmetry){
         draft=changeNoseParameter(draft,'nostrilWidth',clamp(mean('width')/(width*.92),.12,.31));
         draft=changeNoseParameter(draft,'nostrilHeight',clamp(mean('height')*.43/tip,.13,.28));
+      }
+      if(measurements[0].side<0&&measurements[1].side>0&&measurements.every(r=>r.outline.every(n=>n>=.1&&n<=2))){
+        profile.rims=measurements.map(r=>({
+          x:clamp(r.center/width,.16,.34),z:clamp(r.z/tip,.63,.94),
+          width:clamp(r.width/(width*draft.nostrilWidth*.92),.55,1.12),
+          height:clamp(r.height/(tip*draft.nostrilHeight*1.44),.55,1.12),
+          outline:r.outline,sweep:draft.nostrilSweep
+        }));
       }
     }
   }

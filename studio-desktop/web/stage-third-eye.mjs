@@ -7,6 +7,7 @@ import {preparedStageArtwork,preparedStageMesh} from './stage-mesh-preparation.m
 import {textureImage} from './stage3d-assets.mjs';
 
 const lookAhead=.5;
+const headSamples=Array.from({length:10},(_,index)=>.12+index/24);
 const projectionFor=(view,stage)=>cameraStageProjection(view.shot.camera3d,view,stage);
 const dataView=(attachment,time,authored=false)=>({time,authored,scale:1,progress:0,shot:{focal:35,camera3d:{attachment}}});
 const limit=(n,min,max)=>Math.max(min,Math.min(max,n));
@@ -84,9 +85,9 @@ function scanAt(stage,parent,mount,time,duration,type,lens){
   return result;
 }
 
-export function scanThirdEye(stage,parent,mount,time,duration){
+export function scanThirdEye(stage,parent,mount,time,duration,responding=false){
   return Object.entries(settings(parent).lenses).flatMap(([type,lens])=>
-    lens.enabled?[scanAt(stage,parent,mount,time,duration,type,lens)]:[]);
+    lens.enabled&&(!responding||lens.priority>0)?[scanAt(stage,parent,mount,time,duration,type,lens)]:[]);
 }
 
 function responseTarget(scans){
@@ -119,7 +120,7 @@ export function prepareStageAttention(scene,time){
     const decision=lag=>{
       const at=Math.max(0,time-lag);
       if(!decisions.has(at)){
-        const target=responseTarget(scanThirdEye(stage,parent,mount,at,scene.duration));
+        const target=responseTarget(scanThirdEye(stage,parent,mount,at,scene.duration,true));
         const object=target&&stage.objects.find(object=>object.id===target.id);
         const position=object&&!target.predicted?centerAt(stage,object,time):target?.position;
         decisions.set(at,{target,position,angles:position?targetAngles(probe,position):null});
@@ -127,8 +128,8 @@ export function prepareStageAttention(scene,time){
       return decisions.get(at);
     };
     const selected=decision(0);
-    const headYaw=[.12,.24,.36,.48].reduce((sum,lag)=>
-      sum+limit((decision(lag).angles?.[1]??0)*.78,-70,70),0)/4;
+    const headYaw=headSamples.reduce((sum,lag)=>
+      sum+limit((decision(lag).angles?.[1]??0)*.78,-70,70),0)/headSamples.length;
     const original=parent.eyeState?.gaze??[0,0];
     const gaze=[0,.06,.12].reduce((sum,lag)=>{
       const angles=decision(lag).angles;

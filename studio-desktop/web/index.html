@@ -38,6 +38,7 @@
     <div class="stage-head">
       <span id="shot-label"></span>
       <div class="monitor-tools"><button id="metal-preview" type="button" aria-pressed="false" hidden>Metal preview</button>
+      <button id="attention-diagnostics" type="button" aria-pressed="false" aria-controls="attention-readout" hidden>Third Eye diagnostics</button>
       <button id="guides" type="button" aria-pressed="false" title="Show safe area and thirds">Framing guides</button></div>
     </div>
     <div class="screen">
@@ -47,6 +48,11 @@
         <canvas id="chunk-effects" width="640" height="360" aria-hidden="true" hidden></canvas>
         <canvas id="viewport" width="1280" height="720" aria-label="Camera preview"></canvas>
         <div id="framing-guides" aria-hidden="true" hidden></div>
+        <div id="attention-readout" role="region" aria-label="Third Eye diagnostics" hidden>
+          <strong id="attention-event"></strong>
+          <span id="attention-response"></span>
+          <span id="attention-detail"></span>
+        </div>
       </div>
     </div>
 

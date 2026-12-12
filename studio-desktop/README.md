@@ -508,3 +508,11 @@ Enable **Respond to detected changes** to let clear changes drive the Head. Prio
 The local Third Eye snapshot exposes per-lens sample times, hits, occluder IDs, priorities, and a response containing target ID, source lens, phase, gaze, head yaw, and convergence distance. The console and rendering use the same evaluated character state. The lens controls save with their parent object. Scan history and caches are reconstructed in the current scene session.
 
 Run `node studio-desktop/test/stage-third-eye-lenses.mjs` for configuration, regions, cadence, and deterministic gaze and head evaluation. Run `studio-desktop/test/stage-third-eye-lenses-workspace.cjs` with `LTK_STUDIO_URL`, `LTK_CHROMIUM`, and `LTK_LENS_PROJECT` set to the editable lens study. Set `LTK_TEST_OUTPUT` to capture rendered frames and the matching response readout.
+
+##### First-person maple comparison
+
+The Reactive and Anticipatory studies replay identical Stage blocking through a single binocular shot. The front maple establishes initial focus. A second maple approaches from outside the open-eye view. The Motion lens in the Reactive study nominates the passing leaf after measurable movement. The Predictive lens in the Anticipatory study nominates it 0.38 seconds earlier. The eyes lead the head turn. The existing model-detail rules increase the passing leaf's detail as its size, focus distance, and position change. Both eyes use synchronized short blink cues, so their image can go black while the Third Eye continues tracking.
+
+Use **Third Eye diagnostics** in the monitor toolbar to show the lens and target, response state, eye and head yaw, focus distance, and current eye detail. This preview overlay stays out of the standard Studio export. **Camera → Camera viewpoint → Production camera** opens external inspection using the saved framing for the shot. Switch back to **Object-relative camera** to restore the binocular view.
+
+Run `studio-desktop/test/stage-third-eye-first-person.cjs` with `LTK_STUDIO_URL`, `LTK_CHROMIUM`, and `LTK_FIRST_PERSON_PROJECTS` pointing to the directory containing both first-person studies. Set `LTK_TEST_OUTPUT` to capture the monitor with diagnostics enabled.

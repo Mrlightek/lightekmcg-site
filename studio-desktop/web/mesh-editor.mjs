@@ -1,4 +1,4 @@
-import {buildNose,changeNoseParameter,fitNoseToTracing,noseFields,noseWithContour,withNoseDetail} from './mesh-nose.mjs';
+import {buildNose,changeNoseParameter,fitNoseToTracing,noseFields,noseFormGroups,noseWithContour,upgradedNose,withNoseDetail} from './mesh-nose.mjs';
 import {activateModelConfiguration,configurationPresets,modelingToolFields,presetModelParameters,
   storeModelConfiguration,trackModelConfiguration} from './mesh-configurations.mjs';
 import {rebuildConfiguredTracing} from './mesh-trace-automation-editor.mjs';
@@ -96,7 +96,9 @@ export function mountMeshEditor(root) {
           </section>
           <section data-nose-panel hidden>
             <fieldset><legend>Nose construction</legend>
-              ${headFields(noseFields,'nose').replaceAll('data-head-','data-nose-')}
+              ${headFields(noseFields.filter(([key])=>!key.startsWith('form')),'nose').replaceAll('data-head-','data-nose-')}
+              ${noseFormGroups.map(({label,fields})=>`<details><summary>${label} form</summary>
+                ${headFields(fields,'nose').replaceAll('data-head-','data-nose-')}</details>`).join('')}
               <label><input type="checkbox" data-nose-flag="asymmetry"> Allow asymmetry</label>
               <label><input type="checkbox" data-nose-flag="local"> Refine under the tip and alae</label>
               <button type="button" data-mesh="nose-fit-tracing">Fit construction to tracing sheets</button>
@@ -275,11 +277,12 @@ export function mountMeshEditor(root) {
   function syncNose(){
     nosePanel.hidden=!mesh.nose;
     if(!mesh.nose)return;
+    const spec=upgradedNose(mesh.nose);
     nosePanel.querySelectorAll('[data-nose-key],[data-nose-flag]').forEach(input=>{
       const key=input.dataset.noseKey??input.dataset.noseFlag;
-      if(input.type==='checkbox')input.checked=mesh.nose[key];
+      if(input.type==='checkbox')input.checked=spec[key];
       else{
-        input.value=mesh.nose[key];
+        input.value=spec[key];
         input.disabled=mesh.nose.asymmetry?key.startsWith('nostril')&&key!=='nostrilSweep':/^(left|right|offset)/.test(key);
       }
     });

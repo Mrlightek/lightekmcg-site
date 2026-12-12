@@ -2,8 +2,19 @@ import {planePoint,resolveWorkplane} from './mesh-workplanes.mjs';
 import {contourRing,loftContours,sampleContour} from './mesh-contours.mjs';
 import {resolveStructure} from './mesh-structure.mjs';
 import {validateStructuralSurface} from './mesh-integrity.mjs';
-import {add,edgeKey,emptyMesh,meshEdit,mirrorSurfaceChanges,scale} from './mesh-topology.mjs';
+import {add,dot,sub,edgeKey,emptyMesh,meshEdit,mirrorSurfaceChanges,scale} from './mesh-topology.mjs';
 
+export const noseFormGroups=[
+  {id:'Tip',label:'Central tip',yaw:0},
+  {id:'Left',label:'Left wing',yaw:-36},
+  {id:'Right',label:'Right wing',yaw:36}
+].map(form=>({...form,fields:[
+  ['form'+form.id+'Width','Width scale',.7,1.4,.01,1],
+  ['form'+form.id+'Height','Height scale',.7,1.4,.01,1],
+  ['form'+form.id+'Yaw','Outward rotation (°)',form.yaw===0?-20:form.yaw<0?-65:10,form.yaw===0?20:form.yaw<0?-10:65,1,form.yaw],
+  ['form'+form.id+'Projection','Projection / nose depth',0,.15,.005,0]
+]}));
+const noseFormFields=noseFormGroups.flatMap(form=>form.fields);
 export const noseFields=[
   ['width','Alar width',.32,.84,.01],['height','Nose height',.40,1.05,.01],
   ['bridge','Bridge depth',.09,.30,.01],['tip','Tip projection',.18,.58,.01],
@@ -19,7 +30,7 @@ export const noseFields=[
   ['leftDepth','Left internal depth',.015,.09,.005],['rightDepth','Right internal depth',.015,.09,.005],
   ['leftAla','Left alar fullness',.75,1.28,.01],['rightAla','Right alar fullness',.75,1.28,.01],
   ['samples','Samples per contour',16,48,8],['subdivisions','Subdivisions',1,2,1],
-  ['smoothing','Smoothing',0,.55,.05]
+  ['smoothing','Smoothing',0,.55,.05],...noseFormFields
 ];
 
 const sections=[
@@ -34,7 +45,8 @@ export function newNose(){
   return {width:.53,height:.73,bridge:.18,tip:.34,nostrilWidth:.22,nostrilHeight:.25,
     nostrilDepth:.055,nostrilAngle:44,nostrilSweep:0,tipBreadth:1,tipFullness:1,alarFullness:1,alarLift:0,columellaDrop:1,asymmetry:false,offset:0,rightScale:1,
     leftWidth:.22,rightWidth:.22,leftHeight:.25,rightHeight:.25,leftAngle:44,rightAngle:44,
-    leftDepth:.055,rightDepth:.055,leftAla:1,rightAla:1,samples:24,subdivisions:1,smoothing:.20,local:false};
+    leftDepth:.055,rightDepth:.055,leftAla:1,rightAla:1,samples:24,subdivisions:1,smoothing:.20,local:false,
+    ...Object.fromEntries(noseFormFields.map(([key,,,,,value])=>[key,value]))};
 }
 
 const rimSamples=48;
@@ -337,6 +349,57 @@ function baseNose(nose){
   return mesh;
 }
 
+const smoothUnit=n=>{
+  const t=Math.min(1,Math.max(0,n));
+  return t*t*(3-2*t);
+};
+
+// These lobes are displacements on the native loft. They share one oriented
+// ellipsoid falloff and follow the tip frame and individual nostril anchors.
+function noseFormOffsets(base,nose){
+  const active=noseFormGroups.filter(({id})=>nose['form'+id+'Projection']>0);
+  if(!active.length)return null;
+  const [right,left]=base.noseInlets,tipFrame=noseFrames(nose)[4].center;
+  const segments=base.noseInlets.flatMap(inlet=>inlet.rim.map((id,i)=>{
+    const origin=base.points[id],edge=sub(base.points[inlet.rim[(i+1)%inlet.rim.length]],origin);
+    return {origin,edge,length2:dot(edge,edge)};
+  }));
+  const forms=active.map(({id})=>{
+    const tip=id==='Tip',side=id==='Left'?-1:1;
+    const inlet=side<0?left:right;
+    const center=tip?[tipFrame[0],tipFrame[1]+nose.height*.10,(right.center[2]+left.center[2])*.5+nose.tip*.31]:
+      add(inlet.center,[side*nose.width*.105,nose.height*.108,nose.tip*.20]);
+    const yaw=nose['form'+id+'Yaw']*Math.PI/180;
+    return {center,constraint:tip?0:side,normal:[Math.sin(yaw),0,Math.cos(yaw)],tangent:[Math.cos(yaw),0,-Math.sin(yaw)],
+      push:[Math.sin(yaw)*(tip?1:.52),0,Math.cos(yaw)],
+      width:nose.width*(tip?.214:.163)*nose['form'+id+'Width'],
+      height:nose.height*(tip?.258:.184)*nose['form'+id+'Height'],
+      depth:nose.tip*(tip?.66:.58),projection:nose.tip*nose['form'+id+'Projection']};
+  });
+  return base.points.map(point=>{
+    const offsets=forms.map(form=>{
+      if(form.constraint&&point[0]*form.constraint<=0)return [0,0,0];
+      const local=sub(point,form.center);
+      const facing=dot(local,form.normal);
+      const radius2=(dot(local,form.tangent)/form.width)**2+(local[1]/form.height)**2+(facing/form.depth)**2;
+      const influence=1-smoothUnit(radius2);
+      const envelope=smoothUnit((point[2]/nose.tip-.18)/.52);
+      const sideGate=form.constraint?smoothUnit(Math.abs(point[0])/(nose.width*.14)):1;
+      const strength=form.projection*influence*envelope*sideGate;
+      return scale(form.push,strength);
+    }).reduce(add,[0,0,0]);
+    if(!offsets.some(Boolean))return offsets;
+    const distance2=Math.min(...segments.map(({origin,edge,length2})=>{
+      const delta=sub(point,origin);
+      const t=length2?Math.min(1,Math.max(0,dot(delta,edge)/length2)):0;
+      const offset=sub(delta,scale(edge,t));
+      return dot(offset,offset);
+    }));
+    const rimClearance=smoothUnit((Math.sqrt(distance2)/nose.width-.033)/.135);
+    return scale(offsets,rimClearance);
+  });
+}
+
 export function buildNose(input=newNose(),source={}){
   const nose=upgradedNose(input),base=baseNose(nose),delta=nose.detail?.[detailKey(nose)];
   let surface=base;
@@ -346,12 +409,20 @@ export function buildNose(input=newNose(),source={}){
     surface={...base,points:base.points.map((p,i)=>p.map((n,j)=>n+(delta[i]?.[j]??0)*size[j]))};
     validateStructuralSurface(surface,base);
   }
+  const forms=noseFormOffsets(base,nose);
+  if(forms){
+    const shaped={...surface,points:surface.points.map((point,i)=>add(point,forms[i]))};
+    validateStructuralSurface(shaped,surface);
+    surface=shaped;
+  }
   return {...source,...surface,nose};
 }
 
 export function withNoseDetail(previous,edited){
   const nose=previous.nose,base=baseNose(nose),size=dimensions(nose);
-  const surface=nose.asymmetry?edited:mirrorSurfaceChanges(base,edited,[0]);
+  const forms=noseFormOffsets(base,nose);
+  const unshaped=forms?{...edited,points:edited.points.map((point,i)=>sub(point,forms[i]))}:edited;
+  const surface=nose.asymmetry?unshaped:mirrorSurfaceChanges(base,unshaped,[0]);
   validateStructuralSurface(surface,base);
   const delta=surface.points.map((p,i)=>{
     const offset=p.map((n,j)=>(n-base.points[i][j])/size[j]);
@@ -360,7 +431,7 @@ export function withNoseDetail(previous,edited){
   const next={...nose,detail:{...nose.detail,[detailKey(nose)]:delta}};
   validateNose(next);
   baseCache.set(next,base);
-  return {...surface,nose:next};
+  return forms?buildNose(next,surface):{...surface,nose:next};
 }
 
 export function fitNoseToTracing(mesh){

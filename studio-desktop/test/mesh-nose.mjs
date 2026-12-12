@@ -93,4 +93,30 @@ assert.notDeepEqual(responsive.curves[4],frontal.curves[4]);
 assert.notDeepEqual(responsive.points,frontal.points);
 validateStructuralSurface(responsive);
 assert.equal(responsive.nose.subdivisions,frontal.nose.subdivisions);
+const lobes={...frontal.nose,formTipProjection:.11,formLeftProjection:.085,formRightProjection:.09};
+const three=buildNose(lobes,frontal);
+assert.deepEqual(three.faces,frontal.faces);
+assert.deepEqual(three.curves,frontal.curves);
+assert.notDeepEqual(three.points,frontal.points);
+for(const inlet of three.noseInlets){
+  assert.deepEqual(inlet.rim.map(id=>three.points[id]),inlet.rim.map(id=>frontal.points[id]));
+  assert.ok(firstHit(three,inlet,[0,0,0])>.035);
+}
+const mostForward=(mesh,minX,maxX)=>Math.max(...mesh.points.filter(p=>{
+  const x=Math.abs(p[0])/mesh.nose.width;
+  return x>=minX&&x<maxX;
+}).map(p=>p[2]));
+assert.ok(mostForward(three,0,.08)>mostForward(three,.21,.45));
+for(const [key,value] of [['formLeftWidth',1.23],['formLeftHeight',1.19],['formLeftYaw',-44],['formLeftProjection',.10]]){
+  const tuned=buildNose({...lobes,[key]:value},frontal);
+  assert.ok(tuned.points.some((p,i)=>p[0]<0&&p.some((n,j)=>Math.abs(n-three.points[i][j])>1e-5)));
+  assert.ok(tuned.points.every((p,i)=>frontal.points[i][0]<0||p.every((n,j)=>n===three.points[i][j])));
+}
+const restored=await activateModelConfiguration(storeModelConfiguration(three,'Three forms',null),'Three forms');
+assert.deepEqual(restored.points,three.points);
+const resized=buildNose({...lobes,width:lobes.width*.98},frontal);
+assert.ok(resized.noseInlets[0].center[0]<three.noseInlets[0].center[0]);
+const surfaceMove={...three,points:three.points.map(([x,y,z])=>[x,y,z+.001])};
+const reSculpted=withNoseDetail(three,surfaceMove);
+assert.ok(reSculpted.points.every((p,i)=>p.every((n,j)=>Math.abs(n-surfaceMove.points[i][j])<1e-7)));
 console.log('Nose measurements, symmetry, asymmetric edit, open nostril rims and interior walls, localized density, Bézier and vertex edits, and detail presets passed.');

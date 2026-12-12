@@ -148,9 +148,9 @@ export function presetModelParameters(mesh,name){
 const section=(values,prefix)=>Object.fromEntries(Object.entries(values)
   .filter(([key])=>key.startsWith(prefix)).map(([key,value])=>[key.slice(prefix.length),value]));
 
-export async function activateModelConfiguration(mesh,name,rebuildSheet){
+export async function activateModelConfiguration(mesh,name,rebuildSheet,selectParameters=values=>values){
   const configs=mesh.configurations;
-  const values=resolveModelConfiguration(configs,name);
+  const values=selectParameters(resolveModelConfiguration(configs,name));
   let next={...mesh,configurations:{...configs,active:name}};
   if(mesh.head){
     const settings=Object.fromEntries([...headFields,'structure'].flatMap(key=>
@@ -186,4 +186,33 @@ export async function activateModelConfiguration(mesh,name,rebuildSheet){
   const tools=section(values,'tool.');
   if(Object.keys(tools).length)next.configurationTools={...mesh.configurationTools,...tools};
   return next;
+}
+
+export const cameraDetailBands=['wide','medium','close','extreme'];
+export function defaultModelCameraDetail(topology){
+  const config=topology?.configurations;
+  if(!config?.entries.length||!(topology.construction||topology.head))return null;
+  const exact=name=>config.entries.find(entry=>entry.name.toLowerCase()===name)?.name;
+  const low=exact('low')??config.active??config.entries[0].name;
+  const medium=exact('medium')??low,high=exact('high')??medium;
+  const extreme=config.entries.find(entry=>/\bhigh\b.*\bregion\b/i.test(entry.name))?.name??high;
+  return {mode:'manual',manual:'',pin:'none',wide:low,medium,close:high,extreme};
+}
+
+export function validateModelCameraDetail(object){
+  const settings=object.cameraDetail;
+  if(settings===undefined)return;
+  if(!settings||!object.topology?.configurations?.entries.length||
+    !['manual','camera'].includes(settings.mode)||!['none','object','region'].includes(settings.pin))
+    throw new Error('Invalid camera detail settings.');
+  const names=object.topology.configurations.entries.map(entry=>entry.name);
+  if(settings.manual!==''&&!names.includes(settings.manual)||
+    cameraDetailBands.some(key=>!names.includes(settings[key])))
+    throw new Error('Choose saved model configurations for camera detail.');
+  const link=object.topology.construction;
+  if(settings.mode==='camera'&&settings.pin==='region'&&link){
+    const values=resolveModelConfiguration(object.topology.configurations,settings.extreme);
+    if(!(values['sheet.'+link.plane+'.'+link.layer+'.focusSize']>0))
+      throw new Error('Choose an extreme close configuration with a detail region before pinning it.');
+  }
 }

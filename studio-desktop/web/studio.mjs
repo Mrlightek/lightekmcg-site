@@ -1,3 +1,5 @@
+import {cameraDetailBands,defaultModelCameraDetail,validateModelCameraDetail} from './mesh-configurations.mjs';
+import {cameraDetailRequests,planModelCameraDetail,prepareCameraDetail} from './model-camera-detail.mjs';
 import {buildHead,copyHeadMesh} from './mesh-head.mjs';
 import {emptyMesh} from './mesh-topology.mjs';
 import {captionFonts,captionLimit,captionStyle,editDialogueCaptions,exportSRT,generateCaptions,importSRT,newCaption} from './captions.mjs';
@@ -230,6 +232,29 @@ async function startStudio() {
     requestAnimationFrame(tick);
   }
 
+  const watchedDetail=new WeakSet();
+  function prepareSceneDetail(scene,at,view){
+    if(scene.use3D===false||!scene.stage3d?.objects.some(object=>object.cameraDetail))return;
+    return prepareCameraDetail(scene.stage3d,view??cameraView(scene,at));
+  }
+  function previewSceneDetail(scene,at){
+    if(scene.use3D===false||!scene.stage3d?.objects.some(object=>object.cameraDetail))return;
+    const view=cameraView(scene,at);
+    const requests=cameraDetailRequests(scene.stage3d,view);
+    for(const request of requests)if(!watchedDetail.has(request)){
+      watchedDetail.add(request);
+      request.then(()=>renderFrame(),error=>report(error));
+    }
+    const output=document.querySelector('[data-camera-detail-status]'),object=selectedObject3D();
+    if(output&&object&&scene.stage3d.objects.includes(object)&&!view.gap){
+      const detail=planModelCameraDetail(scene.stage3d,object,view);
+      const size=Number.isFinite(detail?.pixels)?' · '+Math.round(detail.pixels)+' projected px':'';
+      const label=detail?(requests.length?'Preparing ':'')+detail.name+size+
+        (detail.region&&detail.region!==detail.name?' · region pinned':''):'Authored configuration';
+      if(output.textContent!==label)output.textContent=label;
+    }
+  }
+
   function renderFrame() {
     const captionMedia=$('caption-media');
     captionMedia.hidden=true;
@@ -256,6 +281,7 @@ async function startStudio() {
         return;
       }
       chunkPreview.hide();
+      previewSceneDetail(source.scene,source.time);
       if(source.scene.timelineEdited&&!clip){
         metalPreview?.hide();stage(canvas,source.scene,source.time,selected,guides);
       }else if(!metalPreview?.render(source.scene,source.time,selected,guides,playing))stage(canvas,source.scene,source.time,selected,guides);
@@ -2401,6 +2427,22 @@ async function startStudio() {
     return `<p>${object.assetFormat} · ${triangles.toLocaleString()} triangles${detail}</p>`;
   }
 
+  function cameraDetailInspector(heading,object){
+    const settings=object.cameraDetail??defaultModelCameraDetail(object.topology);
+    if(!settings)return '';
+    const entries=object.topology.configurations.entries.map(({name})=>[name,name]);
+    const labels={wide:'Wide configuration',medium:'Medium configuration',close:'Close configuration',extreme:'Extreme close configuration'};
+    const automatic=settings.mode==='camera';
+    return heading('Camera detail',
+      select('Detail selection','3d-detail-mode',[['manual','Manual'],['camera','Automatic by camera size']],settings.mode)+
+      (automatic?cameraDetailBands.map(key=>select(labels[key],'3d-detail-'+key,entries,settings[key])).join('')+
+        select('Keep high detail','3d-detail-pin',[
+          ['none','Follow camera'],['object','Whole object'],...(object.topology.construction?[['region','Region from extreme close configuration']]:[])
+        ],settings.pin):
+        select('Manual configuration','3d-detail-manual',[['','Authored configuration'],...entries],settings.manual))+
+      '<output data-camera-detail-status>Authored configuration</output>');
+  }
+
   function stage3DPanel(heading) {
     const stage=project.stage3d, object=selectedObject3D();
     const actions='<div class="actions">'+button(using3D()?'Switch to 2.5D stage':'Activate 3D stage','data-action="3d-toggle"')+
@@ -2420,6 +2462,7 @@ async function startStudio() {
           button('Duplicate as Mesh','data-action="head-bake"'):'')+
         select('3D object','3d-select',stage.objects.map(item=>[item.id,item.name]),object.id)+
         textField('Object name','3d-object-name',object.name,100)+
+        cameraDetailInspector(heading,object)+
         (object.kind==='sign'?textField('Sign lettering','3d-object-lettering',object.lettering,100):'')+
         '<div class="group">'+field('Object X (m)','3d-object-x',object.x,-12,12,.05)+
         field('Object elevation (m)','3d-object-y',object.y,object.drop?0:-6,12,.05)+
@@ -2572,7 +2615,14 @@ async function startStudio() {
     if(key==='3d-select'){object3DId=input.value;drawPanel();return;}
     const [,kind,property]=key.split('-');
     const stage=project.stage3d, object=selectedObject3D();
-    if(kind==='material'){
+    if(kind==='detail'){
+      const prior=object.cameraDetail??defaultModelCameraDetail(object.topology);
+      if(!prior)return;
+      const selected={...prior,[property]:input.value};
+      try{validateModelCameraDetail({...object,cameraDetail:selected});}
+      catch(error){drawPanel();throw error;}
+      object.cameraDetail=selected;
+    }else if(kind==='material'){
       if(property==='select'){inspectedMaterials.set(object,n);drawPanel();return;}
       const index=inspectedMaterials.get(object)??0, material=object?.rig?.materials[index];
       if(!material)return;
@@ -2645,7 +2695,7 @@ async function startStudio() {
 
   let materialTarget;
   const dailyImage=document.createElement('canvas');
-  function dailiesFrame(sheet,source,at){
+  async function dailiesFrame(sheet,source,at){
     const image=dailyImage;
     const width=sheet.width/3, height=width*9/16;
     image.width=Math.ceil(width);image.height=Math.ceil(height);
@@ -2653,12 +2703,14 @@ async function startStudio() {
     c.save();c.scale(sheet.width/1440,sheet.height/620);
     c.fillStyle='#171821';c.fillRect(0,0,1440,620);
     c.font='600 17px system-ui';c.fillStyle='#f6e7da';
-    dailyAngles.forEach(([label,,, ,focal],i)=>{
-      stage(image,{...source,timelineEdited:false,shots:[dailyShot(source,at,i)]},at);
+    for(const [i,[label,,,,focal]] of dailyAngles.entries()){
+      const scene={...source,timelineEdited:false,shots:[dailyShot(source,at,i)]};
+      await prepareSceneDetail(scene,at);
+      stage(image,scene,at);
       const x=i%3*480,y=Math.floor(i/3)*310;
       c.drawImage(image,x,y,480,270);
       c.fillText(label+' · '+focal+' mm · '+format(at),x+12,y+294);
-    });
+    }
     c.restore();
   }
 
@@ -2686,7 +2738,7 @@ async function startStudio() {
     stop();
     const sheet=document.createElement('canvas');
     sheet.width=1440;sheet.height=620;
-    dailiesFrame(sheet,project,time());
+    await dailiesFrame(sheet,project,time());
     const file=await new Promise((resolve,reject)=>sheet.toBlob(blob=>blob?resolve(blob):reject(new Error('Dailies encoding failed.')),'image/png'));
     await download(file,cleanName()+'-Six-Angle-Dailies.png');
   }
@@ -3727,13 +3779,15 @@ async function startStudio() {
         if(canceled)throw new Error('Export canceled.');
         const selected=cut?sourceAt(cut,frame):null, scene=selected?.clip.scene??task.source;
         const time=(selected?.frame??frame)/fps, settings=scene.stage3d;
+        const view=cameraView(scene,time);
+        await prepareSceneDetail(scene,time,view);
         stage(canvas,scene,time);
         const beauty=picture.getImageData(0,0,canvas.width,canvas.height);
-        const mattes=renderStage3D(settings,cameraView(scene,time),canvas.width*2,canvas.height*2,true);
+        const mattes=renderStage3D(settings,view,canvas.width*2,canvas.height*2,true);
         const names=settings.objects.map(o=>o.name+' ['+o.id+']');
         const lighting={};
         if(task.hdr)for(const type of ['ambient','direct','emission'])
-          lighting[type]=renderStage3D(settings,cameraView(scene,time),canvas.width,canvas.height,type);
+          lighting[type]=renderStage3D(settings,view,canvas.width,canvas.height,type);
         const data=openEXR(beauty,mattes,names,lighting);
         await api('render/'+job+'/exr?frame='+(task.from+index),new Blob([data],{type:'application/octet-stream'}));
         status('Rendering EXR · '+(index+1)+' / '+size);
@@ -3827,8 +3881,12 @@ async function startStudio() {
         const position=ranges[segment][0]+offset-elapsed;
         const selected=assembling&&i>=lead?sourceAt(cut,position):null;
         if(i<lead)paintSlate(renderCanvas,queued.slate,rate,first,end);
-        else if(queued?.kind==='dailies')dailiesFrame(renderCanvas,snapshot,position/fps);
-        else if(queued?.kind==='iso')stage(renderCanvas,{...snapshot,timelineEdited:false,shots:[dailyShot(snapshot,position/fps,queued.angle)]},position/fps);
+        else if(queued?.kind==='dailies')await dailiesFrame(renderCanvas,snapshot,position/fps);
+        else if(queued?.kind==='iso'){
+          const at=position/fps,scene={...snapshot,timelineEdited:false,shots:[dailyShot(snapshot,at,queued.angle)]};
+          await prepareSceneDetail(scene,at);
+          stage(renderCanvas,scene,at);
+        }
         else if(assembling&&!selected){
           const context=renderCanvas.getContext('2d');
           context.fillStyle='#000';context.fillRect(0,0,renderCanvas.width,renderCanvas.height);
@@ -3839,7 +3897,10 @@ async function startStudio() {
             await paintChunk.draw(renderCanvas,media);
             applyRenderedOverlays(renderCanvas,media);renderDeliveryOverlay(renderCanvas,scene,time);
           }
-          else stage(renderCanvas,scene,time,null,false,true);
+          else{
+            await prepareSceneDetail(scene,time);
+            stage(renderCanvas,scene,time,null,false,true);
+          }
         }
         const image=await png(renderCanvas);
         if(frames.length&&bytes+image.size>8_000_000)await sendFrames(i);

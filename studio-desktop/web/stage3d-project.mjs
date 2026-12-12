@@ -1,4 +1,4 @@
-import {validateModelConfigurations} from './mesh-configurations.mjs';
+import {validateModelCameraDetail,validateModelConfigurations} from './mesh-configurations.mjs';
 import {validateTraceSurface} from './mesh-trace-surface.mjs';
 import {validateTraceConstruction} from './mesh-trace-construction.mjs';
 import {validateWorkplanes} from './mesh-workplanes.mjs';
@@ -67,6 +67,7 @@ export function validateStage3D(stage,duration=60) {
     ids.add(object.id);
     if(object.drop!==undefined&&(!object.drop||!finite(object.drop.start,0,duration)||
       !finite(object.drop.gravity,.1,30)||object.y<0))throw new Error('A drop needs a valid cue, gravity and starting elevation.');
+    validateModelCameraDetail(object);
     if(object.kind==='sign'&&!text(object.lettering))throw new Error('A sign needs lettering up to 100 characters.');
     if(['baseMap','surfaceMap','normalMap'].some(key=>object[key]!==undefined&&!textureURL(object[key]))||
       (object.shading!==undefined&&!['standard','skin','hair'].includes(object.shading))||

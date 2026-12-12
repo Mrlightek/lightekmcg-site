@@ -1,8 +1,9 @@
+import {modelAtCameraDetail} from './model-camera-detail.mjs';
 import {traceSurfaceArtwork,traceSurfaceMapping,traceTriangleUVs} from './mesh-trace-surface.mjs';
 import {meshSurface} from './mesh-topology.mjs';
 import {stageSparks} from './stage3d-effects.mjs';
 import {defaultCamera3D,objectElevation} from './stage3d-project.mjs';
-import {cameraPose,subtract,dot} from './stage3d-cinema.mjs';
+import {cameraStageProjection,subtract,dot} from './stage3d-cinema.mjs';
 import {motionPosition,stormFlash} from './stage3d-motion.mjs';
 import {poseRig,textureImage} from './stage3d-assets.mjs';
 
@@ -439,10 +440,12 @@ function createRenderer(canvas) {
       shading:object.materialStyles?.[slot]??object.shading,base:material.base.slice(0,3),baseMap:object.baseMap??material.baseMap,
       surfaceMap:object.surfaceMap??material.surfaceMap,normalMap:object.normalMap??material.normalMap}:object}));
   }
-  return (stage,{shot,scale,progress,time,effectiveWidth=36},capture=false)=>{
+  return (stage,view,capture=false)=>{
+    const {shot,progress,time,effectiveWidth=36}=view;
     const matte=capture===true,lighting={ambient:1,direct:2,emission:3}[capture]??0;
     const camera=shot.camera3d??defaultCamera3D;
-    const {origin,forward,right,up,framing}=cameraPose(camera,shot,progress,time);
+    const projection=cameraStageProjection(camera,view);
+    const {origin,forward,right,up,lens,zoom}=projection;
     gl.activeTexture(gl.TEXTURE0);
     bindTarget();
     gl.viewport(0,0,canvas.width,canvas.height);
@@ -455,8 +458,7 @@ function createRenderer(canvas) {
     gl.uniform3fv(uniform.forwardAxis,forward);
     gl.uniform3fv(uniform.rightAxis,right);
     gl.uniform3fv(uniform.upAxis,up);
-    const zoom=camera.zoomTo===undefined?1:1+(camera.zoomTo/shot.focal-1)*progress;
-    gl.uniform1f(uniform.lens,scale/framing*zoom*(70/36)*(16/9));
+    gl.uniform1f(uniform.lens,lens);
     gl.uniform1f(uniform.aspect,16/9);
     gl.uniform1f(uniform.key,stage.light/100);
     gl.uniform1f(uniform.fog,(stage.atmosphere?.density??0)/190);
@@ -479,7 +481,7 @@ function createRenderer(canvas) {
     gl.uniform1i(uniform.shadowTexture,4);
     const prepared=[];
     for(const [index,object] of stage.objects.entries()){
-      const parts=posed(object,time), dimensions=[object.width,object.height,object.depth];
+      const parts=posed(modelAtCameraDetail(stage,object,view,projection),time), dimensions=[object.width,object.height,object.depth];
       const [x,y,z]=object.drop?[object.x,objectElevation(object,time),object.z]:motionPosition(stage,object,time);
       for(const {mesh,style} of parts){
         const position=[x,y-mesh.bottom*object.height,z];

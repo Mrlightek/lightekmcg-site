@@ -1,7 +1,8 @@
+import {modelAtCameraDetail} from './model-camera-detail.mjs';
 import {traceSurfaceArtwork,traceSurfaceMapping,traceTriangleUVs} from './mesh-trace-surface.mjs';
 import {meshSurface} from './mesh-topology.mjs';
 import {stageSparks} from './stage3d-effects.mjs';
-import {cameraPose, dot, subtract} from './stage3d-cinema.mjs';
+import {cameraStageProjection, dot, subtract} from './stage3d-cinema.mjs';
 import {defaultCamera3D, objectElevation} from './stage3d-project.mjs';
 import {motionPosition, stormFlash} from './stage3d-motion.mjs';
 import {poseRig, textureImage} from './stage3d-assets.mjs';
@@ -69,10 +70,10 @@ function base64(bytes){
 }
 
 export function nativeMeshFrame(stage,view,known=new Set()){
-  const {shot,scale,progress,time,effectiveWidth=36}=view;
+  const {shot,progress,time,effectiveWidth=36}=view;
   const camera=shot.camera3d??defaultCamera3D;
-  const {origin,forward,right,up,framing}=cameraPose(camera,shot,progress,time);
-  const zoom=camera.zoomTo===undefined?1:1+(camera.zoomTo/shot.focal-1)*progress;
+  const projection=cameraStageProjection(camera,view);
+  const {origin,forward,right,up,lens,zoom}=projection;
   let focus=(camera.focusNear??7)+((camera.focusFar??7)-(camera.focusNear??7))*progress;
   const target=stage.objects.find(object=>object.id===camera.focusObject);
   if(target){
@@ -108,7 +109,7 @@ export function nativeMeshFrame(stage,view,known=new Set()){
   for(const object of stage.objects){
     const position=object.drop?[object.x,objectElevation(object,time),object.z]:motionPosition(stage,object,time);
     const dimensions=[object.width,object.height,object.depth];
-    for(const {data,bottom,style} of parts(object,time)){
+    for(const {data,bottom,style} of parts(modelAtCameraDetail(stage,object,view,projection),time)){
       const offset=[position[0],position[1]-bottom*object.height,position[2]];
       add(data,style,offset,dimensions,object.rotation);
       if(object.kind==='sign'&&object.lettering)add(built.sign,style,offset,dimensions,object.rotation,{lettering:true});
@@ -139,7 +140,7 @@ export function nativeMeshFrame(stage,view,known=new Set()){
   for(const [vertices,start] of geometries)data.set(vertices,start*8);
   const fog=rgb(stage.atmosphere?.color??stage.sky);
   const goboKey=texture(gobo);
-  const values=[...origin,scale/framing*zoom*(70/36)*(16/9),...forward,stage.light/100,...right,
+  const values=[...origin,lens,...forward,stage.light/100,...right,
     stormFlash(stage.storm,time),...up,(stage.atmosphere?.density??0)/190,...fog,
     {window:1,blinds:2,foliage:3,image:gobo?4:0}[stage.gobo]??0,stage.goboScale??4,
     (stage.goboRotation??0)*Math.PI/180,stage.shadows?1:0,0,

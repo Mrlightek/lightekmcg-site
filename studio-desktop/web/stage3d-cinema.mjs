@@ -56,6 +56,12 @@ export function cameraPose(camera,shot,progress,time) {
   return {origin,forward,right:right.map((v,i)=>v*c+up[i]*s),up:up.map((v,i)=>v*c-right[i]*s),framing:1+amount*dolly};
 }
 
+export function cameraStageProjection(camera,{shot,scale,progress,time}){
+  const pose=cameraPose(camera,shot,progress,time);
+  const zoom=camera.zoomTo===undefined?1:1+(camera.zoomTo/shot.focal-1)*progress;
+  return {...pose,zoom,lens:scale/pose.framing*zoom*(70/36)*(16/9)};
+}
+
 function rayBox(a,b,extent){
   let near=.001,far=.999;
   for(let i=0;i<3;i++){

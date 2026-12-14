@@ -69,11 +69,12 @@ jobs:
       - name: Package the verified Intel review candidate
         if: github.ref_name == 'release/studio-527-intel-review'
         run: |
+          set -euo pipefail
           app="studio-desktop/Lightek Studio.app"
           binary="$app/Contents/MacOS/LightekStudio"
-          xcrun lipo -verify_arch x86_64 "$binary"
+          xcrun lipo "$binary" -verify_arch x86_64
           xcrun vtool -arch x86_64 -show-build "$binary" | tee "$RUNNER_TEMP/intel-target.txt"
-          grep -Eq 'minos +11\.0([.[:space:]]|$)' "$RUNNER_TEMP/intel-target.txt"
+          grep -Eq 'minos[[:space:]]+11\.0([.[:space:]]|$)' "$RUNNER_TEMP/intel-target.txt"
           codesign --verify --strict "$app"
           ditto -c -k --keepParent "$app" Lightek-Studio-Intel-Review.zip
           shasum -a 256 Lightek-Studio-Intel-Review.zip > Lightek-Studio-Intel-Review.zip.sha256

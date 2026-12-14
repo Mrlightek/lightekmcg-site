@@ -4,6 +4,7 @@ module NevaehOs
     module_function
     # A successful submission is distinct from a verified downstream operation.
     def for(action)
+      Reasoning.authorize!(action.user.reload, action.command) if action.command["kind"] == "reasoning"
       value = {id:action.id,status:action.status,result:action.result,error:action.error,created_at:action.created_at,kind:action.command['kind']}
       return value unless action.status == 'completed'
       if action.command['kind'] == 'local_blender_operator'
@@ -90,7 +91,10 @@ module NevaehOs
       end
       value
     rescue ActiveRecord::RecordNotFound
+      return { id: action.id, status: "evidence_unavailable", result: {} } unless value
+
       value.merge(status:'evidence_unavailable',error:'The downstream execution record is unavailable. Submission alone is not proof of completion.')
+
     end
   end
 end

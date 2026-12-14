@@ -52,7 +52,7 @@ module NevaehOs
       end
 
       site = site_for(actor, prompt, context, host)
-      [first, last].each do |row|
+      [ first, last ].each do |row|
         command = row.fetch("command")
         command["site_id"] = site.id
         # Validate the shape now. The existing Goal resolver supplies live
@@ -62,14 +62,14 @@ module NevaehOs
           "sales_lead_status" => {}, "marketing_publication_status" => {}
         } }
         sample = inputs.to_h do |key, value|
-          [key, reference?(value) ? placeholders.fetch(key) : value]
+          [ key, reference?(value) ? placeholders.fetch(key) : value ]
         end
         normalized = Reasoning.command(site: site, payload: command.slice("objective", "targets", "inputs").merge("inputs" => sample))
         command["inputs"] = inputs.to_h do |key, value|
-          [key, reference?(value) ? value : normalized.fetch("inputs").fetch(key)]
+          [ key, reference?(value) ? value : normalized.fetch("inputs").fetch(key) ]
         end
       end
-      values = { "title" => title, "steps" => [first, last] }
+      values = { "title" => title, "steps" => [ first, last ] }
       labels = values.fetch("steps").map { |row| row.fetch("label") }
       if %w[operate 1].include?(mode.to_s)
         coordinator = Agents.resolve!("nevaeh", actor)

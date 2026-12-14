@@ -24,7 +24,7 @@ class NevaehReasoningTest < ActiveSupport::TestCase
   end
 
   teardown do
-    owners = [@actor&.id, @other&.id].compact
+    owners = [ @actor&.id, @other&.id ].compact
     if @saved_lead
       LightekSales::Lead.where(site_id: @site.id).delete_all
       LightekMarketing::PublicationSlot.where(id: @saved_slot&.id).delete_all
@@ -36,11 +36,11 @@ class NevaehReasoningTest < ActiveSupport::TestCase
     end
     NevaehOsAction.where(user_id: owners).delete_all
     StudioAsset.where(owner_id: owners).delete_all
-    [@site, @other_site].compact.each do |site|
+    [ @site, @other_site ].compact.each do |site|
       DymondSite::Page.where(site_id: site.id).delete_all
       site.destroy!
     end
-    [@actor, @other].compact.each(&:destroy!)
+    [ @actor, @other ].compact.each(&:destroy!)
   end
 
   test "cold reasoning, exact outcome reuse and changed-input procedure reuse use real Studio and CMS records" do
@@ -117,7 +117,7 @@ class NevaehReasoningTest < ActiveSupport::TestCase
     assert_raises(Gatekeeper::AuthorizationDenied) { execute(command(slug: "forbidden-replay")) }
     refute @site.pages.exists?(slug: "forbidden-replay")
     assert_raises(ArgumentError) do
-      NevaehOs::Reasoning.command(site: @site, payload: { "objective" => "Run arbitrary code", "targets" => ["eval"], "inputs" => {} })
+      NevaehOs::Reasoning.command(site: @site, payload: { "objective" => "Run arbitrary code", "targets" => [ "eval" ], "inputs" => {} })
     end
   ensure
     capability&.update!(enabled: true)
@@ -182,8 +182,8 @@ class NevaehReasoningTest < ActiveSupport::TestCase
         status: "completed", result: wrong_procedure)
     end
     foreign_receipts = [
-      [@actor, invalid_command.merge("site_id" => @other_site.id)],
-      [@other, invalid_command]
+      [ @actor, invalid_command.merge("site_id" => @other_site.id) ],
+      [ @other, invalid_command ]
     ]
     foreign_receipts.each do |owner, stored_command|
       NevaehOsAction.create!(user: owner, command: stored_command, request_key: SecureRandom.uuid,
@@ -210,8 +210,7 @@ class NevaehReasoningTest < ActiveSupport::TestCase
     indexes = NevaehOsAction.connection_pool.with_connection { |connection| connection.indexes(:nevaeh_os_actions).map(&:name) }
     assert_includes indexes, "index_os_actions_on_reasoning_inputs"
     assert_includes indexes, "index_os_actions_on_reasoning_procedure"
-    assert_scoped_index(exact_query)
-    assert_scoped_index(procedure_query)
+    assert_scoped_indexes(exact_query, procedure_query)
   end
 
   test "stale Studio revisions are reexecuted and older live exact candidates are still found" do
@@ -273,7 +272,7 @@ class NevaehReasoningTest < ActiveSupport::TestCase
     inputs = saved_domain_inputs
     sources = {}
     NevaehOs::ReasoningOperations::SAVED_READS.each do |target, definition|
-      row = execute(domain_command(inputs.slice(*definition.fetch(:inputs)), targets: [target]))
+      row = execute(domain_command(inputs.slice(*definition.fetch(:inputs)), targets: [ target ]))
       assert_equal "reasoned", row["mode"]
       sources[target] = @last_action.id
     end
@@ -304,10 +303,10 @@ class NevaehReasoningTest < ActiveSupport::TestCase
     @saved_lead = LightekSales::Lead.create!(site: @site, name: "Lead", email: "lead@example.test",
       company: "Acceptance", owner: @actor)
     @saved_node = GatekeeperNode.create!(owner: @actor, name: "reasoning-#{SecureRandom.hex(6)}", ip_address: "192.0.2.1", status: "degraded")
-    @saved_case = Marlon::Ticket.find(Marlon::Ticket.insert_all!([{
+    @saved_case = Marlon::Ticket.find(Marlon::Ticket.insert_all!([ {
       number: "NVA-#{SecureRandom.hex(6)}", title: "Fixture case", category: "technical", submitted_by_id: @actor.id,
       extra_fields: { "source" => NevaehCustomerService::Cases::SOURCE }
-    }]).rows.first.first)
+    } ]).rows.first.first)
     @saved_candidate = ReleaseAssurance::Candidate.create!(name: "Verified revision input", operator: @actor,
       profile: "standard", publication_key: SecureRandom.uuid, source_sha: "a" * 40, state: "published")
     @saved_campaign = LightekMarketing::Campaign.find(LightekMarketing::Campaign.insert_all!([
@@ -343,7 +342,7 @@ class NevaehReasoningTest < ActiveSupport::TestCase
   def resource_command(id = @component.fetch("id"))
     NevaehOs::Reasoning.command(site: @site, payload: {
       "objective" => "Read a current Studio resource",
-      "targets" => ["studio_resource"],
+      "targets" => [ "studio_resource" ],
       "inputs" => { "resource_id" => id }
     })
   end
@@ -363,15 +362,24 @@ class NevaehReasoningTest < ActiveSupport::TestCase
     action.result
   end
 
-  def assert_scoped_index(query)
+  def assert_scoped_indexes(*queries)
     NevaehOsAction.transaction(requires_new: true) do
+      # Give the planner a representative mixed action history in this tenant.
+      # Pending actions belong in the general user index, but the receipt
+      # indexes should discard the entire set before applying a keyset cursor.
+      NevaehOsAction.insert_all!(Array.new(512) do
+        { user_id: @actor.id, status: "pending", command: resource_command, request_key: SecureRandom.uuid }
+      end)
       NevaehOsAction.connection_pool.with_connection do |connection|
+        connection.execute("ANALYZE nevaeh_os_actions")
         connection.execute("SET LOCAL enable_seqscan = off")
-        plan = connection.exec_query("EXPLAIN #{query.fetch(:sql)}", "Reasoning plan", query.fetch(:binds))
-        explain = plan.rows.flatten.join("\n")
-        assert_match(/Index Scan using index_os_actions_on_reasoning_(?:inputs|procedure)/, explain)
-        condition = explain.lines.find { |line| line.include?("Index Cond") }
-        %w[user_id site_id targets contract].each { |key| assert_includes condition.to_s, key }
+        queries.each do |query|
+          plan = connection.exec_query("EXPLAIN #{query.fetch(:sql)}", "Reasoning plan", query.fetch(:binds))
+          explain = plan.rows.flatten.join("\n")
+          assert_match(/Index Scan using index_os_actions_on_reasoning_(?:inputs|procedure)/, explain)
+          condition = explain.lines.find { |line| line.include?("Index Cond") }
+          %w[user_id site_id targets contract].each { |key| assert_includes condition.to_s, key }
+        end
       end
       raise ActiveRecord::Rollback
     end

@@ -126,7 +126,7 @@ class Dashboard::NevaehOsController < ::ApplicationController
   def workforce
     actor = current_user
     goals = NevaehGoal.where(user: actor).order(id: :desc).limit(30)
-      .preload(:user, steps: [:nevaeh_os_agent, { nevaeh_agent_run: :nevaeh_os_action }])
+      .preload(:user, steps: [ :nevaeh_os_agent, { nevaeh_agent_run: :nevaeh_os_action } ])
     render json: {
       roles: NevaehOs::Workforce.rows(actor),
       tasks: NevaehOs::Workforce.tasks(actor),

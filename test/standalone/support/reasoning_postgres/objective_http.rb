@@ -60,8 +60,8 @@ Rails.application.routes.draw do
     post "/ask", action: :ask
     get "/actions/:id", action: :action
   end
-  get "/cable", to: ->(_) { [426, { "content-type" => "text/plain" }, ["Streaming is outside this fixture"]] }
-  get "/dashboard/nevaeh/assistant", to: ->(_) { [200, { "content-type" => "application/json" }, ['{"state":"idle"}']] }
+  get "/cable", to: ->(_) { [ 426, { "content-type" => "text/plain" }, [ "Streaming is outside this fixture" ] ] }
+  get "/dashboard/nevaeh/assistant", to: ->(_) { [ 200, { "content-type" => "application/json" }, [ '{"state":"idle"}' ] ] }
 end
 
 if ARGV.first == "serve"
@@ -95,12 +95,12 @@ end
 def business(site, owner)
   lead = LightekSales::Lead.create!(site: site, owner: owner, name: "Acceptance lead", company: "Acceptance",
     email: "#{SecureRandom.hex(6)}@example.test")
-  campaign = LightekMarketing::Campaign.insert_all!([{ site_id: site.id, name: "Acceptance" }]).rows.first.first
+  campaign = LightekMarketing::Campaign.insert_all!([ { site_id: site.id, name: "Acceptance" } ]).rows.first.first
   connection = LightekMarketing::SocialConnection.create!(site: site, provider: "webhook", account_label: "Acceptance #{lead.id}",
     publish_endpoint: "https://example.test", credential_key: "fixture", enabled: false)
   slot = LightekMarketing::PublicationSlot.create!(site: site, campaign_id: campaign, connection: connection,
     scheduled_by: owner, request_key: SecureRandom.uuid, content_digest: "a" * 64, scheduled_at: 1.day.from_now)
-  [lead.id, slot.id]
+  [ lead.id, slot.id ]
 end
 
 def design(owner, heading)
@@ -120,7 +120,7 @@ NevaehOs::Dispatch.register!
 NevaehOs::Workforce.install!(owner)
 NevaehOs::WebsiteMarketing.configure!(actor: owner, site_id: site.id, enabled: true)
 inputs = { owner: owner.id, other: other.id, site: site.id, foreign: foreign.id,
-  business: 2.times.map { business(site, owner) }, designs: [design(owner, "Saved hero"), design(owner, "Alternate hero")] }
+  business: 2.times.map { business(site, owner) }, designs: [ design(owner, "Saved hero"), design(owner, "Alternate hero") ] }
 ENV.update("NEVAEH_OBJECTIVES_SCHEMA" => ActiveRecord::Base.connection.schema_search_path,
   "NEVAEH_OBJECTIVES_ROOT" => Rails.root.to_s, "NEVAEH_OBJECTIVE_FIXTURES" => JSON.generate(inputs), "NEVAEH_OBJECTIVE_RUBY" => RbConfig.ruby)
 abort "Objective browser acceptance failed" unless system("node", repo.join("test/standalone/nevaeh_objectives_http_browser.cjs").to_s)

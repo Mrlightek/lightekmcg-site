@@ -5,11 +5,11 @@ module NevaehOs
       raise ArgumentError, 'Unknown operating action' unless operation == 'execute'
       action = NevaehOsAction.find(payload.fetch('action_id'))
       action.with_lock do
-        unless action.status == 'pending'
+        unless action.status == "pending"
           return action.result unless action.command["kind"] == "reasoning" && action.status == "completed"
 
           # Reauthorize redeliveries before promoting an interrupted receipt.
-          Gatekeeper.authorize_capability!(capability: 'nevaeh.os.execute', subject: action)
+          Gatekeeper.authorize_capability!(capability: "nevaeh.os.execute", subject: action)
           result = action.result
           Reasoning.promote_after_commit(action, result)
           return result

@@ -61,7 +61,7 @@ module NevaehOs
     private
 
     def business_brief
-      evidence = %w[sales_lead_status marketing_publication_status].to_h { |key| [key, @saved_snapshot.call(key)] }
+      evidence = %w[sales_lead_status marketing_publication_status].to_h { |key| [ key, @saved_snapshot.call(key) ] }
       raise ArgumentError, "The business records changed; run a fresh review" unless @inputs.fetch("business_evidence") == evidence
 
       lead, slot = evidence.values_at("sales_lead_status", "marketing_publication_status")
@@ -111,7 +111,7 @@ module NevaehOs
       release = DymondSite::SiteTemplate.lock.find_by!(key: selected.fetch("key"))
       definition = release.settings.fetch("lightek_studio_release")
       unless definition.values_at("owner_id", "document_id", "version").map(&:to_s) ==
-        [@actor.id, document.id, selected.fetch("version")].map(&:to_s)
+        [ @actor.id, document.id, selected.fetch("version") ].map(&:to_s)
         raise ArgumentError, "The retained design release failed its ownership or revision check"
       end
       sections = definition.fetch("sections").map { |row| row.slice("block", "anchor", "data", "style") }
@@ -119,8 +119,8 @@ module NevaehOs
         raise ArgumentError, "Choose a released design made from supported native content blocks"
       end
       snapshot = { "design_id" => document.id, "release" => release.key, "version" => definition.fetch("version"),
-        "digest" => PageWorkers.digest([release.key, sections]) }
-      [snapshot, sections]
+        "digest" => PageWorkers.digest([ release.key, sections ]) }
+      [ snapshot, sections ]
     end
 
     def check_digest!(snapshot)
@@ -142,7 +142,7 @@ module NevaehOs
       check_digest!(source)
       command["values"] = { "title" => @inputs.fetch("page_title"), "slug" => @inputs.fetch("page_slug"),
         "published" => false, "sections" => sections }
-      [command, source]
+      [ command, source ]
     end
 
     def verify_draft(outcome)
@@ -157,8 +157,8 @@ module NevaehOs
       expected = release.fetch("sections").map { |row| row.values_at("kind", "data") }
       normalized = WebsiteMarketing.page_document(values.fetch("title"), values.fetch("sections")).fetch("sections")
       fields = %w[block anchor data style]
-      unless outcome.values_at("site_id", "source", "published") == [site.id, source, false] &&
-        change.result.values_at("page_id", "design_release") == [page.id, release_key] &&
+      unless outcome.values_at("site_id", "source", "published") == [ site.id, source, false ] &&
+        change.result.values_at("page_id", "design_release") == [ page.id, release_key ] &&
         site.manifest.to_h.dig("lightek_design_imports", release_key) == page.id &&
         release.fetch("owner_id") == @actor.id && !page.published? && page.title == values.fetch("title") &&
         page.slug == values.fetch("slug") && actual == expected &&

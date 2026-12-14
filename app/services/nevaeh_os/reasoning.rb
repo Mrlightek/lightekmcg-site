@@ -190,7 +190,7 @@ module NevaehOs
     private
 
     def contract_for(targets)
-      Digest::SHA256.hexdigest(JSON.generate([ReasoningOperations::VERSION, @dependencies.slice(*targets)]))
+      Digest::SHA256.hexdigest(JSON.generate([ ReasoningOperations::VERSION, @dependencies.slice(*targets) ]))
     end
 
     def compose_procedure
@@ -199,7 +199,7 @@ module NevaehOs
       sources = {}
       deadline = clock + LOOKUP_SECONDS
       plan = @target_names.map do |target|
-        targets = [target]
+        targets = [ target ]
         source = first_applicable(validated_receipts(targets, contract_for(targets)), targets: targets, deadline: deadline)
         return unless source
 
@@ -315,7 +315,7 @@ module NevaehOs
         next unless data
 
         { statement: "The installed capability #{data.fetch('capability')} supplies #{target}.",
-          evidence: ["nevaeh_capability:#{data.fetch('registry_id')}"] }
+          evidence: [ "nevaeh_capability:#{data.fetch('registry_id')}" ] }
       end
       { facts: facts, rules: [], source: "lightek_capability_registry" }
     end

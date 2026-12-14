@@ -46,12 +46,12 @@ module NevaehOs
         slug = OPERATIONS.fetch(target).fetch(:slug)
         registered = binding(slug)
         definition = slug == CMS_DRAFT ? NevaehIntelligences::StructuredTicket::ACTIONS.fetch(slug) : nil
-        [target, {
+        [ target, {
           "capability" => slug, "registry_binding" => registered.slug, "registry_id" => registered.id,
           "gatekeeper" => registered.gatekeeper_capability.presence || registered.slug,
           "binding_updated_at" => registered.updated_at.utc.iso8601(6),
           "inputs" => OPERATIONS.fetch(target).fetch(:inputs), "structured_contract" => definition
-        }]
+        } ]
       end
     end
 
@@ -59,7 +59,7 @@ module NevaehOs
       LightekReasoning::ExecutionRegistry.new(max_steps: OPERATIONS.length).tap do |registry|
         @targets.each do |target|
           operation = OPERATIONS.fetch(target)
-          registry.register(name: operation.fetch(:slug), required_params: operation.fetch(:inputs), produces: [target]) do
+          registry.register(name: operation.fetch(:slug), required_params: operation.fetch(:inputs), produces: [ target ]) do
             # Inputs are pinned to the authorized objective. A stored plan cannot supply parameters.
             perform(target)
           end
@@ -85,7 +85,7 @@ module NevaehOs
         item = outputs.fetch(target)
         raise ArgumentError, "Missing outcome for #{target}" unless item.is_a?(Hash)
 
-        [target, verify(target, item)]
+        [ target, verify(target, item) ]
       end
       { externally_validated: true, valid: true, evidence: evidence }
     rescue ActiveRecord::RecordNotFound, KeyError, ArgumentError, NevaehIntelligences::StructuredTicket::Invalid => error
@@ -101,7 +101,7 @@ module NevaehOs
 
     def binding(slug)
       registry = NevaehOrchestration::CapabilityRegistry
-      operating = [SAVED_READS, ObjectiveOperations::OPERATIONS].any? { |operations| operations.values.any? { |operation| operation[:slug] == slug } }
+      operating = [ SAVED_READS, ObjectiveOperations::OPERATIONS ].any? { |operations| operations.values.any? { |operation| operation[:slug] == slug } }
       if slug == CMS_DRAFT || operating
         capability = registry.fetch!(Dispatch::CAPABILITY)
         unless capability.handler == "NevaehOs::Worker" && capability.subject_type == "NevaehOsAction" &&
@@ -111,7 +111,7 @@ module NevaehOs
       else
         capability = registry.fetch!(slug)
         unless capability.handler == "Studio::Workers::Workspace" &&
-          [nil, slug].include?(capability.gatekeeper_capability.presence) && NevaehOrchestration::NativeContracts.workspace_action(slug)
+          [ nil, slug ].include?(capability.gatekeeper_capability.presence) && NevaehOrchestration::NativeContracts.workspace_action(slug)
           raise ArgumentError, "Studio capability binding changed"
         end
       end

@@ -44,7 +44,7 @@ module Api
       raise ArgumentError,"Use a JSON object for action inputs" if raw_payload && !raw_payload.respond_to?(:to_unsafe_h)
       payload=raw_payload ? raw_payload.to_unsafe_h : {}
 
-      if [NevaehOs::Reasoning::SOLVE, NevaehOs::Reasoning::STATUS].include?(capability)
+      if [ NevaehOs::Reasoning::SOLVE, NevaehOs::Reasoning::STATUS ].include?(capability)
         return structured_reasoning(actor, capability, payload)
       end
 
@@ -204,7 +204,7 @@ module Api
         command = service.command(site: site, payload: payload)
         action = NevaehOs::Dispatch.submit!(actor: actor, command: command, request_key: payload.fetch("request_key"))
       else
-        unless payload.keys == ["action_id"] && service::ID.match?(payload["action_id"].to_s)
+        unless payload.keys == [ "action_id" ] && service::ID.match?(payload["action_id"].to_s)
           raise ArgumentError, "Use a reasoning action ID"
         end
         action = NevaehOsAction.where(user: actor)

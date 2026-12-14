@@ -10,7 +10,7 @@ first, second = ARGV.map { |id| NevaehGoal.find(Integer(id, 10)) }
 raise "Resume fixtures must belong to the same actor" unless first.user_id == second.user_id
 
 metrics = []
-[first, second].each do |goal|
+[ first, second ].each do |goal|
   NevaehOs::Goals.control!(goal: goal, actor: goal.user, operation: goal.status == "paused" ? "resume" : "start")
   goal.steps.where.not(status: "completed").count.times do
     NevaehOs::GoalTickJob.perform_now(goal.id)
@@ -30,6 +30,6 @@ metrics = []
   end
 end
 
-puts JSON.generate(goals: [first.id, second.id], pid: Process.pid, metrics: metrics)
+puts JSON.generate(goals: [ first.id, second.id ], pid: Process.pid, metrics: metrics)
 $stdout.flush
 exit! 0

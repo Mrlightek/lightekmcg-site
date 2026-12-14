@@ -31,11 +31,11 @@ module NevaehOs
         return announcement.merge('mode' => mode, 'page_context' => @page_context) if announcement
       end
       if %w[converse 0 operate 1 decide reflect 2 3].include?(mode.to_s) &&
-          (selected&.system_key || agent.presence || 'nevaeh') == 'nevaeh' &&
+          (selected&.system_key || agent.presence || "nevaeh") == "nevaeh" &&
           !page_action && !binding_id && !dialogue_id && !dialogue_action
         objective = Objectives.reply(actor: @actor, text: text, context: @page_context, host: @host, origin: @origin,
           mode: mode, request_key: request_key)
-        return objective.merge('mode' => mode, 'page_context' => @page_context) if objective
+        return objective.merge("mode" => mode, "page_context" => @page_context) if objective
       end
       if %w[converse 0 operate 1].include?(mode.to_s) && (selected&.system_key || agent.presence || 'nevaeh') == 'nevaeh' &&
           !page_action && !binding_id && !dialogue_id && !dialogue_action
@@ -195,10 +195,10 @@ module NevaehOs
         rows=command['kind']=='goal_show' ? [Goals.owned!(@actor,command.fetch('id'))] : NevaehGoal.where(user:@actor).order(id: :desc).limit(30)
         receipts = rows.map { |goal| Goals.receipt(goal) }
         goal_text = rows.map { |goal| "##{goal.id} · #{goal.title} · #{goal.status}" }.join("\n")
-        if command['kind'] == 'goal_show' && (outcome = Objectives.result_text(receipts.first))
-          goal_text = [goal_text, outcome].join("\n\n")
+        if command["kind"] == "goal_show" && (outcome = Objectives.result_text(receipts.first))
+          goal_text = [ goal_text, outcome ].join("\n\n")
         end
-        {'text'=>goal_text,'goals'=>receipts,'status'=>'ready'}
+        {"text"=>goal_text,"goals"=>receipts,"status"=>"ready"}
       when 'agents'
         Workforce.install!(@actor)
         rows=NevaehOsAgent.where(user:@actor,deleted_at:nil).map do |member|

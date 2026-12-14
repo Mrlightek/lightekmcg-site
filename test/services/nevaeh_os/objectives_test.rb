@@ -31,13 +31,13 @@ class NevaehObjectivesTest < ActiveSupport::TestCase
     original_action = goal.steps.first.nevaeh_agent_run.nevaeh_os_action_id
     control(goal, "pause")
     NevaehOs::GoalTickJob.perform_now(goal.id)
-    assert_equal ["completed", "waiting"], goal.reload.steps.map(&:status)
+    assert_equal [ "completed", "waiting" ], goal.reload.steps.map(&:status)
     assert_equal "paused", native_goal(goal).fetch("status") unless defined?(ReasoningAcceptance)
 
     second = business_records("Follow-up")
     next_goal = save(business_prompt(second))
     restarted = restart_goals(goal, next_goal)
-    assert_equal [goal.id, next_goal.id], restarted.fetch("goals")
+    assert_equal [ goal.id, next_goal.id ], restarted.fetch("goals")
     refute_equal Process.pid, restarted.fetch("pid")
     assert_equal original_run, goal.steps.first.reload.nevaeh_agent_run_id
     assert_equal original_action, goal.steps.first.nevaeh_agent_run.nevaeh_os_action_id
@@ -129,7 +129,7 @@ class NevaehObjectivesTest < ActiveSupport::TestCase
     refute @site.pages.exists?
 
     command = NevaehOs::Reasoning.command(site: @site, payload: {
-      "objective" => "Read publication state", "targets" => ["cms_page_state"], "inputs" => { "page_slug" => "about" }
+      "objective" => "Read publication state", "targets" => [ "cms_page_state" ], "inputs" => { "page_slug" => "about" }
     })
     assert_raises(ArgumentError) { NevaehOs::Dispatch.submit!(actor: @actor, command: command, request_key: SecureRandom.uuid) }
   end
@@ -144,7 +144,7 @@ class NevaehObjectivesTest < ActiveSupport::TestCase
     worker.runs.create!(actor: @actor, request_key: SecureRandom.uuid, task_uuid: SecureRandom.uuid, status: "blocked", error: "Latest run was blocked")
 
     tasks = NevaehOs::Workforce.tasks(@actor)
-    assert_equal [ready.id, worker.id], tasks.map { |task| task.fetch(:id) }
+    assert_equal [ ready.id, worker.id ], tasks.map { |task| task.fetch(:id) }
     assert_equal "ready", tasks.first.fetch(:status)
     assert_equal "blocked", tasks.last.fetch(:status)
     assert_equal "Latest run was blocked", tasks.last.fetch(:error)
@@ -163,7 +163,7 @@ class NevaehObjectivesTest < ActiveSupport::TestCase
 
   def business_records(name)
     lead = LightekSales::Lead.create!(site: @site, name: name, email: "#{SecureRandom.hex(6)}@example.test", company: "Objective acceptance", owner: @actor)
-    campaign_id = LightekMarketing::Campaign.insert_all!([{ site_id: @site.id, name: name }]).rows.first.first
+    campaign_id = LightekMarketing::Campaign.insert_all!([ { site_id: @site.id, name: name } ]).rows.first.first
     connection = LightekMarketing::SocialConnection.create!(site: @site, provider: "webhook", account_label: name,
       publish_endpoint: "https://example.test", credential_key: "test-only", enabled: false)
     slot = LightekMarketing::PublicationSlot.create!(site: @site, campaign_id: campaign_id, connection: connection,
@@ -297,7 +297,7 @@ class NevaehObjectivesTest < ActiveSupport::TestCase
       deliver(action)
     end
     NevaehOs::GoalTickJob.perform_now(goal.id)
-    assert_equal success ? "completed" : "blocked", step.reload.status, [goal.reload.error, action.reload.result].inspect
+    assert_equal success ? "completed" : "blocked", step.reload.status, [ goal.reload.error, action.reload.result ].inspect
     assert_equal success ? "committed" : "ineligible", action.reload.result.fetch("reuse_state")
     unless defined?(ReasoningAcceptance)
       assert_equal step.status, native_goal(goal).fetch("steps").find { |item| item.fetch("id") == step.id }.fetch("status")
@@ -315,7 +315,7 @@ class NevaehObjectivesTest < ActiveSupport::TestCase
     assert_equal "completed", first.reload.status
     assert_equal "completed", changed.reload.status
     unless defined?(ReasoningAcceptance)
-      [first, changed].each do |goal|
+      [ first, changed ].each do |goal|
         visible = native_goal(goal)
         assert_equal "completed", visible.fetch("status")
         assert_equal NevaehOs::Objectives.result_text(NevaehOs::Goals.receipt(goal)), visible.dig("result", "text")
@@ -323,7 +323,7 @@ class NevaehObjectivesTest < ActiveSupport::TestCase
     end
     return unless ENV["NEVAEH_REASONING_BENCHMARK"] == "1"
 
-    stages = [first, changed].map do |goal|
+    stages = [ first, changed ].map do |goal|
       goal.steps.map do |step|
         metrics = step.evidence.fetch("result").slice("mode", "metrics", "reused_receipt_id")
         action = step.nevaeh_agent_run.nevaeh_os_action_id
@@ -337,7 +337,7 @@ class NevaehObjectivesTest < ActiveSupport::TestCase
     require "open3"
     support = File.expand_path("../../standalone/support/reasoning_postgres", __dir__)
     runner = File.join(support, "resume_goals.rb")
-    ids = [first.id.to_s, second.id.to_s]
+    ids = [ first.id.to_s, second.id.to_s ]
     if defined?(ReasoningAcceptance)
       environment = { "NEVAEH_OBJECTIVES_SCHEMA" => ActiveRecord::Base.connection.schema_search_path,
         "NEVAEH_OBJECTIVES_ROOT" => Rails.root.to_s }

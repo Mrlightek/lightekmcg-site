@@ -89,7 +89,9 @@ class NevaehObjectivesTest < ActiveSupport::TestCase
     changed = start(design_prompt(alternative, "Campaign variant"))
     2.times { finish_step(changed) }
     assert_equal %w[validated_procedure validated_procedure], modes(changed)
-    assert_equal "Alternate retained heading", @site.pages.find(result(changed, "cms_designed_draft").fetch("page_id")).sections.order(:position).first.data.fetch("heading")
+    alternate_page = @site.pages.find(result(changed, "cms_designed_draft").fetch("page_id"))
+    assert_equal "Alternate retained heading", alternate_page.sections.order(:position).first.data.fetch("heading")
+    verify_native_cms_edit(alternate_page, alternative) unless defined?(ReasoningAcceptance)
     report("cms_draft", first, changed)
 
     page.update!(published: true)
@@ -173,6 +175,32 @@ class NevaehObjectivesTest < ActiveSupport::TestCase
     document["sections"].first["data"]["heading"] = heading
     studio.publish!(record: record, document: document, expected_revision: studio.revision(record))
     record
+  end
+
+  def verify_native_cms_edit(page, design)
+    original_design = design.reload.settings.deep_dup
+    editor = ActionDispatch::Integration::Session.new(Rails.application)
+    editor.post("/session", params: { email_address: @actor.email_address, password: "test-only-password" })
+    assert editor.response.redirect?, "Expected the CMS editor session to sign in"
+
+    page_path = "/dashboard/pages/#{page.slug}"
+    editor.get("#{page_path}/edit", params: { site_id: @site.id })
+    assert_equal 200, editor.response.status, "Expected the native CMS page editor"
+
+    section = page.sections.order(:position).first
+    section_path = "#{page_path}/sections/#{section.id}"
+    editor.get("#{section_path}/edit")
+    assert_equal 200, editor.response.status, "Expected the native CMS section editor"
+    form = Nokogiri::HTML(editor.response.body).at_css("form[action='#{section_path}']")
+    assert form, "Expected an editable CMS section form"
+    assert form.at_css("[name='section[data][heading]']"), "Expected the generated heading field"
+
+    heading = "Heading edited in the CMS"
+    editor.patch(section_path, params: { section: { data: section.data.merge("heading" => heading) } })
+    assert editor.response.redirect?, "Expected the section editor to save the draft"
+    assert_equal heading, section.reload.data.fetch("heading")
+    refute page.reload.published?
+    assert_equal original_design, design.reload.settings
   end
 
   def business_prompt(records)

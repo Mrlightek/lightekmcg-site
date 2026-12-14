@@ -2,6 +2,17 @@
 module NevaehOs
   module Receipts
     module_function
+    # The dashboard may show that earlier work is now unavailable. Strict
+    # receipt resolution still rejects it as dependency or reuse evidence.
+    def visible(action)
+      self.for(action)
+    rescue ArgumentError, ActiveRecord::RecordNotFound, Gatekeeper::AuthorizationDenied, LightekPwa::Policy::Denied
+      raise unless action.command["kind"] == "reasoning"
+
+      { id: action.id, kind: "reasoning", status: "evidence_unavailable",
+        created_at: action.created_at, result: {}, error: "Current permission or resource access no longer permits this receipt." }
+    end
+
     # A successful submission is distinct from a verified downstream operation.
     def for(action)
       Reasoning.authorize!(action.user.reload, action.command) if action.command["kind"] == "reasoning"

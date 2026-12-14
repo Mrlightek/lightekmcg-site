@@ -145,10 +145,10 @@ class Dashboard::NevaehOsController < ::ApplicationController
       resources: NevaehOs::Resources.catalog(current_user),
       agents: NevaehOsAgent.where(user:current_user,deleted_at:nil).order(:id).map { |a| a.attributes.slice('id','name','role','system_key','enabled','autonomy','allowed_capabilities') },
       host_control: current_user.role=='super_admin',
-      agent_workers: NevaehAgentWorker.where(user:current_user,deleted_at:nil).includes(:nevaeh_os_agent).order(id: :desc).limit(30).map { |worker| {id:worker.id,agent_id:worker.nevaeh_os_agent_id,agent:worker.nevaeh_os_agent.name,name:worker.name,enabled:worker.enabled?,interval_minutes:worker.interval_minutes,next_run_at:worker.next_run_at,last_status:worker.runs.order(id: :desc).first&.execution_status} },
+      agent_workers: NevaehAgentWorker.where(user:current_user,deleted_at:nil).includes(:nevaeh_os_agent).order(id: :desc).limit(30).map { |worker| {id:worker.id,agent_id:worker.nevaeh_os_agent_id,agent:worker.nevaeh_os_agent.name,name:worker.name,enabled:worker.enabled?,interval_minutes:worker.interval_minutes,next_run_at:worker.next_run_at,last_status:NevaehOs::Workforce.visible_run_status(worker.runs.order(id: :desc).first)} },
       watchers:current_user.role=='super_admin' ? NevaehWatcher.where(user:current_user).order(id: :desc).limit(8).map { |w| {id:w.id,name:w.name,status:w.status,initialized:w.initialized?,error:w.error,last_polled_at:w.last_polled_at} } : [],
       memory: memory_state,
-      actions: NevaehOsAction.where(user:current_user).order(id: :desc).limit(12).map { |a| receipt(a) },
+      actions: NevaehOsAction.where(user:current_user).order(id: :desc).limit(12).map { |a| NevaehOs::Receipts.visible(a) },
       kernel: {language_models: NevaehLanguageModel.where(enabled:true).where.not(active_checkpoint_id:nil).count, execution_evidence:'receipts'}
     }
   end

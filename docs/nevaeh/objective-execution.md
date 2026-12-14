@@ -34,3 +34,30 @@ NEVAEH_REASONING_BENCHMARK=1 ruby -I test/standalone/support/reasoning_postgres 
 ```
 
 The harness runs the real Rails services, authorization, worker jobs, reasoner, report journal, CMS composer and PostgreSQL writes. It substitutes the private dispatch transport and CMS renderer registration at their boundaries. It measures neither HTTP latency nor Sidekiq queue latency. Full application, deployed website and macOS acceptance remain open. The shipped objective vocabulary covers these three families and requires concrete records where the account context cannot resolve them.
+
+## Readiness acceptance
+
+The browser acceptance run uses Chromium against a loopback Puma process serving the real Nevaeh dashboard ERB, JavaScript, controller actions and PostgreSQL-backed services. It drives the chat composer and the Workforce & Goals controls. The harness replaces host authentication with a fixture actor, leaves Action Cable streaming and unrelated presence outside the test, and delivers persisted work items to the actual worker directly. The private CMS engine is represented by its table contracts, so the page and section changes are real database writes and the private CMS editor still needs acceptance on the native host.
+
+The existing CI workflow for commit `814af29a394a5489cff32cdf8f29f36bdff8445a` could not start the full Rails test job. GitHub's App installation lookup returned HTTP 404 for `lightekmcg/dymond_bank` while requesting a token for the required locked dependency repositories. Locally, `bin/rails runner` failed in Bundler before Rails initialization because `lightekmcg/marlon` at `824f2e48a27669a61de2d1297684a9e20b6a4c8b` was unavailable to the checkout. The GitHub connector also returned 404 for that pinned source lookup, and unauthenticated HTTPS Git could not authenticate. Native acceptance requires a checkout with read access to the locked private dependencies, or a CI App installation that can mint the existing Contents-read token for those repositories. [Full Rails CI run](https://github.com/Mrlightek/lightekmcg-site/actions/runs/49328735701)
+
+Run the controller-backed browser acceptance with the same isolated local PostgreSQL URL as above. It also needs Puma, Node, Playwright and Chromium. Set `CHROMIUM_PATH` for a system Chromium or use Playwright's installed browser.
+
+```sh
+ruby test/standalone/support/reasoning_postgres/objective_http.rb
+```
+
+The script boots and restarts the dashboard fixture against the same committed database and worker journal. Its output includes the old and new process IDs, the accepted checkpoint action ID, per-request browser HTTP timings and per-action worker timings. Sidekiq latency, full application restart and native Intel macOS acceptance require their actual environments.
+
+One Linux x86-64 browser run completed all three objectives and repeated each with different inputs. It preserved checkpoint action #3 while restarting the dashboard fixture process. It also confirmed that tenant denial, stale live page evidence, replay after publishing and revoked delegation were handled through the dashboard flow. The completed briefing rendered in chat and on the goal card. The draft card exposed the native CMS link, and the database check changed its heading while preserving the retained source design and unpublished state.
+
+| Layer | Samples | Median ms | Maximum ms |
+| --- | ---: | ---: | ---: |
+| Browser HTTP for chat requests | 40 | 26.04 | 550.64 |
+| Browser HTTP for action polling | 69 | 17.19 | 382.63 |
+| Browser HTTP for Workforce & Goals reads | 77 | 299.52 | 1106.58 |
+| Operating worker wall time | 41 | 83.98 | 294.92 |
+| Operating worker Ruby CPU | 41 | 62.54 | 231.32 |
+| Worker PostgreSQL commit | 41 | 0.73 | 3.18 |
+
+HTTP timings measure requests through Chromium to loopback Puma. Worker measurements begin after fixture process startup and exclude browser polling and queue delay. These samples come from one acceptance run and include initial and reused work, goal controls and readbacks. Workforce board reads were the slowest measured HTTP path.

@@ -108,10 +108,10 @@ module NevaehOs
         url = "/dashboard/studio-broadcasting#{query}"
         {kind: 'studio', site_id: site_id, studio_url: url, embed_url: "#{url}#{site_id ? '&' : '?'}nevaeh_embed=1"}
       when 'action'
-        {kind:'action',receipt:Receipts.for(NevaehOsAction.where(user:@actor).find(panel['id']))}
+        {kind:'action',receipt:Receipts.visible(NevaehOsAction.where(user:@actor).find(panel['id']))}
       when 'workforce' then {kind:'workforce'}
       when 'workers'
-        {kind:'workers',workers:NevaehAgentWorker.where(user:@actor,deleted_at:nil).includes(:nevaeh_os_agent).order(id: :desc).limit(30).map { |worker| {id:worker.id,name:worker.name,agent:worker.nevaeh_os_agent.name,enabled:worker.enabled?,status:worker.runs.order(id: :desc).first&.execution_status} }}
+        {kind:'workers',workers:NevaehAgentWorker.where(user:@actor,deleted_at:nil).includes(:nevaeh_os_agent).order(id: :desc).limit(30).map { |worker| {id:worker.id,name:worker.name,agent:worker.nevaeh_os_agent.name,enabled:worker.enabled?,status:Workforce.visible_run_status(worker.runs.order(id: :desc).first)} }}
       when 'guide' then {kind:'embed',embed_url:'/dashboard/nevaeh/guide?topic='+URI.encode_www_form_component(panel.fetch('topic','start'))}
       when 'learning' then {kind:'embed',embed_url:'/employee/nevaeh/factory'}
       when 'page' then {kind:'embed',embed_url:page!(panel['path'])}

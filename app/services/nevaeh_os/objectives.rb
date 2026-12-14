@@ -91,8 +91,11 @@ module NevaehOs
     def result_text(receipt)
       return unless receipt[:status] == "completed"
 
-      outcome = receipt.fetch(:steps).last&.dig(:evidence, "result", "outcome")
-      return unless outcome
+      final = receipt.fetch(:steps).last
+      return unless final&.dig(:command, "kind") == "reasoning"
+
+      outcome = final.dig(:evidence, "result", "outcome")
+      return unless outcome.is_a?(Hash)
 
       if (briefing = outcome["business_brief"])
         briefing.fetch("text")

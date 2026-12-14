@@ -83,10 +83,16 @@ module NevaehOs
           tasks:agent.agent_workers.where(deleted_at:nil).count,deletable:agent.system_key!='nevaeh'}
       end
     end
+    def visible_run_status(run)
+      return unless run
+
+      action = run.nevaeh_os_action
+      action ? Receipts.visible(action).fetch(:status) : run.status
+    end
     def tasks(actor)
       NevaehAgentWorker.where(user:actor,deleted_at:nil).includes(:nevaeh_os_agent).order(id: :desc).limit(100).map do |worker|
         run=worker.runs.order(id: :desc).first
-        {id:worker.id,name:worker.name,agent:worker.nevaeh_os_agent.name,enabled:worker.enabled?,interval_minutes:worker.interval_minutes,next_run_at:worker.next_run_at,command:worker.command,status:run&.execution_status || 'ready',error:run&.error}
+        {id:worker.id,name:worker.name,agent:worker.nevaeh_os_agent.name,enabled:worker.enabled?,interval_minutes:worker.interval_minutes,next_run_at:worker.next_run_at,command:worker.command,status:visible_run_status(run) || 'ready',error:run&.error}
       end
     end
     def remove_agent!(actor,id)

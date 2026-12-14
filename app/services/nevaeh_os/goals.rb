@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 require 'digest'
+require_relative 'objectives'
 module NevaehOs
   module Goals
     KINDS=%w[reasoning live_show public_relations website_page website_marketing specialist_review documentation_question documentation_answer production campaign_produce marketing_kit feature_showcase marketing_follow_up backlink_draft growth_plan growth_review capability console ubuntu application resource run worker_status project ticket build activate approve train checkpoint write model learn review forget improve].freeze
@@ -195,7 +196,14 @@ module NevaehOs
     end
 
     def receipt(goal)
-      {id:goal.id,title:goal.title,status:goal.status,error:goal.error,steps:goal.steps.map { |s| {id:s.id,key:s.key,label:s.label,agent:s.nevaeh_os_agent.name,status:s.status,command:s.command,expectations:s.expectations,error:s.error,evidence:visible_evidence(s, goal.user)} },completion_basis:'Every task must report downstream completion and pass its configured output checks. Artistic quality and unsupported integrations are not inferred from a successful submission.'}
+      value = {id:goal.id,title:goal.title,status:goal.status,error:goal.error,steps:goal.steps.map { |s| {id:s.id,key:s.key,label:s.label,agent:s.nevaeh_os_agent.name,status:s.status,command:s.command,expectations:s.expectations,error:s.error,evidence:visible_evidence(s, goal.user)} },completion_basis:'Every task must report downstream completion and pass its configured output checks. Artistic quality and unsupported integrations are not inferred from a successful submission.'}
+      if (result = Objectives.result_text(value))
+        value[:result] = { text: result }
+        if (draft = value[:steps].last.dig(:evidence, 'result', 'outcome', 'cms_designed_draft'))
+          value[:result][:links] = [{ label: 'Open website pages', url: "/dashboard/pages?site_id=#{Integer(draft.fetch('site_id'))}" }]
+        end
+      end
+      value
     end
   end
 end

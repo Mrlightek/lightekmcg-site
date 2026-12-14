@@ -38,8 +38,10 @@ else
 end
 ReasoningAcceptance = Class.new(Rails::Application) do
   config.root = root
+  config.action_controller.allow_forgery_protection = true if ENV["NEVAEH_OBJECTIVE_HTTP"] == "1"
   config.eager_load = false
   config.logger = Logger.new(nil)
+  config.action_dispatch.show_exceptions = :none if ENV["NEVAEH_OBJECTIVE_HTTP"] == "1"
   config.secret_key_base = "isolated-test-only"
   config.active_storage.service = :test
   config.active_job.queue_adapter = :test
@@ -64,7 +66,8 @@ tables = %w[active_storage_attachments active_storage_blobs active_storage_varia
             release_assurance_defects
             nevaeh_os_agents nevaeh_agent_runs nevaeh_agent_workers nevaeh_goals nevaeh_goal_steps
             nevaeh_worker_reports nevaeh_worker_report_reviews dymond_dispatch_work_items
-            dymond_site_site_templates dymond_site_sections lightek_growth_page_metadata lightek_growth_website_changes]
+            dymond_site_site_templates dymond_site_sections lightek_growth_page_metadata lightek_growth_website_changes
+            nevaeh_workspaces lightek_pwa_memberships nevaeh_os_consents nevaeh_os_memories nevaeh_language_models productions studio_projects]
 schema = repo.join("db/schema.rb").read
 ActiveRecord::Schema.define do
   create_table(:users) do |t|

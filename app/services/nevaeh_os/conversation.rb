@@ -30,14 +30,17 @@ module NevaehOs
         announcement = AnnouncementRewrite.reply(text, history: @chat_history)
         return announcement.merge('mode' => mode, 'page_context' => @page_context) if announcement
       end
+      if %w[converse 0 operate 1 decide reflect 2 3].include?(mode.to_s) &&
+          (selected&.system_key || agent.presence || 'nevaeh') == 'nevaeh' &&
+          !page_action && !binding_id && !dialogue_id && !dialogue_action
+        objective = Objectives.reply(actor: @actor, text: text, context: @page_context, host: @host, origin: @origin,
+          mode: mode, request_key: request_key)
+        return objective.merge('mode' => mode, 'page_context' => @page_context) if objective
+      end
       if %w[converse 0 operate 1].include?(mode.to_s) && (selected&.system_key || agent.presence || 'nevaeh') == 'nevaeh' &&
           !page_action && !binding_id && !dialogue_id && !dialogue_action
         university = University.reply(actor: @actor, text: text) if defined?(University)
         return university.merge('mode' => mode, 'page_context' => @page_context) if university
-
-        objective = Objectives.reply(actor: @actor, text: text, context: @page_context, host: @host, origin: @origin,
-          mode: mode, request_key: request_key)
-        return objective.merge('mode' => mode, 'page_context' => @page_context) if objective
 
         studio = StudioDelivery.reply(actor: @actor, text: text, page_context: @page_context, request_key: request_key)
         return studio.merge('mode' => mode, 'page_context' => @page_context) if studio

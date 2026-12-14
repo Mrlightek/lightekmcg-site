@@ -1,11 +1,14 @@
 require "test_helper"
+require_relative "../support/authenticated_integration_session"
+
 class LightekDesignStudioTest < ActionDispatch::IntegrationTest
+  include AuthenticatedIntegrationSession
+
   def actor(role = "admin")
     User.create!(first_name: "Designer", last_name: "Test", role: role, email_address: "designer-#{SecureRandom.hex(6)}@example.test", password: "Designer-testing-2026!")
   end
   def login(user)
-    post "/session", params: {email_address: user.email_address, password: "Designer-testing-2026!"}
-    assert_response :redirect
+    sign_in_with_password(self, user, password: "Designer-testing-2026!")
   end
   def workspace(user)
     LightekDesign::StudioDocument.create!(user: user, name: "Client project")

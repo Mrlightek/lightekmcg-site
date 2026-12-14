@@ -1,8 +1,11 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require_relative "../../support/authenticated_integration_session"
 
 class NevaehObjectivesTest < ActiveSupport::TestCase
+  include AuthenticatedIntegrationSession
+
   self.use_transactional_tests = false if respond_to?(:use_transactional_tests=)
 
   setup do
@@ -12,6 +15,7 @@ class NevaehObjectivesTest < ActiveSupport::TestCase
     @outside = website(@other)
     NevaehOs::Dispatch.register!
     @metrics = []
+    @requests = []
   end
 
   test "conversation saves a reviewable briefing and resumes a verified plan with different inputs" do
@@ -25,9 +29,10 @@ class NevaehObjectivesTest < ActiveSupport::TestCase
     finish_step(goal)
     original_run = goal.steps.first.nevaeh_agent_run_id
     original_action = goal.steps.first.nevaeh_agent_run.nevaeh_os_action_id
-    NevaehOs::Goals.control!(goal: goal, actor: @actor, operation: "pause")
+    control(goal, "pause")
     NevaehOs::GoalTickJob.perform_now(goal.id)
     assert_equal ["completed", "waiting"], goal.reload.steps.map(&:status)
+    assert_equal "paused", native_goal(goal).fetch("status") unless defined?(ReasoningAcceptance)
 
     second = business_records("Follow-up")
     next_goal = save(business_prompt(second))
@@ -85,6 +90,9 @@ class NevaehObjectivesTest < ActiveSupport::TestCase
     refute page.published?
     assert_equal "Original retained heading", page.sections.order(:position).first.data.fetch("heading")
     assert_equal 4, first.steps.last.evidence.dig("result", "evidence", "cms_designed_draft", "section_count")
+    unless defined?(ReasoningAcceptance)
+      assert_equal "/dashboard/pages?site_id=#{@site.id}", native_goal(first).dig("result", "links", 0, "url")
+    end
 
     changed = start(design_prompt(alternative, "Campaign variant"))
     2.times { finish_step(changed) }
@@ -179,9 +187,7 @@ class NevaehObjectivesTest < ActiveSupport::TestCase
 
   def verify_native_cms_edit(page, design)
     original_design = design.reload.settings.deep_dup
-    editor = ActionDispatch::Integration::Session.new(Rails.application)
-    editor.post("/session", params: { email_address: @actor.email_address, password: "test-only-password" })
-    assert editor.response.redirect?, "Expected the CMS editor session to sign in"
+    editor = native_session
 
     page_path = "/dashboard/pages/#{page.slug}"
     editor.get("#{page_path}/edit", params: { site_id: @site.id })
@@ -199,6 +205,11 @@ class NevaehObjectivesTest < ActiveSupport::TestCase
     editor.patch(section_path, params: { section: { data: section.data.merge("heading" => heading) } })
     assert editor.response.redirect?, "Expected the section editor to save the draft"
     assert_equal heading, section.reload.data.fetch("heading")
+    editor.get("#{section_path}/edit")
+    assert_equal 200, editor.response.status
+    saved_field = Nokogiri::HTML(editor.response.body).at_css("[name='section[data][heading]']")
+    assert saved_field, "Expected the saved heading field to reopen"
+    assert_equal heading, saved_field["value"] || saved_field.text.strip
     refute page.reload.published?
     assert_equal original_design, design.reload.settings
   end
@@ -210,8 +221,36 @@ class NevaehObjectivesTest < ActiveSupport::TestCase
   def investigation(slug) = "Investigate why page /#{slug} is not visible on our website"
   def design_prompt(design, title) = %(Create a website draft titled "#{title}" using saved design ##{design.id})
 
+  def native_session
+    @native_session ||= ActionDispatch::Integration::Session.new(Rails.application).tap do |session|
+      session.host!(@site.host)
+      sign_in_with_password(session, @actor, password: "test-only-password")
+    end
+  end
+
+  def native_request(method, path, **options)
+    session = native_session
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    session.public_send(method, "/dashboard/nevaeh#{path}", **options)
+    @requests << { path: path.gsub(%r{/actions/\d+}, "/actions/:id"),
+      ms: ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - started) * 1000).round(2) }
+    assert_equal 200, session.response.status, session.response.body.to_s.first(500)
+    session.response.parsed_body
+  end
+
+  def native_goal(goal)
+    native_request(:get, "/workforce").fetch("goals").find { |item| item.fetch("id") == goal.id }.tap do |item|
+      assert item, "Expected goal #{goal.id} on the Workforce board"
+    end
+  end
+
   def ask(text, mode: "operate")
-    NevaehOs::Conversation.new(actor: @actor, host: @site.host).ask(text: text, request_key: SecureRandom.uuid, mode: mode)
+    request_key = SecureRandom.uuid
+    if defined?(ReasoningAcceptance)
+      NevaehOs::Conversation.new(actor: @actor, host: @site.host).ask(text: text, request_key: request_key, mode: mode)
+    else
+      native_request(:post, "/ask", params: { q: text, request_key: request_key, mode: mode }, as: :json)
+    end
   end
 
   def save(text)
@@ -219,10 +258,25 @@ class NevaehObjectivesTest < ActiveSupport::TestCase
     assert_equal "pending", reply["status"], reply.inspect
     action = NevaehOsAction.find(reply.fetch("action_id"))
     deliver(action)
-    NevaehGoal.find(action.reload.result.fetch("goal_id"))
+    goal = NevaehGoal.find(action.reload.result.fetch("goal_id"))
+    unless defined?(ReasoningAcceptance)
+      assert_equal "draft", native_request(:get, "/actions/#{action.id}").dig("downstream", "status")
+      assert_equal "draft", native_goal(goal).fetch("status")
+    end
+    goal
   end
 
-  def start_goal(goal) = NevaehOs::Goals.control!(goal: goal, actor: @actor, operation: "start")
+  def control(goal, operation)
+    if defined?(ReasoningAcceptance)
+      NevaehOs::Goals.control!(goal: goal, actor: @actor, operation: operation)
+    else
+      reply = ask("/goal #{operation} #{goal.id}")
+      deliver(NevaehOsAction.find(reply.fetch("action_id")))
+      goal.reload
+    end
+  end
+
+  def start_goal(goal) = control(goal, "start")
   def start(text) = start_goal(save(text))
 
   def deliver(action)
@@ -245,6 +299,9 @@ class NevaehObjectivesTest < ActiveSupport::TestCase
     NevaehOs::GoalTickJob.perform_now(goal.id)
     assert_equal success ? "completed" : "blocked", step.reload.status, [goal.reload.error, action.reload.result].inspect
     assert_equal success ? "committed" : "ineligible", action.reload.result.fetch("reuse_state")
+    unless defined?(ReasoningAcceptance)
+      assert_equal step.status, native_goal(goal).fetch("steps").find { |item| item.fetch("id") == step.id }.fetch("status")
+    end
   end
 
   def result(goal, target)
@@ -257,6 +314,13 @@ class NevaehObjectivesTest < ActiveSupport::TestCase
   def report(label, first, changed, restarted = nil)
     assert_equal "completed", first.reload.status
     assert_equal "completed", changed.reload.status
+    unless defined?(ReasoningAcceptance)
+      [first, changed].each do |goal|
+        visible = native_goal(goal)
+        assert_equal "completed", visible.fetch("status")
+        assert_equal NevaehOs::Objectives.result_text(NevaehOs::Goals.receipt(goal)), visible.dig("result", "text")
+      end
+    end
     return unless ENV["NEVAEH_REASONING_BENCHMARK"] == "1"
 
     stages = [first, changed].map do |goal|
@@ -266,18 +330,21 @@ class NevaehObjectivesTest < ActiveSupport::TestCase
         metrics.merge((@metrics + Array(restarted&.fetch("metrics"))).find { |row| row["action"] == action } || {})
       end
     end
-    puts JSON.generate(objective: label, first: stages.first, different_inputs: stages.last)
+    puts JSON.generate(objective: label, first: stages.first, different_inputs: stages.last, rack_requests: @requests)
   end
 
   def restart_goals(first, second)
-    skip "Fresh process test needs the standalone PostgreSQL harness" unless defined?(ReasoningAcceptance)
-
     require "open3"
     support = File.expand_path("../../standalone/support/reasoning_postgres", __dir__)
-    environment = { "NEVAEH_OBJECTIVES_SCHEMA" => ActiveRecord::Base.connection.schema_search_path,
-      "NEVAEH_OBJECTIVES_ROOT" => Rails.root.to_s }
-    stdout, stderr, status = Open3.capture3(environment, RbConfig.ruby, "-I", support,
-      File.join(support, "resume_goals.rb"), first.id.to_s, second.id.to_s)
+    runner = File.join(support, "resume_goals.rb")
+    ids = [first.id.to_s, second.id.to_s]
+    if defined?(ReasoningAcceptance)
+      environment = { "NEVAEH_OBJECTIVES_SCHEMA" => ActiveRecord::Base.connection.schema_search_path,
+        "NEVAEH_OBJECTIVES_ROOT" => Rails.root.to_s }
+      stdout, stderr, status = Open3.capture3(environment, RbConfig.ruby, "-I", support, runner, *ids)
+    else
+      stdout, stderr, status = Open3.capture3({ "RAILS_ENV" => "test" }, RbConfig.ruby, "bin/rails", "runner", runner, *ids)
+    end
     assert status.success?, "#{stdout}\n#{stderr}"
     JSON.parse(stdout.lines.last)
   end

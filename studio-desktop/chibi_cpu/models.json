@@ -1,0 +1,68 @@
+{
+  "_note": "File names/sizes below come from sd.cpp's own docs/templates where marked 'sdcpp-doc'; everything else is from memory and MUST be confirmed by fetch_models.py, which reads the live Hugging Face license + file list before download.",
+  "base": {
+    "sd15": {
+      "role": "base checkpoint (SD 1.5)",
+      "repo": "stable-diffusion-v1-5/stable-diffusion-v1-5",
+      "revision": "f03de327dd89b501a01da37fc5240cf4fdba85a1",
+      "file": "v1-5-pruned-emaonly.safetensors",
+      "sha256": "6ce0161689b3853acaa03779ec93eafe75a02f4ced659bee03f50797806fa2fa",
+      "dest": "models/checkpoints/v1-5-pruned-emaonly.safetensors",
+      "approx_gb": 4.27,
+      "license": "CreativeML OpenRAIL-M",
+      "source_of_truth": "sdcpp-doc (pinned URL + sha256 in dgl-templates/sd/sd1-5-txt2img.dgl)"
+    }
+  },
+  "style_checkpoints_optional": {
+    "_note": "Pixar/3D-look SD1.5 checkpoints are community models. Pick one, check its license on its model page, then drop the file in models/checkpoints/ and pass --base. Not auto-downloaded.",
+    "examples_to_evaluate": ["nitrosocke/mo-di-diffusion (CreativeML OpenRAIL-M, trigger 'modern disney style')", "Lykon/dreamshaper-8 (CreativeML OpenRAIL-M)"]
+  },
+  "accelerator": {
+    "lcm_lora_sd15": {
+      "role": "LCM-LoRA, 4-6 step sampling",
+      "repo": "latent-consistency/lcm-lora-sdv1-5",
+      "file": "pytorch_lora_weights.safetensors",
+      "dest": "models/loras/lcm-lora-sdv1-5.safetensors",
+      "approx_gb": 0.13,
+      "license": "OpenRAIL++ (verify on model card)",
+      "source_of_truth": "sdcpp-doc names the repo; file name unverified"
+    }
+  },
+  "identity": {
+    "clip_vision_h": {
+      "role": "CLIP ViT-H/14 vision encoder for IP-Adapter",
+      "repo": "h94/IP-Adapter",
+      "file": "models/image_encoder/model.safetensors",
+      "dest": "models/clip_vision/clip_vision_h.safetensors",
+      "approx_gb": 2.5,
+      "license": "MIT (LAION OpenCLIP) / IP-Adapter repo Apache-2.0 (verify)",
+      "note": "h94 ships this in fp32 (~2.5 GB). sd.cpp docs call the file clip_vision_h.safetensors (ComfyUI naming, fp16 ~1.26 GB). Prefer an fp16 copy on an 8 GB machine; run `sd-cli -M convert` if only fp32 is available.",
+      "source_of_truth": "unverified file name"
+    },
+    "ip_adapter_plus_sd15": {
+      "role": "IP-Adapter Plus (16 image tokens) for SD1.5",
+      "repo": "h94/IP-Adapter",
+      "file": "models/ip-adapter-plus_sd15.safetensors",
+      "dest": "models/ipadapter/ip-adapter-plus_sd15.safetensors",
+      "approx_gb": 0.1,
+      "license": "Apache-2.0 (verify)",
+      "source_of_truth": "sdcpp-doc (path models/ip-adapter-plus_sd15.safetensors)"
+    },
+    "ip_adapter_plus_face_sd15": {
+      "role": "optional face-tuned variant, same loader",
+      "repo": "h94/IP-Adapter",
+      "file": "models/ip-adapter-plus-face_sd15.safetensors",
+      "dest": "models/ipadapter/ip-adapter-plus-face_sd15.safetensors",
+      "approx_gb": 0.1,
+      "license": "Apache-2.0 (verify)",
+      "source_of_truth": "unverified; sd.cpp docs only name the non-face Plus file"
+    }
+  },
+  "optional_depth": {
+    "depth_anything_v2_small": {
+      "role": "monocular depth for the 2.5D export (rig_export.py --depth-model)",
+      "note": "Needs onnxruntime; Intel-mac wheels stop at old versions, so not installed by default. Without it rig_export uses a geometric pseudo-depth (no download).",
+      "license": "Apache-2.0 for the Small model (verify)"
+    }
+  }
+}

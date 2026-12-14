@@ -2173,6 +2173,7 @@ async function startStudio() {
   function characterPanel(heading,actor) {
     const custom=actor?.art.startsWith('data:');
     const actions='<div class="actions">'+button('New portrait character','data-action="character-new"')+
+      button('Saved resources','data-action="character-library"')+
       button('3D Character Workshop','data-action="character-workshop"')+
       button('Import character','data-action="character-import"')+
       button('Save character','data-action="character-save"')+'</div>';
@@ -2242,7 +2243,78 @@ async function startStudio() {
     stop();mark();redraw();$('panel').scrollTop=0;status(next.name+(next.portraitTrace?' added with a traced facial rig':' added to the cast'));
   }
 
+  async function libraryBrowser(){
+    const dialog=$('studio-resource-library'), form=$('studio-resource-form');
+    const results=$('studio-resource-results'), query=$('studio-resource-query');
+    const request=async body=>(await api('library',JSON.stringify(body))).json();
+    const opener=document.activeElement;
+    const close=()=>{
+      dialog.hidden=true;
+      opener?.focus();
+    };
+    $('studio-resource-close').onclick=close;
+    dialog.onkeydown=event=>{
+      if(event.key==='Escape'){
+        event.preventDefault();
+        close();
+      }
+    };
+    let searchRevision=0;
+    async function search(){
+      const revision=++searchRevision;
+      results.textContent='Searching saved resources…';
+      try{
+        const {stills,resources}=await request({action:'search',query:query.value});
+        if(dialog.hidden||revision!==searchRevision)return;
+        results.replaceChildren();
+        for(const item of [...stills,...resources]){
+          const row=document.createElement('article'), title=document.createElement('strong');
+          const button=document.createElement('button');
+          const name=item.name||'Saved still';
+          title.textContent=name;
+          button.type='button';
+          button.textContent=item.kind?'Inspect':'Use as portrait';
+          button.addEventListener('click',async()=>{
+            button.disabled=true;
+            const source=project, revision=projectRevision;
+            try{
+              const asset=await request({action:'get',id:item.id,include_image:!item.kind});
+              if(dialog.hidden||!row.isConnected)return;
+              if(item.kind){
+                const details=document.createElement('pre');
+                details.textContent=JSON.stringify(asset.resource.data,null,2);
+                details.style.maxHeight='16rem';
+                details.style.overflow='auto';
+                row.querySelector('pre')?.remove();
+                row.append(details);
+                return;
+              }
+              if(exporting||source!==project||revision!==projectRevision)return;
+              close();
+              const art='data:image/png;base64,'+asset.png_base64;
+              const prepared=await importPortrait(art,source,revision);
+              if(prepared&&!exporting&&source===project&&revision===projectRevision){
+                await installCharacter({...createCharacter(id(),name.slice(0,100),prepared.art),...prepared});
+              }
+            }catch(error){report(error);}
+            finally{button.disabled=false;}
+          });
+          row.append(title,' ',button);
+          results.append(row);
+        }
+        if(!results.childElementCount)results.textContent='No saved resources matched.';
+      }catch(error){
+        if(!dialog.hidden&&revision===searchRevision)results.textContent=error.message;
+      }
+    }
+    form.onsubmit=event=>{event.preventDefault();search();};
+    dialog.hidden=false;
+    query.focus();
+    await search();
+  }
+
   async function characterAction(key) {
+    if(key==='character-library'){await libraryBrowser();return;}
     if(key==='character-new'){artworkImport=false;$('character-portrait-file').click();return;}
     if(key==='character-import'){$('character-file').click();return;}
     const actor=selectedActor();

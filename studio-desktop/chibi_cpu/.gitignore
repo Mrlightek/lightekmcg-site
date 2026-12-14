@@ -1,0 +1,9 @@
+/.venv/
+/bin/
+/build/
+/library/
+/models/
+/out/
+/third_party/
+/work/
+__pycache__/

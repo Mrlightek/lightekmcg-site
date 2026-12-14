@@ -1,0 +1,31 @@
+load_backend: loaded CPU backend from /workspace/scratch/e1598b5541a7/benchmark-work/ci-runtime/bin/libggml-cpu-zen4.so
+[I] loading 1/1145 tensors from /workspace/scratch/e1598b5541a7/benchmark-work/chibi_cpu/models/checkpoints/v1-5-pruned-emaonly.safetensors --- model_loader.cpp:1226
+  |##################################################| 1/1 -   0.38MB/s[K
+[I] loading tensors completed, taking 0.01s (read: 0.00s, memcpy: 0.00s, convert: 0.00s, copy_to_backend: 0.00s) --- model_loader.cpp:1490
+[I] flash attention auto: CPU -> on (CPU) --- flash_attn.cpp:77
+[I] conv2d direct auto: CPU -> off (no implicit GEMM path) --- conv_direct.cpp:90
+[I] conv3d direct auto: CPU -> off (no implicit GEMM path) --- conv_direct.cpp:90
+[I] Diffusion model weights: 2155.33 MiB --- model_runtime.cpp:506
+[I] Conditioner model weights: 469.44 MiB --- model_runtime.cpp:506
+[I] using VAE for encoding / decoding --- component_builders.cpp:187
+[I] VAE weights: 159.68 MiB --- model_runtime.cpp:506
+[I] Diffusion model weights: 2155.33 MiB --- model_runtime.cpp:506
+[I] LoRA apply mode: merge --- lora.cpp:151
+[I] Conditioner model weights: 469.44 MiB --- model_runtime.cpp:506
+[I] LoRA '/workspace/scratch/e1598b5541a7/benchmark-work/chibi_cpu/models/loras/lcm-lora-sdv1-5.safetensors' has no weights for te, skipping --- lora.cpp:137
+[I] loading 196/1145 tensors from /workspace/scratch/e1598b5541a7/benchmark-work/chibi_cpu/models/checkpoints/v1-5-pruned-emaonly.safetensors --- model_loader.cpp:1226
+  |#                                                 |   2/196 -   0.00MB/s[K  |##################################################| 196/196 -   1.54GB/s[K
+[I] loading tensors completed, taking 0.30s (read: 0.21s, memcpy: 0.00s, convert: 0.00s, copy_to_backend: 0.00s) --- model_loader.cpp:1490
+[I] encode_prompt completed in 635.13 ms --- executor.cpp:22
+[I] running in eps-prediction mode --- denoising_parameterization.cpp:55
+[I] get_sigmas with discrete scheduler --- denoiser.hpp:1131
+[I] sampling started: method=euler_a, steps=4 --- sampling.cpp:59
+[I] loading 686/1145 tensors from /workspace/scratch/e1598b5541a7/benchmark-work/chibi_cpu/models/checkpoints/v1-5-pruned-emaonly.safetensors --- model_loader.cpp:1226
+  |#                                                 |   2/686 -   0.00MB/s[K  |#################                                 | 220/686 -   2.63GB/s[K  |#################                                 | 232/686 -   1.66GB/s[K  |#####################                             | 278/686 -   1.64GB/s[K  |########################                          | 316/686 -   1.56GB/s[K  |###########################                       | 366/686 -   1.45GB/s[K  |###############################                   | 412/686 -   1.29GB/s[K  |##################################                | 462/686 -   1.53GB/s[K  |#########################################         | 560/686 -   1.80GB/s[K  |##################################################| 686/686 -   1.77GB/s[K
+[I] loading tensors completed, taking 1.81s (read: 0.45s, memcpy: 0.00s, convert: 0.93s, copy_to_backend: 0.00s) --- model_loader.cpp:1490
+  |============>                                     | 1/4 -  16.02s/it - ETA 00:48[K  |=========================>                        | 2/4 -   5.15s/it - ETA 00:21[K  |=====================================>            | 3/4 -   5.34s/it - ETA 00:08[K  |==================================================| 4/4 -   5.70s/it[K
+[I] diffusion: (834 / 834) LoRA tensors have been applied, lora_file_path = /workspace/scratch/e1598b5541a7/benchmark-work/chibi_cpu/models/loras/lcm-lora-sdv1-5.safetensors --- lora.hpp:1154
+[I] sample completed in 32.22 s --- executor.cpp:22
+[I] vae_decode completed in 19.43 s --- executor.cpp:22
+[I] DGL execution completed in 53.26 s --- executor.cpp:22
+[I] output_path: /workspace/scratch/e1598b5541a7/benchmark-work/package-library/.staging/21acece0401dd40e_8/render/r_00000.png --- dgl.cpp:383

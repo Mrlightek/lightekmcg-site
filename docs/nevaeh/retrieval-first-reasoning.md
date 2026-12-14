@@ -40,7 +40,11 @@ Poll the receipt with the same route and `{"capability":"nevaeh.reasoning.status
 
 The existing OS Dispatch worker owns the execution receipt. It checks permissions at submission and execution. The reasoning adapter checks the registered bindings, Gatekeeper, the Studio workspace and the existing website/package policy again where applicable. The JSON contract accepts typed input values. Operation names, parameters and the engine specification are assembled by the server.
 
-Nevaeh looks up successful action receipts for the same actor, site, targets and current version of the registered contract. It verifies an exact result against the current domain records before returning it. For changed inputs, it can reuse the verified procedure and rerun the operations. A cache miss sends the structured problem to the supplied engine and derives a bounded plan from the registered outputs. Changes and successful receipts commit together. A rejected result rolls back the selected Studio and CMS writes and retains a failed receipt.
+Nevaeh looks up successfully validated receipts for the same actor, site, target set and current registered contract. The worker saves successful results as `pending_commit` with the domain changes. A post-commit promotion makes the receipt eligible for reuse. A failed or rolled-back attempt has an `ineligible` receipt with an audit trace and no reusable procedure, outcome or evidence. If promotion is interrupted, an authorized worker redelivery can promote the already-committed receipt. Older v1 receipts remain audit history.
+
+PostgreSQL partial indexes scope both lookups to eligible receipts. The exact lookup also indexes an input digest and compares the full JSON inputs. Each search uses descending ID cursors, up to eight pages of 16 candidates, with a two-second check between pages and candidates. A stale candidate does not prevent an older applicable receipt from being checked. If the search budget runs out, Nevaeh can use a previously matched procedure or reason from the current inputs.
+
+Exact reuse checks the current records and permissions. A procedure replay reexecutes the registered operations and validates the newly created records. The CMS verifier locks the page through receipt commit and rejects published pages. A rejected result rolls back the selected Studio and CMS writes.
 
 | Existing engine hook | Lightek integration |
 | --- | --- |
@@ -52,17 +56,17 @@ A draft slug already used by a page outside a validated receipt remains subject 
 
 ## Measured acceptance
 
-Linux x86-64, AMD EPYC 9V74, Ruby 3.3.6, Rails 8.0.5.1 and PostgreSQL 17.12. Seven independent runs used fresh accounts, sites and PostgreSQL records. All three modes worked against real persisted Studio and CMS rows. The isolated test app loads Lightek's production worker, Gatekeeper and domain services, and uses lightweight User and DymondSite models to stand in for unavailable private gems. These measurements cover the reasoning service inside the worker. HTTP, Dispatch queue time and the final receipt commit are outside the measured interval.
+Linux x86-64, AMD EPYC 9V74, Ruby 3.3.6, Rails 8.0.5.1 and PostgreSQL 17.12. Seven independent runs used fresh accounts and sites. The isolated app loads the production worker, Gatekeeper and domain services with lightweight User and DymondSite models for the private host gems.
 
-| Mode | Median total | Range | Solver invoked | Domain writes |
-| --- | ---: | ---: | --- | --- |
-| Cold reasoning, execution and validation | 59.7 ms | 47.2–87.3 ms | Yes | Assembly and draft |
-| Exact validated outcome retrieval and recheck | 26.5 ms | 25.4–31.9 ms | No | None |
-| Stored procedure with revised component and new page inputs | 56.2 ms | 45.5–59.0 ms | No | New assembly and draft |
+| Mode | Reasoning service median | PostgreSQL COMMIT median | Eligibility UPDATE median | Worker total median |
+| --- | ---: | ---: | ---: | ---: |
+| Cold reasoning, execution and validation | 58.966 ms | 0.579 ms | 0.748 ms | 77.096 ms |
+| Exact outcome retrieval and live recheck | 28.337 ms | 0.624 ms | 0.707 ms | 44.229 ms |
+| Procedure replay with new inputs | 51.422 ms | 0.646 ms | 0.740 ms | 67.105 ms |
 
-Exact reuse took about 56% less wall time in this test. Procedure reuse skipped the solver and still paid for fresh writes and validation. The observed ranges overlap with cold execution.
+Service time includes lookup, execution and validation. PostgreSQL COMMIT time is the observed SQL round trip for the receipt and domain transaction. The eligibility UPDATE is the separate post-commit SQL round trip. Worker total includes these layers, the action lock and authorization. The medians are calculated independently. Dispatch queue and HTTP timings were unavailable because the isolated test invokes the worker directly.
 
-The supplied engine suites passed 16 tests and 106 assertions. The PostgreSQL suite passed four tests and 48 assertions, covering the three modes, failed-result exclusion, cross-tenant rollback, disabled capabilities and a draft that was published after validation. The full Rails application boot in this executor was blocked by the private Marlon Git dependency.
+The PostgreSQL suite passed nine tests and 155 assertions, including validator rejection after execution, pending and non-joinable commits, older procedures, stale Studio revisions, CMS publication and revoked capability access. The captured PostgreSQL plans use scoped reasoning indexes. The supplied engine suites passed 16 tests and 106 assertions, and the Studio catalog regression passed three tests. Full Rails boot remains blocked here by the private Marlon Git dependency. macOS remains unverified.
 
 With the application bundle and PostgreSQL test database installed:
 

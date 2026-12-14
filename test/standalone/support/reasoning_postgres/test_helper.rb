@@ -88,3 +88,7 @@ load_repo(repo, *%w[models/lightek_agency/installed_package models/lightek_pwa/a
   services/nevaeh_orchestration/capability_registry services/nevaeh_orchestration/native_contracts services/nevaeh_os/agents
   services/nevaeh_os/website_pages services/nevaeh_os/dispatch services/nevaeh_os/worker services/nevaeh_os/executor
   services/nevaeh_os/reasoning_operations services/nevaeh_os/reasoning])
+
+migration = repo.join("db/migrate/20261214123000_index_committed_nevaeh_reasoning_receipts.rb")
+require migration.to_s
+IndexCommittedNevaehReasoningReceipts.new.migrate(:up)

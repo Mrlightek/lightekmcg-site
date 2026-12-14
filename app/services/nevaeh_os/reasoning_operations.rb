@@ -156,8 +156,13 @@ module NevaehOs
         end
         outcome.merge("components" => parts.transform_values { |part| part.slice("id", "kind", "revision", "uuid") })
       when "draft_page"
-        WebsitePages.authorize!(@actor, page_command)
+        website = WebsitePages.authorize!(@actor, page_command)
         raise ArgumentError, "Unexpected draft site" unless outcome.fetch("site_id") == @site.id
+        # Hold the page through receipt commit so a concurrent publish cannot
+        # invalidate the draft between live verification and acceptance.
+        page = website.pages.lock.find(outcome.fetch("page_id"))
+        raise ArgumentError, "The CMS page is already published" if page.published?
+
         inputs = WebsitePages.inputs(page_command)
         NevaehIntelligences::StructuredActions.verify!(CMS_DRAFT, inputs, outcome, actor: @actor)
         outcome.merge("slug" => inputs.fetch("slug"), "published" => false)

@@ -3,6 +3,8 @@
 require "test_helper"
 
 class NevaehReasoningTest < ActiveSupport::TestCase
+  self.use_transactional_tests = false if respond_to?(:use_transactional_tests=)
+
   setup do
     @actor, @other = 2.times.map do
       User.create!(first_name: "Nevaeh", last_name: "Operator", email_address: "reasoning-#{SecureRandom.hex(6)}@example.test",
@@ -19,6 +21,17 @@ class NevaehReasoningTest < ActiveSupport::TestCase
       end
     end
     @component = studio("put", { "kind" => "hairstyle", "name" => "Afro", "data" => { "key" => "natural_afro" } })
+  end
+
+  teardown do
+    owners = [@actor&.id, @other&.id].compact
+    NevaehOsAction.where(user_id: owners).delete_all
+    StudioAsset.where(owner_id: owners).delete_all
+    [@site, @other_site].compact.each do |site|
+      DymondSite::Page.where(site_id: site.id).delete_all
+      site.destroy!
+    end
+    [@actor, @other].compact.each(&:destroy!)
   end
 
   test "cold reasoning, exact outcome reuse and changed-input procedure reuse use real Studio and CMS records" do
@@ -48,7 +61,7 @@ class NevaehReasoningTest < ActiveSupport::TestCase
     assert_equal 2, StudioAsset.where(owner: @actor, site: @site, kind: "resource").where("metadata ->> 'resource_kind' = 'assembly'").count
 
     if ENV["NEVAEH_REASONING_BENCHMARK"] == "1"
-      puts JSON.generate({ initial: initial["metrics"], exact: repeated["metrics"], variant: variant["metrics"] })
+      puts JSON.generate({ initial: @benchmark_layers[-3], exact: @benchmark_layers[-2], variant: @benchmark_layers[-1] })
     end
   end
 
@@ -80,6 +93,10 @@ class NevaehReasoningTest < ActiveSupport::TestCase
     assert_empty stale["outcome"]
     assert page.reload.published?
     assert_equal 1, @site.pages.where(slug: "studio-draft").count
+    fresh = execute(command(slug: "still-a-draft"))
+    assert_equal "validated_procedure", fresh["mode"]
+    refute @site.pages.find(fresh.dig("outcome", "draft_page", "page_id")).published?
+    assert page.reload.published?
   end
 
   test "disabled existing capability blocks replay and rejects arbitrary operations" do
@@ -87,11 +104,125 @@ class NevaehReasoningTest < ActiveSupport::TestCase
     capability = NevaehCapability.find_by!(slug: "studio.workspace.library.lookup")
     capability.update!(enabled: false)
     assert_raises(ArgumentError) { NevaehOs::Reasoning.authorize!(@actor, command) }
+    assert_raises(Gatekeeper::AuthorizationDenied) { execute(command) }
+    assert_raises(Gatekeeper::AuthorizationDenied) { execute(command(slug: "forbidden-replay")) }
+    refute @site.pages.exists?(slug: "forbidden-replay")
     assert_raises(ArgumentError) do
       NevaehOs::Reasoning.command(site: @site, payload: { "objective" => "Run arbitrary code", "targets" => ["eval"], "inputs" => {} })
     end
   ensure
     capability&.update!(enabled: true)
+  end
+
+  test "an external validator rejects executed writes without creating reusable knowledge" do
+    invalidated = 0
+    reject_draft = lambda do |*args|
+      if args.last[:sql].start_with?('INSERT INTO "studio_assets"')
+        invalidated += @site.pages.where(slug: "studio-draft").update_all(published: true)
+      end
+    end
+    failed = ActiveSupport::Notifications.subscribed(reject_draft, "sql.active_record") do
+      execute(command, expected: false)
+    end
+
+    assert_equal 1, invalidated, "the page must exist before external validation"
+    assert_equal 3, failed.dig("trace", "operations").count { |step| step["status"] == "executed" }
+    assert_equal "rolled_back", failed.dig("trace", "disposition")
+    assert_equal "ineligible", failed["reuse_state"]
+    assert_nil failed["procedure"]
+    assert_empty failed["outcome"]
+    assert_empty failed["evidence"]
+    refute @site.pages.exists?(slug: "studio-draft")
+    refute StudioAsset.where(owner: @actor, site: @site).where("metadata ->> 'resource_kind' = 'assembly'").exists?
+    assert_equal "reasoned", execute(command)["mode"]
+  end
+
+  test "a pending commit cannot feed retrieval within its transaction and rollback never promotes it" do
+    first_id = nil
+    NevaehOsAction.transaction do
+      first = execute(resource_command, reuse_state: "pending_commit")
+      first_id = @last_action.id
+      assert_equal "reasoned", first["mode"]
+      second = execute(resource_command, reuse_state: "pending_commit")
+      assert_equal "reasoned", second["mode"]
+      assert_nil second["reused_receipt_id"]
+      raise ActiveRecord::Rollback
+    end
+    refute NevaehOsAction.exists?(first_id)
+    assert_equal "reasoned", execute(resource_command)["mode"]
+  end
+
+  test "a non-joinable outer transaction leaves reuse pending until a committed redelivery" do
+    first = nil
+    NevaehOsAction.transaction(joinable: false) do
+      execute(resource_command, reuse_state: "pending_commit")
+      first = @last_action
+    end
+    assert_equal "pending_commit", first.reload.result["reuse_state"]
+    assert_equal "committed", NevaehOs::Worker.perform("execute", "action_id" => first.id)["reuse_state"]
+    assert_equal first.id, execute(resource_command)["reused_receipt_id"]
+  end
+
+  test "indexed pagination finds an older applicable procedure after newer incompatible receipts" do
+    original = execute(resource_command)
+    source_id = @last_action.id
+    wrong_procedure = original.merge("procedure" => original.fetch("procedure").map { |step| step.merge("op" => "unsupported") })
+    invalid_command = resource_command.merge("inputs" => { "resource_id" => "12345" })
+    19.times do
+      NevaehOsAction.create!(user: @actor, command: invalid_command, request_key: SecureRandom.uuid,
+        status: "completed", result: wrong_procedure)
+    end
+    foreign_receipts = [
+      [@actor, invalid_command.merge("site_id" => @other_site.id)],
+      [@other, invalid_command]
+    ]
+    foreign_receipts.each do |owner, stored_command|
+      NevaehOsAction.create!(user: owner, command: stored_command, request_key: SecureRandom.uuid,
+        status: "completed", result: original)
+    end
+    second = studio("put", { "kind" => "component", "name" => "Second resource", "data" => {} })
+    queries = []
+    track_queries = ->(*args) do
+      payload = args.last
+      queries << payload.slice(:sql, :binds) if payload[:sql].include?('ORDER BY "nevaeh_os_actions"')
+    end
+    replayed = ActiveSupport::Notifications.subscribed(track_queries, "sql.active_record") do
+      execute(resource_command(second.fetch("id")))
+    end
+
+    assert_equal "validated_procedure", replayed["mode"]
+    assert_equal source_id, replayed["reused_receipt_id"]
+    assert_equal second.fetch("id"), replayed.dig("outcome", "studio_resource", "id")
+    assert queries.any? { |query| query.fetch(:sql).include?("id < ") }, "procedure lookup must use a keyset cursor"
+    exact_query, procedure_query = [
+      queries.find { |query| query.fetch(:sql).include?("md5") },
+      queries.find { |query| query.fetch(:sql).include?("id < ") }
+    ]
+    indexes = NevaehOsAction.connection_pool.with_connection { |connection| connection.indexes(:nevaeh_os_actions).map(&:name) }
+    assert_includes indexes, "index_os_actions_on_reasoning_inputs"
+    assert_includes indexes, "index_os_actions_on_reasoning_procedure"
+    assert_scoped_index(exact_query)
+    assert_scoped_index(procedure_query)
+  end
+
+  test "stale Studio revisions are reexecuted and older live exact candidates are still found" do
+    first = execute(resource_command)
+    assert_equal 1, first.dig("outcome", "studio_resource", "revision")
+    studio("put", { "id" => @component["id"], "revision" => 1, "kind" => "hairstyle",
+      "name" => "Updated", "data" => { "key" => "braids" } })
+
+    current = execute(resource_command)
+    source_id = @last_action.id
+    assert_equal "validated_procedure", current["mode"]
+    assert_equal 2, current.dig("outcome", "studio_resource", "revision")
+    17.times do
+      NevaehOsAction.create!(user: @actor, command: resource_command, request_key: SecureRandom.uuid,
+        status: "completed", result: first)
+    end
+    exact = execute(resource_command)
+    assert_equal "validated_outcome", exact["mode"]
+    assert_equal source_id, exact["reused_receipt_id"]
+    assert_equal 2, exact.dig("outcome", "studio_resource", "revision")
   end
 
   private
@@ -114,12 +245,57 @@ class NevaehReasoningTest < ActiveSupport::TestCase
     })
   end
 
-  def execute(command, expected: true)
+  def resource_command(id = @component.fetch("id"))
+    NevaehOs::Reasoning.command(site: @site, payload: {
+      "objective" => "Read a current Studio resource",
+      "targets" => ["studio_resource"],
+      "inputs" => { "resource_id" => id }
+    })
+  end
+
+  def execute(command, expected: true, reuse_state: "committed")
     action = NevaehOsAction.create!(user: @actor, request_key: SecureRandom.uuid, command: command)
-    NevaehOs::Worker.perform("execute", "action_id" => action.id)
-    action.reload
+    if ENV["NEVAEH_REASONING_BENCHMARK"] == "1"
+      layers = measure_worker(action)
+      (@benchmark_layers ||= []) << layers
+    else
+      NevaehOs::Worker.perform("execute", "action_id" => action.id)
+    end
+    @last_action = action.reload
     assert_equal expected ? "completed" : "failed", action.status, action.result.inspect
     assert_equal expected, action.result["success"]
+    assert_equal expected ? reuse_state : "ineligible", action.result["reuse_state"]
     action.result
+  end
+
+  def assert_scoped_index(query)
+    NevaehOsAction.transaction(requires_new: true) do
+      NevaehOsAction.connection_pool.with_connection do |connection|
+        connection.execute("SET LOCAL enable_seqscan = off")
+        plan = connection.exec_query("EXPLAIN #{query.fetch(:sql)}", "Reasoning plan", query.fetch(:binds))
+        explain = plan.rows.flatten.join("\n")
+        assert_match(/Index Scan using index_os_actions_on_reasoning_(?:inputs|procedure)/, explain)
+        condition = explain.lines.find { |line| line.include?("Index Cond") }
+        %w[user_id site_id targets contract].each { |key| assert_includes condition.to_s, key }
+      end
+      raise ActiveRecord::Rollback
+    end
+  end
+
+  def measure_worker(action)
+    commits, promotions = [], []
+    notifications = lambda do |_, started, finished, _, payload|
+      sql = payload[:sql]
+      duration = (finished - started) * 1000
+      commits << duration if sql == "COMMIT"
+      promotions << duration if sql.include?("jsonb_set(result, '{reuse_state}'")
+    end
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    result = ActiveSupport::Notifications.subscribed(notifications, "sql.active_record", monotonic: true) do
+      NevaehOs::Worker.perform("execute", "action_id" => action.id)
+    end
+    worker_ms = (Process.clock_gettime(Process::CLOCK_MONOTONIC) - started) * 1000
+    result.fetch("metrics").merge("db_commit_ms" => commits.empty? ? nil : commits.sum.round(3),
+      "eligibility_write_ms" => promotions.empty? ? nil : promotions.sum.round(3), "worker_ms" => worker_ms.round(3))
   end
 end

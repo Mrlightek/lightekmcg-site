@@ -8,7 +8,16 @@ module NevaehOs
     KIND = "reasoning"
     SOLVE = "nevaeh.reasoning.solve"
     STATUS = "nevaeh.reasoning.status"
-    RECEIPT_SCHEMA = "lightek.reasoning.receipt/1"
+    RECEIPT_SCHEMA = "lightek.reasoning.receipt/2"
+    PAGE_SIZE = 16
+    MAX_PAGES = 8
+    LOOKUP_SECONDS = 2.0
+    REUSABLE = <<~SQL.squish.freeze
+      status = 'completed' AND command ->> 'kind' = 'reasoning'
+      AND result ->> 'schema' = 'lightek.reasoning.receipt/2'
+      AND result ->> 'reuse_state' = 'committed'
+      AND result ->> 'success' = 'true'
+    SQL
     ID = /\A[1-9][0-9]{0,17}\z/
     RESOURCE_ID = /\A(?:[1-9][0-9]{0,17}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|[0-9a-f]{64})\z/
     SLOT = /\A[a-z][a-z0-9_-]{0,39}\z/
@@ -77,12 +86,34 @@ module NevaehOs
       site
     end
 
+    # The worker writes the validated receipt and domain records in the same
+    # transaction. Only its outermost commit can promote a receipt for reuse.
+    def self.promote_after_commit(action, result)
+      return unless result["schema"] == RECEIPT_SCHEMA && result["reuse_state"] == "pending_commit"
+
+      ActiveRecord.after_all_transactions_commit do
+        # Rails ignores non-joinable outer transactions when scheduling this
+        # callback. Do not activate inside one even if a savepoint committed.
+        next if NevaehOsAction.connection_pool.with_connection(&:transaction_open?)
+
+        changed = NevaehOsAction.where(id: action.id, user_id: action.user_id, status: "completed")
+          .where("result ->> 'schema' = ? AND result ->> 'reuse_state' = 'pending_commit' AND result ->> 'success' = 'true'", RECEIPT_SCHEMA)
+          .update_all(%q{result = jsonb_set(result, '{reuse_state}', '"committed"')})
+        result["reuse_state"] = "committed" if changed == 1
+      rescue ActiveRecord::ActiveRecordError => error
+        # The original write already committed. The pending receipt stays out
+        # of retrieval and the worker can retry promotion on a redelivery.
+        Rails.logger.error("Reasoning receipt #{action.id} promotion failed: #{error.class.name}")
+      end
+    end
+
     def initialize(action:, actor:)
       @action, @actor = action, actor
       @command = action.command
       @target_names = @command.fetch("targets")
       @inputs = @command.fetch("inputs")
       @validation_ms = 0.0
+      @lookup_ms = 0.0
     end
 
     # The OS worker holds the action lock and commits the result with the domain changes.
@@ -95,19 +126,20 @@ module NevaehOs
         @ops.authorize!
         @dependencies = @ops.dependencies
         @contract = Digest::SHA256.hexdigest(JSON.generate([ReasoningOperations::VERSION, @dependencies]))
-        lookup_started = clock
         scope = validated_receipts
-        exact = first_applicable(scope.where("command -> 'inputs' = ?::jsonb", @inputs.to_json))
-        reusable = exact || first_applicable(scope)
-        @lookup_ms = elapsed(lookup_started)
-        if exact
-          previous = exact.result.fetch("outcome")
-          verification = boundary.external_validate(execution: { final_state: previous })
-          if verification[:valid]
-            trace_retrieval(exact)
-            return receipt(started, "validated_outcome", exact, exact.result.fetch("procedure"), previous, verification)
-          end
+        exact_scope = scope.where("md5((command -> 'inputs')::text) = md5((?::jsonb)::text)", @inputs.to_json)
+          .where("command -> 'inputs' = ?::jsonb", @inputs.to_json)
+        reusable = verification = nil
+        exact = first_applicable(exact_scope) do |candidate|
+          reusable ||= candidate
+          verification = boundary.external_validate(execution: { final_state: candidate.result.fetch("outcome") })
+          verified?(verification)
         end
+        if exact
+          trace_retrieval(exact)
+          return receipt(started, "validated_outcome", exact, exact.result.fetch("procedure"), exact.result.fetch("outcome"), verification)
+        end
+        reusable ||= first_applicable(scope)
 
         execute_and_verify(started, reusable)
       end
@@ -116,17 +148,47 @@ module NevaehOs
     private
 
     def validated_receipts
-      NevaehOsAction.where(user: @actor, status: "completed")
-        .where("command @> ?", @command.slice("kind", "site_id", "targets").to_json)
-        .where("result ->> 'contract' = ? AND result ->> 'success' = 'true'", @contract)
+      NevaehOsAction.where(user: @actor).where(REUSABLE)
+        .where("command ->> 'site_id' = ? AND command -> 'targets' = ?::jsonb", @command.fetch("site_id").to_s, @target_names.to_json)
+        .where("result ->> 'contract' = ?", @contract)
         .order(id: :desc)
     end
 
     def first_applicable(scope)
-      scope.limit(10).find do |row|
-          row.result["schema"] == RECEIPT_SCHEMA && row.command["targets"] == @target_names &&
-            @ops.valid_plan?(row.result["procedure"]) && row.result["outcome"].is_a?(Hash)
+      cursor = nil
+      deadline = clock + LOOKUP_SECONDS
+      MAX_PAGES.times do
+        break if clock >= deadline
+
+        batch = cursor ? scope.where("id < ?", cursor) : scope
+        started = clock
+        rows = batch.limit(PAGE_SIZE).to_a
+        @lookup_ms += elapsed(started)
+        rows.each do |row|
+          return nil if clock >= deadline
+          next unless applicable?(row)
+          return row unless block_given?
+          return row if yield(row)
         end
+        break if rows.length < PAGE_SIZE
+
+        cursor = rows.last.id
+      end
+      nil
+    end
+
+    def applicable?(row)
+      result = row.result
+      @ops.valid_plan?(result["procedure"]) && complete?(result["outcome"]) && complete?(result["evidence"])
+    end
+
+    def complete?(payload)
+      payload.is_a?(Hash) && payload.keys.sort == @target_names &&
+        payload.values.all? { |item| item.is_a?(Hash) && item.present? }
+    end
+
+    def verified?(verification)
+      verification[:externally_validated] == true && verification[:valid] == true && complete?(verification[:evidence])
     end
 
     def execute_and_verify(started, reusable)
@@ -160,7 +222,7 @@ module NevaehOs
           end
         end
 
-        unless execution[:all_steps_succeeded] && @ops.valid_plan?(procedure) && verification[:valid]
+        unless execution[:all_steps_succeeded] == true && @ops.valid_plan?(procedure) && complete?(output) && verified?(verification)
           verification = { valid: false, reason: verification[:reason] || "plan_or_execution_rejected" }
           raise ActiveRecord::Rollback
         end
@@ -219,14 +281,22 @@ module NevaehOs
     end
 
     def receipt(started, mode, previous, procedure, outcome, verification)
-      valid = verification[:valid] == true
+      valid = verified?(verification)
+      disposition = if !valid
+        "rolled_back"
+      elsif mode == "validated_outcome"
+        "live_recheck"
+      else
+        "validated_execution"
+      end
       {
         "schema" => RECEIPT_SCHEMA, "success" => valid, "mode" => mode, "contract" => @contract,
-        "reused_receipt_id" => previous&.id, "procedure" => procedure, "dependencies" => @dependencies,
+        "reuse_state" => valid ? "pending_commit" : "ineligible",
+        "reused_receipt_id" => previous&.id, "procedure" => valid ? procedure : nil, "dependencies" => @dependencies,
         "outcome" => valid ? outcome : {}, "evidence" => valid ? verification.fetch(:evidence) : {},
         "error" => valid ? nil : "Reasoning outcome was not validated (#{verification[:reason]})",
-        "trace" => @trace, "metrics" => {
-          "retrieval_ms" => @lookup_ms, "solver_ms" => @solver_ms || 0, "execution_ms" => @execution_ms || 0,
+        "trace" => (@trace || {}).merge("disposition" => disposition), "metrics" => {
+          "retrieval_ms" => @lookup_ms.round(3), "solver_ms" => @solver_ms || 0, "execution_ms" => @execution_ms || 0,
           "validation_ms" => @validation_ms.round(3), "total_ms" => elapsed(started)
         }
       }

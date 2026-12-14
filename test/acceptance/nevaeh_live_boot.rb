@@ -23,8 +23,7 @@ class NevaehLiveQueueMetrics
 end
 
 # The test advances the existing goal sweep explicitly on its isolated queue.
-Sidekiq::Cron.configure { |config| config.cron_poll_interval = 0 }
-
 Sidekiq.configure_server do |config|
+  config[:cron_poll_interval] = 600
   config.server_middleware { |chain| chain.add(NevaehLiveQueueMetrics) }
 end

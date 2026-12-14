@@ -105,7 +105,6 @@ module NevaehOs
       return { id: action.id, status: "evidence_unavailable", result: {} } unless value
 
       value.merge(status:'evidence_unavailable',error:'The downstream execution record is unavailable. Submission alone is not proof of completion.')
-
     end
   end
 end

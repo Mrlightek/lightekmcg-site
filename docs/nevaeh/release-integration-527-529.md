@@ -14,9 +14,21 @@ The standalone base contains 333 files under `studio-desktop`. The Rails develop
 
 On an authorized Rails deployment after the owner merges, run its existing database migration process before restarting Puma and Sidekiq. Review the resource index migration from #528 and the committed receipt index migration from #529. Use an authorized workspace in the Nevaeh dashboard, preview a website diagnosis, start the reviewed goal in Workforce, and inspect its receipts. Repeat with a different unpublished page and check that validated procedures were reused. Verify a generated CMS draft remains unpublished. Use test records for release smoke checks.
 
+## Live release evidence
+
+[The Linux release acceptance run](https://github.com/Mrlightek/lightekmcg-site/actions/runs/49408286236/job/152076305235#step:11:1) used a full Rails app under Puma, PostgreSQL 16, Redis 7 and a separate Sidekiq 8 worker. It completed the real MFA challenge, exercised the dashboard over loopback HTTP, and advanced the existing goal sweep on the isolated queue. It stopped worker PID 3835 after a committed checkpoint, retained the queued tick in Redis, and resumed under PID 3933 with checkpoint run 22 and action 628 unchanged. A different page reused both validated procedures with zero solver time. The same run generated an executive briefing from saved CRM and marketing records, saved a native CMS edit, and verified that the CMS draft stayed unpublished and its original Studio release stayed identical.
+
+| Measure | Samples | Median | Maximum |
+| --- | ---: | ---: | ---: |
+| Loopback HTTP round trip | 15 | 44.32 ms | 275.77 ms |
+| Redis queue wait through Sidekiq | 43 | 2.34 ms | 4,017.41 ms |
+| Sidekiq job execution | 43 | 48.62 ms | See job log |
+
+The queue maximum includes deliberately stopping and replacing the worker. The timings describe the isolated acceptance run. The focused Nevaeh and native CMS suite passed 24 tests and 587 assertions. The full Rails Studio resource suite passed two tests and 25 assertions, including native PostgreSQL and Active Storage import and retrieval of the retained CPU still.
+
 ## Intel Big Sur installation and acceptance
 
-Use the [Intel build run](https://github.com/Mrlightek/lightekmcg-site/actions/runs/49406757714). Download its **Lightek-Studio-Intel-Review** artifact from GitHub Actions after the package step succeeds. The build is ad-hoc signed for inspection. A Gatekeeper rejection requires the normal trusted source build or a Developer ID signed and notarized distribution. Leave Gatekeeper enabled.
+Use the [Intel build run](https://github.com/Mrlightek/lightekmcg-site/actions/runs/49408662387). Download its **Lightek-Studio-Intel-Review** artifact from GitHub Actions after the package step succeeds. The build is ad-hoc signed for inspection. A Gatekeeper rejection requires the normal trusted source build or a Developer ID signed and notarized distribution. Leave Gatekeeper enabled.
 
 Install Python 3.12 from the [python.org macOS installer](https://www.python.org/downloads/release/python-31210/). It is required by the current local Studio bridge. Run these commands in Terminal on the Intel Mac. They use a side-by-side review app, so the installed Studio app and project data stay available.
 
@@ -38,20 +50,24 @@ mkdir -p "$HOME/Applications"
 destination="$HOME/Applications/Lightek Studio Review.app"
 test ! -e "$destination"
 ditto "$app" "$destination"
-"$destination/Contents/MacOS/LightekStudio" --verify-metal
 open "$destination"
+# After accepting the normal launch and closing Studio, verify the GPU.
+"$destination/Contents/MacOS/LightekStudio" --verify-metal
 ```
 
 For a clean resource acceptance library, use an existing authenticated repository checkout. Start Studio with the temporary fixture directory, then close it and repeat with the same directory. In Character Creator, use **Saved resources** to open the retained still. Verify the same record survives the restart and a new assembly leaves the original intact. The automated HTTP test exercises the restart, unauthenticated rejection, PNG checksum, revision and assembly behavior without any models or inference executable.
 
 ```bash
 source_review="$(mktemp -d)"
+git fetch origin studio/persistent-cpu-desktop
 git worktree add --detach "$source_review/source" 44bd35180135c065a1db0173be5ee19290a68e84
 cd "$source_review/source"
 /usr/local/bin/python3 studio-desktop/test/studio-asset-library.py
 /usr/local/bin/python3 studio-desktop/test/studio-asset-library-http.py
 cp -R studio-desktop/test/fixtures/chibi-cpu-benchmark "$source_review/assets"
 CHIBI_LIBRARY="$source_review/assets" \
+LIGHTEK_RENDER_QUEUE="$source_review/queue" \
+LIGHTEK_CHUNK_DIR="$source_review/chunks" \
   "$HOME/Applications/Lightek Studio Review.app/Contents/MacOS/LightekStudio"
 ```
 

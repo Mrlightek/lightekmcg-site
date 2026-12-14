@@ -2,7 +2,7 @@ name: Studio desktop Intel Mac build
 
 on:
   push:
-    branches: [studio/standalone-desktop]
+    branches: [studio/standalone-desktop, release/studio-527-intel-review]
     paths:
       - 'studio-desktop/**'
       - '.github/workflows/studio-desktop-macos.yml'
@@ -32,6 +32,10 @@ jobs:
         run: xcrun -sdk macosx metal -std=macos-metal2.3 -mmacosx-version-min=11.0 -c studio-desktop/macos/Stage3D.metal -o "$RUNNER_TEMP/Stage3D.air"
       - name: Build and verify the signed universal bundle
         run: bash studio-desktop/macos/Build-Lightek-Studio.command --universal --build-only
+      - name: Verify persistent resource retrieval and editing
+        run: |
+          python3 studio-desktop/test/studio-asset-library.py
+          python3 studio-desktop/test/studio-asset-library-http.py
       - name: Verify Cloud origin and outbox behavior
         run: |
           python3 studio-desktop/test/native-cloud-outbox.py
@@ -61,6 +65,26 @@ jobs:
             exit 0
           fi
           "studio-desktop/Lightek Studio.app/Contents/MacOS/LightekStudio" --verify-metal
+
+      - name: Package the verified Intel review candidate
+        if: github.ref_name == 'release/studio-527-intel-review'
+        run: |
+          app="studio-desktop/Lightek Studio.app"
+          binary="$app/Contents/MacOS/LightekStudio"
+          xcrun lipo -verify_arch x86_64 "$binary"
+          xcrun vtool -arch x86_64 -show-build "$binary" | tee "$RUNNER_TEMP/intel-target.txt"
+          grep -Eq 'minos +11\.0([.[:space:]]|$)' "$RUNNER_TEMP/intel-target.txt"
+          codesign --verify --strict "$app"
+          ditto -c -k --keepParent "$app" Lightek-Studio-Intel-Review.zip
+          shasum -a 256 Lightek-Studio-Intel-Review.zip > Lightek-Studio-Intel-Review.zip.sha256
+      - uses: actions/upload-artifact@v4
+        if: github.ref_name == 'release/studio-527-intel-review'
+        with:
+          name: Lightek-Studio-Intel-Review
+          path: |
+            Lightek-Studio-Intel-Review.zip
+            Lightek-Studio-Intel-Review.zip.sha256
+          if-no-files-found: error
 
   dependency-setup:
     runs-on: macos-15-intel

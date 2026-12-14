@@ -11,7 +11,7 @@ class PaidInstanceProvisioningContractTest < ActiveSupport::TestCase
 
   test "managed instance has no physical shipping charge" do
     item = Struct.new(:product).new(Struct.new(:product_type).new("lightek_instance"))
-    order = Struct.new(:items).new([item])
+    order = Struct.new(:items, :shipping_quote).new([item], nil)
     assert_equal({}, LightekCommerce::StripeCheckout.shipping_parameters(order))
   end
 

@@ -20,29 +20,10 @@ jobs:
 
   scan_ruby:
     runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        revision: [pr529, base528]
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
-
-      - name: Check out pinned base with the same dependency lock
-        if: matrix.revision == 'base528'
-        shell: bash
-        run: |
-          comparison_head=$(git rev-parse HEAD)
-          git switch --detach 4732e639d04891961160242ebaa7dbb0dd7da85d
-          git restore --source "$comparison_head" -- Gemfile Gemfile.lock
-      - name: Record source and dependency hashes
-        run: |
-          git rev-parse HEAD
-          sha256sum Gemfile Gemfile.lock .ruby-version
 
       - name: Check private dependency credentials
         shell: bash
@@ -133,28 +114,9 @@ jobs:
 
   lint:
     runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        revision: [pr529, base528]
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
-
-      - name: Check out pinned base with the same dependency lock
-        if: matrix.revision == 'base528'
-        shell: bash
-        run: |
-          comparison_head=$(git rev-parse HEAD)
-          git switch --detach 4732e639d04891961160242ebaa7dbb0dd7da85d
-          git restore --source "$comparison_head" -- Gemfile Gemfile.lock
-      - name: Record source and dependency hashes
-        run: |
-          git rev-parse HEAD
-          sha256sum Gemfile Gemfile.lock .ruby-version
 
       - name: Check private dependency credentials
         shell: bash
@@ -194,26 +156,10 @@ jobs:
           bundler-cache: true
 
       - name: Lint code for consistent style
-        run: bin/rubocop -f github -f json -o rubocop-comparison.json
-      - name: Summarize RuboCop results
-        if: always()
-        run: |
-          if [ -f rubocop-comparison.json ]; then
-            jq -c '.summary, ([.files[].offenses[].cop_name] | group_by(.) | map({cop: .[0], count: length}) | sort_by(-.count) | .[:20])' rubocop-comparison.json
-          fi
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: rubocop-${{ matrix.revision }}
-          path: rubocop-comparison.json
-          if-no-files-found: ignore
+        run: bin/rubocop -f github
 
   test:
     runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        revision: [pr529, base528]
     env:
       DB_HOST: 127.0.0.1
       POSTGRES_USER: postgres
@@ -245,21 +191,6 @@ jobs:
 
       - name: Checkout code
         uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
-
-      - name: Check out pinned base with the same dependency lock
-        if: matrix.revision == 'base528'
-        shell: bash
-        run: |
-          comparison_head=$(git rev-parse HEAD)
-          git switch --detach 4732e639d04891961160242ebaa7dbb0dd7da85d
-          git restore --source "$comparison_head" -- Gemfile Gemfile.lock
-      - name: Record source and dependency hashes
-        run: |
-          git rev-parse HEAD
-          sha256sum Gemfile Gemfile.lock .ruby-version
 
       - name: Check private dependency credentials
         shell: bash
@@ -306,25 +237,31 @@ jobs:
           bin/rails db:prepare
           bin/rails db:migrate
 
+      - name: Verify Nevaeh objectives and native CMS
+        env:
+          RAILS_ENV: test
+          NEVAEH_REASONING_BENCHMARK: "1"
+        run: bin/rails test test/services/nevaeh_os/reasoning_test.rb test/services/nevaeh_os/objectives_test.rb test/integration/lightek_design_studio_test.rb
+
       - name: Run Rails tests
         if: ${{ !cancelled() && steps.test_database.outcome == 'success' }}
         env:
           RAILS_ENV: test
           # Standalone suites bootstrap their own databases and run in their own workflows.
           DEFAULT_TEST_EXCLUDE: "test/{system,dummy,fixtures,standalone}/**/*_test.rb"
-        run: bin/rails test --seed 60993
+        run: bin/rails test
 
       - name: Run Rails system tests
         if: ${{ !cancelled() && steps.test_database.outcome == 'success' }}
         env:
           RAILS_ENV: test
-        run: bin/rails test:system TESTOPTS="--seed 55988"
+        run: bin/rails test:system
 
       - name: Keep screenshots from failed system tests
         uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: screenshots-${{ matrix.revision }}
+          name: screenshots
           path: ${{ github.workspace }}/tmp/screenshots
           if-no-files-found: ignore
 

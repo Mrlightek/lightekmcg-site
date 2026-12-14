@@ -1,0 +1,75 @@
+{
+  "_note": "Short tag-style phrases on purpose: SD1.5 reads ~75 CLIP tokens. Same keys as the GPU version, plus expressions/skin/eyes. Add your own freely; any unknown value is used verbatim, and 'custom: ...' is also accepted.",
+  "hair": {
+    "chestnut_curls": "long chestnut brown curled hair, honey highlights, side part",
+    "black_waves": "long glossy black wavy hair, center part",
+    "honey_blonde_bob": "honey blonde sleek bob",
+    "braids": "long knotless box braids, gold cuffs",
+    "natural_afro": "voluminous natural afro curls",
+    "silk_press": "waist-length straight silk press hair",
+    "hijab_silk": "satin hijab, elegant drape"
+  },
+  "outfits": {
+    "painterly_blouse": "colorful painterly print silk blouse, charcoal skinny pants, black heeled ankle boots",
+    "satin_pajamas_purple": "lavender satin pajama set, white piping",
+    "satin_pajamas_green": "emerald green satin pajama set, white piping",
+    "power_suit": "tailored cream blazer, wide-leg trousers, white camisole, nude heels",
+    "streetwear": "oversized cropped hoodie, cargo joggers, chunky white sneakers",
+    "denim_casual": "white tee, high-waist jeans, tan ankle boots, denim jacket",
+    "evening_gown": "floor-length burgundy satin gown, thigh slit, gold heels",
+    "abaya_modest": "flowing sand beige open abaya, long maxi dress, matching hijab",
+    "athleisure": "sage green ribbed zip jacket and leggings, white trainers",
+    "sundress": "floral midi sundress, strappy sandals",
+    "toddler_floral_onesie": "floral footed onesie, ruffle sleeves, hair bows"
+  },
+  "accessories": {
+    "turquoise_pendant": "turquoise teardrop pendant necklace, stud earrings, tiny gold nose ring",
+    "gold_hoops": "large gold hoop earrings, layered gold necklaces",
+    "none": ""
+  },
+  "backgrounds": {
+    "burgundy": "plain deep burgundy studio backdrop",
+    "teal": "plain teal studio backdrop",
+    "cream": "plain warm cream studio backdrop",
+    "night_bedroom": "cozy bedroom at night, warm lamp, tufted headboard",
+    "city_dusk": "blurred city street, golden hour",
+    "matte_gray": "plain flat light gray background, no shadow, no floor",
+    "matte_cream": "plain flat cream background, no shadow, no floor"
+  },
+  "expressions": {
+    "smile": "warm closed-mouth smile",
+    "laugh": "laughing, bright smile",
+    "playful": "playful smirk, head tilted",
+    "calm": "calm soft expression"
+  },
+  "skin": {
+    "light": "light skin",
+    "tan": "tan skin",
+    "medium_brown": "medium brown skin",
+    "brown": "brown skin",
+    "deep_brown": "deep brown skin"
+  },
+  "eyes": {
+    "brown": "brown eyes",
+    "hazel": "hazel eyes",
+    "green": "green eyes",
+    "blue": "blue eyes"
+  },
+  "motions": {
+    "idle_sway": "weight shift, slow blink, soft breathing, hair sway",
+    "head_tilt": "head tilt, eyebrow raise, slow blink",
+    "talk": "mouth open-close visemes, small nods, brow lifts",
+    "wave": "arm wave, smile",
+    "hair_flip": "hair flip over shoulder",
+    "laugh": "shoulder bounce, head tip back"
+  },
+  "poses": {
+    "standing_hip": "full body, standing, hand on hip, head-to-toe, shoes visible",
+    "standing_relaxed": "full body, standing, arms relaxed at sides, head-to-toe, shoes visible",
+    "wave": "full body, standing, one arm raised waving, head-to-toe, shoes visible",
+    "three_quarter": "full body, three-quarter view, standing, head-to-toe, shoes visible",
+    "walking": "full body, walking pose, mid-step, head-to-toe, shoes visible",
+    "arms_crossed": "full body, standing, arms crossed, head-to-toe, shoes visible",
+    "portrait": "head and shoulders portrait, looking at camera"
+  }
+}

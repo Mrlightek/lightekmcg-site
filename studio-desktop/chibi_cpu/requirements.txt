@@ -1,0 +1,7 @@
+# Pinned for macOS 11 (Big Sur) x86_64. Verified against PyPI wheel platform tags:
+#   opencv-python-headless 4.10+ needs macOS 12+, so 4.9.0.80 (macosx_10_16_x86_64) is the last Big Sur wheel.
+#   opencv 4.9 is built against NumPy 1.x, so NumPy stays on 1.26.4 (macosx_10_9_x86_64).
+# Needs Python 3.9-3.12 (NumPy 1.26 requires >=3.9). Use the python.org installer, not Apple's CLT python 3.8.
+numpy==1.26.4
+opencv-python-headless==4.9.0.80
+Pillow>=10.4,<11

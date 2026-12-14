@@ -63,6 +63,7 @@ module NevaehOs
     def rows(actor)
       install!(actor)
       catalog=Guide.catalog(actor:actor)
+      task_counts = NevaehAgentWorker.where(user: actor, deleted_at: nil).group(:nevaeh_os_agent_id).count
       NevaehOsAgent.where(user:actor,deleted_at:nil).order(:id).map do |agent|
         role=ROLES[agent.system_key]
         page_worker = agent.system_key.to_s.start_with?('page_')
@@ -80,7 +81,7 @@ module NevaehOs
         {id:agent.id,name:agent.name,department:agent.role,purpose:agent.instructions.presence || role&.[](2) || 'Custom worker role',system_key:agent.system_key,enabled:agent.enabled?,autonomy:agent.autonomy,
           examples:examples,capabilities:connected,availability:examples.any? || connected.any? ? 'task_ready' : 'adapter_needed',allowed_capabilities:agent.allowed_capabilities,
           page_worker:page_worker,documentation_page:page,
-          tasks:agent.agent_workers.where(deleted_at:nil).count,deletable:agent.system_key!='nevaeh'}
+          tasks:task_counts.fetch(agent.id, 0),deletable:agent.system_key!='nevaeh'}
       end
     end
     def visible_run_status(run)
@@ -90,8 +91,13 @@ module NevaehOs
       action ? Receipts.visible(action).fetch(:status) : run.status
     end
     def tasks(actor)
-      NevaehAgentWorker.where(user:actor,deleted_at:nil).includes(:nevaeh_os_agent).order(id: :desc).limit(100).map do |worker|
-        run=worker.runs.order(id: :desc).first
+      latest_run_id = NevaehAgentRun.where("nevaeh_agent_runs.nevaeh_agent_worker_id = nevaeh_agent_workers.id")
+        .order(id: :desc).limit(1).select(:id)
+      workers = NevaehAgentWorker.where(user: actor, deleted_at: nil).includes(:nevaeh_os_agent)
+        .select("nevaeh_agent_workers.*", "(#{latest_run_id.to_sql}) AS latest_run_id").order(id: :desc).limit(100).to_a
+      latest_runs = NevaehAgentRun.where(id: workers.filter_map(&:latest_run_id)).preload(:nevaeh_os_action).index_by(&:id)
+      workers.map do |worker|
+        run = latest_runs[worker.latest_run_id]
         {id:worker.id,name:worker.name,agent:worker.nevaeh_os_agent.name,enabled:worker.enabled?,interval_minutes:worker.interval_minutes,next_run_at:worker.next_run_at,command:worker.command,status:visible_run_status(run) || 'ready',error:run&.error}
       end
     end

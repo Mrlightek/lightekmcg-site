@@ -124,6 +124,22 @@ class NevaehObjectivesTest < ActiveSupport::TestCase
     assert_raises(ArgumentError) { NevaehOs::Dispatch.submit!(actor: @actor, command: command, request_key: SecureRandom.uuid) }
   end
 
+  test "workforce tasks show the most recent run and keep the account scope" do
+    command = { "kind" => "reasoning" }
+    coordinator = NevaehOs::Agents.resolve!("nevaeh", @actor)
+    worker = NevaehAgentWorker.create!(user: @actor, nevaeh_os_agent: coordinator, name: "Saved goal task", command: command)
+    ready = NevaehAgentWorker.create!(user: @actor, nevaeh_os_agent: worker.nevaeh_os_agent, name: "Unstarted task", command: command)
+    NevaehAgentWorker.create!(user: @other, nevaeh_os_agent: NevaehOs::Agents.resolve!("nevaeh", @other), name: "Foreign task", command: command)
+    worker.runs.create!(actor: @actor, request_key: SecureRandom.uuid, task_uuid: SecureRandom.uuid, status: "queued")
+    worker.runs.create!(actor: @actor, request_key: SecureRandom.uuid, task_uuid: SecureRandom.uuid, status: "blocked", error: "Latest run was blocked")
+
+    tasks = NevaehOs::Workforce.tasks(@actor)
+    assert_equal [ready.id, worker.id], tasks.map { |task| task.fetch(:id) }
+    assert_equal "ready", tasks.first.fetch(:status)
+    assert_equal "blocked", tasks.last.fetch(:status)
+    assert_equal "Latest run was blocked", tasks.last.fetch(:error)
+  end
+
   private
 
   def user(role)

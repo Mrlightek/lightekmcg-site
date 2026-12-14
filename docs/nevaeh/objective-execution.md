@@ -61,3 +61,28 @@ One Linux x86-64 browser run completed all three objectives and repeated each wi
 | Worker PostgreSQL commit | 41 | 0.73 | 3.18 |
 
 HTTP timings measure requests through Chromium to loopback Puma. Worker measurements begin after fixture process startup and exclude browser polling and queue delay. These samples come from one acceptance run and include initial and reused work, goal controls and readbacks. Workforce board reads were the slowest measured HTTP path.
+
+### CI installation recovery
+
+On PR #529's full Rails test job for `03a35aadbdea4ad09f30ed6028b7db47a11a6edd`, the credential-presence check passed. The token action received HTTP 404 at `GET /repos/lightekmcg/dymond_bank/installation` before Bundler ran. GitHub's signed-in organization settings showed **No installed GitHub Apps**, while **Registered GitHub Apps** listed **LightekMCG CI** (`lightekmcg-ci`). Both pinned commits opened in the owner's GitHub session. Registration and owner access are present. The app still needs a repository installation under `lightekmcg`. The app's permission editor required GitHub access confirmation, so its current grant and the identity behind the masked Actions credentials were not independently inspected. [CI run](https://github.com/Mrlightek/lightekmcg-site/actions/runs/49356034370) · [Organization installations](https://github.com/organizations/lightekmcg/settings/installations) · [Registered CI App](https://github.com/organizations/lightekmcg/settings/apps/lightekmcg-ci)
+
+The organization owner can open the registered **LightekMCG CI** app, confirm its repository **Contents** permission is **Read-only**, then select **Install App → lightekmcg → Only select repositories**. Include this exact repository set from the CI request and lockfile:
+
+- `dymond_bank`, `dymond_booking`, `dymond_catalog`, `dymond_compute`, `dymond_dash`, `dymond_dispatch`, `dymond_kb`
+- `dymond_site`, `dymond_studio`, `dymond_theme`, `lightek_kernel`, `lightek_ui`, `marlon`
+
+If an installation appears before the owner acts, use **Installed GitHub Apps → Configure → Repository access** on that installation and review the same list. In `Mrlightek/lightekmcg-site` under **Settings → Secrets and variables → Actions**, confirm `LIGHTEK_CI_APP_ID` and `LIGHTEK_CI_APP_PRIVATE_KEY` identify the same registered app and are available to this repository. The workflow accepts the App ID as a secret or a variable and expects the private key as a secret. When both an ID secret and variable are set, the secret takes precedence. Keep the existing token action and pinned Git sources. [GitHub installation settings documentation](https://docs.github.com/en/apps/using-github-apps/reviewing-and-modifying-installed-github-apps) · [Actions settings](https://github.com/Mrlightek/lightekmcg-site/settings/secrets/actions)
+
+After installing the app, rerun the latest **CI** run on #529. Check that **Create Lightek private dependency token** succeeds, Bundler checks out the locked sources and the native `test` job reaches and passes `bin/rails db:test:prepare test test:system`. In the authorized staging checkout, use the same lockfile and run `bundle check`, `bin/rails zeitwerk:check` and the Nevaeh reasoning and objective tests. Start the normal Rails and Sidekiq processes against staging storage, PostgreSQL and Redis. Then create an unpublished draft through the Nevaeh conversation and Workforce goal as an authorized test account. Follow **Open website pages**, find the generated slug, edit one heading through the CMS editor, save and reload. Verify the new heading, verify the page is still unpublished, and compare the original Studio design release and its content with the baseline from before the edit. Run pause and restart acceptance against the same staging database and worker journal before marking the PR ready.
+
+### Workforce board query profile
+
+The same isolated Rails controller and PostgreSQL schema were profiled before and after batching. Each run seeded six completed goals, two per objective family, and twelve worker tasks. The figures use nine warmed in-process Rack requests per version. Browser timing and real production traffic are outside this comparison.
+
+| Median per Workforce request | Before | Batched |
+| --- | ---: | ---: |
+| Controller response time | 395.56 ms | 333.84 ms |
+| SELECT events, including Active Record cache hits | 450 | 351 |
+| SELECTs sent to PostgreSQL | 365 | 273 |
+
+The profile showed per-role task counts, per-worker latest-run and action lookups, and lazy loading of goal steps. The board now counts tasks by role in one query, selects one latest run ID per displayed worker and loads the run and action rows in batches. It also preloads the associations for the existing 30-goal slice. Worker tasks retain their existing 100-row limit and descending ID order. Current authorization and evidence checks still run, including for closed goals. This change leaves execution, checkpoint validation, receipt eligibility and cache lifetime untouched.

@@ -124,7 +124,14 @@ class Dashboard::NevaehOsController < ::ApplicationController
     render json:NevaehOs::PageContext.help(current_user,context)
   end
   def workforce
-    render json:{roles:NevaehOs::Workforce.rows(current_user),tasks:NevaehOs::Workforce.tasks(current_user),goals:NevaehGoal.where(user:current_user).order(id: :desc).limit(30).map { |goal| NevaehOs::Goals.receipt(goal) }}
+    actor = current_user
+    goals = NevaehGoal.where(user: actor).order(id: :desc).limit(30)
+      .preload(:user, steps: [:nevaeh_os_agent, { nevaeh_agent_run: :nevaeh_os_action }])
+    render json: {
+      roles: NevaehOs::Workforce.rows(actor),
+      tasks: NevaehOs::Workforce.tasks(actor),
+      goals: goals.map { |goal| NevaehOs::Goals.receipt(goal) }
+    }
   end
   def worker_reports
     NevaehOs::WorkerReports.sweep!(actor:current_user,limit:30)

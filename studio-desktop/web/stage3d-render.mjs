@@ -1,9 +1,10 @@
-import {traceSurfaceArtwork,traceSurfaceMapping,traceTriangleUVs} from './mesh-trace-surface.mjs';
-import {meshSurface} from './mesh-topology.mjs';
+import {eyeCameraViews,eyeWindow} from './stage-eye-state.mjs';
+import {modelAtCameraDetail} from './model-camera-detail.mjs';
+import {preparedStageMesh,preparedStageArtwork} from './stage-mesh-preparation.mjs';
 import {stageSparks} from './stage3d-effects.mjs';
-import {defaultCamera3D,objectElevation} from './stage3d-project.mjs';
-import {cameraPose,subtract,dot} from './stage3d-cinema.mjs';
-import {motionPosition,stormFlash} from './stage3d-motion.mjs';
+import {defaultCamera3D} from './stage3d-project.mjs';
+import {cameraStageProjection,subtract,dot} from './stage3d-cinema.mjs';
+import {stageObjectRotation,stageObjectPosition,stormFlash} from './stage3d-motion.mjs';
 import {poseRig,textureImage} from './stage3d-assets.mjs';
 
 import {interleaved,makeSignArtwork,primitives,rgb} from './stage3d-geometry.mjs';
@@ -338,15 +339,10 @@ function createRenderer(canvas) {
   const imported=new WeakMap();
   function geometry(object){
     if(object.kind!=='mesh')return built[object.kind==='sign'?'box':object.kind];
-    const surface=meshSurface(object);
-    if(!surface.length)return null;
-    const mapping=traceSurfaceMapping(object.topology),key=mapping??surface;
-    if(!imported.has(key)){
-      let bottom=Infinity;
-      for(let i=1;i<surface.length;i+=3)bottom=Math.min(bottom,surface[i]);
-      imported.set(key,upload(interleaved(surface,false,mapping?traceTriangleUVs(object.topology,mapping):null),bottom));
-    }
-    return imported.get(key);
+    const mesh=preparedStageMesh(object);
+    if(!mesh)return null;
+    if(!imported.has(mesh))imported.set(mesh,upload(mesh.data,mesh.bottom));
+    return imported.get(mesh);
   }
   const signs=new Map();
   function signTexture(object){
@@ -410,10 +406,10 @@ function createRenderer(canvas) {
   function posed(object,time){
     if(!object.rig){
       const mesh=geometry(object);
-      const mapping=traceSurfaceMapping(object.topology);
-      const artwork=mapping?traceSurfaceArtwork(mapping):null;
+      const prepared=preparedStageMesh(object);
+      const artwork=preparedStageArtwork(prepared);
       const style=artwork?{...object,base:[1,1,1],traceMap:artwork.canvas,traceNormal:artwork.normal,
-        traceUnlit:mapping.style.light==='reference'}:object;
+        traceUnlit:prepared.mapping.style.light==='reference'}:object;
       return mesh?[{mesh,style}]:[];
     }
     const poseTime=Math.max(0,time-(object.clipStart??0))*(object.clipRate??1);
@@ -439,10 +435,12 @@ function createRenderer(canvas) {
       shading:object.materialStyles?.[slot]??object.shading,base:material.base.slice(0,3),baseMap:object.baseMap??material.baseMap,
       surfaceMap:object.surfaceMap??material.surfaceMap,normalMap:object.normalMap??material.normalMap}:object}));
   }
-  return (stage,{shot,scale,progress,time,effectiveWidth=36},capture=false)=>{
+  return (stage,view,capture=false)=>{
+    const {shot,progress,time,effectiveWidth=36}=view;
     const matte=capture===true,lighting={ambient:1,direct:2,emission:3}[capture]??0;
     const camera=shot.camera3d??defaultCamera3D;
-    const {origin,forward,right,up,framing}=cameraPose(camera,shot,progress,time);
+    const projection=cameraStageProjection(camera,view,stage);
+    const {origin,forward,right,up,lens,zoom}=projection;
     gl.activeTexture(gl.TEXTURE0);
     bindTarget();
     gl.viewport(0,0,canvas.width,canvas.height);
@@ -455,8 +453,7 @@ function createRenderer(canvas) {
     gl.uniform3fv(uniform.forwardAxis,forward);
     gl.uniform3fv(uniform.rightAxis,right);
     gl.uniform3fv(uniform.upAxis,up);
-    const zoom=camera.zoomTo===undefined?1:1+(camera.zoomTo/shot.focal-1)*progress;
-    gl.uniform1f(uniform.lens,scale/framing*zoom*(70/36)*(16/9));
+    gl.uniform1f(uniform.lens,lens);
     gl.uniform1f(uniform.aspect,16/9);
     gl.uniform1f(uniform.key,stage.light/100);
     gl.uniform1f(uniform.fog,(stage.atmosphere?.density??0)/190);
@@ -479,11 +476,12 @@ function createRenderer(canvas) {
     gl.uniform1i(uniform.shadowTexture,4);
     const prepared=[];
     for(const [index,object] of stage.objects.entries()){
-      const parts=posed(object,time), dimensions=[object.width,object.height,object.depth];
-      const [x,y,z]=object.drop?[object.x,objectElevation(object,time),object.z]:motionPosition(stage,object,time);
+      if(object.id===projection.attachmentObject)continue;
+      const parts=posed(modelAtCameraDetail(stage,object,view,projection),time), dimensions=[object.width,object.height,object.depth];
+      const [x,y,z]=stageObjectPosition(stage,object,time);
       for(const {mesh,style} of parts){
         const position=[x,y-mesh.bottom*object.height,z];
-        prepared.push({mesh,style,position,dimensions,object,index});
+        prepared.push({mesh,style,position,dimensions,object,index,rotation:stageObjectRotation(object,time)});
       }
     }
     if(stage.shadows&&!matte){
@@ -493,7 +491,7 @@ function createRenderer(canvas) {
       gl.activeTexture(gl.TEXTURE4);
       gl.bindTexture(gl.TEXTURE_2D,signTexture({}));
       gl.uniform1f(uniform.shadowPass,1);gl.uniform1f(uniform.shadows,0);gl.uniform1f(uniform.lightingPass,0);
-      for(const {mesh,style,position,dimensions,object} of prepared)draw(mesh,style,position,dimensions,object.rotation);
+      for(const {mesh,style,position,dimensions,rotation} of prepared)draw(mesh,style,position,dimensions,rotation);
       gl.bindFramebuffer(gl.FRAMEBUFFER,framebuffer);
       gl.viewport(0,0,canvas.width,canvas.height);
     }
@@ -501,10 +499,10 @@ function createRenderer(canvas) {
     gl.uniform1f(uniform.shadowPass,0);gl.uniform1f(uniform.shadows,Number(!!stage.shadows));gl.uniform1f(uniform.lightingPass,lighting);
     gl.uniform1f(uniform.objectId,0);
     draw(built.floor,{color:stage.floor,roughness:1,metallic:0},[0,-.013,0],[1,1,1],0,{ground:1});
-    for(const {mesh,style,position,dimensions,object,index} of prepared){
+    for(const {mesh,style,position,dimensions,object,index,rotation} of prepared){
       gl.uniform1f(uniform.objectId,index+1);
-      draw(mesh,style,position,dimensions,object.rotation);
-      if(object.kind==='sign')draw(built.sign,object,position,dimensions,object.rotation,{lettering:true});
+      draw(mesh,style,position,dimensions,rotation);
+      if(object.kind==='sign')draw(built.sign,object,position,dimensions,rotation,{lettering:true});
     }
 
     if(!matte)stageSparks(stage,time,(material,point,size,glow)=>draw(built.box,material,point,size,0,{glow}));
@@ -534,12 +532,12 @@ function createRenderer(canvas) {
     gl.uniform1i(postUniform.picture,0);
     gl.uniform2f(postUniform.pixel,1/canvas.width,1/canvas.height);
     gl.uniform1f(postUniform.aperture,camera.aperture??0);
-    gl.uniform1f(postUniform.focal,shot.focal*zoom);
+    gl.uniform1f(postUniform.focal,view.eye?35*lens/((70/36)*(16/9)):shot.focal*zoom);
     gl.uniform1f(postUniform.gate,effectiveWidth);
     const focusObject=stage.objects.find(object=>object.id===camera.focusObject);
     let distance=(camera.focusNear??7)+((camera.focusFar??7)-(camera.focusNear??7))*progress;
     if(focusObject){
-      const target=motionPosition(stage,focusObject,time);
+      const target=stageObjectPosition(stage,focusObject,time);
       target[1]+=focusObject.height*.5;
       distance=Math.max(.2,dot(subtract(target,origin),forward));
     }
@@ -553,7 +551,7 @@ function createRenderer(canvas) {
   };
 }
 
-export function renderStage3D(stage,view,width=1280,height=720,capture=false) {
+function renderStagePass(stage,view,width,height,capture) {
   if(!viewport){
     viewport=document.createElement('canvas');
     viewport.addEventListener('webglcontextlost',event=>{event.preventDefault();renderer=null;});
@@ -563,4 +561,88 @@ export function renderStage3D(stage,view,width=1280,height=720,capture=false) {
   renderer??=createRenderer(viewport);
   const data=renderer(stage,view,capture);
   return capture?data:viewport;
+}
+
+const eyesCanvases=[];
+function eyeCanvas(index,width,height){
+  const canvas=eyesCanvases[index]??(eyesCanvases[index]=document.createElement('canvas'));
+  if(canvas.width!==width)canvas.width=width;
+  if(canvas.height!==height)canvas.height=height;
+  return canvas;
+}
+
+function lidPath(ctx,x,y,width,height,open){
+  ctx.beginPath();
+  if(open>=1){ctx.rect(x,y,width,height);return;}
+  const h=height*open/2,middle=y+height/2,edge=h*(.25+.75*open),arc=h*(1+.24*(1-open));
+  ctx.moveTo(x,middle-edge);
+  ctx.bezierCurveTo(x+width*.28,middle-arc,x+width*.72,middle-arc,x+width,middle-edge);
+  ctx.lineTo(x+width,middle+edge);
+  ctx.bezierCurveTo(x+width*.72,middle+arc,x+width*.28,middle+arc,x,middle+edge);
+  ctx.closePath();
+}
+
+export function renderStage3D(stage,view,width=1280,height=720,capture=false){
+  const channels=eyeCameraViews(stage,view);
+  if(!channels)return renderStagePass(stage,view,width,height,capture);
+  const open=channels.filter(channel=>channel.eye.open>0);
+  if(capture){
+    if(!open.length)return {width,height,data:new Uint8Array(width*height*4)};
+    if(channels.length>1)throw new Error('Choose a single eye for EXR depth and lighting passes.');
+    const pass=renderStagePass(stage,open[0],width,height,capture);
+    if(open[0].eye.open>=1)return pass;
+    const mask=eyeCanvas(2,width,height).getContext('2d',{willReadFrequently:true});
+    mask.clearRect(0,0,width,height);
+    lidPath(mask,0,0,width,height,open[0].eye.open);
+    mask.fillStyle='#fff';mask.fill();
+    const alpha=mask.getImageData(0,0,width,height).data;
+    for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+      if(alpha[((height-1-y)*width+x)*4+3]<128){
+        const i=(y*width+x)*4;pass.data.fill(0,i,i+4);
+      }
+    }
+    return pass;
+  }
+  const result=eyeCanvas(0,width,height),ctx=result.getContext('2d');
+  ctx.fillStyle='#000';ctx.fillRect(0,0,width,height);
+  const window=eyeWindow(channels);
+  const scale=Math.min(width/window.width,height/window.height);
+  const paired=channels.length===2;
+  const rectangle=eye=>paired?[
+    (width-window.width*scale)/2+(eye.x-eye.horizontal/2-window.left)*scale,
+    (height-window.height*scale)/2+(window.top-eye.y-eye.vertical/2)*scale,
+    eye.horizontal*scale,eye.vertical*scale
+  ]:[0,0,width,height];
+  const draw=(paint,channel,box)=>{
+    paint.save();
+    lidPath(paint,...box,channel.eye.open);
+    paint.clip();
+    paint.drawImage(renderStagePass(stage,channel,width,height,false),...box);
+    paint.restore();
+  };
+  if(!open.length)return result;
+  const [primary,secondary]=open,box=rectangle(primary.eye);
+  draw(ctx,primary,box);
+  if(secondary){
+    const paint=eyeCanvas(1,width,height).getContext('2d'),other=rectangle(secondary.eye);
+    paint.clearRect(0,0,width,height);
+    draw(paint,secondary,other);
+    // Keep a crisp central image. Blend over a narrow strip where the
+    // secondary eye extends past the primary eye's optical window.
+    const [x,,w]=box,[otherX,,otherW]=other;
+    const keep='rgba(0,0,0,'+primary.eye.open+')';
+    const seam=paint.createLinearGradient(x,0,x+w,0);
+    seam.addColorStop(0,otherX<x?'transparent':keep);
+    seam.addColorStop(.12,keep);
+    seam.addColorStop(.88,keep);
+    seam.addColorStop(1,otherX+otherW>x+w?'transparent':keep);
+    paint.save();
+    paint.globalCompositeOperation='destination-out';
+    paint.fillStyle=seam;
+    lidPath(paint,...box,primary.eye.open);
+    paint.fill();
+    paint.restore();
+    ctx.drawImage(paint.canvas,0,0);
+  }
+  return result;
 }

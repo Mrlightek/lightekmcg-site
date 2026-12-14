@@ -114,8 +114,9 @@ export function mountWorkplanes(panel,api){
   const tracing=mountTracing(get('[data-tracing-panel]'),{
     sheet,key:()=>activePlane()?activePlane().id+':'+layer:null,seed:()=>activePlane()?.image,
     convert,metres:n=>n*planeUnits[state().units],save:saveSheet,paint:api.paint,status:api.status,visible:api.visible,
-    parametric:()=>!!api.mesh().head,
+    parametric:()=>!!(api.mesh().head||api.mesh().nose),
     linked:()=>api.mesh().construction,
+    configured:()=>!!api.mesh().configurations?.active,
     appearance:()=>api.mesh().traceSurface,
     surfaceAvailable:()=>!!api.mesh().faces.length&&!!(api.mesh().construction||api.mesh().traceSurface?.anchor),
     surfaceAppearance(update){api.surfaceAppearance(update);sync();api.paint();},
@@ -184,7 +185,7 @@ export function mountWorkplanes(panel,api){
     get('[data-wp-clear-image]').disabled=!image||locked;
     tracing.sync();
     // Reference images are editor-only. Parametric meshes accept guides, not added vertices.
-    get('[data-wp-place-panel]').hidden=!!api.mesh().head;
+    get('[data-wp-place-panel]').hidden=!!(api.mesh().head||api.mesh().nose);
   }
   function save(next){
     validateWorkplanes(next);
@@ -312,6 +313,13 @@ export function mountWorkplanes(panel,api){
     }
     ctx.restore();
   }
+  function tracingView(axes){
+    const plane=state().planes.find(p=>p.axes===axes&&p.sheets?.[0]);
+    const frame=plane&&resolveWorkplane(plane,targets());
+    if(!frame)return null;
+    const image=plane.sheets[0].layers.find(layer=>layer.kind==='reference')?.image;
+    return {plane,frame,image};
+  }
   function draw(ctx,screen,view){
     drawingZoom=view.zoom;
     const current=state();
@@ -319,11 +327,12 @@ export function mountWorkplanes(panel,api){
     const reference=targets(),frameList=[];
     current.planes.forEach((plane,index)=>{
       for(let i=0;i<plane.count;i++){
+        if(view.registered&&(plane.axes!==view.registered||i!==0||!plane.sheets?.[0]))continue;
         const frame=resolveWorkplane(plane,reference,i);
         if(frame)frameList.push({plane,index,layer:i,frame,live:index===active&&i===layer});
       }
     });
-    if(tracing.showGuides())for(const {plane,frame,label} of constructionGuides(api.mesh()))
+    if(!view.registered&&tracing.showGuides())for(const {plane,frame,label} of constructionGuides(api.mesh()))
       frameList.push({plane,frame,label});
     frameList.sort((a,b)=>screen(a.frame.origin)[2]-screen(b.frame.origin)[2]);
     for(const {plane,layer:i,frame,live,label} of frameList){
@@ -332,9 +341,11 @@ export function mountWorkplanes(panel,api){
       const value=plane.sheets?.[i];
       if(value){
         const reference=value.layers.find(layer=>layer.kind==='reference')?.image;
-        drawTracing(ctx,value,frame,screen,{zoom:view.zoom,reference,clipped:api.clipped,active:live,
-          selected:item=>tracing.selected(item,live),
+        drawTracing(ctx,value,frame,screen,{zoom:view.zoom,reference,clipped:api.clipped,
+          active:live&&!view.registered,registered:!!view.registered,outlinesOnly:view.outlinesOnly,
+          selected:item=>view.registered?null:tracing.selected(item,live),
           drawReference:(image,opacity)=>drawReference(ctx,frame,image,screen,view.perspective,opacity)});
+        if(view.outlinesOnly)continue;
       }else if(live)drawReference(ctx,frame,plane.image,screen,view.perspective);
       const line=(a,b)=>{
         const start=screen(a),end=screen(b);
@@ -387,7 +398,8 @@ export function mountWorkplanes(panel,api){
     ctx.fillStyle='#f8c586';ctx.fill();
   }
   return{
-    sync,draw,cursor,workingFrame,
+    sync,draw,cursor,workingFrame,tracingView,
+    selectTracingPlane(plane){active=state().planes.indexOf(plane);layer=0;sync();},
     reset(){context++;active=state().planes.length?0:-1;layer=0;tool.value='';hover=null;measured=null;tracing.reset();api.finish();sync();},
     clearMeasurement(){measured=null;},
     move(point){

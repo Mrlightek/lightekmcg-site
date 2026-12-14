@@ -104,6 +104,15 @@ function analyze(mesh) {
 
 export const meshTriangles = mesh => analyze(mesh).triangles;
 export const meshSurface = object => object.topology !== undefined ? analyze(object.topology).surface : object.geometry;
+export function meshVertexNormals(mesh){
+  const triangles=meshTriangles(mesh),normals=mesh.points.map(()=>[0,0,0]);
+  for(const {ids} of triangles){
+    const [a,b,c]=ids.map(id=>mesh.points[id]),weighted=cross(sub(b,a),sub(c,a));
+    for(const id of ids)normals[id]=add(normals[id],weighted);
+  }
+  const normalized=normals.map(unit);
+  return triangles.flatMap(({ids})=>ids.flatMap(id=>normalized[id]));
+}
 export function meshEdit(mesh, operation, selection = [], values = [0, 0, 0], mode = 'vertex', options = {}) {
   if (operation === 'subdivide-all' || (operation === 'subdivide' && mode === 'face')) {
     const target = new Set(selection);

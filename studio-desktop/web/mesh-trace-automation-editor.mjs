@@ -29,7 +29,7 @@ function registration(dots){
   if(!signatureCache.has(dots))signatureCache.set(dots,stippleSignature(dots));
   return signatureCache.get(dots);
 }
-async function decodeTraceRaster(src,resolution){
+export async function decodeTraceRaster(src,resolution){
   const image=new Image();
   await new Promise((resolve,reject)=>{
     image.onload=resolve;
@@ -46,6 +46,59 @@ async function decodeTraceRaster(src,resolution){
   return traceRaster(pixels.width,pixels.height,pixels.data);
 }
 
+function signatures(source,options,dots){
+  const region=['focusSize','focusX','focusY'];
+  const suffix=keys=>{
+    const changed=keys.filter(key=>options[key]!==automationDefaults[key]);
+    return changed.length?'/'+traceSignature(changed.map(key=>[key,options[key]])):'';
+  };
+  return {
+    outline:source+'/'+options.boundary+'/'+options.detail+suffix(['resolution','precision','simplify','connect',...region]),
+    stipple:source+'/'+options.boundary+'/'+options.density+suffix(['resolution','dotSize',...region]),
+    pigment:dots?source+'/'+registration(dots)+suffix(['resolution','pointDensity',...(options.pointDensity>1?['boundary','density','dotSize']:[]),...region]):''
+  };
+}
+function replaceGenerated(sheet,kind,property,items,source){
+  const existing=sheet.layers.find(layer=>layer.kind===kind);
+  if(existing.locked)throw new Error('Unlock the '+kind+' layer before generating marks.');
+  const manual=existing[property].filter(mark=>!mark.generated);
+  const capacity=(property==='paths'?128:4000)-manual.length;
+  return changeTracingLayer(sheet,kind,{[property]:[...manual,...items.slice(0,capacity)],
+    automation:{source}});
+}
+export async function rebuildConfiguredTracing(sheet,options){
+  validateAutomationSettings(options);
+  const opts={...automationDefaults,...options},sourceImage=sheet.layers.find(l=>l.kind==='reference').image;
+  let next={...sheet,tracingSettings:opts};
+  const [outline,stipple,pigment]=['outline','stipple','pigment'].map(kind=>sheet.layers.find(l=>l.kind===kind));
+  if(!sourceImage||![outline,stipple,pigment].some(layer=>layer.automation&&!layer.locked))return next;
+  const source=referenceSignature(sourceImage),registered=signatures(source,opts,stipple.dots);
+  const needsUpdate=(layer,key)=>layer.automation&&!layer.locked&&layer.automation.source!==registered[key];
+  const newOutline=needsUpdate(outline,'outline'),newStipple=needsUpdate(stipple,'stipple');
+  if(!newOutline&&!newStipple&&!needsUpdate(pigment,'pigment'))return next;
+  const raster=await decodeTraceRaster(sourceImage.src,opts.resolution);
+  let mask;
+  if(newOutline){
+    const traced=traceBoundaries(raster,opts);
+    mask=traced.mask;
+    let paths=buildTraceCurves(raster,sourceImage,traced,opts);
+    if(outline.paths.some(path=>!path.generated&&path.closed&&!['hole','detail'].includes(path.feature)))
+      paths=paths.filter(path=>path.feature!=='boundary');
+    next=replaceGenerated(next,'outline','paths',paths,registered.outline);
+  }
+  if(newStipple){
+    const dots=stippleTrace(raster,sourceImage,mask??foregroundPixels(raster,opts.boundary),opts.density,opts);
+    next=replaceGenerated(next,'stipple','dots',dots,registered.stipple);
+  }
+  if(pigment.automation&&!pigment.locked){
+    const input=next.layers.find(l=>l.kind==='stipple').dots;
+    const key=signatures(source,opts,input).pigment;
+    if(pigment.automation.source!==key)
+      next=replaceGenerated(next,'pigment','dots',pigmentTrace(raster,sourceImage,input,opts),key);
+  }
+  return next;
+}
+
 export function mountTraceAutomation(panel,api){
   const get=name=>panel.querySelector('[data-auto-'+name+']');
   const field=key=>panel.querySelector('[data-auto-setting="'+key+'"]');
@@ -55,18 +108,6 @@ export function mountTraceAutomation(panel,api){
     const options=readSettings();
     validateAutomationSettings(options);
     return options;
-  }
-  function signatures(source,options,dots){
-    const region=['focusSize','focusX','focusY'];
-    const suffix=keys=>{
-      const changed=keys.filter(key=>options[key]!==automationDefaults[key]);
-      return changed.length?'/'+traceSignature(changed.map(key=>[key,options[key]])):'';
-    };
-    return {
-      outline:source+'/'+options.boundary+'/'+options.detail+suffix(['resolution','precision','simplify','connect',...region]),
-      stipple:source+'/'+options.boundary+'/'+options.density+suffix(['resolution','dotSize',...region]),
-      pigment:dots?source+'/'+registration(dots)+suffix(['resolution','pointDensity',...region]):''
-    };
   }
   function sync(){
     const sheet=api.sheet(),key=api.key();
@@ -91,14 +132,6 @@ export function mountTraceAutomation(panel,api){
       button.disabled=busy||!image||((key==='transfer'||key==='all')&&api.parametric());
     }
   }
-  function replaceGenerated(sheet,kind,property,items,source){
-    const existing=sheet.layers.find(layer=>layer.kind===kind);
-    if(existing.locked)throw new Error('Unlock the '+kind+' layer before generating marks.');
-    const manual=existing[property].filter(mark=>!mark.generated);
-    const capacity=(property==='paths'?128:4000)-manual.length;
-    return changeTracingLayer(sheet,kind,{[property]:[...manual,...items.slice(0,capacity)],
-      automation:{source}});
-  }
   async function execute(action,finish=null){
     if(busy)return;
     const original=api.sheet(),key=api.key(),serial=session;
@@ -109,7 +142,10 @@ export function mountTraceAutomation(panel,api){
     try{
       const opts=settings();
       if(action==='settings'){
-        api.save({...original,tracingSettings:opts});
+        const next=api.configured()?await rebuildConfiguredTracing(original,opts):{...original,tracingSettings:opts};
+        if(serial!==session||key!==api.key()||api.sheet()!==original||!api.visible())
+          throw new Error('The working sheet changed. Choose the step again.');
+        api.save(next);
         message='Tracing settings applied.';
         api.status('');
         return;

@@ -439,3 +439,116 @@ Set `LTK_LEAF_MANUAL` to the original backlit tracing-paper study when running t
 Set **Detail region center X/Y** and **Detail region width** in percentages of the reference from the top left. A width of 0 turns the region off. Apply the settings to see the region on the reference. Rebuild Bézier paths and regenerate stipple and RGB to pick up the new region. Finish the construction to subdivide faces inside the region using the existing face subdivision operation. Other areas keep the globally selected subdivision level. The setup keeps the existing project limits on scene triangles and layer marks.
 
 **Trace surface → Pigment interpolation strength** controls the spread of interpolated color. Lower it to retain local pigment variation. The existing **Contour samples**, **Subdivision passes**, and **Smoothing strength** settings control the native mesh. Finer traces can still lose details smaller than the raster or contour sample spacing. Hand-drawn paths and marks stay editable when automated output is regenerated.
+
+#### Save model configurations
+
+In **Mesh Modeling → Model configurations**, choose **Low**, **Medium**, or **High** to create and apply that configuration on the current model. The preset changes applicable detail parameters using the same Head, tracing, and mesh construction operations. It retains the current dimensions and existing detail region. For a hand-built mesh, the presets restore primitive and loft tool settings for subsequent operations.
+
+Enter a name and choose **Save named configuration** to capture the current settings. Optionally choose **Inherit from** to make a child that stores only its differences from the parent. Select a saved configuration and choose **Apply configuration**. Edits to individual Head contours, trace-sheet settings, construction settings, and pigment settings update the active configuration. When the active configuration is a child, returning a parameter to the inherited value clears that override. Changes to the parent are used when the child is applied again.
+
+With a configuration active, **Apply tracing settings** regenerates previously automated and unlocked layers when their parameters change. References, hand-authored paths and dots, and stored mesh edits remain shared by the model. Mesh edits and contour handles are restored when the matching topology is active. Locked tracing layers retain their current marks until unlocked. Use **Undo** and **Redo** to step through configuration edits and switches. **Duplicate model** in the 3D Stage makes an independent copy of the configurations and geometry.
+
+Run `node studio-desktop/test/mesh-configurations.mjs` for parameter and inheritance checks. The Playwright test `studio-desktop/test/mesh-configurations-workspace.cjs` exercises the existing maple project with `LTK_MAPLE` and `LTK_STUDIO_URL`. Set `LTK_TEST_OUTPUT` to capture the four configurations and save the study.
+
+#### Select detail from the camera
+
+In **Stage → 3D → Selected object → Camera detail**, choose **Automatic by camera size** on a linked native model with saved configurations. Assign a configuration to each camera band. Studio measures the larger projected dimension of the authored model bounds on the logical 1280 × 720 view. Wide uses less than 110 pixels, Medium starts at 110, Close at 250, and Extreme close at 520. The calculation uses the active shot, framing, lens, model transform, and motion. It stays consistent between viewport and delivery resolutions.
+
+**Manual** can use the authored configuration or a named override. **Keep high detail → Whole object** imposes the Close tier as a minimum. **Region from extreme close configuration** applies the extreme configuration's registered detail region at every distance while the rest of the model follows the camera. The extreme configuration must define a nonzero region.
+
+Automatic rendering uses the existing configuration and construction operations. It changes density, subdivision, smoothing, tracing precision, and pigment interpolation where applicable. It retains the authored dimensions, transforms, material settings, and shared source data. The modeling editor continues to edit the authored object. The preview displays authored geometry while a missing render variant is built. Completed variants are cached by source topology and configuration, with up to four retained per source. WebGL and the Metal bridge use the same cached variants. Local video, EXR, and dailies await the selected detail before drawing each frame.
+
+Run `node studio-desktop/test/model-camera-detail.mjs` for camera math, animated thresholds, overrides, and caching. Run `studio-desktop/test/model-camera-detail-workspace.cjs` with `LTK_STUDIO_URL`, `LTK_MAPLE` set to the saved named maple study, and optionally `LTK_TEST_OUTPUT` to write the rendered proof and timing data.
+
+#### Attach a camera to a stage object
+
+In the **Camera** inspector for a 3D shot, set **Camera viewpoint → Object-relative camera** and choose the parent. Local X, Y, and Z are meter offsets from the object's stage pivot. Local pitch, yaw, and roll are independent camera offsets. The mount follows the parent's animated placement and yaw. A parametric Head starts near nominal eye height and just ahead of its featureless surface. Its local +Z axis points forward.
+
+Switch the same shot to **Production camera** to use its external camera settings. The attachment offsets stay saved for switching back. The parent is hidden in its own camera view and appears from the external camera. Add existing 3D blocking keys to animate the parent's position and yaw. Existing position-only keys continue to use the object's yaw setting.
+
+**Stage → 3D → Objects in camera** shows which objects intersect the active view frustum, their distance from the lens to the bounds center, projected size, and the active model detail. This readout can include a model that is obscured by another object. Both renderers and exports use the same camera transform and detail selection. The Camera inspector shows the horizontal and vertical field of view.
+
+Run `node studio-desktop/test/stage-camera-attachment.mjs` for the transform, angular interpolation, frustum, and Metal frame contract. The Playwright test `studio-desktop/test/stage-camera-attachment-workspace.cjs` uses `LTK_MAPLE` and `LTK_STUDIO_URL` to exercise the hierarchy and switching with the saved maple configurations. Set `LTK_TEST_OUTPUT` to save the editable proof and rendered views.
+
+#### Eye cameras
+
+In an object-relative 3D shot, choose **Eye view → Left eye**, **Right eye**, or **Binocular**. Open each eye's controls to set its local position, pitch/yaw/roll offset, horizontal field of view, focus distance, lid opening, and visibility. **Shared gaze** sets pitch, yaw, and the convergence target distance for both eyes. The head's existing blocking keys move and rotate the cameras. Switch to **Production camera** for external coverage.
+
+Use **Blink left**, **Blink right**, or **Blink both** at the playhead to add a 0.32-second blink cue. Eyelids progressively restrict the view as they close. A synchronized full closure produces an opaque black frame. The same time-evaluated head state exposes gaze and lid opening for future anatomical eye animation. Eye settings and cues are saved on the parent object, so eye views in different shots share them.
+
+**Objects in camera** identifies the observing eye or eyes and shows the active detail configuration for each where they differ. Each eye starts with the existing projected-size bands. Detail drops one band beyond twice or within half the focus distance and one band in the periphery. Manual choices and detail pins still take precedence. Binocular playback composites both existing Stage render passes into a flat image with a shared center and extended side coverage. It uses the existing viewport compositor and supports MP4 delivery. Use a single-eye shot for EXR depth and lighting passes.
+
+Run `node studio-desktop/test/stage-eye-state.mjs` for gaze, convergence, per-eye settings, blinks, and detail selection. Run `studio-desktop/test/stage-eye-workspace.cjs` with `LTK_STUDIO_URL`, `LTK_CHROMIUM`, and `LTK_EYE_PROJECT` set to the saved head-and-maples eye-camera study. Set `LTK_TEST_OUTPUT` to capture the rendered views.
+
+#### Third Eye
+
+Open **Stage → 3D → Third Eye** beside **Objects in camera**. For a parametric Head or an object with eye settings, the central mount supplies a position and orientation for spatial queries. Older head-mounted shots without an explicit eye setting open in **Binocular**. Binocular and single-eye playback use the existing left and right optics, and the production camera remains selectable. The Third Eye supplies data only.
+
+The hierarchy lists head-relative X/Y/Z and distance, world-space object velocity, and a half-second forecast of which objects will enter or leave the eye cameras' fields. Occlusion uses a center ray along the scene geometry, so a blocked center can still have visible edges. Previously observed positions are kept in the current scene session, with a new observation history after rewinding or editing the scene. The Third Eye continues sampling during blinks and production coverage.
+
+The local `createThirdEye()` service in `web/stage-third-eye.mjs` exposes a JSON-compatible `snapshot()` for the hierarchy and future Nevaeh integration. It includes the observing object's ID, timestamp, forecast interval, and per-object spatial data, motion direction, occluder ID, last observed position, and preparation state. It reuses the Stage detail rules, shared CPU mesh buffers, and tracing atlases. Playback samples up to eight times per second and queues one preparation job at a time for the current observer. GPU uploads remain on the visual renderer's normal path.
+
+Run `node studio-desktop/test/stage-third-eye.mjs` for the spatial, motion, memory, and preparation checks. The Playwright test `studio-desktop/test/stage-third-eye-workspace.cjs` uses `LTK_STUDIO_URL`, `LTK_CHROMIUM`, and `LTK_THIRD_EYE_PROJECT` with the saved Third Eye maple project. Set `LTK_TEST_OUTPUT` to save actual viewport frames and matching hierarchy readouts.
+
+##### Computational scanning lenses and response
+
+Select the Head in **Stage → 3D → Third Eye**, then expand **Scanning lenses**. Each lens has independent enable, yaw, pitch, coverage, range, sensitivity, priority, and frequency settings. The scope is a 3D cone around the lens direction, with 360° available for an omnidirectional scan. Frequencies are scene-time samples from 0.5 to 8 Hz per lens. Sensitivity controls how much movement qualifies as a change. A priority of zero reports detections without nominating a response target.
+
+| Lens | Scan behavior |
+| --- | --- |
+| Wide-angle | Broad coverage around the forehead mount |
+| Directional | Narrow coverage centered on its own yaw and pitch |
+| Distant | Skips the near third of its configured range |
+| Motion | Reports qualifying changes in scene-object position |
+| Spatial | Nearby positions, distances, and occlusion across the configured coverage |
+| Predictive | Checks where scene objects and the authored mount will be 0.5 seconds ahead |
+
+Enable **Respond to detected changes** to let clear changes drive the Head. Priority ranks eligible detections and movement breaks most ties. A short gaze response redirects the existing eye optics first, followed by a bounded yaw offset applied through the existing Head transform. Both offsets settle when detection ends. The response is disabled by default and leaves the authored pose, gaze, and blocking keys intact. Scans use authored geometry and mount orientation, including during blinks, so the response itself cannot create a scan feedback loop. The character's evaluated response is identical when sampled at the same frame during scrubbing or export.
+
+The local Third Eye snapshot exposes per-lens sample times, hits, occluder IDs, priorities, and a response containing target ID, source lens, phase, gaze, head yaw, and convergence distance. The console and rendering use the same evaluated character state. The lens controls save with their parent object. Scan history and caches are reconstructed in the current scene session.
+
+Run `node studio-desktop/test/stage-third-eye-lenses.mjs` for configuration, regions, cadence, and deterministic gaze and head evaluation. Run `studio-desktop/test/stage-third-eye-lenses-workspace.cjs` with `LTK_STUDIO_URL`, `LTK_CHROMIUM`, and `LTK_LENS_PROJECT` set to the editable lens study. Set `LTK_TEST_OUTPUT` to capture rendered frames and the matching response readout.
+
+##### First-person maple comparison
+
+The Reactive and Anticipatory studies replay identical Stage blocking through a single binocular shot. The front maple establishes initial focus. A second maple approaches from outside the open-eye view. The Motion lens in the Reactive study nominates the passing leaf after measurable movement. The Predictive lens in the Anticipatory study nominates it 0.38 seconds earlier. The eyes lead the head turn. The existing model-detail rules increase the passing leaf's detail as its size, focus distance, and position change. Both eyes use synchronized short blink cues, so their image can go black while the Third Eye continues tracking.
+
+Use **Third Eye diagnostics** in the monitor toolbar to show the lens and target, response state, eye and head yaw, focus distance, and current eye detail. This preview overlay stays out of the standard Studio export. **Camera → Camera viewpoint → Production camera** opens external inspection using the saved framing for the shot. Switch back to **Object-relative camera** to restore the binocular view.
+
+Run `studio-desktop/test/stage-third-eye-first-person.cjs` with `LTK_STUDIO_URL`, `LTK_CHROMIUM`, and `LTK_FIRST_PERSON_PROJECTS` pointing to the directory containing both first-person studies. Set `LTK_TEST_OUTPUT` to capture the monitor with diagnostics enabled.
+
+### Independent nose study
+
+Create a nose from **Stage → 3D → New parametric Nose** or open the editable nose study and choose **Edit Nose**. The study includes original grayscale frontal and profile drawings on aligned XY and YZ graph-paper planes. Each sheet keeps its reference, editable exterior and anatomical Bézier paths, and grayscale stipple on separate layers. There is no pigmentation in the study.
+
+**Fit construction to tracing sheets** measures the closed frontal and profile outlines. For custom sheets, place the exterior path on layer 1 of a local XY front plane and a local YZ side plane, with vertical alignment to Stage Y. Native contour frames use relative measurements for the root, bridge, tip, alae, and nostril recesses. Use the Nose controls to adjust alar width, height, bridge depth, tip projection, and nostril width, height, or recess. Symmetry is enabled by default. **Allow asymmetry** enables a tip offset, a right nostril scale, and independent contour and surface edits.
+
+Use **Contour** selection to edit the Bézier knots or their handles. Move vertices or use the existing surface tools to make local adjustments. The study includes **Low**, **Medium**, **High**, and **Localized nostril detail** configurations. The localized option subdivides the faces beneath the tip and alae. Surface edits are retained with the matching mesh resolution. Each nostril has an open rim and inward-extruded walls. The inner end closes within the nose, keeping the surface watertight. The Stage uses smooth vertex normals to show the matte form. The nose is a separate model that can be duplicated or placed independently.
+
+Run `node studio-desktop/test/mesh-nose.mjs` for dimensions, symmetry, contour and surface edits, and named detail. Run `studio-desktop/test/mesh-nose-workspace.cjs` against `LTK_STUDIO_URL` using `LTK_CHROMIUM`. Set `LTK_TEST_OUTPUT` to save the editable study and its reference, wireframe, and Stage views.
+
+#### Open nostrils and inspection
+
+The revised nose preserves the twelve Bézier sections, the original tracing planes, and the existing component identity. **Fit construction to tracing sheets** uses the exterior front width and side bridge, tip, columella and basal landmarks to shape the same parametric loft. The basal loft panels connect to two elliptical rims. Each rim is open into its own tapered cavity with modeled side walls and an internal end.
+
+In **Edit Nose**, the shared width, height, opening angle, and internal depth control both openings in symmetric mode. Enable **Allow asymmetry** to set any of those four measurements independently for each side and adjust left and right alar fullness. **Matte** in the modeling viewport displays the form in grayscale with the editing overlays hidden. Use **Front**, **Left profile**, **Right profile**, **Perspective**, or **Underside**, and switch to **Wireframe** to inspect topology against the graph-paper sheets.
+
+Earlier nose studies update on open. Authored Bézier edits and named configurations are retained. Vertex offsets from the older closed-depression topology remain in the file under their original resolution keys. New sculpt edits are stored against the open-entrance topology.
+
+Run `studio-desktop/test/mesh-nose-refinement-workspace.cjs` using the original study as `LTK_NOSE_STUDY`, with `LTK_STUDIO_URL`, `LTK_CHROMIUM`, and optionally `LTK_TEST_OUTPUT`. The geometry test casts rays through each open rim to verify that the first surface hit is on the interior wall or the internal end.
+
+#### Photographic nose refinement
+
+The photographic study uses three views of the same subject and time point from the right column of Figure 1, cropped to the nasal region. The frontal photo is registered to XY, profile to YZ, and inferior view to XZ. Their backlit sheets carry manually placed Bézier landmarks and grayscale stipple sampled within the traced region. The photographs stay on the construction planes and the sculpture keeps its matte grayscale material.
+
+In **Edit Nose**, choose **Fit construction to tracing sheets** to rebuild the same twelve Bézier sections. The XY boundary sets the section widths, and optional `alar` traces locate the wing grooves. The YZ boundary sets forward projection at each ring height, including the bridge, tip, and underside. An optional open `dorsum` trace calibrates the bridge and tip. Two closed XZ paths tagged `hole` define the location and perimeter of the nostril rims. Symmetric mode averages mirrored measurements. Enable **Allow asymmetry** to use each distinct aperture profile and adjust the sides independently. The rim joins the existing loft and cavity walls, and the fit retains the current subdivision and named detail configurations.
+
+Choose **XY · Frontal overlay**, **YZ · Profile overlay**, or **XZ · Basal overlay** from **View**. Use **Mesh opacity** to compare the grayscale mesh against the photograph and amber Bézier traces. Cyan dashes mark the projected mesh rims on XZ. To edit a trace, use the graph-paper tracing tools on its sheet, then fit the construction again. Use **Contour** to adjust the fitted construction knots and handles. The basal photograph is oblique and is manually compressed in depth for orthographic comparison.
+
+Photographs by Paweł Szychta, 2024. The study uses crops of Figure 1, right column, rows 1, 2, and 4. Graphic-paper registration and hand tracing were added in Studio. [Source figure](https://pmc.ncbi.nlm.nih.gov/articles/PMC10963707/#Fig1) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+
+A frontal-only study needs a closed exterior boundary on XY. It keeps the current **Bridge depth** and **Tip projection** as artist-set estimates. A closed `tip` path locates the rounded lobule, an open `columella` path measures its width, and two XY `hole` paths shape the projected apertures. The XY overlay marks these rims in cyan. When a pair of registered XZ hole paths is available, the fit uses that pair for shape and depth placement. **Tip breadth**, **Tip fullness**, **Shared wing fullness**, **Wing lift**, and **Columella drop** adjust these regions within the same native loft. The existing individual wing and nostril controls are available in **Allow asymmetry** mode.
+
+Under **Edit Nose**, expand **Central tip form**, **Left wing form**, or **Right wing form** to set width, height, outward rotation, and projection independently. All three use the same rounded falloff on the native surface. The tip follows the central contour frame, and each wing follows its own nostril anchor as nose dimensions change. Projection is relative to nose depth. A zero projection leaves the existing sculpt in place. These settings are stored with named model configurations, and the nostril rims stay in place as the forms blend into the surface around them.
+
+Run `studio-desktop/test/mesh-nose-photographs-workspace.cjs` with `LTK_NOSE_STUDY` pointing to the earlier open-nostril study and `LTK_NOSE_PHOTOGRAPH` pointing to the published 786 × 797 figure. Set `LTK_STUDIO_URL` and `LTK_CHROMIUM` to exercise editing and reopening. Set `LTK_TEST_OUTPUT` to save the editable study, registered overlays, and matching matte views.

@@ -1,3 +1,4 @@
+import {invalidateAttention,stageAttention} from './stage-attention.mjs';
 import {meshSurface} from './mesh-topology.mjs';
 import {buildMeshContact,constrainBody,intersectMesh} from './stage3d-contacts.mjs';
 export const motionNames={jump:'Jump',slide:'Slide',drop:'Drop'};
@@ -14,7 +15,7 @@ const overlaps=(a,x,z,b)=>{
 };
 
 let cache=new WeakMap();
-export function invalidateMotion(){cache=new WeakMap();}
+export function invalidateMotion(){cache=new WeakMap();invalidateAttention();}
 export function blockingPosition(object,time){
   const keys=object.blocking??[];
   if(!keys.length)return [object.x,object.y,object.z];
@@ -27,6 +28,35 @@ export function blockingPosition(object,time){
     earlier=key;
   }
   return earlier.location;
+}
+
+// Blocking yaw uses the same eased clock as translation and takes the short arc.
+export function blockingRotation(object,time){
+  let earlier={time:0,rotation:object.rotation};
+  for(const key of object.blocking??[]){
+    const rotation=key.rotation??object.rotation;
+    if(key.time>time){
+      const t=Math.max(0,(time-earlier.time)/(key.time-earlier.time)),amount=t*t*(3-2*t);
+      const delta=((rotation-earlier.rotation+540)%360)-180;
+      return earlier.rotation+delta*amount;
+    }
+    earlier={time:key.time,rotation};
+  }
+  return earlier.rotation;
+}
+
+export function stageObjectRotation(object,time){
+  return blockingRotation(object,time)+(stageAttention(object,time)?.headYaw??0);
+}
+
+export function objectElevation(object,time){
+  if(!object.drop)return object.y;
+  const seconds=Math.max(0,time-object.drop.start);
+  return Math.max(0,object.y-.5*object.drop.gravity*seconds*seconds);
+}
+
+export function stageObjectPosition(stage,object,time){
+  return object.drop?[object.x,objectElevation(object,time),object.z]:motionPosition(stage,object,time);
 }
 
 // Stage collision bodies are yaw-expanded boxes. The fixed 60 Hz scene clock also

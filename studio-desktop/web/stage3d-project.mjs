@@ -1,3 +1,7 @@
+import {validateNose} from './mesh-nose.mjs';
+import {validateThirdEyeSettings} from './stage-attention.mjs';
+import {eyeModes,validateEyeState} from './stage-eye-state.mjs';
+import {validateModelCameraDetail,validateModelConfigurations} from './mesh-configurations.mjs';
 import {validateTraceSurface} from './mesh-trace-surface.mjs';
 import {validateTraceConstruction} from './mesh-trace-construction.mjs';
 import {validateWorkplanes} from './mesh-workplanes.mjs';
@@ -19,6 +23,12 @@ const color=value=>typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value);
 const text=value=>typeof value==='string'&&value.trim().length>0&&value.length<=100;
 const own=(object,key)=>Object.prototype.hasOwnProperty.call(object,key);
 
+function validCameraAttachment(value){
+  const vector=(point,min,max)=>Array.isArray(point)&&point.length===3&&point.every(n=>finite(n,min,max));
+  return value&&text(value.object)&&typeof value.enabled==='boolean'&&(value.eyeView===undefined||eyeModes.includes(value.eyeView))&&
+    vector(value.position,-12,12)&&vector(value.rotation,-180,180);
+}
+
 export function validateCamera3D(camera) {
   return camera&&finite(camera.azimuth,-180,180)&&finite(camera.elevation,-15,85)
     &&finite(camera.distance,1,30)&&finite(camera.targetX,-12,12)
@@ -33,6 +43,7 @@ export function validateCamera3D(camera) {
     &&(camera.roll===undefined||finite(camera.roll,-45,45))
     &&(camera.lensKit===undefined||own(lensKits,camera.lensKit))
     &&(camera.blades===undefined||Number.isInteger(camera.blades)&&(camera.blades===0||finite(camera.blades,3,16)))
+    &&(camera.attachment===undefined||validCameraAttachment(camera.attachment))
     &&(camera.focusObject===undefined||camera.focusObject===''||text(camera.focusObject));
 }
 
@@ -66,6 +77,9 @@ export function validateStage3D(stage,duration=60) {
     ids.add(object.id);
     if(object.drop!==undefined&&(!object.drop||!finite(object.drop.start,0,duration)||
       !finite(object.drop.gravity,.1,30)||object.y<0))throw new Error('A drop needs a valid cue, gravity and starting elevation.');
+    validateEyeState(object.eyeState,duration);
+    validateThirdEyeSettings(object.thirdEye);
+    validateModelCameraDetail(object);
     if(object.kind==='sign'&&!text(object.lettering))throw new Error('A sign needs lettering up to 100 characters.');
     if(['baseMap','surfaceMap','normalMap'].some(key=>object[key]!==undefined&&!textureURL(object[key]))||
       (object.shading!==undefined&&!['standard','skin','hair'].includes(object.shading))||
@@ -91,6 +105,7 @@ export function validateStage3D(stage,duration=60) {
     }
     if(object.blocking!==undefined&&(!Array.isArray(object.blocking)||object.blocking.length>128||
       object.blocking.some((k,i)=>!k||!finite(k.time,0,duration)||(i>0&&k.time<=object.blocking[i-1].time)||
+        (k.rotation!==undefined&&!finite(k.rotation,-180,180))||
         !Array.isArray(k.location)||k.location.length!==3||!k.location.every((v,j)=>finite(v,j===1?0:-12,12)))))
       throw new Error('Invalid 3D blocking keys.');
     if(object.power!==undefined){
@@ -117,11 +132,16 @@ export function validateStage3D(stage,duration=60) {
     if(object.kind==='mesh'){
       if(object.topology!==undefined){
         validateWorkplanes(object.topology?.workplanes);
+        validateModelConfigurations(object.topology.configurations);
         validateTraceConstruction(object.topology);
         validateTraceSurface(object.topology);
         if(object.topology?.head!==undefined){
           validateHead(object.topology.head);
           if(object.topology.head.structure)validateStructuralSurface(object.topology);
+        }
+        if(object.topology.nose!==undefined){
+          validateNose(object.topology.nose);
+          validateStructuralSurface(object.topology);
         }
         triangles+=meshSurface(object).length/9;
         continue;
@@ -152,11 +172,7 @@ export function newObject3D(kind,id,name=shapes3D[kind]) {
     color:kind==='sphere'?'#bc7960':kind==='cylinder'?'#c1ad78':'#5c92a5',roughness:.48,metallic:0};
 }
 
-export function objectElevation(object,time) {
-  if(!object.drop)return object.y;
-  const seconds=Math.max(0,time-object.drop.start);
-  return Math.max(0,object.y-.5*object.drop.gravity*seconds*seconds);
-}
+export {objectElevation} from './stage3d-motion.mjs';
 
 export function parseOBJ(source) {
   const vertices=[], triangles=[];

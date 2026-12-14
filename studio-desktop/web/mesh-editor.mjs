@@ -1,15 +1,23 @@
+import {buildNose,changeNoseParameter,fitNoseToTracing,noseFields,noseFormGroups,noseWithContour,upgradedNose,withNoseDetail} from './mesh-nose.mjs';
+import {activateModelConfiguration,configurationPresets,modelingToolFields,presetModelParameters,
+  storeModelConfiguration,trackModelConfiguration} from './mesh-configurations.mjs';
+import {rebuildConfiguredTracing} from './mesh-trace-automation-editor.mjs';
 import {traceSurfaceArtwork,traceSurfaceDefaults,traceSurfaceMapping} from './mesh-trace-surface.mjs';
 import {paintTraceTriangle} from './mesh-trace-surface-preview.mjs';
 import {detachTraceConstruction,editConstructionProfile,editConstructionSurface,refreshTraceConstruction} from './mesh-trace-construction.mjs';
+import {planePoint} from './mesh-workplanes.mjs';
 import {mountWorkplanes,workplaneMarkup} from './mesh-workplane-editor.mjs';
 import {buildHead, changeHeadRing, defaultHeadRelationship, headDimensions, contourDimensions, headFrames, headRegions, headSurfaceControls, headWithContour, updateHeadRelationship, withHeadDetail} from './mesh-head.mjs';
 import {contourKnot, contourRing, loftContours, sampleContour, smoothContour} from './mesh-contours.mjs';
 import {appendPrimitive, createPrimitive, modelingPrimitives} from './mesh-primitives.mjs';
-import {add, dot, edgeKey, meshBrush, meshEdges, meshEdit, meshTriangles, normal, scale, sub, unit} from './mesh-topology.mjs';
+import {add, dot, edgeKey, meshBrush, meshEdges, meshEdit, meshTriangles, meshVertexNormals, normal, scale, sub, unit} from './mesh-topology.mjs';
 
 const views = {
   Front: [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
   Side: [[0, 0, -1], [0, 1, 0], [1, 0, 0]],
+  Left: [[0, 0, 1], [0, 1, 0], [-1, 0, 0]],
+  Underside: [[1, 0, 0], [0, 0, 1], [0, -1, 0]],
+  Basal: [[1, 0, 0], [0, .5, Math.sqrt(3)/2], [0, -Math.sqrt(3)/2, .5]],
   Top: [[1, 0, 0], [0, 0, -1], [0, 1, 0]]
 };
 const width = 1000, height = 600;
@@ -36,8 +44,9 @@ export function mountMeshEditor(root) {
         <button type="button" data-mesh="close">Done</button></header>
       <div class="mesh-bar">
         <label>Select <select data-mode><option value="vertex">Vertex</option><option value="edge">Edge</option><option value="face">Face</option><option value="curve">Contour</option></select></label>
-        <label>View <select data-view><option>Front</option><option>Side</option><option>Top</option><option value="Orbit">Perspective</option><option value="Paper">Work plane</option></select></label>
-        <label>Shading <select data-shading><option>Solid</option><option>Wireframe</option></select></label>
+        <label>View <select data-view><option>Front</option><option value="Side">Right profile</option><option value="Left">Left profile</option><option>Top</option><option>Underside</option><option>Basal</option><option value="Orbit">Perspective</option><option value="Paper">Work plane</option><optgroup label="Registered tracing sheets" data-trace-views hidden><option value="XY">XY · Frontal overlay</option><option value="YZ">YZ · Profile overlay</option><option value="XZ">XZ · Basal overlay</option></optgroup></select></label>
+        <label>Shading <select data-shading><option>Solid</option><option>Wireframe</option><option>Matte</option></select></label>
+        <label data-overlay-controls hidden>Mesh opacity <input aria-label="Overlay mesh opacity" type="range" min="0" max="100" value="48" data-overlay-opacity></label>
         <button type="button" data-mesh="fit">Fit view</button>
         <button type="button" data-mesh="undo">Undo</button><button type="button" data-mesh="redo">Redo</button>
         <span data-mesh-count></span>
@@ -45,6 +54,17 @@ export function mountMeshEditor(root) {
       <div class="mesh-body">
         <canvas width="${width}" height="${height}" tabindex="0" aria-label="Mesh modeling viewport"></canvas>
         <div class="mesh-tools">
+          <details class="mesh-tool-group" data-model-config>
+            <summary>Model configurations</summary>
+            <div class="mesh-auto-actions">${configurationPresets.map(name=>
+              `<button type="button" data-config-preset="${name}">${name}</button>`).join('')}</div>
+            <label>Saved configuration <select data-config-selected></select></label>
+            <button type="button" data-config-apply>Apply configuration</button>
+            <label>Name <input type="text" maxlength="48" placeholder="Configuration name" data-config-name></label>
+            <label>Inherit from <select data-config-parent></select></label>
+            <button type="button" data-config-save>Save named configuration</button>
+            <output data-config-status role="status"></output>
+          </details>
           ${workplaneMarkup}
           <section data-head-panel hidden>
             <fieldset><legend>Head dimensions</legend>${headFields(headDimensions,'head')}</fieldset>
@@ -73,6 +93,16 @@ export function mountMeshEditor(root) {
               </fieldset>
             </details>
             <fieldset><legend>Surface</legend>${headFields(headSurfaceControls,'head')}</fieldset>
+          </section>
+          <section data-nose-panel hidden>
+            <fieldset><legend>Nose construction</legend>
+              ${headFields(noseFields.filter(([key])=>!key.startsWith('form')),'nose').replaceAll('data-head-','data-nose-')}
+              ${noseFormGroups.map(({label,fields})=>`<details><summary>${label} form</summary>
+                ${headFields(fields,'nose').replaceAll('data-head-','data-nose-')}</details>`).join('')}
+              <label><input type="checkbox" data-nose-flag="asymmetry"> Allow asymmetry</label>
+              <label><input type="checkbox" data-nose-flag="local"> Refine under the tip and alae</label>
+              <button type="button" data-mesh="nose-fit-tracing">Fit construction to tracing sheets</button>
+            </fieldset>
           </section>
           <fieldset data-baked-only><legend>Primitives</legend>
             <label>Shape <select data-primitive>${Object.entries(modelingPrimitives).map(([id, spec]) =>
@@ -160,7 +190,13 @@ export function mountMeshEditor(root) {
         <span data-mesh-status role="status"></span></footer>
     </div>`;
   const get = selector => root.querySelector(selector);
-  const canvas = get('canvas'), ctx = canvas.getContext('2d'), view = get('[data-view]');
+  const canvas = get('canvas'), view = get('[data-view]');
+  const display=canvas.getContext('2d'), overlayCanvas=document.createElement('canvas');
+  overlayCanvas.width=width;overlayCanvas.height=height;
+  const overlay=overlayCanvas.getContext('2d'),opacity=get('[data-overlay-opacity]');
+  let ctx=display,viewingRegistration=false;
+  const traceViews=get('[data-trace-views]');
+  const tracingView=()=>paper.tracingView(view.value);
   const mode = get('[data-mode]'), brush = get('[data-brush]'), place = get('[data-place]');
   const axes = [...root.querySelectorAll('[data-axis]')];
   let mesh, save, finished, opener, selected, history, redo, center, zoom, basis, projected, triangles, edges;
@@ -190,7 +226,7 @@ export function mountMeshEditor(root) {
   // Keep editor annotations while regenerating the parametric Head.
   function rebuildHead(spec,source=mesh) {
     const result=buildHead(spec);
-    return source.workplanes?{...result,workplanes:source.workplanes}:result;
+    return {...source,...result};
   }
   function syncStructure() {
     if(!mesh.head)return;
@@ -237,9 +273,34 @@ export function mountMeshEditor(root) {
     } catch(error) { status(error.message); }
     syncHead();
   }
+  const nosePanel=get('[data-nose-panel]');
+  function syncNose(){
+    nosePanel.hidden=!mesh.nose;
+    if(!mesh.nose)return;
+    const spec=upgradedNose(mesh.nose);
+    nosePanel.querySelectorAll('[data-nose-key],[data-nose-flag]').forEach(input=>{
+      const key=input.dataset.noseKey??input.dataset.noseFlag;
+      if(input.type==='checkbox')input.checked=spec[key];
+      else{
+        input.value=spec[key];
+        input.disabled=mesh.nose.asymmetry?key.startsWith('nostril')&&key!=='nostrilSweep':/^(left|right|offset)/.test(key);
+      }
+    });
+  }
+  nosePanel.addEventListener('change',event=>{
+    const input=event.target,key=input.dataset.noseKey??input.dataset.noseFlag;
+    if(!mesh.nose||!key)return;
+    const before=mesh,value=input.type==='checkbox'?input.checked:input.valueAsNumber;
+    try{
+      replace(buildNose(changeNoseParameter(mesh.nose,key,value),mesh),true);
+      remember(before);selected=[];syncCurves();status('');paint();
+    }catch(error){status(error.message);}
+    syncNose();
+  });
   function syncHead() {
     headPanel.hidden = !mesh.head;
-    root.classList.toggle('mesh-parametric',!!mesh.head);
+    root.classList.toggle('mesh-parametric',!!(mesh.head||mesh.nose));
+    syncNose();
     if (!mesh.head) return;
     headPanel.querySelectorAll('[data-head-key]').forEach(input => {
       const source = input.dataset.scope === 'ring' ? mesh.head.rings[Number(headRegion.value)] : mesh.head;
@@ -339,10 +400,11 @@ export function mountMeshEditor(root) {
     } else knots[id] = {...original, [part]:xyz};
     list[index] = {...current, knots};
     if(current.constructionProfile!==undefined)return editConstructionProfile(source,current.constructionProfile,list[index]);
-    return source.head ? rebuildHead(headWithContour(source.head,index,list[index]),source) : {...source,curves:list};
+    return source.head ? rebuildHead(headWithContour(source.head,index,list[index]),source) :
+      source.nose ? noseWithContour(source,index,list[index]) : {...source,curves:list};
   }
   function curveCommand(operation) {
-    if (mesh.head && !['curve-set','curve-read','curve-smooth'].includes(operation)) {
+    if ((mesh.head||mesh.nose) && !['curve-set','curve-read','curve-smooth'].includes(operation)) {
       throw new Error('Use Duplicate as Mesh to change the contour structure.');
     }
     const previous = mesh, list = [...contours()], current = curve(), control = knot();
@@ -387,6 +449,7 @@ export function mountMeshEditor(root) {
         if (operation === 'curve-closed') list[activeCurve] = {...current, closed:get('[data-curve-closed]').checked};
         if (operation === 'curve-smooth') list[activeCurve] = smoothContour(current, get('[data-tension]').valueAsNumber);
         replace(mesh.head ? rebuildHead(headWithContour(mesh.head,activeCurve,list[activeCurve])) :
+          mesh.nose ? noseWithContour(mesh,activeCurve,list[activeCurve]) :
           current.constructionProfile!==undefined ? editConstructionProfile(mesh,current.constructionProfile,list[activeCurve]) :
           {...mesh,curves:list}, true);
         if (operation === 'curve-add') { activeKnot = current.knots.length; partMenu.value = 'p'; }
@@ -409,6 +472,13 @@ export function mountMeshEditor(root) {
     return [width / 2 + dot(delta, basis[0]) * size, height / 2 - dot(delta, basis[1]) * size, depth];
   };
   function fit() {
+    const registered=tracingView();
+    if(registered?.image){
+      const {frame,image}=registered;
+      center=planePoint(frame,image.u,image.v);
+      zoom=Math.min((width-130)/image.width,(height-100)/(image.width/image.aspect));
+      return;
+    }
     const points = mode.value === 'curve' ? [...mesh.points, ...contours().flatMap(c => c.knots.map(k => k.p))] : mesh.points;
     if (!points.length) {
       center = [0, 0, 0];
@@ -426,12 +496,19 @@ export function mountMeshEditor(root) {
 
   function paint() {
     const ca = Math.cos(yaw), sa = Math.sin(yaw), cb = Math.cos(pitch), sb = Math.sin(pitch);
-    const working=view.value==='Paper'?paper.workingFrame():null;
+    const registered=tracingView();
+    for(const option of traceViews.children)option.disabled=!paper.tracingView(option.value);
+    traceViews.hidden=[...traceViews.children].every(option=>option.disabled);
+    viewingRegistration=!!registered;
+    get('[data-overlay-controls]').hidden=!registered;
+    const working=registered?.frame??(view.value==='Paper'?paper.workingFrame():null);
     basis=working?[working.right,working.up,working.normal]:
       view.value==='Paper'?views.Front:views[view.value]??[[ca,0,-sa],[-sa*sb,cb,-ca*sb],[sa*cb,sb,ca*cb]];
     projected = mesh.points.map(screen);
     edges = meshEdges(mesh);
-    triangles = meshTriangles(mesh).map(part => ({
+    const matte=shading.value==='Matte'||!!registered&&shading.value!=='Wireframe',normals=matte?meshVertexNormals(mesh):null;
+    triangles = meshTriangles(mesh).map((part,i) => ({
+      index:i,
       ...part, xy: part.ids.map(id => projected[id]),
       depth: part.ids.reduce((z, id) => z + projected[id][2] / 3, 0),
       bounds: [0, 1].map(axis => {
@@ -441,16 +518,25 @@ export function mountMeshEditor(root) {
     })).sort((a, b) => a.depth - b.depth);
     ctx.fillStyle = '#15191f';
     ctx.fillRect(0, 0, width, height);
-    if(!paper.draw(ctx,screen,{center,zoom,distance:cameraDistance,perspective:perspective()}))drawGrid();
+    const planeView={center,zoom,distance:cameraDistance,perspective:perspective(),registered:view.value};
+    if(registered){
+      paper.draw(ctx,screen,planeView);
+      overlay.clearRect(0,0,width,height);
+      ctx=overlay;
+    }else if(!matte&&!paper.draw(ctx,screen,{...planeView,registered:null}))drawGrid();
     const wire = shading.value === 'Wireframe';
-    const light = unit(add(basis[2], add(scale(basis[1], .8), scale(basis[0], -.5))));
-    const mapping=wire?null:traceSurfaceMapping(mesh);
+    const light = unit(add(scale(basis[2],matte?.78:1), add(scale(basis[1], .8), scale(basis[0], -.5))));
+    const mapping=wire||matte?null:traceSurfaceMapping(mesh);
     const atlas=mapping?traceSurfaceArtwork(mapping):null;
     const artwork=atlas?.preview??atlas;
-    for (const {face, ids, xy} of triangles) {
+    for (const {face, ids, xy,index} of triangles) {
       if (wire && !(mode.value === 'face' && selected.includes(face))) continue;
-      const value = 32 + Math.round(115 * Math.max(0, dot(normal(mesh, ids), light)));
-      ctx.fillStyle = mode.value === 'face' && selected.includes(face) ? '#916638' : `rgb(${value},${value + 13},${value + 22})`;
+      const i=index*9;
+      const direction=matte?unit([0,1,2].map(axis=>normals[i+axis]+normals[i+axis+3]+normals[i+axis+6])):normal(mesh,ids);
+      const shade=Math.max(0,dot(direction,light));
+      const value=32+Math.round(115*shade);
+      const gray=49+Math.round(158*shade);
+      ctx.fillStyle = matte?`rgb(${gray},${gray},${gray})`:mode.value === 'face' && selected.includes(face) ? '#916638' : `rgb(${value},${value + 13},${value + 22})`;
       ctx.beginPath();
       ctx.moveTo(...xy[0].slice(0, 2));
       ctx.lineTo(...xy[1].slice(0, 2));
@@ -469,7 +555,7 @@ export function mountMeshEditor(root) {
     }
     const loose = new Set(mesh.edges.map(edgeKey));
     const depthCheck = !wire && triangles.length < (mesh.head ? 700 : 1500);
-    edges.forEach(([a, b], index) => {
+    if(!matte)edges.forEach(([a, b], index) => {
       const p = projected[a], q = projected[b], middle = scale(add(p, q), .5);
       const occluded = depthCheck && (surfaceAt(middle)?.depth ?? -Infinity) > middle[2] + .004;
       const active = mode.value === 'edge' && selected.includes(index);
@@ -478,7 +564,29 @@ export function mountMeshEditor(root) {
       ctx.lineWidth = active ? 4 : wire ? 2.2 : 1.5;
       ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke();
     });
-    if (mode.value === 'vertex') projected.forEach(([x, y, z], id) => {
+    if(registered){
+      ctx=display;
+      ctx.save();
+      ctx.globalAlpha=opacity.valueAsNumber/100;
+      ctx.drawImage(overlayCanvas,0,0);
+      ctx.restore();
+      paper.draw(ctx,screen,{...planeView,outlinesOnly:true});
+      if(view.value===(mesh.nose?.profile?.rimView==='front'?'XY':'XZ')&&opacity.valueAsNumber){
+        ctx.save();
+        ctx.setLineDash([5,3]);ctx.strokeStyle='#8ef1ee';ctx.lineWidth=1.75;
+        for(const inlet of mesh.noseInlets??[]){
+          if(!inlet.rim?.length||!inlet.rim.every(id=>projected[id]))continue;
+          ctx.beginPath();
+          inlet.rim.forEach((id,i)=>{
+            const [x,y]=projected[id];
+            if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);
+          });
+          ctx.closePath();ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+    if (!registered&&!matte&&mode.value === 'vertex') projected.forEach(([x, y, z], id) => {
       const occluded = depthCheck && (surfaceAt([x, y])?.depth ?? -Infinity) > z + .004;
       const active = selected.includes(id);
       if (occluded && !active) return;
@@ -488,14 +596,15 @@ export function mountMeshEditor(root) {
         ctx.font = '15px system-ui'; ctx.fillText(String(id + 1), x + 9, y - 8);
       }
     });
-    if (mode.value === 'curve') drawContours();
-    paper.cursor(ctx,screen);
-    if (hover && brush.value) {
+    if (!registered&&!matte&&mode.value === 'curve') drawContours();
+    if(!matte)paper.cursor(ctx,screen);
+    if (!matte&&hover && brush.value) {
       ctx.strokeStyle = '#ffc080'; ctx.lineWidth = 1.5;
       circle(ctx, ...hover, Number(get('[data-radius]').value) * zoom * projectionScale(surfaceAt(hover)?.depth ?? 0)); ctx.stroke();
     }
     ctx.fillStyle = '#bbd0dd'; ctx.font = '15px system-ui';
-    ctx.fillText((perspective() ? 'Perspective · right-drag to orbit' : view.value) + ' · ' + shading.value, 18, 30);
+    ctx.fillText(registered?view.value+' · Amber trace · Gray mesh'+(view.value===(mesh.nose?.profile?.rimView==='front'?'XY':'XZ')?' · Cyan opening rims':''):
+      (perspective() ? 'Perspective · right-drag to orbit' : view.value) + ' · ' + shading.value, 18, 30);
     const vertex = mode.value === 'vertex' && selected.length === 1 ? mesh.points[selected[0]] : null;
     get('[data-mesh-count]').textContent = mesh.points.length + ' vertices · ' + edges.length + ' edges · ' + mesh.faces.length + ' faces' +
       (mode.value === 'curve' ? ' · ' + contours().length + ' contours' : '') +
@@ -615,23 +724,124 @@ export function mountMeshEditor(root) {
     redo.length = 0;
   }
   function replace(next, committed) {
-    next=refreshTraceConstruction(next,mesh);
+    next=trackModelConfiguration(mesh,refreshTraceConstruction(next,mesh));
     save(next, committed);
     mesh = next;
+    syncConfiguration();
   }
+  const configPanel=get('[data-model-config]');
+  const configField=key=>configPanel.querySelector('[data-config-'+key+']');
+  const configTool=key=>get('[data-'+key+']');
+  let configList,configPending=false,configRequest=0,toolDefaults;
+  const readModelingTools=()=>Object.fromEntries(modelingToolFields.map(key=>{
+    const input=configTool(key);
+    return [key,input.type==='checkbox'?input.checked:input.tagName==='SELECT'?input.value:input.valueAsNumber];
+  }));
+  function writeModelingTools(){
+    toolDefaults??=readModelingTools();
+    const values={...toolDefaults,...mesh.configurationTools};
+    for(const key of modelingToolFields){
+      const value=values[key];
+      const input=configTool(key);
+      if(input.type==='checkbox')input.checked=value;
+      else if(input.tagName!=='SELECT'||[...input.options].some(option=>option.value===value))input.value=value;
+    }
+    updatePrimitive();
+  }
+  function syncConfiguration(){
+    const current=mesh.configurations,active=current?.active;
+    if(current!==configList||!configField('selected').options.length){
+      const old=configField('selected').value;
+      const entries=current?.entries??[];
+      configField('selected').replaceChildren(new Option('Choose configuration',''),
+        ...entries.map(item=>new Option(item.name,item.name)));
+      configField('selected').value=active??(entries.some(item=>item.name===old)?old:'');
+      const parent=configField('parent').value;
+      configField('parent').replaceChildren(new Option('None',''),
+        ...entries.map(item=>new Option(item.name,item.name)));
+      configField('parent').value=entries.some(item=>item.name===parent)?parent:'';
+      configList=current;
+    }
+    configField('status').textContent=configPending?'Updating model…':active?'Active: '+active:'';
+    configPanel.querySelectorAll('button, input, select').forEach(control=>control.disabled=configPending);
+    configField('apply').disabled=configPending||!configField('selected').value;
+  }
+  function configurationSnapshot(){
+    const tools=readModelingTools();
+    if(Object.values(tools).some(value=>typeof value==='number'&&!Number.isFinite(value)))
+      throw new Error('Enter valid modeling tool values before saving.');
+    return {...mesh,configurationTools:tools};
+  }
+  function configurationChanged(before){
+    remember(before);
+    selected=[];finishPaperChain();paper.clearMeasurement();syncCurves();syncHead();paper.sync();
+    writeModelingTools();paint();
+  }
+  configField('selected').addEventListener('change',()=>{
+    const name=configField('selected').value;
+    const entry=mesh.configurations?.entries.find(item=>item.name===name);
+    if(entry){
+      configField('name').value=name;
+      configField('parent').value=entry.parent??'';
+    }
+    syncConfiguration();
+  });
+  async function configure(button){
+    if(configPending)return;
+    const request=++configRequest;
+    status('');
+    try{
+      commitHeadInput();finishGesture(false);
+      const before=mesh;
+      if(button===configField('save')){
+        replace(storeModelConfiguration(configurationSnapshot(),configField('name').value.trim(),
+          configField('parent').value||null),true);
+        configurationChanged(before);
+        return;
+      }
+      const preset=button.dataset.configPreset;
+      const name=preset??configField('selected').value;
+      if(!name)return;
+      let source=mesh;
+      if(preset&&!source.configurations?.entries.some(item=>item.name===name)){
+        const snapshot=configurationSnapshot();
+        source=storeModelConfiguration(snapshot,name,null,presetModelParameters(snapshot,name));
+      }
+      configPending=true;syncConfiguration();
+      const next=await activateModelConfiguration(source,name,rebuildConfiguredTracing);
+      if(request!==configRequest||root.hidden||mesh!==before)return;
+      replace(next,true);
+      configField('name').value=name;
+      configField('parent').value=mesh.configurations.entries.find(item=>item.name===name).parent??'';
+      configurationChanged(before);
+    }catch(error){if(request===configRequest)status(error.message);}
+    finally{if(request===configRequest){configPending=false;syncConfiguration();}}
+  }
+  configPanel.addEventListener('click',event=>{
+    const button=event.target.closest('button');
+    if(button)configure(button);
+  });
+
   function replaceSurface(next, before, committed) {
     if (next !== before) replace(before.head ? withHeadDetail(before,next) :
-      before.construction ? editConstructionSurface(before,next) : next,committed);
+      before.nose ? withNoseDetail(before,next) : before.construction ? editConstructionSurface(before,next) : next,committed);
   }
   function command(operation) {
     status('');
     try {
       commitHeadInput();
+      if(operation==='nose-fit-tracing'){
+        const before=mesh;
+        replace(fitNoseToTracing(mesh),true);remember(before);selected=[];
+        status(mesh.nose.profile?.rims?'Construction fitted from the registered tracing sheets.':
+          'Dimensions measured from the frontal and side outlines.');syncHead();syncCurves();fit();paint();
+        return;
+      }
       const contourDelete=operation==='delete'&&mode.value==='curve';
       if(mesh.construction&&!contourDelete&&['primitive','point','connect','face','extrude','subdivide','subdivide-all','delete'].includes(operation))
         throw new Error('Use the construction controls to change linked topology, or detach the construction.');
-      if (mesh.head && ['primitive','point','connect','face','extrude','subdivide','subdivide-all','delete'].includes(operation)) {
-        throw new Error('Use Duplicate as Mesh to change the Head topology.');
+      if ((mesh.head||mesh.nose) && ['primitive','point','connect','face','extrude','subdivide','subdivide-all','delete'].includes(operation)) {
+        throw new Error('Use Duplicate as Mesh to change the topology.');
       }
       if (operation === 'close') {
         cancelAnimationFrame(paperFrame);paperFrame=0;
@@ -664,7 +874,7 @@ export function mountMeshEditor(root) {
         if (!from.length) return;
         const previous = mesh;
         replace(from[from.length - 1], true);
-        from.pop(); to.push(previous); selected = []; finishPaperChain(); paper.clearMeasurement(); syncCurves(); syncHead(); paper.sync();
+        from.pop(); to.push(previous); selected = []; writeModelingTools(); finishPaperChain(); paper.clearMeasurement(); syncCurves(); syncHead(); paper.sync();
       } else {
         if (mode.value === 'curve' && operation !== 'scale-all' && operation !== 'point') {
           throw new Error('Choose Vertex, Edge or Face to edit the mesh.');
@@ -778,7 +988,7 @@ export function mountMeshEditor(root) {
       syncCurves();
     },
     geometry(next){
-      if(mesh.head)throw new Error('Duplicate the Head as Mesh before adding traced geometry.');
+      if(mesh.head||mesh.nose)throw new Error('Duplicate this component as Mesh before adding traced geometry.');
       const before=mesh;
       replace(next,true);
       if(before!==mesh)remember(before);
@@ -909,7 +1119,13 @@ export function mountMeshEditor(root) {
   canvas.addEventListener('pointercancel', () => finishGesture(true));
   canvas.addEventListener('lostpointercapture', () => finishGesture(true));
   canvas.addEventListener('pointerleave', () => { hover = null; paper.move(null); paint(); });
-  view.addEventListener('change', paint);
+  view.addEventListener('change',()=>{
+    const registration=tracingView();
+    if(registration)paper.selectTracingPlane(registration.plane);
+    if(registration||viewingRegistration)fit();
+    paint();
+  });
+  opacity.addEventListener('input',paint);
   shading.addEventListener('change', paint);
   primitive.addEventListener('change', updatePrimitive);
   snap.addEventListener('change', paint);
@@ -931,6 +1147,12 @@ export function mountMeshEditor(root) {
   brush.addEventListener('change', () => {
     if (brush.value) { place.checked = false; if (mode.value === 'curve') mode.value = 'vertex'; }
     paint();
+  });
+  root.addEventListener('change',event=>{
+    if(!mesh.configurations?.active||!modelingToolFields.some(key=>event.target===configTool(key)))return;
+    const before=mesh;
+    try{replace(configurationSnapshot(),true);remember(before);paint();}
+    catch(error){status(error.message);writeModelingTools();}
   });
   root.addEventListener('click', event => {
     const operation = event.target.closest('[data-mesh]')?.dataset.mesh;
@@ -954,6 +1176,10 @@ export function mountMeshEditor(root) {
     open(object, onSave, onDone) {
       opener = document.activeElement;
       mesh = object.topology; save = onSave; finished = onDone;
+      configRequest++;configPending=false;configList=null;
+      configField('name').value='';configField('parent').value='';
+      const entry=mesh.configurations?.entries.find(item=>item.name===mesh.configurations.active);
+      if(entry)configField('name').value=entry.name;
       headChange = null; cancelAnimationFrame(headFrame); headFrame = 0;
       headRegion.value = '3'; syncHead();
       history = []; redo = []; selected = []; gesture = null; hover = null;
@@ -962,7 +1188,10 @@ export function mountMeshEditor(root) {
       activeCurve = mesh.head ? 3 : 0; activeKnot = 0; partMenu.value = 'p'; syncCurves();
       get('[data-proportional]').checked = false; get('[data-mirror]').value = 'Off';
       get('[data-loft-first]').value = '1'; get('[data-loft-last]').value = '';
-      updatePrimitive(); paper.reset();
+      writeModelingTools(); paper.reset();
+      opacity.value=48;
+      syncConfiguration();
+      if(entry)configField('parent').value=entry.parent??'';
       axes.forEach(input => { input.value = '0'; });
       get('[data-mesh-name]').textContent = object.name;
       status('');

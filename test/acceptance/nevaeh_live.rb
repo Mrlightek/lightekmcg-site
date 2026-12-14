@@ -66,12 +66,15 @@ class NevaehLiveAcceptance
       accepted = JSON.parse(request(:get, "/dashboard/nevaeh/workforce").body).fetch("goals")
         .find { |row| row.fetch("id") == following.id }
       check(accepted.dig("result", "text").present?, "goal outcome returned over HTTP")
+      native_draft = verify_cms
+      briefing = verify_briefing
       metrics = File.readlines(ENV.fetch("NEVAEH_LIVE_QUEUE_METRICS")).map { |line| JSON.parse(line) }
       relevant = metrics.select { |row| row.fetch("job").match?(/GoalTickJob|AgentRunJob|PerformWorkItemJob/) }
       check(relevant.any? { |row| row["pid"] == old_worker }, "first worker completed queue work")
       check(relevant.any? { |row| row["pid"] == @worker && row["wait_ms"] >= 300 }, "replacement worker drained Redis backlog")
       puts JSON.pretty_generate(old_worker: old_worker, new_worker: @worker, checkpoint_run: checkpoint.id,
         checkpoint_action: checkpoint.nevaeh_os_action_id, first_goal: first.id, reused_goal: following.id,
+        cms_page: native_draft.id, cms_published: native_draft.published?, briefing_goal: briefing.id,
         http: summarize(@http_samples), queue_wait: summarize(relevant.pluck("wait_ms")),
         worker_time: summarize(relevant.pluck("run_ms")))
     rescue StandardError => error
@@ -120,10 +123,11 @@ class NevaehLiveAcceptance
   end
 
   def request(verb, path, **body)
-    message = (verb == :get ? Net::HTTP::Get : Net::HTTP::Post).new(path)
+    type = { get: Net::HTTP::Get, post: Net::HTTP::Post, patch: Net::HTTP::Patch }.fetch(verb)
+    message = type.new(path)
     message["Host"] = @site.host
     message["Cookie"] = @cookies.map { |key, value| "#{key}=#{value}" }.join("; ")
-    if verb == :post
+    unless verb == :get
       message["Content-Type"] = "application/json"
       message.body = JSON.generate(body)
     end
@@ -176,6 +180,54 @@ class NevaehLiveAcceptance
         check(result.dig("metrics", "solver_ms").zero?, "reuse did not call the solver")
       end
     end
+  end
+
+  def verify_cms
+    NevaehOs::Workforce.install!(@actor)
+    NevaehOs::WebsiteMarketing.configure!(actor: @actor, site_id: @site.id, enabled: true)
+    studio = LightekDesign::StudioDocument
+    design = studio.create!(user: @actor, name: "Release source heading")
+    source = studio.draft(design)
+    source.fetch("sections").first.fetch("data")["heading"] = "Release source heading"
+    studio.publish!(record: design, document: source, expected_revision: studio.revision(design))
+    baseline = design.reload.settings.deep_dup
+    goal = save(%(Create a website draft titled "Release preview" using saved design ##{design.id}))
+    control(goal, "start")
+    tick_until(goal, "CMS draft goal") { goal.status == "completed" }
+    verify_goal(goal, "reasoned")
+    evidence = goal.steps.last.evidence.dig("result", "outcome", "cms_designed_draft")
+    page = @site.pages.find(evidence.fetch("page_id"))
+    check(!page.published?, "generated CMS draft is unpublished")
+    section = page.sections.order(:position).first
+    check(section.data["heading"] == "Release source heading", "draft retained the Studio heading")
+    check(request(:get, "/dashboard/pages/#{page.slug}/edit?site_id=#{@site.id}").code.to_i == 200,
+      "native page editor opened over HTTP")
+    editor = "/dashboard/pages/#{page.slug}/sections/#{section.id}"
+    check(request(:get, "#{editor}/edit").code.to_i == 200, "native section editor opened over HTTP")
+    heading = "Edited in live CMS acceptance"
+    response = request(:patch, editor, section: { data: section.data.merge("heading" => heading) })
+    check(response.code.to_i.between?(300, 399), "native section edit redirected after save")
+    check(section.reload.data["heading"] == heading, "native section edit committed")
+    check(!page.reload.published? && design.reload.settings == baseline, "edit preserved draft state and original Studio release")
+    page
+  end
+
+  def verify_briefing
+    lead = LightekSales::Lead.create!(site: @site, name: "Release lead", email: "lead@example.test",
+      company: @site.name, owner: @actor)
+    campaign_id = LightekMarketing::Campaign.insert_all!([{ site_id: @site.id, name: "Release campaign" }]).rows.first.first
+    connection = LightekMarketing::SocialConnection.create!(site: @site, provider: "webhook", account_label: "Release",
+      publish_endpoint: "https://example.test", credential_key: "isolated-test", enabled: false)
+    slot = LightekMarketing::PublicationSlot.create!(site: @site, campaign_id: campaign_id, connection: connection,
+      scheduled_by: @actor, request_key: SecureRandom.uuid, content_digest: "b" * 64, scheduled_at: 1.day.from_now)
+    goal = save("Review business operations for sales lead ##{lead.id} and marketing slot ##{slot.id} and produce an executive briefing")
+    control(goal, "start")
+    tick_until(goal, "business briefing") { goal.status == "completed" }
+    verify_goal(goal, "reasoned")
+    briefing = goal.steps.last.evidence.dig("result", "outcome", "business_brief", "text")
+    check(briefing&.include?("Sales lead ##{lead.id}") && briefing.include?("Marketing slot ##{slot.id}"),
+      "briefing cites the authorized live CRM and marketing rows")
+    goal
   end
 
   def summarize(values)

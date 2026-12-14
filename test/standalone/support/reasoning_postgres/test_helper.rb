@@ -49,11 +49,15 @@ Minitest.after_run do
 end
 tables = %w[active_storage_attachments active_storage_blobs active_storage_variant_records studio_assets
             nevaeh_os_actions nevaeh_capabilities dymond_site_sites dymond_site_pages lightek_agency_installed_packages
-            lightek_pwa_applications lightek_pwa_surfaces lightek_pwa_platform_operators lightek_pwa_purchases]
+            lightek_pwa_applications lightek_pwa_surfaces lightek_pwa_platform_operators lightek_pwa_purchases lightek_agency_site_memberships
+            lightek_sales_leads gatekeeper_nodes marlon_tickets lightek_marketing_publication_slots lightek_marketing_social_posts lightek_marketing_campaigns lightek_marketing_social_connections
+            release_assurance_candidates release_assurance_environments release_assurance_workflows release_assurance_runs
+            release_assurance_defects]
 schema = repo.join("db/schema.rb").read
 ActiveRecord::Schema.define do
   create_table(:users) do |t|
     %w[first_name last_name email_address password role].each { |field| t.string field }
+    t.datetime :access_suspended_at
   end
   tables.each do |name|
     sql = schema[/^  create_table "#{name}".*?^  end$/m]
@@ -88,6 +92,24 @@ load_repo(repo, *%w[models/lightek_agency/installed_package models/lightek_pwa/a
   services/nevaeh_orchestration/capability_registry services/nevaeh_orchestration/native_contracts services/nevaeh_os/agents
   services/nevaeh_os/website_pages services/nevaeh_os/dispatch services/nevaeh_os/worker services/nevaeh_os/executor
   services/nevaeh_os/reasoning_operations services/nevaeh_os/reasoning])
+
+module Marlon
+  class Ticket < ApplicationRecord
+    self.table_name = "marlon_tickets"
+    belongs_to :submitted_by, class_name: "User"
+  end
+end
+
+load_repo(repo, *%w[models/concerns/sales_site_record models/lightek_growth/visit models/lightek_sales/lead models/lightek_sales/account
+  models/lightek_sales/opportunity models/lightek_sales/routing_rule models/lightek_marketing/contact
+  models/lightek_marketing/publication_slot models/lightek_marketing/social_post models/lightek_marketing/campaign
+  models/lightek_marketing/social_connection models/lightek_agency/site_membership
+  models/gatekeeper_node services/release_assurance/source models/release_assurance/candidate models/release_assurance/environment
+  models/release_assurance/workflow models/release_assurance/run models/release_assurance/defect
+  services/lightek_people/lifecycle_access services/lightek_agency/access services/lightek_sales/access
+  services/lightek_sales/workspace services/lightek_growth/workspace services/nevaeh_customer_service/cases
+  services/gatekeeper/hosting/access services/gatekeeper/website_owner_access services/gatekeeper/website_deployment
+  services/release_assurance/policy services/release_assurance/readiness services/nevaeh_os/platform_actions])
 
 migration = repo.join("db/migrate/20261214123000_index_committed_nevaeh_reasoning_receipts.rb")
 require migration.to_s

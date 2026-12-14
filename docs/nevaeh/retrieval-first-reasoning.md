@@ -4,6 +4,8 @@ The Rails integration uses the supplied reasoning engine 0.2.0. Its Ruby namespa
 
 The work is stacked on the Rails resource branch from [PR #528](https://github.com/Mrlightek/lightekmcg-site/pull/528). It uses the Studio workspace contracts defined there. [PR #527](https://github.com/Mrlightek/lightekmcg-site/pull/527) remains the separate standalone Studio integration.
 
+The [capability inventory](retrieval-capability-inventory.md) lists the additional business, IT, software development, support and marketing read targets, composition behavior and the separate cross-domain benchmark.
+
 ## Request contract
 
 Submit JSON through the existing authenticated and CSRF-protected `POST /api/nevaeh/execute` route. The operating action binds to the authenticated user and the site resolved from the current host. A request key is an idempotency key for one submission. Use a fresh key for another objective execution.

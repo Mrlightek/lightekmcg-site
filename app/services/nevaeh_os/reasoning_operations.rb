@@ -6,11 +6,18 @@ module NevaehOs
     STUDIO_LOOKUP = "studio.workspace.library.lookup"
     STUDIO_RESOURCES = "studio.workspace.library.resources"
     CMS_DRAFT = "site.page.create"
+    SAVED_READS = {
+      "sales_lead_status" => { slug: "sales.lead.status", inputs: %w[lead_id] },
+      "hosting_server_status" => { slug: "hosting.server.status", inputs: %w[node_id] },
+      "customer_case_status" => { slug: "support.customer_case.status", inputs: %w[case_id] },
+      "release_readiness" => { slug: "release.assurance.readiness", inputs: %w[candidate_id] },
+      "marketing_publication_status" => { slug: "marketing.publication.status", inputs: %w[slot_id] }
+    }.freeze
     OPERATIONS = {
       "studio_resource" => { slug: STUDIO_LOOKUP, inputs: %w[resource_id] },
       "studio_assembly" => { slug: STUDIO_RESOURCES, inputs: %w[assembly_name parts] },
       "draft_page" => { slug: CMS_DRAFT, inputs: %w[page_title page_slug] }
-    }.freeze
+    }.merge(SAVED_READS).freeze
     VERSION = 1
 
     def initialize(actor:, site:, targets:, inputs:, action: nil)
@@ -22,6 +29,8 @@ module NevaehOs
         slug = OPERATIONS.fetch(target).fetch(:slug)
         if slug == CMS_DRAFT
           WebsitePages.authorize!(@actor, page_command)
+        elsif SAVED_READS.key?(target)
+          saved_record(target)
         else
           binding(slug)
           LightekPwa::Policy.new(user: @actor, site: @site).authorize_capability!(slug)
@@ -56,12 +65,12 @@ module NevaehOs
       end
     end
 
-    def valid_plan?(steps)
-      return false unless steps.is_a?(Array) && steps.size == @targets.size
+    def valid_plan?(steps, targets: @targets)
+      return false unless steps.is_a?(Array) && steps.size == targets.size
       return false unless steps.all? { |step| step.is_a?(Hash) && (step.keys - %w[id op output_key]).empty? }
 
       outputs = steps.map { |step| step["output_key"] }
-      outputs.sort == @targets && steps.all? do |step|
+      outputs.sort == targets && steps.all? do |step|
         target = step.fetch("output_key")
         step["op"] == OPERATIONS.fetch(target).fetch(:slug) && step["id"] == "derived_#{target}"
       end
@@ -85,7 +94,7 @@ module NevaehOs
 
     def binding(slug)
       registry = NevaehOrchestration::CapabilityRegistry
-      if slug == CMS_DRAFT
+      if slug == CMS_DRAFT || SAVED_READS.values.any? { |operation| operation[:slug] == slug }
         capability = registry.fetch!(Dispatch::CAPABILITY)
         unless capability.handler == "NevaehOs::Worker" && capability.subject_type == "NevaehOsAction" &&
           capability.gatekeeper_capability == Dispatch::CAPABILITY
@@ -127,7 +136,11 @@ module NevaehOs
     end
 
     def perform(target)
-      gatekeeper!(OPERATIONS.fetch(target).fetch(:slug))
+      slug = OPERATIONS.fetch(target).fetch(:slug)
+      return authorized_snapshot(target, slug) if SAVED_READS.key?(target)
+
+      gatekeeper!(slug)
+
       case target
       when "studio_resource"
         get_resource(@inputs.fetch("resource_id")).slice("id", "kind", "revision", "uuid")
@@ -139,8 +152,77 @@ module NevaehOs
       end
     end
 
+    def require_site_owner!
+      unless @site.reload.tenant_type == "User" && @site.tenant_id == @actor.id
+        raise ActiveRecord::RecordNotFound, "The account record is outside this site"
+      end
+    end
+
+    def saved_record(target)
+      raise ArgumentError, "An active account is required" unless LightekPeople::LifecycleAccess.active?(@actor.reload)
+
+      case target
+      when "sales_lead_status", "marketing_publication_status"
+        operation = SAVED_READS.fetch(target)
+        PlatformActions.authorize!(@actor, "intent" => operation.fetch(:slug),
+          "payload" => @inputs.slice(*operation.fetch(:inputs)).merge("site_id" => @site.id))
+      when "hosting_server_status"
+        values = @inputs.slice("node_id")
+        node = HostingActions.authorize!(@actor, "hosting.server.status", values)
+        @site.reload
+        unless @site.tenant_type == "User" && node.owner_type == "User" && node.owner_id == @site.tenant_id
+          raise ActiveRecord::RecordNotFound, "The server is outside this site"
+        end
+        node
+      when "customer_case_status"
+        require_site_owner!
+        NevaehCustomerService::Cases.customer_scope(@actor).find(@inputs.fetch("case_id"))
+      when "release_readiness"
+        require_site_owner!
+        candidate = ReleaseAssurance::Candidate.where(operator: @actor).find(@inputs.fetch("candidate_id"))
+        ReleaseAssurance::Policy.authorize!(@actor, candidate)
+        candidate
+      end
+    rescue LightekAgency::PackagePolicy::Denied, ReleaseAssurance::Policy::Denied => error
+      raise ArgumentError, error.message
+    end
+
+    # Worker already authorized the parent operating capability. Recheck its
+    # registry binding and the domain scope instead of redispatching the parent.
+    def authorized_snapshot(target, slug)
+      binding(slug)
+      saved_snapshot(target)
+    end
+
+    def saved_snapshot(target)
+      record = saved_record(target)
+      case target
+      when "sales_lead_status"
+        PlatformActions.lead_receipt(record)
+      when "hosting_server_status"
+        operation = "hosting.server.status"
+        HostingActions.perform!(operation, record, @inputs.slice("node_id"), actor: @actor)
+          .slice("id", "status").merge("updated_at" => record.updated_at&.utc&.iso8601(6))
+      when "customer_case_status"
+        record.attributes.slice("id", "number", "status").merge("updated_at" => record.updated_at&.utc&.iso8601(6))
+      when "release_readiness"
+        result = ReleaseAssurance::Readiness.new(record).evaluation
+        { "id" => record.id, "source_sha" => record.source_sha, "digest" => result.fetch(:digest),
+          "approved" => result.fetch(:approved), "blockers" => result.fetch(:blockers), "evidence_ids" => result.fetch(:evidence_ids) }
+      when "marketing_publication_status"
+        PlatformActions.publication_receipt(record)
+      end
+    end
+
     def verify(target, outcome)
       slug = OPERATIONS.fetch(target).fetch(:slug)
+      if SAVED_READS.key?(target)
+        live = authorized_snapshot(target, slug)
+        raise ArgumentError, "Saved operation result has changed" unless live == outcome
+
+        return { "source" => slug, "site_id" => @site.id, "record" => live }
+      end
+
       gatekeeper!(slug)
       case target
       when "studio_resource"

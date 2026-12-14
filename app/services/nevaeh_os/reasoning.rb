@@ -43,6 +43,16 @@ module NevaehOs
 
     def self.normalize_inputs(inputs)
       values = inputs.dup
+      ReasoningOperations::SAVED_READS.each_value do |operation|
+        field = operation.fetch(:inputs).first
+        next unless inputs.key?(field)
+
+        value = inputs[field]
+        unless (value.is_a?(String) || value.is_a?(Integer)) && ID.match?(value.to_s)
+          raise ArgumentError, "Use a positive #{field}"
+        end
+        values[field] = value.to_i
+      end
       values["resource_id"] = resource_id!(inputs["resource_id"]) if inputs.key?("resource_id")
       if inputs.key?("parts")
         parts = inputs["parts"]
@@ -125,7 +135,7 @@ module NevaehOs
       @actor.with_lock do
         @ops.authorize!
         @dependencies = @ops.dependencies
-        @contract = Digest::SHA256.hexdigest(JSON.generate([ReasoningOperations::VERSION, @dependencies]))
+        @contract = contract_for(@target_names)
         scope = validated_receipts
         exact_scope = scope.where("md5((command -> 'inputs')::text) = md5((?::jsonb)::text)", @inputs.to_json)
           .where("command -> 'inputs' = ?::jsonb", @inputs.to_json)
@@ -141,22 +151,44 @@ module NevaehOs
         end
         reusable ||= first_applicable(scope)
 
-        execute_and_verify(started, reusable)
+        composition = compose_procedure unless reusable
+        execute_and_verify(started, reusable, composition)
       end
     end
 
     private
 
-    def validated_receipts
+    def contract_for(targets)
+      Digest::SHA256.hexdigest(JSON.generate([ReasoningOperations::VERSION, @dependencies.slice(*targets)]))
+    end
+
+    def compose_procedure
+      return if @target_names.one?
+
+      sources = {}
+      deadline = clock + LOOKUP_SECONDS
+      plan = @target_names.map do |target|
+        targets = [target]
+        source = first_applicable(validated_receipts(targets, contract_for(targets)), targets: targets, deadline: deadline)
+        return unless source
+
+        sources[target] = source.id
+        source.result.fetch("procedure").first
+      end
+      return unless @ops.valid_plan?(plan)
+
+      { plan: plan, sources: sources }
+    end
+
+    def validated_receipts(targets = @target_names, contract = @contract)
       NevaehOsAction.where(user: @actor).where(REUSABLE)
-        .where("command ->> 'site_id' = ? AND command -> 'targets' = ?::jsonb", @command.fetch("site_id").to_s, @target_names.to_json)
-        .where("result ->> 'contract' = ?", @contract)
+        .where("command ->> 'site_id' = ? AND command -> 'targets' = ?::jsonb", @command.fetch("site_id").to_s, targets.to_json)
+        .where("result ->> 'contract' = ?", contract)
         .order(id: :desc)
     end
 
-    def first_applicable(scope)
+    def first_applicable(scope, targets: @target_names, deadline: clock + LOOKUP_SECONDS)
       cursor = nil
-      deadline = clock + LOOKUP_SECONDS
       MAX_PAGES.times do
         break if clock >= deadline
 
@@ -166,7 +198,7 @@ module NevaehOs
         @lookup_ms += elapsed(started)
         rows.each do |row|
           return nil if clock >= deadline
-          next unless applicable?(row)
+          next unless applicable?(row, targets)
           return row unless block_given?
           return row if yield(row)
         end
@@ -177,13 +209,14 @@ module NevaehOs
       nil
     end
 
-    def applicable?(row)
+    def applicable?(row, targets)
       result = row.result
-      @ops.valid_plan?(result["procedure"]) && complete?(result["outcome"]) && complete?(result["evidence"])
+      @ops.valid_plan?(result["procedure"], targets: targets) &&
+        complete?(result["outcome"], targets) && complete?(result["evidence"], targets)
     end
 
-    def complete?(payload)
-      payload.is_a?(Hash) && payload.keys.sort == @target_names &&
+    def complete?(payload, targets = @target_names)
+      payload.is_a?(Hash) && payload.keys.sort == targets &&
         payload.values.all? { |item| item.is_a?(Hash) && item.present? }
     end
 
@@ -191,15 +224,21 @@ module NevaehOs
       verification[:externally_validated] == true && verification[:valid] == true && complete?(verification[:evidence])
     end
 
-    def execute_and_verify(started, reusable)
-      mode = reusable ? "validated_procedure" : "reasoned"
+    def execute_and_verify(started, reusable, composition)
+      mode = if reusable
+        "validated_procedure"
+      elsif composition
+        "composed_procedure"
+      else
+        "reasoned"
+      end
       output = {}
       verification = { valid: false, reason: "no_verified_outcome" }
       procedure, execution = nil, nil
       NevaehOsAction.transaction(requires_new: true) do
         registry = @ops.registry
-        if reusable
-          procedure = reusable.result.fetch("procedure")
+        if reusable || composition
+          procedure = reusable ? reusable.result.fetch("procedure") : composition.fetch(:plan)
           trace = LightekReasoning::ReasoningTrace.new(problem_id: @action.id)
           execution = registry.execute_plan(steps: procedure, initial_state: @inputs, trace: trace)
           output = execution.fetch(:final_state).slice(*@target_names)
@@ -228,7 +267,7 @@ module NevaehOs
         end
       end
       @execution_ms = execution&.fetch(:elapsed_ms, 0) || 0
-      receipt(started, mode, reusable, procedure, output, verification)
+      receipt(started, mode, reusable, procedure, output, verification, sources: composition&.fetch(:sources))
     end
 
     def boundary
@@ -280,7 +319,7 @@ module NevaehOs
                  "epistemic_summary" => packet.fetch(:epistemic_summary).stringify_keys }
     end
 
-    def receipt(started, mode, previous, procedure, outcome, verification)
+    def receipt(started, mode, previous, procedure, outcome, verification, sources: nil)
       valid = verified?(verification)
       disposition = if !valid
         "rolled_back"
@@ -292,7 +331,7 @@ module NevaehOs
       {
         "schema" => RECEIPT_SCHEMA, "success" => valid, "mode" => mode, "contract" => @contract,
         "reuse_state" => valid ? "pending_commit" : "ineligible",
-        "reused_receipt_id" => previous&.id, "procedure" => valid ? procedure : nil, "dependencies" => @dependencies,
+        "reused_receipt_id" => previous&.id, "procedure_sources" => sources, "procedure" => valid ? procedure : nil, "dependencies" => @dependencies,
         "outcome" => valid ? outcome : {}, "evidence" => valid ? verification.fetch(:evidence) : {},
         "error" => valid ? nil : "Reasoning outcome was not validated (#{verification[:reason]})",
         "trace" => (@trace || {}).merge("disposition" => disposition), "metrics" => {

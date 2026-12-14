@@ -25,6 +25,15 @@ class NevaehReasoningTest < ActiveSupport::TestCase
 
   teardown do
     owners = [@actor&.id, @other&.id].compact
+    if @saved_lead
+      LightekSales::Lead.where(site_id: @site.id).delete_all
+      LightekMarketing::PublicationSlot.where(id: @saved_slot&.id).delete_all
+      LightekMarketing::Campaign.where(id: @saved_campaign&.id).delete_all
+      LightekMarketing::SocialConnection.where(id: @saved_connection&.id).delete_all
+      GatekeeperNode.where(id: @saved_node&.id).delete_all
+      ReleaseAssurance::Candidate.where(id: @saved_candidate&.id).delete_all
+      Marlon::Ticket.where(id: @saved_case&.id).delete_all
+    end
     NevaehOsAction.where(user_id: owners).delete_all
     StudioAsset.where(owner_id: owners).delete_all
     [@site, @other_site].compact.each do |site|
@@ -225,7 +234,93 @@ class NevaehReasoningTest < ActiveSupport::TestCase
     assert_equal 2, exact.dig("outcome", "studio_resource", "revision")
   end
 
+  test "five domain reads execute and retain fresh outcomes without sharing tenant records" do
+    inputs = saved_domain_inputs
+    objective = domain_command(inputs)
+    cold = execute(objective)
+    assert_equal "reasoned", cold["mode"]
+    assert_equal "new", cold.dig("outcome", "sales_lead_status", "lead_status")
+    assert_equal "degraded", cold.dig("outcome", "hosting_server_status", "status")
+    assert_equal "open", cold.dig("outcome", "customer_case_status", "status")
+    assert_equal "scheduled", cold.dig("outcome", "marketing_publication_status", "publication_status")
+    assert_includes cold.dig("outcome", "release_readiness", "blockers"), "Deploy an active staging environment"
+
+    hot = execute(objective)
+    assert_equal "validated_outcome", hot["mode"]
+    assert_equal cold["outcome"], hot["outcome"]
+    assert_equal 0, hot.dig("metrics", "solver_ms")
+
+    @saved_lead.update_columns(status: "contacted", lock_version: @saved_lead.lock_version + 1)
+    @saved_slot.update_columns(status: "blocked")
+    refreshed = execute(objective)
+    assert_equal "validated_procedure", refreshed["mode"]
+    assert_equal "contacted", refreshed.dig("outcome", "sales_lead_status", "lead_status")
+    assert_equal "blocked", refreshed.dig("outcome", "marketing_publication_status", "publication_status")
+    assert_equal 0, refreshed.dig("metrics", "solver_ms")
+    assert_equal "new", cold.dig("outcome", "sales_lead_status", "lead_status")
+    if ENV["NEVAEH_REASONING_BENCHMARK"] == "1"
+      puts JSON.generate({ domain_cold: @benchmark_layers[-3], domain_hot: @benchmark_layers[-2], domain_refresh: @benchmark_layers[-1] })
+    end
+
+    # The host account and record ACL are independent, including for operators.
+    foreign_site_command = domain_command(inputs, site: @other_site)
+    assert_raises(Gatekeeper::AuthorizationDenied) { execute(foreign_site_command) }
+    @actor.update!(role: "admin")
+    assert_raises(Gatekeeper::AuthorizationDenied) { execute(objective) }
+  end
+
+  test "validated singleton procedures compose with per-target provenance and accept changed IDs" do
+    inputs = saved_domain_inputs
+    sources = {}
+    NevaehOs::ReasoningOperations::SAVED_READS.each do |target, definition|
+      row = execute(domain_command(inputs.slice(*definition.fetch(:inputs)), targets: [target]))
+      assert_equal "reasoned", row["mode"]
+      sources[target] = @last_action.id
+    end
+
+    alternate = LightekSales::Lead.create!(site: @site, name: "Alternative", email: "alt@example.test",
+      company: "Acceptance", owner: @actor)
+    composed = execute(domain_command(inputs.merge("lead_id" => alternate.id)))
+    assert_equal "composed_procedure", composed["mode"]
+    assert_equal 0, composed.dig("metrics", "solver_ms")
+    assert_equal sources, composed["procedure_sources"]
+    assert_equal alternate.id, composed.dig("evidence", "sales_lead_status", "record", "lead_id")
+    assert_equal 5, composed.fetch("procedure").length
+    assert_equal sources, @last_action.reload.result.fetch("procedure_sources")
+    puts JSON.generate({ domain_composed: @benchmark_layers.last }) if ENV["NEVAEH_REASONING_BENCHMARK"] == "1"
+  end
+
   private
+
+  def domain_command(inputs, targets: NevaehOs::ReasoningOperations::SAVED_READS.keys, site: @site)
+    NevaehOs::Reasoning.command(site: site, payload: {
+      "objective" => "Verify current operational statuses",
+      "targets" => targets, "inputs" => inputs
+    })
+  end
+
+  def saved_domain_inputs
+    @actor.update!(role: "super_admin")
+    @saved_lead = LightekSales::Lead.create!(site: @site, name: "Lead", email: "lead@example.test",
+      company: "Acceptance", owner: @actor)
+    @saved_node = GatekeeperNode.create!(owner: @actor, name: "reasoning-#{SecureRandom.hex(6)}", ip_address: "192.0.2.1", status: "degraded")
+    @saved_case = Marlon::Ticket.find(Marlon::Ticket.insert_all!([{
+      number: "NVA-#{SecureRandom.hex(6)}", title: "Fixture case", category: "technical", submitted_by_id: @actor.id,
+      extra_fields: { "source" => NevaehCustomerService::Cases::SOURCE }
+    }]).rows.first.first)
+    @saved_candidate = ReleaseAssurance::Candidate.create!(name: "Verified revision input", operator: @actor,
+      profile: "standard", publication_key: SecureRandom.uuid, source_sha: "a" * 40, state: "published")
+    @saved_campaign = LightekMarketing::Campaign.find(LightekMarketing::Campaign.insert_all!([
+      { site_id: @site.id, name: "Fixture campaign" }
+    ]).rows.first.first)
+    @saved_connection = LightekMarketing::SocialConnection.create!(site: @site, provider: "webhook",
+      account_label: "Fixture", publish_endpoint: "https://example.test", credential_key: "fixture", enabled: false)
+    @saved_slot = LightekMarketing::PublicationSlot.create!(site: @site, campaign: @saved_campaign,
+      connection: @saved_connection, scheduled_by: @actor, request_key: SecureRandom.uuid,
+      content_digest: "b" * 64, scheduled_at: 1.day.from_now)
+    { "lead_id" => @saved_lead.id, "node_id" => @saved_node.id, "case_id" => @saved_case.id,
+      "candidate_id" => @saved_candidate.id, "slot_id" => @saved_slot.id }
+  end
 
   def create_site(owner)
     DymondSite::Site.create!(tenant: owner, name: "Reasoning acceptance", host: "reasoning-#{SecureRandom.hex(6)}.example.test")
@@ -291,11 +386,13 @@ class NevaehReasoningTest < ActiveSupport::TestCase
       promotions << duration if sql.include?("jsonb_set(result, '{reuse_state}'")
     end
     started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    cpu_started = Process.clock_gettime(Process::CLOCK_THREAD_CPUTIME_ID)
     result = ActiveSupport::Notifications.subscribed(notifications, "sql.active_record", monotonic: true) do
       NevaehOs::Worker.perform("execute", "action_id" => action.id)
     end
     worker_ms = (Process.clock_gettime(Process::CLOCK_MONOTONIC) - started) * 1000
-    result.fetch("metrics").merge("db_commit_ms" => commits.empty? ? nil : commits.sum.round(3),
+    cpu_ms = (Process.clock_gettime(Process::CLOCK_THREAD_CPUTIME_ID) - cpu_started) * 1000
+    result.fetch("metrics").merge("worker_cpu_ms" => cpu_ms.round(3), "db_commit_ms" => commits.empty? ? nil : commits.sum.round(3),
       "eligibility_write_ms" => promotions.empty? ? nil : promotions.sum.round(3), "worker_ms" => worker_ms.round(3))
   end
 end

@@ -30,7 +30,7 @@ module NevaehOs
       elsif DESIGN.match?(prompt)
         design = id(prompt, /\b(?:design|layout)\s+#?(\d+)\b/i)
         name = prompt[/\b(?:titled|called|named)\s+"([^"]+)"/i, 1]
-        return question('Which saved Studio design and draft title should I use? For example, use design #12 and title it with double quotes.') unless design && name
+        return question("Which saved Studio design and draft title should I use? For example, use design #12 and title it with double quotes.") unless design && name
 
         title = "Create an unpublished page from a retained Studio design"
         inputs = { "design_id" => design }
@@ -40,7 +40,7 @@ module NevaehOs
           "page_title" => name, "page_slug" => slug, "source_digest" => reference("design", "result.outcome.cms_design.digest")))
       elsif INVESTIGATION.match?(prompt) && prompt.match?(/\b(?:missing|not visible|not showing|unavailable|unpublished)\b/i)
         slug = prompt[/\bpage\s+(?:\/|slug\s+)([a-z0-9]+(?:-[a-z0-9]+)*)\b/, 1]
-        return question('Which page is missing? Include its slug, for example “page /about”.') unless slug
+        return question("Which page is missing? Include its slug, for example “page /about”.") unless slug
 
         title = "Investigate a page missing from the public website"
         inputs = { "page_slug" => slug }

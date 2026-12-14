@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+require_relative "objectives"
 module NevaehOs
   class Conversation
     def initialize(actor:, host: nil, origin: nil)
@@ -33,6 +34,10 @@ module NevaehOs
           !page_action && !binding_id && !dialogue_id && !dialogue_action
         university = University.reply(actor: @actor, text: text) if defined?(University)
         return university.merge('mode' => mode, 'page_context' => @page_context) if university
+
+        objective = Objectives.reply(actor: @actor, text: text, context: @page_context, host: @host, origin: @origin,
+          mode: mode, request_key: request_key)
+        return objective.merge('mode' => mode, 'page_context' => @page_context) if objective
 
         studio = StudioDelivery.reply(actor: @actor, text: text, page_context: @page_context, request_key: request_key)
         return studio.merge('mode' => mode, 'page_context' => @page_context) if studio
@@ -185,7 +190,12 @@ module NevaehOs
         {'text'=>JSON.pretty_generate(schema),'schema'=>schema,'status'=>'ready'}
       when 'goals','goal_show'
         rows=command['kind']=='goal_show' ? [Goals.owned!(@actor,command.fetch('id'))] : NevaehGoal.where(user:@actor).order(id: :desc).limit(30)
-        {'text'=>rows.map { |goal| "##{goal.id} · #{goal.title} · #{goal.status}" }.join("\n"),'goals'=>rows.map { |goal| Goals.receipt(goal) },'status'=>'ready'}
+        receipts = rows.map { |goal| Goals.receipt(goal) }
+        goal_text = rows.map { |goal| "##{goal.id} · #{goal.title} · #{goal.status}" }.join("\n")
+        if command['kind'] == 'goal_show' && (outcome = Objectives.result_text(receipts.first))
+          goal_text = [goal_text, outcome].join("\n\n")
+        end
+        {'text'=>goal_text,'goals'=>receipts,'status'=>'ready'}
       when 'agents'
         Workforce.install!(@actor)
         rows=NevaehOsAgent.where(user:@actor,deleted_at:nil).map do |member|

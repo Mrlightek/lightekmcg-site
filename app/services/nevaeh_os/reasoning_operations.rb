@@ -17,7 +17,7 @@ module NevaehOs
       "studio_resource" => { slug: STUDIO_LOOKUP, inputs: %w[resource_id] },
       "studio_assembly" => { slug: STUDIO_RESOURCES, inputs: %w[assembly_name parts] },
       "draft_page" => { slug: CMS_DRAFT, inputs: %w[page_title page_slug] }
-    }.merge(SAVED_READS).freeze
+    }.merge(SAVED_READS, ObjectiveOperations::OPERATIONS).freeze
     VERSION = 1
 
     def initialize(actor:, site:, targets:, inputs:, action: nil)
@@ -27,7 +27,9 @@ module NevaehOs
     def authorize!
       @targets.each do |target|
         slug = OPERATIONS.fetch(target).fetch(:slug)
-        if slug == CMS_DRAFT
+        if ObjectiveOperations::OPERATIONS.key?(target)
+          objective_operations.authorize!(target)
+        elsif slug == CMS_DRAFT
           WebsitePages.authorize!(@actor, page_command)
         elsif SAVED_READS.key?(target)
           saved_record(target)
@@ -92,9 +94,15 @@ module NevaehOs
 
     private
 
+    def objective_operations
+      @objective_operations ||= ObjectiveOperations.new(actor: @actor, site: @site, inputs: @inputs, action: @action,
+        saved_snapshot: method(:saved_snapshot))
+    end
+
     def binding(slug)
       registry = NevaehOrchestration::CapabilityRegistry
-      if slug == CMS_DRAFT || SAVED_READS.values.any? { |operation| operation[:slug] == slug }
+      operating = [SAVED_READS, ObjectiveOperations::OPERATIONS].any? { |operations| operations.values.any? { |operation| operation[:slug] == slug } }
+      if slug == CMS_DRAFT || operating
         capability = registry.fetch!(Dispatch::CAPABILITY)
         unless capability.handler == "NevaehOs::Worker" && capability.subject_type == "NevaehOsAction" &&
           capability.gatekeeper_capability == Dispatch::CAPABILITY
@@ -140,6 +148,7 @@ module NevaehOs
       return authorized_snapshot(target, slug) if SAVED_READS.key?(target)
 
       gatekeeper!(slug)
+      return objective_operations.perform(target) if ObjectiveOperations::OPERATIONS.key?(target)
 
       case target
       when "studio_resource"
@@ -224,6 +233,8 @@ module NevaehOs
       end
 
       gatekeeper!(slug)
+      return objective_operations.verify(target, outcome) if ObjectiveOperations::OPERATIONS.key?(target)
+
       case target
       when "studio_resource"
         live = get_resource(@inputs.fetch("resource_id")).slice("id", "kind", "revision", "uuid")

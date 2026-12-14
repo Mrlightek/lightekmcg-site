@@ -9,6 +9,7 @@ module NevaehOs
     SOLVE = "nevaeh.reasoning.solve"
     STATUS = "nevaeh.reasoning.status"
     RECEIPT_SCHEMA = "lightek.reasoning.receipt/2"
+    WORKER_FIELDS = %w[agent_id documentation_contract documentation_read experience_contract manager_context report_dependencies].freeze
     PAGE_SIZE = 16
     MAX_PAGES = 8
     LOOKUP_SECONDS = 2.0
@@ -43,8 +44,8 @@ module NevaehOs
 
     def self.normalize_inputs(inputs)
       values = inputs.dup
-      ReasoningOperations::SAVED_READS.each_value do |operation|
-        field = operation.fetch(:inputs).first
+      id_fields = ReasoningOperations::SAVED_READS.values.map { |operation| operation.fetch(:inputs).first } + %w[design_id]
+      id_fields.each do |field|
         next unless inputs.key?(field)
 
         value = inputs[field]
@@ -64,9 +65,21 @@ module NevaehOs
       end
       if inputs.key?("page_title")
         values["page_title"] = text!(inputs["page_title"], 160)
+      end
+      if inputs.key?("page_slug")
         slug = inputs["page_slug"]
         unless slug.is_a?(String) && slug.length <= 160 && SLUG.match?(slug)
           raise ArgumentError, "Use an explicit lowercase draft page slug"
+        end
+      end
+      if inputs.key?("source_digest") && !(inputs["source_digest"].is_a?(String) && inputs["source_digest"].match?(/\A[0-9a-f]{64}\z/))
+        raise ArgumentError, "Use a verified source digest"
+      end
+      if inputs.key?("business_evidence")
+        evidence = inputs.fetch("business_evidence")
+        unless evidence.is_a?(Hash) && evidence.keys.sort == %w[marketing_publication_status sales_lead_status] &&
+          evidence.values.all? { |row| row.is_a?(Hash) } && evidence.to_json.bytesize <= 3000
+          raise ArgumentError, "Use the verified business snapshots"
         end
       end
       values
@@ -90,10 +103,21 @@ module NevaehOs
       raise ArgumentError, "Invalid reasoning site" unless ID.match?(command["site_id"].to_s)
       site = DymondSite::Site.find(command.fetch("site_id"))
       normalized = self.command(site: site, payload: command.slice("objective", "targets", "inputs"))
-      raise ArgumentError, "Reasoning action contains unsupported fields" unless command == normalized
+      worker = command.key?("agent_id") && Agents.authorize!(command, actor)
+      if worker && worker.system_key != "nevaeh"
+        raise ArgumentError, "Only the core Nevaeh coordinator can run reasoning goals"
+      end
+      raise ArgumentError, "Reasoning action contains unsupported fields" unless (worker ? command.except(*WORKER_FIELDS) : command) == normalized
+      if objective_targets?(normalized.fetch("targets")) && !worker
+        raise ArgumentError, "Run this objective from a reviewed Workforce goal"
+      end
 
       ReasoningOperations.new(actor: actor, site: site, targets: normalized.fetch("targets"), inputs: normalized.fetch("inputs")).authorize!
       site
+    end
+
+    def self.objective_targets?(targets)
+      targets.any? { |target| ObjectiveOperations::OPERATIONS.key?(target) }
     end
 
     # The worker writes the validated receipt and domain records in the same
@@ -131,6 +155,13 @@ module NevaehOs
       started = clock
       require Rails.root.join("vendor/nevaeh_reasoning/lib/nevaeh").to_s
       site = self.class.authorize!(@actor, @command)
+      if self.class.objective_targets?(@target_names)
+        run = NevaehAgentRun.find_by!(actor: @actor, nevaeh_os_action_id: @action.id)
+        step = NevaehGoalStep.find_by!(nevaeh_agent_run_id: run.id)
+        unless step.nevaeh_goal.user_id == @actor.id && step.nevaeh_goal.status.in?(%w[running paused]) && run.snapshot == @command
+          raise ArgumentError, "This action is not part of an approved goal execution"
+        end
+      end
       @ops = ReasoningOperations.new(actor: @actor, site: site, targets: @target_names, inputs: @inputs, action: @action)
       @actor.with_lock do
         @ops.authorize!

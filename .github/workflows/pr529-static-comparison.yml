@@ -1,0 +1,142 @@
+name: PR 529 static check comparison
+on:
+  push:
+    branches: [nevaeh/ci-529-static-comparison]
+
+jobs:
+  scan_ruby:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        revision: [base528, pr529]
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check out baseline with the same Gemfile and lock
+        if: matrix.revision == 'base528'
+        run: |
+          measured_head=$(git rev-parse HEAD)
+          git switch --detach 4732e639d04891961160242ebaa7dbb0dd7da85d
+          git restore --source "$measured_head" -- Gemfile Gemfile.lock
+      - name: Record source and dependency hashes
+        run: |
+          git rev-parse HEAD
+          sha256sum Gemfile Gemfile.lock .ruby-version
+
+      - name: Check private dependency credentials
+        shell: bash
+        env:
+          LIGHTEK_APP_ID: ${{ secrets.LIGHTEK_CI_APP_ID || vars.LIGHTEK_CI_APP_ID }}
+          LIGHTEK_APP_KEY: ${{ secrets.LIGHTEK_CI_APP_PRIVATE_KEY }}
+        run: |
+          if [[ -z "$LIGHTEK_APP_ID" || -z "$LIGHTEK_APP_KEY" ]]; then
+            echo "::error::Native application checks require LIGHTEK_CI_APP_ID (secret or variable) and LIGHTEK_CI_APP_PRIVATE_KEY (secret). Install the CI GitHub App with Contents:read on the lightekmcg dependency repositories and grant this repository access to those Actions credentials."
+            exit 1
+          fi
+
+      - name: Create Lightek private dependency token
+        id: lightek_private_repos
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.LIGHTEK_CI_APP_ID || vars.LIGHTEK_CI_APP_ID }}
+          private-key: ${{ secrets.LIGHTEK_CI_APP_PRIVATE_KEY }}
+          owner: lightekmcg
+          repositories: dymond_bank,dymond_booking,dymond_catalog,dymond_compute,dymond_dash,dymond_dispatch,dymond_kb,dymond_site,dymond_studio,dymond_theme,lightek_kernel,lightek_ui,marlon
+          permission-contents: read
+
+      - name: Configure Lightek private dependency access
+        shell: bash
+        env:
+          LIGHTEK_GITHUB_TOKEN: ${{ steps.lightek_private_repos.outputs.token }}
+        run: |
+          set -euo pipefail
+          git config --global --add url."https://x-access-token:${LIGHTEK_GITHUB_TOKEN}@github.com/".insteadOf "git@github.com:"
+          git config --global --add url."https://x-access-token:${LIGHTEK_GITHUB_TOKEN}@github.com/".insteadOf "ssh://git@github.com/"
+          echo "Configured Lightek private dependency authentication."
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: .ruby-version
+          bundler-cache: true
+
+      - name: Scan for common Rails security vulnerabilities using static analysis
+        run: bin/brakeman --no-pager -f json -o comparison.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: brakeman-${{ matrix.revision }}
+          path: comparison.json
+          if-no-files-found: error
+
+  lint:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        revision: [base528, pr529]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check out baseline with the same Gemfile and lock
+        if: matrix.revision == 'base528'
+        run: |
+          measured_head=$(git rev-parse HEAD)
+          git switch --detach 4732e639d04891961160242ebaa7dbb0dd7da85d
+          git restore --source "$measured_head" -- Gemfile Gemfile.lock
+      - name: Record source and dependency hashes
+        run: |
+          git rev-parse HEAD
+          sha256sum Gemfile Gemfile.lock .ruby-version
+
+      - name: Check private dependency credentials
+        shell: bash
+        env:
+          LIGHTEK_APP_ID: ${{ secrets.LIGHTEK_CI_APP_ID || vars.LIGHTEK_CI_APP_ID }}
+          LIGHTEK_APP_KEY: ${{ secrets.LIGHTEK_CI_APP_PRIVATE_KEY }}
+        run: |
+          if [[ -z "$LIGHTEK_APP_ID" || -z "$LIGHTEK_APP_KEY" ]]; then
+            echo "::error::Native application checks require LIGHTEK_CI_APP_ID (secret or variable) and LIGHTEK_CI_APP_PRIVATE_KEY (secret). Install the CI GitHub App with Contents:read on the lightekmcg dependency repositories and grant this repository access to those Actions credentials."
+            exit 1
+          fi
+
+      - name: Create Lightek private dependency token
+        id: lightek_private_repos
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.LIGHTEK_CI_APP_ID || vars.LIGHTEK_CI_APP_ID }}
+          private-key: ${{ secrets.LIGHTEK_CI_APP_PRIVATE_KEY }}
+          owner: lightekmcg
+          repositories: dymond_bank,dymond_booking,dymond_catalog,dymond_compute,dymond_dash,dymond_dispatch,dymond_kb,dymond_site,dymond_studio,dymond_theme,lightek_kernel,lightek_ui,marlon
+          permission-contents: read
+
+      - name: Configure Lightek private dependency access
+        shell: bash
+        env:
+          LIGHTEK_GITHUB_TOKEN: ${{ steps.lightek_private_repos.outputs.token }}
+        run: |
+          set -euo pipefail
+          git config --global --add url."https://x-access-token:${LIGHTEK_GITHUB_TOKEN}@github.com/".insteadOf "git@github.com:"
+          git config --global --add url."https://x-access-token:${LIGHTEK_GITHUB_TOKEN}@github.com/".insteadOf "ssh://git@github.com/"
+          echo "Configured Lightek private dependency authentication."
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: .ruby-version
+          bundler-cache: true
+
+      - name: Lint code for consistent style
+        run: bin/rubocop -f json -o comparison.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rubocop-${{ matrix.revision }}
+          path: comparison.json
+          if-no-files-found: error

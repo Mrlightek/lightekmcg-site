@@ -71,6 +71,7 @@ module NevaehKnowledge
       raise ArgumentError, "The envelope is too large" if JSON.generate(envelope).bytesize > Engine::MAX_BYTES
 
       digest = LI::Canon.digest(envelope)
+      enqueue = false
       row = Network.find(member.network_id).with_lock do
         authorized!(member.reload, actor.reload)
         existing = Contribution.find_by(member_id: member.id, digest: digest)
@@ -85,9 +86,10 @@ module NevaehKnowledge
         end
 
         existing.update!(status: "queued", envelope: envelope, queued_at: Time.current)
+        enqueue = true
         existing
       end
-      NevaehKnowledgeContributionJob.perform_later(row.id) if row.status == "queued"
+      NevaehKnowledgeContributionJob.perform_later(row.id) if enqueue
       row
     end
 

@@ -21,7 +21,7 @@ module NevaehKnowledgeLive
     formulas = [area, cost, total].map do |capsule|
       LI::Scenario.with_vectors(capsule, (1..4).map { |i| capsule.input_names.zip([i, i + 1]).to_h })
     end
-    first_envelope = knowledge_envelope(parties.first, formulas.first)
+    first_discovery, first_envelope = knowledge_discover(parties.first, formulas.first, seed: 21)
     prior_worker = @worker
     stop(@worker)
     @worker = nil
@@ -30,9 +30,12 @@ module NevaehKnowledgeLive
     sleep 0.3
     start_worker
     check(knowledge_wait(parties.first, first.fetch("digest")) == "pending", "replacement worker validated and retained the first vote")
+    discoveries = [first_discovery]
     formulas.each_with_index do |formula, index|
       if index.positive?
-        item = knowledge_submit(parties[index], knowledge_envelope(parties[index], formula), owner)
+        found, envelope = knowledge_discover(parties[index], formula, seed: 21 + index)
+        discoveries << found
+        item = knowledge_submit(parties[index], envelope, owner)
         check(knowledge_wait(parties[index], item.fetch("digest")) == "pending", "one signed contribution awaits corroboration")
       end
       peer = parties[(index + 1) % parties.size]
@@ -54,7 +57,7 @@ module NevaehKnowledgeLive
     correction = LI::Scenario.with_vectors(
       LI::Scenario.cap("total", [LI::Scenario.port("cost"), fee], LI::Scenario.port("total"), ["sub", ["v", "cost"], ["v", "fee"]]),
       [{ "cost" => 10, "fee" => 2 }, { "cost" => 12, "fee" => 3 }, { "cost" => 15, "fee" => 4 }])
-    correction = correction.with("supersedes" => formulas.last.id,
+    correction = correction.with("supersedes" => discoveries.last.id,
       "evidence" => correction.evidence.merge("corrections" => [{ "in" => { "cost" => "40", "fee" => "3" }, "out" => "37" }]))
     item = knowledge_submit(parties.last, knowledge_envelope(parties.last, correction), owner)
     check(knowledge_wait(parties.last, item.fetch("digest")) == "published", "steward-approved correction published")
@@ -98,6 +101,27 @@ module NevaehKnowledgeLive
       check(%i[learned superseded duplicate].include?(status), "local acquisition validated the formula")
       client.authorize_sharing(formula.id, by: "local test operator")
       client.public_export(formula.id)
+    end
+  end
+
+  def knowledge_discover(party, reference, seed:)
+    problem = LI::Problem.from("goal" => reference.output, "givens" => reference.inputs)
+    rng = Random.new(seed)
+    CLIENT.with_instance(actor: party.fetch(:actor), client_key: party.fetch(:key)) do |client|
+      30.times do
+        values = reference.input_names.to_h { |name| [name, rng.rand(11..100)] }
+        client.acquisition.observe(problem, values, LI::Capsule.fmt(reference.run(values).value))
+      end
+    end
+    # Reopen the client to verify that acquisition uses observations read back
+    # from its own sealed PostgreSQL state.
+    CLIENT.with_instance(actor: party.fetch(:actor), client_key: party.fetch(:key)) do |client|
+      found = client.acquisition.learn_from_observations(problem, lineage: reference.lineage)
+      check(found.status == :learned, "client discovered #{reference.lineage} from persisted private observations")
+      client.authorize_sharing(found.capsule.id, by: "local test operator")
+      envelope = client.public_export(found.capsule.id)
+      check(!envelope.fetch("capsule").fetch("evidence").key?("outcomes"), "private outcome counts stayed local")
+      [found.capsule, envelope]
     end
   end
 

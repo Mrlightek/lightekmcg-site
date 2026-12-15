@@ -59,3 +59,5 @@ Rails.application.config.filter_parameters += [:gift_code, :gift_address, :encry
 Rails.application.config.filter_parameters += [/\Alookup\z/]
 
 Rails.application.config.filter_parameters += [ :envelope, :capsule, :private_box, :signing_box, :problem ]
+
+Rails.application.config.filter_parameters += [ :current_progress, :target_objective, :avg_reward_per_unit, :eligibility_key ]

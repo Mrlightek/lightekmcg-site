@@ -44,6 +44,13 @@ module Api
       raise ArgumentError,"Use a JSON object for action inputs" if raw_payload && !raw_payload.respond_to?(:to_unsafe_h)
       payload=raw_payload ? raw_payload.to_unsafe_h : {}
 
+      if capability == NevaehOs::ParticipationGoal::CAPABILITY
+        raise LightekPwa::Policy::Denied, "An active account is required" unless LightekPeople::LifecycleAccess.active?(actor)
+        site = LightekPwa::SiteContext.resolve(request.host)
+        LightekPwa::Policy.new(user: actor, site: site).authorize!("money")
+        return render json: { capability: capability, status: "completed", result: NevaehOs::ParticipationGoal.call(payload) }
+      end
+
       if [ NevaehOs::Reasoning::SOLVE, NevaehOs::Reasoning::STATUS ].include?(capability)
         return structured_reasoning(actor, capability, payload)
       end

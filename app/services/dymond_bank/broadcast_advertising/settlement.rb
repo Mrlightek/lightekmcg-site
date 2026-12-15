@@ -41,6 +41,12 @@ module DymondBank
         raise Funding::Unavailable, "Payout is temporarily unavailable. Please retry."
       end
 
+      def self.verify_participation_funding!(payment)
+        payable_charge!(payment)
+      rescue Stripe::StripeError, LightekPayments::PayoutAccounts::Unavailable
+        raise Funding::Unavailable, "Payment verification is temporarily unavailable."
+      end
+
       def self.payable_charge!(payment)
         raise Funding::Unavailable, "Payment has not settled." unless payment.state == "captured" && payment.placement.delivered_at?
 

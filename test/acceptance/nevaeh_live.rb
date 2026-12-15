@@ -76,11 +76,12 @@ class NevaehLiveAcceptance
       check(relevant.any? { |row| row["pid"] == old_worker }, "first worker completed queue work")
       check(relevant.any? { |row| row["pid"] == @worker && row["wait_ms"] >= 300 }, "replacement worker drained Redis backlog")
       resumed_worker = @worker
+      workflow_http = summarize(@http_samples)
       knowledge = verify_live_knowledge if respond_to?(:verify_live_knowledge, true)
       puts JSON.pretty_generate(knowledge: knowledge, old_worker: old_worker, new_worker: resumed_worker, checkpoint_run: checkpoint.id,
         checkpoint_action: checkpoint.nevaeh_os_action_id, first_goal: first.id, reused_goal: following.id,
         cms_page: native_draft.id, cms_published: native_draft.published?, briefing_goal: briefing.id,
-        http: summarize(@http_samples), queue_wait: summarize(relevant.pluck("wait_ms")),
+        http: workflow_http, queue_wait: summarize(relevant.pluck("wait_ms")),
         worker_time: summarize(relevant.pluck("run_ms")))
     rescue StandardError => error
       warn error.message

@@ -71,7 +71,14 @@ class NevaehKnowledgeExchangeTest < ActionDispatch::IntegrationTest
     foreign = session_for(outsider)
     foreign.get("#{path}/sync", params: { sequence: 0, hash: LI::Ledger::GENESIS })
     assert_equal 404, foreign.response.status
+    problem = { goal: { concept: "area" }, givens: [{ concept: "width", value: "2" }, { concept: "length", value: "3" }] }
+    foreign.post("#{path}/solve", params: { problem: problem }, as: :json)
+    assert_equal 404, foreign.response.status
     native = session_for(sender)
+    native.post("#{path}/solve", params: { problem: problem }, as: :json)
+    assert_equal "6", native.response.parsed_body.fetch("value")
+    native.post("#{path}/solve", params: { problem: problem.merge(goal: { concept: "area", capability: "cms.publish" }) }, as: :json)
+    assert_equal 422, native.response.status
     native.post("#{path}/contributions", params: { envelope: envelope }, as: :json)
     assert_equal "unauthorized", native.response.parsed_body.dig("receipt", "classes", 0)
     malformed = envelope.merge("signature" => "0" * 128)
@@ -87,6 +94,26 @@ class NevaehKnowledgeExchangeTest < ActionDispatch::IntegrationTest
     EX.approve!(actor: @steward, member: sender.fetch(:member), digest: LI::Canon.digest(confidential))
     native.post("#{path}/contributions", params: { envelope: confidential }, as: :json)
     assert_equal "confidential", native.response.parsed_body.dig("receipt", "classes", 0)
+
+    invalid = in_instance(sender) do |instance|
+      data = envelope.fetch("capsule").merge("unknown_field" => "unrecognized")
+      instance.sign_envelope(data, area.id)
+    end
+    EX.approve!(actor: @steward, member: sender.fetch(:member), digest: LI::Canon.digest(invalid))
+    native.post("#{path}/contributions", params: { envelope: invalid }, as: :json)
+    assert_equal "invalid", native.response.parsed_body.dig("receipt", "classes", 0)
+
+    unsafe = in_instance(sender) do |instance|
+      procedure = envelope.fetch("capsule").fetch("procedure").merge("result" => ["unsupported_operation"])
+      formula = area.with("procedure" => procedure)
+      instance.sign_envelope(envelope.fetch("capsule").merge("procedure" => procedure), formula.id)
+    end
+    EX.approve!(actor: @steward, member: sender.fetch(:member), digest: LI::Canon.digest(unsafe))
+    native.post("#{path}/contributions", params: { envelope: unsafe }, as: :json)
+    assert_equal 202, native.response.status
+    record = NevaehKnowledge::Contribution.find_by!(member_id: sender.fetch(:member).id, digest: LI::Canon.digest(unsafe))
+    NevaehKnowledgeContributionJob.perform_now(record.id)
+    assert_includes record.reload.receipt.fetch("classes"), "malicious"
     assert NevaehKnowledge::Contribution.where(member_id: sender.fetch(:member).id).all.all? { |row| row.envelope.empty? }
     assert_empty NevaehKnowledge::Entry.where(network_id: @network.id)
   end
@@ -102,6 +129,28 @@ class NevaehKnowledgeExchangeTest < ActionDispatch::IntegrationTest
     assert_equal "unauthorized", record.reload.receipt.fetch("classes").first
     assert_empty record.envelope
     assert_empty NevaehKnowledge::Entry.where(network_id: @network.id)
+  end
+
+  test "a failed import cannot advance the persisted checkpoint or install any capsules" do
+    a, b, fresh = @clients
+    area = capsule("area", "width", "length", "mul")
+    assert_equal "pending", send_capsule(a, area).status
+    assert_equal "published", send_capsule(b, area).status
+
+    zero = { "seq" => 0, "hash" => LI::Ledger::GENESIS }
+    page = @network.with_lock { NevaehKnowledge::Central.new(@network).page(*zero.values_at("seq", "hash")) }
+    changed = page.except("signature").merge("root" => LI::Ledger::GENESIS)
+    payload = LightekIdentity::Sealed.open(@network.signing_box, context: "nevaeh-knowledge-network:#{@network.key}")
+    signer = NevaehKnowledge::Engine.signer(payload.fetch("pem"))
+    changed["signature"] = signer.sign(LI::Canon.digest(changed))
+    assert_raises(LI::Error) do
+      CS.sync!(actor: fresh.fetch(:actor), client_key: fresh.fetch(:client).client_key, page: changed)
+    end
+    in_instance(fresh) do |instance|
+      assert_equal zero, instance.checkpoint
+      assert_empty instance.store.active
+    end
+    assert_equal 1, read_sync(fresh).fetch("seq")
   end
 
   private

@@ -21,34 +21,35 @@ module NevaehKnowledgeLive
     formulas = [area, cost, total].map do |capsule|
       LI::Scenario.with_vectors(capsule, (1..4).map { |i| capsule.input_names.zip([i, i + 1]).to_h })
     end
-    prepared = formulas.each_with_index.map { |formula, index| knowledge_envelope(parties[index], formula) }
+    first_envelope = knowledge_envelope(parties.first, formulas.first)
     prior_worker = @worker
     stop(@worker)
     @worker = nil
-    first = knowledge_submit(parties.first, prepared.first, owner)
+    first = knowledge_submit(parties.first, first_envelope, owner)
     check(first.fetch("status") == "queued", "LI contribution durably queued while worker was down")
     sleep 0.3
     start_worker
     check(knowledge_wait(parties.first, first.fetch("digest")) == "pending", "replacement worker validated and retained the first vote")
     formulas.each_with_index do |formula, index|
       if index.positive?
-        item = knowledge_submit(parties[index], prepared[index], owner)
+        item = knowledge_submit(parties[index], knowledge_envelope(parties[index], formula), owner)
         check(knowledge_wait(parties[index], item.fetch("digest")) == "pending", "one signed contribution awaits corroboration")
       end
       peer = parties[(index + 1) % parties.size]
       item = knowledge_submit(peer, knowledge_envelope(peer, formula), owner)
       check(knowledge_wait(peer, item.fetch("digest")) == "published", "second independent client promoted contribution")
     end
-    replay = knowledge_submit(parties.first, prepared.first, owner, approve: false)
+    replay = knowledge_submit(parties.first, first_envelope, owner, approve: false)
     check(replay.fetch("digest") == first.fetch("digest") && replay.fetch("status") == "pending", "HTTP retries retain the same vote")
     checkpoints = parties.map { |party| knowledge_sync_process(party) }
     check(checkpoints.map { |row| row.fetch("checkpoint") }.uniq.size == 1, "the three fresh client processes converged")
     check(checkpoints.map { |row| row.fetch("pid") }.uniq.size == 3, "clients applied the signed releases in independent processes")
-    problem = LI::Problem.new(goal: { "concept" => "total" }, givens: {
-      "length" => "5", "width" => "4", "price" => "2", "fee" => "3"
-    }.map { |concept, value| { "concept" => concept, "value" => value } })
-    check(CLIENT.solve!(actor: parties[1].fetch(:actor), client_key: parties[1].fetch(:key), problem: problem).value == 43,
+    composed, composition_ms = knowledge_solve(parties[1], length: "5")
+    reused, reuse_ms = knowledge_solve(parties[1], length: "6")
+    check(composed.values_at("value", "strategy") == %w[43 compose],
       "cross-client composition calculated from all three contributed formulas")
+    check(reused.values_at("value", "strategy") == %w[51 retrieve],
+      "changed input reused the retained composite")
 
     correction = LI::Scenario.with_vectors(
       LI::Scenario.cap("total", [LI::Scenario.port("cost"), fee], LI::Scenario.port("total"), ["sub", ["v", "cost"], ["v", "fee"]]),
@@ -58,20 +59,22 @@ module NevaehKnowledgeLive
     item = knowledge_submit(parties.last, knowledge_envelope(parties.last, correction), owner)
     check(knowledge_wait(parties.last, item.fetch("digest")) == "published", "steward-approved correction published")
     parties.each { |party| knowledge_sync(party) }
-    check(CLIENT.solve!(actor: parties[1].fetch(:actor), client_key: parties[1].fetch(:key), problem: problem).value == 37,
+    check(knowledge_solve(parties[1], length: "5").first.fetch("value") == "37",
       "the correction invalidated the stale composite")
     request_key = SecureRandom.uuid
     EX.rollback!(actor: owner, network: network, lineage: "total", request_key: request_key)
     EX.rollback!(actor: owner, network: network, lineage: "total", request_key: request_key)
     parties.each { |party| knowledge_sync(party) }
-    check(CLIENT.solve!(actor: parties[1].fetch(:actor), client_key: parties[1].fetch(:key), problem: problem).value == 43,
+    check(knowledge_solve(parties[1], length: "5").first.fetch("value") == "43",
       "the signed rollback restored the previous version without a duplicate release")
     jobs = File.readlines(ENV.fetch("NEVAEH_LIVE_QUEUE_METRICS")).map { |line| JSON.parse(line) }
       .select { |line| line["job"] == "NevaehKnowledgeContributionJob" }
     check(jobs.size == 7 && jobs.all? { |job| job["pid"] == @worker }, "all accepted work executed on the replacement Sidekiq process")
     { clients: checkpoints.map { |e| e.fetch("pid") }, worker_before: prior_worker, worker_after: @worker,
       http: summarize(@http_samples.drop(before_http)), queue_wait: summarize(jobs.pluck("wait_ms")), worker: summarize(jobs.pluck("run_ms")),
-      postgres: summarize(jobs.pluck("db_ms")), releases: NevaehKnowledge::Entry.where(network_id: network.id).count }
+      postgres: summarize(jobs.pluck("db_ms")), releases: NevaehKnowledge::Entry.where(network_id: network.id).count,
+      compose: { http_ms: composition_ms, operations: composed.fetch("operations") },
+      retrieve: { http_ms: reuse_ms, operations: reused.fetch("operations") } }
   end
 
   private
@@ -127,6 +130,13 @@ module NevaehKnowledgeLive
   def knowledge_page(party)
     checkpoint = CLIENT.with_instance(actor: party.fetch(:actor), client_key: party.fetch(:key)) { |local| local.checkpoint }
     knowledge_http(party, :get, "sync?#{URI.encode_www_form(sequence: checkpoint.fetch("seq"), hash: checkpoint.fetch("hash"))}")
+  end
+
+  def knowledge_solve(party, length:)
+    givens = { "length" => length, "width" => "4", "price" => "2", "fee" => "3" }
+      .map { |concept, value| { "concept" => concept, "value" => value } }
+    outcome = knowledge_http(party, :post, "solve", problem: { "goal" => { "concept" => "total" }, "givens" => givens })
+    [outcome, @http_samples.last.round(2)]
   end
 
   def knowledge_sync(party)

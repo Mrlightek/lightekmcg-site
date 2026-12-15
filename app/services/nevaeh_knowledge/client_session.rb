@@ -45,6 +45,24 @@ module NevaehKnowledge
 
     def context(user_id, client_key) = "nevaeh-knowledge-client:#{user_id}:#{client_key}"
 
+    def problem!(data)
+      givens = data["givens"]
+      unless data.keys.sort == %w[givens goal] && valid_port?(data["goal"], %w[concept unit]) &&
+        givens.is_a?(Array) && givens.size.between?(1, 8) && givens.all? { |given| valid_port?(given, %w[concept unit value]) &&
+          given["value"].is_a?(String) && LI::Expr::NUM_RE.match?(given["value"]) } &&
+        givens.pluck("concept").uniq.size == givens.size
+        raise ArgumentError, "Invalid numeric knowledge problem"
+      end
+
+      LI::Problem.from(data)
+    end
+
+    def valid_port?(port, keys)
+      port.is_a?(Hash) && port.keys.difference(keys).empty? &&
+        port["concept"].is_a?(String) && LI::Expr::IDENT.match?(port["concept"]) &&
+        (!port.key?("unit") || (port["unit"].is_a?(String) && LI::Schema::UNIT.match?(port["unit"])))
+    end
+
     def solve!(actor:, client_key:, problem:, calculator: nil)
       with_instance(actor: actor, client_key: client_key) do |client|
         client.solve(problem, calculator: calculator)

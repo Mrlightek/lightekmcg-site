@@ -28,7 +28,7 @@ module DymondBank
 
             return existing
           end
-          source = funding_transaction.reload.account
+          source = funding_transaction.reload(lock: true).account
           verify_booked_funding!(payment, funding_transaction, source)
           charge = Settlement.verify_participation_funding!(payment)
           committed = payment.payouts.sum(:amount_cents)
@@ -74,7 +74,7 @@ module DymondBank
             remaining = pool.ceiling_cents - pool.rewards.sum(:amount_cents)
             pending = ParticipationReward.joins(pool: :funding_transaction)
               .where(settled_at: nil, dymond_bank_transactions: { account_id: source.id }).sum(:amount_cents)
-            if amount_cents > remaining || amount_cents > source.available_cents - pending
+            if amount_cents > remaining || amount_cents > cash_available(source) - pending
               raise Unavailable, "Insufficient available advertising reward funds"
             end
 
@@ -111,7 +111,7 @@ module DymondBank
           debit = accounts.fetch(source.id)
           credit = accounts.fetch(reward.customer_account_id)
           customer_account!(credit, reward.customer, debit)
-          raise Unavailable, "Reward funds are unavailable" if !debit.active? || debit.available_cents < reward.amount_cents
+          raise Unavailable, "Reward funds are unavailable" if !debit.active? || cash_available(debit) < reward.amount_cents
 
           amount = reward.amount_cents
           key = "ad-participation-#{reward.request_key}"
@@ -132,7 +132,7 @@ module DymondBank
 
       def verify_pool!(pool)
         payment = pool.payment.lock!
-        funding = pool.funding_transaction.reload
+        funding = pool.funding_transaction.reload(lock: true)
         verify_booked_funding!(payment, funding, funding.account)
         funding.account
       end
@@ -163,11 +163,12 @@ module DymondBank
       end
 
       def steward!(actor)
-        active!(actor)
+        active!(actor&.reload)
         raise CanCan::AccessDenied unless actor.role == "super_admin"
       end
 
       def dollars(cents) = BigDecimal(cents) / 100
+      def cash_available(account) = [ account.available_cents, account.balance_cents ].min
     end
   end
 end

@@ -8,6 +8,16 @@ class AdParticipationTest < ActionDispatch::IntegrationTest
   include AdParticipationFixture
   include AuthenticatedIntegrationSession
 
+  test "captured revenue without a matching booked credit cannot fund rewards" do
+    fixture = participation_fixture
+    fixture.fetch(:deposit).update!(processor_ref: "different-synthetic-charge")
+    assert_raises(REWARDS::Unavailable) { fund_participation(fixture) }
+    fixture.fetch(:deposit).update!(processor_ref: fixture.fetch(:payment).charge_reference)
+    fixture.fetch(:source).ledger_entries.find_by!(reference: fixture.fetch(:deposit).idempotency_key).update!(reference: "unmatched")
+    assert_raises(REWARDS::Unavailable) { fund_participation(fixture) }
+    assert_equal 0, ADS::ParticipationPool.where(payment: fixture.fetch(:payment)).count
+  end
+
   test "verified platform receipts fund a cumulative ceiling and preserve creator terms" do
     fixture = participation_fixture
     payout_rows = fixture.fetch(:payment).payouts.pluck(:id, :role, :amount_cents, :transfer_reference)

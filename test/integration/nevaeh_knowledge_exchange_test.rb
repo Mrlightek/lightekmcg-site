@@ -46,11 +46,21 @@ class NevaehKnowledgeExchangeTest < ActionDispatch::IntegrationTest
     assert_equal 43, result.value
     assert_equal :compose, result.strategy
 
-    EX.rollback!(actor: @steward, network: @network, lineage: "total")
+    correction = capsule("total", "cost", "tax", "sub")
+    correction = correction.with("supersedes" => subtotal.id, "evidence" => correction.evidence.merge(
+      "corrections" => [{ "in" => { "cost" => "40", "tax" => "3" }, "out" => "37" }]))
+    assert_equal "published", send_capsule(c, correction).status
     @clients.each { |party| assert_equal 4, read_sync(party).fetch("seq") }
     result = CS.solve!(actor: b.fetch(:actor), client_key: b.fetch(:client).client_key, problem: problem)
-    assert_nil result.value
-    assert_equal 4, NevaehKnowledge::Entry.where(network_id: @network.id).count
+    assert_equal 37, result.value
+
+    request_key = SecureRandom.uuid
+    entry = EX.rollback!(actor: @steward, network: @network, lineage: "total", request_key: request_key)
+    assert_equal entry, EX.rollback!(actor: @steward, network: @network, lineage: "total", request_key: request_key)
+    @clients.each { |party| assert_equal 5, read_sync(party).fetch("seq") }
+    result = CS.solve!(actor: b.fetch(:actor), client_key: b.fetch(:client).client_key, problem: problem)
+    assert_equal 43, result.value
+    assert_equal 5, NevaehKnowledge::Entry.where(network_id: @network.id).count
   end
 
   test "HTTP endpoints enforce membership, exact consent and asymmetric signatures and keep rejected content out of storage" do
@@ -124,7 +134,11 @@ class NevaehKnowledgeExchangeTest < ActionDispatch::IntegrationTest
 
   def prepare(party, formula)
     in_instance(party) do |local|
-      assert_includes %i[learned duplicate], local.learn(formula).status
+      if formula.supersedes
+        assert_equal :superseded, local.acquisition.evolve(formula.supersedes, formula).status
+      else
+        assert_includes %i[learned duplicate], local.learn(formula).status
+      end
       local.authorize_sharing(formula.id, by: "operator")
       local.public_export(formula.id)
     end

@@ -50,6 +50,7 @@ module NevaehKnowledge
         raise LI::Error, "Invalid synchronization signature or network"
       end
 
+      return checkpoint if body.fetch("checkpoint") == checkpoint && body.fetch("from") != checkpoint
       raise LI::Error, "Stale synchronization checkpoint" unless body.fetch("from") == checkpoint
 
       entries = body.fetch("entries")

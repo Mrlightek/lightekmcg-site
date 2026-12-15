@@ -11,11 +11,17 @@ class NevaehLiveQueueMetrics
     started = Time.now.to_f
     enqueued = job.fetch("enqueued_at").to_f
     enqueued /= 1000 if enqueued > 100_000_000_000
-    result = yield
+    db_ms = 0
+    if job["wrapped"] == "NevaehKnowledgeContributionJob"
+      measure = ->(_name, start, finish, _id, _payload) { db_ms += (finish - start) * 1000 }
+      result = ActiveSupport::Notifications.subscribed(measure, "sql.active_record", monotonic: true) { yield }
+    else
+      result = yield
+    end
     if started && enqueued && ENV["NEVAEH_LIVE_QUEUE_METRICS"]
       File.open(ENV.fetch("NEVAEH_LIVE_QUEUE_METRICS"), "a") do |file|
         file.puts JSON.generate(pid: Process.pid, queue: queue, job: job["wrapped"] || job["class"],
-          wait_ms: ((started - enqueued) * 1000).round(2), run_ms: ((Time.now.to_f - started) * 1000).round(2))
+          wait_ms: ((started - enqueued) * 1000).round(2), db_ms: db_ms.round(2), run_ms: ((Time.now.to_f - started) * 1000).round(2))
       end
     end
     result

@@ -21,7 +21,7 @@ module NevaehKnowledge
         core = body.merge("seq" => tip.fetch("seq") + 1, "prev" => tip.fetch("hash"))
         hash = LI::Canon.digest(core)
         entry = core.merge("hash" => hash, "sig" => @signer.sign(hash))
-        scope.create!(sequence: entry.fetch("seq"), digest: hash, payload: entry)
+        scope.create!(sequence: entry.fetch("seq"), digest: hash, operation_key: entry["request_key"], payload: entry)
         entry
       end
     end
@@ -52,12 +52,29 @@ module NevaehKnowledge
 
     def submit_checked(envelope)
       if @store.snapshot.fetch("capsules").size + @pending.size >= Engine::MAX_CAPSULES
-        raise LI::Error, "The review network reached its capsule limit"
+        return LI::Central::Result.new(:rejected, [:rate_limited], [], nil, nil, nil)
       end
 
       # The reference engine catches infrastructure exceptions inside #submit.
       # The adapter must let them escape so PostgreSQL rolls back the release.
       process(envelope)
+    end
+
+    def rollback_checked(lineage, target, request_key)
+      existing = @ledger.scope.find_by(operation_key: request_key)
+      if existing
+        payload = existing.payload
+        unless payload["lineage"] == lineage && payload["requested_target"] == target
+          raise ArgumentError, "Rollback request key was used for another target"
+        end
+        return payload
+      end
+
+      raise ArgumentError, "Unknown lineage" unless @store.lineage_info(lineage)
+
+      restored = @store.rollback(lineage, to: target)
+      @ledger.append("action" => "rollback", "lineage" => lineage, "restores" => restored&.id,
+        "requested_target" => target, "request_key" => request_key)
     end
 
     def persist!

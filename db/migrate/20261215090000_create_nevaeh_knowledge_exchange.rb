@@ -26,10 +26,12 @@ class CreateNevaehKnowledgeExchange < ActiveRecord::Migration[8.0]
       t.references :network, null: false, foreign_key: { to_table: :nevaeh_knowledge_networks }
       t.bigint :sequence, null: false
       t.string :digest, null: false
+      t.string :operation_key
       t.jsonb :payload, null: false
       t.timestamps
       t.index [:network_id, :sequence], unique: true
       t.index [:network_id, :digest], unique: true
+      t.index [:network_id, :operation_key], unique: true
     end
 
     create_table :nevaeh_knowledge_contributions do |t|

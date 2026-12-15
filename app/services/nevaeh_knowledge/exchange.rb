@@ -2,6 +2,8 @@
 
 module NevaehKnowledge
   module Exchange
+    APPROVAL_TTL = 24.hours
+
     module_function
 
     def create_network!(actor:)
@@ -75,7 +77,7 @@ module NevaehKnowledge
         next existing if existing && existing.status != "approved"
 
         failure = rejection(member, envelope)
-        failure ||= "unauthorized" unless existing
+        failure ||= "unauthorized" unless existing && approval_live?(existing)
         if failure
           record = existing || Contribution.new(member_id: member.id, digest: digest)
           record.update!(status: "rejected", receipt: { "status" => "rejected", "classes" => [failure] })
@@ -126,9 +128,7 @@ module NevaehKnowledge
         next row unless row.status == "queued"
 
         member.reload
-        reviewer = User.find_by(id: row.reviewer_id)
-        blocked = member.revoked? || !LightekPeople::LifecycleAccess.active?(User.find(member.user_id)) ||
-          reviewer&.role != "super_admin" || !LightekPeople::LifecycleAccess.active?(reviewer)
+        blocked = member.revoked? || !LightekPeople::LifecycleAccess.active?(User.find(member.user_id)) || !approval_live?(row)
         failure = blocked ? "unauthorized" : rejection(member, row.envelope)
         if failure
           row.update!(status: "rejected", envelope: {}, receipt: { "status" => "rejected", "classes" => [failure] })
@@ -148,13 +148,33 @@ module NevaehKnowledge
       end
     end
 
-    def rollback!(actor:, network:, lineage:, to: nil)
+    def withdraw!(actor:, member:, digest:)
+      Network.find(member.network_id).with_lock do
+        row = Contribution.find_by!(member_id: member.id, digest: digest)
+        unless actor&.id == row.reviewer_id
+          authorized!(member.reload, actor)
+        else
+          Engine.steward!(actor)
+        end
+        raise ArgumentError, "Contribution already decided" unless %w[approved queued].include?(row.status)
+
+        row.update!(status: "withdrawn", envelope: {}, receipt: { "status" => "withdrawn" })
+      end
+    end
+
+    def approval_live?(row)
+      reviewer = User.find_by(id: row.reviewer_id)
+      row.approved_at && row.approved_at >= APPROVAL_TTL.ago &&
+        reviewer&.role == "super_admin" && LightekPeople::LifecycleAccess.active?(reviewer)
+    end
+
+    def rollback!(actor:, network:, lineage:, request_key:, to: nil)
       Engine.steward!(actor)
+      raise ArgumentError, "A rollback request UUID is required" unless Engine::UUID.match?(request_key.to_s)
+
       network.with_lock do
         engine = Central.new(network)
-        raise ArgumentError, "Unknown lineage" unless engine.store.lineage_info(lineage)
-
-        entry = engine.rollback(lineage, to: to)
+        entry = engine.rollback_checked(lineage, to, request_key)
         engine.persist!
         entry
       end

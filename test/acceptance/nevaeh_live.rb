@@ -4,8 +4,11 @@ require "net/http"
 require "socket"
 require "tmpdir"
 require_relative "nevaeh_live_boot"
+require_relative "nevaeh_knowledge_live" if ENV["NEVAEH_LIVE_KNOWLEDGE"] == "1"
 
 class NevaehLiveAcceptance
+  include NevaehKnowledgeLive if defined?(NevaehKnowledgeLive)
+
   PASSWORD = "isolated-nevaeh-release-test"
 
   def run
@@ -72,7 +75,9 @@ class NevaehLiveAcceptance
       relevant = metrics.select { |row| row.fetch("job").match?(/GoalTickJob|AgentRunJob|PerformWorkItemJob/) }
       check(relevant.any? { |row| row["pid"] == old_worker }, "first worker completed queue work")
       check(relevant.any? { |row| row["pid"] == @worker && row["wait_ms"] >= 300 }, "replacement worker drained Redis backlog")
-      puts JSON.pretty_generate(old_worker: old_worker, new_worker: @worker, checkpoint_run: checkpoint.id,
+      resumed_worker = @worker
+      knowledge = verify_live_knowledge if respond_to?(:verify_live_knowledge, true)
+      puts JSON.pretty_generate(knowledge: knowledge, old_worker: old_worker, new_worker: resumed_worker, checkpoint_run: checkpoint.id,
         checkpoint_action: checkpoint.nevaeh_os_action_id, first_goal: first.id, reused_goal: following.id,
         cms_page: native_draft.id, cms_published: native_draft.published?, briefing_goal: briefing.id,
         http: summarize(@http_samples), queue_wait: summarize(relevant.pluck("wait_ms")),

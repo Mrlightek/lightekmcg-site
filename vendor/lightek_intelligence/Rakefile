@@ -1,0 +1,5 @@
+require "rake/testtask"
+Rake::TestTask.new(:test) { |t| t.libs << "test"; t.pattern = "test/test_*.rb"; t.warning = false }
+task :bench do ruby "bench/benchmark.rb" end
+task :demo do ruby "bin/demo.rb" end
+task default: :test

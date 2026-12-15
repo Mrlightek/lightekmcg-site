@@ -3,7 +3,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main, "release-candidates/**", release/nevaeh-529-review]
+    branches: [main, "release-candidates/**", release/nevaeh-529-review, nevaeh/li-distributed-knowledge]
 
 jobs:
   code_knowledge:
@@ -252,6 +252,15 @@ jobs:
         run: |
           bin/rails test test/services/studio/library/resources_test.rb
           bundle exec ruby test/acceptance/nevaeh_live.rb
+
+      - name: Verify supplied LI engine and Rails exchange
+        if: ${{ !cancelled() && steps.test_database.outcome == 'success' }}
+        env:
+          RAILS_ENV: test
+        run: |
+          (cd vendor/lightek_intelligence && bundle exec rake test && bundle exec ruby bin/demo.rb && bundle exec ruby bench/benchmark.rb --quick)
+          bin/rails test test/integration/nevaeh_knowledge_exchange_test.rb
+          bin/rails test test/services/studio/library/resources_test.rb
 
       - name: Run Rails tests
         if: ${{ !cancelled() && steps.test_database.outcome == 'success' }}

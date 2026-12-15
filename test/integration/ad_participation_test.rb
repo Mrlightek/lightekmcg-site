@@ -12,8 +12,8 @@ class AdParticipationTest < ActionDispatch::IntegrationTest
     fixture = participation_fixture
     fixture.fetch(:deposit).update!(processor_ref: "different-synthetic-charge")
     assert_raises(REWARDS::Unavailable) { fund_participation(fixture) }
-    fixture.fetch(:deposit).update!(processor_ref: fixture.fetch(:payment).charge_reference)
-    fixture.fetch(:source).ledger_entries.find_by!(reference: fixture.fetch(:deposit).idempotency_key).update!(reference: "unmatched")
+    uncredited = DymondBank::Account.create!(accountable: fixture.fetch(:source).accountable, account_type: "platform")
+    fixture.fetch(:deposit).update!(processor_ref: fixture.fetch(:payment).charge_reference, account: uncredited)
     assert_raises(REWARDS::Unavailable) { fund_participation(fixture) }
     assert_equal 0, ADS::ParticipationPool.where(payment: fixture.fetch(:payment)).count
   end

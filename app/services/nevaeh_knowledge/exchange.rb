@@ -11,7 +11,7 @@ module NevaehKnowledge
       id = SecureRandom.uuid
       key = Engine.generate_key
       network = Network.create!(key: id, signing_box: seal_key(key, id))
-      [network, key.public_to_pem]
+      [ network, key.public_to_pem ]
     end
 
     def seal_key(key, id)
@@ -81,7 +81,7 @@ module NevaehKnowledge
         failure ||= "unauthorized" unless existing && approval_live?(existing)
         if failure
           record = existing || Contribution.new(member_id: member.id, digest: digest)
-          record.update!(status: "rejected", receipt: { "status" => "rejected", "classes" => [failure] })
+          record.update!(status: "rejected", receipt: { "status" => "rejected", "classes" => [ failure ] })
           next record
         end
 
@@ -133,7 +133,7 @@ module NevaehKnowledge
         blocked = member.revoked? || !LightekPeople::LifecycleAccess.active?(User.find(member.user_id)) || !approval_live?(row)
         failure = blocked ? "unauthorized" : rejection(member, row.envelope)
         if failure
-          row.update!(status: "rejected", envelope: {}, receipt: { "status" => "rejected", "classes" => [failure] })
+          row.update!(status: "rejected", envelope: {}, receipt: { "status" => "rejected", "classes" => [ failure ] })
           next row
         end
 

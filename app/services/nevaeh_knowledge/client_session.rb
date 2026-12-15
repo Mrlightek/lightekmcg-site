@@ -16,7 +16,7 @@ module NevaehKnowledge
         context: context(actor.id, client_key))
       client = Client.create!(user_id: actor.id, client_key: client_key, network_key: network_key,
         central_public_key: central_key, private_box: box)
-      [client, secret.public_to_pem]
+      [ client, secret.public_to_pem ]
     end
 
     # A trusted local acquisition caller can supply a deterministic calculator.

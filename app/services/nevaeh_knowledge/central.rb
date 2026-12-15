@@ -52,7 +52,7 @@ module NevaehKnowledge
 
     def submit_checked(envelope)
       if @store.snapshot.fetch("capsules").size + @pending.size >= Engine::MAX_CAPSULES
-        return LI::Central::Result.new(:rejected, [:rate_limited], [], nil, nil, nil)
+        return LI::Central::Result.new(:rejected, [ :rate_limited ], [], nil, nil, nil)
       end
 
       # The reference engine catches infrastructure exceptions inside #submit.

@@ -29,7 +29,7 @@ class NevaehKnowledgeExchangeTest < ActionDispatch::IntegrationTest
     cost = capsule("cost", "area", "unit_price", "mul")
     subtotal = capsule("total", "cost", "tax", "add")
 
-    [[area, a, b], [cost, b, c], [subtotal, c, a]].each do |formula, first, second|
+    [ [ area, a, b ], [ cost, b, c ], [ subtotal, c, a ] ].each do |formula, first, second|
       assert_equal "pending", send_capsule(first, formula).status
       assert_equal "published", send_capsule(second, formula).status
     end
@@ -48,7 +48,7 @@ class NevaehKnowledgeExchangeTest < ActionDispatch::IntegrationTest
 
     correction = capsule("total", "cost", "tax", "sub")
     correction = correction.with("supersedes" => subtotal.id, "evidence" => correction.evidence.merge(
-      "corrections" => [{ "in" => { "cost" => "40", "tax" => "3" }, "out" => "37" }]))
+      "corrections" => [ { "in" => { "cost" => "40", "tax" => "3" }, "out" => "37" } ]))
     assert_equal "published", send_capsule(c, correction).status
     @clients.each { |party| assert_equal 4, read_sync(party).fetch("seq") }
     result = CS.solve!(actor: b.fetch(:actor), client_key: b.fetch(:client).client_key, problem: problem)
@@ -71,7 +71,7 @@ class NevaehKnowledgeExchangeTest < ActionDispatch::IntegrationTest
     foreign = session_for(outsider)
     foreign.get("#{path}/sync", params: { sequence: 0, hash: LI::Ledger::GENESIS })
     assert_equal 404, foreign.response.status
-    problem = { goal: { concept: "area" }, givens: [{ concept: "width", value: "2" }, { concept: "length", value: "3" }] }
+    problem = { goal: { concept: "area" }, givens: [ { concept: "width", value: "2" }, { concept: "length", value: "3" } ] }
     foreign.post("#{path}/solve", params: { problem: problem }, as: :json)
     assert_equal 404, foreign.response.status
     native = session_for(sender)
@@ -104,7 +104,7 @@ class NevaehKnowledgeExchangeTest < ActionDispatch::IntegrationTest
     assert_equal "invalid", native.response.parsed_body.dig("receipt", "classes", 0)
 
     unsafe = in_instance(sender) do |instance|
-      procedure = envelope.fetch("capsule").fetch("procedure").merge("result" => ["unsupported_operation"])
+      procedure = envelope.fetch("capsule").fetch("procedure").merge("result" => [ "unsupported_operation" ])
       formula = area.with("procedure" => procedure)
       instance.sign_envelope(envelope.fetch("capsule").merge("procedure" => procedure), formula.id)
     end
@@ -167,9 +167,9 @@ class NevaehKnowledgeExchangeTest < ActionDispatch::IntegrationTest
   end
 
   def capsule(output, x, y, operation)
-    ports = [x, y].map { |term| { "name" => term, "concept" => term } }
+    ports = [ x, y ].map { |term| { "name" => term, "concept" => term } }
     data = LI::Capsule.build(lineage: output, domain: "arithmetic", inputs: ports, output: { "name" => output },
-      result: [operation, ["v", x], ["v", y]])
+      result: [ operation, [ "v", x ], [ "v", y ] ])
     vectors = (1..5).map do |i|
       vals = { x => i.to_s, y => (i + 2).to_s }
       { "in" => vals, "out" => LI::Capsule.fmt(data.run(vals.transform_values { |v| Rational(v) }).value), "public" => true }

@@ -58,4 +58,4 @@ Rails.application.config.filter_parameters += [:gift_code, :gift_address, :encry
 
 Rails.application.config.filter_parameters += [/\Alookup\z/]
 
-Rails.application.config.filter_parameters += [:envelope, :capsule, :private_box, :signing_box]
+Rails.application.config.filter_parameters += [ :envelope, :capsule, :private_box, :signing_box, :problem ]

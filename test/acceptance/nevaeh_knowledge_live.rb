@@ -15,11 +15,11 @@ module NevaehKnowledgeLive
     network, public_key = EX.create_network!(actor: owner)
     parties = Array.new(3) { knowledge_party(network, public_key, owner) }
     width, length, price, fee = %w[width length price fee].map { |name| LI::Scenario.port(name) }
-    area = LI::Scenario.cap("area", [width, length], LI::Scenario.port("area"), ["mul", ["v", "width"], ["v", "length"]])
-    cost = LI::Scenario.cap("cost", [LI::Scenario.port("area"), price], LI::Scenario.port("cost"), ["mul", ["v", "area"], ["v", "price"]])
-    total = LI::Scenario.cap("total", [LI::Scenario.port("cost"), fee], LI::Scenario.port("total"), ["add", ["v", "cost"], ["v", "fee"]])
-    formulas = [area, cost, total].map do |capsule|
-      LI::Scenario.with_vectors(capsule, (1..4).map { |i| capsule.input_names.zip([i, i + 1]).to_h })
+    area = LI::Scenario.cap("area", [ width, length ], LI::Scenario.port("area"), [ "mul", [ "v", "width" ], [ "v", "length" ] ])
+    cost = LI::Scenario.cap("cost", [ LI::Scenario.port("area"), price ], LI::Scenario.port("cost"), [ "mul", [ "v", "area" ], [ "v", "price" ] ])
+    total = LI::Scenario.cap("total", [ LI::Scenario.port("cost"), fee ], LI::Scenario.port("total"), [ "add", [ "v", "cost" ], [ "v", "fee" ] ])
+    formulas = [ area, cost, total ].map do |capsule|
+      LI::Scenario.with_vectors(capsule, (1..4).map { |i| capsule.input_names.zip([ i, i + 1 ]).to_h })
     end
     first_discovery, first_envelope = knowledge_discover(parties.first, formulas.first, seed: 21)
     prior_worker = @worker
@@ -30,7 +30,7 @@ module NevaehKnowledgeLive
     sleep 0.3
     start_worker
     check(knowledge_wait(parties.first, first.fetch("digest")) == "pending", "replacement worker validated and retained the first vote")
-    discoveries = [first_discovery]
+    discoveries = [ first_discovery ]
     formulas.each_with_index do |formula, index|
       if index.positive?
         found, envelope = knowledge_discover(parties[index], formula, seed: 21 + index)
@@ -55,10 +55,10 @@ module NevaehKnowledgeLive
       "changed input reused the retained composite")
 
     correction = LI::Scenario.with_vectors(
-      LI::Scenario.cap("total", [LI::Scenario.port("cost"), fee], LI::Scenario.port("total"), ["sub", ["v", "cost"], ["v", "fee"]]),
-      [{ "cost" => 10, "fee" => 2 }, { "cost" => 12, "fee" => 3 }, { "cost" => 15, "fee" => 4 }])
+      LI::Scenario.cap("total", [ LI::Scenario.port("cost"), fee ], LI::Scenario.port("total"), [ "sub", [ "v", "cost" ], [ "v", "fee" ] ]),
+      [ { "cost" => 10, "fee" => 2 }, { "cost" => 12, "fee" => 3 }, { "cost" => 15, "fee" => 4 } ])
     correction = correction.with("supersedes" => discoveries.last.id,
-      "evidence" => correction.evidence.merge("corrections" => [{ "in" => { "cost" => "40", "fee" => "3" }, "out" => "37" }]))
+      "evidence" => correction.evidence.merge("corrections" => [ { "in" => { "cost" => "40", "fee" => "3" }, "out" => "37" } ]))
     item = knowledge_submit(parties.last, knowledge_envelope(parties.last, correction), owner)
     check(knowledge_wait(parties.last, item.fetch("digest")) == "published", "steward-approved correction published")
     parties.each { |party| knowledge_sync(party) }
@@ -109,7 +109,7 @@ module NevaehKnowledgeLive
     rng = Random.new(seed)
     CLIENT.with_instance(actor: party.fetch(:actor), client_key: party.fetch(:key)) do |client|
       30.times do
-        values = reference.input_names.to_h { |name| [name, rng.rand(11..100)] }
+        values = reference.input_names.to_h { |name| [ name, rng.rand(11..100) ] }
         client.acquisition.observe(problem, values, LI::Capsule.fmt(reference.run(values).value))
       end
     end
@@ -121,19 +121,19 @@ module NevaehKnowledgeLive
       client.authorize_sharing(found.capsule.id, by: "local test operator")
       envelope = client.public_export(found.capsule.id)
       check(!envelope.fetch("capsule").fetch("evidence").key?("outcomes"), "private outcome counts stayed local")
-      [found.capsule, envelope]
+      [ found.capsule, envelope ]
     end
   end
 
   def knowledge_http(party, verb, endpoint, **params)
-    previous = [@site, @cookies]
+    previous = [ @site, @cookies ]
     @site, @cookies = party.values_at(:site, :cookies)
     if @cookies.empty?
       login = request(:post, "/session", email_address: party.fetch(:actor).email_address, password: self.class::PASSWORD)
       check(login.code.to_i == 302, "independent client signed in")
     end
     response = request(verb, "/api/nevaeh/knowledge/#{party.fetch(:key)}/#{endpoint}", **params)
-    check([200, 202].include?(response.code.to_i), "LI HTTP #{endpoint} returned #{response.code}")
+    check([ 200, 202 ].include?(response.code.to_i), "LI HTTP #{endpoint} returned #{response.code}")
     JSON.parse(response.body)
   ensure
     @site, @cookies = previous
@@ -160,7 +160,7 @@ module NevaehKnowledgeLive
     givens = { "length" => length, "width" => "4", "price" => "2", "fee" => "3" }
       .map { |concept, value| { "concept" => concept, "value" => value } }
     outcome = knowledge_http(party, :post, "solve", problem: { "goal" => { "concept" => "total" }, "givens" => givens })
-    [outcome, @http_samples.last.round(2)]
+    [ outcome, @http_samples.last.round(2) ]
   end
 
   def knowledge_sync(party)

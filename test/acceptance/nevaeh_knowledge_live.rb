@@ -125,7 +125,7 @@ module NevaehKnowledgeLive
   end
 
   def knowledge_page(party)
-    checkpoint = CLIENT.with_instance(actor: party.fetch(:actor), client_key: party.fetch(:key), &:checkpoint)
+    checkpoint = CLIENT.with_instance(actor: party.fetch(:actor), client_key: party.fetch(:key)) { |local| local.checkpoint }
     knowledge_http(party, :get, "sync?#{URI.encode_www_form(sequence: checkpoint.fetch("seq"), hash: checkpoint.fetch("hash"))}")
   end
 

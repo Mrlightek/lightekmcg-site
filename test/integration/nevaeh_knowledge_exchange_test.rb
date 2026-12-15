@@ -163,7 +163,7 @@ class NevaehKnowledgeExchangeTest < ActionDispatch::IntegrationTest
   end
 
   def read_sync(party)
-    checkpoint = in_instance(party, &:checkpoint)
+    checkpoint = in_instance(party) { |local| local.checkpoint }
     client = party.fetch(:client)
     session = session_for(party)
     session.get("/api/nevaeh/knowledge/#{client.client_key}/sync",

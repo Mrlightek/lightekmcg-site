@@ -13,7 +13,7 @@ module NevaehKnowledge
       @lmap.merge!(state.fetch("lineages"))
       @vault.instance_variable_get(:@digests).merge(state.fetch("private_digests"))
       @vault.terms.concat(state.fetch("private_terms"))
-      @acquisition.observations.merge!(state.fetch("observations"))
+      @acquisition.instance_variable_get(:@obs).merge!(state.fetch("observations"))
       @acquisition.instance_variable_get(:@last_fit).merge!(state.fetch("failed_fits"))
       self
     end
@@ -22,7 +22,7 @@ module NevaehKnowledge
       { "store" => @store.snapshot, "sequence" => @seq, "head" => @head, "counter" => @counter,
         "authorizations" => @auth, "central_ids" => @central_ids.to_a, "published" => @published.to_a,
         "lineages" => @lmap, "private_digests" => @vault.instance_variable_get(:@digests).to_a,
-        "private_terms" => @vault.terms, "observations" => @acquisition.observations,
+        "private_terms" => @vault.terms, "observations" => @acquisition.instance_variable_get(:@obs),
         "failed_fits" => @acquisition.instance_variable_get(:@last_fit) }
     end
 

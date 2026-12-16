@@ -44,7 +44,10 @@ class NevaehBlenderBridgeChecks < Minitest::Test
   end
 
   def test_catalog_has_the_registered_release_and_filters_by_label
-    assert_equal 172, Bridge.catalog.fetch("operators").size
+    assert_equal 172, Bridge.catalog([3, 4, 4]).fetch("operators").size
+    assert_includes Bridge.catalog.fetch("operators"), "documentary_generate"
+    assert_includes Bridge.catalog.fetch("operators"), "documentary_render"
+    assert_includes Bridge.catalog.fetch("operators"), "documentary_status"
     assert_equal 171, Bridge.catalog([3, 4, 3]).fetch("operators").size
     assert_includes Bridge.catalog_reply(@admin, "open lightek studio workspace")["text"], "/blender run open_studio_workspace"
     assert_includes Bridge.catalog_reply(@admin, "")["text"], "/blender tools character_studio"

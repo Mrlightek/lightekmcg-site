@@ -5,8 +5,8 @@ require_relative "../lib/lightek/scientific/engineering_demonstrations"
 
 module LightekScientificIntelligence
   def self.build(lightek_intelligence_hook: nil)
-    registry = Lightek::Scientific::PrincipleRegistry.new(lightek_intelligence_hook: lightek_intelligence_hook)
-    demos = Lightek::Scientific::EngineeringDemonstrations.new(registry: registry)
+    registry = LightekCognition::Scientific::PrincipleRegistry.new(lightek_intelligence_hook: lightek_intelligence_hook)
+    demos = LightekCognition::Scientific::EngineeringDemonstrations.new(registry: registry)
     {
       registry: registry,
       demos: demos,

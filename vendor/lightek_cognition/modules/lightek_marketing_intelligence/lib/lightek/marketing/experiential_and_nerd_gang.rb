@@ -2,7 +2,7 @@
 
 require "securerandom"
 
-module Lightek
+module LightekCognition
   module Marketing
     class ExperientialAndNerdGang
       attr_reader :experiments, :retained_learnings, :failed_conditions, :nerd_gang_missions, :reasoning_ops

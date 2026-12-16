@@ -5,7 +5,7 @@ require "json"
 require "digest"
 require "securerandom"
 
-module Lightek
+module LightekCognition
   module Scientific
     # Reusable scientific concept graph & dimensional/physical constraint checker.
     # Preserves original LSI capabilities and expands into chemistry, chemical engineering,

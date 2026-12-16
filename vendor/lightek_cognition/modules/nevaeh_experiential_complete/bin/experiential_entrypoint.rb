@@ -6,9 +6,9 @@ require_relative "../lib/nevaeh/discovery/discovery_engine"
 
 module NevaehExperientialStack
   def self.build(persistence_load_hook: nil, persistence_adapter: nil, lightek_intelligence_hook: nil)
-    engine = Nevaeh::Reasoning::EngineV5.new
-    memory = Nevaeh::Discovery::ExperienceMemory.new(persistence_adapter: persistence_adapter)
-    discovery = Nevaeh::Discovery::DiscoveryEngine.new(
+    engine = LightekCognition::Reasoning::EngineV5.new
+    memory = LightekCognition::Discovery::ExperienceMemory.new(persistence_adapter: persistence_adapter)
+    discovery = LightekCognition::Discovery::DiscoveryEngine.new(
       engine: engine,
       memory: memory,
       persistence_load_hook: persistence_load_hook,

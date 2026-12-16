@@ -6,7 +6,7 @@ require "digest"
 require "securerandom"
 require_relative "core_intelligence"
 
-module Nevaeh
+module LightekCognition
   module LFI
     class AnalyticalSuite
       include DecimalMath

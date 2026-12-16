@@ -37,7 +37,7 @@ module NevaehOs
     # ExperienceMemory is only a bounded projection; no second durable store.
     # A failed action is retained as an observation, not a falsified hypothesis.
     def experience(actor:, site:)
-      memory = ::Nevaeh::Discovery::ExperienceMemory.new(max_episodes: HISTORY_LIMIT)
+      memory = ::LightekCognition::Discovery::ExperienceMemory.new(max_episodes: HISTORY_LIMIT)
       rows = NevaehOsAction.where(user: actor, status: %w[completed failed])
         .where("command ->> 'kind' = ? AND command ->> 'site_id' = ?", Reasoning::KIND, site.id.to_s)
         .order(id: :desc).limit(HISTORY_LIMIT)

@@ -3,7 +3,7 @@
 require "securerandom"
 require_relative "foundations_and_strategy"
 
-module Lightek
+module LightekCognition
   module Marketing
     class CreativePrRevenue
       attr_reader :creative_assets, :pr_records, :sales_pipeline, :reasoning_ops

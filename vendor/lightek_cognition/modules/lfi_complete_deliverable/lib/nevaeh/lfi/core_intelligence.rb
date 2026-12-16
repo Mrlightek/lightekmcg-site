@@ -6,7 +6,7 @@ require "json"
 require "digest"
 require "securerandom"
 
-module Nevaeh
+module LightekCognition
   module LFI
     module DecimalMath
       module_function

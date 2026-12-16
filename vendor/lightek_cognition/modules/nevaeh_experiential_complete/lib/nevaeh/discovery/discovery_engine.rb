@@ -6,7 +6,7 @@ require "securerandom"
 require_relative "../reasoning/engine_v5"
 require_relative "experience_memory"
 
-module Nevaeh
+module LightekCognition
   module Discovery
     # Full Experiential Learning and Discovery Engine built on Reasoning Engine V5
     # and ExperienceMemory, integrating with existing persistence interfaces and
@@ -18,7 +18,7 @@ module Nevaeh
                   :reasoning_ops, :avoided_repeated_experiments
 
       def initialize(
-        engine: Nevaeh::Reasoning::EngineV5.new,
+        engine: LightekCognition::Reasoning::EngineV5.new,
         memory: ExperienceMemory.new,
         persistence_load_hook: nil,
         lightek_intelligence_hook: nil

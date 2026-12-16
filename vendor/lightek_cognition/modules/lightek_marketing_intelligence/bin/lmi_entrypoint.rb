@@ -16,11 +16,11 @@ module LightekMarketingIntelligence
     accounting_hook: nil,
     nerd_gang_hook: nil
   )
-    foundations = Lightek::Marketing::FoundationsAndStrategy.new(
+    foundations = LightekCognition::Marketing::FoundationsAndStrategy.new(
       financial_intelligence_hook: financial_intelligence_hook,
       lightek_intelligence_hook: lightek_intelligence_hook
     )
-    creative_pr_revenue = Lightek::Marketing::CreativePrRevenue.new(
+    creative_pr_revenue = LightekCognition::Marketing::CreativePrRevenue.new(
       foundations: foundations,
       studio_hook: studio_hook,
       cms_hook: cms_hook,
@@ -29,7 +29,7 @@ module LightekMarketingIntelligence
       accounting_hook: accounting_hook,
       financial_intelligence_hook: financial_intelligence_hook
     )
-    experiential_ng = Lightek::Marketing::ExperientialAndNerdGang.new(
+    experiential_ng = LightekCognition::Marketing::ExperientialAndNerdGang.new(
       experiential_hook: experiential_hook,
       lightek_intelligence_hook: lightek_intelligence_hook,
       nerd_gang_hook: nerd_gang_hook

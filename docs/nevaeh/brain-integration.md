@@ -8,7 +8,7 @@ Nevaeh's identity is initialized from inside the cognitive architecture: Islam, 
 
 ## Source and live wiring
 
-Seven supplied packages are preserved under `vendor/lightek_cognition/modules`, with exact source hashes, original tests, benchmark scripts and integration notes. Historical benchmark outputs are deliberately excluded; they are not results of this application. The duplicate LTI download is not imported. The discovery package's EngineV5 is retained **only for its supplied suite**; never load it as the application's active reasoner.
+Seven supplied packages are preserved under `vendor/lightek_cognition/modules`, with source hashes, their supplied tests, benchmark scripts and integration notes. Imported Ruby domain namespaces are isolated under LightekCognition to avoid collisions with the existing Rails Nevaeh model and participation DecimalMath; the source manifest retains original and adapted hashes. Historical benchmark outputs are deliberately excluded; they are not results of this application. The duplicate LTI download is not imported. The discovery package's EngineV5 is retained **only for its supplied suite**; never load it as the application's active reasoner.
 
 | Function | Status in this candidate |
 |---|---|

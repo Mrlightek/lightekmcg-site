@@ -4,7 +4,7 @@ require "json"
 require "digest"
 require "securerandom"
 
-module Lightek
+module LightekCognition
   module LRSI
     # Lightek Recursive Self-Improvement (LRSI).
     # CPU-only Ruby implementation designed for a 2013 Intel MacBook Pro running macOS Big Sur (8 GB RAM).

@@ -31,7 +31,7 @@ class TestCompleteExperientialLearningAndDiscovery < Minitest::Test
 
     8.times { |i| @memory.record_episode({ step: i }) }
     assert_equal 8, @memory.episodes.length # default max_episodes = 250? wait default is 250; check bounded cap with custom max_episodes
-    custom_mem = Nevaeh::Discovery::ExperienceMemory.new(max_episodes: 5, max_failures: 10, max_principles: 5)
+    custom_mem = LightekCognition::Discovery::ExperienceMemory.new(max_episodes: 5, max_failures: 10, max_principles: 5)
     8.times { |i| custom_mem.record_episode({ step: i }) }
     assert_equal 5, custom_mem.episodes.length
     assert_equal 3, custom_mem.episodes.first[:step]

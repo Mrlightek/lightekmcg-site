@@ -13,7 +13,9 @@
       },
       {
         "path": "modules/lfi_complete_deliverable/bin/lfi_entrypoint.rb",
-        "sha256": "873f7cd9f31c2b218718ed795c985cf5f17b918483fe372f0b12a7882ff426c8"
+        "sha256": "6973a12dee0164be87ed2194b98849d03a7e1281c591a33367e0b2f6ab07a3b4",
+        "original_sha256": "873f7cd9f31c2b218718ed795c985cf5f17b918483fe372f0b12a7882ff426c8",
+        "adaptation": "Isolate supplied namespace from Rails host constants"
       },
       {
         "path": "modules/lfi_complete_deliverable/docs/INTEGRATION.md",
@@ -25,11 +27,15 @@
       },
       {
         "path": "modules/lfi_complete_deliverable/lib/nevaeh/lfi/analytical_suite.rb",
-        "sha256": "879972f9268c77d891fd3e760183a055d6b9b37669452691a05d11ed4a554b73"
+        "sha256": "44e949ac6b4d403e013d3496e231e123bf74ca3a71ee942beb2318caa5552168",
+        "original_sha256": "879972f9268c77d891fd3e760183a055d6b9b37669452691a05d11ed4a554b73",
+        "adaptation": "Isolate supplied namespace from Rails host constants"
       },
       {
         "path": "modules/lfi_complete_deliverable/lib/nevaeh/lfi/core_intelligence.rb",
-        "sha256": "f1842ce8bda61d040f3c0208049edb4c7a6ddd0c84e30849d91d9f1ba47ad180"
+        "sha256": "5d19ee45d9623af350164fec398185d32e0d0d6ee430607fea7447daa8e0c997",
+        "original_sha256": "f1842ce8bda61d040f3c0208049edb4c7a6ddd0c84e30849d91d9f1ba47ad180",
+        "adaptation": "Isolate supplied namespace from Rails host constants"
       },
       {
         "path": "modules/lfi_complete_deliverable/test/test_lfi_complete.rb",
@@ -47,7 +53,9 @@
       },
       {
         "path": "modules/lightek_marketing_intelligence/bin/lmi_entrypoint.rb",
-        "sha256": "1f30f1b4274ae8e50e2afa4db59f1abca87492e9ff0541e02d58b35c1f1d504c"
+        "sha256": "9f530b6cc5dcfdc4e9a0a245ec04b7fd74ffeaa31a8d604f6d8820f2af85abec",
+        "original_sha256": "1f30f1b4274ae8e50e2afa4db59f1abca87492e9ff0541e02d58b35c1f1d504c",
+        "adaptation": "Isolate supplied namespace from Rails host constants"
       },
       {
         "path": "modules/lightek_marketing_intelligence/docs/INTEGRATION.md",
@@ -63,15 +71,21 @@
       },
       {
         "path": "modules/lightek_marketing_intelligence/lib/lightek/marketing/creative_pr_revenue.rb",
-        "sha256": "e07b831821b0a43f7baea8ead259497bf7647c3be0b1cc4b79bdc08779cd3d46"
+        "sha256": "239c5ec442557d1ba67a80e30b5147efd7973b38b4842c11443e6cb7ebe90b4b",
+        "original_sha256": "e07b831821b0a43f7baea8ead259497bf7647c3be0b1cc4b79bdc08779cd3d46",
+        "adaptation": "Isolate supplied namespace from Rails host constants"
       },
       {
         "path": "modules/lightek_marketing_intelligence/lib/lightek/marketing/experiential_and_nerd_gang.rb",
-        "sha256": "8c4b8024ce54ca5958845023a174b88d3ca64ea8338055c85644eb911223ee81"
+        "sha256": "21f82ca31e85f526494ce56e1d2ee1c31b4e89a5ad4a69ef64356f4136b09432",
+        "original_sha256": "8c4b8024ce54ca5958845023a174b88d3ca64ea8338055c85644eb911223ee81",
+        "adaptation": "Isolate supplied namespace from Rails host constants"
       },
       {
         "path": "modules/lightek_marketing_intelligence/lib/lightek/marketing/foundations_and_strategy.rb",
-        "sha256": "51ac5a411981f2c4caae52375411a09adafe4d9c28545ac61cd5054089339fc7"
+        "sha256": "e940f5a4df2e1aeb0cfce8384265ea167741c40ad4ed37d4ab8b22c32a7bf824",
+        "original_sha256": "51ac5a411981f2c4caae52375411a09adafe4d9c28545ac61cd5054089339fc7",
+        "adaptation": "Isolate supplied namespace from Rails host constants"
       },
       {
         "path": "modules/lightek_marketing_intelligence/test/test_lmi.rb",
@@ -89,7 +103,9 @@
       },
       {
         "path": "modules/lightek_recursive_self_improvement/bin/lrsi_entrypoint.rb",
-        "sha256": "0798ed337572d70f3394a784a61a10cdcf033501f24f0d9b153d98b63fe9136a"
+        "sha256": "0ffceed0e5d6e0b802ad5dc94b8e8e915f67e71f0eb41d7bad9fc8b2d44a563c",
+        "original_sha256": "0798ed337572d70f3394a784a61a10cdcf033501f24f0d9b153d98b63fe9136a",
+        "adaptation": "Isolate supplied namespace from Rails host constants"
       },
       {
         "path": "modules/lightek_recursive_self_improvement/docs/INTEGRATION.md",
@@ -105,7 +121,9 @@
       },
       {
         "path": "modules/lightek_recursive_self_improvement/lib/lightek/lrsi/engine.rb",
-        "sha256": "6165fad5de70c6b65bb59127e22e4bf82ceb1438b111ce74650b0953451cb3bd"
+        "sha256": "b0926b8d24c345f9352b395d72d9aa21050bfd6a3aa341ec9514e467b42e795c",
+        "original_sha256": "6165fad5de70c6b65bb59127e22e4bf82ceb1438b111ce74650b0953451cb3bd",
+        "adaptation": "Isolate supplied namespace from Rails host constants"
       },
       {
         "path": "modules/lightek_recursive_self_improvement/test/test_lrsi.rb",
@@ -123,7 +141,9 @@
       },
       {
         "path": "modules/lightek_scientific_intelligence_expanded/bin/lsi_entrypoint.rb",
-        "sha256": "dcbe26c3c8682c7eed3a6ed4eba771313dc11f7028ecc626ba750bd274bb8a0f"
+        "sha256": "e2ccd6e46789e09ce82a004d21e7aa05d6ad26281317f18e5bac3783e582339c",
+        "original_sha256": "dcbe26c3c8682c7eed3a6ed4eba771313dc11f7028ecc626ba750bd274bb8a0f",
+        "adaptation": "Isolate supplied namespace from Rails host constants"
       },
       {
         "path": "modules/lightek_scientific_intelligence_expanded/docs/INTEGRATION.md",
@@ -131,11 +151,15 @@
       },
       {
         "path": "modules/lightek_scientific_intelligence_expanded/lib/lightek/scientific/engineering_demonstrations.rb",
-        "sha256": "22194e7498454234351d0a18b4dd98bb96fb54d720ab5e7db9d1d8ed58a2aa0a"
+        "sha256": "fb09d0e743d791f3d6863979a7115c00fa0244dcc2afc7ce45929941e263d0e9",
+        "original_sha256": "22194e7498454234351d0a18b4dd98bb96fb54d720ab5e7db9d1d8ed58a2aa0a",
+        "adaptation": "Isolate supplied namespace from Rails host constants"
       },
       {
         "path": "modules/lightek_scientific_intelligence_expanded/lib/lightek/scientific/principle_registry.rb",
-        "sha256": "1df24fbd7e24b4d4f8b910f62620fa70c8e3ddfe5745f70cf715eae160c46892"
+        "sha256": "52a74e5c3cc8a8ec212eafb112c555e3b709b256e905e32deb81ce968c3e95fa",
+        "original_sha256": "1df24fbd7e24b4d4f8b910f62620fa70c8e3ddfe5745f70cf715eae160c46892",
+        "adaptation": "Isolate supplied namespace from Rails host constants"
       },
       {
         "path": "modules/lightek_scientific_intelligence_expanded/test/test_lsi_expanded.rb",
@@ -153,7 +177,9 @@
       },
       {
         "path": "modules/lightek_technology_intelligence/bin/lti_entrypoint.rb",
-        "sha256": "6453b41aece478a14c0cdd5c6e46d7e1230b15e975f492e53f6b24fe700f4f5b"
+        "sha256": "557e56ba4658736b3f17a5269ac18408a663a4cfce5a0e2f2397c01e74bb2b07",
+        "original_sha256": "6453b41aece478a14c0cdd5c6e46d7e1230b15e975f492e53f6b24fe700f4f5b",
+        "adaptation": "Isolate supplied namespace from Rails host constants"
       },
       {
         "path": "modules/lightek_technology_intelligence/docs/ENGINEERING_KNOWLEDGE_DEFINITIONS.json",
@@ -177,11 +203,15 @@
       },
       {
         "path": "modules/lightek_technology_intelligence/lib/lightek/lti/engine.rb",
-        "sha256": "63b6b0ccd6feca94509cea7240f985e85b222fa1eabb39855e644aa0900ea6cb"
+        "sha256": "3e7fc64c8a81fa27af881296fb664e5b072df4ecb8d6161bfcc59b4a0c1b8dc8",
+        "original_sha256": "63b6b0ccd6feca94509cea7240f985e85b222fa1eabb39855e644aa0900ea6cb",
+        "adaptation": "Isolate supplied namespace from Rails host constants"
       },
       {
         "path": "modules/lightek_technology_intelligence/test/test_lti.rb",
-        "sha256": "ac24671cd71b24e03bcc7d6d6aa28642a6d3ffd614231c42b2d2d6215fd62206"
+        "sha256": "5e935fad10e9cb11cc8e864d29ebe7f909cef10ae9fa6ffd52bed205786eb5da",
+        "original_sha256": "ac24671cd71b24e03bcc7d6d6aa28642a6d3ffd614231c42b2d2d6215fd62206",
+        "adaptation": "Isolate supplied namespace from Rails host constants"
       }
     ]
   },
@@ -241,7 +271,9 @@
       },
       {
         "path": "modules/nevaeh_experiential_complete/bin/experiential_entrypoint.rb",
-        "sha256": "f2465e1ee856186df90c2040193cf86272d8962fb6a4ca9640e3767c0876a8a9"
+        "sha256": "2897897ffcf063bb814474025fdd79b38ef5f8e3233c53372ffffc96a545618f",
+        "original_sha256": "f2465e1ee856186df90c2040193cf86272d8962fb6a4ca9640e3767c0876a8a9",
+        "adaptation": "Isolate supplied namespace from Rails host constants"
       },
       {
         "path": "modules/nevaeh_experiential_complete/docs/INTEGRATION.md",
@@ -253,19 +285,27 @@
       },
       {
         "path": "modules/nevaeh_experiential_complete/lib/nevaeh/discovery/discovery_engine.rb",
-        "sha256": "4f805e5afb70492ea08689c56caabdd4695af48d4a65de55ebb6478c78ebb755"
+        "sha256": "916f80655434d84ad73aac1b87b8920e9c4e1e153c7fcf2e5c562169a8e0337a",
+        "original_sha256": "4f805e5afb70492ea08689c56caabdd4695af48d4a65de55ebb6478c78ebb755",
+        "adaptation": "Isolate supplied namespace from Rails host constants"
       },
       {
         "path": "modules/nevaeh_experiential_complete/lib/nevaeh/discovery/experience_memory.rb",
-        "sha256": "169ce447c787a1a9a775f4bbd72649f0f49b1a83d1138552bfbc4e9064f6f120"
+        "sha256": "ec173af53405395eca19c44d014714209d46bbad55ca74d6e62269dbe07e485c",
+        "original_sha256": "169ce447c787a1a9a775f4bbd72649f0f49b1a83d1138552bfbc4e9064f6f120",
+        "adaptation": "Isolate supplied namespace from Rails host constants"
       },
       {
         "path": "modules/nevaeh_experiential_complete/lib/nevaeh/reasoning/engine_v5.rb",
-        "sha256": "037ab45d9027f044e1f88e50d39cef42f673a9175a1520f17bbba74efa4619cf"
+        "sha256": "72a33f5d015499b69c36999add29d473f351a99d339bbf7afa17b78229678b71",
+        "original_sha256": "037ab45d9027f044e1f88e50d39cef42f673a9175a1520f17bbba74efa4619cf",
+        "adaptation": "Isolate supplied namespace from Rails host constants"
       },
       {
         "path": "modules/nevaeh_experiential_complete/test/test_experiential_complete.rb",
-        "sha256": "a614ba064b8a2a471fec083a0d4eb7365acb75c5e0e14c91e347c26a323da917"
+        "sha256": "af2b9cb07de7554bd114144720ab6cae19cee60c82b6d4be3fc5d2ea7e0fda27",
+        "original_sha256": "a614ba064b8a2a471fec083a0d4eb7365acb75c5e0e14c91e347c26a323da917",
+        "adaptation": "Isolate supplied namespace from Rails host constants"
       }
     ]
   }

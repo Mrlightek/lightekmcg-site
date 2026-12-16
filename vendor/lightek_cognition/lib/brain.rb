@@ -58,7 +58,7 @@ module LightekCognition
       limit!(model, "battery_wh", 0, 100_000_000)
       limit!(model, "electricity_usd_kwh", 0, 100)
 
-      capacity = Lightek::LTI::Engine.new.plan_capacity_and_economics(
+      capacity = LightekCognition::LTI::Engine.new.plan_capacity_and_economics(
         current_cpu_util: model.fetch("cpu_utilization"),
         current_mem_util: model.fetch("memory_utilization"),
         projected_growth_factor: model.fetch("growth_factor"),
@@ -67,12 +67,12 @@ module LightekCognition
         new_server_capex_usd: 0
       ).slice(:effective_peak_utilization_after_optimization, :optimize_existing_resources_first, :new_hardware_recommended)
 
-      energy = Lightek::Scientific::EngineeringDemonstrations.new.compute_power_and_battery(
+      energy = LightekCognition::Scientific::EngineeringDemonstrations.new.compute_power_and_battery(
         voltage_v: model.fetch("voltage_v"), current_a: model.fetch("current_a"),
         active_hours_per_day: model.fetch("active_hours_per_day"), battery_wh: model.fetch("battery_wh")
       )
 
-      advertising = Lightek::Marketing::FoundationsAndStrategy.new.compute_ad_economics(
+      advertising = LightekCognition::Marketing::FoundationsAndStrategy.new.compute_ad_economics(
         spend_usd: money.fetch("monthly_ad_spend"), gross_revenue_usd: money.fetch("monthly_ad_revenue"),
         gross_margin_rate: model.fetch("gross_margin_rate")
       ).slice(:spend_usd, :roas, :net_margin_contribution_usd, :epistemic_status)
@@ -85,7 +85,7 @@ module LightekCognition
       monthly_income = money.fetch("other_monthly_income") + [ad_contribution, 0].max
       monthly_expenses = money.fetch("other_monthly_expenses") + money.fetch("monthly_cloud_cost") +
         energy_cost + [-ad_contribution, 0].max
-      finance = Nevaeh::LFI::AnalyticalSuite.new.forecast_cashflow(
+      finance = LightekCognition::LFI::AnalyticalSuite.new.forecast_cashflow(
         monthly_income: monthly_income, monthly_expenses: monthly_expenses,
         starting_cash: money.fetch("starting_cash"), months: months
       )

@@ -3,7 +3,7 @@
 require "bigdecimal"
 require_relative "principle_registry"
 
-module Lightek
+module LightekCognition
   module Scientific
     class EngineeringDemonstrations
       GRAVITY_M_S2 = 9.80665

@@ -4,7 +4,7 @@ require "json"
 require "digest"
 require "securerandom"
 
-module Lightek
+module LightekCognition
   module Marketing
     # Reusable marketing foundations, strategic CMO intelligence, advertising channel math,
     # and budget-tiered strategy planning ($0, $20, $100, $1,000, and established department).

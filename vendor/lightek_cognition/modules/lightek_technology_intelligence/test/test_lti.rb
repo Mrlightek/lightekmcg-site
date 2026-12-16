@@ -9,8 +9,8 @@ class TestLightekLTI < Minitest::Test
   end
 
   def test_core_lti_capabilities_and_safety_boundaries
-    assert_equal 13, Lightek::LTI::Engine::FUNDAMENTALS.length
-    assert_equal 10, Lightek::LTI::Engine::NERD_GANG_TECH_DIVISIONS.length
+    assert_equal 13, LightekCognition::LTI::Engine::FUNDAMENTALS.length
+    assert_equal 10, LightekCognition::LTI::Engine::NERD_GANG_TECH_DIVISIONS.length
 
     @lti.register_language(name: :rust, paradigm: :systems_ownership)
     assert_includes @lti.supported_languages, :rust

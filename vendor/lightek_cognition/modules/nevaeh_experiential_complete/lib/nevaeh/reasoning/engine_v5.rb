@@ -4,7 +4,7 @@ require "json"
 require "digest"
 require "securerandom"
 
-module Nevaeh
+module LightekCognition
   module Reasoning
     # Original Reasoning Engine V5: forward/backward deterministic inference over typed facts
     # with provenance tracking, explanation traces, and zero external AI dependencies.

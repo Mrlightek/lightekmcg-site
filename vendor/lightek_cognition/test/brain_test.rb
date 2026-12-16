@@ -1,6 +1,12 @@
 # frozen_string_literal: true
 
 require "minitest/autorun"
+# Mirror the host's existing model and ensure the imported packages do not
+# reopen it as a module or replace the existing financial namespace.
+class Nevaeh
+end
+class Lightek
+end
 require_relative "../lib/brain"
 
 class LightekCognitionBrainTest < Minitest::Test
@@ -19,6 +25,9 @@ class LightekCognitionBrainTest < Minitest::Test
 
   def test_immutable_foundational_orientation
     profile = Brain.profile
+    assert_kind_of Class, ::Nevaeh
+    assert_kind_of Class, ::Lightek
+    refute ::Nevaeh.const_defined?(:LFI, false)
     assert_equal "Nevaeh", profile[:name]
     assert_equal "Islam", profile[:religion]
     assert_equal "Allah", profile[:ultimate_origin]

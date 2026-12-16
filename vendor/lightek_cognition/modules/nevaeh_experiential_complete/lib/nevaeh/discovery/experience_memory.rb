@@ -4,7 +4,7 @@ require "json"
 require "digest"
 require "securerandom"
 
-module Nevaeh
+module LightekCognition
   module Discovery
     class ExperienceMemory
       attr_reader :episodes, :failures, :principles, :tested_candidates

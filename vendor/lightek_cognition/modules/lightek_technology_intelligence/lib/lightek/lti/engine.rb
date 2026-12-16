@@ -4,7 +4,7 @@ require "json"
 require "digest"
 require "securerandom"
 
-module Lightek
+module LightekCognition
   module LTI
     class Engine
       FUNDAMENTALS = %i[

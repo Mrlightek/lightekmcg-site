@@ -12,7 +12,7 @@ module LightekLRSI
     coding_sandbox_hook: nil,
     domain_hooks: {}
   )
-    Lightek::LRSI::Engine.new(
+    LightekCognition::LRSI::Engine.new(
       lightek_intelligence_hook: lightek_intelligence_hook,
       experiential_hook: experiential_hook,
       persistence_hook: persistence_hook,

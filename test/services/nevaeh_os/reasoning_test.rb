@@ -46,6 +46,13 @@ class NevaehReasoningTest < ActiveSupport::TestCase
   test "cold reasoning, exact outcome reuse and changed-input procedure reuse use real Studio and CMS records" do
     initial = execute(command)
     assert_equal "reasoned", initial.fetch("mode")
+    experience = NevaehOs::Brain.experience(actor: @actor, site: @site)
+    episode = experience.fetch(:episodes).find { |entry| entry[:receipt_id] == @last_action.id }
+    assert_equal "historically_validated_receipt", episode.fetch(:epistemic_status)
+    assert_equal false, episode.fetch(:reusable_automatically)
+    assert_equal true, experience.fetch(:live_revalidation_required)
+    assert_empty NevaehOs::Brain.experience(actor: @other, site: @site).fetch(:episodes)
+    assert_empty NevaehOs::Brain.experience(actor: @actor, site: @other_site).fetch(:episodes)
     assert_equal %w[draft_page studio_assembly studio_resource], initial.fetch("evidence").keys.sort
     assert_equal 3, initial.dig("trace", "operations").count { |step| step["status"] == "executed" }
     page_id = initial.dig("outcome", "draft_page", "page_id")

@@ -23,6 +23,10 @@ class NevaehBrainTest < ActionDispatch::IntegrationTest
     post "/api/nevaeh/execute", params: { capability: "nevaeh.brain.profile", payload: {} }, as: :json
     assert_response :ok
     assert_equal "Allah", response.parsed_body.dig("result", "ultimate_origin")
+    post "/api/nevaeh/execute", params: { capability: "nevaeh.brain.experience", payload: {} }, as: :json
+    assert_response :ok
+    assert_equal "nevaeh_os_actions", response.parsed_body.dig("result", "source")
+    assert_empty response.parsed_body.dig("result", "episodes")
     post "/api/nevaeh/execute", params: { capability: "nevaeh.brain.profile", payload: { ultimate_origin: "changed" } }, as: :json
     assert_response :unprocessable_entity
   end

@@ -4,8 +4,14 @@ FROM ruby:3.3.6-slim
 # Install Postfix alongside essential build tools
 RUN apt-get update -qq && apt-get install -y --no-install-recommends \
     build-essential libpq-dev libyaml-dev libffi-dev pkg-config \
-    git openssh-client postgresql-client curl postfix ffmpeg nodejs \
+    git openssh-client postgresql-client curl postfix ffmpeg nodejs python3 python3-venv \
   && rm -rf /var/lib/apt/lists/*
+
+COPY script/ai_coder/requirements.txt /tmp/nevaeh-syntax-requirements.txt
+RUN python3 -m venv /opt/nevaeh-syntax \
+  && /opt/nevaeh-syntax/bin/pip install --no-cache-dir -r /tmp/nevaeh-syntax-requirements.txt \
+  && rm /tmp/nevaeh-syntax-requirements.txt
+ENV NEVAEH_CODER_PYTHON=/opt/nevaeh-syntax/bin/python
 
 WORKDIR /app
 

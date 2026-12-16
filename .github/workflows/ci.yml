@@ -282,6 +282,13 @@ jobs:
           bundle exec ruby vendor/lightek_cognition/bin/verify.rb
           bin/rails test test/integration/nevaeh_brain_test.rb
 
+      - name: Verify Nevaeh coding workspace and LTI/LRSI evidence
+        if: ${{ !cancelled() && steps.test_database.outcome == 'success' }}
+        run: |
+          bundle exec ruby test/standalone/nevaeh_coding_assistant_test.rb
+          bundle exec ruby test/standalone/nevaeh_native_engineering_test.rb
+          bundle exec ruby test/standalone/nevaeh_sandbox_runner_test.rb
+          bin/rails test test/models/coding_session_test.rb test/channels/coding_session_channel_test.rb test/integration/nevaeh_native_coding_test.rb
       - name: Run Rails tests
         if: ${{ !cancelled() && steps.test_database.outcome == 'success' }}
         env:

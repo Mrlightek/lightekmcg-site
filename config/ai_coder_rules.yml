@@ -1,0 +1,7 @@
+rules:
+  - id: existing-rails-layout
+    match: app/**/*.rb
+    require: "# frozen_string_literal: true"
+  - id: no-controller-direct-sql
+    match: app/controllers/**/*.rb
+    forbid: "ActiveRecord::Base.connection"

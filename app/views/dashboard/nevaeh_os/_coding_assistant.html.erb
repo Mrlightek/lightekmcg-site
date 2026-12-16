@@ -1,0 +1,42 @@
+<dialog id="nevaeh-coding" aria-labelledby="nevaeh-coding-title" data-endpoint="<%= dashboard_nevaeh_coding_path %>"
+  data-sessions="<%= dashboard_nevaeh_coding_sessions_path %>">
+  <header class="coding-header">
+    <h2 id="nevaeh-coding-title">Coding with Nevaeh</h2>
+    <form method="dialog" data-turbo="false"><button class="btn" type="submit">Close</button></form>
+  </header>
+  <div class="coding-workspace">
+    <section class="coding-thread" aria-label="Coding conversation">
+      <label for="coding-session">Conversation</label>
+      <select id="coding-session"><option value="">New conversation</option></select>
+      <div id="coding-transcript" role="log" aria-label="Messages"><div></div></div>
+      <form id="coding-form" data-turbo="false">
+        <label for="coding-prompt">Prompt or code</label>
+        <textarea id="coding-prompt" rows="5" maxlength="12000" required placeholder="Build a responsive pricing page, or paste code for me to explain."></textarea>
+        <div class="coding-actions">
+          <button class="btn primary" type="submit">Send to Nevaeh</button>
+          <button class="btn" type="button" id="coding-reset">New conversation</button>
+        </div>
+        <p id="coding-status" role="status"></p>
+      </form>
+    </section>
+    <section aria-label="Code and preview" class="coding-output">
+      <div class="coding-actions" id="coding-tools" hidden>
+        <label for="coding-file">File</label>
+        <select id="coding-file"></select>
+        <button class="btn" type="button" id="coding-copy">Copy</button>
+        <button class="btn" type="button" id="coding-download">Download</button>
+        <button class="btn" type="button" id="coding-run" hidden>Run snippet</button>
+        <button class="btn" type="button" id="coding-preview" aria-expanded="false" aria-controls="coding-frame" hidden>Preview page</button>
+      </div>
+      <p id="coding-placeholder">Generated files will appear here.</p>
+      <pre id="coding-source" tabindex="0" aria-label="Generated code" hidden><code></code></pre>
+      <section id="coding-execution" aria-label="Execution output" aria-live="polite" hidden>
+        <p id="coding-execution-summary"></p>
+        <pre id="coding-stdout" aria-label="Standard output" hidden></pre>
+        <pre id="coding-stderr" aria-label="Standard error" hidden></pre>
+      </section>
+      <iframe id="coding-frame" title="Static HTML and CSS preview" sandbox="" referrerpolicy="no-referrer" hidden></iframe>
+      <p id="coding-preview-note" hidden>HTML and CSS preview. Scripts and network requests are disabled.</p>
+    </section>
+  </div>
+</dialog>

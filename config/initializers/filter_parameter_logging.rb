@@ -64,3 +64,5 @@ Rails.application.config.filter_parameters += [ :current_progress, :target_objec
 
 # Brain scenario amounts are private caller inputs, not booked accounting records.
 Rails.application.config.filter_parameters += %i[starting_cash other_monthly_income other_monthly_expenses monthly_ad_spend monthly_ad_revenue monthly_cloud_cost]
+
+Rails.application.config.filter_parameters += [/\Aprompt\z/]

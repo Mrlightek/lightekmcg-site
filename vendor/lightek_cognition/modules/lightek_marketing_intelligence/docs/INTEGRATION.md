@@ -1,0 +1,6 @@
+# Lightek Marketing Intelligence (LMI) — Integration & Architecture Guide
+
+## Architecture & Non-Duplication
+- **Pure Ruby & CPU-Only:** Built on Ruby standard library (`json`, `digest`, `securerandom`) for CPU-only execution on a 2013 Intel MacBook Pro running macOS Big Sur with 8 GB RAM; no LLM, GPU, external AI API, or paid marketing API required.
+- **Reuses Existing Ecosystem Interfaces:** Connects via dependency-injected hooks to Lightek Intelligence (`lightek_intelligence_hook`), experiential learning (`experiential_hook`), Lightek Financial Intelligence (`financial_intelligence_hook`), Lightek Studio (`studio_hook`), Lightek CMS (`cms_hook`), CRM (`crm_hook`), Commerce (`commerce_hook`), accounting (`accounting_hook`), and Nerd Gang Digital (`nerd_gang_hook`). Does **not** create another reasoning engine, database, persistence architecture, financial engine, creative generator/editor, or organizational/distributed engine.
+- **Epistemic & Ethical Guardrails:** Separates plans/projections/models from measured outcomes, distinguishes correlation from causation, never fabricates testimonials/endorsements/engagement/media coverage, and requires explicit Headquarters approvals for Nerd Gang marketing publication, expenditure, external communications, and shared knowledge.

@@ -1,0 +1,5 @@
+# Lightek Technology Intelligence (LTI) — Integration & Architecture Guide
+
+- **CPU-Only Ruby Architecture:** Built in standard Ruby for CPU-only execution on a 2013 Intel MacBook Pro running macOS Big Sur with 8 GB RAM; no GPU, LLM, external AI API, or cloud dependency.
+- **Reuses Existing Ecosystem Interfaces:** Connects via callable hooks (`li_hook`, `lsi_hook`, `lci_hook`, `lfi_hook`, `lmi_hook`, `lrsi_hook`, `experiential_hook`, `nerd_gang_hook`, `university_hook`, `studio_hook`, `ai_coder_hook`, `sandbox_hook`, `persistence_hook`, `persistence_load_hook`) without adding another reasoning engine, database, persistence architecture, organizational engine, financial engine, code editor/execution engine, or rendering/animation app.
+- **Safety & Governance:** Stages reviewable software patches (`auto_merged_to_production: false`), distinguishes simulation from actual execution and theoretical proposals from verified hardware specs, never flashes unverified firmware or modifies production infrastructure without authorization, and coordinates security findings with LCI.

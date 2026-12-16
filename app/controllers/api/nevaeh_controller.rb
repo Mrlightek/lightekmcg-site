@@ -44,6 +44,12 @@ module Api
       raise ArgumentError,"Use a JSON object for action inputs" if raw_payload && !raw_payload.respond_to?(:to_unsafe_h)
       payload=raw_payload ? raw_payload.to_unsafe_h : {}
 
+      if NevaehOs::Brain::CAPABILITIES.include?(capability)
+        site = LightekPwa::SiteContext.resolve(request.host)
+        result = NevaehOs::Brain.call(actor: actor, site: site, capability: capability, payload: payload)
+        return render json: { capability: capability, status: "completed", result: result }
+      end
+
       if capability == NevaehOs::ParticipationGoal::CAPABILITY
         raise LightekPwa::Policy::Denied, "An active account is required" unless LightekPeople::LifecycleAccess.active?(actor)
         site = LightekPwa::SiteContext.resolve(request.host)
@@ -164,14 +170,14 @@ module Api
             work_item.id
         }, status: :accepted
       end
-    rescue Studio::Compute::Guardrails::Limit => error
+    rescue ::Studio::Compute::Guardrails::Limit => error
       render json:{status:"failed",error:error.message,suggestion:error.suggestion},status: :unprocessable_entity
     rescue ActionController::ParameterMissing,
            ActiveRecord::RecordNotFound,
            ArgumentError, KeyError,
-           Susu::Workers::Pwa::AccessDenied,
-           LightekSocial::AccessDenied,
-           LightekCommunity::AccessDenied,
+           ::Susu::Workers::Pwa::AccessDenied,
+           ::LightekSocial::AccessDenied,
+           ::LightekCommunity::AccessDenied,
            ActiveRecord::RecordInvalid => error
 
       render json: {

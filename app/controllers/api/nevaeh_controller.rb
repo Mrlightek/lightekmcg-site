@@ -170,14 +170,14 @@ module Api
             work_item.id
         }, status: :accepted
       end
-    rescue Studio::Compute::Guardrails::Limit => error
+    rescue ::Studio::Compute::Guardrails::Limit => error
       render json:{status:"failed",error:error.message,suggestion:error.suggestion},status: :unprocessable_entity
     rescue ActionController::ParameterMissing,
            ActiveRecord::RecordNotFound,
            ArgumentError, KeyError,
-           Susu::Workers::Pwa::AccessDenied,
-           LightekSocial::AccessDenied,
-           LightekCommunity::AccessDenied,
+           ::Susu::Workers::Pwa::AccessDenied,
+           ::LightekSocial::AccessDenied,
+           ::LightekCommunity::AccessDenied,
            ActiveRecord::RecordInvalid => error
 
       render json: {

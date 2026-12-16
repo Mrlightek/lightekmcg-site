@@ -32,6 +32,7 @@ import {graphDocument,pinTake,recoverTake,takeSchema} from './dialogue-graph.mjs
 import {openEXR} from './exr.mjs';
 import {renderStage3D} from './stage3d-render.mjs';
 import {blankBible,readBible,readPack} from './production-format.mjs';
+import {documentaryPack,buildDocumentaryReels,documentaryWorkflow,recordPlanReview,planReviewCurrent} from './documentary-production.mjs';
 import {applyEditorialTracks,assembleEpisode,biblePack,buildPackReels,editableCuts,editableTrackDocument,editorialFile,importEditorial,productionCatalog,readSeries,resolveBible} from './production.mjs';
 import {deliveryFrames,deliveryRates,rateNumber,renderJob,renderRange} from './render-queue.mjs';
 import {jointRotation,parseGLB,loadStageTextures,textureURL,validateRig} from './stage3d-assets.mjs';
@@ -1601,10 +1602,63 @@ async function startStudio() {
       (scene?'<p>Save the selected scene as a separate Studio project.</p>':'')+productionPanel();
   }
 
+  function documentaryPanel(pack){
+    const doc=pack?.documentary?.version===1&&Array.isArray(pack.documentary.sources)&&Number.isInteger(pack.documentary.totalFrames)?pack.documentary:null;
+    const stages=doc?documentaryWorkflow(pack):[];
+    return '<h3>Documentary production</h3>'+
+      '<label>Topic<input id="doc-topic" maxlength="100" value="'+escapeHTML(doc?pack.title:'')+'"></label>'+
+      '<label>Series<select id="doc-series"><option value="WHAT_IF" '+(doc?.series==='WHAT_IF'?'selected':'')+'>WHAT IF?</option><option value="ORIGINALS" '+(doc?.series==='ORIGINALS'?'selected':'')+'>Lightek Originals</option></select></label>'+
+      '<label>Length (seconds)<input id="doc-duration" type="number" min="12" max="600" step="0.25" value="'+(doc?doc.totalFrames/24:60)+'"></label>'+
+      '<label>Point of divergence (WHAT IF?)<textarea id="doc-premise" maxlength="320">'+escapeHTML(doc?.premise??'')+'</textarea></label>'+
+      '<label>Local research dossier (JSON)<textarea id="doc-dossier" spellcheck="false">'+escapeHTML(JSON.stringify({claims:doc?.sources??[]},null,2))+'</textarea></label>'+
+      '<div class="actions">'+button('Build documentary plan','data-plan="documentary-build"')+
+      (doc?button('Assemble editable episode','data-plan="documentary-open"'):'')+'</div>'+
+      (doc?'<p>'+escapeHTML(String(doc.sources.length))+' local sources · '+pack.segments.length+' timed shots. Illustrative draft.</p>'+
+      '<h3>Production command center</h3>'+stages.map((stage,i)=>'<p><strong>'+escapeHTML(stage.name)+'</strong> · <span '+(i===1?'id="doc-review-state"':'')+'>'+escapeHTML(stage.state)+'</span> — '+escapeHTML(stage.next)+'</p>').join('')+
+      '<label>Reviewer<input id="doc-reviewer" maxlength="100"></label><label>Plan review notes<textarea id="doc-review-notes" maxlength="2000"></textarea></label>'+
+      '<div class="actions">'+button('Record local plan review','data-plan="documentary-review"')+
+      button('Check saved review','data-plan="documentary-review-check"')+
+      button('Save plan and review','data-plan="pack-save"')+'</div>'+
+      '<p>Plan review is not dailies QA, master approval or publication authorization.</p>':'');
+  }
+
+  async function documentaryAction(command){
+    const pack=project.productionPack;
+    if(command==='documentary-build'){
+      const raw=$('doc-dossier').value;
+      if(raw.length>350000)throw new Error('Local dossier exceeds the size limit.');
+      const next=documentaryPack({topic:$('doc-topic').value,series:$('doc-series').value,
+        duration:Number($('doc-duration').value),premise:$('doc-premise').value},JSON.parse(raw));
+      const reels=buildDocumentaryReels(next,id);
+      if(pack&&!confirm('Replace the current production pack? Save any previous plan first.'))return;
+      project.productionPack=next;productionReels=reels;builtEpisodeTitle=next.title;packSegment=0;reelChoice=0;mark();
+      drawPlanInspector();status('Documentary plan and '+reels.length+' editable reels ready');
+    }else{
+      if(!pack?.documentary)throw new Error('Build a documentary plan first.');
+      if(command==='documentary-open'){
+        if(sequenceDirty&&!confirm('Replace the unsaved sequence with this episode?'))return;
+        const reels=buildDocumentaryReels(pack,id);
+        const edit=assembleEpisode(reels,pack.title);sequenceBlob(edit);
+        productionReels=reels;builtEpisodeTitle=pack.title;reelChoice=0;
+        await openSequence(edit);return;
+      }
+      if(command==='documentary-review'){
+        buildDocumentaryReels(pack,id);
+        if(!confirm('Record a local review of this exact plan? This does not authorize a master or distribution.'))return;
+        pack.planReview=await recordPlanReview(pack,$('doc-reviewer').value,$('doc-review-notes').value);
+        mark();$('doc-review-state').textContent='locally reviewed';status('Plan review recorded. Save the project or production pack.');
+      }else if(command==='documentary-review-check'){
+        const current=await planReviewCurrent(pack);
+        $('doc-review-state').textContent=current?'locally reviewed':'draft';
+        status(current?'The saved local plan review matches this revision.':'No current plan review; review the exact revision.');
+      }
+    }
+  }
+
   function productionPanel(){
     const bible=project.showBible,pack=project.productionPack,segment=pack?.segments[packSegment];
     const plain=(label,key,value,max)=>textField(label,key,typeof value==='string'?value:'',max);
-    return '<h3>Show bible</h3><div class="actions">'+button('New show bible','data-plan="bible-new"')+
+    return documentaryPanel(pack)+'<h3>Show bible</h3><div class="actions">'+button('New show bible','data-plan="bible-new"')+
       button('Import show bible','data-plan="bible-import"')+
       (bible?button('Save show bible','data-plan="bible-save"'):'')+'</div>'+
       (catalog?.bibles.length?select('Bible template','production-bible',
@@ -1699,7 +1753,7 @@ async function startStudio() {
     }else if(command==='pack-build'||command==='pack-from-bible'){
       const pack=command==='pack-build'?project.productionPack:
         catalog?.packs.find(pack=>pack.key===project.showBible.key)??biblePack(project.showBible,bibleEpisode);
-      productionReels=buildPackReels(pack,id);builtEpisodeTitle=pack.title;reelChoice=0;
+      productionReels=pack.documentary?buildDocumentaryReels(pack,id):buildPackReels(pack,id);builtEpisodeTitle=pack.title;reelChoice=0;
       status(productionReels.length+' editable production reels ready');
     }
     if(tab==='Plan')drawPlanInspector();
@@ -4326,6 +4380,7 @@ async function startStudio() {
     if(exporting)return;
     if(tab!=='Plan')switchTab('Plan');
     const source=project.planning?.script ?? '';
+    if(command.startsWith('documentary-'))return documentaryAction(command);
     if(/^(bible-|pack-|reel-|series-|catalog$)/.test(command))return libraryPlan(command);
     if(command==='new') {
       if(source&&!confirm('Replace the screenplay in this project?'))return;

@@ -216,3 +216,9 @@ lightek_buyer_fee_refund_reconciliation:
   class: "LightekCommerce::BuyerFeeReversalJob"
   queue: default
   active_job: true
+
+nevaeh_knowledge_recovery:
+  cron: "*/2 * * * *"
+  class: NevaehKnowledgeRecoveryJob
+  queue: default
+  active_job: true

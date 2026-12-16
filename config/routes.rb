@@ -1040,6 +1040,10 @@ get "manifest"       => "rails/pwa#manifest",       as: :pwa_manifest
        to: "api/nevaeh/payment_quotes#create"
 
 
+  post "/api/nevaeh/knowledge/:client_key/contributions", to: "api/nevaeh_knowledge#contribute"
+  get "/api/nevaeh/knowledge/:client_key/contributions/:digest", to: "api/nevaeh_knowledge#receipt"
+  get "/api/nevaeh/knowledge/:client_key/sync", to: "api/nevaeh_knowledge#sync"
+  post "/api/nevaeh/knowledge/:client_key/solve", to: "api/nevaeh_knowledge#solve"
   post "/api/nevaeh/execute",
        to: "api/nevaeh#execute"
 

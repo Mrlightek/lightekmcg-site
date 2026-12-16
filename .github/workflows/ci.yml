@@ -3,7 +3,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main, "release-candidates/**"]
+    branches: [main, "release-candidates/**", release/nevaeh-529-review, nevaeh/li-distributed-knowledge]
 
 jobs:
   code_knowledge:
@@ -242,6 +242,26 @@ jobs:
           RAILS_ENV: test
           NEVAEH_REASONING_BENCHMARK: "1"
         run: bin/rails test test/services/nevaeh_os/reasoning_test.rb test/services/nevaeh_os/objectives_test.rb test/integration/lightek_design_studio_test.rb
+
+      - name: Verify Studio PostgreSQL resources and live Nevaeh worker restart
+        if: ${{ (github.ref_name == 'release/nevaeh-529-review' || github.ref_name == 'nevaeh/li-distributed-knowledge' || github.head_ref == 'nevaeh/li-distributed-knowledge') && !cancelled() && steps.test_database.outcome == 'success' }}
+        env:
+          RAILS_ENV: test
+          REDIS_URL: redis://127.0.0.1:6379/13
+          STUDIO_CPU_WORKER: "1"
+          NEVAEH_LIVE_KNOWLEDGE: ${{ (github.ref_name == 'nevaeh/li-distributed-knowledge' || github.head_ref == 'nevaeh/li-distributed-knowledge') && '1' || '0' }}
+        run: |
+          bin/rails test test/services/studio/library/resources_test.rb
+          bundle exec ruby test/acceptance/nevaeh_live.rb
+
+      - name: Verify supplied LI engine and Rails exchange
+        if: ${{ !cancelled() && steps.test_database.outcome == 'success' }}
+        env:
+          RAILS_ENV: test
+        run: |
+          (cd vendor/lightek_intelligence && bundle exec rake test && bundle exec ruby bin/demo.rb && bundle exec ruby bench/benchmark.rb --quick)
+          bin/rails test test/integration/nevaeh_knowledge_exchange_test.rb
+          bin/rails test test/services/studio/library/resources_test.rb
 
       - name: Run Rails tests
         if: ${{ !cancelled() && steps.test_database.outcome == 'success' }}

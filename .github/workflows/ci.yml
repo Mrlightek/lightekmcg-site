@@ -3,7 +3,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main, "release-candidates/**", release/nevaeh-529-review, nevaeh/li-distributed-knowledge, nevaeh/lfi-participation]
+    branches: [main, "release-candidates/**", release/nevaeh-529-review, nevaeh/li-distributed-knowledge, nevaeh/lfi-participation, nevaeh/brain-integration]
 
 jobs:
   code_knowledge:
@@ -273,6 +273,14 @@ jobs:
           bundle exec ruby vendor/lfi_participation/test/test_lfi_participation.rb
           bin/rails test test/integration/ad_participation_test.rb
           bundle exec ruby test/acceptance/ad_participation_live.rb
+
+      - name: Verify the supplied intelligence modules and integrated brain
+        if: ${{ !cancelled() && steps.test_database.outcome == 'success' }}
+        env:
+          RAILS_ENV: test
+        run: |
+          bundle exec ruby vendor/lightek_cognition/bin/verify.rb
+          bin/rails test test/integration/nevaeh_brain_test.rb
 
       - name: Run Rails tests
         if: ${{ !cancelled() && steps.test_database.outcome == 'success' }}

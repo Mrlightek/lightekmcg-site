@@ -1,0 +1,41 @@
+{
+  "fundamentals": [
+    "binary_math_boolean_logic",
+    "digital_analog_electronics",
+    "transistors_logic_gates",
+    "digital_circuits",
+    "processor_architecture",
+    "instruction_sets",
+    "memory_architecture",
+    "storage_systems",
+    "data_representation",
+    "input_output_systems",
+    "interrupts_device_communication",
+    "computational_complexity",
+    "algorithms_data_structures"
+  ],
+  "core_languages": [
+    "ruby_rails",
+    "swift_appkit_swiftui",
+    "objective_c",
+    "c_cpp",
+    "csharp",
+    "python",
+    "javascript_typescript",
+    "html_css",
+    "sql",
+    "assembly"
+  ],
+  "nerd_gang_technology_divisions": [
+    "software_engineering",
+    "operating_system_development",
+    "hardware_engineering",
+    "embedded_systems",
+    "networking_telecommunications",
+    "cloud_infrastructure",
+    "database_engineering",
+    "graphics_multimedia",
+    "technical_support",
+    "technology_research_development"
+  ]
+}

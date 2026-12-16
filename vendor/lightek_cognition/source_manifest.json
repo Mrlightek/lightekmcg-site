@@ -1,0 +1,272 @@
+{
+  "lfi_complete_deliverable.zip": {
+    "sha256": "0a24d9b48f8d5ae3a80621198ca67e5021271d02f5360da060f8a9d7be930823",
+    "source_type": "supplied_prototype",
+    "files": [
+      {
+        "path": "modules/lfi_complete_deliverable/Gemfile",
+        "sha256": "7c745dffd463dd7d347a2a93245845cac441c187904055a0105e711950570fe4"
+      },
+      {
+        "path": "modules/lfi_complete_deliverable/benchmark/run_lfi_complete_benchmarks.rb",
+        "sha256": "0a3c0ceb12d4cad8b445adbccc23c826896672e4d1ccbfd93580970b28014092"
+      },
+      {
+        "path": "modules/lfi_complete_deliverable/bin/lfi_entrypoint.rb",
+        "sha256": "873f7cd9f31c2b218718ed795c985cf5f17b918483fe372f0b12a7882ff426c8"
+      },
+      {
+        "path": "modules/lfi_complete_deliverable/docs/INTEGRATION.md",
+        "sha256": "6568d33b3967528082d519e9aac142ddfbf98b0cb0a13044707ebead1f591f87"
+      },
+      {
+        "path": "modules/lfi_complete_deliverable/docs/REQUIREMENTS_STATUS.md",
+        "sha256": "c2ede1e1d896edf6991f314699d33bf80c8015b25309dd6e52732d04e2988224"
+      },
+      {
+        "path": "modules/lfi_complete_deliverable/lib/nevaeh/lfi/analytical_suite.rb",
+        "sha256": "879972f9268c77d891fd3e760183a055d6b9b37669452691a05d11ed4a554b73"
+      },
+      {
+        "path": "modules/lfi_complete_deliverable/lib/nevaeh/lfi/core_intelligence.rb",
+        "sha256": "f1842ce8bda61d040f3c0208049edb4c7a6ddd0c84e30849d91d9f1ba47ad180"
+      },
+      {
+        "path": "modules/lfi_complete_deliverable/test/test_lfi_complete.rb",
+        "sha256": "5e0c8c60a0fa5b3fd2a152fc629a6108b018898c1909d41958b1b8b5f4981a0e"
+      }
+    ]
+  },
+  "lightek_marketing_intelligence.zip": {
+    "sha256": "28cdc197d5189dc4f8917155613c25e2563cfc0449e29c97e71d746d6f9749c8",
+    "source_type": "supplied_prototype",
+    "files": [
+      {
+        "path": "modules/lightek_marketing_intelligence/benchmark/run_lmi_benchmarks.rb",
+        "sha256": "bac556834067da93b7bf5c7ba300e9f71c18897c6df38bcaa13dcbb2dac66e82"
+      },
+      {
+        "path": "modules/lightek_marketing_intelligence/bin/lmi_entrypoint.rb",
+        "sha256": "1f30f1b4274ae8e50e2afa4db59f1abca87492e9ff0541e02d58b35c1f1d504c"
+      },
+      {
+        "path": "modules/lightek_marketing_intelligence/docs/INTEGRATION.md",
+        "sha256": "e9e417ba0f8cb9bde4e95466ca4000a9de5683d01b9736d368b872f84a3094f0"
+      },
+      {
+        "path": "modules/lightek_marketing_intelligence/docs/REQUIREMENTS_STATUS.md",
+        "sha256": "f96c50d4da6f5722623337eae161c44f892c018892aaed59529b67ea4a17f482"
+      },
+      {
+        "path": "modules/lightek_marketing_intelligence/examples/run_lmi_acceptance_demos.rb",
+        "sha256": "b240c08140909b22e4977d6ca17c0418082f0502ca1eddd6ec8622af8397039d"
+      },
+      {
+        "path": "modules/lightek_marketing_intelligence/lib/lightek/marketing/creative_pr_revenue.rb",
+        "sha256": "e07b831821b0a43f7baea8ead259497bf7647c3be0b1cc4b79bdc08779cd3d46"
+      },
+      {
+        "path": "modules/lightek_marketing_intelligence/lib/lightek/marketing/experiential_and_nerd_gang.rb",
+        "sha256": "8c4b8024ce54ca5958845023a174b88d3ca64ea8338055c85644eb911223ee81"
+      },
+      {
+        "path": "modules/lightek_marketing_intelligence/lib/lightek/marketing/foundations_and_strategy.rb",
+        "sha256": "51ac5a411981f2c4caae52375411a09adafe4d9c28545ac61cd5054089339fc7"
+      },
+      {
+        "path": "modules/lightek_marketing_intelligence/test/test_lmi.rb",
+        "sha256": "3d86b40100687642c2285f48e66d66fbcc30ab7dfac226cc9835eb90d1282c57"
+      }
+    ]
+  },
+  "lightek_recursive_self_improvement.zip": {
+    "sha256": "c5e393550055f1228444ec8dc376b95043622fe3e23ac73ba23d81eaae8983b3",
+    "source_type": "supplied_prototype",
+    "files": [
+      {
+        "path": "modules/lightek_recursive_self_improvement/benchmark/run_lrsi_benchmarks.rb",
+        "sha256": "d82e6a2787c614a16982fa21fecb8a672a0364f9242d8b92adbfb6889a3bc48d"
+      },
+      {
+        "path": "modules/lightek_recursive_self_improvement/bin/lrsi_entrypoint.rb",
+        "sha256": "0798ed337572d70f3394a784a61a10cdcf033501f24f0d9b153d98b63fe9136a"
+      },
+      {
+        "path": "modules/lightek_recursive_self_improvement/docs/INTEGRATION.md",
+        "sha256": "8bdb1405efc9c53124b8e96622cce764041437d475dc47c7e7e41ace3e4fdd24"
+      },
+      {
+        "path": "modules/lightek_recursive_self_improvement/docs/REQUIREMENTS_STATUS.md",
+        "sha256": "274fb93973673a10d84dc3b954962165e69a55f4ad04729b0af8ee88efb88218"
+      },
+      {
+        "path": "modules/lightek_recursive_self_improvement/examples/run_lrsi_14_demonstrations.rb",
+        "sha256": "00386c19a5e64acf7600af87893485d8866e976a141600385f166b2a9e241526"
+      },
+      {
+        "path": "modules/lightek_recursive_self_improvement/lib/lightek/lrsi/engine.rb",
+        "sha256": "6165fad5de70c6b65bb59127e22e4bf82ceb1438b111ce74650b0953451cb3bd"
+      },
+      {
+        "path": "modules/lightek_recursive_self_improvement/test/test_lrsi.rb",
+        "sha256": "f8f21a9afa24ea959ad7dce7b753ba27d77451139efc47da31bbe24f75b43967"
+      }
+    ]
+  },
+  "lightek_scientific_intelligence_expanded.zip": {
+    "sha256": "b25e958624d2f3a0e9b26b491b76a6b7c1a344cbca7d7ebb5a732f70cb917549",
+    "source_type": "supplied_prototype",
+    "files": [
+      {
+        "path": "modules/lightek_scientific_intelligence_expanded/benchmark/run_lsi_expanded_benchmarks.rb",
+        "sha256": "efe5ed55c34aba32dab6a4d1164f2abbdab887355913f80c0f3661f70df8b415"
+      },
+      {
+        "path": "modules/lightek_scientific_intelligence_expanded/bin/lsi_entrypoint.rb",
+        "sha256": "dcbe26c3c8682c7eed3a6ed4eba771313dc11f7028ecc626ba750bd274bb8a0f"
+      },
+      {
+        "path": "modules/lightek_scientific_intelligence_expanded/docs/INTEGRATION.md",
+        "sha256": "835760c9a23dbc9eab53a009db646683212161d32418938944679689468a21c8"
+      },
+      {
+        "path": "modules/lightek_scientific_intelligence_expanded/lib/lightek/scientific/engineering_demonstrations.rb",
+        "sha256": "22194e7498454234351d0a18b4dd98bb96fb54d720ab5e7db9d1d8ed58a2aa0a"
+      },
+      {
+        "path": "modules/lightek_scientific_intelligence_expanded/lib/lightek/scientific/principle_registry.rb",
+        "sha256": "1df24fbd7e24b4d4f8b910f62620fa70c8e3ddfe5745f70cf715eae160c46892"
+      },
+      {
+        "path": "modules/lightek_scientific_intelligence_expanded/test/test_lsi_expanded.rb",
+        "sha256": "ac119cf19dcc640da9fc8d54b5e5e9f3fb30523d61127d820989872d9fb0a2f4"
+      }
+    ]
+  },
+  "lightek_technology_intelligence.zip": {
+    "sha256": "c428a5ac9903e3b754900bd560dab7e32a65442be26760bf700aae34a649b926",
+    "source_type": "supplied_prototype",
+    "files": [
+      {
+        "path": "modules/lightek_technology_intelligence/benchmark/run_lti_benchmarks.rb",
+        "sha256": "646f4ab2bea6ea0b68d12693c48f662cc3270a82f946e659d41fab5fac7b9b1e"
+      },
+      {
+        "path": "modules/lightek_technology_intelligence/bin/lti_entrypoint.rb",
+        "sha256": "6453b41aece478a14c0cdd5c6e46d7e1230b15e975f492e53f6b24fe700f4f5b"
+      },
+      {
+        "path": "modules/lightek_technology_intelligence/docs/ENGINEERING_KNOWLEDGE_DEFINITIONS.json",
+        "sha256": "c4e3648bd78ef1a8648dcf073a29c7650cfcfed0d6bad7e39d827ee6a0771d24"
+      },
+      {
+        "path": "modules/lightek_technology_intelligence/docs/INTEGRATION.md",
+        "sha256": "f38d88912d1c35e183a871972ed467f1c5a775930f7266f5170a7e0457657345"
+      },
+      {
+        "path": "modules/lightek_technology_intelligence/docs/KNOWN_LIMITATIONS.md",
+        "sha256": "73cc9f53306460d7a0676b6baf1cc7457c453521d0c796ffab0cf7520fcf0767"
+      },
+      {
+        "path": "modules/lightek_technology_intelligence/docs/REQUIREMENTS_STATUS.md",
+        "sha256": "7631ce85f69e41a52acdca5a247bcd9ea28482e3ee522174babe21361f52150e"
+      },
+      {
+        "path": "modules/lightek_technology_intelligence/examples/run_lti_18_demonstrations.rb",
+        "sha256": "1df4df3e811a4a1ab0fe27d17c5c5dd13b9df2ff800dcafd50b82777de3a3687"
+      },
+      {
+        "path": "modules/lightek_technology_intelligence/lib/lightek/lti/engine.rb",
+        "sha256": "63b6b0ccd6feca94509cea7240f985e85b222fa1eabb39855e644aa0900ea6cb"
+      },
+      {
+        "path": "modules/lightek_technology_intelligence/test/test_lti.rb",
+        "sha256": "ac24671cd71b24e03bcc7d6d6aa28642a6d3ffd614231c42b2d2d6215fd62206"
+      }
+    ]
+  },
+  "nerd_gang_digital_expanded.zip": {
+    "sha256": "345fc48104104af63e17f80f0549316788a051f8214bf452bc165c5a8931b48e",
+    "source_type": "supplied_prototype",
+    "files": [
+      {
+        "path": "modules/nerd_gang_digital_expanded/benchmark/run_individual_vs_collective_benchmarks.rb",
+        "sha256": "a7c45d1f8d37a89371df0535d05c28ac17e0baa03425e1cf024a6a550a84bafc"
+      },
+      {
+        "path": "modules/nerd_gang_digital_expanded/bin/nerd_gang_entrypoint.rb",
+        "sha256": "78f761d8055d01c028cc8d6011be601146a04ff95dff47cda6e67e8723e9723d"
+      },
+      {
+        "path": "modules/nerd_gang_digital_expanded/docs/INTEGRATION.md",
+        "sha256": "aa2faa5bf34a1f14b13e7a36a04b982366769dc1e961377cff9fe719e5dea6c5"
+      },
+      {
+        "path": "modules/nerd_gang_digital_expanded/examples/run_machine_and_human_acceptance_demos.rb",
+        "sha256": "531a922f17400aaa0f09f98df95707868474052292d3f010b130765dfcfa7a35"
+      },
+      {
+        "path": "modules/nerd_gang_digital_expanded/lib/nerd_gang/collective_intelligence.rb",
+        "sha256": "52f8d884265098be1ea2a8619384cd88f1cc2b4fb184e8f5aea73ebe9a99bbd4"
+      },
+      {
+        "path": "modules/nerd_gang_digital_expanded/lib/nerd_gang/membership.rb",
+        "sha256": "1d0a4861c9a8384d9456344a569f2f81933d802130c728ee19991ebd26ea835e"
+      },
+      {
+        "path": "modules/nerd_gang_digital_expanded/lib/nerd_gang/missions.rb",
+        "sha256": "999568ff5c0af430047667ed18bf7e5f02292e333ded48484f04e806d69705f8"
+      },
+      {
+        "path": "modules/nerd_gang_digital_expanded/lib/nerd_gang/nevaeh_coordinator.rb",
+        "sha256": "3fb4e27c65f5b182d129f80d6ff4eb3120952dad0c4ee2c8c015db595250dd45"
+      },
+      {
+        "path": "modules/nerd_gang_digital_expanded/lib/nerd_gang/organization.rb",
+        "sha256": "d68c2deed4aa5031c9f4a7b0c13513dc7beb4daab19a62bef1f60d1d25eb714d"
+      },
+      {
+        "path": "modules/nerd_gang_digital_expanded/test/test_nerd_gang_expanded.rb",
+        "sha256": "7c65992a1cc3940ec9cf0274c05f71756e974717aab392b1db97edd2153064f4"
+      }
+    ]
+  },
+  "nevaeh_experiential_complete.zip": {
+    "sha256": "c1d1fad9ea20ec2775fd3f1998e7ce7b86713c2529a6e4fa80816e53aed4b635",
+    "source_type": "supplied_prototype",
+    "files": [
+      {
+        "path": "modules/nevaeh_experiential_complete/benchmark/run_experiential_benchmarks.rb",
+        "sha256": "53e938466a41a2519ecf536ae1064be29e16a67d59e404cb7c4dc532b7211687"
+      },
+      {
+        "path": "modules/nevaeh_experiential_complete/bin/experiential_entrypoint.rb",
+        "sha256": "f2465e1ee856186df90c2040193cf86272d8962fb6a4ca9640e3767c0876a8a9"
+      },
+      {
+        "path": "modules/nevaeh_experiential_complete/docs/INTEGRATION.md",
+        "sha256": "0bd4e9fd614477791ec377724e77839e3c0fe097a27418f497e0b6a4c33b275c"
+      },
+      {
+        "path": "modules/nevaeh_experiential_complete/docs/REQUIREMENTS_STATUS.md",
+        "sha256": "22ea64a1df1a458b6c0ace12f26f98b5dbc73e059cc84ce5ea846e4d736299c9"
+      },
+      {
+        "path": "modules/nevaeh_experiential_complete/lib/nevaeh/discovery/discovery_engine.rb",
+        "sha256": "4f805e5afb70492ea08689c56caabdd4695af48d4a65de55ebb6478c78ebb755"
+      },
+      {
+        "path": "modules/nevaeh_experiential_complete/lib/nevaeh/discovery/experience_memory.rb",
+        "sha256": "169ce447c787a1a9a775f4bbd72649f0f49b1a83d1138552bfbc4e9064f6f120"
+      },
+      {
+        "path": "modules/nevaeh_experiential_complete/lib/nevaeh/reasoning/engine_v5.rb",
+        "sha256": "037ab45d9027f044e1f88e50d39cef42f673a9175a1520f17bbba74efa4619cf"
+      },
+      {
+        "path": "modules/nevaeh_experiential_complete/test/test_experiential_complete.rb",
+        "sha256": "a614ba064b8a2a471fec083a0d4eb7365acb75c5e0e14c91e347c26a323da917"
+      }
+    ]
+  }
+}

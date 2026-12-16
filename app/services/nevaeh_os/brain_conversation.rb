@@ -63,7 +63,9 @@ module NevaehOs
       if prompt.match?(/\A(?:what(?: is|['’]s) your (?:name|faith|religion|foundational identity)|who are you)[?!.]*\z/i)
         return [Brain::PROFILE, {}]
       end
-      if prompt.match?(/\A(?:identify your available intelligence systems(?:,.*)?|(?:list|show|describe) (?:me )?your intelligence systems|what intelligence systems (?:do you have|are available)|(?:assess|show|check) (?:your )?readiness (?:for|to complete) (?:LTI )?Mission 001)[?!.]*\z/im)
+      inventory = /\A(?:identify|list|show|describe) (?:me )?your (?:available )?intelligence systems(?:, explain what each contributes to your reasoning,)?(?: and assess your readiness (?:for|to complete) (?:LTI )?Mission 001)?[?!.]*(?: Distinguish capabilities you can actually execute from capabilities you only have knowledge of[?!.]*)?\z/i
+      readiness = /\A(?:what intelligence systems (?:do you have|are available)|(?:assess|show|check) (?:your )?readiness (?:for|to complete) (?:LTI )?Mission 001)[?!.]*\z/i
+      if prompt.match?(inventory) || prompt.match?(readiness)
         return [BrainOperations::CATALOG, {}]
       end
       if prompt.match?(/\A(?:show|recall|review) (?:your |my )?(?:validated )?(?:experience|reasoning receipts)[?!.]*\z/i)

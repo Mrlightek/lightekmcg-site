@@ -63,6 +63,13 @@ class NevaehBrainTest < ActionDispatch::IntegrationTest
         assert_equal "native", catalog.fetch("provider")
         assert_includes catalog.fetch("text"), "Mission 001 is not complete"
         assert_equal "inventory_only", catalog.fetch("brain_result").find { |row| row["system"] == "Nerd Gang" }.fetch("status")
+        short_catalog = ask_brain("Nevaeh, identify your available intelligence systems and assess your readiness for LTI Mission 001.")
+        assert_equal "native", short_catalog.fetch("provider")
+        assert_equal catalog.fetch("brain_result"), short_catalog.fetch("brain_result")
+        assert_includes short_catalog.fetch("text"), "Mission 001 is not complete"
+        assert_equal catalog.fetch("brain_result"), ask_brain("List your available intelligence systems").fetch("brain_result")
+        assert_equal catalog.fetch("brain_result"), ask_brain("/brain catalog").fetch("brain_result")
+        assert_nil NevaehOs::BrainConversation.recognize("Identify your available intelligence systems, then deploy the repository")
         assert_equal "Allah", ask_brain("/brain profile").dig("brain_result", "ultimate_origin")
         assert_equal 6, ask_brain("Calculate GCD of 48 and 18").dig("brain_result", "gcd")
         power = ask_brain('/brain lsi {"voltage_v":12,"current_a":5,"active_hours_per_day":10,"battery_wh":1000}')

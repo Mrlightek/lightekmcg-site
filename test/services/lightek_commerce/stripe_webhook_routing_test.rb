@@ -47,14 +47,24 @@ class LightekCommerceStripeWebhookRoutingTest < ActiveSupport::TestCase
     stripe_event.data.object.define_singleton_method(:payment_status) { "paid" }
     transaction = Struct.new(:invoice).new(nil)
     settled = []
-    LightekCommerce::StripeEvents.stub(:process!, ->(*) { flunk "Commerce intercepted SUSU payment" }) do
-      DymondBank::StripeWebhookService.stub(:transaction_for, transaction) do
-        DymondBank::BillingService.stub(:succeed_transaction!, ->(txn) { settled << txn }) do
+    billing_service = DymondBank::BillingService
+    original = billing_service.method(:succeed_transaction!).super_method
+    assert_equal billing_service.singleton_class, original.owner
+
+    # Stub the implementation below the settlement wrapper. Aliasing the
+    # prepended method into the class would make later calls recurse.
+    billing_service.define_singleton_method(:succeed_transaction!) { |txn| settled << txn }
+    begin
+      LightekCommerce::StripeEvents.stub(:process!, ->(*) { flunk "Commerce intercepted SUSU payment" }) do
+        DymondBank::StripeWebhookService.stub(:transaction_for, transaction) do
           DymondBank::StripeWebhookService.process!(stripe_event)
         end
       end
+    ensure
+      billing_service.define_singleton_method(:succeed_transaction!, original)
     end
-    assert_equal [transaction], settled
+    assert_equal original, billing_service.method(:succeed_transaction!).super_method
+    assert_equal [ transaction ], settled
   end
 
   test "unrelated Stripe event stays with Dymond Bank" do

@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "lineage": "paint.litres",
+  "version": 1,
+  "domain": "construction",
+  "tags": [
+    "paint",
+    "coverage"
+  ],
+  "summary": "litres of paint for an area",
+  "inputs": [
+    {
+      "name": "area",
+      "concept": "area",
+      "unit": "m2"
+    }
+  ],
+  "output": {
+    "name": "litres",
+    "concept": "paint",
+    "unit": "l"
+  },
+  "parameters": {
+    "coverage": {
+      "default": "10",
+      "unit": "m2/l"
+    }
+  },
+  "conditions": [
+
+  ],
+  "procedure": {
+    "steps": [
+
+    ],
+    "result": [
+      "div",
+      [
+        "v",
+        "area"
+      ],
+      [
+        "v",
+        "coverage"
+      ]
+    ]
+  },
+  "evidence": {
+    "vectors": [
+      {
+        "in": {
+          "area": "20"
+        },
+        "out": "2"
+      },
+      {
+        "in": {
+          "area": "35"
+        },
+        "out": "7/2"
+      },
+      {
+        "in": {
+          "area": "7/2"
+        },
+        "out": "7/20"
+      }
+    ]
+  },
+  "dependencies": [
+
+  ],
+  "id": "741a320a5c1456e74ad1fab4bc8d92510b4440d44bfa06cb51a2a455d3ed9f26"
+}

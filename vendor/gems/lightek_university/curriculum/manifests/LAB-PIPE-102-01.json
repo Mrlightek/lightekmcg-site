@@ -1,0 +1,333 @@
+{
+  "schema_version": 1,
+  "lab_id": "LAB-PIPE-102-01",
+  "lab_version": "1.0.0",
+  "title": "Telemetry and branch triage",
+  "track": "pipeline_engineering",
+  "stage": 2,
+  "inputs": [
+    {
+      "path": "inputs/pipeline_engineering.gpl",
+      "sha256": "368c02a61fcf4bebf68f4bc09b4c58d2ef0bb5b459a16605d9cdde4e8afa153a",
+      "source": "submission"
+    },
+    {
+      "path": "inputs/pipeline_engineering.dxf",
+      "sha256": "1937315f58f28df3638f2345260a543a50cea9d39bec6a5a614f4b571c969280",
+      "source": "submission"
+    },
+    {
+      "path": "inputs/pipeline_engineering-2.json",
+      "sha256": "de7de4383d19743aef1917275533144bfe78590a2abf3735fc5c15e22c740a74",
+      "source": "submission"
+    }
+  ],
+  "outputs": [
+    {
+      "path": "outputs/graphics.json",
+      "format": "json",
+      "min_bytes": 2
+    },
+    {
+      "path": "outputs/cad.json",
+      "format": "json",
+      "min_bytes": 2
+    },
+    {
+      "path": "outputs/sequence.json",
+      "format": "json",
+      "min_bytes": 2
+    },
+    {
+      "path": "outputs/delivery.json",
+      "format": "json",
+      "min_bytes": 2
+    },
+    {
+      "path": "outputs/frame-0001.png",
+      "format": "png",
+      "min_bytes": 64
+    },
+    {
+      "path": "outputs/frame-0002.png",
+      "format": "png",
+      "min_bytes": 64
+    },
+    {
+      "path": "outputs/frame-0003.png",
+      "format": "png",
+      "min_bytes": 64
+    }
+  ],
+  "steps": [
+    {
+      "id": "graphics",
+      "script": "steps/graphics.rb",
+      "sha256": "e9e926b576e9a44e7f6f1ebb2a258b2c9e04642e3a43bbd582032a4eecdf53af",
+      "timeout_ms": 5000,
+      "runtime": "ruby",
+      "args": [
+        "inputs/pipeline_engineering.gpl"
+      ]
+    },
+    {
+      "id": "cad",
+      "script": "steps/cad.rb",
+      "sha256": "94603d092ab886575ed34884f32a59561ab50cc50cc927ba4a25a29160ca7db8",
+      "timeout_ms": 5000,
+      "runtime": "ruby",
+      "args": [
+        "inputs/pipeline_engineering.dxf"
+      ]
+    },
+    {
+      "id": "motion",
+      "script": "steps/motion.cjs",
+      "sha256": "9d3cb39f07bf8d8e041f04a303f73c487522551e5a192e9fcc59053b2e897179",
+      "timeout_ms": 5000,
+      "runtime": "node",
+      "args": [
+        "inputs/pipeline_engineering-2.json"
+      ]
+    },
+    {
+      "id": "render",
+      "script": "steps/render.rb",
+      "sha256": "e947672ef9ce34c330c655da9c21c07fa9c064dbd45d5cdee0a5252a833d935c",
+      "timeout_ms": 5000,
+      "runtime": "ruby",
+      "args": [
+        "critique"
+      ]
+    }
+  ],
+  "rubric": {
+    "execution_reproducibility": [
+      {
+        "id": "clean_replay",
+        "points": 15,
+        "check": {
+          "kind": "deterministic"
+        }
+      },
+      {
+        "id": "stage_execution",
+        "points": 10,
+        "check": {
+          "kind": "steps_succeeded"
+        }
+      }
+    ],
+    "pipeline_handoff_integrity": [
+      {
+        "id": "source_intake",
+        "points": 10,
+        "check": {
+          "kind": "inputs_valid"
+        }
+      },
+      {
+        "id": "declared_artifacts",
+        "points": 10,
+        "check": {
+          "kind": "outputs_valid"
+        }
+      }
+    ],
+    "craft_spec_fidelity": [
+      {
+        "id": "color_match",
+        "points": 8,
+        "check": {
+          "kind": "metric",
+          "metric": "palette_rgb",
+          "op": "eq",
+          "value": "132-88-176"
+        }
+      },
+      {
+        "id": "correct_swatch",
+        "points": 5,
+        "check": {
+          "kind": "metric",
+          "metric": "swatch",
+          "op": "eq",
+          "value": "Violet"
+        }
+      },
+      {
+        "id": "nominal_width",
+        "points": 6,
+        "check": {
+          "kind": "metric",
+          "metric": "width_mm",
+          "op": "eq",
+          "value": 125
+        }
+      },
+      {
+        "id": "nominal_height",
+        "points": 6,
+        "check": {
+          "kind": "metric",
+          "metric": "height_mm",
+          "op": "eq",
+          "value": 75
+        }
+      }
+    ],
+    "edge_cases_telemetry": [
+      {
+        "id": "matte_integrity",
+        "points": 5,
+        "check": {
+          "kind": "metric",
+          "metric": "alpha_clean",
+          "op": "eq",
+          "value": true
+        }
+      },
+      {
+        "id": "contiguous_timing",
+        "points": 5,
+        "check": {
+          "kind": "metric",
+          "metric": "ticks_contiguous",
+          "op": "eq",
+          "value": true
+        }
+      },
+      {
+        "id": "opaque_coverage",
+        "points": 5,
+        "check": {
+          "kind": "metric",
+          "metric": "opaque_total",
+          "op": "eq",
+          "value": 1125
+        }
+      }
+    ],
+    "documentation_packaging": [
+      {
+        "id": "digest_manifest",
+        "points": 10,
+        "check": {
+          "kind": "metric",
+          "metric": "delivery_hashes_match",
+          "op": "eq",
+          "value": true
+        }
+      },
+      {
+        "id": "delivery_label",
+        "points": 5,
+        "check": {
+          "kind": "metric",
+          "metric": "delivery_purpose",
+          "op": "eq",
+          "value": "critique"
+        }
+      }
+    ]
+  },
+  "telemetry_gates": [
+    {
+      "id": "alpha_gate",
+      "check": {
+        "kind": "metric",
+        "metric": "alpha_clean",
+        "op": "eq",
+        "value": true
+      }
+    },
+    {
+      "id": "frame_count_gate",
+      "check": {
+        "kind": "metric",
+        "metric": "frame_count",
+        "op": "eq",
+        "value": 3
+      }
+    },
+    {
+      "id": "timing_gate",
+      "check": {
+        "kind": "metric",
+        "metric": "fps",
+        "op": "eq",
+        "value": 24
+      }
+    },
+    {
+      "id": "continuity_gate",
+      "check": {
+        "kind": "metric",
+        "metric": "ticks_contiguous",
+        "op": "eq",
+        "value": true
+      }
+    },
+    {
+      "id": "stage_delivery_gate",
+      "check": {
+        "kind": "metric",
+        "metric": "delivery_purpose",
+        "op": "eq",
+        "value": "critique"
+      }
+    },
+    {
+      "id": "package_gate",
+      "check": {
+        "kind": "metric",
+        "metric": "delivery_hashes_match",
+        "op": "eq",
+        "value": true
+      }
+    }
+  ],
+  "should": {
+    "execution_reproducibility": {
+      "id": "replay-clean",
+      "instructions": "Reset the worker output directory and compare both declared build digests."
+    },
+    "pipeline_handoff_integrity": {
+      "id": "repair-handoff",
+      "instructions": "Validate the GIMP palette, DXF profile and timing JSON, then regenerate the declared handoff files."
+    },
+    "craft_spec_fidelity": {
+      "id": "correct-spec",
+      "instructions": "Check swatch Violet, assigned RGB 132-88-176, and 125 \u00d7 75 mm nominal dimensions."
+    },
+    "edge_cases_telemetry": {
+      "id": "repair-alpha-and-ticks",
+      "instructions": "Return the timeline to 3 contiguous ticks and inspect transparent pixels."
+    },
+    "documentation_packaging": {
+      "id": "repair-delivery",
+      "instructions": "Rebuild the critique package and verify every intermediate and frame digest."
+    },
+    "overall": {
+      "id": "retry-baseline",
+      "instructions": "Complete the named remediation drills and re-run the full assessment."
+    },
+    "telemetry": {
+      "id": "restore-telemetry",
+      "instructions": "Inspect each failed gate and compare the two recorded runs before retrying."
+    }
+  },
+  "could": [
+    {
+      "id": "expand-vertical-travel",
+      "instructions": "Extend y travel by four pixels while keeping all cutout edges inside the transparent border and preserving the baseline specification.",
+      "bonus_points": 5,
+      "check": {
+        "kind": "metric",
+        "metric": "y_span",
+        "op": "gte",
+        "value": 6
+      }
+    }
+  ]
+}

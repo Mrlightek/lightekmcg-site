@@ -1,2 +1,70 @@
 #!/usr/bin/env ruby
-exec "./bin/rails", "server", *ARGV
+# frozen_string_literal: true
+
+Dir.chdir(File.expand_path("..", __dir__))
+
+rails = ["./bin/rails", "server", *ARGV]
+environment = ENV["RAILS_ENV"] || ENV["RACK_ENV"] || "development"
+ARGV.each_with_index do |argument, index|
+  case argument
+  when "-e", "--environment"
+    environment = ARGV[index + 1]
+  when /\A(?:--environment=|-e=?)(.+)\z/
+    environment = Regexp.last_match(1)
+  end
+end
+if environment != "development" || ARGV.intersect?(%w[-h --help -v --version])
+  exec(*rails)
+end
+
+def signal_group(signal, pid)
+  Process.kill(signal, -pid)
+rescue Errno::ESRCH
+  nil
+end
+
+children = {}
+shutdown_signal = nil
+%w[INT TERM HUP].each do |signal|
+  Signal.trap(signal) { shutdown_signal ||= signal }
+end
+
+begin
+  puts "Starting Rails and Sidekiq (development)"
+  children[Process.spawn(*rails, pgroup: true)] = "Rails"
+  children[Process.spawn("./bin/bundle", "exec", "sidekiq", "-e", "development", pgroup: true)] = "Sidekiq"
+
+  until shutdown_signal
+    if (result = Process.waitpid2(-1, Process::WNOHANG))
+      pid, status = result
+      warn "#{children.fetch(pid)} exited (#{status}). Shutting down the development stack."
+      break
+    end
+    sleep 0.1
+  end
+
+  exit_code = if shutdown_signal
+    128 + Signal.list.fetch(shutdown_signal)
+  else
+    status.exitstatus || 128 + status.termsig
+  end
+ensure
+  # Sidekiq's default graceful shutdown allows active jobs up to 25 seconds.
+  children.each_key { |pid| signal_group("TERM", pid) }
+  deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 30
+  loop do
+    begin
+      Process.waitpid(-1, Process::WNOHANG)
+    rescue Errno::ECHILD
+      break
+    end
+    if Process.clock_gettime(Process::CLOCK_MONOTONIC) >= deadline
+      children.each_key { |pid| signal_group("KILL", pid) }
+      Process.waitall
+      break
+    end
+    sleep 0.1
+  end
+end
+
+exit exit_code

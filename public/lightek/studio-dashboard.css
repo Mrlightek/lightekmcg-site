@@ -33,16 +33,22 @@
 .production-sidebar a{display:block;padding:9px 10px;color:#b8c2d2;text-decoration:none;border-radius:5px;font-size:12px;font-weight:550;line-height:1.4}
 .production-sidebar a:hover,.production-sidebar a:focus-visible{background:#232a38;color:#f3f5fa}
 .production-sidebar a[aria-current=page]{background:#352d23;color:#f2cc83;box-shadow:inset 2px 0 #dfb467}
-.production-sidebar .production-more-tools{margin-top:14px;border-top:1px solid #303541;padding:8px 0 0}
-.production-sidebar .production-more-tools summary{padding:7px 10px;color:#b8c2d2}
-.production-sidebar .production-more-tools button{margin-top:6px}
 .production-workspace .production-jobs{order:3}
 @media(max-width:800px){
   .production-workspace .production-body{grid-template-columns:minmax(0,1fr)}
   .production-workspace [data-production-navigation]{border-right:0;border-bottom:1px solid #303541}
   .production-sidebar{position:static;padding:8px}
-  .production-sidebar>nav{grid-template-columns:repeat(3,minmax(0,1fr))}
-  .production-sidebar a{display:flex;align-items:center;min-height:44px}
-  .production-sidebar .production-more-tools{margin-top:6px}
-  .production-sidebar .production-more-tools nav{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .production-sidebar{display:flex;align-items:center;gap:10px;overflow-x:auto}
+  .production-sidebar>nav{flex:0 0 auto}
+  .production-sidebar a{display:flex;align-items:center;min-height:38px;white-space:nowrap}
+}
+
+.production-sidebar .production-nav-group { margin-block: 12px; }
+.production-nav-group > span { grid-column: 1 / -1; color: #a6b3c8; padding: 0 10px 2px; font-size: 11px; font-weight: 650; }
+.production-sidebar .production-toolbox-nav { border-bottom: 1px solid #303541; padding-bottom: 10px; }
+.production-sidebar > .vw-btn { margin: 6px 10px; }
+@media(max-width:800px) {
+  .production-sidebar .production-nav-group { display:flex; align-items:center; margin-block:0; border-left:1px solid #303541; padding-left:6px; }
+  .production-sidebar .production-toolbox-nav { border:0; padding:0; }
+  .production-sidebar .vw-btn { white-space:nowrap; }
 }

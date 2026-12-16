@@ -25,6 +25,7 @@ class Dashboard::ApplicationLaunchesController < ApplicationController
       @build_setup = {}
     end
     GatekeeperApplicationTemplate.ensure_native!
+    GatekeeperApplicationTemplate.ensure_workspace!
     @templates = GatekeeperApplicationTemplate.available
     @builds = GatekeeperApplicationTemplate.where(build_status: %w[queued failed]).order(id: :desc).limit(20)
     @nodes = Gatekeeper::Hosting::Access.nodes(current_user).where.not(status: %w[deleting delete_failed decommissioned provisioning]).order(:name)
@@ -69,7 +70,7 @@ class Dashboard::ApplicationLaunchesController < ApplicationController
   end
 
   def create_template
-    GatekeeperApplicationTemplate.create!(params.require(:template).permit(:name, :preview_domain, :kind, :image, :container_port, :credential_slug, :rails_database, :rails_worker, :lightek_application))
+    GatekeeperApplicationTemplate.create!(params.require(:template).permit(:name, :preview_domain, :kind, :image, :container_port, :credential_slug, :rails_database, :rails_worker, :lightek_application, :install_studio))
     redirect_to new_dashboard_application_launch_path, notice: "Application template saved."
   end
 

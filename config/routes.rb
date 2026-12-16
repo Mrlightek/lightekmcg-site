@@ -132,6 +132,7 @@ Rails.application.routes.draw do
   end
 
   # Host Studio routes precede every engine mount.
+  post "/dashboard/studio-broadcasting/local-workspace", to: "dashboard/media_studio#create_local_workspace", as: :dashboard_studio_local_workspace
   post "/dashboard/studio-broadcasting/execute", to: "dashboard/media_studio#workspace_execute", as: :dashboard_studio_execute
   post "/dashboard/studio-broadcasting/uploads", to: "dashboard/media_studio#workspace_upload", as: :dashboard_studio_upload
   get "/dashboard/studio-broadcasting/assets/:id/:flavor", to: "dashboard/media_studio#workspace_asset", as: :dashboard_studio_asset
@@ -338,6 +339,14 @@ end
   get "/api/studio/capabilities", to: "api/studio/capabilities#index", as: :api_studio_capabilities
   get "/employee/software-library", to: "employee/software_library#index", as: :employee_software_library
   get "/dashboard/nevaeh", to: "dashboard/nevaeh_os#index", as: :dashboard_nevaeh_os
+  get "/dashboard/university/workspace", to: "dashboard/university#workspace", as: :university_workspace, format: false
+  scope "/dashboard/university", controller: "dashboard/university", defaults: { format: :json } do
+    get "/", action: :index, as: :dashboard_university
+    get "/labs/:lab_id", action: :lab, constraints: { lab_id: /[A-Z0-9-]+/ }
+    post "/", action: :create
+    get "/:id", action: :show, constraints: { id: /[0-9]+/ }
+    get "/:id/evidence", action: :evidence, constraints: { id: /[0-9]+/ }
+  end
   get "/dashboard/nevaeh/ceo", to: "dashboard/nevaeh_executive#show", as: :dashboard_nevaeh_executive
   get "/dashboard/nevaeh/guide", to: "dashboard/nevaeh_os#guide", as: :dashboard_nevaeh_guide
   get "/dashboard/nevaeh/page-help", to: "dashboard/nevaeh_os#page_help", as: :dashboard_nevaeh_page_help
@@ -362,12 +371,23 @@ end
   post "/dashboard/nevaeh/goals", to: "dashboard/nevaeh_os#goals"
   get "/dashboard/nevaeh/stage", to: "dashboard/nevaeh_os#stage"
   patch "/dashboard/nevaeh/stage", to: "dashboard/nevaeh_os#stage"
+  post "/dashboard/nevaeh/stage/scenes", to: "dashboard/nevaeh_os#stage_scene"
+  post "/dashboard/nevaeh/stage/script/draft", to: "dashboard/nevaeh_os#stage_script_draft"
   patch "/dashboard/nevaeh/stage/script", to: "dashboard/nevaeh_os#stage_script"
   get "/dashboard/nevaeh/assistant", to: "dashboard/nevaeh_os#assistant"
   get "/dashboard/nevaeh/state", to: "dashboard/nevaeh_os#state"
   get "/dashboard/nevaeh/files/*filename", to: "dashboard/nevaeh_os#download", format: false
   post "/dashboard/nevaeh/files", to: "dashboard/nevaeh_os#upload"
   post "/dashboard/nevaeh/ask", to: "dashboard/nevaeh_os#ask"
+  scope "/dashboard/nevaeh/coding", controller: "coding_sessions" do
+    get "/", action: :index, as: :dashboard_nevaeh_coding_workspace
+    post "/", action: :reply, as: :dashboard_nevaeh_coding
+    get "/models", action: :models, as: :dashboard_nevaeh_coding_models
+    get "/sessions", action: :index, as: :dashboard_nevaeh_coding_sessions, defaults: { format: :json }
+    post "/sessions", action: :create
+    get "/sessions/:id", action: :show, as: :dashboard_nevaeh_coding_session, constraints: { id: /[0-9]+/ }
+    post "/sessions/:id/messages/:message_id/run", action: :run, constraints: { id: /[0-9]+/, message_id: /[0-9]+/ }
+  end
   get "/dashboard/nevaeh/actions/:id", to: "dashboard/nevaeh_os#action"
   patch "/dashboard/nevaeh/consent", to: "dashboard/nevaeh_os#consent"
   post "/dashboard/nevaeh/memories", to: "dashboard/nevaeh_os#remember"
@@ -1027,10 +1047,16 @@ get "manifest"       => "rails/pwa#manifest",       as: :pwa_manifest
       to: "api/nevaeh#bootstrap"
 
 
+  post "/api/nevaeh/participation/rewards/:request_key/accept", to: "api/nevaeh/participation_rewards#accept"
+
   post "/api/nevaeh/payment_quote",
        to: "api/nevaeh/payment_quotes#create"
 
 
+  post "/api/nevaeh/knowledge/:client_key/contributions", to: "api/nevaeh_knowledge#contribute"
+  get "/api/nevaeh/knowledge/:client_key/contributions/:digest", to: "api/nevaeh_knowledge#receipt"
+  get "/api/nevaeh/knowledge/:client_key/sync", to: "api/nevaeh_knowledge#sync"
+  post "/api/nevaeh/knowledge/:client_key/solve", to: "api/nevaeh_knowledge#solve"
   post "/api/nevaeh/execute",
        to: "api/nevaeh#execute"
 

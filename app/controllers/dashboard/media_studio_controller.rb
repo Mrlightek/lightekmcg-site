@@ -3,7 +3,7 @@ class Dashboard::MediaStudioController < Dashboard::SettingsHomeController
   include StudioBlobStreaming
 
   skip_before_action :require_settings_operator!
-  before_action :load_context
+  before_action :load_context, except: :create_local_workspace
   protect_from_forgery with: :exception
   before_action { response.set_header("Cache-Control", "private, no-store") }
   rescue_from LightekPwa::Policy::Denied, with: :denied
@@ -13,6 +13,7 @@ class Dashboard::MediaStudioController < Dashboard::SettingsHomeController
   rescue_from ActiveRecord::RecordInvalid, ActiveRecord::StaleObjectError, ActiveRecord::RecordNotDestroyed, ArgumentError, with: :invalid
 
   def index
+    @local_workspace_setup = local_workspace_setup? && @sites.empty?
     return unless @site
     access=Studio::PwaAccess.new("user_id"=>current_user.id,"site_id"=>@site.id)
     scoped=access.projects.where(site_id:@site.id)
@@ -30,6 +31,20 @@ class Dashboard::MediaStudioController < Dashboard::SettingsHomeController
     @stats = {"Published titles"=>posts.where(moderation_state: "published").count, "OTT applications"=>applications.count,
       "Channels on air"=>channels.where(status: "published").count, "Broadcasts sending"=>@live.where(status: "live").count}
   end
+  def create_local_workspace
+    return head :forbidden unless local_workspace_setup?
+
+    site = current_user.with_lock do
+      DymondSite::Site.find_or_create_by!(host: "studio-#{current_user.id}.test", tenant: current_user) do |workspace|
+        workspace.name = "Lightek Studio (local)"
+      end.tap do |workspace|
+        LightekPwa::Application.find_or_create_by!(site: workspace) { |application| application.name = workspace.name }
+      end
+    end
+    destination = params[:nevaeh_embed] == "1" ? dashboard_nevaeh_os_path(studio: 1) : dashboard_media_studio_path(site_id: site.id)
+    redirect_to destination, status: :see_other
+  end
+
   def confirm_project_deletion
     @project = editable_projects.find(params[:id])
   end
@@ -46,9 +61,9 @@ class Dashboard::MediaStudioController < Dashboard::SettingsHomeController
       raise ActiveRecord::RecordNotFound unless @scene.studio_project.site_id==@site.id
     end
     mode=params[:workspace].presence || "edit"
-    raise ArgumentError,"Choose an available production workspace" unless %w[shots ai workflows media color stage edit cast scene camera deliver performance 3d timeline script publish music].include?(mode)
+    raise ArgumentError,"Choose an available production workspace" unless %w[shots ai workflows media color stage edit cast scene camera look assets deliver performance 3d timeline script publish music tools].include?(mode)
     @workspace_mode=mode
-    @advanced_workspace = params[:advanced] == "1" || %w[shots scene camera script music 3d].include?(mode)
+    @advanced_workspace = params[:advanced] != "0"
   end
   # Native Dashboard transport; user, site and origin are always server supplied.
   def workspace_execute
@@ -61,6 +76,10 @@ class Dashboard::MediaStudioController < Dashboard::SettingsHomeController
     payload.merge!("user_id"=>current_user.id,"site_id"=>@site.id,"origin"=>request.base_url,"scope_site"=>true)
     result=if slug=="studio.pwa.bootstrap"
       Studio::Workers::Pwa.perform("bootstrap",payload.merge("scope_site"=>true))
+    elsif slug=="studio.workspace.blender.bridge.catalog"
+      runtime = Studio::Workstations::Runtime
+      NevaehOs::BlenderBridge.toolbox(current_user).merge(workstation_available: runtime.secret_path.file?,
+        workstation_addon_configured: runtime.addon_configured?)
     elsif slug=="studio.scene_object.transform"
       scene=Studio::PwaAccess.new(payload).scene!(payload.fetch("scene_id"))
       raise ActiveRecord::RecordNotFound unless scene.studio_project.site_id==@site.id
@@ -84,7 +103,13 @@ class Dashboard::MediaStudioController < Dashboard::SettingsHomeController
 
   def workspace_upload
     LightekPwa::Policy.new(user:current_user,site:@site).authorize!("studio")
-    result=Studio::Assets::Upload.call(file:params.require(:file),user:current_user,site:@site,purpose:"studio_asset")
+    result = if params[:purpose] == Studio::VoiceProfiles::PURPOSE
+      LightekPwa::Network.require_local_write!(user: current_user, site: @site)
+      Studio::VoiceProfiles.create!(user: current_user, site: @site, file: params.require(:file),
+        name: params[:name], permission: params[:permission], key: params[:request_key])
+    else
+      Studio::Assets::Upload.call(file: params.require(:file), user: current_user, site: @site, purpose: "studio_asset")
+    end
     render json:result,status: :created
   rescue ArgumentError => error
     render json:{error:error.message},status: :unprocessable_entity
@@ -93,7 +118,21 @@ class Dashboard::MediaStudioController < Dashboard::SettingsHomeController
   def workspace_asset
     LightekPwa::Policy.new(user:current_user,site:@site).authorize!("studio")
     access=Studio::PwaAccess.new("user_id"=>current_user.id,"site_id"=>@site.id)
+    if params[:flavor] == "cutout-source"
+      blob = Studio::Performance::Cast.library_photo(access, params[:id])
+      response.headers["Cache-Control"] = "private, no-store"
+      return stream_blob(blob)
+    end
     asset=StudioAsset.for_actor(access).where(site_id:@site.id).find(params[:id])
+    if params[:flavor] == "illustration-reference"
+      raise ActiveRecord::RecordNotFound unless asset.owner_id == current_user.id
+
+      blob = Studio::NativeBlender::Artwork.illustration_reference(asset)
+      raise ActiveRecord::RecordNotFound unless blob && %w[image/jpeg image/png image/webp].include?(blob.content_type)
+
+      response.headers["Cache-Control"] = "private, no-store"
+      return stream_blob(blob)
+    end
     flavor={"input"=>:ai_input,"original"=>:file,"native"=>:native,"bundle"=>:bundle,"proxy"=>:proxy,"thumbnail"=>:thumbnail}.fetch(params[:flavor]) { raise ActiveRecord::RecordNotFound }
     attachment=asset.public_send(flavor)
     raise ActiveRecord::RecordNotFound unless attachment.attached?
@@ -164,6 +203,11 @@ class Dashboard::MediaStudioController < Dashboard::SettingsHomeController
     back("Stop requested. The capture connection will close on its next heartbeat.")
   end
   private
+  def local_workspace_setup?
+    Rails.env.development? && request.local? && %w[localhost 127.0.0.1 ::1 [::1]].include?(request.host) &&
+      current_user&.role == "super_admin"
+  end
+
   def load_context
     @sites = Studio::Broadcasting::Access.sites(current_user).order(:name)
     @site = Studio::Broadcasting::Access.site(user: current_user, host: request.host, id: params[:site_id])

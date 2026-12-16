@@ -25,6 +25,7 @@ ActiveRecord::Base.establish_connection(adapter:'sqlite3',database:':memory:')
 ActiveRecord::Schema.verbose = false
 class ApplicationRecord < ActiveRecord::Base
   primary_abstract_class
+  def self.has_one_attached(*) = nil
 end
 class User < ApplicationRecord; end
 module Rails

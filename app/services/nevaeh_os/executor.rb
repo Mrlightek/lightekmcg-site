@@ -15,12 +15,18 @@ module NevaehOs
       Agents.authorize!(command,actor)
       raise ArgumentError, 'Account is unavailable' unless actor.persisted?
       case command.fetch('kind')
+      when 'local_blender_preview'
+        LocalBlenderPreview.authorize!(actor)
+      when 'local_blender_operator'
+        BlenderBridge.authorize!(actor)
       when 'live_show'
         LiveShow.authorize!(actor, command)
       when 'public_relations'
         PublicRelations.authorize!(actor, command)
       when 'website_marketing'
         WebsiteMarketing.authorize!(actor, command)
+      when "reasoning"
+        Reasoning.authorize!(actor, command)
       when 'website_page'
         WebsitePages.authorize!(actor,command)
       when 'specialist_review'
@@ -44,6 +50,10 @@ module NevaehOs
           raise ArgumentError, 'Choose a positive business website ID' unless command['site_id'].to_s.match?(/\A[1-9][0-9]{0,17}\z/)
           Studio::Director::Producer.authorize!(actor, DymondSite::Site.find(command.fetch('site_id')))
           Studio::Director::Producer.normalize(command.fetch('values'))
+        elsif command['operation']=='animated_short'
+          raise ArgumentError, 'Choose a positive business website ID' unless command['site_id'].to_s.match?(/\A[1-9][0-9]{0,17}\z/)
+          AnimatedShort.verify_cast!(actor: actor, site: DymondSite::Site.find(command.fetch('site_id')),
+            values: command.fetch('values'), cast: command['cast_bindings'])
         elsif command['operation']=='retry'
           Studio::Director::Producer.voice_operation!(command.fetch('id'), actor: actor)
         elsif command['operation']=='rehearse'
@@ -161,12 +171,18 @@ module NevaehOs
       actor = authorize!(action)
       command = action.command
       case command.fetch('kind')
+      when 'local_blender_preview'
+        LocalBlenderPreview.run!(action)
+      when 'local_blender_operator'
+        BlenderBridge.enqueue!(action)
       when 'live_show'
         LiveShow.prepare!(actor, command, action.id)
       when 'public_relations'
         PublicRelations.perform!(actor: actor, command: command, action_id: action.id)
       when 'website_marketing'
         WebsiteMarketing.perform!(actor: actor, command: command, action_id: action.id)
+      when "reasoning"
+        Reasoning.new(action: action, actor: actor).call
       when 'website_page'
         WebsitePages.create!(actor:actor,command:command)
       when 'specialist_review'
@@ -189,6 +205,7 @@ module NevaehOs
         producer = Studio::Director::Producer
         case command.fetch('operation')
         when 'start' then producer.start!(actor: actor, site: DymondSite::Site.find(command.fetch('site_id')), values: command.fetch('values'), request_key: "nevaeh-production-#{action.id}")
+        when 'animated_short' then AnimatedShort.start!(actor: actor, site: DymondSite::Site.find(command.fetch('site_id')), values: command.fetch('values'), cast: command.fetch('cast_bindings'), action_id: action.id)
         when 'status' then producer.receipt(producer.find!(command.fetch('id'), actor: actor), actor: actor)
         when 'rehearse' then Studio::Director::Rehearsal.start!(production:Studio::Director::Rehearsal.production!(command.fetch('id'),actor:actor),actor:actor,values:command.fetch('values',{}),request_key:"nevaeh-rehearsal-#{action.id}")
         when 'rehearsal_status' then Studio::Director::Rehearsal.receipt(Studio::Director::Rehearsal.find!(command.fetch('id'),actor:actor),actor:actor)

@@ -74,17 +74,23 @@ export function studioApi(host) {
     if (data.status !== 'completed') throw Error(data.error || 'Studio could not complete this action.');
     return rewrite(data.result);
   }
-  async function upload(file, projectId, key = requestKey()) {
+  async function uploadMedia(file, fields) {
     const body = new FormData();
     body.append('file',file);
-    body.append('purpose','studio_asset');
+    Object.entries(fields).forEach(([name,value])=>body.append(name,value));
     const response = await fetch(host ? prefix + '/uploads' + query : '/api/lightek/pwa/uploads', {
       method:'POST',credentials:'same-origin',
       headers:host ? {'X-CSRF-Token':host.dataset.csrfToken,Accept:'application/json'} : window.nevaeh.csrfHeaders(),
       body
     });
-    const data = await window.nevaeh.parseResponse(response);
+    return window.nevaeh.parseResponse(response);
+  }
+  async function upload(file, projectId, key = requestKey()) {
+    const data = await uploadMedia(file,{purpose:'studio_asset'});
     return call('asset.import',{signed_id:data.signed_id,name:file.name.slice(0,160),request_key:key,project_id:projectId});
+  }
+  function uploadVoiceProfile(file, fields) {
+    return uploadMedia(file,{...fields,purpose:'studio_voice_sample'});
   }
   async function converse(payload) {
     return (await window.nevaeh.execute({capability:'nevaeh.conversation',payload})).result;
@@ -98,7 +104,7 @@ export function studioApi(host) {
     if (site) params.set('site_id',site);
     return prefix + '/workspace' + (scene ? '/' + scene : '') + '?' + params;
   }
-  return {call,upload,converse,onActivity,dashboard:!!host,site,advanced,pipeline:"/studio/pipeline"+query,
+  return {call,upload,uploadVoiceProfile,converse,onActivity,dashboard:!!host,site,advanced,pipeline:"/studio/pipeline"+query,
     characterBuilder:host?advanced(null,'stage')+'#/studio/rigged':'#/studio/rigged',
     native:(scene,workspace)=>host?advanced(scene,workspace):`#/studio/${scene}/${workspace}`,
     editor:(kind,scene)=>{

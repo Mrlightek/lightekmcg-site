@@ -123,6 +123,28 @@ bin/rails db:prepare
 bin/rails zeitwerk:check
 ```
 
+### Nevaeh on Intel macOS Big Sur
+
+With the Rails development dependencies installed, run `bin/nevaeh-bigsur serve` in one terminal. It downloads and verifies Ollama 0.3.14, then keeps it running on `127.0.0.1:11435`. The pinned binary targets macOS 11.3 or newer.
+
+In a second terminal, run `bin/nevaeh-bigsur ping` to download `granite3-moe:1b` on first use and verify a Rails completion. Run `bin/nevaeh-bigsur dev` to start Rails and Sidekiq together with Nevaeh's local model enabled. Both use the same environment and stop together on Ctrl-C. To compare instruction-following and response time, run `bin/nevaeh-bigsur check` and then `LLM_MODEL=granite3-moe:3b bin/nevaeh-bigsur check` while Ollama is running. Both runs use the same prompts and print the replies and elapsed time. Use `bin/nevaeh-bigsur studio-check` in place of `check` to compare model answers about actual Studio workflows against the documentation. In chat, the supported Studio guides show the documented instructions directly. The runtime and model files live under `~/Library/Application Support/Lightek/Nevaeh`.
+
+For spoken replies, the Big Sur dev profile uses Samantha and requires `ffmpeg` and `ffprobe` on PATH. To use another installed macOS voice for Nevaeh, set `LIGHTEK_BIG_SUR_VOICE_NAME` before starting the dev profile. List the installed voices with `say -v '?'`. If you have installed Kokoro locally, set `LIGHTEK_VOICE_PYTHON` and `LIGHTEK_VOICE_MODELS` before starting the dev profile to use that runtime.
+
+### Preview a local Blender scene from Nevaeh
+
+Install the Lightek Studio Blender 3.4.3 add-on in Blender 3.6. Headless previews also accept 3.3.2, 3.3.0, and 3.2.0. Nevaeh looks for the add-on in `~/Library/Application Support/Blender/3.6/scripts/addons/lightek_blender_tools` and Blender in `/Applications/Blender.app` or on your PATH.
+
+For a different installation, set `LIGHTEK_BLENDER_ADDON_DIR` to the absolute path of the installed add-on folder or `BLENDER_BIN` to the absolute path of the Blender executable in the ignored `.env.development.local` file. The `LIGHTEK_BLENDER_ADDON_ZIP` setting remains available for ZIP-based setups.
+
+Run `bin/dev` or `bin/nevaeh-bigsur dev` with your usual local database configuration. Sign in as the local development super admin and ask **Make a preview of this Blender scene** in the Nevaeh drawer, or use `/blender preview`. Without a saved scene, Nevaeh renders the **Studio Camera Demo**, a three-second camera move, using the add-on’s **Render Preview MP4** operator. To preview your own scene, set `LIGHTEK_BLENDER_PREVIEW_SOURCE` to an absolute path to a saved `.blend` with a camera and packed resources, then restart both processes. Nevaeh renders a copy of the saved scene.
+
+### Run desktop Blender tools from Nevaeh
+
+Install the companion bridge in Blender to use the active project and selection from Nevaeh. See [Studio and Blender from Nevaeh](docs/nevaeh/tutorials/studio.md#run-the-desktop-blender-add-on) for setup, supported tool discovery and desktop receipts.
+
+### Deployment
+
 The standard production topology runs Rails natively under Apache Passenger. Docker supplies configured dependencies and isolated media runtimes; explicitly containerized application installations also have a supported adapter. Inspect `docker-compose.yml`, the deployment profile and existing environment before starting or rebuilding services.
 
 Use **develop → release → main** for promotion. Run migrations and restart the relevant Rails, Sidekiq and Cable processes through the existing deployment pipeline. Use Customer Updates for selected installations, one account or a matching fleet; an update to the central app does not automatically prove that every independent client has received it. Preserve persistent data, environment settings and the original Vault wrapping key.

@@ -44,6 +44,23 @@ module Api
       raise ArgumentError,"Use a JSON object for action inputs" if raw_payload && !raw_payload.respond_to?(:to_unsafe_h)
       payload=raw_payload ? raw_payload.to_unsafe_h : {}
 
+      if NevaehOs::Brain::CAPABILITIES.include?(capability)
+        site = LightekPwa::SiteContext.resolve(request.host)
+        result = NevaehOs::Brain.call(actor: actor, site: site, capability: capability, payload: payload)
+        return render json: { capability: capability, status: "completed", result: result }
+      end
+
+      if capability == NevaehOs::ParticipationGoal::CAPABILITY
+        raise LightekPwa::Policy::Denied, "An active account is required" unless LightekPeople::LifecycleAccess.active?(actor)
+        site = LightekPwa::SiteContext.resolve(request.host)
+        LightekPwa::Policy.new(user: actor, site: site).authorize!("money")
+        return render json: { capability: capability, status: "completed", result: NevaehOs::ParticipationGoal.call(payload) }
+      end
+
+      if [ NevaehOs::Reasoning::SOLVE, NevaehOs::Reasoning::STATUS ].include?(capability)
+        return structured_reasoning(actor, capability, payload)
+      end
+
       subject =
         resolve_subject(
           params[:subject]
@@ -153,14 +170,14 @@ module Api
             work_item.id
         }, status: :accepted
       end
-    rescue Studio::Compute::Guardrails::Limit => error
+    rescue ::Studio::Compute::Guardrails::Limit => error
       render json:{status:"failed",error:error.message,suggestion:error.suggestion},status: :unprocessable_entity
     rescue ActionController::ParameterMissing,
            ActiveRecord::RecordNotFound,
            ArgumentError, KeyError,
-           Susu::Workers::Pwa::AccessDenied,
-           LightekSocial::AccessDenied,
-           LightekCommunity::AccessDenied,
+           ::Susu::Workers::Pwa::AccessDenied,
+           ::LightekSocial::AccessDenied,
+           ::LightekCommunity::AccessDenied,
            ActiveRecord::RecordInvalid => error
 
       render json: {
@@ -192,6 +209,26 @@ module Api
     end
 
     private
+
+    def structured_reasoning(actor, capability, payload)
+      site = LightekPwa::SiteContext.resolve(request.host)
+      service = NevaehOs::Reasoning
+      if capability == service::SOLVE
+        command = service.command(site: site, payload: payload)
+        action = NevaehOs::Dispatch.submit!(actor: actor, command: command, request_key: payload.fetch("request_key"))
+      else
+        unless payload.keys == [ "action_id" ] && service::ID.match?(payload["action_id"].to_s)
+          raise ArgumentError, "Use a reasoning action ID"
+        end
+        action = NevaehOsAction.where(user: actor)
+          .where("command @> ?", { "kind" => service::KIND, "site_id" => site.id }.to_json).find(payload["action_id"])
+      end
+      receipt = NevaehOs::Receipts.for(action)
+      status = action.status == "pending" ? :accepted : :ok
+      render json: receipt, status: status
+    rescue Gatekeeper::AuthorizationDenied => error
+      render json: { status: "failed", error: error.message }, status: :forbidden
+    end
 
     def conversation(actor)
       NevaehOs::Conversation.new(actor:actor,host:request.host,origin:request.base_url)

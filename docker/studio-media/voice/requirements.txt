@@ -11,3 +11,5 @@ packaging==26.3
 phonemizer==3.6.0
 protobuf==7.36.2
 typing_extensions==4.16.0
+sherpa-onnx==1.12.39
+sherpa-onnx-core==1.12.39

@@ -1,0 +1,65 @@
+.studio-toolbox {
+  --toolbox-border: #354052;
+  display: grid;
+  gap: 18px;
+  max-width: 1280px;
+  margin-inline: auto;
+  padding: 24px;
+  color: #edf2fa;
+  background: #101622;
+}
+.studio-toolbox h1, .studio-toolbox h2 { margin: 0 0 8px; }
+.studio-toolbox p { margin: 4px 0 12px; color: #b7c3d7; }
+.studio-toolbox-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: start; gap: 12px; }
+.studio-toolbox-editors {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  gap: 8px;
+}
+.studio-toolbox-editors a, .studio-toolbox-card {
+  border: 1px solid var(--toolbox-border);
+  background: #192130;
+  border-radius: 8px;
+  padding: 14px;
+}
+.studio-toolbox-editors a { color: #f6dfab; text-decoration: none; }
+.studio-toolbox-editors a:hover, .studio-toolbox-editors a:focus-visible { border-color: #f0c978; }
+.studio-toolbox small { display: block; color: #b7c3d7; margin-top: 4px; }
+.studio-toolbox-filter { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 12px; }
+.studio-toolbox-filter label,.studio-toolbox-options label { display: grid; gap: 6px; }
+.studio-toolbox-options { margin-top: 10px; }
+.studio-toolbox-options label { margin-top: 8px; }
+.studio-toolbox-filter input, .studio-toolbox-filter select,.studio-toolbox-options textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 42px;
+  border: 1px solid var(--toolbox-border);
+  border-radius: 6px;
+  padding: 8px;
+  color: #edf2fa;
+  background: #121925;
+  font: inherit;
+}
+.studio-toolbox-count { padding-top: 10px; }
+.studio-toolbox-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  max-height: 540px;
+  overflow: auto;
+  gap: 6px;
+}
+.studio-toolbox-list article {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px;
+  border-bottom: 1px solid var(--toolbox-border);
+}
+.studio-toolbox [data-toolbox-result]:not(:empty) { margin-top: 12px; color: #f6dfab; }
+@media (max-width: 600px) {
+  .studio-toolbox { padding: 12px; }
+  .studio-toolbox-filter { grid-template-columns: 1fr; }
+}

@@ -1,0 +1,14 @@
+# frozen_string_literal: true
+
+class CreateLightekUniversityLedgers < ActiveRecord::Migration[8.0]
+  def up
+    create_table :lightek_university_ledgers, id: :string, primary_key: :name do |table|
+      table.binary :ledger_jsonl, null: false
+    end
+    execute("INSERT INTO lightek_university_ledgers (name, ledger_jsonl) VALUES ('primary', '')")
+  end
+
+  def down
+    drop_table :lightek_university_ledgers
+  end
+end

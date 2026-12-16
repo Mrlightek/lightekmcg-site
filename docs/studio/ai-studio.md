@@ -39,6 +39,14 @@ Rendering uses `ExecuteStudioOperationJob`, existing leases/cancellation, CPU co
 
 Preview artifacts cannot enter reusable assets or publishing. **Get 2D export price** creates an immutable full-render snapshot and uses existing Dymond Bank quote/checkout, credentials and canonical signed callback. Only paid final operations execute. Completed full clips can enter the Media Library/Timeline handoff. No new payment credentials or callback are introduced.
 
+### Preview and export a 2D scene
+
+Open your scene in **Studio → Create → 2D Scene & Parallax**. Use **Render 2D preview** to check the motion before requesting a full export. The preview is private and does not require checkout.
+
+1. Pick **Get 2D export price** once your composition is ready.
+2. Review the price. If you want the final clip, select **Continue to payment** and complete checkout.
+3. When the full render finishes, select **Save clip to Media Library**. You can then use that clip in the Timeline.
+
 ### Optional Blender project handoff
 
 Enable **Include editable Blender project with full export** before requesting the export price. The server checks Blender availability before creating that quote. After the existing full-export checkout succeeds, the same operation produces the native MP4 and a downloadable **scene.blend**. Unpaid jobs and private previews cannot create Blender projects. A failed paid export offers **Retry saved export**, reusing the immutable operation and existing payment instead of creating a new charge. The checkbox is opt-in; 2D previews and ordinary video exports keep their independent compositor path.

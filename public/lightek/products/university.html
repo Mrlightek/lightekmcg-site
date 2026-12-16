@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Lightek University</title>
+    <meta
+      name="description"
+      content="Digital Ivy-style academy: credentials earned in real pipeline labs"
+    />
+    <link rel="stylesheet" href="tokens.css" />
+    <link rel="stylesheet" href="components.css" />
+    <link rel="stylesheet" href="utilities.css" />
+    <script src="app-state.js" defer></script>
+    <script src="university.js" defer></script>
+  </head>
+  <body data-pillar="university">
+    <main id="main" tabindex="-1">
+      <div class="wrap mt-4">
+        <a class="btn btn-ghost" href="/dashboard/university/workspace">Run a real University lab</a>
+      </div>
+      <section class="hero">
+        <div class="wrap">
+          <p class="eyebrow">Lightek University &middot; built inside Lightek Intelligence</p>
+          <h1>Credentials earned in the pipeline, never by watching.</h1>
+          <p class="lead">
+            A rigorous, hands-on academy for creators, studio engineers and Lightek Intelligence itself.
+            Every credential is a passed Lightek Studio lab, recorded on <code>main</code> with a SHA-256
+            ledger entry.
+          </p>
+          <div class="row">
+            <a class="btn" href="workspace.html">Open the workspace</a
+            ><a class="btn btn-ghost" href="#explorer">Explore tracks</a>
+          </div>
+        </div>
+      </section>
+      <section id="tiers">
+        <div class="wrap">
+          <h2>Four mastery tiers</h2>
+          <div class="row">
+            <span class="pill pill-tier" data-t="Novice">Novice 0&ndash;39</span>&rarr;<span
+              class="pill pill-tier"
+              data-t="Practitioner"
+              >Practitioner 40&ndash;69</span
+            >&rarr;<span class="pill pill-tier" data-t="Proficient">Proficient 70&ndash;84</span
+            >&rarr;<span class="pill pill-tier" data-t="Ivy Distinction">Ivy Distinction 85+</span>
+          </div>
+        </div>
+      </section>
+      <section id="explorer">
+        <div class="wrap">
+          <p class="eyebrow">Interactive</p>
+          <h2>Track &amp; Syllabus Explorer</h2>
+          <div class="tabs" role="tablist" id="tabs" aria-label="Tracks"></div>
+          <div class="split" id="tp" role="tabpanel"></div>
+        </div>
+      </section>
+      <section id="engine">
+        <div class="wrap">
+          <div class="card elev">
+            <p class="eyebrow">Lightek Intelligence Engine Degree Track</p>
+            <h3>The engine goes to school too</h3>
+            <p>
+              Lightek Intelligence (<code>engine_li_001</code>) runs self-calibration labs to sharpen its
+              own scoring and branch routing, graded by the same deterministic rubrics.
+            </p>
+            <a class="btn" href="workspace.html?candidate=engine_li_001">View engine degree workspace</a>
+          </div>
+        </div>
+      </section>
+      <section id="verify">
+        <div class="wrap">
+          <p class="eyebrow">Public</p>
+          <h2>Credential Verifier</h2>
+          <p>
+            Anyone can check a credential on <code>main</code>. Only the ID, track, tier and status are
+            shown; no learner data.
+          </p>
+          <div class="card verifier">
+            <label class="small"
+              >Credential ID<input
+                type="text"
+                id="vi"
+                placeholder="CRD-GFX-0001"
+                autocomplete="off" /></label
+            ><label class="small"
+              >Hash<input type="text" id="vh" placeholder="sha256:..." autocomplete="off"
+            /></label>
+            <div class="row mt-4">
+              <button class="btn" id="vb">Verify</button
+              ><button class="btn btn-ghost" id="vs">Fill sample</button>
+            </div>
+            <p id="vr" role="status" class="mt-4"></p>
+          </div>
+        </div>
+      </section>
+    </main>
+    <noscript><p class="wrap">Enable JavaScript to try the interactive product demos.</p></noscript>
+  </body>
+</html>

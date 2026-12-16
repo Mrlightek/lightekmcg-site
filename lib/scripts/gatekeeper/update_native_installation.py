@@ -135,6 +135,16 @@ class NativeUpdater:
             "fleet-run", str(self.root), self.profile.get("env_file", "")] + list(args)
         return self.command(command, capture=capture, stdout=stdout)
 
+    def studio_enabled(self):
+        env_file = pathlib.Path(self.profile["env_file"])
+        if not env_file.is_file():
+            return True
+        for line in env_file.read_text().splitlines():
+            key, _, value = line.partition("=")
+            if key == "LIGHTEK_INSTALL_STUDIO":
+                return value.strip().strip('"\'') != "0"
+        return True
+
     def git(self, *args, capture=False):
         return self.as_user(["git", *args], capture=capture)
 
@@ -305,18 +315,19 @@ class NativeUpdater:
                         self.command(["bash", str(self.root / "lib/scripts/refresh_lightek_mail_helpers.sh")])
                     if (self.root / "lib/scripts/setup_session_media_access.py").is_file():
                         self.command(["python3", str(self.root / "lib/scripts/setup_session_media_access.py"), "--app-root", self.profile["app_root"], "--app-user", self.user.pw_name])
-                    if (self.root / "lib/scripts/setup_studio_ai_access.py").is_file():
-                        self.command(["python3", str(self.root / "lib/scripts/setup_studio_ai_access.py"), "--app-root", self.profile["app_root"], "--app-user", self.user.pw_name])
                     if (self.root / "lib/scripts/setup_wordpress_sandbox_access.py").is_file():
                         self.command(["python3", str(self.root / "lib/scripts/setup_wordpress_sandbox_access.py"), "--app-root", self.profile["app_root"], "--app-user", self.user.pw_name])
-                    self.command(["python3", str(self.root / "lib/scripts/setup_studio_docker_access.py"), "--app-user", self.user.pw_name])
                     self.command(["python3", str(self.root / "lib/scripts/nevaeh/install_package_control.py"), "--app-root", str(self.root), "--app-user", self.user.pw_name])
-                    self.as_user(["bash", "lib/scripts/setup_studio_media.sh"])
-                    self.as_user(["bash", "lib/scripts/setup_live_audience.sh"])
-                    self.command(["python3", str(self.root / "lib/scripts/setup_studio_spatial.py"), "--app-root", self.profile["app_root"], "--app-user", self.user.pw_name, "--domain", self.config["domain"], "--env-file", self.profile["env_file"]])
-                    if (self.root / "lib/scripts/setup_studio_workstation.sh").is_file():
-                        self.as_user(["bash", "lib/scripts/setup_studio_workstation.sh"])
-                        self.command(["python3", str(self.root / "lib/scripts/install_studio_workstation.py"), "--app-root", str(self.root), "--app-user", self.user.pw_name, "--app-name", self.root.name, "--domain", self.config["domain"]])
+                    if self.studio_enabled():
+                        if (self.root / "lib/scripts/setup_studio_ai_access.py").is_file():
+                            self.command(["python3", str(self.root / "lib/scripts/setup_studio_ai_access.py"), "--app-root", self.profile["app_root"], "--app-user", self.user.pw_name])
+                        self.command(["python3", str(self.root / "lib/scripts/setup_studio_docker_access.py"), "--app-user", self.user.pw_name])
+                        self.as_user(["bash", "lib/scripts/setup_studio_media.sh"])
+                        self.as_user(["bash", "lib/scripts/setup_live_audience.sh"])
+                        self.command(["python3", str(self.root / "lib/scripts/setup_studio_spatial.py"), "--app-root", self.profile["app_root"], "--app-user", self.user.pw_name, "--domain", self.config["domain"], "--env-file", self.profile["env_file"]])
+                        if (self.root / "lib/scripts/setup_studio_workstation.sh").is_file():
+                            self.as_user(["bash", "lib/scripts/setup_studio_workstation.sh"])
+                            self.command(["python3", str(self.root / "lib/scripts/install_studio_workstation.py"), "--app-root", str(self.root), "--app-user", self.user.pw_name, "--app-name", self.root.name, "--domain", self.config["domain"]])
                 self.migration_started = True
                 self.as_user(["bundle", "exec", "rails", "db:migrate"])
                 if self.config["component"] == "lightek_app":

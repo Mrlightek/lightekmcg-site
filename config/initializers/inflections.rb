@@ -14,3 +14,6 @@
 # ActiveSupport::Inflector.inflections(:en) do |inflect|
 #   inflect.acronym "RESTful"
 # end
+
+# Match the existing Commerce service without changing the inflection of other CSV files.
+Rails.autoloaders.main.inflector.inflect("discount_csv" => "DiscountCSV")

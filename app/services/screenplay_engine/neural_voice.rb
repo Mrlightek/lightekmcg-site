@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 module ScreenplayEngine
   module NeuralVoice
-    VOICES = %w[nevaeh-natural nevaeh-warm].freeze
+    STUDIO_VOICES = %w[studio-female studio-male].freeze
+    VOICES = (%w[nevaeh-natural nevaeh-warm] + STUDIO_VOICES).freeze
     module_function
     def synthesize_playlist!(parts:,root:,voice:,speed:,cancel_if:nil,on_tick:nil)
       script=Rails.root.join('docker/studio-media/voice/playlist.py').to_s
@@ -11,6 +12,10 @@ module ScreenplayEngine
         [ENV.fetch('LIGHTEK_VOICE_PYTHON','python3'),script,'--directory',root]
       end
       Studio::MediaProcess.run!(command,timeout:240,stdin_data:JSON.generate({parts:parts,voice:voice,speed:speed}),cancel_if:cancel_if,on_tick:on_tick)
+    rescue Errno::ENOENT, RuntimeError
+      raise ArgumentError, 'Natural voice is unavailable. Check the local voice runtime or the Studio voice worker.'
+    rescue Timeout::Error
+      raise ArgumentError, 'Natural voice took too long. Try a shorter response.'
     end
     def synthesize!(text:, path:, voice:, speed:, cancel_if: nil)
       script=Rails.root.join('docker/studio-media/voice/synthesize.py').to_s
@@ -25,8 +30,10 @@ module ScreenplayEngine
     rescue Errno::ENOENT
       raise ArgumentError,'Install the natural voice runtime or rebuild the Studio media image'
     rescue Timeout::Error
+      raise ArgumentError, 'Voice generation took too long. Try a shorter line.' if STUDIO_VOICES.include?(voice)
       raise ArgumentError,'Natural voice took too long. Try a shorter response or choose a basic voice in Voice options.'
     rescue RuntimeError
+      raise ArgumentError, 'Studio voice generation is unavailable. Check the Studio voice worker.' if STUDIO_VOICES.include?(voice)
       raise ArgumentError,'Natural voice is unavailable. Check the Studio voice worker or choose a basic voice in Voice options.'
     end
   end

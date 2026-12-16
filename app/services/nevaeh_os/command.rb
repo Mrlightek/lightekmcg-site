@@ -10,6 +10,7 @@ module NevaehOs
       /operations — specialist review tasks, inputs and scheduling examples
       /guide public_relations — releases, outreach and media monitoring
       /guide — open the operating manual and tutorials
+      /university labs · /university status [ID] · /university engine [ID] — lab catalog and account-scoped assessment feedback
       /page commands How do I delegate? — ask the SME for one documentation page
       /describe susu.list — inputs, permissions, examples and verification
       /code Studio CPU — search the engineering code map (administrators)
@@ -50,6 +51,7 @@ module NevaehOs
       /learn https://docs.blender.org/… — import a training page as a draft
       /review ID — review an imported source and create a training dataset draft
       /search Blender — search software documentation and reviewed sources
+      /blender tools [filter] · /blender run OPERATOR {…} — run a tool in your connected Blender window
       /produce catalog · /produce {"site_id":123,"name":"Episode 1","template_key":"comedy"} — reuse production recipes and show bibles
       /produce personalities · /produce story {…} · /produce story_status ID — fictional character templates and cooperating story workers
       /produce blocking {…} — relative positions, gaze, personal space, collision checks and camera depth
@@ -62,6 +64,7 @@ module NevaehOs
       /marketing execute SITE_ID [KIT_ID] — execute the kit’s supported asset and follow-up steps
       /features SITE_ID [KIT_ID] — build a feature page and its captioned overview videos
       /growth SITE_ID — prepare or open today’s business growth plan
+      /market raise — model Lightek share pricing and payouts
       /ceo — executive briefing · /ceo agenda — private schedule and follow-ups
       /status — your recent actions · /briefing — today's operational briefing
       /remember Preferences: I prefer concise replies — offers a memory for consent
@@ -73,6 +76,16 @@ module NevaehOs
     def parse(text)
       raise ArgumentError, 'Message must contain 1–4000 characters' unless text.is_a?(String) && text.strip.length.between?(1,4000)
       q = text.strip
+      if q.match?(%r{\A(?:/blender preview|(?:please )?(?:make|render) (?:a )?preview of (?:this|my|the) blender scene[.!]?)\z}i)
+        return {'kind' => 'local_blender_preview'}
+      end
+      if (match = q.match(%r{\A/blender tools(?: (.+))?\z}i))
+        return { 'kind' => 'blender_bridge_catalog', 'filter' => match[1].to_s.strip }
+      end
+      if (match = q.match(%r{\A(?:/blender run |blender:\s*)([^{}]+?)(?:\s+(\{.*\}))?\z}im))
+        return { 'kind' => 'local_blender_operator', 'operator' => match[1].strip,
+          'options' => match[2] ? JSON.parse(match[2]) : {} }
+      end
       if q.match?(/\A(?:\/?ceo(?: brief(?:ing)?)?|(?:please )?(?:give|show) me (?:my|the) (?:CEO|executive) brief(?:ing)?)[?!.]?\z/i)
         return {'kind' => 'executive_brief'}
       end
@@ -165,6 +178,9 @@ module NevaehOs
         payload=JSON.parse(m[1])
         raise ArgumentError, 'Production input must be an object' unless payload.is_a?(Hash)
         return {'kind'=>'production','operation'=>'start','site_id'=>payload.delete('site_id'),'values'=>payload}.compact
+      end
+      if defined?(AnimatedShort) && (short = AnimatedShort.command(q))
+        return short
       end
       if (m=q.match(/\A(?:please )?(?:make|create|produce)(?: me)? (?:a |an )?(22|42|48)[ -]minute (comedy|procedural|drama) episode (?:called|named) (.+)\z/i))
         durations={'comedy'=>'22','procedural'=>'42','drama'=>'48'}

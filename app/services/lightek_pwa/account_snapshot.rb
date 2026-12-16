@@ -17,7 +17,7 @@ module LightekPwa
       dymond_theme_themes dymond_site_pages dymond_site_sections dymond_site_nav_menus dymond_site_nav_items
       dymond_site_footers dymond_site_site_templates lightek_pwa_applications lightek_pwa_memberships
       lightek_pwa_admin_events lightek_pwa_publication_outboxes lightek_pwa_youtube_uploads
-      studio_projects productions studio_scenes scene_objects creation_jobs artifacts studio_assets studio_operations
+      studio_projects productions studio_scenes scene_objects creation_jobs artifacts studio_assets studio_voice_profiles studio_operations
       studio_publications studio_live_operations studio_remote_renders studio_broadcast_applications
       studio_broadcast_channels studio_broadcast_programs lightek_identity_factors lightek_identity_organization_policies].freeze
     SOCIAL = %w[lightek_social_follows lightek_social_friendships lightek_social_blocks lightek_social_top_people
@@ -174,7 +174,7 @@ module LightekPwa
     def select_media!
       return unless exists?('active_storage_attachments')
       mapping = {'Post'=>'posts', 'Profile'=>'profiles', 'StudioAsset'=>'studio_assets', 'StudioScene'=>'studio_scenes',
-        'StudioOperation'=>'studio_operations', 'Artifact'=>'artifacts', 'StudioPublication'=>'studio_publications',
+        'StudioOperation'=>'studio_operations', 'StudioVoiceProfile'=>'studio_voice_profiles', 'Artifact'=>'artifacts', 'StudioPublication'=>'studio_publications',
         'LightekPwa::Application'=>'lightek_pwa_applications',
         'LightekPwa::YoutubeUpload'=>'lightek_pwa_youtube_uploads'}
       mapping.each do |type, table|

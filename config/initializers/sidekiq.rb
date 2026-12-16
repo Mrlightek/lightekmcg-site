@@ -7,18 +7,20 @@ Sidekiq.configure_server do |config|
   if staging_runner
     config.queues = %w[release_assurance]
   elsif ENV['STUDIO_CPU_WORKER'] != '1'
-    # Reserve a slot for Studio even when the default queue is backed up.
-    config.capsule('studio') do |capsule|
-      capsule.concurrency = 1
-      capsule.queues = %w[studio]
-    end
-    config.capsule('playout') do |capsule|
-      capsule.concurrency = 2
-      capsule.queues = %w[playout]
-    end
-    config.capsule('playout_prepare') do |capsule|
-      capsule.concurrency = 1
-      capsule.queues = %w[playout_prepare]
+    if ENV["LIGHTEK_INSTALL_STUDIO"] != "0"
+      # Reserve a slot for Studio even when the default queue is backed up.
+      config.capsule('studio') do |capsule|
+        capsule.concurrency = 1
+        capsule.queues = %w[studio]
+      end
+      config.capsule('playout') do |capsule|
+        capsule.concurrency = 2
+        capsule.queues = %w[playout]
+      end
+      config.capsule('playout_prepare') do |capsule|
+        capsule.concurrency = 1
+        capsule.queues = %w[playout_prepare]
+      end
     end
     config.capsule('nevaeh_voice') do |capsule|
       capsule.concurrency=1
@@ -30,6 +32,11 @@ Sidekiq.configure_server do |config|
     if File.exist?(schedule_file)
       schedules = YAML.load_file(schedule_file)
       schedules = staging_runner ? schedules.slice("release_assurance") : schedules.except("release_assurance")
+      if ENV["LIGHTEK_INSTALL_STUDIO"] == "0"
+        studio_jobs = schedules.keys.grep(/\Astudio_/)
+        studio_jobs.each { |name| Sidekiq::Cron::Job.destroy(name) }
+        schedules = schedules.except(*studio_jobs)
+      end
       Sidekiq::Cron::Job.load_from_hash schedules
     end
   end

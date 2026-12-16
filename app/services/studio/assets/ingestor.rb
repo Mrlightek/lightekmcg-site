@@ -93,7 +93,7 @@ module Studio
           Studio::MediaProcess.run!(["docker","run","--rm","--name","lightek-asset-#{SecureRandom.hex(8)}","--network","none","--read-only","--cap-drop","ALL","--security-opt","no-new-privileges","--pids-limit","128","--memory","2g","--cpus",Studio::MediaProcess.cpu_limit,"--user", "#{Process.uid}:#{Process.gid}","--tmpfs","/tmp:rw,nosuid,size=512m","-v","#{input_root}:/source:ro","-v","#{Rails.root.join("blender")}:/input:ro","-v","#{root}/out:/output:rw",image,"blender","--background","--factory-startup","--disable-autoexec", "--python-exit-code", "1","--python","/input/import_asset.py","--","/source/#{input_relative}","/output",@asset.kind,*viewport_options], timeout:240)
           %w[asset.glb preview.png asset.json native.blend].each { |name| FileUtils.mv(File.join(root,"out",name),File.join(root,name)) if File.file?(File.join(root,"out",name)) }
         else
-          command = ENV["STUDIO_BPY_PYTHON"].present? ? [ENV["STUDIO_BPY_PYTHON"],script] : [ENV.fetch("BLENDER_BIN","blender"),"--background","--factory-startup","--disable-autoexec", "--python-exit-code", "1","--python",script]
+          command = ENV["STUDIO_BPY_PYTHON"].present? ? [ENV["STUDIO_BPY_PYTHON"],script] : [Studio::NativeBlender::Runtime.executable,"--background","--factory-startup","--disable-autoexec", "--python-exit-code", "1","--python",script]
           run!(command+["--",input,root,@asset.kind,*viewport_options],timeout:240)
         end
       rescue RuntimeError, Timeout::Error => error

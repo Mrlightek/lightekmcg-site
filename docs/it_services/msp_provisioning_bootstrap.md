@@ -27,3 +27,20 @@ Preparation reserves the hostname and checks the catalog without a DNS credentia
 Use a scoped Release Assurance worker connected to the approved Gatekeeper records. It can share the existing control plane’s database and Vault while using its own execution configuration. The worker must support the request's managed zone and exact staging record, use the approved staging Vault reference, and have the staging network allowlist and runtime dependencies specified in the Release Assurance runbook.
 
 Import the reviewed combined candidate in Release Assurance. Attach the approved request ID, exact hostname, a budget no higher than the approval and a lifetime within the existing expiry. **Approve staging deployment** binds the candidate revision and staging request, then queues the isolated installation. The existing control plane can prepare and approve before this worker is available.
+
+## Run on an isolated installer and browser worker
+
+A Gatekeeper operator can hand the install and Chromium work to a dedicated, healthy Gatekeeper node owned by the release operator. Gatekeeper continues to validate the existing request, run the provider and DNS operations, and store the deployment receipt and acceptance evidence. The worker receives the pinned source ref, the synthetic installation inputs, the staging host key, and a temporary installer key for that staging host. Its SSH command starts with a clean environment. The worker requires no PostgreSQL, Redis, or Vault connection.
+
+1. Prepare the worker with Ruby 3.3.6, the candidate's locked gems, Git, Python 3, Node 22, and Playwright 1.62.1 with Chromium. Place Playwright under `/opt/lightek-release-worker/node_modules` and install Chromium as `lightek`. Install the reviewed handoff checkout at `/opt/lightek-release-worker`. Confirm the Gatekeeper operator process has the worker's independently verified SSH host key in its known hosts.
+2. Use the current Dashboard to attach the approved provisioning request to the reviewed candidate. On the Gatekeeper control plane, use a reviewed checkout containing this handoff and the existing control-plane environment. Configure `LIGHTEK_RELEASE_ASSURANCE_RUNNER=1` and the approved `LIGHTEK_RELEASE_ASSURANCE_TEST_NETWORKS` for this operator process. Start the one-request handoff with the exact IDs and SHA from the Dashboard:
+
+   ```sh
+   bin/rails runner script/lightek/release_assurance_handoff.rb -- REQUEST_ID ENVIRONMENT_ID ACTOR_ID WORKER_NODE_ID SOURCE_SHA
+   ```
+
+3. Gatekeeper verifies the worker prerequisites before allocating compute. Review the resulting website verification receipt and acceptance checks in the Dashboard. The command can resume an approved environment or refresh a ready environment with the same worker binding. An interrupted deployment must be reconciled in Gatekeeper before a retry.
+
+For routine queued operation, configure `LIGHTEK_RELEASE_ASSURANCE_WORKER_NODE_ID` on the Gatekeeper UI process before approving the environment and run the existing Release Assurance queue on the Gatekeeper control plane. The approved environment retains its worker identity for install and browser jobs. Preserve the existing production promotion settings and revision-bound approval checks.
+
+If a staging installer fails **after** allocation, the operator can retry the same node by appending the latest failed website deployment operation ID and the existing provider resource ID to the handoff command. Gatekeeper checks the request's approval and expiry, the allocation receipt, the bound worker, and the exact existing DNS record before running the installer. The retry explicitly requires the allocated node. Worker failures list the installer phase in the operation receipt, with installer output and credentials kept out of the response.

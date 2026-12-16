@@ -1,0 +1,52 @@
+[
+  {
+    "operation": "generation",
+    "status": 0,
+    "wall_seconds": 57.045671373000005,
+    "cpu_seconds": 186.596984,
+    "cpu_percent_of_one_core": 327.10103941088374,
+    "peak_rss_mib": 4495.38671875,
+    "library_allocated_bytes_delta": 200704,
+    "runtime_payload_bytes": 4407442764
+  },
+  {
+    "operation": "identical_repeat",
+    "status": 0,
+    "wall_seconds": 0.06612993099997766,
+    "cpu_seconds": 0.063429,
+    "cpu_percent_of_one_core": 95.91572082544806,
+    "peak_rss_mib": 12.875,
+    "library_allocated_bytes_delta": 0,
+    "runtime_payload_bytes": 4407442764
+  },
+  {
+    "operation": "fresh_cli_repeat",
+    "status": 0,
+    "wall_seconds": 0.05369028999996317,
+    "cpu_seconds": 0.05349899999999999,
+    "cpu_percent_of_one_core": 99.6437158376993,
+    "peak_rss_mib": 12.875,
+    "library_allocated_bytes_delta": 0,
+    "runtime_payload_bytes": 4407442764
+  },
+  {
+    "operation": "upstream_recipe_runtime_offline",
+    "status": 1,
+    "wall_seconds": 0.056436287999986234,
+    "cpu_seconds": 0.05613,
+    "cpu_percent_of_one_core": 99.45728535514895,
+    "peak_rss_mib": 12.875,
+    "library_allocated_bytes_delta": 0,
+    "runtime_payload_bytes": 4407442764
+  },
+  {
+    "operation": "offline_manifest_and_png_read",
+    "status": 0,
+    "wall_seconds": 0.031884151999975074,
+    "cpu_seconds": 0.031612999999999995,
+    "cpu_percent_of_one_core": 99.14957123534195,
+    "peak_rss_mib": 10.375,
+    "library_allocated_bytes_delta": 0,
+    "runtime_payload_bytes": 4407442764
+  }
+]

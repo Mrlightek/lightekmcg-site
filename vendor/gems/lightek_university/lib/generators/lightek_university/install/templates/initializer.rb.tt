@@ -1,0 +1,22 @@
+# frozen_string_literal: true
+
+Rails.application.config.to_prepare do
+  LightekUniversity.configure do |config|
+    root = ENV.fetch("LIGHTEK_UNIVERSITY_STATE_DIR") { Rails.root.join("storage", "lightek_university").to_s }
+<% if options[:database] -%>
+    config.storage = LightekUniversityHost::DatabaseStorage.new(evidence_root: root)
+<% else -%>
+    config.storage = LightekUniversity::Storage::FileStore.new(root)
+<% end -%>
+    config.logger = Rails.logger
+    config.signing_key = -> { Rails.application.credentials.dig(:lightek_university, :signing_key) }
+    config.verification_key = -> { Rails.application.credentials.dig(:lightek_university, :verification_key) }
+<% if options[:sidekiq] -%>
+    config.job_runner = ->(payload) { LightekUniversityHost::AssessmentWorker.perform_async(payload) }
+<% else -%>
+    config.job_runner = ->(payload) { LightekUniversityHost::AssessmentJob.perform_later(payload) }
+<% end -%>
+    config.runtime_paths["node"] = ENV.fetch("LIGHTEK_UNIVERSITY_NODE", "node")
+    # Assign config.submission_resolver and config.feedback to your host services.
+  end
+end

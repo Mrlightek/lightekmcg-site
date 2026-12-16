@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title><%= @learner_type == "engine" ? "Lightek Intelligence Lab Results" : "Lightek University Workspace" %></title>
+    <%= csrf_meta_tags %>
+    <%= stylesheet_link_tag "/lightek/products/tokens.css", "/lightek/products/components.css", "/lightek/products/utilities.css", "/lightek/products/live-university.css" %>
+    <% unless @access_error %>
+      <script src="/lightek/products/live-university.js" defer></script>
+    <% end %>
+  </head>
+  <body data-pillar="university">
+    <main class="wrap workspace" id="live-university"
+          data-endpoint="<%= dashboard_university_path %>" data-learner-type="<%= @learner_type %>">
+      <nav class="row" aria-label="Lab workspaces">
+        <%= link_to "University labs", university_workspace_path, aria: { current: ("page" if @learner_type == "human") } %>
+        <% if @engine_access %>
+          <%= link_to "Intelligence calibration", university_workspace_path(learner_type: "engine"),
+                      aria: { current: ("page" if @learner_type == "engine") } %>
+        <% end %>
+        <%= link_to "Dashboard", "/dashboard" %>
+      </nav>
+      <h1 class="mt-4"><%= @learner_type == "engine" ? "Intelligence calibration" : "University workspace" %></h1>
+      <p><%= @learner_type == "engine" ? "Run calibration labs against the deployed engine and review the grader’s findings." : "Submit lab files and review your scores, feedback, evidence, and credentials." %></p>
+      <% if @access_error %>
+        <p role="alert"><%= @access_error %></p>
+      <% else %>
+        <p id="university-status" role="status">Loading the lab catalog…</p>
+        <p id="university-reconnect" hidden><%= link_to "Reconnect to your account", university_workspace_path(learner_type: @learner_type) %></p>
+        <div class="split">
+          <section class="card" aria-labelledby="catalog-heading">
+            <h2 id="catalog-heading">Lab catalog</h2>
+            <form id="university-form">
+              <label for="university-lab">Lab</label>
+              <select id="university-lab" disabled></select>
+              <p id="university-brief"></p>
+              <details id="university-rubric" hidden>
+                <summary>Rubric and pass requirements</summary>
+                <div id="university-checks"></div>
+              </details>
+              <div id="university-inputs" class="stack"></div>
+              <div class="row mt-4">
+                <button type="button" id="university-starters" class="btn btn-ghost" disabled>Load starter files</button>
+                <button type="submit" id="university-run" class="btn" disabled>Run assessment</button>
+              </div>
+            </form>
+          </section>
+          <section class="card" aria-labelledby="results-heading">
+            <h2 id="results-heading">Assessment results</h2>
+            <div class="row">
+              <label for="university-attempt">Recent assessments</label>
+              <select id="university-attempt" disabled></select>
+              <button id="university-refresh" type="button" class="btn btn-ghost" disabled>Refresh result</button>
+            </div>
+            <div id="university-result"><p>Results will appear after you run a lab.</p></div>
+          </section>
+        </div>
+        <noscript><p>Enable JavaScript to submit and review assessments.</p></noscript>
+      <% end %>
+    </main>
+  </body>
+</html>

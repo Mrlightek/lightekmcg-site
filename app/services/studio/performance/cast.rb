@@ -128,6 +128,17 @@ module Studio
       end
 
       def self.create(access:,payload:,photo:nil)
+        parent = nil
+        if payload["revision_of_asset_id"].present?
+          parent = StudioAsset.for_actor(access).where(owner: access.user, site_id: access.site_id, kind: "blend", status: "ready").find(payload["revision_of_asset_id"])
+          build = parent.metadata["performer_build"]
+          unless build.is_a?(Hash) && parent.character_photo.attached? && parent.metadata["character_profile"]
+            raise ArgumentError, "Choose a finished portrait-based Cast build to make a new version."
+          end
+
+          payload = build.merge("name" => parent.name).merge(payload)
+          photo ||= parent.character_photo.blob unless payload["portrait_asset_id"].present? || payload["photo_signed_id"].present?
+        end
         values=%w[skin wardrobe hair].to_h do |field|
           value=payload.fetch(field,{"skin"=>"#925e43","wardrobe"=>"#64388b","hair"=>"#211916"}[field]).to_s
           raise ArgumentError,"Choose six-digit colors" unless value.match?(/\A#[0-9a-fA-F]{6}\z/)
@@ -140,18 +151,26 @@ module Studio
         end
         key=payload.fetch("request_key").to_s
         raise ArgumentError,"A performer request key is required" unless key.match?(/\A[a-zA-Z0-9_-]{8,100}\z/)
+        if payload["portrait_asset_id"].present?
+          raise ArgumentError, "Choose one portrait source" if payload["photo_signed_id"].present? || payload["copy_photo_from"].present?
+
+          photo ||= library_photo(access, payload["portrait_asset_id"])
+        end
         photo||=creation_photo(access,payload)
         raise ArgumentError,"The calibrated physical performer uses its own face geometry" if photo && values["style"]=="physical"
         asset=nil
         access.user.with_lock do
           asset=StudioAsset.find_by(owner:access.user,request_key:key)
           if asset
-            raise ArgumentError,"This request key belongs to another build" unless asset.site_id==access.site_id && asset.metadata["performer_build"]==values && asset.metadata["character_photo_blob_id"]==photo&.id
+            raise ArgumentError,"This request key belongs to another build" unless asset.site_id==access.site_id && asset.metadata["performer_build"]==values && asset.metadata["character_photo_blob_id"]==photo&.id && asset.metadata["revision_of_asset_id"]==parent&.id
           else
             pending=StudioAsset.where(owner:access.user,status:"processing").where("metadata ->> 'performer_build' IS NOT NULL").count
             raise ArgumentError,"Wait for your current performer builds to finish" if pending>=4
             metadata={"performer_build"=>values,"performer_phase"=>"queued"}
             metadata.merge!("character_photo_blob_id"=>photo.id,"photo_character"=>true) if photo
+            metadata["revision_of_asset_id"] = parent.id if parent
+            metadata["portrait_asset_id"] = Integer(payload["portrait_asset_id"]) if payload["portrait_asset_id"].present?
+            metadata["portrait_asset_id"] ||= parent.metadata["portrait_asset_id"] if parent && photo&.id == parent.character_photo.blob.id
             asset=StudioAsset.new(owner:access.user,site_id:access.site_id,name:payload.fetch("name","Lightek performer").to_s.first(160),kind:"blend",status:"processing",request_key:key,metadata:metadata)
             asset.character_photo.attach(photo) if photo
             asset.save!

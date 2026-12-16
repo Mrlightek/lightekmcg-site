@@ -25,6 +25,8 @@ class User
 end
 module DymondBank
   module StripeCredentials
+    class ConfigurationError < StandardError; end
+
     def self.secret_key = 'sk_test_fixture_only'
     def self.publishable_key = 'pk_test_fixture_only'
   end
@@ -184,6 +186,23 @@ class PayoutAccountsChecks < EnterpriseHttpChecks
       assert_empty page.css('[data-payout-open]')
       assert_empty page.css('[data-payout-fallback]')
       assert_includes page.text,'awaiting platform configuration'
+    end
+  end
+  def test_payout_credential_provider_configuration_error_renders_safe_unavailable_state
+    sign_in
+    read_key = -> { raise DymondBank::StripeCredentials::ConfigurationError, 'private credential diagnostic' }
+    DymondBank::StripeCredentials.stub(:secret_key, read_key) do
+      get dashboard_susu_payout_account_path
+      assert_response :success
+      page = Nokogiri::HTML(response.body)
+      assert_includes page.text, 'awaiting platform configuration'
+      assert_empty page.css('[data-payout-open], [data-payout-fallback]')
+      refute_includes response.body, 'private credential diagnostic'
+
+      post dashboard_payout_account_session_path, params: {authenticity_token: @csrf}, headers: {'Origin' => 'http://example.test'}
+      assert_response :unprocessable_entity
+      assert_equal 'configuration_missing', response.parsed_body.fetch('code')
+      refute_includes response.body, 'private credential diagnostic'
     end
   end
   def test_payout_missing_browser_configuration_renders_working_native_fallback

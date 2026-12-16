@@ -1,5 +1,6 @@
 class LightekEmailProvisioningService
   DOMAIN = ENV.fetch('LIGHTEK_EMAIL_DOMAIN', 'lightekmcg.com').freeze
+  WORKSPACE_STORAGE_BYTES = 15_000_000_000
   class Unavailable < StandardError; end
   def self.domain!
     raise Unavailable, 'Member email is not open yet' unless LightekPwa::LaunchSettings.enabled?('member_mail_enabled')
@@ -32,6 +33,7 @@ class LightekEmailProvisioningService
           user.update!(lightek_email_confirmed_at: Time.current) unless user.lightek_email_confirmed_at?
         end
         account = LightekMail::Account.mailboxes.find_by(user: user, brand_member: true, domain: domain)
+        storage_limit = workspace_subscriber?(user) ? WORKSPACE_STORAGE_BYTES : 250.megabytes
         unless account
           base = (user.full_name.presence || "member#{user.id}").parameterize(separator: '.').first(45)
           base = "member#{user.id}" if base.blank? || %w[admin administrator support postmaster abuse security hostmaster webmaster billing noreply].include?(base)
@@ -43,17 +45,34 @@ class LightekEmailProvisioningService
               user.update!(lightek_email_address: address)
               account = LightekMail::Account.create!(user: user, domain: domain, address: address,
                 display_name: user.full_name.first(120), enabled: true, brand_member: true,
-                storage_limit: 250.megabytes, minute_limit: 2, hour_limit: 10, daily_limit: 20)
+                storage_limit: storage_limit, minute_limit: 2, hour_limit: 10, daily_limit: 20)
               break
             end
             suffix += 1
           end
         end
+        if storage_limit == WORKSPACE_STORAGE_BYTES && account.storage_limit == 250.megabytes
+          account.update!(storage_limit: storage_limit)
+        end
       end
     end
     account.address
   end
-  private_class_method :provision!
+  def self.workspace_subscriber?(user)
+    return true if defined?(LightekPwa::Purchase) && LightekPwa::Purchase.table_exists? &&
+      LightekPwa::Purchase.where(user: user).any?(&:entitled?)
+    return false unless defined?(LightekCommerce::Installations) && LightekCommerce::Order.table_exists? &&
+      LightekCommerce::Subscription.table_exists?
+
+    LightekCommerce::Installations.scope_for(user).where(status: %w[paid fulfilled]).where.not(paid_at: nil)
+      .includes(items: :product).any? do |order|
+        subscription = order.commerce_subscription
+        owner = order.hosting_owner_id ? order.hosting_owner_id == user.id : order.customer_email == user.email_address
+        owner && subscription&.status == "active" && subscription.current_period_end&.future? &&
+          order.items.one? && order.items.first.purchase_snapshot.to_h["workspace_seats"].to_i.positive?
+      end
+  end
+  private_class_method :provision!, :workspace_subscriber?
 
   def self.confirm!(user)
     domain!.with_lock do

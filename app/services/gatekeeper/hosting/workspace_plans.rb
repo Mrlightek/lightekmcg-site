@@ -79,7 +79,9 @@ module Gatekeeper
             package_policy: policy(tier, source_product))
           HostingPackage.create!(source.attributes.slice("compute_provider_id", "gatekeeper_application_template_id",
             "region", "provider_plan", "monthly_cost_ceiling_cents", "minimum_margin_cents", "reseller_minimum_margin_cents"
-          ).merge(product: product, active: false))
+          ).merge(product: product, active: false,
+            gatekeeper_application_template: source.gatekeeper_application_template.kind == "native_rails" ?
+              GatekeeperApplicationTemplate.ensure_workspace! : source.gatekeeper_application_template))
         end
       end
 

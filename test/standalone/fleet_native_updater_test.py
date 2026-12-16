@@ -124,6 +124,17 @@ class FleetNativeUpdaterTest(unittest.TestCase):
         self.assertTrue(pathlib.Path(receipt["database_backup"]).exists())
         self.assertNotIn("customer-private-key", json.dumps(receipt))
 
+    def test_workspace_update_skips_studio_dependencies_and_keeps_rails_checks(self):
+        with self.env.open("a") as environment:
+            environment.write('LIGHTEK_INSTALL_STUDIO="0"\n')
+
+        instance = self.instance()
+        self.assertEqual("succeeded", instance.execute()["status"])
+        self.assertFalse(any("studio" in " ".join(call) or "setup_live_audience" in " ".join(call)
+                             for call in instance.calls))
+        self.assertIn(["bundle", "exec", "rails", "db:migrate"], instance.calls)
+        self.assertIn(["systemctl", "restart", "customer-sidekiq"], instance.calls)
+
     def test_backup_failure_keeps_previous_source_and_restores_worker(self):
         instance = self.instance()
         instance.fail = lambda args: args[0] == "docker"

@@ -103,12 +103,12 @@ module ReleaseAssurance
       true
     end
 
-    def checkout(sha, ref)
+    def checkout(sha, ref, depth: nil)
       raise Invalid, "Invalid candidate revision" unless sha.match?(SHA)
       raise Invalid, "Invalid candidate publication ref" unless ref.match?(/\Arelease-candidates\/[0-9a-f-]{36}\z/)
       Dir.mktmpdir("staging-source-") do |dir|
         git!(dir, "init", "-q")
-        raise Invalid, "Published candidate revision changed" unless fetch(dir, "refs/heads/#{ref}") == sha
+        raise Invalid, "Published candidate revision changed" unless fetch(dir, "refs/heads/#{ref}", depth: depth) == sha
         git!(dir, "checkout", "--detach", sha)
         yield dir
       end
@@ -137,9 +137,10 @@ module ReleaseAssurance
         env: { "GIT_AUTHOR_DATE" => date, "GIT_COMMITTER_DATE" => date })
     end
 
-    def fetch(dir, ref)
+    def fetch(dir, ref, depth: nil)
+      depth_option = depth ? ["--depth=#{depth}"] : []
       git!(dir, "-c", "http.lowSpeedLimit=1024", "-c", "http.lowSpeedTime=30",
-        "fetch", "--no-tags", "--", @origin, ref)
+        "fetch", "--no-tags", *depth_option, "--", @origin, ref)
       git!(dir, "rev-parse", "--verify", "FETCH_HEAD^{commit}")
     end
 

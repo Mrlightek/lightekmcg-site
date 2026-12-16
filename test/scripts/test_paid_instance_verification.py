@@ -68,6 +68,27 @@ class VerificationTest(unittest.TestCase):
         with self.assertRaises(verifier.PublicVerificationError):
             self.verify()
 
+    def test_enrolled_owner_challenge_is_staging_only_and_checks_dashboard_denial(self):
+        self.overrides['/session'] = Response('https://client-1.example.test/identity/challenge', '<input name="otp">')
+        for path in ('/dashboard/pages', '/dashboard/business', '/dashboard/settings', '/dashboard/commerce/orders'):
+            self.overrides[path] = Response('https://client-1.example.test/session/new', 'Sign in')
+        with self.assertRaises(verifier.PublicVerificationError):
+            self.verify()
+
+        self.config['staging'] = True
+        result = self.verify()
+        self.assertEqual('challenge_required', result['owner_mfa_state'])
+        self.assertTrue(result['owner_password_verified'])
+        self.assertFalse(result['full_application_dashboard_verified'])
+        self.assertEqual(4, len(result['verified_dashboard_paths']))
+
+        self.overrides.pop('/dashboard/pages')
+        with self.assertRaises(verifier.PublicVerificationError):
+            self.verify()
+        self.overrides['/session'] = Response('https://client-1.example.test/identity/challenge', 'No challenge form')
+        with self.assertRaises(verifier.PublicVerificationError):
+            self.verify()
+
     def test_login_redirect_to_homepage_fails(self):
         self.overrides["/dashboard/pages"] = Response("https://client-1.example.test/", "")
         with self.assertRaises(verifier.PublicVerificationError):

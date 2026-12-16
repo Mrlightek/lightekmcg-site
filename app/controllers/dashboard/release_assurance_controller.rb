@@ -126,13 +126,15 @@ class Dashboard::ReleaseAssuranceController < ApplicationController
     tester = testers.where(offboarded_at: nil).find(params.require(:tester_id))
     scenario = params.require(:scenario)
     platform, = ReleaseAssurance::Readiness::SCENARIOS.fetch(scenario) { raise ArgumentError, "Choose a test scenario" }
-    raise ReleaseAssurance::Policy::Denied, "Use an active environment and a compatible tester device" unless
-      target.active? && (platform.nil? || platform == tester.platform)
     @invite = SecureRandom.hex(32)
-    tester.with_lock do
-      raise ReleaseAssurance::Policy::Denied, "Tester was offboarded" if tester.offboarded_at
-      target.assignments.create!(tester: tester, scenario: scenario, invite_digest: Digest::SHA256.hexdigest(@invite),
-        expires_at: [48.hours.from_now, target.expires_at].min)
+    target.with_lock do
+      tester.with_lock do
+        raise ReleaseAssurance::Policy::Denied, "Tester was offboarded" if tester.offboarded_at
+        raise ReleaseAssurance::Policy::Denied, "Use an active environment and a compatible tester device" unless
+          target.candidate_id == @candidate.id && target.active? && (platform.nil? || platform == tester.platform)
+        target.assignments.create!(tester: tester, scenario: scenario, invite_digest: Digest::SHA256.hexdigest(@invite),
+          expires_at: [48.hours.from_now, target.expires_at].min)
+      end
     end
     response.headers["Cache-Control"] = "private, no-store"
     render :invitation

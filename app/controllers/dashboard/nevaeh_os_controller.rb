@@ -8,6 +8,7 @@ class Dashboard::NevaehOsController < ::ApplicationController
   end
   rate_limit to: 12, within: 1.minute, only: :speech
   rate_limit to: 60, within: 1.minute, only: :ask
+  rate_limit to: 12, within: 1.minute, only: :stage_script_draft
   rescue_from ArgumentError, ActiveRecord::RecordInvalid, ActiveRecord::StaleObjectError, ActiveRecord::RecordNotDestroyed do |error|
     render json: {error:error.message}, status: :unprocessable_entity
   end
@@ -77,6 +78,16 @@ class Dashboard::NevaehOsController < ::ApplicationController
       render json:service.read
     end
   end
+  def stage_scene
+    args = params.permit(:production_id, :site_id, :production_name, :scene_name, :request_key).to_h
+    render json: NevaehOs::Stage.new(current_user).create_scene!(args), status: :created
+  end
+
+  def stage_script_draft
+    args = params.permit(:production_id, :scene_id, :direction, :script).to_h
+    render json: NevaehOs::Stage.new(current_user).draft_script!(args)
+  end
+
   def stage_script
     render json:NevaehOs::Stage.new(current_user).save_script!(params.to_unsafe_h.slice('production_id','scene_id','lock_version','script'))
   end
@@ -113,7 +124,14 @@ class Dashboard::NevaehOsController < ::ApplicationController
     render json:NevaehOs::PageContext.help(current_user,context)
   end
   def workforce
-    render json:{roles:NevaehOs::Workforce.rows(current_user),tasks:NevaehOs::Workforce.tasks(current_user),goals:NevaehGoal.where(user:current_user).order(id: :desc).limit(30).map { |goal| NevaehOs::Goals.receipt(goal) }}
+    actor = current_user
+    goals = NevaehGoal.where(user: actor).order(id: :desc).limit(30)
+      .preload(:user, steps: [ :nevaeh_os_agent, { nevaeh_agent_run: :nevaeh_os_action } ])
+    render json: {
+      roles: NevaehOs::Workforce.rows(actor),
+      tasks: NevaehOs::Workforce.tasks(actor),
+      goals: goals.map { |goal| NevaehOs::Goals.receipt(goal) }
+    }
   end
   def worker_reports
     NevaehOs::WorkerReports.sweep!(actor:current_user,limit:30)
@@ -134,17 +152,18 @@ class Dashboard::NevaehOsController < ::ApplicationController
       resources: NevaehOs::Resources.catalog(current_user),
       agents: NevaehOsAgent.where(user:current_user,deleted_at:nil).order(:id).map { |a| a.attributes.slice('id','name','role','system_key','enabled','autonomy','allowed_capabilities') },
       host_control: current_user.role=='super_admin',
-      agent_workers: NevaehAgentWorker.where(user:current_user,deleted_at:nil).includes(:nevaeh_os_agent).order(id: :desc).limit(30).map { |worker| {id:worker.id,agent_id:worker.nevaeh_os_agent_id,agent:worker.nevaeh_os_agent.name,name:worker.name,enabled:worker.enabled?,interval_minutes:worker.interval_minutes,next_run_at:worker.next_run_at,last_status:worker.runs.order(id: :desc).first&.execution_status} },
+      agent_workers: NevaehAgentWorker.where(user:current_user,deleted_at:nil).includes(:nevaeh_os_agent).order(id: :desc).limit(30).map { |worker| {id:worker.id,agent_id:worker.nevaeh_os_agent_id,agent:worker.nevaeh_os_agent.name,name:worker.name,enabled:worker.enabled?,interval_minutes:worker.interval_minutes,next_run_at:worker.next_run_at,last_status:NevaehOs::Workforce.visible_run_status(worker.runs.order(id: :desc).first)} },
       watchers:current_user.role=='super_admin' ? NevaehWatcher.where(user:current_user).order(id: :desc).limit(8).map { |w| {id:w.id,name:w.name,status:w.status,initialized:w.initialized?,error:w.error,last_polled_at:w.last_polled_at} } : [],
       memory: memory_state,
-      actions: NevaehOsAction.where(user:current_user).order(id: :desc).limit(12).map { |a| receipt(a) },
+      actions: NevaehOsAction.where(user:current_user).order(id: :desc).limit(12).map { |a| NevaehOs::Receipts.visible(a) },
       kernel: {language_models: NevaehLanguageModel.where(enabled:true).where.not(active_checkpoint_id:nil).count, execution_evidence:'receipts'}
     }
   end
   def ask
     stream=NevaehOs::ReplyStream.publisher(current_user,params[:request_key]) if params[:stream]==true
     render json: NevaehOs::Conversation.new(actor:current_user,host:request.host,origin:request.base_url).ask(text:NevaehOs::Stage.new(current_user).instruction(params.require(:q)),request_key:params.require(:request_key),agent:params[:agent],mode:params[:mode],
-      page_context:params[:page_context].respond_to?(:to_unsafe_h) ? params[:page_context].to_unsafe_h : nil,page_action:params[:page_action].respond_to?(:to_unsafe_h) ? params[:page_action].to_unsafe_h : nil,binding_id:params[:binding_id],binding_fingerprint:params[:binding_fingerprint],language_slots:params[:language_slots].respond_to?(:to_unsafe_h) ? params[:language_slots].to_unsafe_h : params[:language_slots],interval_minutes:params[:interval_minutes],dialogue_id:params[:dialogue_id],dialogue_action:params[:dialogue_action],dialogue_values:params[:dialogue_values].respond_to?(:to_unsafe_h) ? params[:dialogue_values].to_unsafe_h : (params[:dialogue_values] || {}),&stream)
+      page_context:params[:page_context].respond_to?(:to_unsafe_h) ? params[:page_context].to_unsafe_h : nil,page_action:params[:page_action].respond_to?(:to_unsafe_h) ? params[:page_action].to_unsafe_h : nil,binding_id:params[:binding_id],binding_fingerprint:params[:binding_fingerprint],language_slots:params[:language_slots].respond_to?(:to_unsafe_h) ? params[:language_slots].to_unsafe_h : params[:language_slots],interval_minutes:params[:interval_minutes],dialogue_id:params[:dialogue_id],dialogue_action:params[:dialogue_action],dialogue_values:params[:dialogue_values].respond_to?(:to_unsafe_h) ? params[:dialogue_values].to_unsafe_h : (params[:dialogue_values] || {}),
+      chat_history: params[:chat_history].is_a?(Array) ? params[:chat_history].last(3) : nil, &stream)
   end
   def download
     NevaehOs::UbuntuPackages.authorize!(current_user)

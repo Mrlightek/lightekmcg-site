@@ -1,9 +1,63 @@
 require_relative 'studio_story_pipeline_checks'
 %w[app/services/studio/director/rehearsal app/services/nevaeh_os/stage app/models/nevaeh_workspace app/jobs/studio_rehearsal_job db/migrate/20261115233000_create_nevaeh_workspaces].each { |file| require File.join(ROOT,file) }
 CreateNevaehWorkspaces.new.migrate(:up)
+%w[app/models/nevaeh_studio_delivery app/services/nevaeh_os/studio_delivery app/services/nevaeh_os/announcement_rewrite app/services/nevaeh_os/commitment_advice db/migrate/20261205150000_create_nevaeh_studio_deliveries].each { |file| require File.join(ROOT,file) }
+CreateNevaehStudioDeliveries.new.migrate(:up)
 class NevaehStageRehearsalChecks < StudioStoryPipelineChecks
   def self.runnable_methods = instance_methods(false).grep(/^test_/).map(&:to_s)
   def stage = NevaehOs::Stage.new(@alice)
+  def studio_ask(text, scene, actor: @alice, key: SecureRandom.uuid, site_id: @site.id)
+    NevaehOs::Conversation.new(actor: actor).ask(text: text, request_key: key, agent: "nevaeh", mode: "converse",
+      page_context: {"path" => "/dashboard/studio-broadcasting/workspace/#{scene.id}", "site_id" => site_id})
+  end
+
+  def test_studio_delivery_remembers_and_updates_only_the_owned_scene
+    production = short_episode
+    scene, other = production.studio_scenes.order(:id).limit(2).to_a
+    save = "Remember the cut goes out Friday and the design team is already working from the approved plan."
+    date = (Date.current + ((5 - Date.current.wday) % 7)).iso8601
+    assert_equal date, studio_ask(save, scene).dig("studio_delivery", "delivery_on")
+
+    recall = studio_ask("Can we swap the intro?", scene)
+    assert_includes recall.fetch("text"), "design team"
+    assert_includes recall.fetch("text"), "before swapping"
+    assert_nil studio_ask("Can we swap the intro?", other)["studio_delivery"]
+    refute studio_ask("The audio team cleared the intro change.", scene).dig("studio_delivery", "intro_change_cleared")
+    cleared = studio_ask("The design team cleared the intro change.", scene)
+    assert cleared.dig("studio_delivery", "intro_change_cleared")
+    assert_equal date, cleared.dig("studio_delivery", "delivery_on")
+    assert studio_ask(save, scene).dig("studio_delivery", "intro_change_cleared")
+    assert_match(/You recorded.*cleared/, studio_ask("Can we swap the intro?", scene).fetch("text"))
+    assert_raises(ActiveRecord::RecordNotFound) { studio_ask("Can we swap the intro?", scene, actor: @bob) }
+    assert_raises(ActiveRecord::RecordNotFound) { studio_ask("Can we swap the intro?", scene, site_id: @site.id + 1) }
+    assert_raises(ArgumentError) { studio_ask(save.sub("Friday", "2026-02-30"), scene) }
+  end
+
+  def test_studio_chat_dispatches_preview_and_applies_verified_work_to_the_same_scene
+    production = short_episode
+    scene, other = production.studio_scenes.order(:id).limit(2).to_a
+    cast = scene.scene_objects.create!(name: "Amina", object_type: "cube", definition: {"blocking_actor" => true, "location" => [0, 0, 1]})
+    key = SecureRandom.uuid
+    before = Studio::Director::Finishing.scene_signature(scene)
+    queued = studio_ask("Render a 1-second rehearsal preview", scene, key: key)
+    action = NevaehOsAction.find(queued.fetch("action_id"))
+    assert_equal action.id, studio_ask("Render a 1-second rehearsal preview", scene, key: key).fetch("action_id")
+    assert_equal scene.id, action.command.dig("values", "scene_id")
+    assert_equal 1, action.command.dig("values", "preview_seconds")
+
+    result = NevaehOs::Worker.perform("execute", {"action_id" => action.id})
+    rehearsal = StudioOperation.find(result.fetch("rehearsal_id"))
+    assert_equal "dispatched", NevaehOs::Receipts.for(action.reload)[:status]
+    assert_equal before, Studio::Director::Finishing.scene_signature(scene.reload)
+    assert_raises(ActiveRecord::RecordNotFound) { studio_ask("Apply rehearsal ##{rehearsal.id}", other) }
+    report = {"status" => "ready", "corrections" => [{"object_id" => cast.id, "frames" => [{"frame" => 1, "location" => [2, 0, 1]}]}]}
+    rehearsal.update!(status: "completed", metadata: rehearsal.metadata.merge("rehearsal_report" => report))
+    applied = studio_ask("Apply rehearsal ##{rehearsal.id}", scene)
+    edit = NevaehOs::Worker.perform("execute", {"action_id" => applied.fetch("action_id")})
+    assert edit.fetch("applied")
+    assert_equal [2, 0, 1], cast.reload.definition["location"]
+  end
+
   def test_stage_persists_work_tabs_scene_and_resource_ownership_with_optimistic_updates
     production=short_episode
     first=stage.read;assert_empty first[:panels]
@@ -111,9 +165,14 @@ class NevaehStageRehearsalChecks < StudioStoryPipelineChecks
     scene.scene_objects.create!(name:'Light',object_type:'area_light',definition:{'location'=>[0,-3,5],'energy'=>1000,'size'=>5})
     scene.update!(settings:scene.settings.merge('frame_start'=>1,'frame_end'=>4,'frame_current'=>1,'fps'=>24,'spatial_direction'=>{'personal_space'=>0.9,'collision_detection'=>true}))
     original=Studio::Director::Finishing.scene_signature(scene)
-    value=Studio::Director::Rehearsal.start!(production:production,actor:@alice,values:{'scene_id'=>scene.id,'preview_seconds'=>1},request_key:SecureRandom.uuid)
+    submission = studio_ask("Render a 1-second rehearsal preview", scene)
+    action = NevaehOsAction.find(submission.fetch("action_id"))
+    value = NevaehOs::Worker.perform("execute", {"action_id" => action.id})
     Rails.stub(:root,Pathname.new(ROOT)) { StudioRehearsalJob.perform_now(value['rehearsal_id']) }
     operation=StudioOperation.find(value['rehearsal_id']);assert_equal 'completed',operation.status
+    receipt = NevaehOs::Receipts.for(action.reload)
+    assert_equal "completed", receipt[:status]
+    assert_equal "Watch rehearsal", receipt.dig(:downstream, :result, "links", 0, "label")
     report=operation.metadata['rehearsal_report'];assert_equal 'ready',report['status'],report.inspect
     assert_equal 2,report['corrections'].size
     assert operation.artifacts.where(kind:'video').first.file.attached?

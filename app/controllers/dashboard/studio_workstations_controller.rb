@@ -8,7 +8,7 @@ class Dashboard::StudioWorkstationsController < Dashboard::SettingsHomeControlle
   def create
     raise ArgumentError,"Native workstations require HTTPS" if Rails.env.production? && !request.ssl?
     session=@access.create!(params.permit(:scene_id,:request_key).to_h,origin:request.base_url)
-    render json:{url:dashboard_studio_workstation_path(session.session_key),session_key:session.session_key},status: :accepted
+    render json:{url:dashboard_studio_workstation_path(session.session_key,site_id:@site.id),session_key:session.session_key},status: :accepted
   end
   def show
     @session=@access.find!(params[:id]);@scene=@session.studio_scene
@@ -55,12 +55,17 @@ class Dashboard::StudioWorkstationsController < Dashboard::SettingsHomeControlle
     response.set_header("Cache-Control","private, no-store")
     response.set_header("Referrer-Policy","no-referrer")
     raise LightekCommunity::AccessDenied,"Sign in to use Studio" unless current_user
-    site=LightekPwa::SiteContext.resolve(request.host)
-    @access=Studio::Workstations::Access.new(user:current_user,site:site)
+    @site = if params[:site_id].present?
+      Studio::Broadcasting::Access.sites(current_user).find(params[:site_id])
+    else
+      LightekPwa::SiteContext.resolve(request.host)
+    end
+    @access=Studio::Workstations::Access.new(user:current_user,site:@site)
   end
   def present(session)
     {status:session.expires_at.past? && !%w[stopped failed].include?(session.status) ? "expired" : session.status,error:session.error_message,expires_at:session.expires_at.iso8601,
-     saved_asset_id:session.metadata["saved_asset_id"],saved_scene_id:session.metadata["saved_scene_id"],saved_at:session.metadata["saved_at"]}
+     saved_asset_id:session.metadata["saved_asset_id"],saved_scene_id:session.metadata["saved_scene_id"],saved_at:session.metadata["saved_at"],
+     addon: Studio::Workstations::Runtime.addon_status(session)}
   end
   def missing = render(json:{error:"Workstation unavailable"},status: :not_found)
   def denied(error) = render(json:{error:error.message},status: :forbidden)

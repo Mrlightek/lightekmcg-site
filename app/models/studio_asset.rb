@@ -13,7 +13,7 @@ class StudioAsset < ApplicationRecord
   has_one_attached :thumbnail
   has_one_attached :pipeline_base
   has_many_attached :pipeline_sidecars
-  scope :shared_studio_library, -> { where(animation_role: nil) }
+  scope :shared_studio_library, -> { where(animation_role: nil).where.not(kind: "resource") }
   scope :animation_assets, -> { where.not(animation_role: nil) }
   scope :animation_starters, -> { where(status: "ready").where("metadata ->> 'starter_cast' IS NOT NULL") }
 
@@ -57,7 +57,7 @@ class StudioAsset < ApplicationRecord
   end
 
   validates :name, presence: true, length: { maximum: 160 }
-  validates :kind, inclusion: { in: %w[image audio video blend glb] }
+  validates :kind, inclusion: { in: %w[image audio video blend glb resource] }
   validates :status, inclusion: { in: %w[uploaded processing ready failed] }
   validates :request_key, presence: true, uniqueness: { scope: :owner_id }
   def self.for_actor(access)

@@ -1,5 +1,6 @@
 """Saved material inputs and a reversible compositor finish over the native graph."""
 import bpy
+from cel_look import scenery_material
 
 SOCKETS={'color':'Base Color','metallic':'Metallic','roughness':'Roughness','transmission':'Transmission Weight','ior':'IOR','opacity':'Alpha','emission_color':'Emission Color','emission_strength':'Emission Strength'}
 TAG='lightek_scene_look'
@@ -20,6 +21,8 @@ def material(root, definition):
         animation=shader.node_tree.animation_data
         if animation and animation.action: animation.action=animation.action.copy()
         for field,value in override['values'].items():
+            if field == 'comic_strength':
+                continue
             socket=bsdf.inputs.get(SOCKETS[field])
             if socket is None: raise RuntimeError('The selected material input is unavailable')
             for link in list(socket.links): shader.node_tree.links.remove(link)
@@ -38,6 +41,8 @@ def material(root, definition):
         if override['values'].get('opacity',1)<1:
             if hasattr(shader,'surface_render_method'):shader.surface_render_method='DITHERED'
             elif hasattr(shader,'blend_method'):shader.blend_method='BLEND'
+        if override['values'].get('comic_strength', 0):
+            scenery_material(shader.node_tree, bsdf, override['values']['comic_strength'])
 
 
 def clear_look(scene):

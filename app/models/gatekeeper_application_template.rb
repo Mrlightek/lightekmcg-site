@@ -18,5 +18,13 @@ class GatekeeperApplicationTemplate < ApplicationRecord
     find_by!(kind: "native_rails", name: "LightekMCG · Rails with Docker dependencies")
   end
 
+  def self.ensure_workspace!
+    find_or_create_by!(kind: "native_rails", name: "LightekMCG · Workspace") do |template|
+      template.install_studio = false
+    end
+  rescue ActiveRecord::RecordNotUnique
+    find_by!(kind: "native_rails", name: "LightekMCG · Workspace")
+  end
+
   scope :available, -> { where(enabled: true, build_status: "ready").order(:name) }
 end

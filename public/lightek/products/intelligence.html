@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Lightek Intelligence</title>
+    <meta name="description" content="Deterministic telemetry, SME scoring and Git-style optimization" />
+    <link rel="stylesheet" href="tokens.css" />
+    <link rel="stylesheet" href="components.css" />
+    <link rel="stylesheet" href="utilities.css" />
+    <script src="app-state.js" defer></script>
+    <script src="intelligence.js" defer></script>
+  </head>
+  <body data-pillar="intelligence">
+    <main id="main" tabindex="-1">
+      <div class="wrap mt-4">
+        <a class="btn btn-ghost" href="/dashboard/university/workspace?learner_type=engine"
+          >Open live Intelligence lab results</a
+        >
+      </div>
+      <section class="hero">
+        <div class="wrap">
+          <p class="eyebrow">Lightek Intelligence</p>
+          <h1>Facts first. Scores you can reproduce.</h1>
+          <p class="lead">
+            Fact-first telemetry, deterministic rule scoring and four domain SME reports, with Git-style
+            branches to optimize safely. No opaque frontier model deciding what ships.
+          </p>
+        </div>
+      </section>
+      <section>
+        <div class="wrap">
+          <h2>Three-branch optimization</h2>
+          <div class="grid">
+            <div class="card">
+              <div class="lane main">
+                <span class="pill pill-main">main</span><span class="line"></span>
+              </div>
+              <p>Verified production workflow and locked baselines.</p>
+            </div>
+            <div class="card">
+              <div class="lane should">
+                <span class="pill pill-should">should/*</span><span class="line"></span>
+              </div>
+              <p>
+                What <em>should</em> be better: defects, mask edges, camera anchor drift, chunk
+                bottlenecks.
+              </p>
+            </div>
+            <div class="card">
+              <div class="lane could">
+                <span class="pill pill-could">could/*</span><span class="line"></span>
+              </div>
+              <p>
+                What <em>could</em> be better: stretch and performance work, tested in isolation before
+                promotion.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section id="sim">
+        <div class="wrap">
+          <p class="eyebrow">Interactive</p>
+          <h2>Branch &amp; Merge Simulator</h2>
+          <p>
+            Toggle findings from the four SMEs, preview the score delta, then merge to
+            <code>main</code> or roll back. Changes persist across pages.
+          </p>
+          <div class="row" id="filters" role="group" aria-label="SME filter"></div>
+          <div class="split mt-4">
+            <div class="stack" id="finds"></div>
+            <div class="card elev" id="proj"></div>
+          </div>
+        </div>
+      </section>
+      <section>
+        <div class="wrap">
+          <h2>Lightek Intelligence vs. black-box assistants</h2>
+          <div class="tbl-wrap">
+            <table class="tbl">
+              <thead>
+                <tr>
+                  <th></th>
+                  <th>Lightek Intelligence</th>
+                  <th>Generic black-box AI</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Scoring</td>
+                  <td class="yes">Deterministic rules, reproducible</td>
+                  <td class="no">Opaque, varies per run</td>
+                </tr>
+                <tr>
+                  <td>Evidence</td>
+                  <td class="yes">Fact-first telemetry</td>
+                  <td class="no">Confident prose</td>
+                </tr>
+                <tr>
+                  <td>Domain review</td>
+                  <td class="yes">4 authentic SME reports</td>
+                  <td class="no">One generic voice</td>
+                </tr>
+                <tr>
+                  <td>Change model</td>
+                  <td class="yes">Git branches: main, should/*, could/*</td>
+                  <td class="no">Overwrites in place</td>
+                </tr>
+                <tr>
+                  <td>Safety</td>
+                  <td class="yes">Pre-merge snapshot, instant rollback</td>
+                  <td class="no">Manual undo, if any</td>
+                </tr>
+                <tr>
+                  <td>Secrets</td>
+                  <td class="yes">LightekVault::Service / OS keychain</td>
+                  <td class="no">Keys in prompts and config</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+      <section>
+        <div class="wrap">
+          <div class="grid">
+            <div class="card">
+              <h3>Safe automation</h3>
+              <p>
+                Manual review by default. Opt-in auto-merge only when the deterministic score threshold
+                is met, always after an automatic snapshot. Zero-secret architecture: credentials stay in
+                the OS keychain.
+              </p>
+            </div>
+            <div class="card elev">
+              <h3>It earns its own degree</h3>
+              <p>
+                Lightek Intelligence trains inside Lightek University, running self-calibration labs as
+                <code>engine_li_001</code> to sharpen scoring and branch routing.
+              </p>
+              <div class="row">
+                <a class="btn" href="university.html#engine">University</a
+                ><a class="btn btn-ghost" href="workspace.html?candidate=engine_li_001"
+                  >Open engine workspace</a
+                >
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+    <noscript><p class="wrap">Enable JavaScript to try the interactive product demos.</p></noscript>
+  </body>
+</html>

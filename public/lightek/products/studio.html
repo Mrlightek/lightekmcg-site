@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Lightek Studio</title>
+    <meta name="description" content="Deterministic creative and animation production pipeline" />
+    <link rel="stylesheet" href="tokens.css" />
+    <link rel="stylesheet" href="components.css" />
+    <link rel="stylesheet" href="utilities.css" />
+    <script src="app-state.js" defer></script>
+    <script src="studio.js" defer></script>
+  </head>
+  <body data-pillar="studio">
+    <main id="main" tabindex="-1">
+      <section class="hero">
+        <div class="wrap">
+          <p class="eyebrow">Lightek Studio &middot; studio/standalone-desktop</p>
+          <h1>One deterministic pipeline, from raster to master.</h1>
+          <p class="lead">
+            A native production studio for independent filmmakers, animators and technical creators.
+            Modular engines, reproducible renders, no cloud lock-in, no black-box AI.
+          </p>
+          <div class="row hero-actions">
+            <a class="btn" href="#requirements">Platform targets</a
+            ><a class="btn btn-ghost" href="#explorer">Explore the pipeline</a>
+          </div>
+          <div class="card elev">
+            <ol class="stepper" aria-label="Pipeline flow">
+              <li class="step"><span class="node">1</span><span class="lbl">GIMP</span></li>
+              <li class="step"><span class="node">2</span><span class="lbl">CAD</span></li>
+              <li class="step"><span class="node">3</span><span class="lbl">JS</span></li>
+              <li class="step"><span class="node">4</span><span class="lbl">PNG Chunks</span></li>
+              <li class="step"><span class="node">5</span><span class="lbl">Muxed Master</span></li>
+            </ol>
+            <div class="row row-centered">
+              <span class="pill pill-draft">Draft</span><span class="pill pill-final">Final</span
+              ><span class="pill pill-sme">local-mac</span><span class="pill pill-sme">local-win</span
+              ><span class="pill pill-sme">local-linux</span>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section id="requirements">
+        <div class="wrap">
+          <h2>Desktop and worker targets</h2>
+          <p>
+            The desktop preview targets Intel macOS Big Sur and newer Macs. The worker IDs below describe
+            the planned local rendering targets. Installer availability will appear here as builds are
+            released.
+          </p>
+          <div class="tbl-wrap">
+            <table class="tbl">
+              <thead>
+                <tr>
+                  <th>Platform</th>
+                  <th>Worker id</th>
+                  <th>Target environment</th>
+                  <th>Local worker target</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>macOS</td>
+                  <td class="mono">local-mac</td>
+                  <td>Big Sur 11+, x86_64 Intel Iris or Apple Silicon</td>
+                  <td>Preview target</td>
+                </tr>
+                <tr>
+                  <td>Windows</td>
+                  <td class="mono">local-win</td>
+                  <td>Windows 10/11 x64</td>
+                  <td>Planned</td>
+                </tr>
+                <tr>
+                  <td>Linux</td>
+                  <td class="mono">local-linux</td>
+                  <td>Linux x64</td>
+                  <td>Planned</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+      <section id="explorer">
+        <div class="wrap">
+          <p class="eyebrow">Interactive</p>
+          <h2>Pipeline Stage Explorer</h2>
+          <p>
+            Select a stage, then compare Draft and Final behavior. Your preset choice is shared with the
+            rest of the prototype.
+          </p>
+          <ol class="stepper" id="ex-steps" aria-label="Pipeline stages"></ol>
+          <div class="card elev stage-panel" id="ex-panel"></div>
+        </div>
+      </section>
+      <section>
+        <div class="wrap">
+          <h2>Architecture &amp; portability</h2>
+          <div class="grid">
+            <div class="card">
+              <h3>Carthage-style modular engines</h3>
+              <p>
+                Each stage is an independent engine behind a small contract. Swap, test or version one
+                without touching the rest.
+              </p>
+            </div>
+            <div class="card">
+              <h3>Distributed chunk rendering</h3>
+              <p>
+                PNG sequence chunks fan out to peer/worker nodes. No peers reachable? The same chunks
+                render on <code>local-mac</code>, <code>local-win</code> or <code>local-linux</code>,
+                byte-identical.
+              </p>
+            </div>
+            <div class="card">
+              <h3>Series &amp; Character Bibles</h3>
+              <p>
+                Looks, voices and continuity live in versioned bibles that drive voice presets, captions,
+                foley and beat sync across episodes.
+              </p>
+            </div>
+            <div class="card">
+              <h3>Draft vs. Final discipline</h3>
+              <p>
+                Fast iteration in Draft, locked seeds and verified chunks in Final. Presets never blur.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section>
+        <div class="wrap">
+          <h2>Keep going</h2>
+          <div class="grid">
+            <div class="card">
+              <h3>Lightek Intelligence</h3>
+              <p>Deterministic SME telemetry and Git-style branches for every stage.</p>
+              <a class="btn" href="intelligence.html">Explore Intelligence</a>
+            </div>
+            <div class="card">
+              <h3>Lightek University</h3>
+              <p>Earn credentials by passing real pipeline labs.</p>
+              <a class="btn" href="university.html">Explore University</a>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+    <noscript><p class="wrap">Enable JavaScript to try the interactive product demos.</p></noscript>
+  </body>
+</html>

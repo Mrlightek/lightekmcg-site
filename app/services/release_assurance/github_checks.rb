@@ -8,6 +8,8 @@ module ReleaseAssurance
 
     REPOSITORY = "Mrlightek/lightekmcg-site"
     MAX_RUNS = 30
+    PRIVATE_DEPENDENCY_STEPS = ["Check private dependency credentials", "Create Lightek private dependency token"].freeze
+    PRIVATE_DEPENDENCY_UNAVAILABLE = "private_dependency_credentials_unavailable"
 
     def initialize(candidate)
       @candidate = candidate
@@ -44,8 +46,13 @@ module ReleaseAssurance
         else
           []
         end
-        [key, result_for(run, jobs, required_jobs),
-          { "run_id" => run.fetch("id"), "attempt" => run.fetch("run_attempt"), "workflow" => path }]
+        evidence = { "run_id" => run.fetch("id"), "attempt" => run.fetch("run_attempt"), "workflow" => path }
+        result = result_for(run, jobs, required_jobs)
+        if key == "application" && result == "failed" && private_dependency_unavailable?(jobs, required_jobs)
+          evidence["advisory_reason"] = PRIVATE_DEPENDENCY_UNAVAILABLE
+          result = "blocked"
+        end
+        [key, result, evidence]
       end
     end
 
@@ -66,6 +73,19 @@ module ReleaseAssurance
     end
 
     private
+
+    def private_dependency_unavailable?(jobs, required_jobs)
+      required = jobs.select { |job| required_jobs.include?(job["name"]) }
+      return false unless required.map { |job| job["name"] }.sort == required_jobs.sort
+
+      return false if required.any? { |job| !%w[success failure].include?(job["conclusion"]) }
+
+      failed = jobs.reject { |job| %w[success skipped].include?(job["conclusion"]) }
+      failed.any? && failed.all? do |job|
+        failures = Array(job["steps"]).select { |step| step["conclusion"] == "failure" }
+        job["conclusion"] == "failure" && failures.one? && PRIVATE_DEPENDENCY_STEPS.include?(failures.first["name"])
+      end
+    end
 
     def result_for(run, jobs, required_jobs)
       return "running" unless run["status"] == "completed"

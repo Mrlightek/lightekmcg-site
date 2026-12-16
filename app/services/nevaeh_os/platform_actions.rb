@@ -220,7 +220,7 @@ module NevaehOs
         lead = LightekSales::Workspace.new(actor: actor, site: target).save!('lead', values.except('site_id'))
         {'lead_id'=>lead.id, 'lead_status'=>lead.status, 'text'=>"Created lead ##{lead.id}."}
       when 'sales.lead.status'
-        {'lead_id'=>target.id, 'lead_status'=>target.status, 'lock_version'=>target.lock_version, 'opportunity_id'=>target.opportunity_id}
+        lead_receipt(target)
       when 'sales.lead.convert'
         opportunity = LightekSales::Workspace.new(actor: actor, site: target.site).convert!(
           target.id, values.slice('name', 'amount', 'currency', 'close_on'), lock_version: values.fetch('lock_version'))
@@ -327,6 +327,10 @@ module NevaehOs
       {'design_id'=>design.id, 'name'=>metadata.dig('draft', 'name'), 'revision'=>studio.revision(design),
        'release_version'=>latest&.fetch('version'),
        'links'=>[{'label'=>'Open Design Studio','url'=>"/dashboard/design-studio/#{design.id}/edit"}]}
+    end
+
+    def lead_receipt(lead)
+      {'lead_id'=>lead.id, 'lead_status'=>lead.status, 'lock_version'=>lead.lock_version, 'opportunity_id'=>lead.opportunity_id}
     end
 
     def quote_receipt(quote)

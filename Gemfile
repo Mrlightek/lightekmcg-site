@@ -1,6 +1,7 @@
 source "https://rubygems.org"
 
 gem "rails", "~> 8.0.4"
+gem "lightek_university", path: "vendor/gems/lightek_university"
 
 # ── Asset pipeline ─────────────────────────────────────────────────────────────
 gem "propshaft"
@@ -105,6 +106,7 @@ end
 
 group :test do
   gem "capybara"
+  gem "minitest", "~> 5.0"
   gem "selenium-webdriver"
   gem "shoulda-matchers"
 end
@@ -119,6 +121,8 @@ gem "dymond_kb", git: "git@github.com:lightekmcg/dymond_kb.git"   # domain: kb
 gem "dymond_booking", git: "git@github.com:lightekmcg/dymond_booking.git"   # domain: booking
 
 gem "faker", "~> 3.8"
+gem "calyx", "~> 0.22.0", require: false
+gem "liquid", "~> 5.14.0", require: false
 
 gem "dwolla_v2", "~> 4.0"
 

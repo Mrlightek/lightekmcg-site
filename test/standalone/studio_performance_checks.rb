@@ -9,6 +9,8 @@ require File.join(ROOT,"app/services/studio/performance/take")
 require File.join(ROOT,"app/jobs/studio_character_create_job")
 require File.join(ROOT,"app/jobs/studio_blender_preview_job")
 require File.join(ROOT,"app/services/studio/workers/scene_object_mutation")
+require File.join(ROOT, "app/services/studio/native_blender/artwork")
+require File.join(ROOT, "app/jobs/studio_grease_pencil_artwork_job")
 class StudioPerformanceTest < StudioAuthoringTest
   StudioAuthoringTest.instance_methods(false).grep(/^test_/).each { |method| undef_method(method) }
   def ready_actor
@@ -133,11 +135,15 @@ class StudioPerformanceTest < StudioAuthoringTest
     assert_equal 200,client.response.status,client.response.body
     assert_includes client.response.body,"Production library"
     assert_includes client.response.body,actor.name
-    client.get "/dashboard/studio-broadcasting/workspace/#{@scene.id}",params:{workspace:"performance",advanced:"1"},headers:headers.merge("Accept"=>"text/html")
+    client.get "/dashboard/studio-broadcasting/workspace/#{@scene.id}",params:{workspace:"performance"},headers:headers.merge("Accept"=>"text/html")
     assert_equal 200,client.response.status,client.response.body
     refute_includes client.response.body,"<iframe"
     assert_includes client.response.body,"lightek-studio-dashboard"
     assert_includes client.response.body,"studio-dashboard.js"
+    assert_includes client.response.body,"studio-toolbox.js"
+    client.get "/dashboard/studio-broadcasting/workspace/#{@scene.id}",params:{workspace:"edit",advanced:"0"},headers:headers.merge("Accept"=>"text/html")
+    assert_equal 200,client.response.status,client.response.body
+    assert_includes client.response.body,"data-unified-studio"
     foreign=StudioProject.create!(owner:@bob,site:@other_site,name:"Private").studio_scenes.first
     client.get "/dashboard/studio-broadcasting/workspace/#{foreign.id}",headers:headers.merge("Accept"=>"text/html")
     assert_equal 404,client.response.status
@@ -187,6 +193,291 @@ class StudioPerformanceTest < StudioAuthoringTest
     copied=action("cast_create",name:"Portrait variation",copy_photo_from:original.id,request_key:SecureRandom.uuid)
     assert_equal photo.id,StudioAsset.find(copied[:asset_id]).character_photo.blob.id
     assert_raises(ActiveRecord::RecordNotFound){action("cast_create",name:"Foreign copy",copy_photo_from:original.id,user_id:@bob.id,site_id:@other_site.id,request_key:SecureRandom.uuid)}
+  end
+
+  def test_image_layers_build_a_downloadable_grease_pencil_project
+    skip "Set LIGHTEK_TEST_BLENDER=1" unless ENV["LIGHTEK_TEST_BLENDER"] == "1"
+
+    png = Studio::MediaProcess.run!(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=0x120E11:s=128x128",
+      "-vf", "drawbox=x=30:y=30:w=60:h=60:color=0x3F3034:t=fill", "-frames:v", "1", "-threads", "1",
+      "-f", "image2pipe", "-vcodec", "png", "-"])
+    sources = %w[Foreground Background].map do |name|
+      asset = StudioAsset.new(owner: @alice, site: @site, name: name, kind: "image",
+        status: "ready", request_key: SecureRandom.uuid)
+      asset.file.attach(io: StringIO.new(png.b), filename: "#{name}.png", content_type: "image/png", identify: false)
+      asset.save!
+      asset
+    end
+    payload = {name: "Scene artwork", mode: "2_5d", rig: true, role: "background",
+      image_ids: sources.map(&:id), request_key: SecureRandom.uuid}
+    result = action("artwork_create", **payload)
+    assert_equal result, action("artwork_create", **payload)
+    assert_raises(ArgumentError) { action("artwork_create", **payload.merge(image_ids: sources.reverse.map(&:id))) }
+
+    artwork = StudioAsset.find(result.fetch(:asset_id))
+    assert_equal sources.map { |asset| asset.file.blob.id }, artwork.pipeline_sidecars.blobs.pluck(:id)
+    Rails.stub(:root, Pathname.new(ROOT)) { StudioGreasePencilArtworkJob.perform_now(artwork.id) }
+    assert_equal "ready", artwork.reload.status
+    assert_nil artwork.metadata["character_profile"]
+    listed = action("assets_list", surface: "character_design", asset_ids: [artwork.id]).fetch(:assets).first
+    assert listed[:metadata]["grease_pencil"]
+    assert listed[:native_url]
+
+    artwork.native.blob.open do |project|
+      script = <<~PYTHON
+        import bpy
+        from math import isclose
+        objects = bpy.data.objects
+        front, back = objects["Foreground"], objects["Background"]
+        assert front.type in {"GPENCIL", "GREASEPENCIL"} and back.type == front.type
+        assert bpy.context.view_layer.objects.active == front
+        assert all(space.region_3d.view_perspective == "CAMERA"
+                   for screen in bpy.data.screens for area in screen.areas if area.type == "VIEW_3D"
+                   for space in [area.spaces.active] if space.region_3d)
+        if front.type == "GPENCIL":
+            points = [point.co for layer in front.data.layers for frame in layer.frames
+                      for stroke in frame.strokes for point in stroke.points]
+        else:
+            points = [point.vector for layer in front.data.layers for frame in layer.frames
+                      for point in frame.drawing.attributes["position"].data]
+        positions = [front.matrix_world @ point for point in points]
+        assert len(positions) >= 4 and all(abs(point.x) < 0.4 and abs(point.y) < 0.4 for point in positions)
+        assert front.parent.type == "ARMATURE" and back.parent == front.parent
+        assert front.parent_bone != back.parent_bone
+        assert isclose(front.matrix_world.translation.z - back.matrix_world.translation.z, 0.2, abs_tol=1e-4)
+        assert all(objects[name + " · photo reference"].data.packed_file for name in ("Foreground", "Background"))
+        start = front.matrix_world.translation.copy()
+        control = front.parent.pose.bones[front.parent_bone]
+        control.keyframe_insert("location", frame=1)
+        control.location.x += 0.5
+        control.keyframe_insert("location", frame=12)
+        bpy.context.scene.frame_set(12)
+        assert isclose(front.matrix_world.translation.x - start.x, 0.5, abs_tol=1e-4)
+        assert isclose(back.matrix_world.translation.x, 0, abs_tol=1e-4)
+        print("ARTWORK_VERIFIED")
+      PYTHON
+      output = Studio::MediaProcess.run!([Studio::NativeBlender::Runtime.executable, "--background", project.path,
+        "--disable-autoexec", "--threads", "1", "--python-exit-code", "1", "--python-expr", script], timeout: 20)
+      assert_includes output, "ARTWORK_VERIFIED"
+    end
+  end
+
+  def test_illustrated_artwork_pins_the_reference_and_requires_approval_for_rigging
+    require File.join(ROOT, "app/services/nevaeh_os/local_blender_preview")
+    require File.join(ROOT, "app/jobs/studio_portrait_illustration_job")
+    @alice.update!(role: "super_admin")
+    source = StudioAsset.new(owner: @alice, site: @site, name: "Reference", kind: "image",
+      status: "ready", request_key: SecureRandom.uuid)
+    source.file.attach(io: StringIO.new("test"), filename: "reference.png", content_type: "image/png", identify: false)
+    source.save!
+    input = {image_id: source.id, direction: "Soft lighting", request_key: SecureRandom.uuid}
+    queued = action("artwork_illustrate", **input)
+    assert_equal queued, action("artwork_illustrate", **input)
+    illustration = StudioAsset.find(queued.fetch(:asset_id))
+    assert_equal source.file.blob.id, illustration.pipeline_sidecars.blobs.first.id
+    assert_equal "closer", illustration.metadata.dig("portrait_illustration", "style")
+    illustration.file.attach(source.file.blob)
+    illustration.update!(status: "ready")
+    revision = action("artwork_illustrate", revision_of_illustration_id: illustration.id, style: "balanced",
+      direction: "Preserve her hair", request_key: SecureRandom.uuid)
+    updated = StudioAsset.find(revision.fetch(:asset_id))
+    assert_equal source.file.blob.id, Studio::NativeBlender::Artwork.illustration_reference(updated).id
+    assert_equal illustration.id, updated.metadata.dig("portrait_illustration", "revision_of_id")
+    assert_equal "balanced", updated.metadata.dig("portrait_illustration", "style")
+    args = {name: "Fit approved artwork", role: "character", mode: "2_5d", look: "portrait", rig: true,
+      image_ids: [illustration.id], mouth_marks: [[0.41, 0.61], [0.6, 0.61], [0.5, 0.598], [0.5, 0.624]],
+      request_key: SecureRandom.uuid}
+    error = assert_raises(ArgumentError) { action("artwork_create", **args) }
+    assert_includes error.message, "approve"
+    accepted = action("artwork_create", **args.merge(approved_illustration_id: illustration.id))
+    assert_equal illustration.id, StudioAsset.find(accepted.fetch(:asset_id)).metadata.dig("grease_pencil_build", "layers", 0, "source_id")
+  end
+
+  def test_character_design_archive_is_scoped_reversible_and_keeps_asset_links
+    actor = ready_actor
+    portrait = StudioAsset.create!(owner: @alice, site: @site, name: "Old illustration",
+      kind: "image", status: "failed", request_key: SecureRandom.uuid)
+    pending = StudioAsset.create!(owner: @alice, site: @site, name: "In progress",
+      kind: "image", status: "processing", request_key: SecureRandom.uuid)
+    foreign = StudioAsset.create!(owner: @bob, site: @site, name: "Other owner's portrait",
+      kind: "image", status: "ready", request_key: SecureRandom.uuid)
+    assert_raises(ArgumentError) { action("assets_archive", asset_ids: [portrait.id, pending.id], archived: true) }
+    assert_raises(ActiveRecord::RecordNotFound) { action("assets_archive", asset_ids: [portrait.id, foreign.id], archived: true) }
+    refute portrait.reload.metadata.key?("character_design_archived_at")
+
+    ids = [portrait.id, actor.id]
+    native_id = actor.native.blob.id
+    receipt = action("assets_archive", asset_ids: ids, archived: true)
+    assert_equal ids, receipt[:asset_ids]
+    assert_equal receipt, action("assets_archive", asset_ids: ids, archived: true)
+    active = action("assets_list", surface: "character_design").fetch(:assets)
+    archived = action("assets_list", surface: "character_design", archived: true).fetch(:assets)
+    assert_empty active.map { |asset| asset[:id] } & ids
+    assert_equal ids.sort, archived.map { |asset| asset[:id] }.sort
+    assert_equal native_id, actor.reload.native.blob.id
+    assert_equal "ready", actor.status
+    assert_includes action("assets_list", asset_ids: [actor.id]).fetch(:assets).map { |asset| asset[:id] }, actor.id
+
+    action("assets_archive", asset_ids: [actor.id], archived: false)
+    assert_includes action("assets_list", surface: "character_design").fetch(:assets).map { |asset| asset[:id] }, actor.id
+    refute actor.reload.metadata.key?("character_design_archived_at")
+  end
+
+  def test_dashboard_build_uses_the_installed_portrait_rig_and_animates_the_mouth
+    skip "Use Blender 3.6 and set LIGHTEK_BLENDER_ADDON_DIR to the verified release" unless ENV["LIGHTEK_TEST_PORTRAIT_ADDON"] == "1"
+    %w[nevaeh_os/local_blender_preview screenplay_engine/audio_synthesizer screenplay_engine/neural_voice
+      studio/performance/lip_sync].each { |service| require File.join(ROOT, "app/services", service) }
+
+    png = Studio::MediaProcess.run!(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=orange:s=128x128",
+      "-frames:v", "1", "-threads", "1", "-f", "image2pipe", "-vcodec", "png", "-"])
+    image = StudioAsset.new(owner: @alice, site: @site, name: "Test portrait", kind: "image",
+      status: "ready", request_key: SecureRandom.uuid)
+    image.file.attach(io: StringIO.new(png.b), filename: "portrait.png", content_type: "image/png", identify: false)
+    image.save!
+    payload = {name: "Portrait performance", mode: "2_5d", look: "portrait", rig: true, role: "character",
+      dialogue: "Give me a minute.", image_ids: [image.id], mouth_marks: [[0.41, 0.61], [0.6, 0.61], [0.5, 0.598], [0.5, 0.624]],
+      request_key: SecureRandom.uuid}
+    @alice.update!(role: "super_admin")
+    assert_raises(ArgumentError) { action("artwork_create", **payload.merge(mouth_marks: [[0.1, 0.1]])) }
+    asset = StudioAsset.find(action("artwork_create", **payload).fetch(:asset_id))
+    Rails.stub(:root, Pathname.new(ROOT)) { StudioGreasePencilArtworkJob.perform_now(asset.id) }
+    assert_equal "ready", asset.reload.status
+    metadata = action("assets_list", surface: "character_design", asset_ids: [asset.id]).fetch(:assets).first.fetch(:metadata)
+    assert metadata["portrait_performance"]
+    assert metadata["portrait_preview"]
+    assert asset.performance_driver.attached?
+    assert_equal "video/mp4", asset.proxy.blob.content_type
+    asset.proxy.blob.open do |preview|
+      streams = Studio::MediaProcess.run!(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0", preview.path], timeout: 10)
+      assert_equal %w[video audio], streams.lines.map(&:strip)
+    end
+    refute metadata["grease_pencil"]
+
+    asset.native.blob.open do |file|
+      script = <<~PYTHON
+        import bpy
+        scene = bpy.context.scene
+        rig = next(obj for obj in scene.objects if obj.get("lightek_portrait_rig"))
+        mouth = next(obj for obj in rig.children if "Jaw Open" in obj)
+        surface = next(obj for obj in rig.children if obj.type == "MESH")
+        assert any(image.packed_file for image in bpy.data.images)
+        scene.frame_set(1)
+        assert all(key.value == 0 for key in surface.data.shape_keys.key_blocks if key.name.startswith("Viseme "))
+        assert any(sound.packed_file for sound in bpy.data.sounds)
+        assert scene.frame_end > 24
+        active = False
+        for frame in range(13, scene.frame_end + 1):
+            scene.frame_set(frame)
+            active = active or any(key.value > 0.9 for key in surface.data.shape_keys.key_blocks if key.name.startswith("Viseme "))
+        assert active
+        scene.frame_set(12)
+        assert abs(rig.pose.bones["head"].rotation_euler.y) > 0.04
+        assert all("FaceMouth" not in obj.name for obj in scene.objects)
+        print("PORTRAIT_PERFORMANCE_VERIFIED")
+      PYTHON
+      output = Studio::MediaProcess.run!([Studio::NativeBlender::Runtime.executable, "--background", file.path,
+        "--disable-autoexec", "--threads", "1", "--python-exit-code", "1", "--python-expr", script], timeout: 20)
+      assert_includes output, "PORTRAIT_PERFORMANCE_VERIFIED"
+    end
+  end
+
+  def test_portrait_mount_pins_the_existing_body_and_validates_shading
+    require File.join(ROOT, "app/services/nevaeh_os/local_blender_preview")
+    @alice.update!(role: "super_admin")
+    image = StudioAsset.new(owner: @alice, site: @site, name: "Mounted face", kind: "image",
+      status: "ready", request_key: SecureRandom.uuid)
+    image.file.attach(io: StringIO.new("test"), filename: "face.png", content_type: "image/png", identify: false)
+    image.save!
+    body = ready_actor
+    args = {name: "Mounted portrait", role: "character", mode: "2_5d", look: "portrait", rig: true,
+      image_ids: [image.id], mouth_marks: [[0.41, 0.61], [0.6, 0.61], [0.5, 0.598], [0.5, 0.624]],
+      face_body_id: body.id, portrait_toon: {strength: 40, ink_width: 3}, request_key: SecureRandom.uuid}
+    assert_raises(ArgumentError) { action("artwork_create", **args.merge(portrait_toon: {strength: 40, ink_width: 9})) }
+    receipt = action("artwork_create", **args)
+    assert_equal receipt, action("artwork_create", **args)
+    mounted = StudioAsset.find(receipt.fetch(:asset_id))
+    assert_equal [image.file.blob.id, body.native.blob.id].sort, mounted.pipeline_sidecars.blobs.ids.sort
+    assert_equal({"object" => "Rig", "bone" => "Head"}, mounted.metadata.dig("grease_pencil_build", "face_body", "head"))
+    assert_equal({"strength" => 40, "ink_width" => 3}, mounted.metadata.dig("grease_pencil_build", "portrait_toon"))
+  end
+
+  def test_photo_artwork_preserves_the_whole_photo_and_alpha_without_template_geometry
+    skip "Set LIGHTEK_TEST_BLENDER=1" unless ENV["LIGHTEK_TEST_BLENDER"] == "1"
+
+    png = Studio::MediaProcess.run!(["ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+      "color=red@0.5:s=128x64,format=rgba", "-frames:v", "1", "-threads", "1",
+      "-f", "image2pipe", "-vcodec", "png", "-"])
+    source = StudioAsset.new(owner: @alice, site: @site, name: "Color portrait", kind: "image",
+      status: "ready", request_key: SecureRandom.uuid)
+    source.file.attach(io: StringIO.new(png.b), filename: "photo.png", content_type: "image/png", identify: false)
+    source.save!
+    result = action("artwork_create", name: "Preserved photo", mode: "2d", look: "photo", rig: true,
+      role: "character", image_ids: [source.id], request_key: SecureRandom.uuid)
+
+    artwork = StudioAsset.find(result.fetch(:asset_id))
+    Rails.stub(:root, Pathname.new(ROOT)) { StudioGreasePencilArtworkJob.perform_now(artwork.id) }
+    assert_equal "ready", artwork.reload.status
+    listed = action("assets_list", surface: "character_design", asset_ids: [artwork.id]).fetch(:assets).first
+    assert listed[:metadata]["photo_artwork"]
+    assert_equal source.id, listed[:metadata]["photo_source_id"]
+    refute listed[:metadata]["grease_pencil"]
+    artwork.native.blob.open do |project|
+      script = <<~PYTHON
+        import bpy, math
+        scene = bpy.context.scene
+        assert sorted(obj.type for obj in scene.objects) == ["ARMATURE", "CAMERA", "MESH"]
+        plane = bpy.data.objects["Color portrait"]
+        assert math.isclose(plane.dimensions.x / plane.dimensions.y, 2.0)
+        assert len(plane.data.polygons) == 1
+        assert plane.parent.type == "ARMATURE"
+        nodes = plane.active_material.node_tree.nodes
+        image = next(node.image for node in nodes if node.type == "TEX_IMAGE")
+        assert image.packed_file and image.size[0] / image.size[1] == 2
+        r, g, b, alpha = image.pixels[:4]
+        assert r > .9 and g < .05 and b < .05 and .45 < alpha < .55
+        assert any(link.from_socket.name == "Alpha" and link.to_node.type == "MIX_SHADER"
+                   for link in plane.active_material.node_tree.links)
+        print("PRESERVED_PHOTO_VERIFIED")
+      PYTHON
+      output = Studio::MediaProcess.run!([Studio::NativeBlender::Runtime.executable, "--background", project.path,
+        "--disable-autoexec", "--threads", "1", "--python-exit-code", "1", "--python-expr", script], timeout: 20)
+      assert_includes output, "PRESERVED_PHOTO_VERIFIED"
+    end
+  end
+
+  def test_portrait_build_revisions_keep_an_independent_registered_cast_version
+    skip "Set LIGHTEK_TEST_BLENDER=1" unless ENV["LIGHTEK_TEST_BLENDER"] == "1"
+
+    png = Studio::MediaProcess.run!(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=orange:s=128x128",
+      "-frames:v", "1", "-threads", "1", "-f", "image2pipe", "-vcodec", "png", "-"])
+    source = StudioAsset.new(owner: @alice, site: @site, name: "Portrait reference", kind: "image", status: "ready", request_key: SecureRandom.uuid)
+    source.file.attach(io: StringIO.new(png.b), filename: "portrait.png", content_type: "image/png", identify: false)
+    source.save!
+    initial = action("cast_create", name: "Character workbench", style: "illustrated", hair_style: "high_top",
+      portrait_asset_id: source.id, request_key: SecureRandom.uuid)
+    Rails.stub(:root, Pathname.new(ROOT)) { StudioCharacterCreateJob.perform_now(initial.fetch(:asset_id)) }
+    original = StudioAsset.find(initial.fetch(:asset_id))
+    assert_equal "ready", original.status
+    assert original.metadata.dig("character_profile", "bindings", "jaw_open")
+    assert_equal source.id, original.metadata.fetch("portrait_asset_id")
+    same_key = SecureRandom.uuid
+    changes = {name: "Character workbench revision", wardrobe: "#785152", revision_of_asset_id: original.id, request_key: same_key}
+    result = action("cast_create", **changes)
+    assert_equal result, action("cast_create", **changes)
+    assert_raises(ArgumentError) { action("cast_create", **changes.merge(wardrobe: "#123456")) }
+    Rails.stub(:root, Pathname.new(ROOT)) { StudioCharacterCreateJob.perform_now(result.fetch(:asset_id)) }
+    revised = StudioAsset.find(result.fetch(:asset_id))
+    assert_equal "ready", revised.status
+    assert_equal original.id, revised.metadata.fetch("revision_of_asset_id")
+    assert_equal original.character_photo.blob.id, revised.character_photo.blob.id
+    assert_equal "#785152", revised.metadata.dig("performer_build", "wardrobe")
+    assert_equal "#64388b", original.reload.metadata.dig("performer_build", "wardrobe")
+    refute_equal original.native.blob.id, revised.native.blob.id
+    list = action("assets_list", surface: "character_design", asset_ids: [source.id, original.id, revised.id])
+    listed = list.fetch(:assets).find { |entry| entry[:id] == revised.id }
+    assert listed[:metadata]["can_revise"]
+    assert listed[:metadata]["registered_cast"]
+    assert listed[:native_url]
   end
 
   def test_performance_real_native_character_animated_movie_and_audible_voice

@@ -57,3 +57,12 @@ Rails.application.config.filter_parameters += [:merchant_dispute_evidence]
 Rails.application.config.filter_parameters += [:gift_code, :gift_address, :encrypted_code, :code_digest]
 
 Rails.application.config.filter_parameters += [/\Alookup\z/]
+
+Rails.application.config.filter_parameters += [ :envelope, :capsule, :private_box, :signing_box, :problem ]
+
+Rails.application.config.filter_parameters += [ :current_progress, :target_objective, :avg_reward_per_unit, :eligibility_key ]
+
+# Brain scenario amounts are private caller inputs, not booked accounting records.
+Rails.application.config.filter_parameters += %i[starting_cash other_monthly_income other_monthly_expenses monthly_ad_spend monthly_ad_revenue monthly_cloud_cost]
+
+Rails.application.config.filter_parameters += [/\Aprompt\z/]

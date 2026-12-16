@@ -1,11 +1,15 @@
 /* Production navigation and handoffs shared by every native Dashboard workspace. */
 (() => {
   if (!document.querySelector('#lightek-studio-dashboard')) return;
-  const modes = [['ai','Generate video'],['workflows','Workflows'],['media','Media library'],['script','Script'],['edit','Edit'],['cast','Character rigs'],['deliver','Export']];
-  const tools = [['stage','Stage'],['shots','Shots'],['music','Music'],['color','Color'],
-    ['assets','Asset library'],['scene','Model & animate'],['camera','Camera & lighting'],['look','Look & materials']];
+  const groups = [
+    ['Plan', [['script','Script'],['shots','Shots']]],
+    ['Build', [['stage','Stage'],['cast','Character rigs'],['scene','Model & animate'],['camera','Camera & lighting'],['look','Look & materials']]],
+    ['Edit & finish', [['edit','Picture edit'],['color','Color'],['music','Music'],['deliver','Export']]],
+    ['Library', [['media','Media library'],['assets','Asset library']]],
+    ['Automation', [['ai','Generate video'],['workflows','Workflows']]]
+  ];
   const aliases = {'3d':'scene',timeline:'edit',performance:'cast',visual:'camera',publish:'deliver'};
-  const allowed = new Set([...modes,...tools].map(([key])=>key));
+  const allowed = new Set(['tools', ...groups.flatMap(([, entries]) => entries.map(([key]) => key))]);
   const cpuPhases = {waiting_for_remote_capacity:'Waiting for render capacity',remote_pending:'Queued at Lightek',remote_running:'Preparing render at Lightek',waiting_for_cpu_slot:'Waiting for a render slot',rendering_frames:'Rendering frames',picture_encoded:'Finishing picture',completed:'Completed'};
   const state = {scene:null,hash:null,busy:false,jobs:[],project:null,jobError:'',jobLoading:false,timer:null};
   const selections = new Map();
@@ -44,8 +48,9 @@
   }
   function workspaceNavigation(sceneId) {
     const links=items=>items.map(([key,label])=>`<a href="#/studio/${sceneId}/${key}" data-production-mode="${key}">${label}</a>`).join('');
-    return `<aside class="production-sidebar"><nav aria-label="Production workspaces">${links(modes)}</nav>
-      <details class="production-more-tools"><summary>More tools</summary><nav aria-label="More production tools">${links(tools)}<button class="vw-btn" data-vw="save-template" data-project="${current().project.id}">Save show template</button></nav></details></aside>`;
+    return `<aside class="production-sidebar"><nav class="production-toolbox-nav" aria-label="Toolbox">${links([['tools','Toolbox']])}</nav>
+      ${groups.map(([label, entries])=>`<nav class="production-nav-group" aria-label="${label}"><span>${label}</span>${links(entries)}</nav>`).join('')}
+      <button class="vw-btn" data-vw="save-template" data-project="${current().project.id}">Save show template</button></aside>`;
   }
   const descriptions = {
     look:['Look & materials','Save surface controls and scene finish, then preview the scene.'],
@@ -62,13 +67,15 @@
     deliver:['Finish and release','Review completed renders and export or publish the production.'],
     scene:['Build and animate','Select an object to model, sculpt, rig, animate or edit its nodes.'],
     camera:['Compose the shot','Camera, lighting and render settings for this scene.'],
-    assets:['Production assets','Import and reuse footage, recordings, characters and sets.']
+    assets:['Production assets','Import and reuse footage, recordings, characters and sets.'],
+    tools:['Studio toolbox','']
   };
   function panel(record,key) {
     const ui=LightekStudioApp;
     ST.workspaceMode=({stage:'3d',scene:'3d',camera:'visual',edit:'timeline',color:'timeline',media:'timeline',cast:'performance',deliver:'publish'})[key]||key;
     ui.prepare(record);
     if(key!=='cast')LightekStudioPerformance?.leave?.();
+    if(key==='tools')return window.LightekStudioToolbox?.view(record)||'';
     if(['edit','color','media'].includes(key)&&window.LightekStudioEdit)return LightekStudioEdit.view(record,key);
     if(key==='stage')return LightekStudioVisual.view(record);
     if(key==='shots')return window.LightekStudioShots?.view(record)||'<p>Opening storyboard…</p>';
@@ -112,8 +119,6 @@
     shell.dataset.mode=key;
     heading.querySelector('[data-production=save]').hidden=!['shots','edit','color','media','music','script'].includes(key);
     shell.querySelector('[data-production-navigation]').querySelectorAll('[data-production-mode]').forEach(el=>{const selected=el.dataset.productionMode===key;if(selected)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');});
-    const extra=shell.querySelector('.production-more-tools');
-    if(extra.querySelector('[aria-current]'))extra.open=true;
     shell.setAttribute('aria-label',descriptions[key][0]);
     const content=shell.querySelector('[data-production-content]');
     if(!window.LightekStudioEdit?.renderInto(content,html))content.innerHTML=html;

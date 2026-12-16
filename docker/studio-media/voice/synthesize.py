@@ -8,6 +8,13 @@ import sys
 import wave
 
 
+STOCK_VOICES = {
+    "nevaeh-warm": "af_bella",
+    "studio-female": "af_heart",
+    "studio-male": "am_fenrir",
+}
+
+
 def spoken_phonemes(text, tokenizer):
     """Keep the written name intact while fixing its spoken pronunciation."""
     pieces = re.split(r"(\bnevaeh(?:['’]s)?\b)", text, flags=re.IGNORECASE)
@@ -36,8 +43,10 @@ def load_engine(threads=1):
     session = ort.InferenceSession(str(directory / 'model.onnx'), sess_options=options, providers=['CPUExecutionProvider'])
     engine = Kokoro.from_session(session, str(directory / 'voices.bin'))
     def synthesize(text, path, voice, speed):
-        # Stable, original preset blend. No uploaded person's voice is cloned.
-        style = (0.7 * engine.get_voice_style('af_heart') + 0.3 * engine.get_voice_style('af_bella')) if voice == 'nevaeh-natural' else engine.get_voice_style('af_bella')
+        if voice == 'nevaeh-natural':
+            style = 0.7 * engine.get_voice_style('af_heart') + 0.3 * engine.get_voice_style('af_bella')
+        else:
+            style = engine.get_voice_style(STOCK_VOICES[voice])
         phonemes = spoken_phonemes(text, engine.tokenizer)
         audio, rate = engine.create(phonemes, voice=style, speed=speed / 170.0, lang='en-us', is_phonemes=True)
         audio = np.asarray(audio).reshape(-1)
@@ -55,7 +64,7 @@ def load_engine(threads=1):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--output', required=True)
-    parser.add_argument('--voice', choices=['nevaeh-natural', 'nevaeh-warm'], default='nevaeh-natural')
+    parser.add_argument('--voice', choices=['nevaeh-natural', *STOCK_VOICES], default='nevaeh-natural')
     parser.add_argument('--speed', type=int, default=170)
     parser.add_argument('--threads', type=int, default=1)
     args = parser.parse_args()

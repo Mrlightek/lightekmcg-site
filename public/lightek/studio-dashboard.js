@@ -43,7 +43,8 @@ var render=()=>{
   studioRendering=true;
   try{
   if(!ST.loaded){app.innerHTML=`<section class="studio-dashboard-empty"><h1>Lightek Studio</h1><p role="status">${E(ST.error||'Opening your productions…')}</p>${ST.error?'<button class="vw-btn" data-a="studioReload">Try again</button>':''}</section>`;return;}
-  const id=location.hash.split('/')[2];if(!window.LightekStudioProduction?.render(id)){const html=R.studio(id);if(!window.LightekStudioVisual?.renderHomeInto?.(app,html))app.innerHTML=html;}app.classList.toggle('studio-dashboard-auxiliary',!app.querySelector('.visual-workbench,.studio-dashboard-advanced,.edit-workbench'));AF.studio?.(id);
+  const id=location.hash.split('/')[2];if(id==='tools'&&window.LightekStudioToolbox){app.innerHTML=window.LightekStudioToolbox.view(null);return;}
+  if(!window.LightekStudioProduction?.render(id)){const html=R.studio(id);if(!window.LightekStudioVisual?.renderHomeInto?.(app,html))app.innerHTML=html;}app.classList.toggle('studio-dashboard-auxiliary',!app.querySelector('.visual-workbench,.studio-dashboard-advanced,.edit-workbench'));AF.studio?.(id);
   window.dispatchEvent(new CustomEvent('lightek:bootstrap'));
   }finally{studioEditingRestore(editing);studioRenderedView=studioViewKey();studioRendering=false;}
 };
@@ -70,5 +71,5 @@ R.studio=id=>{
   app.addEventListener('click',e=>{const button=e.target.closest('[data-a]');if(button&&A[button.dataset.a]){e.preventDefault();Promise.resolve(A[button.dataset.a](button)).catch(error=>toast(error.message));}});
   window.addEventListener('hashchange',()=>{if(location.hash.startsWith('#/studio'))render();});
   document.addEventListener('turbo:before-cache',()=>{window.LightekMusicAudio?.stop();window.LightekStudioTimeline?.stop();});
-  document.addEventListener('DOMContentLoaded',()=>{if(!location.hash.startsWith('#/studio'))history.replaceState(null,'',location.pathname+location.search+'#/studio'+(root.dataset.sceneId?'/'+root.dataset.sceneId+(root.dataset.workspace?'/'+root.dataset.workspace:''):''));A.studioLoad();},{once:true});
+  document.addEventListener('DOMContentLoaded',()=>{if(!location.hash.startsWith('#/studio'))history.replaceState(null,'',location.pathname+location.search+'#/studio'+(root.dataset.sceneId?'/'+root.dataset.sceneId+(root.dataset.workspace?'/'+root.dataset.workspace:''):root.dataset.workspace==='tools'?'/tools':''));A.studioLoad();},{once:true});
 })();

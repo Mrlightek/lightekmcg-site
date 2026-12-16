@@ -2,6 +2,7 @@
 import hashlib
 import http.cookiejar
 import json
+import re
 import sys
 import urllib.error
 import urllib.parse
@@ -54,9 +55,21 @@ def verify_public(c):
     _,login,_=request('/session/new');parser=TokenParser();parser.feed(login)
     if not parser.token:raise PublicVerificationError('Sign-in form has no CSRF token')
     data=urllib.parse.urlencode(dict(authenticity_token=parser.token,email_address=c['owner_email'],password=c['owner_password'])).encode()
-    request('/session',data)
+    signed_in,challenge,_=request('/session',data)
     checks=('/dashboard/pages','/dashboard/business','/dashboard/settings',
             '/dashboard/commerce/orders?site_id='+str(h['site_id']))
+    if c.get('staging') is True and urllib.parse.urlparse(signed_in).path=='/identity/challenge':
+        if managed or demo or not re.search(r'<input\b[^>]*\bname=[\"\']otp[\"\']',challenge):
+            raise PublicVerificationError('Expected staging MFA challenge was not rendered')
+        paths=[urllib.parse.urlparse(path).path for path in checks]
+        for path in checks:
+            final,_,status=request(path)
+            if status!=200 or urllib.parse.urlparse(final).path not in ('/identity/challenge','/session/new'):
+                raise PublicVerificationError('Staging dashboard did not require MFA: '+urllib.parse.urlparse(path).path)
+        h.update(verification_schema=2,owner_email=c['owner_email'],owner_password_verified=True,
+                 owner_mfa_state='challenge_required',dashboard_mfa_gate_verified=True,
+                 verified_dashboard_paths=paths,full_application_dashboard_verified=False)
+        return h
     paths=[];gated=None;denied_paths=[]
     for path in checks:
         feature='commerce' if path.startswith('/dashboard/commerce') else 'website'

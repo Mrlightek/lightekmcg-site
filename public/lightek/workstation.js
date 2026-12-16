@@ -71,6 +71,14 @@
         q("[data-stop]").disabled = ["stopped", "expired", "failed"].includes(
           data.status,
         );
+        const addon = q("[data-addon-status]");
+        if (addon && data.status === "ready") {
+          addon.textContent = data.addon?.status === "ready"
+            ? "Lightek add-on " + data.addon.version.join(".") + " · open the Lightek sidebar in Blender"
+            : data.addon?.status === "failed"
+              ? "The Lightek add-on could not start. Blender’s native editors are available."
+              : "Blender’s native editors are available.";
+        }
         if (data.error) {
           error.textContent = data.error;
           error.hidden = false;
@@ -78,8 +86,10 @@
         if (data.status === "ready" && !connected) await connect();
         if (data.saved_scene_id) {
           const link = q("[data-saved-project]");
-          link.href =
-            "/lightek/index.html#/studio/" + Number(data.saved_scene_id);
+          const sceneId = Number(data.saved_scene_id);
+          link.href = root.dataset.siteId
+            ? "/dashboard/studio-broadcasting/workspace/" + sceneId + "?site_id=" + encodeURIComponent(root.dataset.siteId) + "&workspace=stage"
+            : "/lightek/index.html#/studio/" + sceneId;
           link.hidden = false;
           link.textContent =
             "Open saved production" +

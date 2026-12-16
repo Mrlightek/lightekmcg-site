@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+require_relative "objectives"
 module NevaehOs
   class Conversation
     def initialize(actor:, host: nil, origin: nil)
@@ -19,21 +20,65 @@ module NevaehOs
         args:[contract.resolve_worker_action!(capability),payload],correlation_id:correlation_id)
     end
 
-    def ask(text:, request_key:, agent: 'nevaeh', mode: 'converse', binding_id: nil, binding_fingerprint: nil, language_slots: nil, interval_minutes: nil, page_context: nil, page_action: nil, dialogue_id: nil, dialogue_action: nil, dialogue_values: {}, &on_token)
+    def ask(text:, request_key:, agent: 'nevaeh', mode: 'converse', binding_id: nil, binding_fingerprint: nil, language_slots: nil, interval_minutes: nil, page_context: nil, page_action: nil, dialogue_id: nil, dialogue_action: nil, dialogue_values: {}, chat_history: nil, &on_token)
       @on_token=on_token
+      @chat_history = %w[converse 0].include?(mode.to_s) ? chat_history : nil
       @page_context=PageContext.normalize(page_context)
       selected=NevaehOsAgent.where(user:@actor,deleted_at:nil).find_by(system_key:agent.to_s) || NevaehOsAgent.where(user:@actor,deleted_at:nil).find_by(id:agent.to_s.delete_prefix('custom-'))
+      if %w[converse 0].include?(mode.to_s) && (selected&.system_key || agent.presence || 'nevaeh') == 'nevaeh' &&
+          !page_action && !binding_id && !dialogue_id && !dialogue_action
+        announcement = AnnouncementRewrite.reply(text, history: @chat_history)
+        return announcement.merge('mode' => mode, 'page_context' => @page_context) if announcement
+      end
+      if %w[converse 0 operate 1 decide reflect 2 3].include?(mode.to_s) &&
+          (selected&.system_key || agent.presence || "nevaeh") == "nevaeh" &&
+          !page_action && !binding_id && !dialogue_id && !dialogue_action
+        objective = Objectives.reply(actor: @actor, text: text, context: @page_context, host: @host, origin: @origin,
+          mode: mode, request_key: request_key)
+        return objective.merge("mode" => mode, "page_context" => @page_context) if objective
+      end
+      if %w[converse 0 operate 1].include?(mode.to_s) && (selected&.system_key || agent.presence || 'nevaeh') == 'nevaeh' &&
+          !page_action && !binding_id && !dialogue_id && !dialogue_action
+        university = University.reply(actor: @actor, text: text) if defined?(University)
+        return university.merge('mode' => mode, 'page_context' => @page_context) if university
+
+        studio = StudioDelivery.reply(actor: @actor, text: text, page_context: @page_context, request_key: request_key)
+        return studio.merge('mode' => mode, 'page_context' => @page_context) if studio
+      end
       page_sme=selected&.system_key.to_s.start_with?('page_')
-      builder_phrase = !page_action && !binding_id && !page_sme && !dialogue_id && defined?(TaskBuilder) && TaskBuilder.claims?(@actor, text)
-      if !builder_phrase && !page_action && !binding_id && !dialogue_id && !page_sme && defined?(SpecialistContext)
+      if (selected&.system_key || agent.presence || 'nevaeh') == 'nevaeh' &&
+          !page_action && !binding_id && !dialogue_id && !dialogue_action && defined?(AnimatedShort) && text.is_a?(String) && text.length <= 4_000
+        animated_short = AnimatedShort.command(text)
+      end
+      builder_phrase = !animated_short && !page_action && !binding_id && !page_sme && !dialogue_id && defined?(TaskBuilder) && TaskBuilder.claims?(@actor, text)
+      if %w[converse 0].include?(mode.to_s) && (selected&.system_key || agent.presence || 'nevaeh') == 'nevaeh' &&
+          !builder_phrase && !page_action && !binding_id && !dialogue_id && !dialogue_action
+        advice = CommitmentAdvice.reply(text, history: @chat_history)
+        return advice.merge('mode' => mode, 'page_context' => @page_context) if advice
+      end
+      if (selected&.system_key || agent.presence || 'nevaeh') == 'nevaeh' &&
+          !builder_phrase && !page_action && !binding_id && !dialogue_id && !dialogue_action &&
+          (market_raise = %r{\A/market\s+raise(?:\s+(\{.*\}))?\z}im.match(text.to_s.strip))
+        raise ArgumentError, 'Message must contain 1–4000 characters' if text.length > 4_000
+
+        return MarketRaise.reply(market_raise[1]).merge('mode' => mode, 'page_context' => @page_context)
+      end
+      if !animated_short && ENV['LLM_ENABLED'] == 'true' && %w[converse 0].include?(mode.to_s) &&
+          (selected&.system_key || agent.presence || 'nevaeh') == 'nevaeh' &&
+          !builder_phrase && !page_action && !binding_id && !dialogue_id
+        studio_context = @page_context&.fetch('path', '')&.match?(%r{\A/dashboard/(?:studio-broadcasting|media-studio)(?:/|\z)})
+        guided = StudioGuidance.answer(text, studio_context: studio_context)
+        return guided.merge('page_context' => @page_context) if guided
+      end
+      if !animated_short && !builder_phrase && !page_action && !binding_id && !dialogue_id && !page_sme && defined?(SpecialistContext)
         grounded=SpecialistContext.answer(text,studio_context:@page_context&.key?("studio_view"))
         return grounded if grounded
       end
-      if !builder_phrase && !page_action && !binding_id && !page_sme && defined?(TaskDialogues)
+      if !animated_short && !builder_phrase && !page_action && !binding_id && !page_sme && defined?(TaskDialogues)
         handled=TaskDialogues.handle(actor:@actor,text:text,request_key:request_key,dialogue_id:dialogue_id,action:dialogue_action,values:dialogue_values || {},mode:mode,context:@page_context,host:@host,origin:@origin)
         return handled if handled
       end
-      if !builder_phrase && !page_action && !page_sme && (task=PageWorkers.request_for(text,actor:@actor,context:@page_context))
+      if !animated_short && !builder_phrase && !page_action && !page_sme && (task=PageWorkers.request_for(text,actor:@actor,context:@page_context))
         return task if task['missing_inputs'].any?
         page_action=task['page_task'].slice(:key,:fingerprint).merge(inputs:{})
       end
@@ -43,7 +88,7 @@ module NevaehOs
       if !builder_phrase && !page_action && !page_sme && @page_context && PageContext.question?(text)
         return PageContext.help(@actor,@page_context,query:text).merge(status:'grounded',influences:[],page_context:@page_context)
       end
-      command = page_action ? PageWorkers.prepare!(actor:@actor,context:@page_context,request:page_action) : Command.parse(text)
+      command = page_action ? PageWorkers.prepare!(actor:@actor,context:@page_context,request:page_action) : (animated_short || Command.parse(text))
       persona=Agents.resolve!(agent.presence || 'nevaeh',@actor)
       if persona.system_key.to_s.start_with?('page_') && command['kind']=='search'
         command={'kind'=>'documentation_question','topic'=>persona.system_key.delete_prefix('page_'),'query'=>command.fetch('query')}
@@ -78,7 +123,7 @@ module NevaehOs
         recipient=Agents.resolve!(routed_to,@actor)
         command={'kind'=>'agent_task','agent_ref'=>recipient.id.to_s,'command'=>command}
       end
-      command['agent_id']=(routed_to ? Agents.resolve!('nevaeh',@actor).id : persona.id) unless %w[help resources capabilities status briefing remember search models schema agents guide describe code_knowledge goals goal_show executive_brief].include?(command['kind'])
+      command['agent_id']=(routed_to ? Agents.resolve!('nevaeh',@actor).id : persona.id) unless %w[help resources capabilities status briefing remember search models schema agents guide describe code_knowledge goals goal_show executive_brief blender_bridge_catalog].include?(command['kind'])
       if command['kind']=='agent_task'
         inner = command['command'] || Command.parse(command.delete('instruction'))
         if inner['kind'] == 'search' && defined?(Language)
@@ -93,7 +138,7 @@ module NevaehOs
         WorkerReports.context(actor:@actor,agent:specialist,command:command['command'])
       end
       command['persona_id']=persona.id if command['kind']=='model'
-      planning = %w[2 3 decide reflect].include?(mode.to_s) && !%w[help resources capabilities status briefing search remember models schema agents guide describe code_knowledge goals goal_show executive_brief].include?(command['kind'])
+      planning = %w[2 3 decide reflect].include?(mode.to_s) && !%w[help resources capabilities status briefing search remember models schema agents guide describe code_knowledge goals goal_show executive_brief blender_bridge_catalog].include?(command['kind'])
       result = if language && language['status'] == 'needs_clarification'
         language.slice('text', 'status', 'sources', 'language_request')
       elsif planning
@@ -102,6 +147,12 @@ module NevaehOs
         {'text'=>"I’d run #{name}. Switch to Operate when you’re ready.", 'status'=>'planned','plan'=>command}
       else
         case command.fetch('kind')
+      when 'blender_bridge_catalog'
+        BlenderBridge.catalog_reply(@actor, command.fetch('filter'))
+      when 'local_blender_operator'
+        action = Dispatch.submit!(actor: @actor, command: command, request_key: request_key)
+        { 'text' => 'I sent that tool to Blender. Check the Nevaeh Bridge panel in your connected window.',
+          'status' => action.status, 'action_id' => action.id }
       when 'production'
         if command['operation']=='personalities'
           rows=Studio::Director::Personality.catalog
@@ -111,7 +162,12 @@ module NevaehOs
           {'text'=>rows.map { |row| "#{row['key']} · #{row['name']} · #{row['scene_count']} scenes" }.join("\n"), 'recipes'=>rows, 'status'=>'ready'}
         else
           action = Dispatch.submit!(actor: @actor, command: command, request_key: request_key)
-          {'text'=>"I’ve queued that production. You can follow it in Activity.", 'status'=>action.status,'action_id'=>action.id}
+          message = if command['operation'] == 'animated_short'
+            "Studio production #{command.fetch('values').fetch('name')} · #{action.status}. You can follow it here."
+          else
+            "I’ve queued that production. You can follow it in Activity."
+          end
+          {'text'=>message, 'status'=>action.status,'action_id'=>action.id}
         end
       when 'guide'
         tutorial=Guide.tutorial(command.fetch('topic'),actor:@actor)
@@ -137,7 +193,12 @@ module NevaehOs
         {'text'=>JSON.pretty_generate(schema),'schema'=>schema,'status'=>'ready'}
       when 'goals','goal_show'
         rows=command['kind']=='goal_show' ? [Goals.owned!(@actor,command.fetch('id'))] : NevaehGoal.where(user:@actor).order(id: :desc).limit(30)
-        {'text'=>rows.map { |goal| "##{goal.id} · #{goal.title} · #{goal.status}" }.join("\n"),'goals'=>rows.map { |goal| Goals.receipt(goal) },'status'=>'ready'}
+        receipts = rows.map { |goal| Goals.receipt(goal) }
+        goal_text = rows.map { |goal| "##{goal.id} · #{goal.title} · #{goal.status}" }.join("\n")
+        if command["kind"] == "goal_show" && (outcome = Objectives.result_text(receipts.first))
+          goal_text = [ goal_text, outcome ].join("\n\n")
+        end
+        {"text"=>goal_text,"goals"=>receipts,"status"=>"ready"}
       when 'agents'
         Workforce.install!(@actor)
         rows=NevaehOsAgent.where(user:@actor,deleted_at:nil).map do |member|
@@ -174,12 +235,25 @@ module NevaehOs
       when 'status','briefing'
         actions = NevaehOsAction.where(user: @actor).order(id: :desc).limit(12)
         workers = Ability.new(@actor).can?(:manage, NevaehWorkflow) ? NevaehWorkflow.where(status:'active').count : nil
-        {'text'=>"#{workers ? "#{workers} active workers. " : ''}#{actions.where(status:'pending').count} pending operating actions in your latest 12.\n" + actions.map { |a| "##{a.id} · #{a.command['kind']} · #{a.status}#{a.error.present? ? " · #{a.error}" : ''}" }.join("\n"), 'status'=>'ready'}
+        recent = actions.map do |action|
+          receipt = if action.command['kind'] == 'local_blender_operator'
+            Receipts.for(action)
+          else
+            { status: action.status, error: action.error }
+          end
+          { id: action.id, kind: action.command['kind'], **receipt.slice(:status, :error) }
+        end
+        pending = recent.count { |entry| %w[pending dispatched running].include?(entry[:status]) }
+        { 'text' => "#{workers ? "#{workers} active workers. " : ''}#{pending} pending operating actions in your latest 12.\n" +
+          recent.map { |entry| "##{entry[:id]} · #{entry[:kind]} · #{entry[:status]}#{entry[:error].present? ? " · #{entry[:error]}" : ''}" }.join("\n"),
+          'status' => 'ready' }
       when 'remember'
         {'text'=>'Would you like me to remember this? Your category consent and the Remember button control storage.', 'memory'=>command.slice('category','text'), 'status'=>'awaiting_memory_consent'}
       when 'search'
         if @page_context && @page_context['path']!='/dashboard/nevaeh' && !text.strip.start_with?('/search')
-          PageContext.help(@actor,@page_context,query:command.fetch('query')).merge('status'=>'grounded')
+          query = command.fetch('query')
+          llm_draft(query, persona: persona) ||
+            PageContext.help(@actor,@page_context,query:query).merge('status'=>'grounded')
         else
           search(command.fetch('query'), persona: persona)
         end
@@ -224,6 +298,9 @@ module NevaehOs
       {'text'=>text,'status'=>'ready','guide_url'=>'/dashboard/nevaeh/guide','task_choices'=>(defined?(TaskCatalog) ? TaskCatalog.manifest : []),'capabilities'=>examples.map { |entry| {slug:entry[:key],name:entry[:title],invoke:entry[:example]} }}
     end
     def prepare_command(command)
+      return LocalBlenderPreview.prepare!(@actor) if command['kind'] == 'local_blender_preview'
+      return BlenderBridge.prepare!(@actor, command) if command['kind'] == 'local_blender_operator'
+
       return PublicRelations.bind(@actor, command) if command['kind'] == 'public_relations'
       return WebsiteMarketing.bind(@actor, command) if command['kind'] == 'website_marketing'
       if command['kind'] == 'capability' && defined?(PlatformActions) && PlatformActions.supported?(command['intent'])
@@ -240,15 +317,21 @@ module NevaehOs
         command['site_id']=site.id
         return command
       end
-      if %w[marketing_kit marketing_execute feature_showcase].include?(command['kind']) || (%w[campaign_produce production].include?(command['kind']) && command['operation']=='start')
+      if %w[marketing_kit marketing_execute feature_showcase].include?(command['kind']) || (%w[campaign_produce production].include?(command['kind']) && %w[start animated_short].include?(command['operation']))
         raise ArgumentError, 'Choose a positive business website ID' if command.key?('site_id') && !command['site_id'].to_s.match?(/\A[1-9][0-9]{0,17}\z/)
         command['site_id']||=@page_context['site_id'] if @page_context
         sites = command['kind']=='production' ? Studio::Broadcasting::Access.sites(@actor) : LightekSales::Access.sites_for(@actor)
         site = command['site_id'] ? sites.find(command['site_id']) : sites.find_by(host: @host.to_s.downcase)
         candidates = sites.limit(2).to_a unless site
         site ||= candidates.first if candidates&.one?
+        if !site && command['operation'] == 'animated_short'
+          raise ArgumentError, 'Open Studio for the website where this animated short belongs.'
+        end
         raise ArgumentError, command['kind']=='marketing_kit' ? 'Choose a business using /marketing SITE_ID, or open Marketing copilot from Growth' : 'Choose a business using /campaign {"site_id":123,"service":"Xyzzy","tone":"funny"}' unless site
         command['site_id'] = site.id
+        if command['operation'] == 'animated_short'
+          command['cast_bindings'] = AnimatedShort.bind_cast!(actor: @actor, site: site, values: command.fetch('values'))
+        end
         if %w[marketing_execute feature_showcase].include?(command['kind'])
           command['kit_id'] ||= LightekGrowth::MarketingKit.where(site: site).order(id: :desc).first&.id
           raise ArgumentError, 'Prepare a marketing kit for this website first' unless command['kit_id']
@@ -316,7 +399,16 @@ module NevaehOs
         native_response(query,persona:persona)
       end
     end
+    def llm_draft(query, persona:)
+      return unless ENV['LLM_ENABLED'] == 'true' && persona&.system_key == 'nevaeh'
+
+      LlmReply.draft(query, history: @chat_history, &@on_token)
+    end
+
     def native_response(query, persona: nil)
+      draft = llm_draft(query, persona: persona)
+      return draft if draft
+
       relation = NevaehLanguageModel.where(enabled:true).where.not(active_checkpoint_id:nil)
       relation = relation.where(visibility:'shared') unless %w[admin super_admin].include?(@actor.role)
       model = relation.order(:id).detect { |candidate| candidate.available_to?(@actor) && candidate.active_checkpoint&.nevaeh_training_run&.snapshot&.dig('provenance','source')!='ten_task_interpretation' }

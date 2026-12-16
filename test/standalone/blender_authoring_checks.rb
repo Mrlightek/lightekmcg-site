@@ -24,6 +24,27 @@ class BlenderAuthoringTest < NativeBlenderTest
     previous ? ENV["STUDIO_ASSET_WORKER_IMAGE"]=previous : ENV.delete("STUDIO_ASSET_WORKER_IMAGE")
     render ? ENV["STUDIO_RENDER_WORKER_IMAGE"]=render : ENV.delete("STUDIO_RENDER_WORKER_IMAGE")
   end
+  def test_local_runtime_prefers_an_explicit_binary_then_the_macos_app
+    previous = ENV.delete("BLENDER_BIN")
+    runtime = Studio::NativeBlender::Runtime
+    applications_binary = "/Applications/Blender.app/Contents/MacOS/Blender"
+    development = ActiveSupport::StringInquirer.new("development")
+
+    Rails.stub(:env, development) do
+      runtime.stub(:macos?, true) do
+        exists = ->(path) { path == applications_binary }
+        File.stub(:file?, exists) do
+          File.stub(:executable?, exists) { assert_equal applications_binary, runtime.executable }
+          File.stub(:executable?, false) { assert_equal "blender", runtime.executable }
+        end
+        ENV["BLENDER_BIN"] = "/opt/custom/Blender"
+        assert_equal "/opt/custom/Blender", runtime.executable
+      end
+    end
+  ensure
+    previous ? ENV["BLENDER_BIN"] = previous : ENV.delete("BLENDER_BIN")
+  end
+
   def test_full_demo_install_is_idempotent_and_preserves_the_official_catalog_boundary
     first=action("blender_library_install")
     assert_equal 12,first[:imports].length

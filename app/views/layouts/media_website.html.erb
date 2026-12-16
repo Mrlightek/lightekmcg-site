@@ -16,6 +16,7 @@
         <% MediaWebsiteController::PAGES.each do |page, label| %>
           <%= link_to label, media_website_page_path(page: page), aria: { current: ("page" if page == @page) } %>
         <% end %>
+        <%= link_to "Studio", "/lightek/products/studio.html" %>
       </nav>
     </div>
   </header>

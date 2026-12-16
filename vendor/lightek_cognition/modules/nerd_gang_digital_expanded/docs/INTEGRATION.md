@@ -1,0 +1,7 @@
+# Nerd Gang Digital (Expanded) — Human & Computing Instance Architecture
+
+## Unified Membership & Non-Duplication
+- **Single Organizational Engine:** Human members and authorized Lightek server/computing instances (`entity_kind: :human` and `:server_instance`) share `MembershipRegistry`, `OrganizationStructure`, `CollectiveIntelligence`, `MissionCoordinator`, and `NevaehCoordinator`. No separate machine engine, distributed knowledge engine, or database is introduced.
+- **Cryptographic Identity & Owner Governance:** Server instances verify a SHA-256 identity signature tied to `owner_id`, respect explicit `authorization_boundary` scopes and chapter rules, cannot spend money, escalate privileges, or replicate outside approved environments, and remain subject to owner permission revocation, workload termination, and membership suspension.
+- **Merit & Chapter Flexibility:** Advancement evaluates verified accomplishments, accuracy, reliability, resource efficiency, and reusable knowledge rather than raw compute capacity alone. Chapters support `:human_only`, `:machine_only`, and `:mixed` modes, with delegation and failover reassignment when a member or instance becomes unavailable.
+- **Existing Infrastructure Hooks:** Reuses existing persistence (`persistence_hook` / `persistence_load_hook`), authorization (`authorization_hook`), Lightek Intelligence (`lightek_intelligence_hook`), scientific, financial, banking, commerce, and university hooks; designed for CPU-only execution including older Intel Macs.

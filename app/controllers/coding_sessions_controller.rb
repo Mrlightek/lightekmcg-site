@@ -47,24 +47,34 @@ class CodingSessionsController < ApplicationController
   end
 
   def models
-    if ENV["LLM_ENABLED"] != "true"
-      return render json: { error: "The local coding model is disabled." }, status: :service_unavailable
+    native = AiCoder::NativeModel::NAME
+    installed = []
+    selected = native
+    if ENV["LLM_ENABLED"] == "true"
+      begin
+        client = AiCoder::LocalStreamService.new
+        installed = client.models - [native]
+        selected = installed.include?(client.model) ? client.model : (installed.first || native)
+      rescue AiCoder::LocalStreamService::Error
+        # The deterministic LTI path is available even if Ollama is stopped.
+      end
     end
-
-    client = AiCoder::LocalStreamService.new
-    installed = client.models
-    render json: { models: installed, selected: installed.include?(client.model) ? client.model : installed.first }
+    render json: { models: [native, *installed], selected: selected }
   end
 
   def reply
-    if ENV["LLM_ENABLED"] != "true"
-      return render json: { error: "The local coding model is disabled." }, status: :service_unavailable
-    end
-
     session = current_user.coding_sessions.find(params.require(:session_id))
     model = params[:model]
-    if model.present? && (!model.is_a?(String) || !AiCoder::LocalStreamService.new.models.include?(model))
-      raise ArgumentError, "Choose a model installed on the local Ollama server."
+    native = AiCoder::NativeModel::NAME
+    if model == native || (model.blank? && ENV["LLM_ENABLED"] != "true")
+      model = native
+    else
+      if ENV["LLM_ENABLED"] != "true"
+        return render json: { error: "Choose the native Lightek model; Ollama is disabled." }, status: :service_unavailable
+      end
+      if model.present? && (!model.is_a?(String) || !AiCoder::LocalStreamService.new.models.include?(model))
+        raise ArgumentError, "Choose a model installed on the local Ollama server."
+      end
     end
 
     render json: NevaehOs::CodingConversation.call(user: current_user, session: session, prompt: params.require(:prompt),

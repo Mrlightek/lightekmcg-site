@@ -3,7 +3,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main, "release-candidates/**"]
+    branches: [main, "release-candidates/**", release/nevaeh-529-review, nevaeh/li-distributed-knowledge, nevaeh/lfi-participation, nevaeh/brain-integration]
 
 jobs:
   code_knowledge:
@@ -229,11 +229,79 @@ jobs:
           ruby-version: .ruby-version
           bundler-cache: true
 
-      - name: Run tests
+      - name: Prepare and migrate the test database
+        id: test_database
         env:
           RAILS_ENV: test
-          # REDIS_URL: redis://localhost:6379/0
-        run: bin/rails db:test:prepare test test:system
+        run: |
+          bin/rails db:prepare
+          bin/rails db:migrate
+
+      - name: Verify Nevaeh objectives and native CMS
+        env:
+          RAILS_ENV: test
+          NEVAEH_REASONING_BENCHMARK: "1"
+        run: bin/rails test test/services/nevaeh_os/reasoning_test.rb test/services/nevaeh_os/objectives_test.rb test/integration/lightek_design_studio_test.rb
+
+      - name: Verify Studio PostgreSQL resources and live Nevaeh worker restart
+        if: ${{ (github.ref_name == 'release/nevaeh-529-review' || github.ref_name == 'nevaeh/li-distributed-knowledge' || github.head_ref == 'nevaeh/li-distributed-knowledge' || github.ref_name == 'nevaeh/brain-integration' || github.head_ref == 'nevaeh/brain-integration') && !cancelled() && steps.test_database.outcome == 'success' }}
+        env:
+          RAILS_ENV: test
+          REDIS_URL: redis://127.0.0.1:6379/13
+          STUDIO_CPU_WORKER: "1"
+          NEVAEH_LIVE_KNOWLEDGE: ${{ (github.ref_name == 'nevaeh/li-distributed-knowledge' || github.head_ref == 'nevaeh/li-distributed-knowledge' || github.ref_name == 'nevaeh/brain-integration' || github.head_ref == 'nevaeh/brain-integration') && '1' || '0' }}
+        run: |
+          bin/rails test test/services/studio/library/resources_test.rb
+          bundle exec ruby test/acceptance/nevaeh_live.rb
+
+      - name: Verify supplied LI engine and Rails exchange
+        if: ${{ !cancelled() && steps.test_database.outcome == 'success' }}
+        env:
+          RAILS_ENV: test
+        run: |
+          (cd vendor/lightek_intelligence && bundle exec rake test && bundle exec ruby bin/demo.rb && bundle exec ruby bench/benchmark.rb --quick)
+          bin/rails test test/integration/nevaeh_knowledge_exchange_test.rb
+          bin/rails test test/services/studio/library/resources_test.rb
+
+      - name: Verify LFI participation and bank recovery with synthetic funds
+        if: ${{ !cancelled() && steps.test_database.outcome == 'success' }}
+        env:
+          RAILS_ENV: test
+          REDIS_URL: redis://127.0.0.1:6379/13
+          STUDIO_CPU_WORKER: "1"
+        run: |
+          bundle exec ruby vendor/lfi_participation/test/test_lfi_participation.rb
+          bin/rails test test/integration/ad_participation_test.rb
+          bundle exec ruby test/acceptance/ad_participation_live.rb
+
+      - name: Verify the supplied intelligence modules and integrated brain
+        if: ${{ !cancelled() && steps.test_database.outcome == 'success' }}
+        env:
+          RAILS_ENV: test
+        run: |
+          bundle exec ruby vendor/lightek_cognition/bin/verify.rb
+          bin/rails test test/integration/nevaeh_brain_test.rb
+
+      - name: Verify Nevaeh coding workspace and LTI/LRSI evidence
+        if: ${{ !cancelled() && steps.test_database.outcome == 'success' }}
+        run: |
+          bundle exec ruby test/standalone/nevaeh_coding_assistant_test.rb
+          bundle exec ruby test/standalone/nevaeh_native_engineering_test.rb
+          bundle exec ruby test/standalone/nevaeh_sandbox_runner_test.rb
+          bin/rails test test/models/coding_session_test.rb test/channels/coding_session_channel_test.rb test/integration/nevaeh_native_coding_test.rb
+      - name: Run Rails tests
+        if: ${{ !cancelled() && steps.test_database.outcome == 'success' }}
+        env:
+          RAILS_ENV: test
+          # Standalone suites bootstrap their own databases and run in their own workflows.
+          DEFAULT_TEST_EXCLUDE: "test/{system,dummy,fixtures,standalone}/**/*_test.rb"
+        run: bin/rails test
+
+      - name: Run Rails system tests
+        if: ${{ !cancelled() && steps.test_database.outcome == 'success' }}
+        env:
+          RAILS_ENV: test
+        run: bin/rails test:system
 
       - name: Keep screenshots from failed system tests
         uses: actions/upload-artifact@v4

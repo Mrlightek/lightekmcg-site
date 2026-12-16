@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative "../ai_coder/engineering"
+
 module NevaehOs
   module CodingAssistant
     class Rejected < ArgumentError; end
@@ -16,14 +18,16 @@ module NevaehOs
 
       client ||= AiCoder::LocalStreamService.new
       rules ||= AiCoder::Rules.new
+      engineering = AiCoder::Engineering.new
       messages = history_messages(history) + [{ role: "user", content: prompt }]
       2.times do |attempt|
         content = client.call(messages: messages, rules: rules.prompt, &on_update)
         content = AiCoder::LocalStreamService.qualify_fences(content, prompt: prompt)
         files, findings = inspect_reply(content, rules)
+        engineering.validate(content: content, files: files, findings: findings, attempt: attempt)
         if findings.empty?
           return { "text" => content, "files" => files.map { |file| file.transform_keys(&:to_s) },
-            "metadata" => { "model" => client.model, "rules_sha256" => rules.fingerprint, "revision_attempts" => attempt } }
+            "metadata" => { "model" => client.model, "rules_sha256" => rules.fingerprint, "revision_attempts" => attempt, "engineering" => engineering.receipt(files) } }
         end
 
         raise Rejected, "Coding rules rejected this reply. #{findings.first(4).join('. ')}." if attempt.positive?

@@ -20,7 +20,11 @@ module NevaehOs
 
       pending = session.coding_messages.build(role: "assistant")
       options = { prompt: prompt, history: history }
-      options[:client] = AiCoder::LocalStreamService.new(model: model) if model
+      if model == AiCoder::NativeModel::NAME
+        options[:client] = AiCoder::NativeModel.new
+      elsif model
+        options[:client] = AiCoder::LocalStreamService.new(model: model)
+      end
       result = CodingAssistant.call(**options) do |partial|
         pending.stream_content(request_id, partial)
       end

@@ -1,8 +1,11 @@
 ENV["RAILS_ENV"] = "test"
 require_relative "../config/environment"
 require "rails/test_help"
+require_relative "support/authenticated_integration_session"
 
 module MarketplaceTestData
+  include AuthenticatedIntegrationSession
+
   def self.included(base)
     base.setup do
       # Rails fixture loading may clear migration seed rows. Every test owns
@@ -42,8 +45,7 @@ class MarketplaceAcceptanceTest < ActionDispatch::IntegrationTest
   self.use_transactional_tests = true
   def sign_in(role)
     user = marketplace_actor(role)
-    post "/session", params: {email_address: user.email_address, password: "Marketplace-acceptance-2026!"}
-    assert_response :redirect
+    sign_in_with_password(self, user, password: "Marketplace-acceptance-2026!")
     user
   end
 
@@ -271,7 +273,7 @@ class MarketplaceBusinessWorkflowTest < ActionDispatch::IntegrationTest
   self.use_transactional_tests = true
   def login_as(role = "super_admin")
     user = marketplace_actor(role)
-    post "/session", params: {email_address: user.email_address, password: "Marketplace-acceptance-2026!"}
+    sign_in_with_password(self, user, password: "Marketplace-acceptance-2026!")
     user
   end
   test "one product provides monthly and yearly prices at checkout" do

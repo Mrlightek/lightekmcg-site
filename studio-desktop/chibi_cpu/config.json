@@ -1,0 +1,10 @@
+{
+  "_note": "Resolution is configurable. 512x704 is the standard full-body size. Sizes must be multiples of 8 (multiples of 64 recommended). max_side is a safety rail, not a model limit; override per run with --allow-large.",
+  "max_side": 768,
+  "profiles": {
+    "preview":  {"width": 320, "height": 448, "steps": 4},
+    "standard": {"width": 512, "height": 704, "steps": 6},
+    "hq":       {"width": 512, "height": 704, "steps": 8},
+    "portrait": {"width": 512, "height": 512, "steps": 6}
+  }
+}

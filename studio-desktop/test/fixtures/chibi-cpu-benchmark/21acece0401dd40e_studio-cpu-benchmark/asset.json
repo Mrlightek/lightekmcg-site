@@ -1,0 +1,197 @@
+{
+  "schema": "lightek.still-asset/1",
+  "uuid": "48dcd11e-9bf7-5669-ac5b-d00c35cbaa08",
+  "request_hash": "21acece0401dd40ecfa547fdaa78aade01b1e358d906ad91445fd8aeeb3ed8f9",
+  "created_at": "2026-12-14T10:52:11+00:00",
+  "rerun_of": null,
+  "generator": {
+    "tool": "chibi_cpu",
+    "version": "1.0.0",
+    "sd_cli": {
+      "path": "/workspace/scratch/e1598b5541a7/benchmark-work/ci-runtime/bin/sd-cli",
+      "sha256": "298a1c5a40789f8165da19e18a4e3bb51f6a0a948a38067b487b0ae9fd124cc1",
+      "commit": null,
+      "build_info": {}
+    },
+    "python": "3.12.16"
+  },
+  "files": {
+    "final": {
+      "path": "final.png",
+      "sha256": "49e508aff45babeb73fd6260074a9ec812727ebee1006347cd792849d7f32b19",
+      "bytes": 186958,
+      "width": 320,
+      "height": 448,
+      "mode": "RGB",
+      "has_alpha": false
+    },
+    "log": {
+      "path": "generation.log",
+      "sha256": "25e815d1bcbbb43da20d01aecbc9b64e6ccb194cb4790d35cabce6d4b403ba9c",
+      "bytes": 3988
+    }
+  },
+  "models": [
+    {
+      "role": "checkpoint",
+      "name": "v1-5-pruned-emaonly.safetensors",
+      "path": "models/checkpoints/v1-5-pruned-emaonly.safetensors",
+      "sha256": "6ce0161689b3853acaa03779ec93eafe75a02f4ced659bee03f50797806fa2fa",
+      "size": 4265146304,
+      "repo": "stable-diffusion-v1-5/stable-diffusion-v1-5",
+      "revision": "f03de327dd89b501a01da37fc5240cf4fdba85a1",
+      "licence": "creativeml-openrail-m",
+      "derived_from": null,
+      "manifest_id": "sd15"
+    },
+    {
+      "role": "lcm_lora",
+      "name": "lcm-lora-sdv1-5.safetensors",
+      "path": "models/loras/lcm-lora-sdv1-5.safetensors",
+      "sha256": "8f90d840e075ff588a58e22c6586e2ae9a6f7922996ee6649a7f01072333afe4",
+      "size": 134621556,
+      "repo": "latent-consistency/lcm-lora-sdv1-5",
+      "revision": "cf2fced511dbe7e26c8d1d397e728fbab875db4b",
+      "licence": "openrail++",
+      "derived_from": null,
+      "manifest_id": "lcm_lora_sd15",
+      "strength": 1.0
+    }
+  ],
+  "prompt": {
+    "positive": "3d animated film style, chibi caricature, big head, small body, glossy eyes, woman, white tee, high-waist jeans, tan ankle boots, denim jacket, voluminous natural afro curls, full body, standing, hand on hip, head-to-toe, shoes visible, deep brown skin, plain warm cream studio backdrop, large gold hoop earrings, layered gold necklaces, warm closed-mouth smile",
+    "negative": null,
+    "negative_default": "photo, realistic, bad anatomy, extra fingers, bad hands, extra limbs, cropped, text, watermark, blurry, lowres, deformed, ugly",
+    "components": {
+      "style": {
+        "key": "3d animated film style, chibi caricature, big head, small body, glossy eyes",
+        "text": "3d animated film style, chibi caricature, big head, small body, glossy eyes"
+      },
+      "subject": {
+        "key": "woman",
+        "text": "woman"
+      },
+      "outfit": {
+        "key": "denim_casual",
+        "text": "white tee, high-waist jeans, tan ankle boots, denim jacket"
+      },
+      "hair": {
+        "key": "natural_afro",
+        "text": "voluminous natural afro curls"
+      },
+      "pose": {
+        "key": "standing_hip",
+        "text": "full body, standing, hand on hip, head-to-toe, shoes visible"
+      },
+      "skin": {
+        "key": "deep_brown",
+        "text": "deep brown skin"
+      },
+      "accessories": {
+        "key": "gold_hoops",
+        "text": "large gold hoop earrings, layered gold necklaces"
+      },
+      "expression": {
+        "key": "smile",
+        "text": "warm closed-mouth smile"
+      },
+      "bg": {
+        "key": "cream",
+        "text": "plain warm cream studio backdrop"
+      }
+    },
+    "est_tokens": 96,
+    "dropped": []
+  },
+  "parameters": {
+    "script": "t2i.dgl",
+    "profile": "preview",
+    "seed": 31057,
+    "width": 320,
+    "height": 448,
+    "steps": 4,
+    "cfg_scale": 1.0,
+    "ip_strength": null,
+    "ip_variant": null,
+    "method": "euler_a",
+    "scheduler": "discrete",
+    "rng_type": "cuda",
+    "transparent": false,
+    "expect": "fullbody"
+  },
+  "references": [],
+  "execution": {
+    "returncode": 0,
+    "wall_seconds": 53.29,
+    "cpu_seconds": 182.59,
+    "peak_rss_mib": 4495.4,
+    "matte_seconds": null,
+    "threads": 4,
+    "max_ram_arg": null,
+    "command": [
+      "/workspace/scratch/e1598b5541a7/benchmark-work/ci-runtime/bin/sd-cli",
+      "-M",
+      "dgl",
+      "--script",
+      "/workspace/scratch/e1598b5541a7/benchmark-work/chibi_cpu/dgl/t2i.dgl",
+      "--dgl-arg",
+      "weights=/workspace/scratch/e1598b5541a7/benchmark-work/chibi_cpu/models/checkpoints/v1-5-pruned-emaonly.safetensors",
+      "--dgl-arg",
+      "lora_paths=[\"models/loras/lcm-lora-sdv1-5.safetensors\"]",
+      "--dgl-arg",
+      "lora_strengths=[1.0]",
+      "--dgl-arg",
+      "output_path=/workspace/scratch/e1598b5541a7/benchmark-work/package-library/.staging/21acece0401dd40e_8/render/r_%05d.png",
+      "--dgl-arg",
+      "prompt=3d animated film style, chibi caricature, big head, small body, glossy eyes, woman, white tee, high-waist jeans, tan ankle boots, denim jacket, voluminous natural afro curls, full body, standing, hand on hip, head-to-toe, shoes visible, deep brown skin, plain warm cream studio backdrop, large gold hoop earrings, layered gold necklaces, warm closed-mouth smile",
+      "--dgl-arg",
+      "seed=31057",
+      "--dgl-arg",
+      "rng_type=cuda",
+      "--dgl-arg",
+      "method=euler_a",
+      "--dgl-arg",
+      "scheduler=discrete",
+      "--dgl-arg",
+      "width=320",
+      "--dgl-arg",
+      "height=448",
+      "--dgl-arg",
+      "steps=4",
+      "-t",
+      "4"
+    ]
+  },
+  "machine": {
+    "cpu": "AMD EPYC 9V74 80-Core Processor",
+    "arch": "x86_64",
+    "isa": [
+      "sse4_2",
+      "avx",
+      "avx2",
+      "fma",
+      "f16c",
+      "bmi2",
+      "avx512f"
+    ],
+    "cores": 9,
+    "ram_gib": 9.73,
+    "os": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "python": "3.12.16"
+  },
+  "matte": null,
+  "series": null,
+  "studio": {
+    "asset_kind": "still_image",
+    "mime_type": "image/png",
+    "studio_character_id": null,
+    "tags": [
+      "denim-casual",
+      "natural-afro",
+      "preview",
+      "standing-hip",
+      "text-to-image"
+    ],
+    "suggested_name": "Studio CPU Benchmark"
+  }
+}

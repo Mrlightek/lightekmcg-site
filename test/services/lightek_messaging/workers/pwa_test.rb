@@ -430,9 +430,8 @@ class LightekMessagingPwaWorkerTest <
     )
   end
 
-  test "Nevaeh controller resolves all messaging contracts" do
-    controller =
-      Api::NevaehController.new
+  test "Nevaeh resolves all messaging contracts" do
+    contracts = NevaehOrchestration::NativeContracts
 
     expected = {
       "messages.people" =>
@@ -475,18 +474,12 @@ class LightekMessagingPwaWorkerTest <
     expected.each do |slug, values|
       assert_equal(
         values.fetch(0),
-        controller.send(
-          :resolve_event_type!,
-          slug
-        )
+        contracts.resolve_event_type!(slug)
       )
 
       assert_equal(
         values.fetch(1),
-        controller.send(
-          :resolve_worker_action!,
-          slug
-        )
+        contracts.resolve_worker_action!(slug)
       )
     end
   end
@@ -1776,8 +1769,7 @@ class LightekMessagingPwaWorkerTest <
   end
 
   test "Nevaeh resolves group governance contracts" do
-    controller =
-      Api::NevaehController.new
+    contracts = NevaehOrchestration::NativeContracts
 
     expected = {
       "messages.group.add_members" =>
@@ -1808,18 +1800,12 @@ class LightekMessagingPwaWorkerTest <
     expected.each do |slug, values|
       assert_equal(
         values.fetch(0),
-        controller.send(
-          :resolve_event_type!,
-          slug
-        )
+        contracts.resolve_event_type!(slug)
       )
 
       assert_equal(
         values.fetch(1),
-        controller.send(
-          :resolve_worker_action!,
-          slug
-        )
+        contracts.resolve_worker_action!(slug)
       )
     end
   end

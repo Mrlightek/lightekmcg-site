@@ -25,6 +25,8 @@ module NevaehOs
         PublicRelations.authorize!(actor, command)
       when 'website_marketing'
         WebsiteMarketing.authorize!(actor, command)
+      when "reasoning"
+        Reasoning.authorize!(actor, command)
       when 'website_page'
         WebsitePages.authorize!(actor,command)
       when 'specialist_review'
@@ -179,6 +181,8 @@ module NevaehOs
         PublicRelations.perform!(actor: actor, command: command, action_id: action.id)
       when 'website_marketing'
         WebsiteMarketing.perform!(actor: actor, command: command, action_id: action.id)
+      when "reasoning"
+        Reasoning.new(action: action, actor: actor).call
       when 'website_page'
         WebsitePages.create!(actor:actor,command:command)
       when 'specialist_review'

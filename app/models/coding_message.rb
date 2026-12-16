@@ -62,7 +62,9 @@ class CodingMessage < ApplicationRecord
     result = runner.call(filename: filename, source: artifact.fetch("code"))
     with_lock do
       executions = metadata.fetch("executions", {}).merge(filename => result)
-      update!(metadata: metadata.merge("executions" => executions))
+      observations = metadata.fetch("engineering_executions", {}).merge(filename =>
+        AiCoder::Engineering.execution(filename: filename, source: artifact.fetch("code"), result: result))
+      update!(metadata: metadata.merge("executions" => executions, "engineering_executions" => observations))
     end
     result
   end

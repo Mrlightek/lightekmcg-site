@@ -1,0 +1,4 @@
+prompt (~96 tok est): 3d animated film style, chibi caricature, big head, small body, glossy eyes, woman, white tee, high-waist jeans, tan ankle boots, denim jacket, voluminous natural afro curls, full body, standing, hand on hip, head-to-toe, shoes visible, deep brown skin, plain warm cream studio backdrop, large gold hoop earrings, layered gold necklaces, warm closed-mouth smile
+MISSING checkpoint   /workspace/scratch/e1598b5541a7/benchmark-work/chibi_cpu/models/checkpoints/sd15.q8_0.gguf
+MISSING lcm_lora     /workspace/scratch/e1598b5541a7/benchmark-work/chibi_cpu/models/loras/lcm-lora-sdv1-5.safetensors
+FAIL  required model files are missing (run fetch_models.py download/convert)

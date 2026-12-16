@@ -1,0 +1,4 @@
+prompt (~96 tok est): 3d animated film style, chibi caricature, big head, small body, glossy eyes, woman, white tee, high-waist jeans, tan ankle boots, denim jacket, voluminous natural afro curls, full body, standing, hand on hip, head-to-toe, shoes visible, deep brown skin, plain warm cream studio backdrop, large gold hoop earrings, layered gold necklaces, warm closed-mouth smile
+hashing v1-5-pruned-emaonly.safetensors (4.0 GiB, one-time) ...
+OK  21acece0401dd40e_studio-cpu-benchmark  53.3s wall  peak RSS 4495 MiB  steps=4 320x448
+    final: /workspace/scratch/e1598b5541a7/benchmark-work/package-library/21acece0401dd40e_studio-cpu-benchmark/final.png

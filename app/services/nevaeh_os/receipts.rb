@@ -2,8 +2,20 @@
 module NevaehOs
   module Receipts
     module_function
+    # The dashboard may show that earlier work is now unavailable. Strict
+    # receipt resolution still rejects it as dependency or reuse evidence.
+    def visible(action)
+      self.for(action)
+    rescue ArgumentError, ActiveRecord::RecordNotFound, Gatekeeper::AuthorizationDenied, LightekPwa::Policy::Denied
+      raise unless action.command["kind"] == "reasoning"
+
+      { id: action.id, kind: "reasoning", status: "evidence_unavailable",
+        created_at: action.created_at, result: {}, error: "Current permission or resource access no longer permits this receipt." }
+    end
+
     # A successful submission is distinct from a verified downstream operation.
     def for(action)
+      Reasoning.authorize!(action.user.reload, action.command) if action.command["kind"] == "reasoning"
       value = {id:action.id,status:action.status,result:action.result,error:action.error,created_at:action.created_at,kind:action.command['kind']}
       return value unless action.status == 'completed'
       if action.command['kind'] == 'local_blender_operator'
@@ -90,6 +102,8 @@ module NevaehOs
       end
       value
     rescue ActiveRecord::RecordNotFound
+      return { id: action.id, status: "evidence_unavailable", result: {} } unless value
+
       value.merge(status:'evidence_unavailable',error:'The downstream execution record is unavailable. Submission alone is not proof of completion.')
     end
   end

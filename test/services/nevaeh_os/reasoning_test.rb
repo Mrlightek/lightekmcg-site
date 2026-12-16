@@ -99,7 +99,12 @@ class NevaehReasoningTest < ActiveSupport::TestCase
     changed = execute(gcd_command.call(54, 36))
     assert_equal "validated_procedure", changed.fetch("mode")
     assert_equal 18, changed.dig("outcome", "brain_lti_gcd", "gcd")
+    visible = NevaehOs::Receipts.visible(@last_action.reload)
+    assert_includes visible.dig(:result, "text"), "GCD of 54 and 36 is 18"
+    assert_includes visible.dig(:result, "text"), "reused a previously validated procedure"
+    refute @last_action.reload.result.key?("text"), "presentation must not rewrite the durable receipt"
     receipts = NevaehOs::Brain.experience(actor: @actor, site: @site).fetch(:episodes)
+    assert_includes receipts.find { |entry| entry[:receipt_id] == @last_action.id }.fetch(:summary), "GCD of 54 and 36 is 18"
     assert receipts.any? { |entry| entry[:receipt_id] == first_id && entry[:epistemic_status] == "historically_validated_receipt" }
     assert_raises(ActiveRecord::RecordNotFound) { NevaehOs::Reasoning.authorize!(@other, gcd_command.call(48, 18)) }
     assert_raises(ArgumentError) { gcd_command.call(0, 18) }

@@ -213,6 +213,6 @@ class Dashboard::NevaehOsController < ::ApplicationController
     {categories:NevaehOsConsent::CATEGORIES.index_with { |key| consent.fetch(key,false) },items:NevaehOsMemory.where(user:current_user).order(:id).map { |m| {id:m.id,c:m.category,t:m.text} }}
   end
   def receipt(action)
-    NevaehOs::Receipts.for(action)
+    NevaehOs::Receipts.present(action)
   end
 end

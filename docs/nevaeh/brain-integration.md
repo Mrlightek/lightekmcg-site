@@ -72,6 +72,22 @@ Enter these messages in a signed-in authorized website workspace:
 
 LMI/LFI and the cross-domain plan retain the money surface permission; these are modeled inputs, not account balances, transactions, or advice. LI retains the existing owned-client and direct-session restrictions; decide/reflect won't invoke it. Unsupported or incomplete commands never silently turn into privileged execution. Other chat tasks use existing goals, KB, Dispatch and model fallback as before. Existing native AI Coder remains separately available in its coding workspace.
 
+### Native conversational calculations
+
+The native language adapter recognizes supported calculation goals and selects the installed domain contract. It extracts explicitly labeled numbers and units, normalizes percentages, and asks for missing or conflicting input instead of filling gaps. Slash commands remain available. These are still bounded calculation intents, not open-ended autonomous planning or retrieval of actual company financial or telemetry data.
+
+Examples (type these without JSON):
+
+- Calculate power draw and battery requirements: voltage 12 volts, current draw 5 amps, active time 10 hours per day, battery capacity 1000 Wh.
+- Analyze advertising economics: ad spend $100, gross revenue $400, gross margin 50%.
+- Forecast cash flow over 3 months: starting cash $1,000, monthly income $500, monthly expenses $100.
+- Nevaeh, analyze Lightek's operating expenses, infrastructure utilization and advertising performance. Determine how we can improve profitability without purchasing unnecessary hardware. (Prompts for measurements; does not access live data.)
+- Prepare an operating plan for 3 months: starting cash $1000, other monthly income $500, other monthly expenses $100, monthly ad spend $100, monthly gross ad revenue $400, monthly cloud cost $50, CPU utilization 50%, memory utilization 60%, growth factor 1.5x, optimization headroom 20%, voltage 12 volts, current draw 5 amps, active time 10 hours per day, battery capacity 1000 Wh, electricity rate $0.20 per kWh, gross margin 50%. (Expected $2339.20 ending cash.)
+
+For a combined scenario, the current installed contract requires all four domains' inputs. Repeat the full request when supplying missing details; this release does not persist an unfinished conversational scenario. USD is the supported currency; percentages and physical units must be explicit. Other monthly expenses exclude cloud and electricity to prevent double counting. Every calculation retains the same account/site authorization and typed engine validation. A conversational request never expands permissions.
+
+Completed GCD learning actions present the actual verified number and procedure reuse mode from the authorized committed receipt; the summary is a presentation projection and does not change the underlying receipt or reuse eligibility.
+
 ### Automated acceptance
 
 Use the application's isolated test database (never a production database):

@@ -99,6 +99,64 @@ class NevaehBrainTest < ActionDispatch::IntegrationTest
     ENV["LLM_ENABLED"] = previous
   end
 
+  test "native language selects calculation domains and asks for missing inputs instead of inventing values" do
+    previous = ENV["LLM_ENABLED"]
+    sign_in_with_password(self, @actor, password: @password)
+    ENV["LLM_ENABLED"] = "false"
+    Llm::Client.stub(:chat, ->(*) { flunk "Native brain must never call Ollama" }) do
+      assert_no_difference ["DymondBank::Transaction.count", "NevaehOsAction.count"] do
+        assert_nil NevaehOs::BrainConversation.recognize("Build a website about cash flow")
+        assert_nil NevaehOs::BrainConversation.recognize("Do not calculate power draw")
+        request = "Nevaeh, analyze Lightek's operating expenses, infrastructure utilization and advertising performance. Determine how we can improve profitability without purchasing unnecessary hardware."
+        missing = ask_brain(request)
+        assert_equal "native", missing.fetch("provider")
+        assert_equal "needs_input", missing.fetch("status")
+        assert_equal %w[LTI LSI LMI LFI], missing.dig("brain_result", "systems")
+        assert_equal false, missing.dig("brain_result", "live_data_connected")
+        assert_equal 17, missing.dig("brain_result", "missing_inputs").size
+        assert_empty missing.dig("brain_result", "accepted_inputs")
+
+        power = ask_brain("Calculate power draw and battery requirements: voltage 12 volts, current draw 5 amps, active time 10 hours per day, battery capacity 1000 Wh.")
+        assert_equal 600.0, power.dig("brain_result", "daily_energy_wh")
+        assert_includes power.fetch("text"), "LSI estimates"
+        ad = ask_brain("Analyze advertising economics: ad spend $100, gross revenue $400, gross margin 50%.")
+        assert_equal 100.0, ad.dig("brain_result", "net_margin_contribution_usd")
+        assert_includes ad.fetch("text"), "not verified revenue"
+        cash = ask_brain("Forecast cash flow over 3 months: starting cash $1,000, monthly income $500, monthly expenses $100.")
+        assert_equal "2200.0", cash.dig("brain_result", "ending_cash")
+        assert_includes cash.fetch("text"), "$2200.00"
+
+        incomplete = ask_brain("Calculate power draw: voltage 12 volts, current draw 5 amps, active time 10 hours per day, battery capacity 1 kWh.")
+        assert_equal "needs_input", incomplete.fetch("status")
+        assert_equal ["battery_wh"], incomplete.dig("brain_result", "missing_inputs").map { |item| item.fetch("field") }
+        ambiguous = ask_brain("Forecast cash flow over 3 months: starting cash $1000, monthly income $500, monthly income $600, monthly expenses $100.")
+        assert_equal "needs_input", ambiguous.fetch("status")
+        assert_includes ambiguous.fetch("text"), "Conflicting values"
+        negative = ask_brain("Forecast cash flow over 3 months: starting cash -$1000, monthly income $500, monthly expenses $100.")
+        assert_equal "needs_input", negative.fetch("status")
+        assert_equal ["starting_cash"], negative.dig("brain_result", "missing_inputs").map { |item| item.fetch("field") }
+
+        scenario = "Prepare an operating plan for 3 months: starting cash $1000, other monthly income $500, other monthly expenses $100, " \
+          "monthly ad spend $100, monthly gross ad revenue $400, monthly cloud cost $50, CPU utilization 50%, memory utilization 60%, " \
+          "growth factor 1.5x, optimization headroom 20%, voltage 12 volts, current draw 5 amps, active time 10 hours per day, " \
+          "battery capacity 1000 Wh, electricity rate $0.20 per kWh, gross margin 50%."
+        plan = ask_brain(scenario)
+        assert_equal "native", plan.fetch("provider")
+        assert_equal "2339.2", plan.dig("brain_result", "finance", "ending_cash")
+        assert_equal "read_only", plan.dig("brain_result", "authorization")
+        assert_equal false, plan.dig("brain_result", "funds_moved")
+        assert_equal false, plan.dig("brain_result", "production_changes")
+        assert_includes plan.fetch("text"), "$2339.20"
+        assert_includes plan.fetch("text"), "LTI, LSI, LMI and LFI"
+
+        changed = ask_brain(scenario.sub("starting cash $1000", "starting cash $2000"))
+        assert_equal "3339.2", changed.dig("brain_result", "finance", "ending_cash")
+      end
+    end
+  ensure
+    ENV["LLM_ENABLED"] = previous
+  end
+
   test "brain chat cannot query a private LI client from another owner" do
     sign_in_with_password(self, @actor, password: @password)
     foreign = User.create!(role: "super_admin", first_name: "Other", last_name: "Owner",

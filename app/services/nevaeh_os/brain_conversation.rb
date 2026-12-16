@@ -20,7 +20,7 @@ module NevaehOs
     def reply(actor:, text:, context:, host:, mode:, request_key:, agent: nil)
       return unless text.is_a?(String) && text.length <= 4_000
 
-      cap, payload = recognize(text.strip)
+      cap, payload, natural = recognize(text.strip)
       return unless cap
 
       if [BrainOperations::KNOWLEDGE, LEARN].include?(cap) && %w[decide reflect 2 3].include?(mode.to_s)
@@ -29,6 +29,16 @@ module NevaehOs
 
       Agents.authorize!({"kind" => "capability", "intent" => cap, "agent_id" => agent.id}, actor) if agent
       site = site_for(actor, context, host)
+      if natural && BrainLanguage.missing(cap, payload).any?
+        raise LightekPwa::Policy::Denied, "An active account is required" unless LightekPeople::LifecycleAccess.active?(actor)
+        LightekPwa::Policy.new(user: actor, site: site).authorize!(cap.start_with?("money.") ? "money" : nil)
+        details = BrainLanguage.clarification(cap, payload)
+        labels = details.fetch(:missing_inputs).map { |field| field.fetch(:label) }
+        message = "I'll use #{details.fetch(:systems).join(', ')} for this calculation. I don't have a reviewed live-data connection for these measurements. " \
+          "Please restate your request with these missing inputs: #{labels.join('; ')}. " \
+          "Use explicit units and USD; I won't invent values or authorize any action."
+        return response(message, cap, details, "needs_input")
+      end
       if cap == LEARN
         BrainOperations.fields!(payload, %w[a b])
         command = Reasoning.command(site: site, payload: {
@@ -83,7 +93,7 @@ module NevaehOs
       if (match = /\A(?:evaluate|benchmark|compare) (?:the )?gcd (?:of|for) (\d{1,5}) (?:and|&) (\d{1,5})[?!.]*\z/i.match(prompt))
         return [BrainOperations::EVALUATE, {"a" => match[1].to_i, "b" => match[2].to_i}]
       end
-      nil
+      BrainLanguage.recognize(prompt)
     end
 
     def site_for(actor, context, host)
@@ -104,6 +114,10 @@ module NevaehOs
         "sources" => [], "brain_capability" => capability, "brain_result" => result.is_a?(Array) ? result.map(&:deep_stringify_keys) : result&.deep_stringify_keys }
     end
 
+    def usd(value)
+      format("$%.2f", BigDecimal(value.to_s))
+    end
+
     def describe(cap, result)
       case cap
       when Brain::PROFILE
@@ -113,6 +127,36 @@ module NevaehOs
         "Here are my installed native intelligence paths:\n\n#{lines.join("\n")}\n\nMission 001 is not complete: the repository experiment, durable improvement approval and rollback, and authenticated distributed mission adapters still require integration and verification. Use /brain catalog or /brain COMMAND with typed inputs."
       when BrainOperations::GCD
         "LTI calculated the greatest common divisor: #{result.fetch(:gcd)} (#{result.fetch(:euclidean_steps)} Euclidean reduction steps)."
+      when Brain::PLAN
+        capacity = result.fetch(:capacity)
+        energy = result.fetch(:energy)
+        advertising = result.fetch(:advertising)
+        finance = result.fetch(:finance)
+        lines = [
+          "I combined LTI, LSI, LMI and LFI into a read-only operating scenario using your supplied assumptions.",
+          "LTI: Projected peak utilization after optimization is #{format('%.1f', capacity.fetch(:effective_peak_utilization_after_optimization) * 100)}%. " +
+            (capacity.fetch(:new_hardware_recommended) ? "Review hardware capacity before purchasing." : "The model does not recommend new hardware."),
+          "LSI: #{energy.fetch(:daily_energy_wh)} Wh per day; estimated electricity #{usd(energy.fetch(:monthly_electricity_cost_usd))} per month. " +
+            (energy.fetch(:battery_sufficient) ? "Modeled battery capacity is sufficient." : "Modeled battery capacity is insufficient."),
+          "LMI: Advertising contribution is #{usd(advertising.fetch(:net_margin_contribution_usd))} per month; ROAS #{advertising.fetch(:roas) || 'undefined'}.",
+          "LFI: Projected ending cash after #{finance.fetch(:months)} months is #{usd(finance.fetch(:ending_cash))}. " +
+            (finance.fetch(:negative_cash_risk) ? "The projection flags a cash shortfall." : "No modeled negative-cash risk."),
+          *result.fetch(:judgment).fetch(:recommendations).map { |entry| "Recommendation: #{entry.fetch(:recommendation)}" },
+          "Assumptions: #{result.fetch(:assumptions)} This is a projection, not verified revenue or live infrastructure data. No funds moved and no production changes."
+        ]
+        lines.join("\n\n") + "\n\n" + JSON.pretty_generate(result)
+      when BrainOperations::POWER
+        "LSI estimates #{result.fetch(:power_draw_w)} W of power and #{result.fetch(:daily_energy_wh)} Wh per day. " \
+          "Required battery capacity: #{result.fetch(:required_battery_capacity_wh)} Wh. " \
+          "#{result.fetch(:battery_sufficient) ? 'The supplied capacity is sufficient in this model.' : 'The supplied capacity is insufficient in this model.'} " \
+          "This is a calculation, not a measured load or physical certification.\n\n#{JSON.pretty_generate(result)}"
+      when BrainOperations::AD
+        "LMI calculates a return on ad spend of #{result.fetch(:roas) || 'undefined'} and a net margin contribution of " \
+          "#{usd(result.fetch(:net_margin_contribution_usd))}, based on your inputs, not verified revenue.\n\n#{JSON.pretty_generate(result)}"
+      when BrainOperations::CASH
+        "LFI projects #{usd(result.fetch(:ending_cash))} ending cash after #{result.fetch(:months)} months. " \
+          "#{result.fetch(:negative_cash_risk) ? 'The scenario flags negative-cash risk.' : 'The scenario does not flag negative cash.'} " \
+          "No accounts were changed.\n\n#{JSON.pretty_generate(result)}"
       when BrainOperations::EVALUATE
         trial = result.fetch(:trial)
         "LTI and LRSI evaluated the GCD algorithm: #{trial.fetch(:gcd)}. The trial used #{trial.fetch(:baseline_steps)} baseline iterations versus #{trial.fetch(:candidate_steps)} Euclidean iterations. Independent verification: #{trial.fetch(:verified)}; held-out cases: #{result.fetch(:held_out).count { |row| row[:verified] }}/#{result.fetch(:held_out).size}. No code was changed, approved or promoted.\n\n#{JSON.pretty_generate(result)}"

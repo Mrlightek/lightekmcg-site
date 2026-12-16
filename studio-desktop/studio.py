@@ -32,6 +32,7 @@ from lightek_intelligence.store import default_workflow_path
 from lightek_intelligence.university.studio import action as university_action
 from png_sequence import encoding_frames, store_frame_batch
 import nevaeh_director
+import studio_asset_library
 from portrait_trace import fit_portrait
 from dialogue import utterance, performance_render
 
@@ -241,8 +242,17 @@ class StudioHandler(SimpleHTTPRequestHandler):
                 self.pose_capture()
             elif path == ["", "api", "lip-sync"]:
                 self.lip_sync()
+            elif path == ["", "api", "library"]:
+                self.send_json(studio_asset_library.act(json.loads(self.body(2_100_000))))
             elif path == ["", "api", "nevaeh"]:
-                self.send_json(nevaeh_director.interpret(json.loads(self.body(96_000))))
+                body = self.body(2_100_000)
+                request = json.loads(body)
+                if isinstance(request, dict) and "library" in request:
+                    self.send_json(studio_asset_library.act(request["library"]))
+                elif len(body) <= 96_000:
+                    self.send_json(nevaeh_director.interpret(request))
+                else:
+                    raise ValueError("The file exceeds this build’s upload limit.")
             elif path == ["", "api", "import"]:
                 self.import_blend()
             elif path[:3] == ["", "api", "incubator"] and len(path) == 4:

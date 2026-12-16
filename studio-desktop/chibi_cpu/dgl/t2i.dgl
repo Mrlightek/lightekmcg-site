@@ -1,0 +1,36 @@
+# version: 0.0.0
+# chibi_cpu: SD1.5 text-to-image, LCM-LoRA path (single UNet pass per step, no CFG). Overrides via --dgl-arg.
+var {
+    weights = "models/checkpoints/sd15.q8_0.gguf"
+    lora_paths = ["models/loras/lcm-lora-sdv1-5.safetensors"]
+    lora_strengths = [1.0]
+    output_path = "output/chibi_%05d.png"
+    prompt = "a woman"
+    seed = 42
+    rng_type = "cuda"
+    width = 512
+    height = 704
+    steps = 6
+    method = "euler_a"
+    scheduler = "discrete"
+}
+
+fn main() {
+    loras = load_loras(lora_paths)
+    base_model = load_unet(weights, family = "sd1")
+    model = apply_loras(base_model, loras, weights = lora_strengths)
+    base_text = load_text_encoder(weights, family = "sd1")
+    text = apply_loras(base_text, loras, weights = lora_strengths, require_match = false)
+    vae = load_vae(weights, family = "sd1")
+
+    base = tensor::zeros(latent_shape(vae, width = width, height = height))
+    condition = encode_prompt(text, prompt, width = width, height = height)
+    predict = predictor(model, condition)
+    sigmas = make_sigmas(predict, latent = base, steps = steps, scheduler = scheduler)
+    rng = make_rng(rng_type, seed = seed)
+    start = add_noise(predict, base, tensor::randn_like(base, rng = rng), sigma = sigmas[0])
+    latent = sample(start, sigmas, predict = predict, method = method, rng = rng)
+    image = vae_decode(vae, unet_to_vae_latents(vae, latent))
+    saved_path = image::save(output_path, image)
+    return {output_path = saved_path}
+}

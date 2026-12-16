@@ -12,7 +12,7 @@ class NevaehLiveQueueMetrics
     enqueued = job.fetch("enqueued_at").to_f
     enqueued /= 1000 if enqueued > 100_000_000_000
     db_ms = 0
-    if job["wrapped"] == "NevaehKnowledgeContributionJob"
+    if %w[NevaehKnowledgeContributionJob DymondBank::BroadcastAdvertising::ParticipationSettlementJob].include?(job["wrapped"])
       measure = ->(_name, start, finish, _id, _payload) { db_ms += (finish - start) * 1000 }
       result = ActiveSupport::Notifications.subscribed(measure, "sql.active_record", monotonic: true) { yield }
     else

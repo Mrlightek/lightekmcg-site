@@ -1036,6 +1036,8 @@ get "manifest"       => "rails/pwa#manifest",       as: :pwa_manifest
       to: "api/nevaeh#bootstrap"
 
 
+  post "/api/nevaeh/participation/rewards/:request_key/accept", to: "api/nevaeh/participation_rewards#accept"
+
   post "/api/nevaeh/payment_quote",
        to: "api/nevaeh/payment_quotes#create"
 

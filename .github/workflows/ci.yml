@@ -3,7 +3,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main, "release-candidates/**", release/nevaeh-529-review, nevaeh/li-distributed-knowledge]
+    branches: [main, "release-candidates/**", release/nevaeh-529-review, nevaeh/li-distributed-knowledge, nevaeh/lfi-participation]
 
 jobs:
   code_knowledge:
@@ -262,6 +262,17 @@ jobs:
           (cd vendor/lightek_intelligence && bundle exec rake test && bundle exec ruby bin/demo.rb && bundle exec ruby bench/benchmark.rb --quick)
           bin/rails test test/integration/nevaeh_knowledge_exchange_test.rb
           bin/rails test test/services/studio/library/resources_test.rb
+
+      - name: Verify LFI participation and bank recovery with synthetic funds
+        if: ${{ !cancelled() && steps.test_database.outcome == 'success' }}
+        env:
+          RAILS_ENV: test
+          REDIS_URL: redis://127.0.0.1:6379/13
+          STUDIO_CPU_WORKER: "1"
+        run: |
+          bundle exec ruby vendor/lfi_participation/test/test_lfi_participation.rb
+          bin/rails test test/integration/ad_participation_test.rb
+          bundle exec ruby test/acceptance/ad_participation_live.rb
 
       - name: Run Rails tests
         if: ${{ !cancelled() && steps.test_database.outcome == 'success' }}

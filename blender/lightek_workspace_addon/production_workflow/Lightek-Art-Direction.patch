@@ -1,0 +1,777 @@
+diff --git a/lightek_blender_tools/README.md b/lightek_blender_tools/README.md
+index ce02367b00eb83d3824b5d2020e2d830d8077283..28c66fd0f0690ec3c38f08e331391ebd24f0e572 100644
+--- a/lightek_blender_tools/README.md
++++ b/lightek_blender_tools/README.md
+@@ -1375,3 +1375,19 @@ are still available. The weighted rig's grounded walk and lip-sync adapters
+ require separate integration. The packaged assets are pinned core MakeHuman
+ CC0 mesh, rigging data and morph offsets. No external service is required to
+ build a character after installation.
++
++## Art Direction Studio in 3.4.31
++
++In the saved project's **Production** sidebar, expand **Art Direction Studio**.
++Record a reference requirement against a production task. Store its provenance,
++permitted use, annotation, evidence criteria and whether it is mandatory.
++Use **Compare Still** to place the annotated reference beside the candidate.
++To approve, include the rendered comparison file under the task evidence's
++`supporting_files` and validate the task first. Reference changes and requested
++revisions reopen the affected task and its dependents. Required open criteria
++block director approval and governed final rendering. The Nevaeh status receipt
++includes requirements and task assignments. It carries no approval action.
++
++The weighted Character Creator now uses a garment UV channel for procedural
++warp and weft, and UV-driven variation for the skin's pigment and pore detail.
++Existing skin topology, armature and skin UVs remain compatible.
+diff --git a/lightek_blender_tools/__init__.py b/lightek_blender_tools/__init__.py
+index befdd78e8b4c5719d4625c3c4178ac1cdc39e20e..16b75a50a99c8f8d8af0866b14337a2c600709fb 100644
+--- a/lightek_blender_tools/__init__.py
++++ b/lightek_blender_tools/__init__.py
+@@ -1,7 +1,7 @@
+ bl_info = {
+     "name": "Lightek Studio",
+     "author": "LightekMCG",
+-    "version": (3, 4, 30),
++    "version": (3, 4, 31),
+     "blender": (3, 6, 0),
+     "location": "3D Viewport > Sidebar > Lightek",
+     "description": "Set up dialogue shots, animate characters and render previews",
+diff --git a/lightek_blender_tools/art_direction.py b/lightek_blender_tools/art_direction.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..c36122c3accf7766ae742e0ebb20f6bee490fe42
+--- /dev/null
++++ b/lightek_blender_tools/art_direction.py
+@@ -0,0 +1,64 @@
++"""Portable art direction fields and production department assignments."""
++
++from math import isfinite
++
++SCOPES = ("corporate", "studio", "franchise", "season", "episode", "project",
++          "character", "environment", "scene", "shot")
++CATEGORIES = ("image", "video", "document", "palette", "material", "typography",
++              "architecture", "character", "wardrobe", "lighting", "camera",
++              "performance", "audio")
++USES = ("inspiration", "verified_history", "licensed_asset", "lightek_original")
++BASES = ("observation", "inference", "creative_decision", "unsupported", "capability_gap")
++OPERATORS = ("founder", "artist", "specialist", "nevaeh", "worker", "team")
++
++# Each department works inside the existing stage contracts.
++DEPARTMENTS = {
++    "direction": ("Executive and creative direction", "director_approval"),
++    "development": ("Creative development", "pre_production"),
++    "art": ("Art direction", "pre_production"),
++    "character": ("Character", "character_development"),
++    "costume": ("Costume and textile", "character_development"),
++    "surface": ("Materials and surface", "character_development"),
++    "design": ("Production design", "world_environment"),
++    "performance": ("Animation and performance", "performance_blocking"),
++    "camera": ("Cinematography", "cinematography_lighting"),
++    "sound": ("Sound and music", "performance_blocking"),
++    "post": ("Post-production", "final_mastering"),
++    "qa": ("Quality assurance", "dailies_qa"),
++    "distribution": ("Distribution", "distribution_publishing"),
++}
++DEFAULTS = {stage: key for key, (_, stage) in reversed(tuple(DEPARTMENTS.items()))}
++
++
++def board(state):
++    return state.setdefault("art_direction", {"schema_version": 1, "entries": {}})
++
++
++def partition(state, chain):
++    """Resolve inheritance for an explicit least-to-most-specific list of scopes."""
++    resolved = {}
++    entries = board(state)["entries"]
++    for level, subject in chain:
++        for key, entry in entries.items():
++            if (entry["scope"], entry["subject"]) != (level, subject):
++                continue
++            replaced = entry.get("overrides")
++            if replaced and replaced not in resolved:
++                continue
++            resolved.pop(replaced, None)
++            resolved[key] = entry
++    return resolved
++
++
++def region(kind, values):
++    limits = {"none": (0, 0), "pin": (2, 2), "box": (4, 4), "highlight": (4, 4),
++              "freehand": (4, 1024), "measurement": (4, 4), "color_sample": (2, 2)}
++    if kind not in limits:
++        raise ValueError("Choose a supported annotation shape.")
++    low, high = limits[kind]
++    if len(values) % 2 or not low <= len(values) <= high or not all(
++            isfinite(value) and 0 <= value <= 1 for value in values):
++        raise ValueError("Use normalized x,y coordinates between 0 and 1 in point pairs.")
++    if kind in {"box", "highlight"} and not (values[0] < values[2] and values[1] < values[3]):
++        raise ValueError("Enter the top-left and bottom-right corners in that order.")
++    return {"kind": kind, "points": list(values)}
+diff --git a/lightek_blender_tools/art_direction_panel.py b/lightek_blender_tools/art_direction_panel.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..9c6c30727761ee38715d376e2757574a408638b3
+--- /dev/null
++++ b/lightek_blender_tools/art_direction_panel.py
+@@ -0,0 +1,301 @@
++"""Art Direction controls under Production Command Center."""
++
++import os
++from pathlib import Path
++from shutil import copyfileobj
++from tempfile import NamedTemporaryFile
++
++import bpy
++from bpy.props import BoolProperty, EnumProperty, StringProperty
++
++from . import art_direction
++from .production_workflow import digest
++
++
++def menu(values):
++    return tuple((value, value.replace("_", " ").title(), "") for value in values)
++
++
++def departments():
++    return tuple((value, label, "") for value, (label, _) in art_direction.DEPARTMENTS.items())
++
++
++def import_reference(workflow, source):
++    source = Path(source)
++    folder = workflow.root / "art-references"
++    folder.mkdir(exist_ok=True)
++    if not folder.resolve().is_relative_to(workflow.root):
++        raise ValueError("Use an art reference folder inside the production project.")
++    extension = source.suffix.lower()
++    if not extension.removeprefix(".").isalnum():
++        raise ValueError("Select a reference with a file extension.")
++    with NamedTemporaryFile(dir=folder, delete=False) as temporary:
++        path = Path(temporary.name)
++        try:
++            with source.open("rb") as original:
++                copyfileobj(original, temporary)
++            temporary.flush()
++            final = folder / (digest(path) + extension)
++            try:
++                os.link(path, final)
++            except FileExistsError:
++                if digest(final) != digest(path):
++                    raise ValueError("An imported reference was changed on disk.")
++        finally:
++            path.unlink(missing_ok=True)
++    return final
++
++
++class LTK_OT_direction_record(bpy.types.Operator):
++    bl_idname = "lightek.direction_record"
++    bl_label = "Record Reference Requirement"
++
++    key: StringProperty(name="Requirement ID")
++    title: StringProperty(name="Title")
++    reference: StringProperty(name="Reference file", subtype="FILE_PATH")
++    scope: EnumProperty(name="Scope", items=menu(art_direction.SCOPES), default="project")
++    subject: StringProperty(name="Asset, shot or scope name")
++    task: StringProperty(name="Production task")
++    category: EnumProperty(name="Category", items=menu(art_direction.CATEGORIES))
++    usage: EnumProperty(name="Permitted use", items=menu(art_direction.USES))
++    source: StringProperty(name="Source")
++    attribution: StringProperty(name="Attribution")
++    rights: StringProperty(name="Rights or restrictions")
++    basis: EnumProperty(name="Basis", items=menu(art_direction.BASES))
++    requirement: StringProperty(name="Artistic requirement")
++    validation: StringProperty(name="Review criteria")
++    department: EnumProperty(name="Department", items=departments())
++    tool: StringProperty(name="Existing Studio tool")
++    shape: EnumProperty(name="Mark", items=menu(("none", "pin", "box", "freehand", "highlight", "measurement", "color_sample")))
++    points: StringProperty(name="Normalized x,y points")
++    overrides: StringProperty(name="Broader requirement ID")
++    mandatory: BoolProperty(name="Required for director approval", default=True)
++
++    def invoke(self, context, _event):
++        from .workflow_panel import state_on_draw
++        state = state_on_draw()
++        item = state.get("art_direction", {}).get("entries", {}).get(self.key)
++        if item:
++            for name in ("title", "scope", "subject", "task", "category", "usage", "source", "attribution",
++                         "rights", "basis", "requirement", "validation", "department", "tool"):
++                setattr(self, name, item[name])
++            self.reference = "//" + item["reference"]["path"]
++            self.shape = item["annotation"]["kind"]
++            self.points = ", ".join(map(str, item["annotation"]["points"]))
++            self.overrides = item.get("overrides") or ""
++            self.mandatory = item["priority"] == "required"
++        else:
++            self.task = state["focus"]["task"]
++            target = state["tasks"][self.task]
++            self.department = target["department"]
++            self.tool = target["tool"]
++            self.subject = target["subject"]
++        return context.window_manager.invoke_props_dialog(self, width=600)
++
++    def draw(self, _context):
++        for name in ("key", "title", "reference", "category", "usage", "source", "attribution", "rights", "scope",
++                     "subject", "task", "department", "tool", "basis", "requirement", "validation", "shape"):
++            self.layout.prop(self, name)
++        if self.shape != "none":
++            self.layout.prop(self, "points")
++        self.layout.prop(self, "overrides")
++        self.layout.prop(self, "mandatory")
++
++    def execute(self, _context):
++        from .workflow_panel import current, update
++        try:
++            workflow = current()
++            points = [float(value) for value in self.points.split(",")] if self.shape != "none" else []
++            annotation = art_direction.region(self.shape, points)
++            values = {name: getattr(self, name) for name in ("title", "scope", "subject", "task", "category", "usage",
++                      "source", "attribution", "rights", "basis", "requirement", "validation", "department", "tool")}
++            reference = import_reference(workflow, bpy.path.abspath(self.reference))
++            workflow.record_direction(self.key, **values, reference=reference, annotation=annotation,
++                                      overrides=self.overrides or None,
++                                      priority="required" if self.mandatory else "advisory")
++            update()
++        except (OSError, ValueError, KeyError) as error:
++            self.report({"ERROR"}, str(error))
++            return {"CANCELLED"}
++        return {"FINISHED"}
++
++
++class LTK_OT_direction_review(bpy.types.Operator):
++    bl_idname = "lightek.direction_review"
++    bl_label = "Review Artistic Requirement"
++
++    key: StringProperty()
++    reviewer: StringProperty(name="Reviewer")
++    notes: StringProperty(name="Comparison or revision notes")
++    approve: BoolProperty(name="Approve")
++    deliverable: StringProperty(name="Rendered comparison evidence", subtype="FILE_PATH")
++
++    def invoke(self, context, _event):
++        if bpy.app.background:
++            return {"CANCELLED"}
++        self._interactive = True
++        return context.window_manager.invoke_props_dialog(self, width=550)
++
++    def draw(self, _context):
++        from .workflow_panel import state_on_draw
++        item = state_on_draw()["art_direction"]["entries"][self.key]
++        self.layout.label(text=item["title"])
++        self.layout.label(text=item["validation"])
++        self.layout.prop(self, "reviewer")
++        self.layout.prop(self, "approve")
++        if self.approve:
++            self.layout.prop(self, "deliverable")
++        self.layout.prop(self, "notes")
++
++    def execute(self, _context):
++        from .workflow_panel import current, update
++        if bpy.app.background or not getattr(self, "_interactive", False):
++            return {"CANCELLED"}
++        try:
++            current()._review_direction(self.key, self.reviewer, self.notes, approve=self.approve,
++                                        deliverable=Path(bpy.path.abspath(self.deliverable)) if self.approve else None)
++            update()
++        except (OSError, ValueError, KeyError) as error:
++            self.report({"ERROR"}, str(error))
++            return {"CANCELLED"}
++        return {"FINISHED"}
++
++
++class LTK_OT_assign_department(bpy.types.Operator):
++    bl_idname = "lightek.assign_department"
++    bl_label = "Assign Department and Operator"
++
++    task: StringProperty()
++    department: EnumProperty(name="Department", items=departments())
++    operator_type: EnumProperty(name="Operator type", items=menu(art_direction.OPERATORS))
++    operator_name: StringProperty(name="Operator identity", description="Use Studio/username for local evidence submission")
++
++    def invoke(self, context, _event):
++        from .workflow_panel import state_on_draw
++        item = state_on_draw()["tasks"][self.task]
++        self.department = item["department"]
++        if item.get("assignment"):
++            self.operator_type = item["assignment"]["type"]
++            self.operator_name = item["assignment"]["name"]
++        return context.window_manager.invoke_props_dialog(self, width=440)
++
++    def execute(self, _context):
++        from .workflow_panel import current, update
++        try:
++            current().assign_department(self.task, self.department, self.operator_type, self.operator_name)
++            update()
++        except (OSError, ValueError, KeyError) as error:
++            self.report({"ERROR"}, str(error))
++            return {"CANCELLED"}
++        return {"FINISHED"}
++
++
++def comparison_plate(reference, deliverable, annotation):
++    import numpy as np
++
++    width, height = 480, 540
++    plate = np.full((height, width*2, 4), (.025, .025, .025, 1), dtype=np.float32)
++    for column, source in enumerate((reference, deliverable)):
++        sample = bpy.data.images.load(str(source), check_existing=False)
++        try:
++            w, h = sample.size
++            if not w or not h:
++                raise ValueError("Choose two readable image stills.")
++            ratio = min(width/w, height/h)
++            w, h = max(1, round(w*ratio)), max(1, round(h*ratio))
++            sample.scale(w, h)
++            pixels = np.empty(w*h*4, dtype=np.float32)
++            sample.pixels.foreach_get(pixels)
++            x, y = column*width+(width-w)//2, (height-h)//2
++            plate[y:y+h, x:x+w] = pixels.reshape(h,w,4)
++            if column == 0:
++                values = annotation["points"]
++                points = [(x+int(u*(w-1)), y+int((1-v)*(h-1))) for u,v in zip(values[::2], values[1::2])]
++                if annotation["kind"] in {"box", "highlight"} and len(points) == 2:
++                    (a,b), (c,d) = points
++                    points = [(a,b),(c,b),(c,d),(a,d),(a,b)]
++                marks = points.copy()
++                for (a,b),(c,d) in zip(points,points[1:]):
++                    size = max(abs(c-a), abs(d-b))+1
++                    marks.extend(zip(np.linspace(a,c,size,dtype=int), np.linspace(b,d,size,dtype=int)))
++                for xx, yy in marks:
++                    plate[max(0, yy-2):yy+3, max(0, xx-2):min(width,xx+3)] = (1, .3, .045, 1)
++        finally:
++            bpy.data.images.remove(sample)
++    result = bpy.data.images.new("Art Direction • Reference Left | Candidate Right", width*2, height)
++    result.pixels.foreach_set(plate.ravel())
++    result.update()
++    return result
++
++
++class LTK_OT_direction_compare(bpy.types.Operator):
++    bl_idname = "lightek.direction_compare"
++    bl_label = "Compare Reference and Rendered Still"
++
++    key: StringProperty()
++    deliverable: StringProperty(name="Candidate still", subtype="FILE_PATH")
++
++    def invoke(self, context, _event):
++        from .workflow_panel import state_on_draw
++        item = state_on_draw()["art_direction"]["entries"][self.key]
++        if item.get("review"):
++            self.deliverable = "//" + item["review"]["deliverable"]["path"]
++        return context.window_manager.invoke_props_dialog(self, width=550)
++
++    def execute(self, context):
++        from .workflow_panel import current
++        if bpy.app.background or not context.area:
++            return {"CANCELLED"}
++        try:
++            workflow = current()
++            item = workflow.load()["art_direction"]["entries"][self.key]
++            reference = workflow.root / item["reference"]["path"]
++            if workflow.fingerprint(reference) != item["reference"]:
++                raise ValueError("Reimport the changed reference before comparing.")
++            candidate = workflow.root / workflow.relative(Path(bpy.path.abspath(self.deliverable)))
++            image = comparison_plate(reference, candidate, item["annotation"])
++            context.area.type = "IMAGE_EDITOR"
++            context.area.spaces.active.image = image
++        except (OSError, RuntimeError, ValueError, KeyError) as error:
++            self.report({"ERROR"}, str(error))
++            return {"CANCELLED"}
++        return {"FINISHED"}
++
++
++class LTK_PT_art_direction(bpy.types.Panel):
++    bl_idname = "LTK_PT_art_direction"
++    bl_label = "Art Direction Studio"
++    bl_space_type = "VIEW_3D"
++    bl_region_type = "UI"
++    bl_category = "Production"
++    bl_parent_id = "LTK_PT_workflow"
++
++    @classmethod
++    def poll(cls, _context):
++        from .workflow_panel import current
++        return bool(bpy.data.filepath and current().path.is_file())
++
++    def draw(self, _context):
++        from .workflow_panel import current, state_on_draw
++        state = state_on_draw()
++        workflow = current()
++        self.layout.operator("lightek.direction_record", icon="ADD")
++        for key, item in state.get("art_direction", {}).get("entries", {}).items():
++            row = self.layout.box()
++            state_label = item["status"].replace("_", " ")
++            row.label(text=f"{item['title']} · {state_label}")
++            row.label(text=f"{key} · {art_direction.DEPARTMENTS[item['department']][0]}")
++            row.label(text=item["requirement"][:100])
++            row.label(text=item["validation"][:100])
++            open_reference = row.operator("wm.path_open", text="Open Reference")
++            open_reference.filepath = str(workflow.root / item["reference"]["path"])
++            if item.get("review"):
++                open_deliverable = row.operator("wm.path_open", text="Open Reviewed Deliverable")
++                open_deliverable.filepath = str(workflow.root / item["review"]["deliverable"]["path"])
++            row.operator("lightek.direction_compare", text="Compare Still").key = key
++            buttons = row.row(align=True)
++            buttons.operator("lightek.direction_record", text="Revise Requirement").key = key
++            buttons.operator("lightek.direction_review", text="Review Evidence").key = key
++
++
++CLASSES = (LTK_OT_direction_record, LTK_OT_direction_review, LTK_OT_assign_department, LTK_OT_direction_compare, LTK_PT_art_direction)
+diff --git a/lightek_blender_tools/documentary_human.py b/lightek_blender_tools/documentary_human.py
+index c52ec10a49c2da7881d27b103681ce24ee54363e..aa782a4474131a8bbe8b34036f66e4b6d09450b0 100644
+--- a/lightek_blender_tools/documentary_human.py
++++ b/lightek_blender_tools/documentary_human.py
+@@ -69,15 +69,41 @@ def textile(name, color, weather=.18):
+         e.color=(*[min(1,c*f) for c in color],1)
+     l.new(t.outputs['Object'],dye.inputs[0]);l.new(dye.outputs['Fac'],mottling.inputs[0])
+     l.new(mottling.outputs[0],p.inputs['Base Color'])
+-    tex=n.new('ShaderNodeTexNoise');tex.inputs['Scale'].default_value=410
+-    tex.inputs['Roughness'].default_value=.62
+-    l.new(t.outputs['Object'],tex.inputs[0])
+-    bump=n.new('ShaderNodeBump');bump.inputs['Strength'].default_value=.43
+-    bump.inputs['Distance'].default_value=.00062
+-    l.new(tex.outputs[0],bump.inputs['Height']);l.new(bump.outputs[0],p.inputs['Normal'])
++    # UVs stay attached during animation. Isolate the weave from the larger dye wash.
++    warp, weft = (n.new("ShaderNodeTexWave") for _ in range(2))
++    for node, direction in ((warp, "X"), (weft, "Y")):
++        node.bands_direction = direction
++        node.inputs["Scale"].default_value = 210
++        node.inputs["Distortion"].default_value = .08
++        l.new(t.outputs["UV"], node.inputs["Vector"])
++    weave = n.new("ShaderNodeMath")
++    weave.label = "Crossed warp and weft"
++    weave.operation = "MULTIPLY"
++    l.new(warp.outputs["Fac"], weave.inputs[0])
++    l.new(weft.outputs["Fac"], weave.inputs[1])
++    bump = n.new("ShaderNodeBump")
++    bump.inputs["Strength"].default_value = .32
++    bump.inputs["Distance"].default_value = .00046
++    l.new(weave.outputs[0], bump.inputs["Height"])
++    l.new(bump.outputs[0], p.inputs["Normal"])
+     return m
+ 
+ 
++def textile_uv(mesh_data, columns):
++    """Lay out a seamless repeating strip on row-ordered ring garment topology."""
++    rings, remainder = divmod(len(mesh_data.vertices), columns)
++    if remainder or rings < 2:
++        raise ValueError("Textile UVs require a mesh made from regular garment rings.")
++    layer = mesh_data.uv_layers.get("Textile warp and weft") or mesh_data.uv_layers.new(name="Textile warp and weft")
++    for poly in mesh_data.polygons:
++        indices = [divmod(mesh_data.loops[loop].vertex_index, columns) for loop in poly.loop_indices]
++        crosses_seam = any(col == columns - 1 for _, col in indices)
++        for loop, (row, col) in zip(poly.loop_indices, indices):
++            layer.data[loop].uv = (1. if crosses_seam and col == 0 else col / columns,
++                                  row / (rings - 1))
++    mesh_data.uv_layers.active = layer
++
++
+ def skin_shader(name, color):
+     m=simple(name, color, .55)
+     n,l=m.node_tree.nodes,m.node_tree.links
+@@ -88,16 +114,27 @@ def skin_shader(name, color):
+     p.inputs['Specular'].default_value=.27
+     coord=n.new('ShaderNodeTexCoord')
+     mask=n.new('ShaderNodeVertexColor');mask.layer_name='Epidermis'
+-    l.new(mask.outputs[0],p.inputs['Base Color'])
++    tonal = n.new("ShaderNodeTexNoise")
++    tonal.label = "Fine variation in cheek and forehead tone"
++    tonal.inputs["Scale"].default_value = 78
++    tonal.inputs["Detail"].default_value = 3
++    l.new(coord.outputs["UV"], tonal.inputs["Vector"])
++    pigment = n.new("ShaderNodeMixRGB")
++    pigment.blend_type = "MULTIPLY"
++    pigment.inputs[0].default_value = .16
++    l.new(mask.outputs[0], pigment.inputs[1])
++    l.new(tonal.outputs["Fac"], pigment.inputs[2])
++    l.new(pigment.outputs[0], p.inputs["Base Color"])
++    l.new(pigment.outputs[0], p.inputs["Subsurface Color"])
+     pore=n.new('ShaderNodeTexNoise')
+     pore.inputs['Scale'].default_value=590
+     pore.inputs['Detail'].default_value=2
+-    l.new(coord.outputs['Object'],pore.inputs['Vector'])
++    l.new(coord.outputs['UV'],pore.inputs['Vector'])
+     rough=n.new('ShaderNodeMapRange')
+     rough.inputs['To Min'].default_value=.46
+     rough.inputs['To Max'].default_value=.64
+     l.new(pore.outputs[0],rough.inputs[0]);l.new(rough.outputs[0],p.inputs['Roughness'])
+-    bump=n.new('ShaderNodeBump');bump.inputs['Distance'].default_value=.00035
++    bump=n.new('ShaderNodeBump');bump.inputs['Distance'].default_value=.00048
+     bump.inputs['Strength'].default_value=.24
+     l.new(pore.outputs[0],bump.inputs['Height']);l.new(bump.outputs[0],p.inputs['Normal'])
+     return m
+@@ -218,6 +255,7 @@ def build_character(scene, name, target, skin, cloth, accent, position, yaw, her
+         faces=[(i*n+j,i*n+(j+1)%n,(i+1)*n+(j+1)%n,(i+1)*n+j)
+                for i in range(len(rows)-1) for j in range(n)]
+         ob=mesh(name,vertices,faces,material,c)
++        textile_uv(ob.data, n)
+         if fitted and warp_dimensions is not None:
+             for vertex in ob.data.vertices:
+                 vertex.co=warp_dimensions(vertex.co)
+@@ -262,6 +300,7 @@ def build_character(scene, name, target, skin, cloth, accent, position, yaw, her
+                     k=i*sleeve_n+j;j2=i*sleeve_n+(j+1)%sleeve_n
+                     faces.append((k-sleeve_n,j2-sleeve_n,j2,k))
+         sleeve=mesh(name+' • inset sleeve '+side,co,faces,dyed,c)
++        textile_uv(sleeve.data, sleeve_n)
+         sleeve.parent=arm
+         md=sleeve.modifiers.new('Sleeve follows shoulder and elbow','ARMATURE')
+         md.object=arm;md.use_deform_preserve_volume=True
+diff --git a/lightek_blender_tools/production_workflow.py b/lightek_blender_tools/production_workflow.py
+index 735a0e9539ab285cd78707416735c23e8e0cf428..df25e6c4a6c96bb43d1868b75a61fd442cc36a14 100644
+--- a/lightek_blender_tools/production_workflow.py
++++ b/lightek_blender_tools/production_workflow.py
+@@ -10,6 +10,7 @@ from tempfile import NamedTemporaryFile
+ from time import time
+ from uuid import uuid4
+ 
++from . import art_direction
+ from .workflow_artistic import ArtisticRevision
+ from .workflow_requirements import SCOPES, STAGES, required, verify
+ 
+@@ -128,12 +129,16 @@ class Workflow:
+     def invalidate(self, state, key, reason, *, include=True):
+         pending = [key] if include else [item for item, task in state["tasks"].items() if key in task["dependencies"]]
+         visited = set()
++        entries = art_direction.board(state)["entries"]
+         while pending:
+             item = pending.pop()
+             if item in visited:
+                 continue
+             visited.add(item)
+             task = state["tasks"][item]
++            for criterion in entries.values():
++                if criterion["task"] == item and criterion["status"] == "approved":
++                    criterion.update(status="revision_required", reason=reason)
+             if task["state"] != "not_started":
+                 task["state"] = "revision_required"
+                 task["reason"] = reason
+@@ -150,6 +155,24 @@ class Workflow:
+ 
+     def reconcile(self, state):
+         fingerprints = {}
++        for key, entry in art_direction.board(state)["entries"].items():
++            assets = [entry["reference"]]
++            if entry.get("review"):
++                assets.append(entry["review"]["deliverable"])
++            for asset in assets:
++                path = asset["path"]
++                if path not in fingerprints:
++                    try:
++                        fingerprints[path] = self.fingerprint(path)
++                    except (OSError, ValueError):
++                        fingerprints[path] = None
++                if fingerprints[path] != asset:
++                    reason = f"Art direction evidence changed: {path}"
++                    if entry.get("reason") != reason:
++                        entry.update(status="revision_required", reason=reason)
++                        self.invalidate(state, entry["task"], reason)
++                        self.event(state, entry["task"], "art_evidence_changed", requirement=key)
++                    break
+         for key, task in state["tasks"].items():
+             if task["state"] not in {"completed", "approved", "ready_for_review", "published"}:
+                 continue
+@@ -188,6 +211,7 @@ class Workflow:
+             rule = STAGES[task["stage"]]
+             tasks[key] = dict(task, waiting_for=waiting, tool=rule.tool, operator=rule.operator,
+                               requirements=list(required(state, task["stage"])),
++                              department=task.get("department", art_direction.DEFAULTS[task["stage"]]),
+                               effective_state="locked" if waiting else task["state"])
+         next_task = next((key for key, task in tasks.items() if task["effective_state"] not in
+                           {"locked", "completed", "approved", "published"}), None)
+@@ -197,6 +221,91 @@ class Workflow:
+                 "available_tasks": [key for key, item in tasks.items() if item["effective_state"] in
+                                     {"not_started", "interrupted", "revision_required", "failed_validation"}]}
+ 
++    def assign_department(self, key, department, operator_type, operator_name):
++        if department not in art_direction.DEPARTMENTS or operator_type not in art_direction.OPERATORS or not operator_name.strip():
++            raise WorkflowError("Choose a department and an assigned operator.")
++        with self.transaction() as state:
++            task = state["tasks"][key]
++            if task.get("lease"):
++                raise WorkflowError("Resolve the active worker lease before reassigning this task.")
++            task.update(department=department, assignment={"type": operator_type, "name": operator_name.strip()})
++            self.event(state, key, "assigned", department=department, assignment=task["assignment"])
++
++    def record_direction(self, key, *, title, task, scope, subject, category, usage, source,
++                         attribution, rights, reference, basis, requirement, validation, annotation,
++                         department, tool, priority="required", overrides=None):
++        if not all(isinstance(value, str) and value.strip() for value in
++                   (key, title, task, subject, source, attribution, rights, requirement, validation, tool)):
++            raise WorkflowError("Provide provenance, task, department, tool, requirement and validation details.")
++        if (scope not in art_direction.SCOPES or category not in art_direction.CATEGORIES
++                or usage not in art_direction.USES or basis not in art_direction.BASES
++                or department not in art_direction.DEPARTMENTS or priority not in {"required", "advisory"}):
++            raise WorkflowError("Choose a supported scope, category, use, basis, department and priority.")
++        shape = art_direction.region(annotation["kind"], annotation["points"])
++        with self.transaction() as state:
++            target = state["tasks"][task]
++            if list(STAGES).index(target["stage"]) >= list(STAGES).index("director_approval"):
++                raise WorkflowError("Attach requirements to work that precedes director approval.")
++            entries = art_direction.board(state)["entries"]
++            if overrides:
++                ancestor = entries.get(overrides)
++                if (not ancestor or overrides == key
++                        or art_direction.SCOPES.index(ancestor["scope"]) >= art_direction.SCOPES.index(scope)):
++                    raise WorkflowError("An override must refer to an existing broader reference requirement.")
++            previous = entries.get(key)
++            entries[key] = {
++                "title": title, "task": task, "scope": scope, "subject": subject, "category": category,
++                "usage": usage, "source": source, "attribution": attribution, "rights": rights,
++                "reference": self.fingerprint(reference), "basis": basis, "requirement": requirement,
++                "validation": validation, "annotation": shape, "priority": priority, "department": department,
++                "tool": tool, "overrides": overrides, "revision": 1 if previous is None else previous["revision"]+1,
++                "status": "pending",
++            }
++            if previous and previous["task"] != task:
++                self.invalidate(state, previous["task"], f"Art direction requirement {key} was moved.")
++            self.invalidate(state, task, f"Art direction requirement {key} changed.")
++            self.event(state, task, "direction_recorded", requirement=key, superseded=previous,
++                       revision=entries[key]["revision"])
++
++    def _review_direction(self, key, name, notes, *, approve, deliverable=None):
++        """Interactive panel boundary. Remote worker commands do not expose this action."""
++        if not name.strip() or not notes.strip():
++            raise WorkflowError("Enter a reviewer name and a comparison or revision note.")
++        self.refresh()
++        with self.transaction() as state:
++            entry = art_direction.board(state)["entries"][key]
++            task = entry["task"]
++            if approve:
++                if entry["basis"] in {"unsupported", "capability_gap"}:
++                    raise WorkflowError("Resolve the assumption or capability gap before approval.")
++                if self.fingerprint(entry["reference"]["path"]) != entry["reference"]:
++                    raise WorkflowError("Reimport the changed reference before approval.")
++                if self.blocked(state, task):
++                    raise WorkflowError("Resolve the prerequisite tasks before approving the requirement.")
++                if state["tasks"][task]["state"] not in {"completed", "approved", "ready_for_review"}:
++                    raise WorkflowError("Submit and verify the associated task deliverables before approval.")
++                proof = self.fingerprint(deliverable)
++                if Path(proof["path"]).suffix.lower() not in {".png", ".jpg", ".jpeg", ".exr", ".mp4", ".mov", ".webm"}:
++                    raise WorkflowError("Review a submitted rendered still or motion clip.")
++                if proof not in state["tasks"][task]["artifacts"].values():
++                    raise WorkflowError("Review a rendered deliverable listed in this task's verified evidence.")
++                if proof["sha256"] == entry["reference"]["sha256"]:
++                    raise WorkflowError("The review deliverable must differ from the source reference.")
++                entry.pop("reason", None)
++                entry.update(status="approved", review={"name": name.strip(), "notes": notes.strip(),
++                    "revision": entry["revision"], "deliverable": proof, "time": time()})
++            else:
++                entry.pop("review", None)
++                entry.update(status="revision_required", reason=notes.strip())
++                self.invalidate(state, task, notes.strip())
++            self.event(state, task, "direction_reviewed", requirement=key, decision=entry["status"],
++                       reviewer=name.strip(), notes=notes.strip(), review=entry.get("review"))
++
++    @staticmethod
++    def outstanding_direction(state):
++        return [key for key, item in art_direction.board(state)["entries"].items()
++                if item["priority"] == "required" and item["status"] != "approved"]
++
+     def focus(self, key, enabled):
+         with self.transaction() as state:
+             if key not in state["tasks"]:
+@@ -215,6 +324,8 @@ class Workflow:
+                 raise WorkflowError("Complete prerequisite tasks: " + ", ".join(waiting))
+             if task.get("lease") or task["state"] in {"completed", "approved", "published", "ready_for_review"}:
+                 raise WorkflowError("Task already has an owner or verified deliverables.")
++            if task.get("assignment") and task["assignment"]["name"] != worker:
++                raise WorkflowError("Use the assigned operator identity or reassign the task.")
+             if STAGES[task["stage"]].human_only:
+                 raise WorkflowError("This stage requires a director action in Studio.")
+             task["state"] = "rendering" if task["stage"] == "final_mastering" else "in_progress"
+@@ -269,6 +380,8 @@ class Workflow:
+         with self.transaction() as state:
+             key = {"render": "director_approval", "publish": "distribution_publishing"}[operation]
+             task = state["tasks"][key]
++            if self.outstanding_direction(state):
++                raise WorkflowError("Required art direction revisions are outstanding.")
+             if task["state"] not in {"approved", "published"} or self.blocked(state, key):
+                 raise WorkflowError(f"Current {key.replace('_', ' ')} is required before {operation}.")
+             if operation == "render":
+@@ -349,6 +462,9 @@ class Workflow:
+             if self.blocked(state, key):
+                 raise WorkflowError("Outstanding prerequisites: " + ", ".join(self.blocked(state, key)))
+             if task["stage"] == "director_approval":
++                outstanding = self.outstanding_direction(state)
++                if outstanding:
++                    raise WorkflowError("Art direction review outstanding: " + ", ".join(outstanding))
+                 if evidence is None:
+                     raise WorkflowError("Select the director decision evidence file.")
+                 evidence_name = self.relative(evidence)
+diff --git a/lightek_blender_tools/workflow_panel.py b/lightek_blender_tools/workflow_panel.py
+index abea473c7093006817c30024627d543d9c3401dc..9ac6ae5b3deadc52e020bfc54441a17654541ff3 100644
+--- a/lightek_blender_tools/workflow_panel.py
++++ b/lightek_blender_tools/workflow_panel.py
+@@ -7,6 +7,7 @@ import bpy
+ from bpy.app.handlers import persistent
+ from bpy.props import BoolProperty, EnumProperty, StringProperty
+ 
++from . import art_direction, art_direction_panel
+ from . import production_workflow as service
+ from .workflow_requirements import SCOPES, STAGES, required
+ 
+@@ -44,8 +45,12 @@ def bridge_status():
+     return {"project": state["id"], "title": state["title"], "profile": state["profile"],
+             "revision": state["revision"], "next_task": state["next_task"],
+             "verified_stage_count": state["verified_stage_count"], "available_tasks": state["available_tasks"],
+-            "tasks": {key: {field: item[field] for field in ("effective_state", "waiting_for", "tool")}
+-                      | {"reason": item.get("reason")}
++            "art_direction_pending": service.Workflow.outstanding_direction(state),
++            "art_direction": {key: {field: item[field] for field in (
++                "task", "department", "basis", "requirement", "validation", "tool", "status", "priority")}
++                for key, item in state.get("art_direction", {}).get("entries", {}).items()},
++            "tasks": {key: {field: item[field] for field in ("effective_state", "waiting_for", "tool", "department")}
++                      | {"reason": item.get("reason"), "assignment": item.get("assignment")}
+                       for key, item in state["tasks"].items()}}
+ 
+ 
+@@ -372,6 +377,13 @@ class LTK_PT_workflow(bpy.types.Panel):
+                 continue
+             if key not in STAGES:
+                 box.label(text=key)
++            box.label(text=art_direction.DEPARTMENTS[task["department"]][0])
++            if task.get("assignment"):
++                box.label(text=task["assignment"]["name"])
++            box.operator("lightek.assign_department").task = key
++            if task["stage"] == "director_approval":
++                for requirement in service.Workflow.outstanding_direction(state):
++                    box.label(text="Art direction pending · " + requirement, icon="LOCKED")
+             for requirement in required(state, task["stage"]):
+                 box.label(text=requirement.replace("_", " ").capitalize())
+             if task.get("approval"):
+@@ -408,7 +420,7 @@ class LTK_PT_workflow(bpy.types.Panel):
+ 
+ CLASSES = (LTK_OT_workflow_initialize, LTK_OT_workflow_focus, LTK_OT_workflow_status,
+            LTK_OT_workflow_run_dailies, LTK_OT_workflow_evidence, LTK_OT_workflow_review, LTK_OT_workflow_add_task,
+-           LTK_OT_workflow_open_artifact, LTK_OT_workflow_export, LTK_PT_workflow)
++           LTK_OT_workflow_open_artifact, LTK_OT_workflow_export, LTK_PT_workflow, *art_direction_panel.CLASSES)
+ 
+ 
+ def register():
+diff --git a/lightek_nevaeh_bridge/__init__.py b/lightek_nevaeh_bridge/__init__.py
+index c83ce482843491e92609ebe6be961d4fedf863d0..68d33d9d8181db45f91d83bef078bd69433744ca 100644
+--- a/lightek_nevaeh_bridge/__init__.py
++++ b/lightek_nevaeh_bridge/__init__.py
+@@ -1,7 +1,7 @@
+ bl_info = {
+     "name": "Lightek Nevaeh Bridge",
+     "author": "LightekMCG",
+-    "version": (1, 2, 8),
++    "version": (1, 2, 9),
+     "blender": (3, 6, 0),
+     "location": "3D Viewport or Image Editor > Sidebar > Nevaeh",
+     "description": "Run Lightek Shot Tools requests from local Nevaeh",
+@@ -30,7 +30,8 @@ CINEMATIC_CATALOG = json.loads(Path(__file__).with_name("operators-3.4.27.json")
+ PERFORMANCE_CATALOG = json.loads(Path(__file__).with_name("operators-3.4.28.json").read_text(encoding="utf-8"))
+ WORKFLOW_CATALOG = json.loads(Path(__file__).with_name("operators-3.4.29.json").read_text(encoding="utf-8"))
+ CHARACTER_CATALOG = json.loads(Path(__file__).with_name("operators-3.4.30.json").read_text(encoding="utf-8"))
+-CATALOGS = {tuple(catalog["version"]): catalog for catalog in (CATALOG, PREVIOUS_CATALOG, DOCUMENTARY_CATALOG, SERIES_CATALOG, VOICE_CATALOG, CINEMATIC_CATALOG, PERFORMANCE_CATALOG, WORKFLOW_CATALOG, CHARACTER_CATALOG)}
++ART_DIRECTION_CATALOG = {**CHARACTER_CATALOG, "version": [3, 4, 31]}
++CATALOGS = {tuple(catalog["version"]): catalog for catalog in (CATALOG, PREVIOUS_CATALOG, DOCUMENTARY_CATALOG, SERIES_CATALOG, VOICE_CATALOG, CINEMATIC_CATALOG, PERFORMANCE_CATALOG, WORKFLOW_CATALOG, CHARACTER_CATALOG, ART_DIRECTION_CATALOG)}
+ OPERATORS = CATALOG["operators"]
+ TOKEN = re.compile("[0-9a-f]{32}", re.ASCII)
+ MAX_MESSAGE = 8192
+@@ -114,7 +115,7 @@ def connect(window):
+     global _session, _lock, _window, _status, _active_catalog, OPERATORS
+     catalog = installed_catalog()
+     if catalog is None:
+-        raise ValueError("Enable Lightek Studio 3.4.28, 3.4.27, 3.4.26, 3.4.25, 3.4.24, 3.4.4 or 3.4.3 before connecting.")
++        raise ValueError("Enable a supported Lightek Studio version before connecting.")
+     if _session:
+         return
+     path = root() / "connection.lock"

@@ -1,0 +1,749 @@
+diff --git a/lightek_blender_tools/__init__.py b/lightek_blender_tools/__init__.py
+index 12db6cc64c936ea172b4fc6041adc3373a504f64..b82ef204e0d1f3dd1802d56c11e594c8d0880160 100644
+--- a/lightek_blender_tools/__init__.py
++++ b/lightek_blender_tools/__init__.py
+@@ -1,7 +1,7 @@
+ bl_info = {
+     "name": "Lightek Studio",
+     "author": "LightekMCG",
+-    "version": (3, 4, 33),
++    "version": (3, 4, 34),
+     "blender": (3, 6, 0),
+     "location": "3D Viewport > Sidebar > Lightek",
+     "description": "Set up dialogue shots, animate characters and render previews",
+@@ -591,6 +591,7 @@ CLASSES = (
+ 
+ from . import animated_short, cinematic_panel, illustrated_actor, studio_workspace, set_workflow, procedural_sign, reference_assets, production_sets, furniture_materials, lens_kits, modular_character, turnaround, animation_controls, endoskeleton, metal_surfaces, part_details, pbr_map_builder, character_wardrobe, character_assets, generated_hair, generated_outfits, wardrobe_motion, body_measurements, character_shell, grounded_walk
+ from . import construction_panel
++from . import reconstruction_panel
+ 
+ 
+ def register():
+@@ -652,9 +653,11 @@ def register():
+     character_shell.register()
+     workflow_panel.register()
+     construction_panel.register()
++    reconstruction_panel.register()
+ 
+ 
+ def unregister():
++    reconstruction_panel.unregister()
+     construction_panel.unregister()
+     workflow_panel.unregister()
+     character_shell.unregister()
+diff --git a/lightek_blender_tools/reconstruction.py b/lightek_blender_tools/reconstruction.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..402fa0cef5d6235168e551c9c614f20e4bfa6adb
+--- /dev/null
++++ b/lightek_blender_tools/reconstruction.py
+@@ -0,0 +1,421 @@
++"""Fit and bake reference studies through Studio's weighted character and PBR backend."""
++
++import json
++from math import isfinite
++
++import bpy
++import numpy as np
++
++from . import pbr_map_builder as pbr, procedural_surface as brushes, reconstruction_math as math
++
++FIT_KEY="Reference fit"
++MAX_PIXELS=16_000_000
++MODES=("uniform","regional","reference","complete")
++
++
++def body_for(obj):
++    if obj is None:
++        raise ValueError("Select a weighted Studio character.")
++    if obj.type=="MESH" and "anatomical skin" in obj.name:
++        return obj
++    if obj.type=="ARMATURE":
++        matches=[item for item in obj.children if item.type=="MESH" and "anatomical skin" in item.name]
++        if len(matches)==1:
++            return matches[0]
++    raise ValueError("Select the weighted character rig or its anatomical skin.")
++
++
++def read_spec(raw):
++    if not isinstance(raw,dict) or raw.get("schema_version")!=1:
++        raise ValueError("Use reconstruction specification version 1.")
++    n=raw.get("resolution",512)
++    if n not in (256,512,1024):
++        raise ValueError("Choose a 256, 512 or 1024 UV bake.")
++    views=raw.get("views",[])
++    if not isinstance(views,list) or not 1<=len(views)<=6:
++        raise ValueError("Supply one to six registered reference views.")
++    for view in views:
++        if (not isinstance(view,dict) or view.get("kind") not in {"front","profile","rear","three_quarter","body"}
++                or not isinstance(view.get("key"),str) or not view["key"]):
++            raise ValueError("Identify each reference board item and its view.")
++        region=view.get("crop")
++        if not isinstance(region,list) or len(region)!=4 or any(type(v) is not int for v in region):
++            raise ValueError("Use four source-pixel crop bounds.")
++        if view["kind"] in ("front","profile") and (len(view.get("landmarks",{}))>96 or
++                not isinstance(view.get("registration"),list) or len(view["registration"])<2):
++            raise ValueError("Front and profile fitting need two or more registration anchors.")
++    return {**raw,"resolution":n}
++
++
++def source_pixels(workflow,view):
++    artifact=workflow.load()["art_direction"]["entries"][view["key"]]["reference"]
++    if workflow.fingerprint(artifact["path"])!=artifact:
++        raise ValueError("The reference changed. Register the new source first.")
++    image=bpy.data.images.load(str(workflow.root/artifact["path"]),check_existing=False)
++    try:
++        w,h=image.size
++        x,y,right,bottom=view["crop"]
++        if not (0<=x<right<=w and 0<=y<bottom<=h and w*h<=MAX_PIXELS
++                and (right-x)*(bottom-y)<=3_000_000 and image.channels>=3):
++            raise ValueError("Use a valid crop of up to 3 million pixels on a source up to 16 megapixels.")
++        arr=np.empty(w*h*image.channels,dtype=np.float32)
++        image.pixels.foreach_get(arr)
++        rgb=arr.reshape(h,w,image.channels)[h-bottom:h-y,x:right,:3][::-1].copy()
++        if image.colorspace_settings.name=="sRGB" and not image.is_float:
++            rgb=np.where(rgb<=.04045,rgb/12.92,((np.maximum(rgb,0)+.055)/1.055)**2.4)
++        return np.clip(rgb,0,1),artifact
++    finally:
++        bpy.data.images.remove(image)
++
++
++def registration(view, vertices):
++    axes=np.array([[1.,0,0],[0,0,-1.]]) if view["kind"]=="front" else np.array([[0.,-1.,0],[0,0,-1.]])
++    frame=view["landmarks"]
++    ids=np.asarray([frame[k][0] for k in view["registration"]],dtype=int)
++    if np.any(ids<0) or np.any(ids>=len(vertices)):
++        raise ValueError("Registration vertices are outside this mesh.")
++    basis=vertices[ids]@axes.T
++    pixels=np.array([frame[k][1:3] for k in view["registration"]],dtype=float)
++    source=basis-basis.mean(axis=0)
++    denom=np.sum(source**2)
++    scale=np.sum(source*(pixels-pixels.mean(axis=0)))/max(denom,1e-12)
++    if not 10<scale<100000 or not np.isfinite(scale):
++        raise ValueError("Reference landmark order or view scale is invalid.")
++    bias=pixels.mean(axis=0)-basis.mean(axis=0)*scale
++    return axes,scale,bias
++
++
++def fit_body(body, raw):
++    spec=read_spec(raw)
++    vertices=np.array([v.co[:] for v in body.data.vertices],dtype=float)
++    pairs=[]
++    for view in spec["views"]:
++        if view["kind"] not in ("front","profile"):
++            continue
++        axes,scale,bias=registration(view,vertices)
++        for name,text in view["landmarks"].items():
++            index,x,y,weight=text
++            if type(index) is not int or not 0<=index<len(vertices) or not(.01<=weight<=1) or not all(isfinite(v) for v in (x,y)):
++                raise ValueError("Use a valid vertex, finite image point and confidence.")
++            delta=((np.asarray([x,y])-bias)/scale - vertices[index]@axes.T)@axes
++            allowed=(True,False,True) if view["kind"]=="front" else (False,True,False)
++            if name in view["registration"] and view["kind"]=="profile":
++                continue
++            pairs.append((index,[delta[i] if allow else None for i,allow in enumerate(allowed)],weight))
++    after=math.fit(vertices,pairs)
++    if not np.all(np.isfinite(after)):
++        raise ValueError("Fit produced invalid vertex coordinates.")
++    mesh=body.data
++    mesh.calc_loop_triangles()
++    triangles=np.array([tuple(t.vertices) for t in mesh.loop_triangles])
++    def normals(co):
++        tri=co[triangles]
++        return np.cross(tri[:,1]-tri[:,0],tri[:,2]-tri[:,0])
++    before_normals=normals(vertices)
++    before_len=np.linalg.norm(before_normals,axis=1)
++    if np.any((np.sum(before_normals*normals(after),axis=1)<0)&(before_len>2e-9)):
++        raise ValueError("Fit would invert a mesh triangle. Reduce target changes.")
++    if not mesh.shape_keys:
++        body.shape_key_add(name="Basis",from_mix=False)
++    key=mesh.shape_keys.key_blocks.get(FIT_KEY) or body.shape_key_add(name=FIT_KEY,from_mix=False)
++    for point,coord in zip(key.data,after):
++        point.co=coord
++    key.value=1
++    body["lightek_reference_fit"]=json.dumps(spec,sort_keys=True)
++    residual=lambda co:float(np.sqrt(np.mean([(co[i,axis]-vertices[i,axis]-value)**2
++                       for i,delta,_ in pairs for axis,value in enumerate(delta) if value is not None])))
++    return {"vertex_count":len(vertices),"constraint_count":len(pairs),"rms_before_mm":residual(vertices)*1000,
++            "rms_after_mm":residual(after)*1000,"max_shift_mm":float(np.linalg.norm(after-vertices,axis=1).max()*1000),
++            "uv_loops":len(mesh.uv_layers.active.data),"expression_keys":[item.name for item in mesh.shape_keys.key_blocks]}
++
++
++def uv_grid(body,resolution):
++    """Rasterize base UV charts to surface points and triangle-facing normals."""
++    mesh=body.data
++    uv=mesh.uv_layers.active
++    if uv is None:
++        raise ValueError("The weighted mesh needs its original UV layout.")
++    fit=mesh.shape_keys.key_blocks.get(FIT_KEY)
++    coords=np.array([p.co[:] for p in fit.data],dtype=np.float32)
++    mesh.calc_loop_triangles()
++    points=np.zeros((resolution,resolution,3),np.float32)
++    norms=np.zeros_like(points)
++    valid=np.zeros((resolution,resolution),bool)
++    for face in mesh.loop_triangles:
++        indices=list(face.vertices)
++        verts=coords[indices]
++        a,b,c=np.array([uv.data[i].uv[:] for i in face.loops])*resolution-.5
++        lo=np.maximum(np.floor(np.minimum(np.minimum(a,b),c)).astype(int),0)
++        hi=np.minimum(np.ceil(np.maximum(np.maximum(a,b),c)).astype(int)+1,resolution)
++        if np.any(hi<=lo):
++            continue
++        bx,by=b-a
++        cx,cy=c-a
++        denom=bx*cy-by*cx
++        if abs(denom)<1e-9:
++            continue
++        x,y=np.arange(lo[0],hi[0])-a[0],np.arange(lo[1],hi[1])[:,None]-a[1]
++        u,v=(x*cy-y*cx)/denom,(bx*y-by*x)/denom
++        inside=(u>=-1e-6)&(v>=-1e-6)&(u+v<=1.000001)
++        dest=(slice(lo[1],hi[1]),slice(lo[0],hi[0]))
++        patch=points[dest]
++        patch[inside]=verts[0]+u[inside,None]*(verts[1]-verts[0])+v[inside,None]*(verts[2]-verts[0])
++        facing=np.cross(verts[1]-verts[0],verts[2]-verts[0])
++        norms[dest][inside]=facing/max(np.linalg.norm(facing),1e-12)
++        valid[dest]|=inside
++    return valid,points,norms
++
++
++def analytical(workflow, view):
++    rgb,artifact=source_pixels(workflow,view)
++    maps=math.decompose(rgb)
++    h,w=rgb.shape[:2]
++    x,y=np.arange(w)[None,:]+view["crop"][0],np.arange(h)[:,None]+view["crop"][1]
++    outline=np.asarray(view.get("mask",[]),dtype=float)
++    if outline.shape[0]>=3:
++        mask=math.polygon_mask(x,y,outline)
++    else:
++        mask=np.ones((h,w),bool)
++    maps["region_mask"]=mask.astype(np.float32)
++    maps["sketch"]=1-np.clip(maps["edges"]*2.9+.75*np.maximum(0,.5-maps["fine"]),0,1)
++    dy,dx=np.gradient(maps["region_mask"])
++    maps["contours"]=np.maximum(np.clip(np.hypot(dx,dy)*2,0,1),maps["edges"]*.75)
++    hist=[np.histogram(rgb[...,c],32,range=(0,1))[0].tolist() for c in range(3)]
++    return maps,{"source":artifact,"rgb_histograms_32":hist,"region_pixels":int(mask.sum()),
++                 "classification":"image measurements only"}
++
++
++def create_curves(view, maps, collection):
++    """Editable source-coordinate silhouette, feature paths and thresholded edge segments."""
++    curve=bpy.data.curves.new(view["key"]+" • Source sketch","CURVE")
++    curve.dimensions="2D"
++    x0,y0,x1,y1=view["crop"]
++    paths=[(view["mask"],True)] if len(view.get("mask",[]))>=3 else []
++    paths += [(points,False) for points in view.get("paths",{}).values()]
++    edge=maps["edges"][::4,::4]
++    high=np.argwhere(edge>.25)[:2900]
++    for j,i in high:
++        if i+1<edge.shape[1] and edge[j,i+1]>.19:
++            paths.append(([(x0+i*4,y0+j*4),(x0+(i+1)*4,y0+j*4)],False))
++        elif j+1<edge.shape[0] and edge[j+1,i]>.19:
++            paths.append(([(x0+i*4,y0+j*4),(x0+i*4,y0+(j+1)*4)],False))
++    for points,closed in paths:
++        if len(points)<2:
++            continue
++        spline=curve.splines.new("POLY")
++        spline.use_cyclic_u=closed
++        spline.points.add(len(points)-1)
++        for point,(x,y) in zip(spline.points,points):
++            point.co=((x-x0)/max(x1-x0,1),(y1-y)/max(y1-y0,1),0,1)
++    obj=bpy.data.objects.new(curve.name,curve)
++    collection.objects.link(obj)
++    obj.hide_render=True
++    obj.hide_set(True)
++    obj["source_crop"]=view["crop"]
++    return obj
++
++
++def projection(points,normals,view,rgb,vertices):
++    axes,scale,bias=registration(view,vertices)
++    xy=points@axes.T*scale+bias
++    front=np.cross(axes[0],axes[1])
++    # The cross-product convention gives front-facing -Y for the front photograph.
++    front=-front
++    facing=np.clip((normals@front-.18)/.62,0,1)
++    x,y=xy[:,0]-view["crop"][0],xy[:,1]-view["crop"][1]
++    h,w=rgb.shape[:2]
++    ix,iy=np.clip(x.astype(int),0,w-1),np.clip(y.astype(int),0,h-1)
++    masks=np.array(view.get("mask",[]),dtype=float)
++    inside=(x>=1)&(x<w-2)&(y>=1)&(y<h-2)&(facing>0)
++    if len(masks)>=3:
++        inside &= math.polygon_mask(xy[:,0],xy[:,1],masks)
++    for hole in view.get("exclude",[]):
++        inside &= ~math.polygon_mask(xy[:,0],xy[:,1],np.asarray(hole))
++    orient=points@front
++    # Conservative weak-perspective occlusion over 4 px bins.
++    stride=4
++    bins=(w+stride-1)//stride
++    keys=(iy//stride)*bins+(ix//stride)
++    closest=np.full(((h+stride-1)//stride)*bins,-100.,dtype=np.float32)
++    np.maximum.at(closest,keys[inside],orient[inside])
++    inside &= orient>=closest[keys]-.009
++    contrast=rgb[iy,ix]@math.LUMA
++    quality=np.minimum(np.clip((contrast-.025)/.06,0,1),np.clip((.76-contrast)/.19,0,1))
++    return rgb[iy,ix],(facing*inside*quality).astype(np.float32),iy,ix
++
++
++def skin_layers(body,raw,sources):
++    spec=read_spec(raw)
++    resolution=spec["resolution"]
++    mask,points,normals=uv_grid(body,resolution)
++    flat=points[mask]
++    standard=np.asarray(spec.get("base_linear_rgb",(.27,.133,.079)),np.float32)
++    if standard.shape!=(3,) or not np.all(np.isfinite(standard)) or not np.all((standard>=.02)&(standard<=.8)):
++        raise ValueError("Choose 3 finite linear RGB base values between 0.02 and 0.8.")
++    model=np.array([v.co[:] for v in body.data.vertices])
++    fit=np.array([v.co[:] for v in body.data.shape_keys.key_blocks[FIT_KEY].data])
++    centers=[]
++    colors=[]
++    regional_data=[]
++    for view,rgb in sources:
++        x0,y0,_,_=view["crop"]
++        for sample in view.get("samples",[]):
++            key,index,x,y=sample
++            if not 0<=index<len(model) or not (x0+6<=x<x0+rgb.shape[1]-6 and y0+6<=y<y0+rgb.shape[0]-6):
++                raise ValueError("Pigmentation samples must be inside the source crop.")
++            color=np.median(rgb[y-y0-6:y-y0+7,x-x0-6:x-x0+7].reshape(-1,3),axis=0)
++            c=math.chromatic_color(color,np.asarray(standard@math.LUMA),cap=.44)
++            centers.append(fit[index])
++            colors.append(.58*c+.42*standard)
++            regional_data.append({"name":key,"image_xy":[x,y],"source_linear_rgb":color.tolist(),
++                                  "derived_color":colors[-1].tolist(),"classification":"lighting-normalized estimate"})
++    if not centers:
++        raise ValueError("Provide at least one skin color sample.")
++    midz=max(c[2] for c in centers)
++    centers=np.array([*centers,[0,.07,midz],[0,-.045,midz-.19]])
++    colors=np.array([*colors,standard*.88,standard*.94])
++    regional=np.empty((len(flat),3),np.float32)
++    for i in range(0,len(flat),8192):
++        q=flat[i:i+8192]
++        regional[i:i+8192]=math.gradient(colors,q,centers)
++    x,y,z=flat.T
++    overall=np.exp(-((z-(midz-.071))/.16)**2)
++    nose=np.exp(-(x/.025)**2-((z-(midz-.077))/.037)**2)*np.clip((-y-.06)/.06,0,1)
++    cheeks=np.exp(-((abs(x)-.054)/.032)**2-((z-(midz-.083))/.036)**2)*np.clip((-y-.06)/.05,0,1)
++    lips=np.exp(-(x/.035)**4-((z-(midz-.117))/.010)**2)*np.clip((-y-.09)/.04,0,1)
++    regional *= (1+.05*nose-.03*overall)[:,None]
++    undertone=np.clip(regional+cheeks[:,None]*np.array([.032,-.007,-.007])
++                         +lips[:,None]*np.array([.022,-.019,-.013]),0,1)
++    total=np.zeros_like(regional)
++    weights=np.zeros(len(flat),np.float32)
++    source_detail=np.zeros(len(flat),np.float32)
++    for view,rgb in sources:
++        if view["kind"] not in {"front","profile"}:
++            continue
++        low=math.box_blur(rgb,4)
++        raw,w,iy,ix=projection(flat,normals[mask],view,low,model)
++        # Use local texture energy as a bounded intensity modifier. It never becomes a height value.
++        lower_detail=np.abs((rgb-low)@math.LUMA)
++        local_energy=math.box_blur(np.minimum(lower_detail,.05),5)
++        source_detail+=local_energy[iy,ix]*w
++        total+=math.chromatic_color(raw,regional@math.LUMA,cap=.43)*w[:,None]
++        weights+=w
++    coverage=np.minimum(weights,1)
++    region_ref=np.clip(.54*coverage[:,None]*(total/np.maximum(weights,.001)[:,None])
++                       +(1-.54*coverage[:,None])*regional,0,1)
++    seed=int(spec.get("seed",24))
++    a=flat[:,0]+.41*flat[:,1]
++    b=flat[:,2]+.37*flat[:,1]
++    pores=brushes.noise(a,b,.0028,seed)
++    follicle=np.clip((brushes.noise(a,b,.0022,seed+3)-.75)*4,0,1)
++    follicles=follicle*(np.exp(-((z-(midz-.154))/.033)**2))*(np.clip((-y-.045)/.04,0,1))
++    wrinkles=np.sin((z+.006*np.sin(x*41))*850)*np.exp(-((z-(midz-.007))/.015)**2)
++    detail_support=np.clip(source_detail/np.maximum(weights,.001)*20,0,1)*coverage
++    detail=(pores-.5)*.00024*(1+.16*detail_support)-wrinkles*.00004-follicles*.00016
++    rough=np.clip(.55-.10*nose-.055*lips+.045*cheeks+(pores-.5)*.065,.32,.74)
++    complexion=np.clip(region_ref*(1-.12*follicles[:,None])+(undertone-regional)*.60,0,1)
++    marking_factor=np.zeros(len(flat),np.float32)
++    mark_color=region_ref.copy()
++    markings=spec.get("markings",[])
++    if not isinstance(markings,list) or len(markings)>48:
++        raise ValueError("Use up to 48 editable vertex-anchored markings.")
++    for mark in markings:
++        index,radius,alpha=mark["vertex"],mark["radius_m"],mark["opacity"]
++        tone=np.asarray(mark["linear_rgb"])
++        if (type(index) is not int or not 0<=index<len(model) or not .0004<=radius<=.04 or not 0<=alpha<=1
++                or tone.shape!=(3,) or not np.all((tone>=0)&(tone<=1))):
++            raise ValueError("Markings need a valid vertex, physical radius, opacity and linear color.")
++        distance=np.linalg.norm(flat-fit[index],axis=1)
++        influence=(np.clip(1-distance/radius,0,1)**1.7)*alpha
++        mark_color=(1-influence[:,None])*mark_color+influence[:,None]*tone
++        marking_factor=marking_factor+(1-marking_factor)*influence
++    targets=marking_factor>1e-5
++    mark_layer=region_ref.copy()
++    mark_layer[targets]=(mark_color[targets]-(1-marking_factor[targets,None])*region_ref[targets])/marking_factor[targets,None]
++    mark_layer=np.clip(mark_layer,0,1)
++    complexion=complexion*(1-marking_factor[:,None])+mark_layer*marking_factor[:,None]
++    def chart(values,fill):
++        grid=np.empty((*mask.shape,*values.shape[1:]),np.float32)
++        grid[:]=fill
++        grid[mask]=values
++        return grid
++    layers={
++        "regional":chart(regional,standard),"reference":chart(region_ref,standard),"complete":chart(complexion,standard),
++        "undertone":chart(undertone,standard),"roughness":chart(rough,.55),
++        "relief_m":chart(detail,0),"follicles":chart(follicles,0),"observed":chart(coverage,0),
++        "marking_mask":chart(marking_factor,0),"marking_color":chart(mark_layer,standard),"detail_support":chart(detail_support,0)
++    }
++    math.pad_layers(mask,[v for k,v in layers.items() if k!="observed"],5)
++    layers["normal"]=pbr.normal_map(layers["relief_m"],resolution/.17,False)
++    layers["uv_coverage"]=mask.astype(np.float32)
++    report={"body_uv_texels":int(mask.sum()),"source_influenced_texels":int((coverage>.15).sum()),
++                        "head_uv_texels":int((z>midz-.175).sum()),
++            "head_source_texels":int(((z>midz-.175)&(coverage>.15)).sum()),
++            "max_reference_weight":.54,"skin_samples":regional_data,
++            "uncertainties":["Diffuse regional albedo is estimated. Absolute source luminance is discarded.",
++                             "Chromatic casts may survive. Unobserved regions use regional defaults.",
++                             "Pores, wrinkles and follicles are estimates. Source texture energy modulates procedural pore strength by up to 16%."]}
++    return layers,report
++
++
++def packed_materials(body,layers,base):
++    maps={}
++    for name,pixels in layers.items():
++        if name=="relief_m":
++            maps["relief"]=.5+pixels/0.001
++        else:
++            maps[name]=pbr.srgb(pixels) if name in {"regional","reference","complete","undertone","marking_color"} else pixels
++    images=pbr.pack_maps(body.name+" skin",maps,retain=True)
++    for key in ("regional","reference","complete","undertone","marking_color"):
++        images[key].colorspace_settings.name="sRGB"
++    materials={}
++    for mode in MODES:
++        name=body.name+" • Skin "+mode
++        m=bpy.data.materials.new(name)
++        m.use_nodes=True
++        m.use_fake_user=True
++        shader=m.node_tree.nodes.get("Principled BSDF")
++        shader.inputs["Base Color"].default_value=(*base,1)
++        shader.inputs["Roughness"].default_value=.55
++        shader.inputs["Specular"].default_value=.30
++        shader.inputs["Subsurface"].default_value=.085
++        shader.inputs["Subsurface Radius"].default_value=(.009,.004,.002)
++        shader.inputs["Subsurface Color"].default_value=(*base,1)
++        nodes,links=m.node_tree.nodes,m.node_tree.links
++        def texture(key,label):
++            node=nodes.new("ShaderNodeTexImage")
++            node.image=images[key]
++            node.label=label
++            node.extension="EXTEND"
++            return node.outputs["Color"]
++        if mode!="uniform":
++            pigment=texture("reference" if mode=="complete" else mode,"Diffuse pigmentation estimate")
++            if mode=="complete":
++                mix=nodes.new("ShaderNodeMixRGB")
++                mix.label="Spatial undertone blend"
++                mix.inputs[0].default_value=.27
++                links.new(pigment,mix.inputs[1])
++                links.new(texture("undertone","Regional undertone and lip variation"),mix.inputs[2])
++                tone=nodes.new("ShaderNodeMixRGB")
++                tone.blend_type="MULTIPLY"
++                tone.label="Localized follicle color attenuation"
++                links.new(texture("follicles","Estimated follicle distribution"),tone.inputs[0])
++                tone.inputs[2].default_value=(.82,.78,.75,1)
++                links.new(mix.outputs[0],tone.inputs[1])
++                marks=nodes.new("ShaderNodeMixRGB")
++                marks.label="Editable localized markings"
++                links.new(texture("marking_mask","Freckles, scars and other local pigmentation"),marks.inputs[0])
++                links.new(tone.outputs[0],marks.inputs[1])
++                links.new(texture("marking_color","Marking color"),marks.inputs[2])
++                pigment=marks.outputs[0]
++                links.new(texture("roughness","Regional roughness"),shader.inputs["Roughness"])
++                normal=nodes.new("ShaderNodeNormalMap")
++                normal.inputs["Strength"].default_value=.16
++                links.new(texture("normal","Estimated pores and wrinkles"),normal.inputs["Color"])
++                links.new(normal.outputs["Normal"],shader.inputs["Normal"])
++            links.new(pigment,shader.inputs["Base Color"])
++            links.new(pigment,shader.inputs["Subsurface Color"])
++        m["lightek_skin_variant"]=mode
++        materials[mode]=m
++    body.data.materials[0]=materials["complete"]
++    return materials,images
+diff --git a/lightek_blender_tools/reconstruction_math.py b/lightek_blender_tools/reconstruction_math.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..d9d88db94824c28885f5aafc9146428212a4616e
+--- /dev/null
++++ b/lightek_blender_tools/reconstruction_math.py
+@@ -0,0 +1,93 @@
++"""Local image analysis, bounded landmark deformation and UV-space skin math."""
++
++import numpy as np
++
++LUMA = np.array((.2126,.7152,.0722),dtype=np.float32)
++
++
++def box_blur(image, radius):
++    result=image
++    for axis in (0,1):
++        pads=[(0,0)]*result.ndim
++        pads[axis]=(radius,radius+1)
++        acc=np.cumsum(np.pad(result,pads,mode="edge"),axis=axis,dtype=np.float32)
++        stop=[slice(None)]*result.ndim
++        start=stop.copy()
++        stop[axis]=slice(2*radius+1,None)
++        start[axis]=slice(None,-2*radius-1)
++        result=(acc[tuple(stop)]-acc[tuple(start)])/(2*radius+1)
++    return result
++
++
++def decompose(rgb):
++    gray=rgb@LUMA
++    a,b=np.percentile(gray,[4,96])
++    contrast=np.clip((gray-a)/max(b-a,.02),0,1)
++    dy,dx=np.gradient(box_blur(contrast,1))
++    edge=np.clip(np.hypot(dx,dy)*4,0,1)
++    fine=np.clip(.5+5*(gray-box_blur(gray,4)),0,1)
++    return {"grayscale":gray,"contrast":contrast,"edges":edge,"fine":fine}
++
++
++def polygon_mask(x,y,points):
++    inside=np.zeros(np.broadcast_shapes(np.shape(x),np.shape(y)),dtype=bool)
++    for p,q in zip(points,np.roll(points,-1,axis=0)):
++        if abs(q[1]-p[1])<1e-8:
++            continue
++        inside ^= ((p[1]>y)!=(q[1]>y)) & (x<(q[0]-p[0])*(y-p[1])/(q[1]-p[1])+p[0])
++    return inside
++
++
++def fit(vertices, landmarks, radius=.036, limit=.011):
++    """Ridge-regularized Gaussian fit, constrained by observed axes."""
++    if not landmarks:
++        raise ValueError("Supply at least one landmark group.")
++    displacement=np.zeros_like(vertices,dtype=np.float64)
++    for axis in range(3):
++        items=[(vertex,delta[axis],weight) for vertex,delta,weight in landmarks if delta[axis] is not None]
++        if not items:
++            continue
++        indices=np.asarray([item[0] for item in items],dtype=int)
++        travel=np.asarray([item[1] for item in items])
++        weights=np.asarray([item[2] for item in items])
++        centers=vertices[indices]
++        kernel=lambda x,y: np.exp(-np.sum((x[:,None,:]-y[None,:,:])**2,axis=2)/(2*radius**2))
++        blend=kernel(centers,centers)
++        coefficient=np.linalg.solve(blend+np.diag(.13/weights),np.clip(travel,-limit,limit))
++        for start in range(0,len(vertices),4096):
++            subset=vertices[start:start+4096]
++            displacement[start:start+4096,axis]=kernel(subset,centers)@coefficient
++    norm=np.linalg.norm(displacement,axis=1)
++    displacement*=np.minimum(1.0,limit/np.maximum(norm,1e-12))[:,None]
++    return vertices+displacement
++
++
++def chromatic_color(raw, target_luma, cap=.21):
++    """Retain moderated chromaticity and discard absolute photo brightness."""
++    lum=np.maximum(raw@LUMA,.008)
++    ratios=np.clip(raw/lum[...,None],1-cap,1+cap)
++    ratios/=np.maximum(ratios@LUMA,.01)[...,None]
++    return np.clip(ratios*target_luma[...,None],0,1)
++
++
++def pad_layers(valid, maps, rounds=4):
++    """Dilate chart edges into the gutter without blending valid UV islands."""
++    filled=valid.copy()
++    for _ in range(rounds):
++        former=filled.copy()
++        for shift, axis in ((1,0),(-1,0),(1,1),(-1,1)):
++            neighbor=np.roll(former,shift,axis=axis)
++            if axis==0:
++                neighbor[0 if shift>0 else -1,:]=False
++            else:
++                neighbor[:,0 if shift>0 else -1]=False
++            use=neighbor & ~filled
++            for layer in maps:
++                layer[use]=np.roll(layer,shift,axis=axis)[use]
++            filled |= use
++
++
++def gradient(values, position, centers, width=.06):
++    """World-space Gaussian interpolation for smooth chart-independent skin regions."""
++    weights=np.exp(-np.sum((position[...,None,:]-centers)**2,axis=-1)/(2*width**2))
++    return (weights@values+values.mean(axis=0)*.015)/(weights.sum(axis=-1,keepdims=True)+.015)
+diff --git a/lightek_blender_tools/reconstruction_panel.py b/lightek_blender_tools/reconstruction_panel.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..3d35e18020d2801efe5877bcdd7c3c81cf0f4cfd
+--- /dev/null
++++ b/lightek_blender_tools/reconstruction_panel.py
+@@ -0,0 +1,149 @@
++"""Reference reconstruction controls shared by Character Creator and the Bridge."""
++
++import json
++
++import bpy
++from bpy.props import EnumProperty, PointerProperty, StringProperty
++
++from . import reconstruction as tool, workflow_panel
++
++
++def specification(context, direct):
++    document=context.scene.lightek_character_reference_document
++    if not direct and document is None:
++        raise ValueError("Choose a Text datablock containing the reference specification.")
++    return tool.read_spec(json.loads(direct or document.as_string()))
++
++
++class LTK_OT_character_reference_fit(bpy.types.Operator):
++    bl_idname="lightek.character_reference_fit"
++    bl_label="Fit Reference Landmarks"
++    bl_options={"REGISTER","UNDO"}
++    specification: StringProperty()
++
++    def execute(self,context):
++        try:
++            spec=specification(context,self.specification.strip())
++            body=tool.body_for(context.active_object)
++            workflow=workflow_panel.current()
++            data=[]
++            for view in spec["views"]:
++                maps,report=tool.analytical(workflow,view)
++                data.append((view,maps,report))
++            result=tool.fit_body(body,spec)
++            col=context.collection
++            analysis={}
++            for view,maps,report in data:
++                tool.create_curves(view,maps,col)
++                analysis[view["key"]]={name:image.name for name,image in
++                                       tool.pbr.pack_maps(view["key"],maps,retain=True).items()}
++            body["lightek_reference_analysis"]=analysis
++            body["lightek_reference_fit_report"]=json.dumps(result)
++            self.report({"INFO"},f'Landmark residual {result["rms_before_mm"]:.2f} to {result["rms_after_mm"]:.2f} mm')
++        except (ValueError,RuntimeError,TypeError,AttributeError,KeyError,OSError) as error:
++            self.report({"ERROR"},str(error))
++            return {"CANCELLED"}
++        return {"FINISHED"}
++
++
++class LTK_OT_character_reference_skin(bpy.types.Operator):
++    bl_idname="lightek.character_reference_skin"
++    bl_label="Bake Reference Skin Layers"
++    bl_options={"REGISTER","UNDO"}
++    specification: StringProperty()
++
++    def execute(self,context):
++        try:
++            body=tool.body_for(context.active_object)
++            raw=self.specification.strip() or body.get("lightek_reference_fit","")
++            if not raw:
++                raise ValueError("Fit the weighted character and review its neutral shape before baking.")
++            spec=tool.read_spec(json.loads(raw))
++            workflow=workflow_panel.current()
++            layers,result=tool.skin_layers(body,spec,[(view,tool.source_pixels(workflow,view)[0]) for view in spec["views"]])
++            variants,images=tool.packed_materials(body,layers,spec.get("base_linear_rgb",(.27,.133,.079)))
++            body["lightek_reference_skin_report"]=json.dumps(result)
++            body["lightek_reference_skin_variants"]={k:mat.name for k,mat in variants.items()}
++            body["lightek_reference_skin_maps"]={k:im.name for k,im in images.items()}
++        except (ValueError,RuntimeError,TypeError,AttributeError,KeyError,OSError) as error:
++            self.report({"ERROR"},str(error))
++            return {"CANCELLED"}
++        return {"FINISHED"}
++
++
++class LTK_OT_character_skin_variant(bpy.types.Operator):
++    bl_idname="lightek.character_skin_variant"
++    bl_label="Select Skin Review Variant"
++    bl_options={"REGISTER","UNDO"}
++    mode: EnumProperty(items=tuple((k,k.title(),"") for k in tool.MODES))
++
++    def execute(self,context):
++        try:
++            body=tool.body_for(context.active_object)
++            material=bpy.data.materials.get(body.get("lightek_reference_skin_variants",{}).get(self.mode,""))
++            if material is None:
++                raise ValueError("Bake skin layers first.")
++            body.data.materials[0]=material
++        except ValueError as error:
++            self.report({"ERROR"},str(error))
++            return {"CANCELLED"}
++        return {"FINISHED"}
++
++
++class LTK_OT_character_reference_analysis(bpy.types.Operator):
++    bl_idname="lightek.character_reference_analysis"
++    bl_label="View Reference Analysis"
++    index: bpy.props.IntProperty(name="Reference view index",min=0,max=5)
++    layer: EnumProperty(name="Analysis layer",items=tuple((name,name.replace("_"," ").title(),"") for name in
++                      ("grayscale","contrast","edges","fine","sketch","contours","region_mask")))
++
++    def invoke(self,context,event):
++        return context.window_manager.invoke_props_dialog(self,width=420)
++
++    def execute(self,context):
++        try:
++            body=tool.body_for(context.active_object)
++            entries=list(body.get("lightek_reference_analysis",{}).values())
++            image=bpy.data.images.get(entries[self.index][self.layer])
++            if image is None or context.area is None:
++                raise ValueError("The selected analysis layer is unavailable.")
++            context.area.type="IMAGE_EDITOR"
++            context.area.spaces.active.image=image
++        except (IndexError,KeyError,ValueError) as error:
++            self.report({"ERROR"},str(error))
++            return {"CANCELLED"}
++        return {"FINISHED"}
++
++
++class LTK_PT_character_reconstruction(bpy.types.Panel):
++    bl_idname="LTK_PT_character_reconstruction"
++    bl_label="Reference-to-Character"
++    bl_space_type="VIEW_3D"
++    bl_region_type="UI"
++    bl_category="Lightek"
++    bl_parent_id="LTK_PT_character_creator"
++
++    def draw(self,context):
++        self.layout.prop(context.scene,"lightek_character_reference_document")
++        self.layout.operator("lightek.character_reference_fit")
++        self.layout.operator("lightek.character_reference_analysis")
++        self.layout.operator("lightek.character_reference_skin")
++        row=self.layout.row(align=True)
++        for mode in tool.MODES:
++            row.operator("lightek.character_skin_variant",text=mode.title()).mode=mode
++
++
++CLASSES=(LTK_OT_character_reference_fit,LTK_OT_character_reference_skin,LTK_OT_character_skin_variant,
++         LTK_OT_character_reference_analysis,LTK_PT_character_reconstruction)
++
++
++def register():
++    for cls in CLASSES:
++        bpy.utils.register_class(cls)
++    bpy.types.Scene.lightek_character_reference_document=PointerProperty(name="Reference specification",type=bpy.types.Text)
++
++
++def unregister():
++    del bpy.types.Scene.lightek_character_reference_document
++    for cls in reversed(CLASSES):
++        bpy.utils.unregister_class(cls)
+diff --git a/lightek_nevaeh_bridge/__init__.py b/lightek_nevaeh_bridge/__init__.py
+index 49257a47992140a69055a23c71001f3118842448..e0bacde739f64a3fbcee6a10e0f1939cb31395a6 100644
+--- a/lightek_nevaeh_bridge/__init__.py
++++ b/lightek_nevaeh_bridge/__init__.py
+@@ -1,7 +1,7 @@
+ bl_info = {
+     "name": "Lightek Nevaeh Bridge",
+     "author": "LightekMCG",
+-    "version": (1, 2, 11),
++    "version": (1, 2, 12),
+     "blender": (3, 6, 0),
+     "location": "3D Viewport or Image Editor > Sidebar > Nevaeh",
+     "description": "Run Lightek Shot Tools requests from local Nevaeh",
+@@ -38,7 +38,11 @@ CONSTRUCTION_CATALOG = {**CHARACTER_REFINEMENT_CATALOG, "version": [3, 4, 33],
+         "textile_sample": {"label": "Build Editable Plain Weave", "category": "production", "invoke": False, "modal": False},
+         "founder_method": {"label": "Record Founder Method Evidence", "category": "production", "invoke": False, "modal": False},
+         "reference_inspect": {"label": "Inspect Source Pixels", "category": "production", "invoke": False, "modal": False}}}
+-CATALOGS = {tuple(catalog["version"]): catalog for catalog in (CATALOG, PREVIOUS_CATALOG, DOCUMENTARY_CATALOG, SERIES_CATALOG, VOICE_CATALOG, CINEMATIC_CATALOG, PERFORMANCE_CATALOG, WORKFLOW_CATALOG, CHARACTER_CATALOG, ART_DIRECTION_CATALOG, CHARACTER_REFINEMENT_CATALOG, CONSTRUCTION_CATALOG)}
++RECONSTRUCTION_CATALOG = {**CONSTRUCTION_CATALOG, "version": [3, 4, 34],
++    "operators": {**CONSTRUCTION_CATALOG["operators"],
++        "character_reference_fit": {"label": "Fit Reference Landmarks", "category": "production", "invoke": False, "modal": False},
++        "character_reference_skin": {"label": "Bake Reference Skin Layers", "category": "production", "invoke": False, "modal": False}}}
++CATALOGS = {tuple(catalog["version"]): catalog for catalog in (CATALOG, PREVIOUS_CATALOG, DOCUMENTARY_CATALOG, SERIES_CATALOG, VOICE_CATALOG, CINEMATIC_CATALOG, PERFORMANCE_CATALOG, WORKFLOW_CATALOG, CHARACTER_CATALOG, ART_DIRECTION_CATALOG, CHARACTER_REFINEMENT_CATALOG, CONSTRUCTION_CATALOG, RECONSTRUCTION_CATALOG)}
+ OPERATORS = CATALOG["operators"]
+ TOKEN = re.compile("[0-9a-f]{32}", re.ASCII)
+ MAX_MESSAGE = 8192
+@@ -191,7 +195,7 @@ def operator_options(operator, values, operator_key=None):
+         allowed = {
+             "BOOLEAN": (bool,), "INT": (int,), "FLOAT": (int, float), "ENUM": (str,), "STRING": (str,)
+         }.get(prop.type, ())
+-        limit=4000 if operator_key in {"build_weighted_character","surface_recipe","founder_method"} and key=="specification" else (4000 if operator_key=="reference_inspect" and key=="graph" else 256)
++        limit=4000 if operator_key in {"build_weighted_character","surface_recipe","founder_method","character_reference_fit","character_reference_skin"} and key=="specification" else (4000 if operator_key=="reference_inspect" and key=="graph" else 256)
+         if type(value) not in allowed or type(value) is str and (len(value) > limit or "\0" in value):
+             raise ValueError(f"Invalid value for Blender property {key}.")
+         if type(value) in (int, float) and not max(-1_000_000, prop.hard_min) <= value <= min(1_000_000, prop.hard_max):

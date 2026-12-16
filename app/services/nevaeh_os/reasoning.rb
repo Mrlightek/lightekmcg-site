@@ -44,6 +44,11 @@ module NevaehOs
 
     def self.normalize_inputs(inputs)
       values = inputs.dup
+      %w[gcd_a gcd_b].each do |field|
+        next unless inputs.key?(field)
+
+        values[field] = BrainOperations.integer!(inputs[field], 1, 1_000_000_000)
+      end
       id_fields = ReasoningOperations::SAVED_READS.values.map { |operation| operation.fetch(:inputs).first } + %w[design_id]
       id_fields.each do |field|
         next unless inputs.key?(field)

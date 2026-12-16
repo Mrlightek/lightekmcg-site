@@ -8,7 +8,7 @@ module NevaehOs
     PROFILE = "nevaeh.brain.profile"
     PLAN = "money.brain.operating_plan"
     EXPERIENCE = "nevaeh.brain.experience"
-    CAPABILITIES = [PROFILE, PLAN, EXPERIENCE].freeze
+    CAPABILITIES = ([PROFILE, PLAN, EXPERIENCE] + BrainOperations::CAPABILITIES).freeze
     HISTORY_LIMIT = 12
 
     module_function
@@ -29,7 +29,7 @@ module NevaehOs
         policy.authorize!("money")
         LightekCognition::Brain.operating_plan(payload)
       else
-        raise ArgumentError, "Unknown brain capability"
+        BrainOperations.call(actor: actor, site: site, capability: capability, payload: payload, policy: policy)
       end
     end
 

@@ -25,6 +25,12 @@ module NevaehOs
       @chat_history = %w[converse 0].include?(mode.to_s) ? chat_history : nil
       @page_context=PageContext.normalize(page_context)
       selected=NevaehOsAgent.where(user:@actor,deleted_at:nil).find_by(system_key:agent.to_s) || NevaehOsAgent.where(user:@actor,deleted_at:nil).find_by(id:agent.to_s.delete_prefix('custom-'))
+      if %w[converse 0 operate 1 decide reflect 2 3].include?((mode.presence || 'converse').to_s) &&
+          (selected&.system_key || agent.presence || 'nevaeh') == 'nevaeh' &&
+          !page_action && !binding_id && !dialogue_id && !dialogue_action
+        native = BrainConversation.reply(actor: @actor, text: text, context: @page_context, host: @host, mode: mode, agent: selected, request_key: request_key)
+        return native.merge('mode' => mode, 'page_context' => @page_context) if native
+      end
       if %w[converse 0].include?(mode.to_s) && (selected&.system_key || agent.presence || 'nevaeh') == 'nevaeh' &&
           !page_action && !binding_id && !dialogue_id && !dialogue_action
         announcement = AnnouncementRewrite.reply(text, history: @chat_history)

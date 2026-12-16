@@ -153,6 +153,33 @@ class NevaehKnowledgeExchangeTest < ActionDispatch::IntegrationTest
     assert_equal 1, read_sync(fresh).fetch("seq")
   end
 
+  test "dashboard native chat retrieves an existing persisted LI capsule without Ollama" do
+    old = ENV["LLM_ENABLED"]
+    party = enroll(@steward)
+    formula = capsule("area", "width", "length", "mul")
+    in_instance(party) { |local| assert_includes %i[learned duplicate], local.learn(formula).status }
+    site = DymondSite::Site.create!(tenant: @steward, name: "Knowledge chat",
+      host: "li-chat-#{SecureRandom.hex(6)}.example.test")
+    host! site.host
+    sign_in_with_password(self, @steward, password: PASSWORD)
+    ENV["LLM_ENABLED"] = "false"
+    problem = { "goal" => { "concept" => "area" }, "givens" => [
+      { "concept" => "width", "value" => "7" }, { "concept" => "length", "value" => "9" }
+    ] }
+    assert_no_difference "NevaehKnowledge::Entry.count" do
+      post "/dashboard/nevaeh/ask", params: {
+        q: "/brain li #{JSON.generate(client_key: party.fetch(:client).client_key, problem: problem)}",
+        request_key: SecureRandom.uuid, agent: "nevaeh", mode: "converse", page_context: { path: "/dashboard" }
+      }, as: :json
+      assert_response :ok
+      assert_equal "native", response.parsed_body.fetch("provider")
+      assert_equal "63", response.parsed_body.dig("brain_result", "value")
+      assert_equal false, response.parsed_body.dig("brain_result", "shared")
+    end
+  ensure
+    ENV["LLM_ENABLED"] = old
+  end
+
   private
 
   def user(role)

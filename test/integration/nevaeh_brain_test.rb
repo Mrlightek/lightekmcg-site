@@ -52,4 +52,68 @@ class NevaehBrainTest < ActionDispatch::IntegrationTest
     post "/api/nevaeh/execute", params: { capability: "money.brain.operating_plan", payload: payload.merge(approve_payout: true) }, as: :json
     assert_response :unprocessable_entity
   end
+
+  test "dashboard conversations use actual native engines with Ollama disabled" do
+    previous = ENV["LLM_ENABLED"]
+    sign_in_with_password(self, @actor, password: @password)
+    ENV["LLM_ENABLED"] = "false"
+    Llm::Client.stub(:chat, ->(*) { flunk "Native brain must never call Ollama" }) do
+      assert_no_difference ["DymondBank::Transaction.count", "NevaehOsAction.count"] do
+        catalog = ask_brain("Nevaeh, identify your available intelligence systems, explain what each contributes to your reasoning, and assess your readiness to complete LTI Mission 001. Distinguish capabilities you can actually execute from capabilities you only have knowledge of.")
+        assert_equal "native", catalog.fetch("provider")
+        assert_includes catalog.fetch("text"), "Mission 001 is not complete"
+        assert_equal "inventory_only", catalog.fetch("brain_result").find { |row| row["system"] == "Nerd Gang" }.fetch("status")
+        assert_equal "Allah", ask_brain("/brain profile").dig("brain_result", "ultimate_origin")
+        assert_equal 6, ask_brain("Calculate GCD of 48 and 18").dig("brain_result", "gcd")
+        power = ask_brain('/brain lsi {"voltage_v":12,"current_a":5,"active_hours_per_day":10,"battery_wh":1000}')
+        assert_equal 600.0, power.dig("brain_result", "daily_energy_wh")
+        ad = ask_brain('/brain lmi {"spend_usd":"100","gross_revenue_usd":"400","gross_margin_rate":"0.5"}')
+        assert_equal 100.0, ad.dig("brain_result", "net_margin_contribution_usd")
+        cash = ask_brain('/brain lfi {"monthly_income":"500","monthly_expenses":"100","starting_cash":"1000","months":3}')
+        assert_equal "2200.0", cash.dig("brain_result", "ending_cash")
+        evaluated = ask_brain("Benchmark GCD of 1071 and 462").fetch("brain_result")
+        assert_equal "evaluated", evaluated.fetch("status")
+        assert_equal 21, evaluated.dig("trial", "gcd")
+        assert evaluated.fetch("held_out").all? { |row| row.fetch("verified") }
+        assert evaluated.fetch("iteration_counts_improved")
+        assert_not evaluated.fetch("approved")
+        assert_not evaluated.fetch("retained")
+        assert_not evaluated.fetch("mission_001_completed")
+        assert_empty ask_brain("/brain experience").dig("brain_result", "episodes")
+        assert_equal "inventory_only", ask_brain("/brain nerd-gang").dig("brain_result", "status")
+        assert_equal "needs_input", ask_brain('/brain lrsi {"a":1,"b":1,"hq_approved":true}').fetch("status")
+        assert_equal "needs_input", ask_brain('/brain lti {"a":0,"b":1}').fetch("status")
+        assert_equal "needs_input", ask_brain("/brain lti {not json}").fetch("status")
+      end
+      ENV["LLM_ENABLED"] = "true"
+      assert_equal "native", ask_brain("Calculate GCD of 270 and 192").fetch("provider")
+    end
+  ensure
+    ENV["LLM_ENABLED"] = previous
+  end
+
+  test "brain chat cannot query a private LI client from another owner" do
+    sign_in_with_password(self, @actor, password: @password)
+    foreign = User.create!(role: "super_admin", first_name: "Other", last_name: "Owner",
+      email_address: "foreign-#{SecureRandom.hex(8)}@example.test", password: @password)
+    client_key = SecureRandom.uuid
+    # Only the ownership query is reached; no private material is opened.
+    NevaehKnowledge::Client.create!(user_id: foreign.id, client_key: client_key,
+      network_key: SecureRandom.uuid, central_public_key: "unused", private_box: {})
+    problem = { "goal" => {"concept" => "area"}, "givens" => [
+      {"concept" => "width", "value" => "2"}, {"concept" => "length", "value" => "3"}] }
+    post "/dashboard/nevaeh/ask", params: {q: "/brain li #{JSON.generate(client_key: client_key, problem: problem)}",
+      request_key: SecureRandom.uuid, mode: "converse", page_context: {path: "/dashboard"}}, as: :json
+    assert_response :not_found
+  end
+
+  private
+
+  def ask_brain(prompt)
+    post "/dashboard/nevaeh/ask", params: {q: prompt, request_key: SecureRandom.uuid,
+      agent: "nevaeh", mode: "converse", page_context: {path: "/dashboard"}}, as: :json
+    assert_response :ok
+    response.parsed_body
+  end
+
 end

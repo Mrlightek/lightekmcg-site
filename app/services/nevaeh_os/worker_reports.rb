@@ -164,6 +164,14 @@ module NevaehOs
         review_count: report.reviews.count, review_history: report.reviews.order(id: :desc).limit(10).map { |r| r.attributes.slice('id','verdict','lesson','receipt_sha256','created_at') }, updated_at: report.updated_at}
     end
 
+    def accessible_report(report)
+      capture!(report.nevaeh_agent_run)
+    rescue ArgumentError, ActiveRecord::RecordNotFound, Gatekeeper::AuthorizationDenied, LightekPwa::Policy::Denied
+      raise unless report.nevaeh_agent_run.snapshot["kind"] == "reasoning"
+
+      nil
+    end
+
     def list(actor:, agent_id: nil)
       reports = NevaehWorkerReport.where(user: actor)
       if agent_id.present?
@@ -171,7 +179,10 @@ module NevaehOs
         reports = reports.where(nevaeh_os_agent: agent)
       end
       # Refresh the visible evidence before showing its attached reviews.
-      rows = reports.includes(:nevaeh_os_agent).order(id: :desc).limit(40).map { |report| row(capture!(report.nevaeh_agent_run)) }
+      rows = reports.includes(:nevaeh_os_agent).order(id: :desc).limit(40).filter_map do |report|
+        current = accessible_report(report)
+        row(current) if current
+      end
       {reports: rows, total: reports.count, scope: 'Your account; latest 40 reports. Filter by specialist for its accumulated work.',
         learning: 'Service completion and owner acceptance are separate. Current-contract lessons inform delegation; they never change permissions or execute commands.'}
     end
@@ -195,7 +206,7 @@ module NevaehOs
       scope = NevaehWorkerReport.where(user: actor, nevaeh_os_agent: agent,
         capability: Agents.capability(command), site_key: site_key(command), contract_sha256: current_contract)
       # A bounded sample, scoped to the same specialist/service/site/contract. Never use obsolete evidence.
-      reports = scope.order(id: :desc).limit(50).map { |report| capture!(report.nevaeh_agent_run) }
+      reports = scope.order(id: :desc).limit(50).filter_map { |report| accessible_report(report) }
       reports.each { |report| journal_result!(report) }
       reports.select! { |report| report.status != 'pending' && report.contract_sha256 == current_contract }
       accepted = []; corrections = []
@@ -225,7 +236,9 @@ module NevaehOs
       scope = scope.where(capability: keys) if keys
       terms = query.to_s.downcase.scan(/[a-z][a-z0-9_]{2,}/).first(16)
       scope.order(id: :desc).limit(30).filter_map do |report|
-        report = capture!(report.nevaeh_agent_run)
+        report = accessible_report(report)
+        next unless report
+
         journal_result!(report)
         review = latest_review(report)
         next unless review && review.lesson.present?

@@ -229,11 +229,33 @@ jobs:
           ruby-version: .ruby-version
           bundler-cache: true
 
-      - name: Run tests
+      - name: Prepare and migrate the test database
+        id: test_database
         env:
           RAILS_ENV: test
-          # REDIS_URL: redis://localhost:6379/0
-        run: bin/rails db:test:prepare test test:system
+        run: |
+          bin/rails db:prepare
+          bin/rails db:migrate
+
+      - name: Verify Nevaeh objectives and native CMS
+        env:
+          RAILS_ENV: test
+          NEVAEH_REASONING_BENCHMARK: "1"
+        run: bin/rails test test/services/nevaeh_os/reasoning_test.rb test/services/nevaeh_os/objectives_test.rb test/integration/lightek_design_studio_test.rb
+
+      - name: Run Rails tests
+        if: ${{ !cancelled() && steps.test_database.outcome == 'success' }}
+        env:
+          RAILS_ENV: test
+          # Standalone suites bootstrap their own databases and run in their own workflows.
+          DEFAULT_TEST_EXCLUDE: "test/{system,dummy,fixtures,standalone}/**/*_test.rb"
+        run: bin/rails test
+
+      - name: Run Rails system tests
+        if: ${{ !cancelled() && steps.test_database.outcome == 'success' }}
+        env:
+          RAILS_ENV: test
+        run: bin/rails test:system
 
       - name: Keep screenshots from failed system tests
         uses: actions/upload-artifact@v4

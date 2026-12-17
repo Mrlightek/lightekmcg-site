@@ -1168,11 +1168,11 @@ export function mountMeshEditor(root) {
     if (event.target === canvas && ['Delete', 'Backspace'].includes(event.key)) {
       event.preventDefault(); event.stopPropagation(); command('delete');
     }
-    if (event.target === canvas && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') {
-      event.preventDefault(); event.stopPropagation(); command(event.shiftKey ? 'redo' : 'undo');
-    }
   });
   return {
+    editHistory(operation) {
+      if (!root.hidden && !gesture) command(operation);
+    },
     open(object, onSave, onDone) {
       opener = document.activeElement;
       mesh = object.topology; save = onSave; finished = onDone;

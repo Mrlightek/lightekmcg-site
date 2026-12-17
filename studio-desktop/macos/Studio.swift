@@ -46,6 +46,9 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         addCommand("Import Legacy Blender Metadata…", "import", to: file)
 
         let edit = menu("Edit")
+        addCommand("Undo", "undo", to: edit, key: "z")
+        addCommand("Redo", "redo", to: edit, key: "z", modifiers: [.command, .shift])
+        edit.addItem(.separator())
         for (label, action, key) in [("Cut", "cut:", "x"), ("Copy", "copy:", "c"),
                                      ("Paste", "paste:", "v"), ("Select All", "selectAll:", "a")] {
             edit.addItem(withTitle: label, action: NSSelectorFromString(action), keyEquivalent: key)
@@ -175,6 +178,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
 
     @objc private func runStudioCommand(_ item: NSMenuItem) {
         guard let command = item.representedObject as? String, let script = javaScriptJSON([command]) else { return }
+        if (command == "undo" || command == "redo") && NSApp.keyWindow !== window { return }
         webView?.evaluateJavaScript("window.lightekNativeCommand?.(...\(script))")
     }
 

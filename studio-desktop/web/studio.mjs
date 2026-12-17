@@ -65,6 +65,7 @@ async function startStudio() {
   let project=blankProject(), frame=0, tab='Set', actorId, lineId, shotId='master';
   let bibleEntry=null,biblePreset='drama';
   let proceduralRecipe='interior',proceduralSeed=1,selectedNle=null;
+  const timelineUndo=[],timelineRedo=[];
   let rackBusy=false,rackStep=0,rackAudition,vocalGridView;
   let gridTool='pitch',gridBrush=100;
   let playing=false, exporting=false, canceled=false, rig=false, dirty=false;
@@ -125,7 +126,8 @@ async function startStudio() {
   const selectedLine=()=>project.lines.find(l=>l.id===lineId)??project.lines[0];
   const format=t=>[Math.floor(t/60),Math.floor(t)%60,Math.floor((t%1)*fps+.00001)].map(v=>String(v).padStart(2,'0')).join(':');
   const status=(message,bad=false)=>{$('status').textContent=message;$('status').classList.toggle('failure',bad);};
-  const mark=()=>{invalidateMotion();projectRevision++;dirty=true;status('Unsaved changes');};
+  const markProject=()=>{invalidateMotion();projectRevision++;dirty=true;status('Unsaved changes');};
+  const mark=()=>{clearTimelineHistory();markProject();};
   const report=error=>status(error.message||String(error),true);
   const cleanName=(name=project.title)=>name.replace(/[^a-z0-9_-]+/gi,'-').replace(/^-|-$/g,'')||'Lightek-Studio';
 
@@ -3498,6 +3500,7 @@ async function startStudio() {
   }
 
   function timeline() {
+    updateTimelineHistoryControls();
     const d=displayDuration(), pct=t=>`${d?clamp(t/d,0,1)*100:0}%`;
     const clip=(label,at,duration,kind,attribute,active=false)=>{
       const editable=attribute.includes('data-nle=');
@@ -4109,15 +4112,15 @@ async function startStudio() {
         delete shot.camera3d.zoomTo;
       }
       if(previous.lighting)shot.lighting=JSON.parse(JSON.stringify(previous.lighting));
-      project.shots=project.shots.filter(shot=>!shot.timelineHidden);
+      let shots=project.shots.filter(shot=>!shot.timelineHidden);
       if(project.timelineEdited){
-        const start=frame,end=Math.min(timelineCapacity(project),...project.shots.filter(shot=>shot.start>time()).map(shot=>Math.round(shot.start*fps)));
-        for(const item of pictureTrack(project)){
-          if(item.start<start&&start<item.start+item.length&&item.item.edit)item.item.edit.length=start-item.start;
-        }
+        const start=frame,end=Math.min(timelineCapacity(project),...shots.filter(shot=>shot.start>time()).map(shot=>Math.round(shot.start*fps)));
+        const trimmed=new Map(pictureTrack(project).filter(item=>item.start<start&&start<item.start+item.length&&item.item.edit)
+          .map(item=>[item.id,start-item.start]));
+        shots=shots.map(item=>trimmed.has(item.id)?{...item,edit:{...item.edit,length:trimmed.get(item.id)}}:item);
         shot.edit={length:end-start,inFrame:0,sourceLength:end-start};
       }
-      project.shots.push(shot);shotId=shot.id;mark();redraw();
+      commitTimelineEdit({...project,shots:[...shots,shot]});shotId=shot.id;redraw();
     } else if(key==='key-pose') {
       const actor=selectedActor(), at=time();
       if(!actor)throw new Error('Add a cast member before staging a pose.');
@@ -4152,7 +4155,7 @@ async function startStudio() {
       const actor=selectedActor();
       if(!actor)throw new Error('Add a cast member before adding dialogue.');
       const row={id:id(),actor:actor.id,start:time(),text:'New dialogue',takes:[],active:null};
-      project.lines.push(row);lineId=row.id;mark();redraw();
+      commitTimelineEdit({...project,lines:[...project.lines,row]});lineId=row.id;redraw();
     }
   }
 
@@ -4350,6 +4353,7 @@ async function startStudio() {
   async function showProject(next,{preserveReferences=false,workspace='Camera',cut=sequence}={}) {
     if(sequenceLoading)throw new Error('Wait for the sequence to finish opening.');
     stop();await loadWorkspaceArt(next,cut);drag=null;project=next;projectRevision++;frame=0;bassOctave=2;
+    clearTimelineHistory();
     if(!preserveReferences)references.clear();
     selectedBlocks.clear();chunkJobs=[];chunkEpisode=null;chunkSignature='';
     bibleEntry=null;selectedNle=null;directorDraft=null;directorFrame=0;directorScene=0;directorSource='';
@@ -4729,8 +4733,7 @@ async function startStudio() {
 
   function appendCaptions(captions){
     const next=[...(project.captions??[]),...captions].sort((a,b)=>a.start-b.start);
-    readProject({...project,captions:next});
-    project.captions=next;stop();mark();redraw();
+    commitTimelineEdit({...project,captions:next});stop();redraw();
   }
 
   function captionScriptRecords(){
@@ -4777,8 +4780,7 @@ async function startStudio() {
       if(clip?.kind!=='caption'||!clip.item.link)return;
       const {link,...detached}=clip.item;
       const captions=project.captions.map(cue=>cue.id===detached.id?detached:cue);
-      readProject({...project,captions});
-      project.captions=captions;stop();mark();redraw();
+      commitTimelineEdit({...project,captions});stop();redraw();
       status('Caption detached from dialogue');
     }else if(key==='import'||key==='import-source'){
       captionImportTiming=key==='import'?'delivery':'source';
@@ -4863,6 +4865,56 @@ async function startStudio() {
     return start;
   }
 
+  function canEditTimelineHistory(){
+    return !exporting&&!sequenceLoading&&!sequencing()&&!directing()&&!drag;
+  }
+
+  function updateTimelineHistoryControls(){
+    const available=canEditTimelineHistory();
+    $('timeline-undo').disabled=!available||!timelineUndo.length;
+    $('timeline-redo').disabled=!available||!timelineRedo.length;
+  }
+
+  function clearTimelineHistory(){
+    timelineUndo.length=0;timelineRedo.length=0;
+    updateTimelineHistoryControls();
+  }
+
+  function editSelection(){return {selectedNle,shotId,lineId,frame};}
+
+  function commitTimelineEdit(next){
+    readProject(next);
+    // Timeline helpers replace the fields they edit. Keep the original references
+    // so history does not copy embedded media or unrelated mesh geometry.
+    const keys=Object.keys(next).filter(key=>next[key]!==project[key]);
+    if(!keys.length)return;
+    timelineUndo.push({
+      keys, selection:editSelection(),
+      values:Object.fromEntries(keys.filter(key=>Object.prototype.hasOwnProperty.call(project,key)).map(key=>[key,project[key]]))
+    });
+    if(timelineUndo.length>40)timelineUndo.shift();
+    timelineRedo.length=0;
+    Object.assign(project,next);
+    markProject();
+  }
+
+  function restoreTimelineEdit(operation){
+    const [from,to]=operation==='undo'?[timelineUndo,timelineRedo]:[timelineRedo,timelineUndo];
+    if(!canEditTimelineHistory()||!from.length)return;
+    const {keys,values,selection}=from.pop();
+    to.push({
+      keys,selection:editSelection(),
+      values:Object.fromEntries(keys.filter(key=>Object.prototype.hasOwnProperty.call(project,key)).map(key=>[key,project[key]]))
+    });
+    for(const key of keys){
+      if(Object.prototype.hasOwnProperty.call(values,key))project[key]=values[key];
+      else delete project[key];
+    }
+    stop();
+    ({selectedNle,shotId,lineId,frame}=selection);
+    markProject();redraw();
+  }
+
   function editTimeline(operation,at,clip=currentNle()){
     if(!clip||exporting||sequenceLoading||directing()||sequencing())return;
     if(clip.kind==='caption'&&clip.item.link&&operation!=='delete'){
@@ -4904,8 +4956,8 @@ async function startStudio() {
     if(clip.kind==='voice'&&next.captions&&(duplicate||split||operation==='delete')){
       next.captions=editDialogueCaptions(next.captions,key,selected,operation,clip.inFrame+at-clip.start,id);
     }
-    readProject(next);Object.assign(project,next);
-    stop();mark();
+    commitTimelineEdit(next);
+    stop();
     if(operation==='delete'){
       selectedNle=null;
       if(clip.kind==='picture')shotId=project.shots[0]?.id;
@@ -4926,8 +4978,8 @@ async function startStudio() {
     }
     const clipId=id();
     writeRange(next,{kind:'music',id:clipId,start,length,inFrame:start});
-    readProject(next);Object.assign(project,next);
-    mark();selectNle('music',clipId,false);
+    commitTimelineEdit(next);
+    selectNle('music',clipId,false);
   }
 
   lanes.tabIndex=-1;
@@ -5014,7 +5066,22 @@ async function startStudio() {
     if([540,720,1080].includes(preferences?.exportHeight))exportHeight=preferences.exportHeight;
   }
   const transportKeys={ArrowLeft:'back',ArrowRight:'forward',ArrowUp:'previous-cut',ArrowDown:'next-cut'};
+  const textEditing=element=>element?.isContentEditable||element?.matches?.(
+    'textarea,input:not([type]),input[type=text],input[type=search],input[type=url],input[type=email],input[type=tel],input[type=password],input[type=number]'
+  );
+  function editHistory(operation){
+    if(!$('mesh-workspace').hidden)meshWorkspace?.editHistory(operation);
+    else if(!document.querySelector('[aria-modal="true"]:not([hidden])'))restoreTimelineEdit(operation);
+  }
+  for(const operation of ['undo','redo']){
+    $('timeline-'+operation).addEventListener('click',()=>editHistory(operation));
+  }
   document.addEventListener('keydown',e=>{
+    if(!e.defaultPrevented&&!e.altKey&&(e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'&&!textEditing(e.target)){
+      e.preventDefault();
+      if(!e.repeat)editHistory(e.shiftKey?'redo':'undo');
+      return;
+    }
     if(preparingPortrait||!$('mesh-workspace').hidden||!$('university-workspace').hidden||e.defaultPrevented||e.altKey||e.shiftKey||
       e.target.closest('input,select,textarea,[contenteditable]'))return;
     if(currentNle()&&!exporting){
@@ -5408,6 +5475,11 @@ async function startStudio() {
     ...['new','import','export','refresh','notes','focus','block'].map(key=>['plan-'+key,()=>planAction(key)])
   ]);
   window.lightekNativeCommand=async command=>{
+    if(command==='undo'||command==='redo'){
+      if(textEditing(document.activeElement))document.execCommand(command);
+      else editHistory(command);
+      return;
+    }
     if(exporting||sequenceLoading||preparingPortrait||(!$('mesh-workspace').hidden&&command!=='save'))return;
     try{await nativeCommands.get(command)?.();}catch(error){report(error);}
   };

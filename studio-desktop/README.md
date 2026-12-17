@@ -107,6 +107,8 @@ Click a clip to open the **Timeline Clip Inspector**. Drag its body to move it a
 
 Trimmed and split dialogue uses the original take’s source range for audio and mouth cues. Editing a bound Storyboard clip detaches that block and preserves its companion clip as an independent edit. After the first timeline edit, scene MP4 export skips frames with no clips on Picture, Dialogue, Score, or Titles. Picture gaps with audio or titles stay in sync. The working timeline keeps its original frame positions for scrubbing and placing clips.
 
+Use the timeline’s **Undo** and **Redo** buttons or **Edit → Undo/Redo** on Mac for scene clip edits. The shortcuts are **⌘Z** and **⌘⇧Z**. The Mac menu uses the mesh editor’s history when that editor is open and text history while typing. Opening a scene or changing project data outside the timeline starts a fresh timeline history.
+
 ### Pocket TTS voices
 
 Once Pocket TTS is ready in **Local Dependency Setup**, select **Warm**, **Clear**, or **Lower & Fuller** under **Pocket TTS voice** in **Cast & Rig → Voice** or **Director & Plan → Storyboard**. The default uses the character's stock voice style. Studio generates each preset reference locally from the platform's built-in speech voices. A preset follows its cast rig across both workspaces and is saved with the project. To override it for the session, load a 3–15 second audio reference you have permission to use. Choose **Use built-in voice** to clear the override. With Pocket TTS unavailable, Voice can still generate system speech.

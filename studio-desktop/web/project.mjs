@@ -178,7 +178,7 @@ export function blankProject({title='Untitled',show='Lightek Studio'}={}) {
 const number = (n, min, max) => typeof n === 'number' && Number.isFinite(n) && n >= min && n <= max;
 const point = p => Array.isArray(p) && p.length === 2 && p.every(n => number(n, 0, 1));
 const stamp = (n, d) => number(n, 0, d);
-const image = v => typeof v === 'string' && (/^assets\/(nia|carter)\.webp$/.test(v)
+const image = v => typeof v === 'string' && ((/^assets\/(nia|carter)\.webp$/.test(v) || v === 'assets/gatekeeper.png')
   || /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v));
 const audio = v => typeof v === 'string' && /^data:audio\/(wav|wave|x-wav|mpeg|mp4|ogg|webm|aiff|aac);base64,[A-Za-z0-9+/=]+$/.test(v);
 const expression = name => name===undefined
@@ -187,6 +187,7 @@ const text = (v, max = 100) => typeof v === 'string' && v.length > 0 && v.length
 
 export function validateActor(a) {
   if (!a || !text(a.id) || !text(a.name) || !image(a.art) || !point(a.mouth)
+      || (a.illustrated!==undefined&&typeof a.illustrated!=='boolean')
       || (a.layers!==undefined&&!validArtwork(a.layers,image))
       || (a.layerMode!==undefined&&!['flat','depth'].includes(a.layerMode))
       || (a.portraitTrace!==undefined&&!validPortraitTrace(a.portraitTrace))

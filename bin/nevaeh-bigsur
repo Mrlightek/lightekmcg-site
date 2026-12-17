@@ -28,7 +28,7 @@ export LLM_BASE_URL="http://$OLLAMA_HOST/v1"
 export LLM_MODEL="${LLM_MODEL:-granite3-moe:1b}"
 export LLM_API_KEY=ollama
 export LLM_TIMEOUT=120
-export LLM_ENABLED=true
+export LLM_ENABLED="${LLM_ENABLED:-true}"
 
 verify_runtime() {
   actual=$(shasum -a 256 < "$1") || return 1
@@ -54,6 +54,13 @@ if [ "$action" = serve ]; then
     exit 1
   fi
   exec "$ollama" serve
+fi
+
+# Native-only development must not contact, pull, or require Ollama.
+if [ "$action" = dev ] && [ "$LLM_ENABLED" = false ]; then
+  cd "$root"
+  export LIGHTEK_BIG_SUR_VOICE=1
+  exec bin/dev "$@"
 fi
 
 if [ ! -x "$ollama" ] || ! curl --fail --silent --max-time 2 "http://$OLLAMA_HOST/api/version" > /dev/null; then

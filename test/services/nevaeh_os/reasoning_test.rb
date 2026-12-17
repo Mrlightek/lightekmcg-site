@@ -81,6 +81,35 @@ class NevaehReasoningTest < ActiveSupport::TestCase
     end
   end
 
+  test "native LTI results survive separate worker actions and reuse a verified procedure on changed inputs" do
+    gcd_command = ->(a, b) do
+      NevaehOs::Reasoning.command(site: @site, payload: {
+        "objective" => "Calculate and independently verify a GCD",
+        "targets" => ["brain_lti_gcd"],
+        "inputs" => {"gcd_a" => a, "gcd_b" => b}
+      })
+    end
+    cold = execute(gcd_command.call(48, 18))
+    assert_equal "reasoned", cold.fetch("mode")
+    assert_equal 6, cold.dig("outcome", "brain_lti_gcd", "gcd")
+    first_id = @last_action.id
+    assert_equal "Ruby Integer#gcd", cold.dig("evidence", "brain_lti_gcd", "verification")
+    repeated = execute(gcd_command.call(48, 18))
+    assert_equal "validated_outcome", repeated.fetch("mode")
+    changed = execute(gcd_command.call(54, 36))
+    assert_equal "validated_procedure", changed.fetch("mode")
+    assert_equal 18, changed.dig("outcome", "brain_lti_gcd", "gcd")
+    visible = NevaehOs::Receipts.visible(@last_action.reload)
+    assert_includes visible.dig(:result, "text"), "GCD of 54 and 36 is 18"
+    assert_includes visible.dig(:result, "text"), "reused a previously validated procedure"
+    refute @last_action.reload.result.key?("text"), "presentation must not rewrite the durable receipt"
+    receipts = NevaehOs::Brain.experience(actor: @actor, site: @site).fetch(:episodes)
+    assert_includes receipts.find { |entry| entry[:receipt_id] == @last_action.id }.fetch(:summary), "GCD of 54 and 36 is 18"
+    assert receipts.any? { |entry| entry[:receipt_id] == first_id && entry[:epistemic_status] == "historically_validated_receipt" }
+    assert_raises(ActiveRecord::RecordNotFound) { NevaehOs::Reasoning.authorize!(@other, gcd_command.call(48, 18)) }
+    assert_raises(ArgumentError) { gcd_command.call(0, 18) }
+  end
+
   test "foreign Studio input rolls back a CMS draft and failed runs cannot be reused" do
     foreign = studio("put", { "kind" => "component", "name" => "Other account", "data" => {} }, actor: @other, site: @other_site)
     failed = execute(command(component: foreign["id"]), expected: false)

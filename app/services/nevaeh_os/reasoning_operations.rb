@@ -13,11 +13,12 @@ module NevaehOs
       "release_readiness" => { slug: "release.assurance.readiness", inputs: %w[candidate_id] },
       "marketing_publication_status" => { slug: "marketing.publication.status", inputs: %w[slot_id] }
     }.freeze
+    BRAIN_READS = { "brain_lti_gcd" => { slug: "nevaeh.brain.lti.gcd", inputs: %w[gcd_a gcd_b] } }.freeze
     OPERATIONS = {
       "studio_resource" => { slug: STUDIO_LOOKUP, inputs: %w[resource_id] },
       "studio_assembly" => { slug: STUDIO_RESOURCES, inputs: %w[assembly_name parts] },
       "draft_page" => { slug: CMS_DRAFT, inputs: %w[page_title page_slug] }
-    }.merge(SAVED_READS, ObjectiveOperations::OPERATIONS).freeze
+    }.merge(SAVED_READS, BRAIN_READS, ObjectiveOperations::OPERATIONS).freeze
     VERSION = 1
 
     def initialize(actor:, site:, targets:, inputs:, action: nil)
@@ -31,6 +32,8 @@ module NevaehOs
           objective_operations.authorize!(target)
         elsif slug == CMS_DRAFT
           WebsitePages.authorize!(@actor, page_command)
+        elsif BRAIN_READS.key?(target)
+          authorize_brain!
         elsif SAVED_READS.key?(target)
           saved_record(target)
         else
@@ -101,7 +104,7 @@ module NevaehOs
 
     def binding(slug)
       registry = NevaehOrchestration::CapabilityRegistry
-      operating = [ SAVED_READS, ObjectiveOperations::OPERATIONS ].any? { |operations| operations.values.any? { |operation| operation[:slug] == slug } }
+      operating = [ SAVED_READS, BRAIN_READS, ObjectiveOperations::OPERATIONS ].any? { |operations| operations.values.any? { |operation| operation[:slug] == slug } }
       if slug == CMS_DRAFT || operating
         capability = registry.fetch!(Dispatch::CAPABILITY)
         unless capability.handler == "NevaehOs::Worker" && capability.subject_type == "NevaehOsAction" &&
@@ -151,6 +154,11 @@ module NevaehOs
       return objective_operations.perform(target) if ObjectiveOperations::OPERATIONS.key?(target)
 
       case target
+      when "brain_lti_gcd"
+        authorize_brain!
+        calculation = Brain.call(actor: @actor, site: @site, capability: BrainOperations::GCD,
+          payload: { "a" => @inputs.fetch("gcd_a"), "b" => @inputs.fetch("gcd_b") })
+        { "gcd" => calculation.fetch(:gcd) }
       when "studio_resource"
         get_resource(@inputs.fetch("resource_id")).slice("id", "kind", "revision", "uuid")
       when "studio_assembly"
@@ -159,6 +167,12 @@ module NevaehOs
       when "draft_page"
         WebsitePages.create!(actor: @actor, command: page_command).slice("site_id", "page_id")
       end
+    end
+
+    def authorize_brain!
+      raise ArgumentError, "An active account is required" unless LightekPeople::LifecycleAccess.active?(@actor.reload)
+      LightekPwa::Policy.sites_for(@actor).find(@site.id)
+      LightekPwa::Policy.new(user: @actor, site: @site).authorize!
     end
 
     def require_site_owner!
@@ -236,6 +250,12 @@ module NevaehOs
       return objective_operations.verify(target, outcome) if ObjectiveOperations::OPERATIONS.key?(target)
 
       case target
+      when "brain_lti_gcd"
+        authorize_brain!
+        expected = @inputs.fetch("gcd_a").gcd(@inputs.fetch("gcd_b"))
+        raise ArgumentError, "Independent GCD verification failed" unless outcome == { "gcd" => expected }
+
+        { "gcd" => expected, "verification" => "Ruby Integer#gcd", "site_id" => @site.id }
       when "studio_resource"
         live = get_resource(@inputs.fetch("resource_id")).slice("id", "kind", "revision", "uuid")
         raise ArgumentError, "Studio resource changed" unless live == outcome

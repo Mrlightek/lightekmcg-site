@@ -3,7 +3,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main, "release-candidates/**", release/nevaeh-529-review, nevaeh/li-distributed-knowledge, nevaeh/lfi-participation, nevaeh/brain-integration]
+    branches: [main, "release-candidates/**", release/nevaeh-529-review, nevaeh/li-distributed-knowledge, nevaeh/lfi-participation, nevaeh/brain-integration, nevaeh/native-first-brain]
 
 jobs:
   code_knowledge:
@@ -244,12 +244,12 @@ jobs:
         run: bin/rails test test/services/nevaeh_os/reasoning_test.rb test/services/nevaeh_os/objectives_test.rb test/integration/lightek_design_studio_test.rb
 
       - name: Verify Studio PostgreSQL resources and live Nevaeh worker restart
-        if: ${{ (github.ref_name == 'release/nevaeh-529-review' || github.ref_name == 'nevaeh/li-distributed-knowledge' || github.head_ref == 'nevaeh/li-distributed-knowledge' || github.ref_name == 'nevaeh/brain-integration' || github.head_ref == 'nevaeh/brain-integration') && !cancelled() && steps.test_database.outcome == 'success' }}
+        if: ${{ (github.ref_name == 'release/nevaeh-529-review' || github.ref_name == 'nevaeh/li-distributed-knowledge' || github.head_ref == 'nevaeh/li-distributed-knowledge' || github.ref_name == 'nevaeh/brain-integration' || github.head_ref == 'nevaeh/brain-integration' || github.head_ref == 'nevaeh/native-first-brain' || github.ref_name == 'nevaeh/native-first-brain') && !cancelled() && steps.test_database.outcome == 'success' }}
         env:
           RAILS_ENV: test
           REDIS_URL: redis://127.0.0.1:6379/13
           STUDIO_CPU_WORKER: "1"
-          NEVAEH_LIVE_KNOWLEDGE: ${{ (github.ref_name == 'nevaeh/li-distributed-knowledge' || github.head_ref == 'nevaeh/li-distributed-knowledge' || github.ref_name == 'nevaeh/brain-integration' || github.head_ref == 'nevaeh/brain-integration') && '1' || '0' }}
+          NEVAEH_LIVE_KNOWLEDGE: ${{ (github.ref_name == 'nevaeh/li-distributed-knowledge' || github.head_ref == 'nevaeh/li-distributed-knowledge' || github.ref_name == 'nevaeh/brain-integration' || github.head_ref == 'nevaeh/brain-integration' || github.head_ref == 'nevaeh/native-first-brain' || github.ref_name == 'nevaeh/native-first-brain') && '1' || '0' }}
         run: |
           bin/rails test test/services/studio/library/resources_test.rb
           bundle exec ruby test/acceptance/nevaeh_live.rb
@@ -280,7 +280,7 @@ jobs:
           RAILS_ENV: test
         run: |
           bundle exec ruby vendor/lightek_cognition/bin/verify.rb
-          bin/rails test test/integration/nevaeh_brain_test.rb
+          LLM_ENABLED=false bin/rails test test/integration/nevaeh_brain_test.rb
 
       - name: Verify Nevaeh coding workspace and LTI/LRSI evidence
         if: ${{ !cancelled() && steps.test_database.outcome == 'success' }}

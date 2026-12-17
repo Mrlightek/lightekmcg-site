@@ -7,19 +7,32 @@ const renderReplyText=(node,result)=>{
  const documented=result.status==='grounded'&&result.sources?.some(source=>source.path?.startsWith('docs/studio/'));
  if(!documented||typeof text!=='string'){
   node.textContent=text;
-  return;
+ }else{
+  const content=document.createDocumentFragment();
+  let position=0;
+  for(const match of text.matchAll(/\*\*([^*\n]+)\*\*/g)){
+   content.append(text.slice(position,match.index));
+   const emphasis=document.createElement('strong');
+   emphasis.textContent=match[1];
+   content.append(emphasis);
+   position=match.index+match[0].length;
+  }
+  content.append(text.slice(position));
+  node.replaceChildren(content);
  }
- const content=document.createDocumentFragment();
- let position=0;
- for(const match of text.matchAll(/\*\*([^*\n]+)\*\*/g)){
-  content.append(text.slice(position,match.index));
-  const emphasis=document.createElement('strong');
-  emphasis.textContent=match[1];
-  content.append(emphasis);
-  position=match.index+match[0].length;
+ // Only native mission receipts may render an internal experiment link.
+ // Do not convert arbitrary generated text or URLs to navigable HTML.
+ const mission=result.brain_result;
+ const path=mission?.experiment_path;
+ if(result.provider==='native'&&['candidate_prepared','awaiting_sandbox','evaluated_candidate','not_accepted'].includes(result.status)&&
+    Number.isSafeInteger(mission?.coding_session_id)&&mission.coding_session_id>0&&
+    path==='/dashboard/nevaeh/coding/sessions/'+mission.coding_session_id){
+  const link=document.createElement('a');
+  link.className='experiment-link';
+  link.href=path;
+  link.textContent='Open experiment #'+mission.coding_session_id+' in AI Coder ↗';
+  node.append(document.createElement('br'),link);
  }
- content.append(text.slice(position));
- node.replaceChildren(content);
 };
 window.NevaehReplyText=renderReplyText;
 class Presence extends HTMLElement{

@@ -42,12 +42,14 @@ end
 operator = NavigationView.new('super_admin', commerce: true, staff: true).nevaeh_navigation_defaults
 ids = operator.map { |row| row.fetch('id') }
 check(ids.uniq == ids, 'A destination was duplicated')
-check(%w[overview servers infrastructure vault finance studio white-label demos connect tickets new-ticket factory capabilities settings].all? { |id| ids.include?(id) }, 'Operator tools were lost')
+check(%w[overview servers infrastructure vault finance studio white-label demos connect tickets new-ticket factory capabilities settings ai-coder].all? { |id| ids.include?(id) }, 'Operator tools were lost')
 check(operator.find { |r| r['id'] == 'overview' }['group'] == 'Start', 'Home is not in Start')
 check(operator.find { |r| r['id'] == 'servers' }['group'] == 'Technical tools', 'Servers mixed into daily business')
 check(operator.find { |r| r['id'] == 'commerce' }['group'] == 'Business & money', 'Commerce group incorrect')
+coder = operator.find { |r| r['id'] == 'ai-coder' }
+check(coder['group'] == 'Nevaeh' && coder['path'] == '/dashboard_nevaeh_coding_workspace_path', 'AI Coder must be discoverable in Nevaeh tools')
 client = NavigationView.new('client').nevaeh_navigation_defaults
-check((client.map { |r| r['id'] } & %w[infrastructure vault finance studio commerce shipping white-label demos connect tickets pwa]).empty?, 'Grouping exposed restricted destinations')
+check((client.map { |r| r['id'] } & %w[infrastructure vault finance studio commerce shipping white-label demos connect tickets pwa ai-coder]).empty?, 'Grouping exposed restricted destinations')
 check(client.find { |r| r['id'] == 'overview' }['path'] == '/dashboard_client_home_path', 'Client home was changed')
 agency = NavigationView.new('white_label', studio: true, commerce: true).nevaeh_navigation_defaults
 check(%w[studio commerce shipping white-label connect reseller-packages].all? { |id| agency.any? { |r| r['id'] == id } }, 'Agency destinations lost')

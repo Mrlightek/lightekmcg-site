@@ -8,7 +8,7 @@ module NevaehOs
     PROFILE = "nevaeh.brain.profile"
     PLAN = "money.brain.operating_plan"
     EXPERIENCE = "nevaeh.brain.experience"
-    CAPABILITIES = [PROFILE, PLAN, EXPERIENCE].freeze
+    CAPABILITIES = ([PROFILE, PLAN, EXPERIENCE] + BrainOperations::CAPABILITIES).freeze
     HISTORY_LIMIT = 12
 
     module_function
@@ -29,8 +29,29 @@ module NevaehOs
         policy.authorize!("money")
         LightekCognition::Brain.operating_plan(payload)
       else
-        raise ArgumentError, "Unknown brain capability"
+        BrainOperations.call(actor: actor, site: site, capability: capability, payload: payload, policy: policy)
       end
+    end
+
+    # Presentation only: expose the validated outcome without altering the
+    # committed receipt, its procedure, or its authority to be reused.
+    def gcd_receipt_summary(action)
+      result = action.result
+      return unless action.status == "completed" && action.command["targets"] == ["brain_lti_gcd"] &&
+        result["schema"] == Reasoning::RECEIPT_SCHEMA && result["success"] == true && result["reuse_state"] == "committed"
+
+      gcd = result.dig("outcome", "brain_lti_gcd", "gcd")
+      return unless gcd.is_a?(Integer) && result.dig("evidence", "brain_lti_gcd", "verification") == "Ruby Integer#gcd"
+
+      inputs = action.command.fetch("inputs")
+      mode = case result["mode"]
+      when "validated_procedure" then "I reused a previously validated procedure on new inputs."
+      when "validated_outcome" then "I independently rechecked a previously validated outcome."
+      when "reasoned" then "I executed a new procedure."
+      else return
+      end
+      "The GCD of #{inputs.fetch('gcd_a')} and #{inputs.fetch('gcd_b')} is #{gcd}. #{mode} " \
+        "Independently verified with Ruby Integer#gcd and recorded as receipt ##{action.id}. Future reuse still requires live verification."
     end
 
     # The existing committed action journal is authoritative. The supplied
@@ -61,7 +82,8 @@ module NevaehOs
           targets: action.command.fetch("targets"),
           epistemic_status: committed ? "historically_validated_receipt" : "failed_execution",
           mode: result["mode"],
-          reusable_automatically: false
+          reusable_automatically: false,
+          summary: committed ? gcd_receipt_summary(action) : nil
         )
       end
       { source: "nevaeh_os_actions", scope: "current_actor_and_site", episodes: memory.episodes,

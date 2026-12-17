@@ -43,7 +43,7 @@ jobs:
         run: |
           bundle exec ruby test/standalone/studio_authoring_checks.rb --name /StudioAuthoringTest/
           python3 test/operations/studio_native_tools_test.py
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: '22'
       - name: Install browser test dependencies

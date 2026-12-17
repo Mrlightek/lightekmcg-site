@@ -1,5 +1,9 @@
 # Lightek Media & Communications Group
 
+<img src="public/lightek/brand/gatekeeper-icon-256.png" width="128" alt="Lightek Gatekeeper sapphire guardian">
+
+[Brand identity and owned Ubuntu image](docs/platform/gatekeeper-branding.md)
+
 **Lightek is a business operating system connecting websites, commerce, finance, people, communications, media production, infrastructure and automation in one Dashboard.** This repository is the Rails host application for that ecosystem and its client-facing experiences.
 
 A business can build its website, sell products or book services, manage customer communications, produce media, run its own applications and delegate supported work to Nevaeh using the same accounts and operational records. Agencies can manage nested client businesses and independently provisioned client instances through the existing account, billing and Gatekeeper boundaries.

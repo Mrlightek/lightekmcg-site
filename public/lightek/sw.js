@@ -1,4 +1,4 @@
-const CACHE = "lightek-shell-v139-product-pages"
+const CACHE = "lightek-shell-v140-gatekeeper-brand"
 
 const PRODUCTS = [
   "studio.html", "intelligence.html", "university.html", "workspace.html", "design-system.html",
@@ -77,7 +77,7 @@ const SHELL = [
   "/lightek/vendor/three/three.module.js",
   "/lightek/vendor/three/addons/controls/OrbitControls.js",
   "/lightek/vendor/three/addons/controls/TransformControls.js",
-  "/lightek/icons/icon.svg",
+  "/lightek/brand/gatekeeper-icon-32.png",
   "/lightek/icons/icon-180.png",
   "/lightek/icons/icon-192.png",
   "/lightek/icons/icon-512.png"

@@ -174,6 +174,7 @@ app.routes.draw do
   post "/fixture/sign_in", to: "fixture_session#create"
   get "/dashboard", to: "dashboard/infrastructure#index", as: :dashboard
   get "/dashboard/infrastructure", to: "dashboard/infrastructure#index", as: :dashboard_infrastructure
+  get "/dashboard/cloud_fleet", to: "dashboard/infrastructure#index", as: :dashboard_cloud_fleet
   get "/dashboard/servers", to: "dashboard/infrastructure#index", as: :dashboard_servers
   get "/dashboard/servers/:id", to: "dashboard/infrastructure#index", as: :dashboard_server
   get "/dashboard/infrastructure/updates", to: "dashboard/infrastructure#index", as: :dashboard_fleet_updates

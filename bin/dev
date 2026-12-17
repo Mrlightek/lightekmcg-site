@@ -30,6 +30,8 @@ shutdown_signal = nil
 end
 
 begin
+  require_relative "../lib/lightek/boot_banner"
+  Lightek::BootBanner.print!(environment: environment)
   puts "Starting Rails and Sidekiq (development)"
   children[Process.spawn(*rails, pgroup: true)] = "Rails"
   children[Process.spawn("./bin/bundle", "exec", "sidekiq", "-e", "development", pgroup: true)] = "Sidekiq"

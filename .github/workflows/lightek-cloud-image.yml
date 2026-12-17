@@ -5,7 +5,11 @@ on:
     branches: [develop]
     paths:
       - '.github/workflows/lightek-cloud-image.yml'
-      - 'packages/lightek-linux/build-brand-deb.sh'
+      - 'packages/lightek-linux/**'
+      - 'scripts/lightek_device_agent.py'
+      - 'scripts/lightek_backup_restore.py'
+      - 'scripts/lightek_live_restore.py'
+      - 'scripts/lightek_native_patch.py'
       - 'script/lightek/build_owned_ubuntu_image.sh'
       - 'public/lightek/brand/**'
       - 'lib/lightek/brand/**'
@@ -42,14 +46,16 @@ jobs:
           set -euo pipefail
           mkdir -p artifacts
           packages/lightek-linux/test-brand.sh
-          packages/lightek-linux/build-brand-deb.sh '0.1.0~alpha1' 'artifacts/lightek-cloud-brand_0.1.0~alpha1_all.deb'
-          script/lightek/build_owned_ubuntu_image.sh image-build/ubuntu-24.04-server-cloudimg-amd64.img "$(cut -d' ' -f1 image-build/verified.sha)" artifacts/lightek-cloud-os-0.1.0-alpha1-amd64.qcow2
+          packages/lightek-linux/build-brand-deb.sh '0.1.0~alpha2' 'artifacts/lightek-cloud-brand_0.1.0~alpha2_all.deb'
+          bash packages/lightek-linux/test-agent.sh
+          bash packages/lightek-linux/build-agent-deb.sh '0.1.0~alpha2' 'artifacts/lightek-gatekeeper-agent_0.1.0~alpha2_all.deb'
+          script/lightek/build_owned_ubuntu_image.sh image-build/ubuntu-24.04-server-cloudimg-amd64.img "$(cut -d' ' -f1 image-build/verified.sha)" artifacts/lightek-cloud-os-0.1.0-alpha2-amd64.qcow2
           cp image-build/verified.sha artifacts/upstream.sha256
           cd artifacts
           sha256sum ./*.deb ./*.qcow2 > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
-          name: lightek-cloud-os-alpha1-amd64
+          name: lightek-cloud-os-alpha2-amd64
           path: artifacts/
           if-no-files-found: error
           compression-level: 0

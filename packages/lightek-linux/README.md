@@ -44,3 +44,18 @@ ssh-keygen -t ed25519 -f ~/.ssh/lightek-cloud-lab
 script/lightek/build_owned_ubuntu_seed.sh lightek-lab-001 ~/.ssh/lightek-cloud-lab.pub lightek-lab-001.iso
 ```
 Import the branded QCOW2 in UTM as the boot disk of a new Intel x86_64 VM, attach the small NoCloud ISO as a second drive (not the OS installer), use shared networking and start. Cloud-init creates `lightek-admin` with SSH-key access and no password; use `ssh -i ~/.ssh/lightek-cloud-lab lightek-admin@GUEST_IP` after verifying the host key and IP. Allow initialization to finish with `cloud-init status --wait`. Each new VM must have its own unbooted copy of the golden disk and unique seed; never clone a booted or enrolled disk. The seed includes public key only, but keep it private to your lab. This workflow and seed require first-boot testing before release.
+
+
+## Alpha 2 owned-node agent (development candidate)
+
+The image builder now installs `lightek-gatekeeper-agent` offline, with no instance credentials or enabled timer. Fresh VM checklist:
+
+1. Boot a unique golden disk copy with a unique seed and wait for cloud-init. Register the owned server in the development Cloud Fleet dashboard. Keep the issued identifier/token private.
+2. From the guest run `sudo lightek-enroll` and enter the HTTPS endpoint (including /gatekeeper/device), identifier and token when prompted. For a lab CA, install its independently verified public certificate into the guest OS trust store first; do not disable TLS verification.
+3. Confirm `systemctl status lightek-agent.timer` and look for fresh agent-reported telemetry in Cloud Fleet. The oneshot service is normally inactive between runs. Reboot and verify fresh evidence again. The registration creates the node/agent association; no separate link should be needed for a newly registered node.
+4. Ask Nevaeh "Prepare cloud inventory on node #ID"; approve on the Cloud Fleet page, then refresh to inspect the actual endpoint receipt. Try patch-check the same way. Missing, expired, warning and unavailable evidence are not success.
+5. On an idle owned lab node, ask "Prepare cloud deploy-patch on node #ID target package=version" with an independently selected exact version. Review the exact target and confirmation phrase. The existing endpoint consent page must still approve that exact action; scheduled execution uses a short window. This is not yet unattended patch execution. The packaged timer deliberately cannot elevate privileges, so patch reports unavailable/failed until a separately reviewed privileged worker, local pin and recovery policy are configured. Never remove NoNewPrivileges or grant general sudo as a shortcut. A successful native patch report requires dpkg readback of the exact approved version.
+
+Existing Alpha 1 manual configurations under /etc/systemd/system override packaged units. Do not re-enroll an already enrolled VM with the new command or overwrite credentials. Review migration of the manual files separately. Normal package removal stops the timer but preserves enrollment configuration for explicit recovery/revocation. Do not clone an enrolled disk.
+
+CI package assertions check inactive credential-free packaging and Python/shell syntax. Image boot, enrollment, reboot, consent, execution, readback and recovery still require runtime acceptance. No production release or deployment is implied.

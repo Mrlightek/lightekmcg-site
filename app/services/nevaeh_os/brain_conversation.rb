@@ -25,7 +25,7 @@ module NevaehOs
         Agents.authorize!({"kind" => "capability", "intent" => cap, "agent_id" => agent.id}, actor) if agent
         Gatekeeper::CloudFleet.authorize!(actor)
         return response("Switch to Converse or Operate to prepare a cloud action.", cap, nil, "planned") unless %w[converse operate 0 1].include?(mode.to_s)
-        op = Gatekeeper::CloudActions.prepare!(actor: actor, node_id: action[2].to_i, action: action[1].downcase, request_key: request_key)
+        op = Gatekeeper::CloudActions.prepare!(actor: actor, node_id: action[2].to_i, action: action[1].downcase, request_key: request_key, patch_target: action[3])
         result = Gatekeeper::CloudActions.summary(op)
         return response("Cloud action ##{op.id}: #{result[:state].humanize}. Open Lightek Cloud fleet to review and confirm; preparing an action does not execute it.", cap, result, result.fetch(:status))
       end

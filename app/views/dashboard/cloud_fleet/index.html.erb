@@ -27,10 +27,16 @@
       <div id="cloud-action-<%= operation.id %>" class="infra-list-row">
         <div><strong>#<%= operation.id %> · <%= operation.parameters['action'] %> · <%= operation.parameters['node_name'] %></strong>
           <small><%= operation.result['state'].to_s.humanize %> · <%= operation.status %></small>
-          <% if operation.result['maintenance_action_id'] %><small>Agent check #<%= operation.result['maintenance_action_id'] %> — awaiting separate endpoint evidence.</small><% end %></div>
+          <% if operation.parameters["patch_target"] %><small>Exact target: <%= operation.parameters["patch_target"] %></small><% end %>
+          <% receipt = @maintenance_receipts[operation.result["maintenance_action_id"]] %>
+          <% if receipt && receipt.network_managed_device_id == operation.parameters["device_id"] && operation.parameters["actor_id"] == current_user.id %>
+            <small>Endpoint receipt #<%= receipt.id %> · <%= receipt.display_status.humanize %></small>
+            <% if receipt.display_status == "awaiting_customer_consent" %><small><%= link_to "Review endpoint consent", it_service_requests_path %></small><% end %>
+            <% if receipt.reported_at %><small><%= receipt.result["status"].to_s.humanize %> · <%= receipt.result["observation"] %> · <%= receipt.reported_at %></small><% end %>
+          <% elsif operation.result["maintenance_action_id"] %><small>Endpoint evidence unavailable.</small><% end %></div>
         <% if operation.status == "queued" && operation.created_at >= 15.minutes.ago %>
           <%= form_with url: confirm_dashboard_cloud_action_path(operation), local: true do |f| %>
-            <%= f.label :confirmation, "Type #{operation.parameters['action']} #{operation.parameters['node_name']}" %>
+            <%= f.label :confirmation, "Type #{Gatekeeper::CloudActions.confirmation_phrase(operation.parameters)}" %>
             <%= f.text_field :confirmation, required: true, autocomplete: "off" %>
             <%= f.submit "Confirm action", class: "infra-button" %>
           <% end %>

@@ -16,6 +16,7 @@ class Dashboard::CloudFleetController < ApplicationController
     @fleet = Gatekeeper::CloudFleet.snapshot(actor: current_user)
     @cloud_actions = GatekeeperOperation.where(capability: Gatekeeper::CloudActions::RECORD, requested_by: current_user.email_address)
       .includes(:gatekeeper_node).order(id: :desc).limit(50)
+    @maintenance_receipts = ItDeviceMaintenanceAction.where(owner_id: current_user.id, id: @cloud_actions.filter_map { |op| op.result["maintenance_action_id"] }).index_by(&:id)
     @linkable_nodes = GatekeeperNode.where(owner: current_user).where.not(status: Gatekeeper::CloudFleet::INACTIVE).order(:name)
     @linkable_devices = NetworkManagedDevice.where(owner: current_user, device_type: "server", managed_monitoring_enabled: true)
       .where.not(enrolled_at: nil).where.not(status: "retired").order(:name)

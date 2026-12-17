@@ -3,5 +3,8 @@
   <% if brand.logo_url %><%= image_tag brand.logo_url, alt: "", width: 46, height: 46 %>
   <% elsif brand.platform? %><img src="/lightek/brand/gatekeeper-icon-256.png" alt="" width="46" height="46">
   <% else %><span class="auth-monogram" aria-hidden="true"><%= brand.name.first.upcase %></span><% end %>
-  <span class="auth-wordmark"><%= brand.name %></span>
+  <span class="auth-brand-copy">
+    <span class="auth-wordmark"><%= brand.name %></span>
+    <% if brand.platform? %><span class="auth-brand-tagline">It's Lightek or it's nothing</span><% end %>
+  </span>
 </a>

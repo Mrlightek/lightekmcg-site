@@ -6,6 +6,7 @@ module Lightek
   # Branding only: no Rails, network, model loading or credential inspection.
   module BootBanner
     ART = File.expand_path("brand", __dir__).freeze
+    MOTTO = "It's Lightek or it's nothing".freeze
     RESET = "\e[0m"
     SGR = /\e\[[0-9;]+m/
 
@@ -31,6 +32,7 @@ module Lightek
       else
         # Keep original plain status semantics for CI, logs and narrow terminals.
         io.puts "LIGHTEK | Business Operating System"
+        io.puts MOTTO if terminal
         io.puts "GATEKEEPER | Infrastructure and policy enforcement"
         io.puts "NEVAEH | Native reasoning and orchestration"
         io.puts "  Environment : #{name}"
@@ -101,7 +103,7 @@ module Lightek
         ["SERVICES      Rails + Sidekiq", 255, false],
         ["", 250, false],
         ["STARTING      Readiness not verified", 81, true],
-        ["", 250, false]
+        [MOTTO, 250, false]
       ]
       offset = (height - right.length) / 2
       lines = [border.call(tl + horizontal * (width - 2) + tr)]

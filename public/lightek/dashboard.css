@@ -113,6 +113,7 @@ body.dd-dashboard {
 .dd-dashboard .dd-avatar, .dd-dashboard .dd-badge { color: var(--dd-button-text); }
 .dd-dashboard .dd-btn-primary { color: var(--dd-button-text); }
 .dd-dashboard .dd-brand-name { letter-spacing: .09em; }
+.dd-dashboard .dd-brand-motto { margin-top: 6px; font-size: 11px; line-height: 1.4; font-weight: 600; color: var(--dd-text-secondary); }
 .dd-dashboard .dd-nav-item { min-height: 35px; padding: 8px 10px; }
 .dd-dashboard .dd-nav-label { color: var(--dd-text-secondary); font-size: 9px; opacity: .8; }
 .dd-dashboard .dd-sidebar { scrollbar-width: thin; }

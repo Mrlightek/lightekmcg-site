@@ -30,6 +30,7 @@ class LightekBootBannerTest < Minitest::Test
     assert_includes clean(output), "GATEKEEPER"
     assert_includes clean(output), "NEVAEH"
     assert_includes clean(output), "Readiness not verified"
+    assert_includes clean(output), "It's Lightek or it's nothing"
   end
 
   def test_plain_logs_report_configured_mode_without_claiming_readiness
@@ -83,6 +84,7 @@ class LightekBootBannerTest < Minitest::Test
       output = render(terminal(rows: rows, columns: columns), {"TERM" => "xterm-256color"})
       refute_includes output, "\e["
       assert_includes output, "GATEKEEPER"
+      assert_includes output, "It's Lightek or it's nothing"
       refute_includes output, "▀"
     end
     output = render(terminal, {"TERM" => "dumb"})

@@ -10,11 +10,11 @@ test -s "$share/icon.png"
 test -s "$share/guardian.txt"
 chmod 0644 "$share"/*
 mkdir -p /etc/issue.d /etc/update-motd.d /etc/default/grub.d
-printf '%s\n' 'LIGHTEK CLOUD / GATEKEEPER' 'Ubuntu-based owned-node image' > /etc/issue.d/90-lightek.issue
+printf '%s\n' 'LIGHTEK CLOUD / GATEKEEPER' "It's Lightek or it's nothing" 'Ubuntu-based owned-node image' > /etc/issue.d/90-lightek.issue
 cat > /etc/update-motd.d/05-lightek <<'MOTD'
 #!/bin/sh
 cat /usr/share/lightek/branding/guardian.txt
-printf '%s\n' 'LIGHTEK CLOUD / GATEKEEPER' 'Owned-node branding; enrollment and readiness are verified separately.'
+printf '%s\n' 'LIGHTEK CLOUD / GATEKEEPER' "It's Lightek or it's nothing" 'Owned-node branding; enrollment and readiness are verified separately.'
 MOTD
 chmod 0755 /etc/update-motd.d/05-lightek
 # Do not change the serial console, kernel command line, security updates or boot order.

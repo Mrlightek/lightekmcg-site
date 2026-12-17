@@ -32,7 +32,7 @@ jobs:
             curl --fail --location --proto '=https' --retry 3 --output "$item" "$base/$item"
           done
           gpgv --keyring /usr/share/keyrings/ubuntu-cloudimage-keyring.gpg SHA256SUMS.gpg SHA256SUMS
-          awk '$2 ~ /^\\*?ubuntu-24[.]04-server-cloudimg-amd64[.]img$/ {print $1 "  ubuntu-24.04-server-cloudimg-amd64.img"}' SHA256SUMS > verified.sha
+          awk '$2=="ubuntu-24.04-server-cloudimg-amd64.img" || $2=="*ubuntu-24.04-server-cloudimg-amd64.img" {print $1 "  ubuntu-24.04-server-cloudimg-amd64.img"}' SHA256SUMS > verified.sha
           test "$(wc -l < verified.sha)" -eq 1
           sha256sum -c verified.sha
       - name: Build clean image and package

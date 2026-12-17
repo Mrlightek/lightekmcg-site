@@ -75,6 +75,7 @@ module NevaehOs
 
     def catalog
       [
+        { system: "LTI + Gatekeeper", capability: Gatekeeper::CloudFleet::CAPABILITY, status: "authorized_fleet_review", task: "Review Lightek cloud fleet (super administrator with fresh MFA)" },
         { system: "LTI", capability: GCD, status: "native_calculation", task: "Calculate greatest common divisor" },
         { system: "LTI + experiential learning", capability: BrainConversation::LEARN, status: "authorized_dispatch", task: "Independently verify a GCD and retain the reasoning receipt (/brain learn)" },
         { system: "LSI", capability: POWER, status: "native_calculation", task: "Model power and battery requirements" },

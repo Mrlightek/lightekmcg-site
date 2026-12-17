@@ -273,9 +273,19 @@ def report():
     return heartbeat
 
 
+def main(argv):
+    if argv == ["--enroll"]:
+        post({"method_type": "device_enroll", "identifier": os.environ["LIGHTEK_DEVICE_IDENTIFIER"]})
+        print("Lightek enrollment accepted")
+    elif not argv:
+        report()
+    else:
+        raise ValueError("Use --enroll or no arguments")
+
+
 if __name__ == "__main__":
     try:
-        report()
+        main(sys.argv[1:])
     except (KeyError, ValueError, RuntimeError, OSError, urllib.error.URLError) as error:
         print("Lightek device reporting failed: " + type(error).__name__, file=sys.stderr)
         sys.exit(1)

@@ -3,6 +3,8 @@ require "securerandom"
 require "ipaddr"
 class NetworkManagedDevice < ApplicationRecord
   belongs_to :owner, class_name: "User", optional: true
+  belongs_to :gatekeeper_node, optional: true
+  validate :validate_cloud_binding
   has_many :it_service_requests, dependent: :nullify
   DEVICE_TYPES = %w[phone tablet router switch access_point computer server camera sensor smart_home iot other].freeze
   STATUSES = %w[registered active offline maintenance retired].freeze
@@ -53,6 +55,13 @@ class NetworkManagedDevice < ApplicationRecord
   end
 
   private
+
+  def validate_cloud_binding
+    return unless gatekeeper_node
+    unless device_type == "server" && owner_id.present? && gatekeeper_node.owner_type == "User" && gatekeeper_node.owner_id == owner_id
+      errors.add(:gatekeeper_node, "must be a server owned by the same account")
+    end
+  end
 
   def validate_network_address
     return if ip_address.blank?

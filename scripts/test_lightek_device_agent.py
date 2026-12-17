@@ -13,6 +13,12 @@ spec.loader.exec_module(agent)
 
 
 class DeviceAgentTest(unittest.TestCase):
+    def test_enrollment_uses_existing_authenticated_endpoint(self):
+        with patch.dict("os.environ", {"LIGHTEK_DEVICE_IDENTIFIER": "cloud-test"}), patch.object(agent, "post") as post, patch.object(agent, "report") as report:
+            agent.main(["--enroll"])
+            post.assert_called_once_with({"method_type": "device_enroll", "identifier": "cloud-test"})
+            report.assert_not_called()
+
     def test_rejects_http(self):
         with patch.dict("os.environ", {
             "LIGHTEK_DEVICE_URL": "http://example.org/gatekeeper/device",
@@ -58,3 +64,4 @@ class DeviceAgentTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

@@ -5,7 +5,7 @@
 <div class="infra">
   <header class="infra-hero">
     <div><span class="infra-eyebrow">Gatekeeper / Control plane</span><h1>Your infrastructure, at a glance.</h1><p>Servers, applications and automation in one place. See what needs attention and move straight into the next action.</p></div>
-    <div class="infra-actions"><%= link_to "Customer updates", main_app.dashboard_fleet_updates_path, class: "infra-button" %><%= link_to "Manage servers →", main_app.dashboard_servers_path, class: "infra-button infra-button-primary" %></div>
+    <div class="infra-actions"><% if Gatekeeper::Hosting::Access.super_admin?(current_user) %><%= link_to "Lightek Cloud fleet", main_app.dashboard_cloud_fleet_path, class: "infra-button" %><% end %><%= link_to "Customer updates", main_app.dashboard_fleet_updates_path, class: "infra-button" %><%= link_to "Manage servers →", main_app.dashboard_servers_path, class: "infra-button infra-button-primary" %></div>
   </header>
   <section class="infra-stats" aria-label="Infrastructure summary">
     <% [["Servers", @nodes.size, "Registered across your network", "server"], ["Application runtimes", @projects.size, "Registered deployment targets", "apps"], ["Operations", total, "Recorded in the last 7 days", "activity"], ["Need attention", @metrics[:open_support_tickets], "Open automation support tickets", "lifebuoy"]].each do |label, value, caption, icon| %>

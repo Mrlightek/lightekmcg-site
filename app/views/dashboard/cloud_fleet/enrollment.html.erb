@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Enroll owned cloud server</title></head>
+<body>
+<div class="infra">
+  <section class="infra-panel">
+    <h1>Enroll <%= @registration[:node].name %></h1>
+    <p>This token is shown once. Keep it private and configure it only on the intended guest. Do not paste the token into chat or screenshots.</p>
+    <dl><dt>Device identifier</dt><dd><code><%= @registration[:device].identifier %></code></dd>
+      <dt>Enrollment token</dt><dd><code id="cloud-enrollment-token"><%= @registration[:token] %></code></dd></dl>
+    <p>Use the existing Lightek device agent and a trusted HTTPS Gatekeeper endpoint. Run the agent's enrollment command before its first heartbeat.</p>
+    <p>Registration does not establish SSH access, a sandbox, or a verified online state.</p>
+    <%= link_to "Return to cloud fleet", dashboard_cloud_fleet_path, class: "infra-button" %>
+  </section>
+</div>
+
+</body></html>

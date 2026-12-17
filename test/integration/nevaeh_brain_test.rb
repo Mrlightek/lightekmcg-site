@@ -279,6 +279,35 @@ class NevaehBrainTest < ActionDispatch::IntegrationTest
     refute response.successful?
   end
 
+  test "cloud fleet registration and native review reuse authenticated device evidence" do
+    sign_in_with_password(self, @actor, password: @password)
+    post register_dashboard_cloud_fleet_path, params: {name: "utm-#{SecureRandom.hex(4)}", address: "192.168.250.49"}
+    assert_response :created
+    token = Nokogiri::HTML(response.body).at_css("#cloud-enrollment-token").text
+    node = GatekeeperNode.find_by!(ip_address: "192.168.250.49")
+    device = node.cloud_device
+    assert device.authenticate_enrollment_token?(token)
+    assert_nil node.provider_resource_id
+    assert_equal "unknown", node.status
+    device.update!(status: "active", enrolled_at: 1.hour.ago, last_seen_at: Time.current)
+    ItServices::DeviceTelemetry.record!(device: device, payload: {"cpu_percent" => 92, "memory_percent" => 31})
+    Llm::Client.stub(:chat, ->(*) { flunk "Fleet review must not call Ollama" }) do
+      result = ask_brain("Review Lightek cloud fleet node ##{node.id}").fetch("brain_result")
+      assert_equal "agent_reported", result.dig("nodes", 0, "telemetry", "status")
+      assert_equal 92, result.dig("nodes", 0, "telemetry", "metrics", "cpu_percent")
+      assert_equal "investigate_sustained_utilization", result.dig("recommendations", 0, "action")
+      refute_includes result.to_json, token
+      refute result.fetch("production_changes")
+      device.update!(last_seen_at: 20.minutes.ago)
+      result = ask_brain("Review Lightek cloud fleet node ##{node.id}").fetch("brain_result")
+      assert_equal "stale_or_offline", result.dig("nodes", 0, "telemetry", "status")
+      assert_nil result.dig("nodes", 0, "telemetry", "metrics")
+    end
+    @actor.sessions.update_all(mfa_verified_at: 13.hours.ago)
+    get dashboard_cloud_fleet_path
+    refute response.successful?
+  end
+
   test "LTI mission prepares actual source artifacts without promoting code or claiming sandbox execution" do
     sign_in_with_password(self, @actor, password: @password)
     assert_no_difference ["DymondBank::Transaction.count", "NevaehOsAction.count"] do

@@ -20,6 +20,13 @@ module NevaehOs
     def reply(actor:, text:, context:, host:, mode:, request_key:, agent: nil)
       return unless text.is_a?(String) && text.length <= 4_000
 
+      if (cloud = Gatekeeper::CloudFleet::COMMAND.match(text.strip))
+        cap = Gatekeeper::CloudFleet::CAPABILITY
+        Agents.authorize!({"kind" => "capability", "intent" => cap, "agent_id" => agent.id}, actor) if agent
+        result = Gatekeeper::CloudFleet.snapshot(actor: actor, node_id: cloud[1]&.to_i)
+        return response(Gatekeeper::CloudFleet.describe(result), cap, result, result.fetch(:status))
+      end
+
       if BrainMission::PREPARE.match?(text.strip) || (mission = BrainMission::REVIEW.match(text.strip))
         site = site_for(actor, context, host)
         result = if mission

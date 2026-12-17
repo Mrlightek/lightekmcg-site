@@ -24,11 +24,11 @@ Priority: optional
 Description: Lightek Cloud OS graphical and console identity
  Gatekeeper artwork, login banner and optional GRUB branding.
 EOF
-printf '%s\n' 'LIGHTEK CLOUD / GATEKEEPER' 'Ubuntu-based owned node' > "$d/etc/issue.d/90-lightek.issue"
+printf '%s\n' 'LIGHTEK CLOUD / GATEKEEPER' "It's Lightek or it's nothing" 'Ubuntu-based owned node' > "$d/etc/issue.d/90-lightek.issue"
 cat > "$d/etc/update-motd.d/05-lightek" <<'EOF'
 #!/bin/sh
 cat /usr/share/lightek/branding/guardian.txt
-printf '%s\n' 'LIGHTEK CLOUD / GATEKEEPER' 'Enrollment and readiness are verified separately.'
+printf '%s\n' 'LIGHTEK CLOUD / GATEKEEPER' "It's Lightek or it's nothing" 'Enrollment and readiness are verified separately.'
 EOF
 chmod 0755 "$d/etc/update-motd.d/05-lightek"
 cat > "$d/etc/default/grub.d/90-lightek-brand.cfg" <<'EOF'

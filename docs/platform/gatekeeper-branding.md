@@ -4,6 +4,12 @@
 
 This owner-approved modern reconstruction of Marlon Henry's original Cre8tnHavic figure is Gatekeeper's identity. The black hood, visible eyes, kneeling posture and staff are intentional. The silver L and sapphire lightning crown are the proposed Lightek mark. These assets are Lightek project artwork; the design is not a claim of a registered trademark.
 
+## Brand signature
+
+**It's Lightek or it's nothing**
+
+Owner-approved Lightek brand slogan. Keep its exact wording and apostrophes. Use it as a signature on Lightek-owned startup, dashboard, authentication and Cloud OS welcome surfaces, without replacing operational status messages or overriding customer/agency white-label branding. It complements, rather than replaces, GATE — Greater Achievements Through Excellence.
+
 ## Canonical assets
 
 - [Full transparent master](../../public/lightek/brand/gatekeeper-master.png)

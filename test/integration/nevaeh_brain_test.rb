@@ -241,6 +241,36 @@ class NevaehBrainTest < ActionDispatch::IntegrationTest
         single = ask_brain("Review live infrastructure utilization").fetch("brain_result")
         assert_equal ["capacity"], single.fetch("selected_domains")
         refute single.fetch("evidence").key?("finance")
+        own = ask_brain("Review my live operating evidence").fetch("brain_result")
+        assert_equal "explicit_signed_in_account", own.dig("evidence", "finance", "account_scope_basis")
+        assert_equal "explicit_signed_in_account", own.dig("evidence", "capacity", "account_scope_basis")
+        assert_equal [server.id], own.dig("evidence", "capacity", "observations").pluck("device_id")
+        assert_equal comparison.id, own.dig("evidence", "advertising", "comparison_id")
+
+        # Legacy platform site without a User tenant: no implicit super-admin
+        # fallback, and never disclose a different registered operator's devices.
+        @site.stub(:tenant, nil) do
+          LightekPwa::Policy.stub(:platform_operator, nil) do
+            assert_equal [nil, nil], NevaehOs::BrainEvidence.account_context(@actor, @site, explicit: false)
+            assert_equal [@actor, "explicit_signed_in_account"], NevaehOs::BrainEvidence.account_context(@actor, @site, explicit: true)
+          end
+          LightekPwa::Policy.stub(:platform_operator, other) do
+            assert_equal [nil, nil], NevaehOs::BrainEvidence.account_context(@actor, @site, explicit: false)
+          end
+          LightekPwa::Policy.stub(:platform_operator, @actor) do
+            employer, basis = NevaehOs::BrainEvidence.account_context(@actor, @site, explicit: false)
+            assert_equal [@actor, "registered_platform_operator"], [employer, basis]
+            finance = NevaehOs::BrainEvidence.accounting(@actor, employer, book.id, Time.current, basis: basis)
+            assert_equal 75_000, finance.fetch(:profit_cents)
+            capacity = NevaehOs::BrainEvidence.capacity(@actor, employer, Time.current, basis: basis)
+            assert_equal [server.id], capacity.fetch(:observations).pluck(:device_id)
+          end
+        end
+        @site.stub(:tenant, other) do
+          employer, basis = NevaehOs::BrainEvidence.account_context(@actor, @site, explicit: false)
+          assert_equal [other, "website_user_tenant"], [employer, basis]
+          assert_equal "unavailable", NevaehOs::BrainEvidence.capacity(@actor, employer, Time.current, basis: basis).fetch(:status)
+        end
       end
     end
     @actor.sessions.update_all(mfa_verified_at: 13.hours.ago)

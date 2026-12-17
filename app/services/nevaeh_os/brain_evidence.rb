@@ -7,6 +7,7 @@ module NevaehOs
     module_function
 
     LIVE = /\A(?:please\s+)?(?:review|analyze|check|assess|show)\s+(?:my |our |the )?live\b/i
+    OWN_ACCOUNT = /\A(?:please\s+)?(?:review|analyze|check|assess|show)\s+my live\b/i
     BROAD = /\A(?:please\s+)?analyze\b.*\boperating expenses\b.*\binfrastructure utilization\b.*\badvertising performance\b/i
 
     def recognize(prompt)
@@ -24,7 +25,8 @@ module NevaehOs
 
       book_id = prompt[/\b(?:accounting )?book\s+#?([1-9]\d{0,17})\b/i, 1]
       comparison_id = prompt[/\bcomparison\s+#?([1-9]\d{0,17})\b/i, 1]
-      { "domains" => domains, "book_id" => book_id&.to_i, "comparison_id" => comparison_id&.to_i }
+      { "domains" => domains, "book_id" => book_id&.to_i, "comparison_id" => comparison_id&.to_i,
+        "account_scope" => OWN_ACCOUNT.match?(prompt) }
     end
 
     def authorize!(actor, site)
@@ -43,12 +45,13 @@ module NevaehOs
       authorize!(actor, site)
       now = Time.current
       domains = selection.fetch("domains")
+      employer, basis = account_context(actor, site, explicit: selection["account_scope"] == true)
       evidence = domains.to_h do |domain|
         result = case domain
         when "finance"
-          accounting(actor, site, selection["book_id"], now)
+          accounting(actor, employer, selection["book_id"], now, basis: basis)
         when "capacity"
-          capacity(actor, site, now)
+          capacity(actor, employer, now, basis: basis)
         when "advertising"
           advertising(actor, site, selection["comparison_id"], now)
         when "energy"
@@ -63,9 +66,21 @@ module NevaehOs
         authorization: "read_only", funds_moved: false, production_changes: false }
     end
 
-    def accounting(actor, site, book_id, now)
-      employer = site.tenant
-      return unavailable("LFI", "No user-owned employer is associated with this website.") unless employer.is_a?(User)
+    # A platform binding is an explicit existing administrative relationship,
+    # not permission to read a different operator's records. Account requests
+    # use the signed-in actor; website advertising remains scoped to the site.
+    def account_context(actor, site, explicit:)
+      return [actor, "explicit_signed_in_account"] if explicit
+      return [site.tenant, "website_user_tenant"] if site.tenant.is_a?(User)
+
+      operator = LightekPwa::Policy.platform_operator(site)
+      return [actor, "registered_platform_operator"] if operator == actor
+
+      [nil, nil]
+    end
+
+    def accounting(actor, employer, book_id, now, basis:)
+      return unavailable("LFI", "No authorized employer is associated with this website. Say Review my live accounting to inspect your own account books.") unless employer.is_a?(User)
 
       access = LightekAccounting::Access.new(actor: actor, employer: employer).require!(:read)
       unless employer.can_access_feature?("commerce_workspace") || employer.can_access_feature?("bookkeeping_workspace")
@@ -97,7 +112,7 @@ module NevaehOs
         recommendations << "Review categorized operating costs and revenue before committing additional spending."
       end
       { status: "observed_records", system: "LFI", source: "LightekAccounting::Reports.profit_loss",
-        employer_id: employer.id, book_id: book.id, scope: "employer book, not a site-specific ledger",
+        employer_id: employer.id, book_id: book.id, account_scope_basis: basis, scope: "employer book, not a site-specific ledger",
         first: first.iso8601, last: last.iso8601, timezone: book.timezone, currency: book.currency,
         posted_count: count, income_cents: report.fetch("income_cents"), expense_cents: report.fetch("expense_cents"),
         profit_cents: report.fetch("profit_cents"), uncategorized_count: report.fetch("uncategorized_count"),
@@ -111,8 +126,8 @@ module NevaehOs
       unavailable("LFI", "The original accounting encryption key or record context must be verified before reading these books.")
     end
 
-    def capacity(actor, site, now)
-      return unavailable("LTI", "Device telemetry is account-owned and cannot be inspected for another site owner.") unless site.tenant == actor
+    def capacity(actor, employer, now, basis:)
+      return unavailable("LTI", "Device telemetry is account-owned. Say Review my live infrastructure utilization to inspect your own enrolled servers.") unless employer == actor
 
       devices = NetworkManagedDevice.where(owner: actor, device_type: "server", status: "active", managed_monitoring_enabled: true)
         .where.not(enrolled_at: nil).order(:id).limit(26).to_a
@@ -134,7 +149,7 @@ module NevaehOs
       return unavailable("LTI", "No fresh, enrolled, monitoring-enabled server has both CPU and memory observations.") if rows.empty?
 
       { status: "agent_reported", system: "LTI", source: "NetworkManagedDevice.health_telemetry",
-        scope: "actor-owned servers, not verified site allocation", observations: rows,
+        account_scope_basis: basis, scope: "actor-owned servers, not verified site allocation", observations: rows,
         inspected_count: [devices.size, 25].min, additional_servers_not_inspected: devices.size > 25,
         basis: "Recent agent-reported point samples; not independently verified peaks or historical demand.",
         recommendations: ["Collect sustained utilization and optimization headroom before recommending hardware purchases."] }

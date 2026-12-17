@@ -131,9 +131,13 @@ module NevaehOs
       baseline + proposed + checks
     end
 
+    def experiment_path(session_id)
+      Rails.application.routes.url_helpers.dashboard_nevaeh_coding_session_path(session_id)
+    end
+
     def summary(message)
       { status: "candidate_prepared", text: "Prepared a real repository candidate in AI Coder session ##{message.coding_session_id}. Run #{CHECK} in the existing isolated sandbox; then ask Review LTI Mission 001 experiment ##{message.coding_session_id}. No repository source was changed.",
-        coding_session_id: message.coding_session_id, message_id: message.id,
+        coding_session_id: message.coding_session_id, message_id: message.id, experiment_path: experiment_path(message.coding_session_id),
         baseline_sha256: message.metadata.fetch("baseline_sha256"), candidate_sha256: message.metadata.fetch("candidate_sha256"),
         sandbox_enabled: AiCoder::SandboxRunner.enabled?, approved: false, repository_changed: false, mission_001_completed: false }
     end
@@ -168,7 +172,7 @@ module NevaehOs
       end
       { status: passed && source_current ? "evaluated_candidate" : "not_accepted",
         text: passed && source_current ? "The sandbox observed the baseline gap and passed all eight candidate checks. The candidate is available for owner review, not promotion." : "The candidate has failed validation or its repository source is stale. Review the retained execution evidence.",
-        coding_session_id: session.id, message_id: message.id, execution: execution,
+        coding_session_id: session.id, message_id: message.id, experiment_path: experiment_path(session.id), execution: execution,
         baseline_rejected: passed, held_out_checks_passed: passed ? 8 : 0, source_current: source_current,
         improvement_opportunities: opportunities, approved: false, retained_as_release: false, repository_changed: false, mission_001_completed: false }
     end

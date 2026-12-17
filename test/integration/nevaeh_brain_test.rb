@@ -287,6 +287,7 @@ class NevaehBrainTest < ActionDispatch::IntegrationTest
       refute result.fetch("repository_changed")
       refute result.fetch("mission_001_completed")
       session = @actor.coding_sessions.find(result.fetch("coding_session_id"))
+      assert_equal dashboard_nevaeh_coding_session_path(session), result.fetch("experiment_path")
       message = session.coding_messages.find(result.fetch("message_id"))
       source = Rails.root.join(NevaehOs::BrainMission::SOURCE).read
       assert_equal Digest::SHA256.hexdigest(source), result.fetch("baseline_sha256")
@@ -300,6 +301,7 @@ class NevaehBrainTest < ActionDispatch::IntegrationTest
       assert_equal source, Rails.root.join(NevaehOs::BrainMission::SOURCE).read
       review = ask_brain("Review LTI Mission 001 experiment ##{session.id}").fetch("brain_result")
       assert_equal "awaiting_sandbox", review.fetch("status")
+      assert_equal dashboard_nevaeh_coding_session_path(session), review.fetch("experiment_path")
       refute review.fetch("approved")
     end
   end

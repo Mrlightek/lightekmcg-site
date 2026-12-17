@@ -279,6 +279,47 @@ class NevaehBrainTest < ActionDispatch::IntegrationTest
     refute response.successful?
   end
 
+  test "LTI engineering registry and bounded calculations run natively without side effects" do
+    previous = ENV["LLM_ENABLED"]
+    ENV["LLM_ENABLED"] = "false"
+    sign_in_with_password(self, @actor, password: @password)
+    Llm::Client.stub(:chat, ->(*) { flunk "LTI engineering must not call Ollama" }) do
+      assert_no_difference ["DymondBank::Transaction.count", "GatekeeperNode.count", "GatekeeperOperation.count", "NevaehOsAction.count"] do
+        catalog = ask_brain("Show LTI engineering divisions and capabilities")
+        assert_equal "native", catalog.fetch("provider")
+        divisions = catalog.fetch("brain_result")
+        assert_equal 9, divisions.length
+        assert_equal 9, divisions.pluck("id").uniq.length
+        assert_empty divisions.find { |row| row["id"] == "devops_release_engineering" }.fetch("contracts")
+        assert_equal divisions, ask_brain("/brain engineering").fetch("brain_result")
+        subnet = ask_brain("Design subnet 192.168.1.42/24 for 100 hosts").fetch("brain_result")
+        assert_equal "192.168.1.0/24", subnet.fetch("cidr")
+        assert_equal 254, subnet.fetch("usable_hosts")
+        assert_equal "192.168.1.1", subnet.fetch("first_usable")
+        assert_equal "192.168.1.254", subnet.fetch("last_usable")
+        assert_equal "192.168.1.255", subnet.fetch("broadcast")
+        assert subnet.fetch("fits_requirement")
+        refute subnet.fetch("network_changed")
+        small = ask_brain("Design subnet 192.168.1.0/28 for 100 hosts").fetch("brain_result")
+        refute small.fetch("fits_requirement")
+        assert_equal 25, small.fetch("recommended_prefix")
+        assert_equal "needs_input", ask_brain("Design subnet 999.168.1.0/24 for 100 hosts").fetch("status")
+        capacity = ask_brain('/brain capacity {"current_cpu_percent":50,"current_memory_percent":60,"growth_factor":1.5,"optimization_headroom_percent":20}').fetch("brain_result")
+        assert_equal 72.0, capacity.fetch("projected_peak_percent")
+        assert_equal 90.0, capacity.fetch("projected_demand_before_optimization_percent")
+        refute capacity.fetch("threshold_exceeded")
+        refute capacity.fetch("funds_moved")
+        hardware = ask_brain('/brain hardware {"available":{"cpu_cores":2,"memory_mb":2048,"storage_gb":20},"required":{"cpu_cores":4,"memory_mb":2048,"storage_gb":20}}').fetch("brain_result")
+        refute hardware.fetch("meets_supplied_requirements")
+        refute hardware.fetch("physical_compatibility_verified")
+        assert_equal ["cpu_cores"], hardware.fetch("mismatches").pluck("spec")
+        assert_equal "needs_input", ask_brain('/brain hardware {"available":null,"required":{}}').fetch("status")
+      end
+    end
+  ensure
+    ENV["LLM_ENABLED"] = previous
+  end
+
   test "cloud fleet registration and native review reuse authenticated device evidence" do
     sign_in_with_password(self, @actor, password: @password)
     post register_dashboard_cloud_fleet_path, params: {name: "utm-#{SecureRandom.hex(4)}", address: "192.168.250.49"}
@@ -298,6 +339,19 @@ class NevaehBrainTest < ActionDispatch::IntegrationTest
       assert_equal "investigate_sustained_utilization", result.dig("recommendations", 0, "action")
       refute_includes result.to_json, token
       refute result.fetch("production_changes")
+      assert_no_difference ["GatekeeperNode.count", "GatekeeperOperation.count", "ItDeviceMaintenanceAction.count", "DymondBank::Transaction.count"] do
+        growth = ask_brain("Assess infrastructure for 5000 new customers").fetch("brain_result")
+        assert_equal 5000, growth.fetch("additional_customers")
+        assert_equal "not_calculated", growth.fetch("forecast")
+        assert_equal "not_established", growth.fetch("readiness")
+        assert_equal "deferred_pending_evidence", growth.fetch("purchase_recommendation")
+        sample = growth.fetch("observations").find { |row| row["id"] == node.id }
+        assert_equal 92, sample.dig("telemetry", "metrics", "cpu_percent")
+        assert_nil sample.dig("telemetry", "metrics", "disk_percent")
+        refute growth.fetch("production_changes")
+        refute growth.fetch("provider_requests_sent")
+        refute_includes growth.to_json, token
+      end
       prepared = ask_brain("Prepare cloud inventory on node ##{node.id}").fetch("brain_result")
       assert_equal "awaiting_owner_approval", prepared.fetch("state")
       operation = GatekeeperOperation.find(prepared.fetch("operation_id"))

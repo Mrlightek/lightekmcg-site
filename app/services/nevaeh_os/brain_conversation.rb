@@ -12,7 +12,10 @@ module NevaehOs
       "lti" => BrainOperations::GCD, "lsi" => BrainOperations::POWER,
       "lmi" => BrainOperations::AD, "lfi" => BrainOperations::CASH,
       "lrsi" => BrainOperations::EVALUATE, "learn" => LEARN, "li" => BrainOperations::KNOWLEDGE,
-      "nerd-gang" => BrainOperations::COLLECTIVE
+      "nerd-gang" => BrainOperations::COLLECTIVE,
+      "engineering" => LtiEngineering::CATALOG, "subnet" => LtiEngineering::SUBNET,
+      "capacity" => LtiEngineering::CAPACITY, "hardware" => LtiEngineering::HARDWARE,
+      "growth" => LtiEngineering::GROWTH
     }.freeze
 
     module_function
@@ -85,6 +88,7 @@ module NevaehOs
       end
 
       Agents.authorize!({"kind" => "capability", "intent" => cap, "agent_id" => agent.id}, actor) if agent
+      Agents.authorize!({"kind" => "capability", "intent" => Gatekeeper::CloudFleet::CAPABILITY, "agent_id" => agent.id}, actor) if agent && cap == LtiEngineering::GROWTH
       site = site_for(actor, context, host)
       if natural == :evidence
         result = BrainEvidence.call(actor: actor, site: site, selection: payload)
@@ -136,6 +140,16 @@ module NevaehOs
       prompt = text.sub(/\A(?:hey |hi )?nevaeh[,:]\s*/i, "")
       if prompt.match?(/\A(?:what(?: is|['’]s) your (?:name|faith|religion|foundational identity)|who are you)[?!.]*\z/i)
         return [Brain::PROFILE, {}]
+      end
+      if prompt.match?(/\A(?:show|list|describe|review) (?:your )?lti engineering(?: divisions| capabilities)?(?: and capabilities)?[?!.]*\z/i)
+        return [LtiEngineering::CATALOG, {}]
+      end
+      if (match = /\A(?:assess|review|plan) (?:our |the |lightek(?:'s)? )?infrastructure for ([1-9]\d{0,9}) (?:new|additional) customers[?!.]*\z/i.match(prompt)) ||
+          (match = /\Awe(?:'re| are) expecting ([1-9]\d{0,9}) (?:new|additional) customers next month[.!] make sure our infrastructure can handle it[?!.]*\z/i.match(prompt))
+        return [LtiEngineering::GROWTH, {"additional_customers" => match[1].to_i}]
+      end
+      if (match = /\A(?:design|calculate|check) (?:an? )?(?:ipv4 )?subnet ((?:\d{1,3}\.){3}\d{1,3}\/\d{1,2}) for (\d{1,10}) hosts[?!.]*\z/i.match(prompt))
+        return [LtiEngineering::SUBNET, {"cidr" => match[1], "required_hosts" => match[2].to_i}]
       end
       inventory = /\A(?:identify|list|show|describe) (?:me )?your (?:available )?intelligence systems(?:, explain what each contributes to your reasoning,)?(?: and assess your readiness (?:for|to complete) (?:LTI )?Mission 001)?[?!.]*(?: Distinguish capabilities you can actually execute from capabilities you only have knowledge of[?!.]*)?\z/i
       readiness = /\A(?:what intelligence systems (?:do you have|are available)|(?:assess|show|check) (?:your )?readiness (?:for|to complete) (?:LTI )?Mission 001)[?!.]*\z/i
@@ -214,6 +228,25 @@ module NevaehOs
       when BrainOperations::CATALOG
         lines = result.map { |entry| "#{entry.fetch(:system)} — #{entry.fetch(:task)} [#{entry.fetch(:status)}]" }
         "Here are my installed native intelligence paths:\n\n#{lines.join("\n")}\n\nMission 001 is not complete: the repository experiment, durable improvement approval and rollback, and authenticated distributed mission adapters still require integration and verification. Use /brain catalog or /brain COMMAND with typed inputs."
+      when LtiEngineering::CATALOG
+        lines = result.map do |division|
+          connected = division.fetch(:contracts).map { |entry| "#{entry.fetch(:name)} [#{entry.fetch(:status)}]" }
+          "#{division.fetch(:name)}: #{connected.empty? ? 'No native contracts connected yet' : connected.join('; ')}. Gaps: #{division.fetch(:integration_gaps).join('; ')}."
+        end
+        "LTI engineering divisions (installed contracts, not proof of live execution):\n\n#{lines.join("\n\n")}\n\nLTI analyzes and proposes; Gatekeeper executes only separately authorized actions. No LLM inference."
+      when LtiEngineering::SUBNET
+        "LTI calculated #{result.fetch(:cidr)} with #{result.fetch(:usable_hosts)} usable hosts. " \
+          "#{result.fetch(:fits_requirement) ? 'The subnet fits your requirements.' : "Use a /#{result.fetch(:recommended_prefix)} or larger subnet after checking address allocation."} No network changes were made.\n\n#{JSON.pretty_generate(result)}"
+      when LtiEngineering::CAPACITY
+        "LTI projects #{result.fetch(:projected_peak_percent)}% peak demand after assumed optimization. " \
+          "#{result.fetch(:threshold_exceeded) ? 'Investigate sustained capacity pressure.' : 'The model stays within the 85% threshold.'} This is a scenario, not proof of capacity or permission to buy hardware.\n\n#{JSON.pretty_generate(result)}"
+      when LtiEngineering::HARDWARE
+        "The supplied resources #{result.fetch(:meets_supplied_requirements) ? 'meet' : 'do not meet'} the supplied requirements. Hardware identity and physical compatibility are not verified.\n\n#{JSON.pretty_generate(result)}"
+      when LtiEngineering::GROWTH
+        "LTI reviewed #{result.fetch(:inspected_nonretired_nodes)} non-retired registered nodes for #{result.fetch(:additional_customers)} additional customers. " \
+          "#{result.fetch(:complete_cpu_memory_disk_nodes)} supplied fresh CPU, memory and disk observations. A customer count and point-in-time metrics do not establish capacity. " \
+          "I will not recommend hardware purchases until workload, performance and financial evidence are aligned. No changes were made.\n\n" +
+          result.fetch(:next_steps).map { |step| "#{step.fetch(:system)}: #{step.fetch(:action)}" }.join("\n") + "\n\n#{JSON.pretty_generate(result)}"
       when BrainOperations::GCD
         "LTI calculated the greatest common divisor: #{result.fetch(:gcd)} (#{result.fetch(:euclidean_steps)} Euclidean reduction steps)."
       when Brain::PLAN

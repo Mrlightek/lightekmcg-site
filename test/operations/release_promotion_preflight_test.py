@@ -28,9 +28,18 @@ class ReleasePromotionPreflightTest(unittest.TestCase):
         shim.chmod(0o755)
         self.git("init", "-q")
         self.git("commit", "--allow-empty", "-qm", "Fixture")
+        self.git("branch", "staging")
+        self.git("branch", "release/v1.2.3")
+        self.git("tag", "-a", "v1.2.3-rc.1", "-m", "Candidate")
+        self.git("tag", "v1.2.3")
+        # Use a separate real Git remote so stale local refs cannot satisfy the guard.
+        origin = self.root / "origin.git"
+        self.git("init", "--bare", str(origin))
+        self.git("remote", "add", "origin", str(origin))
+        self.git("push", "origin", "staging", "release/v1.2.3", "--tags")
         self.environment = {
             "PATH": f"{self.bin}:{os.environ['PATH']}",
-            "GITHUB_REF": "refs/heads/main",
+            "GITHUB_REF": "refs/heads/release/v1.2.3",
             "GITHUB_SHA": self.git("rev-parse", "HEAD"),
             "LIGHTEK_RELEASE_ASSURANCE_CANDIDATE_ID": "16",
             "LIGHTEK_RELEASE_PROMOTION_URL": "https://staging.example.test/gatekeeper/release-promotion",
@@ -60,10 +69,11 @@ class ReleasePromotionPreflightTest(unittest.TestCase):
             file.parent.mkdir(parents=True, exist_ok=True)
             file.touch()
 
-    def test_combined_tree_requires_configuration_on_main(self):
+    def test_combined_tree_requires_configuration_on_release(self):
         self.prepare_combined_tree()
         self.assertNotEqual(0, self.run_check(LIGHTEK_RELEASE_ASSURANCE_CANDIDATE_ID="").returncode)
         self.assertNotEqual(0, self.run_check(GITHUB_REF="refs/heads/develop").returncode)
+        self.assertNotEqual(0, self.run_check(GITHUB_REF="refs/heads/main").returncode)
 
     def test_verifies_receipt_identity(self):
         self.prepare_combined_tree()
@@ -72,5 +82,27 @@ class ReleasePromotionPreflightTest(unittest.TestCase):
         self.assertIn(self.environment["GITHUB_SHA"], result.stdout)
         self.assertNotEqual(0, self.run_check(TEST_PROMOTION_MISMATCH="1").returncode)
 
-    def test_existing_non_msp_release_needs_no_candidate(self):
-        self.assertEqual(0, self.run_check(LIGHTEK_RELEASE_ASSURANCE_CANDIDATE_ID="").returncode)
+    def test_all_releases_require_candidate(self):
+        self.assertNotEqual(0, self.run_check(LIGHTEK_RELEASE_ASSURANCE_CANDIDATE_ID="").returncode)
+
+    def test_missing_remote_final_tag_is_rejected_even_if_local_tag_exists(self):
+        self.git("push", "origin", ":refs/tags/v1.2.3")
+        self.assertNotEqual(0, self.run_check().returncode)
+
+    def test_missing_remote_candidate_tag_is_rejected(self):
+        self.git("push", "origin", ":refs/tags/v1.2.3-rc.1")
+        self.assertNotEqual(0, self.run_check().returncode)
+
+    def test_changed_remote_release_branch_is_rejected(self):
+        self.git("commit", "--allow-empty", "-qm", "New unreviewed revision")
+        self.git("push", "origin", "HEAD:refs/heads/release/v1.2.3")
+        self.git("checkout", "--detach", self.environment["GITHUB_SHA"])
+        self.assertNotEqual(0, self.run_check().returncode)
+
+    def test_candidate_tag_outside_staging_is_rejected(self):
+        self.git("checkout", "--orphan", "unrelated-staging")
+        self.git("commit", "--allow-empty", "-qm", "Unrelated staging")
+        self.git("push", "--force", "origin", "HEAD:refs/heads/staging")
+        self.git("checkout", "--detach", self.environment["GITHUB_SHA"])
+        self.assertNotEqual(0, self.run_check().returncode)
+

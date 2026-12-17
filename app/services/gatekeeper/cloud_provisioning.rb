@@ -7,7 +7,7 @@ module Gatekeeper
   module CloudProvisioning
     CAPABILITY = "nevaeh.brain.lti.cloud_provision"
     KEY = "native_cloud_provisioning"
-    COMMAND = /\A(?:nevaeh,\s*)?(?:prepare|spin up|create) (?:a )?(?:cloud )?server (?<label>[a-z0-9][a-z0-9-]{2,31}) (?:on|using) (?<provider>[a-z0-9-]{2,32}) region (?<region>[a-z0-9-]{2,64}) plan (?<plan>[a-z0-9-]{2,64}) image (?<image>[a-z0-9\/._-]{2,100}) (?:monthly )?budget (?<budget>[1-9]\d{0,5}) cents\z/i
+    COMMAND = /\A(?:nevaeh,\s*)?(?:prepare|spin up|create) (?:a )?(?:cloud )?server (?<label>[a-z0-9][a-z0-9-]{2,31}) (?:on|using) (?<provider>[a-z0-9-]{2,32}) region (?<region>[a-z0-9-]{2,64}) plan (?<plan>[a-z0-9-]{2,64}) image (?<image>[a-z0-9\/._-]{2,100}) (?:monthly )?budget (?<budget>[1-9]\d{0,5}) cents(?: (?<enroll>and enroll))?\z/i
     HELP = /\A(?:nevaeh,\s*)?(?:prepare|spin up|create) (?:a )?(?:cloud )?server\b/i
     EXPIRES = 15.minutes
     module_function
@@ -15,8 +15,9 @@ module Gatekeeper
     def prepare!(actor:, inputs:, request_key:)
       CloudFleet.authorize!(actor)
       raise ArgumentError, "Invalid request identity" unless request_key.to_s.match?(/\A[0-9a-f-]{36}\z/i)
-      data = inputs.transform_keys(&:to_s)
-      raise ArgumentError, "Provide exact server fields" unless data.keys.sort == %w[budget image label plan provider region]
+      data = inputs.transform_keys(&:to_s).compact
+      raise ArgumentError, "Provide exact server fields" unless [%w[budget image label plan provider region], %w[budget enroll image label plan provider region]].include?(data.keys.sort)
+      raise ArgumentError, "Invalid enrollment option" if data.key?("enroll") && data["enroll"] != "and enroll"
       data["budget"] = Integer(data.fetch("budget"))
       raise ArgumentError, "Invalid server specification" unless COMMAND.match?(
         "Spin up server #{data.fetch('label')} on #{data.fetch('provider')} region #{data.fetch('region')} plan #{data.fetch('plan')} image #{data.fetch('image')} budget #{data.fetch('budget')} cents")
@@ -25,6 +26,7 @@ module Gatekeeper
       provider = ComputeProvider.find_by(slug: "linode")
       validate_provider!(provider)
       fingerprint = provider_fingerprint(provider)
+      bootstrap_config = CloudBootstrap.configuration! if data["enroll"]
       estimate = quote!(provider, actor, data)
       actor.with_lock do
         provider.with_lock do
@@ -44,7 +46,7 @@ module Gatekeeper
             node_label: label, estimated_monthly_cost_cents: estimate, approval_status: "pending",
             execution_status: "awaiting_approval", approval_reason: "Explicit owner review required",
             metadata: {KEY => {"inputs" => data, "request_key" => request_key, "actor_id" => actor.id,
-              "provider_id" => provider.id, "provider_fingerprint" => fingerprint, "quote_cents" => estimate, "quoted_at" => Time.current.iso8601}})
+              "provider_id" => provider.id, "provider_fingerprint" => fingerprint, "quote_cents" => estimate, "quoted_at" => Time.current.iso8601, "bootstrap_config" => bootstrap_config}})
         end
       end
     end
@@ -55,6 +57,11 @@ module Gatekeeper
       plan = catalog.fetch("plans").find { |row| row["id"] == data.fetch("plan") }
       region = catalog.fetch("regions").any? { |row| row["id"] == data.fetch("region") && row["status"] == "ok" }
       image = catalog.fetch("images").any? { |row| row["id"] == data.fetch("image") && row["status"] == "available" }
+      if data["enroll"]
+        region = region && catalog.fetch("regions").any? { |row| row["id"] == data["region"] && Array(row["capabilities"]).include?("Metadata") }
+        image = image && data["image"] == "linode/ubuntu24.04" && catalog.fetch("images").any? { |row| row["id"] == data["image"] && Array(row["capabilities"]).include?("cloud-init") }
+        raise ArgumentError, "Automatic enrollment currently requires Ubuntu 24.04 and a cloud-init capable region" unless region && image
+      end
       amount = plan && plan["monthly_cents"]
       unless region && image && amount.is_a?(Integer) && amount.positive? && amount <= data.fetch("budget")
         raise ArgumentError, "The selected region, image or plan is unavailable, unpriced or above your monthly budget"
@@ -90,6 +97,9 @@ module Gatekeeper
       data = authorize_request!(actor, request)
       inputs = data.fetch("inputs")
       validate_provider!(request.compute_provider)
+      if inputs["enroll"] && data["bootstrap_config"] != CloudBootstrap.configuration!
+        raise ArgumentError, "Enrollment configuration changed; prepare a new request"
+      end
       unless request.compute_provider_id == data.fetch("provider_id") && provider_fingerprint(request.compute_provider) == data.fetch("provider_fingerprint") &&
           request.node_label == inputs.fetch("label") && request.selected_region == inputs.fetch("region") &&
           request.selected_plan == inputs.fetch("plan") && request.selected_image == inputs.fetch("image") &&
@@ -121,7 +131,8 @@ module Gatekeeper
         label: request.node_label, region: request.selected_region, plan: request.selected_plan, image: request.selected_image,
         estimated_monthly_cost_cents: request.estimated_monthly_cost_cents, approval_status: request.approval_status,
         execution_status: request.execution_status, review_path: Rails.application.routes.url_helpers.dashboard_provisioning_request_path(request),
-        allocation_authorized: false, agent_enrollment_verified: false}
+        allocation_authorized: request.approval_status == "approved", enrollment_status: CloudBootstrap.status(request),
+        agent_enrollment_verified: CloudBootstrap.status(request) == "verified"}
     end
   end
 end

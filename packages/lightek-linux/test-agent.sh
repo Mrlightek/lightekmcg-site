@@ -22,4 +22,5 @@ grep -Fxq 'OnUnitInactiveSec=30s' "$tmp/extracted/lib/systemd/system/lightek-age
 for script in "$tmp/control/postinst" "$tmp/control/prerm" "$tmp/extracted/opt/lightek-agent/run-agent" "$tmp/extracted/opt/lightek-agent/run-apt-worker"; do sh -n "$script"; done
 python3 -m py_compile "$tmp/extracted/usr/bin/lightek-enroll" "$tmp/extracted/opt/lightek-agent/"*.py
 python3 "$root/packages/lightek-linux/test-apt-worker.py"
+python3 "$root/packages/lightek-linux/test-cloud-bootstrap.py"
 echo "Agent package assertions passed (no installation or enrollment performed)."

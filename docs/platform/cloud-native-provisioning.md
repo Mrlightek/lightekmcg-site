@@ -11,3 +11,50 @@ Existing Vault-backed provisioning registers a GatekeeperNode from provider reso
 Provider scope: Linode has an existing creation adapter. SSD Nodes currently exposes inventory/images and power operations in Lightek, not purchasing. UTM requires a registered authenticated host-side VM lifecycle adapter. No arbitrary commands, invented endpoints or unattended spending.
 
 Next: authenticated image catalog and checksum pinning for custom Lightek QCOW2; per-instance secure first-boot agent token delivery and identity verification; fresh telemetry and lifecycle readiness receipt; UTM host adapter and independently verified SSD Nodes provisioning contract. Never bake a token into a reusable image or claim provider running state proves guest health.
+
+
+## Optional first-boot enrollment (Alpha 2 candidate)
+
+Configure the backend with the environment-specific public HTTPS device URL
+(`LIGHTEK_CLOUD_AGENT_ENDPOINT`, ending in `/gatekeeper/device`), reviewed
+HTTPS package artifact URL (`LIGHTEK_CLOUD_AGENT_PACKAGE_URL`) and lowercase
+SHA-256 (`LIGHTEK_CLOUD_AGENT_PACKAGE_SHA256`). Publish only the reviewed
+Alpha 2 agent .deb containing the noninteractive enrollment path. Configure
+trusted reverse proxies so Rails sees the actual guest public IP. Do not use
+a development localhost address, an insecure TLS bypass, or share credentials
+across environments. The initial adapter supports only a cloud-init capable
+Linode Ubuntu 24.04 public image and a Metadata-capable region.
+
+Example (illustrative catalog identifiers and budget, not a live quote):
+
+    Spin up server lightek-dev-02 on linode region us-iad plan g6-nanode-1 image linode/ubuntu24.04 budget 500 cents and enroll
+
+The existing direct MFA, quoted monthly estimate, exact-label confirmation,
+owner binding and uncertain-allocation rule still apply. The enrollment
+configuration is pinned to the quote. The approval permits one allocation
+and installation of the pinned agent package. It does not permit privileged
+patching, production deployment or workloads.
+
+The provider receives a 30-minute single-use bootstrap secret in cloud-init
+user data, never the durable device credential. Provider metadata is not a
+secret store: the temporary secret is also bound to the allocated node's
+public source IP, consumed in a locked transaction and never stored in
+plaintext by Rails. The first boot downloads the pinned package over verified
+HTTPS without redirects, checks its SHA-256 before installing, exchanges the
+bootstrap for a unique device credential and uses the existing enrollment
+and unprivileged heartbeat timer. The dashboard separates allocation,
+credential issuance, and fresh authenticated telemetry. It does not claim
+physical attestation or remote patch authority.
+
+A failed or expired bootstrap, ambiguous exchange response or lost credentials
+requires an explicit owner-reviewed enrollment repair on the *same* node.
+Do not create another paid server. No automatic billing retry or token
+reissue. Private Lightek images, SSD Nodes and UTM creation need verified
+provider-specific adapters before automatic provisioning is enabled.
+
+Acceptance: mocked provider verifies exact payload and no secret in receipt;
+missing configuration/capabilities block before allocation; wrong owner,
+expired/replayed credential and wrong source IP fail; approved request creates
+one node/device; guest package digest failure cannot exchange credentials;
+real dev VM boots, agent reports metrics and heartbeat returns after reboot.
+No production action or live provider allocation is part of the source change.

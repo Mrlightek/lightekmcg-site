@@ -2,6 +2,7 @@
 """One-time enrollment; never store credentials in a golden disk."""
 import fcntl
 import getpass
+import json
 import os
 from pathlib import Path
 import pwd
@@ -31,13 +32,20 @@ def validate(url, identifier, token):
 def main():
     if os.geteuid() != 0:
         raise ValueError("Run sudo lightek-enroll from an interactive terminal")
-    if not sys.stdin.isatty() or not sys.stderr.isatty():
-        raise ValueError("Enrollment requires an interactive terminal")
+    automatic = sys.argv[1:] == ["--bootstrap"]
+    if not automatic and (len(sys.argv) != 1 or not sys.stdin.isatty() or not sys.stderr.isatty()):
+        raise ValueError("Enrollment requires an interactive terminal or approved bootstrap")
     if CONFIG.exists() or CONFIG.is_symlink():
         raise ValueError("Configuration already exists; use the existing enrollment or reviewed credential repair")
-    url = input("Gatekeeper HTTPS device URL: ").strip()
-    identifier = input("Device identifier: ").strip()
-    token = getpass.getpass("Device enrollment token: ")
+    if automatic:
+        values = json.loads(sys.stdin.read(4096))
+        url, identifier, token = (values[key] for key in ("endpoint", "identifier", "token"))
+        if not all(isinstance(value, str) for value in (url, identifier, token)):
+            raise ValueError("Invalid bootstrap credentials")
+    else:
+        url = input("Gatekeeper HTTPS device URL: ").strip()
+        identifier = input("Device identifier: ").strip()
+        token = getpass.getpass("Device enrollment token: ")
     validate(url, identifier, token)
     account = pwd.getpwnam("lightek-agent")
     if not account.pw_uid or not account.pw_gid:
@@ -73,6 +81,6 @@ if __name__ == "__main__":
             main()
     except (ValueError, OSError, subprocess.SubprocessError, KeyError) as exc:
         print("Enrollment incomplete: " + type(exc).__name__, file=sys.stderr)
-        if isinstance(exc, ValueError):
+        if isinstance(exc, ValueError) and sys.argv[1:] != ["--bootstrap"]:
             print(str(exc), file=sys.stderr)
         sys.exit(1)

@@ -465,6 +465,66 @@ class NevaehBrainTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "native first boot exchanges a single use token only for the scoped allocated instance" do
+    sign_in_with_password(self, @actor, password: @password)
+    provider = ComputeProvider.find_or_initialize_by(slug: "linode")
+    provider.update!(name: "Synthetic Linode", adapter_type: "builtin", adapter_class: nil, status: "active",
+      health_status: "healthy", credential_secret_slug: "synthetic-compute", capabilities: {"provision_node" => true})
+    config = {"endpoint" => "https://dev.example.test/gatekeeper/device",
+      "package" => "https://dev.example.test/agent.deb", "sha256" => "a" * 64}
+    catalog = {"regions" => [{"id" => "us-test", "status" => "ok", "capabilities" => ["Metadata"]}],
+      "images" => [{"id" => "linode/ubuntu24.04", "status" => "available", "capabilities" => ["cloud-init"]}],
+      "plans" => [{"id" => "g6-standard-1", "monthly_cents" => 500}]}
+    label = "bootstrap-#{SecureRandom.hex(4)}"
+    command = "Spin up server #{label} on linode region us-test plan g6-standard-1 image linode/ubuntu24.04 budget 600 cents and enroll"
+    Gatekeeper::CloudBootstrap.stub(:configuration!, config) do
+      Gatekeeper::Compute::LinodeCatalogService.stub(:call, catalog) do
+        Llm::Client.stub(:chat, ->(*) { flunk "Bootstrap must be native" }) do
+          result = ask_brain(command).fetch("brain_result")
+          refute result.fetch("agent_enrollment_verified")
+          request = ProvisioningRequest.find(result.fetch("provisioning_request_id"))
+          assert_equal "awaiting_allocation", result.fetch("enrollment_status")
+          request.update!(approval_status: "approved", execution_status: "provisioning",
+            metadata: request.metadata.merge("allocation_attempted" => true))
+          opts = Gatekeeper::CloudBootstrap.allocation_options!(request)
+          cloud = YAML.safe_load(Base64.strict_decode64(opts.dig(:metadata, :user_data)))
+          payload = JSON.parse(cloud.fetch("write_files").first.fetch("content"))
+          token = payload.fetch("bootstrap_token")
+          refute_includes request.reload.metadata.to_json, token
+          assert_raises(Gatekeeper::CloudBootstrap::Pending) do
+            Gatekeeper::CloudBootstrap.exchange!(request_id: request.id, token: token, remote_ip: "192.0.2.50")
+          end
+          node = GatekeeperNode.create!(owner: @actor, name: label, ip_address: "192.0.2.50",
+            ssh_user: "root", compute_provider: provider, provider: provider.name, provider_resource_id: "987654",
+            purpose: "test", status: "healthy", metadata: {"provisioning_request_id" => request.id})
+          request.update!(gatekeeper_node: node, execution_status: "succeeded",
+            metadata: request.metadata.merge("provider_resource_id" => "987654"))
+          assert_no_difference "NetworkManagedDevice.count" do
+            assert_raises(Gatekeeper::CloudBootstrap::Denied) do
+              Gatekeeper::CloudBootstrap.exchange!(request_id: request.id, token: token, remote_ip: "192.0.2.51")
+            end
+          end
+          assert_difference "NetworkManagedDevice.count", 1 do
+            returned = Gatekeeper::CloudBootstrap.exchange!(request_id: request.id, token: token, remote_ip: "192.0.2.50")
+            assert node.reload.cloud_device.authenticate_enrollment_token?(returned.fetch("token"))
+            refute_includes request.reload.metadata.to_json, returned.fetch("token")
+            refute_equal returned.fetch("token"), token
+          end
+          assert_raises(Gatekeeper::CloudBootstrap::Denied) do
+            Gatekeeper::CloudBootstrap.exchange!(request_id: request.id, token: token, remote_ip: "192.0.2.50")
+          end
+          assert_equal "credentials_issued_awaiting_fresh_telemetry", Gatekeeper::CloudBootstrap.status(request.reload)
+          device = node.reload.cloud_device
+          device.update!(status: "active", enrolled_at: 1.minute.ago, last_seen_at: Time.current)
+          ItServices::DeviceTelemetry.record!(device: device, payload: {"cpu_percent" => 1, "memory_percent" => 20})
+          result = ask_brain("Review server provisioning ##{request.id}").fetch("brain_result")
+          assert_equal "verified", result.fetch("enrollment_status")
+          assert result.fetch("agent_enrollment_verified")
+        end
+      end
+    end
+  end
+
   test "LTI mission prepares actual source artifacts without promoting code or claiming sandbox execution" do
     sign_in_with_password(self, @actor, password: @password)
     assert_no_difference ["DymondBank::Transaction.count", "NevaehOsAction.count"] do

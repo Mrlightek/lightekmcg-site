@@ -114,6 +114,7 @@ module Gatekeeper
               raise ProviderResponseError, "Uncertain Linode allocation; reconcile provider resource before retrying"
             end
             request.update!(metadata: request.metadata.to_h.merge("allocation_attempted" => true))
+            bootstrap_options = Gatekeeper::CloudBootstrap.allocation_options!(request)
             adapter.provision_node(
               label: request.node_label,
               region: request.selected_region,
@@ -124,7 +125,7 @@ module Gatekeeper
                 "lightek-managed",
                 "gatekeeper",
                 "provisioning-request-#{request.id}"
-              ]
+              ], **bootstrap_options
             )
           end
 
@@ -152,10 +153,12 @@ module Gatekeeper
 
           node
         rescue StandardError => e
+          # Provider failures may echo request metadata. Never persist bootstrap user data.
+          safe_error = Gatekeeper::CloudBootstrap.selected?(request) ? "Provisioning incomplete; reconcile the provider and enrollment receipt" : e.message
           operation.update!(
             status: "failed",
             error_class: e.class.name,
-            error_message: e.message,
+            error_message: safe_error,
             completed_at: Time.current,
             exit_status: 1
           )
@@ -163,9 +166,10 @@ module Gatekeeper
           request.update!(
             execution_status: "failed",
             error_class: e.class.name,
-            error_message: e.message
+            error_message: safe_error
           )
 
+          raise ProviderResponseError, safe_error, cause: nil if Gatekeeper::CloudBootstrap.selected?(request)
           raise
         ensure
           credential.root_password.clear if credential&.root_password.respond_to?(:clear)

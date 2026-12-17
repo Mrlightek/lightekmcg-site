@@ -23,16 +23,26 @@ module NevaehOs
     def reply(actor:, text:, context:, host:, mode:, request_key:, agent: nil)
       return unless text.is_a?(String) && text.length <= 4_000
 
+      if (review = /\A(?:nevaeh,\s*)?review server provisioning\s+#?([1-9]\d{0,17})[.!?]?\z/i.match(text.strip))
+        cap = Gatekeeper::CloudProvisioning::CAPABILITY
+        Agents.authorize!({"kind" => "capability", "intent" => cap, "agent_id" => agent.id}, actor) if agent
+        Gatekeeper::CloudFleet.authorize!(actor)
+        request = ProvisioningRequest.where(owner: actor).find(review[1])
+        Gatekeeper::CloudProvisioning.authorize_request!(actor, request)
+        result = Gatekeeper::CloudProvisioning.summary(request)
+        return response("Provisioning request ##{request.id}: #{request.execution_status}; enrollment: #{result.fetch(:enrollment_status)}.", cap, result, result.fetch(:status))
+      end
+
       if Gatekeeper::CloudProvisioning::HELP.match?(text.strip)
         cap = Gatekeeper::CloudProvisioning::CAPABILITY
         Agents.authorize!({"kind" => "capability", "intent" => cap, "agent_id" => agent.id}, actor) if agent
         Gatekeeper::CloudFleet.authorize!(actor)
         match = Gatekeeper::CloudProvisioning::COMMAND.match(text.strip)
-        return response("Use: Spin up server NAME on PROVIDER region REGION plan PLAN image IMAGE budget NUMBER cents. This is a monthly budget. No allocation will occur until you approve.", cap, nil, "needs_input") unless match
+        return response("Use: Spin up server NAME on PROVIDER region REGION plan PLAN image IMAGE budget NUMBER cents [and enroll]. This is a monthly budget. No allocation will occur until you approve.", cap, nil, "needs_input") unless match
         return response("Switch to Converse or Operate to prepare a provisioning request.", cap, nil, "planned") unless %w[converse operate 0 1].include?(mode.to_s)
-        request = Gatekeeper::CloudProvisioning.prepare!(actor: actor, inputs: match.named_captures.transform_values(&:downcase), request_key: request_key)
+        request = Gatekeeper::CloudProvisioning.prepare!(actor: actor, inputs: match.named_captures.compact.transform_values(&:downcase), request_key: request_key)
         result = Gatekeeper::CloudProvisioning.summary(request)
-        return response("Provisioning request ##{request.id}: #{request.approval_status}. Review the provider, image and estimated monthly cost before authorizing allocation. Agent enrollment is a separate verification step.", cap, result, result.fetch(:status))
+        return response("Provisioning request ##{request.id}: #{request.approval_status}. Review the provider, image and estimated monthly cost before authorizing allocation. Enrollment: #{result.fetch(:enrollment_status)}. A fresh agent heartbeat is required to verify enrollment.", cap, result, result.fetch(:status))
       end
 
       if (action = Gatekeeper::CloudActions::COMMAND.match(text.strip))

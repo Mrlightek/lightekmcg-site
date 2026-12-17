@@ -628,6 +628,7 @@ end
 
 # ── Gatekeeper — Lightek client contract ──────────────────────────────────────
 # Gatekeeper is the public experience/API contract for Roku and future clients.
+post "gatekeeper/cloud-bootstrap", to: "gatekeeper/cloud_bootstraps#create"
 post "gatekeeper/device", to: "gatekeeper#device_api", as: :gatekeeper_device
 get "gatekeeper",
   to: "gatekeeper#index",

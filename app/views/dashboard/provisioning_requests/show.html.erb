@@ -47,11 +47,14 @@
 <% end %>
 
 <% native = @request.metadata.to_h[Gatekeeper::CloudProvisioning::KEY] %>
+<% if native && @request.owner == current_user %>
+  <p>Agent enrollment: <%= Gatekeeper::CloudBootstrap.status(@request).humanize %></p>
+<% end %>
 <% if native && @request.owner == current_user && @request.approval_status == "pending" %>
   <div class="dd-card" style="padding:18px;margin-top:14px">
     <h3>Authorize server allocation</h3>
     <p>Monthly catalog estimate: <%= number_to_currency(@request.estimated_monthly_cost_cents / 100.0) %>. Budget: <%= number_to_currency(native.fetch("inputs").fetch("budget") / 100.0) %>. Taxes and additional usage are not included. Quote expires in 15 minutes.</p>
-    <p>Provider, region, plan and image are listed below. Approval can create a billable server. Agent enrollment is not automatic in this candidate.</p>
+    <p>Provider, region, plan and image are listed below. Approval can create a billable server. <%= native.dig("inputs", "enroll") ? "Approval also authorizes first-boot enrollment with the reviewed agent package." : "Agent enrollment is not requested." %></p>
     <%= form_with url: approve_and_provision_dashboard_provisioning_request_path(@request), local: true do |form| %>
       <%= form.label :confirmation, "Type the exact server label: #{@request.node_label}" %>
       <%= form.text_field :confirmation, required: true, autocomplete: "off" %>

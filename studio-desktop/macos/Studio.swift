@@ -181,7 +181,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
     @objc private func showAbout(_ sender: Any?) {
         NSApp.orderFrontStandardAboutPanel(options: [
             .applicationName: "Lightek Studio",
-            .credits: NSAttributedString(string: "Developed by Lightek Media & Communications Group.\nLocal production, editorial and music workspace.")
+            .credits: NSAttributedString(string: "Developed by Lightek Media & Communications Group.\nLocal production, editorial and music workspace.\n\nIt's Lightek or it's nothing")
         ])
     }
 
@@ -325,6 +325,10 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         title.font = NSFont.systemFont(ofSize: 30, weight: .semibold)
         title.textColor = .white
         title.alignment = .center
+        let motto = NSTextField(labelWithString: "It's Lightek or it's nothing")
+        motto.font = NSFont.systemFont(ofSize: 16, weight: .medium)
+        motto.textColor = NSColor(srgbRed: 0.36, green: 0.78, blue: 0.94, alpha: 1)
+        motto.alignment = .center
         let detail = NSTextField(labelWithString: "Starting the local production workspace…")
         detail.font = NSFont.systemFont(ofSize: 14, weight: .regular)
         detail.textColor = NSColor(srgbRed: 0.67, green: 0.76, blue: 0.90, alpha: 1)
@@ -333,7 +337,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         progress.style = .spinning
         progress.controlSize = .small
         progress.startAnimation(nil)
-        let stack = NSStackView(views: [image, title, detail, progress])
+        let stack = NSStackView(views: [image, title, motto, detail, progress])
         stack.orientation = .vertical
         stack.alignment = .centerX
         stack.spacing = 14

@@ -30,7 +30,14 @@ module Api
     def media
       access = LightekCommunity::Access.new(user: current_user, site_id: @site.id)
       post = access.posts.find(params[:post_id])
-      stream_blob(post.media.find(params[:attachment_id]).blob)
+      blob = post.media.find(params[:attachment_id]).blob
+      if blob.content_type == Post::SHOW_PACKAGE_TYPE
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        stream_blob(blob, disposition: ActionDispatch::Http::ContentDisposition.format(
+          disposition: "attachment", filename: blob.filename.to_s))
+      else
+        stream_blob(blob)
+      end
     end
 
     def cover

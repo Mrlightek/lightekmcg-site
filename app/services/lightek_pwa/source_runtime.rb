@@ -66,6 +66,7 @@ module LightekPwa
         return MEMBER_STUDIO_ACTIONS.include?(capability) if capability.start_with?('studio.workspace.')
         return capability.match?(/\A(?:community\.|social\.|messages\.|messaging\.|studio\.(?:workspace\.|pwa\.|scene_object\.|scene\.))/)
       end
+      return true if %w[/api/studio-desktop/show-uploads /api/studio-desktop/venture-readiness].include?(path) && request.post?
       return true if path.start_with?('/api/nevaeh/bootstrap', '/api/nevaeh/executions/')
       return true if request.get? && %w[/dashboard/pages /dashboard/business /dashboard/settings /dashboard/client-home /dashboard/commerce/orders].include?(path)
       path.start_with?('/dashboard/live', '/dashboard/identity')

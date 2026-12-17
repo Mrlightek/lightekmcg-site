@@ -1,0 +1,36 @@
+# Lightek Cloud OS — development alpha
+Lightek Cloud OS is a Lightek-branded Ubuntu-derived owned-server image, not an official Ubuntu flavor or independent distro. Ubuntu remains the kernel, package and security-update base. No production promotion, licensing changes or embedded secrets.
+
+## Start a fresh UTM lab on Intel Mac
+Keep the old VM powered off and intact. Create a new x86_64 virtualization VM in UTM, 2 vCPUs, 2 GB RAM (adjust when running Rails), at least 25 GB disk, shared/NAT networking. Install an official supported Ubuntu Server amd64 ISO; choose a fresh administrator account and password, enable OpenSSH, then eject the ISO. Do not reuse production credentials. After boot, run `ip -br address` and confirm the lab IP. Install the brand package copied to the guest with SCP:
+```sh
+sudo apt install ./lightek-cloud-brand_0.1.0~alpha1_all.deb
+dpkg-query -W lightek-cloud-brand
+cat /usr/share/lightek/branding/edition
+sudo reboot
+```
+The package is the same payload installed by the reproducible QCOW2 recipe. It registers files, GRUB config and login messages with dpkg; it does not replace Ubuntu's identity, configure access, or enroll a node. Keep SSH host-key verification enabled. Enrollment is a separate authenticated Gatekeeper action; never clone an enrolled node.
+
+## Build the QCOW2 golden image on Linux
+Use the existing `script/lightek/build_owned_ubuntu_image.sh` with the official unbooted standalone QCOW2 and SHA256 from an independently verified signed Ubuntu manifest. Install qemu-utils, libguestfs-tools, python3, dpkg-dev on the build host. The image recipe now installs the actual brand package offline and performs qemu-img check. On UTM import the output disk into a new VM; do not attach the installer ISO. Cloud images need per-instance cloud-init access setup; do not boot a generic cloud image expecting an existing username/password. Use the installer route above if you lack cloud-init tooling.
+
+## Native Lightek Site service package
+The build recipe is not a released binary yet. It reuses Rails and Sidekiq as Linux services rather than rewriting the application or requiring Docker. Build on the target Ubuntu version/architecture with Ruby 3.3+ and compatible Bundler. Ubuntu installations with older system Ruby need a supported native Ruby package first. Build in a clean isolated checkout of the selected revision with authorized access to the private gems; precompile assets and bundle for the exact target Ruby/OS ABI. Export only approved source, compiled assets and runtime gems into a clean staging tree; remove build-time SSH/config files, VCS caches, local bundle config, logs and runtime data. Never include Vault/master keys, database passwords, or private build credentials. Audit the payload for secrets and licenses beyond the automated filename check. Native libraries required by bundled extensions must also be installed on the target; this initial dependency list needs VM verification.
+```sh
+packages/lightek-linux/build-site-deb.sh '0.1.0~alpha1' /path/to/audited-prepared-app lightek-site_0.1.0~alpha1_amd64.deb
+sudo apt install ./lightek-site_0.1.0~alpha1_amd64.deb
+sudo install -m 0600 /etc/lightek/site.env.example /etc/lightek/site.env
+sudoedit /etc/lightek/site.env
+```
+Set up a dedicated lab Postgres database/role, Redis, Rails credentials and the original lab Vault key privately. Do not enable worker until database and authorization checks pass. The package intentionally does not start services or perform schema changes automatically. Run migrations under the same systemd environment:
+```sh
+sudo systemd-run --wait --collect --pipe -p User=lightek -p Group=lightek -p EnvironmentFile=/etc/lightek/site.env /usr/bin/lightek-site check
+sudo systemd-run --wait --collect --pipe -p User=lightek -p Group=lightek -p EnvironmentFile=/etc/lightek/site.env /usr/bin/lightek-site migrate
+sudo systemctl start lightek-site-web
+sudo systemctl status lightek-site-web
+sudo journalctl -u lightek-site-web -n 50 --no-pager
+```
+Only after the site has passed authorization, Vault readiness and synthetic job tests, start the worker and choose whether to enable services on boot. Loopback is intentional; expose through a reviewed TLS reverse proxy, not directly. Test fresh install, reboot, migration, upgrade (stop both services first), rollback including DB compatibility, uninstall preserving data and enrollment/revocation. No deployment, agent installation, or fleet enrollment is implicit. Existing commercial installer and release gates remain separate.
+
+## Error pages
+Static Rails public pages for 400/401/403/404/406 browser fallback/422/429/500/503 use the canonical guardian artwork and inline CSS with no DB or JavaScript dependency. Only existing exception routing is assumed: middleware and reverse proxies must be explicitly configured to serve the matching status and page for additional codes. Keep the HTTP error status; never redirect this to a success response.

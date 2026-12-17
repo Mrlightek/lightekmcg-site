@@ -55,3 +55,7 @@ The image recipe creates a branded **Ubuntu-based QCOW2** for Lightek-owned deve
 The source recipe is not a published or verified bootable image. Before tagging or distributing an image, record a real UTM boot/SSH/agent enrollment acceptance receipt; verify architecture, cloud-init, allowed operations and recovery. Promote only through the existing develop → staging → tagged release policy. Do not deploy from main or a branding PR.
 
 The maintained AppKit desktop application is currently on `studio/standalone-desktop`; use its corresponding branding change rather than blindly merging unrelated desktop work into develop.
+
+## Linux native package and HTTP error identity
+
+See [Lightek Cloud OS development alpha](../../packages/lightek-linux/README.md) for a fresh UTM installer route, the package-backed QCOW2 build, static error fallback pages, and the native service package recipe. The clean image contains no shared credentials or enrollment state.

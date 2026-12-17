@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+if [ "$1" = configure ]; then
+  getent group lightek >/dev/null || addgroup --system lightek
+  id lightek >/dev/null 2>&1 || adduser --system --ingroup lightek --home /var/lib/lightek/site --no-create-home lightek
+  install -d -o lightek -g lightek -m 0750 /var/lib/lightek/site /var/lib/lightek/site/tmp /var/lib/lightek/site/log /var/lib/lightek/site/storage
+  if [ -d /run/systemd/system ]; then systemctl daemon-reload; fi
+fi
+# No enable, startup, migration, payment, or enrollment side effects.

@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+if [ -d /run/systemd/system ]; then
+  systemctl stop lightek-site-web.service lightek-site-worker.service
+  if [ "$1" = remove ]; then systemctl disable lightek-site-web.service lightek-site-worker.service; fi
+fi

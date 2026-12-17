@@ -1,0 +1,23 @@
+[Unit]
+Description=Lightek Site web
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/etc/lightek/site.env
+
+[Service]
+Type=simple
+User=lightek
+Group=lightek
+WorkingDirectory=/opt/lightek/site
+EnvironmentFile=/etc/lightek/site.env
+ExecStart=/usr/bin/lightek-site web
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/lightek/site
+[Install]
+WantedBy=multi-user.target

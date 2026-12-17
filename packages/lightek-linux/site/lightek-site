@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+[ "$(id -un)" = lightek ] || { echo "Run as the lightek service account." >&2; exit 1; }
+cd /opt/lightek/site
+export RAILS_ENV=production BUNDLE_PATH=/opt/lightek/site/vendor/bundle BUNDLE_FROZEN=true BUNDLE_WITHOUT=development:test RAILS_LOG_TO_STDOUT=true
+ruby -e 'abort "Ruby 3.3+ required" if Gem::Version.new(RUBY_VERSION) < Gem::Version.new("3.3")'
+case "${1:-}" in
+web) exec bundle exec rails server -b 127.0.0.1 -p "${PORT:-3000}" ;;
+worker) exec bundle exec sidekiq ;;
+migrate) exec bundle exec rails db:migrate ;;
+check) exec bundle check ;;
+*) echo "Usage: lightek-site {web|worker|migrate|check}" >&2; exit 2 ;;
+esac

@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+. /etc/os-release
+[ "$ID" = ubuntu ] || exit 1
+# No hot upgrade: preserve explicit operator control and stop services first.
+for service in lightek-site-web lightek-site-worker; do
+  if command -v systemctl >/dev/null && systemctl is-active --quiet "$service"; then
+    echo "Stop $service before package upgrade." >&2; exit 1
+  fi
+done

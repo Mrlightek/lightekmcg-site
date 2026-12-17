@@ -1,0 +1,56 @@
+name: Lightek Cloud OS alpha image
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [develop]
+    paths:
+      - '.github/workflows/lightek-cloud-image.yml'
+      - 'packages/lightek-linux/build-brand-deb.sh'
+      - 'script/lightek/build_owned_ubuntu_image.sh'
+      - 'public/lightek/brand/**'
+      - 'lib/lightek/brand/**'
+permissions:
+  contents: read
+jobs:
+  build-amd64:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install verified image tooling
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-utils libguestfs-tools ubuntu-cloudimage-keyring linux-image-generic dpkg-dev
+          sudo chmod a+r /boot/vmlinuz-*
+      - name: Verify Ubuntu image and signed manifest
+        run: |
+          set -euo pipefail
+          mkdir -p image-build
+          cd image-build
+          base=https://cloud-images.ubuntu.com/releases/noble/release
+          for item in SHA256SUMS SHA256SUMS.gpg ubuntu-24.04-server-cloudimg-amd64.img; do
+            curl --fail --location --proto '=https' --retry 3 --output "$item" "$base/$item"
+          done
+          gpgv --keyring /usr/share/keyrings/ubuntu-cloudimage-keyring.gpg SHA256SUMS.gpg SHA256SUMS
+          awk '$2 ~ /^\\*?ubuntu-24[.]04-server-cloudimg-amd64[.]img$/ {print $1 "  ubuntu-24.04-server-cloudimg-amd64.img"}' SHA256SUMS > verified.sha
+          test "$(wc -l < verified.sha)" -eq 1
+          sha256sum -c verified.sha
+      - name: Build clean image and package
+        env:
+          LIBGUESTFS_BACKEND: direct
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          packages/lightek-linux/test-brand.sh
+          packages/lightek-linux/build-brand-deb.sh '0.1.0~alpha1' 'artifacts/lightek-cloud-brand_0.1.0~alpha1_all.deb'
+          script/lightek/build_owned_ubuntu_image.sh image-build/ubuntu-24.04-server-cloudimg-amd64.img "$(cut -d' ' -f1 image-build/verified.sha)" artifacts/lightek-cloud-os-0.1.0-alpha1-amd64.qcow2
+          cp image-build/verified.sha artifacts/upstream.sha256
+          cd artifacts
+          sha256sum ./*.deb ./*.qcow2 > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lightek-cloud-os-alpha1-amd64
+          path: artifacts/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14

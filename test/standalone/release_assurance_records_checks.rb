@@ -99,7 +99,7 @@ class ReleaseAssuranceRecordsTest < Minitest::Test
     assert_equal "/release-beta", helpers.release_beta_path
   end
 
-  def test_production_verification_binds_main_and_candidate_to_the_same_tree
+  def test_production_verification_binds_tagged_release_and_candidate_to_the_same_tree
     @readiness.required.each { |key, kind| run_check(key, kind) }
     @readiness.approve!(@operator, evidence_digest: @readiness.evaluation.fetch(:digest))
     revision = "b" * 40
@@ -109,22 +109,25 @@ class ReleaseAssuranceRecordsTest < Minitest::Test
 
       define_method(:github_sha) do |path|
         case path
-        when "git/ref/heads/main" then { "object" => { "sha" => revision } }
+        when "git/ref/heads/release/v1.2.3" then { "object" => { "sha" => revision } }
+        when "git/ref/tags/v1.2.3" then { "object" => { "type" => "tag", "sha" => "e" * 40 } }
+        when "git/tags/#{'e' * 40}" then { "object" => { "type" => "commit", "sha" => revision } }
         when "git/commits/#{revision}", "git/commits/#{'a' * 40}" then { "tree" => { "sha" => tree } }
         end
       end
     end
     verifier = Class.new(ProductionPromotion)
     verifier.singleton_class.prepend(resolver)
-    decision = verifier.verify!(@candidate, revision: revision, tree: tree, profile: "msp")
+    decision = verifier.verify!(@candidate, revision: revision, tree: tree, profile: "msp", release_ref: "refs/heads/release/v1.2.3")
     assert_equal revision, decision.fetch(:production_sha)
+    assert_raises(Policy::Denied) { verifier.verify!(@candidate, revision: revision, tree: tree, profile: "msp", release_ref: "refs/heads/main") }
     assert_equal @candidate.source_sha, decision.fetch(:source_sha)
-    assert_raises(Policy::Denied) { verifier.verify!(@candidate, revision: "d" * 40, tree: tree, profile: "msp") }
-    assert_raises(Policy::Denied) { verifier.verify!(@candidate, revision: revision, tree: "d" * 40, profile: "msp") }
-    assert_raises(Policy::Denied) { verifier.verify!(@candidate, revision: revision, tree: tree, profile: "standard") }
+    assert_raises(Policy::Denied) { verifier.verify!(@candidate, revision: "d" * 40, tree: tree, profile: "msp", release_ref: "refs/heads/release/v1.2.3") }
+    assert_raises(Policy::Denied) { verifier.verify!(@candidate, revision: revision, tree: "d" * 40, profile: "msp", release_ref: "refs/heads/release/v1.2.3") }
+    assert_raises(Policy::Denied) { verifier.verify!(@candidate, revision: revision, tree: tree, profile: "standard", release_ref: "refs/heads/release/v1.2.3") }
 
     @environment.update!(expires_at: 1.minute.ago)
-    assert_raises(Policy::Denied) { verifier.verify!(@candidate, revision: revision, tree: tree, profile: "msp") }
+    assert_raises(Policy::Denied) { verifier.verify!(@candidate, revision: revision, tree: tree, profile: "msp", release_ref: "refs/heads/release/v1.2.3") }
   end
 
   def test_a_new_passing_receipt_does_not_preserve_a_stale_approval

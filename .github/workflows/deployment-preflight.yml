@@ -1,7 +1,8 @@
 name: Deployment preflight
 on:
   push:
-    branches: ["release-candidates/**"]
+    branches: ["release-candidates/**", staging, "release/v*"]
+    tags: ["v*-rc.*"]
   pull_request:
     paths:
       - 'lib/scripts/**'
@@ -23,6 +24,8 @@ on:
       - 'test/standalone/sidekiq_cron_dispatch_checks.rb'
       - 'test/standalone/website_deployment_dispatch_test.rb'
       - 'test/operations/**'
+      - 'script/lightek/verify_release_ref.sh'
+      - 'script/lightek/verify_release_promotion.sh'
       - '.github/workflows/deploy-production.yml'
       - '.github/workflows/deployment-preflight.yml'
   workflow_dispatch:
@@ -63,7 +66,7 @@ jobs:
         run: python3 -m unittest test.operations.blue_green_test
       - name: Verify deployment shell regressions before merge
         run: |
-          python3 -m unittest test.operations.bootstrap_ruby_build_test
+          python3 -m unittest test.operations.release_promotion_preflight_test test.operations.bootstrap_ruby_build_test
           python3 -m unittest test.operations.installer_diagnostics_test test.operations.native_site_reservation_test test.operations.deploy_checkout_test test.operations.deployment_storage_test test.operations.session_media_access_test test.operations.deploy_release_bootstrap_test test.operations.studio_docker_access_test test.operations.studio_worker_limits_test test.operations.studio_media_setup_test test.operations.studio_workstation_units_test test.operations.studio_spatial_setup_test test.operations.studio_spatial_packages_test
       - name: Verify primary worker recovery and rehearse database replacement
         run: |

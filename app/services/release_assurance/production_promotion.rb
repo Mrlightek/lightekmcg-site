@@ -24,10 +24,20 @@ module ReleaseAssurance
       expected.clear if expected && !expected.frozen?
     end
 
-    def self.verify!(candidate, revision:, tree:, profile:)
+    RELEASE_REF = /\Arefs\/heads\/release\/(v(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))\z/
+
+    def self.verify!(candidate, revision:, tree:, profile:, release_ref:)
       raise Policy::Denied unless revision.match?(Source::SHA) && tree.match?(Source::SHA) &&
         candidate.profile == profile && candidate.source_sha&.match?(Source::SHA)
-      raise Policy::Denied unless github_sha("git/ref/heads/main").dig("object", "sha") == revision
+      version = RELEASE_REF.match(release_ref.to_s)&.captures&.first
+      raise Policy::Denied unless version && github_sha("git/ref/heads/release/#{version}").dig("object", "sha") == revision
+      object = github_sha("git/ref/tags/#{version}").fetch("object", {})
+      # Support both lightweight tags and annotated tags without trusting tag names alone.
+      4.times do
+        break unless object["type"] == "tag" && object["sha"].to_s.match?(Source::SHA)
+        object = github_sha("git/tags/#{object.fetch('sha')}").fetch("object", {})
+      end
+      raise Policy::Denied unless object["type"] == "commit" && object["sha"] == revision
 
       production_tree = github_sha("git/commits/#{revision}").dig("tree", "sha")
       tested_tree = github_sha("git/commits/#{candidate.source_sha}").dig("tree", "sha")

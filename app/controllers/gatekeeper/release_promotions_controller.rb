@@ -12,7 +12,7 @@ module Gatekeeper
       ReleaseAssurance::ProductionPromotion.authenticate!(request.authorization, revision)
       candidate = ReleaseAssurance::Candidate.find(params[:candidate_id])
       render json: ReleaseAssurance::ProductionPromotion.verify!(candidate,
-        revision: revision, tree: params[:tree_sha].to_s, profile: params[:profile].to_s)
+        revision: revision, tree: params[:tree_sha].to_s, profile: params[:profile].to_s, release_ref: params[:release_ref].to_s)
     rescue ReleaseAssurance::Policy::Denied, ActiveRecord::RecordNotFound
       head :forbidden
     end

@@ -34,3 +34,13 @@ Only after the site has passed authorization, Vault readiness and synthetic job 
 
 ## Error pages
 Static Rails public pages for 400/401/403/404/406 browser fallback/422/429/500/503 use the canonical guardian artwork and inline CSS with no DB or JavaScript dependency. Only existing exception routing is assumed: middleware and reverse proxies must be explicitly configured to serve the matching status and page for additional codes. Keep the HTTP error status; never redirect this to a success response.
+
+## CI-built golden disk and per-node setup ISO (development only)
+The **Lightek Cloud OS alpha image** Actions job uses the official Ubuntu 24.04 LTS amd64 cloud image, verifies its signed SHA256 manifest against Ubuntu's installed cloud-image keyring, builds the package and new QCOW2, then uploads a checksum and image artifact. Availability requires a successful job; do not treat the artifact as boot-tested or production approved.
+
+In a local checkout on macOS with Python 3 and SSH tools, create a dedicated key if you do not already have a lab-only key (never overwrite an existing key):
+```sh
+ssh-keygen -t ed25519 -f ~/.ssh/lightek-cloud-lab
+script/lightek/build_owned_ubuntu_seed.sh lightek-lab-001 ~/.ssh/lightek-cloud-lab.pub lightek-lab-001.iso
+```
+Import the branded QCOW2 in UTM as the boot disk of a new Intel x86_64 VM, attach the small NoCloud ISO as a second drive (not the OS installer), use shared networking and start. Cloud-init creates `lightek-admin` with SSH-key access and no password; use `ssh -i ~/.ssh/lightek-cloud-lab lightek-admin@GUEST_IP` after verifying the host key and IP. Allow initialization to finish with `cloud-init status --wait`. Each new VM must have its own unbooted copy of the golden disk and unique seed; never clone a booted or enrolled disk. The seed includes public key only, but keep it private to your lab. This workflow and seed require first-boot testing before release.

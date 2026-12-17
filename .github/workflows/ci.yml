@@ -3,7 +3,8 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main, "release-candidates/**", release/nevaeh-529-review, nevaeh/li-distributed-knowledge, nevaeh/lfi-participation, nevaeh/brain-integration, nevaeh/native-first-brain]
+    branches: [main, develop, staging, 'release/v*', "release-candidates/**", release/nevaeh-529-review, nevaeh/li-distributed-knowledge, nevaeh/lfi-participation, nevaeh/brain-integration, nevaeh/native-first-brain]
+    tags: ['v*-rc.*']
 
 jobs:
   code_knowledge:

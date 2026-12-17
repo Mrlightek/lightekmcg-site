@@ -10,7 +10,7 @@ This owner-approved modern reconstruction of Marlon Henry's original Cre8tnHavic
 - [Four-second animated GIF](../../public/lightek/brand/gatekeeper-animated.gif)
 - [Application emblem](../../public/lightek/brand/gatekeeper-icon.png) · [ICO](../../public/lightek/brand/gatekeeper.ico) · [ICNS](../../public/lightek/brand/gatekeeper.icns)
 - [16:9 boot artwork](../../public/lightek/brand/gatekeeper-boot.png)
-- Terminal art: `lib/lightek/brand/guardian*.ansi` and `guardian*.txt` (regular and compact).
+- Terminal art: `lib/lightek/brand/guardian-panel-*.ansi` (compact/full 256-color and truecolor) and the intentionally drawn monochrome `guardian-compact.txt`.
 
 Use the static artwork by default, particularly in reduced-motion contexts. The animated artwork is an optional branding asset, not a readiness indicator. The default platform sign-in and Dashboard show the emblem while explicit agency and site brands remain intact. Gatekeeper Infrastructure and Cloud fleet have their own guardian header; the default PWA icons derive from the emblem. Nevaeh remains the reasoning identity; Gatekeeper enforces policy.
 
@@ -23,7 +23,15 @@ export LIGHTEK_VAULT_MASTER_KEY_FILE="$HOME/.lightek-vault-dev.key"
 LLM_ENABLED=false bin/dev
 ```
 
-The banner chooses truecolor on terminals advertising it, a 256-color palette on xterm-256color, and ASCII otherwise. Narrow terminals use compact art or text. Redirected logs are plain and do not dump the art. `NO_COLOR=1` disables color; `LIGHTEK_BOOT_BANNER=0` skips the branding. Readiness must be verified separately.
+The startup banner is a two-column Gatekeeper portrait/status panel. It fits a standard 80×24 macOS Terminal in 18 lines, including the border; 99×31 or larger gets a full-body portrait. It uses native Unicode half-block cells with separately authored palette and truecolor assets, and falls back to a hand-drawn ASCII guardian when colors or UTF-8 are unavailable. Very narrow or short terminals and redirected logs show plain status lines instead. Ruby stdout may report a nil encoding; the renderer checks the process default external encoding before falling back. The artwork does not imply readiness. `NO_COLOR=1` disables color; `LIGHTEK_BOOT_BANNER=0` skips the banner. No external rendering tool or model is required at startup.
+
+Preview the banner without starting the services:
+
+```sh
+LLM_ENABLED=false ruby -r ./lib/lightek/boot_banner -e 'Lightek::BootBanner.print!(environment: "development")'
+```
+
+To rebuild the color assets from the approved PNG, run `python3 script/lightek/build_guardian_terminal_art.py` in a build environment with Pillow installed. The shipped assets are precomputed, so Ruby startup does not require Python or Pillow. The next Cloud OS branding build also receives the clarified monochrome guardian for console/MOTD usage.
 
 ## Lightek Cloud — owned Ubuntu image candidate
 

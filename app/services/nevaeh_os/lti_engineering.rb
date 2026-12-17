@@ -11,7 +11,8 @@ module NevaehOs
     CAPACITY = "nevaeh.brain.lti.capacity"
     HARDWARE = "nevaeh.brain.lti.hardware"
     GROWTH = "nevaeh.brain.lti.growth_review"
-    CAPABILITIES = [CATALOG, SUBNET, CAPACITY, HARDWARE, GROWTH].freeze
+    MAINTENANCE = "nevaeh.brain.lti.maintenance_review"
+    CAPABILITIES = [CATALOG, SUBNET, CAPACITY, HARDWARE, GROWTH, MAINTENANCE].freeze
     SPEC_FIELDS = %w[cpu_cores memory_mb storage_gb].freeze
     module_function
 
@@ -30,9 +31,10 @@ module NevaehOs
           contract("IPv4 subnet design", SUBNET, "native_calculation", "Design subnet 192.168.1.0/24 for 100 hosts")
         ], ["live network topology and fault evidence", "approved firewall, routing, DNS and VPN changes"]),
         division("security_engineering", "Security Engineering", [
+          contract("Fleet maintenance evidence review", MAINTENANCE, "authorized_read_only", "Prepare Lightek fleet maintenance plan"),
           contract("Patch inventory check", Gatekeeper::CloudActions::CAPABILITY, "approval_required", "Prepare cloud patch-check on node #ID"),
           contract("Exact APT patch preparation", Gatekeeper::CloudActions::CAPABILITY, "approval_required_candidate", "Prepare cloud deploy-patch on node #ID target package=version")
-        ], ["privileged patch worker and local policy", "verified security advisory correlation", "dependency and recovery verification", "incident response orchestration"]),
+        ], ["live acceptance of privileged patch worker and local policy", "verified security advisory correlation", "dependency and recovery verification", "incident response orchestration"]),
         division("software_engineering", "Software Engineering", [
           contract("GCD calculation", BrainOperations::GCD, "native_calculation", "Calculate GCD of 48 and 18"),
           contract("Repository experiment", BrainOperations::EVALUATE, "review_only_candidate", "Prepare LTI Mission 001 experiment")
@@ -120,6 +122,14 @@ module NevaehOs
         mismatches: model.fetch(:mismatches).map { |row| {spec: row.fetch(:spec), required: row.fetch(:required), available: row.fetch(:verified)} },
         evidence: "caller_supplied_specs_not_verified", physical_compatibility_verified: false,
         authorization: "read_only", purchase_authorized: false}
+    end
+
+    def maintenance_review(actor, payload)
+      unless payload == {}
+        BrainOperations.fields!(payload, %w[node_id])
+        BrainOperations.integer!(payload.fetch("node_id"), 1, 10**18 - 1)
+      end
+      Gatekeeper::CloudMaintenanceReview.call(actor: actor, node_id: payload["node_id"])
     end
 
     def growth_review(actor, payload)

@@ -373,6 +373,53 @@ class NevaehBrainTest < ActionDispatch::IntegrationTest
     refute response.successful?
   end
 
+  test "native maintenance review separates receipt freshness from patch and recovery readiness" do
+    sign_in_with_password(self, @actor, password: @password)
+    post register_dashboard_cloud_fleet_path, params: {name: "maintenance-#{SecureRandom.hex(4)}", address: "192.168.250.50"}
+    assert_response :created
+    node = GatekeeperNode.find_by!(ip_address: "192.168.250.50")
+    device = node.cloud_device
+    device.update!(status: "active", enrolled_at: 3.days.ago, last_seen_at: Time.current)
+    ItServices::DeviceTelemetry.record!(device: device, payload: {"cpu_percent" => 5, "memory_percent" => 22})
+    Llm::Client.stub(:chat, ->(*) { flunk "Maintenance review must not call Ollama" }) do
+      prompt = "Prepare Lightek fleet maintenance plan for node ##{node.id}"
+      assert_equal "patch_evidence_missing", ask_brain(prompt).dig("brain_result", "findings", 0, "assessment")
+      receipt = ItServices::EndpointMaintenance.approve!(device: device, actor: @actor, code: "check_patch_status")
+      assert_equal "patch_evidence_awaiting_report", ask_brain(prompt).dig("brain_result", "findings", 0, "assessment")
+      ItServices::EndpointMaintenance.report!(device: device, action_id: receipt.id, nonce: receipt.request_nonce,
+        result: {"status" => "warning", "observation" => "Synthetic cached catalog", "available_update_count" => 27})
+      assert_no_difference ["GatekeeperOperation.count", "ItDeviceMaintenanceAction.count", "DymondBank::Transaction.count"] do
+        reply = ask_brain(prompt)
+        assert_equal "native", reply.fetch("provider")
+        result = reply.fetch("brain_result")
+        row = result.fetch("findings").first
+        assert_equal "updates_reported", row.fetch("assessment")
+        assert_equal 27, row.dig("patch_evidence", "available_update_count")
+        assert_equal receipt.id, row.dig("patch_evidence", "receipt_id")
+        assert_equal "missing", row.dig("recovery_sample_evidence", "state")
+        refute result.fetch("security_advisories_verified")
+        refute result.fetch("rollout_ready")
+        refute result.fetch("approvals_created")
+        refute_includes result.to_json, receipt.request_nonce
+        get dashboard_cloud_fleet_path
+        assert_response :ok
+        response_body = self.response.body
+        assert_includes response_body, "Maintenance evidence"
+        assert_includes response_body, "27 catalog updates"
+      end
+      receipt.update_columns(created_at: 26.hours.ago, reported_at: 25.hours.ago)
+      stale = ask_brain(prompt).fetch("brain_result").fetch("findings").first
+      assert_equal "patch_evidence_stale_report", stale.fetch("assessment")
+      assert_nil stale.dig("patch_evidence", "available_update_count")
+      device.update!(last_seen_at: 20.minutes.ago)
+      assert_equal "monitoring_unavailable", ask_brain(prompt).dig("brain_result", "findings", 0, "assessment")
+    end
+    @actor.sessions.update_all(mfa_verified_at: 13.hours.ago)
+    post "/dashboard/nevaeh/ask", params: {q: "Prepare Lightek fleet maintenance plan", request_key: SecureRandom.uuid,
+      agent: "nevaeh", mode: "converse", page_context: {path: "/dashboard"}}, as: :json
+    refute response.successful?
+  end
+
   test "native server provisioning requires a reviewed catalog and exact owner confirmation" do
     sign_in_with_password(self, @actor, password: @password)
     provider = ComputeProvider.find_or_initialize_by(slug: "linode")

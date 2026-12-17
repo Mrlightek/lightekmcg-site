@@ -15,7 +15,7 @@ module NevaehOs
       "nerd-gang" => BrainOperations::COLLECTIVE,
       "engineering" => LtiEngineering::CATALOG, "subnet" => LtiEngineering::SUBNET,
       "capacity" => LtiEngineering::CAPACITY, "hardware" => LtiEngineering::HARDWARE,
-      "growth" => LtiEngineering::GROWTH
+      "growth" => LtiEngineering::GROWTH, "maintenance" => LtiEngineering::MAINTENANCE
     }.freeze
 
     module_function
@@ -88,7 +88,7 @@ module NevaehOs
       end
 
       Agents.authorize!({"kind" => "capability", "intent" => cap, "agent_id" => agent.id}, actor) if agent
-      Agents.authorize!({"kind" => "capability", "intent" => Gatekeeper::CloudFleet::CAPABILITY, "agent_id" => agent.id}, actor) if agent && cap == LtiEngineering::GROWTH
+      Agents.authorize!({"kind" => "capability", "intent" => Gatekeeper::CloudFleet::CAPABILITY, "agent_id" => agent.id}, actor) if agent && [LtiEngineering::GROWTH, LtiEngineering::MAINTENANCE].include?(cap)
       site = site_for(actor, context, host)
       if natural == :evidence
         result = BrainEvidence.call(actor: actor, site: site, selection: payload)
@@ -143,6 +143,9 @@ module NevaehOs
       end
       if prompt.match?(/\A(?:show|list|describe|review) (?:your )?lti engineering(?: divisions| capabilities)?(?: and capabilities)?[?!.]*\z/i)
         return [LtiEngineering::CATALOG, {}]
+      end
+      if (match = /\A(?:prepare|review|show) (?:a |the )?(?:lightek )?(?:fleet |cloud )?maintenance (?:plan|review)(?: for node #?([1-9]\d{0,17}))?[?!.]*\z/i.match(prompt))
+        return [LtiEngineering::MAINTENANCE, match[1] ? {"node_id" => match[1].to_i} : {}]
       end
       if (match = /\A(?:assess|review|plan) (?:our |the |lightek(?:'s)? )?infrastructure for ([1-9]\d{0,9}) (?:new|additional) customers[?!.]*\z/i.match(prompt)) ||
           (match = /\Awe(?:'re| are) expecting ([1-9]\d{0,9}) (?:new|additional) customers next month[.!] make sure our infrastructure can handle it[?!.]*\z/i.match(prompt))
@@ -242,6 +245,15 @@ module NevaehOs
           "#{result.fetch(:threshold_exceeded) ? 'Investigate sustained capacity pressure.' : 'The model stays within the 85% threshold.'} This is a scenario, not proof of capacity or permission to buy hardware.\n\n#{JSON.pretty_generate(result)}"
       when LtiEngineering::HARDWARE
         "The supplied resources #{result.fetch(:meets_supplied_requirements) ? 'meet' : 'do not meet'} the supplied requirements. Hardware identity and physical compatibility are not verified.\n\n#{JSON.pretty_generate(result)}"
+      when LtiEngineering::MAINTENANCE
+        lines = ["LTI reviewed maintenance receipts for #{result.fetch(:inspected_nodes)} of #{result.fetch(:registered_nodes)} registered nodes. This is a read-only draft; no approvals or commands were created."]
+        result.fetch(:findings).each do |row|
+          patch = row[:patch_evidence] || {}
+          count = patch[:available_update_count]
+          lines << "Node ##{row.fetch(:id)} #{row.fetch(:name)}: #{row.fetch(:assessment).humanize}#{count.nil? ? '' : " (#{count} catalog updates)"}. #{row.fetch(:next_step)}"
+        end
+        lines << "Security severity, dependencies, workload recovery and rollout readiness are not verified. Review Lightek Cloud fleet."
+        lines.join("\n") + "\n\n" + JSON.pretty_generate(result)
       when LtiEngineering::GROWTH
         "LTI reviewed #{result.fetch(:inspected_nonretired_nodes)} non-retired registered nodes for #{result.fetch(:additional_customers)} additional customers. " \
           "#{result.fetch(:complete_cpu_memory_disk_nodes)} supplied fresh CPU, memory and disk observations. A customer count and point-in-time metrics do not establish capacity. " \

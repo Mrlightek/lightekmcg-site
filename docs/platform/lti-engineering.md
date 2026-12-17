@@ -53,3 +53,9 @@ of Mission 001, a full fleet maintenance campaign, or an Alpha 2 release.
 Run the Rails integration suite with `LLM_ENABLED=false bin/rails test test/integration/nevaeh_brain_test.rb`.
 Live VM acceptance remains separate; keep the existing DEV-01 reference node
 and use a fresh DEV-02 image for enrollment and approved maintenance testing.
+
+## Maintenance evidence review
+
+Ask "Prepare Lightek fleet maintenance plan" or "Prepare Lightek fleet maintenance plan for node #ID". The typed equivalent is `/brain maintenance` with optional `{"node_id":123}`. The Cloud Fleet dashboard also displays the read-only review.
+
+The review requires fresh direct super-admin MFA and inspects up to 100 registered nodes. It only projects maintenance receipts for the signed-in owner's eligible, currently enrolled and monitored nodes. Recent reports mean a receipt within 24 hours, not a current repository refresh. A patch count is never a CVE severity assessment, verified compliance or permission to deploy; a verified backup sample is not a verified machine restore. Stale, missing, pending and inconsistent evidence remain separate. A review creates no approval, remote request, or patch. Continue through the existing exact-target and consent workflow only after trusted advisory/dependency review, a workload recovery point, and owner authorization. The automated security advisories, dependency plan and recovery verification remain gaps.

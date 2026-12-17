@@ -36,6 +36,8 @@ module NevaehOs
         LtiEngineering.hardware(payload)
       when LtiEngineering::GROWTH
         LtiEngineering.growth_review(actor, payload)
+      when LtiEngineering::MAINTENANCE
+        LtiEngineering.maintenance_review(actor, payload)
       when GCD
         fields!(payload, %w[a b])
         LightekCognition::LTI::Engine.new.optimize_algorithm_gcd(
@@ -90,6 +92,7 @@ module NevaehOs
         { system: "LTI", capability: LtiEngineering::SUBNET, status: "native_calculation", task: "Design IPv4 subnet and validate host capacity" },
         { system: "LTI", capability: LtiEngineering::CAPACITY, status: "native_calculation", task: "Model peak utilization under supplied growth and optimization assumptions" },
         { system: "LTI", capability: LtiEngineering::HARDWARE, status: "native_calculation", task: "Compare supplied hardware resources to required resources" },
+        { system: "LTI + Gatekeeper", capability: LtiEngineering::MAINTENANCE, status: "authorized_evidence_review", task: "Prepare Lightek fleet maintenance plan (read-only review; no approvals created)" },
         { system: "LTI + Gatekeeper", capability: LtiEngineering::GROWTH, status: "authorized_evidence_review", task: "Assess infrastructure for 5000 new customers (fresh MFA; no unsupported forecast)" },
         { system: "LTI + Gatekeeper", capability: Gatekeeper::CloudProvisioning::CAPABILITY, status: "owner_approval_required", task: "Spin up server NAME on linode region REGION plan PLAN image IMAGE budget NUMBER cents" },
         { system: "LTI + Gatekeeper", capability: Gatekeeper::CloudFleet::CAPABILITY, status: "authorized_fleet_review", task: "Review Lightek cloud fleet (super administrator with fresh MFA)" },

@@ -20,6 +20,26 @@
       </tr><% end %></tbody>
     </table></div>
   </section>
+  <section class="infra-panel" id="cloud-maintenance-review">
+    <h2>Maintenance evidence</h2>
+    <p>Review current owned-server patch and recovery-sample receipts. A catalog count does not establish security compliance. No actions are created by this review.</p>
+    <p>Ask Nevaeh “Prepare Lightek fleet maintenance plan” for the native review.</p>
+    <% if @maintenance_review[:additional_nodes_not_inspected] %><p>Limited to the first 100 registered nodes.</p><% end %>
+    <div class="infra-table-wrap"><table class="infra-table">
+      <thead><tr><th>Node</th><th>Assessment</th><th>Patch receipt</th><th>Next step</th></tr></thead>
+      <tbody><% @maintenance_review[:findings].each do |row| %><tr>
+        <td><%= link_to row[:name], row[:management_path] %></td>
+        <td><%= row[:assessment].humanize %></td>
+        <td><% if (patch = row[:patch_evidence]) %>
+          <%= patch[:state].humanize %>
+          <% if patch[:receipt_id] %><small>Receipt #<%= patch[:receipt_id] %> · <%= patch[:reported_at] || "Not reported" %></small><% end %>
+          <% unless patch[:available_update_count].nil? %><small><%= patch[:available_update_count] %> catalog updates</small><% end %>
+        <% else %>—<% end %></td>
+        <td><%= row[:next_step] %><% if row[:recovery_step] %><small><%= row[:recovery_step] %></small><% end %></td>
+      </tr><% end %></tbody>
+    </table></div>
+    <p>Rollout readiness is not established. Exact targets, advisories, dependencies, service impact and workload-specific recovery require separate review.</p>
+  </section>
   <section class="infra-panel">
     <h2>Cloud action approvals</h2>
     <p>Ask Nevaeh “Prepare cloud inventory on node #ID” or “Prepare cloud restart node #ID”. Power actions require a supported provider; stop and restart are blocked for registered workloads. Requests expire after 15 minutes.</p>

@@ -58,7 +58,7 @@ function dialogueParts(text,limit){
   return phrase?[...phrases,phrase]:phrases;
 }
 
-function scriptBeats(project,input,approach){
+function scriptBeats(project,input,approach,preserveDialogue){
   const parsed=parseScreenplay(input);
   const scenes=parsed.scenes.length?parsed.scenes:parseScreenplay('INT. SCENE\n\n'+input).scenes;
   const limit=approach==='drama'?9:approach==='comedy'?12:10;
@@ -68,7 +68,7 @@ function scriptBeats(project,input,approach){
     const character=activeBible(project)?.characters.find(entry=>speakerKey(entry.identity.name)===key);
     const actor=assignedActor(project,key)??project.actors.find(actor=>actor.id===character?.actor);
     if(!actor)throw new Error('Assign '+speaker+' to a cast rig in Plan before directing this dialogue.');
-    for(const piece of dialogueParts(text,limit))result.push({actor:actor.id,text:piece,action:''});
+    for(const piece of dialogueParts(text,preserveDialogue?Infinity:limit))result.push({actor:actor.id,text:piece,action:''});
   }
   for(const scene of scenes){
     if(parsed.scenes.length)result.push({actor:'',text:'',action:scene.heading,establish:true});
@@ -120,7 +120,7 @@ function focalLength(shot,style){
   return fixed&&+fixed[1]>=8&&+fixed[1]<=600?+fixed[1]:nominal;
 }
 
-export function directorDraft(project,{mode,source,approach,input,planScene=0},model){
+export function directorDraft(project,{mode,source,approach,input,planScene=0,preserveDialogue=false},model){
   if(!own(directorApproaches,approach)||!['concept','script','redirect'].includes(mode))throw new Error('Choose a Director mode and approach.');
   const profile=activeBible(project);
   const {actors,entries}=castContext(project,profile);
@@ -133,7 +133,7 @@ export function directorDraft(project,{mode,source,approach,input,planScene=0},m
   }
   if(!current&&(!text||text.length>directorInputLimit))throw new Error('Enter one script excerpt or concept up to 24,000 characters.');
   const beats=current?(project.storyboard?.blocks??[]):
-    (mode==='concept'?conceptBeats(text,actors,approach):scriptBeats(project,text,approach));
+    (mode==='concept'?conceptBeats(text,actors,approach):scriptBeats(project,text,approach,preserveDialogue));
   if(!beats.length)throw new Error(current?'Add storyboard blocks first.':'No action or dialogue was found in the script.');
   if(beats.length>storyboardLimit)throw new Error('Direct a shorter excerpt. A storyboard can hold up to 32 blocks.');
   if(model&&(!Array.isArray(model.shots)||model.shots.length!==beats.length))throw new Error('The model must return one camera plan for each beat.');

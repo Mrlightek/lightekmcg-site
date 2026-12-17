@@ -1,6 +1,11 @@
 name: Studio desktop Intel Mac build
 
 on:
+  pull_request:
+    branches: [studio/standalone-desktop]
+    paths:
+      - 'studio-desktop/**'
+      - '.github/workflows/studio-desktop-macos.yml'
   push:
     branches: [studio/standalone-desktop]
     paths:
@@ -63,6 +68,7 @@ jobs:
           "studio-desktop/Lightek Studio.app/Contents/MacOS/LightekStudio" --verify-metal
 
   dependency-setup:
+    if: github.event_name == 'push'
     runs-on: macos-15-intel
     timeout-minutes: 14
     steps:
@@ -73,6 +79,7 @@ jobs:
         run: python3 studio-desktop/test/local-dependencies.py
 
   blender-setup:
+    if: github.event_name == 'push'
     runs-on: macos-15-intel
     timeout-minutes: 16
     steps:

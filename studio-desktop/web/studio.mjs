@@ -48,6 +48,7 @@ import {createPortraitPrep,hasCutout,loadPortrait} from './portrait-prep.mjs';
 import {applyPerformance} from './performance.mjs';
 import {autotracePortrait,characterFile,createCharacter,fitPortrait,openCharacterFile,portraitFile} from './characters.mjs';
 import {buildDraft,moveDraftActor,requestPlan,sceneContext} from './nevaeh.mjs';
+import {productionDraft,productionReadiness} from './lmmi.mjs';
 import {blankSequence,clipPositions,documentBytes,editLimits,readSequence,sceneFrames,sequenceAudioPositions,sequenceFrames,sourceAt} from './sequence.mjs';
 import {neutralLight,standardPractical} from './cinematography.mjs';
 import {sample,blankProject,readProject,fps,finishColors,chairNames,expressions,activeTake,lastAt,clamp,attachChair,setAnchors,horizontalOffsetLimit,groundSurfaces,cameraMoves,cameraGates,lensProfiles,actorPose,weatherPresets,pocketVoicePresets} from './project.mjs';
@@ -73,6 +74,7 @@ async function startStudio() {
   let sequence=blankSequence(), positions=[], sequenceFrame=0, clipId, sequenceDirty=false, sequenceLoading=false;
   let directorDraft=null, directorFrame=0, directorBusy=false, projectRevision=0;
   let directorRequest='',directorMode='studio',directorSource='',directorScene=0;
+  let productionSeconds=20;
   let player, playbackAttempt=0, bassOctave=2, beatPlaying=false;
   let exportHeight=540,queue=[],queueRunning=false,queueLoading=false,reviewStart=0,reviewEnd=null;
   let catalog=null,catalogPending=null,bibleChoice=0,bibleEpisode=0,packChoice=0,packSegment=0,productionReels=[],reelChoice=0;
@@ -164,7 +166,7 @@ async function startStudio() {
   const intelligenceEditor=id();
   let intelligenceLast=0, intelligenceBusy=false, intelligencePending=Promise.resolve();
   function publishIntelligenceActivity(interaction=false) {
-    const busy=Boolean(playing||exporting||beatPlaying||rackAudition||queueRunning);
+    const busy=Boolean(playing||exporting||beatPlaying||rackAudition||queueRunning||directorBusy);
     const now=Date.now();
     if(!interaction&&busy===intelligenceBusy&&(!busy||now-intelligenceLast<8000))return;
     if(interaction&&busy===intelligenceBusy&&now-intelligenceLast<1000)return;
@@ -1056,7 +1058,7 @@ async function startStudio() {
       const take=line&&activeTake(line);
       const actionShot=!readyBlock(block)&&block.director&&project.shots.some(shot=>shot.id===boardShotId(block.id)&&shot.start===from/fps);
       card.querySelector('.storyboard-state').textContent=job?.message??(
-        block.detached?'Detached from timeline':take?.alignment==='rhubarb'&&take.source==='storyboard'?'Pocket TTS and Rhubarb ready':line||actionShot?'On timeline':'Draft');
+        block.detached?'Detached from timeline':take?.alignment==='rhubarb'&&take.source==='storyboard'?'Dialogue and Rhubarb ready':line||actionShot?'On timeline':'Draft');
       const actor=project.actors.find(actor=>actor.id===block.actor);
       const preset=card.querySelector('[data-board-field=voice-preset]');
       preset.value=actor?pocketPreset(actor):'warm';
@@ -2257,7 +2259,15 @@ async function startStudio() {
       select('Interpret with','director-mode',[['studio','Studio commands'],['model','Local Ollama · '+caps.nevaehModel]],directorMode)+
       `<label>Direction<textarea id="director-request" aria-label="Direction" maxlength="600" rows="4" placeholder="Stage Nevaeh and Havic, and put the reaction shot after Havic’s line.">${escapeHTML(directorRequest)}</textarea></label>`+
       '<div class="actions">'+button(directorBusy?'Drafting…':'Draft scene','data-action="director-build" '+(directorBusy?'disabled':''))+'</div>';
-    if(!directorDraft)return heading('Nevaeh',inputs);
+    const productionScene=directorDraft?.production?directorDraft.scene:project;
+    const production=heading('LMMI production',
+      (source==='script'?field('Production duration (seconds)','director-production-seconds',productionSeconds,5,60,1)+
+        button('Draft production from screenplay','data-action="director-production" '+(directorBusy?'disabled':'')):'')+
+      (!directorDraft&&project.storyboard?.blocks.length?
+        button('Generate aligned dialogue with system voices','data-action="director-production-dialogue" '+(directorBusy?'disabled':'')):'')+
+      '<ul>'+productionReadiness(productionScene,caps).map(([name,state])=>
+        '<li><strong>'+escapeHTML(name)+'</strong> · '+escapeHTML(state)+'</li>').join('')+'</ul>');
+    if(!directorDraft)return heading('Nevaeh',inputs)+production;
     const {scene,source:method,marks,cutId,line,cutMinFrame,performance,performanceLine}=directorDraft;
     const stale=directorDraft.revision!==projectRevision;
     const cut=scene.shots.find(item=>item.id===cutId);
@@ -2277,13 +2287,14 @@ async function startStudio() {
       (stale?'<p>The source scene changed. Draft again to apply an updated version.</p>':'')+
       '<div class="actions">'+button('Apply draft','data-action="director-apply" '+(stale||directorBusy?'disabled':''))+
       button('Save draft copy','data-action="director-save"')+button('Discard draft','data-action="director-discard"')+'</div>';
-    return heading('Nevaeh',inputs)+heading('Draft review',review);
+    return heading('Nevaeh',inputs)+production+heading('Draft review',review);
   }
 
   function directorField(key,input,n) {
     if(key==='director-source'){directorSource=input.value;drawPanel();return;}
     if(key==='director-scene'){directorScene=n;return;}
     if(key==='director-mode'){directorMode=input.value;return;}
+    if(key==='director-production-seconds'){productionSeconds=n;return;}
     if(!directorDraft)return;
     const {scene,cutId}=directorDraft;
     if(key.startsWith('director-performance-')){
@@ -2317,6 +2328,39 @@ async function startStudio() {
 
   async function directorAction(key) {
     if(directorBusy)return;
+    if(key==='director-production'){
+      const next=productionDraft(project,{sceneIndex:directorScene,seconds:productionSeconds,id});
+      stop();directorDraft={...next,revision:projectRevision};directorFrame=0;
+      redraw();status('Production draft ready for review');return;
+    }
+    if(key==='director-production-dialogue'){
+      if(!caps.rhubarb)throw new Error('Enable Rhubarb in Local Dependency Setup.');
+      const source=project;
+      const lines=source.lines.filter(line=>{
+        const take=activeTake(line);
+        return !take||take.alignment!=='rhubarb'||!take.cues.length;
+      });
+      if(!lines.length){status('No unaligned storyboard dialogue');return;}
+      let revision=projectRevision;
+      directorBusy=true;publishIntelligenceActivity(true);drawPanel();
+      try{
+        for(const [index,line] of lines.entries()){
+          const actor=source.actors.find(actor=>actor.id===line.actor);
+          const voice=stockVoice(actor);
+          status('Aligning production dialogue '+(index+1)+' of '+lines.length+'…');
+          checkDialogueSlots(line,null);
+          const response=await api('voice',JSON.stringify({text:line.text,voice}));
+          const takes=await prepareDialogueTakes(await response.blob(),'LMMI system take',line.text,
+            {strict:true,blockLimit:line.plannedDuration});
+          if(project!==source||projectRevision!==revision||exporting||sequenceLoading)
+            throw new Error('The scene changed while generating dialogue. Review its timeline before retrying.');
+          appendDialogueTakes(line,takes);
+          mark();revision=projectRevision;
+        }
+        status('Production dialogue aligned');
+      }finally{directorBusy=false;publishIntelligenceActivity();redraw();}
+      return;
+    }
     if(key==='director-discard'){
       directorDraft=null;directorFrame=0;
       stop();redraw();status('Draft discarded');return;
@@ -2331,7 +2375,9 @@ async function startStudio() {
     if(key==='director-apply'&&directorDraft){
       if(directorDraft.revision!==projectRevision)throw new Error('The source scene changed. Draft again before applying.');
       const reviewFrame=directorFrame, performanceLine=directorDraft.performanceLine;
-      await showProject(readProject(directorDraft.scene),{preserveReferences:true});
+      await showProject(readProject(directorDraft.scene),{
+        preserveReferences:true,workspace:directorDraft.production?'Nevaeh':'Camera'
+      });
       if(performanceLine){lineId=performanceLine;tab='Voice';drawPanel();}
       mark();seek(reviewFrame);status('Nevaeh draft applied to the scene');return;
     }

@@ -710,6 +710,7 @@ post "/dashboard/vault/disable", to: "dashboard/vault#disable", as: :dashboard_v
 
 get "/dashboard/infrastructure/cloud", to: "dashboard/cloud_fleet#index", as: :dashboard_cloud_fleet
 post "/dashboard/infrastructure/cloud/register", to: "dashboard/cloud_fleet#register", as: :register_dashboard_cloud_fleet
+post "/dashboard/infrastructure/cloud/actions/:id/confirm", to: "dashboard/cloud_fleet#confirm", as: :confirm_dashboard_cloud_action
 post "/dashboard/infrastructure/cloud/link", to: "dashboard/cloud_fleet#link", as: :link_dashboard_cloud_fleet
 resources :dashboard_compute_providers, path: "/dashboard/infrastructure/providers", controller: "dashboard/compute_providers", only: %i[index show new create] do
   member do

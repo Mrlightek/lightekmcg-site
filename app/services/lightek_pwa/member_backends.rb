@@ -93,7 +93,9 @@ module LightekPwa
         site.with_lock do
           routing = site.manifest.to_h.fetch('pwa_pool_routing', {})
           pools = SharedPool.where(site: site, status: 'ready').order(:id).to_a
-          if routing['mode'] == 'round_robin'
+          if routing['mode'] == 'capacity'
+            pools = Gatekeeper::CloudPlacement.rank(pools.select { |pool| pool.operator == Policy.platform_operator(site) })
+          elsif routing['mode'] == 'round_robin'
             cursor = routing['last_pool_id'].to_i
             pools = pools.select { |pool| pool.id > cursor } + pools.select { |pool| pool.id <= cursor }
           elsif routing['default_pool_id'].present?
@@ -107,6 +109,7 @@ module LightekPwa
                 next
               end
               next if pool.occupied >= pool.max_members
+              next if routing['mode'] == 'capacity' && !Gatekeeper::CloudPlacement.eligible?(pool)
               key = SecureRandom.uuid
               MemberBackend.create!(site: site, user: user, shared_pool: pool, public_key: key,
                 hostname: "member-#{key.delete('-').first(20)}.#{site.host}")
@@ -125,9 +128,13 @@ module LightekPwa
     end
     def self.configure_routing!(site:, actor:, mode:, default_pool_id: nil)
       operator!(site, actor)
-      raise Unavailable, 'Choose a default server or round robin' unless %w[default round_robin].include?(mode)
+      raise Unavailable, 'Choose default, round robin or capacity-aware placement' unless %w[default round_robin capacity].include?(mode)
+      Gatekeeper::CloudFleet.authorize!(actor) if mode == 'capacity'
+      if mode == 'capacity' && Policy.platform_operator(site) != actor
+        raise Policy::Denied, 'Only the bound platform operator may enable capacity-aware placement'
+      end
       site.with_lock do
-        pool = SharedPool.where(site: site, status: 'ready').find(default_pool_id) if default_pool_id.present?
+        pool = SharedPool.where(site: site, status: 'ready').find(default_pool_id) if mode == 'default' && default_pool_id.present?
         pool&.isolated!
         raise Unavailable, 'Choose a ready default free-member server' if mode == 'default' && !pool
         site.update!(manifest: site.manifest.to_h.merge('pwa_pool_routing' => {'mode' => mode, 'default_pool_id' => pool&.id}))

@@ -20,6 +20,24 @@
     </table></div>
   </section>
   <section class="infra-panel">
+    <h2>Cloud action approvals</h2>
+    <p>Ask Nevaeh “Prepare cloud inventory on node #ID” or “Prepare cloud restart node #ID”. Power actions require a supported provider; stop and restart are blocked for registered workloads. Requests expire after 15 minutes.</p>
+    <% @cloud_actions.each do |operation| %>
+      <div id="cloud-action-<%= operation.id %>" class="infra-list-row">
+        <div><strong>#<%= operation.id %> · <%= operation.parameters['action'] %> · <%= operation.parameters['node_name'] %></strong>
+          <small><%= operation.result['state'].to_s.humanize %> · <%= operation.status %></small>
+          <% if operation.result['maintenance_action_id'] %><small>Agent check #<%= operation.result['maintenance_action_id'] %> — awaiting separate endpoint evidence.</small><% end %></div>
+        <% if operation.status == "queued" && operation.created_at >= 15.minutes.ago %>
+          <%= form_with url: confirm_dashboard_cloud_action_path(operation), local: true do |f| %>
+            <%= f.label :confirmation, "Type #{operation.parameters['action']} #{operation.parameters['node_name']}" %>
+            <%= f.text_field :confirmation, required: true, autocomplete: "off" %>
+            <%= f.submit "Confirm action", class: "infra-button" %>
+          <% end %>
+        <% end %>
+      </div>
+    <% end %>
+  </section>
+  <section class="infra-panel">
     <h2>Register an owned server</h2>
     <p>Register an existing Linux guest or physical machine you control, including UTM. Registration creates inventory and an agent token only; no VM, SSH credential, or provider resource is created.</p>
     <%= form_with url: register_dashboard_cloud_fleet_path, local: true, data: {turbo: false} do |f| %>

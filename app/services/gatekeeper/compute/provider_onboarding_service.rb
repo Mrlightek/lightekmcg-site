@@ -15,7 +15,8 @@ module Gatekeeper
           openapi_url: attrs["openapi_url"].presence,
           credential_secret_slug: attrs["credential_secret_slug"].presence,
           status: "draft",
-          capabilities: DEFAULT_CAPABILITIES,
+          capabilities: attrs.fetch("slug").parameterize(separator: "_") == "ssdnodes" && attrs["adapter_type"] == "builtin" ?
+            DEFAULT_CAPABILITIES.merge(Providers::SsdNodesAdapter::CAPABILITIES.index_with(true)) : DEFAULT_CAPABILITIES,
           configuration: {},
           metadata: { "created_by" => requested_by, "onboarding_state" => "needs_capability_mapping" }
         )

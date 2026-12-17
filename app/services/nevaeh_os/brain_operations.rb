@@ -76,6 +76,8 @@ module NevaehOs
     def catalog
       [
         { system: "LTI + Gatekeeper", capability: Gatekeeper::CloudFleet::CAPABILITY, status: "authorized_fleet_review", task: "Review Lightek cloud fleet (super administrator with fresh MFA)" },
+        { system: "LTI + Gatekeeper", capability: Gatekeeper::CloudActions::CAPABILITY, status: "owner_approval_required", task: "Prepare cloud inventory, patch-check, backup-check, start, stop or restart on node #ID" },
+        { system: "LTI + Gatekeeper", capability: Gatekeeper::CloudPlacement::CAPABILITY, status: "authorized_placement_and_recovery_review", task: "Review cloud placement for website #ID or review cloud migration #ID" },
         { system: "LTI", capability: GCD, status: "native_calculation", task: "Calculate greatest common divisor" },
         { system: "LTI + experiential learning", capability: BrainConversation::LEARN, status: "authorized_dispatch", task: "Independently verify a GCD and retain the reasoning receipt (/brain learn)" },
         { system: "LSI", capability: POWER, status: "native_calculation", task: "Model power and battery requirements" },

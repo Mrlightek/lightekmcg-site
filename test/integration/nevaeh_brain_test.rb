@@ -298,6 +298,17 @@ class NevaehBrainTest < ActionDispatch::IntegrationTest
       assert_equal "investigate_sustained_utilization", result.dig("recommendations", 0, "action")
       refute_includes result.to_json, token
       refute result.fetch("production_changes")
+      prepared = ask_brain("Prepare cloud inventory on node ##{node.id}").fetch("brain_result")
+      assert_equal "awaiting_owner_approval", prepared.fetch("state")
+      operation = GatekeeperOperation.find(prepared.fetch("operation_id"))
+      assert_difference "ItDeviceMaintenanceAction.count", 1 do
+        post confirm_dashboard_cloud_action_path(operation), params: {confirmation: "inventory #{node.name}"}
+        assert_response :redirect
+      end
+      assert_equal "agent_check_approved", operation.reload.result.fetch("state")
+      assert_no_difference "ItDeviceMaintenanceAction.count" do
+        post confirm_dashboard_cloud_action_path(operation), params: {confirmation: "inventory #{node.name}"}
+      end
       device.update!(last_seen_at: 20.minutes.ago)
       result = ask_brain("Review Lightek cloud fleet node ##{node.id}").fetch("brain_result")
       assert_equal "stale_or_offline", result.dig("nodes", 0, "telemetry", "status")

@@ -24,7 +24,7 @@
     <% elsif @starter_error %><p><%= @starter_error %></p><% end %>
     <% routing = @site.manifest.to_h.fetch('pwa_pool_routing', {}) %>
     <%= form_with url: routing_dashboard_pwa_revenue_path(site_id: @site.id), data: {turbo: false} do %>
-      <label>New-member placement <%= select_tag :mode, options_for_select([['Default server', 'default'], ['Round robin across ready servers', 'round_robin']], routing.fetch('mode', 'default')) %></label>
+      <label>New-member placement <%= select_tag :mode, options_for_select([['Default server', 'default'], ['Round robin across ready servers', 'round_robin'], ['Capacity-aware (fresh CPU, memory and disk)', 'capacity']], routing.fetch('mode', 'default')) %></label>
       <label>Default free-member server <%= select_tag :default_pool_id, options_for_select(@shared_pools.select { |pool| pool.status == 'ready' }.map { |pool| [pool.name, pool.id] }, routing['default_pool_id']), include_blank: 'Choose a ready server' %></label>
       <%= submit_tag 'Save free-member placement' %>
     <% end %>
@@ -45,7 +45,7 @@
       <p>This provisions a new paid server with the selected provider. The live provider price must fit this budget.</p><%= submit_tag 'Create separate shared server' %>
     <% end %>
     </details>
-    <table><thead><tr><th>Member</th><th>State</th><th>Migration</th><th>Recovery</th></tr></thead><tbody><% @member_backends.each do |backend| %><tr><td><%= backend.user.full_name %></td><td><%= backend.status %></td><td><%= backend.migration_receipt['state'] %></td><td><%= backend.error_code %><%= button_to 'Retry setup', retry_backend_dashboard_pwa_revenue_path(site_id: @site.id, backend_id: backend.id) %><% if backend.status == 'migrating' && !%w[activated committed complete].include?(backend.migration_receipt['state']) %><%= button_to 'Restore retained source', rollback_backend_dashboard_pwa_revenue_path(site_id: @site.id, backend_id: backend.id) %><% end %></td></tr><% end %></tbody></table>
+    <table><thead><tr><th>Member</th><th>State</th><th>Migration</th><th>Recovery</th></tr></thead><tbody><% @member_backends.each do |backend| %><tr id="cloud-backend-<%= backend.id %>"><td><%= backend.user.full_name %></td><td><%= backend.status %></td><td><%= backend.migration_receipt['state'] %></td><td><%= backend.error_code %><%= button_to 'Retry setup', retry_backend_dashboard_pwa_revenue_path(site_id: @site.id, backend_id: backend.id) %><% if backend.status == 'migrating' && !%w[activated committed complete].include?(backend.migration_receipt['state']) %><%= button_to 'Restore retained source', rollback_backend_dashboard_pwa_revenue_path(site_id: @site.id, backend_id: backend.id) %><% end %></td></tr><% end %></tbody></table>
   </section>
   <section><h2>Channel publishing</h2><p>Select and verify the central channel in Platform launch setup above, then enable original-video uploads. Central credentials stay in Vault.</p>
     <table><thead><tr><th>Creator / post</th><th>State</th><th>Video</th><th>Recovery</th></tr></thead><tbody><% @youtube_uploads.each do |upload| %><tr><td><%= upload.user_id %> / <%= upload.source_post_id %></td><td><%= upload.status %></td><td><%= upload.video_id %></td><td><%= upload.error_code %></td></tr><% end %></tbody></table>

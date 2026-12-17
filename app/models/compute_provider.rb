@@ -16,6 +16,7 @@ class ComputeProvider < ApplicationRecord
   end
 
   def capability?(name)
+    return false if slug == "ssdnodes" && adapter_type == "builtin" && !Gatekeeper::Compute::Providers::SsdNodesAdapter::CAPABILITIES.include?(name.to_s)
     capabilities.to_h[name.to_s] == true
   end
 

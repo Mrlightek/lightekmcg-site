@@ -33,6 +33,26 @@ const renderReplyText=(node,result)=>{
   link.textContent='Open experiment #'+mission.coding_session_id+' in AI Coder ↗';
   node.append(document.createElement('br'),link);
  }
+ const review=result.brain_result;
+ const safeId=value=>Number.isSafeInteger(value)&&value>0;
+ let reviewLabel=null,expected=null;
+ if(result.provider==='native'&&result.status==='cloud_action_review'&&safeId(review?.operation_id)){
+  expected='/dashboard/infrastructure/cloud#cloud-action-'+review.operation_id;
+  reviewLabel='Review cloud action #'+review.operation_id;
+ }else if(result.provider==='native'&&result.status==='cloud_placement_review'&&safeId(review?.site_id)){
+  expected='/dashboard/pwa/revenue?site_id='+review.site_id;
+  reviewLabel='Open hosting placement controls';
+ }else if(result.provider==='native'&&result.status==='cloud_migration_review'&&safeId(review?.site_id)&&safeId(review?.backend_id)){
+  expected='/dashboard/pwa/revenue?site_id='+review.site_id+'#cloud-backend-'+review.backend_id;
+  reviewLabel='Open migration recovery';
+ }
+ if(expected&&review.review_path===expected){
+  const link=document.createElement('a');
+  link.className='experiment-link';
+  link.href=expected;
+  link.textContent=reviewLabel;
+  node.append(document.createElement('br'),link);
+ }
 };
 window.NevaehReplyText=renderReplyText;
 class Presence extends HTMLElement{

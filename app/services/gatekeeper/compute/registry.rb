@@ -3,7 +3,8 @@ module Gatekeeper
     class Registry
       BUILTINS = {
         "linode" => "Gatekeeper::Compute::Providers::LinodeAdapter",
-        "ovh" => "Gatekeeper::Compute::Providers::OvhAdapter"
+        "ovh" => "Gatekeeper::Compute::Providers::OvhAdapter",
+        "ssdnodes" => "Gatekeeper::Compute::Providers::SsdNodesAdapter"
       }.freeze
 
       def self.build(provider, requested_by: "system", operation_id: nil)

@@ -59,7 +59,7 @@ module Lightek
     end
 
     def color_mode(io, env)
-      return nil if env.key?("NO_COLOR")
+      return nil if env.key?("NO_COLOR") || env["LIGHTEK_TERMINAL_ART"] == "ascii"
 
       # Ruby's stdout may report nil for the external encoding on macOS.
       encoding = io.external_encoding || Encoding.default_external
@@ -126,7 +126,7 @@ module Lightek
 
       file = "guardian-panel-#{full ? 'full' : 'compact'}-#{color}.ansi"
       rows = File.readlines(File.join(ART, file), encoding: "UTF-8", chomp: true)
-      return nil unless rows.length == height && rows.all? { |row| row.gsub(SGR, "").match?(/\A▀{#{width}}\z/) }
+      return nil unless rows.length == height && rows.all? { |row| row.gsub(SGR, "").match?(/\A[ \u2801-\u28ff]{#{width}}\z/) }
 
       rows
     rescue SystemCallError, IOError, ArgumentError

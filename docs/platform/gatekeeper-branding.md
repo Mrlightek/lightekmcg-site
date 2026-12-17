@@ -23,7 +23,7 @@ export LIGHTEK_VAULT_MASTER_KEY_FILE="$HOME/.lightek-vault-dev.key"
 LLM_ENABLED=false bin/dev
 ```
 
-The startup banner is a two-column Gatekeeper portrait/status panel. It fits a standard 80×24 macOS Terminal in 18 lines, including the border; 99×31 or larger gets a full-body portrait. It uses native Unicode half-block cells with separately authored palette and truecolor assets, and falls back to a hand-drawn ASCII guardian when colors or UTF-8 are unavailable. Very narrow or short terminals and redirected logs show plain status lines instead. Ruby stdout may report a nil encoding; the renderer checks the process default external encoding before falling back. The artwork does not imply readiness. `NO_COLOR=1` disables color; `LIGHTEK_BOOT_BANNER=0` skips the banner. No external rendering tool or model is required at startup.
+The startup banner is a two-column Gatekeeper portrait/status panel. It fits a standard 80×24 macOS Terminal in 18 lines, including the border; 99×31 or larger gets a full-body portrait. The Gatekeeper portrait is a hand-authored terminal engraving, drawn as layered curves referencing the approved artwork. Unicode Braille pattern cells provide a 2×4 dot grid per character, rather than the earlier 1×2 rectangular pixels; the compact 29×16-cell artwork uses a 58×64 sampling grid with sapphire outlines, silver staff, luminous eyes and dark negative space. The full version uses 80×88 dots. The fixed layout and status text remain unchanged. Palette and truecolor assets use matching dark backgrounds. It falls back to a hand-drawn ASCII guardian when colors or UTF-8 are unavailable; if a terminal font cannot display the engraving, use `LIGHTEK_TERMINAL_ART=ascii`. Very narrow or short terminals and redirected logs show plain status lines instead. Ruby stdout may report a nil encoding; the renderer checks the process default external encoding before falling back. The artwork does not imply readiness. `NO_COLOR=1` disables color; `LIGHTEK_BOOT_BANNER=0` skips the banner. No external rendering tool or model is required at startup.
 
 Preview the banner without starting the services:
 
@@ -31,7 +31,7 @@ Preview the banner without starting the services:
 LLM_ENABLED=false ruby -r ./lib/lightek/boot_banner -e 'Lightek::BootBanner.print!(environment: "development")'
 ```
 
-To rebuild the color assets from the approved PNG, run `python3 script/lightek/build_guardian_terminal_art.py` in a build environment with Pillow installed. The shipped assets are precomputed, so Ruby startup does not require Python or Pillow. The next Cloud OS branding build also receives the clarified monochrome guardian for console/MOTD usage.
+To rebuild the color assets from the hand-authored curve source, run `python3 script/lightek/build_guardian_terminal_art.py` in a build environment with Pillow installed. The shipped assets are precomputed, so Ruby startup does not require Python or Pillow. The next Cloud OS branding build also receives the clarified monochrome guardian for console/MOTD usage.
 
 ## Lightek Cloud — owned Ubuntu image candidate
 

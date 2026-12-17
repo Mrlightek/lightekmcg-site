@@ -40,13 +40,15 @@ class LightekBootBannerTest < Minitest::Test
     refute_includes output, "never-display"
     refute_includes output, "\e["
     refute_includes output, "▀"
+    refute_match(/[\u2801-\u28ff]/, output)
   end
 
   def test_mac_terminal_with_unspecified_stdout_encoding
     output = render(terminal(encoding: nil), {"TERM" => "xterm-256color", "TERM_PROGRAM" => "Apple_Terminal", "LLM_ENABLED" => "false"})
     assert_panel_fits(output, 78, 18)
     assert_includes output, "\e[38;5;"
-    assert_includes output, "▀"
+    assert_match(/[\u2801-\u28ff]/, output)
+    refute_includes output, "▀"
     assert_includes output, "disabled (native-only)"
     refute_includes output, "\e[38;2;"
   end
@@ -56,13 +58,16 @@ class LightekBootBannerTest < Minitest::Test
     assert_panel_fits(output, 96, 24)
     assert_includes output, "\e[38;2;"
     assert_includes output, ";48;2;"
+    assert_match(/[\u2801-\u28ff]/, output)
+    refute_includes output, "▀"
   end
 
   def test_no_color_non_utf8_terminal_and_opt_out
     [
       [terminal, {"TERM" => "xterm-256color", "NO_COLOR" => ""}],
       [terminal(encoding: Encoding::US_ASCII), {"TERM" => "xterm-256color"}],
-      [terminal, {"TERM" => "vt100"}]
+      [terminal, {"TERM" => "vt100"}],
+      [terminal, {"TERM" => "xterm-256color", "LIGHTEK_TERMINAL_ART" => "ascii"}]
     ].each do |io, settings|
       output = render(io, settings)
       assert_panel_fits(output, 78, 18)
@@ -90,7 +95,9 @@ class LightekBootBannerTest < Minitest::Test
         art = File.readlines(File.join(Lightek::BootBanner::ART, "guardian-panel-#{name}-#{mode}.ansi"), chomp: true)
         assert_equal height, art.length
         art.each do |line|
-          assert_equal "▀" * width, clean(line)
+          assert_equal width, clean(line).length
+          assert_match(/\A[ \u2801-\u28ff]+\z/, clean(line))
+          refute_includes line, "▀"
           assert line.end_with?("\e[0m")
         end
       end

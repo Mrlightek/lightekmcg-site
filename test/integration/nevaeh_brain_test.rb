@@ -319,6 +319,51 @@ class NevaehBrainTest < ActionDispatch::IntegrationTest
     refute response.successful?
   end
 
+  test "native server provisioning requires a reviewed catalog and exact owner confirmation" do
+    sign_in_with_password(self, @actor, password: @password)
+    provider = ComputeProvider.find_or_initialize_by(slug: "linode")
+    provider.update!(name: "Synthetic Linode", adapter_type: "builtin", adapter_class: nil, status: "active",
+      health_status: "healthy", credential_secret_slug: "synthetic-compute", capabilities: {"provision_node" => true})
+    catalog = {"regions" => [{"id" => "us-test", "status" => "ok"}],
+      "images" => [{"id" => "linode/ubuntu24.04", "status" => "available"}],
+      "plans" => [{"id" => "g6-standard-1", "monthly_cents" => 500}]}
+    label = "lab-#{SecureRandom.hex(4)}"
+    command = "Spin up server #{label} on linode region us-test plan g6-standard-1 image linode/ubuntu24.04 budget 600 cents"
+    Llm::Client.stub(:chat, ->(*) { flunk "Provisioning must not call Ollama" }) do
+      Gatekeeper::Compute::LinodeCatalogService.stub(:call, catalog) do
+        Gatekeeper::Compute::ProvisioningExecutionService.stub(:call, ->(**) { flunk "No allocation without confirmation" }) do
+          assert_no_difference "GatekeeperNode.count" do
+            result = ask_brain(command).fetch("brain_result")
+            assert_equal "pending", result.fetch("approval_status")
+            assert_equal 500, result.fetch("estimated_monthly_cost_cents")
+            request = ProvisioningRequest.find(result.fetch("provisioning_request_id"))
+            assert_equal dashboard_provisioning_request_path(request), result.fetch("review_path")
+            post approve_and_provision_dashboard_provisioning_request_path(request), params: {confirmation: "wrong"}
+            assert_response :redirect
+            assert_equal "pending", request.reload.approval_status
+            post approve_dashboard_provisioning_request_path(request)
+            assert_response :redirect
+            assert_equal "pending", request.reload.approval_status
+            changed = catalog.merge("plans" => [{"id" => "g6-standard-1", "monthly_cents" => 550}])
+            Gatekeeper::Compute::LinodeCatalogService.stub(:call, changed) do
+              post approve_and_provision_dashboard_provisioning_request_path(request), params: {confirmation: label}
+              assert_response :redirect
+              assert_equal "pending", request.reload.approval_status
+            end
+          end
+        end
+        request = ProvisioningRequest.find_by!(node_label: label)
+        calls = 0
+        fake = ->(**args) { calls += 1; assert_equal @actor, args.fetch(:native_actor); Struct.new(:id).new(123) }
+        Gatekeeper::Compute::ProvisioningExecutionService.stub(:call, fake) do
+          2.times { post approve_and_provision_dashboard_provisioning_request_path(request), params: {confirmation: label} }
+        end
+        assert_equal 1, calls
+        assert_equal "approved", request.reload.approval_status
+      end
+    end
+  end
+
   test "LTI mission prepares actual source artifacts without promoting code or claiming sandbox execution" do
     sign_in_with_password(self, @actor, password: @password)
     assert_no_difference ["DymondBank::Transaction.count", "NevaehOsAction.count"] do

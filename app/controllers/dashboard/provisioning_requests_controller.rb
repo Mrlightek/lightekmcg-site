@@ -3,7 +3,9 @@ class Dashboard::ProvisioningRequestsController < DymondDash::ApplicationControl
   protect_from_forgery with: :exception
   before_action :require_super_admin!
   before_action :load_staging_options, only: %i[new prepare_staging]
-  before_action :set_request, only: %i[show configure approve reject execute verify approve_destroy destroy]
+  before_action :set_request, only: %i[show configure approve reject execute approve_and_provision verify approve_destroy destroy]
+  before_action :authorize_native_request!, except: %i[index new prepare_staging create]
+  before_action :protect_native_request!, only: %i[configure approve execute]
   before_action :protect_staging_request!, only: %i[configure execute]
 
   def index
@@ -90,6 +92,17 @@ class Dashboard::ProvisioningRequestsController < DymondDash::ApplicationControl
                 alert: "Provisioning failed: #{e.message}"
   end
 
+  def approve_and_provision
+    node = Gatekeeper::CloudProvisioning.approve_and_execute!(actor: current_user, request: @request, confirmation: params.require(:confirmation))
+    redirect_to dashboard_provisioning_request_path(@request), status: :see_other,
+      notice: "Provider node allocated and registered as Gatekeeper node #{node.id}. Agent enrollment is not verified."
+  rescue LightekPwa::Policy::Denied
+    render plain: "Fresh direct MFA is required.", status: :forbidden
+  rescue StandardError
+    redirect_to dashboard_provisioning_request_path(@request), status: :see_other,
+      alert: "Provisioning did not complete. Check this receipt; do not retry an uncertain allocation."
+  end
+
   def verify
     result = Gatekeeper::Compute::NodeVerificationService.call(
       request: @request,
@@ -136,6 +149,12 @@ class Dashboard::ProvisioningRequestsController < DymondDash::ApplicationControl
   def decide!(disposition)
     @request.with_lock do
       metadata = @request.metadata
+      if metadata.to_h[Gatekeeper::CloudProvisioning::KEY]
+        Gatekeeper::CloudProvisioning.authorize_request!(current_user, @request)
+        unless disposition == "rejected" && @request.approval_status == "pending" && @request.execution_status == "awaiting_approval"
+          raise Gatekeeper::Compute::StagingRequests::Invalid, "Only a pending native request can be rejected here"
+        end
+      end
       if @request.metadata.to_h["release_assurance_staging"]
         unless @request.approval_status == "pending" && @request.execution_status == "awaiting_approval"
           raise Gatekeeper::Compute::StagingRequests::Invalid, "Only pending staging requests can be decided"
@@ -160,6 +179,19 @@ class Dashboard::ProvisioningRequestsController < DymondDash::ApplicationControl
       notice: "Provisioning request #{disposition}."
   rescue Gatekeeper::Compute::StagingRequests::Invalid, Gatekeeper::WebsiteDeployment::Invalid => error
     redirect_to dashboard_provisioning_request_path(@request), alert: error.message, status: :see_other
+  end
+
+  def authorize_native_request!
+    return unless @request.metadata.to_h[Gatekeeper::CloudProvisioning::KEY]
+    Gatekeeper::CloudProvisioning.authorize_request!(current_user, @request)
+  rescue LightekPwa::Policy::Denied, ArgumentError
+    render plain: "Fresh owner authorization is required.", status: :forbidden
+  end
+
+  def protect_native_request!
+    return unless @request.metadata.to_h[Gatekeeper::CloudProvisioning::KEY]
+    redirect_to dashboard_provisioning_request_path(@request), status: :see_other,
+      alert: "Use the native provisioning review and exact-label confirmation."
   end
 
   def protect_staging_request!

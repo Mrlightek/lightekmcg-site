@@ -39,6 +39,9 @@ const renderReplyText=(node,result)=>{
  if(result.provider==='native'&&result.status==='cloud_action_review'&&safeId(review?.operation_id)){
   expected='/dashboard/infrastructure/cloud#cloud-action-'+review.operation_id;
   reviewLabel='Review cloud action #'+review.operation_id;
+ }else if(result.provider==='native'&&result.status==='cloud_provision_review'&&safeId(review?.provisioning_request_id)){
+  expected='/dashboard/infrastructure/provisioning/'+review.provisioning_request_id;
+  reviewLabel='Review server provisioning #'+review.provisioning_request_id;
  }else if(result.provider==='native'&&result.status==='cloud_placement_review'&&safeId(review?.site_id)){
   expected='/dashboard/pwa/revenue?site_id='+review.site_id;
   reviewLabel='Open hosting placement controls';

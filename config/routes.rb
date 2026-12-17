@@ -837,6 +837,7 @@ resources :dashboard_provisioning_requests,
     post :approve
     post :reject
     post :execute
+    post :approve_and_provision
     post :verify
     post :approve_destroy
     post :destroy

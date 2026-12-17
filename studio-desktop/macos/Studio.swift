@@ -4,6 +4,7 @@ import WebKit
 
 final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
     private var window: NSWindow!
+    private var startupView: NSView?
     private weak var webView: WKWebView?
     private var process: Process?
     private var origin: URL?
@@ -298,12 +299,71 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
                 source: "window.lightekMetalProfile = \(script)", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         }
         window.contentView = content
+        showStartupBrand(in: content)
         NotificationCenter.default.addObserver(self, selector: #selector(windowDidResize(_:)),
                                                name: NSWindow.didResizeNotification, object: window)
         window.center()
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         launch(webView)
+    }
+
+    private func showStartupBrand(in content: NSView) {
+        let cover = NSView(frame: content.bounds)
+        cover.autoresizingMask = [.width, .height]
+        cover.wantsLayer = true
+        cover.layer?.backgroundColor = NSColor(srgbRed: 0.031, green: 0.051, blue: 0.098, alpha: 1).cgColor
+
+        let image = NSImageView()
+        if let url = Bundle.main.url(forResource: "Gatekeeper-Master", withExtension: "png") {
+            image.image = NSImage(contentsOf: url)
+        }
+        image.imageScaling = .scaleProportionallyUpOrDown
+        image.setAccessibilityLabel("Gatekeeper sapphire guardian")
+        image.translatesAutoresizingMaskIntoConstraints = false
+        let title = NSTextField(labelWithString: "LIGHTEK STUDIO")
+        title.font = NSFont.systemFont(ofSize: 30, weight: .semibold)
+        title.textColor = .white
+        title.alignment = .center
+        let detail = NSTextField(labelWithString: "Starting the local production workspace…")
+        detail.font = NSFont.systemFont(ofSize: 14, weight: .regular)
+        detail.textColor = NSColor(srgbRed: 0.67, green: 0.76, blue: 0.90, alpha: 1)
+        detail.alignment = .center
+        let progress = NSProgressIndicator()
+        progress.style = .spinning
+        progress.controlSize = .small
+        progress.startAnimation(nil)
+        let stack = NSStackView(views: [image, title, detail, progress])
+        stack.orientation = .vertical
+        stack.alignment = .centerX
+        stack.spacing = 14
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        cover.addSubview(stack)
+        content.addSubview(cover, positioned: .above, relativeTo: nil)
+        NSLayoutConstraint.activate([
+            stack.centerXAnchor.constraint(equalTo: cover.centerXAnchor),
+            stack.centerYAnchor.constraint(equalTo: cover.centerYAnchor),
+            image.widthAnchor.constraint(equalToConstant: 270),
+            image.heightAnchor.constraint(equalToConstant: 300)
+        ])
+        startupView = cover
+    }
+
+    private func dismissStartupBrand() {
+        startupView?.removeFromSuperview()
+        startupView = nil
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        dismissStartupBrand()
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        if startupView != nil { showError("Studio could not load its local workspace: \(error.localizedDescription)") }
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        if startupView != nil { showError("Studio could not load its local workspace: \(error.localizedDescription)") }
     }
 
     private func launch(_ webView: WKWebView) {
@@ -569,6 +629,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
     func applicationWillTerminate(_ notification: Notification) { process?.interrupt() }
 
     private func showError(_ message: String) {
+        dismissStartupBrand()
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = message

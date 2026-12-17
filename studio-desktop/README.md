@@ -1,5 +1,9 @@
 # Lightek Studio Desktop
 
+<img src="web/assets/gatekeeper-icon.png" width="112" alt="Lightek Gatekeeper emblem">
+
+The native macOS build displays the sapphire guardian during local workspace startup; it dismisses the splash when the first page loads or an error is presented. This is branding, not proof of backend connectivity. The app icon and browser workspace use the same emblem. No API endpoint or environment configuration is changed by this branding work.
+
 Studio Desktop 0.1 is an offline 2.5D production build. The included **Signed** scene is a 20-second Nerd Gang workflow test. The portraits come from the Studio 3.4.9 sample cast and stand in for Nevaeh and Havic.
 
 

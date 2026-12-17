@@ -29,7 +29,7 @@ cp chibi_cpu/*.py chibi_cpu/*.json chibi_cpu/*.md chibi_cpu/*.sh chibi_cpu/VERSI
 cp -R chibi_cpu/dgl chibi_cpu/patches chibi_cpu/schema "$ltk_chibi/"
 mkdir -p "$ltk_app/Contents/Resources/dialogue"
 cp dialogue/*.py dialogue/pose_vision.js "$ltk_app/Contents/Resources/dialogue/"
-cp macos/Stage3D.metal macos/AppIcon.icns "$ltk_app/Contents/Resources/"
+cp macos/Stage3D.metal macos/AppIcon.icns macos/Gatekeeper-Master.png "$ltk_app/Contents/Resources/"
 mkdir -p "$ltk_app/Contents/Resources/dependencies"
 cp ../public/lightek/studio-music-core.js ../docker/studio-media/voice/clone.py "$ltk_app/Contents/Resources/dependencies/"
 cp dependencies/Lightek-Studio-Blender-3.6-v3.4.4.zip ../blender/lightek_workspace_addon/headless.py "$ltk_app/Contents/Resources/dependencies/"

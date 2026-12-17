@@ -2373,8 +2373,9 @@ async function startStudio() {
   }
 
   function characterPanel(heading,actor) {
-    const custom=actor?.art.startsWith('data:');
+    const custom=actor?.art.startsWith('data:')&&!actor.illustrated;
     const actions='<div class="actions">'+button('New portrait character','data-action="character-new"')+
+      button('Add Gatekeeper','data-action="character-gatekeeper"')+
       button('Saved resources','data-action="character-library"')+
       button('3D Character Workshop','data-action="character-workshop"')+
       button('Import character','data-action="character-import"')+
@@ -2385,7 +2386,7 @@ async function startStudio() {
       '<div class="actions">'+button('Prepare current portrait','data-action="character-prepare"')+
         (window.webkit?.messageHandlers?.portraitFit?button('Fit mouth with Vision','data-action="character-fit"'):'')+'</div>':'';
     if(!actor)return heading('Character creator',actions.replace(button('Save character','data-action="character-save"'),''));
-    return heading('Character creator',actions+textField('Character name','character-name',actor.name,100)+
+    return heading('Character creator',actions+(actor.illustrated?'<p>Illustrated cast member — stage movement only; facial and garment rig not authored.</p>':'')+textField('Character name','character-name',actor.name,100)+
       select('Stock voice','character-voice',[['warm','Warm'],['deep','Deep']],actor.voice ?? (actor.id==='nevaeh'?'warm':'deep'))+portrait);
   }
 
@@ -2517,6 +2518,10 @@ async function startStudio() {
 
   async function characterAction(key) {
     if(key==='character-library'){await libraryBrowser();return;}
+    if(key==='character-gatekeeper'){
+      const next={...createCharacter(id(),'Gatekeeper','assets/gatekeeper.png'),illustrated:true};
+      await installCharacter(next);return;
+    }
     if(key==='character-new'){artworkImport=false;$('character-portrait-file').click();return;}
     if(key==='character-import'){$('character-file').click();return;}
     const actor=selectedActor();
@@ -2527,6 +2532,7 @@ async function startStudio() {
       if(await download(blob,cleanName(actor.name)+'.ltkactor'))status('Character saved');
       return;
     }
+    if(actor.illustrated)throw new Error('Illustrated cast members preserve their original face and artwork; use a separate rigged character for facial animation.');
     if(key==='character-mark'){
       const source=project, revision=projectRevision;
       const guide=await preparePortrait(actor.art,{...actor,markOnly:true});

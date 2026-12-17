@@ -10,6 +10,8 @@ on:
       - 'scripts/lightek_backup_restore.py'
       - 'scripts/lightek_live_restore.py'
       - 'scripts/lightek_native_patch.py'
+      - 'scripts/lightek_apt_patch.py'
+      - 'scripts/lightek_apt_worker.py'
       - 'script/lightek/build_owned_ubuntu_image.sh'
       - 'public/lightek/brand/**'
       - 'lib/lightek/brand/**'

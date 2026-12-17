@@ -54,8 +54,67 @@ The image builder now installs `lightek-gatekeeper-agent` offline, with no insta
 2. From the guest run `sudo lightek-enroll` and enter the HTTPS endpoint (including /gatekeeper/device), identifier and token when prompted. For a lab CA, install its independently verified public certificate into the guest OS trust store first; do not disable TLS verification.
 3. Confirm `systemctl status lightek-agent.timer` and look for fresh agent-reported telemetry in Cloud Fleet. The oneshot service is normally inactive between runs. Reboot and verify fresh evidence again. The registration creates the node/agent association; no separate link should be needed for a newly registered node.
 4. Ask Nevaeh "Prepare cloud inventory on node #ID"; approve on the Cloud Fleet page, then refresh to inspect the actual endpoint receipt. Try patch-check the same way. Missing, expired, warning and unavailable evidence are not success.
-5. On an idle owned lab node, ask "Prepare cloud deploy-patch on node #ID target package=version" with an independently selected exact version. Review the exact target and confirmation phrase. The existing endpoint consent page must still approve that exact action; scheduled execution uses a short window. This is not yet unattended patch execution. The packaged timer deliberately cannot elevate privileges, so patch reports unavailable/failed until a separately reviewed privileged worker, local pin and recovery policy are configured. Never remove NoNewPrivileges or grant general sudo as a shortcut. A successful native patch report requires dpkg readback of the exact approved version.
+5. On an idle owned lab node, ask "Prepare cloud deploy-patch on node #ID target package=version" with an independently selected exact version. Review the exact target and confirmation phrase. The existing endpoint consent page must still approve that exact action; scheduled execution uses a short window. The regular timer cannot elevate privileges. Alpha 2 now includes the separate, disabled-by-default exact-target APT worker described below. Never remove NoNewPrivileges or grant general sudo as a shortcut. A successful native patch report requires dpkg readback of the exact approved version.
 
 Existing Alpha 1 manual configurations under /etc/systemd/system override packaged units. Do not re-enroll an already enrolled VM with the new command or overwrite credentials. Review migration of the manual files separately. Normal package removal stops the timer but preserves enrollment configuration for explicit recovery/revocation. Do not clone an enrolled disk.
 
 CI package assertions check inactive credential-free packaging and Python/shell syntax. Image boot, enrollment, reboot, consent, execution, readback and recovery still require runtime acceptance. No production release or deployment is implied.
+
+### Opt-in Linux exact-target patch worker
+
+This is a lab acceptance candidate, not a general remote root shell or a complete
+fleet maintenance workflow. Use a disposable idle DEV-02 guest and take a
+recoverable VM snapshot using the host before enabling it. Keep DEV-01 intact.
+The golden image has no pin, no credentials, and neither timer is auto-enabled.
+After successful enrollment, the normal agent continues as the unprivileged
+service account and skips APT deployment claims. The root service directly polls
+the same authenticated HTTPS Gatekeeper endpoint, claims only a consented,
+unexpired APT action, and checks the claim's exact target against a root-owned
+local pin. It rechecks the pin and deadline before calling dpkg. The existing
+installer simulates the upgrade, rejects changes to other packages or removals,
+and checks the installed target. The broker does not receive arbitrary commands
+from the unprivileged agent and no sudoers rule is installed.
+
+For the first controlled acceptance, select an exact available package/version
+from the **guest's** reviewed APT inventory; the illustrative version below
+was observed on DEV-01 and must not be assumed available on a new guest.
+Set the local pin only after verifying the snapshot and target:
+
+```sh
+sudo install -d -o root -g root -m 0755 /etc/lightek
+sudoedit /etc/lightek/endpoint-patch-target
+sudo chown root:root /etc/lightek/endpoint-patch-target
+sudo chmod 0600 /etc/lightek/endpoint-patch-target
+sudo systemctl enable --now lightek-apt-worker.timer
+```
+
+The file must contain one exact `package=version` line; for example, only if
+applicable, `patch=2.7.6-7ubuntu0.24.04.2`. In Nevaeh prepare the same target
+on the correct owned node; approve the Cloud Fleet operation and separately
+record consent at the existing endpoint maintenance page before the action
+window opens. Do not prepare a different target while the local pin is active.
+
+```sh
+sudo systemctl status lightek-apt-worker.timer --no-pager
+sudo journalctl -u lightek-apt-worker.service -n 30 --no-pager
+```
+
+Inspect the server-side maintenance receipt and verify actual installed version
+and service health. An expired/missing receipt or lost network response means
+reconcile the outcome; never simply retry. Once dpkg starts it is not forcibly
+timed out by the unit, because interruption may leave dpkg inconsistent. A
+long-running installation can outlast the server-side report window. The
+worker intentionally does not implement an automatic downgrade, snapshot,
+reboot, advisory correlation, dependency upgrade or rollback. A verified
+package database receipt is not service-health or backup verification.
+
+When finished, disable the APT timer and remove the local pin if no further
+approved patch is planned. Do not stop a dpkg operation in progress. Package
+upgrade/removal stops the APT timer and refuses to proceed if its worker is
+active; review before resuming the timer after package upgrades. The regular
+heartbeat remains independent.
+
+Local package extraction/syntax tests and mocked worker tests run with
+`bash packages/lightek-linux/test-agent.sh`. They perform no real package
+changes. Actual systemd boot, TLS enrollment, consent, APT installation and
+recovery validation still need a fresh VM.

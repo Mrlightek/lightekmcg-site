@@ -19,7 +19,7 @@ Priority: optional
 Description: Lightek Gatekeeper owned-node agent
  Installs the native reporting agent and opt-in enrollment command.
 EOF
-for name in lightek_device_agent lightek_backup_restore lightek_live_restore lightek_native_patch; do
+for name in lightek_device_agent lightek_backup_restore lightek_live_restore lightek_native_patch lightek_apt_patch lightek_apt_worker; do
   install -m 644 "$root/scripts/$name.py" "$d/opt/lightek-agent/"
 done
 install -m 755 "$root/packages/lightek-linux/lightek-enroll.py" "$d/usr/bin/lightek-enroll"
@@ -46,6 +46,7 @@ WorkingDirectory=/opt/lightek-agent
 LoadCredential=identifier:/etc/lightek-agent/identifier
 LoadCredential=token:/etc/lightek-agent/token
 EnvironmentFile=/etc/lightek-agent/endpoint.env
+Environment=LIGHTEK_APT_PATCH_MODE=separate_worker
 ExecStart=/opt/lightek-agent/run-agent
 NoNewPrivileges=true
 PrivateTmp=true
@@ -63,6 +64,48 @@ Unit=lightek-agent.service
 [Install]
 WantedBy=timers.target
 EOF
+cat > "$d/opt/lightek-agent/run-apt-worker" <<'EOF'
+#!/bin/sh
+set -eu
+export LIGHTEK_DEVICE_IDENTIFIER="$(cat "$CREDENTIALS_DIRECTORY/identifier")"
+export LIGHTEK_DEVICE_TOKEN="$(cat "$CREDENTIALS_DIRECTORY/token")"
+exec /usr/bin/python3 -I -B /opt/lightek-agent/lightek_apt_worker.py
+EOF
+cat > "$d/lib/systemd/system/lightek-apt-worker.service" <<'EOF'
+[Unit]
+Description=Lightek Gatekeeper exact-target APT worker
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists=/etc/lightek-agent/identifier
+ConditionPathExists=/etc/lightek-agent/token
+ConditionPathExists=/etc/lightek/endpoint-patch-target
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+WorkingDirectory=/opt/lightek-agent
+LoadCredential=identifier:/etc/lightek-agent/identifier
+LoadCredential=token:/etc/lightek-agent/token
+EnvironmentFile=/etc/lightek-agent/endpoint.env
+ExecStart=/opt/lightek-agent/run-apt-worker
+NoNewPrivileges=true
+PrivateTmp=true
+UMask=0077
+# Do not interrupt dpkg while it is modifying package state.
+TimeoutStartSec=infinity
+EOF
+cat > "$d/lib/systemd/system/lightek-apt-worker.timer" <<'EOF'
+[Unit]
+Description=Lightek Gatekeeper opt-in APT maintenance polling
+[Timer]
+OnActiveSec=1s
+OnUnitInactiveSec=30s
+AccuracySec=1s
+Unit=lightek-apt-worker.service
+[Install]
+WantedBy=timers.target
+EOF
 cat > "$d/DEBIAN/postinst" <<'EOF'
 #!/bin/sh
 set -eu
@@ -77,10 +120,23 @@ EOF
 cat > "$d/DEBIAN/prerm" <<'EOF'
 #!/bin/sh
 set -eu
-if [ "$1" = remove ] && [ -d /run/systemd/system ]; then
-  systemctl disable --now lightek-agent.timer
-  systemctl stop lightek-agent.service
+if [ -d /run/systemd/system ]; then
+  # Do not replace/remove worker code while an APT operation may be running.
+  # "activating" is also a running oneshot.
+  if [ "$1" = remove ] || [ "$1" = upgrade ]; then
+    systemctl stop lightek-apt-worker.timer
+    state=$(systemctl show -p ActiveState --value lightek-apt-worker.service)
+    case "$state" in
+      active|activating|deactivating|reloading)
+        echo "APT worker active; reconcile and wait for completion before package lifecycle changes" >&2
+        exit 1 ;;
+    esac
+  fi
+  if [ "$1" = remove ]; then
+    systemctl disable --now lightek-agent.timer lightek-apt-worker.timer
+    systemctl stop lightek-agent.service
+  fi
 fi
 EOF
-chmod 755 "$d/DEBIAN/postinst" "$d/DEBIAN/prerm" "$d/opt/lightek-agent/run-agent"
+chmod 755 "$d/DEBIAN/postinst" "$d/DEBIAN/prerm" "$d/opt/lightek-agent/run-agent" "$d/opt/lightek-agent/run-apt-worker"
 dpkg-deb --root-owner-group --build "$d" "$output"

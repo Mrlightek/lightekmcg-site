@@ -1,34 +1,18 @@
 # frozen_string_literal: true
 
+require "io/console"
+
 module Lightek
-  # Original terminal wordmarks for the development launcher. No Rails, network
-  # access, model loading or credential inspection is performed here.
+  # Branding only: no Rails, network, model loading or credential inspection.
   module BootBanner
-    GLYPHS = {
-      "L" => ["#    ", "#    ", "#    ", "#    ", "#####"],
-      "I" => ["#####", "  #  ", "  #  ", "  #  ", "#####"],
-      "G" => [" ####", "#    ", "# ###", "#   #", " ####"],
-      "H" => ["#   #", "#   #", "#####", "#   #", "#   #"],
-      "T" => ["#####", "  #  ", "  #  ", "  #  ", "  #  "],
-      "E" => ["#####", "#    ", "#### ", "#    ", "#####"],
-      "K" => ["#   #", "#  # ", "###  ", "#  # ", "#   #"],
-      "N" => ["#   #", "##  #", "# # #", "#  ##", "#   #"],
-      "V" => ["#   #", "#   #", "#   #", " # # ", "  #  "],
-      "A" => [" ### ", "#   #", "#####", "#   #", "#   #"]
-    }.freeze
+    ART = File.expand_path("brand", __dir__).freeze
 
     module_function
-
-    def wordmark(word, ink: "#")
-      word.chars.map { |letter| GLYPHS.fetch(letter) }.transpose.map { |row| row.join(" ").rstrip.gsub("#", ink) }
-    end
 
     def print!(environment:, io: $stdout, env: ENV)
       return if env["LIGHTEK_BOOT_BANNER"] == "0"
 
       terminal = io.tty? && env["TERM"] != "dumb"
-      color = terminal && !env.key?("NO_COLOR")
-      ink = terminal && io.external_encoding == Encoding::UTF_8 ? "█" : "#"
       llm_setting = case env["LLM_ENABLED"]
       when "false" then "disabled (native-only launch requested)"
       when "true" then "enabled by launch configuration"
@@ -36,16 +20,10 @@ module Lightek
       end
 
       io.puts
-      if terminal
-        render_wordmark(io, "LIGHTEK", 36, ink, color)
-        io.puts "  Lightek Business Operating System"
-        io.puts
-        render_wordmark(io, "NEVAEH", 35, ink, color)
-        io.puts "  Native reasoning and orchestration"
-      else
-        io.puts "LIGHTEK | Business Operating System"
-        io.puts "NEVAEH  | Native reasoning and orchestration"
-      end
+      render_guardian(io, env) if terminal
+      io.puts "LIGHTEK | Business Operating System"
+      io.puts "GATEKEEPER | Infrastructure and policy enforcement"
+      io.puts "NEVAEH | Native reasoning and orchestration"
       io.puts "  Environment : #{environment.to_s.gsub(/[^a-zA-Z0-9_-]/, '')}"
       io.puts "  LLM setting : #{llm_setting}"
       io.puts "  Services    : Rails + Sidekiq"
@@ -54,9 +32,37 @@ module Lightek
       io.flush
     end
 
-    def render_wordmark(io, word, color_code, ink, color)
-      wordmark(word, ink: ink).each do |line|
-        io.puts(color ? "\e[1;#{color_code}m  #{line}\e[0m" : "  #{line}")
+    def render_guardian(io, env)
+      rows, columns = io.respond_to?(:winsize) ? io.winsize : [0, 0]
+      columns = Integer(env.fetch("COLUMNS", "80"), exception: false) || 80 if columns.to_i <= 0
+      rows = Integer(env.fetch("LINES", "30"), exception: false) || 30 if rows.to_i <= 0
+      return if columns < 30 || rows < 21
+
+      compact = columns < 60 || rows < 33
+      name = compact ? "guardian-compact" : "guardian"
+      utf8 = io.external_encoding == Encoding::UTF_8
+      color = !env.key?("NO_COLOR") && utf8
+      truecolor = color && %w[truecolor 24bit].include?(env["COLORTERM"])
+      palette = color && env["TERM"].to_s.include?("256color")
+      if truecolor || palette
+        art = File.read(File.join(ART, "#{name}.ansi"), encoding: "UTF-8")
+        art = ansi256(art) unless truecolor
+        io.write(art)
+      else
+        io.write(File.read(File.join(ART, "#{name}.txt")))
+      end
+      io.puts
+    rescue SystemCallError, IOError
+      # Missing art or an unavailable terminal size never prevents startup.
+      nil
+    end
+
+    def ansi256(art)
+      art.gsub(/\e\[(38|48);2;(\d+);(\d+);(\d+)m/) do
+        mode, *rgb = Regexp.last_match.captures
+        levels = [0, 95, 135, 175, 215, 255]
+        r, g, b = rgb.map { |channel| levels.each_index.min_by { |i| (levels[i] - channel.to_i).abs } }
+        "\e[#{mode};5;#{16 + 36 * r + 6 * g + b}m"
       end
     end
   end

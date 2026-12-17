@@ -4,6 +4,7 @@
 <% success_share = total.positive? ? succeeded.fdiv(total) * 100 : 0; failure_share = total.positive? ? failed.fdiv(total) * 100 : 0; node_counts = @nodes.group_by(&:status).transform_values(&:size) %>
 <div class="infra">
   <header class="infra-hero">
+    <img src="/lightek/brand/gatekeeper-icon-256.png" alt="" width="104" height="104" style="object-fit:contain;flex-shrink:0">
     <div><span class="infra-eyebrow">Gatekeeper / Control plane</span><h1>Your infrastructure, at a glance.</h1><p>Servers, applications and automation in one place. See what needs attention and move straight into the next action.</p></div>
     <div class="infra-actions"><% if Gatekeeper::Hosting::Access.super_admin?(current_user) %><%= link_to "Lightek Cloud fleet", main_app.dashboard_cloud_fleet_path, class: "infra-button" %><% end %><%= link_to "Customer updates", main_app.dashboard_fleet_updates_path, class: "infra-button" %><%= link_to "Manage servers →", main_app.dashboard_servers_path, class: "infra-button infra-button-primary" %></div>
   </header>

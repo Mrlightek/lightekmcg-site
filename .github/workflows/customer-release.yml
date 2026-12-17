@@ -4,7 +4,7 @@ on:
   workflow_run:
     workflows: [Deploy Production]
     types: [completed]
-    branches: [main]
+    branches: ['release/v*']
   workflow_dispatch:
     inputs:
       adapter:
@@ -32,6 +32,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
   packages: write
   id-token: write
 concurrency:
@@ -48,12 +49,24 @@ jobs:
       callback_audience: ${{ inputs.callback_audience }}
     secrets: inherit
   publish:
-    if: (github.event_name == 'workflow_dispatch' && inputs.template_id == '') || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository)
+    if: (github.event_name == 'workflow_dispatch' && inputs.template_id == '' && startsWith(github.ref, 'refs/heads/release/v')) || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'workflow_dispatch' && startsWith(github.event.workflow_run.head_branch, 'release/v') && github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 0
+      - name: Verify tagged release identity before publishing
+        env:
+          GITHUB_REF_OVERRIDE: ${{ github.event.workflow_run.head_branch && format('refs/heads/{0}', github.event.workflow_run.head_branch) || github.ref }}
+          GITHUB_SHA_OVERRIDE: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: GITHUB_REF="$GITHUB_REF_OVERRIDE" GITHUB_SHA="$GITHUB_SHA_OVERRIDE" bash script/lightek/verify_release_ref.sh
+      - name: Require a successful deployment before manual fleet publication
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/deploy-production.yml/runs" -f branch="$GITHUB_REF_NAME" -f head_sha="$GITHUB_SHA" -f status=success -f event=workflow_dispatch --jq '.workflow_runs[] | .head_sha' | grep -Fx "$GITHUB_SHA"
       - uses: actions/create-github-app-token@v2
         if: inputs.adapter == 'docker_compose'
         id: dependencies

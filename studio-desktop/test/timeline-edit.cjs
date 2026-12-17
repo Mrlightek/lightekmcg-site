@@ -58,10 +58,23 @@ function take(){
     assert.equal(await clips('picture').count(),2);
     await page.keyboard.press('Backspace');
     assert.equal(await clips('picture').count(),1);
+    await native('undo');
+    assert.equal(await clips('picture').count(),2);
+    await page.keyboard.press('Meta+z');
+    assert.equal(await clips('picture').count(),1);
+    await action('Redo').click();
+    assert.equal(await clips('picture').count(),2);
+    await page.keyboard.press('Meta+Shift+z');
+    assert.equal(await clips('picture').count(),1);
     await scrub(48);
     assert.equal(await page.locator('#shot-label').textContent(),'Picture gap');
     await action('Add picture clip').click();
     assert.equal(await clips('picture').count(),2);
+    await action('Undo').click();
+    assert.equal(await clips('picture').count(),1);
+    await native('redo');
+    assert.equal(await clips('picture').count(),2);
+    await clips('picture').last().click();
     await action('Remove Clip').click();
     assert.equal(await clips('picture').count(),1);
 
@@ -100,7 +113,12 @@ function take(){
     if(await snap.getAttribute('aria-pressed')==='true')await snap.click();
     await drag(clips('voice').last().locator('[data-trim=left]'),12);
     await drag(clips('voice').last().locator('[data-trim=right]'),-12);
+    const beforeMove=await read();
     await drag(clips('voice').last(),-24);
+    await native('undo');
+    assert.deepEqual((await read()).lines,beforeMove.lines);
+    await native('redo');
+    assert.equal((await read()).lines.at(-1).start,2.5);
 
     await clips('music').first().click();
     await setEnd(48);
@@ -152,10 +170,36 @@ function take(){
 
     await open(final);
     assert.equal(await clips('voice').count(),2);
+    assert.equal(await action('Undo').isDisabled(),true);
+    assert.equal(await action('Redo').isDisabled(),true);
     const [file]=await Promise.all([page.waitForEvent('download',{timeout:120000}),native('export')]);
     const probe=JSON.parse(execFileSync('ffprobe',['-v','error','-show_entries','format=duration:stream=codec_name','-of','json',await file.path()]));
     assert.deepEqual(probe.streams.map(stream=>stream.codec_name),['h264','aac']);
     assert.ok(Math.abs(Number(probe.format.duration)-3.5)<.06);
+
+    const block={id:'linked',actor:sample.actors[0].id,text:'A linked line.',shot:'master',frames:72};
+    await open({...sample,duration:6,music:false,storyboard:{start:0,blocks:[block]},
+      shots:[{...sample.shots[0],id:'storyboard-shot-linked',start:0,target:'both',focal:35}],
+      lines:[{...sample.lines[0],id:'storyboard-line-linked',actor:block.actor,text:block.text,start:0,
+        plannedDuration:3,takes:[original],active:original.id}]});
+    await clips('voice').first().click();
+    await action('Remove Clip').click();
+    const detached=await read();
+    assert.equal(detached.storyboard.blocks[0].detached,true);
+    assert.notEqual(detached.shots[0].id,'storyboard-shot-linked');
+    assert.deepEqual(detached.lines,[]);
+    await action('Undo').click();
+    const restored=await read();
+    assert.ok(!restored.storyboard.blocks[0].detached);
+    assert.equal(restored.shots[0].id,'storyboard-shot-linked');
+    assert.equal(restored.lines[0].id,'storyboard-line-linked');
+    await native('redo');
+    await native('storyboard');
+    await action('Apply to timeline').click();
+    assert.equal(await clips('voice').count(),0);
+    assert.equal(await clips('picture').count(),1);
+    await read();
+    console.log('Scene clip undo and redo passed through the toolbar, keyboard and native command bridge.');
 
     // The leading, interior and trailing gaps contain no clips on any track.
     const base=sample.shots[0];
@@ -175,21 +219,6 @@ function take(){
     assert.ok(peakAt(.08,.35)<50);
     assert.ok(peakAt(.6,.85)>8000);
 
-    const block={id:'linked',actor:sample.actors[0].id,text:'A linked line.',shot:'master',frames:72};
-    await open({...sample,duration:6,music:false,storyboard:{start:0,blocks:[block]},
-      shots:[{...sample.shots[0],id:'storyboard-shot-linked',start:0,target:'both',focal:35}],
-      lines:[{...sample.lines[0],id:'storyboard-line-linked',actor:block.actor,text:block.text,start:0,
-        plannedDuration:3,takes:[original],active:original.id}]});
-    await clips('voice').first().click();
-    await action('Remove Clip').click();
-    const detached=await read();
-    assert.equal(detached.storyboard.blocks[0].detached,true);
-    assert.notEqual(detached.shots[0].id,'storyboard-shot-linked');
-    assert.deepEqual(detached.lines,[]);
-    await native('storyboard');
-    await action('Apply to timeline').click();
-    assert.equal(await clips('voice').count(),0);
-    assert.equal(await clips('picture').count(),1);
     assert.deepEqual(errors,[]);
     console.log('Picture, Dialogue and Score edits, native-style shortcuts, source timing, save/reopen and H.264/AAC export duration passed.');
   }finally{await browser.close();}

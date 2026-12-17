@@ -20,6 +20,21 @@ module NevaehOs
     def reply(actor:, text:, context:, host:, mode:, request_key:, agent: nil)
       return unless text.is_a?(String) && text.length <= 4_000
 
+      if BrainMission::PREPARE.match?(text.strip) || (mission = BrainMission::REVIEW.match(text.strip))
+        site = site_for(actor, context, host)
+        result = if mission
+          BrainMission.review(actor: actor, site: site, agent: agent, session_id: mission[1].to_i)
+        else
+          BrainMission.prepare(actor: actor, site: site, agent: agent, request_key: request_key, mode: mode)
+        end
+        return response(result.fetch(:text), BrainOperations::EVALUATE, result, result.fetch(:status))
+      end
+
+      if (continuation = BrainScenario.continuation(text))
+        site = site_for(actor, context, host)
+        return BrainScenario.resume(actor: actor, site: site, agent: agent, match: continuation, request_key: request_key, mode: mode)
+      end
+
       cap, payload, natural = recognize(text.strip)
       return unless cap
 
@@ -29,15 +44,22 @@ module NevaehOs
 
       Agents.authorize!({"kind" => "capability", "intent" => cap, "agent_id" => agent.id}, actor) if agent
       site = site_for(actor, context, host)
+      if natural == :evidence
+        result = BrainEvidence.call(actor: actor, site: site, selection: payload)
+        return response(describe_evidence(result), cap, result)
+      end
       if natural && BrainLanguage.missing(cap, payload).any?
-        raise LightekPwa::Policy::Denied, "An active account is required" unless LightekPeople::LifecycleAccess.active?(actor)
-        LightekPwa::Policy.new(user: actor, site: site).authorize!(cap.start_with?("money.") ? "money" : nil)
-        details = BrainLanguage.clarification(cap, payload)
-        labels = details.fetch(:missing_inputs).map { |field| field.fetch(:label) }
-        message = "I'll use #{details.fetch(:systems).join(', ')} for this calculation. I don't have a reviewed live-data connection for these measurements. " \
-          "Please restate your request with these missing inputs: #{labels.join('; ')}. " \
-          "Use explicit units and USD; I won't invent values or authorize any action."
-        return response(message, cap, details, "needs_input")
+        BrainScenario.authorize!(actor, site, cap, agent)
+        if %w[converse operate 0 1].include?(mode.to_s)
+          scenario = BrainScenario.start(actor: actor, site: site, cap: cap, payload: payload, request_key: request_key, text: text)
+          saved_inputs = scenario.plan.first.fetch("inputs")
+          if BrainLanguage.missing(cap, saved_inputs).empty?
+            result = Brain.call(actor: actor, site: site, capability: cap, payload: saved_inputs)
+            return response(describe(cap, result), cap, result.merge(scenario_id: scenario.id))
+          end
+          return BrainScenario.clarification(cap, saved_inputs, scenario.id)
+        end
+        return BrainScenario.clarification(cap, payload)
       end
       if cap == LEARN
         BrainOperations.fields!(payload, %w[a b])
@@ -93,7 +115,12 @@ module NevaehOs
       if (match = /\A(?:evaluate|benchmark|compare) (?:the )?gcd (?:of|for) (\d{1,5}) (?:and|&) (\d{1,5})[?!.]*\z/i.match(prompt))
         return [BrainOperations::EVALUATE, {"a" => match[1].to_i, "b" => match[2].to_i}]
       end
-      BrainLanguage.recognize(prompt)
+      calculation = BrainLanguage.recognize(prompt)
+      selection = BrainEvidence.recognize(prompt)
+      if selection && (BrainEvidence::LIVE.match?(prompt) || !calculation || calculation[1].empty?)
+        return [Brain::PLAN, selection, :evidence]
+      end
+      calculation
     end
 
     def site_for(actor, context, host)
@@ -112,6 +139,26 @@ module NevaehOs
     def response(text, capability, result, status = "grounded")
       { "text" => text, "status" => status, "draft" => false, "provider" => "native",
         "sources" => [], "brain_capability" => capability, "brain_result" => result.is_a?(Array) ? result.map(&:deep_stringify_keys) : result&.deep_stringify_keys }
+    end
+
+    def describe_evidence(result)
+      lines = ["I reviewed the selected live operating evidence for website ##{result.fetch(:site_id)}. I kept each source's scope and dates separate."]
+      result.fetch(:evidence).each do |domain, row|
+        system = row.fetch(:system)
+        if row[:reason]
+          lines << "#{system}: #{row.fetch(:reason)}"
+        elsif domain == "finance"
+          lines << "LFI: Employer book ##{row.fetch(:book_id)}, #{row.fetch(:first)} to #{row.fetch(:last)}: categorized income #{usd(BigDecimal(row.fetch(:income_cents).to_s) / 100)}, expenses #{usd(BigDecimal(row.fetch(:expense_cents).to_s) / 100)}; recorded result #{usd(BigDecimal(row.fetch(:profit_cents).to_s) / 100)}. #{row.fetch(:uncategorized_count)} uncategorized entries. #{row.fetch(:basis)}"
+        elsif domain == "capacity"
+          lines << "LTI: #{row.fetch(:observations).size} recent server samples. #{row.fetch(:basis)}"
+        elsif domain == "advertising"
+          lines << "LMI: Website comparison ##{row.fetch(:comparison_id)}. #{row.fetch(:recommendation).fetch('title')}. #{row.fetch(:roas_reason)}"
+        end
+      end
+      lines.concat(result.fetch(:recommendations).map { |item| "Recommendation: #{item}" })
+      lines << result.fetch(:missing_forecast_inputs)
+      lines << "No accounts, campaigns, infrastructure or production settings were changed."
+      lines.join("\n\n") + "\n\n" + JSON.pretty_generate(result)
     end
 
     def usd(value)

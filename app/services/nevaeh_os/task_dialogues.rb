@@ -59,6 +59,7 @@ module NevaehOs
           end
         end
       end
+      raise ArgumentError, 'Use the native scenario continuation command for this calculation' if dialogue.native_brain?
       input={'text'=>text,'action'=>action,'values'=>values,'mode'=>mode.to_s}
       digest=Digest::SHA256.hexdigest(JSON.generate(input))
       dialogue.with_lock do

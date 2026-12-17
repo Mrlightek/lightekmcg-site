@@ -2,6 +2,8 @@
 
 require "test_helper"
 require "minitest/mock"
+require "open3"
+require "rbconfig"
 require_relative "../support/authenticated_integration_session"
 
 class NevaehBrainTest < ActionDispatch::IntegrationTest
@@ -107,7 +109,7 @@ class NevaehBrainTest < ActionDispatch::IntegrationTest
       assert_no_difference ["DymondBank::Transaction.count", "NevaehOsAction.count"] do
         assert_nil NevaehOs::BrainConversation.recognize("Build a website about cash flow")
         assert_nil NevaehOs::BrainConversation.recognize("Do not calculate power draw")
-        request = "Nevaeh, analyze Lightek's operating expenses, infrastructure utilization and advertising performance. Determine how we can improve profitability without purchasing unnecessary hardware."
+        request = "Prepare an operating plan."
         missing = ask_brain(request)
         assert_equal "native", missing.fetch("provider")
         assert_equal "needs_input", missing.fetch("status")
@@ -155,6 +157,121 @@ class NevaehBrainTest < ActionDispatch::IntegrationTest
     end
   ensure
     ENV["LLM_ENABLED"] = previous
+  end
+
+  test "incomplete native scenarios persist across requests and cannot cross websites" do
+    sign_in_with_password(self, @actor, password: @password)
+    Llm::Client.stub(:chat, ->(*) { flunk "Native scenario must not call Ollama" }) do
+      initial = ask_brain("Forecast cash flow over 3 months: starting cash $1000.")
+      id = initial.dig("brain_result", "scenario_id")
+      assert id
+      saved = NevaehTaskDialogue.find(id)
+      assert saved.native_brain?
+      assert_equal "1000", saved.plan.first.dig("inputs", "starting_cash")
+      partial = ask_brain("Continue scenario ##{id}: monthly income $500.")
+      assert_equal ["monthly_expenses"], partial.dig("brain_result", "missing_inputs").pluck("field")
+      assert_equal "500", saved.reload.plan.first.dig("inputs", "monthly_income")
+      conflict = ask_brain("Continue scenario ##{id}: monthly income $800.")
+      assert_equal "needs_input", conflict.fetch("status")
+      assert_equal "500", saved.reload.plan.first.dig("inputs", "monthly_income")
+      completed = ask_brain("Continue scenario ##{id}: monthly expenses $100.")
+      assert_equal "2200.0", completed.dig("brain_result", "ending_cash")
+      assert_equal "ready", saved.reload.status
+      corrected = ask_brain("Correct scenario ##{id}: monthly income $600.")
+      assert_equal "2500.0", corrected.dig("brain_result", "ending_cash")
+      other_site = DymondSite::Site.create!(tenant: @actor, name: "Other test site", host: "other-#{SecureRandom.hex(6)}.example.test")
+      post "/dashboard/nevaeh/ask", params: {q: "Continue scenario ##{id}: monthly expenses $10.", request_key: SecureRandom.uuid,
+        agent: "nevaeh", mode: "converse", page_context: {path: "/dashboard", site_id: other_site.id}}, as: :json
+      assert_response :not_found
+      assert_equal "100", saved.reload.plan.first.dig("inputs", "monthly_expenses")
+      assert_equal "cancelled", ask_brain("Cancel scenario ##{id}").fetch("status")
+    end
+  end
+
+  test "live operating review uses real scoped records without moving funds or inventing missing metrics" do
+    sign_in_with_password(self, @actor, password: @password)
+    key = Base64.strict_encode64(SecureRandom.random_bytes(32))
+    LightekVault::MasterKey.stub(:resolve!, key) do
+      book = LightekAccounting::Book.create!(employer: @actor, name: "Synthetic ledger", timezone: "Etc/UTC")
+      date = Time.current.utc.to_date.prev_month.beginning_of_month
+      bank = book.bank_accounts.new(name: "Synthetic account", opening_on: date)
+      bank.data = {"opening_cents" => 0, "last_four" => "1234"}
+      bank.save!
+      [[100_000, "Sales"], [-25_000, "Advertising"], [-5_000, nil]].each do |amount, name|
+        row = book.transactions.new(bank_account: bank, posted_on: date, source_key: SecureRandom.uuid,
+          category: name && book.categories.find_by!(name: name))
+        row.data = {"amount_cents" => amount, "description" => "private fixture"}
+        row.save!
+      end
+      server = NetworkManagedDevice.create!(owner: @actor, name: "Synthetic server", identifier: SecureRandom.uuid,
+        device_type: "server", status: "active", enrolled_at: 1.hour.ago, last_seen_at: Time.current, managed_monitoring_enabled: true)
+      ItServices::DeviceTelemetry.record!(device: server, payload: {"cpu_percent" => 40, "memory_percent" => 65})
+      other = User.create!(role: "super_admin", first_name: "Other", last_name: "Actor",
+        email_address: "evidence-#{SecureRandom.hex(6)}@example.test", password: @password)
+      foreign_device = NetworkManagedDevice.create!(owner: other, name: "Foreign test server", identifier: SecureRandom.uuid,
+        device_type: "server", status: "active", enrolled_at: 1.hour.ago, last_seen_at: Time.current, managed_monitoring_enabled: true)
+      ItServices::DeviceTelemetry.record!(device: foreign_device, payload: {"cpu_percent" => 99, "memory_percent" => 99})
+
+      comparison = LightekGrowth::Comparison.create!(site: @site, created_by: @actor, request_key: SecureRandom.uuid,
+        name: "Synthetic comparison", hypothesis: "Compare meaningful copy", variable: "message", starts_on: Date.current - 5, ends_on: Date.current + 1)
+      %w[control challenger].each do |label|
+        campaign = LightekMarketing::Campaign.create!(site: @site, name: label, channel: "social", status: "draft")
+        link = LightekGrowth::Link.create!(site: @site, campaign: campaign, created_by: @actor,
+          label: label, source: "test", medium: "social", destination_path: "/")
+        comparison.arms.create!(campaign: campaign, link: link, label: label,
+          content_digest: campaign.content_digest, creative_snapshot: {"campaign_name" => label})
+        LightekGrowth::Visit.create!(site: @site, link: link)
+      end
+      Llm::Client.stub(:chat, ->(*) { flunk "Evidence review must not call Ollama" }) do
+        assert_no_difference ["DymondBank::Transaction.count", "LightekAccounting::Transaction.count", "LightekGrowth::PerformanceReview.count", "NevaehOsAction.count"] do
+          reply = ask_brain("Nevaeh, analyze Lightek's operating expenses, infrastructure utilization and advertising performance. Determine how we can improve profitability without purchasing unnecessary hardware.")
+          result = reply.fetch("brain_result")
+          assert_equal "evidence_review", result.fetch("status")
+          assert_equal 75_000, result.dig("evidence", "finance", "profit_cents")
+          assert_equal 1, result.dig("evidence", "finance", "uncategorized_count")
+          assert_equal [server.id], result.dig("evidence", "capacity", "observations").pluck("device_id")
+          assert_equal 65, result.dig("evidence", "capacity", "observations", 0, "memory_percent")
+          assert_equal comparison.id, result.dig("evidence", "advertising", "comparison_id")
+          assert_nil result.dig("evidence", "advertising", "roas")
+          assert_equal "not_connected", result.dig("evidence", "energy", "status")
+          assert_equal "not_calculated", result.fetch("forecast")
+          assert_equal false, result.fetch("funds_moved")
+          refute_includes reply.fetch("text"), "private fixture"
+        end
+        single = ask_brain("Review live infrastructure utilization").fetch("brain_result")
+        assert_equal ["capacity"], single.fetch("selected_domains")
+        refute single.fetch("evidence").key?("finance")
+      end
+    end
+    @actor.sessions.update_all(mfa_verified_at: 13.hours.ago)
+    post "/dashboard/nevaeh/ask", params: {q: "Review live operating evidence", request_key: SecureRandom.uuid,
+      agent: "nevaeh", mode: "converse", page_context: {path: "/dashboard"}}, as: :json
+    refute response.successful?
+  end
+
+  test "LTI mission prepares actual source artifacts without promoting code or claiming sandbox execution" do
+    sign_in_with_password(self, @actor, password: @password)
+    assert_no_difference ["DymondBank::Transaction.count", "NevaehOsAction.count"] do
+      result = ask_brain("Prepare LTI Mission 001 experiment").fetch("brain_result")
+      assert_equal "candidate_prepared", result.fetch("status")
+      refute result.fetch("repository_changed")
+      refute result.fetch("mission_001_completed")
+      session = @actor.coding_sessions.find(result.fetch("coding_session_id"))
+      message = session.coding_messages.find(result.fetch("message_id"))
+      source = Rails.root.join(NevaehOs::BrainMission::SOURCE).read
+      assert_equal Digest::SHA256.hexdigest(source), result.fetch("baseline_sha256")
+      assert_includes message.code_artifacts.first.fetch("code"), "kilowatt[- ]hours?"
+      assert_equal "mission_001_check.rb", message.code_artifacts.last.fetch("filename")
+      # CI executes this reviewed, fixed-source harness in a separate Ruby
+      # process; this is not the user's sandbox receipt or promotion evidence.
+      stdout, stderr, process = Open3.capture3(RbConfig.ruby, "-e", message.code_artifacts.last.fetch("code"))
+      assert process.success?, stderr
+      assert_equal({"baseline_rejected" => true, "candidate_checks" => 8, "passed" => true}, JSON.parse(stdout))
+      assert_equal source, Rails.root.join(NevaehOs::BrainMission::SOURCE).read
+      review = ask_brain("Review LTI Mission 001 experiment ##{session.id}").fetch("brain_result")
+      assert_equal "awaiting_sandbox", review.fetch("status")
+      refute review.fetch("approved")
+    end
   end
 
   test "brain chat cannot query a private LI client from another owner" do

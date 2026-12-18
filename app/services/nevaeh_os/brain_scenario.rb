@@ -127,7 +127,7 @@ module NevaehOs
         details[:scenario_id] = id
         message += " I saved scenario ##{id} for 24 hours. Reply Continue scenario ##{id}: followed by labeled values. You can give one value at a time, or include several labeled values."
       else
-        message += " Supply the missing values in a new request."
+        message += " Restate the request with all values; remaining inputs: #{labels.join('; ')}."
       end
       BrainConversation.response(message + " Include units where needed and use USD for money. No action is authorized.", cap, details, "needs_input")
     end

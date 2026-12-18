@@ -11,7 +11,7 @@ Keep the branded initial experience. Replace the Story-to-empty-canvas default w
 
 ```mermaid
 flowchart LR
-  A[What are you creating?] --> B[Browse curated production formats]
+  A[Visual multimedia workflow entrances] --> B[Browse selected workflow production packs]
   B --> C[Preview a real editable production pack]
   C --> D[Name project / choose episode if relevant]
   D --> E[LMMI builds linked project and sequences]
@@ -27,6 +27,29 @@ A production pack is a versioned recipe with canonical editable graph entities, 
 **Acceptance gate A0 (before further broad tooling work):** starting from the approved branded launch, choose Story; browse at least three independently meaningful, functional production packs (series, film, short); preview actual media from each; choose a series, supply only necessary project identification, and open an immediately playable editable production pack with coherent shot cards, linked cast/world/camera/audio, opening/closing and explicit runtime. Modify a shot and preview the actual updated cut; undo/save/reopen. Create episode two with an actual reviewed recap or an honest blocked recap; prove episode one remains unchanged. Repeat with film and explicit blank project. Record number of mandatory decisions, user corrections, time to first useful preview and real output quality; founder reviews the actual Mac experience. Keep the original empty canvas test as the expert/blank route, not the default. Do not merge the product reset without founder experience approval.
 
 Nevaeh is the stable intent/typed-operation boundary; LMMI's template internals and other intelligence engines evolve behind compatible contracts. The visual tool uses the same canonical operation model, including efficient local direct manipulation, and does not depend on private engine implementation details. Every increase in sophistication must relieve a corresponding user burden or improve creative freedom. Do not redesign the launch unnecessarily.
+
+### A0.1 — Replace the dropdown with the multimedia workflow entrance
+
+![Multimedia workflow entrance layout](workflow-launcher.svg)
+
+Founder clarification, 2026-12-18, screenshot at 9:46 AM: the approved Gatekeeper artwork and opening brand identity remain visible. The opposite panel currently contains a creative-objective dropdown, project-name field and Start creating button. Replace those controls with immediately visible, large clickable illustrated workflow entrances; expand the chooser panel responsively if required to give each entrance room. Keep Open a project and optional Start from scratch. Do not require naming a project, clicking a redundant Start button, or choosing "Tell a story" before the user sees workflows.
+
+Recover the previously agreed eight creative objectives and present them as coherent studios/workflow entrances, not eight separate applications. Display names below are proposed concise names; the founder may refine them. Select one entrance to navigate directly to its own full production-pack gallery (previews, formats, editable contents, durations where relevant, and explicit readiness); then select a pack to instantiate an actual editable project. No second generic objective selector and no generic empty Story canvas as the default.
+
+| Visual entrance | Examples of production packs | Initial workspace after selecting a pack |
+| --- | --- | --- |
+| Film & Television | Feature film, episodic series, limited series, animated short, alternate anthology | Connected narrative, scenes, shots, cut, titles/recaps/credits |
+| Characters | Original 2D/2.5D character, rigged character, wardrobe collection | Character design, reference and editable construction, performance |
+| Worlds & Environments | Interior set, exterior location, world/scene collection | Editable environment, lighting, props and spatial composition |
+| Music Videos | Performance, narrative, lyric/music visualization | Audio-linked visual scenes, shot timing, editorial cut |
+| Commercials | Product spot, campaign promotion, social ad | Product/story beats, brand/title assets, duration, deliverables |
+| Documentaries | Interview, narrated essay, episodic documentary | Research/source notes, narration, interview/coverage, chapters |
+| Visual Effects | Title animation, compositing, procedural motion | Editable effect graph and real playback |
+| Music & Audio | Song, score, voice recording, soundtrack | Editable audio session, tracks, timing and mix |
+
+All are LMMI workflows using the same project identity, reusable assets, native operation contracts and extensible production graph. Cross-workspace reuse must be possible (e.g., character in film, soundtrack from audio, trailer from completed episode). Preserve visibility of real installed capability; a card for an unsupported production must explain what is unavailable instead of manufacturing a result. Artwork in this layout reference is deliberately symbolic; use existing actual Gatekeeper illustration, and high-quality authentic visual examples for workflow entrances and packs in the built app. Do not ship this SVG as the actual UI.
+
+Acceptance: record the actual Mac app launch with all eight visible or discoverable through a responsive visual gallery, no objective dropdown; select Film & Television, Music & Audio and at least one other entrance and demonstrate materially different template galleries and relevant editable working outputs for supported packs. Back navigation preserves choice; cancel does not create a project; no data or existing project is overwritten. Use A0's real playable pack and founder approval checks. If packs are not ready, document the exact gap, not an invented preview. Never merge on the strength of screenshots alone.
 
 ## 1. The screen that must replace the current default experience
 

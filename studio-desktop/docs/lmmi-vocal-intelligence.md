@@ -116,3 +116,7 @@ Adds speaker-pooled reviewed phone learning, segmental acoustic decoding, candid
 ## Mission 001.2R — contextual linguistic and dialect learning
 
 Adds reviewed pronunciation variants, uniquely anchored provisional vocabulary discovery from confirmed recordings (separate from acoustic/synthesis training), speaker-balanced adjacent-word context with held-out label calibration, conservative homophone resolution and cross-pause context from unambiguous neighbors. Six speech profiles remain isolated. Candidate readings and provenance are surfaced in the local corpus UI. Synthetic tests only; no human conversational accuracy, semantic understanding, naturally generated Caribbean voice or founder acceptance. [Contract](lmmi-contextual-linguistic-intelligence.md). Keep draft; singing/rap blocked.
+
+## Mission 001.2S — natural speech immersion
+
+Adds private conversation upload, shared-identity multi-variety enrollment, native multi-profile acoustic/lexical candidate decoding, possible timed language switches and reviewed speaker-attributed turn learning. Repeated same-speaker language-change observations are descriptive, not decoder priors. Three downloaded research audio clips analyzed for signal/timing only; source speaker mapping and consent are unverified, no human model fitted. Synthetic conversation and regression checks only. [Contract and source audit](lmmi-natural-speech-immersion.md). No merge, release, singing or rap.

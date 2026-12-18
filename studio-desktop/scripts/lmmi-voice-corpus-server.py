@@ -40,12 +40,14 @@ def handler_for(corpus,token):
             if self.path=='/state':
                 # Consent record references and reviewer details stay in private registry.
                 state=corpus.state
-                return self.respond(200,{'speakers':{k:{'language':v['language'],'split':v['split']} for k,v in state['speakers'].items()},
+                return self.respond(200,{'speakers':{k:{'language':v['language'],'profiles':v.get('profiles',[v['language']]),'split':v['split']} for k,v in state['speakers'].items()},
                   'clips':[{k:v for k,v in c.items() if k not in ('admitted','review','path')} for c in state['clips'].values()],
-                  'training':state['training'],'recognition':state['recognition'],'sequence_recognition':state['sequence_recognition']})
+                  'training':state['training'],'recognition':state['recognition'],'sequence_recognition':state['sequence_recognition'],
+                  'conversations':[corpus.conversation_view(c) for c in state['conversations'].values()],
+                  'conversation_learning':corpus.conversation_learning()})
             m=re.fullmatch(r'/audio/([a-f0-9]{32})',self.path)
-            if m and m[1] in corpus.state['clips']:
-                c=corpus.state['clips'][m[1]];data=(corpus.root/c['path']).read_bytes()
+            if m and (m[1] in corpus.state['clips'] or m[1] in corpus.state['conversations']):
+                c=corpus.state['clips'].get(m[1]) or corpus.state['conversations'][m[1]];data=(corpus.root/c['path']).read_bytes()
                 if core.sha(data)!=c['sha256']:return self.respond(409,{'error':'Audio integrity check failed'})
                 return self.respond(200,data,'audio/wav')
             m=re.fullmatch(r'/audition/([a-f0-9]{32})/(male|female)\.wav',self.path)
@@ -63,7 +65,10 @@ def handler_for(corpus,token):
                 d=json.loads(self.rfile.read(n))
                 if not isinstance(d,dict):raise ValueError('Invalid request')
                 if self.path=='/enroll':result=corpus.enroll(d['code'],d['language'],d['consent'],d['reviewer'],d['reference'])
-                elif self.path=='/upload':result=corpus.upload(d['speaker'],base64.b64decode(d['audio'],validate=True),d.get('text',''),d.get('suffix','.wav'))
+                elif self.path=='/upload':result=corpus.upload(d['speaker'],base64.b64decode(d['audio'],validate=True),d.get('text',''),d.get('suffix','.wav'),d.get('language'))
+                elif self.path=='/conversation-upload':result=corpus.upload_conversation(d['participants'],base64.b64decode(d['audio'],validate=True),d.get('suffix','.wav'),d['confirmed'])
+                elif self.path=='/conversation-analyze':result=corpus.analyze_conversation(d['id'])
+                elif self.path=='/conversation-review-turn':result=corpus.admit_turn(d['id'],d['speaker'],d['language'],d['start_ms'],d['end_ms'],d['text'],d['reviewer'],d['confirmed'])
                 elif self.path=='/recognize':result=corpus.retry_recognition(d['id'])
                 elif self.path=='/confirm-transcript':result=corpus.confirm_transcript(d['id'],d['text'],d['reviewer'],d['confirmed'])
                 elif self.path=='/train-recognition':result=corpus.train_recognition(d['language'])

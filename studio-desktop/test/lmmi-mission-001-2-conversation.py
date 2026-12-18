@@ -1,45 +1,74 @@
-"""Artificial pitched phrases for code verification, not listening evidence."""
-import hashlib, importlib.util, json, subprocess, tempfile, unittest, wave
+"""Synthetic tone fixtures test engineering only, not human speech accuracy."""
+import importlib.util, tempfile, unittest
 from pathlib import Path
 import numpy as np
 ROOT=Path(__file__).resolve().parents[1]
-spec=importlib.util.spec_from_file_location('conversation',ROOT/'scripts/lmmi-train-conversation.py')
-cv=importlib.util.module_from_spec(spec);spec.loader.exec_module(cv)
-def digest(p):return hashlib.sha256(p.read_bytes()).hexdigest()
+spec=importlib.util.spec_from_file_location('fx',ROOT/'test/lmmi-mission-001-2-native-sequence.py')
+fx=importlib.util.module_from_spec(spec);spec.loader.exec_module(fx)
+core,seq,rec=fx.core,fx.seq,fx.rec
+conv=core.module('lmmi-native-conversation.py')
+PROFILES={'ht-native':'ma','en-TT':'ti'}
+def models():
+    out={}
+    for lang,w in PROFILES.items():
+        labels=fx.WORDS[w];pe=[];we=[]
+        for i in range(5):
+            split='train' if i<3 else 'test'
+            pe.extend((p,split,str(i),f,d) for p,f,d in seq.examples(fx.signal(labels,i),fx.spans(labels)))
+            we.append((w,labels,split,str(i)))
+        out[lang]=seq.fit(pe,we)
+    return out
 class Conversation(unittest.TestCase):
-    def test_fit_and_render(self):
-        with tempfile.TemporaryDirectory() as d:
-            root=Path(d);notice=root/'notice';notice.write_text('Artificial tones only')
-            sources=[{'id':'fixture','url':'local:fixture','license':'test generated','reviewer':'fixture','notice_path':notice.name,
-                'notice_sha256':digest(notice),'commercial_training_reviewed':True,'identity_policy':'pooled_no_imitation'}]
-            clips=[]
-            for i in range(4):
-                rate=24000;gap=330+i*10;duration=800
-                time=np.arange(rate*duration//1000)/rate
-                pitch=(130+i*7)*2**((3-6*time/.8)/12)
-                phase=2*np.pi*np.cumsum(pitch)/rate
-                y=(.12+.06*np.sin(np.pi*time/.8))*(np.sin(phase)+.2*np.sin(phase*3))
-                samples=np.r_[y,np.zeros(rate*gap//1000),y]
-                path=root/f'{i}.wav'
-                with wave.open(str(path),'wb') as out:
-                    out.setparams((1,2,rate,0,'NONE','not compressed'));out.writeframes((samples*32767).astype('<i2').tobytes())
-                phones=[]
-                for start in (0,duration+gap):
-                    for ph,a,b in [('AOPEN',0,400),('IBASE',400,800)]:
-                        phones.append({'phone':ph,'start_ms':start+a,'end_ms':start+b,'stress':int(ph=='AOPEN')})
-                    if start==0:phones.append({'phone':'REST','start_ms':duration,'end_ms':duration+gap,'stress':0})
-                clips.append({'source':'fixture','language':'ht-native','split':'test' if i==3 else 'train','speaker_group':f'g{i}',
-                    'path':path.name,'sha256':digest(path),'alignment':'reviewed','phones':phones})
-            m={'version':1,'evidence':'synthetic_fixture','sources':sources,'clips':clips}
-            manifest=root/'manifest.json';manifest.write_text(json.dumps(m))
-            model=cv.fit(manifest);target=model['conversation']['languages']['ht-native']
-            self.assertEqual(target['train_speakers'],3);self.assertEqual(target['heldout_speakers'],1)
-            self.assertEqual(target['pause']['ms'],340)
-            self.assertGreater(target['pitch_st'][0],target['pitch_st'][-1])
-            self.assertLess(target['heldout']['pitch_mae_st'],target['heldout']['flat_pitch_mae_st'])
-            model_path=root/'model.json';model_path.write_text(json.dumps(model))
-            self.assertNotIn('speaker_group',model_path.read_text())
-            subprocess.run(['node',str(ROOT/'test/lmmi-mission-001-2-conversation.mjs'),str(model_path)],check=True)
-            clips[0]['alignment']='candidate_unreviewed';manifest.write_text(json.dumps(m))
-            with self.assertRaisesRegex(ValueError,'alignment'):cv.fit(manifest)
+    def test_joint(self):
+        m=models()
+        for words in [('ma','ti'),('ti','ma')]:
+            x=fx.signal(sum((fx.WORDS[w] for w in words),[]),5)
+            r=conv.analyze(x,m,rec,seq)
+            self.assertEqual(r['text'],' '.join(words),r)
+            self.assertEqual(len(r['switch_candidates']),1)
+            self.assertFalse(r['speaker_identity_verified']);self.assertFalse(r['training_admitted'])
+        r=conv.analyze(np.concatenate([fx.signal(fx.WORDS['ma'],5),np.zeros(fx.RATE//2),fx.signal(fx.WORDS['ti'],5)]),m,rec,seq)
+        self.assertEqual(r['text'],'ma ti',r);self.assertEqual(len(r['inter_region_pause_ms']),1)
+        x=fx.signal(fx.WORDS['ma'],5)
+        self.assertEqual(conv.analyze(x,{},rec,seq)['text'],'')
+        self.assertEqual(conv.analyze(fx.signal(['UNKNOWN','UNKNOWN']),m,rec,seq)['text'],'')
+        m['en-TT']=m['ht-native']
+        r=conv.analyze(x,m,rec,seq);self.assertEqual(r['text'],'');self.assertTrue(r['segments'][0]['alternatives'])
+    def test_intake(self):
+        with tempfile.TemporaryDirectory() as td:
+            c=core.Corpus(td,evidence='synthetic_fixture')
+            for i in range(5):
+                speaker='s'+str(i)
+                for lang,w in PROFILES.items():
+                    s=c.enroll(speaker,lang,True,'fixture','synthetic only')
+                    labels=fx.WORDS[w]
+                    clip=c.upload(speaker,fx.wav(fx.signal(labels,i)),w,language=lang)
+                    c.approve(clip['id'],'fixture',fx.spans(labels),True)
+                self.assertEqual(len(s['profiles']),2)
+            for lang in PROFILES:
+                self.assertEqual(c.state['sequence_recognition'][lang]['status'],'research_model')
+                c.enroll('new',lang,True,'fixture','synthetic only')
+            x=fx.wav(fx.signal(fx.WORDS['ma']+fx.WORDS['ti'],7))
+            with self.assertRaises(ValueError):c.upload_conversation(['new'],x,'.wav',False)
+            with self.assertRaises(ValueError):c.upload_conversation(['unknown'],x,'.wav',True)
+            parent=c.upload_conversation(['new','s0'],x,'.wav',True);id=parent['id']
+            self.assertEqual(parent['analysis']['text'],'ma ti',parent)
+            with self.assertRaises(ValueError):c.upload('new',x)
+            with self.assertRaises(ValueError):c.admit_turn(id,'new','ht-native',50,650,'ma','fixture',False)
+            a=c.admit_turn(id,'new','ht-native',50,650,'ma','fixture',True)
+            with self.assertRaises(ValueError):c.admit_turn(id,'new','en-TT',600,1250,'ti','fixture',True)
+            b=c.admit_turn(id,'new','en-TT',650,1250,'ti','fixture',True)
+            for result in (a,b):
+                clip=c.state['clips'][result['clip_id']]
+                self.assertTrue(c.confirmed(clip));self.assertNotIn('admitted',clip)
+            self.assertEqual(c.conversation_view(parent)['analysis']['status'],'stale')
+            learn=c.conversation_learning()
+            self.assertEqual(learn['reviewed_turns'],2)
+            self.assertEqual(len(learn['switch_observations']),1)
+            self.assertFalse(learn['switch_observations'][0]['repeated_evidence'])
+            self.assertFalse(learn['used_for_decoding'])
+            c.revoke('s0',True)
+            self.assertNotIn(id,c.state['conversations'])
+            for r in (a,b):self.assertNotIn(r['clip_id'],c.state['clips'])
+            self.assertEqual(c.conversation_learning()['reviewed_turns'],0)
 if __name__=='__main__':unittest.main()

@@ -112,6 +112,8 @@ class Corpus:
         self.state.setdefault('recognition',{})
         self.sequence=module('lmmi-native-sequence.py')
         self.state.setdefault('sequence_recognition',{})
+        self.conversation=module('lmmi-native-conversation.py')
+        self.state.setdefault('conversations',{})
         # Existing full human reviews also verify the original transcript.
         for clip in self.state['clips'].values():
             if clip.get('status')=='reviewed' and 'transcript_review' not in clip:
@@ -134,39 +136,50 @@ class Corpus:
             raise ValueError('Explicit adult speaker permission for pooled commercial generation required.')
         prior = self.state['speakers'].get(code)
         if prior:
-            if (prior['language'],prior['consent_reference'])!=(language,ref):
+            if prior['consent_reference']!=ref:
                 raise ValueError('Existing speaker code has different metadata; use the original enrollment.')
+            profiles=prior.setdefault('profiles',[prior['language']])
+            if language not in profiles:
+                profiles.append(language);self.invalidate(language);self.save()
             return prior
         if len(self.state['speakers'])>=1000:
             raise ValueError('Corpus speaker limit reached')
         # First contributor per language is permanently held out; subsequent three train.
         # Later speakers use a deterministic 1-in-4 holdout cadence.
-        existing=[s for s in self.state['speakers'].values() if s['language']==language]
+        existing=[s for s in self.state['speakers'].values() if language in s.get('profiles',[s['language']])]
         n=len(existing)
         holdout=not any(s['split']=='test' for s in existing) or n%4==0
-        s={'language':language,'split':'test' if holdout else 'train','consent_reference':ref,'reviewer':reviewer}
+        s={'language':language,'profiles':[language],'split':'test' if holdout else 'train','consent_reference':ref,'reviewer':reviewer}
         self.state['speakers'][code]=s
         self.invalidate(language);self.save()
         return s
 
-    def upload(self, speaker, audio, transcript="", suffix=".wav"):
+    def upload(self, speaker, audio, transcript="", suffix=".wav", language=None, conversation_turn=None):
         speaker=safe_id(speaker)
         if speaker not in self.state['speakers']:
             raise ValueError('Enroll the contributor first.')
+        participant=self.state['speakers'][speaker]
+        language=language or participant['language']
+        if language not in participant.get('profiles',[participant['language']]):
+            raise ValueError('Enroll this contributor for the selected speech profile first.')
         if len(self.state['clips'])>=2000:
             raise ValueError('Corpus clip limit reached')
         if not isinstance(transcript,str) or len(transcript)>2000:raise ValueError('Invalid optional transcript')
         transcript=transcript.strip()
         data,quality=decode_upload(audio,suffix)
         digest=sha(data)
-        if any(c['sha256']==digest for c in self.state['clips'].values()):
+        if any(c['sha256']==digest for c in self.state['clips'].values()) or (not conversation_turn and any(c['sha256']==digest for c in self.state['conversations'].values())):
             raise ValueError('Duplicate normalized recording')
         id=uuid.uuid4().hex
         path=self.audio/(id+'.wav')
         path.write_bytes(data);os.chmod(path,0o600)
         clip={'id':id,'speaker':speaker,'path':str(path.relative_to(self.root)),
-              'sha256':digest,'language':self.state['speakers'][speaker]['language'],
+              'sha256':digest,'language':language,
               'text':transcript,'quality':quality,'status':'pending'}
+        if conversation_turn:
+            parent,interval=conversation_turn
+            clip['conversation_id']=parent['id']
+            parent['turns'].append({'clip_id':id,'speaker':speaker,'language':language,**interval})
         self.state['clips'][id]=clip;self.invalidate(clip['language']);self.save()
         clip['recognition']=self.recognize_clip(clip)
         if transcript:
@@ -174,6 +187,112 @@ class Corpus:
             self.save()
             return self.align(id)
         return self.apply_recognition(clip)
+
+    def current_sequence_models(self,profiles):
+        models={};receipts={}
+        for language in sorted(set(profiles)):
+            record=self.state['sequence_recognition'].get(language,{})
+            path=self.root/(language+'-sequence.json')
+            if record.get('status')!='research_model' or record.get('snapshot')!=self.sequence_snapshot(language) or not path.is_file():continue
+            data=path.read_bytes()
+            if sha(data)!=record.get('model_sha256'):continue
+            candidate=json.loads(data)
+            if candidate.get('evidence')==self.evidence and candidate.get('language')==language and candidate.get('snapshot')==record['snapshot']:
+                models[language]=candidate;receipts[language]=record['model_sha256']
+        return models,receipts
+
+    def upload_conversation(self,participants,audio,suffix,confirmed):
+        if confirmed is not True or not isinstance(participants,list) or not 1<=len(participants)<=12 or len(set(participants))!=len(participants):
+            raise ValueError('Confirm authorization from every enrolled adult participant.')
+        participants=[safe_id(p) for p in participants]
+        if any(p not in self.state['speakers'] for p in participants):raise ValueError('Enroll all participants first.')
+        if len(self.state['conversations'])>=200:raise ValueError('Conversation limit reached')
+        data,quality=decode_upload(audio,suffix);digest=sha(data)
+        if any(c['sha256']==digest for c in [*self.state['clips'].values(),*self.state['conversations'].values()]):
+            raise ValueError('Duplicate normalized recording')
+        id=uuid.uuid4().hex;path=self.audio/(id+'.wav')
+        path.write_bytes(data);os.chmod(path,0o600)
+        profiles=sorted({l for p in participants for l in self.state['speakers'][p].get('profiles',[self.state['speakers'][p]['language']])})
+        c={'id':id,'participants':participants,'profiles':profiles,'path':str(path.relative_to(self.root)),
+           'sha256':digest,'quality':quality,'turns':[]}
+        self.state['conversations'][id]=c;self.save()
+        return self.analyze_conversation(id)
+
+    def analyze_conversation(self,id):
+        c=self.state['conversations'][safe_id(id)]
+        models,receipts=self.current_sequence_models(c['profiles'])
+        x=self.recognition.read_audio(self.root/c['path'],c['sha256'])
+        c['analysis']=self.conversation.analyze(x,models,self.recognition,self.sequence)
+        c['analysis']['profile_coverage_complete']=set(models)==set(c['profiles'])
+        if not c['analysis']['profile_coverage_complete']:
+            c['analysis'].update(status='needs_review',text='',reason='Not all enrolled varieties have current acoustic models.')
+        c['model_receipts']=receipts
+        self.save()
+        return c
+
+    def conversation_view(self,c):
+        view={k:v for k,v in c.items() if k not in ('path','model_receipts')}
+        # Never display obsolete machine suggestions as fresh after source changes.
+        _,receipts=self.current_sequence_models(c['profiles'])
+        if receipts!=c.get('model_receipts'):
+            view['analysis']={'status':'stale','segments':[],'reason':'Speech knowledge changed; analyze again.'}
+        return view
+
+    def admit_turn(self,id,speaker,language,start_ms,end_ms,text,reviewer,confirmed):
+        c=self.state['conversations'][safe_id(id)];speaker=safe_id(speaker)
+        if confirmed is not True or speaker not in c['participants']:
+            raise ValueError('Confirm the exact speaker, permission, language, boundaries and spoken words.')
+        if language not in c['profiles'] or language not in self.state['speakers'][speaker].get('profiles',[self.state['speakers'][speaker]['language']]):
+            raise ValueError('Contributor is not enrolled for this profile.')
+        text=required(text,'the exact spoken words',2000);reviewer=required(reviewer,'transcript reviewer',100)
+        if any(isinstance(t,bool) or not isinstance(t,(int,float)) or not np.isfinite(t) for t in (start_ms,end_ms)):
+            raise ValueError('Invalid turn boundaries')
+        if not 0<=start_ms<end_ms<=c['quality']['seconds']*1000+1 or end_ms-start_ms<250:
+            raise ValueError('Use a non-overlapping 0.25 second or longer interval within the recording.')
+        if any(start_ms<t['end_ms'] and end_ms>t['start_ms'] for t in c['turns']):
+            raise ValueError('Turn overlaps an existing reviewed interval.')
+        data=(self.root/c['path']).read_bytes()
+        if sha(data)!=c['sha256']:raise ValueError('Conversation audio integrity check failed')
+        with wave.open(io.BytesIO(data)) as w:
+            rate=w.getframerate();lo=round(start_ms*rate/1000);hi=min(w.getnframes(),round(end_ms*rate/1000))
+            w.setpos(lo);raw=w.readframes(hi-lo)
+            out=io.BytesIO()
+            with wave.open(out,'wb') as target:
+                target.setparams((1,2,rate,0,'NONE','not compressed'));target.writeframes(raw)
+        clip=self.upload(speaker,out.getvalue(),text,language=language,
+                         conversation_turn=(c,{'start_ms':start_ms,'end_ms':end_ms}))
+        self.confirm_transcript(clip['id'],text,reviewer,True)
+        return {'clip_id':clip['id'],'status':'transcript_confirmed','phoneme_review_required':True}
+
+    def conversation_learning(self):
+        """Derived aggregate of reviewed, same-speaker language boundaries.
+        Speaker-balanced support only; observations are not a decoder prior."""
+        from collections import defaultdict
+        groups=defaultdict(lambda:defaultdict(set));pauses=defaultdict(list)
+        n=duration=0
+        for c in self.state['conversations'].values():
+            turns=sorted(c['turns'],key=lambda t:t['start_ms'])
+            previous=None
+            for t in turns:
+                clip=self.state['clips'].get(t['clip_id'])
+                if not clip or not self.confirmed(clip):
+                    previous=None;continue
+                n+=1;duration+=t['end_ms']-t['start_ms']
+                if previous and previous['speaker']==t['speaker'] and previous['language']!=t['language']:
+                    gap=t['start_ms']-previous['end_ms']
+                    if 0<=gap<=2000:
+                        k=(previous['language'],t['language']);speaker=t['speaker']
+                        split=self.state['speakers'][speaker]['split']
+                        groups[k][split].add(speaker);pauses[k,speaker].append(gap)
+                previous=t
+        transitions=[]
+        for (a,b),g in sorted(groups.items()):
+            tr=len(g['train']);te=len(g['test'])
+            transitions.append({'from':a,'to':b,'train_speakers':tr,'heldout_speakers':te,
+              'repeated_evidence':tr>=3 and te>=2,
+              'median_gap_ms':float(np.median([np.median(v) for (pair,_),v in pauses.items() if pair==(a,b)]))})
+        return {'reviewed_turns':n,'reviewed_ms':duration,'switch_observations':transitions,
+                'used_for_decoding':False,'evidence':self.evidence}
 
     def confirmed(self,clip):
         return clip.get('transcript_review',{}).get('text_sha256')==sha(clip.get('text','').encode()) and bool(clip.get('text'))
@@ -463,24 +582,27 @@ class Corpus:
         speaker=safe_id(speaker)
         if confirmed is not True or speaker not in self.state['speakers']:
             raise ValueError('Confirm contributor removal.')
-        language=self.state['speakers'][speaker]['language']
+        participant=self.state['speakers'][speaker]
+        languages=set(participant.get('profiles',[participant['language']]))
+        removed_conversations={id for id,c in self.state['conversations'].items() if speaker in c['participants']}
+        for id in removed_conversations:
+            c=self.state['conversations'].pop(id)
+            (self.root/c['path']).unlink(missing_ok=True)
         for id,c in list(self.state['clips'].items()):
-            if c['speaker']!=speaker:continue
+            if c['speaker']!=speaker and c.get('conversation_id') not in removed_conversations:continue
+            languages.add(c['language'])
             for path in [self.root/c['path'],*(self.root/(id+'-'+suffix+'.json') for suffix in ('input','proposal','review'))]:
                 path.unlink(missing_ok=True)
             del self.state['clips'][id]
         del self.state['speakers'][speaker]
-        # Invalidate and remove generated models and all local auditions: no stale reuse.
-        for suffix in ('manifest','model'):(self.root/(language+'-'+suffix+'.json')).unlink(missing_ok=True)
-        shutil.rmtree(self.root/'auditions',ignore_errors=True)
-        self.invalidate(language)
-        self.state['sequence_recognition'][language]={'status':'stale','message':'Contributor removed.'}
-        (self.root/(language+'-sequence.json')).unlink(missing_ok=True)
-        self.state['recognition'][language]={'status':'stale','message':'Contributor removed.'}
-        (self.root/(language+'-recognition.json')).unlink(missing_ok=True)
+        for language in sorted(languages):
+            for suffix in ('manifest','model'):(self.root/(language+'-'+suffix+'.json')).unlink(missing_ok=True)
+            self.invalidate(language)
+            self.invalidate_recognition(language)
         self.save()
-        self.train_recognition(language)
-        return {'status':'removed','language':language}
+        for language in sorted(languages):self.train_recognition(language)
+        return {'status':'removed','language':participant['language'],'affected_profiles':sorted(languages),
+                'removed_conversations':len(removed_conversations)}
 
     def audition(self,language,text):
         if self.evidence!='reviewed_speech':raise ValueError('Synthetic fixtures cannot produce human voice auditions.')

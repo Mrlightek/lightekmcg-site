@@ -1,3 +1,5 @@
+import {mountCreativeWorkspace} from './creative-workspace.mjs';
+import {dialoguePending} from './creative-actions.mjs';
 import {creatorObjectives,creatorEvidence,interpretCreator,productDraft} from './creator.mjs';
 import {buildNose} from './mesh-nose.mjs';
 import {newThirdEyeSettings,scanFields,scanLensNames,stageAttention,validateThirdEyeSettings} from './stage-attention.mjs';
@@ -76,7 +78,8 @@ async function startStudio() {
   let directorDraft=null, directorFrame=0, directorBusy=false, projectRevision=0;
   let directorRequest='',directorMode='studio',directorSource='',directorScene=0;
   let productionSeconds=20;
-  let creatorMode='guided', creatorProposal=null, creatorProduct=false;
+  let resetActive=true,resetPreview=null,resetFrame=0;
+  let creatorMode=null, creatorProposal=null, creatorProduct=false;
   let creatorRequest='', creatorMessage='', fabricationOpen=false;
   let creatorProductFields={};
   let player, playbackAttempt=0, bassOctave=2, beatPlaying=false;
@@ -114,8 +117,8 @@ async function startStudio() {
   const id=()=>globalThis.crypto.randomUUID ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint32Array(4)),n=>n.toString(36)).join('-');
   const sequencing=()=>tab==='Sequence';
   const directing=()=>tab==='Nevaeh'&&directorDraft!==null;
-  const monitorProject=()=>directing()?directorDraft.scene:project;
-  const displayFrame=()=>sequencing()?sequenceFrame:directing()?directorFrame:frame;
+  const monitorProject=()=>resetActive&&resetPreview?resetPreview:directing()?directorDraft.scene:project;
+  const displayFrame=()=>resetActive&&resetPreview?resetFrame:sequencing()?sequenceFrame:directing()?directorFrame:frame;
   const currentNle=()=>!sequencing()&&!directing()&&selectedNle
     ?timelineClips(project).find(clip=>clip.kind===selectedNle.kind&&clip.id===selectedNle.id):null;
   const frameCount=()=>sequencing()?positions[positions.length-1]?.end??0:sceneFrames(monitorProject());
@@ -209,6 +212,7 @@ async function startStudio() {
     playbackAttempt++; playing=false;beatPlaying=false;publishIntelligenceActivity();
     if(player) {player.stop();player=null;}
     $('play').setAttribute('aria-label','Play');
+    $('creative-play').textContent='Play scene';
     const beatButton=$('panel').querySelector('[data-action="play-beat"]');
     if(beatButton)beatButton.textContent='Loop beat';
     $('score-workspace').querySelectorAll('.current-step').forEach(cell=>cell.classList.remove('current-step'));
@@ -231,6 +235,7 @@ async function startStudio() {
     if(attempt!==playbackAttempt || exporting)return;
     player=startPlayback(displayFrame()/fps);
     playing=true;publishIntelligenceActivity();$('play').setAttribute('aria-label','Pause');
+    $('creative-play').textContent='Pause scene';
     const tick=now=>{
       if(!playing||attempt!==playbackAttempt)return;
       const position=player.time(now);
@@ -389,7 +394,7 @@ async function startStudio() {
     const captionMedia=$('caption-media');
     captionMedia.hidden=true;
     if(creatorMode||!$('mesh-workspace').hidden){hideAttentionReadout();chunkPreview.hide();metalPreview?.hide();return;}
-    if(['Music','Voice FX','Plan','Storyboard','Bible','Chunks'].includes(tab)||preparingPortrait){hideAttentionReadout();chunkPreview.hide();return;}
+    if((!resetActive&&['Music','Voice FX','Plan','Storyboard','Bible','Chunks'].includes(tab))||preparingPortrait){hideAttentionReadout();chunkPreview.hide();return;}
     const selected=tab==='Rig'&&rig?actorId:null;
     const guides=!$('framing-guides').hidden;
     const source=monitorSource();
@@ -423,6 +428,12 @@ async function startStudio() {
 
   function seek(value) {
     const at=clamp(Math.round(value),0,Math.max(0,frameCount()-1));
+    if(resetActive){
+      $('creative-scrub').max=Math.max(0,frameCount()-1);
+      $('creative-scrub').value=at;
+      $('creative-time').textContent=format(at/fps)+' / '+format(displayDuration());
+      if(resetPreview){resetFrame=at;renderFrame();return;}
+    }
     if(sequencing())sequenceFrame=at;else if(directing())directorFrame=at;else frame=at;
     const source=monitorSource();
     const view=source?cameraView(source.scene,source.time):null;
@@ -487,7 +498,7 @@ async function startStudio() {
   }
 
   function switchTab(next) {
-    creatorMode=null;
+    resetActive=false;creatorMode=null;
     const changeTimeline=sequencing()||next==='Sequence'||tab==='Nevaeh'||next==='Nevaeh';
     stop();tab=next;
     if(next==='Chunks'&&!chunkSettings)refreshChunkSettings().catch(report);
@@ -3380,6 +3391,84 @@ async function startStudio() {
     stop();mark();redraw();
   }
 
+  function openCreative(){
+    stop();resetActive=true;creatorMode=null;tab='Camera';redraw();
+  }
+
+  async function recordCreativeDialogue(expected){
+    const source=project, pending=dialoguePending(project);
+    if(!pending.length)return;
+    const offscreen=line=>source.actors.some(actor=>actor.id===line.actor&&actor.voiceOnly);
+    if(pending.some(line=>!offscreen(line))&&!caps.rhubarb)
+      throw new Error('Install Rhubarb in Local Dependency Setup to match visible lips to the dialogue.');
+    const current=()=>project===source&&projectRevision===expected&&!exporting&&!sequenceLoading;
+    directorBusy=true;publishIntelligenceActivity(true);
+    try{
+      const prepared=new Map();
+      for(const [index,line] of pending.entries()){
+        if(!current())throw new Error('The scene changed. Review the recording plan again.');
+        checkDialogueSlots(line,null);
+        const actor=source.actors.find(actor=>actor.id===line.actor);
+        status('Recording line '+(index+1)+' of '+pending.length+'…');
+        const response=await api('voice',JSON.stringify({text:line.text,voice:stockVoice(actor)}));
+        const takes=await prepareDialogueTakes(await response.blob(),'Studio voice',line.text,
+          {strict:!offscreen(line),voiceOnly:offscreen(line),blockLimit:line.plannedDuration});
+        prepared.set(line.id,{...line,takes:[...line.takes,...takes],active:takes[takes.length-1].id});
+      }
+      if(!current())throw new Error('The scene changed. Review the recording plan again.');
+      commitTimelineEdit({...project,lines:project.lines.map(line=>prepared.get(line.id)??line)});
+      redraw();
+    }finally{directorBusy=false;publishIntelligenceActivity();}
+  }
+
+  const creative=mountCreativeWorkspace($('creative-workspace'),{
+    context:()=>({project,revision:projectRevision,caps,locked:exporting||sequenceLoading||directorBusy||preparingPortrait}),
+    id,
+    preview:next=>{
+      stop();resetPreview=next;resetFrame=0;
+      $('creative-preview-state').textContent=next?'Preview of proposed change':'Current scene';
+      $('creative-undo').disabled=Boolean(next)||!timelineUndo.length;
+      $('creative-redo').disabled=Boolean(next)||!timelineRedo.length;
+      seek(next?0:frame);
+    },
+    commit:next=>{
+      stop();resetPreview=null;commitTimelineEdit(next);redraw();
+    },
+    record:recordCreativeDialogue,
+    open:async (key,destination)=>{
+      if(key==='tools')switchTab(destination||'Camera');
+      else if(key==='artwork')await characterAction('character-new');
+      else if(key==='open')$('open').click();
+      else if(key==='save')await saveStudioProject();
+      else if(key==='recovery')await saveStudioProject({recovery:true});
+      else if(key==='export'){
+        if(project.emptyStage&&!visibleCast().length&&!using3D())throw new Error('Add something to the scene before rendering it.');
+        await exportCut();
+      }
+    }
+  });
+
+  function drawCreativeExperience(){
+    document.body.classList.toggle('creating',resetActive);
+    document.querySelector('.workspace').classList.toggle('reset-mode',resetActive);
+    $('creative-home').textContent=resetActive?'Studio tools':'Back to creation';
+    $('creative-preview-state').textContent=resetPreview?'Preview of proposed change':'Current scene';
+    $('creative-undo').disabled=Boolean(resetPreview)||!timelineUndo.length;
+    $('creative-redo').disabled=Boolean(resetPreview)||!timelineRedo.length;
+    if(resetActive)creative.render();
+  }
+
+  $('creative-home').addEventListener('click',()=>{
+    if(exporting||sequenceLoading||directorBusy||preparingPortrait)return;
+    if(resetActive&&creative.hasPreview()){status('Apply or discard the preview first.',true);return;}
+    if(resetActive)switchTab('Camera');
+    else openCreative();
+  });
+  $('creative-play').addEventListener('click',()=>play().catch(report));
+  $('creative-scrub').addEventListener('input',event=>{stop();seek(Number(event.target.value));});
+  $('creative-undo').addEventListener('click',()=>restoreTimelineEdit('undo'));
+  $('creative-redo').addEventListener('click',()=>restoreTimelineEdit('redo'));
+
   function drawCreator() {
     const view=$('creator-workspace');
     view.hidden=!creatorMode;
@@ -3526,6 +3615,7 @@ async function startStudio() {
   });
 
   function drawPanel() {
+    drawCreativeExperience();
     drawCreator();
     drawScoreWorkspace();
     drawVoiceRack();
@@ -4122,15 +4212,16 @@ async function startStudio() {
     }else stage(preview,scene,source.time);
     return {...snapshot,preview};
   }
-  async function saveStudioProject(){
+  async function saveStudioProject({recovery=false}={}){
+    if(resetActive&&creative.hasUnappliedStory())throw new Error('Save your story changes before saving the project.');
     const scene=project, revision=projectRevision;
     readProject(scene);
     const file=new Blob([JSON.stringify(scene)],{type:'application/json'});
     if(file.size>96_000_000)throw new Error('Project exceeds the 96 MB save limit.');
-    const saved=await download(file,cleanName(scene.title)+'.ltkstudio');
+    const saved=await download(file,cleanName(scene.title)+(recovery?'-Recovery':'')+'.ltkstudio');
     if(saved){
-      if(project===scene&&revision===projectRevision)dirty=false;
-      status('Project save ready');
+      if(!recovery&&project===scene&&revision===projectRevision)dirty=false;
+      status(recovery?'Recovery copy saved':'Project save ready');
     }
     return saved;
   }
@@ -4564,8 +4655,10 @@ async function startStudio() {
       await openSequence(document);
       return;
     }
-    if(dirty&&!confirm('Open a different project and discard unsaved changes?'))return;
+    if((dirty||creative.hasUnappliedStory())&&!confirm('Open a different project and discard unsaved changes?'))return;
+    const restoreCreation=resetActive;
     await showProject(readProject(document));
+    if(restoreCreation)openCreative();
     status('Project opened');
   }
 
@@ -4576,13 +4669,13 @@ async function startStudio() {
     try{
       stop();await loadWorkspaceArt(project,next);
       sequence=next;positions=clipPositions(next.clips);clipId=null;sequenceFrame=0;trackIndex=0;trackClip=0;
-      sequenceDirty=false;tab='Sequence';creatorMode=null;redraw();status('Sequence opened');
+      sequenceDirty=false;tab='Sequence';creatorMode=null;resetActive=false;resetPreview=null;creative.clear();redraw();status('Sequence opened');
     }finally{sequenceLoading=false;}
   }
 
   async function showProject(next,{preserveReferences=false,workspace='Camera',cut=sequence}={}) {
     if(sequenceLoading)throw new Error('Wait for the sequence to finish opening.');
-    stop();await loadWorkspaceArt(next,cut);drag=null;creatorMode=null;
+    stop();await loadWorkspaceArt(next,cut);drag=null;creatorMode=null;resetActive=false;resetPreview=null;creative.clear();
     creatorProposal=null;creatorProduct=false;creatorProductFields={};creatorMessage='';
     creatorRequest='';fabricationOpen=false;project=next;projectRevision++;frame=0;bassOctave=2;
     clearTimelineHistory();
@@ -4599,9 +4692,9 @@ async function startStudio() {
   }
 
   async function newProject() {
-    if((dirty||sequenceDirty)&&!confirm('Start a new project and discard unsaved changes?'))return;
+    if((dirty||sequenceDirty||creative.hasUnappliedStory())&&!confirm('Start a new project and discard unsaved changes?'))return;
     await showProject(blankProject(),{workspace:'Set',cut:blankSequence()});
-    mark();changeCreatorMode('guided');status('New project · empty stage');
+    mark();openCreative();status('New project · empty stage');
   }
 
   async function newDialogueScene() {
@@ -5099,7 +5192,7 @@ async function startStudio() {
   }
 
   function canEditTimelineHistory(){
-    return !exporting&&!sequenceLoading&&!sequencing()&&!directing()&&!drag;
+    return !exporting&&!sequenceLoading&&!sequencing()&&!directing()&&!resetPreview&&!drag;
   }
 
   function updateTimelineHistoryControls(){
@@ -5338,6 +5431,7 @@ async function startStudio() {
   $('open').addEventListener('click',()=>$('project-file').click());
   $('import').addEventListener('click',()=>$('blend-file').click());
   $('save').addEventListener('click',async()=>{
+    if(resetActive&&creative.hasPreview()){status('Apply or discard the preview first.',true);return;}
     try{
       if(sequencing()){
         const current=sequence;
@@ -5630,7 +5724,7 @@ async function startStudio() {
   window.addEventListener('pointermove',event=>{if(event.buttons)publishIntelligenceActivity(true);},{capture:true,passive:true});
   window.addEventListener('keydown',()=>publishIntelligenceActivity(true),{capture:true,passive:true});
   setInterval(publishIntelligenceActivity,2000);
-  window.addEventListener('beforeunload',e=>{if(dirty||sequenceDirty){e.preventDefault();e.returnValue='';}});
+  window.addEventListener('beforeunload',e=>{if(dirty||sequenceDirty||creative.hasUnappliedStory()){e.preventDefault();e.returnValue='';}});
   await loadArt(project);
   const nativePreview=$('metal-preview');
   nativePreview.addEventListener('click',()=>{if(creatorMode)changeCreatorMode('manual');});
@@ -5655,7 +5749,7 @@ async function startStudio() {
     if(tab==='Chunks')await refreshChunkSettings();
   }});
   const setup=dependencySetup({api,capabilities:caps,escapeHTML,changed:drawPanel,onError:report});
-  if(caps.nativeUSDZ)setup.firstRun().catch(report);
+  if(caps.nativeUSDZ&&!resetActive)setup.firstRun().catch(report);
   const nativeCommands=new Map([
     ['setup',()=>setup.open()],
     ['blender-setup',()=>blenderInstaller.open()],
@@ -5691,7 +5785,7 @@ async function startStudio() {
     ['voice-rack',showTab('Voice FX')],['nevaeh',showTab('Nevaeh')],['storyboard',showTab('Storyboard')],['chunk-queue',showTab('Chunks')],['series-bible',showTab('Bible')],
     ['sequence',showTab('Sequence')],
     ...['add','import','new'].map(key=>['sequence-'+key,()=>{switchTab('Sequence');return sequenceAction('sequence-'+key);}]),
-    ['creator',()=>changeCreatorMode('guided')],['new',newProject],['new-scene',newDialogueScene],['sample',openSample],['open',()=>$('open').click()],['save',()=>$('save').click()],
+    ['creator',openCreative],['new',newProject],['new-scene',newDialogueScene],['sample',openSample],['open',()=>$('open').click()],['save',()=>$('save').click()],
     ['import',()=>$('import').click()],['rig',showTab('Rig')],['set',showTab('Set')],
     ['camera',showTab('Camera')],['voice',showTab('Voice')],['music',showTab('Music')],
     ['university',()=>action('university')],['university-labs',()=>action('university-labs')],['cloud-workspaces',()=>action('cloud-workspaces')],['captions',showTab('Captions')],['guides',()=>$('guides').click()],['add-line',()=>{switchTab('Voice');return action('add-line');}],
@@ -5711,11 +5805,13 @@ async function startStudio() {
   ]);
   window.lightekNativeCommand=async command=>{
     if(command==='undo'||command==='redo'){
+      if(resetPreview&&!textEditing(document.activeElement)){status('Apply or discard the preview first.',true);return;}
       if(textEditing(document.activeElement))document.execCommand(command);
       else editHistory(command);
       return;
     }
-    if(exporting||sequenceLoading||preparingPortrait||(!$('mesh-workspace').hidden&&command!=='save'))return;
+    if(exporting||sequenceLoading||directorBusy||preparingPortrait||(!$('mesh-workspace').hidden&&command!=='save'))return;
+    if(resetActive&&creative.hasPreview()&&command!=='creator'){status('Apply or discard the preview first.',true);return;}
     try{await nativeCommands.get(command)?.();}catch(error){report(error);}
   };
 }

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lightek Studio</title><link rel="icon" href="assets/gatekeeper-icon.png" type="image/png"><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="studio-shell.css"><link rel="stylesheet" href="university.css"><link rel="stylesheet" href="university-incubator.css">
+<title>Lightek Studio</title><link rel="icon" href="assets/gatekeeper-icon.png" type="image/png"><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="studio-shell.css"><link rel="stylesheet" href="creative-workspace.css"><link rel="stylesheet" href="university.css"><link rel="stylesheet" href="university-incubator.css">
 </head>
 <body>
 <svg class="icon-library" width="0" height="0" aria-hidden="true">
@@ -13,6 +13,7 @@
 </svg>
 <header class="top">
   <a class="brand" href="/" aria-label="Lightek Studio"><img src="assets/gatekeeper-icon.png" alt="" width="34" height="34" style="object-fit:contain;flex-shrink:0"><span>Lightek <b>Studio</b></span></a>
+  <button id="creative-home" type="button" aria-controls="creative-workspace">Studio tools</button>
   <button id="creator-toggle" type="button" aria-controls="creator-workspace" aria-expanded="true">Create</button>
   <button id="production-toggle" type="button" aria-controls="production-bin" aria-expanded="true">Production</button>
   <span class="divider"></span><div class="project-label"><b id="title"></b><small id="subtitle"></small></div>
@@ -24,7 +25,8 @@
     <button id="open">Open</button><button id="save">Save project</button><button id="export" class="accent">Export MP4</button>
   </div>
 </header>
-<main class="workspace">
+<main class="workspace reset-mode">
+  <section id="creative-workspace" aria-label="Creative workspace"></section>
   <aside class="bin" id="production-bin" aria-label="Production">
     <h2>Production</h2>
     <div class="bin-section"><h3>Scenes</h3><button class="scene-current" id="scene-name" data-tab="Set"></button>
@@ -36,6 +38,7 @@
     <div class="bin-foot"><button id="import">Import .blend</button></div>
   </aside>
   <section class="stage">
+    <div id="creative-screen-head"><h2>Scene preview</h2><span id="creative-preview-state">Current scene</span></div>
     <div class="stage-head">
       <span id="shot-label"></span>
       <div class="monitor-tools"><button id="metal-preview" type="button" aria-pressed="false" hidden>Metal preview</button>
@@ -58,6 +61,13 @@
       </div>
     </div>
 
+    <div id="creative-transport">
+      <button id="creative-play" type="button">Play scene</button>
+      <input id="creative-scrub" type="range" min="0" max="0" value="0" aria-label="Scene position">
+      <output id="creative-time"></output>
+      <button id="creative-undo" type="button">Undo</button>
+      <button id="creative-redo" type="button">Redo</button>
+    </div>
   </section>
   <section id="plan-workspace" class="plan-workspace" aria-label="Plan workspace" hidden>
     <div class="plan-toolbar">

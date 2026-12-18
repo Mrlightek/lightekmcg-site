@@ -37,7 +37,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
                             action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q").target = NSApp
 
         let file = menu("File")
-        addCommand("Creator Workspace", "creator", to: file)
+        addCommand("Creative Workspace", "creator", to: file)
         addCommand("New Project", "new", to: file, key: "n")
         addCommand("New Scene", "new-scene", to: file, key: "n", modifiers: [.command, .shift])
         addCommand("Open Signed Example", "sample", to: file)

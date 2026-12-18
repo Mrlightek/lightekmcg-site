@@ -1,0 +1,149 @@
+import {neutralLight,standardPractical} from './cinematography.mjs';
+import {productionDraft} from './lmmi.mjs';
+import {readProject,activeTake,expressions} from './project.mjs';
+import {generateSet,setRecipes} from './procedural-set.mjs';
+import {emptyPattern} from './score.mjs';
+import {parseScreenplay,emptyPlanning} from './screenplay.mjs';
+
+export const creativeObjectives={animation:'Tell a story',commercial:'Show something you made',documentary:'Explain something real',
+  musicVideo:'Make pictures for a song',character:'Create a character',environment:'Build a place',effects:'Create a visual effect',audio:'Make music or sound'};
+export const lightLooks={warm:'Warm',cool:'Cool',soft:'Soft daylight'};
+export const placeChoices={interior:'Furnished room',park:'Open park',street:'Quiet road'};
+const has=(obj,key)=>Object.prototype.hasOwnProperty.call(obj,key);
+
+function line(value,max,label){
+  if(typeof value!=='string'||!value.trim()||value.length>max||/[\r\n\[\]]/.test(value))
+    throw new Error('Enter '+label+' on one line, up to '+max+' characters.');
+  return value.trim();
+}
+
+export function storyFields(project){
+  const {scenes}=parseScreenplay(project.planning?.script??'');
+  const scene=scenes[0];
+  return {place:scene?.heading?.replace(/^(?:INT\.|EXT\.|I\/E\.)\s+/,'')??'',
+    action:scene?.actions?.join(' ')??'',
+    dialogue:scene?.dialogue?.map(cue=>{
+      const casting=project.planning?.casting??{};
+      const actor=project.actors.find(actor=>actor.id===casting[cue.speaker]||actor.name.toUpperCase()===cue.speaker);
+      return {actor:actor?.id??'',text:cue.text,speaker:cue.speaker};
+    })??[],protected:scenes.length>1||scenes.some(item=>item.shots.length||item.directions.length)};
+}
+
+// Both the visual editor and Nevaeh use these same commands. No remote calls or
+// document changes happen while interpreting or previewing a creative request.
+export function creativeChange(project,command,id){
+  let next;
+  let label;
+  switch(command.kind){
+    case 'project': {
+      if(!has(creativeObjectives,command.objective))throw new Error('Choose what you want to make.');
+      const title=line(command.title,100,'a project name');
+      next={...project,title,creator:{objective:command.objective,intent:project.creator?.intent??''}};
+      label='Name this project';
+      break;
+    }
+    case 'story': {
+      if(storyFields(project).protected)throw new Error('This script contains multiple scenes or camera directions. Edit it in Studio tools to preserve those details.');
+      const place=line(command.place,85,'where it happens');
+      const action=line(command.action,450,'what happens');
+      if(!Array.isArray(command.dialogue)||command.dialogue.length>20)throw new Error('Use up to 20 spoken lines in this scene.');
+      const casting={};
+      const spoken=command.dialogue.map(({actor:id,text})=>{
+        const actor=project.actors.find(actor=>actor.id===id);
+        if(!actor)throw new Error('Choose who speaks each line.');
+        const name=line(actor.name,78,'a speaker name').replace(/\s+/g,' ').toUpperCase();
+        if(casting[name]&&casting[name]!==id)throw new Error('Give the speakers different names before writing their dialogue.');
+        casting[name]=id;
+        return '@'+name+'\n'+line(text,400,'what they say');
+      });
+      const script=['Title: '+project.title,'INT. '+place.toUpperCase(),action,...spoken].join('\n\n');
+      const parsed=parseScreenplay(script).scenes[0];
+      if(!parsed||parsed.actions[0]!==action||parsed.dialogue.length!==spoken.length)
+        throw new Error('Use plain text for the scene and dialogue. Add camera directions in Studio tools.');
+      next={...project,scene:place,planning:{...emptyPlanning(),...project.planning,script,casting}};
+      label='Save the story';
+      break;
+    }
+    case 'place': {
+      if(!has(placeChoices,command.choice)||!has(setRecipes,command.choice))throw new Error('Choose a place.');
+      if(project.stage3d&&project.use3D!==false)throw new Error('This scene uses 3D. Use Studio tools to change its environment.');
+      const seed=project.procedural?.seed??1;
+      next={...project,measuredSet:undefined,ground:undefined,emptyStage:false,showChair:false,
+        chair:{...project.chair,attachment:undefined},...generateSet(command.choice,seed),
+        procedural:{recipe:command.choice,seed}};
+      label=project.measuredSet||project.ground?'Replace the setting with '+placeChoices[command.choice]:'Use '+placeChoices[command.choice];
+      break;
+    }
+    case 'light': {
+      if(!has(lightLooks,command.look))throw new Error('Choose a lighting mood.');
+      if(project.stage3d&&project.use3D!==false)throw new Error('Set 3D lighting in Studio tools.');
+      const color={warm:'#ffd0a0',cool:'#aacfff',soft:'#f5eeff'}[command.look];
+      next={...project,shots:project.shots.map(shot=>({...shot,lighting:{
+        cast:Object.fromEntries(project.actors.filter(actor=>!actor.voiceOnly).map(actor=>[actor.id,
+          {...neutralLight,...shot.lighting?.cast?.[actor.id],color,key:34,fill:18}])),
+        practical:{...standardPractical,...shot.lighting?.practical,color}
+      }}))};
+      label='Use '+lightLooks[command.look].toLowerCase()+' light across the scene';
+      break;
+    }
+    case 'position': {
+      if(!project.actors.some(actor=>actor.id===command.actor&&!actor.voiceOnly)||
+        !Number.isFinite(command.x)||command.x<.1||command.x>.9)throw new Error('Choose a person and a position on the stage.');
+      next={...project,actors:project.actors.map(actor=>actor.id!==command.actor?actor:{...actor,x:command.x,
+        ...(actor.poses?.length?{poses:actor.poses.map(key=>({...key,x:Math.max(0,Math.min(1,key.x+command.x-actor.x))}))}:{})})};
+      label='Change where the person stands';
+      break;
+    }
+    case 'coverage': {
+      if(storyFields(project).protected)throw new Error('Use Studio tools to direct your existing multi-scene script or camera directions.');
+      if(!parseScreenplay(project.planning?.script??'').scenes.length)throw new Error('Write the story before planning its shots.');
+      const draft=productionDraft(project,{sceneIndex:0,seconds:command.seconds,id}).scene;
+      // Keep the project name and exact written scene. The production engine
+      // derives framing from its own separate block and clip representations.
+      next={...draft,title:project.title,show:project.show,scene:project.scene};
+      label=project.timelineEdited||project.lines.length||project.titles?.length||project.captions?.length||project.scoreClips?.length
+        ?'Replace the current cut, takes and titles with new coverage':'Use this shot plan';
+      break;
+    }
+    case 'delivery': {
+      const speech=project.lines.find(item=>item.id===command.line);
+      if(!speech||!has(expressions,command.feeling))throw new Error('Choose a spoken line and how it should feel.');
+      next={...project,lines:project.lines.map(item=>item===speech?{...item,delivery:command.feeling}:item)};
+      label='Use a '+expressions[command.feeling].label.toLowerCase()+' delivery for this line';
+      break;
+    }
+    case 'music': {
+      if(!['pulse','silence'].includes(command.mood))throw new Error('Choose a music setting.');
+      const pattern=emptyPattern();
+      pattern.steps.kick=[0,10];
+      pattern.bass=[{step:0,pitch:36},{step:7,pitch:43},{step:13,pitch:39}];
+      next={...project,music:command.mood==='pulse',...(command.mood==='pulse'?{scorePattern:pattern,musicGain:.24}:{})};
+      label=command.mood==='pulse'?(project.scorePattern?'Replace the score with a quiet pulse':'Use a quiet pulse'):'Mute the scene music';
+      break;
+    }
+    default: throw new Error('Choose an available Studio action.');
+  }
+  return {scene:readProject(next),label};
+}
+
+export function interpretCreative(request){
+  const text=request.trim().toLowerCase().replace(/[.!?]+$/,'').replace(/\s+/g,' ');
+  const match=/^(?:use|build|create|make) (?:a |an )?(?:furnished )?(room|interior|park|road|street)$/.exec(text);
+  if(match)return {kind:'place',choice:{room:'interior',interior:'interior',park:'park',road:'street',street:'street'}[match[1]]};
+  const light=/^(?:use|add|give me) (warm|cool|soft) (?:light|lighting)$/.exec(text);
+  if(light)return {kind:'light',look:light[1]};
+  const shots=/^(?:plan|draft) (\d{1,2})(?: |-)(?:seconds?|second scene)$/.exec(text);
+  if(shots)return {kind:'coverage',seconds:Number(shots[1])};
+  if(text==='add a quiet score')return {kind:'music',mood:'pulse'};
+  if(text==='mute the music')return {kind:'music',mood:'silence'};
+  if(text==='record the dialogue'||text==='generate dialogue')return {kind:'dialogue'};
+  throw new Error('Try “Build a room”, “Use warm light”, “Draft 30 seconds” or “Add a quiet score”.');
+}
+
+export function dialoguePending(project){
+  return project.lines.filter(item=>{
+    const take=activeTake(item);
+    return !take||(!project.actors.find(actor=>actor.id===item.actor)?.voiceOnly&&
+      (take.alignment!=='rhubarb'||!take.cues.length));
+  });
+}

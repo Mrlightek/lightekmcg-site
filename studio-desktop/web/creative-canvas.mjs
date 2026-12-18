@@ -171,6 +171,21 @@ export function canvasChange(project,command,id){
       return revise({...current.item,name:command.name.trim(),focal,
         canvasLinks:{...linked,beat:command.beat?.trim()??linked.beat}}, 'Change framing for '+current.item.name);
     }
+    case 'canvas-title': {
+      if(!validText(command.text,64)||typeof command.detail!=='string'||command.detail.length>80)
+        throw new Error('Enter title text and an optional second line.');
+      if(command.title===undefined&&ownedTitles.length)
+        throw new Error('Choose an existing title from this shot to edit.');
+      const existing=ownedTitles.find(title=>title.id===command.title);
+      if(command.title!==undefined&&!existing)throw new Error('Choose a title from this shot.');
+      const start=existing?.start??current.start/fps;
+      const duration=existing?.duration??Math.min(3,current.length/fps);
+      const title={...existing,id:existing?.id??id(),text:command.text.trim(),detail:command.detail.trim(),
+        canvasShot:current.id,start,duration};
+      const titles=existing?project.titles.map(item=>item===existing?title:item):[...(project.titles??[]),title];
+      return change({...project,titles},existing?'Update on-screen title':'Add on-screen title',current.id,
+        Math.floor((start+duration/2)*fps));
+    }
     case 'canvas-dialogue': {
       const actor=project.actors.find(actor=>actor.id===command.actor);
       if(!actor||!validText(command.text,450))throw new Error('Choose a speaker and write what they say.');

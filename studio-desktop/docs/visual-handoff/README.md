@@ -73,6 +73,10 @@ The current recording shows a form-led People/Finish workspace, an orange motion
 
 Use native editable project data as the source of truth. Nodes are typed references (cast, rig/wardrobe, set, props, light, camera, performance, dialogue, sound and cut); links have actual dependency semantics. Share the same revision between canvas, graph, viewport, editor, LMMI and export. Do not implement disconnected demo state. Dependency edit scopes: shared asset, branch override, scene override, shot override. Show affected shots before applying. Invalid connection/type/cycle and missing assets must fail safely; pin reproducible revisions, track invalidations, preserve overrides. Use existing functional render, audio, asset and history systems where sound. No required Blender knowledge or external hosted generation.
 
+### Universal IDE expansion — visual programming and composition across every workspace
+
+Follow the founder-approved [Universal IDE visual composition handoff](universal-composition.md) for three additional screen references, shared graph/behavior/timeline semantics, domain-specific templates and cross-domain acceptance. Preserve the prior A0/A0.1 and founder-approval gates; do not interpret the expanded scope as authorization to merge or deploy.
+
 ## 3. Universe DNA and creative versioning
 
 ![Story DNA](story-dna.svg)

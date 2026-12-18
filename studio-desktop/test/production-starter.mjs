@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {productionStarters,reusableStarterSequence,starterOutputTitle} from '../web/lmmi-starters.mjs';
+import {assembleProduction,titleSequence} from '../web/creative-sequences.mjs';
 import {creativeChange} from '../web/creative-actions.mjs';
 import {blankProject,readProject,fps} from '../web/project.mjs';
 import {pictureTrack,timelineRanges,scoreTrack} from '../web/timeline-edit.mjs';
@@ -42,6 +43,20 @@ assert.equal(opener.titles[0].text,'Founder review');
 assert.equal(opener.sequenceRole.sourceRevision,series.productionStarter.reusableSequences[0].revision);
 assert.equal(run(series,'starter-budget',{seconds:44}).productionStarter.plannedSeconds,44);
 assert.equal(series.productionStarter.plannedSeconds,30);
+const schedule={format:'series',episode:1,target:30};
+const baseline=assembleProduction(series,schedule,id);
+assert.equal(baseline.actual,30);
+assert.equal(baseline.cut.clips.length,1);
+assert.equal(baseline.cut.clips[0].outFrame,30*fps);
+const replacement=titleSequence({role:'opening',name:'New opening',detail:'',seconds:5},id);
+const replaced=assembleProduction(series,{...schedule,opening:replacement},id);
+assert.equal(replaced.actual,32);
+assert.equal(replaced.cut.clips[1].inFrame,3*fps);
+assert.equal(replaced.cut.clips[1].outFrame,30*fps);
+assert.equal(series.titles[0].text,'Founder review');
+const movedOpening={...series,shots:series.shots.map((shot,index)=>index===0?{...shot,start:7}:
+  index===1?{...shot,start:0}:shot)};
+assert.throws(()=>assembleProduction(movedOpening,{...schedule,opening:replacement},id),/opening to the start/);
 const original=JSON.stringify(series);
 const episodeTwo=create('harbour-light',2);
 assert.equal(episodeTwo.productionStarter.recap,'awaiting-reviewed-source');

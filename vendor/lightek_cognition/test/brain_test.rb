@@ -36,6 +36,18 @@ class LightekCognitionBrainTest < Minitest::Test
     assert_raises(FrozenError) { profile[:decision_values].first.replace("changed") }
   end
 
+  def test_immutable_versioned_human_centered_design_standard
+    standard = Brain.profile.fetch(:design_standard)
+    assert_equal "Human freedom by design", standard.fetch(:name)
+    assert_equal 1, standard.fetch(:revision)
+    assert_includes standard.fetch(:engineering_policy), "intelligence engines"
+    assert_includes standard.fetch(:authority_policy), "approval boundaries"
+    assert_equal "all Lightek products and intelligence engines", standard.fetch(:scope)
+    assert_raises(FrozenError) { standard[:revision] = 2 }
+    assert_raises(FrozenError) { standard.fetch(:principle).replace("changed") }
+    assert_equal 1, Brain.profile.fetch(:revision)
+  end
+
   def test_four_domains_compose_actual_calculations
     result = Brain.operating_plan(self.class.scenario)
     assert_equal 0.72, result.dig(:capacity, :effective_peak_utilization_after_optimization)

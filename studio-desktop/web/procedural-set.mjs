@@ -3,7 +3,8 @@ import {blankSet,placeProp,propPresets,validateSet} from './measured-set.mjs';
 export const setRecipes={
   interior:'Furnished interior',
   street:'Open road',
-  park:'Open park'
+  park:'Open park',
+  quay:'Night ferry quay'
 };
 
 const fixed=value=>Math.round(value*100)/100;
@@ -16,6 +17,7 @@ function randomFor(seed) {
 }
 
 export function generateSet(recipe,seed) {
+  if(recipe==='quay')return {showChair:false,weather:{kind:'rain',intensity:18,wind:12}};
   const random=randomFor(seed);
   if(recipe==='street'){
     return {ground:{surface:'road',roadWidth:Math.round(45+random()*45),

@@ -161,6 +161,17 @@ async function main() {
     await click('Review runtime target');
     await apply();
     await reveal('Starter runtime and titles');
+    await click('Preview cut at target runtime');
+    await page.getByText('Match 36 seconds by extending The light stays on', {exact: true}).waitFor();
+    await click('Discard preview');
+    assert.equal((await json(await save('Save project'))).duration, 34);
+    await reveal('Starter runtime and titles');
+    await click('Preview cut at target runtime');
+    await apply();
+    await click('Undo');
+    assert.equal((await json(await save('Save project'))).duration, 34);
+    await click('Redo');
+    await reveal('Starter runtime and titles');
     const opening = await save('Save reusable opening', 'The-Last-Lantern-Opening.ltkstudio');
     await reveal('Starter runtime and titles');
     const closing = await save('Save reusable closing', 'The-Last-Lantern-Closing.ltkstudio');
@@ -194,6 +205,7 @@ async function main() {
     const saved = await save('Save project', 'The-Last-Lantern.ltkstudio');
     const document = await json(saved);
     assert.equal(document.productionStarter.plannedSeconds, 36);
+    assert.equal(document.duration, 36);
     assert.deepEqual(document.lines.map(line => line.takes[0].alignment), ['rhubarb', 'rhubarb', 'rhubarb']);
     assert.equal(document.shots.find(shot => shot.name==='Mira counts the crossings').move, 'pull');
     const [chooser] = await Promise.all([page.waitForEvent('filechooser'), click('Open')]);
@@ -214,9 +226,9 @@ async function main() {
       const exported = await save('Export MP4', 'The-Last-Lantern.mp4', 300000);
       const probe = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_entries',
         'format=duration:stream=codec_name,width,height,nb_frames', '-of', 'json', exported.path], {encoding:'utf8'}));
-      assert.equal(Number(probe.format.duration), 34);
+      assert.equal(Number(probe.format.duration), 36);
       assert.ok(probe.streams.some(stream => stream.codec_name==='aac'));
-      assert.ok(probe.streams.some(stream => stream.codec_name==='h264'&&Number(stream.nb_frames)===816));
+      assert.ok(probe.streams.some(stream => stream.codec_name==='h264'&&Number(stream.nb_frames)===864));
       execFileSync('ffmpeg', ['-v','error','-i',exported.path,'-f','null','-']);
       await screen('12-MP4-Export');
       mark('exported');

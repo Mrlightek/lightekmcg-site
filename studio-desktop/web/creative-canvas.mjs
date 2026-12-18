@@ -128,6 +128,31 @@ export function canvasChange(project,command,id){
     placed.splice(index,0,{id:shot.id,item:shot,length:4*fps,inFrame:0,sourceLength:4*fps});
     return {...replaceCut(project,canvas,placed,shot.id),label:addScene?'Add scene and its first shot':'Add shot to '+group.name};
   }
+  if(command.kind==='canvas-fit-runtime'){
+    requireLocalCut(project,clips);
+    const starter=project.productionStarter;
+    const target=starter?.plannedSeconds*fps;
+    const current=clips.at(-1);
+    if(!Number.isInteger(target)||!current||current.start+current.length!==timelineCapacity(project))
+      throw new Error('Set a runtime target for a complete picture cut.');
+    const delta=target-timelineCapacity(project);
+    if(!delta)throw new Error('The cut already matches its runtime target.');
+    const storyScenes=new Set(starter.sections.filter(section=>section.role==='story').map(section=>section.scene));
+    const closingScenes=new Set(starter.sections.filter(section=>section.role==='closing').map(section=>section.scene));
+    const shot=clips.slice().reverse().find(item=>storyScenes.has(item.scene));
+    if(!shot||clips.some(item=>item.start>shot.start&&!closingScenes.has(item.scene)))
+      throw new Error('Place the closing credits after the final story shot before fitting the runtime.');
+    const boundary=shot.start+shot.length+Math.min(0,delta);
+    // Shot-owned dialogue and graphics follow the existing picture edit. The
+    // runtime operation leaves independently timed media in place.
+    if(project.captions?.length||project.scoreClips?.length||project.stage3d&&project.use3D!==false||
+      project.lines.some(line=>!line.canvasShot&&lineEnd(line)>boundary)||
+      project.titles?.some(title=>!title.canvasShot&&(title.start+title.duration)*fps>boundary))
+      throw new Error('Fit this cut in the timeline to preserve its independently timed media.');
+    const resized=canvasChange(project,{kind:'canvas-length',shot:shot.id,seconds:(shot.length+delta)/fps},id);
+    return {...resized,scene:{...resized.scene,duration:target/fps},
+      label:'Match '+target/fps+' seconds by '+(delta>0?'extending ':'trimming ')+shot.item.name};
+  }
   if(command.kind==='canvas-group-move'){
     requireLocalCut(project,clips);
     const groups=canvas.scenes.slice();

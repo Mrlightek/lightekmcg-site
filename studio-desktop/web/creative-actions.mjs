@@ -192,6 +192,7 @@ export function interpretCreative(request){
   if(text==='record the dialogue'||text==='generate dialogue')return {kind:'dialogue'};
   const alternate=/^explore an alternative called (.+)$/i.exec(request.trim());
   if(alternate)return {kind:'dna-fork',name:alternate[1]};
+  if(text==='match the runtime target')return {kind:'canvas-fit-runtime'};
   if(text==='add a scene')return {kind:'canvas-scene'};
   if(text==='add a shot')return {kind:'canvas-shot'};
   if(text==='duplicate this shot')return {kind:'canvas-duplicate'};

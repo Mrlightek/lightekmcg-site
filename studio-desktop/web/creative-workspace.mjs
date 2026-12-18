@@ -65,7 +65,8 @@ export function mountCreativeWorkspace(root,studio){
         '<details class="production-review"><summary>Starter runtime and titles</summary><form data-decision="starter-budget">'+
         '<label>Runtime target in seconds<input type="number" name="seconds" min="1" max="60" value="'+
         project.productionStarter.plannedSeconds+'" required></label>'+submit('Review runtime target')+'</form>'+
-        '<div class="creative-actions">'+button('Save reusable opening','starter-save-sequence','opening')+
+        '<div class="creative-actions">'+(project.productionStarter.plannedSeconds!==project.duration?
+          button('Preview cut at target runtime','fit-runtime'):'')+button('Save reusable opening','starter-save-sequence','opening')+
         button('Save reusable closing','starter-save-sequence','closing')+'</div></details>':'')+productionReviewMarkup(project)+'<form data-decision="music"><label>Scene music<select name="mood" aria-label="Scene music">'+
         options([['pulse','Quiet pulse'],['silence','Silence']],project.music?'pulse':'silence')+'</select></label>'+
         submit('Preview music choice')+'</form>'+
@@ -81,7 +82,8 @@ export function mountCreativeWorkspace(root,studio){
 
   function render(){
     const {project,caps}=studio.context();
-    if(project!==production){
+    const changedProject=project!==production;
+    if(changedProject){
       production=project;step=starterStep(project);
       proposal=null;selection=null;placing=null;eventSelection=null;cutReview=null;request='';message='';
       objective='';starterPreview=null;starterCreating=null;starterBlank=false;starterSources=new Map();
@@ -89,6 +91,9 @@ export function mountCreativeWorkspace(root,studio){
     thumbnailObserver?.disconnect();
     compositionObserver?.disconnect();
     monitor.classList.toggle('placing-person',Boolean(placing)&&step==='People');
+    const previousPane=root.querySelector('.creative-main');
+    const view=project.creator?step:starterCreating||starterBlank?'setup':objective||'launcher';
+    const previousTop=!changedProject&&previousPane?.dataset.view===view?previousPane.scrollTop:0;
     const oldBoard=root.querySelector('.story-canvas-scroll');
     const viewport={left:oldBoard?.scrollLeft??0,top:oldBoard?.scrollTop??0};
     const historyOpen=root.querySelector('.dna-history')?.open;
@@ -112,7 +117,7 @@ export function mountCreativeWorkspace(root,studio){
       (project.procedural?.recipe?'<button type="button" draggable="true" data-place-drag data-creative="step" value="Place">'+
         escape(project.measuredSet?.name??placeChoices[project.procedural.recipe]??'Shared setting')+'</button>':'')+
       '<div class="creative-rail-end">'+button('New production','new-production')+'</div></aside>':'')+
-      '<div class="creative-main"><header class="creative-heading"><h1>'+(project.creator?heading:'What are you making?')+'</h1></header>'+
+      '<div class="creative-main" data-view="'+view+'"><header class="creative-heading"><h1>'+(project.creator?heading:'What are you making?')+'</h1></header>'+
       '<div class="creative-body">'+(project.creator?controls(project,caps):
       starterGallery({objective,packs:productionStarters(objective),preview:starterPreview?.key,lastObjective,lastPack,
         creating:starterCreating,blank:starterBlank})) +
@@ -122,6 +127,7 @@ export function mountCreativeWorkspace(root,studio){
       cutReviewMarkup(cutReview)+(proposal?'<section class="creative-proposal" aria-label="Proposed change"><strong>'+escape(proposal.label)+'</strong>'+
         '<div class="creative-actions">'+button('Apply change','commit')+button('Discard preview','discard')+'</div></section>':'')+
       '<p class="creative-message'+(error?' failure':'')+'" role="status">'+escape(message)+'</p></div></div>';
+    root.querySelector('.creative-main').scrollTop=previousTop;
     for(const poster of root.querySelectorAll('[data-pack-poster]')){
       const source=starterSources.get(poster.dataset.packPoster);
       if(source)studio.thumbnail(poster,4*timelineFps,source);
@@ -249,6 +255,7 @@ export function mountCreativeWorkspace(root,studio){
               useRecap:fields.format==='series'&&episode>1&&fields.recapChoice!=='omit'},studio.id);
           }
           render();
+          if(cutReview)root.querySelector('[aria-label="Cut review"]')?.scrollIntoView({block:'nearest'});
         }finally{busy=false;}
       }else if(kind==='nevaeh')propose(interpretCreative(form.get('request')),true);
       else if(kind==='canvas-direction')propose({kind,move:form.get('move'),amount:Number(form.get('amount'))});
@@ -294,6 +301,8 @@ export function mountCreativeWorkspace(root,studio){
           lastPack=starterCreating.key;starterPreview=starterCreating;
           studio.preview(starterSources.get(starterCreating.key),Math.min(4,starterCreating.duration/2)*timelineFps,'pack');
         }
+      }else if(creative==='fit-runtime'){
+        propose({kind:'canvas-fit-runtime'});return;
       }else if(creative==='starter-save-sequence'){
         if(proposal)throw new Error('Apply or discard the current preview first.');
         const source=reusableStarterSequence(studio.context().project,target.value,studio.id);

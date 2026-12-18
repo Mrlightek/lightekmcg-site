@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {productionStarters,reusableStarterSequence,starterOutputTitle} from '../web/lmmi-starters.mjs';
 import {assembleProduction,recapExcerpt,titleSequence} from '../web/creative-sequences.mjs';
-import {creativeChange} from '../web/creative-actions.mjs';
+import {creativeChange,interpretCreative} from '../web/creative-actions.mjs';
 import {blankProject,readProject,fps} from '../web/project.mjs';
 import {pictureTrack,timelineRanges,scoreTrack} from '../web/timeline-edit.mjs';
 import {shotCast,shotPlace} from '../web/creative-canvas.mjs';
@@ -112,3 +112,17 @@ assert.throws(()=>assembleProduction(pilot,{format:'series',episode:1,target:39,
   /premiere/);
 const bogus={...reuse,component:{...reuse.component,episode:2}};
 assert.throws(()=>assembleProduction(followup,{format:'series',episode:2,target:39,recap:bogus},id),/earlier episode/);
+
+const budgeted=run(pilot,'starter-budget',{seconds:36});
+const fitted=creativeChange(budgeted,interpretCreative('Match the runtime target'),id);
+assert.equal(fitted.scene.duration,36);
+assert.equal(fitted.scene.shots.at(-1).start,33);
+assert.equal(fitted.scene.titles.at(-1).start,33);
+assert.deepEqual(fitted.scene.lines,budgeted.lines);
+assert.equal(fitted.scene.shots.find(shot=>shot.name==='The light stays on').edit.length,
+  budgeted.shots.find(shot=>shot.name==='The light stays on').edit.length+48);
+assert.equal(pilot.duration,34);
+const shortBudget=run(pilot,'starter-budget',{seconds:33});
+assert.equal(run(shortBudget,'canvas-fit-runtime').duration,33);
+assert.throws(()=>run(run(pilot,'starter-budget',{seconds:10}),'canvas-fit-runtime'),/shot length/);
+assert.throws(()=>run({...budgeted,scoreClips:[{id:'locked',start:0,length:24,inFrame:0}]},'canvas-fit-runtime'),/timed media/);

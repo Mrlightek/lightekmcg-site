@@ -1,5 +1,10 @@
 # LightekMCG agent execution rules
 
+## Foundational human-centered design invariant
+
+- Follow [Human freedom by design](docs/platform/human-centered-design.md) for every product and intelligence-engine change. Begin from human intent, keep technical complexity in native engines, use shared authorized operations, and expose outcomes and material decisions plainly.
+- Preserve advanced controls, full evidence, security, ownership, consent, recovery and release gates. Never equate technical tests or placeholder outputs with user acceptance. Report concrete implementation and remaining gaps separately.
+
 ## Payment integration invariant
 
 - Dymond Bank owns all platform payments, including Susu, Commerce, marketplace, memberships, creator support, invoices, subscriptions and payouts. Susu is the existing working integration, not a separate provider setup.

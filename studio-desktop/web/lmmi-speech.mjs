@@ -1,3 +1,4 @@
+import {applyLearnedProsody} from './lmmi-learned-prosody.mjs';
 import {extendedVowel} from './lmmi-caribbean-phones.mjs';
 import {ruleLanguages,caribbeanPronunciation,trinidadVowelStudy} from './lmmi-caribbean-language.mjs';
 import {speakingStyle,speechCadences,phoneticStudyTokens,isSpeechWord} from './lmmi-speaking-style.mjs';
@@ -158,10 +159,17 @@ function target(phone,progress){
 }
 // Original deterministic source/filter approximation. Separate oral, nasal and
 // turbulent paths; short stop closures are not voiced vowel crossfades.
-export function renderSpeech(speech,profile){
+export function renderSpeech(speech,profile,learnedModel=null){
   for(const [key,min,max] of [['pitch',36,76],['resonance',.75,1.3],['breath',0,.5],['brightness',0,1],['vibrato',0,1]])
     if(!Number.isFinite(profile?.[key])||profile[key]<min||profile[key]>max)throw new Error('Invalid speech profile: '+key);
-  const plan=planSpeech(speech,profile.pitch),pcm=new Float32Array(plan.durationMs*24);
+  let plan=planSpeech(speech,profile.pitch);
+  if(learnedModel!==null){
+    const style=plan.speakingStyle, language=style.language==='en'?
+      ({trinidad:'en-TT',jamaica:'en-JM',dominica:'en-DM'}[style.region]??'en'):
+      style.language==='en-tt'?'en-TT':style.language;
+    plan=applyLearnedProsody(plan,learnedModel,language,profile.pitch);
+  }
+  const pcm=new Float32Array(plan.durationMs*24);
   let phase=0,seed=0x5c51ac12,smoothPitch=profile.pitch,cursor=0,lastGlottal=0,dcIn=0,dcOut=0,smoothGain=0;
   let previous=[0,0,0],older=[0,0,0],a=[0,0,0],b=[0,0,0],gain=[0,0,0];
   let smoothed=[500,1500,2500],prevTarget=target('REST',0),nasal1=0,nasal2=0,noise1=0,noise2=0;

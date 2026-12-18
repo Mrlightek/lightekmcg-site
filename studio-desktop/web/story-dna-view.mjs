@@ -25,7 +25,7 @@ export function storyDNAMarkup(project,selection){
       button('dna-open',item.name,item.id,item.id===dna.active)).join('')+'</nav>'+
     '<ol class="dna-events">'+story.order.chronological.map(id=>{
       const item=story.events.find(event=>event.id===id);
-      return '<li>'+button('dna-select',item.name,id)+
+      return '<li'+(item.shot?' data-live-shot="'+escape(item.shot)+'"':'')+'>'+button('dna-select',item.name,id)+
         (item.requires.length?'<small>Follows '+escape(item.requires.map(name).join(', '))+'</small>':'')+
         (item.shot&&!shots.some(shot=>shot.id===item.shot)?'<small>Referenced shot is unavailable</small>':'')+'</li>';
     }).join('')+'</ol>'+

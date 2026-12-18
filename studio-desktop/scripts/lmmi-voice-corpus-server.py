@@ -42,7 +42,7 @@ def handler_for(corpus,token):
                 state=corpus.state
                 return self.respond(200,{'speakers':{k:{'language':v['language'],'split':v['split']} for k,v in state['speakers'].items()},
                   'clips':[{k:v for k,v in c.items() if k not in ('admitted','review','path')} for c in state['clips'].values()],
-                  'training':state['training']})
+                  'training':state['training'],'recognition':state['recognition']})
             m=re.fullmatch(r'/audio/([a-f0-9]{32})',self.path)
             if m and m[1] in corpus.state['clips']:
                 c=corpus.state['clips'][m[1]];data=(corpus.root/c['path']).read_bytes()
@@ -63,7 +63,10 @@ def handler_for(corpus,token):
                 d=json.loads(self.rfile.read(n))
                 if not isinstance(d,dict):raise ValueError('Invalid request')
                 if self.path=='/enroll':result=corpus.enroll(d['code'],d['language'],d['consent'],d['reviewer'],d['reference'])
-                elif self.path=='/upload':result=corpus.upload(d['speaker'],base64.b64decode(d['audio'],validate=True),d['text'],d.get('suffix','.wav'))
+                elif self.path=='/upload':result=corpus.upload(d['speaker'],base64.b64decode(d['audio'],validate=True),d.get('text',''),d.get('suffix','.wav'))
+                elif self.path=='/recognize':result=corpus.retry_recognition(d['id'])
+                elif self.path=='/confirm-transcript':result=corpus.confirm_transcript(d['id'],d['text'],d['reviewer'],d['confirmed'])
+                elif self.path=='/train-recognition':result=corpus.train_recognition(d['language'])
                 elif self.path=='/revoke':result=corpus.revoke(d['speaker'],d['confirmed'])
                 elif self.path=='/align':result=corpus.align(d['id'],d['text'])
                 elif self.path=='/approve':result=corpus.approve(d['id'],d['reviewer'],d['phones'],d['confirmed'])
@@ -90,3 +93,4 @@ if __name__=='__main__':
         try:server.serve_forever()
         except KeyboardInterrupt:pass
         finally:server.server_close()
+

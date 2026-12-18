@@ -36,3 +36,8 @@ python3 studio-desktop/test/lmmi-mission-001-2-expression.py
 ```
 
 Synthetic fixture intake runs the real alignment and training path with explicitly reviewed artificial timings, speaker-group split, exact-normalized duplicate rejection, no approval without attestation, fixture-model rejection, revocation and HTTP boundary checks. Fixture models never qualify as human speech. No actual contributor recordings were provided in this mission. No human model, authentic accent, intelligibility or Mac runtime acceptance claimed. No singing/rap, production rollout, native Studio integration or merge until founder review.
+
+
+## Mission 001.2P update
+
+The transcript field is now optional and LMMI automatically attempts native learned-phrase recognition. Confirm words & learn fits the separate recognizer without phone annotation, and a successful recognition model automatically revisits waiting recordings. See [native recognition and remaining gates](lmmi-autonomous-speech-learning.md) for the limitations and bootstrap workflow. General transcription and verified automated synthesis admission remain unimplemented.

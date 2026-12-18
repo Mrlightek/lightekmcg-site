@@ -102,3 +102,8 @@ Audited a second pinned Haitian source: 100 utterance-level IDs mislabeled as sp
 ## Mission 001.2O — owner-local Caribbean Voice Corpus
 
 Adds a private localhost upload/review UI and intake coordinator using existing alignment, source-review and conversational acoustic training contracts. Six regional language choices, contributor enrollment with permission reference, bounded PCM/FFmpeg decode, duplicate and basic signal checks, candidate review, persistent participant-disjoint splits, automatic eligible fitting after reviewed clips, original male/female neutral research audition, and contributor removal with model invalidation. No automatic transcription, verified alignment, real human model, sample audition, production integration or quality acceptance. [Launch and corpus contract](lmmi-caribbean-voice-corpus.md). Keep draft; singing/rap blocked.
+
+
+## Mission 001.2P — autonomous speech intake foundation
+
+Adds local pause-based speech segmentation, pooled native cepstral phrase recognition learned from explicitly confirmed transcripts, held-out calibration/rejection, optional-transcript intake, independent recognition learning and bounded automatic reprocessing. No external recognizer or pretrained weights. Restricted to repeated learned phrases; not general speech transcription, automatic verified phoneme review, or a human-trained voice result. Recognition candidates cannot silently enter synthesis. Synthetic recognition and intake tests passed. [Contract and workflow](lmmi-autonomous-speech-learning.md). Keep draft; singing/rap remain blocked.

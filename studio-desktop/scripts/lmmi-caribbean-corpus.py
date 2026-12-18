@@ -108,6 +108,12 @@ class Corpus:
         self.notice.write_text(NOTICE)
         self.aligner = None
         self.reviewer = None
+        self.recognition = module('lmmi-native-recognition.py')
+        self.state.setdefault('recognition',{})
+        # Existing full human reviews also verify the original transcript.
+        for clip in self.state['clips'].values():
+            if clip.get('status')=='reviewed' and 'transcript_review' not in clip:
+                clip['transcript_review']={'reviewer':'previous full alignment review','text_sha256':sha(clip['text'].encode())}
 
     def save(self):
         write(self.state_path,self.state)
@@ -141,13 +147,14 @@ class Corpus:
         self.invalidate(language);self.save()
         return s
 
-    def upload(self, speaker, audio, transcript, suffix=".wav"):
+    def upload(self, speaker, audio, transcript="", suffix=".wav"):
         speaker=safe_id(speaker)
         if speaker not in self.state['speakers']:
             raise ValueError('Enroll the contributor first.')
         if len(self.state['clips'])>=2000:
             raise ValueError('Corpus clip limit reached')
-        transcript=required(transcript,'the exact words spoken',2000)
+        if not isinstance(transcript,str) or len(transcript)>2000:raise ValueError('Invalid optional transcript')
+        transcript=transcript.strip()
         data,quality=decode_upload(audio,suffix)
         digest=sha(data)
         if any(c['sha256']==digest for c in self.state['clips'].values()):
@@ -159,12 +166,135 @@ class Corpus:
               'sha256':digest,'language':self.state['speakers'][speaker]['language'],
               'text':transcript,'quality':quality,'status':'pending'}
         self.state['clips'][id]=clip;self.invalidate(clip['language']);self.save()
-        return self.align(id)
+        clip['recognition']=self.recognize_clip(clip)
+        if transcript:
+            clip['transcript_origin']='contributor_supplied'
+            self.save()
+            return self.align(id)
+        return self.apply_recognition(clip)
+
+    def confirmed(self,clip):
+        return clip.get('transcript_review',{}).get('text_sha256')==sha(clip.get('text','').encode()) and bool(clip.get('text'))
+
+    def recognition_inputs(self,language):
+        return [c for c in self.state['clips'].values() if c['language']==language and self.confirmed(c)]
+
+    def recognition_snapshot(self,language):
+        rows=[(c['id'],c['sha256'],c['transcript_review']['text_sha256'],
+               c['speaker'],self.state['speakers'][c['speaker']]['split'])
+              for c in self.recognition_inputs(language)]
+        return sha(json.dumps(sorted(rows),ensure_ascii=False).encode())
+
+    def train_recognition(self,language):
+        if language not in LANGS:raise ValueError('Unknown speech variety')
+        record={'status':'waiting','message':'Collect confirmed short phrases from independent speakers.'}
+        self.state['recognition'][language]=record;self.save()
+        model_path=self.root/(language+'-recognition.json')
+        # Remove old model before attempting a refit; never use a stale classifier.
+        model_path.unlink(missing_ok=True)
+        examples=[];excluded=0
+        try:
+            for clip in self.recognition_inputs(language):
+                x=self.recognition.read_audio(self.root/clip['path'],clip['sha256'])
+                try:f=self.recognition.signature(x)
+                except ValueError:excluded+=1;continue
+                examples.append((clip['text'],self.state['speakers'][clip['speaker']]['split'],clip['speaker'],f))
+            model=self.recognition.fit(examples)
+            record.update({k:v for k,v in model.items() if k!='labels'})
+            record.update(confirmed_examples=len(examples),excluded_examples=excluded)
+            if model['status']=='research_model':
+                model.update(language=language,evidence=self.evidence,snapshot=self.recognition_snapshot(language))
+                write(model_path,model)
+                record.update(model_sha256=sha(model_path.read_bytes()),snapshot=model['snapshot'])
+        except (ValueError,OSError,wave.Error) as e:record.update(status='blocked',message=str(e)[:300])
+        self.save()
+        # Machine suggestions depend on the fitted corpus. Revisit a bounded batch
+        # of unconfirmed recordings automatically after every refit.
+        waiting=[c for c in self.state['clips'].values() if c['language']==language
+                 and not self.confirmed(c) and (not c['text'] or c.get('transcript_origin')=='machine_candidate')]
+        for clip in waiting:
+            if clip.get('transcript_origin')=='machine_candidate':
+                clip['recognition']={'status':'needs_transcript','segments':[],
+                                     'reason':'Previous recognition suggestion is being reevaluated.'}
+                self.apply_recognition(clip)
+        refreshed=0
+        if record['status']=='research_model':
+            for clip in waiting[:32]:
+                try:
+                    clip['recognition']=self.recognize_clip(clip)
+                    self.apply_recognition(clip)
+                    refreshed+=1
+                except (ValueError,OSError,wave.Error) as e:
+                    clip['status']='needs_transcript';clip['recognition']={'status':'needs_transcript','reason':str(e)[:300],'segments':[]}
+                    clip['text']='';clip['proposal']={'reason':str(e)[:300]}
+        record['recordings_reprocessed']=refreshed
+        record['remaining_to_reprocess']=max(0,len(waiting)-refreshed) if record['status']=='research_model' else 0
+        self.save()
+        return record
+
+    def recognize_clip(self,clip):
+        language=clip['language'];model=None
+        record=self.state['recognition'].get(language,{})
+        path=self.root/(language+'-recognition.json')
+        if record.get('status')=='research_model' and record.get('snapshot')==self.recognition_snapshot(language) and path.is_file():
+            data=path.read_bytes()
+            if sha(data)==record.get('model_sha256'):
+                candidate=json.loads(data)
+                if candidate.get('evidence')==self.evidence and candidate.get('language')==language and candidate.get('snapshot')==record['snapshot']:
+                    model=candidate
+        x=self.recognition.read_audio(self.root/clip['path'],clip['sha256'])
+        return self.recognition.recognize(x,model)
+
+    def apply_recognition(self,clip):
+        result=clip['recognition']
+        if result['status']=='candidate':
+            clip['text']=result['text'];clip['transcript_origin']='machine_candidate'
+            self.save()
+            return self.align(clip['id'])
+        clip['status']='needs_transcript';clip['text']=''
+        for suffix in ('input','proposal','review'):(self.root/(clip['id']+'-'+suffix+'.json')).unlink(missing_ok=True)
+        clip['proposal']={'reason':result['reason']};self.save()
+        return clip
+
+    def retry_recognition(self,id):
+        clip=self.state['clips'][safe_id(id)]
+        if clip.get('status')=='reviewed' or self.confirmed(clip):
+            raise ValueError('Confirmed recordings cannot be overwritten by recognition.')
+        if clip.get('text') and clip.get('transcript_origin')!='machine_candidate':
+            raise ValueError('A supplied transcript already exists; correct it instead.')
+        clip['recognition']=self.recognize_clip(clip)
+        return self.apply_recognition(clip)
+
+    def confirm_transcript(self,id,text,reviewer,confirmed):
+        clip=self.state['clips'][safe_id(id)]
+        if confirmed is not True:raise ValueError('Confirm that the transcript matches the actual recording.')
+        reviewer=required(reviewer,'transcript reviewer',100);text=required(text,'the exact spoken words',2000)
+        if clip.get('status')=='reviewed' and text!=clip['text']:
+            raise ValueError('Re-align to correct a fully admitted clip.')
+        if text!=clip['text'] or clip.get('status') in ('needs_transcript','pending','blocked'):
+            self.align(id,text)
+        clip['transcript_review']={'reviewer':reviewer,'text_sha256':sha(text.encode())}
+        self.save()
+        return self.train_recognition(clip['language'])
+
+    def invalidate_recognition(self,language):
+        self.state['recognition'][language]={'status':'stale','message':'Transcript changed; refit after confirmation.'}
+        (self.root/(language+'-recognition.json')).unlink(missing_ok=True)
+        for c in self.state['clips'].values():
+            if c['language']==language and c.get('transcript_origin')=='machine_candidate' and not self.confirmed(c):
+                c['recognition']={'status':'needs_transcript','segments':[],
+                                  'reason':'Previous recognition model is stale.'}
+                self.apply_recognition(c)
 
     def align(self,id,transcript=None):
         clip=self.state['clips'][safe_id(id)]
         if transcript is not None:
-            clip['text']=required(transcript,'the exact spoken words',2000)
+            newtext=required(transcript,'the exact spoken words',2000)
+            if newtext!=clip['text']:
+                was_confirmed=self.confirmed(clip)
+                clip['text']=newtext;clip['transcript_origin']='contributor_supplied'
+                clip.pop('transcript_review',None)
+                if was_confirmed:self.invalidate_recognition(clip['language'])
         clip.pop('review',None);clip.pop('admitted',None);clip['status']='pending'
         self.invalidate(clip['language']);self.save()
         input_path=self.root/(id+'-input.json')
@@ -202,7 +332,10 @@ class Corpus:
                            'evidence':self.evidence,'sources':[source],'clips':[r]})
         if self.reviewer is None:self.reviewer=module('lmmi-review-alignment.py')
         result=self.reviewer.reviewed_manifest(input_path,proposal_path,review_path)
-        clip['admitted']=result['clips'][0];clip['status']='reviewed';self.invalidate(clip['language']);self.save()
+        clip['admitted']=result['clips'][0];clip['status']='reviewed'
+        clip['transcript_review']={'reviewer':reviewer,'text_sha256':sha(clip['text'].encode())}
+        self.invalidate(clip['language']);self.save()
+        self.train_recognition(clip['language'])
         return self.train(clip['language'])
 
     def train(self,language):
@@ -243,7 +376,11 @@ class Corpus:
         # Invalidate and remove generated models and all local auditions: no stale reuse.
         for suffix in ('manifest','model'):(self.root/(language+'-'+suffix+'.json')).unlink(missing_ok=True)
         shutil.rmtree(self.root/'auditions',ignore_errors=True)
-        self.invalidate(language);self.save()
+        self.invalidate(language)
+        self.state['recognition'][language]={'status':'stale','message':'Contributor removed.'}
+        (self.root/(language+'-recognition.json')).unlink(missing_ok=True)
+        self.save()
+        self.train_recognition(language)
         return {'status':'removed','language':language}
 
     def audition(self,language,text):
@@ -269,3 +406,4 @@ class Corpus:
             subprocess.run(['node',str(HERE/'lmmi-render-acoustic.mjs'),str(model),str(request),str(folder/(family+'.wav'))],
                            check=True,capture_output=True,timeout=120)
         return {'folder':folder.name,'files':['male.wav','female.wav'],'founder_acceptance':False}
+

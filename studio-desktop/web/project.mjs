@@ -181,7 +181,7 @@ export function blankProject({title='Untitled',show='Lightek Studio'}={}) {
 const number = (n, min, max) => typeof n === 'number' && Number.isFinite(n) && n >= min && n <= max;
 const point = p => Array.isArray(p) && p.length === 2 && p.every(n => number(n, 0, 1));
 const stamp = (n, d) => number(n, 0, d);
-const image = v => typeof v === 'string' && ((/^assets\/(nia|carter)\.webp$/.test(v) || v === 'assets/gatekeeper.png')
+const image = v => typeof v === 'string' && ((/^assets\/(nia|carter)\.webp$/.test(v) || v === 'assets/gatekeeper.png'||/^assets\/production\/(mira|jonah)\.svg$/.test(v))
   || /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v));
 const audio = v => typeof v === 'string' && /^data:audio\/(wav|wave|x-wav|mpeg|mp4|ogg|webm|aiff|aac);base64,[A-Za-z0-9+/=]+$/.test(v);
 const expression = name => name===undefined

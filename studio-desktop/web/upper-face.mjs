@@ -26,6 +26,15 @@ const eyesByPortrait={
         [229,117.8,127.2],[235,120.1,125.5],[239,122.8,122.8]]}
   ]
 };
+for(const art of ['mira','jonah']){
+  const y=art==='mira'?147:149;
+  eyesByPortrait['assets/production/'+art+'.svg']=[150,252].map(x=>({
+    x,y,w:25,lower:10,brow:y-19,irisX:x,irisY:y,irisRadius:8,sphereRadius:24,glint:2.4,
+    white:[235,200,166],brown:[56,36,42],
+    lids:[[-24,3,3],[-18,-2,5],[-9,-6,8],[0,-7,8],[9,-6,7],[18,-2,5],[24,2,2]].map(
+      ([dx,top,bottom])=>[x+dx,y+top,y+bottom])
+  }));
+}
 const smooth=value=>{
   const x=clamp(value,0,1);
   return x*x*(3-2*x);
@@ -130,7 +139,7 @@ export function animateUpperFace(image,actor,pose) {
   context.imageSmoothingQuality='high';
   context.drawImage(image,0,0,w,h);
   // Mouth poses are already rendered at 2×; eye landmarks use original pixels.
-  const landmarkScale=w/(actor.art==='assets/nia.webp'?374:390);
+  const landmarkScale=w/(actor.art==='assets/nia.webp'?374:actor.art==='assets/carter.webp'?390:400);
   for(const [i,eye] of eyes.entries())animateEye(context,performancePortrait,landmarkScale,eye,pose,i===0?1:-1);
   return performancePortrait;
 }

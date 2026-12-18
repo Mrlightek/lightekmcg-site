@@ -1,0 +1,42 @@
+# Lightek Studio Product Reset — engineering assignment
+
+**Status:** authorized for branch development only; founder experience approval pending.
+**Working branch:** `studio/product-reset`.
+**Baseline:** `studio/standalone-desktop` at `ba202e6ded67d7c1178ad871369dfb7c24280f09`.
+**Governing contract:** [The Lightek Studio Standard](lightek-studio-standard.md).
+
+## Mission
+Replace the frustrating, tool-first experience with a coherent creative-first product. Do not discard assets, useful native rendering/worker infrastructure or backend contracts gratuitously. This is a product reset, not a feature-list expansion, a skin, or an obligation to preserve every existing menu. Preserve the existing standalone branch as a reference and recovery point.
+
+## Phase A — diagnose and design
+- Read repository and Studio instructions, existing LMMI, AppKit UI, project format, local worker, rendering, voice, animation, editorial and backend contracts. Run the current product, create a fresh project and record where a novice gets stuck. Review the actual Mission 001/002 outputs and known defects using available source and playback evidence; never claim to have viewed unavailable assets.
+- Record workflow inventory: keep/rework/retire criteria, dependencies, risks, migration and rollback. Document a baseline journey (time, clicks/decisions, manual technical operations, errors and output). Do not count engineering commits as customer value.
+- Design the new journey as a creative experience before implementing UI. Show a clickable or working prototype with original visual design and coherent hierarchy; do not merely rearrange existing technical panels or copy commercial software. Follow branding already accepted by founder.
+- Provide a clean empty-project entry; objectives and next actions, preview, editable creative decisions and understandable errors. Make advanced tools discoverable but optional. No competing editor windows or mode confusion for basic creation.
+
+## Phase B — connect the actual production pipeline
+- Reuse real typed interfaces to LMMI and local production operations. Create a single source of truth for project state. Guided controls and Nevaeh must manipulate the same editable project with revision checking and undo.
+- Cover narrative, cast/character construction (anatomy, facial components, clothing, materials, editable rig), world/props, performance (body movement, contact, expression, lip-sync), camera/lighting, voice/music/sound, editorial and render/QA. LMMI should reason with these operations, not only list capabilities or generate instructions for the user.
+- Cooperate with existing LTI for resources, LSI for physics/optics/acoustics/materials, LRSI for bounded improvement, LI for reviewed knowledge, and experiential receipts. Where absent, report a gap and implement a verifiable contract rather than a mock or claim. Do not weaken Gatekeeper or backend authority. No external service dependencies hidden in the acceptance path.
+- Make previews and render jobs recoverable with progress, cancellation and meaningful failure reasons. Keep local Intel Big Sur support; document what is genuinely validated versus other-platform-only results.
+
+## Phase C — first acceptance production
+From an empty project, through actual user-facing Studio controls:
+1. Create two **new** original characters, with distinct readable silhouettes, convincing faces, wardrobe, and editable components. Do not rely on Havic/Nevaeh stand-ins, bundled demo cast or a preconstructed production.
+2. Create a new environment and story with a natural character interaction, including physical contact (e.g. interacting with a prop or sitting), movement, dialogue and expressive reactions. Use original or appropriately licensed assets.
+3. Direct the performance, compose intentional shots and lighting, generate/record appropriate sound, and edit to a roughly 30-second scene. Provide natural dialogue with synchronized mouth motion and intentional audio balance.
+4. Render an actual playable master and inspect the full clip visually and audibly. Assess visual coherence, framing, character expression, contact, motion, temporal artifacts, lip-sync, dialogue, lighting, materials, editor pacing and audio. Retain evidence and fix material defects before asking for approval.
+5. Reopen the editable project in Studio, make a meaningful change (e.g. wardrobe, dialogue or camera), preview and re-export without corrupting prior work. Prove save/reopen, revision/undo and recovery.
+6. Repeat the primary creation journey using a beginner-friendly visual workflow and Nevaeh-assisted workflow, with the same real operations. Record setup requirements, wall-clock duration by stage, user actions, required technical intervention, errors/recovery and export settings. No hard-coded scripted shortcuts that bypass the UI to create the acceptance video.
+
+Do not declare creator/founder usability proven without a real user trial. Do not present stills, technical renders, animation with placeholder quality or passing tests as artistic acceptance. Distinguish measurable checks from subjective judgment. If the 30-second mission is blocked by absent engine capabilities, implement the necessary capabilities or explicitly report the blocker; do not substitute another low-quality demo.
+
+## Deliverables and gates
+- Reset design/workflow rationale and baseline comparison.
+- Working implementation on reset branch, original native project(s), final rendered MP4(s), workflow recording, repeatable test instructions and evidence manifest with commit/version, dependencies, asset provenance, real timings, limitations and defect list.
+- Automated regression and authorization tests; actual fresh-project UI acceptance; native Intel Big Sur install/playback/edit/export evidence (founder's Mac may be required, do not falsely claim access).
+- **Owner review:** provide exact branch/commit and simple install/run instructions, playable outputs, a guided hands-on session and an honest before/after evaluation. Invite Marlon to create and modify content himself. Record his explicit approval or rejection of that specific revision. Rejection requires revision, not argument.
+- Keep all changes on `studio/product-reset` (or clearly subordinate experiment branches) until owner review. A draft PR may target standalone for comparison only. No merge, promotion, deployment, publishing, release, auto-merge, or replacing existing standalone distribution before explicit founder experience approval and normal release gates. Do not treat approval of this assignment as approval of the delivered product.
+
+## Execution cadence
+Work in verified increments, address root causes, and continue until the relevant acceptance gate or a real blocker. Do not add unrelated tools just because they are technically interesting. The first complete polished experience is the priority; enlarge scope only after acceptance.

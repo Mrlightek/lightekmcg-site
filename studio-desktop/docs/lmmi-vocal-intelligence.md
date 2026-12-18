@@ -97,3 +97,8 @@ Added explicitly reviewed same-speaker/same-prompt delivery pairs, neutral-only 
 ## Mission 001.2N — actual human corpus admission
 
 Audited a second pinned Haitian source: 100 utterance-level IDs mislabeled as speaker IDs, 100 unknown gender labels, five unverified filename groups. Downloaded five real clips (42.776 seconds); candidate alignment proposed 279 speech intervals and 37 pauses. No verified speaker mapping or boundaries; no human model fitted, no generated audition. Three audit tests and prior expression integration passed. [Evidence and real-voice acceptance gate](lmmi-human-voice-acceptance.md). Keep draft and singing/rap blocked.
+
+
+## Mission 001.2O — owner-local Caribbean Voice Corpus
+
+Adds a private localhost upload/review UI and intake coordinator using existing alignment, source-review and conversational acoustic training contracts. Six regional language choices, contributor enrollment with permission reference, bounded PCM/FFmpeg decode, duplicate and basic signal checks, candidate review, persistent participant-disjoint splits, automatic eligible fitting after reviewed clips, original male/female neutral research audition, and contributor removal with model invalidation. No automatic transcription, verified alignment, real human model, sample audition, production integration or quality acceptance. [Launch and corpus contract](lmmi-caribbean-voice-corpus.md). Keep draft; singing/rap blocked.

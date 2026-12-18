@@ -8,6 +8,12 @@
 ## Mission
 Replace the frustrating, tool-first experience with a coherent creative-first product. Do not discard assets, useful native rendering/worker infrastructure or backend contracts gratuitously. This is a product reset, not a feature-list expansion, a skin, or an obligation to preserve every existing menu. Preserve the existing standalone branch as a reference and recovery point.
 
+## Expanded founder direction: unified Lightek desktop
+
+Design the product reset with the eventual Studio + Lightek Site desktop workspace in mind. Extend the accepted brand from the launch screen into a distinctive, coherent working experience. Before implementation, propose an original interaction language and navigation model with concrete examples of switching from creative production to publishing or business work while retaining project/account context. Treat this as an architecture requirement now, not a mandate to build every business feature before the first production is accepted.
+
+Map the real backend APIs and identify environment-specific authentication, tenant access, project/media handoffs, publication approval and asynchronous status contracts. Document existing connections and missing capabilities; do not invent endpoints or bypass Gatekeeper, Dymond Bank or existing authorization. Preserve native/offline creation. The next integrated slice, after the first production obtains founder acceptance, should prove a real reviewed Studio-to-Lightek-Site workflow (e.g. export, select owned website, preview publication, explicit confirmation and verified receipt in development). Expand business workflows through the same original interface only after that slice is verified. No production publishing for acceptance testing.
+
 ## Phase A — diagnose and design
 - Read repository and Studio instructions, existing LMMI, AppKit UI, project format, local worker, rendering, voice, animation, editorial and backend contracts. Run the current product, create a fresh project and record where a novice gets stuck. Review the actual Mission 001/002 outputs and known defects using available source and playback evidence; never claim to have viewed unavailable assets.
 - Record workflow inventory: keep/rework/retire criteria, dependencies, risks, migration and rollback. Document a baseline journey (time, clicks/decisions, manual technical operations, errors and output). Do not count engineering commits as customer value.

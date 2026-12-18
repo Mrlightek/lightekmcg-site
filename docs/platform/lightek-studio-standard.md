@@ -1,5 +1,5 @@
 # The Lightek Studio Standard
-Version 1.0 | Adopted December 18, 2026 by founder direction
+Version 1.1 | Adopted December 18, 2026 by founder direction
 
 **Engineered by engineers. Designed for creatives. Accessible to everyone.**
 
@@ -7,6 +7,18 @@ Version 1.0 | Adopted December 18, 2026 by founder direction
 
 ## Purpose
 Lightek Studio exists to turn creative intentions into excellent original multimedia productions. It is not a collection of existing multimedia applications in one interface. A creative person should not need to become a software engineer, 3D technician, sound engineer or professional editor before they can create.
+
+## Product destination: one Lightek desktop experience
+
+Lightek Studio is the unified desktop entry point for the user's creative and business work across Studio and Lightek Site. It must eventually let a user create, manage, distribute and operate their work from one application, without bouncing between unrelated products or manually transferring files. The website remains available as a complementary access surface; the desktop does not replace the authoritative backend or create parallel business records.
+
+The existing logo, Gatekeeper artwork and launch experience establish the creative tone. Carry that identity into the actual workspace: a distinctive Lightek visual language, typography, navigation, interaction, feedback and transitions, with consistent identity across creative and business domains. Branding is not merely a splash screen or an icon. Create an original interaction model rather than assembling familiar editors' layouts. Visual originality does not excuse poor accessibility or misleading controls; preserve useful platform conventions where they benefit users.
+
+Organize the experience around outcomes and contextual workspaces (for example Create, Publish, Run my business and Manage infrastructure), not a mandatory wall of menus. Nevaeh is a shared collaborator with context-appropriate native intelligence and explicitly authorized actions. Local creation must continue when backend access is unavailable; account operations must accurately disclose offline, queued, failed and confirmed states. No invented synchronization or financial records.
+
+Creative production stays local-first and editable. Lightek Site's existing services, tenant isolation, designated API endpoints and authorization remain authoritative for websites, hosting, commerce, accounts, collaboration and publication. Dymond Bank remains the payment/financial authority; Gatekeeper remains the infrastructure and policy boundary. Reuse existing backend domain contracts, avoid duplicate implementations, never embed privileged credentials, and keep development, staging and production endpoints and sessions separated. High-impact actions require the applicable explicit approvals. Native business screens must not merely wrap the whole web dashboard and call that product integration.
+
+This destination is a staged product architecture, not a claim of existing feature parity. The first acceptance production remains the priority; after founder acceptance, extend the same approved experience to progressively integrated business journeys.
 
 ## Non-negotiable product rules
 1. Start with the creative objective, not technical tools, panels, templates or implementation terminology. Offer an understandable next action, immediate feedback and a clear finished state.

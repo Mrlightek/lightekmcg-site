@@ -8,6 +8,10 @@ Lightek Studio is the desktop interface to the entire Lightek ecosystem, not jus
 
 Every entrance leads to domain-specific editable templates, an example/preview where supported, and an explicit blank-project option. Browse first; ask only for necessary project identification after selection. Preserve existing project navigation, keyboard and assistive alternatives. No unavailable capability presented as a working template.
 
+## Transferable interaction skills
+
+Learn Lightek once and apply that knowledge everywhere. Users transitioning from visual design, presentation, content management and commerce products should be able to transfer ordinary selection, drag/drop, arrange, resize, composition, templates, direct edit, instant supported preview, undo and reuse skills without relearning the basic interaction grammar. Preserve original Lightek design, not proprietary surface copies. Keep advanced controls optional and domain semantics visible. Measure real first-use time, unnecessary decisions, errors, help requests, recovery and outcome quality; do not assert a zero learning curve from screenshots or test passes. Build and review complete workflows sequentially; approve actual experience before advancing the product scope. For Studio, the founder's eight multimedia workflow gate takes priority over broad IDE authoring expansion.
+
 ## Five coordinated representations
 
 - **Composition graph (what):** typed reference/data/dependency nodes, semantic ports and connections; actual constraints and evaluation, not cosmetic wires.

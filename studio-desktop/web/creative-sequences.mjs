@@ -42,7 +42,14 @@ export function assembleProduction(scene,{format,episode,target,opening,closing,
   if(opening&&closing&&opening.sequenceRole?.revision===closing.sequenceRole?.revision)
     throw new Error('Choose independent opening and closing projects.');
   const clips=[];
-  if(includeRecap)clips.push(source(id,'Recap',snapshot(checkRole(recap,'recap'))));
+  if(includeRecap){
+    if(recap?.format==='lightek.sequence'){
+      const reusable=readSequence(recap);
+      if(reusable.component?.role!=='recap'||reusable.component.show!==scene.show||reusable.component.episode>=episode)
+        throw new Error('Choose a reviewed recap from an earlier episode in this series.');
+      clips.push(...reusable.clips.map(clip=>({...snapshot(clip),id:id(),name:('Recap · '+clip.name).slice(0,100)})));
+    }else clips.push(source(id,'Recap',snapshot(checkRole(recap,'recap'))));
+  }
   const shots=creativeBoard(scene).shots;
   const sections=scene.productionStarter?.sections??[];
   const end=sceneFrames(scene);
@@ -110,6 +117,18 @@ function trailerSource(project,shot){
       return {...line,canvasShot:undefined,takes:line.takes.filter(take=>take.id===line.active)};
     }),
     captions:captions.map(({link,...cue})=>cue),titles:titles.map(({canvasShot,...title})=>title)});
+}
+
+export function recapExcerpt(project,{shotId,reviewed},id){
+  const episode=project.productionStarter?.episode;
+  const shot=creativeBoard(project).shots.find(item=>item.id===shotId);
+  const role=project.productionStarter?.sections.find(group=>group.scene===shot?.scene)?.role;
+  if(!reviewed||!episode||role!=='story'||!shot||shot.item.canvasLinks?.promo==='restricted')
+    throw new Error('Review and authorize an eligible story shot from this episode.');
+  const scene=trailerSource(project,shot);
+  return readSequence({format:'lightek.sequence',version:1,title:(project.title+' · Recap').slice(0,100),
+    component:{role:'recap',revision:id(),episode,show:project.show},
+    clips:[source(id,shot.item.name,scene,shot.start,shot.start+shot.length)]});
 }
 
 export function trailerDraft(project,{target,reviewed},id){

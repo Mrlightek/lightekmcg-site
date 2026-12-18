@@ -1,3 +1,4 @@
+import {starterOutputTitle} from './lmmi-starters.mjs';
 import {mountCreativeWorkspace} from './creative-workspace.mjs';
 import {dialoguePending} from './creative-actions.mjs';
 import {creatorObjectives,creatorEvidence,interpretCreator,productDraft} from './creator.mjs';
@@ -4244,7 +4245,7 @@ async function startStudio() {
     readProject(scene);
     const file=new Blob([JSON.stringify(scene)],{type:'application/json'});
     if(file.size>96_000_000)throw new Error('Project exceeds the 96 MB save limit.');
-    const saved=await download(file,cleanName(scene.title)+(recovery?'-Recovery':'')+'.ltkstudio');
+    const saved=await download(file,cleanName(starterOutputTitle(scene))+(recovery?'-Recovery':'')+'.ltkstudio');
     if(saved){
       if(!recovery&&project===scene&&revision===projectRevision)dirty=false;
       status(recovery?'Recovery copy saved':'Project save ready');
@@ -4573,7 +4574,7 @@ async function startStudio() {
     const assembling=queued?queued.kind==='sequence':sequencing();
     if(!queued&&assembling&&!sequence.clips.length)throw new Error('Add a scene to the sequence before exporting.');
     const snapshot=queued?.source??JSON.parse(JSON.stringify(assembling?readSequence(sequence):readProject(project)));
-    const title=queued?.title??snapshot.title;
+    const title=queued?.title??starterOutputTitle(snapshot);
     const cut=assembling?clipPositions(snapshot.clips):null;
     const renderCanvas=document.createElement('canvas'),paintChunk=chunkExportPainter();
     renderCanvas.height=queued?.height??exportHeight;

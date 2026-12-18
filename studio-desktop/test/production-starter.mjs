@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {productionStarters,reusableStarterSequence} from '../web/lmmi-starters.mjs';
+import {productionStarters,reusableStarterSequence,starterOutputTitle} from '../web/lmmi-starters.mjs';
 import {creativeChange} from '../web/creative-actions.mjs';
 import {blankProject,readProject,fps} from '../web/project.mjs';
 import {pictureTrack,timelineRanges,scoreTrack} from '../web/timeline-edit.mjs';
@@ -46,6 +46,9 @@ const original=JSON.stringify(series);
 const episodeTwo=create('harbour-light',2);
 assert.equal(episodeTwo.productionStarter.recap,'awaiting-reviewed-source');
 assert.equal(episodeTwo.titles[0].detail,'Episode 2');
+assert.equal(starterOutputTitle(series),'Founder review · Episode 1');
+assert.equal(starterOutputTitle(episodeTwo),'Founder review · Episode 2');
+assert.equal(starterOutputTitle(film),'Founder review');
 assert.notEqual(episodeTwo.shots[1].name,series.shots[1].name);
 assert.equal(JSON.stringify(series),original);
 assert.notEqual(episodeTwo.shots[1].id,series.shots[1].id);

@@ -22,6 +22,8 @@ Use one stable shell with a contextual library/search, visible composition ident
 
 These examples demonstrate one consistent visual grammar across distinct semantic domains. Reuse backend contracts rather than recreating business, finance, cloud or marketing systems in the desktop. An actual graph edge changes the dependent outcome. Planning/simulation stays separate from execution. Finance models never post transactions; cloud approval never derives from a visual block; web and marketing publication remain gated. Use existing authority and verified receipts. No real spend or production changes for this assignment.
 
+The [composition inventory](universal-composition-inventory.md) records the current contracts, authority boundaries and unfinished integration work.
+
 ## Engineering sequence
 
 1. Identify current native operation registry, project schema, existing authoring history, Gatekeeper/financial/commerce adapter contracts, and what the current A0 build actually implements. Preserve assets, documents and APIs. Document supported/partial/missing as a matrix.

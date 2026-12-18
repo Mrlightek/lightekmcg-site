@@ -1,7 +1,7 @@
 // Authored starter material for the local production engine. Portraits are
 // existing Studio artwork. Stories, coverage, timing and scores are original.
 export const starterRecipes=[
-  {key:'harbour-light',revision:1,objective:'animation',format:'Episodic series',title:'Harbour Light',duration:30,range:'30–60 s episode draft',
+  {key:'harbour-light',revision:1,episodic:true,objective:'animation',format:'Episodic series',title:'Harbour Light',duration:30,range:'30–60 s episode draft',
    summary:'Two neighbours have one night to decide who will keep the harbour beacon running.',
    world:'interior',seed:21,where:'Harbour office',color:'#ffd0a0',bpm:80,
    credits:'An original Lightek Studio starter',

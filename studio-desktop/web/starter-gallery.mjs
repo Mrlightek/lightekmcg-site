@@ -14,7 +14,7 @@ const workflows=[
 
 export function starterGallery({objective,packs,preview,creating,blank,lastObjective,lastPack}){
   if(creating||blank){
-    const series=creating?.key==='harbour-light';
+    const series=creating?.episodic===true;
     return '<div class="starter-create">'+button(objective?'Back to production packs':'Back to workflows','starter-back')+
       '<h2>'+escape(creating?.format??'Start from scratch')+'</h2><form data-starter-create>'+
       '<label>Project name<input name="title" maxlength="100" value="'+escape(creating?.title??'')+'" required></label>'+

@@ -26,7 +26,7 @@ bash ../lightek-studio-a0/studio-desktop/macos/Build-Lightek-Studio.command
 
 1. Confirm all eight entrances are visible or reachable by scrolling. Choose Film & Television and preview all three packs before naming anything. Pause or scrub to see the real cut before choosing one.
 2. Use **Harbour Light** with the default episode number. Confirm the 30-second cut, opening and closing, editable shots and music. Select **Mara stays**, change framing and preview it. Apply, undo, save and reopen the file.
-3. Create a second episode from a new launch. Use the same show title and episode 2. Save it under a separate filename and reopen episode one. Check that its original edits remain independent.
+3. Create a second episode from a new launch. Use the same show title and episode 2. Check that Studio suggests a distinct episode-numbered project filename, then save and reopen episode one. Check that its original edits remain independent.
 4. Repeat creation with **The Last Mile** and try **Start from scratch** separately. Check that the blank project has no authored picture, cast or score.
 5. From the launcher, open Music & Audio and Worlds & Environments and play their distinct editable packs. Record mandatory decisions, corrections, time to the first useful preview and whether the real film is useful as a starting point.
 

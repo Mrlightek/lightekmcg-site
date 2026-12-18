@@ -10,10 +10,16 @@ export function productionStarters(objective){
   return starterRecipes.filter(recipe=>recipe.objective===objective);
 }
 
+export function starterOutputTitle(project){
+  const starter=project.productionStarter;
+  const episode=starterRecipes.find(recipe=>recipe.key===starter?.key)?.episodic?starter.episode:null;
+  return episode?project.title+' · Episode '+episode:project.title;
+}
+
 export function composeStarter({pack,episode=1,title},id){
   const recipe=starterRecipes.find(item=>item.key===pack);
   if(!recipe)throw new Error('Choose an available production pack.');
-  const series=recipe.key==='harbour-light';
+  const series=recipe.episodic===true;
   const projectName=title??recipe.title;
   if(typeof projectName!=='string'||!projectName.trim()||projectName.length>100||
      !Number.isInteger(episode)||episode<1||episode>999||(!series&&episode!==1))
@@ -125,7 +131,7 @@ export function reusableStarterSequence(project,role,id){
   const titles=(project.titles??[]).filter(item=>item.canvasShot===shot.id);
   if(!titles.length)throw new Error('This sequence has no linked titles.');
   const duration=shot.edit.length/fps;
-  const scene=titleSequence({role,name:(project.title+' '+role).slice(0,64),detail:'',seconds:duration},id);
+  const scene=titleSequence({role,name:(starterOutputTitle(project)+' '+role).slice(0,64),detail:'',seconds:duration},id);
   // The reusable document keeps the exact title edit. The parent production
   // owns its continuous music mix; the standalone title has no baked audio.
   return readProject({...scene,sequenceRole:{role,revision:id(),sourceRevision:reference.revision},

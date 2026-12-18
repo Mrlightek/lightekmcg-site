@@ -28,14 +28,16 @@ const {chromium}=require('playwright');
       const [file]=await Promise.all([page.waitForEvent('download',{timeout:180000}),click(name)]);
       return file;
     };
-    const save=async name=>{
+    const save=async(name,suggested)=>{
       const file=await download('Save project');
+      if(suggested)assert.equal(file.suggestedFilename(),suggested);
       if(out)await file.saveAs(join(out,name));
       return fs.readFile(await file.path());
     };
-    const render=async(name,expected)=>{
+    const render=async(name,expected,suggested)=>{
       const started=performance.now();
       const file=await download('Export MP4');
+      if(suggested)assert.equal(file.suggestedFilename(),suggested);
       if(out)await file.saveAs(join(out,name));
       const path=await file.path();
       const probe=JSON.parse(execFileSync('ffprobe',['-v','error','-show_entries','format=duration:stream=codec_name,nb_frames','-of','json',path],
@@ -98,7 +100,7 @@ const {chromium}=require('playwright');
     await button('Film & Television').waitFor();
     await page.keyboard.press('Control+Shift+z');
     await page.getByRole('heading',{name:'Story canvas'}).waitFor();
-    const prefix=await save('Harbour-Episode-1.ltkstudio');
+    const prefix=await save('Harbour-Episode-1.ltkstudio','Harbour-Sessions-Episode-1.ltkstudio');
     const original=JSON.parse(prefix);
     assert.equal(original.productionStarter.episode,1);
     await screenshot('06-Editable-Episode');
@@ -126,11 +128,11 @@ const {chromium}=require('playwright');
     const [chooser]=await Promise.all([page.waitForEvent('filechooser'),click('Open')]);
     await chooser.setFiles({name:'Harbour-Episode-1.ltkstudio',mimeType:'application/json',buffer:prefix});
     await page.getByText('Project opened',{exact:true}).waitFor();
-    if(process.env.LTK_STARTER_RENDER)renders.push(await render('Harbour-Episode-1.mp4',30));
+    if(process.env.LTK_STARTER_RENDER)renders.push(await render('Harbour-Episode-1.mp4',30,'Harbour-Sessions-Episode-1-Cut.mp4'));
     await go();await gallery();await create('Harbour Light','Harbour Sessions',2);
     assert.equal(await page.getByText('Recap unavailable until you have an authorized, reviewed episode-one source.',{exact:true}).count(),1);
     await screenshot('07-Episode-Two-Recap-State');
-    const next=JSON.parse(await save('Harbour-Episode-2.ltkstudio'));
+    const next=JSON.parse(await save('Harbour-Episode-2.ltkstudio','Harbour-Sessions-Episode-2.ltkstudio'));
     assert.equal(next.productionStarter.recap,'awaiting-reviewed-source');
     assert.equal(original.productionStarter.recap,'not-required');
     assert.equal(original.titles[0].detail,'Episode 1');
@@ -138,7 +140,7 @@ const {chromium}=require('playwright');
 
     await go();await gallery();await create('The Last Mile','The Ridge');
     assert.equal(await page.locator('.canvas-shot').count(),6);
-    await save('The-Ridge-Film.ltkstudio');
+    await save('The-Ridge-Film.ltkstudio','The-Ridge.ltkstudio');
     if(process.env.LTK_STARTER_RENDER)renders.push(await render('The-Ridge-Film.mp4',38));
     await go();await gallery();await create('Look Up','Look Up');
     assert.equal(await page.locator('.canvas-shot').count(),5);

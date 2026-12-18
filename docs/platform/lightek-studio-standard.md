@@ -1,5 +1,5 @@
 # The Lightek Studio Standard
-Version 1.1 | Adopted December 18, 2026 by founder direction
+Version 1.2 | Adopted December 18, 2026 by founder direction
 
 **Engineered by engineers. Designed for creatives. Accessible to everyone.**
 
@@ -19,6 +19,16 @@ Organize the experience around outcomes and contextual workspaces (for example C
 Creative production stays local-first and editable. Lightek Site's existing services, tenant isolation, designated API endpoints and authorization remain authoritative for websites, hosting, commerce, accounts, collaboration and publication. Dymond Bank remains the payment/financial authority; Gatekeeper remains the infrastructure and policy boundary. Reuse existing backend domain contracts, avoid duplicate implementations, never embed privileged credentials, and keep development, staging and production endpoints and sessions separated. High-impact actions require the applicable explicit approvals. Native business screens must not merely wrap the whole web dashboard and call that product integration.
 
 This destination is a staged product architecture, not a claim of existing feature parity. The first acceptance production remains the priority; after founder acceptance, extend the same approved experience to progressively integrated business journeys.
+
+## Canvas-first creative interaction
+
+The founder rejected the form-led Story experience (separate text fields for where a story happens and what happens, followed by a save button and blank preview). Simplifying a questionnaire is not the same as simplifying creation.
+
+Make the creative workspace a live, visual composition surface rather than a mandatory sequential form. A story is assembled using directly editable scene/shot/beat cards, visual previews, links and branches; creators can arrange, connect, navigate, revise and play a sequence. Text remains valuable for writing dialogue and narrative, but should belong to the creative object being edited, not a wall of data-entry fields.
+
+Support a procedural project graph underlying the creative surface: reusable characters, places, props, performances, camera, lighting, audio and output operations are connected by typed relationships. A creator can reuse a character across shots, change an upstream asset and preview dependent results, inspect the impact, and undo changes. Distinguish story sequence/branching from evaluation dependencies; reject invalid dependency cycles or incompatible connections, preserve authored overrides and allow explicit graph revisions. A connection must affect actual project state or production behavior, not merely draw a line. Graphs and storyboards are synchronized views of the same canonical project, not separate disconnected editors.
+
+Offer direct manipulation, drag/drop, keyboard-accessible alternatives, meaningful previews, zoom/pan and contextual controls. Reveal low-level procedural internals when desired; a beginner should manipulate intelligible creative building blocks rather than learn shader or rig terminology. Nevaeh and LMMI can compose, explain, review and modify the same graph with explicit revision/undo and existing authorization. Do not copy Xcode, Figma, Blender or another commercial interface; adopt the useful visual composition principle in an original Lightek interaction language. Retain technical inspectors for appropriate fine tuning.
 
 ## Non-negotiable product rules
 1. Start with the creative objective, not technical tools, panels, templates or implementation terminology. Offer an understandable next action, immediate feedback and a clear finished state.

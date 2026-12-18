@@ -52,6 +52,10 @@ The public interface is Nevaeh's brain, not an individual engine implementation.
 - Separate engineering ownership: a team can improve one engine without redesigning the UI, weakening another engine, or changing the user's ordinary workflow. Cross-engine orchestration belongs to the brain, not UI scripts. Each engine can itself contain independently tested subcomponents behind its domain contract.
 - Acceptance demonstration: run the same saved project or authorized task using two compatible engine versions; unchanged user steps, operation IDs, canonical state semantics, safeguards and verification; show any intended quality or speed benefit and safe rollback. Do not infer successful interchangeability from this specification. Inventory existing hardwired adapters, migrate incrementally, and report actual implementation coverage.
 
+## Universal IDE visual composition
+
+[Universal IDE visual composition standard v1.0](universal-ide-composition.md) is a companion normative requirement for every applicable workspace. Make projects and supported operational workflows editable through coordinated typed composition graphs, visual behavior blocks, domain-specific sequences, context relationships and actual previews/results. Preserve optional expert source access, shared canonical state, stable Nevaeh contracts, and existing authority boundaries. No independent editor state or visual authorization shortcuts.
+
 ## All intelligence engines
 
 | System | Engineering responsibility | Human-facing outcome |

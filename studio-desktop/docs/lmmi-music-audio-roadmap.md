@@ -2,6 +2,8 @@
 
 Founder direction, December 18, 2026. Product-reset experiment only. No founder acceptance or merge authorization.
 
+This roadmap implements the [official LMMI Standard](../../docs/platform/lmmi-standard.md) and [Mission 001](lmmi-mission-001.md). Its V/M gates remain in force; Mission 001 tracks the integrated artist production.
+
 ## Architecture
 Keep Nevaeh as the stable creative intent and review boundary. LMMI provides typed native operations consumed by the same canonical projects, visual composition canvas, timeline and local render pipeline. LSI contributes validated acoustic/physical modeling; LTI optimizes existing resources. Do not create a parallel DAW, duplicate business API or require Ollama, external generation services or new hardware for core production. Respect Intel Big Sur and memory limits. Preserve Gatekeeper and Dymond Bank boundaries.
 

@@ -1,5 +1,5 @@
 # The Lightek Studio Standard
-Version 1.4 | Adopted December 18, 2026 by founder direction
+Version 1.5 | Adopted December 18, 2026 by founder direction
 
 **Engineered by engineers. Designed for creatives. Accessible to everyone.**
 
@@ -62,6 +62,10 @@ Support these original, approachable creative operations (technical names option
 - **Restore:** reopen or restore a prior revision without destructive history loss, separately from deleting or unpublishing anything.
 
 Make crossovers, successive series, spin-offs, trailers, alternate timelines, and retellings reference the same underlying universe where appropriate. A promotional cut references approved source footage and its narrative lineage without changing canon. A new series can inherit approved world events and carry forward characters and relationships while forming its own story. Allow a creator to deliberately diverge from established continuity; identify the divergence and avoid accidental propagation. Shared assets may be pinned or reviewed for update, not implied to be globally mutable. Never automatically publish, promote a canon change, or overwrite a locked master. Retain provenance, revisions, access checks, and reversible approvals.
+
+## LMMI engineering standard
+
+The [Lightek Multimedia Intelligence Standard v1.0](lmmi-standard.md) governs all multimedia capabilities throughout the ecosystem. [Mission 001 — Original Digital Artist Production](../../studio-desktop/docs/lmmi-mission-001.md) establishes the initial reusable engine acceptance gates.
 
 ## LMMI music-first production engineering
 

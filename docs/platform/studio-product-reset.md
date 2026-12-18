@@ -85,5 +85,8 @@ After review of the shared W1 architecture, make W8 the next focused production 
 
 See [LMMI music and audio engineering mission](../../studio-desktop/docs/lmmi-music-audio-roadmap.md) for the shared engine contract, original voice and full-record production requirements and evidence gates.
 
+## Founder amendment — LMMI engineering standard
+Adopt the [LMMI Standard v1.0](lmmi-standard.md) and [Mission 001](../../studio-desktop/docs/lmmi-mission-001.md). Treat LMMI as an independent native intelligence with verifiable capability contracts shared across all workflows, not a set of Studio panels. Existing W1, branch and owner acceptance gates remain binding.
+
 ## Execution cadence
 Work in verified increments, address root causes, and continue until the relevant acceptance gate or a real blocker. Do not add unrelated tools just because they are technically interesting. The first complete polished experience is the priority; enlarge scope only after acceptance.

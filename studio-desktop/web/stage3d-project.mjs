@@ -52,7 +52,8 @@ export function validateStage3D(stage,duration=60) {
      !color(stage.floor)||!color(stage.sky)||!finite(stage.light,0,100)){
     throw new Error('The 3D stage has invalid settings.');
   }
-  if((stage.shadows!==undefined&&typeof stage.shadows!=='boolean')||
+  if((stage.floorGrid!==undefined&&typeof stage.floorGrid!=='boolean')||
+    (stage.shadows!==undefined&&typeof stage.shadows!=='boolean')||
     (stage.gobo!==undefined&&!['none','window','blinds','foliage','image'].includes(stage.gobo))||
     (stage.goboImage!==undefined&&!textureURL(stage.goboImage))||
     (stage.goboScale!==undefined&&!finite(stage.goboScale,.2,12))||

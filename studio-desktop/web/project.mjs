@@ -1,3 +1,4 @@
+import {validateCreator} from './creator.mjs';
 import {buildNose} from './mesh-nose.mjs';
 import {validRenderedMedia,validVideoRender} from './chunk-render.mjs';
 import {validateBibleLibrary,voicePresets} from './series-bible.mjs';
@@ -186,7 +187,9 @@ const expression = name => name===undefined
 const text = (v, max = 100) => typeof v === 'string' && v.length > 0 && v.length <= max;
 
 export function validateActor(a) {
-  if (!a || !text(a.id) || !text(a.name) || !image(a.art) || !point(a.mouth)
+  if (!a || !text(a.id) || !text(a.name) ||
+      (a.voiceOnly!==undefined&&typeof a.voiceOnly!=='boolean')||
+      (a.voiceOnly?(a.art!==undefined||a.layers!==undefined):!image(a.art))||!point(a.mouth)
       || (a.illustrated!==undefined&&typeof a.illustrated!=='boolean')
       || (a.layers!==undefined&&!validArtwork(a.layers,image))
       || (a.layerMode!==undefined&&!['flat','depth'].includes(a.layerMode))
@@ -210,6 +213,7 @@ export function readProject(p) {
   }
   if(p.measuredSet!==undefined)validateSet(p.measuredSet);
   validateProduction(p);
+  validateCreator(p.creator);
   if(p.stage3d!==undefined){
     validateStage3D(p.stage3d,p.duration);
     if(p.stage3d.objects.some(object=>object.topology?.nose&&object.topology.nose.nostrilAngle===undefined)){

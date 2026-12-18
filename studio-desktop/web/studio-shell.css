@@ -273,3 +273,31 @@ footer {min-height:var(--status-height);padding:3px 12px;background:var(--panel)
 .lightek-cloud summary {cursor:pointer;font-weight:700}
 .lightek-cloud li {padding:8px 0;border-top:1px solid var(--border)}
 .lightek-cloud li span,.lightek-cloud li small {display:block;color:var(--muted)}
+
+/* Creator home shares the production window and leaves the workbench one click away. */
+#creator-toggle {font-size:11px;padding:4px 10px}
+#creator-toggle[aria-expanded=true] {color:var(--accent);border-color:var(--accent)}
+.workspace.creator-mode>.stage {display:flex}
+.workspace.creator-mode .stage>.screen {display:none}
+#creator-workspace {flex:1;min-height:0;overflow:auto;padding:clamp(16px,3vw,38px);
+  background:radial-gradient(ellipse at 15% 0%,#2d2832 0%,var(--base) 68%)}
+#creator-workspace h1 {font-size:clamp(21px,3.2vw,40px);line-height:1.1;margin:12px 0 15px;letter-spacing:-.035em}
+.creator-actions {display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.creator-actions button,.creator-steps button {font-size:12px}
+.creator-actions button[aria-pressed=true] {color:var(--accent);border-color:var(--accent)}
+.creator-objectives {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:9px;margin:16px 0}
+.creator-objectives button {display:grid;gap:5px;text-align:left;min-height:72px;align-content:center;padding:9px 12px}
+.creator-objectives button[aria-pressed=true] {border-color:var(--accent);background:#3b302c}
+.creator-objectives small,.creator-steps small,#creator-workspace p {color:var(--muted)}
+.creator-brief {display:grid;gap:7px;margin:18px 0;max-width:730px}
+.creator-brief label,.creator-product label {display:grid;gap:4px;color:var(--muted);font-size:12px}
+.creator-brief textarea {max-height:160px}
+.creator-steps {list-style:none;padding:0;margin:12px 0}
+.creator-steps li {display:grid;grid-template-columns:minmax(120px,1fr) minmax(110px,1fr);align-items:center;gap:10px;
+  padding:7px 0;border-bottom:1px solid var(--border)}
+.creator-steps button {text-align:left}
+.creator-product {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(135px,100%),1fr));gap:9px;max-width:600px;margin:15px 0}
+.creator-product input {min-height:29px}
+.creator-proposal {margin-top:12px;border:1px solid var(--border);padding:12px;max-width:650px}
+@media (max-width:650px){#creator-workspace {max-height:70vh}.creator-steps li {grid-template-columns:1fr}.creator-steps small {padding-left:7px}}
+.workspace.creator-mode>:is(.plan-workspace,.storyboard-workspace,.voice-rack-workspace,.score-workspace) {display:none}

@@ -498,7 +498,7 @@ function createRenderer(canvas) {
     gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,shadowTarget);
     gl.uniform1f(uniform.shadowPass,0);gl.uniform1f(uniform.shadows,Number(!!stage.shadows));gl.uniform1f(uniform.lightingPass,lighting);
     gl.uniform1f(uniform.objectId,0);
-    draw(built.floor,{color:stage.floor,roughness:1,metallic:0},[0,-.013,0],[1,1,1],0,{ground:1});
+    draw(built.floor,{color:stage.floor,roughness:1,metallic:0},[0,-.013,0],[1,1,1],0,{ground:stage.floorGrid===false?0:1});
     for(const {mesh,style,position,dimensions,object,index,rotation} of prepared){
       gl.uniform1f(uniform.objectId,index+1);
       draw(mesh,style,position,dimensions,rotation);

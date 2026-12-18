@@ -18,8 +18,8 @@ export function productionDraft(project,{sceneIndex,seconds,id}){
   const cast=speakers.map(speaker=>{
     const actor=assignedActor(project,speaker);
     if(!actor)throw new Error('Assign '+speaker+' to a cast member in Plan first.');
-    return actor.id;
-  });
+    return actor.voiceOnly?null:actor.id;
+  }).filter(Boolean);
   const source=blockScreenplayScene(project,selected,title,fps);
   const staged=cast.length?buildDraft(source,{marks:[...new Set(cast)],reaction:null}).scene:source;
   // Existing authored camera cues keep their timing. The generated board still
@@ -49,11 +49,14 @@ export function productionDraft(project,{sceneIndex,seconds,id}){
   const lighting=project.shots.find(shot=>shot.lighting)?.lighting;
   if(lighting)tracks.shots=tracks.shots.map(shot=>({...shot,lighting:shot.lighting??lighting}));
   const scene={...candidate,...tracks};
-  const speakersOnStage=[...new Set(tracks.lines.map(line=>line.actor))];
+  const speakersOnStage=[...new Set(tracks.lines.map(line=>line.actor).filter(actor=>cast.includes(actor)))];
   if(speakersOnStage.length===2){
     const original=tracks.lines.map(line=>({...line}));
-    tracks.lines.forEach((cue,index)=>applyPerformance(scene,{line:index+1,
-      listener:speakersOnStage.find(actor=>actor!==cue.actor),delivery:'neutral',look:'notice',hold:0},original));
+    tracks.lines.forEach((cue,index)=>{
+      if(speakersOnStage.includes(cue.actor))
+        applyPerformance(scene,{line:index+1,
+          listener:speakersOnStage.find(actor=>actor!==cue.actor),delivery:'neutral',look:'notice',hold:0},original);
+    });
   }
   readProject(scene);
   return {scene,marks:[...new Set(cast)],source:'script',production:true};

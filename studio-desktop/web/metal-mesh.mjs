@@ -98,7 +98,7 @@ export function nativeMeshFrame(stage,view,known=new Set()){
       values:[...position,rotation*Math.PI/180,...scale,options.ground??0,...tint,style.roughness,
         style.metallic,style.shading==='skin'?1:style.shading==='hair'?2:0,options.lettering?1:0,options.glow??0,style.traceUnlit?2:options.unlit??0,style.traceNormal?1:0,0,0]});
   }
-  add(built.floor,{color:stage.floor,roughness:1,metallic:0},[0,-.013,0],[1,1,1],0,{ground:1});
+  add(built.floor,{color:stage.floor,roughness:1,metallic:0},[0,-.013,0],[1,1,1],0,{ground:stage.floorGrid===false?0:1});
   for(const object of stage.objects){
     if(object.id===projection.attachmentObject)continue;
     const position=stageObjectPosition(stage,object,time);

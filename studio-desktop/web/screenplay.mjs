@@ -93,7 +93,7 @@ export function blockScreenplayScene(project,scene,title,fps) {
     const preset=Object.prototype.hasOwnProperty.call(cueFrames,cue.view)&&cueFrames[cue.view];
     if(!preset)throw new Error('Camera cue '+cue.view+' on screenplay line '+cue.line+' is unavailable in the standalone scene.');
     const [name,focal,subject,move]=preset;
-    const target=subject==='both'?subject:project.actors[subject]?.id;
+    const target=subject==='both'?subject:project.actors.filter(actor=>!actor.voiceOnly)[subject]?.id;
     if(!target)throw new Error('Camera cue '+cue.view+' needs two cast positions.');
     const angle={TOP:{elevation:55},REVERSE:{azimuth:160},INSERT:{distance:3}}[cue.view];
     cuts.set(frame,{id:'script-shot-'+frame,name,start,focal,target,...(move?{move}:{}),

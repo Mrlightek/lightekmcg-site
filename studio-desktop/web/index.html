@@ -13,6 +13,7 @@
 </svg>
 <header class="top">
   <a class="brand" href="/" aria-label="Lightek Studio"><img src="assets/gatekeeper-icon.png" alt="" width="34" height="34" style="object-fit:contain;flex-shrink:0"><span>Lightek <b>Studio</b></span></a>
+  <button id="creator-toggle" type="button" aria-controls="creator-workspace" aria-expanded="true">Create</button>
   <button id="production-toggle" type="button" aria-controls="production-bin" aria-expanded="true">Production</button>
   <span class="divider"></span><div class="project-label"><b id="title"></b><small id="subtitle"></small></div>
   <div class="top-actions">
@@ -28,7 +29,7 @@
     <h2>Production</h2>
     <div class="bin-section"><h3>Scenes</h3><button class="scene-current" id="scene-name" data-tab="Set"></button>
       <button data-file="new">New project</button><button data-file="new-scene">New scene</button>
-      <button data-file="sample">Open Signed example</button></div>
+    </div>
     <div class="bin-section"><h3>Cast</h3><div id="cast"></div></div>
     <div class="bin-section"><h3>Set &amp; props</h3><button data-tab="Set">▧ <span id="set-label">Waiting-room chair</span></button></div>
     <div class="bin-section"><h3>Cameras</h3><div id="shot-list"></div></div>
@@ -41,6 +42,7 @@
       <button id="attention-diagnostics" type="button" aria-pressed="false" aria-controls="attention-readout" hidden>Third Eye diagnostics</button>
       <button id="guides" type="button" aria-pressed="false" title="Show safe area and thirds">Framing guides</button></div>
     </div>
+    <section id="creator-workspace" aria-label="Create in Studio"></section>
     <div class="screen">
       <div class="monitor">
         <video id="chunk-preview" muted playsinline hidden aria-label="Rendered chunk preview"></video>

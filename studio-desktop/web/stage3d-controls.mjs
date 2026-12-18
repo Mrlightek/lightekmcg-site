@@ -14,6 +14,7 @@ export function extendedStageControls(ui,stage,shot) {
   const target=[['','Choose performer'],...stage.objects.map(o=>[o.id,o.name])];
   const selected=key=>stage.objects.find(o=>o.id===stage[key]);
   return heading('Lighting and atmosphere',
+    check('Floor guides','3d-stage-floorGrid',stage.floorGrid!==false)+
     check('Cast shadows','3d-stage-shadows',stage.shadows)+
     select('Gobo','3d-stage-gobo',[['none','Open beam'],['window','Window grid'],['blinds','Blinds'],['foliage','Foliage'],...(stage.goboImage?[['image','Custom image']]:[])],stage.gobo??'none')+
     button('Load gobo image','data-action="3d-gobo-file"')+

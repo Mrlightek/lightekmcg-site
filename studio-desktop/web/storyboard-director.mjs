@@ -15,7 +15,7 @@ const hasName=(text,name)=>(' '+speakerKey(text).replace(/[^\p{L}\p{N} ]/gu,' ')
   .includes(' '+speakerKey(name).replace(/[^\p{L}\p{N} ]/gu,' ')+' ');
 
 function castContext(project,profile){
-  const actors=project.actors.map(actor=>({id:actor.id,name:actor.name,x:actor.x??.5}));
+  const actors=project.actors.filter(actor=>!actor.voiceOnly).map(actor=>({id:actor.id,name:actor.name,x:actor.x??.5}));
   const entries=profile?.characters.map(({id,actor,identity,acting})=>({id,actor,identity,acting}))??[];
   return {actors,entries};
 }
@@ -141,7 +141,7 @@ export function directorDraft(project,{mode,source,approach,input,planScene=0,pr
   const order=[...actors].sort((a,b)=>a.x-b.x);
   const byId=id=>actors.find(actor=>actor.id===id);
   const named=value=>actors.filter(actor=>hasName(value,actor.name)||entries.some(entry=>entry.actor===actor.id&&hasName(value,entry.identity.name)));
-  const castForBeat=beats.map(beat=>[...new Set([beat.actor,...named([beat.action,beat.context].join(' ')).map(actor=>actor.id)].filter(Boolean))]);
+  const castForBeat=beats.map(beat=>[...new Set([byId(beat.actor)?.id,...named([beat.action,beat.context].join(' ')).map(actor=>actor.id)].filter(Boolean))]);
   const sequenceCast=[...new Set(castForBeat.flat())];
   const cameraAnchor=order.find(actor=>sequenceCast.includes(actor.id))?.id;
   const nextBlocks=beats.map((beat,index)=>{

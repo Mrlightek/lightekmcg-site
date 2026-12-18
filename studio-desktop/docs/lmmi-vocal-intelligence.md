@@ -88,3 +88,8 @@ Added pooled nine-knot adjacent-phone acoustic curves with held-out baseline com
 ## Mission 001.2L — conversational phrase prosody
 
 Added speaker-balanced phrase pitch and energy contour learning, learned internal pause timing with explicit coverage, and a speaking-rate fix in learned rendering. Held-out numeric comparisons and fixture-to-PCM tests are research evidence only. Nine quarantined Haitian clips yielded 18 candidate phrases, 4,421 windows, 2,092 periodic voiced windows and nine internal pauses (median 210 ms). No verified individual speaker groups, boundaries, conversational genre or human trained model; no authentic voice or listening acceptance claim. [Contract](lmmi-conversational-intelligence.md). Keep draft and keep singing/rap blocked.
+
+
+## Mission 001.2M — original voices and vocal expression
+
+Added explicitly reviewed same-speaker/same-prompt delivery pairs, neutral-only acoustic reference, pooled bounded pitch/range/duration/energy expression with held-out baseline metrics, expressive rendering and reproducible original male/female voice designs using canonical identity snapshots. No human expressive model or naturalness claim; no verified expressive data in existing Haitian pilot. Fixture integration and previous regressions passed locally. [Contract and recording study](lmmi-human-vocal-expression.md). Keep draft and singing/rap blocked until listening acceptance.

@@ -5,7 +5,8 @@ const lerp=(a,b,t)=>a+(b-a)*t;
 const KNOTS=7,PAUSE=120;
 const validCount=x=>Number.isInteger(x.train_speakers)&&x.train_speakers>=3&&Number.isInteger(x.heldout_speakers)&&x.heldout_speakers>=1;
 const validCurve=(a,lo,hi)=>Array.isArray(a)&&a.length===KNOTS&&a.every(x=>Number.isFinite(x)&&x>=lo&&x<=hi);
-export function createConversationPlan(plan,model,lang,rate,{requireLearnedConversation=false}={}){
+export function createConversationPlan(plan,model,lang,rate,{requireLearnedConversation=false,expressionScale=1}={}){
+  if(!Number.isFinite(expressionScale)||expressionScale<.65||expressionScale>1.6)throw new Error('Invalid expression duration scale');
   const pack=model.conversation;
   if(pack!==undefined&&(!pack||pack.kind!=='lmmi-pooled-conversation'||pack.version!==1||
     pack.corpus_sha256!==model.corpus_sha256||pack.evidence!==model.evidence||
@@ -25,15 +26,17 @@ export function createConversationPlan(plan,model,lang,rate,{requireLearnedConve
         pauseTotal++;
         if(target?.pause){s.ms=Math.round(target.pause.ms/rate);pauseLearned++;}
       }
+      s.ms=Math.max(1,Math.round(s.ms*expressionScale));
       phrase=null;
     }else if(s.phone!=='REST'){
+      s.ms=Math.max(1,Math.round(s.ms*expressionScale));
       if(!phrase){phrase={start:time,end:time};phrases.push(phrase);}
       phrase.end=time+s.ms;mapping[i]=phrase;
-    }
+    }else s.ms=Math.max(1,Math.round(s.ms*expressionScale));
     time+=s.ms;
   }
   if(time>16000)throw new Error('Conversational speech exceeds research duration limit');
-  const eligible=phrases.filter(p=>(p.end-p.start)*rate>=350);
+  const eligible=phrases.filter(p=>(p.end-p.start)*rate/expressionScale>=350);
   for(const p of phrases)p.learned=!!target&&eligible.includes(p);
   if(requireLearnedConversation&&eligible.length!==phrases.length)throw new Error('Missing learned conversational short-phrase coverage');
   if(requireLearnedConversation&&pauseLearned!==pauseTotal)throw new Error('Missing learned conversational pauses');

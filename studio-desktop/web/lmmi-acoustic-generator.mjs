@@ -4,6 +4,7 @@ import {planSpeech} from './lmmi-speech.mjs';
 import {applyLearnedProsody} from './lmmi-learned-prosody.mjs';
 import {createTransitionPlan,transitionAt,transitionPitchAt} from './lmmi-coarticulation.mjs';
 import {createConversationPlan,conversationalAt} from './lmmi-conversation.mjs';
+import {resolveExpression,expressVoice} from './lmmi-expression.mjs';
 const RATE=24000,N=1024,HOP=240,BANDS=64,TAU=2*Math.PI;
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 const lerp=(a,b,t)=>a+(b-a)*t;
@@ -47,7 +48,7 @@ function envelope(t,f,profile){
   return Math.pow(10,db/20);
 }
 function rms(x){let s=0;for(const v of x)s+=v*v;return Math.sqrt(s/x.length);}
-export function renderAcousticSpeech(speech,profile,model,{allowFixture=false,seed=58169,requireLearnedTransitions=false,requireLearnedConversation=false}={}){
+export function renderAcousticSpeech(speech,profile,model,{allowFixture=false,seed=58169,requireLearnedTransitions=false,requireLearnedConversation=false,requireLearnedExpression=false}={}){
   if(model?.kind!=='lmmi-pooled-acoustic'||model.version!==1||model.sample_rate!==RATE||model.bands!==BANDS||
     model.acceptance!=='research_only'||!(model.evidence==='reviewed_speech'||allowFixture&&model.evidence==='synthetic_fixture')||
     model.prosody?.corpus_sha256!==model.corpus_sha256||model.prosody?.evidence!==model.evidence)
@@ -56,6 +57,8 @@ export function renderAcousticSpeech(speech,profile,model,{allowFixture=false,se
     if(!Number.isFinite(profile?.[key])||profile[key]<lo||profile[key]>hi)throw new Error('Invalid acoustic profile');
   if(!Number.isSafeInteger(seed)||seed===0)throw new Error('Invalid excitation seed');
   let plan=planSpeech(speech,profile.pitch),lang=languageFor(plan.speakingStyle);
+  const expression=resolveExpression(model,lang,speech.delivery,{requireLearnedExpression});
+  if(expression.learned)plan=planSpeech({...speech,delivery:'neutral'},profile.pitch);
   if(!model.languages||!own(model.languages,lang))throw new Error('Acoustic model language missing');
   const phones=model.languages[lang];
   const missing=[...new Set(plan.segments.filter(s=>s.phone!=='REST'&&!own(phones,s.phone)).map(s=>s.phone))];
@@ -68,7 +71,7 @@ export function renderAcousticSpeech(speech,profile,model,{allowFixture=false,se
   }
   plan=applyLearnedProsody(plan,model.prosody,lang,profile.pitch,{allowFixture,rate:speech.rate});
   if(plan.learnedProsody.matched!==plan.learnedProsody.total)throw new Error('Prosody coverage missing');
-  const conversation=createConversationPlan(plan,model,lang,speech.rate,{requireLearnedConversation});
+  const conversation=createConversationPlan(plan,model,lang,speech.rate,{requireLearnedConversation,expressionScale:expression.target.duration_scale});
   plan=conversation.plan;
   const transitionPlan=createTransitionPlan(plan,model,lang,{requireLearnedTransitions});
   const count=plan.durationMs*24,output=new Float64Array(count+N),weights=new Float64Array(count+N),phase=new Float64Array(count+N);
@@ -81,7 +84,7 @@ export function renderAcousticSpeech(speech,profile,model,{allowFixture=false,se
   for(let i=0;i<phase.length;i++){
     const s=segmentAt(i),u=clamp((i/24-s.startMs)/s.ms,0,1);
     const localPitch=transitionPitchAt(i/24,si,transitionPlan,lerp(s.pitch,s.pitchEnd,u));
-    const f=midi(conversationalAt(i/24,si,conversation,profile.pitch,localPitch).pitch+profile.vibrato*.3*Math.sin(TAU*i/RATE*5));
+    const f=midi(expressVoice(conversationalAt(i/24,si,conversation,profile.pitch,localPitch),expression,profile.pitch).pitch+profile.vibrato*.3*Math.sin(TAU*i/RATE*5));
     phase[i]=(i?phase[i-1]:0)+TAU*f/RATE;
   }
   si=0;let state=seed|0;
@@ -95,7 +98,7 @@ export function renderAcousticSpeech(speech,profile,model,{allowFixture=false,se
       continue;
     }
     const base=targetAt(phones[s.phone],u),tx=transitionAt(center/24,si,transitionPlan,base,phones);
-    const t=tx?.target??base,voice=conversationalAt(center/24,si,conversation,profile.pitch,transitionPitchAt(center/24,si,transitionPlan,lerp(s.pitch,s.pitchEnd,u))),f=midi(voice.pitch);
+    const t=tx?.target??base,voice=expressVoice(conversationalAt(center/24,si,conversation,profile.pitch,transitionPitchAt(center/24,si,transitionPlan,lerp(s.pitch,s.pitchEnd,u))),expression,profile.pitch),f=midi(voice.pitch);
     const harmonic=new Float64Array(N),noise=new Float64Array(N),imag=new Float64Array(N);
     const amplitudes=Array.from({length:Math.min(140,Math.floor(10500/f))},(_,i)=>envelope(t,(i+1)*f,profile));
     for(let j=0;j<N;j++){
@@ -121,5 +124,5 @@ export function renderAcousticSpeech(speech,profile,model,{allowFixture=false,se
     const fade= Math.min(1,i/120,(count-1-i)/120);
     return Math.tanh(output[i]/Math.max(weights[i],1e-9))*fade;
   });
-  return {plan:{...plan,acousticGenerator:{revision:model.conversation?3:model.transitions?2:1,evidence:model.evidence,language:lang,acceptance:'research_only',seed,transitionCoverage:transitionPlan.coverage,conversationCoverage:conversation.coverage}},pcm};
+  return {plan:{...plan,acousticGenerator:{revision:model.expression?4:model.conversation?3:model.transitions?2:1,evidence:model.evidence,language:lang,acceptance:'research_only',seed,transitionCoverage:transitionPlan.coverage,conversationCoverage:conversation.coverage,expression:{delivery:expression.delivery,learned:expression.learned,evidence:expression.evidence}}},pcm};
 }

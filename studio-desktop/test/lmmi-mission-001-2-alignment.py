@@ -42,10 +42,13 @@ class Alignment(unittest.TestCase):
             review=root/'review.json';receipt={'version':1,'proposal_sha256':digest(output),'evidence':'synthetic_fixture','sources':[source],'clips':[reviewed]}
             review.write_text(json.dumps(receipt))
             with self.assertRaisesRegex(ValueError,'speaker metadata'):r.reviewed_manifest(inp,output,review)
-            reviewed['speaker_metadata_verified']=True;review.write_text(json.dumps(receipt))
+            reviewed['speaker_metadata_verified']=True
+            reviewed['performance']={'prompt_id':'same','delivery':'neutral','reviewer':'fixture','matched_recording_gain':True}
+            review.write_text(json.dumps(receipt))
             result=r.reviewed_manifest(inp,output,review)
             self.assertEqual(result['clips'][0]['alignment'],'reviewed')
             self.assertEqual(result['evidence'],'synthetic_fixture')
+            self.assertEqual(result['clips'][0]['performance'],reviewed['performance'])
             self.assertEqual(result['clips'][0]['review_receipt']['proposal_sha256'],digest(output))
             candidate={**result['clips'][0],'alignment':'candidate_unreviewed'}
             with self.assertRaisesRegex(ValueError,'alignment'):list(a.corpus.observations(candidate,wav))

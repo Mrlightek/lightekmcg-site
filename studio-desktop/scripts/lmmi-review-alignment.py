@@ -4,6 +4,8 @@ import argparse, hashlib, importlib.util, json
 from pathlib import Path
 spec=importlib.util.spec_from_file_location('corpus',Path(__file__).with_name('lmmi-train-vocal-corpus.py'))
 corpus=importlib.util.module_from_spec(spec);spec.loader.exec_module(corpus)
+pspec=importlib.util.spec_from_file_location('performance',Path(__file__).with_name('lmmi-performance-review.py'))
+performance=importlib.util.module_from_spec(pspec);pspec.loader.exec_module(performance)
 def digest(p):return hashlib.sha256(p.read_bytes()).hexdigest()
 def reviewed_manifest(input_path,proposal_path,review_path):
     root=input_path.resolve().parent
@@ -28,6 +30,7 @@ def reviewed_manifest(input_path,proposal_path,review_path):
               'path':c['path'],'sha256':c['sha256'],'alignment':'reviewed','phones':phones,
               'review_receipt':{'reviewer':r['reviewer'],'speaker_metadata_reference':r['speaker_metadata_reference'],
                                 'proposal_sha256':review['proposal_sha256'],'transcript_sha256':p['transcript_sha256']}}
+        if 'performance' in r:clip['performance']=performance.validate_performance(r['performance'])
         path=corpus.checked_file(root,c['path'],c['sha256'])
         # Verify actual audio length and phone timing using trainer's same validator.
         list(corpus.observations(clip,path))

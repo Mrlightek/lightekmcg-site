@@ -3,6 +3,31 @@
 **Status: founder review candidate, not permission to merge, release, deploy or publish.**
 This is a screen-level implementation brief for the approved Studio direction (v1.1–v1.4). It supplements existing standards; an engineering demo is not founder acceptance. Use this alongside the prior product-reset standards, not in place of working code.
 
+## 0. Founder correction — template-first creation (2026-12-18)
+
+The 77-second recording `Screen Recording 2026-12-18 at 9.29.59 AM.mov` shows the approved branded start, a creative objective dropdown at 8s, project name entered at 16s, an empty Story canvas at 20s, a blank thumbnail and four-second shot at 35s, and composition/settings controls with a blank preview at 50–65s. The edit timeline is still blank at 71s. The canvas work is useful but the beginner journey is rejected: the first creative decision immediately transfers production setup back to the user.
+
+Keep the branded initial experience. Replace the Story-to-empty-canvas default with:
+
+```mermaid
+flowchart LR
+  A[What are you creating?] --> B[Browse curated production formats]
+  B --> C[Preview a real editable production pack]
+  C --> D[Name project / choose episode if relevant]
+  D --> E[LMMI builds linked project and sequences]
+  E --> F[Canvas with working shots, preview and editable cut]
+  B --> G[Start from scratch — explicit option]
+  G --> H[Empty canvas]
+```
+
+**Template selection is a core creative capability, not a settings form.** Show a visual, browsable gallery for the selected objective; e.g. Story: episodic series, feature film, animated short, documentary, limited series and alternate anthology. Music, advertisements, characters, sets and other objectives get their own suitable packages rather than forcing a Story template. Each card shows actual representative preview (from a validated original or licensed pack, explicitly labelled), format/runtime range, included sequences, editable assets and readiness. Provide a useful default, search/filter when needed, and a deliberate blank-project option. No empty project name requirement before browsing. No automatic production spending or publication.
+
+A production pack is a versioned recipe with canonical editable graph entities, narrative and shot structure, reusable opening/closing sequence references, sound and title timing, camera/lighting and composition defaults, asset provenance and dependency validation. For series, episode 1 includes opening/closing; later episodes offer a previous-episode recap using available authorized source material; show missing recap material honestly. Provide a full editable runtime budget and preserve explicit user edits. A film uses film structure; other formats are distinct. LMMI proposes and composes the relationships, LTI supports graph/dependency integrity, LSI supports physical constraints. Instantiate a real local project in one undoable transaction; no fake preview, no static flattened video disguised as editable production, and no mandatory manual node wiring. Preview and editing use the same actual graph and media pipeline. Where no quality assets or execution capability exist, display what is unavailable and the next useful choice; never claim production quality from a placeholder.
+
+**Acceptance gate A0 (before further broad tooling work):** starting from the approved branded launch, choose Story; browse at least three independently meaningful, functional production packs (series, film, short); preview actual media from each; choose a series, supply only necessary project identification, and open an immediately playable editable production pack with coherent shot cards, linked cast/world/camera/audio, opening/closing and explicit runtime. Modify a shot and preview the actual updated cut; undo/save/reopen. Create episode two with an actual reviewed recap or an honest blocked recap; prove episode one remains unchanged. Repeat with film and explicit blank project. Record number of mandatory decisions, user corrections, time to first useful preview and real output quality; founder reviews the actual Mac experience. Keep the original empty canvas test as the expert/blank route, not the default. Do not merge the product reset without founder experience approval.
+
+Nevaeh is the stable intent/typed-operation boundary; LMMI's template internals and other intelligence engines evolve behind compatible contracts. The visual tool uses the same canonical operation model, including efficient local direct manipulation, and does not depend on private engine implementation details. Every increase in sophistication must relieve a corresponding user burden or improve creative freedom. Do not redesign the launch unnecessarily.
+
 ## 1. The screen that must replace the current default experience
 
 ![Creative workspace](workspace.svg)
@@ -11,7 +36,7 @@ The reference illustrates layout, hierarchy and interactions, not final art qual
 
 The current recording shows a form-led People/Finish workspace, an orange motion marker, simple sets and render progress. The existing docs correctly describe the geometry clips as technical proof. Do not call this a creative product reset.
 
-- First-run: choose creative intention and format, name project; open the canvas immediately. Empty state shows one clear create action, not fields. Directly create scene, drag in cast and world, add shots, play.
+- First-run: choose creative intention, browse and preview production packs, choose format, name project, and open a populated editable canvas. Explicit blank projects show one clear create action, not fields. Directly create scene, drag in cast and world, add shots, play. See gate A0 above.
 - Default workspace: visual story cards with camera thumbnails generated from the actual current scene revision; pan/zoom, selection, drag/reorder, connect, branch, context actions, keyboard alternative and undo/redo. A real preview stays visible, and the cut updates from the scene structure. A blank project must remain genuinely empty until creator adds content.
 - Persistent project identity and Create / Business / Cloud workspace switch. Keep publishing within authorized business services, and preserve current project, selection and playhead on navigation.
 - Context-appropriate inspector, not a mandatory tab wizard. Direct manipulation first; precise inspector controls available on demand. Beginner path never requires editing JSON, a terminal, a node schema or professional vocabulary.

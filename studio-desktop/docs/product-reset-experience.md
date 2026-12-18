@@ -55,7 +55,7 @@ On macOS, check out `studio/product-reset` and run:
 
     bash studio-desktop/macos/Build-Lightek-Studio.command
 
-Start **Animated story** and enter a title. Use **Add scene** and **Add shot** to create two cards. Bring original artwork into People and choose a setting in Place. On each shot, open **Cast and place**, choose the shared setting and select the artwork. Apply each preview. Drag one card before the other, then play the scene. Save the editable project in Finish and render it locally. Reopen that project, change the setting, and play both shots before rendering again. To hear recorded dialogue, use **Review recording plan** in Performance after adding the lines.
+Choose **Tell a story**, enter a project name and click **Start creating**. Use **Add first scene** and **Add shot** to create two cards. Bring original artwork into People and choose a setting in Place. On each shot, open **Cast and place**, choose the shared setting and select the artwork. Apply each preview. Drag one card before the other, then play the scene. Save the editable project in Finish and render it locally. Reopen that project, change the setting, and play both shots before rendering again. To hear recorded dialogue, use **Review recording plan** in Performance after adding the lines.
 
 Run `node studio-desktop/test/creative-canvas.mjs` for the canvas data checks. Run `node studio-desktop/test/product-reset.cjs` against the local Studio worker with FFmpeg and Playwright installed. Set `LTK_STUDIO_URL` to the worker URL, `LTK_TEST_OUTPUT` to an output directory, and `LTK_RECORD_WORKFLOW=1` to capture playback of the UI workflow.
 

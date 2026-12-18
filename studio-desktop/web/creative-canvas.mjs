@@ -23,6 +23,7 @@ export function validateCreativeCanvas(project){
     if(links===undefined)continue;
     if(!links||!sceneIds.has(links.scene)||
       (links.place!==undefined&&!['shared','empty'].includes(links.place))||
+      (links.lantern!==undefined&&!ids.has(links.lantern))||
       (links.promo!==undefined&&links.promo!=='restricted')||
       (links.beat!==undefined&&(typeof links.beat!=='string'||links.beat.length>420))||
       (links.cast!==undefined&&(!Array.isArray(links.cast)||!unique(links.cast)||!links.cast.every(id=>ids.has(id))))) {
@@ -127,6 +128,19 @@ export function canvasChange(project,command,id){
     placed.splice(index,0,{id:shot.id,item:shot,length:4*fps,inFrame:0,sourceLength:4*fps});
     return {...replaceCut(project,canvas,placed,shot.id),label:addScene?'Add scene and its first shot':'Add shot to '+group.name};
   }
+  if(command.kind==='canvas-group-move'){
+    requireLocalCut(project,clips);
+    const groups=canvas.scenes.slice();
+    const from=groups.findIndex(group=>group.id===command.scene);
+    const to=command.before?groups.findIndex(group=>group.id===command.before):
+      from+({earlier:-1,later:1}[command.direction]??0);
+    if(from<0||to<0||to>=groups.length||from===to)throw new Error('Choose a different scene position.');
+    const [group]=groups.splice(from,1);
+    groups.splice(command.before&&from<to?to-1:to,0,group);
+    const ordered=groups.flatMap(group=>clips.filter(clip=>clip.scene===group.id));
+    return {...replaceCut(project,{...canvas,scenes:groups},ordered,current?.id??ordered[0]?.id),
+      label:'Move '+group.name+' with its picture, titles and dialogue'};
+  }
   if(command.kind==='canvas-scene-name'){
     if(!validText(command.name)||!canvas.scenes.some(scene=>scene.id===command.scene))
       throw new Error('Choose a scene and enter its name.');
@@ -156,6 +170,21 @@ export function canvasChange(project,command,id){
         throw new Error('Connect a place or select people already in this project.');
       }
       return revise({...current.item,canvasLinks:{...linked,place:command.place,cast}},'Connect this shot to cast and place');
+    }
+    case 'canvas-lantern': {
+      if(project.procedural?.recipe!=='quay'||linked.place==='empty'||current.item.media||
+        (command.actor&&!shotCast(project,current.item).some(actor=>!actor.voiceOnly&&actor.id===command.actor)))
+        throw new Error('Choose a visible performer in a quay shot.');
+      return revise({...current.item,canvasLinks:{...linked,lantern:command.actor||undefined}},
+        command.actor?'Connect the performer to the lantern':'Remove the lantern action');
+    }
+    case 'canvas-direction': {
+      if(current.item.media||current.item.renderPlaceholder)
+        throw new Error('Choose an editable shot to direct its camera.');
+      if(!['locked','push','pull','left','right','tilt'].includes(command.move)||
+        !Number.isFinite(command.amount)||command.amount<1||command.amount>25)
+        throw new Error('Choose a camera move and an amount between 1 and 25.');
+      return revise({...current.item,move:command.move,moveAmount:command.amount},'Direct camera movement for '+current.item.name);
     }
     case 'canvas-promo': {
       if(!['restricted','unreviewed'].includes(command.promo))throw new Error('Choose a promotional review status.');

@@ -10,6 +10,7 @@ import {renderStage3D} from './stage3d-render.mjs';
 import {artworkRoles,cutoutChain,orderedLayers} from './artwork.mjs';
 import {focusAmount} from './cinematography.mjs';
 import {effectLayer,portraitLight,practicalLight,softLayer} from './shot-effects.mjs';
+import {drawLanternAction,drawQuay} from './quay-stage.mjs';
 import {drawMeasuredStage} from './measured-stage.mjs';
 import {lastAt, solveArm, chairPlacement, floorHorizon, floorYAtDepth, setPropParallax, setAnchors, groundSurfaces, fps, actorPose, cameraGates} from './project.mjs';
 import {speakingPortrait,speechPose} from './mouth.mjs';
@@ -349,9 +350,10 @@ export function cameraView(project,time) {
   return {shot,scale,x,y,progress,time,effectiveWidth,gap:project.timelineEdited&&!edit};
 }
 
-function backdrop(c, project, pan) {
+function backdrop(c, project, pan, time) {
   if(project.measuredSet){drawMeasuredStage(c,project.measuredSet);return;}
   if(project.emptyStage){rect(c,'#222029',-6500,-3500,14300,8000);return;}
+  if(project.procedural?.recipe==='quay'){drawQuay(c,time,project.procedural.seed);return;}
   const outside=project.ground && project.ground.surface!=='room';
   if(outside) exterior(c,project.ground);
   else room(c,pan,project.planter ?? setAnchors.planter);
@@ -366,6 +368,16 @@ function cast(c,project,time,selected,view) {
       const light=Object.prototype.hasOwnProperty.call(lights,actor.id)?lights[actor.id]:null;
       drawActor(c,actor,project,time,selected===actor.id,light,focusAmount(shot.focus,time-shot.start,actor.id),view);
     });
+  const hand=shot.canvasLinks?.lantern;
+  const actor=hand&&project.procedural?.recipe==='quay'&&shot.canvasLinks?.place!=='empty'?
+    shotCast(project,shot).find(person=>person.id===hand):null;
+  if(actor){
+    const [x,y,w,h]=actorFrame({...actor,...actorPose(actor,time)});
+    c.save();
+    cameraTransform(c,view);
+    drawLanternAction(c,{x,y,w,h,mirror:actor.x>.5,progress:view.progress,time});
+    c.restore();
+  }
 }
 
 function vignette(c) {
@@ -440,7 +452,7 @@ function drawBackground(c,project,time,view) {
     target.drawImage(stage,0,0,1280,720);
   }else{
     cameraTransform(target,view);
-    backdrop(target,shotPlace(project,shot),(640-view.x)/3);
+    backdrop(target,shotPlace(project,shot),(640-view.x)/3,time);
   }
   if(shot.lighting?.practical)practicalLight(target,shot.lighting.practical);
   target.restore();

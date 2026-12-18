@@ -25,6 +25,7 @@ class NevaehBrainTest < ActionDispatch::IntegrationTest
     post "/api/nevaeh/execute", params: { capability: "nevaeh.brain.profile", payload: {} }, as: :json
     assert_response :ok
     assert_equal "Allah", response.parsed_body.dig("result", "ultimate_origin")
+    assert_equal "Human freedom by design", response.parsed_body.dig("result", "design_standard", "name")
     post "/api/nevaeh/execute", params: { capability: "nevaeh.brain.experience", payload: {} }, as: :json
     assert_response :ok
     assert_equal "nevaeh_os_actions", response.parsed_body.dig("result", "source")
@@ -121,6 +122,10 @@ class NevaehBrainTest < ActionDispatch::IntegrationTest
         power = ask_brain("Calculate power draw and battery requirements: voltage 12 volts, current draw 5 amps, active time 10 hours per day, battery capacity 1000 Wh.")
         assert_equal 600.0, power.dig("brain_result", "daily_energy_wh")
         assert_includes power.fetch("text"), "LSI estimates"
+        refute_includes power.fetch("text"), "daily_energy_wh"
+        explicit = ask_brain('/brain lsi {"voltage_v":12,"current_a":5,"active_hours_per_day":10,"battery_wh":1000}')
+        assert_equal power.fetch("brain_result"), explicit.fetch("brain_result")
+        assert_includes explicit.fetch("text"), "daily_energy_wh"
         ad = ask_brain("Analyze advertising economics: ad spend $100, gross revenue $400, gross margin 50%.")
         assert_equal 100.0, ad.dig("brain_result", "net_margin_contribution_usd")
         assert_includes ad.fetch("text"), "not verified revenue"
@@ -165,11 +170,15 @@ class NevaehBrainTest < ActionDispatch::IntegrationTest
       initial = ask_brain("Forecast cash flow over 3 months: starting cash $1000.")
       id = initial.dig("brain_result", "scenario_id")
       assert id
+      assert_equal "monthly_income", initial.dig("brain_result", "next_required_input", "field")
+      assert_includes initial.fetch("text"), "Next, please provide monthly income"
       saved = NevaehTaskDialogue.find(id)
       assert saved.native_brain?
       assert_equal "1000", saved.plan.first.dig("inputs", "starting_cash")
       partial = ask_brain("Continue scenario ##{id}: monthly income $500.")
       assert_equal ["monthly_expenses"], partial.dig("brain_result", "missing_inputs").pluck("field")
+      assert_equal "monthly_expenses", partial.dig("brain_result", "next_required_input", "field")
+      assert_includes partial.fetch("text"), "Next, please provide monthly expenses"
       assert_equal "500", saved.reload.plan.first.dig("inputs", "monthly_income")
       conflict = ask_brain("Continue scenario ##{id}: monthly income $800.")
       assert_equal "needs_input", conflict.fetch("status")

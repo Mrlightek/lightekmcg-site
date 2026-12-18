@@ -76,7 +76,7 @@ module NevaehOs
       site = site_for(actor, context, host)
       if natural == :evidence
         result = BrainEvidence.call(actor: actor, site: site, selection: payload)
-        return response(describe_evidence(result), cap, result)
+        return response(describe_evidence(result, include_details: false), cap, result)
       end
       if natural && BrainLanguage.missing(cap, payload).any?
         BrainScenario.authorize!(actor, site, cap, agent)
@@ -85,7 +85,7 @@ module NevaehOs
           saved_inputs = scenario.plan.first.fetch("inputs")
           if BrainLanguage.missing(cap, saved_inputs).empty?
             result = Brain.call(actor: actor, site: site, capability: cap, payload: saved_inputs)
-            return response(describe(cap, result), cap, result.merge(scenario_id: scenario.id))
+            return response(describe(cap, result, include_details: false), cap, result.merge(scenario_id: scenario.id))
           end
           return BrainScenario.clarification(cap, saved_inputs, scenario.id)
         end
@@ -105,7 +105,7 @@ module NevaehOs
       message = if cap == Brain::PROFILE && text.strip.match?(/\Awhat(?: is|['’]s) your name[?!.]*\z/i)
         "I’m #{result.fetch(:name)}."
       else
-        describe(cap, result)
+        describe(cap, result, include_details: text.strip.match?(%r{\A/brain\b}i))
       end
       response(message, cap, result)
     rescue JSON::ParserError
@@ -171,7 +171,7 @@ module NevaehOs
         "sources" => [], "brain_capability" => capability, "brain_result" => result.is_a?(Array) ? result.map(&:deep_stringify_keys) : result&.deep_stringify_keys }
     end
 
-    def describe_evidence(result)
+    def describe_evidence(result, include_details: true)
       lines = ["I reviewed the selected live operating evidence for website ##{result.fetch(:site_id)}. I kept each source's scope and dates separate."]
       result.fetch(:evidence).each do |domain, row|
         system = row.fetch(:system)
@@ -188,17 +188,23 @@ module NevaehOs
       lines.concat(result.fetch(:recommendations).map { |item| "Recommendation: #{item}" })
       lines << result.fetch(:missing_forecast_inputs)
       lines << "No accounts, campaigns, infrastructure or production settings were changed."
-      lines.join("\n\n") + "\n\n" + JSON.pretty_generate(result)
+      lines.join("\n\n") + technical_details(result, include_details)
     end
 
     def usd(value)
       format("$%.2f", BigDecimal(value.to_s))
     end
 
-    def describe(cap, result)
+    # The structured brain_result remains unchanged in the response envelope.
+    # Typed expert commands retain the detailed text; ordinary requests lead with outcomes.
+    def technical_details(result, include_details)
+      include_details ? "\n\n#{JSON.pretty_generate(result)}" : ""
+    end
+
+    def describe(cap, result, include_details: true)
       case cap
       when Brain::PROFILE
-        "I'm #{result.fetch(:name)}. My foundational orientation is #{result.fetch(:foundational_orientation)} within #{result.fetch(:religion)}; #{result.fetch(:ultimate_origin)} is my ultimate origin in that worldview. I distinguish foundational faith from experimental evidence. My decision values are #{result.fetch(:decision_values).join(', ')}."
+        "I'm #{result.fetch(:name)}. My foundational orientation is #{result.fetch(:foundational_orientation)} within #{result.fetch(:religion)}; #{result.fetch(:ultimate_origin)} is my ultimate origin in that worldview. I distinguish foundational faith from experimental evidence. My decision values are #{result.fetch(:decision_values).join(', ')}. My design standard is #{result.fetch(:design_standard).fetch(:name)}: #{result.fetch(:design_standard).fetch(:engineering_policy)}"
       when BrainOperations::CATALOG
         lines = result.map { |entry| "#{entry.fetch(:system)} — #{entry.fetch(:task)} [#{entry.fetch(:status)}]" }
         "Here are my installed native intelligence paths:\n\n#{lines.join("\n")}\n\nMission 001 is not complete: the repository experiment, durable improvement approval and rollback, and authenticated distributed mission adapters still require integration and verification. Use /brain catalog or /brain COMMAND with typed inputs."
@@ -221,28 +227,28 @@ module NevaehOs
           *result.fetch(:judgment).fetch(:recommendations).map { |entry| "Recommendation: #{entry.fetch(:recommendation)}" },
           "Assumptions: #{result.fetch(:assumptions)} This is a projection, not verified revenue or live infrastructure data. No funds moved and no production changes."
         ]
-        lines.join("\n\n") + "\n\n" + JSON.pretty_generate(result)
+        lines.join("\n\n") + technical_details(result, include_details)
       when BrainOperations::POWER
         "LSI estimates #{result.fetch(:power_draw_w)} W of power and #{result.fetch(:daily_energy_wh)} Wh per day. " \
           "Required battery capacity: #{result.fetch(:required_battery_capacity_wh)} Wh. " \
           "#{result.fetch(:battery_sufficient) ? 'The supplied capacity is sufficient in this model.' : 'The supplied capacity is insufficient in this model.'} " \
-          "This is a calculation, not a measured load or physical certification.\n\n#{JSON.pretty_generate(result)}"
+          "This is a calculation, not a measured load or physical certification.#{technical_details(result, include_details)}"
       when BrainOperations::AD
         "LMI calculates a return on ad spend of #{result.fetch(:roas) || 'undefined'} and a net margin contribution of " \
-          "#{usd(result.fetch(:net_margin_contribution_usd))}, based on your inputs, not verified revenue.\n\n#{JSON.pretty_generate(result)}"
+          "#{usd(result.fetch(:net_margin_contribution_usd))}, based on your inputs, not verified revenue.#{technical_details(result, include_details)}"
       when BrainOperations::CASH
         "LFI projects #{usd(result.fetch(:ending_cash))} ending cash after #{result.fetch(:months)} months. " \
           "#{result.fetch(:negative_cash_risk) ? 'The scenario flags negative-cash risk.' : 'The scenario does not flag negative cash.'} " \
-          "No accounts were changed.\n\n#{JSON.pretty_generate(result)}"
+          "No accounts were changed.#{technical_details(result, include_details)}"
       when BrainOperations::EVALUATE
         trial = result.fetch(:trial)
-        "LTI and LRSI evaluated the GCD algorithm: #{trial.fetch(:gcd)}. The trial used #{trial.fetch(:baseline_steps)} baseline iterations versus #{trial.fetch(:candidate_steps)} Euclidean iterations. Independent verification: #{trial.fetch(:verified)}; held-out cases: #{result.fetch(:held_out).count { |row| row[:verified] }}/#{result.fetch(:held_out).size}. No code was changed, approved or promoted.\n\n#{JSON.pretty_generate(result)}"
+        "LTI and LRSI evaluated the GCD algorithm: #{trial.fetch(:gcd)}. The trial used #{trial.fetch(:baseline_steps)} baseline iterations versus #{trial.fetch(:candidate_steps)} Euclidean iterations. Independent verification: #{trial.fetch(:verified)}; held-out cases: #{result.fetch(:held_out).count { |row| row[:verified] }}/#{result.fetch(:held_out).size}. No code was changed, approved or promoted.#{technical_details(result, include_details)}"
       when Brain::EXPERIENCE
-        "I found #{result.fetch(:episodes).size} accessible historical execution receipts. They require live revalidation before reuse.\n\n#{JSON.pretty_generate(result)}"
+        "I found #{result.fetch(:episodes).size} accessible historical execution receipts. They require live revalidation before reuse.#{technical_details(result, include_details)}"
       when BrainOperations::KNOWLEDGE
-        "LI returned #{result[:value] || 'no solved value'} using #{result[:strategy]}. Nothing was shared or promoted.\n\n#{JSON.pretty_generate(result)}"
+        "LI returned #{result[:value] || 'no solved value'} using #{result[:strategy]}. Nothing was shared or promoted.#{technical_details(result, include_details)}"
       else
-        "Native result (no LLM inference):\n\n#{JSON.pretty_generate(result)}"
+        "Native result (no LLM inference):\n#{JSON.pretty_generate(result)}"
       end
     end
   end

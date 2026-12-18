@@ -88,7 +88,7 @@ function trailerSource(project,shot){
       const {utterance,...line}=clip.item;
       return {...line,canvasShot:undefined,takes:line.takes.filter(take=>take.id===line.active)};
     }),
-    captions:captions.map(({link,...cue})=>cue),titles});
+    captions:captions.map(({link,...cue})=>cue),titles:titles.map(({canvasShot,...title})=>title)});
 }
 
 export function trailerDraft(project,{target,reviewed},id){

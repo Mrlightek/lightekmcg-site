@@ -1,0 +1,66 @@
+import assert from 'node:assert/strict';
+import {productionStarters,reusableStarterSequence} from '../web/lmmi-starters.mjs';
+import {creativeChange} from '../web/creative-actions.mjs';
+import {blankProject,readProject,fps} from '../web/project.mjs';
+import {pictureTrack,timelineRanges,scoreTrack} from '../web/timeline-edit.mjs';
+import {shotCast,shotPlace} from '../web/creative-canvas.mjs';
+
+let serial=0;
+const id=()=>String(++serial);
+const fresh=blankProject();
+const run=(project,kind,fields={})=>creativeChange(project,{kind,...fields},id).scene;
+const create=(key,episode=1)=>run(fresh,'production-pack',{objective:'animation',pack:key,title:'Founder review',episode});
+const recipes=productionStarters('animation');
+assert.deepEqual(recipes.map(recipe=>recipe.format),['Episodic series','Feature film','Animated short']);
+assert.equal(productionStarters('commercial').length,0);
+for(const [objective,key] of [['audio','night-frequency'],['environment','lantern-workshop']]){
+  const result=run(fresh,'production-pack',{objective,pack:key,title:'Workflow output'});
+  assert.equal(result.creator.objective,objective);
+  assert.equal(result.actors.length,0);
+  assert.equal(result.music,objective==='audio');
+  assert.equal(Boolean(result.measuredSet),objective==='environment');
+  assert.deepEqual(timelineRanges(result),[[0,result.duration*fps]]);
+}
+const [series,film,short]=recipes.map(recipe=>create(recipe.key));
+for(const project of [series,film,short]){
+  const track=pictureTrack(project);
+  assert.deepEqual(timelineRanges(project),[[0,project.duration*fps]]);
+  assert.equal(track.reduce((n,clip)=>n+clip.length,0),project.duration*fps);
+  assert.equal(scoreTrack(project)[0].length,project.duration*fps);
+  assert.ok(track.slice(1,-1).every(clip=>shotCast(project,clip.item).length&&!shotPlace(project,clip.item).emptyStage));
+  assert.equal(project.productionStarter.sections[0].role,'opening');
+  assert.equal(project.productionStarter.sections.at(-1).role,'closing');
+  assert.deepEqual(readProject(JSON.parse(JSON.stringify(project))),JSON.parse(JSON.stringify(project)));
+}
+assert.notDeepEqual(series.scoreNotes,film.scoreNotes);
+assert.notEqual(film.procedural.recipe,short.procedural.recipe);
+assert.notDeepEqual(pictureTrack(series).map(clip=>clip.length),pictureTrack(film).map(clip=>clip.length));
+
+const opener=reusableStarterSequence(series,'opening',id);
+assert.equal(opener.duration,3);
+assert.equal(opener.titles[0].text,'Founder review');
+assert.equal(opener.sequenceRole.sourceRevision,series.productionStarter.reusableSequences[0].revision);
+assert.equal(run(series,'starter-budget',{seconds:44}).productionStarter.plannedSeconds,44);
+assert.equal(series.productionStarter.plannedSeconds,30);
+const original=JSON.stringify(series);
+const episodeTwo=create('harbour-light',2);
+assert.equal(episodeTwo.productionStarter.recap,'awaiting-reviewed-source');
+assert.equal(episodeTwo.titles[0].detail,'Episode 2');
+assert.notEqual(episodeTwo.shots[1].name,series.shots[1].name);
+assert.equal(JSON.stringify(series),original);
+assert.notEqual(episodeTwo.shots[1].id,series.shots[1].id);
+
+const selected=series.shots[1];
+const framed=run(series,'canvas-camera',{shot:selected.id,name:'Reframe the harbour',framing:'close'});
+assert.equal(framed.shots[1].focal,63);
+assert.equal(framed.shots[1].id,selected.id);
+const moved=run(framed,'canvas-move',{shot:selected.id,direction:'later'});
+const linkedTitle=moved.titles.find(title=>title.canvasShot===selected.id);
+assert.equal(linkedTitle.start,moved.shots.find(shot=>shot.id===selected.id).start+.5);
+assert.throws(()=>run(series,'canvas-remove',{shot:selected.id}),/title/);
+assert.throws(()=>run(series,'canvas-length',{shot:selected.id,seconds:1}),/titles attached/);
+assert.throws(()=>create('last-mile',2),/episode number/);
+assert.throws(()=>run(fresh,'production-pack',{objective:'audio',pack:'harbour-light'}),/matches your objective/);
+assert.throws(()=>readProject({...series,productionStarter:{...series.productionStarter,sections:[{scene:'missing',role:'story'}]}}),/invalid sequence/);
+assert.equal(fresh.actors.length,0);
+console.log('Production starter packs passed for canonical data, full runtime, independent episodes, editable titles and dependency checks.');

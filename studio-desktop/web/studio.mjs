@@ -3450,6 +3450,8 @@ async function startStudio() {
       stage(target,source,at/fps);
     },
     record:recordCreativeDialogue,
+    loadStarterArt:(...scenes)=>loadArt({actors:[...project.actors,...scenes.flatMap(scene=>scene.actors)]}),
+    playStarter:play,
     openCut:async cut=>{
       if(sequenceDirty&&!confirm('Open this cut and discard unsaved sequence changes?'))return;
       await openSequence(cut);
@@ -3461,6 +3463,7 @@ async function startStudio() {
     },
     open:async (key,destination)=>{
       if(key==='tools')switchTab(destination||'Camera');
+      else if(key==='score-wav')await action('bounce-score');
       else if(key==='artwork')await characterAction('character-new');
       else if(key==='open')$('open').click();
       else if(key==='save')await saveStudioProject();

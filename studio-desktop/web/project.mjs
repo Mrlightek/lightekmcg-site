@@ -345,7 +345,7 @@ export function readProject(p) {
   validateCreativeCanvas(p);
   validateStoryDNA(p);
   if(p.sequenceRole!==undefined&&(!p.sequenceRole||!['opening','closing','recap'].includes(p.sequenceRole.role)||
-    !text(p.sequenceRole.revision,100)))throw new Error('The sequence has an invalid role or revision.');
+    (!text(p.sequenceRole.revision,100)||(p.sequenceRole.sourceRevision!==undefined&&!text(p.sequenceRole.sourceRevision,100)))))throw new Error('The sequence has an invalid role or revision.');
   validateTimeline(p);
   if((p.videoRender!==undefined&&!validVideoRender(p.videoRender))
     ||p.shots.some(shot=>(shot.media!==undefined&&(!validRenderedMedia(shot.media)||!shot.edit||

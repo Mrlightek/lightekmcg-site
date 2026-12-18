@@ -1,3 +1,4 @@
+import {composeStarter,productionStarters} from './lmmi-starters.mjs';
 import {changeStoryDNA} from './story-dna.mjs';
 import {canvasChange,creativeBoard,shotCast} from './creative-canvas.mjs';
 import {neutralLight,standardPractical} from './cinematography.mjs';
@@ -37,6 +38,11 @@ export function creativeChange(project,command,id){
   if(typeof command?.kind==='string'&&command.kind.startsWith('canvas-')){
     const change=canvasChange(project,command,id);
     return {...change,scene:readProject(change.scene)};
+  }
+  if(command?.kind==='production-pack'){
+    if(project.creator||!productionStarters(command.objective).some(pack=>pack.key===command.pack))
+      throw new Error('Choose a pack that matches your objective from a fresh project.');
+    return {scene:composeStarter(command,id),label:'Create editable production',at:0};
   }
   if(typeof command?.kind==='string'&&command.kind.startsWith('dna-'))return changeStoryDNA(project,command,id);
   let next;
@@ -93,6 +99,13 @@ export function creativeChange(project,command,id){
       }}))};
       affected=creativeBoard(project).shots.map(shot=>shot.id);
       label='Use '+lightLooks[command.look].toLowerCase()+' light across the scene';
+      break;
+    }
+    case 'starter-budget': {
+      if(!project.productionStarter||!Number.isInteger(command.seconds)||command.seconds<1||command.seconds>60)
+        throw new Error('Set a target between 1 and 60 seconds.');
+      next={...project,productionStarter:{...project.productionStarter,plannedSeconds:command.seconds}};
+      label='Update runtime target';
       break;
     }
     case 'wardrobe': {

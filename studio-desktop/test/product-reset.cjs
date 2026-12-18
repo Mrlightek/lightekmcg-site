@@ -53,12 +53,15 @@ const {chromium}=require('playwright');
       await wait('Local workspace ready');
     });
     report.startVisibleButtons=await page.getByRole('button').count();
-    assert.ok(report.startVisibleButtons<=12);
+    assert.equal(await page.locator('.starter-workflows button').count(),8);
+    assert.ok(report.startVisibleButtons<=18);
     assert.equal(await page.locator('#production-bin').isVisible(),false);
     assert.equal(await page.evaluate(async()=> (await fetch('/api/render',{method:'POST'})).status),403);
     await measure('createCanvas',async()=>{
+      await click('Film & Television');
+      await click('Start from scratch');
       await fill('Project name','Window Study');
-      await click('Start creating');
+      await click('Create blank project');
       assert.equal(await page.getByText('Where does it happen?',{exact:true}).count(),0);
       await click('Add first scene');
       await apply();

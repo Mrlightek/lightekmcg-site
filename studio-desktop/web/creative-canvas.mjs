@@ -29,9 +29,9 @@ export function validateCreativeCanvas(project){
       throw new Error('A shot has an invalid scene, place or cast connection.');
     }
   }
-  for(const line of project.lines){
+  for(const line of [...project.lines,...(project.titles??[])]){
     if(line.canvasShot!==undefined&&!shots.has(line.canvasShot)){
-      throw new Error('A dialogue line is connected to a missing shot.');
+      throw new Error('Dialogue or a title is connected to a missing shot.');
     }
   }
 }
@@ -93,12 +93,10 @@ function replaceCut(project,canvas,entries,selected){
     project.titles?.length||project.scoreClips?.length||project.actors.some(actor=>actor.poses?.length)||
     (project.stage3d&&project.use3D!==false);
   const duration=Math.max(fps,preserve?timelineCapacity(project):0,end)/fps;
-  const lines=project.lines.map(line=>{
-    if(!line.canvasShot)return line;
-    const shift=starts.get(line.canvasShot)-prior.get(line.canvasShot);
-    return {...line,start:(Math.round(line.start*fps)+shift)/fps};
-  });
-  return {scene:{...project,creativeCanvas:canvas,duration,shots,lines,timelineEdited:true},
+  const retime=item=>!item.canvasShot?item:{...item,start:item.start+(starts.get(item.canvasShot)-prior.get(item.canvasShot))/fps};
+  const lines=project.lines.map(retime);
+  const titles=project.titles?.map(retime);
+  return {scene:{...project,creativeCanvas:canvas,duration,shots,lines,...(titles?{titles}:{}),timelineEdited:true},
     at:starts.get(selected)??0,selected};
 }
 
@@ -142,6 +140,7 @@ export function canvasChange(project,command,id){
   }
   if(!current)throw new Error('Choose a shot on the canvas first.');
   const ownedDialogue=project.lines.filter(line=>line.canvasShot===current.id);
+  const ownedTitles=(project.titles??[]).filter(title=>title.canvasShot===current.id);
   const group=canvas.scenes.find(scene=>scene.id===current.scene);
   const linked={scene:group.id,...current.item.canvasLinks};
   const revise=(item,label)=>change({...project,creativeCanvas:canvas,
@@ -226,6 +225,7 @@ export function canvasChange(project,command,id){
       name:current.item.name.slice(0,94)+' copy',canvasLinks:linked}});
     label='Duplicate picture and asset connections';
   }else if(command.kind==='canvas-remove'){
+    if(ownedTitles.length)throw new Error('Remove or move this shot’s title in the title editor before removing the picture.');
     if(ownedDialogue.length)throw new Error('Move or remove this shot’s dialogue before removing its picture.');
     ordered.splice(index,1);
     selected=ordered[Math.min(index,ordered.length-1)]?.id;
@@ -234,6 +234,8 @@ export function canvasChange(project,command,id){
     if(!Number.isFinite(command.seconds)||command.seconds<1||command.seconds>60)
       throw new Error('Choose a shot length from 1 to 60 seconds.');
     const length=Math.round(command.seconds*fps);
+    if(ownedTitles.some(title=>(title.start+title.duration)*fps>current.start+length+1e-7))
+      throw new Error('Keep enough time for the titles attached to this shot.');
     if(ownedDialogue.some(line=>lineEnd(line)>current.start+length))
       throw new Error('Keep enough time for the dialogue attached to this shot.');
     ordered[index]={...current,length,sourceLength:Math.max(current.sourceLength,current.inFrame+length)};

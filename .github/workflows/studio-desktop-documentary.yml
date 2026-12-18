@@ -26,3 +26,4 @@ jobs:
       - run: node studio-desktop/test/creative-actions.mjs
       - run: node studio-desktop/test/creative-canvas.mjs
       - run: node studio-desktop/test/visual-handoff.mjs
+      - run: node studio-desktop/test/production-starter.mjs

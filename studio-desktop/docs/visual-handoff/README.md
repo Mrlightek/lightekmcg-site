@@ -51,6 +51,8 @@ All are LMMI workflows using the same project identity, reusable assets, native 
 
 Acceptance: record the actual Mac app launch with all eight visible or discoverable through a responsive visual gallery, no objective dropdown; select Film & Television, Music & Audio and at least one other entrance and demonstrate materially different template galleries and relevant editable working outputs for supported packs. Back navigation preserves choice; cancel does not create a project; no data or existing project is overwritten. Use A0's real playable pack and founder approval checks. If packs are not ready, document the exact gap, not an invented preview. Never merge on the strength of screenshots alone.
 
+The [A0 review workflow and evidence scope](a0-evidence.md) describe the implemented packs and the remaining founder decision.
+
 ## 1. The screen that must replace the current default experience
 
 ![Creative workspace](workspace.svg)

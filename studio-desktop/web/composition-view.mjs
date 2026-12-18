@@ -12,8 +12,13 @@ export function productionCutMarkup(project,selection){
   const bars=(clips,label,style)=>!clips.length?'':'<div class="creative-track '+style+'" aria-label="'+label+'">'+clips.map(clip=>
     '<span style="left:'+100*clip.start/frames+'%;width:'+100*clip.length/frames+'%" title="'+
       escape(clip.item?.text??label)+'">'+label+'</span>').join('')+'</div>';
+  const starter=project.productionStarter;
+  const budget=starter?'<p class="starter-budget">'+seconds(shots.reduce((total,shot)=>total+shot.length,0))+
+    ' of '+seconds(starter.plannedSeconds*fps)+' planned'+
+    (starter.reusableSequences.length?' · Opening, story and closing included':'')+
+    (starter.recap==='awaiting-reviewed-source'?' · Recap unavailable pending reviewed prior episode':'')+'</p>':'';
   return '<section class="creative-cut" aria-label="Production cut"><header><h2>Production cut</h2><output>'+
-    seconds(frames)+'</output></header><div class="creative-picture-cut">'+shots.map(shot=>
+    seconds(frames)+'</output></header>'+budget+'<div class="creative-picture-cut">'+shots.map(shot=>
     '<button type="button" data-creative="pick-shot" value="'+escape(shot.id)+'" title="'+escape(shot.item.name)+'" style="flex-basis:'+
       100*shot.length/frames+'%" aria-pressed="'+String(selection===shot.id)+'">'+escape(shot.item.name)+'</button>').join('')+
     '</div>'+bars(dialogueTrack(project),'Dialogue','voice')+bars(scoreTrack(project),'Music','score')+'</section>';

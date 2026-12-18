@@ -277,3 +277,35 @@ body.creating .top button:hover,.reset-mode button:hover {border-color:var(--stu
   .reset-mode.creative-launch:not(.starter-browsing)>.stage {order:initial}
   .starter-workflows {grid-template-columns:1fr}
 }
+
+.reset-mode.starter-unavailable:not(.creative-launch)>.stage {display:none!important}
+.reset-mode.starter-unavailable:not(.creative-launch) {grid-template-columns:minmax(0,1fr)}
+.starter-browsing #creative-undo,.starter-browsing #creative-redo {display:none}
+
+.reset-mode .story-canvas-scroll {display:block;min-height:190px;max-height:min(42vh,385px)}
+.canvas-board {display:flex;min-width:max-content;gap:30px;align-items:stretch;padding-bottom:6px}
+.canvas-group-handle {cursor:grab}
+.canvas-narrative {padding:8px 12px;border-top:1px solid var(--creative-border);background:var(--studio-panel)}
+.canvas-narrative header,.canvas-narrative nav {display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.canvas-narrative header {justify-content:space-between}
+.canvas-narrative h2 {margin:0;font-size:14px}
+.canvas-narrative ol {display:flex;flex-wrap:wrap;gap:8px;list-style:none;padding:0}
+.canvas-narrative li {border-left:2px solid #4c7897;padding:3px 6px}
+.canvas-narrative small {display:block;color:var(--studio-muted);margin-top:4px}
+.creative-tracks {position:relative}
+.reset-mode .creative-picture-cut {display:block;position:relative;min-height:32px}
+.reset-mode .creative-picture-cut button {position:absolute;top:0;bottom:0;min-width:0;margin:0}
+.creative-playhead {position:absolute;inset-block:0;left:0;border-left:2px solid #ffcb86;pointer-events:none}
+.reset-mode [data-on-air] {outline:1px solid #ffcb86;outline-offset:-2px}
+.reset-mode .composition-shot[data-shot-drop] {border-style:dashed}
+
+body.film-editor {
+  --base:#0d1625;--panel:#131f31;--inset:#101a2a;--raised:#17273c;--card:#17283c;
+  --border:#294258;--ink:#e5eef9;--muted:#a8bad0;--dim:#8ea6be;--accent:#65d9f3
+}
+body.film-editor:not(.creating) :is(.top,.stage-head,.inspector,.bin,.timeline) {background:var(--panel);color:var(--ink)}
+body.film-editor:not(.creating) button.accent,body.film-editor:not(.creating) button.accent:hover {background:var(--accent);color:#0a1b2b}
+body.film-editor:not(.creating) #tabs button.active {border-color:var(--accent)}
+
+.canvas-narrative [draggable=true] {cursor:grab}
+.canvas-narrative [draggable=true]:active {cursor:grabbing}

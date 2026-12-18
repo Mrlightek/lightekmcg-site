@@ -53,7 +53,7 @@ const {chromium}=require('playwright');
       await wait('Local workspace ready');
     });
     report.startVisibleButtons=await page.getByRole('button').count();
-    assert.ok(report.startVisibleButtons<=10);
+    assert.ok(report.startVisibleButtons<=12);
     assert.equal(await page.locator('#production-bin').isVisible(),false);
     assert.equal(await page.evaluate(async()=> (await fetch('/api/render',{method:'POST'})).status),403);
     await measure('createCanvas',async()=>{
@@ -71,7 +71,7 @@ const {chromium}=require('playwright');
       assert.ok((await thumb.evaluate(el=>el.toDataURL())).startsWith('data:image/png'));
     });
     await measure('createSharedAssets',async()=>{
-      await click('Place');
+      await click('Places');
       await click('Preview the setting');
       await apply();
       await click('People');
@@ -85,7 +85,7 @@ const {chromium}=require('playwright');
       await chooser.setFiles({name:'Motion Marker.png',mimeType:'image/png',buffer:Buffer.from(art,'base64')});
       await wait('Motion Marker added to the cast');
       if(out)await fs.writeFile(join(out,'Motion-Marker-Technical-Asset.png'),Buffer.from(art,'base64'));
-      await click('Story');
+      await click('Story canvas');
       for(const name of ['Shot 1','Shot 2']){
         await shot(name).click();
         const links=page.getByText('Cast and place',{exact:true});
@@ -129,7 +129,7 @@ const {chromium}=require('playwright');
     assert.equal(project.lines[0].canvasShot,project.shots[0].id);
     assert.equal(project.lines[0].start,0);
     assert.ok(project.shots.every(item=>item.canvasLinks.place==='shared'&&item.canvasLinks.cast[0]===project.actors[0].id));
-    await click('Finish');
+    await click('Production cut');
     if(out)await measure('firstRender',()=>save('Canvas-Before.mp4','Render MP4'));
     await measure('reopenAndUpdateDependencies',async()=>{
       await page.locator('#project-file').setInputFiles({name:'Canvas-Before.ltkstudio',
@@ -152,7 +152,7 @@ const {chromium}=require('playwright');
       }
       await click('People');
       await click('Place on stage');
-      await page.locator('#viewport').click({position:{x:515,y:170}});
+      await page.locator('#viewport').click({position:{x:180,y:100}});
       await wait('Change where the person stands');
       await apply();
     });
@@ -162,7 +162,7 @@ const {chromium}=require('playwright');
     assert.deepEqual(revision.shots,project.shots);
     assert.equal(revision.actors[0].id,project.actors[0].id);
     assert.notEqual(revision.actors[0].x,project.actors[0].x);
-    await click('Finish');
+    await click('Production cut');
     if(out){
       await measure('secondRender',()=>save('Canvas-Revision.mp4','Render MP4'));
       report.renders=[];
@@ -177,7 +177,7 @@ const {chromium}=require('playwright');
       }
       assert.notEqual(report.renders[0].sha256,report.renders[1].sha256);
     }
-    await click('Story');
+    await click('Story canvas');
     await ask('Add a scene');
     await apply();
     assert.equal(await page.locator('.canvas-scene').count(),2);

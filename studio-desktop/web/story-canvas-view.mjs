@@ -1,3 +1,4 @@
+import {productionCutMarkup} from './composition-view.mjs';
 import {creativeBoard} from './creative-canvas.mjs';
 import {timelineFps as fps} from './timeline-edit.mjs';
 
@@ -43,6 +44,9 @@ function shotEditor(project,board,shot){
     '<details><summary>Cast and place</summary>'+connections+'</details>'+
     '<details><summary>Dialogue'+(attached.length?' · '+attached.length:'')+'</summary>'+
     (speakers.length?attached.map(lineForm).join('')+lineForm(null):'<p>Add someone in People to write dialogue.</p>')+'</details>'+
+    '<details><summary>Promotional use</summary><form data-decision="canvas-promo"><label>Promotional restriction<select name="promo">'+
+    choose('unreviewed','Review before use',links.promo??'unreviewed')+choose('restricted','Contains a reveal',links.promo)+
+    '</select></label>'+submit('Review restriction')+'</form></details>'+
     '<details><summary>Shot timing and scene</summary><form data-decision="canvas-length">'+
     '<label>Length in seconds<input name="seconds" type="number" min="1" max="60" step="any" value="'+
     (shot.length/fps).toFixed(3)+'" required></label>'+submit('Preview length')+'</form>'+
@@ -56,8 +60,7 @@ function shotEditor(project,board,shot){
 export function storyCanvasMarkup(project,selection){
   const board=creativeBoard(project);
   const active=board.shots.find(shot=>shot.id===selection)??board.shots[0];
-  if(!board.scenes.length)return '<div class="canvas-start"><h2>Start with a scene</h2>'+
-    '<p>Set the order of your shots here. Select a shot to see it in the preview.</p>'+button('Add first scene','add-scene')+'</div>';
+  if(!board.scenes.length)return '<div class="canvas-start">'+button('Add first scene','add-scene')+'</div>';
   return '<section class="story-canvas" aria-label="Storyboard canvas"><div class="story-canvas-bar">'+
     button('Add scene','add-scene')+'<label>Card scale<select data-creative-scale aria-label="Card scale">'+
     [choose('0.75','Small',String(board.zoom)),choose('1','Medium',String(board.zoom)),choose('1.3','Large',String(board.zoom))].join('')+
@@ -69,5 +72,5 @@ export function storyCanvasMarkup(project,selection){
         ' value="'+escape(shot.id)+'" aria-pressed="'+String(active?.id===shot.id)+'"><canvas width="180" height="102" data-shot-thumbnail="'+
         shot.start+'" aria-hidden="true"></canvas><strong>'+escape(shot.item.name)+'</strong><small>'+seconds(shot.length)+'</small></button></li>').join('')+
         '</ol></section>';
-    }).join('')+'</div></section>'+(active?shotEditor(project,board,active):'');
+    }).join('')+'</div></section>'+productionCutMarkup(project,active?.id)+(active?shotEditor(project,board,active):'');
 }

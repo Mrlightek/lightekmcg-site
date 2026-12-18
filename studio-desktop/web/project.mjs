@@ -1,3 +1,4 @@
+import {validateStoryDNA} from './story-dna.mjs';
 import {validateCreativeCanvas} from './creative-canvas.mjs';
 import {validateCreator} from './creator.mjs';
 import {buildNose} from './mesh-nose.mjs';
@@ -342,6 +343,9 @@ export function readProject(p) {
     for(const take of line.takes)validatePinned(take);
   }
   validateCreativeCanvas(p);
+  validateStoryDNA(p);
+  if(p.sequenceRole!==undefined&&(!p.sequenceRole||!['opening','closing','recap'].includes(p.sequenceRole.role)||
+    !text(p.sequenceRole.revision,100)))throw new Error('The sequence has an invalid role or revision.');
   validateTimeline(p);
   if((p.videoRender!==undefined&&!validVideoRender(p.videoRender))
     ||p.shots.some(shot=>(shot.media!==undefined&&(!validRenderedMedia(shot.media)||!shot.edit||

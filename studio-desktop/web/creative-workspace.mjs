@@ -1,17 +1,15 @@
+import {assembleProduction,continuityCut,titleSequence,trailerDraft} from './creative-sequences.mjs';
+import {cutReviewMarkup,productionReviewMarkup} from './production-review-view.mjs';
+import {sequenceFrames} from './sequence.mjs';
+import {timelineFps} from './timeline-edit.mjs';
+import {storyDNAMarkup} from './story-dna-view.mjs';
+import {compositionMarkup,drawCompositionEdges,productionCutMarkup} from './composition-view.mjs';
 import {creativeBoard} from './creative-canvas.mjs';
 import {storyCanvasMarkup} from './story-canvas-view.mjs';
 import {creativeChange,creativeObjectives,dialoguePending,interpretCreative,lightLooks,placeChoices} from './creative-actions.mjs';
 
-const paths={
-  animation:['Story','People','Place','Performance','Finish'],
-  commercial:['Story','Place','People','Performance','Finish'],
-  documentary:['Story','Place','People','Performance','Finish'],
-  musicVideo:['Story','People','Place','Performance','Finish'],
-  character:['People','Story','Place','Performance','Finish'],
-  environment:['Place','Story','People','Performance','Finish'],
-  effects:['Place','Performance','Story','People','Finish'],
-  audio:['Finish','Story','Performance','People','Place']
-};
+const projectViews=[['Story','Story canvas'],['Composition','Composition'],['DNA','Universe DNA'],['Finish','Production cut']];
+const assetViews=[['People','People'],['Place','Places'],['Performance','Performance']];
 const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const options=(values,selected='')=>values.map(([value,label])=>
   '<option value="'+escape(value)+'"'+(value===selected?' selected':'')+'>'+escape(label)+'</option>').join('');
@@ -22,12 +20,14 @@ const input=(label,name,value,max=100)=>'<label>'+label+'<input type="text" name
 
 export function mountCreativeWorkspace(root,studio){
   let step='Story', proposal=null, message='', error=false, busy=false, request='', selection=null;
-  let production=null,thumbnailObserver=null,placing=null;
+  let production=null,thumbnailObserver=null,compositionObserver=null,placing=null,eventSelection=null,cutReview=null,pan=null;
   const monitor=document.getElementById('viewport');
   const say=(text,failed=false)=>{message=text;error=failed;};
   function controls(project,caps){
     switch(step){
       case 'Story': return storyCanvasMarkup(project,selection);
+      case 'Composition': return compositionMarkup(proposal?.scene??project,selection,proposal?.affected);
+      case 'DNA': return storyDNAMarkup(proposal?.scene??project,eventSelection);
       case 'People': {
         const people=project.actors.filter(actor=>!actor.voiceOnly);
         return '<div class="creative-actions">'+button('Bring in original character artwork','artwork')+
@@ -56,7 +56,7 @@ export function mountCreativeWorkspace(root,studio){
             submit('Preview delivery')+'</form>':'')+
           button('Open performance tools','tools','Artwork');
       }
-      case 'Finish': return '<form data-decision="music"><label>Scene music<select name="mood" aria-label="Scene music">'+
+      case 'Finish': return productionCutMarkup(project,selection)+productionReviewMarkup(project)+'<form data-decision="music"><label>Scene music<select name="mood" aria-label="Scene music">'+
         options([['pulse','Quiet pulse'],['silence','Silence']],project.music?'pulse':'silence')+'</select></label>'+
         submit('Preview music choice')+'</form>'+
         '<div class="creative-actions">'+button('Save editable project','save')+button('Save a recovery copy','recovery')+
@@ -69,21 +69,33 @@ export function mountCreativeWorkspace(root,studio){
   function render(){
     const {project,caps}=studio.context();
     if(project!==production){
-      production=project;step=paths[project.creator?.objective]?.[0]??'Story';
-      proposal=null;selection=null;placing=null;request='';message='';
+      production=project;step='Story';
+      proposal=null;selection=null;placing=null;eventSelection=null;cutReview=null;request='';message='';
     }
     thumbnailObserver?.disconnect();
+    compositionObserver?.disconnect();
     monitor.classList.toggle('placing-person',Boolean(placing)&&step==='People');
     const viewport=root.querySelector('.story-canvas-scroll')?.scrollLeft??0;
+    const historyOpen=root.querySelector('.dna-history')?.open;
     const opened=[...root.querySelectorAll('.canvas-inspector details')].map(detail=>detail.open);
     const active=creativeBoard(project).shots;
     if(!active.some(shot=>shot.id===selection))selection=active[0]?.id??null;
-    root.closest('.workspace').classList.toggle('canvas-mode',Boolean(project.creator)&&step==='Story');
-    const steps=paths[project.creator?.objective]??paths.animation;
-    const heading=project.creator?step:'What are you making?';
-    root.innerHTML='<header class="creative-heading"><h1>'+heading+'</h1>'+
-      (project.creator?'<nav aria-label="Creative decisions">'+steps.map(name=>'<button type="button" data-creative="step" value="'+name+'"'+
-      (step===name?' aria-current="step"':'')+'>'+name+'</button>').join('')+'</nav>':'')+'</header>'+
+    const layout=root.closest('.workspace');
+    layout.classList.toggle('canvas-mode',Boolean(project.creator));
+    layout.classList.toggle('creative-launch',!project.creator);
+    document.getElementById('creative-stage-title').textContent=
+      active.find(shot=>shot.id===selection)?.item.name??'Stage';
+    const heading=[...projectViews,...assetViews].find(([value])=>value===step)?.[1]??'Story canvas';
+    const nav=(label,views)=>'<nav aria-label="'+label+'">'+views.map(([value,name])=>
+      '<button type="button" data-creative="step" value="'+value+'"'+(step===value?' aria-current="page"':'')+'>'+name+'</button>').join('')+'</nav>';
+    root.innerHTML=(project.creator?'<aside class="creative-rail">'+nav('Project',projectViews)+nav('Assets',assetViews)+
+      (project.actors.some(actor=>!actor.voiceOnly)?'<div class="rail-cast">'+project.actors.filter(actor=>!actor.voiceOnly).map(actor=>
+        '<button type="button" draggable="true" data-cast-drag="'+escape(actor.id)+'" data-creative="step" value="People">'+
+        '<img src="'+escape(actor.art)+'" alt="">'+escape(actor.name)+'</button>').join('')+'</div>':'')+
+      (project.procedural?.recipe?'<button type="button" draggable="true" data-place-drag data-creative="step" value="Place">'+
+        escape(project.measuredSet?.name??placeChoices[project.procedural.recipe]??'Shared setting')+'</button>':'')+
+      '</aside>':'')+
+      '<div class="creative-main"><header class="creative-heading"><h1>'+(project.creator?heading:'What are you making?')+'</h1></header>'+
       '<div class="creative-body">'+(project.creator?controls(project,caps):
       '<form data-decision="project"><label>Creative objective<select name="objective" aria-label="Creative objective">'+options(Object.entries(creativeObjectives))+
       '</select></label>'+input('Project name','title',project.title==='Untitled'?'':project.title)+submit('Start creating')+'</form>'+
@@ -91,9 +103,19 @@ export function mountCreativeWorkspace(root,studio){
       (project.creator?'<details class="creative-nevaeh"'+(request||proposal?.fromNevaeh?' open':'')+
         '><summary>Work with Nevaeh</summary><form data-decision="nevaeh"><label>What would you like to change?<input type="text" name="request" maxlength="200" value="'+
         escape(request)+'" placeholder="Build a room" required></label>'+submit('Review suggestion')+'</form></details>':'')+
-      (proposal?'<section class="creative-proposal" aria-label="Proposed change"><strong>'+escape(proposal.label)+'</strong>'+
+      cutReviewMarkup(cutReview)+(proposal?'<section class="creative-proposal" aria-label="Proposed change"><strong>'+escape(proposal.label)+'</strong>'+
         '<div class="creative-actions">'+button('Apply change','commit')+button('Discard preview','discard')+'</div></section>':'')+
-      '<p class="creative-message'+(error?' failure':'')+'" role="status">'+escape(message)+'</p></div>';
+      '<p class="creative-message'+(error?' failure':'')+'" role="status">'+escape(message)+'</p></div></div>';
+    const graph=root.querySelector('.composition');
+    if(graph){
+      drawCompositionEdges(graph);
+      if(typeof ResizeObserver==='function'){
+        compositionObserver=new ResizeObserver(()=>drawCompositionEdges(graph));
+        compositionObserver.observe(graph);
+      }
+    }
+    const history=root.querySelector('.dna-history');
+    if(history)history.open=Boolean(historyOpen);
     const scroll=root.querySelector('.story-canvas-scroll');
     if(scroll){
       scroll.scrollLeft=viewport;
@@ -110,12 +132,14 @@ export function mountCreativeWorkspace(root,studio){
       }else root.querySelectorAll('[data-shot-thumbnail]').forEach((canvas,index)=>{
         if(index<6)studio.thumbnail(canvas,Number(canvas.dataset.shotThumbnail));
       });
-    }
+    }else root.querySelectorAll('[data-shot-thumbnail]').forEach(canvas=>
+      studio.thumbnail(canvas,Number(canvas.dataset.shotThumbnail),proposal?.scene));
   }
 
   function propose(command,fromNevaeh=false){
     const {project,revision}=studio.context();
     if(proposal)throw new Error('Apply or discard the current preview before starting another.');
+    cutReview=null;
     if(command.kind.startsWith('canvas-')){
       const active=creativeBoard(project).shots.find(shot=>shot.id===selection);
       command={shot:selection,scene:active?.scene,...command};
@@ -128,11 +152,13 @@ export function mountCreativeWorkspace(root,studio){
       const change=creativeChange(project,command,studio.id);
       if(command.kind==='project'||command.kind==='canvas-zoom'){
         studio.commit(change.scene);
-        if(command.kind==='project')step=paths[command.objective][0];
+        if(command.kind==='project')step='Story';
         say('');render();return;
       }
-      proposal={...change,fromNevaeh,revision,command};
-      studio.preview(change.scene,change.at);
+      const selectedFrame=creativeBoard(project).shots.find(shot=>shot.id===selection)?.start;
+      const at=change.at??selectedFrame;
+      proposal={...change,at,fromNevaeh,revision,command};
+      studio.preview(change.scene,at);
     }
     say('');render();
     root.querySelector('[data-creative=commit]').focus();
@@ -141,12 +167,40 @@ export function mountCreativeWorkspace(root,studio){
   root.addEventListener('input',event=>{
     if(event.target.name==='request')request=event.target.value;
   });
-  root.addEventListener('submit',event=>{
+  root.addEventListener('submit',async event=>{
     event.preventDefault();
     if(busy||studio.context().locked)return;
     const form=new FormData(event.target),kind=event.target.dataset.decision;
+    const review=event.target.dataset.review;
     try{
-      if(kind==='nevaeh')propose(interpretCreative(form.get('request')),true);
+      if(review){
+        if(proposal)throw new Error('Apply or discard the current preview first.');
+        busy=true;
+        try{
+          const {project,revision}=studio.context();
+          const fields=Object.fromEntries(form);
+          if(review==='title'){
+            const scene=titleSequence({...fields,seconds:Number(fields.seconds)},studio.id);
+            if(await studio.saveDocument(scene,'ltkstudio'))
+              say('Title project saved. Open it to edit the typography or add sound.');
+          }else if(review==='trailer'){
+            cutReview=trailerDraft(project,{target:Number(fields.target),reviewed:form.getAll('reviewed')},studio.id);
+          }else if(review==='assembly'){
+            const read=async file=>{
+              if(!file?.size)return undefined;
+              if(file.size>96_000_000)throw new Error('A sequence source exceeds the 96 MB project limit.');
+              return JSON.parse(await file.text());
+            };
+            const [opening,closing,recap]=await Promise.all([fields.opening,fields.closing,fields.recap].map(read));
+            if(studio.context().revision!==revision)throw new Error('The project changed. Review the assembly again.');
+            const episode=Number(fields.episode);
+            cutReview=assembleProduction(project,{format:fields.format,episode,target:Number(fields.target),opening,closing,recap,
+              useRecap:fields.format==='series'&&episode>1&&fields.recapChoice!=='omit'},studio.id);
+          }
+          render();
+        }finally{busy=false;}
+      }else if(kind==='nevaeh')propose(interpretCreative(form.get('request')),true);
+      else if(kind==='wardrobe')propose({kind,actor:form.get('actor'),opacity:Number(form.get('opacity'))});
       else if(kind==='canvas-link')propose({kind,place:form.get('place'),
         cast:form.has('allPeople')?undefined:form.getAll('person')});
       else propose({kind,...Object.fromEntries(form),seconds:Number(form.get('seconds')),x:Number(form.get('position'))});
@@ -178,6 +232,41 @@ export function mountCreativeWorkspace(root,studio){
         if(proposal)throw new Error('Apply or discard the preview first.');
         placing=target.value;
         say('Click a position in the scene preview.');
+      }else if(creative==='dna-cut'){
+        if(proposal)throw new Error('Apply or discard the preview first.');
+        const cut=continuityCut(studio.context().project,studio.id);
+        cutReview={cut,actual:sequenceFrames(cut.clips)/timelineFps};
+      }else if(creative==='open-cut'){
+        if(!cutReview)return;
+        busy=true;
+        try{await studio.openCut(cutReview.cut);}
+        finally{busy=false;}
+        return;
+      }else if(creative==='save-cut'){
+        if(!cutReview)return;
+        const cut=cutReview.cut;
+        busy=true;
+        try{
+          if(await studio.saveDocument(cut,'ltkcut'))say('Editable cut saved. Open it to play and revise.');
+        }
+        finally{busy=false;}
+      }else if(creative==='dismiss-cut'){
+        cutReview=null;
+      }else if(creative==='dna-select'){
+        if(proposal)throw new Error('Apply or discard the preview first.');
+        eventSelection=target.value;
+        const event=studio.context().project.storyDNA;
+        const head=event.revisions.find(rev=>rev.id===event.branches.find(branch=>branch.id===event.active).head);
+        const clip=head.story.events.find(item=>item.id===eventSelection)?.shot;
+        const shot=creativeBoard(studio.context().project).shots.find(item=>item.id===clip);
+        if(shot){selection=shot.id;studio.seek(shot.start);}
+      }else if(creative==='dna-open'){
+        eventSelection=null;propose({kind:'dna-switch',branch:target.value});return;
+      }else if(creative==='dna-order'){
+        propose({kind:'dna-move',...JSON.parse(target.value)});return;
+      }else if(creative==='dna-rebase'){
+        propose({kind:'dna-rebase'});return;
+      }else if(creative==='light-look'){propose({kind:'light',look:target.value});return;
       }else if(creative==='pick-shot'){
         if(proposal)throw new Error('Apply or discard the preview first.');
         selection=target.value;
@@ -197,7 +286,7 @@ export function mountCreativeWorkspace(root,studio){
       }
     }catch(cause){say(cause.message,true);}
     render();
-    if(creative==='step')root.querySelector('[aria-current=step]')?.focus();
+    if(creative==='step')root.querySelector('[aria-current=page]')?.focus();
     if(creative==='pick-shot')root.querySelector('.canvas-shot[aria-pressed=true]')?.focus({preventScroll:true});
   });
 
@@ -217,29 +306,58 @@ export function mountCreativeWorkspace(root,studio){
     catch(cause){say(cause.message,true);render();}
   });
 
+  root.addEventListener('pointerdown',event=>{
+    const scroll=event.target.closest('.story-canvas-scroll');
+    if(!scroll||event.button!==0||event.target.closest('button,header')||event.pointerType==='touch')return;
+    pan={scroll,id:event.pointerId,x:event.clientX,y:event.clientY,left:scroll.scrollLeft,top:scroll.scrollTop};
+    scroll.setPointerCapture(event.pointerId);
+  });
+  root.addEventListener('pointermove',event=>{
+    if(!pan||event.pointerId!==pan.id)return;
+    pan.scroll.scrollLeft=pan.left+pan.x-event.clientX;
+    pan.scroll.scrollTop=pan.top+pan.y-event.clientY;
+  });
+  for(const type of ['pointerup','pointercancel','lostpointercapture']){
+    root.addEventListener(type,event=>{if(pan?.id===event.pointerId)pan=null;});
+  }
+
   const shotMime='application/x-lightek-shot';
+  const assetMime='application/x-lightek-shot-asset';
   root.addEventListener('dragstart',event=>{
-    const target=event.target.closest('.canvas-shot');
+    const target=event.target.closest('.canvas-shot,[data-cast-drag],[data-place-drag]');
     if(!target||busy||proposal||studio.context().locked||!event.dataTransfer){event.preventDefault();return;}
-    event.dataTransfer.setData(shotMime,target.value);
-    event.dataTransfer.effectAllowed='move';
+    const kind=target.matches('.canvas-shot')?shotMime:assetMime;
+    event.dataTransfer.setData(kind,kind===shotMime?target.value:
+      JSON.stringify(target.hasAttribute('data-place-drag')?{place:'shared'}:{actor:target.dataset.castDrag}));
+    event.dataTransfer.effectAllowed=kind===shotMime?'move':'copy';
   });
   root.addEventListener('dragover',event=>{
-    if(event.target.closest('.canvas-shot')&&Array.from(event.dataTransfer?.types??[]).includes(shotMime)){
-      event.preventDefault();event.dataTransfer.dropEffect='move';
+    const types=Array.from(event.dataTransfer?.types??[]);
+    if(event.target.closest('.canvas-shot')&&(types.includes(shotMime)||types.includes(assetMime))){
+      event.preventDefault();event.dataTransfer.dropEffect=types.includes(shotMime)?'move':'copy';
     }
   });
   root.addEventListener('drop',event=>{
     const target=event.target.closest('.canvas-shot');
     const shot=event.dataTransfer?.getData(shotMime);
-    if(!target||!shot||busy||studio.context().locked)return;
+    const asset=event.dataTransfer?.getData(assetMime);
+    if(!target||(!shot&&!asset)||busy||studio.context().locked)return;
     event.preventDefault();
-    if(shot===target.value)return;
-    try{propose({kind:'canvas-move',shot,before:target.value});}
+    try{
+      if(shot&&shot!==target.value)propose({kind:'canvas-move',shot,before:target.value});
+      if(asset){
+        const drop=JSON.parse(asset);
+        const project=studio.context().project;
+        const item=project.shots.find(item=>item.id===target.value);
+        const links=item?.canvasLinks??{};
+        const cast=drop.actor?[...new Set([...(links.cast??[]),drop.actor])]:links.cast;
+        propose({kind:'canvas-link',shot:target.value,cast,place:drop.place??links.place??'shared'});
+      }
+    }
     catch(cause){say(cause.message,true);render();}
   });
 
   return {render,hasPreview:()=>Boolean(proposal),clear:()=>{
-    thumbnailObserver?.disconnect();proposal=null;selection=null;placing=null;request='';say('');
+    thumbnailObserver?.disconnect();compositionObserver?.disconnect();proposal=null;selection=null;placing=null;eventSelection=null;cutReview=null;request='';say('');
   }};
 }

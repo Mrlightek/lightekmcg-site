@@ -73,6 +73,8 @@ Make crossovers, successive series, spin-offs, trailers, alternate timelines, an
 7. Respect the supported Mac baseline (Intel / Big Sur, including the founder's 8 GB machine). Offer a useful preview even when final rendering is slow; no hidden hardware or cloud purchase requirements. Report actual compatibility and performance separately from simulated or other-platform tests.
 8. Treat accessibility, understandable errors and recoverability as normal creative workflow requirements, not extra features.
 
+The [visual product reset handoff](../../studio-desktop/docs/visual-handoff/README.md) supplements this standard with the required interaction hierarchy and evidence gates. The [implementation and review matrix](../../studio-desktop/docs/visual-handoff/implementation-evidence.md) records what the current review branch exercises.
+
 ## Definition of done
 A feature must be technically verified AND creatively usable. Passing tests, counts of PRs, render completion or a screenshot do not alone establish success. Evidence must include actual output, editable sources, reproducible steps, measured task effort and honest defects. Evaluate fresh projects, not only preconfigured demos. Founder experience approval is a distinct release gate, not a substitute for independent correctness, security and compatibility gates.
 

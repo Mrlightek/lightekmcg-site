@@ -20,6 +20,7 @@
   <div class="top-actions">
     <span id="connection" class="connection">Local workspace</span>
     <button type="button" data-action="university" aria-controls="university-workspace">University</button>
+    <button type="button" data-action="business-workspace">Business</button>
     <button type="button" data-action="cloud-workspaces">Cloud</button>
     <button id="music-workspace" aria-pressed="false">Music workspace</button>
     <button id="open">Open</button><button id="save">Save project</button><button id="export" class="accent">Export MP4</button>
@@ -38,7 +39,7 @@
     <div class="bin-foot"><button id="import">Import .blend</button></div>
   </aside>
   <section class="stage">
-    <div id="creative-screen-head"><h2>Scene preview</h2><span id="creative-preview-state">Current scene</span></div>
+    <div id="creative-screen-head"><h2 id="creative-stage-title">Stage</h2><span id="creative-preview-state">Current scene</span></div>
     <div class="stage-head">
       <span id="shot-label"></span>
       <div class="monitor-tools"><button id="metal-preview" type="button" aria-pressed="false" hidden>Metal preview</button>
@@ -46,6 +47,7 @@
       <button id="guides" type="button" aria-pressed="false" title="Show safe area and thirds">Framing guides</button></div>
     </div>
     <section id="creator-workspace" aria-label="Create in Studio"></section>
+    <div id="creative-launch-art" aria-hidden="true"><img alt="" src="assets/gatekeeper.png"></div>
     <div class="screen">
       <div class="monitor">
         <video id="chunk-preview" muted playsinline hidden aria-label="Rendered chunk preview"></video>

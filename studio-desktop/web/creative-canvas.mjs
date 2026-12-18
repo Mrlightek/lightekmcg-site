@@ -23,6 +23,7 @@ export function validateCreativeCanvas(project){
     if(links===undefined)continue;
     if(!links||!sceneIds.has(links.scene)||
       (links.place!==undefined&&!['shared','empty'].includes(links.place))||
+      (links.promo!==undefined&&links.promo!=='restricted')||
       (links.beat!==undefined&&(typeof links.beat!=='string'||links.beat.length>420))||
       (links.cast!==undefined&&(!Array.isArray(links.cast)||!unique(links.cast)||!links.cast.every(id=>ids.has(id))))) {
       throw new Error('A shot has an invalid scene, place or cast connection.');
@@ -42,7 +43,7 @@ export function creativeBoard(project){
   const first=scenes[0].id;
   const shots=pictureTrack(project).map(clip=>({...clip,scene:clip.item.canvasLinks?.scene??first}));
   const isEmpty=!project.creativeCanvas&&!project.planning?.script&&project.shots.length===1&&
-    project.shots[0].id==='master'&&!project.timelineEdited&&!project.lines.length&&!project.stage3d;
+    project.shots[0].id==='master'&&!project.timelineEdited&&!project.lines.length&&!project.titles?.length&&!project.stage3d;
   return {scenes:isEmpty?[]:scenes,shots:isEmpty?[]:shots,zoom:project.creativeCanvas?.zoom??1};
 }
 
@@ -156,6 +157,11 @@ export function canvasChange(project,command,id){
         throw new Error('Connect a place or select people already in this project.');
       }
       return revise({...current.item,canvasLinks:{...linked,place:command.place,cast}},'Connect this shot to cast and place');
+    }
+    case 'canvas-promo': {
+      if(!['restricted','unreviewed'].includes(command.promo))throw new Error('Choose a promotional review status.');
+      return revise({...current.item,canvasLinks:{...linked,promo:command.promo==='unreviewed'?undefined:command.promo}},
+        'Set promotional review for '+current.item.name);
     }
     case 'canvas-camera': {
       if(!validText(command.name)||!['wide','medium','close'].includes(command.framing))throw new Error('Give this shot a name and framing.');

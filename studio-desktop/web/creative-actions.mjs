@@ -1,4 +1,5 @@
-import {canvasChange} from './creative-canvas.mjs';
+import {changeStoryDNA} from './story-dna.mjs';
+import {canvasChange,creativeBoard,shotCast} from './creative-canvas.mjs';
 import {neutralLight,standardPractical} from './cinematography.mjs';
 import {productionDraft} from './lmmi.mjs';
 import {readProject,activeTake,expressions} from './project.mjs';
@@ -37,8 +38,10 @@ export function creativeChange(project,command,id){
     const change=canvasChange(project,command,id);
     return {...change,scene:readProject(change.scene)};
   }
+  if(typeof command?.kind==='string'&&command.kind.startsWith('dna-'))return changeStoryDNA(project,command,id);
   let next;
   let label;
+  let affected;
   switch(command.kind){
     case 'project': {
       if(!has(creativeObjectives,command.objective))throw new Error('Choose what you want to make.');
@@ -88,7 +91,19 @@ export function creativeChange(project,command,id){
           {...neutralLight,...shot.lighting?.cast?.[actor.id],color,key:34,fill:18}])),
         practical:{...standardPractical,...shot.lighting?.practical,color}
       }}))};
+      affected=creativeBoard(project).shots.map(shot=>shot.id);
       label='Use '+lightLooks[command.look].toLowerCase()+' light across the scene';
+      break;
+    }
+    case 'wardrobe': {
+      const actor=project.actors.find(item=>item.id===command.actor&&!item.voiceOnly);
+      if((project.stage3d&&project.use3D!==false)||!actor?.layers?.torso||
+        !Number.isFinite(command.opacity)||command.opacity<0||command.opacity>1)
+        throw new Error('Select a 2.5D character with a wardrobe layer and choose its opacity.');
+      affected=creativeBoard(project).shots.filter(shot=>shotCast(project,shot.item).includes(actor)).map(shot=>shot.id);
+      next={...project,actors:project.actors.map(item=>item!==actor?item:{...actor,
+        layers:{...actor.layers,torso:{...actor.layers.torso,opacity:command.opacity}}})};
+      label='Change '+actor.name+'’s shared wardrobe layer';
       break;
     }
     case 'position': {
@@ -129,7 +144,7 @@ export function creativeChange(project,command,id){
     }
     default: throw new Error('Choose an available Studio action.');
   }
-  return {scene:readProject(next),label};
+  return {scene:readProject(next),label,affected};
 }
 
 export function interpretCreative(request){
@@ -143,6 +158,8 @@ export function interpretCreative(request){
   if(text==='add a quiet score')return {kind:'music',mood:'pulse'};
   if(text==='mute the music')return {kind:'music',mood:'silence'};
   if(text==='record the dialogue'||text==='generate dialogue')return {kind:'dialogue'};
+  const alternate=/^explore an alternative called (.+)$/i.exec(request.trim());
+  if(alternate)return {kind:'dna-fork',name:alternate[1]};
   if(text==='add a scene')return {kind:'canvas-scene'};
   if(text==='add a shot')return {kind:'canvas-shot'};
   if(text==='duplicate this shot')return {kind:'canvas-duplicate'};

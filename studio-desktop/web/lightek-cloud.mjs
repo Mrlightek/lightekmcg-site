@@ -121,6 +121,7 @@ export function mountLightekCloud(root,{busy,activeProject,frameFile}){
   </section>`;
   for(const [title,modules] of groups){
     const card=element('section');
+    card.dataset.commerce=String(modules.some(([key])=>key==='business'));
     card.append(element('h3',title));
     for(const [key,label] of modules)card.append(button(label,()=>remote(key)));
     $('modules').append(card);
@@ -184,7 +185,10 @@ export function mountLightekCloud(root,{busy,activeProject,frameFile}){
   window.addEventListener('online',()=>{
     if(visible&&account&&origins[environment])perform(sync);
   });
-  return {open(publish=null){
+  return {open(publish=null,{business=false}={}){
+    root.querySelector('#cloud-heading').textContent=business?'Lightek Business':'Cloud Workspaces';
+    for(const group of $('modules').children)group.hidden=business&&group.dataset.commerce!=='true';
+    $('queue').hidden=business;
     previousFocus=document.activeElement;
     root.hidden=false;visible=true;$('close').focus();
     editFields();

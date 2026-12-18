@@ -3444,12 +3444,21 @@ async function startStudio() {
       const view=cameraView(project,frame/fps);
       return clamp(view.x/1280+(ratio-.5)/view.scale,.1,.9);
     },
-    thumbnail:(target,at)=>{
+    thumbnail:(target,at,source=project)=>{
       if(!Number.isFinite(at))return;
       // Share the same compositor as playback and export, including asset links.
-      stage(target,project,at/fps);
+      stage(target,source,at/fps);
     },
     record:recordCreativeDialogue,
+    openCut:async cut=>{
+      if(sequenceDirty&&!confirm('Open this cut and discard unsaved sequence changes?'))return;
+      await openSequence(cut);
+    },
+    saveDocument:async(document,extension)=>{
+      const file=new Blob([JSON.stringify(document)],{type:'application/json'});
+      if(file.size>96_000_000)throw new Error('The editable document exceeds the 96 MB save limit.');
+      return download(file,cleanName(document.title)+'.'+extension);
+    },
     open:async (key,destination)=>{
       if(key==='tools')switchTab(destination||'Camera');
       else if(key==='artwork')await characterAction('character-new');
@@ -3457,7 +3466,7 @@ async function startStudio() {
       else if(key==='save')await saveStudioProject();
       else if(key==='recovery')await saveStudioProject({recovery:true});
       else if(key==='export'){
-        if(project.emptyStage&&!visibleCast().length&&!using3D())throw new Error('Add something to the scene before rendering it.');
+        if(project.emptyStage&&!visibleCast().length&&!using3D()&&!project.titles?.length)throw new Error('Add something to the scene before rendering it.');
         await exportCut();
       }
     }
@@ -4314,7 +4323,7 @@ async function startStudio() {
       universityWorkspace.open();
       return;
     }
-    if(key==='cloud-workspaces'){
+    if(key==='cloud-workspaces'||key==='business-workspace'){
       cloudWorkspace??=await import('./lightek-cloud.mjs').then(({mountLightekCloud})=>mountLightekCloud($('cloud-workspaces'),{
         activeProject:()=>project.title,
         busy:async()=>playing||exporting||queueRunning||chunkBusy||Boolean((await chunkRequest('busy',{})).busy),
@@ -4337,7 +4346,7 @@ async function startStudio() {
           return download(blob,cleanName(project.title)+'-Frame.png');
         }
       }));
-      cloudWorkspace.open(details);return;
+      cloudWorkspace.open(details,{business:key==='business-workspace'});return;
     }
     if(key.startsWith('bible-')){if(!exporting&&!sequenceLoading)await bibleAction(key.slice(6));return;}
     if(key.startsWith('timeline-')){

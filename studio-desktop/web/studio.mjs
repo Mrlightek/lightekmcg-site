@@ -3429,7 +3429,7 @@ async function startStudio() {
   }
 
   const creative=mountCreativeWorkspace($('creative-workspace'),{
-    context:()=>({project,revision:projectRevision,caps,locked:exporting||sequenceLoading||directorBusy||preparingPortrait}),
+    context:()=>({project,revision:projectRevision,frame,caps,locked:exporting||sequenceLoading||directorBusy||preparingPortrait}),
     id,
     preview:(next,at=0)=>{
       stop();resetPreview=next;resetFrame=at;
@@ -4499,7 +4499,7 @@ async function startStudio() {
       commitTimelineEdit({...project,lines:[...project.lines,row]});lineId=row.id;redraw();
     } else if(key==='add-narration') {
       if(project.lines.length>=80)throw new Error('This project already has 80 lines.');
-      const existing=project.actors.find(actor=>actor.voiceOnly);
+      const existing=project.actors.find(actor=>actor.voiceOnly&&!actor.voiceSketchTrack);
       if(!existing&&project.actors.length>=8)throw new Error('This project already has eight performers.');
       const narrator=existing??{id:id(),name:'Narrator',voiceOnly:true,voice:'warm',x:.5,depth:1,
         rig:defaultRig(),mouth:[.5,.5]};
@@ -4931,16 +4931,17 @@ async function startStudio() {
   function reviseVoiceSketch(command){
     if(!canEditTimelineHistory())throw new Error('Finish the current editing operation first.');
     stop();
-    const {scene}=creativeChange(project,{kind:'voice-sketch',...command},id);
+    const {scene,label}=creativeChange(project,{kind:'voice-sketch',...command},id);
     commitTimelineEdit(scene);
-    redraw();
+    redraw();status(label);
   }
   async function auditionVoiceSketch(){
     stop();
     const attempt=playbackAttempt;
+    const audition=await prepareVoiceAudition();
+    if(attempt!==playbackAttempt||tab!=='Music')return;
     const blob=new Blob([voiceSketchWav(project.voiceSketch??newVoiceSketch())],{type:'audio/wav'});
     const source=await toData(blob), buffer=await decode(source);
-    const audition=await prepareVoiceAudition();
     if(attempt!==playbackAttempt||tab!=='Music')return;
     const playback=audition(buffer,.8);
     rackAudition=playback;publishIntelligenceActivity();
@@ -4949,12 +4950,13 @@ async function startStudio() {
   }
   $('score-workspace').addEventListener('click',e=>{
     if(exporting)return;
-    const voice=e.target.closest('[data-voice-foundation],[data-voice-audition],[data-voice-export]');
+    const voice=e.target.closest('[data-voice-foundation],[data-voice-audition],[data-voice-export],[data-voice-place]');
     if(voice){
       try{
         if(!canEditTimelineHistory())throw new Error('Finish the current editing operation first.');
         if(voice.dataset.voiceFoundation)reviseVoiceSketch({foundation:voice.dataset.voiceFoundation});
         else if(voice.hasAttribute('data-voice-audition'))auditionVoiceSketch().catch(report);
+        else if(voice.hasAttribute('data-voice-place'))reviseVoiceSketch({kind:'voice-sketch-place',frame});
         else download(new Blob([voiceSketchWav(project.voiceSketch??newVoiceSketch())],{type:'audio/wav'}),cleanName()+'-Voice-Sketch.wav').catch(report);
       }catch(error){report(error);}
       return;

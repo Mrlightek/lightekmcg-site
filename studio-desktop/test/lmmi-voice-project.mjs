@@ -20,3 +20,25 @@ assert.throws(()=>readProject({...scene,voiceSketch:{...scene.voiceSketch,pitch:
 assert.deepEqual(changed.actors,scene.actors);
 assert.deepEqual(changed.shots,scene.shots);
 console.log('Original voice V0: typed creative operation, no source mutation, project persistence and invalid input rejection passed.');
+
+const placement=interpretCreative('Place original voice at the playhead');
+const placed=creativeChange(changed,{...placement,frame:48},id).scene;
+const track=placed.actors.find(actor=>actor.voiceSketchTrack);
+assert.equal(track.voiceOnly,true);
+assert.deepEqual(placed.shots,changed.shots);
+assert.equal(placed.lines[0].start,2);
+assert.equal(placed.lines[0].actor,track.id);
+const placedTake=placed.lines[0].takes[0];
+assert.deepEqual(placedTake.voiceSketch,changed.voiceSketch);
+assert.notEqual(placedTake.voiceSketch,changed.voiceSketch);
+assert.match(placedTake.audio,/^data:audio\/wav;base64,/);
+assert.deepEqual(readProject(JSON.parse(JSON.stringify(placed))),placed);
+assert.throws(()=>creativeChange(placed,{...placement,frame:479},id),/fits this project/);
+assert.throws(()=>creativeChange(placed,{...placement,frame:2.5},id),/fits this project/);
+const repeated=creativeChange(placed,{...placement,frame:96},id).scene;
+assert.equal(repeated.actors.length,1);
+assert.equal(repeated.lines.length,2);
+const revised=creativeChange(placed,{kind:'voice-sketch',settings:{pitch:64}},id).scene;
+assert.equal(revised.voiceSketch.pitch,64);
+assert.equal(revised.lines[0].takes[0].voiceSketch.pitch,56);
+assert.equal(revised.lines[0].takes[0].audio,placedTake.audio);

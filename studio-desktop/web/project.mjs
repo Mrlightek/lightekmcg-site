@@ -15,7 +15,7 @@ import {validArtwork,validLipMarks} from './artwork.mjs';
 import {validFocus,validLighting} from './cinematography.mjs';
 import {validateSet} from './measured-set.mjs';
 import {validatePattern} from './score.mjs';
-import {validateVoiceSketch} from './lmmi-voice.mjs';
+import {validateVoiceSketch,vocalSampleRate} from './lmmi-voice.mjs';
 import {screenplayLimit,notesLimit} from './screenplay.mjs';
 
 export const pocketVoicePresets=voicePresets;
@@ -191,6 +191,7 @@ const text = (v, max = 100) => typeof v === 'string' && v.length > 0 && v.length
 
 export function validateActor(a) {
   if (!a || !text(a.id) || !text(a.name) ||
+      (a.voiceSketchTrack!==undefined&&(a.voiceSketchTrack!==true||a.voiceOnly!==true))||
       (a.voiceOnly!==undefined&&typeof a.voiceOnly!=='boolean')||
       (a.voiceOnly?(a.art!==undefined||a.layers!==undefined):!image(a.art))||!point(a.mouth)
       || (a.illustrated!==undefined&&typeof a.illustrated!=='boolean')
@@ -342,7 +343,15 @@ export function readProject(p) {
   }
   for(const line of p.lines){
     if(line.utterance!==undefined)graphDocument(line.utterance);
-    for(const take of line.takes)validatePinned(take);
+    for(const take of line.takes){
+      validatePinned(take);
+      if(take.voiceSketch!==undefined){
+        const sketch=validateVoiceSketch(take.voiceSketch);
+        if(!p.actors.find(actor=>actor.id===line.actor)?.voiceSketchTrack||take.cues.length||
+          Math.abs(take.duration-Math.round(sketch.seconds*vocalSampleRate)/vocalSampleRate)>1e-8)
+          throw new Error('The original vocal take has invalid timing or cast.');
+      }
+    }
   }
   validateCreativeCanvas(p);
   validateStoryDNA(p);

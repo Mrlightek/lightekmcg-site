@@ -151,7 +151,8 @@ export function mountCreativeWorkspace(root,studio){
   }
 
   function propose(command,fromNevaeh=false){
-    const {project,revision}=studio.context();
+    const {project,revision,frame}=studio.context();
+    if(command.kind==='voice-sketch-place')command={...command,frame};
     if(proposal)throw new Error('Apply or discard the current preview before starting another.');
     cutReview=null;
     if(command.kind.startsWith('canvas-')){

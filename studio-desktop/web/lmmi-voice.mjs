@@ -54,3 +54,15 @@ export function voiceSketchWav(sketch){
   for(let i=0;i<samples.length;i++)view.setInt16(44+i*2,Math.round(samples[i]*32767),true);
   return new Uint8Array(buffer);
 }
+
+// Keep an immutable source profile with each placed take. The standard audio
+// mixer consumes the resulting PCM as it does any original recording.
+export function placeVoiceSketch(sketch){
+  const profile={...validateVoiceSketch(sketch)};
+  const wav=voiceSketchWav(profile);
+  let binary='';
+  for(let offset=0;offset<wav.length;offset+=8192)
+    binary+=String.fromCharCode(...wav.subarray(offset,offset+8192));
+  return {audio:'data:audio/wav;base64,'+btoa(binary),
+    duration:(wav.length-44)/2/vocalSampleRate,voiceSketch:profile,cues:[]};
+}

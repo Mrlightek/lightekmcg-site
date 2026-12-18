@@ -3,8 +3,8 @@ import {changeStoryDNA} from './story-dna.mjs';
 import {canvasChange,creativeBoard,shotCast} from './creative-canvas.mjs';
 import {neutralLight,standardPractical} from './cinematography.mjs';
 import {productionDraft} from './lmmi.mjs';
-import {newVoiceSketch,validateVoiceSketch} from './lmmi-voice.mjs';
-import {readProject,activeTake,expressions} from './project.mjs';
+import {newVoiceSketch,placeVoiceSketch,validateVoiceSketch,vocalSampleRate} from './lmmi-voice.mjs';
+import {readProject,activeTake,defaultRig,expressions,fps} from './project.mjs';
 import {generateSet,setRecipes} from './procedural-set.mjs';
 import {emptyPattern} from './score.mjs';
 import {parseScreenplay,emptyPlanning} from './screenplay.mjs';
@@ -158,6 +158,23 @@ export function creativeChange(project,command,id){
       label=project.voiceSketch?'Revise the original voice sketch':'Create an original voice sketch';
       break;
     }
+    case 'voice-sketch-place': {
+      const sketch=project.voiceSketch??newVoiceSketch(), frame=command.frame;
+      if(!Number.isInteger(frame)||frame<0||
+        frame/fps+Math.round(sketch.seconds*vocalSampleRate)/vocalSampleRate>project.duration+1e-8)
+        throw new Error('Move the playhead earlier or shorten the voice so it fits this project.');
+      const existing=project.actors.find(actor=>actor.voiceSketchTrack);
+      if(project.lines.length>=80||!existing&&project.actors.length>=8)
+        throw new Error('This project has reached its audio clip or cast limit.');
+      const actor=existing??{id:id(),name:'Original vocals',voiceOnly:true,voiceSketchTrack:true,
+        x:.5,depth:1,mouth:[.5,.5],rig:defaultRig()};
+      const take={id:id(),label:'Original '+sketch.vowel+' vowel',...placeVoiceSketch(sketch)};
+      const line={id:id(),actor:actor.id,text:take.label,start:frame/fps,takes:[take],active:take.id};
+      next={...project,actors:existing?project.actors:[...project.actors,actor],
+        lines:[...project.lines,line].sort((left,right)=>left.start-right.start)};
+      label='Place original voice at the playhead';
+      break;
+    }
     case 'music': {
       if(!['pulse','silence'].includes(command.mood))throw new Error('Choose a music setting.');
       const pattern=emptyPattern();
@@ -184,6 +201,7 @@ export function interpretCreative(request){
   if(voice)return {kind:'voice-sketch',foundation:voice[1]};
   if(text==='add a quiet score')return {kind:'music',mood:'pulse'};
   if(text==='mute the music')return {kind:'music',mood:'silence'};
+  if(text==='place original voice at the playhead')return {kind:'voice-sketch-place'};
   if(text==='record the dialogue'||text==='generate dialogue')return {kind:'dialogue'};
   const alternate=/^explore an alternative called (.+)$/i.exec(request.trim());
   if(alternate)return {kind:'dna-fork',name:alternate[1]};
@@ -197,6 +215,7 @@ export function interpretCreative(request){
 
 export function dialoguePending(project){
   return project.lines.filter(item=>{
+    if(project.actors.some(actor=>actor.id===item.actor&&actor.voiceSketchTrack))return false;
     const take=activeTake(item);
     return !take||(!project.actors.find(actor=>actor.id===item.actor)?.voiceOnly&&
       (take.alignment!=='rhubarb'||!take.cues.length));

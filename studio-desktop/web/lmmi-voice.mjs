@@ -1,3 +1,4 @@
+import {validateRecordedCorpus,validateRecordedRequest,renderRecordedSpeech} from './lmmi-recorded-speech.mjs';
 import {planSpeech,renderSpeech} from './lmmi-speech.mjs';
 // LMMI original vocal foundation V0: bounded, deterministic vowel phonation.
 // No recordings, network, model weights or OS voices. Not speech, rap or natural singing.
@@ -27,7 +28,7 @@ export function newVoiceSketch(foundation='lower'){
   return {version:1,foundation,...vocalFoundations[foundation],vowel:'ah',seconds:1.5};
 }
 export function validateVoiceSketch(v){
-  if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).some(key=>!['version','foundation','pitch','resonance','breath','brightness','vibrato','vowel','seconds','phrase','identity','speech'].includes(key))||v.version!==1||!own(vocalFoundations,v.foundation)||!Number.isInteger(v.pitch)||!range(v.pitch,36,76)||
+  if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).some(key=>!['version','foundation','pitch','resonance','breath','brightness','vibrato','vowel','seconds','phrase','identity','speech','speechMode','recordedCorpus'].includes(key))||v.version!==1||!own(vocalFoundations,v.foundation)||!Number.isInteger(v.pitch)||!range(v.pitch,36,76)||
     !range(v.resonance,.75,1.3)||!range(v.breath,0,.5)||!range(v.brightness,0,1)||!range(v.vibrato,0,1)||
     !own(vowels,v.vowel)||!range(v.seconds,.25,4))throw new Error('The original voice sketch has invalid settings.');
   if(v.phrase!==undefined&&v.phrase!==null){
@@ -49,10 +50,12 @@ export function validateVoiceSketch(v){
       !Number.isSafeInteger(i.revision)||i.revision<1||typeof i.name!=='string'||!i.name.trim()||i.name.length>80||/[\x00-\x1f\x7f]/.test(i.name))
       throw new Error('Invalid original voice identity.');
   }
+  if(v.speechMode!==undefined&&!['procedural','recorded'].includes(v.speechMode))throw Error('Invalid speech engine.');
+  if(v.recordedCorpus!==undefined){if(!v.identity)throw Error('Name the recording voice first.');validateRecordedCorpus(v.recordedCorpus);}
   if(v.speech!==undefined&&v.speech!==null){
     if(v.phrase)throw new Error('Choose speech or articulation, not both.');
     if(!v.identity)throw new Error('Name an original voice identity before preparing speech.');
-    planSpeech(v.speech,v.pitch);
+    if(v.speechMode==='recorded')validateRecordedRequest(v.speech);else planSpeech(v.speech,v.pitch);
   }
   return v;
 }
@@ -75,7 +78,7 @@ export function voiceSketchFromIdentity(snapshot){
 // deterministic breath excitation, attack/release and bounded peak level.
 export function renderVoiceSketch(sketch){
   const v=validateVoiceSketch(sketch);
-  if(v.speech)return renderSpeech(v.speech,v).pcm;
+  if(v.speech)return v.speechMode==='recorded'?renderRecordedSpeech(v.speech,v.recordedCorpus??{version:1,clips:[]}).pcm:renderSpeech(v.speech,v).pcm;
   if(!v.phrase)return renderPhonation(v,vowels[v.vowel]);
   const pcm=new Float32Array(v.phrase.reduce((sum,segment)=>sum+segment.ms*24,0));
   let cursor=0;
@@ -138,6 +141,6 @@ export function voiceSketchWav(sketch){
   view.setUint32(16,16,true);view.setUint16(20,1,true);view.setUint16(22,1,true);
   view.setUint32(24,vocalSampleRate,true);view.setUint32(28,vocalSampleRate*2,true);
   view.setUint16(32,2,true);view.setUint16(34,16,true);str(36,'data');view.setUint32(40,2*samples.length,true);
-  for(let i=0;i<samples.length;i++)view.setInt16(44+i*2,Math.round(samples[i]*32767),true);
+  for(let i=0;i<samples.length;i++)view.setInt16(44+i*2,sketch.speech&&sketch.speechMode==='recorded'?Math.max(-32768,Math.min(32767,Math.round(samples[i]*32768))):Math.round(samples[i]*32767),true);
   return new Uint8Array(buffer);
 }

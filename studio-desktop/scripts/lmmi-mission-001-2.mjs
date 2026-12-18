@@ -9,10 +9,10 @@ import {newVoiceSketch,voiceSketchWav,voiceIdentitySnapshot} from '../web/lmmi-v
 import {planSpeech,speechVocabulary,speechDictionarySize,defaultSpeechText} from '../web/lmmi-speech.mjs';
 const out=process.argv[2];
 if(!out||process.argv.length!==3)throw new Error('Usage: node studio-desktop/scripts/lmmi-mission-001-2.mjs NEW_OUTPUT_DIRECTORY');
-const check=['lmmi-mission-001-2.mjs','lmmi-mission-001-2-pronunciation.mjs','lmmi-mission-001-2-acoustics.mjs','lmmi-mission-001-2-anatomy.mjs','lmmi-mission-001-2-dialects.mjs','lmmi-mission-001-2-caribbean.mjs','lmmi-mission-001-2-clarity.mjs'].map(file=>execFileSync(process.execPath,[fileURLToPath(new URL('../test/'+file,import.meta.url))],{encoding:'utf8',timeout:60000}).trim()).join('\n');
+const check=['lmmi-mission-001-2.mjs','lmmi-mission-001-2-pronunciation.mjs','lmmi-mission-001-2-acoustics.mjs','lmmi-mission-001-2-anatomy.mjs','lmmi-mission-001-2-dialects.mjs','lmmi-mission-001-2-caribbean.mjs','lmmi-mission-001-2-clarity.mjs','lmmi-mission-001-2-recorded.mjs'].map(file=>execFileSync(process.execPath,[fileURLToPath(new URL('../test/'+file,import.meta.url))],{encoding:'utf8',timeout:60000}).trim()).join('\n');
 await mkdir(out);
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
-const receipt={mission:'LMMI-001',gate:'001.2F',status:'engineering_checks_passed',quality:'not_reviewed',prior_founder_intelligibility:'failed',speech_plan_version:7,vocal_anatomy_revision:2,
+const receipt={mission:'LMMI-001',gate:'001.2F-procedural-regression',status:'engineering_checks_passed',quality:'founder_intelligibility_failed',prior_founder_intelligibility:'failed',speech_plan_version:7,vocal_anatomy_revision:2,
   founder_accepted:false,mac_compatibility:'not_verified',network_required:false,vocabulary_count:speechDictionarySize,lightek_priority_entries:speechVocabulary.length,
   lexicon_source:"https://github.com/cmusphinx/cmudict/tree/74790861f652b15e4ac49015a90074ad62a27690",
   host:{platform:process.platform,arch:process.arch,node:process.version},check,source_sha256:{},artifacts:[],
@@ -20,7 +20,7 @@ const receipt={mission:'LMMI-001',gate:'001.2F',status:'engineering_checks_passe
     'Clarity-first harmonic formant synthesis with bounded tract contribution, not verified natural human voice or intelligible open vocabulary TTS quality.',
     'Identity snapshots are portable project assets, not a shared global artist registry.',
     'Audition/export only; no automatic cast, dialogue take, singing or rap integration.']};
-for(const path of ['web/lmmi-speech.mjs','web/lmmi-speaking-style.mjs','web/lmmi-caribbean-phones.mjs','web/lmmi-caribbean-language.mjs','web/lmmi-vocal-anatomy.mjs','web/lmmi-pronunciation.mjs','web/lmmi-lexicon/LICENSE.txt',...Array.from({length:14},(_,i)=>'web/lmmi-lexicon/cmu-'+String(i).padStart(2,'0')+'.mjs'),'web/lmmi-voice.mjs','web/lmmi-voice-view.mjs','web/creative-actions.mjs','web/project.mjs','test/lmmi-mission-001-2.mjs','test/lmmi-mission-001-2-pronunciation.mjs','test/lmmi-mission-001-2-acoustics.mjs','test/lmmi-mission-001-2-anatomy.mjs','test/lmmi-mission-001-2-dialects.mjs','test/lmmi-mission-001-2-caribbean.mjs','test/lmmi-mission-001-2-clarity.mjs','scripts/lmmi-mission-001-2.mjs'])
+for(const path of ['web/lmmi-speech.mjs','web/lmmi-speaking-style.mjs','web/lmmi-caribbean-phones.mjs','web/lmmi-caribbean-language.mjs','web/lmmi-vocal-anatomy.mjs','web/lmmi-pronunciation.mjs','web/lmmi-lexicon/LICENSE.txt',...Array.from({length:14},(_,i)=>'web/lmmi-lexicon/cmu-'+String(i).padStart(2,'0')+'.mjs'),'web/lmmi-voice.mjs','web/lmmi-voice-view.mjs','web/creative-actions.mjs','web/project.mjs','test/lmmi-mission-001-2.mjs','test/lmmi-mission-001-2-pronunciation.mjs','test/lmmi-mission-001-2-acoustics.mjs','test/lmmi-mission-001-2-anatomy.mjs','test/lmmi-mission-001-2-dialects.mjs','test/lmmi-mission-001-2-caribbean.mjs','test/lmmi-mission-001-2-clarity.mjs','test/lmmi-mission-001-2-recorded.mjs','web/lmmi-recorded-speech.mjs','scripts/lmmi-mission-001-2.mjs'])
   receipt.source_sha256[path]=digest(await readFile(new URL('../'+path,import.meta.url)));
 for(const foundation of ['lower','higher']){
   const original={...newVoiceSketch(foundation),identity:{id:'mission-001-2-'+foundation,name:'Original '+foundation+' study',revision:1}};

@@ -153,8 +153,8 @@ export function creativeChange(project,command,id){
       if(modes.length!==1)throw new Error('Choose one voice operation.');
       const previous=project.voiceSketch??newVoiceSketch();
       let sketch;
-      if(command.foundation!==undefined)sketch=newVoiceSketch(command.foundation);
-      else if(command.identitySnapshot!==undefined)sketch=voiceSketchFromIdentity(command.identitySnapshot);
+      if(command.foundation!==undefined){if(previous.recordedCorpus?.clips.length)throw Error('This voice has recordings. Remove them or create another project before replacing the foundation.');sketch=newVoiceSketch(command.foundation);}
+      else if(command.identitySnapshot!==undefined){if(previous.recordedCorpus?.clips.length)throw Error('This voice has recordings. Import a different identity in a new project or remove recordings first.');sketch=voiceSketchFromIdentity(command.identitySnapshot);}
       else if(command.identityName!==undefined){
         const name=line(command.identityName,80,'a voice name');
         const identity=previous.identity
@@ -163,7 +163,7 @@ export function creativeChange(project,command,id){
         sketch={...previous,identity};
       }else{
         if(!command.settings||typeof command.settings!=='object'||Array.isArray(command.settings)||
-          !Object.keys(command.settings).length||Object.keys(command.settings).some(key=>!['pitch','resonance','breath','brightness','vibrato','vowel','seconds','phrase','speech'].includes(key)))
+          !Object.keys(command.settings).length||Object.keys(command.settings).some(key=>!['pitch','resonance','breath','brightness','vibrato','vowel','seconds','phrase','speech','speechMode','recordedCorpus'].includes(key)))
           throw new Error('Choose editable voice settings.');
         sketch={...previous,...command.settings};
         if(command.settings.speech) {
@@ -180,7 +180,7 @@ export function creativeChange(project,command,id){
           sketch.identity={...previous.identity,revision:previous.identity.revision+1};
       }
       validateVoiceSketch(sketch);
-      next={...project,voiceSketch:{...sketch,...(sketch.identity?{identity:{...sketch.identity}}:{}),...(sketch.speech?{speech:{...sketch.speech,...(sketch.speech.pronunciations?{pronunciations:{...sketch.speech.pronunciations}}:{})}}:{}),...(sketch.phrase?{phrase:sketch.phrase.map(segment=>({...segment}))}:{})}};
+      next={...project,voiceSketch:{...sketch,...(sketch.identity?{identity:{...sketch.identity}}:{}),...(sketch.speech?{speech:{...sketch.speech,...(sketch.speech.pronunciations?{pronunciations:{...sketch.speech.pronunciations}}:{})}}:{}),...(sketch.phrase?{phrase:sketch.phrase.map(segment=>({...segment}))}:{}),...(sketch.recordedCorpus?{recordedCorpus:{version:1,clips:sketch.recordedCorpus.clips.map(c=>({...c}))}}:{})}};
       label=project.voiceSketch?'Revise the original voice sketch':'Create an original voice sketch';
       break;
     }

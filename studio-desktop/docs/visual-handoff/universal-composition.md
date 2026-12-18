@@ -24,6 +24,10 @@ These examples demonstrate one consistent visual grammar across distinct semanti
 
 The [composition inventory](universal-composition-inventory.md) records the current contracts, authority boundaries and unfinished integration work.
 
+## Founder sequencing decision
+
+[Workflow-by-workflow acceptance](workflow-acceptance.md) is the current implementation priority: eight multimedia entrances first, one accepted end-to-end workflow at a time. Continue shared typed composition architecture where needed by those workflows, but do not leap ahead into broad nonmedia workspace authoring until W1–W8 are accepted. Existing Business/Cloud access and authority must remain functional. The launcher screenshot was approved for design/UX direction only.
+
 ## Engineering sequence
 
 1. Identify current native operation registry, project schema, existing authoring history, Gatekeeper/financial/commerce adapter contracts, and what the current A0 build actually implements. Preserve assets, documents and APIs. Document supported/partial/missing as a matrix.

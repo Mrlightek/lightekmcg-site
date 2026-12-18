@@ -1,5 +1,6 @@
+import {bundledVocabularyCount,normalizeOverrides,speechTokens,resolvePronunciation,validatePronunciation} from './lmmi-pronunciation.mjs';
 // Original, bounded English source/filter speech research. No samples, models, OS voice,
-// network, or borrowed speaker identity. The reviewed dictionary is intentionally limited.
+// network, or borrowed speaker identity. Local pronunciation data is licensed separately.
 const vowels={
   AA:[730,1090,2440],AE:[660,1720,2410],AH:[520,1190,2390],AO:[570,840,2410],
   EH:[530,1840,2480],ER:[490,1350,1690],IH:[390,1990,2550],IY:[270,2290,3010],
@@ -14,7 +15,7 @@ const stops={P:[1300,0],B:[1300,.3],T:[4300,0],D:[4300,.3],K:[2600,0],G:[2600,.3
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 // Author-reviewed phonetic spellings; stress 1 = primary, 0 = unstressed.
-// Bounded vocabulary is a deliberate honest failure mode until G2P is reviewed.
+// Lightek-specific pronunciations take priority over the bundled dictionary.
 const dictionary=Object.freeze({
   a:'AH0',about:'AH0 B AW1 T',again:'AH0 G EH1 N',all:'AO1 L',am:'AE1 M',an:'AE0 N',
   and:'AE0 N D',are:'AA1 R',as:'AE0 Z',at:'AE1 T',away:'AH0 W EY1',back:'B AE1 K',
@@ -51,46 +52,56 @@ const dictionary=Object.freeze({
   yes:'Y EH1 S',you:'Y UW1',your:'Y AO1 R'
 });
 export const speechVocabulary=Object.freeze(Object.keys(dictionary).sort());
+export const speechDictionarySize=bundledVocabularyCount;
 export const speechDeliveries=Object.freeze(['neutral','warm','energetic','calm']);
 export const defaultSpeechText='Hello. Welcome to Lightek Studio.';
 export function planSpeech(speech,basePitch=54){
-  if(!speech||typeof speech!=='object'||Array.isArray(speech)||Object.keys(speech).length!==3||
+  if(!speech||typeof speech!=='object'||Array.isArray(speech)||Object.keys(speech).some(k=>!['text','rate','delivery','pronunciations'].includes(k))||
     !['text','rate','delivery'].every(k=>own(speech,k))||typeof speech.text!=='string'||
     !speech.text.trim()||speech.text.length>240||!Number.isFinite(speech.rate)||speech.rate<.75||speech.rate>1.3||
     !speechDeliveries.includes(speech.delivery)||!Number.isFinite(basePitch)||basePitch<36||basePitch>76)
     throw new Error('Choose up to 240 characters of speech, a supported delivery and a rate from 0.75–1.3.');
-  const text=speech.text.toLowerCase().replace(/’/g,"'");
-  if(/[^a-z' ,.?!;:\-\t\n]/.test(text))throw new Error('This English speech study supports words and basic punctuation only.');
-  const tokens=text.match(/[a-z]+(?:'[a-z]+)*|[,.?!;:\-]/g)??[];
-  const missing=[...new Set(tokens.filter(t=>/^[a-z]/.test(t)&&!own(dictionary,t)))];
-  if(missing.length)throw new Error('Pronunciation not yet supported: '+missing.join(', '));
-  const words=tokens.filter(t=>own(dictionary,t));
-  if(!words.length||words.length>32)throw new Error('Use 1–32 supported words per speech study.');
-  const contour={neutral:[1,0],warm:[.8,-.5],energetic:[1.6,1],calm:[.55,-1]}[speech.delivery];
-  const segments=[];let time=0,wordIndex=0;
-  const push=(phone,ms,pitch,stress,word)=>{
+  const tokens=speechTokens(speech.text),overrides=normalizeOverrides(speech.pronunciations);
+  const words=tokens.filter(t=>/^[a-z]/.test(t));
+  if(!words.length||words.length>32)throw new Error('Use 1–32 words per speech study after number expansion.');
+  const pronunciation=words.map(word=>resolvePronunciation(word,dictionary,overrides));
+  const estimates=[...new Set(pronunciation.filter(p=>p.source==='estimated').map(p=>p.word))];
+  const contour={neutral:[1,0,1],warm:[.85,-.4,.97],energetic:[1.5,1,1.12],calm:[.65,-.7,.9]}[speech.delivery];
+  const weakWords=new Set(['a','an','the','to','of','and','in','for','is','it','as','at','on','or','that']);
+  const segments=[];let time=0,wordIndex=0,phraseWord=0;
+  const push=(phone,ms,pitch,pitchEnd,stress,word,gain)=>{
     ms=Math.max(1,Math.round(ms/speech.rate));
-    segments.push({phone,startMs:time,ms,pitch:clamp(pitch,36,76),stress,word});time+=ms;
+    segments.push({phone,startMs:time,ms,pitch:clamp(pitch,36,76),pitchEnd:clamp(pitchEnd,36,76),stress,word,gain});time+=ms;
   };
   for(let i=0;i<tokens.length;i++){
     const token=tokens[i];
-    if(!own(dictionary,token)){
-      push('REST',/[.?!]/.test(token)?230:95,basePitch,0,null);continue;
+    if(!/^[a-z]/.test(token)){
+      const pause=token==='-'?45:token===','?145:token===';'||token===':'?185:245;
+      // Collapse consecutive punctuation to one pause rather than stack silence.
+      if(segments.length&&segments.at(-1).phone!=='REST')push('REST',pause,basePitch,basePitch,0,null,0);
+      if(token!=='-')phraseWord=0;
+      continue;
     }
-    const phones=dictionary[token].split(' '),question=tokens[i+1]==='?';
+    const entry=pronunciation[wordIndex],phones=validatePronunciation(entry.phones).split(' ');
+    const next=tokens[i+1],terminal=!next||/[.?!]/.test(next),boundary=terminal||/[,;:]/.test(next??'');
+    const question=next==='?',weak=weakWords.has(token)&&!boundary;
+    let lastVowel=-1;
+    for(let j=0;j<phones.length;j++)if(/[012]$/.test(phones[j]))lastVowel=j;
     phones.forEach((raw,j)=>{
-      const phone=raw.replace(/[01]$/,''),stress=raw.endsWith('1')?1:0,voiced=own(vowels,phone)||own(internalGlides,phone);
+      const phone=raw.replace(/[012]$/,''),stress=Number(raw.match(/[012]$/)?.[0]??0),voiced=own(vowels,phone)||own(internalGlides,phone);
       if(!voiced&&!own(sonorants,phone)&&!own(frics,phone)&&!own(stops,phone))throw new Error('Unimplemented pronunciation token: '+phone);
-      const duration=voiced?(stress?145:84):own(sonorants,phone)?74:own(frics,phone)?92:75;
-      const decline=1.5*wordIndex/Math.max(1,words.length-1);
-      const rise=question&&voiced?2.2:0;
-      push(phone,duration,basePitch+contour[1]+contour[0]*(stress*2-decline+rise),stress,token);
+      const stressed=stress===1&&!weak;
+      const duration=(voiced?(stressed?132:stress===2?110:weak?65:84):own(sonorants,phone)?68:own(frics,phone)?82:63)*
+        (boundary&&j===lastVowel?1.3:1);
+      const decline=Math.min(2.3,phraseWord*.32),accent=stressed?2.25:stress===2?.85:0;
+      const base=basePitch+contour[1]+contour[0]*(accent-decline);
+      const end=base+contour[0]*(j===lastVowel&&terminal?(question?3.5:-2.4):stressed?-.65:0);
+      push(phone,duration,base,end,stress,token,Math.min(1.25,contour[2]*(stressed?1:weak?.72:voiced?.86:.93)));
     });
-    wordIndex++;
-    if(own(dictionary,tokens[i+1]))push('REST',24,basePitch,0,null);
+    phraseWord++;wordIndex++;
   }
   if(time>16000)throw new Error('Speech study exceeds 16 seconds; use a shorter line.');
-  return {version:1,text:speech.text,durationMs:time,segments};
+  return {version:2,text:speech.text,durationMs:time,segments,pronunciation,estimatedWords:estimates};
 }
 const hz=24000;
 const defaultFormants=[500,1500,2500];
@@ -119,16 +130,23 @@ export function renderSpeech(speech,profile){
     if(!Number.isFinite(profile?.[key])||profile[key]<min||profile[key]>max)throw new Error('Invalid speech profile: '+key);
   const plan=planSpeech(speech,profile.pitch),pcm=new Float32Array(plan.durationMs*24);
   let phase=0,seed=0x5c51ac12,low=0,high=0,smoothPitch=profile.pitch;
-  let cursor=0,previous=[0,0,0],older=[0,0,0],a=[0,0,0],b=[0,0,0],gain=[0,0,0];
+  let cursor=0,lastGlottal=0,dcIn=0,dcOut=0,smoothGain=0,previous=[0,0,0],older=[0,0,0],a=[0,0,0],b=[0,0,0],gain=[0,0,0];
   let smoothed=[500,1500,2500],prevTarget=target('REST',0);
-  const bw=[100,150,230],weights=[1,.75,.46];
-  for(const segment of plan.segments){
+  const bw=[85,130,210],weights=[1,.75,.46];
+  for(let index=0;index<plan.segments.length;index++){
+    const segment=plan.segments[index],following=plan.segments[index+1];
     const count=segment.ms*24;
     for(let j=0;j<count;j++){
-      const pos=j/count,t=target(segment.phone,pos),blend=Math.min(1,j/360);
+      const pos=j/count,t=target(segment.phone,pos),blend=Math.min(1,j/240);
+      // Anticipatory coarticulation within the end of a segment; keep closures
+      // and punctuation acoustically distinct rather than blur stops into vowels.
+      if(following&&t.voice>.5&&target(following.phone,0).voice>.5){
+        const next=target(following.phone,0),anticipation=Math.max(0,(pos-.72)/.28)*.28;
+        t.formants=t.formants.map((f,k)=>f+(next.formants[k]-f)*anticipation);
+      }
       const voice=prevTarget.voice+(t.voice-prevTarget.voice)*blend;
       const noise=prevTarget.noise+(t.noise-prevTarget.noise)*blend;
-      const pitch=segment.pitch+profile.vibrato*.2*Math.sin(2*Math.PI*5*(cursor+j)/hz);
+      const pitch=segment.pitch+(segment.pitchEnd-segment.pitch)*pos+profile.vibrato*.16*Math.sin(2*Math.PI*5*(cursor+j)/hz)+.055*Math.sin(2*Math.PI*1.7*(cursor+j)/hz);
       smoothPitch+=(pitch-smoothPitch)*.004;
       phase=(phase+440*Math.pow(2,(smoothPitch-69)/12)/hz)%1;
       // Smooth periodic glottal pulse, with open quotient controlled by timbre.
@@ -138,7 +156,9 @@ export function renderSpeech(speech,profile){
       const random=(seed>>>0)/2147483648-1;
       low+=.14*(random-low);high+=.58*(random-high);
       const bandMix=clamp(t.band/6000,0,1);
-      const excitation=(glottal-.5*opening)*voice+(random-low)*profile.breath*.09*voice;
+      const derivative=(glottal-lastGlottal)*4;lastGlottal=glottal;
+      const excitation=((glottal-.5*opening)*.80+derivative*(.16+profile.brightness*.15))*voice+
+        (random-low)*profile.breath*.12*voice;
       let sum=0;
       if(j%12===0){
         for(let k=0;k<3;k++){
@@ -154,7 +174,10 @@ export function renderSpeech(speech,profile){
       }
       const envelope=Math.min(1,(cursor+j)/240,(pcm.length-cursor-j-1)/360);
       const colored=(high-low)*(1-bandMix)+(random-high)*bandMix;
-      pcm[cursor+j]=Math.tanh((sum*2.3+colored*noise*1.7+excitation*.10)*1.35)*.85*envelope;
+      smoothGain+=(segment.gain-smoothGain)*.006;
+      const signal=(sum*2.0+colored*noise*1.9+excitation*.10)*smoothGain;
+      const ac=signal-dcIn+.995*dcOut;dcIn=signal;dcOut=ac;
+      pcm[cursor+j]=Math.tanh(ac*1.28)*.85*envelope;
     }
     prevTarget=target(segment.phone,1);
     cursor+=count;

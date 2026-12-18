@@ -1,3 +1,4 @@
+import {parsePronunciationOverrides} from './lmmi-pronunciation.mjs';
 import {starterOutputTitle} from './lmmi-starters.mjs';
 import {mountCreativeWorkspace} from './creative-workspace.mjs';
 import {creativeChange,dialoguePending} from './creative-actions.mjs';
@@ -4958,7 +4959,8 @@ async function startStudio() {
         else if(voice.hasAttribute('data-voice-save-name'))reviseVoiceSketch({identityName:$('score-workspace').querySelector('[data-voice-name]').value});
         else if(voice.hasAttribute('data-voice-speech-prepare')){
           const panel=$('score-workspace'), speech={text:panel.querySelector('[data-voice-speech-text]').value,
-            rate:Number(panel.querySelector('[data-voice-speech-rate]').value),delivery:panel.querySelector('[data-voice-speech-delivery]').value};
+            rate:Number(panel.querySelector('[data-voice-speech-rate]').value),delivery:panel.querySelector('[data-voice-speech-delivery]').value,
+            pronunciations:parsePronunciationOverrides(panel.querySelector('[data-voice-pronunciations]').value)};
           reviseVoiceSketch({settings:{speech}});
         }else if(voice.hasAttribute('data-voice-identity-export'))download(new Blob([JSON.stringify(voiceIdentitySnapshot(project.voiceSketch),null,2)],{type:'application/json'}),cleanName()+'-Voice-Identity.json').catch(report);
         else if(voice.hasAttribute('data-voice-audition'))auditionVoiceSketch().catch(report);
@@ -5001,7 +5003,7 @@ async function startStudio() {
       }catch(error){report(error);}
       return;
     }
-    if(target.matches('[data-voice-name],[data-voice-speech-text],[data-voice-speech-rate],[data-voice-speech-delivery]'))return;
+    if(target.matches('[data-voice-name],[data-voice-speech-text],[data-voice-speech-rate],[data-voice-speech-delivery],[data-voice-pronunciations]'))return;
     if(target.dataset.voiceSketch){
       try{
         const key=target.dataset.voiceSketch;

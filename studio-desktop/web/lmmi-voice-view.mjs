@@ -1,14 +1,15 @@
 import {newVoiceSketch} from './lmmi-voice.mjs';
 
-import {defaultSpeechText,speechDeliveries,speechVocabulary} from './lmmi-speech.mjs';
+import {defaultSpeechText,speechDeliveries,speechDictionarySize,planSpeech} from './lmmi-speech.mjs';
 const escape=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // Pure view of the canonical project settings. No decorative waveform or fake preview.
 export function voiceSketchView(saved){
   const v=saved??newVoiceSketch();
+  const plan=v.speech?planSpeech(v.speech,v.pitch):null;
   const range=(label,key,min,max,step)=>`<label>${label}<input type="range" min="${min}" max="${max}" step="${step}" value="${v[key]}" data-voice-sketch="${key}" aria-label="${label}"> <output>${v[key]}</output></label>`;
   return `<section class="voice-rack-card" aria-label="Original voice lab">
     <h3>Original voice lab · experimental</h3>
-    <p>Build and hear an original synthetic voice. Try a vowel, timed articulation or a limited English speech study. Speech is experimental, not natural-speech acceptance or lyrics.</p>
+    <p>Build and hear an original synthetic voice. Try a vowel, timed articulation or English speech. Pronunciation estimates are reviewable; natural-speech quality is still experimental.</p>
     <div class="plan-actions"><button type="button" data-voice-foundation="lower">Lower foundation</button><button type="button" data-voice-foundation="higher">Higher foundation</button></div>
     <div class="plan-actions"><button type="button" data-voice-phrase="single" aria-pressed="${!v.phrase&&!v.speech}">Single vowel</button><button type="button" data-voice-phrase="study" aria-pressed="${Boolean(v.phrase)}">Articulation study</button></div>
     <div class="plan-actions"><label>Voice name <input data-voice-name maxlength="80" value="${escape(v.identity?.name??'')}" placeholder="Name your original voice"></label><button type="button" data-voice-save-name>Name voice</button></div>
@@ -18,7 +19,9 @@ export function voiceSketchView(saved){
     <label>Delivery <select data-voice-speech-delivery>${speechDeliveries.map(item=>'<option value="'+item+'" '+(item===(v.speech?.delivery??'neutral')?'selected':'')+'>'+item+'</option>').join('')}</select></label>
     <label>Speaking rate <input type="number" data-voice-speech-rate min=".75" max="1.3" step=".05" value="${v.speech?.rate??1}"></label>
     <div class="plan-actions"><button type="button" data-voice-speech-prepare>Prepare speech</button></div>
-    <details><summary>Supported English words (${speechVocabulary.length})</summary><p>${speechVocabulary.join(', ')}</p></details>
+    <p>${speechDictionarySize.toLocaleString('en-US')} local dictionary entries, plus Lightek terms and estimated pronunciation for new words.</p>
+    ${plan?.estimatedWords.length?'<p role="status">Review estimated pronunciation: '+escape(plan.estimatedWords.join(', '))+'</p>':''}
+    <details><summary>Correct a pronunciation</summary><label>One word = phonemes per line <textarea data-voice-pronunciations maxlength="4000" rows="3" placeholder="nevaeh = N AH0 V EY1 AH0">${escape(Object.entries(v.speech?.pronunciations??{}).map(([word,phones])=>word+' = '+phones).join('\n'))}</textarea></label><p>Use ARPABET symbols with stress 0, 1 or 2 on vowels. Prepare speech to apply.</p></details>
     ${v.speech?'<p>Speech prepared: '+escape(v.speech.text)+'</p>':''}
     ${v.phrase?'<p>'+v.phrase.map(segment=>segment.sound+' · '+segment.ms+' ms').join(' / ')+'</p>':''}
     ${range('Pitch','pitch',36-(v.phrase?Math.min(0,...v.phrase.map(segment=>segment.offset)):0),76-(v.phrase?Math.max(0,...v.phrase.map(segment=>segment.offset)):0),1)}

@@ -167,6 +167,8 @@ export function creativeChange(project,command,id){
           throw new Error('Choose editable voice settings.');
         sketch={...previous,...command.settings};
         if(command.settings.speech) {
+          if(command.settings.speech.pronunciations===undefined&&previous.speech?.pronunciations)
+            sketch.speech={...sketch.speech,pronunciations:{...previous.speech.pronunciations}};
           sketch.phrase=null;
           if(!sketch.identity)sketch.identity={id:id(),name:'Original '+sketch.foundation+' voice',revision:1};
         }else if(command.settings.phrase!==undefined)sketch.speech=null;
@@ -174,7 +176,7 @@ export function creativeChange(project,command,id){
           sketch.identity={...previous.identity,revision:previous.identity.revision+1};
       }
       validateVoiceSketch(sketch);
-      next={...project,voiceSketch:{...sketch,...(sketch.identity?{identity:{...sketch.identity}}:{}),...(sketch.speech?{speech:{...sketch.speech}}:{}),...(sketch.phrase?{phrase:sketch.phrase.map(segment=>({...segment}))}:{})}};
+      next={...project,voiceSketch:{...sketch,...(sketch.identity?{identity:{...sketch.identity}}:{}),...(sketch.speech?{speech:{...sketch.speech,...(sketch.speech.pronunciations?{pronunciations:{...sketch.speech.pronunciations}}:{})}}:{}),...(sketch.phrase?{phrase:sketch.phrase.map(segment=>({...segment}))}:{})}};
       label=project.voiceSketch?'Revise the original voice sketch':'Create an original voice sketch';
       break;
     }

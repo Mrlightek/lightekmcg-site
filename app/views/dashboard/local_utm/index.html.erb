@@ -1,0 +1,21 @@
+<% content_for :page_title, "Create a local server" %>
+<%= render "dashboard/infrastructure/styles" %>
+<div class="infra">
+  <header class="infra-hero"><div><%= link_to "Back to Lightek Cloud", dashboard_cloud_fleet_path %>
+    <h1>Create a local server</h1><p>Use your development Mac and its configured Lightek Cloud image. No provider purchase.</p></div></header>
+  <section class="infra-panel">
+    <%= form_with url: dashboard_local_utm_path, local: true, data: {turbo: false}, html: {class: "infra-guided-form"} do |f| %>
+      <%= f.hidden_field :request_key, value: @request_key %>
+      <div><%= f.label :label, "Server name" %><%= f.text_field :label, required: true, placeholder: "lightek-dev-02", minlength: 3, maxlength: 32 %></div>
+      <div><%= f.label :memory_mib, "Memory (MiB)" %><%= f.select :memory_mib, [["1 GiB",1024],["2 GiB",2048],["4 GiB",4096]], selected: 2048 %></div>
+      <div><%= f.label :cpu_count, "CPU cores" %><%= f.select :cpu_count, [1,2,3,4], selected: 2 %></div>
+      <div><%= f.label :disk_gib, "Disk (GiB)" %><%= f.number_field :disk_gib, value: 20, min: 10, max: 64, required: true %></div>
+      <p>Guest enrollment is a separate step in this candidate.</p>
+      <%= f.submit "Review server plan", class: "infra-button" %>
+    <% end %>
+  </section>
+  <section class="infra-panel"><h2>Local requests</h2>
+    <% @requests.each do |request| %><p><%= link_to request.node_label, dashboard_local_utm_request_path(request) %> — <%= request.execution_status.humanize %></p><% end %>
+    <% if @requests.empty? %><p>No local server requests yet.</p><% end %>
+  </section>
+</div>

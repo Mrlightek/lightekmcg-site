@@ -10,10 +10,10 @@ vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../../public/nevaeh/pre
   window, HTMLElement: class {}, customElements: {get: () => undefined, define: () => {}},
   document: {createElement: tag => ({tag})}
 });
-function links(status, review_path, provider = 'native') {
+function links(status, review_path, provider = 'native', id = undefined) {
   const nodes = [];
   window.NevaehReplyText({append: (...children) => nodes.push(...children)}, {
-    text: 'Example', status, provider, brain_result: {review_path}
+    text: 'Example', status, provider, brain_result: {review_path, provisioning_request_id: id}
   });
   return nodes.filter(node => node.tag === 'a').map(node => node.href);
 }
@@ -30,4 +30,10 @@ test('native guides expose only the corresponding authorized dashboard destinati
     assert.deepEqual(links(status, destination + '?unexpected=true'), []);
     assert.deepEqual(links(status, destination, 'llm'), []);
   }
+});
+
+test('local UTM receipts only link to the matching native request', () => {
+  assert.deepEqual(links('local_utm_request', '/dashboard/infrastructure/cloud/local/7', 'native', 7), ['/dashboard/infrastructure/cloud/local/7']);
+  assert.deepEqual(links('local_utm_request', '/dashboard/infrastructure/cloud/local/8', 'native', 7), []);
+  assert.deepEqual(links('local_utm_request', '/dashboard/infrastructure/cloud/local/7', 'llm', 7), []);
 });

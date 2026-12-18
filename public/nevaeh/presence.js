@@ -42,6 +42,9 @@ const renderReplyText=(node,result)=>{
  }else if(result.provider==='native'&&result.status==='cloud_provision_review'&&safeId(review?.provisioning_request_id)){
   expected='/dashboard/infrastructure/provisioning/'+review.provisioning_request_id;
   reviewLabel='Review server provisioning #'+review.provisioning_request_id;
+ }else if(result.provider==='native'&&result.status==='local_utm_request'&&safeId(review?.provisioning_request_id)){
+  expected='/dashboard/infrastructure/cloud/local/'+review.provisioning_request_id;
+  reviewLabel='Review local server #'+review.provisioning_request_id;
  }else if(result.provider==='native'&&result.status==='cloud_setup_guide'){
   expected='/dashboard/infrastructure/cloud/setup';
   reviewLabel='Set up a server';

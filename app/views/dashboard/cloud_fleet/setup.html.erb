@@ -10,7 +10,10 @@
     <h2>Choose where to run it</h2>
     <p>Linode — supported for new server purchases.</p>
     <p><%= link_to "Connect a server you already own (including UTM)", dashboard_cloud_fleet_path(anchor: "cloud-connect") %></p>
-    <p class="infra-muted">Automatic creation on SSD Nodes and UTM is not connected yet.</p>
+    <% if Rails.env.development? && Gatekeeper::LocalUtmProvisioning.enabled?(current_user) %>
+      <p><%= link_to "Create a server on this Mac (UTM)", dashboard_local_utm_path, class: "infra-button" %></p>
+    <% end %>
+    <p class="infra-muted">SSD Nodes allocation is not connected. Local UTM requires a configured development host.</p>
   </section>
   <% if @setup_error %><section class="infra-panel" role="alert"><strong>We couldn't prepare your plan.</strong><p><%= @setup_error %></p></section><% end %>
   <% if @catalog_error %>

@@ -18,6 +18,36 @@ class NevaehBrainTest < ActionDispatch::IntegrationTest
     host! @site.host
   end
 
+  test "local UTM requires owner confirmation and cannot use generic provisioning" do
+    sign_in_with_password(self, @actor, password: @password)
+    label = "local-#{SecureRandom.hex(4)}"
+    evidence = {"image_sha256" => "a" * 64, "ssh_key_sha256" => "b" * 64,
+      "utm_version" => "4.0", "host_memory_mib" => 8192, "image_virtual_bytes" => 4 * 1024**3, "free_disk_gib" => 80}
+    Gatekeeper::LocalUtmProvisioning.stub(:enabled?, true) do
+      Gatekeeper::LocalUtmProvisioning.stub(:host_call, ->(operation, *) { assert_equal "preflight", operation; evidence }) do
+        Llm::Client.stub(:chat, ->(*) { flunk "Local provisioning must be native" }) do
+          result = ask_brain("Spin up server #{label} on my Mac with 2 GB RAM and 20 GB storage").fetch("brain_result")
+          request = ProvisioningRequest.find(result.fetch("provisioning_request_id"))
+          assert_equal "awaiting_approval", request.execution_status
+          assert_equal dashboard_local_utm_request_path(request), result.fetch("review_path")
+          assert_equal false, result.fetch("agent_enrollment_verified")
+          post approve_dashboard_provisioning_request_path(request)
+          assert_response :forbidden
+          post approve_dashboard_local_utm_request_path(request), params: {confirmation: "wrong"}
+          assert_response :redirect
+          assert_equal "pending", request.reload.approval_status
+          calls = []
+          Gatekeeper::LocalUtmJob.stub(:perform_later, ->(id) { calls << id }) do
+            2.times { post approve_dashboard_local_utm_request_path(request), params: {confirmation: label} }
+          end
+          assert_equal [request.id], calls
+          assert_equal "queued", request.reload.execution_status
+          assert_equal "queued", ask_brain("Track local server #{label}").dig("brain_result", "execution_status")
+        end
+      end
+    end
+  end
+
   test "brain profile requires an authenticated session and cannot be overwritten by inputs" do
     post "/api/nevaeh/execute", params: { capability: "nevaeh.brain.profile", payload: {} }, as: :json
     refute response.successful?

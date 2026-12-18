@@ -710,6 +710,11 @@ post "/dashboard/vault", to: "dashboard/vault#create"
 post "/dashboard/vault/disable", to: "dashboard/vault#disable", as: :dashboard_vault_disable
 
 get "/dashboard/infrastructure/cloud", to: "dashboard/cloud_fleet#index", as: :dashboard_cloud_fleet
+get "/dashboard/infrastructure/cloud/local", to: "dashboard/local_utm#index", as: :dashboard_local_utm
+post "/dashboard/infrastructure/cloud/local", to: "dashboard/local_utm#create"
+get "/dashboard/infrastructure/cloud/local/:id", to: "dashboard/local_utm#show", as: :dashboard_local_utm_request
+post "/dashboard/infrastructure/cloud/local/:id/approve", to: "dashboard/local_utm#approve", as: :approve_dashboard_local_utm_request
+post "/dashboard/infrastructure/cloud/local/:id/cancel", to: "dashboard/local_utm#cancel", as: :cancel_dashboard_local_utm_request
 get "/dashboard/infrastructure/cloud/setup", to: "dashboard/cloud_fleet#setup", as: :setup_dashboard_cloud_fleet
 post "/dashboard/infrastructure/cloud/setup", to: "dashboard/cloud_fleet#prepare_server", as: :prepare_dashboard_cloud_server
 post "/dashboard/infrastructure/cloud/actions", to: "dashboard/cloud_fleet#prepare_action", as: :prepare_dashboard_cloud_action

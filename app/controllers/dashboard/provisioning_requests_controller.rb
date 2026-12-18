@@ -194,6 +194,9 @@ class Dashboard::ProvisioningRequestsController < DymondDash::ApplicationControl
   end
 
   def authorize_native_request!
+    if @request.metadata.to_h["native_local_utm"]
+      return render plain: "Use the dedicated local server receipt.", status: :forbidden
+    end
     return unless @request.metadata.to_h[Gatekeeper::CloudProvisioning::KEY]
     Gatekeeper::CloudProvisioning.authorize_request!(current_user, @request)
   rescue LightekPwa::Policy::Denied, ArgumentError

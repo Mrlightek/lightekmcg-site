@@ -50,6 +50,18 @@
 <% if native && @request.owner == current_user %>
   <p><%= link_to "Back to server setup requests", dashboard_cloud_fleet_path(anchor: "cloud-provisioning-requests") %></p>
   <p>Agent enrollment: <%= Gatekeeper::CloudBootstrap.status(@request).humanize %></p>
+  <% if Gatekeeper::CloudBootstrap.repairable?(@request) %>
+    <section class="dd-card" style="padding:18px;margin-top:14px" id="enrollment-repair">
+      <h3>Recover enrollment on this server</h3>
+      <p>The original first-boot credential expired before exchange. Renew it without purchasing another server or changing any existing device credentials.</p>
+      <p>This is an exceptional recovery procedure requiring trusted guest administrator access. The one-time configuration expires in 30 minutes. Keep the downloaded file private, transfer it to the intended server using a trusted connection and restrict access to root. The original first-boot script on that guest can then be rerun with the renewed configuration; remove local copies after use. <%= link_to "Return to fleet", dashboard_cloud_fleet_path %> to check the heartbeat.</p>
+      <%= form_with url: renew_enrollment_dashboard_provisioning_request_path(@request), local: true, data: {turbo: false} do |form| %>
+        <%= form.label :confirmation, "Confirm the server name: #{@request.node_label}" %>
+        <%= form.text_field :confirmation, required: true, autocomplete: "off" %>
+        <%= form.submit "Download renewed enrollment configuration", class: "dd-topbar-btn" %>
+      <% end %>
+    </section>
+  <% end %>
   <% if @request.execution_status == "succeeded" && Gatekeeper::CloudBootstrap.status(@request) != "verified" %>
     <p>Allocation succeeded. Guest monitoring has not been verified. Do not purchase another server to repair enrollment.</p>
   <% end %>

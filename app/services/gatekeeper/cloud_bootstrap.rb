@@ -97,6 +97,49 @@ module Gatekeeper
       raise Denied
     end
 
+    # Renew only an expired, unconsumed bootstrap on the original allocated node.
+    # Never call the provider or rotate an existing agent credential in this flow.
+    def repairable?(request)
+      node = request.gatekeeper_node
+      state = request.metadata.to_h[KEY]
+      selected?(request) && request.approval_status == "approved" &&
+        request.execution_status == "succeeded" && request.destroyed_at.blank? &&
+        request.owner_type == "User" && node && node.owner == request.owner &&
+        node.compute_provider_id == request.compute_provider_id &&
+        node.provider_resource_id.present? && node.provider_resource_id == request.metadata["provider_resource_id"] &&
+        node.metadata["provisioning_request_id"] == request.id && !CloudFleet::INACTIVE.include?(node.status) &&
+        state.is_a?(Hash) && state["state"] == "waiting_for_instance" &&
+        Time.iso8601(state.fetch("expires_at")) <= Time.current && !node.cloud_device
+    rescue KeyError, ArgumentError
+      false
+    end
+
+    def renew!(actor:, request:, confirmation:)
+      CloudProvisioning.authorize_request!(actor, request)
+      request.with_lock do
+        CloudProvisioning.authorize_request!(actor, request)
+        raise ArgumentError, "Use the exact server label to confirm enrollment repair" unless confirmation == request.node_label
+        raise ArgumentError, "Only expired unconsumed enrollment can be renewed" unless repairable?(request)
+        config = configuration!
+        raise ArgumentError, "Enrollment configuration changed; contact the administrator" unless request.metadata.dig(CloudProvisioning::KEY, "bootstrap_config") == config
+        node = request.gatekeeper_node
+        node.with_lock do
+          raise ArgumentError, "Server binding or enrollment changed" unless repairable?(request)
+          token = SecureRandom.hex(32)
+          now = Time.current
+          data = request.metadata.fetch(KEY)
+          request.update!(metadata: request.metadata.merge(KEY => data.merge(
+            "digest" => Digest::SHA256.hexdigest(token), "expires_at" => (now + TTL).iso8601,
+            "renewed_at" => now.iso8601)))
+          GatekeeperOperation.create!(gatekeeper_node: node, capability: "cloud_bootstrap_renewal",
+            requested_by: actor.email_address, parameters: {"provisioning_request_id" => request.id},
+            result: {"expires_at" => (now + TTL).iso8601, "provider_request_sent" => false},
+            status: "succeeded", started_at: now, completed_at: now)
+          config.merge("request_id" => request.id, "bootstrap_token" => token)
+        end
+      end
+    end
+
     def status(request)
       return "not_requested" unless selected?(request)
       state = request.metadata.to_h[KEY]

@@ -632,6 +632,44 @@ class NevaehBrainTest < ActionDispatch::IntegrationTest
                 exchange.call("192.0.2.51")
                 assert_equal 401, guest.response.status
               end
+              # Recovery does not allocate another node and does not issue a durable
+              # device credential until the same source-bound guest exchanges it.
+              assert_equal false, ask_brain("Repair enrollment for #{label}").dig("brain_result", "enrollment_repair_available")
+              post renew_enrollment_dashboard_provisioning_request_path(request), params: {confirmation: label}
+              assert_response :see_other
+              request.update!(metadata: request.metadata.deep_merge(Gatekeeper::CloudBootstrap::KEY => {"expires_at" => 1.minute.ago.iso8601}))
+              reply = ask_brain("Repair enrollment for #{label}")
+              assert_equal true, reply.dig("brain_result", "enrollment_repair_available")
+              assert_equal dashboard_provisioning_request_path(request), reply.dig("brain_result", "review_path")
+              get dashboard_provisioning_request_path(request)
+              assert_select "#enrollment-repair form[action=?]", renew_enrollment_dashboard_provisioning_request_path(request)
+              post renew_enrollment_dashboard_provisioning_request_path(request), params: {confirmation: "wrong"}
+              assert_response :see_other
+              original_token = token
+              assert_no_difference ["ProvisioningRequest.count", "GatekeeperNode.count", "NetworkManagedDevice.count"] do
+                assert_difference "GatekeeperOperation.where(capability: 'cloud_bootstrap_renewal').count", 1 do
+                  post renew_enrollment_dashboard_provisioning_request_path(request), params: {confirmation: label}
+                  assert_response :ok
+                  assert_includes response.headers.fetch("Cache-Control"), "no-store"
+                  renewed = JSON.parse(response.body)
+                  token = renewed.fetch("bootstrap_token")
+                  assert_equal request.id, renewed.fetch("request_id")
+                  assert_equal config, renewed.except("request_id", "bootstrap_token")
+                end
+              end
+              refute_equal original_token, token
+              refute_includes request.reload.metadata.to_json, token
+              refute_includes GatekeeperOperation.where(capability: "cloud_bootstrap_renewal").last.attributes.to_json, token
+              post renew_enrollment_dashboard_provisioning_request_path(request), params: {confirmation: label}
+              assert_response :see_other
+              guest.post "/gatekeeper/cloud-bootstrap", params: {request_id: request.id},
+                headers: {"Authorization" => "Bearer #{original_token}"}, env: {"REMOTE_ADDR" => "192.0.2.50"}, as: :json
+              assert_equal 401, guest.response.status
+              assert_no_difference "NetworkManagedDevice.count" do
+                exchange.call("192.0.2.51")
+                assert_equal 401, guest.response.status
+              end
+              assert_equal 1, captured.size
               assert_difference "NetworkManagedDevice.count", 1 do
                 exchange.call("192.0.2.50")
                 assert_equal 201, guest.response.status
@@ -654,6 +692,10 @@ class NevaehBrainTest < ActionDispatch::IntegrationTest
               result = ask_brain("Review server provisioning ##{request.id}").fetch("brain_result")
               assert_equal "verified", result.fetch("enrollment_status")
               assert result.fetch("agent_enrollment_verified")
+              assert_equal false, result.fetch("enrollment_repair_available")
+              post renew_enrollment_dashboard_provisioning_request_path(request), params: {confirmation: label}
+              assert_response :see_other
+              assert node.reload.cloud_device.authenticate_enrollment_token?(returned.fetch("token"))
             end
           end
         end

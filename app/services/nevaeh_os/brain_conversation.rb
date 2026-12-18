@@ -44,6 +44,19 @@ module NevaehOs
         return response(message, cap, result, result.fetch(:status))
       end
 
+      if (repair = /\A(?:repair|recover|renew) (?:server )?enrollment (?:for|on) (?:server )?([a-z0-9][a-z0-9-]{2,31})[?!]?\z/i.match(prompt))
+        cap = Gatekeeper::CloudProvisioning::CAPABILITY
+        Agents.authorize!({"kind" => "capability", "intent" => cap, "agent_id" => agent.id}, actor) if agent
+        request = Gatekeeper::CloudProvisioning.request_by_name!(actor: actor, label: repair[1])
+        result = Gatekeeper::CloudProvisioning.summary(request)
+        message = if result.fetch(:enrollment_repair_available)
+          "The first-boot credential for #{request.node_label} expired. Open the server receipt to approve a renewed enrollment configuration for that same machine. Guest administrator access is required."
+        else
+          "Enrollment for #{request.node_label}: #{result.fetch(:enrollment_status).humanize.downcase}. Credential renewal is not available in this state. Review the original receipt."
+        end
+        return response(message + " No credential was issued and no server was purchased.", cap, result, result.fetch(:status))
+      end
+
       if (tracking = /\A(?:track|review|show status of) (?:server )?(?:setup|provisioning) for ([a-z0-9][a-z0-9-]{2,31})[?!]?\z/i.match(prompt))
         cap = Gatekeeper::CloudProvisioning::CAPABILITY
         Agents.authorize!({"kind" => "capability", "intent" => cap, "agent_id" => agent.id}, actor) if agent

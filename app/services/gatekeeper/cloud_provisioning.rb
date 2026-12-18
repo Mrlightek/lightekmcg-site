@@ -155,7 +155,7 @@ module Gatekeeper
         estimated_monthly_cost_cents: request.estimated_monthly_cost_cents, approval_status: request.approval_status,
         execution_status: request.execution_status, review_path: Rails.application.routes.url_helpers.dashboard_provisioning_request_path(request),
         allocation_authorized: request.approval_status == "approved", enrollment_status: CloudBootstrap.status(request),
-        agent_enrollment_verified: CloudBootstrap.status(request) == "verified"}
+        agent_enrollment_verified: CloudBootstrap.status(request) == "verified", enrollment_repair_available: CloudBootstrap.repairable?(request) == true}
     end
   end
 end

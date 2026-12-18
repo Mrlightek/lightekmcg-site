@@ -842,6 +842,7 @@ resources :dashboard_provisioning_requests,
     post :reject
     post :execute
     post :approve_and_provision
+    post :renew_enrollment
     post :verify
     post :approve_destroy
     post :destroy

@@ -3,7 +3,7 @@ class Dashboard::ProvisioningRequestsController < DymondDash::ApplicationControl
   protect_from_forgery with: :exception
   before_action :require_super_admin!
   before_action :load_staging_options, only: %i[new prepare_staging]
-  before_action :set_request, only: %i[show configure approve reject execute approve_and_provision verify approve_destroy destroy]
+  before_action :set_request, only: %i[show configure approve reject execute approve_and_provision renew_enrollment verify approve_destroy destroy]
   before_action :authorize_native_request!, except: %i[index new prepare_staging create]
   before_action :protect_native_request!, only: %i[configure approve execute]
   before_action :protect_staging_request!, only: %i[configure execute]
@@ -101,6 +101,18 @@ class Dashboard::ProvisioningRequestsController < DymondDash::ApplicationControl
   rescue StandardError
     redirect_to dashboard_provisioning_request_path(@request), status: :see_other,
       alert: "Provisioning did not complete. Check this receipt; do not retry an uncertain allocation."
+  end
+
+  def renew_enrollment
+    response.set_header("Cache-Control", "private, no-store")
+    values = Gatekeeper::CloudBootstrap.renew!(actor: current_user, request: @request, confirmation: params.require(:confirmation))
+    send_data values.to_json, filename: "lightek-enrollment-repair-#{@request.id}.json",
+      type: "application/json", disposition: "attachment"
+  rescue LightekPwa::Policy::Denied
+    render plain: "Fresh owner authorization is required.", status: :forbidden
+  rescue ArgumentError, ActiveRecord::RecordInvalid
+    redirect_to dashboard_provisioning_request_path(@request), status: :see_other,
+      alert: "Enrollment repair unavailable. Review the existing server receipt; no new server was purchased."
   end
 
   def verify

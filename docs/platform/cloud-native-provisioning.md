@@ -70,3 +70,30 @@ expired/replayed credential and wrong source IP fail; approved request creates
 one node/device; guest package digest failure cannot exchange credentials;
 real dev VM boots, agent reports metrics and heartbeat returns after reboot.
 No production action or live provider allocation is part of the source change.
+
+## Recover an expired enrollment without another allocation
+
+Tell Nevaeh **“Repair enrollment for lightek-dev-02”** (use the exact server
+label). She opens the existing owner-scoped request. If the initial bootstrap
+expired before any device credentials were issued, the receipt offers a
+fresh, 30-minute single-use configuration. Confirm the exact server name.
+The download is private and not cached; no provider request is made, no
+new charge is initiated, and no existing device credential is rotated.
+The original secret is invalidated. The renewal audit records the expiry
+and request ID, never the secret.
+
+Recovery is an exception, not an unattended normal provisioning path.
+Use a trusted administrative connection to the original guest to place
+the downloaded JSON at a root-only path (mode 0600). With the original
+first-boot script present, run:
+ 
+    sudo /usr/bin/python3 -I /root/.lightek-bootstrap.py /root/lightek-enrollment-repair.json
+
+Use the actual root-only filename chosen when transferring. Remove the
+download on your workstation and any obsolete guest copy after use.
+The renewed bootstrap uses the same reviewed package digest and public
+source-IP check as the original. Verify fresh telemetry in the existing
+receipt. If credentials were already issued, the guest has existing
+configuration, or the provider allocation is uncertain, this recovery
+does not apply; investigate the existing node instead. No automatic
+credential rotation, provider allocation or SSH access is added here.

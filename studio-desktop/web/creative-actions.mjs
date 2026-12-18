@@ -1,5 +1,5 @@
 import {composeStarter,productionStarters} from './lmmi-starters.mjs';
-import {changeStoryDNA} from './story-dna.mjs';
+import {branchStory,changeStoryDNA} from './story-dna.mjs';
 import {canvasChange,creativeBoard,shotCast} from './creative-canvas.mjs';
 import {neutralLight,standardPractical} from './cinematography.mjs';
 import {productionDraft} from './lmmi.mjs';
@@ -11,7 +11,7 @@ import {parseScreenplay,emptyPlanning} from './screenplay.mjs';
 export const creativeObjectives={animation:'Tell a story',commercial:'Show something you made',documentary:'Explain something real',
   musicVideo:'Make pictures for a song',character:'Create a character',environment:'Build a place',effects:'Create a visual effect',audio:'Make music or sound'};
 export const lightLooks={warm:'Warm',cool:'Cool',soft:'Soft daylight'};
-export const placeChoices={interior:'Furnished room',park:'Open park',street:'Quiet road'};
+export const placeChoices={interior:'Furnished room',park:'Open park',street:'Quiet road',quay:'Night ferry quay'};
 const has=(obj,key)=>Object.prototype.hasOwnProperty.call(obj,key);
 
 function line(value,max,label){
@@ -43,6 +43,16 @@ export function creativeChange(project,command,id){
     if(project.creator||!productionStarters(command.objective).some(pack=>pack.key===command.pack))
       throw new Error('Choose a pack that matches your objective from a fresh project.');
     return {scene:composeStarter(command,id),label:'Create editable production',at:0};
+  }
+  if(command?.kind==='dna-link-shot'){
+    const shot=creativeBoard(project).shots.find(clip=>clip.id===command.shot);
+    if(!shot)throw new Error('Choose a shot from this production.');
+    const linked=project.storyDNA?project:changeStoryDNA(project,{kind:'dna-start',name:project.title},id).scene;
+    const story=branchStory(linked.storyDNA);
+    if(story.events.some(event=>event.shot===shot.id))throw new Error('This shot is already linked in the active continuity.');
+    const previous=story.order.chronological.at(-1);
+    const result=changeStoryDNA(linked,{kind:'dna-event',name:shot.item.name,shot:shot.id,cause:previous},id);
+    return {...result,at:shot.start,selected:shot.id};
   }
   if(typeof command?.kind==='string'&&command.kind.startsWith('dna-'))return changeStoryDNA(project,command,id);
   let next;
@@ -82,7 +92,7 @@ export function creativeChange(project,command,id){
       if(!has(placeChoices,command.choice)||!has(setRecipes,command.choice))throw new Error('Choose a place.');
       if(project.stage3d&&project.use3D!==false)throw new Error('This scene uses 3D. Use Studio tools to change its environment.');
       const seed=project.procedural?.seed??1;
-      next={...project,measuredSet:undefined,ground:undefined,emptyStage:false,showChair:false,
+      next={...project,measuredSet:undefined,ground:undefined,weather:undefined,emptyStage:false,showChair:false,
         chair:{...project.chair,attachment:undefined},...generateSet(command.choice,seed),
         procedural:{recipe:command.choice,seed}};
       label=project.measuredSet||project.ground?'Replace the setting with '+placeChoices[command.choice]:'Use '+placeChoices[command.choice];

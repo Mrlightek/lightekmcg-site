@@ -34,6 +34,13 @@ def acquire(out):
     audit.update({'dataset':DATASET,'revision':REVISION,'split':'train','rows':list(range(10)),
        'transcript_sha256':[hashlib.sha256(r['row']['transcription'].encode()).hexdigest() for r in rows]})
     (out/'audit.json').write_text(json.dumps(audit,indent=2)+'\n')
+    # Local-only transcript handoff; not reviewed labels or speaker metadata.
+    clips=[{'id':f'cmu-train-{row["row_idx"]}','path':path.name,
+            'sha256':hashlib.sha256(path.read_bytes()).hexdigest(),
+            'language':'ht-native','text':row['row']['transcription']}
+           for row,path in zip(rows,paths)]
+    (out/'alignment-input.json').write_text(json.dumps({'version':1,'clips':clips},ensure_ascii=False)+'\n')
+
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('output',type=Path)
     acquire(p.parse_args().output)

@@ -73,3 +73,8 @@ Founder requires original synthesis rather than assembled recordings. See [Corpu
 ## Mission 001.2I — learned acoustic generator
 
 Retrieved and analyzed 10 actual licensed-source Haitian WAVs (69.69225s), retaining source notice and hash receipt. No phone alignments or unique speaker mapping in mirror rows: quarantine, not training. Added native spectral-envelope generator, pooled phase acoustic trainer, acquisition/audit and WAV render CLI. Synthetic-only end-to-end test, no real trained voice, no audition or quality claim. See [Mission 001.2I](lmmi-acoustic-generator.md). Keep draft; no singing, rap, merge or release without founder listening acceptance.
+
+
+## Mission 001.2J — offline phoneme alignment proposals
+
+Added canonical pronunciation planning plus acoustic-duration semi-Markov alignment, optional silence and explicit review-to-manifest adapter. Nine actual Haitian pilot clips yielded 458 proposed speech-phone intervals plus 44 pauses; one numeral transcript blocked. No verified boundaries or speaker groups, no real model fitted. [Mission 001.2J](lmmi-phoneme-alignment.md). Synthetic alignment tests and acoustic regression passed; no new voice audition or founder acceptance. Keep draft.

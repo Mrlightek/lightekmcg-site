@@ -36,6 +36,12 @@ function shotEditor(project,board,shot){
     '</select></label><label>Spoken line<textarea name="text" maxlength="450" rows="2" required>'+escape(line?.text)+
     '</textarea></label>'+submit(line?'Preview line change':'Add dialogue')+
     (line?button('Remove line','remove-canvas-line',line.id):'')+'</form>';
+  const titles=(project.titles??[]).filter(title=>title.canvasShot===shot.id);
+  const titleForm=title=>'<form data-decision="canvas-title">'+
+    (title?'<input type="hidden" name="title" value="'+escape(title.id)+'">':'')+
+    '<label>On-screen title<input name="text" maxlength="64" value="'+escape(title?.text)+'" required></label>'+
+    '<label>Second line<input name="detail" maxlength="80" value="'+escape(title?.detail)+'"></label>'+
+    submit('Preview title')+'</form>';
   return '<section class="canvas-inspector" aria-label="Selected shot"><header><h2>'+escape(item.name)+'</h2><span>'+escape(group.name)+
     ' · '+seconds(shot.length)+'</span></header><div class="creative-actions">'+
     button('Earlier','move-shot','earlier',position===0)+button('Later','move-shot','later',position===board.shots.length-1)+
@@ -44,6 +50,7 @@ function shotEditor(project,board,shot){
     '<details><summary>Cast and place</summary>'+connections+'</details>'+
     '<details><summary>Dialogue'+(attached.length?' · '+attached.length:'')+'</summary>'+
     (speakers.length?attached.map(lineForm).join('')+lineForm(null):'<p>Add someone in People to write dialogue.</p>')+'</details>'+
+    '<details><summary>On-screen titles</summary>'+(titles.length?titles.map(titleForm).join(''):titleForm(null))+'</details>'+
     '<details><summary>Promotional use</summary><form data-decision="canvas-promo"><label>Promotional restriction<select name="promo">'+
     choose('unreviewed','Review before use',links.promo??'unreviewed')+choose('restricted','Contains a reveal',links.promo)+
     '</select></label>'+submit('Review restriction')+'</form></details>'+

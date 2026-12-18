@@ -40,3 +40,9 @@ const lit=creativeChange(cut,interpretCreative('Use warm light'),id).scene;
 assert.ok(lit.shots.every(shot=>shot.lighting.practical.color==='#ffd0a0'));
 assert.equal(readProject(JSON.parse(JSON.stringify(lit))).creator.objective,'animation');
 console.log('Creative decisions share the same validated Studio data and reject unsupported operations.');
+
+const music=creativeChange(lit,interpretCreative('Add a quiet score'),id).scene;
+const lower=creativeChange(music,interpretCreative('Set the score level to 18%'),id).scene;
+assert.equal(lower.musicGain,.18);
+assert.deepEqual(lower.scorePattern,music.scorePattern);
+assert.throws(()=>creativeChange(music,{kind:'score-level',percent:101},id),/0% to 100%/);

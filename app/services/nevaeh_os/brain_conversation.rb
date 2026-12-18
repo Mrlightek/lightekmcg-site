@@ -76,7 +76,7 @@ module NevaehOs
       site = site_for(actor, context, host)
       if natural == :evidence
         result = BrainEvidence.call(actor: actor, site: site, selection: payload)
-        return response(describe_evidence(result, include_details: false), cap, result)
+        return response(describe_evidence(result), cap, result)
       end
       if natural && BrainLanguage.missing(cap, payload).any?
         BrainScenario.authorize!(actor, site, cap, agent)
@@ -171,7 +171,7 @@ module NevaehOs
         "sources" => [], "brain_capability" => capability, "brain_result" => result.is_a?(Array) ? result.map(&:deep_stringify_keys) : result&.deep_stringify_keys }
     end
 
-    def describe_evidence(result, include_details: true)
+    def describe_evidence(result)
       lines = ["I reviewed the selected live operating evidence for website ##{result.fetch(:site_id)}. I kept each source's scope and dates separate."]
       result.fetch(:evidence).each do |domain, row|
         system = row.fetch(:system)
@@ -188,7 +188,7 @@ module NevaehOs
       lines.concat(result.fetch(:recommendations).map { |item| "Recommendation: #{item}" })
       lines << result.fetch(:missing_forecast_inputs)
       lines << "No accounts, campaigns, infrastructure or production settings were changed."
-      lines.join("\n\n") + technical_details(result, include_details)
+      lines.join("\n\n") + "\n\n" + JSON.pretty_generate(result)
     end
 
     def usd(value)
@@ -244,7 +244,7 @@ module NevaehOs
         trial = result.fetch(:trial)
         "LTI and LRSI evaluated the GCD algorithm: #{trial.fetch(:gcd)}. The trial used #{trial.fetch(:baseline_steps)} baseline iterations versus #{trial.fetch(:candidate_steps)} Euclidean iterations. Independent verification: #{trial.fetch(:verified)}; held-out cases: #{result.fetch(:held_out).count { |row| row[:verified] }}/#{result.fetch(:held_out).size}. No code was changed, approved or promoted.#{technical_details(result, include_details)}"
       when Brain::EXPERIENCE
-        "I found #{result.fetch(:episodes).size} accessible historical execution receipts. They require live revalidation before reuse.#{technical_details(result, include_details)}"
+        "I found #{result.fetch(:episodes).size} accessible historical execution receipts. They require live revalidation before reuse.\n\n#{JSON.pretty_generate(result)}"
       when BrainOperations::KNOWLEDGE
         "LI returned #{result[:value] || 'no solved value'} using #{result[:strategy]}. Nothing was shared or promoted.#{technical_details(result, include_details)}"
       else

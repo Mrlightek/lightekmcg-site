@@ -3,6 +3,10 @@
 **Status: founder review candidate, not permission to merge, release, deploy or publish.**
 This is a screen-level implementation brief for the approved Studio direction (v1.1–v1.4). It supplements existing standards; an engineering demo is not founder acceptance. Use this alongside the prior product-reset standards, not in place of working code.
 
+## Founder-approved launcher and sequential workflow implementation
+
+Follow [Workflow-by-workflow acceptance](workflow-acceptance.md). The founder approved the 10:27 AM launcher screenshot's visual identity and UX direction, not all functional workflows or release. Preserve that baseline. Complete and obtain founder experience review for W1–W8 one by one before broad Universal IDE authoring expansion. Existing A0/A0.1 requirements remain; build on actual existing functionality.
+
 ## 0. Founder correction — template-first creation (2026-12-18)
 
 The 77-second recording `Screen Recording 2026-12-18 at 9.29.59 AM.mov` shows the approved branded start, a creative objective dropdown at 8s, project name entered at 16s, an empty Story canvas at 20s, a blank thumbnail and four-second shot at 35s, and composition/settings controls with a blank preview at 50–65s. The edit timeline is still blank at 71s. The canvas work is useful but the beginner journey is rejected: the first creative decision immediately transfers production setup back to the user.

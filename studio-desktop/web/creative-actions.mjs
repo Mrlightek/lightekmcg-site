@@ -3,6 +3,7 @@ import {changeStoryDNA} from './story-dna.mjs';
 import {canvasChange,creativeBoard,shotCast} from './creative-canvas.mjs';
 import {neutralLight,standardPractical} from './cinematography.mjs';
 import {productionDraft} from './lmmi.mjs';
+import {newVoiceSketch,validateVoiceSketch} from './lmmi-voice.mjs';
 import {readProject,activeTake,expressions} from './project.mjs';
 import {generateSet,setRecipes} from './procedural-set.mjs';
 import {emptyPattern} from './score.mjs';
@@ -146,6 +147,17 @@ export function creativeChange(project,command,id){
       label='Use a '+expressions[command.feeling].label.toLowerCase()+' delivery for this line';
       break;
     }
+    case 'voice-sketch': {
+      if(command.foundation!==undefined&&command.settings!==undefined)throw new Error('Choose a foundation or edit voice settings.');
+      if(command.foundation===undefined&&(!command.settings||typeof command.settings!=='object'||Array.isArray(command.settings)||
+        !Object.keys(command.settings).length||Object.keys(command.settings).some(key=>!['pitch','resonance','breath','brightness','vibrato','vowel','seconds'].includes(key))))
+        throw new Error('Choose editable voice settings.');
+      const sketch=command.foundation!==undefined?newVoiceSketch(command.foundation):
+        validateVoiceSketch({... (project.voiceSketch??newVoiceSketch()),...command.settings});
+      next={...project,voiceSketch:{...sketch}};
+      label=project.voiceSketch?'Revise the original voice sketch':'Create an original voice sketch';
+      break;
+    }
     case 'music': {
       if(!['pulse','silence'].includes(command.mood))throw new Error('Choose a music setting.');
       const pattern=emptyPattern();
@@ -168,6 +180,8 @@ export function interpretCreative(request){
   if(light)return {kind:'light',look:light[1]};
   const shots=/^(?:plan|draft) (\d{1,2})(?: |-)(?:seconds?|second scene)$/.exec(text);
   if(shots)return {kind:'coverage',seconds:Number(shots[1])};
+  const voice=/^create (?:a |an )?(lower|higher) synthetic voice$/.exec(text);
+  if(voice)return {kind:'voice-sketch',foundation:voice[1]};
   if(text==='add a quiet score')return {kind:'music',mood:'pulse'};
   if(text==='mute the music')return {kind:'music',mood:'silence'};
   if(text==='record the dialogue'||text==='generate dialogue')return {kind:'dialogue'};

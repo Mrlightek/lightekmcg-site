@@ -15,6 +15,7 @@ import {validArtwork,validLipMarks} from './artwork.mjs';
 import {validFocus,validLighting} from './cinematography.mjs';
 import {validateSet} from './measured-set.mjs';
 import {validatePattern} from './score.mjs';
+import {validateVoiceSketch} from './lmmi-voice.mjs';
 import {screenplayLimit,notesLimit} from './screenplay.mjs';
 
 export const pocketVoicePresets=voicePresets;
@@ -216,6 +217,7 @@ export function readProject(p) {
   if(p.measuredSet!==undefined)validateSet(p.measuredSet);
   validateProduction(p);
   validateCreator(p.creator);
+  if(p.voiceSketch!==undefined)validateVoiceSketch(p.voiceSketch);
   if(p.stage3d!==undefined){
     validateStage3D(p.stage3d,p.duration);
     if(p.stage3d.objects.some(object=>object.topology?.nose&&object.topology.nose.nostrilAngle===undefined)){

@@ -1,0 +1,24 @@
+name: Studio LMMI original voice checks
+on:
+  pull_request:
+    paths:
+      - 'studio-desktop/web/**'
+      - 'studio-desktop/test/lmmi-voice*.mjs'
+      - '.github/workflows/studio-lmmi-voice.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  voice-foundation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify native synthetic voice and canonical project operation
+        run: |
+          node --check studio-desktop/web/studio.mjs
+          node studio-desktop/test/lmmi-voice.mjs
+          node studio-desktop/test/lmmi-voice-project.mjs

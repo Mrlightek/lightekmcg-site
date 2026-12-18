@@ -1,6 +1,8 @@
 import {starterOutputTitle} from './lmmi-starters.mjs';
 import {mountCreativeWorkspace} from './creative-workspace.mjs';
-import {dialoguePending} from './creative-actions.mjs';
+import {creativeChange,dialoguePending} from './creative-actions.mjs';
+import {newVoiceSketch,voiceSketchWav} from './lmmi-voice.mjs';
+import {voiceSketchView} from './lmmi-voice-view.mjs';
 import {creatorObjectives,creatorEvidence,interpretCreator,productDraft} from './creator.mjs';
 import {buildNose} from './mesh-nose.mjs';
 import {newThirdEyeSettings,scanFields,scanLensNames,stageAttention,validateThirdEyeSettings} from './stage-attention.mjs';
@@ -516,7 +518,7 @@ async function startStudio() {
     if(active)metalPreview?.hide();
     if(active)$('score-workspace').innerHTML=scoreWorkspace(project.scorePattern ?? emptyPattern(),
       Math.ceil(project.duration*project.bpm/240),bassOctave)+'<div class="plan-actions">'+
-      button('Voice effects & pitch stepper','data-action="rack-open"')+'</div>';
+      button('Voice effects & pitch stepper','data-action="rack-open"')+'</div>'+voiceSketchView(project.voiceSketch);
   }
 
   function gridPanel(grid,bpm,start){
@@ -4926,7 +4928,37 @@ async function startStudio() {
     if(block?.actor)loadVoiceReference(project,block.actor,input.files[0]).catch(report);
   });
   $('music-workspace').addEventListener('click',()=>switchTab(tab==='Music'?'Camera':'Music'));
+  function reviseVoiceSketch(command){
+    if(!canEditTimelineHistory())throw new Error('Finish the current editing operation first.');
+    stop();
+    const {scene}=creativeChange(project,{kind:'voice-sketch',...command},id);
+    commitTimelineEdit(scene);
+    redraw();
+  }
+  async function auditionVoiceSketch(){
+    stop();
+    const attempt=playbackAttempt;
+    const blob=new Blob([voiceSketchWav(project.voiceSketch??newVoiceSketch())],{type:'audio/wav'});
+    const source=await toData(blob), buffer=await decode(source);
+    const audition=await prepareVoiceAudition();
+    if(attempt!==playbackAttempt||tab!=='Music')return;
+    const playback=audition(buffer,.8);
+    rackAudition=playback;publishIntelligenceActivity();
+    status('Playing original synthesized vowel sketch');
+    setTimeout(()=>{if(rackAudition===playback)stop();},buffer.duration*1000+60);
+  }
   $('score-workspace').addEventListener('click',e=>{
+    if(exporting)return;
+    const voice=e.target.closest('[data-voice-foundation],[data-voice-audition],[data-voice-export]');
+    if(voice){
+      try{
+        if(!canEditTimelineHistory())throw new Error('Finish the current editing operation first.');
+        if(voice.dataset.voiceFoundation)reviseVoiceSketch({foundation:voice.dataset.voiceFoundation});
+        else if(voice.hasAttribute('data-voice-audition'))auditionVoiceSketch().catch(report);
+        else download(new Blob([voiceSketchWav(project.voiceSketch??newVoiceSketch())],{type:'audio/wav'}),cleanName()+'-Voice-Sketch.wav').catch(report);
+      }catch(error){report(error);}
+      return;
+    }
     const cell=e.target.closest('button[data-beat-step],button[data-score-bar]');
     if(!cell||exporting)return;
     stop();
@@ -4950,6 +4982,13 @@ async function startStudio() {
   $('score-workspace').addEventListener('change',e=>{
     if(exporting)return;
     const {target}=e;
+    if(target.dataset.voiceSketch){
+      try{
+        const key=target.dataset.voiceSketch;
+        reviseVoiceSketch({settings:{[key]:key==='vowel'?target.value:Number(target.value)}});
+      }catch(error){report(error);}
+      return;
+    }
     if(target.id==='bass-octave') {
       stop();bassOctave=Number(target.value);drawScoreWorkspace();$('bass-octave').focus();
       return;

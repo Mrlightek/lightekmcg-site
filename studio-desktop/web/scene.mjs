@@ -27,7 +27,7 @@ const floorEnd = 1360;
 
 export async function loadArt(project) {
   await loadStageTextures(project.stage3d);
-  const sources = new Set([chairAtlas, ...project.actors.flatMap(actor => [actor.art,...orderedLayers(actor.layers).flatMap(layer=>layer.mask?[layer.art,layer.mask]:[layer.art])])]);
+  const sources = new Set([chairAtlas, ...project.actors.filter(actor=>!actor.voiceOnly).flatMap(actor => [actor.art,...orderedLayers(actor.layers).flatMap(layer=>layer.mask?[layer.art,layer.mask]:[layer.art])])]);
   const entries=await Promise.all([...sources].map(async url => {
     if(images.has(url))return [url,images.get(url)];
     const image=new Image();
@@ -360,7 +360,7 @@ function backdrop(c, project, pan) {
 function cast(c,project,time,selected,view) {
   const {shot}=view;
   const lights=shot.lighting?.cast ?? {};
-  [...project.actors].sort((a,b)=>actorPose(b,time).depth-actorPose(a,time).depth)
+  project.actors.filter(actor=>!actor.voiceOnly).sort((a,b)=>actorPose(b,time).depth-actorPose(a,time).depth)
     .forEach(actor=>{
       const light=Object.prototype.hasOwnProperty.call(lights,actor.id)?lights[actor.id]:null;
       drawActor(c,actor,project,time,selected===actor.id,light,focusAmount(shot.focus,time-shot.start,actor.id),view);

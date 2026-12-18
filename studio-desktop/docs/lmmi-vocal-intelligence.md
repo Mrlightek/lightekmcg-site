@@ -112,3 +112,7 @@ Adds local pause-based speech segmentation, pooled native cepstral phrase recogn
 ## Mission 001.2Q — native compositional speech recognition
 
 Adds speaker-pooled reviewed phone learning, segmental acoustic decoding, candidate syllable grouping and learned pronunciation lexicon parsing for new word sequences. Integrated in local corpus upload/reprocessing; candidates remain unverified, source changes invalidate models. Synthetic independent sequence and corpus checks only; no real speech recognition accuracy or natural voice claim. [Contract and acceptance gate](lmmi-native-language-recognition.md). Keep draft; singing/rap blocked.
+
+## Mission 001.2R — contextual linguistic and dialect learning
+
+Adds reviewed pronunciation variants, uniquely anchored provisional vocabulary discovery from confirmed recordings (separate from acoustic/synthesis training), speaker-balanced adjacent-word context with held-out label calibration, conservative homophone resolution and cross-pause context from unambiguous neighbors. Six speech profiles remain isolated. Candidate readings and provenance are surfaced in the local corpus UI. Synthetic tests only; no human conversational accuracy, semantic understanding, naturally generated Caribbean voice or founder acceptance. [Contract](lmmi-contextual-linguistic-intelligence.md). Keep draft; singing/rap blocked.

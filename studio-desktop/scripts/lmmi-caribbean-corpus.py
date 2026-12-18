@@ -194,7 +194,7 @@ class Corpus:
         rows=[(c['id'],c['sha256'],c['transcript_review']['text_sha256'],c['speaker'],
                self.state['speakers'][c['speaker']]['split'],c['admitted']['phones'])
               for c in self.sequence_inputs(language)]
-        return sha(json.dumps(sorted(rows),ensure_ascii=False,sort_keys=True).encode())
+        return sha(json.dumps([sorted(rows),self.recognition_snapshot(language)],ensure_ascii=False,sort_keys=True).encode())
 
     def train_sequence(self,language):
         path=self.root/(language+'-sequence.json')
@@ -204,7 +204,11 @@ class Corpus:
         self.save()
         try:
             clips=self.sequence_inputs(language)
-            phone_examples=[];word_examples=[]
+            phone_examples=[];word_examples=[];heldout=[];text_examples=[]
+            normalize=self.recognition.normalized_text
+            for clip in self.recognition_inputs(language):
+                self.recognition.read_audio(self.root/clip['path'],clip['sha256'])
+                text_examples.append((normalize(clip['text']).split(),self.state['speakers'][clip['speaker']]['split'],clip['speaker']))
             for batch_start in range(0,len(clips),64):
                 batch=clips[batch_start:batch_start+64]
                 requests=[{k:c[k] for k in ('id','text','language')} for c in batch]
@@ -217,16 +221,44 @@ class Corpus:
                     x=self.recognition.read_audio(self.root/clip['path'],clip['sha256'])
                     phone_examples.extend((p,split,speaker,f,d) for p,f,d in self.sequence.examples(x,phones))
                     words=plans.get(clip['id'],{}).get('words',[])
-                    normalize=self.recognition.normalized_text
-                    if ([p for w in words for p in w['phones']]==[p['phone'] for p in phones if p['phone']!='REST']
-                        and all(isinstance(w.get('text'),str) and normalize(w['text']) for w in words)
-                        and normalize(' '.join(w['text'] for w in words))==normalize(clip['text'])):
-                        word_examples.extend((normalize(w['text']),w['phones'],split,speaker) for w in words)
+                    tokens=normalize(clip['text']).split()
+                    labels=[p['phone'] for p in phones if p['phone']!='REST']
+                    planned=[w['phones'] for w in words] if [normalize(w['text']) for w in words]==tokens else []
+                    learned=self.sequence.reviewed_pronunciations(tokens,labels,planned)
+                    word_examples.extend((w,p,split,speaker) for w,p in learned)
+                    if split=='test':heldout.append((tokens,labels,speaker))
             model=self.sequence.fit(phone_examples,word_examples)
-            record.update({k:v for k,v in model.items() if k not in ('phones','words')})
+            if model['status']=='research_model':
+                # Vocabulary-only expansion: use reviewed acoustic classes and verified
+                # words, never bootstrap acoustic features from predicted labels.
+                vocabulary={w['text'] for w in model['words']}
+                pending=[c for c in self.recognition_inputs(language) if c.get('status')!='reviewed'
+                    and len([w for w in normalize(c['text']).split() if w not in vocabulary])==1
+                    and c['quality']['seconds']<=12]
+                observations=[]
+                for clip in pending[:64]:
+                    x=self.recognition.read_audio(self.root/clip['path'],clip['sha256'])
+                    regions=self.recognition.segment(x)
+                    if len(regions)!=1:continue
+                    lo,hi=regions[0]
+                    try:labels=[p['phone'] for p in self.sequence.decode_phones(x[lo:hi],model)]
+                    except ValueError:continue
+                    candidate=self.sequence.discover_word(normalize(clip['text']).split(),labels,model['words'])
+                    if candidate:
+                        speaker=clip['speaker']
+                        observations.append((*candidate,self.state['speakers'][speaker]['split'],speaker))
+                expanded=self.sequence.expand_vocabulary(model,observations)
+                model['words'].extend(expanded)
+                model['provisional_words']=len(expanded)
+                model['learned_words']=len({w['text'] for w in model['words']})
+                model['vocabulary_observations']=len(observations)
+                model['vocabulary_candidates_deferred']=max(0,len(pending)-64)
+                model['context']=self.sequence.fit_context(text_examples,heldout,model['words'])
+            record.update({k:v for k,v in model.items() if k not in ('phones','words','context')})
+            if 'context' in model:record['context']={k:v for k,v in model['context'].items() if k!='pairs'}
             record['reviewed_clips']=len(clips)
             if model['status']=='research_model':
-                model.update(language=language,evidence=self.evidence,snapshot=self.sequence_snapshot(language))
+                model.update(language=language,evidence=self.evidence,snapshot=self.sequence_snapshot(language),version=2)
                 write(path,model)
                 record.update(model_sha256=sha(path.read_bytes()),snapshot=model['snapshot'])
         except (ValueError,OSError,wave.Error,subprocess.SubprocessError) as e:

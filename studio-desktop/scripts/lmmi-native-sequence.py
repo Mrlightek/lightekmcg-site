@@ -99,12 +99,13 @@ def fit(phone_examples,word_examples):
         if split=='train' and word and len(word)<=80 and 1<=len(phones)<=32 and all(p in models for p in phones):
             lex[word,tuple(phones)].add(speaker)
     if len(lex)>MAX_WORDS:raise ValueError('Too many learned word pronunciations')
-    words=[{'text':w,'phones':list(p)} for (w,p),s in sorted(lex.items()) if len(s)>=MIN_TRAIN]
+    words=[{'text':w,'phones':list(p),'training_speakers':len(s)} for (w,p),s in sorted(lex.items()) if len(s)>=MIN_TRAIN]
     if len(models)<2:
         return {'status':'waiting','eligible_phones':len(eligible),'calibrated_phones':len(models),
                 'learned_words':len({w['text'] for w in words}),'message':'Need at least two separated phoneme classes.'}
     return {'kind':'lmmi-native-phoneme-sequence','version':1,'status':'research_model','phones':models,'words':words,
             'eligible_phones':len(eligible),'calibrated_phones':len(models),'learned_words':len({w['text'] for w in words}),
+            'pronunciation_variants':len(words)-len({w['text'] for w in words}),
             'heldout_phone_occurrences':sum(v['heldout_occurrences'] for v in models.values()),
             'acceptance':'research_only','unknown_speech_validated':False}
 
@@ -151,14 +152,17 @@ def decode_phones(x,model):
         end=start
     return out[::-1]
 
-def lexical_decode(phones,words):
-    """Exact compositional lexicon search. Reject ambiguous homophones/segmentations."""
+MAX_PATHS=128
+MAX_CONTEXT_PAIRS=8192
+
+def lexical_paths(phones,words):
+    """Enumerate exact paths; overflow is an abstention, never a pruned winner."""
     index=defaultdict(list)
-    for word in words:index[word['phones'][0]].append(word)
+    for word in words:
+        if word['phones']:index[word['phones'][0]].append(word)
     labels=[p['phone'] for p in phones];n=len(labels)
     paths=[[] for _ in range(n+1)];paths[0]=[[]]
     for i in range(n):
-        if not paths[i]:continue
         for w in index[labels[i]]:
             k=len(w['phones']);end=i+k
             if end>n or labels[i:end]!=w['phones']:continue
@@ -166,8 +170,134 @@ def lexical_decode(phones,words):
                   'phone_start':i,'phone_end':end}
             for path in paths[i]:
                 candidate=path+[item]
-                if candidate not in paths[end] and len(paths[end])<2:paths[end].append(candidate)
-    return paths[n][0] if len(paths[n])==1 else None
+                if candidate not in paths[end]:
+                    if len(paths[end])>=MAX_PATHS:return None
+                    paths[end].append(candidate)
+    return paths[n]
+
+def lexical_decode(phones,words):
+    paths=lexical_paths(phones,words)
+    return paths[0] if paths and len(paths)==1 else None
+
+def context_choice(paths,pairs,left=None,right=None):
+    """Resolve same-boundary alternatives only with independently repeated local context.
+    Counts are speaker support, not probabilities. No words are invented.
+    """
+    if not paths:return None
+    if len(paths)==1:return paths[0]
+    boundaries=lambda p:[(w['phone_start'],w['phone_end']) for w in p]
+    if any(boundaries(p)!=boundaries(paths[0]) for p in paths):return None
+    def score(path):
+        words=([left] if left else [])+[w['text'] for w in path]+([right] if right else [])
+        return sum(math.log1p(pairs.get(a+' '+b,0)) for a,b in zip(words,words[1:]))
+    ranked=sorted(((score(p),i) for i,p in enumerate(paths)),reverse=True)
+    if ranked[0][0]-ranked[1][0]<math.log(4)-1e-9:return None
+    return paths[ranked[0][1]]
+
+def fit_context(text_examples,heldout_examples,words):
+    """Fit local word-neighborhood statistics on speakers, calibrate on held-out reviewed labels.
+    text_examples: (normalized word list, split, speaker).
+    heldout_examples: (normalized word list, reviewed phone labels, speaker).
+    Calibration operates on labels, not acoustic recognition accuracy.
+    """
+    vocab={w['text'] for w in words}
+    counts=defaultdict(set);splits={}
+    for tokens,split,speaker in text_examples:
+        if split not in ('train','test'):raise ValueError('Invalid context split')
+        if splits.setdefault(speaker,split)!=split:raise ValueError('Context speaker leakage')
+        if split!='train':continue
+        for a,b in zip(tokens,tokens[1:]):
+            if a in vocab and b in vocab:
+                counts[a+' '+b].add(speaker)
+                if len(counts)>MAX_CONTEXT_PAIRS:raise ValueError('Too many contextual pairs')
+    pairs={p:len(s) for p,s in sorted(counts.items()) if len(s)>=MIN_TRAIN}
+    attempted=correct=wrong=abstained=0;validated=set()
+    for truth,labels,speaker in heldout_examples:
+        if splits.setdefault(speaker,'test')!='test':raise ValueError('Context calibration speaker leakage')
+        phones=[{'phone':p,'start_ms':i*10,'end_ms':(i+1)*10} for i,p in enumerate(labels)]
+        paths=lexical_paths(phones,words)
+        if not paths or len(paths)<2 or truth not in [[w['text'] for w in p] for p in paths]:continue
+        attempted+=1
+        chosen=context_choice(paths,pairs)
+        if chosen is None:abstained+=1
+        elif [w['text'] for w in chosen]==truth:
+            correct+=1;validated.add(speaker)
+        else:wrong+=1
+    enabled=wrong==0 and len(validated)>=MIN_TEST
+    return {'status':'research_model' if enabled else 'waiting','pairs':pairs if enabled else {},
+            'eligible_pairs':len(pairs),'calibration_cases':attempted,'calibration_correct':correct,
+            'calibration_wrong':wrong,'calibration_abstained':abstained,'calibration_speakers':len(validated),
+            'acceptance':'label_context_only','human_conversation_validated':False}
+
+def reviewed_pronunciations(tokens,labels,planned):
+    """Learn exact canonical matches, or a single changed pronunciation anchored by
+    all remaining canonical words. No arbitrary segmentation of multiple unknowns.
+    A reviewed isolated word needs no pronunciation planner.
+    """
+    if not tokens or not labels:return []
+    if len(tokens)==1:return [(tokens[0],labels)] if len(labels)<=32 else []
+    if len(planned)!=len(tokens):return []
+    if all(planned) and [p for w in planned for p in w]==labels:
+        return list(zip(tokens,planned))
+    candidates=[]
+    for i in range(len(tokens)):
+        if any(not p for j,p in enumerate(planned) if j!=i):continue
+        prefix=[p for w in planned[:i] for p in w];suffix=[p for w in planned[i+1:] for p in w]
+        end=len(labels)-len(suffix)
+        if labels[:len(prefix)]!=prefix or labels[end:]!=suffix or not 1<=end-len(prefix)<=32:continue
+        variant=labels[len(prefix):end]
+        if variant==planned[i]:continue
+        candidates.append(list(zip(tokens,planned[:i]+[variant]+planned[i+1:])))
+    return candidates[0] if len(candidates)==1 else []
+
+def discover_word(tokens,labels,words):
+    """Anchor one new token with already reviewed pronunciations. Return no guess
+    if there is more than one unknown token or more than one possible boundary.
+    """
+    pronunciations=defaultdict(list)
+    for w in words:pronunciations[w['text']].append(w['phones'])
+    unknown=[i for i,w in enumerate(tokens) if w not in pronunciations]
+    if len(unknown)!=1:return None
+    i=unknown[0]
+    left={0}
+    for word in tokens[:i]:
+        left={k+len(p) for k in left for p in pronunciations[word] if labels[k:k+len(p)]==p}
+    right={len(labels)}
+    for word in reversed(tokens[i+1:]):
+        right={k-len(p) for k in right for p in pronunciations[word] if k>=len(p) and labels[k-len(p):k]==p}
+    bounds={(a,b) for a in left for b in right if 1<=b-a<=32}
+    if len(bounds)!=1 or len(tokens[i])>80:return None
+    a,b=next(iter(bounds))
+    return tokens[i],tuple(labels[a:b])
+
+def expand_vocabulary(model,observations):
+    """Candidate lexical-only learning from independently confirmed words.
+    observations: (word, candidate phone tuple, split, speaker).
+    A pronunciation must recur in three train and two held-out speakers, with
+    no contradictory observed sequences among held-out contributors. Never
+    contributes features or timing labels to the acoustic/synthesis trainer.
+    """
+    groups=defaultdict(lambda:defaultdict(set));splits={}
+    existing={w['text'] for w in model['words']}
+    for word,phones,split,speaker in observations:
+        if split not in ('train','test'):raise ValueError('Invalid lexical split')
+        if splits.setdefault(speaker,split)!=split:raise ValueError('Lexical speaker leakage')
+        if word not in existing and 1<=len(phones)<=32 and all(p in model['phones'] for p in phones):
+            groups[word][split,speaker].add(tuple(phones))
+    learned=[]
+    for word,g in sorted(groups.items()):
+        train=defaultdict(set);test=defaultdict(set)
+        for (split,speaker),variants in g.items():
+            if len(variants)!=1:continue
+            (train if split=='train' else test)[next(iter(variants))].add(speaker)
+        # A contradictory held-out sequence is not silently discarded.
+        held={p for (split,_),variants in g.items() if split=='test' for p in variants}
+        if len(held)!=1:continue
+        p=next(iter(held))
+        if len(train[p])>=MIN_TRAIN and len(test[p])>=MIN_TEST:
+            learned.append({'text':word,'phones':list(p),'training_speakers':len(train[p]),
+                            'heldout_speakers':len(test[p]),'origin':'confirmed_text_acoustic_candidate'})
+    return learned[:max(0,MAX_WORDS-len(model['words']))]
 
 def syllable_candidates(phones):
     """Vowel-nucleus grouping. Approximate onset allocation; not linguistic syllabification."""
@@ -178,16 +308,26 @@ def syllable_candidates(phones):
              'end_ms':phones[hi-1]['end_ms'],'nucleus':phones[n]['phone']}
             for lo,hi,n in zip(boundaries,boundaries[1:],nuclei)]
 
-def decode_region(x,model):
+def decode_region(x,model,left=None,right=None):
     phones=decode_phones(x,model)
     if not phones:return {'status':'unrecognized','phones':[],'syllables':[],'words':[]}
-    words=lexical_decode(phones,model['words'])
-    if not words:return {'status':'unrecognized','phones':phones,'syllables':syllable_candidates(phones),'words':[],
-                         'reason':'No unique learned-word sequence'}
-    # Keep syllable candidates within the decoded word boundaries.
-    syllables=[s for w in words for s in syllable_candidates(phones[w['phone_start']:w['phone_end']])]
-    return {'status':'candidate','text':' '.join(w['text'] for w in words),'phones':phones,'syllables':syllables,'words':words}
+    return resolve_region(phones,model,left,right)
 
+def resolve_region(phones,model,left=None,right=None):
+    paths=lexical_paths(phones,model['words'])
+    context=model.get('context',{})
+    words=paths[0] if paths and len(paths)==1 else None
+    contextual=False
+    if paths and len(paths)>1 and context.get('status')=='research_model':
+        words=context_choice(paths,context['pairs'],left,right)
+        contextual=words is not None
+    if not words:
+        return {'status':'unrecognized','phones':phones,'syllables':syllable_candidates(phones),'words':[],
+                'alternatives':[' '.join(w['text'] for w in path) for path in (paths or [])[:8]],
+                'reason':'Ambiguous or unknown learned-word sequence; review actual words'}
+    syllables=[s for w in words for s in syllable_candidates(phones[w['phone_start']:w['phone_end']])]
+    return {'status':'candidate','text':' '.join(w['text'] for w in words),'phones':phones,'syllables':syllables,
+            'words':words,'context_used':contextual}
 
 def recognize(x,model,segment):
     parts=[]
@@ -199,6 +339,13 @@ def recognize(x,model,segment):
             for unit in part[key]:
                 for t in ('start_ms','end_ms'):unit[t]=round(unit[t]+lo/RATE*1000,1)
         parts.append(part)
+    # Only unambiguous adjacent acoustic anchors, never recursively inferred context.
+    anchors=[p['words'] if p['status']=='candidate' and not p.get('context_used') else [] for p in parts]
+    for i,part in enumerate(parts):
+        if part['status']=='candidate' or not part['phones']:continue
+        left=anchors[i-1][-1]['text'] if i and anchors[i-1] and part['start_ms']-parts[i-1]['end_ms']<=2000 else None
+        right=anchors[i+1][0]['text'] if i+1<len(parts) and anchors[i+1] and parts[i+1]['start_ms']-part['end_ms']<=2000 else None
+        if left or right:part.update(resolve_region(part['phones'],model,left,right))
     complete=bool(parts) and all(p['status']=='candidate' for p in parts)
     return {'status':'candidate' if complete else 'needs_transcript','segments':parts,
             'text':' '.join(p['text'] for p in parts) if complete else '',

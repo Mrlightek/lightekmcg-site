@@ -8,7 +8,7 @@ module Gatekeeper
     CAPABILITY = "nevaeh.brain.lti.cloud_provision"
     KEY = "native_cloud_provisioning"
     COMMAND = /\A(?:nevaeh,\s*)?(?:prepare|spin up|create) (?:a )?(?:cloud )?server (?<label>[a-z0-9][a-z0-9-]{2,31}) (?:on|using) (?<provider>[a-z0-9-]{2,32}) region (?<region>[a-z0-9-]{2,64}) plan (?<plan>[a-z0-9-]{2,64}) image (?<image>[a-z0-9\/._-]{2,100}) (?:monthly )?budget (?<budget>[1-9]\d{0,5}) cents(?: (?<enroll>and enroll))?\z/i
-    HELP = /\A(?:nevaeh,\s*)?(?:prepare|spin up|create) (?:a )?(?:cloud )?server\b/i
+    HELP = /\A(?:nevaeh,\s*)?(?:(?:i (?:want|need) to|help me|can you|please) )?(?:prepare|spin up|create|provision|set up) (?:a |an |new )?(?:new )?(?:cloud )?server\b/i
     EXPIRES = 15.minutes
     module_function
 
@@ -51,9 +51,20 @@ module Gatekeeper
       end
     end
 
-    def quote!(provider, actor, data)
+    # The visual guide and native quote use the same reviewed catalog boundary.
+    def catalog!(actor:, provider: ComputeProvider.find_by(slug: "linode"), region: nil)
+      CloudFleet.authorize!(actor)
       validate_provider!(provider)
-      catalog = Compute::LinodeCatalogService.call(provider: provider, requested_by: actor.email_address, region: data.fetch("region"))
+      Compute::LinodeCatalogService.call(provider: provider, requested_by: actor.email_address, region: region)
+    rescue Compute::LinodeCatalogService::WrongProvider, Compute::LinodeCatalogService::NoMatchingPlan,
+      Compute::Provider::ConfigurationError, Compute::Provider::UnsupportedCapability,
+      Compute::Providers::HttpSupport::RequestError, LightekVault::Service::AccessDenied,
+      Net::OpenTimeout, Net::ReadTimeout, SocketError
+      raise ArgumentError, "Provider catalog unavailable; verify the configured provider and Vault access"
+    end
+
+    def quote!(provider, actor, data)
+      catalog = catalog!(actor: actor, provider: provider, region: data.fetch("region"))
       plan = catalog.fetch("plans").find { |row| row["id"] == data.fetch("plan") }
       region = catalog.fetch("regions").any? { |row| row["id"] == data.fetch("region") && row["status"] == "ok" }
       image = catalog.fetch("images").any? { |row| row["id"] == data.fetch("image") && row["status"] == "available" }
@@ -67,10 +78,6 @@ module Gatekeeper
         raise ArgumentError, "The selected region, image or plan is unavailable, unpriced or above your monthly budget"
       end
       amount
-    rescue Compute::LinodeCatalogService::WrongProvider, Compute::LinodeCatalogService::NoMatchingPlan,
-      Compute::Provider::ConfigurationError, Compute::Provider::UnsupportedCapability,
-      Compute::Providers::HttpSupport::RequestError, LightekVault::Service::AccessDenied
-      raise ArgumentError, "Provider catalog unavailable; verify the configured provider and Vault access"
     end
 
     def validate_provider!(provider)

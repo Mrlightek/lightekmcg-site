@@ -38,7 +38,10 @@ module NevaehOs
         Agents.authorize!({"kind" => "capability", "intent" => cap, "agent_id" => agent.id}, actor) if agent
         Gatekeeper::CloudFleet.authorize!(actor)
         match = Gatekeeper::CloudProvisioning::COMMAND.match(text.strip)
-        return response("Use: Spin up server NAME on PROVIDER region REGION plan PLAN image IMAGE budget NUMBER cents [and enroll]. This is a monthly budget. No allocation will occur until you approve.", cap, nil, "needs_input") unless match
+        unless match
+          return response("I can help set up your server. Choose its location, size, operating system and monthly budget in guided setup. I’ll prepare a quote for your approval. Nothing has been purchased.", cap,
+            {status: "cloud_setup_guide", review_path: Rails.application.routes.url_helpers.setup_dashboard_cloud_fleet_path, allocation_authorized: false}, "cloud_setup_guide")
+        end
         return response("Switch to Converse or Operate to prepare a provisioning request.", cap, nil, "planned") unless %w[converse operate 0 1].include?(mode.to_s)
         request = Gatekeeper::CloudProvisioning.prepare!(actor: actor, inputs: match.named_captures.compact.transform_values(&:downcase), request_key: request_key)
         result = Gatekeeper::CloudProvisioning.summary(request)
@@ -72,7 +75,7 @@ module NevaehOs
         cap = Gatekeeper::CloudFleet::CAPABILITY
         Agents.authorize!({"kind" => "capability", "intent" => cap, "agent_id" => agent.id}, actor) if agent
         result = Gatekeeper::CloudFleet.snapshot(actor: actor, node_id: cloud[1]&.to_i)
-        return response(Gatekeeper::CloudFleet.describe(result), cap, result, result.fetch(:status))
+        return response(Gatekeeper::CloudFleet.describe(result), cap, result.merge(review_path: Rails.application.routes.url_helpers.dashboard_cloud_fleet_path), result.fetch(:status))
       end
 
       if BrainMission::PREPARE.match?(text.strip) || (mission = BrainMission::REVIEW.match(text.strip))
@@ -133,7 +136,7 @@ module NevaehOs
       else
         describe(cap, result)
       end
-      response(message, cap, result)
+      response(message, cap, result, cap == LtiEngineering::MAINTENANCE ? result.fetch(:status) : "grounded")
     rescue JSON::ParserError
       response("Provide a JSON object after the /brain command.", cap, nil, "needs_input")
     rescue ArgumentError => error
@@ -263,7 +266,7 @@ module NevaehOs
           lines << "Node ##{row.fetch(:id)} #{row.fetch(:name)}: #{row.fetch(:assessment).humanize}#{count.nil? ? '' : " (#{count} catalog updates)"}. #{row.fetch(:next_step)}"
         end
         lines << "Security severity, dependencies, workload recovery and rollout readiness are not verified. Review Lightek Cloud fleet."
-        lines.join("\n") + "\n\n" + JSON.pretty_generate(result)
+        lines.join("\n")
       when LtiEngineering::GROWTH
         "LTI reviewed #{result.fetch(:inspected_nonretired_nodes)} non-retired registered nodes for #{result.fetch(:additional_customers)} additional customers. " \
           "#{result.fetch(:complete_cpu_memory_disk_nodes)} supplied fresh CPU, memory and disk observations. A customer count and point-in-time metrics do not establish capacity. " \

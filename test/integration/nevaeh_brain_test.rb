@@ -352,6 +352,21 @@ class NevaehBrainTest < ActionDispatch::IntegrationTest
         refute growth.fetch("provider_requests_sent")
         refute_includes growth.to_json, token
       end
+      assert_equal dashboard_cloud_fleet_path, result.fetch("review_path")
+      get dashboard_cloud_fleet_path
+      assert_response :ok
+      assert_select "a[href=?]", setup_dashboard_cloud_fleet_path
+      assert_select "#cloud-checks select option[value=?]", node.id.to_s
+      assert_no_difference "ItDeviceMaintenanceAction.count" do
+        assert_difference "GatekeeperOperation.count", 1 do
+          post prepare_dashboard_cloud_action_path, params: {node_id: node.id, action_code: "patch-check", request_key: SecureRandom.uuid}
+          assert_response :see_other
+        end
+        assert_no_difference "GatekeeperOperation.count" do
+          post prepare_dashboard_cloud_action_path, params: {node_id: node.id, action_code: "restart", request_key: SecureRandom.uuid}
+          assert_response :see_other
+        end
+      end
       prepared = ask_brain("Prepare cloud inventory on node ##{node.id}").fetch("brain_result")
       assert_equal "awaiting_owner_approval", prepared.fetch("state")
       operation = GatekeeperOperation.find(prepared.fetch("operation_id"))
@@ -418,6 +433,54 @@ class NevaehBrainTest < ActionDispatch::IntegrationTest
     post "/dashboard/nevaeh/ask", params: {q: "Prepare Lightek fleet maintenance plan", request_key: SecureRandom.uuid,
       agent: "nevaeh", mode: "converse", page_context: {path: "/dashboard"}}, as: :json
     refute response.successful?
+  end
+
+  test "guided server setup shares the native catalog and approval boundary" do
+    sign_in_with_password(self, @actor, password: @password)
+    provider = ComputeProvider.find_or_initialize_by(slug: "linode")
+    provider.update!(name: "Synthetic Linode", adapter_type: "builtin", adapter_class: nil, status: "active",
+      health_status: "healthy", credential_secret_slug: "synthetic-compute", capabilities: {"provision_node" => true})
+    catalog = {"regions" => [{"id" => "us-test", "status" => "ok"}],
+      "images" => [{"id" => "linode/ubuntu24.04", "status" => "available"}],
+      "plans" => [{"id" => "g6-standard-1", "monthly_cents" => 500}]}
+    fields = {label: "guided-#{SecureRandom.hex(4)}", region: "us-test", image: "linode/ubuntu24.04",
+      plan: "g6-standard-1", budget_usd: "6.00", request_key: SecureRandom.uuid}
+    Llm::Client.stub(:chat, ->(*) { flunk "The guided setup must not call Ollama" }) do
+      Gatekeeper::Compute::LinodeCatalogService.stub(:call, ->(**) { catalog }) do
+        Gatekeeper::Compute::ProvisioningExecutionService.stub(:call, ->(**) { flunk "No allocation before approval" }) do
+          assert_no_difference ["ProvisioningRequest.count", "GatekeeperNode.count"] do
+            reply = ask_brain("I want to create a server")
+            assert_equal "native", reply.fetch("provider")
+            assert_equal "cloud_setup_guide", reply.fetch("status")
+            assert_equal setup_dashboard_cloud_fleet_path, reply.dig("brain_result", "review_path")
+            get setup_dashboard_cloud_fleet_path
+            assert_response :ok
+            assert_select "select[name=region] option[value=us-test]"
+            assert_select "select[name=plan] option[value=g6-standard-1]"
+            post prepare_dashboard_cloud_server_path, params: fields.merge(budget_usd: "4.00")
+            assert_response :unprocessable_entity
+            assert_select "input[name=label][value=?]", fields.fetch(:label)
+          end
+          assert_no_difference "GatekeeperNode.count" do
+            assert_difference "ProvisioningRequest.count", 1 do
+              post prepare_dashboard_cloud_server_path, params: fields
+              assert_response :see_other
+            end
+            request = ProvisioningRequest.find_by!(node_label: fields.fetch(:label))
+            assert_redirected_to dashboard_provisioning_request_path(request)
+            assert_equal "pending", request.approval_status
+            assert_equal 500, request.estimated_monthly_cost_cents
+            assert_no_difference "ProvisioningRequest.count" do
+              post prepare_dashboard_cloud_server_path, params: fields
+              assert_redirected_to dashboard_provisioning_request_path(request)
+            end
+            get dashboard_cloud_fleet_path
+            assert_response :ok
+            assert_select "#cloud-provisioning-requests a[href=?]", dashboard_provisioning_request_path(request)
+          end
+        end
+      end
+    end
   end
 
   test "native server provisioning requires a reviewed catalog and exact owner confirmation" do

@@ -710,6 +710,9 @@ post "/dashboard/vault", to: "dashboard/vault#create"
 post "/dashboard/vault/disable", to: "dashboard/vault#disable", as: :dashboard_vault_disable
 
 get "/dashboard/infrastructure/cloud", to: "dashboard/cloud_fleet#index", as: :dashboard_cloud_fleet
+get "/dashboard/infrastructure/cloud/setup", to: "dashboard/cloud_fleet#setup", as: :setup_dashboard_cloud_fleet
+post "/dashboard/infrastructure/cloud/setup", to: "dashboard/cloud_fleet#prepare_server", as: :prepare_dashboard_cloud_server
+post "/dashboard/infrastructure/cloud/actions", to: "dashboard/cloud_fleet#prepare_action", as: :prepare_dashboard_cloud_action
 post "/dashboard/infrastructure/cloud/register", to: "dashboard/cloud_fleet#register", as: :register_dashboard_cloud_fleet
 post "/dashboard/infrastructure/cloud/actions/:id/confirm", to: "dashboard/cloud_fleet#confirm", as: :confirm_dashboard_cloud_action
 post "/dashboard/infrastructure/cloud/link", to: "dashboard/cloud_fleet#link", as: :link_dashboard_cloud_fleet

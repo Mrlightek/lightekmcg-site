@@ -1,6 +1,8 @@
 # Native cloud provisioning — development candidate
 
-In Nevaeh, using a direct super-admin session with fresh MFA, say:
+Follow [The Lightek Standard](lightek-design-standard.md). With a direct super-admin session and fresh MFA, open **Dashboard → Infrastructure → Lightek Cloud → Set up a new server**, or tell Nevaeh **“I want to create a server.”** The guided setup uses the actual reviewed provider catalog. Choose the server name, location, size, OS and maximum monthly cost in USD; choose automatic enrollment when supported. Review the quoted price and type the exact server label to approve. Track allocation and enrollment independently under Recent server setup requests. For existing owned machines, use Connect a server I own. Use Check server health to prepare inventory, patch-status or backup-status checks without a command; confirm each prepared request and view the resulting receipt.
+
+Professional users may also give an exact native command:
 
     Spin up server lightek-dev-02 on linode region us-east plan g6-standard-1 image linode/ubuntu24.04 budget 1200 cents
 
@@ -10,7 +12,7 @@ Existing Vault-backed provisioning registers a GatekeeperNode from provider reso
 
 Provider scope: Linode has an existing creation adapter. SSD Nodes currently exposes inventory/images and power operations in Lightek, not purchasing. UTM requires a registered authenticated host-side VM lifecycle adapter. No arbitrary commands, invented endpoints or unattended spending.
 
-Next: authenticated image catalog and checksum pinning for custom Lightek QCOW2; per-instance secure first-boot agent token delivery and identity verification; fresh telemetry and lifecycle readiness receipt; UTM host adapter and independently verified SSD Nodes provisioning contract. Never bake a token into a reusable image or claim provider running state proves guest health.
+Next: authenticated image catalog and checksum pinning for custom Lightek QCOW2; live acceptance of first-boot enrollment; UTM host adapter and independently verified SSD Nodes provisioning contract. Never bake a token into a reusable image or claim provider running state proves guest health.
 
 
 ## Optional first-boot enrollment (Alpha 2 candidate)

@@ -42,6 +42,15 @@ const renderReplyText=(node,result)=>{
  }else if(result.provider==='native'&&result.status==='cloud_provision_review'&&safeId(review?.provisioning_request_id)){
   expected='/dashboard/infrastructure/provisioning/'+review.provisioning_request_id;
   reviewLabel='Review server provisioning #'+review.provisioning_request_id;
+ }else if(result.provider==='native'&&result.status==='cloud_setup_guide'){
+  expected='/dashboard/infrastructure/cloud/setup';
+  reviewLabel='Set up a server';
+ }else if(result.provider==='native'&&result.status==='maintenance_evidence_review'){
+  expected='/dashboard/infrastructure/cloud#cloud-maintenance-review';
+  reviewLabel='Review maintenance evidence';
+ }else if(result.provider==='native'&&review?.review_path==='/dashboard/infrastructure/cloud'){
+  expected='/dashboard/infrastructure/cloud';
+  reviewLabel='Open Lightek Cloud';
  }else if(result.provider==='native'&&result.status==='cloud_placement_review'&&safeId(review?.site_id)){
   expected='/dashboard/pwa/revenue?site_id='+review.site_id;
   reviewLabel='Open hosting placement controls';

@@ -4,6 +4,7 @@
 
 - Follow [Human freedom by design](docs/platform/human-centered-design.md) for every product and intelligence-engine change. Begin from human intent, keep technical complexity in native engines, use shared authorized operations, and expose outcomes and material decisions plainly.
 - Pair engine improvements with demonstrable human benefit; preserve ordinary workflows behind stable versioned Nevaeh capability contracts. Keep engine internals independently replaceable, and prove compatibility using existing real user journeys. Internal maintenance may preserve UX; do not manufacture cosmetic changes.
+- Follow [Universal IDE visual composition](docs/platform/universal-ide-composition.md) for applicable workspaces; synchronize graphs, behavior blocks, domain sequences, context and actual results through canonical operations. Preserve domain authority, accessible editing and explicit unsupported states. Do not implement separate demo editors or imply a visual block grants authorization.
 - Preserve advanced controls, full evidence, security, ownership, consent, recovery and release gates. Never equate technical tests or placeholder outputs with user acceptance. Report concrete implementation and remaining gaps separately.
 
 ## Payment integration invariant

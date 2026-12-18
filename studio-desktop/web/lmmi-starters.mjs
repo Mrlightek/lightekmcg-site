@@ -27,38 +27,47 @@ export function composeStarter({pack,episode=1,title},id){
   if(recipe.objective!=='animation')return composeFocusedStarter(recipe,projectName.trim(),id);
   const sequenceRole=(role,name,duration)=>titleSequence({role,name,detail:role==='opening'&&series?'Episode '+episode:
     role==='closing'?recipe.credits:'',seconds:duration},id);
-  const opening=sequenceRole('opening',projectName.trim().slice(0,64),3);
+  const opening=recipe.openingDetail?titleSequence({role:'opening',name:projectName.trim().slice(0,64),
+    detail:'Episode '+episode+' · '+recipe.openingDetail,seconds:3},id):sequenceRole('opening',projectName.trim().slice(0,64),3);
   const closing=sequenceRole('closing','End',3);
   const hasSeriesRecap=series&&episode>1;
-  const secondEpisode=hasSeriesRecap?{
+  const secondEpisode=hasSeriesRecap?(recipe.alternate??{
     ['The office at closing']:['An unexpected return','Mara: The log from last night is gone.'],
     ['Mara stays']:['Mara searches the office','Mara: If somebody took it, they knew where to look.'],
     ['Ellis listens']:['Ellis checks the radio','Ellis: Give me the time it stopped sending.'],
     ['A shared watch']:['Back on watch','At midnight, the beacon went dark again.']
-  }:{};
+  }):{};
   const world=generateSet(recipe.world,recipe.seed);
   if(world.measuredSet)world.measuredSet.name=recipe.where;
   const poseshift=recipe.key==='look-up'?.035:.018;
-  const actors=recipe.cast.map(([actor,name,art,x],index)=>({
-    id:actor,name,art:'assets/'+art+'.webp',x,depth:1.08,rig:defaultRig(),
-    mouth:art==='nia'?[.52,.33]:[.51,.29],
-    poses:[{time:3,x,depth:1.08,headAngle:-2+index*4},
-      {time:recipe.duration-4,x:x+poseshift*(index?-1:1),depth:1.05,headAngle:index?-3:3}]
-  }));
-  const scenes=[],shots=[],titles=[],sections=[];
+  const actors=recipe.cast.map(([actor,name,art,x],index)=>{
+    const base={id:actor,name,art:'assets/'+art+'.webp',x,depth:1.08,rig:defaultRig(),
+      mouth:art==='nia'?[.52,.33]:[.51,.29],
+      poses:[{time:3,x,depth:1.08,headAngle:-2+index*4},
+        {time:recipe.duration-4,x:x+poseshift*(index?-1:1),depth:1.05,headAngle:index?-3:3}]};
+    if(!recipe.performed)return base;
+    const sign=index?-1:1;
+    const marks=[[.435,.369],[.565,.367],[.5,.367],[.5,.373]];
+    return {...base,art:'assets/production/'+art+'.svg',voice:index?'deep':'warm',
+      depth:.98,lipMarks:marks,mouth:[.5,.37],mouthWidth:.13,
+      poses:[[3,0,1.04,-2],[8,.012,1.01,2],[12,.015,1.0,-4],[16,.009,1.02,3],
+        [20,.018,.98,-2],[24,.025,.98,4],[29,.028,1.02,0]].map(([time,shift,depth,angle])=>
+        ({time,x:x+shift*sign,depth,headAngle:angle*sign}))};
+  });
+  const scenes=[],shots=[],titles=[],lines=[],sections=[];
   const addGroup=(name,role)=>{
     const group={id:id(),name};
     scenes.push(group);
     sections.push({scene:group.id,role});
     return group.id;
   };
-  function addShot(scene,name,start,end,focal,target,move,beat,place='shared'){
+  function addShot(scene,name,start,end,focal,target,move,beat,place='shared',direction={}){
     const length=Math.round((end-start)*fps);
-    shots.push({id:id(),name,start,focal,target,...(place==='shared'?{frameY:target==='both'?-3:-8}:{}),...(move!=='hold'?{move,moveAmount:9}:{}),
+    shots.push({id:id(),name,start,focal,target,...(place==='shared'?{frameY:direction.frameY??(target==='both'?-3:-8)}:{}),...(move!=='hold'?{move,moveAmount:direction.moveAmount??9}:{}),
       edit:{length,inFrame:0,sourceLength:length},
-      canvasLinks:{scene,place,beat,...(place==='empty'?{cast:[]}:{})},
+      canvasLinks:{scene,place,beat,...(place==='empty'?{cast:[]}:{cast:direction.cast,lantern:direction.lantern})},
       ...(place==='empty'?{}:{lighting:{cast:Object.fromEntries(actors.map(actor=>
-        [actor.id,{...neutralLight,key:26,fill:18,color:recipe.color}])),
+        [actor.id,{...neutralLight,key:recipe.performed?39:26,fill:recipe.performed?13:18,side:actor.x<.5?'right':'left',color:recipe.color}])),
         practical:{...standardPractical,intensity:23,color:recipe.color}}})});
     return shots[shots.length-1].id;
   }
@@ -68,13 +77,17 @@ export function composeStarter({pack,episode=1,title},id){
   let index=0;
   for(const [name,entries] of recipe.scenes){
     const scene=addGroup(name,'story');
-    for(const [shot,at,focal,target,move,beat,card] of entries){
+    for(const [shot,at,focal,target,move,beat,card,direction] of entries){
       const end=beats[index+1]?.[1]??(recipe.duration-6);
       const [shotName,copy]=secondEpisode[shot]??[shot,card];
-      const shotId=addShot(scene,shotName,at+3,end+3,focal,target,move,secondEpisode[shot]?copy:beat);
+      const shotId=addShot(scene,shotName,at+3,end+3,focal,target,move,secondEpisode[shot]?copy:beat,'shared',direction);
       const text=copy.includes(': ')?copy.split(': ')[1]:copy;
       const detail=copy.includes(': ')?copy.split(': ')[0]:'';
-      titles.push({id:id(),text,detail,canvasShot:shotId,duration:Math.min(4,end-at-.75),start:at+3.5});
+      if(recipe.performed&&detail){
+        const speaker=actors.find(actor=>actor.name===detail);
+        lines.push({id:id(),actor:speaker.id,text,start:at+3.5,canvasShot:shotId,plannedDuration:end-at-.75,
+          takes:[],active:null,delivery:direction?.delivery});
+      }else if(text)titles.push({id:id(),text,detail,canvasShot:shotId,duration:Math.min(4,end-at-.75),start:at+3.5});
       index++;
     }
   }
@@ -83,13 +96,14 @@ export function composeStarter({pack,episode=1,title},id){
   titles.push(...closing.titles.map(item=>({...item,start:recipe.duration-3,canvasShot:closingShot})));
   return readProject({...blankProject({title:projectName.trim(),show:series?projectName.trim():'Lightek Studio'}),
     creator:{objective:recipe.objective,intent:recipe.summary},scene:recipe.where,duration:recipe.duration,
-    emptyStage:false,showChair:false,...world,procedural:{recipe:recipe.world,seed:recipe.seed},actors,shots,titles,
-    music:true,bpm:recipe.bpm,scoreNotes:recipe.notes.slice(),musicGain:.38,
+    emptyStage:false,showChair:false,...world,procedural:{recipe:recipe.world,seed:recipe.seed},actors,shots,titles,lines,
+    music:true,bpm:recipe.bpm,scoreNotes:recipe.notes.slice(),musicGain:recipe.performed?.29:.38,
     creativeCanvas:{version:1,scenes},timelineEdited:true,
     productionStarter:{key:recipe.key,revision:recipe.revision,episode,plannedSeconds:recipe.duration,sections,
       recap:hasSeriesRecap?'awaiting-reviewed-source':'not-required',
       reusableSequences:[opening.sequenceRole,closing.sequenceRole],
-      provenance:['Lightek Studio bundled portraits (Nia and Carter)','Original starter story, title cards and local score']}});
+      provenance:recipe.performed?['Original Mira and Jonah vector illustrations','Original procedural quay, screenplay and local score']:
+        ['Lightek Studio bundled portraits (Nia and Carter)','Original starter story, title cards and local score']}});
 }
 
 function composeFocusedStarter(recipe,title,id){

@@ -35,6 +35,18 @@ After the required first polished 30-second production earns founder acceptance,
 
 Architect these now so the initial deliverable will not be a dead end. Keep the first 30-second production mission and existing founder review gates unchanged. Sequence subsequent engineering and acceptance rather than claiming full film/series/trailer capabilities from the initial prototype. Evidence must include rendered excerpts/cuts, real project state, editable assets and actual user-facing workflows, not a mockup or checklist.
 
+## Founder extension: Story DNA and creative version-control operations
+
+Use Standard v1.4's DNA-inspired narrative model to design the internal sequence/continuity contract and original visual interaction. Provide creator-language actions with optional technical terms (e.g. Explore an alternative, Bring this scene into another story, Update this storyline from the latest canon). Do not require knowledge of Git or expose Git as the project data model. Reuse existing revision/graph engineering only where it meets the contract.
+
+Add a focused acceptance exercise in the subsequent production-format slice (not a replacement for the first polished production):
+- Define a new universe with rules, traceable character relationships, locations and events; establish a shared history and two productions in the same continuity. Render/preview their actual story excerpts. Prove chronology and editorial order can differ (e.g. a flashback).
+- Fork at a selected event, branch alternatives and spin-off, and compare shared ancestry, state differences and causal consequences. Introduce a contradiction on one branch and show a clear review/intentional-exception workflow rather than silently changing another branch.
+- Cherry-pick a selected scene/event or approved shot into another storyline/trailer, disclose dependencies/provenance and reject restricted or incompatible source material until reviewed. Preserve unrelated edits and the original cut.
+- Rebase an alternate development branch onto an updated approved baseline; show a real conflict and explicit resolution; merge compatible selected changes only after creative review, restore a prior revision without destructive rewriting. Verify all prior pinned/locked deliverables and branch histories remain intact.
+- Exercise LSI-assisted sequence/continuity checks with deterministic known fixtures; label uncertainty and distinguish intentional divergence from missing evidence. Exercise LMMI's proposed edits through the same real typed project operations as visual controls. No fictitious biological sequencing, fabricated creative decisions, or claim of actual preview/render if unavailable.
+- Retain immutable source revisions, scenario inputs, graph snapshots, actual UI recording, tests and evidence of the changed production. Record founder acceptance separately. No merge or release authorization is granted by this assignment.
+
 ## Phase A — diagnose and design
 - Read repository and Studio instructions, existing LMMI, AppKit UI, project format, local worker, rendering, voice, animation, editorial and backend contracts. Run the current product, create a fresh project and record where a novice gets stuck. Review the actual Mission 001/002 outputs and known defects using available source and playback evidence; never claim to have viewed unavailable assets.
 - Record workflow inventory: keep/rework/retire criteria, dependencies, risks, migration and rollback. Document a baseline journey (time, clicks/decisions, manual technical operations, errors and output). Do not count engineering commits as customer value.

@@ -1,5 +1,5 @@
 # The Lightek Studio Standard
-Version 1.3 | Adopted December 18, 2026 by founder direction
+Version 1.4 | Adopted December 18, 2026 by founder direction
 
 **Engineered by engineers. Designed for creatives. Accessible to everyone.**
 
@@ -43,6 +43,25 @@ LMMI must understand the type of production and help structure it before the cre
 **Recap and trailer intelligence:** LMMI should propose engaging, contextually coherent excerpts from the actual approved cuts, using narrative beat metadata, visual/audio quality, continuity and creator-supplied constraints. Recaps only draw from the authorized earlier episodes in the chosen continuity (including optional earlier-than-previous episode context); trailers default to spoiler-safe selection from approved promotional material or explicitly permitted scenes. Mark plot revelations, outcomes and context-dependent spoilers, including dialogue/audio, titles and imagery; exclude uncertain or restricted material until reviewed. Generate an editable cut with source timecodes, reasons, lengths, cue/audio transitions and a reviewable candidate. Never promise automatic spoiler detection is perfect, accidentally expose unpublished episodes/alternate continuities, publish without authorization, or invent source footage. Provide alternate cuts/lengths and allow user adjustments.
 
 **Narrative universes:** treat stories, series, seasons, episodes, scenes, characters and continuity as linked, reusable creative objects. Support explicit alternate storyline forks, canon/alternate continuity labels, what-if scenarios, spin-offs and controlled reuse of source scenes/assets. A fork retains provenance and starts from a chosen revision; branch-specific story facts, character states and overrides remain isolated. Shared asset inheritance is explicit: preview dependency impact, pin or update a revision intentionally, avoid unintended changes across continuities or previously approved cuts. Compare branches, explore alternatives without flattening the original, and promote/merge story changes only as an explicit creative decision with conflicts surfaced. Separate narrative branching (story choices) from technical production dependencies (evaluation graph); neither should destroy independent editable project state.
+
+## Story DNA and creative version control
+
+Founder direction: a universe is a connected, evolving narrative system, not an arbitrary collection of productions. Introduce a **DNA-inspired narrative sequence model (Story DNA)**. This is a computational metaphor for fiction and continuity, not biological DNA sequencing or a claim that a DNA algorithm proves artistic quality.
+
+Represent the universe's foundational facts, rules, characters, relationships, places and events as identifiable, versioned creative objects. An event contains participants, time/interval, location, prerequisite facts/events, affected character/world state, consequences, source revision and visibility/spoiler constraints. A continuity branch has explicit ancestry, ordered events and causal dependency relationships; support concurrent events, uncertain dates, flashbacks and different perspectives. Keep in-world chronology, editorial presentation order, publication order and production dependency graphs distinct. Do not require all stories to lie on one linear timeline. Show a human-readable sequence/relationship canvas with drill-down, not genetic notation or Git commands as the default experience.
+
+LTI supplies reliable versioning, dependency resolution and integrity; LSI contributes sequence-inspired comparison, alignment and state/causal-consistency techniques where independently validated; LMMI applies narrative context, editorial judgment and production operations; LI supplies reviewed knowledge where relevant. Nevaeh coordinates explicit, previewable operations against the same canonical project. Scientific methods are computational tools, not replacements for creative judgment. Contradictions, unknown facts and intentional exceptions must have distinct states.
+
+Support these original, approachable creative operations (technical names optional):
+- **Fork:** create a new independent continuity/project from a precise event or revision, retain ancestry and selected reusable assets, never rewrite original canon.
+- **Branch:** explore alternative events or creative edits, preserving the parent and branch-specific facts and overrides.
+- **Compare:** inspect common ancestry, sequence/relationship differences, downstream consequences and conflicts in context.
+- **Cherry-pick:** selectively adopt an event, shot, sequence or production edit into a different branch or trailer with its provenance, required context/dependencies, rights and spoiler restrictions; preview what will be copied, linked or excluded and surface incompatible dependencies.
+- **Rebase:** replay selected authored changes on a newer reviewed creative baseline; preview conflicts and impacted events; create a new revision with traceable ancestry. Do not silently rewrite shared history, overwrite existing cuts or automatically resolve incompatible story facts.
+- **Merge:** reconcile reviewed compatible changes explicitly, using common ancestry and conflict review; preserve original branches and revision references. A canon promotion requires an intentional creator decision.
+- **Restore:** reopen or restore a prior revision without destructive history loss, separately from deleting or unpublishing anything.
+
+Make crossovers, successive series, spin-offs, trailers, alternate timelines, and retellings reference the same underlying universe where appropriate. A promotional cut references approved source footage and its narrative lineage without changing canon. A new series can inherit approved world events and carry forward characters and relationships while forming its own story. Allow a creator to deliberately diverge from established continuity; identify the divergence and avoid accidental propagation. Shared assets may be pinned or reviewed for update, not implied to be globally mutable. Never automatically publish, promote a canon change, or overwrite a locked master. Retain provenance, revisions, access checks, and reversible approvals.
 
 ## Non-negotiable product rules
 1. Start with the creative objective, not technical tools, panels, templates or implementation terminology. Offer an understandable next action, immediate feedback and a clear finished state.

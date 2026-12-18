@@ -79,6 +79,7 @@ async function main() {
     assert.equal(await page.locator('.starter-workflows button').count(), 8);
     await capture('01-Launcher');
     await click('Film & Television');
+    await page.getByRole('region', {name: 'Production packs'}).waitFor();
     await capture('02-Film-Gallery');
     const samples = [];
     for (const pack of ['The Last Mile', 'Look Up', 'Harbour Light']) {
@@ -113,14 +114,19 @@ async function main() {
     await page.getByLabel('Story beat').fill('Mara explains why she cannot lock up after Ellis leaves.');
     await click('Preview framing');
     await click('Apply change');
-    await shot('Ellis listens').click();
-    await section('Cast and place');
-    const links = page.locator('[data-decision="canvas-link"]');
-    await links.getByLabel('Keep the whole cast connected').uncheck();
-    await links.getByLabel('Ellis', {exact: true}).check();
-    await click('Preview connections');
-    await click('Apply change');
-
+    const setCast = async (shotName, person) => {
+      await shot(shotName).click();
+      const form = page.locator('[data-decision="canvas-link"]');
+      if (!await form.isVisible()) await section('Cast and place');
+      await form.getByLabel('Keep the whole cast connected').uncheck();
+      await form.getByLabel(person, {exact: true}).check();
+      await click('Preview connections');
+      await click('Apply change');
+    };
+    await setCast('Mara offers her key', 'Mara');
+    await setCast('Ellis listens', 'Ellis');
+    await click('Performance');
+    await capture('07a-Performance');
     await click('People');
     await capture('07-Cast');
     await click('Places');
@@ -143,6 +149,7 @@ async function main() {
     await section('Assemble production');
     await click('Review assembled cut');
     assert.equal(await page.getByRole('region', {name: 'Cut review'}).locator('li').count(), 1);
+    await button('Save editable cut').scrollIntoViewIfNeeded();
     await capture('11-Assembly-Review');
     await download('Save editable cut', 'The-Spare-Key.ltkcut');
     await click('Close cut review');
@@ -166,6 +173,8 @@ async function main() {
     assert.equal(second.project.productionStarter.recap, 'awaiting-reviewed-source');
     assert.notEqual(second.project.shots[1].id, final.project.shots[1].id);
     assert.equal(second.project.titles[0].detail, 'Episode 2');
+    await page.getByText('Recap unavailable until you have an authorized, reviewed episode-one source.',
+      {exact: true}).scrollIntoViewIfNeeded();
     await capture('12-Independent-Episode');
 
     await open(final);

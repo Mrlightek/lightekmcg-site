@@ -1,3 +1,4 @@
+import {extendedVowel} from './lmmi-caribbean-phones.mjs';
 // Procedural vocal-tract study: bounded, authored articulator targets, a 1-D
 // variable-area acoustic guide, and a small pressure reservoir. Not a biomechanical
 // simulation, voice clone, learned model, or measured human anatomy.
@@ -18,7 +19,7 @@ const consonants={
   L:[.35,.48,.04,.84,.46,0],R:[.33,.40,.12,.59,.50,0],W:[.23,.20,.9,.33,.43,0],Y:[.26,.48,.04,.77,.40,0],
   F:[.22,.13,.05,.96,.16,0],V:[.22,.13,.05,.96,.16,0],TH:[.26,.30,.03,.91,.17,0],DH:[.26,.30,.03,.91,.17,0],
   S:[.22,.38,.03,.84,.14,0],Z:[.22,.38,.03,.84,.14,0],SH:[.28,.32,.45,.73,.17,0],ZH:[.28,.32,.45,.73,.17,0],
-  HH:[.48,.50,.04,.45,2.0,0],
+  HH:[.48,.50,.04,.45,2.0,0],UVR:[.45,.54,.05,.23,.19,0],
   P:[.25,.025,.03,.96,.045,0],B:[.25,.025,.03,.96,.045,0],
   T:[.28,.42,.03,.84,.045,0],D:[.28,.42,.03,.84,.045,0],
   K:[.32,.43,.05,.57,.045,0],G:[.32,.43,.05,.57,.045,0],
@@ -29,7 +30,9 @@ const stops=new Set(['P','B','T','D','K','G','CH','JH']);
 export function articulatorTarget(phone,progress=0){
   if(!Number.isFinite(progress)||progress<0||progress>1)throw new Error('Invalid articulation progress.');
   let values;
-  if(own(glides,phone)){
+  const extended=extendedVowel(phone,progress);
+  if(extended)values=extended.articulation;
+  else if(own(glides,phone)){
     const [a,b]=glides[phone].map(p=>vowels[p]),t=clamp((progress-.18)/.82,0,1);
     values=a.map((x,i)=>mix(x,b[i],t));
   }else if(own(vowels,phone))values=vowels[phone];
@@ -49,7 +52,7 @@ export function blendArticulators(a,b,t){
   if(!Number.isFinite(t)||t<0||t>1)throw new Error('Invalid articulation blend.');
   return Object.fromEntries(Object.keys(a).map(k=>[k,mix(a[k],b[k],t)]));
 }
-export const anatomyRevision=1;
+export const anatomyRevision=2;
 export const anatomyRate=48000;
 export function tractSectionCount(resonance){
   if(!Number.isFinite(resonance)||resonance<.75||resonance>1.3)throw new Error('Invalid tract resonance.');

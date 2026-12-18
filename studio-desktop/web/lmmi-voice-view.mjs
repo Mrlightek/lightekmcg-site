@@ -11,7 +11,7 @@ export function voiceSketchView(saved){
   const select=(label,key,choices,value)=>`<label>${label} <select data-voice-speech-${key}>${Object.entries(choices).map(([id,name])=>`<option value="${id}" ${id===value?'selected':''}>${escape(name)}</option>`).join('')}</select></label>`;
   return `<section class="voice-rack-card" aria-label="Original voice lab">
     <h3>Original voice lab · experimental</h3>
-    <p>Build and hear an original synthetic voice. Try a vowel, timed articulation or English speech. Pronunciation estimates are reviewable; natural-speech quality is still experimental.</p>
+    <p>Build and hear an original synthetic voice. Try a vowel, timed articulation or a speech study. Pronunciation estimates are reviewable; natural-speech quality is still experimental.</p>
     <div class="plan-actions"><button type="button" data-voice-foundation="lower">Lower foundation</button><button type="button" data-voice-foundation="higher">Higher foundation</button></div>
     <div class="plan-actions"><button type="button" data-voice-phrase="single" aria-pressed="${!v.phrase&&!v.speech}">Single vowel</button><button type="button" data-voice-phrase="study" aria-pressed="${Boolean(v.phrase)}">Articulation study</button></div>
     <div class="plan-actions"><label>Voice name <input data-voice-name maxlength="80" value="${escape(v.identity?.name??'')}" placeholder="Name your original voice"></label><button type="button" data-voice-save-name>Name voice</button></div>
@@ -23,11 +23,12 @@ export function voiceSketchView(saved){
     ${select('Regional profile','region',speechRegions,v.speech?.region??'general')}
     ${select('Language','language',speechLanguages,v.speech?.language??'en')}
     ${select('Speaking rhythm','cadence',Object.fromEntries(Object.entries(speechCadences).map(([id,c])=>[id,c.label])),v.speech?.cadence??'balanced')}
-    <p>Regional profiles are unreviewed. Rhythm and pronunciation are editable; selecting a region alone does not change the accent. Creole studies require a phonetic approximation for every word.</p>
+    <p>Regional profiles are unreviewed. Rhythm and pronunciation are editable; selecting a region alone does not change the accent. Spelling studies generate reviewable estimates; phonetic-only studies require a correction for every word.</p>
     <div class="plan-actions"><button type="button" data-voice-speech-prepare>Prepare speech</button></div>
     <p>${speechDictionarySize.toLocaleString('en-US')} local dictionary entries, plus Lightek terms and estimated pronunciation for new words.</p>
     ${plan?.estimatedWords.length?'<p role="status">Review estimated pronunciation: '+escape(plan.estimatedWords.join(', '))+'</p>':''}
-    <details><summary>Correct a pronunciation</summary><label>One word = phonemes per line <textarea data-voice-pronunciations maxlength="4000" rows="3" placeholder="nevaeh = N AH0 V EY1 AH0">${escape(Object.entries(v.speech?.pronunciations??{}).map(([word,phones])=>word+' = '+phones).join('\n'))}</textarea></label><p>Use the supported English ARPABET symbols with vowel stress 0, 1 or 2. Other languages are approximate phonetic studies, not native-language TTS. Prepare speech to apply.</p></details>
+    ${plan?.pronunciation.some(p=>p.source.startsWith('caribbean_'))?`<details><summary>Inspect language pronunciation</summary><ul>${plan.pronunciation.map(p=>`<li>${escape(p.word)}: ${escape(p.spokenPhones)} (${escape(p.source==='caribbean_rule_estimate'||p.source==='caribbean_vowel_study'?'estimate':'explicit or dictionary')})</li>`).join('')}</ul></details>`:''}
+    <details><summary>Correct a pronunciation</summary><label>One word = phonemes per line <textarea data-voice-pronunciations maxlength="4000" rows="3" placeholder="nevaeh = N AH0 V EY1 AH0">${escape(Object.entries(v.speech?.pronunciations??{}).map(([word,phones])=>word+' = '+phones).join('\n'))}</textarea></label><p>Use supported LMMI phone symbols (English ARPABET plus extensions in the vocal intelligence guide) with vowel stress 0, 1 or 2. All regional and language studies require listening review. Prepare speech to apply.</p></details>
     ${v.speech?'<p>Speech prepared: '+escape(v.speech.text)+'</p>':''}
     ${v.phrase?'<p>'+v.phrase.map(segment=>segment.sound+' · '+segment.ms+' ms').join(' / ')+'</p>':''}
     ${range('Pitch','pitch',36-(v.phrase?Math.min(0,...v.phrase.map(segment=>segment.offset)):0),76-(v.phrase?Math.max(0,...v.phrase.map(segment=>segment.offset)):0),1)}

@@ -51,5 +51,5 @@ for(const [region,language] of [['haiti','ht'],['dominica','kweyol-dm']]){
 for(const patch of [{region:'__proto__'},{language:'xx'},{cadence:'invalid'},{region:null},{cadence:2}])
  assert.throws(()=>planSpeech({...speech,...patch},48));
 assert.equal(Object.keys(speechCadences).length,4);
-assert.equal(Object.keys(speechLanguages).length,3);
+assert.equal(Object.keys(speechLanguages).length,7);
 console.log('Mission 001.2D: regional labels, independent cadence, Unicode phonetic study, no silent English fallback, deterministic PCM and canonical persistence passed.');

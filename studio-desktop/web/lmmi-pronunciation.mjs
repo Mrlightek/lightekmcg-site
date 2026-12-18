@@ -1,3 +1,4 @@
+import {extendedVowels,extendedConsonants} from './lmmi-caribbean-phones.mjs';
 import shard0 from './lmmi-lexicon/cmu-00.mjs';
 import shard1 from './lmmi-lexicon/cmu-01.mjs';
 import shard2 from './lmmi-lexicon/cmu-02.mjs';
@@ -28,13 +29,15 @@ function entries(){
 }
 const vowels=new Set('AA AE AH AO EH ER IH IY UH UW AY AW EY OW OY'.split(' '));
 const consonants=new Set('M N NG L R W Y F V TH DH S Z SH ZH HH P B T D K G CH JH'.split(' '));
+for(const p of extendedVowels)vowels.add(p);
+for(const p of extendedConsonants)consonants.add(p);
 const wordShape=/^\p{L}+(?:'\p{L}+)*$/u;
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 export function validatePronunciation(raw){
   if(typeof raw!=='string'||raw.length>180)throw new Error('Enter a bounded phoneme sequence.');
   const phones=raw.trim().toUpperCase().split(/\s+/);
   if(!phones.length||phones.length>40||!phones.every(p=>consonants.has(p)||(/[012]$/.test(p)&&vowels.has(p.slice(0,-1)))))
-    throw new Error('Use English ARPABET phones, with vowel stress 0, 1 or 2.');
+    throw new Error('Use supported LMMI phones, with vowel stress 0, 1 or 2.');
   return phones.join(' ');
 }
 export function normalizeOverrides(value){

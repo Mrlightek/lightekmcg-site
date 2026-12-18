@@ -51,7 +51,7 @@ for(let i=0;i<1000;i++)p=advanceAirPressure(p,0,.9).pressure;
 const closed=p,opened=advanceAirPressure(closed,1,.9);
 assert.ok(closed>.8&&opened.flow>.8&&opened.pressure<closed);
 const speech={text:'My bright blue moon. Peter took time to sing.',delivery:'warm',rate:1};
-const plan=planSpeech(speech,48);assert.equal(plan.version,5);assert.equal(plan.anatomyRevision,1);
+const plan=planSpeech(speech,48);assert.equal(plan.version,7);assert.equal(plan.anatomyRevision,2);
 assert.ok(plan.segments.every(s=>s.articulation.start&&s.articulation.end));
 for(const foundation of ['lower','higher']){
   const profile=newVoiceSketch(foundation),r=renderSpeech(speech,profile);

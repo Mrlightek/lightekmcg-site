@@ -68,3 +68,5 @@ jobs:
           python studio-desktop/test/lmmi-mission-001-2-acoustic-learning.py
           python studio-desktop/test/lmmi-mission-001-2-transitions.py
           python studio-desktop/test/lmmi-mission-001-2-expression.py
+          python studio-desktop/test/lmmi-mission-001-2-listening-review.py
+          python studio-desktop/test/lmmi-mission-001-2-blind-audition.py

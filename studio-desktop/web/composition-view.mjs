@@ -18,10 +18,12 @@ export function productionCutMarkup(project,selection){
     (starter.reusableSequences.length?' · Opening, story and closing included':'')+
     (starter.recap==='awaiting-reviewed-source'?' · Recap unavailable pending reviewed prior episode':'')+'</p>':'';
   return '<section class="creative-cut" aria-label="Production cut"><header><h2>Production cut</h2><output>'+
-    seconds(frames)+'</output></header>'+budget+'<div class="creative-picture-cut">'+shots.map(shot=>
-    '<button type="button" data-creative="pick-shot" value="'+escape(shot.id)+'" title="'+escape(shot.item.name)+'" style="flex-basis:'+
-      100*shot.length/frames+'%" aria-pressed="'+String(selection===shot.id)+'">'+escape(shot.item.name)+'</button>').join('')+
-    '</div>'+bars(dialogueTrack(project),'Dialogue','voice')+bars(scoreTrack(project),'Music','score')+'</section>';
+    seconds(frames)+'</output></header>'+budget+'<div class="creative-tracks"><div class="creative-picture-cut" aria-label="Picture">'+shots.map(shot=>
+    '<button type="button" data-creative="pick-shot" data-live-shot="'+escape(shot.id)+'" value="'+escape(shot.id)+'" title="'+
+    escape(shot.item.name)+'" style="left:'+100*shot.start/frames+'%;width:'+100*shot.length/frames+'%" aria-pressed="'+
+    String(selection===shot.id)+'">'+escape(shot.item.name)+'</button>').join('')+
+    '</div>'+bars(dialogueTrack(project),'Dialogue','voice')+bars(scoreTrack(project),'Music','score')+
+    '<div class="creative-playhead" aria-hidden="true"></div></div></section>';
 }
 
 export function compositionMarkup(project,selection,affected=[]){
@@ -38,6 +40,12 @@ export function compositionMarkup(project,selection,affected=[]){
     '<form data-decision="wardrobe"><input type="hidden" name="actor" value="'+escape(actor.id)+'">'+
     '<label>'+escape(actor.name)+' wardrobe layer opacity<input type="range" name="opacity" min="0" max="1" step=".05" value="'+
     actor.layers.torso.opacity+'"></label><button type="submit">Preview wardrobe</button></form>').join('');
+  const lantern=world.procedural?.recipe==='quay'&&!world.emptyStage&&cast.length?
+    node('Lantern action',cast.find(actor=>actor.id===shot.item.canvasLinks?.lantern)?.name??'No performer',
+      '<form data-decision="canvas-lantern"><label>Lantern performer<select name="actor" aria-label="Lantern performer"><option value="">None</option>'+
+      cast.map(actor=>'<option value="'+escape(actor.id)+'"'+(actor.id===shot.item.canvasLinks?.lantern?' selected':'')+'>'+
+        escape(actor.name)+'</option>').join('')+'</select></label><button type="submit">Preview lantern action</button></form>',
+      cast.some(actor=>actor.id===shot.item.canvasLinks?.lantern)):'';
   const lighting='<div class="creative-actions">'+control('light-look','Warm','warm')+
     control('light-look','Cool','cool')+control('light-look','Soft daylight','soft')+'</div>';
   return '<section class="composition" aria-label="Composition"><svg class="composition-edges" aria-hidden="true"></svg><div class="composition-inputs">'+
@@ -46,10 +54,10 @@ export function compositionMarkup(project,selection,affected=[]){
     node('World',world.emptyStage?'Empty stage':world.measuredSet?.name??world.procedural?.recipe??'Stage',
       control('step','Choose setting','Place'),!world.emptyStage)+
     node('Camera',shot.item.focal+' mm',control('step','Edit framing on Story','Story'))+
-    node('Lighting',shot.item.lighting?'Authored light':'Stage default',lighting)+
+    node('Lighting',shot.item.lighting?'Authored light':'Stage default',lighting)+lantern+
     node('Performance and audio',[lines.length?lines.length+' lines':'No dialogue',music?'Music':'No music'].join(' · '),
       control('step','Edit performance','Performance'),lines.length>0||music)+
-    '</div><div class="composition-shot"><canvas width="320" height="180" data-shot-thumbnail="'+shot.start+'"></canvas><h2>'+
+    '</div><div class="composition-shot" data-shot-drop="'+escape(shot.id)+'" data-live-shot="'+escape(shot.id)+'"><canvas width="320" height="180" data-shot-thumbnail="'+shot.start+'"></canvas><h2>'+
     escape(shot.item.name)+'</h2>'+seconds(shot.length)+'</div><div class="composition-outputs">'+
     node('Stage preview','Current project')+node('Production cut',board.shots.length+' shots')+
     '</div></section>'+(affected.length?'<section class="composition-impact"><h2>Affected shots</h2><ul>'+

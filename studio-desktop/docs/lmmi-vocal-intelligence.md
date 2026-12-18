@@ -78,3 +78,8 @@ Retrieved and analyzed 10 actual licensed-source Haitian WAVs (69.69225s), retai
 ## Mission 001.2J — offline phoneme alignment proposals
 
 Added canonical pronunciation planning plus acoustic-duration semi-Markov alignment, optional silence and explicit review-to-manifest adapter. Nine actual Haitian pilot clips yielded 458 proposed speech-phone intervals plus 44 pauses; one numeral transcript blocked. No verified boundaries or speaker groups, no real model fitted. [Mission 001.2J](lmmi-phoneme-alignment.md). Synthetic alignment tests and acoustic regression passed; no new voice audition or founder acceptance. Keep draft.
+
+
+## Mission 001.2K — learned coarticulation research
+
+Added pooled nine-knot adjacent-phone acoustic curves with held-out baseline comparisons, native continuous boundary target synthesis and explicit learned/unlearned coverage. Actual Haitian pilot measured 423 unreviewed candidate boundaries (228 distinct ordered pairs), 3,807 windows; no human training or naturalness claim. Synthetic integration, acoustic, alignment and prosody regressions passed. [Contract](lmmi-coarticulation.md). No default Studio renderer changes, release, singing or rap until listening acceptance.

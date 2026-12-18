@@ -2,6 +2,7 @@
 // No stored waveform, concatenation, external inference or fallback.
 import {planSpeech} from './lmmi-speech.mjs';
 import {applyLearnedProsody} from './lmmi-learned-prosody.mjs';
+import {createTransitionPlan,transitionAt,transitionPitchAt} from './lmmi-coarticulation.mjs';
 const RATE=24000,N=1024,HOP=240,BANDS=64,TAU=2*Math.PI;
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 const lerp=(a,b,t)=>a+(b-a)*t;
@@ -45,7 +46,7 @@ function envelope(t,f,profile){
   return Math.pow(10,db/20);
 }
 function rms(x){let s=0;for(const v of x)s+=v*v;return Math.sqrt(s/x.length);}
-export function renderAcousticSpeech(speech,profile,model,{allowFixture=false,seed=58169}={}){
+export function renderAcousticSpeech(speech,profile,model,{allowFixture=false,seed=58169,requireLearnedTransitions=false}={}){
   if(model?.kind!=='lmmi-pooled-acoustic'||model.version!==1||model.sample_rate!==RATE||model.bands!==BANDS||
     model.acceptance!=='research_only'||!(model.evidence==='reviewed_speech'||allowFixture&&model.evidence==='synthetic_fixture')||
     model.prosody?.corpus_sha256!==model.corpus_sha256||model.prosody?.evidence!==model.evidence)
@@ -66,6 +67,7 @@ export function renderAcousticSpeech(speech,profile,model,{allowFixture=false,se
   }
   plan=applyLearnedProsody(plan,model.prosody,lang,profile.pitch,{allowFixture});
   if(plan.learnedProsody.matched!==plan.learnedProsody.total)throw new Error('Prosody coverage missing');
+  const transitionPlan=createTransitionPlan(plan,model,lang,{requireLearnedTransitions});
   const count=plan.durationMs*24,output=new Float64Array(count+N),weights=new Float64Array(count+N),phase=new Float64Array(count+N);
   let si=0;
   const segmentAt=sample=>{
@@ -75,7 +77,7 @@ export function renderAcousticSpeech(speech,profile,model,{allowFixture=false,se
   // Integrate phase at sample rate, so every overlap uses the same excitation phase.
   for(let i=0;i<phase.length;i++){
     const s=segmentAt(i),u=clamp((i/24-s.startMs)/s.ms,0,1);
-    const f=midi(lerp(s.pitch,s.pitchEnd,u)+profile.vibrato*.3*Math.sin(TAU*i/RATE*5));
+    const f=midi(transitionPitchAt(i/24,si,transitionPlan,lerp(s.pitch,s.pitchEnd,u))+profile.vibrato*.3*Math.sin(TAU*i/RATE*5));
     phase[i]=(i?phase[i-1]:0)+TAU*f/RATE;
   }
   si=0;let state=seed|0;
@@ -88,7 +90,8 @@ export function renderAcousticSpeech(speech,profile,model,{allowFixture=false,se
       for(let j=0;j<N;j++)if(frameStart+j>=0&&frameStart+j<count)weights[frameStart+j]+=window[j];
       continue;
     }
-    const t=targetAt(phones[s.phone],u),f=midi(lerp(s.pitch,s.pitchEnd,u));
+    const base=targetAt(phones[s.phone],u),tx=transitionAt(center/24,si,transitionPlan,base,phones);
+    const t=tx?.target??base,f=midi(transitionPitchAt(center/24,si,transitionPlan,lerp(s.pitch,s.pitchEnd,u)));
     const harmonic=new Float64Array(N),noise=new Float64Array(N),imag=new Float64Array(N);
     const amplitudes=Array.from({length:Math.min(140,Math.floor(10500/f))},(_,i)=>envelope(t,(i+1)*f,profile));
     for(let j=0;j<N;j++){
@@ -102,7 +105,7 @@ export function renderAcousticSpeech(speech,profile,model,{allowFixture=false,se
     ifft(noise,imag);
     const hr=Math.max(1e-9,rms(harmonic)),nr=Math.max(1e-9,rms(noise));
     const v=clamp(t.voicing*(1-profile.breath*.5),0,1);
-    const gain=.09*Math.pow(10,t.energy_db/20)*s.gain;
+    const gain=.09*Math.pow(10,t.energy_db/20)*(tx?lerp(s.gain,tx.boundaryGain,tx.weight):s.gain);
     for(let j=0;j<N;j++){
       const i=frameStart+j;if(i<0||i>=count)continue;
       output[i]+=window[j]*gain*(Math.sqrt(v)*harmonic[j]/hr+Math.sqrt(1-v)*noise[j]/nr);weights[i]+=window[j];
@@ -114,5 +117,5 @@ export function renderAcousticSpeech(speech,profile,model,{allowFixture=false,se
     const fade= Math.min(1,i/120,(count-1-i)/120);
     return Math.tanh(output[i]/Math.max(weights[i],1e-9))*fade;
   });
-  return {plan:{...plan,acousticGenerator:{revision:1,evidence:model.evidence,language:lang,acceptance:'research_only',seed}},pcm};
+  return {plan:{...plan,acousticGenerator:{revision:model.transitions?2:1,evidence:model.evidence,language:lang,acceptance:'research_only',seed,transitionCoverage:transitionPlan.coverage}},pcm};
 }

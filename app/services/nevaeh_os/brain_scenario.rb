@@ -102,7 +102,7 @@ module NevaehOs
             status = "collecting"
           else
             result = Brain.call(actor: actor, site: site, capability: cap, payload: inputs)
-            reply = BrainConversation.response(BrainConversation.describe(cap, result), cap, result.merge(scenario_id: row.id))
+            reply = BrainConversation.response(BrainConversation.describe(cap, result, include_details: false), cap, result.merge(scenario_id: row.id))
             status = "ready"
           end
           row.update!(plan: [{"capability" => cap, "inputs" => inputs}], status: status)
@@ -116,14 +116,20 @@ module NevaehOs
     def clarification(cap, payload, id = nil)
       details = BrainLanguage.clarification(cap, payload)
       labels = details.fetch(:missing_inputs).map { |field| field.fetch(:label) }
-      message = "I'll use #{details.fetch(:systems).join(', ')} for this calculation. These are caller-supplied assumptions, not live measurements. Missing inputs: #{labels.join('; ')}."
+      message = "I'll use #{details.fetch(:systems).join(', ')} for this calculation. These are caller-supplied assumptions, not live measurements."
+      if labels.any?
+        details[:next_required_input] = details.fetch(:missing_inputs).first
+        message += " Next, please provide #{labels.first}."
+        remaining = labels.length - 1
+        message += " #{remaining} more #{remaining == 1 ? 'value is' : 'values are'} needed after that." if remaining.positive?
+      end
       if id
         details[:scenario_id] = id
-        message += " I saved scenario ##{id} for 24 hours. Reply Continue scenario ##{id}: followed by labeled values. You can provide them in separate messages."
+        message += " I saved scenario ##{id} for 24 hours. Reply Continue scenario ##{id}: followed by labeled values. You can give one value at a time, or include several labeled values."
       else
-        message += " Restate the request with all values."
+        message += " Restate the request with all values; remaining inputs: #{labels.join('; ')}."
       end
-      BrainConversation.response(message + " Use explicit units and USD. No action is authorized.", cap, details, "needs_input")
+      BrainConversation.response(message + " Include units where needed and use USD for money. No action is authorized.", cap, details, "needs_input")
     end
 
     def key!(value)

@@ -130,8 +130,9 @@ end
 
 %w[
   models/compute_provider models/provisioning_request models/lightek_vault/secret
-  services/lightek_people/lifecycle_access services/lightek_settings/site_domain
+  services/lightek_people/lifecycle_access services/lightek_settings/site_domain services/lightek_pwa/policy
   services/gatekeeper/hosting/access services/gatekeeper/website_owner_access
+  services/gatekeeper/cloud_provisioning services/gatekeeper/cloud_bootstrap
   services/gatekeeper/website_deployment services/gatekeeper/compute/linode_catalog_service
   services/gatekeeper/compute/staging_requests services/gatekeeper/compute/provisioning_execution_service
   services/godaddy/dns_service services/gatekeeper/website_dns_publication

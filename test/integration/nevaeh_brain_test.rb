@@ -430,8 +430,9 @@ class NevaehBrainTest < ActionDispatch::IntegrationTest
       "plans" => [{"id" => "g6-standard-1", "monthly_cents" => 500}]}
     label = "lab-#{SecureRandom.hex(4)}"
     command = "Spin up server #{label} on linode region us-test plan g6-standard-1 image linode/ubuntu24.04 budget 600 cents"
+    current_catalog = catalog
     Llm::Client.stub(:chat, ->(*) { flunk "Provisioning must not call Ollama" }) do
-      Gatekeeper::Compute::LinodeCatalogService.stub(:call, catalog) do
+      Gatekeeper::Compute::LinodeCatalogService.stub(:call, ->(**) { current_catalog }) do
         Gatekeeper::Compute::ProvisioningExecutionService.stub(:call, ->(**) { flunk "No allocation without confirmation" }) do
           assert_no_difference "GatekeeperNode.count" do
             result = ask_brain(command).fetch("brain_result")
@@ -445,12 +446,11 @@ class NevaehBrainTest < ActionDispatch::IntegrationTest
             post approve_dashboard_provisioning_request_path(request)
             assert_response :redirect
             assert_equal "pending", request.reload.approval_status
-            changed = catalog.merge("plans" => [{"id" => "g6-standard-1", "monthly_cents" => 550}])
-            Gatekeeper::Compute::LinodeCatalogService.stub(:call, changed) do
-              post approve_and_provision_dashboard_provisioning_request_path(request), params: {confirmation: label}
-              assert_response :redirect
-              assert_equal "pending", request.reload.approval_status
-            end
+            current_catalog = catalog.merge("plans" => [{"id" => "g6-standard-1", "monthly_cents" => 550}])
+            post approve_and_provision_dashboard_provisioning_request_path(request), params: {confirmation: label}
+            assert_response :redirect
+            assert_equal "pending", request.reload.approval_status
+            current_catalog = catalog
           end
         end
         request = ProvisioningRequest.find_by!(node_label: label)
@@ -477,49 +477,88 @@ class NevaehBrainTest < ActionDispatch::IntegrationTest
       "plans" => [{"id" => "g6-standard-1", "monthly_cents" => 500}]}
     label = "bootstrap-#{SecureRandom.hex(4)}"
     command = "Spin up server #{label} on linode region us-test plan g6-standard-1 image linode/ubuntu24.04 budget 600 cents and enroll"
+    GatekeeperNode.create!(name: "control-#{SecureRandom.hex(4)}", ip_address: "192.0.2.1",
+      ssh_user: "root", ssh_port: 22, owner: @actor, purpose: "test", status: "healthy")
+    # No provider network or Vault write: only these two external boundaries
+    # are replaced. Exercise the real approval, allocation and HTTP endpoints.
+    adapter = Object.new
+    adapter.define_singleton_method(:nodes) { [] }
+    captured = []
+    test_context = self
+    adapter.define_singleton_method(:provision_node) do |**opts|
+      captured << opts
+      cloud = YAML.safe_load(Base64.strict_decode64(opts.dig(:metadata, :user_data)))
+      payload = JSON.parse(cloud.fetch("write_files").first.fetch("content"))
+      test_context.assert_raises(Gatekeeper::CloudBootstrap::Pending) do
+        Gatekeeper::CloudBootstrap.exchange!(request_id: payload.fetch("request_id"),
+          token: payload.fetch("bootstrap_token"), remote_ip: "192.0.2.50")
+      end
+      {"id" => "987654", "label" => label, "ipv4" => ["192.0.2.50"], "status" => "running",
+        "region" => "us-test", "type" => "g6-standard-1"}
+    end
+    fake_credential = ->(**) { Gatekeeper::Compute::NodeCredentialService::Result.new("fixture-root", +"fixture-password") }
     Gatekeeper::CloudBootstrap.stub(:configuration!, config) do
       Gatekeeper::Compute::LinodeCatalogService.stub(:call, catalog) do
         Llm::Client.stub(:chat, ->(*) { flunk "Bootstrap must be native" }) do
-          result = ask_brain(command).fetch("brain_result")
-          refute result.fetch("agent_enrollment_verified")
-          request = ProvisioningRequest.find(result.fetch("provisioning_request_id"))
-          assert_equal "awaiting_allocation", result.fetch("enrollment_status")
-          request.update!(approval_status: "approved", execution_status: "provisioning",
-            metadata: request.metadata.merge("allocation_attempted" => true))
-          opts = Gatekeeper::CloudBootstrap.allocation_options!(request)
-          cloud = YAML.safe_load(Base64.strict_decode64(opts.dig(:metadata, :user_data)))
-          payload = JSON.parse(cloud.fetch("write_files").first.fetch("content"))
-          token = payload.fetch("bootstrap_token")
-          refute_includes request.reload.metadata.to_json, token
-          assert_raises(Gatekeeper::CloudBootstrap::Pending) do
-            Gatekeeper::CloudBootstrap.exchange!(request_id: request.id, token: token, remote_ip: "192.0.2.50")
-          end
-          node = GatekeeperNode.create!(owner: @actor, name: label, ip_address: "192.0.2.50",
-            ssh_user: "root", compute_provider: provider, provider: provider.name, provider_resource_id: "987654",
-            purpose: "test", status: "healthy", metadata: {"provisioning_request_id" => request.id})
-          request.update!(gatekeeper_node: node, execution_status: "succeeded",
-            metadata: request.metadata.merge("provider_resource_id" => "987654"))
-          assert_no_difference "NetworkManagedDevice.count" do
-            assert_raises(Gatekeeper::CloudBootstrap::Denied) do
-              Gatekeeper::CloudBootstrap.exchange!(request_id: request.id, token: token, remote_ip: "192.0.2.51")
+          Gatekeeper::Compute::Registry.stub(:build, adapter) do
+            Gatekeeper::Compute::NodeCredentialService.stub(:create!, fake_credential) do
+              result = ask_brain(command).fetch("brain_result")
+              refute result.fetch("agent_enrollment_verified")
+              request = ProvisioningRequest.find(result.fetch("provisioning_request_id"))
+              assert_equal "awaiting_allocation", result.fetch("enrollment_status")
+              assert_empty captured
+              assert_difference "GatekeeperNode.count", 1 do
+                post approve_and_provision_dashboard_provisioning_request_path(request), params: {confirmation: label}
+                assert_response :redirect
+              end
+              assert_equal "succeeded", request.reload.execution_status
+              node = request.gatekeeper_node
+              assert_equal @actor, node.owner
+              assert_equal "987654", node.provider_resource_id
+              assert_equal "succeeded", request.gatekeeper_operation.status
+              post approve_and_provision_dashboard_provisioning_request_path(request), params: {confirmation: label}
+              assert_equal 1, captured.size
+              cloud = YAML.safe_load(Base64.strict_decode64(captured.first.dig(:metadata, :user_data)))
+              payload = JSON.parse(cloud.fetch("write_files").first.fetch("content"))
+              token = payload.fetch("bootstrap_token")
+              refute_includes request.reload.metadata.to_json, token
+              refute_includes request.gatekeeper_operation.attributes.to_json, token
+
+              guest = open_session
+              guest.host! @site.host
+              guest.https!
+              exchange = ->(address) do
+                guest.post "/gatekeeper/cloud-bootstrap", params: {request_id: request.id},
+                  headers: {"Authorization" => "Bearer #{token}"}, env: {"REMOTE_ADDR" => address}, as: :json
+              end
+              assert_no_difference "NetworkManagedDevice.count" do
+                exchange.call("192.0.2.51")
+                assert_equal 401, guest.response.status
+              end
+              assert_difference "NetworkManagedDevice.count", 1 do
+                exchange.call("192.0.2.50")
+                assert_equal 201, guest.response.status
+              end
+              returned = guest.response.parsed_body
+              assert_equal "no-store", guest.response.headers["Cache-Control"]
+              assert node.reload.cloud_device.authenticate_enrollment_token?(returned.fetch("token"))
+              refute_includes request.reload.metadata.to_json, returned.fetch("token")
+              refute_equal returned.fetch("token"), token
+              exchange.call("192.0.2.50")
+              assert_equal 401, guest.response.status
+              assert_equal "credentials_issued_awaiting_fresh_telemetry", Gatekeeper::CloudBootstrap.status(request.reload)
+              %w[device_enroll device_heartbeat].each do |action|
+                attributes = {method_type: action, identifier: returned.fetch("identifier")}
+                attributes[:health_telemetry] = {cpu_percent: 1, memory_percent: 20} if action == "device_heartbeat"
+                guest.post "/gatekeeper/device", params: attributes,
+                  headers: {"Authorization" => "Bearer #{returned.fetch('token')}"}, as: :json
+                assert_equal 200, guest.response.status
+              end
+              result = ask_brain("Review server provisioning ##{request.id}").fetch("brain_result")
+              assert_equal "verified", result.fetch("enrollment_status")
+              assert result.fetch("agent_enrollment_verified")
             end
           end
-          assert_difference "NetworkManagedDevice.count", 1 do
-            returned = Gatekeeper::CloudBootstrap.exchange!(request_id: request.id, token: token, remote_ip: "192.0.2.50")
-            assert node.reload.cloud_device.authenticate_enrollment_token?(returned.fetch("token"))
-            refute_includes request.reload.metadata.to_json, returned.fetch("token")
-            refute_equal returned.fetch("token"), token
-          end
-          assert_raises(Gatekeeper::CloudBootstrap::Denied) do
-            Gatekeeper::CloudBootstrap.exchange!(request_id: request.id, token: token, remote_ip: "192.0.2.50")
-          end
-          assert_equal "credentials_issued_awaiting_fresh_telemetry", Gatekeeper::CloudBootstrap.status(request.reload)
-          device = node.reload.cloud_device
-          device.update!(status: "active", enrolled_at: 1.minute.ago, last_seen_at: Time.current)
-          ItServices::DeviceTelemetry.record!(device: device, payload: {"cpu_percent" => 1, "memory_percent" => 20})
-          result = ask_brain("Review server provisioning ##{request.id}").fetch("brain_result")
-          assert_equal "verified", result.fetch("enrollment_status")
-          assert result.fetch("agent_enrollment_verified")
         end
       end
     end

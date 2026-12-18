@@ -64,7 +64,22 @@ end
   Object.const_get(migration).new.migrate(:up)
 end
 
+# Cloud nodes already exist in the host application. Recreate only the
+# association's host schema here so the real binding validation can run.
+ActiveRecord::Schema.define do
+  create_table :gatekeeper_nodes do |table|
+    table.string :name
+    table.string :ip_address
+    table.string :ssh_user
+    table.integer :ssh_port, default: 22
+    table.string :status
+    table.references :owner, polymorphic: true
+  end
+  add_reference :network_managed_devices, :gatekeeper_node, foreign_key: true, index: {unique: true}
+end
+
 require ENDPOINT_REPO.join("app/models/application_record")
+require ENDPOINT_REPO.join("app/models/gatekeeper_node")
 class User < ApplicationRecord
   has_secure_password
 end

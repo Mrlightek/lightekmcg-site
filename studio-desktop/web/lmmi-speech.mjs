@@ -1,3 +1,4 @@
+import {anatomyRevision,articulatorTarget,blendArticulators,tractAreas,tractSectionCount,createTractGuide,advanceAirPressure} from './lmmi-vocal-anatomy.mjs';
 import {bundledVocabularyCount,normalizeOverrides,speechTokens,resolvePronunciation,validatePronunciation} from './lmmi-pronunciation.mjs';
 // Original, bounded English source/filter speech research. No samples, models, OS voice,
 // network, or borrowed speaker identity. Local pronunciation data is licensed separately.
@@ -108,7 +109,11 @@ export function planSpeech(speech,basePitch=54){
     phraseWord++;wordIndex++;
   }
   if(time>16000)throw new Error('Speech study exceeds 16 seconds; use a shorter line.');
-  return {version:3,text:speech.text,durationMs:time,segments,pronunciation,estimatedWords:estimates};
+  // Articulator endpoints are derived, not an independently editable timeline.
+  for(const segment of segments){
+    segment.articulation={start:articulatorTarget(segment.phone,0),end:articulatorTarget(segment.phone,1)};
+  }
+  return {version:4,anatomyRevision,text:speech.text,durationMs:time,segments,pronunciation,estimatedWords:estimates};
 }
 const hz=24000;
 const defaultFormants=[500,1500,2500];
@@ -145,6 +150,8 @@ export function renderSpeech(speech,profile){
   let phase=0,seed=0x5c51ac12,smoothPitch=profile.pitch,cursor=0,lastGlottal=0,dcIn=0,dcOut=0,smoothGain=0;
   let previous=[0,0,0],older=[0,0,0],a=[0,0,0],b=[0,0,0],gain=[0,0,0];
   let smoothed=[500,1500,2500],prevTarget=target('REST',0),nasal1=0,nasal2=0,noise1=0,noise2=0;
+  const sections=tractSectionCount(profile.resonance),guide=createTractGuide(sections);
+  let previousShape=articulatorTarget('REST'),pressure=0,lastFlow=0,openingArea=.5;
   const bw=[100,155,240],weights=[1,.85,.53];
   const radii=bw.map(w=>Math.exp(-Math.PI*w/hz));
   const nr=Math.exp(-Math.PI*105/hz),na=2*nr*Math.cos(2*Math.PI*260*profile.resonance/hz),nb=-nr*nr;
@@ -155,10 +162,11 @@ export function renderSpeech(speech,profile){
     if(segment.phone==='REST'){
       // A true pause, with all filter memories reset at its boundary.
       previous.fill(0);older.fill(0);nasal1=nasal2=noise1=noise2=dcIn=dcOut=smoothGain=lastGlottal=0;
-      prevTarget=target('REST',0);cursor+=count;continue;
+      prevTarget=target('REST',0);guide.reset();previousShape=articulatorTarget('REST');pressure=0;lastFlow=0;cursor+=count;continue;
     }
     const closure=own(stops,segment.phone),afterPause=index===0||plan.segments[index-1].phone==='REST';
     let noiseA=0,noiseB=0,noiseG=0;
+    let shape=segment.articulation.start;
     for(let j=0;j<count;j++){
       const pos=j/count,t=target(segment.phone,pos),blend=Math.min(1,j/(closure?48:216));
       if(next&&t.voice>.5&&next.voice>.5){
@@ -179,6 +187,20 @@ export function renderSpeech(speech,profile){
       const random=(seed>>>0)/2147483648-1;
       const derivative=(glottal-lastGlottal)*5;lastGlottal=glottal;
       const excitation=((glottal-.5*opening)*.72+derivative*(.22+profile.brightness*.19))*voice;
+      if(j%12===0){
+        shape=blendArticulators(previousShape,articulatorTarget(segment.phone,pos),Math.min(1,j/(closure?72:240)));
+        if(following&&t.voice>.5&&next.voice>.5)shape=blendArticulators(shape,following.articulation.start,Math.max(0,(pos-.65)/.35)*.25);
+        const areas=tractAreas(shape,sections);
+        guide.setAreas(areas);
+        openingArea=clamp(Math.min(...areas)/1.1+shape.velum*.7,0,1);
+      }
+      const air=advanceAirPressure(pressure,openingArea,Math.min(1,segment.gain*.85));
+      pressure=air.pressure;
+      const releaseFlow=Math.max(0,air.flow-lastFlow);lastFlow=air.flow;
+      // Existing formants retain intelligibility anchors; geometry contributes
+      // bounded radiated tract coloration, without replacing the entire renderer.
+      const guideInput=excitation*(.65+.35*air.flow);
+      const tractWave=(guide.step(guideInput)+guide.step(guideInput))*.5;
       let sum=0;
       if(j%12===0){
         for(let k=0;k<3;k++){
@@ -200,11 +222,13 @@ export function renderSpeech(speech,profile){
       const fadeIn=afterPause?Math.min(1,j/180):1;
       const fadeOut=!following||following.phone==='REST'?Math.min(1,(count-j-1)/300):1;
       smoothGain+=(segment.gain-smoothGain)*.008;
-      const signal=(sum*1.7*oral+ny*1.5*nasal+excitation*.16*(oral+.4*nasal)+turbulent*noise*2.7)*smoothGain;
+      const nasalCoupling=.75*nasal+.25*shape.velum;
+      const drive=.85+.3*pressure;
+      const signal=((sum*1.55*oral+tractWave*.9*oral*(1-shape.velum*.5)+ny*1.5*nasalCoupling+excitation*.16*(oral+.4*nasal))*drive+turbulent*noise*2.7*(1+Math.min(.3,releaseFlow*8)))*smoothGain;
       const ac=signal-dcIn+.995*dcOut;dcIn=signal;dcOut=ac;
       pcm[cursor+j]=Math.tanh(ac*1.4)*.85*fadeIn*fadeOut;
     }
-    prevTarget=target(segment.phone,1);cursor+=count;
+    prevTarget=target(segment.phone,1);previousShape=segment.articulation.end;cursor+=count;
   }
   return {plan,pcm};
 }

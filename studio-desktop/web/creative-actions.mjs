@@ -146,6 +146,13 @@ export function creativeChange(project,command,id){
       label='Use a '+expressions[command.feeling].label.toLowerCase()+' delivery for this line';
       break;
     }
+    case 'score-level': {
+      if(!project.music||!Number.isInteger(command.percent)||command.percent<0||command.percent>100)
+        throw new Error('Choose a score level from 0% to 100% for a project with music.');
+      next={...project,musicGain:command.percent/100};
+      label='Set the score level to '+command.percent+'%';
+      break;
+    }
     case 'music': {
       if(!['pulse','silence'].includes(command.mood))throw new Error('Choose a music setting.');
       const pattern=emptyPattern();
@@ -169,6 +176,8 @@ export function interpretCreative(request){
   const shots=/^(?:plan|draft) (\d{1,2})(?: |-)(?:seconds?|second scene)$/.exec(text);
   if(shots)return {kind:'coverage',seconds:Number(shots[1])};
   if(text==='add a quiet score')return {kind:'music',mood:'pulse'};
+  const level=/^set (?:the )?score(?: level)? to (\d{1,3})%$/.exec(text);
+  if(level)return {kind:'score-level',percent:Number(level[1])};
   if(text==='mute the music')return {kind:'music',mood:'silence'};
   if(text==='record the dialogue'||text==='generate dialogue')return {kind:'dialogue'};
   const alternate=/^explore an alternative called (.+)$/i.exec(request.trim());

@@ -3,7 +3,8 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 const fields=['log_duration_ms','relative_pitch_start_st','relative_pitch_end_st','relative_energy_db'];
 const featureNames=['bias','position','position_squared','stress','initial','final'];
-export function applyLearnedProsody(plan,model,language,basePitch,{allowFixture=false}={}){
+export function applyLearnedProsody(plan,model,language,basePitch,{allowFixture=false,rate=1}={}){
+  if(!Number.isFinite(rate)||rate<.75||rate>1.3)throw new Error('Invalid learned speech rate');
   if(model?.kind!=='lmmi-pooled-prosody'||model.version!==1||
     model.acceptance!=='research_only'||JSON.stringify(model.features)!==JSON.stringify(featureNames)||
     !(model.evidence==='reviewed_speech'||(allowFixture&&model.evidence==='synthetic_fixture'))||
@@ -24,7 +25,7 @@ export function applyLearnedProsody(plan,model,language,basePitch,{allowFixture=
         return b.reduce((a,v,j)=>a+v*x[j],0);
       };
       const [d,p,q,e]=fields.map(predict);
-      if(d!==null)result.ms=Math.round(clamp(Math.exp(d),15,1000));
+      if(d!==null)result.ms=Math.round(clamp(Math.exp(d)/rate,15,1000));
       if(p!==null)result.pitch=clamp(basePitch+clamp(p,-12,12),36,76);
       if(q!==null)result.pitchEnd=clamp(basePitch+clamp(q,-12,12),36,76);
       if(e!==null)result.gain=clamp(s.gain*Math.pow(10,clamp(e,-20,6)/20),0,1.25);

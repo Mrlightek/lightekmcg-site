@@ -83,3 +83,8 @@ Added canonical pronunciation planning plus acoustic-duration semi-Markov alignm
 ## Mission 001.2K — learned coarticulation research
 
 Added pooled nine-knot adjacent-phone acoustic curves with held-out baseline comparisons, native continuous boundary target synthesis and explicit learned/unlearned coverage. Actual Haitian pilot measured 423 unreviewed candidate boundaries (228 distinct ordered pairs), 3,807 windows; no human training or naturalness claim. Synthetic integration, acoustic, alignment and prosody regressions passed. [Contract](lmmi-coarticulation.md). No default Studio renderer changes, release, singing or rap until listening acceptance.
+
+
+## Mission 001.2L — conversational phrase prosody
+
+Added speaker-balanced phrase pitch and energy contour learning, learned internal pause timing with explicit coverage, and a speaking-rate fix in learned rendering. Held-out numeric comparisons and fixture-to-PCM tests are research evidence only. Nine quarantined Haitian clips yielded 18 candidate phrases, 4,421 windows, 2,092 periodic voiced windows and nine internal pauses (median 210 ms). No verified individual speaker groups, boundaries, conversational genre or human trained model; no authentic voice or listening acceptance claim. [Contract](lmmi-conversational-intelligence.md). Keep draft and keep singing/rap blocked.

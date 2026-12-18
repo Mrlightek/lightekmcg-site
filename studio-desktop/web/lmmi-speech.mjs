@@ -167,7 +167,7 @@ export function renderSpeech(speech,profile,learnedModel=null){
     const style=plan.speakingStyle, language=style.language==='en'?
       ({trinidad:'en-TT',jamaica:'en-JM',dominica:'en-DM'}[style.region]??'en'):
       style.language==='en-tt'?'en-TT':style.language;
-    plan=applyLearnedProsody(plan,learnedModel,language,profile.pitch);
+    plan=applyLearnedProsody(plan,learnedModel,language,profile.pitch,{rate:speech.rate});
   }
   const pcm=new Float32Array(plan.durationMs*24);
   let phase=0,seed=0x5c51ac12,smoothPitch=profile.pitch,cursor=0,lastGlottal=0,dcIn=0,dcOut=0,smoothGain=0;

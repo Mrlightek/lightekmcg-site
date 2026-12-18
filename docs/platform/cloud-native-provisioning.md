@@ -2,6 +2,16 @@
 
 Follow [The Lightek Standard](lightek-design-standard.md). With a direct super-admin session and fresh MFA, open **Dashboard → Infrastructure → Lightek Cloud → Set up a new server**, or tell Nevaeh **“I want to create a server.”** The guided setup uses the actual reviewed provider catalog. Choose the server name, location, size, OS and maximum monthly cost in USD; choose automatic enrollment when supported. Review the quoted price and type the exact server label to approve. Track allocation and enrollment independently under Recent server setup requests. For existing owned machines, use Connect a server I own. Use Check server health to prepare inventory, patch-status or backup-status checks without a command; confirm each prepared request and view the resulting receipt.
 
+Natural-language shortcuts also work with existing, exact server names:
+
+- "How is server lightek-dev-01?" reads scoped telemetry.
+- "Check updates on server lightek-dev-01" prepares a patch status check (approval required; no package is installed).
+- "Check inventory on server lightek-dev-01" and "Check backups on server lightek-dev-01" prepare other checks.
+- "Connect an existing server", "Check my server health", and "Track server setup requests" open the relevant guided controls.
+- "Track server setup for lightek-dev-02" opens the most recent owned native setup receipt with that exact label.
+
+If the named server cannot be uniquely matched within your account, use the fleet controls; Nevaeh does not guess. Expired quotes show a renewal instruction instead of an approval form. Review/reject the stale request before preparing a new quote. Never repurchase an allocated instance to repair its enrollment.
+
 Professional users may also give an exact native command:
 
     Spin up server lightek-dev-02 on linode region us-east plan g6-standard-1 image linode/ubuntu24.04 budget 1200 cents

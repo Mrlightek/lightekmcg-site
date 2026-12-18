@@ -23,6 +23,43 @@ module NevaehOs
     def reply(actor:, text:, context:, host:, mode:, request_key:, agent: nil)
       return unless text.is_a?(String) && text.length <= 4_000
 
+      prompt = text.strip.sub(/\A(?:hey |hi )?nevaeh[,:]\s*/i, "").sub(/\Aplease\s+/i, "")
+      if (named = /\A(?:how is|check health of|check the health of|show status of) server ([a-z0-9][a-z0-9.-]{0,62})[?!]?\z/i.match(prompt))
+        cap = Gatekeeper::CloudFleet::CAPABILITY
+        Agents.authorize!({"kind" => "capability", "intent" => cap, "agent_id" => agent.id}, actor) if agent
+        node = Gatekeeper::CloudFleet.owned_node_by_name!(actor: actor, name: named[1])
+        result = Gatekeeper::CloudFleet.snapshot(actor: actor, node_id: node.id)
+        return response(Gatekeeper::CloudFleet.describe(result), cap, result.merge(review_path: Rails.application.routes.url_helpers.dashboard_cloud_fleet_path), result.fetch(:status))
+      end
+
+      if (check = /\A(?:prepare |request )?check (?:for )?(updates|inventory|backups)(?: on| for) server ([a-z0-9][a-z0-9.-]{0,62})[?!]?\z/i.match(prompt))
+        cap = Gatekeeper::CloudActions::CAPABILITY
+        Agents.authorize!({"kind" => "capability", "intent" => cap, "agent_id" => agent.id}, actor) if agent
+        node = Gatekeeper::CloudFleet.owned_node_by_name!(actor: actor, name: check[2])
+        return response("Switch to Converse or Operate to prepare a check.", cap, nil, "planned") unless %w[converse operate 0 1].include?(mode.to_s)
+        action = {"updates" => "patch-check", "inventory" => "inventory", "backups" => "backup-check"}.fetch(check[1].downcase)
+        op = Gatekeeper::CloudActions.prepare!(actor: actor, node_id: node.id, action: action, request_key: request_key)
+        result = Gatekeeper::CloudActions.summary(op)
+        message = op.status == "queued" ? "Check for #{check[1].downcase} on #{node.name} is ready for your approval. Nothing has run yet." : "Existing check for #{node.name}: #{result.fetch(:state).humanize}. Review the receipt."
+        return response(message, cap, result, result.fetch(:status))
+      end
+
+      if (tracking = /\A(?:track|review|show status of) (?:server )?(?:setup|provisioning) for ([a-z0-9][a-z0-9-]{2,31})[?!]?\z/i.match(prompt))
+        cap = Gatekeeper::CloudProvisioning::CAPABILITY
+        Agents.authorize!({"kind" => "capability", "intent" => cap, "agent_id" => agent.id}, actor) if agent
+        request = Gatekeeper::CloudProvisioning.request_by_name!(actor: actor, label: tracking[1])
+        result = Gatekeeper::CloudProvisioning.summary(request)
+        return response("Server #{request.node_label}: approval #{request.approval_status.humanize.downcase}; allocation #{request.execution_status.humanize.downcase}; enrollment #{result.fetch(:enrollment_status).humanize.downcase}. Review the receipt for details.", cap, result, result.fetch(:status))
+      end
+
+      if (guide = cloud_guide(prompt))
+        cap = guide.fetch(:capability)
+        Agents.authorize!({"kind" => "capability", "intent" => cap, "agent_id" => agent.id}, actor) if agent
+        Gatekeeper::CloudFleet.authorize!(actor)
+        result = {status: guide.fetch(:status), review_path: Rails.application.routes.url_helpers.dashboard_cloud_fleet_path(anchor: guide.fetch(:anchor)), action_authorized: false}
+        return response(guide.fetch(:text), cap, result, result.fetch(:status))
+      end
+
       if (review = /\A(?:nevaeh,\s*)?review server provisioning\s+#?([1-9]\d{0,17})[.!?]?\z/i.match(text.strip))
         cap = Gatekeeper::CloudProvisioning::CAPABILITY
         Agents.authorize!({"kind" => "capability", "intent" => cap, "agent_id" => agent.id}, actor) if agent
@@ -141,6 +178,21 @@ module NevaehOs
       response("Provide a JSON object after the /brain command.", cap, nil, "needs_input")
     rescue ArgumentError => error
       response(error.message, cap, nil, "needs_input")
+    end
+
+    # Fixed destinations only; never interpret generated URLs or commands.
+    def cloud_guide(prompt)
+      case prompt
+      when /\A(?:connect|register|add) (?:an? |my )?(?:existing |owned )?server[.!?]?\z/i
+        {capability: Gatekeeper::CloudFleet::CAPABILITY, status: "cloud_connect_guide", anchor: "cloud-connect",
+          text: "Connect your existing server to Gatekeeper monitoring. Registration alone does not grant remote access."}
+      when /\A(?:check|review) (?:my |our |the )?server health[.!?]?\z/i
+        {capability: Gatekeeper::CloudActions::CAPABILITY, status: "cloud_check_guide", anchor: "cloud-checks",
+          text: "Choose an enrolled server and the check you need. Gatekeeper will prepare it for approval; no change will run yet."}
+      when /\A(?:track|review|show) (?:my |our |the )?server (?:setup|provisioning) requests[.!?]?\z/i
+        {capability: Gatekeeper::CloudProvisioning::CAPABILITY, status: "cloud_tracking_guide", anchor: "cloud-provisioning-requests",
+          text: "Open your server setup requests to see approval, allocation and enrollment separately."}
+      end
     end
 
     def recognize(text)

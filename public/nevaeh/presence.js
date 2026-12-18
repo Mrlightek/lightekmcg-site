@@ -45,6 +45,15 @@ const renderReplyText=(node,result)=>{
  }else if(result.provider==='native'&&result.status==='cloud_setup_guide'){
   expected='/dashboard/infrastructure/cloud/setup';
   reviewLabel='Set up a server';
+ }else if(result.provider==='native'&&result.status==='cloud_connect_guide'){
+  expected='/dashboard/infrastructure/cloud#cloud-connect';
+  reviewLabel='Connect a server';
+ }else if(result.provider==='native'&&result.status==='cloud_check_guide'){
+  expected='/dashboard/infrastructure/cloud#cloud-checks';
+  reviewLabel='Choose a server check';
+ }else if(result.provider==='native'&&result.status==='cloud_tracking_guide'){
+  expected='/dashboard/infrastructure/cloud#cloud-provisioning-requests';
+  reviewLabel='Track server setup requests';
  }else if(result.provider==='native'&&result.status==='maintenance_evidence_review'){
   expected='/dashboard/infrastructure/cloud#cloud-maintenance-review';
   reviewLabel='Review maintenance evidence';

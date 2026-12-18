@@ -353,6 +353,17 @@ class NevaehBrainTest < ActionDispatch::IntegrationTest
         refute_includes growth.to_json, token
       end
       assert_equal dashboard_cloud_fleet_path, result.fetch("review_path")
+      assert_no_difference ["GatekeeperOperation.count", "ItDeviceMaintenanceAction.count"] do
+        named = ask_brain("Nevaeh, how is server #{node.name.upcase}?")
+        assert_equal "cloud_fleet_review", named.fetch("status")
+        assert_equal node.id, named.dig("brain_result", "nodes", 0, "id")
+        guide = ask_brain("Check my server health")
+        assert_equal dashboard_cloud_fleet_path(anchor: "cloud-checks"), guide.dig("brain_result", "review_path")
+        connection = ask_brain("Connect an existing server")
+        assert_equal dashboard_cloud_fleet_path(anchor: "cloud-connect"), connection.dig("brain_result", "review_path")
+        missing = ask_brain("Check updates on server no-such-#{SecureRandom.hex(4)}")
+        assert_equal "needs_input", missing.fetch("status")
+      end
       get dashboard_cloud_fleet_path
       assert_response :ok
       assert_select "a[href=?]", setup_dashboard_cloud_fleet_path
@@ -367,7 +378,12 @@ class NevaehBrainTest < ActionDispatch::IntegrationTest
           assert_response :see_other
         end
       end
-      prepared = ask_brain("Prepare cloud inventory on node ##{node.id}").fetch("brain_result")
+      prepared = nil
+      assert_no_difference "ItDeviceMaintenanceAction.count" do
+        assert_difference "GatekeeperOperation.count", 1 do
+          prepared = ask_brain("Check inventory on server #{node.name}").fetch("brain_result")
+        end
+      end
       assert_equal "awaiting_owner_approval", prepared.fetch("state")
       operation = GatekeeperOperation.find(prepared.fetch("operation_id"))
       assert_difference "ItDeviceMaintenanceAction.count", 1 do
@@ -470,6 +486,10 @@ class NevaehBrainTest < ActionDispatch::IntegrationTest
             assert_redirected_to dashboard_provisioning_request_path(request)
             assert_equal "pending", request.approval_status
             assert_equal 500, request.estimated_monthly_cost_cents
+            tracked = ask_brain("Track server setup for #{request.node_label}")
+            assert_equal request.id, tracked.dig("brain_result", "provisioning_request_id")
+            assert_equal dashboard_provisioning_request_path(request), tracked.dig("brain_result", "review_path")
+            assert_equal dashboard_cloud_fleet_path(anchor: "cloud-provisioning-requests"), ask_brain("Track server setup requests").dig("brain_result", "review_path")
             assert_no_difference "ProvisioningRequest.count" do
               post prepare_dashboard_cloud_server_path, params: fields
               assert_redirected_to dashboard_provisioning_request_path(request)
@@ -477,6 +497,20 @@ class NevaehBrainTest < ActionDispatch::IntegrationTest
             get dashboard_cloud_fleet_path
             assert_response :ok
             assert_select "#cloud-provisioning-requests a[href=?]", dashboard_provisioning_request_path(request)
+            request.update!(metadata: request.metadata.deep_merge(Gatekeeper::CloudProvisioning::KEY => {"quoted_at" => 16.minutes.ago.iso8601}))
+            get dashboard_provisioning_request_path(request)
+            assert_response :ok
+            assert_includes response.body, "This quote expired"
+            assert_select "form[action=?]", approve_and_provision_dashboard_provisioning_request_path(request), count: 0
+            post reject_dashboard_provisioning_request_path(request)
+            assert_redirected_to dashboard_provisioning_request_path(request)
+            assert_equal "cancelled", request.reload.execution_status
+            assert_difference "ProvisioningRequest.count", 1 do
+              post prepare_dashboard_cloud_server_path, params: fields.merge(request_key: SecureRandom.uuid)
+              assert_response :see_other
+            end
+            renewed = ask_brain("Track server setup for #{request.node_label}").fetch("brain_result")
+            refute_equal request.id, renewed.fetch("provisioning_request_id")
           end
         end
       end

@@ -93,6 +93,22 @@ module Gatekeeper
         provider.api_base_url, provider.credential_secret_slug].to_json)
     end
 
+    def request_by_name!(actor:, label:)
+      CloudFleet.authorize!(actor)
+      request = ProvisioningRequest.where(owner: actor, node_label: label.downcase)
+        .where("metadata -> 'native_cloud_provisioning' IS NOT NULL").order(id: :desc).first
+      raise ArgumentError, "No server setup request matches that name in your account." unless request
+      authorize_request!(actor, request)
+      request
+    end
+
+    def quote_expired?(request, now: Time.current)
+      quoted_at = request.metadata.to_h.dig(KEY, "quoted_at")
+      !quoted_at.is_a?(String) || Time.iso8601(quoted_at) < now - EXPIRES
+    rescue ArgumentError
+      true
+    end
+
     def authorize_request!(actor, request)
       CloudFleet.authorize!(actor)
       data = request.metadata.to_h.fetch(KEY) { raise ArgumentError, "Not a native provisioning request" }
@@ -111,7 +127,7 @@ module Gatekeeper
           request.node_label == inputs.fetch("label") && request.selected_region == inputs.fetch("region") &&
           request.selected_plan == inputs.fetch("plan") && request.selected_image == inputs.fetch("image") &&
           request.requested_node_count == 1 && request.estimated_monthly_cost_cents == data.fetch("quote_cents") &&
-          Time.iso8601(data.fetch("quoted_at")) >= EXPIRES.ago
+          !quote_expired?(request)
         raise ArgumentError, "Provisioning quote expired or configuration changed; prepare a new request"
       end
       data

@@ -2,6 +2,8 @@
 
 Version 1.0 · Founder directive, 2026-12-17
 
+**Powerful infrastructure, simple by design.**
+
 > The sophistication should be underneath the hood. The simplicity should be in the user's hands.
 
 Applies to the Business Operating System, Nevaeh, Gatekeeper, Studio, standalone clients, Cloud OS and future Lightek products. This is a normative engineering and product acceptance standard, not a claim that every current feature meets it.
@@ -36,6 +38,8 @@ Every new or materially changed workflow requires:
 7. Release discipline: develop → staging tagged candidate → approved tagged release → production via release workflow; main is the definitive source library. Follow existing CI, review and release gates.
 
 ## First implementation: Nevaeh and Gatekeeper
+
+A person should be able to ask about a server by its existing name without looking up its internal database ID. Offer an exact-match or selection path; never guess the intended machine. Keep the owner informed of actual progress and expiry, and never describe an already executed request as merely prepared.
 
 Start at Lightek Cloud: set up a server, connect an owned machine, check health, review maintenance, approve changes and track receipts. The guided setup and Nevaeh use the native provisioning service and reviewed catalog; no spend until the owner confirms the quote. Enrollment is separate from allocation and requires a fresh agent observation. Existing UTM registration is not automatic VM creation. See [native provisioning](cloud-native-provisioning.md).
 

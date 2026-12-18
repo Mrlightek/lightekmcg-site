@@ -49,7 +49,8 @@ class Dashboard::CloudFleetController < ApplicationController
       raise ArgumentError, "Choose a server name, location, size and operating system."
     end
     request = Gatekeeper::CloudProvisioning.prepare!(actor: current_user, inputs: inputs, request_key: @request_key)
-    redirect_to dashboard_provisioning_request_path(request), status: :see_other, notice: "Server plan ready. Nothing has been purchased."
+    message = request.execution_status == "awaiting_approval" ? "Server plan ready. Nothing has been purchased." : "Existing server setup request found. Review its current status."
+    redirect_to dashboard_provisioning_request_path(request), status: :see_other, notice: message
   rescue ArgumentError => error
     @setup_error = error.message
     @request_key = SecureRandom.uuid unless @request_key.match?(/\A[0-9a-f-]{36}\z/i)
@@ -62,8 +63,8 @@ class Dashboard::CloudFleetController < ApplicationController
     raise ArgumentError, "Choose a supported check." unless Gatekeeper::CloudActions::CHECKS.key?(action)
     operation = Gatekeeper::CloudActions.prepare!(actor: current_user, node_id: params.require(:node_id),
       action: action, request_key: params.require(:request_key))
-    redirect_to dashboard_cloud_fleet_path(anchor: "cloud-action-#{operation.id}"), status: :see_other,
-      notice: "Check prepared for your approval. Nothing has run yet."
+    message = operation.status == "queued" ? "Check prepared for your approval. Nothing has run yet." : "Existing check found. Review its current receipt."
+    redirect_to dashboard_cloud_fleet_path(anchor: "cloud-action-#{operation.id}"), status: :see_other, notice: message
   rescue ArgumentError
     redirect_to dashboard_cloud_fleet_path(anchor: "cloud-checks"), status: :see_other,
       alert: "Could not prepare this check. Choose an owned server with current agent telemetry and try again."

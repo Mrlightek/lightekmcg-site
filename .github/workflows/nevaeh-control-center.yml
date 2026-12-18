@@ -197,6 +197,7 @@ jobs:
       - run: node --check public/nevaeh/stage.js
       - run: node --check public/nevaeh/voice.js
       - run: node --check public/nevaeh/presence.js
+      - run: node --test test/javascript/nevaeh_cloud_guides_test.cjs
       - run: node --check public/nevaeh/os.js
       - run: node --check public/nevaeh/guide.js
       - run: node --check public/lightek/nevaeh/control-center.js

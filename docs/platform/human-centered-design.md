@@ -1,4 +1,4 @@
-# Lightek foundational design standard — Human freedom by design (v1.0)
+# Lightek foundational design standard — Human freedom by design (v1.1)
 
 **Founder-approved product direction · 2026-12-18**
 
@@ -37,6 +37,21 @@ flowchart TD
 - Preserve keyboard, assistive technology and direct manipulation paths, readable errors, drafts and explicit cancellation. Advanced editing, diagnostics and precision are discoverable, not compulsory. Offer defaults only when appropriate and disclose meaningful assumptions.
 - Do not assume one type of user, one creative workflow or one form of intelligence. Preserve manual alternatives and user-defined workflows. Software should help users express their intent, not force conformity to a particular industry UI.
 
+## Balanced advancement — the Lightek equation
+
+Every increase in engineering sophistication must produce a corresponding improvement in human capability, simplicity, accessibility or creative freedom. No feature is complete merely because an engine is more technically capable. Every change must identify the user's existing task, baseline steps/time/quality, the new outcome, and which burden moves from the person into the engine. Preserve existing workflows unless a separately reviewed change improves them. Security, honest evidence, consent and consequential approval are invariants, not friction to hide. Internal maintenance changes may preserve rather than alter the user experience; do not manufacture cosmetic UX changes to satisfy this gate.
+
+## Stable cognitive boundary and independently evolving engines
+
+The public interface is Nevaeh's brain, not an individual engine implementation. A UI, visual tool, desktop, web or mobile client invokes a stable goal or typed operation against canonical project/business state. Nevaeh resolves installed capabilities, builds a plan, coordinates them, and returns a structured, inspectable outcome. Each intelligence owns its implementation and may independently replace algorithms, solvers, renderers, storage adapters or internal workers. This is the V6-to-V8 principle: upgrading the engine does not require rebuilding the car around it.
+
+- Use a versioned capability registry and typed request/result envelopes. Stable capability IDs, input/output semantics, units, validation, evidence status, scope, errors, authorization requirements and provenance are the compatibility boundary. Engines advertise installed versions and readiness, not permissions; Nevaeh selects compatible implementations explicitly.
+- Keep domain schemas and canonical project/business data separate from private engine internals. Visual controls use the same operation contracts as conversation; local direct manipulation may use an in-process implementation for responsive previews, not a required chat or network round trip for every gesture. No UI code should import private solver, rendering or provider internals or branch on engine versions to decide ordinary workflows.
+- Compatible upgrades must pass shared contract fixtures, regression tests, representative end-to-end native-only journeys, and output-quality/performance comparisons. Introduce breaking contract changes only by explicit versioning, compatibility adapters, migration and rollback plans. Maintain old project readability. No arbitrary runtime module loading, automatic self-promotion or bypass of Gatekeeper/Dymond Bank authority.
+- Distinguish unavailable capability, unsupported input, stale evidence, planned action, approval needed, executing, verification failure and verified completion. Preserve the existing authoritative execution paths. Optional models are tools; deterministic capabilities must pass with Ollama stopped.
+- Separate engineering ownership: a team can improve one engine without redesigning the UI, weakening another engine, or changing the user's ordinary workflow. Cross-engine orchestration belongs to the brain, not UI scripts. Each engine can itself contain independently tested subcomponents behind its domain contract.
+- Acceptance demonstration: run the same saved project or authorized task using two compatible engine versions; unchanged user steps, operation IDs, canonical state semantics, safeguards and verification; show any intended quality or speed benefit and safe rollback. Do not infer successful interchangeability from this specification. Inventory existing hardwired adapters, migrate incrementally, and report actual implementation coverage.
+
 ## All intelligence engines
 
 | System | Engineering responsibility | Human-facing outcome |
@@ -63,6 +78,8 @@ These are design obligations, not an inventory of completed connections. Do not 
 - **Desktop, web, mobile, CLI and owned Linux:** same identity, permissions, evidence and vocabulary across surfaces; optional expert tools, no mandatory technical interface for ordinary supported work. Keep environment and release scopes explicit.
 
 ## Acceptance gates for every change
+
+For engine changes, include the balanced-advancement comparison and stable-contract compatibility evidence above; do not force a UI redesign merely because the engine changed.
 
 1. A representative user can start with a natural goal, discover the correct action and complete the real workflow without specialized jargon or unnecessary technical setup.
 2. Record unnecessary manual steps, repeated inputs, time to real useful outcome, errors, recoverability and user feedback. Preserve a reproducible signed-in workflow and previous baseline; do not score satisfaction from automated tests.

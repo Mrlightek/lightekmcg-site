@@ -59,6 +59,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         addCommand("Storyboard & Scene Manifest", "storyboard", to: plan)
         addCommand("Storyboard Chunk Queue", "chunk-queue", to: plan)
         addCommand("Nevaeh Director…", "nevaeh", to: plan)
+        addCommand("LMMI Production…", "nevaeh", to: plan)
         addCommand("New Scene", "new-scene", to: plan)
         addCommand("Open Project…", "open", to: plan)
         plan.addItem(.separator())

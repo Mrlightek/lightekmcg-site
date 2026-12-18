@@ -21,3 +21,4 @@ jobs:
           node-version: '22'
       - run: node --check studio-desktop/web/studio.mjs
       - run: node studio-desktop/test/documentary-production.mjs
+      - run: node studio-desktop/test/lmmi.mjs

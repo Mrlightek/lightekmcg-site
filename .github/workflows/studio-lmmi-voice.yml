@@ -5,6 +5,9 @@ on:
       - 'studio-desktop/web/**'
       - 'studio-desktop/test/lmmi-voice*.mjs'
       - 'studio-desktop/test/lmmi-mission-001*.mjs'
+      - 'studio-desktop/test/lmmi-mission-001*.py'
+      - 'studio-desktop/scripts/lmmi-*.py'
+      - 'studio-desktop/scripts/lmmi-voice-corpus.html'
       - 'studio-desktop/scripts/lmmi-mission-001*.mjs'
       - '.github/workflows/studio-lmmi-voice.yml'
   workflow_dispatch:
@@ -38,3 +41,30 @@ jobs:
           name: lmmi-mission-001-2-speech
           path: ${{ runner.temp }}/lmmi001-2
           if-no-files-found: error
+
+  conversation-acoustics:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install numerical runtime
+        run: python -m pip install numpy scipy
+      - name: Verify private corpus and native speech learning
+        run: |
+          python studio-desktop/test/lmmi-mission-001-2-immersion.py
+          python studio-desktop/test/lmmi-mission-001-2-conversation.py
+          python studio-desktop/test/lmmi-mission-001-2-corpus-intake.py
+          python studio-desktop/test/lmmi-mission-001-2-native-sequence.py
+          python studio-desktop/test/lmmi-mission-001-2-native-recognition.py
+          python studio-desktop/test/lmmi-mission-001-2-context.py
+          python studio-desktop/test/lmmi-mission-001-2-acoustic-learning.py
+          python studio-desktop/test/lmmi-mission-001-2-transitions.py
+          python studio-desktop/test/lmmi-mission-001-2-expression.py

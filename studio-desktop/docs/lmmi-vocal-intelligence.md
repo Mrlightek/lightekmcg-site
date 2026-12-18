@@ -120,3 +120,7 @@ Adds reviewed pronunciation variants, uniquely anchored provisional vocabulary d
 ## Mission 001.2S — natural speech immersion
 
 Adds private conversation upload, shared-identity multi-variety enrollment, native multi-profile acoustic/lexical candidate decoding, possible timed language switches and reviewed speaker-attributed turn learning. Repeated same-speaker language-change observations are descriptive, not decoder priors. Three downloaded research audio clips analyzed for signal/timing only; source speaker mapping and consent are unverified, no human model fitted. Synthetic conversation and regression checks only. [Contract and source audit](lmmi-natural-speech-immersion.md). No merge, release, singing or rap.
+
+## Mission 001.2T — conversational acoustic learning
+
+Adds conversation-only context duration correction and coarticulation targets gated on three training and two independent held-out calibration speakers and lower baseline error. Applies accepted targets in the existing original waveform generator. Same-speaker quiet-gap timing enables explicit mixed-language research auditions in a single synthesis pass; no learned zero-gap cross-profile bridge, automatic speaker separation, or language detection for generation. [Contract](lmmi-conversational-acoustic-learning.md). Synthetic fixture tests only, no human corpus admission, natural voice listening claim, merge, release, singing or rap.

@@ -570,9 +570,12 @@ class Corpus:
         out=self.root/(language+'-model.json')
         try:
             model=module('lmmi-train-conversation.py').fit(manifest)
+            model['immersion']=module('lmmi-train-immersion.py').fit(model,self.root,self.state)
             write(out,model)
             record.update(status='research_model',model_sha256=sha(out.read_bytes()),corpus_sha256=model['corpus_sha256'],
-                          founder_acceptance=False,message='Numeric browser-independent research fit; listening acceptance required.')
+                          founder_acceptance=False,immersion_timing=len(model['immersion']['languages'].get(language,{}).get('timing',{})),
+                          immersion_boundaries=len(model['immersion']['languages'].get(language,{}).get('boundaries',{})),
+                          message='Numeric browser-independent research fit; listening acceptance required.')
         except (ValueError, OSError) as e:
             record.update(status='blocked',message=str(e)[:300])
         self.save()
@@ -604,27 +607,56 @@ class Corpus:
         return {'status':'removed','language':participant['language'],'affected_profiles':sorted(languages),
                 'removed_conversations':len(removed_conversations)}
 
-    def audition(self,language,text):
+    def audition(self,language,text,second_language=None,second_text=None):
         if self.evidence!='reviewed_speech':raise ValueError('Synthetic fixtures cannot produce human voice auditions.')
-        text=required(text,'new audition text',500)
-        if language not in LANGS:raise ValueError('Unknown language')
-        record=self.state['training'].get(language,{})
-        model=self.root/(language+'-model.json')
-        if record.get('status')!='research_model' or sha(model.read_bytes())!=record.get('model_sha256'):
-            raise ValueError('No current trained research model for this variety.')
-        clean=lambda s:re.sub(r'[^\w]+',' ',s.casefold()).strip()
-        if any(c['language']==language and clean(c['text'])==clean(text) for c in self.state['clips'].values()):
-            raise ValueError('Use new audition words, not a corpus transcript.')
+        texts=[(language,required(text,'new audition text',240))]
+        mixed=second_language is not None or second_text is not None
+        if mixed:
+            if second_language==language:raise ValueError('Choose two different speech varieties.')
+            texts.append((second_language,required(second_text,'second audition line',240)))
         style={'en-TT':('en-tt','trinidad'),'en-JM':('en','jamaica'),'en-DM':('en','dominica'),
                'ht-native':('ht-native','haiti'),'jam-native':('jam-native','jamaica'),
-               'kweyol-dm-native':('kweyol-dm-native','dominica')}[language]
+               'kweyol-dm-native':('kweyol-dm-native','dominica')}
+        clean=lambda s:re.sub(r'[^\w]+',' ',s.casefold()).strip()
+        for lang,words in texts:
+            if lang not in LANGS:raise ValueError('Unknown language')
+            if any(c['language']==lang and clean(c['text'])==clean(words) for c in self.state['clips'].values()):
+                raise ValueError('Use new audition words, not a corpus transcript.')
         folder=self.root/'auditions'/uuid.uuid4().hex;folder.mkdir(mode=0o700,parents=True)
-        for family,seed in [('male',1234),('female',5678)]:
-            request=folder/(family+'.json')
-            write(request,{'speech':{'text':text,'language':style[0],'region':style[1],'delivery':'neutral','rate':1},
-                           'voiceDesign':{'family':family,'seed':seed,'name':'Lightek original '+family},
-                           'requireLearnedTransitions':True,'requireLearnedConversation':True})
-            subprocess.run(['node',str(HERE/'lmmi-render-acoustic.mjs'),str(model),str(request),str(folder/(family+'.wav'))],
-                           check=True,capture_output=True,timeout=120)
-        return {'folder':folder.name,'files':['male.wav','female.wav'],'founder_acceptance':False}
-
+        try:
+            if mixed:
+                # Fit both profiles together from the current authorized registry. No cached cross-profile model.
+                admitted=[c['admitted'] for c in self.state['clips'].values() if c['language'] in (language,second_language) and c['status']=='reviewed' and self.confirmed(c)]
+                source={'id':'lightek-opt-in','url':'local:lightek-opt-in','license':'Contributor opt-in pooled commercial training',
+                        'reviewer':'Lightek corpus intake','notice_path':self.notice.name,'notice_sha256':sha(self.notice.read_bytes()),
+                        'commercial_training_reviewed':True,'identity_policy':'pooled_no_imitation'}
+                # Manifest must be relative to the corpus root. Remove the temporary manifest after fitting.
+                manifest=self.root/('mixed-'+folder.name+'.json')
+                try:
+                    write(manifest,{'version':1,'evidence':self.evidence,'sources':[source],'clips':admitted})
+                    fitted=module('lmmi-train-conversation.py').fit(manifest)
+                    fitted['immersion']=module('lmmi-train-immersion.py').fit(fitted,self.root,self.state)
+                finally:manifest.unlink(missing_ok=True)
+                model=folder/'mixed-model.json';write(model,fitted)
+            else:
+                record=self.state['training'].get(language,{})
+                model=self.root/(language+'-model.json')
+                if record.get('status')!='research_model' or not model.is_file() or sha(model.read_bytes())!=record.get('model_sha256'):
+                    raise ValueError('No current trained research model for this variety.')
+            speech=[{'text':words,'language':style[lang][0],'region':style[lang][1],'delivery':'neutral','rate':1} for lang,words in texts]
+            for family,seed in [('male',1234),('female',5678)]:
+                request=folder/(family+'.json')
+                write(request,{'speech':speech if mixed else speech[0],
+                               'voiceDesign':{'family':family,'seed':seed,'name':'Lightek original '+family},
+                               'requireLearnedTransitions':True,'requireLearnedConversation':True,'requireLearnedImmersion':True})
+                subprocess.run(['node',str(HERE/'lmmi-render-acoustic.mjs'),str(model),str(request),str(folder/(family+'.wav'))],
+                               check=True,capture_output=True,timeout=120)
+            return {'folder':folder.name,'files':['male.wav','female.wav'],'founder_acceptance':False}
+        except subprocess.CalledProcessError as e:
+            shutil.rmtree(folder,ignore_errors=True)
+            # Surface the missing coverage error, not a fabricated voice or raw stack.
+            lines=e.stderr.decode(errors='replace').splitlines()
+            reason=next((x[7:] for x in lines if x.startswith('Error: ')),'Local synthesis failed.')
+            raise ValueError(reason[:300]) from e
+        except Exception:
+            shutil.rmtree(folder,ignore_errors=True);raise

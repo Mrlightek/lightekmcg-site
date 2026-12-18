@@ -76,7 +76,7 @@ def handler_for(corpus,token):
                 elif self.path=='/align':result=corpus.align(d['id'],d['text'])
                 elif self.path=='/approve':result=corpus.approve(d['id'],d['reviewer'],d['phones'],d['confirmed'])
                 elif self.path=='/train':result=corpus.train(d['language'])
-                elif self.path=='/audition':result=corpus.audition(d['language'],d['text'])
+                elif self.path=='/audition':result=corpus.audition(d['language'],d['text'],d.get('second_language'),d.get('second_text'))
                 else:return self.respond(404,{'error':'Not found'})
                 return self.respond(200,result)
             except (ValueError,KeyError,TypeError,EOFError,wave.Error,OSError,subprocess.SubprocessError) as e:

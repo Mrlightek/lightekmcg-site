@@ -46,6 +46,33 @@ export const starterRecipes=[
 ];
 
 starterRecipes.push(
+  {key:'last-lantern',revision:1,episodic:true,objective:'animation',format:'Episodic series',title:'The Last Lantern',
+   duration:34,range:'34 s pilot scene',summary:'At the edge of a storm, two ferry workers make sure the person coming home can find the pier.',
+   contents:'Original cast, night quay, editable dialogue, camera moves and score',
+   world:'quay',seed:119,where:'Port Mercy ferry quay',color:'#db9565',bpm:67,
+   credits:'Written, staged and scored in Lightek Studio',performed:true,openingDetail:'Port Mercy · Before dawn',
+   cast:[['mira','Mira','mira',.35],['jonah','Jonah','jonah',.65]],
+   scenes:[
+     ['Signal across the bay',[
+       ['Port Mercy after the storm',0,29,'both','left','Rain crosses the pier. One lamp is still burning.','Port Mercy · 4:17 AM',
+        {cast:[],moveAmount:15,frameY:-3}],
+       ['Mira counts the crossings',5,52,'mira','push','Mira watches the water between the boats.',
+        'Mira: The last ferry was due an hour ago.',{cast:['mira'],moveAmount:10,frameY:-8,delivery:'concerned'}],
+       ['Jonah hears a motor',11,62,'jonah','hold','Jonah looks down the dock, then shakes his head.',
+        'Jonah: Leave the light. She is still out there.',{cast:['jonah'],frameY:-7,delivery:'quiet'}]
+     ]],
+     ['Someone is coming home',[
+       ['Mira makes the call',17,65,'mira','push','A distant engine breaks through the rain.',
+        'Mira: Then we will be here when she comes.',{cast:['mira'],moveAmount:8,frameY:-9,delivery:'resolved'}],
+       ['The light stays on',23,34,'both','pull','They stay by the lamp and listen.',
+        '',{cast:['mira','jonah'],moveAmount:11,frameY:-6,lantern:'mira'}]
+     ]]
+   ],notes:[50,57,60,64,55,62,65,67,48,55,60,64,53,60,65,69],
+   alternate:{
+     'Mira counts the crossings':['Mira checks the tide','Mira: The rope is gone. The current took it.'],
+     'Jonah hears a motor':['Jonah spots the spare line','Jonah: We can tie up on the other side.'],
+     'Mira makes the call':['Mira leads the crossing','Mira: Bring the lantern. I will take the rope.']
+   }},
   {key:'night-frequency',revision:1,objective:'audio',format:'Soundtrack session',title:'Night Frequency',duration:16,
    range:'16 s editable cue',summary:'A slow synth pulse with a soft drum pattern for a night exterior.',
    contents:'Keys · bass · drum pattern · mixer',bpm:75,notes:[48,55,60,55,46,53,58,53,43,50,55,50,46,53,58,62]},

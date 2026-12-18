@@ -68,6 +68,9 @@ export function mountCreativeWorkspace(root,studio){
         button('Save reusable closing','starter-save-sequence','closing')+'</div></details>':'')+productionReviewMarkup(project)+'<form data-decision="music"><label>Scene music<select name="mood" aria-label="Scene music">'+
         options([['pulse','Quiet pulse'],['silence','Silence']],project.music?'pulse':'silence')+'</select></label>'+
         submit('Preview music choice')+'</form>'+
+        (project.creator?.objective==='animation'&&project.music?
+          '<form data-decision="score-level"><label>Score level (%)<input name="percent" type="number" min="0" max="100" value="'+
+          Math.round(project.musicGain*100)+'" required></label>'+submit('Review score level')+'</form>':'')+
         '<div class="creative-actions">'+button('Save editable project','save')+button('Save a recovery copy','recovery')+
         (caps.ffmpeg?button('Render MP4','export'):'')+'</div>'+
         (!caps.ffmpeg?'<p>Install FFmpeg to render an MP4 on this machine.</p>':'')+
@@ -231,6 +234,7 @@ export function mountCreativeWorkspace(root,studio){
           render();
         }finally{busy=false;}
       }else if(kind==='nevaeh')propose(interpretCreative(form.get('request')),true);
+      else if(kind==='score-level')propose({kind,percent:Number(form.get('percent'))});
       else if(kind==='wardrobe')propose({kind,actor:form.get('actor'),opacity:Number(form.get('opacity'))});
       else if(kind==='canvas-link')propose({kind,place:form.get('place'),
         cast:form.has('allPeople')?undefined:form.getAll('person')});

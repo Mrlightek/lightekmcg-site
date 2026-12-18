@@ -68,3 +68,8 @@ Engine tests use artificial marker signals to establish exact samples, joining, 
 ## Mission 001.2H — licensed speech learning
 
 Founder requires original synthesis rather than assembled recordings. See [Corpus learning contract](lmmi-corpus-learning.md). Adds offline pooled statistical prosody training from reviewed aligned recordings, speaker-disjoint evaluation and explicit numeric model rendering. No admitted human recordings, learned human model, verified naturalness or new audition claimed. Existing rejected renderer remains research-only. No merge, release, singing or rap pending founder acceptance.
+
+
+## Mission 001.2I — learned acoustic generator
+
+Retrieved and analyzed 10 actual licensed-source Haitian WAVs (69.69225s), retaining source notice and hash receipt. No phone alignments or unique speaker mapping in mirror rows: quarantine, not training. Added native spectral-envelope generator, pooled phase acoustic trainer, acquisition/audit and WAV render CLI. Synthetic-only end-to-end test, no real trained voice, no audition or quality claim. See [Mission 001.2I](lmmi-acoustic-generator.md). Keep draft; no singing, rap, merge or release without founder listening acceptance.

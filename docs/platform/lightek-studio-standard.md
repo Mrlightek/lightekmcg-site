@@ -63,6 +63,10 @@ Support these original, approachable creative operations (technical names option
 
 Make crossovers, successive series, spin-offs, trailers, alternate timelines, and retellings reference the same underlying universe where appropriate. A promotional cut references approved source footage and its narrative lineage without changing canon. A new series can inherit approved world events and carry forward characters and relationships while forming its own story. Allow a creator to deliberately diverge from established continuity; identify the divergence and avoid accidental propagation. Shared assets may be pinned or reviewed for update, not implied to be globally mutable. Never automatically publish, promote a canon change, or overwrite a locked master. Retain provenance, revisions, access checks, and reversible approvals.
 
+## LMMI music-first production engineering
+
+The founder approved prioritizing the W8 Music & Audio engine after the shared W1 composition foundation, rather than treating W8 as the final engineering stage. Use original songs and digital artists, then their music videos, to prove reusable vocal, musical, performance, character, lighting and compositing capabilities before full film and television production. This changes engineering priority, not launcher numbering or approval requirements. See the [LMMI music and audio mission](../../studio-desktop/docs/lmmi-music-audio-roadmap.md).
+
 ## Non-negotiable product rules
 1. Start with the creative objective, not technical tools, panels, templates or implementation terminology. Offer an understandable next action, immediate feedback and a clear finished state.
 2. Favor direct manipulation, previews and progressive disclosure. Advanced controls must remain available, but never be mandatory for the ordinary creative journey. Use original, coherent interface design; do not reproduce another proprietary application's interface.

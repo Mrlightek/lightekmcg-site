@@ -77,5 +77,13 @@ Do not declare creator/founder usability proven without a real user trial. Do no
 - **Owner review:** provide exact branch/commit and simple install/run instructions, playable outputs, a guided hands-on session and an honest before/after evaluation. Invite Marlon to create and modify content himself. Record his explicit approval or rejection of that specific revision. Rejection requires revision, not argument.
 - Keep all changes on `studio/product-reset` (or clearly subordinate experiment branches) until owner review. A draft PR may target standalone for comparison only. No merge, promotion, deployment, publishing, release, auto-merge, or replacing existing standalone distribution before explicit founder experience approval and normal release gates. Do not treat approval of this assignment as approval of the delivered product.
 
+## Founder amendment — W8 engine priority (December 18, 2026)
+
+The eight launcher labels and IDs remain stable; navigation numbering is not an engineering dependency order. Finish the shared W1 visual architecture (template selection, canonical composition graph, story canvas, timeline, preview, undo and save/reopen). Prioritize LMMI/W8 engine development now on an isolated experiment branch, in parallel with outstanding W1 remediation where dependencies allow. This does not grant founder acceptance of W1 or permission to merge.
+
+After review of the shared W1 architecture, make W8 the next focused production workflow; develop W2/W3 character, environment, lighting and performance capabilities and W7 effects as required for an original W4 music video. Then return to full W1 cinematic/episodic acceptance, followed by the remaining workflow gates. The original polished 30-second W1 and production-format deliverables remain required; engine studies do not substitute for them. Review each actual experience and output with the founder. Do not merge, promote or release without explicit approval.
+
+See [LMMI music and audio engineering mission](../../studio-desktop/docs/lmmi-music-audio-roadmap.md) for the shared engine contract, original voice and full-record production requirements and evidence gates.
+
 ## Execution cadence
 Work in verified increments, address root causes, and continue until the relevant acceptance gate or a real blocker. Do not add unrelated tools just because they are technically interesting. The first complete polished experience is the priority; enlarge scope only after acceptance.

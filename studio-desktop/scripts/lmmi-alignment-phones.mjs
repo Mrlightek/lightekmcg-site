@@ -23,7 +23,12 @@ const results=entries.map(({id,text,language,pronunciations})=>{
       if(i===tokens.length-1||tokens[i+1].word_index!==t.word_index)
         states.push({phone:'REST',stress:0,word_index:null,prior_ms: i===tokens.length-1?80:25,optional:true});
     }
-    return {id,status:'candidate',states,estimated_words:plan.estimatedWords.length};
+    const words=[];
+    for(const s of plan.segments.filter(s=>s.phone!=='REST')){
+      if(!words.length||words[words.length-1].index!==s.wordIndex)words.push({index:s.wordIndex,text:s.word,phones:[]});
+      words[words.length-1].phones.push(s.phone);
+    }
+    return {id,status:'candidate',states,words,estimated_words:plan.estimatedWords.length};
   } catch(e){return {id,status:'blocked',reason:e.message};}
 });
 process.stdout.write(JSON.stringify(results));

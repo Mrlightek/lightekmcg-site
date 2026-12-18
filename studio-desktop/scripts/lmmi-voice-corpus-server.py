@@ -42,7 +42,7 @@ def handler_for(corpus,token):
                 state=corpus.state
                 return self.respond(200,{'speakers':{k:{'language':v['language'],'split':v['split']} for k,v in state['speakers'].items()},
                   'clips':[{k:v for k,v in c.items() if k not in ('admitted','review','path')} for c in state['clips'].values()],
-                  'training':state['training'],'recognition':state['recognition']})
+                  'training':state['training'],'recognition':state['recognition'],'sequence_recognition':state['sequence_recognition']})
             m=re.fullmatch(r'/audio/([a-f0-9]{32})',self.path)
             if m and m[1] in corpus.state['clips']:
                 c=corpus.state['clips'][m[1]];data=(corpus.root/c['path']).read_bytes()

@@ -110,6 +110,8 @@ class Corpus:
         self.reviewer = None
         self.recognition = module('lmmi-native-recognition.py')
         self.state.setdefault('recognition',{})
+        self.sequence=module('lmmi-native-sequence.py')
+        self.state.setdefault('sequence_recognition',{})
         # Existing full human reviews also verify the original transcript.
         for clip in self.state['clips'].values():
             if clip.get('status')=='reviewed' and 'transcript_review' not in clip:
@@ -185,6 +187,53 @@ class Corpus:
               for c in self.recognition_inputs(language)]
         return sha(json.dumps(sorted(rows),ensure_ascii=False).encode())
 
+    def sequence_inputs(self,language):
+        return [c for c in self.recognition_inputs(language) if c.get('status')=='reviewed' and c.get('admitted')]
+
+    def sequence_snapshot(self,language):
+        rows=[(c['id'],c['sha256'],c['transcript_review']['text_sha256'],c['speaker'],
+               self.state['speakers'][c['speaker']]['split'],c['admitted']['phones'])
+              for c in self.sequence_inputs(language)]
+        return sha(json.dumps(sorted(rows),ensure_ascii=False,sort_keys=True).encode())
+
+    def train_sequence(self,language):
+        path=self.root/(language+'-sequence.json')
+        path.unlink(missing_ok=True)
+        record={'status':'waiting'}
+        self.state['sequence_recognition'][language]=record
+        self.save()
+        try:
+            clips=self.sequence_inputs(language)
+            phone_examples=[];word_examples=[]
+            for batch_start in range(0,len(clips),64):
+                batch=clips[batch_start:batch_start+64]
+                requests=[{k:c[k] for k in ('id','text','language')} for c in batch]
+                planned=json.loads(subprocess.run(['node',str(HERE/'lmmi-alignment-phones.mjs')],
+                    input=json.dumps(requests),text=True,capture_output=True,check=True,timeout=60).stdout)
+                plans={p['id']:p for p in planned}
+                for clip in batch:
+                    speaker=clip['speaker'];split=self.state['speakers'][speaker]['split']
+                    phones=clip['admitted']['phones']
+                    x=self.recognition.read_audio(self.root/clip['path'],clip['sha256'])
+                    phone_examples.extend((p,split,speaker,f,d) for p,f,d in self.sequence.examples(x,phones))
+                    words=plans.get(clip['id'],{}).get('words',[])
+                    normalize=self.recognition.normalized_text
+                    if ([p for w in words for p in w['phones']]==[p['phone'] for p in phones if p['phone']!='REST']
+                        and all(isinstance(w.get('text'),str) and normalize(w['text']) for w in words)
+                        and normalize(' '.join(w['text'] for w in words))==normalize(clip['text'])):
+                        word_examples.extend((normalize(w['text']),w['phones'],split,speaker) for w in words)
+            model=self.sequence.fit(phone_examples,word_examples)
+            record.update({k:v for k,v in model.items() if k not in ('phones','words')})
+            record['reviewed_clips']=len(clips)
+            if model['status']=='research_model':
+                model.update(language=language,evidence=self.evidence,snapshot=self.sequence_snapshot(language))
+                write(path,model)
+                record.update(model_sha256=sha(path.read_bytes()),snapshot=model['snapshot'])
+        except (ValueError,OSError,wave.Error,subprocess.SubprocessError) as e:
+            record.update(status='blocked',message=str(e)[:300])
+        self.save()
+        return record
+
     def train_recognition(self,language):
         if language not in LANGS:raise ValueError('Unknown speech variety')
         record={'status':'waiting','message':'Collect confirmed short phrases from independent speakers.'}
@@ -207,6 +256,8 @@ class Corpus:
                 write(model_path,model)
                 record.update(model_sha256=sha(model_path.read_bytes()),snapshot=model['snapshot'])
         except (ValueError,OSError,wave.Error) as e:record.update(status='blocked',message=str(e)[:300])
+        sequence=self.train_sequence(language)
+        available=record['status']=='research_model' or sequence['status']=='research_model'
         self.save()
         # Machine suggestions depend on the fitted corpus. Revisit a bounded batch
         # of unconfirmed recordings automatically after every refit.
@@ -218,7 +269,7 @@ class Corpus:
                                      'reason':'Previous recognition suggestion is being reevaluated.'}
                 self.apply_recognition(clip)
         refreshed=0
-        if record['status']=='research_model':
+        if available:
             for clip in waiting[:32]:
                 try:
                     clip['recognition']=self.recognize_clip(clip)
@@ -228,12 +279,23 @@ class Corpus:
                     clip['status']='needs_transcript';clip['recognition']={'status':'needs_transcript','reason':str(e)[:300],'segments':[]}
                     clip['text']='';clip['proposal']={'reason':str(e)[:300]}
         record['recordings_reprocessed']=refreshed
-        record['remaining_to_reprocess']=max(0,len(waiting)-refreshed) if record['status']=='research_model' else 0
+        record['remaining_to_reprocess']=max(0,len(waiting)-refreshed) if available else 0
         self.save()
         return record
 
     def recognize_clip(self,clip):
         language=clip['language'];model=None
+        x=self.recognition.read_audio(self.root/clip['path'],clip['sha256'])
+        seq=self.state['sequence_recognition'].get(language,{})
+        seqpath=self.root/(language+'-sequence.json')
+        if seq.get('status')=='research_model':
+            if seq.get('snapshot')==self.sequence_snapshot(language) and seqpath.is_file():
+                data=seqpath.read_bytes()
+                if sha(data)==seq.get('model_sha256'):
+                    candidate=json.loads(data)
+                    if candidate.get('evidence')==self.evidence and candidate.get('language')==language and candidate.get('snapshot')==seq['snapshot']:
+                        return self.sequence.recognize(x,candidate,self.recognition.segment)
+            return self.recognition.recognize(x,None)
         record=self.state['recognition'].get(language,{})
         path=self.root/(language+'-recognition.json')
         if record.get('status')=='research_model' and record.get('snapshot')==self.recognition_snapshot(language) and path.is_file():
@@ -242,7 +304,6 @@ class Corpus:
                 candidate=json.loads(data)
                 if candidate.get('evidence')==self.evidence and candidate.get('language')==language and candidate.get('snapshot')==record['snapshot']:
                     model=candidate
-        x=self.recognition.read_audio(self.root/clip['path'],clip['sha256'])
         return self.recognition.recognize(x,model)
 
     def apply_recognition(self,clip):
@@ -278,6 +339,8 @@ class Corpus:
         return self.train_recognition(clip['language'])
 
     def invalidate_recognition(self,language):
+        self.state['sequence_recognition'][language]={'status':'stale','message':'Reviewed source changed.'}
+        (self.root/(language+'-sequence.json')).unlink(missing_ok=True)
         self.state['recognition'][language]={'status':'stale','message':'Transcript changed; refit after confirmation.'}
         (self.root/(language+'-recognition.json')).unlink(missing_ok=True)
         for c in self.state['clips'].values():
@@ -295,6 +358,8 @@ class Corpus:
                 clip['text']=newtext;clip['transcript_origin']='contributor_supplied'
                 clip.pop('transcript_review',None)
                 if was_confirmed:self.invalidate_recognition(clip['language'])
+        if clip.get('status')=='reviewed' and clip.get('admitted'):
+            self.invalidate_recognition(clip['language'])
         clip.pop('review',None);clip.pop('admitted',None);clip['status']='pending'
         self.invalidate(clip['language']);self.save()
         input_path=self.root/(id+'-input.json')
@@ -377,6 +442,8 @@ class Corpus:
         for suffix in ('manifest','model'):(self.root/(language+'-'+suffix+'.json')).unlink(missing_ok=True)
         shutil.rmtree(self.root/'auditions',ignore_errors=True)
         self.invalidate(language)
+        self.state['sequence_recognition'][language]={'status':'stale','message':'Contributor removed.'}
+        (self.root/(language+'-sequence.json')).unlink(missing_ok=True)
         self.state['recognition'][language]={'status':'stale','message':'Contributor removed.'}
         (self.root/(language+'-recognition.json')).unlink(missing_ok=True)
         self.save()

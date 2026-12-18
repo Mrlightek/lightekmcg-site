@@ -37,3 +37,7 @@ python3 studio-desktop/test/lmmi-mission-001-2-corpus-intake.py
 Synthetic frequency-pattern test verifies two recognized labels, 4/4 held-out speaker-pattern calibration matches, rejection of an unfamiliar pattern and incomplete mixed input, pause segmentation, leakage checks, conflicting-label abstention, blank-transcript upload, transcript confirmation, automatic recognition fitting, automatic reprocessing an earlier waiting upload, source withdrawal and synthesis quarantine. Existing intake regression verifies full synthetic synthesis flow and HTTP boundary. No human voice/transcription accuracy or Mac runtime acceptance claimed; no synthetic fixture audition. No training on the previously quarantined Haitian mirror clips.
 
 Free conversational transcription requires a more general native phoneme/subword recognizer, much more paired speech and text with independent real-speaker validation, robust segmentation, a sequence decoder, and verified automatic alignment. The optional external pretrained recognizer route has not been implemented or authorized. Keep PR draft and singing/rap blocked until original human-sounding voices pass listening review.
+
+## Mission 001.2Q follow-up
+
+The new [native sound and sequence recognizer](lmmi-native-language-recognition.md) supersedes the phrase-only path when a reviewed phoneme model is available. Phrase recognition remains a bootstrap path; arbitrary conversational transcription is still unverified.

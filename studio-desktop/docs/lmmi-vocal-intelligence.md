@@ -107,3 +107,8 @@ Adds a private localhost upload/review UI and intake coordinator using existing 
 ## Mission 001.2P — autonomous speech intake foundation
 
 Adds local pause-based speech segmentation, pooled native cepstral phrase recognition learned from explicitly confirmed transcripts, held-out calibration/rejection, optional-transcript intake, independent recognition learning and bounded automatic reprocessing. No external recognizer or pretrained weights. Restricted to repeated learned phrases; not general speech transcription, automatic verified phoneme review, or a human-trained voice result. Recognition candidates cannot silently enter synthesis. Synthetic recognition and intake tests passed. [Contract and workflow](lmmi-autonomous-speech-learning.md). Keep draft; singing/rap remain blocked.
+
+
+## Mission 001.2Q — native compositional speech recognition
+
+Adds speaker-pooled reviewed phone learning, segmental acoustic decoding, candidate syllable grouping and learned pronunciation lexicon parsing for new word sequences. Integrated in local corpus upload/reprocessing; candidates remain unverified, source changes invalidate models. Synthetic independent sequence and corpus checks only; no real speech recognition accuracy or natural voice claim. [Contract and acceptance gate](lmmi-native-language-recognition.md). Keep draft; singing/rap blocked.

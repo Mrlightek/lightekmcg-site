@@ -1,7 +1,7 @@
 import {starterOutputTitle} from './lmmi-starters.mjs';
 import {mountCreativeWorkspace} from './creative-workspace.mjs';
 import {creativeChange,dialoguePending} from './creative-actions.mjs';
-import {newVoiceSketch,voiceSketchWav} from './lmmi-voice.mjs';
+import {newVoiceSketch,newArticulationStudy,voiceSketchWav} from './lmmi-voice.mjs';
 import {voiceSketchView} from './lmmi-voice-view.mjs';
 import {creatorObjectives,creatorEvidence,interpretCreator,productDraft} from './creator.mjs';
 import {buildNose} from './mesh-nose.mjs';
@@ -4944,16 +4944,17 @@ async function startStudio() {
     if(attempt!==playbackAttempt||tab!=='Music')return;
     const playback=audition(buffer,.8);
     rackAudition=playback;publishIntelligenceActivity();
-    status('Playing original synthesized vowel sketch');
+    status('Playing original synthesized voice study');
     setTimeout(()=>{if(rackAudition===playback)stop();},buffer.duration*1000+60);
   }
   $('score-workspace').addEventListener('click',e=>{
     if(exporting)return;
-    const voice=e.target.closest('[data-voice-foundation],[data-voice-audition],[data-voice-export]');
+    const voice=e.target.closest('[data-voice-foundation],[data-voice-phrase],[data-voice-audition],[data-voice-export]');
     if(voice){
       try{
         if(!canEditTimelineHistory())throw new Error('Finish the current editing operation first.');
         if(voice.dataset.voiceFoundation)reviseVoiceSketch({foundation:voice.dataset.voiceFoundation});
+        else if(voice.dataset.voicePhrase)reviseVoiceSketch({settings:{phrase:voice.dataset.voicePhrase==='study'?newArticulationStudy():null}});
         else if(voice.hasAttribute('data-voice-audition'))auditionVoiceSketch().catch(report);
         else download(new Blob([voiceSketchWav(project.voiceSketch??newVoiceSketch())],{type:'audio/wav'}),cleanName()+'-Voice-Sketch.wav').catch(report);
       }catch(error){report(error);}

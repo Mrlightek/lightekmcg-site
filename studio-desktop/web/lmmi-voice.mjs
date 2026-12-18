@@ -6,6 +6,19 @@ export const vocalFoundations=Object.freeze({
   higher:Object.freeze({pitch:60,resonance:1.12,breath:0.18,brightness:0.54,vibrato:0.25})
 });
 const vowels=Object.freeze({ah:[730,1090,2440],eh:[530,1840,2480],ee:[270,2290,3010],oh:[570,840,2410],oo:[300,870,2240]});
+// Explicit articulation tokens, not an automatic text-to-phoneme converter.
+const nasals=Object.freeze({m:[250,1050,2200],n:[300,1550,2500]});
+const fricatives=Object.freeze({s:[4500,.18],sh:[2700,.16],f:[1200,.09]});
+export const articulationSounds=Object.freeze([...Object.keys(vowels),...Object.keys(nasals),...Object.keys(fricatives),'rest']);
+export function newArticulationStudy(){
+  return [
+    {sound:'m',ms:160,offset:0},
+    {sound:'ah',ms:440,offset:0},
+    {sound:'rest',ms:120,offset:0},
+    {sound:'s',ms:160,offset:0},
+    {sound:'ee',ms:440,offset:0}
+  ];
+}
 const own=(obj,key)=>Object.prototype.hasOwnProperty.call(obj,key);
 const range=(n,min,max)=>Number.isFinite(n)&&n>=min&&n<=max;
 export function newVoiceSketch(foundation='lower'){
@@ -13,17 +26,62 @@ export function newVoiceSketch(foundation='lower'){
   return {version:1,foundation,...vocalFoundations[foundation],vowel:'ah',seconds:1.5};
 }
 export function validateVoiceSketch(v){
-  if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).some(key=>!['version','foundation','pitch','resonance','breath','brightness','vibrato','vowel','seconds'].includes(key))||v.version!==1||!own(vocalFoundations,v.foundation)||!Number.isInteger(v.pitch)||!range(v.pitch,36,76)||
+  if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).some(key=>!['version','foundation','pitch','resonance','breath','brightness','vibrato','vowel','seconds','phrase'].includes(key))||v.version!==1||!own(vocalFoundations,v.foundation)||!Number.isInteger(v.pitch)||!range(v.pitch,36,76)||
     !range(v.resonance,.75,1.3)||!range(v.breath,0,.5)||!range(v.brightness,0,1)||!range(v.vibrato,0,1)||
     !own(vowels,v.vowel)||!range(v.seconds,.25,4))throw new Error('The original voice sketch has invalid settings.');
+  if(v.phrase!==undefined&&v.phrase!==null){
+    if(!Array.isArray(v.phrase)||v.phrase.length<1||v.phrase.length>32)throw new Error('Choose 1–32 articulation segments.');
+    let ms=0;
+    for(const segment of v.phrase){
+      if(!segment||typeof segment!=='object'||Array.isArray(segment)||Object.keys(segment).length!==3||
+        !['sound','ms','offset'].every(key=>own(segment,key))||!articulationSounds.includes(segment.sound)||
+        !Number.isInteger(segment.ms)||!range(segment.ms,60,4000)||!Number.isInteger(segment.offset)||
+        !range(segment.offset,-12,12)||!range(v.pitch+segment.offset,36,76))throw new Error('Invalid articulation segment.');
+      ms+=segment.ms;
+    }
+    if(ms>12000)throw new Error('Articulation study is limited to 12 seconds.');
+  }
   return v;
 }
 // Shape harmonic excitation with vowel resonance peaks. Continuous phase,
 // deterministic breath excitation, attack/release and bounded peak level.
 export function renderVoiceSketch(sketch){
-  const v=validateVoiceSketch(sketch), hz=vocalSampleRate;
+  const v=validateVoiceSketch(sketch);
+  if(!v.phrase)return renderPhonation(v,vowels[v.vowel]);
+  const pcm=new Float32Array(v.phrase.reduce((sum,segment)=>sum+segment.ms*24,0));
+  let cursor=0;
+  for(const segment of v.phrase){
+    const count=segment.ms*24;
+    const settings={...v,pitch:v.pitch+segment.offset,seconds:segment.ms/1000};
+    if(own(vowels,segment.sound)||own(nasals,segment.sound)){
+      pcm.set(renderPhonation(settings,vowels[segment.sound]??nasals[segment.sound]),cursor);
+    }else if(own(fricatives,segment.sound)){
+      pcm.set(renderFricative(count,fricatives[segment.sound],cursor),cursor);
+    }
+    cursor+=count;
+  }
+  return pcm;
+}
+function renderFricative(count,[frequency,gain],cursor){
+  const pcm=new Float32Array(count);
+  // Approximate colored unvoiced excitation with deterministic band emphasis.
+  // This is a phonetic experiment, not an acoustic model of a full vocal tract.
+  let seed=0x3b97e24^cursor,low=0,high=0;
+  const a=1-Math.exp(-2*Math.PI*frequency*.6/vocalSampleRate);
+  const b=1-Math.exp(-2*Math.PI*frequency*1.6/vocalSampleRate);
+  const edge=Math.min(240,Math.floor(count/4));
+  for(let i=0;i<count;i++){
+    seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;
+    const noise=(seed>>>0)/2147483648-1;
+    low+=a*(noise-low);high+=b*(noise-high);
+    pcm[i]=(high-low)*gain*Math.min(1,i/edge,(count-i-1)/edge);
+  }
+  return pcm;
+}
+function renderPhonation(v,formants){
+  const hz=vocalSampleRate;
   const count=Math.round(v.seconds*hz), pcm=new Float32Array(count);
-  const f0=440*Math.pow(2,(v.pitch-69)/12), peaks=vowels[v.vowel].map(f=>f*v.resonance);
+  const f0=440*Math.pow(2,(v.pitch-69)/12), peaks=formants.map(f=>f*v.resonance);
   const harmonics=Math.min(64,Math.floor(6000/f0));
   const weights=Array.from({length:harmonics},(_,i)=>{
     const h=i+1, f=h*f0;
@@ -39,7 +97,7 @@ export function renderVoiceSketch(sketch){
     for(let h=1;h<=harmonics;h++)tone+=Math.sin(phase*h)*weights[h-1];
     seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;
     const noise=(seed>>>0)/2147483648-1, high=noise-previous;previous=noise;
-    const envelope=Math.max(0,Math.min(1,t/.045,(count-i-1)/hz/.09));
+    const envelope=Math.max(0,Math.min(1,t/Math.min(.045,v.seconds/4),(count-i-1)/hz/Math.min(.09,v.seconds/4)));
     pcm[i]=envelope*(.72*tone/normalization*(1-v.breath*.5)+high*v.breath*.035);
   }
   return pcm;

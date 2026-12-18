@@ -16,3 +16,16 @@ Local Node 24 verification using a fetched source subset: both tests passed, and
 
 ## Remaining work
 V0 only synthesizes sustained vowels, not phoneme sequences, speech, rap, or finished singing. The WAV is an independently exported audition, not an automatic timeline or cast asset. Reusable identity library, pitch/duration/performance sequences, natural pronunciation, artist links, stem/arrangement integration, native UI usability and performance testing are outstanding. Prioritize these against the roadmap rather than making cosmetic changes or claiming a finished record label. No merge into the reset, standalone, develop or production branches without owner acceptance.
+
+## Mission 001.1 — timed articulation increment
+On this experimental branch, the same canonical voice sketch now optionally contains a sequence of 1–32 explicitly selected sound tokens, each with integer duration in milliseconds (60–4000) and relative MIDI semitone offset (-12 to +12, effective pitch 36–76). Total duration is bounded at 12 seconds. Available tokens: ah, eh, ee, oh, oo, m, n, s, sh, f and rest. A null/missing phrase keeps the original single-vowel behavior. The existing synth handles voiced segments, with deterministic filtered-noise excitation for fricatives and exact silent rests. The separate segment envelopes are a limitation; natural vocal-tract transitions, text-to-phoneme conversion, accurate pronunciation, word intelligibility, artist library and natural rap/singing remain unimplemented.
+
+Choose **Articulation study** or **Single vowel** in the original voice lab, or use the local creative request "Prepare original voice articulation study". The same typed creative edit updates the project and history, without changes to cast or shots. Custom segment arrays are a typed engine input; a full visual articulation editor is not delivered. Hear voice and Export voice WAV use the same engine. These outputs are studies rather than production takes.
+
+Reproduce the engineering experiment (requires Node 22+; this is a developer check, not the intended creator journey):
+```sh
+node studio-desktop/scripts/lmmi-mission-001.mjs /tmp/lmmi001-new
+```
+Choose a nonexistent output directory. It runs independent regression checks and creates two WAV files and a receipt.json with exact inputs, artifact hashes, source hashes, timings and limitations. Existing output directories are refused. CI retains these as review artifacts; this is not a runtime Nevaeh Dispatch report, founder acceptance or evidence of musical quality.
+
+Local test on Linux x64 Node 24.24.0: all three voice/project/mission regression suites passed; studio.mjs syntax check passed. Two independently decoded mono PCM s16le WAVs at 24 kHz, 1.320 s each (FFprobe and FFmpeg); lower render 30.08 ms, higher 10.20 ms on this host, not a Mac performance claim. Existing output directory rejected. No GUI, human listening or Big Sur verification performed. See the founder-approved LMMI Standard and Mission 001 on the product-reset base. The gate remains pending experience and listening review. 

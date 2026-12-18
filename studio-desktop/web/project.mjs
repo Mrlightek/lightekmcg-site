@@ -1,3 +1,4 @@
+import {validateCreativeCanvas} from './creative-canvas.mjs';
 import {validateCreator} from './creator.mjs';
 import {buildNose} from './mesh-nose.mjs';
 import {validRenderedMedia,validVideoRender} from './chunk-render.mjs';
@@ -340,6 +341,7 @@ export function readProject(p) {
     if(line.utterance!==undefined)graphDocument(line.utterance);
     for(const take of line.takes)validatePinned(take);
   }
+  validateCreativeCanvas(p);
   validateTimeline(p);
   if((p.videoRender!==undefined&&!validVideoRender(p.videoRender))
     ||p.shots.some(shot=>(shot.media!==undefined&&(!validRenderedMedia(shot.media)||!shot.edit||

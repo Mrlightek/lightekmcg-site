@@ -1,3 +1,4 @@
+import {canvasChange} from './creative-canvas.mjs';
 import {neutralLight,standardPractical} from './cinematography.mjs';
 import {productionDraft} from './lmmi.mjs';
 import {readProject,activeTake,expressions} from './project.mjs';
@@ -32,6 +33,10 @@ export function storyFields(project){
 // Both the visual editor and Nevaeh use these same commands. No remote calls or
 // document changes happen while interpreting or previewing a creative request.
 export function creativeChange(project,command,id){
+  if(typeof command?.kind==='string'&&command.kind.startsWith('canvas-')){
+    const change=canvasChange(project,command,id);
+    return {...change,scene:readProject(change.scene)};
+  }
   let next;
   let label;
   switch(command.kind){
@@ -95,6 +100,7 @@ export function creativeChange(project,command,id){
       break;
     }
     case 'coverage': {
+      if(project.creativeCanvas)throw new Error('Arrange and time the shots on Story to keep this canvas intact.');
       if(storyFields(project).protected)throw new Error('Use Studio tools to direct your existing multi-scene script or camera directions.');
       if(!parseScreenplay(project.planning?.script??'').scenes.length)throw new Error('Write the story before planning its shots.');
       const draft=productionDraft(project,{sceneIndex:0,seconds:command.seconds,id}).scene;
@@ -137,7 +143,12 @@ export function interpretCreative(request){
   if(text==='add a quiet score')return {kind:'music',mood:'pulse'};
   if(text==='mute the music')return {kind:'music',mood:'silence'};
   if(text==='record the dialogue'||text==='generate dialogue')return {kind:'dialogue'};
-  throw new Error('Try “Build a room”, “Use warm light”, “Draft 30 seconds” or “Add a quiet score”.');
+  if(text==='add a scene')return {kind:'canvas-scene'};
+  if(text==='add a shot')return {kind:'canvas-shot'};
+  if(text==='duplicate this shot')return {kind:'canvas-duplicate'};
+  const reorder=/^move this shot (earlier|later)$/.exec(text);
+  if(reorder)return {kind:'canvas-move',direction:reorder[1]};
+  throw new Error('Try “Add a scene”, “Add a shot”, “Move this shot earlier” or “Use warm light”.');
 }
 
 export function dialoguePending(project){

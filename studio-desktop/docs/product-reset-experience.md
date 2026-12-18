@@ -41,15 +41,23 @@ The new empty entry exposes eight buttons at the tested desktop viewport. An eng
 
 Backend boundaries remain the existing signed desktop Cloud controller, authenticated capability discovery and local worker token/origin verification. The reset adds no backend permissions, publishing route or externally invoked synthesis provider. Native actor import, wardrobe and performance tools remain accessible through Studio tools. Facility-specific LTI/LSI/LRSI/LI adapters and validated experience retention are still separate integration work.
 
+## v1.4 storyboard canvas
+
+The Story workspace now opens on the scene-and-shot canvas. Its cards preview actual frames from the editable picture cut. A scene begins with one shot. Add another shot, select a frame to see it on the stage, and open the card details to change its framing, story beat or dialogue. Drag a card to change its place in the cut, or use the ordering buttons. Each change can be previewed and undone. The older form-based browser run above is historical evidence.
+
+Cast and place connections use existing project assets. New shots inherit the visible cast and environment. Open **Cast and place** on a shot to select specific people or an empty stage. Changing a shared person or place updates each connected shot in playback and export. Dialogue attached on a card moves with that shot. Independent picture overlays, audio and other edits retain their own positions. The canvas guards cuts with gaps, rendered picture and advanced timing so a rearrangement cannot silently discard those edits. Those cuts remain available in Studio tools.
+
+The v1.4 engineering run starts from an empty project, imports a geometric test asset through People, connects it to two shots, adds a spoken line, drags a shot, undoes and redoes that move, plays the scene, saves and renders. After reopening, it changes shared assets and verifies both linked shots change before re-rendering. Both renders are eight-second engineering clips. The test does not establish acting, spoken audio quality, physical interaction, novice usability or native macOS runtime acceptance.
+
 ## Repeat the engineering journey
 
-On the Mac, use a checkout of `studio/product-reset` and run:
+On macOS, check out `studio/product-reset` and run:
 
     bash studio-desktop/macos/Build-Lightek-Studio.command
 
-Name a new story. Under Story enter Courtyard and a plain one-line action, then save the story. Under Place preview a setting and apply it. Open Work with Nevaeh and request “Use warm light.” Review and apply. Under Performance preview and apply a five-second shot plan. Under Finish choose Quiet pulse, preview and apply it, save the editable project and render. Open the saved file, change lighting to Cool, and render the revised scene. A named recovery copy lets you reopen the earlier state.
+Start **Animated story** and enter a title. Use **Add scene** and **Add shot** to create two cards. Bring original artwork into People and choose a setting in Place. On each shot, open **Cast and place**, choose the shared setting and select the artwork. Apply each preview. Drag one card before the other, then play the scene. Save the editable project in Finish and render it locally. Reopen that project, change the setting, and play both shots before rendering again. To hear recorded dialogue, use **Review recording plan** in Performance after adding the lines.
 
-From the repository root run `node studio-desktop/test/creative-actions.mjs` for the command checks. For the recorded browser journey run the existing standalone local server with FFmpeg, then run `node studio-desktop/test/product-reset.cjs` with Playwright installed, LTK_STUDIO_URL set to the worker URL, and LTK_TEST_OUTPUT set to an output directory. Set LTK_RECORD_WORKFLOW=1 to record the browser interface.
+Run `node studio-desktop/test/creative-canvas.mjs` for the canvas data checks. Run `node studio-desktop/test/product-reset.cjs` against the local Studio worker with FFmpeg and Playwright installed. Set `LTK_STUDIO_URL` to the worker URL, `LTK_TEST_OUTPUT` to an output directory, and `LTK_RECORD_WORKFLOW=1` to capture playback of the UI workflow.
 
 ## One desktop experience
 

@@ -36,10 +36,19 @@ const {chromium}=require('playwright');
     timings[stage]=Math.round(performance.now()-start);
     return result;
   };
-  const report={artifact:'Technical workflow proof; no artistic acceptance',counts,timings,environment:{
+  const report={artifact:'Canvas engineering proof. Uses a geometric test asset.',counts,timings,environment:{
     platform:process.platform,arch:process.arch,browser:browser.version()}};
+  const apply=()=>click('Apply change');
+  const shot=(name)=>page.locator('.canvas-shot').filter({hasText:name});
+  const saveProject=name=>save(name,'Save project');
+  const ask=async text=>{
+    const summary=page.getByText('Work with Nevaeh',{exact:true});
+    if(await summary.evaluate(node=>!node.parentElement.open))await summary.click();
+    await fill('What would you like to change?',text);
+    await click('Review suggestion');
+  };
   try{
-    await measure('load',async()=>{
+    await measure('launch',async()=>{
       await page.goto(process.env.LTK_STUDIO_URL??'http://127.0.0.1:18783/');
       await wait('Local workspace ready');
     });
@@ -47,117 +56,141 @@ const {chromium}=require('playwright');
     assert.ok(report.startVisibleButtons<=10);
     assert.equal(await page.locator('#production-bin').isVisible(),false);
     assert.equal(await page.evaluate(async()=> (await fetch('/api/render',{method:'POST'})).status),403);
-    await measure('nameAndWrite',async()=>{
-      await fill('Project name','Courtyard After Rain');
+    await measure('createCanvas',async()=>{
+      await fill('Project name','Window Study');
       await click('Start creating');
-      await fill('Where does it happen?','Courtyard');
-      await fill('What happens?','A stray reflection crosses the floor as the lights change.');
-      await click('Save story');
-      await wait('Story saved.');
+      assert.equal(await page.getByText('Where does it happen?',{exact:true}).count(),0);
+      await click('Add first scene');
+      await apply();
+      await click('Add shot');
+      await apply();
+      assert.equal(await page.locator('.canvas-shot').count(),2);
+      await shot('Shot 1').click();
+      const thumb=page.locator('.canvas-shot canvas').first();
+      await page.waitForFunction(()=>document.querySelector('.canvas-shot canvas').getContext('2d').getImageData(10,10,1,1).data[3]===255);
+      assert.ok((await thumb.evaluate(el=>el.toDataURL())).startsWith('data:image/png'));
     });
-    await measure('placeAndRevisions',async()=>{
+    await measure('createSharedAssets',async()=>{
       await click('Place');
-      const empty=await canvas();
       await click('Preview the setting');
-      await wait('Preview of proposed change');
-      const provisional=await canvas();
-      assert.notEqual(provisional,empty);
-      assert.equal(await page.locator('#creative-undo').isDisabled(),true);
-      await click('Discard preview');
-      assert.equal(await canvas(),empty);
-      await click('Preview the setting');
-      await click('Apply change');
-      assert.equal(await canvas(),provisional);
+      await apply();
+      await click('People');
+      const art=await page.evaluate(()=>{
+        const canvas=document.createElement('canvas');canvas.width=120;canvas.height=160;
+        const c=canvas.getContext('2d');c.fillStyle='#f28a38';c.fillRect(36,47,48,92);
+        c.beginPath();c.arc(60,38,23,0,2*Math.PI);c.fill();
+        return canvas.toDataURL().split(',')[1];
+      });
+      const [chooser]=await Promise.all([page.waitForEvent('filechooser'),click('Bring in original character artwork')]);
+      await chooser.setFiles({name:'Motion Marker.png',mimeType:'image/png',buffer:Buffer.from(art,'base64')});
+      await wait('Motion Marker added to the cast');
+      if(out)await fs.writeFile(join(out,'Motion-Marker-Technical-Asset.png'),Buffer.from(art,'base64'));
+      await click('Story');
+      for(const name of ['Shot 1','Shot 2']){
+        await shot(name).click();
+        const links=page.getByText('Cast and place',{exact:true});
+        if(await links.evaluate(node=>!node.parentElement.open))await links.click();
+        await page.getByLabel('Keep the whole cast connected',{exact:true}).uncheck();
+        await page.getByLabel('Motion Marker',{exact:true}).check();
+        await click('Preview connections');
+        await apply();
+      }
+      const frame=page.getByText('Framing and beat',{exact:true});
+      if(await frame.evaluate(node=>!node.parentElement.open))await frame.click();
+      await fill('Shot name','Detail');
+      await select('Camera framing','close');
+      await fill('Story beat','A reflection crosses the empty room.');
+      await click('Preview framing');
+      await apply();
+      const dialogue=page.getByText('Dialogue',{exact:true});
+      if(await dialogue.evaluate(node=>!node.parentElement.open))await dialogue.click();
+      await fill('Spoken line','Can you see the reflection?');
+      await click('Add dialogue');
+      await apply();
+    });
+    await measure('reorderAndPlay',async()=>{
+      await shot('Detail').dragTo(shot('Shot 1'));
+      await wait('Move shot. Attached dialogue follows it.');
+      await apply();
+      assert.match(await page.locator('.canvas-shot strong').first().textContent(),/Detail/);
       await click('Undo');
-      assert.equal(await canvas(),empty);
+      assert.match(await page.locator('.canvas-shot strong').first().textContent(),/Shot 1/);
       await click('Redo');
-      assert.equal(await canvas(),provisional);
-    });
-    await measure('nevaehLight',async()=>{
-      await page.getByText('Work with Nevaeh',{exact:true}).click();counts.clicks++;
-      await fill('What would you like to change?','Build a room and publish it');
-      await click('Review suggestion');
-      await wait('Try “Build a room”, “Use warm light”, “Draft 30 seconds” or “Add a quiet score”.');
-      assert.equal(await page.getByRole('button',{name:'Apply change',exact:true}).count(),0);
-      await fill('What would you like to change?','Use warm light');
-      await click('Review suggestion');
-      await click('Apply change');
-    });
-    await measure('previewCutAndScore',async()=>{
-      await click('Performance');
-      await fill('Scene length in seconds','5');
-      await click('Preview the shot plan');
-      await click('Apply change');
-      await click('Finish');
-      await select('Scene music','pulse');
-      await click('Preview music choice');
-      await click('Apply change');
-    });
-    const source=await measure('save',()=>save('Courtyard-Technical-Check.ltkstudio','Save editable project'));
-    const project=JSON.parse(source);
-    assert.equal(project.title,'Courtyard After Rain');
-    assert.equal(project.duration,5);
-    assert.ok(project.music&&project.measuredSet.props.length&&project.shots.length>1);
-    assert.equal(project.shots[0].lighting.practical.color,'#ffd0a0');
-    const recovery=await save('Courtyard-Recovery.ltkstudio','Save a recovery copy');
-    await click('Studio tools');
-    assert.equal(await page.locator('#panel').isVisible(),true);
-    await click('Back to creation');
-    assert.equal(await page.locator('#panel').isVisible(),false);
-    if(out){
-      await measure('firstRender',()=>save('Courtyard-Technical-Check.mp4','Render MP4'));
-    }
-    await measure('reopenAndEdit',async()=>{
-      await page.locator('#project-file').setInputFiles({name:'Courtyard-Technical-Check.ltkstudio',
-        mimeType:'application/json',buffer:source});
-      await wait('Project opened');
-      await click('Place');
-      await select('Lighting mood','cool');
-      await click('Preview the light');
-      await click('Apply change');
-      await click('Finish');
-    });
-    const revised=await save('Courtyard-Technical-Revision.ltkstudio','Save editable project');
-    await measure('playback',async()=>{
+      assert.match(await page.locator('.canvas-shot strong').first().textContent(),/Detail/);
       await click('Play scene');
       await page.waitForFunction(()=>Number(document.getElementById('creative-scrub').value)>=15);
       await click('Pause scene');
     });
-    assert.equal(JSON.parse(revised).shots[0].lighting.practical.color,'#aacfff');
-    assert.equal(JSON.parse(source).shots[0].lighting.practical.color,'#ffd0a0');
+    const before=await saveProject('Canvas-Before.ltkstudio');
+    const project=JSON.parse(before);
+    assert.equal(project.duration,8);
+    assert.equal(project.shots[0].name,'Detail');
+    assert.equal(project.shots[0].focal,63);
+    assert.equal(project.lines[0].canvasShot,project.shots[0].id);
+    assert.equal(project.lines[0].start,0);
+    assert.ok(project.shots.every(item=>item.canvasLinks.place==='shared'&&item.canvasLinks.cast[0]===project.actors[0].id));
+    await click('Finish');
+    if(out)await measure('firstRender',()=>save('Canvas-Before.mp4','Render MP4'));
+    await measure('reopenAndUpdateDependencies',async()=>{
+      await page.locator('#project-file').setInputFiles({name:'Canvas-Before.ltkstudio',
+        mimeType:'application/json',buffer:before});
+      await wait('Project opened');
+      assert.equal(await page.locator('.canvas-shot').count(),2);
+      const beforeImages=[];
+      for(const name of ['Detail','Shot 1']){
+        await shot(name).click();
+        beforeImages.push(await canvas());
+      }
+      await ask('Build a room and publish it');
+      await wait('Try “Add a scene”, “Add a shot”, “Move this shot earlier” or “Use warm light”.');
+      assert.equal(await page.getByRole('button',{name:'Apply change',exact:true}).count(),0);
+      await ask('Build a park');
+      await apply();
+      for(const [index,name] of ['Detail','Shot 1'].entries()){
+        await shot(name).click();
+        assert.notEqual(await canvas(),beforeImages[index]);
+      }
+      await click('People');
+      await click('Place on stage');
+      await page.locator('#viewport').click({position:{x:515,y:170}});
+      await wait('Change where the person stands');
+      await apply();
+    });
+    const revised=await saveProject('Canvas-Revision.ltkstudio');
+    const revision=JSON.parse(revised);
+    assert.equal(revision.ground.surface,'grass');
+    assert.deepEqual(revision.shots,project.shots);
+    assert.equal(revision.actors[0].id,project.actors[0].id);
+    assert.notEqual(revision.actors[0].x,project.actors[0].x);
+    await click('Finish');
     if(out){
-      await measure('secondRender',()=>save('Courtyard-Technical-Revision.mp4','Render MP4'));
+      await measure('secondRender',()=>save('Canvas-Revision.mp4','Render MP4'));
       report.renders=[];
-      for(const name of ['Courtyard-Technical-Check.mp4','Courtyard-Technical-Revision.mp4']){
+      for(const name of ['Canvas-Before.mp4','Canvas-Revision.mp4']){
         const path=join(out,name);
         const probe=JSON.parse(execFileSync('ffprobe',['-v','error','-show_entries',
           'stream=codec_name,nb_frames:format=duration','-of','json',path],{encoding:'utf8'}));
-        assert.equal(Number(probe.format.duration),5);
-        assert.equal(probe.streams[0].nb_frames,'120');
-        assert.equal(probe.streams[1].codec_name,'aac');
-        execFileSync('ffmpeg',['-v','error','-xerror','-i',path,'-map','0:v','-map','0:a','-f','null','-']);
+        assert.equal(Number(probe.format.duration),8);
+        assert.equal(probe.streams[0].nb_frames,'192');
+        execFileSync('ffmpeg',['-v','error','-xerror','-i',path,'-map','0:v','-f','null','-']);
         report.renders.push({name,probe,sha256:createHash('sha256').update(await fs.readFile(path)).digest('hex')});
       }
       assert.notEqual(report.renders[0].sha256,report.renders[1].sha256);
-
     }
-    await measure('restoreRecoveryCopy',async()=>{
-      await page.locator('#project-file').setInputFiles({name:'Courtyard-Recovery.ltkstudio',
-        mimeType:'application/json',buffer:recovery});
-      await wait('Project opened');
-      await click('Finish');
-      const restored=JSON.parse(await save('Courtyard-Restored.ltkstudio','Save editable project'));
-      assert.equal(restored.shots[0].lighting.practical.color,'#ffd0a0');
-      assert.equal(restored.title,project.title);
-    });
-    report.provenance='Environment built with the local measured-set generator. Brief and score authored through visible Studio controls. No cast or external assets.';
-    if(out)await fs.writeFile(join(out,'Product-Reset-Engineering-Evidence.json'),JSON.stringify(report,null,2)+'\n');
+    await click('Story');
+    await ask('Add a scene');
+    await apply();
+    assert.equal(await page.locator('.canvas-scene').count(),2);
+    await click('Duplicate shot');
+    await apply();
+    assert.equal(await page.locator('.canvas-shot').count(),4);
     assert.deepEqual(errors,[]);
+    if(out)await fs.writeFile(join(out,'Canvas-Engineering-Evidence.json'),JSON.stringify(report,null,2)+'\n');
     console.log(JSON.stringify(report));
   }finally{
     const recording=page.video();
     await context.close();
-    if(recording)await recording.saveAs(join(out,'Product-Reset-Workflow.webm'));
+    if(recording)await recording.saveAs(join(out,'Canvas-Workflow.webm'));
     await browser.close();
   }
 })().catch(error=>{console.error(error);process.exitCode=1;});

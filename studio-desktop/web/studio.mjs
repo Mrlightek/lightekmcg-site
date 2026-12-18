@@ -2516,9 +2516,13 @@ async function startStudio() {
     readProject(candidate);
     await loadWorkspaceArt(candidate);
     if(exporting||project!==current||revision!==projectRevision){await loadWorkspaceArt();return;}
-    current.actors.push(next);
-    actorId=next.id;tab=workspace;rig=true;
-    stop();mark();redraw();$('panel').scrollTop=0;status(next.name+(next.portraitTrace?' added with a traced facial rig':' added to the cast'));
+    if(resetActive){
+      stop();commitTimelineEdit(candidate);
+    }else{
+      current.actors.push(next);
+      tab=workspace;rig=true;stop();mark();
+    }
+    actorId=next.id;redraw();$('panel').scrollTop=0;status(next.name+(next.portraitTrace?' added with a traced facial rig':' added to the cast'));
   }
 
   async function libraryBrowser(){
@@ -3424,15 +3428,26 @@ async function startStudio() {
   const creative=mountCreativeWorkspace($('creative-workspace'),{
     context:()=>({project,revision:projectRevision,caps,locked:exporting||sequenceLoading||directorBusy||preparingPortrait}),
     id,
-    preview:next=>{
-      stop();resetPreview=next;resetFrame=0;
+    preview:(next,at=0)=>{
+      stop();resetPreview=next;resetFrame=at;
       $('creative-preview-state').textContent=next?'Preview of proposed change':'Current scene';
       $('creative-undo').disabled=Boolean(next)||!timelineUndo.length;
       $('creative-redo').disabled=Boolean(next)||!timelineRedo.length;
-      seek(next?0:frame);
+      seek(next?at:frame);
     },
-    commit:next=>{
+    commit:(next,at)=>{
       stop();resetPreview=null;commitTimelineEdit(next);redraw();
+      if(Number.isInteger(at))seek(at);
+    },
+    seek:at=>{stop();seek(at);},
+    stagePosition:ratio=>{
+      const view=cameraView(project,frame/fps);
+      return clamp(view.x/1280+(ratio-.5)/view.scale,.1,.9);
+    },
+    thumbnail:(target,at)=>{
+      if(!Number.isFinite(at))return;
+      // Share the same compositor as playback and export, including asset links.
+      stage(target,project,at/fps);
     },
     record:recordCreativeDialogue,
     open:async (key,destination)=>{
@@ -4213,7 +4228,6 @@ async function startStudio() {
     return {...snapshot,preview};
   }
   async function saveStudioProject({recovery=false}={}){
-    if(resetActive&&creative.hasUnappliedStory())throw new Error('Save your story changes before saving the project.');
     const scene=project, revision=projectRevision;
     readProject(scene);
     const file=new Blob([JSON.stringify(scene)],{type:'application/json'});
@@ -4655,7 +4669,7 @@ async function startStudio() {
       await openSequence(document);
       return;
     }
-    if((dirty||creative.hasUnappliedStory())&&!confirm('Open a different project and discard unsaved changes?'))return;
+    if(dirty&&!confirm('Open a different project and discard unsaved changes?'))return;
     const restoreCreation=resetActive;
     await showProject(readProject(document));
     if(restoreCreation)openCreative();
@@ -4692,7 +4706,7 @@ async function startStudio() {
   }
 
   async function newProject() {
-    if((dirty||sequenceDirty||creative.hasUnappliedStory())&&!confirm('Start a new project and discard unsaved changes?'))return;
+    if((dirty||sequenceDirty)&&!confirm('Start a new project and discard unsaved changes?'))return;
     await showProject(blankProject(),{workspace:'Set',cut:blankSequence()});
     mark();openCreative();status('New project · empty stage');
   }
@@ -5724,7 +5738,7 @@ async function startStudio() {
   window.addEventListener('pointermove',event=>{if(event.buttons)publishIntelligenceActivity(true);},{capture:true,passive:true});
   window.addEventListener('keydown',()=>publishIntelligenceActivity(true),{capture:true,passive:true});
   setInterval(publishIntelligenceActivity,2000);
-  window.addEventListener('beforeunload',e=>{if(dirty||sequenceDirty||creative.hasUnappliedStory()){e.preventDefault();e.returnValue='';}});
+  window.addEventListener('beforeunload',e=>{if(dirty||sequenceDirty){e.preventDefault();e.returnValue='';}});
   await loadArt(project);
   const nativePreview=$('metal-preview');
   nativePreview.addEventListener('click',()=>{if(creatorMode)changeCreatorMode('manual');});

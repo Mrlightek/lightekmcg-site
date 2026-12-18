@@ -1,3 +1,4 @@
+import {shotCast,shotPlace} from './creative-canvas.mjs';
 import {prepareStageAttention} from './stage-third-eye.mjs';
 import {eyeCameraViews} from './stage-eye-state.mjs';
 import {captionFrame,paintCaptions,seriesAspect} from './caption-paint.mjs';
@@ -323,7 +324,7 @@ export function cameraView(project,time) {
   const fallback=lastAt(project.shots,time)??project.shots[0];
   const origin=edit?(edit.start-edit.inFrame)/fps:fallback.start;
   const shot=edit?{...edit.item,start:origin}:fallback;
-  const target=project.actors.find(a=>a.id===shot.target);
+  const target=shotCast(project,shot).find(a=>a.id===shot.target);
   const end=edit?origin+edit.sourceLength/fps:
     project.shots.reduce((next,cut)=>cut.start>shot.start?Math.min(next,cut.start):next,project.duration);
   const fraction=Math.min(1,Math.max(0,(time-origin)/Math.max(1/fps,end-origin-1/fps)));
@@ -360,7 +361,7 @@ function backdrop(c, project, pan) {
 function cast(c,project,time,selected,view) {
   const {shot}=view;
   const lights=shot.lighting?.cast ?? {};
-  project.actors.filter(actor=>!actor.voiceOnly).sort((a,b)=>actorPose(b,time).depth-actorPose(a,time).depth)
+  shotCast(project,shot).filter(actor=>!actor.voiceOnly).sort((a,b)=>actorPose(b,time).depth-actorPose(a,time).depth)
     .forEach(actor=>{
       const light=Object.prototype.hasOwnProperty.call(lights,actor.id)?lights[actor.id]:null;
       drawActor(c,actor,project,time,selected===actor.id,light,focusAmount(shot.focus,time-shot.start,actor.id),view);
@@ -439,7 +440,7 @@ function drawBackground(c,project,time,view) {
     target.drawImage(stage,0,0,1280,720);
   }else{
     cameraTransform(target,view);
-    backdrop(target,project,(640-view.x)/3);
+    backdrop(target,shotPlace(project,shot),(640-view.x)/3);
   }
   if(shot.lighting?.practical)practicalLight(target,shot.lighting.practical);
   target.restore();

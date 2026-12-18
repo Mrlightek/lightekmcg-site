@@ -24,3 +24,4 @@ jobs:
       - run: node studio-desktop/test/lmmi.mjs
       - run: node studio-desktop/test/creator.mjs
       - run: node studio-desktop/test/creative-actions.mjs
+      - run: node studio-desktop/test/creative-canvas.mjs

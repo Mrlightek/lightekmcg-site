@@ -167,6 +167,10 @@ export function creativeChange(project,command,id){
           throw new Error('Choose editable voice settings.');
         sketch={...previous,...command.settings};
         if(command.settings.speech) {
+          for(const key of ['region','language','cadence']){
+            if(command.settings.speech[key]===undefined&&previous.speech?.[key]!==undefined)
+              sketch.speech={...sketch.speech,[key]:previous.speech[key]};
+          }
           if(command.settings.speech.pronunciations===undefined&&previous.speech?.pronunciations)
             sketch.speech={...sketch.speech,pronunciations:{...previous.speech.pronunciations}};
           sketch.phrase=null;

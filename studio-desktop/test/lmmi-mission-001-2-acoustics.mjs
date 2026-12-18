@@ -7,7 +7,7 @@ import {voiceSketchView} from '../web/lmmi-voice-view.mjs';
 const profile=newVoiceSketch();
 const speech={text:'I can create a world. Are you ready?',rate:1,delivery:'neutral'};
 const plan=planSpeech(speech,profile.pitch);
-assert.equal(plan.version,4);
+assert.equal(plan.version,5);
 assert.equal(plan.pronunciation.find(p=>p.word==='can').spokenPhones,'K AH0 N');
 assert.equal(plan.pronunciation.find(p=>p.word==='can').phones,'K AE1 N');
 const correction=planSpeech({...speech,pronunciations:{can:'K AE1 N'}},profile.pitch);

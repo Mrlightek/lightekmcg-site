@@ -4960,7 +4960,9 @@ async function startStudio() {
         else if(voice.hasAttribute('data-voice-speech-prepare')){
           const panel=$('score-workspace'), speech={text:panel.querySelector('[data-voice-speech-text]').value,
             rate:Number(panel.querySelector('[data-voice-speech-rate]').value),delivery:panel.querySelector('[data-voice-speech-delivery]').value,
-            pronunciations:parsePronunciationOverrides(panel.querySelector('[data-voice-pronunciations]').value)};
+            pronunciations:parsePronunciationOverrides(panel.querySelector('[data-voice-pronunciations]').value),
+            region:panel.querySelector('[data-voice-speech-region]').value,language:panel.querySelector('[data-voice-speech-language]').value,
+            cadence:panel.querySelector('[data-voice-speech-cadence]').value};
           reviseVoiceSketch({settings:{speech}});
         }else if(voice.hasAttribute('data-voice-identity-export'))download(new Blob([JSON.stringify(voiceIdentitySnapshot(project.voiceSketch),null,2)],{type:'application/json'}),cleanName()+'-Voice-Identity.json').catch(report);
         else if(voice.hasAttribute('data-voice-audition'))auditionVoiceSketch().catch(report);
@@ -5003,7 +5005,7 @@ async function startStudio() {
       }catch(error){report(error);}
       return;
     }
-    if(target.matches('[data-voice-name],[data-voice-speech-text],[data-voice-speech-rate],[data-voice-speech-delivery],[data-voice-pronunciations]'))return;
+    if(target.matches('[data-voice-name],[data-voice-speech-text],[data-voice-speech-rate],[data-voice-speech-delivery],[data-voice-speech-region],[data-voice-speech-language],[data-voice-speech-cadence],[data-voice-pronunciations]'))return;
     if(target.dataset.voiceSketch){
       try{
         const key=target.dataset.voiceSketch;

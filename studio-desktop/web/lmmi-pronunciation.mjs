@@ -28,7 +28,7 @@ function entries(){
 }
 const vowels=new Set('AA AE AH AO EH ER IH IY UH UW AY AW EY OW OY'.split(' '));
 const consonants=new Set('M N NG L R W Y F V TH DH S Z SH ZH HH P B T D K G CH JH'.split(' '));
-const wordShape=/^[a-z]+(?:'[a-z]+)*$/;
+const wordShape=/^\p{L}+(?:'\p{L}+)*$/u;
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 export function validatePronunciation(raw){
   if(typeof raw!=='string'||raw.length>180)throw new Error('Enter a bounded phoneme sequence.');
@@ -43,7 +43,7 @@ export function normalizeOverrides(value){
     throw new Error('Use up to 20 pronunciation corrections.');
   const result=Object.create(null);
   for(const [word,raw] of Object.entries(value)){
-    if(!wordShape.test(word)||word.length>48)throw new Error('Invalid pronunciation correction word.');
+    if(!wordShape.test(word)||word.length>48||word!==word.normalize('NFC').toLowerCase())throw new Error('Invalid pronunciation correction word.');
     result[word]=validatePronunciation(raw);
   }
   return result;
@@ -53,9 +53,9 @@ export function parsePronunciationOverrides(text){
   if(typeof text!=='string'||text.length>4000)throw new Error('Pronunciation corrections exceed 4000 characters.');
   for(const line of text.split(/\r?\n/)){
     if(!line.trim())continue;
-    const match=/^\s*([a-z]+(?:'[a-z]+)*)\s*=\s*(.+)\s*$/i.exec(line);
-    if(!match||own(result,match[1].toLowerCase()))throw new Error('Use one unique word = PHONE PHONE line per correction.');
-    result[match[1].toLowerCase()]=match[2];
+    const match=/^\s*(\p{L}+(?:'\p{L}+)*)\s*=\s*(.+)\s*$/iu.exec(line);
+    if(!match||own(result,match[1].normalize('NFC').toLowerCase()))throw new Error('Use one unique word = PHONE PHONE line per correction.');
+    result[match[1].normalize('NFC').toLowerCase()]=match[2];
   }
   return normalizeOverrides(result);
 }

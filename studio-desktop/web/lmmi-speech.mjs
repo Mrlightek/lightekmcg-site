@@ -1,3 +1,4 @@
+import {speakingStyle,speechCadences,phoneticStudyTokens,isSpeechWord} from './lmmi-speaking-style.mjs';
 import {anatomyRevision,articulatorTarget,blendArticulators,tractAreas,tractSectionCount,createTractGuide,advanceAirPressure} from './lmmi-vocal-anatomy.mjs';
 import {bundledVocabularyCount,normalizeOverrides,speechTokens,resolvePronunciation,validatePronunciation} from './lmmi-pronunciation.mjs';
 // Original, bounded English source/filter speech research. No samples, models, OS voice,
@@ -57,15 +58,18 @@ export const speechDictionarySize=bundledVocabularyCount;
 export const speechDeliveries=Object.freeze(['neutral','warm','energetic','calm','joyful','concerned','firm']);
 export const defaultSpeechText='Hello. Welcome to Lightek Studio.';
 export function planSpeech(speech,basePitch=54){
-  if(!speech||typeof speech!=='object'||Array.isArray(speech)||Object.keys(speech).some(k=>!['text','rate','delivery','pronunciations'].includes(k))||
+  if(!speech||typeof speech!=='object'||Array.isArray(speech)||Object.keys(speech).some(k=>!['text','rate','delivery','pronunciations','region','language','cadence'].includes(k))||
     !['text','rate','delivery'].every(k=>own(speech,k))||typeof speech.text!=='string'||
     !speech.text.trim()||speech.text.length>240||!Number.isFinite(speech.rate)||speech.rate<.75||speech.rate>1.3||
     !speechDeliveries.includes(speech.delivery)||!Number.isFinite(basePitch)||basePitch<36||basePitch>76)
     throw new Error('Choose up to 240 characters of speech, a supported delivery and a rate from 0.75–1.3.');
-  const tokens=speechTokens(speech.text),overrides=normalizeOverrides(speech.pronunciations);
-  const words=tokens.filter(t=>/^[a-z]/.test(t));
+  const style=speakingStyle(speech), cadence=speechCadences[style.cadence],english=style.language==='en';
+  const tokens=english?speechTokens(speech.text):phoneticStudyTokens(speech.text),overrides=normalizeOverrides(speech.pronunciations);
+  const words=tokens.filter(isSpeechWord);
   if(!words.length||words.length>32)throw new Error('Use 1–32 words per speech study after number expansion.');
-  const pronunciation=words.map(word=>resolvePronunciation(word,dictionary,overrides));
+  const missing=english?[]:[...new Set(words.filter(word=>!own(overrides,word)))];
+  if(missing.length)throw new Error('Add an explicit phonetic approximation for: '+missing.join(', '));
+  const pronunciation=words.map(word=>english?resolvePronunciation(word,dictionary,overrides):{word,source:'authored_phonetic_study',phones:overrides[word]});
   const estimates=[...new Set(pronunciation.filter(p=>p.source==='estimated').map(p=>p.word))];
   // [intonation depth, pitch offset, energy, duration, pause duration].
   const contour={neutral:[1,0,1,1,1],warm:[.85,-.4,.97,1.02,1],energetic:[1.5,1,1.12,.94,.85],calm:[.65,-.7,.9,1.1,1.25],
@@ -79,16 +83,16 @@ export function planSpeech(speech,basePitch=54){
   };
   for(let i=0;i<tokens.length;i++){
     const token=tokens[i];
-    if(!/^[a-z]/.test(token)){
+    if(!isSpeechWord(token)){
       const pause=token==='-'?45:token===','?145:token===';'||token===':'?185:245;
       // Collapse consecutive punctuation to one pause rather than stack silence.
-      if(segments.length&&segments.at(-1).phone!=='REST')push('REST',pause*contour[4],basePitch,basePitch,0,null,0);
+      if(segments.length&&segments.at(-1).phone!=='REST')push('REST',pause*contour[4]*cadence.pause,basePitch,basePitch,0,null,0);
       if(token!=='-')phraseWord=0;
       continue;
     }
     const entry=pronunciation[wordIndex];
     const next=tokens[i+1],terminal=!next||/[.?!]/.test(next),boundary=terminal||/[,;:]/.test(next??'');
-    const question=next==='?',exclamation=next==='!',weak=(weakWords.has(token)||token==='can')&&!boundary&&entry.source!=='correction';
+    const question=next==='?',exclamation=next==='!',weak=english&&cadence.reduction&&(weakWords.has(token)||token==='can')&&!boundary&&entry.source!=='correction';
     const reduced=weak&&own(reductions,token)&&!(token==='the'&&/^[aeiou]/.test(next??''));
     entry.spokenPhones=reduced?reductions[token]:entry.phones;
     const phones=validatePronunciation(entry.spokenPhones).split(' ');
@@ -100,10 +104,10 @@ export function planSpeech(speech,basePitch=54){
       const stressed=stress===1&&!weak;
       const duration=(voiced?(stressed?132:stress===2?110:weak?65:84):own(sonorants,phone)?68:own(frics,phone)?82:63)*
         (boundary&&j===lastVowel?1.3:1)*contour[3]*
-        (voiced&&stress===0&&!boundary?.88:1);
+        (voiced&&stress===0&&!boundary?.88:1)*(voiced?(stress===1?cadence.stress:cadence.unstressed):cadence.consonant);
       const decline=Math.min(2.3,phraseWord*.32),accent=stressed?2.25:stress===2?.85:0;
-      const base=basePitch+contour[1]+contour[0]*(accent-decline);
-      const end=base+contour[0]*(j===lastVowel&&terminal?(question?3.5:exclamation?-3.1:-2.4):stressed?-.65:0);
+      const base=basePitch+contour[1]+contour[0]*cadence.contour*(accent-decline);
+      const end=base+contour[0]*cadence.contour*(j===lastVowel&&terminal?(question?3.5:exclamation?-3.1:-2.4):stressed?-.65:0);
       push(phone,duration,base,end,stress,token,Math.min(1.25,contour[2]*(stressed?1:weak?.72:voiced?.86:.93)*(exclamation?1.08:1)),wordIndex);
     });
     phraseWord++;wordIndex++;
@@ -113,7 +117,7 @@ export function planSpeech(speech,basePitch=54){
   for(const segment of segments){
     segment.articulation={start:articulatorTarget(segment.phone,0),end:articulatorTarget(segment.phone,1)};
   }
-  return {version:4,anatomyRevision,text:speech.text,durationMs:time,segments,pronunciation,estimatedWords:estimates};
+  return {version:5,anatomyRevision,speakingStyle:style,text:speech.text,durationMs:time,segments,pronunciation,estimatedWords:estimates};
 }
 const hz=24000;
 const defaultFormants=[500,1500,2500];

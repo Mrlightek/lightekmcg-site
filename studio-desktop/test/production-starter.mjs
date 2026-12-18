@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {productionStarters,reusableStarterSequence,starterOutputTitle} from '../web/lmmi-starters.mjs';
-import {assembleProduction,titleSequence} from '../web/creative-sequences.mjs';
+import {assembleProduction,recapExcerpt,titleSequence} from '../web/creative-sequences.mjs';
 import {creativeChange} from '../web/creative-actions.mjs';
 import {blankProject,readProject,fps} from '../web/project.mjs';
 import {pictureTrack,timelineRanges,scoreTrack} from '../web/timeline-edit.mjs';
@@ -12,7 +12,7 @@ const fresh=blankProject();
 const run=(project,kind,fields={})=>creativeChange(project,{kind,...fields},id).scene;
 const create=(key,episode=1)=>run(fresh,'production-pack',{objective:'animation',pack:key,title:'Founder review',episode});
 const recipes=productionStarters('animation');
-assert.deepEqual(recipes.map(recipe=>recipe.format),['Episodic series','Feature film','Animated short']);
+assert.deepEqual(recipes.map(recipe=>recipe.format),['Episodic series','Feature film','Animated short','Episodic series']);
 assert.equal(productionStarters('commercial').length,0);
 for(const [objective,key] of [['audio','night-frequency'],['environment','lantern-workshop']]){
   const result=run(fresh,'production-pack',{objective,pack:key,title:'Workflow output'});
@@ -82,3 +82,33 @@ assert.throws(()=>run(fresh,'production-pack',{objective:'audio',pack:'harbour-l
 assert.throws(()=>readProject({...series,productionStarter:{...series.productionStarter,sections:[{scene:'missing',role:'story'}]}}),/invalid sequence/);
 assert.equal(fresh.actors.length,0);
 console.log('Production starter packs passed for canonical data, full runtime, independent episodes, editable titles and dependency checks.');
+
+const pilot=create('last-lantern');
+const followup=create('last-lantern',2);
+assert.equal(pilot.lines.length,3);
+assert.ok(pilot.actors.every(actor=>actor.art.startsWith('assets/production/')));
+assert.notDeepEqual(pilot.lines.map(line=>line.text),followup.lines.map(line=>line.text));
+const linkedShot=pilot.shots.find(shot=>shot.canvasLinks.lantern);
+assert.equal(linkedShot.canvasLinks.lantern,'mira');
+assert.equal(run(pilot,'canvas-lantern',{shot:linkedShot.id,actor:'jonah'}).shots.find(shot=>shot.id===linkedShot.id).canvasLinks.lantern,'jonah');
+assert.throws(()=>run(pilot,'canvas-lantern',{shot:pilot.shots[1].id,actor:'mira'}),/visible performer/);
+const origin=pilot.shots.find(shot=>shot.name==='Mira counts the crossings');
+const linkedStory=run(run(pilot,'dna-link-shot',{shot:origin.id}),'dna-link-shot',{shot:linkedShot.id});
+assert.deepEqual(linkedStory.storyDNA.revisions.at(-1).story.events.map(event=>event.shot),[origin.id,linkedShot.id]);
+assert.throws(()=>run(linkedStory,'dna-link-shot',{shot:origin.id}),/already linked/);
+const movedGroup=run(pilot,'canvas-group-move',{scene:linkedShot.canvasLinks.scene,direction:'earlier'});
+assert.equal(movedGroup.shots[1].name,'Mira makes the call');
+const relocated=movedGroup.shots.find(shot=>shot.name==='Mira makes the call');
+assert.equal(movedGroup.lines.find(line=>line.canvasShot===relocated.id).start,3.5);
+assert.equal(pilot.shots[1].name,'Port Mercy after the storm');
+const reviewed=pilot.shots.find(shot=>shot.name==='Port Mercy after the storm');
+assert.throws(()=>recapExcerpt(pilot,{shotId:reviewed.id,reviewed:false},id),/authorize/);
+const reuse=recapExcerpt(pilot,{shotId:reviewed.id,reviewed:true},id);
+assert.equal(reuse.component.episode,1);
+const nextCut=assembleProduction(followup,{format:'series',episode:2,target:39,recap:reuse},id);
+assert.equal(nextCut.actual,39);
+assert.equal(nextCut.cut.clips[0].scene.shots.length,1);
+assert.throws(()=>assembleProduction(pilot,{format:'series',episode:1,target:39,recap:reuse,useRecap:true},id),
+  /premiere/);
+const bogus={...reuse,component:{...reuse.component,episode:2}};
+assert.throws(()=>assembleProduction(followup,{format:'series',episode:2,target:39,recap:bogus},id),/earlier episode/);

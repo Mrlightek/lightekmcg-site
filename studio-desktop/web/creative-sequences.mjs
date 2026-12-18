@@ -43,9 +43,30 @@ export function assembleProduction(scene,{format,episode,target,opening,closing,
     throw new Error('Choose independent opening and closing projects.');
   const clips=[];
   if(includeRecap)clips.push(source(id,'Recap',snapshot(checkRole(recap,'recap'))));
-  if(series||opening)clips.push(source(id,'Opening',snapshot(checkRole(opening,'opening'))));
-  clips.push(source(id,scene.title,snapshot(scene)));
-  if(series||closing)clips.push(source(id,'Closing credits',snapshot(checkRole(closing,'closing'))));
+  const shots=creativeBoard(scene).shots;
+  const sections=scene.productionStarter?.sections??[];
+  const end=sceneFrames(scene);
+  const inline=(role,replacement)=>{
+    const group=sections.find(section=>section.role===role);
+    const attached=group?shots.filter(shot=>shot.scene===group.scene):[];
+    if(!attached.length)return null;
+    const start=attached[0].start;
+    const finish=attached.at(-1).start+attached.at(-1).length;
+    if(replacement&&((role==='opening'?start!==0:finish!==end)||
+      shots.some(shot=>shot.scene!==group.scene&&shot.start<finish&&shot.start+shot.length>start)||
+      attached.some((shot,index)=>index>0&&shot.start!==attached[index-1].start+attached[index-1].length)))
+      throw new Error(role==='opening'?'Move the built-in opening to the start before replacing it.':
+        'Move the built-in closing credits to the end before replacing them.');
+    return {start,finish};
+  };
+  const inlineOpening=inline('opening',opening);
+  const inlineClosing=inline('closing',closing);
+  const from=opening&&inlineOpening?inlineOpening.finish:0;
+  const to=closing&&inlineClosing?inlineClosing.start:end;
+  if(to<=from)throw new Error('Leave some story picture between the opening and closing credits.');
+  if(opening||(series&&!inlineOpening))clips.push(source(id,'Opening',snapshot(checkRole(opening,'opening'))));
+  clips.push(source(id,scene.title,snapshot(scene),from,to));
+  if(closing||(series&&!inlineClosing))clips.push(source(id,'Closing credits',snapshot(checkRole(closing,'closing'))));
   const cut=readSequence({format:'lightek.sequence',version:1,title:(scene.title+' · '+productionFormats[format]).slice(0,100),
     episode:series,clips});
   return {cut,actual:sequenceFrames(clips)/fps,target};

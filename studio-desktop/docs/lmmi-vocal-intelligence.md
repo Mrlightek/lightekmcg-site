@@ -93,3 +93,7 @@ Added speaker-balanced phrase pitch and energy contour learning, learned interna
 ## Mission 001.2M — original voices and vocal expression
 
 Added explicitly reviewed same-speaker/same-prompt delivery pairs, neutral-only acoustic reference, pooled bounded pitch/range/duration/energy expression with held-out baseline metrics, expressive rendering and reproducible original male/female voice designs using canonical identity snapshots. No human expressive model or naturalness claim; no verified expressive data in existing Haitian pilot. Fixture integration and previous regressions passed locally. [Contract and recording study](lmmi-human-vocal-expression.md). Keep draft and singing/rap blocked until listening acceptance.
+
+## Mission 001.2N — actual human corpus admission
+
+Audited a second pinned Haitian source: 100 utterance-level IDs mislabeled as speaker IDs, 100 unknown gender labels, five unverified filename groups. Downloaded five real clips (42.776 seconds); candidate alignment proposed 279 speech intervals and 37 pauses. No verified speaker mapping or boundaries; no human model fitted, no generated audition. Three audit tests and prior expression integration passed. [Evidence and real-voice acceptance gate](lmmi-human-voice-acceptance.md). Keep draft and singing/rap blocked.

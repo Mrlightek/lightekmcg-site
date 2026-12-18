@@ -4,8 +4,8 @@ on:
     paths:
       - 'studio-desktop/web/**'
       - 'studio-desktop/test/lmmi-voice*.mjs'
-      - 'studio-desktop/test/lmmi-mission-001.mjs'
-      - 'studio-desktop/scripts/lmmi-mission-001.mjs'
+      - 'studio-desktop/test/lmmi-mission-001*.mjs'
+      - 'studio-desktop/scripts/lmmi-mission-001*.mjs'
       - '.github/workflows/studio-lmmi-voice.yml'
   workflow_dispatch:
 permissions:
@@ -25,9 +25,16 @@ jobs:
           node studio-desktop/test/lmmi-voice.mjs
           node studio-desktop/test/lmmi-voice-project.mjs
           node studio-desktop/scripts/lmmi-mission-001.mjs "$RUNNER_TEMP/lmmi001"
+          node studio-desktop/scripts/lmmi-mission-001-2.mjs "$RUNNER_TEMP/lmmi001-2"
       - name: Retain local engineering evidence
         uses: actions/upload-artifact@v4
         with:
           name: lmmi-mission-001-articulation
           path: ${{ runner.temp }}/lmmi001
+          if-no-files-found: error
+      - name: Retain speech and identity engineering evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: lmmi-mission-001-2-speech
+          path: ${{ runner.temp }}/lmmi001-2
           if-no-files-found: error

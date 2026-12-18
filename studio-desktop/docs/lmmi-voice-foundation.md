@@ -29,3 +29,6 @@ node studio-desktop/scripts/lmmi-mission-001.mjs /tmp/lmmi001-new
 Choose a nonexistent output directory. It runs independent regression checks and creates two WAV files and a receipt.json with exact inputs, artifact hashes, source hashes, timings and limitations. Existing output directories are refused. CI retains these as review artifacts; this is not a runtime Nevaeh Dispatch report, founder acceptance or evidence of musical quality.
 
 Local test on Linux x64 Node 24.24.0: all three voice/project/mission regression suites passed; studio.mjs syntax check passed. Two independently decoded mono PCM s16le WAVs at 24 kHz, 1.320 s each (FFprobe and FFmpeg); lower render 30.08 ms, higher 10.20 ms on this host, not a Mac performance claim. Existing output directory rejected. No GUI, human listening or Big Sur verification performed. See the founder-approved LMMI Standard and Mission 001 on the product-reset base. The gate remains pending experience and listening review. 
+
+## Mission 001.2 follow-up
+See [Vocal Intelligence and original speech](lmmi-vocal-intelligence.md) for the new bounded pronunciation, continuous speech synthesis, revised identity contract and engineering evidence. Natural speech acceptance is still pending.

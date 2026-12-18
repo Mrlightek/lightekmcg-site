@@ -3,7 +3,8 @@ import {changeStoryDNA} from './story-dna.mjs';
 import {canvasChange,creativeBoard,shotCast} from './creative-canvas.mjs';
 import {neutralLight,standardPractical} from './cinematography.mjs';
 import {productionDraft} from './lmmi.mjs';
-import {newVoiceSketch,newArticulationStudy,validateVoiceSketch} from './lmmi-voice.mjs';
+import {newVoiceSketch,newArticulationStudy,validateVoiceSketch,voiceIdentityFields,voiceSketchFromIdentity} from './lmmi-voice.mjs';
+import {defaultSpeechText} from './lmmi-speech.mjs';
 import {readProject,activeTake,expressions} from './project.mjs';
 import {generateSet,setRecipes} from './procedural-set.mjs';
 import {emptyPattern} from './score.mjs';
@@ -148,13 +149,32 @@ export function creativeChange(project,command,id){
       break;
     }
     case 'voice-sketch': {
-      if(command.foundation!==undefined&&command.settings!==undefined)throw new Error('Choose a foundation or edit voice settings.');
-      if(command.foundation===undefined&&(!command.settings||typeof command.settings!=='object'||Array.isArray(command.settings)||
-        !Object.keys(command.settings).length||Object.keys(command.settings).some(key=>!['pitch','resonance','breath','brightness','vibrato','vowel','seconds','phrase'].includes(key))))
-        throw new Error('Choose editable voice settings.');
-      const sketch=command.foundation!==undefined?newVoiceSketch(command.foundation):
-        validateVoiceSketch({... (project.voiceSketch??newVoiceSketch()),...command.settings});
-      next={...project,voiceSketch:{...sketch,...(sketch.phrase?{phrase:sketch.phrase.map(segment=>({...segment}))}:{})}};
+      const modes=['foundation','settings','identityName','identitySnapshot'].filter(k=>command[k]!==undefined);
+      if(modes.length!==1)throw new Error('Choose one voice operation.');
+      const previous=project.voiceSketch??newVoiceSketch();
+      let sketch;
+      if(command.foundation!==undefined)sketch=newVoiceSketch(command.foundation);
+      else if(command.identitySnapshot!==undefined)sketch=voiceSketchFromIdentity(command.identitySnapshot);
+      else if(command.identityName!==undefined){
+        const name=line(command.identityName,80,'a voice name');
+        const identity=previous.identity
+          ?{...previous.identity,name,revision:previous.identity.revision+(previous.identity.name===name?0:1)}
+          :{id:id(),name,revision:1};
+        sketch={...previous,identity};
+      }else{
+        if(!command.settings||typeof command.settings!=='object'||Array.isArray(command.settings)||
+          !Object.keys(command.settings).length||Object.keys(command.settings).some(key=>!['pitch','resonance','breath','brightness','vibrato','vowel','seconds','phrase','speech'].includes(key)))
+          throw new Error('Choose editable voice settings.');
+        sketch={...previous,...command.settings};
+        if(command.settings.speech) {
+          sketch.phrase=null;
+          if(!sketch.identity)sketch.identity={id:id(),name:'Original '+sketch.foundation+' voice',revision:1};
+        }else if(command.settings.phrase!==undefined)sketch.speech=null;
+        if(previous.identity&&voiceIdentityFields.some(k=>sketch[k]!==previous[k]))
+          sketch.identity={...previous.identity,revision:previous.identity.revision+1};
+      }
+      validateVoiceSketch(sketch);
+      next={...project,voiceSketch:{...sketch,...(sketch.identity?{identity:{...sketch.identity}}:{}),...(sketch.speech?{speech:{...sketch.speech}}:{}),...(sketch.phrase?{phrase:sketch.phrase.map(segment=>({...segment}))}:{})}};
       label=project.voiceSketch?'Revise the original voice sketch':'Create an original voice sketch';
       break;
     }
@@ -180,6 +200,11 @@ export function interpretCreative(request){
   if(light)return {kind:'light',look:light[1]};
   const shots=/^(?:plan|draft) (\d{1,2})(?: |-)(?:seconds?|second scene)$/.exec(text);
   if(shots)return {kind:'coverage',seconds:Number(shots[1])};
+  const speak=/^prepare original voice speech: ([\s\S]+)$/i.exec(request.trim());
+  if(speak)return {kind:'voice-sketch',settings:{speech:{text:speak[1],rate:1,delivery:'neutral'}}};
+  if(text==='prepare original voice speech study')return {kind:'voice-sketch',settings:{speech:{text:defaultSpeechText,rate:1,delivery:'neutral'}}};
+  const named=/^name my original voice (.+)$/i.exec(request.trim());
+  if(named)return {kind:'voice-sketch',identityName:named[1]};
   if(text==='prepare original voice articulation study')return {kind:'voice-sketch',settings:{phrase:newArticulationStudy()}};
   const voice=/^create (?:a |an )?(lower|higher) synthetic voice$/.exec(text);
   if(voice)return {kind:'voice-sketch',foundation:voice[1]};

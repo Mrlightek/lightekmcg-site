@@ -1,0 +1,163 @@
+// Original, bounded English source/filter speech research. No samples, models, OS voice,
+// network, or borrowed speaker identity. The reviewed dictionary is intentionally limited.
+const vowels={
+  AA:[730,1090,2440],AE:[660,1720,2410],AH:[520,1190,2390],AO:[570,840,2410],
+  EH:[530,1840,2480],ER:[490,1350,1690],IH:[390,1990,2550],IY:[270,2290,3010],
+  UH:[440,1020,2240],UW:[300,870,2240]
+};
+const internalGlides={AY:['AA','IY'],AW:['AA','UW'],EY:['EH','IY'],OW:['AO','UW'],OY:['AO','IY']};
+const sonorants={M:[250,1050,2200],N:[300,1550,2500],NG:[300,1900,2600],L:[400,1300,2600],
+  R:[360,1250,1700],W:[300,750,2200],Y:[300,2200,3000]};
+const frics={F:[1400,.28,0],V:[1400,.22,.50],TH:[2200,.24,0],DH:[2200,.20,.52],
+  S:[5800,.42,0],Z:[5200,.35,.45],SH:[3200,.38,0],ZH:[3200,.32,.48],HH:[1000,.20,0]};
+const stops={P:[1300,0],B:[1300,.3],T:[4300,0],D:[4300,.3],K:[2600,0],G:[2600,.3],CH:[3300,0],JH:[3300,.25]};
+const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+// Author-reviewed phonetic spellings; stress 1 = primary, 0 = unstressed.
+// Bounded vocabulary is a deliberate honest failure mode until G2P is reviewed.
+const dictionary=Object.freeze({
+  a:'AH0',about:'AH0 B AW1 T',again:'AH0 G EH1 N',all:'AO1 L',am:'AE1 M',an:'AE0 N',
+  and:'AE0 N D',are:'AA1 R',as:'AE0 Z',at:'AE1 T',away:'AH0 W EY1',back:'B AE1 K',
+  be:'B IY1',beautiful:'B Y UW1 T AH0 F AH0 L',because:'B IH0 K AO1 Z',believe:'B IH0 L IY1 V',
+  big:'B IH1 G',blue:'B L UW1',bring:'B R IH1 NG',build:'B IH1 L D',can:'K AE1 N',
+  change:'CH EY1 N JH',choose:'CH UW1 Z',clear:'K L IH1 R',come:'K AH1 M',create:'K R IY0 EY1 T',
+  day:'D EY1',deep:'D IY1 P',do:'D UW1',dream:'D R IY1 M',dreams:'D R IY1 M Z',
+  every:'EH1 V R IY0',feel:'F IY1 L',find:'F AY1 N D',first:'F ER1 S T',for:'F AO1 R',
+  free:'F R IY1',friend:'F R EH1 N D',from:'F R AH0 M',get:'G EH1 T',give:'G IH1 V',
+  go:'G OW1',good:'G UH1 D',great:'G R EY1 T',grow:'G R OW1',happy:'HH AE1 P IY0',
+  have:'HH AE1 V',hear:'HH IH1 R',hello:'HH AH0 L OW1',help:'HH EH1 L P',here:'HH IH1 R',
+  home:'HH OW1 M',hope:'HH OW1 P',how:'HH AW1',i:'AY1',in:'IH0 N',is:'IH0 Z',
+  it:'IH0 T',its:'IH0 T S',"it's":'IH0 T S',just:'JH AH1 S T',keep:'K IY1 P',
+  know:'N OW1',let:'L EH1 T',"let's":'L EH1 T S',life:'L AY1 F',light:'L AY1 T',
+  lightek:'L AY1 T EH0 K',like:'L AY1 K',listen:'L IH1 S AH0 N',live:'L IH1 V',
+  long:'L AO1 NG',look:'L UH1 K',love:'L AH1 V',make:'M EY1 K',me:'M IY1',
+  more:'M AO1 R',morning:'M AO1 R N IH0 NG',music:'M Y UW1 Z IH0 K',my:'M AY1',
+  name:'N EY1 M',new:'N UW1',night:'N AY1 T',no:'N OW1',not:'N AA1 T',
+  now:'N AW1',of:'AH0 V',on:'AA1 N',one:'W AH1 N',only:'OW1 N L IY0',
+  original:'AH0 R IH1 JH AH0 N AH0 L',our:'AW1 R',out:'AW1 T',own:'OW1 N',
+  people:'P IY1 P AH0 L',play:'P L EY1',please:'P L IY1 Z',power:'P AW1 ER0',
+  ready:'R EH1 D IY0',real:'R IY1 L',rise:'R AY1 Z',say:'S EY1',see:'S IY1',
+  share:'SH EH1 R',she:'SH IY1',show:'SH OW1',sing:'S IH1 NG',so:'S OW1',
+  song:'S AO1 NG',sound:'S AW1 N D',speak:'S P IY1 K',start:'S T AA1 R T',
+  story:'S T AO1 R IY0',studio:'S T UW1 D IY0 OW0',take:'T EY1 K',tell:'T EH1 L',
+  thank:'TH AE1 NG K',that:'DH AE1 T',the:'DH AH0',their:'DH EH1 R',them:'DH EH1 M',
+  there:'DH EH1 R',they:'DH EY1',this:'DH IH1 S',time:'T AY1 M',to:'T UW0',
+  today:'T AH0 D EY1',together:'T AH0 G EH1 DH ER0',tomorrow:'T AH0 M AA1 R OW0',
+  true:'T R UW1',up:'AH1 P',us:'AH1 S',use:'Y UW1 Z',very:'V EH1 R IY0',
+  voice:'V OY1 S',voices:'V OY1 S IH0 Z',want:'W AA1 N T',was:'W AH0 Z',
+  way:'W EY1',we:'W IY1',welcome:'W EH1 L K AH0 M',well:'W EH1 L',
+  what:'W AH1 T',when:'W EH1 N',where:'W EH1 R',who:'HH UW1',why:'W AY1',
+  will:'W IH1 L',with:'W IH1 TH',word:'W ER1 D',work:'W ER1 K',world:'W ER1 L D',
+  yes:'Y EH1 S',you:'Y UW1',your:'Y AO1 R'
+});
+export const speechVocabulary=Object.freeze(Object.keys(dictionary).sort());
+export const speechDeliveries=Object.freeze(['neutral','warm','energetic','calm']);
+export const defaultSpeechText='Hello. Welcome to Lightek Studio.';
+export function planSpeech(speech,basePitch=54){
+  if(!speech||typeof speech!=='object'||Array.isArray(speech)||Object.keys(speech).length!==3||
+    !['text','rate','delivery'].every(k=>own(speech,k))||typeof speech.text!=='string'||
+    !speech.text.trim()||speech.text.length>240||!Number.isFinite(speech.rate)||speech.rate<.75||speech.rate>1.3||
+    !speechDeliveries.includes(speech.delivery)||!Number.isFinite(basePitch)||basePitch<36||basePitch>76)
+    throw new Error('Choose up to 240 characters of speech, a supported delivery and a rate from 0.75–1.3.');
+  const text=speech.text.toLowerCase().replace(/’/g,"'");
+  if(/[^a-z' ,.?!;:\-\t\n]/.test(text))throw new Error('This English speech study supports words and basic punctuation only.');
+  const tokens=text.match(/[a-z]+(?:'[a-z]+)*|[,.?!;:\-]/g)??[];
+  const missing=[...new Set(tokens.filter(t=>/^[a-z]/.test(t)&&!own(dictionary,t)))];
+  if(missing.length)throw new Error('Pronunciation not yet supported: '+missing.join(', '));
+  const words=tokens.filter(t=>own(dictionary,t));
+  if(!words.length||words.length>32)throw new Error('Use 1–32 supported words per speech study.');
+  const contour={neutral:[1,0],warm:[.8,-.5],energetic:[1.6,1],calm:[.55,-1]}[speech.delivery];
+  const segments=[];let time=0,wordIndex=0;
+  const push=(phone,ms,pitch,stress,word)=>{
+    ms=Math.max(1,Math.round(ms/speech.rate));
+    segments.push({phone,startMs:time,ms,pitch:clamp(pitch,36,76),stress,word});time+=ms;
+  };
+  for(let i=0;i<tokens.length;i++){
+    const token=tokens[i];
+    if(!own(dictionary,token)){
+      push('REST',/[.?!]/.test(token)?230:95,basePitch,0,null);continue;
+    }
+    const phones=dictionary[token].split(' '),question=tokens[i+1]==='?';
+    phones.forEach((raw,j)=>{
+      const phone=raw.replace(/[01]$/,''),stress=raw.endsWith('1')?1:0,voiced=own(vowels,phone)||own(internalGlides,phone);
+      if(!voiced&&!own(sonorants,phone)&&!own(frics,phone)&&!own(stops,phone))throw new Error('Unimplemented pronunciation token: '+phone);
+      const duration=voiced?(stress?145:84):own(sonorants,phone)?74:own(frics,phone)?92:75;
+      const decline=1.5*wordIndex/Math.max(1,words.length-1);
+      const rise=question&&voiced?2.2:0;
+      push(phone,duration,basePitch+contour[1]+contour[0]*(stress*2-decline+rise),stress,token);
+    });
+    wordIndex++;
+    if(own(dictionary,tokens[i+1]))push('REST',24,basePitch,0,null);
+  }
+  if(time>16000)throw new Error('Speech study exceeds 16 seconds; use a shorter line.');
+  return {version:1,text:speech.text,durationMs:time,segments};
+}
+const hz=24000;
+const defaultFormants=[500,1500,2500];
+function target(phone,progress){
+  if(own(internalGlides,phone)){
+    const [a,b]=internalGlides[phone].map(p=>vowels[p]);
+    const t=clamp((progress-.25)/.75,0,1);
+    return {formants:a.map((f,i)=>f+(b[i]-f)*t),voice:1,noise:.02,band:1800};
+  }
+  if(own(vowels,phone))return {formants:vowels[phone],voice:1,noise:.015,band:1800};
+  if(own(sonorants,phone))return {formants:sonorants[phone],voice:.65,noise:.015,band:1800};
+  if(own(frics,phone)){
+    const [band,noise,voice]=frics[phone];return {formants:defaultFormants,voice,noise,band};
+  }
+  if(own(stops,phone)){
+    const [band,voice]=stops[phone];
+    const release=phone==='CH'||phone==='JH'? .52:.70;
+    return {formants:defaultFormants,voice:progress<release?voice*.25:voice,noise:progress<release?0:.65*Math.exp(-5*(progress-release)),band};
+  }
+  return {formants:defaultFormants,voice:0,noise:0,band:1800};
+}
+// Continuous glottal phase and resonator history, with short cross-segment
+// interpolation instead of independently fading every phoneme to zero.
+export function renderSpeech(speech,profile){
+  for(const [key,min,max] of [['pitch',36,76],['resonance',.75,1.3],['breath',0,.5],['brightness',0,1],['vibrato',0,1]])
+    if(!Number.isFinite(profile?.[key])||profile[key]<min||profile[key]>max)throw new Error('Invalid speech profile: '+key);
+  const plan=planSpeech(speech,profile.pitch),pcm=new Float32Array(plan.durationMs*24);
+  let phase=0,seed=0x5c51ac12,low=0,high=0,smoothPitch=profile.pitch;
+  let cursor=0,previous=[0,0,0],older=[0,0,0],a=[0,0,0],b=[0,0,0],gain=[0,0,0];
+  let smoothed=[500,1500,2500],prevTarget=target('REST',0);
+  const bw=[100,150,230],weights=[1,.75,.46];
+  for(const segment of plan.segments){
+    const count=segment.ms*24;
+    for(let j=0;j<count;j++){
+      const pos=j/count,t=target(segment.phone,pos),blend=Math.min(1,j/360);
+      const voice=prevTarget.voice+(t.voice-prevTarget.voice)*blend;
+      const noise=prevTarget.noise+(t.noise-prevTarget.noise)*blend;
+      const pitch=segment.pitch+profile.vibrato*.2*Math.sin(2*Math.PI*5*(cursor+j)/hz);
+      smoothPitch+=(pitch-smoothPitch)*.004;
+      phase=(phase+440*Math.pow(2,(smoothPitch-69)/12)/hz)%1;
+      // Smooth periodic glottal pulse, with open quotient controlled by timbre.
+      const opening=.56-profile.brightness*.17;
+      const glottal=phase<opening?Math.sin(Math.PI*phase/opening)**2:0;
+      seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;
+      const random=(seed>>>0)/2147483648-1;
+      low+=.14*(random-low);high+=.58*(random-high);
+      const bandMix=clamp(t.band/6000,0,1);
+      const excitation=(glottal-.5*opening)*voice+(random-low)*profile.breath*.09*voice;
+      let sum=0;
+      if(j%12===0){
+        for(let k=0;k<3;k++){
+          smoothed[k]+=(t.formants[k]*profile.resonance-smoothed[k])*.20;
+          const r=Math.exp(-Math.PI*bw[k]/hz);
+          a[k]=2*r*Math.cos(2*Math.PI*smoothed[k]/hz);b[k]=-r*r;
+          gain[k]=(1-r)*2*Math.sin(2*Math.PI*smoothed[k]/hz)*weights[k];
+        }
+      }
+      for(let k=0;k<3;k++){
+        const y=gain[k]*excitation+a[k]*previous[k]+b[k]*older[k];
+        older[k]=previous[k];previous[k]=y;sum+=y;
+      }
+      const envelope=Math.min(1,(cursor+j)/240,(pcm.length-cursor-j-1)/360);
+      const colored=(high-low)*(1-bandMix)+(random-high)*bandMix;
+      pcm[cursor+j]=Math.tanh((sum*2.3+colored*noise*1.7+excitation*.10)*1.35)*.85*envelope;
+    }
+    prevTarget=target(segment.phone,1);
+    cursor+=count;
+  }
+  return {plan,pcm};
+}

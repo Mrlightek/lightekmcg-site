@@ -1,3 +1,4 @@
+import {planSpeech,renderSpeech} from './lmmi-speech.mjs';
 // LMMI original vocal foundation V0: bounded, deterministic vowel phonation.
 // No recordings, network, model weights or OS voices. Not speech, rap or natural singing.
 export const vocalSampleRate=24000;
@@ -26,7 +27,7 @@ export function newVoiceSketch(foundation='lower'){
   return {version:1,foundation,...vocalFoundations[foundation],vowel:'ah',seconds:1.5};
 }
 export function validateVoiceSketch(v){
-  if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).some(key=>!['version','foundation','pitch','resonance','breath','brightness','vibrato','vowel','seconds','phrase'].includes(key))||v.version!==1||!own(vocalFoundations,v.foundation)||!Number.isInteger(v.pitch)||!range(v.pitch,36,76)||
+  if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).some(key=>!['version','foundation','pitch','resonance','breath','brightness','vibrato','vowel','seconds','phrase','identity','speech'].includes(key))||v.version!==1||!own(vocalFoundations,v.foundation)||!Number.isInteger(v.pitch)||!range(v.pitch,36,76)||
     !range(v.resonance,.75,1.3)||!range(v.breath,0,.5)||!range(v.brightness,0,1)||!range(v.vibrato,0,1)||
     !own(vowels,v.vowel)||!range(v.seconds,.25,4))throw new Error('The original voice sketch has invalid settings.');
   if(v.phrase!==undefined&&v.phrase!==null){
@@ -41,12 +42,40 @@ export function validateVoiceSketch(v){
     }
     if(ms>12000)throw new Error('Articulation study is limited to 12 seconds.');
   }
+  if(v.identity!==undefined){
+    const i=v.identity;
+    if(!i||typeof i!=='object'||Array.isArray(i)||Object.keys(i).length!==3||
+      !['id','revision','name'].every(key=>own(i,key))||typeof i.id!=='string'||!/^[a-zA-Z0-9_-]{1,100}$/.test(i.id)||
+      !Number.isSafeInteger(i.revision)||i.revision<1||typeof i.name!=='string'||!i.name.trim()||i.name.length>80||/[\x00-\x1f\x7f]/.test(i.name))
+      throw new Error('Invalid original voice identity.');
+  }
+  if(v.speech!==undefined&&v.speech!==null){
+    if(v.phrase)throw new Error('Choose speech or articulation, not both.');
+    if(!v.identity)throw new Error('Name an original voice identity before preparing speech.');
+    planSpeech(v.speech,v.pitch);
+  }
   return v;
+}
+export const voiceIdentityFields=Object.freeze(['foundation','pitch','resonance','breath','brightness','vibrato']);
+export function voiceIdentitySnapshot(sketch){
+  const v=validateVoiceSketch(sketch);
+  if(!v.identity)throw new Error('Name your voice before exporting it.');
+  return {version:1,identity:{...v.identity},profile:Object.fromEntries(voiceIdentityFields.map(k=>[k,v[k]]))};
+}
+export function voiceSketchFromIdentity(snapshot){
+  if(!snapshot||typeof snapshot!=='object'||Array.isArray(snapshot)||snapshot.version!==1||
+    Object.keys(snapshot).length!==3||!['version','identity','profile'].every(key=>own(snapshot,key))||
+    !snapshot.profile||typeof snapshot.profile!=='object'||Array.isArray(snapshot.profile)||
+    Object.keys(snapshot.profile).length!==voiceIdentityFields.length||!voiceIdentityFields.every(k=>own(snapshot.profile,k)))
+    throw new Error('Invalid original voice identity file.');
+  if(!snapshot.identity)throw new Error('Missing voice identity.');
+  return validateVoiceSketch({...newVoiceSketch(snapshot.profile.foundation),...snapshot.profile,identity:{...snapshot.identity}});
 }
 // Shape harmonic excitation with vowel resonance peaks. Continuous phase,
 // deterministic breath excitation, attack/release and bounded peak level.
 export function renderVoiceSketch(sketch){
   const v=validateVoiceSketch(sketch);
+  if(v.speech)return renderSpeech(v.speech,v).pcm;
   if(!v.phrase)return renderPhonation(v,vowels[v.vowel]);
   const pcm=new Float32Array(v.phrase.reduce((sum,segment)=>sum+segment.ms*24,0));
   let cursor=0;

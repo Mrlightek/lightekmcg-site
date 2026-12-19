@@ -70,3 +70,4 @@ jobs:
           python studio-desktop/test/lmmi-mission-001-2-expression.py
           python studio-desktop/test/lmmi-mission-001-2-listening-review.py
           python studio-desktop/test/lmmi-mission-001-2-blind-audition.py
+          python studio-desktop/test/lmmi-mission-001-2-adaptive-vocal.py

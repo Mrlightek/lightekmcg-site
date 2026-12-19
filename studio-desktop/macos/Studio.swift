@@ -380,7 +380,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         cover.wantsLayer = true
         cover.layer?.backgroundColor = NSColor(srgbRed: 0.031, green: 0.051, blue: 0.098, alpha: 1).cgColor
 
-        // The approved private build asset is an exact production master.
+        // The approved bundled asset is an exact production master.
         // Native playback begins while the local server and workspace start.
         if let url = Bundle.main.url(forResource: "Lightek-Opening-Master", withExtension: "mp4") {
             cover.layer?.backgroundColor = NSColor.black.cgColor
@@ -396,7 +396,9 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
             openingComplete = false
             workspaceReady = false
             startupObserver = NotificationCenter.default.addObserver(
-                forName: AVPlayerItem.didPlayToEndTimeNotification, object: player.currentItem, queue: .main
+                // The raw AVFoundation notification name works across the older
+                // Big Sur SDK importer and newer Swift SDK spellings.
+                forName: Notification.Name("AVPlayerItemDidPlayToEndTimeNotification"), object: player.currentItem, queue: .main
             ) { [weak self] _ in
                 self?.openingComplete = true
                 self?.finishStartupWhenReady()

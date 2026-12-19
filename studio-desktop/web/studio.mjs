@@ -4654,7 +4654,8 @@ async function startStudio() {
     const renderCanvas=document.createElement('canvas'),paintChunk=chunkExportPainter();
     const aspects=assembling?[...new Set(snapshot.clips.map(clip=>seriesAspect(clip.scene)))]:[seriesAspect(snapshot)];
     const aspect=(!queued||queued.kind==='scene'||queued.kind==='sequence')&&aspects.length===1?aspects[0]:16/9;
-    renderCanvas.height=!queued&&aspect===9/16?1920:queued?.height??exportHeight;
+    const reelDelivery=!queued&&aspect===9/16&&scenes.every(scene=>scene.deliveryFrame==='portrait');
+    renderCanvas.height=reelDelivery?1920:queued?.height??exportHeight;
     renderCanvas.width=Math.round(renderCanvas.height*aspect/2)*2;
     const range=assembling?{start:0,end:sequenceFrames(snapshot.clips)}:timelineBounds(snapshot);
     const first=queued?.from??range.start,end=queued?.to??range.end;

@@ -105,7 +105,7 @@ export function composeStarter({pack,episode=1,title},id){
   return readProject({...blankProject({title:projectName.trim(),show:series?projectName.trim():'Lightek Studio'}),
     creator:{objective:recipe.objective,intent:recipe.summary},scene:recipe.where,duration:recipe.duration,
     emptyStage:false,showChair:false,...world,procedural:{recipe:recipe.world,seed:recipe.seed},actors,shots,titles,lines,
-    ...(portrait?{deliveryFrame:recipe.deliveryFrame}:{}),
+    ...(portrait?{deliveryFrame:recipe.deliveryFrame,captionStyle:{position:78,size:5,highlight:'none'}}:{}),
     music:true,bpm:recipe.bpm,scoreNotes:recipe.notes.slice(),musicGain:recipe.performed?.29:.38,
     creativeCanvas:{version:1,scenes},timelineEdited:true,
     productionStarter:{key:recipe.key,revision:recipe.revision,episode,plannedSeconds:recipe.duration,sections,

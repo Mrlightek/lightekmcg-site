@@ -50,7 +50,7 @@ export function drawWindwardCoast(c,time,pan,seed){
   c.restore();
   if(time<7.8)return;
   const rise=Math.min(1,(time-7.8)/6);
-  const x=638+rise*57+Math.sin(time*1.29)*22, y=466-rise*247+Math.sin(time*1.62+1)*10;
+  const x=638+rise*103+Math.sin(time*1.29)*22, y=466-rise*247+Math.sin(time*1.62+1)*10;
   const tail=Array.from({length:20},(_,i)=>[x+22*Math.sin(i*.36-time*2)*(i/19)+i*1.5,y+36+i*5.5]);
   stroke('#ffe7ad9e',1.2,[[612,666],[637,532],[x+9,y+53],[x,y]]);
   stroke('#f6db9c',2,tail);

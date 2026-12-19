@@ -47,7 +47,13 @@
       <button id="guides" type="button" aria-pressed="false" title="Show safe area and thirds">Framing guides</button></div>
     </div>
     <section id="creator-workspace" aria-label="Create in Studio"></section>
-    <div id="creative-launch-art" aria-hidden="true"><img alt="" src="assets/gatekeeper.png"></div>
+    <div id="creative-launch-art">
+      <div class="launch-art-media">
+        <img alt="Lightek · Cobalt Throne" src="assets/production/lightek-launcher-poster.jpg">
+        <video id="launch-art-loop" data-src="assets/production/lightek-launcher-ambient.mp4" preload="none" muted playsinline loop aria-hidden="true"></video>
+      </div>
+      <button id="launch-art-motion" type="button" aria-label="Play Gatekeeper animation" title="Play Gatekeeper animation" data-state="play" hidden></button>
+    </div>
     <div class="screen">
       <div class="monitor">
         <video id="chunk-preview" muted playsinline hidden aria-label="Rendered chunk preview"></video>
@@ -269,6 +275,7 @@
 <input id="screenplay-file" type="file" accept=".fountain,.txt,text/plain" hidden>
 <input id="blend-file" type="file" accept=".blend" hidden>
 <script src="studio-music-core.js"></script>
+<script type="module" src="launcher-identity.mjs"></script>
 <script type="module" src="studio.mjs"></script>
 </body>
 </html>

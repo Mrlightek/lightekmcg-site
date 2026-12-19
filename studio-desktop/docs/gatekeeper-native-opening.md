@@ -25,3 +25,16 @@ File > Create Opening Ident opens the native guardian composition. The inspector
 File > Open Approved Lightek Ident opens an editable copy of the installed master scene. The Sequence panel's Insert approved Lightek ident prepends it as a production opening credit, prevents duplicate opening-role clips, and preserves both channels in sequence previews, audio mix and streamed exports. If separate editorial tracks already exist, the command declines to change their timing: insert before independent editorial work or place the clip manually. Normal mono scenes retain mono output if no stereo guardian clip is present. The approved exact raster master and the source-layer reconstruction are distinct: the latter is editable and may differ slightly in color/resampling.
 
 Run `node studio-desktop/test/guardian-opening-master.mjs` for source-layer contract, opening role, stereo mixes and legacy mono behavior. Startup playback on Intel macOS Big Sur requires a Mac acceptance run; local canvas and mixer tests do not prove native AppKit playback. No main-branch merge, deployment or public media release.
+
+## Launcher identity
+The launcher now uses the approved Cobalt Throne composition instead of the isolated Gatekeeper cutout. The 1080×1920 JPEG poster is extracted at 5.5 seconds of the repository-bundled eight-second master. The five-second, silent 540×960/12fps H.264 companion is the same settled shot played forward and backward; it does not repeat the opening or its soundtrack. The launcher loads the compact clip as a local Blob, pauses outside the launcher or when hidden, honors reduced motion, provides a pause/play button, and leaves the poster visible if playback is unavailable. Both assets are bundled by ordinary source builds, without any runtime FFmpeg or external service.
+
+To refresh when the approved master changes (run from studio-desktop):
+
+```sh
+cd web/assets/production
+ffmpeg -ss 5.5 -i Lightek-Opening-Master.mp4 -frames:v 1 -q:v 2 -y lightek-launcher-poster.jpg
+ffmpeg -ss 5.5 -t 2.45 -i Lightek-Opening-Master.mp4 -filter_complex '[0:v]fps=12,scale=540:960:flags=lanczos,split=2[f][r];[r]reverse[rev];[f][rev]concat=n=2:v=1:a=0[v]' -map '[v]' -c:v libx264 -profile:v main -pix_fmt yuv420p -crf 21 -movflags +faststart -an -y lightek-launcher-ambient.mp4
+```
+
+Run `node studio-desktop/test/launcher-identity.mjs` for the lifecycle and fallback contract. Native WebKit playback remains part of the Mac acceptance check.

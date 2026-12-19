@@ -301,3 +301,12 @@ footer {min-height:var(--status-height);padding:3px 12px;background:var(--panel)
 .creator-proposal {margin-top:12px;border:1px solid var(--border);padding:12px;max-width:650px}
 @media (max-width:650px){#creator-workspace {max-height:70vh}.creator-steps li {grid-template-columns:1fr}.creator-steps small {padding-left:7px}}
 .workspace.creator-mode>:is(.plan-workspace,.storyboard-workspace,.voice-rack-workspace,.score-workspace) {display:none}
+
+/* A workspace entered from the launcher must share the declared first grid
+   row with its inspector, leaving the second row for the transport/timeline. */
+.workspace:not(.reset-mode) > :is(.stage,.plan-workspace,.score-workspace) {grid-row:1}
+#chibi-author-form > button[type="submit"] {grid-column:1/-1;min-height:34px}
+#chibi-author-form input[type="color"] {width:100%;min-height:30px;padding:2px;border:1px solid var(--border);background:var(--inset);border-radius:4px}
+/* Story canvas may retain its project class while switching into tools. */
+.workspace:not(.reset-mode)>#creative-workspace {display:none!important}
+.clip.animation {background:#164b5f;border-color:#3a99ac}

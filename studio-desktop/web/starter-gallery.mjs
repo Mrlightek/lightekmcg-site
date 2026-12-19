@@ -38,6 +38,7 @@ export function starterGallery({objective,packs,preview,creating,blank,lastObjec
       (pack.contents?escape(pack.contents):'Opening · Story · Closing<br>Editable cast, set, cameras and score')+'</p>'+
       '<div class="creative-actions">'+button('Preview '+pack.title,'starter-preview',pack.key)+
       button('Use '+pack.title,'starter-use',pack.key)+'</div></div></li>').join('')+'</ul>':
-      '<p>There’s no validated pack for this workflow yet. Choose another workflow or start with a blank project.</p>')+
-    button('Start from scratch','starter-blank')+'</section>';
+      (objective==='character'?'<p>Create a new human character with original artwork, a layer hierarchy, poses and reusable animation.</p>'+button('Create a character','starter-blank'):
+      '<p>There’s no validated pack for this workflow yet. Choose another workflow or start with a blank project.</p>'))+
+    (objective==='character'&&!packs.length?'':button('Start from scratch','starter-blank'))+'</section>';
 }

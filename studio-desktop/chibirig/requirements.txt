@@ -1,0 +1,4 @@
+# Use binary wheels on Intel macOS 11; no AI models or cloud inference.
+numpy>=1.24,<2
+opencv-python-headless==4.8.1.78
+Pillow>=9.5,<11.5

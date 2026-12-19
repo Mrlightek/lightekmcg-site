@@ -1,3 +1,4 @@
+import {drawChibi} from './chibi-rig.mjs';
 import {loadMotionGraphics,paintMotionGraphics} from './motion-graphics.mjs';
 import {shotCast,shotPlace} from './creative-canvas.mjs';
 import {prepareStageAttention} from './stage-third-eye.mjs';
@@ -32,7 +33,7 @@ const floorEnd = 1360;
 export async function loadArt(project) {
   if(project.motionGraphics){await loadMotionGraphics(project.motionGraphics);return;}
   await loadStageTextures(project.stage3d);
-  const sources = new Set([chairAtlas, ...project.actors.filter(actor=>!actor.voiceOnly).flatMap(actor => [actor.art,...orderedLayers(actor.layers).flatMap(layer=>layer.mask?[layer.art,layer.mask]:[layer.art])])]);
+  const sources = new Set([chairAtlas, ...project.actors.filter(actor=>!actor.voiceOnly).flatMap(actor => [actor.art,...(actor.chibiRig?.parts??[]).map(part=>part.art),...orderedLayers(actor.layers).flatMap(layer=>layer.mask?[layer.art,layer.mask]:[layer.art])])]);
   const entries=await Promise.all([...sources].map(async url => {
     if(images.has(url))return [url,images.get(url)];
     const image=new Image();
@@ -263,6 +264,18 @@ function layeredPortrait(actor,base,view,time) {
 function drawActor(c,a,p,time,showRig,light,softness,view) {
   const base=images.get(a.art);
   if(!base)return;
+  if(a.chibiRig){
+    const poseTransform=actorPose(a,time),[x,y,w,h]=actorFrame({...a,...poseTransform});
+    const target=light||softness>0?effectLayer('portrait',1312,752):c;
+    target.save();if(target!==c)target.translate(16,16);
+    cameraTransform(target,view);target.translate(x,y);
+    const speech=speechPose(p,a,time)[0];
+    drawChibi(target,a.chibiRig,images,w,h,time,{speech,headAngle:poseTransform.headAngle,
+      parallax:a.layerMode==='depth'?(640-view.x)*.08:0,guides:showRig});
+    portraitLight(target,light,w,h);target.restore();
+    if(target!==c)c.drawImage(softLayer(target.canvas,softness*12),-16,-16);
+    return;
+  }
   const img=layeredPortrait(a,base,view,time);
   const poseTransform=actorPose(a,time);
   const [x,y,w,h]=actorFrame({...a,...poseTransform});

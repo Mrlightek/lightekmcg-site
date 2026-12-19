@@ -164,7 +164,7 @@ const {chromium}=require('playwright');
     const set=JSON.parse(await save('Lantern-Workshop-Set.ltkstudio'));
     assert.ok(set.measuredSet.props.length);
     assert.equal(set.shots.length,2);
-    await go();await click('Characters');
+    await go();await click('Commercials');
     await page.getByText('There’s no validated pack for this workflow yet. Choose another workflow or start with a blank project.',{exact:true}).waitFor();
     await click('Back to workflows');
     await click('Start from scratch');

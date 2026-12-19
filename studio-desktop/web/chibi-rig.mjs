@@ -1,0 +1,137 @@
+// Studio implementation of the supplied ChibiRig 1.0 canvas transform contract.
+const finite=(v,min,max)=>Number.isFinite(v)&&v>=min&&v<=max;
+const name=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,48}$/.test(v);
+const png=v=>typeof v==='string'&&v.length<16_000_000&&/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(v);
+const identity=[1,0,0,1,0,0];
+const neutral=()=>({rotate:0,translate:[0,0],scale:[1,1]});
+export function validateChibiRig(r){
+  if(!r||r.format!=='chibirig'||r.version!==1||!['image','authored'].includes(r.mode)||
+    !Number.isInteger(r.canvas?.w)||!finite(r.canvas.w,64,1700)||!Number.isInteger(r.canvas?.h)||!finite(r.canvas.h,64,1700)||
+    !Array.isArray(r.bones)||!r.bones.length||r.bones.length>32||!Array.isArray(r.parts)||!r.parts.length||r.parts.length>32)
+    throw Error('Invalid ChibiRig canvas or components.');
+  const by=new Map(r.bones.map(b=>[b.name,b]));
+  if(by.size!==r.bones.length||r.bones.filter(b=>b.parent===null).length!==1)throw Error('The character rig needs exactly one root.');
+  for(const b of r.bones){
+    if(!name(b.name)||!Array.isArray(b.pivot)||b.pivot.length!==2||!finite(b.pivot[0],0,r.canvas.w)||!finite(b.pivot[1],0,r.canvas.h)||
+       (b.parent!==null&&!by.has(b.parent)))throw Error('Invalid bone or pivot.');
+    const seen=new Set();let p=b;while(p){if(seen.has(p.name))throw Error('Cyclic rig hierarchy.');seen.add(p.name);p=by.get(p.parent);}
+  }
+  if(new Set(r.parts.map(p=>p.name)).size!==r.parts.length)throw Error('Duplicate character part.');
+  let bytes=0;
+  for(const p of r.parts){
+    if(!name(p.name)||!by.has(p.bone)||!png(p.art)||!finite(p.x,-r.canvas.w,r.canvas.w)||!finite(p.y,-r.canvas.h,r.canvas.h)||
+      !finite(p.w,1,r.canvas.w)||!finite(p.h,1,r.canvas.h)||!finite(p.z,-100,100)||!finite(p.depth,0,1))throw Error('Invalid character layer.');
+    bytes+=p.art.length;
+  }
+  for(const p of [r.sourceArt,r.depthArt])if(p!==undefined){if(!png(p))throw Error('Invalid rig source image.');bytes+=p.length;}
+  if(bytes>32_000_000)throw Error('Rig artwork exceeds the embedded asset budget.');
+  const entries=Object.entries(r.animations??{});
+  if(entries.length>32)throw Error('Too many animations.');
+  function tracks(t,duration){
+    if(!t||typeof t!=='object'||Array.isArray(t))throw Error('Invalid animation tracks.');
+    for(const [bone,v] of Object.entries(t)){
+      if(!by.has(bone)||!v||typeof v!=='object'||Array.isArray(v))throw Error('Invalid animation bone.');
+      for(const [k,keys] of Object.entries(v)){
+        const dims=k==='rotate'?1:k==='translate'||k==='scale'?2:0;
+        if(!dims||!Array.isArray(keys)||keys.length>240||!keys.length||
+          keys.some((row,i)=>!Array.isArray(row)||row.length!==dims+1||!finite(row[0],0,duration)||(i&&row[0]<=keys[i-1][0])||
+            row.slice(1).some(n=>!finite(n,k==='scale'?.02:-2000,k==='scale'?4:2000))))throw Error('Invalid animation keyframes.');
+      }
+    }
+  }
+  for(const [id,a] of entries){if(!name(id)||!finite(a.duration,.01,120)||typeof a.loop!=='boolean')throw Error('Invalid animation.');tracks(a.tracks,a.duration);}
+  if(r.manual!==undefined)tracks(r.manual,600);
+  if(!Array.isArray(r.clips)||r.clips.length>128||r.clips.some(c=>!Object.prototype.hasOwnProperty.call(r.animations??{},c.name)||!finite(c.start,0,600)||!finite(c.duration,.01,600)))throw Error('Invalid animation clips.');
+  return r;
+}
+
+export function sampleTrack(keys,t,fallback){
+  if(!keys?.length)return fallback.slice();
+  if(t<=keys[0][0])return keys[0].slice(1);
+  if(t>=keys[keys.length-1][0])return keys[keys.length-1].slice(1);
+  for(let i=1;i<keys.length;i++)if(t<=keys[i][0]){
+    const a=keys[i-1],b=keys[i],s=(t-a[0])/(b[0]-a[0]);
+    return a.slice(1).map((v,j)=>v+(b[j+1]-v)*s);
+  }
+  return fallback.slice();
+}
+export function multiply(m,n){return [m[0]*n[0]+m[2]*n[1],m[1]*n[0]+m[3]*n[1],m[0]*n[2]+m[2]*n[3],m[1]*n[2]+m[3]*n[3],m[0]*n[4]+m[2]*n[5]+m[4],m[1]*n[4]+m[3]*n[5]+m[5]];}
+export function localMatrix(b,p){
+  const [x,y]=b.pivot,[tx,ty]=p.translate,[sx,sy]=p.scale,angle=p.rotate*Math.PI/180;
+  const a=Math.cos(angle)*sx,bb=Math.sin(angle)*sx,c=-Math.sin(angle)*sy,d=Math.cos(angle)*sy;
+  return [a,bb,c,d,x+tx-a*x-c*y,y+ty-bb*x-d*y];
+}
+export function chibiPoses(r,t,{speech=0,headAngle=0,rest=false}={}){
+  const poses=new Map(r.bones.map(b=>[b.name,neutral()]));
+  function add(tracks,at){
+    for(const [bone,tr] of Object.entries(tracks??{})){
+      const p=poses.get(bone);if(!p)continue;
+      p.rotate+=sampleTrack(tr.rotate,at,[0])[0];
+      const v=sampleTrack(tr.translate,at,[0,0]),s=sampleTrack(tr.scale,at,[1,1]);
+      p.translate=p.translate.map((n,i)=>n+v[i]);p.scale=p.scale.map((n,i)=>n*s[i]);
+    }
+  }
+  if(!rest){
+    for(const clip of r.clips){
+      const elapsed=t-clip.start;if(elapsed<0||elapsed>=clip.duration)continue;
+      const a=r.animations[clip.name],at=a.loop?elapsed%a.duration:Math.min(elapsed,a.duration);
+      add(a.tracks,at);
+    }
+    add(r.manual,t);
+    if(poses.has('head'))poses.get('head').rotate+=headAngle;
+    if(speech>0&&poses.has('mouth'))poses.get('mouth').scale[1]*=1+speech*1.8;
+  }
+  return poses;
+}
+export function chibiMatrices(r,t,options){
+  const poses=chibiPoses(r,t,options),by=new Map(r.bones.map(b=>[b.name,b])),world=new Map();
+  function resolve(n){if(world.has(n))return world.get(n);const b=by.get(n),m=localMatrix(b,poses.get(n));const w=b.parent?multiply(resolve(b.parent),m):m;world.set(n,w);return w;}
+  for(const b of r.bones)resolve(b.name);
+  return world;
+}
+export function drawChibi(c,r,images,w,h,t,options={}){
+  const matrices=chibiMatrices(r,t,options);
+  c.save();c.scale(w/r.canvas.w,h/r.canvas.h);
+  for(const part of [...r.parts].sort((a,b)=>a.z-b.z)){
+    const art=images.get(part.art);if(!art)continue;
+    c.save();c.translate((options.parallax??0)*(part.depth-.5),0);c.transform(...(matrices.get(part.bone)??identity));c.drawImage(art,part.x,part.y,part.w,part.h);c.restore();
+  }
+  if(options.guides){
+    c.strokeStyle='#ffcc73';c.fillStyle='#8ff1ff';c.lineWidth=2;
+    const points=new Map();
+    for(const b of r.bones){const m=matrices.get(b.name),[x,y]=b.pivot;points.set(b.name,[m[0]*x+m[2]*y+m[4],m[1]*x+m[3]*y+m[5]]);}
+    for(const b of r.bones){const [x,y]=points.get(b.name);if(b.parent){c.beginPath();c.moveTo(...points.get(b.parent));c.lineTo(x,y);c.stroke();}c.beginPath();c.arc(x,y,4,0,Math.PI*2);c.fill();}
+  }
+  c.restore();
+}
+export function setChibiKey(r,bone,kind,t,values){
+  const manual=r.manual??={};const tracks=manual[bone]??={};const keys=tracks[kind]??=[];
+  const zero=kind==='rotate'?[0]:kind==='translate'?[0,0]:[1,1];
+  if(!keys.length&&t>0)keys.push([0,...zero]);
+  const index=keys.findIndex(k=>Math.abs(k[0]-t)<.0001);
+  if(index>=0)keys[index]=[t,...values];else keys.push([t,...values]);
+  keys.sort((a,b)=>a[0]-b[0]);validateChibiRig(r);
+}
+
+// Import the supplied engine's portable rig directory, without executing it.
+export async function importChibiDirectory(files,readData){
+  const entries=[...files],manifest=entries.find(f=>f.name==='rig.json');
+  if(!manifest||manifest.size>500_000)throw Error('Choose the exported rig folder containing rig.json and layers.');
+  const dir=(manifest.webkitRelativePath||manifest.name).replace(/rig\.json$/,'');
+  function find(path){return entries.find(f=>(f.webkitRelativePath||f.name)===dir+path);}
+  const r=JSON.parse(await manifest.text());
+  if(!Array.isArray(r.parts)||r.parts.length>32)throw Error('Invalid rig manifest.');
+  let size=0;
+  async function img(path,required=true){
+    const file=find(path);if(!file){if(required)throw Error('Rig is missing '+path);return undefined;}
+    size+=file.size;if(size>24_000_000)throw Error('Rig images exceed the import budget.');
+    return readData(file);
+  }
+  for(const part of r.parts){
+    if(typeof part.file!=='string'||!/^layers\/[A-Za-z0-9_-]+\.png$/.test(part.file))throw Error('Invalid layer path.');
+    part.art=await img(part.file);delete part.file;
+  }
+  r.mode='image';r.clips=r.animations?.idle?[{name:'idle',start:0,duration:60}]:[];
+  r.depthArt=await img('depth.png',false);r.sourceArt=await img('source_matted.png',false);
+  return {rig:validateChibiRig(r),art:await img('composite.png')};
+}

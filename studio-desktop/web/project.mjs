@@ -16,6 +16,7 @@ import {validPortraitTrace} from './portrait-mesh.mjs';
 import {validArtwork,validLipMarks} from './artwork.mjs';
 import {validFocus,validLighting} from './cinematography.mjs';
 import {validateSet} from './measured-set.mjs';
+import {validateChibiRig} from './chibi-rig.mjs';
 import {validatePattern} from './score.mjs';
 import {screenplayLimit,notesLimit} from './screenplay.mjs';
 
@@ -208,6 +209,7 @@ export function validateActor(a) {
       || !point(a.rig.left?.wrist) || !point(a.rig.right?.wrist)) {
     throw new Error('A character has an invalid rig or artwork.');
   }
+  if(a.chibiRig!==undefined){if(a.voiceOnly)throw Error('Voice-only actors cannot have a character rig.');validateChibiRig(a.chibiRig);}
   return a;
 }
 

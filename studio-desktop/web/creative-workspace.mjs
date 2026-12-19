@@ -240,6 +240,7 @@ export function mountCreativeWorkspace(root,studio){
             'Recap unavailable until you have an authorized, reviewed episode-one source.':'');
           render();
           if(change.scene.creator?.objective==='effects'&&change.scene.motionGraphics)await studio.open('tools','Camera');
+          else if(change.scene.creator?.objective==='character')await studio.open('tools','Rig');
         }finally{busy=false;}
       }else if(review){
         if(proposal)throw new Error('Apply or discard the current preview first.');

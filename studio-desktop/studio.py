@@ -25,6 +25,7 @@ import venture_incubator
 import local_setup
 from blender_bridge_detector import detect as detect_blender_bridge
 from character_tools import author as author_character
+import chibirig_bridge
 from blender_setup import BlenderSetup, SetupError
 from chunk_queue import ChunkQueue
 from intelligence_service import IntelligenceService
@@ -222,6 +223,11 @@ class StudioHandler(SimpleHTTPRequestHandler):
                     self.send_json({"error": str(error)}, 400)
                 except (ValueError, OSError):
                     self.send_json({"error": "setup_failed"}, 400)
+            elif path == ["", "api", "character", "chibirig"]:
+                request = json.loads(self.body(12_100_000))
+                if not isinstance(request, dict): raise ValueError("Invalid character request.")
+                with INTELLIGENCE.production() if INTELLIGENCE else nullcontext():
+                    self.send_json(chibirig_bridge.setup() if request.get("action") == "setup" else chibirig_bridge.build(request))
             elif path == ["", "api", "character", "author"]:
                 binary = self.blender()
                 if not binary:

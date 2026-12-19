@@ -1,3 +1,5 @@
+import {validateChibiRig,sampleTrack,setChibiKey,importChibiDirectory} from './chibi-rig.mjs';
+import {createAuthoredRig} from './chibi-author.mjs';
 import {editGuardianBackdrop} from './guardian-backdrop-editor.mjs';
 import {importDialogueHandoff} from './lmmi-dialogue-handoff.mjs';
 import {guardianTemplate,guardianChoreography,strikeCueCompatible} from './guardian-ident.mjs';
@@ -2490,8 +2492,55 @@ async function startStudio() {
     characterTools.open();
   }
 
+  let chibiOpen=false,chibiBusy=false,chibiBone='head',chibiMotion='wave',chibiLength=2,chibiClip=0,chibiMatte='none';
+  function chibiPanel(heading,actor){
+    const r=actor?.chibiRig;
+    const author=(chibiOpen||!actor)?'<form id="chibi-author-form" class="creator-product">'+
+      '<label>Character name<input name="name" value="New character" required maxlength="55"></label>'+
+      '<label>Skin tone<input type="color" name="skin" value="#8f5238"></label>'+
+      '<label>Hair color<input type="color" name="hair" value="#271b1b"></label>'+
+      '<label>Eye color<input type="color" name="eyes" value="#5b3829"></label>'+
+      '<label>Top color<input type="color" name="coat" value="#385d82"></label>'+
+      '<label>Trouser color<input type="color" name="pants" value="#202735"></label>'+
+      '<label>Hair style<select name="hairStyle"><option value="curls">Curls</option><option value="short">Short</option><option value="waves">Waves</option></select></label>'+
+      '<label>Outfit<select name="outfit"><option value="jacket">Jacket</option><option value="shirt">Shirt</option></select></label>'+
+      '<button type="submit" class="accent" '+(chibiBusy?'disabled':'')+'>Create and rig character</button></form>':'';
+    const intro=heading('Local character workshop',(actor?button('Build another human character','data-action="character-chibi-author"'):'')+author+
+      '<p>Rig a front-facing full-body image with the supplied standing-character profile. Use transparent artwork for best results.</p>'+
+      select('Background','chibi-matte',[['none','Use existing transparency'],['grabcut','Offline subject cutout'],['border','Flat color background']],chibiMatte)+
+      '<div class="actions">'+button('Rig character image','data-action="character-chibi-image"')+
+      button('Import ChibiRig folder','data-action="character-chibi-import"')+
+      button('Set up local image rigging','data-action="character-chibi-setup"')+'</div>');
+    if(!r)return intro;
+    const bone=r.bones.find(b=>b.name===chibiBone)??r.bones[0];chibiBone=bone.name;
+    if(!Object.prototype.hasOwnProperty.call(r.animations,chibiMotion))chibiMotion=Object.keys(r.animations)[0];
+    const ts=r.manual?.[bone.name],t=time(),rotate=sampleTrack(ts?.rotate,t,[0])[0],xy=sampleTrack(ts?.translate,t,[0,0]),sc=sampleTrack(ts?.scale,t,[1,1]);
+    const part=r.parts.find(p=>p.bone===bone.name);
+    chibiClip=Math.min(chibiClip,Math.max(0,r.clips.length-1));
+    return intro+heading('Layer and bone editor',select('Bone','chibi-bone',r.bones.map(b=>[b.name,b.name.replaceAll('_',' ')]),bone.name)+
+      '<label class="inline"><input type="checkbox" data-field="rig" '+(rig?'checked':'')+'> Show skeleton</label>'+
+      field('Pivot X (%)','chibi-pivot-x',bone.pivot[0]/r.canvas.w*100,0,100,.1)+
+      field('Pivot Y (%)','chibi-pivot-y',bone.pivot[1]/r.canvas.h*100,0,100,.1)+
+      (part?field('Layer depth','chibi-layer-depth',part.depth,0,1,.01)+field('Draw order','chibi-layer-z',part.z,-100,100,1):'')+
+      select('Layer mode','chibi-layer-mode',[['flat','2D flat'],['depth','2.5D parallax']],actor.layerMode??'flat')+
+      '<p>Changes to pose controls create a key at the current playhead.</p>'+
+      field('Rotation (°)','chibi-rotate',rotate,-180,180,1)+field('Move X (px)','chibi-x',xy[0],-400,400,1)+field('Move Y (px)','chibi-y',xy[1],-400,400,1)+
+      field('Scale X','chibi-sx',sc[0],.05,3,.01)+field('Scale Y','chibi-sy',sc[1],.05,3,.01)+
+      button('Clear selected bone pose keys','data-action="character-chibi-clear-keys"'))+
+      heading('Animation library',select('Animation','chibi-motion',Object.keys(r.animations).map(k=>[k,k[0].toUpperCase()+k.slice(1)]),chibiMotion)+
+      field('Clip length (seconds)','chibi-length',chibiLength,.05,60,.05)+
+      button('Place animation at playhead','data-action="character-chibi-add-motion"')+
+      (r.clips.length?select('Timeline animation clip','chibi-clip',r.clips.map((c,i)=>[i,c.name+' · '+c.start.toFixed(2)+'s – '+(c.start+c.duration).toFixed(2)+'s']),chibiClip)+
+        field('Selected clip start (s)','chibi-clip-start',r.clips[chibiClip].start,0,Math.max(.01,project.duration-.01),.05)+field('Selected clip length (s)','chibi-clip-length',r.clips[chibiClip].duration,.01,600,.05)+button('Seek to clip','data-action="character-chibi-seek"')+button('Remove selected clip','data-action="character-chibi-remove-motion"'):'')+
+      button('Play scene','data-action="character-chibi-play"')+button('Save reusable character','data-action="character-save"'));
+  }
+  async function addChibi(result,name){
+    validateChibiRig(result.rig);
+    const next={...createCharacter(id(),name,result.art),chibiRig:result.rig,layerMode:'depth'};
+    await installCharacter(next);switchTab('Rig');chibiOpen=false;drawPanel();
+  }
   function characterPanel(heading,actor) {
-    const custom=actor?.art.startsWith('data:')&&!actor.illustrated;
+    const custom=actor?.art.startsWith('data:')&&!actor.illustrated&&!actor.chibiRig;
     const fabrication=fabricationOpen?'<form id="fabrication-form" class="creator-product">'+
       '<label>Fabricated character name<input name="characterName" type="text" maxlength="55" required></label>'+
       '<label>Shell color<input name="shell" type="color" value="#79a7a0"></label>'+
@@ -2511,8 +2560,8 @@ async function startStudio() {
       field('Mouth width (%)','mouth-width',Number(((actor.mouthWidth ?? .17)*100).toFixed(2)),3,35,.1)+'</div>'+
       '<div class="actions">'+button('Prepare current portrait','data-action="character-prepare"')+
         (window.webkit?.messageHandlers?.portraitFit?button('Fit mouth with Vision','data-action="character-fit"'):'')+'</div>':'';
-    if(!actor)return heading('Character creator',actions.replace(button('Save character','data-action="character-save"'),''));
-    return heading('Character creator',actions+(actor.illustrated?'<p>Illustrated cast member — stage movement only; facial and garment rig not authored.</p>':'')+textField('Character name','character-name',actor.name,100)+
+    if(!actor)return chibiPanel(heading,actor)+heading('Other character tools',actions.replace(button('Save character','data-action="character-save"'),''));
+    return chibiPanel(heading,actor)+heading('Character creator',actions+(actor.illustrated?'<p>Illustrated cast member — stage movement only; facial and garment rig not authored.</p>':'')+textField('Character name','character-name',actor.name,100)+
       select('Stock voice','character-voice',[['warm','Warm'],['deep','Deep']],actor.voice ?? (actor.id==='nevaeh'?'warm':'deep'))+portrait);
   }
 
@@ -2647,6 +2696,28 @@ async function startStudio() {
   }
 
   async function characterAction(key) {
+    if(key==='character-chibi-play'){await play();return;}
+    if(key==='character-chibi-author'){chibiOpen=!chibiOpen;drawPanel();return;}
+    if(key==='character-chibi-image'){$('chibi-image-file').click();return;}
+    if(key==='character-chibi-import'){$('chibi-rig-folder').click();return;}
+    if(key==='character-chibi-setup'){
+      if(chibiBusy)return;chibiBusy=true;status('Installing local image rigging dependencies…');
+      try{await api('character/chibirig',JSON.stringify({action:'setup'}));status('Local image rigging is ready.');}
+      finally{chibiBusy=false;}return;
+    }
+    if(key.startsWith('character-chibi-')){
+      const a=selectedActor(),r=a?.chibiRig;if(!r)throw Error('Choose a rigged character.');
+      if(key==='character-chibi-seek'){jump(r.clips[chibiClip].start);redraw();return;}
+      const next=JSON.parse(JSON.stringify(r));
+      if(key==='character-chibi-clear-keys')delete next.manual?.[chibiBone];
+      else if(key==='character-chibi-add-motion'){
+        const start=Math.round(time()*fps)/fps,duration=Math.min(chibiLength,project.duration-start);
+        if(duration<.01)throw Error('Move the playhead before the end of the scene.');
+        next.clips.push({name:chibiMotion,start,duration});chibiClip=next.clips.length-1;
+      }else if(key==='character-chibi-remove-motion')next.clips.splice(chibiClip,1);
+      validateChibiRig(next);a.chibiRig=next;stop();mark();redraw();return;
+    }
+
     if(key==='character-fabricate'){
       fabricationOpen=!fabricationOpen;drawPanel();
       if(fabricationOpen)$('fabrication-form').elements.characterName.focus();
@@ -3701,6 +3772,16 @@ async function startStudio() {
     }
   });
   $('panel').addEventListener('submit',async event=>{
+    if(event.target.id==='chibi-author-form'){
+      event.preventDefault();if(exporting||sequenceLoading||chibiBusy)return;
+      const current=project,revision=projectRevision,values=Object.fromEntries(new FormData(event.target));
+      chibiBusy=true;status('Painting and binding original character…');
+      try{
+        const result=await createAuthoredRig(values);
+        if(current===project&&revision===projectRevision&&!exporting)await addChibi(result,values.name.trim()||'New character');
+      }catch(error){report(error);}finally{chibiBusy=false;drawPanel();}
+      return;
+    }
     if(event.target.id!=='fabrication-form')return;
     event.preventDefault();
     if(exporting||sequenceLoading||directorBusy)return;
@@ -3855,13 +3936,13 @@ async function startStudio() {
       const r=a.rig, pose=selectedPose(a);
       section.innerHTML=characterPanel(heading,a)+heading(a.name,
         select('Actor','actor',visibleCast().map(v=>[v.id,v.name]),a.id)+
-        '<label class="inline"><input type="checkbox" data-field="rig" '+(rig?'checked':'')+'> Show skeleton</label>'+
-        '<div class="group">'+field('Height (m)','height',r.height,1,2.5)+field('Shoulders (m)','shoulderWidth',r.shoulderWidth,.24,.75)+
+        (a.chibiRig?'':'<label class="inline"><input type="checkbox" data-field="rig" '+(rig?'checked':'')+'> Show skeleton</label>')+
+        '<div class="group">'+field('Height (m)','height',r.height,1,2.5)+(a.chibiRig?'':field('Shoulders (m)','shoulderWidth',r.shoulderWidth,.24,.75)+
         field('Upper arm (m)','upperArm',r.upperArm,.15,.55)+field('Forearm (m)','forearm',r.forearm,.15,.50)+
         field('Left wrist X','left-x',r.left.wrist[0],0,1)+
         field('Left wrist Y','left-y',r.left.wrist[1],0,1)+field('Right wrist X','right-x',r.right.wrist[0],0,1)+
-        field('Right wrist Y','right-y',r.right.wrist[1],0,1)+'</div>'+
-        '<label>Replace portrait artwork<input type="file" data-field="art" accept="image/png,image/jpeg,image/webp"></label>')+
+        field('Right wrist Y','right-y',r.right.wrist[1],0,1))+'</div>'+
+        (a.chibiRig?'':'<label>Replace portrait artwork<input type="file" data-field="art" accept="image/png,image/jpeg,image/webp"></label>'))+
         heading('Staging', (pose?select('Staging keyframe','pose-time',a.poses.map(key=>[key.time,format(key.time)]),pose.time):'')+
         '<div class="group">'+field('Horizontal position','actor-x',pose?.x ?? a.x,0,1,.001)+
         field('Depth','actor-depth',pose?.depth ?? a.depth,.65,1.8,.001)+
@@ -3990,6 +4071,11 @@ async function startStudio() {
       nleRow('voice','Dialogue','Add dialogue clip')+
       nleRow('music','Score','Add score clip')+
       nleRow('caption','Captions','Add caption clip')+
+      (!draft?scene.actors.filter(a=>a.chibiRig).map(a=>Object.keys(a.chibiRig.animations).map(motion=>{
+        const entries=a.chibiRig.clips.map((item,i)=>({...item,i})).filter(item=>item.name===motion&&item.start<d);
+        return entries.length?row(escapeHTML(a.name+' · '+motion),entries.map(item=>clip(motion,item.start,item.duration,'animation',
+          'data-chibi-actor="'+escapeHTML(a.id)+'" data-chibi-clip="'+item.i+'"',actorId===a.id&&chibiClip===item.i)).join('')):'';
+      }).join('')).join(''):'')+
       (scene.titles?.length?row('Titles',scene.titles.map(title=>clip(title.text,title.start,title.duration,
         'title',`data-${draft?'draft-title':'title-clip'}="${escapeHTML(title.id)}"`,selectedTitle()?.id===title.id&&tab==='Finish')).join('')):'')+
       playhead;
@@ -4205,6 +4291,32 @@ async function startStudio() {
         if(v==='exr')reviewEnd=Math.min(renderSource==='sequence'?sequenceFrames(sequence.clips):renderSource==='scene'?timelineEnd(project):sceneFrames(project),reviewStart+Math.floor(120*fps/rateNumber(renderRate)));
       }
       drawPanel();return;
+    }
+    if(key.startsWith('chibi-')){
+      if(key==='chibi-matte'){chibiMatte=v;return;}
+      if(key==='chibi-bone'){chibiBone=v;drawPanel();return;}
+      if(key==='chibi-motion'){chibiMotion=v;chibiLength=a.chibiRig.animations[v].duration;drawPanel();return;}
+      if(key==='chibi-length'){chibiLength=n;return;}
+      if(key==='chibi-clip'){chibiClip=Number(v);drawPanel();return;}
+      if(!a?.chibiRig)return;
+      const next=JSON.parse(JSON.stringify(a.chibiRig)),bone=next.bones.find(b=>b.name===chibiBone),part=next.parts.find(p=>p.bone===chibiBone),t=Math.round(time()*fps)/fps;
+      if(!bone)return;
+      if(key==='chibi-layer-mode'){a.layerMode=v;stop();mark();redraw();return;}
+      if(key==='chibi-clip-start'||key==='chibi-clip-length'){
+        const clip=next.clips[chibiClip];if(!clip)return;
+        if(key==='chibi-clip-start'){clip.start=n;clip.duration=Math.min(clip.duration,project.duration-n);}
+        else clip.duration=Math.min(n,Math.max(.01,project.duration-clip.start));
+      }else if(key==='chibi-pivot-x')bone.pivot[0]=next.canvas.w*n/100;
+      else if(key==='chibi-pivot-y')bone.pivot[1]=next.canvas.h*n/100;
+      else if(key==='chibi-layer-depth'&&part)part.depth=n;
+      else if(key==='chibi-layer-z'&&part)part.z=n;
+      else if(key==='chibi-rotate')setChibiKey(next,bone.name,'rotate',t,[n]);
+      else if(key==='chibi-x'||key==='chibi-y'){
+        const xy=sampleTrack(next.manual?.[bone.name]?.translate,t,[0,0]);xy[key==='chibi-x'?0:1]=n;setChibiKey(next,bone.name,'translate',t,xy);
+      }else if(key==='chibi-sx'||key==='chibi-sy'){
+        const sc=sampleTrack(next.manual?.[bone.name]?.scale,t,[1,1]);sc[key==='chibi-sx'?0:1]=n;setChibiKey(next,bone.name,'scale',t,sc);
+      }
+      validateChibiRig(next);a.chibiRig=next;stop();mark();redraw();return;
     }
     if(key.startsWith('artwork-')){artworkField(key,v,n);return;}
     if(key==='plan-scene'){outlineIndex=n;drawPlanInspector();return;}
@@ -5083,6 +5195,12 @@ async function startStudio() {
       storyboardAction(button.dataset.boardAction,button.closest('[data-board-block]')?.dataset.boardBlock).catch(report);
     }
     else if(button.dataset.plan)planAction(button.dataset.plan).catch(report);
+    else if(button.dataset.chibiActor){
+      if(exporting||sequenceLoading)return;
+      actorId=button.dataset.chibiActor;chibiClip=Number(button.dataset.chibiClip);
+      const clip=selectedActor()?.chibiRig?.clips[chibiClip];
+      if(clip){switchTab('Rig');jump(clip.start);redraw();}
+    }
     else if(actor){actorId=actor;switchTab('Rig');}
     else if(shot){creatorMode=null;selectedNle=null;shotId=shot;jump(selectedShot().start);tab='Camera';redraw();}
     else if(line){creatorMode=null;selectedNle=null;lineId=line;jump(selectedLine().start);tab='Voice';redraw();}
@@ -5729,6 +5847,25 @@ async function startStudio() {
       tab='Sequence';sequenceChanged(next,added[0].id);
     }catch(error){report(error);}
     finally{sequenceLoading=false;}
+  });
+  $('chibi-image-file').addEventListener('change',async e=>{
+    const file=e.target.files[0],current=project,revision=projectRevision;e.target.value='';
+    if(!file||chibiBusy||exporting||sequenceLoading)return;
+    chibiBusy=true;status('Separating character artwork locally…');
+    try{
+      const art=await portraitFile(file);
+      const result=await api('character/chibirig',JSON.stringify({art,matte:chibiMatte})).then(r=>r.json());
+      if(current===project&&revision===projectRevision&&!exporting)await addChibi(result,file.name.replace(/\.[^.]+$/,'').slice(0,55)||'Image character');
+    }catch(error){report(error);}finally{chibiBusy=false;drawPanel();}
+  });
+  $('chibi-rig-folder').addEventListener('change',async e=>{
+    const files=[...e.target.files],current=project,revision=projectRevision;e.target.value='';
+    if(!files.length||chibiBusy||exporting||sequenceLoading)return;
+    chibiBusy=true;
+    try{
+      const result=await importChibiDirectory(files,toData);
+      if(current===project&&revision===projectRevision&&!exporting)await addChibi(result,'Imported rig');
+    }catch(error){report(error);}finally{chibiBusy=false;drawPanel();}
   });
   $('character-portrait-file').addEventListener('change',async e=>{
     const file=e.target.files[0], layered=artworkImport;e.target.value='';artworkImport=false;

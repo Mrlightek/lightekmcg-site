@@ -7,9 +7,11 @@ from pathlib import Path
 import platform
 import re
 import shutil
+import ssl
 import subprocess
 import sys
 import uuid
+from urllib.parse import urlsplit
 
 GIB = 1024 ** 3
 LABEL = re.compile(r"[a-z0-9][a-z0-9-]{2,31}")
@@ -76,7 +78,7 @@ def config():
 
 
 def validate(plan):
-    if set(plan) != {"request_id", "label", "memory_mib", "disk_gib", "cpu_count", "image_sha256", "ssh_key_sha256"}:
+    if set(plan) - {"bootstrap"} != {"request_id", "label", "memory_mib", "disk_gib", "cpu_count", "image_sha256", "ssh_key_sha256"}:
         raise ValueError("Unexpected plan fields")
     if not isinstance(plan["label"], str) or not LABEL.fullmatch(plan["label"]):
         raise ValueError("Invalid server name")
@@ -87,6 +89,22 @@ def validate(plan):
             raise ValueError("Invalid resource size")
     if any(not isinstance(plan[k], str) or not DIGEST.fullmatch(plan[k]) for k in ("image_sha256", "ssh_key_sha256")):
         raise ValueError("Invalid image digest")
+    if "bootstrap" in plan:
+        bootstrap = plan["bootstrap"]
+        if not isinstance(bootstrap, dict) or set(bootstrap) - {"ca_sha256"} != {"kind", "request_id", "endpoint", "package", "sha256", "bootstrap_token"}:
+            raise ValueError("Unexpected bootstrap fields")
+        if bootstrap["kind"] != "local_utm" or bootstrap["request_id"] != plan["request_id"]:
+            raise ValueError("Invalid enrollment identity")
+        for field in ("sha256", "bootstrap_token") + (("ca_sha256",) if "ca_sha256" in bootstrap else ()):
+            if not isinstance(bootstrap[field], str) or not DIGEST.fullmatch(bootstrap[field]):
+                raise ValueError("Invalid bootstrap digest")
+        for field in ("endpoint", "package"):
+            value = bootstrap[field]
+            if not isinstance(value, str) or not re.fullmatch(r"https://[A-Za-z0-9.:-]+/[A-Za-z0-9._/~+-]+", value):
+                raise ValueError("Expected reviewed HTTPS URLs")
+            parsed = urlsplit(value)
+            if not parsed.hostname or parsed.username or (field == "endpoint" and parsed.path != "/gatekeeper/device"):
+                raise ValueError("Invalid enrollment endpoint")
 
 
 def inspect_image(tool, image):
@@ -136,18 +154,39 @@ def create(plan, settings):
         raise ValueError("Disk resize not verified")
     seed_dir = job / "seed"
     seed_dir.mkdir(mode=0o700)
-    # JSON is a valid cloud-config YAML subset. No password or device token.
+    # JSON is a valid cloud-config YAML subset. No password or durable device token.
     (seed_dir / "meta-data").write_text(json.dumps({"instance-id": "lightek-" + str(uuid.uuid4()),
                                                   "local-hostname": plan["label"]}), encoding="utf-8")
-    (seed_dir / "user-data").write_text("#cloud-config\n" + json.dumps({
+    cloud = {
         "users": [{"name": "lightek-admin", "groups": ["sudo"], "shell": "/bin/bash",
                    "lock_passwd": True, "sudo": ["ALL=(ALL) NOPASSWD:ALL"],
                    "ssh_authorized_keys": [key]}],
         "ssh_pwauth": False, "disable_root": True, "growpart": {"mode": "auto", "devices": ["/"]},
-        "resize_rootfs": True}), encoding="utf-8")
+        "resize_rootfs": True}
+    if "bootstrap" in plan:
+        script = Path(__file__).resolve().parent.parent / "lightek-linux" / "cloud-bootstrap.py"
+        config_path = "/root/.lightek-bootstrap.json"
+        payload = dict(plan["bootstrap"])
+        if "ca_sha256" in payload:
+            ca_path = Path(os.environ["LIGHTEK_UTM_BOOTSTRAP_CA"])
+            ca = ca_path.read_bytes()
+            if len(ca) > 16384 or hashlib.sha256(ca).hexdigest() != payload.pop("ca_sha256"):
+                raise ValueError("Reviewed development CA changed")
+            pem = ca.decode("ascii").strip()
+            if not re.fullmatch(r"-----BEGIN CERTIFICATE-----\s+[A-Za-z0-9+/=\r\n]+-----END CERTIFICATE-----", pem):
+                raise ValueError("Expected one PEM certificate")
+            ssl.PEM_cert_to_DER_cert(pem)
+            cloud["ca_certs"] = {"trusted": [pem]}
+        cloud["write_files"] = [
+            {"path": config_path, "permissions": "0600", "content": json.dumps(payload)},
+            {"path": "/root/.lightek-bootstrap.py", "permissions": "0700", "content": script.read_text(encoding="utf-8")}]
+        cloud["runcmd"] = [["/usr/bin/python3", "-I", "/root/.lightek-bootstrap.py", config_path]]
+    (seed_dir / "user-data").write_text("#cloud-config\n" + json.dumps(cloud), encoding="utf-8")
     seed = job / "seed.iso"
     command(["/usr/bin/hdiutil", "makehybrid", "-iso", "-joliet", "-default-volume-name",
              "cidata", "-o", str(seed), str(seed_dir)], timeout=60)
+    if "bootstrap" in plan:
+        shutil.rmtree(seed_dir)
     vm_id = str(uuid.UUID(command(["/usr/bin/osascript", "-e", CREATE, plan["label"],
                                    str(plan["memory_mib"]), str(plan["cpu_count"]), str(disk), str(seed)],
                                   timeout=300)))
@@ -179,3 +218,4 @@ if __name__ == "__main__":
     except (ValueError, KeyError, TypeError, OSError, subprocess.SubprocessError):
         print("Local UTM operation incomplete; inspect the existing request and host before retrying", file=sys.stderr)
         sys.exit(1)
+

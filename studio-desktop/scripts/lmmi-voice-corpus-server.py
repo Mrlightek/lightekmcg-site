@@ -50,9 +50,16 @@ def handler_for(corpus,token):
                 c=corpus.state['clips'].get(m[1]) or corpus.state['conversations'][m[1]];data=(corpus.root/c['path']).read_bytes()
                 if core.sha(data)!=c['sha256']:return self.respond(409,{'error':'Audio integrity check failed'})
                 return self.respond(200,data,'audio/wav')
-            m=re.fullmatch(r'/audition/([a-f0-9]{32})/(male|female)\.wav',self.path)
+            m=re.fullmatch(r'/audition/([a-f0-9]{32})/(male|female)\.wav(\.candidate\.wav)?',self.path)
             if m:
-                p=corpus.root/'auditions'/m[1]/(m[2]+'.wav')
+                folder=corpus.root/'auditions'/m[1]
+                p=folder/(m[2]+'.wav'+(m[3] or ''))
+                if m[3]:
+                    try:
+                        if not core.audition_diagnosis(folder,m[2])['candidate']:
+                            return self.respond(404,{'error':'No signal candidate'})
+                    except (OSError,ValueError,KeyError,TypeError):
+                        return self.respond(409,{'error':'Signal candidate integrity check failed'})
                 if p.is_file():return self.respond(200,p.read_bytes(),'audio/wav')
             return self.respond(404,{'error':'Not found'})
         def do_POST(self):
@@ -98,4 +105,5 @@ if __name__=='__main__':
         try:server.serve_forever()
         except KeyboardInterrupt:pass
         finally:server.server_close()
+
 

@@ -104,7 +104,7 @@ console.log('Single-surface material progression, exact final material and portr
 // continue to render their original style. New templates get the new finish.
 const {guardianFinish,regaliaLetter}=await import('../web/guardian-material.mjs');
 assert.equal(guardianFinish({}),'classic');
-assert.equal(guardianFinish(direct),'regalia');
+assert.equal(guardianFinish(direct),'pulse');
 const finished=readProject({...directScene,motionGraphics:{...graphics,cards:[{...direct,finish:'regalia'}]}});
 assert.equal(readProject(JSON.parse(JSON.stringify(finished))).motionGraphics.cards[0].finish,'regalia');
 assert.throws(()=>readProject({...directScene,motionGraphics:{...graphics,cards:[{...direct,finish:'bogus'}]}}),/finish/i);
@@ -119,3 +119,22 @@ regaliaLetter(mat,200,45,14,0,0,2,.9,repeat);
 for(const col of [up,down,face])assert.ok(col.every(v=>Number.isFinite(v)&&v>=0&&v<=255));
 assert.ok(up[0]>down[0]&&up[1]>down[1]);assert.ok(face[2]>face[0]);assert.deepEqual(face,repeat);
 console.log('Regalia finish round-trip, legacy defaults, bounded/directional bevel shading and deterministic material passed.');
+
+// Pressure pulses expand and decay, and produce no time-dependent geometry
+// for letters. Old finish values still round-trip without modification.
+const {pressurePulses,pressureEmission,rigidWordLayout,rigidWordColor}=await import('../web/guardian-pulse.mjs');
+assert.deepEqual(pressurePulses(0,1.8),[]);
+assert.deepEqual(pressurePulses(5,1.8),[]);
+assert.equal(pressureEmission(5,1.8),0);
+const wave1=pressurePulses(.74,1.8)[0], wave2=pressurePulses(.98,1.8)[0];
+assert.ok(wave2.radius>wave1.radius);assert.ok(wave2.amplitude<wave1.amplitude);
+for(let i=0;i<300;i++){const t=i/100;const e=pressureEmission(t,1.8);assert.ok(Number.isFinite(e)&&e>=0&&e<=1);}
+const layout=rigidWordLayout('LIGHTEK'),again=rigidWordLayout('LIGHTEK');
+assert.equal(layout.length,7);assert.deepEqual(layout,again);
+assert.equal(rigidWordLayout('OTHER'),null);
+for(const l of layout){assert.ok(l.points.every(([x,y])=>Number.isFinite(x)&&Number.isFinite(y)&&x>=0&&x<=960&&y>=0&&y<=194));}
+const a1=[0,0,0],a2=[0,0,0];rigidWordColor(mat.palette,200,60,12,1,1,.3,.9,a1);rigidWordColor(mat.palette,200,60,12,1,1,1,.9,a2);
+assert.ok([...a1,...a2].every(v=>Number.isFinite(v)&&v>=0&&v<=255));
+const pulsed=readProject({...directScene,motionGraphics:{...graphics,cards:[{...direct,finish:'pulse'}]}});
+assert.equal(readProject(JSON.parse(JSON.stringify(pulsed))).motionGraphics.cards[0].finish,'pulse');
+console.log('Cinematic pulse expanding/decaying pressure, bounded emission, fixed geometric wordmark, and project round-trip passed.');

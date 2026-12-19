@@ -3734,7 +3734,7 @@ async function startStudio() {
     };
     const ident=!sequencing()&&!directing()&&project.motionGraphics?.cards.length===1&&project.motionGraphics.cards[0].kind==='guardian'?project.motionGraphics.cards[0]:null;
     if(ident&&['Camera','Set','Light','Artwork'].includes(tab)){
-      section.innerHTML=heading('Opening signature',select('Performance','ident-mode',[['walk','Stand, walk and kneel'],['kneel','Orb to kneeling pose']],ident.poseMode??'walk')+select('Material finish','ident-finish',[['regalia','Gatekeeper regalia'],['classic','Classic plasma']],ident.finish??'classic')+textField('Wordmark','ident-heading',ident.heading,16)+
+      section.innerHTML=heading('Opening signature',select('Performance','ident-mode',[['walk','Stand, walk and kneel'],['kneel','Orb to kneeling pose']],ident.poseMode??'walk')+select('Material finish','ident-finish',[['pulse','Cinematic pulse'],['regalia','Gatekeeper regalia'],['classic','Classic plasma']],ident.finish??'classic')+textField('Wordmark','ident-heading',ident.heading,16)+
         field('Plasma intensity','ident-plasma',ident.plasma,.15,1,.05)+field('Liquid light','ident-gel',ident.gel,.15,1,.05)+
         (ident.poseMode==='kneel'?'':field('Forward travel','ident-approach',ident.approach,.25,1,.05)))+
         heading('Performance cues',Object.entries(ident.choreography).filter(([k])=>k!=='orb').map(([k,v])=>field(k[0].toUpperCase()+k.slice(1)+' (seconds)','ident-time-'+k,v,.25,ident.seconds-.08,.05)).join(''))+
@@ -4045,7 +4045,7 @@ async function startStudio() {
         if(!['walk','kneel'].includes(v))return;
         next.poseMode=v;next.choreography=guardianChoreography(v,next.seconds);
       }
-      else if(key==='ident-finish'){if(!['classic','regalia'].includes(v))return;next.finish=v;}
+      else if(key==='ident-finish'){if(!['classic','regalia','pulse'].includes(v))return;next.finish=v;}
       else if(key==='ident-heading')next.heading=v.trim();
       else if(key==='ident-gain'&&next.sound)next.sound={...next.sound,gain:n};
       else if(key==='ident-audio'){

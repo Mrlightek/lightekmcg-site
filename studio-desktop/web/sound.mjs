@@ -101,10 +101,10 @@ function score(target,project,bank) {
   const core=window.LightekMusicCore;
   if(!core)throw new Error('Studio Music is unavailable. Launch Studio from its source checkout.');
   const beat=60/project.bpm, bars=Math.ceil(project.duration/(beat*4));
-  const notes=project.scoreNotes.map((pitch,beat)=>({pitch,beat,length:.95,velocity:beat%4===0?.85:.42}));
+  const notes=(project.scoreNotes??[]).map((pitch,beat)=>({pitch,beat,length:.95,velocity:beat%4===0?.85:.42}));
   const tracks=channels.map(({id})=>({id,instrument:id,notes:[]}));
-  const patterns=[{id:'keys',bars:4,tracks:[{track_id:'keys',notes}]}];
-  const playlist=[{pattern_id:'keys',bar:0,repeat:Math.ceil(bars/4),transpose:0,velocity:1}];
+  const patterns=notes.length?[{id:'keys',bars:4,tracks:[{track_id:'keys',notes}]}]:[];
+  const playlist=notes.length?[{pattern_id:'keys',bar:0,repeat:Math.ceil(bars/4),transpose:0,velocity:1}]:[];
   const pattern=project.scorePattern;
   if(pattern) {
     patterns.push({id:'beat',bars:1,tracks:[
@@ -189,7 +189,7 @@ function mixScore(output,project,bank){
 export async function bouncePatternSource(project,bars){
   if(!Number.isInteger(bars)||bars<1||bars>16)throw Error('Choose 1–16 bars.');
   const duration=bars*240/project.bpm,output=new Float32Array(Math.round(duration*sampleRate));
-  mixScore(output,{...project,duration,scoreClips:undefined},await prepareInstrumentBank(project.scorePattern,decode));
+  mixScore(output,{...project,duration,scoreClips:undefined,scoreNotes:[]},await prepareInstrumentBank(project.scorePattern,decode));
   return wav(output);
 }
 

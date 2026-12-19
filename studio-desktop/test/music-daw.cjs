@@ -16,13 +16,13 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  await page.getByText('Music & Audio Production',{exact:true}).waitFor();
  assert.equal(await page.locator('.workspace.music-mode .timeline').isVisible(),false);
  assert.equal(await page.locator('.piano-grid').count(),0);
- await page.getByRole('button',{name:'Add empty track'}).click();
+ await page.getByRole('button',{name:'Add audio track'}).click();
  await page.getByLabel('Track name',{exact:true}).fill('Audio recording');await page.getByLabel('Track name',{exact:true}).press('Tab');
  assert.equal(await page.locator('.piano-grid').count(),0);
- await page.getByRole('button',{name:'Add empty track'}).click();
+ await page.getByRole('button',{name:'Add audio track'}).click();
  await page.locator('#music-instrument-patch').selectOption('tenor-pan');
  await page.getByRole('button',{name:'Assign to selected track'}).click();
- await page.locator('.piano-grid').waitFor();
+ await page.locator('.daw-keyboard').waitFor();assert.equal(await page.locator('.piano-grid').count(),0);
  await page.evaluate(()=>{window.liveStartCount=0;const start=AudioBufferSourceNode.prototype.start;AudioBufferSourceNode.prototype.start=function(...args){window.liveStartCount++;return start.apply(this,args);};});
  await page.getByRole('button',{name:'Step record'}).click();
  await page.locator('[data-live-pitch="60"]').click();
@@ -46,7 +46,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  await page.getByRole('button',{name:'Load Midnight Mas · editable production'}).click();
  await page.getByText('Midnight Mas · original editable 16-track production',{exact:true}).waitFor();
  assert.equal(await page.locator('.session-track').count(),16);
- await page.getByRole('button',{name:'Add empty track'}).click();assert.equal(await page.locator('.session-track').count(),17);
+ await page.getByRole('button',{name:'Add audio track'}).click();assert.equal(await page.locator('.session-track').count(),17);
  await page.locator('.session-track .track-label').filter({hasText:'Tenor steelpan'}).click();
  await page.getByRole('button',{name:'Save track to library',exact:true}).click();
  await page.getByText('Midnight Mas Tenor steelpan  lead solo.wav',{exact:true}).waitFor({timeout:120000});

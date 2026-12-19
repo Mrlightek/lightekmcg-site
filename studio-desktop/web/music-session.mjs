@@ -1,3 +1,4 @@
+import {validateRhythm,rhythmEnd,rhythmEvents,copyRhythm} from './rhythm-pattern.mjs';
 import {getPatch,articulations,scheduleInstrument,liveRecordingVoice} from './acoustic-performance.mjs';
 import {validateMastering,connectMaster,applyMastering} from './music-mastering.mjs';
 import {defaultTrackFX,validateTrackProduction,validateArrangement,applyAutomation,createRoomBus,connectTrackEffects} from './music-production.mjs';
@@ -14,13 +15,14 @@ export function newInstrumentTrack(patch,source=null,root=60){
  const p=getPatch(patch);if(!p&&!(patch==='custom'&&source))fail('Choose a sampled instrument.');
  return {...newTrack(p?p.instrument:source.title),performance:{patch,notes:[],...(source?{sourceId:source.id,root}:{})}};
 }
+export function newRhythmTrack(pattern,startBeat=0,name='Rhythm'){validateRhythm(pattern);return {...newTrack(name),rhythm:{startBeat,pattern:copyRhythm(pattern)}};}
 export const newNote=(pitch,beat,length=.5,velocity=.76)=>({id:uid(),pitch,beat,length,velocity});
 export const newClip=(source,start=0)=>({id:uid(),sourceId:source.id,start,in:0,out:source.duration,rate:1,gainDb:0,fadeIn:0,fadeOut:0});
-export function sessionSeconds(s){const tempo=s.tempo??90;return Math.max(0,(s.lengthBeats??0)*60/tempo,...s.tracks.flatMap(t=>[...t.clips.map(c=>c.start+(c.out-c.in)/c.rate),...(t.performance?.notes??[]).map(n=>Math.max(0,n.beat*60/tempo+(n.offsetMs??0)/1000)+n.length*60/tempo)]))+(s.tail??0);}
+export function sessionSeconds(s){const tempo=s.tempo??90;return Math.max(0,(s.lengthBeats??0)*60/tempo,...s.tracks.flatMap(t=>[...t.clips.map(c=>c.start+(c.out-c.in)/c.rate),...(t.rhythm?[rhythmEnd(t)*60/tempo]:[]),...(t.performance?.notes??[]).map(n=>Math.max(0,n.beat*60/tempo+(n.offsetMs??0)/1000)+n.length*60/tempo)]))+(s.tail??0);}
 export function validateSession(s){
   if(!s||s.version!==1||!Array.isArray(s.sources)||s.sources.length>40||!Array.isArray(s.tracks)||s.tracks.length>32||
     !safeNum(s.masterDb,-48,12)||typeof s.pictureEnabled!=='boolean'||!safeNum(s.pictureOffset,0,maxSessionSeconds))fail('Invalid music session.');
-  if(!safeNum(s.tempo??90,40,240))fail('Invalid session tempo.');validateMastering(s.mastering);validateArrangement(s);
+  if(!safeNum(s.tempo??90,40,240))fail('Invalid session tempo.');validateMastering(s.mastering);validateArrangement(s);if(s.rhythmDraft!==undefined)validateRhythm(s.rhythmDraft);
   const ids=new Set(),sources=new Map();let bytes=0;
   for(const a of s.sources){
     if(!safeText(a.id)||ids.has(a.id)||!safeText(a.title)||!safeNum(a.duration,.01,maxSessionSeconds))fail('Invalid source recording.');
@@ -29,11 +31,13 @@ export function validateSession(s){
     if(a.peaks!==undefined&&(!Array.isArray(a.peaks)||a.peaks.length>160||a.peaks.some(v=>!safeNum(v,0,1))))fail('Invalid waveform.');
     ids.add(a.id);sources.set(a.id,a);
   }
+  const checkRhythmSources=p=>{for(const l of p.lanes)if(l.patch==='custom'&&!sources.has(l.sourceId))fail('A rhythm sample is missing.');};if(s.rhythmDraft)checkRhythmSources(s.rhythmDraft);
   let clips=0,notes=0;
   for(const t of s.tracks){
     if(!safeText(t.id)||ids.has(t.id)||!safeText(t.name)||!safeNum(t.gainDb,-48,12)||!safeNum(t.pan,-1,1)||
       !['low','mid','high'].every(k=>safeNum(t[k],-18,18))||!['compress','mute','solo'].every(k=>typeof t[k]==='boolean')||!Array.isArray(t.clips))fail('Invalid mixer channel.');
     ids.add(t.id);validateTrackProduction(t);
+    if(t.rhythm!==undefined){if(t.performance!==undefined||t.clips.length||!t.rhythm||!safeNum(t.rhythm.startBeat,0,1200))fail('Keep rhythm on its own track.');validateRhythm(t.rhythm.pattern);checkRhythmSources(t.rhythm.pattern);}
     if(t.performance!==undefined){
       const perf=t.performance,patch=perf&&getPatch(perf.patch);
       if(!perf||(!patch&&(perf.patch!=='custom'||!sources.has(perf.sourceId)||!Number.isInteger(perf.root)||!safeNum(perf.root,0,127)))||!Array.isArray(perf.notes))fail('Invalid instrument track.');
@@ -116,7 +120,9 @@ export async function renderMusicSession(s,{from=0,duration=null,onlyTrack=null}
     }
     if(t.compress){const c=out.createDynamicsCompressor();c.threshold.value=t.fx?.threshold??-18;c.ratio.value=t.fx?.ratio??3;c.attack.value=.02;c.release.value=.18;tail.connect(c);tail=c;}
     const pan=out.createStereoPanner();applyAutomation(pan.pan,t.automation?.pan,t.pan,s.tempo??90,from,renderSeconds);tail.connect(pan);pan.connect(gain);connectTrackEffects(out,gain,master,t,room,s.tempo??90);
-    await scheduleInstrument(out,input,t,{tempo:s.tempo??90,from,seconds:renderSeconds,decodeBytes,decodeSource:decodeMusicSource,sources:sourceMap});
+    const settings={tempo:s.tempo??90,from,seconds:renderSeconds,decodeBytes,decodeSource:decodeMusicSource,sources:sourceMap};
+    if(t.rhythm){await Promise.all(rhythmEvents(t.rhythm).map(({lane,notes})=>{const level=out.createGain(),placement=out.createStereoPanner();level.gain.value=lane.level;placement.pan.value=lane.pan;level.connect(placement);placement.connect(input);return scheduleInstrument(out,level,{performance:{patch:lane.patch,notes,...(lane.patch==='custom'?{sourceId:lane.sourceId,root:null}:{})}},settings);}));}
+    else await scheduleInstrument(out,input,t,settings);
     for(const c of t.clips){
       const length=(c.out-c.in)/c.rate,end=c.start+length,first=Math.max(from,c.start),last=Math.min(from+renderSeconds,end);if(last<=first)continue;
       const asset=sourceMap.get(c.sourceId),buffer=await decodeMusicSource(asset),src=out.createBufferSource(),envelope=out.createGain();

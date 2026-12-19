@@ -24,13 +24,13 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  await page.getByText("Weight of the Throne",{exact:true}).waitFor();
  await page.getByRole('button',{name:'Instruments',exact:true}).click();
  await page.locator('#music-instrument-patch').selectOption('violin-sustain');
- await page.getByRole('button',{name:'Add instrument track'}).click();
+ await page.getByRole('button',{name:'Add instrument track'}).click();await page.locator('.daw-editor').getByRole('button',{name:'Edit notes',exact:true}).click();
  await page.locator('[data-music-action="piano-cell"][data-pitch="60"][data-beat="0"]').click();
  await page.getByLabel('Note velocity',{exact:true}).fill('0.88');await page.getByLabel('Note velocity',{exact:true}).press('Tab');
  await page.locator('[data-music-field="note-articulation"]').selectOption('violin-pizz');
  assert.equal(await page.locator('[data-music-field="note-articulation"]').inputValue(),'violin-pizz');
  await page.getByRole('button',{name:'Duplicate bar'}).click();
- await page.locator('#music-instrument-patch').selectOption('horn-sustain');await page.getByRole('button',{name:'Add instrument track'}).click();
+ await page.locator('#music-instrument-patch').selectOption('horn-sustain');await page.getByRole('button',{name:'Add instrument track'}).click();await page.locator('.daw-editor').getByRole('button',{name:'Edit notes',exact:true}).click();
  await page.locator('[data-music-action="piano-cell"][data-pitch="57"][data-beat="0"]').click();
  await page.getByLabel('Note length (beats)',{exact:true}).fill('2');await page.getByLabel('Note length (beats)',{exact:true}).press('Tab');
  await page.getByRole('button',{name:'Master',exact:true}).click();

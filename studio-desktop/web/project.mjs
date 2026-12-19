@@ -176,7 +176,7 @@ export const sample = () => ({
 
 export function blankProject({title='Untitled',show='Lightek Studio'}={}) {
   return {format:'lightek.studio',version:1,title,show,scene:'Untitled scene',
-    duration:20,bpm:78,music:false,musicGain:.20,scoreNotes:defaultNotes.slice(),
+    duration:20,bpm:78,music:false,musicGain:.20,scoreNotes:[],
     emptyStage:true,showChair:false,
     chair:{style:'LOUNGE',finish:'LEATHER',x:.71,depth:1.02,height:.85},
     actors:[],shots:[{id:'master',name:'Master shot',start:0,focal:35,target:'both'}],lines:[]};
@@ -339,10 +339,10 @@ export function readProject(p) {
   }
   if(p.scorePattern!==undefined)validatePattern(p.scorePattern);
   if(p.musicSession!==undefined)validateSession(p.musicSession);
-  if(p.scoreNotes===undefined)p.scoreNotes=defaultNotes.slice();
-  if(!Array.isArray(p.scoreNotes)||p.scoreNotes.length!==16
+  if(p.scoreNotes===undefined)p.scoreNotes=[];
+  if(!Array.isArray(p.scoreNotes)||![0,16].includes(p.scoreNotes.length)
     ||p.scoreNotes.some(note=>!Number.isInteger(note)||!number(note,24,96))) {
-    throw new Error('The score needs 16 MIDI notes from 24 through 96.');
+    throw new Error('The optional score needs either no notes or 16 notes from 24 through 96.');
   }
   if(p.blend&&(!text(p.blend.name,1000)||!Array.isArray(p.blend.objects)
     ||!Array.isArray(p.blend.notes)||p.blend.objects.some(o=>!o||!text(o.name,1000)

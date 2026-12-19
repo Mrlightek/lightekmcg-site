@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {newRhythm,validateRhythm,hasRhythm,toggleRhythmHit,rhythmEvents,changeGrid,clearRhythm,changePreset,copyRhythm,rhythmEnd,rhythmPatches} from '../web/rhythm-pattern.mjs';
+const p=newRhythm();assert.equal(hasRhythm(p),false);assert.equal(rhythmEvents({startBeat:0,pattern:p}).length,0);
+toggleRhythmHit(p,'kick',0);assert.equal(hasRhythm(p),true);toggleRhythmHit(p,'kick',0);assert.equal(hasRhythm(p),false);
+changePreset(p,'soca');validateRhythm(p);assert.equal(p.lanes[0].hits.length,4);
+const orig=copyRhythm(p);changeGrid(p,32);changeGrid(p,16);assert.deepEqual(p,orig);
+p.bars=2;assert.equal(rhythmEnd({rhythm:{startBeat:4,pattern:p}}),12);
+assert.equal(rhythmEvents({startBeat:4,pattern:p})[0].notes.length,8);
+assert.equal(rhythmPatches().every(p=>p.samples.every(s=>s.root===null)),true);
+p.lanes[0].patch='tenor-pan';assert.throws(()=>validateRhythm(p));
+p.lanes[0].patch='custom';p.lanes[0].sourceId='recording';validateRhythm(p);clearRhythm(p);assert.equal(hasRhythm(p),false);
+console.log('Empty, percussion-only, rhythm presets, grid, repeats, validation, custom source and clearing passed.');

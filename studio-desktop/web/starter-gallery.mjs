@@ -34,9 +34,9 @@ export function starterGallery({objective,packs,preview,creating,blank,lastObjec
       '<canvas width="256" height="144" data-pack-poster="'+pack.key+'" aria-hidden="true"></canvas>')+
       '<div><p class="starter-format">'+escape(pack.format)+(index===0&&objective==='animation'?' · Recommended':'')+'</p><h3>'+
       escape(pack.title)+'</h3><p>'+escape(pack.summary)+'</p><p>'+escape(pack.range)+' · '+pack.duration+' s live preview'+
-      (objective==='animation'?' · Illustrated draft':'')+'</p><p>'+
+      (objective==='animation'?(pack.performed?' · Dialogue ready to record':' · Illustrated draft'):'')+'</p><p>'+
       (pack.contents?escape(pack.contents):'Opening · Story · Closing<br>Editable cast, set, cameras and score')+'</p>'+
-      '<div class="creative-actions">'+button(preview===pack.key?'Restart '+pack.title:'Preview '+pack.title,'starter-preview',pack.key)+
+      '<div class="creative-actions">'+button('Preview '+pack.title,'starter-preview',pack.key)+
       button('Use '+pack.title,'starter-use',pack.key)+'</div></div></li>').join('')+'</ul>':
       '<p>There’s no validated pack for this workflow yet. Choose another workflow or start with a blank project.</p>')+
     button('Start from scratch','starter-blank')+'</section>';

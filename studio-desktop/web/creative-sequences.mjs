@@ -42,10 +42,38 @@ export function assembleProduction(scene,{format,episode,target,opening,closing,
   if(opening&&closing&&opening.sequenceRole?.revision===closing.sequenceRole?.revision)
     throw new Error('Choose independent opening and closing projects.');
   const clips=[];
-  if(includeRecap)clips.push(source(id,'Recap',snapshot(checkRole(recap,'recap'))));
-  if(series||opening)clips.push(source(id,'Opening',snapshot(checkRole(opening,'opening'))));
-  clips.push(source(id,scene.title,snapshot(scene)));
-  if(series||closing)clips.push(source(id,'Closing credits',snapshot(checkRole(closing,'closing'))));
+  if(includeRecap){
+    if(recap?.format==='lightek.sequence'){
+      const reusable=readSequence(recap);
+      if(reusable.component?.role!=='recap'||reusable.component.show!==scene.show||reusable.component.episode>=episode)
+        throw new Error('Choose a reviewed recap from an earlier episode in this series.');
+      clips.push(...reusable.clips.map(clip=>({...snapshot(clip),id:id(),name:('Recap · '+clip.name).slice(0,100)})));
+    }else clips.push(source(id,'Recap',snapshot(checkRole(recap,'recap'))));
+  }
+  const shots=creativeBoard(scene).shots;
+  const sections=scene.productionStarter?.sections??[];
+  const end=sceneFrames(scene);
+  const inline=(role,replacement)=>{
+    const group=sections.find(section=>section.role===role);
+    const attached=group?shots.filter(shot=>shot.scene===group.scene):[];
+    if(!attached.length)return null;
+    const start=attached[0].start;
+    const finish=attached.at(-1).start+attached.at(-1).length;
+    if(replacement&&((role==='opening'?start!==0:finish!==end)||
+      shots.some(shot=>shot.scene!==group.scene&&shot.start<finish&&shot.start+shot.length>start)||
+      attached.some((shot,index)=>index>0&&shot.start!==attached[index-1].start+attached[index-1].length)))
+      throw new Error(role==='opening'?'Move the built-in opening to the start before replacing it.':
+        'Move the built-in closing credits to the end before replacing them.');
+    return {start,finish};
+  };
+  const inlineOpening=inline('opening',opening);
+  const inlineClosing=inline('closing',closing);
+  const from=opening&&inlineOpening?inlineOpening.finish:0;
+  const to=closing&&inlineClosing?inlineClosing.start:end;
+  if(to<=from)throw new Error('Leave some story picture between the opening and closing credits.');
+  if(opening||(series&&!inlineOpening))clips.push(source(id,'Opening',snapshot(checkRole(opening,'opening'))));
+  clips.push(source(id,scene.title,snapshot(scene),from,to));
+  if(closing||(series&&!inlineClosing))clips.push(source(id,'Closing credits',snapshot(checkRole(closing,'closing'))));
   const cut=readSequence({format:'lightek.sequence',version:1,title:(scene.title+' · '+productionFormats[format]).slice(0,100),
     episode:series,clips});
   return {cut,actual:sequenceFrames(clips)/fps,target};
@@ -89,6 +117,18 @@ function trailerSource(project,shot){
       return {...line,canvasShot:undefined,takes:line.takes.filter(take=>take.id===line.active)};
     }),
     captions:captions.map(({link,...cue})=>cue),titles:titles.map(({canvasShot,...title})=>title)});
+}
+
+export function recapExcerpt(project,{shotId,reviewed},id){
+  const episode=project.productionStarter?.episode;
+  const shot=creativeBoard(project).shots.find(item=>item.id===shotId);
+  const role=project.productionStarter?.sections.find(group=>group.scene===shot?.scene)?.role;
+  if(!reviewed||!episode||role!=='story'||!shot||shot.item.canvasLinks?.promo==='restricted')
+    throw new Error('Review and authorize an eligible story shot from this episode.');
+  const scene=trailerSource(project,shot);
+  return readSequence({format:'lightek.sequence',version:1,title:(project.title+' · Recap').slice(0,100),
+    component:{role:'recap',revision:id(),episode,show:project.show},
+    clips:[source(id,shot.item.name,scene,shot.start,shot.start+shot.length)]});
 }
 
 export function trailerDraft(project,{target,reviewed},id){

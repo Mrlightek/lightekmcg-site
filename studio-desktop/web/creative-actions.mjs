@@ -1,5 +1,5 @@
 import {composeStarter,productionStarters} from './lmmi-starters.mjs';
-import {changeStoryDNA} from './story-dna.mjs';
+import {branchStory,changeStoryDNA} from './story-dna.mjs';
 import {canvasChange,creativeBoard,shotCast} from './creative-canvas.mjs';
 import {neutralLight,standardPractical} from './cinematography.mjs';
 import {productionDraft} from './lmmi.mjs';
@@ -11,7 +11,7 @@ import {parseScreenplay,emptyPlanning} from './screenplay.mjs';
 export const creativeObjectives={animation:'Tell a story',commercial:'Show something you made',documentary:'Explain something real',
   musicVideo:'Make pictures for a song',character:'Create a character',environment:'Build a place',effects:'Create a visual effect',audio:'Make music or sound'};
 export const lightLooks={warm:'Warm',cool:'Cool',soft:'Soft daylight'};
-export const placeChoices={interior:'Furnished room',park:'Open park',street:'Quiet road'};
+export const placeChoices={interior:'Furnished room',park:'Open park',street:'Quiet road',quay:'Night ferry quay',coast:'Windward coast'};
 const has=(obj,key)=>Object.prototype.hasOwnProperty.call(obj,key);
 
 function line(value,max,label){
@@ -44,11 +44,26 @@ export function creativeChange(project,command,id){
       throw new Error('Choose a pack that matches your objective from a fresh project.');
     return {scene:composeStarter(command,id),label:'Create editable production',at:0};
   }
+  if(command?.kind==='dna-link-shot'){
+    const shot=creativeBoard(project).shots.find(clip=>clip.id===command.shot);
+    if(!shot)throw new Error('Choose a shot from this production.');
+    const linked=project.storyDNA?project:changeStoryDNA(project,{kind:'dna-start',name:project.title},id).scene;
+    const story=branchStory(linked.storyDNA);
+    if(story.events.some(event=>event.shot===shot.id))throw new Error('This shot is already linked in the active continuity.');
+    const previous=story.order.chronological.at(-1);
+    const result=changeStoryDNA(linked,{kind:'dna-event',name:shot.item.name,shot:shot.id,cause:previous},id);
+    return {...result,at:shot.start,selected:shot.id};
+  }
   if(typeof command?.kind==='string'&&command.kind.startsWith('dna-'))return changeStoryDNA(project,command,id);
   let next;
   let label;
   let affected;
   switch(command.kind){
+    case 'delivery-frame':
+      if(!['portrait','landscape'].includes(command.shape))throw new Error('Choose a supported delivery frame.');
+      next={...project,deliveryFrame:command.shape};
+      label=command.shape==='portrait'?'Frame for 1080 × 1920 Reels':'Frame for landscape delivery';
+      break;
     case 'project': {
       if(!has(creativeObjectives,command.objective))throw new Error('Choose what you want to make.');
       const title=line(command.title,100,'a project name');
@@ -82,7 +97,7 @@ export function creativeChange(project,command,id){
       if(!has(placeChoices,command.choice)||!has(setRecipes,command.choice))throw new Error('Choose a place.');
       if(project.stage3d&&project.use3D!==false)throw new Error('This scene uses 3D. Use Studio tools to change its environment.');
       const seed=project.procedural?.seed??1;
-      next={...project,measuredSet:undefined,ground:undefined,emptyStage:false,showChair:false,
+      next={...project,measuredSet:undefined,ground:undefined,weather:undefined,emptyStage:false,showChair:false,
         chair:{...project.chair,attachment:undefined},...generateSet(command.choice,seed),
         procedural:{recipe:command.choice,seed}};
       label=project.measuredSet||project.ground?'Replace the setting with '+placeChoices[command.choice]:'Use '+placeChoices[command.choice];
@@ -146,6 +161,13 @@ export function creativeChange(project,command,id){
       label='Use a '+expressions[command.feeling].label.toLowerCase()+' delivery for this line';
       break;
     }
+    case 'score-level': {
+      if(!project.music||!Number.isInteger(command.percent)||command.percent<0||command.percent>100)
+        throw new Error('Choose a score level from 0% to 100% for a project with music.');
+      next={...project,musicGain:command.percent/100};
+      label='Set the score level to '+command.percent+'%';
+      break;
+    }
     case 'music': {
       if(!['pulse','silence'].includes(command.mood))throw new Error('Choose a music setting.');
       const pattern=emptyPattern();
@@ -169,10 +191,13 @@ export function interpretCreative(request){
   const shots=/^(?:plan|draft) (\d{1,2})(?: |-)(?:seconds?|second scene)$/.exec(text);
   if(shots)return {kind:'coverage',seconds:Number(shots[1])};
   if(text==='add a quiet score')return {kind:'music',mood:'pulse'};
+  const level=/^set (?:the )?score(?: level)? to (\d{1,3})%$/.exec(text);
+  if(level)return {kind:'score-level',percent:Number(level[1])};
   if(text==='mute the music')return {kind:'music',mood:'silence'};
   if(text==='record the dialogue'||text==='generate dialogue')return {kind:'dialogue'};
   const alternate=/^explore an alternative called (.+)$/i.exec(request.trim());
   if(alternate)return {kind:'dna-fork',name:alternate[1]};
+  if(text==='match the runtime target')return {kind:'canvas-fit-runtime'};
   if(text==='add a scene')return {kind:'canvas-scene'};
   if(text==='add a shot')return {kind:'canvas-shot'};
   if(text==='duplicate this shot')return {kind:'canvas-duplicate'};

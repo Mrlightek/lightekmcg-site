@@ -66,3 +66,17 @@ assert.deepEqual(removed,transferred);
 assert.deepEqual(readProject(JSON.parse(JSON.stringify(transferred))),JSON.parse(JSON.stringify(transferred)));
 assert.throws(()=>readProject({...park,creativeCanvas:{version:1,scenes:[]}}),/invalid scene/);
 console.log('Storyboard tests passed for typed reuse, picture order, attached dialogue, isolation, round trip and validation.');
+
+const titleCommand={kind:'canvas-title',shot:secondShot,text:'Through Glass',detail:'An illustrated scene'};
+const titled=creativeChange(linked,titleCommand,id);
+assert.equal(titled.at,132);
+const [title]=titled.scene.titles;
+assert.equal(title.canvasShot,secondShot);
+assert.equal(title.start,4);
+assert.throws(()=>run(titled.scene,titleCommand),/existing title/);
+assert.throws(()=>run(titled.scene,{...titleCommand,shot:firstShot,title:title.id}),/title from this shot/);
+assert.throws(()=>run(titled.scene,{...titleCommand,title:title.id,text:'  '}),/title text/);
+const revisedTitle=run(titled.scene,{...titleCommand,title:title.id,text:'Revised text'});
+assert.deepEqual(revisedTitle.titles[0],{...title,text:'Revised text'});
+assert.equal(titled.scene.titles[0].text,'Through Glass');
+assert.equal(run(revisedTitle,{kind:'canvas-move',shot:secondShot,direction:'earlier'}).titles[0].start,0);

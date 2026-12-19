@@ -128,11 +128,19 @@ export function changeStoryDNA(project,command,id){
       if(!text(command.name,100)||(command.event&&!prior)||
         (command.shot&&!project.shots.some(shot=>shot.id===command.shot)))
         throw new Error('Name an event and choose a shot from this project.');
-      const event={id:prior?.id??id(),name:command.name.trim(),requires:command.cause?[command.cause]:[],
+      const event={id:prior?.id??id(),name:command.name.trim(),requires:[...new Set([...(command.cause?[command.cause]:[]),...(prior?.requires.slice(1)??[])])],
         ...(command.shot?{shot:command.shot}:{})};
       const order=prior?story.order:Object.fromEntries(lanes.map(lane=>[lane,[...story.order[lane],event.id]]));
       dna=revise({events:prior?story.events.map(item=>item===prior?event:item):[...story.events,event],order});
       label=prior?'Revise '+prior.name:'Add '+event.name;
+    }else if(command.kind==='dna-connect'){
+      const cause=story.events.find(item=>item.id===command.cause);
+      const event=story.events.find(item=>item.id===command.event);
+      if(!cause||!event||cause===event||event.requires.includes(cause.id))
+        throw new Error('Choose two different, unconnected events in this continuity.');
+      dna=revise({...story,events:story.events.map(item=>item===event?
+        {...item,requires:[...item.requires,cause.id]}:item)});
+      label='Connect '+cause.name+' to '+event.name;
     }else if(command.kind==='dna-move'){
       if(!own(storyLanes,command.lane)||![-1,1].includes(command.offset))throw new Error('Choose a timeline direction.');
       const order=story.order[command.lane].slice();

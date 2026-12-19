@@ -46,6 +46,51 @@ export const starterRecipes=[
 ];
 
 starterRecipes.push(
+  {key:'kite-for-morning',revision:1,objective:'animation',format:'Vertical animated short',title:'A Kite for Morning',
+   duration:24,range:'24 s · 9:16 Reel',summary:'Before the town wakes, Abeni sends a kite up from the windward shore.',
+   contents:'Original portrait, moving coast and kite, editable dialogue, captions and score',
+   world:'coast',seed:47,where:'Windward shore · first light',color:'#ffc18b',bpm:82,deliveryFrame:'portrait',
+   credits:'A Lightek Studio original',performed:true,
+   cast:[['abeni','Abeni','abeni',.49]],
+   scenes:[
+     ['Before the wind',[
+       ['Abeni waits',0,49,'abeni','push','Abeni watches the sea while the breeze gathers.',
+        'Abeni: My mother used to say the wind knows the way home.',{cast:['abeni'],frameY:-17,moveAmount:8,delivery:'quiet'}],
+       ['A stripe of red',6,34,'both','tilt','The kite climbs out of the reeds and into the light.',
+        '',{cast:[],frameY:-8,moveAmount:9}]
+     ]],
+     ['Letting go',[
+       ['The string goes slack',12,56,'abeni','pull','Abeni eases her shoulders and raises her eyes.',
+        'Abeni: All right, Mama. I am listening.',{cast:['abeni'],frameY:-18,moveAmount:8,delivery:'resolved'}]
+     ]]
+   ],notes:[52,55,59,64,48,55,60,67,50,57,62,69,47,54,59,66]},
+  {key:'last-lantern',revision:1,episodic:true,objective:'animation',format:'Episodic series',title:'The Last Lantern',
+   duration:34,range:'34 s pilot scene',summary:'At the edge of a storm, two ferry workers make sure the person coming home can find the pier.',
+   contents:'Original cast, night quay, editable dialogue, camera moves and score',
+   world:'quay',seed:119,where:'Port Mercy ferry quay',color:'#db9565',bpm:67,
+   credits:'Written, staged and scored in Lightek Studio',performed:true,openingDetail:'Port Mercy · Before dawn',
+   cast:[['mira','Mira','mira',.35],['jonah','Jonah','jonah',.65]],
+   scenes:[
+     ['Signal across the bay',[
+       ['Port Mercy after the storm',0,29,'both','left','Rain crosses the pier. One lamp is still burning.','Port Mercy · 4:17 AM',
+        {cast:[],moveAmount:15,frameY:-3}],
+       ['Mira counts the crossings',5,52,'mira','push','Mira watches the water between the boats.',
+        'Mira: The last ferry was due an hour ago.',{cast:['mira'],moveAmount:10,frameY:-8,delivery:'concerned'}],
+       ['Jonah hears a motor',11,62,'jonah','hold','Jonah looks down the dock, then shakes his head.',
+        'Jonah: Leave the light. She is still out there.',{cast:['jonah'],frameY:-7,delivery:'quiet'}]
+     ]],
+     ['Someone is coming home',[
+       ['Mira makes the call',17,65,'mira','push','A distant engine breaks through the rain.',
+        'Mira: Then we will be here when she comes.',{cast:['mira'],moveAmount:8,frameY:-9,delivery:'resolved'}],
+       ['The light stays on',23,34,'both','pull','They stay by the lamp and listen.',
+        '',{cast:['mira','jonah'],moveAmount:11,frameY:-6,lantern:'mira'}]
+     ]]
+   ],notes:[50,57,60,64,55,62,65,67,48,55,60,64,53,60,65,69],
+   alternate:{
+     'Mira counts the crossings':['Mira checks the tide','Mira: The rope is gone. The current took it.'],
+     'Jonah hears a motor':['Jonah spots the spare line','Jonah: We can tie up on the other side.'],
+     'Mira makes the call':['Mira leads the crossing','Mira: Bring the lantern. I will take the rope.']
+   }},
   {key:'night-frequency',revision:1,objective:'audio',format:'Soundtrack session',title:'Night Frequency',duration:16,
    range:'16 s editable cue',summary:'A slow synth pulse with a soft drum pattern for a night exterior.',
    contents:'Keys · bass · drum pattern · mixer',bpm:75,notes:[48,55,60,55,46,53,58,53,43,50,55,50,46,53,58,62]},

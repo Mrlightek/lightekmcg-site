@@ -104,7 +104,7 @@ console.log('Single-surface material progression, exact final material and portr
 // continue to render their original style. New templates get the new finish.
 const {guardianFinish,regaliaLetter}=await import('../web/guardian-material.mjs');
 assert.equal(guardianFinish({}),'classic');
-assert.equal(guardianFinish(direct),'pulse');
+assert.equal(guardianFinish(direct),'strike');
 const finished=readProject({...directScene,motionGraphics:{...graphics,cards:[{...direct,finish:'regalia'}]}});
 assert.equal(readProject(JSON.parse(JSON.stringify(finished))).motionGraphics.cards[0].finish,'regalia');
 assert.throws(()=>readProject({...directScene,motionGraphics:{...graphics,cards:[{...direct,finish:'bogus'}]}}),/finish/i);
@@ -138,3 +138,17 @@ assert.ok([...a1,...a2].every(v=>Number.isFinite(v)&&v>=0&&v<=255));
 const pulsed=readProject({...directScene,motionGraphics:{...graphics,cards:[{...direct,finish:'pulse'}]}});
 assert.equal(readProject(JSON.parse(JSON.stringify(pulsed))).motionGraphics.cards[0].finish,'pulse');
 console.log('Cinematic pulse expanding/decaying pressure, bounded emission, fixed geometric wordmark, and project round-trip passed.');
+
+const {titleStrikeState,strikeWordReveal}=await import('../web/guardian-pulse.mjs');
+const {strikeCueCompatible}=await import('../web/guardian-ident.mjs');
+assert.equal(titleStrikeState(4.3,4.55).stroke,0);
+assert.equal(titleStrikeState(4.5,4.55).impact,0);
+assert.ok(titleStrikeState(4.59,4.55).stroke>0&&titleStrikeState(4.59,4.55).impact>0);
+assert.equal(titleStrikeState(5.5,4.55).stroke,0);
+assert.equal(strikeWordReveal(480,0),0);assert.ok(strikeWordReveal(480,.05)>strikeWordReveal(60,.05));
+assert.equal(strikeWordReveal(60,1),1);
+for(let x=0;x<960;x+=11){let prev=0;for(let i=0;i<=100;i++){const v=strikeWordReveal(x,i/100);assert.ok(v>=prev&&v>=0&&v<=1);prev=v;}}
+assert.ok(strikeCueCompatible(direct));
+assert.ok(!strikeCueCompatible({...direct,choreography:{...direct.choreography,title:4.75}}));
+assert.ok(!strikeCueCompatible({...direct,finish:'pulse'}));
+console.log('Strike timing, center-origin monotone title formation, sync-compatible score gating passed.');

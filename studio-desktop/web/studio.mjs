@@ -1,5 +1,5 @@
 import {importDialogueHandoff} from './lmmi-dialogue-handoff.mjs';
-import {guardianTemplate,guardianChoreography} from './guardian-ident.mjs';
+import {guardianTemplate,guardianChoreography,strikeCueCompatible} from './guardian-ident.mjs';
 import {loadMotionGraphics} from './motion-graphics.mjs';
 import {starterOutputTitle} from './lmmi-starters.mjs';
 import {mountCreativeWorkspace} from './creative-workspace.mjs';
@@ -3734,12 +3734,12 @@ async function startStudio() {
     };
     const ident=!sequencing()&&!directing()&&project.motionGraphics?.cards.length===1&&project.motionGraphics.cards[0].kind==='guardian'?project.motionGraphics.cards[0]:null;
     if(ident&&['Camera','Set','Light','Artwork'].includes(tab)){
-      section.innerHTML=heading('Opening signature',select('Performance','ident-mode',[['walk','Stand, walk and kneel'],['kneel','Orb to kneeling pose']],ident.poseMode??'walk')+select('Material finish','ident-finish',[['pulse','Cinematic pulse'],['regalia','Gatekeeper regalia'],['classic','Classic plasma']],ident.finish??'classic')+textField('Wordmark','ident-heading',ident.heading,16)+
+      section.innerHTML=heading('Opening signature',select('Performance','ident-mode',[['walk','Stand, walk and kneel'],['kneel','Orb to kneeling pose']],ident.poseMode??'walk')+select('Material finish','ident-finish',[['strike','Cinematic strike'],['pulse','Cinematic pulse'],['regalia','Gatekeeper regalia'],['classic','Classic plasma']],ident.finish??'classic')+textField('Wordmark','ident-heading',ident.heading,16)+
         field('Plasma intensity','ident-plasma',ident.plasma,.15,1,.05)+field('Liquid light','ident-gel',ident.gel,.15,1,.05)+
         (ident.poseMode==='kneel'?'':field('Forward travel','ident-approach',ident.approach,.25,1,.05)))+
         heading('Performance cues',Object.entries(ident.choreography).filter(([k])=>k!=='orb').map(([k,v])=>field(k[0].toUpperCase()+k.slice(1)+' (seconds)','ident-time-'+k,v,.25,ident.seconds-.08,.05)).join(''))+
         heading('Soundtrack',(ident.sound?'<p>'+escapeHTML(ident.sound.label)+'</p>'+field('Soundtrack level','ident-gain',ident.sound.gain,0,1,.05)+button('Remove soundtrack','data-action="ident-remove-sound"'):'<p>No soundtrack attached.</p>')+
-          '<label>Replace with your own audio<input type="file" data-field="ident-audio" accept="audio/*"></label>');
+          (strikeCueCompatible(ident)?button('Use synchronized strike score','data-action="ident-strike-score"'):'')+'<label>Replace with your own audio<input type="file" data-field="ident-audio" accept="audio/*"></label>');
     } else if(tab==='Chunks'){
       section.innerHTML=chunkPanel(heading);
     } else if(tab==='Plan') {
@@ -4045,7 +4045,7 @@ async function startStudio() {
         if(!['walk','kneel'].includes(v))return;
         next.poseMode=v;next.choreography=guardianChoreography(v,next.seconds);
       }
-      else if(key==='ident-finish'){if(!['classic','regalia','pulse'].includes(v))return;next.finish=v;}
+      else if(key==='ident-finish'){if(!['classic','regalia','pulse','strike'].includes(v))return;next.finish=v;}
       else if(key==='ident-heading')next.heading=v.trim();
       else if(key==='ident-gain'&&next.sound)next.sound={...next.sound,gain:n};
       else if(key==='ident-audio'){
@@ -4059,10 +4059,12 @@ async function startStudio() {
       else if(key.startsWith('ident-time-'))next.choreography[key.slice(11)]=n;
       else if(['ident-plasma','ident-gel','ident-approach'].includes(key))next[key.slice(6)]=n;
       else return;
+      const syncLost=next.sound?.label==='The Gate — Strike (8-second synchronized cue)'&&!strikeCueCompatible(next);
+      if(syncLost)next.sound={...next.sound,label:'The Gate — Strike (timing changed; realign audio)'};
       const graphics={...original.motionGraphics,cards:[next]};
       try{readProject({...original,motionGraphics:graphics})}catch(error){drawPanel();throw error}
       if(key==='ident-mode'||key==='ident-finish'){await loadMotionGraphics(graphics);if(project!==original||exporting||original.motionGraphics.cards[0]!==card)return;}
-      stop();project.motionGraphics=graphics;mark();redraw();return;
+      stop();project.motionGraphics=graphics;mark();redraw();if(syncLost)status('Strike score timing changed; realign soundtrack.');return;
     }
     if(/^(set|prop|door|wall|divider)-/.test(key)){changeMeasuredSet(key,input);return;}
     if(['chunks-projectBackend','chunks-projectQuality','chunks-seconds'].includes(key)){
@@ -4484,6 +4486,17 @@ async function startStudio() {
       if(project!==current||projectRevision!==revision||exporting||sequenceLoading)return;
       const card=guardianTemplate(hall,art,'kneel'),next=readProject({...blankProject({title:'Lightek opening',show:'Lightek Originals'}),duration:card.seconds,scene:'Gatekeeper opening',motionGraphics:{version:1,aspect:'9:16',cards:[card]}});
       await showProject(next,{workspace:'Camera',cut:blankSequence()});mark();redraw();status('Opening ready · add your own soundtrack');return;
+    }
+    if(key==='ident-strike-score'){
+      const original=project,revision=projectRevision,card=project.motionGraphics?.cards[0];
+      if(!strikeCueCompatible(card))throw Error('Use the default eight-second Cinematic strike cues to attach this synchronized soundtrack.');
+      const r=await fetch('assets/production/gatekeeper-strike-score.mp3');if(!r.ok)throw Error('The local strike score asset is unavailable.');
+      const source=(await toData(await r.blob())).replace(/^data:[^;]+;/,'data:audio/mpeg;');
+      await decode(source);
+      if(project!==original||projectRevision!==revision||exporting||sequenceLoading||project.motionGraphics.cards[0]!==card)return;
+      const next={...card,sound:{source,gain:1,label:'The Gate — Strike (8-second synchronized cue)'}};
+      const graphics={...project.motionGraphics,cards:[next]};readProject({...project,motionGraphics:graphics});
+      stop();project.motionGraphics=graphics;mark();redraw();status('Synchronized strike score attached');return;
     }
     if(key==='ident-remove-sound'){
       const card=project.motionGraphics?.cards[0];if(card?.kind!=='guardian')return;

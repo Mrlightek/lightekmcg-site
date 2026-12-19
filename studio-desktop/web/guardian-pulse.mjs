@@ -103,7 +103,8 @@ function word(name){
  const face=canvas(GW,GH),fc=face.getContext('2d'),side=canvas(GW,GH),sc=side.getContext('2d');
  sc.drawImage(maskCanvas,0,0);sc.globalCompositeOperation='source-in';
  const edge=sc.createLinearGradient(0,0,0,GH);edge.addColorStop(0,'#132a55');edge.addColorStop(.55,'#07132a');edge.addColorStop(1,'#081b3c');sc.fillStyle=edge;sc.fillRect(0,0,GW,GH);sc.globalCompositeOperation='source-over';
- return wordCache={name,mask,sdf,face,fc,pixels:fc.createImageData(GW,GH),side};
+ const emerging=canvas(GW,GH),ec=emerging.getContext('2d');
+ return wordCache={name,mask,sdf,face,fc,pixels:fc.createImageData(GW,GH),side,emerging,ec};
 }
 export function rigidWordColor(palette,x,y,z,nx,ny,q,E,out){
  const norm=Math.max(1,Math.hypot(nx,ny)),lit=clamp(.53+.30*nx/norm+.53*ny/norm);
@@ -121,19 +122,101 @@ export function rigidWordColor(palette,x,y,z,nx,ny,q,E,out){
  }
 }
 export function paintRigidWord(c,card,mat,w,h,t,q){
- if(q<.002)return;const a=word(card.heading),d=a.pixels.data,zs=a.sdf,P=mat.palette,shade=[0,0,0],E=card.gel;
+ if(q<.002)return;const a=word(card.heading),d=a.pixels.data,zs=a.sdf,P=mat.palette,shade=[0,0,0],E=card.gel,strike=card.finish==='strike';
  d.fill(0);
  for(let y=1;y<GH-1;y++)for(let x=1;x<GW-1;x++){
    const i=y*GW+x,al=a.mask[i];if(!al)continue;
    const z=zs[i],nx=zs[i+1]-zs[i-1],ny=zs[i+GW]-zs[i-GW];
+   const appear=strike?strikeWordReveal(x,q):1;if(appear<=.001)continue;
    rigidWordColor(P,x,y,z,nx,ny,q,E,shade);
-   d.set([shade[0],shade[1],shade[2],al],i*4);
+   const hot=strike?Math.pow(Math.sin(Math.PI*appear),.65)*(1-q)*E:0;
+   d.set([clamp(shade[0]+hot*65,0,255),clamp(shade[1]+hot*107,0,255),clamp(shade[2]+hot*151,0,255),Math.round(al*appear)],i*4);
  }
  a.fc.putImageData(a.pixels,0,0);
+ let side=a.side;
+ if(strike&&q<.999){a.ec.clearRect(0,0,GW,GH);a.ec.drawImage(a.side,0,0);a.ec.globalCompositeOperation='destination-in';a.ec.drawImage(a.face,0,0);a.ec.globalCompositeOperation='source-over';side=a.emerging;}
  const ww=w*.925,hh=ww*GH/GW,xx=(w-ww)/2,yy=h*.867-hh/2,dx=w*.0068,dy=w*.0105;
- c.save();c.translate(xx,yy);c.globalAlpha=ease(q/.74);
+ c.save();c.translate(xx,yy);c.globalAlpha=strike?ease(Math.sqrt(q)/.24):ease(q/.74);
  c.shadowColor='rgba(0,0,0,.88)';c.shadowBlur=w*.015;c.shadowOffsetX=w*.012;c.shadowOffsetY=w*.017;
- c.drawImage(a.side,dx,dy,ww,hh);c.shadowBlur=0;c.shadowOffsetX=0;c.shadowOffsetY=0;
- for(let i=8;i>=1;i--)c.drawImage(a.side,dx*i/8,dy*i/8,ww,hh);
+ c.drawImage(side,dx,dy,ww,hh);c.shadowBlur=0;c.shadowOffsetX=0;c.shadowOffsetY=0;
+ for(let i=8;i>=1;i--)c.drawImage(side,dx*i/8,dy*i/8,ww,hh);
  c.shadowColor='rgba(29,99,238,.22)';c.shadowBlur=w*.003;c.drawImage(a.face,0,0,ww,hh);c.restore();
+}
+
+// One lightning leader/return stroke, directed into the center of the title.
+// Its brief bright core and reflected floor light are synchronized to the
+// existing title cue; no repeat zig-zag outlines.
+const rnd=n=>{const x=Math.sin(n*91.73+17.8)*43758.5453;return x-Math.floor(x)};
+export function titleStrikeState(t,title){
+ const age=t-title;
+ if(age<-.14||age>.78)return {age,leader:0,stroke:0,impact:0};
+ const leader=age<0?ease((age+.14)/.14):1;
+ // The leader finishes at the wordmark, followed by a fast return stroke.
+ const stroke=age<0?.10*leader:Math.exp(-age/.125)*(.93+.10*Math.exp(-Math.pow((age-.057)/.024,2)));
+ const impact=age<0?0:Math.exp(-age/.23)*ease((age+.02)/.035);
+ return {age,leader,stroke,impact};
+}
+function fractalLine(nodes,seed,depth,amount){
+ let p=nodes;
+ for(let d=0;d<depth;d++){
+   const o=[p[0]];
+   for(let i=1;i<p.length;i++){
+     const [x,y]=p[i-1],[a,b]=p[i],dx=a-x,dy=b-y,n=Math.hypot(dx,dy)||1;
+     const off=(rnd(seed+d*113+i*19)-.5)*amount*Math.pow(.53,d);
+     o.push([(x+a)/2-dy/n*off,(y+b)/2+dx/n*off],p[i]);
+   }
+   p=o;
+ }
+ return p;
+}
+const mainBolt=fractalLine([[.86,-.03],[.86,.21],[.91,.39],[.82,.59],[.83,.72],[.66,.82],[.5,.867]],66,4,.075);
+function line(c,pts,w,h,extent,opacity,branch=false){
+ if(opacity<.003||extent<=0)return;
+ const n=Math.max(2,Math.round((pts.length-1)*extent)+1),a=pts.slice(0,n);
+ c.beginPath();c.moveTo(a[0][0]*w,a[0][1]*h);for(const p of a.slice(1))c.lineTo(p[0]*w,p[1]*h);
+ c.lineJoin='round';c.lineCap='round';
+ const s=branch?.58:1;
+ c.lineWidth=w*.020*s;c.strokeStyle='rgba(21,78,255,'+(.055*opacity)+')';c.stroke();
+ c.shadowColor='rgba(71,130,255,.8)';c.shadowBlur=w*.012*s;c.lineWidth=w*.0068*s;c.strokeStyle='rgba(48,122,255,'+(.44*opacity)+')';c.stroke();c.shadowBlur=0;
+ c.lineWidth=w*.0022*s;c.strokeStyle='rgba(224,244,255,'+(.96*opacity)+')';c.stroke();
+}
+function light(c,x,y,r,stops,sx=1,sy=1){
+ c.save();c.translate(x,y);c.scale(sx,sy);const g=c.createRadialGradient(0,0,0,0,0,r);
+ for(const [p,col] of stops)g.addColorStop(p,col);c.fillStyle=g;c.fillRect(-r,-r,2*r,2*r);c.restore();
+}
+export function paintTitleStrike(c,w,h,t,title,E){
+ const s=titleStrikeState(t,title);if(!s.leader&&!s.impact)return;
+ const x=w*.5,y=h*.867,A=clamp(s.stroke*E),I=clamp(s.impact*E);
+ c.save();c.globalCompositeOperation='screen';
+ if(A>.003){
+   // Controlled atmospheric exposure, not a screen-filling white flash.
+   light(c,w*.83,h*.52,w*.68,[[0,'rgba(39,100,246,'+(.12*A)+')'],[1,'#0000']],.71,1.25);
+   line(c,mainBolt,w,h,s.leader,A);
+   if(s.age>=0){
+     for(const [j,direction] of [[19,-1],[37,1],[61,-1]]){
+       const base=mainBolt[j],end=[base[0]+direction*(.032+.044*rnd(j)),base[1]+.035+.032*rnd(j+1)];
+       line(c,fractalLine([base,end],j+700,3,.017),w,h,1,A*.40,true);
+     }
+   }
+ }
+ if(I>.003){
+   // Reflection on the actual front platform; it expands horizontally after
+   // the strike. Small hot sparks decay as the solid letters materialize.
+   light(c,x,y,w*(.26+Math.max(0,s.age)*.36),[[0,'rgba(220,241,255,'+(.75*I)+')'],[.18,'rgba(56,132,255,'+(.59*I)+')'],[.54,'rgba(27,79,228,'+(.28*I)+')'],[1,'#0000']],1,.29);
+   light(c,x,y+w*.06,w*.57,[[0,'rgba(30,93,250,'+(.17*I)+')'],[1,'#0000']],1,.18);
+   for(let j=0;j<32;j++){
+     const theta=rnd(j+250)*Math.PI,vel=(.28+.72*rnd(j+290))*w*.51,age=Math.max(0,s.age);
+     const ex=x+Math.cos(theta)*vel*age,ey=y-Math.sin(theta)*vel*age+w*.82*age*age;
+     c.fillStyle='rgba(160,213,255,'+(I*(.19+.65*rnd(j+211)))+')';
+     c.beginPath();c.arc(ex,ey,w*(.00065+.00105*rnd(j+410))*Math.max(.25,1-age*2),0,Math.PI*2);c.fill();
+   }
+ }
+ c.restore();
+}
+// A solid mark forms from the impact point. Only the alpha envelope travels;
+// the polygon mesh, bevel and final mark are identical to Cinematic pulse.
+export function strikeWordReveal(x,q){
+ if(q<=0)return 0;if(q>=1)return 1;
+ const distance=Math.abs(x-GW/2)/(GW/2),reach=.04+1.12*Math.pow(q,.60);
+ return ease((reach-distance)/.075);
 }

@@ -1,4 +1,4 @@
-import {pressureEmission,paintPressure,paintRigidWord} from './guardian-pulse.mjs';
+import {pressureEmission,paintPressure,paintRigidWord,paintTitleStrike} from './guardian-pulse.mjs';
 import {guardianFinish,prepareGuardianMaterial,regaliaOrb,regaliaLetter} from './guardian-material.mjs';
 import {guardianMorphState,prepareGuardianMorph,paintGuardianMorph} from './guardian-morph.mjs';
 // Original-art 2.5D performance + plasma and liquid lettering for Studio's
@@ -28,7 +28,7 @@ export function validateGuardian(card){
   if(!embedded(card.hall)||!embedded(card.art)||!card.choreography||card.seconds<6||card.seconds>20||
     !finite(card.plasma,.15,1)||!finite(card.gel,.15,1)||!finite(card.approach,.25,1)||
     card.heading.length>16||!/^[A-Za-z0-9 &.-]+$/.test(card.heading))throw Error('Invalid illustrated ident art or effects.');
-  if(card.finish!==undefined&&!['classic','regalia','pulse'].includes(card.finish))throw Error('Invalid ident material finish.');
+  if(card.finish!==undefined&&!['classic','regalia','pulse','strike'].includes(card.finish))throw Error('Invalid ident material finish.');
   if(card.poseMode!==undefined&&!['walk','kneel'].includes(card.poseMode))throw Error('Invalid ident performance mode.');
   const sequence=card.poseMode==='kneel'?kneelSequence:walkSequence;
   if(card.poseMode!==undefined&&Object.keys(card.choreography).some(key=>!sequence.includes(key)))throw Error('Invalid ident timing for the chosen performance mode.');
@@ -47,8 +47,15 @@ export function validateGuardian(card){
 // The reusable template and loaded project use the exact same contract.
 export function guardianTemplate(hall,art,poseMode='walk'){
  const seconds=poseMode==='kneel'?8:12;
- return validateGuardian({kind:'guardian',heading:'LIGHTEK',lines:[],seconds,hall,art,poseMode,finish:'pulse',
+ return validateGuardian({kind:'guardian',heading:'LIGHTEK',lines:[],seconds,hall,art,poseMode,finish:'strike',
  plasma:.92,gel:.84,approach:1,choreography:guardianChoreography(poseMode,seconds)});
+}
+// The precomposed score is synchronized only to this exact eight-second
+// choreography. Other timings remain editable and can use custom audio.
+export function strikeCueCompatible(card){
+ if(card?.kind!=='guardian'||card.finish!=='strike'||card.poseMode!=='kneel'||card.seconds!==8)return false;
+ const expected=guardianChoreography('kneel',8);
+ return Object.entries(expected).every(([k,v])=>Math.abs(card.choreography?.[k]-v)<.0001);
 }
 export function guardianPose(card,t){
   const q=card.choreography;
@@ -224,7 +231,7 @@ function classicPlasmaTexture(t){
  orbCtx.putImageData(im,0,0);return orbCanvas;
 }
 function plasmaTexture(t,card){
- if(guardianFinish(card)!=='classic')return regaliaOrb(prepareGuardianMaterial(card.art,caches.get(card.art)),t,card.plasma*(guardianFinish(card)==='pulse'?.90+.27*pressureEmission(t,card.choreography.material):1));
+ if(guardianFinish(card)!=='classic')return regaliaOrb(prepareGuardianMaterial(card.art,caches.get(card.art)),t,card.plasma*(['pulse','strike'].includes(guardianFinish(card))?.90+.27*pressureEmission(t,card.choreography.material):1));
  return classicPlasmaTexture(t);
 }
 function arc(c,x,y,r,t,id,alpha){
@@ -240,7 +247,7 @@ function arc(c,x,y,r,t,id,alpha){
 }
 function drawPlasma(c,x,y,r,t,energy,alpha,card){
  if(alpha<.003||r<1)return;
- const pulse=guardianFinish(card)==='pulse',regalia=guardianFinish(card)!=='classic',emission=pulse?pressureEmission(t,card.choreography.material):0;
+ const pulse=['pulse','strike'].includes(guardianFinish(card)),regalia=guardianFinish(card)!=='classic',emission=pulse?pressureEmission(t,card.choreography.material):0;
  c.save();c.globalAlpha=alpha;
  glow(c,x,y,r*2.8,[[0,color(20,99,255, (regalia?.35:.62)*energy)],[.30,color(11,55,219,(regalia?.17:.33)*energy)],[1,'#02081900']]);
  glow(c,x,y,r*1.65,[[0,color(60,135,255,.43*energy)],[.56,color(38,95,245,.33*energy)],[1,'#02081900']]);
@@ -291,7 +298,7 @@ function glyphs(name,regalia){
 function field(x,y){if(x<0||x>=GW-1||y<0||y>=GH-1)return -30;return glyphDistance[Math.floor(y)*GW+Math.floor(x)]}
 function gelWord(c,card,w,h,t,p){
  if(p.word<=.001)return;
- if(guardianFinish(card)==='pulse'){paintRigidWord(c,card,prepareGuardianMaterial(card.art,caches.get(card.art)),w,h,t,p.word);return;}
+ if(['pulse','strike'].includes(guardianFinish(card))){paintRigidWord(c,card,prepareGuardianMaterial(card.art,caches.get(card.art)),w,h,t,p.word);return;}
  const regalia=guardianFinish(card)==='regalia';glyphs(card.heading,regalia);
  const mat=regalia?prepareGuardianMaterial(card.art,caches.get(card.art)):null,shade=[0,0,0];
  const g=gelCanvas.getContext('2d'),q=p.word,E=card.gel,img=g.createImageData(GW,GH),d=img.data;
@@ -356,7 +363,7 @@ export function paintGuardian(c,card,w,h,t){
  const bob=(1-Math.cos(2*p.phase))*2.9*p.walk*p.upright;
  const bx=w*.5-w*.013*p.walk*Math.sin(p.phase),by=ground-1312*size-bob;
  const orbX=w*.5,orbY=ground-w*.44;
- const alpha=1-p.reveal,pulse=guardianFinish(card)==='pulse';
+ const alpha=1-p.reveal,pulse=['pulse','strike'].includes(guardianFinish(card));
  const r=w*(.037+.154*ease(t/.93))*(1-.33*p.reveal);
  if(pulse)paintPressure(c,hall,w,h,orbX,orbY,t,ch.material,E);
  glow(c,orbX,ground,r*3.25,[[0,color(28,90,250,(.45+(pulse?.24*pressureEmission(t,ch.material):0))*alpha*E)],[1,'#172d6b00']],1,.17);
@@ -393,6 +400,7 @@ export function paintGuardian(c,card,w,h,t){
  for(let i=0;i<36;i++){const x=(rng(i+100)*w+t*(3+11*rng(i+60)))%w,y=(rng(i+200)*h+h-t*(4+12*rng(i+170)))%h;c.fillStyle=color(122,174,255,.10+.15*rng(i+84));c.beginPath();c.arc(x,y,.55+1.2*rng(i+36),0,tau);c.fill()}
  const vignette=c.createRadialGradient(w*.5,h*.47,w*.22,w*.5,h*.46,h*.69);
  vignette.addColorStop(0,'#0000');vignette.addColorStop(.60,'#01040b0c');vignette.addColorStop(1,'#01030a98');c.fillStyle=vignette;c.fillRect(0,0,w,h);
+ if(guardianFinish(card)==='strike')paintTitleStrike(c,w,h,t,ch.title,E);
  gelWord(c,card,w,h,t,p);
  if(t<.38){c.fillStyle=color(0,0,0,1-ease(t/.38));c.fillRect(0,0,w,h)}
 }

@@ -142,8 +142,9 @@ const {chromium}=require('playwright');
     const durations=[original,alternative,soundtrack,stem].map(wav=>{
       assert.equal(wav.subarray(0,4).toString(),'RIFF');
       assert.equal(wav.readUInt32LE(24),48000);
-      assert.ok(wav.length>120*96000);
-      return (wav.length-44)/96000;
+      assert.equal(wav.readUInt16LE(22),2);
+      assert.ok(wav.length>120*192000);
+      return (wav.length-44)/192000;
     });
     assert.equal(durations[0],durations[3]);
     results.seconds=Object.fromEntries(['original','alternative','soundtrack','leadStem'].map((name,i)=>[name,durations[i]]));

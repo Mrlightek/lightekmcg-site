@@ -37,6 +37,11 @@ export function storyFields(project){
 // document changes happen while interpreting or previewing a creative request.
 export function creativeChange(project,command,id){
   if(typeof command?.kind==='string'&&command.kind.startsWith('music-')){
+    if(command.kind==='music-append-project'){
+      const source=readProject(command.source);
+      if(!source.musicProduction)throw new Error('Choose an editable W8 music project.');
+      command={kind:'music-append',arrangement:source.musicProduction.arrangements.find(item=>item.id===source.musicProduction.active)};
+    }
     if(command.kind==='music-reuse'){
       if(project.creator?.objective==='audio'&&project.musicProduction)
         throw new Error('Open the source production to edit its arrangement.');

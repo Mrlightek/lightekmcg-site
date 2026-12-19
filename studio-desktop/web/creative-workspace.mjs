@@ -1,4 +1,4 @@
-import {activeMusic,musicCover} from './lmmi-music-production.mjs';
+import {activeMusic,importMusicMidi,musicCover} from './lmmi-music-production.mjs';
 import {musicProductionMarkup} from './music-production-view.mjs';
 import {productionStarters,reusableStarterSequence} from './lmmi-starters.mjs';
 import {starterGallery} from './starter-gallery.mjs';
@@ -86,6 +86,7 @@ export function mountCreativeWorkspace(root,studio){
     const {project,caps}=studio.context();
     const previous=project===production?root.querySelector('.creative-main'):null;
     const previousTop=previous?.dataset.panel===musicSelection.panel?previous.scrollTop:0;
+    const musicDetails=new Set([...root.querySelectorAll('details[data-music-details][open]')].map(detail=>detail.dataset.musicDetails));
     if(project!==production){
       production=project;step=starterStep(project);
       musicSelection={panel:'Arrange',clip:'',track:'lead',bar:0};
@@ -131,7 +132,10 @@ export function mountCreativeWorkspace(root,studio){
       cutReviewMarkup(cutReview)+(proposal?'<section class="creative-proposal" aria-label="Proposed change"><strong>'+escape(proposal.label)+'</strong>'+
         '<div class="creative-actions">'+button('Apply change','commit')+button('Discard preview','discard')+'</div></section>':'')+
       '<p class="creative-message'+(error?' failure':'')+'" role="status">'+escape(message)+'</p></div></div>';
-    if(step==='Music')root.querySelector('.creative-main').scrollTop=previousTop;
+    if(step==='Music'){
+      root.querySelector('.creative-main').scrollTop=previousTop;
+      for(const detail of root.querySelectorAll('details[data-music-details]'))detail.open=musicDetails.has(detail.dataset.musicDetails);
+    }
     for(const poster of root.querySelectorAll('[data-pack-poster]')){
       const source=starterSources.get(poster.dataset.packPoster);
       if(source)studio.thumbnail(poster,4*timelineFps,source);
@@ -265,9 +269,11 @@ export function mountCreativeWorkspace(root,studio){
         }finally{busy=false;}
       }else if(kind?.startsWith('music-')){
         const fields=Object.fromEntries(form);
-        for(const key of ['repeat','velocity','gain','cutoff','delay','tempo','low','high','beat'])
+        for(const key of ['repeat','velocity','gain','cutoff','delay','pan','tempo','beat','ceiling','value'])
           if(fields[key]!==undefined)fields[key]=Number(fields[key]);
+        if(kind==='music-artist'){fields.low=Number(fields.low);fields.high=Number(fields.high);}
         fields.muted=form.has('muted');fields.remove=form.has('remove');
+        fields.solo=form.has('solo');fields.normalize=form.has('normalize');
         applyMusic({kind,...fields});
       }else if(kind==='nevaeh')propose(interpretCreative(form.get('request')),true);
       else if(kind==='wardrobe')propose({kind,actor:form.get('actor'),opacity:Number(form.get('opacity'))});
@@ -286,6 +292,8 @@ export function mountCreativeWorkspace(root,studio){
         const source=activeMusic(candidate.musicProduction);
         switch(creative){
           case 'music-panel': musicSelection.panel=target.value;break;
+          case 'music-open-arrangement': applyMusic({kind:'music-select',id:target.value});return;
+          case 'music-remove-arrangement': propose({kind:'music-track-remove'});return;
           case 'music-clip': musicSelection.clip=target.value;musicSelection.bar=0;break;
           case 'music-lane': [musicSelection.clip,musicSelection.track]=JSON.parse(target.value);musicSelection.bar=0;break;
           case 'music-note': applyMusic({kind:creative,...JSON.parse(target.value)});return;
@@ -472,10 +480,18 @@ export function mountCreativeWorkspace(root,studio){
       const file=event.target.files[0];
       if(!file)return;
       if(fileKind==='recording'){await addMusicRecording(file,file.name,source);return;}
-      if(file.size>(fileKind==='score'?96000000:64000))throw new Error('The imported file is too large.');
+      if(fileKind==='midi'){
+        if(file.size>2_000_000)throw new Error('Choose a MIDI file under 2 MB.');
+        const bytes=new Uint8Array(await file.arrayBuffer());
+        if(studio.context().revision!==source.revision)throw new Error('The project changed while the MIDI was opening.');
+        applyMusic({kind:'music-append',arrangement:importMusicMidi(bytes,file.name.replace(/\.[^.]+$/,'').slice(0,100),studio.id)});
+        return;
+      }
+      if(file.size>(['score','album-track'].includes(fileKind)?96000000:64000))throw new Error('The imported file is too large.');
       const input=JSON.parse(await file.text());
       if(studio.context().revision!==source.revision)throw new Error('The project changed while the file was opening.');
       if(fileKind==='score')applyMusic({kind:'music-reuse',source:input});
+      else if(fileKind==='album-track')applyMusic({kind:'music-append-project',source:input});
       else if(fileKind==='voice')applyMusic({kind:'music-link-voice',voice:input});
       else applyMusic({kind:'music-artist-import',artist:input});
     }catch(cause){say(cause.message,true);render();}

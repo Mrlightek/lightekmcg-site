@@ -1,3 +1,4 @@
+import {renderMusicRouting} from './music-routing.mjs';
 import {activeMusic} from './lmmi-music-production.mjs';
 import {renderedAudio} from './chunk-media.mjs';
 import {dialogueWindow,pictureAt,pictureTrack,scoreTrack,timelineCapacity} from './timeline-edit.mjs';
@@ -163,35 +164,27 @@ function mixInstruments(target,tracks,beat,swing,levelFor) {
   }
 }
 
-async function mixMusicProduction(target,production,gain=1,stem=null){
-  const {score,recordings}=activeMusic(production);
-  const core=window.LightekMusicCore;
-  mixInstruments(target,core.expanded(score),60/score.tempo,score.swing,track=>
-    (stem?stem===track.id:core.audible(score,track))?track.gain*gain:0);
-  if(stem&&stem!=='recordings')return;
-  for(const clip of recordings){
-    const offset=Math.round(clip.beat*60/score.tempo*sampleRate);
-    if(!clip.gain||offset>=target.length)continue;
-    const buffer=await decode(clip.audio);
-    for(let c=0;c<buffer.numberOfChannels;c++)soundSample(target,offset,buffer.getChannelData(c),buffer.sampleRate,
-      gain*clip.gain/buffer.numberOfChannels,0,Math.round(clip.seconds*sampleRate));
-  }
+function productionBuffer(production,stem=null,seconds=null){
+  const arrangement=activeMusic(production), {score}=arrangement;
+  const duration=window.LightekMusicCore.seconds(score);
+  const length=Math.round(sampleRate*Math.min(duration,seconds??duration));
+  return renderMusicRouting(arrangement,length,sampleRate,{stem,decode,buildTrack:(target,track)=>
+    mixInstruments(target,[{...track,cutoff:18000,delay:0}],60/score.tempo,score.swing,()=>.86)});
 }
 
-async function productionSamples(production,stem=null,seconds=null){
-  const {score}=activeMusic(production);
-  const duration=window.LightekMusicCore.seconds(score);
-  const output=new Float32Array(Math.round(sampleRate*Math.min(duration,seconds??duration)));
-  await mixMusicProduction(output,production,.86,stem);
-  return output;
+async function mixMusicProduction(target,production,gain){
+  const buffer=await productionBuffer(production,null,target.length/sampleRate);
+  const left=buffer.getChannelData(0), right=buffer.getChannelData(1);
+  for(let i=0;i<left.length;i++)target[i]+=(left[i]+right[i])*.5*gain;
 }
 
 export async function makeMusicProductionWav(production,{stem=null,seconds=null}={}){
-  return wav(await productionSamples(production,stem,seconds));
+  const rendered=await productionBuffer(production,stem,seconds);
+  return new Blob([window.LightekMusicCore.wav(rendered)],{type:'audio/wav'});
 }
 
 export function prepareMusicProductionPlayback(production,seconds=null){
-  return prepareSamples(()=>productionSamples(production,null,seconds));
+  return prepareSamples(()=>productionBuffer(production,null,seconds));
 }
 
 
@@ -474,8 +467,8 @@ async function prepareSamples(mix,{loop=false}={}) {
   // Start Web Audio within the Play click, before decoding the dialogue takes.
   await clock.resume();
   const samples = await mix();
-  const buffer = clock.createBuffer(1,samples.length,sampleRate);
-  buffer.getChannelData(0).set(samples);
+  const buffer = samples instanceof Float32Array?clock.createBuffer(1,samples.length,sampleRate):samples;
+  if(samples instanceof Float32Array)buffer.getChannelData(0).set(samples);
   return offset => {
     const source = clock.createBufferSource();
     source.buffer = buffer;

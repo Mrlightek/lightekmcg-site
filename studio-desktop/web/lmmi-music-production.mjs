@@ -8,6 +8,7 @@ const asset=value=>typeof value==='string'&&/^data:audio\/(?:wav|wave|mpeg|mp4|a
 const palette={coral:['#ff874e','#283b73','#f6c888'],lagoon:['#65d9f3','#16355f','#80dbc0'],orchid:['#e093eb','#392b70','#ffa3b0']};
 export const productionPalette=Object.keys(palette);
 const core=()=>globalThis.LightekMusicCore;
+const mixerTarget=(score,id)=>id==='master'?{master:true}:core().mixerState(score).buses.some(bus=>bus.id===id)?{bus_id:id}:{track_id:id};
 
 export function activeMusic(production){
   return production?.arrangements.find(item=>item.id===production.active);
@@ -43,6 +44,8 @@ export function validateMusicProduction(production){
       throw new Error('The arrangement history or recordings are invalid.');
     ids.add(item.id);
     const score=core().validate(item.score);
+    if(item.mastering!==undefined&&(!item.mastering||!finite(item.mastering.ceiling,-12,-.1)||
+      typeof item.mastering.normalize!=='boolean'))throw new Error('Choose a sample peak ceiling between -12 and -0.1 dBFS.');
     if(score.tracks.some(track=>!['kick','snare','hat','clap','bass','keys','pad','lead'].includes(track.instrument)))
       throw new Error('Import audio into the recording lane.');
     const recordings=new Set();
@@ -92,6 +95,34 @@ export function changeMusic(production,command,id){
   let label;
   switch(command.kind){
     case 'music-select': next.active=command.id;label='Open arrangement';break;
+    case 'music-append': {
+      const imported=copy(command.arrangement);
+      delete imported.parent;
+      imported.id=id();
+      imported.revision=1;
+      next.arrangements.push(imported);
+      next.active=imported.id;
+      label='Add editable album track';break;
+    }
+    case 'music-track-name':
+      if(!text(command.name))throw new Error('Enter a name for this arrangement.');
+      current.label=score.name=command.name.trim();
+      label='Rename arrangement';break;
+    case 'music-track-order': {
+      const at=next.arrangements.indexOf(current), target=at+(command.direction==='up'?-1:1);
+      if(next.template!=='album'||!['up','down'].includes(command.direction)||!next.arrangements[target]||
+        current.parent||next.arrangements[target].parent)throw new Error('Choose adjacent album tracks to reorder.');
+      [next.arrangements[at],next.arrangements[target]]=[next.arrangements[target],current];
+      label='Change album track order';break;
+    }
+    case 'music-track-remove': {
+      const at=next.arrangements.indexOf(current);
+      if(next.template!=='album'||next.arrangements.length<2||next.arrangements.some(item=>item.parent===current.id))
+        throw new Error('Keep at least one album track and retain parents of alternate arrangements.');
+      next.arrangements.splice(at,1);
+      next.active=next.arrangements[Math.min(at,next.arrangements.length-1)].id;
+      label='Remove track from album';break;
+    }
     case 'music-branch': {
       if(!text(command.name))throw new Error('Enter a name for the new arrangement.');
       const variant={...copy(current),id:id(),parent:current.id,revision:1,label:command.name.trim()};
@@ -137,7 +168,7 @@ export function changeMusic(production,command,id){
       if(!lane||!Number.isInteger(command.pitch)||!finite(command.pitch,0,127)||
         !finite(command.beat,0,pattern.bars*4-.25)||command.beat*4%1)
         throw new Error('Choose a sixteenth-note position in an available track.');
-      const isDrum=core().drums.includes(command.track);
+      const isDrum=core().drums.includes(score.tracks.find(track=>track.id===command.track)?.instrument);
       const at=lane.notes.findIndex(note=>Math.floor(note.beat*4)===command.beat*4&&(isDrum||note.pitch===command.pitch));
       if(at>=0)lane.notes.splice(at,1);
       else lane.notes.push({beat:command.beat,pitch:command.pitch,length:.24,velocity:.72});
@@ -146,9 +177,101 @@ export function changeMusic(production,command,id){
     case 'music-mix': {
       const track=score.tracks.find(item=>item.id===command.id);
       if(!track||!finite(command.gain,0,1.5)||!finite(command.cutoff,100,18000)||
-        !finite(command.delay,0,.6)||typeof command.muted!=='boolean')throw new Error('Enter valid track mixer settings.');
-      Object.assign(track,{gain:command.gain,cutoff:command.cutoff,delay:command.delay,muted:command.muted});
+        !finite(command.delay,0,.6)||!finite(command.pan??track.pan,-1,1)||typeof command.muted!=='boolean')
+        throw new Error('Enter valid track mixer settings.');
+      Object.assign(track,{gain:command.gain,cutoff:command.cutoff,delay:command.delay,pan:command.pan??track.pan,
+        muted:command.muted,solo:command.solo??track.solo});
       label='Apply track mix';break;
+    }
+    case 'music-instrument': {
+      const track=score.tracks.find(item=>item.id===command.id);
+      const drums=core().drums;
+      if(!track||!core().instruments.slice(0,8).includes(command.instrument)||
+        drums.includes(track.instrument)!==drums.includes(command.instrument))
+        throw new Error('Choose an instrument compatible with these notes.');
+      track.instrument=command.instrument;
+      label='Connect instrument';break;
+    }
+    case 'music-bus': {
+      if(!text(command.name)||!finite(command.gain,0,1.5)||!finite(command.pan,-1,1))
+        throw new Error('Name the group and choose valid mixer settings.');
+      score.version=Math.max(4,score.version);
+      const mixer=score.mixer??=core().mixerState(score);
+      const settings={name:command.name.trim(),gain:command.gain,pan:command.pan,muted:command.muted,solo:command.solo};
+      if(command.id){
+        const bus=mixer.buses.find(item=>item.id===command.id);
+        if(!bus)throw new Error('Choose an existing mix group.');
+        Object.assign(bus,settings);
+      }else mixer.buses.push({id:id(),effects:[],...settings});
+      label='Apply mix group';break;
+    }
+    case 'music-route': {
+      const channel=score.tracks.find(track=>track.id===command.id);
+      if(!channel||command.bus&&!core().mixerState(score).buses.some(bus=>bus.id===command.bus))
+        throw new Error('Choose an existing channel and destination.');
+      score.version=Math.max(4,score.version);
+      channel.bus_id=command.bus||null;
+      label='Route channel output';break;
+    }
+    case 'music-add-track': {
+      if(!text(command.name)||!core().instruments.slice(0,8).includes(command.instrument))
+        throw new Error('Name the new track and choose a built-in instrument.');
+      const track={...core().track(command.instrument,command.name.trim()),id:id(),gain:.35};
+      score.tracks.push(track);
+      for(const pattern of score.patterns)pattern.tracks.push({track_id:track.id,notes:[]});
+      label='Add instrument track';break;
+    }
+    case 'music-insert': {
+      if(command.id==='master')score.mixer??=core().mixerState(score);
+      const owner=core().automationOwner(score,mixerTarget(score,command.id));
+      if(!owner||!Object.prototype.hasOwnProperty.call(core().effectSpecs,command.effect))
+        throw new Error('Choose a supported insert effect.');
+      score.version=Math.max(4,score.version);
+      (owner.effects??=[]).push({...core().newEffect(command.effect),id:id()});
+      label='Insert effect';break;
+    }
+    case 'music-effect': {
+      const owner=core().automationOwner(score,mixerTarget(score,command.id));
+      const effect=owner?.effects?.find(item=>item.id===command.effectId);
+      if(!effect)throw new Error('Choose an existing insert.');
+      if(command.remove){
+        owner.effects=owner.effects.filter(item=>item!==effect);
+        if(score.automation)score.automation=score.automation.filter(lane=>lane.effect_id!==effect.id);
+      }else if(command.direction==='up'||command.direction==='down'){
+        const at=owner.effects.indexOf(effect), next=at+(command.direction==='up'?-1:1);
+        if(!owner.effects[next])throw new Error('The effect is already at that end of the chain.');
+        [owner.effects[at],owner.effects[next]]=[owner.effects[next],owner.effects[at]];
+      }else{
+        effect.params=Object.fromEntries(Object.keys(core().effectSpecs[effect.kind].params).map(key=>[key,Number(command[key])]));
+        effect.enabled=!command.muted;
+      }
+      label=command.remove?'Remove insert':'Apply insert settings';break;
+    }
+    case 'music-automation': {
+      const target=mixerTarget(score,command.id);
+      if(!core().automationOwner(score,target))
+        throw new Error('Choose an existing channel for automation.');
+      const spec=core().automationSpecs(target,score)[command.parameter];
+      if(!spec||!finite(command.beat,0,score.bars*4)||
+        !finite(command.value,spec.min,spec.max)||!['linear','hold'].includes(command.curve))
+        throw new Error('Choose a beat and a value within the control range.');
+      score.version=Math.max(target.track_id?3:7,score.version);
+      let lane=core().automationLane(score,target,command.parameter);
+      if(!lane){
+        lane={...target,parameter:command.parameter,enabled:true,points:[]};
+        (score.automation??=[]).push(lane);
+      }
+      const beat=Number(command.beat.toFixed(6));
+      lane.points=lane.points.filter(point=>point.beat!==beat);
+      if(!command.remove)lane.points.push({beat,value:command.value,curve:command.curve});
+      label=command.remove?'Remove automation point':'Write automation point';break;
+    }
+    case 'music-master': {
+      if(!finite(command.gain,0,1.5))throw new Error('Choose an output level between 0 and 1.5.');
+      score.version=Math.max(4,score.version);
+      (score.mixer??=core().mixerState(score)).master.gain=command.gain;
+      current.mastering={ceiling:command.ceiling,normalize:command.normalize};
+      label='Apply mastering settings';break;
     }
     case 'music-tempo': {
       if(!Number.isInteger(command.tempo)||!finite(command.tempo,40,240))throw new Error('Enter a tempo from 40 to 240 BPM.');
@@ -181,9 +304,28 @@ export function changeMusic(production,command,id){
     case 'music-art': next.art=command.color;label='Edit artwork palette';break;
     default: throw new Error('Choose a supported music edit.');
   }
-  if(['music-order','music-connect','music-block','music-note','music-mix','music-tempo','music-recording','music-recording-mix'].includes(command.kind))
+  if(['music-order','music-connect','music-block','music-note','music-mix','music-instrument','music-add-track','music-insert','music-effect','music-bus','music-route',
+    'music-automation','music-master','music-tempo','music-recording','music-recording-mix'].includes(command.kind))
     current.revision++;
   return {production:validateMusicProduction(next),label};
+}
+
+export function importMusicMidi(bytes,name,id){
+  const score=core().fromMidi(bytes,name);
+  score.version=2;
+  score.patterns=[];
+  score.playlist=[];
+  for(let bar=0;bar<score.bars;bar+=8){
+    const bars=Math.min(8,score.bars-bar), start=bar*4, end=(bar+bars)*4, pattern_id=id();
+    score.patterns.push({id:pattern_id,bars,name:'Bars '+(bar+1)+'–'+(bar+bars),tracks:score.tracks.map(track=>({
+      track_id:track.id,notes:track.notes.filter(note=>note.beat>=start&&note.beat<end)
+        .map(note=>({...note,beat:note.beat-start,length:Math.min(note.length,end-note.beat)}))
+        .filter(note=>note.length>=.015625)
+    }))});
+    score.playlist.push({id:id(),pattern_id,bar,repeat:1,transpose:0,velocity:1});
+  }
+  for(const track of score.tracks)track.notes=[];
+  return {label:score.name,score:core().validate(score),recordings:[]};
 }
 
 export function musicCover(production,title){

@@ -1,0 +1,36 @@
+name: W8 Mac review bundle
+
+on:
+  push:
+    branches: [studio/w8-music-production]
+    paths:
+      - 'studio-desktop/**'
+      - 'public/lightek/studio-music-core.js'
+      - '.github/workflows/studio-w8-mac-review.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  mac-review:
+    runs-on: macos-15-intel
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build the universal local Studio app
+        run: bash studio-desktop/macos/Build-Lightek-Studio.command --universal --build-only
+      - name: Verify and archive the review bundle
+        run: |
+          app='studio-desktop/Lightek Studio.app'
+          test -f "$app/Contents/Resources/web/music-routing.mjs"
+          test -f "$app/Contents/Resources/dependencies/Midi-2.0.28.js"
+          codesign --verify --strict "$app"
+          ditto -c -k --sequesterRsrc --keepParent "$app" "$RUNNER_TEMP/Lightek-Studio-W8-Mac.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Lightek-Studio-W8-Mac
+          path: ${{ runner.temp }}/Lightek-Studio-W8-Mac.zip
+          retention-days: 14
+          if-no-files-found: error

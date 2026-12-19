@@ -1,6 +1,7 @@
 /* Editable musical source; shared by live playback, offline bounce and MIDI interchange. */
 (() => {
   const instruments=['kick','snare','hat','clap','bass','keys','pad','lead','sample','recording'],drums=['kick','snare','hat','clap'];
+  const hasOwn=(target,key)=>Object.prototype.hasOwnProperty.call(target,key);
   const clone=v=>JSON.parse(JSON.stringify(v)),id=()=>crypto.randomUUID();
   const track=(instrument,name=instrument)=>({id:id(),name,instrument,gain:0.75,pan:0,muted:false,solo:false,cutoff:18000,delay:0,notes:[]});
   const empty=()=>({version:1,name:'Untitled music',tempo:100,bars:4,swing:0,tracks:[track('kick','Kick'),track('snare','Snare'),track('hat','Hi-hat'),track('bass','Bass'),track('keys','Keys')]});
@@ -55,22 +56,22 @@
   }
   const automationParameters={gain:{label:'Volume',min:0,max:1.5,step:.01},pan:{label:'Pan',min:-1,max:1,step:.05},cutoff:{label:'Low-pass · Hz',min:100,max:18000,step:100},delay:{label:'Delay amount',min:0,max:.6,step:.01}};
   const automationTarget=target=>typeof target==='string'?{track_id:target}:target;
-  function automationKey(target){const t=automationTarget(target),owner=Object.hasOwn(t,'track_id')?'track:'+t.track_id:Object.hasOwn(t,'bus_id')?'bus:'+t.bus_id:'master';return owner+(Object.hasOwn(t,'effect_id')?':insert:'+t.effect_id:'');}
-  function automationOwner(score,target){const t=automationTarget(target);return Object.hasOwn(t,'track_id')?score.tracks.find(c=>c.id===t.track_id):Object.hasOwn(t,'bus_id')?mixerState(score).buses.find(b=>b.id===t.bus_id):mixerState(score).master;}
+  function automationKey(target){const t=automationTarget(target),owner=hasOwn(t,'track_id')?'track:'+t.track_id:hasOwn(t,'bus_id')?'bus:'+t.bus_id:'master';return owner+(hasOwn(t,'effect_id')?':insert:'+t.effect_id:'');}
+  function automationOwner(score,target){const t=automationTarget(target);return hasOwn(t,'track_id')?score.tracks.find(c=>c.id===t.track_id):hasOwn(t,'bus_id')?mixerState(score).buses.find(b=>b.id===t.bus_id):mixerState(score).master;}
   function automationEffect(score,target){return automationOwner(score,target)?.effects?.find(e=>e.id===target.effect_id);}
   function insertSpecs(effect){return Object.fromEntries(Object.entries(effectSpecs[effect.kind].params).filter(([key])=>key!=='distortion').map(([key,[min,max,value,step,label]])=>[key,{min,max,step,label}]));}
-  function automationSpecs(target,score){const t=automationTarget(target);if(Object.hasOwn(t,'effect_id')){const effect=automationEffect(score,t);return effect?insertSpecs(effect):{};}return Object.hasOwn(t,'track_id')?automationParameters:Object.hasOwn(t,'bus_id')?{gain:automationParameters.gain,pan:automationParameters.pan}:{gain:automationParameters.gain};}
+  function automationSpecs(target,score){const t=automationTarget(target);if(hasOwn(t,'effect_id')){const effect=automationEffect(score,t);return effect?insertSpecs(effect):{};}return hasOwn(t,'track_id')?automationParameters:hasOwn(t,'bus_id')?{gain:automationParameters.gain,pan:automationParameters.pan}:{gain:automationParameters.gain};}
   function validateAutomation(score){
     const lanes=score.automation??[];
     if(!Array.isArray(lanes)||lanes.length>64)throw Error('Use at most 64 automation lanes.');
     if(score.version<3&&lanes.length)throw Error('Music automation requires source version 3.');
     const keys=new Set();let total=0;
     for(const lane of lanes){
-      const targets=['track_id','bus_id','master'].filter(key=>Object.hasOwn(lane,key));
+      const targets=['track_id','bus_id','master'].filter(key=>hasOwn(lane,key));
       if(targets.length!==1)throw Error('Choose exactly one automation target.');
       if(targets[0]==='track_id'){if(!score.tracks.some(t=>t.id===lane.track_id))throw Error('Automation references a missing channel.');}
       else{if(score.version<7)throw Error('Bus and master automation require music source version 7.');if(targets[0]==='bus_id'&&!mixerState(score).buses.some(b=>b.id===lane.bus_id))throw Error('Automation references a missing bus.');if(targets[0]==='master'&&lane.master!==true)throw Error('Master automation target must be true.');}
-      if(Object.hasOwn(lane,'effect_id')){if(score.version<8)throw Error('Insert automation requires music source version 8.');if(typeof lane.effect_id!=='string'||!automationEffect(score,lane))throw Error('Automation references a missing insert.');}
+      if(hasOwn(lane,'effect_id')){if(score.version<8)throw Error('Insert automation requires music source version 8.');if(typeof lane.effect_id!=='string'||!automationEffect(score,lane))throw Error('Automation references a missing insert.');}
       const spec=automationSpecs(lane,score)[lane.parameter],key=automationKey(lane)+':'+lane.parameter;
       if(!spec||keys.has(key))throw Error('Use one supported automation lane per target and parameter.');keys.add(key);
       if(typeof lane.enabled!=='boolean')throw Error('Automation enabled must be true or false.');
@@ -108,9 +109,9 @@
     const mix=mixerState(score);if(!mix||typeof mix!=='object'||!Array.isArray(mix.buses)||mix.buses.length>8||!mix.master||typeof mix.master!=='object')throw Error('Use a mixer with at most eight buses and a master.');
     let total=0;const goodId=v=>typeof v==='string'&&/^[a-zA-Z0-9_-]{1,60}$/.test(v);
     const chain=effects=>{if(!Array.isArray(effects)||effects.length>4)throw Error('Use at most four inserts per chain.');const ids=new Set();
-      for(const e of effects){if(!goodId(e.id)||ids.has(e.id)||!Object.hasOwn(effectSpecs,e.kind))throw Error('Choose a supported effect with a unique insert ID.');ids.add(e.id);
+      for(const e of effects){if(!goodId(e.id)||ids.has(e.id)||!hasOwn(effectSpecs,e.kind))throw Error('Choose a supported effect with a unique insert ID.');ids.add(e.id);
         if(typeof e.enabled!=='boolean'||!e.params||typeof e.params!=='object'||Array.isArray(e.params))throw Error('Effects need a bypass switch and parameter object.');
-        const spec=effectSpecs[e.kind].params;if(Object.keys(e.params).some(k=>!Object.hasOwn(spec,k)))throw Error('Unknown effect parameters.');
+        const spec=effectSpecs[e.kind].params;if(Object.keys(e.params).some(k=>!hasOwn(spec,k)))throw Error('Unknown effect parameters.');
         for(const [key,range] of Object.entries(spec))number(e.params[key]??range[2],range[0],range[1],key);
       }total+=effects.length;
     };

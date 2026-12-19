@@ -87,6 +87,7 @@ export function installObjectBrowser({send,current,open,flush,recover,exportCopy
     if(['Studio.Project','Editorial.Sequence','Narrative.Series'].includes(selected.kind)){
       controls.append(btn('Open production',async()=>{const data=await call('open');await open(data);dialog.close();}));
       controls.append(btn('Create variation',async()=>{const title=prompt('Name this independent variation',selected.title+' · variation');if(!title)return;const data=await call('fork',{revision:selected.revision,title});await list(data.project.id);msg('Independent variation created.');}));
+      if(result.types.some(t=>t.type==='Composition.Procedure'))controls.append(btn('Procedural composition',composition));
       if(history.canUndo){
         controls.append(btn('Undo revision',async()=>{const data=await call('undo',{revision:selected.revision});if(current()?.id===selected.id)await open(data);await list(data.project.id);msg('Previous revision restored.');}));
       }
@@ -103,6 +104,59 @@ export function installObjectBrowser({send,current,open,flush,recover,exportCopy
     const pages=el('div',undefined,'lom-controls');
     if(offset)pages.append(btn('Previous',async()=>{offset=Math.max(0,offset-100);await objects();}));
     if(result.total>offset+100)pages.append(btn('Next',async()=>{offset+=100;await objects();}));detail.append(pages);
+  }
+  async function composition(){
+    const state=await call('readGraph'),graph=JSON.parse(JSON.stringify(state.graph));
+    selected=state.project;
+    detail.replaceChildren(btn('Back to objects',objects),el('h3',graph.name),el('p','Typed dependency graph · edit parameters or input connections and preview the actual evaluation.'));
+    const cards=el('div',undefined,'lom-objects');
+    const controls=el('div',undefined,'lom-controls');
+    let draft=null;
+    const review=el('section');const code=el('textarea');code.value=state.program;code.rows=12;code.setAttribute('aria-label','Lightek source');code.style.width='100%';code.style.boxSizing='border-box';code.style.fontFamily='monospace';
+    const clear=()=>{draft=null;review.replaceChildren();};
+    code.oninput=()=>{clear();};
+    for(const node of graph.nodes){
+      const card=el('section');card.style.cssText='padding:12px;margin:8px 0;border:1px solid #36516b;border-radius:8px;background:#142339';
+      card.append(el('h3',node.id),el('small',node.type));
+      for(const [port,from] of Object.entries(node.inputs)){
+        const label=el('label','Input · '+port),input=el('select');input.setAttribute('aria-label',node.id+' '+port);
+        for(const n of graph.nodes.filter(x=>x.id!==node.id))input.append(new Option(n.id+' · '+n.type,n.id));
+        input.value=from;input.onchange=()=>{node.inputs[port]=input.value;clear();};label.append(input);card.append(label);
+      }
+      const label=el('label','Parameters'),params=el('textarea');params.rows=node.type==='Object.Source'?4:3;params.value=JSON.stringify(node.params,null,2);params.setAttribute('aria-label',node.id+' parameters');params.style.width='100%';
+      params.oninput=()=>{clear();};node._read=()=>JSON.parse(params.value);label.append(params);card.append(label);
+      if(node.type==='Object.Source')card.append(btn('Preview source rebase',async()=>{
+        const history=await send({action:'history',project:node.params.project});
+        const commit=prompt('Source commit (leave the latest to rebase onto it)',history.project.head);if(!commit)return;
+        const request={action:'previewRebase',revision:selected.revision,node:node.id,sourceCommit:commit};
+        const result=await call(request.action,request);showReview(result,{...request,action:'applyRebase'});
+      }));
+      cards.append(card);
+    }
+    function showReview(result,request){
+      validate(result.document);draft={result,request};review.replaceChildren(el('h3','Evaluation preview'),el('p',result.document.actors.length+' characters · '+result.document.shots.length+' camera cuts · '+result.document.duration+' seconds'));
+      const list=el('ul');
+      for(const t of result.trace){const previous=state.trace?.find(x=>x.id===t.id);list.append(el('li',t.id+' · '+t.output+' · '+(previous?.fingerprint===t.fingerprint?'unchanged':'re-evaluated')));}
+      review.append(list,btn('Apply evaluated revision',async()=>{
+        if(!draft)return;
+        await flush();
+        const result=await call(draft.request.action,{...draft.request,receipt:draft.result.receipt});
+        validate(result.document);
+        if(current()?.id===result.project.id)await open(result);
+        selected=result.project;await composition();msg('Procedural production revision committed.');
+      }));
+      code.value=result.program;msg('Preview ready. Apply to commit this revision.');
+    }
+    controls.append(btn('Preview node changes',async()=>{
+      const clean={...graph,nodes:graph.nodes.map(n=>({id:n.id,type:n.type,params:n._read(),inputs:n.inputs}))};
+      const request={revision:selected.revision,graph:clean,mode:'update'};
+      showReview(await call('previewGraph',request),{...request,action:'applyGraph'});
+    }),btn('Preview Lightek source',async()=>{
+      const request={revision:selected.revision,program:code.value,mode:'update'};
+      showReview(await call('previewProgram',request),{...request,action:'applyProgram'});
+    }));
+    const section=el('details');section.append(el('summary','Lightek source'),code);
+    detail.append(cards,section,controls,review);
   }
   async function inspect(id){
     const item=await call('inspect',{object:id});
@@ -128,6 +182,11 @@ export function installObjectBrowser({send,current,open,flush,recover,exportCopy
         const result=await send({action:'reuse',...payload,newId:preview.newId});
         await open(result);await list(result.project.id);msg('Character copied from the pinned source revision.');
       }));
+    }
+    if(item.inheritance){
+      const p=item.inheritance.source;
+      detail.append(el('h3','Pinned inheritance'),el('p',p.kind+' · source object '+p.object),el('small','Commit '+p.commit+' · version '+p.version));
+      const fields=el('pre',JSON.stringify(item.inheritance.overrides,null,2));fields.style.whiteSpace='pre-wrap';detail.append(fields);
     }
     if(item.lineage?.length)detail.append(el('p','Derived from pinned source object '+item.lineage[0].source_object));
     if(editable&&item.editableFields.length)detail.append(btn('Apply object changes',async()=>{

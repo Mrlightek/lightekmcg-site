@@ -20,17 +20,22 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Content-Length",str(len(raw)));self.end_headers();self.wfile.write(raw)
     def do_GET(self):
         if self.path=="/api/status":
-            self.reply({"token":self.token,"lom":True,"ffmpeg":False,"blender":False,"rhubarb":False})
+            self.reply({"token":self.token,"lom":True,"lomProcedures":True,"ffmpeg":False,"blender":False,"rhubarb":False})
         else:super().do_GET()
     def do_POST(self):
         expected="127.0.0.1:"+str(self.server.server_port)
         if self.headers.get("Host")!=expected or self.headers.get("Origin")!="http://"+expected or self.headers.get("X-Studio-Token")!=self.token:
             return self.reply({"error":"Unauthorized"},403)
-        if self.path!="/api/lom":return self.reply({})
+        if self.path not in ("/api/lom","/api/nevaeh"):return self.reply({})
         try:
             size=int(self.headers["Content-Length"])
             if not 0<=size<=100_000_000:raise ValueError("Invalid request size.")
-            self.reply(lom.act(json.loads(self.rfile.read(size)),self.server.database))
+            request=json.loads(self.rfile.read(size))
+            if self.path=="/api/nevaeh":
+                request=request.get("lom",{})
+                if request.get("action") not in ("list","query","inspect","history","previewPatch","planProduction","previewGraph","previewProgram","previewRebase","readGraph"):
+                    raise ValueError("Review object mutations using the Studio object transaction service.")
+            self.reply(lom.act(request,self.server.database))
         except (ValueError,KeyError,TypeError) as e:self.reply({"error":str(e)},400)
 
 if __name__=="__main__":

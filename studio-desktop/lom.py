@@ -30,7 +30,7 @@ TYPES = {
     "shots":"Camera.Shot", "lines":"Dialogue.Line", "takes":"Voice.Take",
     "planning":"Narrative.Plan", "showBible":"Narrative.Bible", "seriesBibles":"Narrative.Bible",
     "productionPack":"Production.Template", "segments":"Production.Segment",
-    "creativeCanvas":"Composition.Canvas", "scenes":"Narrative.Scene", "nodes":"Composition.Node",
+    "lomComposition":"Composition.Procedure", "lomInheritance":"Object.Inheritance", "creativeCanvas":"Composition.Canvas", "scenes":"Narrative.Scene", "nodes":"Composition.Node",
     "connections":"Composition.Connection", "procedural":"Environment.Recipe",
     "weather":"Environment.Weather", "chair":"Environment.Prop", "props":"Environment.Prop",
     "effects":"VFX.Effect", "motionGraphics":"VFX.Composition", "cards":"VFX.Card",
@@ -114,6 +114,12 @@ def check_document(doc):
         actors={x["id"] for x in doc["actors"]}
         for line in doc["lines"]:
             require(line.get("actor") in actors, "Dialogue refers to an unknown character.")
+        composition=doc.get("lomComposition")
+        if composition is not None:
+            from lom_procedure import validate,source_code,VERSION
+            require(type(composition) is dict and composition.get("version")==VERSION,"Unsupported procedural composition version.")
+            graph,_=validate(composition.get("graph"))
+            require(composition.get("program")==source_code(graph),"Lightek source and procedural nodes disagree.")
         duration=doc.get("duration")
         require(type(duration) in (int,float) and 1<=duration<=60, "Invalid scene duration.")
         for shot in doc["shots"]:
@@ -259,13 +265,14 @@ class Engine:
                 item=nodes.get(make_id(path[:i]))
                 if item and item[0]=="Studio.Project":return canonical(path[:i])
             return None
-        actors={};bones={};motions={};sources={};scenes={}
+        actors={};bones={};motions={};sources={};scenes={};procedures={}
         for oid,(kind,name,body,links,source,path) in nodes.items():
             if kind=="Character.Instance" and isinstance(source.get("id"),str):actors[(scene_scope(path),source["id"])]=oid
             if kind=="Rig.Bone":bones[(scope(path,"chibiRig"),source.get("name"))]=oid
             if kind=="Motion.Animation" and path[-1][0]=="field":motions[(scope(path,"chibiRig"),path[-1][1])]=oid
             if kind=="Music.Source" and isinstance(source.get("id"),str):sources[(scope(path,"musicSession"),source["id"])]=oid
             if kind=="Narrative.Scene" and isinstance(source.get("id"),str):scenes[(scene_scope(path),source["id"])]=oid
+            if kind=="Composition.Node" and scope(path,"lomComposition") and isinstance(source.get("id"),str):procedures[(scope(path,"lomComposition"),source["id"])]=oid
         for oid,(kind,name,body,links,source,path) in nodes.items():
             scene=scene_scope(path);rig=scope(path,"chibiRig")
             def link(field,relation,refmap,context):
@@ -274,6 +281,10 @@ class Engine:
                     links.append((canonical([field]),relation,refmap[(context,target)]))
             for field,rel in (("actor","performs"),("actorId","references"),("target","focuses"),("listener","reactsTo")):
                 link(field,rel,actors,scene)
+            if kind=="Composition.Node" and scope(path,"lomComposition"):
+                for port,ref in source.get("inputs",{}).items():
+                    target=procedures.get((scope(path,"lomComposition"),ref))
+                    if target:links.append((canonical(["inputs",port]),"evaluatesFrom",target))
             if kind=="Rig.Bone":link("parent","parentBone",bones,rig)
             if kind=="Character.Part":link("bone","bindsBone",bones,rig)
             if kind=="Timeline.Clip":link("name","usesMotion",motions,rig)
@@ -384,6 +395,8 @@ class Engine:
             JOIN objects o ON o.id=e.target JOIN versions v ON v.id=m.version WHERE e.version=?
             ORDER BY e.relation,e.slot""",(row["head"],result["version"]))]
         result["lineage"]=[dict(r) for r in db.execute("SELECT * FROM object_lineage WHERE object_id=?",(oid,))]
+        if body.get("lomInheritance",[])[0:1]==["ref"]:
+            result["inheritance"]=self.materialize(db,row,object_id=body["lomInheritance"][1])
         return result
 
     def reuse(self,db,row,request):
@@ -400,7 +413,9 @@ class Engine:
         except (ValueError,TypeError,AttributeError):raise ValueError("Invalid new character ID.") from None
         doc=self.materialize(db,row)
         require(len(doc["actors"])<8 and not any(a["id"]==new_id for a in doc["actors"]),"This scene cannot accept that character ID.")
-        actor["id"]=new_id
+        from lom_procedure import inherit
+        pin={"project":source["id"],"commit":pinned,"object":request["sourceObject"],"version":record["version"],"kind":"Character.Instance"}
+        actor=inherit(actor,{"id":new_id,"overrides":{"name":request["name"]} if "name" in request else {}},pin)
         # Scene blocking keys and prop handoffs are not reusable rig definition.
         actor.pop("poses",None);actor.pop("heldProps",None)
         if "name" in request:
@@ -446,6 +461,9 @@ class Engine:
     def action(self,request):
         require(type(request) is dict,"Expected typed LOM request.")
         action=request.get("action")
+        if action in ("planProduction","previewProgram","applyProgram","previewGraph","applyGraph","readGraph","previewRebase","applyRebase"):
+            import lom_procedure
+            return lom_procedure.action(self,request)
         require(action in {"list","import","open","commit","query","inspect","history","undo","redo","fork","previewPatch","patch","previewReuse","reuse","registerBuiltins","registerTemplate","stats"},"Unknown LOM operation.")
         with self.connect(action in {"import","commit","undo","redo","fork","patch","reuse","registerBuiltins","registerTemplate"}) as db:
             if action=="list":

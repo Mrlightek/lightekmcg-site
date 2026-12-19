@@ -127,6 +127,7 @@ async function startStudio() {
   let trackIndex=0, trackClip=0;
   let sequence=blankSequence(), positions=[], sequenceFrame=0, clipId, sequenceDirty=false, sequenceLoading=false;
   let directorDraft=null, directorFrame=0, directorBusy=false, projectRevision=0;
+  let lomCastChoices=[],lomCastProject="";
   let directorRequest='',directorMode='studio',directorSource='',directorScene=0;
   let productionSeconds=20;
   let resetActive=true,resetPreview=null,resetCut=null,resetFrame=0;
@@ -2765,6 +2766,22 @@ async function startStudio() {
   }
 
   function directorPanel(heading) {
+    if(directorDraft?.lom){
+      const d=directorDraft.lom,stale=directorDraft.revision!==projectRevision;
+      return heading('Nevaeh · Object production',
+        '<p>Preview the evaluated scene in the monitor. The screenplay and inherited rigs are pinned to their database revisions; your original project is unchanged.</p>'+
+        '<p>'+d.graph.nodes.length+' evaluated nodes · '+d.document.shots.length+' camera cuts · '+d.document.actors.length+' characters · '+d.document.lines.length+' dialogue lines awaiting recordings.</p>'+
+        '<details><summary>Lightek workflow</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">'+escapeHTML(d.program)+'</pre></details>'+
+        (stale?'<p>The source project changed. Discard this draft and plan again.</p>':'')+
+        '<div class="actions">'+button('Create database production','data-action="director-apply" '+(directorBusy||stale?'disabled':''))+
+        button('Discard draft','data-action="director-discard"')+'</div>');
+    }
+    const hasGrannyPack=project.productionPack?.segments?.[0]?.screenplay?.heading?.includes('CASTARA');
+    const objectProduction=caps.lomProcedures&&hasGrannyPack&&!directorDraft?heading('Object production',
+      '<p>Nevaeh evaluates the screenplay, rig inheritance, motion and camera graph locally.</p>'+
+      (lomCastChoices.length?select('Source cast project','director-lom-cast',lomCastChoices.map(x=>[x.id,x.title]),lomCastProject):'')+
+      button('Choose stored cast','data-action="director-lom-casts" '+(directorBusy?'disabled':''))+
+      button('Create and animate Scene 01','data-action="director-lom-plan" '+(directorBusy?'disabled':''))):'';
     const parsed=parseScreenplay(project.planning?.script ?? '');
     const source=parsed.scenes.length?(directorSource||'script'):'timeline';
     const inputs=select('Scene source','director-source',
@@ -2782,7 +2799,7 @@ async function startStudio() {
         button('Generate aligned dialogue with system voices','data-action="director-production-dialogue" '+(directorBusy?'disabled':'')):'')+
       '<ul>'+productionReadiness(productionScene,caps).map(([name,state])=>
         '<li><strong>'+escapeHTML(name)+'</strong> · '+escapeHTML(state)+'</li>').join('')+'</ul>');
-    if(!directorDraft)return heading('Nevaeh',inputs)+production;
+    if(!directorDraft)return heading('Nevaeh',inputs)+objectProduction+production;
     const {scene,source:method,marks,cutId,line,cutMinFrame,performance,performanceLine}=directorDraft;
     const stale=directorDraft.revision!==projectRevision;
     const cut=scene.shots.find(item=>item.id===cutId);
@@ -2806,6 +2823,7 @@ async function startStudio() {
   }
 
   function directorField(key,input,n) {
+    if(key==='director-lom-cast'){lomCastProject=input.value;return;}
     if(key==='director-source'){directorSource=input.value;drawPanel();return;}
     if(key==='director-scene'){directorScene=n;return;}
     if(key==='director-mode'){directorMode=input.value;return;}
@@ -2843,6 +2861,28 @@ async function startStudio() {
 
   async function directorAction(key) {
     if(directorBusy)return;
+    if(key==='director-lom-casts'){
+      await lomProject.flush(true);
+      const {projects}=await lomSend({action:'list'});
+      lomCastChoices=projects.filter(p=>p.kind==='Studio.Project');
+      lomCastProject=lomProject.record?.id||lomCastChoices[0]?.id||'';
+      drawPanel();return;
+    }
+    if(key==='director-lom-plan'){
+      if(!caps.lomProcedures)throw Error('Update the native Studio worker.');
+      directorBusy=true;drawPanel();
+      try{
+        await lomProject.flush(true);
+        const record=lomProject.record,revision=projectRevision;
+        const plan=await (await api('nevaeh',JSON.stringify({lom:{action:'planProduction',project:record.id,revision:record.revision,castProject:lomCastProject||record.id}}))).json();
+        const scene=readProject(plan.document);
+        await loadWorkspaceArt(scene);
+        if(revision!==projectRevision)throw Error('The source changed during evaluation. Plan again.');
+        stop();directorDraft={scene,lom:plan,revision,source:'lom',marks:[],production:true};directorFrame=0;
+        status('Object production evaluated · review before creating the database project');
+      }finally{directorBusy=false;redraw();}
+      return;
+    }
     if(key==='director-production'){
       const next=productionDraft(project,{sceneIndex:directorScene,seconds:productionSeconds,id});
       stop();directorDraft={...next,revision:projectRevision};directorFrame=0;
@@ -2890,6 +2930,17 @@ async function startStudio() {
     }
     if(key==='director-apply'&&directorDraft){
       if(directorDraft.revision!==projectRevision)throw new Error('The source scene changed. Draft again before applying.');
+      if(directorDraft.lom){
+        const d=directorDraft.lom;
+        directorBusy=true;drawPanel();
+        try{
+          await lomProject.flush();
+          if(lomProject.record.id!==d.project.id||lomProject.record.revision!==d.project.revision)throw Error('The source database revision changed. Plan again.');
+          const result=await lomSend({action:'applyProgram',project:d.project.id,revision:d.project.revision,mode:'new',program:d.program,receipt:d.receipt});
+          await openDatabase(result);switchTab('Camera');status('Nevaeh created the evaluated database production · editable motion and camera tracks');
+        }finally{directorBusy=false;redraw();}
+        return;
+      }
       const reviewFrame=directorFrame, performanceLine=directorDraft.performanceLine;
       await showProject(readProject(directorDraft.scene),{
         preserveReferences:true,workspace:directorDraft.production?'Nevaeh':directorDraft.source==='product'?'3D':'Camera'
@@ -5654,7 +5705,7 @@ async function startStudio() {
     clearTimelineHistory();
     if(!preserveReferences)references.clear();
     selectedBlocks.clear();chunkJobs=[];chunkEpisode=null;chunkSignature='';
-    bibleEntry=null;selectedNle=null;directorDraft=null;directorFrame=0;directorScene=0;directorSource='';
+    bibleEntry=null;selectedNle=null;directorDraft=null;directorFrame=0;directorScene=0;directorSource='';lomCastChoices=[];lomCastProject='';
     productionReels=[];reelChoice=0;bibleEpisode=0;packSegment=0;reviewStart=0;reviewEnd=null;renderSource='scene';renderOutput='mp4';
     actorId=project.actors[0]?.id;shotId=project.shots[0].id;lineId=project.lines[0]?.id;
     if(cut!==sequence){sequence=cut;positions=[];sequenceFrame=0;clipId=null;sequenceDirty=false;}
@@ -5715,6 +5766,9 @@ async function startStudio() {
       return;
     }
     if(command==='granny-performance'){
+      if(caps.lomProcedures){
+        switchTab('Nevaeh');await directorAction('director-lom-plan');return;
+      }
       if(!confirm('Stage the editable 42-second opening performance? This replaces the current scene set, camera cuts and actor pose clips, keeping the script, cast and dialogue takes.'))return;
       const next=stageGrannyOpening(project);
       stop();commitTimelineEdit(next);frame=0;shotId=project.shots[0].id;lineId=project.lines[0]?.id;switchTab('Camera');redraw();

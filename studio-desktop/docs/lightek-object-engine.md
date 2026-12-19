@@ -49,3 +49,7 @@ Operations: list, import, open, query, inspect, history, commit, previewPatch/pa
 ## Remaining gates
 
 Native Mac build and owner hands-on acceptance, crash/quit recovery testing, full node-level edit/creation API and dynamic dependency invalidation, first-class reusable object inheritance/controlled rebasing, per-domain typed validation (full document import currently relies on the Studio contract on the editor path), immutable distributed sync/authorship and integration with the Lightek language compiler, generated-still migration, raw packaged instrument storage, and additional intelligence/backend adapters remain to be implemented and reviewed. Not a replacement for authoritative Lightek Site, Gatekeeper or Dymond Bank operations. No product approval, merge, deployment or publication is implied.
+
+## Procedural production and language
+
+The native procedural transaction layer (`lom_procedure.py`) builds on these same object revisions. See [Lightek language × Object Engine](lightek-language-lom.md) for source/graph contracts, pinned inheritance, conflict-aware rebase, Nevaeh production review and actual rendering verification.

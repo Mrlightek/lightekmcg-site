@@ -178,7 +178,7 @@ class StudioHandler(SimpleHTTPRequestHandler):
         elif path == "/api/setup":
             self.send_json(local_setup.status(executable("rhubarb"), custom_worker_file().is_file()))
         elif path == "/api/status":
-            self.send_json({"token": TOKEN, "lom": True, "ffmpeg": bool(executable("ffmpeg")),
+            self.send_json({"token": TOKEN, "lom": True, "lomProcedures": True, "ffmpeg": bool(executable("ffmpeg")),
                             "blender": bool(self.blender()), "rhubarb": bool(rhubarb_executable()),
                             "customVoice": custom_worker() is not None,
                             "nativeUSDZ": bool(usdz_reader()),
@@ -263,7 +263,7 @@ class StudioHandler(SimpleHTTPRequestHandler):
                 request = json.loads(body)
                 if isinstance(request, dict) and "lom" in request:
                     operation = request["lom"]
-                    if not isinstance(operation, dict) or operation.get("action") not in ("list", "query", "inspect", "history", "previewPatch"):
+                    if not isinstance(operation, dict) or operation.get("action") not in ("list", "query", "inspect", "history", "previewPatch", "planProduction", "previewProgram", "previewGraph", "readGraph", "previewRebase"):
                         raise ValueError("Review object mutations using the Studio object transaction service.")
                     self.send_json(lom.act(operation))
                 elif isinstance(request, dict) and "library" in request:

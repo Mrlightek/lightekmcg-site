@@ -21,7 +21,7 @@ class Dashboard::LocalUtmController < ApplicationController
   def create
     request = Gatekeeper::LocalUtmProvisioning.prepare!(actor: current_user,
       label: params[:label], memory_mib: params[:memory_mib], disk_gib: params[:disk_gib],
-      cpu_count: params[:cpu_count], request_key: params[:request_key])
+      cpu_count: params[:cpu_count], request_key: params[:request_key], enroll: params[:enroll] == "1")
     redirect_to dashboard_local_utm_request_path(request), status: :see_other
   end
 
@@ -45,3 +45,4 @@ class Dashboard::LocalUtmController < ApplicationController
     @request = Gatekeeper::LocalUtmProvisioning.scope(current_user).find(params[:id])
   end
 end
+

@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import re
+import socket
 import subprocess
 import sys
 import tempfile
@@ -62,8 +63,17 @@ def exchange(config):
     request_id = config["request_id"]
     if type(request_id) is not int or request_id < 1:
         raise ValueError("Invalid request ID")
+    payload = {"request_id": request_id}
+    if config.get("kind") == "local_utm":
+        # Choose the guest IPv4 interface used to reach the reviewed backend.
+        # This is inventory, not proof of the VM's physical identity.
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as conn:
+            conn.connect((url.hostname, url.port or 443))
+            payload.update(kind="local_utm", guest_ip=conn.getsockname()[0])
+    elif "kind" in config:
+        raise ValueError("Unsupported bootstrap kind")
     req = urllib.request.Request(endpoint.removesuffix("/device") + "/cloud-bootstrap",
-        data=json.dumps({"request_id": request_id}).encode(), method="POST",
+        data=json.dumps(payload).encode(), method="POST",
         headers={"Authorization": "Bearer " + config["bootstrap_token"], "Content-Type": "application/json"})
     # Only an explicit pending response can be retried. A lost success cannot
     # be distinguished from a consumed credential; require reviewed repair.
@@ -102,3 +112,4 @@ if __name__ == "__main__":
     except (KeyError, ValueError, TypeError, OSError, subprocess.SubprocessError) as error:
         print("Gatekeeper first boot incomplete: " + type(error).__name__ + "; review the original provisioning receipt", file=sys.stderr)
         sys.exit(1)
+

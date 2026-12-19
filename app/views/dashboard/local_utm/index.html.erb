@@ -10,7 +10,7 @@
       <div><%= f.label :memory_mib, "Memory (MiB)" %><%= f.select :memory_mib, [["1 GiB",1024],["2 GiB",2048],["4 GiB",4096]], selected: 2048 %></div>
       <div><%= f.label :cpu_count, "CPU cores" %><%= f.select :cpu_count, [1,2,3,4], selected: 2 %></div>
       <div><%= f.label :disk_gib, "Disk (GiB)" %><%= f.number_field :disk_gib, value: 20, min: 10, max: 64, required: true %></div>
-      <p>Guest enrollment is a separate step in this candidate.</p>
+      <div><%= f.check_box :enroll %> <%= f.label :enroll, "Enroll automatically in Gatekeeper on first boot" %></div>
       <%= f.submit "Review server plan", class: "infra-button" %>
     <% end %>
   </section>
@@ -19,3 +19,4 @@
     <% if @requests.empty? %><p>No local server requests yet.</p><% end %>
   </section>
 </div>
+

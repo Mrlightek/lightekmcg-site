@@ -759,7 +759,7 @@ async function startStudio() {
     rackBusy=true;drawVoiceRack();status(preview?'Rendering voice preview…':'Rendering voice effects…');
     try{
       // Unlock playback in the Preview click before waiting for the native worker.
-      const audition=preview?await prepareVoiceAudition():null;
+      const audition=preview?await prepareVoiceAudition(rack.grid?.enabled?project:null):null;
       const wet=await makeRackTake(dry,await decode(dry.audio),rack,transcript,'Voice FX take '+(line.takes.length+1),{align:!preview,bpm,start});
       if(project!==current)return;
       if(revision!==projectRevision||selectedLine()!==line){
@@ -2267,7 +2267,7 @@ async function startStudio() {
 
   async function approvedIdent(){
     const resp=await fetch('assets/production/lightek-approved-opening.ltkstudio');
-    if(!resp.ok)throw Error('Install the private approved Opening Master pack with the Studio build, or open its editable project.');
+    if(!resp.ok)throw Error('The bundled approved opening is missing. Rebuild Studio from the repository.');
     const doc=readProject(await resp.json());
     if(doc.sequenceRole?.role!=='opening'||doc.motionGraphics?.cards[0]?.kind!=='guardian')throw Error('Invalid approved opening master.');
     return doc;
@@ -3524,7 +3524,12 @@ async function startStudio() {
     },
     record:recordCreativeDialogue,
     importLMMITake,
-    loadStarterArt:(...scenes)=>loadArt({actors:[...project.actors,...scenes.flatMap(scene=>scene.actors)]}),
+    loadStarterSource:async pack=>{
+      if(pack.source==='approved-guardian')return approvedIdent();
+      throw Error('Unknown production source.');
+    },
+    loadStarterArt:async (...scenes)=>Promise.all([loadArt({actors:[...project.actors,...scenes.flatMap(scene=>scene.actors)]}),
+      ...scenes.filter(scene=>scene.motionGraphics).map(scene=>loadMotionGraphics(scene.motionGraphics))]),
     playStarter:play,
     previewCut:async cut=>{
       stop();resetPreview=null;
@@ -3561,7 +3566,7 @@ async function startStudio() {
       else if(key==='save')await saveStudioProject();
       else if(key==='recovery')await saveStudioProject({recovery:true});
       else if(key==='export'){
-        if(project.emptyStage&&!visibleCast().length&&!using3D()&&!project.titles?.length)throw new Error('Add something to the scene before rendering it.');
+        if(project.emptyStage&&!visibleCast().length&&!using3D()&&!project.titles?.length&&!project.motionGraphics)throw new Error('Add something to the scene before rendering it.');
         await exportCut();
       }
     }
@@ -5180,6 +5185,9 @@ async function startStudio() {
     const pattern=project.scorePattern ??= emptyPattern();
     stop();
     if(target.dataset.scoreLevel)pattern.levels[target.dataset.scoreLevel]=Number(target.value);
+    else if(target.dataset.scoreInstrument){
+      pattern.instruments??={};pattern.instruments[target.dataset.scoreInstrument]=target.value;
+    }
     else if(target.id==='beat-preset'&&target.value) {
       const preset=beatPresets[target.value];
       pattern.steps=Object.fromEntries(Object.entries(preset.steps).map(([id,steps])=>[id,steps.slice()]));

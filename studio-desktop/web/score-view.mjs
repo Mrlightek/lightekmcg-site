@@ -1,5 +1,7 @@
 import {beatPresets,channels,drums,stepsPerBar} from './score.mjs';
 
+import {instrumentsFor} from './instrument-library.mjs';
+
 const pitches=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
 const pitchName=pitch=>pitches[pitch%12]+(Math.floor(pitch/12)-1);
 
@@ -33,6 +35,9 @@ export function scoreWorkspace(pattern,barCount,octave) {
       ${bassRows}
     </section>
     <section class="pattern-arrangement"><h3>Pattern placement</h3><div class="pattern-bars">${bars}</div></section>
+    <section class="channel-mixer"><h3>Instrument library</h3><div class="channel-faders">${channels.map(({id,label,color})=>
+      '<label style="--channel:'+color+'">'+label+'<select data-score-instrument="'+id+'" aria-label="'+label+' instrument">'+
+      '<option value="synth">Studio synth</option>'+instrumentsFor(id).map(p=>'<option value="'+p.id+'" '+(pattern.instruments?.[id]===p.id?'selected':'')+'>'+p.label+'</option>').join('')+'</select></label>').join('')}</div></section>
     <section class="channel-mixer"><h3>Channel levels</h3><div class="channel-faders">${channels.map(({id,label,color})=>
       `<label style="--channel:${color}">${label}<input type="range" min="0" max="1" step=".05" value="${pattern.levels[id]}" data-score-level="${id}" aria-label="${label} level"></label>`).join('')}</div></section>
   </div>`;

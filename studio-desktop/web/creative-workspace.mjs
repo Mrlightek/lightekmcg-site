@@ -17,7 +17,7 @@ const options=(values,selected='')=>values.map(([value,label])=>
   '<option value="'+escape(value)+'"'+(value===selected?' selected':'')+'>'+escape(label)+'</option>').join('');
 const button=(label,key,value='')=>'<button type="button" data-creative="'+key+'" value="'+escape(value)+'">'+label+'</button>';
 const starterStep=project=>!project.productionStarter?'Story':
-  ({audio:'Finish',environment:'Place'}[project.creator?.objective]??'Story');
+  ({audio:'Finish',effects:'Finish',environment:'Place'}[project.creator?.objective]??'Story');
 const submit=label=>'<button type="submit" class="accent">'+label+'</button>';
 export function mountCreativeWorkspace(root,studio){
   let step='Story', proposal=null, message='', error=false, busy=false, request='', selection=null;
@@ -73,6 +73,7 @@ export function mountCreativeWorkspace(root,studio){
         '</select></label>'+submit('Preview delivery frame')+'</form>'+
         (project.lines.some(line=>line.active)?button('Create captions from takes','reel-captions'):''):'')+(project.creator?.objective==='audio'?
         '<div class="creative-actions">'+button('Edit score and mix','tools','Music')+button('Export score WAV','score-wav')+'</div>':'')+
+        (project.creator?.objective==='effects'&&project.motionGraphics?'<div class="creative-actions">'+button('Edit opening effects','tools','Camera')+'</div>':'')+
         productionCutMarkup(project,selection)+(project.productionStarter?.reusableSequences.length?
         '<details class="production-review"><summary>Starter runtime and titles</summary><form data-decision="starter-budget">'+
         '<label>Runtime target in seconds<input type="number" name="seconds" min="1" max="60" value="'+
@@ -228,7 +229,7 @@ export function mountCreativeWorkspace(root,studio){
           const {project,revision}=studio.context();
           const requested={objective:objective||'animation',title:form.get('title')};
           const command=starterBlank?{kind:'project',...requested}:{kind:'production-pack',...requested,
-            pack:starterCreating.key,episode:Number(form.get('episode')??1)};
+            pack:starterCreating.key,episode:Number(form.get('episode')??1),source:starterCreating.source?starterSources.get(starterCreating.key):undefined};
           const change=creativeChange(project,command,studio.id);
           await studio.loadStarterArt(change.scene);
           if(studio.context().revision!==revision)throw new Error('The project changed. Choose the pack again.');
@@ -238,6 +239,7 @@ export function mountCreativeWorkspace(root,studio){
           say(change.scene.productionStarter?.recap==='awaiting-reviewed-source'?
             'Recap unavailable until you have an authorized, reviewed episode-one source.':'');
           render();
+          if(change.scene.creator?.objective==='effects'&&change.scene.motionGraphics)await studio.open('tools','Camera');
         }finally{busy=false;}
       }else if(review){
         if(proposal)throw new Error('Apply or discard the current preview first.');
@@ -291,11 +293,16 @@ export function mountCreativeWorkspace(root,studio){
       if(creative==='starter-browse'){
         const chosen=target.value;
         const {project,revision}=studio.context();
-        const sources=productionStarters(chosen).map(pack=>[pack.key,creativeChange(project,
-          {kind:'production-pack',objective:chosen,pack:pack.key,title:pack.title},studio.id).scene]);
         busy=true;
-        try{await studio.loadStarterArt(...sources.map(([,scene])=>scene));}
-        finally{busy=false;}
+        let sources;const assets=new Map();
+        try{
+          sources=await Promise.all(productionStarters(chosen).map(async pack=>{
+            if(pack.source&&!assets.has(pack.source))assets.set(pack.source,studio.loadStarterSource(pack));
+            const source=pack.source?await assets.get(pack.source):undefined;
+            return [pack.key,creativeChange(project,{kind:'production-pack',objective:chosen,pack:pack.key,title:pack.title,source},studio.id).scene];
+          }));
+          await studio.loadStarterArt(...sources.map(([,scene])=>scene));
+        }finally{busy=false;}
         if(studio.context().revision!==revision)throw new Error('The project changed. Choose a workflow again.');
         if(lastObjective!==chosen)lastPack='';
         objective=chosen;lastObjective=chosen;starterSources=new Map(sources);

@@ -16,7 +16,7 @@ export function starterOutputTitle(project){
   return episode?project.title+' · Episode '+episode:project.title;
 }
 
-export function composeStarter({pack,episode=1,title},id){
+export function composeStarter({pack,episode=1,title,source},id){
   const recipe=starterRecipes.find(item=>item.key===pack);
   if(!recipe)throw new Error('Choose an available production pack.');
   const series=recipe.episodic===true;
@@ -24,6 +24,7 @@ export function composeStarter({pack,episode=1,title},id){
   if(typeof projectName!=='string'||!projectName.trim()||projectName.length>100||
      !Number.isInteger(episode)||episode<1||episode>999||(!series&&episode!==1))
     throw new Error('Enter a project name and a valid episode number.');
+  if(recipe.source==='approved-guardian')return composeGuardianStarter(recipe,projectName.trim(),source,id);
   if(recipe.objective!=='animation')return composeFocusedStarter(recipe,projectName.trim(),id);
   const sequenceRole=(role,name,duration)=>titleSequence({role,name,detail:role==='opening'&&series?'Episode '+episode:
     role==='closing'?recipe.credits:'',seconds:duration},id);
@@ -116,6 +117,24 @@ export function composeStarter({pack,episode=1,title},id){
         ['Lightek Studio bundled portraits (Nia and Carter)','Original starter story, title cards and local score']}});
 }
 
+function composeGuardianStarter(recipe,title,source,id){
+  if(!source)throw Error('The bundled opening is unavailable. Rebuild Studio from source.');
+  const doc=readProject(JSON.parse(JSON.stringify(source)));
+  if(doc.sequenceRole?.role!=='opening'||doc.motionGraphics?.cards.length!==1||doc.motionGraphics.cards[0].kind!=='guardian')
+    throw Error('The opening template source is invalid.');
+  const card={...doc.motionGraphics.cards[0],finish:recipe.finish};
+  if(recipe.finish!=='strike')delete card.sound;
+  const sceneId=id();
+  return readProject({...doc,title,scene:recipe.title,creator:{objective:'effects',intent:recipe.summary},
+    sequenceRole:{role:'opening',revision:id(),sourceRevision:doc.sequenceRole.sourceRevision??doc.sequenceRole.revision},
+    creativeCanvas:{version:1,scenes:[{id:sceneId,name:recipe.title}]},
+    shots:doc.shots.map(shot=>({...shot,canvasLinks:{...shot.canvasLinks,scene:sceneId}})),
+    motionGraphics:{...doc.motionGraphics,cards:[card]},
+    productionStarter:{key:recipe.key,revision:recipe.revision,episode:1,plannedSeconds:doc.duration,
+      sections:[{scene:sceneId,role:'opening'}],recap:'not-required',reusableSequences:[],
+      provenance:['Approved Cobalt Throne source project','Native editable guardian compositor']}}); 
+}
+
 function composeFocusedStarter(recipe,title,id){
   const audio=recipe.objective==='audio';
   const sceneId=id();
@@ -135,12 +154,12 @@ function composeFocusedStarter(recipe,title,id){
     creativeCanvas:{version:1,scenes:[{id:sceneId,name:recipe.title}]},
     shots:audio?[shot('Score session',0,16,35)]:[
       shot('Workshop entrance',0,7,28,'push'),shot('Workbench detail',7,5,47,'left')],
-    ...(audio?{music:true,bpm:recipe.bpm,scoreNotes:recipe.notes.slice(),musicGain:.42,scorePattern:pattern,
+    ...(audio?{music:true,bpm:recipe.bpm,scoreNotes:recipe.notes.slice(),musicGain:recipe.pattern? .65:.42,scorePattern:recipe.pattern?JSON.parse(JSON.stringify(recipe.pattern)):pattern,
       titles:titleSequence({role:'opening',name:title.slice(0,64),detail:'Live score session',seconds:16},id).titles}:
       {procedural:{recipe:recipe.world,seed:recipe.seed}}),
     productionStarter:{key:recipe.key,revision:recipe.revision,episode:1,plannedSeconds:recipe.duration,
       recap:'not-required',sections:[{scene:sceneId,role:audio?'score':'location'}],reusableSequences:[],
-      provenance:[audio?'Original Studio score and editable synthesis pattern':'Original Studio measured set recipe and coverage']}});
+      provenance:[audio?(recipe.pattern?'Original Studio score using CC0 Versilian Studios instrument recordings':'Original Studio score and editable synthesis pattern'):'Original Studio measured set recipe and coverage']}});
 }
 
 export function reusableStarterSequence(project,role,id){

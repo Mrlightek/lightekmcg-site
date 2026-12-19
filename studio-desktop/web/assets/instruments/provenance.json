@@ -1,0 +1,135 @@
+{
+  "license": "CC0-1.0",
+  "credit": "Versilian Studios Chamber Orchestra 2 Community Edition \u2014 Sam Gossner and contributors",
+  "repository": "https://github.com/sgossner/VSCO-2-CE",
+  "commit": "440300901dfe9275fd84e0b7763af1f8443ae62e",
+  "processing": "Mono 44.1 kHz, maximum 3 seconds, MP3 q3",
+  "samples": [
+    {
+      "patch": "contrabass",
+      "path": "contrabass-0.mp3",
+      "source": "Strings/Solo Contrabass/SusNV/BKCtbss_SusNV_E0_v3_rr1.wav",
+      "sourceSha256": "a40e0ee5f4bd31ed6c097b382ce916140e2175b34969f32b0f3162051bdc268f",
+      "sha256": "8cef6fc0189f9f1b60cd966cdf51fe1e46065ab28857614a41c5887ccb584f40"
+    },
+    {
+      "patch": "contrabass",
+      "path": "contrabass-1.mp3",
+      "source": "Strings/Solo Contrabass/SusNV/BKCtbss_SusNV_A1_v3_rr1.wav",
+      "sourceSha256": "993b0f67c4050225d3d45cdc50c3362ec6026956b765a946498419541aa6e8c4",
+      "sha256": "d3f183856b975b3c7922bb04a0896e23d94e5953da94f60fbcd5260e13a9e5c0"
+    },
+    {
+      "patch": "contrabass",
+      "path": "contrabass-2.mp3",
+      "source": "Strings/Solo Contrabass/SusNV/BKCtbss_SusNV_E2_v3_rr1.wav",
+      "sourceSha256": "fb300e271ef6ebf42b9e049a180209a4ab80c9b8f750c32a22257838bb82f7ab",
+      "sha256": "ff4515990dc4b4d080005e76a6d5807e1d890c542df1d6d0c97a1352fa5e89b0"
+    },
+    {
+      "patch": "cello",
+      "path": "cello-0.mp3",
+      "source": "Strings/Cello Section/susvib/susvib_C1_v3_1.wav",
+      "sourceSha256": "19195ab85ab71626bd11e7100febdaeeba1c237ff5887b934fd0ffd8dfad82cb",
+      "sha256": "c0224aaad7f448f06037d80c620da09f799d8b440a62db89fa70ad873d2e6113"
+    },
+    {
+      "patch": "cello",
+      "path": "cello-1.mp3",
+      "source": "Strings/Cello Section/susvib/susvib_C3_v3_1.wav",
+      "sourceSha256": "51e884d54eea3bf4ba7ee35289a09f15ddb6a52cd849248d01bf18477ccbd07b",
+      "sha256": "a3e7d1ad6ae42d0047c107ab09d25a3fd831edd7db6d46a3d8c379ebea8226df"
+    },
+    {
+      "patch": "cello",
+      "path": "cello-2.mp3",
+      "source": "Strings/Cello Section/susvib/susvib_D4_v3_1.wav",
+      "sourceSha256": "2ea7f580738dbcf143b9c9f72703071aa7a8f6bfa33cdd2c2e5da961df1805bb",
+      "sha256": "384b1b6b44467f733994765815b11b06b2a15e401255dad381fecc72258b469b"
+    },
+    {
+      "patch": "tuba",
+      "path": "tuba-0.mp3",
+      "source": "Brass/Tuba/sus/Tuba3_sus_F0_v1_rr1_Mid.wav",
+      "sourceSha256": "cfcf1705f2e5ead3e0e5a95a046b29412c7037865c823583285ff72541286d2c",
+      "sha256": "1db2fa45827b66ac2581e2cb04922e8b8c4d01774b196f40fb4ddea9c807cbcb"
+    },
+    {
+      "patch": "tuba",
+      "path": "tuba-1.mp3",
+      "source": "Brass/Tuba/sus/Tuba3_sus_F1_v2_rr1_Mid.wav",
+      "sourceSha256": "e31fda8c91f586ec2c873406efd4c67b0d052e2d82af154667cc0a17aaf91674",
+      "sha256": "786186f47587484d15db16bf60e878e550348682d7184d97b7dfbed2b4a63948"
+    },
+    {
+      "patch": "tuba",
+      "path": "tuba-2.mp3",
+      "source": "Brass/Tuba/sus/Tuba3_sus_F2_v2_rr1_Mid.wav",
+      "sourceSha256": "b521e56e3a7cdef1c65694b95dd843ea01d0b3cffa0cbcdd43276d71afc01a4a",
+      "sha256": "e566fad2e12460a2a05c4f696a153b1a80addf20eff90f043b50c476cacb5a2b"
+    },
+    {
+      "patch": "upright",
+      "path": "upright-0.mp3",
+      "source": "Keys/Upright Nr1/UR1_C2_mf_RR1.wav",
+      "sourceSha256": "2c865da6c7e27d5e8cbffcc1394ddaccf06f3c4513a184d65d08e33b72bdc160",
+      "sha256": "417167a2dbce398b85095ca9b47a496b33fdfd31da51f922005db058a4cfef49"
+    },
+    {
+      "patch": "upright",
+      "path": "upright-1.mp3",
+      "source": "Keys/Upright Nr1/UR1_C3_mf_RR1.wav",
+      "sourceSha256": "4b14e4babc7acab16fb8cafe6c286e347a99437c217bed5e125fc56c316b1579",
+      "sha256": "95a2186e43b705325065097f18f2c335f2ae34e5e3bdd88571d3410712d05780"
+    },
+    {
+      "patch": "upright",
+      "path": "upright-2.mp3",
+      "source": "Keys/Upright Nr1/UR1_C5_mf_RR1.wav",
+      "sourceSha256": "dacba2dd26c3fd581c093d8131321d2b46fb0f52d5031aad6f173aa7e357b0fb",
+      "sha256": "35d87235ddf4803607b1c8fbfa87df11e7bd5180bcd45211471f750510187bc4"
+    },
+    {
+      "patch": "bass-drum",
+      "path": "bass-drum-0.mp3",
+      "source": "Percussion/BDrumNewhit_v4_rr1_Sum.wav",
+      "sourceSha256": "7d8603e6802b51bc5acd3f73275f8e6408c7f2ccdd36d1a55b27e74034101589",
+      "sha256": "079c70223790cb82ef151aa5f530f0297b418799162a9af93b31028e469ce006"
+    },
+    {
+      "patch": "bass-drum",
+      "path": "bass-drum-1.mp3",
+      "source": "Percussion/BDrumNewhit_v4_rr2_Sum.wav",
+      "sourceSha256": "ddc1495aed34b595ad91e30f7bda2e81a4e4e1e5aa69b5296a2f2587dc9e96e9",
+      "sha256": "7bd99fe5fae66f083d88566a1bee3e247692e795e90802c13825a33e74d506e4"
+    },
+    {
+      "patch": "snare",
+      "path": "snare-0.mp3",
+      "source": "Percussion/Snare2-HitSN_v5_rr1_Sum.wav",
+      "sourceSha256": "8deb654b739f6dfb01f192b7043a9aad92b7973995246252571240fe712d0876",
+      "sha256": "28f059a81c0eacf1727794f7cbc62ea60f77795ed8863a4085c9b66b7c36f527"
+    },
+    {
+      "patch": "snare",
+      "path": "snare-1.mp3",
+      "source": "Percussion/Snare2-HitSN_v5_rr2_Sum.wav",
+      "sourceSha256": "1f7ca9367273f7958cfccd5e454c0f30bb471301bc9ee05ef753c6f0423a3798",
+      "sha256": "973940b2875c016e2a51021e57dacd55a42a623287247ed0dac948c7a5a12d91"
+    },
+    {
+      "patch": "triangle",
+      "path": "triangle-0.mp3",
+      "source": "Percussion/Triangle6-HitM_v2_rr1_Sum.wav",
+      "sourceSha256": "1375ce1147bfb0749b6dd83f3c93426f2cf741be7e89fd93f014626211edb0de",
+      "sha256": "436dd932e58a6c3e0f0f3c5514cc005929c579f51dfcbe6c444a37bca306ba7f"
+    },
+    {
+      "patch": "claves",
+      "path": "claves-0.mp3",
+      "source": "Percussion/Claves1_Hit_v2_rr1_Sum.wav",
+      "sourceSha256": "ae0493fa57d0d1dd57693e8639dfe5fd9675b520a1c0c0eb45cf992f2a23ca9c",
+      "sha256": "052a27bc627269307e08c1d284363d74e2161ba5cf368508f6ff8fc3cf2ba990"
+    }
+  ]
+}

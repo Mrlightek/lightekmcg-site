@@ -5,6 +5,8 @@ import {thunderCues} from './stage3d-motion.mjs';
 import {activeTake,fps} from './project.mjs';
 import {channels,drums} from './score.mjs';
 
+import {prepareInstrumentBank,renderSampleNote} from './instrument-library.mjs';
+
 const Context = window.AudioContext || window.webkitAudioContext;
 let audioContext;
 const audioCache = new Map();
@@ -32,9 +34,10 @@ export async function decode(source) {
 }
 
 
-export async function prepareVoiceAudition(){
+export async function prepareVoiceAudition(scoreProject){
   const clock=context();
   await clock.resume();
+  const bank=await prepareInstrumentBank(scoreProject?.scorePattern,decode);
   return (buffer,volume,{offset=0,scoreProject,clipStart=0}={})=>{
     const source=clock.createBufferSource(),gain=clock.createGain();
     source.buffer=buffer;gain.gain.value=volume;
@@ -42,7 +45,7 @@ export async function prepareVoiceAudition(){
     let backing,backingEnded=false;
     if(scoreProject?.music&&clipStart+offset<scoreProject.duration){
       const samples=new Float32Array(Math.round(scoreProject.duration*sampleRate));
-      mixScore(samples,scoreProject);
+      mixScore(samples,scoreProject,bank);
       const track=clock.createBuffer(1,samples.length,sampleRate);
       track.getChannelData(0).set(samples);
       backing=clock.createBufferSource();backing.buffer=track;backing.connect(clock.destination);
@@ -93,7 +96,7 @@ function instrument(voice, t, phase, noise) {
   }
 }
 
-function score(target,project) {
+function score(target,project,bank) {
   const core=window.LightekMusicCore;
   if(!core)throw new Error('Studio Music is unavailable. Launch Studio from its source checkout.');
   const beat=60/project.bpm, bars=Math.ceil(project.duration/(beat*4));
@@ -119,10 +122,17 @@ function score(target,project) {
     if(!level)continue;
     const isDrum=drums.some(({id})=>id===voice);
     let noiseState=0x57e5cafe;
+    let sampleIndex=0;
     for(const note of track.notes) {
       const frequency=440*2**((note.pitch-69)/12), angular=2*Math.PI*frequency;
       const start=Math.round(note.beat*beat*sampleRate);
       if(start>=target.length)break;
+      const patch=pattern?.instruments?.[voice];
+      if(patch&&patch!=='synth'){
+        renderSampleNote(target,bank?.get(patch),{start,pitch:note.pitch,
+          seconds:beat*note.length*(voice==='keys'?1.36:2.2),velocity:note.velocity,level,index:sampleIndex++});
+        continue;
+      }
       const seconds=isDrum?(voice==='kick'?.28:voice==='hat'?.09:.19):beat*note.length*(voice==='keys'?1.36:1);
       const length=Math.min(target.length-start,Math.round(seconds*sampleRate));
       const attack=voice==='keys'?.04:voice==='bass'?.008:.002, release=voice==='keys'?.45:.02;
@@ -159,13 +169,13 @@ export async function monoVoiceWav(audio){
   return wav(mono.getChannelData(0),hz);
 }
 
-function mixScore(output,project){
-  if(!project.scoreClips){score(output,project);return;}
+function mixScore(output,project,bank){
+  if(!project.scoreClips){score(output,project,bank);return;}
   const clips=scoreTrack(project);
   if(!clips.length)return;
   const samplesPerFrame=sampleRate/fps;
   const source=new Float32Array(Math.max(...clips.map(clip=>clip.inFrame+clip.length))*samplesPerFrame);
-  score(source,{...project,duration:source.length/sampleRate});
+  score(source,{...project,duration:source.length/sampleRate},bank);
   for(const clip of clips){
     const start=clip.start*samplesPerFrame,from=clip.inFrame*samplesPerFrame;
     const count=Math.min(clip.length*samplesPerFrame,output.length-start);
@@ -190,7 +200,7 @@ async function mixRenderedAudio(output,project){
 
 async function mixSamples(project,includeGuardian=true) {
   const output=new Float32Array(Math.round(project.duration*sampleRate));
-  if(project.music) mixScore(output,project);
+  if(project.music) mixScore(output,project,await prepareInstrumentBank(project.scorePattern,decode));
   if(project.motionGraphics){
     mixMotionSignature(output,project.motionGraphics,sampleRate);
     let position=0;

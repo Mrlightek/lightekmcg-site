@@ -157,7 +157,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
       footUnchanged:part(a,'foot_r')===part(b,'foot_r')};
   },geometry);
   assert.deepEqual(rigProof,{invalid:true,eyeMoved:true,handMoved:true,rightEyeUnchanged:true,eyeArtChanged:true,handArtChanged:true,footUnchanged:true});
-  assert.equal(actor.chibiRig.parts.length,20);
+  assert.equal(actor.chibiRig.parts.length,22);assert.ok(actor.chibiRig.parts.find(p=>p.name==='mouth').variants.open);
   assert.ok(actor.chibiRig.parts.every(p=>p.art.startsWith('data:image/png;base64,')&&p.w>0&&p.h>0));
   assert.ok(actor.chibiRig.animations.walk&&actor.chibiRig.animations.listen);
   assert.equal(actor.rig.height,1.58);

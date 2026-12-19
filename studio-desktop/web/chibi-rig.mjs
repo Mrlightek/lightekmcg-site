@@ -1,10 +1,11 @@
+import {mouthShapes} from './performance-library.mjs';
 import {validateHumanGraph} from './human-character-graph.mjs';
 // Studio implementation of the supplied ChibiRig 1.0 canvas transform contract.
 const finite=(v,min,max)=>Number.isFinite(v)&&v>=min&&v<=max;
 const name=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,48}$/.test(v);
 const png=v=>typeof v==='string'&&v.length<16_000_000&&/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(v);
 const identity=[1,0,0,1,0,0];
-const neutral=()=>({rotate:0,translate:[0,0],scale:[1,1]});
+const neutral=()=>({rotate:0,translate:[0,0],scale:[1,1],shape:0});
 export function validateChibiRig(r){
   if(!r||r.format!=='chibirig'||r.version!==1||!['image','authored'].includes(r.mode)||
     !Number.isInteger(r.canvas?.w)||!finite(r.canvas.w,64,1700)||!Number.isInteger(r.canvas?.h)||!finite(r.canvas.h,64,1700)||
@@ -23,6 +24,14 @@ export function validateChibiRig(r){
     if(!name(p.name)||!by.has(p.bone)||!png(p.art)||!finite(p.x,-r.canvas.w,r.canvas.w)||!finite(p.y,-r.canvas.h,r.canvas.h)||
       !finite(p.w,1,r.canvas.w)||!finite(p.h,1,r.canvas.h)||!finite(p.z,-100,100)||!finite(p.depth,0,1))throw Error('Invalid character layer.');
     bytes+=p.art.length;
+    if(p.variants!==undefined){
+      const shapes=p.name==='mouth'?mouthShapes.slice(1):['eye_l','eye_r'].includes(p.name)?['half','closed']:[];
+      if(!shapes.length||!p.variants||typeof p.variants!=='object'||Array.isArray(p.variants)||Object.keys(p.variants).length>6)throw Error('Invalid mouth shape set.');
+      for(const [key,v] of Object.entries(p.variants)){
+        if(!shapes.includes(key)||!png(v?.art)||!finite(v.x,-r.canvas.w,r.canvas.w)||!finite(v.y,-r.canvas.h,r.canvas.h)||!finite(v.w,1,r.canvas.w)||!finite(v.h,1,r.canvas.h))throw Error('Invalid mouth shape artwork.');
+        bytes+=v.art.length;
+      }
+    }
   }
   for(const p of [r.sourceArt,r.depthArt])if(p!==undefined){if(!png(p))throw Error('Invalid rig source image.');bytes+=p.length;}
   if(bytes>32_000_000)throw Error('Rig artwork exceeds the embedded asset budget.');
@@ -33,10 +42,10 @@ export function validateChibiRig(r){
     for(const [bone,v] of Object.entries(t)){
       if(!by.has(bone)||!v||typeof v!=='object'||Array.isArray(v))throw Error('Invalid animation bone.');
       for(const [k,keys] of Object.entries(v)){
-        const dims=k==='rotate'?1:k==='translate'||k==='scale'?2:0;
+        const dims=k==='shape'&&bone==='mouth'&&r.parts.some(p=>p.bone==='mouth'&&p.variants)?1:k==='rotate'?1:k==='translate'||k==='scale'?2:0;
         if(!dims||!Array.isArray(keys)||keys.length>240||!keys.length||
           keys.some((row,i)=>!Array.isArray(row)||row.length!==dims+1||!finite(row[0],0,duration)||(i&&row[0]<=keys[i-1][0])||
-            row.slice(1).some(n=>!finite(n,k==='scale'?.02:-2000,k==='scale'?4:2000))))throw Error('Invalid animation keyframes.');
+            row.slice(1).some(n=>k==='shape'?(!Number.isInteger(n)||n<0||n>=mouthShapes.length):!finite(n,k==='scale'?.02:-2000,k==='scale'?4:2000))))throw Error('Invalid animation keyframes.');
       }
     }
   }
@@ -57,17 +66,23 @@ export function sampleTrack(keys,t,fallback){
   }
   return fallback.slice();
 }
+export function sampleShape(keys,t){
+ if(!keys?.length)return 0;
+ let prev=keys[0];for(const row of keys.slice(1)){if(t<(prev[0]+row[0])/2)return prev[1];prev=row;}return prev[1];
+}
+export const chibiArtSources=r=>(r?.parts??[]).flatMap(p=>[p.art,...Object.values(p.variants??{}).map(v=>v.art)]);
 export function multiply(m,n){return [m[0]*n[0]+m[2]*n[1],m[1]*n[0]+m[3]*n[1],m[0]*n[2]+m[2]*n[3],m[1]*n[2]+m[3]*n[3],m[0]*n[4]+m[2]*n[5]+m[4],m[1]*n[4]+m[3]*n[5]+m[5]];}
 export function localMatrix(b,p){
   const [x,y]=b.pivot,[tx,ty]=p.translate,[sx,sy]=p.scale,angle=p.rotate*Math.PI/180;
   const a=Math.cos(angle)*sx,bb=Math.sin(angle)*sx,c=-Math.sin(angle)*sy,d=Math.cos(angle)*sy;
   return [a,bb,c,d,x+tx-a*x-c*y,y+ty-bb*x-d*y];
 }
-export function chibiPoses(r,t,{speech=0,headAngle=0,rest=false}={}){
+export function chibiPoses(r,t,{speech=0,speechShape=null,reaction=null,headAngle=0,rest=false}={}){
   const poses=new Map(r.bones.map(b=>[b.name,neutral()]));
   function add(tracks,at){
     for(const [bone,tr] of Object.entries(tracks??{})){
       const p=poses.get(bone);if(!p)continue;
+      if(tr.shape)p.shape=sampleShape(tr.shape,at);
       p.rotate+=sampleTrack(tr.rotate,at,[0])[0];
       const v=sampleTrack(tr.translate,at,[0,0]),s=sampleTrack(tr.scale,at,[1,1]);
       p.translate=p.translate.map((n,i)=>n+v[i]);p.scale=p.scale.map((n,i)=>n*s[i]);
@@ -81,7 +96,20 @@ export function chibiPoses(r,t,{speech=0,headAngle=0,rest=false}={}){
     }
     add(r.manual,t);
     if(poses.has('head'))poses.get('head').rotate+=headAngle;
-    if(speech>0&&poses.has('mouth'))poses.get('mouth').scale[1]*=1+speech*1.8;
+    const mouth=poses.get('mouth'),hasShapes=r.parts.some(p=>p.name==='mouth'&&p.variants);
+    if(reaction&&hasShapes){
+      for(const [side,sign] of [['l',-1],['r',1]]){
+        const brow=poses.get('brow_'+side),eye=poses.get('eye_'+side);
+        if(brow){brow.translate[1]-=reaction.brow*9;brow.rotate+=sign*reaction.inner*9;}
+        if(eye)eye.scale[1]*=1-Math.min(.22,reaction.lookDown*.19);
+      }
+      if(mouth&&!mouth.shape&&Math.abs(reaction.smile)>.27)mouth.shape=reaction.smile>0?1:2;
+    }
+    if(mouth&&speech>0){
+      if(hasShapes&&speechShape){mouth.shape=speechShape[3]>.42?4:speechShape[4]>.5?5:speech>.5?3:speechShape[2]>.38?5:6;
+        mouth.scale[1]*=.85+speech*.32;mouth.scale[0]*=Math.max(.85,Math.min(1.13,speechShape[1]));}
+      else mouth.scale[1]*=1+speech*1.8;
+    }
   }
   return poses;
 }
@@ -92,11 +120,16 @@ export function chibiMatrices(r,t,options){
   return world;
 }
 export function drawChibi(c,r,images,w,h,t,options={}){
-  const matrices=chibiMatrices(r,t,options);
+  const matrices=chibiMatrices(r,t,options),poses=chibiPoses(r,t,options);
   c.save();c.scale(w/r.canvas.w,h/r.canvas.h);
   for(const part of [...r.parts].sort((a,b)=>a.z-b.z)){
-    const art=images.get(part.art);if(!art)continue;
-    c.save();c.translate((options.parallax??0)*(part.depth-.5),0);c.transform(...(matrices.get(part.bone)??identity));c.drawImage(art,part.x,part.y,part.w,part.h);c.restore();
+    const pose=poses.get(part.bone),isEye=part.name==='eye_l'||part.name==='eye_r';
+    const lid=isEye&&part.variants?(pose.scale[1]<.23?'closed':pose.scale[1]<.69?'half':null):null;
+    const shape=part.variants?.[lid??mouthShapes[pose?.shape??0]]??part;
+    const art=images.get(shape.art);if(!art)continue;
+    c.save();c.translate((options.parallax??0)*(part.depth-.5),0);c.transform(...(matrices.get(part.bone)??identity));
+    if(lid&&shape!==part){const pivot=r.bones.find(b=>b.name===part.bone).pivot;c.translate(...pivot);c.scale(1,1/Math.max(.02,pose.scale[1]));c.translate(-pivot[0],-pivot[1]);}
+    c.drawImage(art,shape.x,shape.y,shape.w,shape.h);c.restore();
   }
   if(options.guides){
     c.strokeStyle='#ffcc73';c.fillStyle='#8ff1ff';c.lineWidth=2;
@@ -108,7 +141,7 @@ export function drawChibi(c,r,images,w,h,t,options={}){
 }
 export function setChibiKey(r,bone,kind,t,values){
   const manual=r.manual??={};const tracks=manual[bone]??={};const keys=tracks[kind]??=[];
-  const zero=kind==='rotate'?[0]:kind==='translate'?[0,0]:[1,1];
+  const zero=kind==='rotate'||kind==='shape'?[0]:kind==='translate'?[0,0]:[1,1];
   if(!keys.length&&t>0)keys.push([0,...zero]);
   const index=keys.findIndex(k=>Math.abs(k[0]-t)<.0001);
   if(index>=0)keys[index]=[t,...values];else keys.push([t,...values]);
@@ -141,20 +174,26 @@ export async function importChibiDirectory(files,readData){
 // Versioned, editable motion components. They retain actual bone keyframes.
 export function motionFile(r,id){
  validateChibiRig(r);if(!Object.prototype.hasOwnProperty.call(r.animations,id))throw Error('Select an animation.');
- return {format:'lightek.motion',version:1,name:id,animation:JSON.parse(JSON.stringify(r.animations[id]))};
+ return {format:'lightek.motion',version:1,name:id,referenceHeight:r.canvas.h,animation:JSON.parse(JSON.stringify(r.animations[id]))};
 }
 export function captureMotion(r,id,start,duration,loop=false){
  if(!name(id)||!finite(start,0,600)||!finite(duration,.01,120)||start+duration>600||!Object.keys(r.manual??{}).length)throw Error('Choose a valid motion name and a range of manual pose keys.');
  const tracks={};
  for(const [bone,source] of Object.entries(r.manual))for(const [kind,keys] of Object.entries(source)){
-  const fallback=kind==='rotate'?[0]:kind==='scale'?[1,1]:[0,0];
-  const values=[[0,...sampleTrack(keys,start,fallback)],...keys.filter(k=>k[0]>start&&k[0]<start+duration).map(k=>[k[0]-start,...k.slice(1)]),[duration,...sampleTrack(keys,start+duration,fallback)]];
+  const fallback=kind==='rotate'||kind==='shape'?[0]:kind==='scale'?[1,1]:[0,0];
+  const sample=t=>kind==='shape'?[sampleShape(keys,t)]:sampleTrack(keys,t,fallback);
+  const values=[[0,...sample(start)],...keys.filter(k=>k[0]>start&&k[0]<start+duration).map(k=>[k[0]-start,...k.slice(1)]),[duration,...sample(start+duration)]];
   (tracks[bone]??={})[kind]=values;
  }
- return {format:'lightek.motion',version:1,name:id,animation:{duration,loop,tracks}};
+ return {format:'lightek.motion',version:1,name:id,referenceHeight:r.canvas.h,animation:{duration,loop,tracks}};
 }
 export function installMotion(r,doc){
  if(doc?.format!=='lightek.motion'||doc.version!==1||!name(doc.name)||['__proto__','constructor','prototype'].includes(doc.name)||!doc.animation)throw Error('Invalid motion component.');
  if(Object.prototype.hasOwnProperty.call(r.animations,doc.name))throw Error('This motion name already exists on the rig.');
- const next=JSON.parse(JSON.stringify(r));next.animations[doc.name]=JSON.parse(JSON.stringify(doc.animation));return validateChibiRig(next);
+ const next=JSON.parse(JSON.stringify(r)),anim=JSON.parse(JSON.stringify(doc.animation));
+ if(doc.referenceHeight!==undefined){if(!finite(doc.referenceHeight,64,1700))throw Error('Invalid motion reference height.');
+   const factor=r.canvas.h/doc.referenceHeight;
+   for(const tr of Object.values(anim.tracks??{}))if(tr.translate)tr.translate=tr.translate.map(([t,x,y])=>[t,x*factor,y*factor]);
+ }
+ next.animations[doc.name]=anim;return validateChibiRig(next);
 }

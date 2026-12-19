@@ -1,3 +1,4 @@
+import {partCage} from './anatomy-library.mjs';
 // Editable anatomical control cages. Coordinates are in the authored human
 // painter's rest space; their deformations affect every intersecting art layer
 // and the skeletal rest pivots, not an overlay or a screen-space decoration.
@@ -46,10 +47,15 @@ export function updateAnatomy(geometry,id,handle,delta){
  shape[handle]=old.map((v,i)=>clamp(v+delta[i],-LIMIT,LIMIT));
  next[id]=shape;return next;
 }
+function combinedCage(params,id){
+ const built=partCage(params,id),custom=params.geometry?.[id]??{},next={...built};
+ for(const [key,v] of Object.entries(custom)){const b=built[key]??[0,0];next[key]=v.map((n,i)=>clamp(n+b[i],-LIMIT,LIMIT));}
+ return next;
+}
 export function projectAnatomy(params,transform,scale=1,ox=0,oy=0){
  return anatomyRegions.map(r=>{
   const [x,y]=transform(r.x,r.y,r.head),[ex]=transform(r.x+r.rx,r.y,r.head),[,ey]=transform(r.x,r.y+r.ry,r.head);
-  return {...r,x:x*scale+ox,y:y*scale+oy,rx:Math.abs(ex-x)*scale,ry:Math.abs(ey-y)*scale,shape:params[r.group].geometry?.[r.id]??{}};
+  return {...r,x:x*scale+ox,y:y*scale+oy,rx:Math.abs(ex-x)*scale,ry:Math.abs(ey-y)*scale,shape:combinedCage(params[r.group],r.id)};
  });
 }
 const smooth=t=>t*t*(3-2*t);

@@ -1,3 +1,4 @@
+import {validateSceneEffects} from './scene-effects-library.mjs';
 import {validDialogueHandoff} from './lmmi-dialogue-handoff.mjs';
 import {validateMotionGraphics} from './motion-graphics.mjs';
 import {validateStoryDNA} from './story-dna.mjs';
@@ -223,6 +224,7 @@ export function readProject(p) {
     throw new Error('Choose a supported delivery frame.');
   validateProduction(p);
   if(p.motionGraphics!==undefined)validateMotionGraphics(p.motionGraphics,p.duration);
+  if(p.effects!==undefined)validateSceneEffects(p.effects);
   validateCreator(p.creator);
   if(p.stage3d!==undefined){
     validateStage3D(p.stage3d,p.duration);

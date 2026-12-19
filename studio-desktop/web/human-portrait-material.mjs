@@ -1,3 +1,4 @@
+import {partProfile} from './anatomy-library.mjs';
 // LMMI authored skin material: a continuous facial relief, not a flat color
 // gradient or a photographic overlay. The analytic planes are in character
 // rest space, and the material is painted beneath all independent features.
@@ -6,7 +7,7 @@ const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
 const G=(x,y,cx,cy,sx,sy)=>Math.exp(-.5*((x-cx)**2/sx**2+(y-cy)**2/sy**2));
 function relief(x,y,face){
  const u=(x-360)/83,v=(y-160)/111;
- const a=(face.age-35)/55;
+ const a=Math.max(0,(face.age-35)/55),nose=partProfile(face,'nose');
  // Broad age folds alter the actual lighting normals, as opposed to drawing
  // dark, evenly weighted lines over a flat face.
  const lineDist=(xx,curve,cx,width,thick)=>Math.exp(-.5*((x-cx)/width)**2-.5*((y-curve(xx))/thick)**2);
@@ -21,7 +22,7 @@ function relief(x,y,face){
    + 6*G(x,y,410,181,19*face.cheeks,14)
    + 4.5*G(x,y,328,135,20,7)+4*G(x,y,400,137,18,7)
    - 6*G(x,y,328,155,21,10)-5*G(x,y,400,155,18,11)
-   + 13*G(x,y,369,163,8*face.nose,23)+15*G(x,y,373,181,10*face.nose,8)
+   + 13*nose.depth*G(x,y,369,163,8*face.nose*nose.width,23*nose.length)+15*nose.depth*G(x,y,373,171+10*nose.length,10*face.nose*nose.width,8)
    + 4*G(x,y,357,184,7*face.nose,5)+3*G(x,y,387,184,6*face.nose,5)
    + 3*G(x,y,373,210,21,11)+6*G(x,y,358,241,22,11)
    - 4*a*G(x,y,306,202,11,16)-3*a*G(x,y,427,207,12,18)
@@ -30,11 +31,11 @@ function relief(x,y,face){
 let cachedKey='',cachedSurface=null;
 export function paintPortraitMaterial(ctx,face,skin,light){
  const x0=269,y0=61,w=177,h=202,S=2;
- const signature=JSON.stringify([face.age,face.cheeks,face.nose,skin,light]);
+ const signature=JSON.stringify([face.age,face.cheeks,face.nose,face.parts?.nose,skin,light]);
  if(signature===cachedKey&&cachedSurface){ctx.drawImage(cachedSurface,x0,y0,w,h);return;}
  const surface=document.createElement('canvas');surface.width=w*S;surface.height=h*S;
  const c=surface.getContext('2d'),im=c.createImageData(w*S,h*S),d=im.data;
- const base=rgb(skin.tone),key=rgb(light.key),fill=rgb(light.fill),age=(face.age-35)/55;
+ const base=rgb(skin.tone),key=rgb(light.key),fill=rgb(light.fill),age=Math.max(0,(face.age-35)/55);
  const px=.65,py=.65,L=[-.58,-.47,.665],R=[.72,-.35,.6];
  for(let j=0;j<h*S;j++)for(let i=0;i<w*S;i++){
   const x=x0+i/S,y=y0+j/S;

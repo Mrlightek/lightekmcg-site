@@ -90,3 +90,13 @@
 .human-direct-part {padding:10px;margin:0 0 14px;border:1px solid #456c91;background:#1b2e43;border-radius:5px;display:grid;gap:4px}
 .human-direct-part strong {font-size:12px;color:#c5e8ff}
 .human-direct-part small {font-size:11px;color:#acbed2;line-height:1.4}
+.human-foundation {display:flex;align-items:center;gap:8px;background:#172434;padding:7px 10px;border-bottom:1px solid #35455d}
+.human-foundation label {display:flex;flex:1;align-items:center;gap:6px;color:#b7c7dd;font-size:11px}
+.human-foundation select {font-size:11px;padding:4px;flex:1;min-width:0}
+.human-foundation button {font-size:10px;padding:5px 8px}
+#human-part-library {width:100%;min-width:0;padding:5px;font-size:11px}
+.human-part-actions {display:flex;gap:5px}
+.human-part-actions button {flex:1;padding:4px;font-size:10px}
+.human-part-actions {grid-column:1/-1;flex-wrap:wrap}
+.human-part-actions input:not([hidden]) {width:100%;font-size:11px;padding:4px}
+.human-part-actions button {white-space:nowrap}

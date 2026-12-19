@@ -1,3 +1,4 @@
+import {bodies,partOptions,validateParts} from './anatomy-library.mjs';
 import {anatomyRegions,validateAnatomy,updateAnatomy} from './human-anatomy.mjs';
 import {cloneComposition,validateComposition,connectComposition,evaluateComposition} from './typed-composition.mjs';
 
@@ -8,21 +9,21 @@ const color=(label,value)=>({kind:'color',label,value});
 const choice=(label,values,value)=>({kind:'select',label,values,value});
 export const humanComponents={
  body:{title:'Body & proportions',port:'body',fields:{
-    height:range('Height (m)',1.38,1.9,.01,1.58),build:range('Body fullness',.82,1.23,.01,1.14),
-    lean:range('Posture',-4,4,.1,1.3)}},
+    height:range('Height (m)',1.05,2.10,.01,1.58),build:range('Body fullness',.82,1.23,.01,1.14),
+    lean:range('Posture',-4,4,.1,1.3),frame:choice('Body frame',[['soft','Soft mature'],['lean','Lean'],['athletic','Broad shoulders'],['child','Child proportions']],'soft')}},
  face:{title:'Face & age',port:'face',fields:{
-    age:range('Age',35,90,1,74),cheeks:range('Cheek fullness',.8,1.2,.01,1.06),jaw:range('Jaw width',.85,1.15,.01,1.04),
+    age:range('Age',6,90,1,74),cheeks:range('Cheek fullness',.8,1.2,.01,1.06),jaw:range('Jaw width',.85,1.15,.01,1.04),
     eyes:range('Eye aperture',.78,1.18,.01,.88),iris:color('Iris colour','#51382b'),nose:range('Nose width',.78,1.28,.01,1.08),
-    lips:range('Lip fullness',.78,1.25,.01,1.02)}},
+    lips:range('Lip fullness',.78,1.25,.01,1.02),beard:choice('Facial hair',[['none','None'],['short','Close beard'],['goatee','Goatee']],'none')}},
  skin:{title:'Skin & materials',port:'skin',fields:{
     tone:color('Base complexion','#885039'),warmth:range('Warm undertone',0,1,.02,.62),
     texture:range('Skin detail',0,1,.02,.66)}},
  hair:{title:'Hair & headwear',port:'hair',fields:{
-    style:choice('Hair style',[['wrap','Headwrap & silver temples'],['bun','Silver natural bun'],['curls','Short natural curls']],'wrap'),
+    style:choice('Hair style',[['wrap','Headwrap & silver temples'],['bun','Silver natural bun'],['curls','Natural curls'],['crop','Close-cropped'],['locs','Shoulder-length locs'],['bald','Bald']],'wrap'),
     hair:color('Hair color','#b5aaa0'),wrap:color('Headwrap color','#ae492e'),wrapPattern:choice('Headwrap weave',[['madras','Madras-inspired check'],['woven','Woven stripe'],['solid','Solid cotton']],'madras'),
     detail:range('Hair / fabric detail',0,1,.05,.85)}},
  wardrobe:{title:'Wardrobe',port:'wardrobe',fields:{
-    dress:color('Cotton dress','#255f5c'),accent:color('Textile accent','#d3af6b'),
+    outfit:choice('Silhouette',[['dress','Long dress'],['tunic','Tunic & trousers'],['trousers','Shirt & trousers'],['shorts','Shirt & shorts']],'dress'),dress:color('Garment colour','#255f5c'),accent:color('Textile accent','#d3af6b'),
     pattern:choice('Textile',[['botanical','Botanical print'],['stripe','Woven stripe'],['solid','Solid cotton']],'botanical'),
     jewellery:choice('Jewellery',[['gold','Gold earrings'],['none','None']],'gold')}},
  light:{title:'Dimensional lighting',port:'light',fields:{
@@ -34,10 +35,13 @@ export const humanComponents={
 const fieldsDefault=type=>Object.fromEntries(Object.entries(humanComponents[type].fields).map(([k,v])=>[k,v.value]));
 function validateFields(type,p){
   const fields=humanComponents[type].fields;
-  const hasGeometry=Object.prototype.hasOwnProperty.call(p,'geometry');
-  if(Object.keys(p).length!==Object.keys(fields).length+(hasGeometry?1:0)||hasGeometry&&!['face','body'].includes(type))throw Error('Character component parameters are incomplete.');
-  if(hasGeometry)validateAnatomy(type,p.geometry);
+  const optional={body:['frame'],face:['beard'],wardrobe:['outfit']}[type]??[];
+  const allowed=new Set([...Object.keys(fields),...(['face','body'].includes(type)?['parts','geometry']:[])]);
+  if(Object.keys(p).some(k=>!allowed.has(k)))throw Error('Unknown character component parameter.');
+  if(p.geometry!==undefined)validateAnatomy(type,p.geometry);
+  if(p.parts!==undefined)validateParts(p.parts,anatomyRegions.filter(r=>r.group===type).map(r=>r.id));
   for(const [k,f] of Object.entries(fields)){
+    if(p[k]===undefined&&optional.includes(k))continue;
     const v=p[k];
     if(f.kind==='range'?typeof v!=='number'||!Number.isFinite(v)||v<f.min||v>f.max:
        f.kind==='color'?typeof v!=='string'||!/^#[0-9a-f]{6}$/i.test(v):
@@ -46,7 +50,7 @@ function validateFields(type,p){
 }
 export const humanTypes=Object.freeze({
   ...Object.fromEntries(Object.entries(humanComponents).map(([id,c])=>[id,{inputs:{},outputs:{value:'human.'+c.port},
-    validate:p=>validateFields(id,p),evaluate:p=>({value:{...p}})}])),
+    validate:p=>validateFields(id,p),evaluate:p=>({value:{...fieldsDefault(id),...p}})}])),
   assemble:{inputs:Object.fromEntries(Object.keys(humanComponents).map(k=>[k,'human.'+k])),
     outputs:{character:'human.rig'},validate:p=>{if(Object.keys(p).length)throw Error('Invalid output parameters.');},
     evaluate:(_,inputs)=>({character:inputs})}
@@ -55,16 +59,18 @@ export const humanGraphKind='lightek.character-composition';
 export function newHumanGraph(template='granny'){
   const nodes=Object.keys(humanComponents).map((type,i)=>({id:type,type,params:fieldsDefault(type),position:[16,16+i*76]}));
   nodes.push({id:'assemble',type:'assemble',params:{},position:[265,184]});
-  if(template==='adult'){
-    nodes.find(n=>n.id==='face').params.age=46;
-    nodes.find(n=>n.id==='hair').params={style:'bun',hair:'#352820',wrap:'#ae492e',wrapPattern:'madras',detail:.85};
-    nodes.find(n=>n.id==='body').params.build=1;
-  }
+  const b=bodies[template];if(!b)throw Error('Unknown character foundation.');
+  const get=type=>nodes.find(n=>n.type===type).params;
+  Object.assign(get('body'),{height:b.height,build:b.build,frame:b.frame,lean:template==='granny'?1.3:0});
+  Object.assign(get('face'),{age:b.age,beard:b.beard??'none',parts:{...b.parts}});
+  Object.assign(get('hair'),{style:b.hair,hair:b.hairColor});
+  Object.assign(get('skin'),{tone:b.tone,texture:template==='granny'?.66:.42});
+  Object.assign(get('wardrobe'),{outfit:b.outfit,jewellery:b.jewellery,dress:b.dress,pattern:template==='granny'?'botanical':'solid'});
   return {format:humanGraphKind,version:1,template,nodes,edges:Object.keys(humanComponents).map(type=>
     ({from:{node:type,port:'value'},to:{node:'assemble',port:type}}))};
 }
 export function validateHumanGraph(doc,complete=false){
-  if(doc?.format!==humanGraphKind||!['granny','adult'].includes(doc.template))throw Error('Choose a version 1 human character composition.');
+  if(doc?.format!==humanGraphKind||!Object.prototype.hasOwnProperty.call(bodies,doc.template))throw Error('Choose a version 1 human character composition.');
   validateComposition(doc,humanTypes,{complete,outputId:'assemble'});
   if(doc.nodes.filter(n=>n.type==='assemble').length!==1||!doc.nodes.some(n=>n.id==='assemble'&&n.type==='assemble'))
     throw Error('A character composition needs one rig output.');
@@ -118,5 +124,14 @@ export function humanEditAnatomy(doc,id,handle,delta=[0,0]){
  const node=next.nodes.find(n=>n.id===source);if(!node)throw Error('Connect '+region.group+' to edit its geometry.');
  node.params.geometry=updateAnatomy(node.params.geometry,id,handle,delta);
  if(!Object.keys(node.params.geometry).length)delete node.params.geometry;
+ return validateHumanGraph(next);
+}
+
+export function humanSetPart(doc,id,profile,geometry){
+ const region=anatomyRegions.find(r=>r.id===id);if(!region||!Object.prototype.hasOwnProperty.call(partOptions(id),profile))throw Error('Unknown anatomical component.');
+ const next=cloneComposition(doc),source=next.edges.find(e=>e.to.node==='assemble'&&e.to.port===region.group)?.from.node,node=next.nodes.find(n=>n.id===source);
+ if(!node)throw Error('Connect '+region.group+' first.');
+ (node.params.parts??={})[id]=profile;
+ if(geometry!==undefined){if(geometry===null)delete node.params.geometry?.[id];else (node.params.geometry??={})[id]=cloneComposition(geometry);}
  return validateHumanGraph(next);
 }

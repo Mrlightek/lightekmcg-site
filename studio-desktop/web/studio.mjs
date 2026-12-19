@@ -1,6 +1,10 @@
 import {validateChibiRig,sampleTrack,setChibiKey,importChibiDirectory,motionFile,captureMotion,installMotion} from './chibi-rig.mjs';
 import {createAuthoredRig,kaiTemplate} from './chibi-author.mjs';
 import {mountHumanWorkshop} from './human-workshop.mjs';
+import {mountMotionWorkshop} from './motion-workshop.mjs';
+import {mountEffectsWorkshop} from './effects-workshop.mjs';
+import {configureProductionLibrary} from './local-production-library.mjs';
+import {motionLabels} from './performance-library.mjs';
 import {newHumanGraph} from './human-character-graph.mjs';
 import {emptySession,newTrack,newClip,newInstrumentTrack,newRhythmTrack,newNote,sessionSeconds,validateSession,addRecording,splitClip,importMusicFile,renderMusicSession,musicWav,playMusicSession,extractMusicSample,sourceBytes,playInstrumentNote,playAudioBuffer,decodeMusicSource} from './music-session.mjs';
 import {isolateExcerpt,peakMatch,extractionNames} from './music-extraction.mjs';
@@ -213,6 +217,7 @@ async function startStudio() {
     return result;
   }
 
+  configureProductionLibrary(async body=>(await api('library',JSON.stringify(body))).json());
   const intelligenceEditor=id();
   let intelligenceLast=0, intelligenceBusy=false, intelligencePending=Promise.resolve();
   function publishIntelligenceActivity(interaction=false) {
@@ -1985,14 +1990,14 @@ async function startStudio() {
       (r.character?.acting?'<p>'+escapeHTML(String(r.character.acting))+'</p>':'')+
       '<label>Actor<select data-speaker="'+escapeHTML(r.speaker)+'" aria-label="Cast '+escapeHTML(roleTitle(r.speaker))+'">'+optionsFor(r)+'</select></label>'+
       (r.actor?button('Edit '+r.actor.name+' rig','data-actor="'+escapeHTML(r.actor.id)+'"')+
-        (matureRole(r)||r.actor.chibiRig?.meta?.characterComposition?button(r.actor.chibiRig?.meta?.characterComposition?'Edit character composition':'Redesign in visual composer','data-plan="cast-design-'+i+'"'):''):
+        (r.actor?button(r.actor.chibiRig?.meta?.characterComposition?'Edit character composition':'Redesign in visual composer','data-plan="cast-design-'+i+'"'):''):
         button('Create '+roleTitle(r.speaker),'data-plan="cast-create-'+i+'"')+
         button('Import artwork or rig','data-plan="cast-import-'+i+'"'))+'</article>').join('');
     $('panel').innerHTML='<div class="production-step"><p>Next step · Scene '+(outlineIndex+1)+'</p>'+primary+'</div>'+
       '<h3>Cast for this scene</h3><div class="production-cast">'+(roles||'<p>No speaking roles for this scene.</p>')+'</div>'+
       (matchingTimeline?'<h3>Scene tools</h3><div class="production-tool-list">'+
         button('Environment & props','data-tab="Set"')+button('Performance & rigging','data-tab="Rig"')+
-        button('Camera cuts & framing','data-tab="Camera"')+button('Lighting','data-tab="Light"')+
+        button('Camera cuts & framing','data-tab="Camera"')+button('Lighting','data-tab="Light"')+button('Graphics & effects','data-action="scene-effects-workshop"')+
         button('Dialogue & takes','data-tab="Voice"')+button('Music & sound','data-tab="Music"')+'</div>':
         '<p>After casting, Studio can lay out the editable camera and dialogue tracks.</p>')+
       '<p>Cast assignments and the current scene save with your Studio project. Planned shots and draft assets are not finished footage.</p>';
@@ -2863,7 +2868,8 @@ async function startStudio() {
     }finally{directorBusy=false;redraw();}
   }
 
-  let characterTools, humanWorkshop;
+  let characterTools, humanWorkshop,motionWorkshop,effectsWorkshop;
+  const roleFoundation=role=>/child|boy|girl|\b[6-9]\b|twelve|ten years|young boy|young girl/i.test(String(role?.speaker??'')+' '+String(role?.character?.age??''))?'child':matureRole(role)?'granny':/\b(man|father|uncle|male)\b/i.test(String(role?.character?.age??'')+' '+String(role?.speaker??''))?'man':'adult';
   const matureRole=role=>Boolean(role&&(role.speaker==='GRANNY'||/elder|elderly|senior/i.test(String(role.character?.age??''))));
   function openHumanComposer({role=null,actor=null,variant=false,template='adult'}={}){
     if(exporting||sequenceLoading||directorBusy||preparingPortrait)throw Error('Finish the current operation before creating a character.');
@@ -2883,8 +2889,9 @@ async function startStudio() {
             const bones=new Set(r.bones.map(b=>b.name));
             const tracks=t=>Object.fromEntries(Object.entries(t??{}).filter(([key])=>bones.has(key)));
             for(const [key,animation] of Object.entries(prior.animations)){
-              if(!Object.prototype.hasOwnProperty.call(r.animations,key))r.animations[key]={...animation,tracks:tracks(animation.tracks)};
+              if(!Object.prototype.hasOwnProperty.call(r.animations,key)||prior.meta?.customMotions?.includes(key))r.animations[key]={...animation,tracks:tracks(animation.tracks)};
             }
+            if(prior.meta?.customMotions)r.meta.customMotions=prior.meta.customMotions.filter(k=>r.animations[k]);
             if(prior.manual)r.manual=tracks(prior.manual);
             r.clips=prior.clips.filter(c=>r.animations[c.name]).map(c=>({...c}));
           }
@@ -2906,6 +2913,36 @@ async function startStudio() {
           switchTab('Rig');rig=false;chibiOpen=false;redraw();
         }
       }});
+  }
+
+  async function openMotionWorkshop(){
+    const actor=selectedActor(),old=actor?.chibiRig;if(!old)throw Error('Select a rigged character first.');
+    const source=project,revision=projectRevision,from=time();stop();metalPreview?.hide();
+    motionWorkshop??=mountMotionWorkshop({download,status});
+    await motionWorkshop.open({name:actor.name,rig:old,commit:async(doc,place)=>{
+      if(source!==project||revision!==projectRevision||exporting||sequenceLoading)throw Error('The project changed; reopen the motion workshop.');
+      const r=JSON.parse(JSON.stringify(old));if(Object.prototype.hasOwnProperty.call(r.animations,doc.name))delete r.animations[doc.name];
+      const next=installMotion({...r,clips:r.clips.filter(c=>c.name!==doc.name)},doc);
+      next.clips=old.clips.map(c=>({...c}));next.meta??={};
+      next.meta.customMotions=[...new Set([...(next.meta.customMotions??[]),doc.name])];
+      if(place){const duration=Math.min(doc.animation.duration,project.duration-from);if(duration<.01)throw Error('Place the playhead before the end.');next.clips.push({name:doc.name,start:from,duration});}
+      validateChibiRig(next);const candidate={...source,actors:source.actors.map(a=>a.id===actor.id?{...a,chibiRig:next}:a)};
+      readProject(candidate);stop();commitTimelineEdit(candidate);actorId=actor.id;chibiMotion=doc.name;chibiLength=doc.animation.duration;redraw();
+    }});
+  }
+  function openEffectsWorkshop(editId=null){
+    if(exporting||sequenceLoading||directorBusy||sequencing()||directing())throw Error('Open a single editable scene to create effects.');
+    const source=project,revision=projectRevision,from=time();stop();metalPreview?.hide();
+    const background=document.createElement('canvas');background.width=1280;background.height=720;
+    stage(background,{...source,effects:(source.effects??[]).filter(e=>e.id!==editId)},from);
+    effectsWorkshop??=mountEffectsWorkshop({download,status});
+    effectsWorkshop.open({name:source.scene,start:from,id,effects:source.effects??[],background,editId,commit:async(effect,remove)=>{
+      if(project!==source||revision!==projectRevision||exporting)throw Error('The scene changed; reopen the workshop.');
+      const effects=(source.effects??[]).filter(e=>e.id!==effect.id);if(!remove){
+        if(effect.start>=source.duration)throw Error('Effect starts outside the scene.');effects.push(effect);
+      }
+      const candidate={...source,effects};readProject(candidate);stop();commitTimelineEdit(candidate);redraw();
+    }});
   }
 
   async function openCharacterTools(){
@@ -2941,9 +2978,9 @@ async function startStudio() {
     const visual=heading('Visual character composition',
       (r?.meta?.characterComposition?'<p>Original painted human · editable component graph.</p>'+
         button('Edit character composition','data-action="character-human-edit" class="accent"')+
-        button('Create character variant','data-action="character-human-variant"')+button('Create another mature human','data-action="character-human-new"'):
-        button('Create mature human','data-action="character-human-new" class="accent"')+
-        button('Create elderly woman','data-action="character-human-elder"'))+
+        button('Create character variant','data-action="character-human-variant"')+button('Create another character','data-action="character-human-new"'):
+        button('Create human character','data-action="character-human-new" class="accent"')+
+        button('Create elderly woman','data-action="character-human-elder"')+button('Create adult man','data-action="character-human-man"')+button('Create child','data-action="character-human-child"'))+
       '<p>Build anatomy, skin, hair, wardrobe, lighting and performance through connected components.</p>');
     const intro=visual+(r?.meta?.characterComposition&&!chibiOpen?'':heading('Local character workshop',(productionRole?'<p><strong>Casting '+escapeHTML(roleTitle(productionRole))+'</strong> · This is a draft rig. Adjust the appearance or import original artwork; return to Production plan when done.</p>':'')+button('Use Kai library template','data-action="character-chibi-kai"')+
       (actor?button('Build another human character','data-action="character-chibi-author"'):'')+
@@ -2969,7 +3006,7 @@ async function startStudio() {
       field('Rotation (°)','chibi-rotate',rotate,-180,180,1)+field('Move X (px)','chibi-x',xy[0],-400,400,1)+field('Move Y (px)','chibi-y',xy[1],-400,400,1)+
       field('Scale X','chibi-sx',sc[0],.05,3,.01)+field('Scale Y','chibi-sy',sc[1],.05,3,.01)+
       button('Clear selected bone pose keys','data-action="character-chibi-clear-keys"'))+
-      heading('Animation library',select('Animation','chibi-motion',Object.keys(r.animations).map(k=>[k,k[0].toUpperCase()+k.slice(1)]),chibiMotion)+
+      heading('Animation library',button('Open motion workshop','data-action="character-motion-workshop" class="accent"')+select('Animation','chibi-motion',Object.keys(r.animations).map(k=>[k,motionLabels[k]??k[0].toUpperCase()+k.slice(1)]),chibiMotion)+
       field('Clip length (seconds)','chibi-length',chibiLength,.05,60,.05)+
       button('Place animation at playhead','data-action="character-chibi-add-motion"')+
       button('Export selected motion','data-action="character-chibi-export-motion"')+
@@ -3146,11 +3183,12 @@ async function startStudio() {
   }
 
   async function characterAction(key) {
+    if(key==='character-motion-workshop'){await openMotionWorkshop();return;}
     if(key.startsWith('character-human-')){
       if(key==='character-human-edit'||key==='character-human-variant'){
         const actor=selectedActor();if(!actor?.chibiRig?.meta?.characterComposition)throw Error('Select a painted human composition.');
         openHumanComposer({actor,variant:key==='character-human-variant'});
-      }else openHumanComposer({template:key==='character-human-elder'?'granny':'adult'});
+      }else openHumanComposer({template:key==='character-human-elder'?'granny':key==='character-human-man'?'man':key==='character-human-child'?'child':'adult'});
       return;
     }
     if(key==='character-chibi-play'){await play();return;}
@@ -3877,7 +3915,7 @@ async function startStudio() {
   function sceneSetup(heading) {
     return heading('Scene',textField('Project title','scene-project-title',project.title,100)+
       textField('Scene name','scene-label',project.scene,100)+field('Scene length (seconds)','scene-length',project.duration,1,60,1/fps))+
-      heading('Opening signature',button('Create Gatekeeper opening','data-action="ident-create"')+button('Open approved studio ident','data-action="ident-approved"')+'<label>Open reusable effects recipe<input type="file" data-field="effects-import" accept=".ltkvfx,application/json"></label>')+
+      heading('Graphics & effects',button('Open graphics & effects workshop','data-action="scene-effects-workshop"')+'<p>'+((project.effects??[]).length)+' editable effects on this scene.</p>')+heading('Opening signature',button('Create Gatekeeper opening','data-action="ident-create"')+button('Open approved studio ident','data-action="ident-approved"')+'<label>Open reusable effects recipe<input type="file" data-field="effects-import" accept=".ltkvfx,application/json"></label>')+
       heading('Procedural set',select('Set recipe','procedural-recipe',Object.entries(setRecipes),proceduralRecipe)+
         field('Seed','procedural-seed',proceduralSeed,0,99999,1)+
         '<div class="actions">'+button('Generate editable set','data-action="procedural-generate"')+'</div>');
@@ -4317,7 +4355,7 @@ async function startStudio() {
     };
     const ident=!sequencing()&&!directing()&&project.motionGraphics?.cards.length===1&&project.motionGraphics.cards[0].kind==='guardian'?project.motionGraphics.cards[0]:null;
     if(ident&&['Camera','Set','Light','Artwork'].includes(tab)){
-      section.innerHTML=heading('Opening signature',select('Performance','ident-mode',[['walk','Stand, walk and kneel'],['kneel','Orb to kneeling pose']],ident.poseMode??'walk')+select('Material finish','ident-finish',[['strike','Cinematic strike'],['pulse','Cinematic pulse'],['regalia','Gatekeeper regalia'],['classic','Classic plasma']],ident.finish??'classic')+textField('Wordmark','ident-heading',ident.heading,16)+
+      section.innerHTML=heading('Graphics & effects',button('Open graphics & effects workshop','data-action="scene-effects-workshop"'))+heading('Opening signature',select('Performance','ident-mode',[['walk','Stand, walk and kneel'],['kneel','Orb to kneeling pose']],ident.poseMode??'walk')+select('Material finish','ident-finish',[['strike','Cinematic strike'],['pulse','Cinematic pulse'],['regalia','Gatekeeper regalia'],['classic','Classic plasma']],ident.finish??'classic')+textField('Wordmark','ident-heading',ident.heading,16)+
         field('Plasma intensity','ident-plasma',ident.plasma,.15,1,.05)+field('Liquid light','ident-gel',ident.gel,.15,1,.05)+
         (ident.poseMode==='kneel'?'':field('Forward travel','ident-approach',ident.approach,.25,1,.05))+button('Save editable effects recipe','data-action="effects-save"')+'<label>Open reusable effects recipe<input type="file" data-field="effects-import" accept=".ltkvfx,application/json"></label>')+
         heading('Background plate',button(ident.backdrop?'Edit backdrop layers':'Compose from source artwork','data-action="ident-compose-backdrop"')+'<label>Replace background with a prepared portrait image<input type="file" data-field="ident-hall" accept="image/png,image/jpeg,image/webp"></label><label>Replace character (transparent PNG)<input type="file" data-field="ident-art" accept="image/png"></label>')+
@@ -4351,7 +4389,7 @@ async function startStudio() {
     } else if(tab==='Camera') {
       const s=selectedShot();
       const profile=s.focal+':'+(s.squeeze ?? 1);
-      section.innerHTML=heading(s.name, select('Shot','shot',project.shots.map(s=>[s.id,s.name]),s.id)+
+      section.innerHTML=heading('Graphics & effects',button('Open graphics & effects workshop','data-action="scene-effects-workshop"')+'<p>'+((project.effects??[]).length)+' editable effects on this scene.</p>')+heading(s.name, select('Shot','shot',project.shots.map(s=>[s.id,s.name]),s.id)+
         textField('Shot name','shot-name',s.name,100)+
         select('Lens','lens-profile',lensProfiles,lensProfiles.some(([key])=>key===profile)?profile:'')+
         field('Focal length (mm)','focal',s.focal,lensKits[s.camera3d?.lensKit]?.[5]??8,lensKits[s.camera3d?.lensKit]?.[6]??600,.1)+
@@ -4553,6 +4591,7 @@ async function startStudio() {
         return entries.length?row(escapeHTML(a.name+' · '+motion),entries.map(item=>clip(motion,item.start,item.duration,'animation',
           'data-chibi-actor="'+escapeHTML(a.id)+'" data-chibi-clip="'+item.i+'"',actorId===a.id&&chibiClip===item.i)).join('')):'';
       }).join('')).join(''):'')+
+      (!draft&&scene.effects?.length?row('VFX',scene.effects.filter(e=>e.start<d).map(e=>clip(e.name,e.start,e.duration,'animation','data-scene-effect="'+escapeHTML(e.id)+'"')).join('')):'')+
       (scene.titles?.length?row('Titles',scene.titles.map(title=>clip(title.text,title.start,title.duration,
         'title',`data-${draft?'draft-title':'title-clip'}="${escapeHTML(title.id)}"`,selectedTitle()?.id===title.id&&tab==='Finish')).join('')):'')+
       playhead;
@@ -5032,6 +5071,7 @@ async function startStudio() {
 
   let meshWorkspace;
   async function action(key,details=null) {
+    if(key==='scene-effects-workshop'){openEffectsWorkshop();return;}
     if(['mesh-new','mesh-edit','mesh-duplicate','head-new','nose-new','head-duplicate','head-bake'].includes(key)){
       if(key==='head-new'){
         addObject3D({...newObject3D('mesh',id(),'Head'),topology:buildHead(),width:1,height:1,depth:1,color:'#89959b'});
@@ -5586,12 +5626,12 @@ async function startStudio() {
       if(!role)throw Error('Select a cast role.');
       if(command.startsWith('cast-design-')){
         if(!role.actor)throw Error('Assign a character first.');
-        openHumanComposer({role,actor:role.actor,template:matureRole(role)?'granny':'adult'});
+        openHumanComposer({role,actor:role.actor,template:roleFoundation(role)});
         return;
       }
       const create=command.startsWith('cast-create-');
-      if(create&&matureRole(role)){
-        openHumanComposer({role,template:'granny'});return;
+      if(create){
+        openHumanComposer({role,template:roleFoundation(role)});return;
       }
       productionRole=role.speaker;
       chibiMode='new';chibiOpen=true;
@@ -5725,6 +5765,9 @@ async function startStudio() {
       storyboardAction(button.dataset.boardAction,button.closest('[data-board-block]')?.dataset.boardBlock).catch(report);
     }
     else if(button.dataset.plan)planAction(button.dataset.plan).catch(report);
+    else if(button.dataset.sceneEffect){
+      const effect=project.effects?.find(e=>e.id===button.dataset.sceneEffect);if(effect&&!exporting&&!sequenceLoading){jump(effect.start);try{openEffectsWorkshop(effect.id);}catch(e){report(e);}}
+    }
     else if(button.dataset.chibiActor){
       if(exporting||sequenceLoading)return;
       actorId=button.dataset.chibiActor;chibiClip=Number(button.dataset.chibiClip);
@@ -6353,7 +6396,7 @@ async function startStudio() {
   }
   document.addEventListener('keyup',e=>releaseLive('k'+e.key.toLowerCase()));
   document.addEventListener('keydown',e=>{
-    if(humanWorkshop?.isOpen())return;
+    if(humanWorkshop?.isOpen()||motionWorkshop?.isOpen()||effectsWorkshop?.isOpen())return;
     if(tab==='Music'&&!e.defaultPrevented&&!e.altKey&&!e.metaKey&&!e.ctrlKey&&!e.target.closest('input,select,textarea,[contenteditable]')){
       const index='awsedftgyhujk'.indexOf(e.key.toLowerCase());if(index>=0&&e.key.length===1&&musicPane==='performance'){e.preventDefault();if(!e.repeat)pressLive('k'+e.key.toLowerCase(),(musicKeyboardOctave+1)*12+index);return;}
     }
@@ -6777,6 +6820,7 @@ async function startStudio() {
     ...['new','import','export','refresh','notes','focus','block'].map(key=>['plan-'+key,()=>planAction(key)])
   ]);
   window.lightekNativeCommand=async command=>{
+    if(motionWorkshop?.isOpen()||effectsWorkshop?.isOpen())return;
     if(humanWorkshop?.isOpen()){
       if(command==='undo'||command==='redo')$('human-workshop').querySelector('[data-human="'+command+'"]')?.click();
       else status('Apply or cancel the open character composition first.');

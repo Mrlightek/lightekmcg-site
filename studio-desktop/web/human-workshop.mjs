@@ -1,10 +1,13 @@
+import {bodies,partOptions} from './anatomy-library.mjs';
+import {userLibrary,saveLibraryEntry,removeLibraryEntry,refreshProductionLibrary} from './local-production-library.mjs';
+import {motionLabels} from './performance-library.mjs';
 // Node-based character authoring workspace; previews are compiled locally
 // from the same graph that is committed into the native character asset.
-import {newHumanGraph,emptyHumanGraph,humanComponents,humanEdit,humanEditAnatomy,humanConnect,addHumanVariant,addHumanComponent,removeHumanNode,moveHumanNode,validateHumanGraph} from './human-character-graph.mjs';
+import {newHumanGraph,emptyHumanGraph,humanComponents,humanEdit,humanEditAnatomy,humanSetPart,humanConnect,addHumanVariant,addHumanComponent,removeHumanNode,moveHumanNode,validateHumanGraph} from './human-character-graph.mjs';
 import {cloneComposition} from './typed-composition.mjs';
 import {anatomyRegions,anatomyCage,deformAnatomyPoint} from './human-anatomy.mjs';
-import {previewHuman,compileHuman,humanPreviewAnatomy} from './human-character-painter.mjs';
-import {drawChibi,validateChibiRig} from './chibi-rig.mjs';
+import {previewHuman,compileHuman,humanPreviewAnatomy,humanPreviewFrame} from './human-character-painter.mjs';
+import {drawChibi,validateChibiRig,chibiArtSources} from './chibi-rig.mjs';
 const escape=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const labels={body:'Body',face:'Face',skin:'Skin',hair:'Hair',wardrobe:'Wardrobe',light:'Lighting',motion:'Motion'};
 const typed=id=>'human.'+id;
@@ -28,18 +31,20 @@ export function mountHumanWorkshop(root,{download,status=()=>{}}){
     '<div class="human-header-actions">'+btn('Undo','undo')+btn('Redo','redo')+btn('Save recipe','save-recipe')+btn('Open recipe','load-recipe')+
     btn('Cancel','close')+btn(current.editing?'Apply to character':'Add to cast','commit','class="accent"')+'</div></header>'+
     '<div class="human-workshop-main"><section class="human-graph-panel"><header><div><h3>Character composition</h3><small>Connect components to build the character.</small></div><label>Zoom <select id="human-zoom"><option value=".8" '+(zoom===.8?'selected':'')+'>80%</option><option value="1" '+(zoom===1?'selected':'')+'>100%</option><option value="1.2">120%</option></select></label></header>'+
+    '<div class="human-foundation"><label>Foundation<select id="human-foundation">'+Object.entries(bodies).map(([key,b])=>'<option value="'+key+'" '+(graph().template===key?'selected':'')+'>'+escape(b.label)+'</option>').join('')+'</select></label>'+btn('Use foundation','foundation')+'</div>'+
     '<div class="human-component-library"><label>Component<select id="human-component-library">'+
     Object.entries(humanComponents).map(([k,v])=>'<option value="'+k+'">'+escape(v.title)+'</option>').join('')+'</select></label>'+
     btn('Add node','add-component')+btn('Start empty','empty')+'</div>'+
     '<div id="human-graph-scroll" tabindex="0" aria-label="Character composition graph"><div id="human-graph-space"><svg id="human-wires" aria-hidden="true"></svg><div id="human-nodes"></div></div></div>'+
     '<footer><span class="human-port-key"></span> Typed component connection <span id="human-graph-status"></span></footer></section>'+
     '<section class="human-preview-panel"><header><div><h3>Character preview</h3><small id="human-preview-state">Local render</small></div><div>'+btn('Full body','full','aria-pressed="true"')+btn('Close-up','closeup','aria-pressed="false"')+btn('Edit anatomy','anatomy','aria-pressed="true"')+'</div></header>'+
-    '<div class="human-preview-stage"><canvas id="human-preview" width="540" height="820" aria-label="Rendered character preview"></canvas><svg id="human-anatomy-overlay" viewBox="0 0 540 820" preserveAspectRatio="xMidYMid meet" aria-label="Direct anatomy editor"></svg></div><div id="human-anatomy-tools"><label>Part<select id="human-feature" aria-label="Select anatomical feature"></select></label><button type="button" data-human="reset-feature" disabled>Reset part</button><small id="human-anatomy-help">Select a body part or zoom in to sculpt the face.</small></div>'+
-    '<footer><label>Motion<select id="human-motion"><option value="idle">Breathing</option><option value="listen">Listen</option><option value="nod">Nod</option><option value="gesture">Gesture</option><option value="concern">Concern</option><option value="walk">Walk cycle</option></select></label>'+btn('Preview motion','motion')+'<span id="human-performance-status"></span></footer></section>'+
+    '<div class="human-preview-stage"><canvas id="human-preview" width="540" height="820" aria-label="Rendered character preview"></canvas><svg id="human-anatomy-overlay" viewBox="0 0 540 820" preserveAspectRatio="xMidYMid meet" aria-label="Direct anatomy editor"></svg></div><div id="human-anatomy-tools"><label>Part<select id="human-feature" aria-label="Select anatomical feature"></select></label><button type="button" data-human="reset-feature" disabled>Reset part</button><label id="human-part-library-label">Shape<select id="human-part-library" aria-label="Anatomy component"></select></label><div class="human-part-actions"><input id="human-part-name" aria-label="Reusable part name" maxlength="64" placeholder="Part name"><button type="button" data-human="save-part">Save part</button><button type="button" data-human="remove-part">Remove saved</button><button type="button" data-human="export-part">Export part</button><button type="button" data-human="import-part">Import part</button><input id="human-part-file" type="file" accept=".ltkanatomy,application/json" hidden></div><small id="human-anatomy-help">Select a body part or zoom in to sculpt the face.</small></div>'+
+    '<footer><label>Motion<select id="human-motion">'+Object.entries(motionLabels).map(([key,label])=>'<option value="'+key+'">'+escape(label)+'</option>').join('')+'</select></label>'+btn('Preview motion','motion')+'<span id="human-performance-status"></span></footer></section>'+
     '<section class="human-inspector"><header><h3>Component inspector</h3><small>Changes update the real render.</small></header><div id="human-inspector-body"></div></section></div>'+
     '<footer class="human-workshop-footer"><output id="human-status" role="status">Ready · local painted character draft</output><span>All artwork and rigging generated on this device.</span></footer>'+
     '<input type="file" id="human-recipe-file" accept=".ltkcharacter,application/json" hidden></div>';
   renderGraph();renderInspector();draw();$('human-name').focus();
+  const draft=current;refreshProductionLibrary('anatomy').then(()=>{if(current===draft&&!root.hidden)queueDraw();}).catch(e=>{if(current===draft)setMessage('Local library unavailable: '+e.message,true);});
  }
  function setMessage(message,error=false){const o=$('human-status');if(o){o.textContent=message;o.classList.toggle('human-error',error);}}
  function disposeMotion(){
@@ -98,7 +103,7 @@ export function mountHumanWorkshop(root,{download,status=()=>{}}){
     const component=humanComponents[n.type],part=anatomyRegions.find(r=>r.id===feature&&r.group===n.type);
     const direct=part&&wired?'<div class="human-direct-part"><strong>'+escape(part.label)+'</strong><small>Move the center or reshape individual points in the preview. Nearby tissue blends with the edit.</small></div>':'';
     target.innerHTML='<div class="human-component-title"><span>'+escape(typed(n.type))+'</span><h2>'+escape(title(n))+'</h2></div>'+direct+
-     Object.entries(component.fields).map(([k,f])=>fieldMarkup(k,f,n.params[k])).join('')+
+     Object.entries(component.fields).map(([k,f])=>fieldMarkup(k,f,n.params[k]??f.value)).join('')+
      '<div class="human-component-actions">'+btn(wired?'Connected to output':'Connect to output','connect-selected',wired?'disabled':'')+
       btn('Duplicate component','duplicate')+btn('Remove component','remove-variant')+'</div>'+
       (wired?'<p>This component drives the current character.</p>':'<p>Connect this variant to the matching input to use it.</p>');
@@ -122,7 +127,13 @@ export function mountHumanWorkshop(root,{download,status=()=>{}}){
   if(!closeup)picker.innerHTML+='<option value="eye_l">Face (close-up)</option>';
   picker.value=feature??'';picker.disabled=!visible;
   const region=regions.find(r=>r.id===feature),cage=region&&anatomyCage(regions,feature);
-  root.querySelector('[data-human="reset-feature"]').disabled=!visible||!region||!Object.keys(region.shape).length;
+  const source=region&&graph().nodes.find(n=>n.id===graph().edges.find(e=>e.to.port===region.group)?.from.node);
+  root.querySelector('[data-human="reset-feature"]').disabled=!visible||!source||!Object.keys(source.params.geometry?.[feature]??{}).length;
+  const lib=$('human-part-library'),entries=userLibrary('anatomy').filter(d=>d.region===feature);
+  lib.disabled=!visible||!region;lib.innerHTML=region?Object.entries(partOptions(feature)).map(([key,opt])=>'<option value="'+key+'">'+escape(opt.label)+'</option>').join('')+entries.map((d,i)=>'<option value="saved:'+i+'">'+escape(d.name)+' (saved)</option>').join(''):'<option>Select a part first</option>';
+  lib.value=source?.params.parts?.[feature]??'classic';
+  root.querySelector('[data-human="save-part"]').disabled=!visible||!region;
+  root.querySelector('[data-human="remove-part"]').disabled=!entries.length;
   $('human-anatomy-help').textContent=!visible?'Connect all nodes and pause motion to edit.':cage?cage.label+' · drag center to move, outer points to reshape.':'Select a part on the artwork or from the list.';
   if(!visible){overlay.innerHTML='';return;}
   const relevant=regions.filter(r=>r.group===(closeup?'face':'body'));
@@ -162,7 +173,7 @@ export function mountHumanWorkshop(root,{download,status=()=>{}}){
    const compiled=compileHuman(graph()),rig=compiled.rig,name=$('human-motion').value,anim=rig.animations[name];
    rig.clips=[{name,start:0,duration:anim.duration}];validateChibiRig(rig);
    const images=new Map();
-   await Promise.all(rig.parts.map(async p=>{const i=new Image();i.src=p.art;await i.decode();images.set(p.art,i);}));
+   await Promise.all(chibiArtSources(rig).map(async art=>{const i=new Image();i.src=art;await i.decode();images.set(art,i);}));
    if(!current||generation!==previewGeneration)return;
    const canvas=$('human-preview'),ctx=canvas.getContext('2d'),start=performance.now();
    root.querySelector('[data-human="motion"]').textContent='Stop motion';$('human-performance-status').textContent=name;
@@ -170,8 +181,9 @@ export function mountHumanWorkshop(root,{download,status=()=>{}}){
     if(!current||generation!==previewGeneration)return;
     let t=(now-start)/1000%anim.duration;
     ctx.clearRect(0,0,canvas.width,canvas.height);ctx.save();
-    if(closeup){const s=Math.min(canvas.width/(260*1.35),canvas.height/(345*1.35));ctx.translate(canvas.width/2-360*1.35*s,canvas.height/2-185*1.35*s);ctx.scale(s,s);drawChibi(ctx,rig,images,rig.canvas.w,rig.canvas.h,t);}
-    else{const scale=Math.min(canvas.width/rig.canvas.w,canvas.height/rig.canvas.h);ctx.translate((canvas.width-rig.canvas.w*scale)/2,(canvas.height-rig.canvas.h*scale)/2);drawChibi(ctx,rig,images,rig.canvas.w*scale,rig.canvas.h*scale,t);}
+    const frame=humanPreviewFrame(graph(),canvas,closeup);
+    ctx.translate(frame.ox,frame.oy);ctx.scale(frame.scale/1.35,frame.scale/1.35);
+    drawChibi(ctx,rig,images,rig.canvas.w,rig.canvas.h,t);
     ctx.restore();animFrame=requestAnimationFrame(tick);
    }
    animFrame=requestAnimationFrame(tick);
@@ -195,6 +207,21 @@ export function mountHumanWorkshop(root,{download,status=()=>{}}){
      selected=result.id;history(result.doc);const node=root.querySelector('[data-node="'+selected+'"]');node?.scrollIntoView({block:'nearest',inline:'nearest'});
    }
    else if(key==='remove-variant'){const next=removeHumanNode(graph(),selected);selected='assemble';history(next);}
+   else if(key==='foundation'){selected='face';feature=null;history(newHumanGraph($('human-foundation').value));}
+   else if(key==='import-part')$('human-part-file').click();
+   else if(key==='export-part'&&feature){
+     const r=anatomyRegions.find(r=>r.id===feature),source=graph().nodes.find(n=>n.id===graph().edges.find(e=>e.to.port===r.group)?.from.node);
+     const name=$('human-part-name').value.trim()||r.label;
+     const doc={format:'lightek.anatomy',version:1,name,region:feature,profile:source.params.parts?.[feature]??'classic',geometry:source.params.geometry?.[feature]??{}};
+     await download(new Blob([JSON.stringify(doc)],{type:'application/json'}),name.replace(/[^a-zA-Z0-9_-]/g,'-')+'.ltkanatomy');
+   }
+   else if(key==='save-part'&&feature){
+     const region=anatomyRegions.find(r=>r.id===feature),source=graph().nodes.find(n=>n.id===graph().edges.find(e=>e.to.port===region.group)?.from.node);
+     const name=$('human-part-name').value.trim();if(!name)throw Error('Name the reusable part first.');if(name){await saveLibraryEntry('anatomy',{format:'lightek.anatomy',version:1,name:name.trim(),region:feature,profile:source.params.parts?.[feature]??'classic',geometry:source.params.geometry?.[feature]??{}});renderAnatomy(humanPreviewAnatomy(graph(),$('human-preview'),{closeup}));setMessage('Anatomical part saved in the local library.');}
+   }else if(key==='remove-part'&&feature){
+     const entries=userLibrary('anatomy').filter(d=>d.region===feature),name=$('human-part-name').value.trim();if(!entries.some(d=>d.name===name))throw Error('Enter the saved part name to remove.');
+     if(name){await removeLibraryEntry('anatomy',name);queueDraw();}
+   }
    else if(key==='empty'){selected='assemble';history(emptyHumanGraph(graph().template));setMessage('Empty composition. Add and connect components; use Undo to restore the template.');}
    else if(key==='full'||key==='closeup')setView(key==='closeup');
    else if(key==='anatomy'){anatomyEdit=!anatomyEdit;b.setAttribute('aria-pressed',String(anatomyEdit));if(playing)disposeMotion();queueDraw();}
@@ -237,6 +264,14 @@ export function mountHumanWorkshop(root,{download,status=()=>{}}){
     if(JSON.stringify(initial)!==JSON.stringify(graph())){undo.push(initial);if(undo.length>60)undo.shift();redo=[];}initial=null;renderGraph();queueDraw();return;
    }
    if(t.dataset.connect){history(humanConnect(graph(),t.value||null,t.dataset.connect));return;}
+   if(t.id==='human-part-file'){const f=t.files?.[0];t.value='';if(!f)return;if(f.size>50000)throw Error('Anatomy file too large.');
+     const doc=JSON.parse(await f.text());if(doc.format!=='lightek.anatomy'||doc.version!==1||typeof doc.name!=='string')throw Error('Choose an anatomical component.');
+     const next=humanSetPart(graph(),doc.region,doc.profile,doc.geometry??{});history(next);selectFeature(doc.region);$('human-part-name').value=doc.name;return;}
+   if(t.id==='human-part-library'&&feature){
+     if(t.value.startsWith('saved:')){const d=userLibrary('anatomy').filter(d=>d.region===feature)[Number(t.value.slice(6))];if(!d)throw Error('Saved part not found.');history(humanSetPart(graph(),feature,d.profile,d.geometry));}
+     else history(humanSetPart(graph(),feature,t.value));
+     return;
+   }
    if(t.id==='human-feature'&&t.value){selectFeature(t.value);return;}
    if(t.id==='human-name')$('human-workshop-title').textContent=t.value.trim()||'New character';
    if(t.id==='human-zoom'){zoom=Number(t.value);renderGraph();}

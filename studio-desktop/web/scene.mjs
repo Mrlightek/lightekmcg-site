@@ -1,4 +1,5 @@
-import {drawChibi} from './chibi-rig.mjs';
+import {paintSceneEffects} from './scene-effects-library.mjs';
+import {drawChibi,chibiArtSources} from './chibi-rig.mjs';
 import {loadMotionGraphics,paintMotionGraphics} from './motion-graphics.mjs';
 import {shotCast,shotPlace} from './creative-canvas.mjs';
 import {prepareStageAttention} from './stage-third-eye.mjs';
@@ -33,7 +34,7 @@ const floorEnd = 1360;
 export async function loadArt(project) {
   if(project.motionGraphics){await loadMotionGraphics(project.motionGraphics);return;}
   await loadStageTextures(project.stage3d);
-  const sources = new Set([chairAtlas, ...project.actors.filter(actor=>!actor.voiceOnly).flatMap(actor => [actor.art,...(actor.chibiRig?.parts??[]).map(part=>part.art),...orderedLayers(actor.layers).flatMap(layer=>layer.mask?[layer.art,layer.mask]:[layer.art])])]);
+  const sources = new Set([chairAtlas, ...project.actors.filter(actor=>!actor.voiceOnly).flatMap(actor => [actor.art,...chibiArtSources(actor.chibiRig),...orderedLayers(actor.layers).flatMap(layer=>layer.mask?[layer.art,layer.mask]:[layer.art])])]);
   const entries=await Promise.all([...sources].map(async url => {
     if(images.has(url))return [url,images.get(url)];
     const image=new Image();
@@ -180,6 +181,10 @@ function drawChair(c,p) {
 function actorFrame(a) {
   const img = images.get(a.art);
   const height = 465 * a.rig.height / 1.72 / a.depth;
+  if(a.chibiRig?.meta?.characterComposition){
+    const r=a.chibiRig,min=Math.min(...r.parts.map(p=>p.y)),max=Math.max(...r.parts.map(p=>p.y+p.h)),s=height/Math.max(1,max-min);
+    return [a.x*1280-r.canvas.w*s*.5,718-max*s,r.canvas.w*s,r.canvas.h*s];
+  }
   const h = a.portraitTrace ? height * .59 : height;
   const w = h * (img ? img.width / img.height : .67);
   return [a.x*1280-w*.5, 718-height, w, h];
@@ -269,8 +274,8 @@ function drawActor(c,a,p,time,showRig,light,softness,view) {
     const target=light||softness>0?effectLayer('portrait',1312,752):c;
     target.save();if(target!==c)target.translate(16,16);
     cameraTransform(target,view);target.translate(x,y);
-    const speech=speechPose(p,a,time)[0];
-    drawChibi(target,a.chibiRig,images,w,h,time,{speech,headAngle:poseTransform.headAngle,
+    const speechShape=speechPose(p,a,time),speech=speechShape[0],reaction=dialogueReaction(p,a,time);
+    drawChibi(target,a.chibiRig,images,w,h,time,{speech,speechShape,reaction,headAngle:poseTransform.headAngle+reaction.tilt,
       parallax:a.layerMode==='depth'?(640-view.x)*.08:0,guides:showRig});
     portraitLight(target,light,w,h);target.restore();
     if(target!==c)c.drawImage(softLayer(target.canvas,softness*12),-16,-16);
@@ -481,7 +486,8 @@ function drawCast(c,project,time,view,selected) {
   if(!project.stage3d||project.use3D===false)cast(c,project,time,selected,view);
 }
 
-function finishFrame(c,project,time) {
+function finishFrame(c,project,time,includeEffects=true) {
+  if(includeEffects)paintSceneEffects(c,project,time);
   weatherLayer(c,project.weather,time,true);
   const storm=project.use3D!==false?project.stage3d?.storm:null, flash=stormFlash(storm,time);
   if(flash>.04){
@@ -605,7 +611,7 @@ export function renderDeliveryOverlay(canvas,project,time){
   const context=canvas.getContext('2d');
   context.save();
   centerStage(context,canvas.width,canvas.height);
-  finishFrame(context,project,time);
+  finishFrame(context,project,time,false);
   context.restore();
   portraitTitles(context,project,time,canvas.width,canvas.height);
   fadePicture(context,project,time,canvas.width,canvas.height);
@@ -613,7 +619,7 @@ export function renderDeliveryOverlay(canvas,project,time){
 }
 
 export function stage(canvas,project,time,selected=null,showGuides=false,delivery=false) {
-  if(project.motionGraphics){paintMotionGraphics(canvas,project,time);return;}
+  if(project.motionGraphics){paintMotionGraphics(canvas,project,time);paintSceneEffects(canvas.getContext('2d'),project,time,canvas.width,canvas.height);return;}
   const c=canvas.getContext('2d'), view=cameraView(project,time);
   const eyes=project.use3D!==false?eyeCameraViews(project.stage3d,view):null;
   if(eyes){
@@ -623,7 +629,7 @@ export function stage(canvas,project,time,selected=null,showGuides=false,deliver
       const density=c.getTransform().a;
       c.drawImage(renderStage3D(project.stage3d,view,Math.round(1280*density),Math.round(720*density)),0,0,1280,720);
     }else rect(c,'#000',0,0,1280,720);
-    c.restore();
+    paintSceneEffects(c,project,time);c.restore();
     return;
   }
   c.clearRect(0,0,canvas.width,canvas.height);

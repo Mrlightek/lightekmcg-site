@@ -29,10 +29,17 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
   if(process.env.LTK_SCREENSHOT)await page.screenshot({path:process.env.LTK_SCREENSHOT});
   for(const who of ['Granny','Boy']){
    await primary.getByRole('button',{name:'Create '+who,exact:true}).click();
-   const form=page.locator('#chibi-author-form');await form.waitFor();
-   assert.equal(await form.locator('[name="name"]').inputValue(),who);
-   await form.getByRole('button',{name:'Create and rig character'}).click();
-   await page.waitForFunction(name=>document.getElementById('status').textContent.startsWith(name+' added'),who);
+   if(who==='Granny'){
+    const composer=page.locator('#human-workshop');await composer.waitFor({state:'visible'});
+    assert.equal(await composer.locator('#human-name').inputValue(),who);
+    await composer.getByRole('button',{name:'Add to cast',exact:true}).click();
+    await composer.waitFor({state:'hidden'});
+   }else{
+    const form=page.locator('#chibi-author-form');await form.waitFor();
+    assert.equal(await form.locator('[name="name"]').inputValue(),who);
+    await form.getByRole('button',{name:'Create and rig character'}).click();
+    await page.waitForFunction(name=>document.getElementById('status').textContent.startsWith(name+' added'),who);
+   }
    await page.getByRole('button',{name:'Production plan',exact:true}).click();
    await page.locator('#production-workbench').waitFor({state:'visible'});
    assert.notEqual(await page.getByLabel('Cast '+who,{exact:true}).inputValue(),'');

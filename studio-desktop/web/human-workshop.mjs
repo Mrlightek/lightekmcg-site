@@ -1,0 +1,248 @@
+// Node-based character authoring workspace; previews are compiled locally
+// from the same graph that is committed into the native character asset.
+import {newHumanGraph,emptyHumanGraph,humanComponents,humanEdit,humanConnect,addHumanVariant,addHumanComponent,removeHumanNode,moveHumanNode,validateHumanGraph} from './human-character-graph.mjs';
+import {cloneComposition} from './typed-composition.mjs';
+import {previewHuman,compileHuman} from './human-character-painter.mjs';
+import {drawChibi,validateChibiRig} from './chibi-rig.mjs';
+const escape=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const labels={body:'Body',face:'Face',skin:'Skin',hair:'Hair',wardrobe:'Wardrobe',light:'Lighting',motion:'Motion'};
+const typed=id=>'human.'+id;
+const btn=(label,action,attrs='')=>'<button type="button" data-human="'+action+'" '+attrs+'>'+escape(label)+'</button>';
+function fieldMarkup(k,f,v){
+ const label=escape(f.label),id='human-field-'+k;
+ if(f.kind==='range')return '<label for="'+id+'"><span>'+label+'<output data-human-value="'+k+'">'+v+'</output></span><input id="'+id+'" data-param="'+k+'" type="range" min="'+f.min+'" max="'+f.max+'" step="'+f.step+'" value="'+v+'"></label>';
+ if(f.kind==='color')return '<label for="'+id+'"><span>'+label+'<output data-human-value="'+k+'">'+escape(v.toUpperCase())+'</output></span><input id="'+id+'" data-param="'+k+'" type="color" value="'+escape(v)+'"></label>';
+ return '<label for="'+id+'"><span>'+label+'</span><select id="'+id+'" data-param="'+k+'">'+f.values.map(([id,title])=>'<option value="'+escape(id)+'" '+(id===v?'selected':'')+'>'+escape(title)+'</option>').join('')+'</select></label>';
+}
+export function mountHumanWorkshop(root,{download,status=()=>{}}){
+ let current=null,undo=[],redo=[],selected='face',closeup=false,previewTask=0,busy=false,animFrame=0,previewGeneration=0,drag=null,zoom=1;
+ const $=id=>root.querySelector('#'+id),graph=()=>current.graph;
+ const title=n=>n.type==='assemble'?'Character output':humanComponents[n.type].title+(n.id===n.type?'':' · '+n.id.split('_').pop());
+ function open(options){
+  if(!root.hidden)throw Error('Finish the open character composition first.');
+  current={name:options.name??'New character',graph:cloneComposition(options.graph??newHumanGraph(options.template)),commit:options.commit,editing:!!options.editing,opener:document.activeElement};
+  validateHumanGraph(graph(),true);undo=[];redo=[];initial=null;selected='face';closeup=false;zoom=window.innerWidth<1170?.8:1;
+  root.hidden=false;root.innerHTML='<div class="human-workshop-shell" role="dialog" aria-modal="true" aria-labelledby="human-workshop-title">'+
+    '<header class="human-workshop-header"><div><p>Characters / Visual composition</p><h2 id="human-workshop-title">'+escape(current.name)+'</h2></div><label class="human-name">Character name<input id="human-name" maxlength="55" value="'+escape(current.name)+'"></label>'+
+    '<div class="human-header-actions">'+btn('Undo','undo')+btn('Redo','redo')+btn('Save recipe','save-recipe')+btn('Open recipe','load-recipe')+
+    btn('Cancel','close')+btn(current.editing?'Apply to character':'Add to cast','commit','class="accent"')+'</div></header>'+
+    '<div class="human-workshop-main"><section class="human-graph-panel"><header><div><h3>Character composition</h3><small>Connect components to build the character.</small></div><label>Zoom <select id="human-zoom"><option value=".8" '+(zoom===.8?'selected':'')+'>80%</option><option value="1" '+(zoom===1?'selected':'')+'>100%</option><option value="1.2">120%</option></select></label></header>'+
+    '<div class="human-component-library"><label>Component<select id="human-component-library">'+
+    Object.entries(humanComponents).map(([k,v])=>'<option value="'+k+'">'+escape(v.title)+'</option>').join('')+'</select></label>'+
+    btn('Add node','add-component')+btn('Start empty','empty')+'</div>'+
+    '<div id="human-graph-scroll" tabindex="0" aria-label="Character composition graph"><div id="human-graph-space"><svg id="human-wires" aria-hidden="true"></svg><div id="human-nodes"></div></div></div>'+
+    '<footer><span class="human-port-key"></span> Typed component connection <span id="human-graph-status"></span></footer></section>'+
+    '<section class="human-preview-panel"><header><div><h3>Character preview</h3><small id="human-preview-state">Local render</small></div><div>'+btn('Full body','full','aria-pressed="true"')+btn('Close-up','closeup','aria-pressed="false"')+'</div></header>'+
+    '<div class="human-preview-stage"><canvas id="human-preview" width="540" height="820" aria-label="Rendered character preview"></canvas></div>'+
+    '<footer><label>Motion<select id="human-motion"><option value="idle">Breathing</option><option value="listen">Listen</option><option value="nod">Nod</option><option value="gesture">Gesture</option><option value="concern">Concern</option><option value="walk">Walk cycle</option></select></label>'+btn('Preview motion','motion')+'<span id="human-performance-status"></span></footer></section>'+
+    '<section class="human-inspector"><header><h3>Component inspector</h3><small>Changes update the real render.</small></header><div id="human-inspector-body"></div></section></div>'+
+    '<footer class="human-workshop-footer"><output id="human-status" role="status">Ready · local painted character draft</output><span>All artwork and rigging generated on this device.</span></footer>'+
+    '<input type="file" id="human-recipe-file" accept=".ltkcharacter,application/json" hidden></div>';
+  renderGraph();renderInspector();draw();$('human-name').focus();
+ }
+ function setMessage(message,error=false){const o=$('human-status');if(o){o.textContent=message;o.classList.toggle('human-error',error);}}
+ function disposeMotion(){
+  previewGeneration++;cancelAnimationFrame(animFrame);animFrame=0;
+  const el=root.querySelector('[data-human="motion"]');if(el)el.textContent='Preview motion';
+  if($('human-performance-status'))$('human-performance-status').textContent='';
+ }
+ function close(){
+  if(busy)return;disposeMotion();cancelAnimationFrame(previewTask);root.hidden=true;const opener=current?.opener;current=null;root.replaceChildren();opener?.focus();
+ }
+ function history(next){
+  validateHumanGraph(next);undo.push(cloneComposition(graph()));if(undo.length>60)undo.shift();redo=[];current.graph=next;
+  disposeMotion();renderGraph();renderInspector();queueDraw();
+ }
+ function updateHistoryButtons(){
+  root.querySelector('[data-human="undo"]').disabled=!undo.length;
+  root.querySelector('[data-human="redo"]').disabled=!redo.length;
+ }
+ function renderGraph(){
+  const doc=graph(),maxW=Math.max(440,...doc.nodes.map(n=>n.position[0]+(n.type==='assemble'?168:208)+16)),
+    maxH=Math.max(574,...doc.nodes.map(n=>n.position[1]+(n.type==='assemble'?252:65)+16));
+  const space=$('human-graph-space');space.style.width=maxW*zoom+'px';space.style.height=maxH*zoom+'px';
+  $('human-wires').setAttribute('viewBox','0 0 '+maxW+' '+maxH);$('human-wires').style.width=maxW*zoom+'px';$('human-wires').style.height=maxH*zoom+'px';
+  const nodeFor=id=>doc.nodes.find(n=>n.id===id);
+  const ports=Object.keys(humanComponents);
+  $('human-wires').innerHTML=doc.edges.map(e=>{
+    const from=nodeFor(e.from.node),to=nodeFor(e.to.node),x=from.position[0]+208,y=from.position[1]+40,
+      ex=to.position[0],ey=to.position[1]+42+ports.indexOf(e.to.port)*27,dx=Math.max(25,Math.abs(ex-x)*.55);
+    return '<path d="M '+x+' '+y+' C '+(x+dx)+' '+y+' '+(ex-dx)+' '+ey+' '+ex+' '+ey+'" />';
+  }).join('');
+  $('human-nodes').innerHTML=doc.nodes.map(n=>{
+    const active=n.id===selected,style='left:'+n.position[0]*zoom+'px;top:'+n.position[1]*zoom+'px;transform:scale('+zoom+')';
+    if(n.type==='assemble')return '<article class="human-node human-output '+(active?'selected':'')+'" data-node="'+n.id+'" style="'+style+'">'+
+      '<button class="human-grip" data-human="select" data-id="'+n.id+'" title="Select or drag to move">Character output</button>'+
+      ports.map(k=>'<button type="button" class="human-input-port" data-input-port="'+k+'" data-human="port" aria-label="Configure '+labels[k]+' connection"><i class="human-socket '+(doc.edges.some(e=>e.to.port===k)?'wired':'')+'"></i>'+labels[k]+'<small>'+escape(typed(k))+'</small></button>').join('')+
+      '<p>Editable 2.5D rig</p></article>';
+    const wired=doc.edges.some(e=>e.from.node===n.id),v=n.params,summary=n.type==='face'?v.age+' years':n.type==='body'?v.height.toFixed(2)+' m · '+Math.round(v.build*100)+'%':n.type==='skin'?v.tone:n.type==='hair'?humanComponents.hair.fields.style.values.find(([k])=>k===v.style)?.[1]:n.type==='wardrobe'?humanComponents.wardrobe.fields.pattern.values.find(([k])=>k===v.pattern)?.[1]:n.type==='light'?Math.round(v.strength*100)+'% key':Math.round(v.pace*100)+'% speed';
+    return '<article data-node="'+escape(n.id)+'" style="'+style+'" class="human-node '+(active?'selected':'')+'"><button class="human-grip" data-human="select" data-id="'+escape(n.id)+'" title="Select or drag to move">'+escape(title(n))+'</button>'+
+      '<div class="human-node-meta"><span>'+escape(summary)+'</span><button class="human-source-port '+(wired?'wired':'')+'" draggable="true" data-source="'+escape(n.id)+'" data-human="wire" aria-label="Connect '+escape(title(n))+' output" title="Drag to matching output input or select to connect"><i class="human-socket '+(wired?'wired':'')+'"></i></button></div></article>';
+  }).join('');
+  $('human-graph-status').textContent=doc.edges.length+' / 7 inputs';
+  updateHistoryButtons();
+ }
+ function renderInspector(){
+  const n=graph().nodes.find(n=>n.id===selected)??graph().nodes[0];selected=n.id;
+  const target=$('human-inspector-body');
+  if(n.type==='assemble'){
+    target.innerHTML='<h2>Character output</h2><p>Choose the source of each typed input. Disconnecting blocks the rig output.</p>'+
+     Object.entries(humanComponents).map(([id,component])=>{
+       const connected=graph().edges.find(e=>e.to.port===id)?.from.node;
+       return '<label>'+escape(component.title)+'<select data-connect="'+id+'" aria-label="'+escape(component.title)+' source"><option value="">Disconnected</option>'+
+         graph().nodes.filter(n=>n.type===id).map(n=>'<option value="'+escape(n.id)+'" '+(n.id===connected?'selected':'')+'>'+escape(title(n))+'</option>').join('')+'</select></label>';
+     }).join('');
+  }else{
+    const wired=graph().edges.some(e=>e.from.node===n.id);
+    const component=humanComponents[n.type];target.innerHTML='<div class="human-component-title"><span>'+escape(typed(n.type))+'</span><h2>'+escape(title(n))+'</h2></div>'+
+     Object.entries(component.fields).map(([k,f])=>fieldMarkup(k,f,n.params[k])).join('')+
+     '<div class="human-component-actions">'+btn(wired?'Connected to output':'Connect to output','connect-selected',wired?'disabled':'')+
+      btn('Duplicate component','duplicate')+btn('Remove component','remove-variant')+'</div>'+
+      (wired?'<p>This component drives the current character.</p>':'<p>Connect this variant to the matching input to use it.</p>');
+  }
+ }
+ function draw(){
+  if(!current||root.hidden||busy)return;
+  const state=$('human-preview-state'),button=root.querySelector('[data-human="commit"]'),motion=root.querySelector('[data-human="motion"]');
+  try{previewHuman(graph(),$('human-preview'),{closeup});state.textContent='Local render · current';button.disabled=false;motion.disabled=false;
+     setMessage('Ready · editable painted character draft');}
+  catch(e){const c=$('human-preview');c.getContext('2d').clearRect(0,0,c.width,c.height);
+     state.textContent='Output unavailable';button.disabled=true;motion.disabled=true;setMessage(e.message,true);}
+ }
+ function queueDraw(){cancelAnimationFrame(previewTask);previewTask=requestAnimationFrame(draw);}
+ function setView(v){
+   closeup=v;root.querySelector('[data-human="full"]').setAttribute('aria-pressed',String(!v));root.querySelector('[data-human="closeup"]').setAttribute('aria-pressed',String(v));
+   disposeMotion();queueDraw();
+ }
+ async function playMotion(){
+  if(animFrame){disposeMotion();draw();return;}
+  const generation=++previewGeneration;
+  try{
+   const compiled=compileHuman(graph()),rig=compiled.rig,name=$('human-motion').value,anim=rig.animations[name];
+   rig.clips=[{name,start:0,duration:anim.duration}];validateChibiRig(rig);
+   const images=new Map();
+   await Promise.all(rig.parts.map(async p=>{const i=new Image();i.src=p.art;await i.decode();images.set(p.art,i);}));
+   if(!current||generation!==previewGeneration)return;
+   const canvas=$('human-preview'),ctx=canvas.getContext('2d'),start=performance.now();
+   root.querySelector('[data-human="motion"]').textContent='Stop motion';$('human-performance-status').textContent=name;
+   function tick(now){
+    if(!current||generation!==previewGeneration)return;
+    let t=(now-start)/1000%anim.duration;
+    ctx.clearRect(0,0,canvas.width,canvas.height);ctx.save();
+    if(closeup){const s=Math.min(canvas.width/(260*1.35),canvas.height/(345*1.35));ctx.translate(canvas.width/2-360*1.35*s,canvas.height/2-185*1.35*s);ctx.scale(s,s);drawChibi(ctx,rig,images,rig.canvas.w,rig.canvas.h,t);}
+    else{const scale=Math.min(canvas.width/rig.canvas.w,canvas.height/rig.canvas.h);ctx.translate((canvas.width-rig.canvas.w*scale)/2,(canvas.height-rig.canvas.h*scale)/2);drawChibi(ctx,rig,images,rig.canvas.w*scale,rig.canvas.h*scale,t);}
+    ctx.restore();animFrame=requestAnimationFrame(tick);
+   }
+   animFrame=requestAnimationFrame(tick);
+  }catch(e){setMessage(e.message,true);}
+ }
+ function setBusy(flag){
+  busy=flag;root.classList.toggle('human-busy',flag);
+  for(const el of root.querySelectorAll('button,input,select'))el.disabled=flag;
+  if(!flag){updateHistoryButtons();renderInspector();}
+ }
+ root.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-human]');if(!b||!current||busy)return;
+  const key=b.dataset.human;
+  try{
+   if(key==='select'){selected=b.dataset.id;renderGraph();renderInspector();}
+   else if(key==='port'){selected='assemble';renderGraph();renderInspector();$('human-inspector-body').querySelector('[data-connect="'+b.dataset.inputPort+'"]')?.focus();}
+   else if(key==='wire'){const n=graph().nodes.find(n=>n.id===b.dataset.source);if(n){selected=n.id;history(humanConnect(graph(),n.id,n.type));}}
+   else if(key==='connect-selected'){const n=graph().nodes.find(n=>n.id===selected);history(humanConnect(graph(),n.id,n.type));}
+   else if(key==='duplicate'||key==='add-component'){
+     const result=key==='duplicate'?addHumanVariant(graph(),selected):addHumanComponent(graph(),$('human-component-library').value);
+     selected=result.id;history(result.doc);const node=root.querySelector('[data-node="'+selected+'"]');node?.scrollIntoView({block:'nearest',inline:'nearest'});
+   }
+   else if(key==='remove-variant'){const next=removeHumanNode(graph(),selected);selected='assemble';history(next);}
+   else if(key==='empty'){selected='assemble';history(emptyHumanGraph(graph().template));setMessage('Empty composition. Add and connect components; use Undo to restore the template.');}
+   else if(key==='full'||key==='closeup')setView(key==='closeup');
+   else if(key==='motion')await playMotion();
+   else if(key==='undo'||key==='redo'){
+    const from=key==='undo'?undo:redo,to=key==='undo'?redo:undo;
+    if(from.length){to.push(cloneComposition(graph()));current.graph=from.pop();if(!graph().nodes.some(n=>n.id===selected))selected='assemble';disposeMotion();renderGraph();renderInspector();queueDraw();}
+   }else if(key==='save-recipe'){
+     const doc=validateHumanGraph(graph());const name=$('human-name').value.trim()||'Character';
+     await download(new Blob([JSON.stringify(doc,null,2)],{type:'application/json'}),name.replace(/[^a-zA-Z0-9_-]+/g,'-')+'.ltkcharacter');
+     setMessage('Reusable character recipe saved.');
+   }else if(key==='load-recipe')$('human-recipe-file').click();
+   else if(key==='close')close();
+   else if(key==='commit'){
+     const name=$('human-name').value.trim();if(!name||name.length>55)throw Error('Enter a character name.');
+     const draft=current;disposeMotion();setBusy(true);setMessage('Compiling artwork, depth layers and articulated rig…');
+     try{await new Promise(requestAnimationFrame);const output=compileHuman(graph());await draft.commit(name,output);setBusy(false);close();status(name+' · painted human composition added to the project');}
+     catch(err){setBusy(false);draw();throw err;}
+   }
+  }catch(err){setMessage(err.message,true);}
+ });
+ let initial=null;
+ root.addEventListener('input',e=>{
+  if(!current||busy||!e.target.dataset.param)return;
+  const n=graph().nodes.find(n=>n.id===selected),key=e.target.dataset.param,f=humanComponents[n.type].fields[key];
+  try{
+   if(!initial)initial=cloneComposition(graph());
+   current.graph=humanEdit(graph(),selected,key,f.kind==='range'?Number(e.target.value):e.target.value);
+   const output=root.querySelector('[data-human-value="'+key+'"]');if(output)output.textContent=f.kind==='color'?e.target.value.toUpperCase():e.target.value;
+   disposeMotion();renderGraph();queueDraw();
+  }catch(err){setMessage(err.message,true);}
+ });
+ root.addEventListener('change',async e=>{
+  if(!current||busy)return;
+  const t=e.target;
+  try{
+   if(t.dataset.param){
+    if(!initial){const n=graph().nodes.find(n=>n.id===selected),f=humanComponents[n.type].fields[t.dataset.param];initial=cloneComposition(graph());current.graph=humanEdit(graph(),selected,t.dataset.param,f.kind==='range'?Number(t.value):t.value);}
+    if(JSON.stringify(initial)!==JSON.stringify(graph())){undo.push(initial);if(undo.length>60)undo.shift();redo=[];}initial=null;renderGraph();queueDraw();return;
+   }
+   if(t.dataset.connect){history(humanConnect(graph(),t.value||null,t.dataset.connect));return;}
+   if(t.id==='human-name')$('human-workshop-title').textContent=t.value.trim()||'New character';
+   if(t.id==='human-zoom'){zoom=Number(t.value);renderGraph();}
+   if(t.id==='human-recipe-file'){
+     const file=t.files?.[0];t.value='';if(!file)return;
+     if(file.size>512000)throw Error('Character recipe exceeds 512 KB.');
+     const doc=validateHumanGraph(JSON.parse(await file.text()));selected=doc.nodes.some(n=>n.id==='face')?'face':'assemble';history(doc);
+   }
+  }catch(err){setMessage(err.message,true);renderInspector();}
+ });
+ // Visual port connections, with an equivalent select/keyboard path.
+ root.addEventListener('dragstart',e=>{const port=e.target.closest('[data-source]');if(port&&current)e.dataTransfer.setData('text/plain',port.dataset.source);});
+ root.addEventListener('dragover',e=>{if(e.target.closest('[data-input-port]'))e.preventDefault();});
+ root.addEventListener('drop',e=>{
+  const port=e.target.closest('[data-input-port]');if(!port||!current||busy)return;e.preventDefault();
+  try{history(humanConnect(graph(),e.dataTransfer.getData('text/plain'),port.dataset.inputPort));}catch(err){setMessage(err.message,true);}
+ });
+ // Move nodes by their title bars. A simple click still selects the node.
+ root.addEventListener('pointerdown',e=>{
+   const grip=e.target.closest('.human-grip');if(!grip||e.button!==0||!current||busy)return;
+   const n=graph().nodes.find(n=>n.id===grip.dataset.id);if(!n)return;
+   drag={id:n.id,x:e.clientX,y:e.clientY,left:n.position[0],top:n.position[1],doc:cloneComposition(graph()),moved:false};
+   root.setPointerCapture?.(e.pointerId);
+ });
+ root.addEventListener('pointermove',e=>{
+  if(!drag||!current)return;const dx=(e.clientX-drag.x)/zoom,dy=(e.clientY-drag.y)/zoom;
+  if(!drag.moved&&Math.abs(dx)+Math.abs(dy)<5)return;
+  drag.moved=true;current.graph=moveHumanNode(drag.doc,drag.id,drag.left+dx,drag.top+dy);renderGraph();
+ });
+ root.addEventListener('pointerup',()=>{
+  if(!drag||!current)return;
+  if(drag.moved){undo.push(drag.doc);redo=[];selected=drag.id;renderGraph();renderInspector();}
+  else{selected=drag.id;renderGraph();renderInspector();const grip=root.querySelector('.human-grip[data-id="'+selected+'"]');grip?.focus();}
+  drag=null;
+ });
+ root.addEventListener('pointercancel',()=>{if(drag?.moved&&current){current.graph=drag.doc;renderGraph();}drag=null;});
+ root.addEventListener('keydown',e=>{
+  if(!current||busy)return;
+  if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close();}
+  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'&&!e.target.matches('input[type=text], #human-name')){e.preventDefault();e.stopPropagation();root.querySelector('[data-human="'+(e.shiftKey?'redo':'undo')+'"]')?.click();}
+  if(e.altKey&&e.target.classList.contains('human-grip')&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){
+   e.preventDefault();const n=graph().nodes.find(n=>n.id===e.target.dataset.id);selected=n.id;
+   history(moveHumanNode(graph(),n.id,n.position[0]+(e.key==='ArrowLeft'?-12:e.key==='ArrowRight'?12:0),n.position[1]+(e.key==='ArrowUp'?-12:e.key==='ArrowDown'?12:0)));
+   root.querySelector('.human-grip[data-id="'+selected+'"]')?.focus();
+  }
+  if(e.key==='Tab'){
+   const focus=[...root.querySelectorAll('button:not(:disabled),input:not([hidden]):not(:disabled),select:not(:disabled),[tabindex="0"]')].filter(el=>el.getClientRects().length);
+   if(e.shiftKey&&document.activeElement===focus[0]){e.preventDefault();focus[focus.length-1]?.focus();}
+   if(!e.shiftKey&&document.activeElement===focus[focus.length-1]){e.preventDefault();focus[0]?.focus();}
+  }
+ });
+ return {open,close,isOpen:()=>!root.hidden};
+}

@@ -1,3 +1,4 @@
+import {validateHumanGraph} from './human-character-graph.mjs';
 // Studio implementation of the supplied ChibiRig 1.0 canvas transform contract.
 const finite=(v,min,max)=>Number.isFinite(v)&&v>=min&&v<=max;
 const name=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,48}$/.test(v);
@@ -42,6 +43,7 @@ export function validateChibiRig(r){
   for(const [id,a] of entries){if(!name(id)||!finite(a.duration,.01,120)||typeof a.loop!=='boolean')throw Error('Invalid animation.');tracks(a.tracks,a.duration);}
   if(r.manual!==undefined)tracks(r.manual,600);
   if(!Array.isArray(r.clips)||r.clips.length>128||r.clips.some(c=>!Object.prototype.hasOwnProperty.call(r.animations??{},c.name)||!finite(c.start,0,600)||!finite(c.duration,.01,600)))throw Error('Invalid animation clips.');
+  if(r.meta?.characterComposition!==undefined)validateHumanGraph(r.meta.characterComposition,true);
   return r;
 }
 

@@ -1,5 +1,7 @@
 import {validateChibiRig,sampleTrack,setChibiKey,importChibiDirectory,motionFile,captureMotion,installMotion} from './chibi-rig.mjs';
 import {createAuthoredRig,kaiTemplate} from './chibi-author.mjs';
+import {mountHumanWorkshop} from './human-workshop.mjs';
+import {newHumanGraph} from './human-character-graph.mjs';
 import {emptySession,newTrack,newClip,newInstrumentTrack,newRhythmTrack,newNote,sessionSeconds,validateSession,addRecording,splitClip,importMusicFile,renderMusicSession,musicWav,playMusicSession,extractMusicSample,sourceBytes,playInstrumentNote,playAudioBuffer,decodeMusicSource} from './music-session.mjs';
 import {isolateExcerpt,peakMatch,extractionNames} from './music-extraction.mjs';
 import {getPatch,articulations} from './acoustic-performance.mjs';
@@ -1982,7 +1984,8 @@ async function startStudio() {
       (r.character?.age?'<p>'+escapeHTML(String(r.character.age))+'</p>':'')+
       (r.character?.acting?'<p>'+escapeHTML(String(r.character.acting))+'</p>':'')+
       '<label>Actor<select data-speaker="'+escapeHTML(r.speaker)+'" aria-label="Cast '+escapeHTML(roleTitle(r.speaker))+'">'+optionsFor(r)+'</select></label>'+
-      (r.actor?button('Edit '+r.actor.name+' rig','data-actor="'+escapeHTML(r.actor.id)+'"'):
+      (r.actor?button('Edit '+r.actor.name+' rig','data-actor="'+escapeHTML(r.actor.id)+'"')+
+        (matureRole(r)||r.actor.chibiRig?.meta?.characterComposition?button(r.actor.chibiRig?.meta?.characterComposition?'Edit character composition':'Redesign in visual composer','data-plan="cast-design-'+i+'"'):''):
         button('Create '+roleTitle(r.speaker),'data-plan="cast-create-'+i+'"')+
         button('Import artwork or rig','data-plan="cast-import-'+i+'"'))+'</article>').join('');
     $('panel').innerHTML='<div class="production-step"><p>Next step · Scene '+(outlineIndex+1)+'</p>'+primary+'</div>'+
@@ -2860,7 +2863,51 @@ async function startStudio() {
     }finally{directorBusy=false;redraw();}
   }
 
-  let characterTools;
+  let characterTools, humanWorkshop;
+  const matureRole=role=>Boolean(role&&(role.speaker==='GRANNY'||/elder|elderly|senior/i.test(String(role.character?.age??''))));
+  function openHumanComposer({role=null,actor=null,variant=false,template='adult'}={}){
+    if(exporting||sequenceLoading||directorBusy||preparingPortrait)throw Error('Finish the current operation before creating a character.');
+    const source=project,revision=projectRevision,prior=actor?.chibiRig,recipe=prior?.meta?.characterComposition;
+    const name=variant?(actor?.name??'Character')+' variant':actor?.name??(role?roleTitle(role.speaker):template==='granny'?'Granny':'New character');
+    stop();metalPreview?.hide();
+    humanWorkshop??=mountHumanWorkshop($('human-workshop'),{download,status});
+    humanWorkshop.open({name,graph:recipe??newHumanGraph(template),template,editing:!!actor&&!variant,
+      commit:async(name,result)=>{
+        if(source!==project||revision!==projectRevision||exporting||sequenceLoading)
+          throw Error('The project changed. Reopen the character composition.');
+        const r=result.rig;
+        if(actor&&!variant){
+          if(recipe){
+            // Keep pose keys, scene timing and user-created motions when the
+            // underlying composition is regenerated. New geometry owns pivots.
+            const bones=new Set(r.bones.map(b=>b.name));
+            const tracks=t=>Object.fromEntries(Object.entries(t??{}).filter(([key])=>bones.has(key)));
+            for(const [key,animation] of Object.entries(prior.animations)){
+              if(!Object.prototype.hasOwnProperty.call(r.animations,key))r.animations[key]={...animation,tracks:tracks(animation.tracks)};
+            }
+            if(prior.manual)r.manual=tracks(prior.manual);
+            r.clips=prior.clips.filter(c=>r.animations[c.name]).map(c=>({...c}));
+          }
+          validateChibiRig(r);
+          const replacement={...actor,name,art:result.art,chibiRig:r,layerMode:'depth',rig:{...actor.rig,height:result.height}};
+          delete replacement.illustrated;delete replacement.portraitTrace;delete replacement.lipMarks;delete replacement.layers;
+          const next={...source,actors:source.actors.map(a=>a.id===actor.id?replacement:a)};
+          readProject(next);await loadWorkspaceArt(next);
+          if(project!==source||revision!==projectRevision||exporting){await loadWorkspaceArt();throw Error('Project changed during artwork compilation.');}
+          stop();commitTimelineEdit(next);actorId=actor.id;tab='Rig';rig=false;redraw();
+        }else{
+          const next={...createCharacter(id(),name,result.art),chibiRig:r,layerMode:'depth'};
+          next.rig.height=result.height;
+          // The role is captured by the originating production action and is
+          // applied only on successful commit, never by opening/cancelling.
+          productionRole=role?.speaker??null;
+          await installCharacter(next);
+          if(project!==source||!project.actors.some(a=>a.id===next.id))throw Error('Character was not installed; the project changed.');
+          switchTab('Rig');rig=false;chibiOpen=false;redraw();
+        }
+      }});
+  }
+
   async function openCharacterTools(){
     stop();
     characterTools??=await import('./character-tools.mjs').then(({mountCharacterTools})=>mountCharacterTools(
@@ -2891,14 +2938,21 @@ async function startStudio() {
       '<label>Hair style<select name="hairStyle">'+[['curls','Curls'],['short','Short'],['waves','Waves']].map(([value,name])=>option(value,name,style.hairStyle)).join('')+'</select></label>'+
       '<label>Outfit<select name="outfit">'+[['jacket','Jacket'],['shirt','Shirt']].map(([value,name])=>option(value,name,style.outfit)).join('')+'</select></label>'+
       '<button type="submit" class="accent" '+(chibiBusy?'disabled':'')+'>'+(chibiMode==='edit'?'Apply appearance':'Create and rig character')+'</button></form>':'';
-    const intro=heading('Local character workshop',(productionRole?'<p><strong>Casting '+escapeHTML(roleTitle(productionRole))+'</strong> · This is a draft rig. Adjust the appearance or import original artwork; return to Production plan when done.</p>':'')+button('Use Kai library template','data-action="character-chibi-kai"')+
+    const visual=heading('Visual character composition',
+      (r?.meta?.characterComposition?'<p>Original painted human · editable component graph.</p>'+
+        button('Edit character composition','data-action="character-human-edit" class="accent"')+
+        button('Create character variant','data-action="character-human-variant"')+button('Create another mature human','data-action="character-human-new"'):
+        button('Create mature human','data-action="character-human-new" class="accent"')+
+        button('Create elderly woman','data-action="character-human-elder"'))+
+      '<p>Build anatomy, skin, hair, wardrobe, lighting and performance through connected components.</p>');
+    const intro=visual+(r?.meta?.characterComposition&&!chibiOpen?'':heading('Local character workshop',(productionRole?'<p><strong>Casting '+escapeHTML(roleTitle(productionRole))+'</strong> · This is a draft rig. Adjust the appearance or import original artwork; return to Production plan when done.</p>':'')+button('Use Kai library template','data-action="character-chibi-kai"')+
       (actor?button('Build another human character','data-action="character-chibi-author"'):'')+
       (r?.mode==='authored'&&r.meta?.style?button('Modify character appearance','data-action="character-chibi-edit"')+button('Create character variant','data-action="character-chibi-derive"'):'')+author+
       '<p>Rig a front-facing full-body image with the supplied standing-character profile. Use transparent artwork for best results.</p>'+
       select('Background','chibi-matte',[['none','Use existing transparency'],['grabcut','Offline subject cutout'],['border','Flat color background']],chibiMatte)+
       '<div class="actions">'+button('Rig character image','data-action="character-chibi-image"')+
       button('Import ChibiRig folder','data-action="character-chibi-import"')+
-      button('Set up local image rigging','data-action="character-chibi-setup"')+'</div>');
+      button('Set up local image rigging','data-action="character-chibi-setup"')+'</div>'));
     if(!r)return intro;
     const bone=r.bones.find(b=>b.name===chibiBone)??r.bones[0];chibiBone=bone.name;
     if(!Object.prototype.hasOwnProperty.call(r.animations,chibiMotion))chibiMotion=Object.keys(r.animations)[0];
@@ -3092,6 +3146,13 @@ async function startStudio() {
   }
 
   async function characterAction(key) {
+    if(key.startsWith('character-human-')){
+      if(key==='character-human-edit'||key==='character-human-variant'){
+        const actor=selectedActor();if(!actor?.chibiRig?.meta?.characterComposition)throw Error('Select a painted human composition.');
+        openHumanComposer({actor,variant:key==='character-human-variant'});
+      }else openHumanComposer({template:key==='character-human-elder'?'granny':'adult'});
+      return;
+    }
     if(key==='character-chibi-play'){await play();return;}
     if(['character-chibi-author','character-chibi-kai','character-chibi-edit','character-chibi-derive'].includes(key)){
       chibiMode=key==='character-chibi-edit'?'edit':key==='character-chibi-derive'?'derive':'new';chibiOpen=true;drawPanel();return;
@@ -5520,11 +5581,19 @@ async function startStudio() {
     if(command.startsWith('workbench-scene-')){
       outlineIndex=Number(command.slice('workbench-scene-'.length));drawPlanWorkspace();drawPlanInspector();return;
     }
-    if(command.startsWith('cast-create-')||command.startsWith('cast-import-')){
+    if(command.startsWith('cast-create-')||command.startsWith('cast-import-')||command.startsWith('cast-design-')){
       const role=workbenchState(project,outlineIndex).selected?.roles[Number(command.slice(command.lastIndexOf('-')+1))];
       if(!role)throw Error('Select a cast role.');
-      productionRole=role.speaker;
+      if(command.startsWith('cast-design-')){
+        if(!role.actor)throw Error('Assign a character first.');
+        openHumanComposer({role,actor:role.actor,template:matureRole(role)?'granny':'adult'});
+        return;
+      }
       const create=command.startsWith('cast-create-');
+      if(create&&matureRole(role)){
+        openHumanComposer({role,template:'granny'});return;
+      }
+      productionRole=role.speaker;
       chibiMode='new';chibiOpen=true;
       switchTab('Rig');
       if(create){$('chibi-author-form')?.elements.name.focus();$('chibi-author-form')?.scrollIntoView({block:'nearest'});}
@@ -6284,6 +6353,7 @@ async function startStudio() {
   }
   document.addEventListener('keyup',e=>releaseLive('k'+e.key.toLowerCase()));
   document.addEventListener('keydown',e=>{
+    if(humanWorkshop?.isOpen())return;
     if(tab==='Music'&&!e.defaultPrevented&&!e.altKey&&!e.metaKey&&!e.ctrlKey&&!e.target.closest('input,select,textarea,[contenteditable]')){
       const index='awsedftgyhujk'.indexOf(e.key.toLowerCase());if(index>=0&&e.key.length===1&&musicPane==='performance'){e.preventDefault();if(!e.repeat)pressLive('k'+e.key.toLowerCase(),(musicKeyboardOctave+1)*12+index);return;}
     }
@@ -6707,6 +6777,11 @@ async function startStudio() {
     ...['new','import','export','refresh','notes','focus','block'].map(key=>['plan-'+key,()=>planAction(key)])
   ]);
   window.lightekNativeCommand=async command=>{
+    if(humanWorkshop?.isOpen()){
+      if(command==='undo'||command==='redo')$('human-workshop').querySelector('[data-human="'+command+'"]')?.click();
+      else status('Apply or cancel the open character composition first.');
+      return;
+    }
     if(command==='undo'||command==='redo'){
       if(resetPreview&&!textEditing(document.activeElement)){status('Apply or discard the preview first.',true);return;}
       if(textEditing(document.activeElement))document.execCommand(command);

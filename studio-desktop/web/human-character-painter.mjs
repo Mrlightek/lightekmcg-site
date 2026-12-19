@@ -1,0 +1,413 @@
+// LMMI local painted-human component compiler. Original path geometry, material
+// shading and deterministic textile/skin detail; no remote services or stock art.
+// Output uses the existing Studio layered-rig and animation contract.
+import {evaluateHumanGraph,validateHumanGraph} from './human-character-graph.mjs';
+import {validateChibiRig} from './chibi-rig.mjs';
+const W=720,H=1150;
+const clamp=(n,l=0,h=1)=>Math.max(l,Math.min(h,n));
+const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const hex=v=>'#'+v.map(n=>Math.round(clamp(n,0,255)).toString(16).padStart(2,'0')).join('');
+const mix=(a,b,t)=>hex(rgb(a).map((n,i)=>n+(rgb(b)[i]-n)*clamp(t)));
+const alpha=(h,a)=>h+Math.round(clamp(a)*255).toString(16).padStart(2,'0');
+function canvas(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c;}
+function path(c,d,fill,stroke,width=1){
+ const p=new Path2D(d);
+ if(fill){c.fillStyle=fill;c.fill(p);}
+ if(stroke){c.strokeStyle=stroke;c.lineWidth=width;c.lineJoin='round';c.lineCap='round';c.stroke(p);}
+ return p;
+}
+function oval(c,x,y,rx,ry,fill,stroke,width=.7,rot=0){
+ c.beginPath();c.ellipse(x,y,rx,ry,rot,0,Math.PI*2);
+ if(fill){c.fillStyle=fill;c.fill();}if(stroke){c.strokeStyle=stroke;c.lineWidth=width;c.stroke();}
+}
+const line=(c,d,stroke,width=1)=>path(c,d,null,stroke,width);
+function grad(c,x,y,x2,y2,stops){const g=c.createLinearGradient(x,y,x2,y2);stops.forEach(([p,k])=>g.addColorStop(p,k));return g;}
+function glow(c,x,y,rx,ry,k,op=.4){
+ c.save();c.translate(x,y);c.scale(1,ry/rx);
+ const g=c.createRadialGradient(0,0,0,0,0,rx);g.addColorStop(0,alpha(k,op));g.addColorStop(1,alpha(k,0));
+ oval(c,0,0,rx,rx,g);c.restore();
+}
+const clip=(c,d,fn)=>{c.save();c.clip(new Path2D(d));fn();c.restore();};
+function random(seed){let z=seed>>>0;return()=>{z=(1664525*z+1013904223)>>>0;return z/4294967296;};}
+const seedPattern=1234235;
+
+export function paintHumanModel(graph){
+ const p=evaluateHumanGraph(graph),{body,face,skin,hair,wardrobe,light,motion}=p;
+ const age=clamp((face.age-35)/55),wrinkles=clamp((face.age-45)/42);
+ const tone=mix(skin.tone,'#aa5a39',skin.warmth*.18),highlight=mix(tone,light.key,.29+light.strength*.3);
+ const mid=mix(tone,highlight,.35),dark=mix(tone,light.fill,.35),shadow=mix(dark,'#201922',.48);
+ const rim=mix(highlight,light.key,light.rim*.62),rimLine=alpha(rim,light.rim*.75);
+ const cloth=wardrobe.dress,clothLight=mix(cloth,light.key,.17+light.strength*.14);
+ const clothShade=mix(cloth,light.fill,.27),clothDark=mix(clothShade,'#10232e',.55);
+ const gold='#cda15e',accent=wardrobe.accent,wrap=hair.wrap,wrapDark=mix(wrap,'#35242a',.48),wrapLight=mix(wrap,light.key,.28);
+ const grey=hair.hair,greyDark=mix(grey,'#28242e',.6),greyLight=mix(grey,light.key,.28);
+ const flesh=(c,x,y,x2,y2)=>grad(c,x,y,x2,y2,[[0,highlight],[.22,mid],[.48,tone],[.78,dark],[1,shadow]]);
+ const fabric=(c,x,y,x2,y2)=>grad(c,x,y,x2,y2,[[0,clothLight],[.24,cloth],[.54,clothShade],[.78,cloth],[1,clothDark]]);
+ const fold=(c,d,w=3,op=.27)=>line(c,d,alpha(clothDark,op),w);
+ const foldLight=(c,d,w=2,op=.28)=>line(c,d,alpha(clothLight,op),w);
+ const crease=(c,d,w=1.15,op=.6)=>line(c,d,alpha(shadow,op*.72),w*.83);
+ const raised=(c,d,w=.9,op=.44)=>line(c,d,alpha(highlight,op),w);
+ function texture(c,d,x,y,w,h,seed,amount,base=tone){
+  if(amount<=0)return;
+  const rng=random(seed);clip(c,d,()=>{
+    c.fillStyle=alpha(mix(base,'#38252c',.45),.13*amount);
+    for(let i=0;i<Math.floor(w*h*.035*amount);i++){
+      const px=x+w*rng(),py=y+h*rng(),r=.24+rng()*.57;
+      c.fillRect(px,py,r,r*.8);
+    }
+    c.fillStyle=alpha(mix(base,light.key,.42),.16*amount);
+    for(let i=0;i<w*h*.016*amount;i++)c.fillRect(x+w*rng(),y+h*rng(),.55,.6);
+  });
+ }
+ function textile(c,d,x,y,w,h,seed){
+  const rng=random(seed),opacity=.26;
+  clip(c,d,()=>{
+    if(wardrobe.pattern==='botanical'){
+      for(let j=0;j<h/31;j++)for(let i=0;i<w/38;i++){
+       const xx=x+i*38+(j%2)*18+6*rng(),yy=y+j*31+6*rng(),a=alpha(accent,opacity*(.54+.46*rng()));
+       line(c,`M${xx} ${yy+9} q7 -15 14 -20`,a,.75);
+       path(c,`M${xx+4} ${yy+1} q-8 -8 -10 -2 q3 6 10 2 M${xx+8} ${yy-6} q10 -9 13 -7 q-2 9 -13 7`,a);
+       oval(c,xx+14,yy-12,1.8,1.4,alpha(accent,.36));
+      }
+    }else if(wardrobe.pattern==='stripe'){
+      for(let i=-h;i<w+h;i+=18)line(c,`M${x+i} ${y} L${x+i+20} ${y+h}`,alpha(accent,.38),1.2);
+    }
+    // Woven strands and irregular brushed flecks, with no repeated raster tile.
+    for(let i=0;i<w*h*.018;i++){const px=x+w*rng(),py=y+h*rng();
+      c.fillStyle=alpha(i%2?clothDark:clothLight,.09+rng()*.05);
+      c.fillRect(px,py,.35+rng()*.65,.55+rng()*1.6);}
+    // Cotton fibre follows the cloth without needing a sampled texture.
+    for(let i=0;i<w*h*.008;i++){c.fillStyle=alpha(clothLight,.08);c.fillRect(x+w*rng(),y+h*rng(),.55,.95);}
+  });
+ }
+ const layers=[];
+ // All layers and anatomical pivots share the same transform. Height alters
+ // stature; posture changes the actual silhouette rather than applying a badge.
+ const sy=1+(body.height-1.58)*.065, shear=body.lean/100;
+ const transform=(x,y,head=false)=>[360+(x-360)*(head?1+(body.build-1)*.28:body.build)+shear*(1126-y),1126+(y-1126)*sy];
+ const add=(name,parent,pivot,z,depth,paint,head=false)=>layers.push({name,parent,pivot,z,depth,paint,head});
+ // Far calf and feet. Bare ankles and simple leather walking sandals.
+ for(const [side,x,offset] of [['r',398,14],['l',325,-9]]){
+  add('thigh_'+side,'body',[x,562],0,.24,c=>{
+   const d=`M${x-27} 534 Q${x+5} 522 ${x+28} 544 L${x+22} 747 Q${x-4} 761 ${x-24} 746 Z`;
+   path(c,d,flesh(c,x-30,540,x+29,750));
+  });
+  add('shin_'+side,'thigh_'+side,[x,746],1,.26,c=>{
+   const d=`M${x-23} 737 Q${x} 746 ${x+23} 737 Q${x+20} 835 ${x+12} 925 Q${x+7} 1003 ${x+10} 1075 Q${x-3} 1086 ${x-18} 1076 Q${x-14} 1008 ${x-24} 924 Q${x-32} 830 ${x-23} 737 Z`;
+   path(c,d,flesh(c,x-22,820,x+20,1070));glow(c,x-7,1028,16,42,highlight,.22);
+   crease(c,`M${x-13} 1062 q10 5 17 1`,.9,.5);
+  });
+  add('foot_'+side,'shin_'+side,[x-3,1074],3,.34,c=>{
+   const d=`M${x-18} 1064 Q${x-5} 1071 ${x+10} 1067 Q${x+14} 1082 ${x+30+offset} 1096 Q${x+47+offset} 1106 ${x+39+offset} 1117 Q${x+1} 1124 ${x-24} 1115 Q${x-30} 1109 ${x-22} 1094 Z`;
+   path(c,d,flesh(c,x-22,1074,x+31,1117));path(c,`M${x-23} 1111 Q${x+9} 1122 ${x+40+offset} 1112 L${x+39+offset} 1122 Q${x+7} 1130 ${x-25} 1120Z`,grad(c,x,1108,x,1126,[[0,'#624735'],[1,'#211e24']]));
+   path(c,`M${x-20} 1089 Q${x-5} 1083 ${x+10} 1091 L${x+17} 1100 Q${x-3} 1091 ${x-22} 1099 Z`, '#513125');
+   path(c,`M${x+5} 1099 Q${x+27+offset} 1096 ${x+33+offset} 1104 L${x+35+offset} 1111 Q${x+15} 1106 ${x+7} 1114 Z`,'#5b3d29');
+   for(let i=0;i<3;i++)line(c,`M${x+23+offset+i*4} 1108 l3 2`,alpha(shadow,.34),.7);
+  });
+ }
+ // Far upper arm, forearm and weathered hand.
+ const upperR='M419 272 Q446 273 457 299 Q476 351 475 410 Q468 423 443 421 Q435 372 414 331 Q403 299 419 272Z';
+ add('arm_r','body',[425,298],4,.34,c=>{
+   path(c,'M430 333 Q451 341 460 352 Q472 396 475 427 Q467 441 447 437 L432 418 Q431 376 417 346Z',flesh(c,424,346,476,440));
+   path(c,upperR,fabric(c,413,272,466,421));textile(c,upperR,413,270,68,155,101);
+   fold(c,'M421 291 Q442 339 443 367',4,.35);foldLight(c,'M430 287 Q459 340 462 365',2,.41);
+   path(c,'M443 411 Q458 417 475 408 L474 421 Q457 430 444 421 Z',clothDark);
+   line(c,'M445 416 Q458 421 473 415',alpha(accent,.58),.9);
+ });
+ add('forearm_r','arm_r',[461,424],5,.36,c=>{
+   const d='M445 422 Q459 417 476 422 Q484 461 470 500 Q463 527 448 557 Q437 561 426 553 Q433 524 433 499 Q435 456 445 422Z';
+   path(c,d,flesh(c,433,433,478,552));glow(c,448,462,17,37,highlight,.3);
+   crease(c,'M449 434 Q462 441 469 434',1,.42);
+   texture(c,d,432,423,50,139,122,skin.texture*.65);
+ });
+ add('hand_r','forearm_r',[437,554],6,.37,c=>{
+   const d='M427 548 Q438 550 449 550 Q455 571 446 590 Q442 603 431 604 Q423 601 423 594 Q413 600 410 593 Q409 586 416 577 Q411 580 407 575 Q405 568 419 559Z';
+   path(c,d,flesh(c,411,552,450,602));glow(c,426,569,12,16,highlight,.3);
+   crease(c,'M426 572 Q434 574 438 580 M423 581 q4 5 3 12 M435 583 l-3 13 M441 576 q3 8 0 14',1,.5);
+   raised(c,'M420 562 Q428 559 435 561 M437 570 q4 3 5 5',.7,.5);
+ });
+ // Neck and one continuous draping dress; skirt detaches at the hip so the
+ // hem can move while upper torso and neck stay attached to the body.
+ const skirt='M285 478 Q338 492 389 486 L418 479 Q439 563 450 657 Q464 766 479 884 Q482 937 461 1003 Q413 1016 360 1008 Q306 1020 257 1002 Q243 971 244 935 Q257 809 260 708 Q265 582 285 478Z';
+ add('skirt','body',[354,493],7,.43,c=>{
+   path(c,skirt,fabric(c,254,555,481,938));
+   clip(c,skirt,()=>{
+    // Broad folds are shaped gradients rather than hard contour stripes.
+    path(c,'M291 479 Q278 620 292 744 Q285 894 260 1007 L294 1019 Q329 853 315 706 Q313 586 315 483Z',grad(c,265,600,328,605,[[0,alpha(clothDark,.4)],[.55,alpha(clothDark,.78)],[1,alpha(cloth,.03)]]));
+    path(c,'M343 489 Q320 615 336 759 Q344 889 319 1011 L353 1018 Q381 887 369 760 Q359 611 360 489Z',grad(c,321,600,379,600,[[0,alpha(clothLight,.06)],[.45,alpha(clothLight,.45)],[1,alpha(clothDark,.52)]]));
+    path(c,'M397 485 Q436 632 424 758 Q417 892 443 1012 L472 1005 Q446 889 455 754 Q464 622 418 479Z',grad(c,394,650,476,650,[[0,alpha(clothDark,.09)],[.4,alpha(clothDark,.75)],[.83,alpha(clothLight,.22)],[1,alpha(clothDark,.32)]]));
+    textile(c,skirt,245,481,240,540,seedPattern);
+    for(const d of ['M296 517 Q282 639 296 751 Q285 920 277 991','M321 504 Q318 637 329 744 Q337 876 320 982','M361 517 Q350 629 363 786 Q372 912 353 991','M409 512 Q443 651 422 799 Q418 911 439 992'])fold(c,d,4,.38);
+    for(const d of ['M306 540 Q293 661 308 759 Q295 912 295 966','M345 535 Q337 650 352 809 Q357 909 343 985','M428 569 Q452 687 437 815 Q432 912 450 980'])foldLight(c,d,3.4,.28);
+    path(c,'M247 972 Q298 990 350 981 Q405 992 475 969 L473 1005 Q396 1028 350 1012 Q291 1022 253 1005Z',grad(c,250,970,470,1008,[[0,clothDark],[.4,cloth],[.85,clothDark],[1,clothShade]]));
+    line(c,'M254 984 Q300 999 351 991 Q409 1000 468 981',alpha(accent,.5),1.4);
+    line(c,'M257 998 Q305 1011 350 1003 Q405 1011 461 994',alpha(clothLight,.55),1);
+   });
+   line(c,'M285 491 Q275 598 263 723 Q257 913 253 966',rimLine,1.4);
+ });
+ const bodice='M306 254 Q285 265 266 277 Q246 290 249 315 Q254 349 276 385 Q284 426 280 468 L285 497 Q337 514 391 504 L419 494 Q418 465 421 434 Q425 400 441 359 Q459 320 440 288 Q427 270 393 257 L381 248 Q346 278 322 246Z';
+ add('body','root',[355,494],8,.45,c=>{
+   const neck='M318 223 Q343 241 378 224 L385 257 Q389 272 404 280 Q375 305 348 309 Q317 302 295 280 Q317 266 318 223Z';
+   path(c,neck,flesh(c,315,218,390,302));
+   glow(c,330,277,20,27,highlight,.3);crease(c,'M322 250 Q344 267 379 250 M324 261 Q346 276 377 262',1,.43*wrinkles);
+   path(c,bodice,fabric(c,263,284,438,489));
+   clip(c,bodice,()=>{
+    path(c,'M269 290 Q254 328 284 396 Q298 433 286 492 L315 500 Q319 451 298 397 Q282 351 291 306Z',grad(c,263,345,316,350,[[0,clothShade],[.35,alpha(clothDark,.66)],[1,alpha(cloth,.1)]]));
+    path(c,'M383 271 Q409 320 404 378 Q387 442 401 499 L421 495 Q425 442 434 402 Q450 351 437 296Z',grad(c,379,306,439,443,[[0,alpha(clothLight,.04)],[.46,alpha(clothLight,.35)],[.8,alpha(clothDark,.3)],[1,alpha(clothDark,.48)]]));
+    textile(c,bodice,249,276,200,232,seedPattern+10);
+    // Neckline reveals flesh as separate form, with a narrow woven binding.
+    path(c,'M307 253 Q328 296 349 308 Q378 305 399 259 Q382 249 379 241 Q345 263 320 239Z',flesh(c,309,249,395,308));
+    line(c,'M305 256 Q327 300 349 315 Q380 304 400 263',clothDark,5);
+    line(c,'M306 256 Q328 300 349 313 Q380 304 399 265',alpha(accent,.78),1.45);
+    fold(c,'M278 327 Q294 354 312 362 M434 317 Q418 351 394 362 M293 422 Q313 435 349 429 M395 420 Q373 435 350 429',2.2,.48);
+    foldLight(c,'M290 310 Q304 343 316 351 M423 305 Q418 337 404 347',1.4,.4);
+    path(c,'M280 473 Q339 485 417 474 L419 491 Q355 510 284 497 Z',grad(c,281,477,419,492,[[0,clothDark],[.38,clothLight],[.68,cloth],[1,clothDark]]));
+    line(c,'M284 479 Q350 491 416 480',alpha(accent,.48),1.2);
+   });
+   line(c,'M307 255 Q284 266 269 282 Q251 296 252 319',rimLine,1.5);
+ });
+ // Near arm hangs naturally with an elbow bend. Separate sleeve, forearm, hand.
+ const sleeve='M284 275 Q267 268 249 281 Q227 309 222 353 L219 416 Q237 434 260 418 Q264 377 282 346 Q303 306 284 275Z';
+ add('arm_l','body',[270,297],9,.54,c=>{
+   path(c,'M224 362 Q244 354 262 369 Q265 400 250 437 Q240 447 224 442 Q216 420 218 398Z',flesh(c,215,361,267,439));
+   path(c,sleeve,fabric(c,230,274,283,416));textile(c,sleeve,219,269,80,160,seedPattern+20);
+   fold(c,'M256 285 Q240 326 240 372',5,.42);foldLight(c,'M263 283 Q250 322 248 369',2.8,.42);
+   path(c,'M219 405 Q238 417 261 405 L260 419 Q239 435 219 418 Z',grad(c,218,405,261,419,[[0,clothLight],[.5,cloth],[1,clothDark]]));
+   line(c,'M221 412 Q240 423 258 412',alpha(accent,.64),1.1);line(c,'M249 283 Q232 302 227 329',rimLine,1.15);
+ });
+ add('forearm_l','arm_l',[237,429],10,.57,c=>{
+   const d='M222 427 Q237 431 249 425 Q255 452 244 487 Q238 511 234 556 Q225 569 213 562 Q207 543 211 507 Q215 473 216 449Z';
+   path(c,d,flesh(c,213,439,249,553));
+   glow(c,225,482,13,42,highlight,.36);
+   crease(c,'M220 438 Q231 443 242 438 M218 549 q10 4 15 -1',1.1,.43);
+   raised(c,'M225 468 Q226 503 219 531',1.1,.44);
+   line(c,'M235 487 Q233 527 229 544',alpha(mix(tone,light.fill,.35),.48),.8);
+   texture(c,d,209,424,48,144,127,skin.texture*.8);
+ });
+ add('hand_l','forearm_l',[222,557],11,.62,c=>{
+   const d='M211 552 Q223 555 234 550 Q239 563 239 577 Q245 591 239 595 Q234 598 229 585 L229 611 Q227 620 220 616 Q215 624 210 615 Q202 618 202 609 Q195 609 196 599 L199 578 Q204 568 211 552Z';
+   path(c,d,flesh(c,199,552,241,615));glow(c,213,580,12,15,highlight,.23);
+   crease(c,'M209 575 Q217 579 219 588 M204 587 L202 603 M212 587 L210 611 M220 588 L219 611 M214 570 q10 1 15 5',.9,.5);
+   raised(c,'M205 582 Q212 579 216 582 M212 590 l-2 12 M220 592 l-1 10',.65,.57);
+   texture(c,d,195,552,49,67,151,skin.texture*.85);
+ });
+ // Anatomical face. Light/colour planes are painted into the cheek, brow,
+ // nose, jaw and temples independently. Wrinkle geometry grows with age.
+ const cx=366, cheek=face.cheeks, jaw=9*age, jawW=(face.jaw-1)*42, head='M288 117 Q291 82 324 66 Q363 49 395 66 Q430 80 439 119 L439 159 Q438 190 421 217 Q407 243 379 254 Q361 261 341 253 Q310 244 296 220 Q282 195 280 166 Q277 142 288 117Z';
+ add('head','body',[354,242],12,.73,c=>{
+   // Ear behind near cheek; age-sensitive lobe and natural outer fold.
+   path(c,'M286 146 Q270 137 264 151 Q260 168 271 185 Q277 195 289 189Z',flesh(c,264,148,288,189));
+   path(c,'M278 151 Q268 149 269 165 Q272 178 282 181 L281 171 Q274 168 274 161Z',alpha(shadow,.6));
+   raised(c,'M268 156 Q268 178 278 184',1.25,.65);
+   // Jaw, curved temple and a gentle asymmetric three-quarter turn.
+   const d=`M288 117 Q291 82 324 66 Q363 49 395 66 Q430 80 439 119 L439 159 Q${440-3*age} 190 421 217 Q${408+jawW} ${238+jaw*.6} ${379+jawW*.48} 254 Q361 ${259+jaw*.2} ${341-jawW*.48} 253 Q${307-4*age-jawW} 244 ${293-5*age-jawW} 220 Q282 195 280 166 Q277 142 288 117Z`;
+   path(c,d,grad(c,288,106,442,224,[[0,highlight],[.22,mid],[.42,tone],[.72,mix(tone,dark,.52)],[1,shadow]]));
+   clip(c,d,()=>{
+     glow(c,342,107,52,37,highlight,.55);
+     glow(c,413,124,27,41,dark,.4);
+     glow(c,305,194,33,34,shadow,.38);
+     glow(c,338,189,37*cheek,24*cheek,highlight,.72);
+     glow(c,329,181,18*cheek,9*cheek,mix(highlight,light.key,.25),.42);
+     glow(c,408,185,29*cheek,20*cheek,mid,.68);
+     glow(c,402,191,22,13,mix(tone,'#b76858',.32),.45);
+     glow(c,313,214,29,26,shadow,.38);
+     glow(c,385,228,32,18,shadow,.32);
+     glow(c,355,244,27,14,highlight,.39);
+     glow(c,372,234,29,19,mid,.35);
+     glow(c,348,96,33,28,mix(highlight,light.key,.28),.44);
+     glow(c,398,105,39,28,shadow,.24);
+     path(c,'M285 167 Q298 163 309 173 Q316 205 340 213 Q325 239 347 254 Q307 250 291 222 Q282 200 285 167Z',grad(c,281,184,338,222,[[0,alpha(shadow,.32)],[.52,alpha(dark,.48)],[1,alpha(tone,.02)]]));
+     path(c,'M435 130 Q425 146 422 166 Q439 181 425 210 Q416 239 381 255 Q424 251 445 212 L449 150Z',grad(c,411,170,442,191,[[0,alpha(shadow,.08)],[.75,alpha(shadow,.48)],[1,alpha(shadow,.67)]]));
+     // Natural temple hollows and soft orbital sockets.
+     glow(c,327,155,28,17,shadow,.46);glow(c,398,153,23,17,shadow,.47);
+     glow(c,330,173,31,13,mix(shadow,tone,.35),.38);glow(c,401,171,25,13,shadow,.28);
+     glow(c,367,210,22,18,shadow,.35);glow(c,358,232,27,10,highlight,.27);
+     texture(c,d,279,61,161,200,3141,skin.texture*.65);
+     // fine dark freckles and solar pigmentation; not exaggerated linework
+     const rnd=random(38);
+     for(let i=0;i<44*wrinkles*skin.texture;i++){let x=306+rnd()*110,y=178+rnd()*27;oval(c,x,y,.6+rnd()*1.2,.45+rnd()*.6,alpha(shadow,.18+rnd()*.16));}
+   });
+   // Forehead, eyebrow ridge, laugh lines and cheek creases.
+   const brow=mix(greyDark,'#34242b',.35);
+   path(c,'M304 140 Q316 132 331 132 Q342 133 350 139 Q325 137 306 144Z',grad(c,305,134,351,142,[[0,alpha(brow,.22)],[.46,alpha(brow,.79)],[1,alpha(brow,.15)]]));
+   path(c,'M379 140 Q391 131 406 134 Q416 137 420 142 Q402 137 380 144Z',grad(c,379,136,421,143,[[0,alpha(brow,.22)],[.5,alpha(brow,.72)],[1,alpha(brow,.15)]]));
+   const browRandom=random(91);
+   for(let i=0;i<38;i++){
+    const t=i/37,x=305+t*45,y=140-5*Math.sin(t*Math.PI)+browRandom()*2;line(c,`M${x} ${y+2.8} q1 -3 4 -4`,alpha(i%4===0?greyLight:brow,.3+browRandom()*.48),.38+browRandom()*.32);
+    const xx=378+t*42,yy=141-5*Math.sin(t*Math.PI)+browRandom()*2;line(c,`M${xx} ${yy+2} q1 -3 3 -3`,alpha(i%4===0?greyLight:brow,.27+browRandom()*.47),.38+browRandom()*.3);
+   }
+   const fw=wrinkles*.67;
+   crease(c,'M305 111 Q331 103 354 109 Q371 113 387 105',1.2,fw);raised(c,'M306 109 Q332 101 354 107 Q371 111 387 103',.85,fw*.71);
+   crease(c,'M314 121 Q337 115 351 119 M368 119 Q389 115 404 120',.92,fw*.84);
+   raised(c,'M315 119 Q336 113 351 117 M369 117 Q389 113 403 118',.65,fw*.58);
+   crease(c,'M357 129 Q354 135 357 142 M365 129 Q367 136 364 143',.93,fw);
+   // Nose bridge, ala, nostrils and cast shadow. All widths are driven by face node.
+   c.save();c.translate(373,171);c.scale(face.nose,1);c.translate(-373,-171);
+   glow(c,384,166,19,31,shadow,.28);
+   glow(c,366,160,11,26,highlight,.55);
+   path(c,'M359 169 Q355 177 352 183 Q352 191 361 191 Q366 196 375 195 Q384 195 389 190 Q396 187 389 179 Q384 173 378 169 Q369 173 359 169Z',
+     grad(c,353,174,391,193,[[0,alpha(mid,.45)],[.3,highlight],[.58,mix(tone,highlight,.22)],[1,shadow]]));
+   glow(c,370,178,15,12,mix(highlight,light.key,.15),.69);
+   oval(c,358.4,185.2,4.8,2.4,grad(c,355,182,362,188,[[0,shadow],[1,mix(shadow,'#25191d',.42)]]),null,.7,-.38);
+   oval(c,384.8,186,3.9,2.65,mix(shadow,'#20171c',.29),null,.7,.4);
+   raised(c,'M355 181 Q359 176 363 179 M367 190 Q375 193 379 189',.8,.68);
+   c.restore();
+   const ln=wrinkles*.48;
+   crease(c,'M353 190 Q344 192 340 205 Q337 212 337 219 M393 191 Q401 199 405 212 Q407 219 405 225',1.7,ln);
+   raised(c,'M350 191 Q342 194 337 208 M397 191 Q406 202 408 213',.9,ln*.84);
+   crease(c,'M304 160 Q296 162 291 166 M304 166 Q298 171 293 173 M305 170 Q300 176 296 180 M418 162 Q425 164 431 170 M419 169 Q425 172 429 177',.9,fw*.88);
+   crease(c,'M310 177 Q328 189 347 177 M380 177 Q400 188 418 177',1.12,fw*.85);
+   raised(c,'M312 180 Q327 191 343 180 M383 180 Q399 189 416 180',.7,fw*.57);
+   crease(c,'M343 226 Q357 231 372 227 M344 244 Q359 250 376 245',1.25,fw*.69);
+   raised(c,'M346 231 Q358 235 371 231',.76,fw*.48);
+   line(c,'M287 131 Q284 151 286 175 Q289 190 296 203',rimLine,1.35);
+ },true);
+ // Hair mass and silver individual strands. Alternate hair styles are real
+ // geometry rather than color variations of a single silhouette.
+ add('hair','head',[359,103],13,.8,c=>{
+   const cap='M281 152 Q275 119 284 93 Q298 49 345 42 Q389 35 417 63 Q446 90 443 126 L438 147 Q428 108 417 95 Q407 98 391 95 Q369 81 345 89 Q314 98 300 115 Q294 133 289 152Z';
+   path(c,cap,grad(c,288,59,437,148,[[0,greyLight],[.34,grey],[.73,greyDark],[1,mix(greyDark,'#251c25',.5)]]));
+   const rand=random(587);clip(c,cap,()=>{
+     for(let i=0;i<118*hair.detail;i++){
+      const x=290+rand()*150,y=50+rand()*92,r=3+rand()*7;line(c,`M${x-3} ${y+6} q-4 -${r} 5 -${r} q7 3 0 8`,alpha(i%3===0?greyLight:greyDark,.4+rand()*.35),.7+rand()*.8);
+     }
+   });
+   // wisps at the temples
+   for(let i=0;i<11*hair.detail;i++){line(c,`M${289+i*.85} ${129+i*.4} q-5 7 -2 15`,alpha(greyLight,.63),.7);}
+   if(hair.style==='bun'){
+     oval(c,298,64,42,35,grad(c,262,38,332,93,[[0,greyLight],[.44,grey],[1,greyDark]]));
+     for(let i=0;i<37*hair.detail;i++){let a=i/37*Math.PI*2,x=298+34*Math.cos(a),y=63+26*Math.sin(a);line(c,`M${x} ${y} q-9 -8 -12 0 q8 8 12 0`,alpha(i%3?greyDark:greyLight,.65),1.1);}
+   }else if(hair.style==='curls'){
+     for(let i=0;i<30;i++){
+      let a=Math.PI+i/29*Math.PI,x=363+77*Math.cos(a),y=113+71*Math.sin(a),r=9+3*Math.sin(i*1.9);
+      oval(c,x,y,r,r*.93,grad(c,x-r,y-r,x+r,y+r,[[0,greyLight],[.5,grey],[1,greyDark]]));
+      line(c,`M${x-r*.5} ${y} q-2 -${r*.7} ${r*.65} -${r*.55} q5 4 -1 7`,alpha(greyDark,.8),1);
+     }
+   }else{
+    // Hand-tied Caribbean cotton headwrap, dimensional overlapping pleats.
+    const wrapShape='M281 125 Q271 104 278 80 Q289 52 323 45 Q337 29 366 30 Q392 25 413 44 Q439 55 449 78 Q459 100 444 129 Q429 106 407 101 Q378 91 356 105 Q318 100 291 133Z';
+    path(c,wrapShape,grad(c,280,34,446,132,[[0,wrapLight],[.28,wrap],[.51,mix(wrap,wrapLight,.17)],[.78,wrapDark],[1,mix(wrapDark,'#221e2a',.3)]]));
+    clip(c,wrapShape,()=>{
+      path(c,'M276 83 Q306 49 354 49 Q411 45 451 83 Q441 67 411 49 Q355 22 313 45Z',grad(c,282,57,446,71,[[0,wrapLight],[.43,wrap],[1,wrapDark]]));
+      path(c,'M279 103 Q319 62 350 61 Q388 49 436 79 Q421 69 392 71 Q350 80 326 105 Q299 124 286 130Z',grad(c,280,95,409,71,[[0,wrapDark],[.38,wrapLight],[.75,wrap],[1,wrapDark]]));
+      path(c,'M287 126 Q344 88 367 77 Q413 57 449 99 L443 128 Q423 100 390 101 Q357 101 334 110 Q311 117 291 133Z',grad(c,288,105,449,110,[[0,wrapLight],[.28,wrap],[.6,wrapDark],[.81,wrapLight],[1,wrapDark]]));
+      path(c,'M338 36 Q355 24 373 30 L388 40 Q376 63 365 77 Q355 65 345 52 Z',grad(c,338,32,390,72,[[0,wrapLight],[.33,wrap],[1,wrapDark]]));
+      if(hair.wrapPattern!=='solid'){
+        for(let i=0;i<11;i++){let y=45+i*8;line(c,`M280 ${y+25} Q355 ${y-11} 446 ${y+6}`,alpha(mix(accent,'#e2ba7b',.3),.27*hair.detail),i%3===0?2.3:1);}
+        if(hair.wrapPattern==='madras')for(let i=0;i<12;i++){
+          const x=270+i*17;line(c,`M${x} 25 Q${x+16} 66 ${x+52} 133`,alpha(i%3===0?wrapDark:accent,.20*hair.detail),i%3===0?7.5:2.2);
+          line(c,`M${x+4} 25 Q${x+20} 66 ${x+56} 133`,alpha(wrapLight,.24*hair.detail),.8);
+        }
+      }
+      const r=random(44);for(let i=0;i<180*hair.detail;i++){let x=280+170*r(),y=32+97*r();oval(c,x,y,.65+r()*.7,.4,alpha(accent,.37));}
+      for(const d of ['M281 103 Q324 68 355 63 Q391 50 439 79','M289 124 Q320 109 351 88 Q412 68 445 102','M342 34 Q351 58 367 74','M373 31 Q389 42 381 53'])line(c,d,alpha(wrapDark,.7),1.45);
+      line(c,'M280 82 Q301 56 328 49',rimLine,1.5);
+    });
+   }
+ },true);
+ // Independent eye surfaces: restrained human-sized eyes, soft iris material,
+ // moist lower lid and eyelash line; not the oversize Kai pupils.
+ for(const [side,x,eyeW,tilt] of [['l',328,21,-1],['r',400,19,2]]){
+   add('eye_'+side,'head',[x,156],14,.88,c=>{
+     c.save();c.translate(x,156);c.scale(1,face.eyes*(1-.12*age));c.translate(-x,-156);
+     const upper=148+age*3.2;
+     const eye=`M${x-eyeW} ${156+tilt} Q${x-11} ${upper-1} ${x} ${upper} Q${x+12} ${upper} ${x+eyeW} 156 Q${x+8} 163 ${x} 163 Q${x-12} 163 ${x-eyeW} ${156+tilt}Z`;
+     path(c,eye,grad(c,x,148,x,164,[[0,'#8c776e'],[.4,'#e1d2b9'],[1,'#a89286']]));
+     clip(c,eye,()=>{
+       oval(c,x+3,156,8.2,8.7,grad(c,x-3,149,x+9,162,[[0,mix(face.iris,'#18151c',.28)],[.5,mix(face.iris,light.key,.28)],[1,mix(face.iris,'#1c171c',.62)]]),'#302322',.7);
+       oval(c,x+3.5,156,3.9,5,'#18191d');oval(c,x+.7,153,1.7,1.65,alpha('#fff4e4',.9));oval(c,x+6,159.8,.6,.7,alpha('#e4c69a',.65));
+     });
+     line(c,`M${x-eyeW} ${156+tilt} Q${x-11} ${upper-1} ${x} ${upper} Q${x+12} ${upper} ${x+eyeW} 156`,mix(shadow,'#18171e',.45),1.6);
+     line(c,`M${x-eyeW+2} ${156+tilt+1} Q${x} 168 ${x+eyeW-1} 157`,mix(shadow,tone,.35),.88);
+     line(c,`M${x-eyeW+3} 151 Q${x} ${143+age*2} ${x+eyeW-3} 151`,alpha(shadow,.48),.83);
+     line(c,`M${x-eyeW+4} 164 Q${x} 167 ${x+eyeW-4} 161`,alpha(highlight,.56),.74);
+     c.restore();
+   },true);
+ }
+ add('mouth','head',[374,213],15,.94,c=>{
+   c.save();c.translate(374,213);c.scale(1,face.lips);c.translate(-374,-213);
+   // Subtle smile, age-softened upper lip and fuller light-catching lower lip.
+   path(c,'M349 210 Q359 205 368 207 Q375 204 382 207 Q391 205 399 210 Q393 220 375 223 Q360 222 349 210Z',
+     grad(c,365,204,380,224,[[0,mix(tone,'#622f36',.63)],[.43,mix(tone,'#4f2a32',.42)],[.72,mix(highlight,'#a95a57',.44)],[1,mix(tone,shadow,.35)]]));
+   path(c,'M350 210 Q362 211 374 210 Q384 211 398 210 Q390 215 375 216 Q362 215 350 210Z',mix(shadow,'#31191f',.26));
+   path(c,'M357 211 Q375 212 392 211 Q386 213 375 213 Q365 213 357 211Z',alpha('#bda894',.6));
+   line(c,'M361 219 Q373 222 387 218',alpha(highlight,.61),.9);
+   line(c,'M351 209 Q360 204 368 207 Q375 204 382 207 Q390 206 398 209',alpha(shadow,.54),.8);
+   for(let i=0;i<7*wrinkles;i++){let x=360+i*4.8;line(c,`M${x} 218 l.7 2`,alpha(shadow,.23),.6);}
+   c.restore();
+ },true);
+ if(wardrobe.jewellery==='gold')add('earring','head',[279,184],16,.91,c=>{
+   oval(c,278,184,3.4,3.9,grad(c,275,180,282,187,[[0,'#ffe5a6'],[.54,gold],[1,'#6c4c31']]));
+   const g=grad(c,272,189,288,209,[[0,'#f5d799'],[.4,gold],[.62,'#7c562c'],[1,'#f5c975']]);
+   oval(c,277,199,7,12,null,g,2.8);line(c,'M272 193 Q268 205 275 209',alpha('#fff1b7',.7),.85);
+ },true);
+ // Underlying head layers use the same x+shear transform as part pivots.
+ function layerMatrix(c,layer,scale){
+   c.scale(scale,scale);c.translate(360+shear*1126,1126*(1-sy));
+   c.transform(layer.head?1+(body.build-1)*.28:body.build,0,-shear,sy,0,0);c.translate(-360,0);
+   // transform x=(x-360)*build + 360+shear*(1126-y)
+ }
+ const factor=motion.energy, pace=motion.pace;
+ const track=(d,loop,tracks)=>({duration:d/pace,loop,tracks:Object.fromEntries(Object.entries(tracks).map(([b,tr])=>[b,Object.fromEntries(Object.entries(tr).map(([k,keys])=>[k,keys.map(([t,...val])=>[t/pace,...val.map(v=>k==='scale'?1+(v-1)*(b.startsWith('eye_')?1:factor):v*factor)])]))]))});
+ const blink=.21;
+ const animations={
+   idle:track(4.8,true,{body:{scale:[[0,1,1],[2.4,1,1.008],[4.8,1,1]]},head:{rotate:[[0,0],[1.6,.65],[3.6,-.5],[4.8,0]]},arm_l:{rotate:[[0,0],[2.4,1.3],[4.8,0]]},skirt:{rotate:[[0,0],[2.4,.35],[4.8,0]]}}),
+   blink:track(blink,false,{eye_l:{scale:[[0,1,1],[.085,1,.04],[blink,1,1]]},eye_r:{scale:[[0,1,1],[.085,1,.04],[blink,1,1]]}}),
+   nod:track(1.3,false,{head:{rotate:[[0,0],[.45,5],[.85,-1.8],[1.3,0]],translate:[[0,0,0],[.45,0,5],[1.3,0,0]]}}),
+   listen:track(2.8,false,{head:{rotate:[[0,0],[.45,-4.5],[2,-4.5],[2.8,0]],translate:[[0,0,0],[.45,2,-1],[2,2,-1],[2.8,0,0]]}}),
+   gesture:track(2.4,false,{arm_l:{rotate:[[0,0],[.7,-28],[1.5,-25],[2.4,0]]},forearm_l:{rotate:[[0,0],[.7,-52],[1.5,-42],[2.4,0]]},hand_l:{rotate:[[0,0],[1,13],[2.4,0]]},head:{rotate:[[0,0],[.9,2.4],[2.4,0]]}}),
+   concern:track(2.3,false,{head:{rotate:[[0,0],[.7,4],[1.5,4],[2.3,0]],translate:[[0,0,0],[.7,0,3],[2.3,0,0]]},arm_r:{rotate:[[0,0],[.75,8.5],[2.3,0]]}}),
+   walk:track(1.9,true,{thigh_l:{rotate:[[0,-11],[.95,11],[1.9,-11]]},thigh_r:{rotate:[[0,11],[.95,-11],[1.9,11]]},shin_l:{rotate:[[0,0],[.45,-14],[.95,0],[1.9,0]]},shin_r:{rotate:[[0,0],[.95,0],[1.4,-14],[1.9,0]]},arm_l:{rotate:[[0,7],[.95,-7],[1.9,7]]},arm_r:{rotate:[[0,-7],[.95,7],[1.9,-7]]},skirt:{rotate:[[0,-1.8],[.95,1.8],[1.9,-1.8]]},body:{translate:[[0,0,0],[.48,0,-4],[.95,0,0],[1.43,0,-4],[1.9,0,0]]}})
+ };
+ return {p,layers,transform,layerMatrix,animations};
+}
+
+function paintedGrain(ctx,width,height,offsetX=0,offsetY=0){
+ const image=ctx.getImageData(0,0,width,height),d=image.data;
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+   const i=(y*width+x)*4;if(d[i+3]<80)continue;
+   let h=Math.imul(x+offsetX+1,374761393)^Math.imul(y+offsetY+1,668265263);
+   h=Math.imul(h^(h>>>13),1274126177);const a=((h>>>25)&15)-7.5;
+   const delta=a*.58;
+   d[i]=clamp(d[i]+delta,0,255);d[i+1]=clamp(d[i+1]+delta*.84,0,255);d[i+2]=clamp(d[i+2]+delta*.72,0,255);
+ }
+ ctx.putImageData(image,0,0);
+}
+export function previewHuman(graph,target,{closeup=false}={}){
+ const m=paintHumanModel(graph),scale=Math.min(target.width/W,target.height/H);
+ const c=target.getContext('2d');c.clearRect(0,0,target.width,target.height);
+ c.save();
+ if(closeup){
+  // Close portrait: same actual painted head, not a separate concept image.
+  const stretch=Math.min(target.width/260,target.height/345);
+  c.translate(target.width/2-360*stretch,target.height/2-185*stretch);
+  for(const l of [...m.layers].sort((a,b)=>a.z-b.z)){c.save();m.layerMatrix(c,l,stretch);l.paint(c);c.restore();}
+ }else{
+  c.translate((target.width-W*scale)/2,(target.height-H*scale)/2);
+  for(const l of [...m.layers].sort((a,b)=>a.z-b.z)){c.save();m.layerMatrix(c,l,scale);l.paint(c);c.restore();}
+ }
+ c.restore();paintedGrain(c,target.width,target.height);return m.p;
+}
+
+export function compileHuman(graph){
+ const m=paintHumanModel(graph),scale=1.35,width=Math.round(W*scale),height=Math.round(H*scale),base=canvas(width,height),bc=base.getContext('2d');
+ const bones=[{name:'root',parent:null,pivot:[360*scale,1126*scale]}],parts=[];
+ // Crop each alpha layer for memory-efficient 2.5D; use the same geometry and
+ // coordinates as the node preview. Embedded PNGs work with the existing renderer.
+ for(const l of [...m.layers].sort((a,b)=>a.z-b.z)){
+   const cn=canvas(width,height),ctx=cn.getContext('2d',{willReadFrequently:true});
+   m.layerMatrix(ctx,l,scale);l.paint(ctx);
+   const data=ctx.getImageData(0,0,width,height).data;
+   let left=width,top=height,right=0,bottom=0;
+   for(let y=0;y<height;y++)for(let x=0;x<width;x++)if(data[(y*width+x)*4+3]>0){if(x<left)left=x;if(y<top)top=y;if(x>right)right=x;if(y>bottom)bottom=y;}
+   if(left>right||top>bottom)throw Error('Character layer is empty: '+l.name);
+   const crop=canvas(right-left+1,bottom-top+1),cropCtx=crop.getContext('2d',{willReadFrequently:true});cropCtx.drawImage(cn,left,top,crop.width,crop.height,0,0,crop.width,crop.height);
+   paintedGrain(cropCtx,crop.width,crop.height,left,top);bc.drawImage(crop,left,top);
+   bones.push({name:l.name,parent:l.parent,pivot:m.transform(...l.pivot,l.head).map(n=>n*scale)});
+   parts.push({name:l.name,bone:l.name,x:left,y:top,w:crop.width,h:crop.height,z:l.z,depth:l.depth,art:crop.toDataURL('image/png')});
+ }
+ const rig=validateChibiRig({format:'chibirig',version:1,mode:'authored',canvas:{w:width,h:height},bones,parts,
+   animations:m.animations,clips:[{name:'idle',start:0,duration:60},{name:'blink',start:2.1,duration:m.animations.blink.duration},{name:'blink',start:5.9,duration:m.animations.blink.duration}],
+   meta:{tool:'LMMI painted human graph',characterComposition:validateHumanGraph(JSON.parse(JSON.stringify(graph)),true)}});
+ return {rig,art:base.toDataURL('image/png'),height:m.p.body.height};
+}

@@ -1,0 +1,109 @@
+import {cloneComposition,validateComposition,connectComposition,evaluateComposition} from './typed-composition.mjs';
+
+// Reusable, versioned human character component inputs. All fields feed the
+// same local painter/rig compiler, whether edited through nodes or another UI.
+const range=(label,min,max,step,value)=>({kind:'range',label,min,max,step,value});
+const color=(label,value)=>({kind:'color',label,value});
+const choice=(label,values,value)=>({kind:'select',label,values,value});
+export const humanComponents={
+ body:{title:'Body & proportions',port:'body',fields:{
+    height:range('Height (m)',1.38,1.9,.01,1.58),build:range('Body fullness',.82,1.23,.01,1.14),
+    lean:range('Posture',-4,4,.1,1.3)}},
+ face:{title:'Face & age',port:'face',fields:{
+    age:range('Age',35,90,1,74),cheeks:range('Cheek fullness',.8,1.2,.01,1.06),jaw:range('Jaw width',.85,1.15,.01,1.04),
+    eyes:range('Eye aperture',.78,1.18,.01,.88),iris:color('Iris colour','#51382b'),nose:range('Nose width',.78,1.28,.01,1.08),
+    lips:range('Lip fullness',.78,1.25,.01,1.02)}},
+ skin:{title:'Skin & materials',port:'skin',fields:{
+    tone:color('Base complexion','#885039'),warmth:range('Warm undertone',0,1,.02,.62),
+    texture:range('Skin detail',0,1,.02,.66)}},
+ hair:{title:'Hair & headwear',port:'hair',fields:{
+    style:choice('Hair style',[['wrap','Headwrap & silver temples'],['bun','Silver natural bun'],['curls','Short natural curls']],'wrap'),
+    hair:color('Hair color','#b5aaa0'),wrap:color('Headwrap color','#ae492e'),wrapPattern:choice('Headwrap weave',[['madras','Madras-inspired check'],['woven','Woven stripe'],['solid','Solid cotton']],'madras'),
+    detail:range('Hair / fabric detail',0,1,.05,.85)}},
+ wardrobe:{title:'Wardrobe',port:'wardrobe',fields:{
+    dress:color('Cotton dress','#255f5c'),accent:color('Textile accent','#d3af6b'),
+    pattern:choice('Textile',[['botanical','Botanical print'],['stripe','Woven stripe'],['solid','Solid cotton']],'botanical'),
+    jewellery:choice('Jewellery',[['gold','Gold earrings'],['none','None']],'gold')}},
+ light:{title:'Dimensional lighting',port:'light',fields:{
+    key:color('Key light','#ffce97'),fill:color('Shadow tint','#384267'),
+    strength:range('Key intensity',.2,1,.02,.76),rim:range('Rim intensity',0,1,.02,.42)}},
+ motion:{title:'Rig & performance',port:'motion',fields:{
+    pace:range('Performance pace',.65,1.35,.05,.85),energy:range('Motion amplitude',.3,1,.05,.55)}}
+};
+const fieldsDefault=type=>Object.fromEntries(Object.entries(humanComponents[type].fields).map(([k,v])=>[k,v.value]));
+function validateFields(type,p){
+  const fields=humanComponents[type].fields;
+  if(Object.keys(p).length!==Object.keys(fields).length)throw Error('Character component parameters are incomplete.');
+  for(const [k,f] of Object.entries(fields)){
+    const v=p[k];
+    if(f.kind==='range'?typeof v!=='number'||!Number.isFinite(v)||v<f.min||v>f.max:
+       f.kind==='color'?typeof v!=='string'||!/^#[0-9a-f]{6}$/i.test(v):
+       !f.values.some(([id])=>id===v))throw Error('Invalid '+f.label+'.');
+  }
+}
+export const humanTypes=Object.freeze({
+  ...Object.fromEntries(Object.entries(humanComponents).map(([id,c])=>[id,{inputs:{},outputs:{value:'human.'+c.port},
+    validate:p=>validateFields(id,p),evaluate:p=>({value:{...p}})}])),
+  assemble:{inputs:Object.fromEntries(Object.keys(humanComponents).map(k=>[k,'human.'+k])),
+    outputs:{character:'human.rig'},validate:p=>{if(Object.keys(p).length)throw Error('Invalid output parameters.');},
+    evaluate:(_,inputs)=>({character:inputs})}
+});
+export const humanGraphKind='lightek.character-composition';
+export function newHumanGraph(template='granny'){
+  const nodes=Object.keys(humanComponents).map((type,i)=>({id:type,type,params:fieldsDefault(type),position:[16,16+i*76]}));
+  nodes.push({id:'assemble',type:'assemble',params:{},position:[265,184]});
+  if(template==='adult'){
+    nodes.find(n=>n.id==='face').params.age=46;
+    nodes.find(n=>n.id==='hair').params={style:'bun',hair:'#352820',wrap:'#ae492e',wrapPattern:'madras',detail:.85};
+    nodes.find(n=>n.id==='body').params.build=1;
+  }
+  return {format:humanGraphKind,version:1,template,nodes,edges:Object.keys(humanComponents).map(type=>
+    ({from:{node:type,port:'value'},to:{node:'assemble',port:type}}))};
+}
+export function validateHumanGraph(doc,complete=false){
+  if(doc?.format!==humanGraphKind||!['granny','adult'].includes(doc.template))throw Error('Choose a version 1 human character composition.');
+  validateComposition(doc,humanTypes,{complete,outputId:'assemble'});
+  if(doc.nodes.filter(n=>n.type==='assemble').length!==1||!doc.nodes.some(n=>n.id==='assemble'&&n.type==='assemble'))
+    throw Error('A character composition needs one rig output.');
+  if(doc.nodes.length>32)throw Error('Too many character component variants.');
+  return doc;
+}
+export const evaluateHumanGraph=doc=>{validateHumanGraph(doc,true);return evaluateComposition(doc,humanTypes,'assemble').character;};
+export function humanEdit(doc,id,field,value){
+  const next=cloneComposition(doc),node=next.nodes.find(n=>n.id===id);
+  if(!node||!Object.prototype.hasOwnProperty.call(humanComponents[node.type]?.fields??{},field))throw Error('Select an editable component.');
+  node.params[field]=value;return validateHumanGraph(next);
+}
+export function humanConnect(doc,source,port){
+  return validateHumanGraph(connectComposition(doc,humanTypes,source?{node:source,port:'value'}:null,{node:'assemble',port}));
+}
+// A blank composition is an editable incomplete graph, never a fake render.
+export function emptyHumanGraph(template='granny'){
+  const next=newHumanGraph(template);
+  next.nodes=next.nodes.filter(n=>n.type==='assemble');next.edges=[];
+  return validateHumanGraph(next);
+}
+export function addHumanComponent(doc,type,params){
+  if(!Object.prototype.hasOwnProperty.call(humanComponents,type))throw Error('Select a character component.');
+  const next=cloneComposition(doc),base=newHumanGraph(doc.template).nodes.find(n=>n.type===type);
+  let id=type,suffix=2;while(next.nodes.some(n=>n.id===id))id=type+'_'+suffix++;
+  let top=16;while(next.nodes.some(n=>n.type!=='assemble'&&Math.abs(n.position[0]-16)<205&&Math.abs(n.position[1]-top)<70))top+=76;
+  const n={id,type,params:cloneComposition(params??base.params),position:[16,top]};
+  next.nodes.push(n);return {doc:validateHumanGraph(next),id};
+}
+export function addHumanVariant(doc,id){
+  const node=doc.nodes.find(n=>n.id===id);
+  if(!node||node.type==='assemble')throw Error('Select a source component to duplicate.');
+  return addHumanComponent(doc,node.type,node.params);
+}
+export function removeHumanNode(doc,id){
+  const next=cloneComposition(doc),node=next.nodes.find(n=>n.id===id);
+  if(!node||node.type==='assemble')throw Error('Keep the character output in the graph.');
+  next.nodes=next.nodes.filter(n=>n.id!==id);next.edges=next.edges.filter(e=>e.from.node!==id&&e.to.node!==id);
+  return validateHumanGraph(next);
+}
+export function moveHumanNode(doc,id,x,y){
+  const next=cloneComposition(doc),node=next.nodes.find(n=>n.id===id);
+  if(!node)throw Error('Unknown component.');
+  node.position=[Math.max(0,Math.min(4096,x)),Math.max(0,Math.min(4096,y))];return validateHumanGraph(next);
+}

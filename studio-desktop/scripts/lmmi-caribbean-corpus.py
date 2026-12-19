@@ -31,6 +31,27 @@ def module(filename):
 def sha(data):
     return hashlib.sha256(data).hexdigest()
 
+def audition_diagnosis(folder, family):
+    """Verify the locally produced signal candidate before displaying it."""
+    if family not in ('male','female'):raise ValueError('Invalid audition family')
+    source=folder/(family+'.wav')
+    report=json.loads((folder/(family+'.wav.self-diagnosis.json')).read_text())
+    if not isinstance(report,dict):raise ValueError('Invalid signal diagnosis receipt')
+    state=report.get('status')
+    if (state not in ('no_supported_repair','retain_original','signal_repair_candidate')
+        or report.get('evidence')!='signal_measurement_only'
+        or report.get('rendererEvidence')!='reviewed_speech'
+        or report.get('sourceSha256')!=sha(source.read_bytes())
+        or report.get('releaseAuthorized') is not False or report.get('founderAcceptance') is not False):
+        raise ValueError('Invalid signal diagnosis receipt')
+    candidate=folder/(family+'.wav.candidate.wav')
+    if state=='signal_repair_candidate':
+        if not candidate.is_file() or report.get('candidateSha256')!=sha(candidate.read_bytes()):
+            raise ValueError('Signal candidate integrity check failed')
+    elif candidate.exists() or report.get('candidateSha256') is not None:
+        raise ValueError('Unexpected signal candidate')
+    return {'status':state,'candidate':state=='signal_repair_candidate'}
+
 def write(path, value):
     tmp = path.with_name(path.name + '.tmp')
     tmp.write_text(json.dumps(value, indent=2, ensure_ascii=False, allow_nan=False)+'\n')
@@ -649,9 +670,11 @@ class Corpus:
                 write(request,{'speech':speech if mixed else speech[0],
                                'voiceDesign':{'family':family,'seed':seed,'name':'Lightek original '+family},
                                'requireLearnedTransitions':True,'requireLearnedConversation':True,'requireLearnedImmersion':True})
-                subprocess.run(['node',str(HERE/'lmmi-render-acoustic.mjs'),str(model),str(request),str(folder/(family+'.wav'))],
+                subprocess.run(['node',str(HERE/'lmmi-render-acoustic.mjs'),str(model),str(request),str(folder/(family+'.wav')),'--self-diagnose'],
                                check=True,capture_output=True,timeout=120)
-            return {'folder':folder.name,'files':['male.wav','female.wav'],'founder_acceptance':False}
+            return {'folder':folder.name,'files':['male.wav','female.wav'],
+                    'diagnosis':{family:audition_diagnosis(folder,family) for family in ('male','female')},
+                    'founder_acceptance':False}
         except subprocess.CalledProcessError as e:
             shutil.rmtree(folder,ignore_errors=True)
             # Surface the missing coverage error, not a fabricated voice or raw stack.
@@ -660,3 +683,4 @@ class Corpus:
             raise ValueError(reason[:300]) from e
         except Exception:
             shutil.rmtree(folder,ignore_errors=True);raise
+

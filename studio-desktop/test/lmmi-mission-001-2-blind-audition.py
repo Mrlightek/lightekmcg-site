@@ -69,6 +69,22 @@ class TestBlind(unittest.TestCase):
         self.assertTrue(all(g["pilot_status"]=="insufficient_evidence" for g in r["groups"]))
         wav=next((folder/"listener").glob("*.wav"));wav.write_bytes(b"tampered")
         with self.assertRaises(ValueError):b.score_packet(folder,[response],self.root)
+    def test_candidate_packet(self):
+        candidate=self.root/"candidate.json"
+        candidate.write_text(json.dumps({"evidence":"reviewed_speech","acceptance":"research_only","corpus_sha256":"fake","correction":"mock"}))
+        original=b.digest(self.root/"ht-native-model.json")
+        folder=b.build(self.c,PLAN,render=self.c.render,alternative_model=candidate)
+        private=folder/"private"
+        m=json.loads((private/"manifest.json").read_text())
+        self.assertEqual({t["condition"] for t in m},{"immersion","candidate"})
+        self.assertEqual(b.digest(private/"candidate-model.json"),b.digest(candidate))
+        self.assertEqual(b.digest(self.root/"ht-native-model.json"),original)
+        response=self.root/"responses.json"
+        response.write_text(json.dumps([{"trial_id":t["trial_id"],"listener_id":"one","transcript":t["references"][0],
+            "intelligibility":4,"naturalness":4,"regional_credibility":4,"continuity":4} for t in m]))
+        b.checked_packet(folder,[response],self.root)
+        (private/"candidate-model.json").write_text("{}")
+        with self.assertRaises(ValueError):b.checked_packet(folder,[response],self.root)
     def test_missing_and_fixture(self):
         self.c.evidence="synthetic_fixture"
         with self.assertRaises(ValueError):b.build(self.c,PLAN)

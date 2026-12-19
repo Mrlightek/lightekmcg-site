@@ -22,7 +22,7 @@ function arrange(score,recordings,selection){
     Math.min(96,Math.max(24,...(lane?.notes.map(note=>note.pitch)??[72]))+2)-i).filter(pitch=>pitch>=0);
   const graph='<div class="music-graph" aria-label="Composition dependencies">'+
     '<div><b>'+e(pattern.name)+'</b><small>Reusable pattern</small>'+
-    form('music-connect',hidden('id',part.id)+'<label>Pattern source<select name="pattern">'+score.patterns
+    form('music-connect',hidden('id',part.id)+'<label>Pattern source<select name="pattern" aria-label="Pattern source">'+score.patterns
       .filter(item=>item.bars===pattern.bars).map(item=>option(item.id,item.name,pattern.id)).join('')+
       '</select></label>','Connect')+'</div><span aria-hidden="true">→</span>'+
     '<div><b>'+e(track.name)+'</b><small>Instrument track</small></div><span aria-hidden="true">→</span>'+

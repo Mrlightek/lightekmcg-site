@@ -435,3 +435,34 @@ body.daw-mode #creator-toggle{display:none}
 .rhythm-level{display:flex;gap:3px;align-items:center}.rhythm-level input{width:65px;min-width:0}.rhythm-level button{padding:4px;font-size:10px}
 .rhythm-footer{justify-content:space-between;align-items:center;color:#9bb9cc;font-size:11px}
 .daw-legacy{border-color:#ad8650!important;color:#ecc982!important;font-size:10px;margin-top:3px}
+/* Rhythm editing: stable controls and a single independently scrolling pad grid.
+   A 32-step bar is paged into two 16-pad views rather than widening the workspace. */
+.daw-main.rhythm-open{grid-template-rows:auto minmax(70px,1fr) auto minmax(280px,3.3fr);min-width:0;min-height:0}
+.daw-main.rhythm-open .daw-editor{display:block;overflow:hidden;padding:6px;min-width:0;min-height:0}
+.daw-main.rhythm-open .rhythm-studio{display:flex;flex-direction:column;height:100%;max-width:100%;min-width:0;min-height:0;box-sizing:border-box;padding:8px!important;overflow:hidden}
+.rhythm-title{flex:none}.rhythm-title h2{margin:0;font-size:16px}
+.rhythm-toolbar{flex:none;align-items:center;margin:5px 0;gap:5px;min-width:0}
+.rhythm-toolbar button,.rhythm-file,.rhythm-page button{font-size:11px;padding:6px 7px}
+.rhythm-settings{align-items:flex-end}.rhythm-settings label{font-size:10px;max-width:140px}
+.rhythm-settings input[type=range]{max-width:76px}.rhythm-settings input[type=number]{width:61px}
+.rhythm-settings select{width:auto;max-width:135px}.rhythm-settings label:first-child select{max-width:140px}
+.rhythm-page{display:flex;flex-wrap:wrap;gap:5px;align-items:center;flex:none;margin:2px 0;color:#b5cddd;font-size:11px}
+.rhythm-page label{display:flex;flex-direction:row;align-items:center;gap:4px;font-size:11px}
+.rhythm-page select{width:auto;min-width:42px}.rhythm-page [aria-pressed=true]{background:#2b6484}
+.rhythm-scroll{flex:1 1 auto;min-height:0;width:100%;max-width:100%;overflow:auto;margin-top:3px;overscroll-behavior:contain}
+.rhythm-grid{min-width:560px;width:100%}
+.rhythm-row{grid-template-columns:minmax(122px,1.6fr) repeat(16,minmax(16px,1fr)) 77px;gap:3px;margin:3px 0}
+.rhythm-beats{position:sticky;top:0;z-index:2;background:#142334;padding:3px 0}
+.rhythm-sound{min-width:0}.rhythm-sound .rhythm-lane-name{display:block;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;background:#23384b;font-size:11px}
+.rhythm-selected .rhythm-lane-name{background:#305e79;border-color:#53a1bf;color:#d4f1fc}
+.rhythm-pad{height:29px;min-width:0}.rhythm-pad.rhythm-hit-selected{outline:2px solid #ffe3a7;outline-offset:-2px}
+.rhythm-level{min-width:0}.rhythm-level input{width:39px;min-width:0}.rhythm-level button{font-size:10px;flex:none}
+.rhythm-footer{margin:3px 0 0;flex:none;justify-content:flex-start}
+.rhythm-inspector{overflow:auto;min-width:0;min-height:0;max-width:100%}
+.rhythm-inspector h4{margin:11px 0 4px;font-size:12px;color:#c4d9eb}
+.rhythm-inspector label{margin:3px 0}.rhythm-inspector .session-fields{display:grid;grid-template-columns:1fr 1fr;gap:5px}.rhythm-inspector input,.rhythm-inspector select{min-width:0;max-width:100%}
+.rhythm-inspector .actions{gap:4px;margin:6px 0}.rhythm-inspector button{font-size:11px;padding:5px 7px}
+.rhythm-event{border:1px solid #355269;background:#192a3c;border-radius:4px;padding:5px;margin-top:5px;display:grid;gap:4px}
+.rhythm-source{margin-bottom:10px}.rhythm-source label{margin:4px 0}.rhythm-source button{white-space:normal}
+@media(max-width:1100px){.daw-main.rhythm-open .rhythm-studio{padding:5px!important}.rhythm-grid{min-width:530px}.rhythm-row{gap:2px;grid-template-columns:116px repeat(16,minmax(15px,1fr)) 68px}}
+.rhythm-phrase-samples{display:grid;gap:6px;margin:10px 0}.rhythm-phrase-samples h3{margin:0;color:#d1e7fa;font-size:12px}.rhythm-phrase-samples .daw-project-card{padding:7px;gap:3px}.rhythm-phrase-samples button{font-size:10px;padding:5px}

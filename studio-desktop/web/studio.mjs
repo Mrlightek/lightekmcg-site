@@ -75,8 +75,8 @@ import {stage,cameraView,defaultTitleStyle,loadArt,pictureFade,renderCaptionMoni
 import {createMetalPreview} from './metal-preview.mjs';
 import {assignedActor,blockScreenplayScene,emptyPlanning,inferBlocking,parseScreenplay,screenplayLimit} from './screenplay.mjs';
 import {beatPresets,emptyPattern} from './score.mjs';
-import {rhythmView} from './rhythm-view.mjs';
-import {newRhythm,copyRhythm,validateRhythm,toggleRhythmHit,changeGrid,changePreset,clearRhythm,hasRhythm} from './rhythm-pattern.mjs';
+import {rhythmView,rhythmLaneInspector,rhythmSourceLibrary,rhythmSampleLibrary,originalPhraseSamples} from './rhythm-view.mjs';
+import {newRhythm,copyRhythm,validateRhythm,toggleRhythmHit,changeGrid,changePreset,clearRhythm,hasRhythm,phraseBars,laneHits,stepEvents,defaultPitch,clearLane,resizePhrase,newRhythmLane,duplicateRhythmLane,deleteRhythmLane,materializeLane,rhythmFromSession,layerRhythm,maxLanes} from './rhythm-pattern.mjs';
 import {amplitudeCues,decode,monoVoiceWav,prepareVoiceAudition,editorialWaveChunks,episodeWaveChunks,makeMix,makeSequenceMix,prepareEditorialPlayback,prepareEpisodePlayback,preparePlayback,prepareSequencePlayback,toData,importGuardianCue,guardianAudio,bouncePatternSource} from './sound.mjs';
 
 async function startStudio() {
@@ -88,7 +88,8 @@ async function startStudio() {
   const musicSession=()=>project.musicSession??emptySession();
   let musicSection=0,musicHistoryProject=null,musicUndo=[],musicRedo=[];
   let musicPane='track',musicLibraryTab='instruments',musicInstrument='tenor-pan',musicPreviewPatch=null,musicStepRecord=false,musicKeyboardOctave=4,musicZoom=1,musicExpanded=false,musicLibraryFilter='';
-  const liveNotes=new Map();let labelPreview=null,musicDrag=null,rhythmPreview=null,rhythmPreviewWanted=false,rhythmEditTrack=null;
+  const liveNotes=new Map();let labelPreview=null,musicDrag=null,rhythmPreview=null,rhythmPreviewWanted=false,rhythmEditTrack=null,rhythmAudition=null;let rhythmBar=0,rhythmHalf=0,rhythmLane=null,rhythmStep=0,rhythmInspect=false,rhythmPreviewBar=false,rhythmSourceSection='all',rhythmSourcePart='all',midnightBeatSource=null;
+  const originalBeatSource=()=>midnightBeatSource??=midnightMas();
   function releaseLive(key){const entry=liveNotes.get(key);if(!entry)return;liveNotes.delete(key);entry.released=true;entry.voice?.release();$('score-workspace').querySelectorAll('[data-live-pitch="'+entry.pitch+'"]').forEach(e=>e.classList.remove('active'));}
   function releaseAllLive(){for(const key of Array.from(liveNotes.keys()))releaseLive(key);}
   async function pressLive(key,pitch){
@@ -100,10 +101,10 @@ async function startStudio() {
     try{entry.voice=await playInstrumentNote(track,pitch,.82,musicSession().sources);if(entry.released)entry.voice.release();}catch(error){releaseLive(key);report(error);}
   }
   function nudgeStep(track,beat,pitch){const n=newNote(pitch,beat,.5,.82);track.performance.notes.push(n);pianoNote=n.id;}
-  function paintMusicCursor(){if(rhythmPreview&&musicPane==='beat'){const p=currentRhythm(),step=Math.floor(rhythmPreview.position()*(musicSession().tempo??90)/60*p.steps/4)%p.steps;for(const el of $('score-workspace').querySelectorAll('[data-rhythm-step]'))el.classList.toggle('current-step',Number(el.dataset.rhythmStep)===step);}
+  function paintMusicCursor(){if(rhythmPreview&&musicPane==='beat'){const p=currentRhythm(),step=Math.floor(rhythmPreview.position()*(musicSession().tempo??90)/60*p.steps/4)%(p.steps*phraseBars(p));for(const el of $('score-workspace').querySelectorAll('[data-rhythm-step]'))el.classList.toggle('current-step',Number(el.dataset.rhythmStep)===step);}
  const position=musicPlayback?.position?.();if(musicPlayback?.ended?.())musicPlayback=null;if(Number.isFinite(position)&&tab==='Music'){for(const lane of $('score-workspace').querySelectorAll('[data-daw-lane]')){const head=lane.querySelector('.daw-playhead');if(head)head.style.left=Math.min(100,position/Number(lane.dataset.scale)*100)+'%';}}}
   setInterval(paintMusicCursor,65);
-  const resetMusicHistory=()=>{if(musicHistoryProject!==project){musicHistoryProject=project;musicUndo=[];musicRedo=[];musicSection=0;musicTrack=null;musicClip=null;musicCursor=0;pianoNote=null;musicPane='track';musicPreviewPatch=null;musicStepRecord=false;rhythmEditTrack=null;}};
+  const resetMusicHistory=()=>{if(musicHistoryProject!==project){musicHistoryProject=project;musicUndo=[];musicRedo=[];musicSection=0;musicTrack=null;musicClip=null;musicCursor=0;pianoNote=null;musicPane='track';musicPreviewPatch=null;musicStepRecord=false;rhythmEditTrack=null;rhythmBar=0;rhythmHalf=0;rhythmLane=null;rhythmStep=0;}};
   let bibleEntry=null,biblePreset='drama';
   let proceduralRecipe='interior',proceduralSeed=1,selectedNle=null;
   const timelineUndo=[],timelineRedo=[];
@@ -249,7 +250,7 @@ async function startStudio() {
   }
 
   function stop() {
-    musicAttempt++;rhythmPreview?.stop();rhythmPreview=null;rhythmPreviewWanted=false;musicPlayback?.stop();musicPlayback=null;labelPreview?.stop();labelPreview=null;releaseAllLive();
+    musicAttempt++;rhythmAudition?.release();rhythmAudition=null;rhythmPreview?.stop();rhythmPreview=null;rhythmPreviewWanted=false;musicPlayback?.stop();musicPlayback=null;labelPreview?.stop();labelPreview=null;releaseAllLive();
     rackAudition?.();rackAudition=null;chunkPreview.pause();
     playbackAttempt++; playing=false;beatPlaying=false;publishIntelligenceActivity();
     if(player) {player.stop();player=null;}
@@ -583,9 +584,13 @@ async function startStudio() {
     if(recordingTake&&recordingTake.project!==project){const take=recordingTake;recordingTake=null;take.capture.cancel().catch(report);}
     if(active){
       resetMusicHistory();if(!musicSession().tracks.some(t=>t.id===musicTrack)&&musicSession().tracks.length)chooseMusicTrack(musicSession());
-      const scroll=$('score-workspace').querySelector('.daw-timeline-scroll'),y=scroll?.scrollTop??0,x=scroll?.scrollLeft??0;
-      $('score-workspace').innerHTML=sessionWorkspace(musicSession(),{trackId:musicTrack,clipId:musicClip,cursor:musicCursor,library:labelMasters,bar:pianoBar,octave:pianoOctave,noteId:pianoNote,recording:!!recordingTake,metrics:masterMetrics,section:musicSection,history:{undo:musicUndo.length,redo:musicRedo.length},pane:musicPane,libraryTab:musicLibraryTab,libraryFilter:musicLibraryFilter,expanded:musicExpanded,instrument:musicInstrument,previewPatch:musicPreviewPatch,stepRecord:musicStepRecord,keyboardOctave:musicKeyboardOctave,zoom:musicZoom,legacyScore:Boolean(project.music||project.scoreNotes?.length),beatUI:rhythmView(currentRhythm(),{editing:!!musicSession().tracks.find(t=>t.rhythm&&t.id===rhythmEditTrack),playing:rhythmPreviewWanted,tempo:musicSession().tempo??90})});
-      const updated=$('score-workspace').querySelector('.daw-timeline-scroll');if(updated){updated.scrollTop=y;updated.scrollLeft=x;}
+      const workspace=$('score-workspace'),selectors=['.daw-timeline-scroll','.rhythm-scroll','.daw-library','.daw-library-content','.rhythm-inspector','.daw-editor'];
+      const positions=selectors.map(q=>{const el=workspace.querySelector(q);return el?[el.scrollLeft,el.scrollTop]:null;});
+      const rhythm=currentRhythm();rhythmBar=Math.min(rhythmBar,phraseBars(rhythm)-1);if(rhythm.steps===16)rhythmHalf=0;
+      if(!rhythm.lanes.some(l=>l.id===rhythmLane))rhythmLane=rhythm.lanes[0]?.id;
+      rhythmStep=Math.max(rhythmBar*rhythm.steps,Math.min(rhythmStep,(rhythmBar+1)*rhythm.steps-1));
+      $('score-workspace').innerHTML=sessionWorkspace(musicSession(),{trackId:musicTrack,clipId:musicClip,cursor:musicCursor,library:labelMasters,bar:pianoBar,octave:pianoOctave,noteId:pianoNote,recording:!!recordingTake,metrics:masterMetrics,section:musicSection,history:{undo:musicUndo.length,redo:musicRedo.length},pane:musicPane,libraryTab:musicLibraryTab,libraryFilter:musicLibraryFilter,expanded:musicExpanded,instrument:musicInstrument,previewPatch:musicPreviewPatch,stepRecord:musicStepRecord,keyboardOctave:musicKeyboardOctave,zoom:musicZoom,legacyScore:Boolean(project.music||project.scoreNotes?.length),beatUI:rhythmView(currentRhythm(),{editing:!!musicSession().tracks.find(t=>t.rhythm&&t.id===rhythmEditTrack),playing:rhythmPreviewWanted,tempo:musicSession().tempo??90,bar:rhythmBar,half:rhythmHalf,laneId:rhythmLane,step:rhythmStep,inspect:rhythmInspect,previewBar:rhythmPreviewBar}),rhythmInspector:rhythmLaneInspector(rhythm,{laneId:rhythmLane,step:rhythmStep,sources:musicSession().sources,tempo:musicSession().tempo??90}),rhythmLibrary:musicLibraryTab==='projects'?rhythmSourceLibrary(originalBeatSource(),{section:rhythmSourceSection,part:rhythmSourcePart}):'',rhythmSamples:musicLibraryTab==='samples'?rhythmSampleLibrary(musicLibraryFilter):''});
+      selectors.forEach((q,i)=>{const el=workspace.querySelector(q);if(el&&positions[i]){el.scrollLeft=positions[i][0];el.scrollTop=positions[i][1];}});
       if(!labelLoaded&&!labelLoading)refreshLabel().catch(report);
     }
   }
@@ -603,31 +608,79 @@ async function startStudio() {
   const musicClone=()=>{const s=musicSession();return {...s,sources:s.sources.map(a=>({...a})),tracks:s.tracks.map(t=>({...t,clips:t.clips.map(c=>({...c})),...(t.fx?{fx:{...t.fx}}:{}),...(t.automation?{automation:Object.fromEntries(Object.entries(t.automation).map(([key,points])=>[key,points.map(p=>({...p}))]))}:{}),...(t.rhythm?{rhythm:{...t.rhythm,pattern:copyRhythm(t.rhythm.pattern)}}:{}),...(t.performance?{performance:{...t.performance,notes:t.performance.notes.map(n=>({...n}))}}:{})})),...(s.rhythmDraft?{rhythmDraft:copyRhythm(s.rhythmDraft)}:{}),...(s.mastering?{mastering:{...s.mastering}}:{}),...(s.markers?{markers:s.markers.map(m=>({...m}))}:{})};};
   function currentRhythm(s=musicSession()){return s.tracks.find(t=>t.id===rhythmEditTrack&&t.rhythm)?.rhythm.pattern??s.rhythmDraft??newRhythm();}
   async function startRhythmPreview(){
-    const s=musicSession(),p=copyRhythm(currentRhythm(s));if(!hasRhythm(p)){stop();drawScoreWorkspace();status('Add a drum hit or choose a starter rhythm.');return;}
+    const s=musicSession(),p=copyRhythm(currentRhythm(s));if(!hasRhythm(p)){stop();drawScoreWorkspace();status('Add a hit or choose a starter rhythm.');return;}
     const track=s.tracks.find(t=>t.id===rhythmEditTrack&&t.rhythm);
-    p.bars=1;const temp=emptySession();temp.tempo=s.tempo??90;temp.sources=s.sources;temp.masterDb=s.masterDb;
+    const count=phraseBars(p);p.bars=count;const temp=emptySession();temp.tempo=s.tempo??90;temp.sources=s.sources;temp.masterDb=s.masterDb;temp.mastering=s.mastering;
     temp.tracks=[track?{...track,mute:false,solo:false,rhythm:{startBeat:0,pattern:p},automation:undefined}:newRhythmTrack(p)];
+    const from=rhythmPreviewBar?rhythmBar*240/temp.tempo:0,duration=(rhythmPreviewBar?1:count)*240/temp.tempo;
     stop();rhythmPreviewWanted=true;const attempt=musicAttempt;drawScoreWorkspace();status('Preparing rhythm preview…');
-    try{const pb=await playMusicSession(temp,0,null,{duration:240/temp.tempo,loop:true});if(attempt!==musicAttempt||tab!=='Music'||musicPane!=='beat'){pb.stop();return;}rhythmPreview=pb;status('Rhythm preview playing');}
+    try{const pb=await playMusicSession(temp,from,null,{duration,loop:true});if(attempt!==musicAttempt||tab!=='Music'||musicPane!=='beat'){pb.stop();return;}rhythmPreview=pb;status('Rhythm preview playing');}
     catch(error){if(attempt===musicAttempt){rhythmPreviewWanted=false;drawScoreWorkspace();throw error;}}
   }
   function editRhythm(mutator){const resume=rhythmPreviewWanted,s=musicClone(),track=s.tracks.find(t=>t.id===rhythmEditTrack&&t.rhythm);let p;if(track){p=track.rhythm.pattern;}else{p=s.rhythmDraft??=newRhythm();}mutator(p,s);validateRhythm(p);commitMusic(s);if(resume)startRhythmPreview().catch(report);}
-  async function auditionRhythmLane(lane){const s=musicSession(),t=newTrack(lane.name);t.gainDb=Math.max(-48,20*Math.log10(Math.max(.004,lane.level)));t.pan=lane.pan;t.performance={patch:lane.patch,notes:[],...(lane.patch==='custom'?{sourceId:lane.sourceId,root:null}:{})};const v=await playInstrumentNote(t,60,.95,s.sources);setTimeout(()=>v.release(),250);}
-  function installRhythmSample(s,a,laneId=null){const p=s.rhythmDraft??=newRhythm();let lane=p.lanes.find(l=>l.id===laneId);if(!lane){if(p.lanes.length>=16)throw Error('The rhythm kit has 16 sounds. Replace an existing sound.');lane={id:id(),name:'Sample',patch:'custom',level:.8,pan:0,mute:false,hits:[]};p.lanes.push(lane);}lane.patch='custom';lane.sourceId=a.id;lane.name=a.title.slice(0,50);rhythmEditTrack=null;musicPane='beat';musicExpanded=true;}
+  async function auditionRhythmLane(lane){const s=musicSession(),t=newTrack(lane.name);t.gainDb=Math.max(-48,20*Math.log10(Math.max(.004,lane.level)));t.pan=lane.pan;t.performance={patch:lane.patch,notes:[],...(lane.patch==='custom'?{sourceId:lane.sourceId,root:null,sampleIn:lane.trimIn,sampleOut:lane.trimOut,sampleRate:lane.rate}:{})};rhythmAudition?.release();const attempt=musicAttempt,v=await playInstrumentNote(t,defaultPitch(lane),.95,s.sources);if(attempt!==musicAttempt){v.release();return;}rhythmAudition=v;setTimeout(()=>{v.release();if(rhythmAudition===v)rhythmAudition=null;},lane.patch==='custom'?Math.min(30000,v.duration*1000):Math.min(900,v.duration*1000));}
+  function configureRhythmSample(lane,a,s){lane.patch='custom';lane.sourceId=a.id;lane.name=a.title.slice(0,100);lane.trimIn=0;lane.trimOut=a.duration;lane.rate=1;lane.length=Math.max(.03125,Math.min(64,a.duration*(s.tempo??90)/60));if(lane.events)for(const n of lane.events){delete n.articulation;n.length=lane.length;}return lane;}
+  function installRhythmSample(s,a){const current=s.tracks.find(t=>t.id===rhythmEditTrack&&t.rhythm),p=current?.rhythm.pattern??(s.rhythmDraft??=newRhythm());if(p.lanes.length>=maxLanes)throw Error('Remove an unused sound first.');const lane={id:id(),name:a.title.slice(0,100),patch:'custom',level:.8,pan:0,mute:false,hits:[]};configureRhythmSample(lane,a,s);p.lanes.push(lane);rhythmLane=lane.id;musicPane='beat';musicExpanded=true;}
+  async function importRhythmSamples(files){if(musicBusy)return;musicBusy=true;const current=project,rev=projectRevision,s=musicClone();try{for(const f of files){const a=await importMusicFile(f);if(a.duration>30)throw Error('Trim sample recordings to 30 seconds before importing to a beat.');s.sources.push(a);installRhythmSample(s,a);}if(current===project&&rev===projectRevision){commitMusic(s);status('Samples added as editable sounds. Tap a hit or audition the recording.');}}finally{musicBusy=false;}}
+  function rhythmPage(bar,half=0){const p=currentRhythm(),resume=rhythmPreviewWanted&&rhythmPreviewBar;rhythmBar=Math.max(0,Math.min(phraseBars(p)-1,bar));rhythmHalf=p.steps===32?Math.max(0,Math.min(1,half)):0;rhythmStep=rhythmBar*p.steps+rhythmHalf*16;drawScoreWorkspace();if(resume)startRhythmPreview().catch(report);}
+  function originalPhrase(section,part){const original=originalBeatSource(),index=section==='all'?-1:Number(section),start=index<0?0:original.markers[index].beat,end=index<0?original.lengthBeats:(original.markers[index+1]?.beat??original.lengthBeats),trackIds=part==='all'?null:[original.tracks[Number(part)].id];return rhythmFromSession(original,{fromBar:start/4,bars:(end-start)/4,trackIds});}
+  async function saveRhythmExcerpt(laneId,barOnly){if(musicBusy)return;musicBusy=true;try{const s=musicSession(),p=copyRhythm(currentRhythm(s)),lane=p.lanes.find(l=>l.id===laneId);if(!lane||!laneHits(p,lane).length)throw Error('This sound has no hits to save.');lane.mute=false;p.lanes=[lane];p.bars=phraseBars(p);const temp=emptySession();temp.tempo=s.tempo??90;temp.sources=s.sources;temp.tracks=[newRhythmTrack(p)];const from=barOnly?rhythmBar*240/temp.tempo:0,duration=(barOnly?1:phraseBars(p))*240/temp.tempo;if(duration>125)throw Error('Save a shorter phrase or one bar.');status('Rendering isolated sound locally…');const buffer=await renderMusicSession(temp,{from,duration,onlyTrack:temp.tracks[0].id}),{blob}=musicWav(buffer),title=musicFilename(lane.name)+(barOnly?' bar '+(rhythmBar+1):' phrase')+'.wav',a=await importMusicFile(new File([blob],title,{type:'audio/wav'}));await labelRequest({action:'save',title:a.title,duration:a.duration,data:a.data,peaks:a.peaks,kind:'sample',root:defaultPitch(lane),origin:{title:lane.name,method:'Isolated editable rhythm performance'}});musicLibraryTab='samples';labelLoaded=false;await refreshLabel();status('Isolated sound saved to sample library');}finally{musicBusy=false;}}
   const musicFilename=name=>String(name||'Music').replace(/[^a-z0-9 _-]/gi,'').trim()||'Music';
   async function musicAction(key,value,target){
     if(key==='stop'){stop();drawScoreWorkspace();status('Music stopped');return;}
     if(key==='legacy-off'){stop();project.music=false;project.scoreNotes=[];mark();drawScoreWorkspace();status('Old backing melody disabled and cleared');return;}
-    if(key==='rhythm-new'){stop();rhythmEditTrack=null;musicPane='beat';musicExpanded=true;drawScoreWorkspace();return;}
-    if(key==='open-rhythm-track'){stop();const t=musicSession().tracks.find(t=>t.id===value&&t.rhythm);if(!t)return;musicTrack=t.id;musicClip=null;rhythmEditTrack=t.id;musicPane='beat';musicExpanded=true;drawScoreWorkspace();return;}
+    if(key==='rhythm-new'){stop();rhythmEditTrack=null;rhythmBar=0;rhythmHalf=0;rhythmStep=0;rhythmLane=null;musicPane='beat';musicExpanded=true;drawScoreWorkspace();return;}
+    if(key==='open-rhythm-track'){stop();const t=musicSession().tracks.find(t=>t.id===value&&t.rhythm);if(!t)return;musicTrack=t.id;musicClip=null;rhythmEditTrack=t.id;rhythmBar=0;rhythmHalf=0;rhythmStep=0;rhythmLane=null;musicPane='beat';musicExpanded=true;drawScoreWorkspace();return;}
     if(key==='rhythm-preview'){if(rhythmPreviewWanted){stop();drawScoreWorkspace();status('Rhythm preview stopped');}else await startRhythmPreview();return;}
     if(key==='rhythm-audition'){const l=currentRhythm().lanes.find(l=>l.id===value);if(l)await auditionRhythmLane(l);return;}
-    if(key==='rhythm-hit'||key==='rhythm-clear'||key==='rhythm-mute'||key==='rhythm-lane-clear'||key==='rhythm-add-lane'){
+    if(key==='rhythm-prev'||key==='rhythm-next'){const p=currentRhythm(),index=rhythmBar*(p.steps/16)+rhythmHalf+(key==='rhythm-next'?1:-1),pages=p.steps/16;rhythmPage(Math.floor(index/pages),index%pages);return;}
+    if(key==='rhythm-inspect'){rhythmInspect=!rhythmInspect;drawScoreWorkspace();return;}
+    if(key==='library-rhythm-instrument'){const patch=$('music-instrument-patch')?.value??musicInstrument;musicPane='beat';musicExpanded=true;editRhythm(p=>{rhythmLane=newRhythmLane(p,patch,null,id()).id;});status('Recorded instrument added to beat');return;}
+    if(key==='rhythm-lane-select'){rhythmLane=value;drawScoreWorkspace();return;}
+    if(key==='rhythm-source-tempo'){const s=musicClone();s.tempo=originalBeatSource().tempo;commitMusic(s);status('Session tempo set to original 106 BPM');return;}
+    if(key==='rhythm-source-load'||key==='rhythm-source-layer'){
+      if(musicBusy)return;const phrase=originalPhrase(rhythmSourceSection,rhythmSourcePart);
+      if(key==='rhythm-source-load'&&rhythmEditTrack&&!confirm('Replace the selected rhythm track with this original performance?'))return;
+      if(key==='rhythm-source-load'&& !rhythmEditTrack && hasRhythm(musicSession().rhythmDraft) && !confirm('Replace the current draft? Choose Layer into current beat to keep its sounds.'))return;
+      musicPane='beat';musicExpanded=true;rhythmBar=0;rhythmHalf=0;rhythmStep=0;rhythmLane=null;
+      editRhythm((p,s)=>{if(key==='rhythm-source-layer'){layerRhythm(p,phrase,id);rhythmLane=p.lanes[p.lanes.length-1].id;}else{Object.keys(p).forEach(k=>delete p[k]);Object.assign(p,phrase);rhythmLane=p.lanes[0].id;if(!s.tracks.length){const original=originalBeatSource();s.tempo=original.tempo;if(rhythmSourceSection==='all'&&rhythmSourcePart==='all'){s.masterDb=original.masterDb;s.mastering={...original.mastering};s.tail=original.tail;}}}});
+      status(key==='rhythm-source-layer'?'Original performances layered into this beat':'Original performances loaded into editable beat');return;
+    }
+    if(['rhythm-phrase-play','rhythm-phrase-layer','rhythm-phrase-sample','rhythm-phrase-save'].includes(key)){
+      if(musicBusy)return;const preset=originalPhraseSamples.find(p=>p.id===value);if(!preset)return;
+      const original=originalBeatSource(),p=rhythmFromSession(original,{fromBar:preset.bar,bars:preset.bars,trackIds:[original.tracks[preset.part].id]});
+      if(key==='rhythm-phrase-layer'){musicPane='beat';musicExpanded=true;editRhythm(q=>{layerRhythm(q,p,id);rhythmLane=q.lanes[q.lanes.length-1].id;});status('Original phrase layered as editable hits');return;}
+      musicBusy=true;const current=project,rev=projectRevision;
+      try{
+        const temp=emptySession();temp.tempo=original.tempo;temp.tracks=[newRhythmTrack(p)];status('Preparing isolated original phrase…');
+        if(key==='rhythm-phrase-play'){stop();const attempt=musicAttempt,pb=await playMusicSession(temp);if(attempt!==musicAttempt||project!==current||tab!=='Music')pb.stop();else{labelPreview=pb;status('Playing '+preset.title);}return;}
+        const audio=await renderMusicSession(temp,{onlyTrack:temp.tracks[0].id}),{blob}=musicWav(audio),title=musicFilename('Midnight Mas '+preset.title)+'.wav',a=await importMusicFile(new File([blob],title,{type:'audio/wav'}));
+        if(key==='rhythm-phrase-save'){await labelRequest({action:'save',title:a.title,duration:a.duration,data:a.data,peaks:a.peaks,kind:'sample',root:defaultPitch(p.lanes[0]),origin:{title:'Midnight Mas',method:'Isolated original performance'}});labelLoaded=false;await refreshLabel();status('Original phrase saved to sample library');}
+        else if(project===current&&rev===projectRevision){const s=musicClone();s.sources.push(a);installRhythmSample(s,a);commitMusic(s);status('Original recording loaded as editable sample sound');}
+      }finally{musicBusy=false;}return;
+    }
+    if(key==='rhythm-save-bar'||key==='rhythm-save-phrase'){await saveRhythmExcerpt(value,key==='rhythm-save-bar');return;}
+    if(['rhythm-hit','rhythm-clear','rhythm-mute','rhythm-lane-clear','rhythm-add-lane','rhythm-lane-duplicate','rhythm-lane-delete','rhythm-materialize','rhythm-event-add','rhythm-event-clear','rhythm-event-delete'].includes(key)){
       if(musicBusy||exporting)return;
-      let hitLane=null;editRhythm(p=>{if(key==='rhythm-hit'){toggleRhythmHit(p,target.dataset.lane,Number(value));const l=p.lanes.find(l=>l.id===target.dataset.lane);if(l.hits.includes(Number(value)))hitLane=l;}else if(key==='rhythm-clear')clearRhythm(p);else if(key==='rhythm-add-lane'){if(p.lanes.length>=16)throw Error('Use up to 16 sounds in a rhythm.');p.lanes.push({id:id(),name:'Drum '+(p.lanes.length+1),patch:'cowbell',level:.65,pan:0,mute:false,hits:[]});}else{const l=p.lanes.find(l=>l.id===value);if(l){if(key==='rhythm-mute')l.mute=!l.mute;else l.hits=[];}}});
+      if(key==='rhythm-hit'){rhythmLane=target.dataset.lane;rhythmStep=Number(value);if(rhythmInspect){drawScoreWorkspace();return;}}
+      let hitLane=null;
+      editRhythm(p=>{
+        const l=p.lanes.find(l=>l.id===(key==='rhythm-hit'?target.dataset.lane:value));
+        if(key==='rhythm-hit'){toggleRhythmHit(p,l.id,rhythmStep);if(laneHits(p,l).includes(rhythmStep))hitLane=l;}
+        else if(key==='rhythm-clear')clearRhythm(p);
+        else if(key==='rhythm-add-lane'){rhythmLane=newRhythmLane(p,'cowbell',null,id()).id;}
+        else if(key==='rhythm-lane-duplicate'){rhythmLane=duplicateRhythmLane(p,value,id()).id;}
+        else if(key==='rhythm-lane-delete'){deleteRhythmLane(p,value);rhythmLane=p.lanes[0]?.id;}
+        else if(l){rhythmLane=l.id;if(key==='rhythm-mute')l.mute=!l.mute;else if(key==='rhythm-lane-clear')clearLane(l);else{
+          materializeLane(p,l);const events=stepEvents(p,l,rhythmStep);
+          if(key==='rhythm-event-add'){const n={pitch:defaultPitch(l),beat:rhythmStep*4/p.steps,length:l.length??.72,velocity:.8};l.events.push(n);l.events.sort((a,b)=>a.beat-b.beat);hitLane=l;}
+          if(key==='rhythm-event-clear')l.events=l.events.filter(n=>!events.includes(n));
+          if(key==='rhythm-event-delete')l.events=l.events.filter(n=>n!==events[Number(target.dataset.event)]);
+        }}
+      });
       if(hitLane&&!rhythmPreviewWanted)await auditionRhythmLane(hitLane);return;
     }
-    if(key==='pane'){if(musicPane==='beat'&&value!=='beat')stop();musicPane=value;if(value==='beat'){musicExpanded=true;rhythmEditTrack=null;}if(value==='notes')musicExpanded=true;musicPreviewPatch=null;releaseAllLive();drawScoreWorkspace();return;}
+    if(key==='pane'){if(musicPane==='beat'&&value!=='beat')stop();musicPane=value;if(value==='beat'){musicExpanded=true;rhythmEditTrack=musicSession().tracks.find(t=>t.id===musicTrack&&t.rhythm)?.id??null;rhythmBar=0;rhythmHalf=0;rhythmStep=0;}if(value==='notes')musicExpanded=true;musicPreviewPatch=null;releaseAllLive();drawScoreWorkspace();return;}
     if(key==='expand-editor'){musicExpanded=!musicExpanded;drawScoreWorkspace();return;}
     if(key==='library-tab'){musicLibraryFilter='';musicLibraryTab=value;drawScoreWorkspace();return;}
     if(key==='rewind'){stop();musicCursor=0;drawScoreWorkspace();return;}
@@ -659,7 +712,7 @@ async function startStudio() {
     const still=()=>project===current&&projectRevision===revision&&!exporting;
     if(key==='rhythm-add'){
       const p=copyRhythm(currentRhythm(s));if(!hasRhythm(p))throw Error('Place at least one audible drum hit first.');
-      const beat=Math.round(musicCursor*(s.tempo??90)/60*4)/4;const t=newRhythmTrack(p,beat,'Rhythm '+(s.tracks.filter(t=>t.rhythm).length+1));s.tracks.push(t);chooseMusicTrack(s);rhythmEditTrack=t.id;musicPane='beat';commitMusic(s);status('Editable rhythm added to song — no audio bounce needed');return;
+      const beat=Math.round(musicCursor*(s.tempo??90)/60*4)/4;const t=newRhythmTrack(p,beat,'Rhythm '+(s.tracks.filter(t=>t.rhythm).length+1));s.tracks.push(t);delete s.rhythmDraft;chooseMusicTrack(s);rhythmEditTrack=t.id;musicPane='beat';commitMusic(s);status('Editable rhythm added to song — no audio bounce needed');return;
     }
     if(key==='clear-notes'||key==='clear-bar'){if(!track?.performance)return;if(key==='clear-notes'){if(track.performance.notes.length&&!confirm('Clear all notes from this instrument?'))return;track.performance.notes=[];}else track.performance.notes=track.performance.notes.filter(n=>n.beat<pianoBar*4||n.beat>=(pianoBar+1)*4);pianoNote=null;commitMusic(s);return;}
     if(key==='freeze-track'&&track?.performance){
@@ -701,7 +754,7 @@ async function startStudio() {
         if(key==='save-master'){const ext=({'audio/mp4':'m4a','audio/mpeg':'mp3','audio/wav':'wav','audio/flac':'flac','audio/ogg':'ogg'})[m.mime]||'audio';const raw=await sourceBytes(source);await download(new Blob([raw],{type:m.mime}),musicFilename(m.title.replace(/\.[^.]+$/,''))+'.'+ext);return;}
         if(key==='preview-library'){stop();const attempt=musicAttempt;const audio=await decodeMusicSource(source);const playback=await playAudioBuffer(audio);if(!still()||attempt!==musicAttempt||tab!=='Music')playback.stop();else labelPreview=playback;return;}
         if(still()){
-          if(key==='library-rhythm'){if(m.kind==='master'||m.duration>4)throw Error('Choose an excerpt of four seconds or less.');const a={...source,id:id()};s.sources.push(a);installRhythmSample(s,a);}
+          if(key==='library-rhythm'){if(m.kind==='master'||m.duration>30)throw Error('Choose a sample or excerpt of 30 seconds or less.');const a={...source,id:id()};s.sources.push(a);installRhythmSample(s,a);}
           else if(key==='library-instrument'){if(m.kind==='master'||m.duration>4)throw Error('Trim a recording to four seconds before creating a playable sample.');const a={...source,id:id()};s.sources.push(a);s.tracks.push(newInstrumentTrack('custom',a,m.root??60));chooseMusicTrack(s);musicPane='performance';}
           else{addRecording(s,source);chooseMusicTrack(s);if(key==='extract-library'){const region=s.tracks[s.tracks.length-1].clips[0];region.out=Math.min(source.duration,4);musicPane='sample';}}
           commitMusic(s);}
@@ -749,7 +802,7 @@ async function startStudio() {
       }
       if(['sample','sample-patch','sample-library','sample-instrument','preview-extraction','extract-sample'].includes(key)&&clip){
         const root=Number($('session-root')?.value??60),channel=$('session-sample-channel')?.value??'kick';
-        if((key==='sample-patch'||key==='sample-instrument')&&((clip.out-clip.in)/clip.rate>4||!Number.isInteger(root)||root<0||root>127))throw Error('Select a region up to four seconds and valid root note for the beat sampler.');
+        if(key==='sample-instrument'&&((clip.out-clip.in)/clip.rate>4||!Number.isInteger(root)||root<0||root>127))throw Error('Select a region of four seconds or less for a playable instrument.');if(key==='sample-patch'&&(clip.out-clip.in)/clip.rate>30)throw Error('Trim to 30 seconds for a rhythm sample.');
         const method=$('music-extraction')?.value??'original';
         if(['preview-extraction','extract-sample'].includes(key)&&((clip.out-clip.in)/clip.rate>30))throw Error('Trim to 30 seconds or less for sample extraction.');
         const raw=await extractMusicSample(asset,clip),sound=['preview-extraction','extract-sample','sample-instrument'].includes(key)?peakMatch(await isolateExcerpt(raw,method)):raw,{blob}=musicWav(sound);
@@ -766,7 +819,7 @@ async function startStudio() {
           await labelRequest({action:'save',title:a.title,duration:a.duration,data:a.data,peaks:a.peaks,kind:'sample',root,origin:{title:asset.title,method:'Full-mix excerpt'}});
           musicLibraryTab='samples';labelLoaded=false;await refreshLabel();status('Region saved to reusable local sample library');return;
         }
-        const a=await importMusicFile(new File([blob],musicFilename(asset.title.replace(/\.[^.]+$/,''))+'-Rhythm.wav',{type:'audio/wav'}));if(!still())return;s.sources.push(a);installRhythmSample(s,a,channel);commitMusic(s);status('Sample loaded in editable rhythm kit');return;
+        const a=await importMusicFile(new File([blob],musicFilename(asset.title.replace(/\.[^.]+$/,''))+'-Rhythm.wav',{type:'audio/wav'}));if(!still())return;s.sources.push(a);installRhythmSample(s,a);commitMusic(s);status('Sample loaded in editable rhythm kit');return;
       }
     }finally{musicBusy=false;}
   }
@@ -5582,7 +5635,30 @@ async function startStudio() {
   $('score-workspace').addEventListener('change',e=>{
     if(exporting)return;
     const {target}=e;
-    if(target.dataset.rhythmField){try{const field=target.dataset.rhythmField;editRhythm(p=>{if(field==='preset'){if(target.value)changePreset(p,target.value);}else if(field==='steps')changeGrid(p,Number(target.value));else if(field==='swing'||field==='bars')p[field]=Number(target.value);else{const lane=p.lanes.find(l=>l.id===target.dataset.lane);if(lane){if(field==='patch'){lane.patch=target.value;if(lane.patch!=='custom')delete lane.sourceId;}else if(field==='level')lane.level=Number(target.value);}}});}catch(error){report(error);drawScoreWorkspace();}return;}
+    if(target.id==='rhythm-source-section'){rhythmSourceSection=target.value;return;}
+    if(target.id==='rhythm-source-part'){rhythmSourcePart=target.value;return;}
+    if(target.hasAttribute('data-rhythm-import')){const files=Array.from(target.files);if(files.length)importRhythmSamples(files).catch(report);return;}
+    if(target.dataset.rhythmField){try{
+      const field=target.dataset.rhythmField;
+      if(field==='bar'){rhythmPage(Number(target.value),0);return;}
+      if(field==='half'){rhythmPage(rhythmBar,Number(target.value));return;}
+      if(field==='previewRange'){rhythmPreviewBar=target.value==='bar';if(rhythmPreviewWanted)startRhythmPreview().catch(report);else drawScoreWorkspace();return;}
+      if(field==='selectedStep'){rhythmStep=Number(target.value);drawScoreWorkspace();return;}
+      if(!target.validity.valid)throw Error('Value outside allowed range.');
+      editRhythm((p,s)=>{
+        if(field==='preset'){if(target.value)changePreset(p,target.value);}
+        else if(field==='steps'){changeGrid(p,Number(target.value));rhythmHalf=0;rhythmStep=rhythmBar*p.steps;}
+        else if(field==='phraseBars'){const bars=Number(target.value);if(bars<phraseBars(p)&&!confirm('Shorten the phrase and remove hits outside the new length?'))return;resizePhrase(p,bars);rhythmBar=Math.min(rhythmBar,bars-1);}
+        else if(field==='swing'||field==='bars')p[field]=Number(target.value);
+        else{const lane=p.lanes.find(l=>l.id===target.dataset.lane);if(!lane)return;rhythmLane=lane.id;
+          if(field==='patch'){lane.patch=target.value;if(lane.patch!=='custom'){delete lane.sourceId;delete lane.trimIn;delete lane.trimOut;delete lane.rate;delete lane.pitch;delete lane.length;for(const n of lane.events??[])delete n.articulation;}}
+          else if(field==='source'){const a=s.sources.find(a=>a.id===target.value);if(a)configureRhythmSample(lane,a,s);}
+          else if(field==='name')lane.name=target.value.trim();
+          else if(field.startsWith('event-')){materializeLane(p,lane);const n=stepEvents(p,lane,rhythmStep)[Number(target.dataset.event)];if(n){const k=field.slice(6);if(k==='articulation'){if(target.value)n.articulation=target.value;else delete n.articulation;}else n[k]=Number(target.value);}}
+          else if(['level','pan','pitch','length','trimIn','trimOut','rate'].includes(field)){lane[field]=Number(target.value);if(['trimIn','trimOut','rate'].includes(field)&&lane.patch==='custom'){const a=s.sources.find(a=>a.id===lane.sourceId);lane.length=Math.max(.03125,Math.min(64,((lane.trimOut??a.duration)-(lane.trimIn??0))/(lane.rate??1)*(s.tempo??90)/60));}}
+        }
+      });
+    }catch(error){report(error);drawScoreWorkspace();}return;}
     if(target.id==='daw-library-search'){musicLibraryFilter=target.value;drawScoreWorkspace();return;}
     if(target.id==='music-instrument-patch'){musicInstrument=target.value;return;}
     if(target.dataset.mixTrack){try{const s=musicClone(),t=s.tracks.find(t=>t.id===target.dataset.mixTrack);if(t&&['gainDb','pan'].includes(target.dataset.mixField)){t[target.dataset.mixField]=Number(target.value);commitMusic(s);}}catch(error){report(error);}return;}

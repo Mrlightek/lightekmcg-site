@@ -44,8 +44,9 @@ export async function scheduleInstrument(out,input,track,{tempo,from,seconds,dec
     const patch=perf.patch==='custom'?null:getPatch(note.articulation||perf.patch);
     const rec=patch?chooseRecording(patch,note.pitch,note.velocity,index):{root:perf.root};
     const audio=patch?await decoded(rec,decodeBytes):await decodeSource(sources.get(perf.sourceId));
-    const ratio=rec.root===null?1:2**((note.pitch-rec.root)/12);
-    const start=noteStart(note),noteDuration=note.length*clock,actual=Math.min(noteDuration,audio.duration/ratio);
+    const ratio=(rec.root===null?1:2**((note.pitch-rec.root)/12))*(perf.sampleRate??1);
+    const sourceStart=patch?0:Math.max(0,perf.sampleIn??0),sourceEnd=patch?audio.duration:Math.min(audio.duration,perf.sampleOut??audio.duration);
+    const start=noteStart(note),noteDuration=note.length*clock,actual=Math.min(noteDuration,(sourceEnd-sourceStart)/ratio);
     const first=Math.max(from,start),last=Math.min(from+seconds,start+actual);if(last<=first)return;
     const elapsed=first-start,at=first-from,finish=last-from;
     const env=out.createGain(),src=out.createBufferSource(),velocity=Math.max(.02,note.velocity);
@@ -57,7 +58,7 @@ export async function scheduleInstrument(out,input,track,{tempo,from,seconds,dec
     env.gain.setValueAtTime(value(elapsed),at);
     for(const point of [attack,actual-release,actual])if(point>elapsed&&point<last-start)env.gain.linearRampToValueAtTime(value(point),start+point-from);
     env.gain.linearRampToValueAtTime(value(last-start),finish);
-    const avail=Math.min((last-first)*ratio,audio.duration-elapsed*ratio);if(avail>0)src.start(at,elapsed*ratio,avail);
+    const avail=Math.min((last-first)*ratio,sourceEnd-sourceStart-elapsed*ratio);if(avail>0)src.start(at,sourceStart+elapsed*ratio,avail);
   }));
 }
 
@@ -66,10 +67,11 @@ export async function liveRecordingVoice(ctx,track,pitch,velocity,decodeBytes,de
  const perf=track.performance;if(!perf)throw Error('Choose an instrument.');
  const patch=perf.patch==='custom'?null:getPatch(perf.patch),rec=patch?chooseRecording(patch,pitch,velocity,index):{root:perf.root};
  const audio=patch?await decoded(rec,decodeBytes):await decodeSource(sources.get(perf.sourceId));
- const src=ctx.createBufferSource(),env=ctx.createGain(),pan=ctx.createStereoPanner(),gain=ctx.createGain();src.buffer=audio;src.playbackRate.value=rec.root===null?1:2**((pitch-rec.root)/12);
+ const src=ctx.createBufferSource(),env=ctx.createGain(),pan=ctx.createStereoPanner(),gain=ctx.createGain();src.buffer=audio;src.playbackRate.value=(rec.root===null?1:2**((pitch-rec.root)/12))*(perf.sampleRate??1);
+ const sourceStart=patch?0:Math.max(0,perf.sampleIn??0),sourceEnd=patch?audio.duration:Math.min(audio.duration,perf.sampleOut??audio.duration);
  src.connect(env);env.connect(pan);pan.connect(gain);gain.connect(ctx.destination);
  pan.pan.value=track.pan??0;gain.gain.value=Math.min(.9,10**((track.gainDb??0)/20)*.65);
  const now=ctx.currentTime;env.gain.setValueAtTime(0,now);env.gain.linearRampToValueAtTime(.72*velocity,now+.003);
- src.start();let finished=false;src.onended=()=>{finished=true;src.disconnect();env.disconnect();pan.disconnect();gain.disconnect();};
- return {release:()=>{if(finished)return;const at=Math.max(ctx.currentTime,now+.085);try{env.gain.cancelScheduledValues(at);env.gain.setTargetAtTime(0,at,.023);src.stop(at+.12);}catch{}},duration:audio.duration/src.playbackRate.value};
+ src.start(0,sourceStart,Math.max(0,sourceEnd-sourceStart));let finished=false;src.onended=()=>{finished=true;src.disconnect();env.disconnect();pan.disconnect();gain.disconnect();};
+ return {release:()=>{if(finished)return;const at=Math.max(ctx.currentTime,now+.085);try{env.gain.cancelScheduledValues(at);env.gain.setTargetAtTime(0,at,.023);src.stop(at+.12);}catch{}},duration:(sourceEnd-sourceStart)/src.playbackRate.value};
 }

@@ -21,7 +21,7 @@ const wave=()=>{const frames=96000,b=Buffer.alloc(44+frames*4);b.write('RIFF',0)
   await page.getByRole('button',{name:'Audio & samples',exact:true}).click();
   await page.getByRole('button',{name:'Save region to sample library'}).click();await page.getByText('Test workshop stereo-Sample.wav',{exact:true}).waitFor();
   await page.getByRole('button',{name:'Rhythm',exact:true}).click();
-  await page.locator('.rhythm-row').filter({has:page.locator('select[data-rhythm-field=patch] option[value=custom]')}).locator('.rhythm-pad').first().click();
+  await page.locator('.rhythm-row.rhythm-selected').locator('.rhythm-pad').first().click();
   await page.getByRole('button',{name:'Add rhythm to song',exact:true}).click();
   await page.locator('.daw-rhythm-region').waitFor();
   assert.deepEqual(errors,[]);console.log('Native Music workshop: import, library playback, edit, stereo WAV, sampler and reusable sample passed.');

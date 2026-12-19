@@ -7,6 +7,6 @@ const orig=copyRhythm(p);changeGrid(p,32);changeGrid(p,16);assert.deepEqual(p,or
 p.bars=2;assert.equal(rhythmEnd({rhythm:{startBeat:4,pattern:p}}),12);
 assert.equal(rhythmEvents({startBeat:4,pattern:p})[0].notes.length,8);
 assert.equal(rhythmPatches().every(p=>p.samples.every(s=>s.root===null)),true);
-p.lanes[0].patch='tenor-pan';assert.throws(()=>validateRhythm(p));
+p.lanes[0].patch='tenor-pan';validateRhythm(p);
 p.lanes[0].patch='custom';p.lanes[0].sourceId='recording';validateRhythm(p);clearRhythm(p);assert.equal(hasRhythm(p),false);
 console.log('Empty, percussion-only, rhythm presets, grid, repeats, validation, custom source and clearing passed.');

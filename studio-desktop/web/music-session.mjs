@@ -1,4 +1,4 @@
-import {validateRhythm,rhythmEnd,rhythmEvents,copyRhythm} from './rhythm-pattern.mjs';
+import {validateRhythm,rhythmEnd,rhythmEvents,copyRhythm,phraseBars} from './rhythm-pattern.mjs';
 import {getPatch,articulations,scheduleInstrument,liveRecordingVoice} from './acoustic-performance.mjs';
 import {validateMastering,connectMaster,applyMastering} from './music-mastering.mjs';
 import {defaultTrackFX,validateTrackProduction,validateArrangement,applyAutomation,createRoomBus,connectTrackEffects} from './music-production.mjs';
@@ -31,7 +31,7 @@ export function validateSession(s){
     if(a.peaks!==undefined&&(!Array.isArray(a.peaks)||a.peaks.length>160||a.peaks.some(v=>!safeNum(v,0,1))))fail('Invalid waveform.');
     ids.add(a.id);sources.set(a.id,a);
   }
-  const checkRhythmSources=p=>{for(const l of p.lanes)if(l.patch==='custom'&&!sources.has(l.sourceId))fail('A rhythm sample is missing.');};if(s.rhythmDraft)checkRhythmSources(s.rhythmDraft);
+  const checkRhythmSources=p=>{for(const l of p.lanes)if(l.patch==='custom'){const a=sources.get(l.sourceId);if(!a)fail('A rhythm sample is missing.');if((l.trimIn??0)>=a.duration|| (l.trimOut??a.duration)>a.duration+.00001)fail('A rhythm sample trim exceeds its recording.');}};if(s.rhythmDraft)checkRhythmSources(s.rhythmDraft);
   let clips=0,notes=0;
   for(const t of s.tracks){
     if(!safeText(t.id)||ids.has(t.id)||!safeText(t.name)||!safeNum(t.gainDb,-48,12)||!safeNum(t.pan,-1,1)||
@@ -106,23 +106,34 @@ export async function renderMusicSession(s,{from=0,duration=null,onlyTrack=null}
   validateSession(s);const seconds=duration??Math.max(.02,sessionSeconds(s)-from);
   if(!safeNum(from,0,300)||!safeNum(seconds,.01,300))fail('Invalid output range.');
   // Preserve nearby room and delay tails when starting playback or a bounce from a section.
-  const trim=from>0&&s.tracks.some(t=>t.fx?.reverb||t.fx?.delay)?Math.min(4,from):0;from-=trim;const renderSeconds=seconds+trim;
+  const trim=from>0&&s.tracks.some(t=>t.fx?.reverb||t.fx?.delay||t.rhythm?.pattern.lanes.some(l=>l.mix?.fx?.reverb||l.mix?.fx?.delay))?Math.min(4,from):0;from-=trim;const renderSeconds=seconds+trim;
   const Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext;
   const out=new Offline(2,Math.max(1,Math.round(renderSeconds*musicRate)),musicRate),master=out.createGain();master.gain.value=db(onlyTrack?0:s.masterDb);connectMaster(out,master,out.destination,onlyTrack?undefined:s.mastering);
   const tracks=s.tracks.filter(t=>onlyTrack?t.id===onlyTrack:!t.mute&&(!s.tracks.some(t=>t.solo)||t.solo));
   const sourceMap=new Map(s.sources.map(a=>[a.id,a]));
   const room=tracks.some(t=>t.fx?.reverb)?createRoomBus(out,master):null;
-  for(const t of tracks){
-    const input=out.createGain(),gain=out.createGain();applyAutomation(gain.gain,t.automation?.gain,t.gainDb,s.tempo??90,from,renderSeconds,db);
+  function channel(t,destination,roomBus,level=1){
+    const input=out.createGain(),gain=out.createGain();applyAutomation(gain.gain,t.automation?.gain,t.gainDb??0,s.tempo??90,from,renderSeconds,x=>db(x)*level);
     let tail=input;
-    for(const [type,frequency,value,q] of [['lowshelf',120,t.low,1],['peaking',1200,t.mid,.8],['highshelf',6500,t.high,1]]){
-      if(!value)continue;const f=out.createBiquadFilter();f.type=type;f.frequency.value=frequency;f.gain.value=value;f.Q.value=q;tail.connect(f);tail=f;
-    }
+    for(const [type,frequency,value,q] of [['lowshelf',120,t.low,1],['peaking',1200,t.mid,.8],['highshelf',6500,t.high,1]]){if(!value)continue;const f=out.createBiquadFilter();f.type=type;f.frequency.value=frequency;f.gain.value=value;f.Q.value=q;tail.connect(f);tail=f;}
     if(t.compress){const c=out.createDynamicsCompressor();c.threshold.value=t.fx?.threshold??-18;c.ratio.value=t.fx?.ratio??3;c.attack.value=.02;c.release.value=.18;tail.connect(c);tail=c;}
-    const pan=out.createStereoPanner();applyAutomation(pan.pan,t.automation?.pan,t.pan,s.tempo??90,from,renderSeconds);tail.connect(pan);pan.connect(gain);connectTrackEffects(out,gain,master,t,room,s.tempo??90);
+    const pan=out.createStereoPanner();applyAutomation(pan.pan,t.automation?.pan,t.pan??0,s.tempo??90,from,renderSeconds);tail.connect(pan);pan.connect(gain);connectTrackEffects(out,gain,destination,t,roomBus,s.tempo??90);return input;
+  }
+  for(const t of tracks){
+    const input=channel(t,master,room);
     const settings={tempo:s.tempo??90,from,seconds:renderSeconds,decodeBytes,decodeSource:decodeMusicSource,sources:sourceMap};
-    if(t.rhythm){await Promise.all(rhythmEvents(t.rhythm).map(({lane,notes})=>{const level=out.createGain(),placement=out.createStereoPanner();level.gain.value=lane.level;placement.pan.value=lane.pan;level.connect(placement);placement.connect(input);return scheduleInstrument(out,level,{performance:{patch:lane.patch,notes,...(lane.patch==='custom'?{sourceId:lane.sourceId,root:null}:{})}},settings);}));}
-    else await scheduleInstrument(out,input,t,settings);
+    if(t.rhythm){
+      const p=t.rhythm.pattern,start=t.rhythm.startBeat,laneRoom=p.lanes.some(l=>l.mix?.fx?.reverb)?createRoomBus(out,input):null;
+      await Promise.all(rhythmEvents(t.rhythm).map(({lane,notes})=>{
+        let mix={...lane.mix,pan:lane.pan,gainDb:lane.mix?.gainDb??0};
+        if(mix.automation){
+          const phrase=phraseBars(p)*4,stop=start+p.bars*4;
+          mix.automation=Object.fromEntries(Object.entries(mix.automation).map(([key,points])=>{const values=new Map();for(let beat=start;beat<stop;beat+=phrase)for(const q of points)if(beat+q.beat<=stop)values.set(beat+q.beat,q.value);return [key,[...values].sort((a,b)=>a[0]-b[0]).map(([beat,value])=>({beat,value}))];}));
+        }
+        const dest=channel(mix,input,laneRoom,lane.level);
+        return scheduleInstrument(out,dest,{performance:{patch:lane.patch,notes,...(lane.patch==='custom'?{sourceId:lane.sourceId,root:null,sampleIn:lane.trimIn,sampleOut:lane.trimOut,sampleRate:lane.rate}:{})}},settings);
+      }));
+    }else await scheduleInstrument(out,input,t,settings);
     for(const c of t.clips){
       const length=(c.out-c.in)/c.rate,end=c.start+length,first=Math.max(from,c.start),last=Math.min(from+renderSeconds,end);if(last<=first)continue;
       const asset=sourceMap.get(c.sourceId),buffer=await decodeMusicSource(asset),src=out.createBufferSource(),envelope=out.createGain();

@@ -1,0 +1,52 @@
+{
+  "dataset": "Frostie08/cmu_haitian_creole_speech",
+  "revision": "8a7b0effed3fdaac874bb3e254c7cfbd4ab3d394",
+  "rows_reviewed": 100,
+  "speaker_id_equals_utterance_id": 100,
+  "gender_labels": {
+    "Unknown": 100
+  },
+  "candidate_prefix_group_count": 5,
+  "verified_speaker_count": 0,
+  "training_admitted": false,
+  "reason": "No authoritative individual speaker mapping; filename prefixes are not verified identities.",
+  "notice_sha256": "1281848a9c74ac4f6026f65aca53b2ae325dff57b868a7476c7de253627cb16f",
+  "audio_downloaded": 5,
+  "audio_seconds": 42.776,
+  "download_errors": [],
+  "model_trained": false,
+  "clips": [
+    {
+      "row": 0,
+      "sha256": "4aa4753c1e6bcf8f359267bf24a7aef8e90263aa6140e4a836b42d113768b58a",
+      "duration_seconds": 7.681
+    },
+    {
+      "row": 23,
+      "sha256": "cf4a4a4cff4e7cd286133eb918b4770fd4f84178722429dfd4690a0e53c736b1",
+      "duration_seconds": 6.751
+    },
+    {
+      "row": 48,
+      "sha256": "8d054e93ba9b8a0e6ad695ea698d9c00fe94bb92211d820a5faa58c721e7f06e",
+      "duration_seconds": 10.586
+    },
+    {
+      "row": 73,
+      "sha256": "36cf71b95506e23cdb2dbe77b7ce2d9bbe558ad9d64708bc544dc8b3c382c495",
+      "duration_seconds": 10.565
+    },
+    {
+      "row": 98,
+      "sha256": "bf8fe38371d3b8204e77fee20217dfc55b135746cb32ba041bbbef97af0ddf20",
+      "duration_seconds": 7.192
+    }
+  ],
+  "candidate_alignment_clips": 5,
+  "candidate_speech_intervals": 279,
+  "candidate_rest_intervals": 37,
+  "verified_alignment_clips": 0,
+  "real_model_trained": false,
+  "generated_auditions": 0,
+  "mission_status": "blocked_on_verified_human_corpus"
+}

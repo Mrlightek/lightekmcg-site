@@ -1,0 +1,77 @@
+name: Studio LMMI original voice checks
+on:
+  pull_request:
+    paths:
+      - 'studio-desktop/web/**'
+      - 'studio-desktop/test/lmmi-voice*.mjs'
+      - 'studio-desktop/test/lmmi-mission-001*.mjs'
+      - 'studio-desktop/test/lmmi-mission-001*.py'
+      - 'studio-desktop/scripts/lmmi-*.py'
+      - 'studio-desktop/scripts/lmmi-voice-corpus.html'
+      - 'studio-desktop/scripts/lmmi-mission-001*.mjs'
+      - '.github/workflows/studio-lmmi-voice.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  voice-foundation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify native synthetic voice and canonical project operation
+        run: |
+          node --check studio-desktop/web/studio.mjs
+          node studio-desktop/test/lmmi-voice.mjs
+          node studio-desktop/test/lmmi-voice-project.mjs
+          node studio-desktop/scripts/lmmi-mission-001.mjs "$RUNNER_TEMP/lmmi001"
+          node studio-desktop/scripts/lmmi-mission-001-2.mjs "$RUNNER_TEMP/lmmi001-2"
+      - name: Retain local engineering evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: lmmi-mission-001-articulation
+          path: ${{ runner.temp }}/lmmi001
+          if-no-files-found: error
+      - name: Retain speech and identity engineering evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: lmmi-mission-001-2-speech
+          path: ${{ runner.temp }}/lmmi001-2
+          if-no-files-found: error
+
+  conversation-acoustics:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install numerical runtime
+        run: python -m pip install numpy scipy
+      - name: Verify private corpus and native speech learning
+        run: |
+          python studio-desktop/test/lmmi-mission-001-2-immersion.py
+          python studio-desktop/test/lmmi-mission-001-2-conversation.py
+          python studio-desktop/test/lmmi-mission-001-2-corpus-intake.py
+          python studio-desktop/test/lmmi-mission-001-2-native-sequence.py
+          python studio-desktop/test/lmmi-mission-001-2-native-recognition.py
+          python studio-desktop/test/lmmi-mission-001-2-context.py
+          python studio-desktop/test/lmmi-mission-001-2-acoustic-learning.py
+          python studio-desktop/test/lmmi-mission-001-2-transitions.py
+          python studio-desktop/test/lmmi-mission-001-2-expression.py
+          python studio-desktop/test/lmmi-mission-001-2-listening-review.py
+          python studio-desktop/test/lmmi-mission-001-2-blind-audition.py
+          python studio-desktop/test/lmmi-mission-001-2-adaptive-vocal.py
+          node --test studio-desktop/test/lmmi-mission-001-2-self-diagnosis.mjs
+          python studio-desktop/test/lmmi-mission-001-2-diagnosis-receipts.py
+          python studio-desktop/test/lmmi-mission-001-2-human-benchmark.py
+          python studio-desktop/test/lmmi-mission-001-2-independent-validation.py

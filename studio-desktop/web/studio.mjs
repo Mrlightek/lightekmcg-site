@@ -1,6 +1,10 @@
+import {makeSpeechRecording,recordingPCM} from './lmmi-recorded-speech.mjs';
+import {parsePronunciationOverrides} from './lmmi-pronunciation.mjs';
 import {starterOutputTitle} from './lmmi-starters.mjs';
 import {mountCreativeWorkspace} from './creative-workspace.mjs';
-import {dialoguePending} from './creative-actions.mjs';
+import {creativeChange,dialoguePending} from './creative-actions.mjs';
+import {newVoiceSketch,newArticulationStudy,voiceSketchWav,voiceIdentitySnapshot} from './lmmi-voice.mjs';
+import {voiceSketchView} from './lmmi-voice-view.mjs';
 import {creatorObjectives,creatorEvidence,interpretCreator,productDraft} from './creator.mjs';
 import {buildNose} from './mesh-nose.mjs';
 import {newThirdEyeSettings,scanFields,scanLensNames,stageAttention,validateThirdEyeSettings} from './stage-attention.mjs';
@@ -516,7 +520,7 @@ async function startStudio() {
     if(active)metalPreview?.hide();
     if(active)$('score-workspace').innerHTML=scoreWorkspace(project.scorePattern ?? emptyPattern(),
       Math.ceil(project.duration*project.bpm/240),bassOctave)+'<div class="plan-actions">'+
-      button('Voice effects & pitch stepper','data-action="rack-open"')+'</div>';
+      button('Voice effects & pitch stepper','data-action="rack-open"')+'</div>'+voiceSketchView(project.voiceSketch);
   }
 
   function gridPanel(grid,bpm,start){
@@ -4926,7 +4930,48 @@ async function startStudio() {
     if(block?.actor)loadVoiceReference(project,block.actor,input.files[0]).catch(report);
   });
   $('music-workspace').addEventListener('click',()=>switchTab(tab==='Music'?'Camera':'Music'));
+  function reviseVoiceSketch(command){
+    if(!canEditTimelineHistory())throw new Error('Finish the current editing operation first.');
+    stop();
+    const {scene}=creativeChange(project,{kind:'voice-sketch',...command},id);
+    commitTimelineEdit(scene);
+    redraw();
+  }
+  async function auditionVoiceSketch(){
+    stop();
+    const attempt=playbackAttempt;
+    const blob=new Blob([voiceSketchWav(project.voiceSketch??newVoiceSketch())],{type:'audio/wav'});
+    const source=await toData(blob), buffer=await decode(source);
+    const audition=await prepareVoiceAudition();
+    if(attempt!==playbackAttempt||tab!=='Music')return;
+    const playback=audition(buffer,.8);
+    rackAudition=playback;publishIntelligenceActivity();
+    status(project.voiceSketch?.speech&&project.voiceSketch?.speechMode==='recorded'?'Playing recorded speech study':'Playing original synthesized voice study');
+    setTimeout(()=>{if(rackAudition===playback)stop();},buffer.duration*1000+60);
+  }
   $('score-workspace').addEventListener('click',e=>{
+    if(exporting)return;
+    const voice=e.target.closest('[data-voice-foundation],[data-voice-phrase],[data-voice-audition],[data-voice-export],[data-voice-save-name],[data-voice-speech-prepare],[data-voice-identity-export],[data-voice-recording-remove]');
+    if(voice){
+      try{
+        if(!canEditTimelineHistory())throw new Error('Finish the current editing operation first.');
+        if(voice.dataset.voiceFoundation)reviseVoiceSketch({foundation:voice.dataset.voiceFoundation});
+        else if(voice.dataset.voicePhrase)reviseVoiceSketch({settings:{phrase:voice.dataset.voicePhrase==='study'?newArticulationStudy():null}});
+        else if(voice.hasAttribute('data-voice-recording-remove'))reviseVoiceSketch({settings:{recordedCorpus:{version:1,clips:project.voiceSketch.recordedCorpus.clips.filter(c=>c.id!==voice.dataset.voiceRecordingRemove)}}});
+        else if(voice.hasAttribute('data-voice-save-name'))reviseVoiceSketch({identityName:$('score-workspace').querySelector('[data-voice-name]').value});
+        else if(voice.hasAttribute('data-voice-speech-prepare')){
+          const panel=$('score-workspace'), speech={text:panel.querySelector('[data-voice-speech-text]').value,
+            rate:Number(panel.querySelector('[data-voice-speech-rate]').value),delivery:panel.querySelector('[data-voice-speech-delivery]').value,
+            pronunciations:parsePronunciationOverrides(panel.querySelector('[data-voice-pronunciations]').value),
+            region:panel.querySelector('[data-voice-speech-region]').value,language:panel.querySelector('[data-voice-speech-language]').value,
+            cadence:panel.querySelector('[data-voice-speech-cadence]').value};
+          reviseVoiceSketch({settings:{speech,speechMode:panel.querySelector('[data-voice-speech-mode]').value}});
+        }else if(voice.hasAttribute('data-voice-identity-export'))download(new Blob([JSON.stringify(voiceIdentitySnapshot(project.voiceSketch),null,2)],{type:'application/json'}),cleanName()+'-Voice-Identity.json').catch(report);
+        else if(voice.hasAttribute('data-voice-audition'))auditionVoiceSketch().catch(report);
+        else download(new Blob([voiceSketchWav(project.voiceSketch??newVoiceSketch())],{type:'audio/wav'}),cleanName()+'-Voice-Sketch.wav').catch(report);
+      }catch(error){report(error);}
+      return;
+    }
     const cell=e.target.closest('button[data-beat-step],button[data-score-bar]');
     if(!cell||exporting)return;
     stop();
@@ -4947,9 +4992,46 @@ async function startStudio() {
     cell.setAttribute('aria-pressed',String(cell.getAttribute('aria-pressed')!=='true'));
     mark();
   });
-  $('score-workspace').addEventListener('change',e=>{
+  $('score-workspace').addEventListener('change',async e=>{
     if(exporting)return;
     const {target}=e;
+    if(target.hasAttribute('data-voice-recording-import')){
+      try{
+        const file=target.files?.[0];if(!file)return;
+        const panel=$('score-workspace');
+        if(!panel.querySelector('[data-voice-recording-consent]').checked)throw Error('Confirm permission to use this recording first.');
+        if(file.size>16*1024*1024)throw Error('Recording exceeds 16 MB.');
+        const original=project, speech={text:panel.querySelector('[data-voice-speech-text]').value,rate:1,
+          delivery:panel.querySelector('[data-voice-speech-delivery]').value,region:panel.querySelector('[data-voice-speech-region]').value,
+          language:panel.querySelector('[data-voice-speech-language]').value,cadence:panel.querySelector('[data-voice-speech-cadence]').value};
+        const pcm=recordingPCM(await decode(await toData(file)));
+        if(project!==original||tab!=='Music'||exporting)throw Error('Project changed while reading recording. Try again.');
+        const clip=makeSpeechRecording({id:id(),...speech,source:'creator-authorized',pcm});
+        const corpus={version:1,clips:[...(project.voiceSketch?.recordedCorpus?.clips??[]),clip]};
+        reviseVoiceSketch({settings:{speech,speechMode:'recorded',recordedCorpus:corpus}});
+      }catch(error){report(error);}
+      return;
+    }
+    if(target.hasAttribute('data-voice-identity-import')){
+      try{
+        const file=target.files?.[0];
+        if(!file)return;
+        if(file.size>16384)throw new Error('Voice identity file exceeds 16 KB.');
+        const original=project;
+        const snapshot=JSON.parse(await file.text());
+        if(project!==original||tab!=='Music'||exporting)throw new Error('Project changed while reading the identity. Try again.');
+        reviseVoiceSketch({identitySnapshot:snapshot});
+      }catch(error){report(error);}
+      return;
+    }
+    if(target.matches('[data-voice-recording-consent],[data-voice-speech-mode],[data-voice-name],[data-voice-speech-text],[data-voice-speech-rate],[data-voice-speech-delivery],[data-voice-speech-region],[data-voice-speech-language],[data-voice-speech-cadence],[data-voice-pronunciations]'))return;
+    if(target.dataset.voiceSketch){
+      try{
+        const key=target.dataset.voiceSketch;
+        reviseVoiceSketch({settings:{[key]:key==='vowel'?target.value:Number(target.value)}});
+      }catch(error){report(error);}
+      return;
+    }
     if(target.id==='bass-octave') {
       stop();bassOctave=Number(target.value);drawScoreWorkspace();$('bass-octave').focus();
       return;

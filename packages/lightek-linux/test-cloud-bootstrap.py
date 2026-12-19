@@ -1,5 +1,6 @@
 import importlib.util
 import io
+import json
 import hashlib
 from pathlib import Path
 from unittest import TestCase, main, mock
@@ -41,6 +42,22 @@ class BootstrapTest(TestCase):
             self.assertEqual(req.full_url, "https://example.test/gatekeeper/cloud-bootstrap")
             self.assertEqual(req.get_header("Authorization"), "Bearer " + "a" * 64)
 
+    def test_local_utm_uses_explicit_kind_and_guest_address(self):
+        response = io.BytesIO(self.valid)
+        response.status = 201
+        with mock.patch.object(bootstrap.socket, "socket") as socket, mock.patch.object(bootstrap.OPENER, "open", return_value=response) as opened:
+            socket.return_value.__enter__.return_value.getsockname.return_value = ("192.168.64.9", 12345)
+            bootstrap.exchange(dict(self.config, kind="local_utm"))
+            self.assertEqual(json.loads(opened.call_args.args[0].data),
+                             {"request_id": 7, "kind": "local_utm", "guest_ip": "192.168.64.9"})
+
+    def test_provider_request_does_not_send_local_identity(self):
+        response = io.BytesIO(self.valid)
+        response.status = 201
+        with mock.patch.object(bootstrap.OPENER, "open", return_value=response) as opened:
+            bootstrap.exchange(self.config)
+            self.assertEqual(json.loads(opened.call_args.args[0].data), {"request_id": 7})
+
     def test_denied_not_retried(self):
         denied = urllib.error.HTTPError("https://example.test", 401, "denied", {}, None)
         with mock.patch.object(bootstrap.OPENER, "open", side_effect=denied) as opened:
@@ -58,3 +75,4 @@ class BootstrapTest(TestCase):
 
 if __name__ == "__main__":
     main()
+

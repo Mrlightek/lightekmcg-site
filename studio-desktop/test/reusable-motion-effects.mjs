@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {captureMotion,installMotion,motionFile,chibiPoses} from '../web/chibi-rig.mjs';
+import {effectFile,readEffectFile} from '../web/motion-graphics.mjs';
+const png='data:image/png;base64,AA==',rig={format:'chibirig',version:1,mode:'authored',canvas:{w:300,h:300},bones:[{name:'root',parent:null,pivot:[150,150]},{name:'head',parent:'root',pivot:[150,80]}],parts:[{name:'head',bone:'head',art:png,x:0,y:0,w:300,h:300,z:0,depth:.5}],animations:{},clips:[],manual:{head:{rotate:[[0,0],[1,20],[2,0]]}}};
+const component=captureMotion(rig,'gesture',.5,1,false);
+const next=installMotion(rig,component);
+assert.deepEqual(motionFile(next,'gesture'),component);
+assert.deepEqual(component.animation.tracks.head.rotate,[[0,10],[.5,20],[1,10]]);
+delete next.manual;next.clips=[{name:'gesture',start:2,duration:1}];assert.equal(chibiPoses(next,2.5).get('head').rotate,20);
+assert.throws(()=>installMotion(next,component));
+const g={version:1,aspect:'9:16',cards:[{kind:'title',heading:'Test',lines:['Reusable production'],seconds:2}]};
+const d=effectFile(g,2);assert.deepEqual(readEffectFile(JSON.parse(JSON.stringify(d))),g);assert.throws(()=>readEffectFile({...d,duration:3}));
+console.log('Manual motion capture, clip playback, portable motion/effects roundtrip and rejection passed.');

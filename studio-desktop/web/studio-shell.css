@@ -334,3 +334,13 @@ footer {min-height:var(--status-height);padding:3px 12px;background:var(--panel)
 .session-wave{display:flex;align-items:center;height:29px;gap:1px;overflow:hidden;pointer-events:none}.session-wave i{background:#92c6ff;flex:1;min-width:1px}
 .session-editor{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}.session-editor>div{min-width:0}
 .session-empty{padding:16px}.session-master .session-fields{margin-bottom:0}
+
+/* Multitrack acoustic performance and mastering. */
+.performance-editor{overflow:hidden}.piano-scroll{overflow:auto;max-height:355px;border:1px solid #36516b}
+.piano-grid{display:grid;grid-template-columns:54px repeat(16,minmax(27px,1fr));min-width:500px;gap:1px;background:#20374a}
+.piano-grid .piano-time,.piano-label{font-size:10px;padding:3px 5px;color:#b9cfe2;background:#182b3e}
+.piano-label.black{background:#0e1d2c}.piano-cell{min-height:18px;padding:0;border:0;border-radius:0;background:#25394b;color:#d8edff;font-size:10px}
+.piano-cell.bar-line{border-left:1px solid #557590}.piano-cell.filled{background:#397ba9}.piano-cell.selected{background:#80beed;color:#10263c}
+.session-midi-note{position:absolute;background:#89c6e7;height:3px;min-width:2px;pointer-events:none}
+.master-meter{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px;margin-top:12px}
+.master-meter div{background:#0c1928;border:1px solid #294259;border-radius:4px;padding:8px}.master-meter dt{font-size:10px;color:#adbed2}.master-meter dd{font-size:16px;margin:4px 0 0;font-variant-numeric:tabular-nums}

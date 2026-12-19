@@ -1,4 +1,4 @@
-"""Private local label audio storage. Never uploads masters or model inputs."""
+"""Local label audio storage and founder-authorized bundled masters."""
 import base64
 import hashlib
 import json
@@ -42,14 +42,34 @@ def _id(value):
     return value
 
 
+def _bundled():
+    folder = Path(os.environ.get("LIGHTEK_BUNDLED_LABEL", Path(__file__).resolve().parent / "web" / "assets" / "label"))
+    manifest = folder / "catalog.json"
+    if not manifest.is_file():
+        return folder, {}
+    document = json.loads(manifest.read_text())
+    if document.get("version") != 1:
+        raise ValueError("Unsupported bundled label catalog.")
+    entries = {}
+    for m in document["masters"]:
+        if not re.fullmatch(r"[a-z0-9-]{1,40}", m["id"]) or not re.fullmatch(r"[0-9a-f]{64}", m["sha256"]):
+            raise ValueError("Invalid bundled master metadata.")
+        if not all(re.fullmatch(r"[a-z0-9-]+\.part", n) for n in m["parts"]) or not 0 < m["bytes"] <= 25_000_000:
+            raise ValueError("Invalid master parts.")
+        entries[m["id"]] = m
+    return folder, entries
+
+
 def act(request):
     if not isinstance(request, dict):
         raise ValueError("Invalid label request.")
     folder = root()
     action = request.get("action")
     with _LOCK:
+        bundled_folder, bundled = _bundled()
         if action == "list":
             items = [json.loads(p.read_text()) for p in folder.glob("*.json") if re.fullmatch(r"[0-9a-f]{64}", p.stem)]
+            items.extend({**m, "id": "bundled-" + m["id"], "bundled": True} for m in bundled.values())
             return {"masters": sorted(items, key=lambda x: x["title"].casefold())}
         if action == "save":
             title, data, duration = request.get("title"), request.get("data"), request.get("duration")
@@ -73,7 +93,16 @@ def act(request):
             _write(folder / (key + ".json"), json.dumps(meta, ensure_ascii=False).encode())
             return {"master": meta}
         if action == "get":
-            key = _id(request.get("id"))
+            requested = request.get("id")
+            if isinstance(requested, str) and requested.startswith("bundled-"):
+                master = bundled.get(requested[len("bundled-"):])
+                if master is None:
+                    raise ValueError("Unknown bundled master.")
+                raw = b"".join((bundled_folder / name).read_bytes() for name in master["parts"])
+                if len(raw) != master["bytes"] or hashlib.sha256(raw).hexdigest() != master["sha256"]:
+                    raise ValueError("Bundled label master integrity check failed.")
+                return {"master": {**master, "id": requested, "bundled": True}, "data": "data:" + master["mime"] + ";base64," + base64.b64encode(raw).decode()}
+            key = _id(requested)
             meta = json.loads((folder / (key + ".json")).read_text())
             raw = (folder / (key + ".audio")).read_bytes()
             if hashlib.sha256(raw).hexdigest() != key:

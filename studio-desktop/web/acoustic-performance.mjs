@@ -1,0 +1,60 @@
+// One recording library across independent piano-roll tracks and the legacy sampler.
+// No model, oscillator or network service is used by this note renderer.
+import {instrumentLibrary} from './instrument-library.mjs';
+import {acousticExpansion,acousticPacks} from './acoustic-expansion.mjs';
+const legacyNames={contrabass:['Double bass','Bowed','strings'],cello:['Cello section','Sustained vibrato','strings'],tuba:['Tuba','Sustained','brass'],upright:['Upright piano','Hammered','keys'],'bass-drum':['Orchestral bass drum','Hit','percussion'],snare:['Orchestral snare','Hit','percussion'],triangle:['Triangle','Muted hit','percussion'],claves:['Claves','Hit','percussion']};
+export const performancePatches=[...instrumentLibrary.map(p=>{const [instrument,articulation,family]=legacyNames[p.id];return {...p,instrument,articulation,family,samples:p.samples.map(s=>({...s,velocityLayer:2}))};}),...acousticExpansion];
+export const getPatch=id=>performancePatches.find(p=>p.id===id);
+export const articulations=id=>{const p=getPatch(id);return p?performancePatches.filter(x=>x.instrument===p.instrument):[];};
+const packs=new Map(),audioCache=new Map();
+async function packBytes(name){
+  if(!packs.has(name)){
+    const m=acousticPacks.find(p=>p.name===name);if(!m)throw Error('Invalid instrument pack.');
+    const promise=fetch('assets/instruments/'+name).then(async r=>{if(!r.ok)throw Error('Missing instrument pack '+name);const b=await r.arrayBuffer();if(b.byteLength!==m.bytes)throw Error('Incomplete instrument pack.');if(globalThis.crypto?.subtle){const h=[...new Uint8Array(await crypto.subtle.digest('SHA-256',b))].map(x=>x.toString(16).padStart(2,'0')).join('');if(h!==m.sha256)throw Error('Instrument pack checksum failed.');}return b;});
+    packs.set(name,promise);promise.catch(()=>packs.delete(name));
+  }
+  return packs.get(name);
+}
+export async function recordingBytes(s){
+  if(s.pack){const b=await packBytes(s.pack);if(s.offset<0||s.bytes<1||s.offset+s.bytes>b.byteLength)throw Error('Invalid acoustic recording range.');return b.slice(s.offset,s.offset+s.bytes);}
+  const r=await fetch(s.path);if(!r.ok)throw Error('Missing instrument recording.');return r.arrayBuffer();
+}
+export function chooseRecording(patch,pitch,velocity,index=0){
+  const all=patch.samples;if(!all?.length)throw Error('No recorded instrument layers.');
+  const pitched=all[0].root!==null;let candidates=all;if(pitched){const delta=Math.min(...all.map(s=>Math.abs(s.root-pitch)));candidates=all.filter(s=>Math.abs(s.root-pitch)===delta);const root=candidates[0].root;candidates=candidates.filter(s=>s.root===root);}
+  const layers=[...new Set(candidates.map(s=>s.velocityLayer??2))].sort((a,b)=>a-b);
+  const requested=layers[Math.min(layers.length-1,Math.floor(Math.max(0,Math.min(.9999,velocity))*layers.length))];
+  candidates=candidates.filter(s=>(s.velocityLayer??2)===requested);
+  return candidates[index%candidates.length];
+}
+async function decoded(s,decodeBytes){
+  const key=s.pack?s.pack+':'+s.offset:s.path;
+  if(!audioCache.has(key)){
+    const promise=recordingBytes(s).then(decodeBytes);audioCache.set(key,promise);promise.catch(()=>audioCache.delete(key));
+    if(audioCache.size>60)audioCache.delete(audioCache.keys().next().value);
+  }
+  return audioCache.get(key);
+}
+export async function scheduleInstrument(out,input,track,{tempo,from,seconds,decodeBytes,decodeSource,sources}){
+  const perf=track.performance;if(!perf)return;
+  const clock=60/tempo,selected=perf.notes.map((note,index)=>({note,index})).filter(({note})=>(note.beat+note.length)*clock>from&&note.beat*clock<from+seconds);
+  // Decode each selected source once before scheduling. Repeated notes use recorded round robins.
+  await Promise.all(selected.map(async({note,index})=>{
+    const patch=perf.patch==='custom'?null:getPatch(note.articulation||perf.patch);
+    const rec=patch?chooseRecording(patch,note.pitch,note.velocity,index):{root:perf.root};
+    const audio=patch?await decoded(rec,decodeBytes):await decodeSource(sources.get(perf.sourceId));
+    const ratio=rec.root===null?1:2**((note.pitch-rec.root)/12);
+    const start=note.beat*clock,noteDuration=note.length*clock,actual=Math.min(noteDuration,audio.duration/ratio);
+    const first=Math.max(from,start),last=Math.min(from+seconds,start+actual);if(last<=first)return;
+    const elapsed=first-start,at=first-from,finish=last-from;
+    const env=out.createGain(),src=out.createBufferSource(),velocity=Math.max(.02,note.velocity);
+    // Preserve recorded dynamic differences; velocity scales them without individual peak normalization.
+    const attack=Math.min(.012,actual*.1),release=Math.min(.09,actual*.28);
+    const value=t=>.72*velocity*Math.max(0,Math.min(1,t/attack,(actual-t)/release));
+    src.buffer=audio;src.playbackRate.value=ratio;src.connect(env);env.connect(input);
+    env.gain.setValueAtTime(value(elapsed),at);
+    for(const point of [attack,actual-release,actual])if(point>elapsed&&point<last-start)env.gain.linearRampToValueAtTime(value(point),start+point-from);
+    env.gain.linearRampToValueAtTime(value(last-start),finish);
+    const avail=Math.min((last-first)*ratio,audio.duration-elapsed*ratio);if(avail>0)src.start(at,elapsed*ratio,avail);
+  }));
+}

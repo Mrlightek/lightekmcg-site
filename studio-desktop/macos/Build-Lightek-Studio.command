@@ -22,6 +22,7 @@ if [[ -z "$ltk_opening_master" ]]; then
   ltk_opening_master="$PWD/web/assets/production"
 fi
 python3 scripts/lmmi-opening-master.py "$ltk_opening_master"
+python3 scripts/verify-production-audio.py
 ltk_destination="$PWD/Lightek Studio.app"
 ltk_scratch="$(mktemp -d "$PWD/.lightek-mac-build.XXXXXX")"
 trap 'rm -rf "$ltk_scratch"' EXIT
@@ -29,6 +30,7 @@ ltk_app="$ltk_scratch/Lightek Studio.app"
 mkdir -p "$ltk_app/Contents/MacOS" "$ltk_app/Contents/Resources"
 python3 engine_packages.py stage "$ltk_app/Contents/Resources/" ${ltk_engine_cache[@]+"${ltk_engine_cache[@]}"}
 python3 engine_packages.py stage-host-assets "$ltk_app/Contents/Resources/"
+python3 scripts/verify-production-audio.py "$ltk_app/Contents/Resources/web/assets"
 cp studio.py character_tools.py character_worker.py venture_incubator.py engine_packages.py intelligence_service.py studio_benchmark.py benchmark_process.py chunk_queue.py chunk_blender.py chunk_blender_fx.py chunk_proxy.py chunk_physics.py local_setup.py blender_setup.py blender_setup_files.py blender_setup_probe.py blend_import.py nevaeh_director.py portrait_trace.py "$ltk_app/Contents/Resources/"
 cp studio_asset_library.py chibirig_bridge.py music_label_library.py "$ltk_app/Contents/Resources/"
 cp -R chibirig "$ltk_app/Contents/Resources/chibirig"
@@ -59,6 +61,7 @@ cat > "$ltk_app/Contents/Info.plist" <<'PLIST'
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>0.1.0</string>
 <key>CFBundleVersion</key><string>4</string>
+<key>NSMicrophoneUsageDescription</key><string>Record your own vocals and instruments locally in Lightek Studio.</string>
 <key>LSMinimumSystemVersion</key><string>11.0</string>
 <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
 </dict></plist>

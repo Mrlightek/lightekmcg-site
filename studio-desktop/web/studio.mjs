@@ -1,11 +1,13 @@
-import {validateChibiRig,sampleTrack,setChibiKey,importChibiDirectory} from './chibi-rig.mjs';
+import {validateChibiRig,sampleTrack,setChibiKey,importChibiDirectory,motionFile,captureMotion,installMotion} from './chibi-rig.mjs';
 import {createAuthoredRig,kaiTemplate} from './chibi-author.mjs';
-import {emptySession,newTrack,newClip,sessionSeconds,validateSession,addRecording,splitClip,importMusicFile,renderMusicSession,musicWav,playMusicSession,extractMusicSample,sourceBytes} from './music-session.mjs';
+import {emptySession,newTrack,newClip,newInstrumentTrack,newNote,sessionSeconds,validateSession,addRecording,splitClip,importMusicFile,renderMusicSession,musicWav,playMusicSession,extractMusicSample,sourceBytes} from './music-session.mjs';
 import {sessionWorkspace} from './music-session-view.mjs';
+import {defaultMastering,analyzeMaster} from './music-mastering.mjs';
+import {beginRecording} from './music-recording.mjs';
 import {editGuardianBackdrop} from './guardian-backdrop-editor.mjs';
 import {importDialogueHandoff} from './lmmi-dialogue-handoff.mjs';
 import {guardianTemplate,guardianChoreography,strikeCueCompatible} from './guardian-ident.mjs';
-import {loadMotionGraphics} from './motion-graphics.mjs';
+import {loadMotionGraphics,effectFile,readEffectFile} from './motion-graphics.mjs';
 import {starterOutputTitle} from './lmmi-starters.mjs';
 import {mountCreativeWorkspace} from './creative-workspace.mjs';
 import {dialoguePending} from './creative-actions.mjs';
@@ -77,6 +79,7 @@ async function startStudio() {
   const caps=await fetch('/api/status').then(r=>r.json());
   let project=blankProject(), frame=0, tab='Set', actorId, lineId, shotId='master';
   let musicPlayback=null,musicAttempt=0,musicBusy=false,musicTrack=null,musicClip=null,musicCursor=0,labelMasters=[],labelLoaded=false,labelLoading=false;
+  let pianoBar=0,pianoOctave=5,pianoNote=null,masterMetrics=null,recordingTake=null;
   const musicSession=()=>project.musicSession??emptySession();
   let bibleEntry=null,biblePreset='drama';
   let proceduralRecipe='interior',proceduralSeed=1,selectedNle=null;
@@ -537,6 +540,7 @@ async function startStudio() {
   }
 
   function switchTab(next) {
+    if(next!=='Music'&&recordingTake){const take=recordingTake;recordingTake=null;take.capture.cancel().catch(report);status('Recording discarded when leaving Music.');}
     resetActive=false;creatorMode=null;
     const changeTimeline=sequencing()||next==='Sequence'||tab==='Nevaeh'||next==='Nevaeh';
     stop();tab=next;
@@ -552,8 +556,9 @@ async function startStudio() {
     $('music-workspace').textContent=active?'Back to edit':'Music workspace';
     document.querySelector('.workspace').classList.toggle('music-mode',active);
     if(active)metalPreview?.hide();
+    if(recordingTake&&recordingTake.project!==project){const take=recordingTake;recordingTake=null;take.capture.cancel().catch(report);}
     if(active){
-      $('score-workspace').innerHTML=sessionWorkspace(musicSession(),{trackId:musicTrack,clipId:musicClip,cursor:musicCursor,library:labelMasters})+scoreWorkspace(project.scorePattern ?? emptyPattern(),
+      $('score-workspace').innerHTML=sessionWorkspace(musicSession(),{trackId:musicTrack,clipId:musicClip,cursor:musicCursor,library:labelMasters,bar:pianoBar,octave:pianoOctave,noteId:pianoNote,recording:!!recordingTake,metrics:masterMetrics})+scoreWorkspace(project.scorePattern ?? emptyPattern(),
       Math.ceil(project.duration*project.bpm/240),bassOctave)+'<div class="plan-actions">'+
       button('Voice effects & pitch stepper','data-action="rack-open"')+'</div>';
       if(!labelLoaded&&!labelLoading)refreshLabel().catch(report);
@@ -566,18 +571,38 @@ async function startStudio() {
     finally{labelLoading=false;}
   }
   function commitMusic(next){
-    validateSession(next);stop();project.musicSession=next;mark();drawScoreWorkspace();
+    validateSession(next);stop();masterMetrics=null;project.musicSession=next;mark();drawScoreWorkspace();
   }
   function musicSelection(s){const track=s.tracks.find(t=>t.id===musicTrack),clip=track?.clips.find(c=>c.id===musicClip);return {track,clip,asset:s.sources.find(a=>a.id===clip?.sourceId)};}
-  function chooseMusicTrack(s){const track=s.tracks[s.tracks.length-1];musicTrack=track?.id;musicClip=track?.clips[0]?.id;}
-  const musicClone=()=>{const s=musicSession();return {...s,sources:s.sources.map(a=>({...a})),tracks:s.tracks.map(t=>({...t,clips:t.clips.map(c=>({...c}))}))};};
+  function chooseMusicTrack(s){const track=s.tracks[s.tracks.length-1];musicTrack=track?.id;musicClip=track?.clips[0]?.id;pianoNote=null;pianoBar=0;}
+  const musicClone=()=>{const s=musicSession();return {...s,sources:s.sources.map(a=>({...a})),tracks:s.tracks.map(t=>({...t,clips:t.clips.map(c=>({...c})),...(t.performance?{performance:{...t.performance,notes:t.performance.notes.map(n=>({...n}))}}:{})})),...(s.mastering?{mastering:{...s.mastering}}:{})};};
   const musicFilename=name=>String(name||'Music').replace(/[^a-z0-9 _-]/gi,'').trim()||'Music';
   async function musicAction(key,value,target){
     if(key==='stop'){stop();status('Music stopped');return;}
-    if(key==='select-track'||key==='select-clip'){musicTrack=key==='select-track'?value:target.dataset.track;musicClip=key==='select-clip'?value:musicSession().tracks.find(t=>t.id===musicTrack)?.clips[0]?.id;drawScoreWorkspace();return;}
+    if(key==='select-track'||key==='select-clip'){pianoNote=null;pianoBar=0;musicTrack=key==='select-track'?value:target.dataset.track;musicClip=key==='select-clip'?value:musicSession().tracks.find(t=>t.id===musicTrack)?.clips[0]?.id;drawScoreWorkspace();return;}
     if(musicBusy||exporting||sequenceLoading)return;
+    if(key==='record-stop'||key==='record-cancel'){
+      const take=recordingTake;if(!take)return;recordingTake=null;musicBusy=true;
+      try{if(key==='record-cancel'){await take.capture.cancel();status('Recording discarded');return;}
+        const file=await take.capture.finish(),a=await importMusicFile(file);
+        if(project!==take.project)throw Error('The recording project changed; take discarded.');
+        const s=musicClone();addRecording(s,a);s.tracks[s.tracks.length-1].clips[0].start=take.cursor;chooseMusicTrack(s);commitMusic(s);status('Recorded take added to its own track');
+      }finally{musicBusy=false;drawScoreWorkspace();}return;
+    }
+    if(key==='record-start'){
+      if(recordingTake)return;const current=project,cursor=musicCursor;stop();musicBusy=true;
+      try{const capture=await beginRecording();if(project!==current||tab!=='Music'){await capture.cancel();return;}recordingTake={capture,project,cursor};drawScoreWorkspace();status('Recording locally · maximum two minutes');}
+      finally{musicBusy=false;}return;
+    }
+    if(key==='piano-prev'||key==='piano-next'){pianoBar=Math.max(0,Math.min(299,pianoBar+(key==='piano-next'?1:-1)));pianoNote=null;drawScoreWorkspace();return;}
     const current=project,revision=projectRevision,s=musicClone();let {track,clip,asset}=musicSelection(s);
     const still=()=>project===current&&projectRevision===revision&&!exporting;
+    if(key==='instrument-track'){s.tracks.push(newInstrumentTrack($('music-instrument-patch').value));chooseMusicTrack(s);commitMusic(s);return;}
+    if(key==='piano-cell'&&track?.performance){if(value){pianoNote=value;drawScoreWorkspace();return;}const n=newNote(Number(target.dataset.pitch),Number(target.dataset.beat));track.performance.notes.push(n);pianoNote=n.id;commitMusic(s);return;}
+    if(key==='note-delete'&&track?.performance){track.performance.notes=track.performance.notes.filter(n=>n.id!==pianoNote);pianoNote=null;commitMusic(s);return;}
+    if(key==='piano-copy'&&track?.performance){const start=pianoBar*4,notes=track.performance.notes.filter(n=>n.beat>=start&&n.beat<start+4);if(!notes.length)throw Error('This bar contains no notes.');if(track.performance.notes.some(n=>n.beat>=start+4&&n.beat<start+8))throw Error('Next bar already has notes.');track.performance.notes.push(...notes.map(n=>({...n,id:newNote(n.pitch,n.beat).id,beat:n.beat+4})));pianoBar++;pianoNote=null;commitMusic(s);return;}
+    if(key==='audition-instrument'&&track?.performance){const note=track.performance.notes.find(n=>n.id===pianoNote)??newNote(60,0,1,.8);track.performance.notes=[{...note,beat:0,length:Math.min(2,note.length)}];track.clips=[];track.mute=false;track.solo=false;s.tracks=[track];stop();const attempt=musicAttempt;musicBusy=true;
+      try{const play=await playMusicSession(s);if(!still()||attempt!==musicAttempt||tab!=='Music')play.stop();else musicPlayback=play;}finally{musicBusy=false;}return;}
     if(key==='add-track'){s.tracks.push(newTrack('Track '+(s.tracks.length+1)));chooseMusicTrack(s);commitMusic(s);return;}
     if(key==='remove-track'&&track){s.tracks=s.tracks.filter(t=>t.id!==track.id);chooseMusicTrack(s);commitMusic(s);return;}
     if(key==='remove-clip'&&clip){track.clips=track.clips.filter(c=>c.id!==clip.id);musicClip=track.clips[0]?.id;commitMusic(s);return;}
@@ -600,7 +625,7 @@ async function startStudio() {
         if(still()){addRecording(s,a);const t=s.tracks[s.tracks.length-1],c=t.clips[0];c.start=musicCursor;validateSession(s);chooseMusicTrack(s);commitMusic(s);status('Rendered instrument pattern added to session');}
       }finally{musicBusy=false;}return;
     }
-    if(!s.tracks.some(t=>t.clips.length))throw Error('Add audio to the session first.');
+    if(!s.tracks.some(t=>t.clips.length||t.performance?.notes.length))throw Error('Add audio to the session first.');
     musicBusy=true;
     try{
       if(key==='play'){
@@ -608,17 +633,19 @@ async function startStudio() {
         const play=await playMusicSession(s,Math.min(musicCursor,Math.max(0,sessionSeconds(s)-.02)));
         if(!still()||attempt!==musicAttempt||tab!=='Music')play.stop();else{musicPlayback=play;status('Playing music session');}return;
       }
-      if(key==='bounce'||key==='stem'){
+      if(key==='bounce'||key==='bounce24'||key==='stem'||key==='analyze'){
         if(key==='stem'&&!track)throw Error('Select a track.');
         status('Rendering stereo WAV locally…');
         const audio=await renderMusicSession(s,{onlyTrack:key==='stem'?track.id:null});
-        const {blob,peak}=musicWav(audio);if(await download(blob,musicFilename(key==='stem'?track.name:project.title)+(key==='stem'?'-Stem.wav':'-Music-Master.wav')))status(peak>1?'WAV saved · clipping detected; reduce master gain before final bounce.':'Stereo WAV saved');return;
+        if(key==='analyze'){if(still()){masterMetrics=analyzeMaster(audio);drawScoreWorkspace();status('Mix analysis complete');}return;}
+        const {blob,peak}=musicWav(audio,{bits:key==='bounce24'?24:16});if(await download(blob,musicFilename(key==='stem'?track.name:project.title)+(key==='stem'?'-Stem.wav':'-Music-Master.wav')))status(peak>1?'WAV saved · clipping detected; reduce master gain before final bounce.':'Stereo WAV saved');return;
       }
-      if((key==='sample'||key==='sample-patch'||key==='sample-library')&&clip){
+      if((key==='sample'||key==='sample-patch'||key==='sample-library'||key==='sample-instrument')&&clip){
         const root=Number($('session-root')?.value??60),channel=$('session-sample-channel')?.value??'kick';
-        if(key==='sample-patch'&&((clip.out-clip.in)/clip.rate>4||!Number.isInteger(root)||root<0||root>127))throw Error('Select a region up to four seconds and valid root note for the beat sampler.');
+        if((key==='sample-patch'||key==='sample-instrument')&&((clip.out-clip.in)/clip.rate>4||!Number.isInteger(root)||root<0||root>127))throw Error('Select a region up to four seconds and valid root note for the beat sampler.');
         const {blob}=musicWav(await extractMusicSample(asset,clip));
         if(key==='sample'){await download(blob,musicFilename(asset.title.replace(/\.[^.]+$/,''))+'-Sample.wav');return;}
+        if(key==='sample-instrument'){const a=await importMusicFile(new File([blob],musicFilename(asset.title.replace(/\.[^.]+$/,''))+'-Sample.wav',{type:'audio/wav'}));if(!still())return;s.sources.push(a);s.tracks.push(newInstrumentTrack('custom',a,root));chooseMusicTrack(s);commitMusic(s);status('New playable instrument created from selected audio');return;}
         if(key==='sample-library'){
           const file=new File([blob],musicFilename(asset.title.replace(/\.[^.]+$/,''))+'-Sample.wav',{type:'audio/wav'}),a=await importMusicFile(file);
           await labelRequest({action:'save',title:a.title,duration:a.duration,data:a.data,peaks:a.peaks,kind:'sample'});
@@ -644,9 +671,13 @@ async function startStudio() {
     }finally{musicBusy=false;}
   }
   function musicField(input){
-    const key=input.dataset.musicField;if(key==='cursor'){musicCursor=Number(input.value)||0;return;}
+    const key=input.dataset.musicField;if(!input.validity.valid)throw Error('Value outside allowed range.');if(key==='piano-bar'||key==='piano-octave'){if(key==='piano-bar')pianoBar=Number(input.value)-1;else pianoOctave=Number(input.value);pianoNote=null;drawScoreWorkspace();return;}if(key==='cursor'){musicCursor=Number(input.value)||0;return;}
     const s=musicClone(),{track,clip}=musicSelection(s),number=Number(input.value),value=input.type==='checkbox'?input.checked:number;
-    if(key==='track-name'&&track)track.name=input.value.trim()||'Audio track';
+    if(key==='session-tempo')s.tempo=number;
+    else if(key.startsWith('master-')){const k=key.slice(7);s.mastering??=defaultMastering();if(!(k in s.mastering))return;s.mastering[k]=value;}
+    else if(key==='instrument-patch'&&track?.performance)track.performance.patch=input.value;
+    else if(key.startsWith('note-')&&track?.performance){const n=track.performance.notes.find(n=>n.id===pianoNote);if(!n)return;const k=key.slice(5);if(k==='articulation'){if(input.value)n.articulation=input.value;else delete n.articulation;}else n[k]=number;}
+    else if(key==='track-name'&&track)track.name=input.value.trim()||'Audio track';
     else if(['gainDb','pan','low','mid','high','mute','solo','compress'].includes(key)&&track)track[key]=value;
     else if(['start','in','out','rate','clip-gain','fadeIn','fadeOut'].includes(key)&&clip){clip[key==='clip-gain'?'gainDb':key]=value;if(['in','out','rate'].includes(key)){const len=(clip.out-clip.in)/clip.rate;clip.fadeIn=Math.min(clip.fadeIn,Math.max(0,len));clip.fadeOut=Math.min(clip.fadeOut,Math.max(0,len-clip.fadeIn));}}
     else if(key==='add-source'&&track&&input.value){const a=s.sources.find(a=>a.id===input.value);if(!a)return;track.clips.push(newClip(a,musicCursor));musicClip=track.clips[track.clips.length-1].id;}
@@ -2624,7 +2655,7 @@ async function startStudio() {
       '<label class="inline"><input type="checkbox" data-field="rig" '+(rig?'checked':'')+'> Show skeleton</label>'+
       field('Pivot X (%)','chibi-pivot-x',bone.pivot[0]/r.canvas.w*100,0,100,.1)+
       field('Pivot Y (%)','chibi-pivot-y',bone.pivot[1]/r.canvas.h*100,0,100,.1)+
-      (part?field('Layer depth','chibi-layer-depth',part.depth,0,1,.01)+field('Draw order','chibi-layer-z',part.z,-100,100,1):'')+
+      (part?field('Layer depth','chibi-layer-depth',part.depth,0,1,.01)+field('Draw order','chibi-layer-z',part.z,-100,100,1)+field('Layer X (px)','chibi-layer-x',part.x,-r.canvas.w,r.canvas.w,1)+field('Layer Y (px)','chibi-layer-y',part.y,-r.canvas.h,r.canvas.h,1)+field('Layer width (px)','chibi-layer-w',part.w,1,r.canvas.w,1)+field('Layer height (px)','chibi-layer-h',part.h,1,r.canvas.h,1):'')+
       select('Layer mode','chibi-layer-mode',[['flat','2D flat'],['depth','2.5D parallax']],actor.layerMode??'flat')+
       '<p>Changes to pose controls create a key at the current playhead.</p>'+
       field('Rotation (°)','chibi-rotate',rotate,-180,180,1)+field('Move X (px)','chibi-x',xy[0],-400,400,1)+field('Move Y (px)','chibi-y',xy[1],-400,400,1)+
@@ -2633,6 +2664,10 @@ async function startStudio() {
       heading('Animation library',select('Animation','chibi-motion',Object.keys(r.animations).map(k=>[k,k[0].toUpperCase()+k.slice(1)]),chibiMotion)+
       field('Clip length (seconds)','chibi-length',chibiLength,.05,60,.05)+
       button('Place animation at playhead','data-action="character-chibi-add-motion"')+
+      button('Export selected motion','data-action="character-chibi-export-motion"')+
+      '<label>Import reusable motion<input type="file" data-field="chibi-import-motion" accept=".ltkmotion,application/json"></label>'+
+      '<label>New motion name<input id="chibi-motion-name" maxlength="48" placeholder="my-motion"></label><label><input id="chibi-motion-loop" type="checkbox"> Loop captured motion</label>'+
+      button('Capture manual keys from playhead range','data-action="character-chibi-capture-motion"')+
       (r.clips.length?select('Timeline animation clip','chibi-clip',r.clips.map((c,i)=>[i,c.name+' · '+c.start.toFixed(2)+'s – '+(c.start+c.duration).toFixed(2)+'s']),chibiClip)+
         field('Selected clip start (s)','chibi-clip-start',r.clips[chibiClip].start,0,Math.max(.01,project.duration-.01),.05)+field('Selected clip length (s)','chibi-clip-length',r.clips[chibiClip].duration,.01,600,.05)+button('Seek to clip','data-action="character-chibi-seek"')+button('Remove selected clip','data-action="character-chibi-remove-motion"'):'')+
       button('Play scene','data-action="character-chibi-play"')+button('Save reusable character','data-action="character-save"'));
@@ -2813,6 +2848,8 @@ async function startStudio() {
     if(key.startsWith('character-chibi-')){
       const a=selectedActor(),r=a?.chibiRig;if(!r)throw Error('Choose a rigged character.');
       if(key==='character-chibi-seek'){jump(r.clips[chibiClip].start);redraw();return;}
+      if(key==='character-chibi-export-motion'){await download(new Blob([JSON.stringify(motionFile(r,chibiMotion))],{type:'application/json'}),chibiMotion+'.ltkmotion');return;}
+      if(key==='character-chibi-capture-motion'){const name=$('chibi-motion-name').value.trim(),doc=captureMotion(r,name,time(),Math.min(chibiLength,project.duration-time()),$('chibi-motion-loop').checked);a.chibiRig=installMotion(r,doc);chibiMotion=name;stop();mark();redraw();return;}
       const next=JSON.parse(JSON.stringify(r));
       if(key==='character-chibi-clear-keys')delete next.manual?.[chibiBone];
       else if(key==='character-chibi-add-motion'){
@@ -3521,7 +3558,7 @@ async function startStudio() {
   function sceneSetup(heading) {
     return heading('Scene',textField('Project title','scene-project-title',project.title,100)+
       textField('Scene name','scene-label',project.scene,100)+field('Scene length (seconds)','scene-length',project.duration,1,60,1/fps))+
-      heading('Opening signature',button('Create Gatekeeper opening','data-action="ident-create"')+button('Open approved studio ident','data-action="ident-approved"'))+
+      heading('Opening signature',button('Create Gatekeeper opening','data-action="ident-create"')+button('Open approved studio ident','data-action="ident-approved"')+'<label>Open reusable effects recipe<input type="file" data-field="effects-import" accept=".ltkvfx,application/json"></label>')+
       heading('Procedural set',select('Set recipe','procedural-recipe',Object.entries(setRecipes),proceduralRecipe)+
         field('Seed','procedural-seed',proceduralSeed,0,99999,1)+
         '<div class="actions">'+button('Generate editable set','data-action="procedural-generate"')+'</div>');
@@ -3889,7 +3926,7 @@ async function startStudio() {
             const old=actor.chibiRig,next=result.rig;
             next.bones=JSON.parse(JSON.stringify(old.bones));next.animations=JSON.parse(JSON.stringify(old.animations));next.clips=JSON.parse(JSON.stringify(old.clips));
             if(old.manual)next.manual=JSON.parse(JSON.stringify(old.manual));
-            for(const part of next.parts){const previous=old.parts.find(p=>p.name===part.name);if(previous){part.depth=previous.depth;part.z=previous.z;}}
+            for(const part of next.parts){const previous=old.parts.find(p=>p.name===part.name);if(previous){for(const k of ['depth','z','x','y','w','h'])part[k]=previous[k];}}
             validateChibiRig(next);
             if(chibiMode==='edit'){
               const replacement={...actor,name,art:result.art,chibiRig:next};const candidate={...project,actors:project.actors.map(a=>a.id===actor.id?replacement:a)};readProject(candidate);await loadWorkspaceArt(candidate);
@@ -3961,7 +3998,7 @@ async function startStudio() {
     if(ident&&['Camera','Set','Light','Artwork'].includes(tab)){
       section.innerHTML=heading('Opening signature',select('Performance','ident-mode',[['walk','Stand, walk and kneel'],['kneel','Orb to kneeling pose']],ident.poseMode??'walk')+select('Material finish','ident-finish',[['strike','Cinematic strike'],['pulse','Cinematic pulse'],['regalia','Gatekeeper regalia'],['classic','Classic plasma']],ident.finish??'classic')+textField('Wordmark','ident-heading',ident.heading,16)+
         field('Plasma intensity','ident-plasma',ident.plasma,.15,1,.05)+field('Liquid light','ident-gel',ident.gel,.15,1,.05)+
-        (ident.poseMode==='kneel'?'':field('Forward travel','ident-approach',ident.approach,.25,1,.05)))+
+        (ident.poseMode==='kneel'?'':field('Forward travel','ident-approach',ident.approach,.25,1,.05))+button('Save editable effects recipe','data-action="effects-save"')+'<label>Open reusable effects recipe<input type="file" data-field="effects-import" accept=".ltkvfx,application/json"></label>')+
         heading('Background plate',button(ident.backdrop?'Edit backdrop layers':'Compose from source artwork','data-action="ident-compose-backdrop"')+'<label>Replace background with a prepared portrait image<input type="file" data-field="ident-hall" accept="image/png,image/jpeg,image/webp"></label><label>Replace character (transparent PNG)<input type="file" data-field="ident-art" accept="image/png"></label>')+
         heading('Performance cues',Object.entries(ident.choreography).filter(([k])=>k!=='orb').map(([k,v])=>field(k[0].toUpperCase()+k.slice(1)+' (seconds)','ident-time-'+k,v,.25,ident.seconds-.08,.05)).join(''))+
         heading('Soundtrack',(ident.sound?'<p>'+escapeHTML(ident.sound.label)+'</p>'+field('Soundtrack level','ident-gain',ident.sound.gain,0,1,.05)+button('Remove soundtrack','data-action="ident-remove-sound"'):'<p>No soundtrack attached.</p>')+
@@ -4411,7 +4448,9 @@ async function startStudio() {
       }
       drawPanel();return;
     }
+    if(key==='effects-import'){const f=input.files?.[0];if(!f)return;if(f.size>25e6)throw Error('Effects recipe is too large.');const doc=JSON.parse(await f.text()),graphics=readEffectFile(doc);if((dirty||sequenceDirty)&&!confirm('Create a new effects scene and discard unsaved changes?'))return;const candidate=readProject({...blankProject({title:('Effects · '+graphics.cards[0].heading).slice(0,100)}),duration:doc.duration,emptyStage:true,motionGraphics:graphics});await showProject(candidate,{workspace:'Camera',cut:blankSequence()});mark();redraw();status('Editable effects recipe opened as a new scene');return;}
     if(key.startsWith('chibi-')){
+      if(key==='chibi-import-motion'){const f=input.files?.[0],r=a?.chibiRig,current=project;if(!f||!r)return;if(f.size>2e6)throw Error('Motion file too large.');const doc=JSON.parse(await f.text());if(project!==current||a.chibiRig!==r||exporting)return;a.chibiRig=installMotion(r,doc);chibiMotion=doc.name;chibiLength=doc.animation.duration;stop();mark();redraw();return;}
       if(key==='chibi-matte'){chibiMatte=v;return;}
       if(key==='chibi-bone'){chibiBone=v;drawPanel();return;}
       if(key==='chibi-motion'){chibiMotion=v;chibiLength=a.chibiRig.animations[v].duration;drawPanel();return;}
@@ -4429,6 +4468,7 @@ async function startStudio() {
       else if(key==='chibi-pivot-y')bone.pivot[1]=next.canvas.h*n/100;
       else if(key==='chibi-layer-depth'&&part)part.depth=n;
       else if(key==='chibi-layer-z'&&part)part.z=n;
+      else if(['chibi-layer-x','chibi-layer-y','chibi-layer-w','chibi-layer-h'].includes(key)&&part)part[key.slice(12)]=n;
       else if(key==='chibi-rotate')setChibiKey(next,bone.name,'rotate',t,[n]);
       else if(key==='chibi-x'||key==='chibi-y'){
         const xy=sampleTrack(next.manual?.[bone.name]?.translate,t,[0,0]);xy[key==='chibi-x'?0:1]=n;setChibiKey(next,bone.name,'translate',t,xy);
@@ -4771,6 +4811,7 @@ async function startStudio() {
     }
     if(exporting||sequenceLoading)return;
     if(key.startsWith('caption-'))return captionAction(key.slice(8));
+    if(key==='effects-save'){const doc=effectFile(project.motionGraphics,project.duration);await download(new Blob([JSON.stringify(doc)],{type:'application/json'}),cleanName()+'-Effects.ltkvfx');return;}
     if(key==='ident-compose-backdrop'){
       const original=project,revision=projectRevision,card=project.motionGraphics?.cards[0];
       if(card?.kind!=='guardian')return;
@@ -5419,7 +5460,7 @@ async function startStudio() {
     const {target}=e;
     if(target.hasAttribute('data-label-import')||target.hasAttribute('data-music-import')){const files=Array.from(target.files);if(files.length)importAudioFiles(files,target.hasAttribute('data-label-import')).catch(report);return;}
     if(target.dataset.musicField){try{musicField(target);}catch(error){report(error);drawScoreWorkspace();}return;}
-    if(target.id==='session-root'||target.id==='session-sample-channel'||target.id==='label-kind'||target.id==='session-pattern-bars')return;
+    if(target.id==='music-instrument-patch'||target.id==='session-root'||target.id==='session-sample-channel'||target.id==='label-kind'||target.id==='session-pattern-bars')return;
     if(target.id==='bass-octave') {
       stop();bassOctave=Number(target.value);drawScoreWorkspace();$('bass-octave').focus();
       return;

@@ -208,3 +208,12 @@ export function mixMotionSignature(output,graphic,rate){
     }
   }
 }
+
+// Portable effects recipes use the exact same cards, image layers and cues as rendering.
+export function effectFile(graphics,duration){
+ validateMotionGraphics(graphics,duration);return {format:'lightek.effects',version:1,duration,graphics:JSON.parse(JSON.stringify(graphics))};
+}
+export function readEffectFile(doc){
+ if(doc?.format!=='lightek.effects'||doc.version!==1||!finite(doc.duration,.5,60))throw Error('Invalid effects recipe.');
+ return validateMotionGraphics(doc.graphics,doc.duration);
+}

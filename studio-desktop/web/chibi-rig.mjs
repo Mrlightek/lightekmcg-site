@@ -135,3 +135,24 @@ export async function importChibiDirectory(files,readData){
   r.depthArt=await img('depth.png',false);r.sourceArt=await img('source_matted.png',false);
   return {rig:validateChibiRig(r),art:await img('composite.png')};
 }
+
+// Versioned, editable motion components. They retain actual bone keyframes.
+export function motionFile(r,id){
+ validateChibiRig(r);if(!Object.prototype.hasOwnProperty.call(r.animations,id))throw Error('Select an animation.');
+ return {format:'lightek.motion',version:1,name:id,animation:JSON.parse(JSON.stringify(r.animations[id]))};
+}
+export function captureMotion(r,id,start,duration,loop=false){
+ if(!name(id)||!finite(start,0,600)||!finite(duration,.01,120)||start+duration>600||!Object.keys(r.manual??{}).length)throw Error('Choose a valid motion name and a range of manual pose keys.');
+ const tracks={};
+ for(const [bone,source] of Object.entries(r.manual))for(const [kind,keys] of Object.entries(source)){
+  const fallback=kind==='rotate'?[0]:kind==='scale'?[1,1]:[0,0];
+  const values=[[0,...sampleTrack(keys,start,fallback)],...keys.filter(k=>k[0]>start&&k[0]<start+duration).map(k=>[k[0]-start,...k.slice(1)]),[duration,...sampleTrack(keys,start+duration,fallback)]];
+  (tracks[bone]??={})[kind]=values;
+ }
+ return {format:'lightek.motion',version:1,name:id,animation:{duration,loop,tracks}};
+}
+export function installMotion(r,doc){
+ if(doc?.format!=='lightek.motion'||doc.version!==1||!name(doc.name)||['__proto__','constructor','prototype'].includes(doc.name)||!doc.animation)throw Error('Invalid motion component.');
+ if(Object.prototype.hasOwnProperty.call(r.animations,doc.name))throw Error('This motion name already exists on the rig.');
+ const next=JSON.parse(JSON.stringify(r));next.animations[doc.name]=JSON.parse(JSON.stringify(doc.animation));return validateChibiRig(next);
+}

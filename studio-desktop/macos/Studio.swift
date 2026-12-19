@@ -15,6 +15,9 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
     private var corpusProcess: Process?
     private var corpusOrigin: URL?
     private var origin: URL?
+    private var musicRecorder: AVAudioRecorder?
+    private var musicRecordURL: URL?
+    private var musicStarting = false
     private var metalStage: MetalStage?
     private var cloud: LightekCloudBridge?
     private var intelligencePreferences: IntelligencePreferences?
@@ -326,6 +329,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         configuration.userContentController.add(self, name: "blenderSetupPicker")
         configuration.userContentController.add(self, name: "portraitFit")
         configuration.userContentController.add(self, name: "voiceRack")
+        configuration.userContentController.add(self, name: "musicRecording")
         configuration.userContentController.add(self, name: "lightekCloud")
         if storyboardModel != nil {
             configuration.userContentController.add(self, name: "storyboardModel")
@@ -621,6 +625,68 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         }
     }
 
+    private func discardMusicRecording() {
+        musicRecorder?.stop()
+        musicRecorder = nil
+        if let url = musicRecordURL { try? FileManager.default.removeItem(at: url) }
+        musicRecordURL = nil
+    }
+
+    private func musicRecordingMessage(_ message: WKScriptMessage) {
+        guard message.frameInfo.isMainFrame, let url = message.frameInfo.request.url,
+              let origin = origin, url.scheme == origin.scheme, url.host == origin.host, url.port == origin.port,
+              let body = message.body as? [String: String],
+              let request = body["request"], request.count <= 64,
+              let operation = body["operation"], let view = message.webView else { return }
+        let reply: ([String: Any]) -> Void = { [weak self, weak view] result in
+            guard let json = self?.javaScriptJSON([request, result] as [Any]) else { return }
+            view?.evaluateJavaScript("window.lightekMusicRecordingResult?.(...\(json))")
+        }
+        switch operation {
+        case "start":
+            guard musicRecorder == nil, !musicStarting else { reply(["error": "A recording is already active."]); return }
+            musicStarting = true
+            AVCaptureDevice.requestAccess(for: .audio) { [weak self] granted in
+                DispatchQueue.main.async {
+                    guard let self = self else { return }
+                    self.musicStarting = false
+                    guard granted else { reply(["error": "Microphone permission denied."]); return }
+                    let file = FileManager.default.temporaryDirectory.appendingPathComponent("lightek-take-\(UUID().uuidString).wav")
+                    do {
+                        let recorder = try AVAudioRecorder(url: file, settings: [
+                            AVFormatIDKey: Int(kAudioFormatLinearPCM),
+                            AVSampleRateKey: 48000,
+                            AVNumberOfChannelsKey: 1,
+                            AVLinearPCMBitDepthKey: 24,
+                            AVLinearPCMIsFloatKey: false,
+                            AVLinearPCMIsBigEndianKey: false
+                        ])
+                        guard recorder.prepareToRecord(), recorder.record(forDuration: 120) else {
+                            try? FileManager.default.removeItem(at: file)
+                            reply(["error": "Cannot start microphone capture."]); return
+                        }
+                        self.musicRecorder = recorder
+                        self.musicRecordURL = file
+                        reply(["started": true])
+                    } catch { try? FileManager.default.removeItem(at: file); reply(["error": error.localizedDescription]) }
+                }
+            }
+        case "stop":
+            guard let recorder = musicRecorder, let file = musicRecordURL else { reply(["error": "No active recording."]); return }
+            recorder.stop()
+            defer { discardMusicRecording() }
+            do {
+                let bytes = try Data(contentsOf: file)
+                guard !bytes.isEmpty, bytes.count <= 25_000_000 else { reply(["error": "Invalid recording size."]); return }
+                reply(["data": "data:audio/wav;base64," + bytes.base64EncodedString()])
+            } catch { reply(["error": error.localizedDescription]) }
+        case "cancel":
+            discardMusicRecording()
+            reply(["canceled": true])
+        default: reply(["error": "Unknown microphone operation."])
+        }
+    }
+
     private let voiceRackWorker = DispatchQueue(label: "com.lightek.studio.voice-rack", qos: .userInitiated)
 
     private func voiceRackMessage(_ message: WKScriptMessage) {
@@ -711,6 +777,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         if message.name == "lightekCloud" { cloudMessage(message); return }
         if message.name == "metalStage" { metalMessage(message); return }
         if message.name == "portraitFit" { portraitMessage(message); return }
+        if message.name == "musicRecording" { musicRecordingMessage(message); return }
         if message.name == "voiceRack" { voiceRackMessage(message); return }
         if message.name == "storyboardModel" { storyboardModelMessage(message); return }
         guard message.frameInfo.isMainFrame,
@@ -742,6 +809,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
     func applicationWillTerminate(_ notification: Notification) {
+        discardMusicRecording()
         dismissStartupBrand()
         corpusProcess?.interrupt()
         process?.interrupt()

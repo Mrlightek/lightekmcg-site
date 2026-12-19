@@ -9,6 +9,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 from music_label_library import act
 with tempfile.TemporaryDirectory() as folder:
     os.environ["LIGHTEK_MUSIC_LIBRARY"] = folder
+    os.environ["LIGHTEK_BUNDLED_LABEL"] = folder
     audio=io.BytesIO()
     with wave.open(audio,"wb") as w:
         w.setnchannels(2);w.setsampwidth(2);w.setframerate(8000);w.writeframes(b"\x01\x00\x02\x00"*800)

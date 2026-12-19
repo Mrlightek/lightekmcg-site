@@ -348,3 +348,63 @@ footer {min-height:var(--status-height);padding:3px 12px;background:var(--panel)
 .music-arrangement-controls h3,.music-track-production h3{margin:0 0 12px}.music-section-strip{display:flex;min-width:0;overflow-x:auto;gap:3px;margin:11px 0}
 .music-section-strip button{display:flex;align-items:flex-start;flex-direction:column;min-width:112px;padding:9px 10px;border-left:3px solid #479ad3;text-align:left;background:#1a3047}.music-section-strip button[aria-pressed=true]{border-color:#72d1eb;background:#255078}.music-section-strip small{color:#b4c9dc;font-size:11px}.music-section-strip strong{font-size:12px}
 .music-automation-points{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}.music-automation-points span{display:flex;align-items:center;gap:5px;background:#1d3045;padding:5px 8px;border-radius:4px;font-size:12px}.music-automation-points button{font-size:11px;padding:3px 5px}
+
+/* Dedicated DAW: music owns the whole workspace, separate from picture editing. */
+.workspace.music-mode:not(.reset-mode){display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+.workspace.music-mode:not(.reset-mode)>:is(.bin,.inspector,.timeline,.stage){display:none}
+.workspace.music-mode:not(.reset-mode)>#score-workspace{grid-column:1;grid-row:1;min-height:0;max-height:none;overflow:hidden}
+.daw-workspace{height:100%;min-height:0;min-width:0;padding:0;display:grid;grid-template-rows:auto minmax(0,1fr);gap:0;background:#0e1824}
+.daw-workspace section{border-radius:5px;border:1px solid #283d50;background:#172638}
+.daw-transport{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:10px 14px!important;border-width:0 0 1px!important;border-radius:0!important}
+.daw-title strong{font-size:16px;letter-spacing:.1px}.daw-title small{margin:2px 0}
+.daw-transport-main,.daw-export,.daw-library-actions{display:flex;gap:6px;align-items:end;flex-wrap:wrap}
+.daw-transport-main input{width:83px}.daw-transport-main button:nth-child(2){background:#1d527e;border-color:#489ad0}
+.daw-body{display:grid;grid-template-columns:234px minmax(0,1fr) 268px;min-height:0;gap:1px;background:#2c4155}
+.daw-library,.daw-inspector{background:#111e2d;overflow:auto;min-height:0;padding:12px!important;min-width:0}
+.daw-library nav{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:12px}
+.daw-library button,.daw-editor-tabs button{font-size:11px;padding:7px 9px}
+.daw-library nav button[aria-pressed=true],.daw-editor-tabs button[aria-pressed=true]{background:#234d70;border-color:#5596c6;color:#d8edff}
+.daw-library-content select{max-width:100%;width:100%}.daw-library-content label{margin-top:10px}
+.daw-library-actions{margin-top:8px;align-items:center}.daw-library .label-masters article{display:block;background:#182a3c;padding:10px}
+.daw-library .label-masters small{font-size:10px}.daw-project-card{display:grid;gap:8px;padding:12px;background:#19334d;border:1px solid #3b6584;border-radius:5px}
+.daw-main{display:grid;grid-template-rows:auto minmax(170px,1fr) auto minmax(180px,42%);min-height:0;min-width:0;background:#101b28}
+.daw-arrange-tools{padding:9px 12px;border-bottom:1px solid #2d4559}.daw-arrange-tools .actions{align-items:center}
+.daw-upload{border:1px solid #36536d;padding:5px 9px;border-radius:4px;cursor:pointer;background:#192d40;display:inline-flex!important;flex-direction:row!important;align-items:center}
+.daw-upload input{position:absolute;opacity:0;width:1px;height:1px;overflow:hidden}.daw-upload:focus-within{outline:2px solid #7fbbef}
+.daw-timeline-scroll{overflow:auto;min-height:0;min-width:0}.daw-workspace .session-arrangement{padding:0;border:0;border-radius:0;background:#101b28}
+.daw-workspace .session-ruler,.daw-workspace .session-track{grid-template-columns:178px minmax(0,1fr);gap:0}
+.daw-workspace .session-ruler{background:#1b2b3d;position:sticky;top:0;z-index:3;padding:7px 5px;color:#a8bfd5}
+.daw-workspace .session-ruler>div{cursor:crosshair;padding:0 5px}
+.daw-workspace .session-track{min-height:50px;padding:0;border-color:#263d51}
+.daw-track-head{display:flex;align-items:center;min-width:0;gap:2px;padding:3px;background:#142435}
+.daw-track-head .track-label{white-space:normal;font-weight:500;min-width:0;flex:1;background:transparent;border-color:transparent;overflow:hidden;text-overflow:ellipsis;padding:4px 5px}
+.daw-track-head .track-label strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.daw-track-head .track-label small{font-size:10px;margin:2px 0;color:#91acc4}
+.daw-track-quick{display:flex;gap:2px}.daw-track-quick button{font-size:11px;padding:4px 6px;min-width:23px}
+.daw-track-quick button[aria-pressed=true]{background:#2977a3;border-color:#57afd7}
+.daw-workspace .session-track.selected .daw-track-head{background:#1e405d}.daw-workspace .session-track.selected .track-label{background:transparent}
+.daw-workspace .session-lane{min-height:50px;background:repeating-linear-gradient(to right,#14273a 0,#14273a calc(12.5% - 1px),#30465a calc(12.5% - 1px),#30465a 12.5%)}
+.daw-note-region{position:absolute;top:4px;bottom:4px;background:#1b5560;border:1px solid #3d8592;border-radius:3px;padding:0;overflow:hidden;min-width:3px}
+.daw-note-region>span{position:relative;display:block;width:100%;height:100%;pointer-events:none}.daw-note-region i{position:absolute;height:2px;min-width:2px;background:#9ed7d8}
+.daw-playhead{position:absolute;top:0;bottom:0;width:1px;background:#efba66;z-index:2;pointer-events:none}.daw-workspace .session-clip{background:#294f86}
+.daw-editor-tabs{display:flex;gap:3px;overflow:auto;background:#162538;border-top:1px solid #36516c;padding:6px}.daw-editor-tabs button{white-space:nowrap}
+.daw-editor{overflow:auto;min-height:0;padding:10px;display:grid;gap:10px;align-content:start}
+.daw-inspector{border:none!important;border-radius:0!important}.daw-inspector .session-fields{grid-template-columns:1fr 1fr}
+.daw-inspector .actions{margin:9px 0}.daw-mixer-strips{display:flex;gap:6px;overflow:auto}.daw-mixer-strip{min-width:130px;width:130px;display:grid;gap:7px;background:#111e2d;border:1px solid #2e4b61;padding:8px}
+.daw-mixer-strip .track-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.daw-mixer-strip input{width:100%;min-width:0}.daw-keys{display:flex;gap:3px;align-items:flex-start;padding:8px 0}
+.daw-keys button{flex:1;min-width:0;min-height:68px;border-radius:0 0 5px 5px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;background:#dce7ec;color:#203246;border:1px solid #8dabbc;padding:7px 3px}
+.daw-keys button.black-key{background:#1b3041;color:#d7e3ec;min-height:49px;border-color:#55758c}.daw-keys button.active{background:#50b5e4;color:#0d324d}
+.daw-keys kbd{font-size:10px;opacity:.8}.daw-keyboard .session-head{margin:0}
+@media(max-width:1050px){.daw-body{grid-template-columns:195px minmax(0,1fr) 215px}.daw-workspace .session-track,.daw-workspace .session-ruler{grid-template-columns:150px minmax(0,1fr)}}
+@media(max-width:700px){.workspace.music-mode:not(.reset-mode){height:auto;min-height:80vh}.daw-body{grid-template-columns:1fr}.daw-library{max-height:220px}.daw-main{min-height:600px}.daw-inspector{max-height:400px}.daw-transport{align-items:flex-start}}
+.daw-main.editor-expanded{grid-template-rows:auto minmax(100px,1fr) auto minmax(280px,65%)}
+.daw-workspace .daw-library input[type=search]{width:100%}
+.daw-keys{position:relative;display:block;height:92px;padding:0;margin:8px auto;max-width:760px}
+.daw-keys button{position:absolute;top:0;height:100%;min-height:0;box-shadow:inset 0 -3px 0 #aebec9;z-index:1}
+.daw-keys button.black-key{height:67%;min-height:0;z-index:2;box-shadow:inset 0 -4px 0 #0d1c27}
+.daw-keys button.active{box-shadow:inset 0 -3px 0 #309bd2}
+.daw-editor .piano-scroll{max-height:300px}
+body.daw-mode #export{display:none}
+body.daw-mode #production-toggle{display:none}
+body.daw-mode #creator-toggle{display:none}
+.daw-workspace .music-check{justify-content:flex-start}

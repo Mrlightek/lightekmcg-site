@@ -89,6 +89,16 @@ def act(request):
                 raise ValueError("Audio recording exceeds the local library limit.")
             key = hashlib.sha256(raw).hexdigest()
             meta = dict(id=key, title=title, duration=duration, mime=prefix[5:-7], peaks=peaks, bytes=len(raw), kind=kind)
+            origin = request.get("origin")
+            if origin is not None:
+                if not isinstance(origin, dict) or any(not isinstance(origin.get(k), str) or not 1 <= len(origin[k]) <= 160 for k in ("title", "method")):
+                    raise ValueError("Invalid sample provenance.")
+                meta["origin"] = {k: origin[k] for k in ("title", "method")}
+            root_note = request.get("root")
+            if root_note is not None:
+                if type(root_note) is not int or not 0 <= root_note <= 127:
+                    raise ValueError("Invalid sample root note.")
+                meta["root"] = root_note
             _write(folder / (key + ".audio"), raw)
             _write(folder / (key + ".json"), json.dumps(meta, ensure_ascii=False).encode())
             return {"master": meta}

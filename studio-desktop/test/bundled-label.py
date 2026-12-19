@@ -6,7 +6,7 @@ with tempfile.TemporaryDirectory() as folder:
     os.environ["LIGHTEK_MUSIC_LIBRARY"] = folder
     masters = act({"action":"list"})["masters"]
     catalog = json.loads((Path(__file__).resolve().parent.parent/"web/assets/label/catalog.json").read_text())
-    assert len(masters) == 2
+    assert len(masters) == len(catalog["masters"]); assert sum(m["kind"] == "master" for m in masters) == 3; assert sum(m["kind"] == "sample" for m in masters) == 4
     for original in catalog["masters"]:
         item = next(m for m in masters if m["id"] == "bundled-"+original["id"])
         assert item["bundled"] is True

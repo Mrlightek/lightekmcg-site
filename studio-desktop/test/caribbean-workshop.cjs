@@ -13,6 +13,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  await page.getByRole('button',{name:'Start from scratch',exact:true}).click();
  await page.getByLabel('Project name',{exact:true}).fill('Midnight Mas');
  await page.getByRole('button',{name:'Create blank project'}).click();
+ await page.getByRole('button',{name:'Productions',exact:true}).click();
  await page.getByRole('button',{name:'Load Midnight Mas · editable production'}).click({timeout:15000});
  await page.getByText('Midnight Mas · original editable 16-track production',{exact:true}).waitFor();
  assert.equal(await page.locator('.session-track').count(),16);
@@ -27,11 +28,12 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  const doc=JSON.parse(fs.readFileSync(path.join(tmp,'Midnight-Mas.ltkmusic')));assert.equal(doc.session.tracks.length,16);assert.equal(doc.session.markers.length,6);assert.ok(doc.session.tracks[0].performance.notes.length>70);assert.equal(doc.session.sources.length,0);
  const d3=page.waitForEvent('download');await page.getByRole('button',{name:'Save project',exact:true}).click();const p=await d3;await p.saveAs(path.join(tmp,'Midnight-Mas.ltkstudio'));const project=JSON.parse(fs.readFileSync(path.join(tmp,'Midnight-Mas.ltkstudio')));assert.equal(project.musicSession.tracks.length,16);
  console.log('Editable project and reusable session saved through Studio UI.');
+ await page.getByRole('button',{name:'Sections',exact:true}).click();
  await page.getByRole('button',{name:/Main road · hook/}).click();await page.getByRole('button',{name:'Play section'}).click();await page.getByText('Playing section',{exact:true}).waitFor({timeout:120000});await page.getByRole('button',{name:'Stop',exact:true}).click();
- await page.locator('.track-label').filter({hasText:'Tenor steelpan'}).click();await page.getByLabel('Room reverb send',{exact:true}).fill('0.35');await page.getByLabel('Room reverb send',{exact:true}).press('Tab');
+ await page.locator('.session-track .track-label').filter({hasText:'Tenor steelpan'}).click();await page.getByRole('button',{name:'Mixer & FX',exact:true}).click();await page.getByLabel('Room reverb send',{exact:true}).fill('0.35');await page.getByLabel('Room reverb send',{exact:true}).press('Tab');
  assert.equal(await page.getByLabel('Room reverb send',{exact:true}).inputValue(),'0.35');
- await page.getByRole('button',{name:'Undo music edit'}).click();await page.locator('.track-label').filter({hasText:'Tenor steelpan'}).click();assert.equal(await page.getByLabel('Room reverb send',{exact:true}).inputValue(),'0.25');
- await page.getByRole('button',{name:'Redo music edit'}).click();await page.locator('.track-label').filter({hasText:'Tenor steelpan'}).click();assert.equal(await page.getByLabel('Room reverb send',{exact:true}).inputValue(),'0.35');
+ await page.getByRole('button',{name:'Undo music edit'}).click();await page.locator('.session-track .track-label').filter({hasText:'Tenor steelpan'}).click();await page.getByRole('button',{name:'Mixer & FX',exact:true}).click();assert.equal(await page.getByLabel('Room reverb send',{exact:true}).inputValue(),'0.25');
+ await page.getByRole('button',{name:'Redo music edit'}).click();await page.locator('.session-track .track-label').filter({hasText:'Tenor steelpan'}).click();await page.getByRole('button',{name:'Mixer & FX',exact:true}).click();assert.equal(await page.getByLabel('Room reverb send',{exact:true}).inputValue(),'0.35');
  await page.getByLabel('Automation beat',{exact:true}).fill('24');await page.getByLabel('Automation value',{exact:true}).fill('-2');await page.getByRole('button',{name:'Set automation point'}).click();assert.ok(await page.locator('.music-automation-points').innerText().then(x=>x.includes('24.00')));
  await page.screenshot({path:path.join(tmp,'Midnight-Mas-Studio.png')});
  assert.deepEqual(errors,[]);console.log('Section transport, effects editing, undo/redo and gain automation passed.');

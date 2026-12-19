@@ -24,4 +24,4 @@ for manifest in ("acoustic-expansion.json","caribbean.json"):
         for s in p["samples"]:
             checked(packs[s["pack"]][s["offset"]:s["offset"]+s["bytes"]],s["sha256"],s["bytes"],s["source"])
             count+=1
-print("Verified",len(catalog["masters"]),"label masters and",count,"acoustic recordings.")
+print("Verified",len(catalog["masters"]),"label recordings and",count,"acoustic recordings.")

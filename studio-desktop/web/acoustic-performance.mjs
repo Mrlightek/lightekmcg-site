@@ -60,3 +60,16 @@ export async function scheduleInstrument(out,input,track,{tempo,from,seconds,dec
     const avail=Math.min((last-first)*ratio,audio.duration-elapsed*ratio);if(avail>0)src.start(at,elapsed*ratio,avail);
   }));
 }
+
+// A live recorded voice shares the very same patch selection and decoded buffers as the bounce.
+export async function liveRecordingVoice(ctx,track,pitch,velocity,decodeBytes,decodeSource,sources,index=0){
+ const perf=track.performance;if(!perf)throw Error('Choose an instrument.');
+ const patch=perf.patch==='custom'?null:getPatch(perf.patch),rec=patch?chooseRecording(patch,pitch,velocity,index):{root:perf.root};
+ const audio=patch?await decoded(rec,decodeBytes):await decodeSource(sources.get(perf.sourceId));
+ const src=ctx.createBufferSource(),env=ctx.createGain(),pan=ctx.createStereoPanner(),gain=ctx.createGain();src.buffer=audio;src.playbackRate.value=rec.root===null?1:2**((pitch-rec.root)/12);
+ src.connect(env);env.connect(pan);pan.connect(gain);gain.connect(ctx.destination);
+ pan.pan.value=track.pan??0;gain.gain.value=Math.min(.9,10**((track.gainDb??0)/20)*.65);
+ const now=ctx.currentTime;env.gain.setValueAtTime(0,now);env.gain.linearRampToValueAtTime(.72*velocity,now+.003);
+ src.start();let finished=false;src.onended=()=>{finished=true;src.disconnect();env.disconnect();pan.disconnect();gain.disconnect();};
+ return {release:()=>{if(finished)return;const at=Math.max(ctx.currentTime,now+.085);try{env.gain.cancelScheduledValues(at);env.gain.setTargetAtTime(0,at,.023);src.stop(at+.12);}catch{}},duration:audio.duration/src.playbackRate.value};
+}

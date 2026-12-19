@@ -1,4 +1,4 @@
-import {getPatch,articulations,scheduleInstrument} from './acoustic-performance.mjs';
+import {getPatch,articulations,scheduleInstrument,liveRecordingVoice} from './acoustic-performance.mjs';
 import {validateMastering,connectMaster,applyMastering} from './music-mastering.mjs';
 import {defaultTrackFX,validateTrackProduction,validateArrangement,applyAutomation,createRoomBus,connectTrackEffects} from './music-production.mjs';
 // Native, offline stereo sessions. Project data owns source references, regions and mixer.
@@ -18,7 +18,7 @@ export const newNote=(pitch,beat,length=.5,velocity=.76)=>({id:uid(),pitch,beat,
 export const newClip=(source,start=0)=>({id:uid(),sourceId:source.id,start,in:0,out:source.duration,rate:1,gainDb:0,fadeIn:0,fadeOut:0});
 export function sessionSeconds(s){const tempo=s.tempo??90;return Math.max(0,(s.lengthBeats??0)*60/tempo,...s.tracks.flatMap(t=>[...t.clips.map(c=>c.start+(c.out-c.in)/c.rate),...(t.performance?.notes??[]).map(n=>Math.max(0,n.beat*60/tempo+(n.offsetMs??0)/1000)+n.length*60/tempo)]))+(s.tail??0);}
 export function validateSession(s){
-  if(!s||s.version!==1||!Array.isArray(s.sources)||s.sources.length>40||!Array.isArray(s.tracks)||s.tracks.length>16||
+  if(!s||s.version!==1||!Array.isArray(s.sources)||s.sources.length>40||!Array.isArray(s.tracks)||s.tracks.length>32||
     !safeNum(s.masterDb,-48,12)||typeof s.pictureEnabled!=='boolean'||!safeNum(s.pictureOffset,0,maxSessionSeconds))fail('Invalid music session.');
   if(!safeNum(s.tempo??90,40,240))fail('Invalid session tempo.');validateMastering(s.mastering);validateArrangement(s);
   const ids=new Set(),sources=new Map();let bytes=0;
@@ -38,12 +38,12 @@ export function validateSession(s){
       const perf=t.performance,patch=perf&&getPatch(perf.patch);
       if(!perf||(!patch&&(perf.patch!=='custom'||!sources.has(perf.sourceId)||!Number.isInteger(perf.root)||!safeNum(perf.root,0,127)))||!Array.isArray(perf.notes))fail('Invalid instrument track.');
       for(const n of perf.notes){
-        if(++notes>4096||!safeText(n.id)||ids.has(n.id)||!Number.isInteger(n.pitch)||!safeNum(n.pitch,0,127)||!safeNum(n.beat,0,1200)||!safeNum(n.length,.03125,64)||!safeNum(n.velocity,.01,1)||(n.offsetMs!==undefined&&!safeNum(n.offsetMs,-80,80))||(n.articulation!==undefined&&(!patch||!articulations(perf.patch).some(a=>a.id===n.articulation))))fail('Invalid piano-roll note.');
+        if(++notes>8192||!safeText(n.id)||ids.has(n.id)||!Number.isInteger(n.pitch)||!safeNum(n.pitch,0,127)||!safeNum(n.beat,0,1200)||!safeNum(n.length,.03125,64)||!safeNum(n.velocity,.01,1)||(n.offsetMs!==undefined&&!safeNum(n.offsetMs,-80,80))||(n.articulation!==undefined&&(!patch||!articulations(perf.patch).some(a=>a.id===n.articulation))))fail('Invalid piano-roll note.');
         ids.add(n.id);
       }
     }
     for(const c of t.clips){
-      const a=sources.get(c.sourceId);if(++clips>128||!safeText(c.id)||ids.has(c.id)||!a||!safeNum(c.start,0,maxSessionSeconds)||
+      const a=sources.get(c.sourceId);if(++clips>256||!safeText(c.id)||ids.has(c.id)||!a||!safeNum(c.start,0,maxSessionSeconds)||
         !safeNum(c.in,0,a.duration-.01)||!safeNum(c.out,c.in+.01,a.duration)||!safeNum(c.rate,.5,2)||
         !safeNum(c.gainDb,-48,12)||!safeNum(c.fadeIn,0,(c.out-c.in)/c.rate)||!safeNum(c.fadeOut,0,(c.out-c.in)/c.rate)||
         c.fadeIn+c.fadeOut>(c.out-c.in)/c.rate+1e-6)fail('Invalid clip range, speed or gain.');
@@ -143,7 +143,15 @@ export function musicWav(audio,{bits=16}={}){
 }
 export async function playMusicSession(session,from=0,onlyTrack=null,{duration=null,loop=false}={}){
   const ctx=audioClock();await ctx.resume();const audio=await renderMusicSession(session,{from,onlyTrack,duration});const src=ctx.createBufferSource();src.buffer=audio;src.loop=loop;src.connect(ctx.destination);const started=ctx.currentTime;src.start();let ended=false;src.onended=()=>{ended=true;src.disconnect();};
-  return {stop:()=>{if(!ended){try{src.stop();}catch{}}},audio,position:()=>from+(loop?(ctx.currentTime-started)%audio.duration:ctx.currentTime-started)};
+  return {stop:()=>{if(!ended){try{src.stop();}catch{}}},audio,ended:()=>ended,position:()=>from+(loop?(ctx.currentTime-started)%audio.duration:Math.min(audio.duration,ctx.currentTime-started))};
+}
+let liveIndex=0;
+export async function playInstrumentNote(track,pitch,velocity,sources=[]){
+  const ctx=audioClock();await ctx.resume();
+  return liveRecordingVoice(ctx,track,pitch,velocity,decodeBytes,decodeMusicSource,new Map(sources.map(a=>[a.id,a])),liveIndex++);
+}
+export async function playAudioBuffer(audio){
+ const ctx=audioClock();await ctx.resume();const src=ctx.createBufferSource();src.buffer=audio;src.connect(ctx.destination);src.start();let ended=false;src.onended=()=>{ended=true;src.disconnect();};return {stop:()=>{if(!ended){try{src.stop();}catch{}}},audio};
 }
 export async function extractMusicSample(asset,clip){
   const t=newTrack('Sample');t.clips=[{...clip,sourceId:asset.id,start:0}];const s={...emptySession(),sources:[asset],tracks:[t]};return renderMusicSession(s);

@@ -19,8 +19,10 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  await page.getByLabel('Project name',{exact:true}).fill('Acoustic Session Proof');
  await page.getByRole('button',{name:'Create blank project'}).click();
  await page.getByText('Music & Audio Production',{exact:true}).waitFor({timeout:15000});
+ await page.getByRole('button',{name:'Songs',exact:true}).click();
  await page.getByText("The King's Cold Gaze",{exact:true}).waitFor();
  await page.getByText("Weight of the Throne",{exact:true}).waitFor();
+ await page.getByRole('button',{name:'Instruments',exact:true}).click();
  await page.locator('#music-instrument-patch').selectOption('violin-sustain');
  await page.getByRole('button',{name:'Add instrument track'}).click();
  await page.locator('[data-music-action="piano-cell"][data-pitch="60"][data-beat="0"]').click();
@@ -31,11 +33,12 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  await page.locator('#music-instrument-patch').selectOption('horn-sustain');await page.getByRole('button',{name:'Add instrument track'}).click();
  await page.locator('[data-music-action="piano-cell"][data-pitch="57"][data-beat="0"]').click();
  await page.getByLabel('Note length (beats)',{exact:true}).fill('2');await page.getByLabel('Note length (beats)',{exact:true}).press('Tab');
+ await page.getByRole('button',{name:'Master',exact:true}).click();
  await page.getByLabel('Enable mastering chain',{exact:true}).check();await page.getByLabel('Loudness normalize',{exact:true}).check();
  await page.getByRole('button',{name:'Analyze mastered mix'}).click();await page.locator('.master-meter').waitFor({timeout:20000});console.log('UI METERS',await page.locator('.master-meter').innerText());
  const d=page.waitForEvent('download');await page.getByRole('button',{name:'Export 24-bit stereo WAV'}).click();const wav=await d;const buf=fs.readFileSync(await wav.path());assert.equal(buf.readUInt16LE(34),24);
  await page.getByRole('button',{name:'Record microphone'}).click();await page.getByRole('button',{name:'Stop and keep recording'}).waitFor({timeout:15000});await page.waitForTimeout(1200);await page.getByRole('button',{name:'Stop and keep recording'}).click();await page.locator('.track-label').filter({hasText:'Recorded take'}).waitFor({timeout:15000});console.log('Fake microphone capture through actual UI recorded and added an audio track.');
- await page.getByRole('button',{name:'Add to session',exact:true}).first().click();await page.locator('.track-label').filter({hasText:"The King's Cold Gaze"}).waitFor({timeout:25000});
+ await page.getByRole('button',{name:'Songs',exact:true}).click();await page.locator('.label-masters article').filter({hasText:"The King's Cold Gaze"}).getByRole('button',{name:'Add to session',exact:true}).click();await page.locator('.track-label').filter({hasText:"The King's Cold Gaze"}).waitFor({timeout:25000});
  console.log('Actual music workspace, label, independent piano rolls, mastering, 24-bit WAV and recording passed.');
  await page.reload();await page.getByRole('button',{name:'Characters',exact:true}).click({timeout:15000});await page.getByRole('button',{name:'Create a character',exact:true}).click();await page.getByLabel('Project name',{exact:true}).fill('Kai Motion Proof');await page.getByRole('button',{name:'Create blank project'}).click();
  await page.getByRole('button',{name:'Use Kai library template'}).click();await page.getByRole('button',{name:'Create and rig character'}).click();

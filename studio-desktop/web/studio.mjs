@@ -1,6 +1,8 @@
 import {validateChibiRig,sampleTrack,setChibiKey,importChibiDirectory,motionFile,captureMotion,installMotion} from './chibi-rig.mjs';
 import {createAuthoredRig,kaiTemplate} from './chibi-author.mjs';
-import {emptySession,newTrack,newClip,newInstrumentTrack,newNote,sessionSeconds,validateSession,addRecording,splitClip,importMusicFile,renderMusicSession,musicWav,playMusicSession,extractMusicSample,sourceBytes} from './music-session.mjs';
+import {emptySession,newTrack,newClip,newInstrumentTrack,newNote,sessionSeconds,validateSession,addRecording,splitClip,importMusicFile,renderMusicSession,musicWav,playMusicSession,extractMusicSample,sourceBytes,playInstrumentNote,playAudioBuffer,decodeMusicSource} from './music-session.mjs';
+import {isolateExcerpt,peakMatch,extractionNames} from './music-extraction.mjs';
+import {getPatch,articulations} from './acoustic-performance.mjs';
 import {sessionWorkspace} from './music-session-view.mjs';
 import {defaultMastering,analyzeMaster} from './music-mastering.mjs';
 import {beginRecording} from './music-recording.mjs';
@@ -84,7 +86,22 @@ async function startStudio() {
   let pianoBar=0,pianoOctave=5,pianoNote=null,masterMetrics=null,recordingTake=null;
   const musicSession=()=>project.musicSession??emptySession();
   let musicSection=0,musicHistoryProject=null,musicUndo=[],musicRedo=[];
-  const resetMusicHistory=()=>{if(musicHistoryProject!==project){musicHistoryProject=project;musicUndo=[];musicRedo=[];musicSection=0;musicTrack=null;musicClip=null;musicCursor=0;pianoNote=null;}};
+  let musicPane='track',musicLibraryTab='instruments',musicInstrument='tenor-pan',musicPreviewPatch=null,musicStepRecord=false,musicKeyboardOctave=4,musicZoom=1,musicExpanded=false,musicLibraryFilter='';
+  const liveNotes=new Map();let labelPreview=null,musicDrag=null;
+  function releaseLive(key){const entry=liveNotes.get(key);if(!entry)return;liveNotes.delete(key);entry.released=true;entry.voice?.release();$('score-workspace').querySelectorAll('[data-live-pitch="'+entry.pitch+'"]').forEach(e=>e.classList.remove('active'));}
+  function releaseAllLive(){for(const key of Array.from(liveNotes.keys()))releaseLive(key);}
+  async function pressLive(key,pitch){
+    if(liveNotes.has(key)||tab!=='Music'||musicPane!=='performance')return;
+    if(liveNotes.size>=12)return;
+    let selected=musicSession().tracks.find(t=>t.id===musicTrack),track=musicPreviewPatch?newInstrumentTrack(musicPreviewPatch):selected?.performance?selected:newInstrumentTrack(musicInstrument);
+    if(musicStepRecord&&selected?.performance&&!musicPreviewPatch){const s=musicClone(),t=s.tracks.find(t=>t.id===musicTrack),beat=Math.round(musicCursor*(s.tempo??90)/60*4)/4;nudgeStep(t,beat,pitch);musicCursor=(beat+.5)*60/(s.tempo??90);pianoBar=Math.floor(beat/4);commitMusic(s);track=t;}
+    const entry={pitch,released:false};liveNotes.set(key,entry);$('score-workspace').querySelectorAll('[data-live-pitch="'+pitch+'"]').forEach(e=>e.classList.add('active'));
+    try{entry.voice=await playInstrumentNote(track,pitch,.82,musicSession().sources);if(entry.released)entry.voice.release();}catch(error){releaseLive(key);report(error);}
+  }
+  function nudgeStep(track,beat,pitch){const n=newNote(pitch,beat,.5,.82);track.performance.notes.push(n);pianoNote=n.id;}
+  function paintMusicCursor(){const position=musicPlayback?.position?.();if(musicPlayback?.ended?.())musicPlayback=null;if(Number.isFinite(position)&&tab==='Music'){for(const lane of $('score-workspace').querySelectorAll('[data-daw-lane]')){const head=lane.querySelector('.daw-playhead');if(head)head.style.left=Math.min(100,position/Number(lane.dataset.scale)*100)+'%';}}}
+  setInterval(paintMusicCursor,65);
+  const resetMusicHistory=()=>{if(musicHistoryProject!==project){musicHistoryProject=project;musicUndo=[];musicRedo=[];musicSection=0;musicTrack=null;musicClip=null;musicCursor=0;pianoNote=null;musicPane='track';musicPreviewPatch=null;musicStepRecord=false;}};
   let bibleEntry=null,biblePreset='drama';
   let proceduralRecipe='interior',proceduralSeed=1,selectedNle=null;
   const timelineUndo=[],timelineRedo=[];
@@ -230,7 +247,7 @@ async function startStudio() {
   }
 
   function stop() {
-    musicAttempt++;musicPlayback?.stop();musicPlayback=null;
+    musicAttempt++;musicPlayback?.stop();musicPlayback=null;labelPreview?.stop();labelPreview=null;releaseAllLive();
     rackAudition?.();rackAudition=null;chunkPreview.pause();
     playbackAttempt++; playing=false;beatPlaying=false;publishIntelligenceActivity();
     if(player) {player.stop();player=null;}
@@ -559,13 +576,14 @@ async function startStudio() {
     $('music-workspace').setAttribute('aria-pressed',String(active));
     $('music-workspace').textContent=active?'Back to edit':'Music workspace';
     document.querySelector('.workspace').classList.toggle('music-mode',active);
+    document.body.classList.toggle('daw-mode',active);
     if(active)metalPreview?.hide();
     if(recordingTake&&recordingTake.project!==project){const take=recordingTake;recordingTake=null;take.capture.cancel().catch(report);}
     if(active){
       resetMusicHistory();if(!musicSession().tracks.some(t=>t.id===musicTrack)&&musicSession().tracks.length)chooseMusicTrack(musicSession());
-      $('score-workspace').innerHTML=sessionWorkspace(musicSession(),{trackId:musicTrack,clipId:musicClip,cursor:musicCursor,library:labelMasters,bar:pianoBar,octave:pianoOctave,noteId:pianoNote,recording:!!recordingTake,metrics:masterMetrics,section:musicSection,history:{undo:musicUndo.length,redo:musicRedo.length}})+scoreWorkspace(project.scorePattern ?? emptyPattern(),
-      Math.ceil(project.duration*project.bpm/240),bassOctave)+'<div class="plan-actions">'+
-      button('Voice effects & pitch stepper','data-action="rack-open"')+'</div>';
+      const scroll=$('score-workspace').querySelector('.daw-timeline-scroll'),y=scroll?.scrollTop??0,x=scroll?.scrollLeft??0;
+      $('score-workspace').innerHTML=sessionWorkspace(musicSession(),{trackId:musicTrack,clipId:musicClip,cursor:musicCursor,library:labelMasters,bar:pianoBar,octave:pianoOctave,noteId:pianoNote,recording:!!recordingTake,metrics:masterMetrics,section:musicSection,history:{undo:musicUndo.length,redo:musicRedo.length},pane:musicPane,libraryTab:musicLibraryTab,libraryFilter:musicLibraryFilter,expanded:musicExpanded,instrument:musicInstrument,previewPatch:musicPreviewPatch,stepRecord:musicStepRecord,keyboardOctave:musicKeyboardOctave,zoom:musicZoom,beatUI:scoreWorkspace(project.scorePattern??emptyPattern(),Math.ceil(project.duration*project.bpm/240),bassOctave)+'<div class="plan-actions">'+button('Voice effects & pitch stepper','data-action="rack-open"')+'</div>'});
+      const updated=$('score-workspace').querySelector('.daw-timeline-scroll');if(updated){updated.scrollTop=y;updated.scrollLeft=x;}
       if(!labelLoaded&&!labelLoading)refreshLabel().catch(report);
     }
   }
@@ -579,15 +597,23 @@ async function startStudio() {
     validateSession(next);resetMusicHistory();musicUndo.push(musicSession());if(musicUndo.length>18)musicUndo.shift();musicRedo=[];stop();masterMetrics=null;project.musicSession=next;mark();drawScoreWorkspace();
   }
   function musicSelection(s){const track=s.tracks.find(t=>t.id===musicTrack),clip=track?.clips.find(c=>c.id===musicClip);return {track,clip,asset:s.sources.find(a=>a.id===clip?.sourceId)};}
-  function chooseMusicTrack(s){const track=s.tracks[s.tracks.length-1];musicTrack=track?.id;musicClip=track?.clips[0]?.id;pianoNote=null;pianoBar=0;}
+  function chooseMusicTrack(s){const track=s.tracks[s.tracks.length-1];musicTrack=track?.id;musicClip=track?.clips[0]?.id;pianoNote=null;pianoBar=0;musicPreviewPatch=null;musicPane=track?.performance?'track':track?.clips.length?'sample':'track';}
   const musicClone=()=>{const s=musicSession();return {...s,sources:s.sources.map(a=>({...a})),tracks:s.tracks.map(t=>({...t,clips:t.clips.map(c=>({...c})),...(t.fx?{fx:{...t.fx}}:{}),...(t.automation?{automation:Object.fromEntries(Object.entries(t.automation).map(([key,points])=>[key,points.map(p=>({...p}))]))}:{}),...(t.performance?{performance:{...t.performance,notes:t.performance.notes.map(n=>({...n}))}}:{})})),...(s.mastering?{mastering:{...s.mastering}}:{}),...(s.markers?{markers:s.markers.map(m=>({...m}))}:{})};};
   const musicFilename=name=>String(name||'Music').replace(/[^a-z0-9 _-]/gi,'').trim()||'Music';
   async function musicAction(key,value,target){
     if(key==='stop'){stop();status('Music stopped');return;}
-    if(key==='select-track'||key==='select-clip'){pianoNote=null;pianoBar=0;musicTrack=key==='select-track'?value:target.dataset.track;musicClip=key==='select-clip'?value:musicSession().tracks.find(t=>t.id===musicTrack)?.clips[0]?.id;drawScoreWorkspace();return;}
+    if(key==='pane'){musicPane=value;musicPreviewPatch=null;releaseAllLive();drawScoreWorkspace();return;}
+    if(key==='expand-editor'){musicExpanded=!musicExpanded;drawScoreWorkspace();return;}
+    if(key==='library-tab'){musicLibraryFilter='';musicLibraryTab=value;drawScoreWorkspace();return;}
+    if(key==='rewind'){stop();musicCursor=0;drawScoreWorkspace();return;}
+    if(key==='zoom-in'||key==='zoom-out'){musicZoom=Math.max(1,Math.min(6,musicZoom+(key==='zoom-in'?.5:-.5)));drawScoreWorkspace();return;}
+    if(key==='keyboard-up'||key==='keyboard-down'){releaseAllLive();musicKeyboardOctave=Math.max(1,Math.min(8,musicKeyboardOctave+(key==='keyboard-up'?1:-1)));drawScoreWorkspace();return;}
+    if(key==='step-record'){musicStepRecord=!musicStepRecord;drawScoreWorkspace();return;}
+    if(key==='library-keyboard'){musicInstrument=$('music-instrument-patch')?.value??musicInstrument;musicPreviewPatch=musicInstrument;musicPane='performance';musicStepRecord=false;drawScoreWorkspace();return;}
+    if(key==='select-track'||key==='select-clip'||key==='open-note-bar'){releaseAllLive();musicPreviewPatch=null;musicStepRecord=false;pianoNote=null;pianoBar=key==='open-note-bar'?Number(value):0;musicTrack=key==='select-track'?value:target.dataset.track;const track=musicSession().tracks.find(t=>t.id===musicTrack);musicClip=key==='select-clip'?value:track?.clips[0]?.id;musicPane=key==='open-note-bar'?'performance':track?.performance?'track':track?.clips.length?'sample':'track';drawScoreWorkspace();return;}
     if(musicBusy||exporting||sequenceLoading)return;
     if(key==='music-undo'||key==='music-redo'){resetMusicHistory();const from=key==='music-undo'?musicUndo:musicRedo,to=key==='music-undo'?musicRedo:musicUndo;if(!from.length)return;to.push(musicSession());const next=from.pop();stop();project.musicSession=next;masterMetrics=null;chooseMusicTrack(next);mark();drawScoreWorkspace();return;}
-    if(key==='load-original'){if(musicSession().tracks.length&&!confirm('Replace the current music session with the editable Midnight Mas production?'))return;const next=midnightMas();chooseMusicTrack(next);musicSection=0;musicCursor=0;project.title=caribbeanOriginalTitle;commitMusic(next);status('Midnight Mas · original editable 16-track production');return;}
+    if(key==='load-original'){if(musicSession().tracks.length&&!confirm('Replace the current music session with the editable Midnight Mas production?'))return;const next=midnightMas();chooseMusicTrack(next);musicSection=0;musicCursor=0;project.title=caribbeanOriginalTitle;$('title').textContent=project.title;musicPane='track';commitMusic(next);status('Midnight Mas · original editable 16-track production');return;}
     if(key==='session-save'){const document={format:'lightek.music-session',version:1,title:project.title,session:musicSession()};await download(new Blob([JSON.stringify(document)],{type:'application/json'}),musicFilename(project.title)+'.ltkmusic');return;}
     if(key==='select-section'){const index=Number(value),sec=getSection(musicSession(),index);musicSection=index;musicCursor=sec.from;pianoBar=Math.floor(musicSession().markers[index].beat/4);pianoNote=null;drawScoreWorkspace();return;}
     if(key==='record-stop'||key==='record-cancel'){
@@ -611,7 +637,18 @@ async function startStudio() {
     if(key==='auto-point'&&track){setAutomationPoint(track,$('music-auto-key').value,Number($('music-auto-beat').value),Number($('music-auto-value').value));commitMusic(s);return;}
     if(key==='auto-remove'&&track){const [k,beat]=value.split(':');track.automation[k]=track.automation[k].filter(p=>p.beat!==Number(beat));commitMusic(s);return;}
     if(key==='duplicate-track'&&track){const copy={...track,id:id(),name:(track.name+' copy').slice(0,100),clips:track.clips.map(c=>({...c,id:id()})),...(track.performance?{performance:{...track.performance,notes:track.performance.notes.map(n=>({...n,id:id()}))}}:{})};s.tracks.push(copy);chooseMusicTrack(s);commitMusic(s);return;}
-    if(key==='instrument-track'){s.tracks.push(newInstrumentTrack($('music-instrument-patch').value));chooseMusicTrack(s);commitMusic(s);return;}
+    if(key==='track-toggle'){const t=s.tracks.find(t=>t.id===value),field=target.dataset.field;if(t&&['mute','solo'].includes(field)){t[field]=!t[field];commitMusic(s);}return;}
+    if(key==='assign-instrument'||key==='instrument-track'){
+      musicInstrument=$('music-instrument-patch')?.value??musicInstrument;const fresh=newInstrumentTrack(musicInstrument);
+      if(key==='assign-instrument'){
+        if(!track)throw Error('Select or add an empty track first.');
+        if(track.clips.length)throw Error('Keep recorded audio on its own track. Add an instrument track instead.');
+        const previous=track.performance,old=getPatch(previous?.patch),patch=getPatch(musicInstrument);
+        track.performance={...fresh.performance,notes:(previous?.notes??[]).map(n=>{const next={...n};if(old?.instrument!==patch?.instrument)delete next.articulation;return next;})};
+        if(!previous?.notes.length)track.name=fresh.name;
+      }else{s.tracks.push(fresh);chooseMusicTrack(s);}
+      musicPane='performance';musicPreviewPatch=null;commitMusic(s);return;
+    }
     if(key==='piano-cell'&&track?.performance){if(value){pianoNote=value;drawScoreWorkspace();return;}const n=newNote(Number(target.dataset.pitch),Number(target.dataset.beat));track.performance.notes.push(n);pianoNote=n.id;commitMusic(s);return;}
     if(key==='note-delete'&&track?.performance){track.performance.notes=track.performance.notes.filter(n=>n.id!==pianoNote);pianoNote=null;commitMusic(s);return;}
     if(key==='piano-copy'&&track?.performance){const start=pianoBar*4,notes=track.performance.notes.filter(n=>n.beat>=start&&n.beat<start+4);if(!notes.length)throw Error('This bar contains no notes.');if(track.performance.notes.some(n=>n.beat>=start+4&&n.beat<start+8))throw Error('Next bar already has notes.');track.performance.notes.push(...notes.map(n=>({...n,id:newNote(n.pitch,n.beat).id,beat:n.beat+4})));pianoBar++;pianoNote=null;commitMusic(s);return;}
@@ -622,12 +659,17 @@ async function startStudio() {
     if(key==='remove-clip'&&clip){track.clips=track.clips.filter(c=>c.id!==clip.id);musicClip=track.clips[0]?.id;commitMusic(s);return;}
     if(key==='split'&&clip){splitClip(s,track.id,clip.id,musicCursor);commitMusic(s);return;}
     if(key==='duplicate'&&clip){track.clips.push({...clip,id:id(),start:musicCursor});musicClip=track.clips[track.clips.length-1].id;commitMusic(s);return;}
-    if(key==='catalog'||key==='save-master'){
+    if(['catalog','save-master','preview-library','library-instrument','extract-library'].includes(key)){
       musicBusy=true;try{
         const result=await labelRequest({action:'get',id:value}),m=result.master;
         const source={kind:'embedded',labelId:m.id,title:m.title,duration:m.duration,peaks:m.peaks,data:result.data};
         if(key==='save-master'){const ext=({'audio/mp4':'m4a','audio/mpeg':'mp3','audio/wav':'wav','audio/flac':'flac','audio/ogg':'ogg'})[m.mime]||'audio';const raw=await sourceBytes(source);await download(new Blob([raw],{type:m.mime}),musicFilename(m.title.replace(/\.[^.]+$/,''))+'.'+ext);return;}
-        if(still()){addRecording(s,source);chooseMusicTrack(s);commitMusic(s);}
+        if(key==='preview-library'){stop();const attempt=musicAttempt;const audio=await decodeMusicSource(source);const playback=await playAudioBuffer(audio);if(!still()||attempt!==musicAttempt||tab!=='Music')playback.stop();else labelPreview=playback;return;}
+        if(still()){
+          if(key==='library-instrument'){if(m.kind==='master'||m.duration>4)throw Error('Trim a recording to four seconds before creating a playable sample.');const a={...source,id:id()};s.sources.push(a);s.tracks.push(newInstrumentTrack('custom',a,m.root??60));chooseMusicTrack(s);musicPane='performance';}
+          else{addRecording(s,source);chooseMusicTrack(s);if(key==='extract-library'){const region=s.tracks[s.tracks.length-1].clips[0];region.out=Math.min(source.duration,4);musicPane='sample';}}
+          commitMusic(s);}
+
       }finally{musicBusy=false;}return;
     }
     if(key==='pattern-track'){
@@ -642,6 +684,15 @@ async function startStudio() {
     if(!s.tracks.some(t=>t.clips.length||t.performance?.notes.length))throw Error('Add audio to the session first.');
     musicBusy=true;
     try{
+      if(key==='preview-region'&&clip){stop();const attempt=musicAttempt,buffer=await extractMusicSample(asset,clip),pb=await playAudioBuffer(buffer);if(!still()||attempt!==musicAttempt||tab!=='Music')pb.stop();else labelPreview=pb;return;}
+      if(['stem-library','track-sample'].includes(key)&&track){
+        if(!track.clips.length&&!track.performance?.notes.length)throw Error('This track has no recording or notes.');
+        const from=key==='track-sample'?pianoBar*4*60/(s.tempo??90):0,duration=key==='track-sample'?Math.min(4,4*60/(s.tempo??90)):sessionSeconds(s);
+        if(duration>120)throw Error('Select a shorter section for a reusable stem (up to 120 seconds).');
+        const sound=await renderMusicSession(s,{from,duration,onlyTrack:track.id}),{blob}=musicWav(peakMatch(sound)),title=musicFilename(project.title+' '+track.name)+(key==='track-sample'?' bar '+(pianoBar+1):' solo')+'.wav',a=await importMusicFile(new File([blob],title,{type:'audio/wav'}));
+        await labelRequest({action:'save',title:a.title,duration:a.duration,data:a.data,peaks:a.peaks,kind:key==='track-sample'?'sample':'stem',origin:{title:project.title,method:key==='track-sample'?'Actual solo excerpt':'Actual solo track'},root:60});
+        musicLibraryTab='samples';labelLoaded=false;await refreshLabel();status('Reusable isolated track saved to local library');return;
+      }
       if(key==='section-play'||key==='section-loop'||key==='section-bounce'){
         const section=getSection(s,musicSection),duration=(section.end??sessionSeconds(s))-section.from;if(duration<.01)throw Error('Section has no playable audio.');
         if(key==='section-bounce'){const sound=await renderMusicSession(s,{from:section.from,duration});const {blob}=musicWav(sound,{bits:24});await download(blob,musicFilename(project.title+'-'+section.name)+'.wav');return;}
@@ -660,16 +711,24 @@ async function startStudio() {
         if(key==='analyze'){if(still()){masterMetrics=analyzeMaster(audio);drawScoreWorkspace();status('Mix analysis complete');}return;}
         const {blob,peak}=musicWav(audio,{bits:key==='bounce24'?24:16});if(await download(blob,musicFilename(key==='stem'?track.name:project.title)+(key==='stem'?'-Stem.wav':'-Music-Master.wav')))status(peak>1?'WAV saved · clipping detected; reduce master gain before final bounce.':'Stereo WAV saved');return;
       }
-      if((key==='sample'||key==='sample-patch'||key==='sample-library'||key==='sample-instrument')&&clip){
+      if(['sample','sample-patch','sample-library','sample-instrument','preview-extraction','extract-sample'].includes(key)&&clip){
         const root=Number($('session-root')?.value??60),channel=$('session-sample-channel')?.value??'kick';
         if((key==='sample-patch'||key==='sample-instrument')&&((clip.out-clip.in)/clip.rate>4||!Number.isInteger(root)||root<0||root>127))throw Error('Select a region up to four seconds and valid root note for the beat sampler.');
-        const {blob}=musicWav(await extractMusicSample(asset,clip));
+        const method=$('music-extraction')?.value??'original';
+        if(['preview-extraction','extract-sample'].includes(key)&&((clip.out-clip.in)/clip.rate>30))throw Error('Trim to 30 seconds or less for sample extraction.');
+        const raw=await extractMusicSample(asset,clip),sound=['preview-extraction','extract-sample','sample-instrument'].includes(key)?peakMatch(await isolateExcerpt(raw,method)):raw,{blob}=musicWav(sound);
+        if(key==='preview-extraction'){stop();const attempt=musicAttempt,pb=await playAudioBuffer(sound);if(!still()||attempt!==musicAttempt||tab!=='Music')pb.stop();else{labelPreview=pb;status('Playing '+extractionNames[method]);}return;}
+        if(key==='extract-sample'){
+          const title=musicFilename(asset.title.replace(/\.[^.]+$/,''))+' '+extractionNames[method]+'.wav',a=await importMusicFile(new File([blob],title,{type:'audio/wav'}));
+          await labelRequest({action:'save',title:a.title,duration:a.duration,data:a.data,peaks:a.peaks,kind:'sample',root,origin:{title:asset.title,method:extractionNames[method]}});
+          musicLibraryTab='samples';labelLoaded=false;await refreshLabel();status('Derived excerpt saved to sample library');return;
+        }
         if(key==='sample'){await download(blob,musicFilename(asset.title.replace(/\.[^.]+$/,''))+'-Sample.wav');return;}
-        if(key==='sample-instrument'){const a=await importMusicFile(new File([blob],musicFilename(asset.title.replace(/\.[^.]+$/,''))+'-Sample.wav',{type:'audio/wav'}));if(!still())return;s.sources.push(a);s.tracks.push(newInstrumentTrack('custom',a,root));chooseMusicTrack(s);commitMusic(s);status('New playable instrument created from selected audio');return;}
+        if(key==='sample-instrument'){const a=await importMusicFile(new File([blob],musicFilename(asset.title.replace(/\.[^.]+$/,''))+'-Sample.wav',{type:'audio/wav'}));if(!still())return;s.sources.push(a);s.tracks.push(newInstrumentTrack('custom',a,root));chooseMusicTrack(s);musicPane='performance';commitMusic(s);status('New playable instrument created from selected audio');return;}
         if(key==='sample-library'){
           const file=new File([blob],musicFilename(asset.title.replace(/\.[^.]+$/,''))+'-Sample.wav',{type:'audio/wav'}),a=await importMusicFile(file);
-          await labelRequest({action:'save',title:a.title,duration:a.duration,data:a.data,peaks:a.peaks,kind:'sample'});
-          labelLoaded=false;await refreshLabel();status('Region saved to reusable local sample library');return;
+          await labelRequest({action:'save',title:a.title,duration:a.duration,data:a.data,peaks:a.peaks,kind:'sample',root,origin:{title:asset.title,method:'Full-mix excerpt'}});
+          musicLibraryTab='samples';labelLoaded=false;await refreshLabel();status('Region saved to reusable local sample library');return;
         }
         const data=await toData(blob);if(!still())return;
         const pattern=project.scorePattern??=emptyPattern();pattern.userSamples??={};pattern.instruments??={};
@@ -678,31 +737,31 @@ async function startStudio() {
       }
     }finally{musicBusy=false;}
   }
-  async function importAudioFiles(files,toLabel){
+  async function importAudioFiles(files,toLabel,intoTrack=false){
     if(musicBusy||exporting||sequenceLoading)return;
     musicBusy=true;const current=project,revision=projectRevision,s=musicClone(),kind=$('label-kind')?.value??'master';
     try{
       for(const file of files){status('Reading '+file.name+' locally…');const a=await importMusicFile(file);
         if(toLabel){const {master}=await labelRequest({action:'save',title:a.title,duration:a.duration,data:a.data,peaks:a.peaks,kind});a.labelId=master.id;}
-        if(!toLabel)addRecording(s,a);
+        if(!toLabel){if(intoTrack){const t=s.tracks.find(t=>t.id===musicTrack);if(!t||t.performance)throw Error('Select an audio track.');s.sources.push(a);const start=Math.max(musicCursor,...t.clips.map(c=>c.start+(c.out-c.in)/c.rate));const c=newClip(a,start);t.clips.push(c);musicClip=c.id;}else addRecording(s,a);}
       }
       if(toLabel){labelLoaded=false;await refreshLabel();status('Recordings saved to private local music label');}
-      else if(project===current&&revision===projectRevision&&!exporting){chooseMusicTrack(s);commitMusic(s);}
+      else if(project===current&&revision===projectRevision&&!exporting){if(!intoTrack)chooseMusicTrack(s);else musicPane='sample';commitMusic(s);}
     }finally{musicBusy=false;}
   }
   function musicField(input){
-    const key=input.dataset.musicField;if(!input.validity.valid)throw Error('Value outside allowed range.');if(key==='piano-bar'||key==='piano-octave'){if(key==='piano-bar')pianoBar=Number(input.value)-1;else pianoOctave=Number(input.value);pianoNote=null;drawScoreWorkspace();return;}if(key==='cursor'){musicCursor=Number(input.value)||0;return;}
+    const key=input.dataset.musicField;if(!input.validity.valid)throw Error('Value outside allowed range.');if(key==='piano-bar'||key==='piano-octave'){if(key==='piano-bar')pianoBar=Number(input.value)-1;else pianoOctave=Number(input.value);pianoNote=null;drawScoreWorkspace();return;}if(key==='cursor'){musicCursor=Number(input.value)||0;drawScoreWorkspace();return;}
     const s=musicClone(),{track,clip}=musicSelection(s),number=Number(input.value),value=input.type==='checkbox'?input.checked:number;
     if(key==='session-tempo')s.tempo=number;
     else if(['lengthBeats','tail'].includes(key))s[key]=number;
     else if(key.startsWith('fx-')&&track){const k=key.slice(3);track.fx??=defaultTrackFX();if(!(k in track.fx))return;track.fx[k]=number;}
     else if(key.startsWith('master-')){const k=key.slice(7);s.mastering??=defaultMastering();if(!(k in s.mastering))return;s.mastering[k]=value;}
-    else if(key==='instrument-patch'&&track?.performance)track.performance.patch=input.value;
+    else if(key==='instrument-patch'&&track?.performance){track.performance.patch=input.value;for(const n of track.performance.notes)if(n.articulation&&!articulations(input.value).some(a=>a.id===n.articulation))delete n.articulation;}
     else if(key.startsWith('note-')&&track?.performance){const n=track.performance.notes.find(n=>n.id===pianoNote);if(!n)return;const k=key.slice(5);if(k==='articulation'){if(input.value)n.articulation=input.value;else delete n.articulation;}else n[k]=number;}
     else if(key==='track-name'&&track)track.name=input.value.trim()||'Audio track';
     else if(['gainDb','pan','low','mid','high','mute','solo','compress'].includes(key)&&track)track[key]=value;
     else if(['start','in','out','rate','clip-gain','fadeIn','fadeOut'].includes(key)&&clip){clip[key==='clip-gain'?'gainDb':key]=value;if(['in','out','rate'].includes(key)){const len=(clip.out-clip.in)/clip.rate;clip.fadeIn=Math.min(clip.fadeIn,Math.max(0,len));clip.fadeOut=Math.min(clip.fadeOut,Math.max(0,len-clip.fadeIn));}}
-    else if(key==='add-source'&&track&&input.value){const a=s.sources.find(a=>a.id===input.value);if(!a)return;track.clips.push(newClip(a,musicCursor));musicClip=track.clips[track.clips.length-1].id;}
+    else if(key==='add-source'&&track&&input.value){if(track.performance)throw Error('Add recordings to audio tracks; use the sampler for instruments.');const a=s.sources.find(a=>a.id===input.value);if(!a)return;track.clips.push(newClip(a,musicCursor));musicClip=track.clips[track.clips.length-1].id;}
     else if(['masterDb','pictureEnabled','pictureOffset'].includes(key))s[key]=value;else return;
     commitMusic(s);
   }
@@ -5455,6 +5514,9 @@ async function startStudio() {
   });
   $('music-workspace').addEventListener('click',()=>switchTab(tab==='Music'?'Camera':'Music'));
   $('score-workspace').addEventListener('click',e=>{
+    const liveKey=e.target.closest('[data-live-pitch]');if(liveKey&&e.detail===0){const key='accessible-'+liveKey.dataset.livePitch;pressLive(key,Number(liveKey.dataset.livePitch));setTimeout(()=>releaseLive(key),230);return;}
+    const ruler=e.target.closest('[data-daw-ruler]'),lane=e.target.closest('[data-daw-lane]');
+    if(ruler||lane&&!e.target.closest('button')){const elm=ruler||lane,r=elm.getBoundingClientRect();musicCursor=Math.max(0,Math.min(300,(e.clientX-r.left)/r.width*Number(elm.dataset.scale)));if(lane){musicTrack=lane.dataset.dawLane;const tr=musicSession().tracks.find(t=>t.id===musicTrack);musicClip=tr?.clips[0]?.id;pianoBar=Math.floor(musicCursor*(musicSession().tempo??90)/240);}drawScoreWorkspace();return;}
     const musicButton=e.target.closest('button[data-music-action]');
     if(musicButton){musicAction(musicButton.dataset.musicAction,musicButton.value,musicButton).catch(report);return;}
     const cell=e.target.closest('button[data-beat-step],button[data-score-bar]');
@@ -5477,11 +5539,21 @@ async function startStudio() {
     cell.setAttribute('aria-pressed',String(cell.getAttribute('aria-pressed')!=='true'));
     mark();
   });
+  $('score-workspace').addEventListener('pointerdown',e=>{const key=e.target.closest('[data-live-pitch]');if(!key)return;e.preventDefault();pressLive('p'+e.pointerId,Number(key.dataset.livePitch));});
+  document.addEventListener('pointerup',e=>releaseLive('p'+e.pointerId));document.addEventListener('pointercancel',e=>releaseLive('p'+e.pointerId));
+  window.addEventListener('blur',releaseAllLive);
+  $('score-workspace').addEventListener('dragstart',e=>{const clip=e.target.closest('.session-clip');if(!clip)return;const r=clip.getBoundingClientRect();musicDrag={track:clip.dataset.track,id:clip.value,offset:(e.clientX-r.left)/clip.parentElement.clientWidth*Number(clip.parentElement.dataset.scale)};e.dataTransfer.setData('text/plain',clip.value);e.dataTransfer.effectAllowed='move';});
+  $('score-workspace').addEventListener('dragover',e=>{if(musicDrag&&e.target.closest('[data-daw-lane]')){e.preventDefault();e.dataTransfer.dropEffect='move';}});
+  $('score-workspace').addEventListener('drop',e=>{const lane=e.target.closest('[data-daw-lane]'),drag=musicDrag;musicDrag=null;if(!lane||!drag)return;e.preventDefault();try{const s=musicClone(),from=s.tracks.find(t=>t.id===drag.track),to=s.tracks.find(t=>t.id===lane.dataset.dawLane),c=from?.clips.find(c=>c.id===drag.id);if(!c||!to||to.performance)throw Error('Drop audio on an audio track.');const r=lane.getBoundingClientRect(),at=Math.max(0,(e.clientX-r.left)/r.width*Number(lane.dataset.scale)-drag.offset);if(from!==to){from.clips=from.clips.filter(x=>x.id!==c.id);to.clips.push(c);}c.start=Math.round(at*100)/100;musicClip=c.id;musicTrack=to.id;musicPane='sample';commitMusic(s);}catch(error){report(error);}});
+  $('score-workspace').addEventListener('dragend',()=>{musicDrag=null;});
   $('score-workspace').addEventListener('change',e=>{
     if(exporting)return;
     const {target}=e;
+    if(target.id==='daw-library-search'){musicLibraryFilter=target.value;drawScoreWorkspace();return;}
+    if(target.id==='music-instrument-patch'){musicInstrument=target.value;return;}
+    if(target.dataset.mixTrack){try{const s=musicClone(),t=s.tracks.find(t=>t.id===target.dataset.mixTrack);if(t&&['gainDb','pan'].includes(target.dataset.mixField)){t[target.dataset.mixField]=Number(target.value);commitMusic(s);}}catch(error){report(error);}return;}
     if(target.hasAttribute('data-session-import')){const file=target.files?.[0],current=project,rev=projectRevision;if(!file)return;(async()=>{if(file.size>65e6)throw Error('Session file exceeds local storage limit.');const doc=JSON.parse(await file.text());if(doc?.format!=='lightek.music-session'||doc.version!==1)throw Error('Invalid session file.');const next=validateSession(doc.session);if(project!==current||projectRevision!==rev)return;if(musicSession().tracks.length&&!confirm('Replace the current music session?'))return;chooseMusicTrack(next);musicSection=0;musicCursor=0;commitMusic(next);status('Reusable session loaded');})().catch(report);return;}
-    if(target.hasAttribute('data-label-import')||target.hasAttribute('data-music-import')){const files=Array.from(target.files);if(files.length)importAudioFiles(files,target.hasAttribute('data-label-import')).catch(report);return;}
+    if(target.hasAttribute('data-label-import')||target.hasAttribute('data-music-import')){const files=Array.from(target.files);if(files.length)importAudioFiles(files,target.hasAttribute('data-label-import'),target.hasAttribute('data-music-target')).catch(report);return;}
     if(target.dataset.musicField){try{musicField(target);}catch(error){report(error);drawScoreWorkspace();}return;}
     if(target.id==='music-instrument-patch'||target.id==='session-root'||target.id==='session-sample-channel'||target.id==='label-kind'||target.id==='session-pattern-bars')return;
     if(target.id==='bass-octave') {
@@ -5966,10 +6038,14 @@ async function startStudio() {
   for(const operation of ['undo','redo']){
     $('timeline-'+operation).addEventListener('click',()=>editHistory(operation));
   }
+  document.addEventListener('keyup',e=>releaseLive('k'+e.key.toLowerCase()));
   document.addEventListener('keydown',e=>{
+    if(tab==='Music'&&!e.defaultPrevented&&!e.altKey&&!e.metaKey&&!e.ctrlKey&&!e.target.closest('input,select,textarea,[contenteditable]')){
+      const index='awsedftgyhujk'.indexOf(e.key.toLowerCase());if(index>=0&&e.key.length===1&&musicPane==='performance'){e.preventDefault();if(!e.repeat)pressLive('k'+e.key.toLowerCase(),(musicKeyboardOctave+1)*12+index);return;}
+    }
     if(!e.defaultPrevented&&!e.altKey&&(e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'&&!textEditing(e.target)){
       e.preventDefault();
-      if(!e.repeat)editHistory(e.shiftKey?'redo':'undo');
+      if(!e.repeat){if(tab==='Music')musicAction(e.shiftKey?'music-redo':'music-undo').catch(report);else editHistory(e.shiftKey?'redo':'undo');}
       return;
     }
     if(preparingPortrait||!$('mesh-workspace').hidden||!$('university-workspace').hidden||e.defaultPrevented||e.altKey||e.shiftKey||
@@ -5987,7 +6063,7 @@ async function startStudio() {
     if(e.ctrlKey||e.metaKey)return;
     if(e.code==='Space'&&!e.target.closest('button,a')) {
       e.preventDefault();
-      if(!e.repeat)(tab==='Music'?playBeat():play()).catch(report);
+      if(!e.repeat)(tab==='Music'?musicAction(musicPlayback?'stop':'play'):play()).catch(report);
     } else if(transportKeys[e.key]) {
       e.preventDefault();navigate(transportKeys[e.key]);
     }

@@ -47,8 +47,8 @@ export function prepareStoryScene(p,index,fps,{separate=false}={}){
   // Keep the original cast, references and authored screenplay. Isolate newly
   // saved scene drafts from the currently edited set and scene-specific keys.
   const actors=separate?p.actors.map(actor=>{
-    const a=JSON.parse(JSON.stringify(actor));delete a.poses;
-    if(a.chibiRig){a.chibiRig.clips=[];delete a.chibiRig.manual;}
+    const a=JSON.parse(JSON.stringify(actor));delete a.poses;delete a.heldProps;
+    if(a.chibiRig){a.chibiRig.clips=[];delete a.chibiRig.manual;delete a.chibiRig.ik;}
     return a;
   }):p.actors;
   const basis=separate?{...blankProject({title:p.title,show:p.show}),planning:p.planning,

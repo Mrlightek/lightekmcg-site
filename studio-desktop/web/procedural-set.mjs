@@ -5,7 +5,8 @@ export const setRecipes={
   street:'Open road',
   park:'Open park',
   quay:'Night ferry quay',
-  coast:'Windward coast'
+  coast:'Windward coast',
+  castara:'Castara village verandah · dusk'
 };
 
 const fixed=value=>Math.round(value*100)/100;
@@ -18,6 +19,7 @@ function randomFor(seed) {
 }
 
 export function generateSet(recipe,seed) {
+  if(recipe==='castara')return {showChair:false,weather:{kind:'clear',intensity:0,wind:0}};
   if(recipe==='coast')return {showChair:false,weather:{kind:'clear',intensity:0,wind:20}};
   if(recipe==='quay')return {showChair:false,weather:{kind:'rain',intensity:18,wind:12}};
   const random=randomFor(seed);

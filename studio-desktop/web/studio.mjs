@@ -1,3 +1,5 @@
+import {isGrannyOpening,stageGrannyOpening} from './granny-scene.mjs';
+import {heldPropKinds} from './held-props.mjs';
 import {validateChibiRig,sampleTrack,setChibiKey,importChibiDirectory,motionFile,captureMotion,installMotion} from './chibi-rig.mjs';
 import {createAuthoredRig,kaiTemplate} from './chibi-author.mjs';
 import {mountHumanWorkshop} from './human-workshop.mjs';
@@ -1995,7 +1997,7 @@ async function startStudio() {
         button('Import artwork or rig','data-plan="cast-import-'+i+'"'))+'</article>').join('');
     $('panel').innerHTML='<div class="production-step"><p>Next step · Scene '+(outlineIndex+1)+'</p>'+primary+'</div>'+
       '<h3>Cast for this scene</h3><div class="production-cast">'+(roles||'<p>No speaking roles for this scene.</p>')+'</div>'+
-      (matchingTimeline?'<h3>Scene tools</h3><div class="production-tool-list">'+
+      (matchingTimeline?'<h3>Scene tools</h3><div class="production-tool-list">'+(isGrannyOpening(project,outlineIndex)?button('Stage Granny’s first-scene performance','class="accent" data-plan="granny-performance"'):'')+
         button('Environment & props','data-tab="Set"')+button('Performance & rigging','data-tab="Rig"')+
         button('Camera cuts & framing','data-tab="Camera"')+button('Lighting','data-tab="Light"')+button('Graphics & effects','data-action="scene-effects-workshop"')+
         button('Dialogue & takes','data-tab="Voice"')+button('Music & sound','data-tab="Music"')+'</div>':
@@ -2925,7 +2927,7 @@ async function startStudio() {
       const next=installMotion({...r,clips:r.clips.filter(c=>c.name!==doc.name)},doc);
       next.clips=old.clips.map(c=>({...c}));next.meta??={};
       next.meta.customMotions=[...new Set([...(next.meta.customMotions??[]),doc.name])];
-      if(place){const duration=Math.min(doc.animation.duration,project.duration-from);if(duration<.01)throw Error('Place the playhead before the end.');next.clips.push({name:doc.name,start:from,duration});}
+      if(place){const duration=Math.min(doc.animation.duration,project.duration-from);if(duration<.01)throw Error('Place the playhead before the end.');next.clips.push({name:doc.name,start:from,duration,blend:{mode:'replace',weight:1,in:Math.min(.2,duration/2),out:Math.min(.2,duration/2)}});}
       validateChibiRig(next);const candidate={...source,actors:source.actors.map(a=>a.id===actor.id?{...a,chibiRig:next}:a)};
       readProject(candidate);stop();commitTimelineEdit(candidate);actorId=actor.id;chibiMotion=doc.name;chibiLength=doc.animation.duration;redraw();
     }});
@@ -2963,6 +2965,7 @@ async function startStudio() {
     characterTools.open();
   }
 
+  let heldPropIndex=0;
   let chibiOpen=false,chibiMode='new',chibiBusy=false,chibiBone='head',chibiMotion='wave',chibiLength=2,chibiClip=0,chibiMatte='none';
   function chibiPanel(heading,actor){
     const r=actor?.chibiRig;
@@ -2996,7 +2999,9 @@ async function startStudio() {
     const ts=r.manual?.[bone.name],t=time(),rotate=sampleTrack(ts?.rotate,t,[0])[0],xy=sampleTrack(ts?.translate,t,[0,0]),sc=sampleTrack(ts?.scale,t,[1,1]);
     const part=r.parts.find(p=>p.bone===bone.name);
     chibiClip=Math.min(chibiClip,Math.max(0,r.clips.length-1));
-    return intro+heading('Layer and bone editor',select('Bone','chibi-bone',r.bones.map(b=>[b.name,b.name.replaceAll('_',' ')]),bone.name)+
+    heldPropIndex=Math.min(heldPropIndex,Math.max(0,(actor.heldProps??[]).length-1));const hp=actor.heldProps?.[heldPropIndex];
+    const handProps=heading('Rig-attached props',button('Add hand prop','data-action="character-held-add"')+(hp?select('Prop clip','held-prop-select',(actor.heldProps??[]).map((v,i)=>[i,heldPropKinds[v.kind]+' · '+v.start.toFixed(1)+'s']),heldPropIndex)+select('Artwork','held-prop-kind',Object.entries(heldPropKinds),hp.kind)+select('Attach to bone','held-prop-bone',r.bones.map(b=>[b.name,b.name]),hp.bone)+field('Start (s)','held-prop-start',hp.start,0,project.duration,.05)+field('Duration (s)','held-prop-duration',hp.duration,.01,60,.05)+field('Size','held-prop-scale',hp.scale,.005,.2,.005)+field('Local X','held-prop-x',hp.x,-.3,.3,.005)+field('Local Y','held-prop-y',hp.y,-.3,.3,.005)+field('Rotation','held-prop-rotate',hp.rotate,-360,360,1)+button('Remove prop clip','data-action="character-held-remove"'):'<p>Add a prop and it will follow its attached bone in the rendered scene.</p>'));
+    return intro+handProps+heading('Layer and bone editor',select('Bone','chibi-bone',r.bones.map(b=>[b.name,b.name.replaceAll('_',' ')]),bone.name)+
       '<label class="inline"><input type="checkbox" data-field="rig" '+(rig?'checked':'')+'> Show skeleton</label>'+
       field('Pivot X (%)','chibi-pivot-x',bone.pivot[0]/r.canvas.w*100,0,100,.1)+
       field('Pivot Y (%)','chibi-pivot-y',bone.pivot[1]/r.canvas.h*100,0,100,.1)+
@@ -3014,7 +3019,8 @@ async function startStudio() {
       '<label>New motion name<input id="chibi-motion-name" maxlength="48" placeholder="my-motion"></label><label><input id="chibi-motion-loop" type="checkbox"> Loop captured motion</label>'+
       button('Capture manual keys from playhead range','data-action="character-chibi-capture-motion"')+
       (r.clips.length?select('Timeline animation clip','chibi-clip',r.clips.map((c,i)=>[i,c.name+' · '+c.start.toFixed(2)+'s – '+(c.start+c.duration).toFixed(2)+'s']),chibiClip)+
-        field('Selected clip start (s)','chibi-clip-start',r.clips[chibiClip].start,0,Math.max(.01,project.duration-.01),.05)+field('Selected clip length (s)','chibi-clip-length',r.clips[chibiClip].duration,.01,600,.05)+button('Seek to clip','data-action="character-chibi-seek"')+button('Remove selected clip','data-action="character-chibi-remove-motion"'):'')+
+        field('Selected clip start (s)','chibi-clip-start',r.clips[chibiClip].start,0,Math.max(.01,project.duration-.01),.05)+field('Selected clip length (s)','chibi-clip-length',r.clips[chibiClip].duration,.01,600,.05)+select('Blend mode','chibi-blend-mode',[['add','Additive'],['replace','Override']],r.clips[chibiClip].blend?.mode??'add')+
+        field('Blend weight','chibi-blend-weight',r.clips[chibiClip].blend?.weight??1,0,1,.05)+field('Ease in (s)','chibi-blend-in',r.clips[chibiClip].blend?.in??0,0,60,.05)+field('Ease out (s)','chibi-blend-out',r.clips[chibiClip].blend?.out??0,0,60,.05)+button('Seek to clip','data-action="character-chibi-seek"')+button('Remove selected clip','data-action="character-chibi-remove-motion"'):'')+
       button('Play scene','data-action="character-chibi-play"')+button('Save reusable character','data-action="character-save"'));
   }
   async function addChibi(result,name){
@@ -3202,6 +3208,12 @@ async function startStudio() {
       try{await api('character/chibirig',JSON.stringify({action:'setup'}));status('Local image rigging is ready.');}
       finally{chibiBusy=false;}return;
     }
+    if(key==='character-held-add'||key==='character-held-remove'){
+      const a=selectedActor();if(!a?.chibiRig)throw Error('Select an articulated character.');
+      const props=(a.heldProps??[]).map(p=>({...p}));
+      if(key==='character-held-add'){const start=time(),bone=a.chibiRig.bones.find(b=>b.name==='hand_l')?.name??a.chibiRig.bones[0].name;props.push({id:id(),kind:'shell',bone,start,duration:Math.min(2,Math.max(.01,project.duration-start)),x:0,y:.01,scale:.05,rotate:0});heldPropIndex=props.length-1;}else props.splice(heldPropIndex,1);
+      const candidate={...project,actors:project.actors.map(v=>v.id===a.id?{...a,heldProps:props}:v)};readProject(candidate);stop();commitTimelineEdit(candidate);redraw();return;
+    }
     if(key.startsWith('character-chibi-')){
       const a=selectedActor(),r=a?.chibiRig;if(!r)throw Error('Choose a rigged character.');
       if(key==='character-chibi-seek'){jump(r.clips[chibiClip].start);redraw();return;}
@@ -3212,7 +3224,7 @@ async function startStudio() {
       else if(key==='character-chibi-add-motion'){
         const start=Math.round(time()*fps)/fps,duration=Math.min(chibiLength,project.duration-start);
         if(duration<.01)throw Error('Move the playhead before the end of the scene.');
-        next.clips.push({name:chibiMotion,start,duration});chibiClip=next.clips.length-1;
+        next.clips.push({name:chibiMotion,start,duration,blend:{mode:'replace',weight:1,in:Math.min(.2,duration/2),out:Math.min(.2,duration/2)}});chibiClip=next.clips.length-1;
       }else if(key==='character-chibi-remove-motion')next.clips.splice(chibiClip,1);
       validateChibiRig(next);a.chibiRig=next;stop();mark();redraw();return;
     }
@@ -4809,6 +4821,13 @@ async function startStudio() {
       drawPanel();return;
     }
     if(key==='effects-import'){const f=input.files?.[0];if(!f)return;if(f.size>25e6)throw Error('Effects recipe is too large.');const doc=JSON.parse(await f.text()),graphics=readEffectFile(doc);if((dirty||sequenceDirty)&&!confirm('Create a new effects scene and discard unsaved changes?'))return;const candidate=readProject({...blankProject({title:('Effects · '+graphics.cards[0].heading).slice(0,100)}),duration:doc.duration,emptyStage:true,motionGraphics:graphics});await showProject(candidate,{workspace:'Camera',cut:blankSequence()});mark();redraw();status('Editable effects recipe opened as a new scene');return;}
+    if(key.startsWith('held-prop-')){
+      if(key==='held-prop-select'){heldPropIndex=Number(v);drawPanel();return;}
+      if(!a?.heldProps?.[heldPropIndex])return;
+      const props=a.heldProps.map(p=>({...p})),prop=props[heldPropIndex],field=key.slice(10);prop[field]=['kind','bone'].includes(field)?v:n;
+      if(field==='start')prop.duration=Math.min(prop.duration,Math.max(.01,project.duration-prop.start));
+      const candidate={...project,actors:project.actors.map(v=>v.id===a.id?{...a,heldProps:props}:v)};readProject(candidate);stop();commitTimelineEdit(candidate);redraw();return;
+    }
     if(key.startsWith('chibi-')){
       if(key==='chibi-import-motion'){const f=input.files?.[0],r=a?.chibiRig,current=project;if(!f||!r)return;if(f.size>2e6)throw Error('Motion file too large.');const doc=JSON.parse(await f.text());if(project!==current||a.chibiRig!==r||exporting)return;a.chibiRig=installMotion(r,doc);chibiMotion=doc.name;chibiLength=doc.animation.duration;stop();mark();redraw();return;}
       if(key==='chibi-matte'){chibiMatte=v;return;}
@@ -4820,7 +4839,8 @@ async function startStudio() {
       const next=JSON.parse(JSON.stringify(a.chibiRig)),bone=next.bones.find(b=>b.name===chibiBone),part=next.parts.find(p=>p.bone===chibiBone),t=Math.round(time()*fps)/fps;
       if(!bone)return;
       if(key==='chibi-layer-mode'){a.layerMode=v;stop();mark();redraw();return;}
-      if(key==='chibi-clip-start'||key==='chibi-clip-length'){
+      if(key.startsWith('chibi-blend-')){const clip=next.clips[chibiClip];if(!clip)return;const blend=clip.blend??={mode:'add',weight:1,in:0,out:0};const prop=key.slice(12);blend[prop]=prop==='mode'?v:n;}
+      else if(key==='chibi-clip-start'||key==='chibi-clip-length'){
         const clip=next.clips[chibiClip];if(!clip)return;
         if(key==='chibi-clip-start'){clip.start=n;clip.duration=Math.min(clip.duration,project.duration-n);}
         else clip.duration=Math.min(n,Math.max(.01,project.duration-clip.start));
@@ -5639,6 +5659,12 @@ async function startStudio() {
       if(create){$('chibi-author-form')?.elements.name.focus();$('chibi-author-form')?.scrollIntoView({block:'nearest'});}
       else await characterAction('character-chibi-image');
       return;
+    }
+    if(command==='granny-performance'){
+      if(!confirm('Stage the editable 42-second opening performance? This replaces the current scene set, camera cuts and actor pose clips, keeping the script, cast and dialogue takes.'))return;
+      const next=stageGrannyOpening(project);
+      stop();commitTimelineEdit(next);frame=0;shotId=project.shots[0].id;lineId=project.lines[0]?.id;switchTab('Camera');redraw();
+      status('Opening performance staged · editable set, eight cuts, facial motion, IK and hand props. Dialogue recordings still required.');return;
     }
     if(command==='workbench-stage'||command==='workbench-save-scene'){
       const separate=command==='workbench-save-scene';

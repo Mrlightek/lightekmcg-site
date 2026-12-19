@@ -10,7 +10,7 @@ const face=(duration,brow,eye,shape,tilt=0)=>key(duration,false,{
  eye_l:S(...hold(duration).map(([t,v])=>[t,1,1+(eye-1)*v])),
  eye_r:S(...hold(duration).map(([t,v])=>[t,1,1+(eye-1)*v])),
  mouth:F([0,0],[duration*.13,shape],[duration*.86,shape],[duration,0]),
- head:R(...hold(duration,tilt))
+ head:{rotate:hold(duration,tilt),morph:hold(duration,shape===1?.8:shape===2?-.65:shape===3?-.18:0)}
 });
 export const facialMotions={
  smile:face(2.4,-2,.84,1,-1.7),
@@ -31,6 +31,18 @@ export const bodyMotions={
  strike:key(1.15,false,{arm_l:R([0,-24],[.3,-45],[.52,-92],[.67,-92],[1.15,-24]),forearm_l:R([0,-70],[.3,-78],[.52,-3],[.67,-3],[1.15,-70]),body:R([0,0],[.3,4],[.52,-5],[1.15,0]),head:R([0,0],[.52,3],[1.15,0])}),
  bow:key(2.4,false,{body:R([0,0],[.8,10],[1.5,10],[2.4,0]),head:R([0,0],[.8,8],[1.5,8],[2.4,0]),arm_l:R([0,0],[.8,8],[1.5,8],[2.4,0])})
 };
-export const humanMotionLibrary={...bodyMotions,...facialMotions};
-export const motionLabels={idle:'Breathing',blink:'Blink',nod:'Nod',listen:'Listen',gesture:'Talk with hands',concern:'Concerned posture',walk:'Walk cycle',wave:'Wave',run:'Run cycle',dance:'Rhythmic two-step',reach:'Reach',shrug:'Shrug',guard:'Guard stance',strike:'Arm strike',bow:'Bow',smile:'Smile',worry:'Worried expression',surprise:'Surprise',anger:'Anger',laugh:'Laugh',thinking:'Thinking',wink:'Wink'};
+// Small eye movements precede head movement; asymmetrical brow and lid
+// timings avoid every feeling being a symmetrical mask.
+const glance=(duration,direction,tilt)=>key(duration,false,{
+ eye_l:{gaze:[[0,0],[duration*.13,direction],[duration*.78,direction],[duration,0]]},
+ eye_r:{gaze:[[0,0],[duration*.13,direction],[duration*.78,direction],[duration,0]]},
+ head:R([0,0],[duration*.23,tilt],[duration*.7,tilt],[duration,0])
+});
+export const subtleFaceMotions={
+ glance_left:glance(2.2,1,-3),glance_right:glance(2.2,2,3),look_down:glance(2.6,3,4),
+ tenderness:key(3.5,false,{...face(3.5,-1.8,.86,1,-2).tracks,eye_l:{gaze:[[0,0],[.5,3],[2.8,3],[3.5,0]],scale:[[0,1,1],[.6,1,.82],[2.7,1,.88],[3.5,1,1]]},eye_r:{gaze:[[0,0],[.5,3],[2.8,3],[3.5,0]],scale:[[0,1,1],[.6,1,.84],[2.7,1,.91],[3.5,1,1]]}}),
+ unease:key(4,false,{head:{rotate:[[0,0],[.9,1.8],[2.6,-.9],[4,0]],morph:[[0,0],[.7,-.9],[3.4,-.85],[4,0]]},brow_l:{rotate:[[0,0],[.6,7],[2.8,5],[4,0]],translate:[[0,0,0],[.7,0,-5],[3.2,0,-4],[4,0,0]]},brow_r:{translate:[[0,0,0],[1,0,-2],[2.6,0,-3],[4,0,0]]},eye_l:{gaze:[[0,0],[.45,3],[1.5,3],[1.8,1],[3.2,0]],scale:[[0,1,1],[.9,1,.94],[3.3,1,.86],[4,1,1]]},eye_r:{gaze:[[0,0],[.45,3],[1.5,3],[1.8,1],[3.2,0]],scale:[[0,1,1],[.9,1,.94],[3.3,1,.89],[4,1,1]]},mouth:F([0,0],[.9,6],[2.8,6],[4,0])})
+};
+export const humanMotionLibrary={...bodyMotions,...facialMotions,...subtleFaceMotions};
+export const motionLabels={idle:'Breathing',blink:'Blink',nod:'Nod',listen:'Listen',gesture:'Talk with hands',concern:'Concerned posture',walk:'Walk cycle',wave:'Wave',run:'Run cycle',dance:'Rhythmic two-step',reach:'Reach',shrug:'Shrug',guard:'Guard stance',strike:'Arm strike',bow:'Bow',smile:'Smile',worry:'Worried expression',surprise:'Surprise',anger:'Anger',laugh:'Laugh',thinking:'Thinking',wink:'Wink',glance_left:'Glance left',glance_right:'Glance right',look_down:'Look down',tenderness:'Tender smile',unease:'Quiet unease'};
 export const mouthShapes=['neutral','smile','frown','open','rounded','teeth','pressed'];

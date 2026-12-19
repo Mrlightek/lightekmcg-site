@@ -1,3 +1,4 @@
+import {validateHeldProps} from './held-props.mjs';
 import {validateSceneEffects} from './scene-effects-library.mjs';
 import {validDialogueHandoff} from './lmmi-dialogue-handoff.mjs';
 import {validateMotionGraphics} from './motion-graphics.mjs';
@@ -212,6 +213,7 @@ export function validateActor(a) {
     throw new Error('A character has an invalid rig or artwork.');
   }
   if(a.chibiRig!==undefined){if(a.voiceOnly)throw Error('Voice-only actors cannot have a character rig.');validateChibiRig(a.chibiRig);}
+  validateHeldProps(a);
   return a;
 }
 

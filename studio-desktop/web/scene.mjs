@@ -1,5 +1,7 @@
+import {drawCastaraStage} from './castara-stage.mjs';
+import {drawHeldProps} from './held-props.mjs';
 import {paintSceneEffects} from './scene-effects-library.mjs';
-import {drawChibi,chibiArtSources} from './chibi-rig.mjs';
+import {drawChibi,chibiArtSources,chibiMatrices} from './chibi-rig.mjs';
 import {loadMotionGraphics,paintMotionGraphics} from './motion-graphics.mjs';
 import {shotCast,shotPlace} from './creative-canvas.mjs';
 import {prepareStageAttention} from './stage-third-eye.mjs';
@@ -275,8 +277,10 @@ function drawActor(c,a,p,time,showRig,light,softness,view) {
     target.save();if(target!==c)target.translate(16,16);
     cameraTransform(target,view);target.translate(x,y);
     const speechShape=speechPose(p,a,time),speech=speechShape[0],reaction=dialogueReaction(p,a,time);
-    drawChibi(target,a.chibiRig,images,w,h,time,{speech,speechShape,reaction,headAngle:poseTransform.headAngle+reaction.tilt,
-      parallax:a.layerMode==='depth'?(640-view.x)*.08:0,guides:showRig});
+    const opts={speech,speechShape,reaction,headAngle:poseTransform.headAngle+reaction.tilt,parallax:a.layerMode==='depth'?(640-view.x)*.08:0,guides:showRig};
+    if(p.procedural?.recipe==='castara'){target.save();target.globalAlpha=.38;target.fillStyle='#1f2823';target.beginPath();target.ellipse(w*.5,(718-y)-4,w*.20,5,0,0,Math.PI*2);target.fill();target.restore();}
+    drawChibi(target,a.chibiRig,images,w,h,time,opts);
+    if(a.heldProps?.length)drawHeldProps(target,a,chibiMatrices(a.chibiRig,time,opts),w,h,time,opts.parallax);
     portraitLight(target,light,w,h);target.restore();
     if(target!==c)c.drawImage(softLayer(target.canvas,softness*12),-16,-16);
     return;
@@ -375,6 +379,7 @@ function backdrop(c, project, pan, time) {
   if(project.measuredSet){drawMeasuredStage(c,project.measuredSet);return;}
   if(project.emptyStage){rect(c,'#222029',-6500,-3500,14300,8000);return;}
   if(project.procedural?.recipe==='quay'){drawQuay(c,time,project.procedural.seed);return;}
+  if(project.procedural?.recipe==='castara'){drawCastaraStage(c,time,pan,project.procedural.seed);return;}
   if(project.procedural?.recipe==='coast'){drawWindwardCoast(c,time,pan,project.procedural.seed);return;}
   const outside=project.ground && project.ground.surface!=='room';
   if(outside) exterior(c,project.ground);

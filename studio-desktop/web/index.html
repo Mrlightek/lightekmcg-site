@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lightek Studio</title><link rel="icon" href="assets/gatekeeper-icon.png" type="image/png"><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="studio-shell.css"><link rel="stylesheet" href="creative-workspace.css"><link rel="stylesheet" href="university.css"><link rel="stylesheet" href="university-incubator.css">
+<title>Lightek Studio</title><link rel="icon" href="assets/gatekeeper-icon.png" type="image/png"><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="studio-shell.css"><link rel="stylesheet" href="creative-workspace.css"><link rel="stylesheet" href="production-workbench.css"><link rel="stylesheet" href="university.css"><link rel="stylesheet" href="university-incubator.css">
 </head>
 <body>
 <svg class="icon-library" width="0" height="0" aria-hidden="true">
@@ -15,6 +15,7 @@
   <a class="brand" href="/" aria-label="Lightek Studio"><img src="assets/gatekeeper-icon.png" alt="" width="34" height="34" style="object-fit:contain;flex-shrink:0"><span>Lightek <b>Studio</b></span></a>
   <button id="creative-home" type="button" aria-controls="creative-workspace">Studio tools</button>
   <button id="creator-toggle" type="button" aria-controls="creator-workspace" aria-expanded="true">Create</button>
+  <button id="story-production-home" type="button" data-tab="Plan" hidden>Production plan</button>
   <button id="production-toggle" type="button" aria-controls="production-bin" aria-expanded="true">Production</button>
   <span class="divider"></span><div class="project-label"><b id="title"></b><small id="subtitle"></small></div>
   <div class="top-actions">
@@ -78,9 +79,12 @@
     </div>
   </section>
   <section id="plan-workspace" class="plan-workspace" aria-label="Plan workspace" hidden>
+    <div id="production-workbench" hidden></div>
+    <div id="screenplay-editor">
     <div class="plan-toolbar">
-      <h2>Plan</h2>
+      <h2>Screenplay</h2>
       <div class="plan-actions">
+        <button id="back-to-production" data-plan="workbench" hidden>Back to production plan</button>
         <button data-plan="new">New Fountain screenplay</button>
         <button data-plan="import">Import Fountain</button>
         <button data-plan="export">Save Fountain</button>
@@ -91,6 +95,7 @@
       <textarea id="plan-script" spellcheck="false" maxlength="256000"></textarea>
       <label for="plan-notes">Production notes</label>
       <textarea id="plan-notes" maxlength="64000" rows="5"></textarea>
+    </div>
     </div>
   </section>
   <section id="storyboard-workspace" class="storyboard-workspace" aria-label="Storyboard and Scene Manifest" hidden>

@@ -32,6 +32,9 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
   await page.waitForFunction(title=>document.getElementById('title').textContent===title&&document.getElementById('status').textContent==='Project opened',plan.title);
   assert.equal(await page.locator('.workspace.creative-launch').count(),0);
   await page.locator('#plan-workspace').waitFor({state:'visible'});
+  await page.locator('#production-workbench').waitFor({state:'visible'});
+  assert.equal(await page.locator('nav.production-scenes button').count(),(plan.planning.script.match(/^(INT|EXT)\./gm)||[]).length);
+  await page.getByRole('button',{name:'Screenplay & advanced',exact:true}).click();
   assert.equal(await page.locator('#plan-script').inputValue(),plan.planning.script);
   assert.equal(await page.locator('select[data-field="plan-scene"] option').count(),(plan.planning.script.match(/^(INT|EXT)\./gm)||[]).length);
   await page.getByRole('heading',{name:'Show bible',exact:true}).waitFor();

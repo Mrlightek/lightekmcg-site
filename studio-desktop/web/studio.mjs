@@ -74,6 +74,7 @@ import {blankSet,displayLength,importDimensionPreset,parseLength,placeProp,propP
 import {stage,cameraView,defaultTitleStyle,loadArt,pictureFade,renderCaptionMonitor,renderDeliveryOverlay} from './scene.mjs';
 import {createMetalPreview} from './metal-preview.mjs';
 import {assignedActor,blockScreenplayScene,emptyPlanning,inferBlocking,parseScreenplay,screenplayLimit} from './screenplay.mjs';
+import {isStoryProduction,productionScenes,workbenchState,prepareStoryScene} from './production-workbench.mjs';
 import {beatPresets,emptyPattern} from './score.mjs';
 import {rhythmView,rhythmLaneInspector,rhythmSourceLibrary,rhythmSampleLibrary,originalPhraseSamples} from './rhythm-view.mjs';
 import {newRhythm,copyRhythm,validateRhythm,toggleRhythmHit,changeGrid,changePreset,clearRhythm,hasRhythm,phraseBars,laneHits,stepEvents,defaultPitch,clearLane,resizePhrase,newRhythmLane,duplicateRhythmLane,deleteRhythmLane,materializeLane,rhythmFromSession,layerRhythm,maxLanes} from './rhythm-pattern.mjs';
@@ -128,6 +129,7 @@ async function startStudio() {
   let series={format:'lightek.series',version:1,title:'Untitled series',episodes:[]},seriesSelection=0,builtEpisodeTitle='';
   let metalPreview=null;
   let outlineIndex=0, titleId, propId;
+  let screenplayTools=false, productionRole=null;
   const poseTimes=new WeakMap();
   const pendingSaves=new Map();
   const references=new Map();
@@ -568,6 +570,8 @@ async function startStudio() {
     resetActive=false;creatorMode=null;
     const changeTimeline=sequencing()||next==='Sequence'||tab==='Nevaeh'||next==='Nevaeh';
     stop();tab=next;
+    if(next!=='Rig'&&next!=='Artwork')productionRole=null;
+    if(next==='Plan')screenplayTools=false;
     if(next==='Chunks'&&!chunkSettings)refreshChunkSettings().catch(report);
     if(changeTimeline)redraw();
     else{drawPanel();seek(frame);}
@@ -1922,10 +1926,92 @@ async function startStudio() {
     else status('Prompt selected. Use Copy to put it on the clipboard.');
   }
 
+  const productionOverviewActive=()=>tab==='Plan'&&isStoryProduction(project)&&!screenplayTools;
+  const roleTitle=s=>s.toLowerCase().replace(/(^|\s)\S/g,c=>c.toUpperCase());
+  const productionTime=n=>Math.floor(n/60)+':'+String(Math.floor(n%60)).padStart(2,'0');
+  const shotLabel=view=>({ESTABLISH:'Establishing wide',WIDE:'Wide shot',A:'Close-up A',B:'Close-up B',
+    MED_A:'Medium shot A',MED_B:'Medium shot B',FULL_A:'Full shot A',FULL_B:'Full shot B',
+    INSERT:'Detail insert',TOP:'High angle',REVERSE:'Reverse angle',PUSH_A:'Push in A',PUSH_B:'Push in B'})[view]??view;
+  function drawProductionOverview(state) {
+    const {scenes,selected}=state;
+    const seconds=scenes.reduce((sum,s)=>sum+(s.seconds??0),0);
+    const allShots=scenes.reduce((sum,s)=>sum+s.cuts.length,0);
+    const allLines=scenes.reduce((sum,s)=>sum+s.lines.length,0);
+    const sceneButtons=scenes.map((s,i)=>'<button type="button" data-plan="workbench-scene-'+i+'" aria-pressed="'+(i===outlineIndex)+'">'+
+      '<span class="scene-number">'+String(i+1).padStart(2,'0')+'</span><span class="scene-label">'+escapeHTML(s.name)+(s.current?' <small>· Open</small>':'')+
+      '</span><small>'+(s.seconds===null?'—':productionTime(s.seconds))+'</small></button>').join('');
+    const title=project.productionPack.title;
+    const details=selected?'<div><p class="location">'+escapeHTML(selected.scene.heading)+'</p><h2>'+escapeHTML(selected.name)+'</h2>'+
+      (selected.segment?.brief?'<p class="brief">'+escapeHTML(selected.segment.brief)+'</p>':'')+'</div>'+
+      '<section><h3>What happens</h3><ol class="production-action-list">'+selected.scene.actions.map(a=>'<li>'+escapeHTML(a)+'</li>').join('')+'</ol></section>'+
+      '<section><h3>Planned camera cuts</h3><div class="production-cuts">'+(selected.cuts.length?selected.cuts.map(c=>{
+        const planned=selected.segment?.setup?.coverage?.find(s=>s.start_seconds===c.time);
+        return '<div class="production-cut"><small>'+(Number.isFinite(c.time)?productionTime(c.time):'Check screenplay')+'</small><strong>'+escapeHTML(shotLabel(c.view))+'</strong>'+
+          (planned?'<small>'+planned.lens+' mm</small>':'')+'</div>';
+      }).join(''):'<p>No camera cues authored yet.</p>')+'</div></section>'+
+      '<section><h3>Dialogue</h3>'+ (selected.lines.length?selected.lines.map(l=>'<div class="production-line"><b>'+escapeHTML(l.speaker)+'</b><p>'+escapeHTML(l.text)+'</p></div>').join(''):'<p>No dialogue in this scene.</p>')+'</section>':
+      '<p>No scenes yet. Open Screenplay &amp; advanced to write a scene.</p>';
+    $('production-workbench').innerHTML='<header class="production-header"><div><h2>'+escapeHTML(title)+'</h2><p>Production plan · '+escapeHTML(project.show)+'</p></div>'+
+      button('Screenplay & advanced','data-plan="advanced"')+'</header>'+
+      '<div class="production-stats"><span><strong>'+scenes.length+'</strong> scenes</span><span><strong>'+allShots+'</strong> planned shots</span><span><strong>'+allLines+'</strong> lines</span>'+
+      (seconds?'<span><strong>'+productionTime(seconds)+'</strong> planned runtime</span>':'')+'</div>'+
+      '<div class="production-layout"><nav class="production-scenes" aria-label="Film scenes"><h3>Scenes</h3>'+sceneButtons+'</nav><article class="production-detail" aria-label="Selected scene">'+details+'</article></div>';
+  }
+
+  function drawProductionNext(state) {
+    const {selected,missing,current,hasTimeline,matchingTimeline,hasPicture,recorded}=state;
+    if(!selected){$('panel').innerHTML='<h3>Start your screenplay</h3>'+button('Open screenplay','data-plan="advanced"');return;}
+    const index=selected.roles.indexOf(missing[0]);
+    const currentOther=state.scenes.some(s=>s.current)&&!current;
+    const separate=(hasTimeline&&!matchingTimeline)||currentOther;
+    const primary=missing.length?'<h3>Create '+escapeHTML(roleTitle(missing[0].speaker))+'</h3><p>This scene needs '+missing.length+' more speaking '+(missing.length===1?'role':'roles')+'. Start with the cast; the script is already here.</p>'+
+      button('Create '+roleTitle(missing[0].speaker),'class="accent" data-plan="cast-create-'+index+'"')+
+      button('Import character artwork','data-plan="cast-import-'+index+'"'):
+      !matchingTimeline?'<h3>'+(separate?'Save a separate scene draft':'Prepare the scene timeline')+'</h3><p>'+(separate?
+        'Keep your current scene intact. Save a new editable scene project using this cast and screenplay.':
+        'Apply the authored camera cuts and dialogue to the current scene. Dialogue timing is provisional; no voices are generated yet.')+'</p>'+
+      button(separate?'Save new scene draft':'Prepare '+(selected.seconds?selected.seconds+'-second ':'')+'scene','class="accent" data-plan="'+(separate?'workbench-save-scene':'workbench-stage')+'"'):
+      !hasPicture?'<h3>Build the environment</h3><p>The scene timeline is in place. Build the pictured setting before previewing it.</p>'+
+        button('Open set builder','class="accent" data-tab="Set"'):
+      recorded<project.lines.length?'<h3>Record the dialogue</h3><p>'+recorded+' of '+project.lines.length+' timeline lines have selected audio takes.</p>'+button('Open dialogue editor','class="accent" data-tab="Voice"'):
+      '<h3>Review the scene</h3><p>Check the character performances, camera framing and audio. Nothing is approved for release yet.</p>'+
+        button('Open stage & timeline','class="accent" data-tab="Camera"');
+    const optionsFor=r=>[['','Choose existing actor'],...project.actors.map(a=>[a.id,a.name])].map(([v,l])=>option(v,l,r.actor?.id??'')).join('');
+    const roles=selected.roles.map((r,i)=>'<article class="production-role"><header><strong>'+(r.actor?.art?'<img class="avatar" alt="" src="'+escapeHTML(r.actor.art)+'">':'')+escapeHTML(roleTitle(r.speaker))+'</strong><small>'+
+      (r.actor?'Cast assigned':'Not cast')+'</small></header>'+
+      (r.character?.age?'<p>'+escapeHTML(String(r.character.age))+'</p>':'')+
+      (r.character?.acting?'<p>'+escapeHTML(String(r.character.acting))+'</p>':'')+
+      '<label>Actor<select data-speaker="'+escapeHTML(r.speaker)+'" aria-label="Cast '+escapeHTML(roleTitle(r.speaker))+'">'+optionsFor(r)+'</select></label>'+
+      (r.actor?button('Edit '+r.actor.name+' rig','data-actor="'+escapeHTML(r.actor.id)+'"'):
+        button('Create '+roleTitle(r.speaker),'data-plan="cast-create-'+i+'"')+
+        button('Import artwork or rig','data-plan="cast-import-'+i+'"'))+'</article>').join('');
+    $('panel').innerHTML='<div class="production-step"><p>Next step · Scene '+(outlineIndex+1)+'</p>'+primary+'</div>'+
+      '<h3>Cast for this scene</h3><div class="production-cast">'+(roles||'<p>No speaking roles for this scene.</p>')+'</div>'+
+      (matchingTimeline?'<h3>Scene tools</h3><div class="production-tool-list">'+
+        button('Environment & props','data-tab="Set"')+button('Performance & rigging','data-tab="Rig"')+
+        button('Camera cuts & framing','data-tab="Camera"')+button('Lighting','data-tab="Light"')+
+        button('Dialogue & takes','data-tab="Voice"')+button('Music & sound','data-tab="Music"')+'</div>':
+        '<p>After casting, Studio can lay out the editable camera and dialogue tracks.</p>')+
+      '<p>Cast assignments and the current scene save with your Studio project. Planned shots and draft assets are not finished footage.</p>';
+  }
+
   function drawPlanWorkspace() {
     const active=tab==='Plan';
     $('plan-workspace').hidden=!active;
     document.querySelector('.workspace').classList.toggle('planning-mode',active);
+    const overview=productionOverviewActive();
+    document.querySelector('.workspace').classList.toggle('production-workbench-mode',overview);
+    $('story-production-home').hidden=!isStoryProduction(project)||active||resetActive;
+    $('production-toggle').hidden=overview;
+    $('production-toggle').textContent=isStoryProduction(project)?'Scene bin':'Production';
+    $('production-workbench').hidden=!overview;
+    $('screenplay-editor').hidden=overview;
+    $('back-to-production').hidden=!isStoryProduction(project);
+    if(overview){
+      const state=workbenchState(project,outlineIndex);
+      outlineIndex=clamp(outlineIndex,0,Math.max(0,state.scenes.length-1));
+      drawProductionOverview(state);
+    }
     if(active) {
       metalPreview?.hide();
       const planning=project.planning ?? emptyPlanning();
@@ -1935,6 +2021,7 @@ async function startStudio() {
   }
 
   function drawPlanInspector() {
+    if(productionOverviewActive()){drawProductionNext(workbenchState(project,outlineIndex));return;}
     const {scenes}=parseScreenplay(project.planning?.script ?? '');
     outlineIndex=clamp(outlineIndex,0,Math.max(0,scenes.length-1));
     const scene=scenes[outlineIndex];
@@ -2796,7 +2883,7 @@ async function startStudio() {
   function chibiPanel(heading,actor){
     const r=actor?.chibiRig;
     const style=chibiMode==='new'?kaiTemplate.style:r?.meta?.style??kaiTemplate.style;
-    const title=chibiMode==='edit'&&actor?actor.name:chibiMode==='derive'&&actor?actor.name+' variant':'Kai';
+    const title=chibiMode==='edit'&&actor?actor.name:chibiMode==='derive'&&actor?actor.name+' variant':productionRole?roleTitle(productionRole):'Kai';
     const colorField=(label,key)=>'<label>'+label+'<input type="color" name="'+key+'" value="'+escapeHTML(style[key])+'"></label>';
     const author=(chibiOpen||!actor)?'<form id="chibi-author-form" class="creator-product">'+
       '<label>Character name<input name="name" value="'+escapeHTML(title)+'" required maxlength="55"></label>'+
@@ -2804,7 +2891,7 @@ async function startStudio() {
       '<label>Hair style<select name="hairStyle">'+[['curls','Curls'],['short','Short'],['waves','Waves']].map(([value,name])=>option(value,name,style.hairStyle)).join('')+'</select></label>'+
       '<label>Outfit<select name="outfit">'+[['jacket','Jacket'],['shirt','Shirt']].map(([value,name])=>option(value,name,style.outfit)).join('')+'</select></label>'+
       '<button type="submit" class="accent" '+(chibiBusy?'disabled':'')+'>'+(chibiMode==='edit'?'Apply appearance':'Create and rig character')+'</button></form>':'';
-    const intro=heading('Local character workshop',button('Use Kai library template','data-action="character-chibi-kai"')+
+    const intro=heading('Local character workshop',(productionRole?'<p><strong>Casting '+escapeHTML(roleTitle(productionRole))+'</strong> · This is a draft rig. Adjust the appearance or import original artwork; return to Production plan when done.</p>':'')+button('Use Kai library template','data-action="character-chibi-kai"')+
       (actor?button('Build another human character','data-action="character-chibi-author"'):'')+
       (r?.mode==='authored'&&r.meta?.style?button('Modify character appearance','data-action="character-chibi-edit"')+button('Create character variant','data-action="character-chibi-derive"'):'')+author+
       '<p>Rig a front-facing full-body image with the supplied standing-character profile. Use transparent artwork for best results.</p>'+
@@ -2917,7 +3004,9 @@ async function startStudio() {
     if(project.actors.length>=8)throw new Error('A scene supports up to eight cast members.');
     const current=project, revision=projectRevision;
     next.x=openCastMark(visibleCast());
-    const candidate={...current,actors:[...current.actors,next]};
+    const role=productionRole;
+    const candidate={...current,actors:[...current.actors,next],
+      ...(role?{planning:{...(current.planning??emptyPlanning()),casting:{...(current.planning?.casting??{}),[role]:next.id}}}:{})};
     readProject(candidate);
     await loadWorkspaceArt(candidate);
     if(exporting||project!==current||revision!==projectRevision){await loadWorkspaceArt();return;}
@@ -2925,6 +3014,8 @@ async function startStudio() {
       stop();commitTimelineEdit(candidate);
     }else{
       current.actors.push(next);
+      if(role)current.planning=candidate.planning;
+      productionRole=null;
       tab=workspace;rig=true;stop();mark();
     }
     actorId=next.id;redraw();$('panel').scrollTop=0;status(next.name+(next.portraitTrace?' added with a traced facial rig':' added to the cast'));
@@ -5362,7 +5453,7 @@ async function startStudio() {
       next.stage3d?.objects.length||next.ground||next.procedural||next.titles?.length||
       next.captions?.length||next.videoRender||next.shots.length>1||next.storyboard?.blocks.length);
     const music=next.creator?.objective==='audio'||Boolean(next.musicSession&&!hasScene&&!hasPlan);
-    const planning=hasPlan&&!hasScene&&!music;
+    const planning=(isStoryProduction(next)||hasPlan&&!hasScene)&&!music;
     const workspace=music?'Music':planning?'Plan':'Camera';
     await showProject(next,{workspace});
     if(restoreCreation&&next.creator&&!next.motionGraphics&&workspace==='Camera')openCreative();
@@ -5394,7 +5485,7 @@ async function startStudio() {
     if(cut!==sequence){sequence=cut;positions=[];sequenceFrame=0;clipId=null;sequenceDirty=false;}
     proceduralRecipe=Object.prototype.hasOwnProperty.call(setRecipes,project.procedural?.recipe)?project.procedural.recipe:'interior';
     proceduralSeed=Number.isInteger(project.procedural?.seed)?clamp(project.procedural.seed,0,99999):1;
-    tab=workspace;outlineIndex=0;propId=null;object3DId=null;dirty=false;redraw();
+    tab=workspace;screenplayTools=false;productionRole=null;outlineIndex=Math.max(0,productionScenes(project).findIndex(s=>s.current));propId=null;object3DId=null;dirty=false;redraw();
     if(next.videoRender)pollChunks();
   }
 
@@ -5423,6 +5514,36 @@ async function startStudio() {
     if(exporting)return;
     if(tab!=='Plan')switchTab('Plan');
     const source=project.planning?.script ?? '';
+    if(command==='advanced'||command==='workbench'){
+      screenplayTools=command==='advanced';drawPlanWorkspace();drawPlanInspector();return;
+    }
+    if(command.startsWith('workbench-scene-')){
+      outlineIndex=Number(command.slice('workbench-scene-'.length));drawPlanWorkspace();drawPlanInspector();return;
+    }
+    if(command.startsWith('cast-create-')||command.startsWith('cast-import-')){
+      const role=workbenchState(project,outlineIndex).selected?.roles[Number(command.slice(command.lastIndexOf('-')+1))];
+      if(!role)throw Error('Select a cast role.');
+      productionRole=role.speaker;
+      const create=command.startsWith('cast-create-');
+      chibiMode='new';chibiOpen=true;
+      switchTab('Rig');
+      if(create){$('chibi-author-form')?.elements.name.focus();$('chibi-author-form')?.scrollIntoView({block:'nearest'});}
+      else await characterAction('character-chibi-image');
+      return;
+    }
+    if(command==='workbench-stage'||command==='workbench-save-scene'){
+      const separate=command==='workbench-save-scene';
+      const next=prepareStoryScene(project,outlineIndex,fps,{separate});
+      if(separate){
+        const blob=new Blob([JSON.stringify(next)],{type:'application/json'});
+        if(blob.size>96_000_000)throw Error('Scene draft exceeds the 96 MB save limit.');
+        if(await download(blob,cleanName()+'-Scene-'+(outlineIndex+1)+'.ltkstudio'))status('Scene draft saved · Open it to continue production.');
+        return;
+      }
+      stop();commitTimelineEdit(next);frame=0;shotId=project.shots[0].id;lineId=project.lines[0]?.id;redraw();
+      status('Scene timeline prepared · '+project.shots.length+' cuts · '+project.lines.length+' dialogue clips');
+      return;
+    }
     if(command.startsWith('documentary-'))return documentaryAction(command);
     if(/^(bible-|pack-|reel-|series-|catalog$)/.test(command))return libraryPlan(command);
     if(command==='new') {
@@ -5734,7 +5855,7 @@ async function startStudio() {
       const planning=project.planning ??= emptyPlanning();
       if(value)planning.casting={...planning.casting,[speaker]:value};
       else delete planning.casting[speaker];
-      mark();drawPlanInspector();
+      mark();drawPlanWorkspace();drawPlanInspector();
     }
   });
   $('play').addEventListener('click',()=>play().catch(report));

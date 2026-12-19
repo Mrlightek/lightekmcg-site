@@ -1,3 +1,4 @@
+import {editGuardianBackdrop} from './guardian-backdrop-editor.mjs';
 import {importDialogueHandoff} from './lmmi-dialogue-handoff.mjs';
 import {guardianTemplate,guardianChoreography,strikeCueCompatible} from './guardian-ident.mjs';
 import {loadMotionGraphics} from './motion-graphics.mjs';
@@ -65,7 +66,7 @@ import {createMetalPreview} from './metal-preview.mjs';
 import {assignedActor,blockScreenplayScene,emptyPlanning,inferBlocking,parseScreenplay,screenplayLimit} from './screenplay.mjs';
 import {beatPresets,emptyPattern} from './score.mjs';
 import {scoreWorkspace} from './score-view.mjs';
-import {amplitudeCues,decode,monoVoiceWav,prepareVoiceAudition,editorialWaveChunks,episodeWaveChunks,makeMix,makeSequenceMix,prepareEditorialPlayback,prepareEpisodePlayback,preparePlayback,prepareSequencePlayback,toData,importGuardianCue} from './sound.mjs';
+import {amplitudeCues,decode,monoVoiceWav,prepareVoiceAudition,editorialWaveChunks,episodeWaveChunks,makeMix,makeSequenceMix,prepareEditorialPlayback,prepareEpisodePlayback,preparePlayback,prepareSequencePlayback,toData,importGuardianCue,guardianAudio} from './sound.mjs';
 
 async function startStudio() {
   const $=id=>document.getElementById(id);
@@ -2101,7 +2102,7 @@ async function startStudio() {
     const clip=selectedClip();
     const index=clip?sequence.clips.indexOf(clip):-1;
     const actions='<div class="actions">'+button('Add current scene','data-action="sequence-add"')+
-      button('Import scenes','data-action="sequence-import"')+button('New sequence','data-action="sequence-new"')+'</div>';
+      button('Insert approved Lightek ident','data-action="sequence-ident"')+button('Import scenes','data-action="sequence-import"')+button('New sequence','data-action="sequence-new"')+'</div>';
     const order=clip?select('Sequence clip','sequence-select',sequence.clips.map((entry,i)=>[entry.id,`${i+1}. ${entry.name}`]),clip.id)+
       textField('Clip name','sequence-name',clip.name,100)+
       textField('Editorial media reference','sequence-media',clip.mediaName??'',350)+
@@ -2264,9 +2265,28 @@ async function startStudio() {
     return {next,added};
   }
 
+  async function approvedIdent(){
+    const resp=await fetch('assets/production/lightek-approved-opening.ltkstudio');
+    if(!resp.ok)throw Error('Install the private approved Opening Master pack with the Studio build, or open its editable project.');
+    const doc=readProject(await resp.json());
+    if(doc.sequenceRole?.role!=='opening'||doc.motionGraphics?.cards[0]?.kind!=='guardian')throw Error('Invalid approved opening master.');
+    return doc;
+  }
+
   async function sequenceAction(key) {
     if(sequenceLoading)return;
     if(key==='sequence-import'){$('sequence-scenes-file').click();return;}
+    if(key==='sequence-ident'){
+      if(sequence.editorial)throw Error('Insert the opening before creating independent editorial tracks, or import the opening as a scene and place it manually.');
+      const cut=sequence,current=project,doc=await approvedIdent();
+      if(sequence!==cut||project!==current||exporting||sequenceLoading)return;
+      if(cut.clips.some(c=>c.scene.sequenceRole?.revision===doc.sequenceRole.revision))throw Error('The approved opening is already in this cut.');
+      const entry={id:id(),name:'Lightek studio ident',scene:doc,inFrame:0,outFrame:sceneFrames(doc)};
+      const next=readSequence({...cut,clips:[entry,...cut.clips]});sequenceBlob(next);
+      await loadWorkspaceArt(project,next);
+      if(sequence!==cut||project!==current||exporting||sequenceLoading)return;
+      sequenceChanged(next,entry.id);return;
+    }
     if(key==='sequence-new'){
       if(sequenceDirty&&!confirm('Replace the sequence and discard unsaved sequence changes?'))return;
       await loadWorkspaceArt(project,blankSequence());
@@ -3325,7 +3345,7 @@ async function startStudio() {
   function sceneSetup(heading) {
     return heading('Scene',textField('Project title','scene-project-title',project.title,100)+
       textField('Scene name','scene-label',project.scene,100)+field('Scene length (seconds)','scene-length',project.duration,1,60,1/fps))+
-      heading('Opening signature',button('Create Gatekeeper opening','data-action="ident-create"'))+
+      heading('Opening signature',button('Create Gatekeeper opening','data-action="ident-create"')+button('Open approved studio ident','data-action="ident-approved"'))+
       heading('Procedural set',select('Set recipe','procedural-recipe',Object.entries(setRecipes),proceduralRecipe)+
         field('Seed','procedural-seed',proceduralSeed,0,99999,1)+
         '<div class="actions">'+button('Generate editable set','data-action="procedural-generate"')+'</div>');
@@ -3737,12 +3757,14 @@ async function startStudio() {
       section.innerHTML=heading('Opening signature',select('Performance','ident-mode',[['walk','Stand, walk and kneel'],['kneel','Orb to kneeling pose']],ident.poseMode??'walk')+select('Material finish','ident-finish',[['strike','Cinematic strike'],['pulse','Cinematic pulse'],['regalia','Gatekeeper regalia'],['classic','Classic plasma']],ident.finish??'classic')+textField('Wordmark','ident-heading',ident.heading,16)+
         field('Plasma intensity','ident-plasma',ident.plasma,.15,1,.05)+field('Liquid light','ident-gel',ident.gel,.15,1,.05)+
         (ident.poseMode==='kneel'?'':field('Forward travel','ident-approach',ident.approach,.25,1,.05)))+
-        heading('Background plate','<label>Replace background with a prepared portrait image<input type="file" data-field="ident-hall" accept="image/png,image/jpeg,image/webp"></label>')+
+        heading('Background plate',button(ident.backdrop?'Edit backdrop layers':'Compose from source artwork','data-action="ident-compose-backdrop"')+'<label>Replace background with a prepared portrait image<input type="file" data-field="ident-hall" accept="image/png,image/jpeg,image/webp"></label><label>Replace character (transparent PNG)<input type="file" data-field="ident-art" accept="image/png"></label>')+
         heading('Performance cues',Object.entries(ident.choreography).filter(([k])=>k!=='orb').map(([k,v])=>field(k[0].toUpperCase()+k.slice(1)+' (seconds)','ident-time-'+k,v,.25,ident.seconds-.08,.05)).join(''))+
         heading('Soundtrack',(ident.sound?'<p>'+escapeHTML(ident.sound.label)+'</p>'+field('Soundtrack level','ident-gain',ident.sound.gain,0,1,.05)+button('Remove soundtrack','data-action="ident-remove-sound"'):'<p>No soundtrack attached.</p>')+
           (strikeCueCompatible(ident)?button('Use synchronized strike score','data-action="ident-strike-score"'):'')+'<label>Replace with your own audio<input type="file" data-field="ident-audio" accept="audio/*"></label>'+
           '<label>Source excerpt start (seconds)<input id="ident-source-start" type="number" min="0" step=".01" value="0"></label>'+
           '<label>Playback speed (%)<input id="ident-source-speed" type="number" min="50" max="125" step="1" value="100"></label>'+
+          '<label>Lead-in lift (%)<input id="ident-source-lift" type="number" min="100" max="250" step="5" value="100"></label>'+
+          '<label><input id="ident-source-cinematic" type="checkbox"> Cinematic subsonic filter and peak match</label>'+
           '<label>Cut excerpt from local audio or MP4<input type="file" data-field="ident-excerpt" accept="audio/*,video/mp4"></label>');
     } else if(tab==='Chunks'){
       section.innerHTML=chunkPanel(heading);
@@ -4055,13 +4077,30 @@ async function startStudio() {
       else if(key==='ident-hall'){
         const f=input.files?.[0];if(!f)return;
         if(!['image/png','image/jpeg','image/webp'].includes(f.type)||f.size>2_900_000)throw Error('Choose a PNG, JPEG or WebP background under 2.9 MB.');
-        next.hall=await toData(f);
+        next.hall=await toData(f);delete next.backdrop;
         if(project!==original||exporting||sequenceLoading||original.motionGraphics.cards[0]!==card)return;
+      }
+      else if(key==='ident-art'){
+        const f=input.files?.[0];if(!f)return;
+        if(next.poseMode!=='kneel')throw Error('Choose the orb-to-kneel performance for a new character.');
+        if(f.type!=='image/png'||f.size>2_900_000)throw Error('Choose a transparent PNG under 2.9 MB.');
+        const art=await toData(f),image=new Image();image.src=art;await image.decode();
+        // Generic direct morph expects the canonical portrait aspect, not the old walking landmarks.
+        if(image.width>4096||image.height>4096)throw Error('Choose a transparent PNG under 4096 pixels on each side.');
+        const fitted=document.createElement('canvas');fitted.width=1199;fitted.height=1312;
+        const ctx=fitted.getContext('2d'),scale=Math.min(1199/image.width,1312/image.height);
+        ctx.drawImage(image,(1199-image.width*scale)/2,1312-image.height*scale,image.width*scale,image.height*scale);
+        const pixels=ctx.getImageData(0,0,1199,1312).data;
+        let visible=0,transparent=0;for(let i=3;i<pixels.length;i+=4){if(pixels[i]>127)visible++;if(pixels[i]<127)transparent++;}
+        if(visible<100||transparent<100)throw Error('The character needs a visible silhouette and transparent background.');
+        if(project!==original||exporting||sequenceLoading||original.motionGraphics.cards[0]!==card)return;
+        next.art=fitted.toDataURL('image/png');
       }
       else if(key==='ident-excerpt'){
         const f=input.files?.[0];if(!f)return;
         const start=Number($('ident-source-start')?.value),rate=Number($('ident-source-speed')?.value)/100;
-        const cue=await importGuardianCue(f,{start,rate,seconds:next.seconds});
+        const leadLift=Number($('ident-source-lift')?.value)/100,cinematic=$('ident-source-cinematic')?.checked??false;
+        const cue=await importGuardianCue(f,{start,rate,seconds:next.seconds,leadLift,cinematic,impactAt:next.choreography.title});
         if(project!==original||exporting||sequenceLoading||original.motionGraphics.cards[0]!==card)return;
         next.sound={source:await toData(cue),gain:1,label:(f.name+' · '+start.toFixed(2)+'s / '+Math.round(rate*100)+'%').slice(0,180)};
         if(project!==original||exporting||sequenceLoading||original.motionGraphics.cards[0]!==card)return;
@@ -4081,7 +4120,7 @@ async function startStudio() {
       if(syncLost)next.sound={...next.sound,label:'The Gate — Strike (timing changed; realign audio)'};
       const graphics={...original.motionGraphics,cards:[next]};
       try{readProject({...original,motionGraphics:graphics})}catch(error){drawPanel();throw error}
-      if(key==='ident-mode'||key==='ident-finish'||key==='ident-hall'){await loadMotionGraphics(graphics);if(project!==original||exporting||sequenceLoading||original.motionGraphics.cards[0]!==card)return;}
+      if(key==='ident-mode'||key==='ident-finish'||key==='ident-hall'||key==='ident-art'){await loadMotionGraphics(graphics);if(project!==original||exporting||sequenceLoading||original.motionGraphics.cards[0]!==card)return;}
       stop();project.motionGraphics=graphics;mark();redraw();if(syncLost)status('Strike score timing changed; realign soundtrack.');return;
     }
     if(/^(set|prop|door|wall|divider)-/.test(key)){changeMeasuredSet(key,input);return;}
@@ -4496,13 +4535,31 @@ async function startStudio() {
     }
     if(exporting||sequenceLoading)return;
     if(key.startsWith('caption-'))return captionAction(key.slice(8));
+    if(key==='ident-compose-backdrop'){
+      const original=project,revision=projectRevision,card=project.motionGraphics?.cards[0];
+      if(card?.kind!=='guardian')return;
+      await editGuardianBackdrop(card,{toData,onApply:async backdrop=>{
+        const same=()=>project===original&&projectRevision===revision&&!exporting&&!sequenceLoading&&original.motionGraphics.cards[0]===card;
+        if(!same())throw Error('The opening was changed. Reopen the background editor.');
+        const next={...card,backdrop},graphics={...original.motionGraphics,cards:[next]};
+        readProject({...original,motionGraphics:graphics});await loadMotionGraphics(graphics);
+        if(!same())throw Error('The opening was changed. Reopen the background editor.');
+        stop();project.motionGraphics=graphics;mark();redraw();status('Editable background layers applied');
+      }});return;
+    }
+    if(key==='ident-approved'){
+      if((dirty||sequenceDirty)&&!confirm('Open a copy of the approved ident and discard unsaved changes?'))return;
+      const current=project,revision=projectRevision,doc=await approvedIdent();
+      if(project!==current||projectRevision!==revision||exporting||sequenceLoading)return;
+      await showProject(doc,{workspace:'Camera',cut:blankSequence()});mark();status('Approved ident opened as an editable copy');return;
+    }
     if(key==='ident-create'){
       if((dirty||sequenceDirty)&&!confirm('Start a Gatekeeper opening and discard unsaved changes?'))return;
       const current=project,revision=projectRevision;
       const read=async url=>{const r=await fetch(url);if(!r.ok)throw Error('Opening production asset is unavailable.');return toData(await r.blob())};
       const [hall,art]=await Promise.all([read('assets/production/gatekeeper-chamber.jpg'),read('assets/gatekeeper.png')]);
       if(project!==current||projectRevision!==revision||exporting||sequenceLoading)return;
-      const card=guardianTemplate(hall,art,'kneel'),next=readProject({...blankProject({title:'Lightek opening',show:'Lightek Originals'}),duration:card.seconds,scene:'Gatekeeper opening',motionGraphics:{version:1,aspect:'9:16',cards:[card]}});
+      const card=guardianTemplate(hall,art,'kneel'),next=readProject({...blankProject({title:'Lightek opening',show:'Lightek Originals'}),duration:card.seconds,scene:'Gatekeeper opening',sequenceRole:{role:'opening',revision:id()},motionGraphics:{version:1,aspect:'9:16',cards:[card]}});
       await showProject(next,{workspace:'Camera',cut:blankSequence()});mark();redraw();status('Opening ready · add your own soundtrack');return;
     }
     if(key==='ident-strike-score'){
@@ -4757,11 +4814,13 @@ async function startStudio() {
       ({job}=await api('render').then(r=>r.json()));
       let mix;
       if(assembling&&(snapshot.episode||snapshot.editorial)){
-        const audio=snapshot.editorial?editorialWaveChunks(sequenceAudioPositions(snapshot),first,end,lead/rate):
-          episodeWaveChunks(cut,first,end,lead/rate);
+        const audioPositions=snapshot.editorial?sequenceAudioPositions(snapshot):cut;
+        const stereo=audioPositions.some(p=>guardianAudio(p.clip.scene));
+        const audio=snapshot.editorial?editorialWaveChunks(audioPositions,first,end,lead/rate,stereo):
+          episodeWaveChunks(audioPositions,first,end,lead/rate,stereo);
         for await(const chunk of audio){
           if(canceled)throw new Error('Export canceled.');
-          await api(`render/${job}/audio`,chunk);
+          await api(`render/${job}/audio?channels=${stereo?2:1}`,chunk);
         }
       }else mix=await (assembling?makeSequenceMix(snapshot.clips,first,end,lead/rate):makeMix(snapshot,first,end,lead/rate,compact?ranges:null));
       const count=deliveryFrames(duration,rate)+lead;
@@ -5971,7 +6030,7 @@ async function startStudio() {
     ['voice-rack',showTab('Voice FX')],['nevaeh',showTab('Nevaeh')],['storyboard',showTab('Storyboard')],['chunk-queue',showTab('Chunks')],['series-bible',showTab('Bible')],
     ['sequence',showTab('Sequence')],
     ...['add','import','new'].map(key=>['sequence-'+key,()=>{switchTab('Sequence');return sequenceAction('sequence-'+key);}]),
-    ['creator',openCreative],['new',newProject],['new-scene',newDialogueScene],['sample',openSample],['open',()=>$('open').click()],['save',()=>$('save').click()],
+    ['ident-create',()=>action('ident-create')],['ident-approved',()=>action('ident-approved')],['creator',openCreative],['new',newProject],['new-scene',newDialogueScene],['sample',openSample],['open',()=>$('open').click()],['save',()=>$('save').click()],
     ['import',()=>$('import').click()],['rig',showTab('Rig')],['set',showTab('Set')],
     ['camera',showTab('Camera')],['voice',showTab('Voice')],['music',showTab('Music')],
     ['university',()=>action('university')],['university-labs',()=>action('university-labs')],['cloud-workspaces',()=>action('cloud-workspaces')],['captions',showTab('Captions')],['guides',()=>$('guides').click()],['add-line',()=>{switchTab('Voice');return action('add-line');}],

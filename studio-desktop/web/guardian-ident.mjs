@@ -1,3 +1,4 @@
+import {validateGuardianBackdrop,prepareGuardianBackdrop,cachedGuardianBackdrop} from './guardian-backdrop.mjs';
 import {pressureEmission,paintPressure,paintRigidWord,paintTitleStrike} from './guardian-pulse.mjs';
 import {guardianFinish,prepareGuardianMaterial,regaliaOrb,regaliaLetter} from './guardian-material.mjs';
 import {guardianMorphState,prepareGuardianMorph,paintGuardianMorph} from './guardian-morph.mjs';
@@ -28,6 +29,7 @@ export function validateGuardian(card){
   if(!embedded(card.hall)||!embedded(card.art)||!card.choreography||card.seconds<6||card.seconds>20||
     !finite(card.plasma,.15,1)||!finite(card.gel,.15,1)||!finite(card.approach,.25,1)||
     card.heading.length>16||!/^[A-Za-z0-9 &.-]+$/.test(card.heading))throw Error('Invalid illustrated ident art or effects.');
+  if(card.backdrop!==undefined)validateGuardianBackdrop(card.backdrop);
   if(card.finish!==undefined&&!['classic','regalia','pulse','strike'].includes(card.finish))throw Error('Invalid ident material finish.');
   if(card.poseMode!==undefined&&!['walk','kneel'].includes(card.poseMode))throw Error('Invalid ident performance mode.');
   const sequence=card.poseMode==='kneel'?kneelSequence:walkSequence;
@@ -79,6 +81,7 @@ async function artwork(source){
 }
 export async function loadGuardian(card){
  await Promise.all([artwork(card.hall),artwork(card.art)]);
+ if(card.backdrop)await prepareGuardianBackdrop(card.backdrop,caches.get(card.hall));
  if(guardianFinish(card)!=='classic')prepareGuardianMaterial(card.art,caches.get(card.art));
  if(card.poseMode==='kneel'){prepareGuardianMorph(card.art,caches.get(card.art));return;}
  const tex=buildArt(card);
@@ -354,7 +357,7 @@ function materialMask(layer,p,t,direct=false){
 }
 export function paintGuardian(c,card,w,h,t){
  const p=guardianPose(card,t),ch=card.choreography,E=card.plasma;
- const hall=caches.get(card.hall);c.fillStyle='#02050c';c.fillRect(0,0,w,h);if(!hall)return;
+ const hall=(card.backdrop&&cachedGuardianBackdrop(card.backdrop))||caches.get(card.hall);c.fillStyle='#02050c';c.fillRect(0,0,w,h);if(!hall)return;
  c.drawImage(hall,0,0,w,h);
  c.fillStyle=color(0,4,12,.28*(1-ease(t/2.8)));c.fillRect(0,0,w,h);
  const direct=card.poseMode==='kneel',approach=direct?1:p.travel*card.approach;

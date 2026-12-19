@@ -1,12 +1,19 @@
 import Darwin
 import AppKit
 import WebKit
+import AVFoundation
 
 final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
     private var window: NSWindow!
     private var startupView: NSView?
+    private var startupPlayer: AVPlayer?
+    private var startupObserver: NSObjectProtocol?
+    private var openingComplete = true
+    private var workspaceReady = false
     private weak var webView: WKWebView?
     private var process: Process?
+    private var corpusProcess: Process?
+    private var corpusOrigin: URL?
     private var origin: URL?
     private var metalStage: MetalStage?
     private var cloud: LightekCloudBridge?
@@ -42,6 +49,8 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         addCommand("New Scene", "new-scene", to: file, key: "n", modifiers: [.command, .shift])
         addCommand("Open Signed Example", "sample", to: file)
         addCommand("Open Project…", "open", to: file, key: "o")
+        addCommand("Create Opening Ident", "ident-create", to: file)
+        addCommand("Open Approved Lightek Ident", "ident-approved", to: file)
         addCommand("Save Project…", "save", to: file, key: "s")
         file.addItem(.separator())
         addCommand("Import Legacy Blender Metadata…", "import", to: file)
@@ -120,6 +129,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
 
         let animate = menu("Animate")
         addCommand("Voice Studio", "voice", to: animate)
+        animate.addItem(withTitle: "Learn voices from speech…", action: #selector(openVoiceCorpus(_:)), keyEquivalent: "").target = self
         addCommand("Voice Effects & Pitch Stepper", "voice-rack", to: animate)
         addCommand("Add Dialogue Clip at Playhead", "add-line", to: animate)
         addCommand("Generate Dialogue WAV", "generate", to: animate)
@@ -182,6 +192,56 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         guard let command = item.representedObject as? String, let script = javaScriptJSON([command]) else { return }
         if (command == "undo" || command == "redo") && NSApp.keyWindow !== window { return }
         webView?.evaluateJavaScript("window.lightekNativeCommand?.(...\(script))")
+    }
+
+    @objc private func openVoiceCorpus(_ sender: Any?) {
+        if let worker = corpusProcess, worker.isRunning {
+            if let url = corpusOrigin { NSWorkspace.shared.open(url) }
+            return
+        }
+        guard let script = Bundle.main.url(forResource: "lmmi-voice-corpus-server", withExtension: "py", subdirectory: "scripts") else {
+            showError("The LMMI speech-learning runtime is missing from this application.")
+            return
+        }
+        let worker = Process()
+        let stream = Pipe()
+        worker.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+        worker.arguments = ["python3", script.path, "--port", "0"]
+        var env = ProcessInfo.processInfo.environment
+        env["PATH"] = "/usr/local/bin:/usr/bin:/bin:/opt/homebrew/bin:" + (env["PATH"] ?? "")
+        env["OPENBLAS_NUM_THREADS"] = "1"
+        env["OMP_NUM_THREADS"] = "1"
+        env.removeValue(forKey: "LIGHTEK_STORYBOARD_TOKEN")
+        worker.environment = env
+        worker.standardOutput = stream
+        worker.standardError = FileHandle.standardError
+        do {
+            try worker.run()
+            corpusProcess = worker
+            corpusOrigin = nil
+        } catch {
+            showError(error.localizedDescription)
+            return
+        }
+        DispatchQueue.global(qos: .userInitiated).async {
+            var line = Data()
+            while line.count < 2048 {
+                let byte = stream.fileHandleForReading.readData(ofLength: 1)
+                if byte.isEmpty || byte[0] == 10 { break }
+                line.append(byte)
+            }
+            let text = String(data: line, encoding: .utf8) ?? ""
+            let prefix = "Lightek Voice Corpus: "
+            let url = text.hasPrefix(prefix) ? URL(string: String(text.dropFirst(prefix.count))) : nil
+            DispatchQueue.main.async {
+                if let url = url, url.scheme == "http", url.host == "127.0.0.1", url.port != nil {
+                    self.corpusOrigin = url
+                    NSWorkspace.shared.open(url)
+                } else {
+                    self.showError("LMMI speech learning could not start. Check whether the corpus is already open, and install local Python 3.9+, NumPy, SciPy and Node.js.")
+                }
+            }
+        }
     }
 
     @objc private func showAbout(_ sender: Any?) {
@@ -320,6 +380,39 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         cover.wantsLayer = true
         cover.layer?.backgroundColor = NSColor(srgbRed: 0.031, green: 0.051, blue: 0.098, alpha: 1).cgColor
 
+        // The approved private build asset is an exact production master.
+        // Native playback begins while the local server and workspace start.
+        if let url = Bundle.main.url(forResource: "Lightek-Opening-Master", withExtension: "mp4") {
+            cover.layer?.backgroundColor = NSColor.black.cgColor
+            let player = AVPlayer(url: url)
+            let movie = AVPlayerLayer(player: player)
+            movie.videoGravity = .resizeAspect
+            movie.frame = cover.bounds
+            movie.autoresizingMask = [.layerWidthSizable, .layerHeightSizable]
+            cover.layer?.addSublayer(movie)
+            content.addSubview(cover, positioned: .above, relativeTo: nil)
+            startupView = cover
+            startupPlayer = player
+            openingComplete = false
+            workspaceReady = false
+            startupObserver = NotificationCenter.default.addObserver(
+                forName: AVPlayerItem.didPlayToEndTimeNotification, object: player.currentItem, queue: .main
+            ) { [weak self] _ in
+                self?.openingComplete = true
+                self?.finishStartupWhenReady()
+            }
+            // Do not trap the application behind an unavailable or broken media
+            // decoder. The web loading/error path remains authoritative.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 12) { [weak self, weak player] in
+                guard let self = self, self.startupPlayer === player else { return }
+                self.openingComplete = true
+                self.finishStartupWhenReady()
+            }
+            player.actionAtItemEnd = .pause
+            player.play()
+            return
+        }
+
         let image = NSImageView()
         if let url = Bundle.main.url(forResource: "Gatekeeper-Master", withExtension: "png") {
             image.image = NSImage(contentsOf: url)
@@ -360,12 +453,22 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
     }
 
     private func dismissStartupBrand() {
+        if let observer = startupObserver { NotificationCenter.default.removeObserver(observer) }
+        startupObserver = nil
+        startupPlayer?.pause()
+        startupPlayer = nil
         startupView?.removeFromSuperview()
         startupView = nil
+        openingComplete = true
+    }
+
+    private func finishStartupWhenReady() {
+        if workspaceReady && openingComplete { dismissStartupBrand() }
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        dismissStartupBrand()
+        workspaceReady = true
+        finishStartupWhenReady()
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
@@ -636,7 +739,11 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
-    func applicationWillTerminate(_ notification: Notification) { process?.interrupt() }
+    func applicationWillTerminate(_ notification: Notification) {
+        dismissStartupBrand()
+        corpusProcess?.interrupt()
+        process?.interrupt()
+    }
 
     private func showError(_ message: String) {
         dismissStartupBrand()

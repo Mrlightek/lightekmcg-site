@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import {blankProject,readProject} from '../web/project.mjs';
+import {guardianTemplate} from '../web/guardian-ident.mjs';
+import {guardianBackdrop,gradeBackdropPixel,validateGuardianBackdrop} from '../web/guardian-backdrop.mjs';
+import {blankSequence,readSequence,clipPositions} from '../web/sequence.mjs';
+const src='data:image/png;base64,AAAA',hall='data:image/jpeg;base64,AAAA';
+const backdrop={...guardianBackdrop(src),mask:[[0,0],[1,0],[1,.5],[0,.5]],grade:1};
+const grade=gradeBackdropPixel(40,40,40);
+assert.ok(grade[2]>grade[1]&&grade[1]>grade[0]);
+assert.deepEqual(gradeBackdropPixel(40,40,40,0),[40,40,40]);
+for(const b of [{...backdrop,source:'https://invalid.example'},{...backdrop,skyCrop:[.8,0,.5,1]},{...backdrop,mask:[[0,0],[1,0]]},{...backdrop,grade:1.1}])assert.throws(()=>validateGuardianBackdrop(b),/background layers/);
+const card={...guardianTemplate(hall,src,'kneel'),backdrop,sound:{source:'data:audio/wav;base64,AAAA',label:'Approved cue',gain:1}};
+const scene=readProject({...blankProject(),duration:8,sequenceRole:{role:'opening',revision:'test-ident'},motionGraphics:{version:1,aspect:'9:16',cards:[card]}});
+assert.deepEqual(readProject(JSON.parse(JSON.stringify(scene))).motionGraphics.cards[0],card);
+const left=Float32Array.from({length:384000},(_,i)=>.5*Math.sin(i*.015));
+const right=Float32Array.from({length:384000},(_,i)=>.2*Math.cos(i*.021));
+globalThis.window={AudioContext:class{decodeAudioData(_,ok){ok({sampleRate:48000,length:left.length,numberOfChannels:2,getChannelData:i=>i?right:left})}}};
+const {makeMix,makeSequenceMix,episodeWaveChunks,editorialWaveChunks,cutGuardianCue}=await import('../web/sound.mjs');
+const next=readProject({...blankProject(),duration:1,scene:'Test story'});
+const clips=[{id:'i',name:'Lightek opening',scene,inFrame:0,outFrame:192},{id:'s',name:'Story',scene:next,inFrame:0,outFrame:24}];
+readSequence({...blankSequence(),clips});
+const mix=await makeMix(scene),sequenced=await makeSequenceMix(clips);
+const a=new DataView(await mix.arrayBuffer()),b=new DataView(await sequenced.arrayBuffer());
+assert.equal(b.getUint16(22,true),2);assert.equal(b.getUint32(40,true),9*48000*4);
+for(const i of [3000,48000,190000,300000])for(let ch=0;ch<2;ch++)assert.equal(a.getInt16(44+i*4+ch*2,true),b.getInt16(44+i*4+ch*2,true));
+const chunks=async gen=>{const out=[];for await(const c of gen)out.push(c);return new DataView(await new Blob(out).arrayBuffer());};
+for(const gen of [episodeWaveChunks(clipPositions(clips),0,216),editorialWaveChunks(clipPositions(clips),0,216)]){
+ const pcm=await chunks(gen);assert.equal(pcm.byteLength,9*48000*4);assert.equal(pcm.getInt16(48000*4,true),a.getInt16(44+48000*4,true));assert.equal(pcm.getInt16(48000*4+2,true),a.getInt16(44+48000*4+2,true));}
+const plain=await makeSequenceMix([clips[1]]);assert.equal(new DataView(await plain.arrayBuffer()).getUint16(22,true),1);
+console.log('Editable background crop/mask validation and round-trip, opening role, stereo standard/episode/editorial mix, and legacy mono verified.');

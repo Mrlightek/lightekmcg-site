@@ -5,13 +5,15 @@ ltk_universal=false
 ltk_verify=false
 ltk_build_only=false
 ltk_engine_cache=()
+ltk_opening_master=""
 for option in "$@"; do
   case "$option" in
     --universal) ltk_universal=true ;;
     --verify-metal) ltk_verify=true ;;
     --build-only) ltk_build_only=true ;;
+    --opening-master=*) ltk_opening_master="${option#*=}" ;;
     --engine-cache=*) ltk_engine_cache=(--cache "${option#*=}") ;;
-    *) printf 'Usage: %s [--universal] [--verify-metal] [--build-only] [--engine-cache=/absolute/path]\n' "$0" >&2; exit 2 ;;
+    *) printf 'Usage: %s [--universal] [--verify-metal] [--build-only] [--engine-cache=/absolute/path] [--opening-master=/absolute/path/to/Opening-Master]\n' "$0" >&2; exit 2 ;;
   esac
 done
 ltk_destination="$PWD/Lightek Studio.app"
@@ -30,6 +32,17 @@ cp -R chibi_cpu/dgl chibi_cpu/patches chibi_cpu/schema "$ltk_chibi/"
 mkdir -p "$ltk_app/Contents/Resources/dialogue"
 cp dialogue/*.py dialogue/pose_vision.js "$ltk_app/Contents/Resources/dialogue/"
 cp macos/Stage3D.metal macos/AppIcon.icns macos/Gatekeeper-Master.png "$ltk_app/Contents/Resources/"
+# User-supplied approved master is deliberately not in the public repository.
+# Preserve it across rebuilds when explicitly installed, or stage a fresh pack.
+ltk_existing="$ltk_destination/Contents/Resources"
+if [[ -z "$ltk_opening_master" && -f "$ltk_existing/Lightek-Opening-Master.mp4" && -f "$ltk_existing/web/assets/production/lightek-approved-opening.ltkstudio" ]]; then
+  cp "$ltk_existing/Lightek-Opening-Master.mp4" "$ltk_app/Contents/Resources/"
+  cp "$ltk_existing/web/assets/production/lightek-approved-opening.ltkstudio" "$ltk_app/Contents/Resources/web/assets/production/"
+elif [[ -n "$ltk_opening_master" ]]; then
+  python3 scripts/lmmi-opening-master.py "$ltk_opening_master"
+  cp "$ltk_opening_master/Lightek-Opening-Master.mp4" "$ltk_app/Contents/Resources/"
+  cp "$ltk_opening_master/lightek-approved-opening.ltkstudio" "$ltk_app/Contents/Resources/web/assets/production/"
+fi
 mkdir -p "$ltk_app/Contents/Resources/dependencies"
 cp ../public/lightek/studio-music-core.js ../docker/studio-media/voice/clone.py "$ltk_app/Contents/Resources/dependencies/"
 cp dependencies/Lightek-Studio-Blender-3.6-v3.4.4.zip ../blender/lightek_workspace_addon/headless.py "$ltk_app/Contents/Resources/dependencies/"

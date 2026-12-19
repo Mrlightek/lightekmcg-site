@@ -233,7 +233,14 @@ async function mixSamples(project,includeGuardian=true) {
 // Preserve recorded cue stereo in the single-scene preview and export. Existing
 // voice, score and Foley sources remain centered. Legacy editorial PCM chunks
 // retain their original mono contract.
-const guardianAudio=project=>project.motionGraphics?.cards.some(card=>card.kind==='guardian'&&card.sound);
+export const guardianAudio=project=>Boolean(project.motionGraphics?.cards.some(card=>card.kind==='guardian'&&card.sound));
+const sequenceStereo=clips=>clips.some(clip=>guardianAudio(clip.scene));
+async function mixChannels(project,stereo){
+  if(!stereo)return [await mixSamples(project)];
+  if(guardianAudio(project))return stereoSamples(project);
+  const mono=await mixSamples(project);return [mono,mono];
+}
+const channelWave=channels=>channels.length===2?stereoWav(channels):wav(channels[0]);
 async function stereoSamples(project){
   const center=await mixSamples(project,false),channels=[center.slice(),center.slice()];
   let position=0;
@@ -259,13 +266,14 @@ function stereoWav(channels){
 
 // Local soundtrack excerpt: preserve stereo and one constant speed, store
 // only the bounded finished cue in the canonical project, not a whole song.
-export function cutGuardianCue(buffer,{start=0,rate=1,seconds=8,fadeIn=.18,fadeOut=.65}={}){
+export function cutGuardianCue(buffer,{start=0,rate=1,seconds=8,fadeIn=.18,fadeOut=.65,leadLift=1,impactAt=4.55,cinematic=false}={}){
   const sr=buffer?.sampleRate,frames=buffer?.length,channels=buffer?.numberOfChannels;
   if(!Number.isFinite(sr)||sr<8000||sr>192000||!Number.isInteger(frames)||frames<1||
      !Number.isInteger(channels)||channels<1||channels>2||
      !Number.isFinite(start)||start<0||!Number.isFinite(rate)||rate<.5||rate>1.25||
      !Number.isFinite(seconds)||seconds<6||seconds>20||start+seconds*rate>frames/sr+1e-6||
-     !Number.isFinite(fadeIn)||!Number.isFinite(fadeOut)||fadeIn<0||fadeOut<0||fadeIn+fadeOut>seconds)
+     !Number.isFinite(fadeIn)||!Number.isFinite(fadeOut)||fadeIn<0||fadeOut<0||fadeIn+fadeOut>seconds||
+     !Number.isFinite(leadLift)||leadLift<1||leadLift>2.5||!Number.isFinite(impactAt)||impactAt<0||impactAt>20)
     throw Error('Choose a complete soundtrack excerpt within the source duration, using 50–125% speed and mono or stereo audio.');
   const length=Math.round(seconds*sampleRate),result=[new Float32Array(length),new Float32Array(length)];
   const sources=[buffer.getChannelData(0),buffer.getChannelData(channels-1)];
@@ -273,15 +281,25 @@ export function cutGuardianCue(buffer,{start=0,rate=1,seconds=8,fadeIn=.18,fadeO
   let peak=0;
   for(let i=0;i<length;i++){
     const t=i/sampleRate,u=(start+t*rate)*sr,j=Math.floor(u),f=u-j;
-    const env=(fadeIn?ramp(t/fadeIn):1)*(fadeOut?ramp((seconds-t)/fadeOut):1);
+    const pre=Math.max(0,Math.min(1,(impactAt-t)/Math.max(.01,impactAt*.72)));
+    const lift=1+(leadLift-1)*pre;
+    const env=(fadeIn?ramp(t/fadeIn):1)*(fadeOut?ramp((seconds-t)/fadeOut):1)*lift;
     for(let ch=0;ch<2;ch++){
       const a=sources[ch],v=((a[j]??0)*(1-f)+(a[Math.min(frames-1,j+1)]??0)*f)*env;
       if(!Number.isFinite(v))throw Error('The soundtrack contains invalid decoded samples.');
       result[ch][i]=v;peak=Math.max(peak,Math.abs(v));
     }
   }
-  // Attenuation only: preserve source dynamics and never clip.
-  if(peak>.88)for(const ch of result)for(let i=0;i<ch.length;i++)ch[i]*=.88/peak;
+  if(cinematic){
+    // Second-order Butterworth subsonic high-pass, independent stereo state.
+    const w=2*Math.PI*24/sampleRate,cos=Math.cos(w),alpha=Math.sin(w)*Math.SQRT1_2,a0=1+alpha,
+      b0=(1+cos)/(2*a0),b1=-(1+cos)/a0,b2=b0,a1=-2*cos/a0,a2=(1-alpha)/a0;
+    peak=0;
+    for(const ch of result){let z1=0,z2=0;for(let i=0;i<ch.length;i++){const x=ch[i],y=b0*x+z1;z1=b1*x-a1*y+z2;z2=b2*x-a2*y;ch[i]=y;peak=Math.max(peak,Math.abs(y));}}
+  }
+  // Attenuation only for ordinary imports, peak matching for a cinematic mix.
+  if(cinematic&&peak>1e-8){for(const ch of result)for(let i=0;i<ch.length;i++)ch[i]*=.855/peak;}
+  else if(peak>.88)for(const ch of result)for(let i=0;i<ch.length;i++)ch[i]*=.88/peak;
   return stereoWav(result);
 }
 export async function importGuardianCue(file,settings){
@@ -327,22 +345,23 @@ export async function makeMix(project,from=0,to=Infinity,lead=0,ranges=null) {
   return wav(output);
 }
 
-async function* mixedEditorialChunks(positions,from,to,windowFrames,cache=new Map()){
+async function* mixedEditorialChunks(positions,from,to,windowFrames,stereo=sequenceStereo(positions.map(p=>p.clip)),cache=new Map()){
   const perFrame=sampleRate/fps;
   for(let start=from;start<to;start+=windowFrames){
-    const end=Math.min(to,start+windowFrames), output=new Float32Array((end-start)*perFrame);
+    const end=Math.min(to,start+windowFrames), output=Array.from({length:stereo?2:1},()=>new Float32Array((end-start)*perFrame));
     const active=positions.filter(position=>position.start<end&&position.end>start);
     const needed=new Set(active.map(position=>position.clip.scene));
     for(const scene of cache.keys())if(!needed.has(scene))cache.delete(scene);
     for(const {clip,start:record,end:finish} of active){
-      if(!cache.has(clip.scene))cache.set(clip.scene,await mixSamples(clip.scene));
+      if(!cache.has(clip.scene))cache.set(clip.scene,await mixChannels(clip.scene,stereo));
       const raw=cache.get(clip.scene);
       const first=Math.max(start,record),last=Math.min(end,finish);
       const input=(clip.inFrame+first-record)*perFrame,destination=(first-start)*perFrame;
       const length=(last-first)*perFrame, fade=Math.min(Math.round(sampleRate*.004),(finish-record)*perFrame/2);
       for(let i=0;i<length;i++){
         const relative=(first-record)*perFrame+i, remaining=(finish-first)*perFrame-i-1;
-        output[destination+i]+=raw[input+i]*Math.min(1,relative/fade,remaining/fade);
+        const gain=Math.min(1,relative/fade,remaining/fade);
+        for(let c=0;c<output.length;c++)output[c][destination+i]+=raw[c][input+i]*gain;
       }
     }
     yield {start,end,output};
@@ -361,9 +380,9 @@ export async function prepareEditorialPlayback(positions,from,to){
       if(!active||pending||next.done||next.value.start/fps>heard+7)return;
       const {output,start:frame}=next.value;
       const when=start+frame/fps-offset, passed=Math.max(0,clock.currentTime-when);
-      if(passed<output.length/sampleRate){
-        const buffer=clock.createBuffer(1,output.length,sampleRate),source=clock.createBufferSource();
-        buffer.copyToChannel(output,0);
+      if(passed<output[0].length/sampleRate){
+        const buffer=clock.createBuffer(output.length,output[0].length,sampleRate),source=clock.createBufferSource();
+        output.forEach((ch,i)=>buffer.copyToChannel(ch,i));
         source.buffer=buffer;source.connect(clock.destination);
         source.onended=()=>{sources.delete(source);source.disconnect();};
         source.start(Math.max(when,clock.currentTime),passed);
@@ -387,23 +406,23 @@ export async function prepareEditorialPlayback(positions,from,to){
   };
 }
 
-export async function* editorialWaveChunks(positions,from,to,lead=0){
-  if(lead>0)yield wav(new Float32Array(Math.round(sampleRate*lead))).slice(44);
-  for await(const {output} of mixedEditorialChunks(positions,from,to,6*fps))yield wav(output).slice(44);
+export async function* editorialWaveChunks(positions,from,to,lead=0,stereo=sequenceStereo(positions.map(p=>p.clip))){
+  if(lead>0)yield channelWave(Array.from({length:stereo?2:1},()=>new Float32Array(Math.round(sampleRate*lead)))).slice(44);
+  for await(const {output} of mixedEditorialChunks(positions,from,to,6*fps,stereo))yield channelWave(output).slice(44);
 }
 
-export async function* episodeWaveChunks(positions,from,to,lead=0){
-  if(lead>0)yield wav(new Float32Array(Math.round(sampleRate*lead))).slice(44);
+export async function* episodeWaveChunks(positions,from,to,lead=0,stereo=sequenceStereo(positions.map(p=>p.clip))){
+  if(lead>0)yield channelWave(Array.from({length:stereo?2:1},()=>new Float32Array(Math.round(sampleRate*lead)))).slice(44);
   for(const {clip,start,end} of positions){
     const first=Math.max(from,start),last=Math.min(to,end);
     if(last<=first)continue;
-    const raw=await mixSamples(clip.scene);
-    const select=raw.subarray((first-start+clip.inFrame)*sampleRate/fps,(last-start+clip.inFrame)*sampleRate/fps);
-    const fade=Math.min(Math.round(sampleRate*.004),Math.floor(select.length/2));
-    for(let i=0;i<fade;i++){
-      select[i]*=i/fade;select[select.length-1-i]*=i/fade;
+    const raw=await mixChannels(clip.scene,stereo);
+    const selected=raw.map(ch=>ch.slice((first-start+clip.inFrame)*sampleRate/fps,(last-start+clip.inFrame)*sampleRate/fps));
+    const fade=Math.min(Math.round(sampleRate*.004),Math.floor(selected[0].length/2));
+    for(const ch of selected)for(let i=0;i<fade;i++){
+      ch[i]*=i/fade;ch[ch.length-1-i]*=i/fade;
     }
-    yield wav(select).slice(44);
+    for(let i=0;i<selected[0].length;i+=6*sampleRate)yield channelWave(selected.map(ch=>ch.subarray(i,i+6*sampleRate))).slice(44);
   }
 }
 
@@ -411,15 +430,15 @@ export async function prepareEpisodePlayback(positions,frame){
   const clock=context();
   await clock.resume();
   const first=positions.findIndex(entry=>frame<entry.end);
-  const buffers=new Map(),playing=new Set();
+  const buffers=new Map(),playing=new Set(),stereo=sequenceStereo(positions.map(p=>p.clip));
   const load=index=>{
     if(!positions[index])return Promise.resolve(null);
     if(!buffers.has(index)){
       const {clip}=positions[index];
-      buffers.set(index,mixSamples(clip.scene).then(samples=>{
-        const data=samples.subarray(clip.inFrame*sampleRate/fps,clip.outFrame*sampleRate/fps);
-        const buffer=clock.createBuffer(1,data.length,sampleRate);
-        buffer.copyToChannel(data,0);
+      buffers.set(index,mixChannels(clip.scene,stereo).then(samples=>{
+        const data=samples.map(ch=>ch.subarray(clip.inFrame*sampleRate/fps,clip.outFrame*sampleRate/fps));
+        const buffer=clock.createBuffer(data.length,data[0].length,sampleRate);
+        data.forEach((ch,i)=>buffer.copyToChannel(ch,i));
         return buffer;
       }));
     }
@@ -463,27 +482,25 @@ export async function prepareEpisodePlayback(positions,frame){
 }
 
 async function sequenceSamples(clips) {
-  const perFrame=sampleRate/fps;
-  const total=clips.reduce((sum,clip)=>sum+clip.outFrame-clip.inFrame,0);
-  const output=new Float32Array(total*perFrame);
+  const perFrame=sampleRate/fps,total=clips.reduce((sum,clip)=>sum+clip.outFrame-clip.inFrame,0),stereo=sequenceStereo(clips);
+  const output=Array.from({length:stereo?2:1},()=>new Float32Array(total*perFrame));
   let offset=0;
   for(const {scene,inFrame,outFrame} of clips) {
-    // Slice the complete source mix so a trim keeps the original score and dialogue timing.
-    const mixed=await mixSamples(scene);
-    const selected=mixed.subarray(inFrame*perFrame,outFrame*perFrame);
-    const fade=Math.min(Math.round(sampleRate*.004),Math.floor(selected.length/2));
-    for(let i=0;i<fade;i++){
-      selected[i]*=i/fade;
-      selected[selected.length-i-1]*=i/fade;
+    const raw=await mixChannels(scene,stereo);
+    for(let c=0;c<output.length;c++){
+      const selected=raw[c].slice(inFrame*perFrame,outFrame*perFrame);
+      const fade=Math.min(Math.round(sampleRate*.004),Math.floor(selected.length/2));
+      for(let i=0;i<fade;i++){selected[i]*=i/fade;selected[selected.length-i-1]*=i/fade;}
+      output[c].set(selected,offset);
     }
-    output.set(selected,offset);
     offset+=(outFrame-inFrame)*perFrame;
   }
   return output;
 }
-
 export async function makeSequenceMix(clips,from=0,to=Infinity,lead=0) {
-  return renderWave(await sequenceSamples(clips),from,to,lead);
+  const channels=await sequenceSamples(clips);
+  if(channels.length===1)return renderWave(channels[0],from,to,lead);
+  return stereoWav(channels.map(ch=>{const selected=ch.subarray(from*sampleRate/fps,to*sampleRate/fps),prefix=Math.round(lead*sampleRate),out=new Float32Array(prefix+selected.length);out.set(selected,prefix);return out;}));
 }
 
 export function preparePlayback(project,options) {

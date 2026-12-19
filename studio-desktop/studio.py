@@ -640,9 +640,16 @@ try {
             self.finish_exr(job)
             return
         if action == "audio":
+            channels = parse_qs(urlsplit(self.path).query).get("channels", ["1"])[0]
+            if channels not in {"1", "2"}:
+                raise ValueError("The episode audio channel count is invalid.")
+            marker = job / "sound.channels"
+            if marker.is_file() and marker.read_text() != channels:
+                raise ValueError("The episode audio channel count changed.")
             chunk = self.body(6_000_000)
-            if not chunk or len(chunk) % 2:
+            if not chunk or len(chunk) % (2 * int(channels)):
                 raise ValueError("The episode audio chunk is invalid.")
+            marker.write_text(channels)
             with (job / "sound.pcm").open("ab") as sound:
                 sound.write(chunk)
             self.send_json({"bytes": len(chunk)})
@@ -672,7 +679,11 @@ try {
             raise ValueError("Unsupported delivery frame rate.")
         pcm = job / "sound.pcm"
         if pcm.is_file():
-            audio = ["-f", "s16le", "-ar", "48000", "-ac", "1", "-i", str(pcm)]
+            marker = job / "sound.channels"
+            channels = marker.read_text() if marker.is_file() else "1"
+            if channels not in {"1", "2"}:
+                raise ValueError("Invalid episode audio channel count.")
+            audio = ["-f", "s16le", "-ar", "48000", "-ac", channels, "-i", str(pcm)]
         else:
             sound = job / "sound.wav"
             sound.write_bytes(self.body(25_000_000))

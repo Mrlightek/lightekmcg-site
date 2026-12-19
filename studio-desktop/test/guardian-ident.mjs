@@ -99,3 +99,23 @@ assert.equal(guardianMorphState(0).contour,0);
 const portrait=readProject({...directScene,deliveryFrame:'portrait'});
 assert.equal(seriesAspect(portrait),9/16);
 console.log('Single-surface material progression, exact final material and portrait compatibility passed.');
+
+// Regalia finish is an opt-in field in existing project format; legacy files
+// continue to render their original style. New templates get the new finish.
+const {guardianFinish,regaliaLetter}=await import('../web/guardian-material.mjs');
+assert.equal(guardianFinish({}),'classic');
+assert.equal(guardianFinish(direct),'regalia');
+const finished=readProject({...directScene,motionGraphics:{...graphics,cards:[{...direct,finish:'regalia'}]}});
+assert.equal(readProject(JSON.parse(JSON.stringify(finished))).motionGraphics.cards[0].finish,'regalia');
+assert.throws(()=>readProject({...directScene,motionGraphics:{...graphics,cards:[{...direct,finish:'bogus'}]}}),/finish/i);
+const swatch=new Uint8ClampedArray(192*192*4);
+for(let i=0;i<swatch.length;i+=4)swatch.set([14,37,139,255],i);
+const mat={a:swatch,b:swatch,palette:[[2,4,17],[6,25,90],[18,58,160],[61,106,230],[133,174,255]]};
+const up=[0,0,0],down=[0,0,0],face=[0,0,0],repeat=[0,0,0];
+regaliaLetter(mat,200,45,2,1,1,2,.9,up);
+regaliaLetter(mat,200,45,2,-1,-1,2,.9,down);
+regaliaLetter(mat,200,45,14,0,0,2,.9,face);
+regaliaLetter(mat,200,45,14,0,0,2,.9,repeat);
+for(const col of [up,down,face])assert.ok(col.every(v=>Number.isFinite(v)&&v>=0&&v<=255));
+assert.ok(up[0]>down[0]&&up[1]>down[1]);assert.ok(face[2]>face[0]);assert.deepEqual(face,repeat);
+console.log('Regalia finish round-trip, legacy defaults, bounded/directional bevel shading and deterministic material passed.');

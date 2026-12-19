@@ -1,3 +1,4 @@
+import {guardianFinish,prepareGuardianMaterial,regaliaOrb,regaliaLetter} from './guardian-material.mjs';
 import {guardianMorphState,prepareGuardianMorph,paintGuardianMorph} from './guardian-morph.mjs';
 // Original-art 2.5D performance + plasma and liquid lettering for Studio's
 // existing motion-graphics scene contract. No pre-rendered character/video.
@@ -26,6 +27,7 @@ export function validateGuardian(card){
   if(!embedded(card.hall)||!embedded(card.art)||!card.choreography||card.seconds<6||card.seconds>20||
     !finite(card.plasma,.15,1)||!finite(card.gel,.15,1)||!finite(card.approach,.25,1)||
     card.heading.length>16||!/^[A-Za-z0-9 &.-]+$/.test(card.heading))throw Error('Invalid illustrated ident art or effects.');
+  if(card.finish!==undefined&&!['classic','regalia'].includes(card.finish))throw Error('Invalid ident material finish.');
   if(card.poseMode!==undefined&&!['walk','kneel'].includes(card.poseMode))throw Error('Invalid ident performance mode.');
   const sequence=card.poseMode==='kneel'?kneelSequence:walkSequence;
   if(card.poseMode!==undefined&&Object.keys(card.choreography).some(key=>!sequence.includes(key)))throw Error('Invalid ident timing for the chosen performance mode.');
@@ -44,7 +46,7 @@ export function validateGuardian(card){
 // The reusable template and loaded project use the exact same contract.
 export function guardianTemplate(hall,art,poseMode='walk'){
  const seconds=poseMode==='kneel'?8:12;
- return validateGuardian({kind:'guardian',heading:'LIGHTEK',lines:[],seconds,hall,art,poseMode,
+ return validateGuardian({kind:'guardian',heading:'LIGHTEK',lines:[],seconds,hall,art,poseMode,finish:'regalia',
  plasma:.92,gel:.84,approach:1,choreography:guardianChoreography(poseMode,seconds)});
 }
 export function guardianPose(card,t){
@@ -69,6 +71,7 @@ async function artwork(source){
 }
 export async function loadGuardian(card){
  await Promise.all([artwork(card.hall),artwork(card.art)]);
+ if(guardianFinish(card)==='regalia')prepareGuardianMaterial(card.art,caches.get(card.art));
  if(card.poseMode==='kneel'){prepareGuardianMorph(card.art,caches.get(card.art));return;}
  const tex=buildArt(card);
  if(!tex.ready){
@@ -198,7 +201,7 @@ function noise(x,y,z){
 }
 const plasmaSize=236;
 let orbCanvas,orbCtx;
-function plasmaTexture(t){
+function classicPlasmaTexture(t){
  if(!orbCanvas){orbCanvas=make(plasmaSize,plasmaSize);orbCtx=orbCanvas.getContext('2d')}
  const im=orbCtx.createImageData(plasmaSize,plasmaSize),d=im.data,rot=t*.72,co=Math.cos(rot),si=Math.sin(rot);
  for(let i=0;i<plasmaSize;i++)for(let j=0;j<plasmaSize;j++){
@@ -219,6 +222,10 @@ function plasmaTexture(t){
  }
  orbCtx.putImageData(im,0,0);return orbCanvas;
 }
+function plasmaTexture(t,card){
+ if(guardianFinish(card)==='regalia')return regaliaOrb(prepareGuardianMaterial(card.art,caches.get(card.art)),t,card.plasma);
+ return classicPlasmaTexture(t);
+}
 function arc(c,x,y,r,t,id,alpha){
  const ang=rng(id+13)*tau+t*(.31+rng(id)*.17),phase=t*.7+id,span=r*(.38+.92*rng(id+34));
  const steps=16,points=[];
@@ -230,15 +237,16 @@ function arc(c,x,y,r,t,id,alpha){
  for(let j=0;j<3;j++){const i=4+j*4,[a,b]=points[i];c.beginPath();c.moveTo(a,b);for(let k=1;k<=5;k++){const th=ang+(j-1)*.72+.35*Math.sin(k*3.2+phase);c.lineTo(a+k*r*.045*Math.cos(th),b+k*r*.045*Math.sin(th))}c.strokeStyle=color(146,203,255,alpha*.36);c.lineWidth=.55;c.stroke();}
  c.restore();
 }
-function drawPlasma(c,x,y,r,t,energy,alpha){
+function drawPlasma(c,x,y,r,t,energy,alpha,card){
  if(alpha<.003||r<1)return;
+ const regalia=guardianFinish(card)==='regalia';
  c.save();c.globalAlpha=alpha;
- glow(c,x,y,r*2.8,[[0,color(20,99,255,.62*energy)],[.30,color(11,55,219,.33*energy)],[1,'#02081900']]);
+ glow(c,x,y,r*2.8,[[0,color(20,99,255, (regalia?.35:.62)*energy)],[.30,color(11,55,219,(regalia?.17:.33)*energy)],[1,'#02081900']]);
  glow(c,x,y,r*1.65,[[0,color(60,135,255,.43*energy)],[.56,color(38,95,245,.33*energy)],[1,'#02081900']]);
- c.drawImage(plasmaTexture(t),x-r,y-r,r*2,r*2);
+ c.drawImage(plasmaTexture(t,card),x-r,y-r,r*2,r*2);
  // Depth-projected, continuously flowing fine filaments inside the plasma.
  c.save();c.beginPath();c.arc(x,y,r*.99,0,tau);c.clip();c.globalCompositeOperation='screen';
- for(let j=0;j<11;j++){
+ for(let j=0;j<(regalia?4:11);j++){
    const a=t*.42+j*.71; c.beginPath();let started=false;
    for(let i=0;i<91;i++){const b=i/90*tau,px=Math.cos(b),py=Math.sin(b)*Math.cos(a),pz=Math.sin(b)*Math.sin(a);
      const ang=t*.29+j*.29,xx=px*Math.cos(ang)-pz*Math.sin(ang),zz=px*Math.sin(ang)+pz*Math.cos(ang);
@@ -246,10 +254,10 @@ function drawPlasma(c,x,y,r,t,energy,alpha){
      const u=x+r*(xx+.018*Math.sin(b*16+j+t*4)),v=y+r*(py+.022*Math.cos(b*13-j+t*5));
      started?c.lineTo(u,v):c.moveTo(u,v);started=true;
    }
-   c.strokeStyle=color(131,194,255,.24+energy*.22);c.lineWidth=.7+energy*.5;c.stroke();
+   c.strokeStyle=color(131,194,255,regalia?.06+energy*.15:.24+energy*.22);c.lineWidth=.7+energy*.5;c.stroke();
  }
  c.restore();
- for(let j=0;j<8;j++){const a=(.48+.48*Math.sin(t*3.4+j*4.1)**2)*energy;arc(c,x,y,r,t,j,a)}
+ for(let j=0;j<(regalia?6:8);j++){const a=(.48+.48*Math.sin(t*3.4+j*4.1)**2)*energy*(regalia?.76:1);arc(c,x,y,r,t,j,a)}
  for(let j=0;j<34;j++){
    const a=rng(j+123)*tau+t*.35,rr=r*(1.03+rng(j+149)*.48+.05*Math.sin(t*2.1+j));
    c.fillStyle=color(138,195,255,.18+.47*rng(j+110));c.beginPath();c.arc(x+rr*Math.cos(a),y+rr*Math.sin(a),.65+1.2*rng(j+132),0,tau);c.fill();
@@ -258,7 +266,7 @@ function drawPlasma(c,x,y,r,t,energy,alpha){
 }
 // High contrast custom-spaced serif; liquid movement is constrained to the
 // glyph surface rather than obscuring the word with neon blur.
-let glyphCanvas,gelCanvas,glyphName,glyphDistance;
+let glyphCanvas,gelCanvas,letterSide,glyphName,glyphDistance;
 const GW=960,GH=194;
 function distField(mask,inside){
  const d=new Float32Array(mask.length);for(let i=0;i<d.length;i++)d[i]=(mask[i]>128)===inside?1e5:0;
@@ -266,11 +274,11 @@ function distField(mask,inside){
  for(let y=GH-2;y>0;y--)for(let x=GW-2;x>0;x--){let k=y*GW+x;d[k]=Math.min(d[k],d[k+1]+1,d[k+GW]+1,d[k+GW-1]+1.414,d[k+GW+1]+1.414)}
  return d;
 }
-function glyphs(name){
- if(glyphName===name&&glyphCanvas)return;
- glyphName=name;glyphCanvas=make(GW,GH);gelCanvas=make(GW,GH);
- const c=glyphCanvas.getContext('2d');c.font='600 140px Georgia, serif';c.textBaseline='alphabetic';
- const letters=[...name.toUpperCase()],g=17,span=letters.reduce((s,v)=>s+c.measureText(v).width,0)+g*(letters.length-1),scale=Math.min(1,888/span);
+function glyphs(name,regalia){
+ const key=name+'|'+regalia;if(glyphName===key&&glyphCanvas)return;
+ glyphName=key;glyphCanvas=make(GW,GH);gelCanvas=make(GW,GH);
+ const c=glyphCanvas.getContext('2d');c.font=regalia?'700 142px Georgia, serif':'600 140px Georgia, serif';c.textBaseline='alphabetic';
+ const letters=[...name.toUpperCase()],g=regalia?13:17,span=letters.reduce((s,v)=>s+c.measureText(v).width,0)+g*(letters.length-1),scale=Math.min(1,888/span);
  c.translate(480-span*scale/2,150);c.scale(scale,1);c.fillStyle='#fff';
  let x=0;for(const v of letters){c.fillText(v,x,0);x+=c.measureText(v).width+g}
  const a=c.getImageData(0,0,GW,GH).data,mask=new Uint8Array(GW*GH);
@@ -280,7 +288,8 @@ function glyphs(name){
 }
 function field(x,y){if(x<0||x>=GW-1||y<0||y>=GH-1)return -30;return glyphDistance[Math.floor(y)*GW+Math.floor(x)]}
 function gelWord(c,card,w,h,t,p){
- if(p.word<=.001)return;glyphs(card.heading);
+ if(p.word<=.001)return;const regalia=guardianFinish(card)==='regalia';glyphs(card.heading,regalia);
+ const mat=regalia?prepareGuardianMaterial(card.art,caches.get(card.art)):null,shade=[0,0,0];
  const g=gelCanvas.getContext('2d'),q=p.word,E=card.gel,img=g.createImageData(GW,GH),d=img.data;
  // Signed-distance rounded optical gel. A rippling surface displaces the
  // expanding liquid boundary, with coherent lighting and a narrow Fresnel rim.
@@ -298,16 +307,32 @@ function gelWord(c,card,w,h,t,p){
   const ripple=.5+.5*Math.sin(x*.021+y*.043+Math.sin(y*.061-t*2.4)*1.5-t*3.1);
   const stream=Math.exp(-(((y-70-20*Math.sin(x*.011-t*1.7))/15)**2));
   const light=.32+.34*ripple+.3*stream;
-  d[k]=clamp(12+light*76+edge*130+spec*120,0,255);
+  if(regalia){regaliaLetter(mat,sx,sy,z,nx,ny,t,E,shade);d[k]=shade[0];d[k+1]=shade[1];d[k+2]=shade[2];}
+  else{d[k]=clamp(12+light*76+edge*130+spec*120,0,255);
   d[k+1]=clamp(39+light*120+edge*88+spec*95,0,255);
-  d[k+2]=clamp(124+light*99+edge*55+spec*70,0,255);
+  d[k+2]=clamp(124+light*99+edge*55+spec*70,0,255);}
   d[k+3]=Math.round(opacity*255);
  }
  g.putImageData(img,0,0);
  const x=w*.5,y=h*.867,ww=w*.91,hh=ww*GH/GW;
  c.save();c.translate(x-ww/2,y-hh/2);
- c.globalAlpha=ease(q/.36);c.shadowColor='#165dfd';c.shadowBlur=12+9*E;
- c.drawImage(gelCanvas,0,0,ww,hh);c.shadowBlur=0;c.drawImage(gelCanvas,0,0,ww,hh);c.restore();
+ c.globalAlpha=ease(q/.36);
+ if(regalia){
+   // A registered extrusion and cast shadow create depth, instead of the
+   // previous soft halo making the letters appear like flat neon.
+   if(!letterSide)letterSide=make(GW,GH);const side=letterSide.getContext('2d');
+   side.clearRect(0,0,GW,GH);side.drawImage(gelCanvas,0,0);
+   side.globalCompositeOperation='source-in';
+   const metal=side.createLinearGradient(0,0,GW,GH);
+   metal.addColorStop(0,'#233b71');metal.addColorStop(.34,'#061020');metal.addColorStop(.62,'#182e63');metal.addColorStop(1,'#030611');
+   side.fillStyle=metal;side.fillRect(0,0,GW,GH);side.globalCompositeOperation='source-over';
+   const dx=w*.0085,dy=w*.017;const depth=10;
+   c.shadowColor='rgba(0,0,0,.92)';c.shadowBlur=w*.020;c.shadowOffsetX=w*.013;c.shadowOffsetY=w*.020;
+   c.drawImage(letterSide,dx,dy,ww,hh);c.shadowBlur=0;c.shadowOffsetX=0;c.shadowOffsetY=0;
+   for(let i=depth;i>=1;i--)c.drawImage(letterSide,dx*i/depth,dy*i/depth,ww,hh);
+   c.shadowColor='rgba(22,68,217,.40)';c.shadowBlur=w*.003; c.drawImage(gelCanvas,0,0,ww,hh);
+ }else{c.shadowColor='#165dfd';c.shadowBlur=12+9*E;c.drawImage(gelCanvas,0,0,ww,hh);c.shadowBlur=0;c.drawImage(gelCanvas,0,0,ww,hh);}
+ c.restore();
 }
 function materialMask(layer,p,t,direct=false){
  if(p.reveal>.998)return;
@@ -338,12 +363,12 @@ export function paintGuardian(c,card,w,h,t){
      const morph=guardianMorphState(p.reveal);
      glow(c,orbX,orbY,w*.52,[[0,color(31,102,254,.14*morph.plasma*E)],[1,'#0000']]);
      if(morph.complete)c.drawImage(original,bx-1199*size/2,by,1199*size,1312*size);
-     else paintGuardianMorph(c,card.art,original,plasmaTexture(t),{x:bx-1199*size/2,y:by,w:1199*size,h:1312*size},p.reveal,t,E);
+     else paintGuardianMorph(c,card.art,original,plasmaTexture(t,card),{x:bx-1199*size/2,y:by,w:1199*size,h:1312*size},p.reveal,t,E);
      // External filaments collapse into the deforming surface during its first
      // third. No circular orb is drawn once the shape starts transforming.
      const discharge=(1-ease(p.reveal/.30))*E;
      for(let j=0;j<7&&discharge>.003;j++)arc(c,orbX,orbY,r,t,j,discharge*.67);
-   }else if(p.reveal<=.0005)drawPlasma(c,orbX,orbY,r,t,E,ease(t/.36));
+   }else if(p.reveal<=.0005)drawPlasma(c,orbX,orbY,r,t,E,ease(t/.36),card);
  }else if(p.reveal>.001){
    const art=actorImage(card,p);
    if(art){
@@ -357,7 +382,7 @@ export function paintGuardian(c,card,w,h,t){
      }
    }
  }
- if(!direct&&alpha>.004)drawPlasma(c,orbX,orbY,r,t,E,alpha*ease(t/.36));
+ if(!direct&&alpha>.004)drawPlasma(c,orbX,orbY,r,t,E,alpha*ease(t/.36),card);
  // Fine controlled atmospheric particles catch the blue light. They remain
  // behind the wordmark and never become a screen-wide flash.
  for(let i=0;i<36;i++){const x=(rng(i+100)*w+t*(3+11*rng(i+60)))%w,y=(rng(i+200)*h+h-t*(4+12*rng(i+170)))%h;c.fillStyle=color(122,174,255,.10+.15*rng(i+84));c.beginPath();c.arc(x,y,.55+1.2*rng(i+36),0,tau);c.fill()}

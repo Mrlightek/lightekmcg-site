@@ -3734,7 +3734,7 @@ async function startStudio() {
     };
     const ident=!sequencing()&&!directing()&&project.motionGraphics?.cards.length===1&&project.motionGraphics.cards[0].kind==='guardian'?project.motionGraphics.cards[0]:null;
     if(ident&&['Camera','Set','Light','Artwork'].includes(tab)){
-      section.innerHTML=heading('Opening signature',select('Performance','ident-mode',[['walk','Stand, walk and kneel'],['kneel','Orb to kneeling pose']],ident.poseMode??'walk')+textField('Wordmark','ident-heading',ident.heading,16)+
+      section.innerHTML=heading('Opening signature',select('Performance','ident-mode',[['walk','Stand, walk and kneel'],['kneel','Orb to kneeling pose']],ident.poseMode??'walk')+select('Material finish','ident-finish',[['regalia','Gatekeeper regalia'],['classic','Classic plasma']],ident.finish??'classic')+textField('Wordmark','ident-heading',ident.heading,16)+
         field('Plasma intensity','ident-plasma',ident.plasma,.15,1,.05)+field('Liquid light','ident-gel',ident.gel,.15,1,.05)+
         (ident.poseMode==='kneel'?'':field('Forward travel','ident-approach',ident.approach,.25,1,.05)))+
         heading('Performance cues',Object.entries(ident.choreography).filter(([k])=>k!=='orb').map(([k,v])=>field(k[0].toUpperCase()+k.slice(1)+' (seconds)','ident-time-'+k,v,.25,ident.seconds-.08,.05)).join(''))+
@@ -4045,6 +4045,7 @@ async function startStudio() {
         if(!['walk','kneel'].includes(v))return;
         next.poseMode=v;next.choreography=guardianChoreography(v,next.seconds);
       }
+      else if(key==='ident-finish'){if(!['classic','regalia'].includes(v))return;next.finish=v;}
       else if(key==='ident-heading')next.heading=v.trim();
       else if(key==='ident-gain'&&next.sound)next.sound={...next.sound,gain:n};
       else if(key==='ident-audio'){
@@ -4060,7 +4061,7 @@ async function startStudio() {
       else return;
       const graphics={...original.motionGraphics,cards:[next]};
       try{readProject({...original,motionGraphics:graphics})}catch(error){drawPanel();throw error}
-      if(key==='ident-mode'){await loadMotionGraphics(graphics);if(project!==original||exporting||original.motionGraphics.cards[0]!==card)return;}
+      if(key==='ident-mode'||key==='ident-finish'){await loadMotionGraphics(graphics);if(project!==original||exporting||original.motionGraphics.cards[0]!==card)return;}
       stop();project.motionGraphics=graphics;mark();redraw();return;
     }
     if(/^(set|prop|door|wall|divider)-/.test(key)){changeMeasuredSet(key,input);return;}
@@ -4479,10 +4480,10 @@ async function startStudio() {
       if((dirty||sequenceDirty)&&!confirm('Start a Gatekeeper opening and discard unsaved changes?'))return;
       const current=project,revision=projectRevision;
       const read=async url=>{const r=await fetch(url);if(!r.ok)throw Error('Opening production asset is unavailable.');return toData(await r.blob())};
-      const [hall,art,score]=await Promise.all([read('assets/production/gatekeeper-chamber.jpg'),read('assets/gatekeeper.png'),read('assets/production/gatekeeper-score.mp3')]);
+      const [hall,art]=await Promise.all([read('assets/production/gatekeeper-chamber.jpg'),read('assets/gatekeeper.png')]);
       if(project!==current||projectRevision!==revision||exporting||sequenceLoading)return;
-      const card={...guardianTemplate(hall,art,'kneel'),sound:{source:score.replace(/^data:[^;]+;/,'data:audio/mpeg;'),label:'The Gate — threat arrival',gain:1}},next=readProject({...blankProject({title:'Lightek opening',show:'Lightek Originals'}),duration:card.seconds,scene:'Gatekeeper opening',motionGraphics:{version:1,aspect:'9:16',cards:[card]}});
-      await showProject(next,{workspace:'Camera',cut:blankSequence()});mark();redraw();status('Opening ready · original threat-arrival score included');return;
+      const card=guardianTemplate(hall,art,'kneel'),next=readProject({...blankProject({title:'Lightek opening',show:'Lightek Originals'}),duration:card.seconds,scene:'Gatekeeper opening',motionGraphics:{version:1,aspect:'9:16',cards:[card]}});
+      await showProject(next,{workspace:'Camera',cut:blankSequence()});mark();redraw();status('Opening ready · add your own soundtrack');return;
     }
     if(key==='ident-remove-sound'){
       const card=project.motionGraphics?.cards[0];if(card?.kind!=='guardian')return;

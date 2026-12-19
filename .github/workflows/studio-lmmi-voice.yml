@@ -74,3 +74,4 @@ jobs:
           node --test studio-desktop/test/lmmi-mission-001-2-self-diagnosis.mjs
           python studio-desktop/test/lmmi-mission-001-2-diagnosis-receipts.py
           python studio-desktop/test/lmmi-mission-001-2-human-benchmark.py
+          python studio-desktop/test/lmmi-mission-001-2-independent-validation.py

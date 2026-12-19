@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The Gate — Darkness: original fixed-tempo cinematic hip-hop cue.
+"""The Gate — Dominion: original slow, deliberate cinematic hip-hop cue.
 48 kHz stereo PCM. No sample packs, MIDI, copyrighted references or remote AI.
 Generate: python lmmi-guardian-strike-score.py OUT.wav [--stems DIR]
 The eight-second scene cue points are identical to Guardian's default timeline.
@@ -10,9 +10,9 @@ from scipy import signal, ndimage
 p=argparse.ArgumentParser();p.add_argument("output");p.add_argument("--stems");p.add_argument("--events");a=p.parse_args()
 SR=48000;N=8*SR;R=np.random.default_rng(43188);T=np.arange(N)/SR
 CUES={"pressure":[.612,1.206,1.737],"material":1.8,"kneeling":4.10,"strike":4.55,"title_hold":6.25}
-BEAT=CUES["strike"]/8  # 4.55 s is exactly bar three, beat one.
+BEAT=CUES["strike"]/6  # 4.55 s is exactly beat 3 of bar two.
 BPM=60/BEAT
-SWING=.54  # a constant, slightly laid-back eighth-note placement
+SWING=.54  # constant, restrained placement of the single pickup
 events=[]
 def grid(b):
  whole=int(b);fraction=b-whole
@@ -43,14 +43,14 @@ def kick(at,level,deep=1):
  q=t(.43)
  f=46+7*deep
  phase=2*np.pi*(f*q+83*.031*(1-np.exp(-q/.031))+28*.006*(1-np.exp(-q/.006)))
- membrane=np.sin(phase)*np.exp(-q/.103)
+ membrane=np.sin(phase)*np.exp(-q/.135)
  thud=.38*np.sin(2*np.pi*(111*q+62*.012*(1-np.exp(-q/.012)))+.25)*np.exp(-q/.040)
- click=.13*shaped_noise(q,820,3550)*np.exp(-q/.009)
+ click=.10*shaped_noise(q,820,3550)*np.exp(-q/.009)
  x=sat((membrane+thud+click)*(1-np.exp(-q/.0012)),1.8)
  add("drums",norm(x),at,level);kicks.append(at)
 def snare(at,level):
  q=t(.38)
- shell=(np.sin(2*np.pi*(177*q+38*.021*(1-np.exp(-q/.021))))+.26*np.sin(2*np.pi*289*q+.43))*np.exp(-q/.056)
+ shell=(np.sin(2*np.pi*(177*q+38*.021*(1-np.exp(-q/.021))))+.26*np.sin(2*np.pi*289*q+.43))*np.exp(-q/.072)
  wire=shaped_noise(q,1180,8700)*np.exp(-q/.066)
  crack=shaped_noise(q,2300,11800)*np.exp(-q/.009)
  x=sat((.53*shell+.95*wire+.30*crack)*(1-np.exp(-q/.0013)),1.65)
@@ -107,9 +107,9 @@ add("room",air*env(q,.14,.58)*(.75+.25*slow),0,.05,-.28)
 # Their smoother attacks sit UNDER the repeating beat.
 for i,(at,v) in enumerate(zip(CUES["pressure"],[.22,.28,.35])):
  pressure(at,v,i)
-# ONE unwavering drum pattern. The exact same kick/snare pattern and swung
-# eighth-note pulse repeats every four beats from the opening to the end.
-# No fill, break, acceleration or double-time hat pattern at the title.
+# ONE slow, imposing drum pocket. The same sparse pattern, with a single
+# understated pickup, repeats every four beats. No dense hat subdivisions,
+# fills, acceleration or tempo change at the title.
 def schedule(kind,beat,level,**kw):
  at=grid(beat)
  if at>=7.72:return
@@ -117,14 +117,14 @@ def schedule(kind,beat,level,**kw):
  if kind=="kick":kick(at,level,1)
  elif kind=="snare":snare(at,level)
  elif kind=="hat":hat(at,level,kw.get("pan",0),False)
-for bar in range(4):
+for bar in range(3):
  b=bar*4
- for step,level in [(0,.73),(1.5,.46),(2,.65),(3.5,.43)]:
+ for step,level in [(0,.76),(2,.72),(3.5,.32)]:
   schedule("kick",b+step,level)
- for step,level in [(1,.63),(3,.66)]:
+ for step,level in [(1,.56),(3,.58)]:
   schedule("snare",b+step,level)
- for i,level in enumerate([.096,.047,.074,.054,.087,.047,.076,.057]):
-  schedule("hat",b+i*.5,level,pan=-.23 if i%2==0 else .25)
+ for step,level,pan in [(0,.048,-.22),(2,.041,.24)]:
+  schedule("hat",b+step,level,pan=pan)
 # Mournful harmonic voice, not a brighter melody or busy orchestral display:
 # rubato-free, descending pitches over a fixed pocket. A low bowed ensemble
 # is voiced in overlapping long notes, with asymmetric vibrato and body
@@ -141,35 +141,33 @@ def lament(at,note,d,level,pan):
   pressure_shape=(1-np.exp(-q/.17))*env(q,.04,min(.39,d*.36))*(.87+.13*np.sin(2*np.pi*.62*q+j))
   body=norm(bp(voice,100,1880))*.89+bowair
   add("lament",body*pressure_shape,at,level/np.sqrt(3),np.clip(pan+(j-1)*.12,-.8,.8))
-# Same two-bar harmonic cycle, descending rather than resolving triumphantly.
-# Eb minor, Db suspended, Cb major color and a return to Eb minor. The
-# downbeat at 4.55 is a darker enlarged chord, not a change in tempo.
+# Slow descending minor harmony, never a triumphant major-key resolution.
+# The title strikes exactly on the third beat of the second bar, with the
+# ordinary kick at the same tempo, enhanced by the independent thunder.
 progression=[
- (0,[39,46,54,61],27,.32),
+ (0,[39,46,54,61],27,.31),
  (2,[37,44,53,56],25,.28),
  (4,[35,42,51,54],23,.32),
- (6,[39,46,53,54],27,.31),
- (8,[39,46,54,61],27,.39),
- (10,[37,44,53,56],25,.30),
- (12,[35,42,51,54],23,.32),
+ (6,[39,46,53,54,61],27,.43),
+ (8,[39,46,54,61],27,.35),
+ (10,[39,46,54,61],27,.22),
 ]
 for beat,notes,root,vol in progression:
  at=grid(beat)
  if at>=7.72:continue
- dark_stab(at,notes,BEAT*1.55,vol)
+ dark_stab(at,notes,BEAT*1.82,vol)
  # Bass starts with each two-beat phrase and stays on the same grid.
- bass(at,root,BEAT*1.86,.48 if beat==8 else .39)
+ bass(at,root,BEAT*1.94,.52 if beat==6 else .40)
 # Long, descending upper-mid shadow of the minor third; interlocking
 # sustained lines supply emotional tension without distracting from drums.
 for beat,note,dur,level,pan in [
- (0,58,1.95,.16,-.39),(1.75,56,2.22,.19,.30),
- (4,54,2.05,.21,-.35),(5.75,53,2.3,.22,.37),
- (8,58,1.95,.18,-.40),(9.75,56,2.22,.20,.31),
- (12,54,1.75,.19,-.33)]:
+ (0,58,2.60,.18,-.39),(2,56,2.55,.20,.30),
+ (4,54,2.55,.23,-.35),(6,53,2.65,.24,.37),
+ (8,51,2.55,.21,-.40)]:
  lament(grid(beat),note,BEAT*dur,level,pan)
 # A low held note fills the gaps between the descending motif and the kick.
-lament(grid(0),46,BEAT*7.9,.074,.14)
-lament(grid(8),46,BEAT*5.75,.094,.12)
+lament(grid(0),46,BEAT*5.92,.086,.14)
+lament(grid(6),46,BEAT*4.45,.11,.12)
 # A lightning leader's rising electricity, then an original short crack and
 # wide thunder chamber response at the EXACT title strike.
 s=CUES["strike"]

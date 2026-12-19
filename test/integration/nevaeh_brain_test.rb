@@ -48,6 +48,42 @@ class NevaehBrainTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "local UTM enrollment binds the approved receipt and consumes only its own credential" do
+    config = {"endpoint" => "https://example.test/gatekeeper/device", "package" => "https://example.test/agent.deb",
+      "sha256" => "a" * 64, "source_ip" => "127.0.0.1", "guest_subnet" => "10.231.127.0/24"}
+    key = Gatekeeper::LocalUtmProvisioning::KEY
+    enrollment = Gatekeeper::LocalUtmEnrollment
+    label = "local-#{SecureRandom.hex(4)}"
+    address = "10.231.127.23"
+    request = ProvisioningRequest.create!(owner: @actor, node_label: label, requested_node_count: 1,
+      approval_status: "approved", execution_status: "provisioning", metadata: {key => {"enrollment_config" => config}})
+    Gatekeeper::LocalUtmProvisioning.stub(:enabled?, true) do
+      enrollment.stub(:configuration!, config) do
+        token = enrollment.issue!(request).fetch("bootstrap").fetch("bootstrap_token")
+        refute_includes request.reload.metadata.to_json, token
+        args = {request_id: request.id, token: token, remote_ip: "127.0.0.1", guest_ip: address}
+        assert_raises(Gatekeeper::CloudBootstrap::Denied) { enrollment.exchange!(**args.merge(remote_ip: "127.0.0.2")) }
+        assert_raises(Gatekeeper::CloudBootstrap::Denied) { enrollment.exchange!(**args.merge(guest_ip: "8.8.8.8")) }
+        assert_raises(Gatekeeper::CloudBootstrap::Denied) { Gatekeeper::CloudBootstrap.exchange!(**args.except(:guest_ip)) }
+        assert_raises(Gatekeeper::CloudBootstrap::Pending) { enrollment.exchange!(**args) }
+        assert_nil request.reload.gatekeeper_node_id
+        request.update!(execution_status: "succeeded", metadata: request.metadata.deep_merge(key => {"receipt" => {
+          "request_id" => request.id, "vm_id" => SecureRandom.uuid, "state" => "started"}}))
+        assert_raises(Gatekeeper::CloudBootstrap::Denied) { enrollment.exchange!(**args.merge(token: "b" * 64)) }
+        credentials = enrollment.exchange!(**args)
+        node = request.reload.gatekeeper_node
+        assert_equal @actor, node.owner
+        assert_equal "lightek-owned", node.provider
+        assert_equal address, node.ip_address
+        assert_equal credentials.fetch("identifier"), node.cloud_device.identifier
+        assert node.cloud_device.managed_monitoring_enabled?
+        assert_equal "credentials_issued_awaiting_fresh_telemetry", enrollment.status(request)
+        refute_includes request.metadata.to_json, credentials.fetch("token")
+        assert_raises(Gatekeeper::CloudBootstrap::Denied) { enrollment.exchange!(**args) }
+      end
+    end
+  end
+
   test "brain profile requires an authenticated session and cannot be overwritten by inputs" do
     post "/api/nevaeh/execute", params: { capability: "nevaeh.brain.profile", payload: {} }, as: :json
     refute response.successful?
@@ -785,3 +821,4 @@ class NevaehBrainTest < ActionDispatch::IntegrationTest
   end
 
 end
+

@@ -91,7 +91,7 @@ def receipt(path, condition):
         raise ValueError("Expected single-variety coverage")
     c = cover[0]
     applied = c["matchedTiming"]+c["learnedBoundaries"]
-    if (condition=="immersion" and (applied<=0 or c["evidence"]!="reviewed_speech")) or (condition=="baseline" and (applied!=0 or c["evidence"]!="no_immersion_model")):
+    if (condition in ("immersion","candidate") and (applied<=0 or c["evidence"]!="reviewed_speech")) or (condition=="baseline" and (applied!=0 or c["evidence"]!="no_immersion_model")):
         raise ValueError("Incorrect experimental condition")
     return r
 
@@ -122,7 +122,7 @@ document.getElementById("form").addEventListener("submit",event=>{
 });
 </script></html>"""
 
-def build(corpus, plan, *, render=None):
+def build(corpus, plan, *, render=None, alternative_model=None):
     validate_plan(plan)
     if corpus.evidence != "reviewed_speech":
         raise ValueError("Synthetic fixtures cannot enter a human listening trial")
@@ -136,6 +136,13 @@ def build(corpus, plan, *, render=None):
     if fitted.get("evidence")!="reviewed_speech" or fitted.get("acceptance")!="research_only":
         raise ValueError("Expected a reviewed-speech research model")
     registry_sha=digest(corpus.state_path)
+    comparison="candidate" if alternative_model is not None else "baseline"
+    alternate=Path(alternative_model) if alternative_model is not None else model
+    alternate_sha=digest(alternate)
+    if alternative_model is not None:
+        alternative=json.loads(alternate.read_text())
+        if alternative.get("evidence")!="reviewed_speech" or alternative.get("corpus_sha256")!=fitted["corpus_sha256"]:
+            raise ValueError("Candidate must use the same reviewed corpus")
     for prompt in plan["prompts"]:
         if any(c["language"]==lang and normal_text(c["text"])==normal_text(prompt["text"]) for c in corpus.state["clips"].values()):
             raise ValueError("Prompt repeats a corpus transcript")
@@ -143,7 +150,7 @@ def build(corpus, plan, *, render=None):
     destination=auditions/("blind-"+secrets.token_hex(16))
     raw_folders=[]
     def render_cli(req,out):
-        subprocess.run(["node",str(HERE/"lmmi-render-acoustic.mjs"),str(model),str(req),str(out)],check=True,capture_output=True,timeout=120)
+        subprocess.run(["node",str(HERE/"lmmi-render-acoustic.mjs"),str(alternate),str(req),str(out)],check=True,capture_output=True,timeout=120)
     render=render or render_cli
     with tempfile.TemporaryDirectory(dir=auditions,prefix=".blind-work-") as tmp:
         stage=Path(tmp)/"packet";stage.mkdir(mode=0o700)
@@ -160,21 +167,21 @@ def build(corpus, plan, *, render=None):
                     req=json.loads(request.read_text())
                     if req.get("requireLearnedImmersion") is not True or req.get("requireLearnedTransitions") is not True or req.get("requireLearnedConversation") is not True:
                         raise ValueError("Weak learned audition request")
-                    baseline_req={**req,"requireLearnedImmersion":False,"useImmersion":False}
+                    baseline_req=dict(req) if alternative_model is not None else {**req,"requireLearnedImmersion":False,"useImmersion":False}
                     baseline=folder/(family+"-baseline.wav")
                     br=folder/(family+"-baseline.json");write_json(br,baseline_req);render(br,baseline)
-                    pair={condition:receipt(path,condition) for condition,path in [("baseline",baseline),("immersion",source)]}
-                    if (not pair["baseline"]["voiceIdentity"] or pair["baseline"]["voiceIdentity"]!=pair["immersion"]["voiceIdentity"]
+                    pair={condition:receipt(path,condition) for condition,path in [(comparison,baseline),("immersion",source)]}
+                    if (not pair[comparison]["voiceIdentity"] or pair[comparison]["voiceIdentity"]!=pair["immersion"]["voiceIdentity"]
                         or any(r["corpus_sha256"]!=fitted["corpus_sha256"] for r in pair.values())
-                        or pair["baseline"]["plan"]["acousticGenerator"]["seed"]!=pair["immersion"]["plan"]["acousticGenerator"]["seed"]
+                        or pair[comparison]["plan"]["acousticGenerator"]["seed"]!=pair["immersion"]["plan"]["acousticGenerator"]["seed"]
                         or any(normal_text(r["plan"]["text"])!=normal_text(prompt["text"]) for r in pair.values())):
                         raise ValueError("Unmatched identity or corpus")
-                    for condition,path in [("baseline",baseline),("immersion",source)]:
+                    for condition,path in [(comparison,baseline),("immersion",source)]:
                         tid="t"+secrets.token_hex(12)
                         metadata.append(dict(trial_id=tid,variety=lang,voice=family,condition=condition,prompt_id=prompt["id"],references=[prompt["text"],*prompt["variants"]]))
                         signals.append(read_pcm(path))
                         records.append(dict(trial_id=tid,raw_sha256=digest(path),renderer_receipt=pair[condition]))
-            if digest(model)!=model_sha or digest(corpus.state_path)!=registry_sha:
+            if digest(model)!=model_sha or digest(alternate)!=alternate_sha or digest(corpus.state_path)!=registry_sha:
                 raise ValueError("Corpus/model changed during review generation")
             target, outputs=match_gain(signals)
             for m,x,r in zip(metadata,outputs,records):
@@ -183,14 +190,17 @@ def build(corpus, plan, *, render=None):
             ids=[m["trial_id"] for m in metadata];secrets.SystemRandom().shuffle(ids)
             page=listener/"index.html";page.write_text(make_html(ids),encoding="utf-8");page.chmod(0o600)
             write_json(private/"manifest.json",metadata)
-            write_json(private/"receipt.json",dict(model_sha256=model_sha,registry_sha256=registry_sha,rms_target=target,
+            if alternative_model is not None:
+                shutil.copyfile(alternate,private/"candidate-model.json")
+                (private/"candidate-model.json").chmod(0o600)
+            write_json(private/"receipt.json",dict(candidate_model_sha256=alternate_sha if alternative_model is not None else None,model_sha256=model_sha,registry_sha256=registry_sha,rms_target=target,
                        manifest_sha256=digest(private/"manifest.json"),trials=records,founder_acceptance=False,release_authorized=False))
             stage.rename(destination)
         finally:
             for folder in raw_folders: shutil.rmtree(folder,ignore_errors=True)
     return destination
 
-def score_packet(folder, response_paths, root):
+def checked_packet(folder, response_paths, root):
     """Only score a current locally retained packet; external copies cannot be revoked."""
     folder=Path(folder).resolve();root=Path(root).resolve()
     if folder.parent!=root/"auditions" or not re.fullmatch(r"blind-[a-f0-9]{32}",folder.name):
@@ -202,6 +212,8 @@ def score_packet(folder, response_paths, root):
     langs={t["variety"] for t in manifest}
     if len(langs)!=1 or not langs<=LANGS or digest(root/(next(iter(langs))+"-model.json"))!=r["model_sha256"]:
         raise ValueError("Trial model changed")
+    if r.get("candidate_model_sha256") is not None and digest(private/"candidate-model.json")!=r["candidate_model_sha256"]:
+        raise ValueError("Candidate model changed")
     files={t["trial_id"]:t["listener_sha256"] for t in r["trials"]}
     if set(files)!={t["trial_id"] for t in manifest}:
         raise ValueError("Trial receipt and manifest disagree")
@@ -215,7 +227,11 @@ def score_packet(folder, response_paths, root):
         responses.extend(data)
     spec=importlib.util.spec_from_file_location("scorer",HERE/"lmmi-listening-review.py")
     scorer=importlib.util.module_from_spec(spec);spec.loader.exec_module(scorer)
-    return scorer.score(manifest,responses)
+    scores=scorer.score(manifest,responses)
+    return manifest,responses,r,scores
+
+def score_packet(folder,response_paths,root):
+    return checked_packet(folder,response_paths,root)[3]
 
 
 def main():

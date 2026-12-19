@@ -12,7 +12,7 @@ const fresh=blankProject();
 const run=(project,kind,fields={})=>creativeChange(project,{kind,...fields},id).scene;
 const create=(key,episode=1)=>run(fresh,'production-pack',{objective:'animation',pack:key,title:'Founder review',episode});
 const recipes=productionStarters('animation');
-assert.deepEqual(recipes.map(recipe=>recipe.format),['Episodic series','Feature film','Animated short','Episodic series']);
+assert.deepEqual(recipes.map(recipe=>recipe.format),['Episodic series','Feature film','Animated short','Vertical animated short','Episodic series']);
 assert.equal(productionStarters('commercial').length,0);
 for(const [objective,key] of [['audio','night-frequency'],['environment','lantern-workshop']]){
   const result=run(fresh,'production-pack',{objective,pack:key,title:'Workflow output'});
@@ -126,3 +126,14 @@ const shortBudget=run(pilot,'starter-budget',{seconds:33});
 assert.equal(run(shortBudget,'canvas-fit-runtime').duration,33);
 assert.throws(()=>run(run(pilot,'starter-budget',{seconds:10}),'canvas-fit-runtime'),/shot length/);
 assert.throws(()=>run({...budgeted,scoreClips:[{id:'locked',start:0,length:24,inFrame:0}]},'canvas-fit-runtime'),/timed media/);
+
+const reel=create('kite-for-morning');
+assert.equal(reel.deliveryFrame,'portrait');
+assert.equal(reel.duration,24);
+assert.deepEqual(timelineRanges(reel),[[0,576]]);
+assert.equal(reel.lines.length,2);
+assert.equal(reel.actors[0].art,'assets/production/abeni.svg');
+assert.equal(run(reel,'delivery-frame',{shape:'landscape'}).deliveryFrame,'landscape');
+const close=reel.shots.at(-1);
+assert.equal(run(reel,'canvas-fade',{shot:close.id,fadeIn:0,fadeOut:.7}).shots.at(-1).fadeOut,.7);
+assert.throws(()=>run(reel,'canvas-fade',{shot:close.id,fadeIn:2,fadeOut:2}),/fit within/);

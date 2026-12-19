@@ -52,6 +52,14 @@ export function mountCreativeWorkspace(root,studio){
           (project.timelineEdited?project.duration:30)+'" required></label>'+submit('Preview the shot plan')+'</form>')+
           (project.lines.length?'<p>'+hasTakes+' of '+project.lines.length+' lines have usable takes'+(caps.rhubarb?'.':'. Visible performers need Rhubarb for synchronized lips.')+'</p>'+
             '<div class="creative-actions">'+button('Review recording plan','dialogue')+button('Open voice tools','tools','Voice')+'</div>'+
+            '<details><summary>Use an LMMI workshop take</summary><form data-review="lmmi-take">'+
+            '<label>Target line<select name="line" aria-label="Target line">'+options(project.lines.map(item=>[item.id,item.text.slice(0,64)]))+
+            '</select></label><label>Timeline receipt<input name="receipt" type="file" accept=".json" required></label>'+
+            '<label>Rendered turn WAV<input name="take" type="file" accept=".wav" required></label>'+
+            '<label>Turn number<input name="turn" type="number" min="1" max="30" value="1" required></label>'+
+            '<label class="canvas-check"><input name="authorized" type="checkbox" required> I have permission to use these recordings</label>'+
+            '<label class="canvas-check"><input name="cleared" type="checkbox"> AM performance and rights are cleared for delivery</label>'+
+            '<p>AM uses the clarity foundation. AN takes stay in local review.</p>'+submit('Import and align take')+'</form></details>'+
             '<form data-decision="delivery"><label>Spoken line<select name="line" aria-label="Spoken line">'+
             options(project.lines.map(item=>[item.id,item.text.slice(0,64)]))+'</select></label>'+
             '<label>How should it feel?<select name="feeling" aria-label="How should it feel?">'+options([['neutral','Neutral'],['quiet','Quiet'],
@@ -59,7 +67,11 @@ export function mountCreativeWorkspace(root,studio){
             submit('Preview delivery')+'</form>':'')+
           button('Open performance tools','tools','Artwork');
       }
-      case 'Finish': return (project.creator?.objective==='audio'?
+      case 'Finish': return (project.creator?.objective==='animation'?
+        '<form data-decision="delivery-frame"><label>Delivery frame<select name="shape" aria-label="Delivery frame">'+
+        options([['landscape','Landscape · 16:9'],['portrait','Reel · 1080 × 1920']],project.deliveryFrame??'landscape')+
+        '</select></label>'+submit('Preview delivery frame')+'</form>'+
+        (project.lines.some(line=>line.active)?button('Create captions from takes','reel-captions'):''):'')+(project.creator?.objective==='audio'?
         '<div class="creative-actions">'+button('Edit score and mix','tools','Music')+button('Export score WAV','score-wav')+'</div>':'')+
         productionCutMarkup(project,selection)+(project.productionStarter?.reusableSequences.length?
         '<details class="production-review"><summary>Starter runtime and titles</summary><form data-decision="starter-budget">'+
@@ -233,7 +245,11 @@ export function mountCreativeWorkspace(root,studio){
         try{
           const {project,revision}=studio.context();
           const fields=Object.fromEntries(form);
-          if(review==='title'){
+          if(review==='lmmi-take'){
+            const take=await studio.importLMMITake({...fields,turn:Number(fields.turn),
+              authorized:form.has('authorized'),cleared:form.has('cleared')},revision);
+            say(take.mission+(take.reviewOnly?' take ready for local review':' take ready for editing'));
+          }else if(review==='title'){
             const scene=titleSequence({...fields,seconds:Number(fields.seconds)},studio.id);
             if(await studio.saveDocument(scene,'ltkstudio'))
               say('Title project saved. Open it to edit the typography or add sound.');
@@ -259,6 +275,7 @@ export function mountCreativeWorkspace(root,studio){
         }finally{busy=false;}
       }else if(kind==='nevaeh')propose(interpretCreative(form.get('request')),true);
       else if(kind==='canvas-direction')propose({kind,move:form.get('move'),amount:Number(form.get('amount'))});
+      else if(kind==='canvas-fade')propose({kind,fadeIn:Number(form.get('fadeIn')),fadeOut:Number(form.get('fadeOut'))});
       else if(kind==='score-level')propose({kind,percent:Number(form.get('percent'))});
       else if(kind==='wardrobe')propose({kind,actor:form.get('actor'),opacity:Number(form.get('opacity'))});
       else if(kind==='canvas-link')propose({kind,place:form.get('place'),

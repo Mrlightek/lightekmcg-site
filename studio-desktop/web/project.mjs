@@ -1,3 +1,4 @@
+import {validDialogueHandoff} from './lmmi-dialogue-handoff.mjs';
 import {validateStoryDNA} from './story-dna.mjs';
 import {validateCreativeCanvas} from './creative-canvas.mjs';
 import {validateCreator} from './creator.mjs';
@@ -181,7 +182,7 @@ export function blankProject({title='Untitled',show='Lightek Studio'}={}) {
 const number = (n, min, max) => typeof n === 'number' && Number.isFinite(n) && n >= min && n <= max;
 const point = p => Array.isArray(p) && p.length === 2 && p.every(n => number(n, 0, 1));
 const stamp = (n, d) => number(n, 0, d);
-const image = v => typeof v === 'string' && ((/^assets\/(nia|carter)\.webp$/.test(v) || v === 'assets/gatekeeper.png'||/^assets\/production\/(mira|jonah)\.svg$/.test(v))
+const image = v => typeof v === 'string' && ((/^assets\/(nia|carter)\.webp$/.test(v) || v === 'assets/gatekeeper.png'||/^assets\/production\/(mira|jonah|abeni)\.svg$/.test(v))
   || /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v));
 const audio = v => typeof v === 'string' && /^data:audio\/(wav|wave|x-wav|mpeg|mp4|ogg|webm|aiff|aac);base64,[A-Za-z0-9+/=]+$/.test(v);
 const expression = name => name===undefined
@@ -214,6 +215,8 @@ export function readProject(p) {
     throw new Error('Choose a version 1 .ltkstudio project.');
   }
   if(p.measuredSet!==undefined)validateSet(p.measuredSet);
+  if(p.deliveryFrame!==undefined&&!['portrait','landscape'].includes(p.deliveryFrame))
+    throw new Error('Choose a supported delivery frame.');
   validateProduction(p);
   validateCreator(p.creator);
   if(p.stage3d!==undefined){
@@ -306,7 +309,8 @@ export function readProject(p) {
         || (s.frameX !== undefined && !number(s.frameX,-25,25))
         || (s.frameY !== undefined && !number(s.frameY,-25,25))
         || (s.move !== undefined && !Object.prototype.hasOwnProperty.call(cameraMoves,s.move))
-        || (s.moveAmount !== undefined && !number(s.moveAmount,1,25)))
+        || (s.moveAmount !== undefined && !number(s.moveAmount,1,25))
+        || (s.fadeIn!==undefined&&!number(s.fadeIn,0,2)) || (s.fadeOut!==undefined&&!number(s.fadeOut,0,2)))
       || !Array.isArray(p.lines) || p.lines.length > 80
       || p.lines.some(l => !text(l.id) || !text(l.text,450) || !ids.has(l.actor) || !stamp(l.start,p.duration)
         || (l.voiceRack!==undefined&&!validRack(l.voiceRack))
@@ -319,6 +323,7 @@ export function readProject(p) {
         || !Array.isArray(l.takes) || l.takes.length > 12
         || (l.active !== null && !l.takes.some(t => t.id === l.active))
         || l.takes.some(t => !text(t.id) || !text(t.label) || !audio(t.audio) || !number(t.duration,0,120)
+          || (t.lmmi!==undefined&&!validDialogueHandoff(t.lmmi))
           || (t.rackSource!==undefined&&(!text(t.rackSource)||t.rackSource===t.id))
           || (t.rackSettings!==undefined&&!validRack(t.rackSettings))
           || (t.lipOffset !== undefined && !number(t.lipOffset,-1000,1000))

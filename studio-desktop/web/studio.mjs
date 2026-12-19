@@ -1,3 +1,4 @@
+import {importDialogueHandoff} from './lmmi-dialogue-handoff.mjs';
 import {starterOutputTitle} from './lmmi-starters.mjs';
 import {mountCreativeWorkspace} from './creative-workspace.mjs';
 import {dialoguePending} from './creative-actions.mjs';
@@ -57,7 +58,7 @@ import {blankSequence,clipPositions,documentBytes,editLimits,readSequence,sceneF
 import {neutralLight,standardPractical} from './cinematography.mjs';
 import {sample,blankProject,defaultRig,readProject,fps,finishColors,chairNames,expressions,activeTake,lastAt,clamp,attachChair,setAnchors,horizontalOffsetLimit,groundSurfaces,cameraMoves,cameraGates,lensProfiles,actorPose,weatherPresets,pocketVoicePresets} from './project.mjs';
 import {blankSet,displayLength,importDimensionPreset,parseLength,placeProp,propPresets,readSetFile,snapProp,snapPropWall,validateSet} from './measured-set.mjs';
-import {stage,cameraView,defaultTitleStyle,loadArt,renderCaptionMonitor,renderDeliveryOverlay} from './scene.mjs';
+import {stage,cameraView,defaultTitleStyle,loadArt,pictureFade,renderCaptionMonitor,renderDeliveryOverlay} from './scene.mjs';
 import {createMetalPreview} from './metal-preview.mjs';
 import {assignedActor,blockScreenplayScene,emptyPlanning,inferBlocking,parseScreenplay,screenplayLimit} from './screenplay.mjs';
 import {beatPresets,emptyPattern} from './score.mjs';
@@ -410,14 +411,20 @@ async function startStudio() {
       return;
     }
     try{
+      const portrait=source.scene.deliveryFrame==='portrait';
+      const width=portrait?405:1280;
+      if(canvas.width!==width)canvas.width=width;
+      canvas.closest('.monitor')?.classList.toggle('portrait-delivery',portrait);
+      canvas.closest('.screen')?.classList.toggle('portrait-delivery-screen',portrait);
       const clip=source.scene.timelineEdited?pictureAt(source.scene,source.time):null;
+      const fade=pictureFade(source.scene,source.time,clip);
       const media=renderMediaAt(clip,source.time);
       if(media){
         if(source.scene.use3D!==false&&source.scene.stage3d)previewThirdEye(source.scene,cameraView(source.scene,source.time));
         else hideAttentionReadout();
         if(!chunkPreview.active())metalPreview?.hide();
         chunkPreview.show(media,playing);
-        if(guides||source.scene.captions?.length){
+        if(guides||source.scene.captions?.length||fade){
           renderCaptionMonitor(captionMedia,source.scene,source.time,guides);
           captionMedia.hidden=false;
         }
@@ -426,6 +433,8 @@ async function startStudio() {
       chunkPreview.hide();
       previewSceneDetail(source.scene,source.time);
       if(source.scene.timelineEdited&&!clip){
+        metalPreview?.hide();stage(canvas,source.scene,source.time,selected,guides);
+      }else if(portrait||fade){
         metalPreview?.hide();stage(canvas,source.scene,source.time,selected,guides);
       }else if(!metalPreview?.render(source.scene,source.time,selected,guides,playing))stage(canvas,source.scene,source.time,selected,guides);
     }catch(error){stop();report(error);}
@@ -3434,7 +3443,7 @@ async function startStudio() {
         checkDialogueSlots(line,null);
         const actor=source.actors.find(actor=>actor.id===line.actor);
         status('Recording line '+(index+1)+' of '+pending.length+'…');
-        const response=await api('voice',JSON.stringify({text:line.text,voice:stockVoice(actor)}));
+        const response=await api('voice',JSON.stringify({text:line.text,...voiceSource(actor)}));
         const takes=await prepareDialogueTakes(await response.blob(),'Studio voice',line.text,
           {strict:!offscreen(line),voiceOnly:offscreen(line),blockLimit:line.plannedDuration});
         prepared.set(line.id,{...line,takes:[...line.takes,...takes],active:takes[takes.length-1].id});
@@ -3442,6 +3451,27 @@ async function startStudio() {
       if(!current())throw new Error('The scene changed. Review the recording plan again.');
       commitTimelineEdit({...project,lines:project.lines.map(line=>prepared.get(line.id)??line)});
       redraw();
+    }finally{directorBusy=false;publishIntelligenceActivity();}
+  }
+
+  async function importLMMITake(fields,revision){
+    const source=project, line=source.lines.find(item=>item.id===fields.line);
+    if(!line)throw new Error('Choose an existing dialogue line.');
+    const voiceOnly=source.actors.some(actor=>actor.id===line.actor&&actor.voiceOnly);
+    if(!voiceOnly&&!caps.rhubarb)throw new Error('Install Rhubarb to align visible dialogue.');
+    checkDialogueSlots(line,null);
+    directorBusy=true;publishIntelligenceActivity(true);
+    try{
+      const {blob,provenance}=await importDialogueHandoff({receiptFile:fields.receipt,takeFile:fields.take,
+        turn:fields.turn,text:line.text,authorized:fields.authorized,cleared:fields.cleared});
+      const [take]=await prepareDialogueTakes(blob,'LMMI '+provenance.mission,line.text,
+        {source:'lmmi-workshop',strict:!voiceOnly,voiceOnly,blockLimit:line.plannedDuration??source.duration-line.start});
+      if(project!==source||projectRevision!==revision)throw new Error('The scene changed. Select the take again.');
+      const updated={...take,lmmi:provenance};
+      commitTimelineEdit({...source,lines:source.lines.map(item=>item===line?
+        {...line,takes:[...line.takes,updated],active:updated.id}:item)});
+      redraw();
+      return provenance;
     }finally{directorBusy=false;publishIntelligenceActivity();}
   }
 
@@ -3462,7 +3492,7 @@ async function startStudio() {
     seek:at=>{stop();seek(at);},
     stagePosition:ratio=>{
       const view=cameraView(project,frame/fps);
-      return clamp(view.x/1280+(ratio-.5)/view.scale,.1,.9);
+      return clamp(view.x/1280+(ratio-.5)*(canvas.width/1280)/view.scale,.1,.9);
     },
     thumbnail:(target,at,source=project)=>{
       if(!Number.isFinite(at))return;
@@ -3470,6 +3500,7 @@ async function startStudio() {
       stage(target,source,at/fps);
     },
     record:recordCreativeDialogue,
+    importLMMITake,
     loadStarterArt:(...scenes)=>loadArt({actors:[...project.actors,...scenes.flatMap(scene=>scene.actors)]}),
     playStarter:play,
     previewCut:async cut=>{
@@ -3501,6 +3532,7 @@ async function startStudio() {
       }
       else if(key==='tools')switchTab(destination||'Camera');
       else if(key==='score-wav')await action('bounce-score');
+      else if(key==='reel-captions')await captionAction('dialogue');
       else if(key==='artwork')await characterAction('character-new');
       else if(key==='open')$('open').click();
       else if(key==='save')await saveStudioProject();
@@ -4614,12 +4646,15 @@ async function startStudio() {
     const assembling=queued?queued.kind==='sequence':sequencing();
     if(!queued&&assembling&&!sequence.clips.length)throw new Error('Add a scene to the sequence before exporting.');
     const snapshot=queued?.source??JSON.parse(JSON.stringify(assembling?readSequence(sequence):readProject(project)));
+    const scenes=assembling?snapshot.clips.map(clip=>clip.scene):[snapshot];
+    if(scenes.some(scene=>scene.lines.some(line=>activeTake(line)?.lmmi?.reviewOnly)))
+      throw new Error('Replace review-only LMMI takes before exporting a delivery MP4.');
     const title=queued?.title??starterOutputTitle(snapshot);
     const cut=assembling?clipPositions(snapshot.clips):null;
     const renderCanvas=document.createElement('canvas'),paintChunk=chunkExportPainter();
-    renderCanvas.height=queued?.height??exportHeight;
     const aspects=assembling?[...new Set(snapshot.clips.map(clip=>seriesAspect(clip.scene)))]:[seriesAspect(snapshot)];
     const aspect=(!queued||queued.kind==='scene'||queued.kind==='sequence')&&aspects.length===1?aspects[0]:16/9;
+    renderCanvas.height=!queued&&aspect===9/16?1920:queued?.height??exportHeight;
     renderCanvas.width=Math.round(renderCanvas.height*aspect/2)*2;
     const range=assembling?{start:0,end:sequenceFrames(snapshot.clips)}:timelineBounds(snapshot);
     const first=queued?.from??range.start,end=queued?.to??range.end;

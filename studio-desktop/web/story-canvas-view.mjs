@@ -54,6 +54,10 @@ function shotEditor(project,board,shot){
       ['right','Pan right'],['tilt','Tilt up']].map(([key,label])=>choose(key,label,item.move??'locked')).join('')+
     '</select></label><label>Move strength<input type="number" name="amount" min="1" max="25" value="'+
     (item.moveAmount??8)+'" required></label>'+submit('Preview camera move')+'</form></details>'+
+    '<details><summary>Shot fades</summary><form data-decision="canvas-fade">'+
+    '<label>Fade in (seconds)<input name="fadeIn" type="number" min="0" max="2" step="0.05" value="'+(item.fadeIn??0)+'" required></label>'+
+    '<label>Fade out (seconds)<input name="fadeOut" type="number" min="0" max="2" step="0.05" value="'+(item.fadeOut??0)+'" required></label>'+
+    submit('Preview shot fades')+'</form></details>'+
     '<details><summary>Cast and place</summary>'+connections+'</details>'+
     '<details><summary>Dialogue'+(attached.length?' · '+attached.length:'')+'</summary>'+
     (speakers.length?attached.map(lineForm).join('')+lineForm(null):'<p>Add someone in People to write dialogue.</p>')+'</details>'+

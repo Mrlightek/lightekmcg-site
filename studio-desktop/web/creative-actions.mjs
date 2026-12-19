@@ -11,7 +11,7 @@ import {parseScreenplay,emptyPlanning} from './screenplay.mjs';
 export const creativeObjectives={animation:'Tell a story',commercial:'Show something you made',documentary:'Explain something real',
   musicVideo:'Make pictures for a song',character:'Create a character',environment:'Build a place',effects:'Create a visual effect',audio:'Make music or sound'};
 export const lightLooks={warm:'Warm',cool:'Cool',soft:'Soft daylight'};
-export const placeChoices={interior:'Furnished room',park:'Open park',street:'Quiet road',quay:'Night ferry quay'};
+export const placeChoices={interior:'Furnished room',park:'Open park',street:'Quiet road',quay:'Night ferry quay',coast:'Windward coast'};
 const has=(obj,key)=>Object.prototype.hasOwnProperty.call(obj,key);
 
 function line(value,max,label){
@@ -59,6 +59,11 @@ export function creativeChange(project,command,id){
   let label;
   let affected;
   switch(command.kind){
+    case 'delivery-frame':
+      if(!['portrait','landscape'].includes(command.shape))throw new Error('Choose a supported delivery frame.');
+      next={...project,deliveryFrame:command.shape};
+      label=command.shape==='portrait'?'Frame for 1080 × 1920 Reels':'Frame for landscape delivery';
+      break;
     case 'project': {
       if(!has(creativeObjectives,command.objective))throw new Error('Choose what you want to make.');
       const title=line(command.title,100,'a project name');

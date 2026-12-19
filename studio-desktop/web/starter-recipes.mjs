@@ -46,6 +46,24 @@ export const starterRecipes=[
 ];
 
 starterRecipes.push(
+  {key:'kite-for-morning',revision:1,objective:'animation',format:'Vertical animated short',title:'A Kite for Morning',
+   duration:24,range:'24 s · 9:16 Reel',summary:'Before the town wakes, Abeni sends a kite up from the windward shore.',
+   contents:'Original portrait, moving coast and kite, editable dialogue, captions and score',
+   world:'coast',seed:47,where:'Windward shore · first light',color:'#ffc18b',bpm:82,deliveryFrame:'portrait',
+   credits:'A Lightek Studio original',performed:true,
+   cast:[['abeni','Abeni','abeni',.49]],
+   scenes:[
+     ['Before the wind',[
+       ['Abeni waits',0,49,'abeni','push','Abeni watches the sea while the breeze gathers.',
+        'Abeni: My mother used to say the wind knows the way home.',{cast:['abeni'],frameY:-17,moveAmount:8,delivery:'quiet'}],
+       ['A stripe of red',6,34,'both','tilt','The kite climbs out of the reeds and into the light.',
+        '',{cast:[],frameY:-8,moveAmount:9}]
+     ]],
+     ['Letting go',[
+       ['The string goes slack',12,56,'abeni','pull','Abeni eases her shoulders and raises her eyes.',
+        'Abeni: All right, Mama. I am listening.',{cast:['abeni'],frameY:-18,moveAmount:8,delivery:'resolved'}]
+     ]]
+   ],notes:[52,55,59,64,48,55,60,67,50,57,62,69,47,54,59,66]},
   {key:'last-lantern',revision:1,episodic:true,objective:'animation',format:'Episodic series',title:'The Last Lantern',
    duration:34,range:'34 s pilot scene',summary:'At the edge of a storm, two ferry workers make sure the person coming home can find the pier.',
    contents:'Original cast, night quay, editable dialogue, camera moves and score',

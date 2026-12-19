@@ -47,11 +47,13 @@ export function composeStarter({pack,episode=1,title},id){
         {time:recipe.duration-4,x:x+poseshift*(index?-1:1),depth:1.05,headAngle:index?-3:3}]};
     if(!recipe.performed)return base;
     const sign=index?-1:1;
-    const marks=[[.435,.369],[.565,.367],[.5,.367],[.5,.373]];
+    const marks=art==='abeni'?[[.435,.384],[.562,.381],[.5,.378],[.5,.399]]:
+      [[.435,.369],[.565,.367],[.5,.367],[.5,.373]];
     return {...base,art:'assets/production/'+art+'.svg',voice:index?'deep':'warm',
-      depth:.98,lipMarks:marks,mouth:[.5,.37],mouthWidth:.13,
-      poses:[[3,0,1.04,-2],[8,.012,1.01,2],[12,.015,1.0,-4],[16,.009,1.02,3],
-        [20,.018,.98,-2],[24,.025,.98,4],[29,.028,1.02,0]].map(([time,shift,depth,angle])=>
+      depth:.98,lipMarks:marks,mouth:[.5,art==='abeni'?.386:.37],mouthWidth:.13,
+      poses:(art==='abeni'?[[3,0,1.05,3],[5,.004,1.04,1],[8,.01,1.03,-3],[15,.012,1.02,-2],
+        [17,.02,.99,-7],[20,.026,1.01,-4]]:[[3,0,1.04,-2],[8,.012,1.01,2],[12,.015,1.0,-4],[16,.009,1.02,3],
+        [20,.018,.98,-2],[24,.025,.98,4],[29,.028,1.02,0]]).map(([time,shift,depth,angle])=>
         ({time,x:x+shift*sign,depth,headAngle:angle*sign}))};
   });
   const scenes=[],shots=[],titles=[],lines=[],sections=[];
@@ -71,8 +73,14 @@ export function composeStarter({pack,episode=1,title},id){
         practical:{...standardPractical,intensity:23,color:recipe.color}}})});
     return shots[shots.length-1].id;
   }
-  const openingShot=addShot(addGroup('Opening','opening'),'Opening title',0,3,35,'both','hold','Opening title','empty');
-  titles.push(...opening.titles.map(item=>({...item,canvasShot:openingShot})));
+  const portrait=recipe.deliveryFrame==='portrait';
+  const bookend=(group,role,start,end)=>addShot(addGroup(group,role),role==='opening'?'Opening title':'Closing credits',
+    start,end,35,'both',portrait?'left':'hold',group,portrait?'shared':'empty',{cast:[],frameY:-10,moveAmount:6});
+  const portraitStyle={font:'serif',align:'center',ink:'#fff1d1',background:'#12323e',
+    accent:'#f4b67f',size:33,detailSize:13,weight:700,tracking:1,leading:11,x:50,y:35,opacity:78,italic:false};
+  const openingShot=bookend('Opening','opening',0,3);
+  titles.push(...opening.titles.map(item=>({...item,canvasShot:openingShot,...(portrait?{
+    detail:'WINDWARD SHORE',style:portraitStyle}:{})})));
   const beats=recipe.scenes.flatMap(([,entries])=>entries);
   let index=0;
   for(const [name,entries] of recipe.scenes){
@@ -91,18 +99,20 @@ export function composeStarter({pack,episode=1,title},id){
       index++;
     }
   }
-  const closingShot=addShot(addGroup('Closing','closing'),'Closing credits',recipe.duration-3,recipe.duration,35,'both','hold',
-    'End credits','empty');
-  titles.push(...closing.titles.map(item=>({...item,start:recipe.duration-3,canvasShot:closingShot})));
+  const closingShot=bookend('Closing','closing',recipe.duration-3,recipe.duration);
+  titles.push(...closing.titles.map(item=>({...item,start:recipe.duration-3,canvasShot:closingShot,...(portrait?{
+    text:'LIGHTEK STUDIO',detail:'A KITE FOR MORNING',style:{...portraitStyle,size:24,y:77}}:{})})));
   return readProject({...blankProject({title:projectName.trim(),show:series?projectName.trim():'Lightek Studio'}),
     creator:{objective:recipe.objective,intent:recipe.summary},scene:recipe.where,duration:recipe.duration,
     emptyStage:false,showChair:false,...world,procedural:{recipe:recipe.world,seed:recipe.seed},actors,shots,titles,lines,
+    ...(portrait?{deliveryFrame:recipe.deliveryFrame}:{}),
     music:true,bpm:recipe.bpm,scoreNotes:recipe.notes.slice(),musicGain:recipe.performed?.29:.38,
     creativeCanvas:{version:1,scenes},timelineEdited:true,
     productionStarter:{key:recipe.key,revision:recipe.revision,episode,plannedSeconds:recipe.duration,sections,
       recap:hasSeriesRecap?'awaiting-reviewed-source':'not-required',
       reusableSequences:[opening.sequenceRole,closing.sequenceRole],
-      provenance:recipe.performed?['Original Mira and Jonah vector illustrations','Original procedural quay, screenplay and local score']:
+      provenance:portrait?['Original Abeni vector portrait','Original windward shore, screenplay and local score']:
+        recipe.performed?['Original Mira and Jonah vector illustrations','Original procedural quay, screenplay and local score']:
         ['Lightek Studio bundled portraits (Nia and Carter)','Original starter story, title cards and local score']}});
 }
 

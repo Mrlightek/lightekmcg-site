@@ -216,6 +216,12 @@ export function canvasChange(project,command,id){
       return revise({...current.item,canvasLinks:{...linked,promo:command.promo==='unreviewed'?undefined:command.promo}},
         'Set promotional review for '+current.item.name);
     }
+    case 'canvas-fade': {
+      if(![command.fadeIn,command.fadeOut].every(value=>Number.isFinite(value)&&value>=0&&value<=2)||
+        command.fadeIn+command.fadeOut>current.length/fps)
+        throw new Error('Use fades of up to two seconds that fit within the shot.');
+      return revise({...current.item,fadeIn:command.fadeIn,fadeOut:command.fadeOut},'Set fades for '+current.item.name);
+    }
     case 'canvas-camera': {
       if(!validText(command.name)||!['wide','medium','close'].includes(command.framing))throw new Error('Give this shot a name and framing.');
       if(current.item.media)throw new Error('This shot is already rendered. Edit the source scene to change its camera.');

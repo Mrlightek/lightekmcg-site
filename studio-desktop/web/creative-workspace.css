@@ -309,3 +309,7 @@ body.film-editor:not(.creating) #tabs button.active {border-color:var(--accent)}
 
 .canvas-narrative [draggable=true] {cursor:grab}
 .canvas-narrative [draggable=true]:active {cursor:grabbing}
+
+.reset-mode.canvas-mode .portrait-delivery-screen {max-height:54vh}
+.reset-mode.canvas-mode .monitor.portrait-delivery {width:min(100%, 28vh);max-height:50vh}
+.reset-mode.canvas-mode .monitor.portrait-delivery #viewport {max-height:50vh}

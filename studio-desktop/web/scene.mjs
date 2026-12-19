@@ -11,6 +11,7 @@ import {artworkRoles,cutoutChain,orderedLayers} from './artwork.mjs';
 import {focusAmount} from './cinematography.mjs';
 import {effectLayer,portraitLight,practicalLight,softLayer} from './shot-effects.mjs';
 import {drawLanternAction,drawQuay} from './quay-stage.mjs';
+import {drawWindwardCoast} from './windward-coast.mjs';
 import {drawMeasuredStage} from './measured-stage.mjs';
 import {lastAt, solveArm, chairPlacement, floorHorizon, floorYAtDepth, setPropParallax, setAnchors, groundSurfaces, fps, actorPose, cameraGates} from './project.mjs';
 import {speakingPortrait,speechPose} from './mouth.mjs';
@@ -354,6 +355,7 @@ function backdrop(c, project, pan, time) {
   if(project.measuredSet){drawMeasuredStage(c,project.measuredSet);return;}
   if(project.emptyStage){rect(c,'#222029',-6500,-3500,14300,8000);return;}
   if(project.procedural?.recipe==='quay'){drawQuay(c,time,project.procedural.seed);return;}
+  if(project.procedural?.recipe==='coast'){drawWindwardCoast(c,time,pan,project.procedural.seed);return;}
   const outside=project.ground && project.ground.surface!=='room';
   if(outside) exterior(c,project.ground);
   else room(c,pan,project.planter ?? setAnchors.planter);
@@ -478,13 +480,13 @@ function finishFrame(c,project,time) {
     c.restore();
   }
   vignette(c);
-  lowerThird(c,project,time);
+  if(project.deliveryFrame!=='portrait')lowerThird(c,project,time);
 }
 
 export const defaultTitleStyle={font:'sans-serif',align:'left',ink:'#fff5ea',background:'#201a1a',accent:'#f1b071',
   size:32,detailSize:21,weight:700,tracking:0,leading:10,x:5,y:92,opacity:93,italic:false};
 
-function styleTitle(c,title){
+function styleTitle(c,title,frameWidth=1280){
   const style=title.style, padding=16;
   const font=(size,weight)=>(style.italic?'italic ':'')+weight+' '+size+'px '+style.font;
   const measure=text=>[...text].reduce((width,char)=>width+c.measureText(char).width,0)+Math.max(0,[...text].length-1)*style.tracking;
@@ -492,10 +494,11 @@ function styleTitle(c,title){
   const headlineWidth=measure(title.text);
   c.font=font(style.detailSize,400);
   const detailWidth=title.detail?measure(title.detail):0;
-  const width=Math.min(1200,Math.max(headlineWidth,detailWidth)+2*padding);
+  const width=Math.min(1200,frameWidth-28,Math.max(headlineWidth,detailWidth)+2*padding);
   const height=2*padding+style.size+(title.detail?style.leading+style.detailSize:0);
   const align=style.align==='center'?.5:style.align==='right'?1:0;
-  const x=Math.max(0,Math.min(1280-width,1280*style.x/100-width*align));
+  const edge=frameWidth<1280?14:0;
+  const x=Math.max(edge,Math.min(frameWidth-width-edge,frameWidth*style.x/100-width*align));
   const y=Math.max(0,Math.min(720-height,720*style.y/100-height));
   c.save();c.globalAlpha=style.opacity/100;
   rect(c,style.background,x,y,width,height);rect(c,style.accent,x,y,4,height);
@@ -514,17 +517,17 @@ function styleTitle(c,title){
   if(title.detail){c.font=font(style.detailSize,400);line(title.detail,y+padding+style.size+style.leading+style.detailSize/2);}
 }
 
-function lowerThird(c,project,time) {
+function lowerThird(c,project,time,frameWidth=1280) {
   const title=lastAt((project.titles ?? []).filter(item=>time<item.start+item.duration-1e-8),time);
   if(!title)return;
   c.save();
-  if(title.style){styleTitle(c,title);c.restore();return;}
+  if(title.style){styleTitle(c,title,frameWidth);c.restore();return;}
   c.textBaseline='alphabetic';
   c.font='bold 32px -apple-system, system-ui, sans-serif';
   const headlineWidth=c.measureText(title.text).width;
   c.font='21px -apple-system, system-ui, sans-serif';
   const detailWidth=c.measureText(title.detail).width;
-  const width=Math.min(960,Math.max(headlineWidth,detailWidth)+50);
+  const width=Math.min(960,frameWidth-88,Math.max(headlineWidth,detailWidth)+50);
   const height=title.detail?92:62;
   const x=64,y=660-height;
   rect(c,'#201a1aee',x,y,width,height);
@@ -554,9 +557,32 @@ function captionOverlay(context,project,time,width,height,showGuides){
   }
 }
 
+function portraitTitles(context,project,time,width,height){
+  if(project.deliveryFrame!=='portrait')return;
+  const frame=captionFrame(width,height,9/16);
+  context.save();
+  context.translate(frame.x,frame.y);
+  context.scale(frame.h/720,frame.h/720);
+  lowerThird(context,project,time,405);
+  context.restore();
+}
+
+export function pictureFade(project,time,clip=pictureAt(project,time)){
+  const shot=clip?.item;
+  if(!shot?.fadeIn&&!shot?.fadeOut)return 0;
+  const position=time-clip.start/fps, remaining=(clip.start+clip.length)/fps-time;
+  return Math.min(1,Math.max(0,shot.fadeIn?1-position/shot.fadeIn:0,shot.fadeOut?1-remaining/shot.fadeOut:0));
+}
+
+function fadePicture(context,project,time,width,height){
+  const amount=pictureFade(project,time);
+  if(amount)rect(context,'rgba(5,13,22,'+amount+')',0,0,width,height);
+}
+
 export function renderCaptionMonitor(canvas,project,time,showGuides){
   const context=canvas.getContext('2d');
   context.clearRect(0,0,canvas.width,canvas.height);
+  fadePicture(context,project,time,canvas.width,canvas.height);
   captionOverlay(context,project,time,canvas.width,canvas.height,showGuides);
 }
 
@@ -566,6 +592,8 @@ export function renderDeliveryOverlay(canvas,project,time){
   centerStage(context,canvas.width,canvas.height);
   finishFrame(context,project,time);
   context.restore();
+  portraitTitles(context,project,time,canvas.width,canvas.height);
+  fadePicture(context,project,time,canvas.width,canvas.height);
   paintCaptions(context,project,time,{x:0,y:0,w:canvas.width,h:canvas.height});
 }
 
@@ -591,6 +619,8 @@ export function stage(canvas,project,time,selected=null,showGuides=false,deliver
   }
   finishFrame(c,project,time);
   c.restore();
+  portraitTitles(c,project,time,canvas.width,canvas.height);
+  fadePicture(c,project,time,canvas.width,canvas.height);
   if(delivery)paintCaptions(c,project,time,{x:0,y:0,w:canvas.width,h:canvas.height});
   else captionOverlay(c,project,time,canvas.width,canvas.height,showGuides);
 }

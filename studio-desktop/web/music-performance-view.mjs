@@ -18,10 +18,10 @@ export function pianoRoll(track,{bar=0,octave=4,noteId}={}){
  '<button type="button" data-music-action="audition-instrument">Audition selected note / instrument</button></div>'+
  '<div class="piano-scroll"><div class="piano-grid"><div class="piano-label">Pitch</div>'+Array.from({length:16},(_,i)=>'<div class="piano-time">'+(i%4===0?i/4+1:'·')+'</div>').join('')+
  rows.map(pitch=>'<div class="piano-label '+(pitchName(pitch).includes('♯')?'black':'')+'">'+pitchName(pitch)+'</div>'+Array.from({length:16},(_,i)=>{
-  const beat=first+i/4,n=p.notes.find(x=>x.pitch===pitch&&x.beat<=beat+.00001&&x.beat+x.length>beat+.00001),exact=n&&Math.abs(n.beat-beat)<.00001;
+  const beat=first+i/4,n=p.notes.find(x=>x.pitch===pitch&&((x.beat>=beat-.00001&&x.beat<beat+.25-.00001)||(x.beat<=beat+.00001&&x.beat+x.length>beat+.00001))),exact=n&&Math.abs(n.beat-beat)<.00001;
   return '<button type="button" class="piano-cell '+(i%4===0?'bar-line ':'')+(n?'filled ':'')+(n?.id===noteId?'selected':'')+'" data-music-action="piano-cell" data-pitch="'+pitch+'" data-beat="'+beat+'" value="'+(n?.id||'')+'" aria-label="'+pitchName(pitch)+' beat '+(beat+1).toFixed(2)+'" title="'+(n?'Select note':'Add note')+'">'+(exact?'♪':'')+'</button>';
  }).join('')).join('')+'</div></div>'+
- (note?'<div class="session-fields">'+field('Note start (beats)','note-beat',note.beat,0,1200,.125)+field('Note length (beats)','note-length',note.length,.03125,64,.125)+field('Note pitch (MIDI)','note-pitch',note.pitch,0,127)+field('Note velocity','note-velocity',note.velocity,.01,1,.01)+
+ (note?'<div class="session-fields">'+field('Note start (beats)','note-beat',note.beat,0,1200,'any')+field('Note length (beats)','note-length',note.length,.03125,64,'any')+field('Note pitch (MIDI)','note-pitch',note.pitch,0,127)+field('Note velocity','note-velocity',note.velocity,.01,1,.01)+field('Microtiming offset (ms)','note-offsetMs',note.offsetMs??0,-80,80,1)+
  (patch?'<label>Note articulation<select aria-label="Note articulation" data-music-field="note-articulation"><option value="">Track default</option>'+articulations(p.patch).map(x=>'<option value="'+x.id+'" '+(note.articulation===x.id?'selected':'')+'>'+esc(x.articulation)+'</option>').join('')+'</select></label>':'')+btn('Delete note','note-delete')+'</div>':'<p>Click a cell to add a note. Select existing notes to edit start, pitch, duration, velocity and articulation.</p>')+'</section>';
 }
 export function masterControls(s,metrics){

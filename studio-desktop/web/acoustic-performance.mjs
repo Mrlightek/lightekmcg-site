@@ -2,14 +2,15 @@
 // No model, oscillator or network service is used by this note renderer.
 import {instrumentLibrary} from './instrument-library.mjs';
 import {acousticExpansion,acousticPacks} from './acoustic-expansion.mjs';
+import {caribbeanPatches,caribbeanPacks} from './caribbean-samples.mjs';
 const legacyNames={contrabass:['Double bass','Bowed','strings'],cello:['Cello section','Sustained vibrato','strings'],tuba:['Tuba','Sustained','brass'],upright:['Upright piano','Hammered','keys'],'bass-drum':['Orchestral bass drum','Hit','percussion'],snare:['Orchestral snare','Hit','percussion'],triangle:['Triangle','Muted hit','percussion'],claves:['Claves','Hit','percussion']};
-export const performancePatches=[...instrumentLibrary.map(p=>{const [instrument,articulation,family]=legacyNames[p.id];return {...p,instrument,articulation,family,samples:p.samples.map(s=>({...s,velocityLayer:2}))};}),...acousticExpansion];
+export const performancePatches=[...instrumentLibrary.map(p=>{const [instrument,articulation,family]=legacyNames[p.id];return {...p,instrument,articulation,family,samples:p.samples.map(s=>({...s,velocityLayer:2}))};}),...acousticExpansion,...caribbeanPatches];
 export const getPatch=id=>performancePatches.find(p=>p.id===id);
 export const articulations=id=>{const p=getPatch(id);return p?performancePatches.filter(x=>x.instrument===p.instrument):[];};
 const packs=new Map(),audioCache=new Map();
 async function packBytes(name){
   if(!packs.has(name)){
-    const m=acousticPacks.find(p=>p.name===name);if(!m)throw Error('Invalid instrument pack.');
+    const m=[...acousticPacks,...caribbeanPacks].find(p=>p.name===name);if(!m)throw Error('Invalid instrument pack.');
     const promise=fetch('assets/instruments/'+name).then(async r=>{if(!r.ok)throw Error('Missing instrument pack '+name);const b=await r.arrayBuffer();if(b.byteLength!==m.bytes)throw Error('Incomplete instrument pack.');if(globalThis.crypto?.subtle){const h=[...new Uint8Array(await crypto.subtle.digest('SHA-256',b))].map(x=>x.toString(16).padStart(2,'0')).join('');if(h!==m.sha256)throw Error('Instrument pack checksum failed.');}return b;});
     packs.set(name,promise);promise.catch(()=>packs.delete(name));
   }
@@ -31,25 +32,26 @@ async function decoded(s,decodeBytes){
   const key=s.pack?s.pack+':'+s.offset:s.path;
   if(!audioCache.has(key)){
     const promise=recordingBytes(s).then(decodeBytes);audioCache.set(key,promise);promise.catch(()=>audioCache.delete(key));
-    if(audioCache.size>60)audioCache.delete(audioCache.keys().next().value);
+    if(audioCache.size>140)audioCache.delete(audioCache.keys().next().value);
   }
   return audioCache.get(key);
 }
 export async function scheduleInstrument(out,input,track,{tempo,from,seconds,decodeBytes,decodeSource,sources}){
   const perf=track.performance;if(!perf)return;
-  const clock=60/tempo,selected=perf.notes.map((note,index)=>({note,index})).filter(({note})=>(note.beat+note.length)*clock>from&&note.beat*clock<from+seconds);
+  const clock=60/tempo,noteStart=n=>Math.max(0,n.beat*clock+(n.offsetMs??0)/1000),selected=perf.notes.map((note,index)=>({note,index})).filter(({note})=>noteStart(note)+note.length*clock>from&&noteStart(note)<from+seconds);
   // Decode each selected source once before scheduling. Repeated notes use recorded round robins.
   await Promise.all(selected.map(async({note,index})=>{
     const patch=perf.patch==='custom'?null:getPatch(note.articulation||perf.patch);
     const rec=patch?chooseRecording(patch,note.pitch,note.velocity,index):{root:perf.root};
     const audio=patch?await decoded(rec,decodeBytes):await decodeSource(sources.get(perf.sourceId));
     const ratio=rec.root===null?1:2**((note.pitch-rec.root)/12);
-    const start=note.beat*clock,noteDuration=note.length*clock,actual=Math.min(noteDuration,audio.duration/ratio);
+    const start=noteStart(note),noteDuration=note.length*clock,actual=Math.min(noteDuration,audio.duration/ratio);
     const first=Math.max(from,start),last=Math.min(from+seconds,start+actual);if(last<=first)return;
     const elapsed=first-start,at=first-from,finish=last-from;
     const env=out.createGain(),src=out.createBufferSource(),velocity=Math.max(.02,note.velocity);
     // Preserve recorded dynamic differences; velocity scales them without individual peak normalization.
-    const attack=Math.min(.012,actual*.1),release=Math.min(.09,actual*.28);
+    const percussive=patch&&(patch.family.includes("percussion")||patch.id==="tenor-pan"||patch.id==="clean-guitar"||patch.id.startsWith("bass-"));
+    const attack=Math.min(percussive?.0015:.008,actual*.1),release=Math.min(percussive?.045:.10,actual*.28);
     const value=t=>.72*velocity*Math.max(0,Math.min(1,t/attack,(actual-t)/release));
     src.buffer=audio;src.playbackRate.value=ratio;src.connect(env);env.connect(input);
     env.gain.setValueAtTime(value(elapsed),at);

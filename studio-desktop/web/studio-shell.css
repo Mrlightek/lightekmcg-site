@@ -344,3 +344,7 @@ footer {min-height:var(--status-height);padding:3px 12px;background:var(--panel)
 .session-midi-note{position:absolute;background:#89c6e7;height:3px;min-width:2px;pointer-events:none}
 .master-meter{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px;margin-top:12px}
 .master-meter div{background:#0c1928;border:1px solid #294259;border-radius:4px;padding:8px}.master-meter dt{font-size:10px;color:#adbed2}.master-meter dd{font-size:16px;margin:4px 0 0;font-variant-numeric:tabular-nums}
+.music-arrangement-controls,.music-track-production{padding:16px;border:1px solid #273a50;border-radius:9px;background:#111d2c;margin-bottom:14px}
+.music-arrangement-controls h3,.music-track-production h3{margin:0 0 12px}.music-section-strip{display:flex;min-width:0;overflow-x:auto;gap:3px;margin:11px 0}
+.music-section-strip button{display:flex;align-items:flex-start;flex-direction:column;min-width:112px;padding:9px 10px;border-left:3px solid #479ad3;text-align:left;background:#1a3047}.music-section-strip button[aria-pressed=true]{border-color:#72d1eb;background:#255078}.music-section-strip small{color:#b4c9dc;font-size:11px}.music-section-strip strong{font-size:12px}
+.music-automation-points{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}.music-automation-points span{display:flex;align-items:center;gap:5px;background:#1d3045;padding:5px 8px;border-radius:4px;font-size:12px}.music-automation-points button{font-size:11px;padding:3px 5px}

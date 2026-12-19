@@ -13,7 +13,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  const wav=m.musicWav(mix,{bits:24}),dv=new DataView(await wav.blob.arrayBuffer());
  const hashes=await Promise.all(performancePatches.flatMap(p=>p.samples.filter(x=>x.pack).map(async x=>{const b=await recordingBytes(x),hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',b))].map(v=>v.toString(16).padStart(2,'0')).join('');return hash===x.sha256;})));
  return {patches:performancePatches.length,verified:hashes.filter(Boolean).length,stats,delta,a:analyzeMaster(stemA),b:analyzeMaster(stemB),bits:dv.getUint16(34,true),channels:dv.getUint16(22,true),rate:dv.getUint32(24,true)};
- }); console.log('ENGINE',engine);assert.equal(engine.verified,56);assert.equal(engine.patches,22);assert.equal(engine.bits,24);assert.equal(engine.channels,2);assert.equal(engine.rate,48000);assert.ok(engine.stats.peakDb<=-1.99&&engine.stats.peakDb>-50);assert.ok(engine.delta>10);assert.ok(engine.a.peakDb>-55&&engine.b.peakDb>-55);assert.equal(engine.stats.clippedSamples,0);
+ }); console.log('ENGINE',engine);assert.equal(engine.verified,264);assert.equal(engine.patches,45);assert.equal(engine.bits,24);assert.equal(engine.channels,2);assert.equal(engine.rate,48000);assert.ok(engine.stats.peakDb<=-1.99&&engine.stats.peakDb>-50);assert.ok(engine.delta>10);assert.ok(engine.a.peakDb>-55&&engine.b.peakDb>-55);assert.equal(engine.stats.clippedSamples,0);
  await page.getByRole('button',{name:'Music & Audio',exact:true}).click({timeout:15000});
  await page.getByRole('button',{name:'Start from scratch',exact:true}).click();
  await page.getByLabel('Project name',{exact:true}).fill('Acoustic Session Proof');

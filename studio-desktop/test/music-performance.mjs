@@ -6,7 +6,7 @@ import {performancePatches,getPatch,chooseRecording,articulations} from '../web/
 import {emptySession,newInstrumentTrack,newNote,validateSession,musicWav,sessionSeconds} from '../web/music-session.mjs';
 import {applyMastering,analyzeMaster,defaultMastering} from '../web/music-mastering.mjs';
 const manifest=JSON.parse(await readFile(new URL('../web/assets/instruments/acoustic-expansion.json',import.meta.url)));
-assert.equal(performancePatches.length,22);
+assert.equal(performancePatches.length,45);
 const pizz=getPatch('violin-pizz');assert.equal(articulations(pizz.id).length,3);
 assert.notEqual(chooseRecording(pizz,72,.15).velocityLayer,chooseRecording(pizz,72,.9).velocityLayer);
 assert.notEqual(chooseRecording(pizz,72,.9,0).offset,chooseRecording(pizz,72,.9,1).offset);

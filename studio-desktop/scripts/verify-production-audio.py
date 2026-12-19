@@ -13,14 +13,15 @@ catalog=json.loads((label/"catalog.json").read_text())
 for m in catalog["masters"]:
     checked(b"".join((label/p).read_bytes() for p in m["parts"]),m["sha256"],m["bytes"],m["title"])
 directory=assets/"instruments"
-doc=json.loads((directory/"acoustic-expansion.json").read_text())
-packs={}
-for p in doc["packs"]:
-    packs[p["name"]]=(directory/p["name"]).read_bytes()
-    checked(packs[p["name"]],p["sha256"],p["bytes"],p["name"])
 count=0
-for p in doc["patches"]:
-    for s in p["samples"]:
-        checked(packs[s["pack"]][s["offset"]:s["offset"]+s["bytes"]],s["sha256"],s["bytes"],s["source"])
-        count+=1
+for manifest in ("acoustic-expansion.json","caribbean.json"):
+    doc=json.loads((directory/manifest).read_text())
+    packs={}
+    for p in doc["packs"]:
+        packs[p["name"]]=(directory/p["name"]).read_bytes()
+        checked(packs[p["name"]],p["sha256"],p["bytes"],p["name"])
+    for p in doc["patches"]:
+        for s in p["samples"]:
+            checked(packs[s["pack"]][s["offset"]:s["offset"]+s["bytes"]],s["sha256"],s["bytes"],s["source"])
+            count+=1
 print("Verified",len(catalog["masters"]),"label masters and",count,"acoustic recordings.")

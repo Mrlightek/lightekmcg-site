@@ -1,5 +1,6 @@
 import {getPatch,articulations,scheduleInstrument} from './acoustic-performance.mjs';
 import {validateMastering,connectMaster,applyMastering} from './music-mastering.mjs';
+import {defaultTrackFX,validateTrackProduction,validateArrangement,applyAutomation,createRoomBus,connectTrackEffects} from './music-production.mjs';
 // Native, offline stereo sessions. Project data owns source references, regions and mixer.
 // Built-in recordings are label masters, not falsely labelled isolated instrument stems.
 export const musicRate=48000, maxSessionSeconds=300;
@@ -15,11 +16,11 @@ export function newInstrumentTrack(patch,source=null,root=60){
 }
 export const newNote=(pitch,beat,length=.5,velocity=.76)=>({id:uid(),pitch,beat,length,velocity});
 export const newClip=(source,start=0)=>({id:uid(),sourceId:source.id,start,in:0,out:source.duration,rate:1,gainDb:0,fadeIn:0,fadeOut:0});
-export function sessionSeconds(s){const tempo=s.tempo??90;return Math.max(0,...s.tracks.flatMap(t=>[...t.clips.map(c=>c.start+(c.out-c.in)/c.rate),...(t.performance?.notes??[]).map(n=>(n.beat+n.length)*60/tempo)]));}
+export function sessionSeconds(s){const tempo=s.tempo??90;return Math.max(0,(s.lengthBeats??0)*60/tempo,...s.tracks.flatMap(t=>[...t.clips.map(c=>c.start+(c.out-c.in)/c.rate),...(t.performance?.notes??[]).map(n=>Math.max(0,n.beat*60/tempo+(n.offsetMs??0)/1000)+n.length*60/tempo)]))+(s.tail??0);}
 export function validateSession(s){
   if(!s||s.version!==1||!Array.isArray(s.sources)||s.sources.length>40||!Array.isArray(s.tracks)||s.tracks.length>16||
     !safeNum(s.masterDb,-48,12)||typeof s.pictureEnabled!=='boolean'||!safeNum(s.pictureOffset,0,maxSessionSeconds))fail('Invalid music session.');
-  if(!safeNum(s.tempo??90,40,240))fail('Invalid session tempo.');validateMastering(s.mastering);
+  if(!safeNum(s.tempo??90,40,240))fail('Invalid session tempo.');validateMastering(s.mastering);validateArrangement(s);
   const ids=new Set(),sources=new Map();let bytes=0;
   for(const a of s.sources){
     if(!safeText(a.id)||ids.has(a.id)||!safeText(a.title)||!safeNum(a.duration,.01,maxSessionSeconds))fail('Invalid source recording.');
@@ -32,12 +33,12 @@ export function validateSession(s){
   for(const t of s.tracks){
     if(!safeText(t.id)||ids.has(t.id)||!safeText(t.name)||!safeNum(t.gainDb,-48,12)||!safeNum(t.pan,-1,1)||
       !['low','mid','high'].every(k=>safeNum(t[k],-18,18))||!['compress','mute','solo'].every(k=>typeof t[k]==='boolean')||!Array.isArray(t.clips))fail('Invalid mixer channel.');
-    ids.add(t.id);
+    ids.add(t.id);validateTrackProduction(t);
     if(t.performance!==undefined){
       const perf=t.performance,patch=perf&&getPatch(perf.patch);
       if(!perf||(!patch&&(perf.patch!=='custom'||!sources.has(perf.sourceId)||!Number.isInteger(perf.root)||!safeNum(perf.root,0,127)))||!Array.isArray(perf.notes))fail('Invalid instrument track.');
       for(const n of perf.notes){
-        if(++notes>4096||!safeText(n.id)||ids.has(n.id)||!Number.isInteger(n.pitch)||!safeNum(n.pitch,0,127)||!safeNum(n.beat,0,1200)||!safeNum(n.length,.03125,64)||!safeNum(n.velocity,.01,1)||(n.articulation!==undefined&&(!patch||!articulations(perf.patch).some(a=>a.id===n.articulation))))fail('Invalid piano-roll note.');
+        if(++notes>4096||!safeText(n.id)||ids.has(n.id)||!Number.isInteger(n.pitch)||!safeNum(n.pitch,0,127)||!safeNum(n.beat,0,1200)||!safeNum(n.length,.03125,64)||!safeNum(n.velocity,.01,1)||(n.offsetMs!==undefined&&!safeNum(n.offsetMs,-80,80))||(n.articulation!==undefined&&(!patch||!articulations(perf.patch).some(a=>a.id===n.articulation))))fail('Invalid piano-roll note.');
         ids.add(n.id);
       }
     }
@@ -49,6 +50,7 @@ export function validateSession(s){
       ids.add(c.id);
     }
   }
+  if(s.markers?.some(m=>m.beat*60/(s.tempo??90)>=sessionSeconds(s)-(s.tail??0)))fail('Section markers must fall inside the arrangement.');
   if(sessionSeconds(s)>maxSessionSeconds+.00001)fail('Keep music sessions within five minutes.');
   return s;
 }
@@ -99,21 +101,24 @@ const db=x=>10**(x/20);
 export async function renderMusicSession(s,{from=0,duration=null,onlyTrack=null}={}){
   validateSession(s);const seconds=duration??Math.max(.02,sessionSeconds(s)-from);
   if(!safeNum(from,0,300)||!safeNum(seconds,.01,300))fail('Invalid output range.');
+  // Preserve nearby room and delay tails when starting playback or a bounce from a section.
+  const trim=from>0&&s.tracks.some(t=>t.fx?.reverb||t.fx?.delay)?Math.min(4,from):0;from-=trim;const renderSeconds=seconds+trim;
   const Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext;
-  const out=new Offline(2,Math.max(1,Math.round(seconds*musicRate)),musicRate),master=out.createGain();master.gain.value=db(onlyTrack?0:s.masterDb);connectMaster(out,master,out.destination,onlyTrack?undefined:s.mastering);
+  const out=new Offline(2,Math.max(1,Math.round(renderSeconds*musicRate)),musicRate),master=out.createGain();master.gain.value=db(onlyTrack?0:s.masterDb);connectMaster(out,master,out.destination,onlyTrack?undefined:s.mastering);
   const tracks=s.tracks.filter(t=>onlyTrack?t.id===onlyTrack:!t.mute&&(!s.tracks.some(t=>t.solo)||t.solo));
   const sourceMap=new Map(s.sources.map(a=>[a.id,a]));
+  const room=tracks.some(t=>t.fx?.reverb)?createRoomBus(out,master):null;
   for(const t of tracks){
-    const input=out.createGain(),gain=out.createGain();gain.gain.value=db(t.gainDb);
+    const input=out.createGain(),gain=out.createGain();applyAutomation(gain.gain,t.automation?.gain,t.gainDb,s.tempo??90,from,renderSeconds,db);
     let tail=input;
     for(const [type,frequency,value,q] of [['lowshelf',120,t.low,1],['peaking',1200,t.mid,.8],['highshelf',6500,t.high,1]]){
       if(!value)continue;const f=out.createBiquadFilter();f.type=type;f.frequency.value=frequency;f.gain.value=value;f.Q.value=q;tail.connect(f);tail=f;
     }
-    if(t.compress){const c=out.createDynamicsCompressor();c.threshold.value=-18;c.ratio.value=3;c.attack.value=.02;c.release.value=.18;tail.connect(c);tail=c;}
-    const pan=out.createStereoPanner();pan.pan.value=t.pan;tail.connect(pan);pan.connect(gain);gain.connect(master);
-    await scheduleInstrument(out,input,t,{tempo:s.tempo??90,from,seconds,decodeBytes,decodeSource:decodeMusicSource,sources:sourceMap});
+    if(t.compress){const c=out.createDynamicsCompressor();c.threshold.value=t.fx?.threshold??-18;c.ratio.value=t.fx?.ratio??3;c.attack.value=.02;c.release.value=.18;tail.connect(c);tail=c;}
+    const pan=out.createStereoPanner();applyAutomation(pan.pan,t.automation?.pan,t.pan,s.tempo??90,from,renderSeconds);tail.connect(pan);pan.connect(gain);connectTrackEffects(out,gain,master,t,room,s.tempo??90);
+    await scheduleInstrument(out,input,t,{tempo:s.tempo??90,from,seconds:renderSeconds,decodeBytes,decodeSource:decodeMusicSource,sources:sourceMap});
     for(const c of t.clips){
-      const length=(c.out-c.in)/c.rate,end=c.start+length,first=Math.max(from,c.start),last=Math.min(from+seconds,end);if(last<=first)continue;
+      const length=(c.out-c.in)/c.rate,end=c.start+length,first=Math.max(from,c.start),last=Math.min(from+renderSeconds,end);if(last<=first)continue;
       const asset=sourceMap.get(c.sourceId),buffer=await decodeMusicSource(asset),src=out.createBufferSource(),envelope=out.createGain();
       const elapsed=first-c.start,at=first-from,finish=last-from;
       const env=t=>db(c.gainDb)*Math.min(1,c.fadeIn?t/c.fadeIn:1,c.fadeOut?(length-t)/c.fadeOut:1);
@@ -124,7 +129,9 @@ export async function renderMusicSession(s,{from=0,duration=null,onlyTrack=null}
       const available=Math.min((last-first)*c.rate,buffer.duration-c.in-elapsed*c.rate);if(available>0)src.start(at,c.in+elapsed*c.rate,available);
     }
   }
-  const audio=await out.startRendering();return onlyTrack?audio:applyMastering(audio,s.mastering);
+  let audio=await out.startRendering();
+  if(trim){const n=Math.max(1,Math.round(seconds*musicRate)),at=Math.round(trim*musicRate),b=out.createBuffer(2,n,musicRate);for(let c=0;c<2;c++)b.getChannelData(c).set(audio.getChannelData(c).subarray(at,at+n));audio=b;}
+  return onlyTrack?audio:applyMastering(audio,s.mastering);
 }
 export function musicWav(audio,{bits=16}={}){
   if(![16,24].includes(bits))throw Error('Choose 16 or 24-bit PCM.');
@@ -134,9 +141,9 @@ export function musicWav(audio,{bits=16}={}){
   for(let i=0;i<frames;i++)for(let k=0;k<count;k++){const x=ch[k][i];peak=Math.max(peak,Math.abs(x));const q=Math.round(Math.min(1,Math.max(-1,x))*(bits===16?32767:8388607));if(bits===16)v.setInt16(at,q,true);else{v.setUint8(at,q&255);v.setUint8(at+1,(q>>8)&255);v.setUint8(at+2,(q>>16)&255);}at+=bytes;}
   const blob=new Blob([b],{type:'audio/wav'});return {blob,peak};
 }
-export async function playMusicSession(session,from=0,onlyTrack=null){
-  const ctx=audioClock();await ctx.resume();const audio=await renderMusicSession(session,{from,onlyTrack});const src=ctx.createBufferSource();src.buffer=audio;src.connect(ctx.destination);const started=ctx.currentTime;src.start();let ended=false;src.onended=()=>{ended=true;src.disconnect();};
-  return {stop:()=>{if(!ended){try{src.stop();}catch{}}},audio,position:()=>from+ctx.currentTime-started};
+export async function playMusicSession(session,from=0,onlyTrack=null,{duration=null,loop=false}={}){
+  const ctx=audioClock();await ctx.resume();const audio=await renderMusicSession(session,{from,onlyTrack,duration});const src=ctx.createBufferSource();src.buffer=audio;src.loop=loop;src.connect(ctx.destination);const started=ctx.currentTime;src.start();let ended=false;src.onended=()=>{ended=true;src.disconnect();};
+  return {stop:()=>{if(!ended){try{src.stop();}catch{}}},audio,position:()=>from+(loop?(ctx.currentTime-started)%audio.duration:ctx.currentTime-started)};
 }
 export async function extractMusicSample(asset,clip){
   const t=newTrack('Sample');t.clips=[{...clip,sourceId:asset.id,start:0}];const s={...emptySession(),sources:[asset],tracks:[t]};return renderMusicSession(s);

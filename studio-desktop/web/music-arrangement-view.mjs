@@ -1,0 +1,19 @@
+import {defaultTrackFX} from './music-production.mjs';
+const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const btn=(name,key,val='',disabled=false)=>'<button type="button" data-music-action="'+key+'" value="'+esc(val)+'" '+(disabled?'disabled':'')+'>'+esc(name)+'</button>';
+const field=(label,key,val,min,max,step='any')=>'<label>'+label+'<input type="number" aria-label="'+label+'" data-music-field="'+key+'" value="'+Number(val.toFixed(4))+'" min="'+min+'" max="'+max+'" step="'+step+'"></label>';
+export function arrangementControls(s,{section=0,history={},sessionSeconds=0}={}){
+ const markers=s.markers??[],beats=(sessionSeconds-(s.tail??0))*(s.tempo??90)/60,scale=Math.max(1,beats);
+ return '<section class="music-arrangement-controls"><header class="session-head"><h3>Arrangement</h3><div class="actions">'+btn('Undo music edit','music-undo','',!history.undo)+btn('Redo music edit','music-redo','',!history.redo)+btn('Save reusable session','session-save')+'<label class="session-upload">Load session<input type="file" accept=".ltkmusic,application/json" data-session-import></label></div></header>'+
+ '<div class="actions">'+btn('Load Midnight Mas · editable production','load-original')+'</div>'+
+ '<div class="session-fields">'+field('Arrangement length (beats)','lengthBeats',s.lengthBeats??0,0,1200,.25)+field('Effect tail (s)','tail',s.tail??0,0,5,.05)+'</div>'+
+ '<div class="music-section-strip">'+markers.map((m,i)=>'<button type="button" data-music-action="select-section" value="'+i+'" aria-pressed="'+(i===section)+'" style="flex:'+Math.max(1,((markers[i+1]?.beat??scale)-m.beat))+'"><strong>'+esc(m.name)+'</strong><small>Bar '+(m.beat/4+1).toFixed(1)+'</small></button>').join('')+'</div>'+
+ '<div class="session-fields"><label>Marker name<input id="music-section-name" maxlength="60" placeholder="New section"></label>'+btn('Add marker at cursor','marker-add')+btn('Remove selected marker','marker-delete','',!markers[section])+btn('Play section','section-play','',!markers[section])+btn('Loop section','section-loop','',!markers[section])+btn('Export section WAV','section-bounce','',!markers[section])+'</div></section>';
+}
+export function trackProduction(t,tempo,cursor){
+ const f=t.fx??defaultTrackFX();
+ const points=Object.entries(t.automation??{}).flatMap(([key,list])=>list.map(p=>({key,...p})));
+ return '<section class="music-track-production"><h3>Channel processing & automation</h3><div class="session-fields">'+field('High-pass (Hz)','fx-highpass',f.highpass,0,2000,1)+field('Room reverb send','fx-reverb',f.reverb,0,1,.01)+field('Delay send','fx-delay',f.delay,0,1,.01)+field('Delay time (beats)','fx-delayBeats',f.delayBeats,.125,2,.125)+field('Delay feedback','fx-feedback',f.feedback,0,.65,.01)+field('Compressor threshold (dB)','fx-threshold',f.threshold,-48,0,.1)+field('Compressor ratio','fx-ratio',f.ratio,1,12,.1)+'</div>'+
+ '<div class="session-fields"><label>Automation parameter<select id="music-auto-key" aria-label="Automation parameter"><option value="gain">Gain (dB)</option><option value="pan">Stereo pan</option></select></label><label>Automation beat<input type="number" id="music-auto-beat" aria-label="Automation beat" min="0" max="1200" step="any" value="'+Number((cursor*tempo/60).toFixed(3))+'"></label><label>Automation value<input type="number" id="music-auto-value" aria-label="Automation value" step="any" value="'+t.gainDb+'"></label>'+btn('Set automation point','auto-point')+'</div>'+
+ (points.length?'<div class="music-automation-points">'+points.map(p=>'<span>'+esc(p.key==='gain'?'Gain':'Pan')+' · '+p.beat.toFixed(2)+' → '+p.value+' '+btn('Remove','auto-remove',p.key+':'+p.beat)+'</span>').join('')+'</div>':'<p>Set gain or pan points to interpolate across the arrangement.</p>')+'</section>';
+}

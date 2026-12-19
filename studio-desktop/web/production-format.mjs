@@ -30,4 +30,19 @@ export function readPack(value){
 export function validateProduction(project){
   if(project.showBible!==undefined)readBible(project.showBible);
   if(project.productionPack!==undefined)readPack(project.productionPack);
+  const starter=project.productionStarter;
+  if(starter!==undefined){
+    const sceneIds=new Set(Array.isArray(project.creativeCanvas?.scenes)?project.creativeCanvas.scenes.map(scene=>scene?.id):[]);
+    if(!starter||!string(starter.key,100)||!Number.isInteger(starter.revision)||starter.revision<1||
+      !Number.isInteger(starter.episode)||!finite(starter.episode,1,999)||!finite(starter.plannedSeconds,1,60)||
+      !['not-required','awaiting-reviewed-source'].includes(starter.recap)||
+      !Array.isArray(starter.sections)||!starter.sections.length||starter.sections.length>48||
+      starter.sections.some(section=>!section||!sceneIds.has(section.scene)||!['opening','story','closing','score','location'].includes(section.role))||
+      new Set(starter.sections.map(section=>section.scene)).size!==starter.sections.length||
+      !Array.isArray(starter.reusableSequences)||![0,2].includes(starter.reusableSequences.length)||
+      starter.reusableSequences.some((item,index)=>!item||item.role!==['opening','closing'][index]||!string(item.revision,100))||
+      !Array.isArray(starter.provenance)||starter.provenance.length>8||
+      starter.provenance.some(item=>!string(item,200)))
+      throw new Error('The production starter has invalid sequence links or provenance.');
+  }
 }

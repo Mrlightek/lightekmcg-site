@@ -85,6 +85,8 @@ export function readSequence(document) {
     }
     ids.add(clip.id);
   }
+  if(document.component&&(!document.clips.length||document.clips.length>4||sequenceFrames(document.clips)>60*fps))
+    throw new Error('A reusable recap must contain between one and four short excerpts.');
   if(sequenceFrames(document.clips)>limits.frames)throw new Error('This edit exceeds its duration limit. Trim a clip or start another sequence.');
   if(document.editorial!==undefined){
     if(!document.editorial)throw new Error('The sequence has invalid editorial tracks.');

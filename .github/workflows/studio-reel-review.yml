@@ -1,0 +1,45 @@
+name: Studio Reel review build
+
+on:
+  push:
+    branches: [studio/reel-production-review]
+    paths:
+      - 'studio-desktop/**'
+      - '.github/workflows/studio-reel-review.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: studio-reel-review-build
+  cancel-in-progress: true
+
+jobs:
+  mac-review:
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify the W1 operation contracts
+        run: |
+          node studio-desktop/test/creative-actions.mjs
+          node studio-desktop/test/creative-canvas.mjs
+          node studio-desktop/test/production-starter.mjs
+          node studio-desktop/test/visual-handoff.mjs
+      - name: Build the universal macOS 11 review app
+        run: bash studio-desktop/macos/Build-Lightek-Studio.command --universal --build-only
+      - name: Package the verified app for private review
+        run: |
+          codesign --verify --strict 'studio-desktop/Lightek Studio.app'
+          ditto -c -k --sequesterRsrc --keepParent 'studio-desktop/Lightek Studio.app' "$RUNNER_TEMP/Lightek-Studio-Reel-Mac.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Lightek-Studio-Reel-Mac
+          path: ${{ runner.temp }}/Lightek-Studio-Reel-Mac.zip
+          if-no-files-found: error
+          retention-days: 14

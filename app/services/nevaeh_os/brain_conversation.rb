@@ -24,14 +24,14 @@ module NevaehOs
       return unless text.is_a?(String) && text.length <= 4_000
 
       prompt = text.strip.sub(/\A(?:hey |hi )?nevaeh[,:]\s*/i, "").sub(/\Aplease\s+/i, "")
-      if (local = /\A(?:prepare|spin up|create) (?:a )?(?:local )?server ([a-z0-9][a-z0-9-]{2,31}) on (?:my mac|utm) with ([1-4]) (?:gib|gb) (?:of )?ram and (\d{2}) (?:gib|gb) (?:of )?(?:disk|storage)(?: and ([1-4]) (?:cpus|cores))?[.!?]?\z/i.match(prompt))
+      if (local = /\A(?:prepare|spin up|create) (?:a )?(?:local )?server ([a-z0-9][a-z0-9-]{2,31}) on (?:my mac|utm) with ([1-4]) (?:gib|gb) (?:of )?ram and (\d{2}) (?:gib|gb) (?:of )?(?:disk|storage)(?: and ([1-4]) (?:cpus|cores))?( and enroll)?[.!?]?\z/i.match(prompt))
         cap = Gatekeeper::CloudProvisioning::CAPABILITY
         Agents.authorize!({"kind" => "capability", "intent" => cap, "agent_id" => agent.id}, actor) if agent
         return response("Switch to Converse or Operate to prepare a server.", cap, nil, "planned") unless %w[converse operate 0 1].include?(mode.to_s)
         request = Gatekeeper::LocalUtmProvisioning.prepare!(actor: actor, label: local[1].downcase,
-          memory_mib: local[2].to_i * 1024, disk_gib: local[3].to_i, cpu_count: (local[4] || "2").to_i, request_key: request_key)
+          memory_mib: local[2].to_i * 1024, disk_gib: local[3].to_i, cpu_count: (local[4] || "2").to_i, request_key: request_key, enroll: local[5].present?)
         result = Gatekeeper::LocalUtmProvisioning.summary(request)
-        return response("Local server #{request.node_label}: #{request.execution_status.humanize.downcase}. Review the plan before creation. No provider purchase; guest enrollment is not verified.", cap, result, result.fetch(:status))
+        return response("Local server #{request.node_label}: #{request.execution_status.humanize.downcase}. Review the plan before creation. No provider purchase. Enrollment: #{result.fetch(:enrollment_status).humanize.downcase}.", cap, result, result.fetch(:status))
       end
 
       if (tracking_local = /\A(?:track|review) local server ([a-z0-9][a-z0-9-]{2,31})[.!?]?\z/i.match(prompt))
@@ -41,7 +41,7 @@ module NevaehOs
         request = Gatekeeper::LocalUtmProvisioning.scope(actor).where(node_label: tracking_local[1].downcase).order(id: :desc).first
         raise ArgumentError, "No local server request found." unless request
         result = Gatekeeper::LocalUtmProvisioning.summary(request)
-        return response("Local server #{request.node_label}: #{request.execution_status.humanize.downcase}. Guest enrollment is not verified. Review its receipt.", cap, result, result.fetch(:status))
+        return response("Local server #{request.node_label}: #{request.execution_status.humanize.downcase}. Enrollment: #{result.fetch(:enrollment_status).humanize.downcase}. Review its receipt.", cap, result, result.fetch(:status))
       end
 
       if (named = /\A(?:how is|check health of|check the health of|show status of) server ([a-z0-9][a-z0-9.-]{0,62})[?!]?\z/i.match(prompt))
@@ -402,3 +402,4 @@ module NevaehOs
     end
   end
 end
+

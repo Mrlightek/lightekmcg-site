@@ -71,3 +71,5 @@ jobs:
           python studio-desktop/test/lmmi-mission-001-2-listening-review.py
           python studio-desktop/test/lmmi-mission-001-2-blind-audition.py
           python studio-desktop/test/lmmi-mission-001-2-adaptive-vocal.py
+          node --test studio-desktop/test/lmmi-mission-001-2-self-diagnosis.mjs
+          python studio-desktop/test/lmmi-mission-001-2-diagnosis-receipts.py

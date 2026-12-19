@@ -1,210 +1,161 @@
 #!/usr/bin/env python3
-"""The Gate — Dominion: original slow, deliberate cinematic hip-hop cue.
-48 kHz stereo PCM. No sample packs, MIDI, copyrighted references or remote AI.
-Generate: python lmmi-guardian-strike-score.py OUT.wav [--stems DIR]
-The eight-second scene cue points are identical to Guardian's default timeline.
+"""The Gate — Dread. Original low-register cinematic hip-hop score.
+Deterministic local synthesis; no MIDI, external samples, or remote generation.
+48 kHz stereo PCM, exact eight-second Guardian strike choreography.
 """
-import argparse, pathlib, wave, json
+import argparse, json, pathlib, wave
 import numpy as np
 from scipy import signal, ndimage
 p=argparse.ArgumentParser();p.add_argument("output");p.add_argument("--stems");p.add_argument("--events");a=p.parse_args()
-SR=48000;N=8*SR;R=np.random.default_rng(43188);T=np.arange(N)/SR
+SR=48000;N=8*SR;T=np.arange(N)/SR;R=np.random.default_rng(71428)
 CUES={"pressure":[.612,1.206,1.737],"material":1.8,"kneeling":4.10,"strike":4.55,"title_hold":6.25}
-BEAT=CUES["strike"]/6  # 4.55 s is exactly beat 3 of bar two.
-BPM=60/BEAT
-SWING=.54  # constant, restrained placement of the single pickup
-events=[]
-def grid(b):
- whole=int(b);fraction=b-whole
- return (whole+(SWING if abs(fraction-.5)<1e-8 else fraction))*BEAT
-tracks={k:np.zeros((N,2),dtype=np.float64) for k in ["drums","bass","orchestral_texture","lament","pressure","lightning","room"]}
-def t(d):return np.arange(round(SR*d))/SR
-def hz(note):return 440*2**((note-69)/12)
-def bp(x,lo,hi,order=2):return signal.sosfilt(signal.butter(order,[lo,hi],fs=SR,btype="bandpass",output="sos"),x)
-def lp(x,f,order=2):return signal.sosfilt(signal.butter(order,f,fs=SR,btype="lowpass",output="sos"),x)
+BEAT=CUES["strike"]/6;BPM=60/BEAT;SWING=.54
+tracks={k:np.zeros((N,2)) for k in ("drums","bass","low_strings","low_brass","pressure","lightning","chamber")}
+events=[];harmony=[];kicks=[]
+def t(d):return np.arange(round(d*SR))/SR
+def hz(n):return 440*2**((n-69)/12)
 def hp(x,f,order=2):return signal.sosfilt(signal.butter(order,f,fs=SR,btype="highpass",output="sos"),x)
-def norm(x):return x/max(np.max(np.abs(x)),1e-8)
-def env(x,attack,release,end=None):
- end=x[-1]+1/SR if end is None else end
- return np.minimum(1,x/max(attack,1/SR))*np.minimum(1,np.maximum(0,end-x)/max(release,1/SR))
-def add(track,src,at,level=1,pan=0):
- start=max(0,round(at*SR));l=min(len(src),N-start)
- if l<=0:return
- if src.ndim==1:
-  v=np.array([np.cos((pan+1)*np.pi/4),np.sin((pan+1)*np.pi/4)]) # equal power
-  tracks[track][start:start+l]+=src[:l,None]*v*level
- else:tracks[track][start:start+l]+=src[:l]*level
-def shaped_noise(t0,lo,hi):return norm(bp(R.standard_normal(len(t0)),lo,hi))
-def sat(x,drive):return np.tanh(drive*x)/np.tanh(drive)
-# Realistic short transient layers: broad-noise beater, shell and low membrane.
-# The sub tail is separate and mono-compatible; no pitched cartoon bounces.
-kicks=[]
-def kick(at,level,deep=1):
- q=t(.43)
- f=46+7*deep
- phase=2*np.pi*(f*q+83*.031*(1-np.exp(-q/.031))+28*.006*(1-np.exp(-q/.006)))
- membrane=np.sin(phase)*np.exp(-q/.135)
- thud=.38*np.sin(2*np.pi*(111*q+62*.012*(1-np.exp(-q/.012)))+.25)*np.exp(-q/.040)
- click=.10*shaped_noise(q,820,3550)*np.exp(-q/.009)
- x=sat((membrane+thud+click)*(1-np.exp(-q/.0012)),1.8)
- add("drums",norm(x),at,level);kicks.append(at)
+def lp(x,f,order=2):return signal.sosfilt(signal.butter(order,f,fs=SR,btype="lowpass",output="sos"),x)
+def bp(x,l,h,order=2):return signal.sosfilt(signal.butter(order,[l,h],fs=SR,btype="bandpass",output="sos"),x)
+def norm(x):return x/max(1e-8,np.max(np.abs(x)))
+def sat(x,d):return np.tanh(x*d)/np.tanh(d)
+def ramp(x):return .5-.5*np.cos(np.pi*np.clip(x,0,1))
+def env(q,attack,release):return ramp(q/attack)*ramp((q[-1]+1/SR-q)/release)
+def noise(q,l,h):return norm(bp(R.standard_normal(len(q)),l,h))
+def add(track,x,at,level=1,pan=0):
+ i=round(at*SR);n=min(N-i,len(x))
+ if n<=0:return
+ if x.ndim==1:x=x[:,None]*np.array([np.cos((pan+1)*np.pi/4),np.sin((pan+1)*np.pi/4)])
+ tracks[track][i:i+n]+=x[:n]*level
+def grid(b):
+ i=int(b);return (i+(SWING if abs(b-i-.5)<1e-8 else b-i))*BEAT
+# Acoustic-style membrane, beater and shell; a close, heavy kick with little click.
+def kick(at,level):
+ q=t(.46);ph=2*np.pi*(43*q+76*.028*(1-np.exp(-q/.028)))
+ skin=np.sin(ph)*np.exp(-q/.135)
+ shell=.30*np.sin(2*np.pi*(87*q+36*.017*(1-np.exp(-q/.017)))+.6)*np.exp(-q/.046)
+ hit=.12*noise(q,180,1800)*np.exp(-q/.012)
+ add("drums",norm(sat((skin+shell+hit)*(1-np.exp(-q/.002)),1.6)),at,level);kicks.append(at)
 def snare(at,level):
- q=t(.38)
- shell=(np.sin(2*np.pi*(177*q+38*.021*(1-np.exp(-q/.021))))+.26*np.sin(2*np.pi*289*q+.43))*np.exp(-q/.072)
- wire=shaped_noise(q,1180,8700)*np.exp(-q/.066)
- crack=shaped_noise(q,2300,11800)*np.exp(-q/.009)
- x=sat((.53*shell+.95*wire+.30*crack)*(1-np.exp(-q/.0013)),1.65)
- add("drums",norm(x),at,level,-.015)
- # Dense early reflections on the snare, not a cheap repeating echo.
- for dt,g,pan in [(.012,.10,-.44),(.019,.09,.47),(.036,.07,.25),(.071,.045,-.30)]:
-  add("room",lp(x,3500),at+dt,level*g,pan)
-def hat(at,level,pan,open_=False):
- q=t(.21 if open_ else .085)
- n=shaped_noise(q,5500,13500);partials=sum(np.sin(2*np.pi*f*q+R.uniform(0,6.28)) for f in [6931,8236,9127,11333,12801])/5
- x=(.77*n+.23*partials)*np.exp(-q/(.070 if open_ else .023))*(1-np.exp(-q/.0012))
- add("drums",norm(x),at,level,pan)
-def bass(at,note,d,level):
- q=t(d);f=hz(note)
- ph=2*np.pi*(f*q+3.5*.023*(1-np.exp(-q/.023)))
- # Saturated upper harmonics make the note felt on speakers without a sub.
- sub=np.sin(ph)
- grit=np.sin(ph*2+.25)*.32+np.sin(ph*3+.76)*.18+np.sin(ph*4+.1)*.083
- x=sat(sub+grit,1.55)*env(q,.010,.095)*(.69+.31*np.exp(-q/.44))
- add("bass",x,at,level)
-# Dense sampled-score-like low brass texture, intentionally non-MIDI and
-# non-melodic. Six simulated resonant layers are independently detuned and
-# filtered. Chops and short tails leave room for the kick and sub.
-def dark_stab(at,notes,d,level,spread=.50):
- q=t(d);voices=[]
- for j,n in enumerate(notes):
-  f=hz(n);v=np.zeros(len(q))
-  for k,det in enumerate([-.006,-.001,.0038,.007]):
-   phase=2*np.pi*f*(1+det)*q+(.14+.04*k)*np.sin(2*np.pi*(4.7+.19*k)*q+R.uniform(0,6.28))+R.uniform(0,6.28)
-   for h in range(1,17):
-    # Broad resonant radiation around lower mids, no whistle/bright melody.
-    amp=(.95*np.exp(-((f*h-260)/220)**2)+.56*np.exp(-((f*h-670)/440)**2)+.19)/h**.83
-    v+=amp*np.sin(phase*h)
-  v=norm(bp(sat(v/4.0,1.8),85,1740))
-  breath=.08*shaped_noise(q,190,1300)*(1-np.exp(-q/.056))
-  swell=(1-np.exp(-q/.028))*np.exp(-q/(d*.73))*env(q,.003,min(.16,d*.3))
-  add("orchestral_texture",(v+breath)*swell,at,level/np.sqrt(len(notes)),(-1+2*j/max(1,len(notes)-1))*spread)
-def pressure(at,level,idx):
- q=t(.63);f=38+idx*2
- phase=2*np.pi*(f*q+24*.065*(1-np.exp(-q/.065)))
- deep=(np.sin(phase)+.20*np.sin(phase*2+.5))*np.exp(-q/.16)
- # Air compressed through the chamber's low resonances, felt more than heard.
- air=shaped_noise(q,42,220)*np.exp(-q/.21)
- attack=(1-np.exp(-q/.040))
- add("pressure",sat((deep*.89+air*.41)*attack,1.45),at,level)
- wide=shaped_noise(q,185,920)*np.exp(-q/.145)*attack
- add("room",wide,at,.075*level,-.48);add("room",wide[::-1]*np.exp(-q/.08),at+.022,.030*level,.48)
-# Restrained, dark ambience rather than synthetic tune.
-q=t(8);slow=.5+.5*np.sin(2*np.pi*.125*q+.7);drone=(np.sin(2*np.pi*hz(27)*q)+.19*np.sin(2*np.pi*hz(27)*2*q+.7))
-add("bass",drone*env(q,.25,.52)*(.48+.22*slow),0,.085)
-air=norm(bp(R.normal(0,1,len(q)),65,420))
-add("room",air*env(q,.14,.58)*(.75+.25*slow),0,.05,-.28)
-# Visual shocks are independent sound effects, not off-grid kick drums.
-# Their smoother attacks sit UNDER the repeating beat.
-for i,(at,v) in enumerate(zip(CUES["pressure"],[.22,.28,.35])):
- pressure(at,v,i)
-# ONE slow, imposing drum pocket. The same sparse pattern, with a single
-# understated pickup, repeats every four beats. No dense hat subdivisions,
-# fills, acceleration or tempo change at the title.
-def schedule(kind,beat,level,**kw):
- at=grid(beat)
+ q=t(.35)
+ shell=(np.sin(2*np.pi*(132*q+33*.021*(1-np.exp(-q/.021))))+.37*np.sin(2*np.pi*211*q+.31))*np.exp(-q/.087)
+ wire=noise(q,470,6100)*np.exp(-q/.079)
+ clack=noise(q,740,4300)*np.exp(-q/.021)
+ x=norm(sat((.71*shell+.61*wire+.32*clack)*(1-np.exp(-q/.0018)),1.45))
+ add("drums",x,at,level)
+ for dt,g,pan in [(.011,.12,-.48),(.024,.09,.53),(.046,.054,-.3)]:
+  add("chamber",lp(x,2900),at+dt,g*level,pan)
+def schedule(kind,b,level):
+ at=grid(b)
  if at>=7.72:return
- events.append({"kind":kind,"beat":beat,"seconds":round(at,8),"level":level})
- if kind=="kick":kick(at,level,1)
- elif kind=="snare":snare(at,level)
- elif kind=="hat":hat(at,level,kw.get("pan",0),False)
+ events.append({"kind":kind,"beat":b,"seconds":round(at,8),"level":level})
+ if kind=="kick":kick(at,level)
+ else:snare(at,level)
+# Same deliberate pocket throughout. No hats, rolls, or accelerated ending.
 for bar in range(3):
- b=bar*4
- for step,level in [(0,.76),(2,.72),(3.5,.32)]:
-  schedule("kick",b+step,level)
- for step,level in [(1,.56),(3,.58)]:
-  schedule("snare",b+step,level)
- for step,level,pan in [(0,.048,-.22),(2,.041,.24)]:
-  schedule("hat",b+step,level,pan=pan)
-# Mournful harmonic voice, not a brighter melody or busy orchestral display:
-# rubato-free, descending pitches over a fixed pocket. A low bowed ensemble
-# is voiced in overlapping long notes, with asymmetric vibrato and body
-# resonance rather than a quantized MIDI lead.
-def lament(at,note,d,level,pan):
- q=t(d);f=hz(note)
- for j,det in enumerate([-.0034,.0011,.0042]):
-  phi=2*np.pi*f*(1+det)*q+f*.0021/(3.8+j*.37)*np.sin(2*np.pi*(3.8+j*.37)*q+R.uniform(0,6.28))
-  voice=np.zeros(len(q))
+ for b,v in ((0,.69),(2,.63),(3.5,.23)):schedule("kick",bar*4+b,v)
+ for b,v in ((1,.38),(3,.41)):schedule("snare",bar*4+b,v)
+# A steady pedal tone: NOT a high melody pitched down. Sustain as the dark
+# chords move around it. The saturated second and third harmonics make it
+# translate to speakers that cannot reproduce the 36.7-Hz fundamental.
+q=t(8);f=hz(26);phi=2*np.pi*f*q
+pedal=sat(np.sin(phi)+.36*np.sin(2*phi+.27)+.20*np.sin(3*phi+.64)+.07*np.sin(4*phi+.41),1.45)
+curve=np.interp(q,[0,.62,1.8,3.03,4.1,4.55,5.05,6.25,7.85],[.54,.77,.80,.83,.71,1.,.88,.84,.64])
+add("bass",lp(pedal,490)*env(q,.16,.37)*curve,0,.63)
+# Expressive low bowed resonators, independent irregular pressure and body
+# filters. No keyboard patch, high melodic lead, or uniform synth envelope.
+# All musical pitches are D1..Ab2; upper harmonics supply only timbral body.
+def long_voice(track,n,at,d,level,pan,variant):
+ q=t(d);f=hz(n)
+ # Aperiodic pitch/pressure variation is slow and tiny, not wobbling pitch FX.
+ variation=lp(R.standard_normal(len(q)),3.1);variation=variation/(np.std(variation)+1e-8)
+ phi=2*np.pi*np.cumsum(f*(1+np.clip(variation,-3,3)*.0016)/SR)+R.uniform(0,2*np.pi)
+ v=np.zeros(len(q))
+ if variant=="bow":
   for k in range(1,15):
-   strength=(.55+1.15*np.exp(-((k*f-330)/230)**2)+.45*np.exp(-((k*f-670)/380)**2))/k**1.18
-   voice+=strength*np.sin(k*phi+R.uniform(0,6.28))
-  bowair=.025*shaped_noise(q,230,1460)
-  pressure_shape=(1-np.exp(-q/.17))*env(q,.04,min(.39,d*.36))*(.87+.13*np.sin(2*np.pi*.62*q+j))
-  body=norm(bp(voice,100,1880))*.89+bowair
-  add("lament",body*pressure_shape,at,level/np.sqrt(3),np.clip(pan+(j-1)*.12,-.8,.8))
-# Slow descending minor harmony, never a triumphant major-key resolution.
-# The title strikes exactly on the third beat of the second bar, with the
-# ordinary kick at the same tempo, enhanced by the independent thunder.
-progression=[
- (0,[39,46,54,61],27,.31),
- (2,[37,44,53,56],25,.28),
- (4,[35,42,51,54],23,.32),
- (6,[39,46,53,54,61],27,.43),
- (8,[39,46,54,61],27,.35),
- (10,[39,46,54,61],27,.22),
-]
-for beat,notes,root,vol in progression:
- at=grid(beat)
- if at>=7.72:continue
- dark_stab(at,notes,BEAT*1.82,vol)
- # Bass starts with each two-beat phrase and stays on the same grid.
- bass(at,root,BEAT*1.94,.52 if beat==6 else .40)
-# Long, descending upper-mid shadow of the minor third; interlocking
-# sustained lines supply emotional tension without distracting from drums.
-for beat,note,dur,level,pan in [
- (0,58,2.60,.18,-.39),(2,56,2.55,.20,.30),
- (4,54,2.55,.23,-.35),(6,53,2.65,.24,.37),
- (8,51,2.55,.21,-.40)]:
- lament(grid(beat),note,BEAT*dur,level,pan)
-# A low held note fills the gaps between the descending motif and the kick.
-lament(grid(0),46,BEAT*5.92,.086,.14)
-lament(grid(6),46,BEAT*4.45,.11,.12)
-# A lightning leader's rising electricity, then an original short crack and
-# wide thunder chamber response at the EXACT title strike.
-s=CUES["strike"]
-q=t(.22);rise=(q/.22)**2*env(q,.03,.015)
-add("lightning",shaped_noise(q,350,4700)*rise,s-.22,.055,-.14)
-q=t(1.65)
-crack=shaped_noise(q,650,13800)*np.exp(-q/.022)+.48*shaped_noise(q,270,2700)*np.exp(-q/.087)
-rum=shaped_noise(q,26,145)*np.exp(-q/.41)
-ph=2*np.pi*(35*q+19*.078*(1-np.exp(-q/.078)))
-thunder=(np.sin(ph)+.21*np.sin(ph*2+.3))*np.exp(-q/.40)
-strike=sat((.73*crack+.76*rum+.48*thunder)*(1-np.exp(-q/.0017)),1.48)
-add("lightning",norm(strike),s,.77)
-for dt,g,pan in [(.021,.13,-.6),(.037,.11,.54),(.068,.075,.29),(.116,.05,-.65),(.171,.035,.6)]:
- add("room",lp(strike,1650),s+dt,g,pan)
-# Sidechain the bass against the kicks for controlled impact; keep its low
-# end mono, add width only in the textured high-pass part of the score.
+   # One fundamental and a spectrally DARK bridge resonance.
+   body=(.53+1.2*np.exp(-((k*f-245)/150)**2)+.25*np.exp(-((k*f-510)/180)**2))
+   amp=body/k**1.25*np.exp(-(k*f/840)**2)
+   v+=amp*np.sin(k*phi+R.uniform(0,.8))
+  v=sat(v*.58,1.4)
+  v=norm(bp(v,44,885,2))
+  bow=noise(q,105,720)
+  # low-passed scrape follows slow, uneven bow pressure.
+  pressure=.83+.12*np.sin(2*np.pi*.38*q+R.uniform(0,6.28))+.05*variation
+  x=(v+.075*bow)*pressure
+  e=env(q,min(.48,d*.39),min(.56,d*.42))
+ else:
+  # Breath-driven contrabass horn/reed: broad low-body resonances and dynamic
+  # saturation rather than stacks of synchronized high-pitched oscillators.
+  for k in range(1,12):
+   amp=(.72+.9*np.exp(-((k*f-180)/125)**2)+.44*np.exp(-((k*f-380)/185)**2))/k**1.19*np.exp(-(k*f/690)**2)
+   v+=amp*np.sin(k*phi+R.uniform(0,.46))
+  breath=noise(q,65,485)
+  drive=.85+.60*ramp(q/min(.8,d*.45))
+  x=norm(bp(np.tanh(v*drive),43,740))+.062*breath
+  e=env(q,min(.63,d*.42),min(.78,d*.47))
+ add(track,x*e,at,level,pan)
+def cluster(at,d,notes,level):
+ harmony.append({"seconds":at,"duration":d,"notes":notes,"fundamentalsHz":[round(hz(n),4) for n in notes]})
+ for j,n in enumerate(notes):
+  # Spread individual resonators, but keep the heavy foundation near center.
+  pan=[-.58,.56,-.27,.29][j]
+  for k in range(2):
+   long_voice("low_strings",n,at,d,level*(.54 if k==0 else .38)/np.sqrt(len(notes)),pan*(.9 if k==0 else -.52),"bow")
+  long_voice("low_brass",n,at,d,level*.53/np.sqrt(len(notes)),pan*.43,"horn")
+# The harmony is re-composed around a D pedal. Semitone-clashes + tritone;
+# chromatic motion without a higher melody or a major/heroic resolution.
+# D2/Eb2/Ab2 -> Db2/D2/G2 -> D2/Eb2/Ab2. Overlapping voicings sustain
+# across beats rather than a MIDI-style series of stabs.
+cluster(0,2.30,[38,39,44],.43)
+cluster(1.76,2.95,[37,38,43],.47)
+cluster(4.06,3.94,[38,39,44],.57)
+# One additional low brass entrance under the materialization and strike;
+# the strike itself is a dark reinforcement, never a triumphant major chord.
+long_voice("low_brass",33,1.80,2.61,.19,-.15,"horn")
+long_voice("low_brass",32,4.55,3.45,.30,.13,"horn")
+# Very dark atmospheric chamber floor. Both atmosphere and pressure are
+# unpitched, independently aligned to visual events.
+add("chamber",noise(q,51,330)*env(q,.28,.48),0,.12,-.42)
+add("chamber",noise(q,76,410)*env(q,.40,.52),0,.085,.45)
+for i,(at,level) in enumerate(zip(CUES["pressure"],[.21,.26,.33])):
+ s=t(.68);f=34+i*3
+ ph=2*np.pi*(f*s+15*.1*(1-np.exp(-s/.1)))
+ x=(.8*np.sin(ph)*np.exp(-s/.19)+.4*noise(s,40,180)*np.exp(-s/.25))*ramp(s/.058)
+ add("pressure",sat(x,1.5),at,level)
+# Lightning marks only the title's actual strike. No shrill musical riser.
+s=CUES["strike"];q=t(.18)
+add("lightning",noise(q,170,1900)*ramp(q/.16)*env(q,.02,.008),s-.18,.034,-.1)
+q=t(1.72)
+crack=.72*noise(q,290,5100)*np.exp(-q/.035)+.52*noise(q,110,1300)*np.exp(-q/.12)
+rum=.67*noise(q,25,155)*np.exp(-q/.39)
+thunder=np.sin(2*np.pi*(32*q+18*.061*(1-np.exp(-q/.061))))*np.exp(-q/.41)
+x=norm(sat((crack+rum+.55*thunder)*(1-np.exp(-q/.0021)),1.5))
+add("lightning",x,s,.72)
+for dt,g,pan in [(.023,.13,-.62),(.051,.11,.64),(.096,.075,-.5),(.163,.045,.56)]:
+ add("chamber",lp(x,950),s+dt,g,pan)
+# Focus the sub on the center and let the drums breathe.
 duck=np.ones(N)
 for at in kicks:
- i=round(at*SR);j=min(N,i+round(.19*SR));dt=np.arange(j-i)/SR
- duck[i:j]*=1-.27*np.exp(-dt/.055)
+ i=round(at*SR);j=min(N,i+round(.19*SR));dt=t((j-i)/SR)
+ duck[i:j]*=1-.30*np.exp(-dt/.053)
 tracks["bass"]*=duck[:,None]
-# Rich, diffuse chamber tails, decorrelated stereo, with a stable mono sub.
-for name,amount in [("orchestral_texture",.47),("lament",.62),("drums",.12),("pressure",.13)]:
- dry=tracks[name].copy();wet=np.zeros_like(dry)
- for ii,(dt,g) in enumerate([(.023,.14),(.037,.115),(.058,.096),(.083,.08),(.127,.056),(.169,.047),(.229,.035),(.293,.027),(.373,.018),(.461,.014)]):
-  k=round(dt*SR);u=dry[:-k,::-1] if ii%2 else dry[:-k]
-  wet[k:]+=u*g
- tracks[name]+=wet*amount
-fade=env(T,.045,.29,8)
+# Dense non-periodic stereo chamber impulse response rather than obvious
+# repeats; strictly low-passed tail leaves the sound heavy and close.
+ir_t=t(1.3)
+for name,amount in [("low_strings",.32),("low_brass",.28),("drums",.13),("pressure",.12)]:
+ dry=tracks[name].copy()
+ for ch in range(2):
+  ir=bp(R.standard_normal(len(ir_t)),95,1050)*np.exp(-ir_t/.275)*ramp(ir_t/.036)
+  ir=ir/(np.sqrt(np.sum(ir**2))+1e-8)
+  wet=signal.fftconvolve(.76*dry[:,ch]+.24*dry[:,1-ch],ir)[:N]
+  tracks[name][:,ch]+=amount*wet
+fade=env(T,.035,.34)
 mix=sum(tracks.values())*fade[:,None]
-# Gentle bus saturation and a look-ahead peak control. No clipping or bass
-# phase cancellation; major low-frequency accents remain centered.
-mix=np.column_stack([hp(mix[:,i],22,2) for i in range(2)])
-mix=np.tanh(mix*.94)*1.16
-lim=.87; peak=ndimage.maximum_filter1d(np.max(np.abs(mix),axis=1),size=481,mode="nearest")
-gain=np.minimum(1,lim/(peak+1e-8))
-gain=ndimage.gaussian_filter1d(gain,48,mode="nearest")
+mix=np.column_stack([hp(mix[:,ch],23) for ch in range(2)])
+mix=np.tanh(mix*.86)*1.18
+peak=ndimage.maximum_filter1d(np.max(np.abs(mix),axis=1),size=481,mode="nearest")
+gain=np.minimum(1,.87/(peak+1e-8));gain=ndimage.gaussian_filter1d(gain,48,mode="nearest")
 mix*=gain[:,None];mix*=.875/max(np.max(np.abs(mix)),1e-8)
 def save(path,x):
  with wave.open(str(path),"wb") as w:
@@ -212,7 +163,7 @@ def save(path,x):
   w.writeframes(np.int16(np.clip(x,-.999,.999)*32767).tobytes())
 save(a.output,mix)
 if a.events:
- pathlib.Path(a.events).write_text(json.dumps({"bpm":BPM,"beatSeconds":BEAT,"swing":SWING,"visualCues":CUES,"events":sorted(events,key=lambda e:e["seconds"])},indent=2))
+ pathlib.Path(a.events).write_text(json.dumps({"bpm":BPM,"beatSeconds":BEAT,"swing":SWING,"visualCues":CUES,"events":sorted(events,key=lambda e:e["seconds"]),"harmony":harmony,"pedalNote":26,"maxPitchedNote":44,"percussion":"kick/snare only"},indent=2))
 if a.stems:
  d=pathlib.Path(a.stems);d.mkdir(parents=True,exist_ok=True)
  for n,x in tracks.items():save(d/(n+".wav"),x*fade[:,None]*.55)

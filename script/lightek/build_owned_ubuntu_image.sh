@@ -16,15 +16,17 @@ actual=$(sha256sum < "$input"); actual=${actual%% *}
 [[ "$actual" == "${expected,,}" ]] || { echo "Upstream image checksum mismatch" >&2; exit 1; }
 qemu-img info --output=json "$input" | python3 -c 'import sys,json; i=json.load(sys.stdin); assert i["format"]=="qcow2" and not i.get("backing-filename"), "Use a standalone qcow2 image"'
 root=$(cd "$(dirname "$0")/../.." && pwd)
-brand_version="${LIGHTEK_BRAND_VERSION:-0.1.0~alpha1}"
+brand_version="${LIGHTEK_BRAND_VERSION:-0.1.0~alpha2}"
 work=$(mktemp -d "$(dirname "$output")/.lightek-image.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 "$root/packages/lightek-linux/build-brand-deb.sh" "$brand_version" "$work/lightek-cloud-brand.deb"
+bash "$root/packages/lightek-linux/build-agent-deb.sh" "$brand_version" "$work/lightek-gatekeeper-agent.deb"
 qemu-img convert -f qcow2 -O qcow2 "$input" "$work/image.qcow2"
 # Run the installer only inside the new offline disk. No network, keys or tokens.
 virt-customize --no-network -a "$work/image.qcow2" \
   --upload "$work/lightek-cloud-brand.deb:/tmp/lightek-cloud-brand.deb" \
-  --run-command "dpkg -i /tmp/lightek-cloud-brand.deb && rm /tmp/lightek-cloud-brand.deb"
+  --upload "$work/lightek-gatekeeper-agent.deb:/tmp/lightek-gatekeeper-agent.deb" \
+  --run-command "dpkg -i /tmp/lightek-cloud-brand.deb /tmp/lightek-gatekeeper-agent.deb && rm /tmp/lightek-cloud-brand.deb /tmp/lightek-gatekeeper-agent.deb && test ! -e /etc/lightek-agent"
 qemu-img check "$work/image.qcow2"
 chmod 0600 "$work/image.qcow2"
 # Same-filesystem atomic publish, and fail rather than overwriting an existing path.

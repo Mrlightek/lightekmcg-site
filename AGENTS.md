@@ -1,5 +1,9 @@
 # LightekMCG agent execution rules
 
+## Lightek product standard
+
+Follow [The Lightek Standard](docs/platform/lightek-design-standard.md) for every new or materially changed workflow. Begin with the user's objective, make guided actions discoverable, reuse authorized services across visual and Nevaeh-assisted modes, and provide evidence-linked receipts. Document actual limitations and prove the complete user journey before promotion. Do not bypass the security, worker or release invariants below.
+
 ## Payment integration invariant
 
 - Dymond Bank owns all platform payments, including Susu, Commerce, marketplace, memberships, creator support, invoices, subscriptions and payouts. Susu is the existing working integration, not a separate provider setup.

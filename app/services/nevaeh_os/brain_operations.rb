@@ -15,7 +15,7 @@ module NevaehOs
     EVALUATE = "nevaeh.brain.lrsi.evaluate_gcd"
     KNOWLEDGE = "nevaeh.brain.li.solve"
     COLLECTIVE = "nevaeh.brain.nerd_gang.status"
-    CAPABILITIES = [CATALOG, GCD, POWER, AD, CASH, EVALUATE, KNOWLEDGE, COLLECTIVE].freeze
+    CAPABILITIES = ([CATALOG, GCD, POWER, AD, CASH, EVALUATE, KNOWLEDGE, COLLECTIVE] + LtiEngineering::CAPABILITIES).freeze
 
     module_function
 
@@ -25,6 +25,19 @@ module NevaehOs
       when CATALOG
         fields!(payload, [])
         catalog
+      when LtiEngineering::CATALOG
+        fields!(payload, [])
+        LtiEngineering.catalog
+      when LtiEngineering::SUBNET
+        LtiEngineering.subnet(payload)
+      when LtiEngineering::CAPACITY
+        LtiEngineering.capacity(payload)
+      when LtiEngineering::HARDWARE
+        LtiEngineering.hardware(payload)
+      when LtiEngineering::GROWTH
+        LtiEngineering.growth_review(actor, payload)
+      when LtiEngineering::MAINTENANCE
+        LtiEngineering.maintenance_review(actor, payload)
       when GCD
         fields!(payload, %w[a b])
         LightekCognition::LTI::Engine.new.optimize_algorithm_gcd(
@@ -75,8 +88,15 @@ module NevaehOs
 
     def catalog
       [
+        { system: "LTI", capability: LtiEngineering::CATALOG, status: "engineering_contract_registry", task: "Show LTI engineering divisions and capabilities" },
+        { system: "LTI", capability: LtiEngineering::SUBNET, status: "native_calculation", task: "Design IPv4 subnet and validate host capacity" },
+        { system: "LTI", capability: LtiEngineering::CAPACITY, status: "native_calculation", task: "Model peak utilization under supplied growth and optimization assumptions" },
+        { system: "LTI", capability: LtiEngineering::HARDWARE, status: "native_calculation", task: "Compare supplied hardware resources to required resources" },
+        { system: "LTI + Gatekeeper", capability: LtiEngineering::MAINTENANCE, status: "authorized_evidence_review", task: "Prepare Lightek fleet maintenance plan (read-only review; no approvals created)" },
+        { system: "LTI + Gatekeeper", capability: LtiEngineering::GROWTH, status: "authorized_evidence_review", task: "Assess infrastructure for 5000 new customers (fresh MFA; no unsupported forecast)" },
+        { system: "LTI + Gatekeeper", capability: Gatekeeper::CloudProvisioning::CAPABILITY, status: "owner_approval_required", task: "Spin up server NAME on linode region REGION plan PLAN image IMAGE budget NUMBER cents" },
         { system: "LTI + Gatekeeper", capability: Gatekeeper::CloudFleet::CAPABILITY, status: "authorized_fleet_review", task: "Review Lightek cloud fleet (super administrator with fresh MFA)" },
-        { system: "LTI + Gatekeeper", capability: Gatekeeper::CloudActions::CAPABILITY, status: "owner_approval_required", task: "Prepare cloud inventory, patch-check, backup-check, start, stop or restart on node #ID" },
+        { system: "LTI + Gatekeeper", capability: Gatekeeper::CloudActions::CAPABILITY, status: "owner_approval_required", task: "Prepare cloud inventory, patch-check, backup-check, deploy-patch, start, stop or restart on node #ID" },
         { system: "LTI + Gatekeeper", capability: Gatekeeper::CloudPlacement::CAPABILITY, status: "authorized_placement_and_recovery_review", task: "Review cloud placement for website #ID or review cloud migration #ID" },
         { system: "LTI", capability: GCD, status: "native_calculation", task: "Calculate greatest common divisor" },
         { system: "LTI + experiential learning", capability: BrainConversation::LEARN, status: "authorized_dispatch", task: "Independently verify a GCD and retain the reasoning receipt (/brain learn)" },

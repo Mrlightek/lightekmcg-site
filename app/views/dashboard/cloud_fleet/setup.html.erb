@@ -1,0 +1,54 @@
+<% content_for :page_title, "Set up a server" %>
+<%= render "dashboard/infrastructure/styles" %>
+<div class="infra">
+  <header class="infra-hero">
+    <div><%= link_to "Back to Lightek Cloud", dashboard_cloud_fleet_path %>
+      <h1>Set up a server</h1>
+      <p>Choose the server you need. Review the exact price before approving a purchase.</p></div>
+  </header>
+  <section class="infra-panel">
+    <h2>Choose where to run it</h2>
+    <p>Linode — supported for new server purchases.</p>
+    <p><%= link_to "Connect a server you already own (including UTM)", dashboard_cloud_fleet_path(anchor: "cloud-connect") %></p>
+    <% if Rails.env.development? && Gatekeeper::LocalUtmProvisioning.enabled?(current_user) %>
+      <p><%= link_to "Create a server on this Mac (UTM)", dashboard_local_utm_path, class: "infra-button" %></p>
+    <% end %>
+    <p class="infra-muted">SSD Nodes allocation is not connected. Local UTM requires a configured development host.</p>
+  </section>
+  <% if @setup_error %><section class="infra-panel" role="alert"><strong>We couldn't prepare your plan.</strong><p><%= @setup_error %></p></section><% end %>
+  <% if @catalog_error %>
+    <section class="infra-panel" role="status"><p><%= @catalog_error %></p>
+      <%= link_to "Check provider connection", dashboard_compute_providers_path, class: "infra-button" %>
+      <%= link_to "Try again", setup_dashboard_cloud_fleet_path, class: "infra-button" %></section>
+  <% elsif @regions.empty? || @plans.empty? || @images.empty? %>
+    <section class="infra-panel" role="status"><p>No available priced server configuration was returned. Nothing has been purchased.</p><%= link_to "Check provider connection", dashboard_compute_providers_path, class: "infra-button" %></section>
+  <% else %>
+    <section class="infra-panel">
+      <h2>Configure your server</h2>
+      <%= form_with url: prepare_dashboard_cloud_server_path, local: true, data: {turbo: false}, html: {class: "infra-guided-form"} do |f| %>
+        <%= f.hidden_field :request_key, value: @request_key %>
+        <div><%= f.label :label, "Server name" %>
+          <%= f.text_field :label, value: @inputs["label"], required: true, minlength: 3, maxlength: 32, placeholder: "lightek-dev-02", aria: {describedby: "cloud-name-help"} %>
+          <small id="cloud-name-help">Choose a unique name using lowercase letters, numbers and hyphens.</small></div>
+        <div><%= f.label :region, "Location" %>
+          <%= f.select :region, @regions.map { |r| [[r["label"].presence || r["id"], r["country"]].compact.join(" · "), r["id"]] }, {prompt: "Choose a location", selected: @inputs["region"]}, required: true %></div>
+        <div><%= f.label :plan, "Server size" %>
+          <%= f.select :plan, @plans.map { |r| ["#{r["label"].presence || r["id"]} · #{r["vcpus"] || "?"} CPU · #{r["memory"] || "?"} MB RAM · base #{number_to_currency(r["monthly_cents"] / 100.0)}/mo", r["id"]] }, {prompt: "Choose a size", selected: @inputs["plan"]}, required: true, aria: {describedby: "cloud-plan-help"} %>
+          <small id="cloud-plan-help">Catalog prices shown before regional adjustments. The next screen shows the exact quote for your choices.</small></div>
+        <div><%= f.label :image, "Operating system" %>
+          <%= f.select :image, @images.map { |r| [r["label"].presence || r["id"], r["id"]] }, {prompt: "Choose an operating system", selected: @inputs["image"]}, required: true %></div>
+        <div><%= f.label :budget_usd, "Maximum monthly catalog cost (USD)" %>
+          <%= f.number_field :budget_usd, value: @inputs["budget_usd"], min: 0.01, max: 9999.99, step: 0.01, required: true, placeholder: "12.00" %>
+          <small>The quote must fit this budget. Taxes and additional usage are not included.</small></div>
+        <% if @enrollment_available %>
+          <div><label><%= f.check_box :enroll, {checked: @inputs.empty? || @inputs["enroll"] == "1", include_hidden: false}, "1" %> Automatically enroll with Gatekeeper</label>
+            <small>Requires Ubuntu 24.04 and a location that supports cloud-init. First-boot enrollment is verified only after agent telemetry arrives.</small></div>
+        <% else %>
+          <p>Automatic enrollment is currently unavailable. You can request a server without enrollment and connect it later.</p>
+        <% end %>
+        <%= f.submit "Review server plan", class: "infra-button infra-button-primary" %>
+        <small>No allocation occurs until you approve the final quote.</small>
+      <% end %>
+    </section>
+  <% end %>
+</div>

@@ -17,6 +17,13 @@ module Gatekeeper
       end
     end
 
+    def owned_node_by_name!(actor:, name:)
+      authorize!(actor)
+      matches = Hosting::Access.nodes(actor).where(owner: actor).where("LOWER(name) = ?", name.to_s.downcase).limit(2).to_a
+      raise ArgumentError, "No unique owned server matches that name. Review Lightek Cloud to choose a server." unless matches.one?
+      matches.first
+    end
+
     def register_owned!(actor:, name:, address:)
       authorize!(actor)
       raise ArgumentError, "Choose a server name using letters, numbers and hyphens" unless name.to_s.match?(/\A[a-zA-Z0-9][a-zA-Z0-9-]{0,62}\z/)

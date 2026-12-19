@@ -265,6 +265,15 @@ class ApplicationController < ActionController::Base
 end
 class Dashboard; end
 require File.join(ROOT,'app/services/nevaeh_os/receipts')
+# Rails normally autoloads these native conversation routers. This harness
+# explicitly requires them so legacy routes run behind the actual recognition
+# logic; full database-backed brain tasks are exercised in nevaeh_brain_test.
+%w[gatekeeper/cloud_fleet gatekeeper/cloud_provisioning gatekeeper/cloud_actions gatekeeper/cloud_placement
+  nevaeh_os/lti_engineering nevaeh_os/brain_operations nevaeh_os/brain nevaeh_os/brain_language
+  nevaeh_os/brain_evidence nevaeh_os/brain_scenario nevaeh_os/brain_mission nevaeh_os/brain_conversation
+  nevaeh_os/announcement_rewrite nevaeh_os/studio_delivery nevaeh_os/commitment_advice nevaeh_os/market_raise].each do |file|
+  require File.join(ROOT, 'app/services', file)
+end
 require File.join(ROOT,'app/services/nevaeh_os/conversation')
 require File.join(ROOT,'app/controllers/dashboard/nevaeh_os_controller')
 class NevaehOsHttpTest < ActionController::TestCase

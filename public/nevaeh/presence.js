@@ -39,6 +39,30 @@ const renderReplyText=(node,result)=>{
  if(result.provider==='native'&&result.status==='cloud_action_review'&&safeId(review?.operation_id)){
   expected='/dashboard/infrastructure/cloud#cloud-action-'+review.operation_id;
   reviewLabel='Review cloud action #'+review.operation_id;
+ }else if(result.provider==='native'&&result.status==='cloud_provision_review'&&safeId(review?.provisioning_request_id)){
+  expected='/dashboard/infrastructure/provisioning/'+review.provisioning_request_id;
+  reviewLabel='Review server provisioning #'+review.provisioning_request_id;
+ }else if(result.provider==='native'&&result.status==='local_utm_request'&&safeId(review?.provisioning_request_id)){
+  expected='/dashboard/infrastructure/cloud/local/'+review.provisioning_request_id;
+  reviewLabel='Review local server #'+review.provisioning_request_id;
+ }else if(result.provider==='native'&&result.status==='cloud_setup_guide'){
+  expected='/dashboard/infrastructure/cloud/setup';
+  reviewLabel='Set up a server';
+ }else if(result.provider==='native'&&result.status==='cloud_connect_guide'){
+  expected='/dashboard/infrastructure/cloud#cloud-connect';
+  reviewLabel='Connect a server';
+ }else if(result.provider==='native'&&result.status==='cloud_check_guide'){
+  expected='/dashboard/infrastructure/cloud#cloud-checks';
+  reviewLabel='Choose a server check';
+ }else if(result.provider==='native'&&result.status==='cloud_tracking_guide'){
+  expected='/dashboard/infrastructure/cloud#cloud-provisioning-requests';
+  reviewLabel='Track server setup requests';
+ }else if(result.provider==='native'&&result.status==='maintenance_evidence_review'){
+  expected='/dashboard/infrastructure/cloud#cloud-maintenance-review';
+  reviewLabel='Review maintenance evidence';
+ }else if(result.provider==='native'&&review?.review_path==='/dashboard/infrastructure/cloud'){
+  expected='/dashboard/infrastructure/cloud';
+  reviewLabel='Open Lightek Cloud';
  }else if(result.provider==='native'&&result.status==='cloud_placement_review'&&safeId(review?.site_id)){
   expected='/dashboard/pwa/revenue?site_id='+review.site_id;
   reviewLabel='Open hosting placement controls';

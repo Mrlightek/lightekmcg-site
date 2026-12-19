@@ -12,7 +12,10 @@ module NevaehOs
       "lti" => BrainOperations::GCD, "lsi" => BrainOperations::POWER,
       "lmi" => BrainOperations::AD, "lfi" => BrainOperations::CASH,
       "lrsi" => BrainOperations::EVALUATE, "learn" => LEARN, "li" => BrainOperations::KNOWLEDGE,
-      "nerd-gang" => BrainOperations::COLLECTIVE
+      "nerd-gang" => BrainOperations::COLLECTIVE,
+      "engineering" => LtiEngineering::CATALOG, "subnet" => LtiEngineering::SUBNET,
+      "capacity" => LtiEngineering::CAPACITY, "hardware" => LtiEngineering::HARDWARE,
+      "growth" => LtiEngineering::GROWTH, "maintenance" => LtiEngineering::MAINTENANCE
     }.freeze
 
     module_function
@@ -20,12 +23,107 @@ module NevaehOs
     def reply(actor:, text:, context:, host:, mode:, request_key:, agent: nil)
       return unless text.is_a?(String) && text.length <= 4_000
 
+      prompt = text.strip.sub(/\A(?:hey |hi )?nevaeh[,:]\s*/i, "").sub(/\Aplease\s+/i, "")
+      if (local = /\A(?:prepare|spin up|create) (?:a )?(?:local )?server ([a-z0-9][a-z0-9-]{2,31}) on (?:my mac|utm) with ([1-4]) (?:gib|gb) (?:of )?ram and (\d{2}) (?:gib|gb) (?:of )?(?:disk|storage)(?: and ([1-4]) (?:cpus|cores))?( and enroll)?[.!?]?\z/i.match(prompt))
+        cap = Gatekeeper::CloudProvisioning::CAPABILITY
+        Agents.authorize!({"kind" => "capability", "intent" => cap, "agent_id" => agent.id}, actor) if agent
+        return response("Switch to Converse or Operate to prepare a server.", cap, nil, "planned") unless %w[converse operate 0 1].include?(mode.to_s)
+        request = Gatekeeper::LocalUtmProvisioning.prepare!(actor: actor, label: local[1].downcase,
+          memory_mib: local[2].to_i * 1024, disk_gib: local[3].to_i, cpu_count: (local[4] || "2").to_i, request_key: request_key, enroll: local[5].present?)
+        result = Gatekeeper::LocalUtmProvisioning.summary(request)
+        return response("Local server #{request.node_label}: #{request.execution_status.humanize.downcase}. Review the plan before creation. No provider purchase. Enrollment: #{result.fetch(:enrollment_status).humanize.downcase}.", cap, result, result.fetch(:status))
+      end
+
+      if (tracking_local = /\A(?:track|review) local server ([a-z0-9][a-z0-9-]{2,31})[.!?]?\z/i.match(prompt))
+        cap = Gatekeeper::CloudProvisioning::CAPABILITY
+        Agents.authorize!({"kind" => "capability", "intent" => cap, "agent_id" => agent.id}, actor) if agent
+        Gatekeeper::CloudFleet.authorize!(actor)
+        request = Gatekeeper::LocalUtmProvisioning.scope(actor).where(node_label: tracking_local[1].downcase).order(id: :desc).first
+        raise ArgumentError, "No local server request found." unless request
+        result = Gatekeeper::LocalUtmProvisioning.summary(request)
+        return response("Local server #{request.node_label}: #{request.execution_status.humanize.downcase}. Enrollment: #{result.fetch(:enrollment_status).humanize.downcase}. Review its receipt.", cap, result, result.fetch(:status))
+      end
+
+      if (named = /\A(?:how is|check health of|check the health of|show status of) server ([a-z0-9][a-z0-9.-]{0,62})[?!]?\z/i.match(prompt))
+        cap = Gatekeeper::CloudFleet::CAPABILITY
+        Agents.authorize!({"kind" => "capability", "intent" => cap, "agent_id" => agent.id}, actor) if agent
+        node = Gatekeeper::CloudFleet.owned_node_by_name!(actor: actor, name: named[1])
+        result = Gatekeeper::CloudFleet.snapshot(actor: actor, node_id: node.id)
+        return response(Gatekeeper::CloudFleet.describe(result), cap, result.merge(review_path: Rails.application.routes.url_helpers.dashboard_cloud_fleet_path), result.fetch(:status))
+      end
+
+      if (check = /\A(?:prepare |request )?check (?:for )?(updates|inventory|backups)(?: on| for) server ([a-z0-9][a-z0-9.-]{0,62})[?!]?\z/i.match(prompt))
+        cap = Gatekeeper::CloudActions::CAPABILITY
+        Agents.authorize!({"kind" => "capability", "intent" => cap, "agent_id" => agent.id}, actor) if agent
+        node = Gatekeeper::CloudFleet.owned_node_by_name!(actor: actor, name: check[2])
+        return response("Switch to Converse or Operate to prepare a check.", cap, nil, "planned") unless %w[converse operate 0 1].include?(mode.to_s)
+        action = {"updates" => "patch-check", "inventory" => "inventory", "backups" => "backup-check"}.fetch(check[1].downcase)
+        op = Gatekeeper::CloudActions.prepare!(actor: actor, node_id: node.id, action: action, request_key: request_key)
+        result = Gatekeeper::CloudActions.summary(op)
+        message = op.status == "queued" ? "Check for #{check[1].downcase} on #{node.name} is ready for your approval. Nothing has run yet." : "Existing check for #{node.name}: #{result.fetch(:state).humanize}. Review the receipt."
+        return response(message, cap, result, result.fetch(:status))
+      end
+
+      if (repair = /\A(?:repair|recover|renew) (?:server )?enrollment (?:for|on) (?:server )?([a-z0-9][a-z0-9-]{2,31})[?!]?\z/i.match(prompt))
+        cap = Gatekeeper::CloudProvisioning::CAPABILITY
+        Agents.authorize!({"kind" => "capability", "intent" => cap, "agent_id" => agent.id}, actor) if agent
+        request = Gatekeeper::CloudProvisioning.request_by_name!(actor: actor, label: repair[1])
+        result = Gatekeeper::CloudProvisioning.summary(request)
+        message = if result.fetch(:enrollment_repair_available)
+          "The first-boot credential for #{request.node_label} expired. Open the server receipt to approve a renewed enrollment configuration for that same machine. Guest administrator access is required."
+        else
+          "Enrollment for #{request.node_label}: #{result.fetch(:enrollment_status).humanize.downcase}. Credential renewal is not available in this state. Review the original receipt."
+        end
+        return response(message + " No credential was issued and no server was purchased.", cap, result, result.fetch(:status))
+      end
+
+      if (tracking = /\A(?:track|review|show status of) (?:server )?(?:setup|provisioning) for ([a-z0-9][a-z0-9-]{2,31})[?!]?\z/i.match(prompt))
+        cap = Gatekeeper::CloudProvisioning::CAPABILITY
+        Agents.authorize!({"kind" => "capability", "intent" => cap, "agent_id" => agent.id}, actor) if agent
+        request = Gatekeeper::CloudProvisioning.request_by_name!(actor: actor, label: tracking[1])
+        result = Gatekeeper::CloudProvisioning.summary(request)
+        return response("Server #{request.node_label}: approval #{request.approval_status.humanize.downcase}; allocation #{request.execution_status.humanize.downcase}; enrollment #{result.fetch(:enrollment_status).humanize.downcase}. Review the receipt for details.", cap, result, result.fetch(:status))
+      end
+
+      if (guide = cloud_guide(prompt))
+        cap = guide.fetch(:capability)
+        Agents.authorize!({"kind" => "capability", "intent" => cap, "agent_id" => agent.id}, actor) if agent
+        Gatekeeper::CloudFleet.authorize!(actor)
+        result = {status: guide.fetch(:status), review_path: Rails.application.routes.url_helpers.dashboard_cloud_fleet_path(anchor: guide.fetch(:anchor)), action_authorized: false}
+        return response(guide.fetch(:text), cap, result, result.fetch(:status))
+      end
+
+      if (review = /\A(?:nevaeh,\s*)?review server provisioning\s+#?([1-9]\d{0,17})[.!?]?\z/i.match(text.strip))
+        cap = Gatekeeper::CloudProvisioning::CAPABILITY
+        Agents.authorize!({"kind" => "capability", "intent" => cap, "agent_id" => agent.id}, actor) if agent
+        Gatekeeper::CloudFleet.authorize!(actor)
+        request = ProvisioningRequest.where(owner: actor).find(review[1])
+        Gatekeeper::CloudProvisioning.authorize_request!(actor, request)
+        result = Gatekeeper::CloudProvisioning.summary(request)
+        return response("Provisioning request ##{request.id}: #{request.execution_status}; enrollment: #{result.fetch(:enrollment_status)}.", cap, result, result.fetch(:status))
+      end
+
+      if Gatekeeper::CloudProvisioning::HELP.match?(text.strip)
+        cap = Gatekeeper::CloudProvisioning::CAPABILITY
+        Agents.authorize!({"kind" => "capability", "intent" => cap, "agent_id" => agent.id}, actor) if agent
+        Gatekeeper::CloudFleet.authorize!(actor)
+        match = Gatekeeper::CloudProvisioning::COMMAND.match(text.strip)
+        unless match
+          return response("I can help set up your server. Choose its location, size, operating system and monthly budget in guided setup. I’ll prepare a quote for your approval. Nothing has been purchased.", cap,
+            {status: "cloud_setup_guide", review_path: Rails.application.routes.url_helpers.setup_dashboard_cloud_fleet_path, allocation_authorized: false}, "cloud_setup_guide")
+        end
+        return response("Switch to Converse or Operate to prepare a provisioning request.", cap, nil, "planned") unless %w[converse operate 0 1].include?(mode.to_s)
+        request = Gatekeeper::CloudProvisioning.prepare!(actor: actor, inputs: match.named_captures.compact.transform_values(&:downcase), request_key: request_key)
+        result = Gatekeeper::CloudProvisioning.summary(request)
+        return response("Provisioning request ##{request.id}: #{request.approval_status}. Review the provider, image and estimated monthly cost before authorizing allocation. Enrollment: #{result.fetch(:enrollment_status)}. A fresh agent heartbeat is required to verify enrollment.", cap, result, result.fetch(:status))
+      end
+
       if (action = Gatekeeper::CloudActions::COMMAND.match(text.strip))
         cap = Gatekeeper::CloudActions::CAPABILITY
         Agents.authorize!({"kind" => "capability", "intent" => cap, "agent_id" => agent.id}, actor) if agent
         Gatekeeper::CloudFleet.authorize!(actor)
         return response("Switch to Converse or Operate to prepare a cloud action.", cap, nil, "planned") unless %w[converse operate 0 1].include?(mode.to_s)
-        op = Gatekeeper::CloudActions.prepare!(actor: actor, node_id: action[2].to_i, action: action[1].downcase, request_key: request_key)
+        op = Gatekeeper::CloudActions.prepare!(actor: actor, node_id: action[2].to_i, action: action[1].downcase, request_key: request_key, patch_target: action[3])
         result = Gatekeeper::CloudActions.summary(op)
         return response("Cloud action ##{op.id}: #{result[:state].humanize}. Open Lightek Cloud fleet to review and confirm; preparing an action does not execute it.", cap, result, result.fetch(:status))
       end
@@ -47,7 +145,7 @@ module NevaehOs
         cap = Gatekeeper::CloudFleet::CAPABILITY
         Agents.authorize!({"kind" => "capability", "intent" => cap, "agent_id" => agent.id}, actor) if agent
         result = Gatekeeper::CloudFleet.snapshot(actor: actor, node_id: cloud[1]&.to_i)
-        return response(Gatekeeper::CloudFleet.describe(result), cap, result, result.fetch(:status))
+        return response(Gatekeeper::CloudFleet.describe(result), cap, result.merge(review_path: Rails.application.routes.url_helpers.dashboard_cloud_fleet_path), result.fetch(:status))
       end
 
       if BrainMission::PREPARE.match?(text.strip) || (mission = BrainMission::REVIEW.match(text.strip))
@@ -73,6 +171,7 @@ module NevaehOs
       end
 
       Agents.authorize!({"kind" => "capability", "intent" => cap, "agent_id" => agent.id}, actor) if agent
+      Agents.authorize!({"kind" => "capability", "intent" => Gatekeeper::CloudFleet::CAPABILITY, "agent_id" => agent.id}, actor) if agent && [LtiEngineering::GROWTH, LtiEngineering::MAINTENANCE].include?(cap)
       site = site_for(actor, context, host)
       if natural == :evidence
         result = BrainEvidence.call(actor: actor, site: site, selection: payload)
@@ -107,11 +206,26 @@ module NevaehOs
       else
         describe(cap, result)
       end
-      response(message, cap, result)
+      response(message, cap, result, cap == LtiEngineering::MAINTENANCE ? result.fetch(:status) : "grounded")
     rescue JSON::ParserError
       response("Provide a JSON object after the /brain command.", cap, nil, "needs_input")
     rescue ArgumentError => error
       response(error.message, cap, nil, "needs_input")
+    end
+
+    # Fixed destinations only; never interpret generated URLs or commands.
+    def cloud_guide(prompt)
+      case prompt
+      when /\A(?:connect|register|add) (?:an? |my )?(?:existing |owned )?server[.!?]?\z/i
+        {capability: Gatekeeper::CloudFleet::CAPABILITY, status: "cloud_connect_guide", anchor: "cloud-connect",
+          text: "Connect your existing server to Gatekeeper monitoring. Registration alone does not grant remote access."}
+      when /\A(?:check|review) (?:my |our |the )?server health[.!?]?\z/i
+        {capability: Gatekeeper::CloudActions::CAPABILITY, status: "cloud_check_guide", anchor: "cloud-checks",
+          text: "Choose an enrolled server and the check you need. Gatekeeper will prepare it for approval; no change will run yet."}
+      when /\A(?:track|review|show) (?:my |our |the )?server (?:setup|provisioning) requests[.!?]?\z/i
+        {capability: Gatekeeper::CloudProvisioning::CAPABILITY, status: "cloud_tracking_guide", anchor: "cloud-provisioning-requests",
+          text: "Open your server setup requests to see approval, allocation and enrollment separately."}
+      end
     end
 
     def recognize(text)
@@ -124,6 +238,19 @@ module NevaehOs
       prompt = text.sub(/\A(?:hey |hi )?nevaeh[,:]\s*/i, "")
       if prompt.match?(/\A(?:what(?: is|['’]s) your (?:name|faith|religion|foundational identity)|who are you)[?!.]*\z/i)
         return [Brain::PROFILE, {}]
+      end
+      if prompt.match?(/\A(?:show|list|describe|review) (?:your )?lti engineering(?: divisions| capabilities)?(?: and capabilities)?[?!.]*\z/i)
+        return [LtiEngineering::CATALOG, {}]
+      end
+      if (match = /\A(?:prepare|review|show) (?:a |the )?(?:lightek )?(?:fleet |cloud )?maintenance (?:plan|review)(?: for node #?([1-9]\d{0,17}))?[?!.]*\z/i.match(prompt))
+        return [LtiEngineering::MAINTENANCE, match[1] ? {"node_id" => match[1].to_i} : {}]
+      end
+      if (match = /\A(?:assess|review|plan) (?:our |the |lightek(?:'s)? )?infrastructure for ([1-9]\d{0,9}) (?:new|additional) customers[?!.]*\z/i.match(prompt)) ||
+          (match = /\Awe(?:'re| are) expecting ([1-9]\d{0,9}) (?:new|additional) customers next month[.!] make sure our infrastructure can handle it[?!.]*\z/i.match(prompt))
+        return [LtiEngineering::GROWTH, {"additional_customers" => match[1].to_i}]
+      end
+      if (match = /\A(?:design|calculate|check) (?:an? )?(?:ipv4 )?subnet ((?:\d{1,3}\.){3}\d{1,3}\/\d{1,2}) for (\d{1,10}) hosts[?!.]*\z/i.match(prompt))
+        return [LtiEngineering::SUBNET, {"cidr" => match[1], "required_hosts" => match[2].to_i}]
       end
       inventory = /\A(?:identify|list|show|describe) (?:me )?your (?:available )?intelligence systems(?:, explain what each contributes to your reasoning,)?(?: and assess your readiness (?:for|to complete) (?:LTI )?Mission 001)?[?!.]*(?: Distinguish capabilities you can actually execute from capabilities you only have knowledge of[?!.]*)?\z/i
       readiness = /\A(?:what intelligence systems (?:do you have|are available)|(?:assess|show|check) (?:your )?readiness (?:for|to complete) (?:LTI )?Mission 001)[?!.]*\z/i
@@ -202,6 +329,34 @@ module NevaehOs
       when BrainOperations::CATALOG
         lines = result.map { |entry| "#{entry.fetch(:system)} — #{entry.fetch(:task)} [#{entry.fetch(:status)}]" }
         "Here are my installed native intelligence paths:\n\n#{lines.join("\n")}\n\nMission 001 is not complete: the repository experiment, durable improvement approval and rollback, and authenticated distributed mission adapters still require integration and verification. Use /brain catalog or /brain COMMAND with typed inputs."
+      when LtiEngineering::CATALOG
+        lines = result.map do |division|
+          connected = division.fetch(:contracts).map { |entry| "#{entry.fetch(:name)} [#{entry.fetch(:status)}]" }
+          "#{division.fetch(:name)}: #{connected.empty? ? 'No native contracts connected yet' : connected.join('; ')}. Gaps: #{division.fetch(:integration_gaps).join('; ')}."
+        end
+        "LTI engineering divisions (installed contracts, not proof of live execution):\n\n#{lines.join("\n\n")}\n\nLTI analyzes and proposes; Gatekeeper executes only separately authorized actions. No LLM inference."
+      when LtiEngineering::SUBNET
+        "LTI calculated #{result.fetch(:cidr)} with #{result.fetch(:usable_hosts)} usable hosts. " \
+          "#{result.fetch(:fits_requirement) ? 'The subnet fits your requirements.' : "Use a /#{result.fetch(:recommended_prefix)} or larger subnet after checking address allocation."} No network changes were made.\n\n#{JSON.pretty_generate(result)}"
+      when LtiEngineering::CAPACITY
+        "LTI projects #{result.fetch(:projected_peak_percent)}% peak demand after assumed optimization. " \
+          "#{result.fetch(:threshold_exceeded) ? 'Investigate sustained capacity pressure.' : 'The model stays within the 85% threshold.'} This is a scenario, not proof of capacity or permission to buy hardware.\n\n#{JSON.pretty_generate(result)}"
+      when LtiEngineering::HARDWARE
+        "The supplied resources #{result.fetch(:meets_supplied_requirements) ? 'meet' : 'do not meet'} the supplied requirements. Hardware identity and physical compatibility are not verified.\n\n#{JSON.pretty_generate(result)}"
+      when LtiEngineering::MAINTENANCE
+        lines = ["LTI reviewed maintenance receipts for #{result.fetch(:inspected_nodes)} of #{result.fetch(:registered_nodes)} registered nodes. This is a read-only draft; no approvals or commands were created."]
+        result.fetch(:findings).each do |row|
+          patch = row[:patch_evidence] || {}
+          count = patch[:available_update_count]
+          lines << "Node ##{row.fetch(:id)} #{row.fetch(:name)}: #{row.fetch(:assessment).humanize}#{count.nil? ? '' : " (#{count} catalog updates)"}. #{row.fetch(:next_step)}"
+        end
+        lines << "Security severity, dependencies, workload recovery and rollout readiness are not verified. Review Lightek Cloud fleet."
+        lines.join("\n")
+      when LtiEngineering::GROWTH
+        "LTI reviewed #{result.fetch(:inspected_nonretired_nodes)} non-retired registered nodes for #{result.fetch(:additional_customers)} additional customers. " \
+          "#{result.fetch(:complete_cpu_memory_disk_nodes)} supplied fresh CPU, memory and disk observations. A customer count and point-in-time metrics do not establish capacity. " \
+          "I will not recommend hardware purchases until workload, performance and financial evidence are aligned. No changes were made.\n\n" +
+          result.fetch(:next_steps).map { |step| "#{step.fetch(:system)}: #{step.fetch(:action)}" }.join("\n") + "\n\n#{JSON.pretty_generate(result)}"
       when BrainOperations::GCD
         "LTI calculated the greatest common divisor: #{result.fetch(:gcd)} (#{result.fetch(:euclidean_steps)} Euclidean reduction steps)."
       when Brain::PLAN
@@ -247,3 +402,4 @@ module NevaehOs
     end
   end
 end
+

@@ -39,56 +39,66 @@ module Gatekeeper
         )
       end
 
-      def self.call(request:, requested_by:, staging: nil)
+      def self.call(request:, requested_by:, staging: nil, native_actor: nil)
+        if request.metadata.to_h[Gatekeeper::CloudProvisioning::KEY]
+          Gatekeeper::CloudProvisioning.validate_binding!(native_actor, request)
+        end
         if request.metadata.to_h["release_assurance_staging"]
           raise NotExecutable, "Deploy this request from Release Assurance" unless staging
 
           staging.authorize_compute!(request)
         end
-        new(request:, requested_by:).call
+        new(request:, requested_by:, native_actor:).call
       end
 
-      def initialize(request:, requested_by:)
+      def initialize(request:, requested_by:, native_actor: nil)
         @request = request
         @requested_by = requested_by.to_s
+        @native_actor = native_actor
       end
 
       def call
-        validate!
+        # Claim a ready request in a committed transaction before any external
+        # allocation; concurrent clicks must not both see a ready request.
+        operation = request.with_lock do
+          validate!
 
-        control_node = GatekeeperNode.order(:id).first ||
-          raise(NotExecutable, "No Gatekeeper control node is registered")
+          control_node = GatekeeperNode.order(:id).first ||
+            raise(NotExecutable, "No Gatekeeper control node is registered")
 
-        operation = GatekeeperOperation.create!(
-          gatekeeper_node: control_node,
-          capability: "provision_compute_node",
-          requested_by: requested_by,
-          status: "running",
-          parameters: operation_parameters,
-          started_at: Time.current
-        )
+          claimed_operation = GatekeeperOperation.create!(
+            gatekeeper_node: control_node,
+            capability: "provision_compute_node",
+            requested_by: requested_by,
+            status: "running",
+            parameters: operation_parameters,
+            started_at: Time.current
+          )
 
-        request.update!(gatekeeper_operation: operation, execution_status: "provisioning")
+          request.update!(gatekeeper_operation: claimed_operation, execution_status: "provisioning")
+
+          claimed_operation
+        end
 
         # Persist the bootstrap credential before the external allocation call so
         # timeouts can be reconciled with the original root password intact.
-        secret_slug = request.metadata.to_h["node_credential_secret_slug"]
-        if secret_slug.present?
-          payload = LightekVault::Service.checkout!(
-            slug: secret_slug, consumer: self.class.name, purpose: "provision_node",
-            requested_by: requested_by, gatekeeper_operation_id: operation.id
-          )
-          credential = NodeCredentialService::Result.new(secret_slug, payload.fetch("root_password"))
-        else
-          credential = NodeCredentialService.create!(
-            label: request.node_label, requested_by: requested_by
-          )
-          request.update!(metadata: request.metadata.to_h.merge(
-            "node_credential_secret_slug" => credential.secret_slug
-          ))
-        end
-
         begin
+          secret_slug = request.metadata.to_h["node_credential_secret_slug"]
+          if secret_slug.present?
+            payload = LightekVault::Service.checkout!(
+              slug: secret_slug, consumer: self.class.name, purpose: "provision_node",
+              requested_by: requested_by, gatekeeper_operation_id: operation.id
+            )
+            credential = NodeCredentialService::Result.new(secret_slug, payload.fetch("root_password"))
+          else
+            credential = NodeCredentialService.create!(
+              label: request.node_label, requested_by: requested_by
+            )
+            request.update!(metadata: request.metadata.to_h.merge(
+              "node_credential_secret_slug" => credential.secret_slug
+            ))
+          end
+
           adapter = request.compute_adapter(
             requested_by: requested_by,
             operation_id: operation.id
@@ -104,6 +114,7 @@ module Gatekeeper
               raise ProviderResponseError, "Uncertain Linode allocation; reconcile provider resource before retrying"
             end
             request.update!(metadata: request.metadata.to_h.merge("allocation_attempted" => true))
+            bootstrap_options = Gatekeeper::CloudBootstrap.allocation_options!(request)
             adapter.provision_node(
               label: request.node_label,
               region: request.selected_region,
@@ -114,7 +125,7 @@ module Gatekeeper
                 "lightek-managed",
                 "gatekeeper",
                 "provisioning-request-#{request.id}"
-              ]
+              ], **bootstrap_options
             )
           end
 
@@ -142,10 +153,12 @@ module Gatekeeper
 
           node
         rescue StandardError => e
+          # Provider failures may echo request metadata. Never persist bootstrap user data.
+          safe_error = Gatekeeper::CloudBootstrap.selected?(request) ? "Provisioning incomplete; reconcile the provider and enrollment receipt" : e.message
           operation.update!(
             status: "failed",
             error_class: e.class.name,
-            error_message: e.message,
+            error_message: safe_error,
             completed_at: Time.current,
             exit_status: 1
           )
@@ -153,9 +166,10 @@ module Gatekeeper
           request.update!(
             execution_status: "failed",
             error_class: e.class.name,
-            error_message: e.message
+            error_message: safe_error
           )
 
+          raise ProviderResponseError, safe_error, cause: nil if Gatekeeper::CloudBootstrap.selected?(request)
           raise
         ensure
           credential.root_password.clear if credential&.root_password.respond_to?(:clear)
@@ -177,6 +191,9 @@ module Gatekeeper
       attr_reader :request, :requested_by
 
       def validate!
+        if request.metadata.to_h[Gatekeeper::CloudProvisioning::KEY]
+          Gatekeeper::CloudProvisioning.validate_binding!(@native_actor, request)
+        end
         raise NotExecutable, "Provisioning request is not approved and ready" unless request.executable?
         staging_provider = request.metadata.to_h["release_assurance_staging"] &&
           StagingRequests.staging_provider?(request.compute_provider)

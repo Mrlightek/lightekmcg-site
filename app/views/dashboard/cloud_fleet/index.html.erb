@@ -3,13 +3,39 @@
 <div class="infra">
   <header class="infra-hero">
     <img src="/lightek/brand/gatekeeper-icon-256.png" alt="" width="104" height="104" style="object-fit:contain;flex-shrink:0">
-    <div><span class="infra-eyebrow">Gatekeeper / Cloud fleet</span><h1>Lightek Cloud</h1><p>Registered provider and owned servers, with separately authenticated monitoring evidence.</p></div>
+    <div><span class="infra-eyebrow">Gatekeeper / Cloud fleet</span><h1>Lightek Cloud</h1><p>Manage the servers that run your business. Review changes before they happen.</p></div>
     <div class="infra-actions"><%= link_to "Infrastructure", dashboard_infrastructure_path, class: "infra-button" %><%= link_to "Providers", dashboard_compute_providers_path, class: "infra-button" %></div>
   </header>
   <section class="infra-panel">
+    <h2>What would you like to do?</h2>
+    <div class="infra-task-grid">
+      <%= link_to setup_dashboard_cloud_fleet_path do %><strong>Set up a new server</strong><small>Choose a location, size and budget. Review before purchasing.</small><% end %>
+      <%= link_to "#cloud-connect" do %><strong>Connect a server I own</strong><small>Add an existing machine or virtual server to monitoring.</small><% end %>
+      <%= link_to "#cloud-checks" do %><strong>Check server health</strong><small>Request inventory, patch or backup status.</small><% end %>
+      <%= link_to "#cloud-approvals" do %><strong>Review approvals and results</strong><small>Review prepared checks and their execution receipts.</small><% end %>
+      <%= link_to "#cloud-provisioning-requests" do %><strong>Track server setup</strong><small>See purchase approval and enrollment status separately.</small><% end %>
+      <%= link_to "#cloud-maintenance-review" do %><strong>Review maintenance needs</strong><small>See what is known and what needs verification before changes.</small><% end %>
+    </div>
+  </section>
+  <section class="infra-panel" id="cloud-checks">
+    <h2>Check a server</h2>
+    <% if @checkable_nodes.any? %>
+      <%= form_with url: prepare_dashboard_cloud_action_path, local: true, html: {class: "infra-guided-form"} do |f| %>
+        <%= f.hidden_field :request_key, value: @check_request_key %>
+        <div><%= f.label :node_id, "Server" %><%= f.select :node_id, @checkable_nodes.map { |row| [row[:name], row[:id]] }, {prompt: "Choose a server"}, required: true %></div>
+        <div><%= f.label :action_code, "What would you like to check?" %>
+          <%= f.select :action_code, [["Refresh server inventory", "inventory"], ["Check available updates", "patch-check"], ["Check backup status", "backup-check"]], {prompt: "Choose a check"}, required: true %></div>
+        <%= f.submit "Prepare check for approval", class: "infra-button infra-button-primary" %>
+        <small>Preparing a check does not run it or change the server.</small>
+      <% end %>
+    <% else %>
+      <p>No eligible owned servers are reporting current agent telemetry. <%= link_to "Connect a server", "#cloud-connect" %> or verify its agent heartbeat first.</p>
+    <% end %>
+  </section>
+  <section class="infra-panel">
     <h2>Fleet status</h2>
     <p><%= @fleet[:total_nodes] %> registered servers. <%= @fleet[:provider_counts].map { |provider, count| "#{provider}: #{count}" }.join(" · ") %></p>
-    <p>Run “Review Lightek cloud fleet” in Nevaeh for a native assessment. No provider requests are made by this review.</p>
+    <p>Live agent observations are shown separately from recorded provider state. No provider requests are made by this review.</p>
     <% if @fleet[:additional_nodes] %><p>Showing the first 100 nodes; use <%= link_to "Servers & applications", dashboard_servers_path %> for the complete paginated inventory.</p><% end %>
     <div class="infra-table-wrap"><table class="infra-table">
       <thead><tr><th>Node</th><th>Provider</th><th>Recorded state</th><th>Agent telemetry</th><th>Last observation</th></tr></thead>
@@ -20,26 +46,65 @@
       </tr><% end %></tbody>
     </table></div>
   </section>
-  <section class="infra-panel">
+  <section class="infra-panel" id="cloud-maintenance-review">
+    <h2>Maintenance evidence</h2>
+    <p>Review current owned-server patch and recovery-sample receipts. A catalog count does not establish security compliance. No actions are created by this review.</p>
+    <p>Use the checks above to collect missing evidence. Review recovery and service impact before changing a server.</p>
+    <% if @maintenance_review[:additional_nodes_not_inspected] %><p>Limited to the first 100 registered nodes.</p><% end %>
+    <div class="infra-table-wrap"><table class="infra-table">
+      <thead><tr><th>Node</th><th>Assessment</th><th>Patch receipt</th><th>Next step</th></tr></thead>
+      <tbody><% @maintenance_review[:findings].each do |row| %><tr>
+        <td><%= link_to row[:name], row[:management_path] %></td>
+        <td><%= row[:assessment].humanize %></td>
+        <td><% if (patch = row[:patch_evidence]) %>
+          <%= patch[:state].humanize %>
+          <% if patch[:receipt_id] %><small>Receipt #<%= patch[:receipt_id] %> · <%= patch[:reported_at] || "Not reported" %></small><% end %>
+          <% unless patch[:available_update_count].nil? %><small><%= patch[:available_update_count] %> catalog updates</small><% end %>
+        <% else %>—<% end %></td>
+        <td><%= row[:next_step] %><% if row[:recovery_step] %><small><%= row[:recovery_step] %></small><% end %></td>
+      </tr><% end %></tbody>
+    </table></div>
+    <p>Rollout readiness is not established. Exact targets, advisories, dependencies, service impact and workload-specific recovery require separate review.</p>
+  </section>
+  <section class="infra-panel" id="cloud-provisioning-requests">
+    <h2>Recent server setup requests</h2>
+    <% if @provisioning_requests.empty? %><p>No recent requests. <%= link_to "Set up a server", setup_dashboard_cloud_fleet_path %>.</p><% end %>
+    <% @provisioning_requests.each do |request| %>
+      <div class="infra-list-row">
+        <div><strong><%= link_to request.node_label, dashboard_provisioning_request_path(request) %></strong>
+          <small>Approval: <%= request.approval_status.humanize %> · Allocation: <%= request.execution_status.humanize %></small>
+          <small>Enrollment: <%= Gatekeeper::CloudBootstrap.status(request).humanize %></small></div>
+        <%= link_to "Review request", dashboard_provisioning_request_path(request), class: "infra-button" %>
+      </div>
+    <% end %>
+  </section>
+  <section class="infra-panel" id="cloud-approvals">
     <h2>Cloud action approvals</h2>
-    <p>Ask Nevaeh “Prepare cloud inventory on node #ID” or “Prepare cloud restart node #ID”. Power actions require a supported provider; stop and restart are blocked for registered workloads. Requests expire after 15 minutes.</p>
+    <p>Requests expire after 15 minutes. Approval is not proof of execution. Power actions remain available through Nevaeh on supported providers; stop and restart are blocked for registered workloads.</p>
+    <% if @cloud_actions.empty? %><p>No recent requests. <%= link_to "Prepare a check", "#cloud-checks" %>.</p><% end %>
     <% @cloud_actions.each do |operation| %>
       <div id="cloud-action-<%= operation.id %>" class="infra-list-row">
         <div><strong>#<%= operation.id %> · <%= operation.parameters['action'] %> · <%= operation.parameters['node_name'] %></strong>
           <small><%= operation.result['state'].to_s.humanize %> · <%= operation.status %></small>
-          <% if operation.result['maintenance_action_id'] %><small>Agent check #<%= operation.result['maintenance_action_id'] %> — awaiting separate endpoint evidence.</small><% end %></div>
+          <% if operation.parameters["patch_target"] %><small>Exact target: <%= operation.parameters["patch_target"] %></small><% end %>
+          <% receipt = @maintenance_receipts[operation.result["maintenance_action_id"]] %>
+          <% if receipt && receipt.network_managed_device_id == operation.parameters["device_id"] && operation.parameters["actor_id"] == current_user.id %>
+            <small>Endpoint receipt #<%= receipt.id %> · <%= receipt.display_status.humanize %></small>
+            <% if receipt.display_status == "awaiting_customer_consent" %><small><%= link_to "Review endpoint consent", it_service_requests_path %></small><% end %>
+            <% if receipt.reported_at %><small><%= receipt.result["status"].to_s.humanize %> · <%= receipt.result["observation"] %> · <%= receipt.reported_at %></small><% end %>
+          <% elsif operation.result["maintenance_action_id"] %><small>Endpoint evidence unavailable.</small><% end %></div>
         <% if operation.status == "queued" && operation.created_at >= 15.minutes.ago %>
           <%= form_with url: confirm_dashboard_cloud_action_path(operation), local: true do |f| %>
-            <%= f.label :confirmation, "Type #{operation.parameters['action']} #{operation.parameters['node_name']}" %>
+            <%= f.label :confirmation, "Type #{Gatekeeper::CloudActions.confirmation_phrase(operation.parameters)}" %>
             <%= f.text_field :confirmation, required: true, autocomplete: "off" %>
             <%= f.submit "Confirm action", class: "infra-button" %>
           <% end %>
-        <% end %>
+        <% elsif operation.status == "queued" %><small>Approval expired. Prepare a fresh request if still needed.</small><% end %>
       </div>
     <% end %>
   </section>
-  <section class="infra-panel">
-    <h2>Register an owned server</h2>
+  <section class="infra-panel" id="cloud-connect">
+    <h2>Connect a server you already own</h2>
     <p>Register an existing Linux guest or physical machine you control, including UTM. Registration creates inventory and an agent token only; no VM, SSH credential, or provider resource is created.</p>
     <%= form_with url: register_dashboard_cloud_fleet_path, local: true, data: {turbo: false} do |f| %>
       <div><%= f.label :name, "Server name" %> <%= f.text_field :name, required: true, maxlength: 63, placeholder: "lightek-utm-01" %></div>

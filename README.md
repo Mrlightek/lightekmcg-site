@@ -10,6 +10,8 @@ A business can build its website, sell products or book services, manage custome
 
 **Built IT-first:** business teams get usable products; IT gets explicit access boundaries, execution evidence and recovery paths in the same system. See the [operating contract](docs/platform/it-first-operations.md).
 
+**Product experience:** [The Lightek Standard](docs/platform/lightek-design-standard.md) governs how we build, validate and release the ecosystem. Sophistication belongs underneath the hood; simplicity belongs in the user's hands.
+
 ## Start here
 
 | What you need | Where to go |

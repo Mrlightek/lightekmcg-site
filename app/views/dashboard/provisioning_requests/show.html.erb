@@ -46,7 +46,43 @@
   </div>
 <% end %>
 
-<% if @request.approval_status == "pending" %>
+<% native = @request.metadata.to_h[Gatekeeper::CloudProvisioning::KEY] %>
+<% if native && @request.owner == current_user %>
+  <p><%= link_to "Back to server setup requests", dashboard_cloud_fleet_path(anchor: "cloud-provisioning-requests") %></p>
+  <p>Agent enrollment: <%= Gatekeeper::CloudBootstrap.status(@request).humanize %></p>
+  <% if Gatekeeper::CloudBootstrap.repairable?(@request) %>
+    <section class="dd-card" style="padding:18px;margin-top:14px" id="enrollment-repair">
+      <h3>Recover enrollment on this server</h3>
+      <p>The original first-boot credential expired before exchange. Renew it without purchasing another server or changing any existing device credentials.</p>
+      <p>This is an exceptional recovery procedure requiring trusted guest administrator access. The one-time configuration expires in 30 minutes. Keep the downloaded file private, transfer it to the intended server using a trusted connection and restrict access to root. The original first-boot script on that guest can then be rerun with the renewed configuration; remove local copies after use. <%= link_to "Return to fleet", dashboard_cloud_fleet_path %> to check the heartbeat.</p>
+      <%= form_with url: renew_enrollment_dashboard_provisioning_request_path(@request), local: true, data: {turbo: false} do |form| %>
+        <%= form.label :confirmation, "Confirm the server name: #{@request.node_label}" %>
+        <%= form.text_field :confirmation, required: true, autocomplete: "off" %>
+        <%= form.submit "Download renewed enrollment configuration", class: "dd-topbar-btn" %>
+      <% end %>
+    </section>
+  <% end %>
+  <% if @request.execution_status == "succeeded" && Gatekeeper::CloudBootstrap.status(@request) != "verified" %>
+    <p>Allocation succeeded. Guest monitoring has not been verified. Do not purchase another server to repair enrollment.</p>
+  <% end %>
+<% end %>
+<% if native && @request.owner == current_user && @request.approval_status == "pending" %>
+  <div class="dd-card" style="padding:18px;margin-top:14px">
+    <h3>Authorize server allocation</h3>
+    <p>Monthly catalog estimate: <%= number_to_currency(@request.estimated_monthly_cost_cents / 100.0) %>. Budget: <%= number_to_currency(native.fetch("inputs").fetch("budget") / 100.0) %>. Taxes and additional usage are not included. Quote expires in 15 minutes.</p>
+    <p>Provider, region, plan and image are listed below. Approval can create a billable server. <%= native.dig("inputs", "enroll") ? "Approval also authorizes first-boot enrollment with the reviewed agent package." : "Agent enrollment is not requested." %></p>
+    <% if Gatekeeper::CloudProvisioning.quote_expired?(@request) %>
+      <p role="status">This quote expired. Reject the stale request, then <%= link_to "prepare a new server plan", setup_dashboard_cloud_fleet_path %> using a fresh catalog quote.</p>
+    <% else %>
+      <%= form_with url: approve_and_provision_dashboard_provisioning_request_path(@request), local: true do |form| %>
+        <%= form.label :confirmation, "Type the exact server label: #{@request.node_label}" %>
+        <%= form.text_field :confirmation, required: true, autocomplete: "off" %>
+        <%= form.submit "Approve and provision server", class: "dd-topbar-btn dd-btn-primary" %>
+      <% end %>
+    <% end %>
+    <%= button_to "Reject", reject_dashboard_provisioning_request_path(@request), method: :post, class: "dd-topbar-btn" %>
+  </div>
+<% elsif !native && @request.approval_status == "pending" %>
   <div class="dd-card" style="padding:18px;margin-top:14px;display:flex;gap:10px">
     <%= button_to "Approve",
           approve_dashboard_provisioning_request_path(@request),
@@ -68,7 +104,7 @@
   <p>Image: <strong><%= @request.selected_image.presence || "not selected" %></strong></p>
   <p>Label: <strong><%= @request.node_label.presence || "not selected" %></strong></p>
 
-  <% if !@request.metadata.to_h["release_assurance_staging"] && @request.executable? && @request.gatekeeper_node.blank? %>
+  <% if !native && !@request.metadata.to_h["release_assurance_staging"] && @request.executable? && @request.gatekeeper_node.blank? %>
     <%= button_to "EXECUTE BILLABLE PROVISION",
           execute_dashboard_provisioning_request_path(@request),
           method: :post,

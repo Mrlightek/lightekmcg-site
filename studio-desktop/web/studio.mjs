@@ -3956,7 +3956,9 @@ async function startStudio() {
     document.body.classList.toggle('creating',resetActive);
     document.body.classList.toggle('film-editor',project.creator?.objective==='animation'||sequencing()&&
       sequence.clips.some(clip=>clip.scene.creator?.objective==='animation'));
-    document.querySelector('.workspace').classList.toggle('reset-mode',resetActive);
+    const workspace=document.querySelector('.workspace');
+    workspace.classList.toggle('reset-mode',resetActive);
+    if(!resetActive)workspace.classList.remove('creative-launch','canvas-mode','starter-unavailable','starter-browsing');
     $('creative-home').textContent=resetActive?'Studio tools':'Back to creation';
     if(resetCut)$('creative-preview-state').textContent='Assembled cut preview';
     else if(!resetPreview)$('creative-preview-state').textContent='Current scene';
@@ -5351,8 +5353,19 @@ async function startStudio() {
     }
     if(dirty&&!confirm('Open a different project and discard unsaved changes?'))return;
     const restoreCreation=resetActive;
-    await showProject(readProject(document));
-    if(restoreCreation&&!document.motionGraphics)openCreative();
+    const next=readProject(document);
+    // Opening a saved project is not starting a new production. Older and
+    // pre-production documents need not have a creator objective, so sending
+    // them back through the creation launcher hides their loaded content.
+    const hasPlan=Boolean(next.showBible||next.productionPack||next.planning?.script?.trim());
+    const hasScene=Boolean(next.actors.length||next.lines.length||next.motionGraphics||next.measuredSet||
+      next.stage3d?.objects.length||next.ground||next.procedural||next.titles?.length||
+      next.captions?.length||next.videoRender||next.shots.length>1||next.storyboard?.blocks.length);
+    const music=next.creator?.objective==='audio'||Boolean(next.musicSession&&!hasScene&&!hasPlan);
+    const planning=hasPlan&&!hasScene&&!music;
+    const workspace=music?'Music':planning?'Plan':'Camera';
+    await showProject(next,{workspace});
+    if(restoreCreation&&next.creator&&!next.motionGraphics&&workspace==='Camera')openCreative();
     status('Project opened');
   }
 

@@ -241,6 +241,7 @@ export function mountCreativeWorkspace(root,studio){
           render();
           if(change.scene.creator?.objective==='effects'&&change.scene.motionGraphics)await studio.open('tools','Camera');
           else if(change.scene.creator?.objective==='character')await studio.open('tools','Rig');
+          else if(change.scene.creator?.objective==='audio')await studio.open('tools','Music');
         }finally{busy=false;}
       }else if(review){
         if(proposal)throw new Error('Apply or discard the current preview first.');

@@ -18,6 +18,7 @@ import {validFocus,validLighting} from './cinematography.mjs';
 import {validateSet} from './measured-set.mjs';
 import {validateChibiRig} from './chibi-rig.mjs';
 import {validatePattern} from './score.mjs';
+import {validateSession} from './music-session.mjs';
 import {screenplayLimit,notesLimit} from './screenplay.mjs';
 
 export const pocketVoicePresets=voicePresets;
@@ -337,6 +338,7 @@ export function readProject(p) {
     throw new Error('A camera, dialogue clip, or audio take is invalid.');
   }
   if(p.scorePattern!==undefined)validatePattern(p.scorePattern);
+  if(p.musicSession!==undefined)validateSession(p.musicSession);
   if(p.scoreNotes===undefined)p.scoreNotes=defaultNotes.slice();
   if(!Array.isArray(p.scoreNotes)||p.scoreNotes.length!==16
     ||p.scoreNotes.some(note=>!Number.isInteger(note)||!number(note,24,96))) {

@@ -1,6 +1,7 @@
 // Locally painted, independently rigged human character. No network or model.
 import {validateChibiRig} from './chibi-rig.mjs';
 const W=440,H=720;
+export const kaiTemplate=Object.freeze({name:'Kai',style:Object.freeze({skin:'#8f5238',hair:'#20161b',eyes:'#655034',coat:'#244f98',pants:'#262c34',hairStyle:'curls',outfit:'jacket'})});
 function canvas(){const c=document.createElement('canvas');c.width=W;c.height=H;return c;}
 const color=(hex,k)=>'#'+[1,3,5].map(i=>Math.max(0,Math.min(255,Math.round(parseInt(hex.slice(i,i+2),16)*k))).toString(16).padStart(2,'0')).join('');
 function gradient(c,base,x,y,x2,y2){const g=c.createLinearGradient(x,y,x2,y2);g.addColorStop(0,color(base,1.22));g.addColorStop(.42,base);g.addColorStop(1,color(base,.68));return g;}

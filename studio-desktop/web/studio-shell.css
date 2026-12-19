@@ -310,3 +310,27 @@ footer {min-height:var(--status-height);padding:3px 12px;background:var(--panel)
 /* Story canvas may retain its project class while switching into tools. */
 .workspace:not(.reset-mode)>#creative-workspace {display:none!important}
 .clip.animation {background:#164b5f;border-color:#3a99ac}
+
+/* Native music workspace: the project recording timeline and mixer. */
+.music-session {padding:18px;min-width:500px;color:var(--text,#e8edf6);display:grid;gap:14px}
+.music-session section,.session-arrangement {border:1px solid #294259;background:#142135;padding:13px;border-radius:7px}
+.session-head {display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.music-session h2 {font-size:21px;margin:0}.music-session h3 {font-size:13px;margin:0 0 9px}
+.music-session p,.music-session small{font-size:11px;color:#adbed2;margin:4px 0;display:block}
+.label-masters {display:grid;gap:7px}.label-masters article{display:flex;align-items:center;gap:8px;border:1px solid #2f4560;padding:9px;border-radius:6px}
+.label-masters article div{flex:1}.label-masters strong{font-size:13px}
+.session-upload {cursor:pointer;border:1px solid #45647d;padding:8px;border-radius:5px;font-size:12px}
+.session-upload input{display:block;max-width:220px;font-size:10px}
+.session-tools .actions {align-items:end}.music-session label{display:flex;gap:5px;flex-direction:column;font-size:11px;color:#aebfd2}
+.music-session label.music-check{flex-direction:row;align-items:center;align-self:end;padding:6px 0}
+.session-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px;align-items:center;margin:8px 0}
+.session-fields input,.session-fields select{min-width:0;width:100%}.session-ruler,.session-track{display:grid;grid-template-columns:135px 1fr;gap:6px}
+.session-ruler{font-size:10px;color:#92abc4;padding:4px 2px}.session-ruler>div{display:flex;justify-content:space-between}
+.session-track{min-height:62px;border-top:1px solid #2c4258;padding:3px 0}.session-track.selected .track-label{background:#243f59}
+.session-track .track-label{text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.session-lane{position:relative;background:repeating-linear-gradient(to right,#182b3f 0,#182b3f calc(20% - 1px),#324458 calc(20% - 1px),#324458 20%);overflow:hidden;min-height:58px}
+.session-clip{position:absolute;top:2px;bottom:2px;min-width:3px;border-radius:3px;border:1px solid #6385ae;background:#284e73;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;align-items:stretch;padding:3px 4px}
+.session-clip.active{background:#285d9c;border:2px solid #8dc9ff}.session-clip strong{font-size:10px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.session-wave{display:flex;align-items:center;height:29px;gap:1px;overflow:hidden;pointer-events:none}.session-wave i{background:#92c6ff;flex:1;min-width:1px}
+.session-editor{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}.session-editor>div{min-width:0}
+.session-empty{padding:16px}.session-master .session-fields{margin-bottom:0}

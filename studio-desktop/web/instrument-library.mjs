@@ -11,17 +11,25 @@ export const instrumentLibrary=[
   patch('claves','Wood claves',['clap'],[null])
 ];
 export const instrumentsFor=channel=>instrumentLibrary.filter(p=>p.channels.includes(channel));
-export function validInstrumentMap(map){
-  return map===undefined||(map!==null&&typeof map==='object'&&!Array.isArray(map)&&
+export function validUserSamples(samples){
+  return samples===undefined||(samples&&typeof samples==='object'&&!Array.isArray(samples)&&
+    Object.entries(samples).every(([channel,s])=>['kick','snare','hat','clap','bass','keys'].includes(channel)&&
+      s&&typeof s.name==='string'&&s.name.length>0&&s.name.length<=100&&Number.isInteger(s.root)&&s.root>=0&&s.root<=127&&
+      typeof s.data==='string'&&s.data.length<=3_000_000&&/^data:audio\/wav;base64,[A-Za-z0-9+/=]+$/.test(s.data)));
+}
+export function validInstrumentMap(map,userSamples){
+  return validUserSamples(userSamples)&&(map===undefined||(map!==null&&typeof map==='object'&&!Array.isArray(map)&&
     Object.entries(map).every(([channel,id])=>['kick','snare','hat','clap','bass','keys'].includes(channel)&&
-      (id==='synth'||instrumentsFor(channel).some(p=>p.id===id))));
+      (id==='synth'||id==='user-'+channel&&Boolean(userSamples?.[channel])||instrumentsFor(channel).some(p=>p.id===id)))));
 }
 export async function prepareInstrumentBank(pattern,decode){
-  if(!validInstrumentMap(pattern?.instruments))throw Error('Invalid instrument assignment.');
+  if(!validInstrumentMap(pattern?.instruments,pattern?.userSamples))throw Error('Invalid instrument assignment.');
   const ids=new Set(Object.values(pattern?.instruments??{}).filter(id=>id!=='synth'));
   const bank=new Map();
   await Promise.all([...ids].map(async id=>{
-    const patch=instrumentLibrary.find(p=>p.id===id);
+    const patch=id.startsWith('user-')?{label:pattern.userSamples[id.slice(5)].name,samples:[{
+      root:['kick','snare','hat','clap'].includes(id.slice(5))?null:pattern.userSamples[id.slice(5)].root,path:pattern.userSamples[id.slice(5)].data
+    }]}:instrumentLibrary.find(p=>p.id===id);
     const samples=await Promise.all(patch.samples.map(async sample=>{
       const audio=await decode(sample.path),wave=audio.getChannelData(0);
       let peak=0;for(const x of wave)peak=Math.max(peak,Math.abs(x));

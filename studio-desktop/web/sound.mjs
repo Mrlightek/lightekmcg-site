@@ -5,6 +5,7 @@ import {thunderCues} from './stage3d-motion.mjs';
 import {activeTake,fps} from './project.mjs';
 import {channels,drums} from './score.mjs';
 
+import {renderMusicSession} from './music-session.mjs';
 import {prepareInstrumentBank,renderSampleNote} from './instrument-library.mjs';
 
 const Context = window.AudioContext || window.webkitAudioContext;
@@ -183,6 +184,15 @@ function mixScore(output,project,bank){
   }
 }
 
+// A recorded score region uses the same native instrument renderer as picture
+// scoring, without the surrounding dialogue, soundtrack or other scene Foley.
+export async function bouncePatternSource(project,bars){
+  if(!Number.isInteger(bars)||bars<1||bars>16)throw Error('Choose 1–16 bars.');
+  const duration=bars*240/project.bpm,output=new Float32Array(Math.round(duration*sampleRate));
+  mixScore(output,{...project,duration,scoreClips:undefined},await prepareInstrumentBank(project.scorePattern,decode));
+  return wav(output);
+}
+
 async function mixRenderedAudio(output,project){
   if(!project.shots?.some(shot=>shot.media?.generatedAudio))return;
   const samplesPerFrame=sampleRate/fps,clock=context(),cache=new Map(),track=pictureTrack(project);
@@ -243,7 +253,7 @@ async function mixSamples(project,includeGuardian=true) {
 // Preserve recorded cue stereo in the single-scene preview and export. Existing
 // voice, score and Foley sources remain centered. Legacy editorial PCM chunks
 // retain their original mono contract.
-export const guardianAudio=project=>Boolean(project.motionGraphics?.cards.some(card=>card.kind==='guardian'&&card.sound));
+export const guardianAudio=project=>Boolean(project.musicSession?.pictureEnabled||project.motionGraphics?.cards.some(card=>card.kind==='guardian'&&card.sound));
 const sequenceStereo=clips=>clips.some(clip=>guardianAudio(clip.scene));
 async function mixChannels(project,stereo){
   if(!stereo)return [await mixSamples(project)];
@@ -254,7 +264,11 @@ const channelWave=channels=>channels.length===2?stereoWav(channels):wav(channels
 async function stereoSamples(project){
   const center=await mixSamples(project,false),channels=[center.slice(),center.slice()];
   let position=0;
-  for(const card of project.motionGraphics.cards){
+  if(project.musicSession?.pictureEnabled){
+    const audio=await renderMusicSession(project.musicSession,{from:project.musicSession.pictureOffset,duration:project.duration});
+    for(let ch=0;ch<2;ch++){const wave=audio.getChannelData(ch);for(let i=0;i<Math.min(wave.length,channels[ch].length);i++)channels[ch][i]+=wave[i];}
+  }
+  for(const card of project.motionGraphics?.cards??[]){
     if(card.kind==='guardian'&&card.sound){
       const buffer=await decode(card.sound.source),offset=Math.round(position*sampleRate),length=Math.round(card.seconds*sampleRate);
       for(let ch=0;ch<2;ch++)soundSample(channels[ch],offset,buffer.getChannelData(Math.min(ch,buffer.numberOfChannels-1)),buffer.sampleRate,card.sound.gain,0,length);

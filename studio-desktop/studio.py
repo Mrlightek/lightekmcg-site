@@ -26,6 +26,7 @@ import local_setup
 from blender_bridge_detector import detect as detect_blender_bridge
 from character_tools import author as author_character
 import chibirig_bridge
+import music_label_library
 from blender_setup import BlenderSetup, SetupError
 from chunk_queue import ChunkQueue
 from intelligence_service import IntelligenceService
@@ -248,6 +249,8 @@ class StudioHandler(SimpleHTTPRequestHandler):
                 self.pose_capture()
             elif path == ["", "api", "lip-sync"]:
                 self.lip_sync()
+            elif path == ["", "api", "music-label"]:
+                self.send_json(music_label_library.act(json.loads(self.body(35_000_000))))
             elif path == ["", "api", "library"]:
                 self.send_json(studio_asset_library.act(json.loads(self.body(2_100_000))))
             elif path == ["", "api", "nevaeh"]:

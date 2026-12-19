@@ -1,5 +1,7 @@
 import {validateChibiRig,sampleTrack,setChibiKey,importChibiDirectory} from './chibi-rig.mjs';
-import {createAuthoredRig} from './chibi-author.mjs';
+import {createAuthoredRig,kaiTemplate} from './chibi-author.mjs';
+import {emptySession,newTrack,newClip,sessionSeconds,validateSession,addRecording,splitClip,importMusicFile,renderMusicSession,musicWav,playMusicSession,extractMusicSample,sourceBytes} from './music-session.mjs';
+import {sessionWorkspace} from './music-session-view.mjs';
 import {editGuardianBackdrop} from './guardian-backdrop-editor.mjs';
 import {importDialogueHandoff} from './lmmi-dialogue-handoff.mjs';
 import {guardianTemplate,guardianChoreography,strikeCueCompatible} from './guardian-ident.mjs';
@@ -68,12 +70,14 @@ import {createMetalPreview} from './metal-preview.mjs';
 import {assignedActor,blockScreenplayScene,emptyPlanning,inferBlocking,parseScreenplay,screenplayLimit} from './screenplay.mjs';
 import {beatPresets,emptyPattern} from './score.mjs';
 import {scoreWorkspace} from './score-view.mjs';
-import {amplitudeCues,decode,monoVoiceWav,prepareVoiceAudition,editorialWaveChunks,episodeWaveChunks,makeMix,makeSequenceMix,prepareEditorialPlayback,prepareEpisodePlayback,preparePlayback,prepareSequencePlayback,toData,importGuardianCue,guardianAudio} from './sound.mjs';
+import {amplitudeCues,decode,monoVoiceWav,prepareVoiceAudition,editorialWaveChunks,episodeWaveChunks,makeMix,makeSequenceMix,prepareEditorialPlayback,prepareEpisodePlayback,preparePlayback,prepareSequencePlayback,toData,importGuardianCue,guardianAudio,bouncePatternSource} from './sound.mjs';
 
 async function startStudio() {
   const $=id=>document.getElementById(id);
   const caps=await fetch('/api/status').then(r=>r.json());
   let project=blankProject(), frame=0, tab='Set', actorId, lineId, shotId='master';
+  let musicPlayback=null,musicAttempt=0,musicBusy=false,musicTrack=null,musicClip=null,musicCursor=0,labelMasters=[],labelLoaded=false,labelLoading=false;
+  const musicSession=()=>project.musicSession??emptySession();
   let bibleEntry=null,biblePreset='drama';
   let proceduralRecipe='interior',proceduralSeed=1,selectedNle=null;
   const timelineUndo=[],timelineRedo=[];
@@ -219,6 +223,7 @@ async function startStudio() {
   }
 
   function stop() {
+    musicAttempt++;musicPlayback?.stop();musicPlayback=null;
     rackAudition?.();rackAudition=null;chunkPreview.pause();
     playbackAttempt++; playing=false;beatPlaying=false;publishIntelligenceActivity();
     if(player) {player.stop();player=null;}
@@ -547,9 +552,106 @@ async function startStudio() {
     $('music-workspace').textContent=active?'Back to edit':'Music workspace';
     document.querySelector('.workspace').classList.toggle('music-mode',active);
     if(active)metalPreview?.hide();
-    if(active)$('score-workspace').innerHTML=scoreWorkspace(project.scorePattern ?? emptyPattern(),
+    if(active){
+      $('score-workspace').innerHTML=sessionWorkspace(musicSession(),{trackId:musicTrack,clipId:musicClip,cursor:musicCursor,library:labelMasters})+scoreWorkspace(project.scorePattern ?? emptyPattern(),
       Math.ceil(project.duration*project.bpm/240),bassOctave)+'<div class="plan-actions">'+
       button('Voice effects & pitch stepper','data-action="rack-open"')+'</div>';
+      if(!labelLoaded&&!labelLoading)refreshLabel().catch(report);
+    }
+  }
+  async function labelRequest(body){return (await api('music-label',JSON.stringify(body))).json();}
+  async function refreshLabel(){
+    labelLoading=true;
+    try{const result=await labelRequest({action:'list'});labelMasters=Array.isArray(result.masters)?result.masters:[];labelLoaded=true;if(tab==='Music')drawScoreWorkspace();}
+    finally{labelLoading=false;}
+  }
+  function commitMusic(next){
+    validateSession(next);stop();project.musicSession=next;mark();drawScoreWorkspace();
+  }
+  function musicSelection(s){const track=s.tracks.find(t=>t.id===musicTrack),clip=track?.clips.find(c=>c.id===musicClip);return {track,clip,asset:s.sources.find(a=>a.id===clip?.sourceId)};}
+  function chooseMusicTrack(s){const track=s.tracks[s.tracks.length-1];musicTrack=track?.id;musicClip=track?.clips[0]?.id;}
+  const musicClone=()=>{const s=musicSession();return {...s,sources:s.sources.map(a=>({...a})),tracks:s.tracks.map(t=>({...t,clips:t.clips.map(c=>({...c}))}))};};
+  const musicFilename=name=>String(name||'Music').replace(/[^a-z0-9 _-]/gi,'').trim()||'Music';
+  async function musicAction(key,value,target){
+    if(key==='stop'){stop();status('Music stopped');return;}
+    if(key==='select-track'||key==='select-clip'){musicTrack=key==='select-track'?value:target.dataset.track;musicClip=key==='select-clip'?value:musicSession().tracks.find(t=>t.id===musicTrack)?.clips[0]?.id;drawScoreWorkspace();return;}
+    if(musicBusy||exporting||sequenceLoading)return;
+    const current=project,revision=projectRevision,s=musicClone();let {track,clip,asset}=musicSelection(s);
+    const still=()=>project===current&&projectRevision===revision&&!exporting;
+    if(key==='add-track'){s.tracks.push(newTrack('Track '+(s.tracks.length+1)));chooseMusicTrack(s);commitMusic(s);return;}
+    if(key==='remove-track'&&track){s.tracks=s.tracks.filter(t=>t.id!==track.id);chooseMusicTrack(s);commitMusic(s);return;}
+    if(key==='remove-clip'&&clip){track.clips=track.clips.filter(c=>c.id!==clip.id);musicClip=track.clips[0]?.id;commitMusic(s);return;}
+    if(key==='split'&&clip){splitClip(s,track.id,clip.id,musicCursor);commitMusic(s);return;}
+    if(key==='duplicate'&&clip){track.clips.push({...clip,id:id(),start:musicCursor});musicClip=track.clips[track.clips.length-1].id;commitMusic(s);return;}
+    if(key==='catalog'||key==='save-master'){
+      musicBusy=true;try{
+        const result=await labelRequest({action:'get',id:value}),m=result.master;
+        const source={kind:'embedded',labelId:m.id,title:m.title,duration:m.duration,peaks:m.peaks,data:result.data};
+        if(key==='save-master'){const ext=({'audio/mp4':'m4a','audio/mpeg':'mp3','audio/wav':'wav','audio/flac':'flac','audio/ogg':'ogg'})[m.mime]||'audio';const raw=await sourceBytes(source);await download(new Blob([raw],{type:m.mime}),musicFilename(m.title.replace(/\.[^.]+$/,''))+'.'+ext);return;}
+        if(still()){addRecording(s,source);chooseMusicTrack(s);commitMusic(s);}
+      }finally{musicBusy=false;}return;
+    }
+    if(key==='pattern-track'){
+      const bars=Number($('session-pattern-bars')?.value??4);
+      musicBusy=true;try{
+        status('Rendering the editable beat and instrument pattern…');
+        const blob=await bouncePatternSource({...project,scorePattern:project.scorePattern??emptyPattern()},bars);
+        const a=await importMusicFile(new File([blob],'Pattern '+bars+' bars.wav',{type:'audio/wav'}));
+        if(still()){addRecording(s,a);const t=s.tracks[s.tracks.length-1],c=t.clips[0];c.start=musicCursor;validateSession(s);chooseMusicTrack(s);commitMusic(s);status('Rendered instrument pattern added to session');}
+      }finally{musicBusy=false;}return;
+    }
+    if(!s.tracks.some(t=>t.clips.length))throw Error('Add audio to the session first.');
+    musicBusy=true;
+    try{
+      if(key==='play'){
+        stop();const attempt=musicAttempt;status('Preparing local stereo playback…');
+        const play=await playMusicSession(s,Math.min(musicCursor,Math.max(0,sessionSeconds(s)-.02)));
+        if(!still()||attempt!==musicAttempt||tab!=='Music')play.stop();else{musicPlayback=play;status('Playing music session');}return;
+      }
+      if(key==='bounce'||key==='stem'){
+        if(key==='stem'&&!track)throw Error('Select a track.');
+        status('Rendering stereo WAV locally…');
+        const audio=await renderMusicSession(s,{onlyTrack:key==='stem'?track.id:null});
+        const {blob,peak}=musicWav(audio);if(await download(blob,musicFilename(key==='stem'?track.name:project.title)+(key==='stem'?'-Stem.wav':'-Music-Master.wav')))status(peak>1?'WAV saved · clipping detected; reduce master gain before final bounce.':'Stereo WAV saved');return;
+      }
+      if((key==='sample'||key==='sample-patch'||key==='sample-library')&&clip){
+        const root=Number($('session-root')?.value??60),channel=$('session-sample-channel')?.value??'kick';
+        if(key==='sample-patch'&&((clip.out-clip.in)/clip.rate>4||!Number.isInteger(root)||root<0||root>127))throw Error('Select a region up to four seconds and valid root note for the beat sampler.');
+        const {blob}=musicWav(await extractMusicSample(asset,clip));
+        if(key==='sample'){await download(blob,musicFilename(asset.title.replace(/\.[^.]+$/,''))+'-Sample.wav');return;}
+        if(key==='sample-library'){
+          const file=new File([blob],musicFilename(asset.title.replace(/\.[^.]+$/,''))+'-Sample.wav',{type:'audio/wav'}),a=await importMusicFile(file);
+          await labelRequest({action:'save',title:a.title,duration:a.duration,data:a.data,peaks:a.peaks,kind:'sample'});
+          labelLoaded=false;await refreshLabel();status('Region saved to reusable local sample library');return;
+        }
+        const data=await toData(blob);if(!still())return;
+        const pattern=project.scorePattern??=emptyPattern();pattern.userSamples??={};pattern.instruments??={};
+        pattern.userSamples[channel]={name:asset.title.slice(0,100),root,data};pattern.instruments[channel]='user-'+channel;
+        mark();drawScoreWorkspace();status('Region loaded in '+channel+' sampler');return;
+      }
+    }finally{musicBusy=false;}
+  }
+  async function importAudioFiles(files,toLabel){
+    if(musicBusy||exporting||sequenceLoading)return;
+    musicBusy=true;const current=project,revision=projectRevision,s=musicClone(),kind=$('label-kind')?.value??'master';
+    try{
+      for(const file of files){status('Reading '+file.name+' locally…');const a=await importMusicFile(file);
+        if(toLabel){const {master}=await labelRequest({action:'save',title:a.title,duration:a.duration,data:a.data,peaks:a.peaks,kind});a.labelId=master.id;}
+        if(!toLabel)addRecording(s,a);
+      }
+      if(toLabel){labelLoaded=false;await refreshLabel();status('Recordings saved to private local music label');}
+      else if(project===current&&revision===projectRevision&&!exporting){chooseMusicTrack(s);commitMusic(s);}
+    }finally{musicBusy=false;}
+  }
+  function musicField(input){
+    const key=input.dataset.musicField;if(key==='cursor'){musicCursor=Number(input.value)||0;return;}
+    const s=musicClone(),{track,clip}=musicSelection(s),number=Number(input.value),value=input.type==='checkbox'?input.checked:number;
+    if(key==='track-name'&&track)track.name=input.value.trim()||'Audio track';
+    else if(['gainDb','pan','low','mid','high','mute','solo','compress'].includes(key)&&track)track[key]=value;
+    else if(['start','in','out','rate','clip-gain','fadeIn','fadeOut'].includes(key)&&clip){clip[key==='clip-gain'?'gainDb':key]=value;if(['in','out','rate'].includes(key)){const len=(clip.out-clip.in)/clip.rate;clip.fadeIn=Math.min(clip.fadeIn,Math.max(0,len));clip.fadeOut=Math.min(clip.fadeOut,Math.max(0,len-clip.fadeIn));}}
+    else if(key==='add-source'&&track&&input.value){const a=s.sources.find(a=>a.id===input.value);if(!a)return;track.clips.push(newClip(a,musicCursor));musicClip=track.clips[track.clips.length-1].id;}
+    else if(['masterDb','pictureEnabled','pictureOffset'].includes(key))s[key]=value;else return;
+    commitMusic(s);
   }
 
   function gridPanel(grid,bpm,start){
@@ -2492,20 +2594,21 @@ async function startStudio() {
     characterTools.open();
   }
 
-  let chibiOpen=false,chibiBusy=false,chibiBone='head',chibiMotion='wave',chibiLength=2,chibiClip=0,chibiMatte='none';
+  let chibiOpen=false,chibiMode='new',chibiBusy=false,chibiBone='head',chibiMotion='wave',chibiLength=2,chibiClip=0,chibiMatte='none';
   function chibiPanel(heading,actor){
     const r=actor?.chibiRig;
+    const style=chibiMode==='new'?kaiTemplate.style:r?.meta?.style??kaiTemplate.style;
+    const title=chibiMode==='edit'&&actor?actor.name:chibiMode==='derive'&&actor?actor.name+' variant':'Kai';
+    const colorField=(label,key)=>'<label>'+label+'<input type="color" name="'+key+'" value="'+escapeHTML(style[key])+'"></label>';
     const author=(chibiOpen||!actor)?'<form id="chibi-author-form" class="creator-product">'+
-      '<label>Character name<input name="name" value="New character" required maxlength="55"></label>'+
-      '<label>Skin tone<input type="color" name="skin" value="#8f5238"></label>'+
-      '<label>Hair color<input type="color" name="hair" value="#271b1b"></label>'+
-      '<label>Eye color<input type="color" name="eyes" value="#5b3829"></label>'+
-      '<label>Top color<input type="color" name="coat" value="#385d82"></label>'+
-      '<label>Trouser color<input type="color" name="pants" value="#202735"></label>'+
-      '<label>Hair style<select name="hairStyle"><option value="curls">Curls</option><option value="short">Short</option><option value="waves">Waves</option></select></label>'+
-      '<label>Outfit<select name="outfit"><option value="jacket">Jacket</option><option value="shirt">Shirt</option></select></label>'+
-      '<button type="submit" class="accent" '+(chibiBusy?'disabled':'')+'>Create and rig character</button></form>':'';
-    const intro=heading('Local character workshop',(actor?button('Build another human character','data-action="character-chibi-author"'):'')+author+
+      '<label>Character name<input name="name" value="'+escapeHTML(title)+'" required maxlength="55"></label>'+
+      colorField('Skin tone','skin')+colorField('Hair color','hair')+colorField('Eye color','eyes')+colorField('Top color','coat')+colorField('Trouser color','pants')+
+      '<label>Hair style<select name="hairStyle">'+[['curls','Curls'],['short','Short'],['waves','Waves']].map(([value,name])=>option(value,name,style.hairStyle)).join('')+'</select></label>'+
+      '<label>Outfit<select name="outfit">'+[['jacket','Jacket'],['shirt','Shirt']].map(([value,name])=>option(value,name,style.outfit)).join('')+'</select></label>'+
+      '<button type="submit" class="accent" '+(chibiBusy?'disabled':'')+'>'+(chibiMode==='edit'?'Apply appearance':'Create and rig character')+'</button></form>':'';
+    const intro=heading('Local character workshop',button('Use Kai library template','data-action="character-chibi-kai"')+
+      (actor?button('Build another human character','data-action="character-chibi-author"'):'')+
+      (r?.mode==='authored'&&r.meta?.style?button('Modify character appearance','data-action="character-chibi-edit"')+button('Create character variant','data-action="character-chibi-derive"'):'')+author+
       '<p>Rig a front-facing full-body image with the supplied standing-character profile. Use transparent artwork for best results.</p>'+
       select('Background','chibi-matte',[['none','Use existing transparency'],['grabcut','Offline subject cutout'],['border','Flat color background']],chibiMatte)+
       '<div class="actions">'+button('Rig character image','data-action="character-chibi-image"')+
@@ -2697,7 +2800,9 @@ async function startStudio() {
 
   async function characterAction(key) {
     if(key==='character-chibi-play'){await play();return;}
-    if(key==='character-chibi-author'){chibiOpen=!chibiOpen;drawPanel();return;}
+    if(['character-chibi-author','character-chibi-kai','character-chibi-edit','character-chibi-derive'].includes(key)){
+      chibiMode=key==='character-chibi-edit'?'edit':key==='character-chibi-derive'?'derive':'new';chibiOpen=true;drawPanel();return;
+    }
     if(key==='character-chibi-image'){$('chibi-image-file').click();return;}
     if(key==='character-chibi-import'){$('chibi-rig-folder').click();return;}
     if(key==='character-chibi-setup'){
@@ -3778,7 +3883,21 @@ async function startStudio() {
       chibiBusy=true;status('Painting and binding original character…');
       try{
         const result=await createAuthoredRig(values);
-        if(current===project&&revision===projectRevision&&!exporting)await addChibi(result,values.name.trim()||'New character');
+        if(current===project&&revision===projectRevision&&!exporting){
+          const actor=selectedActor(),name=values.name.trim()||'New character';
+          if(chibiMode!=='new'&&actor?.chibiRig?.mode==='authored'){
+            const old=actor.chibiRig,next=result.rig;
+            next.bones=JSON.parse(JSON.stringify(old.bones));next.animations=JSON.parse(JSON.stringify(old.animations));next.clips=JSON.parse(JSON.stringify(old.clips));
+            if(old.manual)next.manual=JSON.parse(JSON.stringify(old.manual));
+            for(const part of next.parts){const previous=old.parts.find(p=>p.name===part.name);if(previous){part.depth=previous.depth;part.z=previous.z;}}
+            validateChibiRig(next);
+            if(chibiMode==='edit'){
+              const replacement={...actor,name,art:result.art,chibiRig:next};const candidate={...project,actors:project.actors.map(a=>a.id===actor.id?replacement:a)};readProject(candidate);await loadWorkspaceArt(candidate);
+              if(current===project&&revision===projectRevision&&!exporting){Object.assign(actor,replacement);mark();chibiOpen=false;chibiMode='new';redraw();}
+            }else{await addChibi(result,name);}
+          }else await addChibi(result,name);
+          chibiMode='new';
+        }
       }catch(error){report(error);}finally{chibiBusy=false;drawPanel();}
       return;
     }
@@ -4473,7 +4592,7 @@ async function startStudio() {
     stop();
     const attempt=playbackAttempt, duration=240/project.bpm;
     const scorePattern={...(project.scorePattern ?? emptyPattern()),skipBars:[]};
-    const start=await preparePlayback({...project,duration,music:true,scoreClips:undefined,scorePattern,lines:[]},{loop:true});
+    const start=await preparePlayback({...project,duration,music:true,scoreClips:undefined,musicSession:undefined,scorePattern,lines:[]},{loop:true});
     if(playbackAttempt!==attempt || exporting || tab!=='Music')return;
     player=start(0);beatPlaying=true;publishIntelligenceActivity();
     $('panel').querySelector('[data-action="play-beat"]').textContent='Stop beat';
@@ -5273,6 +5392,8 @@ async function startStudio() {
   });
   $('music-workspace').addEventListener('click',()=>switchTab(tab==='Music'?'Camera':'Music'));
   $('score-workspace').addEventListener('click',e=>{
+    const musicButton=e.target.closest('button[data-music-action]');
+    if(musicButton){musicAction(musicButton.dataset.musicAction,musicButton.value,musicButton).catch(report);return;}
     const cell=e.target.closest('button[data-beat-step],button[data-score-bar]');
     if(!cell||exporting)return;
     stop();
@@ -5296,6 +5417,9 @@ async function startStudio() {
   $('score-workspace').addEventListener('change',e=>{
     if(exporting)return;
     const {target}=e;
+    if(target.hasAttribute('data-label-import')||target.hasAttribute('data-music-import')){const files=Array.from(target.files);if(files.length)importAudioFiles(files,target.hasAttribute('data-label-import')).catch(report);return;}
+    if(target.dataset.musicField){try{musicField(target);}catch(error){report(error);drawScoreWorkspace();}return;}
+    if(target.id==='session-root'||target.id==='session-sample-channel'||target.id==='label-kind'||target.id==='session-pattern-bars')return;
     if(target.id==='bass-octave') {
       stop();bassOctave=Number(target.value);drawScoreWorkspace();$('bass-octave').focus();
       return;

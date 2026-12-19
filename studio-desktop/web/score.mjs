@@ -27,7 +27,7 @@ export const emptyPattern=()=>({
 export function validatePattern(pattern) {
   const integers=(list,lo,hi,max)=>Array.isArray(list)&&list.length<=max&&
     list.every(value=>Number.isInteger(value)&&value>=lo&&value<=hi)&&new Set(list).size===list.length;
-  if(!pattern||!validInstrumentMap(pattern.instruments)||!drums.every(({id})=>integers(pattern.steps?.[id],0,15,16))
+  if(!pattern||!validInstrumentMap(pattern.instruments,pattern.userSamples)||!drums.every(({id})=>integers(pattern.steps?.[id],0,15,16))
       ||!channels.every(({id})=>Number.isFinite(pattern.levels?.[id])&&pattern.levels[id]>=0&&pattern.levels[id]<=1)
       ||!integers(pattern.skipBars,0,49,50)||!Array.isArray(pattern.bass)||pattern.bass.length>256
       ||!pattern.bass.every(note=>note&&Number.isInteger(note.step)&&note.step>=0&&note.step<16&&

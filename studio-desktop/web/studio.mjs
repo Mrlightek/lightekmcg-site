@@ -4810,6 +4810,11 @@ async function startStudio() {
       status('Preparing local export…');
       if(queued){
         await (assembling?loadWorkspaceArt(project,snapshot):loadWorkspaceArt(snapshot));
+      }else{
+        // The immutable export snapshot owns distinct layer objects; prepare
+        // its editable composites before capturing frames, just as previews do.
+        await Promise.all(scenes.filter(scene=>scene.motionGraphics?.cards.some(card=>card.backdrop))
+          .map(scene=>loadMotionGraphics(scene.motionGraphics)));
       }
       ({job}=await api('render').then(r=>r.json()));
       let mix;

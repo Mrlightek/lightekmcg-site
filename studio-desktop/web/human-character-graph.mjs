@@ -1,3 +1,4 @@
+import {anatomyRegions,validateAnatomy,updateAnatomy} from './human-anatomy.mjs';
 import {cloneComposition,validateComposition,connectComposition,evaluateComposition} from './typed-composition.mjs';
 
 // Reusable, versioned human character component inputs. All fields feed the
@@ -33,7 +34,9 @@ export const humanComponents={
 const fieldsDefault=type=>Object.fromEntries(Object.entries(humanComponents[type].fields).map(([k,v])=>[k,v.value]));
 function validateFields(type,p){
   const fields=humanComponents[type].fields;
-  if(Object.keys(p).length!==Object.keys(fields).length)throw Error('Character component parameters are incomplete.');
+  const hasGeometry=Object.prototype.hasOwnProperty.call(p,'geometry');
+  if(Object.keys(p).length!==Object.keys(fields).length+(hasGeometry?1:0)||hasGeometry&&!['face','body'].includes(type))throw Error('Character component parameters are incomplete.');
+  if(hasGeometry)validateAnatomy(type,p.geometry);
   for(const [k,f] of Object.entries(fields)){
     const v=p[k];
     if(f.kind==='range'?typeof v!=='number'||!Number.isFinite(v)||v<f.min||v>f.max:
@@ -106,4 +109,14 @@ export function moveHumanNode(doc,id,x,y){
   const next=cloneComposition(doc),node=next.nodes.find(n=>n.id===id);
   if(!node)throw Error('Unknown component.');
   node.position=[Math.max(0,Math.min(4096,x)),Math.max(0,Math.min(4096,y))];return validateHumanGraph(next);
+}
+
+// Route direct on-art edits into the connected source node, preserving variants.
+export function humanEditAnatomy(doc,id,handle,delta=[0,0]){
+ const region=anatomyRegions.find(r=>r.id===id);if(!region)throw Error('Unknown anatomical region.');
+ const next=cloneComposition(doc),source=next.edges.find(e=>e.to.node==='assemble'&&e.to.port===region.group)?.from.node;
+ const node=next.nodes.find(n=>n.id===source);if(!node)throw Error('Connect '+region.group+' to edit its geometry.');
+ node.params.geometry=updateAnatomy(node.params.geometry,id,handle,delta);
+ if(!Object.keys(node.params.geometry).length)delete node.params.geometry;
+ return validateHumanGraph(next);
 }

@@ -2,6 +2,8 @@
 // shading and deterministic textile/skin detail; no remote services or stock art.
 // Output uses the existing Studio layered-rig and animation contract.
 import {evaluateHumanGraph,validateHumanGraph} from './human-character-graph.mjs';
+import {paintPortraitMaterial} from './human-portrait-material.mjs';
+import {projectAnatomy,deformAnatomyPoint,makeAnatomyWarp,applyAnatomyWarp} from './human-anatomy.mjs';
 import {validateChibiRig} from './chibi-rig.mjs';
 const W=720,H=1150;
 const clamp=(n,l=0,h=1)=>Math.max(l,Math.min(h,n));
@@ -64,7 +66,7 @@ export function paintHumanModel(graph){
   clip(c,d,()=>{
     if(wardrobe.pattern==='botanical'){
       for(let j=0;j<h/31;j++)for(let i=0;i<w/38;i++){
-       const xx=x+i*38+(j%2)*18+6*rng(),yy=y+j*31+6*rng(),a=alpha(accent,opacity*(.54+.46*rng()));
+       const xx=x+i*38+(j%2)*18+6*rng(),yy=y+j*31+6*rng(),a=alpha(accent,opacity*(.48+.42*rng()));
        line(c,`M${xx} ${yy+9} q7 -15 14 -20`,a,.75);
        path(c,`M${xx+4} ${yy+1} q-8 -8 -10 -2 q3 6 10 2 M${xx+8} ${yy-6} q10 -9 13 -7 q-2 9 -13 7`,a);
        oval(c,xx+14,yy-12,1.8,1.4,alpha(accent,.36));
@@ -84,7 +86,7 @@ export function paintHumanModel(graph){
  // All layers and anatomical pivots share the same transform. Height alters
  // stature; posture changes the actual silhouette rather than applying a badge.
  const sy=1+(body.height-1.58)*.065, shear=body.lean/100;
- const transform=(x,y,head=false)=>[360+(x-360)*(head?1+(body.build-1)*.28:body.build)+shear*(1126-y),1126+(y-1126)*sy];
+ const transform=(x,y,head=false)=>[360+(x-360)*(head?.91+(body.build-1)*.24:body.build)+shear*(1126-y),1126+(y-1126)*sy];
  const add=(name,parent,pivot,z,depth,paint,head=false)=>layers.push({name,parent,pivot,z,depth,paint,head});
  // Far calf and feet. Bare ankles and simple leather walking sandals.
  for(const [side,x,offset] of [['r',398,14],['l',325,-9]]){
@@ -136,6 +138,8 @@ export function paintHumanModel(graph){
     path(c,'M291 479 Q278 620 292 744 Q285 894 260 1007 L294 1019 Q329 853 315 706 Q313 586 315 483Z',grad(c,265,600,328,605,[[0,alpha(clothDark,.4)],[.55,alpha(clothDark,.78)],[1,alpha(cloth,.03)]]));
     path(c,'M343 489 Q320 615 336 759 Q344 889 319 1011 L353 1018 Q381 887 369 760 Q359 611 360 489Z',grad(c,321,600,379,600,[[0,alpha(clothLight,.06)],[.45,alpha(clothLight,.45)],[1,alpha(clothDark,.52)]]));
     path(c,'M397 485 Q436 632 424 758 Q417 892 443 1012 L472 1005 Q446 889 455 754 Q464 622 418 479Z',grad(c,394,650,476,650,[[0,alpha(clothDark,.09)],[.4,alpha(clothDark,.75)],[.83,alpha(clothLight,.22)],[1,alpha(clothDark,.32)]]));
+    glow(c,309,699,44,240,clothLight,.26);glow(c,396,725,39,244,clothDark,.30);
+    glow(c,364,796,34,200,clothLight,.13);
     textile(c,skirt,245,481,240,540,seedPattern);
     for(const d of ['M296 517 Q282 639 296 751 Q285 920 277 991','M321 504 Q318 637 329 744 Q337 876 320 982','M361 517 Q350 629 363 786 Q372 912 353 991','M409 512 Q443 651 422 799 Q418 911 439 992'])fold(c,d,4,.38);
     for(const d of ['M306 540 Q293 661 308 759 Q295 912 295 966','M345 535 Q337 650 352 809 Q357 909 343 985','M428 569 Q452 687 437 815 Q432 912 450 980'])foldLight(c,d,3.4,.28);
@@ -149,11 +153,13 @@ export function paintHumanModel(graph){
  add('body','root',[355,494],8,.45,c=>{
    const neck='M318 223 Q343 241 378 224 L385 257 Q389 272 404 280 Q375 305 348 309 Q317 302 295 280 Q317 266 318 223Z';
    path(c,neck,flesh(c,315,218,390,302));
-   glow(c,330,277,20,27,highlight,.3);crease(c,'M322 250 Q344 267 379 250 M324 261 Q346 276 377 262',1,.43*wrinkles);
+   glow(c,346,242,34,17,shadow,.54);glow(c,330,277,20,27,highlight,.22);crease(c,'M322 250 Q344 267 379 250 M324 261 Q346 276 377 262',1,.43*wrinkles);
    path(c,bodice,fabric(c,263,284,438,489));
    clip(c,bodice,()=>{
     path(c,'M269 290 Q254 328 284 396 Q298 433 286 492 L315 500 Q319 451 298 397 Q282 351 291 306Z',grad(c,263,345,316,350,[[0,clothShade],[.35,alpha(clothDark,.66)],[1,alpha(cloth,.1)]]));
     path(c,'M383 271 Q409 320 404 378 Q387 442 401 499 L421 495 Q425 442 434 402 Q450 351 437 296Z',grad(c,379,306,439,443,[[0,alpha(clothLight,.04)],[.46,alpha(clothLight,.35)],[.8,alpha(clothDark,.3)],[1,alpha(clothDark,.48)]]));
+    glow(c,308,338,50,57,clothLight,.40);glow(c,388,338,41,52,clothLight,.20);
+    glow(c,356,405,95,26,clothDark,.31);glow(c,424,420,35,72,clothDark,.44);
     textile(c,bodice,249,276,200,232,seedPattern+10);
     // Neckline reveals flesh as separate form, with a narrow woven binding.
     path(c,'M307 253 Q328 296 349 308 Q378 305 399 259 Q382 249 379 241 Q345 263 320 239Z',flesh(c,309,249,395,308));
@@ -200,59 +206,54 @@ export function paintHumanModel(graph){
    path(c,'M278 151 Q268 149 269 165 Q272 178 282 181 L281 171 Q274 168 274 161Z',alpha(shadow,.6));
    raised(c,'M268 156 Q268 178 278 184',1.25,.65);
    // Jaw, curved temple and a gentle asymmetric three-quarter turn.
-   const d=`M288 117 Q291 82 324 66 Q363 49 395 66 Q430 80 439 119 L439 159 Q${440-3*age} 190 421 217 Q${408+jawW} ${238+jaw*.6} ${379+jawW*.48} 254 Q361 ${259+jaw*.2} ${341-jawW*.48} 253 Q${307-4*age-jawW} 244 ${293-5*age-jawW} 220 Q282 195 280 166 Q277 142 288 117Z`;
+   const d=`M288 117 Q291 82 324 66 Q363 49 395 66 Q430 80 439 119 L439 159 Q${440-3*age} 190 421 217 Q${419+jawW} ${228+jaw*.6} ${396+jawW*.6} 243 Q381 255 369 256 Q355 ${259+jaw*.2} ${341-jawW*.48} 252 Q${318-5*age-jawW} 247 ${303-3*age-jawW} 232 Q${289-5*age} 219 285 199 Q281 182 280 166 Q277 142 288 117Z`;
    path(c,d,grad(c,288,106,442,224,[[0,highlight],[.22,mid],[.42,tone],[.72,mix(tone,dark,.52)],[1,shadow]]));
    clip(c,d,()=>{
-     glow(c,342,107,52,37,highlight,.55);
-     glow(c,413,124,27,41,dark,.4);
-     glow(c,305,194,33,34,shadow,.38);
-     glow(c,338,189,37*cheek,24*cheek,highlight,.72);
-     glow(c,329,181,18*cheek,9*cheek,mix(highlight,light.key,.25),.42);
-     glow(c,408,185,29*cheek,20*cheek,mid,.68);
-     glow(c,402,191,22,13,mix(tone,'#b76858',.32),.45);
-     glow(c,313,214,29,26,shadow,.38);
-     glow(c,385,228,32,18,shadow,.32);
-     glow(c,355,244,27,14,highlight,.39);
-     glow(c,372,234,29,19,mid,.35);
-     glow(c,348,96,33,28,mix(highlight,light.key,.28),.44);
-     glow(c,398,105,39,28,shadow,.24);
-     path(c,'M285 167 Q298 163 309 173 Q316 205 340 213 Q325 239 347 254 Q307 250 291 222 Q282 200 285 167Z',grad(c,281,184,338,222,[[0,alpha(shadow,.32)],[.52,alpha(dark,.48)],[1,alpha(tone,.02)]]));
-     path(c,'M435 130 Q425 146 422 166 Q439 181 425 210 Q416 239 381 255 Q424 251 445 212 L449 150Z',grad(c,411,170,442,191,[[0,alpha(shadow,.08)],[.75,alpha(shadow,.48)],[1,alpha(shadow,.67)]]));
-     // Natural temple hollows and soft orbital sockets.
-     glow(c,327,155,28,17,shadow,.46);glow(c,398,153,23,17,shadow,.47);
-     glow(c,330,173,31,13,mix(shadow,tone,.35),.38);glow(c,401,171,25,13,shadow,.28);
-     glow(c,367,210,22,18,shadow,.35);glow(c,358,232,27,10,highlight,.27);
+     paintPortraitMaterial(c,face,skin,light);
+     glow(c,342,107,52,37,highlight,.17);
+     glow(c,413,124,27,41,dark,.18);
+     glow(c,305,194,27,33,shadow,.18);
+     glow(c,337,184,28*cheek,18*cheek,highlight,.27);
+     glow(c,409,185,24*cheek,18*cheek,mid,.24);
+     glow(c,402,191,22,13,mix(tone,'#b76858',.32),.18);
+     glow(c,314,211,24,23,shadow,.19);
+     glow(c,385,231,29,14,shadow,.2);
+     glow(c,355,243,23,10,highlight,.25);
+     glow(c,327,152,22,14,shadow,.16);glow(c,398,152,19,14,shadow,.18);
+     glow(c,328,172,26,11,mix(shadow,tone,.35),.11);glow(c,401,171,24,10,shadow,.10);
+     glow(c,372,203,16,12,shadow,.15);
      texture(c,d,279,61,161,200,3141,skin.texture*.65);
      // fine dark freckles and solar pigmentation; not exaggerated linework
      const rnd=random(38);
-     for(let i=0;i<44*wrinkles*skin.texture;i++){let x=306+rnd()*110,y=178+rnd()*27;oval(c,x,y,.6+rnd()*1.2,.45+rnd()*.6,alpha(shadow,.18+rnd()*.16));}
+     for(let i=0;i<44*wrinkles*skin.texture;i++){let x=306+rnd()*110,y=178+rnd()*27;oval(c,x,y,.25+rnd()*.6,.18+rnd()*.4,alpha(shadow,.09+rnd()*.12));}
    });
    // Forehead, eyebrow ridge, laugh lines and cheek creases.
    const brow=mix(greyDark,'#34242b',.35);
-   path(c,'M304 140 Q316 132 331 132 Q342 133 350 139 Q325 137 306 144Z',grad(c,305,134,351,142,[[0,alpha(brow,.22)],[.46,alpha(brow,.79)],[1,alpha(brow,.15)]]));
-   path(c,'M379 140 Q391 131 406 134 Q416 137 420 142 Q402 137 380 144Z',grad(c,379,136,421,143,[[0,alpha(brow,.22)],[.5,alpha(brow,.72)],[1,alpha(brow,.15)]]));
+   path(c,'M304 140 Q316 132 331 132 Q342 133 350 139 Q325 137 306 144Z',grad(c,305,134,351,142,[[0,alpha(brow,.22)],[.46,alpha(brow,.53)],[1,alpha(brow,.15)]]));
+   path(c,'M379 140 Q391 131 406 134 Q416 137 420 142 Q402 137 380 144Z',grad(c,379,136,421,143,[[0,alpha(brow,.22)],[.5,alpha(brow,.48)],[1,alpha(brow,.15)]]));
    const browRandom=random(91);
-   for(let i=0;i<38;i++){
-    const t=i/37,x=305+t*45,y=140-5*Math.sin(t*Math.PI)+browRandom()*2;line(c,`M${x} ${y+2.8} q1 -3 4 -4`,alpha(i%4===0?greyLight:brow,.3+browRandom()*.48),.38+browRandom()*.32);
-    const xx=378+t*42,yy=141-5*Math.sin(t*Math.PI)+browRandom()*2;line(c,`M${xx} ${yy+2} q1 -3 3 -3`,alpha(i%4===0?greyLight:brow,.27+browRandom()*.47),.38+browRandom()*.3);
+   for(let i=0;i<86;i++){
+    const t=i/85,x=305+t*45,y=140-5*Math.sin(t*Math.PI)+browRandom()*2;line(c,`M${x} ${y+2.8} q1 -3 4 -4`,alpha(i%5===0?greyLight:brow,.3+browRandom()*.40),.18+browRandom()*.22);
+    const xx=378+t*42,yy=141-5*Math.sin(t*Math.PI)+browRandom()*2;line(c,`M${xx} ${yy+2} q1 -3 3 -3`,alpha(i%5===0?greyLight:brow,.27+browRandom()*.39),.18+browRandom()*.2);
    }
-   const fw=wrinkles*.67;
+   const fw=wrinkles*.40;
    crease(c,'M305 111 Q331 103 354 109 Q371 113 387 105',1.2,fw);raised(c,'M306 109 Q332 101 354 107 Q371 111 387 103',.85,fw*.71);
    crease(c,'M314 121 Q337 115 351 119 M368 119 Q389 115 404 120',.92,fw*.84);
    raised(c,'M315 119 Q336 113 351 117 M369 117 Q389 113 403 118',.65,fw*.58);
    crease(c,'M357 129 Q354 135 357 142 M365 129 Q367 136 364 143',.93,fw);
    // Nose bridge, ala, nostrils and cast shadow. All widths are driven by face node.
    c.save();c.translate(373,171);c.scale(face.nose,1);c.translate(-373,-171);
-   glow(c,384,166,19,31,shadow,.28);
-   glow(c,366,160,11,26,highlight,.55);
-   path(c,'M359 169 Q355 177 352 183 Q352 191 361 191 Q366 196 375 195 Q384 195 389 190 Q396 187 389 179 Q384 173 378 169 Q369 173 359 169Z',
-     grad(c,353,174,391,193,[[0,alpha(mid,.45)],[.3,highlight],[.58,mix(tone,highlight,.22)],[1,shadow]]));
-   glow(c,370,178,15,12,mix(highlight,light.key,.15),.69);
-   oval(c,358.4,185.2,4.8,2.4,grad(c,355,182,362,188,[[0,shadow],[1,mix(shadow,'#25191d',.42)]]),null,.7,-.38);
-   oval(c,384.8,186,3.9,2.65,mix(shadow,'#20171c',.29),null,.7,.4);
-   raised(c,'M355 181 Q359 176 363 179 M367 190 Q375 193 379 189',.8,.68);
+   glow(c,384,165,15,26,shadow,.16);
+   glow(c,367,163,8,22,highlight,.21);
+   glow(c,370,179,12,9,highlight,.34);
+   glow(c,355,183,8,7,mid,.24);glow(c,390,184,7,6,shadow,.21);
+   glow(c,374,191,14,5,shadow,.22);
+   path(c,'M354 186 Q357 181 362 184 Q365 186 360 188 Q356 190 354 186Z',grad(c,355,182,362,188,[[0,mix(tone,shadow,.6)],[1,mix(shadow,'#21151a',.62)]]));
+   path(c,'M381 186 Q384 182 390 185 Q391 188 387 189 Q384 189 381 186Z',grad(c,381,183,389,189,[[0,mix(shadow,tone,.3)],[1,mix(shadow,'#23171c',.5)]]));
+   crease(c,'M353 180 Q350 185 353 189 M390 180 Q395 185 391 190',.8,.5);
+   raised(c,'M356 181 Q359 179 361 181 M367 190 Q373 192 378 189',.55,.34);
    c.restore();
-   const ln=wrinkles*.48;
+   const ln=wrinkles*.44;
    crease(c,'M353 190 Q344 192 340 205 Q337 212 337 219 M393 191 Q401 199 405 212 Q407 219 405 225',1.7,ln);
    raised(c,'M350 191 Q342 194 337 208 M397 191 Q406 202 408 213',.9,ln*.84);
    crease(c,'M304 160 Q296 162 291 166 M304 166 Q298 171 293 173 M305 170 Q300 176 296 180 M418 162 Q425 164 431 170 M419 169 Q425 172 429 177',.9,fw*.88);
@@ -267,13 +268,17 @@ export function paintHumanModel(graph){
  add('hair','head',[359,103],13,.8,c=>{
    const cap='M281 152 Q275 119 284 93 Q298 49 345 42 Q389 35 417 63 Q446 90 443 126 L438 147 Q428 108 417 95 Q407 98 391 95 Q369 81 345 89 Q314 98 300 115 Q294 133 289 152Z';
    path(c,cap,grad(c,288,59,437,148,[[0,greyLight],[.34,grey],[.73,greyDark],[1,mix(greyDark,'#251c25',.5)]]));
+   clip(c,cap,()=>{glow(c,282,145,15,19,greyDark,.55);glow(c,435,140,13,20,greyDark,.35);});
    const rand=random(587);clip(c,cap,()=>{
-     for(let i=0;i<118*hair.detail;i++){
-      const x=290+rand()*150,y=50+rand()*92,r=3+rand()*7;line(c,`M${x-3} ${y+6} q-4 -${r} 5 -${r} q7 3 0 8`,alpha(i%3===0?greyLight:greyDark,.4+rand()*.35),.7+rand()*.8);
+     for(let i=0;i<350*hair.detail;i++){
+      const x=290+rand()*150,y=50+rand()*92,r=3+rand()*7;line(c,`M${x-3} ${y+6} q-4 -${r} 5 -${r} q7 3 0 8`,alpha(i%3===0?greyLight:greyDark,.28+rand()*.38),.25+rand()*.5);
      }
    });
    // wisps at the temples
-   for(let i=0;i<11*hair.detail;i++){line(c,`M${289+i*.85} ${129+i*.4} q-5 7 -2 15`,alpha(greyLight,.63),.7);}
+   for(let i=0;i<32*hair.detail;i++){
+       let x=281+i*.52,y=118+(i%4)*2;
+       line(c,`M${x} ${y} q-2.5 4 .4 7 q1.4 2.6 -1 6`,alpha(i%3?greyDark:greyLight,.55),.36);
+   }
    if(hair.style==='bun'){
      oval(c,298,64,42,35,grad(c,262,38,332,93,[[0,greyLight],[.44,grey],[1,greyDark]]));
      for(let i=0;i<37*hair.detail;i++){let a=i/37*Math.PI*2,x=298+34*Math.cos(a),y=63+26*Math.sin(a);line(c,`M${x} ${y} q-9 -8 -12 0 q8 8 12 0`,alpha(i%3?greyDark:greyLight,.65),1.1);}
@@ -293,15 +298,17 @@ export function paintHumanModel(graph){
       path(c,'M287 126 Q344 88 367 77 Q413 57 449 99 L443 128 Q423 100 390 101 Q357 101 334 110 Q311 117 291 133Z',grad(c,288,105,449,110,[[0,wrapLight],[.28,wrap],[.6,wrapDark],[.81,wrapLight],[1,wrapDark]]));
       path(c,'M338 36 Q355 24 373 30 L388 40 Q376 63 365 77 Q355 65 345 52 Z',grad(c,338,32,390,72,[[0,wrapLight],[.33,wrap],[1,wrapDark]]));
       if(hair.wrapPattern!=='solid'){
-        for(let i=0;i<11;i++){let y=45+i*8;line(c,`M280 ${y+25} Q355 ${y-11} 446 ${y+6}`,alpha(mix(accent,'#e2ba7b',.3),.27*hair.detail),i%3===0?2.3:1);}
+        for(let i=0;i<11;i++){let y=45+i*8;line(c,`M280 ${y+25} Q355 ${y-11} 446 ${y+6}`,alpha(mix(accent,'#e2ba7b',.3),.27*hair.detail),i%3===0?1.8:.7);}
         if(hair.wrapPattern==='madras')for(let i=0;i<12;i++){
           const x=270+i*17;line(c,`M${x} 25 Q${x+16} 66 ${x+52} 133`,alpha(i%3===0?wrapDark:accent,.20*hair.detail),i%3===0?7.5:2.2);
           line(c,`M${x+4} 25 Q${x+20} 66 ${x+56} 133`,alpha(wrapLight,.24*hair.detail),.8);
         }
       }
-      const r=random(44);for(let i=0;i<180*hair.detail;i++){let x=280+170*r(),y=32+97*r();oval(c,x,y,.65+r()*.7,.4,alpha(accent,.37));}
+      const r=random(44);for(let i=0;i<2300*hair.detail;i++){let x=280+170*r(),y=32+97*r();c.fillStyle=alpha(i%2?wrapDark:wrapLight,.13+r()*.13);c.fillRect(x,y,.24+r()*.8,.25+r()*.36);}
+      for(let i=0;i<38*hair.detail;i++){const y=38+i*2.5;line(c,`M278 ${y+16} Q356 ${y-10} 448 ${y+10}`,alpha(wrapLight,.08),.4);}
       for(const d of ['M281 103 Q324 68 355 63 Q391 50 439 79','M289 124 Q320 109 351 88 Q412 68 445 102','M342 34 Q351 58 367 74','M373 31 Q389 42 381 53'])line(c,d,alpha(wrapDark,.7),1.45);
-      line(c,'M280 82 Q301 56 328 49',rimLine,1.5);
+      glow(c,342,48,32,14,wrapLight,.26);glow(c,388,98,49,13,wrapDark,.28);
+      line(c,'M280 82 Q301 56 328 49',rimLine,1.1);glow(c,292,74,18,29,wrapLight,.24);
     });
    }
  },true);
@@ -310,16 +317,25 @@ export function paintHumanModel(graph){
  for(const [side,x,eyeW,tilt] of [['l',328,21,-1],['r',400,19,2]]){
    add('eye_'+side,'head',[x,156],14,.88,c=>{
      c.save();c.translate(x,156);c.scale(1,face.eyes*(1-.12*age));c.translate(-x,-156);
-     const upper=148+age*3.2;
-     const eye=`M${x-eyeW} ${156+tilt} Q${x-11} ${upper-1} ${x} ${upper} Q${x+12} ${upper} ${x+eyeW} 156 Q${x+8} 163 ${x} 163 Q${x-12} 163 ${x-eyeW} ${156+tilt}Z`;
-     path(c,eye,grad(c,x,148,x,164,[[0,'#8c776e'],[.4,'#e1d2b9'],[1,'#a89286']]));
+     const upper=148.5+age*4;
+     const eye=`M${x-eyeW} ${156+tilt} Q${x-11} ${upper-1} ${x} ${upper} Q${x+12} ${upper} ${x+eyeW} 156 Q${x+8} 161.7 ${x} 162 Q${x-12} 163 ${x-eyeW} ${156+tilt}Z`;
+     glow(c,x,151,eyeW+3,9,shadow,.23);glow(c,x,163,eyeW,7,highlight,.15);
+     path(c,eye,grad(c,x,148,x,164,[[0,'#736766'],[.32,'#c9b9a4'],[.68,'#c4b9a6'],[1,'#91827c']]));
      clip(c,eye,()=>{
        oval(c,x+3,156,8.2,8.7,grad(c,x-3,149,x+9,162,[[0,mix(face.iris,'#18151c',.28)],[.5,mix(face.iris,light.key,.28)],[1,mix(face.iris,'#1c171c',.62)]]),'#302322',.7);
-       oval(c,x+3.5,156,3.9,5,'#18191d');oval(c,x+.7,153,1.7,1.65,alpha('#fff4e4',.9));oval(c,x+6,159.8,.6,.7,alpha('#e4c69a',.65));
+       const rr=random(91+(side==='r'?1:0));
+       for(let i=0;i<44;i++){
+        const a=rr()*Math.PI*2,r=4+rr()*1.3,rr2=7.5+rr()*.3;
+        line(c,`M${x+3+Math.cos(a)*r} ${156+Math.sin(a)*r} L${x+3+Math.cos(a)*rr2} ${156+Math.sin(a)*rr2}`,alpha(i%3?mix(face.iris,light.key,.44):shadow,.57),.26);
+       }
+       glow(c,x+3,154,7.5,5,shadow,.26);
+       oval(c,x+3.5,156,3.7,4.8,'#18171a');oval(c,x+.7,153,1.35,1.05,alpha('#fff4e4',.92));oval(c,x+6,159.8,.52,.61,alpha('#e4c69a',.65));
      });
-     line(c,`M${x-eyeW} ${156+tilt} Q${x-11} ${upper-1} ${x} ${upper} Q${x+12} ${upper} ${x+eyeW} 156`,mix(shadow,'#18171e',.45),1.6);
-     line(c,`M${x-eyeW+2} ${156+tilt+1} Q${x} 168 ${x+eyeW-1} 157`,mix(shadow,tone,.35),.88);
-     line(c,`M${x-eyeW+3} 151 Q${x} ${143+age*2} ${x+eyeW-3} 151`,alpha(shadow,.48),.83);
+     line(c,`M${x-eyeW} ${156+tilt} Q${x-11} ${upper-1} ${x} ${upper} Q${x+12} ${upper} ${x+eyeW} 156`,mix(shadow,'#18171e',.45),1.05);
+     line(c,`M${x-eyeW+2} ${156+tilt+1} Q${x} 166 ${x+eyeW-1} 157`,alpha(mix(shadow,tone,.35),.72),.72);
+     line(c,`M${x-eyeW+3} ${156+tilt+1.5} Q${x} 164.8 ${x+eyeW-2} 157.5`,alpha(mix(highlight,'#c18b83',.35),.68),.58);
+     for(let k=0;k<9;k++){const t=k/8,xx=x-eyeW+t*eyeW*1.5,yy=156-5.7*Math.sin(t*Math.PI);line(c,`M${xx} ${yy} q-1 -1.8 -1.4 -2.8`,alpha(shadow,.35),.35);}
+     line(c,`M${x-eyeW+3} 151 Q${x} ${143+age*2} ${x+eyeW-3} 151`,alpha(shadow,.36),.65);
      line(c,`M${x-eyeW+4} 164 Q${x} 167 ${x+eyeW-4} 161`,alpha(highlight,.56),.74);
      c.restore();
    },true);
@@ -329,9 +345,9 @@ export function paintHumanModel(graph){
    // Subtle smile, age-softened upper lip and fuller light-catching lower lip.
    path(c,'M349 210 Q359 205 368 207 Q375 204 382 207 Q391 205 399 210 Q393 220 375 223 Q360 222 349 210Z',
      grad(c,365,204,380,224,[[0,mix(tone,'#622f36',.63)],[.43,mix(tone,'#4f2a32',.42)],[.72,mix(highlight,'#a95a57',.44)],[1,mix(tone,shadow,.35)]]));
-   path(c,'M350 210 Q362 211 374 210 Q384 211 398 210 Q390 215 375 216 Q362 215 350 210Z',mix(shadow,'#31191f',.26));
-   path(c,'M357 211 Q375 212 392 211 Q386 213 375 213 Q365 213 357 211Z',alpha('#bda894',.6));
-   line(c,'M361 219 Q373 222 387 218',alpha(highlight,.61),.9);
+   path(c,'M350 210 Q362 211 374 210 Q384 211 398 210 Q389 213 375 213.4 Q362 213.2 350 210Z',mix(shadow,'#31191f',.26));
+   line(c,'M351 210 Q363 212 374 211 Q387 212 398 210',alpha(shadow,.8),.65);
+   glow(c,374,218,13,3,mix(highlight,'#a56757',.3),.5);
    line(c,'M351 209 Q360 204 368 207 Q375 204 382 207 Q390 206 398 209',alpha(shadow,.54),.8);
    for(let i=0;i<7*wrinkles;i++){let x=360+i*4.8;line(c,`M${x} 218 l.7 2`,alpha(shadow,.23),.6);}
    c.restore();
@@ -344,7 +360,7 @@ export function paintHumanModel(graph){
  // Underlying head layers use the same x+shear transform as part pivots.
  function layerMatrix(c,layer,scale){
    c.scale(scale,scale);c.translate(360+shear*1126,1126*(1-sy));
-   c.transform(layer.head?1+(body.build-1)*.28:body.build,0,-shear,sy,0,0);c.translate(-360,0);
+   c.transform(layer.head?.91+(body.build-1)*.24:body.build,0,-shear,sy,0,0);c.translate(-360,0);
    // transform x=(x-360)*build + 360+shear*(1126-y)
  }
  const factor=motion.energy, pace=motion.pace;
@@ -373,37 +389,50 @@ function paintedGrain(ctx,width,height,offsetX=0,offsetY=0){
  }
  ctx.putImageData(image,0,0);
 }
+function previewProjection(target,closeup){
+ const scale=closeup?Math.min(target.width/260,target.height/345):Math.min(target.width/W,target.height/H);
+ return {scale,ox:closeup?target.width/2-360*scale:(target.width-W*scale)/2,oy:closeup?target.height/2-185*scale:(target.height-H*scale)/2};
+}
+export function humanPreviewAnatomy(graph,target,{closeup=false}={}){
+ const m=paintHumanModel(graph),{scale,ox,oy}=previewProjection(target,closeup);
+ return projectAnatomy(m.p,m.transform,scale,ox,oy);
+}
+let previewRestKey='',previewRest=null;
 export function previewHuman(graph,target,{closeup=false}={}){
- const m=paintHumanModel(graph),scale=Math.min(target.width/W,target.height/H);
- const c=target.getContext('2d');c.clearRect(0,0,target.width,target.height);
- c.save();
- if(closeup){
-  // Close portrait: same actual painted head, not a separate concept image.
-  const stretch=Math.min(target.width/260,target.height/345);
-  c.translate(target.width/2-360*stretch,target.height/2-185*stretch);
-  for(const l of [...m.layers].sort((a,b)=>a.z-b.z)){c.save();m.layerMatrix(c,l,stretch);l.paint(c);c.restore();}
- }else{
-  c.translate((target.width-W*scale)/2,(target.height-H*scale)/2);
-  for(const l of [...m.layers].sort((a,b)=>a.z-b.z)){c.save();m.layerMatrix(c,l,scale);l.paint(c);c.restore();}
+ const m=paintHumanModel(graph),{scale,ox,oy}=previewProjection(target,closeup);
+ const c=target.getContext('2d',{willReadFrequently:true});c.clearRect(0,0,target.width,target.height);
+ // Geometry drags reuse the unwarped rest artwork; only the affected pixels
+ // need new texture coordinates. Material/node edits invalidate the cache.
+ const restParams=JSON.parse(JSON.stringify(m.p));delete restParams.face.geometry;delete restParams.body.geometry;
+ const restKey=JSON.stringify([target.width,target.height,closeup,restParams]);
+ if(restKey!==previewRestKey||!previewRest){
+  previewRest=canvas(target.width,target.height);
+  const r=previewRest.getContext('2d');r.translate(ox,oy);
+  for(const l of [...m.layers].sort((a,b)=>a.z-b.z)){r.save();m.layerMatrix(r,l,scale);l.paint(r);r.restore();}
+  previewRestKey=restKey;
  }
- c.restore();paintedGrain(c,target.width,target.height);return m.p;
+ c.drawImage(previewRest,0,0);
+ applyAnatomyWarp(c,makeAnatomyWarp(projectAnatomy(m.p,m.transform,scale,ox,oy),target.width,target.height));
+ paintedGrain(c,target.width,target.height);return m.p;
 }
 
 export function compileHuman(graph){
  const m=paintHumanModel(graph),scale=1.35,width=Math.round(W*scale),height=Math.round(H*scale),base=canvas(width,height),bc=base.getContext('2d');
+ const regions=projectAnatomy(m.p,m.transform,scale),warp=makeAnatomyWarp(regions,width,height);
  const bones=[{name:'root',parent:null,pivot:[360*scale,1126*scale]}],parts=[];
  // Crop each alpha layer for memory-efficient 2.5D; use the same geometry and
  // coordinates as the node preview. Embedded PNGs work with the existing renderer.
  for(const l of [...m.layers].sort((a,b)=>a.z-b.z)){
    const cn=canvas(width,height),ctx=cn.getContext('2d',{willReadFrequently:true});
    m.layerMatrix(ctx,l,scale);l.paint(ctx);
+   ctx.setTransform(1,0,0,1,0,0);applyAnatomyWarp(ctx,warp);
    const data=ctx.getImageData(0,0,width,height).data;
    let left=width,top=height,right=0,bottom=0;
    for(let y=0;y<height;y++)for(let x=0;x<width;x++)if(data[(y*width+x)*4+3]>0){if(x<left)left=x;if(y<top)top=y;if(x>right)right=x;if(y>bottom)bottom=y;}
    if(left>right||top>bottom)throw Error('Character layer is empty: '+l.name);
    const crop=canvas(right-left+1,bottom-top+1),cropCtx=crop.getContext('2d',{willReadFrequently:true});cropCtx.drawImage(cn,left,top,crop.width,crop.height,0,0,crop.width,crop.height);
    paintedGrain(cropCtx,crop.width,crop.height,left,top);bc.drawImage(crop,left,top);
-   bones.push({name:l.name,parent:l.parent,pivot:m.transform(...l.pivot,l.head).map(n=>n*scale)});
+   bones.push({name:l.name,parent:l.parent,pivot:deformAnatomyPoint(regions,...m.transform(...l.pivot,l.head).map(n=>n*scale))});
    parts.push({name:l.name,bone:l.name,x:left,y:top,w:crop.width,h:crop.height,z:l.z,depth:l.depth,art:crop.toDataURL('image/png')});
  }
  const rig=validateChibiRig({format:'chibirig',version:1,mode:'authored',canvas:{w:width,h:height},bones,parts,

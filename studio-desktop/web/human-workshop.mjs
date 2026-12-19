@@ -1,8 +1,9 @@
 // Node-based character authoring workspace; previews are compiled locally
 // from the same graph that is committed into the native character asset.
-import {newHumanGraph,emptyHumanGraph,humanComponents,humanEdit,humanConnect,addHumanVariant,addHumanComponent,removeHumanNode,moveHumanNode,validateHumanGraph} from './human-character-graph.mjs';
+import {newHumanGraph,emptyHumanGraph,humanComponents,humanEdit,humanEditAnatomy,humanConnect,addHumanVariant,addHumanComponent,removeHumanNode,moveHumanNode,validateHumanGraph} from './human-character-graph.mjs';
 import {cloneComposition} from './typed-composition.mjs';
-import {previewHuman,compileHuman} from './human-character-painter.mjs';
+import {anatomyRegions,anatomyCage,deformAnatomyPoint} from './human-anatomy.mjs';
+import {previewHuman,compileHuman,humanPreviewAnatomy} from './human-character-painter.mjs';
 import {drawChibi,validateChibiRig} from './chibi-rig.mjs';
 const escape=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const labels={body:'Body',face:'Face',skin:'Skin',hair:'Hair',wardrobe:'Wardrobe',light:'Lighting',motion:'Motion'};
@@ -15,13 +16,13 @@ function fieldMarkup(k,f,v){
  return '<label for="'+id+'"><span>'+label+'</span><select id="'+id+'" data-param="'+k+'">'+f.values.map(([id,title])=>'<option value="'+escape(id)+'" '+(id===v?'selected':'')+'>'+escape(title)+'</option>').join('')+'</select></label>';
 }
 export function mountHumanWorkshop(root,{download,status=()=>{}}){
- let current=null,undo=[],redo=[],selected='face',closeup=false,previewTask=0,busy=false,animFrame=0,previewGeneration=0,drag=null,zoom=1;
+ let current=null,undo=[],redo=[],selected='face',closeup=false,previewTask=0,busy=false,animFrame=0,previewGeneration=0,drag=null,zoom=1,anatomyEdit=true,feature=null,cageDrag=null,playing=false;
  const $=id=>root.querySelector('#'+id),graph=()=>current.graph;
  const title=n=>n.type==='assemble'?'Character output':humanComponents[n.type].title+(n.id===n.type?'':' · '+n.id.split('_').pop());
  function open(options){
   if(!root.hidden)throw Error('Finish the open character composition first.');
   current={name:options.name??'New character',graph:cloneComposition(options.graph??newHumanGraph(options.template)),commit:options.commit,editing:!!options.editing,opener:document.activeElement};
-  validateHumanGraph(graph(),true);undo=[];redo=[];initial=null;selected='face';closeup=false;zoom=window.innerWidth<1170?.8:1;
+  validateHumanGraph(graph(),true);undo=[];redo=[];initial=null;selected='face';closeup=false;anatomyEdit=true;feature=null;cageDrag=null;playing=false;zoom=window.innerWidth<1170?.8:1;
   root.hidden=false;root.innerHTML='<div class="human-workshop-shell" role="dialog" aria-modal="true" aria-labelledby="human-workshop-title">'+
     '<header class="human-workshop-header"><div><p>Characters / Visual composition</p><h2 id="human-workshop-title">'+escape(current.name)+'</h2></div><label class="human-name">Character name<input id="human-name" maxlength="55" value="'+escape(current.name)+'"></label>'+
     '<div class="human-header-actions">'+btn('Undo','undo')+btn('Redo','redo')+btn('Save recipe','save-recipe')+btn('Open recipe','load-recipe')+
@@ -32,8 +33,8 @@ export function mountHumanWorkshop(root,{download,status=()=>{}}){
     btn('Add node','add-component')+btn('Start empty','empty')+'</div>'+
     '<div id="human-graph-scroll" tabindex="0" aria-label="Character composition graph"><div id="human-graph-space"><svg id="human-wires" aria-hidden="true"></svg><div id="human-nodes"></div></div></div>'+
     '<footer><span class="human-port-key"></span> Typed component connection <span id="human-graph-status"></span></footer></section>'+
-    '<section class="human-preview-panel"><header><div><h3>Character preview</h3><small id="human-preview-state">Local render</small></div><div>'+btn('Full body','full','aria-pressed="true"')+btn('Close-up','closeup','aria-pressed="false"')+'</div></header>'+
-    '<div class="human-preview-stage"><canvas id="human-preview" width="540" height="820" aria-label="Rendered character preview"></canvas></div>'+
+    '<section class="human-preview-panel"><header><div><h3>Character preview</h3><small id="human-preview-state">Local render</small></div><div>'+btn('Full body','full','aria-pressed="true"')+btn('Close-up','closeup','aria-pressed="false"')+btn('Edit anatomy','anatomy','aria-pressed="true"')+'</div></header>'+
+    '<div class="human-preview-stage"><canvas id="human-preview" width="540" height="820" aria-label="Rendered character preview"></canvas><svg id="human-anatomy-overlay" viewBox="0 0 540 820" preserveAspectRatio="xMidYMid meet" aria-label="Direct anatomy editor"></svg></div><div id="human-anatomy-tools"><label>Part<select id="human-feature" aria-label="Select anatomical feature"></select></label><button type="button" data-human="reset-feature" disabled>Reset part</button><small id="human-anatomy-help">Select a body part or zoom in to sculpt the face.</small></div>'+
     '<footer><label>Motion<select id="human-motion"><option value="idle">Breathing</option><option value="listen">Listen</option><option value="nod">Nod</option><option value="gesture">Gesture</option><option value="concern">Concern</option><option value="walk">Walk cycle</option></select></label>'+btn('Preview motion','motion')+'<span id="human-performance-status"></span></footer></section>'+
     '<section class="human-inspector"><header><h3>Component inspector</h3><small>Changes update the real render.</small></header><div id="human-inspector-body"></div></section></div>'+
     '<footer class="human-workshop-footer"><output id="human-status" role="status">Ready · local painted character draft</output><span>All artwork and rigging generated on this device.</span></footer>'+
@@ -42,7 +43,7 @@ export function mountHumanWorkshop(root,{download,status=()=>{}}){
  }
  function setMessage(message,error=false){const o=$('human-status');if(o){o.textContent=message;o.classList.toggle('human-error',error);}}
  function disposeMotion(){
-  previewGeneration++;cancelAnimationFrame(animFrame);animFrame=0;
+  previewGeneration++;cancelAnimationFrame(animFrame);animFrame=0;playing=false;
   const el=root.querySelector('[data-human="motion"]');if(el)el.textContent='Preview motion';
   if($('human-performance-status'))$('human-performance-status').textContent='';
  }
@@ -94,28 +95,68 @@ export function mountHumanWorkshop(root,{download,status=()=>{}}){
      }).join('');
   }else{
     const wired=graph().edges.some(e=>e.from.node===n.id);
-    const component=humanComponents[n.type];target.innerHTML='<div class="human-component-title"><span>'+escape(typed(n.type))+'</span><h2>'+escape(title(n))+'</h2></div>'+
+    const component=humanComponents[n.type],part=anatomyRegions.find(r=>r.id===feature&&r.group===n.type);
+    const direct=part&&wired?'<div class="human-direct-part"><strong>'+escape(part.label)+'</strong><small>Move the center or reshape individual points in the preview. Nearby tissue blends with the edit.</small></div>':'';
+    target.innerHTML='<div class="human-component-title"><span>'+escape(typed(n.type))+'</span><h2>'+escape(title(n))+'</h2></div>'+direct+
      Object.entries(component.fields).map(([k,f])=>fieldMarkup(k,f,n.params[k])).join('')+
      '<div class="human-component-actions">'+btn(wired?'Connected to output':'Connect to output','connect-selected',wired?'disabled':'')+
       btn('Duplicate component','duplicate')+btn('Remove component','remove-variant')+'</div>'+
       (wired?'<p>This component drives the current character.</p>':'<p>Connect this variant to the matching input to use it.</p>');
   }
  }
+ function selectFeature(id){
+  const region=anatomyRegions.find(r=>r.id===id);if(!region)return;
+  disposeMotion();feature=id;anatomyEdit=true;closeup=region.group==='face';
+  selected=graph().edges.find(e=>e.to.port===region.group)?.from.node??'assemble';
+  root.querySelector('[data-human="full"]').setAttribute('aria-pressed',String(!closeup));
+  root.querySelector('[data-human="closeup"]').setAttribute('aria-pressed',String(closeup));
+  root.querySelector('[data-human="anatomy"]').setAttribute('aria-pressed','true');
+  renderGraph();renderInspector();draw();$('human-anatomy-overlay').querySelector('[data-anatomy-handle="center"]')?.focus();
+ }
+ function renderAnatomy(regions=[]){
+  const overlay=$('human-anatomy-overlay'),tools=$('human-anatomy-tools'),picker=$('human-feature');
+  if(!overlay)return;
+  const visible=anatomyEdit&&!playing&&regions.length>0;
+  overlay.style.display=visible?'':'none';tools.hidden=!anatomyEdit;
+  picker.innerHTML='<option value="">Select a part…</option>'+anatomyRegions.filter(r=>r.group===(closeup?'face':'body')).map(r=>'<option value="'+r.id+'">'+escape(r.label)+'</option>').join('');
+  if(!closeup)picker.innerHTML+='<option value="eye_l">Face (close-up)</option>';
+  picker.value=feature??'';picker.disabled=!visible;
+  const region=regions.find(r=>r.id===feature),cage=region&&anatomyCage(regions,feature);
+  root.querySelector('[data-human="reset-feature"]').disabled=!visible||!region||!Object.keys(region.shape).length;
+  $('human-anatomy-help').textContent=!visible?'Connect all nodes and pause motion to edit.':cage?cage.label+' · drag center to move, outer points to reshape.':'Select a part on the artwork or from the list.';
+  if(!visible){overlay.innerHTML='';return;}
+  const relevant=regions.filter(r=>r.group===(closeup?'face':'body'));
+  if(!closeup) relevant.push({...regions.find(r=>r.id==='eye_l'),label:'Face (close-up)'});
+  const marker=(r)=>{
+   const [x,y]=deformAnatomyPoint(regions,r.x,r.y),label=escape(r.label);
+   return '<g class="human-feature-pin" tabindex="0" role="button" aria-label="Select '+label+'" data-anatomy-feature="'+r.id+'"><title>'+label+'</title><circle cx="'+x+'" cy="'+y+'" r="12" class="human-feature-hit"/><circle cx="'+x+'" cy="'+y+'" r="4" class="human-feature-dot"/></g>';
+  };
+  const focused=document.activeElement?.dataset?.anatomyHandle;
+  overlay.innerHTML=relevant.filter(r=>r.id!==feature).map(marker).join('');
+  if(cage&&relevant.some(r=>r.id===feature)){
+    const h=cage.handles,ring=['nw','n','ne','e','se','s','sw','w','nw'];
+    overlay.innerHTML+='<polyline class="human-cage-outline" points="'+ring.map(k=>h[k].join(',')).join(' ')+'"/>'+
+      '<path class="human-cage-guides" d="M'+h.n.join(' ')+' L'+h.s.join(' ')+' M'+h.w.join(' ')+' L'+h.e.join(' ')+'"/>'+
+      Object.entries(h).map(([k,[x,y]])=>'<g role="button" tabindex="0" data-anatomy-handle="'+k+'" class="human-cage-point '+(k==='center'?'human-cage-center':'')+'" aria-label="'+(k==='center'?'Move ': 'Reshape '+k+' of ')+escape(cage.label)+'"><circle class="human-feature-hit" cx="'+x+'" cy="'+y+'" r="'+(k==='center'?13:9)+'"/><circle class="human-cage-dot" cx="'+x+'" cy="'+y+'" r="'+(k==='center'?5:3.8)+'"/></g>').join('');
+  }
+  if(focused)overlay.querySelector('[data-anatomy-handle="'+focused+'"]')?.focus();
+ }
  function draw(){
   if(!current||root.hidden||busy)return;
   const state=$('human-preview-state'),button=root.querySelector('[data-human="commit"]'),motion=root.querySelector('[data-human="motion"]');
   try{previewHuman(graph(),$('human-preview'),{closeup});state.textContent='Local render · current';button.disabled=false;motion.disabled=false;
-     setMessage('Ready · editable painted character draft');}
+     renderAnatomy(humanPreviewAnatomy(graph(),$('human-preview'),{closeup}));setMessage('Ready · editable painted character');}
   catch(e){const c=$('human-preview');c.getContext('2d').clearRect(0,0,c.width,c.height);
-     state.textContent='Output unavailable';button.disabled=true;motion.disabled=true;setMessage(e.message,true);}
+     renderAnatomy();state.textContent='Output unavailable';button.disabled=true;motion.disabled=true;setMessage(e.message,true);}
  }
  function queueDraw(){cancelAnimationFrame(previewTask);previewTask=requestAnimationFrame(draw);}
  function setView(v){
-   closeup=v;root.querySelector('[data-human="full"]').setAttribute('aria-pressed',String(!v));root.querySelector('[data-human="closeup"]').setAttribute('aria-pressed',String(v));
+   closeup=v;feature=null;renderInspector();root.querySelector('[data-human="full"]').setAttribute('aria-pressed',String(!v));root.querySelector('[data-human="closeup"]').setAttribute('aria-pressed',String(v));
    disposeMotion();queueDraw();
  }
  async function playMotion(){
-  if(animFrame){disposeMotion();draw();return;}
+  if(animFrame||playing){disposeMotion();draw();return;}
+  playing=true;renderAnatomy();
   const generation=++previewGeneration;
   try{
    const compiled=compileHuman(graph()),rig=compiled.rig,name=$('human-motion').value,anim=rig.animations[name];
@@ -134,7 +175,7 @@ export function mountHumanWorkshop(root,{download,status=()=>{}}){
     ctx.restore();animFrame=requestAnimationFrame(tick);
    }
    animFrame=requestAnimationFrame(tick);
-  }catch(e){setMessage(e.message,true);}
+  }catch(e){playing=false;draw();setMessage(e.message,true);}
  }
  function setBusy(flag){
   busy=flag;root.classList.toggle('human-busy',flag);
@@ -156,6 +197,8 @@ export function mountHumanWorkshop(root,{download,status=()=>{}}){
    else if(key==='remove-variant'){const next=removeHumanNode(graph(),selected);selected='assemble';history(next);}
    else if(key==='empty'){selected='assemble';history(emptyHumanGraph(graph().template));setMessage('Empty composition. Add and connect components; use Undo to restore the template.');}
    else if(key==='full'||key==='closeup')setView(key==='closeup');
+   else if(key==='anatomy'){anatomyEdit=!anatomyEdit;b.setAttribute('aria-pressed',String(anatomyEdit));if(playing)disposeMotion();queueDraw();}
+   else if(key==='reset-feature'&&feature)history(humanEditAnatomy(graph(),feature,null));
    else if(key==='motion')await playMotion();
    else if(key==='undo'||key==='redo'){
     const from=key==='undo'?undo:redo,to=key==='undo'?redo:undo;
@@ -194,6 +237,7 @@ export function mountHumanWorkshop(root,{download,status=()=>{}}){
     if(JSON.stringify(initial)!==JSON.stringify(graph())){undo.push(initial);if(undo.length>60)undo.shift();redo=[];}initial=null;renderGraph();queueDraw();return;
    }
    if(t.dataset.connect){history(humanConnect(graph(),t.value||null,t.dataset.connect));return;}
+   if(t.id==='human-feature'&&t.value){selectFeature(t.value);return;}
    if(t.id==='human-name')$('human-workshop-title').textContent=t.value.trim()||'New character';
    if(t.id==='human-zoom'){zoom=Number(t.value);renderGraph();}
    if(t.id==='human-recipe-file'){
@@ -212,25 +256,52 @@ export function mountHumanWorkshop(root,{download,status=()=>{}}){
  });
  // Move nodes by their title bars. A simple click still selects the node.
  root.addEventListener('pointerdown',e=>{
+   const pin=e.target.closest('[data-anatomy-feature]');
+   if(pin&&current&&!busy&&e.button===0){e.preventDefault();selectFeature(pin.dataset.anatomyFeature);return;}
+   const handle=e.target.closest('[data-anatomy-handle]');
+   if(handle&&current&&!busy&&e.button===0&&feature){
+     e.preventDefault();const region=humanPreviewAnatomy(graph(),$('human-preview'),{closeup}).find(r=>r.id===feature);
+     const pt=editorPoint(e);cageDrag={id:feature,handle:handle.dataset.anatomyHandle,doc:cloneComposition(graph()),pt,rx:region.rx,ry:region.ry,moved:false};
+     root.setPointerCapture?.(e.pointerId);return;
+   }
    const grip=e.target.closest('.human-grip');if(!grip||e.button!==0||!current||busy)return;
    const n=graph().nodes.find(n=>n.id===grip.dataset.id);if(!n)return;
    drag={id:n.id,x:e.clientX,y:e.clientY,left:n.position[0],top:n.position[1],doc:cloneComposition(graph()),moved:false};
    root.setPointerCapture?.(e.pointerId);
  });
+ function editorPoint(e){
+  const svg=$('human-anatomy-overlay'),p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(svg.getScreenCTM().inverse());
+ }
  root.addEventListener('pointermove',e=>{
+  if(cageDrag&&current){
+   const p=editorPoint(e),dx=p.x-cageDrag.pt.x,dy=p.y-cageDrag.pt.y;
+   if(!cageDrag.moved&&Math.abs(dx)+Math.abs(dy)<1)return;
+   cageDrag.moved=true;current.graph=humanEditAnatomy(cageDrag.doc,cageDrag.id,cageDrag.handle,[dx/cageDrag.rx,dy/cageDrag.ry]);queueDraw();return;
+  }
   if(!drag||!current)return;const dx=(e.clientX-drag.x)/zoom,dy=(e.clientY-drag.y)/zoom;
   if(!drag.moved&&Math.abs(dx)+Math.abs(dy)<5)return;
   drag.moved=true;current.graph=moveHumanNode(drag.doc,drag.id,drag.left+dx,drag.top+dy);renderGraph();
  });
  root.addEventListener('pointerup',()=>{
+  if(cageDrag&&current){
+   if(cageDrag.moved&&JSON.stringify(cageDrag.doc)!==JSON.stringify(graph())){undo.push(cageDrag.doc);if(undo.length>60)undo.shift();redo=[];renderGraph();renderInspector();}
+   cageDrag=null;queueDraw();return;
+  }
   if(!drag||!current)return;
   if(drag.moved){undo.push(drag.doc);redo=[];selected=drag.id;renderGraph();renderInspector();}
   else{selected=drag.id;renderGraph();renderInspector();const grip=root.querySelector('.human-grip[data-id="'+selected+'"]');grip?.focus();}
   drag=null;
  });
- root.addEventListener('pointercancel',()=>{if(drag?.moved&&current){current.graph=drag.doc;renderGraph();}drag=null;});
+ root.addEventListener('pointercancel',()=>{if(cageDrag&&current){current.graph=cageDrag.doc;cageDrag=null;queueDraw();return;}if(drag?.moved&&current){current.graph=drag.doc;renderGraph();}drag=null;});
  root.addEventListener('keydown',e=>{
   if(!current||busy)return;
+  const pin=e.target.closest('[data-anatomy-feature]'),handle=e.target.closest('[data-anatomy-handle]');
+  if(pin&&['Enter',' '].includes(e.key)){e.preventDefault();selectFeature(pin.dataset.anatomyFeature);return;}
+  if(handle&&feature&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){
+    e.preventDefault();const h=handle.dataset.anatomyHandle,step=e.shiftKey?.08:.025;
+    history(humanEditAnatomy(graph(),feature,h,[e.key==='ArrowLeft'?-step:e.key==='ArrowRight'?step:0,e.key==='ArrowUp'?-step:e.key==='ArrowDown'?step:0]));
+    return;
+  }
   if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close();}
   if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'&&!e.target.matches('input[type=text], #human-name')){e.preventDefault();e.stopPropagation();root.querySelector('[data-human="'+(e.shiftKey?'redo':'undo')+'"]')?.click();}
   if(e.altKey&&e.target.classList.contains('human-grip')&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){

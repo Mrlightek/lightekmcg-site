@@ -1,3 +1,4 @@
+import {activeMusic} from './lmmi-music-production.mjs';
 import {renderedAudio} from './chunk-media.mjs';
 import {dialogueWindow,pictureAt,pictureTrack,scoreTrack,timelineCapacity} from './timeline-edit.mjs';
 import {thunderCues} from './stage3d-motion.mjs';
@@ -88,6 +89,8 @@ function instrument(voice, t, phase, noise) {
     case 'hat': return noise*Math.exp(-t*75);
     case 'clap': return noise*(.5+.5*Math.sin(2*Math.PI*57*t))*Math.exp(-t*24);
     case 'bass': return (Math.sin(phase)+.22*Math.sin(phase*2))*Math.exp(-t*5);
+    case 'pad': return (.63*Math.sin(phase)+.21*Math.sin(phase*1.006)+.14*Math.sin(phase*2));
+    case 'lead': return .68*Math.sin(phase)+.2*Math.sin(phase*2)+.09*Math.sin(phase*3);
     default: return (Math.sin(phase)+.22*Math.sin(phase*4))*Math.exp(-t*4);
   }
 }
@@ -112,29 +115,85 @@ function score(target,project) {
       if(!pattern.skipBars.includes(bar))playlist.push({pattern_id:'beat',bar,repeat:1,transpose:0,velocity:1});
     }
   }
-  for(const track of core.expanded({tracks,patterns,playlist})) {
-    const voice=track.instrument;
-    const level=(pattern?.levels[voice] ?? 1)*project.musicGain*(voice==='keys'?.59:.68);
+  mixInstruments(target,core.expanded({tracks,patterns,playlist}),beat,0,track=>
+    (pattern?.levels[track.instrument]??1)*project.musicGain*(track.instrument==='keys'?.59:.68));
+}
+
+// The Desktop voice bank drives both legacy score clips and full arrangements.
+function mixInstruments(target,tracks,beat,swing,levelFor) {
+  let lane=null;
+  for(const track of tracks){
+    const voice=track.instrument,level=levelFor(track);
     if(!level)continue;
+    const filtered=track.cutoff<18000||track.delay>0;
+    const output=filtered?(lane??=new Float32Array(target.length)):target;
+    if(filtered)output.fill(0);
     const isDrum=drums.some(({id})=>id===voice);
     let noiseState=0x57e5cafe;
-    for(const note of track.notes) {
+    for(const note of track.notes){
       const frequency=440*2**((note.pitch-69)/12), angular=2*Math.PI*frequency;
-      const start=Math.round(note.beat*beat*sampleRate);
+      const shift=Math.round(note.beat*4)%2===1?swing*.25:0;
+      const start=Math.round((note.beat+shift)*beat*sampleRate);
       if(start>=target.length)break;
       const seconds=isDrum?(voice==='kick'?.28:voice==='hat'?.09:.19):beat*note.length*(voice==='keys'?1.36:1);
       const length=Math.min(target.length-start,Math.round(seconds*sampleRate));
-      const attack=voice==='keys'?.04:voice==='bass'?.008:.002, release=voice==='keys'?.45:.02;
-      for(let p=0;p<length;p++) {
-        const t=p/sampleRate, remaining=(voice==='keys'?target.length-start-p:length-p)/sampleRate;
-        noiseState^=noiseState<<13;noiseState^=noiseState>>>17;noiseState^=noiseState<<5;
-        const noise=(noiseState>>>0)/2147483648-1;
+      const attack=voice==='pad'?.13:voice==='keys'?.04:voice==='bass'?.008:.002;
+      const release=voice==='pad'?.3:voice==='keys'?.45:voice==='lead'?.04:.02;
+      for(let p=0;p<length;p++){
+        const t=p/sampleRate,remaining=(voice==='keys'?target.length-start-p:length-p)/sampleRate;
+        let noise=0;
+        if(isDrum){
+          noiseState^=noiseState<<13;noiseState^=noiseState>>>17;noiseState^=noiseState<<5;
+          noise=(noiseState>>>0)/2147483648-1;
+        }
         const env=Math.min(1,t/attack,remaining/release)*level*note.velocity;
-        target[start+p]+=env*instrument(voice,t,angular*t,noise);
+        output[start+p]+=env*instrument(voice,t,angular*t,noise);
+      }
+    }
+    if(filtered){
+      const delay=Math.round(beat*sampleRate*.75), wet=track.delay??0;
+      const alpha=1-Math.exp(-2*Math.PI*(track.cutoff??18000)/sampleRate);
+      let low=0;
+      for(let i=0;i<output.length;i++){
+        low+=alpha*(output[i]-low);
+        output[i]=low;
+        target[i]+=low+(i>=delay?output[i-delay]*wet:0);
       }
     }
   }
 }
+
+async function mixMusicProduction(target,production,gain=1,stem=null){
+  const {score,recordings}=activeMusic(production);
+  const core=window.LightekMusicCore;
+  mixInstruments(target,core.expanded(score),60/score.tempo,score.swing,track=>
+    (stem?stem===track.id:core.audible(score,track))?track.gain*gain:0);
+  if(stem&&stem!=='recordings')return;
+  for(const clip of recordings){
+    const offset=Math.round(clip.beat*60/score.tempo*sampleRate);
+    if(!clip.gain||offset>=target.length)continue;
+    const buffer=await decode(clip.audio);
+    for(let c=0;c<buffer.numberOfChannels;c++)soundSample(target,offset,buffer.getChannelData(c),buffer.sampleRate,
+      gain*clip.gain/buffer.numberOfChannels,0,Math.round(clip.seconds*sampleRate));
+  }
+}
+
+async function productionSamples(production,stem=null,seconds=null){
+  const {score}=activeMusic(production);
+  const duration=window.LightekMusicCore.seconds(score);
+  const output=new Float32Array(Math.round(sampleRate*Math.min(duration,seconds??duration)));
+  await mixMusicProduction(output,production,.86,stem);
+  return output;
+}
+
+export async function makeMusicProductionWav(production,{stem=null,seconds=null}={}){
+  return wav(await productionSamples(production,stem,seconds));
+}
+
+export function prepareMusicProductionPlayback(production,seconds=null){
+  return prepareSamples(()=>productionSamples(production,null,seconds));
+}
+
 
 function wav(samples,rate=sampleRate) {
   const out=new ArrayBuffer(44+samples.length*2), view=new DataView(out);
@@ -189,7 +248,10 @@ async function mixRenderedAudio(output,project){
 
 async function mixSamples(project) {
   const output=new Float32Array(Math.round(project.duration*sampleRate));
-  if(project.music) mixScore(output,project);
+  if(project.music){
+    if(project.musicProduction)await mixMusicProduction(output,project.musicProduction,project.musicGain);
+    else mixScore(output,project);
+  }
   const storm=project.use3D!==false?project.stage3d?.storm:null;
   for(const cue of thunderCues(storm,project.duration)){
     const offset=Math.round((cue+.28)*sampleRate);

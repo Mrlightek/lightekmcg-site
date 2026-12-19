@@ -8,6 +8,7 @@ import {timelineFps,validateTimeline} from './timeline-edit.mjs';
 import {validRack} from './voice-rack.mjs';
 import {validateStoryboard} from './storyboard.mjs';
 import {graphDocument,validatePinned} from './dialogue-graph.mjs';
+import {validateMusicProduction} from './lmmi-music-production.mjs';
 import {validateProduction} from './production-format.mjs';
 import {validateCamera3D,validateStage3D} from './stage3d-project.mjs';
 import {validPortraitTrace} from './portrait-mesh.mjs';
@@ -215,6 +216,7 @@ export function readProject(p) {
   }
   if(p.measuredSet!==undefined)validateSet(p.measuredSet);
   validateProduction(p);
+  if(p.musicProduction!==undefined)validateMusicProduction(p.musicProduction);
   validateCreator(p.creator);
   if(p.stage3d!==undefined){
     validateStage3D(p.stage3d,p.duration);

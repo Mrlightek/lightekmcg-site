@@ -62,7 +62,8 @@ import {createMetalPreview} from './metal-preview.mjs';
 import {assignedActor,blockScreenplayScene,emptyPlanning,inferBlocking,parseScreenplay,screenplayLimit} from './screenplay.mjs';
 import {beatPresets,emptyPattern} from './score.mjs';
 import {scoreWorkspace} from './score-view.mjs';
-import {amplitudeCues,decode,monoVoiceWav,prepareVoiceAudition,editorialWaveChunks,episodeWaveChunks,makeMix,makeSequenceMix,prepareEditorialPlayback,prepareEpisodePlayback,preparePlayback,prepareSequencePlayback,toData} from './sound.mjs';
+import {amplitudeCues,decode,monoVoiceWav,prepareVoiceAudition,editorialWaveChunks,episodeWaveChunks,makeMix,makeMusicProductionWav,makeSequenceMix,prepareEditorialPlayback,prepareEpisodePlayback,prepareMusicProductionPlayback,preparePlayback,prepareSequencePlayback,toData} from './sound.mjs';
+import {activeMusic} from './lmmi-music-production.mjs';
 
 async function startStudio() {
   const $=id=>document.getElementById(id);
@@ -3453,6 +3454,35 @@ async function startStudio() {
     record:recordCreativeDialogue,
     loadStarterArt:(...scenes)=>loadArt({actors:[...project.actors,...scenes.flatMap(scene=>scene.actors)]}),
     playStarter:play,
+    async playMusic(production,offset){
+      stop();
+      const attempt=playbackAttempt;
+      const start=await prepareMusicProductionPlayback(production);
+      if(attempt!==playbackAttempt)return;
+      const remaining=window.LightekMusicCore.seconds(activeMusic(production).score)-offset;
+      if(remaining<=0)return;
+      const playback=start(offset);
+      const stopArrangement=()=>playback.stop();
+      rackAudition=stopArrangement;
+      publishIntelligenceActivity();
+      setTimeout(()=>{if(rackAudition===stopArrangement)stop();},remaining*1000+100);
+    },
+    stopMusic:stop,
+    musicHistory:restoreTimelineEdit,
+    async exportMusic(production,stem){
+      const arrangement=activeMusic(production);
+      const track=arrangement.score.tracks.find(item=>item.id===stem);
+      const suffix=track?.name??(stem==='recordings'?'Recordings':'Mix');
+      return download(await makeMusicProductionWav(production,{stem}),`${cleanName(project.title)}-${cleanName(arrangement.label)}-${cleanName(suffix)}.wav`);
+    },
+    exportMusicMidi:score=>download(new Blob([window.LightekMusicCore.toMidi(score)],{type:'audio/midi'}),cleanName(project.title)+'.mid'),
+    saveFile:(file,suffix)=>download(file,`${cleanName(project.title)}-${suffix}`),
+    async readMusicAudio(file){
+      if(!file.size||file.size>8_000_000)throw new Error('Choose an audio file under 8 MB.');
+      const buffer=await decode(await toData(file));
+      if(buffer.duration<.01||buffer.duration>30)throw new Error('Choose a clip between 0.01 and 30 seconds.');
+      return {audio:await toData(await monoVoiceWav(buffer)),seconds:buffer.duration};
+    },
     openCut:async cut=>{
       if(sequenceDirty&&!confirm('Open this cut and discard unsaved sequence changes?'))return;
       await openSequence(cut);

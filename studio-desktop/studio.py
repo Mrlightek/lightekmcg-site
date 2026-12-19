@@ -140,8 +140,12 @@ class StudioHandler(SimpleHTTPRequestHandler):
             self.send_error(403)
             return
         path = urlsplit(self.path).path
-        if path == "/studio-music-core.js":
-            core = dependency("public/lightek/studio-music-core.js")
+        music_scripts = {
+            "/studio-music-core.js": "public/lightek/studio-music-core.js",
+            "/studio-midi.js": "public/lightek/vendor/tone/Midi-2.0.28.js",
+        }
+        if path in music_scripts:
+            core = dependency(music_scripts[path])
             if core.is_file():
                 self.send_data(core.read_bytes(), "text/javascript")
             else:

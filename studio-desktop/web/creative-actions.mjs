@@ -1,3 +1,4 @@
+import {changeMusic} from './lmmi-music-production.mjs';
 import {composeStarter,productionStarters} from './lmmi-starters.mjs';
 import {changeStoryDNA} from './story-dna.mjs';
 import {canvasChange,creativeBoard,shotCast} from './creative-canvas.mjs';
@@ -35,6 +36,19 @@ export function storyFields(project){
 // Both the visual editor and Nevaeh use these same commands. No remote calls or
 // document changes happen while interpreting or previewing a creative request.
 export function creativeChange(project,command,id){
+  if(typeof command?.kind==='string'&&command.kind.startsWith('music-')){
+    if(command.kind==='music-reuse'){
+      if(project.creator?.objective==='audio'&&project.musicProduction)
+        throw new Error('Open the source production to edit its arrangement.');
+      const source=readProject(command.source);
+      if(!source.musicProduction)throw new Error('Choose an editable W8 music project.');
+      return {scene:readProject({...project,music:true,scoreClips:undefined,musicProduction:source.musicProduction}),
+        label:'Use the selected W8 arrangement as this project’s score'};
+    }
+    const result=changeMusic(project.musicProduction,command,id);
+    return {scene:readProject({...project,musicProduction:result.production}),label:result.label};
+  }
+
   if(typeof command?.kind==='string'&&command.kind.startsWith('canvas-')){
     const change=canvasChange(project,command,id);
     return {...change,scene:readProject(change.scene)};
@@ -168,6 +182,9 @@ export function interpretCreative(request){
   if(light)return {kind:'light',look:light[1]};
   const shots=/^(?:plan|draft) (\d{1,2})(?: |-)(?:seconds?|second scene)$/.exec(text);
   if(shots)return {kind:'coverage',seconds:Number(shots[1])};
+  const alternateMusic=/^create (?:an? )?(alternate arrangement|soundtrack variation)(?: called (.+))?$/.exec(text);
+  if(alternateMusic)return {kind:'music-branch',name:alternateMusic[2]??(alternateMusic[1]==='alternate arrangement'?'Alternate arrangement':'Soundtrack variation'),
+    cinematic:alternateMusic[1]==='soundtrack variation'};
   if(text==='add a quiet score')return {kind:'music',mood:'pulse'};
   if(text==='mute the music')return {kind:'music',mood:'silence'};
   if(text==='record the dialogue'||text==='generate dialogue')return {kind:'dialogue'};

@@ -4,10 +4,12 @@ import {timelineFps as fps} from './timeline-edit.mjs';
 import {generateSet} from './procedural-set.mjs';
 import {neutralLight,standardPractical} from './cinematography.mjs';
 import {titleSequence} from './creative-sequences.mjs';
+import {musicPacks} from './lmmi-music-templates.mjs';
+import {newMusicProduction} from './lmmi-music-production.mjs';
 import {starterRecipes} from './starter-recipes.mjs';
 
 export function productionStarters(objective){
-  return starterRecipes.filter(recipe=>recipe.objective===objective);
+  return [...starterRecipes,...musicPacks].filter(recipe=>recipe.objective===objective);
 }
 
 export function starterOutputTitle(project){
@@ -17,13 +19,18 @@ export function starterOutputTitle(project){
 }
 
 export function composeStarter({pack,episode=1,title},id){
-  const recipe=starterRecipes.find(item=>item.key===pack);
+  const recipe=[...starterRecipes,...musicPacks].find(item=>item.key===pack);
   if(!recipe)throw new Error('Choose an available production pack.');
   const series=recipe.episodic===true;
   const projectName=title??recipe.title;
   if(typeof projectName!=='string'||!projectName.trim()||projectName.length>100||
      !Number.isInteger(episode)||episode<1||episode>999||(!series&&episode!==1))
     throw new Error('Enter a project name and a valid episode number.');
+  if(recipe.key.startsWith('music-')){
+    const name=projectName.trim();
+    return readProject({...blankProject({title:name}),creator:{objective:'audio',intent:recipe.summary},
+      duration:12,emptyStage:true,music:true,musicGain:.85,musicProduction:newMusicProduction(recipe.key.slice(6),name,id)});
+  }
   if(recipe.objective!=='animation')return composeFocusedStarter(recipe,projectName.trim(),id);
   const sequenceRole=(role,name,duration)=>titleSequence({role,name,detail:role==='opening'&&series?'Episode '+episode:
     role==='closing'?recipe.credits:'',seconds:duration},id);

@@ -1,3 +1,5 @@
+import {activeMusic,musicCover} from './lmmi-music-production.mjs';
+import {musicProductionMarkup} from './music-production-view.mjs';
 import {productionStarters,reusableStarterSequence} from './lmmi-starters.mjs';
 import {starterGallery} from './starter-gallery.mjs';
 import {assembleProduction,continuityCut,titleSequence,trailerDraft} from './creative-sequences.mjs';
@@ -16,17 +18,20 @@ const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<'
 const options=(values,selected='')=>values.map(([value,label])=>
   '<option value="'+escape(value)+'"'+(value===selected?' selected':'')+'>'+escape(label)+'</option>').join('');
 const button=(label,key,value='')=>'<button type="button" data-creative="'+key+'" value="'+escape(value)+'">'+label+'</button>';
-const starterStep=project=>!project.productionStarter?'Story':
+const starterStep=project=>project.creator?.objective==='audio'&&project.musicProduction?'Music':!project.productionStarter?'Story':
   ({audio:'Finish',environment:'Place'}[project.creator?.objective]??'Story');
 const submit=label=>'<button type="submit" class="accent">'+label+'</button>';
 export function mountCreativeWorkspace(root,studio){
   let step='Story', proposal=null, message='', error=false, busy=false, request='', selection=null;
   let production=null,thumbnailObserver=null,compositionObserver=null,placing=null,eventSelection=null,cutReview=null,pan=null;
   let objective='',starterPreview=null,starterCreating=null,starterBlank=false,starterSources=new Map(),lastObjective='',lastPack='';
+  let musicSelection={panel:'Arrange',clip:'',track:'lead',bar:0}, recorder=null, armRecording=false;
+  let recordingSource=null;
   const monitor=document.getElementById('viewport');
   const say=(text,failed=false)=>{message=text;error=failed;};
   function controls(project,caps){
     switch(step){
+      case 'Music': return musicProductionMarkup(proposal?.scene??project,musicSelection);
       case 'Story': return storyCanvasMarkup(project,selection);
       case 'Composition': return compositionMarkup(proposal?.scene??project,selection,proposal?.affected);
       case 'DNA': return storyDNAMarkup(proposal?.scene??project,eventSelection);
@@ -58,7 +63,9 @@ export function mountCreativeWorkspace(root,studio){
             submit('Preview delivery')+'</form>':'')+
           button('Open performance tools','tools','Artwork');
       }
-      case 'Finish': return (project.creator?.objective==='audio'?
+      case 'Finish': return '<label>Reuse editable W8 soundtrack<input type="file" data-music-file="score" accept=".ltkstudio"></label>'+
+        (project.creator?.objective==='animation'&&project.musicProduction?
+          '<p>Score · '+escape(activeMusic(project.musicProduction).label)+'</p>':'')+(project.creator?.objective==='audio'?
         '<div class="creative-actions">'+button('Edit score and mix','tools','Music')+button('Export score WAV','score-wav')+'</div>':'')+
         productionCutMarkup(project,selection)+(project.productionStarter?.reusableSequences.length?
         '<details class="production-review"><summary>Starter runtime and titles</summary><form data-decision="starter-budget">'+
@@ -77,8 +84,11 @@ export function mountCreativeWorkspace(root,studio){
 
   function render(){
     const {project,caps}=studio.context();
+    const previous=project===production?root.querySelector('.creative-main'):null;
+    const previousTop=previous?.dataset.panel===musicSelection.panel?previous.scrollTop:0;
     if(project!==production){
       production=project;step=starterStep(project);
+      musicSelection={panel:'Arrange',clip:'',track:'lead',bar:0};
       proposal=null;selection=null;placing=null;eventSelection=null;cutReview=null;request='';message='';
       objective='';starterPreview=null;starterCreating=null;starterBlank=false;starterSources=new Map();
     }
@@ -91,31 +101,37 @@ export function mountCreativeWorkspace(root,studio){
     const active=creativeBoard(project).shots;
     if(!active.some(shot=>shot.id===selection))selection=active[0]?.id??null;
     const layout=root.closest('.workspace');
+    layout.classList.toggle('music-production-mode',step==='Music');
     layout.classList.toggle('canvas-mode',Boolean(project.creator));
     layout.classList.toggle('creative-launch',!project.creator&&!starterPreview);
     layout.classList.toggle('starter-browsing',!project.creator&&Boolean(objective));
     document.getElementById('creative-stage-title').textContent=
       starterPreview?.title??active.find(shot=>shot.id===selection)?.item.name??'Stage';
-    const heading=[...projectViews,...assetViews].find(([value])=>value===step)?.[1]??'Story canvas';
+    const heading=step==='Music'?'Music & Audio':[...projectViews,...assetViews].find(([value])=>value===step)?.[1]??'Story canvas';
     const nav=(label,views)=>'<nav aria-label="'+label+'">'+views.map(([value,name])=>
       '<button type="button" data-creative="step" value="'+value+'"'+(step===value?' aria-current="page"':'')+'>'+name+'</button>').join('')+'</nav>';
-    root.innerHTML=(project.creator?'<aside class="creative-rail">'+nav('Project',projectViews)+nav('Assets',assetViews)+
+    root.innerHTML=(project.creator?'<aside class="creative-rail">'+
+      (project.creator.objective==='audio'&&project.musicProduction?nav('Project',[['Music','Music production'],['Story','Story canvas'],['Finish','Production cut']]):
+        nav('Project',projectViews)+nav('Assets',assetViews))+
       (project.actors.some(actor=>!actor.voiceOnly)?'<div class="rail-cast">'+project.actors.filter(actor=>!actor.voiceOnly).map(actor=>
         '<button type="button" draggable="true" data-cast-drag="'+escape(actor.id)+'" data-creative="step" value="People">'+
         '<img src="'+escape(actor.art)+'" alt="">'+escape(actor.name)+'</button>').join('')+'</div>':'')+
       (project.procedural?.recipe?'<button type="button" draggable="true" data-place-drag data-creative="step" value="Place">'+
         escape(project.measuredSet?.name??placeChoices[project.procedural.recipe]??'Shared setting')+'</button>':'')+
       '</aside>':'')+
-      '<div class="creative-main"><header class="creative-heading"><h1>'+(project.creator?heading:'What are you making?')+'</h1></header>'+
+      '<div class="creative-main" data-panel="'+musicSelection.panel+'"><header class="creative-heading"><h1>'+(project.creator?heading:'What are you making?')+'</h1></header>'+
       '<div class="creative-body">'+(project.creator?controls(project,caps):
       starterGallery({objective,packs:productionStarters(objective),preview:starterPreview?.key,lastObjective,lastPack,
         creating:starterCreating,blank:starterBlank})) +
+      (step==='Music'?'<div class="creative-actions">'+button('Save editable project','save')+
+        button('Open a project','open')+button('Undo edit','music-undo')+button('Redo edit','music-redo')+'</div>':'')+
       (project.creator?'<details class="creative-nevaeh"'+(request||proposal?.fromNevaeh?' open':'')+
         '><summary>Work with Nevaeh</summary><form data-decision="nevaeh"><label>What would you like to change?<input type="text" name="request" maxlength="200" value="'+
         escape(request)+'" placeholder="Build a room" required></label>'+submit('Review suggestion')+'</form></details>':'')+
       cutReviewMarkup(cutReview)+(proposal?'<section class="creative-proposal" aria-label="Proposed change"><strong>'+escape(proposal.label)+'</strong>'+
         '<div class="creative-actions">'+button('Apply change','commit')+button('Discard preview','discard')+'</div></section>':'')+
       '<p class="creative-message'+(error?' failure':'')+'" role="status">'+escape(message)+'</p></div></div>';
+    if(step==='Music')root.querySelector('.creative-main').scrollTop=previousTop;
     for(const poster of root.querySelectorAll('[data-pack-poster]')){
       const source=starterSources.get(poster.dataset.packPoster);
       if(source)studio.thumbnail(poster,4*timelineFps,source);
@@ -178,6 +194,23 @@ export function mountCreativeWorkspace(root,studio){
     root.querySelector('[data-creative=commit]').focus();
   }
 
+  function applyMusic(command){
+    const {project}=studio.context();
+    if(proposal)throw new Error('Finish reviewing the current proposal first.');
+    const change=creativeChange(project,command,studio.id);
+    studio.commit(change.scene);
+    say(change.label);render();
+  }
+
+  async function addMusicRecording(blob,name,source){
+    const recording=await studio.readMusicAudio(blob);
+    const {project,revision}=studio.context();
+    if(project!==source.project||revision!==source.revision)throw new Error('The production changed while the audio was being prepared.');
+    const active=activeMusic(project.musicProduction);
+    const selected=active.score.playlist.find(item=>item.id===musicSelection.clip);
+    applyMusic({kind:'music-recording',name:name.slice(0,100),beat:(selected?.bar??0)*4,...recording});
+  }
+
   root.addEventListener('input',event=>{
     if(event.target.name==='request')request=event.target.value;
   });
@@ -230,6 +263,12 @@ export function mountCreativeWorkspace(root,studio){
           }
           render();
         }finally{busy=false;}
+      }else if(kind?.startsWith('music-')){
+        const fields=Object.fromEntries(form);
+        for(const key of ['repeat','velocity','gain','cutoff','delay','tempo','low','high','beat'])
+          if(fields[key]!==undefined)fields[key]=Number(fields[key]);
+        fields.muted=form.has('muted');fields.remove=form.has('remove');
+        applyMusic({kind,...fields});
       }else if(kind==='nevaeh')propose(interpretCreative(form.get('request')),true);
       else if(kind==='wardrobe')propose({kind,actor:form.get('actor'),opacity:Number(form.get('opacity'))});
       else if(kind==='canvas-link')propose({kind,place:form.get('place'),
@@ -242,7 +281,64 @@ export function mountCreativeWorkspace(root,studio){
     if(!target||busy||studio.context().locked)return;
     const {creative}=target.dataset;
     try{
-      if(creative==='starter-browse'){
+      if(creative.startsWith('music-')){
+        const candidate=proposal?.scene??studio.context().project;
+        const source=activeMusic(candidate.musicProduction);
+        switch(creative){
+          case 'music-panel': musicSelection.panel=target.value;break;
+          case 'music-clip': musicSelection.clip=target.value;musicSelection.bar=0;break;
+          case 'music-lane': [musicSelection.clip,musicSelection.track]=JSON.parse(target.value);musicSelection.bar=0;break;
+          case 'music-note': applyMusic({kind:creative,...JSON.parse(target.value)});return;
+          case 'music-art': applyMusic({kind:creative,color:target.value});return;
+          case 'music-branch': case 'music-cinematic': {
+            if(!source)throw new Error('Choose an arrangement first.');
+            const cinematic=creative==='music-cinematic';
+            propose({kind:'music-branch',name:(cinematic?'Soundtrack':'Alternate')+' '+(candidate.musicProduction.arrangements.length+1),cinematic});
+            return;
+          }
+          case 'music-play': {
+            const clip=source?.score.playlist.find(part=>part.id===musicSelection.clip);
+            await studio.playMusic(candidate.musicProduction,(clip?.bar??0)*240/source.score.tempo);
+            return;
+          }
+          case 'music-stop': studio.stopMusic();return;
+          case 'music-undo': studio.musicHistory('undo');return;
+          case 'music-redo': studio.musicHistory('redo');return;
+          case 'music-export': case 'music-stem':
+            await studio.exportMusic(candidate.musicProduction,creative==='music-stem'?target.value:null);return;
+          case 'music-midi': await studio.exportMusicMidi(source.score);return;
+          case 'music-cover':
+            await studio.saveFile(new Blob([musicCover(candidate.musicProduction,candidate.title)],{type:'image/svg+xml'}),'Cover.svg');return;
+          case 'music-artist-export':
+            await studio.saveDocument({...candidate.musicProduction.artist,title:candidate.musicProduction.artist.name},'ltkartist');return;
+          case 'music-record': {
+            if(recorder||armRecording)throw new Error('A recording is already active.');
+            if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder!=='function')
+              throw new Error('Microphone recording is unavailable here. You can add a local audio file.');
+            recordingSource=studio.context();armRecording=true;
+            let stream;
+            try{stream=await navigator.mediaDevices.getUserMedia({audio:true});}finally{armRecording=false;}
+            try{
+              recorder=new MediaRecorder(stream);
+              const chunks=[];
+              const current=recorder;
+              current.ondataavailable=event=>chunks.push(event.data);
+              current.onstop=()=>{
+                stream.getTracks().forEach(track=>track.stop());recorder=null;
+                const blob=new Blob(chunks,{type:current.mimeType});
+                addMusicRecording(blob,'Microphone take',recordingSource).catch(cause=>{say(cause.message,true);render();});
+              };
+              current.start();setTimeout(()=>{if(recorder===current)current.stop();},28000);
+              say('Recording. Choose Finish recording when done.');
+            }catch(cause){stream.getTracks().forEach(track=>track.stop());recorder=null;throw cause;}
+            break;
+          }
+          case 'music-record-stop':
+            if(recorder?.state==='recording')recorder.stop();break;
+          default: throw new Error('Choose a supported music action.');
+        }
+        render();return;
+      }else if(creative==='starter-browse'){
         const chosen=target.value;
         const {project}=studio.context();
         const sources=productionStarters(chosen).map(pack=>[pack.key,creativeChange(project,
@@ -363,6 +459,47 @@ export function mountCreativeWorkspace(root,studio){
     try{propose({kind:'position',actor,x:studio.stagePosition((event.clientX-bounds.left)/bounds.width)});}
     catch(cause){say(cause.message,true);render();}
   });
+  root.addEventListener('change',async event=>{
+    const fileKind=event.target.dataset.musicFile;
+    const picked=event.target.dataset.musicSelect;
+    if((!fileKind&&!picked)||busy||studio.context().locked)return;
+    const source=studio.context();
+    try{
+      if(picked==='arrangement'){
+        applyMusic({kind:'music-select',id:event.target.value});return;
+      }
+      if(picked){musicSelection[picked]=picked==='bar'?Number(event.target.value):event.target.value;render();return;}
+      const file=event.target.files[0];
+      if(!file)return;
+      if(fileKind==='recording'){await addMusicRecording(file,file.name,source);return;}
+      if(file.size>(fileKind==='score'?96000000:64000))throw new Error('The imported file is too large.');
+      const input=JSON.parse(await file.text());
+      if(studio.context().revision!==source.revision)throw new Error('The project changed while the file was opening.');
+      if(fileKind==='score')applyMusic({kind:'music-reuse',source:input});
+      else if(fileKind==='voice')applyMusic({kind:'music-link-voice',voice:input});
+      else applyMusic({kind:'music-artist-import',artist:input});
+    }catch(cause){say(cause.message,true);render();}
+  });
+  root.addEventListener('dragstart',event=>{
+    const section=event.target.closest('[data-music-drag]');
+    if(!section||!event.dataTransfer)return;
+    event.stopImmediatePropagation();
+    event.dataTransfer.setData('application/x-lightek-music-section',section.dataset.musicDrag);
+    event.dataTransfer.effectAllowed='move';
+  });
+  root.addEventListener('dragover',event=>{
+    if(event.target.closest('[data-music-drag]')&&Array.from(event.dataTransfer?.types??[]).includes('application/x-lightek-music-section'))
+      event.preventDefault();
+  });
+  root.addEventListener('drop',event=>{
+    const before=event.target.closest('[data-music-drag]')?.dataset.musicDrag;
+    const from=event.dataTransfer?.getData('application/x-lightek-music-section');
+    if(!before||!from||before===from||busy||studio.context().locked)return;
+    event.preventDefault();
+    try{applyMusic({kind:'music-order',id:from,before});}
+    catch(cause){say(cause.message,true);render();}
+  });
+
   root.addEventListener('change',event=>{
     if(!event.target.matches('[data-creative-scale]')||busy||studio.context().locked)return;
     try{propose({kind:'canvas-zoom',zoom:Number(event.target.value)});}

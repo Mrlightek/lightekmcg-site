@@ -32,6 +32,7 @@ cp dialogue/*.py dialogue/pose_vision.js "$ltk_app/Contents/Resources/dialogue/"
 cp macos/Stage3D.metal macos/AppIcon.icns macos/Gatekeeper-Master.png "$ltk_app/Contents/Resources/"
 mkdir -p "$ltk_app/Contents/Resources/dependencies"
 cp ../public/lightek/studio-music-core.js ../docker/studio-media/voice/clone.py "$ltk_app/Contents/Resources/dependencies/"
+cp ../public/lightek/vendor/tone/Midi-2.0.28.js ../public/lightek/vendor/tone/{MIDI-LICENSE.md,MIDI-FILE-LICENSE.md,ARRAY-FLATTEN-LICENSE.txt} "$ltk_app/Contents/Resources/dependencies/"
 cp dependencies/Lightek-Studio-Blender-3.6-v3.4.4.zip ../blender/lightek_workspace_addon/headless.py "$ltk_app/Contents/Resources/dependencies/"
 ltk_pocket_runtime=macos/voice-runtime/onnxruntime-1.23.2-macos11-x86_64.tar.gz
 if [[ -f "$ltk_pocket_runtime" && -f "$ltk_pocket_runtime.sha256" ]]; then
@@ -49,6 +50,7 @@ cat > "$ltk_app/Contents/Info.plist" <<'PLIST'
 <key>CFBundleShortVersionString</key><string>0.1.0</string>
 <key>CFBundleVersion</key><string>4</string>
 <key>LSMinimumSystemVersion</key><string>11.0</string>
+<key>NSMicrophoneUsageDescription</key><string>Record audio locally for your Lightek Studio production.</string>
 <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
 </dict></plist>
 PLIST

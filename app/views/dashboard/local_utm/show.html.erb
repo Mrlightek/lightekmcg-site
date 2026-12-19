@@ -7,14 +7,20 @@
     <% plan = @data.fetch("plan") %>
     <p><%= plan.fetch("memory_mib") %> MiB RAM · <%= plan.fetch("cpu_count") %> CPU cores · <%= plan.fetch("disk_gib") %> GiB disk</p>
     <p>Reviewed Lightek image SHA-256: <code><%= plan.fetch("image_sha256") %></code></p>
-    <p>Guest enrollment: not verified. A UTM receipt is not a health check.</p>
+    <p>Guest enrollment: <%= Gatekeeper::LocalUtmEnrollment.status(@request).humanize %>. A UTM receipt alone is not a health check.</p>
+    <% if (config = @data["enrollment_config"]) %>
+      <p>Approved enrollment endpoint: <%= config.fetch("endpoint") %> · Guest subnet: <%= config.fetch("guest_subnet") %> · Bootstrap source: <%= config.fetch("source_ip") %></p>
+      <% if config["ca_sha256"] %><p>Development CA SHA-256: <code><%= config["ca_sha256"] %></code></p><% end %>
+      <p>Reviewed agent package: <%= config.fetch("package") %> · SHA-256: <code><%= config.fetch("sha256") %></code></p>
+    <% end %>
+    <% if @request.gatekeeper_node_id %><p>Gatekeeper node #<%= @request.gatekeeper_node_id %> · <%= link_to "Review fleet and maintenance", dashboard_cloud_fleet_path %></p><% end %>
     <% if @data["receipt"] %><p>UTM VM ID: <%= @data["receipt"]["vm_id"] %> · <%= @data["receipt"]["state"].humanize %></p><% end %>
     <% if @data["failure"] %><p role="alert"><%= @data["failure"] %></p><% end %>
     <% if @request.execution_status == "awaiting_approval" %>
       <% if Time.iso8601(@data.fetch("expires_at")).future? %>
         <%= form_with url: approve_dashboard_local_utm_request_path(@request), local: true, data: {turbo: false} do |f| %>
           <%= f.label :confirmation, "Confirm server name: #{@request.node_label}" %><%= f.text_field :confirmation, required: true, autocomplete: "off" %>
-          <%= f.submit "Approve and create", class: "infra-button" %>
+          <%= f.submit (@data["enrollment_config"] ? "Approve, create and enroll" : "Approve and create"), class: "infra-button" %>
         <% end %>
       <% else %><p>This plan expired. Cancel it before preparing a replacement.</p><% end %>
       <%= button_to "Cancel plan", cancel_dashboard_local_utm_request_path(@request), method: :post %>
@@ -23,3 +29,4 @@
     <% end %>
   </section>
 </div>
+

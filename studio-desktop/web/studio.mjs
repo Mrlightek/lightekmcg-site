@@ -1,3 +1,4 @@
+import {ObjectSession,installObjectBrowser} from './lom-session.mjs';
 import {isGrannyOpening,stageGrannyOpening} from './granny-scene.mjs';
 import {heldPropKinds} from './held-props.mjs';
 import {validateChibiRig,sampleTrack,setChibiKey,importChibiDirectory,motionFile,captureMotion,installMotion} from './chibi-rig.mjs';
@@ -6,11 +7,14 @@ import {mountHumanWorkshop} from './human-workshop.mjs';
 import {mountMotionWorkshop} from './motion-workshop.mjs';
 import {mountEffectsWorkshop} from './effects-workshop.mjs';
 import {configureProductionLibrary} from './local-production-library.mjs';
-import {motionLabels} from './performance-library.mjs';
+import {motionLabels,humanMotionLibrary} from './performance-library.mjs';
+import {anatomyLibrary,bodies} from './anatomy-library.mjs';
+import {effectTypes,newSceneEffect} from './scene-effects-library.mjs';
+import {starterRecipes} from './starter-recipes.mjs';
 import {newHumanGraph} from './human-character-graph.mjs';
 import {emptySession,newTrack,newClip,newInstrumentTrack,newRhythmTrack,newNote,sessionSeconds,validateSession,addRecording,splitClip,importMusicFile,renderMusicSession,musicWav,playMusicSession,extractMusicSample,sourceBytes,playInstrumentNote,playAudioBuffer,decodeMusicSource} from './music-session.mjs';
 import {isolateExcerpt,peakMatch,extractionNames} from './music-extraction.mjs';
-import {getPatch,articulations} from './acoustic-performance.mjs';
+import {getPatch,articulations,performancePatches} from './acoustic-performance.mjs';
 import {sessionWorkspace} from './music-session-view.mjs';
 import {defaultMastering,analyzeMaster} from './music-mastering.mjs';
 import {beginRecording} from './music-recording.mjs';
@@ -184,7 +188,7 @@ async function startStudio() {
   const selectedLine=()=>project.lines.find(l=>l.id===lineId)??project.lines[0];
   const format=t=>[Math.floor(t/60),Math.floor(t)%60,Math.floor((t%1)*fps+.00001)].map(v=>String(v).padStart(2,'0')).join(':');
   const status=(message,bad=false)=>{$('status').textContent=message;$('status').classList.toggle('failure',bad);};
-  const markProject=()=>{invalidateMotion();projectRevision++;dirty=true;status('Unsaved changes');};
+  const markProject=()=>{invalidateMotion();projectRevision++;dirty=true;status(caps.lom?'Saving local project…':'Unsaved changes');lomProject?.changed();};
   const mark=()=>{clearTimelineHistory();markProject();};
   const report=error=>status(error.message||String(error),true);
   const cleanName=(name=project.title)=>name.replace(/[^a-z0-9_-]+/gi,'-').replace(/^-|-$/g,'')||'Lightek-Studio';
@@ -220,6 +224,47 @@ async function startStudio() {
   }
 
   configureProductionLibrary(async body=>(await api('library',JSON.stringify(body))).json());
+  const lomSend=async request=>(await api('lom',JSON.stringify(request))).json();
+  if(caps.lom){
+    // Source-shipped definitions are registered once per content revision.
+    // Evaluators remain native algorithms; editable user derivatives use the same object catalog.
+    const resources=[];
+    const add=(kind,key,name,data)=>resources.push({id:kind+':'+key,kind,name,data});
+    for(const [part,group] of Object.entries(anatomyLibrary))for(const [key,value] of Object.entries(group.values))
+      add('anatomy',part+':'+key,part+' · '+value.label,value);
+    for(const [key,value] of Object.entries(bodies))add('character',key,value.label,value);
+    add('character','kai','Kai',kaiTemplate);
+    for(const [key,value] of Object.entries(humanMotionLibrary))add('motion',key,motionLabels[key]||key,value);
+    for(const [key,value] of Object.entries(effectTypes))add('effect',key,value.label,newSceneEffect(key,'builtin-'+key));
+    for(const patch of performancePatches)add('instrument',patch.id,patch.label,patch);
+    for(const recipe of starterRecipes)add('template',recipe.key,recipe.title,recipe);
+    lomSend({action:'registerBuiltins',document:{format:'lightek.resource-catalog',version:1,title:'Studio built-in library',resources}}).catch(report);
+  }
+  const lomProject=caps.lom?new ObjectSession(lomSend,()=>project,readProject,record=>{
+    dirty=false;if($('status').textContent==='Saving local project…')status('Saved locally · revision '+record.revision);
+  },report):null;
+  const lomSequence=caps.lom?new ObjectSession(lomSend,()=>sequence,readSequence,()=>{sequenceDirty=false;},report):null;
+  const lomSeries=caps.lom?new ObjectSession(lomSend,()=>series,readSeries,()=>{},report):null;
+  const flushObjects=async()=>{await lomProject?.flush();await lomSequence?.flush();await lomSeries?.flush();};
+  function validateLomDocument(doc){
+    if(doc.format==='lightek.studio')return readProject(doc);
+    if(doc.format==='lightek.sequence')return readSequence(doc);
+    if(doc.format==='lightek.series')return readSeries(doc);
+    throw Error('This object collection is not a production document.');
+  }
+  async function openDatabase({project:record,document:doc}){
+    const next=validateLomDocument(doc);
+    if(next.format==='lightek.sequence'){await openSequence(next,record);return;}
+    if(next.format==='lightek.series'){
+      await lomSeries.bind(next,record);series=next;seriesSelection=0;switchTab('Plan');status('Series database opened');return;
+    }
+    await openSceneDocument(next,record);
+  }
+  if(caps.lom)installObjectBrowser({send:lomSend,current:()=>sequencing()?lomSequence.record:lomProject.record,
+    open:openDatabase,flush:flushObjects,recover:async()=>{await lomProject.recover();await lomSequence.recover();await lomSeries.recover();},validate:validateLomDocument,report,
+    exportCopy:async()=>sequencing()?download(sequenceBlob(readSequence(sequence)),cleanName(sequence.title)+'.ltkcut'):
+      saveStudioProject({portable:true})});
+
   const intelligenceEditor=id();
   let intelligenceLast=0, intelligenceBusy=false, intelligencePending=Promise.resolve();
   function publishIntelligenceActivity(interaction=false) {
@@ -2175,14 +2220,15 @@ async function startStudio() {
       if(index>=0){entry.id=episodes[index].id;episodes[index]=entry;}else episodes.push(entry);
       const next=readSeries({...series,episodes});
       if(JSON.stringify(next).length>documentBytes)throw new Error('The workspace exceeds 96 MB.');
-      series=next;seriesSelection=index>=0?index:episodes.length-1;
+      series=next;lomSeries?.changed();seriesSelection=index>=0?index:episodes.length-1;
       status('Episode stored · save the series workspace');
     }else if(command==='series-removeEpisode'){
       const episode=series.episodes[seriesSelection];
       if(!episode||!confirm('Remove '+episode.name+' from this workspace?'))return;
-      series={...series,episodes:series.episodes.filter(item=>item!==episode)};
+      series={...series,episodes:series.episodes.filter(item=>item!==episode)};lomSeries?.changed();
       seriesSelection=Math.max(0,Math.min(seriesSelection,series.episodes.length-1));
     }else if(command==='series-save'){
+      if(lomSeries){const record=await lomSeries.flush(true);status('Series saved locally · revision '+record.revision);return;}
       const blob=new Blob([JSON.stringify(readSeries(series))],{type:'application/json'});
       if(blob.size>documentBytes)throw new Error('The workspace exceeds 96 MB.');
       await download(blob,cleanName(series.title)+'.ltkseries');
@@ -2220,7 +2266,7 @@ async function startStudio() {
     else if(key==='production-seriesEpisode')seriesSelection=n;
     else if(key==='production-seriesTitle'){
       const title=input.value.trim();
-      series=readSeries({...series,title});
+      series=readSeries({...series,title});lomSeries?.changed();
     }
     else if(key==='production-segment'){packSegment=n;drawPlanInspector();}
     else if(key.startsWith('production-segment')){
@@ -2616,7 +2662,7 @@ async function startStudio() {
     sequence=next;positions=clipPositions(next.clips);clipId=selected;
     const entry=positions.find(({clip})=>clip.id===selected);
     sequenceFrame=entry?.start??(preserveTracks?Math.min(sequenceFrame,Math.max(0,sequenceFrames(next.clips)-1)):0);
-    sequenceDirty=true;
+    sequenceDirty=true;lomSequence?.changed();
     stop();redraw();status('Unsaved sequence changes');
   }
 
@@ -2641,7 +2687,7 @@ async function startStudio() {
         const next={...sequence,clips:sequence.clips.map(item=>item===clip?{...item,name:value}:item)};
         sequenceChanged(next,clip.id);return;
       }
-      sequenceDirty=true;redraw();status('Unsaved sequence changes');return;
+      sequenceDirty=true;lomSequence?.changed();redraw();status('Unsaved sequence changes');return;
     }
     const changed={...clip};
     const field=key==='sequence-in'?'inFrame':'outFrame';
@@ -2669,7 +2715,7 @@ async function startStudio() {
     if(!resp.ok)throw Error('The bundled approved opening is missing. Rebuild Studio from the repository.');
     const doc=readProject(await resp.json());
     if(doc.sequenceRole?.role!=='opening'||doc.motionGraphics?.cards[0]?.kind!=='guardian')throw Error('Invalid approved opening master.');
-    return doc;
+    return caps.lom?readProject((await lomSend({action:'registerTemplate',document:doc})).document):doc;
   }
 
   async function sequenceAction(key) {
@@ -2689,6 +2735,7 @@ async function startStudio() {
     if(key==='sequence-new'){
       if(sequenceDirty&&!confirm('Replace the sequence and discard unsaved sequence changes?'))return;
       await loadWorkspaceArt(project,blankSequence());
+      await lomSequence?.flush();lomSequence?.reset();
       sequence=blankSequence();positions=[];sequenceFrame=0;clipId=null;sequenceDirty=false;
       stop();redraw();status('New sequence');return;
     }
@@ -5063,7 +5110,8 @@ async function startStudio() {
     }else stage(preview,scene,source.time);
     return {...snapshot,preview};
   }
-  async function saveStudioProject({recovery=false}={}){
+  async function saveStudioProject({recovery=false,portable=false}={}){
+    if(lomProject&&!recovery&&!portable){const record=await lomProject.flush(true);status('Saved locally · revision '+record.revision);return true;}
     const scene=project, revision=projectRevision;
     readProject(scene);
     const file=new Blob([JSON.stringify(scene)],{type:'application/json'});
@@ -5441,6 +5489,7 @@ async function startStudio() {
     if(!caps.ffmpeg)throw new Error('Install FFmpeg before exporting MP4.');
     const assembling=queued?queued.kind==='sequence':sequencing();
     if(!queued&&assembling&&!sequence.clips.length)throw new Error('Add a scene to the sequence before exporting.');
+    if(!queued){if(assembling)await lomSequence?.flush(true);else await lomProject?.flush(true);}
     const snapshot=queued?.source??JSON.parse(JSON.stringify(assembling?readSequence(sequence):readProject(project)));
     const scenes=assembling?snapshot.clips.map(clip=>clip.scene):[snapshot];
     if(scenes.some(scene=>scene.lines.some(line=>activeTake(line)?.lmmi?.reviewOnly)))
@@ -5556,7 +5605,7 @@ async function startStudio() {
     if(file.size>96_000_000)throw new Error('This build opens project files up to 96 MB.');
     const document=JSON.parse(await file.text());
     if(document?.format==='lightek.series'){
-      series=readSeries(document);seriesSelection=0;switchTab('Plan');status('Series workspace opened');return;
+      const next=readSeries(document);await lomSeries?.bind(next);series=next;seriesSelection=0;switchTab('Plan');status('Series workspace opened');return;
     }
     if(document?.format==='lightek.sequence'){
       if(sequenceDirty&&!confirm('Open another sequence and discard unsaved sequence changes?'))return;
@@ -5564,8 +5613,11 @@ async function startStudio() {
       return;
     }
     if(dirty&&!confirm('Open a different project and discard unsaved changes?'))return;
+    await openSceneDocument(readProject(document));
+  }
+
+  async function openSceneDocument(next,record=null){
     const restoreCreation=resetActive;
-    const next=readProject(document);
     // Opening a saved project is not starting a new production. Older and
     // pre-production documents need not have a creator objective, so sending
     // them back through the creation launcher hides their loaded content.
@@ -5576,25 +5628,27 @@ async function startStudio() {
     const music=next.creator?.objective==='audio'||Boolean(next.musicSession&&!hasScene&&!hasPlan);
     const planning=(isStoryProduction(next)||hasPlan&&!hasScene)&&!music;
     const workspace=music?'Music':planning?'Plan':'Camera';
-    await showProject(next,{workspace});
+    await showProject(next,{workspace,record});
     if(restoreCreation&&next.creator&&!next.motionGraphics&&workspace==='Camera')openCreative();
     status('Project opened');
   }
 
-  async function openSequence(document) {
+  async function openSequence(document,record=null) {
     const next=readSequence(document);
     if(sequenceLoading)return;
     sequenceLoading=true;
     try{
-      stop();await loadWorkspaceArt(project,next);
+      stop();await loadWorkspaceArt(project,next);await lomSequence?.bind(next,record);
       sequence=next;positions=clipPositions(next.clips);clipId=null;sequenceFrame=0;trackIndex=0;trackClip=0;
       sequenceDirty=false;tab='Sequence';creatorMode=null;resetActive=false;resetPreview=null;resetCut=null;creative.clear();redraw();status('Sequence opened');
     }finally{sequenceLoading=false;}
   }
 
-  async function showProject(next,{preserveReferences=false,workspace='Camera',cut=sequence}={}) {
+  async function showProject(next,{preserveReferences=false,workspace='Camera',cut=sequence,record=null}={}) {
     if(sequenceLoading)throw new Error('Wait for the sequence to finish opening.');
-    stop();await loadWorkspaceArt(next,cut);drag=null;creatorMode=null;resetActive=false;resetPreview=null;resetCut=null;creative.clear();
+    stop();await loadWorkspaceArt(next,cut);await lomProject?.bind(next,record);
+    if(cut!==sequence){await lomSequence?.flush();lomSequence?.reset();}
+    drag=null;creatorMode=null;resetActive=false;resetPreview=null;resetCut=null;creative.clear();
     creatorProposal=null;creatorProduct=false;creatorProductFields={};creatorMessage='';
     creatorRequest='';fabricationOpen=false;project=next;projectRevision++;frame=0;bassOctave=2;
     clearTimelineHistory();
@@ -6422,6 +6476,7 @@ async function startStudio() {
   }
   document.addEventListener('keyup',e=>releaseLive('k'+e.key.toLowerCase()));
   document.addEventListener('keydown',e=>{
+    if($('lom-browser')?.hasAttribute('open'))return;
     if(humanWorkshop?.isOpen()||motionWorkshop?.isOpen()||effectsWorkshop?.isOpen())return;
     if(tab==='Music'&&!e.defaultPrevented&&!e.altKey&&!e.metaKey&&!e.ctrlKey&&!e.target.closest('input,select,textarea,[contenteditable]')){
       const index='awsedftgyhujk'.indexOf(e.key.toLowerCase());if(index>=0&&e.key.length===1&&musicPane==='performance'){e.preventDefault();if(!e.repeat)pressLive('k'+e.key.toLowerCase(),(musicKeyboardOctave+1)*12+index);return;}
@@ -6457,6 +6512,7 @@ async function startStudio() {
     if(resetActive&&(creative.hasPreview()||resetCut)){status('Apply or discard the preview first.',true);return;}
     try{
       if(sequencing()){
+        if(lomSequence){const record=await lomSequence.flush(true);status('Sequence saved locally · revision '+record.revision);return;}
         const current=sequence;
         const blob=sequenceBlob(readSequence(current));
         if(await download(blob,cleanName(current.title)+'.ltkcut')){
@@ -6475,7 +6531,7 @@ async function startStudio() {
       if(file.size>documentBytes)throw new Error('The workspace exceeds 96 MB.');
       const next=readSeries(JSON.parse(await file.text()));
       if(series.episodes.length&&!confirm('Replace the current series workspace?'))return;
-      series=next;seriesSelection=0;drawPlanInspector();status('Series workspace opened');
+      await lomSeries?.bind(next);series=next;seriesSelection=0;drawPlanInspector();status('Series workspace opened');
     }catch(error){report(error);}
   });
   $('sequence-scenes-file').addEventListener('change',async e=>{
@@ -6561,7 +6617,7 @@ async function startStudio() {
       if(previous!==sequence||exporting)return;
       const cut=readSequence(importEditorial(source,kind,sequence,id));
       if(sequenceDirty&&!confirm('Apply this edit and replace the unsaved sequence?'))return;
-      await openSequence(cut);sequenceDirty=true;status('Editorial cut applied · save the sequence');
+      await openSequence(cut);sequenceDirty=true;lomSequence?.changed();status('Editorial cut applied · save the sequence');
     }catch(error){report(error);}
   });
   $('rig-motion-file').addEventListener('change',async e=>{
@@ -6766,7 +6822,8 @@ async function startStudio() {
   window.addEventListener('pointermove',event=>{if(event.buttons)publishIntelligenceActivity(true);},{capture:true,passive:true});
   window.addEventListener('keydown',()=>publishIntelligenceActivity(true),{capture:true,passive:true});
   setInterval(publishIntelligenceActivity,2000);
-  window.addEventListener('beforeunload',e=>{if(dirty||sequenceDirty){e.preventDefault();e.returnValue='';}});
+  window.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flushObjects().catch(report);});
+  window.addEventListener('beforeunload',e=>{if(dirty||sequenceDirty||(lomSeries&&lomSeries.generation!==lomSeries.saved)){e.preventDefault();e.returnValue='';}});
   await loadArt(project);
   const nativePreview=$('metal-preview');
   nativePreview.addEventListener('click',()=>{if(creatorMode)changeCreatorMode('manual');});
@@ -6846,7 +6903,7 @@ async function startStudio() {
     ...['new','import','export','refresh','notes','focus','block'].map(key=>['plan-'+key,()=>planAction(key)])
   ]);
   window.lightekNativeCommand=async command=>{
-    if(motionWorkshop?.isOpen()||effectsWorkshop?.isOpen())return;
+    if($('lom-browser')?.hasAttribute('open')||motionWorkshop?.isOpen()||effectsWorkshop?.isOpen())return;
     if(humanWorkshop?.isOpen()){
       if(command==='undo'||command==='redo')$('human-workshop').querySelector('[data-human="'+command+'"]')?.click();
       else status('Apply or cancel the open character composition first.');

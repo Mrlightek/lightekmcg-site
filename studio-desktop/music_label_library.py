@@ -60,6 +60,37 @@ def _bundled():
     return folder, entries
 
 
+def prepare_recording(request):
+    title, data, duration = request.get("title"), request.get("data"), request.get("duration")
+    peaks = request.get("peaks", [])
+    kind = request.get("kind", "master")
+    if kind not in ("master", "sample", "stem"):
+        raise ValueError("Choose Master, Sample or Stem.")
+    if not isinstance(title, str) or not 0 < len(title) <= 100 or not isinstance(duration, (int, float)) or not .01 <= duration <= 300:
+        raise ValueError("Choose a named recording up to five minutes.")
+    if not isinstance(peaks, list) or len(peaks) > 160 or any(not isinstance(v, (int, float)) or not math.isfinite(v) or not 0 <= v <= 1 for v in peaks):
+        raise ValueError("Invalid source waveform.")
+    if not isinstance(data, str) or len(data) > 34_000_000 or not re.match(r"^data:audio/[a-zA-Z0-9.+-]+;base64,", data):
+        raise ValueError("Choose a local audio recording up to 25 MB.")
+    prefix, encoded = data.split(",", 1)
+    raw = base64.b64decode(encoded, validate=True)
+    if not 0 < len(raw) <= 25_000_000:
+        raise ValueError("Audio recording exceeds the local library limit.")
+    key = hashlib.sha256(raw).hexdigest()
+    meta = dict(id=key, title=title, duration=duration, mime=prefix[5:-7], peaks=peaks, bytes=len(raw), kind=kind)
+    origin = request.get("origin")
+    if origin is not None:
+        if not isinstance(origin, dict) or any(not isinstance(origin.get(k), str) or not 1 <= len(origin[k]) <= 160 for k in ("title", "method")):
+            raise ValueError("Invalid sample provenance.")
+        meta["origin"] = {k: origin[k] for k in ("title", "method")}
+    root_note = request.get("root")
+    if root_note is not None:
+        if type(root_note) is not int or not 0 <= root_note <= 127:
+            raise ValueError("Invalid sample root note.")
+        meta["root"] = root_note
+    return meta, raw
+
+
 def act(request):
     if not isinstance(request, dict):
         raise ValueError("Invalid label request.")
@@ -72,33 +103,8 @@ def act(request):
             items.extend({**m, "id": "bundled-" + m["id"], "bundled": True} for m in bundled.values())
             return {"masters": sorted(items, key=lambda x: x["title"].casefold())}
         if action == "save":
-            title, data, duration = request.get("title"), request.get("data"), request.get("duration")
-            peaks = request.get("peaks", [])
-            kind = request.get("kind", "master")
-            if kind not in ("master", "sample", "stem"):
-                raise ValueError("Choose Master, Sample or Stem.")
-            if not isinstance(title, str) or not 0 < len(title) <= 100 or not isinstance(duration, (int, float)) or not .01 <= duration <= 300:
-                raise ValueError("Choose a named recording up to five minutes.")
-            if not isinstance(peaks, list) or len(peaks) > 160 or any(not isinstance(v, (int, float)) or not math.isfinite(v) or not 0 <= v <= 1 for v in peaks):
-                raise ValueError("Invalid source waveform.")
-            if not isinstance(data, str) or len(data) > 34_000_000 or not re.match(r"^data:audio/[a-zA-Z0-9.+-]+;base64,", data):
-                raise ValueError("Choose a local audio recording up to 25 MB.")
-            prefix, encoded = data.split(",", 1)
-            raw = base64.b64decode(encoded, validate=True)
-            if not 0 < len(raw) <= 25_000_000:
-                raise ValueError("Audio recording exceeds the local library limit.")
-            key = hashlib.sha256(raw).hexdigest()
-            meta = dict(id=key, title=title, duration=duration, mime=prefix[5:-7], peaks=peaks, bytes=len(raw), kind=kind)
-            origin = request.get("origin")
-            if origin is not None:
-                if not isinstance(origin, dict) or any(not isinstance(origin.get(k), str) or not 1 <= len(origin[k]) <= 160 for k in ("title", "method")):
-                    raise ValueError("Invalid sample provenance.")
-                meta["origin"] = {k: origin[k] for k in ("title", "method")}
-            root_note = request.get("root")
-            if root_note is not None:
-                if type(root_note) is not int or not 0 <= root_note <= 127:
-                    raise ValueError("Invalid sample root note.")
-                meta["root"] = root_note
+            meta, raw = prepare_recording(request)
+            key = meta["id"]
             _write(folder / (key + ".audio"), raw)
             _write(folder / (key + ".json"), json.dumps(meta, ensure_ascii=False).encode())
             return {"master": meta}

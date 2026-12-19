@@ -35,6 +35,9 @@ from lightek_intelligence.university.studio import action as university_action
 from png_sequence import encoding_frames, store_frame_batch
 import nevaeh_director
 import studio_asset_library
+import lom
+import lom_resource_library
+import lom_music_label
 from portrait_trace import fit_portrait
 from dialogue import utterance, performance_render
 
@@ -175,7 +178,7 @@ class StudioHandler(SimpleHTTPRequestHandler):
         elif path == "/api/setup":
             self.send_json(local_setup.status(executable("rhubarb"), custom_worker_file().is_file()))
         elif path == "/api/status":
-            self.send_json({"token": TOKEN, "ffmpeg": bool(executable("ffmpeg")),
+            self.send_json({"token": TOKEN, "lom": True, "ffmpeg": bool(executable("ffmpeg")),
                             "blender": bool(self.blender()), "rhubarb": bool(rhubarb_executable()),
                             "customVoice": custom_worker() is not None,
                             "nativeUSDZ": bool(usdz_reader()),
@@ -249,15 +252,22 @@ class StudioHandler(SimpleHTTPRequestHandler):
                 self.pose_capture()
             elif path == ["", "api", "lip-sync"]:
                 self.lip_sync()
+            elif path == ["", "api", "lom"]:
+                self.send_json(lom.act(json.loads(self.body(100_000_000))))
             elif path == ["", "api", "music-label"]:
-                self.send_json(music_label_library.act(json.loads(self.body(35_000_000))))
+                self.send_json(lom_music_label.act(json.loads(self.body(35_000_000))))
             elif path == ["", "api", "library"]:
-                self.send_json(studio_asset_library.act(json.loads(self.body(2_100_000))))
+                self.send_json(lom_resource_library.act(json.loads(self.body(2_100_000))))
             elif path == ["", "api", "nevaeh"]:
                 body = self.body(2_100_000)
                 request = json.loads(body)
-                if isinstance(request, dict) and "library" in request:
-                    self.send_json(studio_asset_library.act(request["library"]))
+                if isinstance(request, dict) and "lom" in request:
+                    operation = request["lom"]
+                    if not isinstance(operation, dict) or operation.get("action") not in ("list", "query", "inspect", "history", "previewPatch"):
+                        raise ValueError("Review object mutations using the Studio object transaction service.")
+                    self.send_json(lom.act(operation))
+                elif isinstance(request, dict) and "library" in request:
+                    self.send_json(lom_resource_library.act(request["library"]))
                 elif len(body) <= 96_000:
                     self.send_json(nevaeh_director.interpret(request))
                 else:
@@ -804,3 +814,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

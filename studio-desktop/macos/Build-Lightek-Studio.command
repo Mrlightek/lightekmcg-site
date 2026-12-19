@@ -32,7 +32,7 @@ python3 engine_packages.py stage "$ltk_app/Contents/Resources/" ${ltk_engine_cac
 python3 engine_packages.py stage-host-assets "$ltk_app/Contents/Resources/"
 python3 scripts/verify-production-audio.py "$ltk_app/Contents/Resources/web/assets"
 cp studio.py character_tools.py character_worker.py venture_incubator.py engine_packages.py intelligence_service.py studio_benchmark.py benchmark_process.py chunk_queue.py chunk_blender.py chunk_blender_fx.py chunk_proxy.py chunk_physics.py local_setup.py blender_setup.py blender_setup_files.py blender_setup_probe.py blend_import.py nevaeh_director.py portrait_trace.py "$ltk_app/Contents/Resources/"
-cp studio_asset_library.py chibirig_bridge.py music_label_library.py "$ltk_app/Contents/Resources/"
+cp studio_asset_library.py chibirig_bridge.py music_label_library.py lom.py lom_resource_library.py lom_music_label.py "$ltk_app/Contents/Resources/"
 cp -R chibirig "$ltk_app/Contents/Resources/chibirig"
 ltk_chibi="$ltk_app/Contents/Resources/chibi_cpu"
 mkdir -p "$ltk_chibi"
@@ -121,3 +121,4 @@ if ! "$ltk_build_only" && ! open -n "$ltk_destination"; then
   printf 'Launch Services could not open the verified app bundle. Starting Studio directly.\n' >&2
   "$ltk_destination/Contents/MacOS/LightekStudio"
 fi
+

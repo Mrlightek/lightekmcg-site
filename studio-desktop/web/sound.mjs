@@ -1,3 +1,4 @@
+import {mixMotionSignature} from './motion-graphics.mjs';
 import {renderedAudio} from './chunk-media.mjs';
 import {dialogueWindow,pictureAt,pictureTrack,scoreTrack,timelineCapacity} from './timeline-edit.mjs';
 import {thunderCues} from './stage3d-motion.mjs';
@@ -187,9 +188,21 @@ async function mixRenderedAudio(output,project){
   }
 }
 
-async function mixSamples(project) {
+async function mixSamples(project,includeGuardian=true) {
   const output=new Float32Array(Math.round(project.duration*sampleRate));
   if(project.music) mixScore(output,project);
+  if(project.motionGraphics){
+    mixMotionSignature(output,project.motionGraphics,sampleRate);
+    let position=0;
+    for(const card of project.motionGraphics.cards){
+      if(includeGuardian&&card.kind==='guardian'&&card.sound){
+        const buffer=await decode(card.sound.source),offset=Math.round(position*sampleRate),length=Math.round(card.seconds*sampleRate);
+        for(let ch=0;ch<buffer.numberOfChannels;ch++)
+          soundSample(output,offset,buffer.getChannelData(ch),buffer.sampleRate,card.sound.gain/buffer.numberOfChannels,0,length);
+      }
+      position+=card.seconds;
+    }
+  }
   const storm=project.use3D!==false?project.stage3d?.storm:null;
   for(const cue of thunderCues(storm,project.duration)){
     const offset=Math.round((cue+.28)*sampleRate);
@@ -217,6 +230,33 @@ async function mixSamples(project) {
   return output;
 }
 
+// Preserve recorded cue stereo in the single-scene preview and export. Existing
+// voice, score and Foley sources remain centered. Legacy editorial PCM chunks
+// retain their original mono contract.
+const guardianAudio=project=>project.motionGraphics?.cards.some(card=>card.kind==='guardian'&&card.sound);
+async function stereoSamples(project){
+  const center=await mixSamples(project,false),channels=[center.slice(),center.slice()];
+  let position=0;
+  for(const card of project.motionGraphics.cards){
+    if(card.kind==='guardian'&&card.sound){
+      const buffer=await decode(card.sound.source),offset=Math.round(position*sampleRate),length=Math.round(card.seconds*sampleRate);
+      for(let ch=0;ch<2;ch++)soundSample(channels[ch],offset,buffer.getChannelData(Math.min(ch,buffer.numberOfChannels-1)),buffer.sampleRate,card.sound.gain,0,length);
+    }
+    position+=card.seconds;
+  }
+  return channels;
+}
+function stereoWav(channels){
+  const length=channels[0].length,out=new ArrayBuffer(44+length*4),v=new DataView(out);
+  const chars=(offset,word)=>[...word].forEach((c,i)=>v.setUint8(offset+i,c.charCodeAt(0)));
+  chars(0,'RIFF');v.setUint32(4,out.byteLength-8,true);chars(8,'WAVE');chars(12,'fmt ');
+  v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,2,true);
+  v.setUint32(24,sampleRate,true);v.setUint32(28,sampleRate*4,true);v.setUint16(32,4,true);
+  v.setUint16(34,16,true);chars(36,'data');v.setUint32(40,length*4,true);
+  for(let i=0;i<length;i++)for(let ch=0;ch<2;ch++)v.setInt16(44+i*4+ch*2,Math.max(-1,Math.min(1,channels[ch][i]))*32767,true);
+  return new Blob([out],{type:'audio/wav'});
+}
+
 
 function renderWave(samples,from,to,lead){
   const selected=samples.subarray(from*sampleRate/fps,to*sampleRate/fps);
@@ -227,6 +267,13 @@ function renderWave(samples,from,to,lead){
   return wav(out);
 }
 export async function makeMix(project,from=0,to=Infinity,lead=0,ranges=null) {
+  if(guardianAudio(project)){
+    const channels=await stereoSamples(project),scale=sampleRate/fps,offset=Math.round(lead*sampleRate);
+    const spans=ranges??[[from,Math.min(to,project.duration*fps)]];
+    const length=offset+spans.reduce((a,[b,c])=>a+(c-b)*scale,0);
+    return stereoWav(channels.map(channel=>{const dst=new Float32Array(length);let at=offset;
+      for(const [a,b] of spans){const chunk=channel.subarray(a*scale,b*scale);dst.set(chunk,at);at+=chunk.length}return dst}));
+  }
   const samples=await mixSamples(project);
   if(!ranges)return renderWave(samples,from,to,lead);
   const scale=sampleRate/fps;
@@ -400,7 +447,7 @@ export async function makeSequenceMix(clips,from=0,to=Infinity,lead=0) {
 }
 
 export function preparePlayback(project,options) {
-  return prepareSamples(()=>mixSamples(project),options);
+  return prepareSamples(()=>guardianAudio(project)?stereoSamples(project):mixSamples(project),options);
 }
 
 export function prepareSequencePlayback(clips) {
@@ -412,8 +459,9 @@ async function prepareSamples(mix,{loop=false}={}) {
   // Start Web Audio within the Play click, before decoding the dialogue takes.
   await clock.resume();
   const samples = await mix();
-  const buffer = clock.createBuffer(1,samples.length,sampleRate);
-  buffer.getChannelData(0).set(samples);
+  const channels=Array.isArray(samples)?samples:[samples];
+  const buffer = clock.createBuffer(channels.length,channels[0].length,sampleRate);
+  channels.forEach((channel,index)=>buffer.getChannelData(index).set(channel));
   return offset => {
     const source = clock.createBufferSource();
     source.buffer = buffer;

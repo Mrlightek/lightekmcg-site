@@ -1,3 +1,4 @@
+import {loadMotionGraphics,paintMotionGraphics} from './motion-graphics.mjs';
 import {shotCast,shotPlace} from './creative-canvas.mjs';
 import {prepareStageAttention} from './stage-third-eye.mjs';
 import {eyeCameraViews} from './stage-eye-state.mjs';
@@ -29,6 +30,7 @@ const floorStart = 516;
 const floorEnd = 1360;
 
 export async function loadArt(project) {
+  if(project.motionGraphics){await loadMotionGraphics(project.motionGraphics);return;}
   await loadStageTextures(project.stage3d);
   const sources = new Set([chairAtlas, ...project.actors.filter(actor=>!actor.voiceOnly).flatMap(actor => [actor.art,...orderedLayers(actor.layers).flatMap(layer=>layer.mask?[layer.art,layer.mask]:[layer.art])])]);
   const entries=await Promise.all([...sources].map(async url => {
@@ -598,6 +600,7 @@ export function renderDeliveryOverlay(canvas,project,time){
 }
 
 export function stage(canvas,project,time,selected=null,showGuides=false,delivery=false) {
+  if(project.motionGraphics){paintMotionGraphics(canvas,project,time);return;}
   const c=canvas.getContext('2d'), view=cameraView(project,time);
   const eyes=project.use3D!==false?eyeCameraViews(project.stage3d,view):null;
   if(eyes){

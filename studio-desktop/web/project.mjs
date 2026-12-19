@@ -1,4 +1,5 @@
 import {validDialogueHandoff} from './lmmi-dialogue-handoff.mjs';
+import {validateMotionGraphics} from './motion-graphics.mjs';
 import {validateStoryDNA} from './story-dna.mjs';
 import {validateCreativeCanvas} from './creative-canvas.mjs';
 import {validateCreator} from './creator.mjs';
@@ -218,6 +219,7 @@ export function readProject(p) {
   if(p.deliveryFrame!==undefined&&!['portrait','landscape'].includes(p.deliveryFrame))
     throw new Error('Choose a supported delivery frame.');
   validateProduction(p);
+  if(p.motionGraphics!==undefined)validateMotionGraphics(p.motionGraphics,p.duration);
   validateCreator(p.creator);
   if(p.stage3d!==undefined){
     validateStage3D(p.stage3d,p.duration);

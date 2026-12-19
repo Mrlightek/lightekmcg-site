@@ -114,6 +114,7 @@ export function createMetalPreview(canvas,button,fallback) {
   return {
     render(project,time,selected,guides,continuous=false) {
       if(!enabled||!visibleRect())return false;
+      if(project.motionGraphics){if(inFlight||queued||displayed)reset(false,false);return false;}
       if(project.use3D!==false&&eyeCameraViews(project.stage3d,cameraView(project,time))){
         if(inFlight||queued||displayed)reset(false,false);
         return false;

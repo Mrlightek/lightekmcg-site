@@ -6,6 +6,7 @@ const fonts={sans:'-apple-system, Arial, sans-serif',condensed:'"Avenir Next Con
   serif:'Georgia, serif'};
 
 export function seriesAspect(project){
+  if(project.motionGraphics?.aspect){const [w,h]=project.motionGraphics.aspect.split(':').map(Number);return w/h}
   if(project.deliveryFrame==='portrait')return 9/16;
   if(project.deliveryFrame==='landscape')return 16/9;
   const [w,h]=(activeBible(project)?.style.aspect??'16:9').split(':').map(Number);

@@ -65,7 +65,7 @@ import {createMetalPreview} from './metal-preview.mjs';
 import {assignedActor,blockScreenplayScene,emptyPlanning,inferBlocking,parseScreenplay,screenplayLimit} from './screenplay.mjs';
 import {beatPresets,emptyPattern} from './score.mjs';
 import {scoreWorkspace} from './score-view.mjs';
-import {amplitudeCues,decode,monoVoiceWav,prepareVoiceAudition,editorialWaveChunks,episodeWaveChunks,makeMix,makeSequenceMix,prepareEditorialPlayback,prepareEpisodePlayback,preparePlayback,prepareSequencePlayback,toData} from './sound.mjs';
+import {amplitudeCues,decode,monoVoiceWav,prepareVoiceAudition,editorialWaveChunks,episodeWaveChunks,makeMix,makeSequenceMix,prepareEditorialPlayback,prepareEpisodePlayback,preparePlayback,prepareSequencePlayback,toData,importGuardianCue} from './sound.mjs';
 
 async function startStudio() {
   const $=id=>document.getElementById(id);
@@ -3737,9 +3737,13 @@ async function startStudio() {
       section.innerHTML=heading('Opening signature',select('Performance','ident-mode',[['walk','Stand, walk and kneel'],['kneel','Orb to kneeling pose']],ident.poseMode??'walk')+select('Material finish','ident-finish',[['strike','Cinematic strike'],['pulse','Cinematic pulse'],['regalia','Gatekeeper regalia'],['classic','Classic plasma']],ident.finish??'classic')+textField('Wordmark','ident-heading',ident.heading,16)+
         field('Plasma intensity','ident-plasma',ident.plasma,.15,1,.05)+field('Liquid light','ident-gel',ident.gel,.15,1,.05)+
         (ident.poseMode==='kneel'?'':field('Forward travel','ident-approach',ident.approach,.25,1,.05)))+
+        heading('Background plate','<label>Replace background with a prepared portrait image<input type="file" data-field="ident-hall" accept="image/png,image/jpeg,image/webp"></label>')+
         heading('Performance cues',Object.entries(ident.choreography).filter(([k])=>k!=='orb').map(([k,v])=>field(k[0].toUpperCase()+k.slice(1)+' (seconds)','ident-time-'+k,v,.25,ident.seconds-.08,.05)).join(''))+
         heading('Soundtrack',(ident.sound?'<p>'+escapeHTML(ident.sound.label)+'</p>'+field('Soundtrack level','ident-gain',ident.sound.gain,0,1,.05)+button('Remove soundtrack','data-action="ident-remove-sound"'):'<p>No soundtrack attached.</p>')+
-          (strikeCueCompatible(ident)?button('Use synchronized strike score','data-action="ident-strike-score"'):'')+'<label>Replace with your own audio<input type="file" data-field="ident-audio" accept="audio/*"></label>');
+          (strikeCueCompatible(ident)?button('Use synchronized strike score','data-action="ident-strike-score"'):'')+'<label>Replace with your own audio<input type="file" data-field="ident-audio" accept="audio/*"></label>'+
+          '<label>Source excerpt start (seconds)<input id="ident-source-start" type="number" min="0" step=".01" value="0"></label>'+
+          '<label>Playback speed (%)<input id="ident-source-speed" type="number" min="50" max="125" step="1" value="100"></label>'+
+          '<label>Cut excerpt from local audio or MP4<input type="file" data-field="ident-excerpt" accept="audio/*,video/mp4"></label>');
     } else if(tab==='Chunks'){
       section.innerHTML=chunkPanel(heading);
     } else if(tab==='Plan') {
@@ -4048,6 +4052,20 @@ async function startStudio() {
       else if(key==='ident-finish'){if(!['classic','regalia','pulse','strike'].includes(v))return;next.finish=v;}
       else if(key==='ident-heading')next.heading=v.trim();
       else if(key==='ident-gain'&&next.sound)next.sound={...next.sound,gain:n};
+      else if(key==='ident-hall'){
+        const f=input.files?.[0];if(!f)return;
+        if(!['image/png','image/jpeg','image/webp'].includes(f.type)||f.size>2_900_000)throw Error('Choose a PNG, JPEG or WebP background under 2.9 MB.');
+        next.hall=await toData(f);
+        if(project!==original||exporting||sequenceLoading||original.motionGraphics.cards[0]!==card)return;
+      }
+      else if(key==='ident-excerpt'){
+        const f=input.files?.[0];if(!f)return;
+        const start=Number($('ident-source-start')?.value),rate=Number($('ident-source-speed')?.value)/100;
+        const cue=await importGuardianCue(f,{start,rate,seconds:next.seconds});
+        if(project!==original||exporting||sequenceLoading||original.motionGraphics.cards[0]!==card)return;
+        next.sound={source:await toData(cue),gain:1,label:(f.name+' · '+start.toFixed(2)+'s / '+Math.round(rate*100)+'%').slice(0,180)};
+        if(project!==original||exporting||sequenceLoading||original.motionGraphics.cards[0]!==card)return;
+      }
       else if(key==='ident-audio'){
         const f=input.files?.[0];if(!f)return;
         if(f.size>5_900_000)throw Error('Choose a soundtrack under 5.9 MB.');
@@ -4063,7 +4081,7 @@ async function startStudio() {
       if(syncLost)next.sound={...next.sound,label:'The Gate — Strike (timing changed; realign audio)'};
       const graphics={...original.motionGraphics,cards:[next]};
       try{readProject({...original,motionGraphics:graphics})}catch(error){drawPanel();throw error}
-      if(key==='ident-mode'||key==='ident-finish'){await loadMotionGraphics(graphics);if(project!==original||exporting||original.motionGraphics.cards[0]!==card)return;}
+      if(key==='ident-mode'||key==='ident-finish'||key==='ident-hall'){await loadMotionGraphics(graphics);if(project!==original||exporting||sequenceLoading||original.motionGraphics.cards[0]!==card)return;}
       stop();project.motionGraphics=graphics;mark();redraw();if(syncLost)status('Strike score timing changed; realign soundtrack.');return;
     }
     if(/^(set|prop|door|wall|divider)-/.test(key)){changeMeasuredSet(key,input);return;}

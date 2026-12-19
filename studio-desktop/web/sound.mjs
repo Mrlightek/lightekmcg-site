@@ -257,6 +257,46 @@ function stereoWav(channels){
   return new Blob([out],{type:'audio/wav'});
 }
 
+// Local soundtrack excerpt: preserve stereo and one constant speed, store
+// only the bounded finished cue in the canonical project, not a whole song.
+export function cutGuardianCue(buffer,{start=0,rate=1,seconds=8,fadeIn=.18,fadeOut=.65}={}){
+  const sr=buffer?.sampleRate,frames=buffer?.length,channels=buffer?.numberOfChannels;
+  if(!Number.isFinite(sr)||sr<8000||sr>192000||!Number.isInteger(frames)||frames<1||
+     !Number.isInteger(channels)||channels<1||channels>2||
+     !Number.isFinite(start)||start<0||!Number.isFinite(rate)||rate<.5||rate>1.25||
+     !Number.isFinite(seconds)||seconds<6||seconds>20||start+seconds*rate>frames/sr+1e-6||
+     !Number.isFinite(fadeIn)||!Number.isFinite(fadeOut)||fadeIn<0||fadeOut<0||fadeIn+fadeOut>seconds)
+    throw Error('Choose a complete soundtrack excerpt within the source duration, using 50–125% speed and mono or stereo audio.');
+  const length=Math.round(seconds*sampleRate),result=[new Float32Array(length),new Float32Array(length)];
+  const sources=[buffer.getChannelData(0),buffer.getChannelData(channels-1)];
+  const ramp=x=>.5-.5*Math.cos(Math.PI*Math.max(0,Math.min(1,x)));
+  let peak=0;
+  for(let i=0;i<length;i++){
+    const t=i/sampleRate,u=(start+t*rate)*sr,j=Math.floor(u),f=u-j;
+    const env=(fadeIn?ramp(t/fadeIn):1)*(fadeOut?ramp((seconds-t)/fadeOut):1);
+    for(let ch=0;ch<2;ch++){
+      const a=sources[ch],v=((a[j]??0)*(1-f)+(a[Math.min(frames-1,j+1)]??0)*f)*env;
+      if(!Number.isFinite(v))throw Error('The soundtrack contains invalid decoded samples.');
+      result[ch][i]=v;peak=Math.max(peak,Math.abs(v));
+    }
+  }
+  // Attenuation only: preserve source dynamics and never clip.
+  if(peak>.88)for(const ch of result)for(let i=0;i<ch.length;i++)ch[i]*=.88/peak;
+  return stereoWav(result);
+}
+export async function importGuardianCue(file,settings){
+  if(!file||!Number.isFinite(file.size)||file.size<1||file.size>30_000_000)
+    throw Error('Choose a local audio or MP4 source no larger than 30 MB.');
+  // Decode transiently (never store the entire copyrighted recording or cache
+  // a multi-minute decoded buffer). Container/codec support is platform-specific.
+  let buffer;
+  try{
+    const bytes=await file.arrayBuffer(),clock=context();
+    buffer=await new Promise((ok,fail)=>clock.decodeAudioData(bytes,ok,fail));
+  }catch{throw Error('This audio container could not be decoded locally. Export the soundtrack as WAV, M4A or MP3 and try again.');}
+  return cutGuardianCue(buffer,settings);
+}
+
 
 function renderWave(samples,from,to,lead){
   const selected=samples.subarray(from*sampleRate/fps,to*sampleRate/fps);

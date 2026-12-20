@@ -116,10 +116,10 @@ def check_document(doc):
             require(line.get("actor") in actors, "Dialogue refers to an unknown character.")
         composition=doc.get("lomComposition")
         if composition is not None:
-            from lom_procedure import validate,source_code,VERSION
+            from lom_procedure import validate,Parser,VERSION
             require(type(composition) is dict and composition.get("version")==VERSION,"Unsupported procedural composition version.")
             graph,_=validate(composition.get("graph"))
-            require(composition.get("program")==source_code(graph),"Lightek source and procedural nodes disagree.")
+            require(Parser(composition.get("program")).parse()==graph,"Lightek source and procedural nodes disagree.")
         duration=doc.get("duration")
         require(type(duration) in (int,float) and 1<=duration<=60, "Invalid scene duration.")
         for shot in doc["shots"]:
@@ -156,6 +156,9 @@ def type_of(path, doc, root_type):
     if isinstance(doc.get("format"),str) and doc["format"] in FORMATS:return FORMATS[doc["format"]]
     keys=[x[1] for x in path if x[0]=="field"]
     key=keys[-1] if keys else ""
+    if "characterComposition" in keys and "surface" in keys and "params" in keys:
+        if isinstance(doc.get("points"),list) and isinstance(doc.get("brush"),str):return "Character.SurfaceStroke"
+        if key=="surface":return "Character.Surface"
     # Map-keyed motion and waveform track entries have independently versioned identities.
     if len(keys)>1 and keys[-2] in ("animations","variants","tracks","ik"):
         return TYPES[keys[-2]]

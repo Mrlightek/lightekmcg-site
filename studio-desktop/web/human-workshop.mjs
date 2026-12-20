@@ -1,12 +1,13 @@
+import {humanBrushes,humanSurfaceLayers} from './human-surface.mjs';
 import {bodies,partOptions} from './anatomy-library.mjs';
 import {userLibrary,saveLibraryEntry,removeLibraryEntry,refreshProductionLibrary} from './local-production-library.mjs';
 import {motionLabels} from './performance-library.mjs';
 // Node-based character authoring workspace; previews are compiled locally
 // from the same graph that is committed into the native character asset.
-import {newHumanGraph,emptyHumanGraph,humanComponents,humanEdit,humanEditAnatomy,humanSetPart,humanConnect,addHumanVariant,addHumanComponent,removeHumanNode,moveHumanNode,validateHumanGraph} from './human-character-graph.mjs';
+import {newHumanGraph,emptyHumanGraph,humanAppearance,humanSurfaceEdit,humanComponents,humanEdit,humanEditAnatomy,humanSetPart,humanConnect,addHumanVariant,addHumanComponent,removeHumanNode,moveHumanNode,validateHumanGraph} from './human-character-graph.mjs';
 import {cloneComposition} from './typed-composition.mjs';
 import {anatomyRegions,anatomyCage,deformAnatomyPoint} from './human-anatomy.mjs';
-import {previewHuman,compileHuman,humanPreviewAnatomy,humanPreviewFrame} from './human-character-painter.mjs';
+import {previewHuman,compileHuman,humanPreviewAnatomy,humanPreviewFrame,humanSurfacePoint} from './human-character-painter.mjs';
 import {drawChibi,validateChibiRig,chibiArtSources} from './chibi-rig.mjs';
 const escape=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const labels={body:'Body',face:'Face',skin:'Skin',hair:'Hair',wardrobe:'Wardrobe',light:'Lighting',motion:'Motion'};
@@ -19,13 +20,13 @@ function fieldMarkup(k,f,v){
  return '<label for="'+id+'"><span>'+label+'</span><select id="'+id+'" data-param="'+k+'">'+f.values.map(([id,title])=>'<option value="'+escape(id)+'" '+(id===v?'selected':'')+'>'+escape(title)+'</option>').join('')+'</select></label>';
 }
 export function mountHumanWorkshop(root,{download,status=()=>{}}){
- let current=null,undo=[],redo=[],selected='face',closeup=false,previewTask=0,busy=false,animFrame=0,previewGeneration=0,drag=null,zoom=1,anatomyEdit=true,feature=null,cageDrag=null,playing=false;
+ let current=null,undo=[],redo=[],selected='face',closeup=false,previewTask=0,busy=false,animFrame=0,previewGeneration=0,drag=null,zoom=1,anatomyEdit=true,feature=null,cageDrag=null,playing=false,surfaceEdit=false,strokeDrag=null;
  const $=id=>root.querySelector('#'+id),graph=()=>current.graph;
  const title=n=>n.type==='assemble'?'Character output':humanComponents[n.type].title+(n.id===n.type?'':' · '+n.id.split('_').pop());
  function open(options){
   if(!root.hidden)throw Error('Finish the open character composition first.');
   current={name:options.name??'New character',graph:cloneComposition(options.graph??newHumanGraph(options.template)),commit:options.commit,editing:!!options.editing,opener:document.activeElement};
-  validateHumanGraph(graph(),true);undo=[];redo=[];initial=null;selected='face';closeup=false;anatomyEdit=true;feature=null;cageDrag=null;playing=false;zoom=window.innerWidth<1170?.8:1;
+  validateHumanGraph(graph(),true);undo=[];redo=[];initial=null;selected='face';closeup=false;anatomyEdit=true;feature=null;cageDrag=null;playing=false;surfaceEdit=false;strokeDrag=null;zoom=window.innerWidth<1170?.8:1;
   root.hidden=false;root.innerHTML='<div class="human-workshop-shell" role="dialog" aria-modal="true" aria-labelledby="human-workshop-title">'+
     '<header class="human-workshop-header"><div><p>Characters / Visual composition</p><h2 id="human-workshop-title">'+escape(current.name)+'</h2></div><label class="human-name">Character name<input id="human-name" maxlength="55" value="'+escape(current.name)+'"></label>'+
     '<div class="human-header-actions">'+btn('Undo','undo')+btn('Redo','redo')+btn('Save recipe','save-recipe')+btn('Open recipe','load-recipe')+
@@ -37,9 +38,9 @@ export function mountHumanWorkshop(root,{download,status=()=>{}}){
     btn('Add node','add-component')+btn('Start empty','empty')+'</div>'+
     '<div id="human-graph-scroll" tabindex="0" aria-label="Character composition graph"><div id="human-graph-space"><svg id="human-wires" aria-hidden="true"></svg><div id="human-nodes"></div></div></div>'+
     '<footer><span class="human-port-key"></span> Typed component connection <span id="human-graph-status"></span></footer></section>'+
-    '<section class="human-preview-panel"><header><div><h3>Character preview</h3><small id="human-preview-state">Local render</small></div><div>'+btn('Full body','full','aria-pressed="true"')+btn('Close-up','closeup','aria-pressed="false"')+btn('Edit anatomy','anatomy','aria-pressed="true"')+'</div></header>'+
+    '<section class="human-preview-panel"><header><div><h3>Character preview</h3><small id="human-preview-state">Local render</small></div><div>'+btn('Full body','full','aria-pressed="true"')+btn('Close-up','closeup','aria-pressed="false"')+btn('Edit anatomy','anatomy','aria-pressed="true"')+btn('Paint details','surface','aria-pressed="false"')+btn('Cinematic artwork','appearance','aria-pressed="'+String(graph().appearance==='cinematic')+'"')+'</div></header>'+
     '<div class="human-preview-stage"><canvas id="human-preview" width="540" height="820" aria-label="Rendered character preview"></canvas><svg id="human-anatomy-overlay" viewBox="0 0 540 820" preserveAspectRatio="xMidYMid meet" aria-label="Direct anatomy editor"></svg></div><div id="human-anatomy-tools"><label>Part<select id="human-feature" aria-label="Select anatomical feature"></select></label><button type="button" data-human="reset-feature" disabled>Reset part</button><label id="human-part-library-label">Shape<select id="human-part-library" aria-label="Anatomy component"></select></label><div class="human-part-actions"><input id="human-part-name" aria-label="Reusable part name" maxlength="64" placeholder="Part name"><button type="button" data-human="save-part">Save part</button><button type="button" data-human="remove-part">Remove saved</button><button type="button" data-human="export-part">Export part</button><button type="button" data-human="import-part">Import part</button><input id="human-part-file" type="file" accept=".ltkanatomy,application/json" hidden></div><small id="human-anatomy-help">Select a body part or zoom in to sculpt the face.</small></div>'+
-    '<footer><label>Motion<select id="human-motion">'+Object.entries(motionLabels).map(([key,label])=>'<option value="'+key+'">'+escape(label)+'</option>').join('')+'</select></label>'+btn('Preview motion','motion')+'<span id="human-performance-status"></span></footer></section>'+
+    '<div id="human-surface-tools" hidden><label>Layer<select id="human-surface-layer">'+Object.entries(humanSurfaceLayers).map(([id,v])=>'<option value="'+id+'">'+escape(v[1])+'</option>').join('')+'</select></label><label>Brush<select id="human-brush">'+Object.entries(humanBrushes).map(([id,v])=>'<option value="'+id+'">'+escape(v)+'</option>').join('')+'</select></label><label>Colour<input id="human-brush-color" type="color" value="#bc7958"></label><label>Size<input id="human-brush-size" type="range" min="1" max="60" value="8"></label><label>Opacity<input id="human-brush-opacity" type="range" min=".05" max="1" step=".05" value=".55"></label>'+btn('Clear layer marks','clear-surface')+'<small>Paint directly on the selected layer; Undo removes a stroke.</small></div><footer><label>Motion<select id="human-motion">'+Object.entries(motionLabels).map(([key,label])=>'<option value="'+key+'">'+escape(label)+'</option>').join('')+'</select></label>'+btn('Preview motion','motion')+'<span id="human-performance-status"></span></footer></section>'+
     '<section class="human-inspector"><header><h3>Component inspector</h3><small>Changes update the real render.</small></header><div id="human-inspector-body"></div></section></div>'+
     '<footer class="human-workshop-footer"><output id="human-status" role="status">Ready · local painted character draft</output><span>All artwork and rigging generated on this device.</span></footer>'+
     '<input type="file" id="human-recipe-file" accept=".ltkcharacter,application/json" hidden></div>';
@@ -87,6 +88,7 @@ export function mountHumanWorkshop(root,{download,status=()=>{}}){
   }).join('');
   $('human-graph-status').textContent=doc.edges.length+' / 7 inputs';
   updateHistoryButtons();
+  root.querySelector('[data-human="appearance"]')?.setAttribute('aria-pressed',String(doc.appearance==='cinematic'));
  }
  function renderInspector(){
   const n=graph().nodes.find(n=>n.id===selected)??graph().nodes[0];selected=n.id;
@@ -121,8 +123,8 @@ export function mountHumanWorkshop(root,{download,status=()=>{}}){
  function renderAnatomy(regions=[]){
   const overlay=$('human-anatomy-overlay'),tools=$('human-anatomy-tools'),picker=$('human-feature');
   if(!overlay)return;
-  const visible=anatomyEdit&&!playing&&regions.length>0;
-  overlay.style.display=visible?'':'none';tools.hidden=!anatomyEdit;
+  const visible=anatomyEdit&&!surfaceEdit&&!playing&&regions.length>0;
+  overlay.style.display=visible?'':'none';tools.hidden=!anatomyEdit||surfaceEdit;$('human-surface-tools').hidden=!surfaceEdit;
   picker.innerHTML='<option value="">Select a part…</option>'+anatomyRegions.filter(r=>r.group===(closeup?'face':'body')).map(r=>'<option value="'+r.id+'">'+escape(r.label)+'</option>').join('');
   if(!closeup)picker.innerHTML+='<option value="eye_l">Face (close-up)</option>';
   picker.value=feature??'';picker.disabled=!visible;
@@ -156,7 +158,7 @@ export function mountHumanWorkshop(root,{download,status=()=>{}}){
   if(!current||root.hidden||busy)return;
   const state=$('human-preview-state'),button=root.querySelector('[data-human="commit"]'),motion=root.querySelector('[data-human="motion"]');
   try{previewHuman(graph(),$('human-preview'),{closeup});state.textContent='Local render · current';button.disabled=false;motion.disabled=false;
-     renderAnatomy(humanPreviewAnatomy(graph(),$('human-preview'),{closeup}));setMessage('Ready · editable painted character');}
+     renderAnatomy(humanPreviewAnatomy(graph(),$('human-preview'),{closeup}));setMessage(graph().appearance==='cinematic'?'Ready · cinematic surface and editable anatomy':'Ready · legacy painted character');}
   catch(e){const c=$('human-preview');c.getContext('2d').clearRect(0,0,c.width,c.height);
      renderAnatomy();state.textContent='Output unavailable';button.disabled=true;motion.disabled=true;setMessage(e.message,true);}
  }
@@ -222,9 +224,15 @@ export function mountHumanWorkshop(root,{download,status=()=>{}}){
      const entries=userLibrary('anatomy').filter(d=>d.region===feature),name=$('human-part-name').value.trim();if(!entries.some(d=>d.name===name))throw Error('Enter the saved part name to remove.');
      if(name){await removeLibraryEntry('anatomy',name);queueDraw();}
    }
-   else if(key==='empty'){selected='assemble';history(emptyHumanGraph(graph().template));setMessage('Empty composition. Add and connect components; use Undo to restore the template.');}
+   else if(key==='empty'){selected='assemble';history(humanAppearance(emptyHumanGraph(graph().template),graph().appearance??'painted'));setMessage('Empty composition. Add and connect components; use Undo to restore the template.');}
+   else if(key==='appearance')history(humanAppearance(graph(),graph().appearance==='cinematic'?'painted':'cinematic'));
    else if(key==='full'||key==='closeup')setView(key==='closeup');
-   else if(key==='anatomy'){anatomyEdit=!anatomyEdit;b.setAttribute('aria-pressed',String(anatomyEdit));if(playing)disposeMotion();queueDraw();}
+   else if(key==='surface'){
+     surfaceEdit=!surfaceEdit;strokeDrag=null;b.setAttribute('aria-pressed',String(surfaceEdit));
+     $('human-preview').classList.toggle('surface-painting',surfaceEdit);
+     disposeMotion();if(surfaceEdit){anatomyEdit=false;root.querySelector('[data-human="anatomy"]').setAttribute('aria-pressed','false');setView(true);$('human-surface-layer').value='head';}queueDraw();
+   }else if(key==='clear-surface')history(humanSurfaceEdit(graph(),$('human-surface-layer').value,null));
+   else if(key==='anatomy'){surfaceEdit=false;root.querySelector('[data-human="surface"]').setAttribute('aria-pressed','false');$('human-preview').classList.remove('surface-painting');anatomyEdit=!anatomyEdit;b.setAttribute('aria-pressed',String(anatomyEdit));if(playing)disposeMotion();queueDraw();}
    else if(key==='reset-feature'&&feature)history(humanEditAnatomy(graph(),feature,null));
    else if(key==='motion')await playMotion();
    else if(key==='undo'||key==='redo'){
@@ -239,7 +247,7 @@ export function mountHumanWorkshop(root,{download,status=()=>{}}){
    else if(key==='commit'){
      const name=$('human-name').value.trim();if(!name||name.length>55)throw Error('Enter a character name.');
      const draft=current;disposeMotion();setBusy(true);setMessage('Compiling artwork, depth layers and articulated rig…');
-     try{await new Promise(requestAnimationFrame);const output=compileHuman(graph());await draft.commit(name,output);setBusy(false);close();status(name+' · painted human composition added to the project');}
+     try{await new Promise(requestAnimationFrame);const output=compileHuman(graph());await draft.commit(name,output);setBusy(false);close();status(name+' · editable human composition added to the project');}
      catch(err){setBusy(false);draw();throw err;}
    }
   }catch(err){setMessage(err.message,true);}
@@ -291,6 +299,12 @@ export function mountHumanWorkshop(root,{download,status=()=>{}}){
  });
  // Move nodes by their title bars. A simple click still selects the node.
  root.addEventListener('pointerdown',e=>{
+   if(e.target.id==='human-preview'&&surfaceEdit&&!playing&&current&&!busy&&e.button===0){
+     e.preventDefault();const layer=$('human-surface-layer').value;
+     try{const stroke={brush:$('human-brush').value,color:$('human-brush-color').value,size:Number($('human-brush-size').value),opacity:Number($('human-brush-opacity').value),points:[brushPoint(e,layer)]};
+       strokeDrag={layer,stroke,doc:cloneComposition(graph())};current.graph=humanSurfaceEdit(strokeDrag.doc,layer,stroke);root.setPointerCapture?.(e.pointerId);queueDraw();
+     }catch(err){strokeDrag=null;setMessage(err.message,true);}return;
+   }
    const pin=e.target.closest('[data-anatomy-feature]');
    if(pin&&current&&!busy&&e.button===0){e.preventDefault();selectFeature(pin.dataset.anatomyFeature);return;}
    const handle=e.target.closest('[data-anatomy-handle]');
@@ -304,10 +318,20 @@ export function mountHumanWorkshop(root,{download,status=()=>{}}){
    drag={id:n.id,x:e.clientX,y:e.clientY,left:n.position[0],top:n.position[1],doc:cloneComposition(graph()),moved:false};
    root.setPointerCapture?.(e.pointerId);
  });
+ function brushPoint(e,layer){
+   const c=$('human-preview'),rect=c.getBoundingClientRect();
+   const scale=Math.min(rect.width/c.width,rect.height/c.height),left=rect.left+(rect.width-c.width*scale)/2,top=rect.top+(rect.height-c.height*scale)/2;
+   return humanSurfacePoint(graph(),c,closeup,layer,(e.clientX-left)/scale,(e.clientY-top)/scale).map(x=>Math.round(x*100)/100);
+ }
  function editorPoint(e){
   const svg=$('human-anatomy-overlay'),p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(svg.getScreenCTM().inverse());
  }
  root.addEventListener('pointermove',e=>{
+  if(strokeDrag&&current){
+   try{const {layer,stroke,doc}=strokeDrag,pt=brushPoint(e,layer),last=stroke.points[stroke.points.length-1];
+    if(stroke.points.length<160&&Math.hypot(pt[0]-last[0],pt[1]-last[1])>=.5){stroke.points.push(pt);current.graph=humanSurfaceEdit(doc,layer,stroke);queueDraw();}
+   }catch(err){setMessage(err.message,true);}return;
+  }
   if(cageDrag&&current){
    const p=editorPoint(e),dx=p.x-cageDrag.pt.x,dy=p.y-cageDrag.pt.y;
    if(!cageDrag.moved&&Math.abs(dx)+Math.abs(dy)<1)return;
@@ -318,6 +342,7 @@ export function mountHumanWorkshop(root,{download,status=()=>{}}){
   drag.moved=true;current.graph=moveHumanNode(drag.doc,drag.id,drag.left+dx,drag.top+dy);renderGraph();
  });
  root.addEventListener('pointerup',()=>{
+  if(strokeDrag&&current){undo.push(strokeDrag.doc);if(undo.length>60)undo.shift();redo=[];strokeDrag=null;renderGraph();queueDraw();return;}
   if(cageDrag&&current){
    if(cageDrag.moved&&JSON.stringify(cageDrag.doc)!==JSON.stringify(graph())){undo.push(cageDrag.doc);if(undo.length>60)undo.shift();redo=[];renderGraph();renderInspector();}
    cageDrag=null;queueDraw();return;
@@ -327,7 +352,7 @@ export function mountHumanWorkshop(root,{download,status=()=>{}}){
   else{selected=drag.id;renderGraph();renderInspector();const grip=root.querySelector('.human-grip[data-id="'+selected+'"]');grip?.focus();}
   drag=null;
  });
- root.addEventListener('pointercancel',()=>{if(cageDrag&&current){current.graph=cageDrag.doc;cageDrag=null;queueDraw();return;}if(drag?.moved&&current){current.graph=drag.doc;renderGraph();}drag=null;});
+ root.addEventListener('pointercancel',()=>{if(strokeDrag&&current){current.graph=strokeDrag.doc;strokeDrag=null;queueDraw();return;}if(cageDrag&&current){current.graph=cageDrag.doc;cageDrag=null;queueDraw();return;}if(drag?.moved&&current){current.graph=drag.doc;renderGraph();}drag=null;});
  root.addEventListener('keydown',e=>{
   if(!current||busy)return;
   const pin=e.target.closest('[data-anatomy-feature]'),handle=e.target.closest('[data-anatomy-handle]');

@@ -97,8 +97,10 @@ def validate(graph):
         require(k not in visiting,"Procedural cycle at "+k)
         if k in outputs:return outputs[k]
         visiting.add(k);n=nodes[k];kind=n["type"];expected,out=PORTS[kind]
-        for port,src in n["inputs"].items():
-            actual=visit(src);want=expected[port]
+        # Dict key order changes when LOM stores/materializes JSON. Traverse
+        # the declared signature, not arbitrary input serialization order.
+        for port,want in expected.items():
+            src=n["inputs"][port];actual=visit(src)
             require(actual==want or (want=="object" and actual not in {"project","scene","environment","document"}),"Incompatible port "+k+"."+port+": "+str(actual))
         if kind=="Object.Source":
             out=n["params"]["kind"];require(type(out) is str and re.fullmatch(r"[A-Za-z]+(?:\.[A-Za-z]+)+",out),"Specify a typed LOM object.")

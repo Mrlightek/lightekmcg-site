@@ -49,6 +49,11 @@ class Procedure(unittest.TestCase):
         self.assertNotEqual(prod["project"]["id"],self.source["id"])
         self.assertEqual(prod["document"],preview["document"])
         self.assertEqual(self.call("open",project=prod["project"]["id"])["document"],prod["document"])
+        # Canonical JSON materialization sorts all input-port map keys. Export
+        # and re-import must preserve semantics rather than rejecting the file.
+        round_trip=json.loads(json.dumps(prod["document"],sort_keys=True,ensure_ascii=False))
+        imported=self.call("import",document=round_trip)["project"]
+        self.assertEqual(self.call("open",project=imported["id"])["document"],round_trip)
         self.assertEqual(self.call("open",project=self.source["id"])["document"],self.original)
         self.assertEqual(len(prod["document"]["shots"]),8)
         self.assertEqual([len(a["chibiRig"]["clips"]) for a in prod["document"]["actors"]],[19,10])

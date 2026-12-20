@@ -3,6 +3,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  const browser=await chromium.launch({executablePath:process.env.LTK_CHROMIUM,args:['--no-sandbox']});
  try{
   const page=await browser.newPage({viewport:{width:1440,height:900},acceptDownloads:true});
+  page.on('dialog',d=>d.accept());
   const errors=[],external=[];page.on('pageerror',e=>errors.push(e.message));
   page.on('request',req=>{if(!req.url().startsWith(process.env.LTK_STUDIO_URL??'http://127.0.0.1:18783')&&!/^(data:|blob:)/.test(req.url()))external.push(req.url());});
   const fixture=process.env.LTK_PLAN_PROJECT?JSON.parse(await fs.readFile(process.env.LTK_PLAN_PROJECT,'utf8')):await import('../web/project.mjs').then(({blankProject})=>({
@@ -15,6 +16,13 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await page.locator('#project-file').setInputFiles({name:'Granny.ltkstudio',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(doc))});
    await page.waitForFunction(()=>document.getElementById('status').textContent==='Project opened');
    await page.locator('#production-workbench').waitFor({state:'visible'});
+  };
+  const save=async()=>{
+   await page.locator('#save').click();
+   await page.waitForFunction(()=>document.getElementById('status').textContent.startsWith('Saved locally · revision '));
+   await page.locator('#lom-projects').click();const dialog=page.locator('#lom-browser');
+   const [download]=await Promise.all([page.waitForEvent('download'),dialog.getByRole('button',{name:'Export project copy'}).click()]);
+   const doc=JSON.parse(await fs.readFile(await download.path(),'utf8'));await dialog.getByRole('button',{name:'Close',exact:true}).click();return doc;
   };
   await page.goto(process.env.LTK_STUDIO_URL??'http://127.0.0.1:18783');
   await page.getByRole('button',{name:'Open a project',exact:true}).waitFor();await open(fixture);
@@ -128,8 +136,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
   await modal.waitFor({state:'hidden'});
   await page.getByRole('button',{name:'Production plan',exact:true}).click();
   assert.notEqual(await page.getByLabel('Cast Granny',{exact:true}).inputValue(),'');
-  const [save]=await Promise.all([page.waitForEvent('download'),page.locator('#save').click()]);
-  const doc=JSON.parse(await fs.readFile(await save.path(),'utf8')),actor=doc.actors.find(a=>a.name==='Granny');
+  const doc=await save(),actor=doc.actors.find(a=>a.name==='Granny');
   assert.equal(actor.id,doc.planning.casting.GRANNY);
   assert.equal(actor.chibiRig.meta.tool,'LMMI painted human graph');
   assert.equal(actor.chibiRig.meta.characterComposition.nodes.find(n=>n.id==='wardrobe').params.dress,'#23538b');
@@ -171,8 +178,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
   assert.equal(await modal.locator('#human-field-dress').inputValue(),'#23538b');
   await modal.locator('#human-field-dress').fill('#405e43');
   await modal.getByRole('button',{name:'Apply to character',exact:true}).click();await modal.waitFor({state:'hidden'});
-  const [save2]=await Promise.all([page.waitForEvent('download'),page.locator('#save').click()]);
-  const updated=JSON.parse(await fs.readFile(await save2.path(),'utf8'));
+  const updated=await save();
   assert.equal(updated.actors.length,1);assert.equal(updated.actors[0].id,actor.id);
   assert.equal(updated.planning.casting.GRANNY,actor.id);
   assert.notEqual(updated.actors[0].art,actor.art);

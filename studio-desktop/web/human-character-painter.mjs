@@ -1,3 +1,4 @@
+import {humanSurfaceLayers,surfacePainter} from './human-surface.mjs';
 import {partProfile} from './anatomy-library.mjs';
 import {humanMotionLibrary,mouthShapes} from './performance-library.mjs';
 // LMMI local painted-human component compiler. Original path geometry, material
@@ -5,6 +6,7 @@ import {humanMotionLibrary,mouthShapes} from './performance-library.mjs';
 // Output uses the existing Studio layered-rig and animation contract.
 import {evaluateHumanGraph,validateHumanGraph} from './human-character-graph.mjs';
 import {paintPortraitMaterial} from './human-portrait-material.mjs';
+import {paintCinematicHead,paintCinematicBrow,paintCinematicEye,paintCinematicMouth} from './human-cinematic-face.mjs';
 import {projectAnatomy,deformAnatomyPoint,makeAnatomyWarp,applyAnatomyWarp} from './human-anatomy.mjs';
 import {validateChibiRig} from './chibi-rig.mjs';
 const W=720,H=1150;
@@ -36,7 +38,7 @@ function random(seed){let z=seed>>>0;return()=>{z=(1664525*z+1013904223)>>>0;ret
 const seedPattern=1234235;
 
 export function paintHumanModel(graph){
- const p=evaluateHumanGraph(graph),{body,face,skin,hair,wardrobe,light,motion}=p;
+ const p=evaluateHumanGraph(graph),{body,face,skin,hair,wardrobe,light,motion}=p,cinematic=graph.appearance==='cinematic';
  const age=clamp((face.age-35)/55),wrinkles=clamp((face.age-45)/42);
  const tone=mix(skin.tone,'#aa5a39',skin.warmth*.18),highlight=mix(tone,light.key,.29+light.strength*.3);
  const mid=mix(tone,highlight,.35),dark=mix(tone,light.fill,.35),shadow=mix(dark,'#201922',.48);
@@ -45,8 +47,8 @@ export function paintHumanModel(graph){
  const clothShade=mix(cloth,light.fill,.27),clothDark=mix(clothShade,'#10232e',.55);
  const gold='#cda15e',accent=wardrobe.accent,wrap=hair.wrap,wrapDark=mix(wrap,'#35242a',.48),wrapLight=mix(wrap,light.key,.28);
  const grey=hair.hair,greyDark=mix(grey,'#28242e',.6),greyLight=mix(grey,light.key,.28);
- const flesh=(c,x,y,x2,y2)=>grad(c,x,y,x2,y2,[[0,highlight],[.22,mid],[.48,tone],[.78,dark],[1,shadow]]);
- const fabric=(c,x,y,x2,y2)=>grad(c,x,y,x2,y2,[[0,clothLight],[.24,cloth],[.54,clothShade],[.78,cloth],[1,clothDark]]);
+ const flesh=(c,x,y,x2,y2)=>grad(c,x,y,x2,y2,cinematic?[[0,mix(tone,shadow,.35)],[.26,mix(tone,highlight,.56)],[.48,tone],[.74,mix(tone,dark,.58)],[.91,shadow],[1,mix(tone,dark,.4)]]:[[0,highlight],[.22,mid],[.48,tone],[.78,dark],[1,shadow]]);
+ const fabric=(c,x,y,x2,y2)=>grad(c,x,y,x2,y2,cinematic?[[0,mix(cloth,clothDark,.25)],[.22,clothLight],[.43,cloth],[.73,mix(cloth,clothDark,.53)],[.91,clothDark],[1,clothShade]]:[[0,clothLight],[.24,cloth],[.54,clothShade],[.78,cloth],[1,clothDark]]);
  const fold=(c,d,w=3,op=.27)=>line(c,d,alpha(clothDark,op),w);
  const foldLight=(c,d,w=2,op=.28)=>line(c,d,alpha(clothLight,op),w);
  const crease=(c,d,w=1.15,op=.6)=>line(c,d,alpha(shadow,op*.72),w*.83);
@@ -64,7 +66,7 @@ export function paintHumanModel(graph){
   });
  }
  function textile(c,d,x,y,w,h,seed){
-  const rng=random(seed),opacity=.26;
+  const rng=random(seed),opacity=cinematic?.18:.26;
   clip(c,d,()=>{
     if(wardrobe.pattern==='botanical'){
       for(let j=0;j<h/31;j++)for(let i=0;i<w/38;i++){
@@ -89,9 +91,9 @@ export function paintHumanModel(graph){
  // stature; posture changes the actual silhouette rather than applying a badge.
  const child=body.frame==='child',pants=wardrobe.outfit!=='dress',shorts=wardrobe.outfit==='shorts',athletic=body.frame==='athletic';
  const sy=child?.78:1+(body.height-1.58)*.065,shear=body.lean/100;
- const hy=child?1.03:sy, headAnchor=1126+(242-1126)*sy;
+ const hy=cinematic?(child?.89:sy*.85):(child?1.03:sy), headAnchor=1126+(242-1126)*sy;
  const frameWidth=body.build*(athletic?1.1:body.frame==='lean'?.94:1);
- const hx=child?1.02:.91+(body.build-1)*.24;
+ const hx=cinematic?(child?.91:(.91+(body.build-1)*.24)*.86):(child?1.02:.91+(body.build-1)*.24);
  const transform=(x,y,head=false)=>[360+(x-360)*(head?hx:frameWidth)+shear*(1126-y),head?headAnchor+(y-242)*hy:1126+(y-1126)*sy];
  const add=(name,parent,pivot,z,depth,paint,head=false)=>layers.push({name,parent,pivot,z,depth,paint,head});
  // Far calf and feet. Bare ankles and simple leather walking sandals.
@@ -165,7 +167,7 @@ export function paintHumanModel(graph){
    });
    line(c,'M285 491 Q275 598 263 723 Q257 913 253 966',rimLine,1.4);
  });
- const bodice='M306 254 Q285 265 266 277 Q246 290 249 315 Q254 349 276 385 Q284 426 280 468 L285 497 Q337 514 391 504 L419 494 Q418 465 421 434 Q425 400 441 359 Q459 320 440 288 Q427 270 393 257 L381 248 Q346 278 322 246Z';
+ const bodice=cinematic&&athletic?'M306 254 Q278 264 252 281 Q236 298 246 329 L265 388 Q275 429 280 473 L283 496 Q350 508 420 496 L421 472 Q421 428 438 380 L455 322 Q461 292 434 276 L393 257 L381 248 Q346 278 322 246Z':'M306 254 Q285 265 266 277 Q246 290 249 315 Q254 349 276 385 Q284 426 280 468 L285 497 Q337 514 391 504 L419 494 Q418 465 421 434 Q425 400 441 359 Q459 320 440 288 Q427 270 393 257 L381 248 Q346 278 322 246Z';
  add('body','root',[355,494],8,.45,c=>{
    const neck='M318 223 Q343 241 378 224 L385 257 Q389 272 404 280 Q375 305 348 309 Q317 302 295 280 Q317 266 318 223Z';
    path(c,neck,flesh(c,315,218,390,302));
@@ -174,7 +176,7 @@ export function paintHumanModel(graph){
    clip(c,bodice,()=>{
     path(c,'M269 290 Q254 328 284 396 Q298 433 286 492 L315 500 Q319 451 298 397 Q282 351 291 306Z',grad(c,263,345,316,350,[[0,clothShade],[.35,alpha(clothDark,.66)],[1,alpha(cloth,.1)]]));
     path(c,'M383 271 Q409 320 404 378 Q387 442 401 499 L421 495 Q425 442 434 402 Q450 351 437 296Z',grad(c,379,306,439,443,[[0,alpha(clothLight,.04)],[.46,alpha(clothLight,.35)],[.8,alpha(clothDark,.3)],[1,alpha(clothDark,.48)]]));
-    glow(c,308,338,50,57,clothLight,.40);glow(c,388,338,41,52,clothLight,.20);
+    if(cinematic&&(athletic||child)){glow(c,343,333,94,51,clothLight,.31);glow(c,351,397,55,36,clothDark,.12);}else{glow(c,308,338,50,57,clothLight,.40);glow(c,388,338,41,52,clothLight,.20);}
     glow(c,356,405,95,26,clothDark,.31);glow(c,424,420,35,72,clothDark,.44);
     textile(c,bodice,249,276,200,232,seedPattern+10);
     // Neckline reveals flesh as separate form, with a narrow woven binding.
@@ -187,7 +189,7 @@ export function paintHumanModel(graph){
        for(let y=321;y<470;y+=29)oval(c,356,y,2.2,2.4,accent);
     }else line(c,'M305 256 Q327 300 349 315 Q380 304 400 263',clothDark,5);
     if(!pants||wardrobe.outfit==='tunic')line(c,'M306 256 Q328 300 349 313 Q380 304 399 265',alpha(accent,.78),1.45);
-    fold(c,'M278 327 Q294 354 312 362 M434 317 Q418 351 394 362 M293 422 Q313 435 349 429 M395 420 Q373 435 350 429',2.2,.48);
+    if(!cinematic||(!athletic&&!child))fold(c,'M278 327 Q294 354 312 362 M434 317 Q418 351 394 362 M293 422 Q313 435 349 429 M395 420 Q373 435 350 429',2.2,.48);else fold(c,'M267 316 Q271 382 281 411 M440 313 Q434 383 426 426 M290 455 Q316 462 341 458',2.2,.32);
     foldLight(c,'M290 310 Q304 343 316 351 M423 305 Q418 337 404 347',1.4,.4);
     path(c,'M280 473 Q339 485 417 474 L419 491 Q355 510 284 497 Z',grad(c,281,477,419,492,[[0,clothDark],[.38,clothLight],[.68,cloth],[1,clothDark]]));
     line(c,'M284 479 Q350 491 416 480',alpha(accent,.48),1.2);
@@ -223,6 +225,7 @@ export function paintHumanModel(graph){
  // nose, jaw and temples independently. Wrinkle geometry grows with age.
  const cx=366, cheek=face.cheeks, jaw=9*age, jawW=(face.jaw-1)*42, head='M288 117 Q291 82 324 66 Q363 49 395 66 Q430 80 439 119 L439 159 Q438 190 421 217 Q407 243 379 254 Q361 261 341 253 Q310 244 296 220 Q282 195 280 166 Q277 142 288 117Z';
  const headPaint=(c,expression=0)=>{
+   if(cinematic){paintCinematicHead(c,face,skin,light,expression);return;}
    // Ear behind near cheek; age-sensitive lobe and natural outer fold.
    const ear=partProfile(face,'ear');c.save();c.translate(276,170);c.scale(ear.width,ear.height);c.translate(-276,-170);
    path(c,'M286 146 Q270 137 264 151 Q260 168 271 185 Q277 195 289 189Z',flesh(c,264,148,288,189));
@@ -299,7 +302,7 @@ export function paintHumanModel(graph){
    if(hair.style==='bald')return;
    if(hair.style==='crop'){
     const d='M281 145 Q275 113 286 92 Q299 62 329 55 Q363 45 397 60 Q428 72 441 113 L438 143 Q431 117 417 106 Q404 97 390 99 L321 100 Q296 112 289 145Z';
-    path(c,d,grad(c,282,55,442,144,[[0,greyLight],[.35,grey],[1,greyDark]]));clip(c,d,()=>{const rand=random(515);for(let i=0;i<2100;i++){const x=278+165*rand(),y=50+100*rand();oval(c,x,y,.6+rand()*1.25,.52+rand(),alpha(i%3?greyDark:greyLight,.48));}});return;
+    path(c,d,grad(c,282,55,442,144,[[0,greyLight],[.35,grey],[1,greyDark]]));clip(c,d,()=>{const rand=random(515);for(let i=0;i<3400;i++){const x=278+165*rand(),y=50+100*rand(),r=.65+rand()*1.75; if(cinematic){oval(c,x,y,r,r*.75,alpha(greyDark,.65));line(c,`M${x-r} ${y} q0 -${r} ${r} -${r} q${r*1.4} 0 ${r*.9} ${r}`,alpha(greyLight,.16+rand()*.51),.28+rand()*.28);}else oval(c,x,y,.6+rand()*1.25,.52+rand(),alpha(i%3?greyDark:greyLight,.48));}});return;
    }
    if(hair.style==='locs'){
     const rng=random(267);for(let i=0;i<12;i++){const side=i<6?-1:1,j=i%6,x=360+side*(62+j*3.8),y=75+j*9,end=360+side*(83+j*2.8),bottom=222+rng()*58;
@@ -309,7 +312,7 @@ export function paintHumanModel(graph){
     const top='M284 140 Q269 99 291 74 Q323 37 367 46 Q415 44 438 87 Q446 111 440 139 Q424 107 397 96 Q361 76 335 94 Q302 101 289 140Z';path(c,top,grad(c,280,47,442,139,[[0,greyLight],[.45,grey],[1,greyDark]]));for(let i=0;i<11;i++){const x=293+i*13;line(c,`M${x} 89 Q${x+14} 66 365 51`,alpha(greyLight,.34),2.4);}return;
    }
    const cap='M281 152 Q275 119 284 93 Q298 49 345 42 Q389 35 417 63 Q446 90 443 126 L438 147 Q428 108 417 95 Q407 98 391 95 Q369 81 345 89 Q314 98 300 115 Q294 133 289 152Z';
-   path(c,cap,grad(c,288,59,437,148,[[0,greyLight],[.34,grey],[.73,greyDark],[1,mix(greyDark,'#251c25',.5)]]));
+   if(!(cinematic&&hair.style==='wrap'))path(c,cap,grad(c,288,59,437,148,cinematic?[[0,greyDark],[.34,mix(grey,greyDark,.45)],[.73,greyDark],[1,mix(greyDark,'#251c25',.5)]]:[[0,greyLight],[.34,grey],[.73,greyDark],[1,mix(greyDark,'#251c25',.5)]]));
    clip(c,cap,()=>{glow(c,282,145,15,19,greyDark,.55);glow(c,435,140,13,20,greyDark,.35);});
    const rand=random(587);clip(c,cap,()=>{
      for(let i=0;i<350*hair.detail;i++){
@@ -356,6 +359,7 @@ export function paintHumanModel(graph){
  },true);
  for(const [side,x,w] of [['l',328,23],['r',400,21]]){
    add('brow_'+side,'head',[x,137],15.2,.9,c=>{
+     if(cinematic){paintCinematicBrow(c,face,skin,hair,light,side,x,w);return;}
      const part=partProfile(face,'brow_'+side),brow=mix(greyDark,'#34242b',.35),rng=random(91+(side==='r'?1:0));
      const lift=part.arch,thick=part.thick;
      const d=`M${x-w} 141 Q${x} ${141-lift*2} ${x+w} 140 Q${x} ${142-lift*2+thick*5} ${x-w} 143 Z`;
@@ -369,6 +373,7 @@ export function paintHumanModel(graph){
  for(const [side,x,baseW,baseTilt] of [['l',328,21,-1],['r',400,19,2]]){
    const ep=partProfile(face,'eye_'+side),eyeW=baseW*ep.width,tilt=baseTilt+ep.tilt;
    const paintEye=(c,gaze='normal',aperture=1)=>{
+     if(cinematic){paintCinematicEye(c,face,skin,light,side,x,baseW,gaze,aperture);return;}
      c.save();c.translate(x,156);c.scale(1,face.eyes*(1-.12*age));c.translate(-x,-156);
      const upper=156-(8.7-age*2.5)*ep.top*aperture,lower=156+(5.8-age*.9)*ep.bottom*aperture;
      const shift=gaze==='left'?-5:gaze==='right'?6:2.1,iy=gaze==='down'?158.5:155.4,ix=x+shift;
@@ -400,6 +405,7 @@ export function paintHumanModel(graph){
    eyePart.variants={
      half:c=>paintEye(c,'normal',.48),left:c=>paintEye(c,'left'),right:c=>paintEye(c,'right'),down:c=>paintEye(c,'down'),
      closed:c=>{
+       if(cinematic){paintCinematicEye(c,face,skin,light,side,x,baseW,'normal',0);return;}
        const lid=`M${x-eyeW} ${156+tilt} Q${x} 148 ${x+eyeW} 156 Q${x} 162 ${x-eyeW} ${156+tilt}Z`;
        path(c,lid,grad(c,x,151,x,160,[[0,alpha(mid,.48)],[.45,alpha(tone,.8)],[1,alpha(shadow,.3)]]));
        line(c,`M${x-eyeW} ${156+tilt} Q${x} 161 ${x+eyeW} 156`,mix(shadow,'#18171e',.45),.88);
@@ -409,6 +415,7 @@ export function paintHumanModel(graph){
  }
  const lp=partProfile(face,'mouth');
  const mouthPaint=(c,shape='neutral')=>{
+   if(cinematic){paintCinematicMouth(c,face,skin,light,shape);return;}
    const hw=25*lp.width,cy=211,curve=shape==='smile'?-3.8:shape==='frown'?3.1:0,round=shape==='rounded',
     tall=shape==='open'?9:round?7:shape==='teeth'?3.7:shape==='pressed'?0:.65;
    const w=hw*(round?.53:shape==='smile'?1.13:1),th=face.lips*lp.thick,up=4.8*th,lo=5.9*th,left=374-w,right=374+w;
@@ -450,7 +457,13 @@ export function paintHumanModel(graph){
    walk:track(1.9,true,{thigh_l:{rotate:[[0,-11],[.95,11],[1.9,-11]]},thigh_r:{rotate:[[0,11],[.95,-11],[1.9,11]]},shin_l:{rotate:[[0,0],[.45,-14],[.95,0],[1.9,0]]},shin_r:{rotate:[[0,0],[.95,0],[1.4,-14],[1.9,0]]},arm_l:{rotate:[[0,7],[.95,-7],[1.9,7]]},arm_r:{rotate:[[0,-7],[.95,7],[1.9,-7]]},skirt:{rotate:[[0,-1.8],[.95,1.8],[1.9,-1.8]]},body:{translate:[[0,0,0],[.48,0,-4],[.95,0,0],[1.43,0,-4],[1.9,0,0]]}})
  };
  Object.assign(animations,JSON.parse(JSON.stringify(humanMotionLibrary)));
- return {p,layers:layers.filter(l=>l.name!=='hair'||hair.style!=='bald'),transform,layerMatrix,animations};
+ for(const l of layers){
+   const group=humanSurfaceLayers[l.name]?.[0],strokes=p[group]?.surface?.[l.name];
+   if(!strokes?.length)continue;
+   l.paint=surfacePainter(l.paint,strokes,l.head);
+   if(l.variants)l.variants=Object.fromEntries(Object.entries(l.variants).map(([key,paint])=>[key,surfacePainter(paint,strokes,l.head)]));
+ }
+ return {p,cinematic,layers:layers.filter(l=>l.name!=='hair'||hair.style!=='bald'),transform,layerMatrix,animations};
 }
 
 function paintedGrain(ctx,width,height,offsetX=0,offsetY=0){
@@ -469,6 +482,19 @@ function previewProjection(target,closeup,model){
  const [hx,hy]=model.transform(360,185,true);
  return {scale,ox:closeup?target.width/2-hx*scale:(target.width-W*scale)/2,oy:closeup?target.height/2-hy*scale:(target.height-H*scale)/2};
 }
+export function humanSurfacePoint(graph,target,closeup,layer,x,y){
+ const m=paintHumanModel(graph),l=m.layers.find(l=>l.name===layer);
+ if(!l)throw Error('Choose a visible surface layer.');
+ const frame=previewProjection(target,closeup,m),{scale,ox,oy}=frame;
+ const regions=projectAnatomy(m.p,m.transform,scale,ox,oy);
+ let a=x,b=y;
+ for(let i=0;i<9;i++){const [u,v]=deformAnatomyPoint(regions,a,b);a+=x-u;b+=y-v;}
+ // Inverse affine layer matrix, built with the exact same authoring transform.
+ const q=m.transform(0,0,l.head),r=m.transform(1,0,l.head),s=m.transform(0,1,l.head);
+ const v=(b-oy)/scale-q[1],t=(a-ox)/scale-q[0];
+ const yy=v/(s[1]-q[1]),xx=(t-(s[0]-q[0])*yy)/(r[0]-q[0]);
+ return [clamp(xx,0,W),clamp(yy,0,H)];
+}
 export const humanPreviewFrame=(graph,target,closeup)=>previewProjection(target,closeup,paintHumanModel(graph));
 export function humanPreviewAnatomy(graph,target,{closeup=false}={}){
  const m=paintHumanModel(graph),{scale,ox,oy}=previewProjection(target,closeup,m);
@@ -481,7 +507,7 @@ export function previewHuman(graph,target,{closeup=false}={}){
  // Geometry drags reuse the unwarped rest artwork; only the affected pixels
  // need new texture coordinates. Material/node edits invalidate the cache.
  const restParams=JSON.parse(JSON.stringify(m.p));delete restParams.face.geometry;delete restParams.body.geometry;
- const restKey=JSON.stringify([target.width,target.height,closeup,restParams]);
+ const restKey=JSON.stringify([target.width,target.height,closeup,m.cinematic,restParams]);
  if(restKey!==previewRestKey||!previewRest){
   previewRest=canvas(target.width,target.height);
   const r=previewRest.getContext('2d');r.translate(ox,oy);
@@ -490,7 +516,7 @@ export function previewHuman(graph,target,{closeup=false}={}){
  }
  c.drawImage(previewRest,0,0);
  applyAnatomyWarp(c,makeAnatomyWarp(projectAnatomy(m.p,m.transform,scale,ox,oy),target.width,target.height));
- paintedGrain(c,target.width,target.height);return m.p;
+ if(!m.cinematic)paintedGrain(c,target.width,target.height);return m.p;
 }
 
 export function compileHuman(graph){
@@ -507,12 +533,22 @@ export function compileHuman(graph){
    let left=width,top=height,right=0,bottom=0;
    for(let y=0;y<height;y++)for(let x=0;x<width;x++)if(data[(y*width+x)*4+3]>0){if(x<left)left=x;if(y<top)top=y;if(x>right)right=x;if(y>bottom)bottom=y;}
    if(left>right||top>bottom)throw Error('Character layer is empty: '+l.name);
+   // Cinematic facial plates retain twice the pixel density while preserving
+   // the same logical rig units, scene pose keys and IK coordinates.
+   if(m.cinematic&&l.head){
+     left=Math.max(0,left-2);top=Math.max(0,top-2);right=Math.min(width-1,right+2);bottom=Math.min(height-1,bottom+2);
+     const w=right-left+1,h=bottom-top+1,D=2,crop=canvas(w*D,h*D),cc=crop.getContext('2d',{willReadFrequently:true});
+     cc.translate(-left*D,-top*D);m.layerMatrix(cc,l,scale*D);paint(cc);cc.setTransform(1,0,0,1,0,0);
+     const detailWarp=makeAnatomyWarp(projectAnatomy(m.p,m.transform,scale*D,-left*D,-top*D),crop.width,crop.height);
+     applyAnatomyWarp(cc,detailWarp);
+     return {crop,x:left,y:top,w,h,art:crop.toDataURL('image/png')};
+   }
    const crop=canvas(right-left+1,bottom-top+1),cropCtx=crop.getContext('2d',{willReadFrequently:true});cropCtx.drawImage(cn,left,top,crop.width,crop.height,0,0,crop.width,crop.height);
-   paintedGrain(cropCtx,crop.width,crop.height,left,top);
+   if(!m.cinematic)paintedGrain(cropCtx,crop.width,crop.height,left,top);
    return {crop,x:left,y:top,w:crop.width,h:crop.height,art:crop.toDataURL('image/png')};
  }
  for(const l of [...m.layers].sort((a,b)=>a.z-b.z)){
-   const {crop,...layer}=bake(l,l.paint);bc.drawImage(crop,layer.x,layer.y);
+   const {crop,...layer}=bake(l,l.paint);bc.drawImage(crop,layer.x,layer.y,layer.w,layer.h);
    bones.push({name:l.name,parent:l.parent,pivot:deformAnatomyPoint(regions,...m.transform(...l.pivot,l.head).map(n=>n*scale))});
    const part={name:l.name,bone:l.name,z:l.z,depth:l.depth,...layer};
    if(l.variants)part.variants=Object.fromEntries(Object.entries(l.variants).map(([key,paint])=>{const {crop,...v}=bake(l,paint);return [key,v];}));

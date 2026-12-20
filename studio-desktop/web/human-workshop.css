@@ -100,3 +100,10 @@
 .human-part-actions {grid-column:1/-1;flex-wrap:wrap}
 .human-part-actions input:not([hidden]) {width:100%;font-size:11px;padding:4px}
 .human-part-actions button {white-space:nowrap}
+#human-surface-tools {display:flex;flex-wrap:wrap;align-items:center;gap:7px;padding:7px 10px;background:#162232;border-top:1px solid #364b65}
+#human-surface-tools[hidden] {display:none}
+#human-surface-tools label {display:flex;align-items:center;gap:5px;color:#bacadc;font-size:11px}
+#human-surface-tools input[type=range] {width:64px}
+#human-surface-tools select {max-width:125px}
+#human-surface-tools small {width:100%;color:#9db2c8}
+#human-preview.surface-painting {cursor:crosshair;touch-action:none}

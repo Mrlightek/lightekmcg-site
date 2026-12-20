@@ -38,7 +38,7 @@ def edit(doc,edits):
         if "shape" in e:
             ss=l["shapes"] if not e.get("variant") else l.get("variants",{}).get(e["variant"],[])
             s=next((s for s in ss if s["id"]==e["shape"]),None);require(s is not None,"Unknown authored paint path.")
-            require(e["field"] in {"d","fill","stroke","width","opacity","feather"},"Unknown paint property.");s[e["field"]]=e["value"]
+            require(e["field"] in {"d","fill","stroke","width","opacity","feather","lift","softness"},"Unknown paint property.");s[e["field"]]=e["value"]
         else:
             require(e["field"] in {"name","offset","scale","rotation","pivot","depth","z","finish"},"Unknown anatomical property.");l[e["field"]]=e["value"]
     return validate(d)

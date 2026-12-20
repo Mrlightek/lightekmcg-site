@@ -30,3 +30,9 @@ Use the pinned project and revision with previewProgram / applyProgram in new-pr
 ## Verification
 
 Run python test/lom-artistry.py to exercise the local compiler, typed evaluation, identity, query/relationship model and database integrity. Run node test/artistry-workflow.cjs against a running local server with Playwright to exercise the actual Studio interface, including drag editing, undo, portrait export, installation and saved project round trip. These are engineering checks, not visual-art approval. Native macOS compatibility requires testing on the target Mac.
+
+## Sculpting painted surfaces
+
+In Cast & Rig, select a surface and paint path. Positive Sculpt height raises the path, negative values recess it. Sculpt softness sets the width of the transition in artwork units. Paint opacity controls pigment independently of relief. Use Render local review to see the result. The interactive canvas shows the underlying curves. Reinstall the character to update baked scene plates.
+
+The Lightek Language artistry edit accepts e.g. `{"surface":"nose","shape":"bridge","field":"lift","value":9}` or the field `softness`. Limits are −60 to 60 and 0.8 to 60 respectively. Existing paths default to zero height. Each surface combines its own strokes into a height field with fixed local lighting before the rig transform. This supports shallow relief only. It cannot expose hidden facial geometry during camera turns. The Granny preset remains a development study.

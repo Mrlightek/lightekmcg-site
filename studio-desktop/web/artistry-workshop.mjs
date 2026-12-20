@@ -69,6 +69,7 @@ export async function openArtistryWorkshop({send,source,commit,download,setup}){
    l.finish??={grain:0,weave:0};inspector.append(number('Pigment grain',l.finish.grain,0,1,.05,v=>l.finish.grain=v),number('Fabric weave',l.finish.weave,0,1,.05,v=>l.finish.weave=v));
    const p=item();if(!p)return;
    paintInspector.append(number('Opacity',p.opacity??1,0,1,.01,v=>p.opacity=v),number('Soft pigment edge',p.feather??0,0,25,.5,v=>p.feather=v));
+   paintInspector.append(number('Sculpt height',p.lift??0,-60,60,.1,v=>p.lift=v),number('Sculpt softness',p.softness??5,.8,60,.1,v=>p.softness=v));
    for(const key of ['fill','stroke']){
      const v=p[key];if(v===undefined)continue;
      if(typeof v==='string')paintInspector.append(col(key==='fill'?'Pigment':'Stroke color',v,x=>p[key]=x));

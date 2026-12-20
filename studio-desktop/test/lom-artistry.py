@@ -6,6 +6,20 @@ import lom
 from artistry.service import source,edit,compile
 from artistry.contract import validate
 class Artistry(unittest.TestCase):
+    def test_sculpt(self):
+        from artistry.render import compile_character
+        src=source("granny")
+        src["surfaces"]=[dict(next(l for l in src["surfaces"] if l["id"]=="nose"),parent="root")]
+        src["canvas"]=[560,450]
+        def sculpt(n):
+            return edit(src,[{"surface":"nose","shape":"bridge","field":"lift","value":n}])
+        for bad in (True,61,float("nan")):
+            with self.assertRaises(ValueError):sculpt(bad)
+        def preview(d):return compile_character(d,True)["art"]
+        self.assertNotEqual(preview(sculpt(-10)),preview(sculpt(10)))
+        flat=sculpt(0)
+        for shape in flat["surfaces"][0]["shapes"]:shape.pop("lift",None)
+        self.assertEqual(preview(flat),preview(edit(flat,[{"surface":"nose","shape":"bridge","field":"lift","value":0}])))
     def test_source_validation(self):
         s=source("granny")
         self.assertEqual(len(validate(s)["surfaces"]),26)

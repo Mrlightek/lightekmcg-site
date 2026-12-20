@@ -322,4 +322,35 @@ def build():
             if shape["id"] in soft.get(ident,{}):shape["feather"]=soft[ident][shape["id"]]
             if ident=="head" and shape["id"].startswith("crease"):shape["feather"]=.33;shape["opacity"]=shape.get("opacity",1)*.84
             if ident=="head" and shape["id"].startswith("ridge"):shape["feather"]=.48;shape["opacity"]=shape.get("opacity",1)*.79
+    masses={
+      "head":{"silhouette":(54,42),"forehead":(14,24),"temple":(-7,17),
+        "cheek-light":(24,24),"cheek-right":(17,18),"chin":(17,16),
+        "orbital-left":(-14,20),"orbital-right":(-12,16)},
+      "nose":{"bridge":(11,14),"bridge-light":(6,14),"near-ala":(10,6),"far-ala":(8,6)},
+      "headwrap":{"base":(35,24),"knot":(21,13),"fold-top":(12,8),"fold-middle":(14,8),"fold-bottom":(10,6)},
+      "body":{"blouse":(48,38),"chest_light":(20,27),"chest_shadow":(-15,24)},
+      "skirt":{"silhouette":(45,39),"left-fold":(21,17),"center-fold":(24,20),"right-fold":(18,15)}}
+    body.data.update(scale=[1.13,1.22],offset=[0,-117])
+    head.data.update(scale=[.57,.51],offset=[0,5])
+    neck.data["shapes"][0]["d"]="M384 465 C390 515 377 549 333 564 Q369 615 427 626 Q490 607 519 560 C465 535 464 512 468 465 Z"
+    for p in neck.data["shapes"]:
+        if p.get("stroke"):p.update(opacity=.25,feather=1.5)
+    masses["neck"]={"neck":(35,24),"throat":(10,15)}
+    for layer in ls:
+        k=layer["id"]
+        for group in [layer["shapes"],*layer.get("variants",{}).values()]:
+            for p in group:
+                name=p["id"]
+                if name in masses.get(k,{}):
+                    p["lift"],p["softness"]=masses[k][name]
+                if k=="head" and name.startswith("crease"):
+                    p.update(lift=-1.3,softness=1.6,opacity=.24)
+                if k=="head" and name.startswith("ridge"):p["opacity"]=.13
+                if k=="mouth":
+                    if name.startswith("philtrum"):p.update(feather=4,opacity=.16)
+                    if name in ("upperlip","lowerlip"):p.update(lift=5,softness=5,feather=1)
+                if k.startswith("eye_"):
+                    if name=="upperlid":p.update(lift=6,softness=6,feather=3)
+                    if name=="almond":p["fill"]=R(*layer["pivot"],32,10,"#e6cfb2","#b89980","#775754")
+                if k=="nose" and name in ("rim-l","tip"):p.update(opacity=.16,feather=1)
     return {"format":"lightek.character-artistry","version":1,"name":"Granny","canvas":[840,1400],"height":1.59,"surfaces":ls}

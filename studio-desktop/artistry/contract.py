@@ -30,11 +30,12 @@ def paint(v):
 def shapes(items):
     require(type(items) is list and 0<len(items)<=180,"Invalid surface shapes.")
     for s in items:
-        require(type(s) is dict and set(s)<={"id","d","fill","stroke","width","opacity","feather"} and type(s.get("id")) is str and ID.fullmatch(s["id"]),"Invalid shape properties.")
+        require(type(s) is dict and set(s)<={"id","d","fill","stroke","width","opacity","feather","lift","softness"} and type(s.get("id")) is str and ID.fullmatch(s["id"]),"Invalid shape properties.")
         path_tokens(s.get("d"));require("fill" in s or "stroke" in s,"A path needs paint.")
         for k in ("fill","stroke"):
             if k in s:paint(s[k])
         require(num(s.get("width",1),.1,100) and num(s.get("opacity",1),0,1) and num(s.get("feather",0),0,25),"Invalid brush.")
+        require(num(s.get("lift",0),-60,60) and num(s.get("softness",5),.8,60),"Invalid sculpt stroke.")
     require(len({s["id"] for s in items})==len(items),"Duplicate shape identity.")
 def validate(doc):
     require(type(doc) is dict and set(doc)=={"format","version","name","canvas","height","surfaces"} and doc["format"]=="lightek.character-artistry" and doc["version"]==1,"Invalid artistry object.")

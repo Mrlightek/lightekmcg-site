@@ -21,7 +21,11 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
   const before=await canvas.evaluate(c=>c.toDataURL());
   const coord=modal.getByLabel('Editable path source');const initial=await coord.inputValue();
   // Direct canvas manipulations use the local geometry coordinate system.
-  const [x,y]=initial.match(/[-+]?(?:\d*\.\d+|\d+\.?\d*)/g).slice(0,2).map(Number);
+  let [x,y]=initial.match(/[-+]?(?:\d*\.\d+|\d+\.?\d*)/g).slice(0,2).map(Number);
+  for(let id="nose";id!=="root";){
+    const l=original.surfaces.find(s=>s.id===id);
+    const [a,b]=l.pivot; x=a+(x-a)*l.scale[0]+l.offset[0]; y=b+(y-b)*l.scale[1]+l.offset[1]; id=l.parent;
+  }
   const box=await canvas.boundingBox(), k=Math.min(720/(840*.5),920/(1400*.37));
   const px=box.x+(x*k+(720-840*.5*k)/2-840*.26*k)/720*box.width;
   const py=box.y+(y*k+(920-1400*.37*k)/2-1400*.025*k)/920*box.height;

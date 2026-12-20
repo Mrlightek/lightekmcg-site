@@ -38,7 +38,7 @@ def check(l):
         for key,v in zip(names,row[1:]):require(num(v,*bounds.get(key,(0,1))),'Invalid face key.')
         last=row[0]
 
-def sample(p,t):
+def sample(p,t,lead=True):
     keys=p['keys']
     if not keys:return p
     names=channels(p)
@@ -64,6 +64,9 @@ def sample(p,t):
     for key,v in zip(names,values):
         if key in p.get('muscles',{}):pose['muscles'][key]=v
         else:pose[key]=v
+    if lead and 'identity' in p and 'squint' not in p.get('muscles',{}):
+        future=sample(p,t+.06,False)
+        pose.setdefault('muscles',{})['squint']=controls(future)['squint']
     return pose
 
 def build():
@@ -84,7 +87,8 @@ def build():
     import re
     head['offset']=[-6,11]
     neck=parts['neck']
-    neck['shapes'][0].update(fill=L(415,482,417,586,'#291822','#452124','#82432b','#9b5334'),lift=19,softness=24)
+    neck['shapes'][0]['d']="M403 465 C403 499 402 521 395 537 C386 554 363 561 333 564 Q369 615 427 626 Q490 607 519 560 C484 556 462 549 451 537 C444 518 443 492 443 465 Z"
+    neck['shapes'][0].update(fill=L(415,482,417,586,'#653427','#83412a','#965030','#9b5334'),lift=19,softness=24)
     neck['shapes'][1].update(opacity=.27,lift=4)
     for side in ('l','r'):
         left=side=='l'
@@ -122,7 +126,7 @@ def build():
             if shape['id'].startswith(('stem','flower','leaf')):shape['opacity']=.14
     parts['body']['shapes'][3]['fill']=L(330,564,520,590,'#b97c37','#f2c781','#9b642d')
     # Neckline and pendant trace the clavicles and sternum.
-    chain='M383 519 Q380 567 423 592 Q464 573 469 520'
+    chain='M398 541 Q401 571 423 592 Q446 573 448 541'
     neck['shapes']+= [
         dict(id='chainShadow',d=chain,stroke='#381a1b',width=4,feather=2,opacity=.66),
         dict(id='chain',d=chain,stroke=L(376,550,479,565,'#ce8d46','#ffe192','#b87b31','#efb556'),width=1.7),
@@ -160,9 +164,9 @@ def build():
     head["loft"]["keys"]=recognition()
     return doc
 def recipe():
-    return dict(identity=dict(width=[15,52,66,66,65,66,61,56,52,41,27,15,0],
+    return dict(identity=dict(width=[15,52,66,66,65,66,59,50,40,33,22,12,0],
                               fat=[5,13,9],habit=[.62,.78,.05,.73]),
-                pitch=0,keys=[],cloth=[14,59,75],turn=14,age=.79,smile=.44,part=0,blink=0,gaze=-1,eyes=.94,spacing=30,brow=0,cheeks=5,nose=.95,lips=.92,jaw=1,skin=[139,77,50])
+                pitch=0,keys=[],cloth=[14,59,75],turn=14,age=.79,smile=.44,part=0,blink=0,gaze=-1,eyes=.94,spacing=30,brow=0,cheeks=5,nose=.95,lips=.92,jaw=0,skin=[139,77,50])
 
 
 def recognition():
@@ -173,9 +177,9 @@ def recognition():
         [.52,-15,3.8,0,.6,0,.2,2],[.64,-15,3.8,0,1.6,0,.3,2],
         [.70,-13,3.6,0,2,0,.4,2],[.82,-8,3,1,2.6,0,.6,2],
         [1.07,2,2,0,3.2,0,1,1.2],[1.4,11,1.3,0,3.2,0,1.9,.8],
-        [1.72,13,.6,0,3,0,1.8,.4],[2,13,0,0,1.7,.05,.9,0],
-        [2.32,12,-.6,0,1,.15,.2,-1],[2.66,12,-.5,0,.3,.34,0,-1],
-        [3.04,14,-1,0,.5,.55,.5,0],[3.42,15,-1,0,.8,.69,1.1,0],
+        [1.72,13,.6,0,3,0,1.8,.4],[2,13,0,0,1.7,0,.9,0],
+        [2.32,12,-.6,0,1,0,.2,-1],[2.64,12,-.5,0,.3,0,0,-1],
+        [2.84,13,-.75,0,.4,.26,.2,-.5],[3.04,14,-1,0,.5,.55,.5,0],[3.42,15,-1,0,.8,.69,1.1,0],
         [3.54,15,-1,1,.8,.68,.9,0],[3.79,15,-1,0,.7,.64,.6,0],
         [4.15,14,-1,0,.4,.59,.1,0],[4.5,14,-1,0,.2,.55,0,0]]
 
@@ -203,11 +207,12 @@ def override(p,key,value):
             for row in p['keys']:row.pop(col)
             del targets[key]
         return
+    ahead=[controls(sample(p,row[0]))['squint'] for row in p['keys']] if key=='squint' else []
     initial=controls(p)[source]
     if key not in targets:
         targets[key]=initial
         col=channels(p).index(key)+1
-        for row in p['keys']:
+        for i,row in enumerate(p['keys']):
             pose={**p,**dict(zip(CHANNELS,row[1:])),'muscles':{}}
-            row.insert(col,controls(pose)[source])
+            row.insert(col,ahead[i] if ahead else controls(pose)[source])
     if value is not None:targets[key]=value

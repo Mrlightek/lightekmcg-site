@@ -69,20 +69,6 @@ def deform(p,x,y,k):
     forms-=1.13*age*wrinkles
     return m,u,v,forms,wrinkles,fold,force
 
-def illuminate(nx,ny,nz,k,z):
-    key=np.clip((-.61*nx-.53*ny+.588*nz+.3)/1.3,0,1)
-    fill=np.clip(.76*nx-.18*ny+.5*nz,0,1)
-    rim=np.clip(.88*nx-.37*ny-.32*nz,0,1)**3
-    ao=1-.45*np.clip((blur(z,3*k)-z)/4,0,1)
-    bands=[blur(key,k*r) for r in (.7,1.8,4.5)]
-    diffuse=[]
-    for i,weights in enumerate(((.35,.35,.30),(.60,.32,.08),(.70,.26,.04))):
-        diffuse.append(ao*(.135+sum(a*w for a,w in zip(bands,weights))*(1,.96,.89)[i]+fill*(.18,.24,.31)[i]))
-    h=np.clip(-.342*nx-.297*ny+.891*nz,0,1)
-    def lobe(alpha):
-        return alpha**2/(np.pi*(1+(alpha**2-1)*h*h)**2)
-    return diffuse,rim,np.clip((.05*lobe(.30)+.025*lobe(.12))*key,0,.48)
-
 def visible_rows(X,Z,grid):
     """Choose the closest front-facing intersection for every pixel, even at a fold."""
     depth=np.full((len(X),len(grid)),-np.inf,dtype='f')

@@ -17,7 +17,7 @@ def curve(y,pairs):
     a=sat((y-t[i])/span)
     return v[i]+smooth(a)*(v[i+1]-v[i])+span*a*(1-a)*((1-a)*m[i]-a*m[i+1])
 
-def face(p,k,top=-100,bottom=112,depth_out=None,clay=False):
+def face(p,k,top=-100,bottom=112,depth_out=None,clay=False,target=None):
     tissue=p.get("identity")
     yaw=radians(p['turn'])
     smile=p['smile']
@@ -28,8 +28,8 @@ def face(p,k,top=-100,bottom=112,depth_out=None,clay=False):
     width=curve(y,[(-115,15),(-94,54),(-60,72),(-25,75),(-4,74),(18,77),(40,74),(63,69),(77,61),(90,45),(101,30),(106,18),(109,0)])
     if tissue:
         width=curve(y,list(zip((-115,-94,-60,-25,-4,18,40,63,77,90,101,106,109),tissue['width'])))
-        width+=age*(3.8*g(y-69,14)-1.8*g(y+18,13))
-        width*=np.sqrt(sat((109-y)/3))
+        width+=age*(2.5*g(y-69,14)-1.8*g(y+18,13))
+        width=np.where(y>106,tissue['width'][-2]*np.sqrt(sat((109-y)/3)),width)
     width+=p["jaw"]*g(y-72,18)*smooth((109-y)/9)
     x=width*np.sin(t)
     a=abs(x)
@@ -39,7 +39,7 @@ def face(p,k,top=-100,bottom=112,depth_out=None,clay=False):
     base=curve(y,[(-110,25),(-70,78),(-40,85),(-18,83),(0,79),(22,82),(45,81),(70,78),(82,73),(95,75),(103,71),(109,55)])
     z=base-(1-ct)*(70-36*smooth((y-62)/45))
     if tissue:
-        from .tissue import deform,illuminate
+        from .tissue import deform
         m,U,V,forms,wrinkles,fold,force=deform(p,x,y,k)
         smile=m['zygomaticus']-m['depressor']
     eye=np.sqrt(x*x+9)-p['spacing']
@@ -49,7 +49,7 @@ def face(p,k,top=-100,bottom=112,depth_out=None,clay=False):
     d=7*g(arch,7)*g(eye,19)-11*g(ey,13)*g(eye,20)
     if tissue:
         ey=y+.065*eye+side*.57
-        arch=V+19-.016*(abs(U)-33)**2+side*.65
+        arch=V+22-.022*(abs(U)-34)**2+side*.32
         cheek=V-25+.14*(abs(U)-41)
         d=3.8*g(arch,8)*g(eye,19)-8*g(ey,13)*g(eye,19)+forms
         d+=p['cheeks']*g(abs(U)-39,16)*g(cheek,13)
@@ -73,16 +73,16 @@ def face(p,k,top=-100,bottom=112,depth_out=None,clay=False):
     u=(x+1)/(29*p['lips']+4*smile)
     v=y-63+smile*(8*u*u+1.5*u)+1.1*u+.55*np.cos(u*6)
     if tissue:
-        u=(U+.6)/(29*p['lips'])
-        v=V-62+smile*(3.45*u*u+.35*u)+.56*u+.45*np.cos(6*u)
+        u=U/(29*p['lips'])
+        v=V-62+smile*(3.25*u*u)+.45*np.cos(6*u)
     span=sat(1-u*u)
     gap=p['part']*span
     if tissue:gap=11*m['jaw']*span
     high=(7+2.3*g(abs(u)-.3,.15))*span**.74
     low=9*span**.75
     if tissue:
-        high*=1-.23*age
-        low*=1-.19*age
+        high*=1-.32*age
+        low*=1-.04*age
     lip=smooth((v+high+1.5)*.6)*smooth((low+gap-v+1.5)*.6)*smooth((1-abs(u))*12)
     d+=span*(4.3*g(v+3,3.4)+5.2*g(v-4.2-gap,3.3)-2*g(v,.92))
     d-=2*g(abs(u)-1,.09)*g(v,3)
@@ -96,11 +96,15 @@ def face(p,k,top=-100,bottom=112,depth_out=None,clay=False):
         pitch=12*sin(radians(p.get('pitch',0)))
         topEdge=-(4.3-.7*h+1.45*m['openEye']+.65*pitch)*w**.74
         bottomEdge=(4.1+.42*h-3.8*m['squint']-.18*pitch)*w**.74
+        topEdge+=2*g(h-.7,.23)*w**.42
         travel=m['blink']*(bottomEdge-topEdge)
         upper=ey-topEdge-.85*travel
         lower=ey-bottomEdge+.15*travel
     lid=g(h,1.05)
     d+=6*g(eye,11)*g(ey,8)+lid*(1.9*g(upper+2,2)-1.8*g(upper+6,1.8)+1.5*g(lower-2,2))
+    if tissue:
+        d+=lid*(1.8*g(upper+6,1.8)-1.3*g(upper+8,1.4)+.8*g(upper+5,2))
+        d-=.073*lip*g(v+3,2)*np.cos(U*2.5+np.sin(U*.7))
     bag=ey-14+(3*m["squint"] if tissue else 0)+.019*(eye+1)**2
     d+=age*lid*(1.7*g(bag+3,3.1)-1.6*g(bag,1.4)-.55*g(bag-3,1))
     if not tissue:
@@ -114,6 +118,24 @@ def face(p,k,top=-100,bottom=112,depth_out=None,clay=False):
     if tissue:
         d-=age*lid*(.48*g(bag,1.3)+.51*g(bag-4.3,1.2))
         d-=age*.65*g(abs(U)-33,2.4)*g(V-71,7)
+    if tissue:
+        d-=2.8*g(x,20)*g(y-94,11)
+        d+=1.6*g(x,22)*g(y-80,5)
+        if target is not None:
+            # Continue the same angular lattice behind the overhanging chin.
+            ny0=np.arange(67*k,154*k,dtype='f')[:,None]/k
+            nr=.65*(tissue['width'][8]+p['jaw']+5)+.006*(ny0-111)**2
+            nu=nr*np.sin(t)
+            angle=yaw*sat((155-ny0)/77)
+            strap=abs(nu)-24+.29*(ny0-86)
+            nz0=nr*ct-7-12*g(ny0-103,9)
+            nz0+=front*(2.3*g(strap,3.4)+abs(yaw)*1.7*g(abs(nu)-10,2)
+                        -.45*g(ny0-132+.005*nu**2,1.2))
+            from .tissue import visible_rows
+            nd,_=visible_rows(nu*np.cos(angle)+nz0*np.sin(angle),
+                nz0*np.cos(angle)-nu*np.sin(angle),target.x[0])
+            target.put(np.isfinite(nd),np.maximum(nd,-60),p['skin'],.52,5,1,
+                       region=np.s_[237*k:,:])
     z+=d*front
     # Rotate real section samples. Back-facing portions are eliminated before interpolation.
     X=cos(yaw)*x+sin(yaw)*(z-30)
@@ -123,13 +145,10 @@ def face(p,k,top=-100,bottom=112,depth_out=None,clay=False):
     nx,ny,nz=-zx,zx*xy-zy*xx,xx
     inv=1/np.sqrt(nx*nx+ny*ny+nz*nz+1e-8)
     nx*=inv;ny*=inv;nz*=inv
-    # Warm window light, cool skylight and a narrow rim from the sea.
-    key=sat((-.67*nx-.59*ny+.45*nz+.26)/1.26)
-    rim=sat(.9*nx-.23*ny-.47*nz)**2
-    spec=sat(-.4*nx-.35*ny+.846*nz)**29
-    if tissue:
-        diffuse,rim,spec=illuminate(nx,ny,nz,k,z)
-        key=diffuse[0]
+    if not tissue:
+        key=sat((-.67*nx-.59*ny+.45*nz+.26)/1.26)
+        rim=sat(.9*nx-.23*ny-.47*nz)**2
+        spec=sat(-.4*nx-.35*ny+.846*nz)**29
     occlusion=1-.20*lid*g(ey,12)-.38*g(y-44,4)*g(n,15)-.09*g(fold,2)*g(y-52,15)-.23*g(v-13-gap,3)*span
     occlusion*=1-.75*smooth((-y-48+.0019*x*x)/17)
     occlusion*=1-.12*age*wrinkles
@@ -142,7 +161,10 @@ def face(p,k,top=-100,bottom=112,depth_out=None,clay=False):
     marks=np.zeros_like(x)
     for j in range(26):
         cx=rng.uniform(30,61);cy=rng.uniform(13,38);r=rng.uniform(.24,1.18)
-        marks+=g(a-cx,r)*g(y-cy-3*side,r*.83)*rng.uniform(.07,.28)
+        if tissue:
+            r*=.61
+            cx*=rng.choice([-1,1])
+        marks+=g((x if tissue else a)-cx,r)*g(y-cy-3*side,r*.83)*rng.uniform(.07,.28)
     if tissue:occlusion*=1-.15*age*wrinkles-.085*age*lid*g(bag,1.25)
     tone=occlusion*(1-marks)*(1+.012*np.sin(2*x+y+np.sin(x*3.3))*np.sin(4*y-x+np.cos(1.73*y)))
     iris=np.hypot(eye-side*p['gaze'],ey+.35)
@@ -161,6 +183,8 @@ def face(p,k,top=-100,bottom=112,depth_out=None,clay=False):
     lash=g(upper,.99)*smooth((1.06-abs(h))*9)
     brow=g(arch,2.6)*g(eye-1,15)
     root=1-.50*brow*(.84+.1*np.sin(4*x+1.2*arch+np.cos(3*x)))-.7*lash-.24*g(upper+6,1)*lid
+    if tissue:
+        root=1-.38*g(arch,1.72)*g(eye-1,14)-.62*lash-.22*g(upper+8,1)*lid
     mouth=smooth((v+.7)*2)*smooth((gap-v+.7)*2)*smooth((1-abs(u))*9)
     # Project rows using nearest visible branch around the nose.
     grid=np.arange(-100*k,100*k,dtype='f')/k
@@ -171,7 +195,7 @@ def face(p,k,top=-100,bottom=112,depth_out=None,clay=False):
         depth[width[:,0]<=0]=-np.inf
         out[:,:,3]=np.isfinite(depth)*255
         if depth_out is not None:depth_out[:]=depth
-        if clay:
+        if clay and target is None:
             out[:,:,:3]=np.clip(35+210*project(-.5*nx-.5*ny+.707*nz),25,245)[:,:,None]
             return Image.fromarray(out)
     rows=[]
@@ -192,6 +216,7 @@ def face(p,k,top=-100,bottom=112,depth_out=None,clay=False):
         dy=arch+rng.uniform(-1.85,1.85)
         strand=eye-start+lean*(dy/height)+.032*dy*dy
         fibers+=g(strand,.21)*g(dy,height*.55)*rng.uniform(-.5,1)*g(eye,12)
+    if tissue:fibers*=.53
     # Fine lash fans, wet lower lid and radial iris striae.
     fringe=g(upper+1.2,1.5)*smooth(w*6)*sat(np.cos(eye*3.2+upper*(.5+h)*1.9))**4
     striae=np.sin(47*np.arctan2(ey,eye-side*p['gaze'])+iris*.39)
@@ -200,31 +225,54 @@ def face(p,k,top=-100,bottom=112,depth_out=None,clay=False):
     # Diffuse light scattered through eyelids, lips and the thin alar rim.
     warmth=g(upper+1,1.9)*w+.33*g(naris-1.7,.65)+.8*g(lower-1.2,1.1)*w
     for c in range(3):
-        albedo=p['skin'][c]+(14,-4,-3)[c]*g(cheek,15)*g(a-39,16)
-        albedo+=lip*((132,57,62)[c]-albedo+12*np.tanh(v/2))
-        val=(albedo*(.28+key*(1.05,.99,.91)[c])+(4,5,14)[c]) *tone*root
-        val+=spec*(47,40,32)[c]*occlusion+rim*(89,123,149)[c]*smooth((a-34)/28)
+        if not tissue:
+            albedo=p['skin'][c]+(14,-4,-3)[c]*g(cheek,15)*g(a-39,16)
+            albedo+=lip*((132,57,62)[c]-albedo+12*np.tanh(v/2))
+            val=(albedo*(.28+key*(1.05,.99,.91)[c])+(4,5,14)[c]) *tone*root
+            val+=spec*(47,40,32)[c]*occlusion+rim*(89,123,149)[c]*smooth((a-34)/28)
         if tissue:
             blood=g(cheek,15)*g(a-39,16)+.48*g(n,13)*g(y-34,11)
+            blood+=.52*g(fold,3)*g(y-50,14)+.75*g(naris,1.75)
             skin=p['skin'][c]*np.exp((.08,-.08,-.09)[c]*blood)
-            skin+=lip*((125,56,52)[c]-skin+9*np.tanh(v/2))
-            val=(skin*diffuse[c]+(5,4,8)[c])*tone*root
-            oil=.36+.35*g(n,15)+.28*g(cheek,12)
-            val+=spec*oil*(105,89,72)[c]*occlusion+rim*(92,118,132)[c]*smooth((a-40)/21)
+            skin*=1-.13*lid*g(ey-4,12)
+            skin+=lip*((115,47,48)[c]-skin+9*np.tanh(v/2))
+            val=skin*tone*root
+            val*=1-.085*lip*g(v+3,2)*sat(np.cos(U*2.5+np.sin(U*.7)))
+            val*=1-.36*g(abs(u)-.96,.09)*g(v,1.5)
+
         val*=1-.58*smooth((1.38-naris)*1.13)
         val+=fibers*(72,68,58)[c]*occlusion+warmth*(24,8,3)[c]
         val+=lip*g(v-3.7-gap,.7)*g(x+6,8)*(19+9*np.cos(x*2))
-        val=val*(1-mouth)+mouth*((26,11,18)[c]+(168,151,126)[c]*smooth((gap-3)/3)*smooth((3-v)*1.6)*span)
+        if not tissue or p["part"]>2:val=val*(1-mouth)+mouth*((26,11,18)[c]+(168,151,126)[c]*smooth((gap-3)/3)*smooth((3-v)*1.6)*span)
+        if tissue:
+            inner=(49,21,26)[c]*(.65+.35*g(u,.66)+.21*np.tanh(v))
+            contact=g(v-.5*gap,.58+.4*gap)*smooth((1.05-abs(u))*10)
+            val+=contact*(inner-val)
         sclera=(208,177,148)[c]*(.44+.46*sat(upper/6))*g(eye,19)
         iriscolor=(95,54,27)[c]*(.45+.32*np.tanh(ey))*smooth((iris-2.85)*2)*smooth((6-iris)*1.4)*(1+.17*striae)+12
         if tissue:
-            sclera=(232,220,200)[c]*(.39+.55*ez/12)*(.51+.49*smooth(upper/3))
+            sclera=(232,220,200)[c]*(.56+.40*ez/12)*(.46+.47*smooth(upper/5))
             iriscolor+=age*g(iris-5.5,.35)*(31,35,39)[c]
         eyeball=sclera+(iriscolor-sclera)*smooth((6.3-iris)*2)+catch*235+g(iris-5,.5)*g(ey-3,1.7)*27
         val+=window*(eyeball-val)+g(lower-.35,.36)*w*(26,20,13)[c]
         if tissue:out[:,:,c]=np.clip(project(val),0,255)
         for j,(sl,coords) in enumerate(rows):
             out[j,:,c]=np.interp(grid,coords,np.clip(val[j,sl],0,255))
+    if tissue:
+        from .deferred import Buffer,SKIN,EYE
+        b=target or Buffer(k)
+        region=np.s_[round((170+top)*k):round((170+bottom)*k),10*k:210*k]
+        eye_mask=project(window)>.5
+        normal=np.stack([project(q) for q in (nx,ny,nz)],-1)
+        # Pore-scale variation follows tissue. Attenuate below sampling resolution.
+        if not clay:
+            for axis,(u0,v0) in enumerate(((U,V),(V,U))):
+                micro=np.sin(2*np.pi*u0/.4+np.sin(3*v0))*np.cos(6*v0+u0)
+                normal[...,axis]+=.044*min(1,k/5)*project(micro*(1-window))
+        b.put(np.isfinite(depth),depth,out[:,:,:3],np.where(eye_mask,.16,.42),
+              np.where(eye_mask,0,5),np.where(eye_mask,EYE,SKIN),normal,region)
+        if target is None:return b.light().crop((10*k,region[0].start,210*k,region[0].stop))
+        return
     return Image.fromarray(out)
 
 def textile(x,y,p,wrap=True):
@@ -266,20 +314,15 @@ def head(p,k):
     cosine=cos(radians(p['turn']))
     tissue='identity' in p
     if tissue:
-        depth=np.full((286*k,220*k),-np.inf,dtype='f')
-        faceDepth=depth[70*k:282*k,10*k:210*k]
-        skin=face(p,k,depth_out=faceDepth)
-        def composite(layer,z):
-            a=np.array(layer)
-            a[:,:,3]*=(z>=depth)
-            np.maximum(depth,z,out=depth,where=a[:,:,3]>127)
-            canvas.alpha_composite(Image.fromarray(a))
+        from .deferred import scene
+        art=scene(p,k).light()
+        alpha=np.array(art.getchannel('A'))
+        alpha[-30*k:]=(alpha[-30*k:]*np.linspace(1,0,30*k)[:,None]).astype('uint8')
+        art.putalpha(Image.fromarray(alpha))
+        return art
     earX=p["identity"]["width"][4]+1 if "identity" in p else 72
-    if tissue:canvas.alpha_composite(skin,(10*k,70*k))
+
     for side in [-1,1]:
-        if tissue:
-            saved=canvas
-            canvas=Image.new('RGBA',canvas.size)
         offset=side*earX*(cosine if tissue else 1)-20*turn
         u,v=np.meshgrid(np.arange(-17*k,17*k,dtype='f')/k,np.arange(-34*k,39*k,dtype='f')/k)
         u*=side
@@ -296,49 +339,10 @@ def head(p,k):
             pen.ellipse(((109+x)*k,(169+y)*k,(111+x)*k,(171+y)*k),tuple(min(255,int(glint*c)) for c in (255,179,68)))
         for r,c in [(3.6,'#61351a'),(3,'#e19131'),(2,'#ffcc64'),(.9,'#fff3cd')]:
             pen.ellipse(((110+cx-r)*k,(208-r)*k,(110+cx+r)*k,(208+r)*k),c)
-        if tissue:
-            layer,canvas=canvas,saved
-            composite(layer,-20*cosine-side*earX*turn+3)
-    if not tissue:canvas.alpha_composite(face(p,k),(10*k,70*k))
+    canvas.alpha_composite(face(p,k),(10*k,70*k))
     # Fine irregular interlocking silver coils, extending down to the temples.
     rng=np.random.default_rng(714)
     overlay=Image.new('RGBA',canvas.size)
-    if tissue:
-        # Project the temple hair along both sides of the skull.
-        for side in (-1,1):
-            layer=Image.new('RGBA',canvas.size)
-            brush=ImageDraw.Draw(layer)
-            for i in range(1580):
-                f=rng.uniform(0,1)
-                angle=side*(1.27-.46*(1-f)**3+rng.normal(0,.105))
-                xx=(earX+2)*sin(angle)
-                zz=67*cos(angle)-9
-                cx=110+xx*cosine+zz*turn
-                cy=96+75*f+rng.normal(0,2.3)
-                tint=rng.uniform(.23,.86)*(1-.26*f)
-                r=rng.uniform(.65,2.8)
-                phase=rng.uniform(0,6.28)
-                pts=[((cx+r*cos(phase+i*.27))*k,(cy+r*sin(phase+i*.27)+i*.27)*k) for i in range(15)]
-                brush.line(pts,tuple(int(tint*c) for c in (222,208,188))+(214,),width=max(1,round(k*rng.uniform(.25,.92))))
-            col=np.arange(220*k,dtype='f')/k-110
-            composite(layer,np.sqrt(np.maximum(0,(earX+6)**2-(col+9*turn)**2))-8*cosine)
-        # Cylindrical bias wrap. Sample the weave in rotating local coordinates.
-        x,y=np.meshgrid(np.arange(-110*k,110*k,dtype='f')/k,np.arange(-170*k,116*k,dtype='f')/k)
-        radius=earX+16
-        z=np.sqrt(np.maximum(0,radius**2-x*x))
-        local=radius*(np.arcsin(np.clip(x/radius,-1,1))-radians(p['turn']))
-        edge=y+66-.0035*x*x+6*np.sin(local*.025)
-        # Crossing folds follow the brow. Reduce bulk over the far temple.
-        radial=np.hypot((x+5)/radius,(y+88)/63)+.027*np.sin(x*.11+y*.07)
-        mask=smooth((1-radial)*34)*smooth((.5-edge)*1.6)
-        v=edge+np.maximum(0,9-.4*abs(edge+26))*np.sin(.042*local)
-        rgb,_=textile(local,v,p,False)
-        phase=v*.33+1.05*np.sin(.073*local+.05*v)
-        folds=.20*np.sin(phase)+.10*np.sin(phase*2.1)+.06*np.sin(phase*3.2)
-        light=.55+.48*z/radius-.005*x+folds-.28*radial**7+.31*g(edge+1.8,.78)
-        layer=Image.fromarray(np.dstack((np.clip(rgb*light[...,None],0,255),255*mask)).astype('uint8'))
-        composite(layer,z+5+9*folds)
-        return canvas
     # A dark underlayer prevents gaps between curls and the ear.
     for side in [-1,1]:
         x=side*(earX-4)-turn*12
@@ -363,7 +367,7 @@ def projected(layer,world,p,k=2,overlay=None):
     """Tight portrait raster in the same affine frame used by the body rig."""
     px,py=layer['pivot']
     origin=world@np.array([[1,0,px-110],[0,1,py-267],[0,0,1]])
-    corners=origin@np.array([[0,220,220,0],[0,0,286,286],[1,1,1,1]])
+    corners=origin@np.array([[0,220,220,0],[0,0,324,324],[1,1,1,1]])
     x,y=np.floor(corners[:2].min(axis=1)).astype(int)
     w,h=np.ceil(corners[:2].max(axis=1)).astype(int)-[x,y]
     if min(w,h)<1 or max(w,h)>2000 or w*h>900000:

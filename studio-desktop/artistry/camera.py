@@ -87,7 +87,7 @@ class Camera:
         body=self.body.transform(size,Image.Transform.AFFINE,(2/z,0,2*x0,0,2/z,2*(y0-breath)),Image.Resampling.BICUBIC)
         out.alpha_composite(body)
         art=head(p,quality)
-        if self.overlay is not None:art.alpha_composite(self.overlay.resize(art.size))
+        if self.overlay is not None:art.alpha_composite(self.overlay.resize((220*quality,286*quality)))
         tilt=0 if t is None else np.interp(q,[0,.35,.7,1],[0,-2,1.6,0])
         a=math.radians(tilt)
         rel=np.array([[math.cos(a),-math.sin(a)],[math.sin(a),math.cos(a)]])@self.world[:2,:2]

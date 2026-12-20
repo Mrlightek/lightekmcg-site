@@ -1,18 +1,20 @@
+import {delivery} from './lmmi-engine.mjs';
 // Render the reopened LOM revision in the desktop WebKit process. The canvas,
 // shot evaluator, PCM mixer and PNG encoder are the normal Studio export path.
 export async function desktopStage({snapshot,mode,time,progress,active,api,loadArt,prepareSceneDetail,stage,png,makeMix}){
   const doc=snapshot.document;
   if(!doc.stage3d||doc.use3D===false)throw Error('Choose a 3D production.');
-  const clip=mode==='clip',count=clip?Math.round(doc.duration*24):1;
+  const clip=mode==='clip',plan=delivery(doc,clip),count=clip?plan.count:1;
   const canvas=document.createElement('canvas');
-  canvas.width=clip?1280:1920;canvas.height=clip?720:1080;
+  canvas.width=plan.width;canvas.height=plan.height;
   await loadArt(doc);
   let job;
   try{
     if(clip)({job}=await api('render').then(r=>r.json()));
-    for(let i=0;i<count;i++){
+    const batches=clip?plan.batches:[[0,1]];
+    for(const [first,end] of batches)for(let i=first;i<end;i++){
       if(!active())throw Error('Render cancelled.');
-      const t=clip?i/24:time;
+      const t=clip?i/plan.fps:time;
       await prepareSceneDetail(doc,t);
       stage(canvas,doc,t,null,false,true);
       const frame=await png(canvas);
@@ -22,7 +24,8 @@ export async function desktopStage({snapshot,mode,time,progress,active,api,loadA
       progress(i+1,count);
     }
     const audio=await makeMix(doc);
-    const result=await api('render/'+job+'/finish-png?fps=24&count='+count,audio);
+    const settings=['lmmi.multimedia/1.2','lmmi.multimedia/1.3','lmmi.multimedia/1.4','lmmi.multimedia/1.5'].includes(doc.lmmi?.schema)?'&delivery='+encodeURIComponent(JSON.stringify({master:plan.master??{},threads:plan.threads})):'';
+    const result=await api('render/'+job+'/finish-png?fps='+encodeURIComponent(plan.rate)+'&count='+count+settings,audio);
     job=null;
     return result.blob();
   }finally{

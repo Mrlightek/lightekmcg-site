@@ -179,6 +179,15 @@ export function mountKaisoHelp(host,code,methods,objects={}){
     const m=methods[name];
     select.value=name;
     docs.replaceChildren(node('strong',signature(name,m)),node('p',m.description));
+    if(m.binding==='security'){
+      docs.append(node('p',m.ide.documentation_markdown));
+      for(const f of m.functions){
+        const auth=f.authorization??{};
+        docs.append(node('strong',f.name+' · '+(auth.action_class??'descriptor')),
+          node('p',f.description),node('small',[f.returns,auth.approval,...(f.required_permissions??[]),...(f.errors??[])].join(' · ')));
+      }
+      for(const r of m.relations)docs.append(node('p',r.name+' → '+r.target+' · '+r.cardinality+' · '+r.description));
+    }
     const keys=names(m.enums);
     if(owns(m.enums,field)){
       const table=m.enums[field];
@@ -197,7 +206,8 @@ export function mountKaisoHelp(host,code,methods,objects={}){
       for(const [key,raw] of Object.entries(table)){
         const term=node('dt','.'+key);
         if(selected===key)term.style.fontWeight='bold';
-        rows.append(term,node('dd','Stored value '+JSON.stringify(raw)));
+        const description=m.fields[field]?.enumDocs?.[raw];
+        rows.append(term,node('dd',(description?description+' · ':'')+'Stored value '+JSON.stringify(raw)));
       }
       docs.append(rows);
     }

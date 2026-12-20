@@ -38,3 +38,12 @@ const target={category:'shot',bind:'master',field:'focal'};
 const props=parameterEditor(link,{source:target,target},el,()=>{},{methods:{link},objects:{Master:shot}});
 assert.deepEqual(props.read(),{source:target,target});
 assert.equal(selects[1].options[1].text,'Master.focal');
+const note={kind:'LMMI.Note',binding:'specification',inputs:{},required:[],optional:['instrumentId'],
+  fields:{instrumentId:{type:'ref',target:'LMMI.Instrument'}},enums:{}};
+const plan=parameterEditor(note,{},el,()=>{},{objects:{},methods:{}},{nodes:[
+  {id:'pan',type:'LMMI.Instrument',params:{}},{id:'different',type:'LMMI.Sequence',params:{}}
+]});
+assert.deepEqual(selects.at(-1).options.map(o=>o.value),['','pan']);
+selects.at(-1).value='pan';
+assert.deepEqual(plan.read(),{instrumentId:'pan'});
+console.log('Studio specification picker accepts matching types.');

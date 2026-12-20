@@ -1,0 +1,67 @@
+{
+  "schema_version": "2.0.0",
+  "fixtures": {
+    "fixture_authorized_voice_clone": {
+      "objects": {
+        "env_booth_01": {
+          "type_id": "lmmi.acoustic.RoomEnvironment",
+          "properties": {
+            "room.rt60_s": 0.22,
+            "room.drr_db": 15.4,
+            "mic.freq_response_curve": [
+              [
+                50,
+                -0.5
+              ],
+              [
+                1000,
+                0.0
+              ],
+              [
+                10000,
+                2.1
+              ]
+            ]
+          }
+        },
+        "voice_auth_01": {
+          "type_id": "lmmi.voice.AuthorizedIdentity",
+          "properties": {
+            "voice.consent_verified": true,
+            "voice.f0_hz": 195.0,
+            "voice.formants_hz": [
+              540.0,
+              1620.0,
+              2680.0,
+              3650.0
+            ],
+            "voice.spectral_tilt_db_oct": -11.5,
+            "voice.hnr_db": 21.3
+          }
+        },
+        "qa_report_01": {
+          "type_id": "lmmi.qa.AudioQualityReport",
+          "properties": {
+            "audio.loudness_lufs": -14.1,
+            "audio.true_peak_dbtp": -1.2,
+            "qa.si_sdr_db": 14.8,
+            "sep.phase_coherence": 0.88,
+            "voice.hnr_db": 20.9
+          }
+        }
+      },
+      "relationships": [
+        {
+          "source": "voice_auth_01",
+          "rel": "recorded_in",
+          "target": "env_booth_01"
+        },
+        {
+          "source": "qa_report_01",
+          "rel": "evaluates",
+          "target": "voice_auth_01"
+        }
+      ]
+    }
+  }
+}

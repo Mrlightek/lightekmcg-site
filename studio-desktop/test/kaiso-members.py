@@ -10,7 +10,7 @@ from lom_procedure import Parser
 
 granny=dict(name='Granny',id='granny',kind='character',rotation=0,height=1.6,width=1.4,
             rig=dict(nodes=[dict(name='Head')],materials=[
-                dict(name='Portrait',roughness=.7,baseMap='data:image/png;base64,secret'),
+                dict(name='Portrait',roughness=.7,baseMap='data:image/png;base64,private_texture_sentinel_71'),
                 dict(name='Temple R',surfaceType='silver',roughness=.6)]))
 other=dict(deepcopy(granny),id='auntie')
 doc=dict(format='lightek.studio',version=1,title='Study',duration=3,actors=[],lines=[],
@@ -26,7 +26,7 @@ with tempfile.TemporaryDirectory() as folder:
     src=engine.action(dict(action='import',document=doc))['project']
     pin=dict(project=src['id'],revision=src['revision'])
     help=engine.action(dict(action='kaisoHelp',**pin))
-    assert 'secret' not in json.dumps(help)
+    assert 'private_texture_sentinel_71' not in json.dumps(help)
     assert help['objects']['Granny2']['id']=='auntie'
     reject(lambda:engine.action(dict(action='kaisoHelp',project=src['id'],revision=99)))
     code='''func Study(){

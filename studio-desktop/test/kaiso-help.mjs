@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {mountKaisoHelp} from '../web/kaiso-help.mjs';
 const methods=JSON.parse(execFileSync('python3',['-c',
-  'import lom_procedure as k,json;print(json.dumps(k.language_help()["methods"]))']));
+  'import lom_procedure as k,json;print(json.dumps(k.language_help()["methods"]))'],{maxBuffer:8*1024*1024}));
 class Element extends EventTarget {
   constructor(){super();this.children=[];this.style={};}
   setAttribute(){}
@@ -66,3 +66,11 @@ assert.equal(list.firstChild.textContent,'nodes · component');
 type('Granny.style(');
 assert(!list.children.some(n=>n.textContent==='bind'));
 console.log('Member hints, F1, scoped arguments and nested completion passed.');
+type('scene.lciNetworkDevice(role: .rou');
+assert.equal(list.firstChild.textContent,'.router');
+key('Tab');
+assert.equal(code.value,'scene.lciNetworkDevice(role: .router');
+key('F1');
+assert(docs.children.some(n=>n.textContent.includes('auditManagementPlane')));
+assert(docs.children.some(n=>n.textContent.includes('connects_segments')));
+console.log('LCI enum completion, inherited documentation and relation help passed.');

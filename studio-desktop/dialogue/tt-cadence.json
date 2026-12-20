@@ -1,0 +1,21 @@
+{
+  "registerHz": 154,
+  "spanHz": 39,
+  "cadenceMs": 260,
+  "pauseMs": 410,
+  "contourSt": [
+    0.51,
+    0.24,
+    -0.15,
+    -0.43,
+    -0.9
+  ],
+  "analyzedSeconds": 841.59,
+  "phrases": 269,
+  "credit": "Special thanks to IDEA (International Dialects of English Archive)",
+  "research": [
+    "https://www.dialectsarchive.com/trinidad-3",
+    "https://www.dialectsarchive.com/trinidad-4",
+    "https://www.dialectsarchive.com/trinidad-9"
+  ]
+}

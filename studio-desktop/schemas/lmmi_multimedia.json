@@ -1,0 +1,2888 @@
+{
+  "schema": "lmmi.multimedia/1.5",
+  "origin": "lmmi_schema_package@1.0.0",
+  "rangePolicy": "Studio authoring limits, not physical or genre constraints",
+  "objects": {
+    "Score": {
+      "domain": "music",
+      "selector": "lmmiScore",
+      "description": "Set scene score playback, tempo and gain",
+      "props": {
+        "bpm": {
+          "type": "float",
+          "default": 100.0,
+          "min": 40,
+          "max": 200,
+          "unit": "BPM",
+          "animatable": false,
+          "note": "Set scene score playback, tempo and gain · bpm · Studio control",
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "musicGain": {
+          "type": "float",
+          "default": 0.2,
+          "min": 0,
+          "max": 1,
+          "unit": "ratio",
+          "animatable": false,
+          "note": "Set scene score playback, tempo and gain · musicGain · Studio control",
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "music": {
+          "type": "enum",
+          "enum": [
+            "enabled",
+            "disabled"
+          ],
+          "default": "enabled",
+          "animatable": false,
+          "note": "Set scene score playback, tempo and gain · music · Studio control",
+          "control": "select",
+          "evaluation": "project"
+        }
+      },
+      "adapter": "score"
+    },
+    "Lens": {
+      "domain": "cinema",
+      "selector": "lmmiLens",
+      "description": "Set shot focal length. Bind a shot ID or affect all shots",
+      "props": {
+        "focal": {
+          "type": "float",
+          "default": 50.0,
+          "min": 8,
+          "max": 800,
+          "unit": "mm",
+          "animatable": false,
+          "note": "Set shot focal length. Bind a shot ID or affect all shots · focal · Studio control",
+          "control": "decimal",
+          "evaluation": "project"
+        }
+      },
+      "adapter": "lens"
+    },
+    "Lighting": {
+      "domain": "cinema",
+      "selector": "lmmiLighting",
+      "description": "Set 3D key direction, brightness and skin rim",
+      "props": {
+        "light": {
+          "type": "float",
+          "default": 80.0,
+          "min": 0,
+          "max": 100,
+          "unit": "%",
+          "animatable": false,
+          "note": "Set 3D key direction, brightness and skin rim · light · Studio control",
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "keyAzimuth": {
+          "type": "float",
+          "default": -45.0,
+          "min": -180,
+          "max": 180,
+          "unit": "deg",
+          "animatable": false,
+          "note": "Set 3D key direction, brightness and skin rim · keyAzimuth · Studio control",
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "rimGain": {
+          "type": "float",
+          "default": 25.0,
+          "min": 0,
+          "max": 100,
+          "unit": "%",
+          "animatable": false,
+          "note": "Set 3D key direction, brightness and skin rim · rimGain · Studio control",
+          "control": "decimal",
+          "evaluation": "project"
+        }
+      },
+      "adapter": "stage"
+    },
+    "Performance": {
+      "domain": "animation",
+      "selector": "lmmiPerformance",
+      "description": "Retime a rig animation clip by stage object ID",
+      "props": {
+        "clipStart": {
+          "type": "float",
+          "default": 0.0,
+          "min": 0,
+          "max": 86400,
+          "unit": "s",
+          "animatable": false,
+          "note": "Retime a rig animation clip by stage object ID · clipStart · Studio control",
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "clipRate": {
+          "type": "float",
+          "default": 1.0,
+          "min": 0.1,
+          "max": 3,
+          "unit": "x",
+          "animatable": false,
+          "note": "Retime a rig animation clip by stage object ID · clipRate · Studio control",
+          "control": "decimal",
+          "evaluation": "project"
+        }
+      },
+      "adapter": "rig"
+    },
+    "Composition": {
+      "domain": "music",
+      "selector": "lmmiComposition",
+      "description": "Musical form and meter",
+      "props": {
+        "tonic": {
+          "type": "enum",
+          "enum": [
+            "C",
+            "Cs",
+            "D",
+            "Eb",
+            "E",
+            "F",
+            "Fs",
+            "G",
+            "Ab",
+            "A",
+            "Bb",
+            "B"
+          ],
+          "default": "C",
+          "animatable": false,
+          "note": "Musical form and meter · tonic · music processing",
+          "control": "select",
+          "evaluation": "project"
+        },
+        "mode": {
+          "type": "enum",
+          "enum": [
+            "major",
+            "minor",
+            "dorian",
+            "phrygian",
+            "lydian",
+            "mixolydian",
+            "locrian",
+            "chromatic"
+          ],
+          "default": "major",
+          "animatable": false,
+          "note": "Musical form and meter · mode · music processing",
+          "control": "select",
+          "evaluation": "project"
+        },
+        "beats": {
+          "type": "int",
+          "default": 4,
+          "min": 1,
+          "max": 64,
+          "unit": "beats",
+          "animatable": false,
+          "note": "Musical form and meter · beats · music processing",
+          "control": "integer",
+          "evaluation": "project"
+        },
+        "beatUnit": {
+          "type": "enum",
+          "enum": [
+            "quarter",
+            "eighth",
+            "half",
+            "sixteenth"
+          ],
+          "default": "quarter",
+          "animatable": false,
+          "note": "Musical form and meter · beatUnit · music processing",
+          "control": "select",
+          "evaluation": "project"
+        },
+        "division": {
+          "type": "int",
+          "default": 960,
+          "min": 24,
+          "max": 15360,
+          "unit": "PPQ",
+          "animatable": false,
+          "note": "Musical form and meter · division · music processing",
+          "control": "integer",
+          "evaluation": "project"
+        },
+        "swing": {
+          "type": "float",
+          "default": 0.5,
+          "min": 0,
+          "max": 1,
+          "unit": "ratio",
+          "animatable": false,
+          "note": "Musical form and meter · swing · music processing",
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "genreModelId": {
+          "type": "ref",
+          "target": "LMMI.GenreModel",
+          "default": null,
+          "animatable": false,
+          "note": "Optional ID of a GenreModel specification in this scene",
+          "control": "objectPicker",
+          "evaluation": "project"
+        }
+      },
+      "adapter": null,
+      "processor": "music processing"
+    },
+    "Arrangement": {
+      "domain": "music",
+      "selector": "lmmiArrangement",
+      "description": "Arrange sections on a bar grid",
+      "props": {
+        "section": {
+          "type": "enum",
+          "enum": [
+            "intro",
+            "verse",
+            "preChorus",
+            "chorus",
+            "bridge",
+            "break",
+            "solo",
+            "outro",
+            "reprise"
+          ],
+          "default": "intro",
+          "animatable": false,
+          "note": "Arrange sections on a bar grid · section · music processing",
+          "control": "select",
+          "evaluation": "project"
+        },
+        "firstBar": {
+          "type": "int",
+          "default": 1,
+          "min": 1,
+          "max": 100000,
+          "unit": "bar",
+          "animatable": false,
+          "note": "Arrange sections on a bar grid · firstBar · music processing",
+          "control": "integer",
+          "evaluation": "project"
+        },
+        "bars": {
+          "type": "int",
+          "default": 8,
+          "min": 1,
+          "max": 100000,
+          "unit": "bars",
+          "animatable": false,
+          "note": "Arrange sections on a bar grid · bars · music processing",
+          "control": "integer",
+          "evaluation": "project"
+        },
+        "energy": {
+          "type": "float",
+          "default": 0.6,
+          "min": 0,
+          "max": 1,
+          "unit": "ratio",
+          "animatable": false,
+          "note": "Arrange sections on a bar grid · energy · music processing",
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "density": {
+          "type": "float",
+          "default": 0.5,
+          "min": 0,
+          "max": 1,
+          "unit": "ratio",
+          "animatable": false,
+          "note": "Arrange sections on a bar grid · density · music processing",
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "compositionId": {
+          "type": "ref",
+          "target": "LMMI.Composition",
+          "default": null,
+          "animatable": false,
+          "note": "Optional ID of a Composition specification in this scene",
+          "control": "objectPicker",
+          "evaluation": "project"
+        }
+      },
+      "adapter": null,
+      "processor": "music processing"
+    },
+    "GenreModel": {
+      "domain": "music",
+      "selector": "lmmiGenreModel",
+      "description": "Style tendencies independent of tempo",
+      "props": {
+        "genre": {
+          "type": "enum",
+          "enum": [
+            "soca",
+            "calypso",
+            "chutneySoca",
+            "dancehall",
+            "reggae",
+            "dub",
+            "bouyon",
+            "kompa",
+            "zouk",
+            "afrobeats",
+            "amapiano",
+            "hipHop",
+            "trap",
+            "drill",
+            "boomBap",
+            "rhythmAndBlues",
+            "soul",
+            "gospel",
+            "jazz",
+            "blues",
+            "funk",
+            "rock",
+            "pop",
+            "electronic",
+            "house",
+            "classical",
+            "orchestral",
+            "cinematic",
+            "musicalTheatre",
+            "hipHopOpera",
+            "hybrid"
+          ],
+          "default": "soca",
+          "animatable": false,
+          "note": "Style tendencies independent of tempo · genre · music processing",
+          "control": "select",
+          "evaluation": "project"
+        },
+        "syncopation": {
+          "type": "float",
+          "default": 0.5,
+          "min": 0,
+          "max": 1,
+          "unit": "ratio",
+          "animatable": false,
+          "note": "Style tendencies independent of tempo · syncopation · music processing",
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "humanize": {
+          "type": "float",
+          "default": 10.0,
+          "min": 0,
+          "max": 500,
+          "unit": "ms",
+          "animatable": false,
+          "note": "Style tendencies independent of tempo · humanize · music processing",
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "accent": {
+          "type": "float",
+          "default": 0.6,
+          "min": 0,
+          "max": 1,
+          "unit": "ratio",
+          "animatable": false,
+          "note": "Style tendencies independent of tempo · accent · music processing",
+          "control": "decimal",
+          "evaluation": "project"
+        }
+      },
+      "adapter": null,
+      "processor": "music processing"
+    },
+    "Note": {
+      "domain": "music",
+      "selector": "lmmiNote",
+      "description": "Timed pitch and articulation",
+      "props": {
+        "pitch": {
+          "type": "int",
+          "default": 60,
+          "min": 0,
+          "max": 127,
+          "unit": "MIDI",
+          "animatable": false,
+          "note": "Timed pitch and articulation · pitch · music processing",
+          "control": "integer",
+          "evaluation": "project"
+        },
+        "velocity": {
+          "type": "int",
+          "default": 96,
+          "min": 1,
+          "max": 127,
+          "unit": "MIDI",
+          "animatable": false,
+          "note": "Timed pitch and articulation · velocity · music processing",
+          "control": "integer",
+          "evaluation": "project"
+        },
+        "startTick": {
+          "type": "int",
+          "default": 0,
+          "min": 0,
+          "max": 2147483647,
+          "unit": "ticks",
+          "animatable": false,
+          "note": "Timed pitch and articulation · startTick · music processing",
+          "control": "integer",
+          "evaluation": "project"
+        },
+        "durationTicks": {
+          "type": "int",
+          "default": 480,
+          "min": 1,
+          "max": 2147483647,
+          "unit": "ticks",
+          "animatable": false,
+          "note": "Timed pitch and articulation · durationTicks · music processing",
+          "control": "integer",
+          "evaluation": "project"
+        },
+        "channel": {
+          "type": "int",
+          "default": 1,
+          "min": 1,
+          "max": 16,
+          "unit": "MIDI",
+          "animatable": false,
+          "note": "Timed pitch and articulation · channel · music processing",
+          "control": "integer",
+          "evaluation": "project"
+        },
+        "articulation": {
+          "type": "enum",
+          "enum": [
+            "normal",
+            "legato",
+            "staccato",
+            "accent",
+            "slide",
+            "ghost"
+          ],
+          "default": "normal",
+          "animatable": false,
+          "note": "Timed pitch and articulation · articulation · music processing",
+          "control": "select",
+          "evaluation": "project"
+        },
+        "instrumentId": {
+          "type": "ref",
+          "target": "LMMI.Instrument",
+          "default": null,
+          "animatable": false,
+          "note": "Optional ID of a Instrument specification in this scene",
+          "control": "objectPicker",
+          "evaluation": "project"
+        },
+        "compositionId": {
+          "type": "ref",
+          "target": "LMMI.Composition",
+          "default": null,
+          "animatable": false,
+          "note": "Optional ID of a Composition specification in this scene",
+          "control": "objectPicker",
+          "evaluation": "project"
+        }
+      },
+      "adapter": null,
+      "processor": "music processing"
+    },
+    "Instrument": {
+      "domain": "music",
+      "selector": "lmmiInstrument",
+      "description": "Keyboard zone and sample selection",
+      "props": {
+        "engine": {
+          "type": "enum",
+          "enum": [
+            "sampler",
+            "steelpan",
+            "physicalModel",
+            "additive",
+            "subtractive",
+            "granular",
+            "fm",
+            "wavetable"
+          ],
+          "default": "sampler",
+          "animatable": false,
+          "note": "Keyboard zone and sample selection · engine · music processing",
+          "control": "select",
+          "evaluation": "project"
+        },
+        "lowKey": {
+          "type": "int",
+          "default": 0,
+          "min": 0,
+          "max": 127,
+          "unit": "MIDI",
+          "animatable": false,
+          "note": "Keyboard zone and sample selection · lowKey · music processing",
+          "control": "integer",
+          "evaluation": "project"
+        },
+        "rootKey": {
+          "type": "int",
+          "default": 60,
+          "min": 0,
+          "max": 127,
+          "unit": "MIDI",
+          "animatable": false,
+          "note": "Keyboard zone and sample selection · rootKey · music processing",
+          "control": "integer",
+          "evaluation": "project"
+        },
+        "highKey": {
+          "type": "int",
+          "default": 127,
+          "min": 0,
+          "max": 127,
+          "unit": "MIDI",
+          "animatable": false,
+          "note": "Keyboard zone and sample selection · highKey · music processing",
+          "control": "integer",
+          "evaluation": "project"
+        },
+        "roundRobin": {
+          "type": "int",
+          "default": 1,
+          "min": 1,
+          "max": 128,
+          "unit": "takes",
+          "animatable": false,
+          "note": "Keyboard zone and sample selection · roundRobin · music processing",
+          "control": "integer",
+          "evaluation": "project"
+        },
+        "tuning": {
+          "type": "float",
+          "default": 440.0,
+          "min": 300,
+          "max": 600,
+          "unit": "Hz",
+          "animatable": false,
+          "note": "Keyboard zone and sample selection · tuning · music processing",
+          "control": "decimal",
+          "evaluation": "project"
+        }
+      },
+      "adapter": null,
+      "processor": "music processing"
+    },
+    "Harmony": {
+      "domain": "music",
+      "selector": "lmmiHarmony",
+      "description": "Chord voicing and harmonic motion",
+      "props": {
+        "root": {
+          "type": "int",
+          "default": 48,
+          "min": 0,
+          "max": 127,
+          "unit": "MIDI",
+          "animatable": false,
+          "note": "Chord voicing and harmonic motion · root · music processing",
+          "control": "integer",
+          "evaluation": "project"
+        },
+        "quality": {
+          "type": "enum",
+          "enum": [
+            "major",
+            "minor",
+            "dominant7",
+            "major7",
+            "minor7",
+            "diminished",
+            "augmented",
+            "sus2",
+            "sus4"
+          ],
+          "default": "major",
+          "animatable": false,
+          "note": "Chord voicing and harmonic motion · quality · music processing",
+          "control": "select",
+          "evaluation": "project"
+        },
+        "inversion": {
+          "type": "enum",
+          "enum": [
+            "root",
+            "first",
+            "second"
+          ],
+          "default": "root",
+          "animatable": false,
+          "note": "Chord voicing and harmonic motion · inversion · music processing",
+          "control": "select",
+          "evaluation": "project"
+        },
+        "tension": {
+          "type": "float",
+          "default": 0.3,
+          "min": 0,
+          "max": 1,
+          "unit": "ratio",
+          "animatable": false,
+          "note": "Chord voicing and harmonic motion · tension · music processing",
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "voicing": {
+          "type": "enum",
+          "enum": [
+            "close",
+            "open",
+            "spread"
+          ],
+          "default": "close",
+          "animatable": false,
+          "note": "Chord voicing and harmonic motion · voicing · music processing",
+          "control": "select",
+          "evaluation": "project"
+        },
+        "compositionId": {
+          "type": "ref",
+          "target": "LMMI.Composition",
+          "default": null,
+          "animatable": false,
+          "note": "Optional ID of a Composition specification in this scene",
+          "control": "objectPicker",
+          "evaluation": "project"
+        }
+      },
+      "adapter": null,
+      "processor": "music processing"
+    },
+    "Sequence": {
+      "domain": "video",
+      "selector": "lmmiSequence",
+      "description": "Exact rational picture clock and raster",
+      "props": {
+        "width": {
+          "type": "int",
+          "default": 1920,
+          "min": 1,
+          "max": 32768,
+          "unit": "px",
+          "animatable": false,
+          "note": "Exact rational picture clock and raster · width · video processing",
+          "control": "integer",
+          "evaluation": "project"
+        },
+        "height": {
+          "type": "int",
+          "default": 1080,
+          "min": 1,
+          "max": 32768,
+          "unit": "px",
+          "animatable": false,
+          "note": "Exact rational picture clock and raster · height · video processing",
+          "control": "integer",
+          "evaluation": "project"
+        },
+        "fpsNumerator": {
+          "type": "int",
+          "default": 24,
+          "min": 1,
+          "max": 240000,
+          "unit": "frames",
+          "animatable": false,
+          "note": "Exact rational picture clock and raster · fpsNumerator · video processing",
+          "control": "integer",
+          "evaluation": "project"
+        },
+        "fpsDenominator": {
+          "type": "int",
+          "default": 1,
+          "min": 1,
+          "max": 10000,
+          "unit": "s",
+          "animatable": false,
+          "note": "Exact rational picture clock and raster · fpsDenominator · video processing",
+          "control": "integer",
+          "evaluation": "project"
+        },
+        "scan": {
+          "type": "enum",
+          "enum": [
+            "progressive",
+            "upperFirst",
+            "lowerFirst"
+          ],
+          "default": "progressive",
+          "animatable": false,
+          "note": "Exact rational picture clock and raster · scan · video processing",
+          "control": "select",
+          "evaluation": "project"
+        },
+        "timecode": {
+          "type": "enum",
+          "enum": [
+            "nonDrop",
+            "drop"
+          ],
+          "default": "nonDrop",
+          "animatable": false,
+          "note": "Exact rational picture clock and raster · timecode · video processing",
+          "control": "select",
+          "evaluation": "project"
+        }
+      },
+      "adapter": null,
+      "processor": "video processing"
+    },
+    "Edit": {
+      "domain": "video",
+      "selector": "lmmiEdit",
+      "description": "Half-open source frame range and timeline placement",
+      "props": {
+        "inFrame": {
+          "type": "int",
+          "default": 0,
+          "min": 0,
+          "max": 2147483647,
+          "unit": "frame",
+          "animatable": false,
+          "note": "Half-open source frame range and timeline placement · inFrame · video processing",
+          "control": "integer",
+          "evaluation": "project"
+        },
+        "outFrame": {
+          "type": "int",
+          "default": 24,
+          "min": 0,
+          "max": 2147483647,
+          "unit": "frame",
+          "animatable": false,
+          "note": "Half-open source frame range and timeline placement · outFrame · video processing",
+          "control": "integer",
+          "evaluation": "project"
+        },
+        "startFrame": {
+          "type": "int",
+          "default": 0,
+          "min": 0,
+          "max": 2147483647,
+          "unit": "frame",
+          "animatable": false,
+          "note": "Half-open source frame range and timeline placement · startFrame · video processing",
+          "control": "integer",
+          "evaluation": "project"
+        },
+        "speed": {
+          "type": "float",
+          "default": 1.0,
+          "min": 0.01,
+          "max": 100,
+          "unit": "x",
+          "animatable": false,
+          "note": "Half-open source frame range and timeline placement · speed · video processing",
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "transition": {
+          "type": "enum",
+          "enum": [
+            "cut",
+            "dissolve",
+            "wipe",
+            "dip"
+          ],
+          "default": "cut",
+          "animatable": false,
+          "note": "Half-open source frame range and timeline placement · transition · video processing",
+          "control": "select",
+          "evaluation": "project"
+        },
+        "retime": {
+          "type": "enum",
+          "enum": [
+            "nearest",
+            "blend",
+            "opticalFlow"
+          ],
+          "default": "nearest",
+          "animatable": false,
+          "note": "Half-open source frame range and timeline placement · retime · video processing",
+          "control": "select",
+          "evaluation": "project"
+        },
+        "sequenceId": {
+          "type": "ref",
+          "target": "LMMI.Sequence",
+          "default": null,
+          "animatable": false,
+          "note": "Optional ID of a Sequence specification in this scene",
+          "control": "objectPicker",
+          "evaluation": "project"
+        }
+      },
+      "adapter": null,
+      "processor": "video processing"
+    },
+    "Grade": {
+      "domain": "video",
+      "selector": "lmmiGrade",
+      "description": "Working space and creative correction",
+      "props": {
+        "primaries": {
+          "type": "enum",
+          "enum": [
+            "rec709",
+            "rec2020",
+            "p3D65",
+            "acesAP1"
+          ],
+          "default": "rec709",
+          "animatable": false,
+          "note": "Working space and creative correction · primaries · video processing",
+          "control": "select",
+          "evaluation": "project"
+        },
+        "transfer": {
+          "type": "enum",
+          "enum": [
+            "srgb",
+            "linear",
+            "pq",
+            "hlg"
+          ],
+          "default": "srgb",
+          "animatable": false,
+          "note": "Working space and creative correction · transfer · video processing",
+          "control": "select",
+          "evaluation": "project"
+        },
+        "exposure": {
+          "type": "float",
+          "default": 0.0,
+          "min": -16,
+          "max": 16,
+          "unit": "EV",
+          "animatable": false,
+          "note": "Working space and creative correction · exposure · video processing",
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "saturation": {
+          "type": "float",
+          "default": 1.0,
+          "min": 0,
+          "max": 4,
+          "unit": "x",
+          "animatable": false,
+          "note": "Working space and creative correction · saturation · video processing",
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "contrast": {
+          "type": "float",
+          "default": 1.0,
+          "min": 0,
+          "max": 4,
+          "unit": "x",
+          "animatable": false,
+          "note": "Working space and creative correction · contrast · video processing",
+          "control": "decimal",
+          "evaluation": "project"
+        }
+      },
+      "adapter": null,
+      "processor": "video processing"
+    },
+    "Shot": {
+      "domain": "cinema",
+      "selector": "lmmiShot",
+      "description": "Camera coverage and narrative intent",
+      "props": {
+        "size": {
+          "type": "enum",
+          "enum": [
+            "medium",
+            "detail",
+            "closeUp",
+            "mediumCloseUp",
+            "wide",
+            "extremeWide"
+          ],
+          "default": "medium",
+          "animatable": false,
+          "note": "Camera coverage and narrative intent · size · cinema processing",
+          "control": "select",
+          "evaluation": "project"
+        },
+        "movement": {
+          "type": "enum",
+          "enum": [
+            "locked",
+            "dolly",
+            "pan",
+            "tilt",
+            "crane",
+            "handheld",
+            "orbit"
+          ],
+          "default": "locked",
+          "animatable": false,
+          "note": "Camera coverage and narrative intent · movement · cinema processing",
+          "control": "select",
+          "evaluation": "project"
+        },
+        "aperture": {
+          "type": "float",
+          "default": 2.8,
+          "min": 0.5,
+          "max": 64,
+          "unit": "f",
+          "animatable": false,
+          "note": "Camera coverage and narrative intent · aperture · cinema processing",
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "focusDistance": {
+          "type": "float",
+          "default": 2.0,
+          "min": 0.01,
+          "max": 100000,
+          "unit": "m",
+          "animatable": false,
+          "note": "Camera coverage and narrative intent · focusDistance · cinema processing",
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "shutterAngle": {
+          "type": "float",
+          "default": 180.0,
+          "min": 1,
+          "max": 360,
+          "unit": "deg",
+          "animatable": false,
+          "note": "Camera coverage and narrative intent · shutterAngle · cinema processing",
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "storyBeatId": {
+          "type": "ref",
+          "target": "LMMI.StoryBeat",
+          "default": null,
+          "animatable": false,
+          "note": "Optional ID of a StoryBeat specification in this scene",
+          "control": "objectPicker",
+          "evaluation": "project"
+        }
+      },
+      "adapter": null,
+      "processor": "cinema processing"
+    },
+    "StoryBeat": {
+      "domain": "cinema",
+      "selector": "lmmiStoryBeat",
+      "description": "Direct a narrative beat",
+      "props": {
+        "intent": {
+          "type": "enum",
+          "enum": [
+            "recognition",
+            "anticipation",
+            "conflict",
+            "discovery",
+            "resolution",
+            "relief"
+          ],
+          "default": "recognition",
+          "animatable": false,
+          "note": "Direct a narrative beat · intent · cinema processing",
+          "control": "select",
+          "evaluation": "project"
+        },
+        "start": {
+          "type": "float",
+          "default": 0.0,
+          "min": 0,
+          "max": 86400,
+          "unit": "s",
+          "animatable": false,
+          "note": "Direct a narrative beat · start · cinema processing",
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "duration": {
+          "type": "float",
+          "default": 2.0,
+          "min": 0.001,
+          "max": 86400,
+          "unit": "s",
+          "animatable": false,
+          "note": "Direct a narrative beat · duration · cinema processing",
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "pace": {
+          "type": "float",
+          "default": 0.5,
+          "min": 0,
+          "max": 1,
+          "unit": "ratio",
+          "animatable": false,
+          "note": "Direct a narrative beat · pace · cinema processing",
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "intensity": {
+          "type": "float",
+          "default": 0.5,
+          "min": 0,
+          "max": 1,
+          "unit": "ratio",
+          "animatable": false,
+          "note": "Direct a narrative beat · intensity · cinema processing",
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "creativeIntentId": {
+          "type": "ref",
+          "target": "LMMI.CreativeIntent",
+          "default": null,
+          "animatable": false,
+          "note": "Optional ID of a CreativeIntent specification in this scene",
+          "control": "objectPicker",
+          "evaluation": "project"
+        }
+      },
+      "adapter": null,
+      "processor": "cinema processing"
+    },
+    "Caption": {
+      "domain": "accessibility",
+      "selector": "lmmiCaption",
+      "description": "Caption timing and placement",
+      "props": {
+        "start": {
+          "type": "float",
+          "default": 0.0,
+          "min": 0,
+          "max": 86400,
+          "unit": "s",
+          "animatable": false,
+          "note": "Caption timing and placement · start · accessibility processing",
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "end": {
+          "type": "float",
+          "default": 2.0,
+          "min": 0,
+          "max": 86400,
+          "unit": "s",
+          "animatable": false,
+          "note": "Caption timing and placement · end · accessibility processing",
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "placement": {
+          "type": "enum",
+          "enum": [
+            "bottom",
+            "top",
+            "center"
+          ],
+          "default": "bottom",
+          "animatable": false,
+          "note": "Caption timing and placement · placement · accessibility processing",
+          "control": "select",
+          "evaluation": "project"
+        },
+        "purpose": {
+          "type": "enum",
+          "enum": [
+            "dialogue",
+            "soundDescription",
+            "translation",
+            "speaker"
+          ],
+          "default": "dialogue",
+          "animatable": false,
+          "note": "Caption timing and placement · purpose · accessibility processing",
+          "control": "select",
+          "evaluation": "project"
+        },
+        "safeInset": {
+          "type": "float",
+          "default": 0.05,
+          "min": 0,
+          "max": 1,
+          "unit": "ratio",
+          "animatable": false,
+          "note": "Caption timing and placement · safeInset · accessibility processing",
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "sequenceId": {
+          "type": "ref",
+          "target": "LMMI.Sequence",
+          "default": null,
+          "animatable": false,
+          "note": "Optional ID of a Sequence specification in this scene",
+          "control": "objectPicker",
+          "evaluation": "project"
+        },
+        "text": {
+          "default": "Caption",
+          "note": "Text displayed during the cue",
+          "animatable": false,
+          "evaluation": "project",
+          "type": "string",
+          "control": "text"
+        }
+      },
+      "adapter": null,
+      "processor": "accessibility processing"
+    },
+    "Rig": {
+      "domain": "animation",
+      "selector": "lmmiRig",
+      "description": "Plan skeleton evaluation and retargeting",
+      "props": {
+        "solver": {
+          "type": "enum",
+          "enum": [
+            "fk",
+            "ik",
+            "hybrid"
+          ],
+          "default": "fk",
+          "animatable": false,
+          "note": "Plan skeleton evaluation and retargeting · solver · joint pose",
+          "control": "select",
+          "evaluation": "project"
+        },
+        "space": {
+          "type": "enum",
+          "enum": [
+            "local",
+            "world",
+            "parent"
+          ],
+          "default": "local",
+          "animatable": false,
+          "note": "Plan skeleton evaluation and retargeting · space · joint pose",
+          "control": "select",
+          "evaluation": "project"
+        },
+        "iterations": {
+          "type": "int",
+          "default": 12,
+          "min": 1,
+          "max": 512,
+          "unit": "iterations",
+          "animatable": false,
+          "note": "Plan skeleton evaluation and retargeting · iterations · joint pose",
+          "control": "integer",
+          "evaluation": "project"
+        },
+        "influence": {
+          "type": "float",
+          "default": 1.0,
+          "min": 0,
+          "max": 1,
+          "unit": "ratio",
+          "animatable": false,
+          "note": "Plan skeleton evaluation and retargeting · influence · joint pose",
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "tolerance": {
+          "type": "float",
+          "default": 0.001,
+          "min": 1e-06,
+          "max": 1,
+          "unit": "m",
+          "animatable": false,
+          "note": "Plan skeleton evaluation and retargeting · tolerance · joint pose",
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "joint": {
+          "default": "Head",
+          "note": "Joint name on the first matching character",
+          "animatable": false,
+          "evaluation": "project",
+          "type": "string",
+          "control": "text"
+        },
+        "yaw": {
+          "default": 6.0,
+          "note": "Yaw offset in degrees",
+          "animatable": false,
+          "evaluation": "project",
+          "type": "float",
+          "min": -180,
+          "max": 180,
+          "control": "decimal"
+        }
+      },
+      "adapter": null,
+      "processor": "joint pose"
+    },
+    "Motion": {
+      "domain": "animation",
+      "selector": "lmmiMotion",
+      "description": "Motion interpolation and blending",
+      "props": {
+        "interpolation": {
+          "type": "enum",
+          "enum": [
+            "linear",
+            "hold",
+            "cubic",
+            "slerp"
+          ],
+          "default": "linear",
+          "animatable": false,
+          "note": "Motion interpolation and blending · interpolation · animation processing",
+          "control": "select",
+          "evaluation": "project"
+        },
+        "blend": {
+          "type": "enum",
+          "enum": [
+            "override",
+            "additive",
+            "crossfade"
+          ],
+          "default": "override",
+          "animatable": false,
+          "note": "Motion interpolation and blending · blend · animation processing",
+          "control": "select",
+          "evaluation": "project"
+        },
+        "weight": {
+          "type": "float",
+          "default": 1.0,
+          "min": 0,
+          "max": 1,
+          "unit": "ratio",
+          "animatable": false,
+          "note": "Motion interpolation and blending · weight · animation processing",
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "easeIn": {
+          "type": "float",
+          "default": 0.2,
+          "min": 0,
+          "max": 86400,
+          "unit": "s",
+          "animatable": false,
+          "note": "Motion interpolation and blending · easeIn · animation processing",
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "easeOut": {
+          "type": "float",
+          "default": 0.2,
+          "min": 0,
+          "max": 86400,
+          "unit": "s",
+          "animatable": false,
+          "note": "Motion interpolation and blending · easeOut · animation processing",
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "rigId": {
+          "type": "ref",
+          "target": "LMMI.Rig",
+          "default": null,
+          "animatable": false,
+          "note": "Optional ID of a Rig specification in this scene",
+          "control": "objectPicker",
+          "evaluation": "project"
+        },
+        "duration": {
+          "default": 1.0,
+          "note": "Envelope duration in seconds",
+          "animatable": false,
+          "evaluation": "project",
+          "type": "float",
+          "min": 0.01,
+          "max": 86400,
+          "control": "decimal"
+        }
+      },
+      "adapter": null,
+      "processor": "animation processing"
+    },
+    "Dynamics": {
+      "domain": "physics",
+      "selector": "lmmiDynamics",
+      "description": "Simulation accuracy and surface response",
+      "props": {
+        "substeps": {
+          "type": "int",
+          "default": 4,
+          "min": 1,
+          "max": 256,
+          "unit": "steps",
+          "animatable": false,
+          "note": "Simulation accuracy and surface response · substeps · particle dynamics",
+          "control": "integer",
+          "evaluation": "project"
+        },
+        "gravity": {
+          "type": "float",
+          "default": 9.81,
+          "min": 0,
+          "max": 100,
+          "unit": "m/s²",
+          "animatable": false,
+          "note": "Simulation accuracy and surface response · gravity · particle dynamics",
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "friction": {
+          "type": "float",
+          "default": 0.5,
+          "min": 0,
+          "max": 1,
+          "unit": "ratio",
+          "animatable": false,
+          "note": "Simulation accuracy and surface response · friction · particle dynamics",
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "restitution": {
+          "type": "float",
+          "default": 0.1,
+          "min": 0,
+          "max": 1,
+          "unit": "ratio",
+          "animatable": false,
+          "note": "Simulation accuracy and surface response · restitution · particle dynamics",
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "mass": {
+          "type": "float",
+          "default": 1.0,
+          "min": 0.001,
+          "max": 1000000,
+          "unit": "kg",
+          "animatable": false,
+          "note": "Simulation accuracy and surface response · mass · particle dynamics",
+          "control": "decimal",
+          "evaluation": "project"
+        }
+      },
+      "adapter": null,
+      "processor": "particle dynamics"
+    },
+    "Scene": {
+      "domain": "graphics",
+      "selector": "lmmiScene",
+      "description": "Layer compositing and transparency",
+      "props": {
+        "blend": {
+          "type": "enum",
+          "enum": [
+            "normal",
+            "multiply",
+            "screen",
+            "overlay",
+            "add",
+            "difference"
+          ],
+          "default": "normal",
+          "animatable": false,
+          "note": "Layer compositing and transparency · blend · graphics processing",
+          "control": "select",
+          "evaluation": "project"
+        },
+        "opacity": {
+          "type": "float",
+          "default": 1.0,
+          "min": 0,
+          "max": 1,
+          "unit": "ratio",
+          "animatable": false,
+          "note": "Layer compositing and transparency · opacity · graphics processing",
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "alpha": {
+          "type": "enum",
+          "enum": [
+            "straight",
+            "premultiplied",
+            "opaque"
+          ],
+          "default": "straight",
+          "animatable": false,
+          "note": "Layer compositing and transparency · alpha · graphics processing",
+          "control": "select",
+          "evaluation": "project"
+        },
+        "sampling": {
+          "type": "enum",
+          "enum": [
+            "nearest",
+            "bilinear",
+            "bicubic",
+            "lanczos"
+          ],
+          "default": "nearest",
+          "animatable": false,
+          "note": "Layer compositing and transparency · sampling · graphics processing",
+          "control": "select",
+          "evaluation": "project"
+        },
+        "color": {
+          "default": "navy",
+          "note": "Graphic layer tint",
+          "animatable": false,
+          "evaluation": "project",
+          "type": "enum",
+          "enum": [
+            "navy",
+            "gold",
+            "teal",
+            "burgundy",
+            "gray"
+          ],
+          "control": "select"
+        }
+      },
+      "adapter": null,
+      "processor": "graphics processing"
+    },
+    "Typography": {
+      "domain": "graphics",
+      "selector": "lmmiTypography",
+      "description": "Text layout in design space",
+      "props": {
+        "size": {
+          "type": "int",
+          "default": 48,
+          "min": 1,
+          "max": 32768,
+          "unit": "px",
+          "animatable": false,
+          "note": "Text layout in design space · size · title compositing",
+          "control": "integer",
+          "evaluation": "project"
+        },
+        "weight": {
+          "type": "int",
+          "default": 400,
+          "min": 1,
+          "max": 1000,
+          "unit": "weight",
+          "animatable": false,
+          "note": "Text layout in design space · weight · title compositing",
+          "control": "integer",
+          "evaluation": "project"
+        },
+        "alignment": {
+          "type": "enum",
+          "enum": [
+            "left",
+            "center",
+            "right",
+            "justify"
+          ],
+          "default": "left",
+          "animatable": false,
+          "note": "Text layout in design space · alignment · title compositing",
+          "control": "select",
+          "evaluation": "project"
+        },
+        "tracking": {
+          "type": "float",
+          "default": 0.0,
+          "min": -1,
+          "max": 5,
+          "unit": "em",
+          "animatable": false,
+          "note": "Text layout in design space · tracking · title compositing",
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "leading": {
+          "type": "float",
+          "default": 1.2,
+          "min": 0.1,
+          "max": 10,
+          "unit": "em",
+          "animatable": false,
+          "note": "Text layout in design space · leading · title compositing",
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "sceneId": {
+          "type": "ref",
+          "target": "LMMI.Scene",
+          "default": null,
+          "animatable": false,
+          "note": "Optional ID of a Scene specification in this scene",
+          "control": "objectPicker",
+          "evaluation": "project"
+        },
+        "text": {
+          "default": "Title",
+          "note": "Title layer text",
+          "animatable": false,
+          "evaluation": "project",
+          "type": "string",
+          "control": "text"
+        }
+      },
+      "adapter": null,
+      "processor": "title compositing"
+    },
+    "Emitter": {
+      "domain": "vfx",
+      "selector": "lmmiEmitter",
+      "description": "Particle emission budget",
+      "props": {
+        "rate": {
+          "type": "float",
+          "default": 100.0,
+          "min": 0,
+          "max": 1000000,
+          "unit": "particles/s",
+          "animatable": false,
+          "note": "Particle emission budget · rate · vfx processing",
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "lifetime": {
+          "type": "float",
+          "default": 2.0,
+          "min": 0,
+          "max": 86400,
+          "unit": "s",
+          "animatable": false,
+          "note": "Particle emission budget · lifetime · vfx processing",
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "speed": {
+          "type": "float",
+          "default": 2.0,
+          "min": 0,
+          "max": 10000,
+          "unit": "m/s",
+          "animatable": false,
+          "note": "Particle emission budget · speed · vfx processing",
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "seed": {
+          "type": "int",
+          "default": 1,
+          "min": 0,
+          "max": 2147483647,
+          "unit": "seed",
+          "animatable": false,
+          "note": "Particle emission budget · seed · vfx processing",
+          "control": "integer",
+          "evaluation": "project"
+        },
+        "shape": {
+          "type": "enum",
+          "enum": [
+            "point",
+            "box",
+            "sphere",
+            "mesh"
+          ],
+          "default": "point",
+          "animatable": false,
+          "note": "Particle emission budget · shape · vfx processing",
+          "control": "select",
+          "evaluation": "project"
+        },
+        "sceneId": {
+          "type": "ref",
+          "target": "LMMI.Scene",
+          "default": null,
+          "animatable": false,
+          "note": "Optional ID of a Scene specification in this scene",
+          "control": "objectPicker",
+          "evaluation": "project"
+        }
+      },
+      "adapter": null,
+      "processor": "vfx processing"
+    },
+    "BroadcastGraph": {
+      "domain": "live",
+      "selector": "lmmiBroadcastGraph",
+      "description": "Plan switching and failover",
+      "props": {
+        "protocol": {
+          "type": "enum",
+          "enum": [
+            "srt",
+            "rtmp",
+            "webrtc",
+            "hls"
+          ],
+          "default": "srt",
+          "animatable": false,
+          "note": "Plan switching and failover · protocol · local failover rehearsal",
+          "control": "select",
+          "evaluation": "project"
+        },
+        "latency": {
+          "type": "int",
+          "default": 500,
+          "min": 0,
+          "max": 60000,
+          "unit": "ms",
+          "animatable": false,
+          "note": "Plan switching and failover · latency · local failover rehearsal",
+          "control": "integer",
+          "evaluation": "project"
+        },
+        "failover": {
+          "type": "enum",
+          "enum": [
+            "manual",
+            "hotStandby",
+            "slate"
+          ],
+          "default": "manual",
+          "animatable": false,
+          "note": "Plan switching and failover · failover · local failover rehearsal",
+          "control": "select",
+          "evaluation": "project"
+        },
+        "buffer": {
+          "type": "int",
+          "default": 1000,
+          "min": 0,
+          "max": 120000,
+          "unit": "ms",
+          "animatable": false,
+          "note": "Plan switching and failover · buffer · local failover rehearsal",
+          "control": "integer",
+          "evaluation": "project"
+        },
+        "transition": {
+          "type": "enum",
+          "enum": [
+            "cut",
+            "mix",
+            "dip"
+          ],
+          "default": "cut",
+          "animatable": false,
+          "note": "Plan switching and failover · transition · local failover rehearsal",
+          "control": "select",
+          "evaluation": "project"
+        },
+        "outageStart": {
+          "default": 86400.0,
+          "note": "Local rehearsal loss of input in seconds",
+          "animatable": false,
+          "evaluation": "project",
+          "type": "float",
+          "min": 0,
+          "max": 86400,
+          "control": "decimal"
+        },
+        "outageDuration": {
+          "default": 0.0,
+          "note": "Local rehearsal loss duration in seconds",
+          "animatable": false,
+          "evaluation": "project",
+          "type": "float",
+          "min": 0,
+          "max": 86400,
+          "control": "decimal"
+        }
+      },
+      "adapter": null,
+      "processor": "local failover rehearsal"
+    },
+    "CreativeIntent": {
+      "domain": "intelligence",
+      "selector": "lmmiCreativeIntent",
+      "description": "Record direction independently of engine settings",
+      "props": {
+        "mood": {
+          "type": "enum",
+          "enum": [
+            "reflective",
+            "joyful",
+            "tense",
+            "somber",
+            "mysterious",
+            "triumphant"
+          ],
+          "default": "reflective",
+          "animatable": false,
+          "note": "Record direction independently of engine settings · mood · intelligence processing",
+          "control": "select",
+          "evaluation": "project"
+        },
+        "intensity": {
+          "type": "float",
+          "default": 0.5,
+          "min": 0,
+          "max": 1,
+          "unit": "ratio",
+          "animatable": false,
+          "note": "Record direction independently of engine settings · intensity · intelligence processing",
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "confidence": {
+          "type": "float",
+          "default": 0.5,
+          "min": 0,
+          "max": 1,
+          "unit": "ratio",
+          "animatable": false,
+          "note": "Record direction independently of engine settings · confidence · intelligence processing",
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "approval": {
+          "type": "enum",
+          "enum": [
+            "proposed",
+            "reviewed",
+            "accepted",
+            "rejected"
+          ],
+          "default": "proposed",
+          "animatable": false,
+          "note": "Record direction independently of engine settings · approval · intelligence processing",
+          "control": "select",
+          "evaluation": "project"
+        }
+      },
+      "adapter": null,
+      "processor": "intelligence processing"
+    },
+    "DependencyRule": {
+      "domain": "dependencies",
+      "selector": "lmmiDependencyRule",
+      "description": "Specify a proposed signal mapping",
+      "props": {
+        "rate": {
+          "type": "enum",
+          "enum": [
+            "frame",
+            "sample",
+            "block",
+            "event"
+          ],
+          "default": "frame",
+          "animatable": false,
+          "note": "Specify a proposed signal mapping · rate · frame modulation",
+          "control": "select",
+          "evaluation": "project"
+        },
+        "curve": {
+          "type": "enum",
+          "enum": [
+            "linear",
+            "smoothstep",
+            "exponential",
+            "hold"
+          ],
+          "default": "linear",
+          "animatable": false,
+          "note": "Specify a proposed signal mapping · curve · frame modulation",
+          "control": "select",
+          "evaluation": "project"
+        },
+        "scale": {
+          "type": "float",
+          "default": 1.0,
+          "min": -10000,
+          "max": 10000,
+          "unit": "x",
+          "animatable": false,
+          "note": "Specify a proposed signal mapping · scale · frame modulation",
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "offset": {
+          "type": "float",
+          "default": 0.0,
+          "min": -10000,
+          "max": 10000,
+          "unit": "units",
+          "animatable": false,
+          "note": "Specify a proposed signal mapping · offset · frame modulation",
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "smoothing": {
+          "type": "float",
+          "default": 0.0,
+          "min": 0,
+          "max": 60000,
+          "unit": "ms",
+          "animatable": false,
+          "note": "Specify a proposed signal mapping · smoothing · frame modulation",
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "delay": {
+          "type": "int",
+          "default": 0,
+          "min": 0,
+          "max": 1000000,
+          "unit": "samples",
+          "animatable": false,
+          "note": "Specify a proposed signal mapping · delay · frame modulation",
+          "control": "integer",
+          "evaluation": "project"
+        },
+        "source": {
+          "default": "beat",
+          "note": "Modulation source",
+          "animatable": false,
+          "evaluation": "project",
+          "type": "enum",
+          "enum": [
+            "beat",
+            "intensity",
+            "motion"
+          ],
+          "control": "select"
+        },
+        "destination": {
+          "default": "rimGain",
+          "note": "Animated destination",
+          "animatable": false,
+          "evaluation": "project",
+          "type": "enum",
+          "enum": [
+            "rimGain",
+            "light",
+            "focal"
+          ],
+          "control": "select"
+        }
+      },
+      "adapter": null,
+      "processor": "frame modulation"
+    },
+    "Experiment": {
+      "domain": "training",
+      "selector": "lmmiExperiment",
+      "description": "Reproducibility and human evaluation record",
+      "props": {
+        "seed": {
+          "type": "int",
+          "default": 1,
+          "min": 0,
+          "max": 2147483647,
+          "unit": "seed",
+          "animatable": false,
+          "note": "Reproducibility and human evaluation record · seed · reference luma measurement",
+          "control": "integer",
+          "evaluation": "project"
+        },
+        "split": {
+          "type": "enum",
+          "enum": [
+            "training",
+            "validation",
+            "test"
+          ],
+          "default": "training",
+          "animatable": false,
+          "note": "Reproducibility and human evaluation record · split · reference luma measurement",
+          "control": "select",
+          "evaluation": "project"
+        },
+        "metric": {
+          "type": "enum",
+          "enum": [
+            "mae",
+            "rmse",
+            "ssim",
+            "psnr",
+            "preference"
+          ],
+          "default": "mae",
+          "animatable": false,
+          "note": "Reproducibility and human evaluation record · metric · reference luma measurement",
+          "control": "select",
+          "evaluation": "project"
+        },
+        "decision": {
+          "type": "enum",
+          "enum": [
+            "pending",
+            "accept",
+            "reject",
+            "rollback"
+          ],
+          "default": "pending",
+          "animatable": false,
+          "note": "Reproducibility and human evaluation record · decision · reference luma measurement",
+          "control": "select",
+          "evaluation": "project"
+        },
+        "confidence": {
+          "type": "float",
+          "default": 0.5,
+          "min": 0,
+          "max": 1,
+          "unit": "ratio",
+          "animatable": false,
+          "note": "Reproducibility and human evaluation record · confidence · reference luma measurement",
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "reference": {
+          "default": 0.5,
+          "note": "Reference normalized luma",
+          "animatable": false,
+          "evaluation": "project",
+          "type": "float",
+          "min": 0,
+          "max": 1,
+          "control": "decimal"
+        }
+      },
+      "adapter": null,
+      "processor": "reference luma measurement"
+    },
+    "Workspace": {
+      "domain": "production",
+      "selector": "lmmiWorkspace",
+      "description": "Production planning and review",
+      "props": {
+        "phase": {
+          "type": "enum",
+          "enum": [
+            "development",
+            "preproduction",
+            "production",
+            "postproduction",
+            "delivery",
+            "archive"
+          ],
+          "default": "development",
+          "animatable": false,
+          "note": "Production planning and review · phase · review and cost allocation",
+          "control": "select",
+          "evaluation": "project"
+        },
+        "priority": {
+          "type": "int",
+          "default": 5,
+          "min": 1,
+          "max": 10,
+          "unit": "level",
+          "animatable": false,
+          "note": "Production planning and review · priority · review and cost allocation",
+          "control": "integer",
+          "evaluation": "project"
+        },
+        "review": {
+          "type": "enum",
+          "enum": [
+            "draft",
+            "changesRequested",
+            "approved"
+          ],
+          "default": "draft",
+          "animatable": false,
+          "note": "Production planning and review · review · review and cost allocation",
+          "control": "select",
+          "evaluation": "project"
+        },
+        "budget": {
+          "type": "float",
+          "default": 0.0,
+          "min": 0,
+          "max": 1000000000,
+          "unit": "currency units",
+          "animatable": false,
+          "note": "Production planning and review · budget · review and cost allocation",
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "currency": {
+          "type": "enum",
+          "enum": [
+            "USD",
+            "TTD",
+            "CAD",
+            "GBP",
+            "EUR"
+          ],
+          "default": "USD",
+          "animatable": false,
+          "note": "Production planning and review · currency · review and cost allocation",
+          "control": "select",
+          "evaluation": "project"
+        }
+      },
+      "adapter": null,
+      "processor": "review and cost allocation"
+    },
+    "RenderJob": {
+      "domain": "delivery",
+      "selector": "lmmiRenderJob",
+      "description": "Offline scheduling and device budget",
+      "props": {
+        "device": {
+          "type": "enum",
+          "enum": [
+            "auto",
+            "cpu",
+            "metal",
+            "distributed"
+          ],
+          "default": "auto",
+          "animatable": false,
+          "note": "Offline scheduling and device budget · device · local render scheduling",
+          "control": "select",
+          "evaluation": "project"
+        },
+        "workers": {
+          "type": "int",
+          "default": 1,
+          "min": 1,
+          "max": 1024,
+          "unit": "workers",
+          "animatable": false,
+          "note": "Offline scheduling and device budget · workers · local render scheduling",
+          "control": "integer",
+          "evaluation": "project"
+        },
+        "memory": {
+          "type": "int",
+          "default": 2048,
+          "min": 128,
+          "max": 1048576,
+          "unit": "MiB",
+          "animatable": false,
+          "note": "Offline scheduling and device budget · memory · local render scheduling",
+          "control": "integer",
+          "evaluation": "project"
+        },
+        "tile": {
+          "type": "int",
+          "default": 256,
+          "min": 1,
+          "max": 32768,
+          "unit": "px",
+          "animatable": false,
+          "note": "Offline scheduling and device budget · tile · local render scheduling",
+          "control": "integer",
+          "evaluation": "project"
+        },
+        "samples": {
+          "type": "int",
+          "default": 64,
+          "min": 1,
+          "max": 65536,
+          "unit": "samples",
+          "animatable": false,
+          "note": "Offline scheduling and device budget · samples · local render scheduling",
+          "control": "integer",
+          "evaluation": "project"
+        },
+        "masterId": {
+          "type": "ref",
+          "target": "LMMI.Master",
+          "default": null,
+          "animatable": false,
+          "note": "Optional ID of a Master specification in this scene",
+          "control": "objectPicker",
+          "evaluation": "project"
+        }
+      },
+      "adapter": null,
+      "processor": "local render scheduling"
+    },
+    "Master": {
+      "domain": "delivery",
+      "selector": "lmmiMaster",
+      "description": "Encoding and distribution target",
+      "props": {
+        "container": {
+          "type": "enum",
+          "enum": [
+            "mov",
+            "mp4",
+            "webm",
+            "mkv"
+          ],
+          "default": "mov",
+          "animatable": false,
+          "note": "Encoding and distribution target · container · local encoding",
+          "control": "select",
+          "evaluation": "project"
+        },
+        "codec": {
+          "type": "enum",
+          "enum": [
+            "h264",
+            "hevc",
+            "prores",
+            "vp9",
+            "av1"
+          ],
+          "default": "h264",
+          "animatable": false,
+          "note": "Encoding and distribution target · codec · local encoding",
+          "control": "select",
+          "evaluation": "project"
+        },
+        "bitDepth": {
+          "type": "enum",
+          "enum": [
+            "eight",
+            "ten",
+            "twelve"
+          ],
+          "default": "eight",
+          "animatable": false,
+          "note": "Encoding and distribution target · bitDepth · local encoding",
+          "control": "select",
+          "evaluation": "project"
+        },
+        "bitrate": {
+          "type": "int",
+          "default": 12000,
+          "min": 1,
+          "max": 1000000,
+          "unit": "kbps",
+          "animatable": false,
+          "note": "Encoding and distribution target · bitrate · local encoding",
+          "control": "integer",
+          "evaluation": "project"
+        },
+        "chroma": {
+          "type": "enum",
+          "enum": [
+            "yuv420",
+            "yuv422",
+            "yuv444"
+          ],
+          "default": "yuv420",
+          "animatable": false,
+          "note": "Encoding and distribution target · chroma · local encoding",
+          "control": "select",
+          "evaluation": "project"
+        },
+        "sequenceId": {
+          "type": "ref",
+          "target": "LMMI.Sequence",
+          "default": null,
+          "animatable": false,
+          "note": "Optional ID of a Sequence specification in this scene",
+          "control": "objectPicker",
+          "evaluation": "project"
+        }
+      },
+      "adapter": null,
+      "processor": "local encoding"
+    },
+    "SignalAnalysis": {
+      "domain": "audio_signal_intelligence",
+      "selector": "lmmiSignalAnalysis",
+      "description": "Audio Signal Analysis",
+      "props": {
+        "sampleRateHz": {
+          "source": "audio.sample_rate_hz",
+          "type": "int",
+          "default": 48000,
+          "unit": "Hz",
+          "note": "Discrete temporal sampling rate defining Nyquist frequency f_s/2.",
+          "animatable": false,
+          "control": "integer",
+          "evaluation": "project",
+          "min": 8000,
+          "max": 192000
+        },
+        "rmsDbfs": {
+          "source": "audio.rms_dbfs",
+          "type": "float",
+          "default": -18.0,
+          "unit": "dBFS",
+          "note": "Root-mean-square signal amplitude relative to digital full scale.",
+          "animatable": false,
+          "control": "decimal",
+          "evaluation": "project",
+          "min": -144.0,
+          "max": 0.0
+        },
+        "spectralCentroidHz": {
+          "source": "audio.spectral_centroid_hz",
+          "type": "float",
+          "default": 1800.0,
+          "unit": "Hz",
+          "note": "Center of mass of the magnitude spectrum, strongly correlated with perceived brightness.",
+          "animatable": false,
+          "control": "decimal",
+          "evaluation": "project",
+          "min": 0.0,
+          "max": 96000.0
+        },
+        "loudnessLufs": {
+          "source": "audio.loudness_lufs",
+          "type": "float",
+          "default": -14.0,
+          "unit": "LUFS",
+          "note": "Integrated perceived loudness using K-weighting and absolute/relative gating.",
+          "animatable": false,
+          "control": "decimal",
+          "evaluation": "project",
+          "min": -70.0,
+          "max": 0.0
+        },
+        "truePeakDbtp": {
+          "source": "audio.true_peak_dbtp",
+          "type": "float",
+          "default": -1.0,
+          "unit": "dBTP",
+          "note": "Estimated inter-sample peak level via 4x oversampled reconstruction filter.",
+          "animatable": false,
+          "control": "decimal",
+          "evaluation": "project",
+          "min": -144.0,
+          "max": 6.0
+        }
+      },
+      "adapter": null,
+      "processor": "Local dialogue and audio analysis",
+      "source": "lmmi.audio.SignalAnalysis"
+    },
+    "RoomEnvironment": {
+      "domain": "recording_environment_modeling",
+      "selector": "lmmiRoomEnvironment",
+      "description": "Recording Environment Model",
+      "props": {
+        "rt60S": {
+          "source": "room.rt60_s",
+          "type": "float",
+          "default": 0.35,
+          "unit": "s",
+          "note": "Reverberation time for sound pressure level to decay by 60 dB after source stops.",
+          "animatable": false,
+          "control": "decimal",
+          "evaluation": "project",
+          "min": 0.02,
+          "max": 20.0
+        },
+        "drrDb": {
+          "source": "room.drr_db",
+          "type": "float",
+          "default": 12.0,
+          "unit": "dB",
+          "note": "Direct-to-Reverberant energy Ratio separating direct source arrival from late reflections.",
+          "animatable": false,
+          "control": "decimal",
+          "evaluation": "project",
+          "min": -30.0,
+          "max": 40.0
+        },
+        "freqResponseCurve": {
+          "source": "mic.freq_response_curve",
+          "type": "list",
+          "default": [],
+          "unit": "dB_vs_Hz",
+          "note": "On-axis free-field frequency magnitude response characterizing microphone coloration.",
+          "animatable": false,
+          "control": "list",
+          "evaluation": "project",
+          "min": -30.0,
+          "max": 20.0
+        }
+      },
+      "adapter": null,
+      "processor": "Local dialogue and audio analysis",
+      "source": "lmmi.acoustic.RoomEnvironment"
+    },
+    "GlottalPhonationModel": {
+      "domain": "voice_identity",
+      "selector": "lmmiGlottalPhonationModel",
+      "description": "Glottal & Phonation Model",
+      "props": {
+        "f0Hz": {
+          "source": "voice.f0_hz",
+          "type": "float",
+          "default": 140.0,
+          "unit": "Hz",
+          "note": "Fundamental frequency of vocal fold vibration.",
+          "animatable": false,
+          "control": "decimal",
+          "evaluation": "project",
+          "min": 40.0,
+          "max": 2000.0
+        },
+        "spectralTiltDbOct": {
+          "source": "voice.spectral_tilt_db_oct",
+          "type": "float",
+          "default": -12.0,
+          "unit": "dB/oct",
+          "note": "Slope of the harmonic/spectral envelope across frequency; governs glottal closure abruptness.",
+          "animatable": false,
+          "control": "decimal",
+          "evaluation": "project",
+          "min": -30.0,
+          "max": 0.0
+        },
+        "hnrDb": {
+          "source": "voice.hnr_db",
+          "type": "float",
+          "default": 20.0,
+          "unit": "dB",
+          "note": "Harmonics-to-Noise Ratio measuring periodicity vs aperiodic glottal turbulence.",
+          "animatable": false,
+          "control": "decimal",
+          "evaluation": "project",
+          "min": -10.0,
+          "max": 45.0
+        },
+        "jitterPct": {
+          "source": "voice.jitter_pct",
+          "type": "float",
+          "default": 0.45,
+          "unit": "%",
+          "note": "Cycle-to-cycle relative variation in glottal pitch period T0.",
+          "animatable": false,
+          "control": "decimal",
+          "evaluation": "project",
+          "min": 0.0,
+          "max": 10.0
+        },
+        "shimmerDb": {
+          "source": "voice.shimmer_db",
+          "type": "float",
+          "default": 0.3,
+          "unit": "dB",
+          "note": "Cycle-to-cycle peak amplitude variation of vocal fold excitation.",
+          "animatable": false,
+          "control": "decimal",
+          "evaluation": "project",
+          "min": 0.0,
+          "max": 3.0
+        },
+        "breathinessNorm": {
+          "source": "voice.breathiness_norm",
+          "type": "float",
+          "default": 0.18,
+          "unit": "norm_0_1",
+          "note": "Normalized perceived breathiness driven by incomplete glottal closure and aspiration noise.",
+          "animatable": false,
+          "control": "decimal",
+          "evaluation": "project",
+          "min": 0.0,
+          "max": 1.0
+        },
+        "vocalWeightNorm": {
+          "source": "voice.vocal_weight_norm",
+          "type": "float",
+          "default": 0.5,
+          "unit": "norm_0_1",
+          "note": "Perceived thickness/mass of phonation (light/thin vs heavy/chest-dominant).",
+          "animatable": false,
+          "control": "decimal",
+          "evaluation": "project",
+          "min": 0.0,
+          "max": 1.0
+        },
+        "roughnessNorm": {
+          "source": "voice.roughness_norm",
+          "type": "float",
+          "default": 0.05,
+          "unit": "norm_0_1",
+          "note": "Perceived grit, rasp, or creak caused by subharmonics and 15-70 Hz amplitude modulation.",
+          "animatable": false,
+          "control": "decimal",
+          "evaluation": "project",
+          "min": 0.0,
+          "max": 1.0
+        },
+        "text": {
+          "type": "string",
+          "default": "…",
+          "note": "Original dialogue. Leave the ellipsis for no speech.",
+          "animatable": false,
+          "evaluation": "project",
+          "control": "text"
+        },
+        "start": {
+          "type": "float",
+          "default": 0,
+          "note": "Cue time in seconds",
+          "animatable": false,
+          "evaluation": "project",
+          "control": "decimal",
+          "min": 0,
+          "max": 86400
+        },
+        "pace": {
+          "type": "int",
+          "default": 165,
+          "note": "Speech rate in words per minute",
+          "animatable": false,
+          "evaluation": "project",
+          "control": "integer",
+          "min": 90,
+          "max": 240
+        },
+        "delivery": {
+          "type": "enum",
+          "default": "speech",
+          "note": "Speak or add sustained vibrato",
+          "animatable": false,
+          "evaluation": "project",
+          "control": "select",
+          "enum": [
+            "speech",
+            "singing"
+          ]
+        },
+        "accent": {
+          "type": "enum",
+          "default": "system",
+          "note": "Local voice or experimental Trinidad English pronunciation",
+          "animatable": false,
+          "evaluation": "project",
+          "control": "select",
+          "enum": [
+            "system",
+            "trinidadEnglish",
+            "trinidadElder"
+          ]
+        },
+        "emotion": {
+          "type": "enum",
+          "default": "neutral",
+          "note": "Phrase contour and spacing",
+          "animatable": false,
+          "evaluation": "project",
+          "control": "select",
+          "enum": [
+            "neutral",
+            "warm",
+            "quiet"
+          ]
+        },
+        "actorId": {
+          "type": "string",
+          "default": "unbound",
+          "note": "Stage actor ID for sample-aligned lip sync",
+          "animatable": false,
+          "evaluation": "project",
+          "control": "text"
+        },
+        "articulation": {
+          "type": "float",
+          "default": 1,
+          "note": "Jaw and lip motion strength",
+          "animatable": false,
+          "evaluation": "project",
+          "control": "decimal",
+          "min": 0,
+          "max": 1.5
+        },
+        "anticipationMs": {
+          "type": "float",
+          "default": 25,
+          "note": "Lead lip movement by milliseconds",
+          "animatable": false,
+          "evaluation": "project",
+          "control": "decimal",
+          "min": 0,
+          "max": 90
+        }
+      },
+      "adapter": null,
+      "processor": "Local dialogue and audio analysis",
+      "source": "lmmi.voice.GlottalPhonationModel"
+    },
+    "VocalTractFilter": {
+      "domain": "speech_synthesis",
+      "selector": "lmmiVocalTractFilter",
+      "description": "Vocal Tract Filter",
+      "props": {
+        "formantsHz": {
+          "source": "voice.formants_hz",
+          "type": "list",
+          "default": [
+            500.0,
+            1500.0,
+            2500.0,
+            3500.0
+          ],
+          "unit": "Hz",
+          "note": "Vocal tract acoustic resonance center frequencies [F1, F2, F3, F4].",
+          "animatable": false,
+          "control": "list",
+          "evaluation": "project",
+          "min": 150.0,
+          "max": 5500.0
+        },
+        "formantBandwidthsHz": {
+          "source": "voice.formant_bandwidths_hz",
+          "type": "list",
+          "default": [
+            80.0,
+            110.0,
+            160.0,
+            220.0
+          ],
+          "unit": "Hz",
+          "note": "Half-power (-3 dB) bandwidths [B1, B2, B3, B4] of vocal tract resonances.",
+          "animatable": false,
+          "control": "list",
+          "evaluation": "project",
+          "min": 20.0,
+          "max": 800.0
+        }
+      },
+      "adapter": null,
+      "processor": "Local dialogue and audio analysis",
+      "source": "lmmi.voice.VocalTractFilter"
+    },
+    "SingingPerformance": {
+      "domain": "singing_voice_synthesis",
+      "selector": "lmmiSingingPerformance",
+      "description": "Singing Performance Model",
+      "props": {
+        "f0Hz": {
+          "source": "voice.f0_hz",
+          "type": "float",
+          "default": 140.0,
+          "unit": "Hz",
+          "note": "Fundamental frequency of vocal fold vibration.",
+          "animatable": false,
+          "control": "decimal",
+          "evaluation": "project",
+          "min": 40.0,
+          "max": 2000.0
+        },
+        "vibratoRateHz": {
+          "source": "voice.vibrato_rate_hz",
+          "type": "float",
+          "default": 5.5,
+          "unit": "Hz",
+          "note": "Periodic pitch modulation rate during sustained singing notes.",
+          "animatable": false,
+          "control": "decimal",
+          "evaluation": "project",
+          "min": 0.0,
+          "max": 12.0
+        },
+        "vibratoDepthCents": {
+          "source": "voice.vibrato_depth_cents",
+          "type": "float",
+          "default": 50.0,
+          "unit": "cents",
+          "note": "Peak-to-peak pitch excursion of singing vibrato in cents (100 cents = 1 semitone).",
+          "animatable": false,
+          "control": "decimal",
+          "evaluation": "project",
+          "min": 0.0,
+          "max": 400.0
+        },
+        "breathinessNorm": {
+          "source": "voice.breathiness_norm",
+          "type": "float",
+          "default": 0.18,
+          "unit": "norm_0_1",
+          "note": "Normalized perceived breathiness driven by incomplete glottal closure and aspiration noise.",
+          "animatable": false,
+          "control": "decimal",
+          "evaluation": "project",
+          "min": 0.0,
+          "max": 1.0
+        },
+        "vocalWeightNorm": {
+          "source": "voice.vocal_weight_norm",
+          "type": "float",
+          "default": 0.5,
+          "unit": "norm_0_1",
+          "note": "Perceived thickness/mass of phonation (light/thin vs heavy/chest-dominant).",
+          "animatable": false,
+          "control": "decimal",
+          "evaluation": "project",
+          "min": 0.0,
+          "max": 1.0
+        }
+      },
+      "adapter": null,
+      "processor": "Local dialogue and audio analysis",
+      "source": "lmmi.voice.SingingPerformance"
+    },
+    "AuthorizedIdentity": {
+      "domain": "authorized_voice_reproduction",
+      "selector": "lmmiAuthorizedIdentity",
+      "description": "Authorized Voice Identity",
+      "props": {
+        "consentVerified": {
+          "source": "voice.consent_verified",
+          "type": "bool",
+          "default": false,
+          "unit": null,
+          "note": "Cryptographic/audit gate confirming explicit speaker authorization for cloning or duplication.",
+          "animatable": false,
+          "control": "toggle",
+          "evaluation": "project"
+        },
+        "f0Hz": {
+          "source": "voice.f0_hz",
+          "type": "float",
+          "default": 140.0,
+          "unit": "Hz",
+          "note": "Fundamental frequency of vocal fold vibration.",
+          "animatable": false,
+          "control": "decimal",
+          "evaluation": "project",
+          "min": 40.0,
+          "max": 2000.0
+        },
+        "formantsHz": {
+          "source": "voice.formants_hz",
+          "type": "list",
+          "default": [
+            500.0,
+            1500.0,
+            2500.0,
+            3500.0
+          ],
+          "unit": "Hz",
+          "note": "Vocal tract acoustic resonance center frequencies [F1, F2, F3, F4].",
+          "animatable": false,
+          "control": "list",
+          "evaluation": "project",
+          "min": 150.0,
+          "max": 5500.0
+        },
+        "spectralTiltDbOct": {
+          "source": "voice.spectral_tilt_db_oct",
+          "type": "float",
+          "default": -12.0,
+          "unit": "dB/oct",
+          "note": "Slope of the harmonic/spectral envelope across frequency; governs glottal closure abruptness.",
+          "animatable": false,
+          "control": "decimal",
+          "evaluation": "project",
+          "min": -30.0,
+          "max": 0.0
+        },
+        "hnrDb": {
+          "source": "voice.hnr_db",
+          "type": "float",
+          "default": 20.0,
+          "unit": "dB",
+          "note": "Harmonics-to-Noise Ratio measuring periodicity vs aperiodic glottal turbulence.",
+          "animatable": false,
+          "control": "decimal",
+          "evaluation": "project",
+          "min": -10.0,
+          "max": 45.0
+        }
+      },
+      "adapter": null,
+      "processor": "Local dialogue and audio analysis",
+      "source": "lmmi.voice.AuthorizedIdentity"
+    },
+    "SeparationResult": {
+      "domain": "audio_source_separation",
+      "selector": "lmmiSeparationResult",
+      "description": "Source Separation Result",
+      "props": {
+        "timeFreqMask": {
+          "source": "sep.time_freq_mask",
+          "type": "list",
+          "default": [],
+          "unit": "gain_0_1",
+          "note": "Complex or real-valued ideal ratio mask (IRM/cIRM) applied to mixture STFT.",
+          "animatable": false,
+          "control": "list",
+          "evaluation": "project",
+          "min": 0.0,
+          "max": 1.0
+        },
+        "phaseCoherence": {
+          "source": "sep.phase_coherence",
+          "type": "float",
+          "default": 0.85,
+          "unit": "norm_0_1",
+          "note": "Consistency between estimated STFT phase and instantaneous frequency derivative.",
+          "animatable": false,
+          "control": "decimal",
+          "evaluation": "project",
+          "min": 0.0,
+          "max": 1.0
+        },
+        "siSdrDb": {
+          "source": "qa.si_sdr_db",
+          "type": "float",
+          "default": 12.0,
+          "unit": "dB",
+          "note": "Scale-Invariant Signal-to-Distortion Ratio evaluating separation or reconstruction fidelity.",
+          "animatable": false,
+          "control": "decimal",
+          "evaluation": "project",
+          "min": -40.0,
+          "max": 60.0
+        }
+      },
+      "adapter": null,
+      "processor": "Local dialogue and audio analysis",
+      "source": "lmmi.sep.SeparationResult"
+    },
+    "AudioRestoration": {
+      "domain": "audio_restoration",
+      "selector": "lmmiAudioRestoration",
+      "description": "Audio Restoration Spec",
+      "props": {
+        "declipThreshold": {
+          "source": "restore.declip_threshold",
+          "type": "float",
+          "default": 0.99,
+          "unit": "linear_0_1",
+          "note": "Amplitude threshold above which samples are classified as clipped and cubic/AR-interpolated.",
+          "animatable": false,
+          "control": "decimal",
+          "evaluation": "project",
+          "min": 0.5,
+          "max": 1.0
+        },
+        "rt60S": {
+          "source": "room.rt60_s",
+          "type": "float",
+          "default": 0.35,
+          "unit": "s",
+          "note": "Reverberation time for sound pressure level to decay by 60 dB after source stops.",
+          "animatable": false,
+          "control": "decimal",
+          "evaluation": "project",
+          "min": 0.02,
+          "max": 20.0
+        },
+        "truePeakDbtp": {
+          "source": "audio.true_peak_dbtp",
+          "type": "float",
+          "default": -1.0,
+          "unit": "dBTP",
+          "note": "Estimated inter-sample peak level via 4x oversampled reconstruction filter.",
+          "animatable": false,
+          "control": "decimal",
+          "evaluation": "project",
+          "min": -144.0,
+          "max": 6.0
+        },
+        "siSdrDb": {
+          "source": "qa.si_sdr_db",
+          "type": "float",
+          "default": 12.0,
+          "unit": "dB",
+          "note": "Scale-Invariant Signal-to-Distortion Ratio evaluating separation or reconstruction fidelity.",
+          "animatable": false,
+          "control": "decimal",
+          "evaluation": "project",
+          "min": -40.0,
+          "max": 60.0
+        }
+      },
+      "adapter": null,
+      "processor": "Local dialogue and audio analysis",
+      "source": "lmmi.restore.AudioRestoration"
+    },
+    "AudioQualityReport": {
+      "domain": "audio_quality_evaluation",
+      "selector": "lmmiAudioQualityReport",
+      "description": "Audio Quality Evaluation Report",
+      "props": {
+        "loudnessLufs": {
+          "source": "audio.loudness_lufs",
+          "type": "float",
+          "default": -14.0,
+          "unit": "LUFS",
+          "note": "Integrated perceived loudness using K-weighting and absolute/relative gating.",
+          "animatable": false,
+          "control": "decimal",
+          "evaluation": "project",
+          "min": -70.0,
+          "max": 0.0
+        },
+        "truePeakDbtp": {
+          "source": "audio.true_peak_dbtp",
+          "type": "float",
+          "default": -1.0,
+          "unit": "dBTP",
+          "note": "Estimated inter-sample peak level via 4x oversampled reconstruction filter.",
+          "animatable": false,
+          "control": "decimal",
+          "evaluation": "project",
+          "min": -144.0,
+          "max": 6.0
+        },
+        "siSdrDb": {
+          "source": "qa.si_sdr_db",
+          "type": "float",
+          "default": 12.0,
+          "unit": "dB",
+          "note": "Scale-Invariant Signal-to-Distortion Ratio evaluating separation or reconstruction fidelity.",
+          "animatable": false,
+          "control": "decimal",
+          "evaluation": "project",
+          "min": -40.0,
+          "max": 60.0
+        },
+        "phaseCoherence": {
+          "source": "sep.phase_coherence",
+          "type": "float",
+          "default": 0.85,
+          "unit": "norm_0_1",
+          "note": "Consistency between estimated STFT phase and instantaneous frequency derivative.",
+          "animatable": false,
+          "control": "decimal",
+          "evaluation": "project",
+          "min": 0.0,
+          "max": 1.0
+        },
+        "hnrDb": {
+          "source": "voice.hnr_db",
+          "type": "float",
+          "default": 20.0,
+          "unit": "dB",
+          "note": "Harmonics-to-Noise Ratio measuring periodicity vs aperiodic glottal turbulence.",
+          "animatable": false,
+          "control": "decimal",
+          "evaluation": "project",
+          "min": -10.0,
+          "max": 45.0
+        }
+      },
+      "adapter": null,
+      "processor": "Local dialogue and audio analysis",
+      "source": "lmmi.qa.AudioQualityReport"
+    }
+  }
+}

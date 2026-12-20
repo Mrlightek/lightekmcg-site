@@ -9,6 +9,9 @@ import threading
 import uuid
 from lom import canonical, digest, require, check_document
 import lom_granny
+import lom_lci as lci
+import lci_service
+import lom_multimedia as multimedia
 import lom_members as members
 import lom_realism as realism
 import lom_styles as styles
@@ -30,6 +33,13 @@ for node,selector in styles.SELECTORS.items():
 # Generate Kaiso selectors from the same registry used by SQLite.
 for name,selector in realism.SELECTORS.items():
     MESSAGES[selector]=("Realism."+name,"project",())
+for node,obj in multimedia.TYPES.items():
+    require(obj["selector"] not in MESSAGES,"Duplicate multimedia selector")
+    MESSAGES[obj["selector"]]=(node,"project",())
+MESSAGES["lciReview"]=("Security.Review","project",())
+for node,selector in lci.CONCRETE.items():
+    require(selector not in MESSAGES,"Duplicate security selector")
+    MESSAGES[selector]=(node,"project",())
 TYPES={t:(s,p,ps) for s,(t,p,ps) in MESSAGES.items()}
 PORTS={
  "Scene.Link":({"project":"project"},"scene"),
@@ -55,6 +65,18 @@ PARAMS={
  "Object.Inherit":({"overrides"},{"id"}),"Scene.Prepare":({"segment"},set()),
  "Environment.Set":({"recipe","seed"},set()),"Performance.Direct":({"profile"},set()),
  "Camera.Coverage":({"profile","lensScale"},set()),"Production.Output":({"title"},set()),"Character.Artistry":({"object","name"},{"preset","source","edits","characterType"}),"Film.Human":({"object","name","age"},{"design","characterType"}),"Film.Bind":(set(),{"shot"}),"Film.Perform":({"object"},{"blend","expressions","cloth"}),"Film.Retarget":({"object","motion"},{"mapping"}),"Film.Contact":({"object","contact"},set()),"Film.Atmosphere":({"center","size","color","density"},{"anisotropy","field"}),"Film.Set":({"template"},{"replace","shot","object"})}
+PORTS["Security.Review"]=({"project":"project"},"scene")
+PARAMS["Security.Review"]=({"capability"},{"settings"})
+for node in lci.CONCRETE:
+    PORTS[node]=({"project":"project"},"scene")
+    PARAMS[node]=({"id"},set(lci.FIELDS[node])-{"id","type","schema_version"})
+for node,obj in multimedia.TYPES.items():
+    PORTS[node]=({"project":"project"},"scene")
+    required={"bind"} if obj["adapter"]=="rig" else set()
+    optional=set(obj["props"])
+    if not obj["adapter"]:optional.add("id")
+    if obj["adapter"]=="lens":optional.add("bind")
+    PARAMS[node]=(required,optional)
 for node in styles.SELECTORS:
     PORTS[node]=({"project":"project"},"scene")
     PARAMS[node]=(set(),styles.OPTIONS) if node=="Production.Style" else ({"style"},{"bind","overrides"})
@@ -87,7 +109,16 @@ def option_paths(method):
             if isinstance(spec,set):options[prefix+field]=sorted(spec)
             elif spec is bool:options[prefix+field]=(True,False)
 
-    if node=="Realism.Preset":options["name"]=realism.PRESETS
+    if node=="Security.Review":
+        options["capability"]=lci_service.REVIEWS
+        options["settings.profile"]=[p["profile_key"] for p in lci.SPEC["profiles"]]
+    elif node in lci.CONCRETE:
+        for key,f in lci.FIELDS[node].items():
+            item=f.get("items",f)
+            if "enum" in item:options[key]=item["enum"]
+    elif node in multimedia.TYPES:
+        options.update({k:v["enum"] for k,v in multimedia.TYPES[node]["props"].items() if "enum" in v})
+    elif node=="Realism.Preset":options["name"]=realism.PRESETS
     elif node.startswith("Realism."):component(node.split(".")[1],"")
     elif node=="Character.Style":character("")
     elif node=="Production.Style":
@@ -121,7 +152,7 @@ def option_paths(method):
         from lom import TYPES as object_types, FORMATS
         # Minimal headless builds can omit the film and asset-library adapters.
         from importlib.util import find_spec
-        kinds=set(object_types.values())|set(FORMATS.values())
+        kinds=set(lci.TYPES)|set(multimedia.TYPES)|set(object_types.values())|set(FORMATS.values())
         if find_spec("film_scene"):
             from film_scene import TYPES as film_types
             kinds.update(film_types.values())
@@ -363,6 +394,7 @@ class Parser:
                     params["category"]=bound["kind"]
                     if "slot" in target:params.update(slot=target["slot"],material=target["label"])
                 binding="object" if kind in ("Film.Perform","Film.Retarget","Film.Contact") else "bind"
+                if bound["kind"] in multimedia.TYPES or bound["kind"] in lci.CONCRETE:binding="id"
                 require(binding not in params,"The receiver supplies its object ID.")
                 params[binding]=bound["id"]
             self.accept(";");seen.add(ident)
@@ -373,7 +405,7 @@ def port_accepts(kind,want,actual):
     if actual==want:return True
     if kind in ("Film.Perform","Film.Retarget","Film.Contact") and actual=="project":return True
     accepts_scene=(kind in ("Character.Artistry","Character.Style","Scene.EditObject","Scene.Link","Scene.Unlink")
-                   or kind in styles.SELECTORS or kind.startswith("Realism."))
+                   or kind=="Security.Review" or kind in lci.CONCRETE or kind in multimedia.TYPES or kind in styles.SELECTORS or kind.startswith("Realism."))
     if accepts_scene and want=="project" and actual=="scene":return True
     return want=="object" and actual not in {"project","scene","environment","document"}
 
@@ -391,6 +423,7 @@ def validate(graph):
         require(type(n["inputs"]) is dict and n["inputs"].keys()==PORTS[n["type"]][0].keys() and all(type(x) is str for x in n["inputs"].values()),"Wrong input ports for "+n["type"])
         if n["type"] in ("Character.Artistry","Film.Human") and "characterType" in p:
             require(p["characterType"] in realism.STYLES["types"],"Unknown character type")
+        if n["type"] in multimedia.TYPES:multimedia.params(n["type"],p,partial=True)
         if n["type"] in styles.SELECTORS:styles.normalize(n["type"],p)
         if n["type"]=="Character.Style":realism.style_params(p)
         if n["type"]=="Realism.Preset":
@@ -507,7 +540,21 @@ def evaluate(engine,db,graph):
             fingerprints[k]=fingerprint
         # Always revalidate source membership, including on a cache hit.
         changes=None
-        if kind in styles.SELECTORS:
+        if kind=="Security.Review":
+            plan=lci_service.validate_plan(dict(capability=p["capability"],settings=p.get("settings",{})))
+            value=dict(values[inputs["project"]],lciReview=plan)
+            fingerprints[k]=fingerprint=digest([fingerprint,lci.SHA])
+            hit=False
+        elif kind in lci.CONCRETE:
+            fingerprints[k]=fingerprint=digest([fingerprint,lci.SHA])
+            value=lci.apply(values[inputs["project"]],kind,p)
+            hit=False
+        elif kind in multimedia.TYPES:
+            fingerprint=digest([fingerprint,multimedia.SHA,k])
+            fingerprints[k]=fingerprint
+            value=multimedia.apply(values[inputs["project"]],kind,p,k)
+            hit=False
+        elif kind in styles.SELECTORS:
             value,changes=styles.apply_document(values[inputs["project"]],kind,p)
             hit=False
         elif kind in ("Scene.Link","Scene.Unlink"):
@@ -736,6 +783,9 @@ def language_help(starters=None):
     for name,(kind,port,extras) in MESSAGES.items():
         required,optional=PARAMS[kind]
         component=realism.OBJECTS.get(kind.split(".")[-1],{}) if kind.startswith("Realism.") else {}
+        if kind in multimedia.TYPES:
+            component=multimedia.TYPES[kind]
+            descriptions[name]=component["description"]+(" · Applies supplied Studio controls" if component["adapter"] else " · "+component["processor"])
         implied={key for key,spec in component.get('props',{}).items() if 'default' not in spec and spec['type'] not in ('ref','asset')}
         required,optional=required|implied,optional-implied
         domain=kind.split(".")[0].lower()
@@ -749,6 +799,19 @@ def language_help(starters=None):
         methods[name]=dict(sequence=kind in styles.SELECTORS or kind in ("Project.Source","Production.Output"),receiver=port,accepts=accepts,inputs=PORTS[kind][0],output=PORTS[kind][1],enums=enums,lists=lists,kind=kind,root=port is None,required=sorted(required)+list(extras),
             optional=sorted(optional),choices=choices,fields=component.get("props",{}),
             description=descriptions.get(name,"Configure "+kind.replace("."," ")+" in the local composition."))
+        if kind=="Security.Review":
+            methods[name].update(domain="LCI",description="Stage a local record review. Apply and authorize separately.",
+                fields={"capability":{"type":"enum","enumDocs":{k:lci_service.CAPS[k]["summary"] for k in lci_service.REVIEWS}},
+                    "settings":{"type":"map","note":"Optional profile and owner-supplied policy parameters"}})
+        if kind in lci.CONCRETE:
+            spec=lci.describe(kind)
+            for key in ("type","schema_version"):spec["fields"].pop(key,None)
+            methods[name].update(spec,domain="LCI · "+lci.TYPES[kind]["domain"],binding="security",
+                description=spec["ide"]["summary"]+" Local record only.",
+                lists=[key for key in enums if spec["fields"][key]["type"]=="list"])
+        if kind in multimedia.TYPES:
+            methods[name]["domain"]=component["domain"]
+            methods[name]["binding"]=component["adapter"] or "processor"
     if starters:
         method=methods["productionStyle"]
         method["optional"].append("template")

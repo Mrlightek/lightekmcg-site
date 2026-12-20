@@ -10,7 +10,7 @@ from png_verify import SIGNATURE, verify_png
 from validate_shot_pipeline import require
 
 
-def encoding_frames(source, output, ffmpeg, run, rate, *, audio=(), audio_offset=0, size=None):
+def encoding_frames(source, output, ffmpeg, run, rate, *, audio=(), audio_offset=0, size=None, delivery=None):
     """Verify and stage the complete ordered sequence before starting H.264/AAC."""
     output.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=output.parent, prefix=".png-mux-") as name:
@@ -36,10 +36,14 @@ def encoding_frames(source, output, ffmpeg, run, rate, *, audio=(), audio_offset
             tracks.append(f"[{index+2}:a]atrim=start={float(audio_offset):.12f},asetpts=PTS-STARTPTS[a{index}]")
         mixes = "[silence]" + "".join(f"[a{index}]" for index in range(len(audio)))
         graph = ";".join([*tracks, f"{mixes}amix=inputs={1+len(audio)}:duration=first:normalize=0[mix]"])
-        planned = folder / "video.mp4"
+        options=["-c:v","libx264","-threads","2","-pix_fmt","yuv420p","-c:a","aac","-movflags","+faststart"]
+        if delivery:
+            from film.lmmi_delivery import encoding
+            ext,options=encoding(**delivery)
+            require(output.suffix=="."+ext,"PNG assembly","Container mismatch")
+        planned = folder / ("video"+output.suffix)
         run([*args, "-filter_complex_threads", "1", "-filter_complex", graph, "-map", "0:v:0", "-map", "[mix]",
-             "-t", duration, "-c:v", "libx264", "-threads", "2", "-pix_fmt", "yuv420p", "-c:a", "aac",
-             "-movflags", "+faststart", str(planned)])
+             "-t", duration, *options, str(planned)])
         planned.replace(output)
     return count
 

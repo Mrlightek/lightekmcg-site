@@ -1,0 +1,100 @@
+{
+  "schema_version": "2.0.0",
+  "diagnostics": [
+    {
+      "symptom": "robotic",
+      "measurable_features": [
+        "voice.jitter_pct < 0.1",
+        "voice.shimmer_db < 0.08",
+        "flat f0 variance"
+      ],
+      "root_cause": "Overly periodic glottal excitation and quantized pitch contour.",
+      "remediation_ops": [
+        "inject_pink_f0_micro_perturbation",
+        "add_natural_shimmer_0.25dB",
+        "smooth_f0_intonation_curve"
+      ]
+    },
+    {
+      "symptom": "overly_smooth",
+      "measurable_features": [
+        "voice.hnr_db > 30",
+        "low high-freq aspiration energy",
+        "loss of consonant transients"
+      ],
+      "root_cause": "Neural vocoder over-smoothing or aggressive spectral gating.",
+      "remediation_ops": [
+        "blend_shaped_aspiration_noise",
+        "restore_transient_sibilance_band",
+        "reduce_spectral_smoothing"
+      ]
+    },
+    {
+      "symptom": "distant",
+      "measurable_features": [
+        "room.drr_db < 4.0",
+        "room.rt60_s > 0.7"
+      ],
+      "root_cause": "Excessive diffuse room reflections masking direct vocal cues.",
+      "remediation_ops": [
+        "apply_wpe_dereverberation",
+        "boost_direct_path_transient_contrast",
+        "apply_high_pass_mud_cut"
+      ]
+    },
+    {
+      "symptom": "breathy",
+      "measurable_features": [
+        "voice.breathiness_norm > 0.55",
+        "voice.hnr_db < 10.0",
+        "voice.spectral_tilt_db_oct < -17.0"
+      ],
+      "root_cause": "Excessive aspiration noise or overly steep glottal return phase.",
+      "remediation_ops": [
+        "reduce_aspiration_noise_mix",
+        "flatten_spectral_tilt_by_3_to_5_dB_oct",
+        "increase_harmonic_closure_gain"
+      ]
+    },
+    {
+      "symptom": "metallic",
+      "measurable_features": [
+        "sep.phase_coherence < 0.55",
+        "voice.formant_bandwidths_hz < 35.0"
+      ],
+      "root_cause": "Phase-vocoder phasiness, mask musical noise, or overly narrow formant poles.",
+      "remediation_ops": [
+        "apply_phase_locking_istft",
+        "widen_formant_bandwidths_20pct",
+        "suppress_isolated_tf_musical_noise"
+      ]
+    },
+    {
+      "symptom": "muffled",
+      "measurable_features": [
+        "audio.spectral_centroid_hz < 900.0",
+        "voice.spectral_tilt_db_oct < -18.0"
+      ],
+      "root_cause": "High-frequency roll-off or low-pass filtering above 3 kHz.",
+      "remediation_ops": [
+        "apply_gentle_high_shelf_3_to_8khz",
+        "compensate_mic_freq_response_curve",
+        "exciter_harmonic_extension"
+      ]
+    },
+    {
+      "symptom": "emotionally_unnatural",
+      "measurable_features": [
+        "narrow f0 range",
+        "uniform syllable duration",
+        "static voice.vocal_weight_norm"
+      ],
+      "root_cause": "Decoupled prosody, flat dynamic contour, and static phonation across phrases.",
+      "remediation_ops": [
+        "drive_prosody_from_emotion_vector",
+        "modulate_vocal_weight_and_tilt_on_stress",
+        "add_micro_pauses_and_breath_intakes"
+      ]
+    }
+  ]
+}

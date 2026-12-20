@@ -1,3 +1,4 @@
+import {delivery as lmmiDelivery} from './lmmi-engine.mjs';
 import {mountBoard,inputsFor,parameterEditor,addOperation} from './kaiso-board.mjs';
 import {mountKaisoHelp} from './kaiso-help.mjs';
 import {mountFilmStage} from "./film-stage.mjs";
@@ -426,8 +427,16 @@ export function installObjectBrowser({send,desktopRender,canEncode,current,ensur
             name.value=node.id;msg('Choose a unique Kaiso identifier.');return;
           }
           const next=read();
+          const renamed=next.nodes.find(n=>n.id===node.id);
+          const originalKey=renamed.params.id??node.id;
           for(const n of next.nodes){
             if(n.id===node.id)n.id=id;
+            if(originalKey===node.id&&renamed.params.id==null){
+              const method=Object.values(help.methods).find(m=>m.kind===n.type);
+              for(const [field,spec] of Object.entries(method.fields)){
+                if(spec.target===node.type&&n.params[field]===node.id)n.params[field]=id;
+              }
+            }
             for(const k in n.inputs)if(n.inputs[k]===node.id)n.inputs[k]=id;
           }
           if(next.output===node.id)next.output=id;
@@ -445,7 +454,8 @@ export function installObjectBrowser({send,desktopRender,canEncode,current,ensur
           input.value=from;input.onchange=()=>{node.inputs[port]=input.value;clear();};label.append(input);card.append(label);
         }
         const method=Object.values(help.methods).find(m=>m.kind===node.type);
-        const editor=parameterEditor(method,node.params,el,()=>clear(),help);
+        if(method.binding)card.append(el("small",method.domain+" · "+method.description));
+        const editor=parameterEditor(method,node.params,el,()=>clear(),help,graph);
         card.append(editor.form);
         node._read=editor.read;
         if(node.type==='Production.Style')card.append(btn('Save as starter',async()=>{
@@ -518,7 +528,7 @@ export function installObjectBrowser({send,desktopRender,canEncode,current,ensur
     const help=await call('kaisoHelp',{revision:selected.revision});
     for(const [key,m] of Object.entries(help.methods).sort(([a],[b])=>a.localeCompare(b))){
       if(selected.kind==='Editorial.Sequence'&&!m.sequence)continue;
-      operations.add(new Option(key+' · '+m.kind,key));
+      operations.add(new Option(m.binding?m.domain+' · '+key+(m.binding==='processor'?' (LMMI)':' (Studio)'):key+' · '+m.kind,key));
     }
     operations.onchange=()=>description.textContent=help.methods[operations.value].description;
     operations.onchange();
@@ -571,7 +581,7 @@ export function installObjectBrowser({send,desktopRender,canEncode,current,ensur
               const cleanup=new MutationObserver(()=>{if(!player.isConnected){URL.revokeObjectURL(url);cleanup.disconnect();}});
               cleanup.observe(detail,{childList:true,subtree:true});
               screening.replaceChildren(player,el('small','Studio stage · revision '+selected.revision+' · '+t.toFixed(2)+' s'),
-                btn('Save render',()=>downloadFile(media,mode==='still'?'Studio-frame.png':'Studio-clip.mp4')));
+                btn('Save render',()=>downloadFile(media,mode==='still'?'Studio-frame.png':'Studio-clip.'+(lmmiDelivery(snapshot.document).master?.container??'mp4'))));
               screening.scrollIntoView({block:'nearest'});
             }));
           }
@@ -588,7 +598,7 @@ export function installObjectBrowser({send,desktopRender,canEncode,current,ensur
             if(!screening.isConnected)return;
           }
           if(job.status!=='completed')throw Error(job.error??job.status);
-          const file=mode==='clip'?'master.mp4':'preview.png';
+          const file=mode==='clip'?job.receipt.files.find(f=>f.startsWith('master.')):'preview.png';
           const {mime,data}=await send({action:'filmArtifact',job:job.job,file});
           const media=el(mode==='clip'?'video':'img');
           media.controls=true;media.style.width='100%';media.src='data:'+mime+';base64,'+data;
@@ -598,6 +608,62 @@ export function installObjectBrowser({send,desktopRender,canEncode,current,ensur
     }
     drawCards();
     mountKaisoHelp(section,code,help.methods,help.objects);
+    if(help.methods.lciNetworkDevice){
+      const catalog=el('details'),body=el('div');
+      catalog.append(el('summary','LCI · Security records and policy reference'),body);
+      section.insertBefore(catalog,code);
+      let loaded=false;
+      catalog.ontoggle=async()=>{
+        if(!catalog.open||loaded)return;
+        loaded=true;
+        try{
+          const {definition}=await send({action:'lciSchema'});
+          const category=el('select'),entry=el('select'),info=el('pre');
+          category.setAttribute('aria-label','LCI registry');
+          entry.setAttribute('aria-label','LCI definition');
+          info.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;max-height:25rem;overflow:auto';
+          const groups=Object.entries(definition).filter(([,value])=>value&&typeof value==='object');
+          for(const [key] of groups)category.add(new Option(key.replaceAll('_',' '),key));
+          category.onchange=()=>{
+            const rows=Object.entries(definition[category.value]);
+            entry.replaceChildren();
+            rows.forEach(([key,v],index)=>entry.add(new Option(v?.id??v?.name??key,String(index))));
+            entry.onchange=()=>{info.textContent=JSON.stringify(rows[entry.selectedIndex]?.[1],null,2);};
+            entry.onchange();
+          };
+          category.value='object_types';category.onchange();
+          body.replaceChildren(el('p','Local records only. Capability descriptions do not execute changes.'),category,entry,info);
+          if(help.reviewPlan){
+            const credential=el('input'),ticket=el('input'),result=el('pre');
+            credential.type='password';credential.autocomplete='off';credential.placeholder='Local credential';
+            ticket.placeholder='Request ID';
+            result.style.whiteSpace='pre-wrap';
+            const perform=async operation=>{
+              const secret=credential.value;
+              credential.value='';
+              const reply=await call('lciAuthorize',{operation,revision:selected.revision,credential:secret,
+                ...(ticket.value.trim()?{requestId:ticket.value.trim()}:{})});
+              if(reply.requestId)ticket.value=reply.requestId;
+              result.textContent=JSON.stringify(reply,null,2);
+            };
+            body.append(el('strong','Saved review · '+help.reviewPlan.capability),
+              el('small',selected.id+' · revision '+selected.revision+' · '+help.reviewPermission),
+              el('pre',JSON.stringify(help.reviewPlan.settings,null,2)),
+              el('small','Re-enter a local credential for each step. Approval requires a different principal.'),
+              credential,ticket,btn('Request review',()=>perform('request')),
+              btn('Approve saved review',()=>perform('approve')),btn('Run once',()=>perform('run')),
+              btn('Verify audit history',()=>perform('audit')),btn('Halt reviews',()=>perform('halt')),result);
+          }
+          for(const r of help.securityReview??[]){
+            body.append(el('p',r.id+' · '+(r.profiles.join(', ')||'No matching profile')+
+              (r.unbound.length?' · Needs '+r.unbound.join(', '):'')));
+          }
+          for(const s of help.securitySuggestions??[]){
+            body.append(el('small',s.id+' · '+s.targets.join(', ')+' · '+s.condition));
+          }
+        }catch(error){loaded=false;body.textContent=error.message;}
+      };
+    }
     if(help.links?.length){
       const links=el('details');links.open=true;
       links.append(el('summary','Live property links'));
@@ -611,11 +677,15 @@ export function installObjectBrowser({send,desktopRender,canEncode,current,ensur
       section.insertBefore(links,code);
     }
     const {definition,selectors}=await send({action:'realismSchema'});
-    for(const name of Object.keys(definition.objects))picker.add(new Option(name,name));
+    const objects={...definition.objects};
+    for(const method of Object.values(help.methods)){
+      if(method.binding)objects[method.kind]={props:method.fields,description:method.description};
+    }
+    for(const name of Object.keys(objects))picker.add(new Option(name,name));
     picker.onchange=()=>{
       const name=picker.value;
-      reference.replaceChildren(el('p',definition.schema+' · '+selectors[name]));
-      for(const [key,s] of Object.entries(definition.objects[name].props)){
+      reference.replaceChildren(el('p',objects[name].description??(definition.schema+' · '+selectors[name])));
+      for(const [key,s] of Object.entries(objects[name].props)){
         const description=[s.type,s.unit,s.animatable?'keyable':'',
           s.min!==undefined?'limits '+s.min+' to '+s.max:'',
           s.plausible?'suggested '+s.plausible.join(' to '):'',

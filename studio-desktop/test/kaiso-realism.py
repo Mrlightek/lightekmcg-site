@@ -20,7 +20,7 @@ with tempfile.TemporaryDirectory() as temp:
     d.update(stage3d=dict(objects=[],sky='#000000',floor='#ffffff',light=75))
     src=act('import',document=d)['project']
     with engine.connect() as db:
-        assert db.execute('SELECT count(*),sum(animatable) FROM lom_properties').fetchone()[:]==(466,33)
+        assert db.execute('SELECT count(*),sum(animatable) FROM lom_properties WHERE schema_id=?',(r.VERSION,)).fetchone()[:]==(466,33)
     pin=json.dumps(dict(project=src['id'],commit=src['head']))
     rows=['workflow Studio {','let source = [LOM project: '+pin+'];',
           'let start = [source preset: {"name":"cinematic_stylized_granny"}];']

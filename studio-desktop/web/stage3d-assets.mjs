@@ -288,8 +288,8 @@ export function solveRigPose(rig,clip,time,pose,poses,ik=[],yaws,blend) {
     }
     if(!chain.includes(rule.root))continue;
     const goal=lerp(positionOf(world(rule.tip)),rule.target,rule.influence);
-    for(let iteration=0;iteration<24;iteration++){
-      if(Math.hypot(...vectorSubtract(goal,positionOf(world(rule.tip))))<.0001)break;
+    for(let iteration=0;iteration<Math.min(512,rule.iterations??24);iteration++){
+      if(Math.hypot(...vectorSubtract(goal,positionOf(world(rule.tip))))<(rule.tolerance??.0001))break;
       for(const joint of chain){
         const origin=world(joint), pivot=positionOf(origin), end=positionOf(world(rule.tip));
         const from=inverseDirection(origin,vectorSubtract(end,pivot)),to=inverseDirection(origin,vectorSubtract(goal,pivot));
@@ -311,8 +311,17 @@ export function poseRig(rig,clip,time,pose,poses,morphWeights={},ik=[],yaws,blen
   return rig.parts.map(part=>{
     const placement=world(part.node),palette=palettes[part.skin];
     const activeMorphs=(part.morphs??[]).filter(target=>morphWeights[target.name]>0);
+    const lips=rig.nodes[part.node].name?.startsWith('Lip ')&&morphWeights.mouth;
     const points=part.points.map((vertex,i)=>{
       const point=activeMorphs.reduce((p,target)=>p.map((n,axis)=>n+target.deltas[i][axis]*morphWeights[target.name]),vertex);
+      if(lips){
+        const {round,spread,seal}=lips;
+        const x=point[0]+.0028,u=Math.min(1,Math.abs(x)/.076),w=1-u*u;
+        const dx=x*(.105*spread-.26*round);
+        point[0]+=dx;
+        point[1]-=.12*dx;
+        point[2]+=w*(.013*round+.003*seal-.002*spread);
+      }
       let p;
       if(palette){
         const weights=part.weights[i],total=weights.reduce((a,b)=>a+b,0);
@@ -365,7 +374,7 @@ export function curveAt(keys,time){
 // Viewport and native renderer consume the same canonical performance curves.
 export function poseRigForObject(object,time){
   const elapsed=Math.max(0,time-(object.clipStart??0))*(object.clipRate??1);
-  const morphs={...object.morphWeights};
+  const morphs={...object.morphWeights,mouth:object.mouth};
   for(const [name,keys] of Object.entries(object.filmExpressions??{}))morphs[name]=curveAt(keys,time);
   const b=object.filmBlend,blend=b?{clip:b.clip,weight:curveAt(b.keys,time)}:undefined;
   return poseRig(object.rig,object.clip??-1,elapsed,object.pose,object.jointRolls,morphs,object.ik,object.jointYaws,blend);

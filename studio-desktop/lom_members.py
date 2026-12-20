@@ -1,6 +1,7 @@
 """Read-only, revision-scoped Kaiso member index and bounded scene edits."""
 from copy import deepcopy
 import re
+import lom_lci as lci
 from lom import require
 from lom_realism import GROUP,SELECTORS,OBJECTS
 
@@ -29,6 +30,7 @@ def entries(doc):
             "actor":doc.get("actors",[]),"shot":doc.get("shots",[])}
 
 def index(doc):
+    from lom_multimedia import TYPES as multimedia
     result={}
     def specs_for(obj):
         key=obj.get("component")
@@ -106,8 +108,26 @@ def index(doc):
                 methods.update({SELECTORS[t]:SELECTORS[t] for t in GROUP if SELECTORS[t] not in fields})
             elif kind=="shot":methods["cameraStyle"]="cameraStyle"
             else:methods["propStyle"]="propStyle"
+            for spec in multimedia.values():
+                if (spec['adapter']=='lens' and kind=='shot') or (spec['adapter']=='rig' and kind=='stage' and obj.get('rig')):
+                    methods[spec['selector']]=spec['selector']
             result[alias]=dict(id=obj["id"],kind=kind,label=obj.get("name",obj["id"]),
                                members=fields,methods=methods)
+    for row in doc.get('lci',{}).get('records',[]):
+        kind=row['type']
+        spec=lci.describe(kind)
+        fields={k:dict(v,label=k,**({'value':row[k]} if k in row else {})) for k,v in spec['fields'].items()}
+        for member in spec['functions']+spec['relations']:
+            fields.setdefault(member['name'],dict(label=member['name'],type='descriptor',note=member['description']))
+        selector=lci.CONCRETE[kind]
+        result[unique(symbol(row['id']),result)]=dict(id=row['id'],kind=kind,label=row['name'],
+            methods={selector:selector},members=fields)
+    for row in doc.get('lmmi',{}).get('specifications',[]):
+        spec=multimedia[row['kind']]
+        alias=unique(symbol(row['id']),result)
+        fields={key:dict(spec['props'][key],value=value,label=key) for key,value in row['values'].items()}
+        result[alias]=dict(id=row['id'],kind=row['kind'],label=row['id'],members=fields,
+                           methods={spec['selector']:spec['selector']})
     return result
 
 def read(objects,root,path):

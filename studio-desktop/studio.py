@@ -278,7 +278,7 @@ class StudioHandler(SimpleHTTPRequestHandler):
                 request = json.loads(body)
                 if isinstance(request, dict) and "lom" in request:
                     operation = request["lom"]
-                    if not isinstance(operation, dict) or operation.get("action") not in ("list", "studioOriginals", "kaisoHelp", "verandaPrograms", "productionStyles", "readProductionStyle", "planProductionStyle", "planCharacterStyle", "characterStyles", "realismSchema", "reusableObjects", "query", "inspect", "history", "previewPatch", "planProduction", "previewProgram", "previewGraph", "readGraph", "previewRebase"):
+                    if not isinstance(operation, dict) or operation.get("action") not in ("list", "studioOriginals", "kaisoHelp", "lciSchema", "lciValidate", "verandaPrograms", "productionStyles", "readProductionStyle", "planProductionStyle", "planCharacterStyle", "characterStyles", "realismSchema", "reusableObjects", "query", "inspect", "history", "previewPatch", "planProduction", "previewProgram", "previewGraph", "readGraph", "previewRebase"):
                         raise ValueError("Review object mutations using the Studio object transaction service.")
                     self.send_json(lom.act(operation))
                 elif isinstance(request, dict) and "library" in request:
@@ -731,8 +731,19 @@ try {
             frames = sorted(job.glob("frame-*.png"))
             if len(frames) != int(count) or any(path.name != f"frame-{i:06d}.png" for i, path in enumerate(frames)):
                 raise ValueError("PNG sequence has missing or unexpected frames.")
-            encoding_frames(frames, out, ffmpeg, lambda cmd: run(cmd, timeout=1800), rate, audio=[audio])
-            self.send_file(out, "video/mp4")
+            settings=None
+            mime="video/mp4"
+            if "delivery" in query:
+                from film.lmmi_delivery import encoding,MIME
+                settings=json.loads(query["delivery"][0])
+                if (type(settings)!=dict or set(settings)!={"master","threads"}
+                    or type(settings["master"])!=dict):
+                    raise ValueError("Invalid delivery.")
+                ext,_=encoding(**settings)
+                out=job/("cut."+ext)
+                mime=MIME[ext]
+            encoding_frames(frames, out, ffmpeg, lambda cmd: run(cmd, timeout=1800), rate, audio=[audio],delivery=settings)
+            self.send_file(out, mime)
             shutil.rmtree(job)
             return
         run([ffmpeg, "-nostdin", "-y", "-v", "error", "-threads", "2", "-r", rate, "-f",

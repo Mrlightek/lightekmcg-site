@@ -17,6 +17,9 @@ import sqlite3
 import sys
 import uuid
 import lom_realism as realism
+import lom_lci as lci
+import lci_service
+import lom_multimedia as multimedia
 import lom_styles as styles
 
 SCHEMA = "lightek.object-engine/1"
@@ -110,6 +113,9 @@ def check_document(doc):
     if isinstance(doc.get("stage3d"),dict) and "frameLinks" in doc["stage3d"]:
         from film.frame_links import compile_links
         compile_links(doc["stage3d"])
+    if "lciReview" in doc:lci_service.validate_plan(doc["lciReview"])
+    if "lci" in doc:lci.validate(doc["lci"])
+    if "lmmi" in doc:multimedia.validate(doc)
     if "propertyLinks" in doc:
         from lom_members import resolve
         resolve(doc)
@@ -194,6 +200,8 @@ def type_of(path, doc, root_type):
     if isinstance(doc.get("format"),str) and doc["format"] in FORMATS:return FORMATS[doc["format"]]
     keys=[x[1] for x in path if x[0]=="field"]
     key=keys[-1] if keys else ""
+    if keys[-2:]==["lci","records"]:return doc["type"]
+    if keys[-2:]==["lmmi","specifications"] and doc.get("kind") in multimedia.TYPES:return doc["kind"]
     if key=="frameLinks":return "Dependency.Frame"
     if key=="propertyLinks":return "Dependency.Property"
     if key=="productionStyle":return "Production.Style"
@@ -259,9 +267,11 @@ class Engine:
         try:
             db.execute("PRAGMA foreign_keys=ON")
             db.execute("PRAGMA journal_mode=WAL")
-            db.executescript(DDL)
+            db.executescript(DDL+lci_service.DDL)
             db.execute("INSERT OR IGNORE INTO lom_meta VALUES('schema',?)",(SCHEMA,))
             realism.register(db)
+            multimedia.register(db)
+            lci.register(db)
             styles.register(db)
             db.commit()
             require(db.execute("SELECT value FROM lom_meta WHERE key='schema'").fetchone()[0]==SCHEMA,
@@ -319,9 +329,11 @@ class Engine:
                         sha=hashlib.sha256(raw).hexdigest();assets.setdefault(sha,raw)
                         return ["asset",sha,prefix]
             return ["scalar",v]
+        embedded={}
         def walk(v,path):
             require(len(path)<100,"Composition hierarchy exceeds 100 levels.")
-            oid=make_id(path);kind=type_of(path,v,root_type)
+            oid=make_id(path);kind=embedded.get(id(v)) or type_of(path,v,root_type)
+            if kind in lci.CONCRETE:lci.index_values(v,kind,embedded)
             links=[];body={k:value(x,path+[["field",k]],links,[k]) for k,x in sorted(v.items())}
             fallback=path[-1][1] if path and path[-1][0]=="field" else kind.split(".")[-1]
             nodes[oid]=(kind,name_of(v,str(fallback)),body,links,v,path)
@@ -341,8 +353,12 @@ class Engine:
             return None
         spatial={}
         components={}
+        security={}
+        plans={}
         actors={};bones={};motions={};sources={};scenes={};procedures={};surfaces={}
         for oid,(kind,name,body,links,source,path) in nodes.items():
+            if kind in lci.CONCRETE:security[(scope(path,"lci"),source["id"])]=oid
+            if kind in multimedia.TYPES:plans[(scope(path,"lmmi"),source["id"])]=oid
             if kind.startswith("Realism."):
                 components[(scope(path,"realism"),source["id"])]=oid
             if kind=="Rig.Skeleton3D":
@@ -359,6 +375,17 @@ class Engine:
             if kind=="Composition.Node" and scope(path,"lomComposition") and isinstance(source.get("id"),str):procedures[(scope(path,"lomComposition"),source["id"])]=oid
         for oid,(kind,name,body,links,source,path) in nodes.items():
             scene=scene_scope(path);rig=scope(path,"chibiRig")
+            if kind in lci.CONCRETE:
+                for field,ref,_ in lci.references(source):
+                    target=security.get((scope(path,"lci"),ref))
+                    if target:links.append((canonical([field,ref]),"lci."+field,target))
+            if kind in multimedia.TYPES:
+                for field,spec in multimedia.TYPES[kind]["props"].items():
+                    ref=source["values"].get(field)
+                    if spec["type"]=="ref" and ref is not None:
+                        target=plans.get((scope(path,"lmmi"),ref))
+                        require(target and nodes[target][0]==spec["target"],"Missing LMMI reference "+field)
+                        links.append((canonical(["values",field]),"referencesSpecification",target))
             if kind.startswith("Realism."):
                 for field,spec in realism.OBJECTS[source["component"]]["props"].items():
                     if field not in source:continue
@@ -458,6 +485,9 @@ class Engine:
     def save(self,db,row,doc,message):
         check_document(doc)
         require(FORMATS[doc["format"]]==row["kind"],"Document type cannot change.")
+        if db.execute("SELECT 1 FROM members m JOIN objects o ON o.id=m.object_id WHERE m.commit_id=? AND o.type LIKE 'lci.%' LIMIT 1",(row["head"],)).fetchone():
+            previous=self.materialize(db,row)
+            lci.preserve(previous.get('lci',{}),doc.get('lci',{}))
         commit=self.write_graph(db,row["id"],doc,row["head"],message)
         if commit!=row["head"]:
             db.execute("UPDATE projects SET head=?,revision=revision+1,title=?,redo='[]',updated=? WHERE id=?",
@@ -589,6 +619,11 @@ class Engine:
     def action(self,request):
         require(type(request) is dict,"Expected typed LOM request.")
         action=request.get("action")
+        if action=="lciAuthorize":return lci_service.handle(self,request)
+        if action=="lciSchema":
+            return dict(definition=json.loads(lci.RAW),digest=lci.SHA)
+        if action=="lciValidate":
+            return dict(valid=bool(lci.validate_record(request.get("record"),request.get("kind"))))
         if action=="syncKaiso":
             from lom_procedure import Parser,validate,source_code
             import lom_members
@@ -634,6 +669,12 @@ class Engine:
                     if row["kind"]=="Studio.Project":
                         document=self.materialize(db,row)
                         result["objects"]=lom_members.index(document)
+                        if "lciReview" in document:
+                            result["reviewPlan"]=document["lciReview"]
+                            result["reviewPermission"]=lci_service.CAPS[document["lciReview"]["capability"]]["required_permission"]
+                        if "lci" in document:
+                            result["securityReview"]=lci.review(document["lci"]["records"])
+                            result["securitySuggestions"]=lci.discover(document["lci"]["records"])
                         result["links"]=document.get("propertyLinks",[])
                         if sys.platform.startswith("linux") and document.get("stage3d") and document.get("use3D",True):
                             import shutil,ctypes.util
@@ -671,6 +712,8 @@ class Engine:
                         "overrides":{x["id"]:x["overrides"] for x in layers}}}
         if action=="characterStyles":
             return {"definition":json.loads(canonical(realism.STYLES))}
+        if action=="lmmiSchema":
+            return {"language":"Kaiso","digest":multimedia.SHA,"definition":json.loads(multimedia.RAW)}
         if action=="realismSchema":
             return {"language":"Kaiso","selectors":dict(realism.SELECTORS),"digest":realism.SHA,"definition":json.loads(canonical(realism.SPEC))}
         if action=="reusableObjects":

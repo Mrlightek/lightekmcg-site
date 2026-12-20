@@ -172,11 +172,16 @@ if __name__ == '__main__':
 # Local editions keep their project identities across installations. Resolve
 # commit pins on this machine because revision IDs belong to the local store.
 VERANDA = {
+    # IDs remain stable across local installations.
     '4c04c69b-daff-4dab-a6ac-44c3080ff777': 'island_dawn',
     '39e503ef-fa22-46fb-b357-3add077207bc': 'blue_hour',
     '84c72504-f0b0-452d-a288-ac9fa4017d38': 'mas_night',
     '802e27ae-1c20-44df-aa05-841f74fb2073': 'three_styles',
     '3ac08232-7964-43d7-9498-b4c85c04853b': 'motion_links',
+    '94f64535-ccb5-4305-9f92-72556fcbd947': 'instrumental',
+    'ed627be7-6d73-45c5-a218-c837459509a1': 'spoken',
+    'a4a16339-d313-4d71-b116-77707f51af7e': 'darling',
+    '49881b43-127e-4036-8ab1-e99fc95a36ac': 'multimedia',
 }
 
 
@@ -184,6 +189,10 @@ def veranda_originals():
     for key, name in VERANDA.items():
         title = 'Granny · Veranda · ' + name.replace('_', ' ').title()
         if name=='motion_links':title='Granny · A Familiar Tune · Linked performance'
+        if name=='instrumental':title='Granny · A Familiar Tune · LMMI production'
+        if name=='spoken':title='Granny · A Familiar Tune · Spoken dialogue'
+        if name=='darling':title='Granny · A Familiar Tune · Come nah, darling'
+        if name=='multimedia':title='Granny · Trinidad cadence study'
         yield dict(id=key, title=title, label=title,
                    kind='Editorial.Sequence' if name=='three_styles' else 'Studio.Project')
 
@@ -195,7 +204,11 @@ def install_veranda(engine, key, root=ROOT):
         if db.execute('SELECT 1 FROM projects WHERE id=?',(key,)).fetchone():
             return engine.info(engine.project(db,key))
     motion=VERANDA[key]=='motion_links'
-    source = install(engine,'93d19cb8-50c9-5d43-8f4b-7c1f9e54b162',root)
+    multimedia=VERANDA[key] in ('multimedia','instrumental','spoken','darling')
+    if multimedia:
+        source=install_veranda(engine,next(k for k,v in VERANDA.items() if v=='motion_links'),root)
+    else:
+        source=install(engine,'93d19cb8-50c9-5d43-8f4b-7c1f9e54b162',root)
     with engine.connect() as db:
         first = db.execute('SELECT id FROM commits WHERE project=? AND parent IS NULL',
                            (source['id'],)).fetchone()
@@ -203,7 +216,12 @@ def install_veranda(engine, key, root=ROOT):
             raise ValueError('Missing original Granny revision.')
         source['head']=first[0]
         takes=[]
-        programs=[('motion_links',motion_program(source))] if motion else veranda_programs(source)
+        if multimedia:
+            filename={'darling':'granny-darling.kaiso','multimedia':'granny-production.kaiso','spoken':'granny-spoken.kaiso','instrumental':'granny-score.kaiso'}[VERANDA[key]]
+            template=(Path(__file__).parent/'schemas'/filename).read_text(encoding='utf8')
+            programs=[(VERANDA[key],template.replace('@revision@',source['head']))]
+        else:
+            programs=[('motion_links',motion_program(source))] if motion else veranda_programs(source)
         for name, program in programs:
             if name not in VERANDA.values() or VERANDA[key] not in (name,'three_styles'):
                 continue

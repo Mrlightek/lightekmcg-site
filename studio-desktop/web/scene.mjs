@@ -1,3 +1,4 @@
+import {evaluate,finish} from './lmmi-engine.mjs';
 import {drawCastaraStage} from './castara-stage.mjs';
 import {drawHeldProps} from './held-props.mjs';
 import {paintSceneEffects} from './scene-effects-library.mjs';
@@ -468,7 +469,7 @@ function weatherLayer(c,weather,time,foreground) {
 
 // The real-time preview is a projection of the canonical film set, not a
 // second editable stage. Native ray tracing remains the look reference.
-function filmStagePreview(project){
+export function filmStagePreview(project){
   const stage=project.stage3d,film=project.filmScene;
   if(!stage||!film?.stageBinding)return stage;
   const materials=new Map(film.filmMaterials.map(m=>[m.id,m]));
@@ -637,6 +638,12 @@ export function renderDeliveryOverlay(canvas,project,time){
 }
 
 export function stage(canvas,project,time,selected=null,showGuides=false,delivery=false) {
+  if(!['lmmi.multimedia/1.2','lmmi.multimedia/1.3','lmmi.multimedia/1.4','lmmi.multimedia/1.5'].includes(project.lmmi?.schema))return drawFrame(canvas,project,time,selected,showGuides,delivery);
+  const frame=evaluate(project,time);
+  drawFrame(canvas,frame.doc,frame.time,selected,showGuides,delivery);
+  finish(canvas,frame.post);
+}
+function drawFrame(canvas,project,time,selected,showGuides,delivery) {
   if(project.motionGraphics){paintMotionGraphics(canvas,project,time);paintSceneEffects(canvas.getContext('2d'),project,time,canvas.width,canvas.height);return;}
   const c=canvas.getContext('2d'), view=cameraView(project,time);
   const eyes=project.use3D!==false?eyeCameraViews(project.stage3d,view):null;

@@ -542,7 +542,8 @@ async function startStudio() {
         metalPreview?.hide();stage(canvas,source.scene,source.time,selected,guides);
       }else if(portrait||fade){
         metalPreview?.hide();stage(canvas,source.scene,source.time,selected,guides);
-      }else if(!metalPreview?.render(source.scene,source.time,selected,guides,playing))stage(canvas,source.scene,source.time,selected,guides);
+      }else if(source.scene.lmmi){metalPreview?.hide();stage(canvas,source.scene,source.time,selected,guides);}
+      else if(!metalPreview?.render(source.scene,source.time,selected,guides,playing))stage(canvas,source.scene,source.time,selected,guides);
     }catch(error){stop();report(error);}
   }
 

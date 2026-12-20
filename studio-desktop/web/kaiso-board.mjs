@@ -153,11 +153,50 @@ export function mountBoard(host,{help,pin,fresh,read,preview,el,btn,report,focus
       import('./scene.mjs'),import('./sound.mjs'),import('./frame-links.mjs')]);
     await loadArt(doc);
     if(generation!==revision)return;
+    const {delivery,catalog,clock:sampleClock}=await import('./lmmi-engine.mjs');
+    const registry=catalog(doc);
+    const plan=delivery(doc),fps=plan.fps;
     const canvas=el('canvas'),scrub=el('input'),clock=el('small');
-    canvas.width=640;canvas.height=360;canvas.style.width='100%';
-    scrub.type='range';scrub.min=0;scrub.max=Math.max(0,doc.duration-1/24);scrub.step=1/24;scrub.value=0;
+    canvas.width=640;canvas.height=Math.round(640*plan.height/plan.width);canvas.style.width='100%';
+    scrub.type='range';scrub.min=0;scrub.max=Math.max(0,doc.duration-1/fps);scrub.step=1/fps;scrub.value=0;
     scrub.style.width='100%';scrub.setAttribute('aria-label','Storyboard time');
-    const readings=el('section');
+    const readings=el('section'),stats=el('small');
+    if(doc.lmmi){
+      readings.append(el('small',plan.width+' × '+plan.height+' · '+plan.rate+' fps · '+(plan.master?.codec??'h264')+' · '+plan.threads+' encoder threads'));
+      const w=plan.workspace;
+      if(w)readings.append(el('small',w.phase+' · '+w.review+' · '+w.currency+' '+plan.costPerFrame.toFixed(2)+' per frame · priority '+plan.priority));
+      readings.append(stats);
+      if(registry.GlottalPhonationModel){
+        const {renderVoice}=await import('./lmmi-voice.mjs');
+        const {wav}=await import('./sound.mjs');
+        for(const cue of registry.GlottalPhonationModel){
+          if(cue.text==='…')continue;
+          const {output,report:r}=renderVoice(doc.lmmiTakes?.[cue.id],cue,registry);
+          const profile=doc.lmmiTakes?.[cue.id]?.cadence;
+          if(profile){
+            readings.append(el('small','Trinidad cadence study · '+profile.phrases+
+              ' measured phrases · '+profile.registerHz+' Hz register · '+profile.pauseMs+
+              ' ms reference pause · synthetic performance'));
+            readings.append(el('small',profile.credit));
+          }
+          const player=el('audio');
+          player.controls=true;
+          player.setAttribute('aria-label','Solo '+cue.id);
+          const url=URL.createObjectURL(wav(output));
+          player.src=url;
+          const dispose=new MutationObserver(()=>{
+            if(!monitor.contains(player)||!monitor.isConnected){
+              player.pause();URL.revokeObjectURL(url);dispose.disconnect();
+            }
+          });
+          readings.append(el('small',cue.text),player,el('small',
+            r.provider+' · '+r.loudnessLufs.toFixed(1)+' LUFS · estimated peak '+
+            r.truePeakDbtp.toFixed(1)+' dBTP · '+Math.round(r.centroidHz)+' Hz centroid '+
+            r.warnings.join(' · ')));
+          dispose.observe(document.body,{subtree:true,childList:true});
+        }
+      }
+    }
     const label=ref=>fields.find(({info:{frame:f}})=>f.bind===ref.bind&&f.channel===ref.channel&&f.slot===ref.slot&&f.key===ref.key)?.title??ref.key;
     const rows=(doc.stage3d?.frameLinks??[]).map(({source,target})=>{
       const row=el('small'),value=el('strong');
@@ -165,11 +204,18 @@ export function mountBoard(host,{help,pin,fresh,read,preview,el,btn,report,focus
       readings.append(row);return value;
     });
     const seek=t=>{
-      playhead=Math.max(0,Math.min(+scrub.max,Math.round(Number(t)*24)/24));
+      playhead=Math.max(0,Math.min(+scrub.max,Math.round(Number(t)*fps)/fps));
       scrub.value=playhead;clock.textContent=playhead.toFixed(2)+' s';
       stage(canvas,doc,playhead);
       let index=0;
-      if(rows.length)frameStage(doc.stage3d,playhead,(_s,_d,v)=>rows[index++].textContent=v.toFixed(3));
+      const state=sampleClock(registry,playhead);
+      if(doc.lmmi){
+        const metrics=canvas.lmmiMetrics;
+        stats.textContent='Source '+state.time.toFixed(3)+' s · '+state.signal+
+          (metrics?' · mean luma '+metrics.luma.toFixed(3):'')+
+          (metrics?.metric?' · '+metrics.metric+' '+(typeof metrics.result==='number'?metrics.result.toFixed(4):metrics.result??'perfect match'):'');
+      }
+      if(rows.length)frameStage(doc.stage3d,state.time,(_s,_d,v)=>rows[index++].textContent=v.toFixed(3));
     };
     let playing=null,serial=0;
     const play=el('button','Play');play.type='button';
@@ -190,7 +236,7 @@ export function mountBoard(host,{help,pin,fresh,read,preview,el,btn,report,focus
           if(generation!==revision||!canvas.isConnected||canvas.closest('dialog:not([open])')){stop();return;}
           try{
             const at=playing.time(now);
-            if(Math.round(at*24)!==Math.round(playhead*24))seek(at);
+            if(Math.round(at*fps)!==Math.round(playhead*fps))seek(at);
             if(at>=doc.duration)stop();else requestAnimationFrame(tick);
           }catch(error){stop();report(error);}
         };
@@ -275,7 +321,7 @@ function propertyFields(objects){
   return fields;
 }
 
-export function parameterEditor(method,params,el,changed,help){
+export function parameterEditor(method,params,el,changed,help,graph){
   const form=el('section');
   const fields=new Map();
   const keys=new Set([...Object.keys(params),...method.required,...method.optional]);
@@ -322,13 +368,39 @@ export function parameterEditor(method,params,el,changed,help){
       if(spec.max!=null)input.max=spec.max;
       input.value=value??'';
       read=()=>{if(!input.checkValidity())throw Error('Check '+key);return input.valueAsNumber;};
-    }else if(typeof value==='string'){
-      input=el('input');input.value=value;read=()=>input.value;
+    }else if(method.binding&&spec.type==='ref'){
+      input=el('select');input.add(new Option('Unassigned',''));
+      const ids=new Set((graph?.nodes??[]).filter(n=>n.type===spec.target).map(n=>n.params.id??n.id));
+      for(const obj of Object.values(help?.objects??{}))if(obj.kind===spec.target)ids.add(obj.id);
+      if(value)ids.add(value);
+      for(const id of ids)input.add(new Option(id,id));
+      input.value=value??'';read=()=>input.value;
+    }else if(method.kind==='LMMI.GlottalPhonationModel'&&key==='actorId'&&help?.objects){
+      input=el('select');input.add(new Option('Default',''));input.add(new Option('No facial rig','unbound'));
+      for(const [name,obj] of Object.entries(help.objects)){
+        if(Object.values(obj.methods??{}).includes('lmmiPerformance'))input.add(new Option(name,obj.id));
+      }
+      if(value&&!Array.from(input.options).some(o=>o.value===value))input.add(new Option(value,value));
+      input.value=value??'';read=()=>input.value;
+    }else if(method.binding&&key==='bind'&&help?.objects){
+      input=el('select');
+      input.add(new Option(method.binding==='lens'?'All shots':'Choose a rig',''));
+      for(const [name,obj] of Object.entries(help.objects)){
+        if(obj.methods&&Object.values(obj.methods).some(m=>help.methods[m]?.kind===method.kind))
+          input.add(new Option(name,obj.id));
+      }
+      if(value&&!Array.from(input.options).some(o=>o.value===value))input.add(new Option(value,value));
+      input.value=value??'';read=()=>input.value;
+    }else if(method.binding&&key==='id'){
+      input=el('input');input.value=value??'';input.placeholder='Node identifier';read=()=>input.value;
+    }else if(typeof value==='string'||spec.type==='string'){
+      input=el('input');input.value=value??'';input.placeholder=spec.default??'';read=()=>input.value;
     }else{
       input=el('textarea');input.rows=value===undefined?1:3;
       input.value=value===undefined?'':JSON.stringify(value,null,2);input.placeholder='JSON value';
       read=()=>JSON.parse(input.value);
     }
+    if(method.binding&&input.type==='number')input.placeholder=method.binding==='processor'?String(spec.default):'Unchanged';
     input.style.minWidth='0';input.setAttribute('aria-label',method.kind+' '+key);
     input.oninput=changed;input.onchange=changed;
     fields.set(key,()=>input.value===''&&value!==''?undefined:read());

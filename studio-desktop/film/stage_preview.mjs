@@ -1,3 +1,4 @@
+import {evaluate,gradePixels,delivery} from '../web/lmmi-engine.mjs';
 // Drive the same stage renderer as the Studio viewport on a local EGL worker.
 import fs from 'node:fs';
 import {cameraView,filmStagePreview} from '../web/scene.mjs';
@@ -6,6 +7,7 @@ import {loadStageTextures} from '../web/stage3d-assets.mjs';
 import {readProject} from '../web/project.mjs';
 const [file,w,h,...times]=process.argv.slice(2);
 const doc=readProject(JSON.parse(fs.readFileSync(file)));
+if(w==='delivery'){console.log(JSON.stringify(delivery(doc,h==='clip')));process.exit(0);}
 if(w==='sound'){
   globalThis.window=globalThis;
   await import('../../public/lightek/studio-music-core.js');
@@ -49,7 +51,19 @@ const canvas={getContext:k=>{if(k!='webgl')throw Error(k);return gl},addEventLis
 let main=true;globalThis.document={createElement(){if(main){main=false;return canvas;}return {id:-1,getContext:()=>({fillText(text){if(text)throw Error('Lettering needs a desktop canvas');}})};}};
 await loadStageTextures(doc.stage3d);
 for(const time of times){
-  const view=cameraView(doc,Number(time));
-  if(renderStage3D(filmStagePreview(doc),view,+w,+h)!==canvas)throw Error('Requires a single stage camera.');
-  call('capture');
+  const frame=doc.lmmi?evaluate(doc,Number(time)):{doc,time:Number(time)};
+  const view=cameraView(frame.doc,frame.time);
+  if(renderStage3D(filmStagePreview(frame.doc),view,+w,+h)!==canvas)throw Error('Requires a single stage camera.');
+  if(!frame.post){call('capture');continue;}
+  send(Buffer.from('["readback"]\n'));
+  const pixels=Buffer.alloc(4*w*h);
+  for(let i=0;i<pixels.length;){
+    const count=fs.readSync(0,pixels,i,pixels.length-i);
+    if(!count)throw Error('Incomplete EGL readback');
+    i+=count;
+  }
+  const metrics=gradePixels(pixels,frame.post);
+  send(Buffer.from(JSON.stringify(['composite',frame.post,metrics])+'\n'));
+  send(pixels);
+  if(fs.readSync(0,Buffer.alloc(4),0,4)!==4)throw Error('Missing capture receipt');
 }

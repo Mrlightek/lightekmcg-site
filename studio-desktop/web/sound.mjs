@@ -1,3 +1,4 @@
+import {processAudio} from './lmmi-engine.mjs';
 import {mixMotionSignature} from './motion-graphics.mjs';
 import {renderedAudio} from './chunk-media.mjs';
 import {dialogueWindow,pictureAt,pictureTrack,scoreTrack,timelineCapacity} from './timeline-edit.mjs';
@@ -181,7 +182,7 @@ function score(target,project,bank) {
   }
 }
 
-function wav(samples,rate=sampleRate) {
+export function wav(samples,rate=sampleRate) {
   const out=new ArrayBuffer(44+samples.length*2), view=new DataView(out);
   const chars=(offset,string)=>[...string].forEach((s,i)=>view.setUint8(offset+i,s.charCodeAt(0)));
   chars(0,'RIFF'); view.setUint32(4,out.byteLength-8,true); chars(8,'WAVE'); chars(12,'fmt ');
@@ -243,8 +244,10 @@ async function mixRenderedAudio(output,project){
 
 async function mixSamples(project,includeGuardian=true) {
   const output=new Float32Array(Math.round(project.duration*sampleRate));
+  let bank;
   if(project.music){
-    mixScore(output,project,await prepareInstrumentBank(project.scorePattern,decode));
+    bank=await prepareInstrumentBank(project.scorePattern,decode);
+    mixScore(output,project,bank);
     const voice=project.scorePattern?.voicing;
     if(voice){
       const delay=Math.round(sampleRate*45/project.bpm);
@@ -290,7 +293,7 @@ async function mixSamples(project,includeGuardian=true) {
     }
   }
   await mixRenderedAudio(output,project);
-  return output;
+  return processAudio(project,output,sampleRate,bank);
 }
 
 // Preserve recorded cue stereo in the single-scene preview and export. Existing

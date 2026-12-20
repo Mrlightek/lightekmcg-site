@@ -18,7 +18,7 @@ import film_scene
 ROOT=Path(__file__).resolve().parent
 LOCK=threading.Lock()
 RUNNING={}
-ARTIFACTS={"preview.png":"image/png","master.mp4":"video/mp4","master.exr":"image/x-exr",
+ARTIFACTS={"metrics.json":"application/json","master.mov":"video/quicktime","master.webm":"video/webm","master.mkv":"video/x-matroska","preview.png":"image/png","master.mp4":"video/mp4","master.exr":"image/x-exr",
            "timeline.otio":"application/json","materials.mtlx":"application/xml","receipt.json":"application/json","atmosphere.vdb":"application/octet-stream"}
 
 def command():

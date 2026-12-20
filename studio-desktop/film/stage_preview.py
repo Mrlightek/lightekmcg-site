@@ -1,7 +1,7 @@
 """Run Studio's WebGL stage locally through an isolated surfaceless GLES context."""
 import base64,ctypes as c,io,json,struct,subprocess,tempfile
 from pathlib import Path
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFont
 
 P,I,F=c.c_void_p,c.c_int,c.c_float
 
@@ -25,7 +25,7 @@ def render(doc,out,times,width=1280,height=720):
     if not (0<width<=4096 and 0<height<=4096 and times and all(0<=t<=doc['duration'] for t in times)):raise ValueError('Invalid frame request')
     out=Path(out);out.mkdir(parents=True,exist_ok=True)
     egl,display,g=context(width,height)
-    images=[];frames=[]
+    images=[];frames=[];measurements=[]
     def execute(name,a,pipe):
         if name=='image':
             if not a[0].startswith('data:image/'):raise ValueError('Only embedded textures are supported')
@@ -33,6 +33,29 @@ def render(doc,out,times,width=1280,height=720):
             if max(image.size)>4096:raise ValueError('Oversized texture')
             images.append(image.convert('RGBA'));return len(images)-1
         if name in ('width','height'):return getattr(images[a[0]],name)
+        if name=='composite':
+            post,metrics=a
+            measurements.append(dict(frame=len(frames),signal=post['signal'],**metrics))
+            image=Image.frombytes('RGBA',(width,height),pipe.read(width*height*4)).transpose(Image.Transpose.FLIP_TOP_BOTTOM).convert('RGB')
+            draw=ImageDraw.Draw(image,'RGBA')
+            for x,y,alpha in post['particles']:
+                x*=width;y*=height;r=height/360
+                draw.ellipse((x-r,y-r,x+r,y+r),fill=(255,210,124,round(alpha*255)))
+            for layer in post['layers']:
+                size=max(8,min(height//4,round(layer['size']*height/720)))
+                face='DejaVuSans-Bold.ttf' if layer['weight']>=600 else 'DejaVuSans.ttf'
+                font=ImageFont.truetype(face,size)
+                text=layer['text']
+                if font.getlength(text)>width*.88:
+                    font=ImageFont.truetype(face,max(1,int(size*width*.88/font.getlength(text))))
+                x,anchor={'left':(.06,'lm'),'center':(.5,'mm'),'right':(.94,'rm')}[layer['align']]
+                draw.text((width*x,height*layer['y']),text,font=font,anchor=anchor,
+                          fill=(255,255,255,round(layer['opacity']*255)),stroke_width=1,stroke_fill=(0,0,0,155))
+            path=out/f'stage-{len(frames):04d}.png'
+            image.save(path)
+            frames.append(path)
+            print(json.dumps(dict(frame=len(frames),frames=len(times),metrics=metrics,signal=post['signal'])),flush=True)
+            return 0
         if name=='capture':
             data=c.create_string_buffer(width*height*4)
             g.glReadPixels(0,0,width,height,6408,5121,data)
@@ -83,6 +106,11 @@ def render(doc,out,times,width=1280,height=720):
                 try:
                     while line:=worker.stdout.readline():
                         name,*args=json.loads(line)
+                        if name=='readback':
+                            data=c.create_string_buffer(width*height*4)
+                            g.glReadPixels(0,0,width,height,6408,5121,data)
+                            worker.stdin.write(data.raw);worker.stdin.flush()
+                            continue
                         result=execute(name,args,worker.stdout)
                         if error:=g.glGetError():raise RuntimeError(f'{name} GL error {error:x}')
                         worker.stdin.write(struct.pack('<i',result));worker.stdin.flush()
@@ -91,6 +119,7 @@ def render(doc,out,times,width=1280,height=720):
             if worker.returncode or len(frames)!=len(times):raise RuntimeError('Studio stage did not complete')
     finally:
         egl.eglMakeCurrent(display,None,None,None);egl.eglTerminate(display)
+    if measurements:(out/'metrics.json').write_text(json.dumps(measurements))
     return frames
 
 def job(folder):
@@ -98,21 +127,29 @@ def job(folder):
     meta=json.loads((folder/'job.json').read_text())
     doc=json.loads((folder/'input.json').read_text())
     clip=meta['mode']=='clip'
-    times=[i/24 for i in range(round(doc['duration']*24))] if clip else [meta['time']]
-    w,h=(1280,720) if clip else (1920,1080)
+    from lmmi_delivery import encoding
+    settings=json.loads(subprocess.check_output(['node',str(Path(__file__).with_suffix('.mjs')),
+                        str(folder/'input.json'),'delivery',meta['mode']]))
+    times=[i/settings['fps'] for i in range(settings['count'])] if clip else [meta['time']]
+    w,h=settings['width'],settings['height']
+    ext,options=encoding(settings.get('master'),settings['threads'])
     files=['preview.png']
     with tempfile.TemporaryDirectory(dir=folder) as temp:
         tmp=Path(temp)
         if clip:
             subprocess.run(['node',str(Path(__file__).with_suffix('.mjs')),str(folder/'input.json'),'sound',str(tmp/'mix.wav')],check=True)
         frames=render(doc,tmp,times,w,h)
+        if (tmp/'metrics.json').is_file():
+            shutil.copyfile(tmp/'metrics.json',folder/'metrics.json')
+            files.append('metrics.json')
         shutil.copyfile(frames[min(range(len(times)),key=lambda i:abs(times[i]-meta['time']))],folder/'preview.png')
         if clip:
-            subprocess.run(['ffmpeg','-loglevel','error','-framerate','24','-i',str(tmp/'stage-%04d.png'),'-i',str(tmp/'mix.wav'),
-                            '-c:v','libx264','-threads','4','-crf','16','-pix_fmt','yuv420p','-c:a','aac','-b:a','192k',
-                            '-movflags','+faststart',str(folder/'master.mp4')],check=True)
-            files.append('master.mp4')
-    receipt=dict(meta,renderer='Studio WebGL stage · EGL',width=w,height=h,frames=len(times),fps=24,files=files)
+            name='master.'+ext
+            subprocess.run(['ffmpeg','-nostdin','-loglevel','error','-framerate',settings['rate'],
+                            '-i',str(tmp/'stage-%04d.png'),'-i',str(tmp/'mix.wav'),*options,str(folder/name)],check=True)
+            files.append(name)
+    receipt=dict(meta,renderer='Studio WebGL stage · EGL',width=w,height=h,frames=len(times),
+                 fps=settings['fps'],files=files,delivery=settings)
     (folder/'receipt.pending').write_text(json.dumps(receipt,indent=2))
     (folder/'receipt.pending').replace(folder/'receipt.json')
 

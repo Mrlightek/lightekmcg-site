@@ -1,0 +1,26 @@
+{
+  "schema_version": "2.0.0",
+  "chains": {
+    "authorized_voice_analysis_to_synthesis": [
+      "1. Verify voice.consent_verified == true and active revocation status.",
+      "2. Ingest PCM at audio.sample_rate_hz; measure audio.rms_dbfs, audio.loudness_lufs, audio.true_peak_dbtp.",
+      "3. Isolate target voice via sep.time_freq_mask; verify sep.phase_coherence >= 0.7.",
+      "4. De-reverb/de-mic: estimate room.rt60_s, room.drr_db, mic.freq_response_curve; apply WPE dereverb + inverse mic EQ.",
+      "5. Characterize glottal & tract parameters: voice.f0_hz, voice.formants_hz, voice.formant_bandwidths_hz, voice.spectral_tilt_db_oct, voice.hnr_db, voice.jitter_pct, voice.shimmer_db.",
+      "6. Synthesize target utterance/melody using source-filter (LF excitation + cascade/parallel resonators) or local ONNX neural vocoder.",
+      "7. Evaluate output via qa.si_sdr_db, audio.loudness_lufs, and diagnostic symptom checks."
+    ],
+    "isolated_instrument_to_editable_model": [
+      "1. Separate stem via sep.time_freq_mask; log residual and sep.phase_coherence.",
+      "2. Detect onsets, transients, and pitch contour (pYIN).",
+      "3. Segment into velocity/pitch zones; compute audio.spectral_centroid_hz and envelope ADSR.",
+      "4. Build multisample or additive/FM synthesis approximation and validate via qa.si_sdr_db."
+    ],
+    "environmental_sound_reconstruction": [
+      "1. Separate foreground events from diffuse ambient bed.",
+      "2. Estimate room.rt60_s and noise spectral envelope.",
+      "3. Reconstruct missing frames via AR inpainting / declipping (restore.declip_threshold).",
+      "4. Resynthesize stochastic texture with preserved loudness and spatial coherence."
+    ]
+  }
+}

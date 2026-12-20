@@ -1,0 +1,1642 @@
+{
+  "schema_version": "2.0.0",
+  "property_count": 25,
+  "properties": [
+    {
+      "property_id": "audio.sample_rate_hz",
+      "data_type": "int32",
+      "unit": "Hz",
+      "quantity_kind": "measured_physical",
+      "physical_or_computational_meaning": "Discrete temporal sampling rate defining Nyquist frequency f_s/2.",
+      "mathematical_representation": "f_s = 1 / T_s; f_Nyquist = f_s / 2",
+      "default_value": 48000,
+      "enum_cases": [],
+      "valid_range": {
+        "basis": "physical",
+        "min": 8000,
+        "max": 192000
+      },
+      "recommended_range": {
+        "min": 44100,
+        "max": 96000,
+        "note": "48 kHz standard for video/voice; 44.1 kHz for music distribution."
+      },
+      "conditional_constraints": [],
+      "measurement_method": "Header metadata inspection",
+      "extraction_algorithm": "demux_stream_header",
+      "synthesis_algorithm": "resampler_sinc_polyphase",
+      "modification_algorithm": "libsamplerate / SoXR SRC",
+      "relationships": [],
+      "processing_order": 10,
+      "required_inputs": [
+        "audio_stream"
+      ],
+      "expected_outputs": [
+        "pcm_buffer"
+      ],
+      "relevant_libraries": [
+        "libsndfile",
+        "FFmpeg",
+        "Accelerate"
+      ],
+      "engine_capability_requirement": "deterministic_dsp",
+      "realtime_processing": {
+        "feasible": true,
+        "note": "Block-based O(N) or O(N log N) safe."
+      },
+      "quality_evaluation_methods": [],
+      "ui_metadata": {
+        "control": "dropdown",
+        "editor_group": "Signal Format"
+      },
+      "kaiso_metadata": {
+        "kaiso_type": "Int32",
+        "dot_path": "audio.sample_rate_hz"
+      },
+      "animation_and_automation": {
+        "nullable": false,
+        "required": true,
+        "editable": false,
+        "animatable": false,
+        "automatable": false,
+        "evaluation_frequency": "static"
+      },
+      "authoritative_references": [
+        "Shannon-Nyquist Sampling Theorem (1949)",
+        "AES5-2018"
+      ]
+    },
+    {
+      "property_id": "audio.rms_dbfs",
+      "data_type": "float64",
+      "unit": "dBFS",
+      "quantity_kind": "measured_physical",
+      "physical_or_computational_meaning": "Root-mean-square signal amplitude relative to digital full scale.",
+      "mathematical_representation": "20 * log10(sqrt((1/N) * sum(x[n]^2)) / 1.0)",
+      "default_value": -18.0,
+      "enum_cases": [],
+      "valid_range": {
+        "basis": "mathematical",
+        "min": -144.0,
+        "max": 0.0
+      },
+      "recommended_range": {
+        "min": -24.0,
+        "max": -12.0,
+        "note": "Typical program headroom before limiting."
+      },
+      "conditional_constraints": [],
+      "measurement_method": "Windowed RMS energy",
+      "extraction_algorithm": "block_rms_power",
+      "synthesis_algorithm": null,
+      "modification_algorithm": "linear_gain_multiplier",
+      "relationships": [
+        "audio.loudness_lufs",
+        "lighting.intensity"
+      ],
+      "processing_order": 10,
+      "required_inputs": [
+        "pcm_samples"
+      ],
+      "expected_outputs": [
+        "rms_envelope"
+      ],
+      "relevant_libraries": [
+        "Accelerate",
+        "NumPy"
+      ],
+      "engine_capability_requirement": "deterministic_dsp",
+      "realtime_processing": {
+        "feasible": true,
+        "note": "Block-based O(N) or O(N log N) safe."
+      },
+      "quality_evaluation_methods": [
+        "crest_factor_db"
+      ],
+      "ui_metadata": {
+        "control": "meter",
+        "editor_group": "Dynamics"
+      },
+      "kaiso_metadata": {
+        "kaiso_type": "Double",
+        "dot_path": "audio.rms_dbfs"
+      },
+      "animation_and_automation": {
+        "nullable": false,
+        "required": false,
+        "editable": true,
+        "animatable": true,
+        "automatable": true,
+        "evaluation_frequency": "audio_block"
+      },
+      "authoritative_references": [
+        "ITU-R BS.1770-4"
+      ]
+    },
+    {
+      "property_id": "audio.spectral_centroid_hz",
+      "data_type": "float64",
+      "unit": "Hz",
+      "quantity_kind": "measured_physical",
+      "physical_or_computational_meaning": "Center of mass of the magnitude spectrum, strongly correlated with perceived brightness.",
+      "mathematical_representation": "C = sum(f[k] * |X[k]|) / sum(|X[k]|)",
+      "default_value": 1800.0,
+      "enum_cases": [],
+      "valid_range": {
+        "basis": "physical",
+        "min": 0.0,
+        "max": 96000.0
+      },
+      "recommended_range": {
+        "min": 300.0,
+        "max": 6000.0,
+        "note": "Voice/instrument brightness band; depends on f_s."
+      },
+      "conditional_constraints": [
+        "max <= audio.sample_rate_hz / 2"
+      ],
+      "measurement_method": "STFT magnitude-weighted mean frequency",
+      "extraction_algorithm": "stft_spectral_centroid",
+      "synthesis_algorithm": null,
+      "modification_algorithm": "tilt_eq_or_formant_shift",
+      "relationships": [
+        "voice.brightness_norm"
+      ],
+      "processing_order": 10,
+      "required_inputs": [
+        "complex_spectrogram"
+      ],
+      "expected_outputs": [
+        "centroid_curve_hz"
+      ],
+      "relevant_libraries": [
+        "Accelerate",
+        "NumPy"
+      ],
+      "engine_capability_requirement": "deterministic_dsp",
+      "realtime_processing": {
+        "feasible": true,
+        "note": "Block-based O(N) or O(N log N) safe."
+      },
+      "quality_evaluation_methods": [],
+      "ui_metadata": {
+        "control": "slider",
+        "editor_group": "Spectral"
+      },
+      "kaiso_metadata": {
+        "kaiso_type": "Double",
+        "dot_path": "audio.spectral_centroid_hz"
+      },
+      "animation_and_automation": {
+        "nullable": false,
+        "required": false,
+        "editable": true,
+        "animatable": true,
+        "automatable": true,
+        "evaluation_frequency": "frame"
+      },
+      "authoritative_references": [
+        "Peeters (2004) CUIDADO Feature Set"
+      ]
+    },
+    {
+      "property_id": "audio.loudness_lufs",
+      "data_type": "float64",
+      "unit": "LUFS",
+      "quantity_kind": "perceptual_attribute",
+      "physical_or_computational_meaning": "Integrated perceived loudness using K-weighting and absolute/relative gating.",
+      "mathematical_representation": "L_K = -0.691 + 10 * log10(sum(G_i * z_i))",
+      "default_value": -14.0,
+      "enum_cases": [],
+      "valid_range": {
+        "basis": "convention",
+        "min": -70.0,
+        "max": 0.0
+      },
+      "recommended_range": {
+        "min": -24.0,
+        "max": -13.0,
+        "note": "-14 LUFS streaming; -23 LUFS EBU R128 broadcast."
+      },
+      "conditional_constraints": [],
+      "measurement_method": "K-weighted mean square with -70 LUFS abs and -10 LU rel gates",
+      "extraction_algorithm": "ebu_r128_meter",
+      "synthesis_algorithm": null,
+      "modification_algorithm": "gain_trim_with_true_peak_limiter",
+      "relationships": [],
+      "processing_order": 10,
+      "required_inputs": [
+        "pcm_samples"
+      ],
+      "expected_outputs": [
+        "integrated_lufs",
+        "short_term_lufs"
+      ],
+      "relevant_libraries": [
+        "FFmpeg",
+        "JUCE",
+        "AVAudioEngine"
+      ],
+      "engine_capability_requirement": "deterministic_dsp",
+      "realtime_processing": {
+        "feasible": true,
+        "note": "Block-based O(N) or O(N log N) safe."
+      },
+      "quality_evaluation_methods": [
+        "true_peak_dbtp",
+        "lra_lu"
+      ],
+      "ui_metadata": {
+        "control": "meter",
+        "editor_group": "Loudness"
+      },
+      "kaiso_metadata": {
+        "kaiso_type": "Double",
+        "dot_path": "audio.loudness_lufs"
+      },
+      "animation_and_automation": {
+        "nullable": false,
+        "required": false,
+        "editable": true,
+        "animatable": false,
+        "automatable": true,
+        "evaluation_frequency": "audio_block"
+      },
+      "authoritative_references": [
+        "ITU-R BS.1770-4",
+        "EBU Tech 3341"
+      ]
+    },
+    {
+      "property_id": "audio.true_peak_dbtp",
+      "data_type": "float64",
+      "unit": "dBTP",
+      "quantity_kind": "measured_physical",
+      "physical_or_computational_meaning": "Estimated inter-sample peak level via 4x oversampled reconstruction filter.",
+      "mathematical_representation": "20 * log10(max(|x_4x[m]|))",
+      "default_value": -1.0,
+      "enum_cases": [],
+      "valid_range": {
+        "basis": "mathematical",
+        "min": -144.0,
+        "max": 6.0
+      },
+      "recommended_range": {
+        "min": -2.0,
+        "max": -1.0,
+        "note": "Leave -1.0 dBTP headroom for lossy codec encoding."
+      },
+      "conditional_constraints": [],
+      "measurement_method": "4x polyphase FIR oversampling peak detector",
+      "extraction_algorithm": "true_peak_detector",
+      "synthesis_algorithm": null,
+      "modification_algorithm": "lookahead_true_peak_limiter",
+      "relationships": [],
+      "processing_order": 10,
+      "required_inputs": [
+        "pcm_samples"
+      ],
+      "expected_outputs": [
+        "true_peak_dbtp"
+      ],
+      "relevant_libraries": [
+        "Accelerate",
+        "JUCE"
+      ],
+      "engine_capability_requirement": "deterministic_dsp",
+      "realtime_processing": {
+        "feasible": true,
+        "note": "Block-based O(N) or O(N log N) safe."
+      },
+      "quality_evaluation_methods": [],
+      "ui_metadata": {
+        "control": "meter",
+        "editor_group": "Loudness"
+      },
+      "kaiso_metadata": {
+        "kaiso_type": "Double",
+        "dot_path": "audio.true_peak_dbtp"
+      },
+      "animation_and_automation": {
+        "nullable": false,
+        "required": false,
+        "editable": true,
+        "animatable": false,
+        "automatable": false,
+        "evaluation_frequency": "audio_block"
+      },
+      "authoritative_references": [
+        "ITU-R BS.1770-4 Annex 2"
+      ]
+    },
+    {
+      "property_id": "room.rt60_s",
+      "data_type": "float64",
+      "unit": "s",
+      "quantity_kind": "measured_physical",
+      "physical_or_computational_meaning": "Reverberation time for sound pressure level to decay by 60 dB after source stops.",
+      "mathematical_representation": "Sabine: RT60 = 0.161 * V / (S * alpha_bar)",
+      "default_value": 0.35,
+      "enum_cases": [],
+      "valid_range": {
+        "basis": "physical",
+        "min": 0.02,
+        "max": 20.0
+      },
+      "recommended_range": {
+        "min": 0.15,
+        "max": 0.6,
+        "note": "Dry vocal booth ~0.15-0.3s; concert hall ~1.6-2.2s."
+      },
+      "conditional_constraints": [],
+      "measurement_method": "Schroeder backward integration of impulse response (EDC T20/T30 extrapolation)",
+      "extraction_algorithm": "blind_rt60_estimator_or_ir_edc",
+      "synthesis_algorithm": "fdn_or_convolution_reverb",
+      "modification_algorithm": "dereverb_wpe_or_ir_windowing",
+      "relationships": [
+        "room.drr_db",
+        "env.room_ir_ref"
+      ],
+      "processing_order": 10,
+      "required_inputs": [
+        "room_ir_or_reverb_speech"
+      ],
+      "expected_outputs": [
+        "rt60_s"
+      ],
+      "relevant_libraries": [
+        "NumPy",
+        "SciPy"
+      ],
+      "engine_capability_requirement": "deterministic_dsp",
+      "realtime_processing": {
+        "feasible": true,
+        "note": "Block-based O(N) or O(N log N) safe."
+      },
+      "quality_evaluation_methods": [
+        "c50_db",
+        "c80_db"
+      ],
+      "ui_metadata": {
+        "control": "slider",
+        "editor_group": "Room Acoustics"
+      },
+      "kaiso_metadata": {
+        "kaiso_type": "Double",
+        "dot_path": "room.rt60_s"
+      },
+      "animation_and_automation": {
+        "nullable": false,
+        "required": false,
+        "editable": true,
+        "animatable": false,
+        "automatable": false,
+        "evaluation_frequency": "static"
+      },
+      "authoritative_references": [
+        "ISO 3382-1:2009",
+        "Schroeder (1965)"
+      ]
+    },
+    {
+      "property_id": "room.drr_db",
+      "data_type": "float64",
+      "unit": "dB",
+      "quantity_kind": "measured_physical",
+      "physical_or_computational_meaning": "Direct-to-Reverberant energy Ratio separating direct source arrival from late reflections.",
+      "mathematical_representation": "DRR = 10 * log10(sum_{n=0}^{N_d} h[n]^2 / sum_{n=N_d+1}^{inf} h[n]^2)",
+      "default_value": 12.0,
+      "enum_cases": [],
+      "valid_range": {
+        "basis": "physical",
+        "min": -30.0,
+        "max": 40.0
+      },
+      "recommended_range": {
+        "min": 6.0,
+        "max": 20.0,
+        "note": "Intimate close-mic vocal typically >= 10 dB."
+      },
+      "conditional_constraints": [],
+      "measurement_method": "Energy split around direct peak (+/- 2.5 ms window)",
+      "extraction_algorithm": "ir_drr_calculator",
+      "synthesis_algorithm": "early_late_gain_balance",
+      "modification_algorithm": "wpe_dereverberation",
+      "relationships": [
+        "room.rt60_s"
+      ],
+      "processing_order": 10,
+      "required_inputs": [
+        "room_ir"
+      ],
+      "expected_outputs": [
+        "drr_db"
+      ],
+      "relevant_libraries": [
+        "NumPy",
+        "SciPy"
+      ],
+      "engine_capability_requirement": "deterministic_dsp",
+      "realtime_processing": {
+        "feasible": true,
+        "note": "Block-based O(N) or O(N log N) safe."
+      },
+      "quality_evaluation_methods": [],
+      "ui_metadata": {
+        "control": "slider",
+        "editor_group": "Room Acoustics"
+      },
+      "kaiso_metadata": {
+        "kaiso_type": "Double",
+        "dot_path": "room.drr_db"
+      },
+      "animation_and_automation": {
+        "nullable": false,
+        "required": false,
+        "editable": true,
+        "animatable": false,
+        "automatable": false,
+        "evaluation_frequency": "static"
+      },
+      "authoritative_references": [
+        "IEC 60268-16"
+      ]
+    },
+    {
+      "property_id": "mic.freq_response_curve",
+      "data_type": "curve",
+      "unit": "dB_vs_Hz",
+      "quantity_kind": "measured_physical",
+      "physical_or_computational_meaning": "On-axis free-field frequency magnitude response characterizing microphone coloration.",
+      "mathematical_representation": "H_mic(f) = 20 * log10(|Y(f) / X_ref(f)|)",
+      "default_value": [],
+      "enum_cases": [],
+      "valid_range": {
+        "basis": "physical",
+        "min": -30.0,
+        "max": 20.0
+      },
+      "recommended_range": {
+        "min": -6.0,
+        "max": 6.0,
+        "note": "Reference condenser tolerance within +/-3 dB 50Hz-16kHz."
+      },
+      "conditional_constraints": [],
+      "measurement_method": "Anechoic sine sweep vs calibrated measurement mic",
+      "extraction_algorithm": "ltas_transfer_function_estimate",
+      "synthesis_algorithm": "minimum_phase_fir_eq",
+      "modification_algorithm": "inverse_mic_deconvolution_eq",
+      "relationships": [
+        "voice.spectral_tilt_db_oct"
+      ],
+      "processing_order": 10,
+      "required_inputs": [
+        "sweep_or_ltas"
+      ],
+      "expected_outputs": [
+        "eq_filter_coeffs"
+      ],
+      "relevant_libraries": [
+        "SciPy",
+        "Accelerate"
+      ],
+      "engine_capability_requirement": "deterministic_dsp",
+      "realtime_processing": {
+        "feasible": true,
+        "note": "Block-based O(N) or O(N log N) safe."
+      },
+      "quality_evaluation_methods": [],
+      "ui_metadata": {
+        "control": "eq_curve",
+        "editor_group": "Microphone"
+      },
+      "kaiso_metadata": {
+        "kaiso_type": "Curve2D",
+        "dot_path": "mic.freq_response_curve"
+      },
+      "animation_and_automation": {
+        "nullable": false,
+        "required": false,
+        "editable": true,
+        "animatable": false,
+        "automatable": false,
+        "evaluation_frequency": "static"
+      },
+      "authoritative_references": [
+        "IEC 60268-4"
+      ]
+    },
+    {
+      "property_id": "voice.f0_hz",
+      "data_type": "float64",
+      "unit": "Hz",
+      "quantity_kind": "measured_physical",
+      "physical_or_computational_meaning": "Fundamental frequency of vocal fold vibration.",
+      "mathematical_representation": "f0 = 1 / T0 (pitch period T0)",
+      "default_value": 140.0,
+      "enum_cases": [],
+      "valid_range": {
+        "basis": "physical",
+        "min": 40.0,
+        "max": 2000.0
+      },
+      "recommended_range": {
+        "min": 75.0,
+        "max": 450.0,
+        "note": "Conversational speech: male ~85-155 Hz, female ~165-255 Hz; singing extends higher."
+      },
+      "conditional_constraints": [],
+      "measurement_method": "pYIN / Harvest / DIO pitch contour estimation",
+      "extraction_algorithm": "pyin_or_world_harvest",
+      "synthesis_algorithm": "lf_glottal_pulse_or_neural_vocoder",
+      "modification_algorithm": "pitch_contour_scaling_or_f0_shift",
+      "relationships": [
+        "voice.jitter_pct",
+        "voice.register"
+      ],
+      "processing_order": 10,
+      "required_inputs": [
+        "mono_vocal_pcm"
+      ],
+      "expected_outputs": [
+        "f0_contour_hz",
+        "voiced_prob"
+      ],
+      "relevant_libraries": [
+        "ONNX Runtime",
+        "NumPy",
+        "Accelerate"
+      ],
+      "engine_capability_requirement": "deterministic_dsp",
+      "realtime_processing": {
+        "feasible": true,
+        "note": "Block-based O(N) or O(N log N) safe."
+      },
+      "quality_evaluation_methods": [
+        "f0_rmse_hz",
+        "vuv_error_rate"
+      ],
+      "ui_metadata": {
+        "control": "pitch_curve",
+        "editor_group": "Glottal Source"
+      },
+      "kaiso_metadata": {
+        "kaiso_type": "Double",
+        "dot_path": "voice.f0_hz"
+      },
+      "animation_and_automation": {
+        "nullable": false,
+        "required": false,
+        "editable": true,
+        "animatable": true,
+        "automatable": true,
+        "evaluation_frequency": "frame"
+      },
+      "authoritative_references": [
+        "Mauch & Dixon (2014) pYIN",
+        "Titze (1994) Principles of Voice Production"
+      ]
+    },
+    {
+      "property_id": "voice.formants_hz",
+      "data_type": "array",
+      "unit": "Hz",
+      "quantity_kind": "measured_physical",
+      "physical_or_computational_meaning": "Vocal tract acoustic resonance center frequencies [F1, F2, F3, F4].",
+      "mathematical_representation": "Poles p_k = r_k * exp(+/- j * 2*pi*F_k / f_s) of all-pole LPC/AR filter",
+      "default_value": [
+        500.0,
+        1500.0,
+        2500.0,
+        3500.0
+      ],
+      "enum_cases": [],
+      "valid_range": {
+        "basis": "physical",
+        "min": 150.0,
+        "max": 5500.0
+      },
+      "recommended_range": {
+        "min": 250.0,
+        "max": 4200.0,
+        "note": "F1 (250-900 Hz), F2 (800-2600 Hz), F3 (2000-3500 Hz), F4 (3000-4500 Hz)."
+      },
+      "conditional_constraints": [
+        "F1 < F2 < F3 < F4"
+      ],
+      "measurement_method": "Burg/Levinson-Durbin LPC root finding on pre-emphasized frames",
+      "extraction_algorithm": "burg_lpc_formant_tracker",
+      "synthesis_algorithm": "cascade_parallel_klatt_resonators",
+      "modification_algorithm": "vocal_tract_length_normalization_vtln",
+      "relationships": [
+        "voice.formant_bandwidths_hz"
+      ],
+      "processing_order": 10,
+      "required_inputs": [
+        "voiced_frame_pcm"
+      ],
+      "expected_outputs": [
+        "f1_f4_hz"
+      ],
+      "relevant_libraries": [
+        "NumPy",
+        "SciPy"
+      ],
+      "engine_capability_requirement": "deterministic_dsp",
+      "realtime_processing": {
+        "feasible": true,
+        "note": "Block-based O(N) or O(N log N) safe."
+      },
+      "quality_evaluation_methods": [
+        "formant_track_rmse_hz"
+      ],
+      "ui_metadata": {
+        "control": "formant_pad",
+        "editor_group": "Vocal Tract"
+      },
+      "kaiso_metadata": {
+        "kaiso_type": "[Double]",
+        "dot_path": "voice.formants_hz"
+      },
+      "animation_and_automation": {
+        "nullable": false,
+        "required": false,
+        "editable": true,
+        "animatable": true,
+        "automatable": true,
+        "evaluation_frequency": "frame"
+      },
+      "authoritative_references": [
+        "Fant (1960) Acoustic Theory of Speech Production",
+        "Klatt (1980)"
+      ]
+    },
+    {
+      "property_id": "voice.formant_bandwidths_hz",
+      "data_type": "array",
+      "unit": "Hz",
+      "quantity_kind": "measured_physical",
+      "physical_or_computational_meaning": "Half-power (-3 dB) bandwidths [B1, B2, B3, B4] of vocal tract resonances.",
+      "mathematical_representation": "B_k = -(f_s / pi) * ln(r_k)",
+      "default_value": [
+        80.0,
+        110.0,
+        160.0,
+        220.0
+      ],
+      "enum_cases": [],
+      "valid_range": {
+        "basis": "physical",
+        "min": 20.0,
+        "max": 800.0
+      },
+      "recommended_range": {
+        "min": 40.0,
+        "max": 300.0,
+        "note": "Narrower B_k increases ringing/clarity; overly narrow sounds metallic."
+      },
+      "conditional_constraints": [],
+      "measurement_method": "LPC pole radius mapping",
+      "extraction_algorithm": "burg_lpc_bandwidths",
+      "synthesis_algorithm": "resonator_q_factor",
+      "modification_algorithm": "pole_radius_scaling",
+      "relationships": [
+        "voice.formants_hz"
+      ],
+      "processing_order": 10,
+      "required_inputs": [
+        "lpc_coeffs"
+      ],
+      "expected_outputs": [
+        "b1_b4_hz"
+      ],
+      "relevant_libraries": [
+        "NumPy",
+        "SciPy"
+      ],
+      "engine_capability_requirement": "deterministic_dsp",
+      "realtime_processing": {
+        "feasible": true,
+        "note": "Block-based O(N) or O(N log N) safe."
+      },
+      "quality_evaluation_methods": [],
+      "ui_metadata": {
+        "control": "array_sliders",
+        "editor_group": "Vocal Tract"
+      },
+      "kaiso_metadata": {
+        "kaiso_type": "[Double]",
+        "dot_path": "voice.formant_bandwidths_hz"
+      },
+      "animation_and_automation": {
+        "nullable": false,
+        "required": false,
+        "editable": true,
+        "animatable": true,
+        "automatable": false,
+        "evaluation_frequency": "frame"
+      },
+      "authoritative_references": [
+        "Fant (1960)",
+        "Klatt (1980)"
+      ]
+    },
+    {
+      "property_id": "voice.spectral_tilt_db_oct",
+      "data_type": "float64",
+      "unit": "dB/oct",
+      "quantity_kind": "measured_physical",
+      "physical_or_computational_meaning": "Slope of the harmonic/spectral envelope across frequency; governs glottal closure abruptness.",
+      "mathematical_representation": "m = OLS slope of 20*log10(|H(f)|) vs log2(f) over 100 Hz - 4 kHz",
+      "default_value": -12.0,
+      "enum_cases": [],
+      "valid_range": {
+        "basis": "physical",
+        "min": -30.0,
+        "max": 0.0
+      },
+      "recommended_range": {
+        "min": -18.0,
+        "max": -6.0,
+        "note": "Steeper (more negative) = softer/breathier; flatter = brighter/pressed."
+      },
+      "conditional_constraints": [],
+      "measurement_method": "Linear regression on harmonic peak amplitudes vs log-frequency",
+      "extraction_algorithm": "harmonic_tilt_estimator",
+      "synthesis_algorithm": "lf_model_ta_return_phase",
+      "modification_algorithm": "tilt_shelf_filter",
+      "relationships": [
+        "voice.breathiness_norm",
+        "voice.vocal_weight_norm"
+      ],
+      "processing_order": 10,
+      "required_inputs": [
+        "harmonic_peaks"
+      ],
+      "expected_outputs": [
+        "tilt_db_oct"
+      ],
+      "relevant_libraries": [
+        "NumPy",
+        "SciPy"
+      ],
+      "engine_capability_requirement": "deterministic_dsp",
+      "realtime_processing": {
+        "feasible": true,
+        "note": "Block-based O(N) or O(N log N) safe."
+      },
+      "quality_evaluation_methods": [],
+      "ui_metadata": {
+        "control": "slider",
+        "editor_group": "Phonation"
+      },
+      "kaiso_metadata": {
+        "kaiso_type": "Double",
+        "dot_path": "voice.spectral_tilt_db_oct"
+      },
+      "animation_and_automation": {
+        "nullable": false,
+        "required": false,
+        "editable": true,
+        "animatable": true,
+        "automatable": true,
+        "evaluation_frequency": "frame"
+      },
+      "authoritative_references": [
+        "Fant, Liljencrants & Lin (1985) LF-model"
+      ]
+    },
+    {
+      "property_id": "voice.breathiness_norm",
+      "data_type": "float64",
+      "unit": "norm_0_1",
+      "quantity_kind": "perceptual_attribute",
+      "physical_or_computational_meaning": "Normalized perceived breathiness driven by incomplete glottal closure and aspiration noise.",
+      "mathematical_representation": "b = clamp(w1*(-HNR_norm) + w2*(H1_minus_H2_norm) + w3*(HF_noise_ratio), 0, 1)",
+      "default_value": 0.18,
+      "enum_cases": [],
+      "valid_range": {
+        "basis": "mathematical",
+        "min": 0.0,
+        "max": 1.0
+      },
+      "recommended_range": {
+        "min": 0.05,
+        "max": 0.45,
+        "note": "0.0 = fully pressed modal; >0.6 = whispery/breathy."
+      },
+      "conditional_constraints": [],
+      "measurement_method": "Composite of HNR, H1-H2 difference, and band-limited aspiration energy",
+      "extraction_algorithm": "hnr_h1h2_aspiration_fusion",
+      "synthesis_algorithm": "glottal_open_quotient_plus_shaped_noise",
+      "modification_algorithm": "aspiration_noise_mix_and_tilt_control",
+      "relationships": [
+        "voice.hnr_db",
+        "voice.spectral_tilt_db_oct"
+      ],
+      "processing_order": 10,
+      "required_inputs": [
+        "f0_contour",
+        "spectrogram"
+      ],
+      "expected_outputs": [
+        "breathiness_curve"
+      ],
+      "relevant_libraries": [
+        "NumPy",
+        "ONNX Runtime"
+      ],
+      "engine_capability_requirement": "deterministic_dsp",
+      "realtime_processing": {
+        "feasible": true,
+        "note": "Block-based O(N) or O(N log N) safe."
+      },
+      "quality_evaluation_methods": [
+        "hnr_db"
+      ],
+      "ui_metadata": {
+        "control": "slider",
+        "editor_group": "Perceptual Voice"
+      },
+      "kaiso_metadata": {
+        "kaiso_type": "Double",
+        "dot_path": "voice.breathiness_norm"
+      },
+      "animation_and_automation": {
+        "nullable": false,
+        "required": false,
+        "editable": true,
+        "animatable": true,
+        "automatable": true,
+        "evaluation_frequency": "frame"
+      },
+      "authoritative_references": [
+        "Klatt & Klatt (1990)"
+      ]
+    },
+    {
+      "property_id": "voice.hnr_db",
+      "data_type": "float64",
+      "unit": "dB",
+      "quantity_kind": "measured_physical",
+      "physical_or_computational_meaning": "Harmonics-to-Noise Ratio measuring periodicity vs aperiodic glottal turbulence.",
+      "mathematical_representation": "HNR = 10 * log10(E_harmonic / E_noise)",
+      "default_value": 20.0,
+      "enum_cases": [],
+      "valid_range": {
+        "basis": "physical",
+        "min": -10.0,
+        "max": 45.0
+      },
+      "recommended_range": {
+        "min": 12.0,
+        "max": 28.0,
+        "note": "Healthy modal speech ~15-25 dB; lower = breathy/hoarse."
+      },
+      "conditional_constraints": [],
+      "measurement_method": "Cepstral or autocorrelation peak-to-trough ratio",
+      "extraction_algorithm": "boersma_autocorr_hnr",
+      "synthesis_algorithm": "harmonic_noise_balance",
+      "modification_algorithm": "aperiodicity_scaling",
+      "relationships": [
+        "voice.breathiness_norm",
+        "voice.roughness_norm"
+      ],
+      "processing_order": 10,
+      "required_inputs": [
+        "voiced_frame_pcm"
+      ],
+      "expected_outputs": [
+        "hnr_db"
+      ],
+      "relevant_libraries": [
+        "NumPy",
+        "SciPy"
+      ],
+      "engine_capability_requirement": "deterministic_dsp",
+      "realtime_processing": {
+        "feasible": true,
+        "note": "Block-based O(N) or O(N log N) safe."
+      },
+      "quality_evaluation_methods": [],
+      "ui_metadata": {
+        "control": "meter",
+        "editor_group": "Phonation"
+      },
+      "kaiso_metadata": {
+        "kaiso_type": "Double",
+        "dot_path": "voice.hnr_db"
+      },
+      "animation_and_automation": {
+        "nullable": false,
+        "required": false,
+        "editable": true,
+        "animatable": true,
+        "automatable": false,
+        "evaluation_frequency": "frame"
+      },
+      "authoritative_references": [
+        "Boersma (1993) Accurate short-term analysis of the fundamental frequency and the harmonics-to-noise ratio"
+      ]
+    },
+    {
+      "property_id": "voice.jitter_pct",
+      "data_type": "float64",
+      "unit": "%",
+      "quantity_kind": "measured_physical",
+      "physical_or_computational_meaning": "Cycle-to-cycle relative variation in glottal pitch period T0.",
+      "mathematical_representation": "Jitter_local = ((1/(N-1)) * sum(|T_i - T_{i+1}|)) / mean(T)",
+      "default_value": 0.45,
+      "enum_cases": [],
+      "valid_range": {
+        "basis": "physical",
+        "min": 0.0,
+        "max": 10.0
+      },
+      "recommended_range": {
+        "min": 0.2,
+        "max": 1.5,
+        "note": "Natural voice > 0.2%; 0.0% sounds robotic/synthetic."
+      },
+      "conditional_constraints": [],
+      "measurement_method": "Glottal closure instant (GCI) peak intervals",
+      "extraction_algorithm": "gci_jitter_estimator",
+      "synthesis_algorithm": "pink_noise_f0_micro_perturbation",
+      "modification_algorithm": "micro_perturbation_injection",
+      "relationships": [
+        "voice.f0_hz"
+      ],
+      "processing_order": 10,
+      "required_inputs": [
+        "gci_times_s"
+      ],
+      "expected_outputs": [
+        "jitter_pct"
+      ],
+      "relevant_libraries": [
+        "NumPy"
+      ],
+      "engine_capability_requirement": "deterministic_dsp",
+      "realtime_processing": {
+        "feasible": true,
+        "note": "Block-based O(N) or O(N log N) safe."
+      },
+      "quality_evaluation_methods": [],
+      "ui_metadata": {
+        "control": "slider",
+        "editor_group": "Phonation"
+      },
+      "kaiso_metadata": {
+        "kaiso_type": "Double",
+        "dot_path": "voice.jitter_pct"
+      },
+      "animation_and_automation": {
+        "nullable": false,
+        "required": false,
+        "editable": true,
+        "animatable": true,
+        "automatable": false,
+        "evaluation_frequency": "frame"
+      },
+      "authoritative_references": [
+        "Titze (1994)",
+        "Praat Voice Report Specification"
+      ]
+    },
+    {
+      "property_id": "voice.shimmer_db",
+      "data_type": "float64",
+      "unit": "dB",
+      "quantity_kind": "measured_physical",
+      "physical_or_computational_meaning": "Cycle-to-cycle peak amplitude variation of vocal fold excitation.",
+      "mathematical_representation": "Shimmer_dB = (1/(N-1)) * sum(|20*log10(A_{i+1} / A_i)|)",
+      "default_value": 0.3,
+      "enum_cases": [],
+      "valid_range": {
+        "basis": "physical",
+        "min": 0.0,
+        "max": 3.0
+      },
+      "recommended_range": {
+        "min": 0.15,
+        "max": 0.65,
+        "note": "Micro-variation prevents overly smooth/flat synthetic timbre."
+      },
+      "conditional_constraints": [],
+      "measurement_method": "Peak-to-peak amplitude across consecutive T0 cycles",
+      "extraction_algorithm": "gci_shimmer_estimator",
+      "synthesis_algorithm": "amplitude_micro_jitter",
+      "modification_algorithm": "envelope_micro_variation",
+      "relationships": [
+        "voice.jitter_pct"
+      ],
+      "processing_order": 10,
+      "required_inputs": [
+        "gci_times_s",
+        "pcm_samples"
+      ],
+      "expected_outputs": [
+        "shimmer_db"
+      ],
+      "relevant_libraries": [
+        "NumPy"
+      ],
+      "engine_capability_requirement": "deterministic_dsp",
+      "realtime_processing": {
+        "feasible": true,
+        "note": "Block-based O(N) or O(N log N) safe."
+      },
+      "quality_evaluation_methods": [],
+      "ui_metadata": {
+        "control": "slider",
+        "editor_group": "Phonation"
+      },
+      "kaiso_metadata": {
+        "kaiso_type": "Double",
+        "dot_path": "voice.shimmer_db"
+      },
+      "animation_and_automation": {
+        "nullable": false,
+        "required": false,
+        "editable": true,
+        "animatable": true,
+        "automatable": false,
+        "evaluation_frequency": "frame"
+      },
+      "authoritative_references": [
+        "Praat Voice Report Specification"
+      ]
+    },
+    {
+      "property_id": "voice.vocal_weight_norm",
+      "data_type": "float64",
+      "unit": "norm_0_1",
+      "quantity_kind": "perceptual_attribute",
+      "physical_or_computational_meaning": "Perceived thickness/mass of phonation (light/thin vs heavy/chest-dominant).",
+      "mathematical_representation": "w = clamp(0.5*norm(OQ_inv) + 0.5*norm(low_band_energy_ratio), 0, 1)",
+      "default_value": 0.5,
+      "enum_cases": [],
+      "valid_range": {
+        "basis": "mathematical",
+        "min": 0.0,
+        "max": 1.0
+      },
+      "recommended_range": {
+        "min": 0.2,
+        "max": 0.8,
+        "note": "Mapped to LF return phase and low-mid harmonic balance."
+      },
+      "conditional_constraints": [],
+      "measurement_method": "Inverse open quotient + H1-A3 / low-band spectral energy",
+      "extraction_algorithm": "lf_oq_energy_fusion",
+      "synthesis_algorithm": "glottal_closed_phase_shaping",
+      "modification_algorithm": "chest_head_mix_control",
+      "relationships": [
+        "voice.spectral_tilt_db_oct"
+      ],
+      "processing_order": 10,
+      "required_inputs": [
+        "harmonic_spectrum"
+      ],
+      "expected_outputs": [
+        "vocal_weight_curve"
+      ],
+      "relevant_libraries": [
+        "NumPy"
+      ],
+      "engine_capability_requirement": "deterministic_dsp",
+      "realtime_processing": {
+        "feasible": true,
+        "note": "Block-based O(N) or O(N log N) safe."
+      },
+      "quality_evaluation_methods": [],
+      "ui_metadata": {
+        "control": "slider",
+        "editor_group": "Perceptual Voice"
+      },
+      "kaiso_metadata": {
+        "kaiso_type": "Double",
+        "dot_path": "voice.vocal_weight_norm"
+      },
+      "animation_and_automation": {
+        "nullable": false,
+        "required": false,
+        "editable": true,
+        "animatable": true,
+        "automatable": true,
+        "evaluation_frequency": "frame"
+      },
+      "authoritative_references": [
+        "Sundberg (1987) The Science of the Singing Voice"
+      ]
+    },
+    {
+      "property_id": "voice.roughness_norm",
+      "data_type": "float64",
+      "unit": "norm_0_1",
+      "quantity_kind": "perceptual_attribute",
+      "physical_or_computational_meaning": "Perceived grit, rasp, or creak caused by subharmonics and 15-70 Hz amplitude modulation.",
+      "mathematical_representation": "r = clamp(mod_energy_15_70hz / total_mod_energy, 0, 1)",
+      "default_value": 0.05,
+      "enum_cases": [],
+      "valid_range": {
+        "basis": "mathematical",
+        "min": 0.0,
+        "max": 1.0
+      },
+      "recommended_range": {
+        "min": 0.0,
+        "max": 0.25,
+        "note": "0.0 for clean classical; 0.1-0.35 for soulful/rasp."
+      },
+      "conditional_constraints": [],
+      "measurement_method": "Modulation spectrum energy in 15-70 Hz + subharmonic-to-harmonic ratio",
+      "extraction_algorithm": "modulation_roughness_estimator",
+      "synthesis_algorithm": "subharmonic_diplophonia_mod",
+      "modification_algorithm": "controlled_am_grit_layer",
+      "relationships": [
+        "voice.hnr_db"
+      ],
+      "processing_order": 10,
+      "required_inputs": [
+        "envelope_or_spectrogram"
+      ],
+      "expected_outputs": [
+        "roughness_curve"
+      ],
+      "relevant_libraries": [
+        "NumPy",
+        "SciPy"
+      ],
+      "engine_capability_requirement": "deterministic_dsp",
+      "realtime_processing": {
+        "feasible": true,
+        "note": "Block-based O(N) or O(N log N) safe."
+      },
+      "quality_evaluation_methods": [],
+      "ui_metadata": {
+        "control": "slider",
+        "editor_group": "Perceptual Voice"
+      },
+      "kaiso_metadata": {
+        "kaiso_type": "Double",
+        "dot_path": "voice.roughness_norm"
+      },
+      "animation_and_automation": {
+        "nullable": false,
+        "required": false,
+        "editable": true,
+        "animatable": true,
+        "automatable": true,
+        "evaluation_frequency": "frame"
+      },
+      "authoritative_references": [
+        "Zwicker & Fastl (1999) Psychoacoustics"
+      ]
+    },
+    {
+      "property_id": "voice.vibrato_rate_hz",
+      "data_type": "float64",
+      "unit": "Hz",
+      "quantity_kind": "measured_physical",
+      "physical_or_computational_meaning": "Periodic pitch modulation rate during sustained singing notes.",
+      "mathematical_representation": "f0(t) = f0_bar * (1 + d * sin(2*pi*f_vib*t))",
+      "default_value": 5.5,
+      "enum_cases": [],
+      "valid_range": {
+        "basis": "physical",
+        "min": 0.0,
+        "max": 12.0
+      },
+      "recommended_range": {
+        "min": 4.5,
+        "max": 7.0,
+        "note": "Natural human singing vibrato typically 5.0-6.5 Hz."
+      },
+      "conditional_constraints": [],
+      "measurement_method": "FFT peak of detrended log-f0 contour on sustained vowels",
+      "extraction_algorithm": "f0_modulation_fft",
+      "synthesis_algorithm": "damped_sinusoid_f0_lfo",
+      "modification_algorithm": "vibrato_rate_warp",
+      "relationships": [
+        "voice.vibrato_depth_cents"
+      ],
+      "processing_order": 10,
+      "required_inputs": [
+        "f0_contour_hz"
+      ],
+      "expected_outputs": [
+        "vibrato_rate_hz"
+      ],
+      "relevant_libraries": [
+        "NumPy"
+      ],
+      "engine_capability_requirement": "deterministic_dsp",
+      "realtime_processing": {
+        "feasible": true,
+        "note": "Block-based O(N) or O(N log N) safe."
+      },
+      "quality_evaluation_methods": [],
+      "ui_metadata": {
+        "control": "slider",
+        "editor_group": "Singing"
+      },
+      "kaiso_metadata": {
+        "kaiso_type": "Double",
+        "dot_path": "voice.vibrato_rate_hz"
+      },
+      "animation_and_automation": {
+        "nullable": false,
+        "required": false,
+        "editable": true,
+        "animatable": true,
+        "automatable": true,
+        "evaluation_frequency": "frame"
+      },
+      "authoritative_references": [
+        "Sundberg (1987)"
+      ]
+    },
+    {
+      "property_id": "voice.vibrato_depth_cents",
+      "data_type": "float64",
+      "unit": "cents",
+      "quantity_kind": "measured_physical",
+      "physical_or_computational_meaning": "Peak-to-peak pitch excursion of singing vibrato in cents (100 cents = 1 semitone).",
+      "mathematical_representation": "depth_cents = 1200 * log2(f0_max / f0_min)",
+      "default_value": 50.0,
+      "enum_cases": [],
+      "valid_range": {
+        "basis": "physical",
+        "min": 0.0,
+        "max": 400.0
+      },
+      "recommended_range": {
+        "min": 25.0,
+        "max": 120.0,
+        "note": "Pop/R&B subtle ~30-60c; operatic ~80-150c."
+      },
+      "conditional_constraints": [],
+      "measurement_method": "Peak-to-trough log-f0 deviation in cents",
+      "extraction_algorithm": "f0_vibrato_extent",
+      "synthesis_algorithm": "lfo_depth_envelope",
+      "modification_algorithm": "vibrato_depth_scale",
+      "relationships": [
+        "voice.vibrato_rate_hz"
+      ],
+      "processing_order": 10,
+      "required_inputs": [
+        "f0_contour_hz"
+      ],
+      "expected_outputs": [
+        "vibrato_depth_cents"
+      ],
+      "relevant_libraries": [
+        "NumPy"
+      ],
+      "engine_capability_requirement": "deterministic_dsp",
+      "realtime_processing": {
+        "feasible": true,
+        "note": "Block-based O(N) or O(N log N) safe."
+      },
+      "quality_evaluation_methods": [],
+      "ui_metadata": {
+        "control": "slider",
+        "editor_group": "Singing"
+      },
+      "kaiso_metadata": {
+        "kaiso_type": "Double",
+        "dot_path": "voice.vibrato_depth_cents"
+      },
+      "animation_and_automation": {
+        "nullable": false,
+        "required": false,
+        "editable": true,
+        "animatable": true,
+        "automatable": true,
+        "evaluation_frequency": "frame"
+      },
+      "authoritative_references": [
+        "Sundberg (1987)"
+      ]
+    },
+    {
+      "property_id": "voice.consent_verified",
+      "data_type": "bool",
+      "unit": null,
+      "quantity_kind": "implementation_control",
+      "physical_or_computational_meaning": "Cryptographic/audit gate confirming explicit speaker authorization for cloning or duplication.",
+      "mathematical_representation": "Boolean invariant: allow_duplication => consent_verified == true && revocation_status == 'active'",
+      "default_value": false,
+      "enum_cases": [],
+      "valid_range": {
+        "basis": "software",
+        "min": null,
+        "max": null
+      },
+      "recommended_range": {
+        "min": null,
+        "max": null,
+        "note": null
+      },
+      "conditional_constraints": [
+        "MUST be true for authorized_voice_reproduction"
+      ],
+      "measurement_method": "Signed consent record verification",
+      "extraction_algorithm": null,
+      "synthesis_algorithm": null,
+      "modification_algorithm": null,
+      "relationships": [],
+      "processing_order": 10,
+      "required_inputs": [],
+      "expected_outputs": [],
+      "relevant_libraries": [],
+      "engine_capability_requirement": "lom_persistence",
+      "realtime_processing": {
+        "feasible": true,
+        "note": "Block-based O(N) or O(N log N) safe."
+      },
+      "quality_evaluation_methods": [],
+      "ui_metadata": {
+        "control": "toggle",
+        "editor_group": "Consent & Governance"
+      },
+      "kaiso_metadata": {
+        "kaiso_type": "Bool",
+        "dot_path": "voice.consent_verified"
+      },
+      "animation_and_automation": {
+        "nullable": false,
+        "required": true,
+        "editable": true,
+        "animatable": false,
+        "automatable": false,
+        "evaluation_frequency": "on_demand"
+      },
+      "authoritative_references": [
+        "C2PA Specification v2.x"
+      ]
+    },
+    {
+      "property_id": "sep.time_freq_mask",
+      "data_type": "array",
+      "unit": "gain_0_1",
+      "quantity_kind": "implementation_control",
+      "physical_or_computational_meaning": "Complex or real-valued ideal ratio mask (IRM/cIRM) applied to mixture STFT.",
+      "mathematical_representation": "S_hat(t,f) = M(t,f) * X(t,f); X = S_hat + R",
+      "default_value": [],
+      "enum_cases": [],
+      "valid_range": {
+        "basis": "mathematical",
+        "min": 0.0,
+        "max": 1.0
+      },
+      "recommended_range": {
+        "min": null,
+        "max": null,
+        "note": null
+      },
+      "conditional_constraints": [],
+      "measurement_method": "Oracle IRM/cIRM on labeled benchmarks; estimated online via neural/NMF models",
+      "extraction_algorithm": "onnx_unet_or_nmf_mask",
+      "synthesis_algorithm": "masked_istft",
+      "modification_algorithm": "wiener_post_filter_or_mask_sharpen",
+      "relationships": [
+        "sep.phase_coherence"
+      ],
+      "processing_order": 10,
+      "required_inputs": [
+        "complex_spectrogram"
+      ],
+      "expected_outputs": [
+        "stem_spectrogram",
+        "residual_spectrogram"
+      ],
+      "relevant_libraries": [
+        "ONNX Runtime",
+        "Core ML",
+        "NumPy"
+      ],
+      "engine_capability_requirement": "local_ml_inference",
+      "realtime_processing": {
+        "feasible": false,
+        "note": "Offline or high-latency chunked on 8 GB CPU."
+      },
+      "quality_evaluation_methods": [
+        "si_sdr_db",
+        "sir_db",
+        "sar_db"
+      ],
+      "ui_metadata": {
+        "control": "spectrogram_overlay",
+        "editor_group": "Source Separation"
+      },
+      "kaiso_metadata": {
+        "kaiso_type": "Tensor2D",
+        "dot_path": "sep.time_freq_mask"
+      },
+      "animation_and_automation": {
+        "nullable": false,
+        "required": false,
+        "editable": true,
+        "animatable": false,
+        "automatable": false,
+        "evaluation_frequency": "frame"
+      },
+      "authoritative_references": [
+        "Vincent et al. (2006) BSS Eval",
+        "Williamson et al. (2016) cIRM"
+      ]
+    },
+    {
+      "property_id": "sep.phase_coherence",
+      "data_type": "float64",
+      "unit": "norm_0_1",
+      "quantity_kind": "measured_physical",
+      "physical_or_computational_meaning": "Consistency between estimated STFT phase and instantaneous frequency derivative.",
+      "mathematical_representation": "PC = |(1/T) * sum_t exp(j * (phi(t+1,f) - phi(t,f) - 2*pi*f*H/f_s))|",
+      "default_value": 0.85,
+      "enum_cases": [],
+      "valid_range": {
+        "basis": "mathematical",
+        "min": 0.0,
+        "max": 1.0
+      },
+      "recommended_range": {
+        "min": 0.7,
+        "max": 1.0,
+        "note": "< 0.5 indicates severe phase artifacts / metallic phasiness."
+      },
+      "conditional_constraints": [],
+      "measurement_method": "Circular variance of frame-to-frame phase advance",
+      "extraction_algorithm": "phase_coherence_index",
+      "synthesis_algorithm": "griffin_lim_or_neural_phase_vocoder",
+      "modification_algorithm": "consistent_phase_locking_istft",
+      "relationships": [
+        "sep.time_freq_mask"
+      ],
+      "processing_order": 10,
+      "required_inputs": [
+        "complex_spectrogram"
+      ],
+      "expected_outputs": [
+        "phase_coherence_score"
+      ],
+      "relevant_libraries": [
+        "NumPy",
+        "SciPy"
+      ],
+      "engine_capability_requirement": "deterministic_dsp",
+      "realtime_processing": {
+        "feasible": true,
+        "note": "Block-based O(N) or O(N log N) safe."
+      },
+      "quality_evaluation_methods": [],
+      "ui_metadata": {
+        "control": "meter",
+        "editor_group": "Reconstruction"
+      },
+      "kaiso_metadata": {
+        "kaiso_type": "Double",
+        "dot_path": "sep.phase_coherence"
+      },
+      "animation_and_automation": {
+        "nullable": false,
+        "required": false,
+        "editable": true,
+        "animatable": false,
+        "automatable": false,
+        "evaluation_frequency": "frame"
+      },
+      "authoritative_references": [
+        "Griffin & Lim (1984)",
+        "Pruša et al. (2017) Phase Gradient Heap Integration"
+      ]
+    },
+    {
+      "property_id": "qa.si_sdr_db",
+      "data_type": "float64",
+      "unit": "dB",
+      "quantity_kind": "measured_physical",
+      "physical_or_computational_meaning": "Scale-Invariant Signal-to-Distortion Ratio evaluating separation or reconstruction fidelity.",
+      "mathematical_representation": "s_target = (<s_hat,s>/||s||^2)*s; e_noise = s_hat - s_target; SI-SDR = 10*log10(||s_target||^2/||e_noise||^2)",
+      "default_value": 12.0,
+      "enum_cases": [],
+      "valid_range": {
+        "basis": "mathematical",
+        "min": -40.0,
+        "max": 60.0
+      },
+      "recommended_range": {
+        "min": 8.0,
+        "max": 25.0,
+        "note": ">= 10 dB usable stem isolation; >= 18 dB studio-grade."
+      },
+      "conditional_constraints": [],
+      "measurement_method": "Reference-based inner product projection",
+      "extraction_algorithm": "si_sdr_evaluator",
+      "synthesis_algorithm": null,
+      "modification_algorithm": null,
+      "relationships": [],
+      "processing_order": 10,
+      "required_inputs": [
+        "estimated_pcm",
+        "reference_pcm"
+      ],
+      "expected_outputs": [
+        "si_sdr_db"
+      ],
+      "relevant_libraries": [
+        "NumPy"
+      ],
+      "engine_capability_requirement": "deterministic_dsp",
+      "realtime_processing": {
+        "feasible": true,
+        "note": "Block-based O(N) or O(N log N) safe."
+      },
+      "quality_evaluation_methods": [],
+      "ui_metadata": {
+        "control": "meter",
+        "editor_group": "Quality Metrics"
+      },
+      "kaiso_metadata": {
+        "kaiso_type": "Double",
+        "dot_path": "qa.si_sdr_db"
+      },
+      "animation_and_automation": {
+        "nullable": false,
+        "required": false,
+        "editable": true,
+        "animatable": false,
+        "automatable": false,
+        "evaluation_frequency": "on_demand"
+      },
+      "authoritative_references": [
+        "Le Roux et al. (2019) SDR - Half-Baked or Well Done?"
+      ]
+    },
+    {
+      "property_id": "restore.declip_threshold",
+      "data_type": "float64",
+      "unit": "linear_0_1",
+      "quantity_kind": "implementation_control",
+      "physical_or_computational_meaning": "Amplitude threshold above which samples are classified as clipped and cubic/AR-interpolated.",
+      "mathematical_representation": "|x[n]| >= tau_clip => reconstruct via autoregressive or spline interpolation",
+      "default_value": 0.99,
+      "enum_cases": [],
+      "valid_range": {
+        "basis": "mathematical",
+        "min": 0.5,
+        "max": 1.0
+      },
+      "recommended_range": {
+        "min": 0.95,
+        "max": 0.999,
+        "note": "Set just below flat-top saturation rail."
+      },
+      "conditional_constraints": [],
+      "measurement_method": null,
+      "extraction_algorithm": "flat_top_clip_detector",
+      "synthesis_algorithm": "ar_inpainting_declipper",
+      "modification_algorithm": null,
+      "relationships": [],
+      "processing_order": 10,
+      "required_inputs": [
+        "clipped_pcm"
+      ],
+      "expected_outputs": [
+        "repaired_pcm",
+        "clip_mask"
+      ],
+      "relevant_libraries": [
+        "NumPy",
+        "SciPy"
+      ],
+      "engine_capability_requirement": "deterministic_dsp",
+      "realtime_processing": {
+        "feasible": true,
+        "note": "Block-based O(N) or O(N log N) safe."
+      },
+      "quality_evaluation_methods": [],
+      "ui_metadata": {
+        "control": "slider",
+        "editor_group": "Restoration"
+      },
+      "kaiso_metadata": {
+        "kaiso_type": "Double",
+        "dot_path": "restore.declip_threshold"
+      },
+      "animation_and_automation": {
+        "nullable": false,
+        "required": false,
+        "editable": true,
+        "animatable": false,
+        "automatable": false,
+        "evaluation_frequency": "sample"
+      },
+      "authoritative_references": [
+        "Adler et al. (2012) Audio Inpainting"
+      ]
+    }
+  ]
+}

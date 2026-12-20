@@ -151,7 +151,7 @@ def render(doc,out,width,height,spp,mode):
             write_pixels(file,(data*255+.5).astype(np.uint8))
             tex={"type":"bitmap","filename":str(file),"wrap_mode":"repeat","to_uv":mi.ScalarTransform3f().scale([repeat,repeat])}
         bs={"type":"principled","base_color":tex if tex is not None else rgb(m["color"]),
-            "roughness":bitmap(m["roughTexture"],repeat,True) if "roughTexture" in m else m["roughness"],"metallic":m["metalness"]}
+            "roughness":bitmap(m["roughTexture"],repeat,True) if "roughTexture" in m else m["roughness"],"metallic":bitmap(m["metalTexture"],repeat,True) if "metalTexture" in m else m["metalness"]}
         if "normalTexture" in m:
             bs={"type":"normalmap","normalmap":bitmap(m["normalTexture"],repeat,True),"bsdf":bs}
         return bs
@@ -208,15 +208,14 @@ def render(doc,out,width,height,spp,mode):
                     key=prefix+"_"+str(j);names.append(key);style=dict(mat)
                     if "material" in p:
                         m=o["rig"]["materials"][p["material"]];style.update(color=m["base"][:3],roughness=max(.03,m["roughness"]),metalness=m["metallic"])
-                        tex=o.get("baseMap",m.get("baseMap"))
-                        if tex:
-                            import hashlib,base64,re
-                            match=re.fullmatch(r"data:image/(png|jpeg);base64,([A-Za-z0-9+/=]+)",tex)
-                            if not match or len(tex)>2_700_000:raise ValueError("Invalid rig texture.")
-                            data=base64.b64decode(match[2],validate=True);aid=key+"_base"
-                            assets[aid]=out/(aid+"."+match[1]);assets[aid].write_bytes(data);style["texture"]=aid
-                            style["id"]=aid
-                            if m.get("alphaMode")=="MASK" and match[1]=="png":style["cutout"]=aid
+                        from film.character_materials import export_maps
+                        maps=export_maps(m,o,out,key)
+                        if maps.get('image'):
+                            assets[key+'_base']=Path(maps['image']);style['texture']=key+'_base';style['id']=key+'_base';style['color']=[1,1,1]
+                            if maps.get('alpha'):style['cutout']=key+'_base'
+                        for source,target in (('normalImage','normalTexture'),('roughImage','roughTexture'),('metalImage','metalTexture')):
+                            if source in maps:
+                                aid=key+'_'+target;assets[aid]=Path(maps[source]);style[target]=aid
                     base[key]=mesh_object(key,v,p["indices"],style,p.get("uv"))
                 dynamic.append((o,names,cloth))
             elif o["kind"]=="mesh":

@@ -88,7 +88,7 @@ if __name__=="__main__":
         from film.human_author import build
         age=q.get("age",1)
         fs.req(fs.num(age,0,1),"Invalid anatomy variation.")
-        obj,cloth=build(age)
+        obj,cloth=build(age,q.get("design"))
         result={"object":obj,"cloth":cloth}
     else:raise ValueError("Unknown native film operation.")
     print(json.dumps(result))

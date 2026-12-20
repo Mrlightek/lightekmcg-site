@@ -68,6 +68,13 @@ def write_scene(payload,poses,frame,path):
             node(a,'image_texture',name='tex',filename=Path(m.get('image') or assets[m['texture']]).name,colorspace='sRGB')
             node(a,'texture_coordinate',name='coords');connect(a,'coords UV','tex vector');connect(a,'tex color','surface base_color')
             if m.get('alpha') or m.get('cutout'):connect(a,'tex alpha','surface alpha')
+        for key,socket,imgname in [('normalImage','normal','normal_tex'),('roughImage','roughness','rough_tex'),('metalImage','metallic','metal_tex')]:
+            if m.get(key):
+                if a.find("./texture_coordinate[@name='coords']") is None:node(a,'texture_coordinate',name='coords')
+                node(a,'image_texture',name=imgname,filename=Path(m[key]).name,colorspace='raw');connect(a,'coords UV',imgname+' vector')
+                if key=='normalImage':
+                    node(a,'normal_map',name='normalmap',strength=1.0);connect(a,imgname+' color','normalmap color');connect(a,'normalmap normal','surface normal')
+                else:connect(a,imgname+' color','surface '+socket)
         connect(a,'surface BSDF','output surface')
     for part in p['parts']:
         name=part['id'];material(name,part['material']);mesh(root,name,poses[name][frame],part['indices'],part['uv'])

@@ -22,6 +22,12 @@ def material(style):
         t=n.new('ShaderNodeTexImage');t.image=bpy.data.images.load(style.get('image') or assets[style['texture']],check_existing=True)
         links.new(t.outputs['Color'],bs.inputs['Base Color'])
         if style.get('alpha') or style.get('cutout'):links.new(t.outputs['Alpha'],bs.inputs['Alpha'])
+    for field,socket in [('normalImage','Normal'),('roughImage','Roughness'),('metalImage','Metallic')]:
+        if style.get(field):
+            t=n.new('ShaderNodeTexImage');t.image=bpy.data.images.load(style[field],check_existing=True);t.image.colorspace_settings.name='Non-Color'
+            if field=='normalImage':
+                nm=n.new('ShaderNodeNormalMap');links.new(t.outputs['Color'],nm.inputs['Color']);links.new(nm.outputs['Normal'],bs.inputs[socket])
+            else:links.new(t.outputs['Color'],bs.inputs[socket])
     return m
 def mesh(id,verts,indices,style,uv=None):
     data=bpy.data.meshes.new(id);data.from_pydata([xyz(v) for v in verts],[],[tuple(indices[i:i+3]) for i in range(0,len(indices),3)]);data.update()

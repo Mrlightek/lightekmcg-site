@@ -11,7 +11,7 @@ def validate(doc):
     stage=doc.get("stage3d",{})
     objects=stage.get("objects")
     req(type(objects) is list and 0<len(objects)<=24,"Create a 3D stage first.")
-    ids=set()
+    ids=set();total_triangles=0
     for o in objects:
         req(type(o) is dict and type(o.get("id")) is str and re.fullmatch(r"[A-Za-z0-9_-]{1,100}",o["id"]) and o["id"] not in ids,"Duplicate or invalid stage identity.")
         # IDs only ever become internal numeric renderer keys, never filesystem paths.
@@ -24,7 +24,8 @@ def validate(doc):
         if o.get("kind")!="character":continue
         r=o.get("rig",{});parts=r.get("parts",[]);nodes=r.get("nodes",[]);skins=r.get("skins",[]);clips=r.get("clips",[])
         req(0<len(nodes)<=256 and 0<len(parts)<=128 and len(skins)<=128 and len(clips)<=24,"Invalid character rig size.")
-        req(sum(len(p.get("indices",[])) for p in parts)<=48000,"Character exceeds Studio triangle limit.")
+        count=sum(len(p.get("indices",[])) for p in parts)//3;total_triangles+=count
+        req(count<=60000 and total_triangles<=120000,"Character or stage exceeds the bounded mesh budget.")
         def idx(i,n):return type(i) is int and 0<=i<n
         for i,n in enumerate(nodes):
             req(isinstance(n.get("name"),str) and 0<len(n["name"])<=100,"Invalid joint name.")
@@ -37,8 +38,13 @@ def validate(doc):
         for sk in skins:
             req(len(sk["joints"])==len(sk["bind"]) and 0<len(sk["joints"])<=256 and all(idx(j,len(nodes)) for j in sk["joints"]) and all(len(b)==16 and all(num(v,-10000,10000) for v in b) for b in sk["bind"]),"Invalid inverse bind matrices.")
         mats=r.get("materials",[]);req(type(mats) is list and len(mats)<=64,"Invalid character material list.")
+        from film.character_contract import valid_map,MAP_KEYS
+        if "characterDesign" in o:
+            from film.character_contract import design_profile
+            profile=o["characterDesign"];req(isinstance(profile,dict) and profile.get("version")==1 and num(profile.get("age"),0,1),"Invalid character design metadata.");design_profile({k:v for k,v in profile.items() if k not in ("version","age")})
         for m in mats:
             req(type(m.get("base")) is list and len(m["base"])==4 and all(num(x,0,1) for x in m["base"]) and num(m.get("roughness"),0,1) and num(m.get("metallic"),0,1),"Invalid character material.")
+            req(all(k not in m or valid_map(m[k]) for k in MAP_KEYS),"Invalid character material map.")
         for p in parts:
             req("material" not in p or idx(p["material"],len(mats)),"Invalid character material slot.")
             v=p["points"];f=p["indices"];req(3<=len(v)<=40000 and all(vec(x,-100,100) for x in v) and len(f)%3==0 and all(idx(i,len(v)) for i in f) and idx(p["node"],len(nodes)),"Invalid mesh topology.")
@@ -143,10 +149,11 @@ def human(doc,p):
     req(type(p["object"]) is str and re.fullmatch(r"[A-Za-z0-9_-]{1,100}",p["object"]) and type(p["name"]) is str and 0<len(p["name"])<=100 and num(p["age"],0,1),"Invalid anatomical variation.")
     stage=d.setdefault("stage3d",{"objects":[],"floor":"#444b55","sky":"#252936","light":75})
     req(len(stage["objects"])<24 and all(o["id"]!=p["object"] for o in stage["objects"]),"Choose a unique character identity.")
-    result=film_jobs.run_native({"operation":"human","age":p["age"]})
+    result=film_jobs.run_native({"operation":"human","age":p["age"],"design":p.get("design")})
     o=result["object"];o["id"]=p["object"];o["name"]=p["name"];o["filmCloth"]=result["cloth"]
+    n=len(stage["objects"]);o["x"]=[0,-1.5,1.5,-3,3][n%5];o["z"]=-(n//5)*1.5
     d["use3D"]=True;stage["objects"].append(o)
-    req(sum(sum(len(p["indices"])//3 for p in x.get("rig",{}).get("parts",[])) for x in stage["objects"])<=16000,"Scene exceeds the current 16,000 triangle budget.")
+    req(sum(sum(len(p["indices"])//3 for p in x.get("rig",{}).get("parts",[])) for x in stage["objects"])<=120000,"Scene exceeds the current 120,000 triangle budget.")
     validate(d)
     return d
 

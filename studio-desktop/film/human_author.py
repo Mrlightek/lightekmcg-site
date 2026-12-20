@@ -4,6 +4,7 @@ from collections import defaultdict
 from pathlib import Path
 import numpy as np
 from film.rig_runtime import axq,trs
+from film.character_surface import skin_detail, iris_map, eye_mesh, groom, hair_ground_map, woven_madras
 
 ROOT=Path(__file__).resolve().parents[1]/"assets/film"
 DATA=ROOT/"anatomy"
@@ -16,10 +17,10 @@ def target(name,n):
             i,*x=line.split();d[int(i)]=[float(k) for k in x[:3]]
     return d
 
-def floral_cotton():
+def floral_cotton(wardrobe="indigo"):
     """Original, tileable print, generated offline as a reusable material."""
     n=512;y,x=np.mgrid[:n,:n];u=x/n;v=y/n
-    rgb=np.empty((n,n,3),float);rgb[:]=[35,66,77]
+    rgb=np.empty((n,n,3),float);rgb[:]=[35,66,77] if wardrobe=="indigo" else [115,56,34]
     # Staggered hand-sized botanical sprigs, deliberately quiet palette.
     for j in range(-1,5):
         for i in range(-1,5):
@@ -40,9 +41,11 @@ def floral_cotton():
     png=b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',n,n,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(raw,9))+chunk(b'IEND',b'')
     return 'data:image/png;base64,'+base64.b64encode(png).decode()
 
-def build(age=1):
-    import openmesh as om
-    verts=[];uv_list=[];uv_by_vertex={};faces=defaultdict(list);group=""
+from film.character_contract import design_profile
+
+def build(age=1,design=None):
+    design=design_profile(design)
+    verts=[];uv_list=[];corner_faces=defaultdict(list);faces=defaultdict(list);group=""
     for line in (ROOT/"human.obj").read_text().splitlines():
         a=line.split()
         if not a:continue
@@ -51,9 +54,10 @@ def build(age=1):
         elif a[0]=="g":group=a[1]
         elif a[0]=="f":
             refs=[x.split("/") for x in a[1:]];faces[group].append([int(x[0])-1 for x in refs])
-            for x in refs:
-                if len(x)>1 and x[1]:uv_by_vertex.setdefault(int(x[0])-1,uv_list[int(x[1])-1])
-    neutral=np.array(verts);v=(neutral+target("african-female-old.target",len(verts))*age)*.1
+            corner_faces[group].append([(int(x[0])-1,int(x[1])-1) for x in refs])
+    neutral=np.array(verts)
+    adult=target("african-female-young.target",len(verts))
+    v=(neutral+adult*(1-age)+target("african-female-old.target",len(verts))*age)*.1
     # Local shape accent: subtly soften the jaw and cheeks on near-elderly
     # variations. Bind points and garments are fitted to this geometry.
     x,y,z=v.T.copy();a=np.abs(x)
@@ -65,6 +69,15 @@ def build(age=1):
     fold=np.exp(-((a-line)/.0048)**2)*np.exp(-((y-.685)/.023)**4)*np.clip((z-.13)/.04,0,1)
     pouch=np.exp(-((a-.029)/.018)**2-((y-.703)/.008)**2)*np.clip((z-.13)/.025,0,1)
     v[:,2]+=age*(.0026*pouch-.0018*fold)
+    # Shape choices alter the actual anatomic surface before fitting the rig.
+    silhouette=np.exp(-((y-.663)/.078)**4)*np.exp(-((a-.047)/.035)**4)
+    shape={"rounded":1,"angular":-1,"balanced":0}[design["face"]]
+    v[:,0]+=.006*shape*silhouette*np.sign(x)
+    v[:,2]+=.0032*shape*silhouette*np.clip((z-.09)/.055,0,1)
+    # Narrow the eye aperture subtly by moving the anatomical lid region.
+    eye_zone=np.exp(-((a-.030)/.019)**6)*np.exp(-((y-.718)/.012)**6)*np.clip((z-.143)/.014,0,1)
+    v[:,1]-=.0009*eye_zone*np.tanh((y-.718)*800)
+
 
     # Keep source anatomical scale in metres. Fit is identity, bottom is actual floor.
     skeleton=json.loads(read("default.mhskel"));weights=json.loads(read("default_weights.mhw"))["weights"];bones=skeleton["bones"]
@@ -96,33 +109,37 @@ def build(age=1):
             m["baseMap"]="data:image/"+mime+";base64,"+base64.b64encode((DATA/texture).read_bytes()).decode()
         if alpha:m["alphaMode"]="MASK"
         materials.append(m);return len(materials)-1
-    skin=material("Mature dark skin · photographic texture",[1,1,1],.54,texture="elder-skin.jpg")
-    cloth=material("Indigo botanical cotton blouse",[1,1,1],.78)
-    materials[cloth]["baseMap"]=floral_cotton()
-    skirt=material("Indigo woven skirt",[.035,.105,.153],.82)
-    wrap=material("Ochre madras-inspired headwrap",[.71,.29,.048],.73)
-    accent=material("Headwrap indigo woven stripe",[.042,.105,.18],.68)
-    jewelry=material("Brushed brass",[.67,.37,.11],.29,.83)
-    hair=material("Silver natural hair",[1,1,1],.76,texture="afro-grey.png",alpha=True)
-    white=material("Eye sclera",[.66,.61,.54],.23)
-    iris=material("Dark brown iris",[.033,.014,.007],.28)
-    def part(fs,slot,budget,expression=False,extra=0,name=None):
+    tint=[1,1,1] if design["complexion"]=="warm" else [.68,.56,.50]
+    skin=material("Skin · photographic albedo and anatomical relief",tint,.58,texture="elder-skin.jpg")
+    materials[skin]["subsurface"]=.12
+    cloth=material("Botanical cotton blouse",[1,1,1],.78)
+    materials[cloth]["baseMap"]=floral_cotton(design["wardrobe"])
+    skirt=material("Woven skirt",[.035,.105,.153] if design["wardrobe"]=="indigo" else [.123,.045,.025],.82)
+    wrap=material("Madras-inspired woven headwrap",[1,1,1],.77)
+    materials[wrap]["baseMap"]=woven_madras()
+    cap_material=material("Hair · close cropped roots",[1,1,1],.86);materials[cap_material]["baseMap"]=hair_ground_map()
+    hair_slots=[material("Hair · dark coils",[.017,.014,.013],.79),material("Hair · pewter coils",[.065,.06,.056],.79),material("Hair · silver coils",[.17,.16,.15],.79)]
+    iris=material("Eye · radial iris and sclera",[1,1,1],.12);materials[iris]["baseMap"]=iris_map()
+    teeth=material("Natural ivory enamel",[.59,.50,.37],.32)
+    tongue=material("Oral tissue",[.20,.045,.04],.57)
+    lash=material("Eyelashes",[.033,.020,.017],.72)
+    def part(fs,slot,expression=False,name=None,rigid=None):
         if not fs:return
-        keys=sorted(set(i for f in fs for i in f));mapping={i:j for j,i in enumerate(keys)}
-        tri=np.array([[mapping[f[0]],mapping[f[i]],mapping[f[i+1]]] for f in fs for i in range(1,len(f)-1)],dtype=np.int32)
-        points=v[keys].copy()
-        if extra:
-            rel=points.copy();rel[:,1]=0;rel[:,2]-=.05
-            points+=rel*extra
-        # Decimation preserves surviving input coordinates, weights and morph correspondence.
-        if len(tri)>budget:
-            m=om.TriMesh(points,tri);dec=om.TriMeshDecimater(m);h=om.TriMeshModQuadricHandle();dec.add(h);dec.initialize();dec.decimate_to_faces(0,budget);m.garbage_collection()
-            new=m.points();keys=[keys[int(np.argmin(np.sum((points-x)**2,axis=1)))] for x in new];points=new.copy();tri=m.face_vertex_indices()
-        joint=[];wts=[]
-        for i in keys:
-            a=sorted(influences_for(i),key=lambda x:-x[1])[:4];a += [(0,0)]*(4-len(a));total=sum(x[1] for x in a) or 1
-            joint.append([x[0] for x in a]);wts.append([round(x[1]/total,7) for x in a])
-        p={"node":0,"skin":0,"points":points.round(6).tolist(),"indices":tri.flatten().tolist(),"uv":[uv_by_vertex.get(i,[0,0]) for i in keys] if slot==skin else None,"joints":joint,"weights":wts,"material":slot}
+        # Preserve full authored topology and actual corner UVs. Duplicated seam
+        # vertices share identical positions, morphs and skin influences.
+        lookup={};keys=[];uv=[];indices=[];joint=[];wts=[]
+        for face in fs:
+            ring=[]
+            for i,u in face:
+                k=(i,u) if slot==skin else (i,0)
+                if k not in lookup:
+                    lookup[k]=len(keys);keys.append(i);uv.append(uv_list[u]);
+                    a=[(ids[rigid]-1,1)] if rigid else sorted(influences_for(i),key=lambda x:-x[1])[:4]
+                    a += [(0,0)]*(4-len(a));total=sum(x[1] for x in a) or 1
+                    joint.append([j for j,w in a]);wts.append([round(w/total,7) for j,w in a])
+                ring.append(lookup[k])
+            for i in range(1,len(ring)-1):indices.extend([ring[0],ring[i],ring[i+1]])
+        p={"node":0,"skin":0,"points":v[keys].round(6).tolist(),"indices":indices,"uv":uv if slot==skin else None,"joints":joint,"weights":wts,"material":slot}
         if name:p["name"]=name
         if expression:p["morphs"]=[{"name":n,"deltas":d[keys].round(6).tolist()} for n,d in zip(morph_names,morphs)]
         parts.append(p)
@@ -184,28 +201,41 @@ def build(age=1):
     parts[-1]["uv"]=(np.array(parts[-1]["uv"])*3).tolist()
     parts[-1]["name"]="Botanical cotton blouse"
     # Do not render hidden anatomy or intersect the fitted dress.
-    head=[f for f in faces["body"] if (neutral[f,1].mean()>5 or neutral[f,1].mean()>4.3 and abs(neutral[f,0].mean())<.95) and not all(i in covered for i in f)]
-    hands=[f for f in faces["body"] if abs(neutral[f,0].mean())>3.45 and neutral[f,1].mean()<2.65]
-    legs=[f for f in faces["body"] if neutral[f,1].mean()<-3.3]
-    # Reserve the largest share of geometry for the face instead of
-    # spending facial polygon budget on hidden knees and fingers.
-    part(head,skin,7300,True,name="Face and neck")
-    part(hands,skin,1200,name="Hands")
-    part([f for f in legs if v[f,1].mean()<-.58],skin,350,name="Feet and ankles")
-    # Eye geometry from anatomical helper meshes. Front hemisphere assigned iris material.
-    for group in ("helper-l-eye","helper-r-eye"):
-        fs=faces[group];center=v[sorted(set(i for f in fs for i in f))].mean(0);zmax=max(v[i,2] for f in fs for i in f);zmin=min(v[i,2] for f in fs for i in f)
-        front=[f for f in fs if v[f,2].mean()>zmax-.15*(zmax-zmin)]
-        part([f for f in fs if f not in front],white,200);part(front,iris,100)
-    # Fitted cloth construction around the head, not an alpha-card hairstyle.
-    # The folds are actual geometry and can be edited, shaded and reposed.
-    def weighted_surface(points,indices,slot,joint,uv=None):
-        parts.append({"node":0,"skin":0,"points":points,"indices":indices,"uv":uv,
-            "joints":[[ids[joint]-1,0,0,0] for _ in points],"weights":[[1,0,0,0] for _ in points],"material":slot})
-    # The hairstyle is fitted barycentrically to the sculpted scalp; separate
-    # card geometry is part of the actual rig. No detached jewelry.
-    proxy("afro01",hair,rigid=True)
-    parts[-1]["name"]="Silver natural hair"
+    source=corner_faces["body"]
+    def verts_of(f):return [i for i,u in f]
+    def mean(f):return neutral[verts_of(f)].mean(0)
+    head=[f for f in source if (mean(f)[1]>5 or mean(f)[1]>4.3 and abs(mean(f)[0])<.95) and not all(i in covered for i,u in f)]
+    hands=[f for f in source if abs(mean(f)[0])>3.42 and mean(f)[1]<2.65]
+    feet=[f for f in source if mean(f)[1]<-3.3 and v[verts_of(f),1].mean()<-.58]
+    materials[skin]["normalMap"],materials[skin]["surfaceMap"]=skin_detail(v,head,uv_list,age)
+    part(head,skin,True,name="Face, ears and neck")
+    part(hands,skin,name="Hands and fingers")
+    part(feet,skin,name="Feet and ankles")
+    def weighted_surface(points,indices,slot,joint,uv=None,name=None):
+        p={"node":0,"skin":0,"points":points,"indices":indices,"uv":uv,
+            "joints":[[ids[joint]-1,0,0,0] for _ in points],"weights":[[1,0,0,0] for _ in points],"material":slot}
+        if name:p["name"]=name
+        parts.append(p)
+    # Real eyeball surface fits the provided eye-bone position and measures.
+    for side in "LR":
+        group="helper-"+side.lower()+"-eye";points=v[sorted({i for f in faces[group] for i in f})];lo=points.min(0);hi=points.max(0);cent=(lo+hi)/2;rad=(hi-lo)/2
+        cent[1]-=.0010;cent[2]+=.0006
+        p,ind,uv=eye_mesh(cent,rad,seg=32,rings=16)
+        weighted_surface(p,ind,iris,"eye."+side,uv,name="Eye "+side+" · independent gaze")
+    part(corner_faces["helper-upper-teeth"],teeth,name="Upper dentition",rigid="head")
+    part(corner_faces["helper-lower-teeth"],teeth,True,name="Lower dentition",rigid="jaw")
+    part(corner_faces["helper-tongue"],tongue,True,name="Tongue",rigid="jaw")
+    # Fitted coiffure reuses actual scalp surface, not an imported hairstyle image.
+    tri=[[f[0][0],f[i][0],f[i+1][0]] for f in head for i in range(1,len(f)-1)]
+    if design["hair"]=="coils":
+        cap,curls=groom(v,tri,age,strands=750)
+        weighted_surface(*cap[:2],cap_material,"head",cap[2],name="Fitted cropped hair roots")
+        for j,(p,ind,uv) in enumerate(curls):
+            if p:weighted_surface(p,ind,hair_slots[j],"head",uv,name=["Dark curls","Pewter curls","Silver curls"][j])
+    else:
+        # Cloth cap with fitted seams, overlapping pleats and a twisted tie.
+        from film.character_surface import headwrap
+        for name,p,ind,uv in headwrap(v,tri):weighted_surface(p,ind,wrap,"head",uv,name=name)
     # Construct a separate flared skirt around the fitted pelvis. It uses a
     # closed non-duplicated topology; the waistband pins stay on the body.
     garment=len(parts);rows,cols=17,28;points=[];indices=[]
@@ -217,7 +247,7 @@ def build(age=1):
     for r in range(rows-1):
         for c in range(cols):
             i=r*cols+c;j=r*cols+(c+1)%cols;indices.extend([i,i+cols,j,j,i+cols,j+cols])
-    weighted_surface(points,indices,skirt,"root")
+    weighted_surface(points,indices,skirt,"root",name="Flared woven skirt")
     # Keyframed authored source performance, retargeted by named joints into the actual skeleton.
     def channels(name,angles,axis):
         return {"node":ids[name],"path":"rotation","mode":"LINEAR","times":[0,.65,1.5,2.5,3.0],"values":[axq(axis,a) for a in angles]}
@@ -227,6 +257,6 @@ def build(age=1):
     rig={"nodes":nodes,"skins":[{"joints":list(range(1,len(nodes))),"bind":bind}],"parts":parts,"materials":materials,
       "clips":[clip("Quiet recognition",[-14,-10,2,12,13]),clip("Lift toward the light",[-5,0,15,22,24])],
       "fit":{"center":[0,0,0],"size":1,"bottom":float(v[body,1].min())}}
-    obj={"id":"granny","name":"Granny · anatomical study","kind":"character","x":0,"y":0,"z":0,"rotation":0,"height":1,"width":1,"depth":1,
-      "color":"#9d6445","roughness":.58,"metallic":0,"assetFormat":"GLB","performer":True,"rig":rig,"clip":0}
+    obj={"id":"granny","name":"Anatomical character","kind":"character","x":0,"y":0,"z":0,"rotation":0,"height":1,"width":1,"depth":1,
+      "color":"#9d6445","roughness":.58,"metallic":0,"assetFormat":"GLB","performer":True,"materialStyles":{str(skin):"skin",**{str(i):"hair" for i in [cap_material,*hair_slots]}},"characterDesign":{"version":1,"age":age,**design},"rig":rig,"clip":0}
     return json.loads(json.dumps(obj)),{"solver":"pbd","part":garment,"pins":list(range(cols*2)),"mass":.25,"stiffness":70,"colliders":[{"joint":ids["upperleg01."+side],"toJoint":ids["lowerleg01."+side],"radius":.085} for side in ("L","R")]+[{"joint":ids["lowerleg01."+side],"toJoint":ids["foot."+side],"radius":.06} for side in ("L","R")]}

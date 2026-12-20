@@ -48,12 +48,10 @@ def render(doc,out,width,height,spp,mode):
             slot=[]
             for j,p in enumerate(o['rig']['parts']):
                 m=o['rig']['materials'][p.get('material',0)];mat={'name':m.get('name','Surface'),'color':m['base'][:3],'roughness':m['roughness'],'metalness':m['metallic']}
-                if 'skin' in m.get('name','').lower():mat['subsurface']=.12
-                if 'baseMap' in m:
-                    a=re.fullmatch(r'data:image/(png|jpeg);base64,([A-Za-z0-9+/=]+)',m['baseMap'])
-                    req(a is not None and len(a[2])<2700000,'Invalid material texture.')
-                    file=out/f'rig-{oi}-{j}.{a[1]}';file.write_bytes(base64.b64decode(a[2],validate=True));mat['image']=str(file.resolve())
-                    if m.get('alphaMode')=='MASK':mat['alpha']=True
+                if 'skin' in m.get('name','').lower():mat['subsurface']=m.get('subsurface',.12)
+                from film.character_materials import export_maps
+                mat.update(export_maps(m,o,out,f'rig-{oi}-{j}'))
+                if mat.get('image'):mat['color']=[1,1,1]
                 ident=f'rig-{oi}-{j}';slot.append(ident)
                 payload['parts'].append({'id':ident,'indices':p['indices'],'uv':p.get('uv'),'material':mat})
             dyn.append((o,cl,slot))

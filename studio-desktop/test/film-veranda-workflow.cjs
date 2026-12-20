@@ -17,7 +17,7 @@ const {chromium}=require('playwright');
  try{
   await p.goto(process.env.LTK_STUDIO_URL);await p.waitForFunction(()=>typeof window.lightekNativeCommand==='function');
   await btn('Start from scratch').click();await p.evaluate(()=>window.lightekNativeCommand('stage3d'));
-  const human=btn('Build anatomical character');await human.waitFor();p.once('dialog',d=>d.accept('1'));await human.click();
+  const human=btn('Build anatomical character');await human.waitFor();await p.locator('[data-character-age]').selectOption('1');await human.click();
   await btn('Create sunrise veranda set').waitFor();
   const title=p.getByLabel('Production title',{exact:true});await title.fill('The Island That Dreamed — Sunrise Veranda');await title.press('Tab');
   const duration=p.locator('[data-field="scene-length"]').last();await duration.fill('4');await duration.press('Tab');

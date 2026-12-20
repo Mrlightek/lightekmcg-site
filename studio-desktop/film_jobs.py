@@ -97,7 +97,7 @@ def action(engine,request):
         return {"engines":json.loads(r.stdout)}
     if name=="filmBuildHuman":
         # Return a genuine editable mesh/skeleton resource; the normal composer inserts it.
-        return run_native({"operation":"human","age":request.get("age",1)})
+        return run_native({"operation":"human","age":request.get("age",1),"design":request.get("design")})
     if name=="filmPreset":
         doc=film_scene.preset()
         imported=engine.action({"action":"import","document":doc})

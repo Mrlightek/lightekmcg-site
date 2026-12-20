@@ -5,7 +5,7 @@ export function rigInspector(ui,object,state) {
   const {heading,field,button,select,textField}=ui;
   const rig=object.rig;
   if(!rig)return object.geometry?heading('Mesh and skeleton',button('Make mesh editable','data-action="rigedit-convert"')):'';
-  const parts=rig.parts.map((p,i)=>[i,rig.materials[p.material]?.name??'Surface '+(i+1)]);
+  const parts=rig.parts.map((p,i)=>[i,p.name??rig.materials[p.material]?.name??'Surface '+(i+1)]);
   const part=rig.parts[Math.min(state.part,rig.parts.length-1)],skin=rig.skins[part.skin];
   const point=Math.min(state.vertex,part.points.length-1);
   const options=(length,label)=>Array.from({length},(_,i)=>[i,label(i)]);

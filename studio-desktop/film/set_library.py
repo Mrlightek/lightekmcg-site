@@ -7,10 +7,12 @@ from film_binding import bind_stage
 ROOT=Path(__file__).resolve().parents[1]
 
 def apply(doc,config):
-    req(config.get('template')=='veranda-sunrise','Unknown local film set.')
+    req(config.get('template') in ('veranda-sunrise','portrait-studio'),'Unknown local film set.')
     d=bind_stage(doc,config.get('shot'));s=d['filmScene']
     req(config.get('replace',False) is True or all(o['id']=='floor' for o in s['filmObjects']),
         'This replaces the film set. Confirm explicitly; the previous revision remains intact.')
+    if config['template']=='portrait-studio':
+        return portrait(d,s,config)
     # Stage characters and user-authored animation remain exactly as-is.
     p=json.loads((ROOT/'film/asset-provenance.json').read_text())['assets']['lenong-sunrise.hdr']
     if not any(a['id']=='sunrise' for a in s['filmAssets']):
@@ -42,4 +44,23 @@ def apply(doc,config):
     sh=next(x for x in d['shots'] if x['id']==s['shot'])
     sh['focal']=95;sh['camera3d']={'azimuth':-12,'distance':1.96,'elevation':1,'targetX':0,'targetY':1.50,'targetZ':.04,'travelX':.14,'travelZ':-.10,'aperture':4.5}
     sh['name']='Veranda · close portrait'
+    validate(s,d['shots'],d['duration']);return d
+
+
+def portrait(d,s,config):
+    """A real editable portrait stage shared by character and film workflows."""
+    s['filmEnvironment']={'asset':'sky','strength':.15,'rotation':20}
+    s['filmMaterials']=[{'id':'backdrop','name':'Deep slate seamless','color':[.026,.046,.062],'roughness':.91,'metalness':0},
+      {'id':'floor','name':'Slate floor','color':[.035,.055,.07],'roughness':.83,'metalness':0}]
+    s['filmObjects']=[{'id':'backdrop','name':'Seamless portrait background','shape':'cube','material':'backdrop','position':[0,2,-2.8],'size':[8,4.0,.15],'rotation':[0,0,0]},
+      {'id':'floor','name':'Portrait floor','shape':'cube','material':'floor','position':[0,-.055,0],'size':[9,.1,9],'rotation':[0,0,0]}]
+    sh=next(x for x in d['shots'] if x['id']==s['shot'])
+    # Frame the selected character by its canonical position and height.
+    objs=d.get('stage3d',{}).get('objects',[]);char=next((o for o in objs if o['id']==config.get('object')),objs[0]);x,y,z=char['x'],char['y'],char['z'];h=char['height'];target=[x,y+1.48*h,z+.055*h]
+    s['filmLights']=[
+      {'id':'key','name':'Warm portrait softbox','position':[x-1.1,y+2.14*h,z+1.45],'target':target,'color':[1,.87,.73],'power':7.5,'size':.95},
+      {'id':'fill','name':'Neutral eye catchlight','position':[x+.92,y+1.63*h,z+1.68],'target':target,'color':[.89,.94,1],'power':3.8,'size':1.1},
+      {'id':'rim','name':'Silver hair edge','position':[x+1.45,y+2.30*h,z-.62],'target':target,'color':[.60,.78,1],'power':4.6,'size':.65}]
+    s.pop('filmAtmosphere',None);s['filmGrade']['exposure']=.35
+    sh['focal']=90;sh['camera3d']={'azimuth':-8,'distance':1.52*h,'elevation':1,'targetX':target[0],'targetY':target[1],'targetZ':target[2],'aperture':5.6};sh['name']='Character · portrait'
     validate(s,d['shots'],d['duration']);return d

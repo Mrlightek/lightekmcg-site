@@ -30,7 +30,7 @@ function access(data,binary,index,type) {
   const a=data.accessors?.[index],view=data.bufferViews?.[a?.bufferView];
   const kind=kinds[a?.componentType],width=components[a?.type];
   if(!a||!view||view.buffer!==0||a.sparse||!kind||a.type!==type||
-    !Number.isInteger(a.count)||a.count<0||a.count>40_000)throw new Error('Unsupported GLB accessor.');
+    !Number.isInteger(a.count)||a.count<0||a.count>(type==='SCALAR'?180_000:40_000))throw new Error('Unsupported GLB accessor.');
   const [size,read,max]=kind,stride=view.byteStride??width*size;
   const offset=(view.byteOffset??0)+(a.byteOffset??0);
   if(!Number.isInteger(offset)||offset<0||stride<width*size||offset+(a.count-1)*stride+width*size>binary.byteLength||
@@ -77,7 +77,7 @@ export function parseGLB(buffer) {
       const indices=p.indices===undefined?points.map((_,i)=>i):read(p.indices,'SCALAR').flat();
       if(indices.length%3||indices.some(i=>!Number.isInteger(i)||!points[i]))throw new Error('Invalid GLB triangle indices.');
       triangleCount+=indices.length/3;
-      if(triangleCount>16_000)throw new Error('Reduce the GLB to 16,000 triangles before import.');
+      if(triangleCount>60_000)throw new Error('Reduce the GLB to 60,000 triangles before import.');
       const normals=p.attributes.NORMAL===undefined?null:read(p.attributes.NORMAL,'VEC3');
       const uv=p.attributes.TEXCOORD_0===undefined?null:read(p.attributes.TEXCOORD_0,'VEC2');
       const joints=node.skin===undefined?null:read(p.attributes.JOINTS_0,'VEC4');
@@ -175,7 +175,7 @@ export function validateRig(r) {
     if(!m||!numbers(m.base,4)||!Number.isFinite(m.roughness)||!Number.isFinite(m.metallic)||
       ['baseMap','surfaceMap','normalMap'].some(key=>m[key]!==undefined&&!textureURL(m[key])))throw new Error('Invalid character material.');
   }
-  if(!triangles||triangles>16_000||r.fit&&(!numbers(r.fit.center,3)||!Number.isFinite(r.fit.size)||r.fit.size<=0||
+  if(!triangles||triangles>60_000||r.fit&&(!numbers(r.fit.center,3)||!Number.isFinite(r.fit.size)||r.fit.size<=0||
       !Number.isFinite(r.fit.bottom)))throw new Error('Invalid character bounds.');
   return triangles;
 }

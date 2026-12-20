@@ -3618,16 +3618,17 @@ async function startStudio() {
   }
   function stage3DPanel(heading) {
     const stage=project.stage3d, object=selectedObject3D();
+    const characterDesignControls=caps.lom?'<div class="group" data-character-design><label>Age<select data-character-age><option value="0.18">Adult</option><option value="0.6">Mature</option><option value="1" selected>Elderly</option></select></label><label>Face shape<select data-character-face><option value="rounded">Soft rounded</option><option value="angular">Angular</option><option value="balanced">Balanced</option></select></label><label>Hair<select data-character-hair><option value="coils">Natural coils</option><option value="wrap">Wrapped textile</option></select></label><label>Complexion<select data-character-complexion><option value="warm">Warm brown</option><option value="deep">Deep brown</option></select></label><label>Wardrobe<select data-character-wardrobe><option value="indigo">Indigo botanical</option><option value="terracotta">Terracotta botanical</option></select></label></div>':'';
     const actions='<div class="actions">'+button(using3D()?'Switch to 2.5D stage':'Activate 3D stage','data-action="3d-toggle"')+
       (stage?button('Add box','data-action="3d-box"')+button('Add sphere','data-action="3d-sphere"')+
         button('Add cylinder','data-action="3d-cylinder"')+button('Add 3D sign','data-action="3d-sign"'):'')+
       (caps.nativeUSDZ?button('Import USDZ asset','data-action="3d-usdz"'):'')+
       button('Import OBJ mesh','data-action="3d-import"')+
       button('Import rigged GLB','data-action="3d-character"')+
-      (caps.lom?button('Build anatomical character','data-action="film-human"'):'')+button('Import photo relief','data-action="3d-relief"')+
+      button('Import photo relief','data-action="3d-relief"')+
       button('New modeling mesh','data-action="mesh-new"')+button('New parametric Head','data-action="head-new"')+button('New parametric Nose','data-action="nose-new"')+button('Create rig mesh','data-action="rigedit-create"')+'</div>';
     const ui=stageUI(heading), {picker}=ui;
-    return heading('3D stage',actions+(stage?'<div class="group">'+picker('Floor color','3d-stage-floor',stage.floor)+
+    return heading('3D stage',actions+characterDesignControls+(caps.lom?button('Build anatomical character','data-action="film-human"'):'')+(stage?'<div class="group">'+picker('Floor color','3d-stage-floor',stage.floor)+
       picker('Backdrop color','3d-stage-sky',stage.sky)+field('Key light (%)','3d-stage-light',stage.light,0,100,1)+'</div>':''))+
       (object?heading('Selected object',assetProperties(object)+
         (object.topology?button(object.topology.head?'Edit Head':object.topology.nose?'Edit Nose':'Edit mesh topology','data-action="mesh-edit"'):'')+
@@ -3662,7 +3663,7 @@ async function startStudio() {
           field('Relief depth','3d-relief-depth',object.morphWeights?.[reliefMorph]??0,0,1,.02)+
           button('Import grayscale depth map','data-action="3d-relief-depthfile"')):'')+rigInspector(ui,object,rigState(object)):'')+
         (stage?extendedStageControls(ui,stage,selectedShot()):'')+
-      (stage&&caps.lom?heading('Cinematic output',textField('Production title','scene-project-title',project.title,100)+field('Scene length (seconds)','scene-length',project.duration,1,60,1/fps)+button('Create sunrise veranda set','data-action="film-veranda"')+button('Render current shot locally','data-action="film-render"')+
+      (stage&&caps.lom?heading('Cinematic output',textField('Production title','scene-project-title',project.title,100)+field('Scene length (seconds)','scene-length',project.duration,1,60,1/fps)+button('Create sunrise veranda set','data-action="film-veranda"')+button('Portrait lighting and camera','data-action="film-portrait"')+button('Render current shot locally','data-action="film-render"')+
         button('Render review frame','data-action="film-still"')+button('Render motion draft','data-action="film-draft"')+
         (object?.rig?.clips?.length>1?button('Blend to next animation','data-action="film-blend"'):'')+
         (object?.rig?.parts.some(p=>p.morphs?.length)?button('Key current facial expression','data-action="film-expression"')+button('Concern','data-action="film-emotion-concern"')+button('Relief','data-action="film-emotion-relief"')+button('Gentle smile','data-action="film-emotion-smile"'):'')+
@@ -5316,11 +5317,12 @@ async function startStudio() {
     if(key.startsWith('film-')){
       if(!caps.lom||exporting||sequenceLoading)return;
       if(key==='film-human'){
-        const choice=prompt('Anatomical variation: 0 = neutral adult, 1 = elderly woman', '1');if(choice===null)return;const age=Number(choice);
-        if(!Number.isFinite(age)||age<0||age>1)throw Error('Enter a value from 0 to 1.');
-        status('Constructing editable anatomical surfaces and skin weights locally…');
-        const reply=await lomSend({action:'filmBuildHuman',age});
+        const panel=$('panel'),value=(key,fallback)=>panel.querySelector('[data-character-'+key+']')?.value??fallback;
+        const age=Number(value('age','1')),design={face:value('face','rounded'),hair:value('hair','coils'),complexion:value('complexion','warm'),wardrobe:value('wardrobe','indigo')};
+        status('Building anatomical geometry, fitted hair, eyes and surface materials locally…');
+        const reply=await lomSend({action:'filmBuildHuman',age,design});
         const obj=reply.object;obj.id=id();obj.filmCloth=reply.cloth;
+        await loadStageTextures({objects:[obj]});
         addObject3D(obj);switchTab('3D');return;
       }
       if(!project.stage3d?.objects.length)throw Error('Create a 3D stage first.');
@@ -5331,13 +5333,13 @@ async function startStudio() {
         await lomProject.bind(readProject(r.document),r.project);project=readProject(r.document);redraw();
       }
       const obj=selectedObject3D();
-      if(key==='film-veranda'){
+      if(key==='film-veranda'||key==='film-portrait'){
         const scene=project.filmScene;
         if(scene.filmObjects.some(o=>o.id!=='floor')&&!confirm('Replace the current film set? Your previous LOM revision will be kept.'))return;
         await lomProject.flush(true);
-        const r=await lomSend({action:'filmSetLibrary',project:lomProject.record.id,revision:lomProject.record.revision,set:{template:'veranda-sunrise',shot:selectedShot().id,replace:true}});
+        const r=await lomSend({action:'filmSetLibrary',project:lomProject.record.id,revision:lomProject.record.revision,set:{template:key==='film-portrait'?'portrait-studio':'veranda-sunrise',shot:selectedShot().id,replace:true,object:obj?.id}});
         await lomProject.bind(readProject(r.document),r.project);project=readProject(r.document);redraw();
-        status('Editable sunrise veranda set created');return;
+        status(key==='film-portrait'?'Editable portrait stage created':'Editable sunrise veranda set created');return;
       }
       if(key==='film-blend'){
         if(!obj?.rig?.clips||obj.rig.clips.length<2)throw Error('Create or import two motion clips first.');

@@ -133,5 +133,10 @@
     "source": "https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/targets/expression/units/african/neck-platysma.target",
     "license": "CC0-1.0",
     "sha256Uncompressed": "6cd1ae10989ea9516cce983c66a7a833d29b08e2c91870329eea7ce234547fd4"
+  },
+  "african-female-young.target.gz": {
+    "source": "https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/targets/macrodetails/african-female-young.target",
+    "license": "CC0-1.0",
+    "sha256Uncompressed": "92d61eeb3c164b421fd5a7c3537ee45e7e1a51de4d49bf312e19c3df2be1d8fc"
   }
 }

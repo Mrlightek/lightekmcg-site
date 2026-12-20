@@ -31,7 +31,7 @@ PARAMS={
  "Project.Source":({"project","commit"},set()),"Object.Source":({"project","commit","object","version","kind"},set()),
  "Object.Inherit":({"overrides"},{"id"}),"Scene.Prepare":({"segment"},set()),
  "Environment.Set":({"recipe","seed"},set()),"Performance.Direct":({"profile"},set()),
- "Camera.Coverage":({"profile","lensScale"},set()),"Production.Output":({"title"},set()),"Film.Human":({"object","name","age"},set()),"Film.Bind":(set(),{"shot"}),"Film.Perform":({"object"},{"blend","expressions","cloth"}),"Film.Retarget":({"object","motion"},{"mapping"}),"Film.Contact":({"object","contact"},set()),"Film.Atmosphere":({"center","size","color","density"},{"anisotropy","field"}),"Film.Set":({"template"},{"replace","shot"})}
+ "Camera.Coverage":({"profile","lensScale"},set()),"Production.Output":({"title"},set()),"Film.Human":({"object","name","age"},{"design"}),"Film.Bind":(set(),{"shot"}),"Film.Perform":({"object"},{"blend","expressions","cloth"}),"Film.Retarget":({"object","motion"},{"mapping"}),"Film.Contact":({"object","contact"},set()),"Film.Atmosphere":({"center","size","color","density"},{"anisotropy","field"}),"Film.Set":({"template"},{"replace","shot","object"})}
 IDENT=re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,63}")
 READ={"planProduction","previewProgram","previewGraph","readGraph","previewRebase"}
 WRITE={"applyProgram","applyGraph","applyRebase"}

@@ -13,7 +13,7 @@ class FilmRig(unittest.TestCase):
         o,c=build()
         self.assertGreater(len(o["rig"]["nodes"]),150)
         self.assertGreater(len(o["rig"]["parts"]),5)
-        self.assertLess(sum(len(p["indices"])//3 for p in o["rig"]["parts"]),16001)
+        self.assertLess(sum(len(p["indices"])//3 for p in o["rig"]["parts"]),60001)
         o["filmCloth"]=c;o["filmBlend"]={"clip":1,"keys":[{"time":0,"value":0},{"time":3,"value":1}]}
         start=skin(o,0);end=skin(o,2.5)
         self.assertTrue(all(np.isfinite(v).all() for v in end))

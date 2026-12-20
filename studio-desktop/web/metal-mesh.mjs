@@ -39,7 +39,7 @@ function parts(object,time){
     return poseRigForObject(object,time).map(part=>{
       const mat=part.material;
       return {data:interleaved(part.positions,false,part.uv,part.normals),bottom:object.rig.fit.bottom,style:mat?{
-        ...object,...mat,shading:object.materialStyles?.[part.slot]??object.shading,
+        ...object,...mat,traceUnlit:mat.traceUnlit&&!object.materialStyles?.[part.slot],shading:object.materialStyles?.[part.slot]??object.shading,
         baseMap:object.baseMap??mat.baseMap,surfaceMap:object.surfaceMap??mat.surfaceMap,normalMap:object.normalMap??mat.normalMap
       }:object};
     });

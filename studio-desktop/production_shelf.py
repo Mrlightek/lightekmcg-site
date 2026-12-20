@@ -1,0 +1,195 @@
+"""Local production originals. Never replace an artist's working revision."""
+import gzip
+import hashlib
+import json
+from pathlib import Path
+import uuid
+
+ROOT = Path(__file__).resolve().parent / 'local-productions'
+EXTENSIONS = {'.ltkstudio', '.ltkcut', '.ltkseries'}
+
+
+def production_id(sha):
+    return str(uuid.uuid5(uuid.NAMESPACE_URL, 'lightek:production:' + sha))
+
+
+def pack(paths, root=ROOT):
+    """Build an offline source collection from complete portable documents."""
+    from lom import check_document, FORMATS
+    root.mkdir(exist_ok=True, parents=True)
+    index = catalog(root)
+    for path in paths:
+        if path.suffix not in EXTENSIONS:
+            continue
+        data = path.read_bytes()
+        sha = hashlib.sha256(data).hexdigest()
+        key = production_id(sha)
+        if key in index and (root / (sha + '.gz')).exists():
+            continue
+        doc = json.loads(data)
+        check_document(doc)
+        index[key] = dict(id=key, sha=sha, kind=FORMATS[doc['format']],
+                          title=doc.get('title') or path.stem, label=path.stem)
+        dest = root / (sha + '.gz')
+        if not dest.exists():
+            tmp = dest.with_suffix('.tmp')
+            tmp.write_bytes(gzip.compress(data, compresslevel=3, mtime=0))
+            tmp.replace(dest)
+    temp = root / 'index.tmp'
+    temp.write_text(json.dumps(index, indent=2, ensure_ascii=False), encoding='utf8')
+    temp.replace(root / 'index.json')
+
+
+def catalog(root=ROOT):
+    index = root / 'index.json'
+    return json.loads(index.read_text(encoding='utf8')) if index.exists() else {}
+
+
+def install(engine, key, root=ROOT):
+    from lom import require, LIMIT
+    entry = catalog(root).get(key)
+    require(entry is not None, 'Unknown Studio original.')
+    sha = entry['sha']
+    require(len(sha)==64 and all(c in '0123456789abcdef' for c in sha)
+            and key == production_id(sha), 'Invalid Studio original identity.')
+    with engine.connect() as db:
+        if db.execute('SELECT 1 FROM projects WHERE id=?',(key,)).fetchone():
+            return engine.info(engine.project(db,key))
+    with gzip.open(root / (sha + '.gz')) as stream:
+        data = stream.read(LIMIT+1)
+    require(len(data)<=LIMIT and hashlib.sha256(data).hexdigest()==sha,
+            'Studio original failed its integrity check.')
+    doc = json.loads(data)
+    for actor in doc.get('stage3d',{}).get('objects',[]):
+        tags = entry.get('characterTypes',{})
+        if actor['id'] in tags:
+            actor.setdefault('characterType',tags[actor['id']])
+    with engine.connect(True) as db:
+        if not db.execute('SELECT 1 FROM projects WHERE id=?',(key,)).fetchone():
+            engine.create(db,doc,'Original production · '+entry['label'],ident=key)
+        return engine.info(engine.project(db,key))
+
+
+def retain(engine, path):
+    """Record a generator output directly in the local library, even outside the UI."""
+    from lom import check_document, require
+    data = path.read_bytes()
+    doc = json.loads(data)
+    require(path.suffix in EXTENSIONS and doc.get('format') in
+            ('lightek.studio','lightek.sequence','lightek.series'), 'Expected a production.')
+    check_document(doc)
+    key = production_id(hashlib.sha256(data).hexdigest())
+    with engine.connect(True) as db:
+        if not db.execute('SELECT 1 FROM projects WHERE id=?',(key,)).fetchone():
+            engine.create(db,doc,'Generated production · '+path.stem,ident=key)
+        return engine.info(engine.project(db,key))
+
+
+def populate(engine, stop, root=ROOT):
+    """Resumable first-run indexing. A bad original must not block local editing."""
+    import logging
+    import sqlite3
+    try:
+        originals = catalog(root)
+        if not originals:
+            return
+        with engine.connect() as db:
+            present = {r[0] for r in db.execute('SELECT id FROM projects')}
+    except (OSError,ValueError,sqlite3.Error):
+        logging.exception('Could not read local Studio originals')
+        return
+    for key in originals:
+        if stop.is_set():
+            break
+        if key in present:
+            continue
+        try:
+            install(engine,key,root)
+        except (OSError,ValueError,sqlite3.Error,EOFError):
+            logging.exception('Unable to index Studio original %s',key)
+
+
+if __name__ == '__main__':
+    import argparse
+    import lom
+    parser = argparse.ArgumentParser(description='Save generated productions in the current local Studio workspace.')
+    parser.add_argument('--pack',action='store_true',help='Also include sources in the local application build')
+    parser.add_argument('paths',nargs='+',type=Path)
+    args = parser.parse_args()
+    for path in args.paths:
+        print(json.dumps(retain(lom.Engine(),path)))
+    if args.pack:
+        pack(args.paths)
+
+
+# Local editions keep their project identities across installations. Resolve
+# commit pins on this machine because revision IDs belong to the local store.
+VERANDA = {
+    '4c04c69b-daff-4dab-a6ac-44c3080ff777': 'island_dawn',
+    '39e503ef-fa22-46fb-b357-3add077207bc': 'blue_hour',
+    '84c72504-f0b0-452d-a288-ac9fa4017d38': 'mas_night',
+    '802e27ae-1c20-44df-aa05-841f74fb2073': 'three_styles',
+    '3ac08232-7964-43d7-9498-b4c85c04853b': 'motion_links',
+}
+
+
+def veranda_originals():
+    for key, name in VERANDA.items():
+        title = 'Granny · Veranda · ' + name.replace('_', ' ').title()
+        if name=='motion_links':title='Granny · A Familiar Tune · Linked performance'
+        yield dict(id=key, title=title, label=title,
+                   kind='Editorial.Sequence' if name=='three_styles' else 'Studio.Project')
+
+
+def install_veranda(engine, key, root=ROOT):
+    from nevaeh_director import veranda_programs
+    from lom_procedure import evaluate, Parser, source_code, VERSION
+    with engine.connect() as db:
+        if db.execute('SELECT 1 FROM projects WHERE id=?',(key,)).fetchone():
+            return engine.info(engine.project(db,key))
+    motion=VERANDA[key]=='motion_links'
+    source = install(engine,'93d19cb8-50c9-5d43-8f4b-7c1f9e54b162',root)
+    with engine.connect() as db:
+        first = db.execute('SELECT id FROM commits WHERE project=? AND parent IS NULL',
+                           (source['id'],)).fetchone()
+        if not first:
+            raise ValueError('Missing original Granny revision.')
+        source['head']=first[0]
+        takes=[]
+        programs=[('motion_links',motion_program(source))] if motion else veranda_programs(source)
+        for name, program in programs:
+            if name not in VERANDA.values() or VERANDA[key] not in (name,'three_styles'):
+                continue
+            if motion:
+                from lom_members import index
+                bindings=index(engine.materialize(db,engine.project(db,source['id']),source['head']))
+            else:bindings={}
+            doc, graph, trace=evaluate(engine,db,Parser(program,bindings).parse())
+            for step in trace:
+                step.pop('cacheHit',None)
+            doc['lomComposition']=dict(version=VERSION,graph=graph,program=source_code(graph),trace=trace)
+            takes.append(dict(id=name,name=name.replace('_',' ').title(),scene=doc,
+                              inFrame=0,outFrame=round(doc['duration']*24)))
+    if VERANDA[key]=='three_styles':
+        if len(takes)!=3:
+            raise ValueError('Missing veranda production style.')
+        result=dict(format='lightek.sequence',version=1,title='Granny · Veranda · Three Styles',clips=takes)
+    else:
+        if len(takes)!=1:
+            raise ValueError('Missing veranda production style.')
+        result=takes[0]['scene']
+    with engine.connect(True) as db:
+        if not db.execute('SELECT 1 FROM projects WHERE id=?',(key,)).fetchone():
+            engine.create(db,result,'Studio original · Veranda',origin=source,ident=key)
+        return engine.info(engine.project(db,key))
+
+
+def motion_program(source):
+    from nevaeh_director import veranda_programs
+    program=dict(veranda_programs(source))['island_dawn']
+    return program[:program.index('    let film =')]+"""    let turn = Granny.frames.link(yawHead: Granny.frames.faceCheekLift, scale: 4)
+    let tilt = Granny.frames.link(rollHead: Granny.frames.yawHead, scale: -0.5)
+    let smile = Granny.frames.link(faceSmileLift: Granny.frames.faceCheekLift, scale: 0.75)
+    let film = smile.output(title: "Granny · A Familiar Tune · Linked performance")
+    return film
+}"""

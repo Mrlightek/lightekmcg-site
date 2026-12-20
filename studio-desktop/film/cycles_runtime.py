@@ -5,6 +5,7 @@ import os,json,sys,subprocess,time,base64,re
 from pathlib import Path
 import numpy as np
 from film_scene import validate,decode_asset,req
+from film.frame_links import sample
 from film.rig_runtime import skin,world_poses,Cloth
 
 def host():
@@ -62,9 +63,9 @@ def render(doc,out,width,height,spp,mode):
             # A still simulates preceding cloth frames rather than teleporting pins.
             steps=range(frames) if mode=='clip' else range(round(doc['duration']*12)+1)
             for i in steps:
-                t=i/24;w=world_poses(o,t);verts=skin(o,t,w)
+                t=i/24;pose=sample(doc["stage3d"],t)[o["id"]];w=world_poses(pose,t);verts=skin(pose,t,w)
                 if cl:
-                    j=o['filmCloth']['part'];verts[j]=cl.step(o,t,w,verts[j])
+                    j=o['filmCloth']['part'];verts[j]=cl.step(pose,t,w,verts[j])
                 if mode=='clip' or i==steps[-1]:
                     for j,v in enumerate(verts):positions[j].append(np.asarray(v,dtype=np.float32))
             for ident,vs in zip(slot,positions):arrays[ident]=np.stack(vs)

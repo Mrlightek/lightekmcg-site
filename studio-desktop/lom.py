@@ -16,6 +16,8 @@ import re
 import sqlite3
 import sys
 import uuid
+import lom_realism as realism
+import lom_styles as styles
 
 SCHEMA = "lightek.object-engine/1"
 LIMIT = 96_000_000
@@ -44,12 +46,12 @@ TYPES = {
 EDITABLE = {
     "Studio.Project":{"title":(1,100),"show":(1,100),"scene":(1,100),"bpm":(40,200),"musicGain":(0,1),"music":None},
     "Character.Instance":{"name":(1,100),"x":(0,1),"depth":(.65,1.8)},
-    "Camera.Shot":{"name":(1,100),"focal":(8,600),"frameX":(-25,25),"frameY":(-25,25),"moveAmount":(1,25),"fadeIn":(0,2),"fadeOut":(0,2)},
+    "Camera.Shot":{"name":(1,100),"focal":(8,800),"frameX":(-25,25),"frameY":(-25,25),"moveAmount":(1,25),"fadeIn":(0,2),"fadeOut":(0,2)},
     "Dialogue.Line":{"text":(1,450),"level":(0,1),"plannedDuration":(0,60)},
     "Environment.Weather":{"intensity":(0,1),"wind":(0,1)},
     "Editorial.Sequence":{"title":(1,100)},"Narrative.Series":{"title":(1,100)},
 }
-DDL = """
+DDL = realism.DDL + """
 CREATE TABLE IF NOT EXISTS lom_meta(key TEXT PRIMARY KEY,value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS projects(
  id TEXT PRIMARY KEY, title TEXT NOT NULL, kind TEXT NOT NULL, root TEXT NOT NULL,
@@ -105,6 +107,20 @@ def check_document(doc):
     require(type(doc) is dict and doc.get("format") in FORMATS, "Unsupported Lightek document.")
     require(type(doc.get("version")) is int and doc["version"] == 1, "Unsupported document version.")
     require(len(canonical(doc).encode("utf-8")) <= LIMIT, "Document exceeds 96 MB.")
+    if isinstance(doc.get("stage3d"),dict) and "frameLinks" in doc["stage3d"]:
+        from film.frame_links import compile_links
+        compile_links(doc["stage3d"])
+    if "propertyLinks" in doc:
+        from lom_members import resolve
+        resolve(doc)
+    if doc["format"] in ("lightek.studio","lightek.sequence"):
+        if "productionStyle" in doc:styles.validate_record(doc["productionStyle"])
+        composition=doc.get("lomComposition")
+        if composition is not None:
+            from lom_procedure import validate,Parser,VERSION
+            require(type(composition) is dict and composition.get("version")==VERSION,"Unsupported procedural composition version.")
+            graph,_=validate(composition.get("graph"))
+            require(Parser(composition.get("program")).parse()==graph,"Lightek source and procedural nodes disagree.")
     if doc["format"] == "lightek.studio":
         for key in ("actors","shots","lines"):
             require(type(doc.get(key)) is list and all(type(x) is dict for x in doc[key]), "Invalid studio "+key+".")
@@ -114,12 +130,8 @@ def check_document(doc):
         actors={x["id"] for x in doc["actors"]}
         for line in doc["lines"]:
             require(line.get("actor") in actors, "Dialogue refers to an unknown character.")
-        composition=doc.get("lomComposition")
-        if composition is not None:
-            from lom_procedure import validate,Parser,VERSION
-            require(type(composition) is dict and composition.get("version")==VERSION,"Unsupported procedural composition version.")
-            graph,_=validate(composition.get("graph"))
-            require(Parser(composition.get("program")).parse()==graph,"Lightek source and procedural nodes disagree.")
+        realism.check_cast(doc)
+        if "realism" in doc:realism.validate(doc["realism"],bindings=realism.tags(doc))
         duration=doc.get("duration")
         require(type(duration) in (int,float) and 1<=duration<=60, "Invalid scene duration.")
         if "filmScene" in doc:
@@ -131,7 +143,7 @@ def check_document(doc):
             target=shot.get("target")
             # Literal target modes are part of the established camera contract.
             require(target=="both" or target in actors, "Invalid camera target.")
-            require(type(shot.get("focal")) in (int,float) and 8<=shot["focal"]<=600,"Invalid focal length.")
+            require(type(shot.get("focal")) in (int,float) and 8<=shot["focal"]<=800,"Invalid focal length.")
         for line in doc["lines"]:
             require(type(line.get("text")) is str and 1<=len(line["text"])<=450,"Invalid dialogue.")
         for card in doc.get("motionGraphics",{}).get("cards",[]):
@@ -182,6 +194,16 @@ def type_of(path, doc, root_type):
     if isinstance(doc.get("format"),str) and doc["format"] in FORMATS:return FORMATS[doc["format"]]
     keys=[x[1] for x in path if x[0]=="field"]
     key=keys[-1] if keys else ""
+    if key=="frameLinks":return "Dependency.Frame"
+    if key=="propertyLinks":return "Dependency.Property"
+    if key=="productionStyle":return "Production.Style"
+    if keys[-2:]==["productionStyle","layers"]:return "Production.StyleLayer"
+    if keys[-2:]==["realism","components"] and "component" in doc:
+        return "Realism."+doc["component"]
+    if "stage3d" in keys and "rig" in keys:
+        stage_type={"rig":"Rig.Skeleton3D","nodes":"Rig.Joint3D","parts":"Rig.Mesh3D",
+                    "skins":"Rig.Skin3D","morphs":"Rig.Morph3D","channels":"Motion.Channel3D"}.get(key)
+        if stage_type:return stage_type
     if "artistry" in keys and key=="loft":return "Artistry.FaceLoft"
     if "artistry" in keys and key in ("surfaces","shapes"):return {"surfaces":"Artistry.Surface","shapes":"Artistry.PaintPath"}[key]
     if key=="keys" and "filmMotion" in keys:return "Motion.Key"
@@ -239,6 +261,8 @@ class Engine:
             db.execute("PRAGMA journal_mode=WAL")
             db.executescript(DDL)
             db.execute("INSERT OR IGNORE INTO lom_meta VALUES('schema',?)",(SCHEMA,))
+            realism.register(db)
+            styles.register(db)
             db.commit()
             require(db.execute("SELECT value FROM lom_meta WHERE key='schema'").fetchone()[0]==SCHEMA,
                     "Unsupported Lightek database schema.")
@@ -315,8 +339,17 @@ class Engine:
                 item=nodes.get(make_id(path[:i]))
                 if item and item[0]=="Studio.Project":return canonical(path[:i])
             return None
+        spatial={}
+        components={}
         actors={};bones={};motions={};sources={};scenes={};procedures={};surfaces={}
         for oid,(kind,name,body,links,source,path) in nodes.items():
+            if kind.startswith("Realism."):
+                components[(scope(path,"realism"),source["id"])]=oid
+            if kind=="Rig.Skeleton3D":
+                for slot,_,child in links:
+                    fields=json.loads(slot)
+                    if len(fields)==2 and type(fields[1]) is int:
+                        spatial[(scope(path,"rig"),nodes[child][0],fields[1])]=child
             if kind=="Character.Instance" and isinstance(source.get("id"),str):actors[(scene_scope(path),source["id"])]=oid
             if kind=="Artistry.Surface":surfaces[(scope(path,"artistry"),source.get("id"))]=oid
             if kind=="Rig.Bone":bones[(scope(path,"chibiRig"),source.get("name"))]=oid
@@ -326,6 +359,26 @@ class Engine:
             if kind=="Composition.Node" and scope(path,"lomComposition") and isinstance(source.get("id"),str):procedures[(scope(path,"lomComposition"),source["id"])]=oid
         for oid,(kind,name,body,links,source,path) in nodes.items():
             scene=scene_scope(path);rig=scope(path,"chibiRig")
+            if kind.startswith("Realism."):
+                for field,spec in realism.OBJECTS[source["component"]]["props"].items():
+                    if field not in source:continue
+                    if spec["type"]=="asset":
+                        sha=source[field]
+                        require(sha in assets or db.execute("SELECT 1 FROM assets WHERE digest=?",(sha,)).fetchone(),
+                                "Missing realism asset "+sha)
+                    if spec["type"]=="ref" or (kind=="Realism.AnimCurve" and field=="target"):
+                        target=components.get((scope(path,"realism"),source[field].split(".")[0]))
+                        if target:links.append((canonical([field]),"animates" if field=="target" else "references",target))
+            if kind in ("Rig.Joint3D","Rig.Mesh3D","Rig.Skin3D","Motion.Channel3D"):
+                def spatial_link(slot,index,relation,target_type):
+                    if type(index) is not int:return
+                    target=spatial.get((scope(path,"rig"),target_type,index))
+                    if target:links.append((canonical(slot),relation,target))
+                for field,relation,target_type in (("parent","parentJoint","Rig.Joint3D"),("node","usesNode","Rig.Joint3D"),
+                                                   ("skin","usesSkin","Rig.Skin3D"),("material","usesMaterial","Material.Surface")):
+                    spatial_link([field],source.get(field),relation,target_type)
+                if kind=="Rig.Skin3D" and isinstance(source.get("joints"),list):
+                    for i,index in enumerate(source["joints"]):spatial_link(["joints",i],index,"bindsJoint","Rig.Joint3D")
             def link(field,relation,refmap,context):
                 target=source.get(field)
                 if isinstance(target,str) and (context,target) in refmap:
@@ -463,27 +516,44 @@ class Engine:
         record=db.execute("""SELECT o.type,m.version FROM members m JOIN objects o ON o.id=m.object_id
             JOIN commits c ON c.id=m.commit_id WHERE c.project=? AND m.commit_id=? AND o.id=?""",
             (source["id"],pinned,request.get("sourceObject"))).fetchone()
-        require(record is not None and record["type"]=="Character.Instance" and record["version"]==request.get("sourceVersion"),
-                "Choose a pinned character object revision.")
+        require(record is not None and record["type"] in ("Character.Instance","Stage.Object") and record["version"]==request.get("sourceVersion"),
+                "Choose a pinned character or stage object revision.")
         actor=self.materialize(db,source,pinned,request["sourceObject"])
         new_id=request.get("newId") or uid()
         try:require(str(uuid.UUID(new_id))==new_id,"Invalid new character ID.")
         except (ValueError,TypeError,AttributeError):raise ValueError("Invalid new character ID.") from None
         doc=self.materialize(db,row)
-        require(len(doc["actors"])<8 and not any(a["id"]==new_id for a in doc["actors"]),"This scene cannot accept that character ID.")
-        from lom_procedure import inherit
-        pin={"project":source["id"],"commit":pinned,"object":request["sourceObject"],"version":record["version"],"kind":"Character.Instance"}
-        actor=inherit(actor,{"id":new_id,"overrides":{"name":request["name"]} if "name" in request else {}},pin)
-        # Scene blocking keys and prop handoffs are not reusable rig definition.
-        actor.pop("poses",None);actor.pop("heldProps",None)
-        if "name" in request:
-            require(type(request["name"]) is str and 1<=len(request["name"])<=100,"Invalid character name.")
-            actor["name"]=request["name"]
-        doc["actors"].append(actor);check_document(doc)
+        if record["type"]=="Stage.Object":
+            stage=doc.setdefault("stage3d",{"objects":[],"floor":"#444b55","sky":"#252936","light":75})
+            objects=stage["objects"]
+            require(len(objects)<24 and not any(o["id"]==new_id for o in objects),
+                    "The stage is full or this identity is already in use.")
+            require(actor.get("kind") in ("box","sphere","cylinder","sign","mesh","character"),
+                    "Choose a complete stage object.")
+            actor["id"]=new_id
+            # Blocking and constraints belong to the original scene.
+            for key in ("motion","blocking","drop","power","clipStart"):
+                actor.pop(key,None)
+            objects.append(actor)
+            doc["use3D"]=True
+            path=[["field","stage3d"],["field","objects"]]
+        else:
+            require(len(doc["actors"])<8 and not any(a["id"]==new_id for a in doc["actors"]),"This scene cannot accept that character ID.")
+            from lom_procedure import inherit
+            pin={"project":source["id"],"commit":pinned,"object":request["sourceObject"],"version":record["version"],"kind":"Character.Instance"}
+            actor=inherit(actor,{"id":new_id,"overrides":{"name":request["name"]} if "name" in request else {}},pin)
+            # Scene blocking keys and prop handoffs are not reusable rig definition.
+            actor.pop("poses",None);actor.pop("heldProps",None)
+            if "name" in request:
+                require(type(request["name"]) is str and 1<=len(request["name"])<=100,"Invalid character name.")
+                actor["name"]=request["name"]
+            doc["actors"].append(actor)
+            path=[["field","actors"]]
+        check_document(doc)
         if request["action"]=="previewReuse":return {"project":self.info(row),"document":doc,"newId":new_id}
         require(request.get("newId") == new_id,"Review the proposed character first.")
-        row=self.save(db,row,doc,"Reuse pinned character")
-        oid=str(uuid.uuid5(uuid.UUID(row["id"]),canonical([["field","actors"],["item",["id",new_id]]])))
+        row=self.save(db,row,doc,"Reuse pinned object")
+        oid=str(uuid.uuid5(uuid.UUID(row["id"]),canonical(path+[["item",["id",new_id]]])))
         db.execute("INSERT INTO object_lineage VALUES(?,?,?,?,?)",(oid,source["id"],pinned,request["sourceObject"],record["version"]))
         return {"project":self.info(row),"document":doc,"newId":new_id}
 
@@ -519,6 +589,122 @@ class Engine:
     def action(self,request):
         require(type(request) is dict,"Expected typed LOM request.")
         action=request.get("action")
+        if action=="syncKaiso":
+            from lom_procedure import Parser,validate,source_code
+            import lom_members
+            with self.connect() as db:
+                row=self.project(db,request.get("project"))
+                self.expected(row,request.get("revision"))
+                require(row["kind"] in ("Studio.Project","Editorial.Sequence"),"Choose a production.")
+                require(("program" in request)!=("graph" in request),"Choose a single draft representation.")
+                if "program" in request:
+                    objects=lom_members.index(self.materialize(db,row)) if row["kind"]=="Studio.Project" else {}
+                    graph=Parser(request["program"],objects,styles.starters(db)).parse()
+                else:
+                    graph=request["graph"]
+                graph,types=validate(graph)
+                if row["kind"]=="Editorial.Sequence":
+                    require(all(n["type"] in styles.SELECTORS or n["type"] in ("Project.Source","Production.Output")
+                                for n in graph["nodes"]),"Choose sequence-compatible style nodes.")
+                program=source_code(graph)
+                require(Parser(program).parse()==graph,"Lossy Kaiso conversion.")
+                return dict(graph=graph,program=program,outputs=types,revision=row["revision"])
+        if action=="createStarter":
+            from lom_procedure import cases_for
+            name=request.get("name")
+            require(type(name) is str and re.fullmatch("[a-z][a-z0-9_]{0,47}",name),
+                    "Use a lowercase starter name with digits or underscores.")
+            params=request.get("params")
+            styles.normalize("Production.Style",params)
+            require(len(canonical(params))<=16000 and not params.get("targets"),"Choose a reusable recipe without project IDs.")
+            with self.connect(True) as db:
+                existing=styles.starters(db)
+                require(name not in existing,"Choose an unused starter name.")
+                cases_for("template",[*existing,name])
+                db.execute("INSERT INTO lom_starters VALUES(?,?)",(name,canonical(params)))
+            return {"name":name}
+        if action=="kaisoHelp":
+            from lom_procedure import language_help
+            with self.connect() as catalog:result=language_help(styles.starters(catalog))
+            if request.get("project"):
+                import lom_members
+                with self.connect() as db:
+                    row=self.project(db,request["project"])
+                    self.expected(row,request.get("revision"))
+                    if row["kind"]=="Studio.Project":
+                        document=self.materialize(db,row)
+                        result["objects"]=lom_members.index(document)
+                        result["links"]=document.get("propertyLinks",[])
+                        if sys.platform.startswith("linux") and document.get("stage3d") and document.get("use3D",True):
+                            import shutil,ctypes.util
+                            if shutil.which("node") and ctypes.util.find_library("EGL") and ctypes.util.find_library("GLESv2"):
+                                result["stageRender"]=["still"]+(["clip"] if shutil.which("ffmpeg") and document["duration"]<=15 else [])
+                        result["frameLinks"]=(document.get("stage3d") or {}).get("frameLinks",[])
+            return result
+        if action=="verandaPrograms":
+            from nevaeh_director import veranda_programs
+            with self.connect() as db:
+                row=self.project(db,request.get("project"))
+                self.expected(row,request.get("revision"))
+                return {"programs":dict(veranda_programs(self.info(row)))}
+        if action=="productionStyles":
+            with self.connect() as db:
+                saved=db.execute("""SELECT p.title,p.id AS project,p.head AS head,o.id AS object
+                    FROM projects p JOIN members m ON m.commit_id=p.head JOIN objects o ON o.id=m.object_id
+                    WHERE o.type='Production.Style' AND p.kind='Studio.Project'
+                    ORDER BY p.updated DESC LIMIT 500""").fetchall()
+                return {"definition":json.loads(canonical(styles.SPEC)),"selectors":dict(styles.SELECTORS),
+                        "saved":[dict(x) for x in saved]}
+        if action=="readProductionStyle":
+            with self.connect() as db:
+                row=self.project(db,request.get("project"))
+                commit=request.get("head");oid=request.get("object")
+                require(db.execute("""SELECT 1 FROM objects o JOIN members m ON m.object_id=o.id
+                    WHERE o.project=? AND o.id=? AND o.type='Production.Style' AND m.commit_id=?""",
+                    (row["id"],oid,commit)).fetchone(),"Choose a pinned production style.")
+                record=self.materialize(db,row,commit,oid)
+                styles.validate_record(record)
+                # Copy the palette, never the other production's cast or track IDs.
+                layers=record["layers"]
+                return {"params":{"style":record["style"],"groups":[x["id"] for x in layers],
+                        "recipes":{x["id"]:x["recipe"] for x in layers},
+                        "overrides":{x["id"]:x["overrides"] for x in layers}}}
+        if action=="characterStyles":
+            return {"definition":json.loads(canonical(realism.STYLES))}
+        if action=="realismSchema":
+            return {"language":"Kaiso","selectors":dict(realism.SELECTORS),"digest":realism.SHA,"definition":json.loads(canonical(realism.SPEC))}
+        if action=="reusableObjects":
+            query=request.get("query","")
+            offset=request.get("offset",0)
+            require(type(query) is str and len(query)<=200 and type(offset) is int and offset>=0,
+                    "Invalid asset search.")
+            with self.connect() as db:
+                rows=db.execute("""SELECT p.id AS project,p.title,p.head,o.id,o.type,v.name,v.id AS version
+                    FROM projects p JOIN members m ON m.commit_id=p.head
+                    JOIN objects o ON o.id=m.object_id JOIN versions v ON v.id=m.version
+                    WHERE p.kind IN ('Studio.Project','Editorial.Sequence')
+                    AND o.type IN ('Character.Instance','Stage.Object')
+                    AND instr(lower(p.title || ' ' || v.name),lower(?))>0
+                    ORDER BY p.updated DESC,p.id,v.name,o.id LIMIT 51 OFFSET ?""",(query,offset)).fetchall()
+                items=[]
+                for record in rows[:50]:
+                    item=dict(record)
+                    body=json.loads(db.execute("SELECT body FROM versions WHERE id=?",(item["version"],)).fetchone()[0])
+                    for key,label in (("id","bind"),("characterType","characterType")):
+                        field=body.get(key)
+                        if field and field[0]=="scalar" and isinstance(field[1],str):
+                            item[label]=field[1]
+                    if "characterType" in item:
+                        item["suggestedStyle"]=realism.STYLES["defaults"].get(item["characterType"])
+                    items.append(item)
+                return {"items":items,"more":len(rows)>50}
+        if action in ("studioOriginals","openOriginal"):
+            import production_shelf
+            if action=="studioOriginals":
+                return {"originals":[*production_shelf.veranda_originals(),*production_shelf.catalog().values()]}
+            if request.get("id") in production_shelf.VERANDA:
+                return {"project":production_shelf.install_veranda(self,request["id"])}
+            return {"project":production_shelf.install(self,request.get("id"))}
         if action in ("artistryEdit","artistrySource","artistryCompile","artistryPortrait","artistryFace","artistryCamera","artistryBody","artistryPerformance"):
             from artistry import service
             if action=="artistryEdit":
@@ -530,7 +716,7 @@ class Engine:
         if action in ("filmInventory","filmPreset","filmAssetCatalog","filmBuildHuman","filmBindStage","filmContactBake","filmSetLibrary","filmStart","filmJob","filmCancel","filmArtifact","filmInspectAnatomy","filmSubdivideAnatomy","filmBlendPose","filmBakePhysics","filmAddMaterial"):
             import film_jobs
             return film_jobs.action(self,request)
-        if action in ("planProduction","previewProgram","applyProgram","previewGraph","applyGraph","readGraph","previewRebase","applyRebase"):
+        if action in ("planProductionStyle","planCharacterStyle","planProduction","previewProgram","applyProgram","previewGraph","applyGraph","readGraph","previewRebase","applyRebase"):
             import lom_procedure
             return lom_procedure.action(self,request)
         require(action in {"list","import","open","commit","query","inspect","history","undo","redo","fork","previewPatch","patch","previewReuse","reuse","registerBuiltins","registerTemplate","stats"},"Unknown LOM operation.")

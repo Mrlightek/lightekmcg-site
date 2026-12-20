@@ -1,0 +1,4860 @@
+{
+ "schema": "lom.realism/1.0",
+ "conventions": {
+  "handedness": "right",
+  "up": "Y",
+  "forward": "-Z",
+  "length": "m (anatomy in mm)",
+  "angle": "deg",
+  "time": "s (frames = round(t*fps))",
+  "color": "ACEScg linear; color textures sRGB, data textures non-color",
+  "revision": "objects are versioned; assets by content hash",
+  "ranges": "min/max = hard validation; plausible = realistic or recommended; animatable = keyable; default = starting value",
+  "calibration": "Defaults come from published anatomy/physiology/optics norms and Cycles Principled ranges; calibrate skin, SSS and sheen against render targets."
+ },
+ "objects": {
+  "Scene": {
+   "libs": [
+    "OpenColorIO",
+    "OpenTimelineIO",
+    "OpenEXR"
+   ],
+   "props": {
+    "fps": {
+     "type": "enum",
+     "enum": [
+      12,
+      24,
+      25,
+      30,
+      48,
+      60
+     ],
+     "default": 24,
+     "note": "Film 24. Draft = render on twos (12)."
+    },
+    "shutter_angle": {
+     "type": "float",
+     "unit": "deg",
+     "min": 0,
+     "max": 360,
+     "default": 180,
+     "plausible": [
+      90,
+      270
+     ],
+     "animatable": true
+    },
+    "resolution": {
+     "type": "vec2",
+     "unit": "px",
+     "min": 64,
+     "max": 8192,
+     "default": [
+      1080,
+      1350
+     ]
+    },
+    "pixel_aspect": {
+     "type": "float",
+     "min": 0.5,
+     "max": 2,
+     "default": 1
+    },
+    "working_space": {
+     "type": "enum",
+     "enum": [
+      "ACEScg",
+      "linear_rec709"
+     ],
+     "default": "ACEScg"
+    },
+    "view_transform": {
+     "type": "enum",
+     "enum": [
+      "AgX",
+      "Filmic",
+      "ACES_1.0_SDR",
+      "Standard"
+     ],
+     "default": "AgX"
+    },
+    "look": {
+     "type": "enum",
+     "enum": [
+      "none",
+      "medium_contrast",
+      "high_contrast",
+      "warm_highlight_teal_shadow"
+     ],
+     "default": "medium_contrast"
+    },
+    "exposure_ev": {
+     "type": "float",
+     "unit": "EV",
+     "min": -10,
+     "max": 10,
+     "default": 0,
+     "plausible": [
+      -2,
+      2
+     ],
+     "animatable": true
+    },
+    "seed": {
+     "type": "int",
+     "min": 0,
+     "max": 2147483647,
+     "default": 0
+    },
+    "deterministic": {
+     "type": "bool",
+     "default": true,
+     "note": "Same revision + seed must give identical frames."
+    }
+   }
+  },
+  "Camera": {
+   "libs": [
+    "Cycles",
+    "Mitsuba"
+   ],
+   "props": {
+    "focal_length": {
+     "type": "float",
+     "unit": "mm",
+     "min": 8,
+     "max": 800,
+     "default": 85,
+     "plausible": [
+      24,
+      135
+     ],
+     "animatable": true,
+     "note": "Portrait/close-up 70-135; wide establishing 18-35."
+    },
+    "sensor_width": {
+     "type": "float",
+     "unit": "mm",
+     "min": 5,
+     "max": 70,
+     "default": 36,
+     "plausible": [
+      12.5,
+      36
+     ],
+     "note": "S16 12.5, S35 24.9, full-frame 36, IMAX 70."
+    },
+    "sensor_height": {
+     "type": "float",
+     "unit": "mm",
+     "min": 3,
+     "max": 56,
+     "default": 24
+    },
+    "f_stop": {
+     "type": "float",
+     "unit": "N",
+     "min": 0.7,
+     "max": 64,
+     "default": 2.8,
+     "plausible": [
+      1.4,
+      5.6
+     ],
+     "animatable": true
+    },
+    "focus_distance": {
+     "type": "float",
+     "unit": "m",
+     "min": 0.05,
+     "max": 10000,
+     "default": 2.5,
+     "animatable": true
+    },
+    "focus_target": {
+     "type": "ref",
+     "note": "Bone/vertex ref; for faces target the near eye."
+    },
+    "aperture_blades": {
+     "type": "int",
+     "min": 0,
+     "max": 16,
+     "default": 7,
+     "plausible": [
+      5,
+      9
+     ],
+     "note": "0 = circular bokeh"
+    },
+    "aperture_rotation": {
+     "type": "float",
+     "unit": "deg",
+     "min": 0,
+     "max": 360,
+     "default": 0
+    },
+    "anamorphic_squeeze": {
+     "type": "float",
+     "min": 1,
+     "max": 2,
+     "default": 1,
+     "plausible": [
+      1,
+      2
+     ]
+    },
+    "near_clip": {
+     "type": "float",
+     "unit": "m",
+     "min": 0.001,
+     "max": 1,
+     "default": 0.01
+    },
+    "far_clip": {
+     "type": "float",
+     "unit": "m",
+     "min": 1,
+     "max": 100000,
+     "default": 1000
+    },
+    "shift": {
+     "type": "vec2",
+     "min": -1,
+     "max": 1,
+     "default": [
+      0,
+      0
+     ],
+     "plausible": [
+      -0.3,
+      0.3
+     ],
+     "animatable": true
+    },
+    "lens_distortion_k1": {
+     "type": "float",
+     "min": -0.3,
+     "max": 0.3,
+     "default": 0,
+     "plausible": [
+      -0.05,
+      0.05
+     ]
+    },
+    "chromatic_aberration": {
+     "type": "float",
+     "unit": "px",
+     "min": 0,
+     "max": 3,
+     "default": 0.3,
+     "plausible": [
+      0,
+      1.2
+     ]
+    },
+    "vignette": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0.15,
+     "plausible": [
+      0,
+      0.4
+     ]
+    },
+    "handheld_amp": {
+     "type": "float",
+     "unit": "deg",
+     "min": 0,
+     "max": 2,
+     "default": 0,
+     "plausible": [
+      0.05,
+      0.5
+     ],
+     "animatable": true
+    },
+    "handheld_freq": {
+     "type": "float",
+     "unit": "Hz",
+     "min": 0.2,
+     "max": 4,
+     "default": 1.1
+    },
+    "position": {
+     "type": "vec3",
+     "unit": "m",
+     "min": -10000,
+     "max": 10000,
+     "default": [
+      0,
+      1.4,
+      3
+     ],
+     "animatable": true
+    },
+    "rotation": {
+     "type": "vec3",
+     "unit": "deg",
+     "min": -360,
+     "max": 360,
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "animatable": true
+    }
+   }
+  },
+  "Light": {
+   "libs": [
+    "Cycles",
+    "Mitsuba",
+    "Embree"
+   ],
+   "props": {
+    "kind": {
+     "type": "enum",
+     "enum": [
+      "area_rect",
+      "area_disk",
+      "sphere",
+      "spot",
+      "sun",
+      "ies",
+      "mesh_emitter"
+     ],
+     "default": "area_rect"
+    },
+    "role": {
+     "type": "enum",
+     "enum": [
+      "key",
+      "fill",
+      "rim",
+      "kicker",
+      "bounce",
+      "practical",
+      "ambient",
+      "eye_light"
+     ],
+     "default": "key"
+    },
+    "power": {
+     "type": "float",
+     "unit": "W",
+     "min": 0,
+     "max": 1000000.0,
+     "default": 150,
+     "plausible": [
+      5,
+      3000
+     ],
+     "animatable": true,
+     "note": "Cycles watts. Studio key at 1-3 m: 100-1000."
+    },
+    "color_temp": {
+     "type": "float",
+     "unit": "K",
+     "min": 1000,
+     "max": 40000,
+     "default": 5600,
+     "plausible": [
+      2500,
+      10000
+     ],
+     "animatable": true,
+     "note": "Candle 1900, tungsten 3200, dawn 3500-4500, daylight 5600, overcast 6500, open shade 7500-10000."
+    },
+    "tint": {
+     "type": "float",
+     "min": -1,
+     "max": 1,
+     "default": 0,
+     "plausible": [
+      -0.3,
+      0.3
+     ],
+     "animatable": true,
+     "note": "-1 green, +1 magenta"
+    },
+    "size": {
+     "type": "vec2",
+     "unit": "m",
+     "min": 0.005,
+     "max": 20,
+     "default": [
+      1,
+      1
+     ],
+     "plausible": [
+      0.1,
+      3
+     ],
+     "note": "Softness = size/distance. Portrait key ratio 0.3-1.5."
+    },
+    "position": {
+     "type": "vec3",
+     "unit": "m",
+     "min": -1000,
+     "max": 1000,
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "animatable": true
+    },
+    "aim_target": {
+     "type": "ref"
+    },
+    "spread": {
+     "type": "float",
+     "unit": "deg",
+     "min": 0,
+     "max": 180,
+     "default": 180,
+     "plausible": [
+      60,
+      180
+     ]
+    },
+    "spot_angle": {
+     "type": "float",
+     "unit": "deg",
+     "min": 1,
+     "max": 180,
+     "default": 45
+    },
+    "spot_blend": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0.15
+    },
+    "sun_angle": {
+     "type": "float",
+     "unit": "deg",
+     "min": 0,
+     "max": 10,
+     "default": 0.526,
+     "plausible": [
+      0.3,
+      1
+     ],
+     "note": "Real sun 0.526 deg."
+    },
+    "ies_asset": {
+     "type": "asset"
+    },
+    "diffuse_mult": {
+     "type": "float",
+     "min": 0,
+     "max": 5,
+     "default": 1
+    },
+    "specular_mult": {
+     "type": "float",
+     "min": 0,
+     "max": 5,
+     "default": 1
+    },
+    "volume_mult": {
+     "type": "float",
+     "min": 0,
+     "max": 5,
+     "default": 1
+    },
+    "cast_shadow": {
+     "type": "bool",
+     "default": true
+    },
+    "max_bounces": {
+     "type": "int",
+     "min": -1,
+     "max": 32,
+     "default": -1,
+     "note": "-1 = scene default"
+    },
+    "flicker_amp": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0,
+     "plausible": [
+      0,
+      0.3
+     ],
+     "animatable": true
+    },
+    "flicker_hz": {
+     "type": "float",
+     "unit": "Hz",
+     "min": 0.5,
+     "max": 30,
+     "default": 8
+    },
+    "link_collection": {
+     "type": "ref",
+     "note": "Light linking: include/exclude set"
+    }
+   }
+  },
+  "LightRig": {
+   "libs": [
+    "Cycles"
+   ],
+   "props": {
+    "key_fill_ratio": {
+     "type": "float",
+     "unit": ":1",
+     "min": 1,
+     "max": 16,
+     "default": 3.5,
+     "plausible": [
+      2,
+      6
+     ],
+     "note": "Stops = log2(ratio). 3:1 = 1.58 stops."
+    },
+    "rim_to_key": {
+     "type": "float",
+     "min": 0.25,
+     "max": 4,
+     "default": 1.6,
+     "plausible": [
+      1,
+      2.5
+     ],
+     "note": "Rim radiance relative to key; separates figure from ground."
+    },
+    "key_azimuth": {
+     "type": "float",
+     "unit": "deg",
+     "min": -90,
+     "max": 90,
+     "default": 40,
+     "plausible": [
+      25,
+      60
+     ],
+     "note": "From camera axis. Planes read at 30-55."
+    },
+    "key_elevation": {
+     "type": "float",
+     "unit": "deg",
+     "min": 0,
+     "max": 75,
+     "default": 30,
+     "plausible": [
+      15,
+      45
+     ]
+    },
+    "rim_azimuth": {
+     "type": "float",
+     "unit": "deg",
+     "min": 90,
+     "max": 180,
+     "default": 135,
+     "plausible": [
+      120,
+      160
+     ]
+    },
+    "key_temp": {
+     "type": "float",
+     "unit": "K",
+     "min": 2500,
+     "max": 8000,
+     "default": 3400,
+     "plausible": [
+      2800,
+      4500
+     ]
+    },
+    "fill_temp": {
+     "type": "float",
+     "unit": "K",
+     "min": 4500,
+     "max": 10000,
+     "default": 7500,
+     "plausible": [
+      6000,
+      9000
+     ]
+    },
+    "rim_temp": {
+     "type": "float",
+     "unit": "K",
+     "min": 2500,
+     "max": 6500,
+     "default": 3600
+    },
+    "bounce_strength": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0.18,
+     "plausible": [
+      0.1,
+      0.3
+     ],
+     "note": "Ground/background color bounce into shadows."
+    },
+    "bounce_color": {
+     "type": "rgb_linear",
+     "min": 0,
+     "max": 1,
+     "default": [
+      0.45,
+      0.12,
+      0.16
+     ],
+     "note": "Sample from background/floor."
+    },
+    "eye_light": {
+     "type": "bool",
+     "default": true,
+     "note": "Small soft light for a catchlight window."
+    }
+   }
+  },
+  "World": {
+   "libs": [
+    "Cycles",
+    "OpenVDB",
+    "OpenImageIO"
+   ],
+   "props": {
+    "sky_model": {
+     "type": "enum",
+     "enum": [
+      "none",
+      "nishita",
+      "hdri"
+     ],
+     "default": "hdri"
+    },
+    "hdri_asset": {
+     "type": "asset",
+     "note": "Poly Haven CC0"
+    },
+    "hdri_strength": {
+     "type": "float",
+     "min": 0,
+     "max": 20,
+     "default": 0.3,
+     "plausible": [
+      0.05,
+      1.5
+     ],
+     "animatable": true,
+     "note": "Ambient only; keep low so rigs shape the form."
+    },
+    "hdri_rotation": {
+     "type": "float",
+     "unit": "deg",
+     "min": 0,
+     "max": 360,
+     "default": 0,
+     "animatable": true
+    },
+    "sun_elevation": {
+     "type": "float",
+     "unit": "deg",
+     "min": -10,
+     "max": 90,
+     "default": 12,
+     "plausible": [
+      0,
+      60
+     ],
+     "animatable": true
+    },
+    "sun_rotation": {
+     "type": "float",
+     "unit": "deg",
+     "min": 0,
+     "max": 360,
+     "default": 0
+    },
+    "sun_intensity": {
+     "type": "float",
+     "min": 0,
+     "max": 10,
+     "default": 1
+    },
+    "air_density": {
+     "type": "float",
+     "min": 0,
+     "max": 10,
+     "default": 1
+    },
+    "dust_density": {
+     "type": "float",
+     "min": 0,
+     "max": 10,
+     "default": 1
+    },
+    "ozone_density": {
+     "type": "float",
+     "min": 0,
+     "max": 10,
+     "default": 1
+    },
+    "fog_density": {
+     "type": "float",
+     "unit": "1/m",
+     "min": 0,
+     "max": 1,
+     "default": 0,
+     "plausible": [
+      0.0005,
+      0.03
+     ],
+     "animatable": true,
+     "note": "Light shafts 0.002-0.02."
+    },
+    "fog_anisotropy": {
+     "type": "float",
+     "min": -0.99,
+     "max": 0.99,
+     "default": 0.6,
+     "plausible": [
+      0.3,
+      0.85
+     ],
+     "note": "Forward scatter g; haze 0.6-0.8."
+    },
+    "fog_albedo": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0.95
+    },
+    "fog_color": {
+     "type": "rgb_linear",
+     "min": 0,
+     "max": 1,
+     "default": [
+      1,
+      0.96,
+      0.9
+     ]
+    },
+    "vdb_asset": {
+     "type": "asset"
+    },
+    "vdb_density_scale": {
+     "type": "float",
+     "min": 0,
+     "max": 10,
+     "default": 1
+    },
+    "shadow_catcher": {
+     "type": "bool",
+     "default": false
+    }
+   }
+  },
+  "Mesh": {
+   "libs": [
+    "OpenMesh",
+    "OpenSubdiv",
+    "Model I/O"
+   ],
+   "props": {
+    "subdiv_scheme": {
+     "type": "enum",
+     "enum": [
+      "catmull_clark",
+      "loop",
+      "bilinear",
+      "none"
+     ],
+     "default": "catmull_clark"
+    },
+    "subdiv_viewport": {
+     "type": "int",
+     "min": 0,
+     "max": 4,
+     "default": 1
+    },
+    "subdiv_render": {
+     "type": "int",
+     "min": 0,
+     "max": 6,
+     "default": 2,
+     "plausible": [
+      1,
+      3
+     ]
+    },
+    "adaptive_dicing": {
+     "type": "float",
+     "unit": "px",
+     "min": 0.5,
+     "max": 8,
+     "default": 1
+    },
+    "crease": {
+     "type": "float",
+     "min": 0,
+     "max": 10,
+     "default": 0
+    },
+    "boundary_interp": {
+     "type": "enum",
+     "enum": [
+      "none",
+      "edge_only",
+      "edge_and_corner"
+     ],
+     "default": "edge_only"
+    },
+    "smooth_angle": {
+     "type": "float",
+     "unit": "deg",
+     "min": 0,
+     "max": 180,
+     "default": 30
+    },
+    "vertex_count": {
+     "type": "int",
+     "min": 4,
+     "max": 5000000,
+     "default": 40000,
+     "plausible": [
+      20000,
+      150000
+     ],
+     "note": "Head base cage before subdiv."
+    },
+    "uv_sets": {
+     "type": "int",
+     "min": 1,
+     "max": 4,
+     "default": 1
+    },
+    "uv_max_stretch": {
+     "type": "float",
+     "unit": "ratio",
+     "min": 1,
+     "max": 3,
+     "default": 1.5,
+     "plausible": [
+      1,
+      1.5
+     ],
+     "note": "Validator: fail > 1.5 on face/hero surfaces."
+    },
+    "uv_margin": {
+     "type": "int",
+     "unit": "px",
+     "min": 2,
+     "max": 32,
+     "default": 8
+    },
+    "texel_density": {
+     "type": "float",
+     "unit": "px/cm",
+     "min": 4,
+     "max": 256,
+     "default": 60,
+     "plausible": [
+      30,
+      120
+     ],
+     "note": "Hero head 60+; body 20-40."
+    },
+    "displacement_asset": {
+     "type": "asset"
+    },
+    "displacement_scale": {
+     "type": "float",
+     "unit": "mm",
+     "min": -5,
+     "max": 5,
+     "default": 0,
+     "plausible": [
+      0,
+      1.5
+     ]
+    },
+    "displacement_mid": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0.5
+    }
+   }
+  },
+  "Skeleton": {
+   "libs": [
+    "Ozz Animation",
+    "Bullet"
+   ],
+   "props": {
+    "max_influences": {
+     "type": "int",
+     "min": 1,
+     "max": 8,
+     "default": 4,
+     "plausible": [
+      4,
+      8
+     ],
+     "note": "Head/hands 8; body 4."
+    },
+    "ik_solver": {
+     "type": "enum",
+     "enum": [
+      "analytic_two_bone",
+      "FABRIK",
+      "contact_ik"
+     ],
+     "default": "contact_ik"
+    },
+    "foot_lock_speed": {
+     "type": "float",
+     "unit": "m/s",
+     "min": 0,
+     "max": 0.5,
+     "default": 0.05
+    },
+    "foot_slide_tol": {
+     "type": "float",
+     "unit": "cm/s",
+     "min": 0,
+     "max": 10,
+     "default": 2,
+     "plausible": [
+      0,
+      2
+     ],
+     "note": "Validator"
+    },
+    "look_at_weights": {
+     "type": "vec3",
+     "min": 0,
+     "max": 1,
+     "default": [
+      1,
+      0.45,
+      0.1
+     ],
+     "note": "eyes, head, spine"
+    },
+    "age_rom_scale": {
+     "type": "float",
+     "min": 0.55,
+     "max": 1,
+     "default": 1,
+     "plausible": [
+      0.6,
+      1
+     ],
+     "note": "Derived: 1-0.004*max(0,age-30)"
+    },
+    "age_speed_scale": {
+     "type": "float",
+     "min": 0.6,
+     "max": 1.1,
+     "default": 1,
+     "plausible": [
+      0.7,
+      1.05
+     ],
+     "note": "Derived: 1-0.0045*max(0,age-30)"
+    }
+   }
+  },
+  "JointLimit": {
+   "libs": [
+    "Ozz Animation"
+   ],
+   "props": {
+    "joint": {
+     "type": "string"
+    },
+    "rot_min": {
+     "type": "vec3",
+     "unit": "deg",
+     "min": -180,
+     "max": 180,
+     "default": [
+      0,
+      0,
+      0
+     ]
+    },
+    "rot_max": {
+     "type": "vec3",
+     "unit": "deg",
+     "min": -180,
+     "max": 180,
+     "default": [
+      0,
+      0,
+      0
+     ]
+    },
+    "max_ang_vel": {
+     "type": "float",
+     "unit": "deg/s",
+     "min": 1,
+     "max": 2000,
+     "default": 300,
+     "plausible": [
+      30,
+      700
+     ],
+     "note": "Natural daily motion cap, not athletic."
+    },
+    "max_ang_acc": {
+     "type": "float",
+     "unit": "deg/s2",
+     "min": 10,
+     "max": 50000,
+     "default": 4000
+    },
+    "stiffness": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0.1
+    },
+    "age_scaled": {
+     "type": "bool",
+     "default": true
+    }
+   }
+  },
+  "FaceAnatomy": {
+   "libs": [
+    "LOM sculpt",
+    "OpenSubdiv"
+   ],
+   "props": {
+    "age": {
+     "type": "float",
+     "unit": "years",
+     "min": 0,
+     "max": 110,
+     "default": 35,
+     "note": "Drives aging operators."
+    },
+    "face_width_zygion": {
+     "type": "float",
+     "unit": "mm",
+     "min": 105,
+     "max": 165,
+     "default": 130,
+     "plausible": [
+      118,
+      142
+     ],
+     "note": "Realistic; stylized caricature keeps ratios in StyleProfile."
+    },
+    "face_height_nasion_menton": {
+     "type": "float",
+     "unit": "mm",
+     "min": 90,
+     "max": 145,
+     "default": 112,
+     "plausible": [
+      100,
+      126
+     ]
+    },
+    "thirds": {
+     "type": "vec3",
+     "unit": "ratio",
+     "min": 0.8,
+     "max": 1.25,
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "plausible": [
+      0.9,
+      1.1
+     ],
+     "note": "Hairline-brow, brow-subnasale, subnasale-chin (1:1:1 ideal)."
+    },
+    "jaw_taper": {
+     "type": "float",
+     "unit": "ratio",
+     "min": 0.6,
+     "max": 1,
+     "default": 0.82,
+     "plausible": [
+      0.72,
+      0.92
+     ],
+     "note": "Width at mouth line / width at eye line."
+    },
+    "gonion_width": {
+     "type": "float",
+     "unit": "mm",
+     "min": 80,
+     "max": 125,
+     "default": 100,
+     "plausible": [
+      88,
+      112
+     ]
+    },
+    "chin_projection": {
+     "type": "float",
+     "unit": "mm",
+     "min": -8,
+     "max": 12,
+     "default": 2,
+     "plausible": [
+      -3,
+      6
+     ]
+    },
+    "chin_width": {
+     "type": "float",
+     "unit": "mm",
+     "min": 15,
+     "max": 45,
+     "default": 28,
+     "plausible": [
+      20,
+      36
+     ]
+    },
+    "ipd": {
+     "type": "float",
+     "unit": "mm",
+     "min": 48,
+     "max": 74,
+     "default": 62,
+     "plausible": [
+      56,
+      66
+     ]
+    },
+    "palpebral_fissure_width": {
+     "type": "float",
+     "unit": "mm",
+     "min": 22,
+     "max": 36,
+     "default": 29,
+     "plausible": [
+      26,
+      32
+     ]
+    },
+    "palpebral_fissure_height": {
+     "type": "float",
+     "unit": "mm",
+     "min": 5,
+     "max": 13,
+     "default": 9.5,
+     "plausible": [
+      8,
+      11
+     ]
+    },
+    "canthal_tilt": {
+     "type": "float",
+     "unit": "deg",
+     "min": -6,
+     "max": 14,
+     "default": 4,
+     "plausible": [
+      0,
+      8
+     ]
+    },
+    "brow_height": {
+     "type": "float",
+     "unit": "mm",
+     "min": 6,
+     "max": 24,
+     "default": 14,
+     "plausible": [
+      10,
+      18
+     ],
+     "note": "Brow to upper lid margin at mid pupil."
+    },
+    "nose_width": {
+     "type": "float",
+     "unit": "mm",
+     "min": 26,
+     "max": 52,
+     "default": 36,
+     "plausible": [
+      30,
+      42
+     ],
+     "note": "Alar width. Individual, not ethnic template."
+    },
+    "nose_projection": {
+     "type": "float",
+     "unit": "mm",
+     "min": 12,
+     "max": 32,
+     "default": 20,
+     "plausible": [
+      16,
+      26
+     ]
+    },
+    "nose_length": {
+     "type": "float",
+     "unit": "mm",
+     "min": 35,
+     "max": 65,
+     "default": 48,
+     "plausible": [
+      42,
+      54
+     ]
+    },
+    "mouth_width": {
+     "type": "float",
+     "unit": "mm",
+     "min": 36,
+     "max": 66,
+     "default": 50,
+     "plausible": [
+      44,
+      56
+     ]
+    },
+    "upper_lip_height": {
+     "type": "float",
+     "unit": "mm",
+     "min": 6,
+     "max": 18,
+     "default": 10,
+     "plausible": [
+      7,
+      13
+     ]
+    },
+    "lower_lip_height": {
+     "type": "float",
+     "unit": "mm",
+     "min": 8,
+     "max": 22,
+     "default": 13,
+     "plausible": [
+      9,
+      16
+     ]
+    },
+    "philtrum_length": {
+     "type": "float",
+     "unit": "mm",
+     "min": 9,
+     "max": 26,
+     "default": 15,
+     "plausible": [
+      11,
+      19
+     ]
+    },
+    "ear_length": {
+     "type": "float",
+     "unit": "mm",
+     "min": 48,
+     "max": 78,
+     "default": 62,
+     "plausible": [
+      54,
+      68
+     ]
+    },
+    "ear_width": {
+     "type": "float",
+     "unit": "mm",
+     "min": 24,
+     "max": 42,
+     "default": 33
+    },
+    "ear_protrusion": {
+     "type": "float",
+     "unit": "deg",
+     "min": 8,
+     "max": 45,
+     "default": 20,
+     "plausible": [
+      12,
+      30
+     ]
+    },
+    "neck_to_jaw_width": {
+     "type": "float",
+     "unit": "ratio",
+     "min": 0.3,
+     "max": 0.8,
+     "default": 0.55,
+     "plausible": [
+      0.4,
+      0.65
+     ],
+     "note": "Chibi/stylized 0.45-0.6."
+    },
+    "neck_length": {
+     "type": "float",
+     "unit": "mm",
+     "min": 20,
+     "max": 140,
+     "default": 70,
+     "plausible": [
+      40,
+      90
+     ],
+     "note": "Stylized chibi: shorten to 0-30."
+    },
+    "head_to_body_height": {
+     "type": "float",
+     "unit": "ratio",
+     "min": 0.12,
+     "max": 0.5,
+     "default": 0.14,
+     "plausible": [
+      0.125,
+      0.16
+     ],
+     "note": "Stylized chibi 0.28-0.4."
+    }
+   }
+  },
+  "FaceTissueStack": {
+   "libs": [
+    "LOM sculpt",
+    "NumPy"
+   ],
+   "props": {
+    "thickness_forehead": {
+     "type": "float",
+     "unit": "mm",
+     "min": 2,
+     "max": 9,
+     "default": 4.5
+    },
+    "thickness_glabella": {
+     "type": "float",
+     "unit": "mm",
+     "min": 2,
+     "max": 8,
+     "default": 5
+    },
+    "thickness_temple": {
+     "type": "float",
+     "unit": "mm",
+     "min": 2,
+     "max": 10,
+     "default": 5,
+     "note": "Minus ~3 mm at age 1.0"
+    },
+    "thickness_midcheek": {
+     "type": "float",
+     "unit": "mm",
+     "min": 5,
+     "max": 28,
+     "default": 13,
+     "note": "Minus ~5 mm at age 1.0"
+    },
+    "thickness_nasolabial": {
+     "type": "float",
+     "unit": "mm",
+     "min": 3,
+     "max": 12,
+     "default": 6
+    },
+    "thickness_jowl": {
+     "type": "float",
+     "unit": "mm",
+     "min": 3,
+     "max": 24,
+     "default": 9,
+     "note": "Plus ~4 mm at age 1.0"
+    },
+    "thickness_lip": {
+     "type": "float",
+     "unit": "mm",
+     "min": 5,
+     "max": 16,
+     "default": 9
+    },
+    "thickness_chin": {
+     "type": "float",
+     "unit": "mm",
+     "min": 4,
+     "max": 16,
+     "default": 9
+    },
+    "thickness_eyelid": {
+     "type": "float",
+     "unit": "mm",
+     "min": 0.4,
+     "max": 2,
+     "default": 0.8
+    },
+    "fat_descent": {
+     "type": "float",
+     "unit": "mm",
+     "min": 0,
+     "max": 16,
+     "default": 0,
+     "plausible": [
+      0,
+      9
+     ],
+     "note": "~7 mm at age 1.0 (jowl, nasolabial)."
+    },
+    "bulge_kappa": {
+     "type": "float",
+     "min": 0,
+     "max": 1.5,
+     "default": 0.5,
+     "plausible": [
+      0.3,
+      0.8
+     ],
+     "note": "Volume conservation: bulge = -k*div(D)*T"
+    },
+    "bulge_blur": {
+     "type": "float",
+     "unit": "mm",
+     "min": 0.5,
+     "max": 4,
+     "default": 1.5
+    },
+    "wrinkle_threshold": {
+     "type": "float",
+     "unit": "strain",
+     "min": 0,
+     "max": 0.4,
+     "default": 0.1,
+     "plausible": [
+      0.04,
+      0.14
+     ],
+     "note": "e0 = 0.10*(1-0.6*age)"
+    },
+    "wrinkle_depth": {
+     "type": "float",
+     "unit": "mm",
+     "min": 0,
+     "max": 1.5,
+     "default": 0.6,
+     "plausible": [
+      0.15,
+      0.9
+     ]
+    },
+    "wrinkle_spacing": {
+     "type": "float",
+     "unit": "mm",
+     "min": 2,
+     "max": 10,
+     "default": 6,
+     "plausible": [
+      3.5,
+      7
+     ],
+     "note": "Forehead 7, nasolabial 5, crow feet 3.5"
+    },
+    "habit_weights": {
+     "type": "map",
+     "min": 0,
+     "max": 1,
+     "default": {},
+     "note": "Per-muscle habitual activation (life lines), scaled by age."
+    }
+   }
+  },
+  "FacialMuscle": {
+   "libs": [
+    "LOM sculpt"
+   ],
+   "props": {
+    "name": {
+     "type": "enum",
+     "enum": [
+      "frontalis",
+      "corrugator",
+      "procerus",
+      "orbicularis_oculi_lid",
+      "orbicularis_oculi_lateral",
+      "levator_palpebrae",
+      "zygomaticus_major",
+      "levator_labii",
+      "risorius",
+      "depressor_anguli",
+      "mentalis",
+      "orbicularis_oris",
+      "masseter_jaw",
+      "platysma"
+     ],
+     "default": "zygomaticus_major"
+    },
+    "activation": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0,
+     "animatable": true
+    },
+    "stroke": {
+     "type": "float",
+     "unit": "mm",
+     "min": 0,
+     "max": 50,
+     "default": 8,
+     "note": "Per-muscle plausible stroke in presets.muscle_stroke"
+    },
+    "influence_sigma": {
+     "type": "float",
+     "unit": "mm",
+     "min": 3,
+     "max": 40,
+     "default": 14
+    },
+    "layer_slip": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0.7
+    },
+    "onset": {
+     "type": "float",
+     "unit": "ms",
+     "min": 30,
+     "max": 2000,
+     "default": 300
+    },
+    "offset": {
+     "type": "float",
+     "unit": "ms",
+     "min": 60,
+     "max": 3000,
+     "default": 600
+    },
+    "habit_weight": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0
+    },
+    "left_right_bias": {
+     "type": "float",
+     "min": -0.15,
+     "max": 0.15,
+     "default": 0
+    }
+   }
+  },
+  "FACSChannel": {
+   "libs": [
+    "LOM morph targets",
+    "MakeHuman CC0"
+   ],
+   "props": {
+    "au": {
+     "type": "enum",
+     "enum": [
+      "AU1",
+      "AU2",
+      "AU4",
+      "AU5",
+      "AU6",
+      "AU7",
+      "AU9",
+      "AU10",
+      "AU12",
+      "AU13",
+      "AU14",
+      "AU15",
+      "AU16",
+      "AU17",
+      "AU18",
+      "AU20",
+      "AU22",
+      "AU23",
+      "AU24",
+      "AU25",
+      "AU26",
+      "AU27",
+      "AU28",
+      "AU43",
+      "AU45",
+      "AU46",
+      "AU51",
+      "AU52",
+      "AU53",
+      "AU54",
+      "AU61",
+      "AU62",
+      "AU63",
+      "AU64"
+     ],
+     "default": "AU12"
+    },
+    "weight": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0,
+     "animatable": true
+    },
+    "left": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0,
+     "animatable": true
+    },
+    "right": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0,
+     "animatable": true
+    },
+    "corrective_shapes": {
+     "type": "bool",
+     "default": true,
+     "note": "Combination correctives for AU1+2, AU12+6, AU25+26."
+    }
+   }
+  },
+  "Eye": {
+   "libs": [
+    "Cycles",
+    "LOM sculpt"
+   ],
+   "props": {
+    "eyeball_radius": {
+     "type": "float",
+     "unit": "mm",
+     "min": 10.5,
+     "max": 13,
+     "default": 12,
+     "plausible": [
+      11.5,
+      12.5
+     ]
+    },
+    "cornea_radius": {
+     "type": "float",
+     "unit": "mm",
+     "min": 7.2,
+     "max": 8.3,
+     "default": 7.8,
+     "plausible": [
+      7.5,
+      8.1
+     ]
+    },
+    "cornea_ior": {
+     "type": "float",
+     "min": 1.33,
+     "max": 1.42,
+     "default": 1.376
+    },
+    "aqueous_ior": {
+     "type": "float",
+     "min": 1.32,
+     "max": 1.35,
+     "default": 1.336
+    },
+    "iris_radius": {
+     "type": "float",
+     "unit": "mm",
+     "min": 4.8,
+     "max": 7,
+     "default": 5.85,
+     "plausible": [
+      5.5,
+      6.25
+     ],
+     "note": "Visible iris diameter ~11.7 mm"
+    },
+    "pupil_diameter": {
+     "type": "float",
+     "unit": "mm",
+     "min": 1.5,
+     "max": 8.5,
+     "default": 3.5,
+     "plausible": [
+      2,
+      7
+     ],
+     "animatable": true,
+     "note": "Derived from luminance (Moon-Spencer)."
+    },
+    "iris_color": {
+     "type": "rgb_linear",
+     "min": 0,
+     "max": 1,
+     "default": [
+      0.12,
+      0.055,
+      0.02
+     ]
+    },
+    "iris_detail": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0.7
+    },
+    "limbal_ring_width": {
+     "type": "float",
+     "unit": "mm",
+     "min": 0.1,
+     "max": 1.5,
+     "default": 0.5
+    },
+    "limbal_ring_strength": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0.6
+    },
+    "sclera_color": {
+     "type": "rgb_linear",
+     "min": 0,
+     "max": 1,
+     "default": [
+      0.82,
+      0.74,
+      0.62
+     ],
+     "note": "Warm ivory; never grey. Stylized lift OK."
+    },
+    "sclera_vein": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0.1,
+     "plausible": [
+      0,
+      0.3
+     ]
+    },
+    "arcus_senilis": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0,
+     "plausible": [
+      0,
+      0.5
+     ],
+     "note": "Age 60+: faint ring"
+    },
+    "meniscus_height": {
+     "type": "float",
+     "unit": "mm",
+     "min": 0.1,
+     "max": 0.6,
+     "default": 0.3
+    },
+    "wetness": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0.9
+    },
+    "gaze_yaw": {
+     "type": "float",
+     "unit": "deg",
+     "min": -50,
+     "max": 50,
+     "default": 0,
+     "plausible": [
+      -30,
+      30
+     ],
+     "animatable": true
+    },
+    "gaze_pitch": {
+     "type": "float",
+     "unit": "deg",
+     "min": -45,
+     "max": 35,
+     "default": 0,
+     "plausible": [
+      -35,
+      25
+     ],
+     "animatable": true
+    },
+    "lid_follow": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0.65,
+     "plausible": [
+      0.55,
+      0.75
+     ],
+     "note": "Upper lid tracks pitch"
+    },
+    "lid_margin_thickness": {
+     "type": "float",
+     "unit": "mm",
+     "min": 0.6,
+     "max": 2.2,
+     "default": 1.2
+    },
+    "upper_lash_count": {
+     "type": "int",
+     "min": 0,
+     "max": 200,
+     "default": 110,
+     "plausible": [
+      80,
+      160
+     ]
+    },
+    "upper_lash_length": {
+     "type": "float",
+     "unit": "mm",
+     "min": 3,
+     "max": 16,
+     "default": 9,
+     "plausible": [
+      6,
+      12
+     ]
+    },
+    "lash_curl": {
+     "type": "float",
+     "unit": "deg",
+     "min": 0,
+     "max": 60,
+     "default": 25,
+     "plausible": [
+      15,
+      40
+     ]
+    },
+    "lower_lash_count": {
+     "type": "int",
+     "min": 0,
+     "max": 120,
+     "default": 60,
+     "plausible": [
+      40,
+      80
+     ]
+    },
+    "pupil_hippus": {
+     "type": "float",
+     "unit": "mm",
+     "min": 0,
+     "max": 0.4,
+     "default": 0.1,
+     "plausible": [
+      0.05,
+      0.3
+     ]
+    }
+   }
+  },
+  "SkinMaterial": {
+   "libs": [
+    "Cycles",
+    "MaterialX",
+    "OpenImageIO"
+   ],
+   "props": {
+    "melanin": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0.5,
+     "note": "Fitzpatrick I..VI approx .05,.15,.3,.5,.7,.9"
+    },
+    "hemoglobin": {
+     "type": "float",
+     "min": 0,
+     "max": 1.5,
+     "default": 0.4,
+     "plausible": [
+      0.2,
+      0.9
+     ],
+     "animatable": true,
+     "note": "Blush maps raise locally"
+    },
+    "oxygenation": {
+     "type": "float",
+     "min": 0.4,
+     "max": 1,
+     "default": 0.8
+    },
+    "carotene": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0.15
+    },
+    "epidermis_thickness": {
+     "type": "float",
+     "unit": "um",
+     "min": 40,
+     "max": 200,
+     "default": 80,
+     "plausible": [
+      60,
+      120
+     ]
+    },
+    "albedo_luminance_lin": {
+     "type": "float",
+     "min": 0.03,
+     "max": 0.7,
+     "default": 0.2,
+     "plausible": [
+      0.05,
+      0.6
+     ],
+     "note": "Realistic; stylized adds value_lift"
+    },
+    "sss_weight": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0.4,
+     "plausible": [
+      0.25,
+      0.6
+     ]
+    },
+    "sss_radius": {
+     "type": "vec3",
+     "unit": "mm",
+     "min": 0.05,
+     "max": 15,
+     "default": [
+      3.7,
+      1.4,
+      0.7
+     ],
+     "note": "RGB mean free path; scale by (1-0.45*melanin)"
+    },
+    "sss_scale": {
+     "type": "float",
+     "min": 0,
+     "max": 5,
+     "default": 1
+    },
+    "sss_ior": {
+     "type": "float",
+     "min": 1.3,
+     "max": 1.5,
+     "default": 1.4
+    },
+    "sss_anisotropy": {
+     "type": "float",
+     "min": 0,
+     "max": 0.9,
+     "default": 0.3
+    },
+    "spec_ior": {
+     "type": "float",
+     "min": 1.3,
+     "max": 1.5,
+     "default": 1.4
+    },
+    "roughness": {
+     "type": "float",
+     "min": 0.1,
+     "max": 0.7,
+     "default": 0.42,
+     "plausible": [
+      0.3,
+      0.55
+     ]
+    },
+    "roughness_oily": {
+     "type": "float",
+     "min": 0.1,
+     "max": 0.5,
+     "default": 0.28,
+     "plausible": [
+      0.2,
+      0.35
+     ]
+    },
+    "oil_map_strength": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0.5
+    },
+    "coat_weight": {
+     "type": "float",
+     "min": 0,
+     "max": 0.6,
+     "default": 0.2,
+     "plausible": [
+      0,
+      0.4
+     ]
+    },
+    "coat_roughness": {
+     "type": "float",
+     "min": 0.05,
+     "max": 0.5,
+     "default": 0.25
+    },
+    "sheen_weight": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0.15,
+     "plausible": [
+      0,
+      0.4
+     ],
+     "note": "Vellus hair"
+    },
+    "pore_density": {
+     "type": "float",
+     "unit": "1/cm2",
+     "min": 50,
+     "max": 800,
+     "default": 220,
+     "plausible": [
+      120,
+      500
+     ]
+    },
+    "pore_depth": {
+     "type": "float",
+     "unit": "mm",
+     "min": 0.02,
+     "max": 0.4,
+     "default": 0.12,
+     "plausible": [
+      0.05,
+      0.3
+     ]
+    },
+    "micro_normal_strength": {
+     "type": "float",
+     "min": 0,
+     "max": 1.5,
+     "default": 0.3,
+     "plausible": [
+      0.1,
+      0.6
+     ]
+    },
+    "blush": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0.3,
+     "plausible": [
+      0.1,
+      0.6
+     ],
+     "animatable": true,
+     "note": "Cheeks, nose tip, ears, knuckles"
+    },
+    "freckle_density": {
+     "type": "float",
+     "min": 0,
+     "max": 0.6,
+     "default": 0.05
+    },
+    "age_spots": {
+     "type": "float",
+     "min": 0,
+     "max": 0.8,
+     "default": 0,
+     "plausible": [
+      0,
+      0.5
+     ],
+     "note": "Age-driven"
+    },
+    "vein_visibility": {
+     "type": "float",
+     "min": 0,
+     "max": 0.4,
+     "default": 0.05,
+     "plausible": [
+      0,
+      0.25
+     ]
+    },
+    "periorbital_darkening": {
+     "type": "float",
+     "min": 0,
+     "max": 0.6,
+     "default": 0.15
+    },
+    "lip_pigment": {
+     "type": "rgb_linear",
+     "min": 0,
+     "max": 1,
+     "default": [
+      0.4,
+      0.12,
+      0.1
+     ]
+    },
+    "value_lift": {
+     "type": "float",
+     "min": 0,
+     "max": 0.5,
+     "default": 0,
+     "plausible": [
+      0,
+      0.35
+     ],
+     "note": "Stylized: raise lit planes to V .80-.95 while holding hue"
+    }
+   }
+  },
+  "HairMaterial": {
+   "libs": [
+    "Cycles",
+    "MaterialX"
+   ],
+   "props": {
+    "parametrization": {
+     "type": "enum",
+     "enum": [
+      "color_direct",
+      "melanin",
+      "absorption"
+     ],
+     "default": "melanin"
+    },
+    "melanin": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0.3,
+     "note": "Silver/white ~0.00-0.03"
+    },
+    "melanin_redness": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0.2
+    },
+    "tint": {
+     "type": "rgb_linear",
+     "min": 0,
+     "max": 1,
+     "default": [
+      1,
+      1,
+      1
+     ]
+    },
+    "random_color": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0.1,
+     "plausible": [
+      0,
+      0.25
+     ]
+    },
+    "grey_fraction": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0,
+     "note": "1.0 = fully silver"
+    },
+    "roughness": {
+     "type": "float",
+     "min": 0.05,
+     "max": 0.8,
+     "default": 0.3,
+     "plausible": [
+      0.2,
+      0.45
+     ]
+    },
+    "radial_roughness": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0.3
+    },
+    "coat": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0.1,
+     "plausible": [
+      0,
+      0.4
+     ]
+    },
+    "ior": {
+     "type": "float",
+     "min": 1.4,
+     "max": 1.65,
+     "default": 1.55
+    },
+    "offset": {
+     "type": "float",
+     "unit": "deg",
+     "min": 0,
+     "max": 6,
+     "default": 2
+    },
+    "random_roughness": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0.1
+    },
+    "strand_radius": {
+     "type": "float",
+     "unit": "um",
+     "min": 20,
+     "max": 80,
+     "default": 35,
+     "plausible": [
+      25,
+      60
+     ]
+    }
+   }
+  },
+  "HairGroom": {
+   "libs": [
+    "Cycles hair",
+    "NumPy"
+   ],
+   "props": {
+    "type": {
+     "type": "enum",
+     "enum": [
+      "1A",
+      "1B",
+      "1C",
+      "2A",
+      "2B",
+      "2C",
+      "3A",
+      "3B",
+      "3C",
+      "4A",
+      "4B",
+      "4C",
+      "stylized_ribbon"
+     ],
+     "default": "4A"
+    },
+    "guide_count": {
+     "type": "int",
+     "min": 100,
+     "max": 50000,
+     "default": 2000
+    },
+    "children_per_guide": {
+     "type": "int",
+     "min": 1,
+     "max": 500,
+     "default": 40
+    },
+    "strand_count": {
+     "type": "int",
+     "min": 1000,
+     "max": 400000,
+     "default": 60000,
+     "plausible": [
+      20000,
+      150000
+     ],
+     "note": "8GB machine: stay <=60k"
+    },
+    "length": {
+     "type": "float",
+     "unit": "mm",
+     "min": 3,
+     "max": 1200,
+     "default": 60
+    },
+    "coil_radius": {
+     "type": "float",
+     "unit": "mm",
+     "min": 0.3,
+     "max": 20,
+     "default": 3,
+     "plausible": [
+      1,
+      8
+     ]
+    },
+    "coil_pitch": {
+     "type": "float",
+     "unit": "mm",
+     "min": 0.5,
+     "max": 30,
+     "default": 4
+    },
+    "clump_size": {
+     "type": "float",
+     "unit": "mm",
+     "min": 3,
+     "max": 60,
+     "default": 18
+    },
+    "clump_tightness": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0.5
+    },
+    "frizz": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0.15
+    },
+    "flyaway_fraction": {
+     "type": "float",
+     "min": 0,
+     "max": 0.15,
+     "default": 0.02,
+     "plausible": [
+      0,
+      0.06
+     ]
+    },
+    "root_darkening": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0.5
+    },
+    "tip_thinning": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0.4
+    },
+    "hairline_softness": {
+     "type": "float",
+     "unit": "mm",
+     "min": 0.5,
+     "max": 10,
+     "default": 3
+    },
+    "density_gradient": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0.6
+    },
+    "stiffness": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0.5
+    },
+    "damping": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0.3
+    }
+   }
+  },
+  "FabricMaterial": {
+   "libs": [
+    "Cycles",
+    "MaterialX",
+    "ambientCG"
+   ],
+   "props": {
+    "weave": {
+     "type": "enum",
+     "enum": [
+      "plain",
+      "twill",
+      "satin",
+      "knit",
+      "basket",
+      "leather"
+     ],
+     "default": "plain"
+    },
+    "thread_count": {
+     "type": "float",
+     "unit": "1/cm",
+     "min": 6,
+     "max": 90,
+     "default": 20,
+     "plausible": [
+      10,
+      60
+     ],
+     "note": "Linen 12-25, shirting cotton 35-60"
+    },
+    "yarn_diameter": {
+     "type": "float",
+     "unit": "mm",
+     "min": 0.1,
+     "max": 1,
+     "default": 0.35,
+     "plausible": [
+      0.15,
+      0.6
+     ]
+    },
+    "slub_variance": {
+     "type": "float",
+     "min": 0,
+     "max": 0.6,
+     "default": 0.15
+    },
+    "roughness": {
+     "type": "float",
+     "min": 0.3,
+     "max": 1,
+     "default": 0.7,
+     "plausible": [
+      0.5,
+      0.95
+     ]
+    },
+    "sheen_weight": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0.3,
+     "plausible": [
+      0,
+      1
+     ],
+     "note": "Cotton .2-.4, satin .6-1"
+    },
+    "sheen_roughness": {
+     "type": "float",
+     "min": 0.2,
+     "max": 1,
+     "default": 0.5
+    },
+    "normal_strength": {
+     "type": "float",
+     "min": 0,
+     "max": 3,
+     "default": 1,
+     "plausible": [
+      0.3,
+      1.5
+     ]
+    },
+    "fuzz_length": {
+     "type": "float",
+     "unit": "mm",
+     "min": 0,
+     "max": 4,
+     "default": 0.8
+    },
+    "fuzz_density": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0.3
+    },
+    "translucency": {
+     "type": "float",
+     "min": 0,
+     "max": 0.6,
+     "default": 0.1
+    },
+    "anisotropy": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0,
+     "plausible": [
+      0,
+      0.5
+     ]
+    },
+    "min_thread_px": {
+     "type": "float",
+     "unit": "px",
+     "min": 1,
+     "max": 4,
+     "default": 1.5,
+     "note": "Below this, drop weave normal to roughness variance"
+    },
+    "pattern_space": {
+     "type": "enum",
+     "enum": [
+      "object_tangent",
+      "uv",
+      "triplanar"
+     ],
+     "default": "object_tangent",
+     "note": "Wraps/drapes must use object_tangent."
+    }
+   }
+  },
+  "PlaidSpec": {
+   "libs": [
+    "MaterialX"
+   ],
+   "props": {
+    "pitch": {
+     "type": "vec2",
+     "unit": "mm",
+     "min": 10,
+     "max": 200,
+     "default": [
+      60,
+      60
+     ],
+     "plausible": [
+      25,
+      120
+     ]
+    },
+    "stripe_width": {
+     "type": "float",
+     "unit": "mm",
+     "min": 0.3,
+     "max": 60,
+     "default": 4
+    },
+    "stripe_softness": {
+     "type": "float",
+     "unit": "mm",
+     "min": 0,
+     "max": 3,
+     "default": 0.5
+    },
+    "thread_color_a": {
+     "type": "rgb_linear",
+     "min": 0,
+     "max": 1,
+     "default": [
+      0.02,
+      0.1,
+      0.14
+     ]
+    },
+    "thread_color_b": {
+     "type": "rgb_linear",
+     "min": 0,
+     "max": 1,
+     "default": [
+      0.9,
+      0.6,
+      0.2
+     ]
+    },
+    "twill_diagonal": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0.5
+    },
+    "fold_compression": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0.6
+    }
+   }
+  },
+  "MetalMaterial": {
+   "libs": [
+    "Cycles"
+   ],
+   "props": {
+    "base_color": {
+     "type": "rgb_linear",
+     "min": 0,
+     "max": 1,
+     "default": [
+      1,
+      0.77,
+      0.34
+     ],
+     "note": "Gold F0 approx; silver .97,.96,.91"
+    },
+    "metallic": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 1
+    },
+    "roughness": {
+     "type": "float",
+     "min": 0.02,
+     "max": 0.6,
+     "default": 0.18,
+     "plausible": [
+      0.05,
+      0.4
+     ]
+    },
+    "anisotropy": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0
+    },
+    "wire_radius": {
+     "type": "float",
+     "unit": "mm",
+     "min": 0.3,
+     "max": 6,
+     "default": 1.3,
+     "plausible": [
+      0.8,
+      2.5
+     ],
+     "note": "Hoop wire"
+    }
+   }
+  },
+  "PrincipledSurface": {
+   "libs": [
+    "Cycles 4.2",
+    "MaterialX standard_surface"
+   ],
+   "props": {
+    "base_color": {
+     "type": "rgb_linear",
+     "min": 0,
+     "max": 1,
+     "default": [
+      0.8,
+      0.8,
+      0.8
+     ]
+    },
+    "metallic": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0
+    },
+    "roughness": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0.5
+    },
+    "ior": {
+     "type": "float",
+     "min": 1,
+     "max": 3,
+     "default": 1.45,
+     "plausible": [
+      1.3,
+      2.5
+     ],
+     "note": "Skin 1.4, cornea 1.376, hair 1.55, cloth 1.5, glass 1.52"
+    },
+    "alpha": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 1
+    },
+    "normal_strength": {
+     "type": "float",
+     "min": 0,
+     "max": 10,
+     "default": 1,
+     "plausible": [
+      0,
+      2
+     ]
+    },
+    "subsurface_weight": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0
+    },
+    "subsurface_radius": {
+     "type": "vec3",
+     "unit": "mm",
+     "min": 0,
+     "max": 100,
+     "default": [
+      1,
+      0.2,
+      0.1
+     ]
+    },
+    "subsurface_scale": {
+     "type": "float",
+     "min": 0,
+     "max": 10,
+     "default": 0.05
+    },
+    "subsurface_ior": {
+     "type": "float",
+     "min": 1,
+     "max": 2.5,
+     "default": 1.4
+    },
+    "subsurface_anisotropy": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0
+    },
+    "specular_ior_level": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0.5
+    },
+    "specular_tint": {
+     "type": "rgb_linear",
+     "min": 0,
+     "max": 1,
+     "default": [
+      1,
+      1,
+      1
+     ]
+    },
+    "anisotropic": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0
+    },
+    "anisotropic_rotation": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0
+    },
+    "transmission_weight": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0
+    },
+    "coat_weight": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0
+    },
+    "coat_roughness": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0.03
+    },
+    "coat_ior": {
+     "type": "float",
+     "min": 1,
+     "max": 4,
+     "default": 1.5
+    },
+    "sheen_weight": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0
+    },
+    "sheen_roughness": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0.5
+    },
+    "sheen_tint": {
+     "type": "rgb_linear",
+     "min": 0,
+     "max": 1,
+     "default": [
+      1,
+      1,
+      1
+     ]
+    },
+    "emission_strength": {
+     "type": "float",
+     "unit": "W/m2/sr",
+     "min": 0,
+     "max": 1000,
+     "default": 0
+    },
+    "thin_film_thickness": {
+     "type": "float",
+     "unit": "nm",
+     "min": 0,
+     "max": 2000,
+     "default": 0
+    },
+    "thin_film_ior": {
+     "type": "float",
+     "min": 1,
+     "max": 3,
+     "default": 1.33
+    }
+   },
+   "doc": "Interchange layer. Names follow Blender/Cycles 4.x Principled; verify against the MaterialX standard_surface mapping in your build."
+  },
+  "GarmentSim": {
+   "libs": [
+    "Position-based solver"
+   ],
+   "props": {
+    "mass_per_area": {
+     "type": "float",
+     "unit": "g/m2",
+     "min": 30,
+     "max": 700,
+     "default": 180,
+     "plausible": [
+      80,
+      450
+     ],
+     "note": "Satin 80-130, cotton 120-200, linen 150-250, wool 200-450, denim 250-450"
+    },
+    "stretch": {
+     "type": "float",
+     "min": 0.7,
+     "max": 1,
+     "default": 0.95
+    },
+    "shear": {
+     "type": "float",
+     "min": 0.2,
+     "max": 1,
+     "default": 0.6
+    },
+    "bend": {
+     "type": "float",
+     "min": 0.001,
+     "max": 1,
+     "default": 0.05,
+     "plausible": [
+      0.005,
+      0.5
+     ]
+    },
+    "damping": {
+     "type": "float",
+     "min": 0,
+     "max": 0.4,
+     "default": 0.05
+    },
+    "friction": {
+     "type": "float",
+     "min": 0,
+     "max": 1.5,
+     "default": 0.5,
+     "plausible": [
+      0.3,
+      0.8
+     ]
+    },
+    "collision_thickness": {
+     "type": "float",
+     "unit": "mm",
+     "min": 0.2,
+     "max": 6,
+     "default": 1.5
+    },
+    "substeps": {
+     "type": "int",
+     "min": 1,
+     "max": 16,
+     "default": 4
+    },
+    "iterations": {
+     "type": "int",
+     "min": 4,
+     "max": 80,
+     "default": 20
+    },
+    "wind": {
+     "type": "vec3",
+     "unit": "m/s",
+     "min": -30,
+     "max": 30,
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "animatable": true
+    },
+    "air_drag": {
+     "type": "float",
+     "min": 0,
+     "max": 2,
+     "default": 0.1
+    },
+    "max_stretch_validator": {
+     "type": "float",
+     "min": 0,
+     "max": 0.15,
+     "default": 0.05
+    }
+   }
+  },
+  "Physics": {
+   "libs": [
+    "Bullet"
+   ],
+   "props": {
+    "timestep": {
+     "type": "float",
+     "unit": "Hz",
+     "min": 30,
+     "max": 960,
+     "default": 240
+    },
+    "max_substeps": {
+     "type": "int",
+     "min": 1,
+     "max": 32,
+     "default": 8
+    },
+    "solver_iterations": {
+     "type": "int",
+     "min": 4,
+     "max": 300,
+     "default": 50
+    },
+    "gravity": {
+     "type": "vec3",
+     "unit": "m/s2",
+     "min": -30,
+     "max": 30,
+     "default": [
+      0,
+      -9.81,
+      0
+     ]
+    },
+    "restitution": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0.1
+    },
+    "friction": {
+     "type": "float",
+     "min": 0,
+     "max": 2,
+     "default": 0.6
+    },
+    "linear_damping": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0.05
+    },
+    "angular_damping": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0.1
+    },
+    "collision_margin": {
+     "type": "float",
+     "unit": "mm",
+     "min": 0.1,
+     "max": 10,
+     "default": 1
+    }
+   }
+  },
+  "SecondaryMotion": {
+   "libs": [
+    "Bullet",
+    "NumPy"
+   ],
+   "props": {
+    "frequency": {
+     "type": "float",
+     "unit": "Hz",
+     "min": 0.3,
+     "max": 20,
+     "default": 4,
+     "plausible": [
+      1.5,
+      12
+     ],
+     "note": "Flesh 3-6, hair clump 2-6, earring 2-5"
+    },
+    "damping_ratio": {
+     "type": "float",
+     "min": 0,
+     "max": 1.5,
+     "default": 0.35,
+     "plausible": [
+      0.15,
+      0.8
+     ]
+    },
+    "mass": {
+     "type": "float",
+     "unit": "kg",
+     "min": 0.0005,
+     "max": 50,
+     "default": 0.01
+    },
+    "max_displacement": {
+     "type": "float",
+     "unit": "mm",
+     "min": 0,
+     "max": 40,
+     "default": 6,
+     "note": "Cheek 0-6, jowl 0-8, upper arm 0-15, belly 0-30"
+    },
+    "overshoot": {
+     "type": "float",
+     "min": 0,
+     "max": 0.5,
+     "default": 0.1,
+     "plausible": [
+      0,
+      0.25
+     ]
+    },
+    "follow_lag": {
+     "type": "int",
+     "unit": "frames",
+     "min": 0,
+     "max": 12,
+     "default": 2,
+     "plausible": [
+      1,
+      6
+     ]
+    },
+    "settle_time": {
+     "type": "float",
+     "unit": "s",
+     "min": 0.1,
+     "max": 4,
+     "default": 0.7
+    }
+   }
+  },
+  "BlinkModel": {
+   "libs": [
+    "Ozz Animation"
+   ],
+   "props": {
+    "rate": {
+     "type": "float",
+     "unit": "1/min",
+     "min": 2,
+     "max": 40,
+     "default": 15,
+     "plausible": [
+      8,
+      22
+     ],
+     "note": "Reading 4-8; conversation 12-20; stressed 25+"
+    },
+    "duration": {
+     "type": "float",
+     "unit": "ms",
+     "min": 80,
+     "max": 500,
+     "default": 190,
+     "plausible": [
+      130,
+      300
+     ]
+    },
+    "close_fraction": {
+     "type": "float",
+     "min": 0.25,
+     "max": 0.55,
+     "default": 0.38
+    },
+    "amplitude": {
+     "type": "float",
+     "min": 0.1,
+     "max": 1,
+     "default": 1,
+     "plausible": [
+      0.6,
+      1
+     ]
+    },
+    "partial_prob": {
+     "type": "float",
+     "min": 0,
+     "max": 0.4,
+     "default": 0.1
+    },
+    "double_prob": {
+     "type": "float",
+     "min": 0,
+     "max": 0.15,
+     "default": 0.03
+    },
+    "saccade_coupling": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0.6,
+     "plausible": [
+      0.4,
+      0.8
+     ],
+     "note": "Blink with gaze shifts >20 deg"
+    },
+    "interval_cv": {
+     "type": "float",
+     "min": 0.1,
+     "max": 1,
+     "default": 0.5,
+     "plausible": [
+      0.3,
+      0.8
+     ]
+    },
+    "age_rate_scale": {
+     "type": "float",
+     "min": 0.6,
+     "max": 1.3,
+     "default": 1
+    }
+   }
+  },
+  "SaccadeModel": {
+   "libs": [
+    "Ozz Animation"
+   ],
+   "props": {
+    "amplitude": {
+     "type": "float",
+     "unit": "deg",
+     "min": 0.05,
+     "max": 60,
+     "default": 10,
+     "animatable": true
+    },
+    "duration": {
+     "type": "float",
+     "unit": "ms",
+     "min": 15,
+     "max": 300,
+     "default": 50,
+     "note": "21 + 2.2*amplitude"
+    },
+    "peak_velocity": {
+     "type": "float",
+     "unit": "deg/s",
+     "min": 10,
+     "max": 900,
+     "default": 400,
+     "plausible": [
+      50,
+      700
+     ],
+     "note": "Vmax*(1-exp(-A/C)), Vmax 500-900, C 11-16"
+    },
+    "latency": {
+     "type": "float",
+     "unit": "ms",
+     "min": 100,
+     "max": 400,
+     "default": 200,
+     "plausible": [
+      150,
+      300
+     ],
+     "note": "Elders +20-40"
+    },
+    "fixation": {
+     "type": "float",
+     "unit": "ms",
+     "min": 80,
+     "max": 1000,
+     "default": 300,
+     "plausible": [
+      150,
+      600
+     ]
+    },
+    "microsaccade_rate": {
+     "type": "float",
+     "unit": "1/s",
+     "min": 0,
+     "max": 3,
+     "default": 1.2,
+     "plausible": [
+      0.5,
+      2
+     ]
+    },
+    "microsaccade_amp": {
+     "type": "float",
+     "unit": "deg",
+     "min": 0.02,
+     "max": 0.6,
+     "default": 0.15
+    },
+    "pursuit_gain": {
+     "type": "float",
+     "min": 0.5,
+     "max": 1,
+     "default": 0.9
+    },
+    "pursuit_max": {
+     "type": "float",
+     "unit": "deg/s",
+     "min": 5,
+     "max": 120,
+     "default": 60
+    },
+    "eye_head_lead": {
+     "type": "float",
+     "unit": "ms",
+     "min": 0,
+     "max": 150,
+     "default": 40,
+     "plausible": [
+      20,
+      100
+     ]
+    },
+    "head_share": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0.5,
+     "plausible": [
+      0.3,
+      0.7
+     ]
+    },
+    "head_peak_velocity": {
+     "type": "float",
+     "unit": "deg/s",
+     "min": 20,
+     "max": 500,
+     "default": 180,
+     "plausible": [
+      60,
+      350
+     ]
+    },
+    "head_turn_duration_30deg": {
+     "type": "float",
+     "unit": "ms",
+     "min": 150,
+     "max": 1200,
+     "default": 450,
+     "plausible": [
+      250,
+      700
+     ]
+    }
+   }
+  },
+  "ExpressionModel": {
+   "libs": [
+    "Ozz Animation",
+    "LOM morph targets"
+   ],
+   "props": {
+    "smile_onset": {
+     "type": "float",
+     "unit": "ms",
+     "min": 100,
+     "max": 1000,
+     "default": 450,
+     "plausible": [
+      250,
+      700
+     ]
+    },
+    "smile_hold": {
+     "type": "float",
+     "unit": "ms",
+     "min": 100,
+     "max": 8000,
+     "default": 1500
+    },
+    "smile_offset": {
+     "type": "float",
+     "unit": "ms",
+     "min": 200,
+     "max": 3000,
+     "default": 900,
+     "plausible": [
+      500,
+      1500
+     ]
+    },
+    "smile_au12": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0.45,
+     "note": "Subtle .15-.35, warm .4-.65, broad .7-1"
+    },
+    "smile_au6_coupling": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0.65,
+     "plausible": [
+      0.4,
+      0.9
+     ],
+     "note": "Duchenne cheek lift; 0 = social smile"
+    },
+    "smile_au6_lag": {
+     "type": "float",
+     "unit": "ms",
+     "min": -80,
+     "max": 200,
+     "default": 30
+    },
+    "smile_asymmetry": {
+     "type": "float",
+     "min": 0,
+     "max": 0.3,
+     "default": 0.05,
+     "plausible": [
+      0,
+      0.1
+     ]
+    },
+    "teeth_au25": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0.1,
+     "plausible": [
+      0,
+      0.6
+     ]
+    },
+    "brow_flash_duration": {
+     "type": "float",
+     "unit": "ms",
+     "min": 100,
+     "max": 400,
+     "default": 200,
+     "plausible": [
+      150,
+      300
+     ]
+    },
+    "brow_flash_lift": {
+     "type": "float",
+     "unit": "mm",
+     "min": 1,
+     "max": 12,
+     "default": 6,
+     "plausible": [
+      3,
+      9
+     ]
+    },
+    "brow_flash_latency": {
+     "type": "float",
+     "unit": "ms",
+     "min": 0,
+     "max": 500,
+     "default": 150
+    },
+    "micro_expression": {
+     "type": "float",
+     "unit": "ms",
+     "min": 30,
+     "max": 300,
+     "default": 100
+    },
+    "macro_expression": {
+     "type": "float",
+     "unit": "ms",
+     "min": 400,
+     "max": 6000,
+     "default": 2000
+    },
+    "brow_au1_2": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0.3,
+     "animatable": true
+    },
+    "brow_au4": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0,
+     "plausible": [
+      0,
+      0.5
+     ],
+     "animatable": true,
+     "note": "High AU4 reads angry; keep low for warm characters"
+    },
+    "blend_mode": {
+     "type": "enum",
+     "enum": [
+      "additive",
+      "override"
+     ],
+     "default": "additive"
+    }
+   }
+  },
+  "SpeechModel": {
+   "libs": [
+    "Rhubarb",
+    "eSpeak NG",
+    "Phonemizer",
+    "Kokoro-82M"
+   ],
+   "props": {
+    "viseme_set": {
+     "type": "enum",
+     "enum": [
+      "rhubarb_A-H_X",
+      "arpabet_14",
+      "oculus_15"
+     ],
+     "default": "rhubarb_A-H_X"
+    },
+    "syllable_rate": {
+     "type": "float",
+     "unit": "Hz",
+     "min": 1.5,
+     "max": 8,
+     "default": 4.5,
+     "plausible": [
+      3,
+      6
+     ]
+    },
+    "jaw_open": {
+     "type": "float",
+     "unit": "mm",
+     "min": 0,
+     "max": 25,
+     "default": 6,
+     "plausible": [
+      2,
+      14
+     ]
+    },
+    "lip_round": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0.5
+    },
+    "coarticulation": {
+     "type": "float",
+     "unit": "ms",
+     "min": 20,
+     "max": 200,
+     "default": 80,
+     "plausible": [
+      40,
+      120
+     ]
+    },
+    "viseme_min_hold": {
+     "type": "float",
+     "unit": "ms",
+     "min": 20,
+     "max": 120,
+     "default": 50
+    },
+    "smoothing_tau": {
+     "type": "float",
+     "unit": "ms",
+     "min": 10,
+     "max": 120,
+     "default": 40
+    },
+    "nod_freq": {
+     "type": "float",
+     "unit": "Hz",
+     "min": 0.2,
+     "max": 3,
+     "default": 1,
+     "plausible": [
+      0.5,
+      2
+     ]
+    },
+    "nod_amp": {
+     "type": "float",
+     "unit": "deg",
+     "min": 0,
+     "max": 8,
+     "default": 2,
+     "plausible": [
+      1,
+      4
+     ]
+    },
+    "stress_brow_beat": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0.3
+    },
+    "eye_contact_speaking": {
+     "type": "float",
+     "min": 0.2,
+     "max": 1,
+     "default": 0.6,
+     "plausible": [
+      0.4,
+      0.8
+     ]
+    },
+    "eye_contact_listening": {
+     "type": "float",
+     "min": 0.3,
+     "max": 1,
+     "default": 0.75,
+     "plausible": [
+      0.6,
+      0.9
+     ]
+    }
+   }
+  },
+  "BreathingModel": {
+   "libs": [
+    "Ozz Animation"
+   ],
+   "props": {
+    "rate": {
+     "type": "float",
+     "unit": "1/min",
+     "min": 6,
+     "max": 40,
+     "default": 14,
+     "plausible": [
+      12,
+      20
+     ]
+    },
+    "inhale_ratio": {
+     "type": "float",
+     "min": 0.3,
+     "max": 0.55,
+     "default": 0.4,
+     "plausible": [
+      0.35,
+      0.5
+     ]
+    },
+    "chest_ap": {
+     "type": "float",
+     "unit": "mm",
+     "min": 1,
+     "max": 25,
+     "default": 6,
+     "plausible": [
+      4,
+      12
+     ]
+    },
+    "shoulder_rise": {
+     "type": "float",
+     "unit": "mm",
+     "min": 0,
+     "max": 10,
+     "default": 2,
+     "plausible": [
+      0,
+      4
+     ]
+    },
+    "head_bob": {
+     "type": "float",
+     "unit": "deg",
+     "min": 0,
+     "max": 0.8,
+     "default": 0.15
+    },
+    "variability": {
+     "type": "float",
+     "min": 0,
+     "max": 0.4,
+     "default": 0.1
+    }
+   }
+  },
+  "IdleModel": {
+   "libs": [
+    "Ozz Animation",
+    "NumPy"
+   ],
+   "props": {
+    "sway_amp": {
+     "type": "float",
+     "unit": "mm",
+     "min": 0.5,
+     "max": 20,
+     "default": 4,
+     "plausible": [
+      2,
+      8
+     ],
+     "note": "Quiet stance; elders x1.2-1.8"
+    },
+    "sway_freq": {
+     "type": "float",
+     "unit": "Hz",
+     "min": 0.05,
+     "max": 1,
+     "default": 0.25,
+     "plausible": [
+      0.1,
+      0.5
+     ]
+    },
+    "weight_shift_interval": {
+     "type": "float",
+     "unit": "s",
+     "min": 8,
+     "max": 180,
+     "default": 45,
+     "plausible": [
+      20,
+      90
+     ]
+    },
+    "weight_shift_hip": {
+     "type": "float",
+     "unit": "deg",
+     "min": 0,
+     "max": 8,
+     "default": 2.5,
+     "plausible": [
+      1,
+      5
+     ]
+    },
+    "head_sway": {
+     "type": "float",
+     "unit": "deg",
+     "min": 0,
+     "max": 1.5,
+     "default": 0.2,
+     "plausible": [
+      0.05,
+      0.6
+     ]
+    },
+    "fidget_prob": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0.1
+    },
+    "heart_rate": {
+     "type": "float",
+     "unit": "bpm",
+     "min": 40,
+     "max": 130,
+     "default": 70,
+     "plausible": [
+      55,
+      100
+     ]
+    },
+    "pulse_flush": {
+     "type": "float",
+     "min": 0,
+     "max": 0.03,
+     "default": 0.008,
+     "plausible": [
+      0,
+      0.02
+     ],
+     "note": "Hemoglobin modulation amplitude"
+    },
+    "tremor_amp": {
+     "type": "float",
+     "unit": "mm",
+     "min": 0,
+     "max": 3,
+     "default": 0,
+     "plausible": [
+      0,
+      1.5
+     ]
+    },
+    "tremor_freq": {
+     "type": "float",
+     "unit": "Hz",
+     "min": 3,
+     "max": 12,
+     "default": 6
+    },
+    "noise_octaves": {
+     "type": "int",
+     "min": 1,
+     "max": 5,
+     "default": 3
+    }
+   }
+  },
+  "GaitModel": {
+   "libs": [
+    "Ozz Animation",
+    "Bullet"
+   ],
+   "props": {
+    "speed": {
+     "type": "float",
+     "unit": "m/s",
+     "min": 0.1,
+     "max": 3.5,
+     "default": 1.3,
+     "plausible": [
+      0.5,
+      1.6
+     ],
+     "animatable": true,
+     "note": "Adult comfortable 1.2-1.45; seventies 0.9-1.2; slow 0.5-0.8"
+    },
+    "step_length_ratio": {
+     "type": "float",
+     "unit": "x height",
+     "min": 0.3,
+     "max": 0.6,
+     "default": 0.413,
+     "plausible": [
+      0.36,
+      0.46
+     ],
+     "note": "step = ratio * height"
+    },
+    "cadence": {
+     "type": "float",
+     "unit": "steps/min",
+     "min": 60,
+     "max": 160,
+     "default": 110,
+     "plausible": [
+      90,
+      125
+     ],
+     "note": "speed = step_length * cadence/60"
+    },
+    "double_support": {
+     "type": "float",
+     "unit": "%",
+     "min": 8,
+     "max": 45,
+     "default": 22,
+     "plausible": [
+      18,
+      35
+     ],
+     "note": "Elders 25-35"
+    },
+    "pelvic_vertical": {
+     "type": "float",
+     "unit": "cm",
+     "min": 1,
+     "max": 7,
+     "default": 4,
+     "plausible": [
+      2.5,
+      5
+     ]
+    },
+    "pelvic_lateral": {
+     "type": "float",
+     "unit": "cm",
+     "min": 1,
+     "max": 8,
+     "default": 4,
+     "plausible": [
+      2,
+      6
+     ]
+    },
+    "pelvic_rotation": {
+     "type": "float",
+     "unit": "deg",
+     "min": 0,
+     "max": 10,
+     "default": 4
+    },
+    "arm_swing": {
+     "type": "float",
+     "unit": "deg",
+     "min": 0,
+     "max": 45,
+     "default": 20,
+     "plausible": [
+      8,
+      30
+     ],
+     "note": "Elders -30%"
+    },
+    "trunk_rotation": {
+     "type": "float",
+     "unit": "deg",
+     "min": 0,
+     "max": 15,
+     "default": 5
+    },
+    "foot_clearance": {
+     "type": "float",
+     "unit": "cm",
+     "min": 0.3,
+     "max": 5,
+     "default": 1.5,
+     "plausible": [
+      0.8,
+      2.5
+     ]
+    },
+    "knee_swing_peak": {
+     "type": "float",
+     "unit": "deg",
+     "min": 30,
+     "max": 80,
+     "default": 62,
+     "plausible": [
+      50,
+      70
+     ]
+    },
+    "knee_stance_peak": {
+     "type": "float",
+     "unit": "deg",
+     "min": 5,
+     "max": 30,
+     "default": 17
+    },
+    "stride_cv": {
+     "type": "float",
+     "unit": "%",
+     "min": 0.5,
+     "max": 10,
+     "default": 2,
+     "plausible": [
+      1,
+      5
+     ]
+    },
+    "age_scaled": {
+     "type": "bool",
+     "default": true
+    }
+   }
+  },
+  "Clip": {
+   "libs": [
+    "OpenTimelineIO",
+    "Ozz Animation"
+   ],
+   "props": {
+    "fps": {
+     "type": "float",
+     "unit": "Hz",
+     "min": 1,
+     "max": 240,
+     "default": 24
+    },
+    "duration": {
+     "type": "float",
+     "unit": "s",
+     "min": 0.04,
+     "max": 3600,
+     "default": 4
+    },
+    "loop": {
+     "type": "bool",
+     "default": false
+    },
+    "on_twos": {
+     "type": "bool",
+     "default": false
+    },
+    "root_motion": {
+     "type": "bool",
+     "default": false
+    },
+    "timescale": {
+     "type": "float",
+     "min": 0.1,
+     "max": 4,
+     "default": 1
+    }
+   }
+  },
+  "AnimCurve": {
+   "libs": [
+    "Ozz Animation"
+   ],
+   "props": {
+    "target": {
+     "type": "string"
+    },
+    "interp": {
+     "type": "enum",
+     "enum": [
+      "stepped",
+      "linear",
+      "bezier",
+      "hermite",
+      "critically_damped_spring",
+      "ease_in_out_cubic"
+     ],
+     "default": "bezier"
+    },
+    "keys": {
+     "type": "list",
+     "default": [],
+     "note": "[t_s, value, in_tan, out_tan]; t strictly increasing"
+    },
+    "euler_filter": {
+     "type": "bool",
+     "default": true
+    },
+    "min_key_gap": {
+     "type": "float",
+     "unit": "ms",
+     "min": 1,
+     "max": 500,
+     "default": 20
+    }
+   }
+  },
+  "AnimLayer": {
+   "libs": [
+    "Ozz Animation"
+   ],
+   "props": {
+    "weight": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 1,
+     "animatable": true
+    },
+    "blend": {
+     "type": "enum",
+     "enum": [
+      "override",
+      "additive"
+     ],
+     "default": "override"
+    },
+    "mask": {
+     "type": "ref"
+    },
+    "priority": {
+     "type": "int",
+     "min": 0,
+     "max": 100,
+     "default": 10
+    }
+   }
+  },
+  "RenderSettings": {
+   "libs": [
+    "Cycles",
+    "Mitsuba",
+    "OIDN",
+    "OpenImageIO",
+    "OpenEXR",
+    "Embree",
+    "oneTBB"
+   ],
+   "props": {
+    "engine": {
+     "type": "enum",
+     "enum": [
+      "cycles",
+      "mitsuba",
+      "metal_viewport"
+     ],
+     "default": "cycles"
+    },
+    "device": {
+     "type": "enum",
+     "enum": [
+      "cpu"
+     ],
+     "default": "cpu"
+    },
+    "threads": {
+     "type": "int",
+     "min": 0,
+     "max": 64,
+     "default": 0,
+     "note": "0 = auto"
+    },
+    "samples": {
+     "type": "int",
+     "min": 1,
+     "max": 8192,
+     "default": 128,
+     "plausible": [
+      32,
+      512
+     ],
+     "note": "Preview 16-64; hero 128-512 CPU"
+    },
+    "noise_threshold": {
+     "type": "float",
+     "min": 0.0005,
+     "max": 0.2,
+     "default": 0.01,
+     "plausible": [
+      0.004,
+      0.05
+     ]
+    },
+    "min_samples": {
+     "type": "int",
+     "min": 0,
+     "max": 1024,
+     "default": 16
+    },
+    "bounces_total": {
+     "type": "int",
+     "min": 0,
+     "max": 64,
+     "default": 8,
+     "plausible": [
+      4,
+      12
+     ]
+    },
+    "bounces_diffuse": {
+     "type": "int",
+     "min": 0,
+     "max": 32,
+     "default": 4
+    },
+    "bounces_glossy": {
+     "type": "int",
+     "min": 0,
+     "max": 32,
+     "default": 4
+    },
+    "bounces_transmission": {
+     "type": "int",
+     "min": 0,
+     "max": 32,
+     "default": 8,
+     "plausible": [
+      6,
+      12
+     ],
+     "note": "Eyes need >=6"
+    },
+    "bounces_volume": {
+     "type": "int",
+     "min": 0,
+     "max": 32,
+     "default": 2
+    },
+    "bounces_transparent": {
+     "type": "int",
+     "min": 0,
+     "max": 128,
+     "default": 16
+    },
+    "clamp_direct": {
+     "type": "float",
+     "min": 0,
+     "max": 1000,
+     "default": 0
+    },
+    "clamp_indirect": {
+     "type": "float",
+     "min": 0,
+     "max": 1000,
+     "default": 10
+    },
+    "caustics": {
+     "type": "bool",
+     "default": false
+    },
+    "light_tree": {
+     "type": "bool",
+     "default": true
+    },
+    "filter": {
+     "type": "enum",
+     "enum": [
+      "blackman_harris",
+      "gaussian",
+      "box"
+     ],
+     "default": "blackman_harris"
+    },
+    "filter_width": {
+     "type": "float",
+     "unit": "px",
+     "min": 0.5,
+     "max": 3,
+     "default": 1.5,
+     "plausible": [
+      1,
+      2
+     ]
+    },
+    "motion_blur": {
+     "type": "bool",
+     "default": true
+    },
+    "dof": {
+     "type": "bool",
+     "default": true
+    },
+    "denoiser": {
+     "type": "enum",
+     "enum": [
+      "none",
+      "oidn"
+     ],
+     "default": "oidn"
+    },
+    "oidn_quality": {
+     "type": "enum",
+     "enum": [
+      "fast",
+      "balanced",
+      "high"
+     ],
+     "default": "high"
+    },
+    "oidn_use_albedo_normal": {
+     "type": "bool",
+     "default": true
+    },
+    "aovs": {
+     "type": "list",
+     "default": [
+      "combined",
+      "depth",
+      "normal",
+      "albedo",
+      "diffuse_dir",
+      "diffuse_ind",
+      "glossy_dir",
+      "glossy_ind",
+      "sss",
+      "emission",
+      "ao",
+      "position",
+      "motion_vector",
+      "cryptomatte_object",
+      "cryptomatte_material",
+      "shadow_catcher"
+     ]
+    },
+    "bit_depth": {
+     "type": "enum",
+     "enum": [
+      8,
+      16,
+      32
+     ],
+     "default": 16
+    },
+    "output_format": {
+     "type": "enum",
+     "enum": [
+      "exr",
+      "png16",
+      "png8"
+     ],
+     "default": "exr"
+    },
+    "film_grain": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0.02,
+     "plausible": [
+      0,
+      0.08
+     ]
+    },
+    "grain_size": {
+     "type": "float",
+     "unit": "px",
+     "min": 0.5,
+     "max": 3,
+     "default": 1
+    },
+    "bloom": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0.05,
+     "plausible": [
+      0,
+      0.2
+     ]
+    },
+    "halation": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0,
+     "plausible": [
+      0,
+      0.2
+     ]
+    },
+    "glare_streak": {
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "default": 0,
+     "plausible": [
+      0,
+      0.3
+     ]
+    },
+    "memory_limit": {
+     "type": "float",
+     "unit": "GB",
+     "min": 1,
+     "max": 64,
+     "default": 6,
+     "note": "8 GB machine: cap 6"
+    },
+    "tile_size": {
+     "type": "int",
+     "unit": "px",
+     "min": 16,
+     "max": 2048,
+     "default": 256
+    },
+    "frame_budget": {
+     "type": "float",
+     "unit": "s",
+     "min": 1,
+     "max": 7200,
+     "default": 1800,
+     "note": "Offline; split by region if exceeded"
+    }
+   }
+  },
+  "StyleProfile": {
+   "libs": [
+    "LOM"
+   ],
+   "props": {
+    "name": {
+     "type": "enum",
+     "enum": [
+      "photoreal",
+      "cinematic_stylized",
+      "chibi_caricature"
+     ],
+     "default": "cinematic_stylized"
+    },
+    "eye_scale": {
+     "type": "float",
+     "min": 0.8,
+     "max": 1.8,
+     "default": 1.2,
+     "plausible": [
+      1,
+      1.4
+     ],
+     "note": "photoreal 1.0; cinematic 1.15-1.3; chibi 1.4-1.6"
+    },
+    "head_scale": {
+     "type": "float",
+     "min": 0.9,
+     "max": 3,
+     "default": 1.25
+    },
+    "jaw_taper_mult": {
+     "type": "float",
+     "min": 0.7,
+     "max": 1.1,
+     "default": 0.95
+    },
+    "nose_scale": {
+     "type": "float",
+     "min": 0.6,
+     "max": 1.1,
+     "default": 0.85
+    },
+    "chin_scale": {
+     "type": "float",
+     "min": 0.6,
+     "max": 1.1,
+     "default": 0.9
+    },
+    "cheek_fullness": {
+     "type": "float",
+     "min": 0.7,
+     "max": 1.8,
+     "default": 1.2
+    },
+    "skin_value_lift": {
+     "type": "float",
+     "min": 0,
+     "max": 0.5,
+     "default": 0.25
+    },
+    "skin_saturation_mult": {
+     "type": "float",
+     "min": 0.8,
+     "max": 1.5,
+     "default": 1.15
+    },
+    "detail_budget_focal_ratio": {
+     "type": "float",
+     "min": 0.3,
+     "max": 0.9,
+     "default": 0.6,
+     "note": "Share of micro-detail in eyes/mouth region"
+    },
+    "ramp_shadow_sat_ge_lit": {
+     "type": "bool",
+     "default": true
+    },
+    "rim_strength": {
+     "type": "float",
+     "min": 0,
+     "max": 2,
+     "default": 1,
+     "plausible": [
+      0.6,
+      1.6
+     ]
+    }
+   }
+  }
+ },
+ "presets": {
+  "muscle_stroke_mm": {
+   "frontalis": [
+    4,
+    12
+   ],
+   "corrugator": [
+    2,
+    6
+   ],
+   "procerus": [
+    1,
+    4
+   ],
+   "orbicularis_oculi_lid": [
+    1,
+    4
+   ],
+   "orbicularis_oculi_lateral": [
+    1,
+    5
+   ],
+   "levator_palpebrae": [
+    6,
+    12
+   ],
+   "zygomaticus_major": [
+    6,
+    18
+   ],
+   "levator_labii": [
+    3,
+    9
+   ],
+   "risorius": [
+    2,
+    10
+   ],
+   "depressor_anguli": [
+    3,
+    10
+   ],
+   "mentalis": [
+    2,
+    8
+   ],
+   "orbicularis_oris": [
+    2,
+    10
+   ],
+   "masseter_jaw": [
+    0,
+    50
+   ],
+   "platysma": [
+    2,
+    10
+   ]
+  },
+  "joint_rom_deg": {
+   "neck": {
+    "flex_ext": [
+     -70,
+     60
+    ],
+    "lateral": [
+     -45,
+     45
+    ],
+    "rot": [
+     -80,
+     80
+    ],
+    "max_vel": 250
+   },
+   "head": {
+    "flex_ext": [
+     -25,
+     25
+    ],
+    "lateral": [
+     -20,
+     20
+    ],
+    "rot": [
+     -45,
+     45
+    ],
+    "max_vel": 350
+   },
+   "trunk": {
+    "flex_ext": [
+     -30,
+     80
+    ],
+    "lateral": [
+     -35,
+     35
+    ],
+    "rot": [
+     -45,
+     45
+    ],
+    "max_vel": 120
+   },
+   "shoulder": {
+    "flex_ext": [
+     -60,
+     180
+    ],
+    "abd_add": [
+     -30,
+     180
+    ],
+    "rot": [
+     -90,
+     70
+    ],
+    "max_vel": 450
+   },
+   "elbow": {
+    "flex_ext": [
+     -5,
+     150
+    ],
+    "max_vel": 500
+   },
+   "forearm": {
+    "rot": [
+     -85,
+     85
+    ],
+    "max_vel": 500
+   },
+   "wrist": {
+    "flex_ext": [
+     -70,
+     80
+    ],
+    "abd_add": [
+     -20,
+     30
+    ],
+    "max_vel": 500
+   },
+   "hip": {
+    "flex_ext": [
+     -30,
+     120
+    ],
+    "abd_add": [
+     -30,
+     45
+    ],
+    "rot": [
+     -45,
+     45
+    ],
+    "max_vel": 300
+   },
+   "knee": {
+    "flex_ext": [
+     -5,
+     140
+    ],
+    "max_vel": 450
+   },
+   "ankle": {
+    "flex_ext": [
+     -50,
+     20
+    ],
+    "abd_add": [
+     -20,
+     35
+    ],
+    "max_vel": 300
+   },
+   "finger_mcp": {
+    "flex_ext": [
+     -20,
+     90
+    ],
+    "abd_add": [
+     -20,
+     20
+    ],
+    "max_vel": 600
+   },
+   "finger_pip": {
+    "flex_ext": [
+     0,
+     110
+    ],
+    "max_vel": 600
+   },
+   "finger_dip": {
+    "flex_ext": [
+     0,
+     80
+    ],
+    "max_vel": 600
+   },
+   "thumb_cmc": {
+    "flex_ext": [
+     -15,
+     50
+    ],
+    "abd_add": [
+     -10,
+     60
+    ],
+    "max_vel": 500
+   },
+   "jaw": {
+    "open": [
+     0,
+     25
+    ],
+    "protrusion_mm": [
+     0,
+     8
+    ],
+    "lateral_mm": [
+     -10,
+     10
+    ],
+    "max_vel": 300
+   },
+   "eye": {
+    "yaw": [
+     -50,
+     50
+    ],
+    "pitch": [
+     -45,
+     35
+    ],
+    "max_vel": 900
+   }
+  },
+  "cinematic_stylized_granny": {
+   "FaceAnatomy": {
+    "age": 74,
+    "face_width_zygion": 128,
+    "jaw_taper": 0.82,
+    "neck_to_jaw_width": 0.5,
+    "neck_length": 25,
+    "head_to_body_height": 0.32
+   },
+   "StyleProfile": {
+    "name": "cinematic_stylized",
+    "eye_scale": 1.25,
+    "skin_value_lift": 0.25
+   },
+   "SkinMaterial": {
+    "melanin": 0.62,
+    "hemoglobin": 0.42,
+    "roughness": 0.42,
+    "sss_weight": 0.45,
+    "blush": 0.35,
+    "age_spots": 0.2,
+    "periorbital_darkening": 0.25
+   },
+   "HairMaterial": {
+    "melanin": 0.01,
+    "grey_fraction": 1,
+    "roughness": 0.32,
+    "coat": 0.25
+   },
+   "HairGroom": {
+    "type": "stylized_ribbon",
+    "strand_count": 45000,
+    "flyaway_fraction": 0.03
+   },
+   "FabricMaterial": {
+    "weave": "plain",
+    "thread_count": 18,
+    "sheen_weight": 0.25,
+    "roughness": 0.8,
+    "pattern_space": "object_tangent"
+   },
+   "LightRig": {
+    "key_fill_ratio": 3.2,
+    "rim_to_key": 1.8,
+    "bounce_strength": 0.2
+   },
+   "Camera": {
+    "focal_length": 85,
+    "f_stop": 2.0
+   },
+   "GaitModel": {
+    "speed": 0.85,
+    "cadence": 100,
+    "double_support": 30,
+    "arm_swing": 12
+   },
+   "BlinkModel": {
+    "rate": 14,
+    "duration": 210
+   },
+   "ExpressionModel": {
+    "smile_au12": 0.5,
+    "smile_onset": 550,
+    "brow_au4": 0.03
+   }
+  }
+ },
+ "derived": [
+  {
+   "id": "pupil_diameter",
+   "expr": "D_mm = 4.9 - 3*tanh(0.4*(log10(L_cd_m2)+1))",
+   "note": "Moon-Spencer; L = adapting luminance"
+  },
+  {
+   "id": "saccade_duration",
+   "expr": "T_ms = 21 + 2.2*A_deg"
+  },
+  {
+   "id": "saccade_peak",
+   "expr": "V = Vmax*(1-exp(-A/C))",
+   "note": "Vmax 500-900 deg/s, C 11-16 deg"
+  },
+  {
+   "id": "convergence",
+   "expr": "theta = 2*atan(IPD/(2*d))"
+  },
+  {
+   "id": "circle_of_confusion",
+   "expr": "c = f^2*|d-s| / (N*d*(s-f))",
+   "note": "s focus dist, d object dist"
+  },
+  {
+   "id": "hyperfocal",
+   "expr": "H = f^2/(N*c_limit)+f",
+   "note": "c_limit 0.03 mm full-frame; scale by sensor width/36"
+  },
+  {
+   "id": "exposure",
+   "expr": "EV100 = log2(N^2/t) - log2(ISO/100)"
+  },
+  {
+   "id": "key_fill_stops",
+   "expr": "stops = log2(key_fill_ratio)"
+  },
+  {
+   "id": "inverse_square",
+   "expr": "E = I/d^2"
+  },
+  {
+   "id": "gait_speed",
+   "expr": "v = step_length*cadence/60; step_length = 0.413*height"
+  },
+  {
+   "id": "pendulum",
+   "expr": "f = sqrt(g/L)/(2*pi)",
+   "note": "20 mm hoop ~ 3.5 Hz"
+  },
+  {
+   "id": "age_rom",
+   "expr": "rom_scale = clamp(1-0.004*max(0,age-30),0.55,1)"
+  },
+  {
+   "id": "age_speed",
+   "expr": "speed_scale = clamp(1-0.0045*max(0,age-30),0.6,1.1)"
+  },
+  {
+   "id": "sss_melanin",
+   "expr": "radius_c = base_c*(1-0.45*melanin)"
+  },
+  {
+   "id": "skin_albedo",
+   "expr": "A_c = exp(-(mu_mel_c*M*d_epi + mu_hb_c*H))",
+   "note": "Fit M so mean lit cheek matches target; then add value_lift"
+  },
+  {
+   "id": "eyelid_follow",
+   "expr": "upper_lid_y = y0 - lid_follow*R*sin(pitch)"
+  },
+  {
+   "id": "strain_wrinkle",
+   "expr": "crease = A*sat(-eps - e0)*peak(cos(2*pi*s/lam))",
+   "note": "eps = strain along fibre; folds perpendicular to fibre"
+  },
+  {
+   "id": "bulge",
+   "expr": "h = -kappa*div_t(D)*T"
+  },
+  {
+   "id": "thread_px",
+   "expr": "px = yarn_diameter_mm * px_per_mm",
+   "note": "< min_thread_px => switch to roughness variance"
+  },
+  {
+   "id": "critically_damped_spring",
+   "expr": "x(t)=target+(x0-target+(v0+w*(x0-target))*t)*exp(-w*t)",
+   "note": "w = 2*pi*f"
+  }
+ ],
+ "probes": [
+  {
+   "id": "skin_hue_stability",
+   "test": "hue(lit,core,shadow) within +/-3 deg",
+   "applies": "stylized"
+  },
+  {
+   "id": "skin_shadow_saturation",
+   "test": "S(shadow) >= S(lit)",
+   "applies": "stylized"
+  },
+  {
+   "id": "hair_luminance",
+   "test": "silver lit V>=0.88, shadow V>=0.65, warm tint H 22-26",
+   "applies": "stylized silver hair"
+  },
+  {
+   "id": "uv_stretch",
+   "test": "max stretch <= 1.5; no visible seam frontal or 3/4",
+   "applies": "all"
+  },
+  {
+   "id": "turntable_pattern",
+   "test": "fabric pattern valid at 8 angles (pattern_space object_tangent)",
+   "applies": "all"
+  },
+  {
+   "id": "clay_planes",
+   "test": "gray render, one light: forehead/temple/zygomatic/jaw planes distinct",
+   "applies": "faces"
+  },
+  {
+   "id": "focal_hierarchy",
+   "test": "at 5% blur eyes+mouth are top-contrast marks",
+   "applies": "all"
+  },
+  {
+   "id": "one_light",
+   "test": "face, hair, cloth show same key direction",
+   "applies": "all"
+  },
+  {
+   "id": "blink_rate",
+   "test": "BlinkModel.rate in plausible range; no blink <130 ms",
+   "applies": "motion"
+  },
+  {
+   "id": "saccade_limits",
+   "test": "peak velocity <= 900 deg/s; eye pitch/yaw within hard range",
+   "applies": "motion"
+  },
+  {
+   "id": "joint_limits",
+   "test": "no joint outside JointLimit * age_rom_scale; no angular velocity over max_vel",
+   "applies": "motion"
+  },
+  {
+   "id": "foot_slide",
+   "test": "planted foot <= 2 cm/s",
+   "applies": "motion"
+  },
+  {
+   "id": "gaze_before_head",
+   "test": "eyes lead head by 20-100 ms on gaze shifts >20 deg",
+   "applies": "motion"
+  },
+  {
+   "id": "smile_symmetry",
+   "test": "|L-R| <= 0.1 on AU12 and AU6 for genuine smile",
+   "applies": "motion"
+  },
+  {
+   "id": "smile_cheek_coupling",
+   "test": "AU6/AU12 ratio 0.4-0.9 for warm smiles",
+   "applies": "motion"
+  },
+  {
+   "id": "cloth_stretch",
+   "test": "edge strain <= 5%; penetration <= 2 mm",
+   "applies": "sim"
+  },
+  {
+   "id": "determinism",
+   "test": "same revision+seed reproduces identical frame hash",
+   "applies": "all"
+  },
+  {
+   "id": "memory",
+   "test": "peak RSS <= RenderSettings.memory_limit",
+   "applies": "render"
+  }
+ ]
+}

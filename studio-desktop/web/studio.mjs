@@ -1,4 +1,5 @@
 import {openArtistryWorkshop} from './artistry-workshop.mjs';
+import {desktopStage} from './desktop-stage.mjs';
 import {ObjectSession,installObjectBrowser} from './lom-session.mjs';
 import {isGrannyOpening,stageGrannyOpening} from './granny-scene.mjs';
 import {heldPropKinds} from './held-props.mjs';
@@ -83,7 +84,7 @@ import {buildDraft,moveDraftActor,requestPlan,sceneContext} from './nevaeh.mjs';
 import {productionDraft,productionReadiness} from './lmmi.mjs';
 import {blankSequence,clipPositions,documentBytes,editLimits,readSequence,sceneFrames,sequenceAudioPositions,sequenceFrames,sourceAt} from './sequence.mjs';
 import {neutralLight,standardPractical} from './cinematography.mjs';
-import {sample,blankProject,defaultRig,readProject,fps,finishColors,chairNames,expressions,activeTake,lastAt,clamp,attachChair,setAnchors,horizontalOffsetLimit,groundSurfaces,cameraMoves,cameraGates,lensProfiles,actorPose,weatherPresets,pocketVoicePresets} from './project.mjs';
+import {resolvePropertyLinks,sample,blankProject,defaultRig,readProject,fps,finishColors,chairNames,expressions,activeTake,lastAt,clamp,attachChair,setAnchors,horizontalOffsetLimit,groundSurfaces,cameraMoves,cameraGates,lensProfiles,actorPose,weatherPresets,pocketVoicePresets} from './project.mjs';
 import {blankSet,displayLength,importDimensionPreset,parseLength,placeProp,propPresets,readSetFile,snapProp,snapPropWall,validateSet} from './measured-set.mjs';
 import {stage,cameraView,defaultTitleStyle,loadArt,pictureFade,renderCaptionMonitor,renderDeliveryOverlay} from './scene.mjs';
 import {createMetalPreview} from './metal-preview.mjs';
@@ -191,7 +192,12 @@ async function startStudio() {
   const selectedLine=()=>project.lines.find(l=>l.id===lineId)??project.lines[0];
   const format=t=>[Math.floor(t/60),Math.floor(t)%60,Math.floor((t%1)*fps+.00001)].map(v=>String(v).padStart(2,'0')).join(':');
   const status=(message,bad=false)=>{$('status').textContent=message;$('status').classList.toggle('failure',bad);};
-  const markProject=()=>{invalidateMotion();projectRevision++;dirty=true;status(caps.lom?'Saving local project…':'Unsaved changes');lomProject?.changed();};
+  const markProject=()=>{
+    invalidateMotion();projectRevision++;dirty=true;lomProject?.changed();
+    try{resolvePropertyLinks(project);}
+    catch(error){report(error);return;}
+    status(caps.lom?'Saving local project…':'Unsaved changes');
+  };
   const mark=()=>{clearTimelineHistory();markProject();};
   const report=error=>status(error.message||String(error),true);
   const cleanName=(name=project.title)=>name.replace(/[^a-z0-9_-]+/gi,'-').replace(/^-|-$/g,'')||'Lightek-Studio';
@@ -213,6 +219,8 @@ async function startStudio() {
     return sliderField(label,key,value,min,max,step);
   }
 
+  const characterTypeField=(actor,key)=>select('Character type',key,
+    [['','Automatic'],['realistic','Realistic'],['animated','Animated'],['other','Other']],actor.characterType??'');
   function textField(label,key,value,max) {
     return `<label>${label}<input type="text" data-field="${key}" maxlength="${max}" value="${escapeHTML(value)}"></label>`;
   }
@@ -263,7 +271,9 @@ async function startStudio() {
     }
     await openSceneDocument(next,record);
   }
-  if(caps.lom)installObjectBrowser({send:lomSend,current:()=>sequencing()?lomSequence.record:lomProject.record,
+  const localBrowser=caps.lom&&installObjectBrowser({send:lomSend,
+    desktopRender:options=>desktopStage({...options,api,loadArt,prepareSceneDetail,stage,png,makeMix}),
+    canEncode:caps.ffmpeg,ensureProject:()=>sequencing()?null:lomProject.flush(true),current:()=>sequencing()?lomSequence.record:lomProject.record,
     open:openDatabase,flush:flushObjects,recover:async()=>{await lomProject.recover();await lomSequence.recover();await lomSeries.recover();},validate:validateLomDocument,report,downloadFile:download,
     exportCopy:async()=>sequencing()?download(sequenceBlob(readSequence(sequence)),cleanName(sequence.title)+'.ltkcut'):
       saveStudioProject({portable:true})});
@@ -3205,6 +3215,7 @@ async function startStudio() {
       '<label>Outfit<select name="outfit">'+[['jacket','Jacket'],['shirt','Shirt']].map(([value,name])=>option(value,name,style.outfit)).join('')+'</select></label>'+
       '<button type="submit" class="accent" '+(chibiBusy?'disabled':'')+'>'+(chibiMode==='edit'?'Apply appearance':'Create and rig character')+'</button></form>':'';
     const visual=heading('Character artistry',
+      (caps.lom?button('Use saved character or 3D object','data-action="character-library-reuse"'):'')+
       (r?.meta?.artistry?button('Edit original artwork','data-action="character-artistry-edit" class="accent"')+button('Create artwork variant','data-action="character-artistry-variant"'):'')+
       button('Granny · sculpted performance','data-action="character-artistry-loft"')+button('Create Granny · original artwork','data-action="character-artistry-granny"')+button('Start blank artwork','data-action="character-artistry-blank"')+
       '<p>Draw and sculpt independent paint paths on anatomical surfaces, edit pigments and rig for motion.</p>')+heading('Visual character composition',
@@ -3279,7 +3290,7 @@ async function startStudio() {
       '<div class="actions">'+button('Prepare current portrait','data-action="character-prepare"')+
         (window.webkit?.messageHandlers?.portraitFit?button('Fit mouth with Vision','data-action="character-fit"'):'')+'</div>':'';
     if(!actor)return chibiPanel(heading,actor)+heading('Other character tools',actions.replace(button('Save character','data-action="character-save"'),''));
-    return chibiPanel(heading,actor)+heading('Character creator',actions+(actor.illustrated?'<p>Illustrated cast member — stage movement only; facial and garment rig not authored.</p>':'')+textField('Character name','character-name',actor.name,100)+
+    return chibiPanel(heading,actor)+heading('Character creator',actions+(actor.illustrated?'<p>Illustrated cast member — stage movement only; facial and garment rig not authored.</p>':'')+textField('Character name','character-name',actor.name,100)+characterTypeField(actor,'character-type')+
       select('Stock voice','character-voice',[['warm','Warm'],['deep','Deep']],actor.voice ?? (actor.id==='nevaeh'?'warm':'deep'))+portrait);
   }
 
@@ -3418,6 +3429,7 @@ async function startStudio() {
   }
 
   async function characterAction(key) {
+    if(key==='character-library-reuse'){await localBrowser.assets();return;}
     if(key==='character-motion-workshop'){await openMotionWorkshop();return;}
     if(key.startsWith('character-artistry-')){
       const editing=key==='character-artistry-edit'||key==='character-artistry-variant',actor=editing?selectedActor():null;
@@ -3677,6 +3689,7 @@ async function startStudio() {
         (object.topology?.head||object.topology?.nose?button('Duplicate as Mesh','data-action="head-bake"'):'')+
         select('3D object','3d-select',stage.objects.map(item=>[item.id,item.name]),object.id)+
         textField('Object name','3d-object-name',object.name,100)+
+        (object.kind==='character'?characterTypeField(object,'3d-object-characterType'):'')+
         heading('Objects in camera','<ul data-camera-hierarchy></ul><small>Frustum check · distance to bounds center</small>')+
         (stage.objects.some(hasEyeRig)?heading('Third Eye','<small>Scene geometry and motion · independent of eyelids</small>'+thirdEyeControls(object)+'<div data-third-eye></div>'):'')+
         cameraDetailInspector(heading,object)+
@@ -3691,6 +3704,7 @@ async function startStudio() {
         (object.assetFormat&&object.rig?.materials.length?importedMaterialPanel(object,ui):
         heading('Material','<div class="group">'+picker('Base color','3d-object-color',object.color)+
           field('Roughness','3d-object-roughness',object.roughness,0,1,.01)+
+          field('Emission','3d-object-emission',object.emission??0,0,4,.01)+
           field('Metalness','3d-object-metallic',object.metallic,0,1,.01)+'</div>'))+
         heading('Motion', (object.drop?'<div class="group">'+
           field('Drop start (s)','3d-drop-start',object.drop.start,0,project.duration-1/fps,1/fps)+
@@ -3923,7 +3937,7 @@ async function startStudio() {
       (attached?eyeControls(mount,objects):'')+
       '<output data-camera-fov></output>'+
       `<label class="inline"><input type="checkbox" data-field="3d-camera-zoom" ${camera.zoomTo!==undefined?'checked':''}> Animate focal length</label>`+
-      (camera.zoomTo!==undefined?field('End focal length (mm)','3d-camera-zoomTo',camera.zoomTo,kit?.[5]??8,kit?.[6]??600,.1):'')+
+      (camera.zoomTo!==undefined?field('End focal length (mm)','3d-camera-zoomTo',camera.zoomTo,kit?.[5]??8,kit?.[6]??800,.1):'')+
       (attached?'':gripControls({field,select},camera,project.stage3d?.objects));
   }
 
@@ -3931,7 +3945,8 @@ async function startStudio() {
     if(key==='3d-select'){object3DId=input.value;drawPanel();renderFrame();return;}
     const [,kind,property,detail]=key.split('-');
     const stage=project.stage3d, object=selectedObject3D();
-    if(kind==='scan'){changeScanProperty(object,property,detail,input,n);}
+    if(key==='3d-object-characterType'){if(input.value)object.characterType=input.value;else delete object.characterType;}
+    else if(kind==='scan'){changeScanProperty(object,property,detail,input,n);}
     else if(kind==='eye'){changeEyeProperty(property,input,n);}
     else if(kind==='detail'){
       const prior=object.cameraDetail??defaultModelCameraDetail(object.topology);
@@ -4011,7 +4026,7 @@ async function startStudio() {
       }[kind];
       const receiver=typeof target==='function'?target():target;
       if(!receiver)return;
-      const string=['name','lettering','color','floor','sky','gobo','axisFirst','axisSecond','colliderShape','shading','ink','font','align','kind'].includes(property);
+      const string=['name','lettering','color','floor','sky','backdrop','gobo','axisFirst','axisSecond','colliderShape','shading','ink','font','align','kind'].includes(property);
       const value=input.type==='checkbox'?input.checked:string?input.value.trim():n;
       if(['name','lettering'].includes(property)&&!value){drawPanel();throw new Error('Enter a value.');}
       if(kind==='pose'){
@@ -4656,7 +4671,7 @@ async function startStudio() {
       section.innerHTML=heading('Graphics & effects',button('Open graphics & effects workshop','data-action="scene-effects-workshop"')+'<p>'+((project.effects??[]).length)+' editable effects on this scene.</p>')+heading(s.name, select('Shot','shot',project.shots.map(s=>[s.id,s.name]),s.id)+
         textField('Shot name','shot-name',s.name,100)+
         select('Lens','lens-profile',lensProfiles,lensProfiles.some(([key])=>key===profile)?profile:'')+
-        field('Focal length (mm)','focal',s.focal,lensKits[s.camera3d?.lensKit]?.[5]??8,lensKits[s.camera3d?.lensKit]?.[6]??600,.1)+
+        field('Focal length (mm)','focal',s.focal,lensKits[s.camera3d?.lensKit]?.[5]??8,lensKits[s.camera3d?.lensKit]?.[6]??800,.1)+
         select('Sensor gate','camera-gate',Object.entries(cameraGates).map(([key,gate])=>[key,gate.label]),s.gate ?? 'full')+
         field('Anamorphic squeeze','squeeze',s.squeeze ?? 1,1,2.2,.05)+
         (using3D()?camera3DPanel(s):select('Frame target','target',[['both','Whole set'],
@@ -5149,6 +5164,7 @@ async function startStudio() {
       catch(error){drawPanel();throw error;}
       project.duration=duration;
     } else if(key==='show-chair')project.showChair=input.checked;
+    else if(key==='character-type'){if(v)a.characterType=v;else delete a.characterType;}
     else if(key==='character-name'){
       if(!v.trim()){drawPanel();throw new Error('Enter a character name.');}
       a.name=v.trim();
@@ -7299,6 +7315,10 @@ async function startStudio() {
     if(resetActive&&creative.hasPreview()&&command!=='creator'){status('Apply or discard the preview first.',true);return;}
     try{await nativeCommands.get(command)?.();}catch(error){report(error);}
   };
+  if(caps.grannyReview){
+    const {reviewGranny}=await import('./granny-review.mjs');
+    await reviewGranny(localBrowser,api);
+  }
 }
 startStudio().catch(error=>{
   document.getElementById('status').textContent='Studio could not start: '+error.message;

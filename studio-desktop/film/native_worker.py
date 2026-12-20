@@ -172,6 +172,7 @@ def render(doc,out,width,height,spp,mode):
         part={"type":"rectangle" if shape=="billboard" else shape,"to_world":transform,"bsdf":surface(materials[o["material"]])}
         if shape=="obj":part["filename"]=str(assets[o["asset"]])
         base["obj_"+o["id"]]=part
+    from film.frame_links import sample
     from film.rig_runtime import skin,world_poses,placement,Cloth
     dynamic=[];cloths=[];volume_receipt=None
     def color_hex(value):
@@ -272,14 +273,16 @@ def render(doc,out,width,height,spp,mode):
             t=i/max(1,frames-1) if mode=="clip" else .5
             if dynamic:
                 seconds=i/24 if mode=="clip" else doc["duration"]*.5
+                poses=sample(doc["stage3d"],seconds)
                 for o,names,cloth in dynamic:
+                    o=poses[o["id"]]
                     if o["kind"]=="character":
                         worlds=world_poses(o,seconds);vs=skin(o,seconds,worlds)
                         if cloth:
                             j=o["filmCloth"]["part"]
                             if mode=="still":
                                 for step in range(1,round(seconds*24)+1):
-                                    ct=step/24;cw=world_poses(o,ct);cloth.step(o,ct,cw,skin(o,ct,cw)[j])
+                                    ct=step/24;co=sample(doc["stage3d"],ct)[o["id"]];cw=world_poses(co,ct);cloth.step(co,ct,cw,skin(co,ct,cw)[j])
                             vs[j]=cloth.step(o,seconds,worlds,vs[j])
                     else:
                         v=np.array(o["geometry"]).reshape(-1,3);v[:,1]+=.5;m=placement(o,seconds);vs=[(m[:3,:3]@v.T).T+m[:3,3]]

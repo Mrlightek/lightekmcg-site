@@ -96,13 +96,9 @@ def world_poses(obj,time):
     return worlds
 
 def placement(obj,time):
-    p=np.array([obj["x"],obj["y"],obj["z"]],dtype=float);yaw=obj["rotation"];last=0
-    for k in obj.get("blocking",[]):
-        newyaw=k.get("rotation",obj["rotation"])
-        if time<k["time"]:
-            a=max(0,(time-last)/(k["time"]-last));a=a*a*(3-2*a)
-            p+=(np.array(k["location"])-p)*a;yaw+=((newyaw-yaw+540)%360-180)*a;break
-        p=np.array(k["location"],dtype=float);yaw=newyaw;last=k["time"]
+    from film.frame_links import placement as sample_placement
+    x,y,z,yaw=sample_placement(obj,time)
+    p=np.array([x,y,z],dtype=float)
     if "drop" in obj:p[1]=max(0,obj["y"]-.5*obj["drop"]["gravity"]*max(0,time-obj["drop"]["start"])**2)
     return trs(p,axq([0,1,0],yaw),[obj["width"],obj["height"],obj["depth"]])
 

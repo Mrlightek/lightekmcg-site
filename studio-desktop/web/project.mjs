@@ -221,6 +221,7 @@ export function readProject(p) {
   if (!p || p.format !== 'lightek.studio' || p.version !== 1) {
     throw new Error('Choose a version 1 .ltkstudio project.');
   }
+  resolvePropertyLinks(p);
   if(p.measuredSet!==undefined)validateSet(p.measuredSet);
   if(p.deliveryFrame!==undefined&&!['portrait','landscape'].includes(p.deliveryFrame))
     throw new Error('Choose a supported delivery frame.');
@@ -306,7 +307,7 @@ export function readProject(p) {
   }
   if (ids.size !== actors.length || !Array.isArray(p.shots) || !p.shots.length || p.shots.length > 288 || p.shots.filter(shot=>!shot.media).length > 48
       || (!p.timelineEdited&&!p.shots.some(s => s.start === 0))
-      || p.shots.some(s => !text(s.id) || !text(s.name) || !number(s.focal,8,600)
+      || p.shots.some(s => !text(s.id) || !text(s.name) || !number(s.focal,8,800)
         || !stamp(s.start,p.duration) || (s.target !== 'both' && !ids.has(s.target))
         || (s.camera3d !== undefined && (!validateCamera3D(s.camera3d)||
           (s.camera3d.focusObject&&!p.stage3d?.objects.some(object=>object.id===s.camera3d.focusObject))||
@@ -375,3 +376,48 @@ export function readProject(p) {
 export const activeTake = line => line.takes.find(take => take.id === line.active);
 export const lastAt = (items,time) => items.reduce((last,x) =>
   x.start <= time && (!last || x.start >= last.start) ? x : last, null);
+
+// Mirror LOM's bounded numeric bindings during an edit, before autosave.
+const linkRanges={
+  stage:{x:[-12,12],y:[-6,12],z:[-12,12],rotation:[-180,180],width:[.05,12],height:[.05,12],depth:[.05,12],roughness:[0,1],metallic:[0,1],emission:[0,4]},
+  actor:{x:[0,1],depth:[.65,1.8]},shot:{focal:[8,800]},material:{roughness:[0,1],metallic:[0,1]}
+};
+export function resolvePropertyLinks(doc){
+  if(doc.propertyLinks===undefined)return;
+  if(!Array.isArray(doc.propertyLinks)||doc.propertyLinks.length>512)throw Error('Invalid property links.');
+  const groups=new Map([['stage',doc.stage3d?.objects],['actor',doc.actors],['shot',doc.shots]]);
+  const drivers=new Map(),computed=new Map(),active=new Set();
+  function point({category,bind,slot,material,field}){
+    const matches=groups.get(category)?.filter(o=>o.id===bind);
+    if(matches?.length!==1)throw Error('Missing or ambiguous linked object '+bind);
+    let obj=matches[0],kind=category;
+    if(slot!==undefined||material!==undefined){
+      obj=obj.rig?.materials?.[slot];kind='material';
+      if(category!=='stage'||!Number.isInteger(slot)||!obj||obj.name!==material)throw Error('Linked material changed on '+bind);
+    }
+    const range=linkRanges[kind][field];
+    if(!Array.isArray(range)||(!Object.prototype.hasOwnProperty.call(obj,field)&&field!=='emission'))throw Error('Missing linked property '+field);
+    return {key:JSON.stringify([category,bind,slot,field]),obj,field,range};
+  }
+  for(const {source,target,scale=1,offset=0} of doc.propertyLinks){
+    const dest=point(target);
+    if(drivers.has(dest.key)||![scale,offset].every(x=>Number.isFinite(x)&&Math.abs(x)<=1e12))throw Error('Invalid driver for '+dest.field);
+    drivers.set(dest.key,{dest,src:point(source),scale,offset});
+  }
+  function read({key,obj,field,range:[min,max]}){
+    if(computed.has(key))return computed.get(key);
+    if(active.has(key))throw Error('Cyclic property link at '+field);
+    const driver=drivers.get(key);
+    let value=obj[field]===undefined?0:obj[field];
+    if(driver){
+      active.add(key);
+      value=read(driver.src)*driver.scale+driver.offset;
+      active.delete(key);
+    }
+    if(!Number.isFinite(value)||value<min||value>max)throw Error('Linked '+field+' must be between '+min+' and '+max);
+    computed.set(key,value);
+    return value;
+  }
+  for(const {dest} of drivers.values())read(dest);
+  for(const {dest} of drivers.values())dest.obj[dest.field]=computed.get(dest.key);
+}

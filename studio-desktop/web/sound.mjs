@@ -117,6 +117,28 @@ function score(target,project,bank) {
       if(!pattern.skipBars.includes(bar))playlist.push({pattern_id:'beat',bar,repeat:1,transpose:0,velocity:1});
     }
   }
+  const voicing=pattern?.voicing;
+  if(['intimate','atmospheric','dance'].includes(voicing)&&notes.length){
+    // Three bars of accompaniment. Keep the melody editable on the score lane.
+    const pad=voicing==='atmospheric',pan=voicing==='dance';
+    const chords=pad?[[45,52,59,64],[41,48,55,60],[48,55,59,62]]:
+      [[48,55,64,67],[41,48,57,64],[43,50,59,62]];
+    const keys=patterns[0].tracks[0].notes;
+    const lead=keys.slice();
+    for(const note of lead){
+      note.velocity=note.beat%4===0?.83:.61;
+      note.length=pan?.54:1.05;
+      if(pan&&note.beat%4===1)note.beat-=.25;
+      if(note.beat%4===2)keys.push({...note,beat:note.beat+.5,pitch:note.pitch-12,velocity:.29,length:.38});
+    }
+    chords.forEach((chord,bar)=>chord.forEach((pitch,i)=>{
+      for(const offset of pan?[.5,1.75,3.5]:[0]){
+        keys.push({beat:bar*4+offset+i*(pan?.009:pad?.085:.045),pitch,length:pan?.36:pad?2.95:1.88,velocity:pan?.22:.30});
+      }
+    }));
+    for(const pitch of [48,55,64])keys.push({pitch,beat:11,length:.95,velocity:.46});
+    keys.sort((a,b)=>a.beat-b.beat);
+  }
   for(const track of core.expanded({tracks,patterns,playlist})) {
     const voice=track.instrument;
     const level=(pattern?.levels[voice] ?? 1)*project.musicGain*(voice==='keys'?.59:.68);
@@ -142,7 +164,18 @@ function score(target,project,bank) {
         noiseState^=noiseState<<13;noiseState^=noiseState>>>17;noiseState^=noiseState<<5;
         const noise=(noiseState>>>0)/2147483648-1;
         const env=Math.min(1,t/attack,remaining/release)*level*note.velocity;
-        target[start+p]+=env*instrument(voice,t,angular*t,noise);
+        let sample=instrument(voice,t,angular*t,noise);
+        if(voice==='keys'&&voicing){
+          const a=angular*t;
+          if(voicing==='dance'){
+            sample=(Math.sin(a)+.48*Math.sin(2.008*a)+.18*Math.sin(3.018*a))*Math.exp(-5*t);
+          }else{
+            const pad=voicing==='atmospheric';
+            sample=(.63*Math.sin(a)+.39*Math.sin(a*1.003)+.25*Math.sin(2*a)*Math.exp(-3*t)
+              +.14*Math.sin(3.01*a)*Math.exp(-7*t))*Math.exp(-(pad?1.65:2.85)*t);
+          }
+        }
+        target[start+p]+=env*sample;
       }
     }
   }
@@ -210,7 +243,17 @@ async function mixRenderedAudio(output,project){
 
 async function mixSamples(project,includeGuardian=true) {
   const output=new Float32Array(Math.round(project.duration*sampleRate));
-  if(project.music) mixScore(output,project,await prepareInstrumentBank(project.scorePattern,decode));
+  if(project.music){
+    mixScore(output,project,await prepareInstrumentBank(project.scorePattern,decode));
+    const voice=project.scorePattern?.voicing;
+    if(voice){
+      const delay=Math.round(sampleRate*45/project.bpm);
+      for(let i=0;i<output.length;i++){
+        const wet=i>=delay?output[i-delay]*(voice==='atmospheric'?.29:.11):0;
+        output[i]=(output[i]+wet)*Math.min(1,(output.length-i)/(.27*sampleRate));
+      }
+    }
+  }
   if(project.motionGraphics){
     mixMotionSignature(output,project.motionGraphics,sampleRate);
     let position=0;

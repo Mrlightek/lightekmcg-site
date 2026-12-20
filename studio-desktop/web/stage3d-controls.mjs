@@ -14,6 +14,9 @@ export function extendedStageControls(ui,stage,shot) {
   const target=[['','Choose performer'],...stage.objects.map(o=>[o.id,o.name])];
   const selected=key=>stage.objects.find(o=>o.id===stage[key]);
   return heading('Lighting and atmosphere',
+    field('Key azimuth (°)','3d-stage-keyAzimuth',stage.keyAzimuth??-50,-180,180,1)+
+    field('Skin rim (%)','3d-stage-rimGain',stage.rimGain??0,0,100,1)+
+    select('Backdrop','3d-stage-backdrop',[['plain','Solid sky'],['coast','Coastal veranda']],stage.backdrop??'plain')+
     check('Floor guides','3d-stage-floorGrid',stage.floorGrid!==false)+
     check('Cast shadows','3d-stage-shadows',stage.shadows)+
     select('Gobo','3d-stage-gobo',[['none','Open beam'],['window','Window grid'],['blinds','Blinds'],['foliage','Foliage'],...(stage.goboImage?[['image','Custom image']]:[])],stage.gobo??'none')+
@@ -106,7 +109,7 @@ function rigControls({field,select,heading,duration,button},object) {
       field('Joint roll (°)','3d-pose-turn',object.jointRolls?.[joint]??object.pose?.turn??0,-180,180,1)+
       button('Reset joint offsets','data-action="3d-joints-clear"'):'')+
     rig.materials.map((m,i)=>select(m.name??'Material '+(i+1),'3d-shading-'+i,
-      [['default','Use object shader'],['standard','PBR'],['skin','Skin'],['hair','Hair']],object.materialStyles?.[i]??'default')).join(''));
+      [['default',m.traceUnlit?'Baked color':'Use object shader'],['standard','PBR'],['skin','Skin'],['hair','Hair']],object.materialStyles?.[i]??'default')).join(''));
 }
 
 export function gripControls({field,select},camera,objects=[]) {
@@ -114,6 +117,7 @@ export function gripControls({field,select},camera,objects=[]) {
   return select('Optical lens kit','3d-camera-lensKit',[['','Custom'],...Object.entries(lensKits).map(([key,kit])=>[key,kit[0]])],camera.lensKit??'')+
     select('Focus tracking target','3d-camera-focusObject',[['','Manual rack'],...objects.map(object=>[object.id,object.name])],camera.focusObject??'')+
     select('Aperture blades','3d-camera-blades',[[0,'Round'],...Array.from({length:14},(_,i)=>[i+3,String(i+3)])],camera.blades??0)+
+    select('Depth range','3d-camera-precisionDepth',[[0,'Full scene'],[1,'Long lens detail']],camera.precisionDepth??0)+
     select('Camera rig','3d-camera-grip',Object.entries(gripNames),c.grip)+
     '<div class="group">'+(c.grip!=='orbit'?field('Rig travel X (m)','3d-camera-travelX',c.travelX,-12,12,.1)+
       (c.grip!=='rail'?field('Rig travel Y (m)','3d-camera-travelY',c.travelY,-12,12,.1):'')+

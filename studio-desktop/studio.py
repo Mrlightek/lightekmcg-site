@@ -36,12 +36,15 @@ from png_sequence import encoding_frames, store_frame_batch
 import nevaeh_director
 import studio_asset_library
 import lom
+import production_shelf
+import threading
 import lom_resource_library
 import lom_music_label
 from portrait_trace import fit_portrait
 from dialogue import utterance, performance_render
 
 ROOT = Path(__file__).resolve().parent
+REVIEW = os.environ.get("LIGHTEK_GRANNY_REVIEW") if sys.platform == "darwin" else None
 TOKEN = secrets.token_urlsafe(24)
 JOBS = None
 CHUNKS = None
@@ -178,7 +181,7 @@ class StudioHandler(SimpleHTTPRequestHandler):
         elif path == "/api/setup":
             self.send_json(local_setup.status(executable("rhubarb"), custom_worker_file().is_file()))
         elif path == "/api/status":
-            self.send_json({"token": TOKEN, "lom": True, "lomProcedures": True, "ffmpeg": bool(executable("ffmpeg")),
+            self.send_json({"grannyReview": bool(REVIEW), "token": TOKEN, "lom": True, "lomProcedures": True, "ffmpeg": bool(executable("ffmpeg")),
                             "blender": bool(self.blender()), "rhubarb": bool(rhubarb_executable()),
                             "customVoice": custom_worker() is not None,
                             "nativeUSDZ": bool(usdz_reader()),
@@ -211,7 +214,15 @@ class StudioHandler(SimpleHTTPRequestHandler):
             return
         path = urlsplit(self.path).path.split("/")
         try:
-            if path == ["", "api", "voice"]:
+            if REVIEW and path[:3] == ["", "api", "granny-review"] and len(path)==4 and path[3] in ("before","edit","render"):
+                if path[3]=="render":
+                    frame=self.body(12_000_000)
+                    if not frame.startswith(b"\x89PNG\r\n\x1a\n"):
+                        raise ValueError("Expected Studio PNG.")
+                    (Path(REVIEW)/"Granny-1080p.png").write_bytes(frame)
+                (Path(REVIEW) / (path[3]+".ready")).touch()
+                self.send_json({"ready": True})
+            elif path == ["", "api", "voice"]:
                 self.voice()
             elif path == ["", "api", "setup"]:
                 request = json.loads(self.body(2048))
@@ -267,7 +278,7 @@ class StudioHandler(SimpleHTTPRequestHandler):
                 request = json.loads(body)
                 if isinstance(request, dict) and "lom" in request:
                     operation = request["lom"]
-                    if not isinstance(operation, dict) or operation.get("action") not in ("list", "query", "inspect", "history", "previewPatch", "planProduction", "previewProgram", "previewGraph", "readGraph", "previewRebase"):
+                    if not isinstance(operation, dict) or operation.get("action") not in ("list", "studioOriginals", "kaisoHelp", "verandaPrograms", "productionStyles", "readProductionStyle", "planProductionStyle", "planCharacterStyle", "characterStyles", "realismSchema", "reusableObjects", "query", "inspect", "history", "previewPatch", "planProduction", "previewProgram", "previewGraph", "readGraph", "previewRebase"):
                         raise ValueError("Review object mutations using the Studio object transaction service.")
                     self.send_json(lom.act(operation))
                 elif isinstance(request, dict) and "library" in request:
@@ -806,11 +817,16 @@ def main():
                 raise SystemExit(0)
 
             signal.signal(signal.SIGTERM, terminate)
+            stop_shelf = threading.Event()
+            shelf = threading.Thread(target=production_shelf.populate,
+                                     args=(lom.Engine(),stop_shelf),daemon=True)
+            shelf.start()
             try:
                 server.serve_forever()
             except KeyboardInterrupt:
                 pass
             finally:
+                stop_shelf.set()
                 INTELLIGENCE.close()
                 BLENDER_SETUP.shutdown()
                 CHUNKS.shutdown()

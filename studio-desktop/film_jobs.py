@@ -66,11 +66,12 @@ def state(folder):
     with LOCK: active=folder.name in RUNNING
     return {**meta,"status":"rendering" if active else "interrupted","progress":progress}
 
-def launch(folder,args):
+def launch(folder,args,stage=False):
     with LOCK:
         if len(RUNNING)>=1:raise ValueError("One production render is already running. Finish or cancel it first.")
         log=(folder/"worker.log").open("wb")
-        try:p=subprocess.Popen(command()+args,stdout=log,stderr=log,cwd=ROOT,start_new_session=True)
+        cmd=[sys.executable,str(ROOT/"film"/"stage_preview.py"),str(folder)] if stage else command()+args
+        try:p=subprocess.Popen(cmd,stdout=log,stderr=log,cwd=ROOT,start_new_session=True)
         except Exception:
             log.close();raise
         RUNNING[folder.name]=p
@@ -157,8 +158,9 @@ def action(engine,request):
         doc=film_binding.bind_stage(doc,request.get("shot"))
         saved=engine.action({"action":"commit","project":project["id"],"revision":project["revision"],"document":doc})
         return {"project":saved["project"],"document":doc}
-    if "filmScene" not in doc:raise ValueError("This scene has no native film stage yet.")
-    film_scene.validate(doc["filmScene"],doc["shots"],doc["duration"])
+    if name!="filmStart" or request.get("provider")!="stage":
+        if "filmScene" not in doc:raise ValueError("This scene has no native film stage yet.")
+        film_scene.validate(doc["filmScene"],doc["shots"],doc["duration"])
     if name=="filmAddMaterial":
         provenance=json.loads((ROOT/"film/asset-provenance.json").read_text())["assets"]
         scene=doc["filmScene"];assets=scene["filmAssets"];mats=scene["filmMaterials"]
@@ -182,10 +184,16 @@ def action(engine,request):
         if quality not in ("draft","review"):raise ValueError("Unknown render quality.")
         width,height,spp=(896,504,64) if mode=="still" else ((480,270,16) if quality=="draft" else (640,360,32))
         if mode=="clip" and doc["duration"]>15:raise ValueError("Render up to 15 seconds per native shot in this build.")
+        stage=request.get("provider")=="stage"
+        if stage:
+            t=request.get("time",doc["duration"]/2)
+            if not film_scene.num(t,0,doc["duration"]) or not doc.get("stage3d") or doc.get("use3D")==False:
+                raise ValueError("Choose a valid time on a 3D stage.")
         ident=uuid.uuid4().hex;folder=base(engine)/ident;folder.mkdir(parents=True,mode=0o700)
         (folder/"input.json").write_text(lom.canonical(doc))
         meta={"job":ident,"project":project["id"],"revision":project["revision"],"commit":project["head"],"mode":mode}
+        if stage:meta.update(provider="stage",time=t)
         (folder/"job.json").write_text(json.dumps(meta))
-        launch(folder,["--input",str(folder/"input.json"),"--out",str(folder),"--width",str(width),"--height",str(height),"--spp",str(spp),"--mode",mode])
+        launch(folder,["--input",str(folder/"input.json"),"--out",str(folder),"--width",str(width),"--height",str(height),"--spp",str(spp),"--mode",mode],stage)
         return {**meta,"status":"rendering"}
     raise ValueError("Unknown film operation.")

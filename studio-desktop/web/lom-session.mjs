@@ -1,3 +1,5 @@
+import {mountBoard,inputsFor,parameterEditor,addOperation} from './kaiso-board.mjs';
+import {mountKaisoHelp} from './kaiso-help.mjs';
 import {mountFilmStage} from "./film-stage.mjs";
 // The editor is a working projection of a durable LOM revision.
 // Serialize writes, reject stale revisions, and never discard an unsaved draft.
@@ -45,12 +47,12 @@ export class ObjectSession {
   reset(){clearTimeout(this.timer);this.record=null;this.generation=0;this.saved=0;}
 }
 
-export function installObjectBrowser({send,current,open,flush,recover,exportCopy,report,validate,downloadFile}){
+export function installObjectBrowser({send,desktopRender,canEncode,current,ensureProject=async()=>null,open,flush,recover,exportCopy,report,validate,downloadFile}){
   const button=document.createElement('button');
   button.type='button';button.id='lom-projects';button.textContent='My projects';
   document.getElementById('open').before(button);
   const dialog=document.createElement('dialog');dialog.id='lom-browser';dialog.setAttribute('aria-label','Local projects and objects');
-  dialog.innerHTML='<div class="lom-head"><div><h2>My projects</h2><p>Stored locally in Lightek Object Engine</p></div><button data-lom="close">Close</button></div><div class="lom-actions"><button data-lom="import">Import project file</button><button data-lom="copy">Export project copy</button><button data-lom="refresh">Refresh</button><button data-lom="film">Film stage template</button><button data-lom="film-assets">Import film assets</button><button data-lom="film-anatomy">Refine anatomy</button><button data-lom="recover" hidden>Save unsaved draft separately</button></div><div class="lom-layout"><nav aria-label="Stored projects" class="lom-projects"></nav><section class="lom-detail"><h3>Choose a project</h3></section></div><p class="lom-status" role="status" aria-live="polite"></p>';
+  dialog.innerHTML='<div class="lom-head"><div><h2>My projects</h2><p>Stored locally in Lightek Object Engine</p></div><button data-lom="close">Close</button></div><div class="lom-actions"><button data-lom="assets">Reusable objects</button><button data-lom="originals">Studio originals</button><button data-lom="import">Import project file</button><button data-lom="copy">Export project copy</button><button data-lom="refresh">Refresh</button><button data-lom="film">Film stage template</button><button data-lom="film-assets">Import film assets</button><button data-lom="film-anatomy">Refine anatomy</button><button data-lom="recover" hidden>Save unsaved draft separately</button></div><div class="lom-layout"><nav aria-label="Stored projects" class="lom-projects"></nav><section class="lom-detail"><h3>Choose a project</h3></section></div><p class="lom-status" role="status" aria-live="polite"></p>';
   document.body.append(dialog);
   // AppKit WKWebView on the Intel Big Sur baseline predates native dialog.
   if(!dialog.showModal){
@@ -63,15 +65,92 @@ export function installObjectBrowser({send,current,open,flush,recover,exportCopy
   }
   const style=document.createElement('style');
   style.textContent='#lom-browser{width:min(960px,92vw);height:min(690px,88vh);padding:22px;background:#101b2b;color:#e2ebf8;border:1px solid #36516b;border-radius:12px;box-shadow:0 20px 80px #0009}#lom-browser::backdrop{background:#050910bf}#lom-browser h2,#lom-browser h3{margin:0 0 8px}#lom-browser p{margin:4px 0;color:#a4b7cd}#lom-browser button,#lom-browser input,#lom-browser select{font:inherit}#lom-browser button{cursor:pointer}#lom-browser .lom-head{display:flex;justify-content:space-between;align-items:center}#lom-browser .lom-actions{display:flex;gap:8px;margin:16px 0;flex-wrap:wrap}#lom-browser .lom-layout{display:grid;grid-template-columns:minmax(180px,28%) 1fr;gap:18px;height:calc(100% - 160px);min-height:0}#lom-browser .lom-projects,#lom-browser .lom-detail{overflow:auto;min-width:0}#lom-browser .lom-projects button,#lom-browser .lom-objects button{text-align:left;display:block;width:100%;margin:4px 0;white-space:normal;overflow-wrap:anywhere}#lom-browser .lom-projects button[aria-current=true]{border-color:#70bcfc;background:#19344e}#lom-browser .lom-filter,#lom-browser .lom-controls{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}#lom-browser .lom-fields label{display:grid;grid-template-columns:1fr 2fr;gap:10px;margin:8px 0;align-items:center}#lom-browser .lom-fields input{width:100%;min-width:0}#lom-browser .lom-status{margin-top:12px;overflow-wrap:anywhere}#lom-browser .lom-links{padding-left:18px;overflow-wrap:anywhere}#lom-browser small{display:block;color:#93abc6}';
+  style.textContent+=`
+    #lom-browser [hidden],#lom-browser[hidden],#lom-browser.composing .lom-projects,
+    #lom-browser.composing .lom-actions{display:none!important}
+    #lom-browser.composing{width:96vw;height:95vh;box-sizing:border-box;max-width:100vw;max-height:100vh;padding:14px}
+    #lom-browser.composing .lom-layout{display:block;height:calc(100% - 96px)}
+    #lom-browser.composing .lom-detail{height:100%;display:flex;flex-direction:column;align-items:stretch;box-sizing:border-box}
+    #lom-browser.composing .lom-detail>button{align-self:flex-start}
+    #lom-browser.composing .lom-detail>p{display:none}
+    #lom-browser.composing h3{margin:4px 0}
+    .kaiso-work{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(320px,1fr);gap:16px;min-height:0;flex:1}
+    .kaiso-side,.kaiso-main{min-width:0;overflow:auto;padding:6px}
+    .kaiso-side summary{cursor:pointer;padding:8px 0;color:#98d7ff}
+    .kaiso-stage .active-node,.kaiso-side .selected-node{outline:2px solid #54cfff}
+    .kaiso-side textarea{background:#091523;color:#e0efff;line-height:1.45;padding:8px}
+    @media(max-width:760px){.kaiso-work{display:block;overflow:auto}.kaiso-main,.kaiso-side{overflow:visible}}
+  `;
   document.head.append(style);
   const nav=dialog.querySelector('.lom-projects'),detail=dialog.querySelector('.lom-detail'),status=dialog.querySelector('.lom-status');
   let selected=null, busy=false, filter='',search='',offset=0;
   const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
   const msg=t=>status.textContent=t;
-  const run=fn=>async()=>{if(busy)return;busy=true;try{await fn();}catch(e){msg(e.message);report(e);}finally{busy=false;}};
+  const run=fn=>async()=>{if(busy)return;busy=true;dialog.setAttribute('aria-busy','true');try{await fn();}catch(e){msg(e.message);report(e);}finally{busy=false;dialog.removeAttribute('aria-busy');}};
   const btn=(text,fn)=>{const b=el('button',text);b.type='button';b.onclick=run(fn);return b;};
   const call=(action,extra={})=>send({action,project:selected.id,...extra});
+  async function copyObject(source,item){
+    await flush();
+    const target=current()??await ensureProject();
+    if(target?.kind!=='Studio.Project')throw Error('Open a scene to add this object.');
+    const payload={project:target.id,revision:target.revision,sourceProject:source.id,
+      sourceCommit:source.head,sourceObject:item.id,sourceVersion:item.version};
+    const preview=await send({action:'previewReuse',...payload});
+    validate(preview.document);
+    const result=await send({action:'reuse',...payload,newId:preview.newId});
+    await open(result);dialog.close();
+  }
+  async function assets(){
+    const input=el('input'),matches=el('div');
+    input.type='search';input.placeholder='Character, object or project';
+    input.maxLength=200;input.setAttribute('aria-label',input.placeholder);
+    const page=async start=>{
+      const {items,more}=await send({action:'reusableObjects',query:input.value.trim(),offset:start});
+      matches.replaceChildren();
+      for(const item of items){
+        const row=el('div',undefined,'lom-controls');
+        row.append(btn('Add to scene',()=>copyObject({id:item.project,head:item.head},item)),
+          el('span',item.name),el('small',[item.title,item.characterType].filter(Boolean).join(' · ')));
+        matches.append(row);
+      }
+      if(!items.length)matches.append(el('p','No saved objects match. Choose a Studio original to add it to My projects.'));
+      if(start)matches.append(btn('Previous',()=>page(start-50)));
+      if(more)matches.append(btn('Next',()=>page(start+50)));
+    };
+    const find=btn('Find',()=>page(0));
+    input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();find.click();}};
+    nav.replaceChildren(btn('My projects',()=>list()),btn('Studio originals',originals));
+    detail.replaceChildren(el('h3','Reusable objects'),el('p','Add an independent copy from a saved project. Your source stays intact.'),input,find,matches);
+    await page(0);input.focus();
+  }
+  dialog.querySelector('[data-lom=assets]').onclick=run(assets);
+  async function originals(){
+    const {originals}=await send({action:'studioOriginals'});
+    const input=el('input'),matches=el('div');
+    input.type='search';input.placeholder='Search productions';
+    input.setAttribute('aria-label',input.placeholder);
+    input.style.width='100%';
+    nav.replaceChildren(btn('Back to my projects',()=>list()),input,matches);
+    detail.replaceChildren(el('h3','Studio originals'),el('p','Choose a production to open its local workspace. Your edits stay in My projects. Create a variation for an independent copy.'));
+    const draw=()=>{
+      matches.replaceChildren();
+      for(const entry of originals){
+        if(!(entry.label+' '+entry.title).toLowerCase().includes(input.value.trim().toLowerCase()))continue;
+        const choice=btn(entry.label,async()=>{
+          msg('Preparing local objects…');
+          const {project}=await send({action:'openOriginal',id:entry.id});
+          filter='';search='';offset=0;
+          await list(project.id);msg('Ready to open, reuse or create a variation.');
+        });
+        choice.append(el('small',entry.title));matches.append(choice);
+      }
+      if(!matches.childElementCount)matches.append(el('p','No matching originals.'));
+    };
+    input.oninput=draw;draw();input.focus();
+  }
+  dialog.querySelector('[data-lom=originals]').onclick=run(originals);
   async function list(prefer=current()?.id){
+    dialog.classList.remove('composing');
     const {projects}=await send({action:'list'});nav.replaceChildren();
     for(const p of projects){
       const b=btn(p.title,async()=>{selected=p;filter='';search='';offset=0;await list(p.id);});
@@ -81,6 +160,7 @@ export function installObjectBrowser({send,current,open,flush,recover,exportCopy
     if(selected)await objects();else detail.replaceChildren(el('p','Create or import a production to begin.'));
   }
   async function objects(){
+    dialog.classList.remove("composing");
     const result=await call('query',{type:filter,query:search,offset,limit:100});
     const history=await call('history');selected=history.project;
     detail.replaceChildren(el('h3',selected.title),el('p',selected.kind+' · revision '+selected.revision+' · '+result.total+' matching objects'));
@@ -88,15 +168,37 @@ export function installObjectBrowser({send,current,open,flush,recover,exportCopy
     if(['Studio.Project','Editorial.Sequence','Narrative.Series'].includes(selected.kind)){
       controls.append(btn('Open production',async()=>{const data=await call('open');await open(data);dialog.close();}));
       controls.append(btn('Create variation',async()=>{const title=prompt('Name this independent variation',selected.title+' · variation');if(!title)return;const data=await call('fork',{revision:selected.revision,title});await list(data.project.id);msg('Independent variation created.');}));
-      if(result.types.some(t=>t.type==='Composition.Procedure'))controls.append(btn('Procedural composition',composition));
+      if(selected.kind==='Editorial.Sequence')controls.append(btn('Production styles',()=>productionPanel(null)));
+      if(result.types.some(t=>t.type==='Composition.Procedure')&&(selected.kind!=='Editorial.Sequence'||(await call('open')).document.lomComposition))controls.append(btn('Kaiso composition',()=>composition()));
+      if(selected.kind==='Studio.Project')controls.append(btn('Storyboard · New Kaiso variation',()=>composition(true)));
       if(history.canUndo){
         controls.append(btn('Undo revision',async()=>{const data=await call('undo',{revision:selected.revision});if(current()?.id===selected.id)await open(data);await list(data.project.id);msg('Previous revision restored.');}));
       }
       if(history.redo)controls.append(btn('Redo revision',async()=>{const data=await call('redo',{revision:selected.revision});if(current()?.id===selected.id)await open(data);await list(data.project.id);msg('Revision reapplied.');}));
     }
+    for(const [type,label] of [['Stage.Object','3D objects'],['Character.Instance','Characters']]){
+      if(result.types.some(t=>t.type===type))controls.append(btn(label,async()=>{
+        filter=type;search='';offset=0;await objects();
+      }));
+    }
     detail.append(controls);
     if(selected.kind==='Studio.Project'){
       const snapshot=await call('open');
+      controls.append(btn('Production styles',()=>productionPanel(snapshot.document)));
+      const study=snapshot.document;
+      if(study.shots.length===1&&!study.musicSession&&study.stage3d?.objects.filter(o=>o.kind==='character'&&o.id!=='cyclorama').length===1){
+        controls.append(btn('Nevaeh · A Familiar Tune',async()=>{
+          const {programs}=await call('verandaPrograms',{revision:selected.revision});
+          const choices=el('div',undefined,'lom-controls');
+          for(const [name,source] of Object.entries(programs)){
+            choices.append(btn(name.replaceAll('_',' '),()=>composition(true,source)));
+          }
+          detail.replaceChildren(btn('Back to objects',objects),el('h3','A Familiar Tune'),
+            el('p','Choose an arrangement to edit and preview as a new Kaiso variation.'),choices);
+        }));
+      }
+      const cast=[...snapshot.document.actors,...(snapshot.document.stage3d?.objects??[]).filter(o=>o.kind==='character'&&!o.rig?.materials?.every(m=>m.traceUnlit))];
+      if(cast.length)controls.append(btn('Character styles',()=>stylePanel(cast)));
       if(snapshot.document.filmScene)mountFilmStage({host:detail,send,record:snapshot.project,document:snapshot.document,flush,open,current,report,downloadFile});
     }
     const filters=el('div',undefined,'lom-filter'),types=el('select');types.setAttribute('aria-label','Object type');types.append(new Option('All object types',''));
@@ -110,36 +212,268 @@ export function installObjectBrowser({send,current,open,flush,recover,exportCopy
     if(offset)pages.append(btn('Previous',async()=>{offset=Math.max(0,offset-100);await objects();}));
     if(result.total>offset+100)pages.append(btn('Next',async()=>{offset+=100;await objects();}));detail.append(pages);
   }
-  async function composition(){
-    const state=await call('readGraph'),graph=JSON.parse(JSON.stringify(state.graph));
+  async function productionPanel(scene){
+    const {definition,saved}=await send({action:'productionStyles'});
+    const form=el('section'),rows=el('div'),preview=el('div');
+    const title=s=>s.replace(/_/g,' ').replace(/^./,ch=>ch.toUpperCase());
+    const field=(label,input)=>{
+      const node=el('label');node.append(document.createTextNode(label+' '),input);return node;
+    };
+    const palette=el('select');
+    palette.add(new Option('Automatic by cast or rhythm','auto'));
+    for(const key of Object.keys(definition.productions))palette.add(new Option(title(key),key));
+    saved.forEach((entry,i)=>palette.add(new Option('Reuse · '+entry.title,'saved-'+i)));
+    const summary=el('p','Select the groups to apply. Preview lists the controls that will change.');
+    const selectors={},targets={};
+    const stage=scene?.stage3d;
+    const choices={
+      props:[...(stage?.objects??[]).filter(o=>o.kind!=='character'&&!o.performer),...(scene?.showChair?[{id:'@chair',name:'Chair'}]:[])],
+      cinematography:scene?.shots??[],music:scene?.musicSession?.tracks??[]
+    };
+    const cast=[...(scene?.actors??[]),...(stage?.objects??[]).filter(o=>o.kind==='character'&&o.rig?.materials?.some(m=>!m.traceUnlit))];
+    const includeCast=el('input');includeCast.type='checkbox';
+    let generation=0,loading=false;
+    const clear=()=>{generation++;preview.replaceChildren();};
+    for(const [domain,recipes] of Object.entries(definition.domains)){
+      const line=el('div',undefined,'lom-controls'),enabled=el('input'),recipe=el('select');
+      enabled.type='checkbox';enabled.checked=true;
+      recipe.setAttribute('aria-label',title(domain)+' recipe');
+      recipe.add(new Option('Follow production',''));
+      for(const key of Object.keys(recipes))recipe.add(new Option(title(key),key));
+      selectors[domain]={enabled,recipe};
+      line.append(field(title(domain),enabled),recipe);
+      if(choices[domain]?.length){
+        const target=el('select');targets[domain]=target;
+        target.setAttribute('aria-label',title(domain)+' target');
+        target.add(new Option(({props:'All props',cinematography:'All shots',music:'Master and tracks'})[domain],''));
+        for(const item of choices[domain])target.add(new Option(item.name,item.id));
+        line.append(target);
+      }
+      rows.append(line);
+    }
+    const extra=el('details'),overrides=el('textarea');
+    overrides.rows=4;overrides.style.width='100%';overrides.value='{}';
+    overrides.setAttribute('aria-label','Production overrides');
+    extra.append(el('summary','Override individual controls'),el('p','Use the group name and control, for example {"lighting":{"rimGain":45}}.'),overrides);
+    let style='auto';
+    palette.onchange=run(async()=>{
+      clear();loading=true;
+      try{
+        const value=palette.value;
+        const params=value.startsWith('saved-')?(await send({action:'readProductionStyle',...saved[Number(value.slice(6))]})).params:{style:value};
+        style=params.style;
+        for(const [key,{recipe,enabled}] of Object.entries(selectors)){
+          enabled.checked=!params.groups||params.groups.includes(key);
+          recipe.value=params.recipes?.[key]??'';
+          recipe.options[0].text=definition.productions[style]?title(definition.productions[style][key])+' · default':'Follow production';
+        }
+        overrides.value=JSON.stringify(params.overrides??{},null,2);
+        for(const input of Object.values(targets))input.value='';
+      }finally{loading=false;}
+    });
+    form.oninput=clear;
+    const plan=btn('Preview production style',async()=>{
+      if(loading)return;
+      clear();const token=generation;
+      const params={style,groups:[],recipes:{},targets:{},overrides:JSON.parse(overrides.value)};
+      if(includeCast.checked)params.characters={bind:cast.map(x=>x.id)};
+      for(const [key,{recipe,enabled}] of Object.entries(selectors)){
+        if(!enabled.checked)continue;
+        params.groups.push(key);
+        if(recipe.value)params.recipes[key]=recipe.value;
+        if(targets[key]?.value)params.targets[key]=targets[key].value;
+      }
+      msg('Evaluating local style…');
+      const result=await call('planProductionStyle',{revision:selected.revision,params});
+      if(token!==generation)return;
+      validate(result.document);
+      effectReview(preview,result.trace);
+      for(const warning of result.warnings)preview.append(el('p',warning));
+      preview.append(btn('Create styled variation',async()=>{
+        if(token!==generation)return;
+        await flush();
+        const applied=await call('applyGraph',{revision:selected.revision,mode:'new',graph:result.graph,receipt:result.receipt});
+        await open(applied);dialog.close();
+      }));
+      msg('Preview ready. The original stays unchanged.');
+    });
+    form.append(field('Production',palette),summary,rows);
+    if(cast.length)form.append(field('Include automatic character styles',includeCast));
+    form.append(extra,plan);
+    detail.replaceChildren(btn('Back to objects',objects),el('h3','Production styles'),form,preview);
+  }
+  function effectReview(host,trace){
+    for(const step of trace)for(const change of step.effects??[]){
+      if(change.domain){
+        const part=el('details');
+        const heading=[change.clip,change.domain,change.recipe].filter(Boolean).join(' · ');
+        part.append(el('summary',heading+' · '+change.changes.length+' changes'));
+        for(const [target,key,old,value] of change.changes)
+          part.append(el('small',target+' · '+key+'   '+(old??'default')+' → '+value));
+        if(!change.changes.length)part.append(el('small','No applicable changes to existing controls.'));
+        host.append(part);continue;
+      }
+      host.append(el('h4',change.bind+' · '+change.characterType+' · '+change.style));
+      for(const [group,fields] of Object.entries(change.groups)){
+        const part=el('details');
+        part.append(el('summary',group+' · '+Object.keys(fields).join(', ')),el('pre',JSON.stringify(fields,null,2)));
+        host.append(part);
+      }
+      for(const m of change.materials)host.append(el('small',(m.name??m.slot)+' roughness '+m.old+' → '+m.new));
+      host.append(el('p','Material roughness updates the rig. Other settings are saved as editable controls.'));
+    }
+  }
+  async function stylePanel(cast){
+    const {definition}=await send({action:'characterStyles'});
+    const preview=el('div'),form=el('div'),style=el('select');
+    const choices=(title,items,all)=>{
+      form.append(el('h4',title));
+      return items.map(([id,name],i)=>{
+        const label=el('label'),box=el('input');box.type='checkbox';box.value=id;box.checked=all||i===0;
+        label.append(box,document.createTextNode(name));form.append(label,el('br'));return box;
+      });
+    };
+    const targets=choices('Characters',cast.map(a=>[a.id,a.name+' · '+(a.characterType??'untagged')]),false);
+    style.setAttribute('aria-label','Character style');style.add(new Option('Automatic by character type',''));
+    for(const name of Object.keys(definition.styles))style.add(new Option(name.replace(/_/g,' '),name));
+    form.append(el('h4','Style'),style);
+    const groups=choices('Effect groups',Object.keys(definition.groups).map(k=>[k,k]),true);
+    const checked=boxes=>boxes.filter(b=>b.checked).map(b=>b.value);
+    let generation=0;
+    form.onchange=()=>{generation++;preview.replaceChildren();};
+    const plan=btn('Preview style',async()=>{
+      const token=++generation;
+      const params={bind:checked(targets),groups:checked(groups)};
+      if(style.value)params.style=style.value;
+      const proposal=await call('planCharacterStyle',{revision:selected.revision,params});
+      if(token!==generation)return;
+      validate(proposal.document);preview.replaceChildren();
+      effectReview(preview,proposal.trace);
+      for(const warning of proposal.warnings)preview.append(el('p',warning));
+      preview.append(btn('Create styled variation',async()=>{
+        if(token!==generation)return;
+        await flush();
+        const applied=await call('applyGraph',{mode:'new',graph:proposal.graph,receipt:proposal.receipt,revision:selected.revision});
+        await open(applied);dialog.close();
+      }));
+    });
+    detail.replaceChildren(btn('Back to objects',objects),el('h3','Character styles'),form,plan,preview);
+  }
+  async function composition(fresh=false,program=null){
+    const mode=fresh?'new':'update';
+    const pin={project:selected.id,commit:selected.head};
+    const state=fresh?{project:selected,program:`func Variation() {
+    let original = LOM.project(project: ${JSON.stringify(pin.project)}, commit: ${JSON.stringify(pin.commit)})
+    let camera = original.camera(focal_length: 85)
+    let result = camera.output(title: "Camera study")
+    return result
+}`,graph:{nodes:[],name:'New Kaiso variation'}}:await call('readGraph');
+    let graph=JSON.parse(JSON.stringify(state.graph));
     selected=state.project;
     detail.replaceChildren(btn('Back to objects',objects),el('h3',graph.name),el('p','Typed dependency graph · edit parameters or input connections and preview the actual evaluation.'));
     const cards=el('div',undefined,'lom-objects');
     const controls=el('div',undefined,'lom-controls');
     let draft=null;
-    const review=el('section');const code=el('textarea');code.value=state.program;code.rows=12;code.setAttribute('aria-label','Lightek source');code.style.width='100%';code.style.boxSizing='border-box';code.style.fontFamily='monospace';
-    const clear=()=>{draft=null;review.replaceChildren();};
-    code.oninput=()=>{clear();};
-    for(const node of graph.nodes){
-      const card=el('section');card.style.cssText='padding:12px;margin:8px 0;border:1px solid #36516b;border-radius:8px;background:#142339';
-      card.append(el('h3',node.id),el('small',node.type));
-      for(const [port,from] of Object.entries(node.inputs)){
-        const label=el('label','Input · '+port),input=el('select');input.setAttribute('aria-label',node.id+' '+port);
-        for(const n of graph.nodes.filter(x=>x.id!==node.id))input.append(new Option(n.id+' · '+n.type,n.id));
-        input.value=from;input.onchange=()=>{node.inputs[port]=input.value;clear();};label.append(input);card.append(label);
+    const review=el('section');const code=el('textarea');code.value=program??state.program;code.rows=12;code.setAttribute('aria-label','Kaiso source');code.style.width='100%';code.style.boxSizing='border-box';code.style.fontFamily='monospace';
+    dialog.classList.add('composing');
+    const boardHost=el('section',undefined,'kaiso-stage');
+    const side=el('section',undefined,'kaiso-side');
+    const work=el('div',undefined,'kaiso-work');
+    const main=el('section',undefined,'kaiso-main');
+    work.append(main,side);
+    let board,editing=null,epoch=0,timer,modified=false;
+    const syncStatus=el('small');
+    syncStatus.setAttribute('role','status');
+    async function synchronize(stamp){
+      if(stamp!==epoch||!editing||!detail.contains(boardHost))return;
+      const source=editing==='source';
+      try{
+        const result=await call('syncKaiso',{revision:selected.revision,...(source?{program:code.value}:{graph:read()})});
+        if(epoch!==stamp||!detail.contains(boardHost))return;
+        if(source){
+          graph=result.graph;
+          drawCards();
+        }else code.value=result.program;
+        board?.draw(result.graph);
+        editing=null;code.readOnly=false;cards.inert=false;
+        syncStatus.textContent='Source and nodes synchronized · preview to evaluate';
+      }catch(error){
+        if(stamp===epoch)syncStatus.textContent=error.message;
       }
-      const label=el('label','Parameters'),params=el('textarea');params.rows=node.type==='Object.Source'?4:3;params.value=JSON.stringify(node.params,null,2);params.setAttribute('aria-label',node.id+' parameters');params.style.width='100%';
-      params.oninput=()=>{clear();};node._read=()=>JSON.parse(params.value);label.append(params);card.append(label);
-      if(node.type==='Object.Source')card.append(btn('Preview source rebase',async()=>{
-        const history=await send({action:'history',project:node.params.project});
-        const commit=prompt('Source commit (leave the latest to rebase onto it)',history.project.head);if(!commit)return;
-        const request={action:'previewRebase',revision:selected.revision,node:node.id,sourceCommit:commit};
-        const result=await call(request.action,request);showReview(result,{...request,action:'applyRebase'});
-      }));
-      cards.append(card);
+    }
+    const clear=(view='nodes')=>{
+      modified=true;const stamp=++epoch;
+      clearTimeout(timer);
+      editing=view;draft=null;review.replaceChildren(el('small','Stage shows the last evaluation. Preview to update.'));
+      syncStatus.textContent='Checking draft…';
+      timer=setTimeout(()=>synchronize(stamp),400);
+      code.readOnly=view==='nodes';
+      cards.inert=view==='source';
+    };
+    code.oninput=()=>clear('source');
+    function read(){
+      if(editing==='source')throw Error('Preview your Kaiso edits first.');
+      return {...graph,nodes:graph.nodes.map(n=>({id:n.id,type:n.type,params:n._read(),inputs:{...n.inputs}}))};
+    }
+    function drawCards(){
+      functionName.value=graph.name;cards.replaceChildren();
+      for(const node of graph.nodes){
+        const card=el('section');card.dataset.binding=node.id;card.style.cssText='padding:12px;margin:8px 0;border:1px solid #36516b;border-radius:8px;background:#142339';
+        const name=el('input');name.value=node.id;name.setAttribute('aria-label','Binding '+node.id);
+        name.onchange=()=>{
+          const id=name.value.trim();
+          if(!/^[A-Za-z_]\w{0,63}$/.test(id)||id==='LOM'||graph.nodes.some(n=>n!==node&&n.id===id)){
+            name.value=node.id;msg('Choose a unique Kaiso identifier.');return;
+          }
+          const next=read();
+          for(const n of next.nodes){
+            if(n.id===node.id)n.id=id;
+            for(const k in n.inputs)if(n.inputs[k]===node.id)n.inputs[k]=id;
+          }
+          if(next.output===node.id)next.output=id;
+          editGraph(next);
+        };
+        card.append(name,el('small',node.type),btn('Remove node',()=>{
+          const next=read();next.nodes=next.nodes.filter(n=>n.id!==node.id);
+          for(const n of next.nodes)for(const k in n.inputs)if(n.inputs[k]===node.id)n.inputs[k]='';
+          if(next.output===node.id)next.output=next.nodes.find(n=>n.type===help.methods.output.kind)?.id??'';
+          editGraph(next);
+        }));
+        for(const [port,from] of Object.entries(node.inputs)){
+          const label=el('label','Input · '+port),input=el('select');input.setAttribute('aria-label',node.id+' '+port);
+          for(const n of inputsFor(graph,node,port,help.methods))input.append(new Option(n.id+' · '+n.type,n.id));
+          input.value=from;input.onchange=()=>{node.inputs[port]=input.value;clear();};label.append(input);card.append(label);
+        }
+        const method=Object.values(help.methods).find(m=>m.kind===node.type);
+        const editor=parameterEditor(method,node.params,el,()=>clear(),help);
+        card.append(editor.form);
+        node._read=editor.read;
+        if(node.type==='Production.Style')card.append(btn('Save as starter',async()=>{
+          const name=prompt('Starter name · lowercase letters, numbers and underscores');
+          if(!name)return;
+          await send({action:'createStarter',name,params:node._read()});
+          msg('Starter saved. Open a new storyboard to use it.');
+        }));
+        if(node.type==='Object.Source')card.append(btn('Preview source rebase',async()=>{
+          const history=await send({action:'history',project:node.params.project});
+          const commit=prompt('Source commit (leave the latest to rebase onto it)',history.project.head);if(!commit)return;
+          const request={action:'previewRebase',revision:selected.revision,node:node.id,sourceCommit:commit};
+          const result=await call(request.action,request);showReview(result,{...request,action:'applyRebase'});
+        }));
+        cards.append(card);
+      }
+    }
+    function editGraph(next){
+      graph=next;
+      drawCards();board?.draw(graph);
+      inspector.open=true;
+      clear();
     }
     function showReview(result,request){
-      validate(result.document);draft={result,request};review.replaceChildren(el('h3','Evaluation preview'),el('p',result.document.actors.length+' characters · '+result.document.shots.length+' camera cuts · '+result.document.duration+' seconds'));
+      modified=true;++epoch;clearTimeout(timer);
+      validate(result.document);draft={result,request};review.replaceChildren(el('h3','Evaluation preview'),el('p',result.document.format==='lightek.sequence'?result.document.clips.length+' clips':result.document.actors.length+' characters · '+result.document.shots.length+' camera cuts · '+result.document.duration+' seconds'));
+      effectReview(review,result.trace);
+      for(const warning of result.warnings??[])review.append(el('p',warning));
       const list=el('ul');
       for(const t of result.trace){const previous=state.trace?.find(x=>x.id===t.id);list.append(el('li',t.id+' · '+t.output+' · '+(previous?.fingerprint===t.fingerprint?'unchanged':'re-evaluated')));}
       review.append(list,btn('Apply evaluated revision',async()=>{
@@ -150,18 +484,147 @@ export function installObjectBrowser({send,current,open,flush,recover,exportCopy
         if(current()?.id===result.project.id)await open(result);
         selected=result.project;await composition();msg('Procedural production revision committed.');
       }));
+      graph=JSON.parse(JSON.stringify(result.graph));
+      editing=null;code.readOnly=false;cards.inert=false;drawCards();board?.draw(graph);board?.show(result.document);
       code.value=result.program;msg('Preview ready. Apply to commit this revision.');
     }
-    controls.append(btn('Preview node changes',async()=>{
-      const clean={...graph,nodes:graph.nodes.map(n=>({id:n.id,type:n.type,params:n._read(),inputs:n.inputs}))};
-      const request={revision:selected.revision,graph:clean,mode:'update'};
-      showReview(await call('previewGraph',request),{...request,action:'applyGraph'});
-    }),btn('Preview Lightek source',async()=>{
-      const request={revision:selected.revision,program:code.value,mode:'update'};
-      showReview(await call('previewProgram',request),{...request,action:'applyProgram'});
+    async function preview(clean){
+      const request={revision:selected.revision,graph:clean,mode};
+      const stamp=epoch;
+      const result=await call('previewGraph',request);
+      if(stamp!==epoch)throw Error('Draft changed. Preview again.');
+      showReview(result,{...request,action:'applyGraph'});
+    }
+    controls.append(btn('Preview node changes',()=>preview(read())));
+    controls.append(btn('Preview Kaiso source',async()=>{
+      if(editing==='nodes')throw Error('Preview your node edits first.');
+      const request={revision:selected.revision,program:code.value,mode};
+      const stamp=epoch,result=await call('previewProgram',request);
+      if(stamp!==epoch)throw Error('Draft changed. Preview again.');
+      showReview(result,{...request,action:'applyProgram'});
     }));
-    const section=el('details');section.append(el('summary','Lightek source'),code);
-    detail.append(cards,section,controls,review);
+    const section=el('details');section.open=fresh;section.append(el('summary','Kaiso source'),code);
+    const guide=el('details'),picker=el('select'),reference=el('div');
+    picker.setAttribute('aria-label','Kaiso object type');
+    guide.append(el('summary','Kaiso field reference'),picker,reference);
+    const inspector=el('details');
+    inspector.append(el('summary','Node inspector'),cards);
+    const tools=el('div',undefined,'lom-controls'),operations=el('select'),description=el('small');
+    operations.setAttribute('aria-label','Kaiso node library');
+    main.append(boardHost);
+    side.append(syncStatus,controls,review,inspector,section,tools,description,guide);
+    detail.append(work);
+    inspector.open=!fresh;section.open=true;
+    const help=await call('kaisoHelp',{revision:selected.revision});
+    for(const [key,m] of Object.entries(help.methods).sort(([a],[b])=>a.localeCompare(b))){
+      if(selected.kind==='Editorial.Sequence'&&!m.sequence)continue;
+      operations.add(new Option(key+' · '+m.kind,key));
+    }
+    operations.onchange=()=>description.textContent=help.methods[operations.value].description;
+    operations.onchange();
+    const functionName=el('input');functionName.value=graph.name;
+    functionName.setAttribute('aria-label','Kaiso function name');
+    functionName.onchange=()=>{graph.name=functionName.value;clear();};
+    tools.append(functionName,operations,btn('Add node',()=>{
+      const next=addOperation(read(),help,operations.value,pin);
+      editGraph(next);
+    }));
+    if(fresh){
+      const parsed=await call('syncKaiso',{revision:selected.revision,program:code.value});
+      graph=parsed.graph;
+    }
+    if(help.objects){
+      inspector.insertBefore(btn('Show all nodes',()=>{
+        for(const card of cards.children){card.hidden=false;card.classList.remove('selected-node');}
+        for(const node of boardHost.querySelectorAll('.active-node'))node.classList.remove('active-node');
+      }),cards);
+      const focusNode=id=>{
+        inspector.open=true;
+        for(const card of cards.children){
+          card.hidden=card.dataset.binding!==id;
+          card.classList.toggle('selected-node',!card.hidden);
+        }
+        const start=code.value.indexOf('let '+id+' =');
+        if(start>=0)code.setSelectionRange(start,code.value.indexOf('\n',start));
+        inspector.scrollIntoView({block:'nearest'});
+      };
+      board=mountBoard(boardHost,{help,pin,fresh,read,preview,el,btn,report,focusNode});
+      board.draw(graph);
+      if(!fresh){
+        const saved=await call('open');
+        board.show(saved.document);
+        const screening=el('section');boardHost.after(screening);
+        if(desktopRender&&saved.document.stage3d&&saved.document.use3D!==false){
+          for(const mode of canEncode?['still','clip']:['still']){
+            controls.append(btn(mode==='still'?'Render current frame':'Render stage clip',async()=>{
+              if(modified)throw Error('Apply your preview to render the saved revision.');
+              const snapshot=await call('open');
+              if(snapshot.project.head!==selected.head)throw Error('Reopen the latest project revision.');
+              const t=board.time(),stamp=epoch;
+              const state=el('p','Rendering revision '+selected.revision+' at '+t.toFixed(2)+' s');
+              screening.replaceChildren(state);
+              const active=()=>screening.isConnected&&dialog.hasAttribute('open')&&stamp===epoch;
+              const media=await desktopRender({snapshot,time:t,mode,active,progress:(i,n)=>{state.textContent='Frame '+i+' / '+n;}});
+              if(!active())return;
+              const player=el(mode==='still'?'img':'video');
+              const url=URL.createObjectURL(media);player.src=url;player.controls=true;player.style.width='100%';
+              const cleanup=new MutationObserver(()=>{if(!player.isConnected){URL.revokeObjectURL(url);cleanup.disconnect();}});
+              cleanup.observe(detail,{childList:true,subtree:true});
+              screening.replaceChildren(player,el('small','Studio stage · revision '+selected.revision+' · '+t.toFixed(2)+' s'),
+                btn('Save render',()=>downloadFile(media,mode==='still'?'Studio-frame.png':'Studio-clip.mp4')));
+              screening.scrollIntoView({block:'nearest'});
+            }));
+          }
+        }else for(const mode of help.stageRender??[])controls.append(btn(mode==='clip'?'Render stage clip':'Render current frame',async()=>{
+          if(modified)throw Error('Apply the preview before rendering this edit.');
+          const time=board.time();
+          let job=await call('filmStart',{revision:selected.revision,provider:'stage',time,mode});
+          const progress=el('p','Rendering saved revision '+selected.revision);
+          screening.replaceChildren(progress);
+          while(job.status==='rendering'){
+            await new Promise(resolve=>setTimeout(resolve,750));
+            job=await send({action:'filmJob',job:job.job});
+            if(job.progress?.frames)progress.textContent='Frame '+job.progress.frame+' / '+job.progress.frames;
+            if(!screening.isConnected)return;
+          }
+          if(job.status!=='completed')throw Error(job.error??job.status);
+          const file=mode==='clip'?'master.mp4':'preview.png';
+          const {mime,data}=await send({action:'filmArtifact',job:job.job,file});
+          const media=el(mode==='clip'?'video':'img');
+          media.controls=true;media.style.width='100%';media.src='data:'+mime+';base64,'+data;
+          screening.replaceChildren(media,el('small',job.receipt.renderer+' · revision '+job.revision));
+        }));
+      }
+    }
+    drawCards();
+    mountKaisoHelp(section,code,help.methods,help.objects);
+    if(help.links?.length){
+      const links=el('details');links.open=true;
+      links.append(el('summary','Live property links'));
+      const path=ref=>{
+        const [name,root]=Object.entries(help.objects).find(([,o])=>o.kind===ref.category&&o.id===ref.bind)??[ref.bind];
+        const slot=Object.entries(root?.members.rig?.members.materials?.members??{}).find(([,m])=>m.slot===ref.slot);
+        return name+(ref.slot===undefined?'':'.rig.materials.'+(slot?.[0]??ref.material))+'.'+ref.field;
+      };
+      for(const {source,target,scale=1,offset=0} of help.links)
+        links.append(el('p',path(target)+' ← '+path(source)+' × '+scale+' + '+offset));
+      section.insertBefore(links,code);
+    }
+    const {definition,selectors}=await send({action:'realismSchema'});
+    for(const name of Object.keys(definition.objects))picker.add(new Option(name,name));
+    picker.onchange=()=>{
+      const name=picker.value;
+      reference.replaceChildren(el('p',definition.schema+' · '+selectors[name]));
+      for(const [key,s] of Object.entries(definition.objects[name].props)){
+        const description=[s.type,s.unit,s.animatable?'keyable':'',
+          s.min!==undefined?'limits '+s.min+' to '+s.max:'',
+          s.plausible?'suggested '+s.plausible.join(' to '):'',
+          s.enum?.join(', '),s.default!==undefined?'default '+JSON.stringify(s.default):''].filter(Boolean);
+        reference.append(el('strong',key),el('small',description.join(' · ')));
+        if(s.note)reference.append(el('p',s.note));
+      }
+    };
+    picker.onchange();
   }
   async function inspect(id){
     const item=await call('inspect',{object:id});
@@ -178,15 +641,8 @@ export function installObjectBrowser({send,current,open,flush,recover,exportCopy
     }
     detail.append(fields);
     const target=current();
-    if(item.type==='Character.Instance'&&target?.kind==='Studio.Project'&&target.id!==selected.id){
-      detail.append(btn('Reuse in open production',async()=>{
-        const payload={project:target.id,revision:target.revision,sourceProject:selected.id,sourceCommit:selected.head,
-          sourceObject:item.id,sourceVersion:item.version};
-        const preview=await send({action:'previewReuse',...payload});
-        validate(preview.document);
-        const result=await send({action:'reuse',...payload,newId:preview.newId});
-        await open(result);await list(result.project.id);msg('Character copied from the pinned source revision.');
-      }));
+    if(['Character.Instance','Stage.Object'].includes(item.type)&&target?.kind==='Studio.Project'&&target.id!==selected.id){
+      detail.append(btn('Reuse in open production',()=>copyObject(selected,item)));
     }
     if(item.inheritance){
       const p=item.inheritance.source;
@@ -214,5 +670,13 @@ export function installObjectBrowser({send,current,open,flush,recover,exportCopy
   dialog.querySelector('[data-lom=refresh]').onclick=run(async()=>{await flush();await list(selected?.id);});
   dialog.querySelector('[data-lom=import]').onclick=()=>{dialog.close();document.getElementById('project-file').click();};
   dialog.querySelector('[data-lom=copy]').onclick=run(async()=>{await exportCopy();msg('Portable project copy requested.');});
-  return {open:()=>button.click()};
+  async function reviewOriginal(id){
+    await flush();
+    const {project}=await send({action:'openOriginal',id});
+    selected=(await send({action:'fork',project:project.id,revision:project.revision,title:'Granny · Mac editing review'})).project;
+    dialog.showModal();
+    await composition();
+    return dialog;
+  }
+  return {reviewOriginal,open:()=>button.click(),assets:run(async()=>{await flush();dialog.showModal();await assets();})};
 }

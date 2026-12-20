@@ -52,7 +52,7 @@ export function triangulate(mesh, face) {
     result.push([polygon[(ear + polygon.length - 1) % polygon.length], polygon[ear], polygon[(ear + 1) % polygon.length]]);
     polygon.splice(ear, 1);
   }
-  if (area(...polygon) <= 1e-9) throw new Error('A face contains a collapsed triangle.');
+  if (area(...polygon) <= 1e-12) throw new Error('A face contains a collapsed triangle.');
   return [...result, polygon];
 }
 
@@ -60,7 +60,7 @@ const cache = new WeakMap();
 function analyze(mesh) {
   if (cache.has(mesh)) return cache.get(mesh);
   if (!mesh || !Array.isArray(mesh.points) || !Array.isArray(mesh.edges) || !Array.isArray(mesh.faces) ||
-      mesh.points.length > 6000 || mesh.edges.length > 12000 || mesh.faces.length > 12000 ||
+      mesh.points.length > 20000 || mesh.edges.length > 12000 || mesh.faces.length > 40000 ||
       mesh.points.some(p => !Array.isArray(p) || p.length !== 3 || p.some(n => !Number.isFinite(n) || Math.abs(n) > 12))) {
     throw new Error('Invalid mesh or modeling limits exceeded.');
   }
@@ -94,7 +94,7 @@ function analyze(mesh) {
       incidences.set(k, count);
     }
     const parts = triangulate(mesh, face);
-    if (triangles.length + parts.length > 12000) throw new Error('A modeling mesh supports up to 12,000 triangles.');
+    if (triangles.length + parts.length > 40000) throw new Error('A modeling mesh supports up to 40,000 triangles.');
     triangles.push(...parts.map(ids => ({ids, face: i})));
   }
   const result = {triangles, surface: triangles.flatMap(({ids}) => ids.flatMap(id => mesh.points[id]))};

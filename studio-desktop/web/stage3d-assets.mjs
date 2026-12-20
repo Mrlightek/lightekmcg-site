@@ -65,7 +65,7 @@ export function parseGLB(buffer) {
     if(!nodes[child]||nodes[child].parent!==-1)throw new Error('Invalid GLB node hierarchy.');
     nodes[child].parent=i;
   }));
-  let triangleCount=0;
+  let triangleCount=0,morphVertices=0;
   const parts=[];
   const skins=(data.skins??[]).map(s=>({joints:s.joints,bind:s.inverseBindMatrices===undefined?
     s.joints.map(()=>identity):read(s.inverseBindMatrices,'MAT4')}));
@@ -82,7 +82,21 @@ export function parseGLB(buffer) {
       const uv=p.attributes.TEXCOORD_0===undefined?null:read(p.attributes.TEXCOORD_0,'VEC2');
       const joints=node.skin===undefined?null:read(p.attributes.JOINTS_0,'VEC4');
       const weights=node.skin===undefined?null:read(p.attributes.WEIGHTS_0,'VEC4');
-      parts.push({node:nodeIndex,skin:node.skin,points,normals,indices,uv,joints,weights,
+      // Preserve named position deltas in Studio's editable expression format.
+      const targets=p.targets??[];
+      if(!Array.isArray(targets)||targets.length>32)throw Error('Use up to 32 morphs per primitive.');
+      const morphs=[];
+      for(const [i,target] of targets.entries()){
+        if(target.POSITION===undefined)continue;
+        morphVertices+=points.length;
+        if(morphVertices>400000||data.accessors?.[target.POSITION]?.count!==points.length)
+          throw Error('Check the number of GLB morph vertices.');
+        const name=String(data.meshes[node.mesh].extras?.targetNames?.[i]??('Shape '+(i+1))).trim().slice(0,100);
+        const deltas=read(target.POSITION,'VEC3');
+        if(!name||deltas.some(d=>d.some(v=>Math.abs(v)>2)))throw Error('Invalid GLB morph data.');
+        morphs.push({name,deltas});
+      }
+      parts.push({...(morphs.length?{morphs}:{}),node:nodeIndex,skin:node.skin,points,normals,indices,uv,joints,weights,
         material:p.material});
     }
   }
@@ -110,7 +124,7 @@ export function parseGLB(buffer) {
   };
   const materials=(data.materials??[]).slice(0,64).map((m,i)=>{
     const p=m.pbrMetallicRoughness??{};
-    return {name:String(m.name??'Material '+(i+1)).slice(0,100),base:p.baseColorFactor??[1,1,1,1],metallic:p.metallicFactor??1,roughness:p.roughnessFactor??1,
+    return {...(m.extras?.weaveRepeat?{weaveRepeat:m.extras.weaveRepeat}:{}),...(['silver','linen','cotton','pinna','complexion'].includes(m.extras?.studioSurface)?{surfaceType:m.extras.studioSurface}:{}),...(m.extensions?.KHR_materials_unlit?{traceUnlit:true}:{}),name:String(m.name??'Material '+(i+1)).slice(0,100),base:p.baseColorFactor??[1,1,1,1],metallic:p.metallicFactor??1,roughness:p.roughnessFactor??1,
       baseMap:image(p.baseColorTexture),surfaceMap:image(p.metallicRoughnessTexture),normalMap:image(m.normalTexture)};
   });
   const rig={nodes,skins,parts,clips,materials};
@@ -126,7 +140,7 @@ export function parseGLB(buffer) {
 }
 
 const numbers=(array,length)=>Array.isArray(array)&&array.length===length&&array.every(v=>Number.isFinite(v)&&Math.abs(v)<=1e9);
-export const textureURL=value=>typeof value==='string'&&value.length<=2_700_000&&/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(value);
+export const textureURL=value=>typeof value==='string'&&value.length<=3_000_000&&/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(value);
 export function validateRig(r) {
   if(!r||!Array.isArray(r.nodes)||!r.nodes.length||r.nodes.length>256||!Array.isArray(r.skins)||
     !Array.isArray(r.parts)||!r.parts.length||r.parts.length>128||!Array.isArray(r.materials)||r.materials.length>64||
@@ -150,7 +164,7 @@ export function validateRig(r) {
       !Array.isArray(p.indices)||p.indices.length%3||p.indices.some(i=>!Number.isInteger(i)||i<0||i>=p.points.length)||
       (p.normals!=null&&(!Array.isArray(p.normals)||p.normals.length!==p.points.length||!p.normals.every(v=>numbers(v,3))))||
       (p.material!==undefined&&(!Number.isInteger(p.material)||!r.materials[p.material]))||
-      (p.uv!==null&&(!Array.isArray(p.uv)||p.uv.length!==p.points.length||!p.uv.every(v=>numbers(v,2)))))
+      (p.uv!=null&&(!Array.isArray(p.uv)||p.uv.length!==p.points.length||!p.uv.every(v=>numbers(v,2)))))
       throw new Error('Invalid character mesh.');
     triangles+=p.indices.length/3;
     if(p.skin!==undefined){
@@ -172,15 +186,16 @@ export function validateRig(r) {
     }
   }
   for(const m of r.materials){
-    if(!m||!numbers(m.base,4)||!Number.isFinite(m.roughness)||!Number.isFinite(m.metallic)||
+    if(!m||(m.weaveRepeat!==undefined&&(!numbers(m.weaveRepeat,2)||m.weaveRepeat.some(n=>n<=0||n>500)))||
+      (m.surfaceType!==undefined&&!['silver','linen','cotton','pinna','complexion'].includes(m.surfaceType))||(m.traceUnlit!==undefined&&typeof m.traceUnlit!=="boolean")||!numbers(m.base,4)||!Number.isFinite(m.roughness)||!Number.isFinite(m.metallic)||
       ['baseMap','surfaceMap','normalMap'].some(key=>m[key]!==undefined&&!textureURL(m[key])))throw new Error('Invalid character material.');
   }
-  if(!triangles||triangles>60_000||r.fit&&(!numbers(r.fit.center,3)||!Number.isFinite(r.fit.size)||r.fit.size<=0||
+  if(!triangles||triangles>90_000||r.fit&&(!numbers(r.fit.center,3)||!Number.isFinite(r.fit.size)||r.fit.size<=0||
       !Number.isFinite(r.fit.bottom)))throw new Error('Invalid character bounds.');
   return triangles;
 }
 
-function interpolate(channel,time) {
+export function interpolate(channel,time) {
   const {times,values,mode,path}=channel,cubic=mode==='CUBICSPLINE';
   let left=0,right=times.length;
   while(left+1<right){const mid=(left+right)>>1;if(times[mid]<=time)left=mid;else right=mid;}
@@ -243,7 +258,7 @@ export function solveRigPose(rig,clip,time,pose,poses,ik=[],yaws,blend) {
   for(const c of channels)offsets[c.node][c.path]=interpolate(c,playhead);
   if(blend){
     const second=rig.clips[blend.clip]?.channels??[], next=rig.nodes.map(()=>({}));
-    const span=second.reduce((max,c)=>Math.max(max,c.times.at(-1)),0);
+    const span=second.reduce((max,c)=>Math.max(max,c.times[c.times.length-1]),0);
     const t=span&&time>span?time%span:Math.max(0,time);
     for(const c of second)next[c.node][c.path]=interpolate(c,t);
     for(const [i,node] of rig.nodes.entries())for(const [path,fallback] of Object.entries({translation:[0,0,0],rotation:[0,0,0,1],scale:[1,1,1]})){
@@ -310,7 +325,21 @@ export function poseRig(rig,clip,time,pose,poses,morphWeights={},ik=[],yaws,blen
       return rig.fit?p.map((v,axis)=>(v-rig.fit.center[axis])/rig.fit.size):p;
     });
     let directions=null;
-    if(part.normals&&!activeMorphs.length){
+    if(part.normals&&activeMorphs.length){
+      // Positions already include skinning. Retain smooth shared vertices on
+      // moving surfaces and the authored splits on hard edges.
+      directions=points.map(()=>[0,0,0]);
+      for(let k=0;k<part.indices.length;k+=3){
+        const a=part.indices[k],b=part.indices[k+1],c=part.indices[k+2];
+        const p=points[a],u=points[b].map((v,j)=>v-p[j]),v=points[c].map((w,j)=>w-p[j]);
+        const n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
+        for(const i of [a,b,c])for(let j=0;j<3;j++)directions[i][j]+=n[j];
+      }
+      directions=directions.map(n=>{
+        const length=Math.hypot(...n);
+        return length>1e-14?n.map(value=>value/length):[0,0,1];
+      });
+    }else if(part.normals){
       const worldNormal=normalMatrix(placement), jointNormals=palette?.map(normalMatrix);
       directions=part.normals.map((normal,i)=>{
         if(!jointNormals)return worldNormal(normal);
@@ -331,7 +360,7 @@ export function curveAt(keys,time){
   for(let i=1;i<keys.length;i++)if(time<=keys[i].time){
     const a=keys[i-1],b=keys[i];return a.value+(b.value-a.value)*(time-a.time)/(b.time-a.time);
   }
-  return keys.at(-1).value;
+  return keys[keys.length-1].value;
 }
 // Viewport and native renderer consume the same canonical performance curves.
 export function poseRigForObject(object,time){

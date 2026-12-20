@@ -33,7 +33,7 @@ export function validateCamera3D(camera) {
   return camera&&finite(camera.azimuth,-180,180)&&finite(camera.elevation,-15,85)
     &&finite(camera.distance,1,30)&&finite(camera.targetX,-12,12)
     &&finite(camera.targetY,0,12)&&finite(camera.targetZ,-12,12)
-    &&(camera.zoomTo===undefined||finite(camera.zoomTo,8,600))
+    &&(camera.zoomTo===undefined||finite(camera.zoomTo,8,800))
     &&(camera.grip===undefined||own(gripNames,camera.grip))
     &&['travelX','travelY','travelZ'].every(key=>camera[key]===undefined||finite(camera[key],-12,12))
     &&(camera.aperture===undefined||finite(camera.aperture,.7,32))
@@ -52,7 +52,8 @@ export function validateStage3D(stage,duration=60) {
      !color(stage.floor)||!color(stage.sky)||!finite(stage.light,0,100)){
     throw new Error('The 3D stage has invalid settings.');
   }
-  if((stage.floorGrid!==undefined&&typeof stage.floorGrid!=='boolean')||
+  if((stage.backdrop!==undefined&&!['coast','plain'].includes(stage.backdrop))||
+    (stage.floorGrid!==undefined&&typeof stage.floorGrid!=='boolean')||
     (stage.shadows!==undefined&&typeof stage.shadows!=='boolean')||
     (stage.gobo!==undefined&&!['none','window','blinds','foliage','image'].includes(stage.gobo))||
     (stage.goboImage!==undefined&&!textureURL(stage.goboImage))||
@@ -74,7 +75,7 @@ export function validateStage3D(stage,duration=60) {
       ||!finite(object.x,-12,12)||!finite(object.y,-6,12)||!finite(object.z,-12,12)
       ||!finite(object.rotation,-180,180)||!finite(object.width,.05,12)||!finite(object.height,.05,12)
       ||!finite(object.depth,.05,12)||!color(object.color)||!finite(object.roughness,0,1)
-      ||!finite(object.metallic,0,1))throw new Error('A 3D object has invalid placement or material settings.');
+      ||!finite(object.metallic,0,1)||(object.emission!==undefined&&!finite(object.emission,0,4)))throw new Error('A 3D object has invalid placement or material settings.');
     ids.add(object.id);
     if(object.drop!==undefined&&(!object.drop||!finite(object.drop.start,0,duration)||
       !finite(object.drop.gravity,.1,30)||object.y<0))throw new Error('A drop needs a valid cue, gravity and starting elevation.');
@@ -155,7 +156,7 @@ export function validateStage3D(stage,duration=60) {
       triangles+=mesh.length/9;
     }
   }
-  if(triangles>triangleLimit)throw new Error('A 3D scene supports up to 120,000 mesh triangles.');
+  if(triangles>160_000)throw new Error('A 3D scene supports up to 160,000 mesh triangles.');
   for(const object of stage.objects){
     const constraint=object.motion?.constraint;
     if(constraint!==undefined&&(!constraint||!['tether','rod'].includes(constraint.kind)||

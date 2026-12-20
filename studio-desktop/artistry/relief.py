@@ -2,10 +2,10 @@
 import numpy as np
 from PIL import Image
 
-def illuminate(image, shapes, draw, scale):
+def illuminate(image, shapes, draw, scale, rig=None, layer=None):
     strokes=[s for s in shapes if s.get("lift")]
     box=image.getbbox()
-    if not strokes or not box:return image
+    if (not strokes and not rig) or not box:return image
     x,y,r,b=box
     if min(r-x,b-y)<2:return image
     z=np.zeros((b-y,r-x),np.float32)
@@ -30,6 +30,7 @@ def illuminate(image, shapes, draw, scale):
         z+=np.asarray(smooth)*(stroke["lift"]/255)
     dy,dx=np.gradient(z,1/scale)
     nz=1/np.sqrt(1+dx*dx+dy*dy)
+    if rig:return rig.surface(image,box,layer,scale,-dx*nz,-dy*nz,nz)
     key=np.clip((.68*dx+.64*dy+.36)*nz,0,1)
     rim=np.maximum(0,(-.92*dx+.28*dy-.18)*nz)**3
     sheen=np.maximum(0,(.41*dx+.39*dy+.82)*nz)**16

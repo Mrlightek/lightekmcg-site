@@ -7,6 +7,8 @@ from .render import render_review,affine,face_overlay,validate
 from .portrait import head,g,sat
 from .loft import sample
 
+from .light import VERANDA
+
 def veranda(size):
     # Dawn through the veranda, shallow-focus foliage and distant hillside homes.
     w,h=size
@@ -21,7 +23,7 @@ def veranda(size):
     for i in range(4):
         top=.34+i*.095
         pts=[(x,int(h*(top+.048*math.sin(7*x/w+i*5)+.027*math.sin(x/w*16+i)))) for x in range(w)]
-        d.polygon([(0,h),*pts,(w,h)],[(100,118,120),(60,99,104),(40,81,84),(17,51,55)][i])
+        d.polygon([(0,h),*pts,(w,h)],[(100,118,120),(60,99,104),(40,81,84),VERANDA.sea][i])
         for _ in range(80):
             x=int(rng.uniform(0,w));y=pts[x][1]+rng.uniform(0,.11)*h
             d.rectangle((x,y,x+w*.019,y+.016*h),rng.choice(['#96988c','#c4a578','#5d7975']))

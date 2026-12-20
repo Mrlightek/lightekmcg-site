@@ -4,6 +4,7 @@ import numpy as np
 from PIL import Image,ImageDraw,ImageColor,ImageFilter,ImageChops
 from .contract import path_tokens,validate
 from .relief import illuminate
+from .light import for_document
 S=2
 def contours(d):
     result=[];pts=[];p=np.array([0.,0.]);start=p
@@ -107,7 +108,7 @@ def compile_character(doc,preview_only=False):
             draw_shape(img,s,(w,h))
             if i==0 and l.get("clipBase"):coverage=img.getchannel("A")
         if l.get("clipBase"):img.putalpha(ImageChops.multiply(img.getchannel("A"),coverage))
-        img=illuminate(img,shapes,draw_shape,S)
+        img=illuminate(img,shapes,draw_shape,S,for_document(doc) if "loft" not in l else None,l)
         m=transform(l["id"]);m=m.copy();m[:2,2]*=S
         if not np.allclose(m,np.eye(3)):
             inv=np.linalg.inv(m);img=img.transform(size,Image.Transform.AFFINE,tuple(inv[:2].flatten()),Image.Resampling.BICUBIC)
@@ -187,7 +188,7 @@ def render_review(doc,crop,transparent=False,omit=()):
             draw_shape(img,shape,(w,h))
             if i==0 and l.get("clipBase"):coverage=img.getchannel("A")
         if l.get("clipBase"):img.putalpha(ImageChops.multiply(img.getchannel("A"),coverage))
-        img=illuminate(img,l["shapes"],draw_shape,S)
+        img=illuminate(img,l["shapes"],draw_shape,S,for_document(doc) if "loft" not in l else None,l)
         m=transform(l["id"]).copy();m[:2,2]*=S
         if not np.allclose(m,np.eye(3)):img=img.transform(full,Image.Transform.AFFINE,tuple(np.linalg.inv(m)[:2].flatten()),Image.Resampling.BICUBIC)
         im=img.crop((x*S,y*S,(x+cw)*S,(y+ch)*S))

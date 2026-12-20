@@ -113,6 +113,9 @@ def face(p,k,top=-100,bottom=112,depth_out=None,clay=False,target=None):
         if painted:
             topEdge=-(7.9+1.7*m['openEye']+.65*pitch)*w**.75+1.25*g(h-.7,.23)*w
             bottomEdge=(7.4-3.4*m['squint']-.2*pitch)*w**.76
+        if tissue.get('lightRig'):
+            topEdge+=(.49+.51*m['squint']+.31*side)*w
+            bottomEdge-=(.85+.19*side)*m['squint']*w
         travel=m['blink']*(bottomEdge-topEdge)
         upper=ey-topEdge-.85*travel
         lower=ey-bottomEdge+.15*travel
@@ -147,8 +150,11 @@ def face(p,k,top=-100,bottom=112,depth_out=None,clay=False,target=None):
             d+=span*(2*g(v+3,3.5)+3*g(v-4-gap,3.7)-.7*g(v,1))
             d-=1.35*g(abs(u)-1,.085)*g(v,2.8)
             d+=lid*(2.7*g(ey,8)+1.45*g(upper+2,2)-.9*g(upper+6,1.9)+1.3*g(bag+2,3))
+            if tissue.get('lightRig'):
+                d-=.95*m['zygomaticus']*g(abs(u)-1,.075)*g(v,2.3)
+                d+=(m['mentalis']+.7*m['zygomaticus'])*g(x,13)*g(y-66,5)
             d+=1.5*g(x,18)*g(y-71,9)-.7*g(x,17)*g(y-63,4)
-        if target is not None:
+        if target is not None and not tissue.get("lightRig"):
             # Continue the same angular lattice behind the overhanging chin.
             ny0=np.arange(67*k,154*k,dtype='f')[:,None]/k
             nr=.65*(tissue['width'][8]+p['jaw']+5)+.006*(ny0-111)**2

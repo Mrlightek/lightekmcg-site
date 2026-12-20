@@ -107,10 +107,21 @@ def scene(p,k):
         v=y-15
         r=np.hypot((u+.07*v)/(12-4*side*s),v/30)
         z=base+5*(1-r*r)+3*g(r-.79,.13)-3*g(r-.36,.21)+2*g(u+.26*v,2)
+        if p["identity"].get("lightRig"):
+            # Extend the lobe back beneath the mandibular hinge.
+            q=u+.21*v
+            r=np.hypot(q/(12-3*side*s),v/27)
+            z=base+3+4*(1-r*r)+2.6*g(r-.8,.13)-4*g(r-.4,.25)+1.8*g(q+.23*v,2)
         b.put(r<1,z,p['skin'],.42,2,SKIN)
+        if p["identity"].get("lightRig"):u+=2
         hoop=np.hypot((u+3)/(9-4*side*s),(y-55)/18)
         dist=np.minimum(abs(hoop-1)*13,np.hypot(u+3,y-38)-2.2)
         b.put(dist<1.18,base+8+np.sqrt(np.maximum(0,1.4-dist**2)),[241,169,59],.22,0,GOLD)
+    if p["identity"].get("lightRig"):
+        from .paint import coils,turban
+        coils(b,radius,s,c)
+        turban(b,p,radius,yaw)
+        return b
     if hasattr(b,"paint"):
         from .paint import ribbons
         ribbons(b,radius,s,c)

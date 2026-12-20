@@ -19,7 +19,9 @@ def check(l):
         require(type(a) is list and len(a)==3 and all(type(c) is int and 0<=c<=255 for c in a),'Invalid pigment.')
     if 'identity' in p:
         ident=p['identity']
-        require(type(ident) is dict and set(ident)-{'ramp'}=={'width','fat','habit'},'Invalid identity.')
+        require(type(ident) is dict and set(ident)-{'ramp','lightRig'}=={'width','fat','habit'},'Invalid identity.')
+        if 'lightRig' in ident:
+            require(ident['lightRig']=='veranda','Invalid light rig.')
         if 'ramp' in ident:
             ramp=ident['ramp']
             require(type(ramp) is list and len(ramp)==4 and all(type(row) is list and len(row)==3
@@ -92,11 +94,18 @@ def build():
             if 'stroke' in shape:shape.update(feather=.75,opacity=.42)
     from .granny import L,R
     import re
-    head["offset"]=[-6,35]
+    head["offset"]=[-6,72]
+    head['rotation']=7.4
+    parts['body']['rotation']=-1.5
+    for name in ('skirt','thigh_l','thigh_r'):
+        part=parts[name]
+        part['rotation']=1.5
+        part['offset'][1]+=(part['pivot'][0]-420)*.024
+    head["loft"]["identity"]["lightRig"]="veranda"
     neck=parts['neck']
-    neck['shapes'][0]['d']="M403 465 C403 499 402 521 395 537 C386 554 363 561 333 564 Q369 615 427 626 Q490 607 519 560 C484 556 462 549 451 537 C444 518 443 492 443 465 Z"
-    neck['shapes'][0].update(fill=L(415,482,417,586,'#653427','#83412a','#965030','#9b5334'),lift=19,softness=24)
-    neck['shapes'][1].update(opacity=.27,lift=4)
+    # One continuous skin surface from behind the jaw to under the bodice.
+    neck['shapes']=[dict(id="neck",d="M385 490 Q394 540 387 544 C370 555 340 551 314 568 Q370 613 424 630 Q487 610 535 567 C487 552 474 555 459 544 Q452 533 461 490 Z",
+                         fill=L(401,526,431,603,"#713024","#a85232","#b6653b"),lift=10,softness=23)]
     for side in ('l','r'):
         left=side=='l'
         upper,fore,palm,shoe=[parts[k+'_'+side] for k in ('arm','forearm','hand','foot')]
@@ -133,7 +142,7 @@ def build():
             if shape['id'].startswith(('stem','flower','leaf')):shape['opacity']=.14
     parts['body']['shapes'][3]['fill']=L(330,564,520,590,'#b97c37','#f2c781','#9b642d')
     # Neckline and pendant trace the clavicles and sternum.
-    chain='M398 541 Q401 571 423 592 Q446 573 448 541'
+    chain='M380 539 Q390 567 423 587 Q457 564 465 538'
     neck['shapes']+= [
         dict(id='chainShadow',d=chain,stroke='#381a1b',width=4,feather=2,opacity=.66),
         dict(id='chain',d=chain,stroke=L(376,550,479,565,'#ce8d46','#ffe192','#b87b31','#efb556'),width=1.7),
@@ -168,6 +177,16 @@ def build():
                 parts['body']['shapes'].append(dict(id=('sprigL' if side<0 else 'sprigR')+str(i+12*j),
                     d=f'M{x} {y} Q{x+side*9} {y-4} {x+side*3} {y-9} Q{x-side*4} {y-7} {x} {y} Z',
                     fill='#ffe6a2' if j==0 else '#daaa58',opacity=.84,feather=.38))
+    parts['arm_l']['shapes'][0]['d']='M333 555 C294 560 250 587 228 626 C209 666 202 720 203 754 Q247 787 293 762 C288 712 319 694 305 651 Q296 604 333 555 Z'
+    for name in ('arm_l','arm_r'):
+        parts[name]['shapes'][1].update(opacity=.57,feather=4,lift=7,softness=10)
+    from .granny import ellipse
+    for layer in doc['surfaces']:
+        layer['finish']=dict(grain=0,weave=.08 if layer['id'] in ('body','skirt') else 0)
+    for item in parts['body']['shapes']:
+        if item['id'].startswith('sprig'):
+            cx,cy=map(float,item['d'][1:].split(' Q')[0].split())
+            item.update(d=ellipse(cx,cy,4.8,4.8),fill=R(cx,cy,4.8,4.8,'#ffdd88','#ffc767','#ae5921'),opacity=1)
     head["loft"]["keys"]=recognition()
     return doc
 def recipe():

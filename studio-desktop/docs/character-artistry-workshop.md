@@ -89,3 +89,11 @@ Choose **Granny · sculpted performance**, select the head and expand **Painted 
 The optional four triples in `identity.ramp` select the painted proportions and material treatment together. Older tissue portraits omit this property and retain their original proportions and lighting. The painted head uses the shared depth and normal buffer, with washes and graphic features anchored to facial coordinates. The bounce tint represents the veranda. The existing vector wardrobe and body keep their own material treatment.
 
 Run `python3 test/painted-portrait.py /tmp` to make a review sheet and print patch values. It samples a frontal 3.4 s pose at two pixels per millimetre. Review the neutral Lambert image, the painted result and a blur with radius 5% of face width. Review the skin, silver hair and satin separately. Use the shot camera to check turns and the collar transition. The numeric checks cover the default palette only.
+
+### Veranda lighting
+
+The sculpted Granny preset saves `identity.lightRig` as `veranda`. The preset uses the same key, cool fill, left rim and background bounce for the portrait and editable body surfaces. The camera and baked plates use the local CPU renderer. Existing painted files without the new setting retain their previous appearance. Start with the updated preset or open the new character file to use the revised geometry and neck attachment.
+
+The neck and exposed chest share the neck surface under the head. Edit the neck contour there. The warm chin shadow is anchored to the authored rest pose. Check the contact after large head or torso edits. Body relief uses the artwork's lift strokes and garment folds. The head, hair and wrap share a depth buffer. Each spherical neckline bead has an editable radial fill.
+
+Run `python3 test/veranda-light.py` for the new preset. Check the actual picture at shot size, in silhouette, with the face covered and mirrored. Compare the lit and shaded color patches on the frontal pose before judging a palette change.

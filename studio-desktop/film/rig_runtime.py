@@ -132,7 +132,7 @@ def joint_position(obj,worlds,index,time,offset=(0,0,0)):
     m=placement(obj,time)
     return m[:3,:3]@v+m[:3,3]
 
-class Cloth:
+class BulletCloth:
     """A real Bullet deformable body with moving pinned nodes and body colliders."""
     def __init__(self,obj,part,worlds,folder):
         import pybullet as pb
@@ -156,22 +156,112 @@ class Cloth:
                 body=pb.createMultiBody(0,-1,basePosition=v[idx],physicsClientId=p)
                 pb.createSoftBodyAnchor(self.soft,int(self.order[idx]),body,-1,physicsClientId=p)
                 self.anchors.append((idx,body))
+            floor=pb.createCollisionShape(pb.GEOM_PLANE,planeNormal=[0,1,0],physicsClientId=p)
+            pb.createMultiBody(0,floor,physicsClientId=p)
             self.colliders=[]
             for c in cfg.get("colliders",[]):
-                shape=pb.createCollisionShape(pb.GEOM_SPHERE,radius=c["radius"],physicsClientId=p)
-                body=pb.createMultiBody(0,shape,basePosition=joint_position(obj,worlds,c["joint"],0,c.get("offset",[0,0,0])),physicsClientId=p)
-                self.colliders.append((c["joint"],body,c.get("offset",[0,0,0])))
+                start=joint_position(obj,worlds,c["joint"],0,c.get("offset",[0,0,0]))
+                end=joint_position(obj,worlds,c["toJoint"],0) if "toJoint" in c else start
+                length=float(np.linalg.norm(end-start))
+                shape=pb.createCollisionShape(pb.GEOM_CAPSULE if length>1e-6 else pb.GEOM_SPHERE,radius=c["radius"],height=max(0,length),physicsClientId=p)
+                q=self.capsule_rotation(start,end)
+                body=pb.createMultiBody(0,shape,basePosition=(start+end)*.5,baseOrientation=q,physicsClientId=p)
+                self.colliders.append((c,body))
+            self.previous=v.copy()
+            self.previous_colliders=[self.collider_pose(c,worlds,0) for c,_ in self.colliders]
             for _ in range(36):pb.stepSimulation(physicsClientId=p)
             self.t=0
         except Exception:
             pb.disconnect(p);raise
+    @staticmethod
+    def capsule_rotation(start,end):
+        axis=np.asarray(end)-start;length=np.linalg.norm(axis)
+        if length<1e-9:return [0,0,0,1]
+        d=axis/length;cross=np.cross([0,0,1],d)
+        if d[2]<-.999999:return [1,0,0,0]
+        return quaternion([*cross,1+d[2]]).tolist()
+    def collider_pose(self,c,worlds,time):
+        start=joint_position(self.obj,worlds,c["joint"],time,c.get("offset",[0,0,0]))
+        end=joint_position(self.obj,worlds,c["toJoint"],time) if "toJoint" in c else start
+        return (start+end)*.5,np.array(self.capsule_rotation(start,end))
     def step(self,obj,time,worlds,vertices):
         pb,p=self.pb,self.pid
-        for idx,body in self.anchors:pb.resetBasePositionAndOrientation(body,vertices[idx],[0,0,0,1],physicsClientId=p)
-        for idx,body,offset in self.colliders:pb.resetBasePositionAndOrientation(body,joint_position(obj,worlds,idx,time,offset),[0,0,0,1],physicsClientId=p)
-        for _ in range(max(0,round((time-self.t)*240))):pb.stepSimulation(physicsClientId=p)
-        self.t=time
+        newcoll=[self.collider_pose(c,worlds,time) for c,_ in self.colliders]
+        steps=max(1,round((time-self.t)*240))
+        for step in range(steps):
+            a=(step+1)/steps
+            for idx,body in self.anchors:
+                pb.resetBasePositionAndOrientation(body,self.previous[idx]*(1-a)+vertices[idx]*a,[0,0,0,1],physicsClientId=p)
+            for (_,body),(pos,q),(oldpos,oldq) in zip(self.colliders,newcoll,self.previous_colliders):
+                pb.resetBasePositionAndOrientation(body,oldpos*(1-a)+pos*a,slerp(oldq,q,a).tolist(),physicsClientId=p)
+            pb.stepSimulation(physicsClientId=p)
+        self.previous=vertices.copy();self.previous_colliders=newcoll;self.t=time
         v=np.array(pb.getMeshData(self.soft,-1,flags=pb.MESH_DATA_SIMULATION_MESH,physicsClientId=p)[1])[self.order]
-        req(np.isfinite(v).all(),"Cloth solver produced non-finite vertices.")
+        req(np.isfinite(v).all() and np.max(np.linalg.norm(v-vertices,axis=1))<2,"Bullet cloth became physically unstable; reduce stiffness or choose position-based cloth.")
         return v
     def close(self):self.pb.disconnect(self.pid)
+
+class PositionCloth:
+    """Local position-based garment dynamics with explicit stretch/bend constraints.
+
+    The solver projects rest-length edges, flexion diagonals and segmented
+    body collisions, then integrates the corrected velocities. Pins follow
+    the skinned waistband. It is not a complete self-collision cloth solver.
+    """
+    def __init__(self,obj,part,worlds,folder):
+        self.obj=obj;self.part=part;self.cfg=obj["filmCloth"];v=skin(obj,0,worlds)[part]
+        self.x=v.copy();self.v=np.zeros_like(v);self.previous=v.copy();self.t=0
+        self.pins=np.asarray(self.cfg["pins"],dtype=int);self.inv=np.ones(len(v));self.inv[self.pins]=0
+        faces=np.array(obj["rig"]["parts"][part]["indices"]).reshape(-1,3)
+        edge_to_opposites={}
+        for f in faces:
+            for a,b,c in ((f[0],f[1],f[2]),(f[1],f[2],f[0]),(f[2],f[0],f[1])):edge_to_opposites.setdefault(tuple(sorted((a,b))),[]).append(c)
+        edges=list(edge_to_opposites);bend=[tuple(v) for v in edge_to_opposites.values() if len(v)==2 and v[0]!=v[1]]
+        self.constraints=[]
+        strength=self.cfg.get("stiffness",70)/100
+        for pairs,stiffness in ((edges,min(.99,.53+.5*strength)),(bend,.05+.10*strength)):
+            if not pairs:continue
+            e=np.array(pairs,dtype=int);a,b=e[:,0],e[:,1];length=np.linalg.norm(v[a]-v[b],axis=1)
+            degree=np.bincount(e.flatten(),minlength=len(v));self.constraints.append((a,b,length,stiffness,np.maximum(degree,1)))
+        self.previous_colliders=self.colliders(worlds,0)
+        # Pre-roll at rest so the skirt settles without an initial jump.
+        for _ in range(20):self.substep(v,self.previous_colliders,1/120)
+    def colliders(self,worlds,t):
+        result=[]
+        for c in self.cfg.get("colliders",[]):
+            a=joint_position(self.obj,worlds,c["joint"],t,c.get("offset",[0,0,0]))
+            b=joint_position(self.obj,worlds,c["toJoint"],t) if "toJoint" in c else a
+            result.append((a,b,c["radius"]+.004))
+        return result
+    def substep(self,pin,colliders,dt):
+        old=self.x.copy()
+        self.v[:,1]-=9.81*dt
+        self.x+=self.v*dt
+        # Fixed-step Jacobi PBD, mass weighting only free vertices.
+        for _ in range(10):
+            for a,b,rest,stiffness,degree in self.constraints:
+                d=self.x[a]-self.x[b];length=np.linalg.norm(d,axis=1);w=self.inv[a]+self.inv[b]
+                delta=d*((length-rest)/np.maximum(length,1e-8)*stiffness/np.maximum(w,1))[:,None]
+                change=np.zeros_like(self.x);np.add.at(change,a,-delta*self.inv[a,None]);np.add.at(change,b,delta*self.inv[b,None])
+                self.x+=change/degree[:,None]
+            for a,b,radius in colliders:
+                d=b-a;u=np.clip((self.x-a)@d/max(float(d@d),1e-12),0,1)
+                closest=a+u[:,None]*d;d=self.x-closest;dist=np.linalg.norm(d,axis=1)
+                inside=(dist<radius)&(self.inv>0)
+                self.x[inside]+=d[inside]*(radius/np.maximum(dist[inside],1e-8)-1)[:,None]
+            self.x[:,1]=np.maximum(self.x[:,1],.008);self.x[self.pins]=pin[self.pins]
+        self.v=(self.x-old)/dt*.94
+        self.v[self.pins]=0
+    def step(self,obj,time,worlds,vertices):
+        goals=self.colliders(worlds,time);steps=max(0,round((time-self.t)*120))
+        for s in range(steps):
+            t=(s+1)/steps
+            self.substep(self.previous*(1-t)+vertices*t,[(a*(1-t)+c*t,b*(1-t)+d*t,r) for (a,b,_),(c,d,r) in zip(self.previous_colliders,goals)],1/120)
+        self.previous=vertices.copy();self.previous_colliders=goals;self.t=time
+        self.x[self.pins]=vertices[self.pins]
+        req(np.isfinite(self.x).all() and np.max(np.linalg.norm(self.x-vertices,axis=1))<1,"Garment dynamics failed its physical bounds.")
+        return self.x.copy()
+    def close(self):pass
+
+def Cloth(obj,part,worlds,folder):
+    return (PositionCloth if obj["filmCloth"].get("solver")=="pbd" else BulletCloth)(obj,part,worlds,folder)

@@ -3654,12 +3654,12 @@ async function startStudio() {
           button('Import grayscale depth map','data-action="3d-relief-depthfile"')):'')+rigInspector(ui,object,rigState(object)):'')+
         (stage?extendedStageControls(ui,stage,selectedShot()):'')+
       (stage&&caps.lom?heading('Cinematic output',button('Render current shot locally','data-action="film-render"')+
-        button('Render review frame','data-action="film-still"')+
+        button('Render review frame','data-action="film-still"')+button('Render motion draft','data-action="film-draft"')+
         (object?.rig?.clips?.length>1?button('Blend to next animation','data-action="film-blend"'):'')+
-        (object?.rig?.parts.some(p=>p.morphs?.length)?button('Key current facial expression','data-action="film-expression"'):'')+
-        (object?.rig?button('Simulate selected garment surface','data-action="film-cloth"')+
+        (object?.rig?.parts.some(p=>p.morphs?.length)?button('Key current facial expression','data-action="film-expression"')+button('Concern','data-action="film-emotion-concern"')+button('Relief','data-action="film-emotion-relief"')+button('Gentle smile','data-action="film-emotion-smile"'):'')+
+        (object?.rig?button('Plant feet and bake body contacts','data-action="film-contact"')+button('Simulate selected garment surface','data-action="film-cloth"')+
           (object.filmCloth?button('Remove cloth simulation','data-action="film-uncloth"'):''):'')+
-        button('Set atmospheric haze','data-action="film-haze"')):'');
+        button('Set atmospheric haze','data-action="film-haze"')+button('Choose local render engine','data-action="film-engine"')):'');
   }
 
   const rigStates=new WeakMap();
@@ -5317,6 +5317,24 @@ async function startStudio() {
         obj.filmBlend={clip:((obj.clip??-1)+1)%obj.rig.clips.length,keys:[{time:0,value:0},{time:project.duration,value:1}]};
         markProject();redraw();return;
       }
+      if(key.startsWith('film-emotion-')){
+        if(!obj?.rig)throw Error('Select a rigged character.');
+        const presets={
+          concern:{'eyebrows-left-inner-up':.43,'eyebrows-right-inner-up':.37,'eyebrows-left-down':.17,'eyebrows-right-down':.2,'mouth-compression':.32,'mouth-depression':.15,'eye-left-slit':.13,'eye-right-slit':.16},
+          relief:{'eyebrows-left-inner-up':.12,'eyebrows-right-inner-up':.10,'eye-left-slit':.28,'eye-right-slit':.3,'mouth-corner-puller':.38,'mouth-open':.07},
+          smile:{'mouth-corner-puller':.58,'mouth-elevation':.17,'eye-left-slit':.2,'eye-right-slit':.24}
+        };
+        const mood=presets[key.slice('film-emotion-'.length)];if(!mood)return;
+        const names=new Set(obj.rig.parts.flatMap(p=>(p.morphs??[]).map(m=>m.name)));
+        obj.morphWeights??={};obj.filmExpressions??={};const t=time();
+        const expressionNames=new Set(Object.values(presets).flatMap(Object.keys));
+        for(const name of expressionNames){
+          if(!names.has(name))continue;
+          const value=mood[name]??0,keys=(obj.filmExpressions[name]??[]).filter(k=>Math.abs(k.time-t)>1e-6);
+          obj.morphWeights[name]=value;keys.push({time:t,value});obj.filmExpressions[name]=keys.sort((a,b)=>a.time-b.time);
+        }
+        markProject();redraw();return;
+      }
       if(key==='film-expression'){
         if(!obj?.rig)throw Error('Select a character.');
         const values=Object.entries(obj.morphWeights??{});
@@ -5328,6 +5346,16 @@ async function startStudio() {
         }
         markProject();redraw();return;
       }
+      if(key==='film-contact'){
+        if(!obj?.rig)throw Error('Select an anatomical character first.');
+        status('Solving synchronized hand and foot contacts…');
+        await lomProject.flush(true);
+        const r=await lomSend({action:'filmContactBake',project:lomProject.record.id,revision:lomProject.record.revision,object:obj.id,contact:null});
+        const receipt=r.document.stage3d.objects.find(o=>o.id===obj.id).filmContact.receipt;
+        await lomProject.bind(readProject(r.document),r.project);project=readProject(r.document);redraw();
+        status('Contact bake complete · maximum error '+(receipt.maxErrorMetres*100).toFixed(2)+' cm. Original motion retained.');
+        return;
+      }
       if(key==='film-cloth'){
         if(!obj?.rig)throw Error('Select a rig and its garment surface in Mesh and skeleton.');
         const part=Math.min(rigState(obj).part,obj.rig.parts.length-1),mesh=obj.rig.parts[part];
@@ -5335,28 +5363,35 @@ async function startStudio() {
         const ys=mesh.points.map(p=>p[1]),top=Math.max(...ys),bottom=Math.min(...ys);
         const pins=ys.map((y,i)=>[y,i]).filter(([y])=>y>=top-(top-bottom)*.08).map(([,i])=>i);
         if(!pins.length||pins.length===mesh.points.length)throw Error('Choose a garment that has a distinct top edge.');
-        const draft={...obj,filmCloth:{part,pins,mass:.18,stiffness:40,colliders:[]}};
+        const draft={...obj,filmCloth:{solver:"pbd",part,pins,mass:.18,stiffness:40,colliders:[]}};
         validateStage3D({...project.stage3d,objects:project.stage3d.objects.map(o=>o===obj?draft:o)},project.duration);
         Object.assign(obj,draft);mark();redraw();return;
       }
       if(key==='film-uncloth'){if(obj)delete obj.filmCloth;mark();redraw();return;}
+      if(key==='film-engine'){
+        const provider=prompt('Local renderer: mitsuba (native) or cycles-host (optional installed Blender Cycles host)',project.filmScene.renderer??'mitsuba');
+        if(provider===null)return;
+        if(!['mitsuba','cycles-host'].includes(provider))throw Error('Choose mitsuba or cycles-host.');
+        project.filmScene.renderer=provider;markProject();redraw();return;
+      }
       if(key==='film-haze'){
         const value=prompt('Atmospheric density (0 = off, 0.03 = light haze, 0.12 = mist)','0.03');
         if(value===null)return;
         const density=Number(value);
         if(!Number.isFinite(density)||density<0||density>2)throw Error('Enter density from 0 to 2.');
-        project.filmScene.filmAtmosphere={id:'atmosphere',center:[0,2,0],size:[18,4,18],color:[.8,.87,1],density,anisotropy:.2};
+        const sparse=confirm('Use an editable sparse OpenVDB mist field? Cancel uses the native homogeneous medium.');
+        project.filmScene.filmAtmosphere={...(sparse?{field:{seed:37,resolution:48,variation:.72}}:{}),id:'atmosphere',center:[0,2,0],size:[18,4,18],color:[.8,.87,1],density,anisotropy:.2};
         markProject();redraw();return;
       }
-      if(!['film-render','film-still'].includes(key))return;
-      const mode=key==='film-render'?'clip':'still';
+      if(!['film-render','film-still','film-draft'].includes(key))return;
+      const mode=key==='film-still'?'still':'clip';
       if(project.shots.length!==1)throw Error('Native cinematic export currently accepts a single-shot scene; split multi-shot productions into separate scene revisions.');
       if(project.lines.length||project.scoreClips?.length||project.music)throw Error('Native cinematic export does not yet mix editable dialogue or score tracks. Use the standard export for these productions.');
       stop();exporting=true;canceled=false;$('export').disabled=true;$('cancel').hidden=false;
       let job;
       try{
         project.filmScene.shot=selectedShot().id;markProject();await lomProject.flush(true);
-        job=await lomSend({action:'filmStart',project:lomProject.record.id,revision:lomProject.record.revision,mode});
+        job=await lomSend({action:'filmStart',project:lomProject.record.id,revision:lomProject.record.revision,mode,quality:key==='film-draft'?'draft':'review'});
         while(job.status==='rendering'){
           status('Local cinematic render · '+(job.progress?.frame??0)+' / '+(job.progress?.frames??'…')+' frames');
           if(canceled){await lomSend({action:'filmCancel',job:job.job});throw Error('Render cancelled.');}

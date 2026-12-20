@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import re
+import signal
 import subprocess
 import sys
 import threading
@@ -18,7 +19,7 @@ ROOT=Path(__file__).resolve().parent
 LOCK=threading.Lock()
 RUNNING={}
 ARTIFACTS={"preview.png":"image/png","master.mp4":"video/mp4","master.exr":"image/x-exr",
-           "timeline.otio":"application/json","materials.mtlx":"application/xml","receipt.json":"application/json"}
+           "timeline.otio":"application/json","materials.mtlx":"application/xml","receipt.json":"application/json","atmosphere.vdb":"application/octet-stream"}
 
 def command():
     binary=os.environ.get("LIGHTEK_FILM_PYTHON")
@@ -69,7 +70,7 @@ def launch(folder,args):
     with LOCK:
         if len(RUNNING)>=1:raise ValueError("One production render is already running. Finish or cancel it first.")
         log=(folder/"worker.log").open("wb")
-        try:p=subprocess.Popen(command()+args,stdout=log,stderr=log,cwd=ROOT)
+        try:p=subprocess.Popen(command()+args,stdout=log,stderr=log,cwd=ROOT,start_new_session=True)
         except Exception:
             log.close();raise
         RUNNING[folder.name]=p
@@ -81,7 +82,7 @@ def launch(folder,args):
                 last=(folder/"worker.log").read_text(errors="replace").strip().splitlines()
                 (folder/"failure.json").write_text(json.dumps({"error":(last[-1] if last else "Film worker exited.")[:1000]}))
         except subprocess.TimeoutExpired:
-            p.kill();p.wait();(folder/"failure.json").write_text(json.dumps({"error":"Production rendering exceeded one hour."}))
+            os.killpg(p.pid,signal.SIGKILL);p.wait();(folder/"failure.json").write_text(json.dumps({"error":"Production rendering exceeded one hour."}))
         finally:
             log.close()
             with LOCK:RUNNING.pop(folder.name,None)
@@ -108,7 +109,7 @@ def action(engine,request):
             with LOCK:
                 p=RUNNING.get(folder.name)
                 if p is None or p.poll() is not None:raise ValueError("No active film render.")
-                (folder/"cancelled").touch();p.terminate()
+                (folder/"cancelled").touch();os.killpg(p.pid,signal.SIGTERM)
             return state(folder)
         filename=request.get("file")
         if filename not in ARTIFACTS or state(folder)["status"]!="completed":raise ValueError("Film artifact unavailable.")
@@ -141,6 +142,11 @@ def action(engine,request):
         doc=engine.materialize(db,row)
         if doc["format"]!="lightek.studio":raise ValueError("Open an individual production scene.")
         project=engine.info(row)
+    if name=="filmContactBake":
+        import film_binding
+        doc=film_binding.contact(doc,{"object":request.get("object"),"contact":request.get("contact")})
+        saved=engine.action({"action":"commit","project":project["id"],"revision":project["revision"],"document":doc})
+        return {"project":saved["project"],"document":doc}
     if name=="filmBindStage":
         import film_binding
         doc=film_binding.bind_stage(doc,request.get("shot"))
@@ -167,7 +173,9 @@ def action(engine,request):
     if name=="filmStart":
         mode=request.get("mode","still")
         if mode not in ("still","clip"):raise ValueError("Unknown render mode.")
-        width,height,spp=(896,504,64) if mode=="still" else (640,360,32)
+        quality=request.get("quality","review")
+        if quality not in ("draft","review"):raise ValueError("Unknown render quality.")
+        width,height,spp=(896,504,64) if mode=="still" else ((480,270,16) if quality=="draft" else (640,360,32))
         if mode=="clip" and doc["duration"]>15:raise ValueError("Render up to 15 seconds per native shot in this build.")
         ident=uuid.uuid4().hex;folder=base(engine)/ident;folder.mkdir(parents=True,mode=0o700)
         (folder/"input.json").write_text(lom.canonical(doc))

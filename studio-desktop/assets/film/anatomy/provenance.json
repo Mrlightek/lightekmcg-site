@@ -67,8 +67,8 @@
     "source": "https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html",
     "asset": "old_darkskinned_female_diffuse.png",
     "license": "CC0-1.0",
-    "sha256": "22962ead6bc697344f861f3173cfc59353632cc19c6a38f471f119d17547a5d2",
-    "derivative": "resized texture; hair desaturated to grey"
+    "sha256": "9543928cbfc01ceafa7abdd406e664c90f9cec60594c528186c56e88d6974d43",
+    "derivative": "Original 2048px skin texture re-encoded lossily as JPEG"
   },
   "elegant-suit.jpg": {
     "source": "https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html",
@@ -83,5 +83,55 @@
     "license": "CC0-1.0",
     "sha256": "1648cf9c705e933b687d323f9524a1ad7a8350a514cb1268d0c7edadc3e7f2fe",
     "derivative": "resized texture; hair desaturated to grey"
+  },
+  "eye-left-slit.target.gz": {
+    "source": "https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/targets/expression/units/african/eye-left-slit.target",
+    "license": "CC0-1.0",
+    "sha256Uncompressed": "f2724e8d865211ded6022ba886ece6a47ca9bbb4d279f302f93329d3fa624d10"
+  },
+  "eye-right-slit.target.gz": {
+    "source": "https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/targets/expression/units/african/eye-right-slit.target",
+    "license": "CC0-1.0",
+    "sha256Uncompressed": "713283452d24f0b68d9026e26fb3b3ee2e479dd33b31021926f94bf4e593d368"
+  },
+  "eyebrows-left-down.target.gz": {
+    "source": "https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/targets/expression/units/african/eyebrows-left-down.target",
+    "license": "CC0-1.0",
+    "sha256Uncompressed": "89999e77f486dda420fde6d67ca7e32e885d80e816111e776ff292efe41b209d"
+  },
+  "eyebrows-right-down.target.gz": {
+    "source": "https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/targets/expression/units/african/eyebrows-right-down.target",
+    "license": "CC0-1.0",
+    "sha256Uncompressed": "86f0d1440944fa4754d24c128f7d105f6a93dbd6ce9204be972bcb2ad5be4cec"
+  },
+  "mouth-open.target.gz": {
+    "source": "https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/targets/expression/units/african/mouth-open.target",
+    "license": "CC0-1.0",
+    "sha256Uncompressed": "c3e586735bdc8dc17c3690c7a3e18b3c90466071214c4c514624d1f75d3ba344"
+  },
+  "mouth-pursing.target.gz": {
+    "source": "https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/targets/expression/units/african/mouth-pursing.target",
+    "license": "CC0-1.0",
+    "sha256Uncompressed": "72c3cb4eef3b2674e2265f77aca813ee7ed0219674b2ca4ce3661f5ad180fba2"
+  },
+  "mouth-depression.target.gz": {
+    "source": "https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/targets/expression/units/african/mouth-depression.target",
+    "license": "CC0-1.0",
+    "sha256Uncompressed": "4d788ffdf4b77f6929212f61972fd36e14d066eb2d9802a7004989a83a3fced8"
+  },
+  "mouth-elevation.target.gz": {
+    "source": "https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/targets/expression/units/african/mouth-elevation.target",
+    "license": "CC0-1.0",
+    "sha256Uncompressed": "66c592bd5e5d4e87aa4107b18d0e696f634cba990f0a76d91493f941c3850728"
+  },
+  "mouth-compression.target.gz": {
+    "source": "https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/targets/expression/units/african/mouth-compression.target",
+    "license": "CC0-1.0",
+    "sha256Uncompressed": "12b8dc506faa0cde0c30a07b89c725dc728d4770900a7dd6956dceb91566c7ef"
+  },
+  "neck-platysma.target.gz": {
+    "source": "https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/targets/expression/units/african/neck-platysma.target",
+    "license": "CC0-1.0",
+    "sha256Uncompressed": "6cd1ae10989ea9516cce983c66a7a833d29b08e2c91870329eea7ce234547fd4"
   }
 }

@@ -24,7 +24,7 @@ def validate(doc):
         if o.get("kind")!="character":continue
         r=o.get("rig",{});parts=r.get("parts",[]);nodes=r.get("nodes",[]);skins=r.get("skins",[]);clips=r.get("clips",[])
         req(0<len(nodes)<=256 and 0<len(parts)<=128 and len(skins)<=128 and len(clips)<=24,"Invalid character rig size.")
-        req(sum(len(p.get("indices",[])) for p in parts)<=36000,"Character exceeds Studio triangle limit.")
+        req(sum(len(p.get("indices",[])) for p in parts)<=48000,"Character exceeds Studio triangle limit.")
         def idx(i,n):return type(i) is int and 0<=i<n
         for i,n in enumerate(nodes):
             req(isinstance(n.get("name"),str) and 0<len(n["name"])<=100,"Invalid joint name.")
@@ -64,16 +64,19 @@ def validate(doc):
             req(type(expressions) is dict and set(expressions)<=names,"Unknown facial shape.")
             for keys in expressions.values():curve(keys)
         if "filmCloth" in o:
-            c=o["filmCloth"];req(idx(c.get("part"),len(parts)),"Choose a garment mesh part.")
+            c=o["filmCloth"];req(c.get("solver","bullet") in ("bullet","pbd"),"Unknown cloth solver.");req(idx(c.get("part"),len(parts)),"Choose a garment mesh part.")
             n=len(parts[c["part"]]["points"]);pins=c.get("pins")
             req(n<=2000 and type(pins) is list and 1<=len(pins)<n and len(set(pins))==len(pins) and all(idx(i,n) for i in pins) and num(c.get("mass",.18),.01,5) and num(c.get("stiffness",35),1,100),"Invalid cloth pins or material.")
-            req(len(c.get("colliders",[]))<=24 and all(idx(k.get("joint"),len(nodes)) and num(k.get("radius"),.01,1) and vec(k.get("offset",[0,0,0]),-2,2) for k in c.get("colliders",[])),"Invalid cloth collider.")
+            req(len(c.get("colliders",[]))<=24 and all(idx(k.get("joint"),len(nodes)) and num(k.get("radius"),.01,1) and ("toJoint" not in k or idx(k["toJoint"],len(nodes))) and vec(k.get("offset",[0,0,0]),-2,2) for k in c.get("colliders",[])),"Invalid cloth collider.")
     sh=next((x for x in doc["shots"] if x["id"]==s["shot"]),None)
     if sh and "camera3d" in sh:
         c=sh["camera3d"]
         req(all(num(c.get(k),-180,180) for k in ("azimuth","elevation")) and num(c.get("distance"),.1,100) and all(num(c.get(k),-30,30) for k in ("targetX","targetY","targetZ")),"Invalid bound camera.")
     a=s.get("filmAtmosphere")
     if a is not None:req(vec(a.get("center"),-30,30) and vec(a.get("size"),.05,60) and vec(a.get("color"),0,1) and num(a.get("density"),0,2) and num(a.get("anisotropy",0),-.8,.8),"Invalid participating medium.")
+
+    if a and "field" in a:
+        f=a["field"];req(type(f) is dict and type(f.get("resolution")) is int and 16<=f["resolution"]<=96 and type(f.get("seed")) is int and 0<=f["seed"]<=2147483647 and num(f.get("variation"),0,1),"Invalid sparse density field.")
 
 def bind_stage(doc,shot_id=None):
     """Native camera/light defaults; geometry remains in the single stage3d tree."""
@@ -143,6 +146,20 @@ def human(doc,p):
     result=film_jobs.run_native({"operation":"human","age":p["age"]})
     o=result["object"];o["id"]=p["object"];o["name"]=p["name"];o["filmCloth"]=result["cloth"]
     d["use3D"]=True;stage["objects"].append(o)
-    req(sum(sum(len(p["indices"])//3 for p in x.get("rig",{}).get("parts",[])) for x in stage["objects"])<=12000,"Scene exceeds the current 12,000 triangle budget.")
+    req(sum(sum(len(p["indices"])//3 for p in x.get("rig",{}).get("parts",[])) for x in stage["objects"])<=16000,"Scene exceeds the current 16,000 triangle budget.")
+    validate(d)
+    return d
+
+def contact(doc,p):
+    """One immutable bake through the normal scene revision and animation library."""
+    import film_jobs
+    d=deepcopy(doc)
+    o=next((o for o in d.get("stage3d",{}).get("objects",[]) if o["id"]==p["object"] and o["kind"]=="character"),None)
+    req(o is not None,"Select a rigged target character.")
+    validate(d)
+    result=film_jobs.run_native({"operation":"contact","object":o,"contact":p["contact"],"duration":d["duration"]})
+    o["rig"]["clips"].append(result["clip"]);o["clip"]=len(o["rig"]["clips"])-1;o["clipStart"]=0;o["clipRate"]=1
+    for k in ("filmBlend","jointRolls","jointYaws","pose","ik"):o.pop(k,None)
+    o["filmContact"]={"request":result["request"],"receipt":result["receipt"],"clip":o["clip"]}
     validate(d)
     return d

@@ -15,7 +15,7 @@ SCHEMA = "lightek.film-scene/1"
 MIMES = {"image/png", "image/jpeg", "application/x-radiance", "model/obj", "audio/mpeg"}
 TYPES = {"filmScene":"Film.Scene", "filmAssets":"Film.Asset", "filmMaterials":"Material.StandardSurface",
          "filmObjects":"Film.Geometry", "filmLights":"Light.Area", "filmCamera":"Camera.Production",
-         "filmAtmosphere":"Environment.Volume","filmBlend":"Motion.Blend","filmExpressions":"Performance.ExpressionCurves","filmCloth":"Physics.Cloth","filmMotion":"Motion.PhysicsBake","filmGrade":"Color.Grade", "filmEnvironment":"Environment.HDRI"}
+         "filmAtmosphere":"Environment.Volume","filmBlend":"Motion.Blend","filmExpressions":"Performance.ExpressionCurves","filmCloth":"Physics.Cloth","filmContact":"Motion.ContactBake","filmMotion":"Motion.PhysicsBake","filmGrade":"Color.Grade", "filmEnvironment":"Environment.HDRI"}
 
 def req(ok, message):
     if not ok: raise ValueError(message)
@@ -45,6 +45,7 @@ def decode_asset(asset):
 
 def validate(scene, shots, duration, deep=True):
     req(type(scene) is dict and scene.get("schema")==SCHEMA,"Unsupported film scene.")
+    req(scene.get("renderer","mitsuba") in ("mitsuba","cycles-host"),"Unsupported local render provider.")
     req(scene.get("shot") in {x["id"] for x in shots},"Film stage references an unknown shot.")
     assets=unique(scene.get("filmAssets"),32,"film asset")
     if deep:

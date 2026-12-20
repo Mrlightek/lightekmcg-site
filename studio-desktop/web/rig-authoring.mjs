@@ -89,9 +89,9 @@ export function validateRigEdits(object){
     Object.entries(object.filmExpressions).some(([name,keys])=>!rig.parts.some(p=>p.morphs?.some(m=>m.name===name))||!curve(keys))))throw Error('Invalid timed facial expressions.');
   if(object.filmCloth!==undefined){
     const c=object.filmCloth,p=rig.parts[c?.part];
-    if(!p||!Array.isArray(c.pins)||!c.pins.length||c.pins.length>=p.points.length||new Set(c.pins).size!==c.pins.length||c.pins.some(i=>!natural(i,p.points.length))||
+    if(!p||!["bullet","pbd"].includes(c.solver??"bullet")||!Array.isArray(c.pins)||!c.pins.length||c.pins.length>=p.points.length||new Set(c.pins).size!==c.pins.length||c.pins.some(i=>!natural(i,p.points.length))||
       p.points.length>2000||!Number.isFinite(c.mass)||c.mass<.01||c.mass>5||!Number.isFinite(c.stiffness)||c.stiffness<1||c.stiffness>100||
-      !Array.isArray(c.colliders??[])||(c.colliders??[]).length>24||(c.colliders??[]).some(k=>!natural(k.joint,rig.nodes.length)||!Number.isFinite(k.radius)||k.radius<.01||k.radius>1))
+      !Array.isArray(c.colliders??[])||(c.colliders??[]).length>24||(c.colliders??[]).some(k=>!natural(k.joint,rig.nodes.length)||(k.toJoint!==undefined&&!natural(k.toJoint,rig.nodes.length))||!Number.isFinite(k.radius)||k.radius<.01||k.radius>1))
       throw Error('Invalid cloth configuration.');
   }
   if(object.ik!==undefined&&(!Array.isArray(object.ik)||object.ik.length>8||object.ik.some(rule=>!rule||

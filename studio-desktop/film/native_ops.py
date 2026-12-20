@@ -80,6 +80,10 @@ if __name__=="__main__":
     if op=="mesh":result=mesh(level=q.get("level",0))
     elif op=="blend":result=blend(q)
     elif op=="physics":result=physics(q)
+    elif op=="contact":
+        from film.contact_ik import bake,planted
+        obj,contact=(q["object"],q["contact"]) if q["contact"] is not None else planted(q["object"],q["duration"])
+        result=bake(obj,contact,q["duration"]);result["request"]=contact
     elif op=="human":
         from film.human_author import build
         age=q.get("age",1)

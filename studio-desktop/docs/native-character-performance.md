@@ -55,3 +55,8 @@ authorized score, not the full dialogue/audio/timeline edit or all stage
 primitives/procedural topology, effects and camera rigs. Use the existing
 viewport export for unsupported jobs. Cycles/OpenVDB remain unintegrated.
 Native Intel Mac Big Sur runtime and UI are not verified by Linux CPU tests.
+
+**Follow-up revision:** see [Native contact, expression, cloth and sparse atmosphere](native-contact-volume.md)
+for the expanded 16,000-triangle preview budget, simultaneous contact bakes, bounded
+position-based garment solver, additional expression targets, OpenVDB and optional
+hosted Cycles. The standalone Cycles executable and owner acceptance remain open.

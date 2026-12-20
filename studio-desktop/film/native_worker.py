@@ -30,8 +30,11 @@ def inventory():
     geometry=os.environ.get("LIGHTEK_FILM_GEOMETRY") or str(Path.home()/".lightek-studio/film-runtime/bin/ltk-film-geometry")
     for name,ver in (("OpenSubdiv","3.6.0"),("Ozz Animation","0.16.0")):
         out[name]={"status":"available" if Path(geometry).is_file() else "unavailable","version":ver,"reason":"Native OpenSubdiv/Ozz executable required"}
-    for name in ("Cycles","OpenVDB"):
-        out[name]={"status":"not-integrated","reason":"Standalone execution adapter not implemented"}
+    from film.openvdb_runtime import inventory as vdb_inventory
+    out["OpenVDB"]=vdb_inventory()
+    from film.cycles_runtime import inventory as cycles_inventory
+    out["Cycles"]=cycles_inventory()
+    out["Cycles Standalone"]={"status":"not-integrated","reason":"Standalone Cycles executable not built."}
     return out
 
 def material_document(scene, asset_paths, out, mx):
@@ -98,6 +101,9 @@ def encode_clip(out,duration,score=None):
     subprocess.run(args,check=True,timeout=120)
 
 def render(doc,out,width,height,spp,mode):
+    if doc.get("filmScene",{}).get("renderer")=="cycles-host":
+        from film.cycles_runtime import render as hosted
+        return hosted(doc,out,width,height,spp,mode)
     np,oiio,exr,ocio,mx,otio,mi=modules()
     import drjit as dr
     mi.set_variant("llvm_ad_rgb")
@@ -166,7 +172,7 @@ def render(doc,out,width,height,spp,mode):
         if shape=="obj":part["filename"]=str(assets[o["asset"]])
         base["obj_"+o["id"]]=part
     from film.rig_runtime import skin,world_poses,placement,Cloth
-    dynamic=[];cloths=[]
+    dynamic=[];cloths=[];volume_receipt=None
     def color_hex(value):
         return [(int(value[i:i+2],16)/255)**2.2 for i in (1,3,5)]
     def normals(verts,indices):
@@ -226,6 +232,14 @@ def render(doc,out,width,height,spp,mode):
             base["integrator"]={"type":"volpath","max_depth":8}
             base["atmosphere"]={"type":"cube","to_world":T().translate(atmosphere["center"])@T().scale([x/2 for x in atmosphere["size"]]),"bsdf":{"type":"null"},
                 "interior":{"type":"homogeneous","sigma_t":atmosphere["density"],"albedo":rgb(atmosphere["color"]),"phase":{"type":"hg","g":atmosphere.get("anisotropy",0)}}}
+        if atmosphere and atmosphere.get("density",0)>0 and atmosphere.get("field"):
+            from film.openvdb_runtime import run
+            volume_receipt=run(out,atmosphere["field"])
+            density=np.load(out/"atmosphere-density.npy",allow_pickle=False)
+            lo=[x-y/2 for x,y in zip(atmosphere["center"],atmosphere["size"])]
+            interior=base["atmosphere"]["interior"];interior["type"]="heterogeneous"
+            interior["sigma_t"]={"type":"gridvolume","grid":mi.VolumeGrid(density[:,:,:,None]),"to_world":T().translate(lo).scale(atmosphere["size"])}
+            interior["scale"]=atmosphere["density"]
     for l in s["filmLights"]:
         base["light_"+l["id"]]={"type":"rectangle","to_world":T().look_at(origin=l["position"],target=l["target"],up=[0,1,0])@T().scale(l["size"]/2),
                                 "emitter":{"type":"area","radiance":rgb([x*l["power"] for x in l["color"]])}}
@@ -262,7 +276,11 @@ def render(doc,out,width,height,spp,mode):
                     if o["kind"]=="character":
                         worlds=world_poses(o,seconds);vs=skin(o,seconds,worlds)
                         if cloth:
-                            j=o["filmCloth"]["part"];vs[j]=cloth.step(o,seconds,worlds,vs[j])
+                            j=o["filmCloth"]["part"]
+                            if mode=="still":
+                                for step in range(1,round(seconds*24)+1):
+                                    ct=step/24;cw=world_poses(o,ct);cloth.step(o,ct,cw,skin(o,ct,cw)[j])
+                            vs[j]=cloth.step(o,seconds,worlds,vs[j])
                     else:
                         v=np.array(o["geometry"]).reshape(-1,3);v[:,1]+=.5;m=placement(o,seconds);vs=[(m[:3,:3]@v.T).T+m[:3,3]]
                     for j,(name,v) in enumerate(zip(names,vs)):
@@ -303,7 +321,7 @@ def render(doc,out,width,height,spp,mode):
     clip.media_reference=otio.schema.ExternalReference(target_url="master.mp4" if mode=="clip" else "preview.png")
     track.append(clip);timeline.tracks.append(track);otio.adapters.write_to_file(timeline,str(out/"timeline.otio"))
     if mode=="clip":encode_clip(out,doc["duration"],assets[s["score"]] if "score" in s else None)
-    receipt={"renderer":"Mitsuba "+mi.__version__+" (CPU/LLVM)","width":width,"height":height,"fps":fps,"frames":frames,"samples":spp,"seconds":round(time.monotonic()-started,2),"denoiser":"OIDN" if dn else None,"stageBinding":bool(s.get("stageBinding")),"skinnedCharacters":sum(o["kind"]=="character" for o,_,_ in dynamic),"clothBodies":len(cloths),"volume":bool(s.get("filmAtmosphere",{}).get("density")),"engines":inventory()}
+    receipt={"renderer":"Mitsuba "+mi.__version__+" (CPU/LLVM)","width":width,"height":height,"fps":fps,"frames":frames,"samples":spp,"seconds":round(time.monotonic()-started,2),"denoiser":"OIDN" if dn else None,"stageBinding":bool(s.get("stageBinding")),"skinnedCharacters":sum(o["kind"]=="character" for o,_,_ in dynamic),"clothBodies":len(cloths),"clothSolvers":[type(c).__name__ for c in cloths],"volume":bool(s.get("filmAtmosphere",{}).get("density")),"engines":inventory(),"openvdb":volume_receipt}
     (out/"receipt.pending").write_text(json.dumps(receipt,indent=2));(out/"receipt.pending").replace(out/"receipt.json")
     return receipt
 

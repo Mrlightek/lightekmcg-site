@@ -17,7 +17,7 @@ export const shapes3D={box:'Box',sphere:'Sphere',cylinder:'Cylinder',sign:'Sign'
 export const blankStage3D=()=>({objects:[],floor:'#444b55',sky:'#252936',light:75});
 export const defaultCamera3D={azimuth:25,elevation:15,distance:7,targetX:0,targetY:1,targetZ:0};
 export const objectLimit3D=24;
-const triangleLimit=12_000;
+const triangleLimit=16_000;
 const finite=(n,min,max)=>Number.isFinite(n)&&n>=min&&n<=max;
 const color=value=>typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value);
 const text=value=>typeof value==='string'&&value.trim().length>0&&value.length<=100;
@@ -155,7 +155,7 @@ export function validateStage3D(stage,duration=60) {
       triangles+=mesh.length/9;
     }
   }
-  if(triangles>triangleLimit)throw new Error('A 3D scene supports up to 12,000 mesh triangles.');
+  if(triangles>triangleLimit)throw new Error('A 3D scene supports up to 16,000 mesh triangles.');
   for(const object of stage.objects){
     const constraint=object.motion?.constraint;
     if(constraint!==undefined&&(!constraint||!['tether','rod'].includes(constraint.kind)||
@@ -194,7 +194,7 @@ export function parseOBJ(source) {
         return vertices[index];
       });
       for(let i=1;i<face.length-1;i++){
-        if(triangles.length>=triangleLimit)throw new Error('Import an OBJ under 12,000 triangles.');
+        if(triangles.length>=triangleLimit)throw new Error('Import an OBJ under 16,000 triangles.');
         triangles.push([face[0],face[i],face[i+1]]);
       }
     }

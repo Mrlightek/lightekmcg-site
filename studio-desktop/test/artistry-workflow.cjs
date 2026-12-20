@@ -1,0 +1,55 @@
+const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=require('node:path');
+(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.LTK_CHROMIUM,args:['--no-sandbox']});
+ try{
+  const page=await browser.newPage({viewport:{width:1440,height:900},acceptDownloads:true});page.setDefaultTimeout(60000);
+  const errors=[],external=[];page.on('pageerror',e=>errors.push(e.message));
+  const url=process.env.LTK_STUDIO_URL??'http://127.0.0.1:8796/';
+  page.on('request',req=>{if(!req.url().startsWith(url)&&!/^(data:|blob:)/.test(req.url()))external.push(req.url())});
+  const out=process.env.LTK_TEST_OUTPUT;const dl=async (button,filename)=>{const [d]=await Promise.all([page.waitForEvent('download'),button.click()]);if(out&&filename)await d.saveAs(path.join(out,filename));return fs.readFile(await d.path())};
+  await page.goto(url);await page.waitForFunction(()=>document.querySelector('#status').textContent==='Local workspace ready');
+  const scratch=page.getByRole('button',{name:'Start from scratch',exact:true});if(await scratch.isVisible()){await scratch.click();await page.getByLabel('Project name').fill('Granny – artwork workshop');await page.getByRole('button',{name:'Create blank project',exact:true}).click();}
+  if(!await page.getByRole('button',{name:'Cast & Rig',exact:true}).isVisible())await page.getByRole('button',{name:'Studio tools',exact:true}).click();await page.getByRole('button',{name:'Cast & Rig',exact:true}).click();
+  await page.getByRole('button',{name:'Create Granny · original artwork',exact:true}).click();
+  const modal=page.getByRole('dialog',{name:'Character artistry workshop'});await modal.waitFor();
+  const canvas=modal.getByLabel('Editable character art canvas');
+  const original=JSON.parse(await dl(modal.getByRole('button',{name:'Save editable artwork',exact:true}),'Granny-Artistry.ltkcharacter'));
+  assert.equal(original.surfaces.length,26);
+  await modal.getByRole('button',{name:'Face close-up',exact:true}).click();
+  await modal.getByLabel('Anatomical surface').selectOption('nose');
+  const shape=modal.getByLabel('Paint path',{exact:true});await shape.selectOption(original.surfaces.find(s=>s.id==='nose').shapes[0].id);
+  const before=await canvas.evaluate(c=>c.toDataURL());
+  const coord=modal.getByLabel('Editable path source');const initial=await coord.inputValue();
+  // Direct canvas manipulations use the local geometry coordinate system.
+  const [x,y]=initial.match(/[-+]?(?:\d*\.\d+|\d+\.?\d*)/g).slice(0,2).map(Number);
+  const box=await canvas.boundingBox(), k=Math.min(720/(840*.5),920/(1400*.37));
+  const px=box.x+(x*k+(720-840*.5*k)/2-840*.26*k)/720*box.width;
+  const py=box.y+(y*k+(920-1400*.37*k)/2-1400*.025*k)/920*box.height;
+  await page.mouse.move(px,py);await page.mouse.down();await page.mouse.move(px+8,py-3,{steps:5});await page.mouse.up();
+  assert.notEqual(await coord.inputValue(),initial);assert.notEqual(await canvas.evaluate(c=>c.toDataURL()),before);
+  await modal.getByRole('button',{name:'Undo',exact:true}).click();assert.equal(await coord.inputValue(),initial);
+  await modal.getByRole('button',{name:'Render local review',exact:true}).click();await modal.getByText('Local painted render ready.',{exact:true}).waitFor();
+  await dl(modal.getByRole('button',{name:'Export portrait PNG',exact:true}),'Granny-Portrait.png');
+  await modal.getByRole('button',{name:'Use character in scene',exact:true}).click();await modal.waitFor({state:'hidden'});
+  await page.getByRole('button',{name:'Edit original artwork',exact:true}).click();await modal.waitFor();
+  await modal.getByLabel('Anatomical surface').selectOption('headwrap');
+  const scale=modal.getByLabel('Width scale',{exact:true});await scale.fill('1.02');await scale.press('Tab');
+  assert.equal(await scale.inputValue(),'1.02');
+  const variant=JSON.parse(await dl(modal.getByRole('button',{name:'Save editable artwork',exact:true})));
+  assert.equal(variant.surfaces.find(x=>x.id==='headwrap').scale[0],1.02);
+  await modal.getByRole('button',{name:'Undo',exact:true}).click();
+  await modal.getByRole('button',{name:'Use character in scene',exact:true}).click();await modal.waitFor({state:'hidden'});
+  await page.locator('#save').click();await page.waitForFunction(()=>document.getElementById('status').textContent.startsWith('Saved locally · revision '));
+  await page.locator('#lom-projects').click();const dialog=page.locator('#lom-browser');
+  const doc=JSON.parse(await dl(dialog.getByRole('button',{name:'Export project copy'}),'Granny-Artistry.ltkstudio'));
+  const granny=doc.actors.find(a=>a.name==='Granny');assert(granny);
+  assert.deepEqual(granny.chibiRig.meta.artistry,original);assert.equal(granny.chibiRig.parts.length,26);
+  await dialog.getByRole('button',{name:'Close',exact:true}).click();
+  await page.locator('#project-file').setInputFiles({name:'Granny-Artistry.ltkstudio',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(doc))});
+  await page.waitForFunction(()=>document.getElementById('status').textContent==='Project opened');
+  if(!await page.getByRole('button',{name:'Cast & Rig',exact:true}).isVisible())await page.getByRole('button',{name:'Studio tools',exact:true}).click();await page.getByRole('button',{name:'Cast & Rig',exact:true}).click();await page.getByRole('button',{name:'Edit original artwork',exact:true}).click();await modal.waitFor();
+  const reopened=JSON.parse(await dl(modal.getByRole('button',{name:'Save editable artwork',exact:true})));assert.deepEqual(reopened,original);
+  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
+  console.log('PASS Studio: direct curve drag, undo, renderer portrait, rig, surface editing, LOM save/export/reopen, no external requests');
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exit(1)});

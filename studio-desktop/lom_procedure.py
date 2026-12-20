@@ -16,7 +16,7 @@ MESSAGES={
  "project":("Project.Source",None,()),"object":("Object.Source",None,()),
  "inherit":("Object.Inherit","base",()),"prepare":("Scene.Prepare","story",("granny","boy")),
  "environment":("Environment.Set",None,()),"direct":("Performance.Direct","scene",("environment",)),
- "cover":("Camera.Coverage","scene",()),"output":("Production.Output","scene",()),"human":("Film.Human","project",()),"film":("Film.Bind","project",()),"perform":("Film.Perform","scene",()),"retarget":("Film.Retarget","scene",()),"contact":("Film.Contact","scene",()),"atmosphere":("Film.Atmosphere","scene",()),"location":("Film.Set","scene",())}
+ "cover":("Camera.Coverage","scene",()),"output":("Production.Output","scene",()),"human":("Film.Human","project",()),"artistry":("Character.Artistry","project",()),"film":("Film.Bind","project",()),"perform":("Film.Perform","scene",()),"retarget":("Film.Retarget","scene",()),"contact":("Film.Contact","scene",()),"atmosphere":("Film.Atmosphere","scene",()),"location":("Film.Set","scene",())}
 TYPES={t:(s,p,ps) for s,(t,p,ps) in MESSAGES.items()}
 PORTS={
  "Project.Source":({}, "project"),"Object.Source":({}, None),
@@ -25,13 +25,13 @@ PORTS={
  "Environment.Set":({},"environment"),
  "Performance.Direct":({"scene":"scene","environment":"environment"},"scene"),
  "Camera.Coverage":({"scene":"scene"},"scene"),
- "Film.Human":({"project":"project"},"project"),"Film.Bind":({"project":"project"},"scene"),"Film.Perform":({"scene":"scene"},"scene"),"Film.Retarget":({"scene":"scene"},"scene"),"Film.Contact":({"scene":"scene"},"scene"),"Film.Atmosphere":({"scene":"scene"},"scene"),"Film.Set":({"scene":"scene"},"scene"),
+ "Character.Artistry":({"project":"project"},"scene"),"Film.Human":({"project":"project"},"project"),"Film.Bind":({"project":"project"},"scene"),"Film.Perform":({"scene":"scene"},"scene"),"Film.Retarget":({"scene":"scene"},"scene"),"Film.Contact":({"scene":"scene"},"scene"),"Film.Atmosphere":({"scene":"scene"},"scene"),"Film.Set":({"scene":"scene"},"scene"),
  "Production.Output":({"scene":"scene"},"document")}
 PARAMS={
  "Project.Source":({"project","commit"},set()),"Object.Source":({"project","commit","object","version","kind"},set()),
  "Object.Inherit":({"overrides"},{"id"}),"Scene.Prepare":({"segment"},set()),
  "Environment.Set":({"recipe","seed"},set()),"Performance.Direct":({"profile"},set()),
- "Camera.Coverage":({"profile","lensScale"},set()),"Production.Output":({"title"},set()),"Film.Human":({"object","name","age"},{"design"}),"Film.Bind":(set(),{"shot"}),"Film.Perform":({"object"},{"blend","expressions","cloth"}),"Film.Retarget":({"object","motion"},{"mapping"}),"Film.Contact":({"object","contact"},set()),"Film.Atmosphere":({"center","size","color","density"},{"anisotropy","field"}),"Film.Set":({"template"},{"replace","shot","object"})}
+ "Camera.Coverage":({"profile","lensScale"},set()),"Production.Output":({"title"},set()),"Character.Artistry":({"object","name"},{"preset","source","edits"}),"Film.Human":({"object","name","age"},{"design"}),"Film.Bind":(set(),{"shot"}),"Film.Perform":({"object"},{"blend","expressions","cloth"}),"Film.Retarget":({"object","motion"},{"mapping"}),"Film.Contact":({"object","contact"},set()),"Film.Atmosphere":({"center","size","color","density"},{"anisotropy","field"}),"Film.Set":({"template"},{"replace","shot","object"})}
 IDENT=re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,63}")
 READ={"planProduction","previewProgram","previewGraph","readGraph","previewRebase"}
 WRITE={"applyProgram","applyGraph","applyRebase"}
@@ -102,7 +102,7 @@ def validate(graph):
         # the declared signature, not arbitrary input serialization order.
         for port,want in expected.items():
             src=n["inputs"][port];actual=visit(src)
-            require(actual==want or (want=="object" and actual not in {"project","scene","environment","document"}),"Incompatible port "+k+"."+port+": "+str(actual))
+            require(actual==want or (kind=="Character.Artistry" and want=="project" and actual=="scene") or (want=="object" and actual not in {"project","scene","environment","document"}),"Incompatible port "+k+"."+port+": "+str(actual))
         if kind=="Object.Source":
             out=n["params"]["kind"];require(type(out) is str and re.fullmatch(r"[A-Za-z]+(?:\.[A-Za-z]+)+",out),"Specify a typed LOM object.")
         if kind=="Object.Inherit":out=outputs[n["inputs"]["base"]]
@@ -202,6 +202,9 @@ def evaluate(engine,db,graph):
                 elif kind=="Camera.Coverage":
                     require(p["profile"]=="granny-opening" and type(p["lensScale"]) in (int,float) and .5<=p["lensScale"]<=3,"Invalid coverage profile or lens scale.")
                     value=lom_granny.coverage(i["scene"],p["lensScale"])
+                elif kind=="Character.Artistry":
+                    from artistry.service import apply as apply_artistry
+                    value=apply_artistry(i["project"],p)
                 elif kind=="Film.Human":
                     import film_binding
                     value=film_binding.human(i["project"],p)

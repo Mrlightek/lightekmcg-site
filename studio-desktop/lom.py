@@ -39,7 +39,7 @@ TYPES = {
     "automation":"Audio.Automation", "mastering":"Audio.Mastering", "titles":"Graphics.Title",
     "objects":"Stage.Object", "stage3d":"Stage.Scene", "resources":"Library.Resource",
     "entries":"Library.Entry", "masters":"Music.Master", "master":"Music.Master", "episodes":"Narrative.Episode",
-    "lanes":"Music.RhythmLane", "rhythm":"Music.Rhythm", "pattern":"Music.Pattern", "characterComposition":"Character.Composition",
+    "lanes":"Music.RhythmLane", "rhythm":"Music.Rhythm", "pattern":"Music.Pattern", "characterComposition":"Character.Composition", "artistry":"Character.Artistry",
 }
 EDITABLE = {
     "Studio.Project":{"title":(1,100),"show":(1,100),"scene":(1,100),"bpm":(40,200),"musicGain":(0,1),"music":None},
@@ -156,6 +156,9 @@ def check_document(doc):
             require(type(actor.get("name")) is str and 1<=len(actor["name"])<=100,"Invalid character name.")
             rig=actor.get("chibiRig")
             if rig:
+                if "artistry" in rig.get("meta",{}):
+                    from artistry.contract import validate as validate_artistry
+                    validate_artistry(rig["meta"]["artistry"])
                 bone_map={b["name"]:b.get("parent") for b in rig.get("bones",[])}
                 for name in bone_map:
                     visited=set();cursor=name
@@ -179,6 +182,7 @@ def type_of(path, doc, root_type):
     if isinstance(doc.get("format"),str) and doc["format"] in FORMATS:return FORMATS[doc["format"]]
     keys=[x[1] for x in path if x[0]=="field"]
     key=keys[-1] if keys else ""
+    if "artistry" in keys and key in ("surfaces","shapes"):return {"surfaces":"Artistry.Surface","shapes":"Artistry.PaintPath"}[key]
     if key=="keys" and "filmMotion" in keys:return "Motion.Key"
     if key.startswith("film"):
         from film_scene import TYPES as FILM_TYPES
@@ -310,9 +314,10 @@ class Engine:
                 item=nodes.get(make_id(path[:i]))
                 if item and item[0]=="Studio.Project":return canonical(path[:i])
             return None
-        actors={};bones={};motions={};sources={};scenes={};procedures={}
+        actors={};bones={};motions={};sources={};scenes={};procedures={};surfaces={}
         for oid,(kind,name,body,links,source,path) in nodes.items():
             if kind=="Character.Instance" and isinstance(source.get("id"),str):actors[(scene_scope(path),source["id"])]=oid
+            if kind=="Artistry.Surface":surfaces[(scope(path,"artistry"),source.get("id"))]=oid
             if kind=="Rig.Bone":bones[(scope(path,"chibiRig"),source.get("name"))]=oid
             if kind=="Motion.Animation" and path[-1][0]=="field":motions[(scope(path,"chibiRig"),path[-1][1])]=oid
             if kind=="Music.Source" and isinstance(source.get("id"),str):sources[(scope(path,"musicSession"),source["id"])]=oid
@@ -336,6 +341,7 @@ class Engine:
                 if isinstance(pin,dict) and all(isinstance(pin.get(k),str) for k in ("project","commit","object","version")):
                     found=db.execute("SELECT 1 FROM members m JOIN objects o ON o.id=m.object_id JOIN commits c ON c.id=m.commit_id WHERE m.commit_id=? AND m.object_id=? AND m.version=? AND o.project=? AND c.project=?",(pin["commit"],pin["object"],pin["version"],pin["project"],pin["project"])).fetchone()
                     if found:links.append((canonical(["source"]),"derivedFrom",pin["object"]))
+            if kind=="Artistry.Surface":link("parent","attachesToSurface",surfaces,scope(path,"artistry"))
             if kind=="Rig.Bone":link("parent","parentBone",bones,rig)
             if kind=="Character.Part":link("bone","bindsBone",bones,rig)
             if kind=="Timeline.Clip":link("name","usesMotion",motions,rig)
@@ -512,6 +518,10 @@ class Engine:
     def action(self,request):
         require(type(request) is dict,"Expected typed LOM request.")
         action=request.get("action")
+        if action in ("artistrySource","artistryCompile","artistryPortrait"):
+            from artistry import service
+            if action=="artistrySource":return {"source":service.source(request.get("template","granny"))}
+            return service.compile(request.get("source"),request.get("preview",False) is True,request.get("crop") if action=="artistryPortrait" else None)
         if action in ("filmInventory","filmPreset","filmAssetCatalog","filmBuildHuman","filmBindStage","filmContactBake","filmSetLibrary","filmStart","filmJob","filmCancel","filmArtifact","filmInspectAnatomy","filmSubdivideAnatomy","filmBlendPose","filmBakePhysics","filmAddMaterial"):
             import film_jobs
             return film_jobs.action(self,request)

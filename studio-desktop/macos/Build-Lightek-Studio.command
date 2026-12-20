@@ -35,6 +35,7 @@ cp studio.py character_tools.py character_worker.py venture_incubator.py engine_
 cp studio_asset_library.py chibirig_bridge.py music_label_library.py lom.py lom_procedure.py lom_granny.py lom_resource_library.py lom_character_library.py lom_music_label.py "$ltk_app/Contents/Resources/"
 cp film_scene.py film_jobs.py film_binding.py "$ltk_app/Contents/Resources/"
 cp -R film "$ltk_app/Contents/Resources/film"
+cp -R artistry "$ltk_app/Contents/Resources/artistry"
 mkdir -p "$ltk_app/Contents/Resources/assets"
 cp -R assets/film "$ltk_app/Contents/Resources/assets/film"
 cp -R chibirig "$ltk_app/Contents/Resources/chibirig"

@@ -1,0 +1,14 @@
+.artistry-workshop{position:fixed;inset:0;z-index:9000;background:#101b29;color:#e5eef8;display:flex;flex-direction:column;gap:10px;padding:16px;box-sizing:border-box;overflow:hidden;font-size:13px}
+.artistry-workshop header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-bottom:10px;border-bottom:1px solid #334b61}
+.artistry-workshop h2{font-size:22px;margin:0 14px 0 0}.artistry-workshop h3{font-size:14px;margin:12px 0 8px;color:#b6d5e8}
+.artistry-workshop input,.artistry-workshop select,.artistry-workshop textarea{color:#e6eef6;background:#14283a;border:1px solid #365a74;padding:6px;border-radius:5px;min-width:0;box-sizing:border-box}
+.artistry-workshop button{padding:7px 11px;background:#193348;border:1px solid #3e627c;color:#e3edf8;border-radius:5px;cursor:pointer}
+.artistry-workshop button:hover{background:#2b536b}.artistry-workshop button.accent{background:#1c6a87;border-color:#53bbd5}
+.artistry-layout{display:grid;grid-template-columns:minmax(180px,230px) minmax(300px,1fr) minmax(208px,250px);gap:12px;flex:1;min-height:0}
+.artistry-side{overflow:auto;padding:10px;background:#142336;border:1px solid #30475c;border-radius:8px}
+.artistry-side label{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:7px 0}.artistry-side label span{flex:1}.artistry-side label input,.artistry-side label select{max-width:56%}.artistry-side label textarea{width:100%;max-width:64%;resize:vertical}
+.artistry-side>select{width:100%;min-height:35px}.artistry-side select[size]{height:260px}.artistry-side p{line-height:1.5;color:#a8bed1}
+.artistry-layout main{display:flex;flex-direction:column;min-height:0;overflow:hidden;gap:8px}.artistry-controls{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:4px 0}
+.artistry-view{flex:1;min-height:0;border:1px solid #304b62;border-radius:8px;background:#101926;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.artistry-view canvas{max-width:100%;max-height:100%;height:auto;width:auto;touch-action:none;cursor:crosshair}
+.artistry-status{min-height:24px;color:#bdd9e9;padding:5px 8px}.artistry-busy .artistry-layout{opacity:.64;pointer-events:none}

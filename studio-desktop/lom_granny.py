@@ -8,7 +8,7 @@ from lom import require
 def clean_cast(actor):
     a=deepcopy(actor)
     r=a.get("chibiRig",{})
-    require(r.get("meta",{}).get("characterComposition") and
+    require((r.get("meta",{}).get("characterComposition") or r.get("meta",{}).get("artistry")) and
             {"hand_l","hand_r","foot_l","foot_r"} <= {b["name"] for b in r.get("bones",[])}, "Choose a rigged human character.")
     require(any(p["name"]=="eye_l" and p.get("variants",{}).get("left") for p in r["parts"]), "Refresh the facial expression rig.")
     for k in ("poses","heldProps"):a.pop(k,None)

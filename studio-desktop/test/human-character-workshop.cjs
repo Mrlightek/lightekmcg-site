@@ -26,7 +26,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
   };
   await page.goto(process.env.LTK_STUDIO_URL??'http://127.0.0.1:18783');
   await page.getByRole('button',{name:'Open a project',exact:true}).waitFor();await open(fixture);
-  await page.locator('.production-step').getByRole('button',{name:'Create Granny',exact:true}).click();
+  await page.locator('.production-step').getByRole('button',{name:'Use parameterized composer (legacy)',exact:true}).click();
   const modal=page.locator('#human-workshop');await modal.waitFor({state:'visible'});
   assert.equal(await modal.locator('#human-name').inputValue(),'Granny');
   await modal.getByText('Local render · current',{exact:true}).waitFor();

@@ -12,7 +12,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
   async function save(){const [file]=await Promise.all([page.waitForEvent('download'),page.locator('#save').click()]);return JSON.parse(await fs.readFile(await file.path(),'utf8'));}
   await open(fixture);
   for(const who of ['Granny','Boy']){
-   await page.locator('.production-step').getByRole('button',{name:'Create '+who,exact:true}).click();
+   await page.locator('.production-step').getByRole('button',{name:who==='Granny'?'Use parameterized composer (legacy)':'Create '+who,exact:true}).click();
    const composer=page.locator('#human-workshop');await composer.waitFor({state:'visible'});
    await composer.getByRole('button',{name:'Add to cast',exact:true}).click();await composer.waitFor({state:'hidden'});
    await page.getByRole('button',{name:'Production plan',exact:true}).click();

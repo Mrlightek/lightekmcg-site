@@ -1,3 +1,4 @@
+import {openArtistryWorkshop} from './artistry-workshop.mjs';
 import {ObjectSession,installObjectBrowser} from './lom-session.mjs';
 import {isGrannyOpening,stageGrannyOpening} from './granny-scene.mjs';
 import {heldPropKinds} from './held-props.mjs';
@@ -2022,7 +2023,7 @@ async function startStudio() {
     const separate=(hasTimeline&&!matchingTimeline)||currentOther;
     const primary=missing.length?'<h3>Create '+escapeHTML(roleTitle(missing[0].speaker))+'</h3><p>This scene needs '+missing.length+' more speaking '+(missing.length===1?'role':'roles')+'. Start with the cast; the script is already here.</p>'+
       button('Create '+roleTitle(missing[0].speaker),'class="accent" data-plan="cast-create-'+index+'"')+
-      button('Import character artwork','data-plan="cast-import-'+index+'"'):
+      (matureRole(missing[0])?button('Use parameterized composer (legacy)','data-plan="cast-legacy-'+index+'"'):'')+button('Import character artwork','data-plan="cast-import-'+index+'"'):
       !matchingTimeline?'<h3>'+(separate?'Save a separate scene draft':'Prepare the scene timeline')+'</h3><p>'+(separate?
         'Keep your current scene intact. Save a new editable scene project using this cast and screenplay.':
         'Apply the authored camera cuts and dialogue to the current scene. Dialogue timing is provisional; no voices are generated yet.')+'</p>'+
@@ -2039,9 +2040,9 @@ async function startStudio() {
       (r.character?.acting?'<p>'+escapeHTML(String(r.character.acting))+'</p>':'')+
       '<label>Actor<select data-speaker="'+escapeHTML(r.speaker)+'" aria-label="Cast '+escapeHTML(roleTitle(r.speaker))+'">'+optionsFor(r)+'</select></label>'+
       (r.actor?button('Edit '+r.actor.name+' rig','data-actor="'+escapeHTML(r.actor.id)+'"')+
-        (r.actor?button(r.actor.chibiRig?.meta?.characterComposition?'Edit character composition':'Redesign in visual composer','data-plan="cast-design-'+i+'"'):''):
+        (r.actor?button(r.actor.chibiRig?.meta?.artistry?'Edit original artwork':r.actor.chibiRig?.meta?.characterComposition?'Edit character composition':'Redesign in visual composer','data-plan="cast-design-'+i+'"'):''):
         button('Create '+roleTitle(r.speaker),'data-plan="cast-create-'+i+'"')+
-        button('Import artwork or rig','data-plan="cast-import-'+i+'"'))+'</article>').join('');
+        (matureRole(r)?button('Use parameterized composer (legacy)','data-plan="cast-legacy-'+i+'"'):'')+button('Import artwork or rig','data-plan="cast-import-'+i+'"'))+'</article>').join('');
     $('panel').innerHTML='<div class="production-step"><p>Next step · Scene '+(outlineIndex+1)+'</p>'+primary+'</div>'+
       '<h3>Cast for this scene</h3><div class="production-cast">'+(roles||'<p>No speaking roles for this scene.</p>')+'</div>'+
       (matchingTimeline?'<h3>Scene tools</h3><div class="production-tool-list">'+(isGrannyOpening(project,outlineIndex)?button('Stage Granny’s first-scene performance','class="accent" data-plan="granny-performance"'):'')+
@@ -3048,7 +3049,39 @@ async function startStudio() {
   let characterTools, humanWorkshop,motionWorkshop,effectsWorkshop;
   const roleFoundation=role=>/child|boy|girl|\b[6-9]\b|twelve|ten years|young boy|young girl/i.test(String(role?.speaker??'')+' '+String(role?.character?.age??''))?'child':matureRole(role)?'granny':/\b(man|father|uncle|male)\b/i.test(String(role?.character?.age??'')+' '+String(role?.speaker??''))?'man':'adult';
   const matureRole=role=>Boolean(role&&(role.speaker==='GRANNY'||/elder|elderly|senior/i.test(String(role.character?.age??''))));
-  function openHumanComposer({role=null,actor=null,variant=false,template='adult'}={}){
+  async function openAuthoredArtistry({actor=null,role=null,variant=false,template='granny'}={}){
+    if(!caps.lom)throw Error('Local Lightek Object Engine is required.');
+    if(exporting||sequenceLoading||directorBusy||preparingPortrait||document.querySelector('.artistry-workshop'))throw Error('Finish the current operation first.');
+    const scene=project,revision=projectRevision,prior=actor?.chibiRig;
+    const source=prior?.meta?.artistry?JSON.parse(JSON.stringify(prior.meta.artistry)):(await lomSend({action:'artistrySource',template})).source;
+    if(role)source.name=roleTitle(role.speaker);else if(variant)source.name=(actor?.name??source.name)+' variant';
+    stop();metalPreview?.hide();
+    await openArtistryWorkshop({source,send:lomSend,download,setup:()=>api('character/chibirig',JSON.stringify({action:'setup'})),
+      commit:async(name,result)=>{
+        if(scene!==project||revision!==projectRevision||exporting||sequenceLoading)throw Error('The scene changed; reopen this artwork.');
+        const r=validateChibiRig(result.rig);
+        if(actor&&!variant){
+          const boneNames=new Set(r.bones.map(b=>b.name)),tracks=t=>Object.fromEntries(Object.entries(t??{}).filter(([k])=>boneNames.has(k)));
+          for(const [k,a] of Object.entries(prior.animations??{}))if(!r.animations[k]||prior.meta?.customMotions?.includes(k))r.animations[k]={...a,tracks:tracks(a.tracks)};
+          if(prior.meta?.customMotions)r.meta.customMotions=prior.meta.customMotions.filter(k=>r.animations[k]);
+          if(prior.manual)r.manual=tracks(prior.manual);
+          if(prior.clips)r.clips=prior.clips.filter(c=>r.animations[c.name]);
+          validateChibiRig(r);
+          const replacement={...actor,name,art:result.art,chibiRig:r,layerMode:'depth',rig:{...actor.rig,height:result.height}};
+          const next={...scene,actors:scene.actors.map(a=>a.id===actor.id?replacement:a)};
+          readProject(next);await loadWorkspaceArt(next);
+          if(scene!==project||revision!==projectRevision||exporting){await loadWorkspaceArt();throw Error('The scene changed during the local bake.');}
+          stop();commitTimelineEdit(next);actorId=actor.id;tab='Rig';rig=false;redraw();status(name+' artwork updated in the scene');
+        }else{
+          const next={...createCharacter(id(),name,result.art),chibiRig:r,layerMode:'depth'};next.rig.height=result.height;
+          productionRole=role?.speaker??null;await installCharacter(next);
+          if(!project.actors.some(a=>a.id===next.id))throw Error('The character was not installed; the project changed.');
+          switchTab('Rig');rig=false;chibiOpen=false;redraw();
+        }
+      }});
+  }
+  function openHumanComposer({role=null,actor=null,variant=false,template='adult',legacy=false}={}){
+    if(actor?.chibiRig?.meta?.artistry||(!actor&&template==='granny'&&!legacy))return openAuthoredArtistry({actor,role,variant,template:'granny'}).catch(e=>status(e.message));
     if(exporting||sequenceLoading||directorBusy||preparingPortrait)throw Error('Finish the current operation before creating a character.');
     const source=project,revision=projectRevision,prior=actor?.chibiRig,recipe=prior?.meta?.characterComposition;
     const name=variant?(actor?.name??'Character')+' variant':actor?.name??(role?roleTitle(role.speaker):template==='granny'?'Granny':'New character');
@@ -3171,7 +3204,10 @@ async function startStudio() {
       '<label>Hair style<select name="hairStyle">'+[['curls','Curls'],['short','Short'],['waves','Waves']].map(([value,name])=>option(value,name,style.hairStyle)).join('')+'</select></label>'+
       '<label>Outfit<select name="outfit">'+[['jacket','Jacket'],['shirt','Shirt']].map(([value,name])=>option(value,name,style.outfit)).join('')+'</select></label>'+
       '<button type="submit" class="accent" '+(chibiBusy?'disabled':'')+'>'+(chibiMode==='edit'?'Apply appearance':'Create and rig character')+'</button></form>':'';
-    const visual=heading('Visual character composition',
+    const visual=heading('Character artistry',
+      (r?.meta?.artistry?button('Edit original artwork','data-action="character-artistry-edit" class="accent"')+button('Create artwork variant','data-action="character-artistry-variant"'):'')+
+      button('Create Granny · original artwork','data-action="character-artistry-granny"')+button('Start blank artwork','data-action="character-artistry-blank"')+
+      '<p>Draw and sculpt independent paint paths on anatomical surfaces, edit pigments and rig for motion.</p>')+heading('Visual character composition',
       (r?.meta?.characterComposition?'<p>Original painted human · editable component graph.</p>'+
         button('Edit character composition','data-action="character-human-edit" class="accent"')+
         button('Create character variant','data-action="character-human-variant"')+button('Create another character','data-action="character-human-new"'):
@@ -3383,6 +3419,10 @@ async function startStudio() {
 
   async function characterAction(key) {
     if(key==='character-motion-workshop'){await openMotionWorkshop();return;}
+    if(key.startsWith('character-artistry-')){
+      const editing=key==='character-artistry-edit'||key==='character-artistry-variant',actor=editing?selectedActor():null;
+      await openAuthoredArtistry({actor,variant:key==='character-artistry-variant',template:key==='character-artistry-blank'?'blank':'granny'});return;
+    }
     if(key.startsWith('character-human-')){
       if(key==='character-human-edit'||key==='character-human-variant'){
         const actor=selectedActor();if(!actor?.chibiRig?.meta?.characterComposition)throw Error('Select a painted human composition.');
@@ -5992,7 +6032,7 @@ async function startStudio() {
     if(command.startsWith('workbench-scene-')){
       outlineIndex=Number(command.slice('workbench-scene-'.length));drawPlanWorkspace();drawPlanInspector();return;
     }
-    if(command.startsWith('cast-create-')||command.startsWith('cast-import-')||command.startsWith('cast-design-')){
+    if(command.startsWith('cast-create-')||command.startsWith('cast-import-')||command.startsWith('cast-design-')||command.startsWith('cast-legacy-')){
       const role=workbenchState(project,outlineIndex).selected?.roles[Number(command.slice(command.lastIndexOf('-')+1))];
       if(!role)throw Error('Select a cast role.');
       if(command.startsWith('cast-design-')){
@@ -6000,9 +6040,9 @@ async function startStudio() {
         openHumanComposer({role,actor:role.actor,template:roleFoundation(role)});
         return;
       }
-      const create=command.startsWith('cast-create-');
+      const create=command.startsWith('cast-create-')||command.startsWith('cast-legacy-');
       if(create){
-        openHumanComposer({role,template:roleFoundation(role)});return;
+        openHumanComposer({role,template:roleFoundation(role),legacy:command.startsWith('cast-legacy-')});return;
       }
       productionRole=role.speaker;
       chibiMode='new';chibiOpen=true;
@@ -7243,7 +7283,7 @@ async function startStudio() {
     ...['new','import','export','refresh','notes','focus','block'].map(key=>['plan-'+key,()=>planAction(key)])
   ]);
   window.lightekNativeCommand=async command=>{
-    if($('lom-browser')?.hasAttribute('open')||motionWorkshop?.isOpen()||effectsWorkshop?.isOpen())return;
+    if(document.querySelector('.artistry-workshop')||$('lom-browser')?.hasAttribute('open')||motionWorkshop?.isOpen()||effectsWorkshop?.isOpen())return;
     if(humanWorkshop?.isOpen()){
       if(command==='undo'||command==='redo')$('human-workshop').querySelector('[data-human="'+command+'"]')?.click();
       else status('Apply or cancel the open character composition first.');

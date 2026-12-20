@@ -36,6 +36,39 @@ export function opticalCamera(card,t){
 }
 export function pulseAt(card,t){let v=0;for(const q of card.pulses??[]){const age=t-q.at;if(age>=0&&age<.7)v=Math.max(v,q.strength*Math.exp(-age*6.3));}return v;}
 const rnd=(i)=>{const n=Math.sin(i*91.137+7.77)*43758.5453;return n-Math.floor(n);};
+// Continuous material disintegration. A spatially coherent threshold field
+// and soft moving combustion edge remove the plate; no rectangular tile wipe.
+const fractureBuffers=new WeakMap();
+function fractureField(i,j){const v=rnd(i*1237+j*911+197);return v;}
+function fractureNoise(x,y){
+ const i=Math.floor(x),j=Math.floor(y),u=smooth(x-i),v=smooth(y-j);
+ return mix(mix(fractureField(i,j),fractureField(i+1,j),u),mix(fractureField(i,j+1),fractureField(i+1,j+1),u),v);
+}
+function disintegration(image,prog,amount){
+ const W=256,H=Math.max(64,Math.min(512,Math.round(W*image.height/image.width))),key=image;
+ let b=fractureBuffers.get(key);
+ if(!b){
+   const make=()=>{const v=document.createElement('canvas');v.width=W;v.height=H;return v;};
+   const mask=make(),surface=make(),edge=make(),mc=mask.getContext('2d'),ec=edge.getContext('2d'),threshold=new Float32Array(W*H);
+   for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+     const u=x/W,v=y/H,radial=Math.hypot((u-.55)*1.4,(v-.49)*.85),
+       field=.47*fractureNoise(u*5+8,v*6+2)+.22*fractureNoise(u*12+3,v*13+7)+.11*fractureNoise(u*23+2,v*27+4)+.09*fractureNoise(u*50,v*50);
+     threshold[y*W+x]=Math.max(.03,Math.min(.97,radial*.62+field*.63));
+   }
+   let lo=1,hi=0;for(const q of threshold){lo=Math.min(lo,q);hi=Math.max(hi,q);}
+   for(let k=0;k<threshold.length;k++)threshold[k]=.06+.88*(threshold[k]-lo)/(hi-lo);
+   b={mask,surface,edge,mc,ec,sc:surface.getContext('2d'),threshold,mi:mc.createImageData(W,H),ei:ec.createImageData(W,H)};fractureBuffers.set(key,b);
+ }
+ const {mc,ec,sc,mi,ei,threshold,mask,edge,surface}=b;
+ const soft=.028+amount*.04;
+ for(let k=0;k<threshold.length;k++){const i=k*4,d=threshold[k]-prog,alpha=smooth((d+soft)/(.08+soft));
+   mi.data[i]=mi.data[i+1]=mi.data[i+2]=255;mi.data[i+3]=Math.round(alpha*255);
+   ei.data[i]=255;ei.data[i+1]=177;ei.data[i+2]=84;ei.data[i+3]=Math.round(115*amount*Math.exp(-Math.pow(d/.028,2))*alpha);
+ }
+ mc.putImageData(mi,0,0);ec.putImageData(ei,0,0);
+ sc.clearRect(0,0,W,H);sc.globalCompositeOperation='source-over';sc.drawImage(image,0,0,W,H);sc.globalCompositeOperation='destination-in';sc.drawImage(mask,0,0);sc.globalCompositeOperation='source-atop';sc.drawImage(edge,0,0);sc.globalCompositeOperation='source-over';
+ return surface;
+}
 export function paintPlane(c,p,image,cache,box,t,pulse,lens){
  const {x,y,w,h}=box,fx=p.planeFX,r=fx?.rate??1,amount=fx?.amount??0;
  c.save();
@@ -68,17 +101,9 @@ export function paintPlane(c,p,image,cache,box,t,pulse,lens){
    const n=24;for(let i=0;i<n;i++){const v=i/n,dx=Math.sin(t*r+v*18)*amount*w*.034;
      c.drawImage(image,0,image.height*v,image.width,image.height/n+1,dx,h*v,w,h/n+1);}
  }else if(fx?.kind==='dissolve'){
-   const prog=smooth((t-fx.start)/(fx.end-fx.start))**(1/r),n=15;
+   const prog=smooth((t-fx.start)/(fx.end-fx.start))**(1/r);
    if(prog<.001)c.drawImage(image,0,0,w,h);
-   else if(prog<.999){
-     // Deterministic fragment disintegration, preserving registered plates.
-     const sw=image.width/n,sh=image.height/n;
-     for(let j=0;j<n;j++)for(let i=0;i<n;i++){
-       const k=i+j*n,threshold=.1+.85*rnd(k),age=clamp((prog-threshold+.13)/.13);
-       if(age>=.999)continue;c.save();c.globalAlpha*=1-age;
-       const shift=(i/n-.5)*age*w*.15*amount;c.drawImage(image,i*sw,j*sh,sw+.6,sh+.6,i*w/n+shift,j*h/n-age*h*.03,w/n+.6,h/n+.6);c.restore();
-     }
-   }
+   else if(prog<.999)c.drawImage(disintegration(image,prog,amount),0,0,w,h);
  }else c.drawImage(image,0,0,w,h);
  c.restore();
 }

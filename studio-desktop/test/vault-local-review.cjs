@@ -23,7 +23,8 @@ const sheet=createCanvas(4*360,2*640),ctx=sheet.getContext('2d');
 for(let i=0;i<positions.length;i++){let e=positions[i];const bytes=frame(Math.floor((e.start+e.end)/2));const snap=new Image();snap.src=bytes;await snap.decode();ctx.drawImage(snap,(i%4)*360,Math.floor(i/4)*640);fs.writeFileSync(path.join(out,'shot-'+(i+1)+'.jpg'),bytes);}
 fs.writeFileSync(path.join(out,'Vault-to-Horizon-Shot-Study.jpg'),sheet.toBuffer('image/jpeg',92));
 if(process.env.RENDER_VIDEO!=='1')return;
-const output=path.join(out,'Light-Upon-a-Familiar-Face-Animatic.mp4'),ff=spawn('ffmpeg',['-y','-v','error','-f','image2pipe','-framerate','24','-vcodec','mjpeg','-i','pipe:0','-i',song,'-map','0:v','-map','1:a','-c:v','libx264','-preset','veryfast','-crf','19','-pix_fmt','yuv420p','-c:a','aac','-b:a','192k','-shortest','-movflags','+faststart',output],{stdio:['pipe','inherit','inherit']});
-for(let i=0;i<cursor;i++){if(!ff.stdin.write(frame(i)))await new Promise((ok,fail)=>{ff.stdin.once('drain',ok);ff.once('error',fail);});if(i%480===0)console.log('Rendered',i,'/',cursor);}
+const only=Number(process.env.REVIEW_SHOT??0),range=only?positions[only-1]:null;if(only&&!range)throw Error('Unknown shot.');
+const output=path.join(out,range?'shot-'+only+'-review.mp4':'Light-Upon-a-Familiar-Face-Animatic.mp4'),ff=spawn('ffmpeg',['-y','-v','error','-f','image2pipe','-framerate','24','-vcodec','mjpeg','-i','pipe:0',...(range?[]:['-i',song,'-map','0:v','-map','1:a']),'-c:v','libx264','-preset','veryfast','-crf','19','-pix_fmt','yuv420p',...(range?[]:['-c:a','aac','-b:a','192k','-shortest']),'-movflags','+faststart',output],{stdio:['pipe','inherit','inherit']});
+for(let i=range?.start??0;i<(range?.end??cursor);i++){if(!ff.stdin.write(frame(i)))await new Promise((ok,fail)=>{ff.stdin.once('drain',ok);ff.once('error',fail);});if(i%480===0)console.log('Rendered',i,'/',cursor);}
 ff.stdin.end();await new Promise((res,rej)=>ff.on('exit',n=>n?rej(Error('ffmpeg exit '+n)):res()));console.log('Wrote',output);
 })().catch(e=>{console.error(e);process.exit(1)});

@@ -40,7 +40,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
   await modal.getByRole('button',{name:'Undo',exact:true}).click();
   await modal.getByRole('button',{name:'Use character in scene',exact:true}).click();await modal.waitFor({state:'hidden'});
   await page.locator('#save').click();await page.waitForFunction(()=>document.getElementById('status').textContent.startsWith('Saved locally · revision '));
-  await page.locator('#lom-projects').click();const dialog=page.locator('#lom-browser');
+  await page.locator('#lom-projects').click();const dialog=page.locator('#lom-browser');await dialog.getByLabel('Object type',{exact:true}).waitFor();
   const doc=JSON.parse(await dl(dialog.getByRole('button',{name:'Export project copy'}),'Granny-Artistry.ltkstudio'));
   const granny=doc.actors.find(a=>a.name==='Granny');assert(granny);
   assert.deepEqual(granny.chibiRig.meta.artistry,original);assert.equal(granny.chibiRig.parts.length,26);

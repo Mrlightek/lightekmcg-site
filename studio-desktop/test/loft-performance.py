@@ -15,7 +15,11 @@ class TestPortrait(unittest.TestCase):
         self.assertNotEqual(patch('turn',-14),doc)
         p=next(l['loft'] for l in doc['surfaces'] if l['id']=='head')
         self.assertEqual(sample(p,.82)['blink'],1)
-        self.assertGreater(sample(p,3.4)['smile'],.8)
+        self.assertAlmostEqual(sample(p,3.04)['smile'],.55)
+        self.assertAlmostEqual(sample(p,3.42)['smile'],.69)
+        self.assertLessEqual(max(row[6] for row in p['keys'] if row[0]>=3),1.2)
+        self.assertEqual(sample(p,.52)['turn'],-15)
+        self.assertGreater(sample(p,.52)['gaze'],3)
         self.assertEqual(sample(p,5)['turn'],14)
         self.assertEqual(sample(p,0)['turn'],-15)
 

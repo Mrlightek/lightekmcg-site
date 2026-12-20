@@ -519,8 +519,11 @@ class Engine:
     def action(self,request):
         require(type(request) is dict,"Expected typed LOM request.")
         action=request.get("action")
-        if action in ("artistrySource","artistryCompile","artistryPortrait","artistryFace","artistryCamera","artistryBody","artistryPerformance"):
+        if action in ("artistryEdit","artistrySource","artistryCompile","artistryPortrait","artistryFace","artistryCamera","artistryBody","artistryPerformance"):
             from artistry import service
+            if action=="artistryEdit":
+                from artistry.contract import validate
+                return {"source":service.edit(validate(request.get("source")),request.get("edits"))}
             if action=="artistrySource":return {"source":service.source(request.get("template","granny"))}
             if action in ("artistryFace","artistryCamera","artistryBody","artistryPerformance"):return service.compile(request.get("source"),view=action)
             return service.compile(request.get("source"),request.get("preview",False) is True,request.get("crop") if action=="artistryPortrait" else None)

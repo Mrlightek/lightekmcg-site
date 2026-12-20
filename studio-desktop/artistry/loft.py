@@ -3,35 +3,68 @@ import math
 from .contract import num,require
 LIMITS={'turn':(-28,28),'age':(0,1.2),'smile':(-.55,1),'part':(0,11),
         'blink':(0,1),'gaze':(-5,5),'eyes':(.82,1.13),'spacing':(27,35),
-        'brow':(-4,5),'cheeks':(6,14),'nose':(.78,1.23),'lips':(.8,1.18),'jaw':(-6,5)}
+        'brow':(-4,5),'cheeks':(3,14),'nose':(.78,1.23),'lips':(.8,1.18),'jaw':(-6,5)}
 CHANNELS=('turn','gaze','blink','brow','smile','part')
+MUSCLES=('frontalis','corrugator','lidClose','squint','openEye','zygomaticus','levator','purse','depressor','mentalis','jawOpen')
+def channels(p):
+    return CHANNELS+tuple(k for k in ('pitch',*MUSCLES) if k=='pitch' and 'pitch' in p or k in p.get('muscles',{}))
+
 def check(l):
     require(l['id']=='head' and not l.get('clipBase') and not l.get('variants'),'A loft belongs on the head surface.')
     p=l['loft']
-    require(type(p) is dict and set(p)==set(LIMITS)|{'skin','cloth','keys'},'Invalid facial parameters.')
+    require(type(p) is dict and set(p)-{'identity','pitch','muscles'}==set(LIMITS)|{'skin','cloth','keys'},'Invalid facial parameters.')
     for key,(lo,hi) in LIMITS.items():require(num(p[key],lo,hi),'Out of range '+key)
     for key in ('skin','cloth'):
         a=p[key]
         require(type(a) is list and len(a)==3 and all(type(c) is int and 0<=c<=255 for c in a),'Invalid pigment.')
+    if 'identity' in p:
+        ident=p['identity']
+        require(type(ident) is dict and set(ident)=={'width','fat','habit'},'Invalid identity.')
+        for key,n,lo,hi in [('width',13,0,82),('fat',3,3,18),('habit',4,0,1)]:
+            a=ident[key]
+            require(type(a) is list and len(a)==n and all(num(v,lo,hi) for v in a),'Invalid '+key)
+        require(ident['width'][-1]==0 and min(ident['width'][:-1])>=8,'Invalid skull profile.')
+    else:require('pitch' not in p and 'muscles' not in p,'Choose a tissue identity first.')
+    require(num(p.get('pitch',0),-18,18),'Invalid eye pitch.')
+    muscles=p.get('muscles',{})
+    require(type(muscles) is dict and set(muscles)<=set(MUSCLES) and all(num(v,0,1) for v in muscles.values()),'Invalid muscle override.')
+    names=channels(p)
+    bounds=dict(LIMITS,pitch=(-18,18))
     keys=p['keys']
     require(type(keys) is list and len(keys)<=48,'Invalid face performance.')
     last=-1
     for row in keys:
-        require(type(row) is list and len(row)==7 and num(row[0],0,5) and row[0]>last,'Check face key times.')
-        for key,v in zip(CHANNELS,row[1:]):require(num(v,*LIMITS[key]),'Invalid face key.')
+        require(type(row) is list and len(row)==len(names)+1 and num(row[0],0,5) and row[0]>last,'Check face key times.')
+        for key,v in zip(names,row[1:]):require(num(v,*bounds.get(key,(0,1))),'Invalid face key.')
         last=row[0]
 
 def sample(p,t):
     keys=p['keys']
     if not keys:return p
-    left=[0]+[p[k] for k in CHANNELS]
+    names=channels(p)
+    left=[0]+[p.get(k,p.get('muscles',{}).get(k)) for k in names]
+    values=keys[-1][1:]
     for right in keys:
         if right[0]>t:
-            a=(t-left[0])/(right[0]-left[0])
-            a=a*a*(3-2*a)
-            return dict(p,**{k:x+(y-x)*a for k,x,y in zip(CHANNELS,left[1:],right[1:])})
+            dt=right[0]-left[0]
+            a=(t-left[0])/dt
+            values=[]
+            for key,x,y in zip(names,left[1:],right[1:]):
+                w=a*a*(3-2*a)
+                if 'identity' in p and key not in ('blink','turn'):
+                    # Normalize a critically damped step so authored endpoints are exact.
+                    omega=14 if key in ('pitch','gaze','openEye','brow') else 8
+                    def step(z):return 1-(1+z)*math.exp(-z)
+                    if dt>1e-5:w=step(omega*a*dt)/step(omega*dt)
+                values.append(x+(y-x)*w)
+            break
         left=right
-    return dict(p,**dict(zip(CHANNELS,left[1:])))
+    pose=dict(p)
+    if 'muscles' in p:pose['muscles']=dict(p['muscles'])
+    for key,v in zip(names,values):
+        if key in p.get('muscles',{}):pose['muscles'][key]=v
+        else:pose[key]=v
+    return pose
 
 def build():
     from .granny import build as wardrobe
@@ -127,19 +160,54 @@ def build():
     head["loft"]["keys"]=recognition()
     return doc
 def recipe():
-    return dict(keys=[],cloth=[14,59,75],turn=14,age=.79,smile=.44,part=0,blink=0,gaze=-1,eyes=.94,spacing=30,brow=0,cheeks=11,nose=1.03,lips=1,jaw=1,skin=[139,77,50])
+    return dict(identity=dict(width=[15,52,66,66,65,66,61,56,52,41,27,15,0],
+                              fat=[5,13,9],habit=[.62,.78,.05,.73]),
+                pitch=0,keys=[],cloth=[14,59,75],turn=14,age=.79,smile=.44,part=0,blink=0,gaze=-1,eyes=.94,spacing=30,brow=0,cheeks=5,nose=.95,lips=.92,jaw=1,skin=[139,77,50])
 
 
 def recognition():
     # Eyes find a familiar figure before the head follows. Pause for recognition.
     # time, yaw, gaze, blink, brow lift, smile, lip separation
     return [
-        [0,-15,-2,0,-1,-.11,1],[.42,-15,-2,0,-1,-.11,1],
-        [.54,-14,4,0,1,-.1,1],[.72,-11,4,0,2,-.1,1],
-        [.82,-8,3,1,2,-.1,1],[.94,-3,2,0,2.5,-.1,1],
-        [1.4,11,1.6,0,3,0,3.4],[1.72,13,.5,0,3,.02,3.6],
-        [2,13,0,0,2,.08,2],[2.3,12,-.6,0,1,.21,.3],
-        [2.65,12,-.5,0,0,.54,0],[3.04,14,-1,0,1,.8,3.8],
-        [3.4,15,-1,0,1,.85,5],[3.54,15,-1,1,1,.84,4.8],
-        [3.68,15,-1,0,1,.83,4.4],[4.15,14,-1,0,.5,.73,1.1],
-        [4.5,14,-1,0,0,.7,0]]
+        [0,-15,-1.6,0,0,0,.2,-6],[.47,-15,-1.6,0,0,0,.2,-6],
+        [.52,-15,3.8,0,.6,0,.2,2],[.64,-15,3.8,0,1.6,0,.3,2],
+        [.70,-13,3.6,0,2,0,.4,2],[.82,-8,3,1,2.6,0,.6,2],
+        [1.07,2,2,0,3.2,0,1,1.2],[1.4,11,1.3,0,3.2,0,1.9,.8],
+        [1.72,13,.6,0,3,0,1.8,.4],[2,13,0,0,1.7,.05,.9,0],
+        [2.32,12,-.6,0,1,.15,.2,-1],[2.66,12,-.5,0,.3,.34,0,-1],
+        [3.04,14,-1,0,.5,.55,.5,0],[3.42,15,-1,0,.8,.69,1.1,0],
+        [3.54,15,-1,1,.8,.68,.9,0],[3.79,15,-1,0,.7,.64,.6,0],
+        [4.15,14,-1,0,.4,.59,.1,0],[4.5,14,-1,0,.2,.55,0,0]]
+
+def controls(p):
+    smile=p['smile']
+    brow=p['brow']
+    a=dict(frontalis=brow/8,corrugator=-brow/5,blink=p['blink'],
+           squint=smile*.72,openEye=brow*.19,zygomaticus=smile,
+           levator=smile*.43,purse=0,depressor=-smile,mentalis=-smile*.55,jaw=p['part']/11)
+    for name,value in p.get('muscles',{}).items():
+        a[{'jawOpen':'jaw','lidClose':'blink'}.get(name,name)]=value
+    return {k:max(0,min(1,v)) for k,v in a.items()}
+
+
+def override(p,key,value):
+    """Switch a driven muscle to keyed control without erasing its old motion."""
+    require('identity' in p and key in MUSCLES,'Choose a tissue muscle.')
+    require(value is None or value=='auto' or num(value,0,1),'Invalid activation.')
+    old=channels(p)
+    targets=p.setdefault('muscles',{})
+    source={'lidClose':'blink','jawOpen':'jaw'}.get(key,key)
+    if value=='auto':
+        if key in targets:
+            col=old.index(key)+1
+            for row in p['keys']:row.pop(col)
+            del targets[key]
+        return
+    initial=controls(p)[source]
+    if key not in targets:
+        targets[key]=initial
+        col=channels(p).index(key)+1
+        for row in p['keys']:
+            pose={**p,**dict(zip(CHANNELS,row[1:])),'muscles':{}}
+            row.insert(col,controls(pose)[source])
+    if value is not None:targets[key]=value

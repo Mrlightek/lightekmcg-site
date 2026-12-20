@@ -39,6 +39,10 @@ def edit(doc,edits):
         require(type(e) is dict and set(e)<={"surface","shape","variant","field","value"} and set(e)>={"surface","field","value"},"Invalid artwork edit.")
         l=next((s for s in d["surfaces"] if s["id"]==e["surface"]),None);require(l is not None,"Unknown anatomical surface.")
         require(type(e["field"]) is str,"Invalid field name.")
+        if "loft" in l and "shape" not in e and e["field"].startswith("muscle."):
+            from .loft import override
+            override(l["loft"],e["field"][7:],e["value"])
+            continue
         if "loft" in l and "shape" not in e and e["field"] in l["loft"]:
             l["loft"][e["field"]]=deepcopy(e["value"])
             continue

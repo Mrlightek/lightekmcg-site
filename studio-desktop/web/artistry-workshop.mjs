@@ -87,7 +87,7 @@ export async function openArtistryWorkshop({send,source,commit,download,setup}){
      for(const [key,label,min,max] of [
        ['turn','Head turn',-28,28],['age','Age folds',0,1.2],['smile','Smile',-.55,1],['blink','Blink',0,1],
        ['part','Lip opening',0,11],['gaze','Gaze',-5,5],['brow','Brow lift',-4,5],['eyes','Eye width',.82,1.13],
-       ['spacing','Eye spacing',27,35],['cheeks','Cheek volume',6,14],['nose','Nose width',.78,1.23],
+       ['spacing','Eye spacing',27,35],['cheeks','Cheek volume',3,14],['nose','Nose width',.78,1.23],
        ['lips','Lip width',.8,1.18],['jaw','Jaw contour',-6,5]
      ])inspector.append(number(label,f[key],min,max,.01,v=>f[key]=v));
      for(const key of ['skin','cloth']){
@@ -95,18 +95,42 @@ export async function openArtistryWorkshop({send,source,commit,download,setup}){
        inspector.append(col(key==='skin'?'Skin pigment':'Wrap dye',hex,h=>f[key]=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16))));
      }
      const channels=['turn','gaze','blink','brow','smile','part'];
+     if('pitch' in f){channels.push('pitch');inspector.append(number('Gaze pitch',f.pitch,-18,18,.1,v=>f.pitch=v));}
+     if(f.identity){
+       const identityPanel=E('details',{},E('summary',{text:'Bone structure and tissue'}));
+       for(const [fieldName,labels,min,max] of [
+          ['fat',['Temple','Cheek pad','Jowl'],3,18],
+          ['habit',['Forehead','Crow’s feet','Frown lines','Smile folds'],0,1],
+          ['width',['Crown','Upper forehead','Forehead','Temple width','Eye line','Cheekbone','Mid-face','Lower cheek','Jaw','Chin','Chin base','Chin tip'],8,82]
+       ])labels.forEach((label,i)=>identityPanel.append(number(label,f.identity[fieldName][i],min,max,.01,v=>f.identity[fieldName][i]=v)));
+       inspector.append(identityPanel);
+       const rules=['frontalis','corrugator','lidClose','squint','openEye','zygomaticus','levator','purse','depressor','mentalis','jawOpen'];
+       const names=['Raise brows','Draw brows together','Close lids','Raise lower lids','Widen eyes','Lift cheeks','Lift upper lip','Purse lips','Lower lip corners','Raise chin','Open jaw'];
+       const change=(key,value)=>run(async()=>{
+         const r=await send({action:'artistryEdit',source:copy(d),edits:[{surface:'head',field:'muscle.'+key,value}]});
+         mutate(()=>{d=r.source;});
+       });
+       const menu=E('select',{'aria-label':'Muscle to key'});
+       rules.forEach((k,i)=>{
+         if(k in (f.muscles??{})){
+           channels.push(k);
+           inspector.append(number(names[i],f.muscles[k],0,1,.01,v=>f.muscles[k]=v),button('Restore automatic '+names[i].toLowerCase(),()=>change(k,'auto')));
+         }else menu.append(E('option',{value:k,text:names[i]}));
+       });
+       if(menu.children.length)inspector.append(field('Muscle to key',menu),button('Key independently',()=>change(menu.value,null)));
+     }
      const time=E('input',{type:'number',value:keyTime,min:0,max:5,step:.01,onchange:e=>{
        const n=Number(e.target.value);if(n>=0&&n<=5)keyTime=n;else e.target.value=keyTime;
      }});
      const keys=E('select',{'aria-label':'Face keys'},E('option',{value:'',text:'Choose pose'}),...f.keys.map(([t],i)=>E('option',{value:i,text:t+' s'})));
      keys.onchange=()=>{if(keys.value!=='')mutate(()=>{
-       const pose=f.keys[Number(keys.value)];keyTime=pose[0];channels.forEach((k,i)=>f[k]=pose[i+1]);
+       const pose=f.keys[Number(keys.value)];keyTime=pose[0];channels.forEach((k,i)=>(k in f?f:f.muscles)[k]=pose[i+1]);
      })};
      inspector.append(field('Load pose into controls',keys),field('Seconds',time),
        button('Set face key',()=>{
          const rest=f.keys.filter(k=>k[0]!==keyTime);
          if(rest.length>=48)return msg('Remove a key first.');
-         mutate(()=>{f.keys=[...rest,[keyTime,...channels.map(k=>f[k])]].sort((a,b)=>a[0]-b[0])});
+         mutate(()=>{f.keys=[...rest,[keyTime,...channels.map(k=>(k in f?f:f.muscles)[k])]].sort((a,b)=>a[0]-b[0])});
        }),button('Remove key',()=>mutate(()=>f.keys=f.keys.filter(k=>k[0]!==keyTime))),
        button('Clear performance',()=>mutate(()=>f.keys=[])));
    }

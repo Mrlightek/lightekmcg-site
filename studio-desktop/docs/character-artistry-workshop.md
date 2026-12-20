@@ -64,3 +64,20 @@ Use **Set up local image tools** for NumPy and Pillow. The performance export re
 Lightek Language accepts the artistry preset `loft`. For example, use `[src artistry: {"object":"granny","name":"Granny","preset":"loft","edits":[{"surface":"head","field":"nose","value":1.08}]}]`. The head owns an Artistry.FaceLoft object. The keys field contains rows in the order time, turn, gaze, blink, brow, smile and lip separation. Times must increase and stay within five seconds. Previously saved contour-only artwork continues to use the original renderer.
 
 Run python3 test/loft-performance.py and node test/loft-playback.mjs /path/to/Granny-Recognition.ltkstudio to check the procedural round trip, frame selection and IK.
+
+## Tissue controls in Cast & Rig
+
+Choose **Granny · sculpted performance** for the new tissue model. Existing lofts without an identity field retain the former geometry, shader and seven-value keys. To preserve a prior design, start a separate character.
+
+**Bone structure and tissue** edits the skull half-widths, soft-tissue thicknesses in mm and habitual creases. The 13 width samples start at y = −115 mm and end at the chin at 109 mm. The terminal width is fixed at zero. The skin lies on a sampled front surface. Age redistributes the temple, cheek and jowl volume. The model uses inverse displacement to attach pigment to moving tissue, an approximation of surface compression to raise adjacent areas, and layered diffuse filtering. It remains a limited-turn 2.5D rig with approximate accessory depth. It does not simulate volumetric muscles or light transport.
+
+For a small smile, load the pose at 3.04 s. Under **Muscle to key** select **Raise lower lids** and choose **Key independently**. Adjust the activation and press **Set face key**. Compare the eye shape before and after. Restore automatic control to couple that muscle to the expression again. Undo restores its independent keys. Save artwork or bake the actor back into the scene.
+
+In Lightek Language use an artistry edit with fields `{"surface":"head","field":"muscle.squint","value":null}` to initialize independent control from the automatic values at the current keys. A number from zero through one sets a rest value. Use `"auto"` to remove the override. For keyed motion update the keys as well. New rows contain time, turn, gaze, blink, brow, smile, lip separation and vertical eye pitch in degrees followed by enabled activations in the order defined by MUSCLES in artistry/loft.py. Automated clients should use channels(p) to read that order. The loft is stored on Artistry.FaceLoft in LOM.
+
+From studio-desktop run:
+
+    python3 test/tissue-acting.py
+    python3 test/tissue-acting.py --sheets /tmp/face-review
+
+Review the nine smiles under fixed light, five clay and shaded poses, and isolated muscle examples at 0, 0.5 and 1. The clay view shows the underlying loft before hair, wrap and eye shading. Keep the jaw and skull consistent across the turn. Check for sliding freckles, lid gaps and discontinuous changes in the far cheek.

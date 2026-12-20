@@ -1,6 +1,6 @@
 # Studio originals and personal projects
 
-The local product-reset build carries 150 authored Studio productions and four editorial sequences in local-productions. This collection is private to this local build. Never publish or distribute it. The build includes a compressed source copy for offline recovery. Studio stores user edits in the local LOM database outside the application, so replacing the app preserves work.
+The local product-reset build carries 150 authored Studio productions and four editorial sequences in local-productions. Keep this collection private to the authorized reset branch and local builds. Large compressed originals are stored in ordered parts. Studio reads them directly and verifies the uncompressed SHA-256 before import. The build includes a compressed source copy for offline recovery. Studio stores user edits in the local LOM database outside the application, so replacing the app preserves work.
 
 On launch Studio indexes missing originals in the background, one transaction per production. An interrupted index resumes at the next launch. My projects → Studio originals lets you choose an entry immediately. Reopening an entry returns the current working revision. Create variation forks the selected revision with its own history. The first revision and compressed source remain intact.
 

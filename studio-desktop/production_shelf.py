@@ -1,5 +1,7 @@
 """Local production originals. Never replace an artist's working revision."""
 import gzip
+import io
+from contextlib import contextmanager
 import hashlib
 import json
 from pathlib import Path
@@ -11,6 +13,51 @@ EXTENSIONS = {'.ltkstudio', '.ltkcut', '.ltkseries'}
 
 def production_id(sha):
     return str(uuid.uuid5(uuid.NAMESPACE_URL, 'lightek:production:' + sha))
+
+
+class _Parts(io.RawIOBase):
+    """Expose consecutive shelf parts as one forward-only stream."""
+    def __init__(self, paths):
+        self.paths = iter(paths)
+        self.current = None
+
+    def readable(self):
+        return True
+
+    def readinto(self, buffer):
+        if not buffer:
+            return 0
+        while True:
+            if self.current is None:
+                path = next(self.paths, None)
+                if path is None:
+                    return 0
+                self.current = path.open('rb')
+            count = self.current.readinto(buffer)
+            if count:
+                return count
+            self.current.close()
+            self.current = None
+
+    def close(self):
+        if self.current is not None:
+            self.current.close()
+        super().close()
+
+
+@contextmanager
+def original_stream(root, sha):
+    path = root / (sha + '.gz')
+    if path.is_file():
+        with gzip.open(path) as stream:
+            yield stream
+        return
+    paths = sorted((root / 'parts').glob(path.name + '.[0-9][0-9]'))
+    if not paths or any(p.name != f'{path.name}.{i:02d}' for i,p in enumerate(paths)):
+        raise ValueError('Missing Studio original or incomplete parts: ' + sha)
+    with io.BufferedReader(_Parts(paths)) as joined:
+        with gzip.GzipFile(fileobj=joined, mode='rb') as stream:
+            yield stream
 
 
 def pack(paths, root=ROOT):
@@ -55,7 +102,7 @@ def install(engine, key, root=ROOT):
     with engine.connect() as db:
         if db.execute('SELECT 1 FROM projects WHERE id=?',(key,)).fetchone():
             return engine.info(engine.project(db,key))
-    with gzip.open(root / (sha + '.gz')) as stream:
+    with original_stream(root, sha) as stream:
         data = stream.read(LIMIT+1)
     require(len(data)<=LIMIT and hashlib.sha256(data).hexdigest()==sha,
             'Studio original failed its integrity check.')

@@ -1,0 +1,1082 @@
+{
+  "93d19cb8-50c9-5d43-8f4b-7c1f9e54b162": {
+    "id": "93d19cb8-50c9-5d43-8f4b-7c1f9e54b162",
+    "sha": "88da52aad167b72391a4f80c49cf341966e1cf5d4a172c1a78c0011c58bf9add",
+    "kind": "Studio.Project",
+    "title": "Granny • The Island That Dreamed",
+    "label": "Granny-Ears",
+    "characterTypes": {"granny": "animated"}
+  },
+  "86ee2633-c9d5-5244-b786-241a2678a640": {
+    "id": "86ee2633-c9d5-5244-b786-241a2678a640",
+    "sha": "f1c042f7dcc7a3bc03f7bc58257e1cbec5df76aeb9b64f052a801ab7a5a57d8a",
+    "kind": "Studio.Project",
+    "title": "Granny • The Island That Dreamed",
+    "label": "Granny-Neutral",
+    "characterTypes": {"granny": "animated"}
+  },
+  "92c3c1da-01f1-5132-b5a8-62a1bece6bc2": {
+    "id": "92c3c1da-01f1-5132-b5a8-62a1bece6bc2",
+    "sha": "65901ac0e86e0e69a6fe5574ccf0815244041c7529b1a1adbc149fc84d1b3dd3",
+    "kind": "Studio.Project",
+    "title": "Granny • The Island That Dreamed",
+    "label": "Granny-360"
+  },
+  "9f3850a2-81f2-507c-b612-2bd7c908820c": {
+    "id": "9f3850a2-81f2-507c-b612-2bd7c908820c",
+    "sha": "a87a36ed25d6094b40843158a4b9ae7eb30fa8045f6efce080e066f1c6716dc9",
+    "kind": "Studio.Project",
+    "title": "Granny • The Island That Dreamed",
+    "label": "Granny-3D"
+  },
+  "21fb5a86-c8db-585e-bf0a-ea6ed2c26a88": {
+    "id": "21fb5a86-c8db-585e-bf0a-ea6ed2c26a88",
+    "sha": "e4d4f2b606e6ec6ccb367c20003d9ddb1cd1465cfd57c5bcfa5036bfbd753fd6",
+    "kind": "Studio.Project",
+    "title": "Granny · Painted",
+    "label": "Granny-Painted"
+  },
+  "3ed8b666-07a4-5ab3-ac4a-b5a2fb8c60fb": {
+    "id": "3ed8b666-07a4-5ab3-ac4a-b5a2fb8c60fb",
+    "sha": "2eaff6a173d4c4d0d7e701c4fd56d3cda2aab57ded7d7789b477554367a6d615",
+    "kind": "Studio.Project",
+    "title": "Granny • The Island That Dreamed",
+    "label": "Granny-Recognition(2)"
+  },
+  "c28ca095-2089-54f1-91a9-7cf8b8738c95": {
+    "id": "c28ca095-2089-54f1-91a9-7cf8b8738c95",
+    "sha": "3b97a38e11afe41fde28d2969efcfa607d6a64df4861a36a97684e16995c585a",
+    "kind": "Studio.Project",
+    "title": "Granny · Sunrise",
+    "label": "Granny-Sunrise"
+  },
+  "574cd0d1-4a34-571e-81aa-268d15717f1f": {
+    "id": "574cd0d1-4a34-571e-81aa-268d15717f1f",
+    "sha": "09306454c85e1e6fa28484867b949b674af1d0e5e1998a39711ea3afe4330f5e",
+    "kind": "Studio.Project",
+    "title": "Granny · Veranda",
+    "label": "Granny-Veranda(1)"
+  },
+  "58de7e9f-03bd-568d-ab59-598f3c3e16c3": {
+    "id": "58de7e9f-03bd-568d-ab59-598f3c3e16c3",
+    "sha": "b53c3b5a6afba8d580a5748dbe482f5d60aa1189a70844a05bc492b79469a54b",
+    "kind": "Studio.Project",
+    "title": "Granny · Watchful",
+    "label": "Granny-Watchful"
+  },
+  "8020978a-4dc0-53ed-9592-35a384638e63": {
+    "id": "8020978a-4dc0-53ed-9592-35a384638e63",
+    "sha": "324a51ab383f7dbe6da1958803c7c438e91ef35283a9419070bed32c49a37c0b",
+    "kind": "Studio.Project",
+    "title": "Asha — character development",
+    "label": "Asha-Character"
+  },
+  "7ad4cff2-8395-5889-ae78-9483f1d6ad8c": {
+    "id": "7ad4cff2-8395-5889-ae78-9483f1d6ad8c",
+    "sha": "bc16f980c60a6b16bb084e5ecb00d3fe2afb692eb37247602d1276b3adbe60a6",
+    "kind": "Studio.Project",
+    "title": "Blue Hour Room Four",
+    "label": "Blue-Hour-Room-Four"
+  },
+  "883b669c-8fc7-5408-89fd-43ab4ba9d614": {
+    "id": "883b669c-8fc7-5408-89fd-43ab4ba9d614",
+    "sha": "2abd0a274c9e0d86f47e40bd8afd4c19cce77cd6cc38cc576e36b92ccc507ba8",
+    "kind": "Studio.Project",
+    "title": "The Island That Dreamed — character reviews",
+    "label": "Character-Workshop"
+  },
+  "e0397511-76b3-5fb3-874b-51bae8e95a56": {
+    "id": "e0397511-76b3-5fb3-874b-51bae8e95a56",
+    "sha": "797964b85f2786e21fcc862fd20341055f1f9395e48746bd585493e220f9a223",
+    "kind": "Studio.Project",
+    "title": "Gatekeeper — The Threshold",
+    "label": "Gatekeeper-Threshold"
+  },
+  "11b3fa27-98e6-58d3-8424-eddb2aa19bf0": {
+    "id": "11b3fa27-98e6-58d3-8424-eddb2aa19bf0",
+    "sha": "21423faa383cd72dc63783e216eb47d85183c78116f4a7e32db48352262c5e7e",
+    "kind": "Studio.Project",
+    "title": "Granny — original artwork",
+    "label": "Granny-Artistry"
+  },
+  "24313306-7473-515b-b123-d896b445a1b5": {
+    "id": "24313306-7473-515b-b123-d896b445a1b5",
+    "sha": "4c1070a594cf6431d3fed01df7d9faa9cd7d39cd817d894d0608aee0787a0e5b",
+    "kind": "Studio.Project",
+    "title": "Granny — character development",
+    "label": "Granny-Character"
+  },
+  "01cf081d-b0bf-54c3-ad1a-99a196b73ceb": {
+    "id": "01cf081d-b0bf-54c3-ad1a-99a196b73ceb",
+    "sha": "11a1e2ad14a1b9f0ac84ff2257017463714532a6756687ec5fafc85822a18932",
+    "kind": "Studio.Project",
+    "title": "The Island That Dreamed — Morning Promise",
+    "label": "Granny-Morning-Promise"
+  },
+  "7f5c47ee-ba61-58f4-aa4f-db267e6aa3ea": {
+    "id": "7f5c47ee-ba61-58f4-aa4f-db267e6aa3ea",
+    "sha": "416bc596c720b71bcfdf29478d151fc0683dd00db5cb0e2675f978b48f131e14",
+    "kind": "Studio.Project",
+    "title": "Granny · A familiar face",
+    "label": "Granny-Recognition(1)"
+  },
+  "5b69b6c7-d2ab-5002-b7fe-78c055abf51e": {
+    "id": "5b69b6c7-d2ab-5002-b7fe-78c055abf51e",
+    "sha": "9d18cb857fb9935414bf840318d7caf62edda2dc49ae4edd72819091ea60d0ba",
+    "kind": "Studio.Project",
+    "title": "The Island That Dreamed — A Quiet Recognition",
+    "label": "Granny-Recognition"
+  },
+  "e8b1e52c-9d4e-51db-9335-ec60b5c064b5": {
+    "id": "e8b1e52c-9d4e-51db-9335-ec60b5c064b5",
+    "sha": "92aa3714927f9a787b7ae28b087f8b1d7a33927f790f626c7d327a8f7cdec142",
+    "kind": "Studio.Project",
+    "title": "The Island That Dreamed — Sunrise Veranda",
+    "label": "Granny-Veranda"
+  },
+  "c05a1e9e-9b1e-5f83-b44e-5e0c8ef3e8e4": {
+    "id": "c05a1e9e-9b1e-5f83-b44e-5e0c8ef3e8e4",
+    "sha": "eca25904fd439531f22cab5bae3085b6a5aebcc606878d105544f7185014f4f8",
+    "kind": "Studio.Project",
+    "title": "Granny’s Story · Character Surface Study",
+    "label": "Grannys-Story-Character-Study"
+  },
+  "a3972c7f-8b0a-5645-a101-32945ae24ec2": {
+    "id": "a3972c7f-8b0a-5645-a101-32945ae24ec2",
+    "sha": "76941754d45e36451f5e3ee6e98e91b4131c258b27c804bfab321e126989b941",
+    "kind": "Studio.Project",
+    "title": "The Island That Dreamed - Granny’s Story",
+    "label": "Grannys-Story-Development"
+  },
+  "af78dd82-ba2c-5b73-ba85-cc64254f24e0": {
+    "id": "af78dd82-ba2c-5b73-ba85-cc64254f24e0",
+    "sha": "87ee2b439398033d1d07d616679e5c871974eda7c781f87a74ecf989324b53eb",
+    "kind": "Studio.Project",
+    "title": "Granny’s Story · Nevaeh Scene 01",
+    "label": "Grannys-Story-Nevaeh"
+  },
+  "23c56d52-3bcb-5127-bd18-6e5db1645e9b": {
+    "id": "23c56d52-3bcb-5127-bd18-6e5db1645e9b",
+    "sha": "a4a79754110bb569771246f17c8124a75f1346b59fa08a0dc718f2bdc9de3812",
+    "kind": "Studio.Project",
+    "title": "The Island That Dreamed - Granny’s Story",
+    "label": "Grannys-Story-Scene-01"
+  },
+  "ac3d6628-c8c2-56c6-a144-ac4be9e8e33e": {
+    "id": "ac3d6628-c8c2-56c6-a144-ac4be9e8e33e",
+    "sha": "fbccb249d27611f3a8de814aaaf502ef577b0ec3cc3402c6b900d3c87859d912",
+    "kind": "Studio.Project",
+    "title": "Kai - character animation proof",
+    "label": "Kai-Character-Proof"
+  },
+  "9d9c37f0-dd28-5821-8367-3067bae04c94": {
+    "id": "9d9c37f0-dd28-5821-8367-3067bae04c94",
+    "sha": "f3693690bb5a3719c538203d3fd9cfa64be2a634e1a9692933ea5d9f420eab2c",
+    "kind": "Studio.Project",
+    "title": "Last Band on the Road",
+    "label": "Last-Band-on-the-Road-Soundtrack"
+  },
+  "a63e894c-7c60-5020-a394-e30dbc0c2297": {
+    "id": "a63e894c-7c60-5020-a394-e30dbc0c2297",
+    "sha": "2995c80c76b2ca9d78392533e6f6e262633ac430d763053c28b694e086d6c06b",
+    "kind": "Studio.Project",
+    "title": "Last Band on the Road",
+    "label": "Last-Band-on-the-Road"
+  },
+  "f50cc0a0-8221-5e46-9070-0e27869731da": {
+    "id": "f50cc0a0-8221-5e46-9070-0e27869731da",
+    "sha": "601d9924eaec8d98dc1a04751301111f363df025b569dcc045eff8f2fe3d6698",
+    "kind": "Editorial.Sequence",
+    "title": "Light Upon a Familiar Face — Vault to Horizon",
+    "label": "Light-Upon-a-Familiar-Face"
+  },
+  "e4bab8a3-a1ce-5203-9f72-b70834bd5eb3": {
+    "id": "e4bab8a3-a1ce-5203-9f72-b70834bd5eb3",
+    "sha": "b0146097f148045786bd4cc761dc1491ef5751a4eaee0b5a411e3c5318d6d584",
+    "kind": "Studio.Project",
+    "title": "The Gate — Arrival",
+    "label": "Lightek-Gatekeeper-Arrival"
+  },
+  "b32d1f67-82bb-5b7c-b19d-ceb4cf8dea3b": {
+    "id": "b32d1f67-82bb-5b7c-b19d-ceb4cf8dea3b",
+    "sha": "992f7a2ca83477d6b38535254c69ec8edcd488923d76f606a85022c1ec83aef3",
+    "kind": "Studio.Project",
+    "title": "The Gate — Cobalt Throne",
+    "label": "Lightek-Gatekeeper-Cobalt-Throne"
+  },
+  "9a17d05d-b671-504e-8281-d38373637510": {
+    "id": "9a17d05d-b671-504e-8281-d38373637510",
+    "sha": "0981f95866917d451eae5e29eb921fee973765516b42a30d21f7baa265be11f9",
+    "kind": "Studio.Project",
+    "title": "The Gate — Darkness",
+    "label": "Lightek-Gatekeeper-Darkness"
+  },
+  "5242b6c1-0867-5a20-8f93-64a47b73cb1c": {
+    "id": "5242b6c1-0867-5a20-8f93-64a47b73cb1c",
+    "sha": "3192b163416488cfc7a22a1ddb3c970e31e422bbcae525fbd5ca7552f73a4585",
+    "kind": "Studio.Project",
+    "title": "The Gate — Dominion",
+    "label": "Lightek-Gatekeeper-Dominion"
+  },
+  "7ba731e7-b762-58dd-8eff-d781ba3c0071": {
+    "id": "7ba731e7-b762-58dd-8eff-d781ba3c0071",
+    "sha": "fe26d7959a644a9b0d494835cdc16f863c889a29d815cd279492b3563bf2f037",
+    "kind": "Studio.Project",
+    "title": "The Gate — Dread",
+    "label": "Lightek-Gatekeeper-Dread"
+  },
+  "7d1b6159-f7aa-5f4e-af39-c47780954195": {
+    "id": "7d1b6159-f7aa-5f4e-af39-c47780954195",
+    "sha": "0357f6b9e8ea3e2a7139452d4454e241c457fc54c800a344489b455c8332502e",
+    "kind": "Studio.Project",
+    "title": "LIGHTEK — The Gate",
+    "label": "Lightek-Gatekeeper-Orb-to-Kneel"
+  },
+  "526920f2-3c36-50ad-94b0-b1c86964eb1d": {
+    "id": "526920f2-3c36-50ad-94b0-b1c86964eb1d",
+    "sha": "eb73f800b0051b84b6ed995d1598fc1b612b2fac83fc9dff624edae1dc903cb1",
+    "kind": "Studio.Project",
+    "title": "The Gate — Pulse",
+    "label": "Lightek-Gatekeeper-Pulse"
+  },
+  "e978557a-1b58-5d35-83ae-8892cdfe0952": {
+    "id": "e978557a-1b58-5d35-83ae-8892cdfe0952",
+    "sha": "f5878d55152e768affd75bc51fa88ade8047356b190d19564e7a4622896b3c2a",
+    "kind": "Studio.Project",
+    "title": "The Gate — Regalia",
+    "label": "Lightek-Gatekeeper-Regalia"
+  },
+  "a042eb2d-9c9b-5e2e-95e3-193503940030": {
+    "id": "a042eb2d-9c9b-5e2e-95e3-193503940030",
+    "sha": "0cd219e19cf6454cb9866300fb2acb4b61358607b4aef6b0d1ca76d06ba29272",
+    "kind": "Studio.Project",
+    "title": "The Gate — Strike",
+    "label": "Lightek-Gatekeeper-Strike"
+  },
+  "980d781f-a2dc-5bd3-a0c1-5c8ad9ff347e": {
+    "id": "980d781f-a2dc-5bd3-a0c1-5c8ad9ff347e",
+    "sha": "74b940f653de8934bbd462bd3e6a291c1190a36bd4eac2c65d3dba4a571fe265",
+    "kind": "Studio.Project",
+    "title": "The Gate — Weight of the Throne",
+    "label": "Lightek-Gatekeeper-Throne"
+  },
+  "a58f259a-6cc9-5294-af53-875780d0975c": {
+    "id": "a58f259a-6cc9-5294-af53-875780d0975c",
+    "sha": "5d980add9daf41a1b0dfb6b7425d4cda512af9d61528249d339f2a29272397cd",
+    "kind": "Studio.Project",
+    "title": "Manual and Automated Leaf Tracing",
+    "label": "Lightek-Leaf-Trace-Comparison"
+  },
+  "b613f8a8-1238-579c-a314-4b677499321f": {
+    "id": "b613f8a8-1238-579c-a314-4b677499321f",
+    "sha": "0f9fdf32cc89fa3f342e430a7436ceb8bb3af06f0aff54e950ec6c35e0b82827",
+    "kind": "Studio.Project",
+    "title": "Lightek opening",
+    "label": "Lightek-Studio-Native-Opening-Proof"
+  },
+  "5cc8ee05-8f3d-5cb6-9af8-55333bad324c": {
+    "id": "5cc8ee05-8f3d-5cb6-9af8-55333bad324c",
+    "sha": "ff0b9a94dd18f35a5654bd6fb2aab1c2f72cab397365dec00d67d00985a69bce",
+    "kind": "Studio.Project",
+    "title": "Leave It In",
+    "label": "Leave-It-In-Seated"
+  },
+  "02645cd4-0d5b-5373-bc50-614a704126bf": {
+    "id": "02645cd4-0d5b-5373-bc50-614a704126bf",
+    "sha": "8a3d8e2c4604cd2dfe733ed136da5aac2824406c6b1cbbe84accb3b5bf74c7e8",
+    "kind": "Studio.Project",
+    "title": "Leave It In",
+    "label": "Leave-It-In"
+  },
+  "07e0ca68-6d68-5645-aabb-0da120463b48": {
+    "id": "07e0ca68-6d68-5645-aabb-0da120463b48",
+    "sha": "6807a7b1fef553467cfe8fa00b43b48c090bdf829709b501ac108ce78569db00",
+    "kind": "Studio.Project",
+    "title": "3D Graph Paper Studies",
+    "label": "Lightek-3D-Graph-Paper"
+  },
+  "d225d2d0-cd7d-528a-8583-ff6e00bab876": {
+    "id": "d225d2d0-cd7d-528a-8583-ff6e00bab876",
+    "sha": "376c2ffc7ec59ec2d38b95b1dc9a57ddc57e2e90868407f76d229297b92d0567",
+    "kind": "Studio.Project",
+    "title": "Backlit Leaf Tracing Study",
+    "label": "Lightek-Backlit-Tracing-Paper"
+  },
+  "70a36ac3-f1ec-56e5-b220-78a088d563da": {
+    "id": "70a36ac3-f1ec-56e5-b220-78a088d563da",
+    "sha": "05300b0c4a7ab58be77b14031406dc0014d5bbae568ca63a748a4c544310f57a",
+    "kind": "Studio.Project",
+    "title": "Stylized Character — Close-up Anatomy",
+    "label": "Lightek-Closeup-Anatomy"
+  },
+  "4fe13dbb-1a45-5d6c-8eef-9b583f79739b": {
+    "id": "4fe13dbb-1a45-5d6c-8eef-9b583f79739b",
+    "sha": "9f0fb8adc9dc6eef58e62925fa421c9c7974e1d9fe13b289a1325937dc321292",
+    "kind": "Studio.Project",
+    "title": "Ellie · editable construction study",
+    "label": "Lightek-Ellie-Editable-Geometry"
+  },
+  "5b3965a6-1b3f-56c4-8641-8b2cb8e8b203": {
+    "id": "5b3965a6-1b3f-56c4-8641-8b2cb8e8b203",
+    "sha": "569a1a4bae271204c7ca9f59e8fccca195cde32989adb1f2f3a8337fbcc8eefa",
+    "kind": "Studio.Project",
+    "title": "Eye cameras · Featureless head and maples",
+    "label": "Lightek-Eye-Cameras"
+  },
+  "e7a0ffd2-5e44-5421-bc42-e0328cb3ada3": {
+    "id": "e7a0ffd2-5e44-5421-bc42-e0328cb3ada3",
+    "sha": "fab2665e547a3b47ee40ddb6e8f0a9cb2a28af741065e95e7f4949c3bf1521c4",
+    "kind": "Studio.Project",
+    "title": "Stylized Character — Matte Facial Surface",
+    "label": "Lightek-Facial-Surface"
+  },
+  "24fa2d4b-f2de-5b17-ab1f-d89607df4f57": {
+    "id": "24fa2d4b-f2de-5b17-ab1f-d89607df4f57",
+    "sha": "f1acef4c650bbef453f155caf8b50875ca8d5c95655469e7362fe7afb4a2a3ad",
+    "kind": "Studio.Project",
+    "title": "Object-relative camera · Head and three maples",
+    "label": "Lightek-Head-Camera"
+  },
+  "36ec221e-760e-50a8-bcb7-375a63e49c69": {
+    "id": "36ec221e-760e-50a8-bcb7-375a63e49c69",
+    "sha": "ed2143c3291e41c1434db89950770264db3c05bcb6ae2783ce3ca0c482073450",
+    "kind": "Studio.Project",
+    "title": "Manual and Automated Leaf Tracing",
+    "label": "Lightek-Leaf-Construction"
+  },
+  "a7e1b534-57e0-512e-8c38-73543cc33ddc": {
+    "id": "a7e1b534-57e0-512e-8c38-73543cc33ddc",
+    "sha": "1ef872f1a27e6685d28bf4b99d818b33d81761b1e4ce247910835a89baf3a81f",
+    "kind": "Studio.Project",
+    "title": "Manual and Automated Leaf Tracing",
+    "label": "Lightek-Leaf-Surface"
+  },
+  "5208dfbb-2918-5f72-a53e-4cb29ca2fcfa": {
+    "id": "5208dfbb-2918-5f72-a53e-4cb29ca2fcfa",
+    "sha": "ed75a7d03a9a72d0aeca38465225839f1aa85b894e43165fe4567b3cf6f468a9",
+    "kind": "Studio.Project",
+    "title": "Manual and Automated Leaf Tracing",
+    "label": "Lightek-Leaf-Veins"
+  },
+  "962f0d00-95f5-5a4f-ae5e-0abd0335a370": {
+    "id": "962f0d00-95f5-5a4f-ae5e-0abd0335a370",
+    "sha": "bfca30814a1ce9732967baea8070de1dc353615c51eba02bb115e8f9bc3dc8a8",
+    "kind": "Studio.Project",
+    "title": "Maple Leaf · Camera Detail",
+    "label": "Lightek-Maple-Camera-Detail"
+  },
+  "eadff182-0e32-5f9f-b58a-ab36a0702590": {
+    "id": "eadff182-0e32-5f9f-b58a-ab36a0702590",
+    "sha": "b15742be8e3a0569466e29ffcc5caeef1c1db65b778a860c9b3bf6b2addb938f",
+    "kind": "Studio.Project",
+    "title": "Maple Leaf · Model Configurations",
+    "label": "Lightek-Maple-Configurations"
+  },
+  "6bef3b49-8a78-515a-b7fa-c85edca76a19": {
+    "id": "6bef3b49-8a78-515a-b7fa-c85edca76a19",
+    "sha": "173769e5f621d8f0f8fb11ebdfe35d85ab06b525a48a00477f600541def66988",
+    "kind": "Studio.Project",
+    "title": "Yellow maple · Native trace to 3D",
+    "label": "Lightek-Maple-Leaf"
+  },
+  "8e4934c5-eecb-5f60-acfe-04bb52f357f9": {
+    "id": "8e4934c5-eecb-5f60-acfe-04bb52f357f9",
+    "sha": "299c81ebd5fd01a30d1b4a981aab1702435bdf91f3f53981c0fb2a237621f4f4",
+    "kind": "Studio.Project",
+    "title": "Maple Leaf · Precision Studies",
+    "label": "Lightek-Maple-Precision"
+  },
+  "088c5633-7a81-5941-8822-94d43c08b899": {
+    "id": "088c5633-7a81-5941-8822-94d43c08b899",
+    "sha": "1222a8f275e4a2e718170a025e29f4ca39d6fe804314afbe3304736afd0b8cc9",
+    "kind": "Studio.Project",
+    "title": "Stylized Character — Matte Facial Surface",
+    "label": "Lightek-Nasal-Bridge-Blend"
+  },
+  "8297e4c3-77e2-5630-b358-288500403ef8": {
+    "id": "8297e4c3-77e2-5630-b358-288500403ef8",
+    "sha": "b55f7bc20c0f07fbd09125b3615efbb8cb90f79b1407091880dd6141fd9687fc",
+    "kind": "Studio.Project",
+    "title": "Stylized Character — Matte Facial Surface",
+    "label": "Lightek-Nasal-Smooth-Union"
+  },
+  "72e4828e-c9e4-537e-ad9b-b12f1fc5d1f8": {
+    "id": "72e4828e-c9e4-537e-ad9b-b12f1fc5d1f8",
+    "sha": "23c6eb46131e956a202585a94b8950d238278530de07aac07bc9fd65499cc7f8",
+    "kind": "Studio.Project",
+    "title": "Stylized Character — Matte Facial Surface",
+    "label": "Lightek-Nasal-Tip-Refinement"
+  },
+  "969ad9b1-2ed0-5d71-af94-d9cf220960b2": {
+    "id": "969ad9b1-2ed0-5d71-af94-d9cf220960b2",
+    "sha": "67076febcc4521e694bc0e91680d01d0b1a9cfbfaebf00f44f8b7b4f9adeb95c",
+    "kind": "Studio.Project",
+    "title": "Stylized Character — Matte Facial Surface",
+    "label": "Lightek-Native-Nose-Recessed"
+  },
+  "e40aab6b-e26d-5424-bb50-44af6e52819d": {
+    "id": "e40aab6b-e26d-5424-bb50-44af6e52819d",
+    "sha": "fbcd533dc13bf1117620ccd478215545a9cc53d6d491b9002d18f18693c03745",
+    "kind": "Studio.Project",
+    "title": "Stylized Character — Matte Facial Surface",
+    "label": "Lightek-Native-Nose-Refit"
+  },
+  "cb118941-7721-5a74-9052-9eb800972bd5": {
+    "id": "cb118941-7721-5a74-9052-9eb800972bd5",
+    "sha": "ff45a067240474bfa8a419db538d59483a3b9d9178b3c9e4582f2c58dbf38aa1",
+    "kind": "Studio.Project",
+    "title": "Reshaped alar arches · unblended fit",
+    "label": "Lightek-Nose-Alar-Arch-Fit"
+  },
+  "ab3b12ca-87a6-54aa-90e5-9032a277cee0": {
+    "id": "ab3b12ca-87a6-54aa-90e5-9032a277cee0",
+    "sha": "6f723d14ce23778b00183367021969eab58a2c74403dab3b6b521f37c73f9669",
+    "kind": "Studio.Project",
+    "title": "Anatomically refined nose · editable components",
+    "label": "Lightek-Nose-Anatomical-Assembly-Components"
+  },
+  "f5b47f42-ad1a-5566-afc8-15a9f9335c7f": {
+    "id": "f5b47f42-ad1a-5566-afc8-15a9f9335c7f",
+    "sha": "c53054de05e43e4c27db707791b30826b242a91458b2d9abc2c73f551fc01e33",
+    "kind": "Studio.Project",
+    "title": "Anatomically refined nose",
+    "label": "Lightek-Nose-Anatomical-Assembly"
+  },
+  "d333ca29-30b2-528d-a53d-a739cbc2da17": {
+    "id": "d333ca29-30b2-528d-a53d-a739cbc2da17",
+    "sha": "95c8d461fe63bc9144f0ff2a28db51c43978802c8251338de38321fd1cc5a467",
+    "kind": "Studio.Project",
+    "title": "Assembled nose · photographic fit",
+    "label": "Lightek-Nose-Assembled-Spherical-Tip"
+  },
+  "9ee0b741-86c8-588f-ba53-63dd65a80a4a": {
+    "id": "9ee0b741-86c8-588f-ba53-63dd65a80a4a",
+    "sha": "9e8433cba7d05100b67eab7b5340f13bced0d815c3bb8c7aff514300109331ba",
+    "kind": "Studio.Project",
+    "title": "Nose · editable Bézier joins",
+    "label": "Lightek-Nose-Bezier-Components"
+  },
+  "6b54a8ac-643f-5f9c-b468-cfdf0e937e9d": {
+    "id": "6b54a8ac-643f-5f9c-b468-cfdf0e937e9d",
+    "sha": "6ec41aff3cf3496ddc55a359ce7d1468d9100cb18f4847a79a6226fd042e43cc",
+    "kind": "Studio.Project",
+    "title": "Extended bridge sidewalls · editable components",
+    "label": "Lightek-Nose-Bridge-Sidewall-Blend-Components"
+  },
+  "219072eb-d22b-5892-a30d-759149219adf": {
+    "id": "219072eb-d22b-5892-a30d-759149219adf",
+    "sha": "9da3786b1885d1e745618df17cf62b2eeb21b86c59e651762e41500bd528e0b2",
+    "kind": "Studio.Project",
+    "title": "Extended bridge sidewalls",
+    "label": "Lightek-Nose-Bridge-Sidewall-Blend"
+  },
+  "bafac6f6-7a50-5527-a4f7-9fcd2972af73": {
+    "id": "bafac6f6-7a50-5527-a4f7-9fcd2972af73",
+    "sha": "1e227d6a964364833eee8919698250b362afab8dc6ebb3736706b8a4fdb9d480",
+    "kind": "Studio.Project",
+    "title": "Central tip within the existing nose",
+    "label": "Lightek-Nose-Central-Tip-Placement"
+  },
+  "d0d7c42e-3131-5e0d-9654-8469e6bbaab4": {
+    "id": "d0d7c42e-3131-5e0d-9654-8469e6bbaab4",
+    "sha": "3ae1d676936e92a076f7b7f5df6c0bc7fb8eab2a5e47a69eda2146bc7ecfc9fa",
+    "kind": "Studio.Project",
+    "title": "Central tip · isolated",
+    "label": "Lightek-Nose-Central-Tip"
+  },
+  "f130024c-f08c-5d4f-add4-79db05010ee9": {
+    "id": "f130024c-f08c-5d4f-add4-79db05010ee9",
+    "sha": "f3c93acc37de7e68651366b19563241f758645c9ac263948942c3c2e47a5406a",
+    "kind": "Studio.Project",
+    "title": "Continuous bridge joins",
+    "label": "Lightek-Nose-Continuous-Bridge-Joins"
+  },
+  "8ebcbd88-03ce-5ab6-ae7d-5617354a893f": {
+    "id": "8ebcbd88-03ce-5ab6-ae7d-5617354a893f",
+    "sha": "ec7116d9c49b9e23f17013e649a54af4a8c4c635b21769fe6c46f9251e42a4d4",
+    "kind": "Studio.Project",
+    "title": "Nose · downward alar pitch",
+    "label": "Lightek-Nose-Downward-Wing-Components"
+  },
+  "0144dfa6-f3ac-5fa6-8207-d8242562a12d": {
+    "id": "0144dfa6-f3ac-5fa6-8207-d8242562a12d",
+    "sha": "3e22233f219ea6b5af49095c742807826cab9c2d570579252110d9f24c591e5c",
+    "kind": "Studio.Project",
+    "title": "Nose · forward-facing alar wings",
+    "label": "Lightek-Nose-Forward-Wing-Components"
+  },
+  "6108a14c-4838-5757-9ebd-14419f3fb66f": {
+    "id": "6108a14c-4838-5757-9ebd-14419f3fb66f",
+    "sha": "1b24afa76c9774d05bbe919a6065b5c4110e9e1df2a6da9f222ca289a1b06492",
+    "kind": "Studio.Project",
+    "title": "Three-piece fit · sloped inner surfaces",
+    "label": "Lightek-Nose-Inner-Slope-Fit"
+  },
+  "32fe377b-6557-5554-90a4-78a7d025133e": {
+    "id": "32fe377b-6557-5554-90a4-78a7d025133e",
+    "sha": "207b422d6a8262103118fac6ea574de619afb3be78bb5c3f76c6550c176681aa",
+    "kind": "Studio.Project",
+    "title": "Nose · inward wing fit before blending",
+    "label": "Lightek-Nose-Inward-Wing-Fit"
+  },
+  "fdbafe7f-6f60-560f-a8ff-558f98c17945": {
+    "id": "fdbafe7f-6f60-560f-a8ff-558f98c17945",
+    "sha": "cd53c32ca842870ee6823cebbb19bf68e76f19352a13bedb429dc352e7f316be",
+    "kind": "Studio.Project",
+    "title": "Isolated nasal tip and columella",
+    "label": "Lightek-Nose-Isolated-Center"
+  },
+  "33ee9a67-a5ac-50e8-ac7a-9fa26fde4952": {
+    "id": "33ee9a67-a5ac-50e8-ac7a-9fa26fde4952",
+    "sha": "918cb5fd654bfeb3c05de33b7217b41fde14803ee57df2bd0c4c0db582a67f05",
+    "kind": "Studio.Project",
+    "title": "Isolated left nostril wing",
+    "label": "Lightek-Nose-Isolated-Left-Wing"
+  },
+  "48906e88-4308-5ee2-86da-45f2ff62585e": {
+    "id": "48906e88-4308-5ee2-86da-45f2ff62585e",
+    "sha": "26ec87e158daff1f5f589556e33828c8dd86d88d9c93fc261143584e54fd7a8c",
+    "kind": "Studio.Project",
+    "title": "Lifted inner arches · editable components",
+    "label": "Lightek-Nose-Lifted-Inner-Arches-Components"
+  },
+  "61266e0e-a600-538e-a86e-1452bf93a189": {
+    "id": "61266e0e-a600-538e-a86e-1452bf93a189",
+    "sha": "5e2fcea2212a90fffed5c322f27855ed5823907f0880fb575640663f7d313fdb",
+    "kind": "Studio.Project",
+    "title": "Lifted inner arches",
+    "label": "Lightek-Nose-Lifted-Inner-Arches"
+  },
+  "68ae159f-bba4-59ef-9403-20522be277de": {
+    "id": "68ae159f-bba4-59ef-9403-20522be277de",
+    "sha": "9aca14ec5687b96db2f8026e58872534a3cf2cd7f3e70df88e69c6d5f5411f3b",
+    "kind": "Studio.Project",
+    "title": "Top-left nose · Local tip and wing refinement",
+    "label": "Lightek-Nose-Local-Assembly"
+  },
+  "6b71f133-cf1d-56db-bfd3-3acede822fdd": {
+    "id": "6b71f133-cf1d-56db-bfd3-3acede822fdd",
+    "sha": "6ef4114d906acc2794da310daefa1b9f991fb4f333e43c35564cbf6b963aaeab",
+    "kind": "Studio.Project",
+    "title": "Three-piece nose · editable components",
+    "label": "Lightek-Nose-Local-Seam-Finish-Components"
+  },
+  "214709d0-65ce-5d4b-9613-56d089d2e348": {
+    "id": "214709d0-65ce-5d4b-9613-56d089d2e348",
+    "sha": "724f0c0ea39d94b9c98eff12f8bc6264d778d4703ac307df394553dfa1ce9de9",
+    "kind": "Studio.Project",
+    "title": "Three-piece nose · local seam finish",
+    "label": "Lightek-Nose-Local-Seam-Finish"
+  },
+  "2536310a-815c-56a9-826a-0031ecd9ff3c": {
+    "id": "2536310a-815c-56a9-826a-0031ecd9ff3c",
+    "sha": "2cb8e194cb10bc8354e5f7041ea6f8a9d0fb8371f0fc73bb6522b1bab31ee987",
+    "kind": "Studio.Project",
+    "title": "Top-left nose · Local component studies",
+    "label": "Lightek-Nose-Local-Volumes"
+  },
+  "d93a0009-a29d-5fac-9634-90750d203e36": {
+    "id": "d93a0009-a29d-5fac-9634-90750d203e36",
+    "sha": "95fdec1610c896fb8913778175562f3c3d6eeeb79df64e7f69fd2fa2278049b8",
+    "kind": "Studio.Project",
+    "title": "Three-piece fit · mirrored nostril cuts",
+    "label": "Lightek-Nose-Mirrored-Nostril-Cuts"
+  },
+  "c9c9ce49-06b0-587d-a2bd-4fb84637be38": {
+    "id": "c9c9ce49-06b0-587d-a2bd-4fb84637be38",
+    "sha": "d016b77ee24bcd50856a0f1ec282b808a41c481227fb403b4ab14e3420b437ff",
+    "kind": "Studio.Project",
+    "title": "Mirrored wings · editable components",
+    "label": "Lightek-Nose-Mirrored-Wing-Components"
+  },
+  "16716507-5bcc-54c7-aec9-8d658c1f7eba": {
+    "id": "16716507-5bcc-54c7-aec9-8d658c1f7eba",
+    "sha": "a31909f9f93c834a320b5390a3700bc58768e6b156192018386ab6be2e0f5102",
+    "kind": "Studio.Project",
+    "title": "Isolated native tip and bridge",
+    "label": "Lightek-Nose-Native-Sphere-Tip"
+  },
+  "f1a4e099-53a0-508c-8fe3-2e788460e5db": {
+    "id": "f1a4e099-53a0-508c-8fe3-2e788460e5db",
+    "sha": "0bd45246dbd620415baeedf8451eadcb4057ff3f8a99fb8db488887e5f449334",
+    "kind": "Studio.Project",
+    "title": "Three-piece fit · open nostril arches",
+    "label": "Lightek-Nose-Open-Nostril-Arches"
+  },
+  "d0a61d87-d567-5742-a03a-bd0bc51685ec": {
+    "id": "d0a61d87-d567-5742-a03a-bd0bc51685ec",
+    "sha": "d13d38abde499df7575b1dac1677e0225299babef097815ad5afb6f24da0d957",
+    "kind": "Studio.Project",
+    "title": "Lightek · Photographic nose refinement",
+    "label": "Lightek-Nose-Photographic-Study"
+  },
+  "f5ebb0e9-bb59-5219-b814-d9b65d9d1dda": {
+    "id": "f5ebb0e9-bb59-5219-b814-d9b65d9d1dda",
+    "sha": "878b1511003ca61778cdcd0e46af89b6c88f47d3e736a85caf067ce3c256f54a",
+    "kind": "Studio.Project",
+    "title": "Nasal planes and recessed cavities · editable components",
+    "label": "Lightek-Nose-Planes-and-Cavities-Components"
+  },
+  "4412a8bc-69de-5cae-8792-b40873fa59ad": {
+    "id": "4412a8bc-69de-5cae-8792-b40873fa59ad",
+    "sha": "5fc02f287cc459ad47d55768c09c2b6bdfe33ee67f7f417e6d2582eb7757fe93",
+    "kind": "Studio.Project",
+    "title": "Nasal planes and recessed cavities",
+    "label": "Lightek-Nose-Planes-and-Cavities"
+  },
+  "12bafb8c-ad96-5267-9e67-67844ee3e2b1": {
+    "id": "12bafb8c-ad96-5267-9e67-67844ee3e2b1",
+    "sha": "d243ae9a77c58e7ec4ff7ea7563486e9f1ac0bda1a8db1b0361892fcbe0abe39",
+    "kind": "Studio.Project",
+    "title": "Three-piece fit · raised side pieces",
+    "label": "Lightek-Nose-Raised-Side-Fit"
+  },
+  "4d8bfb16-fbe9-5f35-b346-1a3a8cf632b0": {
+    "id": "4d8bfb16-fbe9-5f35-b346-1a3a8cf632b0",
+    "sha": "dd8424aa52fe54ea6a4a5b6638ba842cda5a228c8674b391ecb3af1caed30b70",
+    "kind": "Studio.Project",
+    "title": "Recessed columella",
+    "label": "Lightek-Nose-Recessed-Columella"
+  },
+  "48b864fc-f37e-552b-8772-11492f30f9c7": {
+    "id": "48b864fc-f37e-552b-8772-11492f30f9c7",
+    "sha": "9cd5b46dbc1a804b732f55ec2f71d91c66e7eaa6551828a4ea8c0450de2c9446",
+    "kind": "Studio.Project",
+    "title": "Top-left nose · Assembled matte study",
+    "label": "Lightek-Nose-Reference-1-Assembled"
+  },
+  "013b624d-8c0c-508e-a394-7684da3c8c35": {
+    "id": "013b624d-8c0c-508e-a394-7684da3c8c35",
+    "sha": "a50b74f8be356c0363133c97a266c97b5b75387dd0e3dc4bdc4ab532642a9bc3",
+    "kind": "Studio.Project",
+    "title": "Top-left nose · Three independent ellipsoids",
+    "label": "Lightek-Nose-Reference-1-Ellipsoid-Study"
+  },
+  "0814f498-53b7-5800-9e2e-b06957b7ddcb": {
+    "id": "0814f498-53b7-5800-9e2e-b06957b7ddcb",
+    "sha": "074f1667e79133afd8ce653bcec6efb4791388d694a4f4d1aa88fcff32c53fee",
+    "kind": "Studio.Project",
+    "title": "Native Nose · Reference 1 · Lower contour",
+    "label": "Lightek-Nose-Reference-1-Lower-Contour"
+  },
+  "9a93ca52-ac16-5668-9f1f-938ccfba76d7": {
+    "id": "9a93ca52-ac16-5668-9f1f-938ccfba76d7",
+    "sha": "cdd994de328481ec1c35555b40958506bca66fda2a4d144df52d4868664be859",
+    "kind": "Studio.Project",
+    "title": "Native Nose · Reference 1 · Nasal crown",
+    "label": "Lightek-Nose-Reference-1-Nasal-Crown"
+  },
+  "f3059fd5-381f-57f5-abba-bca70e8e3cca": {
+    "id": "f3059fd5-381f-57f5-abba-bca70e8e3cca",
+    "sha": "4f072b3755479741375f7c1f707d29af54233dad5e9a627e2bb7b9c83b5204b5",
+    "kind": "Studio.Project",
+    "title": "Top-left nose · Coordinated pencil study",
+    "label": "Lightek-Nose-Reference-1-Pencil-Study"
+  },
+  "cfb73710-db89-5b32-bf1f-cfd361bc59f1": {
+    "id": "cfb73710-db89-5b32-bf1f-cfd361bc59f1",
+    "sha": "c63989c7d67d1bf1b6eb880bab45494771e57fafe3e6a5973d26678519a5efcc",
+    "kind": "Studio.Project",
+    "title": "Native Nose · Reference 1 · Form refinement",
+    "label": "Lightek-Nose-Reference-1-Refined"
+  },
+  "b78776a4-e1c7-5f4e-9234-0b27e3cfa50d": {
+    "id": "b78776a4-e1c7-5f4e-9234-0b27e3cfa50d",
+    "sha": "dec6e13655c9fcb0c781828fefc3c3b5c434ee39d8ef47cf1f5ac0f1aecaba09",
+    "kind": "Studio.Project",
+    "title": "Native Nose · Reference 1 · Soft rims and dome",
+    "label": "Lightek-Nose-Reference-1-Soft-Rims"
+  },
+  "adc3c9e3-d96a-504c-8cde-7a1736951530": {
+    "id": "adc3c9e3-d96a-504c-8cde-7a1736951530",
+    "sha": "8d3ce573040f311c0b5597e8e1e729a0a29834f3f0f37f7b93bccd97cbfbbcdc",
+    "kind": "Studio.Project",
+    "title": "Native Nose · Three rounded lower forms",
+    "label": "Lightek-Nose-Reference-1-Three-Forms"
+  },
+  "0e3c32e9-c289-55da-aeb6-a3b3cbb39105": {
+    "id": "0e3c32e9-c289-55da-aeb6-a3b3cbb39105",
+    "sha": "d59de6f760075a0a1b6bb2a8b024bf51dcd36d0f676704f7c9fc67bcadb00221",
+    "kind": "Studio.Project",
+    "title": "Native Nose · Reference 1",
+    "label": "Lightek-Nose-Reference-1"
+  },
+  "a20dfb82-3c71-5366-81b1-daaa517e57ff": {
+    "id": "a20dfb82-3c71-5366-81b1-daaa517e57ff",
+    "sha": "9f4c1cfa071fd8e26eeec2f7d7e946c7b72fef8a41e4d1ade5b5c4cd0877130e",
+    "kind": "Studio.Project",
+    "title": "Top-left nose · Refined three-volume assembly",
+    "label": "Lightek-Nose-Refined-Assembly"
+  },
+  "1bdca38f-7d5d-5378-bd71-6e7f7a323966": {
+    "id": "1bdca38f-7d5d-5378-bd71-6e7f7a323966",
+    "sha": "47a61953783de4ae3db1b926175de5b45cc93285b3080e74875948d186f0236b",
+    "kind": "Studio.Project",
+    "title": "Top-left nose · Refined independent volumes",
+    "label": "Lightek-Nose-Refined-Volumes"
+  },
+  "3ea54aaf-32d3-52ca-afef-615ba27efad4": {
+    "id": "3ea54aaf-32d3-52ca-afef-615ba27efad4",
+    "sha": "dd0ca2d248eefce25b4a2ffad02d509783e1f024fb8fda9e19ee2341523ff602",
+    "kind": "Studio.Project",
+    "title": "Lightek · Human nose study",
+    "label": "Lightek-Nose-Refinement"
+  },
+  "7cbe1184-467b-513d-ae5d-c3a7f7615f99": {
+    "id": "7cbe1184-467b-513d-ae5d-c3a7f7615f99",
+    "sha": "847e3a2bf1cb2ce09b8e6c47e3d3c362a826f0584f8179fbb50c2c711da69d61",
+    "kind": "Studio.Project",
+    "title": "Three-piece fit · rounded ends outward",
+    "label": "Lightek-Nose-Reversed-Side-Pieces"
+  },
+  "05e7ee4a-dd86-5bbf-9a27-1a4b56338076": {
+    "id": "05e7ee4a-dd86-5bbf-9a27-1a4b56338076",
+    "sha": "6f2284bc6f352a908b6c96e6c5b2bfac287b061ace2fe45d579a76e4e05bdc2e",
+    "kind": "Studio.Project",
+    "title": "Assembled nose · rotated side pieces",
+    "label": "Lightek-Nose-Rotated-Assembly"
+  },
+  "0cc98a35-0a4c-5547-9f31-0bc41bb6e469": {
+    "id": "0cc98a35-0a4c-5547-9f31-0bc41bb6e469",
+    "sha": "136520f941e3bb429570c67bafb4f23ebe4d0142dbf72e21b6ee95eec3a43793",
+    "kind": "Studio.Project",
+    "title": "Raised mounds · underside cavities",
+    "label": "Lightek-Nose-Rotated-Mounds"
+  },
+  "31255173-ba80-5c29-8ce9-8352d5662925": {
+    "id": "31255173-ba80-5c29-8ce9-8352d5662925",
+    "sha": "6dfab1e14cf3d9461d7ccaa4ec9c0a2240ec03702f61d67865946428d9604880",
+    "kind": "Studio.Project",
+    "title": "Rotated side pieces · native construction",
+    "label": "Lightek-Nose-Rotated-Side-Pieces"
+  },
+  "4ccef2fb-7000-562e-940a-1dd840372ae8": {
+    "id": "4ccef2fb-7000-562e-940a-1dd840372ae8",
+    "sha": "e1f42ce46e57a977e423e1390225951ec6f87f8d86d1d77dbee7c514bcbb6940",
+    "kind": "Studio.Project",
+    "title": "Rounded alar peaks · unblended fit",
+    "label": "Lightek-Nose-Rounded-Alar-Fit"
+  },
+  "9f5a9c75-8b03-5764-9a67-b5435a326a64": {
+    "id": "9f5a9c75-8b03-5764-9a67-b5435a326a64",
+    "sha": "ed23665002777f4f2554b848bbd2e5a4be2151c4812e044fb4331dbfef13b483",
+    "kind": "Studio.Project",
+    "title": "Rounded nostril arch rims",
+    "label": "Lightek-Nose-Rounded-Arch-Rims"
+  },
+  "baa9bfd6-825a-5770-97f4-dc93174b5b70": {
+    "id": "baa9bfd6-825a-5770-97f4-dc93174b5b70",
+    "sha": "a764b877b471eb67f2734b3d1af9ee7820511bb51b72c9386d0b24d041c97485",
+    "kind": "Studio.Project",
+    "title": "Top-left nose · Independent rounded volumes",
+    "label": "Lightek-Nose-Rounded-Components"
+  },
+  "66075f3a-d4b0-5d8a-96f8-5f387875e3e6": {
+    "id": "66075f3a-d4b0-5d8a-96f8-5f387875e3e6",
+    "sha": "ecffdd6bef51262b416ca95b90341342ea147f1251adcc2d738dfa6d20b512b1",
+    "kind": "Studio.Project",
+    "title": "Top-left nose · Three-volume assembly",
+    "label": "Lightek-Nose-Rounded-Triangular-Assembly"
+  },
+  "f432a7d5-604f-5405-b6fe-f99a8cad24c9": {
+    "id": "f432a7d5-604f-5405-b6fe-f99a8cad24c9",
+    "sha": "cb34ddf9cc707adb9207c6257d2b8e6fceee11be9ea2fe384df8f958654f3fac",
+    "kind": "Studio.Project",
+    "title": "Top-left nose · Independent rounded volumes",
+    "label": "Lightek-Nose-Rounded-Triangular-Volumes"
+  },
+  "32df150e-985c-5b4f-be62-75b25f2806df": {
+    "id": "32df150e-985c-5b4f-be62-75b25f2806df",
+    "sha": "00b406fb1c06deb9f841bb4e7cd2130dcba30adddbb496d08887a83378be06f0",
+    "kind": "Studio.Project",
+    "title": "Assembled nose · rounded wing contours",
+    "label": "Lightek-Nose-Rounded-Wing-Assembly"
+  },
+  "39015992-aa21-5b51-a45f-4af19dc959d7": {
+    "id": "39015992-aa21-5b51-a45f-4af19dc959d7",
+    "sha": "eb7c2fd1e0449034fee2581dce8f401a9b1592d512127c8b996bdea3f460c964",
+    "kind": "Studio.Project",
+    "title": "Three-piece fit · shortened stems",
+    "label": "Lightek-Nose-Shortened-Stem-Fit"
+  },
+  "153dd5d2-0930-5738-9dd9-1fea44d54179": {
+    "id": "153dd5d2-0930-5738-9dd9-1fea44d54179",
+    "sha": "a9011dd53178b2f55bb202bdb6e2693c101209e86928774dc219167293eec72a",
+    "kind": "Studio.Project",
+    "title": "Soft tip and arches · editable components",
+    "label": "Lightek-Nose-Soft-Tip-and-Arches-Components"
+  },
+  "0cbdeb91-32f4-5f3b-996f-8533657f0bdd": {
+    "id": "0cbdeb91-32f4-5f3b-996f-8533657f0bdd",
+    "sha": "9ddc28fa30284f654eb3c6f005eec9e3581a705e634fa1a819d31ccf238673bd",
+    "kind": "Studio.Project",
+    "title": "Soft tip and arches",
+    "label": "Lightek-Nose-Soft-Tip-and-Arches"
+  },
+  "52b2b896-3d91-56e7-933d-b82edcd93018": {
+    "id": "52b2b896-3d91-56e7-933d-b82edcd93018",
+    "sha": "81d04aa305009f5cef46caf0f2a0a99ea1b6affbc054ede651ebcce3c58b4337",
+    "kind": "Studio.Project",
+    "title": "Isolated central tip · spherical curvature",
+    "label": "Lightek-Nose-Sphere-Rounded-Tip"
+  },
+  "472aaba4-ce9f-5647-b555-3d6aef198f41": {
+    "id": "472aaba4-ce9f-5647-b555-3d6aef198f41",
+    "sha": "2cf352f86d0b9dc99b6b417da738706a46fbde407a42480fe87c51c96ac72247",
+    "kind": "Studio.Project",
+    "title": "Lightek · Human nose study",
+    "label": "Lightek-Nose-Study"
+  },
+  "c8662543-438a-56cf-84e5-0e22d94e7563": {
+    "id": "c8662543-438a-56cf-84e5-0e22d94e7563",
+    "sha": "e58332d8c6df24f11836eab900c9bc8ce5aa7afe686d608cf05c7322b3e3bdd1",
+    "kind": "Studio.Project",
+    "title": "Three identical inverted hooks",
+    "label": "Lightek-Nose-Three-Identical-Hooks"
+  },
+  "f56aed28-a378-5c87-9b4a-0bcd0691e2f2": {
+    "id": "f56aed28-a378-5c87-9b4a-0bcd0691e2f2",
+    "sha": "175cc49ed3e7bb7dd3e4b207a3552b496b2c93decbf1487b92e6029fb2aaff08",
+    "kind": "Studio.Project",
+    "title": "Top-left nose · Three-volume assembly",
+    "label": "Lightek-Nose-Three-Volume-Assembly"
+  },
+  "ec3347fd-f496-5560-b43d-e04d0770fe66": {
+    "id": "ec3347fd-f496-5560-b43d-e04d0770fe66",
+    "sha": "e201967ef3c77714a9c176ebc8badf8a72f0eba2203e8e773d7e0e31eb52ba0b",
+    "kind": "Studio.Project",
+    "title": "Lightek · Nose tracing alignment",
+    "label": "Lightek-Nose-Tracing-Alignment"
+  },
+  "1d695b97-bfc0-574a-97bd-50480abc5e81": {
+    "id": "1d695b97-bfc0-574a-97bd-50480abc5e81",
+    "sha": "9283a38df8f025c5911b4baf44345072e9ee15ea3582c7b5a4772b1035b45457",
+    "kind": "Studio.Project",
+    "title": "Three-piece fit · wider arched nostrils",
+    "label": "Lightek-Nose-Wider-Arched-Nostrils"
+  },
+  "77c86cd3-7114-5763-b13f-6221bc55b3a6": {
+    "id": "77c86cd3-7114-5763-b13f-6221bc55b3a6",
+    "sha": "92ade689bba58307ad8a01e0efeefa15b711870e8ebeac2e4d460050329e2bdc",
+    "kind": "Studio.Project",
+    "title": "Organic Form Studies",
+    "label": "Lightek-Organic-Form-Studies"
+  },
+  "e1f98354-ee53-515b-9b56-f96f85543d63": {
+    "id": "e1f98354-ee53-515b-9b56-f96f85543d63",
+    "sha": "b0d45e1c3b00cab5bb1c2187786b1eb23ab72469375084254839c61ddfe54ec0",
+    "kind": "Studio.Project",
+    "title": "Parametric Head Studies",
+    "label": "Lightek-Parametric-Head-Studies"
+  },
+  "7dbdbe05-47a3-54d5-bb5e-5638c26fd832": {
+    "id": "7dbdbe05-47a3-54d5-bb5e-5638c26fd832",
+    "sha": "49a46a171c94431eaa1275de8e467710ac2061b502a652b00ceb0468431552ce",
+    "kind": "Editorial.Sequence",
+    "title": "Native procedural nose and lip variants",
+    "label": "Lightek-Procedural-Parts"
+  },
+  "b77a273a-b334-5c2a-ae7a-52411c8faa17": {
+    "id": "b77a273a-b334-5c2a-ae7a-52411c8faa17",
+    "sha": "0a6f42b8d8adca010f0a608d266e6269a0cf215f32beae2d30b0b22906b3e6df",
+    "kind": "Studio.Project",
+    "title": "Responsive Head Studies",
+    "label": "Lightek-Responsive-Geometry"
+  },
+  "5fc9eae3-ef7d-5418-bad0-b9fff76ab4fc": {
+    "id": "5fc9eae3-ef7d-5418-bad0-b9fff76ab4fc",
+    "sha": "25da9db3313c2c564f35719225434737caaa756c633eefacbe4794a576c2138c",
+    "kind": "Studio.Project",
+    "title": "Stylized 2.5D Character",
+    "label": "Lightek-Stylized-Character"
+  },
+  "9c188106-8f3e-5828-92db-3812f5a951f6": {
+    "id": "9c188106-8f3e-5828-92db-3812f5a951f6",
+    "sha": "0f53509523156e29d66f4d03088aa578043c8a86aff40af1367bee586269faa9",
+    "kind": "Studio.Project",
+    "title": "Third Eye · Anticipatory intuition",
+    "label": "Lightek-Third-Eye-Anticipatory"
+  },
+  "780a3e89-a6bb-5650-a3e3-e51cf4b08dcc": {
+    "id": "780a3e89-a6bb-5650-a3e3-e51cf4b08dcc",
+    "sha": "5bb0cf79ce097cccab9fd5965fb43fbc8852975b0c93e0eda6ab958d638c25e1",
+    "kind": "Studio.Project",
+    "title": "Third Eye · Scan lenses and attention",
+    "label": "Lightek-Third-Eye-Lenses"
+  },
+  "de1fe083-f4c0-5b9c-95ed-dcbc276edcbc": {
+    "id": "de1fe083-f4c0-5b9c-95ed-dcbc276edcbc",
+    "sha": "6b7ee61725a7070fd6a73812c4067f83a2d39c0c8afd6a932422859bafe68160",
+    "kind": "Studio.Project",
+    "title": "Third Eye · Reactive intuition",
+    "label": "Lightek-Third-Eye-Reactive"
+  },
+  "e6d24f53-818c-51ea-a193-8189325a3611": {
+    "id": "e6d24f53-818c-51ea-a193-8189325a3611",
+    "sha": "c0cb0cb53aaa9141fc587581511948cc0d40700d997d8d888bebaee852fcf2ed",
+    "kind": "Studio.Project",
+    "title": "Third Eye · Featureless head and maples",
+    "label": "Lightek-Third-Eye"
+  },
+  "125523e2-7b53-50d5-913f-8196b5816c25": {
+    "id": "125523e2-7b53-50d5-913f-8196b5816c25",
+    "sha": "e5e5a442e176c9ed71d1abb8eacec9d755e902004f32eeeefa5993a8776dd257",
+    "kind": "Studio.Project",
+    "title": "Modular Character · Afro and Shirt",
+    "label": "Modular-Character-Afro-Shirt"
+  },
+  "43f78e1a-16e3-5433-98c6-0b9c512ce342": {
+    "id": "43f78e1a-16e3-5433-98c6-0b9c512ce342",
+    "sha": "b83a2146d29cfc6d1a50006b14a833d74ae762fd88fec6c24a0579e174f1cb3e",
+    "kind": "Studio.Project",
+    "title": "Nevaeh Lip Corners",
+    "label": "Nevaeh-Lip-Corners-Standalone"
+  },
+  "286ee2cf-bc49-5aab-9816-329183be5600": {
+    "id": "286ee2cf-bc49-5aab-9816-329183be5600",
+    "sha": "0c4c8c3532e9cea883fca69fa2e0552d7f63f08d3350ce2527c7f5544a401a73",
+    "kind": "Studio.Project",
+    "title": "Nia Head Turn - Reference Test",
+    "label": "Nia-Head-Turn-Reference-Test"
+  },
+  "8f4a19b0-96fa-5431-b1e0-58821e97a63f": {
+    "id": "8f4a19b0-96fa-5431-b1e0-58821e97a63f",
+    "sha": "4f366279274965c85bac69e3ce47e4da865dbdc3a6fbecef9780b37f7edb325a",
+    "kind": "Studio.Project",
+    "title": "Nia · Editable Portrait Fit",
+    "label": "Nia-Portrait-Fit"
+  },
+  "55b3befe-680b-56f2-bfdf-b347cac447a0": {
+    "id": "55b3befe-680b-56f2-bfdf-b347cac447a0",
+    "sha": "780173a6aec648d813e2451407a35d7758efe0676755e476ec0d8dcaac7897f9",
+    "kind": "Studio.Project",
+    "title": "Nia Registered Turnaround",
+    "label": "Nia-Registered-Turnaround"
+  },
+  "ec71bc30-44ef-5874-bfc5-30ad1ccb6038": {
+    "id": "ec71bc30-44ef-5874-bfc5-30ad1ccb6038",
+    "sha": "fcbf18065e7c59153029c04e45b5200f5c5a301cc5e0083da0ae39d57c03bf0d",
+    "kind": "Studio.Project",
+    "title": "Signed",
+    "label": "Signed-Beat-Edit"
+  },
+  "042cae51-6539-543f-969e-bad2a05d3a2c": {
+    "id": "042cae51-6539-543f-969e-bad2a05d3a2c",
+    "sha": "b61407a25ae8e59d16e5dbc17310224d84b8027da335660d359c68fc0ec43d5e",
+    "kind": "Studio.Project",
+    "title": "Signed",
+    "label": "Signed-Camera-Edit"
+  },
+  "4e0c296d-4ce9-57df-9230-2f02802c7693": {
+    "id": "4e0c296d-4ce9-57df-9230-2f02802c7693",
+    "sha": "49fb48705e5d1cc635a8116b89c407d1a9a36a2fccc052912b71d5aa9adc87c8",
+    "kind": "Studio.Project",
+    "title": "Signed",
+    "label": "Signed-Emotional-Reactions"
+  },
+  "22a4a23f-979e-5fa7-9f89-ba41f1cf7594": {
+    "id": "22a4a23f-979e-5fa7-9f89-ba41f1cf7594",
+    "sha": "8f5f5363b2e8a445636505a15d269ab1ca72891bcc1949e139b57f65943f7cfc",
+    "kind": "Studio.Project",
+    "title": "Signed",
+    "label": "Signed-Lip-Sync-v2"
+  },
+  "13a93e61-6641-59fa-a229-ada0e4c60961": {
+    "id": "13a93e61-6641-59fa-a229-ada0e4c60961",
+    "sha": "7e411c459250ae5789638d7fa46559992b2f46a67b5de7fa07c4a20c9c1c7cb7",
+    "kind": "Editorial.Sequence",
+    "title": "Signed Mission 001",
+    "label": "Signed-Mission-001"
+  },
+  "0825b68f-692a-5c6a-8e28-5d57f44fd63a": {
+    "id": "0825b68f-692a-5c6a-8e28-5d57f44fd63a",
+    "sha": "cbd68dc4319bb385eca8b3f87a9f2f1ae66864cdc2df7a0d5df4797b729b7665",
+    "kind": "Studio.Project",
+    "title": "INT. WAITING ROOM - EVENING",
+    "label": "Signed-Mission-001"
+  },
+  "1a96dcbc-6c5c-5779-a2f1-95a3ead6d321": {
+    "id": "1a96dcbc-6c5c-5779-a2f1-95a3ead6d321",
+    "sha": "c463d58e0e00b771013d5517571e03488523707e2978d40fd7ca8a5eb16c6085",
+    "kind": "Studio.Project",
+    "title": "Signed",
+    "label": "Signed-Standalone-Production"
+  },
+  "beb6113a-e0e9-5432-9392-451a23f7337c": {
+    "id": "beb6113a-e0e9-5432-9392-451a23f7337c",
+    "sha": "b8875046aa7b73c7d16bb90a0379fc947d1ccee71e976eeefc239bd3a8cfe0a9",
+    "kind": "Studio.Project",
+    "title": "Signed",
+    "label": "Signed"
+  },
+  "379cf3fa-8637-5664-bf8d-9c8e524e5a4b": {
+    "id": "379cf3fa-8637-5664-bf8d-9c8e524e5a4b",
+    "sha": "17e171743a49dd2b6d0c9048f26ce2d5dc9db38916c450ad87bf3a2c1bdc6260",
+    "kind": "Studio.Project",
+    "title": "The Last Take",
+    "label": "The-Last-Take"
+  },
+  "7a2c367a-1651-5ed2-a230-5ac741dea91c": {
+    "id": "7a2c367a-1651-5ed2-a230-5ac741dea91c",
+    "sha": "36840686d201a01d6c81e59399021c11a61d3234b5aaf585d0d94eb4c7c82307",
+    "kind": "Studio.Project",
+    "title": "Midnight dancehall remix",
+    "label": "Midnight-Mas-Dancehall-Remix"
+  },
+  "3aea7023-866f-5383-b831-dec34763e734": {
+    "id": "3aea7023-866f-5383-b831-dec34763e734",
+    "sha": "8e677b34b48f264267efb434d6fd0ffffd2937ad27c93760e3f2871b2e3f33ab",
+    "kind": "Studio.Project",
+    "title": "Midnight Mas",
+    "label": "Midnight-Mas"
+  },
+  "56ceb68e-8ded-5e39-9cf6-98ad6b1fb0ab": {
+    "id": "56ceb68e-8ded-5e39-9cf6-98ad6b1fb0ab",
+    "sha": "97781595f30a2c110fa715e0b3f72ff02511d0576da3501071df07d8d644271c",
+    "kind": "Studio.Project",
+    "title": "Night Ferry to Moruga",
+    "label": "Night-Ferry-to-Moruga"
+  },
+  "4952b1df-51ef-5298-93b4-f3980addd645": {
+    "id": "4952b1df-51ef-5298-93b4-f3980addd645",
+    "sha": "0360bca943ebc42239f1332aebc5e67a38f280586143ed401ad28ef0b52a9943",
+    "kind": "Studio.Project",
+    "title": "Porch Light Cipher",
+    "label": "Porch-Light-Cipher"
+  },
+  "37f48e31-9dd4-54c3-8a2d-5de101107b2c": {
+    "id": "37f48e31-9dd4-54c3-8a2d-5de101107b2c",
+    "sha": "7c1a9a641f1bc261f37e56efaad36ed0e95266bbd743dd41968df819b317b9f2",
+    "kind": "Studio.Project",
+    "title": "Streetlights to Sunrise",
+    "label": "Streetlights-to-Sunrise"
+  },
+  "c13d6b1f-e917-5d98-ae70-b2baddf3c307": {
+    "id": "c13d6b1f-e917-5d98-ae70-b2baddf3c307",
+    "sha": "05cd870c7852e8d7ac3e5daae63fb0dcc62223fb5e7853b9d33967d51a70899c",
+    "kind": "Studio.Project",
+    "title": "The Last Lantern",
+    "label": "The-Last-Lantern-36s"
+  },
+  "c29380eb-f2c9-5dda-a0b0-e442466621c6": {
+    "id": "c29380eb-f2c9-5dda-a0b0-e442466621c6",
+    "sha": "79c553d07081a698c339c0777b10acd731406652c40106a0a63a419b61bab360",
+    "kind": "Studio.Project",
+    "title": "The Last Lantern",
+    "label": "The-Last-Lantern"
+  },
+  "9b2a548f-abaf-52b9-b5cb-2f71743786e2": {
+    "id": "9b2a548f-abaf-52b9-b5cb-2f71743786e2",
+    "sha": "9634b20c5bb98af14a6b4d2dbff480167f5c053d3dfa29cefd069e6fd4550cd4",
+    "kind": "Studio.Project",
+    "title": "The Spare Key",
+    "label": "The-Spare-Key-Episode-1"
+  },
+  "85bfe282-bc03-5cc6-bcfa-1a56d3d6c079": {
+    "id": "85bfe282-bc03-5cc6-bcfa-1a56d3d6c079",
+    "sha": "271505d1f24a6ce2a3fe2f8be0f316637ab48db460d5521d864dbb71b1e5cfdd",
+    "kind": "Editorial.Sequence",
+    "title": "Light Upon a Familiar Face — Vault to Horizon",
+    "label": "Vault-to-Horizon-Directed-Cut"
+  }
+}

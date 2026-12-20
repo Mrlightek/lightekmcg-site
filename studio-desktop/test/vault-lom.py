@@ -16,6 +16,10 @@ def verify(path,db):
     with engine.connect() as sql:
         assert sql.execute("SELECT COUNT(*) FROM assets WHERE digest=?",(master,)).fetchone()[0]==1
         assert sql.execute("SELECT COUNT(*) FROM objects WHERE type='Production.MusicVideoDirection'").fetchone()[0]==8
+        if doc["clips"][0]["scene"]["musicVideoDirection"]["version"]==2:
+            for kind in ("Composition.ImagePlane","Rig.Character","VFX.PlaneDeformation","Camera.OpticalRig","Camera.FocusKey","VFX.LightCue","Music.TransientCue","Music.VocalHookCue"):
+                assert sql.execute("SELECT COUNT(*) FROM objects WHERE type=?",(kind,)).fetchone()[0]>0,kind
+
     original=doc["clips"][0]["scene"]["motionGraphics"]["cards"][0]["planes"][0]["depth"]
     doc["clips"][0]["scene"]["motionGraphics"]["cards"][0]["planes"][0]["depth"]=.7
     # Copy/pin the original project, then verify changes and undo independently.

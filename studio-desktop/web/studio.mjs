@@ -2545,6 +2545,17 @@ async function startStudio() {
           color('Practical color','practical-color',practical.color)+'</div>':''));
   }
 
+  const selectedCinemaParts=new Map();
+  function cinemaRigFields(clip,p,i){
+    const rig=p.characterRig,partKey=clip.id+':'+p.id,which=Math.min(rig.parts.length-1,selectedCinemaParts.get(partKey)??0),part=rig.parts[which],w=rig.canvas.w,h=rig.canvas.h;
+    return '<details><summary>Character components</summary>'+
+      select('Component','sequence-cinema-partSelect-'+i,rig.parts.map((part,j)=>[j,part.name]),which)+
+      field('Component X','sequence-cinema-partX-'+i,part.x,-w,w,1)+field('Component Y','sequence-cinema-partY-'+i,part.y,-h,h,1)+
+      field('Component width','sequence-cinema-partW-'+i,part.w,1,w,1)+field('Component height','sequence-cinema-partH-'+i,part.h,1,h,1)+
+      field('Layer order','sequence-cinema-partZ-'+i,part.z,-100,100,1)+
+      button('Export character rig','data-action="sequence-cinema-rigExport-'+i+'"')+
+      button('Replace character rig','data-action="sequence-cinema-rigImport-'+i+'"')+'</details>';
+  }
   function sequencePanel(heading) {
     const clip=selectedClip();
     const index=clip?sequence.clips.indexOf(clip):-1;
@@ -2560,16 +2571,21 @@ async function startStudio() {
       button('Open scene copy','data-action="sequence-edit"')+button('Remove clip','data-action="sequence-remove"')+'</div>':'';
     const cinema=clip?.scene.motionGraphics?.cards?.length===1&&clip.scene.motionGraphics.cards[0].kind==='cinema'?clip.scene.motionGraphics.cards[0]:null;
     const optics=cinema?heading('Cinema shot', '<p>'+escapeHTML(clip.scene.musicVideoDirection?.shot??'Multiplane')+' · '+cinema.planes.length+' image planes</p>'+
-      '<div class="group">'+field('Start zoom','sequence-cinema-zoom0',cinema.camera[0].zoom,.5,3,.02)+
+      (clip.scene.musicVideoDirection?.directive?'<p>'+escapeHTML(clip.scene.musicVideoDirection.directive)+'</p>':'')+'<div class="group">'+field('Start zoom','sequence-cinema-zoom0',cinema.camera[0].zoom,.5,3,.02)+
       field('End zoom','sequence-cinema-zoom1',cinema.camera[cinema.camera.length-1].zoom,.5,3,.02)+
       field('Start camera X','sequence-cinema-x0',cinema.camera[0].x,0,1,.01)+
-      field('End camera X','sequence-cinema-x1',cinema.camera[cinema.camera.length-1].x,0,1,.01)+'</div>'+
+      field('End camera X','sequence-cinema-x1',cinema.camera[cinema.camera.length-1].x,0,1,.01)+
+      field('Start camera Y','sequence-cinema-y0',cinema.camera[0].y,0,1,.01)+field('End camera Y','sequence-cinema-y1',cinema.camera[cinema.camera.length-1].y,0,1,.01)+'</div>'+
+      (cinema.optics?'<div class="group"><small>Lens / camera movement</small>'+field('Focus start depth','sequence-cinema-focus0',cinema.optics.focus[0].depth,0,2,.01)+field('Focus end depth','sequence-cinema-focus1',cinema.optics.focus[cinema.optics.focus.length-1].depth,0,2,.01)+field('Defocus aperture','sequence-cinema-aperture',cinema.optics.focus[0].aperture,0,1,.02)+field('Handheld','sequence-cinema-handheld',cinema.optics.handheld??0,0,.02,.001)+field('Orbit drift','sequence-cinema-orbit',cinema.optics.orbit??0,0,.3,.005)+'</div>':'')+
+      (clip.scene.musicVideoDirection?.hookCues??[]).map((cue,i)=>'<div class="group"><small>'+escapeHTML(cue.name)+' · '+(cue.verified?'reviewed':'timing unverified')+'</small>'+field('Hook time (shot seconds)','sequence-cinema-hook-'+i,cue.at,0,cinema.seconds,.05)+button('Seek to hook','data-action="sequence-cinema-hookSeek-'+i+'"')+button(cue.verified?'Mark unreviewed':'Confirm timing after listening','data-action="sequence-cinema-hookVerify-'+i+'"')+'</div>').join('')+
+      (cinema.lightCues??[]).filter(q=>q.kind!=='dust').map(q=>'<div class="group"><small>'+escapeHTML(q.kind)+'</small>'+field('Cue time','sequence-cinema-cueAt-'+cinema.lightCues.indexOf(q),q.at,0,cinema.seconds,.05)+field('Intensity','sequence-cinema-cueAmount-'+cinema.lightCues.indexOf(q),q.amount,0,1,.025)+'</div>').join('')+
       cinema.planes.map((p,i)=>'<div class="group"><small>'+escapeHTML(p.id)+'</small>'+
         field('Depth','sequence-cinema-depth-'+i,p.depth,0,2,.01)+field('Horizontal position','sequence-cinema-planeX-'+i,p.x,-.5,1.5,.01)+
         field('Vertical position','sequence-cinema-planeY-'+i,p.y,-.5,1.5,.01)+field('Start opacity','sequence-cinema-opacity-'+i,p.performance[0].opacity,0,1,.02)+
         field('End opacity','sequence-cinema-endOpacity-'+i,p.performance[p.performance.length-1].opacity,0,1,.02)+
-        button('Replace image','data-action="sequence-cinema-replace-'+i+'"')+button('Remove plane','data-action="sequence-cinema-remove-'+i+'" '+(cinema.planes.length<=1||p.id===cinema.staffGlow?.plane?'disabled':''))+'</div>').join('')+
-      button('Add image plane','data-action="sequence-cinema-add" '+(cinema.planes.length>=12?'disabled':''))+
+        (p.characterRig?field('Motion speed','sequence-cinema-rate-'+i,p.motionRate??1,.1,3,.05)+cinemaRigFields(clip,p,i):button('Replace image','data-action="sequence-cinema-replace-'+i+'"'))+
+        (p.planeFX?field('Effect strength','sequence-cinema-fx-'+i,p.planeFX.amount,0,1,.025)+field('Effect rate','sequence-cinema-fxRate-'+i,p.planeFX.rate,.01,20,.05):'')+button('Remove plane','data-action="sequence-cinema-remove-'+i+'" '+(cinema.planes.length<=1||p.id===cinema.staffGlow?.plane?'disabled':''))+'</div>').join('')+
+      button('Add image plane','data-action="sequence-cinema-add" '+(cinema.planes.length>=24?'disabled':''))+
       (clip.scene.musicVideoDirection?'<p>'+clip.scene.musicVideoDirection.markers.length+' four-bar markers · '+(cinema.pulses?.length??0)+' measured bass attacks · master offset '+clip.scene.musicSession.pictureOffset.toFixed(2)+' s</p>':'')):'';
 
     return heading('Sequence',textField('Sequence name','sequence-title',sequence.title,100)+actions)+optics+
@@ -2688,10 +2704,22 @@ async function startStudio() {
       const scene=JSON.parse(JSON.stringify(clip.scene)),card=scene.motionGraphics?.cards?.[0];
       if(card?.kind!=='cinema')throw Error('Choose a cinema shot.');
       const k=key.slice('sequence-cinema-'.length);
-      if(/^(zoom|x)[01]$/.test(k)){const part=k.slice(0,-1),index=k.endsWith('0')?0:card.camera.length-1;card.camera[index][part]=n;}
+      if(k.startsWith('partSelect-')){const p=card.planes[Number(k.split('-')[1])];if(!p?.characterRig||!Number.isInteger(n)||!p.characterRig.parts[n])throw Error('Choose a component.');selectedCinemaParts.set(clip.id+':'+p.id,n);drawPanel();return;}
+      if(/^(zoom|x|y)[01]$/.test(k)){const part=k.slice(0,-1),index=k.endsWith('0')?0:card.camera.length-1;card.camera[index][part]=n;}
+      else if(card.optics&&/^focus[01]$/.test(k)){card.optics.focus[k.endsWith('0')?0:card.optics.focus.length-1].depth=n;}
+      else if(card.optics&&k==='aperture'){for(const q of card.optics.focus)q.aperture=n;}
+      else if(card.optics&&['handheld','orbit'].includes(k)){card.optics[k]=n;}
+      else if(k.startsWith('hook-')){
+        const q=scene.musicVideoDirection?.hookCues?.[Number(k.split('-')[1])];if(!q)throw Error('Choose a vocal hook.');
+        const cue=card.lightCues?.find(c=>Math.abs(c.at-q.at)<.001&&c.kind==='flare');if(cue)cue.at=n;
+        if(card.endTitle&&Math.abs(card.endTitle.at-q.at)<.001)card.endTitle.at=n;
+        q.at=n;q.verified=false;
+      }
+      else if(/^cue(At|Amount)-/.test(k)){const q=card.lightCues?.[Number(k.split('-')[1])];if(!q)throw Error('Choose a light cue.');
+        if(k.startsWith('cueAt')){const linked=scene.musicVideoDirection?.hookCues?.find(c=>Math.abs(c.at-q.at)<.001);if(linked){linked.at=n;linked.verified=false;}q.at=n;}else q.amount=n;}
       else {const [part,i]=k.split('-'),plane=card.planes[Number(i)];if(!plane)throw Error('Choose a plane.');
         if(part==='depth')plane.depth=n;else if(part==='planeX')plane.x=n;else if(part==='planeY')plane.y=n;
-        else if(part==='opacity')plane.performance[0].opacity=n;else if(part==='endOpacity')plane.performance[plane.performance.length-1].opacity=n;else throw Error('Unsupported plane adjustment.');}
+        else if(/^part[XYWHZ]$/.test(part)&&plane.characterRig){const r=plane.characterRig,chosen=Math.min(r.parts.length-1,selectedCinemaParts.get(clip.id+':'+plane.id)??0);r.parts[chosen][part.slice(-1).toLowerCase()]=n;validateChibiRig(r);}else if(part==='rate'&&plane.characterRig)plane.motionRate=n;else if(part==='fx'&&plane.planeFX)plane.planeFX.amount=n;else if(part==='fxRate'&&plane.planeFX)plane.planeFX.rate=n;else if(part==='opacity')plane.performance[0].opacity=n;else if(part==='endOpacity')plane.performance[plane.performance.length-1].opacity=n;else throw Error('Unsupported plane adjustment.');}
       readProject(scene);
       sequenceChanged(readSequence({...sequence,clips:sequence.clips.map(c=>c.id===clip.id?{...c,scene}:c)}),clip.id,true);
       return;
@@ -2752,13 +2780,21 @@ async function startStudio() {
     if(sequenceLoading)return;
     if(key.startsWith('sequence-cinema-')){
       const clip=selectedClip(),card=clip?.scene?.motionGraphics?.cards?.[0];if(card?.kind!=='cinema')throw Error('Choose a cinema shot.');
+      if(/^sequence-cinema-hook(Seek|Verify)-/.test(key)){
+        const index=Number(key.split('-').pop()),q=clip.scene.musicVideoDirection?.hookCues?.[index];if(!q)throw Error('Choose a vocal hook.');
+        if(key.includes('hookSeek')){const pos=positions.find(x=>x.clip.id===clip.id);if(pos)jump(pos.start/fps+q.at);return;}
+        const scene=JSON.parse(JSON.stringify(clip.scene));scene.musicVideoDirection.hookCues[index].verified=!q.verified;readProject(scene);
+        sequenceChanged(readSequence({...sequence,clips:sequence.clips.map(c=>c.id===clip.id?{...c,scene}:c)}),clip.id,true);return;
+      }
+      if(key.startsWith('sequence-cinema-rigExport-')){const p=card.planes[Number(key.split('-').pop())];if(!p?.characterRig)throw Error('Choose a character rig.');await download(new Blob([JSON.stringify(p.characterRig)],{type:'application/json'}),p.id+'.chibirig');return;}
+      if(key.startsWith('sequence-cinema-rigImport-')){const index=Number(key.split('-').pop());if(!card.planes[index]?.characterRig)throw Error('Choose a character rig.');pendingCinemaPlane={clip:clip.id,cut:sequence,index,rig:true};$('vault-rig-file').click();return;}
       if(key.startsWith('sequence-cinema-remove-')){
         const n=Number(key.split('-').pop());if(card.planes.length<=1||!card.planes[n]||card.planes[n].id===card.staffGlow?.plane)throw Error('Keep the anchored subject plane.');
         const scene=JSON.parse(JSON.stringify(clip.scene));scene.motionGraphics.cards[0].planes.splice(n,1);readProject(scene);
         sequenceChanged(readSequence({...sequence,clips:sequence.clips.map(c=>c.id===clip.id?{...c,scene}:c)}),clip.id,true);return;
       }
       const index=key==='sequence-cinema-add'?-1:Number(key.split('-').pop());
-      if(index===-1?card.planes.length>=12:!card.planes[index])throw Error('Choose an available plane.');
+      if(index===-1?card.planes.length>=24:!card.planes[index])throw Error('Choose an available plane.');
       pendingCinemaPlane={clip:clip.id,cut:sequence,index};$('vault-plane-file').click();return;
     }
     if(key==='sequence-vault'){$('vault-master-file').click();return;}
@@ -6660,6 +6696,17 @@ async function startStudio() {
       else card.planes[pending.index].image=image;
       readProject(scene);await loadMotionGraphics(scene.motionGraphics);
       if(sequence!==pending.cut||exporting)return;
+      sequenceChanged(readSequence({...sequence,clips:sequence.clips.map(c=>c.id===current.id?{...c,scene}:c)}),current.id,true);
+    }catch(error){report(error);}
+  });
+  $('vault-rig-file').addEventListener('change',async e=>{
+    const f=e.target.files[0],pending=pendingCinemaPlane;pendingCinemaPlane=null;e.target.value='';if(!f||!pending?.rig||pending.cut!==sequence||exporting||sequenceLoading)return;
+    try{if(f.size>18e6)throw Error('Choose a portable character rig under 18 MB.');
+      const rig=validateChibiRig(JSON.parse(await f.text())),current=sequence.clips.find(c=>c.id===pending.clip);
+      if(!current||sequence!==pending.cut)return;
+      const scene=JSON.parse(JSON.stringify(current.scene)),card=scene.motionGraphics.cards[0],p=card.planes[pending.index];p.characterRig=rig;
+      if(p.rigAnchor&&!rig.bones.some(b=>b.name===p.rigAnchor.bone))delete p.rigAnchor;
+      readProject(scene);await loadMotionGraphics(scene.motionGraphics);if(sequence!==pending.cut||exporting)return;
       sequenceChanged(readSequence({...sequence,clips:sequence.clips.map(c=>c.id===current.id?{...c,scene}:c)}),current.id,true);
     }catch(error){report(error);}
   });

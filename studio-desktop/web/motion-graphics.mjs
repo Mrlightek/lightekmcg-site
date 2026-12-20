@@ -1,3 +1,4 @@
+import {rigImages} from './cinema-performance.mjs';
 import {validateGuardian,loadGuardian,paintGuardian} from './guardian-ident.mjs';
 import {validateCinematicPlate,loadCinematicPlates,paintCinematicPlate} from './cinematic-plates.mjs';
 // Native canvas production graphics. Read and render the editable project
@@ -12,7 +13,7 @@ export function validateMotionGraphics(g,duration){
   let at=0,embeddedBytes=0;
   for(const c of g.cards){
     if(!c||!kinds.has(c.kind)||!finite(c.seconds,.5,c.kind==='cinema'?60:20)||!isText(c.heading,90)||!Array.isArray(c.lines)||c.lines.length>5||c.lines.some(l=>!isText(l,100)))throw Error('Invalid graphics card.');
-    if(c.kind==='cinema'){validateCinematicPlate(c);embeddedBytes+=c.planes.reduce((n,p)=>n+p.image.length,0);if(embeddedBytes>18e6)throw Error('Cinema scene exceeds embedded image budget.');}
+    if(c.kind==='cinema'){validateCinematicPlate(c);embeddedBytes+=c.planes.reduce((n,p)=>n+p.image.length+rigImages(p).reduce((sum,a)=>sum+a.length,0),0);if(embeddedBytes>18e6)throw Error('Cinema scene exceeds embedded image budget.');}
     if(c.kind==='guardian'){validateGuardian(c);embeddedBytes+=c.hall.length+c.art.length+(c.backdrop?.source.length??0)+(c.sound?.source.length??0);if(embeddedBytes>18e6)throw Error('Ident scene exceeds embedded asset budget.');}
     if(c.kind==='brand'&&!g.logo)throw Error('Brand card needs an image.');
     if(c.kind==='receipt'&&(c.lines.length!==3||c.lines.some(r=>!r.includes('|')||r.split('|').length!==2||r.split('|').some(v=>!v.trim()))))throw Error('Receipt card needs three label/value rows.');

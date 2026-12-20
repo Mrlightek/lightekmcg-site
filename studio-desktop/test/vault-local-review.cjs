@@ -20,10 +20,10 @@ for(const clip of cut.clips)await loadMotionGraphics(clip.scene.motionGraphics);
 let cursor=0;const positions=cut.clips.map(clip=>{const start=cursor;cursor+=clip.outFrame;return {clip,start,end:cursor};});
 const cv=createCanvas(360,640),frame=f=>{const e=positions.find(x=>f<x.end)||positions[positions.length-1];paintMotionGraphics(cv,e.clip.scene,(f-e.start)/24);return cv.toBuffer('image/jpeg',92);};
 const sheet=createCanvas(4*360,2*640),ctx=sheet.getContext('2d');
-for(let i=0;i<positions.length;i++){let e=positions[i];frame(Math.floor((e.start+e.end)/2));ctx.drawImage(cv,(i%4)*360,Math.floor(i/4)*640);fs.writeFileSync(path.join(out,'shot-'+(i+1)+'.jpg'),cv.toBuffer('image/jpeg',92));}
+for(let i=0;i<positions.length;i++){let e=positions[i];const bytes=frame(Math.floor((e.start+e.end)/2));const snap=new Image();snap.src=bytes;await snap.decode();ctx.drawImage(snap,(i%4)*360,Math.floor(i/4)*640);fs.writeFileSync(path.join(out,'shot-'+(i+1)+'.jpg'),bytes);}
 fs.writeFileSync(path.join(out,'Vault-to-Horizon-Shot-Study.jpg'),sheet.toBuffer('image/jpeg',92));
 if(process.env.RENDER_VIDEO!=='1')return;
-const output=path.join(out,'Light-Upon-a-Familiar-Face-Animatic.mp4'),ff=spawn('ffmpeg',['-y','-v','error','-f','image2pipe','-framerate','12','-vcodec','mjpeg','-i','pipe:0','-i',song,'-map','0:v','-map','1:a','-c:v','libx264','-preset','veryfast','-crf','19','-pix_fmt','yuv420p','-c:a','aac','-b:a','192k','-shortest','-movflags','+faststart',output],{stdio:['pipe','inherit','inherit']});
-for(let i=0;i<cursor;i+=2){if(!ff.stdin.write(frame(i)))await new Promise((ok,fail)=>{ff.stdin.once('drain',ok);ff.once('error',fail);});if(i%480===0)console.log('Rendered',i,'/',cursor);}
+const output=path.join(out,'Light-Upon-a-Familiar-Face-Animatic.mp4'),ff=spawn('ffmpeg',['-y','-v','error','-f','image2pipe','-framerate','24','-vcodec','mjpeg','-i','pipe:0','-i',song,'-map','0:v','-map','1:a','-c:v','libx264','-preset','veryfast','-crf','19','-pix_fmt','yuv420p','-c:a','aac','-b:a','192k','-shortest','-movflags','+faststart',output],{stdio:['pipe','inherit','inherit']});
+for(let i=0;i<cursor;i++){if(!ff.stdin.write(frame(i)))await new Promise((ok,fail)=>{ff.stdin.once('drain',ok);ff.once('error',fail);});if(i%480===0)console.log('Rendered',i,'/',cursor);}
 ff.stdin.end();await new Promise((res,rej)=>ff.on('exit',n=>n?rej(Error('ffmpeg exit '+n)):res()));console.log('Wrote',output);
 })().catch(e=>{console.error(e);process.exit(1)});

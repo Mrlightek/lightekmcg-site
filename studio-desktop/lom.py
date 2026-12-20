@@ -129,6 +129,24 @@ def check_document(doc):
             require(type(shot.get("focal")) in (int,float) and 8<=shot["focal"]<=600,"Invalid focal length.")
         for line in doc["lines"]:
             require(type(line.get("text")) is str and 1<=len(line["text"])<=450,"Invalid dialogue.")
+        for card in doc.get("motionGraphics",{}).get("cards",[]):
+            if card.get("kind")!="cinema":continue
+            planes=card.get("planes",[])
+            require(type(planes) is list and 1<=len(planes)<=24,"Invalid cinema layers.")
+            require(len({p.get("id") for p in planes})==len(planes),"Duplicate cinema layer.")
+            for plane in planes:
+                r=plane.get("characterRig")
+                if r:
+                    require(r.get("format")=="chibirig" and r.get("version")==1,"Invalid cinema rig.")
+                    bones=r.get("bones",[])
+                    bm={b["name"]:b.get("parent") for b in bones}
+                    require(1<=len(bm)<=32 and len(bm)==len(bones) and list(bm.values()).count(None)==1,"Invalid cinema rig root.")
+                    for name in bm:
+                        seen=set();cursor=name
+                        while cursor is not None:
+                            require(cursor in bm and cursor not in seen,"Invalid cinema rig dependency.")
+                            seen.add(cursor);cursor=bm[cursor]
+                    require(all(p.get("bone") in bm for p in r.get("parts",[])),"Invalid cinema rig part.")
         for actor in doc["actors"]:
             require(type(actor.get("name")) is str and 1<=len(actor["name"])<=100,"Invalid character name.")
             rig=actor.get("chibiRig")
@@ -159,6 +177,17 @@ def type_of(path, doc, root_type):
     if key=="librarySelections":return "Library.SourceSelection"
     if key=="source" and "librarySelections" in keys:return "Library.SourceRevision"
     if key=="musicVideoDirection":return "Production.MusicVideoDirection"
+    if key=="planes" and "motionGraphics" in keys:return "Composition.ImagePlane"
+    if key=="characterRig" and "planes" in keys:return "Rig.Character"
+    if key=="planeFX" and "planes" in keys:return "VFX.PlaneDeformation"
+    if key=="optics" and "motionGraphics" in keys:return "Camera.OpticalRig"
+    if key=="focus" and "optics" in keys:return "Camera.FocusKey"
+    if key=="camera" and "motionGraphics" in keys:return "Camera.CinemaKey"
+    if key=="whips" and "optics" in keys:return "Camera.WhipCue"
+    if key=="lightCues" and "motionGraphics" in keys:return "VFX.LightCue"
+    if key=="pulses" and "motionGraphics" in keys:return "Music.TransientCue"
+    if key=="hookCues" and "musicVideoDirection" in keys:return "Music.VocalHookCue"
+    if key=="performance" and "planes" in keys:return "Motion.PlaneKey"
     if key=="markers" and "musicVideoDirection" in keys:return "Music.PhraseMarker"
     if "characterComposition" in keys and "surface" in keys and "params" in keys:
         if isinstance(doc.get("points"),list) and isinstance(doc.get("brush"),str):return "Character.SurfaceStroke"

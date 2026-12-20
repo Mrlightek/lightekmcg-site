@@ -20,3 +20,6 @@ The template uses the approved Gatekeeper PNG and the existing chamber artwork. 
 * `python3 test/vault-lom.py /path/to/review/Light-Upon-a-Familiar-Face.ltkcut` checks 8 typed direction objects, exact document round-trip, one content-addressed master, shot edit and undo/redo.
 
 Remaining gates: actual Mac/Big Sur UI trial and build; optional model and image segmentation on the target Mac; original motion/visual asset creation sufficient for the full treatment; founder review. The track and review media are private local deliverables only.
+
+The second direction pass supersedes the initial kneeling-image animatic.
+See [shot-by-shot treatment and current verification](vault-to-horizon-direction.md).

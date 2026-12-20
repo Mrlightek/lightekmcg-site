@@ -7,11 +7,14 @@ from .granny import build
 ROOT=Path(__file__).resolve().parent
 
 def source(template):
+    if template=="loft":
+        from .loft import build as loft
+        return loft()
     if template=="granny":return build()
     if template=="blank":return {"format":"lightek.character-artistry","version":1,"name":"New character","canvas":[840,1400],"height":1.65,"surfaces":[]}
     raise ValueError("Unknown authored character source.")
 
-def compile(source,preview=False,crop=None):
+def compile(source,preview=False,crop=None,view=None):
     validate(source)
     # Existing local image rig runtime is reused, without requiring OpenCV,
     # remote inference, a DCC editor, or the physically-based 3D engine.
@@ -23,7 +26,7 @@ def compile(source,preview=False,crop=None):
         try:
             probe=subprocess.run([candidate,"-c","import PIL,numpy"],capture_output=True,timeout=12)
             if probe.returncode:continue
-            result=subprocess.run([candidate,str(ROOT/"worker.py")],input=json.dumps({"source":source,"preview":bool(preview),**({"crop":crop} if crop is not None else {})}),text=True,capture_output=True,timeout=150)
+            result=subprocess.run([candidate,str(ROOT/"worker.py")],input=json.dumps({"source":source,"view":view,"preview":bool(preview),**({"crop":crop} if crop is not None else {})}),text=True,capture_output=True,timeout=3600 if view=="artistryPerformance" else 420 if any("loft" in l for l in source["surfaces"]) else 150)
             if result.returncode:raise ValueError("Local character artwork failed: "+result.stderr[-450:])
             return json.loads(result.stdout)
         except subprocess.TimeoutExpired:raise ValueError("Local character artwork timed out.") from None
@@ -35,6 +38,10 @@ def edit(doc,edits):
     for e in edits:
         require(type(e) is dict and set(e)<={"surface","shape","variant","field","value"} and set(e)>={"surface","field","value"},"Invalid artwork edit.")
         l=next((s for s in d["surfaces"] if s["id"]==e["surface"]),None);require(l is not None,"Unknown anatomical surface.")
+        require(type(e["field"]) is str,"Invalid field name.")
+        if "loft" in l and "shape" not in e and e["field"] in l["loft"]:
+            l["loft"][e["field"]]=deepcopy(e["value"])
+            continue
         if "shape" in e:
             ss=l["shapes"] if not e.get("variant") else l.get("variants",{}).get(e["variant"],[])
             s=next((s for s in ss if s["id"]==e["shape"]),None);require(s is not None,"Unknown authored paint path.")

@@ -182,6 +182,7 @@ def type_of(path, doc, root_type):
     if isinstance(doc.get("format"),str) and doc["format"] in FORMATS:return FORMATS[doc["format"]]
     keys=[x[1] for x in path if x[0]=="field"]
     key=keys[-1] if keys else ""
+    if "artistry" in keys and key=="loft":return "Artistry.FaceLoft"
     if "artistry" in keys and key in ("surfaces","shapes"):return {"surfaces":"Artistry.Surface","shapes":"Artistry.PaintPath"}[key]
     if key=="keys" and "filmMotion" in keys:return "Motion.Key"
     if key.startswith("film"):
@@ -518,9 +519,10 @@ class Engine:
     def action(self,request):
         require(type(request) is dict,"Expected typed LOM request.")
         action=request.get("action")
-        if action in ("artistrySource","artistryCompile","artistryPortrait"):
+        if action in ("artistrySource","artistryCompile","artistryPortrait","artistryFace","artistryCamera","artistryBody","artistryPerformance"):
             from artistry import service
             if action=="artistrySource":return {"source":service.source(request.get("template","granny"))}
+            if action in ("artistryFace","artistryCamera","artistryBody","artistryPerformance"):return service.compile(request.get("source"),view=action)
             return service.compile(request.get("source"),request.get("preview",False) is True,request.get("crop") if action=="artistryPortrait" else None)
         if action in ("filmInventory","filmPreset","filmAssetCatalog","filmBuildHuman","filmBindStage","filmContactBake","filmSetLibrary","filmStart","filmJob","filmCancel","filmArtifact","filmInspectAnatomy","filmSubdivideAnatomy","filmBlendPose","filmBakePhysics","filmAddMaterial"):
             import film_jobs

@@ -36,3 +36,31 @@ Run python test/lom-artistry.py to exercise the local compiler, typed evaluation
 In Cast & Rig, select a surface and paint path. Positive Sculpt height raises the path, negative values recess it. Sculpt softness sets the width of the transition in artwork units. Paint opacity controls pigment independently of relief. Use Render local review to see the result. The interactive canvas shows the underlying curves. Reinstall the character to update baked scene plates.
 
 The Lightek Language artistry edit accepts e.g. `{"surface":"nose","shape":"bridge","field":"lift","value":9}` or the field `softness`. Limits are −60 to 60 and 0.8 to 60 respectively. Existing paths default to zero height. Each surface combines its own strokes into a height field with fixed local lighting before the rig transform. This supports shallow relief only. It cannot expose hidden facial geometry during camera turns. The Granny preset remains a development study.
+
+## Lofted faces and the Recognition shot
+
+In **Studio tools → Cast & Rig → Granny · sculpted performance**, choose **Face close-up** and select **Face, hair and headwrap**. Turn the head, move the gaze, edit the cheek and jaw contours, change skin or cloth color, and wait for the local preview. The face is a loft of horizontal depth sections with sculpted features and a limited range of turns (±28°). The full figure uses articulated 2.5D plates. The camera does not create a rear view or simulate cloth.
+
+With **Sculpt curve points** selected, drag across the cheek to turn the head, across the eyes to change gaze, down over the eyes to blink, or up over the mouth to smile. Release to refresh the local surface. Undo restores the previous pose.
+
+Use **Load pose into controls** to recall a performance pose. Set the time in seconds and choose **Set face key** to add or replace a key. Clear the performance to hold the current expression. Save the artwork for reuse, or **Use character in scene** and save the project. The rest pose drives the still. The face clip uses the keyed performance. A portable project includes the source and cached 12 Hz stage frames, which the editor displays with its bone transforms. The four limb IK chains remain accessible in the motion workshop.
+
+**Export portrait PNG**, **Full-body PNG** and **Face performance MP4** use a dedicated veranda camera. It re-evaluates the source, including gaze, eyelids, lips, cheeks and the rotating head, at 24 fps for the silent 1080 × 1350 close-up. This camera uses the character artwork and its facial keys, with its own fixed lighting, environment and camera movement. For other stage objects, dialogue, body motion and scene cameras, use the regular scene export. The portrait camera does not play the whole scene.
+
+From the repository root on an Intel Mac with Apple Command Line Tools and Python 3.9 or newer, run:
+
+    git switch studio/product-reset
+    git pull --ff-only origin studio/product-reset
+    bash studio-desktop/macos/Build-Lightek-Studio.command --verify-metal
+
+Use **Set up local image tools** for NumPy and Pillow. The performance export requires FFmpeg with libx264. A source-only session also works from studio-desktop with python3 studio.py. For command-line rendering use a Python environment with NumPy and Pillow, and supply a local project or artwork file. Replace the example filename with the actual saved filename. Quote any path that includes parentheses or spaces. The output MP4 must be a fresh path.
+
+    cd studio-desktop
+    python3 -m artistry.camera Granny-Recognition.ltkstudio Granny-Closeup.png --mode portrait
+    python3 -m artistry.camera Granny-Recognition.ltkstudio Granny-Full.png --mode body
+    python3 -m artistry.camera Granny-Recognition.ltkstudio Granny-Views.png --mode views
+    python3 -m artistry.camera Granny-Recognition.ltkstudio Granny-A-Familiar-Face.mp4 --mode clip
+
+Lightek Language accepts the artistry preset `loft`. For example, use `[src artistry: {"object":"granny","name":"Granny","preset":"loft","edits":[{"surface":"head","field":"nose","value":1.08}]}]`. The head owns an Artistry.FaceLoft object. The keys field contains rows in the order time, turn, gaze, blink, brow, smile and lip separation. Times must increase and stay within five seconds. Previously saved contour-only artwork continues to use the original renderer.
+
+Run python3 test/loft-performance.py and node test/loft-playback.mjs /path/to/Granny-Recognition.ltkstudio to check the procedural round trip, frame selection and IK.

@@ -3206,7 +3206,7 @@ async function startStudio() {
       '<button type="submit" class="accent" '+(chibiBusy?'disabled':'')+'>'+(chibiMode==='edit'?'Apply appearance':'Create and rig character')+'</button></form>':'';
     const visual=heading('Character artistry',
       (r?.meta?.artistry?button('Edit original artwork','data-action="character-artistry-edit" class="accent"')+button('Create artwork variant','data-action="character-artistry-variant"'):'')+
-      button('Create Granny · original artwork','data-action="character-artistry-granny"')+button('Start blank artwork','data-action="character-artistry-blank"')+
+      button('Granny · sculpted performance','data-action="character-artistry-loft"')+button('Create Granny · original artwork','data-action="character-artistry-granny"')+button('Start blank artwork','data-action="character-artistry-blank"')+
       '<p>Draw and sculpt independent paint paths on anatomical surfaces, edit pigments and rig for motion.</p>')+heading('Visual character composition',
       (r?.meta?.characterComposition?'<p>Original painted human · editable component graph.</p>'+
         button('Edit character composition','data-action="character-human-edit" class="accent"')+
@@ -3421,7 +3421,7 @@ async function startStudio() {
     if(key==='character-motion-workshop'){await openMotionWorkshop();return;}
     if(key.startsWith('character-artistry-')){
       const editing=key==='character-artistry-edit'||key==='character-artistry-variant',actor=editing?selectedActor():null;
-      await openAuthoredArtistry({actor,variant:key==='character-artistry-variant',template:key==='character-artistry-blank'?'blank':'granny'});return;
+      await openAuthoredArtistry({actor,variant:key==='character-artistry-variant',template:key==='character-artistry-loft'?'loft':key==='character-artistry-blank'?'blank':'granny'});return;
     }
     if(key.startsWith('character-human-')){
       if(key==='character-human-edit'||key==='character-human-variant'){

@@ -80,6 +80,19 @@ def pigment_finish(img,layer):
     a[:,:,:3]=np.clip(a[:,:,:3].astype(np.float32)+n[:,:,None]*np.array([1.15,.93,.79]),0,255).astype(np.uint8)
     out=img.copy();out.paste(Image.fromarray(a),box[:2]);return out
 
+def face_overlay(layer,canvas):
+    if not layer['shapes']:return None
+    overlay=Image.new('RGBA',tuple(n*S for n in canvas))
+    for shape in layer['shapes']:draw_shape(overlay,shape,canvas)
+    px,py=layer['pivot']
+    return overlay.crop(tuple(round(n*S) for n in (px-110,py-267,px+110,py+19)))
+
+def base_layer(img,l):
+    if "loft" in l:
+        from .portrait import head
+        px,py=l["pivot"]
+        img.alpha_composite(head(l["loft"],S),(round((px-110)*S),round((py-267)*S)))
+
 def compile_character(doc,preview_only=False):
     validate(doc);w,h=doc["canvas"];size=(w*S,h*S);preview=Image.new("RGBA",(w,h));plates=[];bones=[{"name":"root","parent":None,"pivot":[w/2,h-20]}]
     by={l["id"]:l for l in doc["surfaces"]};cache={"root":np.eye(3)}
@@ -89,6 +102,7 @@ def compile_character(doc,preview_only=False):
         return cache[k]
     def bake(l,shapes):
         img=Image.new("RGBA",size)
+        base_layer(img,l)
         for i,s in enumerate(shapes):
             draw_shape(img,s,(w,h))
             if i==0 and l.get("clipBase"):coverage=img.getchannel("A")
@@ -110,6 +124,19 @@ def compile_character(doc,preview_only=False):
         bones.append({"name":l["id"],"parent":l["parent"],"pivot":[float(pivot[0]),float(pivot[1])]})
         p.update(name=l["id"],bone=l["id"],depth=l["depth"],z=l["z"])
         if "variants" in l:p["variants"]={k:bake(l,v)[1] for k,v in l["variants"].items()}
+        if l.get('loft',{}).get('keys'):
+            from .loft import sample
+            from .portrait import projected
+            keys=l['loft']['keys']
+            overlay=face_overlay(l,(w,h))
+            if overlay is not None:overlay=overlay.resize((220,286),Image.Resampling.LANCZOS)
+            frames=[]
+            for j in range(math.ceil(keys[-1][0]*12)+1):
+                time=min(j/12,keys[-1][0])
+                params=sample(l['loft'],time)
+                x,y,frame=projected(l,transform(l['id']),params,1,overlay)
+                frames.append(dict(time=time,x=x,y=y,w=frame.width,h=frame.height,art=png(frame)))
+            p['performance']=frames
         plates.append(p)
     art=png(preview)
     if preview_only:return {"art":art}
@@ -132,9 +159,14 @@ def compile_character(doc,preview_only=False):
             if "shape" in track and not partsBy.get(key,{}).get("variants"):track.pop("shape")
             if "gaze" in track and not partsBy.get(key,{}).get("variants",{}).get("left"):track.pop("gaze")
     rig={"format":"chibirig","version":1,"mode":"authored","canvas":{"w":w,"h":h},"bones":bones,"parts":plates,"animations":animations,"clips":[{"name":"idle","start":0,"duration":60},{"name":"blink","start":1.9,"duration":.18},{"name":"blink","start":5.6,"duration":.18}],"meta":{"tool":"Lightek authored character artistry","artistry":doc}}
+    performance=partsBy.get("head",{}).get("performance")
+    if performance:
+        duration=max(.01,performance[-1]["time"])
+        animations["facePerformance"]=anim(duration,{"head":{"rotate":[[0,0],[duration*.35,-2],[duration*.7,1.6],[duration,0]]}})
+        rig["clips"]=[rig["clips"][0],dict(name="facePerformance",start=0,duration=duration)]
     return {"rig":rig,"art":art,"height":doc["height"]}
 
-def render_review(doc,crop):
+def render_review(doc,crop,transparent=False,omit=()):
     """A high-resolution camera crop of the same authored plates, with a
     neutral cinematic backdrop. Re-rasterizes curves at 2x; no enlarged PNG."""
     validate(doc);w,h=doc["canvas"]
@@ -148,7 +180,9 @@ def render_review(doc,crop):
             l=by[k];cache[k]=transform(l["parent"])@affine(l)
         return cache[k]
     for l in sorted(doc["surfaces"],key=lambda l:l["z"]):
+        if l["id"] in omit:continue
         img=Image.new("RGBA",full)
+        base_layer(img,l)
         for i,shape in enumerate(l["shapes"]):
             draw_shape(img,shape,(w,h))
             if i==0 and l.get("clipBase"):coverage=img.getchannel("A")
@@ -158,6 +192,7 @@ def render_review(doc,crop):
         if not np.allclose(m,np.eye(3)):img=img.transform(full,Image.Transform.AFFINE,tuple(np.linalg.inv(m)[:2].flatten()),Image.Resampling.BICUBIC)
         im=img.crop((x*S,y*S,(x+cw)*S,(y+ch)*S))
         if im.getbbox():composite.alpha_composite(pigment_finish(im,l))
+    if transparent:return composite
     # Original studio look-development stage: slate indigo, dawn bounce,
     # subdued falloff and film grain. The character remains an independent plate.
     yy,xx=np.mgrid[0:height,0:width];u=xx/width;v=yy/height

@@ -35,12 +35,26 @@ export async function openArtistryWorkshop({send,source,commit,download,setup}){
  const close=()=>{if(busy)return;root.remove();};root.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();close();}};
  async function run(fn){if(busy)return;busy=true;root.classList.add('artistry-busy');try{await fn();}catch(e){msg(e.message??String(e));}finally{busy=false;root.classList.remove('artistry-busy');}}
  function viewMatrix(){let [w,h]=d.canvas;let x=0,y=0;if(zoom){x=w*.26;y=h*.025;w*=.50;h*=.37;}const k=Math.min(preview.width/w,preview.height/h);return [k,0,0,k,(preview.width-w*k)/2-x*k,(preview.height-h*k)/2-y*k];}
+ let facePlate=null,faceKey='',keyTime=0,refresh;
+ function updateFace(l){
+   const key=JSON.stringify(l.loft);
+   if(faceKey===key)return;
+   faceKey=key;clearTimeout(refresh);
+   refresh=setTimeout(async()=>{
+     try{
+       const r=await send({action:'artistryFace',source:copy(d)});
+       const image=new Image();image.src=r.art;await image.decode();
+       if(faceKey===key&&root.isConnected){facePlate=image;draw();}
+     }catch(e){if(key===faceKey){faceKey='';msg(e.message);}}
+   },180);
+ }
  function draw(){
   const c=preview.getContext('2d');c.setTransform(...identity);c.clearRect(0,0,preview.width,preview.height);
   const bg=c.createRadialGradient(preview.width*.48,preview.height*.33,10,preview.width*.5,preview.height*.5,preview.width*.8);bg.addColorStop(0,'#304450');bg.addColorStop(1,'#101926');c.fillStyle=bg;c.fillRect(0,0,preview.width,preview.height);
   const m=viewMatrix(),world=matrices(d);c.save();c.transform(...m);
   if(exact){c.drawImage(exact,0,0,...d.canvas);}
   else for(const l of [...d.surfaces].sort((a,b)=>a.z-b.z)){c.save();c.transform(...world.get(l.id));const shapes=l.id===selected&&variant?l.variants?.[variant]??l.shapes:l.shapes;
+    if(l.loft){updateFace(l);if(facePlate)c.drawImage(facePlate,l.pivot[0]-110,l.pivot[1]-267,220,286);}
     if(l.clipBase&&shapes[0])c.clip(new Path2D(shapes[0].d));for(const s of shapes)paint(c,s);c.restore();}
   c.restore();
   const l=layer(),s=item();if(l&&mode!=='draw'&&!exact){
@@ -57,6 +71,7 @@ export async function openArtistryWorkshop({send,source,commit,download,setup}){
  function input(label,value,onChange){return field(label,E('input',{value,maxLength:100,onchange:e=>mutate(()=>onChange(e.target.value))}));}
  function col(label,v,fn){return field(label,E('input',{type:'color',value:v,onchange:e=>mutate(()=>fn(e.target.value))}));}
  function renderPanel(){
+   bodyExport.hidden=clipExport.hidden=!d.surfaces.some(l=>l.loft);
    const l=layer();updateSelect(layers,d.surfaces.slice().sort((a,b)=>b.z-a.z).map(x=>[x.id,x.name]),selected);
    updateSelect(expression,[['','Rest appearance'],...Object.keys(l?.variants??{}).map(v=>[v,v])],variant);
    if(shapeId&&!list()?.some(s=>s.id===shapeId))shapeId='';
@@ -67,6 +82,34 @@ export async function openArtistryWorkshop({send,source,commit,download,setup}){
     number('Depth',l.depth,0,1,.01,v=>l.depth=v),number('Layer order',l.z,-100,100,1,v=>l.z=v));
    const par=E('select',{'aria-label':'Attach surface to'},E('option',{value:'root',text:'Character root'}),...d.surfaces.filter(x=>x.id!==l.id).map(x=>E('option',{value:x.id,text:x.name})));par.value=l.parent;par.onchange=()=>{const old=l.parent;l.parent=par.value;try{matrices(d)}catch(e){l.parent=old;msg('A surface cannot attach to its own descendant.');renderPanel();return;}l.parent=old;mutate(()=>l.parent=par.value)};inspector.append(field('Attached to',par));
    l.finish??={grain:0,weave:0};inspector.append(number('Pigment grain',l.finish.grain,0,1,.05,v=>l.finish.grain=v),number('Fabric weave',l.finish.weave,0,1,.05,v=>l.finish.weave=v));
+   if(l.loft){
+     const f=l.loft;
+     for(const [key,label,min,max] of [
+       ['turn','Head turn',-28,28],['age','Age folds',0,1.2],['smile','Smile',-.55,1],['blink','Blink',0,1],
+       ['part','Lip opening',0,11],['gaze','Gaze',-5,5],['brow','Brow lift',-4,5],['eyes','Eye width',.82,1.13],
+       ['spacing','Eye spacing',27,35],['cheeks','Cheek volume',6,14],['nose','Nose width',.78,1.23],
+       ['lips','Lip width',.8,1.18],['jaw','Jaw contour',-6,5]
+     ])inspector.append(number(label,f[key],min,max,.01,v=>f[key]=v));
+     for(const key of ['skin','cloth']){
+       const hex='#'+f[key].map(n=>n.toString(16).padStart(2,'0')).join('');
+       inspector.append(col(key==='skin'?'Skin pigment':'Wrap dye',hex,h=>f[key]=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16))));
+     }
+     const channels=['turn','gaze','blink','brow','smile','part'];
+     const time=E('input',{type:'number',value:keyTime,min:0,max:5,step:.01,onchange:e=>{
+       const n=Number(e.target.value);if(n>=0&&n<=5)keyTime=n;else e.target.value=keyTime;
+     }});
+     const keys=E('select',{'aria-label':'Face keys'},E('option',{value:'',text:'Choose pose'}),...f.keys.map(([t],i)=>E('option',{value:i,text:t+' s'})));
+     keys.onchange=()=>{if(keys.value!=='')mutate(()=>{
+       const pose=f.keys[Number(keys.value)];keyTime=pose[0];channels.forEach((k,i)=>f[k]=pose[i+1]);
+     })};
+     inspector.append(field('Load pose into controls',keys),field('Seconds',time),
+       button('Set face key',()=>{
+         const rest=f.keys.filter(k=>k[0]!==keyTime);
+         if(rest.length>=48)return msg('Remove a key first.');
+         mutate(()=>{f.keys=[...rest,[keyTime,...channels.map(k=>f[k])]].sort((a,b)=>a[0]-b[0])});
+       }),button('Remove key',()=>mutate(()=>f.keys=f.keys.filter(k=>k[0]!==keyTime))),
+       button('Clear performance',()=>mutate(()=>f.keys=[])));
+   }
    const p=item();if(!p)return;
    paintInspector.append(number('Opacity',p.opacity??1,0,1,.01,v=>p.opacity=v),number('Soft pigment edge',p.feather??0,0,25,.5,v=>p.feather=v));
    paintInspector.append(number('Sculpt height',p.lift??0,-60,60,.1,v=>p.lift=v),number('Sculpt softness',p.softness??5,.8,60,.1,v=>p.softness=v));
@@ -83,7 +126,7 @@ export async function openArtistryWorkshop({send,source,commit,download,setup}){
   if(d.surfaces.length>=30)return msg('The character supports up to 30 surfaces.');
   const newId=uid('surface',d.surfaces);mutate(()=>{d.surfaces.push({id:newId,name:'New surface',parent:'root',pivot:[d.canvas[0]/2,d.canvas[1]/2],depth:.5,z:Math.min(100,Math.max(0,...d.surfaces.map(l=>l.z))+1),offset:[0,0],scale:[1,1],rotation:0,shapes:[],finish:{grain:0,weave:0}});selected=newId;variant='';shapeId='';mode='draw';modeSelect.value=mode});
  }
- function duplicate(){const l=layer();if(!l)return;mutate(()=>{const n=copy(l);n.id=uid('surface',d.surfaces);n.name=l.name+' copy';delete n.variants;n.offset[0]+=12;n.z=Math.min(100,l.z+1);d.surfaces.push(n);selected=n.id;variant='';});}
+ function duplicate(){const l=layer();if(l?.loft)return msg('Create a character variant to duplicate a lofted head.');if(!l)return;mutate(()=>{const n=copy(l);n.id=uid('surface',d.surfaces);n.name=l.name+' copy';delete n.variants;n.offset[0]+=12;n.z=Math.min(100,l.z+1);d.surfaces.push(n);selected=n.id;variant='';});}
  function removeLayer(){const l=layer();if(!l)return;if(d.surfaces.some(x=>x.parent===l.id))return msg('Detach child surfaces before deleting this one.');mutate(()=>{d.surfaces=d.surfaces.filter(x=>x!==l);selected=d.surfaces[0]?.id;variant='';});}
  const pigment=E('input',{type:'color',value:'#ad7958','aria-label':'New paint color'}),filled=E('input',{type:'checkbox',checked:true,'aria-label':'Fill drawn contour'});
  left.append(button('Add surface',addLayer),button('Duplicate',duplicate),button('Delete surface',removeLayer));
@@ -102,6 +145,15 @@ export async function openArtistryWorkshop({send,source,commit,download,setup}){
        const c=preview.getContext('2d');for(const surf of [...d.surfaces].sort((a,b)=>b.z-a.z)){const q=at(inverse(mul(m,wm.get(surf.id))),...pos);
          const h=[...surf.shapes].reverse().find(p=>{const path=new Path2D(p.d);return (p.fill&&c.isPointInPath(path,...q))||(p.stroke&&(c.lineWidth=Math.max(4,p.width??1),c.isPointInStroke(path,...q)))});
          if(h){selected=surf.id;shapeId=h.id;variant='';renderPanel();draw();break;}
+         if(surf.loft&&Math.abs(q[0]-surf.pivot[0])<=100&&q[1]>=surf.pivot[1]-267&&q[1]<=surf.pivot[1]+13){
+           setLayer(surf.id);
+           const y=q[1]-surf.pivot[1]+97;
+           const feature=y>=47&&y<=80?'lips':Math.abs(y)<12?'eyes':'head';
+           record();
+           drag={feature,inv:inverse(mul(m,wm.get(surf.id))),start:q,initial:copy(surf.loft)};
+           msg(feature==='lips'?'Drag up to smile or down to part the lips.':feature==='eyes'?'Drag sideways for gaze or down to close lids.':'Drag sideways to turn or up to lift the brows.');
+           break;
+         }
        }
      }
    }
@@ -109,17 +161,35 @@ export async function openArtistryWorkshop({send,source,commit,download,setup}){
  };
  preview.onpointermove=e=>{if(!drag)return;const pos=coords(e),l=layer();
    if(drag.draw){if(drag.pts.length<250){const p=at(drag.inv,...pos),last=drag.pts[drag.pts.length-1];if(Math.hypot(p[0]-last[0],p[1]-last[1])>3)drag.pts.push(p);}}
+   else if(drag.feature){
+     const [x,y]=at(drag.inv,...pos),dx=x-drag.start[0],dy=y-drag.start[1],f=l.loft,a=drag.initial;
+     const clamp=(n,min,max)=>Math.round(100*Math.min(max,Math.max(min,n)))/100;
+     if(drag.feature==='eyes'){f.gaze=clamp(a.gaze+dx*.24,-5,5);f.blink=clamp(a.blink+dy*.06,0,1);}
+     else if(drag.feature==='lips'){f.smile=clamp(a.smile-dy*.045,-.55,1);f.part=clamp(a.part+dy*.4,0,11);}
+     else {f.turn=clamp(a.turn+dx*.4,-28,28);f.brow=clamp(a.brow-dy*.1,-4,5);}
+   }
    else if(drag.move){const p=at(drag.parent,...pos);l.offset=drag.offset.map((o,i)=>Math.max(-300,Math.min(300,o+p[i]-drag.start[i])));}
    else {const p=at(drag.inv,...pos);drag.t[drag.point]=p[0].toFixed(2);drag.t[drag.point+1]=p[1].toFixed(2);item().d=drag.t.join(' ');}
    draw();
  };
- preview.onpointerup=preview.onpointercancel=()=>{if(!drag)return;if(drag.draw&&drag.pts.length>2){const s={id:uid('path',list()),d:drag.pts.map((p,i)=>(i?'L':'M')+p.map(x=>x.toFixed(2)).join(' ')).join(' ')+(filled.checked?' Z':''),...(filled.checked?{fill:pigment.value}:{stroke:pigment.value,width:3})};list().push(s);shapeId=s.id;}drag=null;renderPanel();draw()};
+ preview.onpointerup=preview.onpointercancel=()=>{if(!drag)return;if(drag.feature)renderPanel();if(drag.draw&&drag.pts.length>2){const s={id:uid('path',list()),d:drag.pts.map((p,i)=>(i?'L':'M')+p.map(x=>x.toFixed(2)).join(' ')).join(' ')+(filled.checked?' Z':''),...(filled.checked?{fill:pigment.value}:{stroke:pigment.value,width:3})};list().push(s);shapeId=s.id;}drag=null;renderPanel();draw()};
  function restoreHistory(from,to){if(!from.length)return;to.push(copy(d));d=from.pop();exact=null;if(!layer())selected=d.surfaces[0]?.id;variant='';renderPanel();draw();}
  const nativeReview=button('Render local review',()=>run(async()=>{msg('Rendering the exact authored pigment surfaces locally…');const src=copy(d);src.name=name.value;const r=await send({action:'artistryCompile',source:src,preview:true});exact=new Image();exact.src=r.art;await exact.decode();draw();msg('Local painted render ready.')})); 
  const add=button('Use character in scene',()=>run(async()=>{d.name=name.value.trim();msg('Baking editable surface plates, lids and motion rig locally…');const result=await send({action:'artistryCompile',source:d});await commit(d.name,result);root.remove();}));add.classList.add('accent');
  const load=E('input',{type:'file',accept:'.ltkcharacter,application/json',hidden:true,onchange:e=>run(async()=>{const f=e.target.files[0];if(!f)return;if(f.size>2e6)throw Error('Artwork source is too large.');const imported=JSON.parse(await f.text());await send({action:'artistryCompile',source:imported,preview:true});record();d=imported;name.value=d.name;selected=d.surfaces[0]?.id;variant='';renderPanel();draw();})});
- const portrait=button('Export portrait PNG',()=>run(async()=>{msg('Rendering the close-up directly from authored curves…');const src=copy(d);src.name=name.value.trim();const [w,h]=src.canvas;const crop=[Math.round(w*.23),Math.round(h*.025),Math.round(w*.55),Math.round(h*.49)];const r=await send({action:'artistryPortrait',source:src,crop});const b=await fetch(r.art).then(r=>r.blob());await download(b,src.name+'-Portrait.png');msg('Local portrait exported.');}));
- row.append(modeSelect,button('Full body',()=>{zoom=false;draw()}),button('Face close-up',()=>{zoom=true;draw()}),button('Undo',()=>restoreHistory(undo,redo)),button('Redo',()=>restoreHistory(redo,undo)),nativeReview,portrait);
+ const portrait=button('Export portrait PNG',()=>run(async()=>{msg('Rendering the close-up directly from authored curves…');const src=copy(d);src.name=name.value.trim();const [w,h]=src.canvas;const crop=[Math.round(w*.23),Math.round(h*.025),Math.round(w*.55),Math.round(h*.49)];const r=await send({action:src.surfaces.some(l=>l.loft)?'artistryCamera':'artistryPortrait',source:src,crop});const b=await fetch(r.art).then(r=>r.blob());await download(b,src.name+'-Portrait.png');msg('Local portrait exported.');}));
+ async function exportCamera(action,suffix){
+   if(!d.surfaces.some(l=>l.loft))return msg('Open a lofted character to use this camera.');
+   msg('Rendering locally from the character source. A performance may take several minutes.');
+   const src=copy(d);src.name=name.value.trim();
+   const r=await send({action,source:src});
+   const blob=await (await fetch(r.art)).blob();
+   await download(blob,src.name+suffix);
+   msg('Camera export complete.');
+ }
+ const bodyExport=button('Full-body PNG',()=>run(()=>exportCamera('artistryBody','-Full.png')));
+ const clipExport=button('Face performance MP4',()=>run(()=>exportCamera('artistryPerformance','-Performance.mp4')));
+ row.append(modeSelect,button('Full body',()=>{zoom=false;draw()}),button('Face close-up',()=>{zoom=true;draw()}),button('Undo',()=>restoreHistory(undo,redo)),button('Redo',()=>restoreHistory(redo,undo)),nativeReview,portrait,bodyExport,clipExport);
  head.append(button('Save editable artwork',()=>{d.name=name.value.trim();download(new Blob([JSON.stringify(d,null,2)],{type:'application/json'}),d.name+'.ltkcharacter');}),button('Open artwork',()=>load.click()),button('Set up local image tools',()=>run(async()=>{await setup();msg('Local image tools ready.')})),add,button('Close',close));
  root.append(head,E('div',{class:'artistry-layout'},sidebar,E('main',{},row,view),properties),status,load);document.body.append(root);renderPanel();draw();msg('Directly edit a contour or select a surface. Render local review for the exact pigment finish.');name.focus();
  return root;

@@ -44,13 +44,17 @@ def validate(doc):
     ids={}
     total=0
     for l in ls:
-        require(type(l) is dict and set(l)<={"id","name","parent","pivot","depth","z","offset","scale","rotation","shapes","variants","finish","clipBase"} and type(l.get("id")) is str and ID.fullmatch(l["id"]) and type(l.get("name")) is str and 0<len(l["name"])<=100,"Invalid anatomical layer.")
+        require(type(l) is dict and set(l)<={"id","name","parent","pivot","depth","z","offset","scale","rotation","shapes","variants","finish","clipBase","loft"} and type(l.get("id")) is str and ID.fullmatch(l["id"]) and type(l.get("name")) is str and 0<len(l["name"])<=100,"Invalid anatomical layer.")
         require(l["id"] not in ids and l["id"]!="root","Duplicate surface.");ids[l["id"]]=l
         require(vec(l.get("pivot"),2,0,max(doc["canvas"])) and vec(l.get("offset"),2,-300,300) and vec(l.get("scale"),2,.3,2.5) and num(l.get("rotation"),-180,180) and num(l.get("depth"),0,1) and num(l.get("z"),-100,100),"Invalid anatomical transform.")
         require(l["pivot"][0]<=doc["canvas"][0] and l["pivot"][1]<=doc["canvas"][1],"Pivot outside character.")
         require(type(l.get("clipBase",False)) is bool,"Invalid base clipping.")
         finish=l.get("finish",{"grain":0,"weave":0});require(type(finish) is dict and set(finish)=={"grain","weave"} and all(num(v,0,1) for v in finish.values()),"Invalid pigment finish.")
-        shapes(l.get("shapes"));total+=len(l["shapes"])
+        if "loft" in l:
+            from .loft import check
+            check(l)
+        if "loft" not in l or l.get("shapes")!=[]:shapes(l.get("shapes"))
+        total+=len(l["shapes"])
         va=l.get("variants",{});allowed={"eye_l":{"closed","half","left","right","down"},"eye_r":{"closed","half","left","right","down"},"mouth":{"smile","frown","open","rounded","teeth","pressed"}}.get(l["id"],set())
         require(type(va) is dict and set(va)<=allowed,"Unsupported expression variants.")
         for ss in va.values():shapes(ss);total+=len(ss)

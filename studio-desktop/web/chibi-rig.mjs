@@ -25,6 +25,14 @@ export function validateChibiRig(r){
     if(!name(p.name)||!by.has(p.bone)||!png(p.art)||!finite(p.x,-r.canvas.w,r.canvas.w)||!finite(p.y,-r.canvas.h,r.canvas.h)||
       !finite(p.w,1,r.canvas.w)||!finite(p.h,1,r.canvas.h)||!finite(p.z,-100,100)||!finite(p.depth,0,1))throw Error('Invalid character layer.');
     bytes+=p.art.length;
+    if(p.performance!==undefined){
+      const frames=p.performance;
+      if(p.name!=="head"||!Array.isArray(frames)||frames.length>61||!frames.length)throw Error("Invalid facial performance.");
+      for(const [i,f] of frames.entries()){
+        if(!png(f?.art)||!finite(f.time,0,5)||(i&&frames[i-1].time>=f.time)||!finite(f.x,-3400,3400)||!finite(f.y,-3400,3400)||!finite(f.w,1,2000)||!finite(f.h,1,2000))throw Error("Invalid facial frame.");
+        bytes+=f.art.length;
+      }
+    }
     if(p.variants!==undefined){
       const shapes=p.name==='mouth'?mouthShapes.slice(1):['eye_l','eye_r'].includes(p.name)?['half','closed','left','right','down']:p.name==='head'?['lift','tension']:[];
       if(!shapes.length||!p.variants||typeof p.variants!=='object'||Array.isArray(p.variants)||Object.keys(p.variants).length>6)throw Error('Invalid mouth shape set.');
@@ -72,7 +80,7 @@ export function sampleShape(keys,t){
  if(!keys?.length)return 0;
  let prev=keys[0];for(const row of keys.slice(1)){if(t<(prev[0]+row[0])/2)return prev[1];prev=row;}return prev[1];
 }
-export const chibiArtSources=r=>(r?.parts??[]).flatMap(p=>[p.art,...Object.values(p.variants??{}).map(v=>v.art)]);
+export const chibiArtSources=r=>(r?.parts??[]).flatMap(p=>[p.art,...(p.performance??[]).map(f=>f.art),...Object.values(p.variants??{}).map(v=>v.art)]);
 export function multiply(m,n){return [m[0]*n[0]+m[2]*n[1],m[1]*n[0]+m[3]*n[1],m[0]*n[2]+m[2]*n[3],m[1]*n[2]+m[3]*n[3],m[0]*n[4]+m[2]*n[5]+m[4],m[1]*n[4]+m[3]*n[5]+m[5]];}
 export function localMatrix(b,p){
   const [x,y]=b.pivot,[tx,ty]=p.translate,[sx,sy]=p.scale,angle=p.rotate*Math.PI/180;
@@ -142,7 +150,12 @@ export function drawChibi(c,r,images,w,h,t,options={}){
   for(const part of [...r.parts].sort((a,b)=>a.z-b.z)){
     const pose=poses.get(part.bone),isEye=part.name==='eye_l'||part.name==='eye_r';
     const lid=isEye&&part.variants?(pose.scale[1]<.23?'closed':pose.scale[1]<.69?'half':null):null;
-    const shape=part.variants?.[isEye?(lid??['normal','left','right','down'][pose?.gaze??0]):mouthShapes[pose?.shape??0]]??part;
+    let shape=part.variants?.[isEye?(lid??['normal','left','right','down'][pose?.gaze??0]):mouthShapes[pose?.shape??0]]??part;
+    if(part.performance&&!options.rest){
+      const clip=r.clips.find(c=>c.name==="facePerformance"&&t>=c.start&&t<=c.start+c.duration);
+      if(clip){const at=(t-clip.start)*part.performance[part.performance.length-1].time/clip.duration;
+        shape=part.performance.reduce((best,f)=>Math.abs(f.time-at)<Math.abs(best.time-at)?f:best);}
+    }
     const art=images.get(shape.art);if(!art)continue;
     c.save();c.translate((options.parallax??0)*(part.depth-.5),0);c.transform(...(matrices.get(part.bone)??identity));
     if(lid&&shape!==part){const pivot=r.bones.find(b=>b.name===part.bone).pivot;c.translate(...pivot);c.scale(1,1/Math.max(.02,pose.scale[1]));c.translate(-pivot[0],-pivot[1]);}

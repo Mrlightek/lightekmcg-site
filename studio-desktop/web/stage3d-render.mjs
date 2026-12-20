@@ -5,7 +5,7 @@ import {stageSparks} from './stage3d-effects.mjs';
 import {defaultCamera3D} from './stage3d-project.mjs';
 import {cameraStageProjection,subtract,dot} from './stage3d-cinema.mjs';
 import {stageObjectRotation,stageObjectPosition,stormFlash} from './stage3d-motion.mjs';
-import {poseRig,textureImage} from './stage3d-assets.mjs';
+import {poseRigForObject,textureImage} from './stage3d-assets.mjs';
 
 import {interleaved,makeSignArtwork,primitives,rgb} from './stage3d-geometry.mjs';
 
@@ -418,9 +418,9 @@ function createRenderer(canvas) {
       cached={meshes:[]};
       rigBuffers.set(object.rig,cached);
     }
-    const key=JSON.stringify([object.clip??-1,object.clip>=0?poseTime:0,object.pose,object.jointRolls,object.morphWeights,object.ik,object.jointYaws]);
+    const key=JSON.stringify([object.clip??-1,object.clip>=0?poseTime:0,object.pose,object.jointRolls,object.morphWeights,object.ik,object.jointYaws,object.filmBlend,object.filmExpressions,object.filmBlend||object.filmExpressions?time:0]);
     if(cached.key!==key){
-      const parts=poseRig(object.rig,object.clip??-1,poseTime,object.pose,object.jointRolls,object.morphWeights,object.ik,object.jointYaws);
+      const parts=poseRigForObject(object,time);
       parts.forEach((part,i)=>{
         const data=interleaved(part.positions,false,part.uv,part.normals), mesh=cached.meshes[i]?.mesh;
         if(mesh){

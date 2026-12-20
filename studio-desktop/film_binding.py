@@ -1,0 +1,148 @@
+"""Shared LOM stage bindings and procedural performance contracts."""
+from copy import deepcopy
+import math
+import re
+from film_scene import num,vec,req,preset
+
+def validate(doc):
+    s=doc.get("filmScene",{})
+    if not s.get("stageBinding"):return
+    req(s["stageBinding"] is True,"Invalid stage binding.")
+    stage=doc.get("stage3d",{})
+    objects=stage.get("objects")
+    req(type(objects) is list and 0<len(objects)<=24,"Create a 3D stage first.")
+    ids=set()
+    for o in objects:
+        req(type(o) is dict and type(o.get("id")) is str and re.fullmatch(r"[A-Za-z0-9_-]{1,100}",o["id"]) and o["id"] not in ids,"Duplicate or invalid stage identity.")
+        # IDs only ever become internal numeric renderer keys, never filesystem paths.
+        ids.add(o["id"])
+        req(isinstance(o.get("color"),str) and re.fullmatch(r"#[0-9a-fA-F]{6}",o["color"]) and num(o.get("roughness"),0,1) and num(o.get("metallic"),0,1),"Invalid stage material.")
+        req(o.get("kind") in ("character","box","sphere","cylinder","mesh"),"Native render supports rigged characters, meshes and basic geometry; unsupported object in stage.")
+        req(all(num(o.get(k),.05,12) for k in ("width","height","depth")) and all(num(o.get(k),-12,12) for k in ("x","y","z")) and num(o.get("rotation"),-180,180),"Invalid stage placement.")
+        req(not o.get("motion") and not o.get("power"),"Bake stage physics/power effects before a native film render.")
+        req(o.get("kind")!="mesh" or ("geometry" in o and not o.get("topology")),"Bake procedural topology to a mesh before native output.")
+        if o.get("kind")!="character":continue
+        r=o.get("rig",{});parts=r.get("parts",[]);nodes=r.get("nodes",[]);skins=r.get("skins",[]);clips=r.get("clips",[])
+        req(0<len(nodes)<=256 and 0<len(parts)<=128 and len(skins)<=128 and len(clips)<=24,"Invalid character rig size.")
+        req(sum(len(p.get("indices",[])) for p in parts)<=36000,"Character exceeds Studio triangle limit.")
+        def idx(i,n):return type(i) is int and 0<=i<n
+        for i,n in enumerate(nodes):
+            req(isinstance(n.get("name"),str) and 0<len(n["name"])<=100,"Invalid joint name.")
+            for k,size in (("translation",3),("rotation",4),("scale",3),("matrix",16)):
+                if k in n:req(type(n[k]) is list and len(n[k])==size and all(num(v,-10000,10000) for v in n[k]),"Invalid joint transform.")
+            req(n.get("parent")==-1 or idx(n.get("parent"),len(nodes)),"Invalid skeleton parent.")
+            seen=set()
+            while i!=-1:
+                req(i not in seen,"Cyclic skeleton.");seen.add(i);i=nodes[i]["parent"]
+        for sk in skins:
+            req(len(sk["joints"])==len(sk["bind"]) and 0<len(sk["joints"])<=256 and all(idx(j,len(nodes)) for j in sk["joints"]) and all(len(b)==16 and all(num(v,-10000,10000) for v in b) for b in sk["bind"]),"Invalid inverse bind matrices.")
+        mats=r.get("materials",[]);req(type(mats) is list and len(mats)<=64,"Invalid character material list.")
+        for m in mats:
+            req(type(m.get("base")) is list and len(m["base"])==4 and all(num(x,0,1) for x in m["base"]) and num(m.get("roughness"),0,1) and num(m.get("metallic"),0,1),"Invalid character material.")
+        for p in parts:
+            req("material" not in p or idx(p["material"],len(mats)),"Invalid character material slot.")
+            v=p["points"];f=p["indices"];req(3<=len(v)<=40000 and all(vec(x,-100,100) for x in v) and len(f)%3==0 and all(idx(i,len(v)) for i in f) and idx(p["node"],len(nodes)),"Invalid mesh topology.")
+            uv=p.get("uv");req(uv is None or isinstance(uv,list) and len(uv)==len(v) and all(isinstance(x,list) and len(x)==2 and all(num(y,-100,100) for y in x) for x in uv),"Invalid UV coordinates.")
+            if "skin" in p:
+                req(idx(p["skin"],len(skins)) and len(p["joints"])==len(v)==len(p["weights"]) and all(len(j)==4 and all(idx(i,len(skins[p["skin"]]["joints"])) for i in j) for j in p["joints"]) and all(len(w)==4 and all(num(x,0,1) for x in w) for w in p["weights"]),"Invalid skin influences.")
+            if "morphs" in p:
+                req(len(p["morphs"])<=32 and all(len(m["deltas"])==len(v) and all(vec(d,-2,2) for d in m["deltas"]) for m in p["morphs"]),"Invalid facial target.")
+        req(o.get("clip",-1)==-1 or idx(o["clip"],len(clips)),"Invalid selected animation.")
+        for c in clips:
+            req(len(c["channels"])<=256,"Animation channel limit.")
+            for ch in c["channels"]:
+                t=ch["times"];v=ch["values"];req(idx(ch["node"],len(nodes)) and ch["path"] in ("translation","rotation","scale") and ch["mode"] in ("LINEAR","STEP","CUBICSPLINE") and 0<len(t)<=40000 and all(num(x,0,3600) for x in t) and all(b>a for a,b in zip(t,t[1:])) and len(v)==len(t)*(3 if ch["mode"]=="CUBICSPLINE" else 1) and all(len(x)==(4 if ch["path"]=="rotation" else 3) and all(num(y,-10000,10000) for y in x) for x in v),"Invalid animation channel.")
+        fit=r.get("fit",{});req(vec(fit.get("center"),-100,100) and num(fit.get("size"),.00001,100) and num(fit.get("bottom"),-100,100),"Invalid rig fitting.")
+        def curve(keys):
+            req(type(keys) is list and 0<len(keys)<=256 and all(num(k.get("time"),0,doc["duration"]) and num(k.get("value"),0,1) for k in keys) and all(a["time"]<b["time"] for a,b in zip(keys,keys[1:])),"Invalid performance curve.")
+        for rule in o.get("ik",[]):
+            req(idx(rule.get("root"),len(nodes)) and idx(rule.get("tip"),len(nodes)) and vec(rule.get("target"),-12,12) and num(rule.get("influence"),0,1),"Invalid IK chain.")
+        if "filmBlend" in o:
+            b=o["filmBlend"];req(idx(b.get("clip"),len(clips)),"Unknown blend clip.");curve(b["keys"])
+        if "filmExpressions" in o:
+            expressions=o["filmExpressions"];names={m["name"] for p in parts for m in p.get("morphs",[])}
+            req(type(expressions) is dict and set(expressions)<=names,"Unknown facial shape.")
+            for keys in expressions.values():curve(keys)
+        if "filmCloth" in o:
+            c=o["filmCloth"];req(idx(c.get("part"),len(parts)),"Choose a garment mesh part.")
+            n=len(parts[c["part"]]["points"]);pins=c.get("pins")
+            req(n<=2000 and type(pins) is list and 1<=len(pins)<n and len(set(pins))==len(pins) and all(idx(i,n) for i in pins) and num(c.get("mass",.18),.01,5) and num(c.get("stiffness",35),1,100),"Invalid cloth pins or material.")
+            req(len(c.get("colliders",[]))<=24 and all(idx(k.get("joint"),len(nodes)) and num(k.get("radius"),.01,1) and vec(k.get("offset",[0,0,0]),-2,2) for k in c.get("colliders",[])),"Invalid cloth collider.")
+    sh=next((x for x in doc["shots"] if x["id"]==s["shot"]),None)
+    if sh and "camera3d" in sh:
+        c=sh["camera3d"]
+        req(all(num(c.get(k),-180,180) for k in ("azimuth","elevation")) and num(c.get("distance"),.1,100) and all(num(c.get(k),-30,30) for k in ("targetX","targetY","targetZ")),"Invalid bound camera.")
+    a=s.get("filmAtmosphere")
+    if a is not None:req(vec(a.get("center"),-30,30) and vec(a.get("size"),.05,60) and vec(a.get("color"),0,1) and num(a.get("density"),0,2) and num(a.get("anisotropy",0),-.8,.8),"Invalid participating medium.")
+
+def bind_stage(doc,shot_id=None):
+    """Native camera/light defaults; geometry remains in the single stage3d tree."""
+    d=deepcopy(doc);req(d.get("format")=="lightek.studio" and d.get("stage3d",{}).get("objects"),"Create a 3D stage first.")
+    existing=d.get("filmScene")
+    if existing and existing.get("stageBinding"):
+        s=existing
+    else:
+        s=preset()["filmScene"]
+        s["filmAssets"]=[a for a in s["filmAssets"] if a["id"] in ("stone","rough","normal","sky")]
+        s["filmMaterials"]=[m for m in s["filmMaterials"] if m["id"]=="ground"]
+        s["filmObjects"]=[o for o in s["filmObjects"] if o["id"]=="floor"]
+        s.pop("score",None);s["stageBinding"]=True
+        d["filmScene"]=s
+    sh=next((x for x in d["shots"] if x["id"]==(shot_id or d["shots"][0]["id"])),None)
+    req(sh is not None,"Unknown camera shot.");s["shot"]=sh["id"]
+    sh.setdefault("camera3d",{"azimuth":25,"elevation":15,"distance":7,"targetX":0,"targetY":1,"targetZ":0})
+    # Native renderer computes camera from the same shot at render time.
+    validate(d);return d
+
+def performance(doc,p):
+    d=deepcopy(doc);o=next((o for o in d.get("stage3d",{}).get("objects",[]) if o["id"]==p["object"] and o["kind"]=="character"),None)
+    req(o is not None,"Select an existing rigged character.")
+    for source,target in (("blend","filmBlend"),("expressions","filmExpressions"),("cloth","filmCloth")):
+        if source in p:
+            if p[source] is None:o.pop(target,None)
+            else:o[target]=deepcopy(p[source])
+    validate(d);return d
+
+def retarget(doc,p):
+    """Transfer named local-space motion channels to the existing target skeleton.
+    Studio rig-motion v1 stores the source translation rest point; rotation uses
+    shared local-axis convention, not arbitrary FBX/BVH coordinate systems.
+    """
+    d=deepcopy(doc);o=next((o for o in d.get("stage3d",{}).get("objects",[]) if o["id"]==p["object"] and o["kind"]=="character"),None)
+    req(o is not None,"Select a rigged target character.")
+    source=p["motion"];req(type(source) is dict and source.get("format")=="lightek.desktop.rig-motion" and source.get("version")==1,"Choose a Studio motion.")
+    req(type(source.get("name")) is str and 0<len(source["name"])<=100 and type(source.get("channels")) is list and 0<len(source["channels"])<=256,"Invalid source motion.")
+    rig=o["rig"];mapping=p.get("mapping",{});req(type(mapping) is dict,"Invalid joint map.")
+    def normal(name):return re.sub("[^a-z0-9]","",name.lower()).removeprefix("mixamorig")
+    names={}
+    for i,n in enumerate(rig["nodes"]):
+        k=normal(n["name"]);names[k]=i if k not in names else -1
+    result={"name":source["name"],"channels":[]};seen=set()
+    for channel in source["channels"]:
+        req(type(channel.get("node")) is str,"Invalid source joint.")
+        key=names.get(normal(mapping.get(channel["node"],channel["node"])),-1)
+        if key<0:continue
+        c=deepcopy(channel);c["node"]=key;rest=c.pop("rest",None)
+        if c.get("path")=="translation" and vec(rest,-100,100):
+            target=rig["nodes"][key].get("translation",[0,0,0])
+            c["values"]=[v if c["mode"]=="CUBICSPLINE" and i%3!=1 else [x-y+z for x,y,z in zip(v,rest,target)] for i,v in enumerate(c["values"])]
+        pair=(c["node"],c.get("path"));req(pair not in seen,"Duplicate mapped motion channel.");seen.add(pair)
+        result["channels"].append(c)
+    req(result["channels"],"No source motion joints matched this skeleton.")
+    rig["clips"].append(result);o["clip"]=len(rig["clips"])-1
+    validate(d);return d
+
+def human(doc,p):
+    """Create an anatomical resource through the same engine used by the composer."""
+    import film_jobs
+    d=deepcopy(doc)
+    req(d.get("format")=="lightek.studio","Open a Studio scene.")
+    req(type(p["object"]) is str and re.fullmatch(r"[A-Za-z0-9_-]{1,100}",p["object"]) and type(p["name"]) is str and 0<len(p["name"])<=100 and num(p["age"],0,1),"Invalid anatomical variation.")
+    stage=d.setdefault("stage3d",{"objects":[],"floor":"#444b55","sky":"#252936","light":75})
+    req(len(stage["objects"])<24 and all(o["id"]!=p["object"] for o in stage["objects"]),"Choose a unique character identity.")
+    result=film_jobs.run_native({"operation":"human","age":p["age"]})
+    o=result["object"];o["id"]=p["object"];o["name"]=p["name"];o["filmCloth"]=result["cloth"]
+    d["use3D"]=True;stage["objects"].append(o)
+    req(sum(sum(len(p["indices"])//3 for p in x.get("rig",{}).get("parts",[])) for x in stage["objects"])<=12000,"Scene exceeds the current 12,000 triangle budget.")
+    validate(d)
+    return d

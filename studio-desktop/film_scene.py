@@ -15,7 +15,7 @@ SCHEMA = "lightek.film-scene/1"
 MIMES = {"image/png", "image/jpeg", "application/x-radiance", "model/obj", "audio/mpeg"}
 TYPES = {"filmScene":"Film.Scene", "filmAssets":"Film.Asset", "filmMaterials":"Material.StandardSurface",
          "filmObjects":"Film.Geometry", "filmLights":"Light.Area", "filmCamera":"Camera.Production",
-         "filmMotion":"Motion.PhysicsBake","filmGrade":"Color.Grade", "filmEnvironment":"Environment.HDRI"}
+         "filmAtmosphere":"Environment.Volume","filmBlend":"Motion.Blend","filmExpressions":"Performance.ExpressionCurves","filmCloth":"Physics.Cloth","filmMotion":"Motion.PhysicsBake","filmGrade":"Color.Grade", "filmEnvironment":"Environment.HDRI"}
 
 def req(ok, message):
     if not ok: raise ValueError(message)

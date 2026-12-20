@@ -94,6 +94,9 @@ def action(engine,request):
         r=subprocess.run(command()+["--inventory"],capture_output=True,text=True,timeout=30)
         if r.returncode:raise ValueError("Local film runtime is not ready: "+r.stderr[-600:])
         return {"engines":json.loads(r.stdout)}
+    if name=="filmBuildHuman":
+        # Return a genuine editable mesh/skeleton resource; the normal composer inserts it.
+        return run_native({"operation":"human","age":request.get("age",1)})
     if name=="filmPreset":
         doc=film_scene.preset()
         imported=engine.action({"action":"import","document":doc})
@@ -138,6 +141,11 @@ def action(engine,request):
         doc=engine.materialize(db,row)
         if doc["format"]!="lightek.studio":raise ValueError("Open an individual production scene.")
         project=engine.info(row)
+    if name=="filmBindStage":
+        import film_binding
+        doc=film_binding.bind_stage(doc,request.get("shot"))
+        saved=engine.action({"action":"commit","project":project["id"],"revision":project["revision"],"document":doc})
+        return {"project":saved["project"],"document":doc}
     if "filmScene" not in doc:raise ValueError("This scene has no native film stage yet.")
     film_scene.validate(doc["filmScene"],doc["shots"],doc["duration"])
     if name=="filmAddMaterial":

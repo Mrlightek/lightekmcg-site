@@ -16,7 +16,7 @@ MESSAGES={
  "project":("Project.Source",None,()),"object":("Object.Source",None,()),
  "inherit":("Object.Inherit","base",()),"prepare":("Scene.Prepare","story",("granny","boy")),
  "environment":("Environment.Set",None,()),"direct":("Performance.Direct","scene",("environment",)),
- "cover":("Camera.Coverage","scene",()),"output":("Production.Output","scene",())}
+ "cover":("Camera.Coverage","scene",()),"output":("Production.Output","scene",()),"human":("Film.Human","project",()),"film":("Film.Bind","project",()),"perform":("Film.Perform","scene",()),"retarget":("Film.Retarget","scene",()),"atmosphere":("Film.Atmosphere","scene",())}
 TYPES={t:(s,p,ps) for s,(t,p,ps) in MESSAGES.items()}
 PORTS={
  "Project.Source":({}, "project"),"Object.Source":({}, None),
@@ -25,12 +25,13 @@ PORTS={
  "Environment.Set":({},"environment"),
  "Performance.Direct":({"scene":"scene","environment":"environment"},"scene"),
  "Camera.Coverage":({"scene":"scene"},"scene"),
+ "Film.Human":({"project":"project"},"project"),"Film.Bind":({"project":"project"},"scene"),"Film.Perform":({"scene":"scene"},"scene"),"Film.Retarget":({"scene":"scene"},"scene"),"Film.Atmosphere":({"scene":"scene"},"scene"),
  "Production.Output":({"scene":"scene"},"document")}
 PARAMS={
  "Project.Source":({"project","commit"},set()),"Object.Source":({"project","commit","object","version","kind"},set()),
  "Object.Inherit":({"overrides"},{"id"}),"Scene.Prepare":({"segment"},set()),
  "Environment.Set":({"recipe","seed"},set()),"Performance.Direct":({"profile"},set()),
- "Camera.Coverage":({"profile","lensScale"},set()),"Production.Output":({"title"},set())}
+ "Camera.Coverage":({"profile","lensScale"},set()),"Production.Output":({"title"},set()),"Film.Human":({"object","name","age"},set()),"Film.Bind":(set(),{"shot"}),"Film.Perform":({"object"},{"blend","expressions","cloth"}),"Film.Retarget":({"object","motion"},{"mapping"}),"Film.Atmosphere":({"center","size","color","density"},{"anisotropy"})}
 IDENT=re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,63}")
 READ={"planProduction","previewProgram","previewGraph","readGraph","previewRebase"}
 WRITE={"applyProgram","applyGraph","applyRebase"}
@@ -201,6 +202,22 @@ def evaluate(engine,db,graph):
                 elif kind=="Camera.Coverage":
                     require(p["profile"]=="granny-opening" and type(p["lensScale"]) in (int,float) and .5<=p["lensScale"]<=3,"Invalid coverage profile or lens scale.")
                     value=lom_granny.coverage(i["scene"],p["lensScale"])
+                elif kind=="Film.Human":
+                    import film_binding
+                    value=film_binding.human(i["project"],p)
+                elif kind=="Film.Bind":
+                    import film_binding
+                    value=film_binding.bind_stage(i["project"],p.get("shot"))
+                elif kind=="Film.Retarget":
+                    import film_binding
+                    value=film_binding.retarget(i["scene"],p)
+                elif kind=="Film.Perform":
+                    import film_binding
+                    value=film_binding.performance(i["scene"],p)
+                elif kind=="Film.Atmosphere":
+                    import film_binding
+                    value=deepcopy(i["scene"]);value["filmScene"]["filmAtmosphere"]=dict(p,id="atmosphere")
+                    film_binding.validate(value)
                 elif kind=="Production.Output":
                     require(type(p["title"]) is str and 0<len(p["title"])<=100,"Enter a production title.")
                     value=deepcopy(i["scene"]);value["title"]=p["title"]

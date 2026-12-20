@@ -2,7 +2,7 @@ import {rotateStructuralPoint} from './mesh-structure.mjs';
 import {meshSurface} from './mesh-topology.mjs';
 import {cameraMoveProgress} from './storyboard-camera.mjs';
 import {blockingRotation,stageObjectPosition,stageObjectRotation} from './stage3d-motion.mjs';
-import {poseRig} from './stage3d-assets.mjs';
+import {poseRigForObject} from './stage3d-assets.mjs';
 
 export const lensKits={
   wide14:['14 mm Extreme Wide',14,5.6,1,9],wide18:['18 mm Interior Wide',18,4,1,9],
@@ -153,8 +153,7 @@ export function visibilityBlocker(stage,from,to,excluded=[],time=0){
       if(!rayBox(a,b,bounds))continue;
     }
     const surface=meshSurface(object);
-    const data=object.rig?poseRig(object.rig,object.clip??-1,Math.max(0,time-(object.clipStart??0))*(object.clipRate??1),
-      object.pose,object.jointRolls,object.morphWeights,object.ik,object.jointYaws).map(part=>part.positions):surface?[surface]:null;
+    const data=object.rig?poseRigForObject(object,time).map(part=>part.positions):surface?[surface]:null;
     if(!data){
       if(rayBox(a,b,[[-object.width/2,object.width/2],[0,object.height],[-object.depth/2,object.depth/2]]))return object;
       continue;

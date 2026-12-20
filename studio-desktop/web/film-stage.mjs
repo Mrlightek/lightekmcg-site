@@ -24,9 +24,12 @@ export function mountFilmStage({host,send,record,document:doc,flush,open,current
   };
   const s=working.filmScene;
   control('Focal length (mm)',working.shots.find(x=>x.id===s.shot).focal,12,150,1,v=>{working.shots.find(x=>x.id===s.shot).focal=v;});
+  if(s.stageBinding)fields.append(element('p','Stage-bound production: edit the camera, cast and rig in the 3D composer.'));
+  else {
   control('Aperture (f-stop)',s.filmCamera.fstop,1.4,22,.1,v=>s.filmCamera.fstop=v);
   control('Dolly start · depth (m)',s.filmCamera.start[2],-100,100,.1,v=>s.filmCamera.start[2]=v);
   control('Dolly end · depth (m)',s.filmCamera.end[2],-100,100,.1,v=>s.filmCamera.end[2]=v);
+  }
   control('Exposure (stops)',s.filmGrade.exposure,-4,4,.1,v=>s.filmGrade.exposure=v);
   control('Sky intensity',s.filmEnvironment.strength,0,4,.02,v=>s.filmEnvironment.strength=v);
   for(const l of s.filmLights)control(l.name+' · power',l.power,0,1000,.25,v=>l.power=v);

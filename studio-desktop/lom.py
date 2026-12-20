@@ -125,6 +125,8 @@ def check_document(doc):
         if "filmScene" in doc:
             import film_scene
             film_scene.validate(doc["filmScene"],doc["shots"],duration)
+            import film_binding
+            film_binding.validate(doc)
         for shot in doc["shots"]:
             target=shot.get("target")
             # Literal target modes are part of the established camera contract.
@@ -510,7 +512,7 @@ class Engine:
     def action(self,request):
         require(type(request) is dict,"Expected typed LOM request.")
         action=request.get("action")
-        if action in ("filmInventory","filmPreset","filmAssetCatalog","filmStart","filmJob","filmCancel","filmArtifact","filmInspectAnatomy","filmSubdivideAnatomy","filmBlendPose","filmBakePhysics","filmAddMaterial"):
+        if action in ("filmInventory","filmPreset","filmAssetCatalog","filmBuildHuman","filmBindStage","filmStart","filmJob","filmCancel","filmArtifact","filmInspectAnatomy","filmSubdivideAnatomy","filmBlendPose","filmBakePhysics","filmAddMaterial"):
             import film_jobs
             return film_jobs.action(self,request)
         if action in ("planProduction","previewProgram","applyProgram","previewGraph","applyGraph","readGraph","previewRebase","applyRebase"):

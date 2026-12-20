@@ -1,0 +1,177 @@
+"""CPU evaluator for Studio's canonical stage3d rig. No alternate skeleton format."""
+import math
+import numpy as np
+from pathlib import Path
+from film_scene import req
+
+def quaternion(q):
+    q=np.asarray(q,dtype=float); n=np.linalg.norm(q)
+    req(n>1e-8,"Invalid joint quaternion.")
+    return q/n
+
+def slerp(a,b,t):
+    a,b=quaternion(a),quaternion(b);dot=np.dot(a,b)
+    if dot<0:b=-b;dot=-dot
+    if dot>.9995:return quaternion(a+(b-a)*t)
+    angle=math.acos(min(1,dot))
+    return (a*math.sin((1-t)*angle)+b*math.sin(t*angle))/math.sin(angle)
+
+def trs(t=(0,0,0),q=(0,0,0,1),s=(1,1,1)):
+    x,y,z,w=quaternion(q)
+    m=np.eye(4);m[:3,:3]=np.array([[1-2*y*y-2*z*z,2*x*y-2*w*z,2*x*z+2*w*y],
+      [2*x*y+2*w*z,1-2*x*x-2*z*z,2*y*z-2*w*x],[2*x*z-2*w*y,2*y*z+2*w*x,1-2*x*x-2*y*y]])*np.array(s)
+    m[:3,3]=t
+    return m
+
+def axq(axis,angle):
+    angle=math.radians(angle)/2
+    return [*(np.asarray(axis)*math.sin(angle)),math.cos(angle)]
+
+def interpolate(c,time):
+    from bisect import bisect_right
+    ts=c["times"];vals=c["values"];cubic=c["mode"]=="CUBICSPLINE"
+    l=max(0,bisect_right(ts,time)-1);r=min(l+1,len(ts)-1)
+    a=np.array(vals[l*3+1 if cubic else l]);b=np.array(vals[r*3+1 if cubic else r])
+    if l==r or time<=ts[l] or c["mode"]=="STEP":return a
+    d=ts[r]-ts[l];u=(time-ts[l])/d
+    if cubic:
+        v=(2*u**3-3*u**2+1)*a+(u**3-2*u**2+u)*d*np.array(vals[l*3+2])+(-2*u**3+3*u**2)*b+(u**3-u**2)*d*np.array(vals[r*3])
+        return quaternion(v) if c["path"]=="rotation" else v
+    return slerp(a,b,u) if c["path"]=="rotation" else a+(b-a)*u
+
+def sample(rig,index,time):
+    nodes=[{"translation":n.get("translation",[0,0,0]),"rotation":n.get("rotation",[0,0,0,1]),"scale":n.get("scale",[1,1,1])} for n in rig["nodes"]]
+    channels=rig["clips"][index]["channels"] if 0<=index<len(rig["clips"]) else []
+    duration=max((c["times"][-1] for c in channels),default=0)
+    t=time%duration if duration and time>duration else max(0,time)
+    for c in channels:nodes[c["node"]][c["path"]]=interpolate(c,t)
+    return nodes
+
+def world_poses(obj,time):
+    rig=obj["rig"];nodes=rig["nodes"]
+    t=max(0,time-obj.get("clipStart",0))*obj.get("clipRate",1)
+    values=sample(rig,obj.get("clip",-1),t)
+    if (blend:=obj.get("filmBlend")):
+        from film.native_ops import blend as ozz
+        second=sample(rig,blend["clip"],t)
+        w=float(np.interp(time,[x["time"] for x in blend["keys"]],[x["value"] for x in blend["keys"]]))
+        a=[list(map(float,[*v["translation"],*v["rotation"]])) for v in values]
+        b=[list(map(float,[*v["translation"],*v["rotation"]])) for v in second]
+        blended=ozz({"a":a,"b":b,"weight":w})["poses"]
+        for i,(v,p) in enumerate(zip(values,blended)):
+            v["translation"]=p[:3];v["rotation"]=p[3:];v["scale"]=np.array(v["scale"])*(1-w)+np.array(second[i]["scale"])*w
+    local=[]
+    for i,(n,v) in enumerate(zip(nodes,values)):
+        m=np.array(n["matrix"]).reshape(4,4).T if "matrix" in n else trs(v["translation"],v["rotation"],v["scale"])
+        p=obj.get("pose",{});roll=obj.get("jointRolls",{}).get(str(i),p.get("turn",0) if p.get("joint")==i else 0)
+        yaw=obj.get("jointYaws",{}).get(str(i),0)
+        local.append(m@trs(q=axq([0,1,0],yaw))@trs(q=axq([0,0,1],roll)))
+    def solve():
+        cache={}
+        def world(i,seen=()):
+            req(i not in seen,"Cyclic character skeleton.")
+            if i not in cache:
+                p=nodes[i]["parent"];cache[i]=local[i] if p==-1 else world(p,(*seen,i))@local[i]
+            return cache[i]
+        return [world(i) for i in range(len(local))]
+    worlds=solve()
+    for rule in obj.get("ik",[]):
+        tip,root=rule["tip"],rule["root"];chain=[];i=nodes[tip]["parent"]
+        while i>=0:
+            chain.append(i)
+            if i==root:break
+            i=nodes[i]["parent"]
+        if root not in chain:continue
+        aim=worlds[tip][:3,3]*(1-rule["influence"])+np.array(rule["target"])*rule["influence"]
+        for _ in range(24):
+            if np.linalg.norm(aim-worlds[tip][:3,3])<.0001:break
+            for i in chain:
+                m=worlds[i];inv=np.linalg.inv(m[:3,:3]);a=inv@(worlds[tip][:3,3]-m[:3,3]);b=inv@(aim-m[:3,3])
+                if min(np.linalg.norm(a),np.linalg.norm(b))<1e-10:continue
+                a/=np.linalg.norm(a);b/=np.linalg.norm(b);axis=np.cross(a,b);length=np.linalg.norm(axis);dot=np.clip(a@b,-1,1)
+                if dot>.999999:continue
+                if length<1e-10:axis=np.cross(a,[0,1,0] if abs(a[0])>.8 else [1,0,0]);length=np.linalg.norm(axis)
+                angle=min(.64,math.acos(dot));local[i]=local[i]@trs(q=[*(axis/length*math.sin(angle/2)),math.cos(angle/2)])
+                worlds=solve()
+    return worlds
+
+def placement(obj,time):
+    p=np.array([obj["x"],obj["y"],obj["z"]],dtype=float);yaw=obj["rotation"];last=0
+    for k in obj.get("blocking",[]):
+        newyaw=k.get("rotation",obj["rotation"])
+        if time<k["time"]:
+            a=max(0,(time-last)/(k["time"]-last));a=a*a*(3-2*a)
+            p+=(np.array(k["location"])-p)*a;yaw+=((newyaw-yaw+540)%360-180)*a;break
+        p=np.array(k["location"],dtype=float);yaw=newyaw;last=k["time"]
+    if "drop" in obj:p[1]=max(0,obj["y"]-.5*obj["drop"]["gravity"]*max(0,time-obj["drop"]["start"])**2)
+    return trs(p,axq([0,1,0],yaw),[obj["width"],obj["height"],obj["depth"]])
+
+def skin(obj,time,worlds=None):
+    rig=obj["rig"];worlds=world_poses(obj,time) if worlds is None else worlds
+    palettes=[np.array([worlds[j]@np.array(s["bind"][i]).reshape(4,4).T for i,j in enumerate(s["joints"])]) for s in rig["skins"]]
+    morphs=dict(obj.get("morphWeights",{}))
+    for name,keys in obj.get("filmExpressions",{}).items():morphs[name]=float(np.interp(time,[k["time"] for k in keys],[k["value"] for k in keys]))
+    fit=rig["fit"];m=placement(obj,time);result=[]
+    for p in rig["parts"]:
+        v=np.array(p["points"],dtype=float)
+        for target in p.get("morphs",[]):v+=np.asarray(target["deltas"])*morphs.get(target["name"],0)
+        points=np.column_stack((v,np.ones(len(v))))
+        base=(worlds[p["node"]]@points.T).T[:,:3]
+        if "skin" in p:
+            w=np.asarray(p["weights"]);total=w.sum(axis=1,keepdims=True)
+            mats=palettes[p["skin"]][np.asarray(p["joints"])]
+            posed=np.einsum('nvij,nj->nvi',mats,points)[:,:,:3]
+            base=np.where(total>1e-8,(posed*w[:,:,None]).sum(1)/np.maximum(total,1e-8),base)
+        v=(base-np.array(fit["center"]))/fit["size"]
+        v[:,1]-=fit["bottom"]
+        result.append((m[:3,:3]@v.T).T+m[:3,3])
+    return result
+
+def joint_position(obj,worlds,index,time,offset=(0,0,0)):
+    fit=obj["rig"]["fit"];v=(worlds[index][:3,3]+worlds[index][:3,:3]@np.asarray(offset)-fit["center"])/fit["size"];v[1]-=fit["bottom"]
+    m=placement(obj,time)
+    return m[:3,:3]@v+m[:3,3]
+
+class Cloth:
+    """A real Bullet deformable body with moving pinned nodes and body colliders."""
+    def __init__(self,obj,part,worlds,folder):
+        import pybullet as pb
+        self.pb=pb;self.obj=obj;self.part=part;self.folder=folder
+        self.pid=pb.connect(pb.DIRECT)
+        p=self.pid
+        try:
+            pb.resetSimulation(pb.RESET_USE_DEFORMABLE_WORLD,physicsClientId=p)
+            pb.setGravity(0,-9.81,0,physicsClientId=p);pb.setTimeStep(1/240,physicsClientId=p)
+            cfg=obj["filmCloth"];self.cfg=cfg
+            v=skin(obj,0,worlds)[part];f=np.array(obj["rig"]["parts"][part]["indices"]).reshape(-1,3)
+            path=folder/("cloth-"+obj["id"]+".obj")
+            path.write_text("".join("v %.8f %.8f %.8f\n"%tuple(x) for x in v)+"".join("f %d %d %d\n"%tuple(x+1) for x in f))
+            self.soft=pb.loadSoftBody(str(path),mass=cfg.get("mass",.18),useNeoHookean=0,useMassSpring=1,useBendingSprings=1,springElasticStiffness=cfg.get("stiffness",35),springDampingStiffness=.12,useSelfCollision=1,frictionCoeff=.5,useFaceContact=1,collisionMargin=.006,physicsClientId=p)
+            self.anchors=[]
+            actual=np.array(pb.getMeshData(self.soft,-1,flags=pb.MESH_DATA_SIMULATION_MESH,physicsClientId=p)[1])
+            req(len(actual)==len(v),"Cloth mesh contains welded/unused vertices.")
+            # Bullet can reorder vertices; establish one-to-one correspondence.
+            self.order=np.array([np.argmin(np.sum((actual-x)**2,axis=1)) for x in v]);req(len(set(self.order))==len(v),"Cloth vertices must be unique.")
+            for idx in cfg["pins"]:
+                body=pb.createMultiBody(0,-1,basePosition=v[idx],physicsClientId=p)
+                pb.createSoftBodyAnchor(self.soft,int(self.order[idx]),body,-1,physicsClientId=p)
+                self.anchors.append((idx,body))
+            self.colliders=[]
+            for c in cfg.get("colliders",[]):
+                shape=pb.createCollisionShape(pb.GEOM_SPHERE,radius=c["radius"],physicsClientId=p)
+                body=pb.createMultiBody(0,shape,basePosition=joint_position(obj,worlds,c["joint"],0,c.get("offset",[0,0,0])),physicsClientId=p)
+                self.colliders.append((c["joint"],body,c.get("offset",[0,0,0])))
+            for _ in range(36):pb.stepSimulation(physicsClientId=p)
+            self.t=0
+        except Exception:
+            pb.disconnect(p);raise
+    def step(self,obj,time,worlds,vertices):
+        pb,p=self.pb,self.pid
+        for idx,body in self.anchors:pb.resetBasePositionAndOrientation(body,vertices[idx],[0,0,0,1],physicsClientId=p)
+        for idx,body,offset in self.colliders:pb.resetBasePositionAndOrientation(body,joint_position(obj,worlds,idx,time,offset),[0,0,0,1],physicsClientId=p)
+        for _ in range(max(0,round((time-self.t)*240))):pb.stepSimulation(physicsClientId=p)
+        self.t=time
+        v=np.array(pb.getMeshData(self.soft,-1,flags=pb.MESH_DATA_SIMULATION_MESH,physicsClientId=p)[1])[self.order]
+        req(np.isfinite(v).all(),"Cloth solver produced non-finite vertices.")
+        return v
+    def close(self):self.pb.disconnect(self.pid)

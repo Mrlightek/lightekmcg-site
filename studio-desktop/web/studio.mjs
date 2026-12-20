@@ -3614,7 +3614,8 @@ async function startStudio() {
         button('Add cylinder','data-action="3d-cylinder"')+button('Add 3D sign','data-action="3d-sign"'):'')+
       (caps.nativeUSDZ?button('Import USDZ asset','data-action="3d-usdz"'):'')+
       button('Import OBJ mesh','data-action="3d-import"')+
-      button('Import rigged GLB','data-action="3d-character"')+button('Import photo relief','data-action="3d-relief"')+
+      button('Import rigged GLB','data-action="3d-character"')+
+      (caps.lom?button('Build anatomical character','data-action="film-human"'):'')+button('Import photo relief','data-action="3d-relief"')+
       button('New modeling mesh','data-action="mesh-new"')+button('New parametric Head','data-action="head-new"')+button('New parametric Nose','data-action="nose-new"')+button('Create rig mesh','data-action="rigedit-create"')+'</div>';
     const ui=stageUI(heading), {picker}=ui;
     return heading('3D stage',actions+(stage?'<div class="group">'+picker('Floor color','3d-stage-floor',stage.floor)+
@@ -3651,7 +3652,14 @@ async function startStudio() {
         (object.rig?.parts[0]?.morphs?.[0]?.name===reliefMorph?heading('Photo fit and depth',
           field('Relief depth','3d-relief-depth',object.morphWeights?.[reliefMorph]??0,0,1,.02)+
           button('Import grayscale depth map','data-action="3d-relief-depthfile"')):'')+rigInspector(ui,object,rigState(object)):'')+
-        (stage?extendedStageControls(ui,stage,selectedShot()):'');
+        (stage?extendedStageControls(ui,stage,selectedShot()):'')+
+      (stage&&caps.lom?heading('Cinematic output',button('Render current shot locally','data-action="film-render"')+
+        button('Render review frame','data-action="film-still"')+
+        (object?.rig?.clips?.length>1?button('Blend to next animation','data-action="film-blend"'):'')+
+        (object?.rig?.parts.some(p=>p.morphs?.length)?button('Key current facial expression','data-action="film-expression"'):'')+
+        (object?.rig?button('Simulate selected garment surface','data-action="film-cloth"')+
+          (object.filmCloth?button('Remove cloth simulation','data-action="film-uncloth"'):''):'')+
+        button('Set atmospheric haze','data-action="film-haze"')):'');
   }
 
   const rigStates=new WeakMap();
@@ -5286,6 +5294,84 @@ async function startStudio() {
 
   let meshWorkspace;
   async function action(key,details=null) {
+    if(key.startsWith('film-')){
+      if(!caps.lom||exporting||sequenceLoading)return;
+      if(key==='film-human'){
+        const choice=prompt('Anatomical variation: 0 = neutral adult, 1 = elderly woman', '1');if(choice===null)return;const age=Number(choice);
+        if(!Number.isFinite(age)||age<0||age>1)throw Error('Enter a value from 0 to 1.');
+        status('Constructing editable anatomical surfaces and skin weights locally…');
+        const reply=await lomSend({action:'filmBuildHuman',age});
+        const obj=reply.object;obj.id=id();obj.filmCloth=reply.cloth;
+        addObject3D(obj);switchTab('3D');return;
+      }
+      if(!project.stage3d?.objects.length)throw Error('Create a 3D stage first.');
+      if(!project.filmScene?.stageBinding){
+        await lomProject.flush(true);
+        const r=await lomSend({action:'filmBindStage',project:lomProject.record.id,revision:lomProject.record.revision,shot:selectedShot().id});
+        // The projection points to the SAME stage object data (no imported movie).
+        await lomProject.bind(readProject(r.document),r.project);project=readProject(r.document);redraw();
+      }
+      const obj=selectedObject3D();
+      if(key==='film-blend'){
+        if(!obj?.rig?.clips||obj.rig.clips.length<2)throw Error('Create or import two motion clips first.');
+        obj.filmBlend={clip:((obj.clip??-1)+1)%obj.rig.clips.length,keys:[{time:0,value:0},{time:project.duration,value:1}]};
+        markProject();redraw();return;
+      }
+      if(key==='film-expression'){
+        if(!obj?.rig)throw Error('Select a character.');
+        const values=Object.entries(obj.morphWeights??{});
+        if(!values.length)throw Error('Set a facial morph in the character inspector first.');
+        const t=time(),expressions=obj.filmExpressions??={};
+        for(const [name,value] of values){
+          const keys=(expressions[name]??[]).filter(k=>Math.abs(k.time-t)>1e-6);
+          keys.push({time:t,value});expressions[name]=keys.sort((a,b)=>a.time-b.time);
+        }
+        markProject();redraw();return;
+      }
+      if(key==='film-cloth'){
+        if(!obj?.rig)throw Error('Select a rig and its garment surface in Mesh and skeleton.');
+        const part=Math.min(rigState(obj).part,obj.rig.parts.length-1),mesh=obj.rig.parts[part];
+        if(mesh.points.length>2000)throw Error('Choose a separate garment with up to 2,000 vertices.');
+        const ys=mesh.points.map(p=>p[1]),top=Math.max(...ys),bottom=Math.min(...ys);
+        const pins=ys.map((y,i)=>[y,i]).filter(([y])=>y>=top-(top-bottom)*.08).map(([,i])=>i);
+        if(!pins.length||pins.length===mesh.points.length)throw Error('Choose a garment that has a distinct top edge.');
+        const draft={...obj,filmCloth:{part,pins,mass:.18,stiffness:40,colliders:[]}};
+        validateStage3D({...project.stage3d,objects:project.stage3d.objects.map(o=>o===obj?draft:o)},project.duration);
+        Object.assign(obj,draft);mark();redraw();return;
+      }
+      if(key==='film-uncloth'){if(obj)delete obj.filmCloth;mark();redraw();return;}
+      if(key==='film-haze'){
+        const value=prompt('Atmospheric density (0 = off, 0.03 = light haze, 0.12 = mist)','0.03');
+        if(value===null)return;
+        const density=Number(value);
+        if(!Number.isFinite(density)||density<0||density>2)throw Error('Enter density from 0 to 2.');
+        project.filmScene.filmAtmosphere={id:'atmosphere',center:[0,2,0],size:[18,4,18],color:[.8,.87,1],density,anisotropy:.2};
+        markProject();redraw();return;
+      }
+      if(!['film-render','film-still'].includes(key))return;
+      const mode=key==='film-render'?'clip':'still';
+      if(project.shots.length!==1)throw Error('Native cinematic export currently accepts a single-shot scene; split multi-shot productions into separate scene revisions.');
+      if(project.lines.length||project.scoreClips?.length||project.music)throw Error('Native cinematic export does not yet mix editable dialogue or score tracks. Use the standard export for these productions.');
+      stop();exporting=true;canceled=false;$('export').disabled=true;$('cancel').hidden=false;
+      let job;
+      try{
+        project.filmScene.shot=selectedShot().id;markProject();await lomProject.flush(true);
+        job=await lomSend({action:'filmStart',project:lomProject.record.id,revision:lomProject.record.revision,mode});
+        while(job.status==='rendering'){
+          status('Local cinematic render · '+(job.progress?.frame??0)+' / '+(job.progress?.frames??'…')+' frames');
+          if(canceled){await lomSend({action:'filmCancel',job:job.job});throw Error('Render cancelled.');}
+          await new Promise(r=>setTimeout(r,800));
+          job=await lomSend({action:'filmJob',job:job.job});
+        }
+        if(job.status!=='completed')throw Error(job.error??'Native render '+job.status);
+        const file=mode==='clip'?'master.mp4':'preview.png',r=await lomSend({action:'filmArtifact',job:job.job,file});
+        const blob=new Blob([Uint8Array.from(atob(r.data),c=>c.charCodeAt(0))],{type:r.mime});
+        await download(blob,cleanName(project.title)+'-Cinematic.'+(mode==='clip'?'mp4':'png'));
+        status('Cinematic render completed · revision '+job.revision);
+      }finally{exporting=false;$('export').disabled=false;$('cancel').hidden=true;}
+      return;
+    }
+
     if(key==='scene-effects-workshop'){openEffectsWorkshop();return;}
     if(['mesh-new','mesh-edit','mesh-duplicate','head-new','nose-new','head-duplicate','head-bake'].includes(key)){
       if(key==='head-new'){

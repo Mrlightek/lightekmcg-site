@@ -4,7 +4,7 @@ import {stageSparks} from './stage3d-effects.mjs';
 import {cameraStageProjection, dot, subtract} from './stage3d-cinema.mjs';
 import {defaultCamera3D} from './stage3d-project.mjs';
 import {stageObjectRotation,stageObjectPosition, stormFlash} from './stage3d-motion.mjs';
-import {poseRig, textureImage} from './stage3d-assets.mjs';
+import {poseRigForObject, textureImage} from './stage3d-assets.mjs';
 import {interleaved, makeSignArtwork, primitives, rgb} from './stage3d-geometry.mjs';
 
 const meshLimit=160_000;
@@ -36,8 +36,7 @@ function signImage(style){
 
 function parts(object,time){
   if(object.rig){
-    const elapsed=Math.max(0,time-(object.clipStart??0))*(object.clipRate??1);
-    return poseRig(object.rig,object.clip??-1,elapsed,object.pose,object.jointRolls,object.morphWeights,object.ik,object.jointYaws).map(part=>{
+    return poseRigForObject(object,time).map(part=>{
       const mat=part.material;
       return {data:interleaved(part.positions,false,part.uv,part.normals),bottom:object.rig.fit.bottom,style:mat?{
         ...object,...mat,shading:object.materialStyles?.[part.slot]??object.shading,

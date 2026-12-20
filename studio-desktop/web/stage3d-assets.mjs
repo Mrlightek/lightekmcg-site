@@ -235,12 +235,25 @@ export function jointRotation(yaw,roll){
   return [Math.sin(y)*Math.sin(z),Math.sin(y)*Math.cos(z),Math.cos(y)*Math.sin(z),Math.cos(y)*Math.cos(z)];
 }
 
-export function solveRigPose(rig,clip,time,pose,poses,ik=[],yaws) {
+export function solveRigPose(rig,clip,time,pose,poses,ik=[],yaws,blend) {
   const offsets=rig.nodes.map(()=>({})),matrices=[];
   const channels=rig.clips[clip]?.channels??[];
   const seconds=channels.reduce((max,c)=>Math.max(max,c.times[c.times.length-1]),0);
   const playhead=seconds?time<=seconds?Math.max(time,0):time%seconds:0;
   for(const c of channels)offsets[c.node][c.path]=interpolate(c,playhead);
+  if(blend){
+    const second=rig.clips[blend.clip]?.channels??[], next=rig.nodes.map(()=>({}));
+    const span=second.reduce((max,c)=>Math.max(max,c.times.at(-1)),0);
+    const t=span&&time>span?time%span:Math.max(0,time);
+    for(const c of second)next[c.node][c.path]=interpolate(c,t);
+    for(const [i,node] of rig.nodes.entries())for(const [path,fallback] of Object.entries({translation:[0,0,0],rotation:[0,0,0,1],scale:[1,1,1]})){
+      let a=offsets[i][path]??node[path]??fallback,b=next[i][path]??node[path]??fallback;
+      if(path==='rotation'&&a.reduce((sum,x,j)=>sum+x*b[j],0)<0)b=b.map(x=>-x);
+      let v=lerp(a,b,blend.weight);
+      if(path==='rotation'){const norm=Math.hypot(...v)||1;v=v.map(x=>x/norm);}
+      offsets[i][path]=v;
+    }
+  }
   const locals=rig.nodes.map((node,i)=>{
     const local=matrix(node,offsets[i]),turn=poses?.[i]??(pose?.joint===i?pose.turn:0);
     const yaw=yaws?.[i]??0;
@@ -276,8 +289,8 @@ export function solveRigPose(rig,clip,time,pose,poses,ik=[],yaws) {
   return rig.nodes.map((_,i)=>world(i));
 }
 
-export function poseRig(rig,clip,time,pose,poses,morphWeights={},ik=[],yaws) {
-  const matrices=solveRigPose(rig,clip,time,pose,poses,ik,yaws);
+export function poseRig(rig,clip,time,pose,poses,morphWeights={},ik=[],yaws,blend) {
+  const matrices=solveRigPose(rig,clip,time,pose,poses,ik,yaws,blend);
   const world=i=>matrices[i];
   const palettes=rig.skins.map(s=>s.joints.map((joint,i)=>multiply(world(joint),s.bind[i])));
   return rig.parts.map(part=>{
@@ -311,6 +324,22 @@ export function poseRig(rig,clip,time,pose,poses,morphWeights={},ik=[],yaws) {
     return {positions:part.indices.flatMap(i=>points[i]),uv:part.uv?part.indices.flatMap(i=>part.uv[i]):null,
       normals:directions?part.indices.flatMap(i=>directions[i]):null,material:rig.materials[part.material],slot:part.material};
   });
+}
+
+export function curveAt(keys,time){
+  if(time<=keys[0].time)return keys[0].value;
+  for(let i=1;i<keys.length;i++)if(time<=keys[i].time){
+    const a=keys[i-1],b=keys[i];return a.value+(b.value-a.value)*(time-a.time)/(b.time-a.time);
+  }
+  return keys.at(-1).value;
+}
+// Viewport and native renderer consume the same canonical performance curves.
+export function poseRigForObject(object,time){
+  const elapsed=Math.max(0,time-(object.clipStart??0))*(object.clipRate??1);
+  const morphs={...object.morphWeights};
+  for(const [name,keys] of Object.entries(object.filmExpressions??{}))morphs[name]=curveAt(keys,time);
+  const b=object.filmBlend,blend=b?{clip:b.clip,weight:curveAt(b.keys,time)}:undefined;
+  return poseRig(object.rig,object.clip??-1,elapsed,object.pose,object.jointRolls,morphs,object.ik,object.jointYaws,blend);
 }
 
 const images=new Map();

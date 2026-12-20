@@ -125,7 +125,7 @@ def render(doc,out,width,height,spp,mode):
         if "cutout" in m:
             image=oiio.ImageBuf(str(assets[m["cutout"]]))
             if image.spec().width*image.spec().height>20_000_000:raise ValueError("Oversized cutout")
-            rgba=np.flip(image.get_pixels(oiio.FLOAT),axis=0).copy()
+            rgba=image.get_pixels(oiio.FLOAT).copy() if m["id"].startswith("stage_") else np.flip(image.get_pixels(oiio.FLOAT),axis=0).copy()
             if rgba.shape[2]!=4:raise ValueError("Character cutout needs a real alpha channel")
             # OIIO loads associated alpha; restore original color at partial edges.
             a=np.clip(rgba[:,:,3:4],0,1)
@@ -165,10 +165,77 @@ def render(doc,out,width,height,spp,mode):
         part={"type":"rectangle" if shape=="billboard" else shape,"to_world":transform,"bsdf":surface(materials[o["material"]])}
         if shape=="obj":part["filename"]=str(assets[o["asset"]])
         base["obj_"+o["id"]]=part
+    from film.rig_runtime import skin,world_poses,placement,Cloth
+    dynamic=[];cloths=[]
+    def color_hex(value):
+        return [(int(value[i:i+2],16)/255)**2.2 for i in (1,3,5)]
+    def normals(verts,indices):
+        # Area-weighted smooth normals recalculated from the actual deformed surface.
+        v=np.asarray(verts,dtype=np.float32);tri=np.asarray(indices,dtype=np.int32).reshape(-1,3)
+        n=np.zeros_like(v);face=np.cross(v[tri[:,1]]-v[tri[:,0]],v[tri[:,2]]-v[tri[:,0]])
+        for j in range(3):np.add.at(n,tri[:,j],face)
+        length=np.linalg.norm(n,axis=1,keepdims=True)
+        return np.where(length>1e-12,n/np.maximum(length,1e-12),[0,1,0]).astype(np.float32)
+    def mesh_object(name,verts,indices,material,uv=None):
+        props=mi.Properties();props["bsdf"]=mi.load_dict(surface(material))
+        mesh=mi.Mesh(name,len(verts),len(indices)//3,props,has_vertex_normals=True,has_vertex_texcoords=uv is not None)
+        p=mi.traverse(mesh);p["vertex_positions"]=mi.Float(np.asarray(verts,dtype=np.float32).flatten())
+        p["faces"]=mi.UInt(np.asarray(indices,dtype=np.uint32))
+        p["vertex_normals"]=mi.Float(normals(verts,indices).flatten())
+        if uv is not None:
+            coords=np.asarray(uv,dtype=np.float32).copy();coords[:,1]=1-coords[:,1]
+            p["vertex_texcoords"]=mi.Float(coords.flatten())
+        p.update();return mesh
+    if s.get("stageBinding"):
+        import film_binding
+        film_binding.validate(doc)
+        for oi,o in enumerate(doc["stage3d"]["objects"]):
+            prefix="stage_"+str(oi)
+            mat={"id":prefix,"color":color_hex(o["color"]),"roughness":max(.03,o["roughness"]),"metalness":o["metallic"]}
+            if o["kind"]=="character":
+                worlds=world_poses(o,0);vs=skin(o,0,worlds);cloth=None
+                if "filmCloth" in o:
+                    cloth=Cloth(o,o["filmCloth"]["part"],worlds,out);cloths.append(cloth)
+                names=[]
+                for j,(p,v) in enumerate(zip(o["rig"]["parts"],vs)):
+                    key=prefix+"_"+str(j);names.append(key);style=dict(mat)
+                    if "material" in p:
+                        m=o["rig"]["materials"][p["material"]];style.update(color=m["base"][:3],roughness=max(.03,m["roughness"]),metalness=m["metallic"])
+                        tex=o.get("baseMap",m.get("baseMap"))
+                        if tex:
+                            import hashlib,base64,re
+                            match=re.fullmatch(r"data:image/(png|jpeg);base64,([A-Za-z0-9+/=]+)",tex)
+                            if not match or len(tex)>2_700_000:raise ValueError("Invalid rig texture.")
+                            data=base64.b64decode(match[2],validate=True);aid=key+"_base"
+                            assets[aid]=out/(aid+"."+match[1]);assets[aid].write_bytes(data);style["texture"]=aid
+                            style["id"]=aid
+                            if m.get("alphaMode")=="MASK" and match[1]=="png":style["cutout"]=aid
+                    base[key]=mesh_object(key,v,p["indices"],style,p.get("uv"))
+                dynamic.append((o,names,cloth))
+            elif o["kind"]=="mesh":
+                v=np.array(o["geometry"]).reshape(-1,3);v[:,1]+=.5;m=placement(o,0)
+                base[prefix]=mesh_object(prefix,(m[:3,:3]@v.T).T+m[:3,3],list(range(len(v))),mat)
+                dynamic.append((o,[prefix],None))
+            else:
+                m=placement(o,0);dims=np.array([o["width"],o["height"],o["depth"]]);mid=m[:3,3]+[0,dims[1]/2,0]
+                tr=T().translate(mid)@T().rotate([0,1,0],o["rotation"])@T().scale((dims/2).tolist())
+                if o["kind"]=="cylinder":tr=tr@T().rotate([1,0,0],-90)@T().translate([0,0,-1])@T().scale([1,1,2])
+                base[prefix]={"type":"cube" if o["kind"]=="box" else o["kind"],"to_world":tr,"bsdf":surface(mat)}
+        atmosphere=s.get("filmAtmosphere")
+        if atmosphere and atmosphere["density"]>0:
+            base["integrator"]={"type":"volpath","max_depth":8}
+            base["atmosphere"]={"type":"cube","to_world":T().translate(atmosphere["center"])@T().scale([x/2 for x in atmosphere["size"]]),"bsdf":{"type":"null"},
+                "interior":{"type":"homogeneous","sigma_t":atmosphere["density"],"albedo":rgb(atmosphere["color"]),"phase":{"type":"hg","g":atmosphere.get("anisotropy",0)}}}
     for l in s["filmLights"]:
         base["light_"+l["id"]]={"type":"rectangle","to_world":T().look_at(origin=l["position"],target=l["target"],up=[0,1,0])@T().scale(l["size"]/2),
                                 "emitter":{"type":"area","radiance":rgb([x*l["power"] for x in l["color"]])}}
-    c=s["filmCamera"]
+    c=dict(s["filmCamera"])
+    shot=next(shot for shot in doc["shots"] if shot["id"]==s["shot"])
+    if s.get("stageBinding") and shot.get("camera3d"):
+        sc=shot["camera3d"];a,e=map(math.radians,[sc["azimuth"],sc["elevation"]])
+        target=np.array([sc["targetX"],sc["targetY"],sc["targetZ"]])
+        start=target+sc["distance"]*np.array([math.sin(a)*math.cos(e),math.sin(e),math.cos(a)*math.cos(e)])
+        c.update(target=target.tolist(),start=start.tolist(),end=(start+np.array([sc.get("travelX",0),sc.get("travelY",0),sc.get("travelZ",0)])).tolist(),fstop=sc.get("aperture",5.6))
     def camera(t):
         easing=t*t*(3-2*t)
         start,end=np.array(c["start"]),np.array(c["end"]);pos=(start+(end-start)*easing).tolist()
@@ -189,6 +256,20 @@ def render(doc,out,width,height,spp,mode):
         parameters=mi.traverse(rendered)
         for i in range(frames):
             t=i/max(1,frames-1) if mode=="clip" else .5
+            if dynamic:
+                seconds=i/24 if mode=="clip" else doc["duration"]*.5
+                for o,names,cloth in dynamic:
+                    if o["kind"]=="character":
+                        worlds=world_poses(o,seconds);vs=skin(o,seconds,worlds)
+                        if cloth:
+                            j=o["filmCloth"]["part"];vs[j]=cloth.step(o,seconds,worlds,vs[j])
+                    else:
+                        v=np.array(o["geometry"]).reshape(-1,3);v[:,1]+=.5;m=placement(o,seconds);vs=[(m[:3,:3]@v.T).T+m[:3,3]]
+                    for j,(name,v) in enumerate(zip(names,vs)):
+                        parameters[name+".vertex_positions"]=mi.Float(np.asarray(v,dtype=np.float32).flatten())
+                        faces=o["rig"]["parts"][j]["indices"] if o["kind"]=="character" else list(range(len(v)))
+                        parameters[name+".vertex_normals"]=mi.Float(normals(v,faces).flatten())
+                parameters.update()
             if mode=="clip":
                 cam=camera(t)
                 parameters["sensor.to_world"]=mi.Transform4f(cam["to_world"])
@@ -215,13 +296,14 @@ def render(doc,out,width,height,spp,mode):
             if i%12==0:print(json.dumps({"frame":i+1,"frames":frames,"seconds":round(time.monotonic()-started,2)}),file=sys.stderr,flush=True)
     finally:
         if dn:dn[1]()
+        for cloth in cloths:cloth.close()
     timeline=otio.schema.Timeline(name=doc["title"])
     track=otio.schema.Track(name="Picture",kind=otio.schema.TrackKind.Video)
     clip=otio.schema.Clip(name=next(shot["name"] for shot in doc["shots"] if shot["id"]==s["shot"]),source_range=otio.opentime.TimeRange(otio.opentime.RationalTime(0,fps),otio.opentime.RationalTime(frames,fps)))
     clip.media_reference=otio.schema.ExternalReference(target_url="master.mp4" if mode=="clip" else "preview.png")
     track.append(clip);timeline.tracks.append(track);otio.adapters.write_to_file(timeline,str(out/"timeline.otio"))
     if mode=="clip":encode_clip(out,doc["duration"],assets[s["score"]] if "score" in s else None)
-    receipt={"renderer":"Mitsuba "+mi.__version__+" (CPU/LLVM)","width":width,"height":height,"fps":fps,"frames":frames,"samples":spp,"seconds":round(time.monotonic()-started,2),"denoiser":"OIDN" if dn else None,"engines":inventory()}
+    receipt={"renderer":"Mitsuba "+mi.__version__+" (CPU/LLVM)","width":width,"height":height,"fps":fps,"frames":frames,"samples":spp,"seconds":round(time.monotonic()-started,2),"denoiser":"OIDN" if dn else None,"stageBinding":bool(s.get("stageBinding")),"skinnedCharacters":sum(o["kind"]=="character" for o,_,_ in dynamic),"clothBodies":len(cloths),"volume":bool(s.get("filmAtmosphere",{}).get("density")),"engines":inventory()}
     (out/"receipt.pending").write_text(json.dumps(receipt,indent=2));(out/"receipt.pending").replace(out/"receipt.json")
     return receipt
 

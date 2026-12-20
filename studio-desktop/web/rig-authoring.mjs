@@ -83,6 +83,17 @@ export function validateRigEdits(object){
   if(object.morphWeights!==undefined&&(!object.morphWeights||Array.isArray(object.morphWeights)||typeof object.morphWeights!=='object'||
     Object.entries(object.morphWeights).some(([key,value])=>!rig.parts.some(p=>p.morphs?.some(m=>m.name===key))||
       !Number.isFinite(value)||value<0||value>1)))throw new Error('Invalid morph weight.');
+  const curve=keys=>Array.isArray(keys)&&keys.length>0&&keys.length<=256&&keys.every((k,i)=>k&&Number.isFinite(k.time)&&k.time>=0&&k.time<=60&&Number.isFinite(k.value)&&k.value>=0&&k.value<=1&&(!i||k.time>keys[i-1].time));
+  if(object.filmBlend!==undefined&&(!object.filmBlend||!natural(object.filmBlend.clip,rig.clips.length)||!curve(object.filmBlend.keys)))throw Error('Invalid animation blend.');
+  if(object.filmExpressions!==undefined&&(!object.filmExpressions||typeof object.filmExpressions!=='object'||Array.isArray(object.filmExpressions)||
+    Object.entries(object.filmExpressions).some(([name,keys])=>!rig.parts.some(p=>p.morphs?.some(m=>m.name===name))||!curve(keys))))throw Error('Invalid timed facial expressions.');
+  if(object.filmCloth!==undefined){
+    const c=object.filmCloth,p=rig.parts[c?.part];
+    if(!p||!Array.isArray(c.pins)||!c.pins.length||c.pins.length>=p.points.length||new Set(c.pins).size!==c.pins.length||c.pins.some(i=>!natural(i,p.points.length))||
+      p.points.length>2000||!Number.isFinite(c.mass)||c.mass<.01||c.mass>5||!Number.isFinite(c.stiffness)||c.stiffness<1||c.stiffness>100||
+      !Array.isArray(c.colliders??[])||(c.colliders??[]).length>24||(c.colliders??[]).some(k=>!natural(k.joint,rig.nodes.length)||!Number.isFinite(k.radius)||k.radius<.01||k.radius>1))
+      throw Error('Invalid cloth configuration.');
+  }
   if(object.ik!==undefined&&(!Array.isArray(object.ik)||object.ik.length>8||object.ik.some(rule=>!rule||
     !natural(rule.tip,rig.nodes.length)||!natural(rule.root,rig.nodes.length)||rule.tip===rule.root||
     !vec(rule.target)||!Number.isFinite(rule.influence)||rule.influence<0||rule.influence>1||

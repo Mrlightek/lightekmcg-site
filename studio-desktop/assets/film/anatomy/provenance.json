@@ -1,0 +1,87 @@
+{
+  "mouth-corner-puller.target.gz": {
+    "source": "https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/targets/expression/units/african/mouth-corner-puller.target",
+    "license": "CC0-1.0",
+    "sha256Uncompressed": "9cec6411ee6e4c1307030d41781c26e3808e3b6f4538d7e4d595c1dfff89bfe6"
+  },
+  "default_weights.mhw.gz": {
+    "source": "https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/rigs/default_weights.mhw",
+    "license": "CC0-1.0",
+    "sha256Uncompressed": "0f3641d651ae3d00ad6b4ccee43142edb109d3bd909d27d9e4139ef1beed8625"
+  },
+  "eyebrows-right-inner-up.target.gz": {
+    "source": "https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/targets/expression/units/african/eyebrows-right-inner-up.target",
+    "license": "CC0-1.0",
+    "sha256Uncompressed": "c97c24303a308d042f353e00038f35bc15b0d253cbdc9213dbe50fb01809893c"
+  },
+  "eyebrows-left-inner-up.target.gz": {
+    "source": "https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/targets/expression/units/african/eyebrows-left-inner-up.target",
+    "license": "CC0-1.0",
+    "sha256Uncompressed": "2fa94d522d54bb33078c72ac111da75005b5b2bf495d647c6e9fd5b41245b287"
+  },
+  "default.mhskel.gz": {
+    "source": "https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/rigs/default.mhskel",
+    "license": "CC0-1.0",
+    "sha256Uncompressed": "99f179bce0aa850b45d4191a1d0d234c5851f881c057439470ded3bddf729a24"
+  },
+  "african-female-old.target.gz": {
+    "source": "https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/targets/macrodetails/african-female-old.target",
+    "license": "CC0-1.0",
+    "sha256Uncompressed": "c165e7caf01aaf45511ebc78a441c8c73ead13231af1a8c6666941345f088b61"
+  },
+  "eye-left-closure.target.gz": {
+    "source": "https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/targets/expression/units/african/eye-left-closure.target",
+    "license": "CC0-1.0",
+    "sha256Uncompressed": "5a9fc811ddff5f5657f7c9566ca07dfe31f68865d001804324fca5ecffd3992f"
+  },
+  "eye-right-closure.target.gz": {
+    "source": "https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/targets/expression/units/african/eye-right-closure.target",
+    "license": "CC0-1.0",
+    "sha256Uncompressed": "3bb393418e84b1c3ebc9af075dbeff54f9161cafd9bb7e04caa40d155d4619ff"
+  },
+  "afro01.mhclo.gz": {
+    "source": "https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html",
+    "asset": "afro01.mhclo",
+    "license": "CC0-1.0",
+    "sha256Uncompressed": "9977bd4507e2dd1408504b7a39a6f585ffa2d3ba3aa40ad4bdc2844884bbebb5"
+  },
+  "afro01.obj.gz": {
+    "source": "https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html",
+    "asset": "afro01.obj",
+    "license": "CC0-1.0",
+    "sha256Uncompressed": "8344fffef15120a05a89219f31184ca2958537223fa885c885137ad1e97edcb8"
+  },
+  "female_elegantsuit01.mhclo.gz": {
+    "source": "https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html",
+    "asset": "female_elegantsuit01.mhclo",
+    "license": "CC0-1.0",
+    "sha256Uncompressed": "8ed657dbc49466e6a485993cfdcfd7b6ac30a0f44408dfd38de7a649477d8928"
+  },
+  "female_elegantsuit01.obj.gz": {
+    "source": "https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html",
+    "asset": "female_elegantsuit01.obj",
+    "license": "CC0-1.0",
+    "sha256Uncompressed": "3b46cef6d63968954dc00c39ede649d76c05e5d36fe9f9c677349c88fd424de9"
+  },
+  "elder-skin.jpg": {
+    "source": "https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html",
+    "asset": "old_darkskinned_female_diffuse.png",
+    "license": "CC0-1.0",
+    "sha256": "22962ead6bc697344f861f3173cfc59353632cc19c6a38f471f119d17547a5d2",
+    "derivative": "resized texture; hair desaturated to grey"
+  },
+  "elegant-suit.jpg": {
+    "source": "https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html",
+    "asset": "female_elegantsuit01_diffuse.png",
+    "license": "CC0-1.0",
+    "sha256": "cbd66294ea08dfb84b3f91ff24e77194bb2b7ae42a81614b3ad437d856b2d327",
+    "derivative": "resized texture; hair desaturated to grey"
+  },
+  "afro-grey.png": {
+    "source": "https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html",
+    "asset": "afro_diffuse.png",
+    "license": "CC0-1.0",
+    "sha256": "1648cf9c705e933b687d323f9524a1ad7a8350a514cb1268d0c7edadc3e7f2fe",
+    "derivative": "resized texture; hair desaturated to grey"
+  }
+}

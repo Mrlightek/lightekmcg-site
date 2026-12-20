@@ -80,5 +80,11 @@ if __name__=="__main__":
     if op=="mesh":result=mesh(level=q.get("level",0))
     elif op=="blend":result=blend(q)
     elif op=="physics":result=physics(q)
+    elif op=="human":
+        from film.human_author import build
+        age=q.get("age",1)
+        fs.req(fs.num(age,0,1),"Invalid anatomy variation.")
+        obj,cloth=build(age)
+        result={"object":obj,"cloth":cloth}
     else:raise ValueError("Unknown native film operation.")
     print(json.dumps(result))

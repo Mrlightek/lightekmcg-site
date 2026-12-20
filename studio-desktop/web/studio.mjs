@@ -3,6 +3,7 @@ import {isGrannyOpening,stageGrannyOpening} from './granny-scene.mjs';
 import {heldPropKinds} from './held-props.mjs';
 import {validateChibiRig,sampleTrack,setChibiKey,importChibiDirectory,motionFile,captureMotion,installMotion} from './chibi-rig.mjs';
 import {createAuthoredRig,kaiTemplate} from './chibi-author.mjs';
+import {buildVaultToHorizon} from './vault-horizon.mjs';
 import {mountHumanWorkshop} from './human-workshop.mjs';
 import {mountMotionWorkshop} from './motion-workshop.mjs';
 import {mountEffectsWorkshop} from './effects-workshop.mjs';
@@ -2548,7 +2549,7 @@ async function startStudio() {
     const clip=selectedClip();
     const index=clip?sequence.clips.indexOf(clip):-1;
     const actions='<div class="actions">'+button('Add current scene','data-action="sequence-add"')+
-      button('Insert approved Lightek ident','data-action="sequence-ident"')+button('Import scenes','data-action="sequence-import"')+button('New sequence','data-action="sequence-new"')+'</div>';
+      button('Insert approved Lightek ident','data-action="sequence-ident"')+button('Vault to Horizon','data-action="sequence-vault"')+button('Import scenes','data-action="sequence-import"')+button('New sequence','data-action="sequence-new"')+'</div>';
     const order=clip?select('Sequence clip','sequence-select',sequence.clips.map((entry,i)=>[entry.id,`${i+1}. ${entry.name}`]),clip.id)+
       textField('Clip name','sequence-name',clip.name,100)+
       textField('Editorial media reference','sequence-media',clip.mediaName??'',350)+
@@ -2557,7 +2558,21 @@ async function startStudio() {
       '<div class="actions">'+button('Move earlier',`data-action="sequence-up" ${index===0?'disabled':''}`)+
       button('Move later',`data-action="sequence-down" ${index===sequence.clips.length-1?'disabled':''}`)+
       button('Open scene copy','data-action="sequence-edit"')+button('Remove clip','data-action="sequence-remove"')+'</div>':'';
-    return heading('Sequence',textField('Sequence name','sequence-title',sequence.title,100)+actions)+
+    const cinema=clip?.scene.motionGraphics?.cards?.length===1&&clip.scene.motionGraphics.cards[0].kind==='cinema'?clip.scene.motionGraphics.cards[0]:null;
+    const optics=cinema?heading('Cinema shot', '<p>'+escapeHTML(clip.scene.musicVideoDirection?.shot??'Multiplane')+' · '+cinema.planes.length+' image planes</p>'+
+      '<div class="group">'+field('Start zoom','sequence-cinema-zoom0',cinema.camera[0].zoom,.5,3,.02)+
+      field('End zoom','sequence-cinema-zoom1',cinema.camera[cinema.camera.length-1].zoom,.5,3,.02)+
+      field('Start camera X','sequence-cinema-x0',cinema.camera[0].x,0,1,.01)+
+      field('End camera X','sequence-cinema-x1',cinema.camera[cinema.camera.length-1].x,0,1,.01)+'</div>'+
+      cinema.planes.map((p,i)=>'<div class="group"><small>'+escapeHTML(p.id)+'</small>'+
+        field('Depth','sequence-cinema-depth-'+i,p.depth,0,2,.01)+field('Horizontal position','sequence-cinema-planeX-'+i,p.x,-.5,1.5,.01)+
+        field('Vertical position','sequence-cinema-planeY-'+i,p.y,-.5,1.5,.01)+field('Start opacity','sequence-cinema-opacity-'+i,p.performance[0].opacity,0,1,.02)+
+        field('End opacity','sequence-cinema-endOpacity-'+i,p.performance[p.performance.length-1].opacity,0,1,.02)+
+        button('Replace image','data-action="sequence-cinema-replace-'+i+'"')+button('Remove plane','data-action="sequence-cinema-remove-'+i+'" '+(cinema.planes.length<=1||p.id===cinema.staffGlow?.plane?'disabled':''))+'</div>').join('')+
+      button('Add image plane','data-action="sequence-cinema-add" '+(cinema.planes.length>=12?'disabled':''))+
+      (clip.scene.musicVideoDirection?'<p>'+clip.scene.musicVideoDirection.markers.length+' four-bar markers · '+(cinema.pulses?.length??0)+' measured bass attacks · master offset '+clip.scene.musicSession.pictureOffset.toFixed(2)+' s</p>':'')):'';
+
+    return heading('Sequence',textField('Sequence name','sequence-title',sequence.title,100)+actions)+optics+
       (clip?heading('Selected clip',order):'')+
       heading('Editorial tracks',tracksPanel());
   }
@@ -2668,6 +2683,19 @@ async function startStudio() {
   }
 
   function sequenceField(key,input,n) {
+    if(key.startsWith('sequence-cinema-')){
+      const clip=selectedClip();if(!clip)throw Error('Choose a shot.');
+      const scene=JSON.parse(JSON.stringify(clip.scene)),card=scene.motionGraphics?.cards?.[0];
+      if(card?.kind!=='cinema')throw Error('Choose a cinema shot.');
+      const k=key.slice('sequence-cinema-'.length);
+      if(/^(zoom|x)[01]$/.test(k)){const part=k.slice(0,-1),index=k.endsWith('0')?0:card.camera.length-1;card.camera[index][part]=n;}
+      else {const [part,i]=k.split('-'),plane=card.planes[Number(i)];if(!plane)throw Error('Choose a plane.');
+        if(part==='depth')plane.depth=n;else if(part==='planeX')plane.x=n;else if(part==='planeY')plane.y=n;
+        else if(part==='opacity')plane.performance[0].opacity=n;else if(part==='endOpacity')plane.performance[plane.performance.length-1].opacity=n;else throw Error('Unsupported plane adjustment.');}
+      readProject(scene);
+      sequenceChanged(readSequence({...sequence,clips:sequence.clips.map(c=>c.id===clip.id?{...c,scene}:c)}),clip.id,true);
+      return;
+    }
     const clip=selectedClip();
     if(key==='sequence-select'){
       clipId=input.value;
@@ -2719,8 +2747,21 @@ async function startStudio() {
     return caps.lom?readProject((await lomSend({action:'registerTemplate',document:doc})).document):doc;
   }
 
+  let pendingCinemaPlane=null;
   async function sequenceAction(key) {
     if(sequenceLoading)return;
+    if(key.startsWith('sequence-cinema-')){
+      const clip=selectedClip(),card=clip?.scene?.motionGraphics?.cards?.[0];if(card?.kind!=='cinema')throw Error('Choose a cinema shot.');
+      if(key.startsWith('sequence-cinema-remove-')){
+        const n=Number(key.split('-').pop());if(card.planes.length<=1||!card.planes[n]||card.planes[n].id===card.staffGlow?.plane)throw Error('Keep the anchored subject plane.');
+        const scene=JSON.parse(JSON.stringify(clip.scene));scene.motionGraphics.cards[0].planes.splice(n,1);readProject(scene);
+        sequenceChanged(readSequence({...sequence,clips:sequence.clips.map(c=>c.id===clip.id?{...c,scene}:c)}),clip.id,true);return;
+      }
+      const index=key==='sequence-cinema-add'?-1:Number(key.split('-').pop());
+      if(index===-1?card.planes.length>=12:!card.planes[index])throw Error('Choose an available plane.');
+      pendingCinemaPlane={clip:clip.id,cut:sequence,index};$('vault-plane-file').click();return;
+    }
+    if(key==='sequence-vault'){$('vault-master-file').click();return;}
     if(key==='sequence-import'){$('sequence-scenes-file').click();return;}
     if(key==='sequence-ident'){
       if(sequence.editorial)throw Error('Insert the opening before creating independent editorial tracks, or import the opening as a scene and place it manually.');
@@ -2978,6 +3019,24 @@ async function startStudio() {
     stop();metalPreview?.hide();
     humanWorkshop??=mountHumanWorkshop($('human-workshop'),{download,status});
     humanWorkshop.open({name,graph:recipe??newHumanGraph(template),template,editing:!!actor&&!variant,
+      importTemplate:actor&&!variant?null:async file=>{
+        const raw=await toData(file);
+        return api('character/chibi-source',JSON.stringify({archive:raw.split(',',2)[1]})).then(r=>r.json());
+      },
+      rigTemplate:actor&&!variant?null:async(name,item)=>{
+        if(source!==project||revision!==projectRevision||exporting||sequenceLoading)throw Error('Project changed. Open the composer again.');
+        const r=item?.data?.chibiRig;if(!r||!item?.data?.art||!item.lomSource)throw Error('Original Chibi rig is unavailable.');
+        r.meta={...(r.meta??{}),templateSource:item.lomSource,templateId:item.id};
+        productionRole=role?.speaker??null;await addChibi({rig:r,art:item.data.art},name);
+      },
+      rigStill:actor&&!variant?null:async(name,item,selections)=>{
+        if(!item?.png_base64||!item?.still?.uuid)throw Error('Saved artwork is unavailable.');
+        if(source!==project||revision!==projectRevision||exporting||sequenceLoading)throw Error('Project changed. Open the composer again.');
+        const result=await api('character/chibirig',JSON.stringify({art:'data:image/png;base64,'+item.png_base64,matte:'none'})).then(r=>r.json());
+        if(source!==project||revision!==projectRevision||exporting||sequenceLoading)throw Error('Project changed during image rigging.');
+        result.rig.meta={...(result.rig.meta??{}),stillSource:{uuid:item.still.uuid,requestHash:item.still.request_hash},librarySelections:selections};
+        productionRole=role?.speaker??null;await addChibi(result,name);
+      },
       commit:async(name,result)=>{
         if(source!==project||revision!==projectRevision||exporting||sequenceLoading)
           throw Error('The project changed. Reopen the character composition.');
@@ -4179,6 +4238,7 @@ async function startStudio() {
   }
 
   const creative=mountCreativeWorkspace($('creative-workspace'),{
+    createVault:()=>$('vault-master-file').click(),
     context:()=>({project,revision:projectRevision,caps,locked:exporting||sequenceLoading||directorBusy||preparingPortrait}),
     id,
     preview:(next,at=0,kind='change')=>{
@@ -6586,6 +6646,35 @@ async function startStudio() {
       const next=readSeries(JSON.parse(await file.text()));
       if(series.episodes.length&&!confirm('Replace the current series workspace?'))return;
       await lomSeries?.bind(next);series=next;seriesSelection=0;drawPlanInspector();status('Series workspace opened');
+    }catch(error){report(error);}
+  });
+  $('vault-plane-file').addEventListener('change',async e=>{
+    const f=e.target.files[0],pending=pendingCinemaPlane;pendingCinemaPlane=null;e.target.value='';
+    if(!f||!pending||pending.cut!==sequence||exporting||sequenceLoading)return;
+    try{
+      if(f.size>2_900_000||!['image/png','image/jpeg','image/webp'].includes(f.type))throw Error('Choose a PNG, JPEG or WebP plane under 2.9 MB.');
+      const image=await toData(f),current=sequence.clips.find(c=>c.id===pending.clip);
+      if(!current||sequence!==pending.cut)return;
+      const scene=JSON.parse(JSON.stringify(current.scene)),card=scene.motionGraphics.cards[0];
+      if(pending.index<0)card.planes.push({id:'plane-'+id(),image,x:.5,y:.5,width:1,height:1,depth:1.25,performance:[{at:0,opacity:1,scale:1,offsetY:0},{at:card.seconds,opacity:1,scale:1,offsetY:0}]});
+      else card.planes[pending.index].image=image;
+      readProject(scene);await loadMotionGraphics(scene.motionGraphics);
+      if(sequence!==pending.cut||exporting)return;
+      sequenceChanged(readSequence({...sequence,clips:sequence.clips.map(c=>c.id===current.id?{...c,scene}:c)}),current.id,true);
+    }catch(error){report(error);}
+  });
+  $('vault-master-file').addEventListener('change',async e=>{
+    const file=e.target.files[0];e.target.value='';if(!file||exporting||sequenceLoading)return;
+    if((dirty||sequenceDirty)&&!confirm('Create a new music video and leave the current unsaved workspace?'))return;
+    const source=project,revision=projectRevision,cut=sequence;
+    status('Building eight editable music-video scenes and measuring bass attacks…');
+    try{
+      stop();const next=await buildVaultToHorizon(file);
+      if(project!==source||projectRevision!==revision||sequence!==cut||exporting||sequenceLoading)throw Error('Workspace changed during music-video preparation.');
+      await openSequence(next);status('Vault to Horizon · eight editable shots · original stereo master');
+      const a=next.clips[0].scene.musicSession.sources[0];
+      try{await labelRequest({action:'save',title:a.title,duration:a.duration,kind:'master',data:a.data,peaks:a.peaks??[]});labelLoaded=false;}
+      catch(error){status('Video created; local music-label save failed: '+error.message,true);}
     }catch(error){report(error);}
   });
   $('sequence-scenes-file').addEventListener('change',async e=>{

@@ -156,6 +156,10 @@ def type_of(path, doc, root_type):
     if isinstance(doc.get("format"),str) and doc["format"] in FORMATS:return FORMATS[doc["format"]]
     keys=[x[1] for x in path if x[0]=="field"]
     key=keys[-1] if keys else ""
+    if key=="librarySelections":return "Library.SourceSelection"
+    if key=="source" and "librarySelections" in keys:return "Library.SourceRevision"
+    if key=="musicVideoDirection":return "Production.MusicVideoDirection"
+    if key=="markers" and "musicVideoDirection" in keys:return "Music.PhraseMarker"
     if "characterComposition" in keys and "surface" in keys and "params" in keys:
         if isinstance(doc.get("points"),list) and isinstance(doc.get("brush"),str):return "Character.SurfaceStroke"
         if key=="surface":return "Character.Surface"
@@ -288,6 +292,12 @@ class Engine:
                 for port,ref in source.get("inputs",{}).items():
                     target=procedures.get((scope(path,"lomComposition"),ref))
                     if target:links.append((canonical(["inputs",port]),"evaluatesFrom",target))
+            if kind in ("Library.SourceSelection","Rig.Character"):
+                meta=source.get("meta")
+                pin=source.get("source") if kind=="Library.SourceSelection" else meta.get("templateSource") if isinstance(meta,dict) else None
+                if isinstance(pin,dict) and all(isinstance(pin.get(k),str) for k in ("project","commit","object","version")):
+                    found=db.execute("SELECT 1 FROM members m JOIN objects o ON o.id=m.object_id JOIN commits c ON c.id=m.commit_id WHERE m.commit_id=? AND m.object_id=? AND m.version=? AND o.project=? AND c.project=?",(pin["commit"],pin["object"],pin["version"],pin["project"],pin["project"])).fetchone()
+                    if found:links.append((canonical(["source"]),"derivedFrom",pin["object"]))
             if kind=="Rig.Bone":link("parent","parentBone",bones,rig)
             if kind=="Character.Part":link("bone","bindsBone",bones,rig)
             if kind=="Timeline.Clip":link("name","usesMotion",motions,rig)

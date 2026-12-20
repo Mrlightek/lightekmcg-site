@@ -38,3 +38,33 @@ export async function saveLibraryEntry(kind,doc){
 export async function removeLibraryEntry(kind,name){
  await refreshProductionLibrary(kind);await write(kind,userLibrary(kind).filter(v=>v.name!==name));
 }
+
+export async function characterSourceCatalog(){
+ if(!request)throw Error("Local object catalog is unavailable.");
+ const result=await request({action:"characterCatalog"});
+ if(!Array.isArray(result.resources))throw Error("Character source catalog did not respond.");
+ return result.resources;
+}
+
+export async function saveCharacterCPURecipe(name,options,sources){
+ if(!request)throw Error("Local object catalog is unavailable.");
+ return request({action:"put",kind:"recipe",name,data:{options,sources}});
+}
+
+export async function localCharacterStills(){
+ if(!request)throw Error("Local object catalog is unavailable.");
+ return (await request({action:"search",kind:"still",query:""})).stills;
+}
+export async function fetchCharacterStill(id){
+ return request({action:"get",id,include_image:true});
+}
+export async function generateCharacterStill(id){
+ const result=await request({action:"generate",id});
+ if(!result.ok||!result.still?.uuid)throw Error(result.message||"The optional local model generator is not ready.");
+ return result.still;
+}
+
+export async function fetchOriginalCharacterTemplate(){
+ if(!request)throw Error("Local object catalog is unavailable.");
+ return (await request({action:"characterRigTemplate",id:"chibi:character:original-sample"})).resource;
+}

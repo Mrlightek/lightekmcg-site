@@ -232,6 +232,10 @@ class StudioHandler(SimpleHTTPRequestHandler):
                 if not isinstance(request, dict): raise ValueError("Invalid character request.")
                 with INTELLIGENCE.production() if INTELLIGENCE else nullcontext():
                     self.send_json(chibirig_bridge.setup() if request.get("action") == "setup" else chibirig_bridge.build(request))
+            elif path == ["", "api", "character", "chibi-source"]:
+                import lom_character_library
+                request=json.loads(self.body(16_100_000))
+                self.send_json(lom_character_library.import_original(lom.Engine(),request))
             elif path == ["", "api", "character", "author"]:
                 binary = self.blender()
                 if not binary:

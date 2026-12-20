@@ -1,0 +1,63 @@
+{
+  "format": "lightek.chibi-source-bundle",
+  "version": 1,
+  "source": "lightek-chibirig-1.0.0.zip / examples/sample_out/rig",
+  "files": {
+    "composite.png": {
+      "sha256": "69f1abac9c1a4955fd2017d6f84dfa40303ee567a0b162e7ce772d4f426334ec",
+      "bytes": 1031784
+    },
+    "depth.png": {
+      "sha256": "2ace2f14e6ed9e565537f82a1f8881b036b4a805b2169e73c0b151150c905a1d",
+      "bytes": 78325
+    },
+    "layers/arm_l.png": {
+      "sha256": "9be97b8d56b406258bdf9a8f7bd1f81beeae0c8e216c1097101d8064a39d9a17",
+      "bytes": 74045
+    },
+    "layers/arm_r.png": {
+      "sha256": "c08d542f04cbdbf3c373112050362efb022dfc8d6bff17b89202de9a3cda0a5c",
+      "bytes": 78174
+    },
+    "layers/body.png": {
+      "sha256": "2875043d2536dd6c32a651d5b6dc8311f884e03707f226d904f6bf2bb2bd3041",
+      "bytes": 537474
+    },
+    "layers/eye_l.png": {
+      "sha256": "76abe235569da14bc80c579d4860a0203c97373567d12d5fde9bc7a342e8a9fa",
+      "bytes": 18856
+    },
+    "layers/eye_r.png": {
+      "sha256": "35fb11c437e2695ab3aec6d602ebe7da0b9551831a4e66c15a5e5a6ec834d851",
+      "bytes": 22456
+    },
+    "layers/hair_lock.png": {
+      "sha256": "c8776c5b2a1e00a67f02b03a11f1e31b977849a55be4cd18f2d5b059b29dcdc3",
+      "bytes": 153117
+    },
+    "layers/head.png": {
+      "sha256": "a79868fdab89f3fcc7b4e84543fd1215dbf1398b8d39800aadc7968046ef9a4a",
+      "bytes": 450599
+    },
+    "layers/mouth.png": {
+      "sha256": "0dec27d2d7477cfed03a88e6bff7fed93c4f2213984e3a856aa3783033c16eb5",
+      "bytes": 18558
+    },
+    "mesh.mtl": {
+      "sha256": "bf5bc77bd5d804936d6bdbd800b120e58d03e691d68756d8b779b57c45ef498d",
+      "bytes": 67
+    },
+    "mesh.obj": {
+      "sha256": "90dd8f903804fded3b04279192d2b7f1a38c2f527dd4f1048b7d6276a92fd6d0",
+      "bytes": 502528
+    },
+    "rig.json": {
+      "sha256": "d9792c1c8abbbf59a3be85948a58148ada31b5078c8b2ff3443bdc53d37bd8e3",
+      "bytes": 7566
+    },
+    "source_matted.png": {
+      "sha256": "7497f15376620c87242d2cb17244f6ee26fe136236a2a0a7b6686558098ceec3",
+      "bytes": 1420740
+    }
+  }
+}

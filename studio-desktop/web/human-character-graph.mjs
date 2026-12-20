@@ -74,6 +74,12 @@ export function newHumanGraph(template='granny'){
 export function validateHumanGraph(doc,complete=false){
   if(doc?.format!==humanGraphKind||!Object.prototype.hasOwnProperty.call(bodies,doc.template))throw Error('Choose a version 1 human character composition.');
   if(doc.appearance!==undefined&&!['painted','cinematic'].includes(doc.appearance))throw Error('Unknown character rendering profile.');
+  if(doc.librarySelections!==undefined&&(!Array.isArray(doc.librarySelections)||doc.librarySelections.length>9||
+    doc.librarySelections.some(r=>!r||!['hair','outfits','accessories','backgrounds','expressions','skin','eyes','motions','poses'].includes(r.category)||
+      typeof r.id!=='string'||r.id.length>120||typeof r.key!=='string'||r.key.length>80||typeof r.name!=='string'||r.name.length>120||
+      typeof r.prompt!=='string'||r.prompt.length>500||!r.source||!['project','commit','object','version'].every(k=>typeof r.source[k]==='string'&&r.source[k].length<=80)||
+      !['native-adaptation','recipe-only'].includes(r.fidelity))||
+    new Set(doc.librarySelections.map(r=>r.category)).size!==doc.librarySelections.length))throw Error('Invalid library source selection.');
   validateComposition(doc,humanTypes,{complete,outputId:'assemble'});
   if(doc.nodes.filter(n=>n.type==='assemble').length!==1||!doc.nodes.some(n=>n.id==='assemble'&&n.type==='assemble'))
     throw Error('A character composition needs one rig output.');

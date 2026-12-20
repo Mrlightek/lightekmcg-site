@@ -26,6 +26,7 @@ export function starterGallery({objective,packs,preview,creating,blank,lastObjec
       '"'+(lastObjective===key?' data-last-workflow':'')+' aria-label="'+escape(title)+'"><span class="workflow-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+
       '"/></svg></span><span><strong>'+escape(title)+'</strong><small>'+escape(description)+'</small></span></button>').join('')+
     '</div><div class="creative-actions">'+button('Open a project','open')+button('Start from scratch','starter-blank')+'</div></section>';
+  const vault=objective==='musicVideo'?'<div class="starter-create"><h3>Vault to Horizon</h3><p>Build an eight-section Gatekeeper music-video cut from a local stereo master.</p>'+button('Choose song and create video','vault-create')+'</div>':'';
   const label=workflows.find(([id])=>id===objective)?.[1];
   return '<section class="starter-gallery" aria-label="Production packs"><header><div><h2>'+escape(label)+'</h2><p>Production packs</p></div>'+
     button('Back to workflows','starter-objective')+'</header>'+
@@ -40,5 +41,5 @@ export function starterGallery({objective,packs,preview,creating,blank,lastObjec
       button('Use '+pack.title,'starter-use',pack.key)+'</div></div></li>').join('')+'</ul>':
       (objective==='character'?'<p>Start with Kai’s editable character template or create a new human character with original artwork, a layer hierarchy, poses and reusable animation.</p>'+button('Create a character','starter-blank'):
       '<p>There’s no validated pack for this workflow yet. Choose another workflow or start with a blank project.</p>'))+
-    (objective==='character'&&!packs.length?'':button('Start from scratch','starter-blank'))+'</section>';
+    vault+(objective==='character'&&!packs.length?'':button('Start from scratch','starter-blank'))+'</section>';
 }

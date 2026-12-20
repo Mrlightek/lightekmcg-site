@@ -107,3 +107,11 @@
 #human-surface-tools select {max-width:125px}
 #human-surface-tools small {width:100%;color:#9db2c8}
 #human-preview.surface-painting {cursor:crosshair;touch-action:none}
+
+.human-source-library {padding:8px 10px;background:#121b28;border-bottom:1px solid #35455d;min-width:0}
+.human-source-library summary {cursor:pointer;color:#dceaff;font-size:12px;font-weight:600}
+.human-source-controls {display:flex;flex-wrap:wrap;align-items:center;gap:7px;padding-top:8px}
+.human-source-controls label {display:grid;gap:4px;flex-basis:100%;font-size:11px;color:var(--muted)}
+.human-source-controls select {width:100%;font-size:11px}
+.human-source-controls button {font-size:11px;padding:6px 8px}
+.human-source-controls small {flex-basis:100%;font-size:11px;line-height:1.4;white-space:normal;overflow-wrap:anywhere}

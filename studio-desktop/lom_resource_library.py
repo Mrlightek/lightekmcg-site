@@ -39,6 +39,9 @@ def act(request,library=None,path=None):
     if not isinstance(request,dict):raise ValueError("Expected a Studio library request")
     library=Path(library or legacy.asset_root());action=request.get("action");engine=lom.Engine(path)
     if action=="failures":return legacy.act(request,library)
+    if action in ("characterCatalog","characterRigTemplate"):
+        from lom_character_library import catalog as character_catalog
+        return character_catalog(engine,request.get("id") if action=="characterRigTemplate" else None)
     # Using one transaction across migration and each library mutation avoids
     # diverging resource and object revisions.
     with engine.connect(True) as db:

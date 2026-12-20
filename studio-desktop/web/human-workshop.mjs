@@ -1,6 +1,7 @@
+import {applyCharacterSource,selectedCPUOptions} from './chibi-library.mjs';
 import {humanBrushes,humanSurfaceLayers} from './human-surface.mjs';
 import {bodies,partOptions} from './anatomy-library.mjs';
-import {userLibrary,saveLibraryEntry,removeLibraryEntry,refreshProductionLibrary} from './local-production-library.mjs';
+import {userLibrary,saveLibraryEntry,removeLibraryEntry,refreshProductionLibrary,characterSourceCatalog,saveCharacterCPURecipe,localCharacterStills,fetchCharacterStill,generateCharacterStill,fetchOriginalCharacterTemplate} from './local-production-library.mjs';
 import {motionLabels} from './performance-library.mjs';
 // Node-based character authoring workspace; previews are compiled locally
 // from the same graph that is committed into the native character asset.
@@ -20,12 +21,13 @@ function fieldMarkup(k,f,v){
  return '<label for="'+id+'"><span>'+label+'</span><select id="'+id+'" data-param="'+k+'">'+f.values.map(([id,title])=>'<option value="'+escape(id)+'" '+(id===v?'selected':'')+'>'+escape(title)+'</option>').join('')+'</select></label>';
 }
 export function mountHumanWorkshop(root,{download,status=()=>{}}){
- let current=null,undo=[],redo=[],selected='face',closeup=false,previewTask=0,busy=false,animFrame=0,previewGeneration=0,drag=null,zoom=1,anatomyEdit=true,feature=null,cageDrag=null,playing=false,surfaceEdit=false,strokeDrag=null;
+ let sourceEntries=[],current=null,undo=[],redo=[],selected='face',closeup=false,previewTask=0,busy=false,animFrame=0,previewGeneration=0,drag=null,zoom=1,anatomyEdit=true,feature=null,cageDrag=null,playing=false,surfaceEdit=false,strokeDrag=null;
  const $=id=>root.querySelector('#'+id),graph=()=>current.graph;
  const title=n=>n.type==='assemble'?'Character output':humanComponents[n.type].title+(n.id===n.type?'':' · '+n.id.split('_').pop());
  function open(options){
+  sourceEntries=[];
   if(!root.hidden)throw Error('Finish the open character composition first.');
-  current={name:options.name??'New character',graph:cloneComposition(options.graph??newHumanGraph(options.template)),commit:options.commit,editing:!!options.editing,opener:document.activeElement};
+  current={name:options.name??'New character',graph:cloneComposition(options.graph??newHumanGraph(options.template)),commit:options.commit,rigStill:options.rigStill,rigTemplate:options.rigTemplate,importTemplate:options.importTemplate,editing:!!options.editing,opener:document.activeElement};
   validateHumanGraph(graph(),true);undo=[];redo=[];initial=null;selected='face';closeup=false;anatomyEdit=true;feature=null;cageDrag=null;playing=false;surfaceEdit=false;strokeDrag=null;zoom=window.innerWidth<1170?.8:1;
   root.hidden=false;root.innerHTML='<div class="human-workshop-shell" role="dialog" aria-modal="true" aria-labelledby="human-workshop-title">'+
     '<header class="human-workshop-header"><div><p>Characters / Visual composition</p><h2 id="human-workshop-title">'+escape(current.name)+'</h2></div><label class="human-name">Character name<input id="human-name" maxlength="55" value="'+escape(current.name)+'"></label>'+
@@ -36,6 +38,7 @@ export function mountHumanWorkshop(root,{download,status=()=>{}}){
     '<div class="human-component-library"><label>Component<select id="human-component-library">'+
     Object.entries(humanComponents).map(([k,v])=>'<option value="'+k+'">'+escape(v.title)+'</option>').join('')+'</select></label>'+
     btn('Add node','add-component')+btn('Start empty','empty')+'</div>'+
+    '<details class="human-source-library"><summary>Character source library</summary><div class="human-source-controls"><label>Chibi source library<select id="human-chibi-source" aria-label="Chibi source library"><option value="">Loading local library…</option></select></label>'+btn('Use source','source-apply','disabled')+btn('Save CPU recipe','source-save')+btn('Export CPU recipe','source-export')+(current.rigTemplate?btn('Use original Chibi rig','source-template','hidden')+btn('Import original Chibi ZIP','source-import')+'<input id="human-source-zip" type="file" accept=".zip,application/zip" hidden>':'')+(current.rigStill?btn('Generate & rig locally','source-generate')+'<label>Existing local still<select id="human-local-still"><option value="">Choose a saved artwork…</option></select></label>'+btn('Rig saved artwork','source-rig','disabled'):'')+'<small id="human-chibi-note" role="status"></small></div></details>'+
     '<div id="human-graph-scroll" tabindex="0" aria-label="Character composition graph"><div id="human-graph-space"><svg id="human-wires" aria-hidden="true"></svg><div id="human-nodes"></div></div></div>'+
     '<footer><span class="human-port-key"></span> Typed component connection <span id="human-graph-status"></span></footer></section>'+
     '<section class="human-preview-panel"><header><div><h3>Character preview</h3><small id="human-preview-state">Local render</small></div><div>'+btn('Full body','full','aria-pressed="true"')+btn('Close-up','closeup','aria-pressed="false"')+btn('Edit anatomy','anatomy','aria-pressed="true"')+btn('Paint details','surface','aria-pressed="false"')+btn('Cinematic artwork','appearance','aria-pressed="'+String(graph().appearance==='cinematic')+'"')+'</div></header>'+
@@ -45,7 +48,20 @@ export function mountHumanWorkshop(root,{download,status=()=>{}}){
     '<footer class="human-workshop-footer"><output id="human-status" role="status">Ready · local painted character draft</output><span>All artwork and rigging generated on this device.</span></footer>'+
     '<input type="file" id="human-recipe-file" accept=".ltkcharacter,application/json" hidden></div>';
   renderGraph();renderInspector();draw();$('human-name').focus();
-  const draft=current;refreshProductionLibrary('anatomy').then(()=>{if(current===draft&&!root.hidden)queueDraw();}).catch(e=>{if(current===draft)setMessage('Local library unavailable: '+e.message,true);});
+  const draft=current;characterSourceCatalog().then(entries=>{
+   if(current!==draft||root.hidden)return;
+   sourceEntries=entries.filter(r=>typeof r.data?.prompt==='string');
+   const original=root.querySelector('[data-human="source-template"]');if(original)original.hidden=!entries.some(r=>r.id==='chibi:character:original-sample');
+   const picker=$('human-chibi-source');picker.innerHTML='<option value="">Choose character source…</option>'+
+    [...new Set(sourceEntries.map(r=>r.data.category))].map(category=>'<optgroup label="'+escape(category.replaceAll('_',' '))+'">'+
+      sourceEntries.filter(r=>r.data.category===category).map(r=>'<option value="'+escape(r.id)+'">'+escape(r.name)+(r.data.native?' · editable adaptation':' · recipe only')+'</option>').join('')+'</optgroup>').join('');
+   $('human-chibi-note').textContent='Original source recipes · choose an item to see how it can be used.';
+  }).catch(e=>{if(current===draft)$('human-chibi-note').textContent=e.message;});
+  if(current.rigStill)localCharacterStills().then(stills=>{
+    if(current!==draft||root.hidden)return;
+    $('human-local-still').innerHTML='<option value="">Choose a saved artwork…</option>'+stills.map(x=>'<option value="'+escape(x.id)+'">'+escape(x.name??'Saved still')+'</option>').join('');
+  }).catch(()=>{});
+  refreshProductionLibrary('anatomy').then(()=>{if(current===draft&&!root.hidden)queueDraw();}).catch(e=>{if(current===draft)setMessage('Local library unavailable: '+e.message,true);});
  }
  function setMessage(message,error=false){const o=$('human-status');if(o){o.textContent=message;o.classList.toggle('human-error',error);}}
  function disposeMotion(){
@@ -194,7 +210,7 @@ export function mountHumanWorkshop(root,{download,status=()=>{}}){
  function setBusy(flag){
   busy=flag;root.classList.toggle('human-busy',flag);
   for(const el of root.querySelectorAll('button,input,select'))el.disabled=flag;
-  if(!flag){updateHistoryButtons();renderInspector();}
+  if(!flag){updateHistoryButtons();renderInspector();const apply=root.querySelector('[data-human="source-apply"]'),rig=root.querySelector('[data-human="source-rig"]');if(apply)apply.disabled=!$('human-chibi-source').value;if(rig)rig.disabled=!$('human-local-still').value;}
  }
  root.addEventListener('click',async e=>{
   const b=e.target.closest('[data-human]');if(!b||!current||busy)return;
@@ -223,6 +239,48 @@ export function mountHumanWorkshop(root,{download,status=()=>{}}){
    }else if(key==='remove-part'&&feature){
      const entries=userLibrary('anatomy').filter(d=>d.region===feature),name=$('human-part-name').value.trim();if(!entries.some(d=>d.name===name))throw Error('Enter the saved part name to remove.');
      if(name){await removeLibraryEntry('anatomy',name);queueDraw();}
+   }
+   else if(key==='source-apply'){
+     const entry=sourceEntries.find(r=>r.id===$('human-chibi-source').value);if(!entry)throw Error('Select a character source.');
+     history(applyCharacterSource(graph(),entry));
+     setMessage(entry.data.native?entry.name+' applied as editable native adaptation.':entry.name+' retained as a CPU recipe; no native artwork changed.');
+   }
+   else if(key==='source-import'){$('human-source-zip').click();}
+   else if(key==='source-template'){
+     if(!current.rigTemplate||!confirm('Create this character from the original layered Chibi artwork instead of the native anatomical draft?'))return;
+     const draft=current,name=$('human-name').value.trim()||'Original Chibi';
+     setBusy(true);disposeMotion();setMessage('Loading original layers, bones and expressions from LOM…');
+     try{const item=await fetchOriginalCharacterTemplate();await draft.rigTemplate(name,item);setBusy(false);close();status(name+' · original editable Chibi rig');}
+     catch(err){setBusy(false);draw();throw err;}
+   }
+   else if(key==='source-rig'||key==='source-generate'){
+     if(!current.rigStill)throw Error('Start a new character to rig source artwork.');
+     if(!confirm(key==='source-generate'?'Use the optional installed local CPU model to generate and rig standing chibi artwork? This may take minutes. It does not download weights.':'Rig this saved standing chibi image as a layered image character? The native anatomy graph is not applied to imported art.'))return;
+     const draft=current,name=$('human-name').value.trim();if(!name||name.length>55)throw Error('Enter a character name.');
+     const choice=$('human-local-still').value;
+     setBusy(true);disposeMotion();setMessage('Preparing image for the local ChibiRig worker…');
+     try{
+       let id=choice;
+       if(key==='source-generate'){
+         const saved=await saveCharacterCPURecipe(name+' · CPU source',selectedCPUOptions(graph()),graph().librarySelections??[]);
+         const still=await generateCharacterStill(saved.resource.id);id=still.uuid;
+       }
+       if(!id)throw Error('Choose a saved local artwork.');
+       const item=await fetchCharacterStill(id);
+       await draft.rigStill(name,item,graph().librarySelections??[]);
+       setBusy(false);close();status(name+' · editable imported image rig');
+     }catch(err){setBusy(false);draw();throw err;}
+   }
+   else if(key==='source-save'){
+     const draft=current,name=$('human-name').value.trim()||'Character';
+     await saveCharacterCPURecipe(name+' · CPU source',selectedCPUOptions(graph()),graph().librarySelections??[]);
+     if(current===draft)setMessage('Generation recipe saved as an editable LOM resource. Open Saved resources to generate locally.');
+   }
+   else if(key==='source-export'){
+     const name=$('human-name').value.trim()||'Character';
+     const doc={kind:'recipe',name,format:'lightek.chibi-source-recipe',version:1,options:selectedCPUOptions(graph()),sources:graph().librarySelections??[]};
+     await download(new Blob([JSON.stringify(doc,null,2)],{type:'application/json'}),name.replace(/[^a-zA-Z0-9_-]+/g,'-')+'-CPU-Recipe.json');
+     setMessage('Original CPU-tag recipe exported; optional local model installation required to generate artwork.');
    }
    else if(key==='empty'){selected='assemble';history(humanAppearance(emptyHumanGraph(graph().template),graph().appearance??'painted'));setMessage('Empty composition. Add and connect components; use Undo to restore the template.');}
    else if(key==='appearance')history(humanAppearance(graph(),graph().appearance==='cinematic'?'painted':'cinematic'));
@@ -270,6 +328,18 @@ export function mountHumanWorkshop(root,{download,status=()=>{}}){
    if(t.dataset.param){
     if(!initial){const n=graph().nodes.find(n=>n.id===selected),f=humanComponents[n.type].fields[t.dataset.param];initial=cloneComposition(graph());current.graph=humanEdit(graph(),selected,t.dataset.param,f.kind==='range'?Number(t.value):t.value);}
     if(JSON.stringify(initial)!==JSON.stringify(graph())){undo.push(initial);if(undo.length>60)undo.shift();redo=[];}initial=null;renderGraph();queueDraw();return;
+   }
+   if(t.id==='human-source-zip'){
+    const f=t.files?.[0];t.value='';if(!f)return;if(f.size>12_000_000)throw Error('Choose the original ChibiRig ZIP under 12 MB.');
+    const draft=current;setBusy(true);setMessage('Verifying original source bundle and registering its layers in LOM…');
+    try{await draft.importTemplate(f);if(current===draft){setBusy(false);root.querySelector('[data-human="source-template"]').hidden=false;setMessage('Original ChibiRig archive verified and added to the local object library.');}}
+    catch(err){setBusy(false);throw err;}return;
+   }
+   if(t.id==='human-local-still'){root.querySelector('[data-human="source-rig"]').disabled=!t.value;return;}
+   if(t.id==='human-chibi-source'){
+    const entry=sourceEntries.find(r=>r.id===t.value);
+    root.querySelector('[data-human="source-apply"]').disabled=!entry;
+    $('human-chibi-note').textContent=entry?(entry.data.prompt||'No accessory')+' — '+(entry.data.native?'native parameter adaptation; not exact source artwork.':'recipe only; optional local CPU generator.'):'';return;
    }
    if(t.dataset.connect){history(humanConnect(graph(),t.value||null,t.dataset.connect));return;}
    if(t.id==='human-part-file'){const f=t.files?.[0];t.value='';if(!f)return;if(f.size>50000)throw Error('Anatomy file too large.');

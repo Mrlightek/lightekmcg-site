@@ -292,6 +292,7 @@ export function mountCreativeWorkspace(root,studio){
     if(!target||busy||studio.context().locked)return;
     const {creative}=target.dataset;
     try{
+      if(creative==='vault-create'){studio.createVault();return;}
       if(creative==='starter-browse'){
         const chosen=target.value;
         const {project,revision}=studio.context();

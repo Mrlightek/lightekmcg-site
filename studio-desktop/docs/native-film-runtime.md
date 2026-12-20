@@ -24,7 +24,7 @@ Standalone Cycles and OpenVDB are **not integrated**. OpenVDB runtime shared lib
 ## Local source use
 
 1. Check out product-reset. Run `cd studio-desktop`.
-2. Explicitly install a compatible local Python 3.12 environment: `bash film/install-runtime.sh`. The listed Linux pins are verified; older OS wheel support is unknown. `--geometry` requests optional Python native bindings. It may require CMake and a C++ compiler.
+2. Explicitly install a compatible local Python 3.12 environment: `bash film/install-runtime.sh`. The installer selects a separate candidate x86_64 Mac profile (Mitsuba 3.7.1, Dr.Jit 1.2.0, MaterialX 1.39.3, OTIO 0.17.0). Their published CPython 3.12 wheels are tagged for macOS 11 or older, and the same versions produced a real Linux render. Installation, CPU features and actual rendering on Big Sur remain unverified. `--geometry` requests optional Python native bindings. It may require CMake and a C++ compiler.
 3. Build `film/cpp` with CMake using upstream OpenSubdiv 3.6.0 and Ozz Animation 0.16.0 headers/libs; point CMake at local installs, then install to `~/.lightek-studio/film-runtime` or set `LIGHTEK_FILM_GEOMETRY` to the trusted executable path. No runtime download.
 4. Build Studio normally. Open My projects → Film stage template → Native cinema. Render frame, modify lens/exposure/light/set positions, save and render again. Export MP4 and EXR/OTIO/MaterialX; use Cancel during a render. Import film assets/Refine anatomy registers versioned source assets.
 5. Runtime availability is honest; if the worker misses a package, it fails locally with a diagnostic. Set `LIGHTEK_FILM_PYTHON` to the trusted runtime path if needed.

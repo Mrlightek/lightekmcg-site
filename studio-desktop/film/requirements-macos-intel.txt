@@ -1,0 +1,10 @@
+# Candidate profile: each package has an x86_64/universal2 CPython 3.12 wheel
+# tagged macOS <= 11. Linux equivalent rendered successfully; actual Intel Big Sur unverified.
+numpy==2.4.6
+OpenImageIO==3.2.3.0
+OpenEXR==3.5.5
+opencolorio==2.6.0
+MaterialX==1.39.3
+opentimelineio==0.17.0
+mitsuba==3.7.1
+drjit==1.2.0

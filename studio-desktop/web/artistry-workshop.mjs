@@ -34,7 +34,7 @@ export async function openArtistryWorkshop({send,source,commit,download,setup}){
  const mutate=fn=>{record();fn();renderPanel();draw();};
  const close=()=>{if(busy)return;root.remove();};root.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();close();}};
  async function run(fn){if(busy)return;busy=true;root.classList.add('artistry-busy');try{await fn();}catch(e){msg(e.message??String(e));}finally{busy=false;root.classList.remove('artistry-busy');}}
- function viewMatrix(){let [w,h]=d.canvas;let x=0,y=0;if(zoom){x=w*.26;y=h*.025;w*=.50;h*=.37;}const k=Math.min(preview.width/w,preview.height/h);return [k,0,0,k,(preview.width-w*k)/2-x*k,(preview.height-h*k)/2-y*k];}
+ function viewMatrix(){let [w,h]=d.canvas;let x=0,y=0;if(zoom){x=w*.26;y=0;w*=.50;h*=.37;}const k=Math.min(preview.width/w,preview.height/h);return [k,0,0,k,(preview.width-w*k)/2-x*k,(preview.height-h*k)/2-y*k];}
  let facePlate=null,faceKey='',keyTime=0,refresh;
  function updateFace(l){
    const key=JSON.stringify(l.loft);
@@ -54,7 +54,7 @@ export async function openArtistryWorkshop({send,source,commit,download,setup}){
   const m=viewMatrix(),world=matrices(d);c.save();c.transform(...m);
   if(exact){c.drawImage(exact,0,0,...d.canvas);}
   else for(const l of [...d.surfaces].sort((a,b)=>a.z-b.z)){c.save();c.transform(...world.get(l.id));const shapes=l.id===selected&&variant?l.variants?.[variant]??l.shapes:l.shapes;
-    if(l.loft){updateFace(l);if(facePlate)c.drawImage(facePlate,l.pivot[0]-110,l.pivot[1]-267,220,286);}
+    if(l.loft){updateFace(l);if(facePlate)c.drawImage(facePlate,l.pivot[0]-110,l.pivot[1]-267,220,220*facePlate.height/facePlate.width);}
     if(l.clipBase&&shapes[0])c.clip(new Path2D(shapes[0].d));for(const s of shapes)paint(c,s);c.restore();}
   c.restore();
   const l=layer(),s=item();if(l&&mode!=='draw'&&!exact){
@@ -104,6 +104,16 @@ export async function openArtistryWorkshop({send,source,commit,download,setup}){
           ['width',['Crown','Upper forehead','Forehead','Temple width','Eye line','Cheekbone','Mid-face','Lower cheek','Jaw','Chin','Chin base','Chin tip'],8,82]
        ])labels.forEach((label,i)=>identityPanel.append(number(label,f.identity[fieldName][i],min,max,.01,v=>f.identity[fieldName][i]=v)));
        inspector.append(identityPanel);
+       if(f.identity.ramp){
+         const panel=E('details',{},E('summary',{text:'Painted skin · HSV'}));
+         f.identity.ramp.forEach((stop,i)=>{
+           const name=['Shadow','Core','Lit','Highlight'][i];
+           ['hue','saturation','value'].forEach((label,j)=>{
+             panel.append(number(name+' '+label,stop[j],0,j===0?360:100,1,v=>stop[j]=v));
+           });
+         });
+         inspector.append(panel);
+       }
        const rules=['frontalis','corrugator','lidClose','squint','openEye','zygomaticus','levator','purse','depressor','mentalis','jawOpen'];
        const names=['Raise brows','Draw brows together','Close lids','Raise lower lids','Widen eyes','Lift cheeks','Lift upper lip','Purse lips','Lower lip corners','Raise chin','Open jaw'];
        const change=(key,value)=>run(async()=>{

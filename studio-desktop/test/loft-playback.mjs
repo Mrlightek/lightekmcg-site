@@ -13,12 +13,12 @@ const calls=[];
 const ctx={save(){},restore(){},scale(){},translate(){},transform(){},drawImage(art){calls.push(art)}};
 for(const f of frames){
   calls.length=0;
-  drawChibi(ctx,rig,images,840,1400,f.time);
+  drawChibi(ctx,rig,images,rig.canvas.w,rig.canvas.h,f.time);
   assert(calls.includes(images.get(f.art)));
 }
 const wrist=rig.bones.find(b=>b.name==='hand_l');
 const [x,y]=wrist.pivot;
-rig.ik={hand_l:[[0,(x+18)/840,(y-32)/1400,1,1]]};
+rig.ik={hand_l:[[0,(x+18)/rig.canvas.w,(y-32)/rig.canvas.h,1,1]]};
 validateChibiRig(rig);
 const target=applyPoint(chibiMatrices(rig,0).get(wrist.name),wrist.pivot);
 assert(Math.hypot(target[0]-x-18,target[1]-y+32)<.1);

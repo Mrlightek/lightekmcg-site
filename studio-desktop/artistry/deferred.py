@@ -62,6 +62,9 @@ class Buffer:
         return out/norm[...,None]
 
     def light(self,clay=False):
+        if hasattr(self,"paint"):
+            from .paint import shade
+            return shade(self,clay)
         n=self.n/np.maximum(1e-6,np.linalg.norm(self.n,axis=2,keepdims=True))
         E=np.full_like(n,.24)
         spec=np.zeros_like(n)
@@ -108,7 +111,10 @@ def scene(p,k):
         hoop=np.hypot((u+3)/(9-4*side*s),(y-55)/18)
         dist=np.minimum(abs(hoop-1)*13,np.hypot(u+3,y-38)-2.2)
         b.put(dist<1.18,base+8+np.sqrt(np.maximum(0,1.4-dist**2)),[241,169,59],.22,0,GOLD)
-    curls(b,radius,s,c)
+    if hasattr(b,"paint"):
+        from .paint import ribbons
+        ribbons(b,radius,s,c)
+    else:curls(b,radius,s,c)
     band(b,p,radius,yaw)
     return b
 
@@ -145,12 +151,15 @@ def curls(b,R,s,c):
             b.put((rho<radius)&(abs(d)<thick),depth+fiber*.8-.14*rho**2,
                   albedo,.56,0,HAIR,region=reg)
 
+def band_coordinates(b,R,yaw):
+    u=R*(np.arcsin(np.clip(b.x/R,-1,1))-yaw)
+    return u,b.y+62-.0025*b.x*b.x+.087*u+3*np.sin(u*.044)
+
 def band(b,p,R,yaw):
     x,y=b.x,b.y
     R+=14
     z=np.sqrt(np.maximum(0,R*R-x*x))
-    u=R*(np.arcsin(np.clip(x/R,-1,1))-yaw)
-    hem=y+62-.0025*x*x+.087*u+3*np.sin(u*.044)
+    u,hem=band_coordinates(b,R,yaw)
     a=u+48
     v=hem+24
     top=-63+9*np.sin(.033*u+.6)+.0016*u*u

@@ -81,3 +81,11 @@ From studio-desktop run:
     python3 test/tissue-acting.py --sheets /tmp/face-review
 
 Review the nine smiles under fixed light, five clay and shaded poses, and isolated muscle examples at 0, 0.5 and 1. The clay view shows the underlying loft before hair, wrap and eye shading. Keep the jaw and skull consistent across the turn. Check for sliding freckles, lid gaps and discontinuous changes in the far cheek.
+
+### Painted Granny
+
+Choose **Granny · sculpted performance**, select the head and expand **Painted skin · HSV**. The four editable stops run from shadow through core and lit to highlight. Hue is in degrees. Saturation and value use percentages. Skin pigment adjusts the overall hue, chroma and brightness of that palette. The wrap dye controls the woven base color. Set face keys as usual and save the editable artwork or install it in the shot. Reinstall edited artwork to refresh baked performance frames.
+
+The optional four triples in `identity.ramp` select the painted proportions and material treatment together. Older tissue portraits omit this property and retain their original proportions and lighting. The painted head uses the shared depth and normal buffer, with washes and graphic features anchored to facial coordinates. The bounce tint represents the veranda. The existing vector wardrobe and body keep their own material treatment.
+
+Run `python3 test/painted-portrait.py /tmp` to make a review sheet and print patch values. It samples a frontal 3.4 s pose at two pixels per millimetre. Review the neutral Lambert image, the painted result and a blur with radius 5% of face width. Review the skin, silver hair and satin separately. Use the shot camera to check turns and the collar transition. The numeric checks cover the default palette only.

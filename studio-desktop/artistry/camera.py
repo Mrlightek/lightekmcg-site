@@ -68,10 +68,13 @@ class Camera:
         p=pose or (sample(self.p,t) if t is not None else self.p)
         q=0 if t is None else t/max(.01,self.p['keys'][-1][0]) if self.p['keys'] else 0
         z=h/1480 if full else w/(326-36*q)
+        painted='ramp' in p.get('identity',{})
+        if painted:z=h/1540 if full else z/1.78
         cx,cy=self.anchor[:2]
         breath=0 if t is None else -2*math.sin(t*math.pi/2)
         x0=cx-w/(2*z)
         y0=-41 if full else cy-309+q*17
+        if painted:y0=5 if full else cy-1.78*(296-q*17)
         if full:
             # Sunlit floorboards and contact shadows under both soles.
             yy,xx=np.mgrid[0:int(.112*h),0:w].astype('f')

@@ -19,7 +19,11 @@ def check(l):
         require(type(a) is list and len(a)==3 and all(type(c) is int and 0<=c<=255 for c in a),'Invalid pigment.')
     if 'identity' in p:
         ident=p['identity']
-        require(type(ident) is dict and set(ident)=={'width','fat','habit'},'Invalid identity.')
+        require(type(ident) is dict and set(ident)-{'ramp'}=={'width','fat','habit'},'Invalid identity.')
+        if 'ramp' in ident:
+            ramp=ident['ramp']
+            require(type(ramp) is list and len(ramp)==4 and all(type(row) is list and len(row)==3
+                    and all(num(c,0,lim) for c,lim in zip(row,(360,100,100))) for row in ramp),'Invalid HSV ramp.')
         for key,n,lo,hi in [('width',13,0,82),('fat',3,3,18),('habit',4,0,1)]:
             a=ident[key]
             require(type(a) is list and len(a)==n and all(num(v,lo,hi) for v in a),'Invalid '+key)
@@ -75,8 +79,11 @@ def build():
     doc['surfaces']=[s for s in doc['surfaces'] if s['id']=='head' or s['parent'] not in ('head','ear_l')]
     parts={s['id']:s for s in doc['surfaces']}
     head=parts['head']
+    # Extend the top margin for the larger silhouette, including rotated head keys.
+    doc["canvas"][1]+=96
+    parts["body"]["offset"][1]+=96
     # Keep the body attachment and compensate for the garment's rest transform.
-    head.update(scale=[1/1.13,1/1.22],offset=[-6,-8],clipBase=False,finish=dict(grain=0,weave=0),
+    head.update(scale=[1.78/1.13,1.78/1.22],offset=[-6,-8],clipBase=False,finish=dict(grain=0,weave=0),
                 name='Face, hair and headwrap',shapes=[],loft=recipe())
     for key in ['hand_l','hand_r','forearm_l','forearm_r','arm_l','arm_r','shin_l','shin_r']:
         s=parts[key]
@@ -85,7 +92,7 @@ def build():
             if 'stroke' in shape:shape.update(feather=.75,opacity=.42)
     from .granny import L,R
     import re
-    head['offset']=[-6,11]
+    head["offset"]=[-6,35]
     neck=parts['neck']
     neck['shapes'][0]['d']="M403 465 C403 499 402 521 395 537 C386 554 363 561 333 564 Q369 615 427 626 Q490 607 519 560 C484 556 462 549 451 537 C444 518 443 492 443 465 Z"
     neck['shapes'][0].update(fill=L(415,482,417,586,'#653427','#83412a','#965030','#9b5334'),lift=19,softness=24)
@@ -164,9 +171,10 @@ def build():
     head["loft"]["keys"]=recognition()
     return doc
 def recipe():
-    return dict(identity=dict(width=[15,52,66,66,65,66,59,50,40,33,22,12,0],
+    return dict(identity=dict(width=[15,52,66,67,68,70,66,57,48,37,24,13,0],
+                              ramp=[[15,90,34],[19,82,62],[21,65,92],[26,40,100]],
                               fat=[5,13,9],habit=[.62,.78,.05,.73]),
-                pitch=0,keys=[],cloth=[14,59,75],turn=14,age=.79,smile=.44,part=0,blink=0,gaze=-1,eyes=.94,spacing=30,brow=0,cheeks=5,nose=.95,lips=.92,jaw=0,skin=[139,77,50])
+                pitch=0,keys=[],cloth=[14,59,75],turn=14,age=.79,smile=.44,part=0,blink=0,gaze=-1,eyes=1.11,spacing=30,brow=0,cheeks=8,nose=.8,lips=.87,jaw=0,skin=[139,77,50])
 
 
 def recognition():

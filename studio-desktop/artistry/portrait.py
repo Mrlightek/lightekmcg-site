@@ -19,6 +19,7 @@ def curve(y,pairs):
 
 def face(p,k,top=-100,bottom=112,depth_out=None,clay=False,target=None):
     tissue=p.get("identity")
+    painted=tissue and "ramp" in tissue
     yaw=radians(p['turn'])
     smile=p['smile']
     age=p['age']
@@ -31,6 +32,10 @@ def face(p,k,top=-100,bottom=112,depth_out=None,clay=False,target=None):
         width+=age*(2.5*g(y-69,14)-1.8*g(y+18,13))
         width=np.where(y>106,tissue['width'][-2]*np.sqrt(sat((109-y)/3)),width)
     width+=p["jaw"]*g(y-72,18)*smooth((109-y)/9)
+    if painted:
+        width=curve(y,list(zip((-115,-94,-60,-25,-4,18,36,50,60,69,77,81,83),tissue['width'])))
+        width+=age*1.9*g(y-51,8)+p['jaw']*g(y-60,12)
+        width=np.where(y>81,tissue['width'][-2]*np.sqrt(sat((83-y)/2)),width)
     x=width*np.sin(t)
     a=abs(x)
     side=np.tanh(x/4)
@@ -75,6 +80,14 @@ def face(p,k,top=-100,bottom=112,depth_out=None,clay=False,target=None):
     if tissue:
         u=U/(29*p['lips'])
         v=V-62+smile*(3.25*u*u)+.45*np.cos(6*u)
+    if painted:
+        ey=y+.11*eye
+        arch=V+22-.022*(abs(U)-34)**2
+        n=x/(p['nose']*.82)
+        na=np.sqrt(n*n+2)
+        naris=((na-12)/5.6)**2+((y-32+.17*(na-12))/1.36)**2
+        u=U/(29*p['lips'])
+        v=V-51+smile*6*u*u+.72*np.cos(5*u)
     span=sat(1-u*u)
     gap=p['part']*span
     if tissue:gap=11*m['jaw']*span
@@ -97,6 +110,9 @@ def face(p,k,top=-100,bottom=112,depth_out=None,clay=False,target=None):
         topEdge=-(4.3-.7*h+1.45*m['openEye']+.65*pitch)*w**.74
         bottomEdge=(4.1+.42*h-3.8*m['squint']-.18*pitch)*w**.74
         topEdge+=2*g(h-.7,.23)*w**.42
+        if painted:
+            topEdge=-(7.9+1.7*m['openEye']+.65*pitch)*w**.75+1.25*g(h-.7,.23)*w
+            bottomEdge=(7.4-3.4*m['squint']-.2*pitch)*w**.76
         travel=m['blink']*(bottomEdge-topEdge)
         upper=ey-topEdge-.85*travel
         lower=ey-bottomEdge+.15*travel
@@ -121,10 +137,22 @@ def face(p,k,top=-100,bottom=112,depth_out=None,clay=False,target=None):
     if tissue:
         d-=2.8*g(x,20)*g(y-94,11)
         d+=1.6*g(x,22)*g(y-80,5)
+        if painted:
+            base=curve(y,[(-100,45),(-65,79),(-22,84),(0,82),(22,84),(44,82),(60,79),(72,76),(80,69),(83,54)])
+            z=base-(1-ct)*(69-37*smooth((y-35)/47))
+            d=.21*forms+2.5*g(arch,9)*g(eye,20)-5*g(ey,14)*g(eye,20)
+            d+=p['cheeks']*g(abs(U)-40,18)*g(V-25,15)+3*g(x,26)*g(y-52,12)
+            d+=g(n,10)*(9*g(y-17,17)+10*g(y-27,5.6))+6*g(na-15,5)*g(y-29,4)
+            d-=1.4*g(naris,1.2)
+            d+=span*(2*g(v+3,3.5)+3*g(v-4-gap,3.7)-.7*g(v,1))
+            d-=1.35*g(abs(u)-1,.085)*g(v,2.8)
+            d+=lid*(2.7*g(ey,8)+1.45*g(upper+2,2)-.9*g(upper+6,1.9)+1.3*g(bag+2,3))
+            d+=1.5*g(x,18)*g(y-71,9)-.7*g(x,17)*g(y-63,4)
         if target is not None:
             # Continue the same angular lattice behind the overhanging chin.
             ny0=np.arange(67*k,154*k,dtype='f')[:,None]/k
             nr=.65*(tissue['width'][8]+p['jaw']+5)+.006*(ny0-111)**2
+            if painted:nr=18+.002*(ny0-91)**2
             nu=nr*np.sin(t)
             angle=yaw*sat((155-ny0)/77)
             strap=abs(nu)-24+.29*(ny0-86)
@@ -145,6 +173,10 @@ def face(p,k,top=-100,bottom=112,depth_out=None,clay=False,target=None):
     nx,ny,nz=-zx,zx*xy-zy*xx,xx
     inv=1/np.sqrt(nx*nx+ny*ny+nz*nz+1e-8)
     nx*=inv;ny*=inv;nz*=inv
+    if painted:
+        from .paint import raster
+        return raster(p,k,target,top,bottom,depth_out,clay,X,Z,width,nx,ny,nz,
+                      x,y,U,V,eye,ey,h,upper,lower,arch,bag,naris,n,u,v,lip,gap,m)
     if not tissue:
         key=sat((-.67*nx-.59*ny+.45*nz+.26)/1.26)
         rim=sat(.9*nx-.23*ny-.47*nz)**2
@@ -317,7 +349,10 @@ def head(p,k):
         from .deferred import scene
         art=scene(p,k).light()
         alpha=np.array(art.getchannel('A'))
-        alpha[-30*k:]=(alpha[-30*k:]*np.linspace(1,0,30*k)[:,None]).astype('uint8')
+        end=(118 if "ramp" in p["identity"] else 154)+170
+        fade=(20 if end==288 else 30)*k
+        alpha[end*k:]=0
+        alpha[end*k-fade:end*k]=(alpha[end*k-fade:end*k]*np.linspace(1,0,fade)[:,None]).astype("uint8")
         art.putalpha(Image.fromarray(alpha))
         return art
     earX=p["identity"]["width"][4]+1 if "identity" in p else 72

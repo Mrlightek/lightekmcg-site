@@ -122,6 +122,9 @@ def check_document(doc):
             require(Parser(composition.get("program")).parse()==graph,"Lightek source and procedural nodes disagree.")
         duration=doc.get("duration")
         require(type(duration) in (int,float) and 1<=duration<=60, "Invalid scene duration.")
+        if "filmScene" in doc:
+            import film_scene
+            film_scene.validate(doc["filmScene"],doc["shots"],duration)
         for shot in doc["shots"]:
             target=shot.get("target")
             # Literal target modes are part of the established camera contract.
@@ -174,6 +177,10 @@ def type_of(path, doc, root_type):
     if isinstance(doc.get("format"),str) and doc["format"] in FORMATS:return FORMATS[doc["format"]]
     keys=[x[1] for x in path if x[0]=="field"]
     key=keys[-1] if keys else ""
+    if key=="keys" and "filmMotion" in keys:return "Motion.Key"
+    if key.startswith("film"):
+        from film_scene import TYPES as FILM_TYPES
+        if key in FILM_TYPES:return FILM_TYPES[key]
     if key=="librarySelections":return "Library.SourceSelection"
     if key=="source" and "librarySelections" in keys:return "Library.SourceRevision"
     if key=="musicVideoDirection":return "Production.MusicVideoDirection"
@@ -503,6 +510,9 @@ class Engine:
     def action(self,request):
         require(type(request) is dict,"Expected typed LOM request.")
         action=request.get("action")
+        if action in ("filmInventory","filmPreset","filmAssetCatalog","filmStart","filmJob","filmCancel","filmArtifact","filmInspectAnatomy","filmSubdivideAnatomy","filmBlendPose","filmBakePhysics","filmAddMaterial"):
+            import film_jobs
+            return film_jobs.action(self,request)
         if action in ("planProduction","previewProgram","applyProgram","previewGraph","applyGraph","readGraph","previewRebase","applyRebase"):
             import lom_procedure
             return lom_procedure.action(self,request)

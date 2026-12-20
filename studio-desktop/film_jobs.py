@@ -1,0 +1,170 @@
+"""Authoritative LOM-backed native production jobs, local-only.
+
+Jobs pin a revision before execution and keep evidence outside project objects.
+No renderer may choose arbitrary paths, commands, or network destinations.
+"""
+import base64
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import threading
+import uuid
+import film_scene
+
+ROOT=Path(__file__).resolve().parent
+LOCK=threading.Lock()
+RUNNING={}
+ARTIFACTS={"preview.png":"image/png","master.mp4":"video/mp4","master.exr":"image/x-exr",
+           "timeline.otio":"application/json","materials.mtlx":"application/xml","receipt.json":"application/json"}
+
+def command():
+    binary=os.environ.get("LIGHTEK_FILM_PYTHON")
+    if not binary:
+        venv=Path.home()/".lightek-studio"/"film-runtime"/"bin"/"python"
+        binary=str(venv) if venv.is_file() else sys.executable
+    return [binary,str(ROOT/"film"/"native_worker.py")]
+
+def run_native(data):
+    cmd=command();cmd[-1]=str(ROOT/"film"/"native_ops.py")
+    r=subprocess.run(cmd,input=json.dumps(data),capture_output=True,text=True,timeout=120)
+    if r.returncode:raise ValueError("Native film operation failed: "+r.stderr[-700:])
+    return json.loads(r.stdout)
+
+def base(engine):return engine.path.parent/"film-jobs"
+
+def metadata(folder):
+    return json.loads((folder/"job.json").read_text())
+
+def folder_for(engine,request):
+    ident=request.get("job")
+    if not isinstance(ident,str) or not re.fullmatch(r"[0-9a-f]{32}",ident):raise ValueError("Invalid film job.")
+    folder=base(engine)/ident
+    if not (folder/"job.json").is_file():raise ValueError("Film job not found.")
+    return folder
+
+def state(folder):
+    meta=metadata(folder)
+    if (folder/"receipt.json").is_file():
+        receipt=json.loads((folder/"receipt.json").read_text())
+        return {**meta,"status":"completed","receipt":receipt}
+    if (folder/"cancelled").exists():return {**meta,"status":"cancelled"}
+    if (folder/"failure.json").exists():return {**meta,"status":"failed",**json.loads((folder/"failure.json").read_text())}
+    log=folder/"worker.log"
+    progress={}
+    if log.exists():
+        with log.open("rb") as f:
+            f.seek(max(0,log.stat().st_size-8192));lines=f.read().decode(errors="replace").splitlines()
+        for line in reversed(lines):
+            try:
+                p=json.loads(line)
+                if isinstance(p,dict) and "frame" in p:progress=p;break
+            except ValueError:pass
+    with LOCK: active=folder.name in RUNNING
+    return {**meta,"status":"rendering" if active else "interrupted","progress":progress}
+
+def launch(folder,args):
+    with LOCK:
+        if len(RUNNING)>=1:raise ValueError("One production render is already running. Finish or cancel it first.")
+        log=(folder/"worker.log").open("wb")
+        try:p=subprocess.Popen(command()+args,stdout=log,stderr=log,cwd=ROOT)
+        except Exception:
+            log.close();raise
+        RUNNING[folder.name]=p
+    def finish():
+        try:
+            rc=p.wait(timeout=3600)
+            if rc and not (folder/"cancelled").exists():
+                log.flush()
+                last=(folder/"worker.log").read_text(errors="replace").strip().splitlines()
+                (folder/"failure.json").write_text(json.dumps({"error":(last[-1] if last else "Film worker exited.")[:1000]}))
+        except subprocess.TimeoutExpired:
+            p.kill();p.wait();(folder/"failure.json").write_text(json.dumps({"error":"Production rendering exceeded one hour."}))
+        finally:
+            log.close()
+            with LOCK:RUNNING.pop(folder.name,None)
+    threading.Thread(target=finish,daemon=True).start()
+
+def action(engine,request):
+    import lom
+    name=request["action"]
+    if name=="filmInventory":
+        r=subprocess.run(command()+["--inventory"],capture_output=True,text=True,timeout=30)
+        if r.returncode:raise ValueError("Local film runtime is not ready: "+r.stderr[-600:])
+        return {"engines":json.loads(r.stdout)}
+    if name=="filmPreset":
+        doc=film_scene.preset()
+        imported=engine.action({"action":"import","document":doc})
+        return {"project":imported["project"],"document":doc}
+    if name in ("filmJob","filmCancel","filmArtifact"):
+        folder=folder_for(engine,request)
+        if name=="filmJob":return state(folder)
+        if name=="filmCancel":
+            with LOCK:
+                p=RUNNING.get(folder.name)
+                if p is None or p.poll() is not None:raise ValueError("No active film render.")
+                (folder/"cancelled").touch();p.terminate()
+            return state(folder)
+        filename=request.get("file")
+        if filename not in ARTIFACTS or state(folder)["status"]!="completed":raise ValueError("Film artifact unavailable.")
+        target=folder/filename
+        if not target.is_file() or target.stat().st_size>48_000_000:raise ValueError("Film artifact is missing or exceeds download limit.")
+        data=target.read_bytes()
+        return {"file":filename,"mime":ARTIFACTS[filename],"data":base64.b64encode(data).decode("ascii")}
+    if name in ("filmInspectAnatomy","filmSubdivideAnatomy","filmBlendPose"):
+        if name=="filmBlendPose":
+            data={"operation":"blend","a":request.get("a"),"b":request.get("b"),"weight":request.get("weight")}
+        else:data={"operation":"mesh","level":1 if name=="filmSubdivideAnatomy" else 0}
+        result=run_native(data)
+        if name=="filmSubdivideAnatomy":
+            info=engine.action({"action":"registerBuiltins","document":{"format":"lightek.resource-catalog","version":1,"title":"Studio built-in library","resources":[{"id":"anatomy-detail","name":"Human base · OpenSubdiv detail","kind":"anatomy","data":result["derived"]}]}})
+            result["catalog"]=info["project"]
+            del result["derived"]
+        return result
+    if name=="filmAssetCatalog":
+        provenance=json.loads((ROOT/"film/asset-provenance.json").read_text())["assets"]
+        # Register assets through the existing immutable library catalog.
+        resources=[]
+        for filename,p in provenance.items():
+            mime={"jpg":"image/jpeg","hdr":"application/x-radiance","obj":"model/obj"}[filename.split(".")[-1]]
+            asset=film_scene.embedded(filename.replace(".","-"),ROOT/"assets/film"/filename,mime,p["source"],p["license"])
+            resources.append({"id":asset["id"],"name":filename,"kind":"anatomy" if mime=="model/obj" else "material","data":asset})
+        return engine.action({"action":"registerBuiltins","document":{"format":"lightek.resource-catalog","version":1,"title":"Studio built-in library","resources":resources}})
+    with engine.connect() as db:
+        row=engine.project(db,request.get("project"))
+        engine.expected(row,request.get("revision"))
+        doc=engine.materialize(db,row)
+        if doc["format"]!="lightek.studio":raise ValueError("Open an individual production scene.")
+        project=engine.info(row)
+    if "filmScene" not in doc:raise ValueError("This scene has no native film stage yet.")
+    film_scene.validate(doc["filmScene"],doc["shots"],doc["duration"])
+    if name=="filmAddMaterial":
+        provenance=json.loads((ROOT/"film/asset-provenance.json").read_text())["assets"]
+        scene=doc["filmScene"];assets=scene["filmAssets"];mats=scene["filmMaterials"]
+        if any(x["id"]=="fabric030" for x in mats):raise ValueError("Fabric 030 is already in this scene.")
+        for filename,ident in (("fabric-color.jpg","fabric-color"),("fabric-normal.jpg","fabric-normal"),("fabric-rough.jpg","fabric-rough")):
+            p=provenance[filename];assets.append(film_scene.embedded(ident,ROOT/"assets/film"/filename,"image/jpeg",p["source"],p["license"]))
+        mats.append({"id":"fabric030","name":"Fabric 030 • photographic cloth","color":[1,1,1],"roughness":.8,"metalness":0,"texture":"fabric-color","normalTexture":"fabric-normal","roughTexture":"fabric-rough","repeat":2})
+        saved=engine.action({"action":"commit","project":project["id"],"revision":project["revision"],"document":doc})
+        return {"project":saved["project"],"document":doc}
+    if name=="filmBakePhysics":
+        obj=next((o for o in doc["filmScene"]["filmObjects"] if o["id"]==request.get("object")),None)
+        if obj is None:raise ValueError("Choose an existing scene object.")
+        result=run_native({"operation":"physics","object":obj,"duration":doc["duration"],"mass":request.get("mass",1)})
+        obj["filmMotion"]={"id":"physics","engine":result["engine"],"keys":result["keys"]}
+        saved=engine.action({"action":"commit","project":project["id"],"revision":project["revision"],"document":doc})
+        return {"project":saved["project"],"document":doc,"frames":len(result["keys"])}
+    if name=="filmStart":
+        mode=request.get("mode","still")
+        if mode not in ("still","clip"):raise ValueError("Unknown render mode.")
+        width,height,spp=(896,504,64) if mode=="still" else (640,360,32)
+        if mode=="clip" and doc["duration"]>15:raise ValueError("Render up to 15 seconds per native shot in this build.")
+        ident=uuid.uuid4().hex;folder=base(engine)/ident;folder.mkdir(parents=True,mode=0o700)
+        (folder/"input.json").write_text(lom.canonical(doc))
+        meta={"job":ident,"project":project["id"],"revision":project["revision"],"commit":project["head"],"mode":mode}
+        (folder/"job.json").write_text(json.dumps(meta))
+        launch(folder,["--input",str(folder/"input.json"),"--out",str(folder),"--width",str(width),"--height",str(height),"--spp",str(spp),"--mode",mode])
+        return {**meta,"status":"rendering"}
+    raise ValueError("Unknown film operation.")

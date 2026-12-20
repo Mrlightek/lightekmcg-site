@@ -263,7 +263,7 @@ async function startStudio() {
     await openSceneDocument(next,record);
   }
   if(caps.lom)installObjectBrowser({send:lomSend,current:()=>sequencing()?lomSequence.record:lomProject.record,
-    open:openDatabase,flush:flushObjects,recover:async()=>{await lomProject.recover();await lomSequence.recover();await lomSeries.recover();},validate:validateLomDocument,report,
+    open:openDatabase,flush:flushObjects,recover:async()=>{await lomProject.recover();await lomSequence.recover();await lomSeries.recover();},validate:validateLomDocument,report,downloadFile:download,
     exportCopy:async()=>sequencing()?download(sequenceBlob(readSequence(sequence)),cleanName(sequence.title)+'.ltkcut'):
       saveStudioProject({portable:true})});
 

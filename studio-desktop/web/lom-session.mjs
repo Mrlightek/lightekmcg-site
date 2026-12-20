@@ -1,3 +1,4 @@
+import {mountFilmStage} from "./film-stage.mjs";
 // The editor is a working projection of a durable LOM revision.
 // Serialize writes, reject stale revisions, and never discard an unsaved draft.
 export class ObjectSession {
@@ -44,12 +45,12 @@ export class ObjectSession {
   reset(){clearTimeout(this.timer);this.record=null;this.generation=0;this.saved=0;}
 }
 
-export function installObjectBrowser({send,current,open,flush,recover,exportCopy,report,validate}){
+export function installObjectBrowser({send,current,open,flush,recover,exportCopy,report,validate,downloadFile}){
   const button=document.createElement('button');
   button.type='button';button.id='lom-projects';button.textContent='My projects';
   document.getElementById('open').before(button);
   const dialog=document.createElement('dialog');dialog.id='lom-browser';dialog.setAttribute('aria-label','Local projects and objects');
-  dialog.innerHTML='<div class="lom-head"><div><h2>My projects</h2><p>Stored locally in Lightek Object Engine</p></div><button data-lom="close">Close</button></div><div class="lom-actions"><button data-lom="import">Import project file</button><button data-lom="copy">Export project copy</button><button data-lom="refresh">Refresh</button><button data-lom="recover" hidden>Save unsaved draft separately</button></div><div class="lom-layout"><nav aria-label="Stored projects" class="lom-projects"></nav><section class="lom-detail"><h3>Choose a project</h3></section></div><p class="lom-status" role="status" aria-live="polite"></p>';
+  dialog.innerHTML='<div class="lom-head"><div><h2>My projects</h2><p>Stored locally in Lightek Object Engine</p></div><button data-lom="close">Close</button></div><div class="lom-actions"><button data-lom="import">Import project file</button><button data-lom="copy">Export project copy</button><button data-lom="refresh">Refresh</button><button data-lom="film">Film stage template</button><button data-lom="film-assets">Import film assets</button><button data-lom="film-anatomy">Refine anatomy</button><button data-lom="recover" hidden>Save unsaved draft separately</button></div><div class="lom-layout"><nav aria-label="Stored projects" class="lom-projects"></nav><section class="lom-detail"><h3>Choose a project</h3></section></div><p class="lom-status" role="status" aria-live="polite"></p>';
   document.body.append(dialog);
   // AppKit WKWebView on the Intel Big Sur baseline predates native dialog.
   if(!dialog.showModal){
@@ -94,6 +95,10 @@ export function installObjectBrowser({send,current,open,flush,recover,exportCopy
       if(history.redo)controls.append(btn('Redo revision',async()=>{const data=await call('redo',{revision:selected.revision});if(current()?.id===selected.id)await open(data);await list(data.project.id);msg('Revision reapplied.');}));
     }
     detail.append(controls);
+    if(selected.kind==='Studio.Project'){
+      const snapshot=await call('open');
+      if(snapshot.document.filmScene)mountFilmStage({host:detail,send,record:snapshot.project,document:snapshot.document,flush,open,current,report,downloadFile});
+    }
     const filters=el('div',undefined,'lom-filter'),types=el('select');types.setAttribute('aria-label','Object type');types.append(new Option('All object types',''));
     for(const t of result.types)types.append(new Option(t.type+' ('+t.count+')',t.type));
     types.value=filter;types.onchange=run(async()=>{filter=types.value;offset=0;await objects();});
@@ -203,6 +208,9 @@ export function installObjectBrowser({send,current,open,flush,recover,exportCopy
   button.onclick=run(async()=>{let problem='';try{await flush();}catch(e){problem=e.message;}dialog.querySelector('[data-lom=recover]').hidden=!problem;dialog.showModal();await list();msg(problem||'');});
   dialog.querySelector('[data-lom=close]').onclick=()=>dialog.close();
   dialog.querySelector('[data-lom=recover]').onclick=run(async()=>{await recover();dialog.querySelector('[data-lom=recover]').hidden=true;await list();msg('Unsaved draft saved as a separate local production.');});
+  dialog.querySelector('[data-lom=film]').onclick=run(async()=>{await flush();const r=await send({action:'filmPreset'});await list(r.project.id);msg('Editable native film stage created. Render a frame to review it.');});
+  dialog.querySelector('[data-lom=film-assets]').onclick=run(async()=>{const r=await send({action:'filmAssetCatalog'});await list(r.project.id);msg('Rights-cleared production assets registered in LOM.');});
+  dialog.querySelector('[data-lom=film-anatomy]').onclick=run(async()=>{const r=await send({action:'filmSubdivideAnatomy'});await list(r.catalog.id);msg('OpenSubdiv: '+r.vertices+' → '+r.refinedVertices+' vertices. Original retained.');});
   dialog.querySelector('[data-lom=refresh]').onclick=run(async()=>{await flush();await list(selected?.id);});
   dialog.querySelector('[data-lom=import]').onclick=()=>{dialog.close();document.getElementById('project-file').click();};
   dialog.querySelector('[data-lom=copy]').onclick=run(async()=>{await exportCopy();msg('Portable project copy requested.');});

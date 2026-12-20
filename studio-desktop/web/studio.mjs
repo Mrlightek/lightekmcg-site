@@ -3607,6 +3607,15 @@ async function startStudio() {
       '<output data-camera-detail-status>Authored configuration</output>');
   }
 
+  let selectedFilmSetObject=null;
+  function filmSetInspector(heading){
+    const scene=project.filmScene;if(!scene?.stageBinding||!scene.filmObjects?.length)return '';
+    const o=scene.filmObjects.find(x=>x.id===selectedFilmSetObject)??scene.filmObjects[0];
+    return heading('Set geometry',select('Set piece','film-set-select',scene.filmObjects.map(x=>[x.id,x.name]),o.id)+
+      select('Set material','film-set-material',scene.filmMaterials.map(x=>[x.id,x.name]),o.material)+
+      ['X','Y','Z'].map((axis,i)=>field('Position '+axis+' (m)','film-set-pos-'+i,o.position[i],-100,100,.01)).join('')+
+      ['Width','Height','Depth'].map((axis,i)=>field(axis+' (m)','film-set-size-'+i,o.size[i],.005,100,.01)).join(''));
+  }
   function stage3DPanel(heading) {
     const stage=project.stage3d, object=selectedObject3D();
     const actions='<div class="actions">'+button(using3D()?'Switch to 2.5D stage':'Activate 3D stage','data-action="3d-toggle"')+
@@ -3653,13 +3662,13 @@ async function startStudio() {
           field('Relief depth','3d-relief-depth',object.morphWeights?.[reliefMorph]??0,0,1,.02)+
           button('Import grayscale depth map','data-action="3d-relief-depthfile"')):'')+rigInspector(ui,object,rigState(object)):'')+
         (stage?extendedStageControls(ui,stage,selectedShot()):'')+
-      (stage&&caps.lom?heading('Cinematic output',button('Render current shot locally','data-action="film-render"')+
+      (stage&&caps.lom?heading('Cinematic output',textField('Production title','scene-project-title',project.title,100)+field('Scene length (seconds)','scene-length',project.duration,1,60,1/fps)+button('Create sunrise veranda set','data-action="film-veranda"')+button('Render current shot locally','data-action="film-render"')+
         button('Render review frame','data-action="film-still"')+button('Render motion draft','data-action="film-draft"')+
         (object?.rig?.clips?.length>1?button('Blend to next animation','data-action="film-blend"'):'')+
         (object?.rig?.parts.some(p=>p.morphs?.length)?button('Key current facial expression','data-action="film-expression"')+button('Concern','data-action="film-emotion-concern"')+button('Relief','data-action="film-emotion-relief"')+button('Gentle smile','data-action="film-emotion-smile"'):'')+
         (object?.rig?button('Plant feet and bake body contacts','data-action="film-contact"')+button('Simulate selected garment surface','data-action="film-cloth"')+
           (object.filmCloth?button('Remove cloth simulation','data-action="film-uncloth"'):''):'')+
-        button('Set atmospheric haze','data-action="film-haze"')+button('Choose local render engine','data-action="film-engine"')):'');
+        button('Set atmospheric haze','data-action="film-haze"')+button('Choose local render engine','data-action="film-engine"'))+filmSetInspector(heading):'');
   }
 
   const rigStates=new WeakMap();
@@ -4885,6 +4894,16 @@ async function startStudio() {
     const parsed=/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(value)?Number(value):NaN;
     if(numeric&&!Number.isFinite(parsed)){drawPanel();throw new Error('Enter a valid number.');}
     const n=numeric?clamp(parsed,Number(input.dataset.min),Number(input.dataset.max)):Number(v);
+    if(key.startsWith('film-set-')){
+      const scene=project.filmScene;
+      if(key==='film-set-select'){selectedFilmSetObject=v;drawPanel();return;}
+      const o=scene?.filmObjects.find(x=>x.id===selectedFilmSetObject)??scene?.filmObjects[0];
+      if(!o)return;
+      if(key==='film-set-material'&&scene.filmMaterials.some(x=>x.id===v))o.material=v;
+      else if(key.startsWith('film-set-pos-'))o.position[Number(key.slice(-1))]=n;
+      else if(key.startsWith('film-set-size-'))o.size[Number(key.slice(-1))]=n;
+      markProject();redraw();return;
+    }
     if(key.startsWith('ident-')){
       const original=project,card=original.motionGraphics?.cards[0];if(card?.kind!=='guardian')return;
       const next={...card,choreography:{...card.choreography}};
@@ -5312,6 +5331,14 @@ async function startStudio() {
         await lomProject.bind(readProject(r.document),r.project);project=readProject(r.document);redraw();
       }
       const obj=selectedObject3D();
+      if(key==='film-veranda'){
+        const scene=project.filmScene;
+        if(scene.filmObjects.some(o=>o.id!=='floor')&&!confirm('Replace the current film set? Your previous LOM revision will be kept.'))return;
+        await lomProject.flush(true);
+        const r=await lomSend({action:'filmSetLibrary',project:lomProject.record.id,revision:lomProject.record.revision,set:{template:'veranda-sunrise',shot:selectedShot().id,replace:true}});
+        await lomProject.bind(readProject(r.document),r.project);project=readProject(r.document);redraw();
+        status('Editable sunrise veranda set created');return;
+      }
       if(key==='film-blend'){
         if(!obj?.rig?.clips||obj.rig.clips.length<2)throw Error('Create or import two motion clips first.');
         obj.filmBlend={clip:((obj.clip??-1)+1)%obj.rig.clips.length,keys:[{time:0,value:0},{time:project.duration,value:1}]};
@@ -5369,9 +5396,9 @@ async function startStudio() {
       }
       if(key==='film-uncloth'){if(obj)delete obj.filmCloth;mark();redraw();return;}
       if(key==='film-engine'){
-        const provider=prompt('Local renderer: mitsuba (native) or cycles-host (optional installed Blender Cycles host)',project.filmScene.renderer??'mitsuba');
+        const provider=prompt('Local renderer: cycles (standalone), mitsuba (native), or cycles-host (optional legacy host)',project.filmScene.renderer??'mitsuba');
         if(provider===null)return;
-        if(!['mitsuba','cycles-host'].includes(provider))throw Error('Choose mitsuba or cycles-host.');
+        if(!['mitsuba','cycles-host','cycles'].includes(provider))throw Error('Choose cycles, mitsuba or cycles-host.');
         project.filmScene.renderer=provider;markProject();redraw();return;
       }
       if(key==='film-haze'){

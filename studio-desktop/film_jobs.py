@@ -147,6 +147,11 @@ def action(engine,request):
         doc=film_binding.contact(doc,{"object":request.get("object"),"contact":request.get("contact")})
         saved=engine.action({"action":"commit","project":project["id"],"revision":project["revision"],"document":doc})
         return {"project":saved["project"],"document":doc}
+    if name=="filmSetLibrary":
+        from film.set_library import apply
+        doc=apply(doc,request.get("set",{}))
+        saved=engine.action({"action":"commit","project":project["id"],"revision":project["revision"],"document":doc})
+        return {"project":saved["project"],"document":doc}
     if name=="filmBindStage":
         import film_binding
         doc=film_binding.bind_stage(doc,request.get("shot"))

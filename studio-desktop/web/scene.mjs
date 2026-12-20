@@ -466,9 +466,22 @@ function weatherLayer(c,weather,time,foreground) {
   c.restore();
 }
 
+// The real-time preview is a projection of the canonical film set, not a
+// second editable stage. Native ray tracing remains the look reference.
+function filmStagePreview(project){
+  const stage=project.stage3d,film=project.filmScene;
+  if(!stage||!film?.stageBinding)return stage;
+  const materials=new Map(film.filmMaterials.map(m=>[m.id,m]));
+  const color=c=>'#'+c.map(v=>Math.round(Math.pow(v,1/2.2)*255).toString(16).padStart(2,'0')).join('');
+  const objects=film.filmObjects.filter(o=>o.shape==='cube'&&o.rotation[0]===0&&o.rotation[2]===0).map(o=>{
+    const m=materials.get(o.material);return {id:'film-preview-'+o.id,name:o.name,kind:'box',x:o.position[0],y:o.position[1]-o.size[1]/2,z:o.position[2],width:o.size[0],height:o.size[1],depth:o.size[2],rotation:o.rotation[1],color:color(m.color),roughness:m.roughness,metallic:m.metalness};
+  });
+  return {...stage,objects:[...stage.objects,...objects]};
+}
+
 function drawBackground(c,project,time,view) {
   const {shot}=view;
-  const world=project.use3D!==false?project.stage3d:null;
+  const world=project.use3D!==false?filmStagePreview(project):null;
   const softness=world?0:focusAmount(shot.focus,time-shot.start,'');
   const target=softness>0?effectLayer('set',1312,752):c;
   target.save();
@@ -632,7 +645,7 @@ export function stage(canvas,project,time,selected=null,showGuides=false,deliver
     c.save();centerStage(c,canvas.width,canvas.height);
     if(open&&!view.gap){
       const density=c.getTransform().a;
-      c.drawImage(renderStage3D(project.stage3d,view,Math.round(1280*density),Math.round(720*density)),0,0,1280,720);
+      c.drawImage(renderStage3D(filmStagePreview(project),view,Math.round(1280*density),Math.round(720*density)),0,0,1280,720);
     }else rect(c,'#000',0,0,1280,720);
     paintSceneEffects(c,project,time);c.restore();
     return;

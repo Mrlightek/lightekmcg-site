@@ -1,5 +1,5 @@
 """Construct an editable human rig from the CC0 MakeHuman anatomy sources."""
-import gzip,json,math,base64
+import gzip,json,math,base64,struct,zlib
 from collections import defaultdict
 from pathlib import Path
 import numpy as np
@@ -16,6 +16,30 @@ def target(name,n):
             i,*x=line.split();d[int(i)]=[float(k) for k in x[:3]]
     return d
 
+def floral_cotton():
+    """Original, tileable print, generated offline as a reusable material."""
+    n=512;y,x=np.mgrid[:n,:n];u=x/n;v=y/n
+    rgb=np.empty((n,n,3),float);rgb[:]=[35,66,77]
+    # Staggered hand-sized botanical sprigs, deliberately quiet palette.
+    for j in range(-1,5):
+        for i in range(-1,5):
+            cx=(i+.5*(j%2))*.25+.045;cy=j*.25+.055
+            dx=(u-cx);dy=(v-cy)
+            stem=np.exp(-((dx+.22*dy)/.0038)**2)*np.exp(-((dy-.018)/.04)**6)
+            leaf=np.exp(-(((dx-.017)+.6*(dy-.025))/.015)**2-((dy-.025)/.009)**2)+np.exp(-(((dx+.02)-.6*(dy-.036))/.014)**2-((dy-.036)/.008)**2)
+            for mask,col in [(stem,[103,144,117]),(leaf,[112,151,128])]:
+                a=np.clip(mask,0,1)[...,None];rgb=rgb*(1-a)+np.array(col)*a
+            for angle in np.linspace(0,2*math.pi,5,endpoint=False):
+                px=dx-.014*math.cos(angle);py=dy-.014*math.sin(angle)
+                a=np.exp(-(px*px+py*py)/.000055)[...,None];rgb=rgb*(1-a)+np.array([222,185,136])*a
+            a=np.exp(-(dx*dx+dy*dy)/.000024)[...,None];rgb=rgb*(1-a)+np.array([181,105,79])*a
+    fiber=2*np.sin(x*math.pi)+2*np.cos(y*math.pi)+1.2*np.sin((x+y)*.7)
+    pixels=np.clip(rgb+fiber[...,None],0,255).astype(np.uint8)
+    def chunk(kind,data):return struct.pack('>I',len(data))+kind+data+struct.pack('>I',zlib.crc32(kind+data)&0xffffffff)
+    raw=b''.join(b'\0'+row.tobytes() for row in pixels)
+    png=b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',n,n,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(raw,9))+chunk(b'IEND',b'')
+    return 'data:image/png;base64,'+base64.b64encode(png).decode()
+
 def build(age=1):
     import openmesh as om
     verts=[];uv_list=[];uv_by_vertex={};faces=defaultdict(list);group=""
@@ -30,6 +54,18 @@ def build(age=1):
             for x in refs:
                 if len(x)>1 and x[1]:uv_by_vertex.setdefault(int(x[0])-1,uv_list[int(x[1])-1])
     neutral=np.array(verts);v=(neutral+target("african-female-old.target",len(verts))*age)*.1
+    # Local shape accent: subtly soften the jaw and cheeks on near-elderly
+    # variations. Bind points and garments are fitted to this geometry.
+    x,y,z=v.T.copy();a=np.abs(x)
+    face=np.exp(-((y-.666)/.065)**4)*np.exp(-((a-.047)/.038)**4)*np.clip((z-.10)/.045,0,1)
+    v[:,1]-=.0045*age*face
+    v[:,0]+=.0028*age*face*np.sign(x)
+    # Nasolabial crease and lower eyelid pouch as sculpted geometry (not ink).
+    line=.029+.34*(.698-y)
+    fold=np.exp(-((a-line)/.0048)**2)*np.exp(-((y-.685)/.023)**4)*np.clip((z-.13)/.04,0,1)
+    pouch=np.exp(-((a-.029)/.018)**2-((y-.703)/.008)**2)*np.clip((z-.13)/.025,0,1)
+    v[:,2]+=age*(.0026*pouch-.0018*fold)
+
     # Keep source anatomical scale in metres. Fit is identity, bottom is actual floor.
     skeleton=json.loads(read("default.mhskel"));weights=json.loads(read("default_weights.mhw"))["weights"];bones=skeleton["bones"]
     names=list(bones);ids={name:i+1 for i,name in enumerate(names)}
@@ -61,7 +97,8 @@ def build(age=1):
         if alpha:m["alphaMode"]="MASK"
         materials.append(m);return len(materials)-1
     skin=material("Mature dark skin · photographic texture",[1,1,1],.54,texture="elder-skin.jpg")
-    cloth=material("Deep teal cotton blouse",[.055,.22,.23],.73)
+    cloth=material("Indigo botanical cotton blouse",[1,1,1],.78)
+    materials[cloth]["baseMap"]=floral_cotton()
     skirt=material("Indigo woven skirt",[.035,.105,.153],.82)
     wrap=material("Ochre madras-inspired headwrap",[.71,.29,.048],.73)
     accent=material("Headwrap indigo woven stripe",[.042,.105,.18],.68)
@@ -69,7 +106,7 @@ def build(age=1):
     hair=material("Silver natural hair",[1,1,1],.76,texture="afro-grey.png",alpha=True)
     white=material("Eye sclera",[.66,.61,.54],.23)
     iris=material("Dark brown iris",[.033,.014,.007],.28)
-    def part(fs,slot,budget,expression=False,extra=0):
+    def part(fs,slot,budget,expression=False,extra=0,name=None):
         if not fs:return
         keys=sorted(set(i for f in fs for i in f));mapping={i:j for j,i in enumerate(keys)}
         tri=np.array([[mapping[f[0]],mapping[f[i]],mapping[f[i+1]]] for f in fs for i in range(1,len(f)-1)],dtype=np.int32)
@@ -86,6 +123,7 @@ def build(age=1):
             a=sorted(influences_for(i),key=lambda x:-x[1])[:4];a += [(0,0)]*(4-len(a));total=sum(x[1] for x in a) or 1
             joint.append([x[0] for x in a]);wts.append([round(x[1]/total,7) for x in a])
         p={"node":0,"skin":0,"points":points.round(6).tolist(),"indices":tri.flatten().tolist(),"uv":[uv_by_vertex.get(i,[0,0]) for i in keys] if slot==skin else None,"joints":joint,"weights":wts,"material":slot}
+        if name:p["name"]=name
         if expression:p["morphs"]=[{"name":n,"deltas":d[keys].round(6).tolist()} for n,d in zip(morph_names,morphs)]
         parts.append(p)
     def proxy(name,slot,rigid=False,top_only=False):
@@ -143,11 +181,17 @@ def build(age=1):
                 else:covered.add(a);i+=1
         return covered
     covered=proxy("female_elegantsuit01",cloth,top_only=True)
+    parts[-1]["uv"]=(np.array(parts[-1]["uv"])*3).tolist()
+    parts[-1]["name"]="Botanical cotton blouse"
     # Do not render hidden anatomy or intersect the fitted dress.
     head=[f for f in faces["body"] if (neutral[f,1].mean()>5 or neutral[f,1].mean()>4.3 and abs(neutral[f,0].mean())<.95) and not all(i in covered for i in f)]
     hands=[f for f in faces["body"] if abs(neutral[f,0].mean())>3.45 and neutral[f,1].mean()<2.65]
     legs=[f for f in faces["body"] if neutral[f,1].mean()<-3.3]
-    part(head+hands+legs,skin,7200,True)
+    # Reserve the largest share of geometry for the face instead of
+    # spending facial polygon budget on hidden knees and fingers.
+    part(head,skin,7300,True,name="Face and neck")
+    part(hands,skin,1200,name="Hands")
+    part([f for f in legs if v[f,1].mean()<-.58],skin,350,name="Feet and ankles")
     # Eye geometry from anatomical helper meshes. Front hemisphere assigned iris material.
     for group in ("helper-l-eye","helper-r-eye"):
         fs=faces[group];center=v[sorted(set(i for f in fs for i in f))].mean(0);zmax=max(v[i,2] for f in fs for i in f);zmin=min(v[i,2] for f in fs for i in f)
@@ -158,45 +202,10 @@ def build(age=1):
     def weighted_surface(points,indices,slot,joint,uv=None):
         parts.append({"node":0,"skin":0,"points":points,"indices":indices,"uv":uv,
             "joints":[[ids[joint]-1,0,0,0] for _ in points],"weights":[[1,0,0,0] for _ in points],"material":slot})
-    # Fit a draped headwrap to the anatomical scalp. The wrap follows the
-    # source head profile rather than floating like a rigid large brim.
-    skull=v[np.array(sorted(set(i for f in faces["body"] for i in f)))];skull=skull[skull[:,1]>.63]
-    centerz=.065;angles=np.arctan2(skull[:,0],skull[:,2]-centerz)
-    radii=np.hypot(skull[:,0],skull[:,2]-centerz);rows,cols=19,40
-    cap=[];orange=[];blue=[]
-    for r in range(rows):
-        f=r/(rows-1)
-        for c in range(cols):
-            u=2*math.pi*c/cols
-            bottom=.704+.049*math.cos(u)+.004*math.sin(u)
-            y=bottom+(.854-bottom)*f
-            da=(angles-u+math.pi)%(2*math.pi)-math.pi
-            score=((skull[:,1]-min(y,.822))/.023)**2+(da/.27)**2
-            near=np.argsort(score)[:7];rad=float(np.average(radii[near],weights=1/(score[near]+.12)))
-            # Crown closes smoothly above the real scalp. Radial folds
-            # are small enough to read as fabric rather than a helmet.
-            if y>.810:rad*=max(.035,1-((y-.810)/.046)**1.7)
-            rad=max(.006,rad+.004+.0022*math.sin(7*u+10*f)+.001*math.sin(17*u-6*f))
-            cap.append([rad*math.sin(u),y,centerz+rad*math.cos(u)])
-    for r in range(rows-1):
-        for c in range(cols):
-            i=r*cols+c;j=r*cols+(c+1)%cols
-            bandfaces=blue if r in (1,2,7,12) else orange
-            bandfaces.extend([i,j,i+cols,j,j+cols,i+cols])
-    weighted_surface(cap,orange,wrap,"head")
-    weighted_surface(cap,blue,accent,"head")
-    # Sculpted earrings, separately editable from skin and headwrap.
-    for side in (-1,1):
-        points=[];ii=[];n=20;k=5
-        for i in range(n):
-            a=2*math.pi*i/n
-            for j in range(k):
-                b=2*math.pi*j/k
-                points.append([side*(.100+.002*math.sin(b)),.646+(.016+.0024*math.cos(b))*math.cos(a),.061+(.012+.0024*math.cos(b))*math.sin(a)])
-        for i in range(n):
-            for j in range(k):
-                a=i*k+j;b=i*k+(j+1)%k;c=((i+1)%n)*k+j;d=((i+1)%n)*k+(j+1)%k;ii.extend([a,b,c,b,d,c])
-        weighted_surface(points,ii,jewelry,"head")
+    # The hairstyle is fitted barycentrically to the sculpted scalp; separate
+    # card geometry is part of the actual rig. No detached jewelry.
+    proxy("afro01",hair,rigid=True)
+    parts[-1]["name"]="Silver natural hair"
     # Construct a separate flared skirt around the fitted pelvis. It uses a
     # closed non-duplicated topology; the waistband pins stay on the body.
     garment=len(parts);rows,cols=17,28;points=[];indices=[]

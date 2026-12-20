@@ -512,7 +512,7 @@ class Engine:
     def action(self,request):
         require(type(request) is dict,"Expected typed LOM request.")
         action=request.get("action")
-        if action in ("filmInventory","filmPreset","filmAssetCatalog","filmBuildHuman","filmBindStage","filmContactBake","filmStart","filmJob","filmCancel","filmArtifact","filmInspectAnatomy","filmSubdivideAnatomy","filmBlendPose","filmBakePhysics","filmAddMaterial"):
+        if action in ("filmInventory","filmPreset","filmAssetCatalog","filmBuildHuman","filmBindStage","filmContactBake","filmSetLibrary","filmStart","filmJob","filmCancel","filmArtifact","filmInspectAnatomy","filmSubdivideAnatomy","filmBlendPose","filmBakePhysics","filmAddMaterial"):
             import film_jobs
             return film_jobs.action(self,request)
         if action in ("planProduction","previewProgram","applyProgram","previewGraph","applyGraph","readGraph","previewRebase","applyRebase"):

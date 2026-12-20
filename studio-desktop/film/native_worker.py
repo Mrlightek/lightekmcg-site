@@ -34,7 +34,8 @@ def inventory():
     out["OpenVDB"]=vdb_inventory()
     from film.cycles_runtime import inventory as cycles_inventory
     out["Cycles"]=cycles_inventory()
-    out["Cycles Standalone"]={"status":"not-integrated","reason":"Standalone Cycles executable not built."}
+    from film.cycles_standalone import inventory as standalone_inventory
+    out["Cycles Standalone"]=standalone_inventory()
     return out
 
 def material_document(scene, asset_paths, out, mx):
@@ -101,7 +102,7 @@ def encode_clip(out,duration,score=None):
     subprocess.run(args,check=True,timeout=120)
 
 def render(doc,out,width,height,spp,mode):
-    if doc.get("filmScene",{}).get("renderer")=="cycles-host":
+    if doc.get("filmScene",{}).get("renderer")in ("cycles-host","cycles"):
         from film.cycles_runtime import render as hosted
         return hosted(doc,out,width,height,spp,mode)
     np,oiio,exr,ocio,mx,otio,mi=modules()

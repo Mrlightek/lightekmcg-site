@@ -46,6 +46,13 @@
       "source": "https://ambientcg.com/a/Fabric030",
       "license": "CC0-1.0",
       "sha256": "221bf708cb614b01ae83b856376fa79fff22dc249d8a397ab0f89dd3b7fe6da6"
+    },
+    "lenong-sunrise.hdr": {
+      "source": "https://polyhaven.com/a/lenong_2",
+      "license": "CC0-1.0",
+      "upstreamMd5": "e51f1ebf9b42c90f8d3be40bbc04b797",
+      "sha256": "654fec55b0f53de4ade8875f5c6b119ddf7ea07388cfd8b09b209f0ef196e7b4",
+      "modification": "Resampled verified upstream 1K HDR to 512x256, preserving HDR. Fictional setting lighting reference, not a location claim."
     }
   },
   "score": {

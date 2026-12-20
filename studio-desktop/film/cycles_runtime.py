@@ -21,10 +21,12 @@ def inventory():
     except (OSError,RuntimeError,subprocess.TimeoutExpired) as e:return {'status':'unavailable','reason':str(e)}
 
 def render(doc,out,width,height,spp,mode):
+    standalone=doc.get("filmScene",{}).get("renderer")=="cycles"
+    from film import cycles_standalone
     import film_binding,film.native_worker as common
     from film.openvdb_runtime import run as vdb
     import opentimelineio as otio
-    start=time.monotonic();binary=host();s=validate(doc['filmScene'],doc['shots'],doc['duration']);film_binding.validate(doc)
+    start=time.monotonic();binary=cycles_standalone.binary() if standalone else host();s=validate(doc['filmScene'],doc['shots'],doc['duration']);film_binding.validate(doc)
     req(s.get('stageBinding'),'Hosted Cycles currently requires a bound 3D stage.')
     req(all(o['kind']=='character' for o in doc['stage3d']['objects']),'Hosted Cycles currently supports rigged stage characters and film set geometry.')
     req(all(o['shape'] in ('cube','rectangle','billboard') and not o.get('filmMotion') for o in s['filmObjects']),'Hosted Cycles currently supports static film-set cubes and planes.')
@@ -76,13 +78,15 @@ def render(doc,out,width,height,spp,mode):
         volume=vdb(out,atmosphere['field']);payload['vdb']=str((out/'atmosphere.vdb').resolve())
     (out/'cycles-scene.json').write_text(json.dumps(payload))
     # Host executable and script paths are trusted installation paths, not project payload.
-    result=subprocess.run([binary,'-b','--factory-startup','-t',str(min(6,os.cpu_count() or 1)),'--python-exit-code','1','--python',str(Path(__file__).with_name('cycles_host.py')),'--',str(out.resolve())],timeout=3500)
-    if result.returncode:raise RuntimeError('Optional hosted Cycles render failed.')
+    if standalone:cycles_standalone.render(payload,out)
+    else:
+        result=subprocess.run([binary,'-b','--factory-startup','-t',str(min(6,os.cpu_count() or 1)),'--python-exit-code','1','--python',str(Path(__file__).with_name('cycles_host.py')),'--',str(out.resolve())],timeout=3500)
+        if result.returncode:raise RuntimeError('Optional hosted Cycles render failed.')
     if not (out/'preview.png').is_file():raise RuntimeError('Cycles renderer produced no preview.')
     if mode=='clip':common.encode_clip(out,doc['duration'],assets[s['score']] if 'score' in s else None)
     timeline=otio.schema.Timeline(name=doc['title']);track=otio.schema.Track(name='Picture',kind=otio.schema.TrackKind.Video)
     clip=otio.schema.Clip(name=payload['shot']['name'],source_range=otio.opentime.TimeRange(otio.opentime.RationalTime(0,24),otio.opentime.RationalTime(frames,24)))
     clip.media_reference=otio.schema.ExternalReference(target_url='master.mp4' if mode=='clip' else 'preview.png');track.append(clip);timeline.tracks.append(track);otio.adapters.write_to_file(timeline,str(out/'timeline.otio'))
-    receipt={'renderer':'Cycles CPU via optional local Blender host','provider':inventory(),'width':width,'height':height,'fps':24,'frames':frames,'samples':spp,'seconds':round(time.monotonic()-start,2),'skinnedCharacters':len(dyn),'clothBodies':len(cloths),'clothSolvers':[type(c).__name__ for c in cloths],'openvdb':volume,'engines':common.inventory(),'stageBinding':True}
+    receipt={'renderer':'Cycles standalone CPU' if standalone else 'Cycles CPU via optional local Blender host','provider':cycles_standalone.inventory() if standalone else inventory(),'width':width,'height':height,'fps':24,'frames':frames,'samples':spp,'seconds':round(time.monotonic()-start,2),'skinnedCharacters':len(dyn),'clothBodies':len(cloths),'clothSolvers':[type(c).__name__ for c in cloths],'openvdb':volume,'engines':common.inventory(),'stageBinding':True}
     (out/'receipt.pending').write_text(json.dumps(receipt,indent=2));(out/'receipt.pending').replace(out/'receipt.json')
     return receipt

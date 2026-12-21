@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 class Dashboard::WebsiteDesignsController < Dashboard::SettingsHomeController
   skip_before_action :require_settings_operator!
   protect_from_forgery with: :exception, only: %i[nevaeh_delegation nevaeh_landing_page install_theme activate_theme]
@@ -14,33 +15,33 @@ class Dashboard::WebsiteDesignsController < Dashboard::SettingsHomeController
   end
 
   def nevaeh_delegation
-    enabled = params[:enabled] == '1'
+    enabled = params[:enabled] == "1"
     NevaehOs::WebsiteMarketing.configure!(actor: current_user, site_id: @site.id, enabled: enabled)
-    redirect_to dashboard_website_designs_path(site_id: @site.id, anchor: 'nevaeh-website'),
-      notice: enabled ? 'Nevaeh can now design and publish this website.' : 'Nevaeh website delegation revoked.', status: :see_other
+    redirect_to dashboard_website_designs_path(site_id: @site.id, anchor: "nevaeh-website"),
+      notice: enabled ? "Nevaeh can now design and publish this website." : "Nevaeh website delegation revoked.", status: :see_other
   rescue ArgumentError, LightekAgency::PackagePolicy::Denied => error
-    redirect_to dashboard_website_designs_path(site_id: @site.id, anchor: 'nevaeh-website'), alert: error.message, status: :see_other
+    redirect_to dashboard_website_designs_path(site_id: @site.id, anchor: "nevaeh-website"), alert: error.message, status: :see_other
   end
 
   def nevaeh_landing_page
     fields = params.require(:landing_page).permit(:title, :slug, :heading, :body, :cta_label, :cta_url, :description)
     values = fields.slice(:title, :slug, :description).to_h
-    values['sections'] = [{ 'block' => 'hero', 'data' => fields.slice(:heading, :body, :cta_label, :cta_url).to_h }]
-    values['published'] = true
-    command = { 'kind' => 'website_marketing', 'operation' => 'compose', 'site_id' => @site.id, 'values' => values }
+    values["sections"] = [ { "block" => "hero", "data" => fields.slice(:heading, :body, :cta_label, :cta_url).to_h } ]
+    values["published"] = true
+    command = { "kind" => "website_marketing", "operation" => "compose", "site_id" => @site.id, "values" => values }
     key = params[:request_key].to_s
-    raise ArgumentError, 'Reload the form before assigning this work.' unless key.match?(/\A[0-9a-f-]{36}\z/)
-    NevaehOs::WebsiteMarketing.page_document(values.fetch('title'), values.fetch('sections'))
+    raise ArgumentError, "Reload the form before assigning this work." unless key.match?(/\A[0-9a-f-]{36}\z/)
+    NevaehOs::WebsiteMarketing.page_document(values.fetch("title"), values.fetch("sections"))
     goal = NevaehOs::Goals.create!(actor: current_user, request_key: "website-#{@site.id}-#{key}",
-      values: { 'title' => "Design and publish #{values.fetch('title').first(100)}", 'steps' => [{
-        'key' => 'publish_page', 'label' => 'Design and publish the landing page', 'agent' => 'marketing_strategy',
-        'command' => command, 'expectations' => [{ 'path' => 'result.published', 'equals' => true }]
-      }] })
-    NevaehOs::Goals.control!(goal: goal, actor: current_user, operation: 'start') if goal.status == 'draft'
-    redirect_to dashboard_website_designs_path(site_id: @site.id, anchor: 'nevaeh-website'),
+      values: { "title" => "Design and publish #{values.fetch('title').first(100)}", "steps" => [ {
+        "key" => "publish_page", "label" => "Design and publish the landing page", "agent" => "marketing_strategy",
+        "command" => command, "expectations" => [ { "path" => "result.published", "equals" => true } ]
+      } ] })
+    NevaehOs::Goals.control!(goal: goal, actor: current_user, operation: "start") if goal.status == "draft"
+    redirect_to dashboard_website_designs_path(site_id: @site.id, anchor: "nevaeh-website"),
       notice: "Website goal ##{goal.id} saved. Follow its progress in Nevaeh Goals.", status: :see_other
   rescue ArgumentError, KeyError, LightekAgency::PackagePolicy::Denied => error
-    redirect_to dashboard_website_designs_path(site_id: @site.id, anchor: 'nevaeh-website'), alert: error.message, status: :see_other
+    redirect_to dashboard_website_designs_path(site_id: @site.id, anchor: "nevaeh-website"), alert: error.message, status: :see_other
   end
 
   def install_theme
@@ -49,21 +50,21 @@ class Dashboard::WebsiteDesignsController < Dashboard::SettingsHomeController
       LightekDesign::SiteTheme.install!(site: @site, user: current_user, name: params[:name],
         request_key: params[:request_key], **inputs)
     elsif params[:home_design].present?
-      LightekDesign::SiteTheme.from_designs!(site:@site,user:current_user,name:params[:name],home_design:params[:home_design],page_designs:params[:page_designs],include_store:params[:include_store]=="1",include_blog:params[:include_blog]=="1",request_key:params[:request_key])
+      LightekDesign::SiteTheme.from_designs!(site: @site, user: current_user, name: params[:name], home_design: params[:home_design], page_designs: params[:page_designs], include_store: params[:include_store]=="1", include_blog: params[:include_blog]=="1", request_key: params[:request_key])
     else
-      LightekDesign::SiteTheme.install!(site:@site,user:current_user,name:params[:name],files:params[:theme_files],css_file:params[:css_file],home_file:params[:home_file],product_selector:params[:product_selector],request_key:params[:request_key])
+      LightekDesign::SiteTheme.install!(site: @site, user: current_user, name: params[:name], files: params[:theme_files], css_file: params[:css_file], home_file: params[:home_file], product_selector: params[:product_selector], request_key: params[:request_key])
     end
-    redirect_to dashboard_website_designs_path(site_id:@site.id),status: :see_other,notice:"#{template.name} prepared. New pages are drafts; existing pages keep their edits. Review Pages & Sections, publish the pages you want, then activate the shared theme."
+    redirect_to dashboard_website_designs_path(site_id: @site.id), status: :see_other, notice: "#{template.name} prepared. New pages are drafts; existing pages keep their edits. Review Pages & Sections, publish the pages you want, then activate the shared theme."
   rescue ArgumentError, ActiveRecord::RecordInvalid => error
-    redirect_to dashboard_website_designs_path(site_id:@site.id),status: :see_other,alert:error.message
+    redirect_to dashboard_website_designs_path(site_id: @site.id), status: :see_other, alert: error.message
   end
 
   def theme_starter
     send_data LightekDesign::ThemePackage.starter, filename: "lightek-theme-starter.zip", type: "application/zip", disposition: :attachment
   end
   def activate_theme
-    LightekDesign::SiteTheme.activate!(site:@site,user:current_user,template_id:params.require(:template_id))
-    redirect_to dashboard_website_designs_path(site_id:@site.id),status: :see_other,notice:"Website theme activated. Existing navigation and pages were retained; draft pages remain private."
+    LightekDesign::SiteTheme.activate!(site: @site, user: current_user, template_id: params.require(:template_id))
+    redirect_to dashboard_website_designs_path(site_id: @site.id), status: :see_other, notice: "Website theme activated. Existing navigation and pages were retained; draft pages remain private."
   end
 
   def manifest
@@ -176,7 +177,7 @@ class Dashboard::WebsiteDesignsController < Dashboard::SettingsHomeController
     @site = if params[:site_id].present?
       @sites.find(params[:site_id])
     elsif session[:dymond_dash_site_id].present?
-      @sites.find_by(id:session[:dymond_dash_site_id]) || (@sites.first if @sites.count==1)
+      @sites.find_by(id: session[:dymond_dash_site_id]) || (@sites.first if @sites.count==1)
     elsif @sites.count == 1
       @sites.first
     end

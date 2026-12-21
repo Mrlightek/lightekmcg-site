@@ -35,7 +35,7 @@ module LightekCommerce
       operator = User.find_by!(role: "super_admin")
       operation = GatekeeperOperation.create!(
         gatekeeper_node: node, capability: "recover_mail",
-        requested_by: operator.email_address, parameters: {domain: domain},
+        requested_by: operator.email_address, parameters: { domain: domain },
         status: "running", started_at: Time.current
       )
       secrets = nil
@@ -53,11 +53,11 @@ module LightekCommerce
             requested_by: operator.email_address, gatekeeper_operation_id: operation.id
           )
         end
-        options = {port: node.ssh_port, non_interactive: true, verify_host_key: :accept_new, timeout: 20}
+        options = { port: node.ssh_port, non_interactive: true, verify_host_key: :accept_new, timeout: 20 }
         password = secrets["ssh_password"] || bootstrap&.fetch("root_password")
         options[:password] = password if password.present?
-        options[:key_data] = [secrets["ssh_private_key"]] if secrets["ssh_private_key"].present?
-        options[:keys] = [node.ssh_key_path] if node.ssh_key_path.present?
+        options[:key_data] = [ secrets["ssh_private_key"] ] if secrets["ssh_private_key"].present?
+        options[:keys] = [ node.ssh_key_path ] if node.ssh_key_path.present?
         options[:auth_methods] = %w[publickey password keyboard-interactive]
 
         release = node.metadata.to_h.fetch("website_deployment").fetch("release")
@@ -98,13 +98,13 @@ module LightekCommerce
           ))
         end
         operation.update!(status: "succeeded", exit_status: 0, completed_at: Time.current,
-          result: {domain: domain, mail_setup_status: "configured", mail_registration_status: "registered"})
+          result: { domain: domain, mail_setup_status: "configured", mail_registration_status: "registered" })
       rescue StandardError => error
         operation.update!(status: "failed", exit_status: 1, completed_at: Time.current,
           error_class: error.class.name, error_message: "Mail recovery failed; retry on existing node")
         raise
       ensure
-        [secrets, bootstrap].compact.each do |payload|
+        [ secrets, bootstrap ].compact.each do |payload|
           payload.each_value { |value| value.clear if value.is_a?(String) && !value.frozen? }
         end
       end

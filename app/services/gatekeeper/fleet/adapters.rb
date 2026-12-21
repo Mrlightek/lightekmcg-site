@@ -62,8 +62,8 @@ module Gatekeeper
           url = installation.deployment_config[key]
           raise ArgumentError, "Health probes must belong to the registered installation hostname" if url.present? && URI.parse(url).host != installation.domain
         end
-        {adapter: installation.adapter, component: installation.component, repository: release.repository,
-          deployment: installation.deployment_config}
+        { adapter: installation.adapter, component: installation.component, repository: release.repository,
+          deployment: installation.deployment_config }
       end
 
       def self.script(adapter)

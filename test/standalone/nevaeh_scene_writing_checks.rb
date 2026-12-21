@@ -10,7 +10,7 @@ class NevaehSceneWritingChecks < NevaehStageRehearsalChecks
   def self.runnable_methods = instance_methods(false).grep(/^test_/).map(&:to_s)
 
   def test_full_studio_panel_persists_the_authorized_site_and_uses_the_existing_studio
-    panel = {"kind" => "studio", "site_id" => @site.id}
+    panel = { "kind" => "studio", "site_id" => @site.id }
     saved = stage.update!("operation" => "open", "lock_version" => stage.read.fetch(:lock_version), "panel" => panel)
     reopened = NevaehOs::Stage.new(@alice).read
     assert_equal "studio", saved.fetch(:active_key)
@@ -26,8 +26,8 @@ class NevaehSceneWritingChecks < NevaehStageRehearsalChecks
   end
 
   def test_new_production_and_additional_scene_are_persisted_and_request_safe
-    input = {"site_id" => @site.id, "production_name" => "The Night Shift",
-      "scene_name" => "At the loading dock", "request_key" => SecureRandom.uuid}
+    input = { "site_id" => @site.id, "production_name" => "The Night Shift",
+      "scene_name" => "At the loading dock", "request_key" => SecureRandom.uuid }
     assert_equal "/dashboard/", stage.page!("/dashboard/")
     before = StudioProject.count
     created = stage.create_scene!(input)
@@ -36,13 +36,13 @@ class NevaehSceneWritingChecks < NevaehStageRehearsalChecks
     assert_raises(ArgumentError) { stage.create_scene!(input.merge("production_name" => "A renamed show")) }
     assert_equal "The Night Shift", Production.find(created[:production_id]).name
 
-    added = {"production_id" => created[:production_id], "scene_name" => "Office", "request_key" => SecureRandom.uuid}
+    added = { "production_id" => created[:production_id], "scene_name" => "Office", "request_key" => SecureRandom.uuid }
     after = stage.create_scene!(added)
     assert_equal after, stage.create_scene!(added)
     assert_raises(ArgumentError) { stage.create_scene!(added.merge("scene_name" => "Street")) }
     first = StudioScene.find(created[:scene_id])
     second = StudioScene.find(after[:scene_id])
-    assert_equal [first.id, second.id], first.production.studio_scenes.order(:id).ids
+    assert_equal [ first.id, second.id ], first.production.studio_scenes.order(:id).ids
     assert_equal first.studio_project_id, second.studio_project_id
     assert_raises(ActiveRecord::RecordNotFound) { NevaehOs::Stage.new(@bob).create_scene!(added) }
   end

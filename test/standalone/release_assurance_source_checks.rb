@@ -38,11 +38,11 @@ class ReleaseAssuranceSourceTest < Minitest::Test
     assembled = @source.assemble(selectors)
 
     assert_equal @base, assembled.fetch(:base_sha)
-    assert_equal [{
+    assert_equal [ {
       "selector" => "pr:10", "sha" => first, "includes" => []
     }, {
-      "selector" => "branch:dependent", "sha" => dependent, "includes" => ["pr:10"]
-    }], assembled.fetch(:sources)
+      "selector" => "branch:dependent", "sha" => dependent, "includes" => [ "pr:10" ]
+    } ], assembled.fetch(:sources)
 
     write("new-content.txt", "moved\n")
     commit("new head")
@@ -72,8 +72,8 @@ class ReleaseAssuranceSourceTest < Minitest::Test
     commit("develop")
     git("push", "origin", "develop")
 
-    result = @source.assemble(["commit:#{sha}"]) { flunk "conflict was published" }
-    assert_equal ["commit:#{sha}"], result.fetch(:conflicts)
+    result = @source.assemble([ "commit:#{sha}" ]) { flunk "conflict was published" }
+    assert_equal [ "commit:#{sha}" ], result.fetch(:conflicts)
     refute result.key?(:source_sha)
   end
 

@@ -7,11 +7,11 @@ module Studio
     belongs_to :site, class_name: "DymondSite::Site", optional: false
     belongs_to :owner, class_name: "User", optional: true
 
-    validates :operation_id, format: {with: Operation::Thick::ID}
-    validates :surface, inclusion: {in: Operation::Thick::SURFACES}
-    validates :version, numericality: {only_integer: true, greater_than: 0},
-      uniqueness: {scope: [:site_id, :operation_id, :surface]}
-    validates :published, inclusion: {in: [true, false]}
+    validates :operation_id, format: { with: Operation::Thick::ID }
+    validates :surface, inclusion: { in: Operation::Thick::SURFACES }
+    validates :version, numericality: { only_integer: true, greater_than: 0 },
+      uniqueness: { scope: [ :site_id, :operation_id, :surface ] }
+    validates :published, inclusion: { in: [ true, false ] }
     validate :valid_operation_body
 
     scope :published, -> { where(published: true) }
@@ -20,7 +20,7 @@ module Studio
     def operation(engine_adapters: {}, catalog_options: {})
       metadata = body["composition"] if body.is_a?(Hash)
       guard = if metadata
-        options = engine_adapters.empty? ? catalog_options : {engine_adapters: engine_adapters}.merge(catalog_options)
+        options = engine_adapters.empty? ? catalog_options : { engine_adapters: engine_adapters }.merge(catalog_options)
         ->(ancestry) do
           Composition.from_record(self, catalog_options: options).verify!(
             body.fetch("recipe"), metadata.fetch("references"), ancestry: ancestry)

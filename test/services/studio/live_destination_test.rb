@@ -38,8 +38,8 @@ class StudioLiveDestinationTest < ActiveSupport::TestCase
     saved = {}
     test_case = self
     store = ->(**args) do
-      test_case.assert_equal [destination::CONSUMER], args[:access_policy]["consumers"]
-      test_case.assert_equal [destination::PURPOSE], args[:access_policy]["purposes"]
+      test_case.assert_equal [ destination::CONSUMER ], args[:access_policy]["consumers"]
+      test_case.assert_equal [ destination::PURPOSE ], args[:access_policy]["purposes"]
       saved[args.fetch(:slug)] = args.fetch(:payload)
     end
     vault_method(:store!, store) do

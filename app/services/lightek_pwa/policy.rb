@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module LightekPwa
   class Policy
     class Denied < StandardError; end
@@ -19,15 +20,15 @@ module LightekPwa
     # Super administrators administer imported/legacy sites without changing
     # their tenant. A platform network is selected only by an explicit setup.
     def self.authorize_platform!(user:, site:)
-      raise Denied, 'Platform super administrator access required' unless user&.role.to_s == 'super_admin' && site
+      raise Denied, "Platform super administrator access required" unless user&.role.to_s == "super_admin" && site
       true
     end
     def self.platform_operator(site)
       return unless site
       owner = site.tenant
-      return owner if owner.respond_to?(:role) && owner.role == 'super_admin'
+      return owner if owner.respond_to?(:role) && owner.role == "super_admin"
       operator = PlatformOperator.find_by(site: site)&.operator
-      operator if operator&.role == 'super_admin'
+      operator if operator&.role == "super_admin"
     end
     def self.bind_platform!(site:, actor:)
       authorize_platform!(user: actor, site: site)
@@ -55,13 +56,13 @@ module LightekPwa
       return access.role if access && access.role != "member"
       if @user && @site && defined?(LightekAgency::SiteMembership)
         agency = LightekAgency::SiteMembership.find_by(site_id: @site.id, user_id: @user.id)
-        return {"manager" => "admin", "designer" => "editor", "marketer" => "moderator"}.fetch(agency.role, "member") if agency
+        return { "manager" => "admin", "designer" => "editor", "marketer" => "moderator" }.fetch(agency.role, "member") if agency
       end
       "member"
     end
     def manage? = %w[admin editor moderator].include?(role)
     def authorize_admin!(section = "overview")
-      package_feature = {"overview" => "pwa", "settings" => "pwa", "navigation" => "pwa", "people" => "community"}.fetch(section, section)
+      package_feature = { "overview" => "pwa", "settings" => "pwa", "navigation" => "pwa", "people" => "community" }.fetch(section, section)
       LightekAgency::PackagePolicy.authorize!(@user, package_feature) if defined?(LightekAgency::PackagePolicy) && !super_admin?
       raise Denied, "This application is outside your administration access" unless manage?
       raise Denied, "Application settings require an administrator" if section == "people" && role != "admin"
@@ -70,11 +71,11 @@ module LightekPwa
       true
     end
     def authorize!(surface = nil)
-      if @site&.manifest.to_h.dig('pwa_member', 'hosting') == 'shared_account' && @user && @site.tenant != @user
-        raise Denied, 'This shared hosting account belongs to another customer'
+      if @site&.manifest.to_h.dig("pwa_member", "hosting") == "shared_account" && @user && @site.tenant != @user
+        raise Denied, "This shared hosting account belongs to another customer"
       end
       return true if super_admin?
-      LightekAgency::PackagePolicy.authorize!(@user, surface || 'pwa') if defined?(LightekAgency::PackagePolicy)
+      LightekAgency::PackagePolicy.authorize!(@user, surface || "pwa") if defined?(LightekAgency::PackagePolicy)
       raise Denied, "Your access to this application is suspended" if membership&.status == "suspended"
       app = Application.find_by(site_id: @site&.id) || Application.new(site: @site)
       raise Denied, "This application is under maintenance" unless app.status == "published"

@@ -21,7 +21,7 @@ class GatekeeperWebsiteDnsConflictTest < ActiveSupport::TestCase
     end
     dns.define_singleton_method(:create_record!) { |_| flunk "unexpected create" }
     dns.define_singleton_method(:update_record!) { |_, _| flunk "unexpected update" }
-    stub_method(Godaddy::DnsService, :zones, -> { ["lightekmcg.com"] }) do
+    stub_method(Godaddy::DnsService, :zones, -> { [ "lightekmcg.com" ] }) do
       stub_method(Godaddy::DnsService, :new, ->(**) { dns }) do
         assert_raises(Gatekeeper::WebsiteDnsPublication::Conflict) do
           Gatekeeper::WebsiteDnsPublication.call!(hostname: "client-1.lightekmcg.com", ipv4: "8.8.8.8")

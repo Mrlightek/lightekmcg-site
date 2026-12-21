@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "json"
 require "digest"
 require "fileutils"
@@ -25,7 +26,7 @@ module NevaehIntelligences
         candidate = File.join(base, "reviewed_candidate")
         service = File.join(candidate, "services/metadata_normalizer.rb")
         job = File.join(candidate, "jobs/metadata_normalization_job.rb")
-        [service, job].each { |path| raise Rejected, "missing generated file" unless File.file?(path) && !File.symlink?(path) }
+        [ service, job ].each { |path| raise Rejected, "missing generated file" unless File.file?(path) && !File.symlink?(path) }
         # Constant template sources, compared to the trusted implementation embedded in code.
         template = ReviewedImplementationTemplateV7a
         raise Rejected, "service changed" unless Digest::SHA256.file(service).hexdigest == Digest::SHA256.hexdigest(template.service_source)

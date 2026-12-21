@@ -1,14 +1,15 @@
 # frozen_string_literal: true
+
 # Read-only recovery diagnostics. Never prints credentials or customer details.
 require "json"
 raise "Production runtime required" unless Rails.env.production?
 original = ActiveRecord::Base.connection_db_config.configuration_hash
-result = {rails_env: Rails.env.to_s, rails_root: Rails.root.to_s,
-  runtime_database: original[:database], databases: []}
+result = { rails_env: Rails.env.to_s, rails_root: Rails.root.to_s,
+  runtime_database: original[:database], databases: [] }
 begin
   databases = ActiveRecord::Base.connection.select_values("SELECT datname FROM pg_database WHERE NOT datistemplate").grep(/lightek/i)
   databases.each do |database|
-    item = {database: database}
+    item = { database: database }
     begin
       ActiveRecord::Base.establish_connection(original.merge(database: database))
       connection = ActiveRecord::Base.connection

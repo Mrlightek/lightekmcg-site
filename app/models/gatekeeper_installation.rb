@@ -4,11 +4,11 @@ class GatekeeperInstallation < ApplicationRecord
   belongs_to :account, class_name: "User", optional: true
   belongs_to :pinned_release, class_name: "GatekeeperRelease", optional: true
   has_many :gatekeeper_update_targets, dependent: :restrict_with_error
-  validates :domain, presence: true, uniqueness: {scope: [:gatekeeper_node_id, :component]},
-    format: {with: /\A[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+\z/}, length: {maximum: 253}
-  validates :channel, inclusion: {in: %w[stable beta]}
-  validates :adapter, inclusion: {in: Gatekeeper::Fleet::Adapters::NAMES}
-  validates :component, format: {with: /\A[a-z][a-z0-9_-]{0,79}\z/}
+  validates :domain, presence: true, uniqueness: { scope: [ :gatekeeper_node_id, :component ] },
+    format: { with: /\A[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+\z/ }, length: { maximum: 253 }
+  validates :channel, inclusion: { in: %w[stable beta] }
+  validates :adapter, inclusion: { in: Gatekeeper::Fleet::Adapters::NAMES }
+  validates :component, format: { with: /\A[a-z][a-z0-9_-]{0,79}\z/ }
   validate :valid_profile
 
   def valid_profile

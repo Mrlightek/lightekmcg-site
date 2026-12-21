@@ -1,5 +1,5 @@
 Rails.application.routes.draw do
-  resources :it_service_assignments, only: [:index] do
+  resources :it_service_assignments, only: [ :index ] do
     post :respond, on: :member
     post :submit_completion, on: :member
     post :record_work, on: :member
@@ -18,13 +18,13 @@ Rails.application.routes.draw do
     get :diagnostic_report, on: :member
   end
   namespace :dashboard do
-    resources :it_managed_device_incidents, only: [:index] do
+    resources :it_managed_device_incidents, only: [ :index ] do
       post :approve_check, on: :collection
       post :cancel_check, on: :collection
       post :monitoring, on: :collection
       post :review, on: :collection
     end
-    resources :it_service_requests, only: [:index] do
+    resources :it_service_requests, only: [ :index ] do
       post :transition, on: :member
       post :assign_device, on: :member
       post :assign_technician, on: :member
@@ -69,7 +69,7 @@ Rails.application.routes.draw do
   get "/api/reservations/federation/studio/cpu/:key", to: "api/studio_compute#status"
   post "/api/reservations/federation/studio/cpu/:key/resume", to: "api/studio_compute#resume"
   post "/api/reservations/federation/studio/cpu/:key/cancel", to: "api/studio_compute#cancel"
-  get "/api/reservations/federation/studio/cpu/:key/files/:filename", to: "api/studio_compute#file", constraints: {filename: /movie\.mp4|scene\.blend|preview\.png/}, format: false
+  get "/api/reservations/federation/studio/cpu/:key/files/:filename", to: "api/studio_compute#file", constraints: { filename: /movie\.mp4|scene\.blend|preview\.png/ }, format: false
   post "/api/reservations/federation/connect/redeem", to: "api/connect_federation#redeem"
   post "/api/reservations/federation/connect/validate", to: "api/connect_federation#validate_session"
   scope "/dashboard/studio/editors/:kind", controller: "dashboard/studio_editors", as: :dashboard_studio_editor do
@@ -122,7 +122,7 @@ Rails.application.routes.draw do
   get "/dashboard/website/designs/starter-preview", to: "dashboard/website_designs#starter_preview", as: :dashboard_website_starter_preview
   patch "/dashboard/website/designs/branding", to: "dashboard/website_designs#update_branding", as: :dashboard_website_design_branding
   post "/dashboard/website/designs/start", to: "dashboard/website_designs#start", as: :start_dashboard_website_design
-  resources :studio_workstations,path:"/dashboard/studio/workstations",controller:"dashboard/studio_workstations",only:%i[create show destroy],as: :dashboard_studio_workstations do
+  resources :studio_workstations, path: "/dashboard/studio/workstations", controller: "dashboard/studio_workstations", only: %i[create show destroy], as: :dashboard_studio_workstations do
     member do
       get :status
       post :ticket
@@ -158,55 +158,55 @@ Rails.application.routes.draw do
   post "/dashboard/pwa/communities/:id/members", to: "dashboard/pwa#community_invite", as: :dashboard_pwa_community_members
   post "/dashboard/pwa/people", to: "dashboard/pwa#invite", as: :dashboard_pwa_people
   get "/dashboard/pwa/media/:kind/:id", to: "dashboard/pwa#media", as: :dashboard_pwa_media
-  get '/api/lightek/network/posts/:id', to: 'api/pwa_network#show'
-  post '/api/reservations/federation/pwa/publications', to: 'api/pwa_publications#create'
-  post '/api/lightek/pwa/member-email', to: 'api/pwa_email#create'
-  get '/member-email/confirm', to: 'member_emails#show', as: :confirm_member_email
-  post '/member-email/confirm', to: 'member_emails#create'
-  get '/api/lightek/pwa/backend-health', to: 'api/pwa_member_backends#health'
-  get '/api/lightek/pwa/member-backend', to: 'api/pwa_member_backends#show'
-  post '/api/lightek/pwa/member-backend', to: 'api/pwa_member_backends#create'
-  post '/api/lightek/pwa/member-backend/open', to: 'api/pwa_member_backends#open'
-  get '/pwa/member-session', to: 'pwa_member_sessions#create'
-  post '/api/reservations/federation/pwa/member-session', to: 'api/pwa_member_sessions#create'
-  get '/api/lightek/pwa/youtube/source', to: 'api/pwa_youtube#source'
-  get '/api/lightek/pwa/youtube/posts/:post_id', to: 'api/pwa_youtube#show'
-  post '/api/lightek/pwa/youtube/posts/:post_id/withdraw', to: 'api/pwa_youtube#withdraw'
-  post '/api/lightek/pwa/youtube/posts/:post_id', to: 'api/pwa_youtube#create'
-  post '/api/reservations/federation/pwa/youtube', to: 'api/pwa_youtube_federation#create'
-  get '/api/reservations/federation/pwa/youtube/:key', to: 'api/pwa_youtube_federation#show'
-  get '/api/lightek/pwa/creators/:profile_id', to: 'api/pwa_creator_support#show'
-  post '/api/lightek/pwa/creators/:profile_id/quote', to: 'api/pwa_creator_support#quote'
-  post '/api/lightek/pwa/creators/:profile_id/checkout', to: 'api/pwa_creator_support#checkout'
-  post '/api/lightek/pwa/creators/:profile_id/resume', to: 'api/pwa_creator_support#resume'
-  post '/api/lightek/pwa/creators/:profile_id/configure', to: 'api/pwa_creator_support#configure'
-  post '/api/lightek/pwa/creators/:profile_id/cancel', to: 'api/pwa_creator_support#cancel'
-  get '/api/lightek/pwa/creators/:profile_id/payments', to: 'api/pwa_creator_support#payments'
-  get '/api/lightek/pwa/creators/:profile_id/earnings', to: 'api/pwa_creator_support#earnings'
-  post '/api/lightek/pwa/creators/:profile_id/release', to: 'api/pwa_creator_support#release'
-  get '/api/lightek/pwa/membership', to: 'api/pwa_memberships#show'
-  post '/api/lightek/pwa/membership/checkout', to: 'api/pwa_memberships#create'
-  post '/api/lightek/pwa/membership/cancel', to: 'api/pwa_memberships#cancel'
-  post '/api/lightek/pwa/membership/view-earnings/:earning_id/release', to: 'api/pwa_memberships#release_views'
-  post '/dashboard/pwa/revenue/finalize-views', to: 'dashboard/pwa_revenue#finalize_views', as: :finalize_views_dashboard_pwa_revenue
-  post '/dashboard/pwa/revenue/fund-views/:batch_id', to: 'dashboard/pwa_revenue#fund_views', as: :fund_views_dashboard_pwa_revenue
-  post '/dashboard/pwa/revenue/pools/:pool_id/retry', to: 'dashboard/pwa_revenue#retry_pool', as: :retry_pool_dashboard_pwa_revenue
-  post '/dashboard/pwa/revenue/pool-routing', to: 'dashboard/pwa_revenue#configure_pool_routing', as: :routing_dashboard_pwa_revenue
-  post '/dashboard/pwa/revenue/pool-status/:pool_id', to: 'dashboard/pwa_revenue#set_pool_status', as: :status_dashboard_pwa_revenue_pool
-  post '/dashboard/pwa/revenue/pool-limit/:pool_id', to: 'dashboard/pwa_revenue#set_pool_account_limit', as: :limit_dashboard_pwa_revenue_pool
-  post '/dashboard/pwa/revenue/smallest-pool', to: 'dashboard/pwa_revenue#create_smallest_pool', as: :smallest_pool_dashboard_pwa_revenue
-  post '/dashboard/pwa/revenue/pools', to: 'dashboard/pwa_revenue#create_pool', as: :pools_dashboard_pwa_revenue
-  post '/dashboard/pwa/revenue/backends/:backend_id/retry', to: 'dashboard/pwa_revenue#retry_backend', as: :retry_backend_dashboard_pwa_revenue
-  post '/dashboard/pwa/revenue/backends/:backend_id/rollback', to: 'dashboard/pwa_revenue#rollback_backend', as: :rollback_backend_dashboard_pwa_revenue
-  get '/dashboard/pwa/revenue', to: 'dashboard/pwa_revenue#show', as: :dashboard_pwa_revenue
-  post '/dashboard/pwa/revenue/launch-settings', to: 'dashboard/pwa_revenue#configure_launch', as: :configure_launch_dashboard_pwa_revenue
-  post '/dashboard/pwa/revenue/payment-callbacks', to: 'dashboard/pwa_revenue#configure_webhook', as: :configure_webhook_dashboard_pwa_revenue
-  post '/dashboard/pwa/revenue/verify-youtube', to: 'dashboard/pwa_revenue#verify_youtube', as: :verify_youtube_dashboard_pwa_revenue
-  post '/dashboard/pwa/revenue/nevaeh/prepare', to: 'dashboard/pwa_revenue#prepare_nevaeh', as: :prepare_nevaeh_dashboard_pwa_revenue
-  post '/dashboard/pwa/revenue/nevaeh/train', to: 'dashboard/pwa_revenue#train_nevaeh', as: :train_nevaeh_dashboard_pwa_revenue
-  post '/dashboard/pwa/revenue/disable', to: 'dashboard/pwa_revenue#disable', as: :disable_dashboard_pwa_revenue
-  post '/dashboard/pwa/revenue/enable', to: 'dashboard/pwa_revenue#enable', as: :enable_dashboard_pwa_revenue
-  post '/dashboard/pwa/revenue/youtube', to: 'dashboard/pwa_revenue#import', as: :import_dashboard_pwa_revenue
+  get "/api/lightek/network/posts/:id", to: "api/pwa_network#show"
+  post "/api/reservations/federation/pwa/publications", to: "api/pwa_publications#create"
+  post "/api/lightek/pwa/member-email", to: "api/pwa_email#create"
+  get "/member-email/confirm", to: "member_emails#show", as: :confirm_member_email
+  post "/member-email/confirm", to: "member_emails#create"
+  get "/api/lightek/pwa/backend-health", to: "api/pwa_member_backends#health"
+  get "/api/lightek/pwa/member-backend", to: "api/pwa_member_backends#show"
+  post "/api/lightek/pwa/member-backend", to: "api/pwa_member_backends#create"
+  post "/api/lightek/pwa/member-backend/open", to: "api/pwa_member_backends#open"
+  get "/pwa/member-session", to: "pwa_member_sessions#create"
+  post "/api/reservations/federation/pwa/member-session", to: "api/pwa_member_sessions#create"
+  get "/api/lightek/pwa/youtube/source", to: "api/pwa_youtube#source"
+  get "/api/lightek/pwa/youtube/posts/:post_id", to: "api/pwa_youtube#show"
+  post "/api/lightek/pwa/youtube/posts/:post_id/withdraw", to: "api/pwa_youtube#withdraw"
+  post "/api/lightek/pwa/youtube/posts/:post_id", to: "api/pwa_youtube#create"
+  post "/api/reservations/federation/pwa/youtube", to: "api/pwa_youtube_federation#create"
+  get "/api/reservations/federation/pwa/youtube/:key", to: "api/pwa_youtube_federation#show"
+  get "/api/lightek/pwa/creators/:profile_id", to: "api/pwa_creator_support#show"
+  post "/api/lightek/pwa/creators/:profile_id/quote", to: "api/pwa_creator_support#quote"
+  post "/api/lightek/pwa/creators/:profile_id/checkout", to: "api/pwa_creator_support#checkout"
+  post "/api/lightek/pwa/creators/:profile_id/resume", to: "api/pwa_creator_support#resume"
+  post "/api/lightek/pwa/creators/:profile_id/configure", to: "api/pwa_creator_support#configure"
+  post "/api/lightek/pwa/creators/:profile_id/cancel", to: "api/pwa_creator_support#cancel"
+  get "/api/lightek/pwa/creators/:profile_id/payments", to: "api/pwa_creator_support#payments"
+  get "/api/lightek/pwa/creators/:profile_id/earnings", to: "api/pwa_creator_support#earnings"
+  post "/api/lightek/pwa/creators/:profile_id/release", to: "api/pwa_creator_support#release"
+  get "/api/lightek/pwa/membership", to: "api/pwa_memberships#show"
+  post "/api/lightek/pwa/membership/checkout", to: "api/pwa_memberships#create"
+  post "/api/lightek/pwa/membership/cancel", to: "api/pwa_memberships#cancel"
+  post "/api/lightek/pwa/membership/view-earnings/:earning_id/release", to: "api/pwa_memberships#release_views"
+  post "/dashboard/pwa/revenue/finalize-views", to: "dashboard/pwa_revenue#finalize_views", as: :finalize_views_dashboard_pwa_revenue
+  post "/dashboard/pwa/revenue/fund-views/:batch_id", to: "dashboard/pwa_revenue#fund_views", as: :fund_views_dashboard_pwa_revenue
+  post "/dashboard/pwa/revenue/pools/:pool_id/retry", to: "dashboard/pwa_revenue#retry_pool", as: :retry_pool_dashboard_pwa_revenue
+  post "/dashboard/pwa/revenue/pool-routing", to: "dashboard/pwa_revenue#configure_pool_routing", as: :routing_dashboard_pwa_revenue
+  post "/dashboard/pwa/revenue/pool-status/:pool_id", to: "dashboard/pwa_revenue#set_pool_status", as: :status_dashboard_pwa_revenue_pool
+  post "/dashboard/pwa/revenue/pool-limit/:pool_id", to: "dashboard/pwa_revenue#set_pool_account_limit", as: :limit_dashboard_pwa_revenue_pool
+  post "/dashboard/pwa/revenue/smallest-pool", to: "dashboard/pwa_revenue#create_smallest_pool", as: :smallest_pool_dashboard_pwa_revenue
+  post "/dashboard/pwa/revenue/pools", to: "dashboard/pwa_revenue#create_pool", as: :pools_dashboard_pwa_revenue
+  post "/dashboard/pwa/revenue/backends/:backend_id/retry", to: "dashboard/pwa_revenue#retry_backend", as: :retry_backend_dashboard_pwa_revenue
+  post "/dashboard/pwa/revenue/backends/:backend_id/rollback", to: "dashboard/pwa_revenue#rollback_backend", as: :rollback_backend_dashboard_pwa_revenue
+  get "/dashboard/pwa/revenue", to: "dashboard/pwa_revenue#show", as: :dashboard_pwa_revenue
+  post "/dashboard/pwa/revenue/launch-settings", to: "dashboard/pwa_revenue#configure_launch", as: :configure_launch_dashboard_pwa_revenue
+  post "/dashboard/pwa/revenue/payment-callbacks", to: "dashboard/pwa_revenue#configure_webhook", as: :configure_webhook_dashboard_pwa_revenue
+  post "/dashboard/pwa/revenue/verify-youtube", to: "dashboard/pwa_revenue#verify_youtube", as: :verify_youtube_dashboard_pwa_revenue
+  post "/dashboard/pwa/revenue/nevaeh/prepare", to: "dashboard/pwa_revenue#prepare_nevaeh", as: :prepare_nevaeh_dashboard_pwa_revenue
+  post "/dashboard/pwa/revenue/nevaeh/train", to: "dashboard/pwa_revenue#train_nevaeh", as: :train_nevaeh_dashboard_pwa_revenue
+  post "/dashboard/pwa/revenue/disable", to: "dashboard/pwa_revenue#disable", as: :disable_dashboard_pwa_revenue
+  post "/dashboard/pwa/revenue/enable", to: "dashboard/pwa_revenue#enable", as: :enable_dashboard_pwa_revenue
+  post "/dashboard/pwa/revenue/youtube", to: "dashboard/pwa_revenue#import", as: :import_dashboard_pwa_revenue
   get "/api/lightek/pwa/manifest", to: "api/lightek_pwa#manifest"
   get "/my/installations/packages/:product_id", to: "installations#full_package", as: :full_package_installations
   post "/my/installations/packages/:product_id", to: "installations#purchase_full_package"
@@ -365,8 +365,8 @@ end
   get "/dashboard/nevaeh/speech/:id", to: "dashboard/nevaeh_os#speech_status"
   delete "/dashboard/nevaeh/speech/:id", to: "dashboard/nevaeh_os#speech_cancel"
   get "/dashboard/nevaeh/speech/:id/audio", to: "dashboard/nevaeh_os#speech_audio"
-  get "/dashboard/nevaeh/speech/:id/playlist.m3u8", to: "dashboard/nevaeh_os#speech_playlist",format:false
-  get "/dashboard/nevaeh/speech/:id/segments/:position.ts", to: "dashboard/nevaeh_os#speech_segment",constraints:{position:/\d+/},format:false
+  get "/dashboard/nevaeh/speech/:id/playlist.m3u8", to: "dashboard/nevaeh_os#speech_playlist", format: false
+  get "/dashboard/nevaeh/speech/:id/segments/:position.ts", to: "dashboard/nevaeh_os#speech_segment", constraints: { position: /\d+/ }, format: false
   post "/dashboard/nevaeh/context", to: "dashboard/nevaeh_os#page_context"
   post "/dashboard/nevaeh/goals", to: "dashboard/nevaeh_os#goals"
   get "/dashboard/nevaeh/stage", to: "dashboard/nevaeh_os#stage"
@@ -516,7 +516,7 @@ get "/employee/nevaeh/capabilities/:key", to: "employee/nevaeh_capabilities#show
   resources :storyline_world_forges
   resources :storyline_arenas
   resources :storylines
-  #resources :dashboards
+  # resources :dashboards
   resources :supports, only: %i[index create] do
     member { patch :reply }
     member { patch :confirm_resolution }
@@ -527,7 +527,7 @@ get "/employee/nevaeh/capabilities/:key", to: "employee/nevaeh_capabilities#show
   resources :resellers
   resources :catalogs
   resources :homes
-  
+
 # Commercial portfolio (isolated from existing CMS and public routes)
 get "/commercial", to: "commercial#index", as: :commercial
 get "/commercial/enterprise", to: "commercial#enterprise", as: :commercial_enterprise
@@ -537,7 +537,7 @@ get "/commercial/media", to: "commercial#media", as: :commercial_media
 draw :media_website
 get "/robots.txt", to: "website_search_discovery#robots", format: false
 get "/sitemap.xml", to: "website_search_discovery#sitemap", format: false
-get "/", to: redirect("/site/home", status: 302),constraints: { host: /(?:www\.)?lightekmcg\.com/ }
+get "/", to: redirect("/site/home", status: 302), constraints: { host: /(?:www\.)?lightekmcg\.com/ }
 get "/", to: "gatekeeper/hosted_sites#show", constraints: ->(request) { Gatekeeper::Hosting::SiteRouting.match?(request.host) }
 get "/site/:slug", to: "gatekeeper/hosted_sites#show", constraints: ->(request) { Gatekeeper::Hosting::SiteRouting.match?(request.host) }
 get "/:slug", to: "gatekeeper/hosted_sites#show", constraints: ->(request) { Gatekeeper::Hosting::SiteRouting.page_match?(request) }
@@ -560,7 +560,7 @@ get "susu/pricing",    to: "susu_public#pricing",    as: :susu_pricing
 get "susu/onboarding", to: "susu_public#onboarding", as: :susu_onboarding
 
 # ── Gatekeeper ──────────────────────────────────────────────────────────────
-#Gatekeeper webhook for Stripe
+# Gatekeeper webhook for Stripe
 
 post "/susu_groups/:id/request_payout", to: "susu_groups#request_payout", as: :request_payout_susu_group
 
@@ -655,9 +655,9 @@ get "gatekeeper/search",
   as: :gatekeeper_search
 
 
-# ── Community preview ──────────────────────────────────────────────
-    
-    get "preview/community", 
+    # ── Community preview ──────────────────────────────────────────────
+
+    get "preview/community",
         to: "community_preview#index"
 
     get "preview/community/topic",
@@ -676,7 +676,7 @@ get "gatekeeper/search",
         to: "community_preview#admin"
 
 
-# ── Dymond CMS engine — main admin/ops dashboard ──────────────────────────────
+  # ── Dymond CMS engine — main admin/ops dashboard ──────────────────────────────
   # Lightek human control plane
   get "/dashboard/infrastructure",
       to: "dashboard/infrastructure#index",
@@ -881,7 +881,7 @@ get "/dashboard/bank", to: "dashboard/financial_operations#index", as: :dashboar
   delete "/dashboard/website/settings", to: "dashboard/website_workspaces#destroy"
   # END LIGHTEK ORGANIZED SETTINGS
 
-# BEGIN LIGHTEK WEBSITE DESIGNS
+  # BEGIN LIGHTEK WEBSITE DESIGNS
   get "/dashboard/website/designs", to: "dashboard/website_designs#index", as: :dashboard_website_designs
   post "/dashboard/website/portfolio", to: "dashboard/agency_portfolios#create", as: :dashboard_agency_portfolio
   get "/dashboard/website/portfolio/preview/:slug", to: "dashboard/agency_portfolios#preview", as: :preview_dashboard_agency_portfolio
@@ -894,9 +894,9 @@ get "/dashboard/bank", to: "dashboard/financial_operations#index", as: :dashboar
   get "/dashboard/website/designs/interactive-preview", to: "dashboard/website_designs#interactive_html", as: :interactive_dashboard_website_designs
   post "/dashboard/website/designs/upload", to: "dashboard/website_designs#upload_html", as: :upload_dashboard_website_designs
   patch "/dashboard/website/designs/fonts", to: "dashboard/website_designs#update_fonts", as: :fonts_dashboard_website_designs
-# END LIGHTEK WEBSITE DESIGNS
+  # END LIGHTEK WEBSITE DESIGNS
 
-# BEGIN LIGHTEK DESIGN STUDIO
+  # BEGIN LIGHTEK DESIGN STUDIO
   get "/dashboard/design-studio", to: "dashboard/design_studio#index", as: :dashboard_design_studio_index
   post "/dashboard/design-studio", to: "dashboard/design_studio#create", as: :create_dashboard_design_studio
   get "/dashboard/design-studio/:id/edit", to: "dashboard/design_studio#edit", as: :edit_dashboard_design_studio
@@ -1004,7 +1004,7 @@ post "/dashboard/live/prepare", to: "dashboard/live_broadcasts#prepare_show", as
 get "/dashboard/live", to: "dashboard/live_broadcasts#index", as: :dashboard_live
 post "/dashboard/live/sessions", to: "dashboard/live_broadcasts#create", as: :dashboard_live_sessions
 post "/dashboard/live/destination", to: "dashboard/live_broadcasts#destination", as: :dashboard_live_destination
-get "/dashboard/live/:id/recording", to: "dashboard/live_broadcasts#recording", as: :dashboard_live_recording, constraints: {id: /[0-9]+/}
+get "/dashboard/live/:id/recording", to: "dashboard/live_broadcasts#recording", as: :dashboard_live_recording, constraints: { id: /[0-9]+/ }
 
   get "/dashboard/system_logs", to: "dashboard/system_logs#index", as: :dashboard_system_logs
   draw :remote_support
@@ -1065,5 +1065,4 @@ get "manifest"       => "rails/pwa#manifest",       as: :pwa_manifest
   post "/api/nevaeh/knowledge/:client_key/solve", to: "api/nevaeh_knowledge#solve"
   post "/api/nevaeh/execute",
        to: "api/nevaeh#execute"
-
 end

@@ -103,7 +103,7 @@ class GatekeeperDeviceApiTest < ActionDispatch::IntegrationTest
       assert_response :not_found
 
       send_action("device_heartbeat")
-      assert_equal [check.id], response.parsed_body.fetch("maintenance_actions").pluck("id")
+      assert_equal [ check.id ], response.parsed_body.fetch("maintenance_actions").pluck("id")
       send_action("device_maintenance_report", **result)
       assert_response :success
       assert_equal "reported", check.reload.status
@@ -124,7 +124,7 @@ class GatekeeperDeviceApiTest < ActionDispatch::IntegrationTest
     ItServices::EndpointMaintenance.cancel!(device: @device, action_id: cancelled.id,
       actor: owner, owner_only: true)
 
-    [expired, cancelled].each do |check|
+    [ expired, cancelled ].each do |check|
       send_action("device_maintenance_report", action_id: check.id, nonce: check.request_nonce,
         result: { status: "ok", observation: "Platform: Linux" })
       assert_response :unprocessable_entity

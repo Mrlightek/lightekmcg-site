@@ -29,11 +29,11 @@ module NevaehOs
           Keep the documented control names, order and limits. State when the reference does not answer a detail.
           Give actionable steps when asked for a workflow. The application supplies the source citation.
         PROMPT
-        messages = [{ role: "user", content: JSON.generate(question: query, reference: source.fetch(:excerpt)) }]
+        messages = [ { role: "user", content: JSON.generate(question: query, reference: source.fetch(:excerpt)) } ]
         answer = complete(messages, system_prompt: prompt)
         return unless answer
 
-        response(answer, status: "grounded").merge("sources" => [source])
+        response(answer, status: "grounded").merge("sources" => [ source ])
       rescue Llm::ConnectionError, Llm::ResponseError => error
         log_unavailable(error)
         nil
@@ -41,7 +41,7 @@ module NevaehOs
 
       def draft(query, history: nil, &on_text)
         if NAME_QUESTION.match?(query.strip)
-          return {"text" => "I’m Nevaeh.", "status" => "identity", "draft" => false, "sources" => []}
+          return { "text" => "I’m Nevaeh.", "status" => "identity", "draft" => false, "sources" => [] }
         end
 
         messages = Array(history).last(3).flat_map do |turn|
@@ -96,16 +96,16 @@ module NevaehOs
         return incomplete("Choose a different sentence to revise and to keep.", attempted: false) if target == protected_index
 
         lines = sentences(previous.to_s)
-        if lines.length <= [target, protected_index].max
+        if lines.length <= [ target, protected_index ].max
           return incomplete("I need the original draft with both sentences to make that edit.", attempted: false)
         end
 
         mention = /(?<![[:alnum:]])#{Regexp.escape(phrase)}(?![[:alnum:]])/i
-        messages = [{
+        messages = [ {
           role: "user",
           content: "Draft: #{previous}\n\nRewrite only this sentence: #{lines[target]}\n" \
             "Include the exact phrase #{phrase.inspect}. Return one replacement sentence only."
-        }]
+        } ]
         candidate = complete(messages, system_prompt: system_prompt)
         replacement = sentences(candidate.to_s).find { |sentence| mention.match?(sentence) }
         unless replacement

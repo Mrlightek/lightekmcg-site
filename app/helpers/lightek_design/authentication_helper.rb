@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module LightekDesign
   module AuthenticationHelper
     def authentication_branding

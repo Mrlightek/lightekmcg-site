@@ -39,7 +39,7 @@ class StudioBroadcastChannelTest < ActionCable::Channel::TestCase
       attr_reader :received, :stopped
       def start! = self
       def append!(encoded:, sequence:)
-        @received = [encoded, sequence]
+        @received = [ encoded, sequence ]
         sequence
       end
       def stop! = @stopped = true
@@ -52,7 +52,7 @@ class StudioBroadcastChannelTest < ActionCable::Channel::TestCase
       assert_equal 0, transmissions.last["sequence"]
       perform :stop
     end
-    assert_equal ["Zml4dHVyZQ==", 0], encoder.received
+    assert_equal [ "Zml4dHVyZQ==", 0 ], encoder.received
     assert encoder.stopped
   end
   test "Restream channel checks out the relay provider at encoder start" do
@@ -64,7 +64,7 @@ class StudioBroadcastChannelTest < ActionCable::Channel::TestCase
     subscribe ticket: Studio::Live::Sessions.ticket(operation, user)
     original = Studio::Live::Destination.method(:output!)
     requested = nil
-    Studio::Live::Destination.define_singleton_method(:output!) { |operator, provider:| requested = [operator.id, provider]; "rtmp://live.restream.io/live/fixture-key" }
+    Studio::Live::Destination.define_singleton_method(:output!) { |operator, provider:| requested = [ operator.id, provider ]; "rtmp://live.restream.io/live/fixture-key" }
     encoder = Object.new
     def encoder.start! = self
     def encoder.stop!(**_) = nil
@@ -72,7 +72,7 @@ class StudioBroadcastChannelTest < ActionCable::Channel::TestCase
     encoded = nil
     Studio::Live::Encoder.define_singleton_method(:new) { |**args| encoded = args; encoder }
     perform :start
-    assert_equal [user.id, "restream"], requested
+    assert_equal [ user.id, "restream" ], requested
     assert_equal "rtmp://live.restream.io/live/fixture-key", encoded[:output]
     assert_equal false, encoded[:test]
     assert_equal "ready", transmissions.last["event"]
@@ -80,5 +80,4 @@ class StudioBroadcastChannelTest < ActionCable::Channel::TestCase
     Studio::Live::Destination.define_singleton_method(:output!, original) if original
     Studio::Live::Encoder.define_singleton_method(:new, constructor) if constructor
   end
-
 end

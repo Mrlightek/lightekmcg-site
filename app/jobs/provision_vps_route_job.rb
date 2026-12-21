@@ -24,7 +24,7 @@ class ProvisionVpsRouteJob < ApplicationJob
 
       network = IPAddr.new(ENV.fetch("TELNYX_SIM_IPV4_CIDR", "10.50.0.0/16"))
       unless UserEsim.host_ipv4?(ip) && network.ipv4? && network.include?(ip) &&
-          ![network.to_range.first.to_s, network.to_range.last.to_s].include?(ip)
+          ![ network.to_range.first.to_s, network.to_range.last.to_s ].include?(ip)
         raise Telnyx::WirelessClient::Error, "Telnyx SIM IP is outside the configured static subnet"
       end
 

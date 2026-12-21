@@ -35,7 +35,7 @@ module NevaehOs
       greeting = /\A(?:dear|hi|hello) (creators|everyone)[,!:.][ \t]*(?:\r?\n)*/i.match(source)
       body = greeting ? greeting.post_match.strip : source
       if body.empty?
-        return {"text" => REQUEST_SOURCE, "status" => "announcement_source_needed", "sources" => []}
+        return { "text" => REQUEST_SOURCE, "status" => "announcement_source_needed", "sources" => [] }
       end
 
       audience = request[:audience] || greeting&.[](1)&.downcase || "everyone"
@@ -51,12 +51,12 @@ module NevaehOs
         "greeting" => voice.generate(:greeting),
         "audience" => audience,
         "transition" => boilerplate ? voice.generate(:transition) : "",
-        "facts" => boilerplate ? boilerplate.post_match : body,
+        "facts" => boilerplate ? boilerplate.post_match : body
       }
       # Only the checked-in template is parsed. User facts are single-pass values.
       draft = Liquid::Template.parse(TEMPLATE, error_mode: :strict)
         .render!(fields, strict_variables: true, strict_filters: true).strip
-      {"text" => draft, "provider" => "rules", "draft" => true, "status" => "rules_draft", "sources" => []}
+      { "text" => draft, "provider" => "rules", "draft" => true, "status" => "rules_draft", "sources" => [] }
     end
   end
 end

@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module LightekMarketing
   # Tracks the provider-reported state. Inbox delivery is not public publication.
   class TiktokSubmissionLifecycle
@@ -11,7 +12,7 @@ module LightekMarketing
         data = TiktokVideoUpload.status!(connection: post.connection, publish_id: post.remote_id)
         status = data.fetch("status")
         raise TiktokVideoUpload::Invalid, "Unrecognized TikTok status" unless STATUSES.include?(status)
-        attrs = {submission_status: status, last_checked_at: Time.current}
+        attrs = { submission_status: status, last_checked_at: Time.current }
         case status
         when "PUBLISH_COMPLETE"
           attrs.merge!(status: "published", published_at: Time.current)

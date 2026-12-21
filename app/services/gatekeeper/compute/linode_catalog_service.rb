@@ -42,7 +42,7 @@ module Gatekeeper
           }
         end
 
-        priced.sort_by! { |plan| [plan["monthly_cents"] || 2**31, plan["memory"], plan["vcpus"]] }
+        priced.sort_by! { |plan| [ plan["monthly_cents"] || 2**31, plan["memory"], plan["vcpus"] ] }
 
         {
           "regions" => regions,

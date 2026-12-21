@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module NevaehIntelligences
   module Neural
     class TrainingJob < ApplicationJob

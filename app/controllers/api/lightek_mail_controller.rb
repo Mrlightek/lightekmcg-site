@@ -20,14 +20,14 @@ class Api::LightekMailController < ActionController::API
     key = request.headers["Idempotency-Key"].to_s
     raise ArgumentError, "Supply an Idempotency-Key for safe request retries." if key.blank?
     message = LightekMail::Submission.create!(account: account, idempotency_key: key,
-      attributes: params.permit(:from, :to, :subject, :text, :html, :template_id, to: [], cc: [], bcc: [], attachments: [:filename, :content_type, :data], variables: {}).to_h)
-    render json: {id: message.id, status: message.state, status_url: "/api/lightek-mail/messages/#{message.id}"}, status: :accepted
+      attributes: params.permit(:from, :to, :subject, :text, :html, :template_id, to: [], cc: [], bcc: [], attachments: [ :filename, :content_type, :data ], variables: {}).to_h)
+    render json: { id: message.id, status: message.state, status_url: "/api/lightek-mail/messages/#{message.id}" }, status: :accepted
   end
   def show
     account = authenticated_account
     return head :unauthorized unless account
     message = account.messages.find(params[:id])
-    render json: {id: message.id, status: message.state, accepted_by_smtp_at: message.submitted_at, error: message.error_message}
+    render json: { id: message.id, status: message.state, accepted_by_smtp_at: message.submitted_at, error: message.error_message }
   end
   def inbound
     return unless ingress_authenticated?
@@ -41,7 +41,7 @@ class Api::LightekMailController < ActionController::API
   end
   def routes
     return unless ingress_authenticated?
-    render json: {version: 2, authoritative: true, recipients: LightekMail::RecipientDirectory.addresses}
+    render json: { version: 2, authoritative: true, recipients: LightekMail::RecipientDirectory.addresses }
   end
   def feedback
     secret = ENV["LIGHTEK_MAIL_FEEDBACK_TOKEN"].to_s
@@ -77,6 +77,6 @@ class Api::LightekMailController < ActionController::API
   rescue LightekMail::Access::Denied
     nil
   end
-  def invalid(_error) = render(json: {error: "The message could not be accepted. Check mailbox readiness, quota, recipients and template fields."}, status: :unprocessable_entity)
+  def invalid(_error) = render(json: { error: "The message could not be accepted. Check mailbox readiness, quota, recipients and template fields." }, status: :unprocessable_entity)
   def not_found = head(:not_found)
 end

@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "digest"
 require "json"
 
@@ -52,7 +53,7 @@ module NevaehIntelligences
           { "id" => "release", "kind" => "approval", "task" => "Require human approval for any source promotion or production deployment" }
         ],
         "acceptance_criteria" => criteria,
-        "dependencies" => ["repository_inspection", "capability_registry_lookup", "knowledge_base_policy_lookup", "isolated_development_executor"],
+        "dependencies" => [ "repository_inspection", "capability_registry_lookup", "knowledge_base_policy_lookup", "isolated_development_executor" ],
         "gatekeeper" => { "authorization_required" => true, "scoped_execution_only" => true, "production_execution_allowed" => false, "human_release_approval_required" => true },
         "execution_enabled" => false,
         "planning_limits" => "This is a deterministic work breakdown, not AI reasoning, code generation, capability discovery, or an executable authorization."
@@ -74,12 +75,12 @@ module NevaehIntelligences
       criteria = order&.fetch("acceptance_criteria") || fields["acceptance_criteria"] || []
       raise Rejected, "invalid acceptance criteria" unless criteria.is_a?(Array) && criteria.all? { |v| v.is_a?(String) && v.present? }
       steps = [
-        {"id" => "inspect", "kind" => "analysis", "task" => "Inspect repository implementation and ticket dependencies"},
-        {"id" => "knowledge", "kind" => "analysis", "task" => "Review linked KB procedures and capability contracts"},
-        {"id" => "implement", "kind" => "controlled_development", "task" => "Execute the saved work order through Gatekeeper or escalate missing executor"},
-        {"id" => "verify", "kind" => "verification", "task" => "Verify each acceptance criterion against persisted implementation evidence"},
-        {"id" => "learn", "kind" => "review", "task" => "Record verified procedure in the existing Knowledge Base"},
-        {"id" => "close", "kind" => "review", "task" => "Resolve only after acceptance and Knowledge Base persistence succeed"}
+        { "id" => "inspect", "kind" => "analysis", "task" => "Inspect repository implementation and ticket dependencies" },
+        { "id" => "knowledge", "kind" => "analysis", "task" => "Review linked KB procedures and capability contracts" },
+        { "id" => "implement", "kind" => "controlled_development", "task" => "Execute the saved work order through Gatekeeper or escalate missing executor" },
+        { "id" => "verify", "kind" => "verification", "task" => "Verify each acceptance criterion against persisted implementation evidence" },
+        { "id" => "learn", "kind" => "review", "task" => "Record verified procedure in the existing Knowledge Base" },
+        { "id" => "close", "kind" => "review", "task" => "Resolve only after acceptance and Knowledge Base persistence succeed" }
       ]
       plan = {
         "schema_version" => VERSION, "status" => "planning_only", "ticket_id" => ticket.id,
@@ -88,8 +89,8 @@ module NevaehIntelligences
         "knowledge_article_ids" => knowledge_article_ids, "source_evidence" => source_evidence,
         "capability_resolution" => "unverified_requires_repository_and_registry_inspection",
         "dependencies" => fields.fetch("depends_on_ticket_ids", []), "steps" => steps,
-        "gatekeeper" => {"authorization_required" => true, "production_execution_allowed" => false,
-          "human_release_approval_required" => true}, "execution_enabled" => false
+        "gatekeeper" => { "authorization_required" => true, "production_execution_allowed" => false,
+          "human_release_approval_required" => true }, "execution_enabled" => false
       }
       # Reuse STUDIO-203's exact-match bridge; registry presence is not proof.
       if requirement.to_s.match?(/\A[a-z][a-z0-9_.-]*\z/)

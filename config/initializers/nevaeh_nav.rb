@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 # Nevaeh is a native DymondDash section; no separate sidebar or executable grants.
 Rails.application.config.after_initialize do
   next unless defined?(DymondDash::FeatureRegistry)

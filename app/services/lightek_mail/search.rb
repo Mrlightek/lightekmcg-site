@@ -20,7 +20,7 @@ module LightekMail
           scope = if scope.model.connection.adapter_name == "SQLite"
             scope.where("EXISTS (SELECT 1 FROM json_each(imported_labels) WHERE json_each.value = ?)", value)
           else
-            scope.where("imported_labels @> CAST(? AS jsonb)", [value].to_json)
+            scope.where("imported_labels @> CAST(? AS jsonb)", [ value ].to_json)
           end
         when "after", "before"
           begin
@@ -32,7 +32,7 @@ module LightekMail
         else
           words = token.delete_prefix('"').delete_suffix('"')
           escaped = "%#{ActiveRecord::Base.sanitize_sql_like(words.downcase)}%"
-          scope = scope.where("LOWER(subject) LIKE ? OR LOWER(from_address) LIKE ? OR LOWER(text_body) LIKE ?", *[escaped] * 3)
+          scope = scope.where("LOWER(subject) LIKE ? OR LOWER(from_address) LIKE ? OR LOWER(text_body) LIKE ?", *[ escaped ] * 3)
         end
       end
       scope

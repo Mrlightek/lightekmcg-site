@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 # Registers Clients in the dashboard nav — visible to employee/admin only,
 # via User#can_access_feature?(:employee_clients).
 Rails.application.config.after_initialize do

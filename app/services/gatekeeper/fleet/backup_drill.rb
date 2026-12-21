@@ -13,8 +13,8 @@ module Gatekeeper
           raise Rollouts::Invalid, "An eligible Docker installation with a recorded update snapshot is required" unless
             installation.adapter == "docker_compose" && installation.eligible? && Recovery.receipt(target)["backup_recorded"]
 
-          parameters = {"target_id" => target.id, "attempt" => target.attempts, "source_operation_id" => target.gatekeeper_operation_id,
-            "actor_id" => actor.id}
+          parameters = { "target_id" => target.id, "attempt" => target.attempts, "source_operation_id" => target.gatekeeper_operation_id,
+            "actor_id" => actor.id }
           operation = GatekeeperOperation.find_by(gatekeeper_node: installation.gatekeeper_node,
             capability: CAPABILITY, parameters: parameters, status: %w[queued running succeeded])
           unless operation
@@ -23,7 +23,7 @@ module Gatekeeper
               requested_by: "user:#{actor.id}", status: "queued")
           end
           BackupDrillJob.perform_later(operation.id) if operation.status == "queued"
-          {"operation_id" => operation.id, "target_id" => target.id, "status" => operation.status}
+          { "operation_id" => operation.id, "target_id" => target.id, "status" => operation.status }
         end
       end
 
@@ -43,7 +43,7 @@ module Gatekeeper
           end
 
           operation.update!(status: "running", started_at: Time.current)
-          {"domain" => installation.domain, "target_id" => target.id, "attempt" => target.attempts}
+          { "domain" => installation.domain, "target_id" => target.id, "attempt" => target.attempts }
         end
         result = Transport.run!(node: operation.gatekeeper_node, domain: payload.fetch("domain"), requested_by: operation.requested_by,
           operation_id: operation.id, payload: payload.dup, script_name: "verify_fleet_backup.py")

@@ -18,8 +18,8 @@ module Gatekeeper
           environment: Rails.env,
           purpose: "node_bootstrap",
           access_policy: {
-            "consumers" => ["Gatekeeper::Compute::ProvisioningExecutionService", "Gatekeeper::WebsiteDeployment"],
-            "purposes" => ["provision_node", "node_bootstrap"]
+            "consumers" => [ "Gatekeeper::Compute::ProvisioningExecutionService", "Gatekeeper::WebsiteDeployment" ],
+            "purposes" => [ "provision_node", "node_bootstrap" ]
           },
           metadata: {
             "node_label" => label,

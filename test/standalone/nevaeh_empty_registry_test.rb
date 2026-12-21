@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "minitest/autorun"
 require "tmpdir"
 require "fileutils"
@@ -24,7 +25,7 @@ class NevaehEmptyRegistryTest < Minitest::Test
       File.write(File.join(directory, ".gitkeep"), "")
       assert_equal [], Console.list(root: root)
       Registry.create(root: root, key: "studio.project.create", write: true)
-      assert_equal [{"key" => "studio.project.create", "valid" => true, "jobs" => 0}], Console.list(root: root)
+      assert_equal [ { "key" => "studio.project.create", "valid" => true, "jobs" => 0 } ], Console.list(root: root)
     end
   end
 

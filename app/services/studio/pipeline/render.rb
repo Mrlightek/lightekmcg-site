@@ -12,7 +12,7 @@ module Studio
         File.open(path, "rb") do |io|
           magic, version, size, chunk, type = io.read(20).unpack("a4VVVa4")
           raise ArgumentError, "Invalid GLB" unless magic == "glTF" && version == 2 && size == io.size &&
-            type == "JSON" && chunk.between?(4, [size - 20, 32.megabytes].min)
+            type == "JSON" && chunk.between?(4, [ size - 20, 32.megabytes ].min)
           Array(JSON.parse(io.read(chunk))["animations"]).map.with_index do |animation, index|
             animation["name"].presence || "Anim_#{index}"
           end
@@ -60,22 +60,22 @@ module Studio
             clips = self.class.clips(asset)
             raise ArgumentError, "Animation clip is unavailable for #{asset.name}" unless clip.nil? || (clip.is_a?(String) && clips.include?(clip))
             loop_animation = row.fetch("loopAnimation", true)
-            raise ArgumentError, "loopAnimation must be true or false" unless [true, false].include?(loop_animation)
+            raise ArgumentError, "loopAnimation must be true or false" unless [ true, false ].include?(loop_animation)
             scale = vector(row.fetch("scale"), min: 0.01, max: 100)
             blobs[asset.id] = asset.proxy.blob
-            {"id" => "object-#{index + 1}", "glbPath" => "asset-#{asset.id}.glb", "position" => vector(row.fetch("position")),
+            { "id" => "object-#{index + 1}", "glbPath" => "asset-#{asset.id}.glb", "position" => vector(row.fetch("position")),
               "rotationEulerDeg" => vector(row.fetch("rotationEulerDeg")), "scale" => scale,
-              "animationClip" => clip, "loopAnimation" => loop_animation}
+              "animationClip" => clip, "loopAnimation" => loop_animation }
           end
           raise ArgumentError, "Render sources exceed 250 MB" if blobs.values.uniq.sum(&:byte_size) > 250.megabytes
           project = StudioProject.find_or_create_by!(owner: @access.user, site: @access.site, name: "Pipeline Hub")
           operation = project.studio_operations.create!(status: "pending", operation_type: "render", provider: "blender",
-            capability: CAPABILITY, intent: {"user_id" => @access.user.id}, cost_quote: {},
-            metadata: {"pipeline_request" => render_key, "asset_blobs" => blobs.transform_values(&:id)},
-            manifest: {"sceneId" => "pipeline-#{render_key}", "renderEngine" => engine, "lightingPreset" => lighting,
-              "resolution" => [width, height], "fps" => fps, "durationSeconds" => seconds,
-              "camera" => {"position" => position, "target" => target, "fov" => number(camera.fetch("fov"), 10, 120)},
-              "objects" => rows})
+            capability: CAPABILITY, intent: { "user_id" => @access.user.id }, cost_quote: {},
+            metadata: { "pipeline_request" => render_key, "asset_blobs" => blobs.transform_values(&:id) },
+            manifest: { "sceneId" => "pipeline-#{render_key}", "renderEngine" => engine, "lightingPreset" => lighting,
+              "resolution" => [ width, height ], "fps" => fps, "durationSeconds" => seconds,
+              "camera" => { "position" => position, "target" => target, "fov" => number(camera.fetch("fov"), 10, 120) },
+              "objects" => rows })
           operation.layer_sources.attach(blobs.values.uniq)
           created = true
         end

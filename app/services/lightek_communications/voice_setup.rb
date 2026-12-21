@@ -67,7 +67,7 @@ module LightekCommunications
 
       slug = "voice-setup-order-#{order.id}"
       LightekVault::Service.store!(name: "Voice setup order ##{order.id}", slug: slug, payload: payload,
-        purpose: PURPOSE, access_policy: { "consumers" => [name], "purposes" => [PURPOSE] },
+        purpose: PURPOSE, access_policy: { "consumers" => [ name ], "purposes" => [ PURPOSE ] },
         requested_by: peer ? "voice-checkout:#{peer.id}" : "full-package-checkout:#{buyer.id}")
       slug
     rescue LightekVault::MasterKey::ConfigurationError

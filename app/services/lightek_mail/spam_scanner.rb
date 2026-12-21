@@ -32,7 +32,7 @@ module LightekMail
       action = result.fetch("action")
       score = Float(result.fetch("score"))
       raise Unavailable, "Invalid spam scanner response." unless score.finite? && %w[no\ action greylist add\ header rewrite\ subject soft\ reject reject discard quarantine].include?(action)
-      {"action" => action, "score" => score, "dkim_domains" => dkim_domains(result, raw)}
+      { "action" => action, "score" => score, "dkim_domains" => dkim_domains(result, raw) }
     rescue KeyError, JSON::ParserError, ArgumentError, TypeError, SocketError, IOError, SystemCallError, Timeout::Error
       raise Unavailable, "Spam scanner unavailable; no SMTP submission attempted."
     end

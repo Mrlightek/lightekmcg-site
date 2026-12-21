@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "test_helper"
 require "tmpdir"
 require "json"
@@ -15,10 +16,10 @@ class AcceptanceEvidenceV7aTest < ActiveSupport::TestCase
       File.write(svc, "# service\n")
       File.write(job, "# job\n")
       hash = ->(file) { Digest::SHA256.file(file).hexdigest }
-      trace = {"ticket_id" => 17, "tracking_key" => "STUDIO-203", "capability_key" => "test.normalize", "acceptance_criteria" => ["Build correct feature"], "generator_manifest_sha256" => hash.call(File.join(base, "manifest.json"))}
-      unit = {"template" => "metadata.normalize.v1", "capability" => "test.normalize", "service_unit_tests_passed" => true, "artifact_sha256" => {"services/metadata_normalizer.rb" => hash.call(svc), "jobs/metadata_normalization_job.rb" => hash.call(job)}}
-      integration = {"template" => "metadata.normalize.v1", "ticket_id" => 17, "capability" => "test.normalize", "service_sha256" => hash.call(svc), "job_sha256" => hash.call(job), "job_integration_verified" => true}
-      {"ticket_traceability.json" => trace, "reviewed_candidate/verification.json" => unit, "reviewed_candidate/job_verification.json" => integration}.each do |relative, data|
+      trace = { "ticket_id" => 17, "tracking_key" => "STUDIO-203", "capability_key" => "test.normalize", "acceptance_criteria" => [ "Build correct feature" ], "generator_manifest_sha256" => hash.call(File.join(base, "manifest.json")) }
+      unit = { "template" => "metadata.normalize.v1", "capability" => "test.normalize", "service_unit_tests_passed" => true, "artifact_sha256" => { "services/metadata_normalizer.rb" => hash.call(svc), "jobs/metadata_normalization_job.rb" => hash.call(job) } }
+      integration = { "template" => "metadata.normalize.v1", "ticket_id" => 17, "capability" => "test.normalize", "service_sha256" => hash.call(svc), "job_sha256" => hash.call(job), "job_integration_verified" => true }
+      { "ticket_traceability.json" => trace, "reviewed_candidate/verification.json" => unit, "reviewed_candidate/job_verification.json" => integration }.each do |relative, data|
         File.write(File.join(base, relative), JSON.generate(data))
       end
       yield base

@@ -12,10 +12,10 @@ module ProjectTracking
       )
 
     PRIORITY_MAP = {
-      "P0" => ["critical", 10],
-      "P1" => ["high", 8],
-      "P2" => ["medium", 5],
-      "P3" => ["low", 3]
+      "P0" => [ "critical", 10 ],
+      "P1" => [ "high", 8 ],
+      "P2" => [ "medium", 5 ],
+      "P3" => [ "low", 3 ]
     }.freeze
 
     STATUS_MAP = {
@@ -205,10 +205,8 @@ module ProjectTracking
           ticket,
           item
         )
-      elsif (
-        previous_status.present? &&
+      elsif previous_status.present? &&
         previous_status != ticket.status
-      )
         stats[:status_changed] += 1
 
         ticket.log!(
@@ -278,11 +276,9 @@ module ProjectTracking
         #
         # For a future transition from active → resolved,
         # record the actual sync-time resolution.
-        if (
-          !new_record &&
+        if !new_record &&
           previous_status != "resolved" &&
           ticket.resolved_at.blank?
-        )
           ticket.resolved_at =
             Time.current
         end

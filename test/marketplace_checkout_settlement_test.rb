@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require_relative "marketplace_acceptance_test"
 require "ostruct"
 
@@ -20,7 +21,7 @@ class MarketplaceCheckoutSettlementTest < ActiveSupport::TestCase
 
   def checkout(overrides = {}, interval: "monthly", **keyword_overrides)
     overrides = overrides.merge(keyword_overrides)
-    listing = create_marketplace_product({billing: "both", monthly_price: "29", annual_price: "290", setup_fee: "5"}.merge(overrides))
+    listing = create_marketplace_product({ billing: "both", monthly_price: "29", annual_price: "290", setup_fee: "5" }.merge(overrides))
     result = nil
     with_order_dispatch do
       result = DymondBank::Checkout.purchase(offer: listing.offer, customer: marketplace_actor("client"), interval: interval)
@@ -51,14 +52,14 @@ class MarketplaceCheckoutSettlementTest < ActiveSupport::TestCase
     event = OpenStruct.new(type: type, data: OpenStruct.new(object: session))
     yield event, txn if block_given?
     DymondBank::StripeWebhookService.process!(event)
-    [event, txn]
+    [ event, txn ]
   end
 
   test "monthly invoice includes setup and first month" do
     order = checkout
     assert_equal 3400, order.amount_cents
     assert_equal 3400, order.invoice.total_cents
-    assert_equal [500,2900], order.invoice.line_items.order(:id).pluck(:unit_price_cents)
+    assert_equal [ 500, 2900 ], order.invoice.line_items.order(:id).pluck(:unit_price_cents)
     assert_equal "pending", order.status
     assert_equal "unpaid", order.subscription.status
   end
@@ -156,7 +157,7 @@ class MarketplaceCheckoutSettlementTest < ActiveSupport::TestCase
 
   test "invalid billing interval creates no billing records" do
     listing = create_marketplace_product
-    assert_no_difference ["DymondBank::Purchase.count", "DymondBank::Invoice.count", "DymondBank::Subscription.count"] do
+    assert_no_difference [ "DymondBank::Purchase.count", "DymondBank::Invoice.count", "DymondBank::Subscription.count" ] do
       result = DymondBank::Checkout.purchase(offer: listing.offer, customer: marketplace_actor("client"), interval: "bogus")
       refute result[:ok]
     end
@@ -215,5 +216,4 @@ class MarketplaceCheckoutSettlementTest < ActiveSupport::TestCase
     assert_equal true, order.provision_spec.dig("marketplace_delivery", "activation_required")
     refute order.provisioned?
   end
-
 end

@@ -16,11 +16,11 @@ module Gatekeeper
         template = GatekeeperApplicationTemplate.create!(name: attributes.fetch("name"), preview_domain: attributes["preview_domain"],
           kind: "docker", lightek_application: true, build_status: "queued", source_ref: ref, enabled: false, rails_database: true, rails_worker: true,
           credential_slug: attributes["credential_slug"], container_port: 3000)
-        identity = {"source_sha" => sha, "repository_id" => config.fetch("repository_id"),
-          "audience" => "#{config.fetch('callback_url')}/#{template.id}/#{SecureRandom.hex(16)}"}
+        identity = { "source_sha" => sha, "repository_id" => config.fetch("repository_id"),
+          "audience" => "#{config.fetch('callback_url')}/#{template.id}/#{SecureRandom.hex(16)}" }
         template.update!(build_identity: identity)
         client.call(:post, "/repos/#{REPOSITORY}/actions/workflows/customer-release.yml/dispatches",
-          body: {ref: ref, inputs: {template_id: template.id.to_s, callback_url: config.fetch("callback_url"), callback_audience: identity.fetch("audience")}})
+          body: { ref: ref, inputs: { template_id: template.id.to_s, callback_url: config.fetch("callback_url"), callback_audience: identity.fetch("audience") } })
         template
       rescue StandardError
         template&.update!(build_status: "failed", enabled: false)

@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "test_helper"
 require "json"
 require "stringio"
@@ -9,7 +10,7 @@ class CliV7aTest < ActiveSupport::TestCase
   def invoke(*argv)
     out, err = StringIO.new, StringIO.new
     code = NevaehIntelligences::CliV7a.run(argv, out: out, err: err)
-    [code, out.string, err.string]
+    [ code, out.string, err.string ]
   end
 
   def test_help_lists_documented_commands

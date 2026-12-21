@@ -8,8 +8,8 @@ module LightekMail
     LIFETIME = 30.minutes
     EMAIL_COLUMN = /\Ae-?mail \d+ - value\z/
     PHONE_COLUMN = /\Aphone \d+ - value\z/
-    NAME_COLUMNS = ["first name", "middle name", "last name"].freeze
-    LEGACY_NAME_COLUMNS = ["given name", "additional name", "family name"].freeze
+    NAME_COLUMNS = [ "first name", "middle name", "last name" ].freeze
+    LEGACY_NAME_COLUMNS = [ "given name", "additional name", "family name" ].freeze
 
     module_function
 
@@ -35,7 +35,7 @@ module LightekMail
           keys.add(key)
           emails.merge(addresses)
         end
-        [contact, exists]
+        [ contact, exists ]
       end
     end
 
@@ -59,11 +59,11 @@ module LightekMail
         if preview.team_mailbox
           preview.team_mailbox.update!(
             contacts_imported_at: created + skipped > 0 ? Time.current : preview.team_mailbox.contacts_imported_at,
-            contacts_import_result: {imported: created, skipped: skipped, unreadable: preview.invalid_rows}
+            contacts_import_result: { imported: created, skipped: skipped, unreadable: preview.invalid_rows }
           )
         end
         preview.destroy!
-        [created, skipped]
+        [ created, skipped ]
       end
     end
 
@@ -88,15 +88,15 @@ module LightekMail
         name = full_name(row)
         emails = field_values(row, EMAIL_COLUMN, "email")
         phones = field_values(row, PHONE_COLUMN, "phone")
-        labels = [row["labels"], row["group membership"]].compact.flat_map { |value| value.split(/\s*:::\s*/) }
+        labels = [ row["labels"], row["group membership"] ].compact.flat_map { |value| value.split(/\s*:::\s*/) }
         fields = normalize(name: name, emails: emails, phones: phones, labels: labels)
         addresses = fields.fetch("emails").map(&:downcase).sort
-        identity = addresses.empty? ? [fields.fetch("name").downcase, fields.fetch("phones").sort] : addresses
+        identity = addresses.empty? ? [ fields.fetch("name").downcase, fields.fetch("phones").sort ] : addresses
         fields.merge("import_key" => Digest::SHA256.hexdigest(identity.to_json))
       rescue ArgumentError
         nil
       end
-      [contacts, table.size - contacts.size]
+      [ contacts, table.size - contacts.size ]
     rescue CSV::MalformedCSVError
       raise ArgumentError, "The file is not a valid CSV."
     end
@@ -108,12 +108,12 @@ module LightekMail
       labels = clean_list(labels)
       emails = emails.uniq(&:downcase)
       if name.length > 200 || name.match?(/[[:cntrl:]]/) || emails.any? { |value| !Contact.valid_email?(value) } ||
-          [emails, phones, labels].any? { |values| values.size > 25 || values.any? { |value| value.length > 254 || value.match?(/[[:cntrl:]]/) } } ||
+          [ emails, phones, labels ].any? { |values| values.size > 25 || values.any? { |value| value.length > 254 || value.match?(/[[:cntrl:]]/) } } ||
           (name.empty? && emails.empty? && phones.empty?)
         raise ArgumentError, "Enter a name, email address, or phone number using valid contact details."
       end
 
-      {"name" => name, "emails" => emails, "phones" => phones, "labels" => labels}
+      { "name" => name, "emails" => emails, "phones" => phones, "labels" => labels }
     end
 
     def clean_list(values)
@@ -129,7 +129,7 @@ module LightekMail
 
       values = NAME_COLUMNS.filter_map { |column| row[column].to_s.strip.presence }
       values = LEGACY_NAME_COLUMNS.filter_map { |column| row[column].to_s.strip.presence } if values.empty?
-      [row["name prefix"], *values, row["name suffix"]].filter_map { |value| value.to_s.strip.presence }.join(" ")
+      [ row["name prefix"], *values, row["name suffix"] ].filter_map { |value| value.to_s.strip.presence }.join(" ")
     end
   end
 end

@@ -1,4 +1,4 @@
-require_relative '../concerns/growth_attributed'
+require_relative "../concerns/growth_attributed"
 # frozen_string_literal: true
 module LightekCommerce
   class Order < ApplicationRecord
@@ -8,13 +8,13 @@ module LightekCommerce
     attr_readonly :buyer_fee_snapshot, :discount_cents, :discount_name, :shipping_discount_cents, :gift_recipient_email, :gift_deliver_at
 
     def storefront_buyer_attributes
-      has_attribute?(:storefront_buyer_id) ? {storefront_buyer_id: storefront_buyer_id} : {}
+      has_attribute?(:storefront_buyer_id) ? { storefront_buyer_id: storefront_buyer_id } : {}
     end
 
     def managed_gift_delivery? = has_attribute?(:gift_recipient_email) && gift_recipient_email.present?
 
-    def gift_card_purchase? = purpose == 'gift_card_purchase'
-    def gift_card_redemption? = purpose == 'gift_card_redemption'
+    def gift_card_purchase? = purpose == "gift_card_purchase"
+    def gift_card_redemption? = purpose == "gift_card_redemption"
     def gift_scope = self[:gift_store_scope].presence || "site-#{site_id}"
 
     def gift_applied = has_attribute?(:gift_applied_cents) ? self[:gift_applied_cents].to_i : 0
@@ -25,7 +25,7 @@ module LightekCommerce
     def shipping_discount_amount = has_attribute?(:shipping_discount_cents) ? self[:shipping_discount_cents].to_i : 0
     def quoted_shipping_charge_cents = shipping_quote&.customer_price_cents.to_i - shipping_discount_amount
 
-    after_update_commit :queue_buyer_fee_reversal, if: -> { saved_change_to_status? && status == 'refunded' }
+    after_update_commit :queue_buyer_fee_reversal, if: -> { saved_change_to_status? && status == "refunded" }
 
     def queue_buyer_fee_reversal
       return unless payment_provider != "network" && transfer_reversal_required? && merchant_transfer_ref.present? && defined?(BuyerFeeReversalJob)
@@ -41,7 +41,7 @@ module LightekCommerce
     end
 
     def buyer_fee_cents
-      buyer_fee_breakdown.fetch('network_cents', 0) + buyer_fee_breakdown.fetch('processor_reserve_cents', 0)
+      buyer_fee_breakdown.fetch("network_cents", 0) + buyer_fee_breakdown.fetch("processor_reserve_cents", 0)
     end
 
     scope :visible, -> { where(deleted_at: nil) }
@@ -62,10 +62,10 @@ module LightekCommerce
     end
     has_many :items, class_name: "LightekCommerce::OrderItem", dependent: :restrict_with_error
     STATUSES = %w[pending_payment paid fulfilled canceled partially_refunded refunded].freeze
-    has_many :refunds, class_name: 'LightekCommerce::Refund', dependent: :restrict_with_error
-    validates :status, inclusion: {in: STATUSES}
-    validates :customer_email, presence: true, format: {with: URI::MailTo::EMAIL_REGEXP}
-    validates :currency, inclusion: {in: %w[usd]}
-    validates :total_cents, numericality: {only_integer: true, greater_than_or_equal_to: 0}
+    has_many :refunds, class_name: "LightekCommerce::Refund", dependent: :restrict_with_error
+    validates :status, inclusion: { in: STATUSES }
+    validates :customer_email, presence: true, format: { with: URI::MailTo::EMAIL_REGEXP }
+    validates :currency, inclusion: { in: %w[usd] }
+    validates :total_cents, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
   end
 end

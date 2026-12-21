@@ -11,7 +11,7 @@ module Studio
 
         counter = connection.quote_column_name(metric)
         table = quoted_table_name
-        upsert_all([{ site_id: site_id, channel_key: channel_key.to_s, day: Time.current.utc.to_date, metric => amount }],
+        upsert_all([ { site_id: site_id, channel_key: channel_key.to_s, day: Time.current.utc.to_date, metric => amount } ],
           unique_by: :idx_broadcast_delivery_usage,
           on_duplicate: Arel.sql("#{counter} = #{table}.#{counter} + excluded.#{counter}"))
       end

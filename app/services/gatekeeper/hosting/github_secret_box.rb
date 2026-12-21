@@ -19,7 +19,7 @@ module Gatekeeper
         key = Base64.strict_decode64(public_key)
         raise GithubClient::Error, "Invalid GitHub encryption public key" unless key.bytesize == 32
         encrypted = "\0".b * (value.bytesize + 48)
-        seal = Fiddle::Function.new(library["crypto_box_seal"], [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP, Fiddle::TYPE_LONG_LONG, Fiddle::TYPE_VOIDP], Fiddle::TYPE_INT)
+        seal = Fiddle::Function.new(library["crypto_box_seal"], [ Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP, Fiddle::TYPE_LONG_LONG, Fiddle::TYPE_VOIDP ], Fiddle::TYPE_INT)
         raise GithubClient::Error, "GitHub secret encryption failed" unless seal.call(encrypted, value, value.bytesize, key) == 0
         Base64.strict_encode64(encrypted)
       end

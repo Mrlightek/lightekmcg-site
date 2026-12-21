@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module LightekMarketplace
   # Stable, versioned fulfillment contract shared by the product editor and
   # delivery. A category organizes products; a blueprint specifies execution.

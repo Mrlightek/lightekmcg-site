@@ -39,7 +39,7 @@ class Dashboard::SharedDrivesController < Dashboard::SharedWorkspaceController
     attrs = params.require(:entry).permit(:name, :parent_id, :upload)
     folder = @drive.entries.where(folder: true).find(attrs[:parent_id]) if attrs[:parent_id].present?
     upload = attrs[:upload]
-    raise ArgumentError, 'Choose a file up to 25 MB.' if upload && (!upload.respond_to?(:original_filename) || upload.size > 25.megabytes)
+    raise ArgumentError, "Choose a file up to 25 MB." if upload && (!upload.respond_to?(:original_filename) || upload.size > 25.megabytes)
 
     @drive.with_lock do
       raise LightekPeople::Access::Denied unless @drive.editable_by?(current_user)
@@ -59,7 +59,7 @@ class Dashboard::SharedDrivesController < Dashboard::SharedWorkspaceController
       parent = @drive.entries.where(folder: true).find(attrs[:parent_id]) if attrs[:parent_id].present?
       ancestor = parent
       while ancestor
-        raise ArgumentError, 'A folder cannot be moved into itself or one of its subfolders.' if ancestor.id == entry.id
+        raise ArgumentError, "A folder cannot be moved into itself or one of its subfolders." if ancestor.id == entry.id
 
         ancestor = ancestor.parent
       end
@@ -72,7 +72,7 @@ class Dashboard::SharedDrivesController < Dashboard::SharedWorkspaceController
     entry = @drive.entries.where(folder: false).find(params[:entry_id])
     raise ActiveRecord::RecordNotFound unless entry.upload.attached?
 
-    send_data entry.upload.download, filename: entry.name, type: 'application/octet-stream', disposition: 'attachment'
+    send_data entry.upload.download, filename: entry.name, type: "application/octet-stream", disposition: "attachment"
   end
 
   def grant
@@ -83,7 +83,7 @@ class Dashboard::SharedDrivesController < Dashboard::SharedWorkspaceController
     user = @workspace.roster.where.not(id: @employer.id).find(attrs[:user_id])
     @drive.with_lock do
       scope = @drive.members.where(user: user)
-      role == 'remove' ? scope.delete_all : (scope.first || scope.new).update!(role: role)
+      role == "remove" ? scope.delete_all : (scope.first || scope.new).update!(role: role)
     end
     redirect_to dashboard_shared_drive_path(@drive, employer_id: @employer.id), status: :see_other
   end
@@ -100,6 +100,6 @@ class Dashboard::SharedDrivesController < Dashboard::SharedWorkspaceController
   end
 
   def search(scope, query)
-    scope.where('LOWER(name) LIKE ?', "%#{ActiveRecord::Base.sanitize_sql_like(query.downcase)}%")
+    scope.where("LOWER(name) LIKE ?", "%#{ActiveRecord::Base.sanitize_sql_like(query.downcase)}%")
   end
 end

@@ -2,7 +2,6 @@
 
 class RegisterLightekSocialReversibleCapabilities <
       ActiveRecord::Migration[8.0]
-
   SLUGS =
     %w[
       social.unfollow

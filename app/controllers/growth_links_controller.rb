@@ -5,12 +5,12 @@ class GrowthLinksController < ApplicationController
   def show
     site = DymondSite::Site.find_by!(host: request.host.downcase)
     link = LightekGrowth::Link.where(site: site, enabled: true).find_by!(token: params[:token])
-    LightekAgency::PackagePolicy.authorize!(site.tenant, 'marketing')
-    response.set_header('Cache-Control', 'private, no-store')
-    response.set_header('Referrer-Policy', 'no-referrer')
-    unless request.head? || request.headers['DNT'] == '1' || request.headers['Sec-GPC'] == '1'
+    LightekAgency::PackagePolicy.authorize!(site.tenant, "marketing")
+    response.set_header("Cache-Control", "private, no-store")
+    response.set_header("Referrer-Policy", "no-referrer")
+    unless request.head? || request.headers["DNT"] == "1" || request.headers["Sec-GPC"] == "1"
       visit = LightekGrowth::Tracking.capture!(link: link, cookies: cookies, secure: request.ssl?)
-      if link.label == 'Demo walkthrough'
+      if link.label == "Demo walkthrough"
         LightekGrowth::DemoCampaign.record_exposure!(link, visit)
       end
     end

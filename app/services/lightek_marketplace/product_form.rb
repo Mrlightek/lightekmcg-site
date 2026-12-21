@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "bigdecimal"
 module LightekMarketplace
   # One editing surface; each saved version owns its billing records so existing
@@ -31,20 +32,20 @@ module LightekMarketplace
     attribute :position, :integer, default: 0
     attribute :revision, :integer, default: 0
     attr_reader :listing
-    validates :name, presence: true, length: {maximum: 160}
-    validates :description, presence: true, length: {maximum: 1200}
-    validates :category, inclusion: {in: ->(_) { DymondCatalog::MarketplaceListing.category_labels.keys }}
-    validates :billing, inclusion: {in: %w[monthly annual both once free]}
-    validates :delivery, inclusion: {in: %w[manual website access compute]}
+    validates :name, presence: true, length: { maximum: 160 }
+    validates :description, presence: true, length: { maximum: 1200 }
+    validates :category, inclusion: { in: ->(_) { DymondCatalog::MarketplaceListing.category_labels.keys } }
+    validates :billing, inclusion: { in: %w[monthly annual both once free] }
+    validates :delivery, inclusion: { in: %w[manual website access compute] }
     validate :blueprint_matches_delivery
-    validates :position, numericality: {only_integer: true, greater_than_or_equal_to: 0}
-    validates :trial_days, inclusion: {in: [0, 7, 14, 30]}
-    validates :welcome, length: {maximum: 1200}
-    validates :marketing_headline, length: {maximum: 180}
-    validates :marketing_subheadline, :fulfillment_summary, length: {maximum: 1500}
-    validates :best_for, length: {maximum: 160}
-    validates :plan_badge, length: {maximum: 50}
-    validates :cta_label, length: {maximum: 60}
+    validates :position, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
+    validates :trial_days, inclusion: { in: [ 0, 7, 14, 30 ] }
+    validates :welcome, length: { maximum: 1200 }
+    validates :marketing_headline, length: { maximum: 180 }
+    validates :marketing_subheadline, :fulfillment_summary, length: { maximum: 1500 }
+    validates :best_for, length: { maximum: 160 }
+    validates :plan_badge, length: { maximum: 50 }
+    validates :cta_label, length: { maximum: 60 }
     validate :valid_marketing_content
     validate :valid_amounts
     validate :delivery_ready
@@ -74,7 +75,7 @@ module LightekMarketplace
           delivery: saved["delivery"] || "manual", blueprint_key: saved["blueprint_key"], feature_key: saved["feature_key"], welcome: saved["welcome"]
         }
       else
-        defaults = {category: LightekMarketplace::ProductGroup.available.first&.key || "cloud"}
+        defaults = { category: LightekMarketplace::ProductGroup.available.first&.key || "cloud" }
       end
       incoming = (attributes || {}).to_h.symbolize_keys
       chosen_billing = incoming[:billing] || defaults[:billing]
@@ -126,7 +127,7 @@ module LightekMarketplace
           subscription_plan: plan, setup_fee_cents: billing == "once" ? amount + setup : setup,
           trial_days: %w[monthly annual both].include?(billing) ? trial_days : 0,
           billing_period: BankAdapter.billing_period(billing, plan),
-          usage_billing: false, meta: {"lightek_marketplace" => config.merge("version" => 89)})
+          usage_billing: false, meta: { "lightek_marketplace" => config.merge("version" => 89) })
         verify_checkout!(offer, amount: amount, setup: setup)
         offer.save!
         previous = @listing.offer if @listing.persisted?
@@ -137,7 +138,7 @@ module LightekMarketplace
           title: name, summary: description, category: category,
           position: position, offer: offer, published: publish, configuration: config)
         @listing.save!
-        if previous && [88, 89].include?(previous.meta.to_h.dig("lightek_marketplace", "version"))
+        if previous && [ 88, 89 ].include?(previous.meta.to_h.dig("lightek_marketplace", "version"))
           previous.update!(active: false)
         end
       end
@@ -151,11 +152,11 @@ module LightekMarketplace
     end
 
     def self.services = CustomerService.available
-    def intervals = billing == "both" ? %w[monthly annual] : (recurring? ? [billing] : [])
+    def intervals = billing == "both" ? %w[monthly annual] : (recurring? ? [ billing ] : [])
     def price_for(interval) = (interval == "annual" ? annual_price : monthly_price).presence || price
     def navigation_valid?(step)
       valid?
-      relevant = [[:name, :description, :category, :position, :marketing_headline, :marketing_subheadline, :best_for, :plan_badge, :cta_label, :fulfillment_summary, :marketing_features_text, :marketing_faq_text], [:price, :monthly_price, :annual_price, :billing, :setup_fee, :trial_days], [:delivery, :blueprint_key, :service_id, :welcome]][step] || []
+      relevant = [ [ :name, :description, :category, :position, :marketing_headline, :marketing_subheadline, :best_for, :plan_badge, :cta_label, :fulfillment_summary, :marketing_features_text, :marketing_faq_text ], [ :price, :monthly_price, :annual_price, :billing, :setup_fee, :trial_days ], [ :delivery, :blueprint_key, :service_id, :welcome ] ][step] || []
       errors.attribute_names.each { |key| errors.delete(key) unless relevant.include?(key) }
       errors.empty?
     end
@@ -173,7 +174,7 @@ module LightekMarketplace
     def marketing_faq
       marketing_faq_text.to_s.lines.map(&:strip).reject(&:blank?).map do |line|
         question, answer = line.split("|", 2).map(&:strip)
-        {"question" => question, "answer" => answer}
+        { "question" => question, "answer" => answer }
       end
     end
 
@@ -217,7 +218,7 @@ module LightekMarketplace
       end
     end
     def verify_checkout!(offer, amount:, setup:)
-      expected_intervals = recurring? ? intervals : [offer.default_interval.to_s]
+      expected_intervals = recurring? ? intervals : [ offer.default_interval.to_s ]
       if recurring? && Array(offer.available_intervals).map(&:to_s).sort != expected_intervals.sort
         raise ArgumentError, "The billing service could not confirm these billing options. No product was saved."
       end

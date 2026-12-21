@@ -25,7 +25,7 @@ module LightekShipping
         shipment = payload.deep_dup
         shipment["recipient"] = shipment.delete("recipients").sole
         shipment["shipDateStamp"] = Date.current.iso8601
-        response = request(:post, "/rate/v1/rates/quotes", {"accountNumber" => {"value" => account_number}, "rateRequestControlParameters" => {"returnTransitTimes" => true}, "requestedShipment" => shipment})
+        response = request(:post, "/rate/v1/rates/quotes", { "accountNumber" => { "value" => account_number }, "rateRequestControlParameters" => { "returnTransitTimes" => true }, "requestedShipment" => shipment })
         Array(response.dig("output", "rateReplyDetails")).filter_map do |service|
           details = Array(service["ratedShipmentDetails"])
           rated = details.find { |row| row["rateType"].to_s.include?("ACCOUNT") }
@@ -36,28 +36,28 @@ module LightekShipping
           amount = amount["amount"] if amount.is_a?(Hash)
           cents = (BigDecimal(amount.to_s) * 100).ceil
           next unless cents.positive?
-          {"service_code" => service.fetch("serviceType"), "service_name" => service["serviceName"].presence || service.fetch("serviceType").humanize, "cost_cents" => cents}
+          { "service_code" => service.fetch("serviceType"), "service_name" => service["serviceName"].presence || service.fetch("serviceType").humanize, "cost_cents" => cents }
         end
       end
     end
     def ship(payload, reference:)
       with_credentials do
         shipment = payload.deep_dup
-        shipment["shippingChargesPayment"] = {"paymentType" => "THIRD_PARTY", "payor" => {"responsibleParty" => {"accountNumber" => {"value" => account_number}, "address" => {"countryCode" => "US"}}}}
-        shipment["labelSpecification"] = {"imageType" => "PDF", "labelStockType" => "PAPER_4X6"}
-        request(:post, "/ship/v1/shipments", {"accountNumber" => {"value" => account_number}, "labelResponseOptions" => "LABEL", "requestedShipment" => shipment}, reference: reference)
+        shipment["shippingChargesPayment"] = { "paymentType" => "THIRD_PARTY", "payor" => { "responsibleParty" => { "accountNumber" => { "value" => account_number }, "address" => { "countryCode" => "US" } } } }
+        shipment["labelSpecification"] = { "imageType" => "PDF", "labelStockType" => "PAPER_4X6" }
+        request(:post, "/ship/v1/shipments", { "accountNumber" => { "value" => account_number }, "labelResponseOptions" => "LABEL", "requestedShipment" => shipment }, reference: reference)
       end
     end
     def track(number)
-      with_credentials { request(:post, "/track/v1/trackingnumbers", {"includeDetailedScans" => true, "trackingInfo" => [{"trackingNumberInfo" => {"trackingNumber" => number}}]}) }
+      with_credentials { request(:post, "/track/v1/trackingnumbers", { "includeDetailedScans" => true, "trackingInfo" => [ { "trackingNumberInfo" => { "trackingNumber" => number } } ] }) }
     end
     def cancel(number)
-      with_credentials { request(:put, "/ship/v1/shipments/cancel", {"accountNumber" => {"value" => account_number}, "trackingNumber" => number, "deletionControl" => "DELETE_ALL_PACKAGES", "senderCountryCode" => "US"}) }
+      with_credentials { request(:put, "/ship/v1/shipments/cancel", { "accountNumber" => { "value" => account_number }, "trackingNumber" => number, "deletionControl" => "DELETE_ALL_PACKAGES", "senderCountryCode" => "US" }) }
     end
     def token
       key = "lightek-fedex-oauth-#{@account.id}-#{@account.updated_at.to_i}-#{@account.sandbox?}"
       Rails.cache.fetch(key, expires_in: 55.minutes) do
-        params = {grant_type: @credentials.fetch("grant_type", "client_credentials"), client_id: @credentials.fetch("client_id"), client_secret: @credentials.fetch("client_secret")}
+        params = { grant_type: @credentials.fetch("grant_type", "client_credentials"), client_id: @credentials.fetch("client_id"), client_secret: @credentials.fetch("client_secret") }
         params[:child_key] = @credentials["child_key"] if @credentials["child_key"].present?
         params[:child_secret] = @credentials["child_secret"] if @credentials["child_secret"].present?
         uri = URI("#{@origin}/oauth/token")
@@ -68,7 +68,7 @@ module LightekShipping
     end
     def request(method, path, payload, reference: nil)
       uri = URI("#{@origin}#{path}")
-      req = {post: Net::HTTP::Post, put: Net::HTTP::Put}.fetch(method).new(uri)
+      req = { post: Net::HTTP::Post, put: Net::HTTP::Put }.fetch(method).new(uri)
       req["Authorization"] = "Bearer #{token}"
       req["Content-Type"] = "application/json"
       req["x-locale"] = "en_US"

@@ -1,8 +1,9 @@
 # frozen_string_literal: true
+
 # Run: ruby script/v8_6a_authorization_inventory.rb
 require "pathname"
 root = Pathname.new(File.expand_path("..", __dir__))
-scan_roots = [root.join("app"), root.join("config")]
+scan_roots = [ root.join("app"), root.join("config") ]
 ENV.fetch("V8_6A_ENGINE_ROOTS", "").split(File::PATH_SEPARATOR).each do |path|
   scan_roots << Pathname.new(path).join("app") if File.directory?(File.join(path, "app"))
 end
@@ -13,7 +14,7 @@ scan_roots.each do |base|
   Dir.glob(base.join("**", "*.rb").to_s).sort.each do |file|
     File.foreach(file).with_index(1) do |line, number|
       next unless line.match?(pattern)
-      puts "#{file}:#{number}: #{line.strip[0,200]}"
+      puts "#{file}:#{number}: #{line.strip[0, 200]}"
     end
   end
 end

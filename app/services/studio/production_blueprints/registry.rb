@@ -43,15 +43,15 @@ module Studio
       # Explicitly modeled task dependencies. These are proposed jobs,
       # not a promise that a handler or queue already exists.
       COMMON_TASKS = [
-        {"key" => "intent_review", "depends_on" => [], "output" => "approved_creation_contract"},
-        {"key" => "asset_inventory", "depends_on" => ["intent_review"], "output" => "reuse_and_gap_manifest"},
-        {"key" => "creative_brief", "depends_on" => ["intent_review"], "output" => "editable_creative_direction"},
-        {"key" => "creative_outline", "depends_on" => ["creative_brief"], "output" => "editable_structure"},
-        {"key" => "character_plan", "depends_on" => ["creative_outline", "asset_inventory"], "output" => "character_requirements"},
-        {"key" => "environment_plan", "depends_on" => ["creative_outline", "asset_inventory"], "output" => "environment_requirements"},
-        {"key" => "lighting_plan", "depends_on" => ["environment_plan"], "output" => "lighting_requirements"},
-        {"key" => "script_draft", "depends_on" => ["creative_outline", "character_plan"], "output" => "editable_script_draft"},
-        {"key" => "production_review", "depends_on" => ["lighting_plan", "script_draft"], "output" => "creator_review_packet"}
+        { "key" => "intent_review", "depends_on" => [], "output" => "approved_creation_contract" },
+        { "key" => "asset_inventory", "depends_on" => [ "intent_review" ], "output" => "reuse_and_gap_manifest" },
+        { "key" => "creative_brief", "depends_on" => [ "intent_review" ], "output" => "editable_creative_direction" },
+        { "key" => "creative_outline", "depends_on" => [ "creative_brief" ], "output" => "editable_structure" },
+        { "key" => "character_plan", "depends_on" => [ "creative_outline", "asset_inventory" ], "output" => "character_requirements" },
+        { "key" => "environment_plan", "depends_on" => [ "creative_outline", "asset_inventory" ], "output" => "environment_requirements" },
+        { "key" => "lighting_plan", "depends_on" => [ "environment_plan" ], "output" => "lighting_requirements" },
+        { "key" => "script_draft", "depends_on" => [ "creative_outline", "character_plan" ], "output" => "editable_script_draft" },
+        { "key" => "production_review", "depends_on" => [ "lighting_plan", "script_draft" ], "output" => "creator_review_packet" }
       ].freeze
 
       def self.keys = TYPES.keys
@@ -81,10 +81,10 @@ module Studio
         raise ArgumentError, "Starting mode is required" if start_mode.empty?
         type = TYPES.fetch(key)
         tasks = key == "standalone_asset" ? [
-          {"key" => "intent_review", "depends_on" => [], "output" => "approved_asset_contract"},
-          {"key" => "asset_inventory", "depends_on" => ["intent_review"], "output" => "reuse_and_gap_manifest"},
-          {"key" => "asset_design", "depends_on" => ["asset_inventory"], "output" => "editable_asset_definition"},
-          {"key" => "asset_review", "depends_on" => ["asset_design"], "output" => "creator_review_packet"}
+          { "key" => "intent_review", "depends_on" => [], "output" => "approved_asset_contract" },
+          { "key" => "asset_inventory", "depends_on" => [ "intent_review" ], "output" => "reuse_and_gap_manifest" },
+          { "key" => "asset_design", "depends_on" => [ "asset_inventory" ], "output" => "editable_asset_definition" },
+          { "key" => "asset_review", "depends_on" => [ "asset_design" ], "output" => "creator_review_packet" }
         ] : COMMON_TASKS
         {
           "schema_version" => VERSION,

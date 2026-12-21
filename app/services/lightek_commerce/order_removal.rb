@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module LightekCommerce
   class OrderRemoval
     class Invalid < StandardError; end
@@ -6,7 +7,7 @@ module LightekCommerce
     # Keep the canceled record for delayed webhooks and network receipts, while
     # removing it from the merchant's orders list. Never delete payment history.
     def self.call(order)
-      if order.removable? && order.status == 'pending_payment' && order.gift_card_redemption? && order.payment_provider != 'network'
+      if order.removable? && order.status == "pending_payment" && order.gift_card_redemption? && order.payment_provider != "network"
         GiftCheckout.expire!(order)
       end
       order.with_lock do
@@ -37,7 +38,7 @@ module LightekCommerce
       raise Invalid, "This payment provider must confirm cancellation before deletion." unless order.payment_provider == "stripe"
       key = DymondBank::StripeCredentials.secret_key
       raise Invalid, "Payments must be configured to safely cancel this checkout." if key.blank?
-      options = {api_key: key}
+      options = { api_key: key }
       session = Stripe::Checkout::Session.retrieve(order.payment_reference, options)
       metadata = session.metadata.to_h.stringify_keys
       raise Invalid, "Checkout does not match this order." unless session.id == order.payment_reference &&

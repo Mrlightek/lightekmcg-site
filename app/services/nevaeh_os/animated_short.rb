@@ -25,8 +25,8 @@ module NevaehOs
 
         assignments[role] = entry[2].strip
       end
-      {"kind" => "production", "operation" => "animated_short",
-        "values" => normalize("name" => match[1], "dialogue" => dialogue, "cast" => cast)}
+      { "kind" => "production", "operation" => "animated_short",
+        "values" => normalize("name" => match[1], "dialogue" => dialogue, "cast" => cast) }
     end
 
     def self.normalize(values)
@@ -67,7 +67,7 @@ module NevaehOs
         raise ArgumentError, "Use a saved Cast name or asset ID for each role."
       end
 
-      {"name" => name, "dialogue" => turns, "cast" => cast.sort.to_h}
+      { "name" => name, "dialogue" => turns, "cast" => cast.sort.to_h }
     end
 
     def self.bind_cast!(actor:, site:, values:)
@@ -90,7 +90,7 @@ module NevaehOs
           raise ArgumentError, "#{role} needs a ready speaking Cast asset from this Studio site. Check Cast and assign the saved name or ID."
         end
 
-        [role, {"asset_id" => asset.id, "profile" => profile}]
+        [ role, { "asset_id" => asset.id, "profile" => profile } ]
       end
       if cast.values.map { |assignment| assignment.fetch("asset_id") }.uniq.size != 2
         raise ArgumentError, "Choose a different saved Cast asset for each character."
@@ -120,13 +120,13 @@ module NevaehOs
       parts = script.map { |line| line.split(": ", 2) }
       speakers = parts.map(&:first).uniq
       characters = speakers.map.with_index do |speaker, index|
-        {"name" => speaker, "voice" => %w[en-us en-gb].fetch(index),
-          "cast_asset_id" => cast.fetch(speaker.downcase).fetch("asset_id")}
+        { "name" => speaker, "voice" => %w[en-us en-gb].fetch(index),
+          "cast_asset_id" => cast.fetch(speaker.downcase).fetch("asset_id") }
       end
-      turns = parts.map { |speaker, line| {"speaker" => speakers.index(speaker), "dialogue" => line} }
+      turns = parts.map { |speaker, line| { "speaker" => speakers.index(speaker), "dialogue" => line } }
       key = "nevaeh-animated-short-#{action_id}"
       fingerprint = Digest::SHA256.hexdigest(input.to_json)
-      context = {"user_id" => actor.id, "site_id" => site.id}
+      context = { "user_id" => actor.id, "site_id" => site.id }
 
       operation_id = actor.with_lock do
         result = Studio::Workers::Workspace.perform("project_create", context.merge(
@@ -185,10 +185,10 @@ module NevaehOs
       when "cancelled" then "The animated preview for #{production.name} was cancelled."
       else "I’ve started #{production.name}. Studio is preparing the performance and preview."
       end
-      {"animated_short_operation_id" => operation.id, "production_id" => production.id, "scene_id" => scene_id,
+      { "animated_short_operation_id" => operation.id, "production_id" => production.id, "scene_id" => scene_id,
         "name" => production.name, "status" => status, "phase" => value[:phase], "text" => text, "error" => error,
         "preview_url" => preview, "studio_url" => "/dashboard/studio-broadcasting/workspace/#{scene_id}?site_id=#{site.id}&workspace=3d",
-        "links" => [{"label" => "Open production in Studio", "url" => "/dashboard/studio-broadcasting/workspace/#{scene_id}?site_id=#{site.id}&workspace=3d"}]}.compact
+        "links" => [ { "label" => "Open production in Studio", "url" => "/dashboard/studio-broadcasting/workspace/#{scene_id}?site_id=#{site.id}&workspace=3d" } ] }.compact
     end
   end
 end

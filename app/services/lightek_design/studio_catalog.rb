@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module LightekDesign
   module StudioCatalog
     def designs = builtin_designs.merge(StudioContext.designs)
@@ -61,7 +62,7 @@ module LightekDesign
     def find(key)
       super || if key.to_s.start_with?("ld_") && (entry = Catalog.section_definition(key))
         StudioCatalog.register_entry(entry)
-      end
+               end
     end
     def all
       ensure_designer_sections

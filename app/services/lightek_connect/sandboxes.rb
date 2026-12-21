@@ -14,10 +14,10 @@ module LightekConnect
       raise ArgumentError, "Choose a configured DNS zone for test environments" unless Godaddy::DnsService.zones.include?(zone)
       slug = "connect-wordpress-#{key}"
       LightekVault::Service.store!(name: "Disposable WordPress #{key}", slug: slug, provider: "wordpress", purpose: "connect_sandbox",
-        payload: {"admin_username" => "lightek_test", "admin_password" => SecureRandom.hex(24), "database_password" => SecureRandom.hex(24)},
-        access_policy: {"consumers" => [CONSUMER], "purposes" => ["connect_sandbox"]}, requested_by: actor.email_address)
+        payload: { "admin_username" => "lightek_test", "admin_password" => SecureRandom.hex(24), "database_password" => SecureRandom.hex(24) },
+        access_policy: { "consumers" => [ CONSUMER ], "purposes" => [ "connect_sandbox" ] }, requested_by: actor.email_address)
       sandbox = Sandbox.create!(user: actor, gatekeeper_node: node, key: key, domain: "wp-test-#{key}.#{zone}", credential_slug: slug,
-        metadata: {"zone" => zone, "ip_address" => node.ip_address})
+        metadata: { "zone" => zone, "ip_address" => node.ip_address })
       SandboxJob.perform_later(sandbox.id, "install")
       sandbox
     end
@@ -25,7 +25,7 @@ module LightekConnect
       operator!(actor)
       raise ArgumentError, "Type the exact test hostname to delete its WordPress data" unless confirmation == sandbox.domain
       sandbox.with_lock do
-        raise ArgumentError, "Wait for the current operation to finish" unless (%w[ready failed delete_failed].include?(sandbox.status) || (%w[queued installing destroying].include?(sandbox.status) && sandbox.updated_at < 40.minutes.ago))
+        raise ArgumentError, "Wait for the current operation to finish" unless %w[ready failed delete_failed].include?(sandbox.status) || (%w[queued installing destroying].include?(sandbox.status) && sandbox.updated_at < 40.minutes.ago)
         sandbox.update!(status: "deleting", error_message: nil)
       end
       SandboxJob.perform_later(sandbox.id, "delete")
@@ -45,11 +45,11 @@ module LightekConnect
         prepare_dns!(sandbox) if action == "install"
         secret = LightekVault::Service.checkout!(slug: sandbox.credential_slug, consumer: CONSUMER,
           purpose: "connect_sandbox", requested_by: sandbox.user.email_address) if action == "install"
-        payload = {action: action, key: sandbox.key, domain: sandbox.domain, email: sandbox.user.email_address}
+        payload = { action: action, key: sandbox.key, domain: sandbox.domain, email: sandbox.user.email_address }
         if action == "install"
           payload[:credentials] = secret
           payload[:plugin_files] = Dir[Rails.root.join("integrations/wordpress/lightek-connect/**/*")].select { |p| File.file?(p) }.to_h do |path|
-            [Pathname.new(path).relative_path_from(Rails.root.join("integrations/wordpress/lightek-connect")).to_s, File.read(path)]
+            [ Pathname.new(path).relative_path_from(Rails.root.join("integrations/wordpress/lightek-connect")).to_s, File.read(path) ]
           end
         end
         receipt = Gatekeeper::Fleet::Transport.run!(node: sandbox.gatekeeper_node, domain: sandbox.domain,

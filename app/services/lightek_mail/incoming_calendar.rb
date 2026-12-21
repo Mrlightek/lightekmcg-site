@@ -4,7 +4,7 @@ require "time"
 module LightekMail
   module IncomingCalendar
     REPLY_PREFIX = "calendar_rsvp_".freeze
-    RESPONSES = {"accepted" => "Accept", "tentative" => "Tentative", "declined" => "Decline"}.freeze
+    RESPONSES = { "accepted" => "Accept", "tentative" => "Tentative", "declined" => "Decline" }.freeze
 
     module_function
 
@@ -49,7 +49,7 @@ module LightekMail
         account: account, attendee: account.address, organizer: notice.fetch("organizer"), uid: notice.fetch("uid"),
         title: "Cancelled invitation"
       )
-      version = [notice.fetch("sequence"), Time.iso8601(notice.fetch("stamp"))]
+      version = [ notice.fetch("sequence"), Time.iso8601(notice.fetch("stamp")) ]
       return invitation if invitation.persisted? && (invitation.version <=> version) >= 0
 
       if notice.fetch("method") == "CANCEL"
@@ -100,10 +100,10 @@ module LightekMail
       data = calendar.to_ical
       body = "Response: #{choice.capitalize}\n#{invitation.title}"
       subject = "#{choice.capitalize}: #{invitation.title.gsub(/[\r\n]+/, ' ')}"
-      Submission.create!(account: account, attributes: {to: [invitation.organizer], subject: subject, text: body,
-        in_reply_to: message.message_id}, idempotency_key: "#{REPLY_PREFIX}#{invitation.id}_#{revision}",
-        uploads: [{io: StringIO.new(data), filename: "response.ics", content_type: "text/calendar; method=REPLY; charset=UTF-8",
-          byte_size: data.bytesize, identify: false}])
+      Submission.create!(account: account, attributes: { to: [ invitation.organizer ], subject: subject, text: body,
+        in_reply_to: message.message_id }, idempotency_key: "#{REPLY_PREFIX}#{invitation.id}_#{revision}",
+        uploads: [ { io: StringIO.new(data), filename: "response.ics", content_type: "text/calendar; method=REPLY; charset=UTF-8",
+          byte_size: data.bytesize, identify: false } ])
     end
   end
 end

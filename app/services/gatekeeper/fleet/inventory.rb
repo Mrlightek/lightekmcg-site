@@ -24,7 +24,7 @@ module Gatekeeper
           GatekeeperProject.create!(gatekeeper_node: node, name: "site-#{Digest::SHA256.hexdigest(domain).first(16)}",
             domain: domain, repository: Adapters::MAIN_REPOSITORY, app_root: config.fetch("app_root"),
             app_user: config.fetch("app_user"), ruby_version: "3.3.6", status: "healthy",
-            metadata: {"fleet_deployment" => {"adapter" => "native_rails", "config" => config}})
+            metadata: { "fleet_deployment" => { "adapter" => "native_rails", "config" => config } })
         end
         return if node.local?
         node.gatekeeper_projects.find_each do |project|
@@ -36,11 +36,11 @@ module Gatekeeper
           raise ArgumentError, "Installation #{project.domain} belongs to another node" if installation.persisted? && installation.gatekeeper_node_id != node.id
           if installation.new_record? || installation.gatekeeper_project_id.nil?
             config = if adapter == "native_rails"
-              {"app_root" => project.app_root, "app_user" => project.app_user,
+              { "app_root" => project.app_root, "app_user" => project.app_user,
                 "env_file" => "/etc/lightek/#{project.name}.env",
                 "ruby_bin" => "/home/#{project.app_user}/.rbenv/versions/#{project.ruby_version}/bin",
                 "worker_mode" => "systemd", "worker_service" => project.sidekiq_service,
-                "health_url" => project.health_url, "revision_url" => "https://#{project.domain}/__lightek/release"}
+                "health_url" => project.health_url, "revision_url" => "https://#{project.domain}/__lightek/release" }
             else
               {}
             end

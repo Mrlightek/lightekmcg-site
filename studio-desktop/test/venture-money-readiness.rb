@@ -27,7 +27,7 @@ module LightekPwa
       attr_accessor :plan
 
       def current(user, site)
-        expect([user, site], [USER, SITE])
+        expect([ user, site ], [ USER, SITE ])
         Struct.new(:plan_key).new(plan) if plan
       end
     end
@@ -35,7 +35,7 @@ module LightekPwa
 
   class CreatorOffer
     def self.exists?(site:, creator:, enabled:)
-      expect([site, creator, enabled], [SITE, USER, true])
+      expect([ site, creator, enabled ], [ SITE, USER, true ])
       true
     end
   end

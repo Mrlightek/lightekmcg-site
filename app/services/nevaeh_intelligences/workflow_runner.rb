@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module NevaehIntelligences
   module WorkflowRunner
     module_function
@@ -10,7 +11,7 @@ module NevaehIntelligences
         raise WorkOrder::Invalid, "Activate this worker before running it" unless workflow.status == "active"
         workflow.runs.find_or_create_by!(request_key: request_key) do |run|
           run.actor = actor
-          run.snapshot = {"name" => workflow.name, "description" => workflow.description, "sections" => workflow.sections}
+          run.snapshot = { "name" => workflow.name, "description" => workflow.description, "sections" => workflow.sections }
         end
       end
     end
@@ -23,7 +24,7 @@ module NevaehIntelligences
         ticket = Marlon::Ticket.create!(title: run.snapshot.fetch("name"), description: run.snapshot["description"].presence || "Nevaeh worker run ##{run.id}",
           category: Marlon::TicketCategories.ids.first, priority: "medium", urgency: 5, status: "open", submitted_by: actor)
         StructuredTicket.attach!(ticket: ticket, actor: actor, sections: run.snapshot.fetch("sections"), automatic: true)
-        ticket.log!(action: "nevaeh_workflow_requested", actor: actor, detail: {workflow_id: run.nevaeh_workflow_id, run_id: run.id}.to_json)
+        ticket.log!(action: "nevaeh_workflow_requested", actor: actor, detail: { workflow_id: run.nevaeh_workflow_id, run_id: run.id }.to_json)
         run.update!(ticket: ticket)
         ticket
       end

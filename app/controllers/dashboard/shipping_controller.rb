@@ -14,10 +14,10 @@ class Dashboard::ShippingController < Dashboard::CommerceBaseController
     config = LightekReservations::Federation::Client.config(@site)
     collection = LightekShipping::Supplies::COLLECTION_SLUG
     if config
-      data = LightekReservations::Federation::Client.new(@site).request('shipping/supplies')
-      site_id = data['site_id']
+      data = LightekReservations::Federation::Client.new(@site).request("shipping/supplies")
+      site_id = data["site_id"]
       if site_id.is_a?(Integer) && site_id.positive?
-        origin = URI.parse(config.fetch('origin'))
+        origin = URI.parse(config.fetch("origin"))
         origin.path = commerce_shop_path.split("?").first
         origin.query = URI.encode_www_form(site_id: site_id, collection: collection)
         return redirect_to origin.to_s, allow_other_host: true
@@ -26,7 +26,7 @@ class Dashboard::ShippingController < Dashboard::CommerceBaseController
       return redirect_to commerce_shop_path(site_id: site_id, collection: collection)
     end
 
-    redirect_to dashboard_shipping_path(site_id: @site.id), alert: 'The Lightek packing supplies catalog has not been published.'
+    redirect_to dashboard_shipping_path(site_id: @site.id), alert: "The Lightek packing supplies catalog has not been published."
   end
 
   def profile
@@ -37,7 +37,7 @@ class Dashboard::ShippingController < Dashboard::CommerceBaseController
   def quote
     profile = LightekShipping::Profile.find_by!(site: @site)
     recipient = params.require(:recipient).permit(:name, :phone, :street, :city, :state, :postal_code, :country).to_h
-    LightekShipping::Quotes.create!(site: @site, origin: profile.origin, recipient: recipient, packages: [profile.default_package])
+    LightekShipping::Quotes.create!(site: @site, origin: profile.origin, recipient: recipient, packages: [ profile.default_package ])
     redirect_to dashboard_shipping_path(site_id: @site.id), notice: "Shipping rates are ready. Choose a service to purchase its label."
   end
   def pickup_rate
@@ -82,23 +82,23 @@ class Dashboard::ShippingController < Dashboard::CommerceBaseController
   def configure_carrier
     raise CanCan::AccessDenied unless platform_carrier_operator?
 
-    provider = params.fetch(:provider, 'fedex')
-    raise ArgumentError, 'Unsupported carrier' unless provider.in?(LightekShipping::Account::PROVIDERS)
+    provider = params.fetch(:provider, "fedex")
+    raise ArgumentError, "Unsupported carrier" unless provider.in?(LightekShipping::Account::PROVIDERS)
 
     account = LightekShipping::Account.find_or_initialize_by(provider: provider)
     fields = %i[sandbox enabled production_approved]
-    fields += %i[markup_bps fixed_markup_cents minimum_margin_cents] if provider == 'fedex'
+    fields += %i[markup_bps fixed_markup_cents minimum_margin_cents] if provider == "fedex"
     settings = params.require(:carrier).permit(*fields)
     credential_fields = %i[client_id client_secret account_number]
-    credential_fields += %i[grant_type child_key child_secret] if provider == 'fedex'
+    credential_fields += %i[grant_type child_key child_secret] if provider == "fedex"
     values = params.fetch(:credentials, ActionController::Parameters.new).permit(*credential_fields).to_h.reject { |_, value| value.blank? }
     account.assign_attributes(settings.merge(credential_slug: "lightek-#{provider}-platform"))
     account.validate!
-    name = provider == 'ups' ? 'UPS' : 'FedEx'
+    name = provider == "ups" ? "UPS" : "FedEx"
     if values.present?
       raise ArgumentError, "Provide the #{name} API key, API secret and Lightek account number together" unless %w[client_id client_secret account_number].all? { |key| values[key].present? }
       LightekVault::Service.store!(name: "Lightek #{name} carrier account", slug: account.credential_slug, payload: values, provider: provider, purpose: "carrier_shipping",
-        access_policy: {"consumers" => [account.carrier_class::CONSUMER], "purposes" => ["carrier_shipping"]}, requested_by: current_user.email_address)
+        access_policy: { "consumers" => [ account.carrier_class::CONSUMER ], "purposes" => [ "carrier_shipping" ] }, requested_by: current_user.email_address)
     end
     if account.enabled? && values.blank? && !LightekVault::Secret.active.exists?(slug: account.credential_slug)
       raise ArgumentError, "Connect the #{name} account before enabling shipping"
@@ -112,14 +112,14 @@ class Dashboard::ShippingController < Dashboard::CommerceBaseController
   private
 
   def platform_carrier_operator?
-    current_user.role == 'super_admin' && LightekReservations::Federation::Client.config(@site).blank?
+    current_user.role == "super_admin" && LightekReservations::Federation::Client.config(@site).blank?
   end
 
   def send_shipping_label(bytes, content_type)
-    extension = {'application/pdf' => 'pdf', 'image/gif' => 'gif'}[content_type]
-    raise ArgumentError, 'Unsupported shipping label format' unless extension
+    extension = { "application/pdf" => "pdf", "image/gif" => "gif" }[content_type]
+    raise ArgumentError, "Unsupported shipping label format" unless extension
 
-    send_data bytes, type: content_type, disposition: 'attachment', filename: "shipping-label.#{extension}"
+    send_data bytes, type: content_type, disposition: "attachment", filename: "shipping-label.#{extension}"
   end
 
   def set_site

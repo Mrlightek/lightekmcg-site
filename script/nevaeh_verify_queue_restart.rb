@@ -14,7 +14,7 @@ raise "Controlled intake ticket changed; acceptance requires review" unless tick
   ticket.title == "Seeing if this errors out or not." && ticket.extra_fields.to_h.dig("nevaeh", "work_item_id").blank?
 queue_name = "nevaeh_acceptance_#{SecureRandom.hex(8)}"
 queue = Sidekiq::Queue.new(queue_name)
-log = Tempfile.new(["nevaeh-worker-acceptance-", ".log"])
+log = Tempfile.new([ "nevaeh-worker-acceptance-", ".log" ])
 worker_pid = nil
 
 wait_for = lambda do |label, &condition|
@@ -27,7 +27,7 @@ end
 start_worker = lambda do
   Process.spawn(RbConfig.ruby, Gem.bin_path("sidekiq", "sidekiq"), "-e", "production",
     "-r", File.expand_path("nevaeh_backlog_worker_boot.rb", __dir__), "-q", queue_name, "-c", "1",
-    out: log.path, err: [:child, :out], pgroup: true)
+    out: log.path, err: [ :child, :out ], pgroup: true)
 end
 stop_worker = lambda do |pid|
   if pid

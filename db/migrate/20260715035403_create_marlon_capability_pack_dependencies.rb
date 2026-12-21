@@ -9,7 +9,7 @@ class CreateMarlonCapabilityPackDependencies < ActiveRecord::Migration[7.1]
     end
 
     add_index :marlon_capability_pack_dependencies,
-      [:capability_pack_id, :dependency_id], unique: true,
+      [ :capability_pack_id, :dependency_id ], unique: true,
       name: "idx_marlon_pack_dependencies_unique"
   end
 end

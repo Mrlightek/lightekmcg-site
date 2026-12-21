@@ -15,7 +15,7 @@ module NevaehOs
     EVALUATE = "nevaeh.brain.lrsi.evaluate_gcd"
     KNOWLEDGE = "nevaeh.brain.li.solve"
     COLLECTIVE = "nevaeh.brain.nerd_gang.status"
-    CAPABILITIES = [CATALOG, GCD, POWER, AD, CASH, EVALUATE, KNOWLEDGE, COLLECTIVE].freeze
+    CAPABILITIES = [ CATALOG, GCD, POWER, AD, CASH, EVALUATE, KNOWLEDGE, COLLECTIVE ].freeze
 
     module_function
 
@@ -97,15 +97,15 @@ module NevaehOs
     def evaluate_gcd(a, b)
       engine = LightekCognition::LTI::Engine.new
       baseline = measure_gcd(a, b, engine)
-      held_out = [[97, 89], [84, 36], [999, 333], [256, 128]].reject { |pair| pair.sort == [a, b].sort }
+      held_out = [ [ 97, 89 ], [ 84, 36 ], [ 999, 333 ], [ 256, 128 ] ].reject { |pair| pair.sort == [ a, b ].sort }
         .map { |x, y| measure_gcd(x, y, engine) }
-      evidence = [baseline, *held_out]
+      evidence = [ baseline, *held_out ]
       verified = evidence.all? { |row| row[:verified] }
       improved = evidence.sum { |row| row[:candidate_steps] } < evidence.sum { |row| row[:baseline_steps] }
       opportunities = if verified && improved
         LightekCognition::LRSI::Engine.new.discover_improvements(
           objective_id: "bounded_gcd_comparison",
-          weaknesses: [{ dimension: :computational_efficiency, root_cause: "descending divisor search repeats divisibility checks" }])
+          weaknesses: [ { dimension: :computational_efficiency, root_cause: "descending divisor search repeats divisibility checks" } ])
       else
         []
       end
@@ -117,7 +117,7 @@ module NevaehOs
 
     def measure_gcd(a, b, engine)
       steps = 0
-      divisor = [a, b].min
+      divisor = [ a, b ].min
       start = Process.clock_gettime(Process::CLOCK_MONOTONIC)
       loop do
         steps += 1

@@ -33,23 +33,23 @@ module Gatekeeper
           app.gatekeeper_node.with_lock do
             app.reload
             return if app.status == "ready" || app.status == "deleted" || app.status == "provisioning"
-            LightekIdentity::Permissions.application!(app.requested_by,app,"manage")
+            LightekIdentity::Permissions.application!(app.requested_by, app, "manage")
             Access.active!(app.gatekeeper_node)
-            quota_actor = Access.manages?(app.requested_by,app.owner) ? app.requested_by : app.owner
+            quota_actor = Access.manages?(app.requested_by, app.owner) ? app.requested_by : app.owner
             Access.enforce_limit!(actor: quota_actor, owner: app.owner, additional: 0)
             operation = GatekeeperOperation.create!(gatekeeper_node: app.gatekeeper_node, gatekeeper_project: app.gatekeeper_project,
               capability: "create_hosted_application", requested_by: app.requested_by.email_address,
-              status: "running", started_at: Time.current, parameters: {hosted_application_id: app.id, domain: app.domain})
+              status: "running", started_at: Time.current, parameters: { hosted_application_id: app.id, domain: app.domain })
             app.update!(status: "provisioning", started_at: Time.current, gatekeeper_operation: operation, error_message: nil)
           end
         end
         runtime = Runtime.resolve(app.gatekeeper_project)
         Dns.prepare!(domain: app.domain, ip_address: app.gatekeeper_node.ip_address)
-        payload = {domain: app.domain, name: app.name, application_key: app.public_key, owner_email: app.owner.email_address,
+        payload = { domain: app.domain, name: app.name, application_key: app.public_key, owner_email: app.owner.email_address,
           branding: (app.owner.account_branding_profile || app.requested_by.account_branding_profile)&.attributes&.slice("brand_name", "logo_url", "support_email", "accent_color"),
           certificate_email: app.owner.email_address, deployment: runtime.deployment_config,
-          owner: {first_name: app.owner.respond_to?(:first_name) ? app.owner.first_name : "Site",
-            last_name: app.owner.respond_to?(:last_name) ? app.owner.last_name : "Owner"}}
+          owner: { first_name: app.owner.respond_to?(:first_name) ? app.owner.first_name : "Site",
+            last_name: app.owner.respond_to?(:last_name) ? app.owner.last_name : "Owner" } }
         receipt = Fleet::Transport.run!(node: app.gatekeeper_node, domain: runtime.domain,
           requested_by: app.requested_by.email_address, operation_id: operation.id,
           payload: payload, script_name: "create_hosted_site.py")
@@ -64,7 +64,7 @@ module Gatekeeper
       end
 
       def self.retry!(actor:, app:)
-        LightekIdentity::Permissions.application!(actor,app,"manage")
+        LightekIdentity::Permissions.application!(actor, app, "manage")
         raise Access::Denied, "Only failed applications can be retried" unless app.status == "failed"
         app.update!(requested_by: actor)
         ProvisionApplicationJob.perform_later(app.id)

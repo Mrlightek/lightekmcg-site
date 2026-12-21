@@ -20,7 +20,7 @@ module Studio
         def self.call(operation)
           raise ArgumentError, "Remote CPU requires a successfully paid final movie" unless operation.paid? && !operation.metadata["draft_preview"]
           snapshot = Contract.validate!(operation.manifest)
-          Studio::Gatekeeper::Client.authorize!(capability: operation.capability, subject: operation, context: {project_id: operation.studio_project_id, provider: "remote_cpu"})
+          Studio::Gatekeeper::Client.authorize!(capability: operation.capability, subject: operation, context: { project_id: operation.studio_project_id, provider: "remote_cpu" })
           config = LightekReservations::Federation::Client.config(operation.studio_project.site) || raise(ArgumentError, "This installation is not connected to the Lightek network")
           connection_id = Contract.digest(config.slice("origin", "key", "credential_slug"))
           receipt = operation.metadata["remote_cpu"]
@@ -28,13 +28,13 @@ module Studio
           operation.with_lock do
             Lease.check!
             unless receipt
-              receipt = {"key" => SecureRandom.hex(24), "status" => "submitting", "connection" => connection_id}
+              receipt = { "key" => SecureRandom.hex(24), "status" => "submitting", "connection" => connection_id }
               operation.update!(metadata: operation.metadata.merge("remote_cpu" => receipt))
             end
           end
           connection = client(operation)
           # Repeating submission is safe even after a lost first response.
-          data = connection.request("studio/cpu", method: :post, body: {key: receipt.fetch("key"), manifest: snapshot})
+          data = connection.request("studio/cpu", method: :post, body: { key: receipt.fetch("key"), manifest: snapshot })
           if (receipt["status"] == "failed" || receipt["resume_requested"]) && data["status"] == "failed"
             data = connection.request("studio/cpu/#{receipt.fetch('key')}/resume", method: :post, body: {})
           end
@@ -54,7 +54,7 @@ module Studio
                   operation.with_lock do
                     Lease.check!
                     artifact = operation.artifacts.find_or_initialize_by(filename: filename, kind: kind)
-                    content_type = {"video" => "video/mp4", "preview" => "image/png", "blend" => "application/octet-stream"}.fetch(kind)
+                    content_type = { "video" => "video/mp4", "preview" => "image/png", "blend" => "application/octet-stream" }.fetch(kind)
                     artifact.file.attach(io: io, filename: filename, content_type: content_type, identify: false)
                     artifact.save!
                   end
@@ -64,7 +64,7 @@ module Studio
           end
           operation.with_lock do
             Lease.check!
-            metadata = operation.metadata.merge("remote_cpu" => {"key" => receipt.fetch("key"), "status" => data.fetch("status"), "connection" => connection_id})
+            metadata = operation.metadata.merge("remote_cpu" => { "key" => receipt.fetch("key"), "status" => data.fetch("status"), "connection" => connection_id })
             progress = data["progress"]
             metadata["cpu_render_progress"] = operation.metadata.fetch("cpu_render_progress", {}).merge("profile" => "cpu_economy", "phase" => "remote_#{data.fetch('status')}") unless progress.is_a?(Hash)
             metadata["cpu_render_progress"] = progress.slice("profile", "phase", "completed_frames", "total_frames", "reused_frames", "elapsed_seconds", "cpu_seconds", "blender_peak_rss_bytes", "worker_elapsed_seconds") if progress.is_a?(Hash)

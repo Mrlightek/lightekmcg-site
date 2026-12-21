@@ -12,10 +12,10 @@ module Gatekeeper
       IMAGE = "linode/ubuntu24.04"
       BUDGET_CENTS = 2400
       METADATA_KEY = "staging_provisioning"
-      LEGACY_DNS_POLICY = ["Godaddy::DnsService", "dns_management"].freeze
+      LEGACY_DNS_POLICY = [ "Godaddy::DnsService", "dns_management" ].freeze
       VAULT_POLICIES = {
-        "compute" => [LINODE_CONSUMER, "compute_management"],
-        "owner" => ["Gatekeeper::WebsiteDeployment", "website_deploy"]
+        "compute" => [ LINODE_CONSUMER, "compute_management" ],
+        "owner" => [ "Gatekeeper::WebsiteDeployment", "website_deploy" ]
       }.freeze
 
       def self.staging_provider?(provider)
@@ -75,7 +75,7 @@ module Gatekeeper
               METADATA_KEY => { "hostname" => hostname, "zone" => zone, "budget_cents" => budget_cents,
                 "expires_at" => hours.hours.from_now.iso8601, "vault" => vault, "owner_id" => owner.id,
                 "provider_id" => provider.id, "region" => region, "estimate_cents" => plan.fetch("monthly_cents"),
-                "audit" => [event(actor, "prepared")] } })
+                "audit" => [ event(actor, "prepared") ] } })
           WebsiteDeployment.register!(actor: actor, record: request, config: config)
           request
         end
@@ -109,7 +109,7 @@ module Gatekeeper
 
       def self.audit_metadata(request, actor, disposition)
         data = request.metadata.fetch(METADATA_KEY)
-        request.metadata.merge(METADATA_KEY => data.merge("audit" => data.fetch("audit") + [event(actor, disposition)]))
+        request.metadata.merge(METADATA_KEY => data.merge("audit" => data.fetch("audit") + [ event(actor, disposition) ]))
       end
 
       def self.event(actor, disposition)
@@ -147,7 +147,7 @@ module Gatekeeper
 
       def self.shared_provider?(provider)
         provider&.slug == PROVIDER_SLUG && provider.adapter_type == "builtin" &&
-          [nil, LINODE_CONSUMER].include?(provider.adapter_class.presence)
+          [ nil, LINODE_CONSUMER ].include?(provider.adapter_class.presence)
       end
 
       def self.compute_credential(settings)

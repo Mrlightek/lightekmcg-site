@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 class StudioBroadcastChannel < ApplicationCable::Channel
   def subscribed
     @operation = Studio::Live::Sessions.from_ticket!(params[:ticket], current_user)
@@ -26,7 +27,7 @@ class StudioBroadcastChannel < ApplicationCable::Channel
     output = hls ? Studio::Live::Encoder.hls_path(@operation.id) : test ? Studio::Live::Encoder.recording_path(@operation.id) : Studio::Live::Destination.output!(current_user, provider: @operation.metadata.fetch("destination"))
     relay = @operation.metadata["destination"] == "simulcast" ? Studio::Live::Destination.output!(current_user, provider: "restream") : nil
     @encoder = Studio::Live::Encoder.new(output: output, test: test, hls: hls, relay_output: relay, input_format: input_format, on_event: method(:encoder_event)).start!
-    transmit({event: "ready"})
+    transmit({ event: "ready" })
   rescue StandardError => error
     fail_session(error)
   end
@@ -34,7 +35,7 @@ class StudioBroadcastChannel < ApplicationCable::Channel
     raise Studio::Live::Encoder::Failure, "Start a new broadcast session." unless @encoder
     sequence = @encoder.append!(encoded: data["live_chunk"], sequence: data["sequence"])
     heartbeat
-    transmit({event: "ack", sequence: sequence})
+    transmit({ event: "ack", sequence: sequence })
   rescue Studio::Live::Encoder::InputClosed
     # The encoder's terminal event carries the diagnosis. A trailing chunk
     # must not replace it with a generic transport failure.
@@ -81,7 +82,7 @@ class StudioBroadcastChannel < ApplicationCable::Channel
     ActiveRecord::Base.connection_pool.with_connection do
       Studio::Live::Sessions.event!(@operation, event, error)
     end
-    transmit({event: event, error: error, download_url: event == "ended" && @operation.metadata["destination"] == "test" ? "/dashboard/live/#{@operation.id}/recording" : nil})
+    transmit({ event: event, error: error, download_url: event == "ended" && @operation.metadata["destination"] == "test" ? "/dashboard/live/#{@operation.id}/recording" : nil })
   end
   def fail_session(error)
     public_error = case error
@@ -90,6 +91,6 @@ class StudioBroadcastChannel < ApplicationCable::Channel
     end
     Studio::Live::Sessions.event!(@operation, "failed", public_error) if @operation && @claimed
     @encoder&.stop!(failure: public_error)
-    transmit({event: "failed", error: public_error})
+    transmit({ event: "failed", error: public_error })
   end
 end

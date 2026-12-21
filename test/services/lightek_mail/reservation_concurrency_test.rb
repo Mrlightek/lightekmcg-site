@@ -24,7 +24,7 @@ class LightekMailReservationConcurrencyTest < ActiveSupport::TestCase
           arrived << true
           start.pop
           begin
-            LightekMail::Submission.create!(account: LightekMail::Account.find(account.id), attributes: {to: "a@example.test", subject: "Update", text: "Hello"})
+            LightekMail::Submission.create!(account: LightekMail::Account.find(account.id), attributes: { to: "a@example.test", subject: "Update", text: "Hello" })
             results << :accepted
           rescue StandardError => error
             results << error

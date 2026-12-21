@@ -14,7 +14,7 @@ module LightekTeam
     end
 
     def matches
-      scope = @channel.messages.where(organization_id: [nil, @channel.employer_id])
+      scope = @channel.messages.where(organization_id: [ nil, @channel.employer_id ])
       scope = scope.where(created_at: (@from.in_time_zone..)) if @from
       scope = scope.where(created_at: (...(@through + 1.day).in_time_zone)) if @through
       if @query.present?
@@ -29,12 +29,12 @@ module LightekTeam
       raise ArgumentError, "Narrow the search to at most #{LIMIT} messages before exporting." if matches.size > LIMIT
 
       data = matches.map do |message|
-        {id: message.id, author_id: message.author_id, author: message.author.full_name,
-          body: message.body, reply_to_id: message.reply_to_id, created_at: message.created_at.iso8601(6)}
+        { id: message.id, author_id: message.author_id, author: message.author.full_name,
+          body: message.body, reply_to_id: message.reply_to_id, created_at: message.created_at.iso8601(6) }
       end
       payload = JSON.pretty_generate(data)
-      manifest = {matter_id: matter.id, channel_id: @channel.id, channel_name: @channel.name,
-        exported_at: Time.current.iso8601, messages: {path: "messages.json", count: data.size, sha256: Digest::SHA256.hexdigest(payload)}}
+      manifest = { matter_id: matter.id, channel_id: @channel.id, channel_name: @channel.name,
+        exported_at: Time.current.iso8601, messages: { path: "messages.json", count: data.size, sha256: Digest::SHA256.hexdigest(payload) } }
       Zip::OutputStream.write_buffer do |zip|
         zip.put_next_entry("messages.json")
         zip.write(payload)

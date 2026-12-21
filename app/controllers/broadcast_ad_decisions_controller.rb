@@ -11,7 +11,7 @@ class BroadcastAdDecisionsController < ApplicationController
     profile = Studio::Advertising::StreamProfile.find_by!(site: site, decision_key: params[:decision_key])
     return head :not_found unless profile.channel.status == "published"
 
-    sources = Studio::Advertising::DemandSource.where(site: site, enabled: true, platform: ["both", profile.platform]).order(:position, :id).limit(20)
+    sources = Studio::Advertising::DemandSource.where(site: site, enabled: true, platform: [ "both", profile.platform ]).order(:position, :id).limit(20)
     render xml: vast(sources), content_type: "application/xml"
   rescue ActiveRecord::RecordNotFound
     head :not_found

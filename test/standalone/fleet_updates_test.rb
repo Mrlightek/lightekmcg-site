@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 # Isolated persistence tests for the actual fleet models/services; no ecosystem gems.
 # ruby test/standalone/fleet_updates_test.rb
 gem "minitest", "~> 5.0"
@@ -149,17 +150,17 @@ class FleetUpdatesTest < Minitest::Test
   end
 
   def release(version = SecureRandom.hex(4), **options)
-    GatekeeperRelease.create!({version: version, source_sha: "a" * 40,
+    GatekeeperRelease.create!({ version: version, source_sha: "a" * 40,
       adapter: "docker_compose",
       image: "ghcr.io/mrlightek/lightekmcg-site/customer@sha256:#{'b' * 64}",
-      created_by: "operator"}.merge(options))
+      created_by: "operator" }.merge(options))
   end
 
   def installation(index = SecureRandom.hex(4), **options)
     node = GatekeeperNode.create!(name: "node-#{index}", ip_address: "203.0.113.10", ssh_user: "root")
-    GatekeeperInstallation.create!({domain: "client-#{index}.example.com", gatekeeper_node: node,
+    GatekeeperInstallation.create!({ domain: "client-#{index}.example.com", gatekeeper_node: node,
       adapter: "docker_compose",
-      current_version: "previous", current_image: "previous-image"}.merge(options))
+      current_version: "previous", current_image: "previous-image" }.merge(options))
   end
 
   def rollout(count = 3, **options)
@@ -169,8 +170,8 @@ class FleetUpdatesTest < Minitest::Test
 
   def succeeded(target)
     record = target.gatekeeper_rollout.gatekeeper_release
-    {"status" => "succeeded", "domain" => target.gatekeeper_installation.domain, "target_id" => target.id, "attempt" => target.attempts,
-      "source_sha" => record.source_sha, "image" => record.image, "database_backup" => "/safe/backup.sql"}
+    { "status" => "succeeded", "domain" => target.gatekeeper_installation.domain, "target_id" => target.id, "attempt" => target.attempts,
+      "source_sha" => record.source_sha, "image" => record.image, "database_backup" => "/safe/backup.sql" }
       .merge("adapter" => record.adapter, "component" => record.component)
   end
 
@@ -190,18 +191,18 @@ class FleetUpdatesTest < Minitest::Test
     prior = release(source_sha: "c" * 40, image: @release.image.sub("b" * 64, "c" * 64))
     current = release(backward_compatible: true)
     node = installation(current_version: prior.source_sha, current_image: prior.image)
-    rollout = Gatekeeper::Fleet::Rollouts.create!(release: current, installations: [node], requested_by: "operator")
+    rollout = Gatekeeper::Fleet::Rollouts.create!(release: current, installations: [ node ], requested_by: "operator")
     Gatekeeper::Fleet::Rollouts.start!(rollout)
     dispatch(rollout)
     run_targets(rollout)
     target = rollout.gatekeeper_update_targets.first
     assert_equal "succeeded", target.status
 
-    action = NevaehOs::PlatformActions.command("hosting.fleet.rollback", {"target_id"=>target.id, "confirmed"=>true})
+    action = NevaehOs::PlatformActions.command("hosting.fleet.rollback", { "target_id"=>target.id, "confirmed"=>true })
     receipt = NevaehOs::PlatformActions.perform!(actor: operator, command: action, action_id: 1)
     rollback = GatekeeperRollout.find(receipt.fetch("rollout_id"))
     assert_equal prior.id, rollback.gatekeeper_release_id
-    assert_equal [node.id], rollback.gatekeeper_update_targets.pluck(:gatekeeper_installation_id)
+    assert_equal [ node.id ], rollback.gatekeeper_update_targets.pluck(:gatekeeper_installation_id)
     assert_equal "running", rollback.status
     assert_raises(ArgumentError) { NevaehOs::PlatformActions.perform!(actor: operator, command: action, action_id: 2) }
     dispatch(rollback)
@@ -223,7 +224,7 @@ class FleetUpdatesTest < Minitest::Test
     assert_equal receipt, Gatekeeper::Fleet::BackupDrill.queue!(actor: operator, target: target)
     restore = lambda do |payload:, script_name:, **_options|
       assert_equal "verify_fleet_backup.py", script_name
-      assert_equal({"domain"=>target.gatekeeper_installation.domain, "target_id"=>target.id, "attempt"=>target.attempts}, payload)
+      assert_equal({ "domain"=>target.gatekeeper_installation.domain, "target_id"=>target.id, "attempt"=>target.attempts }, payload)
       payload.merge("status"=>"succeeded", "restored_schema"=>true)
     end
     transport.stub(:run!, restore) { Gatekeeper::Fleet::BackupDrillJob.perform_now(receipt.fetch("operation_id")) }
@@ -240,16 +241,16 @@ class FleetUpdatesTest < Minitest::Test
     provider.expect(:create_record!, nil, name: "app", type: "A", data: node.ip_address, ttl: 600, priority: nil)
     resolver = Object.new
     resolver.define_singleton_method(:timeouts=) { |_| }
-    answers = [[], [Resolv::DNS::Resource::IN::A.new(node.ip_address)]]
+    answers = [ [], [ Resolv::DNS::Resource::IN::A.new(node.ip_address) ] ]
     resolver.define_singleton_method(:getresources) { |_host, kind| kind == Resolv::DNS::Resource::IN::A ? answers.shift : [] }
     dns = Godaddy::DnsService
     repair = Gatekeeper::ManagedDnsRepair
-    dns.stub(:zones, ["example.com"]) do
+    dns.stub(:zones, [ "example.com" ]) do
       Resolv::DNS.stub(:open, ->(&block) { block.call(resolver) }) do
         dns.stub(:new, provider) { assert_equal "verified", repair.project!(project).fetch("status") }
         provider.verify
         answers << []
-        conflict = Struct.new(:records).new([{"name"=>"app", "type"=>"A", "data"=>"203.0.113.99"}])
+        conflict = Struct.new(:records).new([ { "name"=>"app", "type"=>"A", "data"=>"203.0.113.99" } ])
         dns.stub(:new, conflict) { assert_raises(repair::Conflict) { repair.project!(project) } }
       end
     end
@@ -267,10 +268,10 @@ class FleetUpdatesTest < Minitest::Test
     provider.expect(:create_record!, nil, name: "@", type: "MX", data: target, ttl: 600, priority: 10)
     resolver = Object.new
     resolver.define_singleton_method(:timeouts=) { |_| }
-    answers = [[], [Resolv::DNS::Resource::IN::MX.new(10, target)]]
+    answers = [ [], [ Resolv::DNS::Resource::IN::MX.new(10, target) ] ]
     resolver.define_singleton_method(:getresources) { |_host, kind| kind == Resolv::DNS::Resource::IN::MX ? answers.shift : [] }
     dns = Godaddy::DnsService
-    dns.stub(:zones, ["example.com"]) do
+    dns.stub(:zones, [ "example.com" ]) do
       Resolv::DNS.stub(:open, ->(&block) { block.call(resolver) }) do
         dns.stub(:new, provider) { assert_equal "verified", repair.mailbox!(account).fetch("status") }
       end
@@ -279,32 +280,32 @@ class FleetUpdatesTest < Minitest::Test
   end
 
   def test_nevaeh_controls_fleet_through_the_existing_operator_policy
-    admin = User.create!(role: 'super_admin')
-    client = User.create!(role: 'client')
+    admin = User.create!(role: "super_admin")
+    client = User.create!(role: "client")
     deployment = rollout(1)
-    params = {'rollout_id'=>deployment.id, 'operation'=>'start', 'confirmed'=>true}
-    command = NevaehOs::PlatformActions.command('hosting.fleet.rollout.control', params)
+    params = { "rollout_id"=>deployment.id, "operation"=>"start", "confirmed"=>true }
+    command = NevaehOs::PlatformActions.command("hosting.fleet.rollout.control", params)
     assert_raises(ArgumentError) { NevaehOs::PlatformActions.perform!(actor: client, command: command, action_id: 1) }
-    assert_equal 'draft', deployment.reload.status
-    assert_raises(ArgumentError) { NevaehOs::PlatformActions.command('hosting.fleet.rollout.control', params.merge('confirmed'=>false)) }
+    assert_equal "draft", deployment.reload.status
+    assert_raises(ArgumentError) { NevaehOs::PlatformActions.command("hosting.fleet.rollout.control", params.merge("confirmed"=>false)) }
 
     receipt = NevaehOs::PlatformActions.perform!(actor: admin, command: command, action_id: 2)
-    assert_equal 'running', receipt.fetch('status')
-    assert_equal({'reserved'=>1}, receipt.fetch('targets_by_status'))
-    pause = NevaehOs::PlatformActions.command('hosting.fleet.rollout.control', params.merge('operation'=>'pause'))
-    assert_equal 'paused', NevaehOs::PlatformActions.perform!(actor: admin, command: pause, action_id: 3).fetch('status')
+    assert_equal "running", receipt.fetch("status")
+    assert_equal({ "reserved"=>1 }, receipt.fetch("targets_by_status"))
+    pause = NevaehOs::PlatformActions.command("hosting.fleet.rollout.control", params.merge("operation"=>"pause"))
+    assert_equal "paused", NevaehOs::PlatformActions.perform!(actor: admin, command: pause, action_id: 3).fetch("status")
   end
 
   def test_only_persisted_super_admin_can_control_fleet
     actor = Struct.new(:role) { def persisted? = true }
-    [nil, actor.new("client"), actor.new("admin")].each do |user|
+    [ nil, actor.new("client"), actor.new("admin") ].each do |user|
       assert_raises(Gatekeeper::Fleet::Rollouts::Invalid) { Gatekeeper::Fleet::Rollouts.authorize!(user) }
     end
     Gatekeeper::Fleet::Rollouts.authorize!(actor.new("super_admin"))
   end
 
   def callback_payload(version = SecureRandom.hex(4))
-    {"version" => version, "source_sha" => "a" * 40, "image" => @release.image, "adapter" => "docker_compose", "notes" => "Test release"}
+    { "version" => version, "source_sha" => "a" * 40, "image" => @release.image, "adapter" => "docker_compose", "notes" => "Test release" }
   end
 
   def test_callback_replay_is_idempotent_and_cannot_replace_a_digest
@@ -353,7 +354,7 @@ class FleetUpdatesTest < Minitest::Test
   end
 
   def test_releases_require_full_sha_digest_and_are_immutable
-    ["ghcr.io/example/customer:latest", "http://example.test/image", "ghcr.io/example/customer@sha256:bad"].each do |image|
+    [ "ghcr.io/example/customer:latest", "http://example.test/image", "ghcr.io/example/customer@sha256:bad" ].each do |image|
       refute GatekeeperRelease.new(@release.attributes.except("id").merge("version" => SecureRandom.hex(4), "image" => image)).valid?
     end
     assert_raises(ActiveRecord::ReadonlyAttributeError) { @release.update!(image: "changed") } if ActiveRecord.raise_on_assign_to_attr_readonly
@@ -428,8 +429,8 @@ class FleetUpdatesTest < Minitest::Test
     record = rollout(1)
     Gatekeeper::Fleet::Rollouts.start!(record); dispatch(record)
     target = record.gatekeeper_update_targets.first
-    evidence = {"status" => "failed", "database_backup" => "/safe/backup.sql", "code_restored" => true,
-      "migration_started" => true, "password" => "never-persist-this"}
+    evidence = { "status" => "failed", "database_backup" => "/safe/backup.sql", "code_restored" => true,
+      "migration_started" => true, "password" => "never-persist-this" }
     Gatekeeper::Fleet::Transport.stub(:call!, ->(_) { raise Gatekeeper::Fleet::Transport::RemoteFailure.new(evidence) }) do
       Gatekeeper::Fleet::Update.call!(target)
     end
@@ -441,7 +442,7 @@ class FleetUpdatesTest < Minitest::Test
 
   def test_overlapping_rollouts_cannot_reserve_same_installation
     customer = installation
-    a, b = 2.times.map { Gatekeeper::Fleet::Rollouts.create!(release: @release, installations: [customer], requested_by: "operator") }
+    a, b = 2.times.map { Gatekeeper::Fleet::Rollouts.create!(release: @release, installations: [ customer ], requested_by: "operator") }
     Gatekeeper::Fleet::Rollouts.start!(a)
     assert_raises(Gatekeeper::Fleet::Rollouts::Invalid) { Gatekeeper::Fleet::Rollouts.start!(b) }
     assert_equal "draft", b.reload.status
@@ -488,8 +489,8 @@ class FleetUpdatesTest < Minitest::Test
 
   def test_inventory_is_idempotent_preserves_policy_and_excludes_control_plane
     node = installation.gatekeeper_node
-    node.update!(metadata: {"website_deployments" => {"registered.example.com" => {}},
-      "website_deployment" => {"url" => "https://registered.example.com", "release" => "old-release"}})
+    node.update!(metadata: { "website_deployments" => { "registered.example.com" => {} },
+      "website_deployment" => { "url" => "https://registered.example.com", "release" => "old-release" } })
     2.times { Gatekeeper::Fleet::Inventory.sync_node!(node) }
     item = GatekeeperInstallation.find_by!(domain: "registered.example.com")
     item.update!(enabled: false, channel: "beta")
@@ -497,28 +498,28 @@ class FleetUpdatesTest < Minitest::Test
     refute item.reload.enabled?
     assert_equal "beta", item.channel
     assert_equal "old-release", item.current_version
-    node.update!(metadata: {"role" => "production", "website_deployments" => {"central.example.com" => {}}})
+    node.update!(metadata: { "role" => "production", "website_deployments" => { "central.example.com" => {} } })
     Gatekeeper::Fleet::Inventory.sync_node!(node)
     refute GatekeeperInstallation.exists?(domain: "central.example.com")
   end
 
   def test_disabled_decommissioned_or_wrong_channel_customers_are_refused
-    [installation(enabled: false), installation(channel: "beta")].each do |item|
+    [ installation(enabled: false), installation(channel: "beta") ].each do |item|
       assert_raises(Gatekeeper::Fleet::Rollouts::Invalid) do
-        Gatekeeper::Fleet::Rollouts.create!(release: @release, installations: [item], requested_by: "operator")
+        Gatekeeper::Fleet::Rollouts.create!(release: @release, installations: [ item ], requested_by: "operator")
       end
     end
     item = installation
-    record = Gatekeeper::Fleet::Rollouts.create!(release: @release, installations: [item], requested_by: "operator")
+    record = Gatekeeper::Fleet::Rollouts.create!(release: @release, installations: [ item ], requested_by: "operator")
     item.gatekeeper_node.update!(status: "decommissioned")
     assert_raises(Gatekeeper::Fleet::Rollouts::Invalid) { Gatekeeper::Fleet::Rollouts.start!(record) }
     assert_equal "draft", record.reload.status
   end
 
   def native_profile
-    {"app_root" => "/var/www/customer", "app_user" => "lightek", "env_file" => "/etc/lightek/customer.env",
+    { "app_root" => "/var/www/customer", "app_user" => "lightek", "env_file" => "/etc/lightek/customer.env",
       "ruby_bin" => "/home/lightek/.rbenv/versions/3.3.6/bin", "worker_mode" => "systemd", "worker_service" => "customer-sidekiq",
-      "health_url" => "https://customer.example.com/up", "revision_url" => "https://customer.example.com/__lightek/release"}
+      "health_url" => "https://customer.example.com/up", "revision_url" => "https://customer.example.com/__lightek/release" }
   end
 
   def test_native_release_does_not_require_application_image_and_dispatches_host_adapter
@@ -529,7 +530,7 @@ class FleetUpdatesTest < Minitest::Test
     assert_equal "native_rails", payload[:adapter]
     assert_equal "/var/www/customer", payload[:deployment]["app_root"]
     assert_equal "update_native_installation.py", Gatekeeper::Fleet::Adapters.script(item.adapter)
-    record = Gatekeeper::Fleet::Rollouts.create!(release: native, installations: [item], requested_by: "operator")
+    record = Gatekeeper::Fleet::Rollouts.create!(release: native, installations: [ item ], requested_by: "operator")
     Gatekeeper::Fleet::Rollouts.start!(record); dispatch(record); run_targets(record)
     assert_equal "succeeded", record.gatekeeper_update_targets.first.status
     assert_nil item.reload.current_image
@@ -541,7 +542,7 @@ class FleetUpdatesTest < Minitest::Test
     assert customer.accepts_release?(custom)
     refute customer.accepts_release?(@release)
     assert_raises(Gatekeeper::Fleet::Rollouts::Invalid) do
-      Gatekeeper::Fleet::Rollouts.create!(release: @release, installations: [customer], requested_by: "operator")
+      Gatekeeper::Fleet::Rollouts.create!(release: @release, installations: [ customer ], requested_by: "operator")
     end
     ENV["LIGHTEK_FLEET_AUTO_ROLLOUT"] = "true"
     GatekeeperProject.create!(name: "lightekmcg-site", deployed_sha: "a" * 40)
@@ -551,8 +552,8 @@ class FleetUpdatesTest < Minitest::Test
 
   def test_adapter_component_and_repository_are_independent_release_boundaries
     item = installation
-    [release(adapter: "native_rails", image: nil), release(component: "cdn"),
-      release(repository: "https://github.com/example/custom.git")].each do |wrong|
+    [ release(adapter: "native_rails", image: nil), release(component: "cdn"),
+      release(repository: "https://github.com/example/custom.git") ].each do |wrong|
       refute item.accepts_release?(wrong)
     end
     item.update!(repository: "git@github.com:Mrlightek/lightekmcg-site.git")
@@ -591,7 +592,7 @@ class FleetUpdatesTest < Minitest::Test
     item = GatekeeperInstallation.find_by!(domain: project.domain)
     assert_equal owner.id, item.account_id
 
-    node.update!(metadata: {"website_deployments" => {project.domain => {"owner_id" => client.id}}})
+    node.update!(metadata: { "website_deployments" => { project.domain => { "owner_id" => client.id } } })
     assert_empty Gatekeeper::Fleet::Inventory.sync!
     assert_equal client.id, item.reload.account_id
 
@@ -603,8 +604,8 @@ class FleetUpdatesTest < Minitest::Test
   def test_specialized_services_can_share_hostname_without_sharing_release_component
     a = installation(domain: "service.example.com")
     b = installation(domain: "service.example.com", adapter: "systemd_service", component: "realtime",
-      deployment_config: {"app_root" => "/opt/realtime", "app_user" => "lightek", "service_name" => "realtime",
-        "health_url" => "https://service.example.com/health", "verify_hook" => "/opt/realtime/bin/verify"})
+      deployment_config: { "app_root" => "/opt/realtime", "app_user" => "lightek", "service_name" => "realtime",
+        "health_url" => "https://service.example.com/health", "verify_hook" => "/opt/realtime/bin/verify" })
     refute_equal a.id, b.id
     record = release(adapter: "systemd_service", image: nil, component: "realtime")
     assert b.accepts_release?(record)
@@ -612,9 +613,9 @@ class FleetUpdatesTest < Minitest::Test
   end
 
   def test_deployment_profiles_reject_shell_injection_unknown_fields_and_embedded_secrets
-    [native_profile.merge("worker_service" => "sidekiq; reboot"), native_profile.merge("app_root" => "/var/www/../etc"),
+    [ native_profile.merge("worker_service" => "sidekiq; reboot"), native_profile.merge("app_root" => "/var/www/../etc"),
       native_profile.merge("health_url" => "https://user:password@customer.example.com/up"),
-      native_profile.merge("command" => "rm -rf /"), native_profile.merge("app_user" => "user\nroot")].each do |config|
+      native_profile.merge("command" => "rm -rf /"), native_profile.merge("app_user" => "user\nroot") ].each do |config|
       assert_raises(ArgumentError) { Gatekeeper::Fleet::Adapters.validate!("native_rails", config) }
     end
     unknown = installation(adapter: "native_rails", deployment_config: {})
@@ -623,7 +624,7 @@ class FleetUpdatesTest < Minitest::Test
 
   def test_specialized_component_on_production_node_does_not_require_updating_main_app
     item = installation(component: "cdn")
-    item.gatekeeper_node.update!(metadata: {"role" => "production", "local_node" => true})
+    item.gatekeeper_node.update!(metadata: { "role" => "production", "local_node" => true })
     assert item.eligible?
     item.component = "lightek_app"
     refute item.eligible?

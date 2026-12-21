@@ -38,7 +38,7 @@ class SupportsControllerTest < ActionDispatch::IntegrationTest
     patch reply_support_path(ticket), params: { detail: "Mail has arrived." }, as: :json
     assert_response :success
     timeline = response.parsed_body.dig("ticket", "events")
-    assert_equal ["Nevaeh support update", "#{@customer.full_name} replied"], timeline.pluck("action")
+    assert_equal [ "Nevaeh support update", "#{@customer.full_name} replied" ], timeline.pluck("action")
     assert_equal "Mail has arrived.", timeline.last.fetch("detail")
     refute_includes response.body, "private engineering plan"
     refute_includes response.body, "private job receipt"
@@ -56,13 +56,13 @@ class SupportsControllerTest < ActionDispatch::IntegrationTest
     ticket = support_ticket(@customer)
     other = support_ticket(customer)
 
-    patch confirm_resolution_support_path(other), params: {confirmed: true}, as: :json
+    patch confirm_resolution_support_path(other), params: { confirmed: true }, as: :json
     assert_response :not_found
-    patch confirm_resolution_support_path(ticket), params: {confirmed: false}, as: :json
+    patch confirm_resolution_support_path(ticket), params: { confirmed: false }, as: :json
     assert_response :unprocessable_entity
     assert_equal "open", ticket.reload.status
 
-    patch confirm_resolution_support_path(ticket), params: {confirmed: true}, as: :json
+    patch confirm_resolution_support_path(ticket), params: { confirmed: true }, as: :json
     assert_response :success
     assert_equal "resolved", response.parsed_body.dig("ticket", "status")
     assert_equal "resolved", ticket.reload.status

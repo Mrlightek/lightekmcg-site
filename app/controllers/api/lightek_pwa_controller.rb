@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module Api
   class LightekPwaController < ApplicationController
     include StudioBlobStreaming
@@ -11,7 +12,7 @@ module Api
     before_action { response.set_header("Cache-Control", "private, no-store") }
 
     rescue_from LightekPwa::Policy::Denied do |error|
-      render json: {error: error.message}, status: :forbidden
+      render json: { error: error.message }, status: :forbidden
     end
 
     def manifest
@@ -48,14 +49,14 @@ module Api
     end
 
     def ott_catalog
-      access=LightekCommunity::Access.new(user:current_user,site_id:@site.id)
-      records=access.posts.where(parent_id:nil,distribution:%w[lightek_streaming octavia]).where(kind:%w[video live]).order(id: :desc).limit(100)
+      access=LightekCommunity::Access.new(user: current_user, site_id: @site.id)
+      records=access.posts.where(parent_id: nil, distribution: %w[lightek_streaming octavia]).where(kind: %w[video live]).order(id: :desc).limit(100)
       presenter=LightekCommunity::Presenter.new(access)
-      render json:{schema_version:"1.0",items:records.map{|post|presenter.post(post)}}
+      render json: { schema_version: "1.0", items: records.map { |post|presenter.post(post) } }
     end
 
     def live_playlist
-      post,operation=live_context
+      post, operation=live_context
       path=::Studio::Live::Encoder.hls_path(operation.id)
       raise ActiveRecord::RecordNotFound unless path.file?
       ::Studio::Live::Audience.touch!(operation, current_user)
@@ -69,20 +70,20 @@ module Api
           raise ActiveRecord::RecordNotFound
         end
       end.join
-      render plain:content,content_type:"application/vnd.apple.mpegurl"
+      render plain: content, content_type: "application/vnd.apple.mpegurl"
     end
 
     def live_segment
-      _post,operation=live_context
+      _post, operation=live_context
       name=params[:name].to_s
       raise ActiveRecord::RecordNotFound unless name.match?(/\Asegment-\d+\.ts\z/)
       path=::Studio::Live::Encoder.hls_directory(operation.id).join(name)
       raise ActiveRecord::RecordNotFound unless path.file?
-      send_managed_file ::Studio::Live::Encoder.hls_directory(operation.id), path,type:"video/mp2t",disposition:"inline"
+      send_managed_file ::Studio::Live::Encoder.hls_directory(operation.id), path, type: "video/mp2t", disposition: "inline"
     end
 
     def asset_file
-      access = ::Studio::PwaAccess.new("user_id"=>current_user.id,"site_id"=>@site.id)
+      access = ::Studio::PwaAccess.new("user_id"=>current_user.id, "site_id"=>@site.id)
       asset = StudioAsset.for_actor(access).find(params[:id])
       attachment = case params[:flavor]
       when "original" then asset.file
@@ -97,69 +98,69 @@ module Api
     end
 
     def spatial_manifest
-      post=::LightekCommunity::Access.new(user:current_user,site_id:@site.id).posts.find(params[:post_id])
+      post=::LightekCommunity::Access.new(user: current_user, site_id: @site.id).posts.find(params[:post_id])
       render json: ::Studio::Spatial::Publication.manifest(post)
     end
     def spatial_asset
-      post=::LightekCommunity::Access.new(user:current_user,site_id:@site.id).posts.find(params[:post_id])
-      ref=Array(post.metadata.dig("spatial","assets")).find { |asset| asset["id"].to_s==params[:asset_id].to_s } or raise ActiveRecord::RecordNotFound
+      post=::LightekCommunity::Access.new(user: current_user, site_id: @site.id).posts.find(params[:post_id])
+      ref=Array(post.metadata.dig("spatial", "assets")).find { |asset| asset["id"].to_s==params[:asset_id].to_s } or raise ActiveRecord::RecordNotFound
       stream_blob(post.spatial_files.blobs.find(ref.fetch("proxy_blob_id")))
     end
     def spatial_fork
-      community=::LightekCommunity::Access.new(user:current_user,site_id:@site.id)
+      community=::LightekCommunity::Access.new(user: current_user, site_id: @site.id)
       post=community.posts.find(params[:post_id]);community.require_profile!
-      access=::Studio::PwaAccess.new("user_id"=>current_user.id,"site_id"=>@site.id)
-      render json: ::Studio::Spatial::Publication.fork!(post,access:access,request_key:params.require(:request_key))
+      access=::Studio::PwaAccess.new("user_id"=>current_user.id, "site_id"=>@site.id)
+      render json: ::Studio::Spatial::Publication.fork!(post, access: access, request_key: params.require(:request_key))
     rescue ArgumentError => error
-      render json:{error:error.message},status: :unprocessable_entity
+      render json: { error: error.message }, status: :unprocessable_entity
     end
 
     def spatial_hub
-      access=::LightekCommunity::Access.new(user:current_user,site_id:@site.id)
+      access=::LightekCommunity::Access.new(user: current_user, site_id: @site.id)
       community=access.community!(params.require(:slug))
-      posts=access.posts.where(community_id:community.id).order(id: :desc).limit(40)
+      posts=access.posts.where(community_id: community.id).order(id: :desc).limit(40)
       assets=posts.flat_map do |post|
-        next [] unless post.metadata.dig("spatial","allow_remix")
-        Array(post.metadata.dig("spatial","assets")).map { |ref| {post_id:post.id,asset_id:ref["id"],name:ref["name"],license:post.metadata.dig("spatial","license"),author:post.user.profile.public_display_name,url:"/api/lightek/pwa/posts/#{post.id}/spatial/assets/#{ref['id']}"} }
+        next [] unless post.metadata.dig("spatial", "allow_remix")
+        Array(post.metadata.dig("spatial", "assets")).map { |ref| { post_id: post.id, asset_id: ref["id"], name: ref["name"], license: post.metadata.dig("spatial", "license"), author: post.user.profile.public_display_name, url: "/api/lightek/pwa/posts/#{post.id}/spatial/assets/#{ref['id']}" } }
       end
-      render json:{community:community.slug,assets:assets}
+      render json: { community: community.slug, assets: assets }
     end
     def spatial_hub_import
-      community=::LightekCommunity::Access.new(user:current_user,site_id:@site.id)
+      community=::LightekCommunity::Access.new(user: current_user, site_id: @site.id)
       post=community.posts.find(params.require(:post_id));community.require_profile!
-      access=::Studio::PwaAccess.new("user_id"=>current_user.id,"site_id"=>@site.id)
-      asset=::Studio::Spatial::Publication.import_asset!(post,access:access,asset_id:params.require(:asset_id),request_key:params.require(:request_key))
-      render json:{asset_id:asset.id,name:asset.name,status:asset.status}
+      access=::Studio::PwaAccess.new("user_id"=>current_user.id, "site_id"=>@site.id)
+      asset=::Studio::Spatial::Publication.import_asset!(post, access: access, asset_id: params.require(:asset_id), request_key: params.require(:request_key))
+      render json: { asset_id: asset.id, name: asset.name, status: asset.status }
     rescue ArgumentError => error
-      render json:{error:error.message},status: :unprocessable_entity
+      render json: { error: error.message }, status: :unprocessable_entity
     end
 
     def spatial_generation
-      access=::Studio::PwaAccess.new("user_id"=>current_user.id,"site_id"=>@site.id)
-      asset=case params.fetch(:operation,"create")
-      when "create" then ::Studio::Spatial::Generation.submit(access:access,scene_id:params.require(:scene_id),prompt:params.require(:prompt),request_key:params.require(:request_key))
+      access=::Studio::PwaAccess.new("user_id"=>current_user.id, "site_id"=>@site.id)
+      asset=case params.fetch(:operation, "create")
+      when "create" then ::Studio::Spatial::Generation.submit(access: access, scene_id: params.require(:scene_id), prompt: params.require(:prompt), request_key: params.require(:request_key))
       when "status" then StudioAsset.for_actor(access).find(params.require(:asset_id))
-      when "retry" then ::Studio::Spatial::Generation.retry!(access,StudioAsset.for_actor(access).find(params.require(:asset_id)))
-      else raise ArgumentError,"Unsupported generation operation"
+      when "retry" then ::Studio::Spatial::Generation.retry!(access, StudioAsset.for_actor(access).find(params.require(:asset_id)))
+      else raise ArgumentError, "Unsupported generation operation"
       end
       render json: ::Studio::Spatial::Generation.status(asset)
     rescue ArgumentError => error
-      render json:{error:error.message},status: :unprocessable_entity
+      render json: { error: error.message }, status: :unprocessable_entity
     end
 
     def spatial_session
-      access=::Studio::PwaAccess.new("user_id"=>current_user.id,"site_id"=>@site.id)
-      client=::Studio::Spatial::Client.new(access,origin:request.base_url)
-      result=case params.fetch(:operation,"create")
+      access=::Studio::PwaAccess.new("user_id"=>current_user.id, "site_id"=>@site.id)
+      client=::Studio::Spatial::Client.new(access, origin: request.base_url)
+      result=case params.fetch(:operation, "create")
       when "create" then client.create(access.scene!(params.require(:scene_id)))
       when "ticket" then client.ticket(params.require(:session_id))
       when "close" then client.close(params.require(:session_id))
-      else raise ArgumentError,"Unsupported Blender session operation"
+      else raise ArgumentError, "Unsupported Blender session operation"
       end
       result["ws_url"]="#{request.ssl? ? 'wss' : 'ws'}://#{request.host_with_port}/studio-spatial/ws" unless result["closed"]
-      render json:result
+      render json: result
     rescue ArgumentError => error
-      render json:{error:error.message},status: :unprocessable_entity
+      render json: { error: error.message }, status: :unprocessable_entity
     end
 
     def upload
@@ -178,11 +179,11 @@ module Api
     private
 
     def live_context
-      access=LightekCommunity::Access.new(user:current_user,site_id:@site.id)
-      post=access.posts.where(kind:"live").find(params[:post_id])
+      access=LightekCommunity::Access.new(user: current_user, site_id: @site.id)
+      post=access.posts.where(kind: "live").find(params[:post_id])
       operation=StudioLiveOperation.find(post.metadata["live_operation_id"])
       raise ActiveRecord::RecordNotFound unless operation.metadata["owner_id"].to_s==post.user_id.to_s && operation.metadata["post_id"].to_s==post.id.to_s
-      [post,operation]
+      [ post, operation ]
     end
 
     def require_authentication
@@ -196,10 +197,10 @@ module Api
       surface = case action_name
       when "manifest" then nil
       when "asset_file", "spatial_session", "spatial_generation", "spatial_fork", "spatial_hub", "spatial_hub_import" then "studio"
-      when "upload" then ["studio_asset", Studio::VoiceProfiles::PURPOSE].include?(params[:purpose]) ? "studio" : "create"
+      when "upload" then [ "studio_asset", Studio::VoiceProfiles::PURPOSE ].include?(params[:purpose]) ? "studio" : "create"
       when "spatial_manifest", "spatial_asset" then "home"
       when "ott_catalog", "live_playlist", "live_segment" then "watch"
-      when "show" then {"feed" => "home", "saved" => "home", "profile" => "space", "community" => "communities", "post" => "home", "media" => "watch"}.fetch(params.fetch(:view, "feed"), params[:view])
+      when "show" then { "feed" => "home", "saved" => "home", "profile" => "space", "community" => "communities", "post" => "home", "media" => "watch" }.fetch(params.fetch(:view, "feed"), params[:view])
       end
       LightekPwa::Policy.new(user: current_user, site: @site).authorize!(surface) unless action_name == "manifest"
     rescue ActiveRecord::RecordNotFound

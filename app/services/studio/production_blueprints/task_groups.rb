@@ -57,7 +57,7 @@ module Studio
         end
         visited = {}
         visiting = {}
-        graph = @tasks.to_h { |row| [row.fetch("key"), row.fetch("depends_on")] }
+        graph = @tasks.to_h { |row| [ row.fetch("key"), row.fetch("depends_on") ] }
         visit = lambda do |key|
           raise InvalidPlan, "Cyclic task prerequisites" if visiting[key]
           return if visited[key]

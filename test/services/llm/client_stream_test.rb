@@ -33,25 +33,25 @@ class LlmClientStreamTest < Minitest::Test
     first = event("Café")
     split = first.b.index("é".b) + 1
     client = Client.new(Response.new("200", "text/event-stream; charset=utf-8", [
-      first.byteslice(0, split), first.byteslice(split..), event(" ready."), "data: [DONE]\n\n",
+      first.byteslice(0, split), first.byteslice(split..), event(" ready."), "data: [DONE]\n\n"
     ]))
     parts = []
 
     result = client.chat(messages: []) { |partial| parts << partial }
 
-    assert_equal ["Café"], parts
+    assert_equal [ "Café" ], parts
     assert_equal "Café ready.", result.content
     assert_equal true, JSON.parse(client.request.body).fetch("stream")
   end
 
   def test_rejects_unfinished_stream
-    client = Client.new(Response.new("200", "text/event-stream", [event("A partial reply")]))
+    client = Client.new(Response.new("200", "text/event-stream", [ event("A partial reply") ]))
     assert_raises(Llm::ResponseError) { client.chat(messages: []) { |_| } }
   end
 
   def test_accepts_json_when_provider_responds_without_streaming
-    body = JSON.generate("choices" => [{"message" => {"content" => "Complete."}}])
-    client = Client.new(Response.new("200", "application/json", [body]))
+    body = JSON.generate("choices" => [ { "message" => { "content" => "Complete." } } ])
+    client = Client.new(Response.new("200", "application/json", [ body ]))
 
     result = client.chat(messages: []) { flunk "Buffered replies do not emit partial text" }
 
@@ -59,8 +59,8 @@ class LlmClientStreamTest < Minitest::Test
   end
 
   def test_structured_requests_are_buffered
-    body = JSON.generate("choices" => [{"message" => {"content" => "{}"}}])
-    client = Client.new(Response.new("200", "application/json", [body]))
+    body = JSON.generate("choices" => [ { "message" => { "content" => "{}" } } ])
+    client = Client.new(Response.new("200", "application/json", [ body ]))
 
     client.chat(messages: [], json_mode: true) { flunk "Structured requests do not stream" }
 
@@ -70,6 +70,6 @@ class LlmClientStreamTest < Minitest::Test
   private
 
   def event(content)
-    "data: #{JSON.generate('choices' => [{'delta' => {'content' => content}}])}\n\n"
+    "data: #{JSON.generate('choices' => [ { 'delta' => { 'content' => content } } ])}\n\n"
   end
 end

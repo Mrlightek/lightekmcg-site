@@ -30,10 +30,10 @@ module Studio
 
       test "digest preserves false values" do
         one = source_definition
-        one["runtime"] = {"enabled" => false}
+        one["runtime"] = { "enabled" => false }
 
         two = source_definition
-        two["runtime"] = {"enabled" => nil}
+        two["runtime"] = { "enabled" => nil }
 
         first = Compiler.call(source: one).dig("provenance", "source_sha256")
         second = Compiler.call(source: two).dig("provenance", "source_sha256")
@@ -44,8 +44,8 @@ module Studio
       test "rejects duplicate capabilities" do
         definition = source_definition
         definition["actions"] = [
-          {"name" => "create", "capability" => "studio.character_contract.execute"},
-          {"name" => "update", "capability" => "studio.character_contract.execute"}
+          { "name" => "create", "capability" => "studio.character_contract.execute" },
+          { "name" => "update", "capability" => "studio.character_contract.execute" }
         ]
 
         error = assert_raises(Compiler::InvalidBlueprint) do
@@ -58,13 +58,13 @@ module Studio
       test "preserves dynamic capability contracts and lifecycle" do
         definition = source_definition.merge(
           "version" => "2.1.0", "status" => "published",
-          "intent" => {"examples" => ["Create a series"], "required_inputs" => ["creative_brief"]},
-          "plan" => {"groups" => [
-            {"key" => "development", "tasks" => ["outline"]},
-            {"key" => "design", "depends_on" => ["development"], "tasks" => ["characters", "environments"]}
-          ]},
-          "execution" => {"mode" => "asynchronous", "authority" => "gatekeeper", "max_concurrency" => 3, "retries" => 2},
-          "outputs" => {"editable_scripts" => true}, "review" => {"creative_approval" => true}
+          "intent" => { "examples" => [ "Create a series" ], "required_inputs" => [ "creative_brief" ] },
+          "plan" => { "groups" => [
+            { "key" => "development", "tasks" => [ "outline" ] },
+            { "key" => "design", "depends_on" => [ "development" ], "tasks" => [ "characters", "environments" ] }
+          ] },
+          "execution" => { "mode" => "asynchronous", "authority" => "gatekeeper", "max_concurrency" => 3, "retries" => 2 },
+          "outputs" => { "editable_scripts" => true }, "review" => { "creative_approval" => true }
         )
         result = Compiler.call(source: definition)
         assert_equal "published", result.fetch("status")
@@ -72,13 +72,13 @@ module Studio
         assert_equal 2, result.dig("plan", "groups").size
         assert_equal 3, result.dig("execution", "max_concurrency")
         assert_equal true, result.dig("outputs", "editable_scripts")
-        assert_equal ["creative_brief"], result.dig("intent", "required_inputs")
+        assert_equal [ "creative_brief" ], result.dig("intent", "required_inputs")
       end
 
       test "rejects malformed execution authority and group dependencies" do
-        definition = source_definition.merge("execution" => {"authority" => "unrestricted"})
+        definition = source_definition.merge("execution" => { "authority" => "unrestricted" })
         assert_raises(Compiler::InvalidBlueprint) { Compiler.call(source: definition) }
-        definition = source_definition.merge("plan" => {"groups" => [{"key" => "design", "depends_on" => ["missing"], "tasks" => []}]})
+        definition = source_definition.merge("plan" => { "groups" => [ { "key" => "design", "depends_on" => [ "missing" ], "tasks" => [] } ] })
         assert_raises(Compiler::InvalidBlueprint) { Compiler.call(source: definition) }
       end
 
@@ -90,14 +90,14 @@ module Studio
           "key" => "character_contract",
           "name" => "Character Contract",
           "description" => "Compile a character contract.",
-          "actions" => [{"name" => "create"}],
-          "runtime" => {"provider" => "blender"},
+          "actions" => [ { "name" => "create" } ],
+          "runtime" => { "provider" => "blender" },
           "pwa" => {
             "start_modes" => [
-              {"key" => "photo", "label" => "From Photo"}
+              { "key" => "photo", "label" => "From Photo" }
             ]
           },
-          "inputs" => {"type" => "object", "properties" => {}}
+          "inputs" => { "type" => "object", "properties" => {} }
         }
       end
     end

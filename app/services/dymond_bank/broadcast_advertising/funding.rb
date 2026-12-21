@@ -58,9 +58,9 @@ module DymondBank
             # Cover processing on top of the agreed allocation. The net
             # charge is verified again before any recipient transfer.
             Stripe::Checkout::Session.create({
-              mode: "payment", payment_method_types: ["card"], metadata: metadata(payment),
+              mode: "payment", payment_method_types: [ "card" ], metadata: metadata(payment),
               payment_intent_data: { capture_method: "manual", metadata: metadata(payment) },
-              line_items: [{ price_data: { currency: "usd", unit_amount: payment.checkout_amount_cents, product_data: { name: "Broadcast ad placement" } }, quantity: 1 }],
+              line_items: [ { price_data: { currency: "usd", unit_amount: payment.checkout_amount_cents, product_data: { name: "Broadcast ad placement" } }, quantity: 1 } ],
               success_url: return_url, cancel_url: return_url,
               expires_at: (payment.checkout_requested_at + 60.minutes).to_i
             }, opts.merge(idempotency_key: checkout_key(payment)))
@@ -118,7 +118,7 @@ module DymondBank
       end
 
       def self.load_intent!(payment, reference = payment.intent_reference)
-        intent = Stripe::PaymentIntent.retrieve({ id: reference, expand: ["latest_charge.balance_transaction"] }, options)
+        intent = Stripe::PaymentIntent.retrieve({ id: reference, expand: [ "latest_charge.balance_transaction" ] }, options)
         unless intent.id == reference && intent.metadata.to_h.stringify_keys[MARKER] == payment.public_key && intent.currency == "usd" &&
             intent.capture_method == "manual" && (!payment.intent_reference || payment.intent_reference == intent.id)
           raise PaymentChanged, "Payment does not match this ad placement."

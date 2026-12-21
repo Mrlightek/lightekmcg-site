@@ -104,7 +104,7 @@ class Dashboard::BroadcastContractsController < Dashboard::SettingsHomeControlle
   end
 
   def report
-    send_data ContractReport.csv([ContractReport.new(version: @version).snapshot]), filename: "agreement-#{@contract.id}-v#{@version.number}.csv", type: "text/csv"
+    send_data ContractReport.csv([ ContractReport.new(version: @version).snapshot ]), filename: "agreement-#{@contract.id}-v#{@version.number}.csv", type: "text/csv"
   end
 
   def executed_copy
@@ -119,14 +119,14 @@ class Dashboard::BroadcastContractsController < Dashboard::SettingsHomeControlle
   def carriage_report
     require_site!
     agreement = CarriageAgreement.where(outlet_site: @site).or(CarriageAgreement.where(station_site: @site, hosted_carriage_id: nil)).find(params[:id])
-    send_data ContractReport.csv([ContractReport.new(carriage: agreement).snapshot]), filename: "carriage-#{agreement.id}.csv", type: "text/csv"
+    send_data ContractReport.csv([ ContractReport.new(carriage: agreement).snapshot ]), filename: "carriage-#{agreement.id}.csv", type: "text/csv"
   end
 
   def license_report
     require_site!
     source = Studio::Broadcasting::ProgramLicense
     license = source.where(licensor_site: @site).or(source.where(licensee_site: @site)).find(params[:id])
-    send_data ContractReport.csv([ContractReport.program_license(license)]), filename: "program-license-#{license.id}.csv", type: "text/csv"
+    send_data ContractReport.csv([ ContractReport.program_license(license) ]), filename: "program-license-#{license.id}.csv", type: "text/csv"
   end
 
   def hosted
@@ -145,7 +145,7 @@ class Dashboard::BroadcastContractsController < Dashboard::SettingsHomeControlle
   def hosted_document
     require_station_connection!
     document = federation.request("#{hosted_endpoint}/#{params[:document]}")
-    body = params[:document] == "report" ? ContractReport.csv([document.fetch("report")]) : document.fetch("copy")
+    body = params[:document] == "report" ? ContractReport.csv([ document.fetch("report") ]) : document.fetch("copy")
     csv = params[:document] == "report"
     send_data body, filename: "hosted-agreement-#{Integer(params[:id])}.#{csv ? 'csv' : 'txt'}", type: csv ? "text/csv" : "text/plain"
   end

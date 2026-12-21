@@ -11,7 +11,7 @@ class CreateMarlonProjectTypeCapabilityPacks < ActiveRecord::Migration[7.1]
     end
 
     add_index :marlon_project_type_capability_packs,
-      [:project_type_id, :capability_pack_id], unique: true,
+      [ :project_type_id, :capability_pack_id ], unique: true,
       name: "idx_marlon_project_type_packs_unique"
   end
 end

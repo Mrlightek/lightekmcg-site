@@ -8,10 +8,10 @@ class CreateLightekSalesCommissionPayouts < ActiveRecord::Migration[8.0]
     add_column :lightek_sales_partners, :payout_live, :boolean
 
     create_table :lightek_sales_commission_payouts do |t|
-      t.references :referral, null: false, index: {unique: true}, foreign_key: {to_table: :lightek_sales_referrals}
-      t.references :order, null: false, index: {unique: true}, foreign_key: {to_table: :lightek_commerce_orders}
-      t.references :owner, null: false, foreign_key: {to_table: :users}
-      t.references :released_by, foreign_key: {to_table: :users}
+      t.references :referral, null: false, index: { unique: true }, foreign_key: { to_table: :lightek_sales_referrals }
+      t.references :order, null: false, index: { unique: true }, foreign_key: { to_table: :lightek_commerce_orders }
+      t.references :owner, null: false, foreign_key: { to_table: :users }
+      t.references :released_by, foreign_key: { to_table: :users }
       t.bigint :amount_cents, null: false
       t.string :sender_ref, null: false
       t.string :recipient_ref, null: false

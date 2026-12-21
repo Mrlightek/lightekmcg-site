@@ -8,7 +8,7 @@ class NevaehAwarenessJob < ApplicationJob
 
     # Package payload, evaluate awareness context, trigger alerts
     payload = db_request.payload
-    
+
     # Process payload logic here
     # e.g., ActionCable broadcast, user notifications, mailers
   end

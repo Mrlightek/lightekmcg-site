@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module Employee
   class TicketsController < Employee::ApplicationController
     include LightekIdentity::SensitiveSession
@@ -86,7 +87,7 @@ module Employee
       order = NevaehIntelligences::WorkOrder.read!(ticket: @ticket)
       raise NevaehIntelligences::WorkOrder::Invalid, "Structured ticket required" unless order["intent_key"] == "ticket.structured.execute"
       @structured_sites = LightekSettings::WebsiteIdentity.sites_for(current_user).order(:name).limit(200)
-      @structured_values = {"enabled" => "1", "sections" => order.fetch("inputs").fetch("sections").each_with_index.to_h { |step, index| [index.to_s, step] }}
+      @structured_values = { "enabled" => "1", "sections" => order.fetch("inputs").fetch("sections").each_with_index.to_h { |step, index| [ index.to_s, step ] } }
     end
 
     def revise_nevaeh

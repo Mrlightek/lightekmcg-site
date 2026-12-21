@@ -39,7 +39,7 @@ module ItServices
             "remote_preflight" => remote_preflight
           }
           raise ArgumentError, "Work log limit reached" if entries.size >= 100
-          fields["it_services_work_log"] = entries + [entry]
+          fields["it_services_work_log"] = entries + [ entry ]
           ticket.update!(extra_fields: fields)
           ticket.log!(action: "it_services_work_#{step}", detail: "#{result}: #{evidence.strip}".truncate(4000), actor: actor)
           ItServiceEvent.create!(it_service_request: request, actor: actor, from_status: request.status,

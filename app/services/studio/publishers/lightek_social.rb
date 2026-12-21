@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module Studio
   module Publishers
     class LightekSocial < Base
@@ -19,8 +20,8 @@ module Studio
         access = ::LightekCommunity::Access.new(user: user, site_id: site_id)
         community = metadata["community_slug"].present? ? access.community!(metadata["community_slug"]) : nil
         access.participate!(community) if community
-        ::LightekCommunity::Audience.authorize!(metadata.fetch("audience","everyone"),profile:user.profile,super_admin:access.super_admin?)
-        ::LightekCommunity::Audience.compatible!(community,metadata.fetch("audience","everyone"))
+        ::LightekCommunity::Audience.authorize!(metadata.fetch("audience", "everyone"), profile: user.profile, super_admin: access.super_admin?)
+        ::LightekCommunity::Audience.compatible!(community, metadata.fetch("audience", "everyone"))
         post = nil
         user.with_lock do
           key = "studio-publication-#{publication.id}"
@@ -35,17 +36,17 @@ module Studio
             end
             post = ::Post.new(user: user, site_id: site_id, community: community,
               title: metadata["title"].presence || project.name, content: metadata["content"],
-              kind: kind, metadata: {"sources"=>Array(metadata["sources"])}, distribution: publication.platform, audience: metadata.fetch("audience","everyone"), visibility: community&.visibility == "private" ? "community" : "public", request_key: key)
+              kind: kind, metadata: { "sources"=>Array(metadata["sources"]) }, distribution: publication.platform, audience: metadata.fetch("audience", "everyone"), visibility: community&.visibility == "private" ? "community" : "public", request_key: key)
             post.media.attach(publication.artifact.file.blob)
             post.save!
-            Studio::Spatial::Publication.attach!(publication,post)
+            Studio::Spatial::Publication.attach!(publication, post)
           end
         end
         metadata["post_id"]=post.id
-        publication.update!(metadata:metadata)
+        publication.update!(metadata: metadata)
         if (youtube=metadata["youtube_submission"])
-          upload=::LightekPwa::YoutubePublishing.submit!(post:post,actor:user,consent:youtube.fetch("consent"),made_for_kids:youtube.fetch("made_for_kids"))
-          publication.update!(metadata:metadata.merge("youtube_upload_id"=>upload.id))
+          upload=::LightekPwa::YoutubePublishing.submit!(post: post, actor: user, consent: youtube.fetch("consent"), made_for_kids: youtube.fetch("made_for_kids"))
+          publication.update!(metadata: metadata.merge("youtube_upload_id"=>upload.id))
         end
         { "post_id" => post.id, "url" => "/lightek/index.html#/post/#{post.id}" }
       end

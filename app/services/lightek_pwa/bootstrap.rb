@@ -11,8 +11,8 @@ module LightekPwa
       end
       {
         schema_version: "1.0",
-        application: @site ? configuration.app.bootstrap_payload.merge(access_suspended: configuration_policy.membership&.status == "suspended", administration: {role: configuration_policy.role, super_admin: configuration_policy.super_admin?, can_manage: configuration_policy.manage?}) : {id: "lightek", name: "Lightek"},
-        member_source: @site&.manifest.to_h['pwa_member'],
+        application: @site ? configuration.app.bootstrap_payload.merge(access_suspended: configuration_policy.membership&.status == "suspended", administration: { role: configuration_policy.role, super_admin: configuration_policy.super_admin?, can_manage: configuration_policy.manage? }) : { id: "lightek", name: "Lightek" },
+        member_source: @site&.manifest.to_h["pwa_member"],
         publishing: @site && LightekPwa::Network.write_destination(user: user, site: @site),
         identity: identity_payload,
         navigation: navigation_payload,
@@ -133,8 +133,8 @@ module LightekPwa
       links << { label: "Storefront", href: "/commerce/shop?site_id=#{@site.id}" } if @site
       if user
         if @site && LightekPwa::Policy.new(user: user, site: @site).manage?
-          links << {label: "PWA Administration", href: "/dashboard/pwa?site_id=#{@site.id}"}
-          links << {label: "Memberships & revenue", href: "/dashboard/pwa/revenue?site_id=#{@site.id}"} if user.role == "super_admin"
+          links << { label: "PWA Administration", href: "/dashboard/pwa?site_id=#{@site.id}" }
+          links << { label: "Memberships & revenue", href: "/dashboard/pwa/revenue?site_id=#{@site.id}" } if user.role == "super_admin"
         end
         links += [
           { label: "Saved", href: "#/saved" },

@@ -3,7 +3,7 @@
 module LightekTeam
   class Installation
     def self.site
-      host = ENV['LIGHTEK_DEPLOYED_SITE_HOST'].presence || ENV['APP_HOST'].presence
+      host = ENV["LIGHTEK_DEPLOYED_SITE_HOST"].presence || ENV["APP_HOST"].presence
       record = DymondSite::Site.find_by(host: host) if host
       record if record && LightekReservations::Federation::Client.config(record).present?
     end
@@ -29,7 +29,7 @@ module LightekTeam
     def request(path, attributes = {})
       @access.require_active!
       LightekReservations::Federation::Client.new(@site).request(path, method: :post,
-        body: attributes.merge(subject: owner? ? 'owner' : "user-#{@actor.id}", actor_name: @actor.full_name))
+        body: attributes.merge(subject: owner? ? "owner" : "user-#{@actor.id}", actor_name: @actor.full_name))
     end
   end
 end

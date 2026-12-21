@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module NevaehIntelligences
   # Called immediately before the DymondDispatch handler. Applies only to the
   # Nevaeh-owned Studio project creation path; generic jobs are unchanged.

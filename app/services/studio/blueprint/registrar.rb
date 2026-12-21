@@ -70,7 +70,7 @@ module Studio
             "execution_ready" => executable?
           },
           knowledge_article_ids: action.fetch("knowledge_article_ids"),
-          event_types: [action.fetch("event_type")],
+          event_types: [ action.fetch("event_type") ],
           enabled: executable?
         )
         record.save!

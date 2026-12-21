@@ -6,9 +6,9 @@ ActiveSupport::Notifications.subscribe("process_action.action_controller") do |n
     exception_class, exception_message = payload[:exception]
     message = if exception_class
                 "#{exception_class}: #{exception_message} during #{payload[:controller]}##{payload[:action]}"
-              else
+    else
                 "HTTP #{payload[:status]} on #{payload[:method]} #{payload[:path]}"
-              end
+    end
 
     severity = (payload[:status].to_i >= 500 || exception_class.present?) ? "error" : "warn"
 
@@ -52,9 +52,9 @@ if defined?(Sidekiq)
               severity: "error",
               event_type: "job_failure",
               message: "Sidekiq job #{job['class']} failed on queue '#{queue}': #{e.message}",
-              correlation_id: job['jid'],
+              correlation_id: job["jid"],
               metadata: {
-                class: job['class'],
+                class: job["class"],
                 queue: queue,
                 error_class: e.class.name
               },

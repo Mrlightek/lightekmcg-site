@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 class Community < ApplicationRecord
   SECTIONS = %w[featured live conversations clips events members playlists about].freeze
   belongs_to :owner_profile, class_name: "Profile"
@@ -24,7 +25,7 @@ class Community < ApplicationRecord
 
   validates :audience, inclusion: { in: %w[everyone women men] }
 
-  validates :moderation_state, inclusion: {in: %w[active suspended]}
+  validates :moderation_state, inclusion: { in: %w[active suspended] }
 
   private
 

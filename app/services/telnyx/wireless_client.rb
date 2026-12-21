@@ -29,7 +29,7 @@ module Telnyx
 
     def purchase(group_id:, tag:)
       request(:post, "/v2/actions/purchase/esims",
-        body: { amount: 1, sim_card_group_id: group_id, status: "disabled", tags: [tag] })
+        body: { amount: 1, sim_card_group_id: group_id, status: "disabled", tags: [ tag ] })
     end
 
     def find_purchase(group_id:, tag:)
@@ -84,7 +84,7 @@ module Telnyx
       end
       unless response.success?
         status = response.status
-        error = status >= 500 || [408, 409, 429].include?(status) ? Retryable : Error
+        error = status >= 500 || [ 408, 409, 429 ].include?(status) ? Retryable : Error
         raise error.new("Telnyx Wireless returned HTTP #{status}", status: status)
       end
 

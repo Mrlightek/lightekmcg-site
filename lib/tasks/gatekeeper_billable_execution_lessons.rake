@@ -9,7 +9,7 @@ namespace :gatekeeper do
         cause: "Creating a Linode incurs provider charges, so discovery, pricing, approval, execution, registration and verification must remain separate audited stages.",
         remediation: "Discover types/regions/images first, store selected type/region/image and monthly estimate on ProvisioningRequest, require approval, create a GatekeeperOperation, generate the bootstrap credential into Lightek Vault, provision through LinodeAdapter, register the returned resource as GatekeeperNode, then verify provider state.",
         verification: "Linode ID, plan, region, IPs, GatekeeperNode, Vault credential reference and GatekeeperOperation are recorded; no secret value is logged.",
-        metadata: { provider:"linode", billable:true, explicit_execution_required:true, auto_executable:false }
+        metadata: { provider: "linode", billable: true, explicit_execution_required: true, auto_executable: false }
       },
       {
         key: "GK-LESSON-COMPUTE-DESTRUCTION-APPROVAL",
@@ -19,7 +19,7 @@ namespace :gatekeeper do
         cause: "Destruction is irreversible and should not inherit approval from the original provisioning operation.",
         remediation: "Record destruction approval separately. Only after explicit destruction approval may Gatekeeper invoke provider deletion. Preserve GatekeeperNode as decommissioned audit history.",
         verification: "Provider delete succeeds, GatekeeperOperation succeeds, GatekeeperNode becomes decommissioned, and ProvisioningRequest records destroyed_at.",
-        metadata: { destructive:true, separate_approval_required:true, auto_executable:false }
+        metadata: { destructive: true, separate_approval_required: true, auto_executable: false }
       }
     ].each do |attrs|
       article = Gatekeeper::LessonService.record!(**attrs)

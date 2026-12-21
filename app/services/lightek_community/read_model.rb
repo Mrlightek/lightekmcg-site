@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module LightekCommunity
   class ReadModel
     def initialize(user: nil, site_id: nil)

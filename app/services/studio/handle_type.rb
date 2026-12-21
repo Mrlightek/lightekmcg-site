@@ -3,7 +3,7 @@ require_relative "recipe"
 module Studio
   module HandleType
     TYPES = (Recipe::TYPES + %w[mask image composition keyframe any]).freeze
-    CONCRETE = (TYPES - ["any"]).freeze
+    CONCRETE = (TYPES - [ "any" ]).freeze
 
     def self.returns(mapping, produced)
       raise ArgumentError, "Returns must be a map" unless mapping.is_a?(Hash)
@@ -14,7 +14,7 @@ module Studio
         end
         raise ArgumentError, "Invalid returned handle type #{type.inspect} for #{name}" unless CONCRETE.include?(type)
 
-        [name, type]
+        [ name, type ]
       end.freeze
     end
 
@@ -25,12 +25,12 @@ module Studio
         unless name.is_a?(String) && !name.empty? && (!verify_names || parameters.include?(name))
           raise ArgumentError, "Unknown accepting parameter: #{name}"
         end
-        types = type_or_types.is_a?(Array) ? type_or_types : [type_or_types]
+        types = type_or_types.is_a?(Array) ? type_or_types : [ type_or_types ]
         unless types.length.between?(1, TYPES.length) && types.uniq == types && (types - TYPES).empty?
           raise ArgumentError, "Invalid accepted handle types for #{name}"
         end
 
-        [name, types.freeze]
+        [ name, types.freeze ]
       end.freeze
     end
 

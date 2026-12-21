@@ -183,9 +183,9 @@ class ReleaseAssuranceRecordsTest < Minitest::Test
     response = lambda do |path, **|
       case path
       when "actions/workflows/ci.yml/runs"
-        { "workflow_runs" => [run, run.merge("id" => 22, "head_sha" => "f" * 40)] }
+        { "workflow_runs" => [ run, run.merge("id" => 22, "head_sha" => "f" * 40) ] }
       when "actions/runs/10/attempts/1/jobs"
-        { "jobs" => [{ "name" => "test", "conclusion" => "skipped" }] }
+        { "jobs" => [ { "name" => "test", "conclusion" => "skipped" } ] }
       else
         { "workflow_runs" => [] }
       end
@@ -212,7 +212,7 @@ class ReleaseAssuranceRecordsTest < Minitest::Test
     end
     importer.define_singleton_method(:request) do |endpoint, **|
       case endpoint
-      when "actions/workflows/ci.yml/runs" then { "workflow_runs" => [run] }
+      when "actions/workflows/ci.yml/runs" then { "workflow_runs" => [ run ] }
       when %r{\Aactions/runs/10/attempts/\d+/jobs\z} then { "jobs" => jobs }
       else { "workflow_runs" => [] }
       end
@@ -231,14 +231,14 @@ class ReleaseAssuranceRecordsTest < Minitest::Test
   def test_native_workflow_fans_out_and_reviews_once_after_both_results
     with_runner do
       reviews = []
-      receipts = [["application", "passed", { "run_id" => 50, "attempt" => 1, "workflow" => ".github/workflows/ci.yml" }]]
+      receipts = [ [ "application", "passed", { "run_id" => 50, "attempt" => 1, "workflow" => ".github/workflows/ci.yml" } ] ]
       checks = GithubChecks.new(@candidate)
       checks.stub(:collect, receipts) do
         GithubChecks.stub(:new, checks) do
           BrowserSmoke.stub(:capture, ->(_, _, &block) { block.call("failed", "Staging Chromium acceptance did not pass.", nil) }) do
-            Nevaeh.stub(:review!, ->(candidate, actor) { reviews << [candidate.id, actor.id] }) do
+            Nevaeh.stub(:review!, ->(candidate, actor) { reviews << [ candidate.id, actor.id ] }) do
               workflow = AcceptanceWorkflow.start!(@candidate, @operator)
-              assert_equal [[workflow.id, "ci"], [workflow.id, "browser"]], queued_steps
+              assert_equal [ [ workflow.id, "ci" ], [ workflow.id, "browser" ] ], queued_steps
               assert_equal workflow.id, AcceptanceWorkflow.start!(@candidate, @operator).id
               assert_includes @readiness.evaluation[:blockers], "Acceptance refresh is still in progress"
 
@@ -250,9 +250,9 @@ class ReleaseAssuranceRecordsTest < Minitest::Test
               assert_equal 1, @candidate.runs.where(check_key: "browser_smoke", result: "failed").count
 
               runner.perform(workflow.id, "ci")
-              assert_includes queued_steps, [workflow.id, "review"]
+              assert_includes queued_steps, [ workflow.id, "review" ]
               2.times { runner.perform(workflow.id, "review") }
-              assert_equal [[@candidate.id, @operator.id]], reviews
+              assert_equal [ [ @candidate.id, @operator.id ] ], reviews
               assert_equal "failed", workflow.reload.status
               assert_equal "completed", workflow.steps.fetch("review").fetch("status")
               assert_includes @readiness.evaluation[:blockers], "Retry the failed acceptance refresh"
@@ -273,12 +273,12 @@ class ReleaseAssuranceRecordsTest < Minitest::Test
 
       travel 11.minutes do
         SweepJob.new.perform
-        assert_includes queued_steps, [workflow.id, "ci"]
+        assert_includes queued_steps, [ workflow.id, "ci" ]
         recovered = AcceptanceWorkflow.coordinator(Workflow.find(workflow.id))
         current = recovered.claim!("ci")
         refute_equal stale, current
         first.finish!("ci", stale) { flunk "stale worker tried to commit evidence" }
-        assert recovered.finish!("ci", current) { ["completed", "Recovered"] }
+        assert recovered.finish!("ci", current) { [ "completed", "Recovered" ] }
         recovered.finish!("ci", current) { flunk "duplicate completion tried to commit evidence" }
         assert_equal 2, workflow.reload.steps.fetch("ci").fetch("attempt")
       end
@@ -317,7 +317,7 @@ class ReleaseAssuranceRecordsTest < Minitest::Test
     with_runner do
       workflow = AcceptanceWorkflow.start!(@candidate, @operator)
       runner = AcceptanceWorkflow.coordinator(workflow)
-      assert runner.finish!("browser", runner.claim!("browser")) { ["completed", "Browser verified"] }
+      assert runner.finish!("browser", runner.claim!("browser")) { [ "completed", "Browser verified" ] }
       travel_to(Time.current.change(usec: 0)) do
         3.times do
           assert runner.claim!("ci")
@@ -325,7 +325,7 @@ class ReleaseAssuranceRecordsTest < Minitest::Test
         end
         assert_equal :expired, runner.claim!("ci")
         assert_equal "failed", workflow.steps.fetch("ci").fetch("status")
-        assert_equal ["review"], runner.due
+        assert_equal [ "review" ], runner.due
       end
     end
   end
@@ -338,12 +338,12 @@ class ReleaseAssuranceRecordsTest < Minitest::Test
       workflow = AcceptanceWorkflow.start!(@candidate, @operator)
       refute @readiness.evaluation.fetch(:approved)
       runner = AcceptanceWorkflow.coordinator(workflow)
-      runner.finish!("ci", runner.claim!("ci")) { ["completed", "CI evidence refreshed"] }
+      runner.finish!("ci", runner.claim!("ci")) { [ "completed", "CI evidence refreshed" ] }
       runner.finish!("browser", runner.claim!("browser")) do
         run_check("browser_smoke", "automated")
-        ["completed", "Browser verified"]
+        [ "completed", "Browser verified" ]
       end
-      runner.finish!("review", runner.claim!("review")) { ["completed", "Reviewed"] }
+      runner.finish!("review", runner.claim!("review")) { [ "completed", "Reviewed" ] }
 
       assert_equal "completed", workflow.reload.status
       assert_empty @readiness.evaluation.fetch(:blockers)
@@ -356,11 +356,11 @@ class ReleaseAssuranceRecordsTest < Minitest::Test
     importer = GithubChecks.new(@candidate)
     @candidate.with_lock do
       newest = { "run_id" => 10, "attempt" => 2 }
-      importer.record!([["application", "passed", newest]])
-      importer.record!([["application", "running", newest]])
-      importer.record!([["application", "failed", newest.merge("attempt" => 1)]])
+      importer.record!([ [ "application", "passed", newest ] ])
+      importer.record!([ [ "application", "running", newest ] ])
+      importer.record!([ [ "application", "failed", newest.merge("attempt" => 1) ] ])
     end
-    assert_equal ["passed"], @candidate.runs.pluck(:result)
+    assert_equal [ "passed" ], @candidate.runs.pluck(:result)
   end
 
   private

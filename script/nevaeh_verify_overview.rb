@@ -24,7 +24,7 @@ end
 html_controller = build_controller.call("html")
 html_controller.index
 assigns = %w[capabilities services registered_services present_services executable_services ticket_counts backlog_counts backlog_tickets].to_h do |key|
-  [key, html_controller.instance_variable_get("@#{key}")]
+  [ key, html_controller.instance_variable_get("@#{key}") ]
 end
 html = controller_class.renderer.render(template: "employee/nevaeh_overview/index", layout: false, assigns: assigns)
 raise "Overview HTML missing operating console" unless html.include?("Nevaeh operating system overview") && html.include?("Ticket processing") && html.include?("/employee/tickets")

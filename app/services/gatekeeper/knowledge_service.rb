@@ -15,7 +15,7 @@ module Gatekeeper
       direct = for_capability(operation.capability).to_a
       return direct.first(MAX_MATCHES) if direct.any?
 
-      query = [operation.capability.to_s.tr("_", " "), error&.message.to_s]
+      query = [ operation.capability.to_s.tr("_", " "), error&.message.to_s ]
         .reject(&:blank?)
         .join(" ")
         .squish

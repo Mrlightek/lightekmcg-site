@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 class Dashboard::AgencyMembershipsController < Dashboard::CommerceBaseController
   before_action :set_site
   def index

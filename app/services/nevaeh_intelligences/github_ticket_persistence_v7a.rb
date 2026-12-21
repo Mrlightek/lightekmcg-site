@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "digest"
 require "json"
 
@@ -82,9 +83,9 @@ module NevaehIntelligences
         "objective" => proposal.fetch("objective"),
         "inputs" => proposal.fetch("inputs").merge("proposal_fingerprint" => proposal.fetch("proposal_fingerprint")),
         "acceptance_criteria" => proposal.fetch("acceptance_criteria"),
-        "execution_policy" => {"environment" => "test", "approval" => "gatekeeper",
+        "execution_policy" => { "environment" => "test", "approval" => "gatekeeper",
           "execution_enabled" => false, "production_allowed" => false,
-          "requires_human_release_approval" => true}
+          "requires_human_release_approval" => true }
       }
     end
   end

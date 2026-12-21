@@ -17,7 +17,6 @@ RSpec.describe "channels/edit", type: :view do
     render
 
     assert_select "form[action=?][method=?]", channel_path(channel), "post" do
-
       assert_select "input[name=?]", "channel[name]"
 
       assert_select "input[name=?]", "channel[logo]"

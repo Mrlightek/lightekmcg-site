@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module LightekCommerce
   # Creates an editable draft on a selected customer-owned Dymond Site.
   # It never changes the public home page or publishes without merchant action.

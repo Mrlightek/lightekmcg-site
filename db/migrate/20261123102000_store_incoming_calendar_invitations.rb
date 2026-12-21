@@ -3,9 +3,9 @@ class StoreIncomingCalendarInvitations < ActiveRecord::Migration[8.0]
     add_column :lightek_mail_messages, :calendar_notice, :jsonb, default: {}, null: false
 
     create_table :lightek_mail_calendar_invitations do |t|
-      t.references :account, null: false, index: false, foreign_key: {to_table: :lightek_mail_accounts, on_delete: :cascade}
-      t.references :source_message, foreign_key: {to_table: :lightek_mail_messages, on_delete: :nullify}
-      t.references :reply_message, foreign_key: {to_table: :lightek_mail_messages, on_delete: :nullify}
+      t.references :account, null: false, index: false, foreign_key: { to_table: :lightek_mail_accounts, on_delete: :cascade }
+      t.references :source_message, foreign_key: { to_table: :lightek_mail_messages, on_delete: :nullify }
+      t.references :reply_message, foreign_key: { to_table: :lightek_mail_messages, on_delete: :nullify }
       t.string :uid, null: false, limit: 255
       t.string :organizer, null: false, limit: 254
       t.string :attendee, null: false, limit: 254

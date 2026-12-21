@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "test_helper"
 require "tmpdir"
 require "fileutils"
@@ -53,7 +54,7 @@ class TrustedServiceCatalogV7aTest < ActiveSupport::TestCase
   def test_cli_lists_trusted_services_json
     with_root(sample) do |root|
       out, err = StringIO.new, StringIO.new
-      code = NevaehIntelligences::CliV7a.run(["--format", "json", "config", "services"], root: root, out: out, err: err)
+      code = NevaehIntelligences::CliV7a.run([ "--format", "json", "config", "services" ], root: root, out: out, err: err)
       assert_equal 0, code, err.string
       parsed = JSON.parse(out.string)
       assert_equal "studio.asset.validate", parsed.fetch("result").first.fetch("service")
@@ -66,7 +67,7 @@ class TrustedServiceCatalogV7aTest < ActiveSupport::TestCase
       reg.create(root: root, key: "studio.asset.ingest", write: true)
       reg.add_job(root: root, key: "studio.asset.ingest", id: "validate", service: "studio.asset.validate", write: true)
       out, err = StringIO.new, StringIO.new
-      code = NevaehIntelligences::CliV7a.run(["--format", "json", "config", "reconcile", "studio.asset.ingest"], root: root, out: out, err: err)
+      code = NevaehIntelligences::CliV7a.run([ "--format", "json", "config", "reconcile", "studio.asset.ingest" ], root: root, out: out, err: err)
       assert_equal 0, code, err.string
       assert_equal "missing", JSON.parse(out.string).fetch("result").fetch("jobs").first.fetch("state")
     end

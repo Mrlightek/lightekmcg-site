@@ -21,7 +21,7 @@ module LightekWorkspace
           mailbox = LightekMail::Account.mailboxes.find(invitation.mailbox_id)
           LightekMail::Access.authorize!(mailbox.user)
           unless mailbox.sending_ready? && mailbox.address == invitation.organizer_address
-            raise LightekMail::Submission::Unavailable, 'The original organizer mailbox is unavailable.'
+            raise LightekMail::Submission::Unavailable, "The original organizer mailbox is unavailable."
           end
 
           invitation.update!(message: CalendarInvitationMail.submit!(invitation, mailbox), delivery_error: nil)

@@ -12,7 +12,7 @@ class CreateItServiceRequests < ActiveRecord::Migration[8.0]
       t.datetime :closed_at
       t.timestamps
     end
-    add_index :it_service_requests, [:user_id, :created_at]
+    add_index :it_service_requests, [ :user_id, :created_at ]
     add_check_constraint :it_service_requests, "delivery_mode IN ('remote', 'onsite')", name: "it_service_delivery_mode"
   end
 end

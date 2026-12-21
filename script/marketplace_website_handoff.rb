@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 # Captures the existing website/deployment code and node inventory for the
 # implementation handoff. No allocation, deployment, payment or source edits.
 require "json"
@@ -25,7 +26,7 @@ paths = %w[
 ]
 paths.each do |relative|
   path = root.join(relative)
-  candidates = path.directory? ? path.glob("**/*.rb") : [path]
+  candidates = path.directory? ? path.glob("**/*.rb") : [ path ]
   candidates.each do |source|
     next unless source.file?
     files["host/#{source.relative_path_from(root)}"] = source.to_s
@@ -35,7 +36,7 @@ end
   spec = Gem.loaded_specs[gem_name]
   next unless spec
   gem_root = Pathname.new(spec.full_gem_path)
-  patterns = ["app/models/**/*.rb", "lib/**/*.rb", "app/views/**/*.erb", "config/routes.rb"]
+  patterns = [ "app/models/**/*.rb", "lib/**/*.rb", "app/views/**/*.erb", "config/routes.rb" ]
   patterns.each do |pattern|
     gem_root.glob(pattern).each do |source|
       next unless source.file?

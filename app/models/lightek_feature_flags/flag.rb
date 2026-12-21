@@ -15,8 +15,8 @@ module LightekFeatureFlags
 
     has_many :revisions, class_name: "LightekFeatureFlags::Change", dependent: :restrict_with_exception
     attr_readonly :key
-    validates :key, inclusion: {in: REGISTRY.keys}
-    validates :percentage, numericality: {only_integer: true, in: 0..100}
+    validates :key, inclusion: { in: REGISTRY.keys }
+    validates :percentage, numericality: { only_integer: true, in: 0..100 }
 
     def self.enabled?(key, account:, installation: nil)
       configured(key)&.allows?(account:, installation:) == true
@@ -40,7 +40,7 @@ module LightekFeatureFlags
       return false unless enabled? && account&.persisted? && LightekPeople::LifecycleAccess.active?(account)
       return true if account_ids.include?(account.id)
       return true if staff? && lightek_staff?(account)
-      return true if agency_ids.any? && ([account] + account.account_ancestors).any? { |parent| parent.white_label? && agency_ids.include?(parent.id) }
+      return true if agency_ids.any? && ([ account ] + account.account_ancestors).any? { |parent| parent.white_label? && agency_ids.include?(parent.id) }
 
       if installation_ids.any?
         target = installation&.call

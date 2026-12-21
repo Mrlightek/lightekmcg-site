@@ -7,13 +7,13 @@ module LightekCommerce
     MINIMUM_NETWORK_FEE_CENTS = 200
     BUYER_PRICE_INCREMENT_CENTS = 200
 
-    def self.quote(merchant_cents:, processor_bps: ENV.fetch('LIGHTEK_COMMERCE_PROCESSOR_FEE_BPS', '300'),
-      processor_fixed_cents: ENV.fetch('LIGHTEK_COMMERCE_PROCESSOR_FIXED_CENTS', '30'))
+    def self.quote(merchant_cents:, processor_bps: ENV.fetch("LIGHTEK_COMMERCE_PROCESSOR_FEE_BPS", "300"),
+      processor_fixed_cents: ENV.fetch("LIGHTEK_COMMERCE_PROCESSOR_FIXED_CENTS", "30"))
       merchant_cents = Integer(merchant_cents)
       processor_bps = Integer(processor_bps)
       processor_fixed_cents = Integer(processor_fixed_cents)
       unless merchant_cents.positive? && processor_bps.in?(0..2500) && processor_fixed_cents.in?(0..2000)
-        raise ArgumentError, 'The price or fee settings are outside the supported range.'
+        raise ArgumentError, "The price or fee settings are outside the supported range."
       end
 
       base_cents = merchant_cents + MINIMUM_NETWORK_FEE_CENTS + processor_fixed_cents
@@ -24,9 +24,9 @@ module LightekCommerce
       processor_cents = (buyer_cents * processor_bps + 9999).div(10_000) + processor_fixed_cents
       network_cents = buyer_cents - merchant_cents - processor_cents
 
-      {merchant_cents: merchant_cents, minimum_network_cents: MINIMUM_NETWORK_FEE_CENTS,
+      { merchant_cents: merchant_cents, minimum_network_cents: MINIMUM_NETWORK_FEE_CENTS,
        rounding_network_cents: network_cents - MINIMUM_NETWORK_FEE_CENTS,
-       network_cents: network_cents, processor_reserve_cents: processor_cents, buyer_cents: buyer_cents}
+       network_cents: network_cents, processor_reserve_cents: processor_cents, buyer_cents: buyer_cents }
     end
   end
 end

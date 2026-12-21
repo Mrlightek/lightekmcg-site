@@ -17,10 +17,10 @@ module LightekMail
       text_part = mail.text_part || (!mail.multipart? && mail.mime_type != "text/html" ? mail : nil)
       html_part = mail.html_part || (!mail.multipart? && mail.mime_type == "text/html" ? mail : nil)
       files = mail.attachments.map do |attachment|
-        {filename: attachment.filename, content_type: attachment.mime_type, data: Base64.strict_encode64(attachment.body.decoded)}
+        { filename: attachment.filename, content_type: attachment.mime_type, data: Base64.strict_encode64(attachment.body.decoded) }
       end
-      body = {from: mail.from.first, to: mail.to.to_a, cc: mail.cc.to_a, bcc: mail.bcc.to_a, subject: mail.subject,
-        text: text_part&.decoded.to_s, html: html_part&.decoded.to_s, attachments: files}
+      body = { from: mail.from.first, to: mail.to.to_a, cc: mail.cc.to_a, bcc: mail.bcc.to_a, subject: mail.subject,
+        text: text_part&.decoded.to_s, html: html_part&.decoded.to_s, attachments: files }
       raise ArgumentError, "Message exceeds relay size limit." if JSON.generate(body).bytesize > 14 * 1024 * 1024
       request = Net::HTTP::Post.new(uri)
       request["Authorization"] = "Bearer #{token}"

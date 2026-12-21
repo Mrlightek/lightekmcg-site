@@ -1,4 +1,4 @@
-require 'faker'
+require "faker"
 
 module ScreenplayEngine
   # Manages environment, score, visual atmosphere, and camera transitions
@@ -6,21 +6,21 @@ module ScreenplayEngine
     ATMOSPHERES = {
       subterranean_workshop: {
         background: -> { "Ashgray Sub-Strata: Cluttered workbench, rusted #{Faker::House.furniture}, exposed #{Faker::Science.element} conduits." },
-        lighting: -> { ["Flickering cyan bioluminescence", "Harsh sodium overheads", "Pulsing copper sparks"].sample },
+        lighting: -> { [ "Flickering cyan bioluminescence", "Harsh sodium overheads", "Pulsing copper sparks" ].sample },
         audio_score: -> { "Score: Low industrial drone shifting into #{Faker::Music.genre} rhythms. Heavy synth bass." }
       },
       collapsed_sector: {
         background: -> { "Sector 4 Ruins: Shattered stone, fallen shock-spire beams, deep underground chasm." },
-        lighting: -> { ["Pitch darkness pierced by narrow headlamp beams", "Dying blue glow from fractured circuitry"].sample },
+        lighting: -> { [ "Pitch darkness pierced by narrow headlamp beams", "Dying blue glow from fractured circuitry" ].sample },
         audio_score: -> { "Score: Sparse, reverberating acoustic strings with distant metal groans." }
       }
     }.freeze
 
-    TRANSITIONS = ["CUT TO:", "DISSOLVE TO:", "SMASH CUT TO:", "PAN DOWN TO:"].freeze
+    TRANSITIONS = [ "CUT TO:", "DISSOLVE TO:", "SMASH CUT TO:", "PAN DOWN TO:" ].freeze
 
     def self.build_stage(environment_type)
       env = ATMOSPHERES[environment_type] || ATMOSPHERES[:subterranean_workshop]
-      
+
       {
         transition: TRANSITIONS.sample,
         setting: env[:background].call,
@@ -54,7 +54,7 @@ module ScreenplayEngine
     def produce_full_scene(scene_name:, environment:, topic:, length: 4)
       stage = SceneDirector.build_stage(environment)
       emotions = DialogueGenerator::EMOTIONS
-      
+
       script = []
       script << "#{stage[:transition]}"
       script << "EXT/INT. #{scene_name.upcase} - DAY/NIGHT"
@@ -76,16 +76,16 @@ end
 
 # --- RUNNING THE GENERATOR ---
 
-#cast_list = {
-  #kess: { name: "Kess", archetype: :maker_impulsive },
-  #ren:  { name: "Ren",  archetype: :grounded_skeptic }
-#}
+# cast_list = {
+# kess: { name: "Kess", archetype: :maker_impulsive },
+# ren:  { name: "Ren",  archetype: :grounded_skeptic }
+# }
 
-#engine = ScreenplayEngine::ProductionEngine.new(cast_list)
+# engine = ScreenplayEngine::ProductionEngine.new(cast_list)
 
-#puts engine.produce_full_scene(
-  #scene_name: "Sub-Strata Workshop - Lower Level",
-  #environment: :subterranean_workshop,
-  #topic: "Shock-Spire Core",
-  #length: 4
-#)
+# puts engine.produce_full_scene(
+# scene_name: "Sub-Strata Workshop - Lower Level",
+# environment: :subterranean_workshop,
+# topic: "Shock-Spire Core",
+# length: 4
+# )

@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module LightekCommerce
   # Reject an installation checkout before money is collected when the known
   # provider prerequisites have not been configured.
@@ -31,8 +32,8 @@ module LightekCommerce
       end
       reservation = LightekReservations::Reservation.find_by(order_id: order.id)
       change = LightekReservations::Change.find_by(order_id: order.id)
-      snapshot = reservation&.package_snapshot || change&.quote&.fetch('target', nil)
-      cost = snapshot ? snapshot.fetch('compute').fetch('monthly_cost_cents').to_i : ENV.fetch('LIGHTEK_AUTO_VPS_MONTHLY_COST_CENTS', '0').to_i
+      snapshot = reservation&.package_snapshot || change&.quote&.fetch("target", nil)
+      cost = snapshot ? snapshot.fetch("compute").fetch("monthly_cost_cents").to_i : ENV.fetch("LIGHTEK_AUTO_VPS_MONTHLY_COST_CENTS", "0").to_i
       missing = (snapshot ? [] : REQUIRED).select { |name| ENV[name].blank? }
       raise Unavailable, "VPS setup is incomplete: #{missing.join(', ')}" if missing.any?
       raise Unavailable, "VPS cost estimate must be positive" unless
@@ -51,12 +52,12 @@ module LightekCommerce
       raise Unavailable, "Automatic installation requires a healthy Linode provider" unless
         provider.slug == "linode" && provider.health_status == "healthy"
       if snapshot
-        compute = snapshot.fetch('compute')
-        selected = provider.adapter(requested_by: 'reservation-readiness').plans.find { |plan| plan['id'] == compute.fetch('plan') }
-        raise Unavailable, 'Selected server plan is unavailable' unless selected
-        require 'bigdecimal'
-        actual_cost = (BigDecimal(selected.fetch('price').fetch('monthly').to_s) * 100).ceil
-        raise Unavailable, 'Configured infrastructure reserve is below the provider cost' if cost < actual_cost
+        compute = snapshot.fetch("compute")
+        selected = provider.adapter(requested_by: "reservation-readiness").plans.find { |plan| plan["id"] == compute.fetch("plan") }
+        raise Unavailable, "Selected server plan is unavailable" unless selected
+        require "bigdecimal"
+        actual_cost = (BigDecimal(selected.fetch("price").fetch("monthly").to_s) * 100).ceil
+        raise Unavailable, "Configured infrastructure reserve is below the provider cost" if cost < actual_cost
       end
       true
     end

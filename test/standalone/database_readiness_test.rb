@@ -25,10 +25,10 @@ class DatabaseReadinessTest < Minitest::Test
   end
 
   def test_waits_for_the_actual_primary_database_and_releases_the_probe_pool
-    configs = {"production" => {"adapter" => "postgresql", "database" => "production_app"}}
+    configs = { "production" => { "adapter" => "postgresql", "database" => "production_app" } }
     application = Struct.new(:config).new(Struct.new(:database_configuration).new(configs))
     connection = Minitest::Mock.new
-    connection.expect(:select_value, 1, ["SELECT 1"])
+    connection.expect(:select_value, 1, [ "SELECT 1" ])
     attempts = 0
     pool = Object.new
     pool.define_singleton_method(:with_connection) do |&query|

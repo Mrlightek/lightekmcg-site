@@ -48,7 +48,7 @@ module Blender
       write_manifest
 
       @worker_started=Process.clock_gettime(Process::CLOCK_MONOTONIC)
-      options={timeout:timeout_seconds,cancel_if: -> { cancelled? }}
+      options={ timeout: timeout_seconds, cancel_if: -> { cancelled? } }
       options[:on_tick]= -> { record_progress } if Studio::Compute::CpuProfile.economy?(execution_record.manifest)
       stdout = Studio::MediaProcess.run!(command, **options)
       Studio::Compute::Lease.check!
@@ -92,8 +92,8 @@ module Blender
     end
 
     def prepare_output_directory
-      FileUtils.mkdir_p(output_directory,mode:0700)
-      File.chmod(0700,output_directory)
+      FileUtils.mkdir_p(output_directory, mode: 0700)
+      File.chmod(0700, output_directory)
     end
 
     def write_manifest
@@ -104,42 +104,42 @@ module Blender
         path=output_directory.join("native-source.blend")
         if @template_bundle
           bundle=output_directory.join("native-bundle.zip")
-          FileUtils.cp(@template_bundle,bundle)
+          FileUtils.cp(@template_bundle, bundle)
           base=output_directory.join("native-bundle")
-          Studio::MediaProcess.run!(["python3",Rails.root.join("blender/extract_demo.py").to_s,bundle.to_s,base.to_s],timeout:90)
-          relative=manifest.dig("scene","settings","native_bundle_path").to_s
+          Studio::MediaProcess.run!([ "python3", Rails.root.join("blender/extract_demo.py").to_s, bundle.to_s, base.to_s ], timeout: 90)
+          relative=manifest.dig("scene", "settings", "native_bundle_path").to_s
           candidate=base.join(relative).cleanpath
-          raise ExecutionError,"Native bundle source path is invalid" if relative.empty? || Pathname(relative).absolute? || !candidate.to_s.start_with?(base.to_s+"/") || candidate.extname!=".blend"
+          raise ExecutionError, "Native bundle source path is invalid" if relative.empty? || Pathname(relative).absolute? || !candidate.to_s.start_with?(base.to_s+"/") || candidate.extname!=".blend"
           path=candidate
         end
-        FileUtils.cp(@template_path,path)
+        FileUtils.cp(@template_path, path)
         relative=path.relative_path_from(output_directory)
         manifest["native_template_path"]=Rails.env.production? ? "/work/#{relative}" : path.to_s
-      elsif manifest.dig("scene","settings","native_blender_asset_id")
-        raise ExecutionError,"Native Blender source was not resolved by the provider"
+      elsif manifest.dig("scene", "settings", "native_blender_asset_id")
+        raise ExecutionError, "Native Blender source was not resolved by the provider"
       end
-      Array(manifest.dig("scene","objects")).each do |object|
+      Array(manifest.dig("scene", "objects")).each do |object|
         next unless object["type"]=="imported_asset"
         definition=object.fetch("definition")
         definition.delete("asset_path")
-        Array(definition["performance_takes"].presence || [definition["performance"]].compact).each do |take|
+        Array(definition["performance_takes"].presence || [ definition["performance"] ].compact).each do |take|
           take.delete("audio_path")
           source=@performance_paths.fetch(take.fetch("audio_blob_id"))
           voice=output_directory.join("voice-#{take['audio_blob_id']}#{File.extname(source)}")
-          FileUtils.cp(source,voice) unless voice.exist?
+          FileUtils.cp(source, voice) unless voice.exist?
           take["audio_path"]=Rails.env.production? ? "/work/#{voice.basename}" : voice.to_s
         end
         next if definition["native_source_preview"]
         id=definition.fetch("asset_id").to_i
         entry=@asset_paths.fetch(id)
-        entry={path:entry,format:"glb"} if entry.is_a?(String)
+        entry={ path: entry, format: "glb" } if entry.is_a?(String)
         path=output_directory.join("input-#{id}.#{entry.fetch(:format)}")
-        FileUtils.cp(entry.fetch(:path),path)
+        FileUtils.cp(entry.fetch(:path), path)
         definition["asset_path"]=Rails.env.production? ? "/work/#{path.basename}" : path.to_s
         definition["asset_format"]=entry.fetch(:format)
         definition["asset_scene"]=entry[:scene]
       end
-      File.write(manifest_path,JSON.pretty_generate(manifest))
+      File.write(manifest_path, JSON.pretty_generate(manifest))
     end
 
     def write_log(stdout, stderr)
@@ -153,10 +153,10 @@ module Blender
       script=Rails.root.join("blender/runner.py").to_s
       if Rails.env.production?
         image=Studio::NativeBlender::Runtime.image(:render)
-        ["docker","run","--rm","--name","lightek-render-#{SecureRandom.hex(8)}","--network","none","--read-only","--cap-drop","ALL","--security-opt","no-new-privileges","--pids-limit","256","--memory",Studio::Compute::CpuProfile.economy?(execution_record.manifest) ? Studio::Compute::Guardrails::CPU_MEMORY : "4g","--cpus",Studio::Compute::CpuProfile.economy?(execution_record.manifest) ? "1" : Studio::MediaProcess.cpu_limit,"--user","#{Process.uid}:#{Process.gid}","--tmpfs","/tmp:rw,nosuid,size=1g",
-          "-v","#{output_directory}:/work:rw","-v","#{Rails.root.join("blender")}:/engine:ro",image,"blender","--background","--factory-startup","--disable-autoexec","--python-exit-code","1","--python","/engine/runner.py","--","/work/manifest.json","/work"]
+        [ "docker", "run", "--rm", "--name", "lightek-render-#{SecureRandom.hex(8)}", "--network", "none", "--read-only", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--pids-limit", "256", "--memory", Studio::Compute::CpuProfile.economy?(execution_record.manifest) ? Studio::Compute::Guardrails::CPU_MEMORY : "4g", "--cpus", Studio::Compute::CpuProfile.economy?(execution_record.manifest) ? "1" : Studio::MediaProcess.cpu_limit, "--user", "#{Process.uid}:#{Process.gid}", "--tmpfs", "/tmp:rw,nosuid,size=1g",
+          "-v", "#{output_directory}:/work:rw", "-v", "#{Rails.root.join("blender")}:/engine:ro", image, "blender", "--background", "--factory-startup", "--disable-autoexec", "--python-exit-code", "1", "--python", "/engine/runner.py", "--", "/work/manifest.json", "/work" ]
       else
-        [render_engine_binary,"--background","--factory-startup","--disable-autoexec","--python-exit-code","1","--python",script,"--",manifest_path.to_s,output_directory.to_s]
+        [ render_engine_binary, "--background", "--factory-startup", "--disable-autoexec", "--python-exit-code", "1", "--python", script, "--", manifest_path.to_s, output_directory.to_s ]
       end
     end
 
@@ -241,17 +241,17 @@ module Blender
       return unless execution_record.respond_to?(:metadata) && Studio::Compute::CpuProfile.economy?(execution_record.manifest)
       Studio::Compute::Lease.heartbeat!
       path=output_directory.join("cpu-progress.json");return unless path.file? && path.size<8192
-      progress=JSON.parse(path.read).slice("profile","phase","completed_frames","total_frames","reused_frames","elapsed_seconds","cpu_seconds","blender_peak_rss_bytes")
+      progress=JSON.parse(path.read).slice("profile", "phase", "completed_frames", "total_frames", "reused_frames", "elapsed_seconds", "cpu_seconds", "blender_peak_rss_bytes")
       progress["worker_elapsed_seconds"]=(Process.clock_gettime(Process::CLOCK_MONOTONIC)-@worker_started).round(3) if @worker_started
-      execution_record.with_lock { Studio::Compute::Lease.check!; execution_record.update!(metadata:execution_record.metadata.merge("cpu_render_progress"=>progress)) }
-    rescue JSON::ParserError,Errno::ENOENT
+      execution_record.with_lock { Studio::Compute::Lease.check!; execution_record.update!(metadata: execution_record.metadata.merge("cpu_render_progress"=>progress)) }
+    rescue JSON::ParserError, Errno::ENOENT
       nil
     end
 
     def timeout_seconds
       return 180 if execution_record.respond_to?(:metadata) && execution_record.metadata["director_rehearsal"]
       if execution_record.respond_to?(:metadata) && execution_record.metadata["performance_preview"]
-        pickup=Array(execution_record.manifest.dig("scene","objects")).any? { |row| row.dig("definition","mechanics_plan","driver")=="grasp" && row.dig("definition","mechanics_plan","version")==4 }
+        pickup=Array(execution_record.manifest.dig("scene", "objects")).any? { |row| row.dig("definition", "mechanics_plan", "driver")=="grasp" && row.dig("definition", "mechanics_plan", "version")==4 }
         return pickup ? 600 : 180
       end
       return 120 if execution_record.respond_to?(:metadata) && execution_record.metadata["asset_source_export"]

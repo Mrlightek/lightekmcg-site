@@ -21,13 +21,13 @@ module Studio
       validate :validate_terms
 
       def self.fingerprint(number, start, finish, snapshot)
-        Digest::SHA256.hexdigest(JSON.generate([number, start.iso8601, finish.iso8601, snapshot.sort.to_h]))
+        Digest::SHA256.hexdigest(JSON.generate([ number, start.iso8601, finish.iso8601, snapshot.sort.to_h ]))
       end
 
       def executed? = signatures.size == 2
 
       def evidence_version_ids
-        ids = [id]
+        ids = [ id ]
         cursor = self
         while (previous_id = cursor.terms_snapshot["amends_version_id"])
           cursor = contract.versions.find(previous_id)
@@ -65,17 +65,17 @@ module Studio
       def executed_copy
         raise ActiveRecord::RecordNotFound unless executed?
 
-        parts = [terms_snapshot.fetch("title"), "Version #{number}", "Issuer — #{terms_snapshot.fetch('issuer')}",
+        parts = [ terms_snapshot.fetch("title"), "Version #{number}", "Issuer — #{terms_snapshot.fetch('issuer')}",
           "Counterparty — #{terms_snapshot.fetch('counterparty')}", "Term — #{starts_on.iso8601} through #{ends_on.iso8601}",
           "Market — #{terms_snapshot['market']}", "Promised deliveries — #{terms_snapshot.fetch('delivery_target')}",
           "Delivery evidence — #{terms_snapshot.fetch('delivery_mode').humanize}",
           "Agreed amount — USD #{format('%.2f', terms_snapshot.fetch('amount_cents') / 100.0)}",
           ("Fixed fee due — #{terms_snapshot.fetch('due_on')}" unless contract.kind == "sponsor"),
-          "Referenced ad payments — #{terms_snapshot.fetch('payment_ids').join(', ')}", terms_snapshot.fetch("terms")]
+          "Referenced ad payments — #{terms_snapshot.fetch('payment_ids').join(', ')}", terms_snapshot.fetch("terms") ]
         terms_snapshot.fetch("carriage_terms").each { |key, value| parts << "#{CarriageAgreement::TERMS.fetch(key)}\n#{value}" }
         terms_snapshot.fetch("booked_spots").each do |spot|
-          parts << ["Payment #{spot.fetch('payment_id')}", spot.fetch("campaign"), spot.fetch("station"), spot["channel"],
-            spot.fetch("scheduled_at"), "USD #{format('%.2f', spot.fetch('amount_cents') / 100.0)}"].compact.join(" · ")
+          parts << [ "Payment #{spot.fetch('payment_id')}", spot.fetch("campaign"), spot.fetch("station"), spot["channel"],
+            spot.fetch("scheduled_at"), "USD #{format('%.2f', spot.fetch('amount_cents') / 100.0)}" ].compact.join(" · ")
         end
         parts.compact!
         parts << "SHA-256 — #{document_digest}"

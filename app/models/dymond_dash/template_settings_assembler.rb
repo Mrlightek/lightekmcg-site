@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module DymondDash
   module TemplateSettingsAssembler
     module_function

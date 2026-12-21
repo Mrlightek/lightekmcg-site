@@ -25,7 +25,7 @@ class StudioScene < ApplicationRecord
       "resolution_y" => 720,
       "resolution_percentage" => 100,
       "transparent_background" => false,
-      "world_color" => [0.03, 0.03, 0.03, 1.0]
+      "world_color" => [ 0.03, 0.03, 0.03, 1.0 ]
     }
   end
 

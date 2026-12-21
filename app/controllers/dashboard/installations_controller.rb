@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 class Dashboard::InstallationsController < Dashboard::SettingsHomeController
   layout "dymond_dash/layouts/dymond_dash"
   before_action { response.headers["Cache-Control"] = "no-store, private" }
@@ -10,10 +11,10 @@ class Dashboard::InstallationsController < Dashboard::SettingsHomeController
   end
 
   def connect_reservations
-    return head :forbidden unless current_user.role == 'super_admin'
+    return head :forbidden unless current_user.role == "super_admin"
     order = LightekCommerce::Installations.scope_for(current_user, operator: true).find(params.require(:id))
     LightekReservations::Federation::Issuer.connect_existing!(order: order, actor: current_user)
-    redirect_to dashboard_installations_path, notice: 'The server is connected to the central reservation and payout network.'
+    redirect_to dashboard_installations_path, notice: "The server is connected to the central reservation and payout network."
   rescue ArgumentError, Gatekeeper::Fleet::Transport::RemoteFailure => error
     redirect_to dashboard_installations_path, alert: error.message
   end

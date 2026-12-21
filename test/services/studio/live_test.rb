@@ -51,7 +51,7 @@ class StudioLiveTest < ActiveSupport::TestCase
     assert_equal "rtmps://push.example.tiktok.com/live/", server
     assert_equal "fixture-secret", key
     assert_equal "rtmps://push-rtmp-l1.tiktokcdn.com:443/game/", Studio::Live::Destination.validate!("rtmps://push-rtmp-l1.tiktokcdn.com:443/game/", "fixture-key").first
-    ["file:///tmp/capture", "http://127.0.0.1", "rtmp://tiktok.com.evil.test/live/", "rtmp://user:pass@push.tiktok.com/live/", "rtmp://push.tiktok.com:22/live/"].each do |url|
+    [ "file:///tmp/capture", "http://127.0.0.1", "rtmp://tiktok.com.evil.test/live/", "rtmp://user:pass@push.tiktok.com/live/", "rtmp://push.tiktok.com:22/live/" ].each do |url|
       error = assert_raises(Studio::Live::Destination::Unavailable) { Studio::Live::Destination.validate!(url, "fixture-secret") }
       refute_includes error.message, "fixture-secret"
     end
@@ -69,10 +69,10 @@ class StudioLiveTest < ActiveSupport::TestCase
   test "media and tickets are redacted from connection logs" do
     output = StringIO.new
     logger = Studio::Live::LogRedaction::SafeLogger.new(Logger.new(output))
-    logger.error('unrecognized command live_chunk=fixture-media')
-    logger.info('StudioBroadcastChannel ticket=fixture-ticket')
-    logger.info('StudioAudienceChannel ticket=fixture-social-ticket')
-    logger.info('Ordinary connection message')
+    logger.error("unrecognized command live_chunk=fixture-media")
+    logger.info("StudioBroadcastChannel ticket=fixture-ticket")
+    logger.info("StudioAudienceChannel ticket=fixture-social-ticket")
+    logger.info("Ordinary connection message")
     refute_includes output.string, "fixture-media"
     refute_includes output.string, "fixture-ticket"
     refute_includes output.string, "fixture-social-ticket"

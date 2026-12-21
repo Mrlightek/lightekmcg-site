@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "test_helper"
 
 class NevaehAtomicStudioClaimV2fTest < ActiveSupport::TestCase
@@ -12,8 +13,8 @@ class NevaehAtomicStudioClaimV2fTest < ActiveSupport::TestCase
   test "database claim is one-time and cannot be replayed" do
     item = DymondDispatch::WorkItem.create!(
       kind: "studio.project.create", handler: "Studio::Workers::ProjectCreation",
-      queue: "default", status: "queued", args: ["create", { "name" => "V2F claim only" }],
-      dispositions: [{ "kind" => "nevaeh", "on" => "any" }],
+      queue: "default", status: "queued", args: [ "create", { "name" => "V2F claim only" } ],
+      dispositions: [ { "kind" => "nevaeh", "on" => "any" } ],
       correlation_id: SecureRandom.uuid
     )
     assert NevaehIntelligences::AtomicStudioClaimV2f.claim!(item.id, worker_id: "v2f:test:first")

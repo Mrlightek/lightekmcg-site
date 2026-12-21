@@ -38,7 +38,7 @@ module ScreenplayEngine
 
     def self.generate_expression_keys(emotion, start_frame, duration_frames = 48)
       shapes = ARKIT_EXPRESSIONS[emotion] || {}
-      
+
       {
         start_frame: start_frame,
         peak_frame: start_frame + (duration_frames * 0.3).round, # Fast transition to emotion

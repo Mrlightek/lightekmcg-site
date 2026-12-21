@@ -73,7 +73,7 @@ class ItServicesRemoteScreenShareTest < ActiveSupport::TestCase
     assert_raises(Denied) { ScreenShare.request!(@work, outsider) }
     @technician_login.update!(mfa_verified_at: 13.hours.ago)
     assert_raises(Denied) { ScreenShare.request!(@work, @technician_login) }
-    @technician_login.update!(mfa_verified_at: Time.current, connect_delegation: {"origin" => "test"})
+    @technician_login.update!(mfa_verified_at: Time.current, connect_delegation: { "origin" => "test" })
     assert_raises(Denied) { ScreenShare.request!(@work, @technician_login) }
   end
 

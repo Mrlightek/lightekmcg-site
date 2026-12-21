@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module LightekPwa
   class SiteContext
     def self.resolve(host)

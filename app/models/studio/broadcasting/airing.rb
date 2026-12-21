@@ -113,7 +113,7 @@ module Studio
         boundary = 0
         rundown.each_with_index do |item, index|
           ending = boundary + item.fetch("seconds")
-          return [index, position - boundary, ending] if position < ending
+          return [ index, position - boundary, ending ] if position < ending
           boundary = ending
         end
         nil
@@ -132,7 +132,7 @@ module Studio
             raise ArgumentError, "There is no live cut-in to return from." unless status == "on_air" && state["input"]
             target = case action
             when "resume" then position
-            when "clock" then [Time.current - starts_at, 0].max
+            when "clock" then [ Time.current - starts_at, 0 ].max
             when "next" then row_at(position)&.last || position
             end
             update!(state: state.except("input", "input_segment").merge("position" => target, "return" => action, "generation" => state.fetch("generation", 0) + 1))
@@ -143,7 +143,7 @@ module Studio
       end
 
       def record_event!(event, details = {})
-        self.events += [details.merge("type" => event, "at" => Time.current.iso8601)]
+        self.events += [ details.merge("type" => event, "at" => Time.current.iso8601) ]
       end
     end
   end

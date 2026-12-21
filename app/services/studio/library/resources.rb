@@ -15,7 +15,7 @@ module Studio
       UUID = /\A[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\z/
       FILENAME = /\A[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,149}\z/
       NAMESPACE = Digest::UUID.uuid_v5(Digest::UUID::URL_NAMESPACE, "urn:lightek:chibi_cpu:still-asset")
-      CATALOG_FILTER = %q{kind = 'resource' OR metadata @> '{"source_schema":"lightek.still-asset/1"}'}.freeze
+      CATALOG_FILTER = %q(kind = 'resource' OR metadata @> '{"source_schema":"lightek.still-asset/1"}').freeze
 
       def initialize(access)
         @owner = access.user
@@ -61,7 +61,7 @@ module Studio
 
       def search(payload)
         query, kind = payload.fetch("query", ""), payload["kind"]
-        unless query.is_a?(String) && query.length <= 200 && (kind.nil? || (KINDS + ["still"]).include?(kind))
+        unless query.is_a?(String) && query.length <= 200 && (kind.nil? || (KINDS + [ "still" ]).include?(kind))
           raise ArgumentError, "Invalid Studio library search"
         end
         scope = catalog
@@ -82,7 +82,7 @@ module Studio
         elsif id.is_a?(String) && UUID.match?(id)
           catalog.find_by!("metadata @> ?", { "uuid" => id }.to_json)
         elsif id.is_a?(String) && SHA256.match?(id)
-          catalog.find_by!("metadata @> ?", { "request_hashes" => [id] }.to_json)
+          catalog.find_by!("metadata @> ?", { "request_hashes" => [ id ] }.to_json)
         else
           raise ArgumentError, "Choose an asset ID, UUID or request digest"
         end
@@ -181,7 +181,7 @@ module Studio
             raise ArgumentError, "Still file checksum mismatch: #{path}"
           end
 
-          [path, bytes]
+          [ path, bytes ]
         end
         png = files.delete(final["path"])
         unless png.start_with?("\x89PNG\r\n\x1a\n".b) && png.byteslice(12, 4) == "IHDR" &&
@@ -198,7 +198,7 @@ module Studio
             name = manifest.dig("studio", "suggested_name").to_s.strip.first(160).presence || "Chibi still"
             asset.assign_attributes(name: name, kind: "image", status: "ready",
               metadata: { "source_schema" => STILL, "uuid" => manifest["uuid"], "chibi_manifest" => manifest,
-                          "width" => final["width"], "height" => final["height"], "request_hashes" => [request] })
+                          "width" => final["width"], "height" => final["height"], "request_hashes" => [ request ] })
             asset.file.attach(io: StringIO.new(png), filename: final["path"], content_type: "image/png", identify: false)
             asset.proxy.attach(asset.file.blob)
             asset.thumbnail.attach(asset.file.blob)
@@ -206,7 +206,7 @@ module Studio
             asset.save!
           elsif !hashes.include?(request)
             attach_sidecars(asset, files, prefix: "#{request}-")
-            asset.update!(metadata: asset.metadata.merge("request_hashes" => hashes + [request],
+            asset.update!(metadata: asset.metadata.merge("request_hashes" => hashes + [ request ],
               "chibi_runs" => asset.metadata.fetch("chibi_runs", {}).merge(request => manifest)))
           end
           describe(asset)

@@ -35,7 +35,7 @@ module Studio
       # No automatic charge or execution is created by reconciliation.
       def self.reconcile!(operations)
         StudioComputeLease.joins(:studio_operation).where(studio_operation_id: operations.select(:id))
-          .where(studio_operations: {status: "running"}).where("expires_at <= ?", Time.current).find_each do |row|
+          .where(studio_operations: { status: "running" }).where("expires_at <= ?", Time.current).find_each do |row|
           operation = row.studio_operation
           operation.with_lock do
             row.reload

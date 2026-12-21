@@ -47,7 +47,7 @@ class CommercialInstallationAcceptanceContractTest < ActiveSupport::TestCase
     installer = Rails.root.join("lib/scripts/setup_lightek_mail_node.sh").read
     assert_includes server, "dovecot-imapd"
     assert_includes server, "dovecot/conf.d/99-lightek.conf"
-    assert_includes server, 'listen = 127.0.0.1'
+    assert_includes server, "listen = 127.0.0.1"
     assert_includes installer, "systemctl is-active --quiet dovecot"
   end
 
@@ -57,7 +57,7 @@ class CommercialInstallationAcceptanceContractTest < ActiveSupport::TestCase
     assert_includes config, "driver = passwd-file"
     assert_includes config, "maildir:/var/vmail/%d/%n/Maildir"
     assert_includes mailbox, '["openssl", "passwd", "-6", "-stdin"]'
-    assert_includes mailbox, 'os.replace(tmp, USERS)'
+    assert_includes mailbox, "os.replace(tmp, USERS)"
     assert_includes mailbox, '"Maildir"'
   end
 
@@ -121,6 +121,6 @@ class CommercialInstallationAcceptanceContractTest < ActiveSupport::TestCase
 
   test "Gatekeeper requires full application acceptance before returning success" do
     source = Rails.root.join("app/services/gatekeeper/website_deployment.rb").read
-    assert_includes source, 'Gatekeeper::WebsiteReadiness.verified?'
+    assert_includes source, "Gatekeeper::WebsiteReadiness.verified?"
   end
 end

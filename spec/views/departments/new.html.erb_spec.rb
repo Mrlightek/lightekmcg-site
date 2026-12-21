@@ -12,7 +12,6 @@ RSpec.describe "departments/new", type: :view do
     render
 
     assert_select "form[action=?][method=?]", departments_path, "post" do
-
       assert_select "input[name=?]", "department[title]"
 
       assert_select "input[name=?]", "department[system_job_id]"

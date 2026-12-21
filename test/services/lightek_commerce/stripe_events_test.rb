@@ -15,7 +15,7 @@ class LightekCommerceStripeEventsTest < ActiveSupport::TestCase
       @currency = "usd"
       @subtotal_cents = 2500
       @status = "pending_payment"
-      @items = [FakeItem.new(FakeProduct.new("lightek_instance"), {})]
+      @items = [ FakeItem.new(FakeProduct.new("lightek_instance"), {}) ]
     end
 
     def purpose = "purchase"
@@ -40,7 +40,7 @@ class LightekCommerceStripeEventsTest < ActiveSupport::TestCase
   def checkout_event(order, payment_status: "paid", type: "checkout.session.completed")
     session = Struct.new(:metadata, :id, :currency, :mode, :payment_status,
       :amount_subtotal, :total_details, :amount_total).new(
-        {"lightek_commerce_order_id" => order.id.to_s, "lightek_site_id" => order.site_id.to_s},
+        { "lightek_commerce_order_id" => order.id.to_s, "lightek_site_id" => order.site_id.to_s },
         order.payment_reference, "usd", "payment", payment_status, 2500,
         Struct.new(:amount_tax, :amount_shipping).new(0, 0), 2500)
     Struct.new(:type, :data).new(type, Struct.new(:object).new(session))
@@ -64,8 +64,8 @@ class LightekCommerceStripeEventsTest < ActiveSupport::TestCase
     end
     assert_equal "paid", order.status
     assert order.paid_at?
-    assert_equal [42], confirmations
-    assert_equal [42], queued
+    assert_equal [ 42 ], confirmations
+    assert_equal [ 42 ], queued
   end
 
   test "unsettled checkout never queues provisioning" do
@@ -88,7 +88,7 @@ class LightekCommerceStripeEventsTest < ActiveSupport::TestCase
         assert_same order, LightekCommerce::StripeEvents.process!(checkout_event(order))
       end
     end
-    assert_equal [42], queued
+    assert_equal [ 42 ], queued
   end
 
   test "mismatched checkout identity is rejected before settlement" do

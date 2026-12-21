@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module NevaehIntelligences
   module WorkspaceNavigation
     module_function
@@ -14,7 +15,7 @@ module NevaehIntelligences
         raise ArgumentError, "Label and group are required (60 characters maximum)" unless %w[label group].all? { |key| row[key].is_a?(String) && row[key].strip.length.between?(1, 60) }
         # Relative paths only: no javascript URLs, remote origins, backslashes or query payloads.
         raise ArgumentError, "Choose an application path such as /dashboard/live" unless row["path"].is_a?(String) && row["path"].match?(%r{\A/[a-zA-Z0-9][a-zA-Z0-9/_.-]{0,250}(?:\#[a-zA-Z0-9/_-]*)?\z}) && row["path"].split("/").none? { |part| %w[. ..].include?(part) }
-        row.merge("hidden" => [true, "1", "true"].include?(row["hidden"]))
+        row.merge("hidden" => [ true, "1", "true" ].include?(row["hidden"]))
       end
     end
 

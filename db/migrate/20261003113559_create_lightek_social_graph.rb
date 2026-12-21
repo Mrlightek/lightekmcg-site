@@ -2,7 +2,6 @@
 
 class CreateLightekSocialGraph <
       ActiveRecord::Migration[8.0]
-
   def change
     create_table :lightek_social_follows do |t|
       t.references :follower_profile,

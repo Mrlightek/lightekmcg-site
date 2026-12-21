@@ -21,7 +21,7 @@ module ConnectVaultFixtures
     LightekVault::AuditEvent.delete_all
     LightekVault::Secret.delete_all
     LightekVault::Service.store!(name: "Test Shopify app", slug: LightekConnect::ShopifyCredentials::SLUG,
-      provider: "shopify", purpose: "shopify_connect", payload: {"client_id" => "test-client", "client_secret" => "test-secret"},
-      metadata: {"client_id" => "test-client"}, access_policy: {"consumers" => ["LightekConnect::ShopifyCredentials"], "purposes" => ["shopify_connect"]}, requested_by: "test-setup")
+      provider: "shopify", purpose: "shopify_connect", payload: { "client_id" => "test-client", "client_secret" => "test-secret" },
+      metadata: { "client_id" => "test-client" }, access_policy: { "consumers" => [ "LightekConnect::ShopifyCredentials" ], "purposes" => [ "shopify_connect" ] }, requested_by: "test-setup")
   end
 end

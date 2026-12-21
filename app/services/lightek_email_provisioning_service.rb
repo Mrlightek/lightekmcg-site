@@ -1,14 +1,14 @@
 class LightekEmailProvisioningService
-  DOMAIN = ENV.fetch('LIGHTEK_EMAIL_DOMAIN', 'lightekmcg.com').freeze
+  DOMAIN = ENV.fetch("LIGHTEK_EMAIL_DOMAIN", "lightekmcg.com").freeze
   WORKSPACE_STORAGE_BYTES = 15_000_000_000
   class Unavailable < StandardError; end
   def self.domain!
-    raise Unavailable, 'Member email is not open yet' unless LightekPwa::LaunchSettings.enabled?('member_mail_enabled')
+    raise Unavailable, "Member email is not open yet" unless LightekPwa::LaunchSettings.enabled?("member_mail_enabled")
     verified_domain!
   end
   def self.verified_domain!
     domain = LightekMail::Domain.find_by(name: DOMAIN)
-    raise Unavailable, 'The Lightek mail domain must be verified by the platform owner' unless domain&.verified_at && domain.user.role == 'super_admin'
+    raise Unavailable, "The Lightek mail domain must be verified by the platform owner" unless domain&.verified_at && domain.user.role == "super_admin"
     domain
   end
   def self.provision_for!(user)
@@ -28,14 +28,14 @@ class LightekEmailProvisioningService
       user.with_lock do
         if expected_email
           unless user.email_address == expected_email && user.white_label? && user.access_active? && !user.password_setup_required?
-            raise Unavailable, 'The verified agency owner has changed'
+            raise Unavailable, "The verified agency owner has changed"
           end
           user.update!(lightek_email_confirmed_at: Time.current) unless user.lightek_email_confirmed_at?
         end
         account = LightekMail::Account.mailboxes.find_by(user: user, brand_member: true, domain: domain)
         storage_limit = workspace_subscriber?(user) ? WORKSPACE_STORAGE_BYTES : 250.megabytes
         unless account
-          base = (user.full_name.presence || "member#{user.id}").parameterize(separator: '.').first(45)
+          base = (user.full_name.presence || "member#{user.id}").parameterize(separator: ".").first(45)
           base = "member#{user.id}" if base.blank? || %w[admin administrator support postmaster abuse security hostmaster webmaster billing noreply].include?(base)
           suffix = 1
           loop do

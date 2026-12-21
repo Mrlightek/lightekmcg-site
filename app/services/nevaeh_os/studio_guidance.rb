@@ -62,7 +62,7 @@ module NevaehOs
       source = source_for(query, studio_context: studio_context)
       return unless source
 
-      { "text" => source.fetch(:excerpt), "status" => "grounded", "sources" => [source] }
+      { "text" => source.fetch(:excerpt), "status" => "grounded", "sources" => [ source ] }
     end
 
     def self.source_for(query, studio_context:)

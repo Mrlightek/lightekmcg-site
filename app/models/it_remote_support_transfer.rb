@@ -7,6 +7,6 @@ class ItRemoteSupportTransfer < ApplicationRecord
   scope :pending, -> { where(state: %w[scanning awaiting_acceptance accepted]) }
 
   def recipient?(user)
-    sender_id != user.id && [it_remote_support_session.customer_id, it_remote_support_session.technician_id].include?(user.id)
+    sender_id != user.id && [ it_remote_support_session.customer_id, it_remote_support_session.technician_id ].include?(user.id)
   end
 end

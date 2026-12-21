@@ -3,10 +3,10 @@
 class CreateLightekSalesSocialProspects < ActiveRecord::Migration[8.0]
   def change
     create_table :lightek_sales_social_prospects do |t|
-      t.references :site, null: false, foreign_key: {to_table: :dymond_site_sites}
-      t.references :lead, foreign_key: {to_table: :lightek_sales_leads}
-      t.references :saved_by, null: false, foreign_key: {to_table: :users}
-      t.references :contacted_by, foreign_key: {to_table: :users}
+      t.references :site, null: false, foreign_key: { to_table: :dymond_site_sites }
+      t.references :lead, foreign_key: { to_table: :lightek_sales_leads }
+      t.references :saved_by, null: false, foreign_key: { to_table: :users }
+      t.references :contacted_by, foreign_key: { to_table: :users }
       t.string :provider, null: false
       t.string :remote_id, null: false
       t.string :source_post_id, null: false

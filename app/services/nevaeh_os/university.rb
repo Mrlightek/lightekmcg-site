@@ -29,7 +29,7 @@ module NevaehOs
         tasks = branches.values_at("should", "could").flatten.map do |branch|
           "#{branch.fetch('branch')} · #{branch.fetch('instructions')}"
         end
-        text = ([summary] + tasks).join("\n")
+        text = ([ summary ] + tasks).join("\n")
       end
       { "status" => "ready", "text" => text, "university_assessment" => receipt }
     end

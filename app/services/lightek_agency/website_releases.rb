@@ -12,7 +12,7 @@ module LightekAgency
 
     def initialize(site:, editor:, actor: editor.email_address)
       @site, @editor, @actor = site, editor, actor
-      @target = [site.host, site.tenant_type, site.tenant_id]
+      @target = [ site.host, site.tenant_type, site.tenant_id ]
     end
 
     def list
@@ -28,8 +28,8 @@ module LightekAgency
       raise Invalid, "Reload the release form before uploading." unless request_key.to_s.match?(/\A[a-f0-9-]{36}\z/)
       inputs = LightekDesign::ThemePackage.read!(upload)
       inputs_digest = Digest::SHA256.hexdigest(JSON.generate([
-        name.to_s.strip, [*inputs.fetch(:files), inputs[:css_file]].compact.map do |file|
-          [file.original_filename, Digest::SHA256.hexdigest(file.string)]
+        name.to_s.strip, [ *inputs.fetch(:files), inputs[:css_file] ].compact.map do |file|
+          [ file.original_filename, Digest::SHA256.hexdigest(file.string) ]
         end
       ]))
       lock_target do
@@ -44,8 +44,8 @@ module LightekAgency
         pages = release_pages(template)
         raise Invalid, "This theme already contains published pages. Upload a separate release." if pages.any?(&:published?)
 
-        receipt = {"site_id" => @site.id, "status" => "draft", "baseline" => live_binding, "inputs_digest" => inputs_digest,
-          "revision" => fingerprint(template, pages), "staged_by" => @actor, "staged_at" => Time.current.iso8601}
+        receipt = { "site_id" => @site.id, "status" => "draft", "baseline" => live_binding, "inputs_digest" => inputs_digest,
+          "revision" => fingerprint(template, pages), "staged_by" => @actor, "staged_at" => Time.current.iso8601 }
         save!(template, receipt)
         summarize(template, receipt)
       end
@@ -125,7 +125,7 @@ module LightekAgency
 
     def lock_target
       @site.with_lock do
-        raise Invalid, "The client website ownership or hostname changed." unless @target == [@site.host, @site.tenant_type, @site.tenant_id]
+        raise Invalid, "The client website ownership or hostname changed." unless @target == [ @site.host, @site.tenant_type, @site.tenant_id ]
 
         yield
       end
@@ -136,7 +136,7 @@ module LightekAgency
     end
 
     def live_binding
-      {"target" => @target, "active_template_id" => @site.active_template_id, "commerce" => @site.manifest.to_h.slice(*COMMERCE_KEYS)}
+      { "target" => @target, "active_template_id" => @site.active_template_id, "commerce" => @site.manifest.to_h.slice(*COMMERCE_KEYS) }
     end
 
     def release!(id)
@@ -144,7 +144,7 @@ module LightekAgency
       receipt = template.settings[KEY]
       raise ActiveRecord::RecordNotFound unless receipt && receipt["site_id"] == @site.id
 
-      [template, receipt]
+      [ template, receipt ]
     end
 
     def release_pages(template)
@@ -154,10 +154,10 @@ module LightekAgency
 
     def fingerprint(template, pages)
       content = pages.map do |page|
-        [page.attributes.slice("id", "title", "slug", "position", "published"),
-          page.sections.lock.order(:position, :id).map { |section| section.attributes.slice("id", "kind", "position", "data") }]
+        [ page.attributes.slice("id", "title", "slug", "position", "published"),
+          page.sections.lock.order(:position, :id).map { |section| section.attributes.slice("id", "kind", "position", "data") } ]
       end
-      Digest::SHA256.hexdigest(JSON.generate(canonical([template.settings.except(KEY), content])))
+      Digest::SHA256.hexdigest(JSON.generate(canonical([ template.settings.except(KEY), content ])))
     end
 
     def canonical(value)

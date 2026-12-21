@@ -23,7 +23,7 @@ module Gatekeeper
         node: node,
         project:,
         requested_by:,
-        parameters: {"healthcheck_job_id" => job_id, "repair_failed_worker" => repair, "health_monitor_id" => health_monitor_id}.compact
+        parameters: { "healthcheck_job_id" => job_id, "repair_failed_worker" => repair, "health_monitor_id" => health_monitor_id }.compact
       )
     rescue Capabilities::HealthcheckProject::Unhealthy
       raise unless expected_node_id

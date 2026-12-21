@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module Marlon
   class Ticket < ApplicationRecord
     self.table_name = "marlon_tickets"
@@ -52,7 +53,7 @@ module Marlon
     def customer_resolution_allowed?(actor)
       fields = extra_fields.to_h
       actor&.persisted? && submitted_by_id == actor.id && related_type.blank? &&
-        [nil, "support_hub"].include?(fields["source"]) && category.in?(%w[technical deployment]) &&
+        [ nil, "support_hub" ].include?(fields["source"]) && category.in?(%w[technical deployment]) &&
         fields["nevaeh_work_order"].blank? && fields.dig("nevaeh", "execution_status").blank?
     end
 

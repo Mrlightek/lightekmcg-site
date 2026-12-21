@@ -48,7 +48,7 @@ class Dashboard::MailContactsController < DymondDash::ApplicationController
     matches = LightekMail::Contact.for_mailbox(@account).search(query).order(:name, :id).limit(25)
     results = matches.flat_map do |contact|
       contact.emails.filter_map do |email|
-        {name: contact.name, email: email} if contact.name.downcase.include?(query) || email.downcase.include?(query)
+        { name: contact.name, email: email } if contact.name.downcase.include?(query) || email.downcase.include?(query)
       end
     end
     render json: results.uniq { |entry| entry.fetch(:email).downcase }.first(10)

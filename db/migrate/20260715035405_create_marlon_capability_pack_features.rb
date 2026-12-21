@@ -11,7 +11,7 @@ class CreateMarlonCapabilityPackFeatures < ActiveRecord::Migration[7.1]
     end
 
     add_index :marlon_capability_pack_features,
-      [:capability_pack_id, :feature_id], unique: true,
+      [ :capability_pack_id, :feature_id ], unique: true,
       name: "idx_marlon_pack_features_unique"
   end
 end

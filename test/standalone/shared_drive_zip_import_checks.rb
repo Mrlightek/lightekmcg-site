@@ -21,7 +21,7 @@ class SharedDriveZipTestApp < Rails::Application
   config.logger = Logger.new(File::NULL)
   config.hosts.clear
   config.active_storage.service = :test
-  config.active_storage.service_configurations = {test: {service: "Disk", root: File.join(TEMP_ROOT, "storage")}}
+  config.active_storage.service_configurations = { test: { service: "Disk", root: File.join(TEMP_ROOT, "storage") } }
   config.active_job.queue_adapter = :test
 end
 
@@ -32,9 +32,9 @@ ActiveRecord::Schema.define do
   create_table(:users) { |table| table.string :full_name }
   create_table(:lightek_team_channels) { |table| table.references :employer, null: false }
   create_table(:lightek_office_files) do |table|
-    table.references :channel, null: false, foreign_key: {to_table: :lightek_team_channels}
-    table.references :creator, null: false, foreign_key: {to_table: :users}
-    table.references :editor, null: false, foreign_key: {to_table: :users}
+    table.references :channel, null: false, foreign_key: { to_table: :lightek_team_channels }
+    table.references :creator, null: false, foreign_key: { to_table: :users }
+    table.references :editor, null: false, foreign_key: { to_table: :users }
     table.string :kind, null: false
     table.string :title, null: false
     table.text :content, null: false
@@ -55,7 +55,7 @@ ActiveRecord::Schema.define do
   create_table(:active_storage_attachments) do |table|
     table.string :name, null: false
     table.references :record, null: false, polymorphic: true
-    table.references :blob, null: false, foreign_key: {to_table: :active_storage_blobs}
+    table.references :blob, null: false, foreign_key: { to_table: :active_storage_blobs }
     table.datetime :created_at, null: false
   end
 end
@@ -123,7 +123,7 @@ class SharedDriveZipImportChecks < ActionDispatch::IntegrationTest
     @target = @drive.entries.create!(creator: @owner, name: "Team projects", folder: true)
     @drive.members.create!(user: @editor, role: "editor")
     @drive.members.create!(user: @viewer, role: "viewer")
-    [Dashboard::SharedDriveImportsController, Dashboard::SharedDrivesController, Dashboard::TeamOfficeController].each do |controller|
+    [ Dashboard::SharedDriveImportsController, Dashboard::SharedDrivesController, Dashboard::TeamOfficeController ].each do |controller|
       controller.prepend_view_path(File.join(ROOT, "app/views"))
     end
   end
@@ -159,12 +159,12 @@ class SharedDriveZipImportChecks < ActionDispatch::IntegrationTest
     assert_equal "pdf fixture", asset.upload.download
 
     patch update_dashboard_drive_office_path(@drive, document, **employer),
-      params: {office_file: {title: "Updated brief", content: "<p>Edited document</p>", rich_text: true, lock_version: document.lock_version}},
+      params: { office_file: { title: "Updated brief", content: "<p>Edited document</p>", rich_text: true, lock_version: document.lock_version } },
       headers: as(@editor)
     assert_response :see_other
     assert_includes document.reload.content, "Edited document"
     patch update_dashboard_drive_office_path(@drive, sheet, **employer),
-      params: {office_file: {title: "Budget.xlsx", content: "43", lock_version: sheet.lock_version}}, headers: as(@editor)
+      params: { office_file: { title: "Budget.xlsx", content: "43", lock_version: sheet.lock_version } }, headers: as(@editor)
     assert_response :see_other
     assert_equal "43", sheet.reload.content
 
@@ -186,14 +186,14 @@ class SharedDriveZipImportChecks < ActionDispatch::IntegrationTest
   end
 
   def test_rejects_unsafe_paths_and_read_only_uploads
-    post dashboard_shared_drive_imports_path(@drive, **employer), params: {archive: upload(zip("../outside.txt" => "blocked"))},
+    post dashboard_shared_drive_imports_path(@drive, **employer), params: { archive: upload(zip("../outside.txt" => "blocked")) },
       headers: as(@editor)
     assert_response :see_other
     assert_match(/unsafe path/, flash[:alert])
     assert_empty LightekWorkspace::DriveImport.where(drive: @drive)
     get dashboard_shared_drive_imports_path(@drive, **employer), headers: as(@viewer)
     assert_response :forbidden
-    post dashboard_shared_drive_imports_path(@drive, **employer), params: {archive: upload(project)}, headers: as(@viewer)
+    post dashboard_shared_drive_imports_path(@drive, **employer), params: { archive: upload(project) }, headers: as(@viewer)
     assert_response :forbidden
     assert_equal 1, @drive.entries.count
   end
@@ -216,8 +216,8 @@ class SharedDriveZipImportChecks < ActionDispatch::IntegrationTest
 
   private
 
-  def employer = {employer_id: @owner.id}
-  def as(actor) = {"X-Test-User" => actor.id.to_s}
+  def employer = { employer_id: @owner.id }
+  def as(actor) = { "X-Test-User" => actor.id.to_s }
 
   def start(run)
     post start_dashboard_shared_drive_import_path(@drive, run, **employer), headers: as(@editor)
@@ -231,7 +231,7 @@ class SharedDriveZipImportChecks < ActionDispatch::IntegrationTest
   end
 
   def preview(bytes)
-    post dashboard_shared_drive_imports_path(@drive, **employer), params: {folder: @target.id, archive: upload(bytes)},
+    post dashboard_shared_drive_imports_path(@drive, **employer), params: { folder: @target.id, archive: upload(bytes) },
       headers: as(@editor)
     assert_response :see_other
     assert_nil flash[:alert], flash[:alert]

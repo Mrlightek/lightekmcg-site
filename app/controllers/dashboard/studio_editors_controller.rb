@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 class Dashboard::StudioEditorsController < Dashboard::SettingsHomeController
   skip_before_action :require_settings_operator!
   protect_from_forgery with: :exception
@@ -6,12 +7,12 @@ class Dashboard::StudioEditorsController < Dashboard::SettingsHomeController
   before_action { response.set_header("Cache-Control", "private, no-store") }
   rescue_from LightekPwa::Policy::Denied, with: ->(error) { render plain: error.message, status: :forbidden }
   rescue_from ArgumentError, KeyError, ActiveRecord::RecordInvalid, with: :invalid
-  rescue_from ActiveRecord::StaleObjectError, with: ->(_) { render json: {error: "This project changed in another window. Download a project backup before reopening the latest version."}, status: :conflict }
+  rescue_from ActiveRecord::StaleObjectError, with: ->(_) { render json: { error: "This project changed in another window. Download a project backup before reopening the latest version." }, status: :conflict }
   def new; end
   def create
     name = params.require(:name).to_s.strip
     raise ArgumentError, "Name your production (up to 120 characters)" unless name.present? && name.length <= 120
-    result = Studio::Workers::Workspace.perform("project_create", {"user_id" => current_user.id, "site_id" => @site.id, "request_key" => params.require(:request_key), "name" => name, "format" => params.fetch(:format, "landscape")})
+    result = Studio::Workers::Workspace.perform("project_create", { "user_id" => current_user.id, "site_id" => @site.id, "request_key" => params.require(:request_key), "name" => name, "format" => params.fetch(:format, "landscape") })
     scene = @access.scene!(result.fetch(:scene_id))
     scene.with_lock do
       raise ArgumentError, "This request already belongs to a different editor" if scene.settings["editor_kind"].present? && scene.settings["editor_kind"] != @kind
@@ -27,12 +28,12 @@ class Dashboard::StudioEditorsController < Dashboard::SettingsHomeController
   def save
     raw = params.require(:document)
     document.save!(document: raw.to_unsafe_h, lock_version: params.require(:lock_version))
-    render json: {lock_version: @scene.lock_version, saved_at: @scene.updated_at.iso8601}
+    render json: { lock_version: @scene.lock_version, saved_at: @scene.updated_at.iso8601 }
   end
   def media
     uploaded = Studio::Assets::Upload.call(file: params.require(:file), user: current_user, site: @site, purpose: "studio_asset")
-    result = Studio::Workers::Workspace.perform("asset_import", {"user_id" => current_user.id, "site_id" => @site.id, "signed_id" => uploaded.fetch(:signed_id), "name" => uploaded.fetch(:filename), "request_key" => params.require(:request_key)})
-    render json: {id: result.fetch(:asset_id), url: "/dashboard/studio-broadcasting/assets/#{result.fetch(:asset_id)}/original?site_id=#{@site.id}"}, status: :created
+    result = Studio::Workers::Workspace.perform("asset_import", { "user_id" => current_user.id, "site_id" => @site.id, "signed_id" => uploaded.fetch(:signed_id), "name" => uploaded.fetch(:filename), "request_key" => params.require(:request_key) })
+    render json: { id: result.fetch(:asset_id), url: "/dashboard/studio-broadcasting/assets/#{result.fetch(:asset_id)}/original?site_id=#{@site.id}" }, status: :created
   end
   def export
     raise ArgumentError, "Save this project before exporting" unless @scene.editor_source.attached?
@@ -58,11 +59,11 @@ class Dashboard::StudioEditorsController < Dashboard::SettingsHomeController
   end
   def document = Studio::Editors::Document.new(scene: @scene, actor: current_user, kind: @kind)
   def export_status(operation)
-    {id: operation.id, status: operation.status, error: operation.error_message, artifacts: operation.artifacts.map { |artifact| {id: artifact.id, filename: artifact.filename, url: Rails.application.routes.url_helpers.rails_blob_path(artifact.file, only_path: true)} }}
+    { id: operation.id, status: operation.status, error: operation.error_message, artifacts: operation.artifacts.map { |artifact| { id: artifact.id, filename: artifact.filename, url: Rails.application.routes.url_helpers.rails_blob_path(artifact.file, only_path: true) } } }
   end
   def invalid(error)
     if request.format.json?
-      render json: {error: error.message}, status: :unprocessable_entity
+      render json: { error: error.message }, status: :unprocessable_entity
     else
       flash.now[:alert] = error.message
       render :new, status: :unprocessable_entity

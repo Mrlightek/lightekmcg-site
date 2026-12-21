@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 # Extends the existing SQLite persistence harness. Host-engine boundaries in that
 # harness are controlled adapters; these checks do not claim production acceptance.
 require_relative "nevaeh_backlog_test"
@@ -31,16 +32,16 @@ class NevaehControlCenterTest < Minitest::Test
     ActiveJob::Base.queue_adapter.enqueued_jobs.clear
   end
   def teardown
-    [NevaehWorkflowRun, NevaehWorkflow, NevaehWritingProfile, NevaehInferenceModel, NevaehWorkspacePreference].each(&:delete_all)
+    [ NevaehWorkflowRun, NevaehWorkflow, NevaehWritingProfile, NevaehInferenceModel, NevaehWorkspacePreference ].each(&:delete_all)
   end
   def sections
-    [{"id" => "draft", "action" => "content.generate", "inputs" => {"format" => "caption", "context" => {"topic" => "Opening night"}}, "depends_on" => []}]
+    [ { "id" => "draft", "action" => "content.generate", "inputs" => { "format" => "caption", "context" => { "topic" => "Opening night" } }, "depends_on" => [] } ]
   end
   def workflow(**attributes)
-    NevaehWorkflow.create!({creator: @admin, name: "Opening night captions", sections: sections, status: "active"}.merge(attributes))
+    NevaehWorkflow.create!({ creator: @admin, name: "Opening night captions", sections: sections, status: "active" }.merge(attributes))
   end
   def rule(**attributes)
-    {"id" => "premiere", "format" => "caption", "keywords" => ["film"], "templates" => ["{topic}: {goal}.", "{facts}"], "weight" => 1}.merge(attributes.transform_keys(&:to_s))
+    { "id" => "premiere", "format" => "caption", "keywords" => [ "film" ], "templates" => [ "{topic}: {goal}.", "{facts}" ], "weight" => 1 }.merge(attributes.transform_keys(&:to_s))
   end
   def test_worker_run_is_idempotent_and_freezes_inputs
     worker = workflow
@@ -99,7 +100,7 @@ class NevaehControlCenterTest < Minitest::Test
     worker.update!(name: "Current")
     assert_raises(ActiveRecord::StaleObjectError) { copy.update!(name: "Stale") }
     refute NevaehWorkflow.new(creator: @admin, name: "Too frequent", sections: sections, interval_minutes: 1).valid?
-    invalid = sections.map { |s| s.merge("depends_on" => ["future"]) }
+    invalid = sections.map { |s| s.merge("depends_on" => [ "future" ]) }
     refute NevaehWorkflow.new(creator: @admin, name: "Invalid graph", sections: invalid).valid?
   end
   def test_employee_cannot_request_a_worker
@@ -116,55 +117,55 @@ class NevaehControlCenterTest < Minitest::Test
     assert_raises(NevaehIntelligences::StructuredTicket::Invalid) { NevaehIntelligences::StructuredActions.verify!("content.generate", inputs, output, actor: @admin) }
   end
   def test_rule_engine_preserves_names_facts_and_literal_values
-    context = {"topic" => "Premiere", "protagonist" => "Kess", "companion" => "Ren", "goal" => "finish the show", "facts" => "The curtain rises at eight. {literal}"}
+    context = { "topic" => "Premiere", "protagonist" => "Kess", "companion" => "Ren", "goal" => "finish the show", "facts" => "The curtain rises at eight. {literal}" }
     result = NevaehIntelligences::WritingEngine.generate(format: "script", context: context)
     assert_includes result["text"], "Kess: We need to finish the show"
     assert_includes result["text"], "Ren: The curtain rises at eight. {literal}"
     assert_equal "rules", result["provider"]
-    assert_raises(ArgumentError) { NevaehIntelligences::WritingEngine.generate(format: "script", context: {"topic" => ""}) }
-    assert_raises(ArgumentError) { NevaehIntelligences::WritingEngine.generate(format: "script", context: {"topic" => "A", "handler" => "Kernel.system"}) }
+    assert_raises(ArgumentError) { NevaehIntelligences::WritingEngine.generate(format: "script", context: { "topic" => "" }) }
+    assert_raises(ArgumentError) { NevaehIntelligences::WritingEngine.generate(format: "script", context: { "topic" => "A", "handler" => "Kernel.system" }) }
   end
   def test_inference_model_uses_synonyms_and_exposes_match_evidence
-    model = NevaehInferenceModel.create!(name: "Studio", rules: [rule], lexicon: {"film" => ["movie", "cinema"]})
-    result = model.infer(format: "caption", context: {"topic" => "movie premiere", "goal" => "open tonight", "facts" => "One show."})
+    model = NevaehInferenceModel.create!(name: "Studio", rules: [ rule ], lexicon: { "film" => [ "movie", "cinema" ] })
+    result = model.infer(format: "caption", context: { "topic" => "movie premiere", "goal" => "open tonight", "facts" => "One show." })
     assert_equal "premiere", result["matched_rule"]
-    assert_equal ["film"], result["matches"].first["matched_terms"]
+    assert_equal [ "film" ], result["matches"].first["matched_terms"]
     assert_equal "movie premiere: open tonight. One show.", result["text"]
     refute result["fallback"]
     assert_equal 1.0, result["match_score"]
   end
   def test_inference_examples_extend_selection_and_unknown_topics_fall_back
-    model = NevaehInferenceModel.create!(name: "Voice", examples: [{"format" => "post", "topic" => "music release", "templates" => ["New: {topic}.", "{facts}"]}])
-    result = model.infer(format: "post", context: {"topic" => "music launch", "facts" => "Friday at noon."})
+    model = NevaehInferenceModel.create!(name: "Voice", examples: [ { "format" => "post", "topic" => "music release", "templates" => [ "New: {topic}.", "{facts}" ] } ])
+    result = model.infer(format: "post", context: { "topic" => "music launch", "facts" => "Friday at noon." })
     assert_equal "example_1", result["matched_rule"]
     assert_includes result["text"], "Friday at noon."
-    assert model.infer(format: "caption", context: {"topic" => "gardening"})["fallback"]
+    assert model.infer(format: "caption", context: { "topic" => "gardening" })["fallback"]
   end
   def test_required_context_and_weight_control_plan_selection
-    model = NevaehInferenceModel.create!(name: "Voice", rules: [rule(id: "facts_required", requires: ["facts"], weight: 5), rule(id: "general", weight: 1)])
-    assert_equal "general", model.infer(format: "caption", context: {"topic" => "film"})["matched_rule"]
-    assert_equal "facts_required", model.infer(format: "caption", context: {"topic" => "film", "facts" => "Verified."})["matched_rule"]
+    model = NevaehInferenceModel.create!(name: "Voice", rules: [ rule(id: "facts_required", requires: [ "facts" ], weight: 5), rule(id: "general", weight: 1) ])
+    assert_equal "general", model.infer(format: "caption", context: { "topic" => "film" })["matched_rule"]
+    assert_equal "facts_required", model.infer(format: "caption", context: { "topic" => "film", "facts" => "Verified." })["matched_rule"]
   end
   def test_saved_writing_service_calls_native_inference_and_tracks_revision
-    model = NevaehInferenceModel.create!(name: "Studio", rules: [rule])
+    model = NevaehInferenceModel.create!(name: "Studio", rules: [ rule ])
     profile = NevaehWritingProfile.create!(name: "Caption writer", format: "caption", provider: "inference", inference_model: model)
-    result = NevaehIntelligences::WritingEngine.generate(format: "caption", context: {"topic" => "film"}, profile: profile.contract)
+    result = NevaehIntelligences::WritingEngine.generate(format: "caption", context: { "topic" => "film" }, profile: profile.contract)
     assert_equal model.id, result.dig("inference", "model_id")
     fingerprint = result.dig("inference", "model_sha256")
-    model.update!(rules: [rule(weight: 2)])
-    refute_equal fingerprint, model.infer(format: "caption", context: {"topic" => "film"})["model_sha256"]
+    model.update!(rules: [ rule(weight: 2) ])
+    refute_equal fingerprint, model.infer(format: "caption", context: { "topic" => "film" })["model_sha256"]
     model.update!(enabled: false)
-    assert_raises(ArgumentError) { NevaehIntelligences::WritingEngine.generate(format: "caption", context: {"topic" => "film"}, profile: profile.contract) }
+    assert_raises(ArgumentError) { NevaehIntelligences::WritingEngine.generate(format: "caption", context: { "topic" => "film" }, profile: profile.contract) }
   end
   def test_invalid_inference_rules_and_template_tokens_are_rejected
-    refute NevaehInferenceModel.new(name: "Bad", rules: [rule(templates: ["{unknown}"])]).valid?
-    refute NevaehInferenceModel.new(name: "Bad", rules: [rule, rule]).valid?
-    refute NevaehInferenceModel.new(name: "Bad", rules: [rule(weight: 11)]).valid?
+    refute NevaehInferenceModel.new(name: "Bad", rules: [ rule(templates: [ "{unknown}" ]) ]).valid?
+    refute NevaehInferenceModel.new(name: "Bad", rules: [ rule, rule ]).valid?
+    refute NevaehInferenceModel.new(name: "Bad", rules: [ rule(weight: 11) ]).valid?
     refute NevaehWritingProfile.new(name: "Bad", format: "caption", provider: "inference").valid?
   end
   def test_sidebar_reordering_preserves_system_permission_filters
-    defaults = [{"id" => "nevaeh", "path" => "/employee/nevaeh/control-center", "label" => "Nevaeh", "group" => "System", "icon" => "ti-brain"}]
-    saved = [{"id" => "nevaeh", "path" => "/evil", "label" => "Brain", "group" => "Home", "hidden" => false}, {"id" => "vault", "path" => "/dashboard/vault", "label" => "Vault", "group" => "Home"}, {"id" => "custom-live", "path" => "/dashboard/live", "label" => "Live", "group" => "Studio", "hidden" => true}]
+    defaults = [ { "id" => "nevaeh", "path" => "/employee/nevaeh/control-center", "label" => "Nevaeh", "group" => "System", "icon" => "ti-brain" } ]
+    saved = [ { "id" => "nevaeh", "path" => "/evil", "label" => "Brain", "group" => "Home", "hidden" => false }, { "id" => "vault", "path" => "/dashboard/vault", "label" => "Vault", "group" => "Home" }, { "id" => "custom-live", "path" => "/dashboard/live", "label" => "Live", "group" => "Studio", "hidden" => true } ]
     preference = NevaehWorkspacePreference.create!(user: @admin, navigation: saved)
     result = NevaehIntelligences::WorkspaceNavigation.entries(user: @admin, defaults: defaults)
     assert_equal %w[nevaeh custom-live], result.map { |r| r["id"] }
@@ -174,14 +175,14 @@ class NevaehControlCenterTest < Minitest::Test
     assert_equal saved.length, preference.navigation.length
   end
   def test_sidebar_rejects_remote_script_and_traversal_paths
-    ["//evil.test", "javascript:alert(1)", "/foo/../bar", "/foo\\bar", "/foo?next=https://evil.test"].each do |path|
-      assert_raises(ArgumentError) { NevaehIntelligences::WorkspaceNavigation.normalize([{"id" => "custom-app", "label" => "App", "group" => "Apps", "path" => path}]) }
+    [ "//evil.test", "javascript:alert(1)", "/foo/../bar", "/foo\\bar", "/foo?next=https://evil.test" ].each do |path|
+      assert_raises(ArgumentError) { NevaehIntelligences::WorkspaceNavigation.normalize([ { "id" => "custom-app", "label" => "App", "group" => "Apps", "path" => path } ]) }
     end
-    result = NevaehIntelligences::WorkspaceNavigation.normalize([{"id" => "custom-studio", "label" => "Studio", "group" => "Create", "path" => "/lightek/index.html#/studio"}])
+    result = NevaehIntelligences::WorkspaceNavigation.normalize([ { "id" => "custom-studio", "label" => "Studio", "group" => "Create", "path" => "/lightek/index.html#/studio" } ])
     assert_equal "/lightek/index.html#/studio", result.first["path"]
   end
   def test_legacy_script_generator_uses_connected_beats_and_stable_cast
-    script = ScriptBuilder::DialogueGenerator.new(protagonist: {name: "Kess"}, companion: {name: "Ren"}).generate_scene(topic: "opening night", line_count: 6)
+    script = ScriptBuilder::DialogueGenerator.new(protagonist: { name: "Kess" }, companion: { name: "Ren" }).generate_scene(topic: "opening night", line_count: 6)
     assert_equal 3, script.lines.count { |line| line.start_with?("KESS:") }
     assert_equal 3, script.lines.count { |line| line.start_with?("REN:") }
     assert_includes script, "opening night"

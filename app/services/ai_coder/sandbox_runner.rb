@@ -185,7 +185,7 @@ module AiCoder
 
     def result(stdout, stderr, exit_code, start)
       if exit_code == 124
-        stderr = (["Execution exceeded the sandbox time limit.", stderr].reject(&:empty?)).join("\n") unless stderr.start_with?("Execution exceeded")
+        stderr = ([ "Execution exceeded the sandbox time limit.", stderr ].reject(&:empty?)).join("\n") unless stderr.start_with?("Execution exceeded")
       end
       { "stdout" => stdout, "stderr" => stderr, "exit_code" => exit_code, "duration_ms" => ((clock - start) * 1000).round }
     end

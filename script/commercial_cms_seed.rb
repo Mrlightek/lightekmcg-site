@@ -1,20 +1,21 @@
 # frozen_string_literal: true
+
 # Rails runner: bin/rails runner script/commercial_cms_seed.rb
 # Default: dry run. APPLY=1 is allowed only in development and requires SITE_HOST.
 # Creates missing draft pages only. Never overwrites current pages/sections/nav.
 
 module LightekCommercialCmsSeed
   PAGES = {
-    'lightek' => ['Lightek MCG', 'The infrastructure behind digital independence.'],
-    'solutions' => ['Lightek Enterprise Solutions', 'Your business. Your platform.'],
-    'plp' => ['Lightek Private Label Partners', 'Your brand. Powered by Lightek.'],
-    'plp-business' => ['Lightek PLP Business', 'Business operations on your own platform.'],
-    'plp-social' => ['Lightek PLP Social', 'Your community. Your independent instance.'],
-    'plp-media' => ['Lightek PLP Media', 'Your stories. Your network.'],
-    'plp-creator' => ['Lightek PLP Creator', 'Your content. Your audience.'],
-    'plp-enterprise' => ['Lightek PLP Enterprise', 'Configurable technology for your organization.'],
-    'technology' => ['Lightek Technology', 'One platform, many capabilities.'],
-    'experience' => ['Engineering Experience', 'Platform engineering and communications infrastructure experience.']
+    'lightek' => [ 'Lightek MCG', 'The infrastructure behind digital independence.' ],
+    'solutions' => [ 'Lightek Enterprise Solutions', 'Your business. Your platform.' ],
+    'plp' => [ 'Lightek Private Label Partners', 'Your brand. Powered by Lightek.' ],
+    'plp-business' => [ 'Lightek PLP Business', 'Business operations on your own platform.' ],
+    'plp-social' => [ 'Lightek PLP Social', 'Your community. Your independent instance.' ],
+    'plp-media' => [ 'Lightek PLP Media', 'Your stories. Your network.' ],
+    'plp-creator' => [ 'Lightek PLP Creator', 'Your content. Your audience.' ],
+    'plp-enterprise' => [ 'Lightek PLP Enterprise', 'Configurable technology for your organization.' ],
+    'technology' => [ 'Lightek Technology', 'One platform, many capabilities.' ],
+    'experience' => [ 'Engineering Experience', 'Platform engineering and communications infrastructure experience.' ]
   }.freeze
 
   def self.run!

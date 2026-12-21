@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module LightekCommerce
   # Stripe refund events may arrive before or after the API request has returned.
   # Reconcile the recorded processor refund without crediting the same amount twice.

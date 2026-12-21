@@ -44,7 +44,7 @@ secret = LightekVault::Service.store!(
   payload: {
     "client_id" => client_id,
     "client_secret" => client_secret,
-    "refresh_token" => refresh_token,
+    "refresh_token" => refresh_token
   },
   secret_type: "credential",
   provider: "google",

@@ -7,7 +7,7 @@ class Dashboard::SharedWorkspaceController < DymondDash::ApplicationController
   private
 
   def load_organization
-    response.headers['Cache-Control'] = 'private, no-store'
+    response.headers["Cache-Control"] = "private, no-store"
     raise LightekPeople::Access::Denied unless current_user
 
     @employers = LightekTeam::Workspace.employers_for(current_user).order(:id)

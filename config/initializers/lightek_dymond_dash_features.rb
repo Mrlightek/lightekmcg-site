@@ -14,7 +14,7 @@ Rails.application.config.after_initialize do
     f.gem_source = "lightekmcg-site"
     f.nav_section = :operations
     f.min_plan = :starter
-    f.nav_items = [{label: "Customer Service & Billing", icon: "ticket", path: "main_app.dashboard_customer_service_path"}]
+    f.nav_items = [ { label: "Customer Service & Billing", icon: "ticket", path: "main_app.dashboard_customer_service_path" } ]
   end
 
   DymondDash::FeatureRegistry.register do |f|
@@ -24,7 +24,7 @@ Rails.application.config.after_initialize do
     f.gem_source = "lightekmcg-site"
     f.nav_section = :operations
     f.min_plan = :starter
-    f.nav_items = [{label: "Sales & CRM", icon: "chart-funnel", path: "main_app.dashboard_sales_path"}]
+    f.nav_items = [ { label: "Sales & CRM", icon: "chart-funnel", path: "main_app.dashboard_sales_path" } ]
   end
 
   DymondDash::FeatureRegistry.register do |f|
@@ -34,7 +34,7 @@ Rails.application.config.after_initialize do
     f.gem_source = "lightekmcg-site"
     f.nav_section = :services
     f.min_plan = :starter
-    f.nav_items = [{label: "PWA Administration", icon: "device-mobile", path: "main_app.dashboard_pwa_path"}]
+    f.nav_items = [ { label: "PWA Administration", icon: "device-mobile", path: "main_app.dashboard_pwa_path" } ]
   end
 
   DymondDash::FeatureRegistry.register do |f|
@@ -44,7 +44,7 @@ Rails.application.config.after_initialize do
     f.gem_source = "lightekmcg-site"
     f.nav_section = :services
     f.min_plan = :starter
-    f.nav_items = [{ label: "Live Studio", icon: "broadcast", path: "main_app.dashboard_live_path" }]
+    f.nav_items = [ { label: "Live Studio", icon: "broadcast", path: "main_app.dashboard_live_path" } ]
   end
 
   DymondDash::FeatureRegistry.register do |f|
@@ -54,7 +54,7 @@ Rails.application.config.after_initialize do
     f.gem_source = "lightekmcg-site"
     f.nav_section = :operations
     f.min_plan = :starter
-    f.nav_items = [{label: "Application installations", icon: "apps", path: "main_app.dashboard_installations_path"}]
+    f.nav_items = [ { label: "Application installations", icon: "apps", path: "main_app.dashboard_installations_path" } ]
   end
 
   DymondDash::FeatureRegistry.register do |f|
@@ -95,7 +95,7 @@ Rails.application.config.after_initialize do
     f.gem_source = "lightekmcg-site"
     f.nav_section = :operations
     f.min_plan = :starter
-    f.nav_items = [{ label: "Network & Domains", icon: "world-cog", path: "main_app.dashboard_network_path" }]
+    f.nav_items = [ { label: "Network & Domains", icon: "world-cog", path: "main_app.dashboard_network_path" } ]
   end
 
   DymondDash::FeatureRegistry.register do |f|
@@ -105,7 +105,7 @@ Rails.application.config.after_initialize do
     f.gem_source  = "lightekmcg-site"
     f.nav_section = :operations
     f.min_plan    = :starter
-    f.nav_items   = [{ label: "Lightek Vault", icon: "lock", path: "main_app.dashboard_vault_path" }]
+    f.nav_items   = [ { label: "Lightek Vault", icon: "lock", path: "main_app.dashboard_vault_path" } ]
   end
 
   DymondDash::FeatureRegistry.register do |f|
@@ -115,7 +115,7 @@ Rails.application.config.after_initialize do
     f.gem_source = "lightekmcg-site"
     f.nav_section = :operations
     f.min_plan = :starter
-    f.nav_items = [{ label: "Compute Providers", icon: "server-cog", path: "main_app.dashboard_compute_providers_path" }]
+    f.nav_items = [ { label: "Compute Providers", icon: "server-cog", path: "main_app.dashboard_compute_providers_path" } ]
   end
 
   DymondDash::FeatureRegistry.register do |f|
@@ -125,7 +125,7 @@ Rails.application.config.after_initialize do
     f.gem_source = "lightekmcg-site"
     f.nav_section = :operations
     f.min_plan = :starter
-    f.nav_items = [{ label: "Infrastructure Catalog", icon: "server", path: "main_app.dashboard_infrastructure_catalog_path" }]
+    f.nav_items = [ { label: "Infrastructure Catalog", icon: "server", path: "main_app.dashboard_infrastructure_catalog_path" } ]
   end
 
   DymondDash::FeatureRegistry.register do |f|
@@ -135,7 +135,7 @@ Rails.application.config.after_initialize do
     f.gem_source = "lightekmcg-site"
     f.nav_section = :operations
     f.min_plan = :starter
-    f.nav_items = [{ label: "Subscription Plans", icon: "credit-card", path: "main_app.dashboard_subscription_plans_path" }]
+    f.nav_items = [ { label: "Subscription Plans", icon: "credit-card", path: "main_app.dashboard_subscription_plans_path" } ]
   end
 
   DymondDash::FeatureRegistry.register do |f|
@@ -145,11 +145,11 @@ Rails.application.config.after_initialize do
     f.gem_source  = "lightekmcg-site"
     f.nav_section = :operations
     f.min_plan    = :starter
-    f.nav_items   = [{
+    f.nav_items   = [ {
       label: "Provisioning Requests",
       icon: "server-bolt",
       path: "main_app.dashboard_provisioning_requests_path"
-    }]
+    } ]
   end
 
 

@@ -13,7 +13,6 @@ RSpec.describe "system_jobs/new", type: :view do
     render
 
     assert_select "form[action=?][method=?]", system_jobs_path, "post" do
-
       assert_select "input[name=?]", "system_job[name]"
 
       assert_select "input[name=?]", "system_job[priority]"

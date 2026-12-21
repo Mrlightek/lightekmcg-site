@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module LightekPwa
   # Global registries supply templates; per-site overrides never mutate them.
   class Configuration
@@ -34,17 +35,17 @@ module LightekPwa
       allowed = surfaces.map { |surface| surface[:key] }
       defaults = NavigationItem.ordered.map(&:bootstrap_payload).index_by { |item| item[:key] }
       app.settings.fetch("navigation", {}).each do |key, item|
-        defaults[key] = defaults.fetch(key, {key: key, href: "#/home", surface_id: "home", placement: "primary", position: 100}).merge(item.symbolize_keys)
+        defaults[key] = defaults.fetch(key, { key: key, href: "#/home", surface_id: "home", placement: "primary", position: 100 }).merge(item.symbolize_keys)
       end
       defaults.values.select { |item| item[:enabled] != false && (item[:surface_id].blank? || allowed.include?(item[:surface_id])) }.sort_by { |item| item[:position].to_i }
     end
     def manifest
       brand = app.bootstrap_payload
-      {id: "/lightek/", name: brand[:name], short_name: brand[:short_name], description: brand[:description],
+      { id: "/lightek/", name: brand[:name], short_name: brand[:short_name], description: brand[:description],
         start_url: "/lightek/index.html#/" + app.start_surface, scope: "/lightek/", display: "standalone",
         theme_color: app.theme_color, background_color: app.background_color,
-        icons: app.icon.attached? ? [{src: app.image_path(:icon), sizes: "any", type: app.icon.blob.content_type, purpose: "any"}] :
-          [192, 512].map { |size| {src: "/lightek/icons/icon-#{size}.png", sizes: "#{size}x#{size}", type: "image/png"} }}
+        icons: app.icon.attached? ? [ { src: app.image_path(:icon), sizes: "any", type: app.icon.blob.content_type, purpose: "any" } ] :
+          [ 192, 512 ].map { |size| { src: "/lightek/icons/icon-#{size}.png", sizes: "#{size}x#{size}", type: "image/png" } } }
     end
   end
 end

@@ -26,14 +26,14 @@ module Studio
         serializer = Serializer.new(command_schema_directory: @catalog_options.fetch(:command_schema_directory))
         operations = OperationCatalog.for_site(@site, **@catalog_options, include_thin: false, match_display_names: false)
         features = operations.filter_map do |operation|
-          next unless operation.engine == @engine && [@surface, "both"].include?(operation.surface.to_s)
+          next unless operation.engine == @engine && [ @surface, "both" ].include?(operation.surface.to_s)
 
           {
             id: operation.id, name: operation.display_name, requires: serializer.applicable_context(operation),
             fields: view_context.render_step_fields(operation, {}, run_form: true)
           }
         end
-        render json: {features: features}
+        render json: { features: features }
       end
 
       private

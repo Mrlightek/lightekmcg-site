@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 # Minimal method stubs for the existing Rails tests when minitest/mock is unavailable.
 # Restore the original method (including visibility) after the block.
 module LightekProvisioningStub

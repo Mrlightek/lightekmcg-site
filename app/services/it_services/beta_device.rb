@@ -38,7 +38,7 @@ module ItServices
           name: "MSP beta test device", device_type: "computer", management_protocol: "agent", status: "registered")
         token = device.rotate_enrollment_token!
         device.update!(managed_monitoring_enabled: true)
-        [device, token]
+        [ device, token ]
       end
     end
 

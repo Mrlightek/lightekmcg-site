@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module LightekSocial
   class TopPerson < ApplicationRecord
     self.table_name = "lightek_social_top_people"

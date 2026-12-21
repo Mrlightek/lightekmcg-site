@@ -56,7 +56,6 @@ module DymondDash
 end
 
 class FixtureSessionController < ActionController::Base
-
   def create
     user = User.find_by!(email_address: params.require(:email_address))
     return head :unauthorized unless ActiveSupport::SecurityUtils.secure_compare("fixture-password", params[:password].to_s)
@@ -163,7 +162,7 @@ class ProvisioningRequest
   def compute_policy = nil
 end
 
-[Dashboard::ProvisioningRequestsController, Dashboard::InfrastructureController].each do |controller|
+[ Dashboard::ProvisioningRequestsController, Dashboard::InfrastructureController ].each do |controller|
   controller.append_view_path File.join(source, "app/views")
 end
 routes_source = File.read(File.join(source, "config/routes.rb"))
@@ -185,13 +184,13 @@ end
 class StagingProvisioningDashboardChecks < ActionDispatch::IntegrationTest
   HOSTNAME = "batch-d-msp-r1.staging.lightekmcg.com"
   CATALOG = {
-    "regions" => [{ "id" => "us-east", "status" => "ok" }],
-    "images" => [{ "id" => "linode/ubuntu24.04" }],
-    "plans" => [{ "id" => "g6-standard-2", "monthly_cents" => 2400, "vcpus" => 2, "memory" => 4096, "disk" => 81920 }]
+    "regions" => [ { "id" => "us-east", "status" => "ok" } ],
+    "images" => [ { "id" => "linode/ubuntu24.04" } ],
+    "plans" => [ { "id" => "g6-standard-2", "monthly_cents" => 2400, "vcpus" => 2, "memory" => 4096, "disk" => 81920 } ]
   }.freeze
   CREDENTIALS = {
-    "staging-compute" => ["Gatekeeper::Compute::Providers::LinodeAdapter", "compute_management"],
-    "staging-owner" => ["Gatekeeper::WebsiteDeployment", "website_deploy"]
+    "staging-compute" => [ "Gatekeeper::Compute::Providers::LinodeAdapter", "compute_management" ],
+    "staging-owner" => [ "Gatekeeper::WebsiteDeployment", "website_deploy" ]
   }.freeze
 
   setup do
@@ -201,21 +200,21 @@ class StagingProvisioningDashboardChecks < ActionDispatch::IntegrationTest
       adapter_type: "builtin", credential_secret_slug: "production-linode")
     CREDENTIALS.each do |slug, (consumer, purpose)|
       LightekVault::Secret.create!(name: slug, slug: slug, secret_type: "credential", environment: "staging",
-        status: "active", access_policy: { "consumers" => [consumer], "purposes" => [purpose] })
+        status: "active", access_policy: { "consumers" => [ consumer ], "purposes" => [ purpose ] })
     end
     @form_settings = { owner: @owner.email_address, region: "us-east", compute_vault: "staging-compute",
       owner_vault: "staging-owner", certificate_email: @operator.email_address }
     @settings = %w[ZONE OWNER REGION COMPUTE_VAULT DNS_VAULT OWNER_VAULT CERTIFICATE_EMAIL].to_h do |key|
-      ["LIGHTEK_RELEASE_ASSURANCE_#{key}", nil]
+      [ "LIGHTEK_RELEASE_ASSURANCE_#{key}", nil ]
     end
     @settings["GODADDY_DOMAINS"] = "lightekmcg.com"
-    @previous = @settings.keys.to_h { |key| [key, ENV[key]] }
+    @previous = @settings.keys.to_h { |key| [ key, ENV[key] ] }
     ENV.update(@settings)
   end
 
   teardown do
     ENV.update(@previous) if @previous
-    [ProvisioningRequest, ComputeProvider, LightekVault::Secret, User].each(&:delete_all)
+    [ ProvisioningRequest, ComputeProvider, LightekVault::Secret, User ].each(&:delete_all)
   end
 
   test "authenticated operator follows navigation, prepares, approves and hands off by ID" do
@@ -252,7 +251,7 @@ class StagingProvisioningDashboardChecks < ActionDispatch::IntegrationTest
       assert_select "h2", "Request ##{request.id}"
       assert_match HOSTNAME, response.body
       assert_equal "lightekmcg.com", request.metadata.dig("staging_provisioning", "zone")
-      assert_equal ["prepared"], audit_actions(request)
+      assert_equal [ "prepared" ], audit_actions(request)
 
       submit_form("Approve")
       assert_response :see_other
@@ -383,7 +382,7 @@ class StagingProvisioningDashboardChecks < ActionDispatch::IntegrationTest
     post "/dashboard/infrastructure/provisioning/#{request.id}/approve", params: { authenticity_token: token }
     assert_response :see_other
     assert_equal "pending", request.reload.approval_status
-    assert_equal ["prepared"], audit_actions(request)
+    assert_equal [ "prepared" ], audit_actions(request)
   end
 
   private
@@ -398,10 +397,10 @@ class StagingProvisioningDashboardChecks < ActionDispatch::IntegrationTest
   end
 
   def submit_form(label)
-    submit = css_select("button, input[type=submit]").find { |element| [element.text.strip, element["value"]].include?(label) }
+    submit = css_select("button, input[type=submit]").find { |element| [ element.text.strip, element["value"] ].include?(label) }
     assert submit, "missing #{label} form"
     form = submit.ancestors("form").first
-    fields = form.css("input[name]").to_h { |input| [input["name"], input["value"].to_s] }
+    fields = form.css("input[name]").to_h { |input| [ input["name"], input["value"].to_s ] }
     form.css("select[name]").each do |select|
       selected = select.at_css("option[selected]") || select.at_css("option")
       fields[select["name"]] = selected&.[]("value")

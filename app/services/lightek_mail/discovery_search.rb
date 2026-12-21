@@ -15,7 +15,7 @@ module LightekMail
       live = @account.messages.discoverable
       held = retained_scope
       results = fetch(live, Message.discovery_date, false) + fetch(held, RetainedMessage.arel_table[:sent_or_received_at], true)
-      results.sort_by { |entry| [entry.timestamp, entry.message.id] }.reverse.first(LIMIT + 1)
+      results.sort_by { |entry| [ entry.timestamp, entry.message.id ] }.reverse.first(LIMIT + 1)
     end
 
     private

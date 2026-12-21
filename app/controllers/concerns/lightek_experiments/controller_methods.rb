@@ -10,7 +10,7 @@ module LightekExperiments
 
     private
 
-    def experiment_text(surface, default, site: @site, target: '')
+    def experiment_text(surface, default, site: @site, target: "")
       experiment_experience(site).copy(surface: surface, target: target, default: default)
     end
 

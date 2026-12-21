@@ -10,11 +10,11 @@ module LightekMail
     end
 
     def self.recipients(account, original, mode)
-      return {to: [], cc: []} if mode == "forward"
-      to = original.direction == "inbound" ? [MessageContent.new(original).reply_address] : original.to_addresses
+      return { to: [], cc: [] } if mode == "forward"
+      to = original.direction == "inbound" ? [ MessageContent.new(original).reply_address ] : original.to_addresses
       to = to.reject { |address| address.casecmp?(account.address) }.uniq
-      cc = mode == "reply_all" ? (original.to_addresses + original.cc_addresses).reject { |address| (to + [account.address]).any? { |other| address.casecmp?(other) } }.uniq : []
-      {to: to, cc: cc}
+      cc = mode == "reply_all" ? (original.to_addresses + original.cc_addresses).reject { |address| (to + [ account.address ]).any? { |other| address.casecmp?(other) } }.uniq : []
+      { to: to, cc: cc }
     end
 
     def self.uploads(account:, original:, mode:, include_attachments:, uploads:)
@@ -23,7 +23,7 @@ module LightekMail
       raise ActiveRecord::RecordNotFound unless original.account_id == account.id
       raise ArgumentError, "Original attachments exceed the message size limit." if original.attachments.sum(&:byte_size) > Submission::MAX_BYTES
       original.attachments.each do |file|
-        result << {io: StringIO.new(file.download), filename: file.filename.to_s.delete("\r\n").slice(0, 180), content_type: file.content_type, byte_size: file.byte_size}
+        result << { io: StringIO.new(file.download), filename: file.filename.to_s.delete("\r\n").slice(0, 180), content_type: file.content_type, byte_size: file.byte_size }
       end
       result
     end

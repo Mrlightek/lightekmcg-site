@@ -23,7 +23,7 @@ module Susu
 
       def proposed_members(preference)
         needed = preference.desired_member_count - 1
-        [preference] + suggestions_for(preference, limit: needed).to_a
+        [ preference ] + suggestions_for(preference, limit: needed).to_a
       end
     end
   end

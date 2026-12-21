@@ -58,13 +58,13 @@ class StudioPwaWorkerTest < ActiveSupport::TestCase
 
         definition: {
           "location" =>
-            [1.0, 2.0, 3.0],
+            [ 1.0, 2.0, 3.0 ],
 
           "rotation" =>
-            [0.0, 0.0, 0.0],
+            [ 0.0, 0.0, 0.0 ],
 
           "scale" =>
-            [1.0, 1.0, 1.0]
+            [ 1.0, 1.0, 1.0 ]
         }
       )
   end
@@ -150,7 +150,7 @@ class StudioPwaWorkerTest < ActiveSupport::TestCase
     )
 
     assert_equal(
-      [1.0, 2.0, 3.0],
+      [ 1.0, 2.0, 3.0 ],
       object
         .fetch(
           "definition"

@@ -3,7 +3,7 @@
 class SalesInquiriesController < ApplicationController
   allow_unauthenticated_access
   skip_authorization_check
-  layout 'auth'
+  layout "auth"
   protect_from_forgery with: :exception
   before_action :set_form_site
   rate_limit to: 10, within: 10.minutes, only: :create
@@ -23,7 +23,7 @@ class SalesInquiriesController < ApplicationController
     @inquiry = WebsiteTemplateInquiry.new(site: @site, template_key: template, section_key: section, fields: fields)
     @inquiry.growth_visit = LightekGrowth::Tracking.from_request(site: @site, cookies: cookies, request: request)
     if save_inquiry
-      record_platform_experiment('inquiry', @inquiry) if respond_to?(:record_platform_experiment, true)
+      record_platform_experiment("inquiry", @inquiry) if respond_to?(:record_platform_experiment, true)
       return received
     end
 
@@ -47,9 +47,9 @@ class SalesInquiriesController < ApplicationController
   end
 
   def set_form_site
-    response.set_header('Cache-Control', 'private, no-store')
-    response.set_header('Referrer-Policy', 'same-origin')
-    response.set_header('X-Robots-Tag', 'noindex')
+    response.set_header("Cache-Control", "private, no-store")
+    response.set_header("Referrer-Policy", "same-origin")
+    response.set_header("X-Robots-Tag", "noindex")
     @site = DymondSite::Site.find_by!(host: request.host.downcase)
     raise ActiveRecord::RecordNotFound unless WebsiteTemplateInquiry.sales_form_available?(@site)
   end

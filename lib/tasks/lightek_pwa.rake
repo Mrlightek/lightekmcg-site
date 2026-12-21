@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "tmpdir"
 require "stringio"
 namespace :lightek_pwa do
@@ -42,20 +43,20 @@ namespace :lightek_pwa do
     end
     check.call("Server live encoder") do
       raise "FFmpeg missing" unless Studio::Live::Encoder.available?
-      encoders = Studio::MediaProcess.run!([ENV.fetch("LIGHTEK_FFMPEG", "ffmpeg"), "-hide_banner", "-encoders"])
+      encoders = Studio::MediaProcess.run!([ ENV.fetch("LIGHTEK_FFMPEG", "ffmpeg"), "-hide_banner", "-encoders" ])
       raise "H264/AAC unavailable" unless encoders.include?("libx264") && encoders.match?(/\baac\b/)
     end
     check.call("Isolated production media workers") do
       Dir.mktmpdir("lightek-verification-") do |root|
         media_image = ENV.fetch("STUDIO_MEDIA_WORKER_IMAGE")
         asset_image = ENV.fetch("STUDIO_ASSET_WORKER_IMAGE")
-        encode = ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=black:s=128x128:d=0.3", "-c:v", "libx264", "-threads", "1", "/work/master.mp4"]
+        encode = [ "ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=black:s=128x128:d=0.3", "-c:v", "libx264", "-threads", "1", "/work/master.mp4" ]
         Studio::MediaProcess.run!(Studio::MediaProcess.container(encode, root: root, image: media_image))
         raise "Video encoding failed" unless File.size?(File.join(root, "master.mp4"))
-        fixture = ["blender", "--background", "--factory-startup", "--disable-autoexec", "--python-exit-code", "1", "--python-expr", "import bpy; bpy.ops.wm.save_as_mainfile(filepath='/work/source.blend')"]
+        fixture = [ "blender", "--background", "--factory-startup", "--disable-autoexec", "--python-exit-code", "1", "--python-expr", "import bpy; bpy.ops.wm.save_as_mainfile(filepath='/work/source.blend')" ]
         Studio::MediaProcess.run!(Studio::MediaProcess.container(fixture, root: root, image: asset_image), timeout: 120)
         FileUtils.cp(Rails.root.join("blender/import_asset.py"), File.join(root, "import_asset.py"))
-        convert = ["blender", "--background", "--factory-startup", "--disable-autoexec", "--python-exit-code", "1", "--python", "/work/import_asset.py", "--", "/work/source.blend", "/work", "blend"]
+        convert = [ "blender", "--background", "--factory-startup", "--disable-autoexec", "--python-exit-code", "1", "--python", "/work/import_asset.py", "--", "/work/source.blend", "/work", "blend" ]
         Studio::MediaProcess.run!(Studio::MediaProcess.container(convert, root: root, image: asset_image), timeout: 240)
         raise "Model conversion failed" unless %w[asset.glb preview.png asset.json].all? { |name| File.size?(File.join(root, name)) }
       end
@@ -67,11 +68,11 @@ namespace :lightek_pwa do
 end
 
 namespace :lightek_pwa do
-  desc 'Report PWA launch implementation/configuration gaps without exposing secrets'
+  desc "Report PWA launch implementation/configuration gaps without exposing secrets"
   task launch_readiness: :environment do
-    site = LightekPwa::SiteContext.resolve(ENV.fetch('LIGHTEK_VERIFY_HOST'))
+    site = LightekPwa::SiteContext.resolve(ENV.fetch("LIGHTEK_VERIFY_HOST"))
     report = LightekPwa::LaunchReadiness.report(site: site)
     puts JSON.pretty_generate(report)
-    abort 'Full PWA launch remains blocked; review the reported gaps.' unless report[:launch_candidate]
+    abort "Full PWA launch remains blocked; review the reported gaps." unless report[:launch_candidate]
   end
 end

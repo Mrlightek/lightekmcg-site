@@ -11,14 +11,14 @@ class Api::ConnectInstanceController < ActionController::Base
     token = request.authorization.to_s.delete_prefix("Bearer ")
     return head :unauthorized unless ActiveSupport::SecurityUtils.secure_compare(secret.fetch("token"), token)
     allowed = LightekReservations::Federation::Client.new(site).request("connect/validate", method: :post,
-      body: {connection_id: params.require(:connection_id), controller_name: controller_path, action_name: action_name, method: request.method})
+      body: { connection_id: params.require(:connection_id), controller_name: controller_path, action_name: action_name, method: request.method })
     return head :forbidden unless allowed["allowed"] == true
     name = params.require(:name)
     raise ArgumentError unless name.is_a?(String) && name.strip.length.between?(1, 160)
     LightekSettings::WebsiteIdentity.rename!(site: site, name: name)
-    render json: {host: site.host, name: site.reload.name, verified: site.name == name.strip}
+    render json: { host: site.host, name: site.reload.name, verified: site.name == name.strip }
   rescue ActiveRecord::RecordNotFound, KeyError, ArgumentError, ActionController::ParameterMissing, ActiveRecord::RecordInvalid
-    render json: {error: "Invalid instance request"}, status: :unprocessable_entity
+    render json: { error: "Invalid instance request" }, status: :unprocessable_entity
   rescue LightekReservations::Federation::Client::Unavailable
     head :service_unavailable
   ensure

@@ -13,12 +13,12 @@ class CreateCommerceSupplierOrders < ActiveRecord::Migration[8.0]
       t.string :invoice_reference, limit: 160
       t.bigint :invoice_subtotal_cents
       t.timestamps
-      t.index [:site_id, :id], name: 'idx_supplier_orders_by_store'
+      t.index [ :site_id, :id ], name: 'idx_supplier_orders_by_store'
       t.check_constraint "status IN ('draft', 'ordered', 'received', 'canceled')", name: 'commerce_supplier_order_status'
     end
     create_table :lightek_commerce_supplier_order_lines do |t|
-      t.references :supplier_order, null: false, index: {name: 'idx_supplier_order_lines'},
-        foreign_key: {to_table: :lightek_commerce_supplier_orders}
+      t.references :supplier_order, null: false, index: { name: 'idx_supplier_order_lines' },
+        foreign_key: { to_table: :lightek_commerce_supplier_orders }
       t.bigint :product_id, null: false
       t.bigint :variant_id
       t.string :item_name, null: false

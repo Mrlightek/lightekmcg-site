@@ -1,13 +1,13 @@
 module LightekAgency
   class PackageLimits
     def self.operator_override?
-      defined?(Current) && Current.respond_to?(:session) && Current.session&.user&.role == 'super_admin'
+      defined?(Current) && Current.respond_to?(:session) && Current.session&.user&.role == "super_admin"
     end
     def self.with_limit(key)
       return yield unless PackagePolicy.available? && !operator_override?
       accounts = PackagePolicy.runtime_accounts.order(:id).to_a
       lock_accounts(accounts, 0) do
-        ceilings = accounts.filter_map { |account| PackagePolicy.normalize(account.policy)['limits'][key] }
+        ceilings = accounts.filter_map { |account| PackagePolicy.normalize(account.policy)["limits"][key] }
         yield ceilings.min
       end
     end
@@ -16,13 +16,13 @@ module LightekAgency
       accounts[index].with_lock { lock_accounts(accounts, index + 1, &block) }
     end
     def self.check_users!
-      with_limit('max_users') do |ceiling|
-        raise PackagePolicy::Denied, 'This instance has reached its user account allowance.' if ceiling && User.count >= ceiling
+      with_limit("max_users") do |ceiling|
+        raise PackagePolicy::Denied, "This instance has reached its user account allowance." if ceiling && User.count >= ceiling
       end
     end
     def self.check_sites!
-      with_limit('max_sites') do |ceiling|
-        raise PackagePolicy::Denied, 'This instance has reached its website allowance.' if ceiling && DymondSite::Site.count >= ceiling
+      with_limit("max_sites") do |ceiling|
+        raise PackagePolicy::Denied, "This instance has reached its website allowance." if ceiling && DymondSite::Site.count >= ceiling
       end
     end
     def self.preflight_blob!(blob)
@@ -40,13 +40,13 @@ module LightekAgency
       lock_accounts(accounts, 0) do
         attached_ids = ActiveStorage::Attachment.select(:blob_id)
         accounts.each do |account|
-          ceiling = PackagePolicy.normalize(account.policy)['limits']['max_storage_bytes']
+          ceiling = PackagePolicy.normalize(account.policy)["limits"]["max_storage_bytes"]
           next unless ceiling
           next if blob.persisted? && account.storage.exists?(blob_id: blob.id)
           attached = ActiveStorage::Blob.where(id: attached_ids).sum(:byte_size)
           reserved = account.storage.where.not(blob_id: attached_ids).sum(:bytes)
           addition = blob.persisted? && ActiveStorage::Attachment.exists?(blob_id: blob.id) ? 0 : blob.byte_size
-          raise PackagePolicy::Denied, 'This instance has reached its media storage allowance.' if attached + reserved + addition > ceiling
+          raise PackagePolicy::Denied, "This instance has reached its media storage allowance." if attached + reserved + addition > ceiling
           account.storage.create!(blob_id: blob.id, bytes: blob.byte_size) if reserve && blob.persisted?
         end
       end
@@ -90,6 +90,5 @@ module LightekAgency
         end
       end
     end
-
   end
 end

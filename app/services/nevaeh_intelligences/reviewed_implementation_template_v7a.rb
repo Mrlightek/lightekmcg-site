@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "json"
 require "digest"
 require "fileutils"
@@ -39,7 +40,7 @@ module NevaehIntelligences
           path = File.join(candidate, relative)
           File.open(path, File::WRONLY | File::CREAT | File::EXCL, 0o600) { |f| f.write(content) }
         end
-        command = [RbConfig.ruby, "--disable-gems", "-I", File.join(candidate, "services"), File.join(candidate, "tests/metadata_normalizer_test.rb")]
+        command = [ RbConfig.ruby, "--disable-gems", "-I", File.join(candidate, "services"), File.join(candidate, "tests/metadata_normalizer_test.rb") ]
         output, errors, process = Open3.capture3(*command, chdir: candidate)
         verified = process.success?
         verification = { "schema_version" => 1, "ticket" => preview_info.fetch("ticket"), "capability" => key,

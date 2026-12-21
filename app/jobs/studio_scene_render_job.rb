@@ -77,8 +77,8 @@ class StudioSceneRenderJob < ApplicationJob
         attributes = { lease_expires_at: time + StudioSceneRender::LEASE_DURATION }
         if root
           frame = read_frame(root)
-          progress = [5 + 85 * frame / render.manifest.fetch("frame_count"), 90].min
-          attributes[:progress] = [render.progress, progress].max
+          progress = [ 5 + 85 * frame / render.manifest.fetch("frame_count"), 90 ].min
+          attributes[:progress] = [ render.progress, progress ].max
         end
         render.update!(attributes)
       end

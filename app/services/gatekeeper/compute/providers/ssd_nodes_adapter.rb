@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module Gatekeeper
   module Compute
     module Providers
@@ -11,15 +12,15 @@ module Gatekeeper
         def nodes
           rows = request(:get, "/servers?page_id=1&items_per_page=100")
           rows.map do |row|
-            {"id" => resource_id(row.fetch("id")), "label" => row.fetch("domain"), "billing_status" => row["domainstatus"]}
+            { "id" => resource_id(row.fetch("id")), "label" => row.fetch("domain"), "billing_status" => row["domainstatus"] }
           end
         end
 
         def node(id)
           key = resource_id(id)
           row = single(request(:get, "/servers/#{key}"))
-          {"id" => key, "label" => row.fetch("name"), "status" => row.fetch("state"),
-            "ipv4" => [row.fetch("ip")], "memory" => row["mem"], "vcpus" => row["cpu"], "disk" => row["disk"]}
+          { "id" => key, "label" => row.fetch("name"), "status" => row.fetch("state"),
+            "ipv4" => [ row.fetch("ip") ], "memory" => row["mem"], "vcpus" => row["cpu"], "disk" => row["disk"] }
         end
 
         def images = request(:get, "/operating-systems").map { |row| row.slice("id", "operatingsystem") }
@@ -29,7 +30,7 @@ module Gatekeeper
 
         def healthcheck
           request(:get, "/servers?page_id=1&items_per_page=1")
-          {ok: true, provider: provider.slug, adapter: self.class.name}
+          { ok: true, provider: provider.slug, adapter: self.class.name }
         end
 
         private
@@ -43,7 +44,7 @@ module Gatekeeper
           credential = vault_payload
           token = credential["token"] || credential["value"]
           raise ConfigurationError, "SSD Nodes Vault credential requires a token" unless token.is_a?(String) && token.present?
-          rows = json_request(method: method, url: BASE + path, headers: {"Authorization" => "Bearer #{token}"})
+          rows = json_request(method: method, url: BASE + path, headers: { "Authorization" => "Bearer #{token}" })
           unless rows.is_a?(Array) && rows.all? { |row| row.is_a?(Hash) && row["status"] != "error" }
             raise ConfigurationError, "SSD Nodes rejected the request or returned an invalid response"
           end
@@ -60,7 +61,7 @@ module Gatekeeper
         def power(id, action)
           row = single(request(:post, "/servers/#{resource_id(id)}/action/#{action}"))
           raise ConfigurationError, "SSD Nodes did not acknowledge the action" unless row["status"] == "success"
-          {"accepted" => true}
+          { "accepted" => true }
         end
       end
     end

@@ -269,13 +269,13 @@ class NevaehBacklogPersistenceTest < Minitest::Test
     Rails.env = "test"
     ENV["NEVAEH_BACKLOG_ENABLED"] = "1"
     ENV.delete("NEVAEH_BACKLOG_ACTOR_ID")
-    [Marlon::TicketEvent, Marlon::Ticket, DymondBank::Invoice, DymondBank::Subscription, NevaehIntelligence, DymondSite::Section, DymondSite::Page, DymondSite::Site, NevaehCapability, DymondKb::Article, DymondDispatch::WorkItem, GatekeeperOperation, GatekeeperProject, GatekeeperNode, StudioScene, Production, StudioProject, User].each(&:delete_all)
+    [ Marlon::TicketEvent, Marlon::Ticket, DymondBank::Invoice, DymondBank::Subscription, NevaehIntelligence, DymondSite::Section, DymondSite::Page, DymondSite::Site, NevaehCapability, DymondKb::Article, DymondDispatch::WorkItem, GatekeeperOperation, GatekeeperProject, GatekeeperNode, StudioScene, Production, StudioProject, User ].each(&:delete_all)
     ActiveJob::Base.queue_adapter.enqueued_jobs.clear
   end
 
   def ticket(**attrs)
-    Marlon::Ticket.create!({number: "CONTROL-#{SecureRandom.uuid}", title: "Controlled backlog case", category: "technical", status: "open",
-      priority: "medium", urgency: 5, extra_fields: {}}.merge(attrs))
+    Marlon::Ticket.create!({ number: "CONTROL-#{SecureRandom.uuid}", title: "Controlled backlog case", category: "technical", status: "open",
+      priority: "medium", urgency: 5, extra_fields: {} }.merge(attrs))
   end
 
   def backlog(ticket) = ticket.reload.extra_fields.fetch("nevaeh_backlog")
@@ -283,7 +283,7 @@ class NevaehBacklogPersistenceTest < Minitest::Test
   def test_owner_confirmation_closes_only_the_owned_unstructured_technical_ticket
     customer = User.create!(role: "client")
     outsider = User.create!(role: "client")
-    owned = ticket(submitted_by: customer, extra_fields: {"source" => "support_hub"})
+    owned = ticket(submitted_by: customer, extra_fields: { "source" => "support_hub" })
     assert_raises(ArgumentError) { owned.confirm_customer_resolution!(actor: outsider) }
     assert_equal "open", owned.reload.status
     owned.confirm_customer_resolution!(actor: customer)
@@ -291,7 +291,7 @@ class NevaehBacklogPersistenceTest < Minitest::Test
     assert_equal "resolved", owned.reload.status
     assert_equal 1, owned.events.where(action: "Customer confirmed resolution").count
 
-    execution = ticket(submitted_by: customer, extra_fields: {"nevaeh_work_order" => {"kind" => "internal"}})
+    execution = ticket(submitted_by: customer, extra_fields: { "nevaeh_work_order" => { "kind" => "internal" } })
     assert_raises(ArgumentError) { execution.confirm_customer_resolution!(actor: customer) }
     assert_equal "open", execution.reload.status
   end
@@ -301,7 +301,7 @@ class NevaehBacklogPersistenceTest < Minitest::Test
     operator = User.create!(role: "admin")
     owned = ticket(submitted_by: customer, number: "LT-1042")
     action = NevaehOs::PlatformActions.command("support.ticket.reply",
-      {"ticket_number"=>"LT-1042", "detail"=>"Please check incoming mail again."})
+      { "ticket_number"=>"LT-1042", "detail"=>"Please check incoming mail again." })
     assert_raises(ArgumentError) { NevaehOs::PlatformActions.perform!(actor: customer, command: action, action_id: 10) }
     result = NevaehOs::PlatformActions.perform!(actor: operator, command: action, action_id: 11)
     assert_equal "in_progress", result.fetch("status")
@@ -315,7 +315,7 @@ class NevaehBacklogPersistenceTest < Minitest::Test
     assert_equal old.id, queued.first.fetch(:args).first.fetch("ticket_id")
     queued.clear
     assert_equal 1, NevaehIntelligences::ProcessBacklogJob.perform_now
-    assert_equal [old.id], queued.map { |job| job[:args].first["ticket_id"] }
+    assert_equal [ old.id ], queued.map { |job| job[:args].first["ticket_id"] }
     refute_includes queued.map { |job| job[:args].first["ticket_id"] }, done.id
   end
 
@@ -369,7 +369,7 @@ class NevaehBacklogPersistenceTest < Minitest::Test
     queue.clear
 
     assert_equal 2, NevaehIntelligences::ProcessBacklogJob.perform_now
-    assert_equal [billing.id, general.id], queue.map { |job| job[:args].first.fetch("ticket_id") }
+    assert_equal [ billing.id, general.id ], queue.map { |job| job[:args].first.fetch("ticket_id") }
     assert_equal "answered", NevaehIntelligences::ProcessBacklogJob.perform_now(ticket_id: billing.id)
     assert_equal "needs_specialist", NevaehIntelligences::ProcessBacklogJob.perform_now(ticket_id: general.id)
     assert_equal "in_progress", general.reload.status
@@ -386,7 +386,7 @@ class NevaehBacklogPersistenceTest < Minitest::Test
     support.staff_reply!(ticket: row, actor: staff, message: "We are checking the setup")
     NevaehIntelligences::ProcessBacklogJob.perform_now(ticket_id: row.id)
 
-    assert_equal ["We are checking the setup"], row.events.where(action: support::PUBLIC_EVENTS).pluck(:detail)
+    assert_equal [ "We are checking the setup" ], row.events.where(action: support::PUBLIC_EVENTS).pluck(:detail)
     assert_equal "staff_replied", row.reload.extra_fields.dig("customer_service", "state")
   end
 
@@ -400,15 +400,15 @@ class NevaehBacklogPersistenceTest < Minitest::Test
     other.invoices.create!(status: "open", due_date: Date.yesterday, amount_remaining_cents: 3_400)
     customer.invoices.create!(status: "paid", due_date: Date.yesterday)
 
-    billing = NevaehOs::SpecialistTasks.perform!(actor: customer, command: {"role" => "billing"})
-    assert_equal [own.id], billing.dig("result", "overdue_invoices", "records").pluck("id")
-    assert_equal [row.id], billing.dig("result", "open_cases", "records").pluck("id")
+    billing = NevaehOs::SpecialistTasks.perform!(actor: customer, command: { "role" => "billing" })
+    assert_equal [ own.id ], billing.dig("result", "overdue_invoices", "records").pluck("id")
+    assert_equal [ row.id ], billing.dig("result", "open_cases", "records").pluck("id")
     refute billing.dig("result", "overdue_invoices", "records").first.key?("amount_remaining_cents")
 
-    command = {"role" => "customer_service"}
+    command = { "role" => "customer_service" }
     assert_raises(ArgumentError) { NevaehOs::SpecialistTasks.perform!(actor: customer, command: command) }
     review = NevaehOs::SpecialistTasks.perform!(actor: staff, command: command)
-    assert_equal [row.id], review.dig("result", "records").pluck("id")
+    assert_equal [ row.id ], review.dig("result", "records").pluck("id")
     refute review.dig("result", "records").first.key?("description")
   end
 
@@ -428,14 +428,14 @@ class NevaehBacklogPersistenceTest < Minitest::Test
     outbound = NevaehCustomerService::Outbound
     mailbox_id = 73
     message = Struct.new(:idempotency_key, :account_id, :to_addresses).new(
-      "billing_reminder_#{invoice.id}_#{invoice.due_date.strftime('%Y%m%d')}_3", mailbox_id, [customer.email_address]
+      "billing_reminder_#{invoice.id}_#{invoice.due_date.strftime('%Y%m%d')}_3", mailbox_id, [ customer.email_address ]
     )
     ENV["NEVAEH_COLLECTIONS_ENABLED"] = "1"
     ENV["NEVAEH_SUPPORT_MAILBOX_ID"] = mailbox_id.to_s
     assert outbound.current?(message)
     customer.update!(email_address: "changed@example.test")
     refute outbound.current?(message)
-    message.to_addresses = [customer.email_address]
+    message.to_addresses = [ customer.email_address ]
     row = support.open!(actor: customer, topic: "billing", title: "Question", description: "Please check my invoice", record_id: nil)
     refute outbound.current?(message)
     row.resolve!
@@ -451,9 +451,9 @@ class NevaehBacklogPersistenceTest < Minitest::Test
     refunds = NevaehCustomerService::Refunds
     customer = User.create!(role: "client")
     row = ticket(submitted_by: customer, category: "billing", related_type: "LightekCommerce::Order", related_id: 51,
-      extra_fields: {"source" => support::SOURCE, "customer_service" => {
-        "topic" => "refund_request", "state" => "needs_specialist", "refund" => {"phase" => "submitting", "amount_cents" => 1500}
-      }})
+      extra_fields: { "source" => support::SOURCE, "customer_service" => {
+        "topic" => "refund_request", "state" => "needs_specialist", "refund" => { "phase" => "submitting", "amount_cents" => 1500 }
+      } })
     receipt = Struct.new(:id, :amount_cents, :status).new(61, 1500, "pending")
     lookup = lambda do |order_id:, idempotency_key:|
       assert_equal 51, order_id
@@ -489,13 +489,13 @@ class NevaehBacklogPersistenceTest < Minitest::Test
   end
 
   def test_native_work_order_and_kb_match_use_persisted_records
-    article = DymondKb::Article.create!(title: "Known procedure", article_id: "KNOWN-1", metadata: {capability: "mail.configure"})
+    article = DymondKb::Article.create!(title: "Known procedure", article_id: "KNOWN-1", metadata: { capability: "mail.configure" })
     NevaehCapability.create!(name: "Mail", slug: "mail.configure", domain: "mail", intent_name: "configure",
       handler: "Mail::Configure", queue: "default", priority: 5, enabled: true)
-    row = ticket(extra_fields: {"required_capability" => "mail.configure", "work_type" => "update",
-      "inputs" => {"domain" => "controlled.invalid"}, "acceptance_criteria" => ["Domain matches requested configuration"]})
+    row = ticket(extra_fields: { "required_capability" => "mail.configure", "work_type" => "update",
+      "inputs" => { "domain" => "controlled.invalid" }, "acceptance_criteria" => [ "Domain matches requested configuration" ] })
     assert_equal "escalated", NevaehIntelligences::TicketBacklog.process!(ticket: row)
-    assert_equal [article.id], backlog(row).fetch("knowledge_article_ids")
+    assert_equal [ article.id ], backlog(row).fetch("knowledge_article_ids")
     assert_equal "mail.configure", NevaehIntelligences::WorkOrder.read!(ticket: row).fetch("intent_key")
     assert_equal "discovered_unverified", backlog(row).dig("engineering_plan", "studio203_evidence", "discovery_status")
     assert_equal false, backlog(row).fetch("implementation_verified")
@@ -507,7 +507,7 @@ class NevaehBacklogPersistenceTest < Minitest::Test
 
   def test_dependencies_and_duplicate_reference_cannot_be_treated_as_acceptance
     dependency = ticket(status: "resolved")
-    row = ticket(extra_fields: {"depends_on_ticket_ids" => [dependency.id], "duplicate_of_ticket_id" => dependency.id})
+    row = ticket(extra_fields: { "depends_on_ticket_ids" => [ dependency.id ], "duplicate_of_ticket_id" => dependency.id })
     NevaehIntelligences::TicketBacklog.process!(ticket: row)
     assert backlog(row).fetch("blockers").any? { |b| b.include?("lacks verified resolution") }
     assert backlog(row).fetch("blockers").any? { |b| b.include?("Duplicate reference") }
@@ -519,7 +519,7 @@ class NevaehBacklogPersistenceTest < Minitest::Test
     5.times { NevaehIntelligences::TicketBacklog.record_failure!(ticket: row, error: IOError.new("controlled outage")) }
     assert_equal "escalated", NevaehIntelligences::TicketBacklog.process!(ticket: Marlon::Ticket.find(row.id))
     assert_equal 5, backlog(row).fetch("failure_count")
-    fields = row.extra_fields.merge("nevaeh" => {"reservation_id" => "original", "execution_status" => "dispatch_uncertain"})
+    fields = row.extra_fields.merge("nevaeh" => { "reservation_id" => "original", "execution_status" => "dispatch_uncertain" })
     row.update!(extra_fields: fields)
     NevaehIntelligences::TicketBacklog.resume!(ticket: row)
     assert_equal 0, backlog(row).fetch("failure_count")
@@ -538,7 +538,7 @@ class NevaehBacklogPersistenceTest < Minitest::Test
   def test_generic_lesson_writer_does_not_invent_a_controller_failure
     article = Gatekeeper::LessonService.record!(key: "controlled-lesson", title: "Verified mail lesson",
       capability: "mail.configure", symptom: "Domain unavailable", cause: "Missing record",
-      remediation: "Create verified record", verification: "DNS lookup passed", metadata: {source_ticket_id: 123})
+      remediation: "Create verified record", verification: "DNS lookup passed", metadata: { source_ticket_id: 123 })
     refute_includes article.body, "account_plan"
     refute_includes article.body, "controller contract"
     refute article.metadata.key?("failure_signature")
@@ -588,19 +588,19 @@ class NevaehBacklogPersistenceTest < Minitest::Test
   end
 
   def test_invalid_work_order_is_preserved_for_review
-    row = ticket(extra_fields: {"nevaeh_work_order" => {"version" => 999}})
+    row = ticket(extra_fields: { "nevaeh_work_order" => { "version" => 999 } })
     assert_equal "escalated", NevaehIntelligences::TicketBacklog.process!(ticket: row)
-    assert_equal({"version" => 999}, row.reload.extra_fields.fetch("nevaeh_work_order"))
+    assert_equal({ "version" => 999 }, row.reload.extra_fields.fetch("nevaeh_work_order"))
     assert backlog(row).fetch("blockers").any? { |b| b.include?("Unsupported work-order version") }
     assert_equal "open", row.status
   end
 
   def test_studio_verifier_cannot_claim_unrelated_acceptance_criteria
     assert NevaehIntelligences::TicketExecution.backlog_acceptance_supported?(
-      {"acceptance_criteria" => ["Project and production persisted"]})
+      { "acceptance_criteria" => [ "Project and production persisted" ] })
     refute NevaehIntelligences::TicketExecution.backlog_acceptance_supported?(
-      {"acceptance_criteria" => ["Deploy to production with billing enabled"]})
-    refute NevaehIntelligences::TicketExecution.backlog_acceptance_supported?({"acceptance_criteria" => []})
+      { "acceptance_criteria" => [ "Deploy to production with billing enabled" ] })
+    refute NevaehIntelligences::TicketExecution.backlog_acceptance_supported?({ "acceptance_criteria" => [] })
   end
 
   def test_resume_cannot_reopen_resolved_ticket
@@ -610,25 +610,25 @@ class NevaehBacklogPersistenceTest < Minitest::Test
     assert_empty ActiveJob::Base.queue_adapter.enqueued_jobs
   end
 
-  def completed_work(criteria: ["Project and production persisted"])
+  def completed_work(criteria: [ "Project and production persisted" ])
     row = ticket
     order = NevaehIntelligences::WorkOrder.template.merge("objective" => "Controlled project creation",
-      "inputs" => {"name" => "Controlled project"}, "acceptance_criteria" => criteria,
-      "execution_policy" => {"environment" => "test", "approval" => "gatekeeper"})
+      "inputs" => { "name" => "Controlled project" }, "acceptance_criteria" => criteria,
+      "execution_policy" => { "environment" => "test", "approval" => "gatekeeper" })
     NevaehIntelligences::WorkOrder.attach!(ticket: row, attributes: order)
     project = StudioProject.create!(name: "Controlled project")
     production = Production.create!(studio_project_id: project.id)
     scene = StudioScene.create!(studio_project_id: project.id, production_id: production.id)
     item = DymondDispatch::WorkItem.create!(kind: "studio.project.create", status: "done", subject_type: "Marlon::Ticket",
-      subject_id: row.id, correlation_id: SecureRandom.uuid, result: {"mutation" => "created", "project_id" => project.id,
+      subject_id: row.id, correlation_id: SecureRandom.uuid, result: { "mutation" => "created", "project_id" => project.id,
         "production_id" => production.id, "default_scene_id" => scene.id,
-        "project_persisted" => true, "production_persisted" => true, "scene_persisted" => true})
-    fields = row.extra_fields.merge("nevaeh_backlog" => {"status" => "executing"}, "nevaeh" => {
+        "project_persisted" => true, "production_persisted" => true, "scene_persisted" => true })
+    fields = row.extra_fields.merge("nevaeh_backlog" => { "status" => "executing" }, "nevaeh" => {
       "work_item_id" => item.id, "correlation_id" => item.correlation_id, "expected_project_name" => project.name,
       "execution_status" => "dispatched", "work_order_sha256" => NevaehIntelligences::TicketApproval.fingerprint(order),
-      "inputs_sha256" => NevaehIntelligences::TicketApproval.fingerprint(order.fetch("inputs"))})
+      "inputs_sha256" => NevaehIntelligences::TicketApproval.fingerprint(order.fetch("inputs")) })
     row.update!(status: "in_progress", extra_fields: fields)
-    [row, item]
+    [ row, item ]
   end
 
   def test_reconciliation_records_kb_before_resolving_and_is_idempotent
@@ -667,7 +667,7 @@ class NevaehBacklogPersistenceTest < Minitest::Test
   end
 
   def test_done_work_with_unsupported_acceptance_remains_unresolved
-    row, = completed_work(criteria: ["An actual release is deployed and billing works"])
+    row, = completed_work(criteria: [ "An actual release is deployed and billing works" ])
     assert_equal "verification_failed", NevaehIntelligences::TicketExecution.reconcile!(ticket: row)
     assert_equal "in_progress", row.reload.status
     assert_nil row.resolved_at
@@ -686,17 +686,17 @@ class NevaehBacklogPersistenceTest < Minitest::Test
     capability = NevaehCapability.create!(name: "Deploy", slug: "gatekeeper.deploy", domain: "infrastructure",
       intent_name: "deploy", handler: "Gatekeeper::Capabilities::DeployProject", queue: "default", priority: 5,
       enabled: true, gatekeeper_capability: "deploy_project")
-    article = DymondKb::Article.create!(title: "Deploy procedure", metadata: {capability: "deploy_project"})
-    source = {"capability" => "deploy_project", "operation_id" => 14, "node_id" => "2", "project_id" => "1",
-      "error_class" => "RuntimeError", "error_message" => "Controlled deployment failure"}
-    related = ticket(extra_fields: {"gatekeeper" => source.merge("operation_id" => 20)})
-    row = ticket(extra_fields: {"source" => "gatekeeper", "gatekeeper" => source})
+    article = DymondKb::Article.create!(title: "Deploy procedure", metadata: { capability: "deploy_project" })
+    source = { "capability" => "deploy_project", "operation_id" => 14, "node_id" => "2", "project_id" => "1",
+      "error_class" => "RuntimeError", "error_message" => "Controlled deployment failure" }
+    related = ticket(extra_fields: { "gatekeeper" => source.merge("operation_id" => 20) })
+    row = ticket(extra_fields: { "source" => "gatekeeper", "gatekeeper" => source })
     assert_equal "escalated", NevaehIntelligences::TicketBacklog.process!(ticket: row)
     state = backlog(row)
     assert_equal "deploy_project", state.fetch("required_capability")
     assert_equal "operational_execution", state.fetch("classification")
-    assert_equal [related.id], state.fetch("related_ticket_ids")
-    assert_equal [article.id], state.fetch("knowledge_article_ids")
+    assert_equal [ related.id ], state.fetch("related_ticket_ids")
+    assert_equal [ article.id ], state.fetch("knowledge_article_ids")
     assert_equal 14, state.dig("engineering_plan", "source_evidence", "operation_id")
     assert_equal "open", related.reload.status, "related operations are not automatically duplicates"
     assert_equal "open", row.status
@@ -704,11 +704,11 @@ class NevaehBacklogPersistenceTest < Minitest::Test
 
   def test_recurring_job_updates_triage_from_the_latest_same_target_attempt
     failure_time = Time.current
-    target = {capability: "deploy_project", gatekeeper_node_id: 2, gatekeeper_project_id: 1}
+    target = { capability: "deploy_project", gatekeeper_node_id: 2, gatekeeper_project_id: 1 }
     original = GatekeeperOperation.create!(**target, status: "failed", exit_status: 1, completed_at: failure_time,
-      result: {"internal_output" => "must stay on the operation"})
-    row = ticket(related_type: "GatekeeperOperation", related_id: original.id, extra_fields: {"source" => "gatekeeper",
-      "gatekeeper" => {"operation_id" => original.id, "capability" => original.capability, "node_id" => 2, "project_id" => 1}})
+      result: { "internal_output" => "must stay on the operation" })
+    row = ticket(related_type: "GatekeeperOperation", related_id: original.id, extra_fields: { "source" => "gatekeeper",
+      "gatekeeper" => { "operation_id" => original.id, "capability" => original.capability, "node_id" => 2, "project_id" => 1 } })
 
     NevaehIntelligences::ProcessBacklogJob.perform_now(ticket_id: row.id)
     triage = backlog(row).fetch("incident_triage")
@@ -749,28 +749,28 @@ class NevaehBacklogPersistenceTest < Minitest::Test
   def test_triage_omits_receipts_when_ticket_reference_and_target_disagree
     original = GatekeeperOperation.create!(capability: "deploy_project", status: "failed",
       gatekeeper_node_id: 2, gatekeeper_project_id: 1)
-    fields = {"source" => "gatekeeper",
-      "gatekeeper" => {"operation_id" => original.id, "capability" => original.capability, "node_id" => 2, "project_id" => 9}}
+    fields = { "source" => "gatekeeper",
+      "gatekeeper" => { "operation_id" => original.id, "capability" => original.capability, "node_id" => 2, "project_id" => 9 } }
     row = ticket(extra_fields: fields)
 
     NevaehIntelligences::ProcessBacklogJob.perform_now(ticket_id: row.id)
-    assert_equal({"status" => "unverified_ticket_link"}, backlog(row).fetch("incident_triage"))
+    assert_equal({ "status" => "unverified_ticket_link" }, backlog(row).fetch("incident_triage"))
 
     row.update!(related_type: "GatekeeperOperation", related_id: original.id)
     NevaehIntelligences::ProcessBacklogJob.perform_now(ticket_id: row.id)
-    assert_equal({"status" => "target_mismatch"}, backlog(row).fetch("incident_triage"))
+    assert_equal({ "status" => "target_mismatch" }, backlog(row).fetch("incident_triage"))
   end
 
   def project_health_incident
     failure_time = 5.minutes.ago
     project = GatekeeperProject.create!(gatekeeper_node_id: 2, status: "degraded", last_healthcheck_at: failure_time)
-    target = {capability: "healthcheck_project", gatekeeper_node_id: 2, gatekeeper_project_id: project.id}
+    target = { capability: "healthcheck_project", gatekeeper_node_id: 2, gatekeeper_project_id: project.id }
     original = GatekeeperOperation.create!(**target, status: "failed", completed_at: failure_time)
-    row = ticket(related_type: "GatekeeperOperation", related_id: original.id, extra_fields: {"source" => "gatekeeper",
-      "gatekeeper" => {"operation_id" => original.id, "capability" => original.capability, "node_id" => 2, "project_id" => project.id}})
+    row = ticket(related_type: "GatekeeperOperation", related_id: original.id, extra_fields: { "source" => "gatekeeper",
+      "gatekeeper" => { "operation_id" => original.id, "capability" => original.capability, "node_id" => 2, "project_id" => project.id } })
     check = GatekeeperOperation.create!(**target, status: "succeeded", exit_status: 0,
       started_at: failure_time + 1.minute, completed_at: failure_time + 2.minutes)
-    [row, original, check, project]
+    [ row, original, check, project ]
   end
 
   def test_recurring_job_closes_only_after_gatekeeper_and_project_both_verify_health
@@ -780,7 +780,7 @@ class NevaehBacklogPersistenceTest < Minitest::Test
     order = NevaehIntelligences::WorkOrder.read!(ticket: row.reload)
     assert_equal NevaehIntelligences::GatekeeperIncidentTriage::HEALTH_ACCEPTANCE, order.fetch("acceptance_criteria")
 
-    check.update!(result: {"healthy" => true})
+    check.update!(result: { "healthy" => true })
     assert_equal "escalated", job.perform_now(ticket_id: row.id)
     project.update!(status: "healthy")
     assert_equal "escalated", job.perform_now(ticket_id: row.id), "a healthy state older than the probe is stale"
@@ -800,13 +800,13 @@ class NevaehBacklogPersistenceTest < Minitest::Test
     row, _, check, project = project_health_incident
     NevaehIntelligences::TicketBacklog.process!(ticket: row)
     order = NevaehIntelligences::WorkOrder.read!(ticket: row)
-    check.update!(result: {"healthy" => true})
+    check.update!(result: { "healthy" => true })
     project.update!(status: "healthy", last_healthcheck_at: check.completed_at)
 
     work_order = NevaehIntelligences::WorkOrder
-    work_order.attach!(ticket: row, attributes: order.merge("acceptance_criteria" => ["Check customer routing"]))
+    work_order.attach!(ticket: row, attributes: order.merge("acceptance_criteria" => [ "Check customer routing" ]))
     assert_equal "escalated", NevaehIntelligences::ProcessBacklogJob.perform_now(ticket_id: row.id)
-    assert_equal ["Check customer routing"], work_order.read!(ticket: row).fetch("acceptance_criteria")
+    assert_equal [ "Check customer routing" ], work_order.read!(ticket: row).fetch("acceptance_criteria")
 
     work_order.attach!(ticket: row, attributes: order.merge(
       "acceptance_criteria" => NevaehIntelligences::TicketBacklog::DEPLOYMENT_ACCEPTANCE))
@@ -815,7 +815,7 @@ class NevaehBacklogPersistenceTest < Minitest::Test
 
   def test_customer_reply_updates_kb_triage_without_creating_an_executable_order
     customer = User.create!(role: "client")
-    row = ticket(submitted_by: customer, title: "Can't receive messages", extra_fields: {"source" => "support_hub"})
+    row = ticket(submitted_by: customer, title: "Can't receive messages", extra_fields: { "source" => "support_hub" })
     article = DymondKb::Article.create!(title: "Mail delivery delayed in the queue")
     job = NevaehIntelligences::ProcessBacklogJob
     assert_equal "escalated", job.perform_now(ticket_id: row.id)
@@ -824,7 +824,7 @@ class NevaehBacklogPersistenceTest < Minitest::Test
     row.log!(action: "Customer replied", detail: "Mail delivery delayed", actor: customer)
     row.log!(action: "Other reporter replied", detail: "Not the submitted evidence", actor: User.create!(role: "employee"))
     assert_equal "escalated", job.perform_now(ticket_id: row.id)
-    assert_equal [article.id], backlog(row).fetch("knowledge_article_ids")
+    assert_equal [ article.id ], backlog(row).fetch("knowledge_article_ids")
     assert_nil row.extra_fields["nevaeh_work_order"]
     assert_equal "open", row.status
   end
@@ -841,8 +841,8 @@ class NevaehBacklogPersistenceTest < Minitest::Test
     passed = runner::Result.new(command: "test probe", stdout: "OK https 200\nGATEKEEPER_WORKER_RECOVERED=1", stderr: "", exit_status: 0)
 
     actions = NevaehOs::PlatformActions
-    command = actions.command("hosting.project.healthcheck", {"project_id" => project.id})
-    status = actions.command("hosting.project.health.status", {"project_id" => project.id})
+    command = actions.command("hosting.project.healthcheck", { "project_id" => project.id })
+    status = actions.command("hosting.project.health.status", { "project_id" => project.id })
     assert_raises(ArgumentError) { actions.perform!(actor: customer, command: command, action_id: 1) }
     assert_raises(ArgumentError) { actions.perform!(actor: customer, command: status, action_id: 2) }
     queued = actions.perform!(actor: operator, command: command, action_id: 3)
@@ -896,7 +896,7 @@ class NevaehBacklogPersistenceTest < Minitest::Test
     queue = ActiveJob::Base.queue_adapter.enqueued_jobs
     next_probe = -> { queue.delete(queue.find { |entry| entry[:job] == probe }) }
     actions = NevaehOs::PlatformActions
-    settings = {"project_id" => project.id, "operation" => "enable"}
+    settings = { "project_id" => project.id, "operation" => "enable" }
     assert actions.perform!(actor: operator, command: actions.command("hosting.project.health.monitor", settings),
       action_id: 6).fetch("monitoring_enabled")
     monitor_id = project.reload.metadata.dig(monitor::SETTINGS_KEY, "id")
@@ -952,7 +952,7 @@ class NevaehBacklogPersistenceTest < Minitest::Test
     row = ticket
     NevaehIntelligences::TicketBacklog.process!(ticket: row)
     fields = row.reload.extra_fields
-    fields.fetch("nevaeh_backlog")["source_diagnostics"] = {"operation_id" => 14, "evidence" => "retained"}
+    fields.fetch("nevaeh_backlog")["source_diagnostics"] = { "operation_id" => 14, "evidence" => "retained" }
     row.update!(extra_fields: fields)
     before = row.events.count
     NevaehIntelligences::TicketBacklog.process!(ticket: row)
@@ -962,13 +962,13 @@ class NevaehBacklogPersistenceTest < Minitest::Test
 
   def existing_deployment_case
     operator = User.create!(role: "super_admin")
-    operation = GatekeeperOperation.create!(capability: "deploy_project", status: "failed", result: {"github_run_id" => "controlled-run"})
-    row = ticket(description: "Historical application boot failure", extra_fields: {"gatekeeper" => {
-      "operation_id" => operation.id, "capability" => "deploy_project", "node_id" => 1, "project_id" => 1}})
+    operation = GatekeeperOperation.create!(capability: "deploy_project", status: "failed", result: { "github_run_id" => "controlled-run" })
+    row = ticket(description: "Historical application boot failure", extra_fields: { "gatekeeper" => {
+      "operation_id" => operation.id, "capability" => "deploy_project", "node_id" => 1, "project_id" => 1 } })
     NevaehIntelligences::TicketBacklog.process!(ticket: row)
-    proof = {"eager_load_passed" => true, "https_health_status" => 200, "sidekiq_service_active" => true,
-      "installed_revision" => "a" * 40, "component_verified" => true, "original_github_run_id" => "controlled-run"}
-    [row, operator, operation, proof]
+    proof = { "eager_load_passed" => true, "https_health_status" => 200, "sidekiq_service_active" => true,
+      "installed_revision" => "a" * 40, "component_verified" => true, "original_github_run_id" => "controlled-run" }
+    [ row, operator, operation, proof ]
   end
 
   def test_existing_implementation_acceptance_closes_once_and_preserves_original_failure
@@ -988,7 +988,7 @@ class NevaehBacklogPersistenceTest < Minitest::Test
 
   def test_existing_implementation_refuses_missing_health_and_wrong_run_evidence
     row, operator, operation, proof = existing_deployment_case
-    [proof.merge("https_health_status" => 503), proof.merge("original_github_run_id" => "wrong-run")].each do |bad|
+    [ proof.merge("https_health_status" => 503), proof.merge("original_github_run_id" => "wrong-run") ].each do |bad|
       assert_raises(NevaehIntelligences::TicketExecution::InvalidTicket) do
         NevaehIntelligences::TicketExecution.resolve_existing_deployment!(ticket: row, actor: operator,
           operation: operation, verification: bad, cause: "Existing fix", remediation: "Verified source")
@@ -1029,7 +1029,7 @@ class NevaehBacklogPersistenceTest < Minitest::Test
     article = DymondKb::Article.create!(title: "Bank Module Authorization Stuck", metadata: {})
     row = ticket(title: "Bank module auth pending", description: "Authorization stuck on existing instance")
     assert_equal "escalated", NevaehIntelligences::TicketBacklog.process!(ticket: row)
-    assert_equal [article.id], backlog(row).fetch("knowledge_article_ids")
+    assert_equal [ article.id ], backlog(row).fetch("knowledge_article_ids")
     assert_equal "open", row.status
     assert_equal false, backlog(row).dig("engineering_plan", "execution_enabled")
   end
@@ -1052,7 +1052,7 @@ class NevaehBacklogPersistenceTest < Minitest::Test
 
   def test_disposition_cannot_bypass_an_execution_reservation
     operator = User.create!(role: "super_admin")
-    row = ticket(extra_fields: {"nevaeh" => {"execution_status" => "dispatch_uncertain", "reservation_id" => "retained"}})
+    row = ticket(extra_fields: { "nevaeh" => { "execution_status" => "dispatch_uncertain", "reservation_id" => "retained" } })
     assert_raises(NevaehIntelligences::WorkOrder::Invalid) do
       NevaehIntelligences::TicketBacklog.document_disposition!(ticket: row, actor: operator,
         outcome: "documented_obsolete", reason: "A sufficiently detailed historical explanation cannot override an uncertain operation receipt.")
@@ -1066,21 +1066,21 @@ class NevaehBacklogPersistenceTest < Minitest::Test
     site = DymondSite::Site.create!(name: "Controlled structured site", tenant: actor)
     row = ticket(submitted_by: actor)
     sections = [
-      {"id" => "page", "action" => "site.page.create", "inputs" => {"site_id" => site.id, "title" => "Structured output", "slug" => "structured-output"}},
-      {"id" => "content", "action" => "site.section.add", "inputs" => {"site_id" => site.id, "page_id" => "@page.page_id", "kind" => "lightek_product_grid", "data" => {"heading" => "Verified", "intro" => "Real section output"}}}
+      { "id" => "page", "action" => "site.page.create", "inputs" => { "site_id" => site.id, "title" => "Structured output", "slug" => "structured-output" } },
+      { "id" => "content", "action" => "site.section.add", "inputs" => { "site_id" => site.id, "page_id" => "@page.page_id", "kind" => "lightek_product_grid", "data" => { "heading" => "Verified", "intro" => "Real section output" } } }
     ]
     NevaehIntelligences::StructuredTicket.attach!(ticket: row, actor: actor, sections: sections, automatic: automatic)
     NevaehIntelligences::StructuredTicket.registered!
     order = NevaehIntelligences::WorkOrder.read!(ticket: row)
     fields = row.extra_fields
-    fields["nevaeh"] = {"actor_id" => actor.id, "reservation_id" => "controlled-reservation", "work_order_sha256" => NevaehIntelligences::TicketApproval.fingerprint(order), "intent_key" => "ticket.structured.execute", "execution_status" => "dispatch_reserved"}
+    fields["nevaeh"] = { "actor_id" => actor.id, "reservation_id" => "controlled-reservation", "work_order_sha256" => NevaehIntelligences::TicketApproval.fingerprint(order), "intent_key" => "ticket.structured.execute", "execution_status" => "dispatch_reserved" }
     row.update!(extra_fields: fields)
-    [row, actor, site]
+    [ row, actor, site ]
   end
 
   def test_structured_sections_create_real_page_and_section_then_kb_and_ticket_closure
     row, actor, site = structured_case
-    assert_equal({"verified" => true, "ticket_id" => row.id}, NevaehIntelligences::StructuredExecution.execute!(ticket: row, reservation: "controlled-reservation"))
+    assert_equal({ "verified" => true, "ticket_id" => row.id }, NevaehIntelligences::StructuredExecution.execute!(ticket: row, reservation: "controlled-reservation"))
     page = site.pages.first
     assert_equal "Structured output", page.title
     assert_equal false, page.published?
@@ -1109,7 +1109,7 @@ class NevaehBacklogPersistenceTest < Minitest::Test
 
   def test_structured_plan_uses_existing_pipeline_and_actual_kb
     row, actor, site = structured_case
-    article = DymondKb::Article.create!(title: "Structured procedure", metadata: {capability: "ticket.structured.execute"})
+    article = DymondKb::Article.create!(title: "Structured procedure", metadata: { capability: "ticket.structured.execute" })
     NevaehIntelligences::StructuredTicket.plan!(ticket: row)
     state = row.reload.extra_fields.fetch("nevaeh_backlog")
     assert_includes state.fetch("knowledge_article_ids"), article.id
@@ -1132,9 +1132,9 @@ class NevaehBacklogPersistenceTest < Minitest::Test
 
   def test_structured_schema_rejects_unknown_actions_future_references_and_code_instructions
     compiler = NevaehIntelligences::StructuredTicket
-    assert_raises(compiler::Invalid) { compiler.compile([{id: "shell", action: "shell.execute", inputs: {command: "anything"}}]) }
-    assert_raises(compiler::Invalid) { compiler.compile([{id: "content", action: "site.section.add", inputs: {site_id: 1, page_id: "@future.page_id", kind: "x", data: {}}}]) }
-    assert_raises(compiler::Invalid) { compiler.compile([{id: "code", action: "engineering.service.generate", inputs: {source: "arbitrary Ruby"}}]) }
+    assert_raises(compiler::Invalid) { compiler.compile([ { id: "shell", action: "shell.execute", inputs: { command: "anything" } } ]) }
+    assert_raises(compiler::Invalid) { compiler.compile([ { id: "content", action: "site.section.add", inputs: { site_id: 1, page_id: "@future.page_id", kind: "x", data: {} } } ]) }
+    assert_raises(compiler::Invalid) { compiler.compile([ { id: "code", action: "engineering.service.generate", inputs: { source: "arbitrary Ruby" } } ]) }
   end
 
   def test_structured_step_progress_survives_later_failure_without_duplicate_creation
@@ -1166,5 +1166,4 @@ class NevaehBacklogPersistenceTest < Minitest::Test
     assert_equal 1, DymondSite::Section.count
     assert_equal "resolved", row.reload.status
   end
-
 end

@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require_relative "pwa_http_checks"
 require File.join(ROOT, "app/services/lightek_settings/site_domain")
 require File.join(ROOT, "app/services/lightek_pwa/bootstrap")
@@ -38,7 +39,7 @@ require File.join(ROOT, "app/controllers/dashboard/pwa_controller")
 Dashboard::PwaController.layout false
 Dashboard::PwaController.prepend_view_path(File.join(ROOT, "app/views"))
 Rails.application.routes.append do
-  get '/dashboard/pwa/revenue', to: 'dashboard/pwa#show', as: :dashboard_pwa_revenue
+  get "/dashboard/pwa/revenue", to: "dashboard/pwa#show", as: :dashboard_pwa_revenue
   get "/api/nevaeh/bootstrap", to: "api/nevaeh#bootstrap"
   get "/dashboard/pwa", to: "dashboard/pwa#show", as: :dashboard_pwa
   patch "/dashboard/pwa", to: "dashboard/pwa#update"
@@ -72,7 +73,7 @@ class PwaAdministrationTest < PwaHttpIntegrationTest
     LightekPwa::NavigationItem.create!(key: "watch", label: "Watch", surface_key: "watch", href: "#/watch", placement: "primary")
   end
   def admin(actor = @alice, site = @site) = LightekPwa::Administration.new(user: actor, site: site)
-  def save_settings(**data) = admin.save!({"lock_version" => admin.application.lock_version}.merge(data.stringify_keys))
+  def save_settings(**data) = admin.save!({ "lock_version" => admin.application.lock_version }.merge(data.stringify_keys))
 
   def test_client_owner_and_super_admin_scopes_are_independent_of_account_plan_or_role
     assert_includes LightekPwa::Policy.sites_for(@alice), @site
@@ -93,11 +94,11 @@ class PwaAdministrationTest < PwaHttpIntegrationTest
   end
 
   def test_settings_override_the_site_bootstrap_without_editing_global_defaults
-    saved = save_settings(name: "Dymondcutz", short_name: "Dymond", theme_color: "#dd7722", surfaces: {"watch" => {"enabled" => "0", "label" => "Our shows", "position" => "1"}, "home" => {"enabled" => "1", "label" => "Welcome", "heading" => "Our people", "modules" => {"following" => {"label" => "Stories", "enabled" => "1", "position" => "2"}, "live-now" => {"enabled" => "0"}}}}, navigation: {"home" => {"enabled" => "1", "label" => "The network", "href" => "#/home", "surface_id" => "home", "placement" => "primary", "position" => "1"}})
+    saved = save_settings(name: "Dymondcutz", short_name: "Dymond", theme_color: "#dd7722", surfaces: { "watch" => { "enabled" => "0", "label" => "Our shows", "position" => "1" }, "home" => { "enabled" => "1", "label" => "Welcome", "heading" => "Our people", "modules" => { "following" => { "label" => "Stories", "enabled" => "1", "position" => "2" }, "live-now" => { "enabled" => "0" } } } }, navigation: { "home" => { "enabled" => "1", "label" => "The network", "href" => "#/home", "surface_id" => "home", "placement" => "primary", "position" => "1" } })
     config = LightekPwa::Configuration.new(@site)
     assert_equal "Dymondcutz", config.app.display_name
-    assert_equal ["home", "studio"], config.surfaces.map { |surface| surface[:key] }
-    assert_equal ["following"], config.surfaces.first[:modules].map { |mod| mod[:key] }
+    assert_equal [ "home", "studio" ], config.surfaces.map { |surface| surface[:key] }
+    assert_equal [ "following" ], config.surfaces.first[:modules].map { |mod| mod[:key] }
     assert_equal "Stories", config.surfaces.first[:modules].first[:label]
     assert_equal "The network", config.navigation.first[:label]
     assert_equal "Home", @home.reload.label
@@ -107,16 +108,16 @@ class PwaAdministrationTest < PwaHttpIntegrationTest
     assert_equal saved.id, LightekPwa::Application.find_by!(site: @site).id
     assert_equal 1, LightekPwa::AdminEvent.where(site: @site, actor: @alice).count
     assert_raises(ActiveRecord::StaleObjectError) { admin.save!("lock_version" => 0, "name" => "Stale") }
-    assert_raises(ActiveRecord::RecordInvalid) { save_settings(navigation: {"x" => {"enabled" => "1", "href" => 'javascript:alert(1)', "label" => "Bad"}}) }
+    assert_raises(ActiveRecord::RecordInvalid) { save_settings(navigation: { "x" => { "enabled" => "1", "href" => "javascript:alert(1)", "label" => "Bad" } }) }
   end
 
   def test_moderation_and_membership_updates_never_cross_sites
     mine = publish
     theirs = publish(@bob, site_id: @other_site.id) # helper derives the site; create explicitly below.
     Post.find(theirs[:id]).update!(site_id: @other_site.id)
-    admin.moderate!("post", mine[:id], {"moderation_state" => "hidden"})
+    admin.moderate!("post", mine[:id], { "moderation_state" => "hidden" })
     assert_empty read(@carol)[:posts]
-    assert_raises(ActiveRecord::RecordNotFound) { admin.moderate!("post", theirs[:id], {"content" => "Wrong site"}) }
+    assert_raises(ActiveRecord::RecordNotFound) { admin.moderate!("post", theirs[:id], { "content" => "Wrong site" }) }
     assert_equal "Our stories", Post.find(theirs[:id]).content
     assert_raises(LightekPwa::Policy::Denied) { admin.add_administrator!(email: @alice.email_address, role: "member") }
     admin.add_administrator!(email: @carol.email_address, role: "moderator")
@@ -124,15 +125,15 @@ class PwaAdministrationTest < PwaHttpIntegrationTest
     policy = LightekPwa::Policy.new(user: @carol, site: @site)
     assert policy.authorize_admin!("content")
     assert_raises(LightekPwa::Policy::Denied) { policy.authorize_admin!("settings") }
-    admin.moderate!("membership", @carol.profile.id, {"status" => "suspended"})
+    admin.moderate!("membership", @carol.profile.id, { "status" => "suspended" })
     assert_raises(LightekPwa::Policy::Denied) { policy.authorize!("home") }
   end
 
   def test_disabled_features_and_suspensions_are_enforced_at_api_and_worker_boundaries
-    save_settings(surfaces: {"home" => {"enabled" => "1"}, "studio" => {"enabled" => "0"}})
+    save_settings(surfaces: { "home" => { "enabled" => "1" }, "studio" => { "enabled" => "0" } })
     client = session_for(@carol)
     Api::NevaehController.allow_forgery_protection = false
-    client.post "/api/nevaeh/execute", headers: headers(@carol), params: {capability: "studio.workspace.assets.list", payload: {}}, as: :json
+    client.post "/api/nevaeh/execute", headers: headers(@carol), params: { capability: "studio.workspace.assets.list", payload: {} }, as: :json
     assert_equal 403, client.response.status
     assert_raises(LightekPwa::Policy::Denied) { Studio::Workers::Workspace.perform("assets_list", user_id: @carol.id, site_id: @site.id) }
     save_settings(status: "maintenance")
@@ -152,13 +153,13 @@ class PwaAdministrationTest < PwaHttpIntegrationTest
     access = Studio::PwaAccess.new("user_id" => @alice.id, "site_id" => @site.id)
     assert_includes access.projects, one
     refute_includes access.projects, other
-    admin.moderate!("project", one.id, {"name" => "New name"})
+    admin.moderate!("project", one.id, { "name" => "New name" })
     assert_equal "New name", one.reload.name
     op = one.studio_operations.create!(operation_type: "build_scene", provider: "blender", capability: "studio.render.preview", status: "pending")
-    admin.moderate!("operation", op.id, {"status" => "cancelled"})
+    admin.moderate!("operation", op.id, { "status" => "cancelled" })
     assert_equal "cancelled", op.reload.status
     op.update!(status: "running")
-    admin.moderate!("operation", op.id, {"status" => "cancelled"})
+    admin.moderate!("operation", op.id, { "status" => "cancelled" })
     assert_equal "cancelled", op.reload.status
   end
 
@@ -187,10 +188,10 @@ class PwaAdministrationTest < PwaHttpIntegrationTest
     artifact.file.attach(io: StringIO.new("image"), filename: "preview.png", content_type: "image/png", identify: false)
     project.studio_publications.create!(artifact: artifact, platform: "lightek_social", status: "scheduled", scheduled_at: 2.hours.from_now)
     StudioAsset.create!(owner: @carol, site: @site, name: "Hero model", kind: "glb", status: "failed", request_key: SecureRandom.uuid, error_message: "Preview could not render")
-    project.studio_live_operations.create!(platform: "lightek_streaming", status: "draft", metadata: {"title" => "Community live"})
+    project.studio_live_operations.create!(platform: "lightek_streaming", status: "draft", metadata: { "title" => "Community live" })
     perform("community_chat", slug: slug)
     %w[overview settings navigation content communities people studio live conversations audit integrations].each do |section|
-      client.get "/dashboard/pwa", params: {site_id: @site.id, section: section}, headers: headers.merge("Accept" => "text/html")
+      client.get "/dashboard/pwa", params: { site_id: @site.id, section: section }, headers: headers.merge("Accept" => "text/html")
       assert_equal 200, client.response.status, "#{section}: #{client.response.body.first(300)}"
       assert_includes client.response.body, "PWA Administration"
       if ENV["PWA_ADMIN_CAPTURE_DIR"]
@@ -199,17 +200,17 @@ class PwaAdministrationTest < PwaHttpIntegrationTest
       end
     end
     %w[assets operations publications].each do |resource|
-      client.get "/dashboard/pwa", params: {site_id: @site.id, section: "studio", resource: resource}, headers: headers.merge("Accept" => "text/html")
+      client.get "/dashboard/pwa", params: { site_id: @site.id, section: "studio", resource: resource }, headers: headers.merge("Accept" => "text/html")
       assert_equal 200, client.response.status, "studio/#{resource}: #{client.response.body.first(300)}"
     end
-    client.get "/dashboard/pwa", params: {site_id: @other_site.id}, headers: headers
+    client.get "/dashboard/pwa", params: { site_id: @other_site.id }, headers: headers
     assert_equal 404, client.response.status
     Dashboard::PwaController.allow_forgery_protection = false
-    client.patch "/dashboard/pwa", params: {site_id: @site.id, application: {name: "Tiffany PWA", lock_version: 0}}, headers: headers, as: :json
+    client.patch "/dashboard/pwa", params: { site_id: @site.id, application: { name: "Tiffany PWA", lock_version: 0 } }, headers: headers, as: :json
     assert_equal 302, client.response.status
     assert_equal "Tiffany PWA", LightekPwa::Application.find_by!(site: @site).name
     assert_equal @alice, @site.reload.tenant
-    client.patch "/dashboard/pwa", params: {site_id: @other_site.id, application: {name: "Stolen", lock_version: 0}}, headers: headers, as: :json
+    client.patch "/dashboard/pwa", params: { site_id: @other_site.id, application: { name: "Stolen", lock_version: 0 } }, headers: headers, as: :json
     assert_equal 404, client.response.status
   ensure
     Dashboard::PwaController.allow_forgery_protection = true
@@ -217,12 +218,12 @@ class PwaAdministrationTest < PwaHttpIntegrationTest
   def test_administration_csrf_and_invalid_input_cannot_change_the_application
     client = session_for
     Dashboard::PwaController.allow_forgery_protection = true
-    client.patch "/dashboard/pwa", params: {site_id: @site.id, application: {name: "No CSRF", lock_version: 0}}, headers: headers, as: :json
+    client.patch "/dashboard/pwa", params: { site_id: @site.id, application: { name: "No CSRF", lock_version: 0 } }, headers: headers, as: :json
     assert_equal 422, client.response.status
     assert_equal "Lightek", @site.pwa_application.reload.name
     client.get "/test/csrf", headers: headers
     token = body(client).fetch("csrf_token")
-    client.patch "/dashboard/pwa", params: {site_id: @site.id, application: {name: "Safe update", lock_version: 0}}, headers: headers.merge("X-CSRF-Token" => token), as: :json
+    client.patch "/dashboard/pwa", params: { site_id: @site.id, application: { name: "Safe update", lock_version: 0 } }, headers: headers.merge("X-CSRF-Token" => token), as: :json
     assert_equal 302, client.response.status
     assert_equal "Safe update", @site.pwa_application.reload.name
   end
@@ -230,12 +231,12 @@ class PwaAdministrationTest < PwaHttpIntegrationTest
   def test_featured_records_are_scoped_and_remain_subject_to_visibility
     featured = publish(title: "Featured story")
     foreign = Post.create!(user: @bob, site: @other_site, title: "Other site", content: "Other site content")
-    save_settings(surfaces: {"home" => {"enabled" => "1", "modules" => {"following" => {"enabled" => "1", "label" => "Featured", "post_ids" => featured[:id].to_s}}}})
-    assert_equal [featured[:id]], read(@carol)[:featured_posts].map { |post| post[:id] }
-    admin.moderate!("post", featured[:id], {"moderation_state" => "hidden"})
+    save_settings(surfaces: { "home" => { "enabled" => "1", "modules" => { "following" => { "enabled" => "1", "label" => "Featured", "post_ids" => featured[:id].to_s } } } })
+    assert_equal [ featured[:id] ], read(@carol)[:featured_posts].map { |post| post[:id] }
+    admin.moderate!("post", featured[:id], { "moderation_state" => "hidden" })
     assert_empty read(@carol)[:featured_posts]
     assert_raises(ArgumentError) do
-      save_settings(surfaces: {"home" => {"enabled" => "1", "modules" => {"following" => {"enabled" => "1", "post_ids" => foreign.id.to_s}}}})
+      save_settings(surfaces: { "home" => { "enabled" => "1", "modules" => { "following" => { "enabled" => "1", "post_ids" => foreign.id.to_s } } } })
     end
   end
 
@@ -249,7 +250,7 @@ class PwaAdministrationTest < PwaHttpIntegrationTest
     assert_equal 403, client.response.status
     save_settings(status: "published")
     admin.add_administrator!(email: @carol.email_address, role: "member")
-    admin.moderate!("membership", @carol.profile.id, {"status" => "suspended"})
+    admin.moderate!("membership", @carol.profile.id, { "status" => "suspended" })
     assert_raises(LightekPwa::Policy::Denied) { perform("post_create", @carol, content: "Bypass", request_key: SecureRandom.uuid) }
     client.get "/api/lightek/pwa?view=post&id=#{post[:id]}", headers: headers(@carol)
     assert_equal 403, client.response.status
@@ -260,14 +261,14 @@ class PwaAdministrationTest < PwaHttpIntegrationTest
     perform("community_join", @carol, slug: slug)
     chat = perform("community_chat", @carol, slug: slug)
     conversation = LightekMessaging::Conversation.find(chat[:conversation_id])
-    admin.moderate!("conversation", conversation.id, {"closed" => "1"})
+    admin.moderate!("conversation", conversation.id, { "closed" => "1" })
     assert LightekCommunity::ConversationAccess.allowed?(conversation.reload, @carol.profile)
     assert_raises(LightekMessaging::AccessDenied) do
       LightekMessaging::SendMessage.call(conversation: conversation, sender_profile: @carol.profile, body: "Closed discussion")
     end
     assert_empty conversation.messages
     direct = LightekMessaging::Conversation.create!(kind: "direct", direct_key: "pwa-test-direct", created_by_profile: @alice.profile)
-    assert_raises(ActiveRecord::RecordNotFound) { admin.moderate!("conversation", direct.id, {"closed" => "1"}) }
+    assert_raises(ActiveRecord::RecordNotFound) { admin.moderate!("conversation", direct.id, { "closed" => "1" }) }
   end
 
   def test_existing_agency_roles_are_respected_without_changing_global_user_roles
@@ -280,12 +281,12 @@ class PwaAdministrationTest < PwaHttpIntegrationTest
     refute_includes LightekPwa::Policy.sites_for(@carol), @other_site
     assert_includes admin.people, @carol.profile
     assert_equal "member", @carol.reload.role
-    admin.moderate!("membership", @carol.profile.id, {"status" => "suspended"})
+    admin.moderate!("membership", @carol.profile.id, { "status" => "suspended" })
     assert_raises(LightekPwa::Policy::Denied) { policy.authorize_admin!("settings") }
   end
 
   def test_real_bootstrap_contract_includes_site_settings_and_private_member_state
-    save_settings(name: "Tiffany Community", surfaces: {"home" => {"enabled" => "1"}, "watch" => {"enabled" => "0"}})
+    save_settings(name: "Tiffany Community", surfaces: { "home" => { "enabled" => "1" }, "watch" => { "enabled" => "0" } })
     client = session_for
     client.get "/api/nevaeh/bootstrap"
     assert_equal 200, client.response.status
@@ -305,25 +306,25 @@ class PwaAdministrationTest < PwaHttpIntegrationTest
     group = Community.find_by!(slug: slug)
     admin.add_community_member!(community_id: group.id, email: @carol.email_address, role: "member")
     member = group.memberships.find_by!(profile: @carol.profile)
-    admin.moderate!("community_member", member.id, {"role" => "remove"})
+    admin.moderate!("community_member", member.id, { "role" => "remove" })
     refute group.reload.member?(@carol.profile)
-    assert_raises(LightekPwa::Policy::Denied) { admin.moderate!("community_member", group.memberships.find_by!(profile: @alice.profile).id, {"role" => "remove"}) }
+    assert_raises(LightekPwa::Policy::Denied) { admin.moderate!("community_member", group.memberships.find_by!(profile: @alice.profile).id, { "role" => "remove" }) }
     asset = StudioAsset.create!(site: @site, owner: @carol, name: "Unused prop", kind: "glb", status: "ready", request_key: SecureRandom.uuid)
     project = StudioProject.create!(site: @site, owner: @carol, name: "Production")
-    placed = project.studio_scenes.first.scene_objects.create!(name: "Prop", object_type: "imported_asset", definition: {asset_id: asset.id})
-    assert_raises(ArgumentError) { admin.moderate!("delete_asset", asset.id, {"status" => "deleted"}) }
+    placed = project.studio_scenes.first.scene_objects.create!(name: "Prop", object_type: "imported_asset", definition: { asset_id: asset.id })
+    assert_raises(ArgumentError) { admin.moderate!("delete_asset", asset.id, { "status" => "deleted" }) }
     placed.destroy!
-    admin.moderate!("delete_asset", asset.id, {"status" => "deleted"})
+    admin.moderate!("delete_asset", asset.id, { "status" => "deleted" })
     refute StudioAsset.exists?(asset.id)
     post = publish
-    admin.moderate!("delete_post", post[:id], {"status" => "deleted"})
+    admin.moderate!("delete_post", post[:id], { "status" => "deleted" })
     refute Post.exists?(post[:id])
   end
 
   def test_brand_images_can_be_uploaded_and_removed_without_changing_global_icons
     require "base64"
     png = Base64.decode64("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==")
-    file = Tempfile.new(["pwa-brand", ".png"])
+    file = Tempfile.new([ "pwa-brand", ".png" ])
     file.binmode; file.write(png); file.flush
     upload = Rack::Test::UploadedFile.new(file.path, "image/png")
     save_settings(logo: upload, icon: upload)
@@ -343,7 +344,7 @@ class PwaAdministrationTest < PwaHttpIntegrationTest
   def test_late_payment_callbacks_do_not_restart_an_administratively_cancelled_operation
     project = StudioProject.create!(site: @site, owner: @carol, name: "Cancelled production")
     operation = project.studio_operations.create!(operation_type: "build_scene", provider: "blender", capability: "studio.render.preview", status: "awaiting_payment")
-    admin.moderate!("operation", operation.id, {"status" => "cancelled"})
+    admin.moderate!("operation", operation.id, { "status" => "cancelled" })
     transaction = Struct.new(:id).new(1234)
     operation.payment_succeeded!(transaction)
     assert_equal "cancelled", operation.reload.status
@@ -361,7 +362,7 @@ class PwaAdministrationTest < PwaHttpIntegrationTest
       name == :dashboard_pwa_path ? "/dashboard/pwa" : "/#{name.to_s.delete_suffix('_path')}"
     end
     def routes.respond_to_missing?(*args) = true
-    view = ActionView::Base.with_empty_template_cache.with_view_paths([File.join(ROOT, "app/views")])
+    view = ActionView::Base.with_empty_template_cache.with_view_paths([ File.join(ROOT, "app/views") ])
     user.define_singleton_method(:employee?) { false }
     view.extend(AgencyBrandingHelper)
     view.extend(NevaehControlCenterHelper)
@@ -374,7 +375,7 @@ class PwaAdministrationTest < PwaHttpIntegrationTest
   end
 
   def test_actual_custom_sidebar_exposes_pwa_to_owner_and_super_admin
-    [@alice, @bob].each do |owner|
+    [ @alice, @bob ].each do |owner|
       html = Nokogiri::HTML.fragment(render_sidebar(owner))
       link = html.at_css('a[href="/dashboard/pwa"]')
       assert link, "Tenant owners must find their PWA from the actual sidebar"
@@ -404,13 +405,13 @@ class PwaAdministrationTest < PwaHttpIntegrationTest
     @site.update!(host: "lightekmcg.com")
     client = session_for
     client.host! "lightekmcg.com"
-    client.get "/dashboard/pwa", params: {site_id: @site.id, section: "content"}, headers: headers.merge("Accept" => "text/html")
+    client.get "/dashboard/pwa", params: { site_id: @site.id, section: "content" }, headers: headers.merge("Accept" => "text/html")
     assert_equal 200, client.response.status
     html = Nokogiri::HTML(client.response.body)
     assert html.at_css('a[href="/lightek/index.html#/create"]')
     assert html.at_css('a[href="/lightek/index.html"]')
     refute_match(/192\.168\./, client.response.body)
-    client.get "/dashboard/pwa", params: {site_id: @site.id, section: "communities"}, headers: headers.merge("Accept" => "text/html")
+    client.get "/dashboard/pwa", params: { site_id: @site.id, section: "communities" }, headers: headers.merge("Accept" => "text/html")
     assert Nokogiri::HTML(client.response.body).at_css('a[href="/lightek/index.html#/create/community"]')
   end
 
@@ -418,7 +419,7 @@ class PwaAdministrationTest < PwaHttpIntegrationTest
     @carol.update!(role: "super_admin")
     @other_site.update!(host: "tiffany.example.test")
     client = session_for(@carol)
-    client.get "/dashboard/pwa", params: {site_id: @other_site.id, section: "content"}, headers: headers(@carol).merge("Accept" => "text/html")
+    client.get "/dashboard/pwa", params: { site_id: @other_site.id, section: "content" }, headers: headers(@carol).merge("Accept" => "text/html")
     assert_equal 200, client.response.status
     html = Nokogiri::HTML(client.response.body)
     assert html.at_css('a[href="https://tiffany.example.test/lightek/index.html#/create"]')
@@ -428,15 +429,15 @@ class PwaAdministrationTest < PwaHttpIntegrationTest
   def test_public_dashboard_never_silently_opens_a_saved_private_vm
     @site.update!(host: "192.168.64.2")
     client = session_for
-    client.get "/dashboard/pwa", params: {section: "content"}, headers: headers.merge("Accept" => "text/html")
+    client.get "/dashboard/pwa", params: { section: "content" }, headers: headers.merge("Accept" => "text/html")
     assert_equal 200, client.response.status
     assert_includes client.response.body, "Choose your application"
     assert_nil Nokogiri::HTML(client.response.body).at_css('a[href*="192.168.64.2/lightek"]')
-    client.get "/dashboard/pwa", params: {site_id: @site.id, section: "content"}, headers: headers.merge("Accept" => "text/html")
+    client.get "/dashboard/pwa", params: { site_id: @site.id, section: "content" }, headers: headers.merge("Accept" => "text/html")
     assert_includes client.response.body, "This website points to a private network address"
     assert_nil Nokogiri::HTML(client.response.body).at_css('a[href*="192.168.64.2/lightek"]')
     client.host! "192.168.64.2"
-    client.get "/dashboard/pwa", params: {site_id: @site.id, section: "content"}, headers: headers.merge("Accept" => "text/html")
+    client.get "/dashboard/pwa", params: { site_id: @site.id, section: "content" }, headers: headers.merge("Accept" => "text/html")
     assert Nokogiri::HTML(client.response.body).at_css('a[href="/lightek/index.html#/create"]')
   end
 
@@ -455,11 +456,11 @@ class PwaAdministrationTest < PwaHttpIntegrationTest
     application = admin.application
     application.update!(name: "My existing PWA")
     client = session_for(@carol)
-    client.get "/dashboard/pwa", params: {site_id: @site.id}, headers: headers(@carol).merge("Accept" => "text/html")
+    client.get "/dashboard/pwa", params: { site_id: @site.id }, headers: headers(@carol).merge("Accept" => "text/html")
     html = Nokogiri::HTML(client.response.body)
     assert html.at_css('form[action*="/dashboard/pwa/hostname"]')
     token = html.at_css('form[action*="/dashboard/pwa/hostname"] input[name="authenticity_token"]')["value"]
-    client.post "/dashboard/pwa/hostname", params: {site_id: @site.id, expected_host: "192.168.64.2", host: "attacker.example.com"}, headers: headers(@carol).merge("X-CSRF-Token" => token)
+    client.post "/dashboard/pwa/hostname", params: { site_id: @site.id, expected_host: "192.168.64.2", host: "attacker.example.com" }, headers: headers(@carol).merge("X-CSRF-Token" => token)
     assert_equal 302, client.response.status, Nokogiri::HTML(client.response.body).css(".pa-errors").text
     assert_equal "lightek.test", @site.reload.host
     assert_equal @site.id, Post.find(post[:id]).site_id
@@ -479,7 +480,7 @@ class PwaAdministrationTest < PwaHttpIntegrationTest
     assert_raises(LightekPwa::Policy::Denied) { LightekSettings::SiteDomain.repair!(site: @site, actor: @alice, host: "lightek.test", expected_host: @site.host) }
     assert_raises(LightekSettings::SiteDomain::Invalid) { LightekSettings::SiteDomain.repair!(site: @site, actor: @carol, host: "lightek.test", expected_host: "stale") }
     assert_raises(LightekSettings::SiteDomain::Invalid) { LightekSettings::SiteDomain.repair!(site: @site, actor: @carol, host: @other_site.host, expected_host: @site.host) }
-    @site.update!(manifest: {"hosted_application_key" => "managed-reservation"})
+    @site.update!(manifest: { "hosted_application_key" => "managed-reservation" })
     assert_raises(LightekSettings::SiteDomain::Invalid) { LightekSettings::SiteDomain.repair!(site: @site, actor: @carol, host: "lightek.test", expected_host: @site.host) }
     assert_equal "192.168.64.2", @site.reload.host
     assert_equal 0, @site.pwa_admin_events.count
@@ -499,5 +500,4 @@ class PwaAdministrationTest < PwaHttpIntegrationTest
   ensure
     Rails.define_singleton_method(:env) { previous_env }
   end
-
 end

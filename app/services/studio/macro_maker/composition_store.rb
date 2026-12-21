@@ -30,7 +30,7 @@ module Studio
           .select("DISTINCT ON (operation_id, surface) studio_operation_records.*")
           .order(operation_id: :asc, surface: :asc, version: :desc)
         drafts = scope.where(published: false)
-        (published.to_a + drafts.to_a).sort_by { |record| [record.operation_id, record.surface, -record.version] }
+        (published.to_a + drafts.to_a).sort_by { |record| [ record.operation_id, record.surface, -record.version ] }
       end
 
       def find!(id, surface, version: nil)

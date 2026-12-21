@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module Marlon
   # THE STUDIO'S BUILD CATALOG — as data.
   #

@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 # V2F execution-time Gatekeeper reauthorization, strictly limited to the
 # Nevaeh Studio proof workflow. Does not change DymondDispatch gem files.
 module NevaehV2fWorkerInvokeGuard

@@ -43,7 +43,7 @@ module Gatekeeper
 
       def self.checkout_seat_limit(starting_price:, seat_range:)
         payment_limit = seat_range.begin + (MAX_CHECKOUT_CENTS - starting_price).div(ADDITIONAL_SEAT_CENTS)
-        [seat_range.end, payment_limit].compact.min
+        [ seat_range.end, payment_limit ].compact.min
       end
 
       def self.create!(source:, tier:, actor:)
@@ -66,7 +66,7 @@ module Gatekeeper
           raise Access::Denied, "The source plan needs a website allowance" unless entitlement.max_sites.positive?
 
           floor = LightekCommerce::MerchantPayouts.minimum_charge_cents(source.monthly_cost_ceiling_cents + source.minimum_margin_cents)
-          price = [target_price(settings.fetch(:seats).begin), floor].max
+          price = [ target_price(settings.fetch(:seats).begin), floor ].max
           plan = DymondBank::SubscriptionPlan.create!(slug: subscription_slug(slug(tier), site.id), name: settings.fetch(:name),
             description: settings.fetch(:summary), price_monthly_cents: price, currency: source_product.currency, active: false)
           SubscriptionInfrastructureEntitlement.create!(entitlement.attributes.slice(
@@ -111,7 +111,7 @@ module Gatekeeper
         seat_range = TIERS.fetch(tier).fetch(:seats)
         storage_limit = LightekAgency::PackagePolicy.for_product(source_product).dig("limits", "max_storage_bytes")
         LightekAgency::PackagePolicy.normalize(
-          "features" => LightekAgency::PackagePolicy::FEATURES.keys.to_h { |feature| [feature, { "enabled" => allowed.include?(feature) }] },
+          "features" => LightekAgency::PackagePolicy::FEATURES.keys.to_h { |feature| [ feature, { "enabled" => allowed.include?(feature) } ] },
           "limits" => { "max_sites" => 1, "max_users" => seat_range.end || seat_range.begin, "max_storage_bytes" => storage_limit }
         )
       end

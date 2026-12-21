@@ -1,7 +1,7 @@
 class CreateLightekCommerceOrders < ActiveRecord::Migration[8.0]
   def change
     create_table :lightek_commerce_orders do |t|
-      t.references :site, null: false, foreign_key: {to_table: :dymond_site_sites}
+      t.references :site, null: false, foreign_key: { to_table: :dymond_site_sites }
       t.string :status, null: false, default: "pending_payment"
       t.string :customer_email, null: false
       t.string :currency, null: false, default: "usd"
@@ -15,10 +15,10 @@ class CreateLightekCommerceOrders < ActiveRecord::Migration[8.0]
       t.datetime :canceled_at
       t.timestamps
     end
-    add_index :lightek_commerce_orders, [:site_id, :payment_reference], unique: true, where: "payment_reference IS NOT NULL", name: "idx_commerce_payment_reference"
+    add_index :lightek_commerce_orders, [ :site_id, :payment_reference ], unique: true, where: "payment_reference IS NOT NULL", name: "idx_commerce_payment_reference"
     create_table :lightek_commerce_order_items do |t|
-      t.references :order, null: false, foreign_key: {to_table: :lightek_commerce_orders}
-      t.references :product, null: false, foreign_key: {to_table: :lightek_commerce_products}
+      t.references :order, null: false, foreign_key: { to_table: :lightek_commerce_orders }
+      t.references :product, null: false, foreign_key: { to_table: :lightek_commerce_products }
       t.string :name, null: false
       t.integer :quantity, null: false
       t.integer :unit_price_cents, null: false

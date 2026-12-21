@@ -1,12 +1,13 @@
 # frozen_string_literal: true
+
 module LightekMarketing
   class StudioProduction
     def self.production_brief(campaign)
       brief = LightekGrowth::Brief.find_by(site_id: campaign.site_id) if defined?(LightekGrowth::Brief) && LightekGrowth::Brief.table_exists?
-      approved = ContentVariant.where(campaign: campaign, status: 'approved', applied_digest: campaign.approved_content_digest).order(id: :desc).first if campaign.has_attribute?(:content_review_required) && campaign.content_review_required? && campaign.content_approved?
-      context = approved ? approved.source_snapshot.fetch('brief') : {'audience' => brief&.audience, 'goal' => brief&.goal}
-      {'offer' => campaign.headline, 'audience' => context['audience'], 'business_goal' => context['goal'], 'call_to_action' => campaign.cta_label, 'destination' => campaign.cta_url,
-       'format' => format_for(campaign), 'content_digest' => campaign.content_digest}
+      approved = ContentVariant.where(campaign: campaign, status: "approved", applied_digest: campaign.approved_content_digest).order(id: :desc).first if campaign.has_attribute?(:content_review_required) && campaign.content_review_required? && campaign.content_approved?
+      context = approved ? approved.source_snapshot.fetch("brief") : { "audience" => brief&.audience, "goal" => brief&.goal }
+      { "offer" => campaign.headline, "audience" => context["audience"], "business_goal" => context["goal"], "call_to_action" => campaign.cta_label, "destination" => campaign.cta_url,
+       "format" => format_for(campaign), "content_digest" => campaign.content_digest }
     end
     def self.format_for(campaign) = campaign.channel == "social" ? (campaign.has_attribute?(:production_format) ? campaign.production_format : "portrait") : "landscape"
     def self.sync_brief!(campaign:, actor:)
@@ -14,12 +15,12 @@ module LightekMarketing
       campaign.with_lock do
         scene.with_lock do
           settings = scene.settings.deep_dup
-          settings['workspace'] ||= {}
-          settings['workspace']['story'] ||= {}
-          settings['workspace']['story']['scriptDraft'] = [campaign.headline, campaign.message, campaign.cta_label, campaign.cta_url].compact_blank.join("\n\n")
-          settings['campaign_content_digest'] = campaign.content_digest
-          settings['campaign_content_approved'] = campaign.has_attribute?(:content_review_required) && campaign.content_review_required? && campaign.content_approved?
-          settings['campaign_production_brief'] = production_brief(campaign)
+          settings["workspace"] ||= {}
+          settings["workspace"]["story"] ||= {}
+          settings["workspace"]["story"]["scriptDraft"] = [ campaign.headline, campaign.message, campaign.cta_label, campaign.cta_url ].compact_blank.join("\n\n")
+          settings["campaign_content_digest"] = campaign.content_digest
+          settings["campaign_content_approved"] = campaign.has_attribute?(:content_review_required) && campaign.content_review_required? && campaign.content_approved?
+          settings["campaign_production_brief"] = production_brief(campaign)
           scene.update!(settings: settings)
         end
       end
@@ -48,7 +49,7 @@ module LightekMarketing
             settings["editor_kind"] = "video"
             settings["workspace"] ||= {}
             settings["workspace"]["story"] ||= {}
-            settings["workspace"]["story"]["scriptDraft"] ||= [campaign.headline, campaign.message, campaign.cta_label, campaign.cta_url].compact_blank.join("\n\n")
+            settings["workspace"]["story"]["scriptDraft"] ||= [ campaign.headline, campaign.message, campaign.cta_label, campaign.cta_url ].compact_blank.join("\n\n")
             scene.update!(settings: settings)
           end
         end

@@ -5,19 +5,19 @@ module LightekOffice
 
       def initialize(file)
         @current = Changes.snapshot(file)
-        super('Another editor changed this range. Your draft is still available.')
+        super("Another editor changed this range. Your draft is still available.")
       end
     end
 
     module_function
 
     def snapshot(file)
-      {version: file.lock_version, title: file.title, content: file.content, rich_text: file.rich_text?, editor: editor(file)}
+      { version: file.lock_version, title: file.title, content: file.content, rich_text: file.rich_text?, editor: editor(file) }
     end
 
     def history(file)
       revisions(file).order(version: :desc).limit(50).map do |revision|
-        {version: revision.version, title: revision.title, editor: revision.editor_name, saved_at: revision.created_at.iso8601}
+        { version: revision.version, title: revision.title, editor: revision.editor_name, saved_at: revision.created_at.iso8601 }
       end
     end
 
@@ -30,7 +30,7 @@ module LightekOffice
     # The caller holds the record lock. Persist the old revision and the new content atomically.
     def write!(file, attributes, expected:, merge: false)
       version = Integer(expected.to_s, 10)
-      raise ArgumentError, 'Keep the file within 64 KB.' if attributes.fetch(:content).to_s.bytesize > Content::MAX_BYTES
+      raise ArgumentError, "Keep the file within 64 KB." if attributes.fetch(:content).to_s.bytesize > Content::MAX_BYTES
 
       if version != file.lock_version
         base = revisions(file).find_by(version: version) if merge
@@ -62,9 +62,9 @@ module LightekOffice
       return current if draft == base
       return draft if current == base || current == draft
 
-      before, after = [change_range(base, current), change_range(base, draft)].sort_by(&:first)
+      before, after = [ change_range(base, current), change_range(base, draft) ].sort_by(&:first)
       return if before.first == after.first || before[1] > after.first
-      return if rich_text && ![before, after].all? { |range| text_only_range?(base, range) }
+      return if rich_text && ![ before, after ].all? { |range| text_only_range?(base, range) }
 
       start, finish, replacement = before
       next_start, next_end, next_replacement = after
@@ -74,7 +74,7 @@ module LightekOffice
     def text_only_range?(base, range)
       start, finish, replacement = range
       prefix = base[0...start]
-      in_tag = (prefix.rindex('<') || -1) > (prefix.rindex('>') || -1)
+      in_tag = (prefix.rindex("<") || -1) > (prefix.rindex(">") || -1)
       in_entity = prefix.match?(/&[#[:alnum:]]*\z/)
       !in_tag && !in_entity && !replacement.match?(/[<>&]/) && !base[start...finish].match?(/[<>&]/)
     end
@@ -83,11 +83,11 @@ module LightekOffice
       original_chars = base.chars
       updated_chars = modified.chars
       first = 0
-      limit = [original_chars.size, updated_chars.size].min
+      limit = [ original_chars.size, updated_chars.size ].min
       first += 1 while first < limit && original_chars[first] == updated_chars[first]
       tail = 0
       tail += 1 while tail < limit - first && original_chars[-tail - 1] == updated_chars[-tail - 1]
-      [first, original_chars.size - tail, updated_chars[first...(updated_chars.size - tail)].join]
+      [ first, original_chars.size - tail, updated_chars[first...(updated_chars.size - tail)].join ]
     end
   end
 end

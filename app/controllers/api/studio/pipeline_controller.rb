@@ -13,13 +13,13 @@ module Api
       before_action { response.set_header("Cache-Control", "private, no-store") }
 
       rescue_from ActiveRecord::RecordNotFound do
-        render json: {error: "Studio workspace or asset not found"}, status: :not_found
+        render json: { error: "Studio workspace or asset not found" }, status: :not_found
       end
       rescue_from LightekPwa::Policy::Denied do |error|
-        render json: {error: error.message}, status: :forbidden
+        render json: { error: error.message }, status: :forbidden
       end
       rescue_from ArgumentError, KeyError, TypeError, ActiveRecord::RecordInvalid do |error|
-        render json: {error: error.message.to_s.first(500)}, status: :unprocessable_entity
+        render json: { error: error.message.to_s.first(500) }, status: :unprocessable_entity
       end
 
       def page
@@ -88,11 +88,11 @@ module Api
           raise LightekPwa::Policy::Denied, "Use your own Studio session to issue a watcher token"
         end
         expires = TOKEN_DURATION.from_now
-        token = verifier.generate({"session_id" => Current.session.id, "site_id" => @site.id},
+        token = verifier.generate({ "session_id" => Current.session.id, "site_id" => @site.id },
           purpose: TOKEN_PURPOSE, expires_at: expires)
-        scope = verifier.generate({"user_id" => current_user.id, "site_id" => @site.id}, purpose: "studio-pipeline-scope")
-        render json: {token: token, expiresAt: expires.iso8601, scope: Digest::SHA256.hexdigest(scope),
-          ingestUrl: "#{request.base_url}/api/v1/assets/ingest"}
+        scope = verifier.generate({ "user_id" => current_user.id, "site_id" => @site.id }, purpose: "studio-pipeline-scope")
+        render json: { token: token, expiresAt: expires.iso8601, scope: Digest::SHA256.hexdigest(scope),
+          ingestUrl: "#{request.base_url}/api/v1/assets/ingest" }
       end
 
       def render_video
@@ -116,23 +116,23 @@ module Api
         return require_authentication unless bearer_ingest?
         token = request.authorization.to_s[/\ABearer ([^\s]{1,4096})\z/i, 1]
         proof = token && verifier.verified(token, purpose: TOKEN_PURPOSE)
-        return render json: {error: "Watcher token is invalid or expired"}, status: :unauthorized unless proof.is_a?(Hash)
+        return render json: { error: "Watcher token is invalid or expired" }, status: :unauthorized unless proof.is_a?(Hash)
         watcher_session = Session.find_by(id: proof["session_id"])
         if watcher_session.nil? || watcher_session.connect_delegation.present? || watcher_session.mfa_enrollment_only?
-          return render json: {error: "Watcher session has ended"}, status: :unauthorized
+          return render json: { error: "Watcher session has ended" }, status: :unauthorized
         end
         if watcher_session.identity_connection_id
           connection = LightekIdentity::Connection.find_by(id: watcher_session.identity_connection_id, enabled: true)
-          return render json: {error: "Watcher login is no longer active"}, status: :unauthorized unless connection
+          return render json: { error: "Watcher login is no longer active" }, status: :unauthorized unless connection
           LightekIdentity::Oidc.active_member!(connection, watcher_session.user)
         end
         @watcher_site = proof.fetch("site_id")
         @watcher_user = watcher_session.user
         if params[:asset_id].present? || params[:mode].present? && params[:mode] != "props"
-          return render json: {error: "Watcher tokens can create new ingest cards only"}, status: :forbidden
+          render json: { error: "Watcher tokens can create new ingest cards only" }, status: :forbidden
         end
       rescue LightekIdentity::Oidc::Invalid
-        render json: {error: "Watcher login is no longer active"}, status: :unauthorized
+        render json: { error: "Watcher login is no longer active" }, status: :unauthorized
       end
 
       def pipeline_context

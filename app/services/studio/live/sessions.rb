@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module Studio
   module Live
     class Sessions
@@ -11,12 +12,12 @@ module Studio
       def self.find!(id, user)
         operation = scope.find(id)
         ::Gatekeeper::StudioLivePolicy.authorize!(user: user, operation: operation)
-        authorize_content!(operation,user)
+        authorize_content!(operation, user)
         operation
       end
-      def self.authorize_content!(operation,user)
+      def self.authorize_content!(operation, user)
         return unless %w[lightek simulcast].include?(operation.metadata["destination"])
-        access=LightekCommunity::Access.new(user:user,site_id:operation.studio_project.site_id)
+        access=LightekCommunity::Access.new(user: user, site_id: operation.studio_project.site_id)
         post=access.posts.find(operation.metadata.fetch("post_id"))
         access.participate!(post.community) if post.community
       end
@@ -33,7 +34,7 @@ module Studio
           raise Destination::Unavailable, "Configure your #{Destination.provider!(provider)[:label]} streaming destination first."
         end
         raise Encoder::Failure, "FFmpeg is not installed on the application server." unless Encoder.available?
-        raise ArgumentError,"A configured site is required for Lightek broadcasts." if %w[lightek simulcast].include?(destination) && !site
+        raise ArgumentError, "A configured site is required for Lightek broadcasts." if %w[lightek simulcast].include?(destination) && !site
         title = title.to_s.strip
         raise ArgumentError, "Enter a broadcast title of 1–120 characters." unless title.length.between?(1, 120)
         user.with_lock do
@@ -44,22 +45,22 @@ module Studio
           raise Busy, "The broadcaster is at capacity. Try again after another session ends." if scope.where(status: %w[draft connecting live]).count >= 2
           project = StudioProject.create!(owner: user, site: site, name: title, description: "Lightek browser broadcast")
           operation=StudioLiveOperation.create!(studio_project: project, platform: %w[test lightek simulcast channel_input].include?(destination) ? "lightek_streaming" : "tiktok", status: "draft", credential_ref: %w[test lightek channel_input].include?(destination) ? nil : Destination.slug(user, provider: provider),
-            metadata: {"broadcaster" => "browser_v1", "owner_id" => user.id, "destination" => destination, "title" => title})
+            metadata: { "broadcaster" => "browser_v1", "owner_id" => user.id, "destination" => destination, "title" => title })
           if %w[lightek simulcast].include?(destination)
-            access=LightekCommunity::Access.new(user:user,site_id:site&.id)
+            access=LightekCommunity::Access.new(user: user, site_id: site&.id)
             community=community_slug.present? ? access.community!(community_slug) : nil
             access.participate!(community) if community
-            LightekCommunity::Audience.authorize!(audience,profile:user.profile,super_admin:access.super_admin?)
-            LightekCommunity::Audience.compatible!(community,audience)
-            post=Post.create!(user:user,site:site,community:community,kind:"live",distribution:"lightek_streaming",title:title,audience:audience,
-              visibility:community&.visibility=="private" ? "community" : "public",request_key:"live-#{operation.id}",metadata:{"live_operation_id"=>operation.id})
-            operation.update!(metadata:operation.metadata.merge("post_id"=>post.id))
+            LightekCommunity::Audience.authorize!(audience, profile: user.profile, super_admin: access.super_admin?)
+            LightekCommunity::Audience.compatible!(community, audience)
+            post=Post.create!(user: user, site: site, community: community, kind: "live", distribution: "lightek_streaming", title: title, audience: audience,
+              visibility: community&.visibility=="private" ? "community" : "public", request_key: "live-#{operation.id}", metadata: { "live_operation_id"=>operation.id })
+            operation.update!(metadata: operation.metadata.merge("post_id"=>post.id))
           end
           operation
         end
       end
       def self.ticket(operation, user)
-        Rails.application.message_verifier("studio_live").generate({"operation_id" => operation.id, "user_id" => user.id}, purpose: "browser_broadcast", expires_in: 2.minutes)
+        Rails.application.message_verifier("studio_live").generate({ "operation_id" => operation.id, "user_id" => user.id }, purpose: "browser_broadcast", expires_in: 2.minutes)
       end
       def self.from_ticket!(ticket, user)
         data = Rails.application.message_verifier("studio_live").verified(ticket.to_s, purpose: "browser_broadcast")
@@ -67,12 +68,12 @@ module Studio
         find!(data.fetch("operation_id"), user)
       end
       def self.event!(operation, event, error = nil)
-        status = {"sending" => "live", "ended" => "ended", "failed" => "failed"}.fetch(event)
-        attrs = {status: status, updated_at: Time.current}
+        status = { "sending" => "live", "ended" => "ended", "failed" => "failed" }.fetch(event)
+        attrs = { status: status, updated_at: Time.current }
         attrs[:started_at] = Time.current if status == "live"
         attrs.merge!(ended_at: Time.current, error_message: error) if %w[ended failed].include?(status)
         scope.where(id: operation.id, status: %w[connecting live ending]).update_all(attrs)
-        Post.where(id:operation.metadata["post_id"],user_id:operation.metadata["owner_id"]).update_all(expires_at:24.hours.from_now) if %w[ended failed].include?(status)
+        Post.where(id: operation.metadata["post_id"], user_id: operation.metadata["owner_id"]).update_all(expires_at: 24.hours.from_now) if %w[ended failed].include?(status)
       end
     end
   end

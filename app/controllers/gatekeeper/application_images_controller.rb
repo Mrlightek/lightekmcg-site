@@ -22,18 +22,18 @@ module Gatekeeper
         end
         if params[:status] == "failed"
           template.update!(build_status: "failed", enabled: false) if template.build_status == "queued"
-          return render json: {template_id: template.id, status: template.build_status}
+          return render json: { template_id: template.id, status: template.build_status }
         end
         image = params.require(:image).to_s
         raise ArgumentError, "Build is not pending" unless template.build_status == "queued" ||
           (template.build_status == "ready" && template.image == image)
         template.update!(image: image, build_status: "ready", enabled: true)
       end
-      render json: {template_id: template.id}, status: :created
+      render json: { template_id: template.id }, status: :created
     rescue Hosting::GithubIdentity::Invalid
       head :unauthorized
     rescue ArgumentError, ActiveRecord::RecordInvalid => error
-      render json: {error: error.message}, status: :unprocessable_entity
+      render json: { error: error.message }, status: :unprocessable_entity
     end
   end
 end

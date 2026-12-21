@@ -1,7 +1,7 @@
 module AccountHierarchy
   extend ActiveSupport::Concern
   included do
-    validates :upstream_share_bps, numericality: {only_integer: true, greater_than_or_equal_to: 0, less_than_or_equal_to: 10_000}
+    validates :upstream_share_bps, numericality: { only_integer: true, greater_than_or_equal_to: 0, less_than_or_equal_to: 10_000 }
     validate :valid_account_parent
   end
 
@@ -9,7 +9,7 @@ module AccountHierarchy
     return [] unless id
     if defined?(LightekPeople::LifecycleAccess)
       return [] unless LightekPeople::LifecycleAccess.active?(self)
-      return [id] if role == 'white_label' && !LightekPeople::LifecycleAccess.agency_ready?(self)
+      return [ id ] if role == "white_label" && !LightekPeople::LifecycleAccess.agency_ready?(self)
     end
     descendant_account_ids
   end
@@ -17,8 +17,8 @@ module AccountHierarchy
   def descendant_account_ids
     return [] unless id
 
-    seen = [id]
-    frontier = [id]
+    seen = [ id ]
+    frontier = [ id ]
     until frontier.empty?
       frontier = User.where(agency_id: frontier).where.not(id: seen).pluck(:id)
       seen.concat(frontier)
@@ -27,7 +27,7 @@ module AccountHierarchy
   end
 
   def account_ancestors
-    seen = [id].compact
+    seen = [ id ].compact
     result = []
     cursor = agency
     while cursor
@@ -40,7 +40,7 @@ module AccountHierarchy
   end
 
   def account_branding_profile
-    ([self] + account_ancestors).filter_map(&:agency_profile).first
+    ([ self ] + account_ancestors).filter_map(&:agency_profile).first
   end
 
   private

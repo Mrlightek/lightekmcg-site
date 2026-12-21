@@ -13,7 +13,6 @@ RSpec.describe "shows/new", type: :view do
     render
 
     assert_select "form[action=?][method=?]", shows_path, "post" do
-
       assert_select "input[name=?]", "show[title]"
 
       assert_select "input[name=?]", "show[network]"

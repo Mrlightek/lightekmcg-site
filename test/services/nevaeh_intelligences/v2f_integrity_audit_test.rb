@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "test_helper"
 
 class NevaehV2fIntegrityAuditTest < ActiveSupport::TestCase
@@ -20,8 +21,8 @@ class NevaehV2fIntegrityAuditTest < ActiveSupport::TestCase
     t = Marlon::Ticket.create!(title: "V2F security", category: Marlon::TicketCategories.ids.first,
       priority: "medium", urgency: 5, status: "open")
     order = NevaehIntelligences::WorkOrder.template.merge("objective" => "Verify security",
-      "inputs" => {"name" => "V2F Proof"}, "acceptance_criteria" => ["Creation verified"],
-      "execution_policy" => {"environment" => Rails.env, "approval" => "gatekeeper"})
+      "inputs" => { "name" => "V2F Proof" }, "acceptance_criteria" => [ "Creation verified" ],
+      "execution_policy" => { "environment" => Rails.env, "approval" => "gatekeeper" })
     NevaehIntelligences::WorkOrder.attach!(ticket: t, attributes: order)
     t
   end
@@ -41,7 +42,7 @@ class NevaehV2fIntegrityAuditTest < ActiveSupport::TestCase
     c.update!(enabled: false)
     t = ticket!
     error = assert_raises(NevaehIntelligences::TicketExecution::InvalidTicket) do
-      NevaehIntelligences::TicketExecution.dispatch!(ticket: t, actor: actor, payload: {name: "V2F Proof"})
+      NevaehIntelligences::TicketExecution.dispatch!(ticket: t, actor: actor, payload: { name: "V2F Proof" })
     end
     assert_match(/Gatekeeper denied/, error.message)
     assert_nil t.reload.extra_fields.to_h.dig("nevaeh", "execution_status")
@@ -53,7 +54,7 @@ class NevaehV2fIntegrityAuditTest < ActiveSupport::TestCase
     capability!
     t = ticket!
     error = assert_raises(NevaehIntelligences::TicketExecution::InvalidTicket) do
-      NevaehIntelligences::TicketExecution.dispatch!(ticket: t, actor: actor, payload: {name: "Forged"})
+      NevaehIntelligences::TicketExecution.dispatch!(ticket: t, actor: actor, payload: { name: "Forged" })
     end
     assert_match(/payload differs/i, error.message)
     assert_nil t.reload.extra_fields.to_h.dig("nevaeh", "execution_status")
@@ -63,10 +64,10 @@ class NevaehV2fIntegrityAuditTest < ActiveSupport::TestCase
     capability!
     t = ticket!
     fields = t.extra_fields.to_h.deep_stringify_keys
-    fields["nevaeh"] = {"execution_status" => "dispatch_reserved", "reservation_id" => SecureRandom.uuid}
+    fields["nevaeh"] = { "execution_status" => "dispatch_reserved", "reservation_id" => SecureRandom.uuid }
     t.update!(extra_fields: fields)
     error = assert_raises(NevaehIntelligences::TicketExecution::InvalidTicket) do
-      NevaehIntelligences::TicketExecution.dispatch!(ticket: t, actor: actor, payload: {name: "V2F Proof"})
+      NevaehIntelligences::TicketExecution.dispatch!(ticket: t, actor: actor, payload: { name: "V2F Proof" })
     end
     assert_match(/already reserved/, error.message)
   end
@@ -79,11 +80,11 @@ class NevaehV2fIntegrityAuditTest < ActiveSupport::TestCase
     original = dispatch.method(:call)
     count = 0
     dispatch.define_singleton_method(:call) { |**_args| count += 1; raise IOError, "transport ambiguous" }
-    assert_raises(IOError) { NevaehIntelligences::TicketExecution.dispatch!(ticket: t, actor: user, payload: {name: "V2F Proof"}) }
+    assert_raises(IOError) { NevaehIntelligences::TicketExecution.dispatch!(ticket: t, actor: user, payload: { name: "V2F Proof" }) }
     assert_equal 1, count
     assert_equal "dispatch_uncertain", t.reload.extra_fields.to_h.dig("nevaeh", "execution_status")
     assert_raises(NevaehIntelligences::TicketExecution::InvalidTicket) do
-      NevaehIntelligences::TicketExecution.dispatch!(ticket: t, actor: user, payload: {name: "V2F Proof"})
+      NevaehIntelligences::TicketExecution.dispatch!(ticket: t, actor: user, payload: { name: "V2F Proof" })
     end
     assert_equal 1, count
   ensure

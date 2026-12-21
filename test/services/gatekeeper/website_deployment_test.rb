@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "test_helper"
 class GatekeeperWebsiteDeploymentTest < ActiveSupport::TestCase
   def with_stub(object, name, implementation)
@@ -48,7 +49,7 @@ class GatekeeperWebsiteDeploymentTest < ActiveSupport::TestCase
   test "registration and preview preserve unrelated node metadata without reading secrets" do
     owner = actor
     node = target
-    node.update!(metadata: {"preserved" => "yes"})
+    node.update!(metadata: { "preserved" => "yes" })
     deny_checkout = ->(**) { flunk "preview must not read Vault payloads" }
     with_stub(LightekVault::Service, :checkout!, deny_checkout) do
       2.times { Gatekeeper::WebsiteDeployment.register!(actor: owner, record: node, config: configuration(owner:)) }
@@ -82,7 +83,7 @@ class GatekeeperWebsiteDeploymentTest < ActiveSupport::TestCase
     request = ProvisioningRequest.create!(owner: admin, approval_status: "approved", execution_status: "ready", requested_node_count: 1)
     Gatekeeper::WebsiteDeployment.register!(actor: admin, record: request, config: configuration(owner: admin))
     with_stub(request, :executable?, -> { true }) do
-      with_stub(LightekVault::Service, :checkout!, ->(**) { {"owner_password" => String.new("test-password-123")} }) do
+      with_stub(LightekVault::Service, :checkout!, ->(**) { { "owner_password" => String.new("test-password-123") } }) do
         with_stub(Gatekeeper::WebsiteDnsPublication, :preflight!, ->(hostname:) {
           assert_equal "demo.example.test", hostname
           raise Godaddy::DnsService::ConfigurationError, "DNS access denied"
@@ -105,7 +106,7 @@ class GatekeeperWebsiteDeploymentTest < ActiveSupport::TestCase
     preflight_passed = false
     stopped = Class.new(StandardError)
     with_stub(request, :executable?, -> { true }) do
-      with_stub(LightekVault::Service, :checkout!, ->(**) { {"owner_password" => String.new("test-password-123")} }) do
+      with_stub(LightekVault::Service, :checkout!, ->(**) { { "owner_password" => String.new("test-password-123") } }) do
         with_stub(Gatekeeper::WebsiteDnsPublication, :preflight!, ->(hostname:) {
           assert_equal "demo.example.test", hostname
           preflight_passed = true
@@ -168,9 +169,9 @@ class GatekeeperWebsiteDeploymentTest < ActiveSupport::TestCase
       approval_status: "approved", execution_status: "succeeded", requested_node_count: 1)
     Gatekeeper::WebsiteDeployment.register!(actor: admin, record: request, config: configuration(owner: admin))
     with_stub(Gatekeeper::Compute::ProvisioningExecutionService, :call, ->(**) { flunk "retry allocated a duplicate" }) do
-      with_stub(Gatekeeper::Compute::NodeVerificationService, :call, ->(**) { {provider_status: "running"} }) do
-        with_stub(Gatekeeper::WebsiteDnsPublication, :call!, ->(**) { {"verified" => true} }) do
-          with_stub(Gatekeeper::WebsiteDeployment, :run!, ->(actor:, node:, domain:) { {node_id: node.id, domain:} }) do
+      with_stub(Gatekeeper::Compute::NodeVerificationService, :call, ->(**) { { provider_status: "running" } }) do
+        with_stub(Gatekeeper::WebsiteDnsPublication, :call!, ->(**) { { "verified" => true } }) do
+          with_stub(Gatekeeper::WebsiteDeployment, :run!, ->(actor:, node:, domain:) { { node_id: node.id, domain: } }) do
             result = Gatekeeper::WebsiteDeployment.provision_and_run!(actor: admin, request:, domain: "demo.example.test")
             assert_equal node.id, result[:node_id]
           end

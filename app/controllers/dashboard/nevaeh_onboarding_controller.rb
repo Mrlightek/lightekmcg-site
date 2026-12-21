@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 class Dashboard::NevaehOnboardingController < ApplicationController
-  layout 'dymond_dash/layouts/dymond_dash'
+  layout "dymond_dash/layouts/dymond_dash"
   protect_from_forgery with: :exception
   before_action :authorize_operator
 
@@ -15,18 +15,18 @@ class Dashboard::NevaehOnboardingController < ApplicationController
 
   def approve
     improvement.promote!(params[:id])
-    redirect_to dashboard_nevaeh_onboarding_path, notice: 'Approved for a controlled rollout.', status: :see_other
+    redirect_to dashboard_nevaeh_onboarding_path, notice: "Approved for a controlled rollout.", status: :see_other
   end
 
   def reject
     improvement.reject!(params[:id])
-    redirect_to dashboard_nevaeh_onboarding_path, notice: 'Playbook proposal declined.', status: :see_other
+    redirect_to dashboard_nevaeh_onboarding_path, notice: "Playbook proposal declined.", status: :see_other
   end
 
   private
 
   def authorize_operator
-    response.set_header('Cache-Control', 'private, no-store')
+    response.set_header("Cache-Control", "private, no-store")
     head :forbidden unless NevaehOnboarding::StandingAssignment.operator?(current_user) && Current.session.connect_delegation.blank?
   end
 

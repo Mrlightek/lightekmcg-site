@@ -14,7 +14,7 @@ class CreateMarlonBlueprintConcerns < ActiveRecord::Migration[7.1]
       t.timestamps
     end
 
-    add_index :marlon_blueprint_concerns, [:feature_id, :key], unique: true,
+    add_index :marlon_blueprint_concerns, [ :feature_id, :key ], unique: true,
       name: "idx_marlon_concerns_feature_key"
   end
 end

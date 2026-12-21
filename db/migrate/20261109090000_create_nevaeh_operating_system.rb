@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 class CreateNevaehOperatingSystem < ActiveRecord::Migration[8.0]
   def change
     create_table :nevaeh_os_actions do |t|
@@ -28,7 +29,7 @@ class CreateNevaehOperatingSystem < ActiveRecord::Migration[8.0]
       t.string :title, null: false
       t.text :body, null: false
       t.string :sha256, null: false
-      t.string :status, null: false, default: 'draft' 
+      t.string :status, null: false, default: 'draft'
       t.timestamps
     end
     create_table :nevaeh_os_agents do |t|
@@ -41,7 +42,7 @@ class CreateNevaehOperatingSystem < ActiveRecord::Migration[8.0]
       t.string :birth_place
       t.timestamps
     end
-    add_index :nevaeh_os_actions, [:user_id, :request_key], unique: true
-    add_index :nevaeh_os_consents, [:user_id, :category], unique: true
+    add_index :nevaeh_os_actions, [ :user_id, :request_key ], unique: true
+    add_index :nevaeh_os_consents, [ :user_id, :category ], unique: true
   end
 end

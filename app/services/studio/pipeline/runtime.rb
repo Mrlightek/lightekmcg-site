@@ -10,8 +10,8 @@ module Studio
       def self.blender!(root, script, arguments, role:, timeout:)
         executable = Rails.env.production? ? "blender" : ENV.fetch("BLENDER_BIN", "blender")
         worker_scripts = Rails.env.production? ? "/pipeline" : Rails.root.join(SCRIPTS).to_s
-        command = [executable, "--background", "--factory-startup", "--disable-autoexec", "--threads", "2",
-          "--python-exit-code", "1", "--python", File.join(worker_scripts, script), "--", *arguments]
+        command = [ executable, "--background", "--factory-startup", "--disable-autoexec", "--threads", "2",
+          "--python-exit-code", "1", "--python", File.join(worker_scripts, script), "--", *arguments ]
         run!(root, command, role: role, timeout: timeout)
       end
 

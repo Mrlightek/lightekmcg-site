@@ -23,7 +23,7 @@ module Lightek
       end
 
       terminal = io.tty? && env["TERM"] != "dumb"
-      rows, columns = terminal ? size(io, env) : [0, 0]
+      rows, columns = terminal ? size(io, env) : [ 0, 0 ]
       color = terminal ? color_mode(io, env) : nil
       if columns >= 79 && rows >= 22
         full = columns >= 99 && rows >= 31
@@ -45,12 +45,12 @@ module Lightek
     end
 
     def size(io, env)
-      rows, columns = io.respond_to?(:winsize) ? io.winsize : [0, 0]
+      rows, columns = io.respond_to?(:winsize) ? io.winsize : [ 0, 0 ]
       rows = dimension(rows, env["LINES"], 24)
       columns = dimension(columns, env["COLUMNS"], 80)
-      [rows, columns]
+      [ rows, columns ]
     rescue SystemCallError, IOError
-      [dimension(nil, env["LINES"], 24), dimension(nil, env["COLUMNS"], 80)]
+      [ dimension(nil, env["LINES"], 24), dimension(nil, env["COLUMNS"], 80) ]
     end
 
     def dimension(value, fallback, default)
@@ -83,33 +83,33 @@ module Lightek
       # If art is absent/corrupt, preserve a complete, safe monochrome panel.
       color = nil unless portrait
       portrait ||= mono_portrait(art_width, height)
-      edge = color ? ["╭", "╮", "╰", "╯", "─", "│"] : ["+", "+", "+", "+", "-", "|"]
+      edge = color ? [ "╭", "╮", "╰", "╯", "─", "│" ] : [ "+", "+", "+", "+", "-", "|" ]
       tl, tr, bl, br, horizontal, vertical = edge
       border = ->(text) { paint(text, color, 67) }
       right_width = width - art_width - 7
       right = [
-        ["L I G H T E K", 81, true],
-        ["Business Operating System", 255, false],
-        ["", 250, false],
-        ["GATEKEEPER", 255, true],
-        ["Infrastructure & policy enforcement", 250, false],
-        ["", 250, false],
-        ["NEVAEH", 255, true],
-        ["Native reasoning & orchestration", 250, false],
-        ["", 250, false],
-        [horizontal * [right_width - 2, 38].min, 67, false],
-        ["ENVIRONMENT   #{environment}", 255, false],
-        ["LLM           #{setting}", 255, false],
-        ["SERVICES      Rails + Sidekiq", 255, false],
-        ["", 250, false],
-        ["STARTING      Readiness not verified", 81, true],
-        [MOTTO, 250, false]
+        [ "L I G H T E K", 81, true ],
+        [ "Business Operating System", 255, false ],
+        [ "", 250, false ],
+        [ "GATEKEEPER", 255, true ],
+        [ "Infrastructure & policy enforcement", 250, false ],
+        [ "", 250, false ],
+        [ "NEVAEH", 255, true ],
+        [ "Native reasoning & orchestration", 250, false ],
+        [ "", 250, false ],
+        [ horizontal * [ right_width - 2, 38 ].min, 67, false ],
+        [ "ENVIRONMENT   #{environment}", 255, false ],
+        [ "LLM           #{setting}", 255, false ],
+        [ "SERVICES      Rails + Sidekiq", 255, false ],
+        [ "", 250, false ],
+        [ "STARTING      Readiness not verified", 81, true ],
+        [ MOTTO, 250, false ]
       ]
       offset = (height - right.length) / 2
-      lines = [border.call(tl + horizontal * (width - 2) + tr)]
+      lines = [ border.call(tl + horizontal * (width - 2) + tr) ]
       height.times do |i|
         item = i >= offset ? right[i - offset] : nil
-        content, shade, bold = item || ["", 250, false]
+        content, shade, bold = item || [ "", 250, false ]
         right_cell = paint(content[0, right_width].ljust(right_width), color, shade, bold: bold)
         lines << "#{border.call(vertical)}#{paint(" ", color, 67)}#{portrait[i]}#{paint("   ", color, 67)}#{right_cell}#{paint(" ", color, 67)}#{border.call(vertical)}"
       end

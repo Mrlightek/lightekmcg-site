@@ -1,5 +1,6 @@
 # frozen_string_literal: true
-require 'csv'
+
+require "csv"
 class Dashboard::CommercePayoutsController < Dashboard::CommerceBaseController
   include LightekIdentity::SensitiveSession
   before_action :require_sensitive_session!
@@ -9,10 +10,10 @@ class Dashboard::CommercePayoutsController < Dashboard::CommerceBaseController
     if LightekReservations::Federation::Client.config(@site) && @site.tenant == current_user
       begin
         LightekReservations::Federation::Client.new(@site).synchronize_payouts!(merchant: current_user)
-        @payout_status = {state: current_user.reload.stripe_connect_ready? ? 'ready' : 'needs_information'}
+        @payout_status = { state: current_user.reload.stripe_connect_ready? ? "ready" : "needs_information" }
       rescue LightekReservations::Federation::Client::Unavailable
-        @payout_status = {state: 'unavailable'}
-        flash.now[:alert] = 'Payout status could not be verified. Please retry.'
+        @payout_status = { state: "unavailable" }
+        flash.now[:alert] = "Payout status could not be verified. Please retry."
       end
     end
     @payout_status ||= LightekPayments::PayoutAccounts.status(current_user) if @site.tenant == current_user
@@ -22,7 +23,7 @@ class Dashboard::CommercePayoutsController < Dashboard::CommerceBaseController
   end
 
   def ledger
-    response.headers['Cache-Control'] = 'private, no-store'
+    response.headers["Cache-Control"] = "private, no-store"
     @site = LightekSettings::WebsiteIdentity.sites_for(current_user).find(params.require(:site_id))
     raise ActiveRecord::RecordNotFound unless @site.tenant == current_user
 
@@ -45,7 +46,7 @@ class Dashboard::CommercePayoutsController < Dashboard::CommerceBaseController
     if LightekReservations::Federation::Client.config(@site)
       client = LightekReservations::Federation::Client.new(@site)
       receipt = client.synchronize_payouts!(merchant: current_user)
-      return redirect_to client.commerce_finance_url(site_id: receipt['ledger_site_id']), allow_other_host: true
+      return redirect_to client.commerce_finance_url(site_id: receipt["ledger_site_id"]), allow_other_host: true
     end
 
     if params[:from].present? || params[:through].present? || request.format.csv?
@@ -57,22 +58,22 @@ class Dashboard::CommercePayoutsController < Dashboard::CommerceBaseController
       csv = CSV.generate do |output|
         output << %w[row_type payout_id arrival_date payout_status reconciliation_status transaction_id category order_id gross_cents fee_cents net_cents currency]
         service.each_payout(from: @from, through: @through) do |payout|
-          context = [payout.id, Time.at(payout.arrival_date).utc.to_date, safe_csv_label(payout.status),
-            safe_csv_label(payout.reconciliation_status)]
-          output << ['payout', *context, nil, nil, nil, nil, nil, payout.amount, payout.currency]
+          context = [ payout.id, Time.at(payout.arrival_date).utc.to_date, safe_csv_label(payout.status),
+            safe_csv_label(payout.reconciliation_status) ]
+          output << [ "payout", *context, nil, nil, nil, nil, nil, payout.amount, payout.currency ]
           service.each_transaction(payout) do |row|
-            output << ['transaction', *context, row[:id], safe_csv_label(row[:category]), row[:order]&.id,
-              row[:gross_cents], row[:fee_cents], row[:net_cents], row[:currency]]
+            output << [ "transaction", *context, row[:id], safe_csv_label(row[:category]), row[:order]&.id,
+              row[:gross_cents], row[:fee_cents], row[:net_cents], row[:currency] ]
           end
         end
       end
-      return send_data csv, filename: "bank-deposits-#{@from}-#{@through}.csv", type: 'text/csv'
+      return send_data csv, filename: "bank-deposits-#{@from}-#{@through}.csv", type: "text/csv"
     end
 
     @payouts = service.list(after: params[:after], from: @from, through: @through)
   rescue LightekCommerce::BankDeposits::Unavailable, LightekReservations::Federation::Client::Unavailable => error
     flash.now[:alert] = error.message
-    render :bank_deposits, formats: [:html], status: :unprocessable_entity
+    render :bank_deposits, formats: [ :html ], status: :unprocessable_entity
   end
 
   def bank_deposit
@@ -85,11 +86,11 @@ class Dashboard::CommercePayoutsController < Dashboard::CommerceBaseController
         csv = CSV.generate do |output|
           output << %w[payout_id transaction_id category order_id gross_cents fee_cents net_cents currency]
           service.each_transaction(@deposit.fetch(:payout)) do |row|
-            output << [@deposit.fetch(:payout).id, row[:id], safe_csv_label(row[:category]), row[:order]&.id,
-              row[:gross_cents], row[:fee_cents], row[:net_cents], row[:currency]]
+            output << [ @deposit.fetch(:payout).id, row[:id], safe_csv_label(row[:category]), row[:order]&.id,
+              row[:gross_cents], row[:fee_cents], row[:net_cents], row[:currency] ]
           end
         end
-        send_data csv, filename: "bank-deposit-#{@deposit.fetch(:payout).id}.csv", type: 'text/csv'
+        send_data csv, filename: "bank-deposit-#{@deposit.fetch(:payout).id}.csv", type: "text/csv"
       end
     end
   rescue LightekCommerce::BankDeposits::Unavailable => error
@@ -101,12 +102,12 @@ class Dashboard::CommercePayoutsController < Dashboard::CommerceBaseController
     if LightekReservations::Federation::Client.config(@site)
       client = LightekReservations::Federation::Client.new(@site)
       receipt = client.synchronize_payouts!(merchant: current_user)
-      return redirect_to client.commerce_finance_url(site_id: receipt['ledger_site_id'], disputes: true), allow_other_host: true
+      return redirect_to client.commerce_finance_url(site_id: receipt["ledger_site_id"], disputes: true), allow_other_host: true
     end
 
     scope = LightekCommerce::DisputeCase.where(order: LightekCommerce::Order.visible.where(site: @site))
-    scope = scope.where(status: LightekCommerce::MerchantDisputes::RESPONDABLE) if params[:needs_response] == '1'
-    scope = scope.where('id < ?', params[:after].to_i) if params[:after].present?
+    scope = scope.where(status: LightekCommerce::MerchantDisputes::RESPONDABLE) if params[:needs_response] == "1"
+    scope = scope.where("id < ?", params[:after].to_i) if params[:after].present?
     @cases = scope.includes(:order).order(id: :desc).limit(51).to_a
     if @cases.size > 50
       @cases.pop
@@ -123,28 +124,28 @@ class Dashboard::CommercePayoutsController < Dashboard::CommerceBaseController
 
     LightekCommerce::DisputeHistoryJob.perform_later(@site.id, current_user.id)
     redirect_to dashboard_commerce_disputes_path(site_id: @site.id),
-      notice: 'Dispute history is being checked. Refresh this page for updates.', status: :see_other
+      notice: "Dispute history is being checked. Refresh this page for updates.", status: :see_other
   end
 
   def disputes
     load_merchant_order
-    if @order.payment_provider == 'network'
+    if @order.payment_provider == "network"
       client = LightekCommerce::NetworkCheckout.client(@order)
       links = client.request("commerce/orders/#{@order.network_reference}")
       if @order.network_invoice_reference.present?
-        invoice = Array(links['invoices']).find { |row| row['reference'] == @order.network_invoice_reference }
-        links = invoice&.fetch('order') || {}
+        invoice = Array(links["invoices"]).find { |row| row["reference"] == @order.network_invoice_reference }
+        links = invoice&.fetch("order") || {}
       end
-      raise ActiveRecord::RecordNotFound unless links['ledger_order_id'].present?
+      raise ActiveRecord::RecordNotFound unless links["ledger_order_id"].present?
 
-      return redirect_to client.commerce_finance_url(site_id: links['ledger_site_id'],
-        order_id: links['ledger_order_id']), allow_other_host: true
+      return redirect_to client.commerce_finance_url(site_id: links["ledger_site_id"],
+        order_id: links["ledger_order_id"]), allow_other_host: true
     end
 
     @disputes = dispute_service.list
   rescue LightekCommerce::MerchantDisputes::Unavailable, LightekPayments::PayoutAccounts::Unavailable,
     LightekReservations::Federation::Client::Unavailable, ::Stripe::StripeError
-    flash.now[:alert] = 'The order’s disputes are temporarily unavailable.'
+    flash.now[:alert] = "The order’s disputes are temporarily unavailable."
     render :disputes, status: :unprocessable_entity
   end
 
@@ -157,9 +158,9 @@ class Dashboard::CommercePayoutsController < Dashboard::CommerceBaseController
       {}
     end
     dispute_service.respond!(id: params[:dispute_id], evidence: params[:merchant_dispute_evidence],
-      confirmed: params[:confirm_submission] == '1', attachments: attachments)
+      confirmed: params[:confirm_submission] == "1", attachments: attachments)
     redirect_to dashboard_commerce_order_disputes_path(site_id: @site.id, order_id: @order.id),
-      notice: 'Response sent to the payment processor.', status: :see_other
+      notice: "Response sent to the payment processor.", status: :see_other
   rescue LightekCommerce::MerchantDisputes::Unavailable, LightekPayments::PayoutAccounts::Unavailable => error
     redirect_to dashboard_commerce_order_disputes_path(site_id: @site.id, order_id: @order.id),
       alert: error.message, status: :see_other
@@ -169,19 +170,19 @@ class Dashboard::CommercePayoutsController < Dashboard::CommerceBaseController
     site = LightekSettings::WebsiteIdentity.sites_for(current_user).find(params.require(:site_id))
     raise ActiveRecord::RecordNotFound unless site.tenant == current_user
     cadence = params.require(:cadence)
-    raise ArgumentError, 'Choose weekly or every two weeks' unless %w[weekly biweekly].include?(cadence)
+    raise ArgumentError, "Choose weekly or every two weeks" unless %w[weekly biweekly].include?(cadence)
     if LightekReservations::Federation::Client.config(site)
       client = LightekReservations::Federation::Client.new(site)
-      client.request('payouts', method: :patch, body: {cadence: cadence, enabled: params[:enabled] == '1', merchant_chain: LightekCommerce::NetworkCheckout.chain(site), store_name: site.name})
+      client.request("payouts", method: :patch, body: { cadence: cadence, enabled: params[:enabled] == "1", merchant_chain: LightekCommerce::NetworkCheckout.chain(site), store_name: site.name })
       client.synchronize_payouts!(merchant: current_user)
-      return redirect_to dashboard_commerce_payouts_path(site_id: site.id), notice: 'Your network payout preference has been saved.'
+      return redirect_to dashboard_commerce_payouts_path(site_id: site.id), notice: "Your network payout preference has been saved."
     end
     schedule = LightekCommerce::PayoutSchedule.for!(current_user)
     schedule.with_lock do
-      schedule.update!(cadence: cadence, enabled: params[:enabled] == '1',
-        next_run_at: Time.current + (cadence == 'weekly' ? 7 : 14).days)
+      schedule.update!(cadence: cadence, enabled: params[:enabled] == "1",
+        next_run_at: Time.current + (cadence == "weekly" ? 7 : 14).days)
     end
-    redirect_to dashboard_commerce_payouts_path(site_id: params.require(:site_id)), notice: 'Your payout preference has been saved.'
+    redirect_to dashboard_commerce_payouts_path(site_id: params.require(:site_id)), notice: "Your payout preference has been saved."
   rescue ArgumentError, LightekReservations::Federation::Client::Unavailable => error
     redirect_to dashboard_commerce_payouts_path(site_id: params[:site_id]), alert: error.message
   end
@@ -204,15 +205,15 @@ class Dashboard::CommercePayoutsController < Dashboard::CommerceBaseController
     raise ArgumentError unless value.is_a?(String) && value.match?(/\A\d{4}-\d{2}-\d{2}\z/)
     Date.iso8601(value)
   rescue ArgumentError
-    raise LightekCommerce::BankDeposits::Unavailable, 'Choose a valid start and end date.'
+    raise LightekCommerce::BankDeposits::Unavailable, "Choose a valid start and end date."
   end
 
   def safe_csv_label(value)
-    value.to_s[/\A[a-z0-9_]+\z/] || 'other'
+    value.to_s[/\A[a-z0-9_]+\z/] || "other"
   end
 
   def load_merchant_site
-    response.headers['Cache-Control'] = 'private, no-store'
+    response.headers["Cache-Control"] = "private, no-store"
     @site = LightekSettings::WebsiteIdentity.sites_for(current_user).find(params.require(:site_id))
     raise ActiveRecord::RecordNotFound unless @site.tenant == current_user
   end

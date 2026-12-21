@@ -8,6 +8,6 @@ class CreatePressContacts < ActiveRecord::Migration[8.0]
       t.boolean :suppressed, null: false, default: false
       t.timestamps
     end
-    add_index :lightek_press_contacts, [:site_id, :email], unique: true
+    add_index :lightek_press_contacts, [ :site_id, :email ], unique: true
   end
 end

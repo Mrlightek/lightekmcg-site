@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 class RegistrationsController < ApplicationController
   allow_unauthenticated_access only: %i[new create]
   skip_authorization_check
@@ -25,7 +26,7 @@ class RegistrationsController < ApplicationController
     end
     if saved
       if signup_request && respond_to?(:record_platform_experiment, true)
-        record_platform_experiment('member_signup', signup_request, site: @signup_site)
+        record_platform_experiment("member_signup", signup_request, site: @signup_site)
       end
       begin
         LightekPwa::MemberSignupJob.perform_later(@signup_site.id, @user.id) if platform_signup
@@ -40,7 +41,7 @@ class RegistrationsController < ApplicationController
   end
   private
   def load_signup_site
-    return unless session[:return_to_after_authenticating].to_s.start_with?('/lightek/')
+    return unless session[:return_to_after_authenticating].to_s.start_with?("/lightek/")
 
     site = LightekPwa::SiteContext.resolve(request.host)
     @signup_site = site if LightekPwa::Policy.platform_operator(site).present?
@@ -48,7 +49,7 @@ class RegistrationsController < ApplicationController
 
   def pwa_return_destination
     target = params[:return_to].to_s
-    if target.start_with?('/lightek/index.html#/') && !target.match?(/[\r\n\\]/)
+    if target.start_with?("/lightek/index.html#/") && !target.match?(/[\r\n\\]/)
       session[:return_to_after_authenticating] = target
     end
   end

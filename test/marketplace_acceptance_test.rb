@@ -23,9 +23,9 @@ module MarketplaceTestData
       password: "Marketplace-acceptance-2026!", password_confirmation: "Marketplace-acceptance-2026!")
   end
   def product_values(overrides = {})
-    {name: "Business Website #{SecureRandom.hex(3)}", description: "A home for your business.",
+    { name: "Business Website #{SecureRandom.hex(3)}", description: "A home for your business.",
       category: "cloud", billing: "monthly", price: "29.00", setup_fee: "5.00", trial_days: 0,
-      delivery: "manual", position: 0, welcome: "Welcome to Lightek."}.merge(overrides)
+      delivery: "manual", position: 0, welcome: "Welcome to Lightek." }.merge(overrides)
   end
   def connect_marketplace_service(feature, active: true)
     LightekMarketplace::CustomerService.create!(name: feature.name,
@@ -58,11 +58,11 @@ class MarketplaceAcceptanceTest < ActionDispatch::IntegrationTest
   end
   test "real products show canonical billing amounts and category filters" do
     listing = create_marketplace_product
-    get "/marketplace", params: {category: "cloud"}
+    get "/marketplace", params: { category: "cloud" }
     assert_response :success
     assert_select "h3", text: listing.title
     assert_select ".lm-price", /29/
-    get "/marketplace", params: {category: "finance"}
+    get "/marketplace", params: { category: "finance" }
     assert_select "h3", text: listing.title, count: 0
     get "/marketplace/#{listing.id}"
     assert_response :success
@@ -73,9 +73,9 @@ class MarketplaceAcceptanceTest < ActionDispatch::IntegrationTest
     get "/marketplace/#{listing.id}"
     assert_response :not_found
     get "/dashboard/marketplace/listings/#{listing.id}/preview"
-    assert_includes [302, 303, 401, 403], response.status
+    assert_includes [ 302, 303, 401, 403 ], response.status
     get "/dashboard/marketplace"
-    assert_includes [302, 303, 401, 403], response.status
+    assert_includes [ 302, 303, 401, 403 ], response.status
   end
   test "legacy HTML redirects and JSON route remains" do
     get "/catalogs"
@@ -86,11 +86,11 @@ class MarketplaceAcceptanceTest < ActionDispatch::IntegrationTest
     sign_in("client")
     get "/dashboard/marketplace/listings/new"
     assert_response :forbidden
-    assert_no_difference ["DymondBank::Offer.count", "DymondBank::SubscriptionPlan.count", "DymondCatalog::MarketplaceListing.count"] do
-      post "/dashboard/marketplace/listings", params: {marketplace_product: product_values, commit_action: "publish"}
+    assert_no_difference [ "DymondBank::Offer.count", "DymondBank::SubscriptionPlan.count", "DymondCatalog::MarketplaceListing.count" ] do
+      post "/dashboard/marketplace/listings", params: { marketplace_product: product_values, commit_action: "publish" }
     end
     assert_response :forbidden
-    patch "/dashboard/marketplace/listings/0", params: {marketplace_product: product_values, commit_action: "publish"}
+    patch "/dashboard/marketplace/listings/0", params: { marketplace_product: product_values, commit_action: "publish" }
     assert_response :forbidden
   end
   test "super admin creates pricing and delivery without selecting an existing offer" do
@@ -103,15 +103,15 @@ class MarketplaceAcceptanceTest < ActionDispatch::IntegrationTest
     assert_select "select[name*='offer_id']", 0
     assert_difference "DymondCatalog::MarketplaceListing.count", 1 do
       assert_difference "DymondBank::Offer.count", 1 do
-        post "/dashboard/marketplace/listings", params: {marketplace_product: product_values, commit_action: "publish"}
+        post "/dashboard/marketplace/listings", params: { marketplace_product: product_values, commit_action: "publish" }
       end
     end
     assert_redirected_to "/dashboard/marketplace"
   end
   test "validation errors keep entered values and do not create billing records" do
     sign_in("super_admin")
-    assert_no_difference ["DymondBank::Offer.count", "DymondBank::SubscriptionPlan.count"] do
-      post "/dashboard/marketplace/listings", params: {marketplace_product: product_values(price: "-9"), commit_action: "publish"}
+    assert_no_difference [ "DymondBank::Offer.count", "DymondBank::SubscriptionPlan.count" ] do
+      post "/dashboard/marketplace/listings", params: { marketplace_product: product_values(price: "-9"), commit_action: "publish" }
     end
     assert_response :unprocessable_entity
     assert_select "[role='alert']", /non-negative/
@@ -156,7 +156,7 @@ class MarketplaceProductWorkflowTest < ActiveSupport::TestCase
     listing = create_marketplace_product
     old = listing.offer
     original_plan = old.subscription_plan
-    form = LightekMarketplace::ProductForm.new(listing: listing, attributes: {price: "39.00"})
+    form = LightekMarketplace::ProductForm.new(listing: listing, attributes: { price: "39.00" })
     assert form.save(publish: true, actor: marketplace_actor), form.errors.full_messages.join("; ")
     assert_not_equal old.id, listing.reload.offer_id
     assert_equal 2900, original_plan.reload.price_monthly_cents
@@ -165,14 +165,14 @@ class MarketplaceProductWorkflowTest < ActiveSupport::TestCase
   end
   test "stale edits do not replace newer product pricing" do
     listing = create_marketplace_product
-    stale = LightekMarketplace::ProductForm.new(listing: listing, attributes: {revision: 0, price: "99"})
+    stale = LightekMarketplace::ProductForm.new(listing: listing, attributes: { revision: 0, price: "99" })
     assert_not stale.save(publish: true, actor: marketplace_actor)
     assert_equal 2900, listing.reload.offer.subscription_plan.price_monthly_cents
   end
   test "invalid amount precision or unsupported delivery rolls back all billing writes" do
-    [{price: "1.999"}, {price: "NaN"}, {delivery: "unknown"}, {delivery: "website", billing: "once"}].each do |values|
+    [ { price: "1.999" }, { price: "NaN" }, { delivery: "unknown" }, { delivery: "website", billing: "once" } ].each do |values|
       form = LightekMarketplace::ProductForm.new(attributes: product_values(values))
-      assert_no_difference ["DymondBank::Offer.count", "DymondBank::SubscriptionPlan.count"] do
+      assert_no_difference [ "DymondBank::Offer.count", "DymondBank::SubscriptionPlan.count" ] do
         assert_not form.save(publish: true, actor: marketplace_actor)
       end
     end
@@ -279,12 +279,12 @@ class MarketplaceBusinessWorkflowTest < ActionDispatch::IntegrationTest
   test "one product provides monthly and yearly prices at checkout" do
     listing = create_marketplace_product(billing: "both", monthly_price: "29.00", annual_price: "290.00")
     assert_equal %w[annual monthly], Array(listing.offer.available_intervals).map(&:to_s).sort
-    get "/marketplace/#{listing.id}", params: {interval: "monthly"}
+    get "/marketplace/#{listing.id}", params: { interval: "monthly" }
     assert_response :success
     assert_select "option[value='annual']", 1
     assert_select "a[href*='interval=monthly']", 1
     assert_match /29/, response.body
-    get "/marketplace/#{listing.id}", params: {interval: "annual"}
+    get "/marketplace/#{listing.id}", params: { interval: "annual" }
     assert_response :success
     assert_select "a[href*='interval=annual']", 1
     assert_match /290/, response.body
@@ -294,9 +294,9 @@ class MarketplaceBusinessWorkflowTest < ActionDispatch::IntegrationTest
   test "four step editor works through ordinary requests without creating intermediate billing records" do
     login_as
     values = product_values(billing: "both", monthly_price: "49.00", annual_price: "490.00")
-    assert_no_difference ["DymondBank::Offer.count", "DymondBank::SubscriptionPlan.count", "DymondCatalog::MarketplaceListing.count"] do
-      [0, 1, 2].each do |step|
-        post "/dashboard/marketplace/listings", params: {marketplace_product: values, editor_step: step, commit_action: "next"}
+    assert_no_difference [ "DymondBank::Offer.count", "DymondBank::SubscriptionPlan.count", "DymondCatalog::MarketplaceListing.count" ] do
+      [ 0, 1, 2 ].each do |step|
+        post "/dashboard/marketplace/listings", params: { marketplace_product: values, editor_step: step, commit_action: "next" }
         assert_response :success
         assert_select "[data-current-step='#{step + 1}']", 1
         assert_select "[data-current-step]", 1
@@ -304,24 +304,24 @@ class MarketplaceBusinessWorkflowTest < ActionDispatch::IntegrationTest
       end
     end
     assert_difference "DymondCatalog::MarketplaceListing.count", 1 do
-      post "/dashboard/marketplace/listings", params: {marketplace_product: values, editor_step: 3, commit_action: "publish"}
+      post "/dashboard/marketplace/listings", params: { marketplace_product: values, editor_step: 3, commit_action: "publish" }
     end
     assert_redirected_to "/dashboard/marketplace"
   end
   test "admin creates and renames groups and storefront navigation follows" do
     login_as
     name = "Learning #{SecureRandom.hex(4)}"
-    post "/dashboard/marketplace/groups", params: {product_group: {name: name, description: "Learning products", position: 5, active: true}}
+    post "/dashboard/marketplace/groups", params: { product_group: { name: name, description: "Learning products", position: 5, active: true } }
     assert_redirected_to "/dashboard/marketplace/groups"
     group = LightekMarketplace::ProductGroup.find_by!(name: name)
     get "/marketplace"
     assert_select "nav[aria-label='Service categories'] a", text: name
     listing = create_marketplace_product(category: group.key)
-    patch "/dashboard/marketplace/groups/#{group.id}", params: {product_group: {name: "Learning & Courses", active: true}}
+    patch "/dashboard/marketplace/groups/#{group.id}", params: { product_group: { name: "Learning & Courses", active: true } }
     assert_redirected_to "/dashboard/marketplace/groups"
     assert_equal group.key, listing.reload.category
     assert_equal "Learning & Courses", DymondCatalog::MarketplaceListing.category_labels.fetch(group.key)
-    patch "/dashboard/marketplace/groups/#{group.id}", params: {product_group: {active: false}}
+    patch "/dashboard/marketplace/groups/#{group.id}", params: { product_group: { active: false } }
     assert_response :unprocessable_entity
     assert group.reload.active?
   end
@@ -332,14 +332,14 @@ class MarketplaceBusinessWorkflowTest < ActionDispatch::IntegrationTest
       assert_response :forbidden
     end
     assert_no_difference "LightekMarketplace::ProductGroup.count" do
-      post "/dashboard/marketplace/groups", params: {product_group: {name: "Unauthorized"}}
+      post "/dashboard/marketplace/groups", params: { product_group: { name: "Unauthorized" } }
     end
     assert_response :forbidden
   end
   test "raw features never populate the product application chooser" do
     feature = Marlon::Feature.create!(key: "internal_#{SecureRandom.hex(4)}", name: "Internal feature must stay out", active: true)
     login_as
-    post "/dashboard/marketplace/listings", params: {marketplace_product: product_values(delivery: "access"), editor_step: 2, commit_action: "refresh"}
+    post "/dashboard/marketplace/listings", params: { marketplace_product: product_values(delivery: "access"), editor_step: 2, commit_action: "refresh" }
     assert_response :success
     assert_select "select[name='marketplace_product[service_id]'] option", text: feature.name, count: 0
     draft = connect_marketplace_service(feature, active: false)
@@ -347,7 +347,7 @@ class MarketplaceBusinessWorkflowTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_match /Draft connection/, response.body
     draft.update!(active: true)
-    post "/dashboard/marketplace/listings", params: {marketplace_product: product_values(delivery: "access", service_id: draft.id), editor_step: 2, commit_action: "refresh"}
+    post "/dashboard/marketplace/listings", params: { marketplace_product: product_values(delivery: "access", service_id: draft.id), editor_step: 2, commit_action: "refresh" }
     assert_response :success
     assert_select "select[name='marketplace_product[service_id]'] option", text: draft.name
     assert_match /Customer opens:/, response.body

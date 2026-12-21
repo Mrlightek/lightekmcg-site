@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module LightekCommerce
   class FulfillmentMailer < ApplicationMailer
     def fulfilled(order_id)

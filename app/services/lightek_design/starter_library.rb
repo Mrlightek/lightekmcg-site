@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "json"
 require "nokogiri"
 
@@ -11,7 +12,7 @@ module LightekDesign
     def manifests
       @manifests ||= directory.join("manifests").glob("*.json").sort.to_h do |file|
         manifest = JSON.parse(file.read)
-        [manifest.fetch("template"), manifest]
+        [ manifest.fetch("template"), manifest ]
       end.freeze
     end
     def fetch(key) = manifests.fetch(key.to_s)
@@ -26,22 +27,22 @@ module LightekDesign
         end
         doc.css("[data-section]").to_h do |node|
           section_key = node["id"].presence || node["data-section"]
-          [section_key, node.to_html]
+          [ section_key, node.to_html ]
         end.freeze
       end
     end
     def source(key, section_key) = section_sources(key).fetch(section_key.to_s)
     def content_for(html)
       fragment = Nokogiri::HTML5.fragment(html)
-      {"copy" => HtmlDocument.text_nodes(fragment).map(&:text),
+      { "copy" => HtmlDocument.text_nodes(fragment).map(&:text),
         "links" => fragment.css("a[href]").map { |node| node["href"] },
-        "images" => fragment.css("img,[data-img]").map { |node| node["src"].to_s }}
+        "images" => fragment.css("img,[data-img]").map { |node| node["src"].to_s } }
     end
     def normalize_data(raw)
       raise ArgumentError, "Invalid starter content" unless raw.is_a?(Hash)
       key, section_key = raw.values_at("template_key", "section_key").map(&:to_s)
       source(key, section_key)
-      result = {"template_key" => key, "section_key" => section_key}
+      result = { "template_key" => key, "section_key" => section_key }
       %w[copy links images].each do |field|
         values = raw[field] || []
         raise ArgumentError, "Starter fields support up to 500 values" unless values.is_a?(Array) && values.length <= 500
@@ -54,20 +55,20 @@ module LightekDesign
     def designs
       @designs ||= manifests.to_h do |key, manifest|
         tokens = manifest.fetch("theme").fetch("tokens")
-        definition = {"name" => manifest.dig("meta", "brand"), "description" => manifest.dig("meta", "description"),
+        definition = { "name" => manifest.dig("meta", "brand"), "description" => manifest.dig("meta", "description"),
           "starter" => true, "industry" => manifest.fetch("industry"), "base_design" => "plain", "version" => 1,
-          "fonts" => {"font_sans" => tokens.fetch("fb"), "font_heading" => tokens.fetch("fh"), "font_mono" => "DM Mono"},
-          "tokens" => {"color_bg" => tokens.fetch("bg"), "color_text" => tokens.fetch("ink"), "color_primary" => tokens.fetch("a"), "color_text_muted" => tokens.fetch("mut")},
+          "fonts" => { "font_sans" => tokens.fetch("fb"), "font_heading" => tokens.fetch("fh"), "font_mono" => "DM Mono" },
+          "tokens" => { "color_bg" => tokens.fetch("bg"), "color_text" => tokens.fetch("ink"), "color_primary" => tokens.fetch("a"), "color_text_muted" => tokens.fetch("mut") },
           "sections" => section_sources(key).map do |section_key, html|
             node = Nokogiri::HTML5.fragment(html).element_children.first
-            {"kind" => "starter_#{key.tr('-', '_')}_#{section_key.tr('-', '_')}", "title" => "#{node['data-section'].humanize} · #{node.at_css('h1,h2')&.text.to_s.first(70)}",
+            { "kind" => "starter_#{key.tr('-', '_')}_#{section_key.tr('-', '_')}", "title" => "#{node['data-section'].humanize} · #{node.at_css('h1,h2')&.text.to_s.first(70)}",
               "block" => "starter", "designer" => true, "anchor" => node["id"].to_s,
               "section_type" => node["data-section"], "chrome_header" => node.name == "header", "chrome_footer" => node.name == "footer",
               "fields" => StudioBlocks.definitions.fetch("starter").fetch("fields"),
               "style" => StudioDocument::STYLE_DEFAULTS.merge("padding" => 0, "width" => 1600, "radius" => 0),
-              "data" => {"template_key" => key, "section_key" => section_key}.merge(content_for(html))}
-          end}
-        ["starter_#{key.tr('-', '_')}", definition]
+              "data" => { "template_key" => key, "section_key" => section_key }.merge(content_for(html)) }
+          end }
+        [ "starter_#{key.tr('-', '_')}", definition ]
       end.freeze
     end
 
@@ -96,7 +97,7 @@ module LightekDesign
         form["action"] = "/website/template-inquiries"; form["method"] = "post"
         form["data-preview"] = "true" if preview
         form.remove_attribute("data-ok"); form.remove_attribute("data-endpoint")
-        {"authenticity_token" => authenticity_token, "template_key" => data["template_key"], "section_key" => data["section_key"]}.each do |name, value|
+        { "authenticity_token" => authenticity_token, "template_key" => data["template_key"], "section_key" => data["section_key"] }.each do |name, value|
           input = Nokogiri::XML::Node.new("input", fragment.document)
           input["type"] = "hidden"; input["name"] = name; input["value"] = value.to_s; form.add_child(input)
         end
@@ -110,20 +111,20 @@ module LightekDesign
       # Published booking experiences replace inquiry-only calls to action. Keep
       # contact forms available for questions, without pretending they reserved time.
       if site && LightekReservations::Resource.available.where(site_id: site.id).exists?
-        fragment.css('a[href],button').each do |node|
+        fragment.css("a[href],button").each do |node|
           next unless node.text.strip.match?(/\A(?:book|reserve|schedule|make a reservation|request an appointment)/i)
-          next if node.ancestors('form').any?
-          node.name = 'a'
-          node['href'] = "/reservations"
-          node.remove_attribute('type')
-          node.remove_attribute('data-add')
+          next if node.ancestors("form").any?
+          node.name = "a"
+          node["href"] = "/reservations"
+          node.remove_attribute("type")
+          node.remove_attribute("data-add")
         end
-        fragment.css('form').each do |form|
+        fragment.css("form").each do |form|
           next unless form.at_css('[name="date"],[name="time"],[type="date"],[type="datetime-local"]')
-          link = Nokogiri::XML::Node.new('a', fragment.document)
-          link['href'] = '/reservations'
-          link['class'] = 'btn'
-          link.content = 'Choose an available experience & book'
+          link = Nokogiri::XML::Node.new("a", fragment.document)
+          link["href"] = "/reservations"
+          link["class"] = "btn"
+          link.content = "Choose an available experience & book"
           form.add_previous_sibling(link)
         end
       end

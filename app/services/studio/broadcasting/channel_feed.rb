@@ -13,7 +13,7 @@ module Studio
         previous = path.glob("out-*.ts").map { |entry| entry.basename.to_s[/\d+/].to_i }.max
         previous_playlist = @playlist.file? ? @playlist.read : ""
         last_sequence = previous_playlist[/#EXT-X-MEDIA-SEQUENCE:(\d+)/, 1].to_i + previous_playlist.scan(/^#EXTINF:/).size
-        @sequence = [previous.to_i + 1, last_sequence].max
+        @sequence = [ previous.to_i + 1, last_sequence ].max
         @entries = []
         @discontinuities = previous_playlist[/#EXT-X-DISCONTINUITY-SEQUENCE:(\d+)/, 1].to_i +
           previous_playlist.scan(/^#EXT-X-DISCONTINUITY$/).size + (previous_playlist.empty? ? 0 : 1)
@@ -35,7 +35,7 @@ module Studio
         discontinuity = @last_source && @last_source != source
         @last_source = source
         cues = ad_markers(avail, segment.duration)
-        @entries << [@sequence, segment.duration, name, published_at, discontinuity, cues]
+        @entries << [ @sequence, segment.duration, name, published_at, discontinuity, cues ]
         @sequence += 1
         if @entries.size > WINDOW
           removed = @entries.shift
@@ -44,7 +44,7 @@ module Studio
         write!
         @path.glob("out-*.ts").each do |file|
           next unless file.basename.to_s[/\d+/].to_i < @entries.first.first && Time.now - file.mtime > 45
-          FileUtils.rm_f([file, file.sub_ext(".json")])
+          FileUtils.rm_f([ file, file.sub_ext(".json") ])
         end
       end
 
@@ -72,8 +72,8 @@ module Studio
       end
 
       def write!(finished: false)
-        lines = ["#EXTM3U", "#EXT-X-VERSION:6", "#EXT-X-TARGETDURATION:#{target_duration}",
-          "#EXT-X-INDEPENDENT-SEGMENTS", "#EXT-X-MEDIA-SEQUENCE:#{@entries.first.first}", "#EXT-X-DISCONTINUITY-SEQUENCE:#{@discontinuities}"]
+        lines = [ "#EXTM3U", "#EXT-X-VERSION:6", "#EXT-X-TARGETDURATION:#{target_duration}",
+          "#EXT-X-INDEPENDENT-SEGMENTS", "#EXT-X-MEDIA-SEQUENCE:#{@entries.first.first}", "#EXT-X-DISCONTINUITY-SEQUENCE:#{@discontinuities}" ]
         @entries.each do |_sequence, duration, name, published_at, discontinuity, cues|
           lines << "#EXT-X-DISCONTINUITY" if discontinuity
           lines << "#EXT-X-PROGRAM-DATE-TIME:#{published_at}"

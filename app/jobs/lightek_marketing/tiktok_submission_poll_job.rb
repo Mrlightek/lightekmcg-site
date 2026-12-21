@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module LightekMarketing
   class TiktokSubmissionPollJob < ApplicationJob
     queue_as :default

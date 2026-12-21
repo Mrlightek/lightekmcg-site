@@ -1,9 +1,9 @@
 class CreateLightekResortReservations < ActiveRecord::Migration[8.0]
   def change
     create_table :lightek_reservation_resources do |t|
-      t.references :site, null: false, foreign_key: {to_table: :dymond_site_sites}
+      t.references :site, null: false, foreign_key: { to_table: :dymond_site_sites }
       t.bigint :source_resource_id
-      t.references :product, foreign_key: {to_table: :lightek_commerce_products}
+      t.references :product, foreign_key: { to_table: :lightek_commerce_products }
       t.string :name, null: false
       t.text :description
       t.string :kind, null: false, default: 'service'
@@ -26,9 +26,9 @@ class CreateLightekResortReservations < ActiveRecord::Migration[8.0]
     end
     add_foreign_key :lightek_reservation_resources, :lightek_reservation_resources, column: :source_resource_id
     create_table :lightek_reservations do |t|
-      t.references :resource, null: false, foreign_key: {to_table: :lightek_reservation_resources}
-      t.references :customer, null: false, foreign_key: {to_table: :users}
-      t.references :order, foreign_key: {to_table: :lightek_commerce_orders}
+      t.references :resource, null: false, foreign_key: { to_table: :lightek_reservation_resources }
+      t.references :customer, null: false, foreign_key: { to_table: :users }
+      t.references :order, foreign_key: { to_table: :lightek_commerce_orders }
       t.string :reference, null: false
       t.string :checkout_key, null: false
       t.string :status, null: false, default: 'held'
@@ -45,20 +45,20 @@ class CreateLightekResortReservations < ActiveRecord::Migration[8.0]
       t.timestamps
     end
     add_index :lightek_reservations, :reference, unique: true
-    add_index :lightek_reservations, [:customer_id, :checkout_key], unique: true
+    add_index :lightek_reservations, [ :customer_id, :checkout_key ], unique: true
     add_index :lightek_reservations, :order_id, unique: true, where: 'order_id IS NOT NULL', name: 'idx_reservations_unique_order'
-    add_index :lightek_reservations, [:resource_id, :blocks_from, :blocks_until], name: 'idx_reservations_availability'
+    add_index :lightek_reservations, [ :resource_id, :blocks_from, :blocks_until ], name: 'idx_reservations_availability'
     create_table :lightek_reservation_blackouts do |t|
-      t.references :resource, null: false, foreign_key: {to_table: :lightek_reservation_resources}
+      t.references :resource, null: false, foreign_key: { to_table: :lightek_reservation_resources }
       t.datetime :starts_at, null: false
       t.datetime :ends_at, null: false
       t.string :reason
       t.timestamps
     end
     create_table :lightek_reservation_changes do |t|
-      t.references :reservation, null: false, foreign_key: {to_table: :lightek_reservations}
-      t.references :target_resource, null: false, foreign_key: {to_table: :lightek_reservation_resources}
-      t.references :order, foreign_key: {to_table: :lightek_commerce_orders}
+      t.references :reservation, null: false, foreign_key: { to_table: :lightek_reservations }
+      t.references :target_resource, null: false, foreign_key: { to_table: :lightek_reservation_resources }
+      t.references :order, foreign_key: { to_table: :lightek_commerce_orders }
       t.string :status, null: false, default: 'quoted'
       t.integer :amount_cents, null: false
       t.datetime :effective_at, null: false
@@ -72,7 +72,7 @@ class CreateLightekResortReservations < ActiveRecord::Migration[8.0]
     add_column :lightek_commerce_orders, :purpose, :string, null: false, default: 'purchase'
     add_column :lightek_commerce_orders, :stock_reserved, :boolean, null: false, default: true
     create_table :lightek_merchant_payout_schedules do |t|
-      t.references :merchant, null: false, foreign_key: {to_table: :users}, index: {unique: true}
+      t.references :merchant, null: false, foreign_key: { to_table: :users }, index: { unique: true }
       t.string :cadence, null: false, default: 'biweekly'
       t.datetime :next_run_at, null: false
       t.datetime :last_run_at

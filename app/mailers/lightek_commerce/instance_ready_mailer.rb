@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module LightekCommerce
   class InstanceReadyMailer < ApplicationMailer
     def ready(order_id)

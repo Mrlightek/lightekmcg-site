@@ -1,9 +1,10 @@
 # frozen_string_literal: true
+
 module LightekMarketplace
   module PaidPurchaseSettlement
     class PaymentNotReady < StandardError; end
     def mark_paid!
-      return super unless [88, 89].include?(offer.meta.to_h.dig("lightek_marketplace", "version"))
+      return super unless [ 88, 89 ].include?(offer.meta.to_h.dig("lightek_marketplace", "version"))
       with_lock do
         return self if %w[paid provisioning provisioned].include?(status)
         return self if status == "cancelled"

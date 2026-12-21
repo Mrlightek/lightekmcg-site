@@ -23,7 +23,7 @@ class MailboxImportTestApp < Rails::Application
   config.logger = Logger.new(File::NULL)
   config.hosts.clear
   config.active_storage.service = :test
-  config.active_storage.service_configurations = {test: {service: "Disk", root: File.join(TEMP_ROOT, "storage")}}
+  config.active_storage.service_configurations = { test: { service: "Disk", root: File.join(TEMP_ROOT, "storage") } }
   config.active_job.queue_adapter = :test
 end
 
@@ -34,9 +34,9 @@ ActiveRecord::Schema.define do
   create_table(:users) { |table| table.string :role, default: "client"; table.datetime :access_suspended_at }
   create_table(:lightek_team_channels) { |table| table.references :employer, null: false }
   create_table(:lightek_office_files) do |table|
-    table.references :channel, null: false, foreign_key: {to_table: :lightek_team_channels}
-    table.references :creator, null: false, foreign_key: {to_table: :users}
-    table.references :editor, null: false, foreign_key: {to_table: :users}
+    table.references :channel, null: false, foreign_key: { to_table: :lightek_team_channels }
+    table.references :creator, null: false, foreign_key: { to_table: :users }
+    table.references :editor, null: false, foreign_key: { to_table: :users }
     table.string :kind, null: false
     table.string :title, null: false
     table.text :content, null: false
@@ -83,7 +83,7 @@ ActiveRecord::Schema.define do
   create_table(:active_storage_attachments) do |table|
     table.string :name, null: false
     table.references :record, null: false, polymorphic: true
-    table.references :blob, null: false, foreign_key: {to_table: :active_storage_blobs}
+    table.references :blob, null: false, foreign_key: { to_table: :active_storage_blobs }
     table.datetime :created_at, null: false
   end
 end
@@ -232,7 +232,7 @@ class MailboxImportChecks < ActionController::TestCase
   end
 
   def test_preview_import_thread_attachment_search_and_rerun
-    get :index, params: {account_id: @account.id}
+    get :index, params: { account_id: @account.id }
     assert_response :success
     assert_includes response.body, "Destination mailbox"
     refute_includes response.body, @other_account.address
@@ -245,12 +245,12 @@ class MailboxImportChecks < ActionController::TestCase
     assert_equal 1, import.preview.fetch("invalid")
     assert_equal 0, @account.messages.count
 
-    get :show, params: {account_id: @account.id, id: import.id}
+    get :show, params: { account_id: @account.id, id: import.id }
     assert_response :success
     assert_includes response.body, "3 checked"
     assert_includes response.body, "Import into #{@account.address}"
 
-    post :start, params: {account_id: @account.id, id: import.id}
+    post :start, params: { account_id: @account.id, id: import.id }
     assert_response :see_other
     perform(import)
     assert_equal "complete", import.state
@@ -265,8 +265,8 @@ class MailboxImportChecks < ActionController::TestCase
     assert_equal "receipt.txt", first.attachments.first.filename.to_s
     assert_equal "Receipt proof", first.attachments.first.download
     assert_includes first.source.download, "X-Gmail-Labels:"
-    assert_equal [first, reply], LightekMail::Conversation.messages(@account, reply)
-    assert_equal [first, reply], LightekMail::Search.apply(@account.messages, 'label:"Client receipts"').order(:created_at).to_a
+    assert_equal [ first, reply ], LightekMail::Conversation.messages(@account, reply)
+    assert_equal [ first, reply ], LightekMail::Search.apply(@account.messages, 'label:"Client receipts"').order(:created_at).to_a
     assert_empty LightekMail::Search.apply(@account.messages, "label:Client")
     assert_equal "sent", reply.state
     assert_equal "outbound", reply.direction
@@ -278,7 +278,7 @@ class MailboxImportChecks < ActionController::TestCase
     assert_equal 2, @account.messages.count
     assert_nil import.results["imported"]
 
-    delete :destroy, params: {account_id: @account.id, id: import.id}
+    delete :destroy, params: { account_id: @account.id, id: import.id }
     assert_response :see_other
     assert_empty LightekMail::MailboxImport.in_mailbox(@account)
     assert_equal 2, @account.messages.count
@@ -339,11 +339,11 @@ class MailboxImportChecks < ActionController::TestCase
   end
 
   def test_other_mailbox_is_inaccessible_and_invalid_archive_never_imports
-    post :create, params: {account_id: @account.id, destination_account_id: @other_account.id, archive: upload(archive)}
+    post :create, params: { account_id: @account.id, destination_account_id: @other_account.id, archive: upload(archive) }
     assert_response :not_found
     @request.set_header("CONTENT_TYPE", "application/x-www-form-urlencoded")
     import = upload_archive("this is not an MBOX")
-    get :show, params: {account_id: @other_account.id, id: import.id}
+    get :show, params: { account_id: @other_account.id, id: import.id }
     assert_response :not_found
     perform(import)
     assert_equal "failed", import.state
@@ -365,7 +365,7 @@ class MailboxImportChecks < ActionController::TestCase
 
     source = "Date: Fri, 12 Jun 2020 12:00:00 +0000\r\nX-Gmail-Labels: Label A\r\nSubject: Same bytes\r\n\r\nBody\r\n"
     from_line = "Fri Jun 12 12:00:00 +0000 2020"
-    one, two = [source, source.sub("Label A", "Label B")].map do |raw|
+    one, two = [ source, source.sub("Label A", "Label B") ].map do |raw|
       entry = LightekMail::MboxReader::Entry.new(raw: raw, envelope_date: from_line)
       LightekMail::MboxMessage.new(entry)
     end
@@ -377,7 +377,7 @@ class MailboxImportChecks < ActionController::TestCase
 
   def upload_archive(contents)
     file = upload(contents)
-    post :create, params: {account_id: @account.id, destination_account_id: @account.id, archive: file}
+    post :create, params: { account_id: @account.id, destination_account_id: @account.id, archive: file }
     assert_response :see_other
     assert_nil flash[:alert], flash[:alert]
     LightekMail::MailboxImport.in_mailbox(@account).order(:id).last!
@@ -390,8 +390,6 @@ class MailboxImportChecks < ActionController::TestCase
     LightekMail::MailboxImportJob.perform_now(import.id, import.run_token)
     import.reload
   end
-
-
 end
 
 MailboxImportTestApp.routes.draw do
@@ -445,12 +443,12 @@ class TeamMailMigrationChecks < ActionDispatch::IntegrationTest
     @member = User.create!(role: "employee")
     @second_member = User.create!(role: "employee")
     @outsider = User.create!
-    @accounts = [@owner, @member, @second_member, @outsider].map { |user| mailbox(user, "person-#{user.id}@example.net") }
-    [@member, @second_member].each do |member|
+    @accounts = [ @owner, @member, @second_member, @outsider ].map { |user| mailbox(user, "person-#{user.id}@example.net") }
+    [ @member, @second_member ].each do |member|
       LightekPeople::Employment.create!(employer_id: @owner.id, worker_id: member.id)
     end
-    [Dashboard::SharedDriveImportsController, Dashboard::MailContactsController,
-      Dashboard::MailCalendarImportsController].each do |controller|
+    [ Dashboard::SharedDriveImportsController, Dashboard::MailContactsController,
+      Dashboard::MailCalendarImportsController ].each do |controller|
       controller.prepend_view_path(File.join(ROOT, "app/views"))
     end
     Dashboard::TeamMailMigrationsController.prepend_view_path(File.join(ROOT, "app/views"))
@@ -468,9 +466,9 @@ class TeamMailMigrationChecks < ActionDispatch::IntegrationTest
     assert_includes response.body, "3 mailboxes"
     assert_includes response.body, "Upload archive"
     owner_row, first_row, second_row = migration.mailboxes.order(:id).to_a
-    [owner_row, first_row, second_row].each do |row|
+    [ owner_row, first_row, second_row ].each do |row|
       post upload_archive_dashboard_team_mail_migration_path(migration, mailbox_id: row.id),
-        params: {archive: upload(archive)}, headers: as(@owner)
+        params: { archive: upload(archive) }, headers: as(@owner)
       assert_response :see_other
     end
 
@@ -484,7 +482,7 @@ class TeamMailMigrationChecks < ActionDispatch::IntegrationTest
     post approve_dashboard_mailbox_import_path(first, account_id: first.account_id), headers: as(@owner)
     assert_response :not_found
 
-    [first, second].each do |import|
+    [ first, second ].each do |import|
       get dashboard_mailbox_import_path(import, account_id: import.account_id), headers: as(import.account.user)
       assert_response :success
       assert_includes response.body, "Approve archive"
@@ -493,13 +491,13 @@ class TeamMailMigrationChecks < ActionDispatch::IntegrationTest
       assert_response :see_other
       assert import.reload.approved_at?
     end
-    [owner_import, first, second].each { |import| perform(import) }
-    assert_equal ["ready"] * 3, [owner_import, first, second].map(&:state)
+    [ owner_import, first, second ].each { |import| perform(import) }
+    assert_equal [ "ready" ] * 3, [ owner_import, first, second ].map(&:state)
     first.account.update!(storage_limit: 1)
     post start_ready_dashboard_team_mail_migration_path(migration), headers: as(@owner)
     assert_response :see_other
-    [owner_import, first, second].each { |import| perform(import) }
-    assert_equal %w[complete failed complete], [owner_import, first, second].map(&:state)
+    [ owner_import, first, second ].each { |import| perform(import) }
+    assert_equal %w[complete failed complete], [ owner_import, first, second ].map(&:state)
 
     get dashboard_team_mail_migration_path(migration), headers: as(@owner)
     assert_response :success
@@ -508,12 +506,12 @@ class TeamMailMigrationChecks < ActionDispatch::IntegrationTest
     refute_includes response.body, "A historical receipt"
 
     first.account.update!(storage_limit: 1.megabyte)
-    tokens = [owner_import.run_token, second.run_token]
+    tokens = [ owner_import.run_token, second.run_token ]
     post retry_archive_dashboard_team_mail_migration_path(migration, mailbox_id: first_row.id), headers: as(@owner)
     assert_response :see_other
     perform(first)
     assert_equal "complete", first.state
-    assert_equal tokens, [owner_import.reload.run_token, second.reload.run_token]
+    assert_equal tokens, [ owner_import.reload.run_token, second.reload.run_token ]
     @accounts.first(3).each do |account|
       messages = account.messages.order(:created_at).to_a
       assert_equal 2, messages.size
@@ -525,28 +523,28 @@ class TeamMailMigrationChecks < ActionDispatch::IntegrationTest
 
   def test_pilot_connects_the_four_importers_before_team_rollout
     pilot, team = @accounts.values_at(0, 1)
-    create_migration_request([pilot, team], as(@owner), pilot: "1")
+    create_migration_request([ pilot, team ], as(@owner), pilot: "1")
     assert_no_match(/\/\d+\z/, response.location)
-    create_migration_request([pilot], as(@owner), pilot: "1")
+    create_migration_request([ pilot ], as(@owner), pilot: "1")
     migration = LightekMail::TeamMigration.find_by!(employer: @owner, pilot: true)
     row = migration.mailboxes.sole
     mapping = -> { file_upload("source_email,destination_email\nmember@example.org,#{team.address}\n", "text/csv", "team.csv") }
     append = append_mapping_dashboard_team_mail_migration_path(migration)
     verify = verify_pilot_dashboard_team_mail_migration_path(migration)
-    post append, params: {mapping: mapping.call}, headers: as(@owner)
+    post append, params: { mapping: mapping.call }, headers: as(@owner)
     assert_equal 1, migration.mailboxes.count
     post verify, headers: as(@owner)
     assert_nil migration.reload.pilot_verified_at
 
     post upload_archive_dashboard_team_mail_migration_path(migration, mailbox_id: row.id),
-      params: {archive: upload(archive)}, headers: as(@owner)
+      params: { archive: upload(archive) }, headers: as(@owner)
     mail = perform(row.reload.mailbox_import)
     post start_ready_dashboard_team_mail_migration_path(migration), headers: as(@owner)
     assert_equal "complete", perform(mail).state
     assert_equal 2, pilot.messages.count
 
     post dashboard_mail_contacts_preview_path(account_id: pilot.id),
-      params: {team_mailbox_id: row.id, contacts_csv: file_upload("Name,Email\nCasey,casey@example.org\n", "text/csv", "contacts.csv")},
+      params: { team_mailbox_id: row.id, contacts_csv: file_upload("Name,Email\nCasey,casey@example.org\n", "text/csv", "contacts.csv") },
       headers: as(@owner)
     follow_redirect!(headers: as(@owner))
     assert_includes response.body, "Casey"
@@ -555,7 +553,7 @@ class TeamMailMigrationChecks < ActionDispatch::IntegrationTest
 
     calendar = "BEGIN:VCALENDAR\nVERSION:2.0\nBEGIN:VEVENT\nUID:pilot@example.org\nSUMMARY:Pilot check-in\nDTSTART:20261130T100000Z\nDTEND:20261130T103000Z\nEND:VEVENT\nEND:VCALENDAR\n"
     post dashboard_mail_calendar_preview_path(account_id: pilot.id),
-      params: {team_mailbox_id: row.id, calendar_file: file_upload(calendar, "text/calendar", "calendar.ics")},
+      params: { team_mailbox_id: row.id, calendar_file: file_upload(calendar, "text/calendar", "calendar.ics") },
       headers: as(@owner)
     follow_redirect!(headers: as(@owner))
     assert_includes response.body, "Pilot check-in"
@@ -571,11 +569,11 @@ class TeamMailMigrationChecks < ActionDispatch::IntegrationTest
     assert_includes response.body, %Q(name="migration_id")
     data = Zip::OutputStream.write_buffer { |zip| zip.put_next_entry("Team/Proof.txt"); zip.write("Pilot file") }
     zip_upload = -> { file_upload(data.string, "application/zip", "Drive-export.zip") }
-    post request.path, params: {migration_id: migration.id, archive: zip_upload.call}, headers: as(@owner)
+    post request.path, params: { migration_id: migration.id, archive: zip_upload.call }, headers: as(@owner)
     follow_redirect!(headers: as(@owner))
     assert_includes response.body, "Team/Proof.txt"
     run = migration.drive_imports.sole
-    post dashboard_shared_drive_imports_path(drive), params: {migration_id: migration.id, archive: zip_upload.call}, headers: as(@owner)
+    post dashboard_shared_drive_imports_path(drive), params: { migration_id: migration.id, archive: zip_upload.call }, headers: as(@owner)
     assert_equal 1, migration.drive_imports.count
     post start_dashboard_shared_drive_import_path(drive, run), headers: as(@owner)
     assert_response :see_other
@@ -597,27 +595,27 @@ class TeamMailMigrationChecks < ActionDispatch::IntegrationTest
     assert_response :not_found
     post verify, headers: as(@owner)
     assert migration.reload.pilot_verified_at?
-    post append, params: {mapping: mapping.call}, headers: as(@owner)
-    assert_equal [pilot.id, team.id], migration.mailboxes.order(:id).pluck(:account_id)
-    post append, params: {mapping: mapping.call}, headers: as(@owner)
+    post append, params: { mapping: mapping.call }, headers: as(@owner)
+    assert_equal [ pilot.id, team.id ], migration.mailboxes.order(:id).pluck(:account_id)
+    post append, params: { mapping: mapping.call }, headers: as(@owner)
     assert_equal 2, migration.mailboxes.count
   end
 
   def test_rejects_outside_mailboxes_and_rechecks_membership_after_approval
     assert_no_difference -> { LightekMail::TeamMigration.count } do
-      create_migration_request([@accounts.first, @accounts.last], as(@owner))
+      create_migration_request([ @accounts.first, @accounts.last ], as(@owner))
       assert_response :see_other
       assert_equal dashboard_workspace_migrations_path, URI.parse(response.location).path
     end
 
-    migration = create_migration([@accounts.second])
+    migration = create_migration([ @accounts.second ])
     get dashboard_team_mail_migration_path(migration), headers: as(@outsider)
     assert_response :not_found
     get dashboard_team_mail_migration_path(migration), headers: as(@member)
     assert_response :forbidden
     row = migration.mailboxes.first
     post upload_archive_dashboard_team_mail_migration_path(migration, mailbox_id: row.id),
-      params: {archive: upload(archive)}, headers: as(@owner)
+      params: { archive: upload(archive) }, headers: as(@owner)
     import = row.mailbox_import
     post approve_dashboard_mailbox_import_path(import, account_id: import.account_id), headers: as(@member)
     assert_response :see_other
@@ -641,9 +639,9 @@ class TeamMailMigrationChecks < ActionDispatch::IntegrationTest
   end
 
   def create_migration_request(accounts, headers, pilot: "0")
-    csv = (["source_email,destination_email"] + accounts.map { |account| "old-#{account.id}@example.org,#{account.address}" }).join("\n")
+    csv = ([ "source_email,destination_email" ] + accounts.map { |account| "old-#{account.id}@example.org,#{account.address}" }).join("\n")
     mapping = Rack::Test::UploadedFile.new(StringIO.new(csv), "text/csv", true, original_filename: "migration.csv")
-    post dashboard_team_mail_migrations_path, params: {name: "Old mail", mapping: mapping, pilot: pilot}, headers: headers
+    post dashboard_team_mail_migrations_path, params: { name: "Old mail", mapping: mapping, pilot: pilot }, headers: headers
   end
 
   def perform(import)
@@ -652,7 +650,7 @@ class TeamMailMigrationChecks < ActionDispatch::IntegrationTest
   end
 
   def as(user)
-    {"X-Test-User" => user.id.to_s}
+    { "X-Test-User" => user.id.to_s }
   end
 end
 
@@ -691,14 +689,14 @@ class MailContactsImportChecks < ActionDispatch::IntegrationTest
     book = LightekMail::Contact.for_mailbox(@account)
     assert_equal 2, book.count
     contact = book.find_by!(name: "Harper Lane")
-    assert_equal ["sales@example.org", "other@example.org"], contact.emails
-    assert_equal ["+1 202 555 0112"], contact.phones
-    assert_equal ["Client East", "Team"], contact.labels
+    assert_equal [ "sales@example.org", "other@example.org" ], contact.emails
+    assert_equal [ "+1 202 555 0112" ], contact.phones
+    assert_equal [ "Client East", "Team" ], contact.labels
 
     get dashboard_mail_contact_suggestions_path(account_id: @account.id, q: "harper"), headers: as(@member)
     assert_response :success
     assert_equal "private, no-store", response.headers.fetch("Cache-Control")
-    assert_equal ["sales@example.org", "other@example.org"], JSON.parse(response.body).map { |row| row.fetch("email") }
+    assert_equal [ "sales@example.org", "other@example.org" ], JSON.parse(response.body).map { |row| row.fetch("email") }
     get dashboard_mail_contact_suggestions_path(account_id: @account.id, q: "harper"), headers: as(@workspace_owner)
     assert_response :not_found
 
@@ -706,7 +704,7 @@ class MailContactsImportChecks < ActionDispatch::IntegrationTest
     assert_response :success
     assert_includes response.body, "Email addresses"
     patch dashboard_mail_contact_path(account_id: @account.id, id: contact.id),
-      params: {contact: {name: "H. Lane", emails: "new@example.org", labels: "Updated"}}, headers: as(@member)
+      params: { contact: { name: "H. Lane", emails: "new@example.org", labels: "Updated" } }, headers: as(@member)
     assert_response :see_other
 
     duplicate_preview = upload_contacts
@@ -715,8 +713,8 @@ class MailContactsImportChecks < ActionDispatch::IntegrationTest
     apply_preview(duplicate_preview)
     assert_equal 2, book.count
     assert_equal "H. Lane", contact.reload.name
-    assert_equal ["new@example.org"], contact.emails
-    assert_equal ["Updated"], contact.labels
+    assert_equal [ "new@example.org" ], contact.emails
+    assert_equal [ "Updated" ], contact.labels
 
     get dashboard_team_mail_migration_path(@migration), headers: as(@workspace_owner)
     assert_response :success
@@ -749,7 +747,7 @@ class MailContactsImportChecks < ActionDispatch::IntegrationTest
     CSV
     upload = Rack::Test::UploadedFile.new(StringIO.new(csv), "text/csv", true, original_filename: "contacts.csv")
     post dashboard_mail_contacts_preview_path(account_id: @account.id),
-      params: {contacts_csv: upload, team_mailbox_id: @row.id}, headers: as(@member)
+      params: { contacts_csv: upload, team_mailbox_id: @row.id }, headers: as(@member)
     assert_response :see_other
     LightekMail::ContactPreview.where(account: @account).sole
   end
@@ -761,7 +759,7 @@ class MailContactsImportChecks < ActionDispatch::IntegrationTest
   end
 
   def as(user)
-    {"X-Test-User" => user.id.to_s}
+    { "X-Test-User" => user.id.to_s }
   end
 end
 
@@ -798,17 +796,17 @@ class MailCalendarHistoryChecks < ActionDispatch::IntegrationTest
       assert_equal 4, LightekMail::CalendarHistoryEvent.for_mailbox(@account).count
 
       first_week = LightekMail::CalendarHistory.week(@account, Date.new(2026, 10, 26))
-      assert_equal [Time.utc(2026, 10, 29, 14)], first_week.map { |occurrence| occurrence.starts_at.utc }
+      assert_equal [ Time.utc(2026, 10, 29, 14) ], first_week.map { |occurrence| occurrence.starts_at.utc }
       second_week = LightekMail::CalendarHistory.week(@account, Date.new(2026, 11, 2))
-      assert_equal ["Moved planning", "Away"], second_week.map { |occurrence| occurrence.event.title }
+      assert_equal [ "Moved planning", "Away" ], second_week.map { |occurrence| occurrence.event.title }
       assert_equal Time.utc(2026, 11, 6, 16, 15), second_week.first.starts_at.utc
       assert_equal Time.utc(2026, 11, 7), second_week.last.starts_at.utc
       assert_equal Time.utc(2026, 11, 9), second_week.last.ends_at.utc
       third_week = LightekMail::CalendarHistory.week(@account, Date.new(2026, 11, 9))
-      assert_equal [Time.utc(2026, 11, 15, 15)], third_week.map { |occurrence| occurrence.starts_at.utc }
+      assert_equal [ Time.utc(2026, 11, 15, 15) ], third_week.map { |occurrence| occurrence.starts_at.utc }
       assert_empty LightekMail::CalendarHistory.week(@account, Date.new(2026, 11, 16))
       fourth_week = LightekMail::CalendarHistory.week(@account, Date.new(2026, 11, 23))
-      assert_equal [Time.utc(2026, 11, 26, 15)], fourth_week.map { |occurrence| occurrence.starts_at.utc }
+      assert_equal [ Time.utc(2026, 11, 26, 15) ], fourth_week.map { |occurrence| occurrence.starts_at.utc }
 
       get calendar_dashboard_mail_path(account_id: @account.id, date: "2026-11-02"), headers: as(@member)
       assert_response :success
@@ -868,7 +866,7 @@ class MailCalendarHistoryChecks < ActionDispatch::IntegrationTest
     ICS
     upload = Rack::Test::UploadedFile.new(StringIO.new(data), "text/calendar", true, original_filename: "history.ics")
     post dashboard_mail_calendar_preview_path(account_id: @account.id),
-      params: {calendar_file: upload, team_mailbox_id: @row.id}, headers: as(@member)
+      params: { calendar_file: upload, team_mailbox_id: @row.id }, headers: as(@member)
     assert_response :see_other
     LightekMail::CalendarHistoryPreview.where(account: @account).sole
   end
@@ -880,6 +878,6 @@ class MailCalendarHistoryChecks < ActionDispatch::IntegrationTest
   end
 
   def as(user)
-    {"X-Test-User" => user.id.to_s}
+    { "X-Test-User" => user.id.to_s }
   end
 end

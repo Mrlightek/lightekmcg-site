@@ -18,14 +18,14 @@ class CodingSessionTest < ActiveSupport::TestCase
     refute @session.coding_messages.build(role: "admin", content: "text").valid?
     refute @session.coding_messages.build(role: "assistant", content: "text", metadata: []).valid?
     refute @session.coding_messages.build(role: "assistant", content: "text",
-      code_artifacts: [{ "name" => "../main.rb", "language" => "Ruby", "content" => "puts 1" }]).valid?
+      code_artifacts: [ { "name" => "../main.rb", "language" => "Ruby", "content" => "puts 1" } ]).valid?
     assert @session.coding_messages.build(role: "system", content: "Internal context").valid?
   end
 
   test "broadcasts persisted messages and escaped partial text to the session" do
     source = { "name" => "index.html", "language" => "HTML", "content" => "<h1>Demo</h1>" }
     frames = capture_broadcasts(@session.stream_name) do
-      @session.coding_messages.create!(role: "assistant", content: "<img src=x>", code_artifacts: [source])
+      @session.coding_messages.create!(role: "assistant", content: "<img src=x>", code_artifacts: [ source ])
       CodingMessage.broadcast_chunk(@session, "b5738291-ee00-42da-9f27-6331ac90718f", "<strong>Draft</strong>")
     end
 
@@ -42,15 +42,15 @@ class CodingSessionTest < ActiveSupport::TestCase
       assert_equal "Write a number printer", prompt
       assert_empty history
       stream.call("Writing a Ruby example.")
-      { "text" => "Prints a number.", "files" => [source], "metadata" => { "model" => "test-model" } }
+      { "text" => "Prints a number.", "files" => [ source ], "metadata" => { "model" => "test-model" } }
     end
 
     NevaehOs::CodingAssistant.stub(:call, fake) do
       result = NevaehOs::CodingConversation.call(user: @user, session: @session,
         prompt: "Write a number printer", request_id: request_id)
       assert_equal %w[user assistant], result.fetch("messages").map { |message| message.fetch("role") }
-      assert_equal [source], @session.coding_messages.order(:id).last.code_artifacts
-      assert_equal ["ruby"], @session.reload.language_stack
+      assert_equal [ source ], @session.coding_messages.order(:id).last.code_artifacts
+      assert_equal [ "ruby" ], @session.reload.language_stack
       assert_equal @session.stream_name, Turbo::StreamsChannel.verified_stream_name(result.fetch("stream"))
     end
 
@@ -71,7 +71,7 @@ class CodingSessionTest < ActiveSupport::TestCase
       code_artifacts: files, metadata: { "model" => "test-model" })
     runner = Object.new
     runner.define_singleton_method(:call) do |filename:, source:|
-      raise "Source not passed through verbatim" unless files.any? { |file| file.values_at("filename", "code") == [filename, source] }
+      raise "Source not passed through verbatim" unless files.any? { |file| file.values_at("filename", "code") == [ filename, source ] }
 
       { "stdout" => source, "stderr" => "", "exit_code" => 0, "duration_ms" => 17 }
     end
@@ -80,8 +80,7 @@ class CodingSessionTest < ActiveSupport::TestCase
     second = message.run_artifact!("other.py", runner: runner)
     assert_equal({ "main.rb" => first, "other.py" => second }, message.reload.metadata.fetch("executions"))
     assert_equal "test-model", message.metadata.fetch("model")
-    assert_equal [first, second], message.display_artifacts.pluck("execution")
+    assert_equal [ first, second ], message.display_artifacts.pluck("execution")
     assert_raises(ActiveRecord::RecordNotFound) { message.run_artifact!("missing.rb", runner: runner) }
   end
-
 end

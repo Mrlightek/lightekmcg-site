@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "json"
 require "open3"
 require "tmpdir"
@@ -23,7 +24,7 @@ module Gatekeeper
     def self.configuration(owner:, domain:, site_name:, headline:, description:, certificate_email:,
                            credential_slug:, internal: false, owner_email: nil)
       raise Invalid, "Owner must be a persisted User" unless owner.is_a?(User) && owner.persisted?
-      
+
       host = begin
         LightekSettings::SiteDomain.public_hostname!(domain)
       rescue LightekSettings::SiteDomain::Invalid => error
@@ -31,12 +32,12 @@ module Gatekeeper
       end
 
       values = {
-        "domain" => host, 
-        "owner_id" => owner.id, 
+        "domain" => host,
+        "owner_id" => owner.id,
         "site_name" => site_name.to_s,
-        "headline" => headline.to_s, 
+        "headline" => headline.to_s,
         "description" => description.to_s,
-        "email" => certificate_email.to_s, 
+        "email" => certificate_email.to_s,
         "credential_slug" => credential_slug.to_s,
         "owner_role" => internal ? "super_admin" : "admin"
       }
@@ -140,7 +141,7 @@ module Gatekeeper
         raise Invalid, "Linode did not reach running within 600 seconds (last status: #{status})" if remaining <= 0
         puts "Waiting for Linode #{node.provider_resource_id}: status=#{status}, timeout_in=#{remaining}s"
         $stdout.flush
-        sleep [10, remaining].min
+        sleep [ 10, remaining ].min
       end
       if staging
         staging.publish_dns!(node.reload)
@@ -181,7 +182,7 @@ module Gatekeeper
       peer_secrets = nil
       operation = GatekeeperOperation.create!(gatekeeper_node: @node,
         capability: "deploy_website", requested_by: @actor.email_address,
-        parameters: {domain: @domain, owner_id: config.fetch("owner_id"), owner_role: config.fetch("owner_role")},
+        parameters: { domain: @domain, owner_id: config.fetch("owner_id"), owner_role: config.fetch("owner_role") },
         status: "running", started_at: Time.current)
       @deployment_stage = "vault_checkout"
       secrets = LightekVault::Service.checkout!(slug: config.fetch("credential_slug"),
@@ -216,11 +217,11 @@ module Gatekeeper
         _, _, generated = Open3.capture3("ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", key)
         raise Invalid, "Could not generate temporary deployment SSH key" unless generated.success?
         public_key = File.read(key + ".pub").strip
-        options = {port: @node.ssh_port, non_interactive: true, verify_host_key: :accept_new,
-          timeout: 20, keepalive: true, keepalive_interval: 30}
+        options = { port: @node.ssh_port, non_interactive: true, verify_host_key: :accept_new,
+          timeout: 20, keepalive: true, keepalive_interval: 30 }
         options[:password] = ssh_password if ssh_password.present?
-        options[:key_data] = [secrets["ssh_private_key"]] if secrets["ssh_private_key"].present?
-        options[:keys] = [@node.ssh_key_path] if @node.ssh_key_path.present?
+        options[:key_data] = [ secrets["ssh_private_key"] ] if secrets["ssh_private_key"].present?
+        options[:keys] = [ @node.ssh_key_path ] if @node.ssh_key_path.present?
         options[:auth_methods] = %w[publickey password keyboard-interactive]
         worker = @staging&.remote_worker
         @deployment_stage = "ssh_authentication"
@@ -231,7 +232,7 @@ module Gatekeeper
             if worker
               worker_ip = IPAddr.new(worker.verify_node!.ip_address.to_s)
               raise Invalid, "Isolated worker requires an IPv4 address" unless worker_ip.ipv4?
-              expires = [@staging.expires_at, Time.now + 3600].min.utc.strftime("%Y%m%d%H%M%SZ")
+              expires = [ @staging.expires_at, Time.now + 3600 ].min.utc.strftime("%Y%m%d%H%M%SZ")
               # The existing native installer invokes SSH with -tt.
               entry = %(restrict,pty,from="#{worker_ip}",expiry-time="#{expires}" #{public_key})
             end
@@ -241,13 +242,13 @@ module Gatekeeper
             raise Invalid, "Could not authorize the temporary deployment key" unless status[:exit_code] == 0
             installed = true
             input = config.slice("domain", "site_name", "headline", "description", "email", "owner_role", "owner_email", "reservation_experience", "reservation_federation", "branding", "demo_content", "managed_package", "pwa_member", "pwa_pool", "install_studio")
-            if config['reservation_federation']
-              peer_secrets = LightekVault::Service.checkout!(slug: config['reservation_federation'].fetch('credential_slug'),
-                consumer: CONSUMER, purpose: 'reservation_federation', requested_by: @actor.email_address,
+            if config["reservation_federation"]
+              peer_secrets = LightekVault::Service.checkout!(slug: config["reservation_federation"].fetch("credential_slug"),
+                consumer: CONSUMER, purpose: "reservation_federation", requested_by: @actor.email_address,
                 gatekeeper_operation_id: operation.id)
-              input['reservation_federation'] = config['reservation_federation'].merge('token' => peer_secrets.fetch('token'))
+              input["reservation_federation"] = config["reservation_federation"].merge("token" => peer_secrets.fetch("token"))
             end
-            input['demo_content_digest'] = LightekAgency::DemoContent.digest(input['demo_content']) if input['demo_content']
+            input["demo_content_digest"] = LightekAgency::DemoContent.digest(input["demo_content"]) if input["demo_content"]
             input.merge!("owner_password" => password, "ssh" => "root@#{@node.ip_address}",
               "port" => @node.ssh_port, "public_ip" => @node.ip_address, "ssh_key_path" => key, "external_dns" => @external_dns)
             @deployment_stage = "remote_installer"
@@ -287,12 +288,12 @@ module Gatekeeper
         metadata["website_deployment_receipts"][@domain] = receipt
         if receipt["fleet_config"]
           metadata["website_deployments"]||={}
-          metadata["website_deployments"][@domain]=config.merge("deployment_adapter"=>"native_rails","fleet_config"=>receipt["fleet_config"])
+          metadata["website_deployments"][@domain]=config.merge("deployment_adapter"=>"native_rails", "fleet_config"=>receipt["fleet_config"])
         end
-        @node.update!(metadata:metadata,status:"healthy")
+        @node.update!(metadata: metadata, status: "healthy")
       end
       Gatekeeper::Fleet::Inventory.sync_node!(@node)
-      {operation_id: operation.id, url: receipt.fetch("url"), verified: true}
+      { operation_id: operation.id, url: receipt.fetch("url"), verified: true }
     rescue StandardError => error
       worker_phase = if defined?(ReleaseAssurance::WorkerHandoff::Failure) && error.is_a?(ReleaseAssurance::WorkerHandoff::Failure)
         "; worker step: #{error.phase}"
@@ -308,18 +309,18 @@ module Gatekeeper
         begin
           articles = Gatekeeper::KnowledgeService.find_for_failure(operation:, error: safe_error)
           ticket = Gatekeeper::SupportTicketService.open_for_failure!(operation:, error: safe_error, knowledge_articles: articles)
-          operation.update!(result: {support_ticket_id: ticket.id, support_ticket_number: ticket.number})
+          operation.update!(result: { support_ticket_id: ticket.id, support_ticket_number: ticket.number })
         rescue StandardError => ticket_error
           Rails.logger.warn("[Lightek deployment] ticket creation failed: #{ticket_error.class.name}")
         end
       end
       raise InstallFailed, "Website deployment failed at #{@deployment_stage || 'initialization'} (#{error.class.name})#{worker_phase}; operation #{operation&.id || 'not created'}"
     ensure
-      [secrets, root_secret, peer_secrets].compact.each { |payload| payload.each_value { |v| v.clear if v.is_a?(String) && !v.frozen? } }
+      [ secrets, root_secret, peer_secrets ].compact.each { |payload| payload.each_value { |v| v.clear if v.is_a?(String) && !v.frozen? } }
     end
 
     def installer_failure_summary
-      return '' unless @installer_failure
+      return "" unless @installer_failure
       " [installer #{@installer_failure[:scope]} line #{@installer_failure[:line]} exit #{@installer_failure[:exit]}]"
     end
 
@@ -335,11 +336,11 @@ module Gatekeeper
 
       root = "/opt/lightek-sites/#{@domain}"
       key = Digest::SHA256.hexdigest(@domain)
-      expected = {"app_root" => "#{root}/current", "app_user" => "lightek", "env_file" => "#{root}/.env",
+      expected = { "app_root" => "#{root}/current", "app_user" => "lightek", "env_file" => "#{root}/.env",
         "ruby_bin" => "/home/lightek/.rbenv/versions/3.3.6/bin", "health_url" => "https://#{@domain}/__lightek/website-health",
         "revision_url" => "https://#{@domain}/__lightek/release", "worker_mode" => "systemd",
         "worker_service" => "lightek-#{key[0, 12]}-sidekiq", "compose_project" => "lt_#{key[0, 16]}",
-        "compose_file" => "#{root}/dependencies.yml", "db_service" => "db"}
+        "compose_file" => "#{root}/dependencies.yml", "db_service" => "db" }
       raise Invalid, "Isolated worker returned unexpected staging runtime settings" unless receipt["fleet_config"] == expected
 
       receipt.slice("package_sha256", "url", "release", "source_sha", "adapter", "fleet_config",
@@ -363,7 +364,7 @@ module Gatekeeper
           # Keep only protocol fields, never a command, raw stderr or secret.
           marker = line.match(/LIGHTEK_INSTALLER_FAILURE scope=(native|bootstrap|starter) line=([1-9][0-9]{0,6}) exit=([1-9][0-9]{0,2})(?:\r?\n|\z)/)
           if marker && marker[3].to_i <= 255
-            @installer_failure ||= {scope: marker[1], line: marker[2].to_i, exit: marker[3].to_i}
+            @installer_failure ||= { scope: marker[1], line: marker[2].to_i, exit: marker[3].to_i }
           end
           passed = true if line.strip == "WEBSITE_DEPLOYMENT_PASS=https://#{@domain}"
           receipt_path = line.delete_prefix("Receipt: ").strip if line.start_with?("Receipt: ")

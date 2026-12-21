@@ -1,7 +1,7 @@
 class CreateLightekMarketingCampaigns < ActiveRecord::Migration[8.0]
   def change
     create_table :lightek_marketing_campaigns do |t|
-      t.references :site, null: false, foreign_key: {to_table: :dymond_site_sites}
+      t.references :site, null: false, foreign_key: { to_table: :dymond_site_sites }
       t.string :name, null: false, limit: 160
       t.string :channel, null: false, default: "landing_page"
       t.string :status, null: false, default: "draft"
@@ -13,6 +13,6 @@ class CreateLightekMarketingCampaigns < ActiveRecord::Migration[8.0]
       t.datetime :ends_at
       t.timestamps
     end
-    add_index :lightek_marketing_campaigns, [:site_id, :status]
+    add_index :lightek_marketing_campaigns, [ :site_id, :status ]
   end
 end

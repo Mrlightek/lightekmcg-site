@@ -92,7 +92,7 @@ module LightekInstaller
         return state
       end
 
-      unless (Dir.children(@directory) - [".install.lock", "integrations.env"]).empty?
+      unless (Dir.children(@directory) - [ ".install.lock", "integrations.env" ]).empty?
         raise Failed, "Choose an empty private directory for a new installation."
       end
 
@@ -124,29 +124,29 @@ module LightekInstaller
           "LOCKBOX_MASTER_KEY" => state.fetch("lockbox_key"),
           "LIGHTEK_VAULT_MASTER_KEY" => state.fetch("vault_key")
         },
-        "volumes" => ["storage:/app/storage", "assets:/app/public/assets"],
+        "volumes" => [ "storage:/app/storage", "assets:/app/public/assets" ],
         "depends_on" => { "db" => { "condition" => "service_healthy" }, "redis" => { "condition" => "service_healthy" } }
       }
-      shared["env_file"] = [@integrations_path] if File.file?(@integrations_path)
+      shared["env_file"] = [ @integrations_path ] if File.file?(@integrations_path)
       {
         "services" => {
           "db" => {
             "image" => "postgres:16-bookworm", "restart" => "unless-stopped",
             "environment" => { "POSTGRES_USER" => "lightek", "POSTGRES_DB" => "lightek", "POSTGRES_PASSWORD" => state.fetch("postgres_password") },
-            "healthcheck" => healthcheck(["CMD", "pg_isready", "-U", "lightek", "-d", "lightek"]),
-            "volumes" => ["database:/var/lib/postgresql/data"]
+            "healthcheck" => healthcheck([ "CMD", "pg_isready", "-U", "lightek", "-d", "lightek" ]),
+            "volumes" => [ "database:/var/lib/postgresql/data" ]
           },
           "redis" => {
             "image" => "redis:7-bookworm", "restart" => "unless-stopped",
-            "command" => ["redis-server", "--appendonly", "yes"],
-            "healthcheck" => healthcheck(["CMD", "redis-cli", "ping"]),
-            "volumes" => ["redis:/data"]
+            "command" => [ "redis-server", "--appendonly", "yes" ],
+            "healthcheck" => healthcheck([ "CMD", "redis-cli", "ping" ]),
+            "volumes" => [ "redis:/data" ]
           },
           "web" => shared.merge(
-            "ports" => ["127.0.0.1:#{state.fetch('port')}:3000"],
-            "healthcheck" => healthcheck(["CMD", "curl", "-fsS", "--max-time", "4", "-H", "Host: #{host}", "-H", "X-Forwarded-Proto: https", "http://127.0.0.1:3000/up"])
+            "ports" => [ "127.0.0.1:#{state.fetch('port')}:3000" ],
+            "healthcheck" => healthcheck([ "CMD", "curl", "-fsS", "--max-time", "4", "-H", "Host: #{host}", "-H", "X-Forwarded-Proto: https", "http://127.0.0.1:3000/up" ])
           ),
-          "worker" => shared.merge("command" => ["bundle", "exec", "sidekiq"])
+          "worker" => shared.merge("command" => [ "bundle", "exec", "sidekiq" ])
         },
         "volumes" => { "database" => {}, "redis" => {}, "storage" => {}, "assets" => {} }
       }
@@ -173,7 +173,7 @@ module LightekInstaller
 
     def compose_command
       project = "lightek-#{Digest::SHA256.hexdigest(@directory)[0, 20]}"
-      ["docker", "compose", "--project-name", project, "--env-file", File::NULL, "--file", @compose_path]
+      [ "docker", "compose", "--project-name", project, "--env-file", File::NULL, "--file", @compose_path ]
     end
 
     def compose!(*args)
@@ -183,7 +183,7 @@ module LightekInstaller
     end
 
     def write_json(path, data)
-      Tempfile.create([".lightek-", ".json"], @directory) do |file|
+      Tempfile.create([ ".lightek-", ".json" ], @directory) do |file|
         file.write(JSON.pretty_generate(data))
         file.flush
         file.fsync

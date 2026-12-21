@@ -16,12 +16,12 @@ module LightekTeam
 
     def invite!(attributes)
       require_owner!
-      email = attributes.fetch('partner_email', '').to_s.strip.downcase
+      email = attributes.fetch("partner_email", "").to_s.strip.downcase
       partner = eligible_organizations.where.not(id: @organization.id).find_by(email_address: email)
-      raise ArgumentError, 'Enter the account email of another active Lightek organization owner.' unless partner
+      raise ArgumentError, "Enter the account email of another active Lightek organization owner." unless partner
 
       Channel.transaction do
-        channel = @workspace.create!(attributes.slice('name', 'description').merge('private_channel' => true))
+        channel = @workspace.create!(attributes.slice("name", "description").merge("private_channel" => true))
         channel.create_partnership!(partner: partner)
         channel
       end
@@ -45,7 +45,7 @@ module LightekTeam
       require_owner!
       channel.with_lock do
         record = channel.partnership
-        raise ActiveRecord::RecordNotFound unless record && [channel.employer_id, record.partner_id].include?(@organization.id)
+        raise ActiveRecord::RecordNotFound unless record && [ channel.employer_id, record.partner_id ].include?(@organization.id)
 
         record.update!(closed_at: Time.current) unless record.closed_at?
       end

@@ -41,16 +41,16 @@ module Studio
 
     def save!(published: false, owner: nil)
       body, references, handles = compile
-      exposes = body.fetch("parameters").keys.map { |name| {"parameter" => name} } +
-        body.fetch("inputs").keys.map { |name| {"input" => name} }
+      exposes = body.fetch("parameters").keys.map { |name| { "parameter" => name } } +
+        body.fetch("inputs").keys.map { |name| { "input" => name } }
       operation = {
         "id" => @definition.fetch("id"), "display_name" => body.fetch("name"),
         "surface" => @definition.fetch("surface"), "description" => @definition.fetch("description"),
         "recipe" => body, "exposes" => exposes, "returns" => handles,
-        "composition" => {"definition" => @definition, "references" => references, "thick_only" => @thick_only}
+        "composition" => { "definition" => @definition, "references" => references, "thick_only" => @thick_only }
       }
-      attributes = {site: @site, operation_id: operation.fetch("id"), surface: operation.fetch("surface"),
-        version: body.fetch("version"), body: operation, published: published}
+      attributes = { site: @site, operation_id: operation.fetch("id"), surface: operation.fetch("surface"),
+        version: body.fetch("version"), body: operation, published: published }
       attributes[:owner_id] = owner.id if owner
       OperationRecord.create!(attributes)
     end
@@ -77,28 +77,28 @@ module Studio
       begin
         header = validate_header!
       rescue ArgumentError, KeyError => failure
-        raise Invalid.new([error(nil, nil, :invalid_binding, failure.message)])
+        raise Invalid.new([ error(nil, nil, :invalid_binding, failure.message) ])
       end
 
-      identity = [@site.id, @definition.fetch("id"), @definition.fetch("surface")]
+      identity = [ @site.id, @definition.fetch("id"), @definition.fetch("surface") ]
       if ancestry.include?(identity)
-        raise Invalid.new([error(nil, identity[1], :invalid_binding, "Composition dependency cycle: #{identity[1]}")])
+        raise Invalid.new([ error(nil, identity[1], :invalid_binding, "Composition dependency cycle: #{identity[1]}") ])
       end
 
       options = @thick_only ? @catalog_options.merge(include_thin: false, match_display_names: false) : @catalog_options
       catalog = OperationCatalog.for_site(@site, **options)
-      validator = CompositionValidator.new(@definition, catalog, ancestry: ancestry + [identity])
+      validator = CompositionValidator.new(@definition, catalog, ancestry: ancestry + [ identity ])
       steps, handles = validator.validate!
       engine = steps.first.operation.engine
       body = header.merge("engine" => engine, "steps" => CompositionCompiler.new(steps, handles.keys).commands)
       begin
         Recipe.new(body)
       rescue ArgumentError => failure
-        raise Invalid.new([error(nil, nil, :invalid_binding, failure.message)])
+        raise Invalid.new([ error(nil, nil, :invalid_binding, failure.message) ])
       end
-      [body, steps.map { |step| snapshot(step.operation) }, handles, steps]
+      [ body, steps.map { |step| snapshot(step.operation) }, handles, steps ]
     rescue CompositionCompiler::BindingError => failure
-      raise Invalid.new([error(failure.index, failure.operation_id, :invalid_binding, failure.message)])
+      raise Invalid.new([ error(failure.index, failure.operation_id, :invalid_binding, failure.message) ])
     end
 
     def validate_header!
@@ -116,12 +116,12 @@ module Studio
         "parameters" => @definition.fetch("parameters", {}), "inputs" => @definition.fetch("inputs", {})
       }
       Recipe.new(header.merge("engine" => Operation::Thin::SURFACES.key(@definition["surface"].to_sym),
-        "steps" => [{"command" => "composition.validate", "params" => {}}]))
+        "steps" => [ { "command" => "composition.validate", "params" => {} } ]))
       header
     end
 
     def error(index, id, kind, detail)
-      {step_index: index, step_operation_id: id, kind: kind, detail: detail}
+      { step_index: index, step_operation_id: id, kind: kind, detail: detail }
     end
 
     def snapshot(operation)

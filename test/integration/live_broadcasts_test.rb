@@ -3,7 +3,7 @@ require_relative "../support/studio_live_test_support"
 class LiveBroadcastsTest < ActionDispatch::IntegrationTest
   setup do
     host! "lightek-live.test"
-    DymondSite::Site.find_or_create_by!(host:"lightek-live.test") { |site| site.name="Lightek Live Test" }
+    DymondSite::Site.find_or_create_by!(host: "lightek-live.test") { |site| site.name="Lightek Live Test" }
   end
   def actor(role = "admin")
     User.create!(first_name: "Live", last_name: "Operator", role: role, email_address: "http-live-#{SecureRandom.hex(6)}@example.test", password: "Live-test-password-2026!")
@@ -55,7 +55,7 @@ class LiveBroadcastsTest < ActionDispatch::IntegrationTest
   end
   test "session creation returns a ticket and no credentials" do
     user = actor; login(user)
-    with_live_stub(Studio::Live::Encoder, :available?, true) { post "/dashboard/live/sessions", params: {title: "Capture", destination: "test"}, as: :json }
+    with_live_stub(Studio::Live::Encoder, :available?, true) { post "/dashboard/live/sessions", params: { title: "Capture", destination: "test" }, as: :json }
     assert_response :created
     assert response.parsed_body["ticket"].present?
     refute response.parsed_body.key?("stream_key")
@@ -73,5 +73,4 @@ class LiveBroadcastsTest < ActionDispatch::IntegrationTest
     assert_select "a[href='https://app.restream.io/']"
     assert_equal "private, no-store", response.headers["Cache-Control"]
   end
-
 end

@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module LightekMarketing
   class ScheduledCampaignJob < ApplicationJob
     queue_as :default
@@ -6,7 +7,7 @@ module LightekMarketing
       campaign = Campaign.find(campaign_id)
       if campaign.has_attribute?(:content_review_required) && campaign.content_review_required?
         unless campaign.content_approved? && campaign.content_digest == expected_digest
-          Rails.logger.warn({event: 'lightek.growth.schedule_content_changed', campaign_id: campaign.id, site_id: campaign.site_id}.to_json)
+          Rails.logger.warn({ event: "lightek.growth.schedule_content_changed", campaign_id: campaign.id, site_id: campaign.site_id }.to_json)
           return
         end
       end

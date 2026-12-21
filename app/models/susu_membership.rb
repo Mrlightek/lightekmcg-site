@@ -16,5 +16,4 @@ class SusuMembership < ApplicationRecord
   def grant_susu_feature_entitlement
     user.grant_feature!(:susu, source: "susu_membership") if user.respond_to?(:grant_feature!)
   end
-
 end

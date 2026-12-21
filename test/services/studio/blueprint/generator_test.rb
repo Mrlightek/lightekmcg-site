@@ -80,20 +80,20 @@ module Studio
           "key" => "environment_contract",
           "name" => "Environment",
           "description" => "Create an environment.",
-          "actions" => [{"name" => "create"}],
-          "runtime" => {"provider" => "blender", "enabled" => false},
+          "actions" => [ { "name" => "create" } ],
+          "runtime" => { "provider" => "blender", "enabled" => false },
           "pwa" => {
             "label" => "Environment",
             "start_modes" => [
-              {"key" => "blank", "label" => "Start Blank"}
+              { "key" => "blank", "label" => "Start Blank" }
             ]
           },
           "inputs" => {
             "type" => "object",
-            "properties" => {"name" => {"type" => "string"}},
-            "required" => ["name"]
+            "properties" => { "name" => { "type" => "string" } },
+            "required" => [ "name" ]
           },
-          "template" => {"kind" => "environment", "defaults" => {}}
+          "template" => { "kind" => "environment", "defaults" => {} }
         }
       end
     end

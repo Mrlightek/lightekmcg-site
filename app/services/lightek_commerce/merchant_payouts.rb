@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module LightekCommerce
   # Transfers net earned funds from the platform Stripe balance to a merchant's
   # Stripe Connect account. Stripe's payout schedule then governs bank settlement.
@@ -9,10 +10,10 @@ module LightekCommerce
     # USD storefronts reserve processing on the price plus a conservative 25%
     # tax allowance. The platform's cost/margin floor must survive those fees.
     def self.minimum_charge_cents(floor)
-      processor = Integer(ENV.fetch('LIGHTEK_COMMERCE_PROCESSOR_FEE_BPS', '300'))
-      platform = Integer(ENV.fetch('LIGHTEK_COMMERCE_PLATFORM_FEE_BPS', '0'))
-      fixed = Integer(ENV.fetch('LIGHTEK_COMMERCE_PROCESSOR_FIXED_CENTS', '30'))
-      raise Invalid, 'Fee settings out of range' unless (0..2500).cover?(processor) && (0..2500).cover?(platform) && (0..2000).cover?(fixed)
+      processor = Integer(ENV.fetch("LIGHTEK_COMMERCE_PROCESSOR_FEE_BPS", "300"))
+      platform = Integer(ENV.fetch("LIGHTEK_COMMERCE_PLATFORM_FEE_BPS", "0"))
+      fixed = Integer(ENV.fetch("LIGHTEK_COMMERCE_PROCESSOR_FIXED_CENTS", "30"))
+      raise Invalid, "Fee settings out of range" unless (0..2500).cover?(processor) && (0..2500).cover?(platform) && (0..2000).cover?(fixed)
       fees = processor + platform
       denominator = 100_000_000 - fees * 12_500
       price = ((floor.to_i + fixed) * 100_000_000 + denominator - 1) / denominator
@@ -28,16 +29,16 @@ module LightekCommerce
       gross = gross_cents || order.total_cents.to_i
       merchandise = order.respond_to?(:subtotal_cents) ? order.subtotal_cents.to_i : gross
       if order.respond_to?(:buyer_fee_breakdown) && (fee = order.buyer_fee_breakdown).present?
-        raise Invalid, "Buyer fee settlement does not match the order" unless merchandise == fee.fetch('merchant_cents')
+        raise Invalid, "Buyer fee settlement does not match the order" unless merchandise == fee.fetch("merchant_cents")
 
         shipping_margin = shipping_margin_for(order)
         net = merchandise + shipping_margin
         if order.try(:shipping_discount_amount).to_i.positive? && net.negative?
-          raise Invalid, 'The sale does not cover the promoted delivery cost'
+          raise Invalid, "The sale does not cover the promoted delivery cost"
         end
-        return {gross_cents: gross, processor_reserve_cents: fee.fetch('processor_reserve_cents'),
-          platform_fee_cents: fee.fetch('network_cents'), infrastructure_reserve_cents: 0,
-          upstream_share_cents: 0, net_cents: net}
+        return { gross_cents: gross, processor_reserve_cents: fee.fetch("processor_reserve_cents"),
+          platform_fee_cents: fee.fetch("network_cents"), infrastructure_reserve_cents: 0,
+          upstream_share_cents: 0, net_cents: net }
       end
       processor_bps = Integer(ENV.fetch("LIGHTEK_COMMERCE_PROCESSOR_FEE_BPS", "300"))
       processor_fixed = Integer(ENV.fetch("LIGHTEK_COMMERCE_PROCESSOR_FIXED_CENTS", "30"))
@@ -49,28 +50,28 @@ module LightekCommerce
       change = order.try(:id).present? ? LightekReservations::Change.find_by(order_id: order.id) : nil
       hosting = order.respond_to?(:items) ? order.items.first&.purchase_snapshot.to_h.fetch("hosting", {}).to_h : {}
       hosting_reserve = hosting.fetch("platform_charge_cents", hosting.fetch("monthly_cost_ceiling_cents", 0)).to_i
-      infrastructure = [reservation&.server? ? reservation.package_snapshot.fetch('cost_floor_cents', 0).to_i : 0, hosting_reserve].max
+      infrastructure = [ reservation&.server? ? reservation.package_snapshot.fetch("cost_floor_cents", 0).to_i : 0, hosting_reserve ].max
       if change
         quote = change.quote
-        target_floor = quote.dig('target', 'cost_floor_cents').to_i
-        old_floor = quote.dig('original', 'cost_floor_cents').to_i
-        infrastructure = if quote['renewal']
+        target_floor = quote.dig("target", "cost_floor_cents").to_i
+        old_floor = quote.dig("original", "cost_floor_cents").to_i
+        infrastructure = if quote["renewal"]
           target_floor
         else
-          difference = [target_floor - old_floor, 0].max
-          (difference * quote['unused_seconds'].to_i + quote['term_seconds'].to_i - 1) / [quote['term_seconds'].to_i, 1].max
+          difference = [ target_floor - old_floor, 0 ].max
+          (difference * quote["unused_seconds"].to_i + quote["term_seconds"].to_i - 1) / [ quote["term_seconds"].to_i, 1 ].max
         end
       end
       upstream = order.respond_to?(:revenue_share_snapshot) ? RevenueSharing.total_cents(order) : 0
       shipping_margin = shipping_margin_for(order)
       remainder = merchandise + shipping_margin - processor_reserve - platform_fee - infrastructure
       if order.try(:shipping_discount_amount).to_i.positive? && remainder.negative?
-        raise Invalid, 'The sale does not cover the promoted delivery cost'
+        raise Invalid, "The sale does not cover the promoted delivery cost"
       end
-      available = [remainder, 0].max
+      available = [ remainder, 0 ].max
       raise Invalid, "Revenue shares exceed the sale's available proceeds" if upstream > available
-      {gross_cents: gross, infrastructure_reserve_cents: infrastructure, processor_reserve_cents: processor_reserve,
-        platform_fee_cents: platform_fee, upstream_share_cents: upstream, net_cents: available - upstream}
+      { gross_cents: gross, infrastructure_reserve_cents: infrastructure, processor_reserve_cents: processor_reserve,
+        platform_fee_cents: platform_fee, upstream_share_cents: upstream, net_cents: available - upstream }
     end
 
     def self.shipping_margin_for(order)
@@ -81,7 +82,7 @@ module LightekCommerce
     private_class_method :shipping_margin_for
 
     def self.ineligible_reason(order, quote: nil)
-      return 'Gift-card funds are held until redeemed for merchandise' if order.gift_card_purchase?
+      return "Gift-card funds are held until redeemed for merchandise" if order.gift_card_purchase?
       return "Lightek agency membership fees belong to the platform" if order.purpose == "agency_membership"
       return "Use the creator earnings workspace" if %w[creator_support creator_support_renewal].include?(order.purpose)
       return "Only fulfilled orders are eligible" unless order.status == "fulfilled"
@@ -96,9 +97,9 @@ module LightekCommerce
       renewal_paid = order.payment_provider == "stripe_invoice" && order.payment_reference.present? &&
         BillingInvoice.exists?(settlement_order_id: order.id, processor_reference: order.payment_reference)
       redeemed = order.gift_card_redemption? && order.payment_provider == GiftCheckout::PROVIDER &&
-        GiftRedemption.exists?(order: order, state: 'captured')
+        GiftRedemption.exists?(order: order, state: "captured")
       return "Only verified store payments may fund earnings releases" unless checkout_paid || renewal_paid || redeemed
-      return "Net transfer amount is zero" unless (quote || fee_quote(order))[:net_cents].positive?
+      "Net transfer amount is zero" unless (quote || fee_quote(order))[:net_cents].positive?
     end
 
     def self.request!(order:, merchant:)
@@ -126,7 +127,7 @@ module LightekCommerce
         quote = fee_quote(order)
         raise Invalid, "Net transfer amount is zero" unless quote[:net_cents].positive?
         if reserved_release && order.buyer_fee_transfer_destination != merchant.stripe_connect_account_id
-          raise Invalid, 'The payout account changed. Reconcile the original earnings release.'
+          raise Invalid, "The payout account changed. Reconcile the original earnings release."
         end
         order.update!(merchant_transfer_requested_at: Time.current, merchant_transfer_error: nil) unless reserved_release
         begin
@@ -136,7 +137,7 @@ module LightekCommerce
             destination_account: merchant.stripe_connect_account_id,
             description: "Lightek Commerce order ##{order.id}",
             metadata: PaymentIdentity.metadata(order),
-            idempotency_key: PaymentIdentity.key(order, 'merchant-transfer-v1')
+            idempotency_key: PaymentIdentity.key(order, "merchant-transfer-v1")
           )
         rescue DymondBank::StripeService::StripeError, DymondBank::StripeService::ConfigurationError => error
           order.update!(merchant_transfer_error: error.message.slice(0, 1000))
@@ -159,10 +160,10 @@ module LightekCommerce
         merchant.reload
         if order.merchant_transfer_requested_at
           if order.merchant_transfer_requested_at < 22.hours.ago || order.buyer_fee_transfer_destination != merchant.stripe_connect_account_id
-            raise Invalid, 'Reconcile the previous transfer attempt before releasing these earnings.'
+            raise Invalid, "Reconcile the previous transfer attempt before releasing these earnings."
           end
         else
-          raise Invalid, 'Complete payout account setup before requesting funds.' if merchant.stripe_connect_account_id.blank?
+          raise Invalid, "Complete payout account setup before requesting funds." if merchant.stripe_connect_account_id.blank?
 
           order.update!(merchant_transfer_requested_at: Time.current,
             buyer_fee_transfer_destination: merchant.stripe_connect_account_id, merchant_transfer_error: nil)

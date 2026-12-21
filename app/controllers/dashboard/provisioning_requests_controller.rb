@@ -128,7 +128,7 @@ class Dashboard::ProvisioningRequestsController < DymondDash::ApplicationControl
     @staging_owners = staging.staging_owners.map(&:email_address)
     @staging_vault = staging.vault_choices
     @staging_provider = staging.staging_provider
-    @staging_compute_vault = @staging_vault.fetch("compute") - [@staging_provider&.credential_secret_slug]
+    @staging_compute_vault = @staging_vault.fetch("compute") - [ @staging_provider&.credential_secret_slug ]
     @staging_setup_ready = @staging_owners.any? && @staging_vault.fetch("owner").any? &&
       @staging_provider && @staging_compute_vault.any?
   end

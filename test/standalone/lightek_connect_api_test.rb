@@ -31,17 +31,17 @@ class LightekConnectApiTest < ActionController::TestCase
     assert_response :unauthorized
   end
   def test_pair_then_save_and_revoke_over_http
-    post :pair, params: {platform: "wordpress", code: @code}, format: :json
+    post :pair, params: { platform: "wordpress", code: @code }, format: :json
     assert_response :success
     token = JSON.parse(response.body).fetch("token")
     @request.headers["Authorization"] = "Bearer #{token}"
-    patch :update_site, params: {id: @site.id, name: "HTTP save"}, format: :json
+    patch :update_site, params: { id: @site.id, name: "HTTP save" }, format: :json
     assert_response :success
     assert_equal "HTTP save", @site.reload.name
     assert JSON.parse(response.body).fetch("verified")
     delete :disconnect, format: :json
     assert_response :no_content
-    patch :update_site, params: {id: @site.id, name: "Revoked"}, format: :json
+    patch :update_site, params: { id: @site.id, name: "Revoked" }, format: :json
     assert_response :unauthorized
     assert_equal "HTTP save", @site.reload.name
   end
@@ -50,20 +50,20 @@ class LightekConnectApiTest < ActionController::TestCase
     stranger = User.create!(role: "client")
     site = DymondSite::Site.create!(name: "Foreign", tenant: stranger, host: "foreign.example.test")
     @request.headers["Authorization"] = "Bearer #{token}"
-    patch :update_site, params: {id: site.id, name: "Hijack"}, format: :json
+    patch :update_site, params: { id: site.id, name: "Hijack" }, format: :json
     assert_response :not_found
     assert_equal "Foreign", site.reload.name
   end
   def test_shopify_returns_unavailable_when_vault_credentials_are_disabled
     LightekVault::Service.disable!(slug: LightekConnect::ShopifyCredentials::SLUG, requested_by: "test-operator")
     @request.headers["Authorization"] = "Bearer invalid.jwt.signature"
-    post :pair, params: {platform: "shopify", code: @code}, format: :json
+    post :pair, params: { platform: "shopify", code: @code }, format: :json
     assert_response :service_unavailable
     refute response.body.include?("test-secret")
   end
   def test_invalid_shopify_pairing_is_unauthorized
     @request.headers["Authorization"] = "Bearer invalid.jwt.signature"
-    post :pair, params: {platform: "shopify", code: @code}, format: :json
+    post :pair, params: { platform: "shopify", code: @code }, format: :json
     assert_response :unauthorized
   end
 end
@@ -78,7 +78,7 @@ end
 class ConnectSessionProbeController < ActionController::Base
   include LightekConnect::DelegatedSession
   def current_user = Current.session&.user
-  def index = render(json: {ok: true})
+  def index = render(json: { ok: true })
   def terminate_session
     Current.session.destroy
     Current.session = nil
@@ -97,7 +97,7 @@ class LightekConnectDelegatedSessionTest < ActionController::TestCase
     grant = LightekConnect::Grant.find_by!(code_digest: LightekConnect::Connection.digest(code))
     grant.approve!(@source)
     grant = LightekConnect::Grant.consume!(code: code, site: nil)
-    @session = Session.create!(user: @actor, connect_delegation: grant.mfa_context!.merge('local' => true))
+    @session = Session.create!(user: @actor, connect_delegation: grant.mfa_context!.merge("local" => true))
     Current.session = @session
   end
   def teardown

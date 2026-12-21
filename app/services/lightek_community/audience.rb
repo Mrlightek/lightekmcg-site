@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module LightekCommunity
   # Audience is an additional boundary; membership, ownership, moderation and
   # post visibility cannot weaken it. Gender is private, self-declared profile data.
@@ -11,7 +12,7 @@ module LightekCommunity
     end
     def visible(scope, profile:, super_admin: false)
       return scope if super_admin
-      scope.where(audience: ["everyone", for_profile(profile)].compact)
+      scope.where(audience: [ "everyone", for_profile(profile) ].compact)
     end
     def authorize!(value, profile:, super_admin: false)
       raise ArgumentError, "Unsupported audience" unless VALUES.include?(value)

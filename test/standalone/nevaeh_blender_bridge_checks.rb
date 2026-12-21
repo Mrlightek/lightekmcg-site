@@ -29,7 +29,7 @@ class NevaehBlenderBridgeChecks < Minitest::Test
       old_home = ENV["HOME"]
       ENV["HOME"] = home
       bridge = Bridge.root
-      Bridge.publish(bridge.join("session.json"), { "id" => "a" * 32, "version" => [3, 3, 0], "heartbeat" => Time.now.to_i })
+      Bridge.publish(bridge.join("session.json"), { "id" => "a" * 32, "version" => [ 3, 3, 0 ], "heartbeat" => Time.now.to_i })
       yield bridge
     ensure
       ENV["HOME"] = old_home
@@ -45,17 +45,17 @@ class NevaehBlenderBridgeChecks < Minitest::Test
 
   def test_catalog_has_the_registered_release_and_filters_by_label
     assert_equal 202, Bridge.catalog.fetch("operators").size
-    assert_equal 199, Bridge.catalog([3, 4, 8]).fetch("operators").size
+    assert_equal 199, Bridge.catalog([ 3, 4, 8 ]).fetch("operators").size
     assert_includes Bridge.catalog_reply(@admin, "apply lens to shot")["text"], "/blender run apply_lens_kit"
-    assert_equal 192, Bridge.catalog([3, 4, 7]).fetch("operators").size
+    assert_equal 192, Bridge.catalog([ 3, 4, 7 ]).fetch("operators").size
     assert_includes Bridge.catalog_reply(@admin, "build date night house")["text"], "/blender run production_date_house"
-    assert_equal 183, Bridge.catalog([3, 4, 6]).fetch("operators").size
+    assert_equal 183, Bridge.catalog([ 3, 4, 6 ]).fetch("operators").size
     assert_includes Bridge.catalog_reply(@admin, "build dream home example")["text"], "/blender run reference_showcase"
-    assert_equal 178, Bridge.catalog([3, 4, 5]).fetch("operators").size
+    assert_equal 178, Bridge.catalog([ 3, 4, 5 ]).fetch("operators").size
     assert_includes Bridge.catalog_reply(@admin, "build sign from recipe")["text"], "/blender run sign_build"
-    assert_equal 172, Bridge.catalog([3, 4, 4]).fetch("operators").size
+    assert_equal 172, Bridge.catalog([ 3, 4, 4 ]).fetch("operators").size
     assert_includes Bridge.catalog_reply(@admin, "stage set in scene")["text"], "/blender run set_stage_scene"
-    assert_equal 171, Bridge.catalog([3, 4, 3]).fetch("operators").size
+    assert_equal 171, Bridge.catalog([ 3, 4, 3 ]).fetch("operators").size
     assert_includes Bridge.catalog_reply(@admin, "open lightek studio workspace")["text"], "/blender run open_studio_workspace"
     assert_includes Bridge.catalog_reply(@admin, "")["text"], "/blender tools character_studio"
     assert_includes Bridge.catalog_reply(@admin, "lip sync")["text"], "/blender run cutout_mouth"
@@ -85,14 +85,14 @@ class NevaehBlenderBridgeChecks < Minitest::Test
   def test_toolbox_lists_the_connected_version_without_disclosing_session_identity
     with_session do
       connected = Bridge.toolbox(@admin)
-      assert_equal [3, 3, 0], connected[:version]
+      assert_equal [ 3, 3, 0 ], connected[:version]
       assert connected[:available]
       assert connected[:connected]
       assert_includes connected[:operators].map { |tool| tool[:key] }, "studio_build_character"
       refute_includes JSON.generate(connected), "a" * 32
 
       viewer = Bridge.toolbox(User.new(8, "client"))
-      assert_equal [3, 4, 9], viewer[:version]
+      assert_equal [ 3, 4, 9 ], viewer[:version]
       refute viewer[:available]
       refute viewer[:connected]
     end

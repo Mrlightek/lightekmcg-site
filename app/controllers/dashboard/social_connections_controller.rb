@@ -1,9 +1,10 @@
 # frozen_string_literal: true
+
 class Dashboard::SocialConnectionsController < Dashboard::SettingsHomeController
   before_action :set_site
   def index
     @connections = LightekMarketing::SocialConnection.where(site: @site).order(:id)
-    @posts = LightekMarketing::SocialPost.joins(:campaign).where(lightek_marketing_campaigns: {site_id: @site.id}).includes(:campaign, :connection).order(created_at: :desc).limit(30)
+    @posts = LightekMarketing::SocialPost.joins(:campaign).where(lightek_marketing_campaigns: { site_id: @site.id }).includes(:campaign, :connection).order(created_at: :desc).limit(30)
     @campaigns = LightekMarketing::Campaign.where(site: @site, channel: "social", status: "ready")
   end
   def create
@@ -24,14 +25,14 @@ class Dashboard::SocialConnectionsController < Dashboard::SettingsHomeController
     redirect_to dashboard_social_connections_path(site_id: @site.id), notice: "Social connection disabled and Vault credentials revoked."
   end
   def retry_publication
-    post = LightekMarketing::SocialPost.joins(:campaign).where(lightek_marketing_campaigns: {site_id: @site.id}).find(params.require(:post_id))
+    post = LightekMarketing::SocialPost.joins(:campaign).where(lightek_marketing_campaigns: { site_id: @site.id }).find(params.require(:post_id))
     LightekMarketing::SocialPublicationOperations.retry!(post: post)
     redirect_to dashboard_social_connections_path(site_id: @site.id), notice: "Publication retried; current provider status recorded."
   rescue LightekMarketing::SocialPublicationOperations::Invalid, LightekMarketing::SocialDispatch::Unavailable, LightekMarketing::SocialProviders::Error, LightekMarketing::TiktokVideoUpload::Invalid => e
     redirect_to dashboard_social_connections_path(site_id: @site.id), alert: e.message
   end
   def refresh_submission
-    post = LightekMarketing::SocialPost.joins(:campaign).where(lightek_marketing_campaigns: {site_id: @site.id}).find(params.require(:post_id))
+    post = LightekMarketing::SocialPost.joins(:campaign).where(lightek_marketing_campaigns: { site_id: @site.id }).find(params.require(:post_id))
     LightekMarketing::TiktokSubmissionLifecycle.refresh!(post: post)
     redirect_to dashboard_social_connections_path(site_id: @site.id), notice: "TikTok submission status refreshed."
   rescue LightekMarketing::TiktokVideoUpload::Invalid, ArgumentError => e

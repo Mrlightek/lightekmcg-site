@@ -15,7 +15,7 @@ module Gatekeeper
           if %w[insufficient_memory insufficient_disk gpu_required gpu_unavailable insufficient_vram https_vhost_required worker_assigned_elsewhere installation_busy model_checksum_mismatch engine_health_failed].include?(receipt["reason"])
             @receipt["reason"]=receipt["reason"]
           end
-          if ["Use a server with at least 2 GB RAM", "Find exactly one active HTTPS virtual host for this website", "WordPress test needs 384 MB available RAM and 3 GB free disk", "Docker Compose, Apache and Certbot must be installed first"].include?(receipt["reason"])
+          if [ "Use a server with at least 2 GB RAM", "Find exactly one active HTTPS virtual host for this website", "WordPress test needs 384 MB available RAM and 3 GB free disk", "Docker Compose, Apache and Certbot must be installed first" ].include?(receipt["reason"])
             @receipt["reason"]=receipt["reason"]
           end
           super("Remote update failed")
@@ -27,9 +27,9 @@ module Gatekeeper
         installation = target.gatekeeper_installation
         node = installation.gatekeeper_node
         release = target.gatekeeper_rollout.gatekeeper_release
-        payload = {domain: installation.domain, source_sha: release.source_sha, image: release.image,
+        payload = { domain: installation.domain, source_sha: release.source_sha, image: release.image,
           backward_compatible: release.backward_compatible?, target_id: target.id, attempt: target.attempts,
-          expected_previous_sha: installation.current_version}.merge(Adapters.payload(installation, release))
+          expected_previous_sha: installation.current_version }.merge(Adapters.payload(installation, release))
         run!(node: node, domain: installation.domain, requested_by: target.gatekeeper_rollout.requested_by,
           operation_id: target.gatekeeper_operation_id, payload: payload, script_name: Adapters.script(installation.adapter),
           registry: installation.adapter == "docker_compose")
@@ -61,14 +61,14 @@ module Gatekeeper
           credentials << secret_payload
           secret_payload
         end
-        options = {port: node.ssh_port, non_interactive: true, verify_host_key: :accept_new,
-          timeout: 20, keepalive: true, keepalive_interval: 20}
+        options = { port: node.ssh_port, non_interactive: true, verify_host_key: :accept_new,
+          timeout: 20, keepalive: true, keepalive_interval: 20 }
         if node.ssh_key_path.present?
-          options[:keys] = [node.ssh_key_path]
+          options[:keys] = [ node.ssh_key_path ]
         else
           config = node.metadata.to_h.fetch("website_deployments", {}).fetch(domain, {})
           secret = checkout.call(config["credential_slug"], "website_deploy") if config["credential_slug"].present?
-          options[:key_data] = [secret["ssh_private_key"]] if secret && secret["ssh_private_key"].present?
+          options[:key_data] = [ secret["ssh_private_key"] ] if secret && secret["ssh_private_key"].present?
           options[:password] = secret["ssh_password"] if secret && secret["ssh_password"].present?
           if !options[:key_data] && !options[:password] && node.metadata.to_h["node_credential_secret_slug"].present?
             root = checkout.call(node.metadata.fetch("node_credential_secret_slug"), "node_bootstrap")

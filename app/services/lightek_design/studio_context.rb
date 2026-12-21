@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module LightekDesign
   class StudioContext < ActiveSupport::CurrentAttributes
     attribute :released_designs, :requested_designs, :visible_designs
@@ -18,7 +19,7 @@ module LightekDesign
     def self.visible(user)
       return {} unless user
       self.visible_designs ||= {}
-      cache_key = [user.id, user.role.to_s]
+      cache_key = [ user.id, user.role.to_s ]
       visible_designs[cache_key] ||= begin
         rows = DymondSite::SiteTemplate.where("key LIKE ?", "ld_release_%")
         unless user.role.to_s == "super_admin"

@@ -4,7 +4,7 @@ module Gatekeeper
       class NoEligibleProvider < StandardError; end
 
       def self.call(policy:)
-        candidates = [policy.preferred_provider, policy.fallback_provider].compact.uniq
+        candidates = [ policy.preferred_provider, policy.fallback_provider ].compact.uniq
         provider = candidates.find do |candidate|
           next false unless candidate.status == "active"
           next false unless %w[healthy unknown].include?(candidate.health_status)

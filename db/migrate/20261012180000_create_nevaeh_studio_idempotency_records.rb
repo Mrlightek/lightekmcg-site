@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 # Prepared only. Do not run against production without separate approval.
 class CreateNevaehStudioIdempotencyRecords < ActiveRecord::Migration[8.0]
   def change

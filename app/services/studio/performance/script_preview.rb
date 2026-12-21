@@ -22,9 +22,9 @@ module Studio
         Alex stands.
       FOUNTAIN
       CAMERAS = {
-        "wide" => { "location" => [-1.1, -5, 1.50], "look_at" => [-0.25, 0, 1.18], "ortho_scale" => 4.8 },
-        "medium" => { "location" => [1.0, -4, 1.50], "look_at" => [0, 0.1, 1.22], "ortho_scale" => 3.55 },
-        "close" => { "location" => [0.1, -4, 1.80], "look_at" => [0, 0.2, 1.70], "ortho_scale" => 1.75 }
+        "wide" => { "location" => [ -1.1, -5, 1.50 ], "look_at" => [ -0.25, 0, 1.18 ], "ortho_scale" => 4.8 },
+        "medium" => { "location" => [ 1.0, -4, 1.50 ], "look_at" => [ 0, 0.1, 1.22 ], "ortho_scale" => 3.55 },
+        "close" => { "location" => [ 0.1, -4, 1.80 ], "look_at" => [ 0, 0.2, 1.70 ], "ortho_scale" => 1.75 }
       }.freeze
       HEADING = /\A(?:INT\.|EXT\.|INT\.?\/EXT\.|I\/E\.)\s+\S/i
       SHOT = /\A\[\[SHOT:\s*(WIDE|MEDIUM|CLOSE)\s*@\s*(\d{1,2}(?:\.\d{1,2})?)\s*\]\]\z/i

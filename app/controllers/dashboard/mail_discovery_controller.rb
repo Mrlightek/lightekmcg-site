@@ -41,10 +41,10 @@ class Dashboard::MailDiscoveryController < DymondDash::ApplicationController
       cutoff = rule.cutoff
       retained = LightekMail::RetainedMessage.where(account: mailbox)
       on_hold = LightekMail::MatterHold.active.exists?(account: mailbox)
-      @retention_preview = {mailbox: mailbox, days: rule.days, on_hold: on_hold,
+      @retention_preview = { mailbox: mailbox, days: rule.days, on_hold: on_hold,
         active: mailbox.messages.discoverable.where(LightekMail::Message.discovery_date.gt(cutoff)).count,
         retained: retained.where("sent_or_received_at > ?", cutoff).count,
-        expiring: on_hold ? 0 : retained.where(sent_or_received_at: (..cutoff)).count}
+        expiring: on_hold ? 0 : retained.where(sent_or_received_at: (..cutoff)).count }
       prepare_index
       return render :index
     end
@@ -52,7 +52,7 @@ class Dashboard::MailDiscoveryController < DymondDash::ApplicationController
 
     mailbox.with_lock do
       LightekMail::RetentionRule.find_or_initialize_by(account: mailbox).update!(days: rule.days)
-      audit!("retention_saved", account: mailbox, details: {days: rule.days})
+      audit!("retention_saved", account: mailbox, details: { days: rule.days })
     end
     back(notice: "Retention rule saved.")
   end
@@ -87,7 +87,7 @@ class Dashboard::MailDiscoveryController < DymondDash::ApplicationController
       grant = @matter.reviewers.find_or_initialize_by(user: reviewer)
       unless grant.persisted?
         grant.save!
-        audit!("reviewer_added", details: {reviewer_id: reviewer.id})
+        audit!("reviewer_added", details: { reviewer_id: reviewer.id })
       end
     end
     back(notice: "Reviewer access granted.")
@@ -98,7 +98,7 @@ class Dashboard::MailDiscoveryController < DymondDash::ApplicationController
     @matter.with_lock do
       reviewer = @matter.reviewers.find_by!(user_id: params[:reviewer_id])
       reviewer.destroy!
-      audit!("reviewer_removed", details: {reviewer_id: reviewer.user_id})
+      audit!("reviewer_removed", details: { reviewer_id: reviewer.user_id })
     end
     back(notice: "Reviewer access removed.")
   end
@@ -120,7 +120,7 @@ class Dashboard::MailDiscoveryController < DymondDash::ApplicationController
       bundle = LightekMail::DiscoveryExport.build(matches, matter: @matter, mailbox: mailbox.original_address.presence || mailbox.address)
       @access = LightekMail::DiscoveryAccess.new(current_user.reload)
       @access.matters.find(@matter.id)
-      audit!("mail_exported", account: mailbox, count: matches.size, details: {sha256: Digest::SHA256.hexdigest(bundle)})
+      audit!("mail_exported", account: mailbox, count: matches.size, details: { sha256: Digest::SHA256.hexdigest(bundle) })
       bundle
     end
     send_data archive, type: "application/zip", disposition: "attachment", filename: "mail-matter-#{@matter.id}.zip"
@@ -161,7 +161,7 @@ class Dashboard::MailDiscoveryController < DymondDash::ApplicationController
       matches = search.matches
       bundle = search.export(matches, matter: @matter)
       reload_matter_access!
-      audit!("drive_exported", drive: drive, count: matches.size, details: {sha256: Digest::SHA256.hexdigest(bundle)})
+      audit!("drive_exported", drive: drive, count: matches.size, details: { sha256: Digest::SHA256.hexdigest(bundle) })
       bundle
     end
     send_data archive, type: "application/zip", disposition: "attachment", filename: "drive-matter-#{@matter.id}.zip"
@@ -175,16 +175,16 @@ class Dashboard::MailDiscoveryController < DymondDash::ApplicationController
     case operation
     when "preview"
       drive.with_lock do
-        @drive_retention_preview = {drive: drive, days: days,
+        @drive_retention_preview = { drive: drive, days: days,
           count: LightekWorkspace::DriveRetention.eligible(drive, days).count,
-          on_hold: LightekWorkspace::DriveRetention.on_hold?(drive)}
+          on_hold: LightekWorkspace::DriveRetention.on_hold?(drive) }
       end
       prepare_index
       render :index
     when "save", "remove"
       drive.with_lock do
         drive.update!(revision_retention_days: days)
-        audit!(days ? "drive_retention_saved" : "drive_retention_removed", drive: drive, details: {days: days})
+        audit!(days ? "drive_retention_saved" : "drive_retention_removed", drive: drive, details: { days: days })
       end
       back(notice: days ? "Drive retention rule saved." : "Drive retention rule removed.")
     else
@@ -227,7 +227,7 @@ class Dashboard::MailDiscoveryController < DymondDash::ApplicationController
       matches = search.matches
       bundle = search.export(matches, matter: @matter)
       reload_matter_access!
-      audit!("chat_exported", channel: channel, count: matches.size, details: {sha256: Digest::SHA256.hexdigest(bundle)})
+      audit!("chat_exported", channel: channel, count: matches.size, details: { sha256: Digest::SHA256.hexdigest(bundle) })
       bundle
     end
     send_data archive, type: "application/zip", disposition: "attachment", filename: "chat-matter-#{@matter.id}.zip"

@@ -73,10 +73,10 @@ module Studio
       end
 
       def business!(peer, key)
-        return [peer.merchant, peer.site] if key == "owner"
+        return [ peer.merchant, peer.site ] if key == "owner"
 
         connection = LightekCommerce::NetworkAccount.find_by!(peer: peer, source_subject: key)
-        [connection.user, connection.site]
+        [ connection.user, connection.site ]
       end
 
       def catalog(site)
@@ -150,16 +150,16 @@ module Studio
         Studio::MediaProcess.temporary_directory("ad-exchange-") do |directory|
           path = File.join(directory, "creative.mp4")
           File.binwrite(path, bytes)
-          output = Studio::MediaProcess.run!([ENV.fetch("LIGHTEK_FFPROBE", "ffprobe"), "-v", "error",
+          output = Studio::MediaProcess.run!([ ENV.fetch("LIGHTEK_FFPROBE", "ffprobe"), "-v", "error",
             "-protocol_whitelist", "file", "-format_whitelist", "mov,mp4,m4a,3gp,3g2,mj2", "-show_entries", "format=duration:stream=codec_type",
-            "-of", "json", path], timeout: 15)
+            "-of", "json", path ], timeout: 15)
           media = JSON.parse(output)
           types = media.fetch("streams").pluck("codec_type")
           duration = Float(media.fetch("format").fetch("duration"))
           unless types.include?("video") && duration.finite? && duration.between?(2, 120)
             raise Unavailable, "Use an MP4 ad between 2 and 120 seconds."
           end
-          [duration, types.include?("audio")]
+          [ duration, types.include?("audio") ]
         end
       rescue JSON::ParserError, KeyError, ArgumentError, RuntimeError, Timeout::Error
         raise Unavailable, "The exchanged ad video could not be read."

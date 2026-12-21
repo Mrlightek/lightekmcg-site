@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module LightekCommerce
   class OrderPlacement
     class Invalid < StandardError; end
@@ -26,14 +27,14 @@ module LightekCommerce
         raise Invalid, "One or more products are unavailable" unless products.size == product_ids.size && products.all?(&:published?)
         if defined?(ItServices::Plan)
           plans = ItServices::Plan.where(product_id: product_ids).to_a
-          if plans.any? && (!buyer || plans != [it_service_plan] || !plans.first.available?)
+          if plans.any? && (!buyer || plans != [ it_service_plan ] || !plans.first.available?)
             raise Invalid, "Choose this plan from IT Services billing."
           end
         end
         if gift_redemption && (!storefront || !GiftCards.redemption_enabled?(site) || products.any? { |product|
-          !BuyerFees.eligible?(product) || product.billing_interval != 'one_time'
+          !BuyerFees.eligible?(product) || product.billing_interval != "one_time"
         })
-          raise Invalid, 'Gift cards apply to one-time retail purchases at participating stores.'
+          raise Invalid, "Gift cards apply to one-time retail purchases at participating stores."
         end
         if workspace_seats && (requested.size != 1 || requested.keys.first.include?(":") ||
           !defined?(Gatekeeper::Hosting::WorkspacePlans))
@@ -41,7 +42,7 @@ module LightekCommerce
         end
         normalized_email = customer_email.to_s.strip.downcase
         reviewed_key = if storefront && storefront_buyer && (discount_review_token.present? || shipping_review_token.present?)
-          identity = [discount_review_token, storefront_buyer.id, gift_redemption, shipping_quote&.id, requested.transform_values(&:to_i).sort]
+          identity = [ discount_review_token, storefront_buyer.id, gift_redemption, shipping_quote&.id, requested.transform_values(&:to_i).sort ]
           identity << shipping_review_token if shipping_review_token.present?
           Digest::SHA256.hexdigest(identity.to_json)
         end
@@ -49,7 +50,7 @@ module LightekCommerce
           existing = Order.find_by(site: site, customer_email: normalized_email, client_checkout_key: reviewed_key)
           next existing if existing
         end
-        fee_snapshot = if storefront && (buyer_fee_token.present? || ENV['LIGHTEK_COMMERCE_BUYER_FEE_HOSTS'].present?)
+        fee_snapshot = if storefront && (buyer_fee_token.present? || ENV["LIGHTEK_COMMERCE_BUYER_FEE_HOSTS"].present?)
           BuyerFees.snapshot_for(site: site, products: products, requested: requested.transform_values(&:to_i),
             token: buyer_fee_token)
         else
@@ -60,24 +61,24 @@ module LightekCommerce
         end
         savings = discount&.total.to_i
         if !expected_discount_cents.nil? && savings != Integer(expected_discount_cents.to_s, 10)
-          raise Invalid, 'The discount changed. Review your cart before continuing.'
+          raise Invalid, "The discount changed. Review your cart before continuing."
         end
         if discount_review_token.present? && !Discounts.matches_review?(site, discount, discount_review_token)
-          raise Invalid, 'The reviewed discount expired or changed. Review your cart before continuing.'
+          raise Invalid, "The reviewed discount expired or changed. Review your cart before continuing."
         end
         if fee_snapshot.present? && savings.to_i.positive?
-          fee_snapshot = BuyerFees.quote_amount(fee_snapshot.fetch('merchant_cents') - savings)
+          fee_snapshot = BuyerFees.quote_amount(fee_snapshot.fetch("merchant_cents") - savings)
         end
         shipping_discount = 0
         if storefront && shipping_quote
-          if ShippingPromotion.settings(site)['enabled'] == true && products.any? { |product| product.product_type == 'physical' } &&
-              products.all? { |product| BuyerFees.eligible?(product) && product.billing_interval == 'one_time' }
+          if ShippingPromotion.settings(site)["enabled"] == true && products.any? { |product| product.product_type == "physical" } &&
+              products.all? { |product| BuyerFees.eligible?(product) && product.billing_interval == "one_time" }
             _, merchandise = BuyerFees.cart_price(products: products, requested: requested, lock: true, price_only: true)
             shipping_discount = ShippingPromotion.savings(site: site, quote: shipping_quote, subtotal: merchandise - savings,
               buyer_fee: fee_snapshot, merchandise_discount: discount, code: shipping_discount_code)
           end
           unless ShippingPromotion.valid_review?(site, shipping_quote, shipping_discount, shipping_review_token)
-            raise Invalid, 'The delivery price changed. Review the shipping options before continuing.'
+            raise Invalid, "The delivery price changed. Review the shipping options before continuing."
           end
         end
         order = Order.new(shipping_quote: shipping_quote, site: site, customer_email: normalized_email)
@@ -92,11 +93,11 @@ module LightekCommerce
         if fee_snapshot.present?
           order.buyer_fee_snapshot = fee_snapshot
           unless reviewed_key
-            checkout_identity = [buyer_fee_token]
+            checkout_identity = [ buyer_fee_token ]
             checkout_identity << "buyer=#{storefront_buyer.id}" if storefront && storefront_buyer
-            checkout_identity << 'gift' if gift_redemption
+            checkout_identity << "gift" if gift_redemption
             checkout_identity << Digest::SHA256.hexdigest(discount.identity.to_json) if discount
-            order.client_checkout_key = Digest::SHA256.hexdigest(checkout_identity.join(':'))
+            order.client_checkout_key = Digest::SHA256.hexdigest(checkout_identity.join(":"))
             existing = Order.find_by(site: site, customer_email: order.customer_email, client_checkout_key: order.client_checkout_key)
             next existing if existing
           end
@@ -122,18 +123,18 @@ module LightekCommerce
           if variant_id
             variant = ProductVariant.where(product: product, active: true).lock.find(variant_id)
             raise Invalid, "Insufficient inventory for #{product.name} / #{variant.name}" if variant.inventory_quantity < qty
-            change_inventory!(order: order, product: product, variant: variant, delta: -qty, source: 'checkout_reserved')
+            change_inventory!(order: order, product: product, variant: variant, delta: -qty, source: "checkout_reserved")
             name = "#{product.name} / #{variant.name}"
             price = variant.price_cents
           else
             raise Invalid, "Please select a product option" if product.variants.where(active: true).exists?
             raise Invalid, "Insufficient inventory for #{product.name}" if product.track_inventory? && product.inventory_quantity < qty
             if product.track_inventory?
-              change_inventory!(order: order, product: product, delta: -qty, source: 'checkout_reserved')
+              change_inventory!(order: order, product: product, delta: -qty, source: "checkout_reserved")
             end
             name = product.name
             price = product.price_cents
-            if buyer&.role == 'white_label' && (direct_package = product.hosting_package) && product.site.tenant&.role == 'super_admin'
+            if buyer&.role == "white_label" && (direct_package = product.hosting_package) && product.site.tenant&.role == "super_admin"
               direct_package.lock!
               price = direct_package.agency_wholesale_cents
             end
@@ -154,11 +155,11 @@ module LightekCommerce
           end
           line_total = price * qty
           subtotal += line_total
-          snapshot = {"product_type" => product.product_type, "billing_interval" => product.billing_interval,
-            "track_inventory" => variant_id ? true : product.track_inventory?, "subscription_plan_id" => product.subscription_plan_id}
+          snapshot = { "product_type" => product.product_type, "billing_interval" => product.billing_interval,
+            "track_inventory" => variant_id ? true : product.track_inventory?, "subscription_plan_id" => product.subscription_plan_id }
           if discount
             allocation = discount.line_savings.fetch(key, 0)
-            snapshot['merchandise_discount_cents'] = allocation if allocation.positive?
+            snapshot["merchandise_discount_cents"] = allocation if allocation.positive?
           end
           kind = product.communications_kind
           snapshot["communications_kind"] = kind if kind
@@ -197,7 +198,7 @@ module LightekCommerce
           if product.product_type == "lightek_instance" && defined?(LightekAgency::PackagePolicy) && product.has_attribute?(:package_policy)
             policy = LightekAgency::PackagePolicy.for_product(product)
             policy.fetch("limits")["max_users"] = seats if seat_range
-            snapshot["managed_package"] = {"source_key" => "#{order.payment_namespace}:#{order.id}", "policy" => policy}
+            snapshot["managed_package"] = { "source_key" => "#{order.payment_namespace}:#{order.id}", "policy" => policy }
             snapshot["managed_package"]["policy_digest"] = LightekAgency::PackagePolicy.digest(snapshot["managed_package"]["policy"])
           end
           order.items.create!(purchase_snapshot: snapshot, product: product, variant: variant_id ? variant : nil,
@@ -205,8 +206,8 @@ module LightekCommerce
         end
         subtotal -= savings.to_i
         # No guessed tax or shipping: add those only through a configured quote provider.
-        if fee_snapshot.present? && (order.revenue_share_snapshot.present? || fee_snapshot.fetch('merchant_cents') != subtotal)
-          raise Invalid, 'This sale is no longer eligible for buyer-paid fees. Review the cart.'
+        if fee_snapshot.present? && (order.revenue_share_snapshot.present? || fee_snapshot.fetch("merchant_cents") != subtotal)
+          raise Invalid, "This sale is no longer eligible for buyer-paid fees. Review the cart."
         end
         shipping_cents = order.quoted_shipping_charge_cents
         order.update!(subtotal_cents: subtotal, shipping_cents: shipping_cents,
@@ -235,15 +236,15 @@ module LightekCommerce
         return order if order.status == "canceled"
         raise Invalid, "Only unpaid orders can release reserved stock" unless order.status == "pending_payment"
         if order.stock_reserved?
-          items = order.items.order(:product_id, :id).reject { |item| item.purchase_snapshot.to_h['track_inventory'] == false }
+          items = order.items.order(:product_id, :id).reject { |item| item.purchase_snapshot.to_h["track_inventory"] == false }
           products = Product.where(site_id: order.site_id).order(:id).lock.find(items.map(&:product_id).uniq).index_by(&:id)
           items.each do |item|
             product = products.fetch(item.product_id)
             variant = item.variant_id && product.variants.lock.find(item.variant_id)
-            change_inventory!(order: order, product: product, variant: variant, delta: item.quantity, source: 'checkout_released')
+            change_inventory!(order: order, product: product, variant: variant, delta: item.quantity, source: "checkout_released")
           end
         end
-        GiftCards.release_hold!(order) if order.gift_card_redemption? && order.payment_provider != 'network'
+        GiftCards.release_hold!(order) if order.gift_card_redemption? && order.payment_provider != "network"
         order.update!(status: "canceled", canceled_at: Time.current)
       end
       order

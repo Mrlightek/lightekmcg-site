@@ -2,7 +2,6 @@
 
 class RegisterLightekMessagingLifecycleCapabilities <
       ActiveRecord::Migration[8.0]
-
   SLUGS =
     %w[
       messages.delete

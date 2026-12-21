@@ -1,9 +1,10 @@
 # frozen_string_literal: true
+
 module LightekMarketplace
   class Delivery
     class NotReady < StandardError; end
     def self.managed?(purchase)
-      [88, 89].include?(purchase.offer.meta.to_h.dig("lightek_marketplace", "version"))
+      [ 88, 89 ].include?(purchase.offer.meta.to_h.dig("lightek_marketplace", "version"))
     end
     def self.call(purchase)
       purchase.with_lock do
@@ -18,8 +19,8 @@ module LightekMarketplace
           raise NotReady, "Unknown service blueprint" unless blueprint
           raise NotReady, "Blueprint delivery mismatch" unless blueprint.delivery == config.fetch("delivery")
         end
-        receipt = {"method" => config.fetch("delivery"), "recorded_at" => Time.current.iso8601,
-          "welcome" => config["welcome"]}
+        receipt = { "method" => config.fetch("delivery"), "recorded_at" => Time.current.iso8601,
+          "welcome" => config["welcome"] }
         case config.fetch("delivery")
         when "website"
           subscription = purchase.subscription
@@ -74,11 +75,11 @@ module LightekMarketplace
           end
         when "manual"
           ticket = Marlon::Ticket.create!(title: "Deliver #{purchase.offer.name}",
-            description: ["Marketplace order ##{purchase.id}", config["description"], config["welcome"]].compact.join("\n\n"),
+            description: [ "Marketplace order ##{purchase.id}", config["description"], config["welcome"] ].compact.join("\n\n"),
             category: Marlon::TicketCategories.ids.first, priority: "medium", urgency: 5, status: "open",
             related_type: purchase.class.base_class.name, related_id: purchase.id,
-            extra_fields: {"marketplace_purchase_id" => purchase.id, "customer_type" => customer.class.base_class.name,
-              "customer_id" => customer.id})
+            extra_fields: { "marketplace_purchase_id" => purchase.id, "customer_type" => customer.class.base_class.name,
+              "customer_id" => customer.id })
           receipt.merge!("ticket_id" => ticket.id, "stage" => "work_requested")
         else
           raise NotReady, "Unknown delivery method"

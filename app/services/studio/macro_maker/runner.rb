@@ -5,7 +5,7 @@ module Studio
     class Runner
       TOTAL_TIMEOUT = 9
       MAX_UPLOAD = 20 * 1024 * 1024
-      IMAGE_EXTENSIONS = {"image/png" => ".png", "image/jpeg" => ".jpg", "image/webp" => ".webp"}.freeze
+      IMAGE_EXTENSIONS = { "image/png" => ".png", "image/jpeg" => ".jpg", "image/webp" => ".webp" }.freeze
 
       def initialize(site:, user:, operation:, requirements:)
         @site = site
@@ -32,7 +32,7 @@ module Studio
           end
           if assets.any?
             result.editor_assets.attach(assets.each_with_index.map do |asset, index|
-              {io: asset.tempfile, filename: "asset-#{index}", content_type: "application/octet-stream", identify: false}
+              { io: asset.tempfile, filename: "asset-#{index}", content_type: "application/octet-stream", identify: false }
             end)
           end
           job = MotionRunJob.perform_later(result.id, @operation.origin.to_s, parameters, inputs, asset_paths)
@@ -57,9 +57,9 @@ module Studio
 
         purge_editor_input(result) if motion
         errors = error.respond_to?(:errors) ? error.errors : [
-          {step_index: nil, step_operation_id: @operation.id, kind: :invalid_binding, detail: error.message}
+          { step_index: nil, step_operation_id: @operation.id, kind: :invalid_binding, detail: error.message }
         ]
-        result.update!(status: "failed", completed_at: Time.current, error_message: {errors: errors})
+        result.update!(status: "failed", completed_at: Time.current, error_message: { errors: errors })
         result
       rescue StandardError => error
         raise unless result
@@ -67,8 +67,8 @@ module Studio
         purge_editor_input(result) if motion
         Rails.logger.error("Studio macro run #{result.id} failed: #{error.class}")
         result.update!(status: "failed", completed_at: Time.current, error_message: {
-          errors: [{step_index: nil, step_operation_id: @operation.id, kind: :execution_error,
-            detail: motion ? "Studio could not queue the motion run." : "Studio could not prepare the input or store the output."}]
+          errors: [ { step_index: nil, step_operation_id: @operation.id, kind: :execution_error,
+            detail: motion ? "Studio could not queue the motion run." : "Studio could not prepare the input or store the output." } ]
         })
         result
       end

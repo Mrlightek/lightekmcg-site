@@ -31,8 +31,8 @@ module LightekManagedDns
       sets = zone.fetch("rrsets")
       rows = sets.reject { |set| set["type"] == "SOA" }.flat_map do |set|
         set.fetch("records").map do |record|
-          {"name" => set.fetch("name").delete_suffix("."), "type" => set.fetch("type"), "ttl" => set.fetch("ttl"),
-            "content" => record.fetch("content"), "disabled" => record.fetch("disabled"), "proxied" => false}
+          { "name" => set.fetch("name").delete_suffix("."), "type" => set.fetch("type"), "ttl" => set.fetch("ttl"),
+            "content" => record.fetch("content"), "disabled" => record.fetch("disabled"), "proxied" => false }
         end
       end
       raise Unavailable, "This zone exceeds the Dashboard review limit." if rows.size > 2_000
@@ -55,7 +55,7 @@ module LightekManagedDns
       map = public_endpoints!(nameservers)
       map.each do |name, endpoints|
         actual = Resolv::DNS.open do |dns|
-          dns.timeouts = [2]
+          dns.timeouts = [ 2 ]
           dns.getaddresses("#{name}.").map { |address| IPAddr.new(address.to_s).to_s }.uniq.sort
         end
         raise Unavailable, "Publish the configured DNS addresses for #{name} first." unless actual == endpoints.sort
@@ -65,8 +65,8 @@ module LightekManagedDns
           ns = DnsProbe.answers(endpoint, domain, Resolv::DNS::Resource::IN::NS)
           web4 = DnsProbe.answers(endpoint, "#{website}.", Resolv::DNS::Resource::IN::A)
           web6 = DnsProbe.answers(endpoint, "#{website}.", Resolv::DNS::Resource::IN::AAAA)
-          unless soa.map(&:serial) == [serial] && ns.map { |record| record.name.to_s.downcase }.uniq.sort == nameservers &&
-              (web4 + web6).map { |record| record.address.to_s }.uniq == [ip]
+          unless soa.map(&:serial) == [ serial ] && ns.map { |record| record.name.to_s.downcase }.uniq.sort == nameservers &&
+              (web4 + web6).map { |record| record.address.to_s }.uniq == [ ip ]
             raise Unavailable, "#{name} has not replicated the reviewed zone and website address yet."
           end
         end
@@ -78,13 +78,13 @@ module LightekManagedDns
     def write_rrset!(domain:, name:, type:, ttl:, contents:, remove:)
       raise Unavailable, "Choose a supported DNS record type." unless EDITABLE_TYPES.include?(type)
 
-      rrset = {"name" => "#{name}.", "type" => type, "changetype" => remove ? "DELETE" : "REPLACE"}
+      rrset = { "name" => "#{name}.", "type" => type, "changetype" => remove ? "DELETE" : "REPLACE" }
       unless remove
         rrset["ttl"] = ttl
-        rrset["records"] = contents.map { |content| {"content" => content, "disabled" => false} }
+        rrset["records"] = contents.map { |content| { "content" => content, "disabled" => false } }
       end
       path = zone_path(domain)
-      request(Net::HTTP::Patch, path, {"rrsets" => [rrset]})
+      request(Net::HTTP::Patch, path, { "rrsets" => [ rrset ] })
       notify_secondaries(path)
     end
 
@@ -135,7 +135,7 @@ module LightekManagedDns
       uri = URI.parse(ENV.fetch("LIGHTEK_POWERDNS_API_URL", ""))
       loopback = %w[127.0.0.1 ::1].include?(uri.hostname)
       unless (uri.is_a?(URI::HTTPS) || (uri.is_a?(URI::HTTP) && loopback)) && uri.host.present? &&
-          uri.userinfo.nil? && uri.query.nil? && uri.fragment.nil? && uri.path.in?(["", "/"])
+          uri.userinfo.nil? && uri.query.nil? && uri.fragment.nil? && uri.path.in?([ "", "/" ])
         raise Unavailable, "Configure the private PowerDNS HTTPS endpoint."
       end
       uri
@@ -156,7 +156,7 @@ module LightekManagedDns
       uri = endpoint
       raise Unavailable, "PowerDNS API credentials are unavailable." if key.blank?
 
-      message = method.new(path, {"X-API-Key" => key, "Accept" => "application/json"})
+      message = method.new(path, { "X-API-Key" => key, "Accept" => "application/json" })
       if body
         message["Content-Type"] = "application/json"
         message.body = JSON.generate(body)

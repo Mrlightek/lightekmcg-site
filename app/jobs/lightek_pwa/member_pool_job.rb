@@ -6,7 +6,7 @@ module LightekPwa
       connection = ActiveRecord::Base.connection
       key = 10_912_000_000 + Integer(id)
       locked = connection.select_value("SELECT pg_try_advisory_lock(#{key})")
-      raise MemberBackends::Unavailable, 'Shared-host setup is already running' unless locked == true || locked == 't'
+      raise MemberBackends::Unavailable, "Shared-host setup is already running" unless locked == true || locked == "t"
       begin
         MemberBackends.refresh_pool!(SharedPool.find(id))
       ensure

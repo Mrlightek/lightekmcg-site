@@ -11,9 +11,9 @@ class ItDeviceMaintenanceAction < ApplicationRecord
     WINDOWS_PATCH => /\A[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}=[1-9][0-9]{0,8}\z/,
     MACOS_PATCH => /\A[A-Za-z0-9][A-Za-z0-9 ()_.+-]{0,119}\|[A-Za-z0-9][A-Za-z0-9.-]{0,79}\|[A-Za-z0-9][A-Za-z0-9.-]{0,49}\z/
   }.freeze
-  NATIVE_PATCHES = [WINDOWS_PATCH, MACOS_PATCH].freeze
+  NATIVE_PATCHES = [ WINDOWS_PATCH, MACOS_PATCH ].freeze
   NATIVE_REPORT_WINDOW = 2.hours
-  CONSENT_REQUIRED = [RECOVERY_CHECK, STAGED_RESTORE, LIVE_RESTORE, *PATCH_TARGETS.keys].freeze
+  CONSENT_REQUIRED = [ RECOVERY_CHECK, STAGED_RESTORE, LIVE_RESTORE, *PATCH_TARGETS.keys ].freeze
   RECOVERY_DIGEST = /\A[0-9a-f]{64}\z/
   ACTIONS = (%w[refresh_inventory check_patch_status check_backup_status check_endpoint_protection] + CONSENT_REQUIRED).freeze
   STATUSES = %w[approved reported expired cancelled].freeze
@@ -45,7 +45,7 @@ class ItDeviceMaintenanceAction < ApplicationRecord
   end
 
   def recovery_check?
-    [RECOVERY_CHECK, STAGED_RESTORE, LIVE_RESTORE].include?(action_code)
+    [ RECOVERY_CHECK, STAGED_RESTORE, LIVE_RESTORE ].include?(action_code)
   end
 
   def staged_restore?

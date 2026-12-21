@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module DymondDash
   module TemplateSchemaHelper
     NAV_LAYOUTS   = %w[left center right split].freeze
@@ -6,24 +7,24 @@ module DymondDash
 
     def template_schema
       [
-        ["Colors", [
+        [ "Colors", [
           { name: "color_bg",         type: :color },
           { name: "color_text",       type: :color },
           { name: "color_primary",    type: :color },
           { name: "color_text_muted", type: :color }
-        ]],
-        ["Typography", [
+        ] ],
+        [ "Typography", [
           { name: "font_sans", type: :string },
           { name: "font_heading", type: :string },
           { name: "font_mono", type: :string }
-        ]],
-        ["Layout", [
+        ] ],
+        [ "Layout", [
           { name: "nav_layout",   type: :select, options: NAV_LAYOUTS },
           { name: "footer_style", type: :select, options: FOOTER_STYLES }
-        ]],
-        ["Branding", [
+        ] ],
+        [ "Branding", [
           { name: "logo", type: :attachment, accept: "image/*" }
-        ]]
+        ] ]
       ]
     end
 

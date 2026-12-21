@@ -1,23 +1,24 @@
 # frozen_string_literal: true
+
 module LightekDashboard
   module AppearancePalette
     # All persisted values are plain hex colors; no arbitrary CSS is accepted.
     COLORS = {
-      "page_bg" => ["Page background", "#f4f6fa"],
-      "sidebar_bg" => ["Sidebar and panels", "#ffffff"],
-      "topbar_bg" => ["Top bar", "#ffffff"],
-      "card_bg" => ["Cards and elevated surfaces", "#ffffff"],
-      "accent" => ["Accent and primary buttons", "#2563eb"],
-      "accent_hover" => ["Primary button hover", "#1d4ed8"],
-      "text_primary" => ["Primary text", "#172033"],
-      "text_secondary" => ["Secondary text", "#596579"],
-      "text_muted" => ["Muted text", "#69758a"],
-      "border" => ["Borders", "#dce2eb"],
-      "input_bg" => ["Field background", "#ffffff"],
-      "input_text" => ["Field text", "#172033"],
-      "input_border" => ["Field border", "#c5cedb"],
-      "success" => ["Success status", "#16835b"],
-      "danger" => ["Error status", "#c63742"]
+      "page_bg" => [ "Page background", "#f4f6fa" ],
+      "sidebar_bg" => [ "Sidebar and panels", "#ffffff" ],
+      "topbar_bg" => [ "Top bar", "#ffffff" ],
+      "card_bg" => [ "Cards and elevated surfaces", "#ffffff" ],
+      "accent" => [ "Accent and primary buttons", "#2563eb" ],
+      "accent_hover" => [ "Primary button hover", "#1d4ed8" ],
+      "text_primary" => [ "Primary text", "#172033" ],
+      "text_secondary" => [ "Secondary text", "#596579" ],
+      "text_muted" => [ "Muted text", "#69758a" ],
+      "border" => [ "Borders", "#dce2eb" ],
+      "input_bg" => [ "Field background", "#ffffff" ],
+      "input_text" => [ "Field text", "#172033" ],
+      "input_border" => [ "Field border", "#c5cedb" ],
+      "success" => [ "Success status", "#16835b" ],
+      "danger" => [ "Error status", "#c63742" ]
     }.freeze
     module_function
 
@@ -32,7 +33,7 @@ module LightekDashboard
       COLORS.to_h do |key, (_, fallback)|
         value = tokens[key]
         value = tokens[aliases[key]] unless valid?(value)
-        [key, valid?(value) ? value : fallback]
+        [ key, valid?(value) ? value : fallback ]
       end
     end
 

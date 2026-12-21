@@ -2,18 +2,18 @@
 
 module LightekCommerce
   class MerchandiseReturn < ApplicationRecord
-    self.table_name = 'lightek_commerce_merchandise_returns'
+    self.table_name = "lightek_commerce_merchandise_returns"
 
-    belongs_to :order, class_name: 'LightekCommerce::Order'
-    belongs_to :order_item, class_name: 'LightekCommerce::OrderItem'
-    validates :reason, presence: true, length: {maximum: 300}
+    belongs_to :order, class_name: "LightekCommerce::Order"
+    belongs_to :order_item, class_name: "LightekCommerce::OrderItem"
+    validates :reason, presence: true, length: { maximum: 300 }
 
     QUEUE_FILTERS = {
-      'open' => %w[requested approved],
-      'requested' => ['requested'],
-      'approved' => ['approved'],
-      'received' => ['received'],
-      'closed' => %w[rejected canceled]
+      "open" => %w[requested approved],
+      "requested" => [ "requested" ],
+      "approved" => [ "approved" ],
+      "received" => [ "received" ],
+      "closed" => %w[rejected canceled]
     }.freeze
     PAGE_SIZE = 50
     ACTIVE_EXCHANGE_STATUSES = %w[reserved shipped].freeze

@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 # Explicit presentation-only release for an existing READY customer installation.
 # Derives an image from the running application, preserving its data and settings.
 require "json"
@@ -15,10 +16,10 @@ actor = User.find_by!(role: "super_admin")
 domain = LightekCommerce::Installations.hostname(order)
 Gatekeeper::WebsiteDeployment.preview_for_owner_access(node: node, domain: domain, owner: request.owner)
 Gatekeeper::Compute::NodeVerificationService.call(request: request, requested_by: actor.email_address)
-revision = IO.popen(["git", "rev-parse", "HEAD"], &:read).strip
+revision = IO.popen([ "git", "rev-parse", "HEAD" ], &:read).strip
 abort "Invalid revision" unless revision.match?(/\A[0-9a-f]{40}\z/)
 paths = %w[app/controllers/passwords_controller.rb app/controllers/sessions_controller.rb app/controllers/registrations_controller.rb app/controllers/dashboard/authentication_branding_controller.rb app/services/lightek_design/authentication_branding.rb app/helpers/lightek_design/authentication_helper.rb config/initializers/lightek_authentication_branding.rb app/views/passwords/edit.html.erb app/views/passwords/new.html.erb app/views/sessions/new.html.erb app/views/registrations/new.html.erb app/views/layouts/auth.html.erb app/views/authentication/_brand.html.erb app/views/authentication/_story.html.erb app/views/dashboard/authentication_branding/edit.html.erb app/views/dashboard/website_designs/index.html.erb app/views/lightek_design/_font_picker.html.erb app/controllers/concerns/lightek_design/website_fonts.rb]
-files = paths.to_h { |path| [path, Base64.strict_encode64(Rails.root.join(path).binread)] }
+files = paths.to_h { |path| [ path, Base64.strict_encode64(Rails.root.join(path).binread) ] }
 remote = <<~'PYTHON'
   import base64, hashlib, json, os, pathlib, re, subprocess, sys, tempfile, time, urllib.request
   data=json.load(sys.stdin)
@@ -101,7 +102,7 @@ remote = <<~'PYTHON'
   print('LIGHTEK_PASSWORD_UI_UPDATED='+json.dumps({'revision':revision,'password_page_verified':True,'branding_dashboard_verified':True}))
 PYTHON
 operation = GatekeeperOperation.create!(gatekeeper_node: node, capability: "website_password_ui_update", requested_by: actor.email_address,
-  parameters: {order_id: order.id, revision: revision, files: paths}, status: "running", started_at: Time.current)
+  parameters: { order_id: order.id, revision: revision, files: paths }, status: "running", started_at: Time.current)
 secret = nil
 output = String.new
 begin
@@ -111,7 +112,7 @@ begin
   Net::SSH.start(node.ip_address, node.ssh_user, port: node.ssh_port, password: secret.fetch("root_password"),
     non_interactive: true, verify_host_key: :accept_new, timeout: 20) do |ssh|
     ssh.open_channel do |channel|
-      channel.exec(Shellwords.join(["python3", "-c", remote])) do |ch, success|
+      channel.exec(Shellwords.join([ "python3", "-c", remote ])) do |ch, success|
         raise "Presentation release rejected" unless success
         ch.send_data(JSON.generate(domain: domain, revision: revision, files: files)); ch.eof!
       end
@@ -122,7 +123,7 @@ begin
     Timeout.timeout(180) { ssh.loop }
   end
   raise "Presentation release failed" unless status == 0 && output.include?("LIGHTEK_PASSWORD_UI_UPDATED=")
-  operation.update!(status: "succeeded", completed_at: Time.current, exit_status: 0, result: {revision: revision, password_page_verified: true, branding_dashboard_verified: true})
+  operation.update!(status: "succeeded", completed_at: Time.current, exit_status: 0, result: { revision: revision, password_page_verified: true, branding_dashboard_verified: true })
   puts JSON.generate(password_ui_updated: true, revision: revision, order_id: order.id)
 rescue StandardError => error
   operation.update!(status: "failed", completed_at: Time.current, error_class: error.class.name, error_message: "Password UI update failed; review target health")

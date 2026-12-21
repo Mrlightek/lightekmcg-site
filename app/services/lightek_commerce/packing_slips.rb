@@ -18,13 +18,13 @@ module LightekCommerce
         raise Invalid, "Select between 1 and #{MAX_ORDERS} paid physical orders."
       end
 
-      orders = Order.receipt_eligible.where(site: site).where.not(status: 'refunded')
+      orders = Order.receipt_eligible.where(site: site).where.not(status: "refunded")
         .includes(:shipping_quote, items: :product).find(ids)
       slips = orders.map do |order|
         items = order.items.select(&:physical_for_fulfillment?)
         raise ActiveRecord::RecordNotFound if items.empty?
 
-        recipient = order.shipping_quote&.shipment_payload.to_h.fetch('recipients', []).first
+        recipient = order.shipping_quote&.shipment_payload.to_h.fetch("recipients", []).first
         Slip.new(order: order, items: items, recipient: recipient)
       end
       slips

@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 # V8.6D: read-only administrative subscription registry.
 # Money-changing operations belong to Dymond Bank lifecycle services, not this controller.
 class Dashboard::SubscriptionsController < DymondDash::ApplicationController

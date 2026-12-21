@@ -35,7 +35,7 @@ class CreateProvisioningRequests < ActiveRecord::Migration[8.0]
       t.timestamps
     end
 
-    add_index :provisioning_requests, [:owner_type, :owner_id]
+    add_index :provisioning_requests, [ :owner_type, :owner_id ]
     add_index :provisioning_requests, :approval_status
     add_index :provisioning_requests, :execution_status
     add_index :provisioning_requests, :created_at

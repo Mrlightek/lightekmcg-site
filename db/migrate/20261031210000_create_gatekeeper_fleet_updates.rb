@@ -51,9 +51,9 @@ class CreateGatekeeperFleetUpdates < ActiveRecord::Migration[8.0]
       t.datetime :completed_at
       t.timestamps
     end
-    add_index :gatekeeper_update_targets, [:gatekeeper_rollout_id, :gatekeeper_installation_id], unique: true, name: "index_fleet_target_once"
+    add_index :gatekeeper_update_targets, [ :gatekeeper_rollout_id, :gatekeeper_installation_id ], unique: true, name: "index_fleet_target_once"
     add_index :gatekeeper_update_targets, :gatekeeper_installation_id
-    add_index :gatekeeper_update_targets, [:gatekeeper_rollout_id, :status], name: "index_fleet_target_status"
+    add_index :gatekeeper_update_targets, [ :gatekeeper_rollout_id, :status ], name: "index_fleet_target_status"
     # Database arbitration also protects simultaneous Start requests on different web workers.
     add_index :gatekeeper_update_targets, :gatekeeper_installation_id, unique: true,
       where: "status IN ('reserved', 'queued', 'running', 'failed')", name: "index_fleet_active_installation"

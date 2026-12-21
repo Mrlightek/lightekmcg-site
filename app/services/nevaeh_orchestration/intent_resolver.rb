@@ -69,7 +69,7 @@ module NevaehOrchestration
           .enabled
           .where(
             "event_types @> ?::jsonb",
-            [event.event_type].to_json
+            [ event.event_type ].to_json
           )
           .first
 

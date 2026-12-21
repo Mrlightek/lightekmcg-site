@@ -82,7 +82,7 @@ module LightekVault
     end
 
     def self.environment_file_key
-      paths = [ENV["LIGHTEK_RUNTIME_ENV_FILE"].presence, "/etc/lightek/#{Rails.root.basename}.env"].compact.uniq
+      paths = [ ENV["LIGHTEK_RUNTIME_ENV_FILE"].presence, "/etc/lightek/#{Rails.root.basename}.env" ].compact.uniq
       paths.each do |name|
         path = Pathname.new(name)
         next unless path.file? && path.readable?

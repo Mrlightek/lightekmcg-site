@@ -22,7 +22,7 @@ class MailDiscoveryTestApp < Rails::Application
   config.logger = Logger.new(File::NULL)
   config.hosts.clear
   config.active_storage.service = :test
-  config.active_storage.service_configurations = {test: {service: "Disk", root: STORAGE_ROOT}}
+  config.active_storage.service_configurations = { test: { service: "Disk", root: STORAGE_ROOT } }
   config.active_job.queue_adapter = :test
   config.action_view.form_with_generates_ids = true
 end
@@ -42,9 +42,9 @@ ActiveRecord::Schema.define do
     t.boolean :active, default: true
   end
   create_table(:lightek_office_files) do |table|
-    table.references :channel, null: false, foreign_key: {to_table: :lightek_team_channels}
-    table.references :creator, null: false, foreign_key: {to_table: :users}
-    table.references :editor, null: false, foreign_key: {to_table: :users}
+    table.references :channel, null: false, foreign_key: { to_table: :lightek_team_channels }
+    table.references :creator, null: false, foreign_key: { to_table: :users }
+    table.references :editor, null: false, foreign_key: { to_table: :users }
     table.string :kind, null: false
     table.string :title, null: false
     table.text :content, null: false
@@ -67,7 +67,7 @@ ActiveRecord::Schema.define do
   create_table(:active_storage_attachments) do |t|
     t.string :name, null: false
     t.references :record, null: false, polymorphic: true
-    t.references :blob, null: false, foreign_key: {to_table: :active_storage_blobs}
+    t.references :blob, null: false, foreign_key: { to_table: :active_storage_blobs }
     t.datetime :created_at, null: false
   end
 end
@@ -172,14 +172,14 @@ class MailDiscoveryChecks < ActionDispatch::IntegrationTest
     original.attachments.attach(io: StringIO.new("receipt contents"), filename: "receipt.txt")
     matter = create_matter
 
-    post hold_dashboard_mail_matter_path(matter), params: {account_id: @personal_mailbox.id}, headers: as(@owner)
+    post hold_dashboard_mail_matter_path(matter), params: { account_id: @personal_mailbox.id }, headers: as(@owner)
     assert_response :not_found
-    post hold_dashboard_mail_matter_path(matter), params: {account_id: @outside_mailbox.id}, headers: as(@owner)
+    post hold_dashboard_mail_matter_path(matter), params: { account_id: @outside_mailbox.id }, headers: as(@owner)
     assert_response :not_found
     place_hold(matter)
-    post grant_dashboard_mail_matter_path(matter), params: {reviewer_id: @outsider.id}, headers: as(@owner)
+    post grant_dashboard_mail_matter_path(matter), params: { reviewer_id: @outsider.id }, headers: as(@owner)
     assert_response :not_found
-    post grant_dashboard_mail_matter_path(matter), params: {reviewer_id: @reviewer.id}, headers: as(@owner)
+    post grant_dashboard_mail_matter_path(matter), params: { reviewer_id: @reviewer.id }, headers: as(@owner)
     assert_response :see_other
 
     delete purge_dashboard_mail_message_path(account_id: @mailbox.id, id: original.id), headers: as(@owner)
@@ -192,7 +192,7 @@ class MailDiscoveryChecks < ActionDispatch::IntegrationTest
     LightekMail::ExpireRetainedMailJob.perform_now
     assert LightekMail::RetainedMessage.exists?(retained.id)
 
-    query = {account_id: @mailbox.id, mail_discovery_query: "receipt"}
+    query = { account_id: @mailbox.id, mail_discovery_query: "receipt" }
     get dashboard_mail_discovery_path, headers: as(@reviewer)
     assert_response :success
     assert_includes response.body, matter.name
@@ -229,12 +229,12 @@ class MailDiscoveryChecks < ActionDispatch::IntegrationTest
     assert_response :not_found
     post search_dashboard_mail_matter_path(matter), params: query.merge(account_id: @outside_mailbox.id), headers: as(@reviewer)
     assert_response :not_found
-    delete release_dashboard_mail_matter_path(matter), params: {account_id: @mailbox.id}, headers: as(@reviewer)
+    delete release_dashboard_mail_matter_path(matter), params: { account_id: @mailbox.id }, headers: as(@reviewer)
     assert_response :forbidden
     @employment.update!(active: false)
     post export_dashboard_mail_matter_path(matter), params: query, headers: as(@reviewer)
     assert_response :not_found
-    delete release_dashboard_mail_matter_path(matter), params: {account_id: @mailbox.id}, headers: as(@owner)
+    delete release_dashboard_mail_matter_path(matter), params: { account_id: @mailbox.id }, headers: as(@owner)
     assert_response :see_other
     LightekMail::ExpireRetainedMailJob.perform_now
     refute LightekMail::RetainedMessage.exists?(retained.id)
@@ -246,19 +246,19 @@ class MailDiscoveryChecks < ActionDispatch::IntegrationTest
     draft = create_mail(@mailbox, "Draft", state: "draft", direction: "outbound")
     sent = create_mail(@mailbox, "Recently sent", state: "sent", direction: "outbound",
       created_at: 60.days.ago, submitted_at: 5.days.ago)
-    post dashboard_mail_retention_path, params: {account_id: @mailbox.id, operation: "preview", days: 30}, headers: as(@owner)
+    post dashboard_mail_retention_path, params: { account_id: @mailbox.id, operation: "preview", days: 30 }, headers: as(@owner)
     assert_response :success
     assert_includes response.body, "2 current messages"
     assert_empty LightekMail::RetentionRule.where(account: @mailbox)
-    post dashboard_mail_retention_path, params: {account_id: @mailbox.id, operation: "save", days: 30}, headers: as(@owner)
+    post dashboard_mail_retention_path, params: { account_id: @mailbox.id, operation: "save", days: 30 }, headers: as(@owner)
     assert_response :see_other
     assert_equal 30, LightekMail::RetentionRule.find_by!(account: @mailbox).days
 
-    [old, recent, draft, sent].each do |message|
+    [ old, recent, draft, sent ].each do |message|
       delete purge_dashboard_mail_message_path(account_id: @mailbox.id, id: message.id), headers: as(@owner)
       assert_response :see_other
     end
-    assert_equal [recent.id, sent.id].sort, LightekMail::RetainedMessage.where(account: @mailbox).pluck(:original_id).sort
+    assert_equal [ recent.id, sent.id ].sort, LightekMail::RetainedMessage.where(account: @mailbox).pluck(:original_id).sort
     first = create_matter
     second = create_matter
     post search_dashboard_mail_matter_path(first), params: {
@@ -268,11 +268,11 @@ class MailDiscoveryChecks < ActionDispatch::IntegrationTest
     assert_includes response.body, "Recently sent"
     place_hold(first)
     place_hold(second)
-    delete release_dashboard_mail_matter_path(first), params: {account_id: @mailbox.id}, headers: as(@owner)
+    delete release_dashboard_mail_matter_path(first), params: { account_id: @mailbox.id }, headers: as(@owner)
     travel 45.days do
       LightekMail::ExpireRetainedMailJob.perform_now
       assert LightekMail::RetainedMessage.exists?(original_id: recent.id)
-      delete release_dashboard_mail_matter_path(second), params: {account_id: @mailbox.id}, headers: as(@owner)
+      delete release_dashboard_mail_matter_path(second), params: { account_id: @mailbox.id }, headers: as(@owner)
       LightekMail::ExpireRetainedMailJob.perform_now
       refute LightekMail::RetainedMessage.exists?(original_id: recent.id)
     end
@@ -286,11 +286,11 @@ class MailDiscoveryChecks < ActionDispatch::IntegrationTest
     other_drive = LightekWorkspace::Drive.create!(employer: @outsider, name: "Other Drive")
     unheld_drive = LightekWorkspace::Drive.create!(employer: @owner, name: "Unheld Drive")
     matter = create_matter
-    post hold_dashboard_discovery_drive_path(matter), params: {drive_id: other_drive.id}, headers: as(@owner)
+    post hold_dashboard_discovery_drive_path(matter), params: { drive_id: other_drive.id }, headers: as(@owner)
     assert_response :not_found
-    post hold_dashboard_discovery_drive_path(matter), params: {drive_id: drive.id}, headers: as(@owner)
+    post hold_dashboard_discovery_drive_path(matter), params: { drive_id: drive.id }, headers: as(@owner)
     assert_response :see_other
-    post grant_dashboard_mail_matter_path(matter), params: {reviewer_id: @reviewer.id}, headers: as(@owner)
+    post grant_dashboard_mail_matter_path(matter), params: { reviewer_id: @reviewer.id }, headers: as(@owner)
     assert_response :see_other
 
     archive = Zip::OutputStream.write_buffer do |zip|
@@ -298,7 +298,7 @@ class MailDiscoveryChecks < ActionDispatch::IntegrationTest
       zip.write(LightekOffice::WordExport.call("First edition", rich_text: false))
     end
     upload = Rack::Test::UploadedFile.new(StringIO.new(archive.string), "application/zip", true, original_filename: "drive.zip")
-    post dashboard_shared_drive_imports_path(drive, employer_id: @owner.id), params: {archive: upload}, headers: as(editor)
+    post dashboard_shared_drive_imports_path(drive, employer_id: @owner.id), params: { archive: upload }, headers: as(editor)
     assert_response :see_other
     run = LightekWorkspace::DriveImport.find_by!(drive: drive)
     post start_dashboard_shared_drive_import_path(drive, run, employer_id: @owner.id), headers: as(editor)
@@ -308,23 +308,23 @@ class MailDiscoveryChecks < ActionDispatch::IntegrationTest
     file = drive.entries.find_by!(name: "Original brief.docx").office_file
     assert_includes file.content, "First edition"
     patch update_dashboard_drive_office_path(drive, file, employer_id: @owner.id), params: {
-      office_file: {title: "Final brief", content: "Second edition", lock_version: file.lock_version}
+      office_file: { title: "Final brief", content: "Second edition", lock_version: file.lock_version }
     }, headers: as(editor)
     assert_response :see_other
     assert_equal "Second edition", file.reload.content
     revision = LightekOffice::Changes.revisions(file).sole
     upload = drive.entries.create!(creator: editor, folder: false, name: "Original receipt",
-      upload: {io: StringIO.new("receipt bytes"), filename: "receipt.txt"})
+      upload: { io: StringIO.new("receipt bytes"), filename: "receipt.txt" })
     assert_raises(ActiveRecord::RecordNotDestroyed) { revision.destroy! }
     assert_raises(ActiveRecord::RecordNotDestroyed) { file.destroy! }
     assert_raises(ActiveRecord::RecordNotDestroyed) { upload.destroy! }
-    refute upload.update(upload: {io: StringIO.new("replacement"), filename: "replacement.txt"})
+    refute upload.update(upload: { io: StringIO.new("replacement"), filename: "replacement.txt" })
     assert_equal "receipt bytes", upload.reload.upload.download
 
     get dashboard_shared_drive_path(drive, employer_id: @owner.id), headers: as(@reviewer)
     assert_response :not_found
     assert_empty drive.members.where(user: @reviewer)
-    query = {drive_id: drive.id, drive_discovery_query: "Original", drive_from: Date.current.iso8601}
+    query = { drive_id: drive.id, drive_discovery_query: "Original", drive_from: Date.current.iso8601 }
     post search_dashboard_discovery_drive_path(matter), params: query, headers: as(@reviewer)
     assert_response :success
     assert_includes response.body, "Original brief"
@@ -354,19 +354,19 @@ class MailDiscoveryChecks < ActionDispatch::IntegrationTest
 
     post export_dashboard_discovery_drive_path(matter), params: query, headers: as(@outsider)
     assert_response :not_found
-    post search_dashboard_discovery_drive_path(matter), params: {drive_id: unheld_drive.id}, headers: as(@reviewer)
+    post search_dashboard_discovery_drive_path(matter), params: { drive_id: unheld_drive.id }, headers: as(@reviewer)
     assert_response :not_found
-    delete release_dashboard_discovery_drive_path(matter), params: {drive_id: drive.id}, headers: as(@reviewer)
+    delete release_dashboard_discovery_drive_path(matter), params: { drive_id: drive.id }, headers: as(@reviewer)
     assert_response :forbidden
     second_matter = create_matter
-    post hold_dashboard_discovery_drive_path(second_matter), params: {drive_id: drive.id}, headers: as(@owner)
+    post hold_dashboard_discovery_drive_path(second_matter), params: { drive_id: drive.id }, headers: as(@owner)
     assert_response :see_other
-    delete release_dashboard_discovery_drive_path(matter), params: {drive_id: drive.id}, headers: as(@owner)
+    delete release_dashboard_discovery_drive_path(matter), params: { drive_id: drive.id }, headers: as(@owner)
     assert_response :see_other
     post export_dashboard_discovery_drive_path(matter), params: query, headers: as(@reviewer)
     assert_response :not_found
     assert_raises(ActiveRecord::RecordNotDestroyed) { revision.destroy! }
-    delete release_dashboard_discovery_drive_path(second_matter), params: {drive_id: drive.id}, headers: as(@owner)
+    delete release_dashboard_discovery_drive_path(second_matter), params: { drive_id: drive.id }, headers: as(@owner)
     assert_response :see_other
     assert revision.destroy!
   end
@@ -380,20 +380,20 @@ class MailDiscoveryChecks < ActionDispatch::IntegrationTest
     channel.messages.create!(author: @owner, body: "Other note", request_key: SecureRandom.uuid)
     channel.messages.create!(author: @owner, body: "Older receipt", request_key: SecureRandom.uuid, created_at: 2.days.ago)
     matter = create_matter
-    query = {channel_id: channel.id, chat_discovery_query: "receipt",
-      chat_from: Date.current.iso8601, chat_through: Date.current.iso8601}
+    query = { channel_id: channel.id, chat_discovery_query: "receipt",
+      chat_from: Date.current.iso8601, chat_through: Date.current.iso8601 }
 
-    post hold_dashboard_discovery_channel_path(matter), params: {channel_id: shared.id}, headers: as(@owner)
+    post hold_dashboard_discovery_channel_path(matter), params: { channel_id: shared.id }, headers: as(@owner)
     assert_response :not_found
-    post hold_dashboard_discovery_channel_path(matter), params: {channel_id: channel.id}, headers: as(@owner)
+    post hold_dashboard_discovery_channel_path(matter), params: { channel_id: channel.id }, headers: as(@owner)
     assert_response :see_other
-    post hold_dashboard_discovery_channel_path(matter), params: {channel_id: empty.id}, headers: as(@owner)
+    post hold_dashboard_discovery_channel_path(matter), params: { channel_id: empty.id }, headers: as(@owner)
     assert_response :see_other
     assert_raises(ActiveRecord::RecordNotDestroyed) { empty.destroy! }
     refute message.update(body: "Replacement")
     assert_raises(ActiveRecord::RecordNotDestroyed) { message.destroy! }
 
-    post grant_dashboard_mail_matter_path(matter), params: {reviewer_id: @reviewer.id}, headers: as(@owner)
+    post grant_dashboard_mail_matter_path(matter), params: { reviewer_id: @reviewer.id }, headers: as(@owner)
     assert_response :see_other
     post search_dashboard_discovery_channel_path(matter), params: query, headers: as(@reviewer)
     assert_response :success
@@ -416,9 +416,9 @@ class MailDiscoveryChecks < ActionDispatch::IntegrationTest
     assert_response :not_found
     post export_dashboard_discovery_channel_path(matter), params: query.merge(channel_id: shared.id), headers: as(@reviewer)
     assert_response :not_found
-    delete release_dashboard_discovery_channel_path(matter), params: {channel_id: channel.id}, headers: as(@reviewer)
+    delete release_dashboard_discovery_channel_path(matter), params: { channel_id: channel.id }, headers: as(@reviewer)
     assert_response :forbidden
-    delete release_dashboard_discovery_channel_path(matter), params: {channel_id: channel.id}, headers: as(@owner)
+    delete release_dashboard_discovery_channel_path(matter), params: { channel_id: channel.id }, headers: as(@owner)
     assert_response :see_other
     post export_dashboard_discovery_channel_path(matter), params: query, headers: as(@reviewer)
     assert_response :not_found
@@ -434,7 +434,7 @@ class MailDiscoveryChecks < ActionDispatch::IntegrationTest
     older = history.create!(title: "Older", version: 1, content: "Old text", rich_text: false, editor_name: "Owner", created_at: 15.days.ago)
     recent = history.create!(title: "Recent", version: 2, content: "Recent text", rich_text: false, editor_name: "Owner")
     matter = create_matter
-    rule = {drive_id: drive.id, days: "7"}
+    rule = { drive_id: drive.id, days: "7" }
 
     post dashboard_discovery_drive_retention_path, params: rule.merge(operation: "preview"), headers: as(@owner)
     assert_response :success
@@ -449,11 +449,11 @@ class MailDiscoveryChecks < ActionDispatch::IntegrationTest
     assert_response :see_other
     assert_equal 7, drive.reload.revision_retention_days
 
-    post hold_dashboard_discovery_drive_path(matter), params: {drive_id: drive.id}, headers: as(@owner)
+    post hold_dashboard_discovery_drive_path(matter), params: { drive_id: drive.id }, headers: as(@owner)
     assert_response :see_other
     LightekWorkspace::ExpireDriveRevisionsJob.perform_now
     assert history.exists?(older.id)
-    delete release_dashboard_discovery_drive_path(matter), params: {drive_id: drive.id}, headers: as(@owner)
+    delete release_dashboard_discovery_drive_path(matter), params: { drive_id: drive.id }, headers: as(@owner)
     assert_response :see_other
     LightekWorkspace::ExpireDriveRevisionsJob.perform_now
     refute history.exists?(older.id)
@@ -467,7 +467,7 @@ class MailDiscoveryChecks < ActionDispatch::IntegrationTest
 
   private
 
-  def as(user) = {"X-Test-User" => user.id.to_s}
+  def as(user) = { "X-Test-User" => user.id.to_s }
 
   def account(user, name)
     domain = "workspace-#{user.id}.test"
@@ -479,18 +479,18 @@ class MailDiscoveryChecks < ActionDispatch::IntegrationTest
   end
 
   def create_mail(mailbox, subject, **attributes)
-    mailbox.messages.create!({subject: subject, message_id: SecureRandom.uuid, state: "inbox",
-      direction: "inbound", from_address: "sender@example.test", trashed: true, text_body: "Message body"}.merge(attributes))
+    mailbox.messages.create!({ subject: subject, message_id: SecureRandom.uuid, state: "inbox",
+      direction: "inbound", from_address: "sender@example.test", trashed: true, text_body: "Message body" }.merge(attributes))
   end
 
   def create_matter
-    post dashboard_mail_matters_path, params: {mail_matter_name: "Records review"}, headers: as(@owner)
+    post dashboard_mail_matters_path, params: { mail_matter_name: "Records review" }, headers: as(@owner)
     assert_response :see_other
     LightekMail::Matter.where(employer: @owner).last!
   end
 
   def place_hold(matter)
-    post hold_dashboard_mail_matter_path(matter), params: {account_id: @mailbox.id}, headers: as(@owner)
+    post hold_dashboard_mail_matter_path(matter), params: { account_id: @mailbox.id }, headers: as(@owner)
     assert_response :see_other
   end
 end

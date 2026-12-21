@@ -4,6 +4,6 @@ class RegisterStudioProductionSuite < ActiveRecord::Migration[8.0]
   end
 
   def down
-    NevaehCapability.where(slug:"studio.workspace.artifact.reuse").delete_all
+    NevaehCapability.where(slug: "studio.workspace.artifact.reuse").delete_all
   end
 end

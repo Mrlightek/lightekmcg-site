@@ -8,6 +8,6 @@ Rails.application.config.after_initialize do
     feature.gem_source = "lightekmcg-site"
     feature.nav_section = :operations
     feature.min_plan = :starter
-    feature.nav_items = [{label: "Feature Flags", icon: "toggle-right", path: "main_app.dashboard_feature_flags_path"}]
+    feature.nav_items = [ { label: "Feature Flags", icon: "toggle-right", path: "main_app.dashboard_feature_flags_path" } ]
   end
 end

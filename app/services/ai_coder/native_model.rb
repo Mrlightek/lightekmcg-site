@@ -69,5 +69,4 @@ module AiCoder
       end
     RUBY
   end
-
 end

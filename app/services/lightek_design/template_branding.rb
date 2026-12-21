@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module LightekDesign
   class TemplateBranding
     DEFAULT_CREDIT = "Template by LightekMCG"

@@ -10,7 +10,7 @@ module Gatekeeper
         raise UnsupportedProvider, "No provider/resource is bound" unless request.compute_provider && node.provider_resource_id.present?
         operation = GatekeeperOperation.create!(gatekeeper_node: node, capability: "destroy_compute_node",
           requested_by: requested_by.to_s, status: "queued",
-          parameters: {provisioning_request_id: request.id, provider: request.compute_provider.slug, provider_resource_id: node.provider_resource_id})
+          parameters: { provisioning_request_id: request.id, provider: request.compute_provider.slug, provider_resource_id: node.provider_resource_id })
         failure = nil
         node.with_lock do
           request.reload
@@ -20,7 +20,7 @@ module Gatekeeper
             next
           end
           if request.destroyed_at || node.status == "decommissioned"
-            operation.update!(status: "succeeded", exit_status: 0, result: {destroyed: true, already_destroyed: true}, completed_at: Time.current)
+            operation.update!(status: "succeeded", exit_status: 0, result: { destroyed: true, already_destroyed: true }, completed_at: Time.current)
           else
             begin
               operation.update!(status: "running", started_at: Time.current)
@@ -34,7 +34,7 @@ module Gatekeeper
               GatekeeperHostedApplication.where(gatekeeper_node: node).update_all(status: "deleted")
               GatekeeperApplicationLaunch.where(gatekeeper_node: node).update_all(status: "deleted")
               operation.update!(status: "succeeded", exit_status: 0, completed_at: now,
-                result: {provider_resource_id: node.provider_resource_id, destroyed: true})
+                result: { provider_resource_id: node.provider_resource_id, destroyed: true })
             rescue StandardError => error
               failure = error
               node.update!(status: "delete_failed")

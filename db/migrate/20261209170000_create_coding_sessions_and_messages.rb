@@ -9,7 +9,7 @@ class CreateCodingSessionsAndMessages < ActiveRecord::Migration[8.0]
       table.string :status, default: "active", null: false
       table.timestamps
 
-      table.index [:user_id, :updated_at, :id]
+      table.index [ :user_id, :updated_at, :id ]
       table.check_constraint "status IN ('active', 'archived')", name: "coding_sessions_status"
       table.check_constraint "jsonb_typeof(language_stack) = 'array'", name: "coding_sessions_language_stack"
     end
@@ -22,7 +22,7 @@ class CreateCodingSessionsAndMessages < ActiveRecord::Migration[8.0]
       table.jsonb :metadata, default: {}, null: false
       table.timestamps
 
-      table.index [:coding_session_id, :id]
+      table.index [ :coding_session_id, :id ]
       table.check_constraint "role IN ('user', 'assistant', 'system', 'tool')", name: "coding_messages_role"
       table.check_constraint "jsonb_typeof(code_artifacts) = 'array'", name: "coding_messages_code_artifacts"
       table.check_constraint "jsonb_typeof(metadata) = 'object'", name: "coding_messages_metadata"

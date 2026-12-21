@@ -9,6 +9,6 @@ class PasswordsMailer < ApplicationMailer
     else
       edit_password_url(user.password_reset_token)
     end
-    mail subject: (@first_use ? 'Set up your Lightek account' : 'Reset your password'), to: user.email_address
+    mail subject: (@first_use ? "Set up your Lightek account" : "Reset your password"), to: user.email_address
   end
 end

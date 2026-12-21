@@ -29,7 +29,7 @@ class Dashboard::FeatureFlagsController < ApplicationController
   end
 
   def pause
-    @flag.revise!(actor: current_user, attributes: {enabled: false})
+    @flag.revise!(actor: current_user, attributes: { enabled: false })
     redirect_to dashboard_feature_flags_path, notice: "Feature rollout paused.", status: :see_other
   end
 

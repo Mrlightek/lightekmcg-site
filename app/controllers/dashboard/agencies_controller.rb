@@ -6,7 +6,7 @@ class Dashboard::AgenciesController < ApplicationController
   rate_limit to: 5, within: 3.minutes, only: :send_setup_invitation
   rate_limit to: 3, within: 1.hour, only: :request_onboarding_email
   def index
-    response.headers['Cache-Control'] = 'private, no-store'
+    response.headers["Cache-Control"] = "private, no-store"
     @agencies = agency_scope.includes(:agency_profile, :agency).order(:email_address)
     @agency = if params[:agency_id].present?
       @agencies.find(params[:agency_id])
@@ -24,17 +24,17 @@ class Dashboard::AgenciesController < ApplicationController
         !NevaehOnboarding::StandingAssignment.email_verified?(@paid_trial, current_user)
     end
 
-    clients = @agency.agency_clients.where(role: 'client').order(:email_address)
+    clients = @agency.agency_clients.where(role: "client").order(:email_address)
     @selected_client = clients.find(params[:client_id]) if params[:client_id].present?
     query = params[:q].to_s.strip.first(100)
-    clients = clients.where('LOWER(email_address) LIKE ?', "%#{User.sanitize_sql_like(query.downcase)}%") if query.present?
+    clients = clients.where("LOWER(email_address) LIKE ?", "%#{User.sanitize_sql_like(query.downcase)}%") if query.present?
     @clients = clients.limit(100)
     if @selected_client
       @client_sites = LightekAgency::Access.sites_for(current_user)
         .where(id: LightekSettings::WebsiteIdentity.sites_for(@selected_client).select(:id)).order(:name)
-      @client_installations = LightekCommerce::Installations.scope_for(current_user, operator: current_user.role == 'super_admin')
+      @client_installations = LightekCommerce::Installations.scope_for(current_user, operator: current_user.role == "super_admin")
         .where(hosting_owner_id: @selected_client.id).order(created_at: :desc).limit(10)
-        .map { |order| [order, LightekCommerce::Installations.summary(order)] }
+        .map { |order| [ order, LightekCommerce::Installations.summary(order) ] }
     end
   end
   def request_onboarding_email
@@ -45,9 +45,9 @@ class Dashboard::AgenciesController < ApplicationController
 
     origin = "https://#{trial.billing_site.host}"
     if MemberEmailMailer.confirmation(current_user, origin).deliver_later
-      redirect_to dashboard_agencies_path, notice: 'Check your sign-in email for the confirmation link.', status: :see_other
+      redirect_to dashboard_agencies_path, notice: "Check your sign-in email for the confirmation link.", status: :see_other
     else
-      redirect_to dashboard_agencies_path, alert: 'Confirmation could not be queued. Please try again.', status: :see_other
+      redirect_to dashboard_agencies_path, alert: "Confirmation could not be queued. Please try again.", status: :see_other
     end
   end
 
@@ -61,7 +61,7 @@ class Dashboard::AgenciesController < ApplicationController
       user.update!(role: "white_label", agency: user.agency || current_user)
       user.create_agency_profile!(brand_name: params.require(:brand_name))
       if defined?(LightekPeople::Lifecycle) && LightekPeople::LifecycleCase.table_exists?
-        LightekPeople::Lifecycle.new(actor: current_user, employer: user.agency).start!(kind: 'agency_onboarding', subject: user)
+        LightekPeople::Lifecycle.new(actor: current_user, employer: user.agency).start!(kind: "agency_onboarding", subject: user)
       end
     end
     redirect_to dashboard_agencies_path, notice: "White label agency enabled."
@@ -107,9 +107,9 @@ class Dashboard::AgenciesController < ApplicationController
     values = params.require(:client).permit(:first_name, :last_name, :email_address)
     client = agency.agency_clients.create!(values.merge(role: "client", password_setup_required: true, password: SecureRandom.urlsafe_base64(36)))
     if client.password_setup_invitation_error
-      redirect_to dashboard_agencies_path(agency_id: agency.id, client_id: client.id, anchor: 'client-setup'), alert: 'Client account created, but invitation could not be queued. Use Send setup invitation to retry.'
+      redirect_to dashboard_agencies_path(agency_id: agency.id, client_id: client.id, anchor: "client-setup"), alert: "Client account created, but invitation could not be queued. Use Send setup invitation to retry."
     else
-      redirect_to dashboard_agencies_path(agency_id: agency.id, client_id: client.id, anchor: 'client-setup'), notice: 'Client account created. A first-password invitation is queued for the client.'
+      redirect_to dashboard_agencies_path(agency_id: agency.id, client_id: client.id, anchor: "client-setup"), notice: "Client account created. A first-password invitation is queued for the client."
     end
   rescue ActiveRecord::RecordInvalid => error
     redirect_to dashboard_agencies_path(agency_id: agency&.id), alert: error.record.errors.full_messages.to_sentence
@@ -123,11 +123,11 @@ class Dashboard::AgenciesController < ApplicationController
       raise
     rescue StandardError => error
       Rails.logger.warn("[Account setup] resend failed user=#{client.id} #{error.class}")
-      return redirect_to dashboard_agencies_path(agency_id: agency.id, client_id: client.id, anchor: 'client-setup'), alert: 'Invitation could not be queued. The account is preserved; retry when mail workers are available.'
+      return redirect_to dashboard_agencies_path(agency_id: agency.id, client_id: client.id, anchor: "client-setup"), alert: "Invitation could not be queued. The account is preserved; retry when mail workers are available."
     end
-    redirect_to dashboard_agencies_path(agency_id: agency.id, client_id: client.id, anchor: 'client-setup'), notice: 'Password setup invitation queued for the client.'
+    redirect_to dashboard_agencies_path(agency_id: agency.id, client_id: client.id, anchor: "client-setup"), notice: "Password setup invitation queued for the client."
   rescue ArgumentError
-    redirect_to dashboard_agencies_path(agency_id: agency.id, client_id: client.id, anchor: 'client-setup'), alert: 'This account already has a chosen password. Its owner can use Forgot password.'
+    redirect_to dashboard_agencies_path(agency_id: agency.id, client_id: client.id, anchor: "client-setup"), alert: "This account already has a chosen password. Its owner can use Forgot password."
   end
   private
 

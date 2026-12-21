@@ -51,7 +51,7 @@ module LightekMail
         when problem
           increment(counts, "invalid")
           samples = counts["errors"] ||= []
-          samples << {"message" => counts["messages"], "reason" => problem} if samples.size < 10
+          samples << { "message" => counts["messages"], "reason" => problem } if samples.size < 10
         when column == :preview
           if parsed.duplicate?(@account.messages)
             increment(counts, "skipped")
@@ -73,9 +73,9 @@ module LightekMail
     end
 
     def parse_entry(entry)
-      [MboxMessage.new(entry), nil]
+      [ MboxMessage.new(entry), nil ]
     rescue MboxMessage::InvalidMessage => error
-      [nil, error.message]
+      [ nil, error.message ]
     end
 
     def import_message(parsed, blobs)

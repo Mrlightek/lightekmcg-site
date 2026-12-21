@@ -14,8 +14,8 @@ class CreateStudioChannelAirings < ActiveRecord::Migration[8.0]
       t.jsonb :state, null: false, default: {}
       t.text :error_message
       t.timestamps
-      t.index [:channel_id, :starts_at]
-      t.index [:status, :starts_at]
+      t.index [ :channel_id, :starts_at ]
+      t.index [ :status, :starts_at ]
     end
   end
 end

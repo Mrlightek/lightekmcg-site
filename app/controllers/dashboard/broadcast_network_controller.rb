@@ -272,7 +272,7 @@ class Dashboard::BroadcastNetworkController < Dashboard::SettingsHomeController
   def carriage = Studio::Broadcasting::NetworkCarriage
   def clips = Studio::Broadcasting::ProgramClip.where(site: @site)
   def licensing = Studio::Broadcasting::ProgramLicense
-  def report_days = [Date.iso8601(params.fetch(:start_day, 6.days.ago.utc.to_date.iso8601)), Date.iso8601(params.fetch(:end_day, Time.current.utc.to_date.iso8601))]
+  def report_days = [ Date.iso8601(params.fetch(:start_day, 6.days.ago.utc.to_date.iso8601)), Date.iso8601(params.fetch(:end_day, Time.current.utc.to_date.iso8601)) ]
   def audience_report = Studio::Broadcasting::AudienceReport.new(site: @site, start_day: @start_day, end_day: @end_day, outlet: @scope == "outlet")
   def back(notice) = redirect_to(dashboard_broadcast_network_path(site_id: @site.id), notice: notice, status: :see_other)
 end

@@ -13,9 +13,9 @@ module LightekMarketing
     def self.store!(site:, provider:, account:, credentials:, actor:)
       required = PROVIDERS.fetch(provider.to_s)
       data = credentials.to_h.stringify_keys.slice(*required)
-      raise ArgumentError, "Missing required provider credentials" unless (provider.to_s == "tiktok" ? data["access_token"].present? : required.all? { |key| data[key].present? })
+      raise ArgumentError, "Missing required provider credentials" unless provider.to_s == "tiktok" ? data["access_token"].present? : required.all? { |key| data[key].present? }
       LightekVault::Service.store!(name: "#{provider} / #{account}", slug: slug(site_id: site.id, provider: provider, account: account),
-        payload: data, provider: provider, purpose: "social_publish", access_policy: {"consumers" => ["lightek_marketing"], "purposes" => ["social_publish"]},
+        payload: data, provider: provider, purpose: "social_publish", access_policy: { "consumers" => [ "lightek_marketing" ], "purposes" => [ "social_publish" ] },
         requested_by: actor.email_address)
     end
     def self.checkout!(connection:)

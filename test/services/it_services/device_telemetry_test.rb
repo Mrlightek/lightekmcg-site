@@ -12,7 +12,7 @@ class ItServicesDeviceTelemetryTest < ActiveSupport::TestCase
       ItServices::DeviceTelemetry.normalize!("command" => "rm -rf /")
     end
     assert_raises(ArgumentError) do
-      ItServices::DeviceTelemetry.normalize!("process_list" => ["private"])
+      ItServices::DeviceTelemetry.normalize!("process_list" => [ "private" ])
     end
   end
 

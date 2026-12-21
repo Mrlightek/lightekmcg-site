@@ -12,10 +12,10 @@ module Studio
     has_one_attached :editor_input
     has_many_attached :editor_assets
 
-    validates :operation_id, format: {with: Operation::Thick::ID}
-    validates :surface, inclusion: {in: Operation::Thick::SURFACES}
-    validates :version, numericality: {only_integer: true, greater_than: 0}
-    validates :status, inclusion: {in: %w[pending running completed failed]}
+    validates :operation_id, format: { with: Operation::Thick::ID }
+    validates :surface, inclusion: { in: Operation::Thick::SURFACES }
+    validates :version, numericality: { only_integer: true, greater_than: 0 }
+    validates :status, inclusion: { in: %w[pending running completed failed] }
 
     validate :same_operation_site
 
@@ -24,7 +24,7 @@ module Studio
 
     def terminal? = completed? || failed?
 
-    def progress_cache_key = ["studio", "editor-render-progress", site_id, id]
+    def progress_cache_key = [ "studio", "editor-render-progress", site_id, id ]
 
     def video? = output.attached? && output.content_type == "video/mp4"
 

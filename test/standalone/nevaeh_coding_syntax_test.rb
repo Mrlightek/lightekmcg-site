@@ -47,7 +47,7 @@ class NevaehCodingSyntaxTest < Minitest::Test
   end
 
   def test_fence_aliases_and_qualified_paths
-    [["swiftui", "Views/Home.swift"], ["c#", "App/Hello.cs"], ["c++", "src/widget.hpp"], ["python", "tools/lint.py"]].each do |label, filename|
+    [ [ "swiftui", "Views/Home.swift" ], [ "c#", "App/Hello.cs" ], [ "c++", "src/widget.hpp" ], [ "python", "tools/lint.py" ] ].each do |label, filename|
       content = Stream.qualify_fences("```#{label}\nexample\n```", prompt: "Write #{filename}")
       assert_equal filename, Stream.extract_artifacts(content).first.fetch(:filename)
     end
@@ -55,7 +55,7 @@ class NevaehCodingSyntaxTest < Minitest::Test
 
   def test_missing_parser_runtime_does_not_pass_unchecked_source
     checker = Checker.new(python: "/missing/nevaeh/python")
-    assert_raises(Stream::Error) { checker.lint([artifact("App.swift", "swift", "let x = 1")]) }
+    assert_raises(Stream::Error) { checker.lint([ artifact("App.swift", "swift", "let x = 1") ]) }
   end
 
   private

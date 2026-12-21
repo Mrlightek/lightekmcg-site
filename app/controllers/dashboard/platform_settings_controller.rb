@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 class Dashboard::PlatformSettingsController < DymondDash::SettingsController
   before_action :require_platform_operator!
   def update

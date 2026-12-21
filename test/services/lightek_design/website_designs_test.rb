@@ -7,11 +7,11 @@ class LightekDesignWebsiteDesignsTest < ActiveSupport::TestCase
   test "applying a design preserves pages sections and publication" do
     site = website
     page = site.pages.create!(title: "Existing", slug: "home", published: true)
-    section = page.sections.create!(kind: "hero", data: {"heading" => "Keep this"})
+    section = page.sections.create!(kind: "hero", data: { "heading" => "Keep this" })
     LightekDesign::WebsiteDesigns.apply!(site: site, design: "vinylctrl")
     assert page.reload.published?
-    assert_equal [page.id], site.pages.pluck(:id)
-    assert_equal({"heading" => "Keep this"}, section.reload.data)
+    assert_equal [ page.id ], site.pages.pluck(:id)
+    assert_equal({ "heading" => "Keep this" }, section.reload.data)
     assert_equal "vinylctrl", LightekDesign::Catalog.design_for(site.reload)
   end
 
@@ -22,7 +22,7 @@ class LightekDesignWebsiteDesignsTest < ActiveSupport::TestCase
     assert_equal 9, page.sections.count
     page.update!(slug: "our-movement", published: true)
     section = page.sections.first
-    section.update!(data: {"text_1" => "Client copy"})
+    section.update!(data: { "text_1" => "Client copy" })
     same = LightekDesign::WebsiteDesigns.import!(site: site, design: "ybnc")
     assert_equal page.id, same.id
     assert same.published?
@@ -42,9 +42,9 @@ class LightekDesignWebsiteDesignsTest < ActiveSupport::TestCase
 
   test "font customization belongs to one website and survives switching" do
     first, second = website, website
-    [first, second].each { |site| LightekDesign::WebsiteDesigns.apply!(site: site, design: "vinylctrl") }
+    [ first, second ].each { |site| LightekDesign::WebsiteDesigns.apply!(site: site, design: "vinylctrl") }
     refute_equal first.active_template_id, second.active_template_id
-    LightekDesign::WebsiteDesigns.save_fonts!(site: first, values: {"font_heading" => "Playwrite AR Guides"})
+    LightekDesign::WebsiteDesigns.save_fonts!(site: first, values: { "font_heading" => "Playwrite AR Guides" })
     assert_equal "Barlow Condensed", second.reload.active_template.tokens["font_heading"]
     LightekDesign::WebsiteDesigns.apply!(site: first, design: "ybnc")
     LightekDesign::WebsiteDesigns.apply!(site: first, design: "vinylctrl")
@@ -56,7 +56,7 @@ class LightekDesignWebsiteDesignsTest < ActiveSupport::TestCase
     site = website
     LightekDesign::WebsiteDesigns.apply!(site: site, design: "ybnc")
     before = site.active_template.settings.deep_dup
-    assert_raises(ArgumentError) { LightekDesign::WebsiteDesigns.save_fonts!(site: site, values: {"font_heading" => "</style><script>alert(1)</script>"}) }
+    assert_raises(ArgumentError) { LightekDesign::WebsiteDesigns.save_fonts!(site: site, values: { "font_heading" => "</style><script>alert(1)</script>" }) }
     assert_equal before, site.active_template.reload.settings
   end
 
@@ -66,7 +66,7 @@ class LightekDesignWebsiteDesignsTest < ActiveSupport::TestCase
       assert klass
       assert_equal entry["data"].keys.sort, klass.schema.map { |field| field[:name].to_s }.sort
     end
-    ["javascript:alert(1)", "//evil.example", "\\evil.example", "data:text/html,test"].each do |url|
+    [ "javascript:alert(1)", "//evil.example", "\\evil.example", "data:text/html,test" ].each do |url|
       assert_equal "#", LightekDesign::Catalog.safe_url(url)
     end
     assert_equal "/contact", LightekDesign::Catalog.safe_url("/contact")

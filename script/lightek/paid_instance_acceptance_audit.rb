@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 # Production acceptance: provider inventory, DNS, HTTPS, real owner login and
 # full dashboard probes. Receipt/database flags alone never pass this audit.
 require "json"
@@ -42,7 +43,7 @@ results = orders.map do |order|
     domain = "client-#{order.id}.#{ENV.fetch('LIGHTEK_AUTO_CLIENT_BASE_DOMAIN', 'lightekmcg.com')}".downcase
     result[:hostname] = domain
     result[:public_ip] = ipv4
-    result[:dns_verified] = Resolv.getaddresses(domain).uniq.sort == [ipv4]
+    result[:dns_verified] = Resolv.getaddresses(domain).uniq.sort == [ ipv4 ]
     raise "Public DNS does not match the provider IP" unless result[:dns_verified]
     config = Gatekeeper::WebsiteDeployment.preview(actor: operator, record: node, domain: domain)
     raise "Receipt belongs to a different installation" unless receipt["url"] == "https://#{domain}" && receipt["release"].present?

@@ -15,8 +15,8 @@ class LightekMailReceivingStatusTest < ActiveSupport::TestCase
   test "MX mismatch identifies the actual incoming provider and matching MX does not claim delivery" do
     account = LightekMail::Account.new(enabled: true, domain: LightekMail::Domain.new(name: "client.test", verified_at: Time.current))
     resolver = Minitest::Mock.new
-    resolver.expect(:timeouts=, nil, [2])
-    resolver.expect(:getresources, [Resolv::DNS::Resource::IN::MX.new(10, Resolv::DNS::Name.create("other.test."))], ["client.test.", Resolv::DNS::Resource::IN::MX])
+    resolver.expect(:timeouts=, nil, [ 2 ])
+    resolver.expect(:getresources, [ Resolv::DNS::Resource::IN::MX.new(10, Resolv::DNS::Name.create("other.test.")) ], [ "client.test.", Resolv::DNS::Resource::IN::MX ])
     Resolv::DNS.stub(:open, ->(&block) { block.call(resolver) }) do
       result = LightekMail::ReceivingStatus.check(account)
       refute result.fetch(:ok)
@@ -24,8 +24,8 @@ class LightekMailReceivingStatusTest < ActiveSupport::TestCase
     end
     resolver.verify
     resolver = Minitest::Mock.new
-    resolver.expect(:timeouts=, nil, [2])
-    resolver.expect(:getresources, [Resolv::DNS::Resource::IN::MX.new(10, Resolv::DNS::Name.create("mail.lightekmcg.com."))], ["client.test.", Resolv::DNS::Resource::IN::MX])
+    resolver.expect(:timeouts=, nil, [ 2 ])
+    resolver.expect(:getresources, [ Resolv::DNS::Resource::IN::MX.new(10, Resolv::DNS::Name.create("mail.lightekmcg.com.")) ], [ "client.test.", Resolv::DNS::Resource::IN::MX ])
     old = ENV.delete("LIGHTEK_MAIL_HOST")
     Resolv::DNS.stub(:open, ->(&block) { block.call(resolver) }) do
       result = LightekMail::ReceivingStatus.check(account)

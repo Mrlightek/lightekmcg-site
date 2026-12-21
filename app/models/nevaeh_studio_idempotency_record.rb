@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 # Schema prepared in Phase 6A; NO runtime integration until migration and
 # transactional execution/replay tests have been separately approved.
 class NevaehStudioIdempotencyRecord < ApplicationRecord

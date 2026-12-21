@@ -10,7 +10,7 @@ class CreateLightekMailStudio < ActiveRecord::Migration[8.0]
     add_index :lightek_mail_domains, :name, unique: true
     create_table :lightek_mail_accounts do |t|
       t.references :user, null: false, foreign_key: true
-      t.references :domain, null: false, foreign_key: {to_table: :lightek_mail_domains}
+      t.references :domain, null: false, foreign_key: { to_table: :lightek_mail_domains }
       t.string :address, null: false
       t.string :display_name, null: false
       t.boolean :enabled, null: false, default: false
@@ -27,7 +27,7 @@ class CreateLightekMailStudio < ActiveRecord::Migration[8.0]
     add_index :lightek_mail_accounts, :address, unique: true
     add_index :lightek_mail_accounts, :token_digest, unique: true
     create_table :lightek_mail_templates do |t|
-      t.references :account, null: false, foreign_key: {to_table: :lightek_mail_accounts}
+      t.references :account, null: false, foreign_key: { to_table: :lightek_mail_accounts }
       t.string :name, null: false
       t.string :subject, null: false
       t.json :document, null: false, default: {}
@@ -36,7 +36,7 @@ class CreateLightekMailStudio < ActiveRecord::Migration[8.0]
     end
     add_foreign_key :lightek_mail_accounts, :lightek_mail_templates, column: :auto_template_id
     create_table :lightek_mail_messages do |t|
-      t.references :account, null: false, foreign_key: {to_table: :lightek_mail_accounts}
+      t.references :account, null: false, foreign_key: { to_table: :lightek_mail_accounts }
       t.string :direction, null: false
       t.string :state, null: false
       t.string :from_address, null: false
@@ -58,15 +58,15 @@ class CreateLightekMailStudio < ActiveRecord::Migration[8.0]
       t.bigint :bytesize, null: false, default: 0
       t.timestamps
     end
-    add_index :lightek_mail_messages, [:account_id, :idempotency_key], unique: true, name: "idx_mail_idempotency"
-    add_index :lightek_mail_messages, [:account_id, :created_at], name: "idx_mail_recent"
+    add_index :lightek_mail_messages, [ :account_id, :idempotency_key ], unique: true, name: "idx_mail_idempotency"
+    add_index :lightek_mail_messages, [ :account_id, :created_at ], name: "idx_mail_recent"
     create_table :lightek_mail_auto_replies do |t|
-      t.references :account, null: false, foreign_key: {to_table: :lightek_mail_accounts}
+      t.references :account, null: false, foreign_key: { to_table: :lightek_mail_accounts }
       t.string :sender, null: false
       t.date :day, null: false
       t.timestamps
     end
-    add_index :lightek_mail_auto_replies, [:account_id, :sender, :day], unique: true, name: "idx_mail_auto_once"
+    add_index :lightek_mail_auto_replies, [ :account_id, :sender, :day ], unique: true, name: "idx_mail_auto_once"
     create_table :lightek_mail_envelopes do |t|
       t.bigint :inbound_email_id, null: false
       t.json :recipients, null: false, default: []

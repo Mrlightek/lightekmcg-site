@@ -13,7 +13,7 @@ class Api::AgencyWebsiteReleasesController < ActionController::Base
   rescue_from LightekReservations::Federation::Client::Unavailable, with: -> { head :service_unavailable }
 
   def index
-    render json: {host: @site.host, releases: releases.list}
+    render json: { host: @site.host, releases: releases.list }
   end
 
   def stage
@@ -23,19 +23,19 @@ class Api::AgencyWebsiteReleasesController < ActionController::Base
 
     upload = LightekDesign::ThemePackage::Upload.new(Base64.strict_decode64(value), "theme.zip")
     release = releases.stage!(upload: upload, name: params.require(:name), request_key: params.require(:request_key))
-    render json: {host: @site.host, release: release}
+    render json: { host: @site.host, release: release }
   end
 
   def deploy
-    render json: {host: @site.host, release: releases.deploy!(id: params.require(:id), revision: params.require(:revision))}
+    render json: { host: @site.host, release: releases.deploy!(id: params.require(:id), revision: params.require(:revision)) }
   end
 
   def review
-    render json: {host: @site.host, release: releases.review!(id: params.require(:id), revision: params.require(:revision))}
+    render json: { host: @site.host, release: releases.review!(id: params.require(:id), revision: params.require(:revision)) }
   end
 
   def rollback
-    render json: {host: @site.host, release: releases.rollback!(id: params.require(:id), revision: params.require(:revision))}
+    render json: { host: @site.host, release: releases.rollback!(id: params.require(:id), revision: params.require(:revision)) }
   end
 
   private
@@ -68,7 +68,7 @@ class Api::AgencyWebsiteReleasesController < ActionController::Base
     return head :forbidden unless code.to_s.match?(/\A[0-9a-f]{64}\z/)
 
     operation = action_name == "index" ? "list" : action_name
-    data = LightekReservations::Federation::Client.new(@site).request("connect/redeem", method: :post, body: {code: code, release_action: operation})
+    data = LightekReservations::Federation::Client.new(@site).request("connect/redeem", method: :post, body: { code: code, release_action: operation })
     unless @owner.email_address == data.fetch("owner_email") && data["agency_release_action"] == operation
       raise Gatekeeper::Hosting::Access::Denied
     end
@@ -79,6 +79,6 @@ class Api::AgencyWebsiteReleasesController < ActionController::Base
   end
 
   def invalid(error)
-    render json: {host: @site&.host, error: error.message.to_s.first(220)}, status: :unprocessable_entity
+    render json: { host: @site&.host, error: error.message.to_s.first(220) }, status: :unprocessable_entity
   end
 end

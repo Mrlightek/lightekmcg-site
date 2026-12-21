@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 class Dashboard::SettingsHomeController < DymondDash::ApplicationController
   before_action :require_settings_operator!
   private

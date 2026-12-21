@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 # Operator-authorized internal acceptance order. No Stripe payment is simulated,
 # charged, or recorded. The manual_acceptance provider keeps it distinguishable
 # from real processor settlements. Retries reuse this exact order.
@@ -25,7 +26,7 @@ unless order
     order = LightekCommerce::Order.find_by(site_id: product.site_id, payment_reference: reference)
     unless order
       order = LightekCommerce::OrderPlacement.call(site: product.site,
-        customer_email: actor.email_address, quantities: {product.id.to_s => 1})
+        customer_email: actor.email_address, quantities: { product.id.to_s => 1 })
       order.update!(payment_provider: "manual_acceptance", payment_reference: reference,
         status: "paid", paid_at: Time.current)
     end

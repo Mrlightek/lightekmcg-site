@@ -15,19 +15,19 @@ module NevaehIntelligences
 
       unless ticket.related_type == "GatekeeperOperation" && ticket.related_id &&
           ticket.related_id.to_s == source["operation_id"].to_s
-        return {"status" => "unverified_ticket_link"}
+        return { "status" => "unverified_ticket_link" }
       end
 
       operation = GatekeeperOperation.find_by(id: ticket.related_id)
-      return {"status" => "missing_operation"} unless operation
+      return { "status" => "missing_operation" } unless operation
 
       unless operation.capability == source["capability"] &&
           operation.gatekeeper_node_id.to_s == source["node_id"].to_s &&
           operation.gatekeeper_project_id.to_s == source["project_id"].to_s
-        return {"status" => "target_mismatch"}
+        return { "status" => "target_mismatch" }
       end
 
-      evidence = {"operation" => receipt(operation)}
+      evidence = { "operation" => receipt(operation) }
       return evidence.merge("status" => "operation_state_changed") unless operation.status == "failed"
 
       follow_up = latest_follow_up(operation)

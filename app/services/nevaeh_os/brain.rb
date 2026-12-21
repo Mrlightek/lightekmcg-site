@@ -8,7 +8,7 @@ module NevaehOs
     PROFILE = "nevaeh.brain.profile"
     PLAN = "money.brain.operating_plan"
     EXPERIENCE = "nevaeh.brain.experience"
-    CAPABILITIES = ([PROFILE, PLAN, EXPERIENCE] + BrainOperations::CAPABILITIES).freeze
+    CAPABILITIES = ([ PROFILE, PLAN, EXPERIENCE ] + BrainOperations::CAPABILITIES).freeze
     HISTORY_LIMIT = 12
 
     module_function
@@ -37,7 +37,7 @@ module NevaehOs
     # committed receipt, its procedure, or its authority to be reused.
     def gcd_receipt_summary(action)
       result = action.result
-      return unless action.status == "completed" && action.command["targets"] == ["brain_lti_gcd"] &&
+      return unless action.status == "completed" && action.command["targets"] == [ "brain_lti_gcd" ] &&
         result["schema"] == Reasoning::RECEIPT_SCHEMA && result["success"] == true && result["reuse_state"] == "committed"
 
       gcd = result.dig("outcome", "brain_lti_gcd", "gcd")

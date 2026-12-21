@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "test_helper"
 require "tmpdir"
 require "fileutils"
@@ -49,8 +50,8 @@ class YamlCapabilityRegistryV7aTest < ActiveSupport::TestCase
       reg = NevaehIntelligences::YamlCapabilityRegistryV7a
       reg.create(root: dir, key: "studio.asset.ingest", write: true)
       reg.add_job(root: dir, key: "studio.asset.ingest", id: "validate", service: "studio.asset.validate", write: true)
-      reg.add_job(root: dir, key: "studio.asset.ingest", id: "process", service: "studio.asset.process", after: ["validate"], write: true)
-      assert_equal ["validate"], reg.read(root: dir, key: "studio.asset.ingest").dig("capability", "jobs", 1, "depends_on")
+      reg.add_job(root: dir, key: "studio.asset.ingest", id: "process", service: "studio.asset.process", after: [ "validate" ], write: true)
+      assert_equal [ "validate" ], reg.read(root: dir, key: "studio.asset.ingest").dig("capability", "jobs", 1, "depends_on")
     end
   end
 
@@ -58,7 +59,7 @@ class YamlCapabilityRegistryV7aTest < ActiveSupport::TestCase
     with_root do |dir|
       reg = NevaehIntelligences::YamlCapabilityRegistryV7a
       reg.create(root: dir, key: "studio.asset.ingest", write: true)
-      assert_raises(reg::Invalid) { reg.add_job(root: dir, key: "studio.asset.ingest", id: "process", service: "studio.asset.process", after: ["unknown"], write: true) }
+      assert_raises(reg::Invalid) { reg.add_job(root: dir, key: "studio.asset.ingest", id: "process", service: "studio.asset.process", after: [ "unknown" ], write: true) }
     end
   end
 
@@ -81,10 +82,10 @@ class YamlCapabilityRegistryV7aTest < ActiveSupport::TestCase
 
   def test_cli_json_preview_and_unknown_command
     out, err = StringIO.new, StringIO.new
-    status = NevaehIntelligences::CliV7a.run(["--format", "json", "config", "create", "studio.asset.ingest"], out: out, err: err)
+    status = NevaehIntelligences::CliV7a.run([ "--format", "json", "config", "create", "studio.asset.ingest" ], out: out, err: err)
     assert_equal 0, status
     assert_equal false, JSON.parse(out.string).dig("result", "capability", "enabled")
     assert_equal "", err.string
-    assert_equal 2, NevaehIntelligences::CliV7a.run(["config", "run", "studio.asset.ingest"], out: StringIO.new, err: StringIO.new)
+    assert_equal 2, NevaehIntelligences::CliV7a.run([ "config", "run", "studio.asset.ingest" ], out: StringIO.new, err: StringIO.new)
   end
 end

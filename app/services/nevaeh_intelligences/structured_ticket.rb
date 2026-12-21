@@ -6,12 +6,12 @@ module NevaehIntelligences
     CAPABILITY = "ticket.structured.execute"
     HANDLER = "NevaehIntelligences::StructuredTicketWorker"
     ACTIONS = {
-      "site.page.create" => {"label" => "Create website page", "fields" => %w[site_id title slug], "outputs" => %w[site_id page_id]},
-      "site.section.add" => {"label" => "Add page section", "fields" => %w[site_id page_id kind data], "outputs" => %w[site_id page_id section_id]},
-      "studio.project.create" => {"label" => "Create Studio project", "fields" => %w[name description], "outputs" => %w[project_id production_id default_scene_id]},
-      "factory.construct.execute" => {"label" => "Run constructed service", "fields" => %w[release_id data], "outputs" => %w[release_id result sha256]},
-      "content.generate" => {"label" => "Write a content draft", "fields" => %w[format context profile_id], "outputs" => %w[text format sha256]},
-      "engineering.service.generate" => {"label" => "Implement reviewed metadata normalization service", "fields" => [], "outputs" => %w[path sha256 commit_sha branch]}
+      "site.page.create" => { "label" => "Create website page", "fields" => %w[site_id title slug], "outputs" => %w[site_id page_id] },
+      "site.section.add" => { "label" => "Add page section", "fields" => %w[site_id page_id kind data], "outputs" => %w[site_id page_id section_id] },
+      "studio.project.create" => { "label" => "Create Studio project", "fields" => %w[name description], "outputs" => %w[project_id production_id default_scene_id] },
+      "factory.construct.execute" => { "label" => "Run constructed service", "fields" => %w[release_id data], "outputs" => %w[release_id result sha256] },
+      "content.generate" => { "label" => "Write a content draft", "fields" => %w[format context profile_id], "outputs" => %w[text format sha256] },
+      "engineering.service.generate" => { "label" => "Implement reviewed metadata normalization service", "fields" => [], "outputs" => %w[path sha256 commit_sha branch] }
     }.freeze
     REF = /\A@([a-z][a-z0-9_]{0,39})\.([a-z][a-z0-9_]*)\z/
     module_function
@@ -43,7 +43,7 @@ module NevaehIntelligences
             if match
               previous = seen[match[1]] || raise(Invalid, "Reference must target an earlier section")
               raise Invalid, "Unknown referenced output" unless ACTIONS.fetch(previous).fetch("outputs").include?(match[2])
-              deps |= [match[1]]
+              deps |= [ match[1] ]
             else
               raise Invalid, "#{key} must be a positive ID or @section.output reference" unless value.to_s.match?(/\A[1-9][0-9]*\z/)
               inputs[key] = value.to_i
@@ -58,7 +58,7 @@ module NevaehIntelligences
         end
         raise Invalid, "Use a URL slug such as about-us" if action == "site.page.create" && !inputs["slug"].to_s.match?(/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/)
         seen[id] = action
-        {"id" => id, "action" => action, "inputs" => inputs, "depends_on" => deps.uniq}
+        { "id" => id, "action" => action, "inputs" => inputs, "depends_on" => deps.uniq }
       end
     rescue JSON::ParserError
       raise Invalid, "Section data must be valid JSON"
@@ -68,17 +68,17 @@ module NevaehIntelligences
       raise Invalid, "Ticket execution permission required" unless actor&.persisted? && Ability.new(actor).can?(:execute_nevaeh, ticket)
       compiled = compile(sections)
       order = WorkOrder.template(work_type: "build", intent_key: CAPABILITY).merge(
-        "objective" => ticket.title, "inputs" => {"sections" => compiled},
+        "objective" => ticket.title, "inputs" => { "sections" => compiled },
         "acceptance_criteria" => compiled.map { |step| "#{step['id']}: #{ACTIONS.fetch(step['action']).fetch('label')} output matches the saved inputs and passes its registered verifier" },
-        "execution_policy" => {"environment" => Rails.env.to_s, "approval" => "gatekeeper"})
+        "execution_policy" => { "environment" => Rails.env.to_s, "approval" => "gatekeeper" })
       ticket.with_lock do
         WorkOrder.attach!(ticket: ticket, attributes: order)
         fields = ticket.extra_fields.to_h.deep_stringify_keys
-        fields["nevaeh_structured"] = {"version" => 1, "automatic" => automatic == true,
+        fields["nevaeh_structured"] = { "version" => 1, "automatic" => automatic == true,
           "authorized_actor_id" => actor.id, "authorized_revision" => automatic ? TicketApproval.fingerprint(order) : nil,
-          "steps" => {}}
+          "steps" => {} }
         ticket.update!(extra_fields: fields)
-        ticket.log!(action: "nevaeh_structured_ticket_saved", actor: actor, detail: {"sections" => compiled.map { |s| s.slice('id', 'action') }, "automatic" => automatic}.to_json)
+        ticket.log!(action: "nevaeh_structured_ticket_saved", actor: actor, detail: { "sections" => compiled.map { |s| s.slice("id", "action") }, "automatic" => automatic }.to_json)
       end
       order
     end
@@ -101,7 +101,7 @@ module NevaehIntelligences
           old = previous.fetch("inputs").fetch("sections").find { |step| step["id"] == id }
           raise Invalid, "Verified section #{id} must be preserved" unless compiled.find { |step| step["id"] == id } == old
         end
-        order = previous.merge("inputs" => {"sections" => compiled}, "acceptance_criteria" => compiled.map { |step| "#{step['id']}: #{ACTIONS.fetch(step['action']).fetch('label')} output matches the saved inputs and passes its registered verifier" })
+        order = previous.merge("inputs" => { "sections" => compiled }, "acceptance_criteria" => compiled.map { |step| "#{step['id']}: #{ACTIONS.fetch(step['action']).fetch('label')} output matches the saved inputs and passes its registered verifier" })
         WorkOrder.validate!(order)
         revision = TicketApproval.fingerprint(order)
         workflow.merge!("automatic" => automatic == true, "authorized_actor_id" => actor.id,
@@ -110,7 +110,7 @@ module NevaehIntelligences
         fields["nevaeh_work_order"] = order
         fields["nevaeh_backlog"] = fields.fetch("nevaeh_backlog", {}).merge("status" => automatic ? "queued" : "awaiting_approval", "blockers" => [])
         ticket.update!(extra_fields: fields)
-        ticket.log!(action: "nevaeh_structured_revision_saved", actor: actor, detail: {"previous_sha256" => TicketApproval.fingerprint(previous), "revision_sha256" => revision, "preserved_sections" => workflow.fetch("steps").keys, "automatic" => automatic}.to_json)
+        ticket.log!(action: "nevaeh_structured_revision_saved", actor: actor, detail: { "previous_sha256" => TicketApproval.fingerprint(previous), "revision_sha256" => revision, "preserved_sections" => workflow.fetch("steps").keys, "automatic" => automatic }.to_json)
       end
       ProcessBacklogJob.perform_later(ticket_id: ticket.id) if automatic
     end
@@ -129,16 +129,16 @@ module NevaehIntelligences
           next unless step["action"] == "factory.construct.execute"
           NevaehConstructionRelease.find(step.fetch("inputs").fetch("release_id")).nevaeh_construction.capability_key
         end
-        articles = ([CAPABILITY] + sections.map { |step| step.fetch("action") } + constructed_keys).uniq.flat_map do |key|
+        articles = ([ CAPABILITY ] + sections.map { |step| step.fetch("action") } + constructed_keys).uniq.flat_map do |key|
           NevaehOrchestration::KnowledgeResolver.for(capability: key, additional_article_ids: fields.fetch("knowledge_article_ids", []))
         end.uniq(&:id)
         capabilities = NevaehCapability.order(:id).map do |record|
-          {"slug" => record.slug, "enabled" => record.enabled?, "handler" => record.handler,
-            "gatekeeper_capability" => record.gatekeeper_capability, "updated_at" => record.updated_at&.iso8601(6)}
+          { "slug" => record.slug, "enabled" => record.enabled?, "handler" => record.handler,
+            "gatekeeper_capability" => record.gatekeeper_capability, "updated_at" => record.updated_at&.iso8601(6) }
         end
         plan = GithubDevelopmentPlanV7a.from_native_ticket(ticket: ticket, knowledge_article_ids: articles.map(&:id),
           capability_snapshot: capabilities, required_capability: CAPABILITY,
-          source_evidence: {"registered_actions" => order.fetch("inputs").fetch("sections").map { |step| step.slice("id", "action", "depends_on") }})
+          source_evidence: { "registered_actions" => order.fetch("inputs").fetch("sections").map { |step| step.slice("id", "action", "depends_on") } })
         state = fields.fetch("nevaeh_backlog", {})
         state.merge!("status" => "executing", "required_capability" => CAPABILITY, "engineering_plan" => plan,
           "knowledge_article_ids" => articles.map(&:id), "blockers" => [], "updated_at" => Time.current.iso8601)
@@ -153,13 +153,13 @@ module NevaehIntelligences
         record.assign_attributes(name: "Structured ticket execution", domain: "support", intent_name: "execute_structured_ticket",
           handler: HANDLER, queue: ENV.fetch("NEVAEH_STRUCTURED_QUEUE", "default"), priority: 5,
           subject_type: "Marlon::Ticket", gatekeeper_capability: CAPABILITY,
-          event_types: ["ticket.structured.requested"], enabled: true, expected_outcome: {"verified" => true})
+          event_types: [ "ticket.structured.requested" ], enabled: true, expected_outcome: { "verified" => true })
         record.save!
       end
       intelligence = NevaehIntelligence.find_or_initialize_by(intent_key: CAPABILITY)
       if intelligence.new_record?
         intelligence.assign_attributes(name: "Complete structured ticket", nevaeh_capability: record, target_model: "Marlon::Ticket",
-          operation: "execute", status: "published", execution_mode: "async", instructions: {"action" => "execute"})
+          operation: "execute", status: "published", execution_mode: "async", instructions: { "action" => "execute" })
         intelligence.save!
       end
       record

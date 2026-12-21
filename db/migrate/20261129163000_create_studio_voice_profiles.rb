@@ -3,8 +3,8 @@
 class CreateStudioVoiceProfiles < ActiveRecord::Migration[8.0]
   def up
     create_table :studio_voice_profiles do |t|
-      t.references :owner, null: false, foreign_key: {to_table: :users, on_delete: :cascade}
-      t.references :site, null: false, foreign_key: {to_table: :dymond_site_sites, on_delete: :cascade}
+      t.references :owner, null: false, foreign_key: { to_table: :users, on_delete: :cascade }
+      t.references :site, null: false, foreign_key: { to_table: :dymond_site_sites, on_delete: :cascade }
       t.string :name, limit: 80, null: false
       t.string :request_key, limit: 100, null: false
       t.datetime :permission_confirmed_at, null: false

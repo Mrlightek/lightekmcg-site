@@ -17,7 +17,7 @@ module NevaehCustomerService
         end
         raise Cases::Invalid, "A refund decision was already recorded" if state.key?("refund")
 
-        save!(ticket, state, {"phase" => "approved", "actor_id" => actor.id, "amount_cents" => amount})
+        save!(ticket, state, { "phase" => "approved", "actor_id" => actor.id, "amount_cents" => amount })
         ticket.log!(action: "Refund approved", actor: actor)
       end
     end

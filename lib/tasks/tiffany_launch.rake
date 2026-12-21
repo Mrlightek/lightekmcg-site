@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 namespace :lightek do
   namespace :launch do
     desc "Inspect Tiffany's exact Commerce deployment and payment readiness; never creates charges"

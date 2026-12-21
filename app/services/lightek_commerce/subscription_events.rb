@@ -25,20 +25,20 @@ module LightekCommerce
       item = order.items.sole
       interval = item.purchase_snapshot.fetch("billing_interval")
       fee = order.buyer_fee_cents
-      expected_amounts = [item.unit_price_cents]
+      expected_amounts = [ item.unit_price_cents ]
       expected_amounts << fee if fee.positive?
-      remote_items = data.fetch('items')
-      valid_prices = remote_items.fetch('data').map do |remote_item|
-        price = remote_item.fetch('price')
-        unless price['currency'] == order.currency && price.dig('recurring', 'interval') == interval &&
-            price.dig('recurring', 'interval_count').to_i == 1 && remote_item['quantity'].to_i == 1
-          raise StripeEvents::Rejected, 'Subscription price mismatch'
+      remote_items = data.fetch("items")
+      valid_prices = remote_items.fetch("data").map do |remote_item|
+        price = remote_item.fetch("price")
+        unless price["currency"] == order.currency && price.dig("recurring", "interval") == interval &&
+            price.dig("recurring", "interval_count").to_i == 1 && remote_item["quantity"].to_i == 1
+          raise StripeEvents::Rejected, "Subscription price mismatch"
         end
 
-        price.fetch('unit_amount').to_i
+        price.fetch("unit_amount").to_i
       end
-      if remote_items['has_more'] || valid_prices.sort != expected_amounts.sort
-        raise StripeEvents::Rejected, 'Subscription price mismatch'
+      if remote_items["has_more"] || valid_prices.sort != expected_amounts.sort
+        raise StripeEvents::Rejected, "Subscription price mismatch"
       end
       subscription = Subscription.find_or_initialize_by(order: order)
       if subscription.persisted? && subscription.processor_reference != reference
@@ -90,7 +90,7 @@ module LightekCommerce
       if invoice["billing_reason"] == "subscription_create"
         record.settlement_order = original
       elsif invoice["billing_reason"] == "subscription_cycle"
-        invoice_subtotal = invoice['subtotal'].to_i
+        invoice_subtotal = invoice["subtotal"].to_i
         buyer_fee = original.buyer_fee_breakdown
         buyer_fee_cents = original.buyer_fee_cents
         subtotal = invoice_subtotal - buyer_fee_cents
@@ -122,15 +122,15 @@ module LightekCommerce
     end
 
     def self.currency_amounts_match?(invoice, subscription, order)
-      lines = invoice.fetch('lines', {})
-      return false if lines['has_more']
+      lines = invoice.fetch("lines", {})
+      return false if lines["has_more"]
 
-      expected = [subscription.amount_cents, order.buyer_fee_cents]
-      rows = Array(lines['data'])
+      expected = [ subscription.amount_cents, order.buyer_fee_cents ]
+      rows = Array(lines["data"])
       rows.size == expected.size && rows.all? { |line|
-        line['currency'] == order.currency && line['quantity'].to_i == 1 && !line['proration'] &&
-          !line.dig('parent', 'subscription_item_details', 'proration')
-      } && rows.map { |line| line['amount'].to_i }.sort == expected.sort
+        line["currency"] == order.currency && line["quantity"].to_i == 1 && !line["proration"] &&
+          !line.dig("parent", "subscription_item_details", "proration")
+      } && rows.map { |line| line["amount"].to_i }.sort == expected.sort
     end
     private_class_method :currency_amounts_match?
 
@@ -151,11 +151,11 @@ module LightekCommerce
     private_class_method :settle_agency_renewal!
 
     def self.apply!(subscription:, data:)
-      items = data.fetch('items').fetch('data')
-      item = items.find { |row| row.dig('price', 'unit_amount').to_i == subscription.amount_cents } || items.first || {}
+      items = data.fetch("items").fetch("data")
+      item = items.find { |row| row.dig("price", "unit_amount").to_i == subscription.amount_cents } || items.first || {}
       period_end = item["current_period_end"] || data["current_period_end"] || subscription.current_period_end&.to_i
       raise StripeEvents::Rejected, "Subscription billing period missing" unless period_end.to_i.positive?
-      period_start = item['current_period_start'] || data['current_period_start']
+      period_start = item["current_period_start"] || data["current_period_start"]
       subscription.current_period_start = Time.at(period_start.to_i) if period_start.to_i.positive?
       subscription.assign_attributes(status: data.fetch("status"), cancel_at_period_end: data.fetch("cancel_at_period_end", false), current_period_end: Time.at(period_end.to_i), last_event_at: Time.current)
       subscription.save!

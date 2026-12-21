@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 # Live, read-only UI checks for an existing installation. No payment, checkout,
 # allocation or password change is performed. Temporary login sessions are removed.
 require "json"
@@ -38,8 +39,8 @@ end
 
 sessions = []
 fixture = nil
-result = {customer_list: false, customer_status: false, dashboard_controls: false,
-  native_password_setup_form: false, browser_form_csrf: false, cross_account_access_denied: false, public_site: false, pwa_entry: false}
+result = { customer_list: false, customer_status: false, dashboard_controls: false,
+  native_password_setup_form: false, browser_form_csrf: false, cross_account_access_denied: false, public_site: false, pwa_entry: false }
 begin
   order = LightekCommerce::Order.find(Integer(ENV.fetch("LIGHTEK_ACCEPTANCE_ORDER_ID", "1")))
   raise "Existing READY installation required" unless LightekCommerce::Installations.ready?(order)
@@ -73,7 +74,7 @@ begin
   csrf = form&.at_css('input[name="authenticity_token"]')&.[]("value")
   raise "Setup page has no CSRF protection" unless csrf.present?
   stage = "password_handoff"
-  access = client.call("/my/installations/#{order.id}/access", data: {authenticity_token: csrf})
+  access = client.call("/my/installations/#{order.id}/access", data: { authenticity_token: csrf })
   raise "Password setup did not redirect" unless access.code == "303"
   result[:browser_form_csrf] = true
   destination = URI(access["location"])
@@ -88,7 +89,7 @@ begin
   raise "Password setup is missing its customer design" unless fields.at_css('body[data-auth-layout="lightek"]') && fields.at_css('label[for="password_confirmation"]') && setup.body.include?("Save password &amp; continue")
   brand = fields.at_css('.auth-wordmark')&.text&.strip
   raise "Installation branding is unavailable" unless brand.present? && fields.at_css('body[data-auth-site]')&.[]("data-auth-site").present?
-  ["/session/new", "/passwords/new", "/sign_up"].each do |path|
+  [ "/session/new", "/passwords/new", "/sign_up" ].each do |path|
     branded_page = target.call(path)
     branded_fields = Nokogiri::HTML(branded_page.body)
     raise "Account screen branding mismatch" unless branded_page.code == "200" && branded_fields.at_css('.auth-wordmark')&.text&.strip == brand
@@ -122,7 +123,7 @@ begin
   raise "Ordinary client cannot open My Applications" unless own.code == "200"
   denied = other.call("/my/installations/#{order.id}.json")
   csrf_other = Nokogiri::HTML(own.body).at_css('meta[name="csrf-token"]')&.[]("content")
-  denied_access = other.call("/my/installations/#{order.id}/access", data: {authenticity_token: csrf_other})
+  denied_access = other.call("/my/installations/#{order.id}/access", data: { authenticity_token: csrf_other })
   result[:cross_account_access_denied] = denied.code == "404" && denied_access.code == "404"
   result[:pass] = result.values.all? { |value| value == true }
 rescue StandardError => error

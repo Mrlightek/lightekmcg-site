@@ -34,7 +34,7 @@ class StudioCpuPoolTest < StudioCpuEconomyTest
     perform(op) { raise "Regular worker must not render" }
     assert_equal "pending", op.reload.status
     assert_nil op.studio_compute_lease
-    queued = ActiveJob::Base.queue_adapter.enqueued_jobs.select { |job| job[:job] == ExecuteStudioOperationJob && job[:args] == [op.id] }.last
+    queued = ActiveJob::Base.queue_adapter.enqueued_jobs.select { |job| job[:job] == ExecuteStudioOperationJob && job[:args] == [ op.id ] }.last
     assert_equal "studio_cpu", queued[:queue]
     ENV["STUDIO_CPU_WORKER"] = "1"
     perform(op) { true }

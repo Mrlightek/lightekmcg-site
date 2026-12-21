@@ -8,7 +8,7 @@ require Rails.root.join("app/services/gatekeeper/compute/linode_catalog_service"
 
 class FleetUpdatesTest
   def docker_template(**attributes)
-    GatekeeperApplicationTemplate.create!({name: "Studio design", kind: "docker", image: "ghcr.io/lightek/design@sha256:#{'a' * 64}"}.merge(attributes))
+    GatekeeperApplicationTemplate.create!({ name: "Studio design", kind: "docker", image: "ghcr.io/lightek/design@sha256:#{'a' * 64}" }.merge(attributes))
   end
 
   def test_template_requires_a_digest_and_retired_templates_are_unavailable
@@ -23,7 +23,7 @@ class FleetUpdatesTest
     node, = hosting_server(admin)
     template = docker_template
     launch = Gatekeeper::Hosting::Launches.create!(actor: admin, attributes: {
-      "template_id" => template.id, "node_id" => node.id, "name" => "Client store", "domain" => "new-client.example.com"})
+      "template_id" => template.id, "node_id" => node.id, "name" => "Client store", "domain" => "new-client.example.com" })
     assert_equal node, launch.gatekeeper_node
     assert_nil launch.provisioning_request
     assert_equal 1, GatekeeperNode.count
@@ -45,7 +45,7 @@ class FleetUpdatesTest
     admin = hosting_owner("super_admin")
     node, project = hosting_server(admin)
     template = docker_template
-    values = {"template_id" => template.id, "node_id" => node.id, "name" => "Client", "domain" => project.domain}
+    values = { "template_id" => template.id, "node_id" => node.id, "name" => "Client", "domain" => project.domain }
     assert_raises(Gatekeeper::Hosting::Access::Denied) { Gatekeeper::Hosting::Launches.create!(actor: admin, attributes: values) }
     node.update!(status: "deleting")
     values["domain"] = "unused.example.com"
@@ -55,8 +55,8 @@ class FleetUpdatesTest
   def test_queued_application_blocks_server_deletion
     admin = hosting_owner("super_admin")
     node, = hosting_server(admin)
-    Gatekeeper::Hosting::Launches.create!(actor: admin, attributes: {"template_id" => docker_template.id,
-      "node_id" => node.id, "name" => "Client", "domain" => "unused.example.com"})
+    Gatekeeper::Hosting::Launches.create!(actor: admin, attributes: { "template_id" => docker_template.id,
+      "node_id" => node.id, "name" => "Client", "domain" => "unused.example.com" })
     assert_raises(Gatekeeper::Hosting::Access::Denied) do
       Gatekeeper::Hosting::Deletions.request!(actor: admin, node: node, confirmation: node.name)
     end
@@ -80,7 +80,7 @@ class FleetUpdatesTest
       metadata: {}, requested_node_count: 1)
     calls = []
     adapter = Object.new
-    adapter.define_singleton_method(:create_support_ticket) { |**args| calls << args; {"id" => 123} }
+    adapter.define_singleton_method(:create_support_ticket) { |**args| calls << args; { "id" => 123 } }
     ComputeProvider.test_adapter = adapter
     2.times { Gatekeeper::Hosting::MailPortRequest.submit!(request: request.reload, actor: admin, domain: "client.example.com") }
     assert_equal 1, calls.size
@@ -90,12 +90,12 @@ class FleetUpdatesTest
     admin = hosting_owner("super_admin")
     provider = ComputeProvider.create!(name: "Linode", slug: "linode")
     provider.define_singleton_method(:health_status) { "healthy" }
-    catalog = {"plans" => [{"id" => "g6-standard-2", "monthly_cents" => 2400}],
-      "regions" => [{"id" => "us-east"}], "images" => [{"id" => "linode/ubuntu24.04"}]}
+    catalog = { "plans" => [ { "id" => "g6-standard-2", "monthly_cents" => 2400 } ],
+      "regions" => [ { "id" => "us-east" } ], "images" => [ { "id" => "linode/ubuntu24.04" } ] }
     scope = Object.new
     scope.define_singleton_method(:find) { |_id| provider }
-    values = {"template_id" => docker_template.id, "name" => "New server", "domain" => "fresh.example.com",
-      "compute_provider_id" => provider.id, "plan" => "g6-standard-2", "region" => "us-east"}
+    values = { "template_id" => docker_template.id, "name" => "New server", "domain" => "fresh.example.com",
+      "compute_provider_id" => provider.id, "plan" => "g6-standard-2", "region" => "us-east" }
     ComputeProvider.stub(:active, scope) do
       Gatekeeper::Compute::LinodeCatalogService.stub(:call, catalog) do
         launch = Gatekeeper::Hosting::Launches.create!(actor: admin, attributes: values)
@@ -118,35 +118,34 @@ class FleetUpdatesTest
   def test_failed_container_installation_reuses_the_same_server_and_becomes_ready_on_retry
     admin = hosting_owner("super_admin")
     node, = hosting_server(admin)
-    launch = Gatekeeper::Hosting::Launches.create!(actor: admin, attributes: {"template_id" => docker_template.id,
-      "node_id" => node.id, "name" => "Client", "domain" => "retry.example.com"})
+    launch = Gatekeeper::Hosting::Launches.create!(actor: admin, attributes: { "template_id" => docker_template.id,
+      "node_id" => node.id, "name" => "Client", "domain" => "retry.example.com" })
     Gatekeeper::Hosting::Dns.stub(:prepare!, nil) do
       Gatekeeper::Fleet::Transport.stub(:run!, ->(**) { raise RuntimeError, "simulated failure" }) do
         assert_raises(RuntimeError) { Gatekeeper::Hosting::Launches.perform!(launch) }
       end
       assert_equal "failed", launch.reload.status
       assert_equal node.id, launch.gatekeeper_node_id
-      receipt = {"status" => "succeeded", "domain" => launch.domain, "image" => launch.template_snapshot["image"]}
+      receipt = { "status" => "succeeded", "domain" => launch.domain, "image" => launch.template_snapshot["image"] }
       Gatekeeper::Fleet::Transport.stub(:run!, receipt) { Gatekeeper::Hosting::Launches.perform!(launch) }
       assert_equal "ready", launch.reload.status
       assert_equal 1, GatekeeperNode.count
       assert_equal 0, ProvisioningRequest.count
-      assert_equal ["failed", "succeeded"], GatekeeperOperation.order(:id).pluck(:status)
+      assert_equal [ "failed", "succeeded" ], GatekeeperOperation.order(:id).pluck(:status)
     end
   end
 
   def test_recovery_fails_stale_installation_and_requeues_queued_launches
     admin = hosting_owner("super_admin")
     node, = hosting_server(admin)
-    launch = Gatekeeper::Hosting::Launches.create!(actor: admin, attributes: {"template_id" => docker_template.id,
-      "node_id" => node.id, "name" => "Client", "domain" => "stale.example.com"})
+    launch = Gatekeeper::Hosting::Launches.create!(actor: admin, attributes: { "template_id" => docker_template.id,
+      "node_id" => node.id, "name" => "Client", "domain" => "stale.example.com" })
     ActiveJob::Base.queue_adapter.enqueued_jobs.clear
     Gatekeeper::Hosting::RecoveryJob.perform_now
-    assert ActiveJob::Base.queue_adapter.enqueued_jobs.any? { |job| job[:job] == Gatekeeper::Hosting::LaunchApplicationJob && job[:args] == [launch.id] }
+    assert ActiveJob::Base.queue_adapter.enqueued_jobs.any? { |job| job[:job] == Gatekeeper::Hosting::LaunchApplicationJob && job[:args] == [ launch.id ] }
     launch.update_columns(status: "provisioning", updated_at: 3.hours.ago)
     Gatekeeper::Hosting::RecoveryJob.perform_now
     assert_equal "failed", launch.reload.status
     assert_equal node.id, launch.gatekeeper_node_id
   end
-
 end

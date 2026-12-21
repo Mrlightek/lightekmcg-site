@@ -1,9 +1,9 @@
 class Api::StudioComputeController < ActionController::Base
   skip_forgery_protection
   before_action :authenticate_peer
-  rescue_from ActiveRecord::RecordNotFound, with: -> { render json: {error: "Remote CPU render not found"}, status: :not_found }
-  rescue_from ActiveRecord::RecordInvalid, ArgumentError, KeyError, JSON::ParserError, with: ->(error) { render json: {error: error.message}, status: :unprocessable_entity }
-  rescue_from Studio::Compute::Federation::Broker::Busy, with: ->(error) { response.headers["Retry-After"] = "20"; render json: {error: error.message, code: "cpu_capacity"}, status: :too_many_requests }
+  rescue_from ActiveRecord::RecordNotFound, with: -> { render json: { error: "Remote CPU render not found" }, status: :not_found }
+  rescue_from ActiveRecord::RecordInvalid, ArgumentError, KeyError, JSON::ParserError, with: ->(error) { render json: { error: error.message }, status: :unprocessable_entity }
+  rescue_from Studio::Compute::Federation::Broker::Busy, with: ->(error) { response.headers["Retry-After"] = "20"; render json: { error: error.message, code: "cpu_capacity" }, status: :too_many_requests }
   before_action -> { Studio::Compute::Federation::Broker.authorize!(@peer) }
 
   def create
@@ -23,7 +23,7 @@ class Api::StudioComputeController < ActionController::Base
   end
   def cancel
     Studio::Compute::Federation::Broker.cancel!(scoped_render)
-    render json: {status: "cancelled"}
+    render json: { status: "cancelled" }
   end
   def file
     row = scoped_render

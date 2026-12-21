@@ -59,7 +59,7 @@ class AnimationPipelineJob < ApplicationJob
   rescue StandardError => error
     raise unless claimed
     Rails.logger.error("Animation pipeline #{operation_id}: #{error.class}: #{error.message}")
-    failure_log = [stderr, "Studio worker: #{error.class}: #{error.message}"].compact.join("\n")
+    failure_log = [ stderr, "Studio worker: #{error.class}: #{error.message}" ].compact.join("\n")
     # A Blender or preview failure can still leave a reusable FBX.
     finish(operation, attempt, "failed", stdout, failure_log, status&.exitstatus,
       uploads.except("video"), "The Studio worker could not finish this attempt. See the job logs.")
@@ -87,7 +87,7 @@ class AnimationPipelineJob < ApplicationJob
 
       uploads.each do |kind, blob|
         artifact = operation.artifacts.create!(kind: kind, filename: blob.filename.to_s,
-          metadata: {"attempt" => attempt})
+          metadata: { "attempt" => attempt })
         artifact.file.attach(blob)
       end
       operation.update!(status: state, error_message: error, completed_at: Time.current,

@@ -17,7 +17,7 @@ module Studio
       def read(engine, adapter)
         return Snapshot.new(commands: {}, available: false, refresh_after: 0) unless adapter
 
-        key = [engine, adapter.respond_to?(:cache_key) ? adapter.cache_key : adapter]
+        key = [ engine, adapter.respond_to?(:cache_key) ? adapter.cache_key : adapter ]
         @lock.synchronize do
           cached = @snapshots[key]
           if !adapter.runnable?
@@ -89,7 +89,7 @@ module Studio
       visible_built_ins = built_in_operations.reject do |builtin|
         visible_tenants.any? { |tenant| same_slot?(tenant, builtin, match_display_names) }
       end
-      operations = (visible_built_ins + visible_tenants).sort_by { |operation| [operation.display_name.downcase, operation.id] }
+      operations = (visible_built_ins + visible_tenants).sort_by { |operation| [ operation.display_name.downcase, operation.id ] }
       include_thin ? operations + thin_operations : operations
     end
 
@@ -124,7 +124,7 @@ module Studio
 
     def tenant_operations
       @tenant_operations ||= OperationRecord.published.where(site_id: @site.id).order(version: :desc, id: :desc)
-        .uniq { |record| [record.operation_id, record.surface] }
+        .uniq { |record| [ record.operation_id, record.surface ] }
         .map do |record|
           record.operation(engine_adapters: @adapters, catalog_options: {
             engine_adapters: @adapters, built_in_directory: @built_in_directory,

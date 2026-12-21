@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 Rails.application.config.to_prepare do
   catalog = LightekDesign::Catalog
   catalog.singleton_class.alias_method(:builtin_designs, :designs) unless catalog.respond_to?(:builtin_designs)
@@ -9,7 +10,7 @@ Rails.application.config.to_prepare do
   registry.prepend(LightekDesign::StudioSectionRegistry) unless registry < LightekDesign::StudioSectionRegistry
   controller = DymondDash::TemplatesController
   controller.prepend(LightekDesign::StudioTemplateGuard) unless controller < LightekDesign::StudioTemplateGuard
-  [DymondSite::PagesController, "LightekWebsiteDeliveryController".safe_constantize].compact.each do |public_controller|
+  [ DymondSite::PagesController, "LightekWebsiteDeliveryController".safe_constantize ].compact.each do |public_controller|
     public_controller.helper(LightekDesign::StudioHelper)
   end
 end

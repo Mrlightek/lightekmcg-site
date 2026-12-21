@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module LightekMarketing
   class SubscriptionMailer < ApplicationMailer
     def confirm(contact_id, token)

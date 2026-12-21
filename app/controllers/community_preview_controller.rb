@@ -1,7 +1,6 @@
 # app/controllers/community_preview_controller.rb
 
 class CommunityPreviewController < ApplicationController
-
   def index
     render template: "communities/index"
   end
@@ -30,5 +29,4 @@ class CommunityPreviewController < ApplicationController
   def admin
     render template: "communities/admin"
   end
-
 end

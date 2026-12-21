@@ -26,7 +26,7 @@ class NevaehSandboxRunnerTest < Minitest::Test
     install_fake
     runner = build_runner
     %w[main.rb main.js main.mjs App.swift View.swiftui Main.cs main.cpp main.py].each do |filename|
-      source = 'literal source | $HOME; not shell code'
+      source = "literal source | $HOME; not shell code"
       result = runner.call(filename: filename, source: source)
       assert_equal "accepted stdin", result.fetch("stdout")
       assert_equal 0, result.fetch("exit_code")
@@ -47,7 +47,7 @@ class NevaehSandboxRunnerTest < Minitest::Test
   def test_refuses_unsafe_engine_and_persistent_image
     install_fake(rootless: false)
     assert_raises(Runner::Unavailable) { build_runner.call(filename: "main.rb", source: "puts 1") }
-    assert_equal ["info"], invocations.map { |entry| entry.fetch("operation") }
+    assert_equal [ "info" ], invocations.map { |entry| entry.fetch("operation") }
     File.delete(@log)
     install_fake(volumes: { "/work" => {} })
     assert_raises(Runner::Unavailable) { build_runner.call(filename: "main.rb", source: "puts 1") }

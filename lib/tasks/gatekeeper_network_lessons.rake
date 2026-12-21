@@ -19,7 +19,7 @@ namespace :gatekeeper do
         cause: "Rails runs without root privileges while UFW mutation requires elevated privileges.",
         remediation: "Gatekeeper invokes lightek-firewall-control through passwordless sudo. The helper validates input and protects ports 22, 80 and 443.",
         verification: "Read UFW state after mutation and verify SSH and HTTPS remain reachable.",
-        metadata: { provider: "ufw", auto_executable: true, protected_ports: [22,80,443], dashboard: "/dashboard/network" }
+        metadata: { provider: "ufw", auto_executable: true, protected_ports: [ 22, 80, 443 ], dashboard: "/dashboard/network" }
       }
     ]
     lessons.each do |attrs|

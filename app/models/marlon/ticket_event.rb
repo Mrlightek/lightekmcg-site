@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module Marlon
   class TicketEvent < ApplicationRecord
     self.table_name = "marlon_ticket_events"

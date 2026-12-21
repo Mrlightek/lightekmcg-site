@@ -15,7 +15,7 @@ module AccountingSealedRecord
     @pending_accounting_data || LightekIdentity::Sealed.open(sealed_data, context: "#{self.class.name}:#{book_id}:#{record_key}")
   end
   def data=(value)
-    raise ArgumentError, 'Financial payload must be an object' unless value.is_a?(Hash)
+    raise ArgumentError, "Financial payload must be an object" unless value.is_a?(Hash)
     @pending_accounting_data = value.deep_stringify_keys
   end
   def reload(*)

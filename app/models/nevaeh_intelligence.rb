@@ -14,16 +14,16 @@ class NevaehIntelligence < ApplicationRecord
   validates :execution_mode, inclusion: { in: EXECUTION_MODES }
   validate :instructions_must_be_object
 
-  scope :published, -> { where(status: 'published') }
+  scope :published, -> { where(status: "published") }
   scope :available, -> { published.joins(:nevaeh_capability).where(nevaeh_capabilities: { enabled: true }) }
 
   def dispatch_action
-    instructions.fetch('action', operation).to_s
+    instructions.fetch("action", operation).to_s
   end
 
   private
 
   def instructions_must_be_object
-    errors.add(:instructions, 'must be a JSON object') unless instructions.is_a?(Hash)
+    errors.add(:instructions, "must be a JSON object") unless instructions.is_a?(Hash)
   end
 end

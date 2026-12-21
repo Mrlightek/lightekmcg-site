@@ -21,7 +21,7 @@ class StudioQueueReadinessTest < Minitest::Test
     password = SecureRandom.hex(16)
     spawn_service("redis-server", "--bind", "127.0.0.1", "--port", port.to_s,
       "--dir", @dir, "--requirepass", password, "--save", "", "--appendonly", "no")
-    @env = {"REDIS_URL" => "redis://:#{password}@127.0.0.1:#{port}/0"}
+    @env = { "REDIS_URL" => "redis://:#{password}@127.0.0.1:#{port}/0" }
     redis = RedisClient.config(url: @env.fetch("REDIS_URL")).new_client
     begin
       wait_until { redis.call("PING") == "PONG" }
@@ -86,7 +86,7 @@ class StudioQueueReadinessTest < Minitest::Test
   end
 
   def spawn_service(*args)
-    pid = Process.spawn(*args, out: [File.join(@dir, "services.log"), "a"], err: [:child, :out])
+    pid = Process.spawn(*args, out: [ File.join(@dir, "services.log"), "a" ], err: [ :child, :out ])
     @children << pid
     pid
   end

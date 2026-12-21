@@ -51,7 +51,7 @@ Minitest.after_run { ActiveRecord::Base.connection.execute("DROP SCHEMA #{schema
 class TelnyxCellularTest < Minitest::Test
   SIM = "ea1582ec-bbd7-4a22-861b-5badbff25b70"
   ICCID = "89310410106543789301"
-  CODE = 'LPA:1$example.test$fixture-code'
+  CODE = "LPA:1$example.test$fixture-code"
 
   def setup
     TelnyxEsimEvent.delete_all
@@ -83,7 +83,7 @@ class TelnyxCellularTest < Minitest::Test
     last_before_reserved.update!(id: 153, request_key: SecureRandom.uuid)
     first_after_reserved = esim.dup
     first_after_reserved.update!(id: 154, request_key: SecureRandom.uuid)
-    assert_equal [252, 256], [last_before_reserved.reload.routing_table_id, first_after_reserved.reload.routing_table_id]
+    assert_equal [ 252, 256 ], [ last_before_reserved.reload.routing_table_id, first_after_reserved.reload.routing_table_id ]
   end
 
   def test_same_checkout_is_idempotent_and_cannot_be_claimed_by_another_user
@@ -98,21 +98,21 @@ class TelnyxCellularTest < Minitest::Test
     tag = "lightek-esim-#{@request}"
     stubs = Faraday::Adapter::Test::Stubs.new
     stubs.post("/v2/actions/purchase/esims") do |env|
-      assert_equal({ "amount" => 1, "sim_card_group_id" => @group, "status" => "disabled", "tags" => [tag] }, JSON.parse(env.body))
-      [202, {}, JSON.generate(data: [@card])]
+      assert_equal({ "amount" => 1, "sim_card_group_id" => @group, "status" => "disabled", "tags" => [ tag ] }, JSON.parse(env.body))
+      [ 202, {}, JSON.generate(data: [ @card ]) ]
     end
-    stubs.get("/v2/sim_cards/#{SIM}") { [200, {}, JSON.generate(data: @card)] }
+    stubs.get("/v2/sim_cards/#{SIM}") { [ 200, {}, JSON.generate(data: @card) ] }
     stubs.patch("/v2/sim_cards/#{SIM}") do |env|
       limit = { "amount" => "1024", "unit" => "MB" }
       assert_equal({ "data_limit" => limit }, JSON.parse(env.body))
-      [200, {}, JSON.generate(data: @card.merge("data_limit" => limit))]
+      [ 200, {}, JSON.generate(data: @card.merge("data_limit" => limit)) ]
     end
-    stubs.get("/v2/sim_cards/#{SIM}/activation_code") { [200, {}, JSON.generate(data: { activation_code: CODE })] }
-    stubs.post("/v2/sim_cards/#{SIM}/actions/enable") { [202, {}, JSON.generate(data: { status: "in-progress" })] }
+    stubs.get("/v2/sim_cards/#{SIM}/activation_code") { [ 200, {}, JSON.generate(data: { activation_code: CODE }) ] }
+    stubs.post("/v2/sim_cards/#{SIM}/actions/enable") { [ 202, {}, JSON.generate(data: { status: "in-progress" }) ] }
     client = test_client(stubs)
     hub = Minitest::Mock.new
-    hub.expect(:check_peer!, nil, ["172.25.10.2"])
-    hub.expect(:install!, nil, ["10.50.1.40", "172.25.10.2", esim.reload.routing_table_id])
+    hub.expect(:check_peer!, nil, [ "172.25.10.2" ])
+    hub.expect(:install!, nil, [ "10.50.1.40", "172.25.10.2", esim.reload.routing_table_id ])
     Telnyx::ProvisionEsimService.new(esim, client: client, hub: hub).provision!
 
     esim.reload
@@ -131,7 +131,7 @@ class TelnyxCellularTest < Minitest::Test
         ProvisionVpsRouteJob.perform_now(esim.id)
       end
     end
-    assert_equal ["10.50.1.40", "enabled"], esim.reload.values_at(:assigned_private_ip, :status)
+    assert_equal [ "10.50.1.40", "enabled" ], esim.reload.values_at(:assigned_private_ip, :status)
     assert esim.route_installed_at
     hub.verify
     stubs.verify_stubbed_calls
@@ -141,13 +141,13 @@ class TelnyxCellularTest < Minitest::Test
     esim = order
     client = Minitest::Mock.new
     hub = Minitest::Mock.new
-    hub.expect(:check_peer!, nil, ["172.25.10.2"])
-    hub.expect(:check_peer!, nil, ["172.25.10.2"])
+    hub.expect(:check_peer!, nil, [ "172.25.10.2" ])
+    hub.expect(:check_peer!, nil, [ "172.25.10.2" ])
     def client.purchase(group_id:, tag:)
       raise Telnyx::WirelessClient::Retryable, "response lost"
     end
-    client.expect(:find_purchase, [@card], group_id: @group, tag: "lightek-esim-#{@request}")
-    client.expect(:sim, @card.merge("actions_in_progress" => true), [SIM])
+    client.expect(:find_purchase, [ @card ], group_id: @group, tag: "lightek-esim-#{@request}")
+    client.expect(:sim, @card.merge("actions_in_progress" => true), [ SIM ])
 
     2.times do
       assert_raises(Telnyx::WirelessClient::Retryable) { Telnyx::ProvisionEsimService.new(esim, client: client, hub: hub).provision! }
@@ -161,7 +161,7 @@ class TelnyxCellularTest < Minitest::Test
     esim = order
     esim.update!(telnyx_sim_id: SIM, route_installed_at: Time.current)
     client = Minitest::Mock.new
-    client.expect(:sim, @card.merge("status" => { "value" => "data_limit_exceeded" }), [SIM])
+    client.expect(:sim, @card.merge("status" => { "value" => "data_limit_exceeded" }), [ SIM ])
     event = SecureRandom.uuid
     Telnyx::WirelessClient.stub(:new, client) do
       2.times { SyncEsimStatusJob.perform_now(esim.id, event) }
@@ -200,14 +200,14 @@ class TelnyxCellularTest < Minitest::Test
     assert_equal 401, webhook.post("/webhooks/telnyx", headers.merge(input: body + " ")).status
     assert_equal 204, webhook.post("/webhooks/telnyx", headers.merge(input: body)).status
     jobs = ActiveJob::Base.queue_adapter.enqueued_jobs
-    assert_equal [esim.id, event_id], jobs.find { |job| job[:job] == SyncEsimStatusJob }.fetch(:args)
+    assert_equal [ esim.id, event_id ], jobs.find { |job| job[:job] == SyncEsimStatusJob }.fetch(:args)
   end
 
   def test_top_up_is_absolute_and_repeatable
     esim = order
     esim.update!(telnyx_sim_id: SIM, limit_applied_at: Time.current)
     client = Minitest::Mock.new
-    client.expect(:set_limit, {}, [SIM, 2_048])
+    client.expect(:set_limit, {}, [ SIM, 2_048 ])
     service = Telnyx::ManageSimService.new(esim, client: client)
 
     2.times { service.top_up!(to_mb: "2048") }
@@ -227,7 +227,7 @@ class TelnyxCellularTest < Minitest::Test
     end
     session = Object.new
     session.define_singleton_method(:open_channel) { |&block| block.call(channel) }
-    session.define_singleton_method(:loop) {}
+    session.define_singleton_method(:loop) { }
     start = ->(_host, _user, options, &block) do
       assert_equal :always, options.fetch(:verify_host_key)
       block.call(session)

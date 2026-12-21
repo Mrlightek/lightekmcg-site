@@ -1,12 +1,13 @@
 # frozen_string_literal: true
+
 module NevaehControlCenterHelper
   def nevaeh_home_path
     current_user.role == "client" ? main_app.dashboard_client_home_path : dymond_dash.root_path
   end
 
   def nevaeh_navigation_defaults
-    item = ->(id, label, path, icon, group = "Workspaces") { {"id" => id, "label" => label, "path" => path, "icon" => icon, "group" => group} }
-    rows = [item.call("overview", "Home", nevaeh_home_path, "ti-layout-dashboard"),
+    item = ->(id, label, path, icon, group = "Workspaces") { { "id" => id, "label" => label, "path" => path, "icon" => icon, "group" => group } }
+    rows = [ item.call("overview", "Home", nevaeh_home_path, "ti-layout-dashboard"),
       item.call("sales", "Sales & CRM", main_app.dashboard_sales_path, "ti-chart-funnel"),
       item.call("business", "Business", main_app.dashboard_business_hub_path, "ti-building-store"),
       item.call("compliance", "Legal & Compliance", main_app.dashboard_compliance_path, "ti-scale"),
@@ -19,7 +20,7 @@ module NevaehControlCenterHelper
       item.call("agency", "Client portfolio", main_app.dashboard_agency_reports_path, "ti-chart-dots"),
       item.call("design", "Design & Content", main_app.dashboard_website_designs_path, "ti-palette"),
       item.call("journal", "Journal & Articles", main_app.dashboard_blog_index_path, "ti-article"),
-      item.call("mail", "Communications", main_app.dashboard_mail_path, "ti-mail")]
+      item.call("mail", "Communications", main_app.dashboard_mail_path, "ti-mail") ]
     if current_user.role == "super_admin" || NevaehExecutiveCase.visible_to(current_user).exists?
       rows << item.call("executive-work", "Executive work", main_app.dashboard_executive_work_path, "ti-list-details", "Nevaeh")
     end
@@ -51,10 +52,10 @@ module NevaehControlCenterHelper
       rows << item.call("pwa", "Mobile app", main_app.dashboard_pwa_path, "ti-device-mobile")
     end
     if current_user.role == "super_admin"
-      rows += [item.call("ceo-desk", "CEO Desk", main_app.dashboard_nevaeh_executive_path, "ti-briefcase"),
+      rows += [ item.call("ceo-desk", "CEO Desk", main_app.dashboard_nevaeh_executive_path, "ti-briefcase"),
         item.call("infrastructure", "Infrastructure", main_app.dashboard_infrastructure_path, "ti-server"),
         item.call("finance", "Finance", main_app.dashboard_bank_path, "ti-wallet"),
-        item.call("vault", "Vault", main_app.dashboard_vault_path, "ti-lock")]
+        item.call("vault", "Vault", main_app.dashboard_vault_path, "ti-lock") ]
     end
     if current_user.employee? && can?(:read, Marlon::Ticket)
       rows << item.call("nevaeh", "Nevaeh Control Center", main_app.employee_nevaeh_control_center_path, "ti-brain", "Nevaeh")
@@ -84,30 +85,30 @@ module NevaehControlCenterHelper
 
   def nevaeh_dashboard_breadcrumbs(page_label:)
     home = nevaeh_home_path
-    entries = nevaeh_sidebar_entries.reject { |entry| entry['hidden'] }
-    entries += [{"path" => main_app.dashboard_live_path, "label" => "Live Studio"},
-      {"path" => main_app.dashboard_session_media_path, "label" => "Room service"}]
-    current = request.path.sub(%r{/+$}, '')
+    entries = nevaeh_sidebar_entries.reject { |entry| entry["hidden"] }
+    entries += [ { "path" => main_app.dashboard_live_path, "label" => "Live Studio" },
+      { "path" => main_app.dashboard_session_media_path, "label" => "Room service" } ]
+    current = request.path.sub(%r{/+$}, "")
     selected = entries.select do |entry|
-      path = entry['path'].to_s.split('?').first.to_s.sub(%r{/+$}, '')
-      path.start_with?('/') && !path.start_with?('//') && path != home.sub(%r{/+$}, '') &&
-        (current == path || current.start_with?(path + '/'))
-    end.max_by { |entry| entry['path'].to_s.split('?').first.length }
-    rows = [{label: 'Dashboard', path: home}]
+      path = entry["path"].to_s.split("?").first.to_s.sub(%r{/+$}, "")
+      path.start_with?("/") && !path.start_with?("//") && path != home.sub(%r{/+$}, "") &&
+        (current == path || current.start_with?(path + "/"))
+    end.max_by { |entry| entry["path"].to_s.split("?").first.length }
+    rows = [ { label: "Dashboard", path: home } ]
     if selected
-      target = selected['path'].to_s
+      target = selected["path"].to_s
       if defined?(@site) && @site&.id
-        target += (target.include?('?') ? '&' : '?') + 'site_id=' + ERB::Util.url_encode(@site.id.to_s)
+        target += (target.include?("?") ? "&" : "?") + "site_id=" + ERB::Util.url_encode(@site.id.to_s)
       end
-      rows << {label: selected['label'], path: current == selected['path'].to_s.split('?').first.sub(%r{/+$}, '') ? nil : target}
+      rows << { label: selected["label"], path: current == selected["path"].to_s.split("?").first.sub(%r{/+$}, "") ? nil : target }
     end
-    rows << {label: page_label, path: nil} unless rows.last[:path].nil?
+    rows << { label: page_label, path: nil } unless rows.last[:path].nil?
     rows
   end
 
   def package_navigation(entries)
-    return entries unless defined?(LightekAgency::PackagePolicy) && current_user.role != 'super_admin'
-    entries.select { |entry| LightekAgency::PackagePolicy.allowed?(current_user, LightekAgency::PackageFeatures.for_path(entry['path'])) }
+    return entries unless defined?(LightekAgency::PackagePolicy) && current_user.role != "super_admin"
+    entries.select { |entry| LightekAgency::PackagePolicy.allowed?(current_user, LightekAgency::PackageFeatures.for_path(entry["path"])) }
   end
 
   def nevaeh_sidebar_entries
@@ -115,6 +116,6 @@ module NevaehControlCenterHelper
       return package_navigation(nevaeh_navigation_defaults)
     end
     entries = NevaehIntelligences::WorkspaceNavigation.entries(user: current_user, defaults: nevaeh_navigation_defaults)
-    package_navigation(entries.map { |entry| entry['id'] == 'overview' && current_user.role == 'client' ? entry.merge('path' => nevaeh_home_path) : entry })
+    package_navigation(entries.map { |entry| entry["id"] == "overview" && current_user.role == "client" ? entry.merge("path" => nevaeh_home_path) : entry })
   end
 end

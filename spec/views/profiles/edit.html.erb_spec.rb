@@ -16,7 +16,6 @@ RSpec.describe "profiles/edit", type: :view do
     render
 
     assert_select "form[action=?][method=?]", profile_path(profile), "post" do
-
       assert_select "input[name=?]", "profile[user_id]"
 
       assert_select "textarea[name=?]", "profile[bio]"

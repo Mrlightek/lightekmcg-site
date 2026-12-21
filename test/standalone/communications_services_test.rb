@@ -128,7 +128,7 @@ class CommunicationsServicesTest < CommerceHostingTest
       billing_interval: "month", amount_cents: 2500, currency: "usd", current_period_start: 1.day.ago, current_period_end: 1.month.from_now)
     receipt = subscription.billing_invoices.create!(settlement_order: order, processor_reference: "in_#{order.id}",
       amount_paid_cents: 2500, currency: "usd", paid_at: Time.current)
-    [order, subscription, receipt]
+    [ order, subscription, receipt ]
   end
 
   def test_installation_voice_uses_central_price_and_billing_identity_and_reuses_pending_order
@@ -144,11 +144,11 @@ class CommunicationsServicesTest < CommerceHostingTest
       OpenStruct.new(url: "https://checkout.stripe.com/c/pay")
     end
     LightekCommerce::StripeCheckout.stub(:start!, checkout) do
-      assert_equal "https://checkout.stripe.com/c/pay", addon.checkout!(number_request: {"option" => "new", "area_code" => "212"}, voice_setup: carrier_setup)[:checkout_url]
+      assert_equal "https://checkout.stripe.com/c/pay", addon.checkout!(number_request: { "option" => "new", "area_code" => "212" }, voice_setup: carrier_setup)[:checkout_url]
       addon.checkout!
     end
     order = requests.first.fetch(:order)
-    assert_equal [order.id, order.id], requests.map { |args| args[:order].id }
+    assert_equal [ order.id, order.id ], requests.map { |args| args[:order].id }
     assert_equal "https://client.example.com/dashboard/voice", requests.first.fetch(:success_url)
     assert_equal peer.merchant.email_address, order.customer_email
     assert_equal "voice", order.items.sole.purchase_snapshot["communications_kind"]
@@ -165,13 +165,13 @@ class CommunicationsServicesTest < CommerceHostingTest
     product(slug: "lightek-voice-annual", billing_interval: "year", price_cents: 24_000)
     product(slug: "lightek-voice-hidden", published: false)
     addon = LightekCommunications::InstallationVoice.new(voice_peer("plans"))
-    choices = addon.status.fetch(:offers).to_h { |offer| [offer[:key], [offer[:billing_interval], offer[:price_cents]]] }
-    assert_equal({ "lightek-voice-monthly" => ["month", 2500], "lightek-voice-annual" => ["year", 24_000] }, choices)
+    choices = addon.status.fetch(:offers).to_h { |offer| [ offer[:key], [ offer[:billing_interval], offer[:price_cents] ] ] }
+    assert_equal({ "lightek-voice-monthly" => [ "month", 2500 ], "lightek-voice-annual" => [ "year", 24_000 ] }, choices)
     assert_raises(LightekCommunications::InstallationVoice::Unavailable) { addon.checkout! }
     assert_raises(LightekCommunications::InstallationVoice::Unavailable) { addon.checkout!(plan: "lightek-voice-hidden") }
     checkout = ->(**args) { OpenStruct.new(url: "https://checkout.stripe.com/c/pay") }
     LightekCommerce::StripeCheckout.stub(:start!, checkout) do
-      addon.checkout!(plan: "lightek-voice-annual", number_request: {"option" => "port", "phone_number" => "(212) 555-0123"}, voice_setup: carrier_setup(port: true))
+      addon.checkout!(plan: "lightek-voice-annual", number_request: { "option" => "port", "phone_number" => "(212) 555-0123" }, voice_setup: carrier_setup(port: true))
       assert_raises(LightekCommunications::InstallationVoice::Unavailable) { addon.checkout!(plan: "lightek-voice-monthly") }
       addon.checkout!
     end
@@ -272,25 +272,25 @@ class CommunicationsServicesTest < CommerceHostingTest
     client = VoipMs.new({})
     calls = []
     client.define_singleton_method(:fetch!) do |method, **parameters|
-      calls << [method, parameters]
+      calls << [ method, parameters ]
       case method
-      when "getDIDsInfo" then { "dids" => [{ "did" => "2125550123", "routing" => "account:123456_pbx" }] }
+      when "getDIDsInfo" then { "dids" => [ { "did" => "2125550123", "routing" => "account:123456_pbx" } ] }
       when "e911Info" then { "info" => { "did" => "2125550123", "street_number" => "100", "street_name" => "Main St", "city" => "New York", "state" => "NY", "zip_code" => "10001" } }
       when "getPortability" then { "portable" => "yes" }
-      when "searchDIDsUSA" then { "dids" => [{ "did" => "2125550123", "perminute_setup" => "1.50", "perminute_monthly" => "1.00" }] }
+      when "searchDIDsUSA" then { "dids" => [ { "did" => "2125550123", "perminute_setup" => "1.50", "perminute_monthly" => "1.00" } ] }
       when "getRegistrationStatus" then { "registered" => "yes" }
       when "addLNPPort" then { "port" => "42" }
       when "getLNPStatus" then { "post_status_description" => "Complete" }
       else { "status" => "success" }
       end
     end
-    [client, calls]
+    [ client, calls ]
   end
 
   def test_new_checkout_requires_a_valid_number_choice_without_creating_an_order
     product(slug: "lightek-voice")
     addon = LightekCommunications::InstallationVoice.new(voice_peer("number-choice"))
-    [{}, { "option" => "new", "area_code" => "123" }, { "option" => "port", "phone_number" => "555-1234" }].each do |choice|
+    [ {}, { "option" => "new", "area_code" => "123" }, { "option" => "port", "phone_number" => "555-1234" } ].each do |choice|
       assert_raises(LightekCommunications::InstallationVoice::Unavailable) { addon.checkout!(number_request: choice) }
     end
     assert_empty LightekCommunications::VoiceAddOn.all
@@ -304,7 +304,7 @@ class CommunicationsServicesTest < CommerceHostingTest
     item.update!(purchase_snapshot: item.purchase_snapshot.merge("voice_number_request" => choice))
     add_on = LightekCommunications::VoiceAddOn.create!(peer: peer, order: order, setup_secret_slug: "voice-setup-order-#{order.id}")
     payload = carrier_setup(port: option == "port").merge("destination" => LightekCommunications::VoiceSetup.route(peer))
-    [add_on, subscription, invoice, payload]
+    [ add_on, subscription, invoice, payload ]
   end
 
   def test_signed_checkout_handler_submits_voice_job_after_settlement
@@ -327,7 +327,7 @@ class CommunicationsServicesTest < CommerceHostingTest
         LightekCommerce::StripeEvents.process!(event)
       end
     end
-    assert_equal [order.id], enqueued
+    assert_equal [ order.id ], enqueued
   end
 
   def test_full_package_uses_one_order_and_starts_carrier_jobs_only_after_cms_and_tunnel_are_ready
@@ -346,7 +346,7 @@ class CommunicationsServicesTest < CommerceHostingTest
     end
 
     hub = Minitest::Mock.new
-    hub.expect(:check_peer!, true, ["172.25.10.2"])
+    hub.expect(:check_peer!, true, [ "172.25.10.2" ])
     order = nil
     LightekCommunications::CellularBundle.stub(:config, quote) do
       checkout.stub(:offer, offer) do
@@ -384,12 +384,12 @@ class CommunicationsServicesTest < CommerceHostingTest
     peer.save!
     events = []
     job.define_singleton_method(:install_tunnel!) { |record, _order| events << record.peer_ip }
-    LightekCommunications::VoiceProvisioningJob.stub(:enqueue_paid!, ->(paid_order) { events << [:voice, paid_order.id] }) do
-      LightekCommunications::CellularBundleJob.stub(:enqueue_paid!, ->(paid_order) { events << [:cellular, paid_order.id] }) do
+    LightekCommunications::VoiceProvisioningJob.stub(:enqueue_paid!, ->(paid_order) { events << [ :voice, paid_order.id ] }) do
+      LightekCommunications::CellularBundleJob.stub(:enqueue_paid!, ->(paid_order) { events << [ :cellular, paid_order.id ] }) do
         2.times { job.perform(order.id) }
       end
     end
-    assert_equal ["172.25.10.2", [:voice, order.id], [:cellular, order.id], [:voice, order.id], [:cellular, order.id]], events
+    assert_equal [ "172.25.10.2", [ :voice, order.id ], [ :cellular, order.id ], [ :voice, order.id ], [ :cellular, order.id ] ], events
     add_on = LightekCommunications::VoiceAddOn.find_by!(peer: peer)
     assert_equal package.request_key, add_on.cellular_request_key
     assert_equal order.id, add_on.order_id
@@ -460,8 +460,8 @@ class CommunicationsServicesTest < CommerceHostingTest
       amount_subtotal: 2500, amount_total: 2500, total_details: OpenStruct.new(amount_tax: 0, amount_shipping: 0))
     event = OpenStruct.new(type: "checkout.session.completed", data: OpenStruct.new(object: session))
     enqueued = []
-    LightekCommunications::VoiceProvisioningJob.stub(:perform_later, ->(id) { enqueued << [:phone, id] }) do
-      LightekCommunications::CellularBundleJob.stub(:perform_later, ->(id) { enqueued << [:data, id] }) do
+    LightekCommunications::VoiceProvisioningJob.stub(:perform_later, ->(id) { enqueued << [ :phone, id ] }) do
+      LightekCommunications::CellularBundleJob.stub(:perform_later, ->(id) { enqueued << [ :data, id ] }) do
         LightekCommerce::StripeEvents.process!(event)
         assert_empty enqueued
         session.payment_status = "paid"
@@ -470,7 +470,7 @@ class CommunicationsServicesTest < CommerceHostingTest
         end
       end
     end
-    assert_equal [[:phone, order.id], [:data, order.id]], enqueued
+    assert_equal [ [ :phone, order.id ], [ :data, order.id ] ], enqueued
 
     requests = []
     Telnyx::ProvisionEsimService.stub(:call, ->(**attributes) { requests << attributes }) do
@@ -478,8 +478,8 @@ class CommunicationsServicesTest < CommerceHostingTest
       order.reload.update!(status: "refunded")
       LightekCommunications::CellularBundleJob.new.perform(order.id)
     end
-    assert_equal [{ user: peer.merchant, sim_card_group_id: group_id, plan_limit_mb: 250,
-      customer_wg_peer_ip: "172.25.10.2", request_key: request_key }], requests
+    assert_equal [ { user: peer.merchant, sim_card_group_id: group_id, plan_limit_mb: 250,
+      customer_wg_peer_ip: "172.25.10.2", request_key: request_key } ], requests
   end
 
   def test_verified_payment_automatically_orders_and_configures_e911_once
@@ -524,7 +524,7 @@ class CommunicationsServicesTest < CommerceHostingTest
         end
       end
     end
-    assert_equal ["2125550123"], pbx_changes
+    assert_equal [ "2125550123" ], pbx_changes
     assert_equal "carrier_ready", add_on.reload.fulfillment_status
     line = LightekCommunications::Service.sole
     assert_equal "in_service", line.status
@@ -543,7 +543,7 @@ class CommunicationsServicesTest < CommerceHostingTest
       case method
       when "getSubAccounts"
         raise "Wrong account" unless fields.fetch(:account) == account
-        { "accounts" => created ? [{ "account" => account, "description" => description }] : [] }
+        { "accounts" => created ? [ { "account" => account, "description" => description } ] : [] }
       when "createSubAccount"
         writes << fields.fetch(:username)
         created = true
@@ -555,7 +555,7 @@ class CommunicationsServicesTest < CommerceHostingTest
 
     assert_raises(VoipMs::Unavailable) { carrier.ensure_subaccount!(account: account, password: "test", description: description) }
     carrier.ensure_subaccount!(account: account, password: "test", description: description)
-    assert_equal ["lt4abcdef"], writes
+    assert_equal [ "lt4abcdef" ], writes
     assert_raises(VoipMs::Unavailable) { carrier.ensure_subaccount!(account: account, password: "test", description: "different owner") }
   end
 
@@ -685,18 +685,18 @@ class CommunicationsServicesTest < CommerceHostingTest
     carrier = VoipMs.new({})
     calls = []
     carrier.define_singleton_method(:fetch!) do |method, **parameters|
-      calls << [method, parameters]
+      calls << [ method, parameters ]
       if method == "getDIDsInfo"
-        { "dids" => [{ "did" => "2125550123", "routing" => "account:123456_pbx" }] }
+        { "dids" => [ { "did" => "2125550123", "routing" => "account:123456_pbx" } ] }
       else
         { "registered" => "yes" }
       end
     end
     assert_equal "voip_ms", carrier.verify!(account: "123456_pbx", phone_number: "+12125550123").fetch("carrier")
-    assert_equal [["getDIDsInfo", { did: "2125550123" }], ["getRegistrationStatus", { account: "123456_pbx" }]], calls
+    assert_equal [ [ "getDIDsInfo", { did: "2125550123" } ], [ "getRegistrationStatus", { account: "123456_pbx" } ] ], calls
     assert_raises(VoipMs::Unavailable) { carrier.verify!(account: "123456_other", phone_number: "+12125550123") }
     calls.clear
     carrier.verify!(account: "123456_pbx")
-    assert_equal [["getRegistrationStatus", { account: "123456_pbx" }]], calls
+    assert_equal [ [ "getRegistrationStatus", { account: "123456_pbx" } ] ], calls
   end
 end

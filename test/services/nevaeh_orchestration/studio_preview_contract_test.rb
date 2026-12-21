@@ -34,7 +34,7 @@ class StudioPreviewContractTest < ActiveSupport::TestCase
         capability.queue = "media"
         capability.priority = 5
         capability.gatekeeper_capability = "studio.preview"
-        capability.event_types = ["studio.preview.requested"]
+        capability.event_types = [ "studio.preview.requested" ]
         capability.expected_outcome = {
           "artifact_kind" => "preview"
         }
@@ -51,7 +51,7 @@ class StudioPreviewContractTest < ActiveSupport::TestCase
 
     @capability.update!(
       handler: "Studio::Workers::Preview",
-      event_types: ["studio.preview.requested"],
+      event_types: [ "studio.preview.requested" ],
       expected_outcome: {
         "artifact_kind" => "preview"
       },

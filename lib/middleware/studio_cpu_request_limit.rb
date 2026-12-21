@@ -22,6 +22,6 @@ class StudioCpuRequestLimit
   private
   def rejected
     body = '{"error":"Remote CPU request exceeds 1 MiB"}'
-    [413, {"content-type" => "application/json", "cache-control" => "no-store", "content-length" => body.bytesize.to_s}, [body]]
+    [ 413, { "content-type" => "application/json", "cache-control" => "no-store", "content-length" => body.bytesize.to_s }, [ body ] ]
   end
 end

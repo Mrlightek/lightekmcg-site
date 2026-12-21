@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 class Dashboard::CommerceProductsController < Dashboard::CommerceBaseController
   helper LightekDesign::StudioHelper
   helper DymondDash::TemplateSchemaHelper
@@ -6,8 +7,8 @@ class Dashboard::CommerceProductsController < Dashboard::CommerceBaseController
   before_action :set_product, only: %i[edit update destroy]
   before_action :redirect_workspace_management, only: %i[edit update destroy]
   def index
-    return inventory_history if params[:inventory_history] == '1'
-    return inventory if params[:inventory] == '1'
+    return inventory_history if params[:inventory_history] == "1"
+    return inventory if params[:inventory] == "1"
 
     @products = LightekCommerce::Product.where(site: @site).order(:position, :id)
   end
@@ -39,8 +40,8 @@ class Dashboard::CommerceProductsController < Dashboard::CommerceBaseController
     @product = LightekCommerce::Product.new(site: @site)
   end
   def create
-    return import_inventory if params[:inventory_import] == '1'
-    return move_inventory if params[:inventory_move] == '1'
+    return import_inventory if params[:inventory_import] == "1"
+    return move_inventory if params[:inventory_move] == "1"
 
     authorize_instance_product!
     @product = LightekCommerce::Product.new(product_params.except(:remove_photo_ids).merge(site: @site))
@@ -67,10 +68,10 @@ class Dashboard::CommerceProductsController < Dashboard::CommerceBaseController
     destination = dashboard_commerce_products_path(site_id: @site.id)
     @product.with_lock do
       if LightekCommerce::InventoryStockStates.allocated?(@product)
-        return redirect_to destination, alert: 'Clear incoming, unavailable and damaged stock before removing this product.'
+        return redirect_to destination, alert: "Clear incoming, unavailable and damaged stock before removing this product."
       end
       if LightekCommerce::MerchandiseReturn.exists?(replacement_product_id: @product.id)
-        return redirect_to destination, alert: 'This product appears in exchange history. Unpublish it to remove it from the storefront.'
+        return redirect_to destination, alert: "This product appears in exchange history. Unpublish it to remove it from the storefront."
       end
       @product.destroy!
     end
@@ -80,7 +81,7 @@ class Dashboard::CommerceProductsController < Dashboard::CommerceBaseController
   def inventory
     @filters = params.permit(*LightekCommerce::InventoryReport::FILTERS)
     @inventory_report = LightekCommerce::InventoryReport.new(site: @site, filters: @filters)
-    response.headers['Cache-Control'] = 'private, no-store'
+    response.headers["Cache-Control"] = "private, no-store"
     respond_to do |format|
       format.html do
         @inventory_rows = @inventory_report.rows(limit: 151)
@@ -89,14 +90,14 @@ class Dashboard::CommerceProductsController < Dashboard::CommerceBaseController
         render :inventory
       end
       format.csv do
-        template = params[:adjustment_template] == '1'
+        template = params[:adjustment_template] == "1"
         data = template ? @inventory_report.adjustment_csv : @inventory_report.csv
-        prefix = template ? 'inventory-adjustment' : 'inventory'
-        send_data data, filename: "#{prefix}-#{Date.current.iso8601}.csv", type: 'text/csv; charset=utf-8'
+        prefix = template ? "inventory-adjustment" : "inventory"
+        send_data data, filename: "#{prefix}-#{Date.current.iso8601}.csv", type: "text/csv; charset=utf-8"
       end
     end
   rescue LightekCommerce::InventoryReport::Invalid => error
-    redirect_to dashboard_commerce_products_path(site_id: @site.id, inventory: '1'), alert: error.message, status: :see_other
+    redirect_to dashboard_commerce_products_path(site_id: @site.id, inventory: "1"), alert: error.message, status: :see_other
   end
 
   def inventory_history
@@ -110,17 +111,17 @@ class Dashboard::CommerceProductsController < Dashboard::CommerceBaseController
     @inventory_changes = history.limit(101).to_a
     @more_inventory_changes = @inventory_changes.size > 100
     @inventory_changes = @inventory_changes.first(100)
-    response.headers['Cache-Control'] = 'private, no-store'
-    render :inventory_history, formats: [:html]
+    response.headers["Cache-Control"] = "private, no-store"
+    render :inventory_history, formats: [ :html ]
   end
 
   def move_inventory
     filters = params.permit(*LightekCommerce::InventoryReport::FILTERS).to_h
-    destination = dashboard_commerce_products_path(filters.merge(site_id: @site.id, inventory: '1'))
+    destination = dashboard_commerce_products_path(filters.merge(site_id: @site.id, inventory: "1"))
     movement = params.expect(inventory_movement: %i[product_id variant_id movement quantity version])
     LightekCommerce::InventoryStockStates.move!(site: @site, actor: current_user, product_id: movement[:product_id],
       variant_id: movement[:variant_id], movement: movement[:movement], quantity: movement[:quantity], version: movement[:version])
-    redirect_to destination, notice: 'Stock movement recorded.', status: :see_other
+    redirect_to destination, notice: "Stock movement recorded.", status: :see_other
   rescue LightekCommerce::InventoryStockStates::Invalid => error
     redirect_to destination, alert: error.message, status: :see_other
   end
@@ -128,15 +129,15 @@ class Dashboard::CommerceProductsController < Dashboard::CommerceBaseController
   def import_inventory
     file = params[:inventory_csv]
     unless file.is_a?(ActionDispatch::Http::UploadedFile)
-      raise LightekCommerce::InventoryAdjustment::Invalid, 'Choose an inventory adjustment CSV.'
+      raise LightekCommerce::InventoryAdjustment::Invalid, "Choose an inventory adjustment CSV."
     end
 
     data = file.read(LightekCommerce::InventoryAdjustment::MAX_BYTES + 1).to_s.force_encoding(Encoding::UTF_8)
     count = LightekCommerce::InventoryAdjustment.apply!(site: @site, actor: current_user, data: data, reason: params[:inventory_reason])
-    redirect_to dashboard_commerce_products_path(site_id: @site.id, inventory: '1'),
+    redirect_to dashboard_commerce_products_path(site_id: @site.id, inventory: "1"),
       notice: "Updated #{count} inventory #{'row'.pluralize(count)}.", status: :see_other
   rescue LightekCommerce::InventoryAdjustment::Invalid => error
-    redirect_to dashboard_commerce_products_path(site_id: @site.id, inventory: '1'), alert: error.message, status: :see_other
+    redirect_to dashboard_commerce_products_path(site_id: @site.id, inventory: "1"), alert: error.message, status: :see_other
   end
 
   def redirect_workspace_management

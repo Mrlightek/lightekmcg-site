@@ -10,7 +10,7 @@ class CreateLightekVoiceCarrierOperations < ActiveRecord::Migration[8.0]
       t.string :carrier_status
       t.timestamps
     end
-    add_index :lightek_voice_carrier_operations, [:service_id, :operation], unique: true, name: "idx_voice_carrier_service_operation"
+    add_index :lightek_voice_carrier_operations, [ :service_id, :operation ], unique: true, name: "idx_voice_carrier_service_operation"
     add_index :lightek_voice_carrier_operations, :did, unique: true,
       where: "operation IN ('order_number', 'port_number')", name: "idx_voice_carrier_assigned_did"
   end

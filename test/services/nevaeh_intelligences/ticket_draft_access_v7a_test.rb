@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "test_helper"
 class TicketDraftAccessV7aTest < ActiveSupport::TestCase
   test "test environment permits existing ticket regression" do

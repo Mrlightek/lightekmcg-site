@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "test_helper"
 
 module Studio
@@ -15,7 +16,7 @@ module Studio
           "name" => name,
           "version" => "1.0.0",
           "status" => status,
-          "actions" => [{ "name" => "create" }],
+          "actions" => [ { "name" => "create" } ],
           "runtime" => { "enabled" => enabled, "execution_handler" => handler },
           "metadata" => { "target_model" => "StudioProject" }
         }

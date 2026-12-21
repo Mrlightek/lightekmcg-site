@@ -14,7 +14,7 @@ module Gatekeeper
     def mutate!(action, port, protocol)
       port = Integer(port)
       protocol = protocol.to_s.downcase
-      raise ArgumentError, "Port must be 1-65535" unless port.between?(1,65535)
+      raise ArgumentError, "Port must be 1-65535" unless port.between?(1, 65535)
       raise ArgumentError, "Protocol must be tcp or udp" unless %w[tcp udp].include?(protocol)
       run!(action, port.to_s, protocol)
     end

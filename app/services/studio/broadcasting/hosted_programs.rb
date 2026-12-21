@@ -78,7 +78,7 @@ module Studio
           return previous
         end
 
-        Tempfile.create(["lightek-program-", ".mp4"]) do |file|
+        Tempfile.create([ "lightek-program-", ".mp4" ]) do |file|
           file.binmode
           actual = IO.copy_stream(input, file, MAX_BYTES + 1)
           file.flush
@@ -97,7 +97,7 @@ module Studio
       end
 
       def import!(site, key)
-        Tempfile.create(["lightek-license-", ".mp4"]) do |file|
+        Tempfile.create([ "lightek-license-", ".mp4" ]) do |file|
           file.binmode
           metadata = client(site).broadcast_media("broadcast/programs/#{key}/media", download: file)
           file.flush
@@ -129,8 +129,8 @@ module Studio
       def import_video!(file, site:, owner:)
         raise Unavailable, "The station needs a business owner." unless owner.is_a?(::User)
 
-        probe = Studio::MediaProcess.run!([ENV.fetch("LIGHTEK_FFPROBE", "ffprobe"), "-v", "error", "-protocol_whitelist", "file",
-          "-format_whitelist", "mov,mp4,m4a,3gp,3g2,mj2", "-show_entries", "format=duration:stream=codec_type", "-of", "json", file.path], timeout: 25)
+        probe = Studio::MediaProcess.run!([ ENV.fetch("LIGHTEK_FFPROBE", "ffprobe"), "-v", "error", "-protocol_whitelist", "file",
+          "-format_whitelist", "mov,mp4,m4a,3gp,3g2,mj2", "-show_entries", "format=duration:stream=codec_type", "-of", "json", file.path ], timeout: 25)
         media = JSON.parse(probe)
         types = media.fetch("streams").pluck("codec_type")
         duration = Float(media.fetch("format").fetch("duration"))

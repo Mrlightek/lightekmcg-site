@@ -20,7 +20,7 @@ class Dashboard::ChannelPlayoutController < Dashboard::SettingsHomeController
     @airings = @channel.airings.order(starts_at: :desc).limit(40)
     @inputs = inputs.order(id: :desc).limit(20).select { |operation| input_ready?(operation) }
     @relays = %w[tiktok restream].filter_map do |provider|
-      [Studio::Live::Destination.provider!(provider).fetch(:label), provider] if Studio::Live::Destination.configured?(current_user, provider: provider)
+      [ Studio::Live::Destination.provider!(provider).fetch(:label), provider ] if Studio::Live::Destination.configured?(current_user, provider: provider)
     end
     @campaigns = Studio::Advertising::Campaign.for_station(@site.id).includes(:network, asset: { proxy_attachment: :blob })
       .order(:name, :id).limit(100).select(&:creative_available?)

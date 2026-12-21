@@ -32,13 +32,13 @@ class FleetUpdatesTest
     project = GatekeeperProject.create!(name: "runtime-#{node.id}", gatekeeper_node_id: node.id,
       domain: "primary-#{node.id}.example.com", app_root: "/var/www/customer", app_user: "lightek",
       repository: Gatekeeper::Fleet::Adapters::MAIN_REPOSITORY, metadata: {})
-    [node, project]
+    [ node, project ]
   end
 
   def hosting_plan(owner, max_sites = 2, **changes)
     SubscriptionInfrastructureEntitlement.create!(subscription_plan_id: 1, max_sites: max_sites)
-    DymondBank::Subscription.create!({subscriber: owner, plan_id: 1, status: "active",
-      current_period_start: 1.hour.ago, current_period_end: 1.month.from_now}.merge(changes))
+    DymondBank::Subscription.create!({ subscriber: owner, plan_id: 1, status: "active",
+      current_period_start: 1.hour.ago, current_period_end: 1.month.from_now }.merge(changes))
   end
 
   def hosted_site(actor:, node:, project:, owner: actor, domain: "extra.example.com")
@@ -50,7 +50,7 @@ class FleetUpdatesTest
     owner = hosting_owner
     node, = hosting_server(owner)
     other, = hosting_server
-    assert_equal [node.id], Gatekeeper::Hosting::Access.nodes(owner).pluck(:id)
+    assert_equal [ node.id ], Gatekeeper::Hosting::Access.nodes(owner).pluck(:id)
     assert_equal 2, Gatekeeper::Hosting::Access.nodes(hosting_owner("super_admin")).count
     assert_raises(Gatekeeper::Hosting::Access::Denied) { Gatekeeper::Hosting::Access.authorize!(owner, other) }
   end
@@ -120,7 +120,7 @@ class FleetUpdatesTest
         assert_equal node.id, args[:node].id
         assert_equal "create_hosted_site.py", args[:script_name]
         assert_equal owner.email_address, args[:payload][:owner_email]
-        {"status" => "succeeded", "domain" => app.domain, "application_key" => app.public_key, "site_id" => 42}
+        { "status" => "succeeded", "domain" => app.domain, "application_key" => app.public_key, "site_id" => 42 }
       }) { Gatekeeper::Hosting::Applications.provision!(app) }
     end
     assert_equal "ready", app.reload.status
@@ -135,8 +135,8 @@ class FleetUpdatesTest
     hosting_plan(owner)
     app = hosted_site(actor: owner, node: node, project: project)
     key = app.public_key
-    Gatekeeper::Hosting::Dns.stub(:prepare!, ->(**) {}) do
-      Gatekeeper::Fleet::Transport.stub(:run!, ->(**) { {"status" => "succeeded", "domain" => "wrong.example.com"} }) do
+    Gatekeeper::Hosting::Dns.stub(:prepare!, ->(**) { }) do
+      Gatekeeper::Fleet::Transport.stub(:run!, ->(**) { { "status" => "succeeded", "domain" => "wrong.example.com" } }) do
         Gatekeeper::Hosting::Applications.provision!(app)
       end
     end
@@ -165,7 +165,7 @@ class FleetUpdatesTest
     ComputeProvider.test_adapter = DeleteAdapter.new
     request = Gatekeeper::Hosting::Deletions.request!(actor: owner, node: node, confirmation: node.name)
     2.times { Gatekeeper::Hosting::Deletions.execute!(request: request, actor: owner) }
-    assert_equal ["vps-987"], ComputeProvider.test_adapter.ids
+    assert_equal [ "vps-987" ], ComputeProvider.test_adapter.ids
     assert_equal "decommissioned", node.reload.status
     assert request.reload.destroyed_at
     assert GatekeeperNode.exists?(node.id)
@@ -272,7 +272,7 @@ class FleetUpdatesTest
     @site = Struct.new(:name, :id).new("Design preview", nil)
     assert_empty ERB.new(line).result(binding).strip
     @preview = false
-    @site = Struct.new(:manifest).new({"hosted_application_key" => "application-123"})
+    @site = Struct.new(:manifest).new({ "hosted_application_key" => "application-123" })
     assert_includes ERB.new(line).result(binding), 'content="application-123"'
   end
 end

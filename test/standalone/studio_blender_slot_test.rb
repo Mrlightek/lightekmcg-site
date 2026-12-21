@@ -21,8 +21,8 @@ class StudioBlenderSlotTest < Minitest::Test
       assert_equal "896m", run.fetch(run.index("--memory") + 1)
       assert_equal "896m", run.fetch(run.index("--memory-swap") + 1)
       label = run.fetch(run.index("--label") + 1)
-      assert_includes calls, ["ps", "-aq", "--no-trunc", "--filter", "label=#{label}"]
-      assert_includes calls, ["rm", "-f", CONTAINER_ID]
+      assert_includes calls, [ "ps", "-aq", "--no-trunc", "--filter", "label=#{label}" ]
+      assert_includes calls, [ "rm", "-f", CONTAINER_ID ]
     end
   end
 
@@ -40,7 +40,7 @@ class StudioBlenderSlotTest < Minitest::Test
       PROCESS.run!(%w[docker run -d --name desktop --memory 4g workstation],
         cleanup_container: false, blender_workstation: true)
       calls = read_calls.call
-      assert_equal ["run"], calls.map(&:first)
+      assert_equal [ "run" ], calls.map(&:first)
       assert_includes calls.first, "lightek-blender-slot"
     end
   end

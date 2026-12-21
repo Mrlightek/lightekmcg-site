@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module NevaehOs
   class WatchEventJob < ApplicationJob
     queue_as :default

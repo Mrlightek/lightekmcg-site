@@ -36,7 +36,7 @@ module LightekCommunications
       did = number!(fields)
       account, pop = route_fields!(fields)
       rate = positive_integer!(fields[:billing_type], "carrier rate")
-      raise Invalid, "Choose a carrier rate." unless rate.in?([1, 2])
+      raise Invalid, "Choose a carrier rate." unless rate.in?([ 1, 2 ])
 
       submit!("order_number", did, fields) do
         carrier.order_number!(did: did, routing: "account:#{account}", pop: pop, billing_type: rate)
@@ -184,7 +184,7 @@ module LightekCommunications
     end
 
     def route_fields!(fields)
-      [sip_account!(fields), positive_integer!(fields[:pop], "VoIP.ms PoP ID")]
+      [ sip_account!(fields), positive_integer!(fields[:pop], "VoIP.ms PoP ID") ]
     end
 
     def positive_integer!(value, label)
@@ -193,7 +193,7 @@ module LightekCommunications
     end
 
     def required_fields!(fields, keys)
-      values = keys.to_h { |key| [key, fields[key].to_s.strip] }
+      values = keys.to_h { |key| [ key, fields[key].to_s.strip ] }
       if values.values.any? { |value| value.blank? || value.length > 140 || value.match?(/[[:cntrl:]]/) }
         raise Invalid, "Complete all carrier fields."
       end

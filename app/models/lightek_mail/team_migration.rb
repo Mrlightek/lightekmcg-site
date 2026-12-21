@@ -7,7 +7,7 @@ module LightekMail
 
     has_many :drive_imports, class_name: "LightekWorkspace::DriveImport", inverse_of: :team_migration
 
-    validates :name, presence: true, length: {maximum: 100}
+    validates :name, presence: true, length: { maximum: 100 }
 
     def pilot_in_progress?
       pilot? && !pilot_verified_at?

@@ -13,7 +13,7 @@ module LightekMail
         account = message.account
         account.with_lock do
           event = FeedbackEvent.create!(account: account, message_id: message.id, kind: kind, event_key: event_key)
-          recent = FeedbackEvent.joins(:account).where(lightek_mail_accounts: {user_id: account.user_id}).where("lightek_mail_feedback_events.created_at > ?", 1.day.ago)
+          recent = FeedbackEvent.joins(:account).where(lightek_mail_accounts: { user_id: account.user_id }).where("lightek_mail_feedback_events.created_at > ?", 1.day.ago)
           attempts = SendReservation.where(user_id: account.user_id).where("reserved_at > ?", 1.day.ago).sum(:recipient_count)
           # Count bounced messages, not repeated reports for one message.
           bounces = recent.where(kind: "hard_bounce").distinct.count(:message_id)

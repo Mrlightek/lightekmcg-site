@@ -13,12 +13,12 @@ capability.assign_attributes(
   gatekeeper_capability: "studio.project.create",
   intent_patterns: [],
   expected_outcome: {},
-  failure_policy: {"retries" => 1, "escalate" => true},
+  failure_policy: { "retries" => 1, "escalate" => true },
   realtime: {},
   input_adapter: {},
-  metadata: {"surface" => "studio_pwa", "resource" => "project"},
+  metadata: { "surface" => "studio_pwa", "resource" => "project" },
   knowledge_article_ids: [],
-  event_types: ["studio.project.create.requested"],
+  event_types: [ "studio.project.create.requested" ],
   enabled: true
 )
 capability.save!

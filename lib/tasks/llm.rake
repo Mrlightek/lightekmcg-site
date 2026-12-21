@@ -3,7 +3,7 @@
 namespace :llm do
   desc "Verify the configured LLM with a short completion"
   task ping: :environment do
-    result = Llm::Client.chat(messages: [{ role: "user", content: "Reply with only the word READY." }])
+    result = Llm::Client.chat(messages: [ { role: "user", content: "Reply with only the word READY." } ])
     abort "LLM ping failed. The model returned no text." if result.content.blank?
 
     puts "#{Rails.configuration.x.llm.model} replied: #{result.content.strip[0, 200]}"
@@ -26,7 +26,7 @@ namespace :llm do
       puts format("%s  %s  %.2fs", passed ? "PASS" : "FAIL", label, elapsed)
       puts result.fetch("text")
       puts
-      [result.fetch("text"), passed]
+      [ result.fetch("text"), passed ]
     end
 
     run.call("Assistant identity", "Reply with just your name.") do |text|
@@ -41,7 +41,7 @@ namespace :llm do
     if usable
       first = original.split(/(?<=[.!?])\s+/, 2).first
       run.call("Targeted Studio revision",
-        "Make the second sentence mention Studio and keep the first sentence unchanged.", [[prompt, original]]) do |text|
+        "Make the second sentence mention Studio and keep the first sentence unchanged.", [ [ prompt, original ] ]) do |text|
         before, after = text.split(/(?<=[.!?])\s+/, 2)
         before == first && after && after.match?(/\bStudio\b/i) && !after.match?(/\A["“'‘]/)
       end
@@ -58,7 +58,7 @@ namespace :llm do
       {
         question: "How do I use Rhubarb lip sync on a recording in Studio? Include the control names in order.",
         path: "docs/studio/character-lip-sync.md",
-        ordered: [/direct this take/i, /analyze recording for lip sync/i, /timed mouth shapes/i]
+        ordered: [ /direct this take/i, /analyze recording for lip sync/i, /timed mouth shapes/i ]
       },
       {
         question: "In Studio parallax, which setting controls drawing order and which sets how far a layer moves with the camera?",
@@ -67,12 +67,12 @@ namespace :llm do
           /(?:z[- ]index[^.!?\n]{0,30}(?:controls|sets|determines)\s+(?:the\s+)?(?:drawing|stacking|layer)\s+order|(?:drawing|stacking|layer)\s+order[^.!?\n]{0,30}\bis\s+z[- ]index)/i,
           /(?:\bdepth\b[^.!?\n]{0,35}(?:controls|sets|determines|affects)\s+(?:the\s+)?(?:camera displacement|how far (?:a |the )?layers? move)|(?:camera displacement|how far (?:a |the )?layers? move)[^.!?\n]{0,30}\bis\s+depth)/i
         ],
-        forbidden: [/\bcamera angle\b/i, /\b(?:away from|closer to) (?:the )?(?:viewer|camera)\b/i]
+        forbidden: [ /\bcamera angle\b/i, /\b(?:away from|closer to) (?:the )?(?:viewer|camera)\b/i ]
       },
       {
         question: "How do I import footage and insert a clip into the Studio timeline? Include the names of the production and insertion controls.",
         path: "docs/studio/media-workbench.md",
-        ordered: [/new production/i, /media pool/i, /insert selected clip/i]
+        ordered: [ /new production/i, /media pool/i, /insert selected clip/i ]
       }
     ]
 

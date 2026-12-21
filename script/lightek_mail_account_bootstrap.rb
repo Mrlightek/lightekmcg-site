@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 # Run within the customer's isolated Rails installation after mailbox setup.
 # Usage: LIGHTEK_INITIAL_MAIL_OWNER=... LIGHTEK_INITIAL_MAIL_ADDRESS=... bin/rails runner script/lightek_mail_account_bootstrap.rb
 owner_email = ENV.fetch("LIGHTEK_INITIAL_MAIL_OWNER").strip.downcase

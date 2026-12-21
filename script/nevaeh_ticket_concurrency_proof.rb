@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 # Run with RAILS_ENV=development REDIS_URL=redis://127.0.0.1:6379/1 bin/rails runner script/nevaeh_ticket_concurrency_proof.rb
 require 'securerandom'
 require 'json'
@@ -14,9 +15,9 @@ abort 'STOP: no live Sidekiq process with default queue' unless Sidekiq::Process
 name = "[NEVAEH CONCURRENCY] #{Time.now.utc.strftime('%Y%m%d-%H%M%S')}-#{SecureRandom.hex(4)}"
 order = NevaehIntelligences::WorkOrder.template.merge(
   'objective' => 'Create exactly one Studio project from competing dispatch requests',
-  'inputs' => {'name' => name, 'description' => 'development concurrency acceptance proof', 'intent_key' => 'production', 'start_mode_key' => 'blank'},
-  'acceptance_criteria' => ['Exactly one work item dispatched', 'Studio project, production and scene persisted'],
-  'execution_policy' => {'environment' => 'development', 'approval' => 'gatekeeper'})
+  'inputs' => { 'name' => name, 'description' => 'development concurrency acceptance proof', 'intent_key' => 'production', 'start_mode_key' => 'blank' },
+  'acceptance_criteria' => [ 'Exactly one work item dispatched', 'Studio project, production and scene persisted' ],
+  'execution_policy' => { 'environment' => 'development', 'approval' => 'gatekeeper' })
 ticket = Marlon::Ticket.create!(title: name, description: 'Concurrent ticket execution test',
   category: Marlon::TicketCategories.ids.first, priority: 'medium', urgency: 5, status: 'open', submitted_by: actor)
 NevaehIntelligences::WorkOrder.attach!(ticket: ticket, attributes: order)
@@ -32,11 +33,11 @@ threads = 2.times.map do |i|
       begin
         local_ticket = Marlon::Ticket.find(ticket.id)
         receipt = NevaehIntelligences::WorkOrder.dispatch!(ticket: local_ticket, actor: actor)
-        results << {'thread' => i, 'result' => 'dispatched', 'work_item_id' => receipt.fetch('work_item_id')}
+        results << { 'thread' => i, 'result' => 'dispatched', 'work_item_id' => receipt.fetch('work_item_id') }
       rescue NevaehIntelligences::WorkOrder::Invalid, NevaehIntelligences::TicketExecution::InvalidTicket => e
-        results << {'thread' => i, 'result' => 'rejected', 'reason' => e.message}
+        results << { 'thread' => i, 'result' => 'rejected', 'reason' => e.message }
       rescue => e
-        results << {'thread' => i, 'result' => 'unexpected_error', 'class' => e.class.name, 'message' => e.message}
+        results << { 'thread' => i, 'result' => 'unexpected_error', 'class' => e.class.name, 'message' => e.message }
       end
     end
   end

@@ -20,10 +20,10 @@ class Dashboard::BroadcastOperationsController < Dashboard::SettingsHomeControll
       .includes(:channel, :hosted_carriage, :outlet_site, :station_site, :accepted_by).order(id: :desc).limit(100)
     if @hub && @admin
       @offer_choices = offer_channels.includes(:site).order(:name, :id).map do |channel|
-        ["#{channel.site.name} · #{channel.name}", channel.id]
+        [ "#{channel.site.name} · #{channel.name}", channel.id ]
       end
       @offer_choices += hosted_channels.includes(peer: :site).order(:name, :id).map do |entry|
-        ["#{entry.peer.site.name} · #{entry.name} (hosted)", "hosted-#{entry.id}"]
+        [ "#{entry.peer.site.name} · #{entry.name} (hosted)", "hosted-#{entry.id}" ]
       end
     elsif Studio::Broadcasting::InstallationCarriage.connected?(@site)
       load_hosted_agreements
@@ -31,12 +31,12 @@ class Dashboard::BroadcastOperationsController < Dashboard::SettingsHomeControll
     if @admin
       @packages = packages.order(id: :desc).limit(50)
       @payments = Studio::Advertising::SponsorPackage.sellable_payments(@site).where(state: "unfunded")
-        .includes(placement: [:station_site, :campaign, { airing: :channel }]).order(id: :desc).limit(150)
+        .includes(placement: [ :station_site, :campaign, { airing: :channel } ]).order(id: :desc).limit(150)
         .select { |payment| payment.placement.payable_airing? && payment.placement.booked_start&.future? }
     end
     if @employer
       @departments = departments.order(:name, :id)
-      @owners = User.where(id: [@employer.id] + active_worker_ids).order(:id)
+      @owners = User.where(id: [ @employer.id ] + active_worker_ids).order(:id)
       @plans = plans.includes(:department, :owner, :channel).order(month: :desc, id: :desc).limit(60)
     end
   end
@@ -89,13 +89,13 @@ class Dashboard::BroadcastOperationsController < Dashboard::SettingsHomeControll
       data << %w[spot payment_id station channel campaign scheduled_at delivered_at payment_status amount_usd station_payout producer_payout network_payout]
       package.report_payments.each do |payment|
         spot = payment.placement
-        names = [spot.station_site.name, spot.airing&.channel&.name, spot.campaign.name].map do |name|
+        names = [ spot.station_site.name, spot.airing&.channel&.name, spot.campaign.name ].map do |name|
           value = name.to_s
           value.match?(/\A[[:space:]]*[=+@-]|\A[\t\r\n]/) ? "'#{value}" : value
         end
         payouts = payment.payouts.index_by(&:role)
-        data << [spot.id, payment.id, *names, spot.booked_start&.utc&.iso8601, spot.delivered_at&.utc&.iso8601, payment.state,
-          format("%.2f", payment.amount_cents / 100.0), *%w[station producer network].map { |role| payout_status(payouts[role]) }]
+        data << [ spot.id, payment.id, *names, spot.booked_start&.utc&.iso8601, spot.delivered_at&.utc&.iso8601, payment.state,
+          format("%.2f", payment.amount_cents / 100.0), *%w[station producer network].map { |role| payout_status(payouts[role]) } ]
       end
     end
     send_data csv, filename: "sponsor-package-#{package.id}.csv", type: "text/csv"
@@ -108,7 +108,7 @@ class Dashboard::BroadcastOperationsController < Dashboard::SettingsHomeControll
       *Studio::Broadcasting::OperatingPlan::MONEY_FIELDS)
     plan = params[:id] ? plans.find(params[:id]) : plans.new
     department = departments.find(form[:department_id])
-    owner = User.where(id: [@employer.id] + active_worker_ids).find(form[:owner_id])
+    owner = User.where(id: [ @employer.id ] + active_worker_ids).find(form[:owner_id])
     channel = local_channels.find(form[:channel_id]) if form[:channel_id].present?
     raise ArgumentError, "Enter a budget month." unless form[:month].to_s.match?(/\A\d{4}-\d{2}\z/)
 
@@ -117,7 +117,7 @@ class Dashboard::BroadcastOperationsController < Dashboard::SettingsHomeControll
       raise ArgumentError, "Enter each dollar amount with at most two decimal places." unless value.match?(/\A\d{1,9}(?:\.\d{1,2})?\z/)
 
       whole, fraction = value.split(".")
-      ["#{field}_cents", whole.to_i * 100 + fraction.to_s.ljust(2, "0").to_i]
+      [ "#{field}_cents", whole.to_i * 100 + fraction.to_s.ljust(2, "0").to_i ]
     end
     plan.update!(department: department, owner: owner, channel: channel, month: Date.iso8601("#{form[:month]}-01"),
       market: form[:market].to_s.strip.presence, coverage: form[:coverage], targets: form[:targets], **amounts)

@@ -39,7 +39,7 @@ class CreateLightekPwaStorefront < ActiveRecord::Migration[8.0]
     end
 
     add_index :lightek_pwa_surface_modules,
-              [:surface_id, :key],
+              [ :surface_id, :key ],
               unique: true,
               name: "idx_lightek_surface_modules_unique"
 

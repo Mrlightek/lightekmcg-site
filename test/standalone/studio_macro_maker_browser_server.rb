@@ -55,9 +55,9 @@ class MacroMakerBrowserApplication < Rails::Application
   config.action_dispatch.show_exceptions = :none
   config.action_controller.allow_forgery_protection = true
   config.active_job.queue_adapter = :test
-  config.action_cable.cable = {"adapter" => "test"}
+  config.action_cable.cable = { "adapter" => "test" }
   config.active_storage.service = :test
-  config.active_storage.service_configurations = {test: {service: "Disk", root: config.root.join("storage").to_s}}
+  config.active_storage.service_configurations = { test: { service: "Disk", root: config.root.join("storage").to_s } }
 end
 
 ENV["DATABASE_URL"] ||= ENV.fetch("STUDIO_RECIPE_TEST_DATABASE_URL")
@@ -74,15 +74,15 @@ ApplicationController.helper { def default_url_options = {} }
 Studio::MacroMaker::WorkspaceController.helper { def default_url_options = {} }
 
 modules = {
-  "@hotwired/stimulus" => [Gem.loaded_specs.fetch("stimulus-rails").full_gem_path, "app/assets/javascripts/stimulus.min.js"],
-  "turbo" => [Gem.loaded_specs.fetch("turbo-rails").full_gem_path, "app/assets/javascripts/turbo.min.js"],
-  "composition_editor" => [ROOT, "app/javascript/controllers/composition_editor_controller.js"],
-  "step_list" => [ROOT, "app/javascript/controllers/step_list_controller.js"],
-  "form_values" => [ROOT, "app/javascript/macro_maker/form_values.js"],
-  "motion_run_status" => [ROOT, "app/javascript/controllers/motion_run_status_controller.js"],
-  "studio_editor_relay" => [ROOT, "app/javascript/controllers/studio_editor_relay_controller.js"],
-  "macro_run" => [ROOT, "app/javascript/controllers/macro_run_controller.js"],
-  "handle_binding" => [ROOT, "app/javascript/controllers/handle_binding_controller.js"]
+  "@hotwired/stimulus" => [ Gem.loaded_specs.fetch("stimulus-rails").full_gem_path, "app/assets/javascripts/stimulus.min.js" ],
+  "turbo" => [ Gem.loaded_specs.fetch("turbo-rails").full_gem_path, "app/assets/javascripts/turbo.min.js" ],
+  "composition_editor" => [ ROOT, "app/javascript/controllers/composition_editor_controller.js" ],
+  "step_list" => [ ROOT, "app/javascript/controllers/step_list_controller.js" ],
+  "form_values" => [ ROOT, "app/javascript/macro_maker/form_values.js" ],
+  "motion_run_status" => [ ROOT, "app/javascript/controllers/motion_run_status_controller.js" ],
+  "studio_editor_relay" => [ ROOT, "app/javascript/controllers/studio_editor_relay_controller.js" ],
+  "macro_run" => [ ROOT, "app/javascript/controllers/macro_run_controller.js" ],
+  "handle_binding" => [ ROOT, "app/javascript/controllers/handle_binding_controller.js" ]
 }
 layout = <<~ERB
   <!doctype html><html><head>
@@ -95,7 +95,7 @@ resolver = ActionView::FileSystemResolver.new(File.join(ROOT, "app/views"))
 path = Rails.application.config.root.join("fixture_views")
 FileUtils.mkdir_p(path.join("layouts"))
 File.write(path.join("layouts/application.html.erb"), layout)
-Studio::MacroMaker::WorkspaceController.prepend_view_path([ActionView::FileSystemResolver.new(path.to_s), resolver])
+Studio::MacroMaker::WorkspaceController.prepend_view_path([ ActionView::FileSystemResolver.new(path.to_s), resolver ])
 ApplicationController.prepend_view_path(resolver)
 application = <<~JS
   import "/browser-assets/turbo.js"
@@ -142,17 +142,17 @@ module LightekPwa
     def self.sites_for(user) = DymondSite::Site.where(id: site_by_user[user.id])
   end
 end
-LightekPwa::Policy.site_by_user = {user_id => site_id, foreign_user_id => foreign_site_id}
+LightekPwa::Policy.site_by_user = { user_id => site_id, foreign_user_id => foreign_site_id }
 adapters = Studio::Operation::Thin::SURFACES.keys.to_h do |engine|
-  [engine, Studio::Operation::EngineAdapter.new(engine: engine, executable: ENV.fetch("#{engine.upcase}_CLI"))]
+  [ engine, Studio::Operation::EngineAdapter.new(engine: engine, executable: ENV.fetch("#{engine.upcase}_CLI")) ]
 end
 
-options = {engine_adapters: adapters}
+options = { engine_adapters: adapters }
 definition = {
   "id" => "studio.run_proof", "name" => "Run Proof", "surface" => "image", "description" => "Adjust the proof image.",
-  "parameters" => {"opacity" => {"type" => "number", "min" => 0, "max" => 1, "default" => 0.5}},
-  "steps" => [{"operation" => "studio.set_layer_opacity", "params" => {"opacity" => {"$param" => "opacity"}},
-    "inputs" => {"layer" => 2}}]
+  "parameters" => { "opacity" => { "type" => "number", "min" => 0, "max" => 1, "default" => 0.5 } },
+  "steps" => [ { "operation" => "studio.set_layer_opacity", "params" => { "opacity" => { "$param" => "opacity" } },
+    "inputs" => { "layer" => 2 } } ]
 }
 store = Studio::MacroMaker::CompositionStore.new(site: site, user: user, catalog_options: options)
 store.create!(definition, published: true)
@@ -161,8 +161,8 @@ store.create!(definition.merge("id" => "studio.draft_only"), published: false)
 motion = {
   "id" => "studio.motion_run_proof", "display_name" => "Motion Run Proof", "surface" => "motion",
   "description" => "Create a new composition.", "exposes" => [],
-  "recipe" => {"name" => "Motion Run Proof", "version" => 1, "engine" => "effectcraft", "parameters" => {},
-    "steps" => [{"command" => "comp.new", "params" => {"name" => "Run Proof", "width" => 32, "height" => 32}}]}
+  "recipe" => { "name" => "Motion Run Proof", "version" => 1, "engine" => "effectcraft", "parameters" => {},
+    "steps" => [ { "command" => "comp.new", "params" => { "name" => "Run Proof", "width" => 32, "height" => 32 } } ] }
 }
 Studio::OperationRecord.create!(site: site, operation_id: motion.fetch("id"), surface: "motion",
   published: true, version: 1, body: motion)
@@ -171,21 +171,21 @@ if ENV["STUDIO_PHOTOCRAFT_EDITOR_URL"]
   assets_motion = motion.deep_dup
   assets_motion["id"] = "studio.motion_assets_proof"
   assets_motion["display_name"] = "Motion Assets Proof"
-  assets_motion["recipe"]["steps"] = [{"command" => "comp.settings", "params" => {"name" => "Rendered editor comp"}}]
+  assets_motion["recipe"]["steps"] = [ { "command" => "comp.settings", "params" => { "name" => "Rendered editor comp" } } ]
   Studio::OperationRecord.create!(site: site, operation_id: assets_motion.fetch("id"), surface: "motion",
     published: true, version: 1, body: assets_motion)
   gated = {
     "id" => "studio.selection_run_proof", "display_name" => "Selection Proof", "surface" => "image",
     "description" => "Draw a test selection.", "exposes" => [],
-    "recipe" => {"name" => "Selection Proof", "version" => 1, "engine" => "photocraft", "parameters" => {},
-      "steps" => [{"command" => "select.lasso", "params" => {"points" => [[1, 1], [15, 1], [15, 12]], "polygonal" => true}}]}
+    "recipe" => { "name" => "Selection Proof", "version" => 1, "engine" => "photocraft", "parameters" => {},
+      "steps" => [ { "command" => "select.lasso", "params" => { "points" => [ [ 1, 1 ], [ 15, 1 ], [ 15, 12 ] ], "polygonal" => true } } ] }
   }
   Studio::OperationRecord.create!(site: site, operation_id: gated.fetch("id"), surface: "image", published: true, version: 1, body: gated)
   if ENV["STUDIO_PHOTOCRAFT_BRIDGE_TEST"]
     fill = gated.deep_dup
     fill["id"] = "studio.selection_fill_proof"
     fill["display_name"] = "Selection Fill Proof"
-    fill.fetch("recipe").fetch("steps").unshift({"command" => "edit.fill", "params" => {"contents" => "color", "color" => "#ff00ff"}})
+    fill.fetch("recipe").fetch("steps").unshift({ "command" => "edit.fill", "params" => { "contents" => "color", "color" => "#ff00ff" } })
     Studio::OperationRecord.create!(site: site, operation_id: fill.fetch("id"), surface: "image",
       published: true, version: 1, body: fill)
   end
@@ -230,31 +230,31 @@ File.chmod(0o700, motion_cli)
 browser_app = lambda do |env|
   path = env.fetch("PATH_INFO")
   if path == "/stylesheets/studio_macro_maker.css"
-    next [200, {"content-type" => "text/css"}, [File.read(File.join(ROOT, "app/assets/stylesheets/studio_macro_maker.css"))]]
+    next [ 200, { "content-type" => "text/css" }, [ File.read(File.join(ROOT, "app/assets/stylesheets/studio_macro_maker.css")) ] ]
   end
   if path.start_with?("/browser-assets/")
     key = path.delete_prefix("/browser-assets/").delete_suffix(".js")
     body = key == "application" ? application : File.read(File.join(*modules.fetch(key)))
-    next [200, {"content-type" => "text/javascript"}, [body]]
+    next [ 200, { "content-type" => "text/javascript" }, [ body ] ]
   end
 
   ActiveRecord::Base.connection_pool.with_connection do |request_connection|
     request_connection.schema_search_path = schema
     if path == "/browser-check"
       record = Studio::OperationRecord.where(site_id: site_id, operation_id: "studio.browser_proof").order(version: :desc).first
-      next [200, {"content-type" => "application/json"}, [JSON.generate(record&.body)]]
+      next [ 200, { "content-type" => "application/json" }, [ JSON.generate(record&.body) ] ]
     end
 
     if path == "/studio-fixture.png"
-      next [200, {"content-type" => "image/png"}, [File.binread(StudioRecipeFixture.path)]]
+      next [ 200, { "content-type" => "image/png" }, [ File.binread(StudioRecipeFixture.path) ] ]
     end
 
     if path == "/run-fixture-check"
       runs = Studio::RenderResult.order(:id)
-      next [200, {"content-type" => "application/json"}, [JSON.generate({
+      next [ 200, { "content-type" => "application/json" }, [ JSON.generate({
         runs: runs.map { |run| run.attributes.slice("id", "status", "error_message", "operation_record_id", "version", "input_filename") },
         temporary_inputs: Dir.glob(File.join(Dir.tmpdir, "studio-macro-run-*")).size
-      })]]
+      }) ] ]
     end
     if path == "/run-fixture-perform"
       job = ActiveJob::Base.queue_adapter.enqueued_jobs.find { |entry| entry[:job] == Studio::MacroMaker::MotionRunJob }
@@ -278,7 +278,7 @@ browser_app = lambda do |env|
         ENV.delete("STUDIO_MOTION_FIXTURE_MODE")
       end
       run = Studio::RenderResult.find(job[:args].first)
-      stream_name = Turbo::StreamsChannel.send(:stream_name_from, [run])
+      stream_name = Turbo::StreamsChannel.send(:stream_name_from, [ run ])
       broadcasts = ActionCable.server.pubsub.broadcasts(stream_name).map { |entry| JSON.parse(entry) }
       project_reopened = if run.source_project.attached?
         run.source_project.open(tmpdir: Rails.application.config.root) do |file|
@@ -289,7 +289,7 @@ browser_app = lambda do |env|
       end
       fixture_result = run.attributes.slice("id", "status", "error_message").merge(
         video: run.output.attached?, project: run.source_project.attached?, staged_input: run.editor_input.attached?, staged_assets: run.editor_assets.attached?, reopened: project_reopened, broadcasts: broadcasts)
-      next [200, {"content-type" => "application/json"}, [JSON.generate(fixture_result)]]
+      next [ 200, { "content-type" => "application/json" }, [ JSON.generate(fixture_result) ] ]
     end
 
     if path == "/apply-fixture-photo"
@@ -300,7 +300,7 @@ browser_app = lambda do |env|
           input: StudioRecipeFixture.path, output: output)
         File.binread(output)
       end
-      next [200, {"content-type" => "application/octet-stream"}, [bytes]]
+      next [ 200, { "content-type" => "application/octet-stream" }, [ bytes ] ]
     end
 
     if path == "/run-fixture-direct"
@@ -309,10 +309,10 @@ browser_app = lambda do |env|
       hash = Dir.mktmpdir do |directory|
         output = File.join(directory, "direct.png")
         operation.recipe.run!(executable: adapters.fetch("photocraft").executable,
-          input: StudioRecipeFixture.path, output: output, parameters: {"opacity" => 0.35})
+          input: StudioRecipeFixture.path, output: output, parameters: { "opacity" => 0.35 })
         Digest::SHA256.file(output).hexdigest
       end
-      next [200, {"content-type" => "text/plain"}, [hash]]
+      next [ 200, { "content-type" => "text/plain" }, [ hash ] ]
     end
 
     env[Studio::MacroMaker::BaseController::CONTEXT_KEY] = {

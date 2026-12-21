@@ -42,7 +42,7 @@ module ItServices
             handoff["reservation_id"] == request.reservation_id
           history = Array(fields["it_services_diagnostic_reports"])
           raise ArgumentError, "Diagnostic report limit reached" if history.size >= 100
-          fields["it_services_diagnostic_reports"] = history + [report]
+          fields["it_services_diagnostic_reports"] = history + [ report ]
           ticket.update!(extra_fields: fields)
           ticket.log!(action: "it_services_diagnostic_#{code}",
             detail: "Read-only #{code} metadata review; no commands executed", actor: technician)

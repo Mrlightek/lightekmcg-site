@@ -13,9 +13,9 @@ module LightekConnect
       raise ArgumentError, "Enter the Shopify Client secret" unless secret.length.between?(8, 4096) && !secret.match?(/\s/)
       begin
         LightekVault::Service.store!(name: "Lightek Connect · Shopify app", slug: SLUG, provider: "shopify",
-          purpose: PURPOSE, payload: {"client_id" => id, "client_secret" => secret},
-          metadata: {"client_id" => id},
-          access_policy: {"consumers" => [CONSUMER], "purposes" => [PURPOSE]}, requested_by: actor.email_address)
+          purpose: PURPOSE, payload: { "client_id" => id, "client_secret" => secret },
+          metadata: { "client_id" => id },
+          access_policy: { "consumers" => [ CONSUMER ], "purposes" => [ PURPOSE ] }, requested_by: actor.email_address)
       rescue StandardError
         raise Unavailable, "Shopify credentials could not be saved. Check Vault access in Dashboard."
       end
@@ -23,7 +23,7 @@ module LightekConnect
 
     def self.status
       record = LightekVault::Secret.find_by(slug: SLUG)
-      {stored: record&.usable? == true, client_id: record&.metadata.to_h["client_id"]}
+      { stored: record&.usable? == true, client_id: record&.metadata.to_h["client_id"] }
     end
 
     def self.checkout!

@@ -32,14 +32,14 @@ module Telnyx
     private
 
     def execute!(*arguments)
-      command = Shellwords.join(["sudo", "-n", SCRIPT, *arguments])
+      command = Shellwords.join([ "sudo", "-n", SCRIPT, *arguments ])
       status = nil
       accepted = false
       Timeout.timeout(25) do
         Net::SSH.start(ENV.fetch("HUB_VPS_HOST"), ENV.fetch("HUB_VPS_USER"), {
-          key_data: [ENV.fetch("HUB_VPS_SSH_KEY")], keys_only: true, auth_methods: ["publickey"],
+          key_data: [ ENV.fetch("HUB_VPS_SSH_KEY") ], keys_only: true, auth_methods: [ "publickey" ],
           non_interactive: true, verify_host_key: :always,
-          user_known_hosts_file: [ENV.fetch("HUB_VPS_KNOWN_HOSTS_FILE")],
+          user_known_hosts_file: [ ENV.fetch("HUB_VPS_KNOWN_HOSTS_FILE") ],
           global_known_hosts_file: [], timeout: 8
         }) do |ssh|
           ssh.open_channel do |channel|

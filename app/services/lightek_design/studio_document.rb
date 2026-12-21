@@ -1,13 +1,14 @@
 # frozen_string_literal: true
+
 require "digest"
 module LightekDesign
   class StudioDocument
     class Conflict < StandardError; end
     COLOR_KEYS = %w[color_bg color_text color_primary color_text_muted].freeze
-    STYLE_NUMBERS = {"padding" => (0..160), "width" => (480..1600), "gap" => (0..64), "columns" => (1..4), "radius" => (0..48), "heading_size" => (20..120)}.freeze
-    STYLE_DEFAULTS = {"padding" => 64, "width" => 1200, "gap" => 24, "columns" => 3, "radius" => 8, "heading_size" => 48, "align" => "left", "background" => "transparent", "color" => "inherit"}.freeze
-    FONT_DEFAULTS = {"font_sans" => "Inter", "font_heading" => "Inter", "font_mono" => "DM Mono"}.freeze
-    TOKEN_DEFAULTS = {"color_bg" => "#101216", "color_text" => "#f5f5f5", "color_primary" => "#c8ff00", "color_text_muted" => "#a3a8b2"}.freeze
+    STYLE_NUMBERS = { "padding" => (0..160), "width" => (480..1600), "gap" => (0..64), "columns" => (1..4), "radius" => (0..48), "heading_size" => (20..120) }.freeze
+    STYLE_DEFAULTS = { "padding" => 64, "width" => 1200, "gap" => 24, "columns" => 3, "radius" => 8, "heading_size" => 48, "align" => "left", "background" => "transparent", "color" => "inherit" }.freeze
+    FONT_DEFAULTS = { "font_sans" => "Inter", "font_heading" => "Inter", "font_mono" => "DM Mono" }.freeze
+    TOKEN_DEFAULTS = { "color_bg" => "#101216", "color_text" => "#f5f5f5", "color_primary" => "#c8ff00", "color_text_muted" => "#a3a8b2" }.freeze
     module Permissions
       module_function
       def owns?(record, user)
@@ -41,21 +42,21 @@ module LightekDesign
           end
           from_definition(definition)
         else
-          {"name" => "New design", "description" => "", "base_design" => "plain", "fonts" => FONT_DEFAULTS, "tokens" => TOKEN_DEFAULTS, "sections" => [new_block("hero"), new_block("cards"), new_block("cta"), new_block("footer")]}
+          { "name" => "New design", "description" => "", "base_design" => "plain", "fonts" => FONT_DEFAULTS, "tokens" => TOKEN_DEFAULTS, "sections" => [ new_block("hero"), new_block("cards"), new_block("cta"), new_block("footer") ] }
         end
         document["name"] = name.to_s.strip.presence || "#{document['name']} copy"
         document = normalize(document)
         identifier = SecureRandom.hex(10)
-        DymondSite::SiteTemplate.create!(name: "Design workspace #{identifier}", key: "ld_document_#{identifier}", description: document["description"], settings: {"lightek_studio" => {"owner_id" => user.id, "revision" => 1, "draft" => document, "releases" => [], "assets" => []}})
+        DymondSite::SiteTemplate.create!(name: "Design workspace #{identifier}", key: "ld_document_#{identifier}", description: document["description"], settings: { "lightek_studio" => { "owner_id" => user.id, "revision" => 1, "draft" => document, "releases" => [], "assets" => [] } })
       end
       def from_definition(definition)
-        {"name" => definition["name"], "description" => definition["description"], "base_design" => definition["base_design"] || (definition["name"] == "YBNC" ? "ybnc" : "vinylctrl"), "fonts" => definition["fonts"], "tokens" => definition["tokens"], "sections" => definition.fetch("sections").map do |entry|
-          {"id" => SecureRandom.hex(6), "anchor" => entry["anchor"].to_s, "title" => entry["title"], "chrome_header" => entry["chrome_header"], "chrome_footer" => entry["chrome_footer"], "block" => entry["block"], "source_kind" => (entry["block"].present? ? nil : entry["render_kind"] || entry["kind"]), "data" => entry["data"], "style" => entry["style"] || STYLE_DEFAULTS.merge("padding" => 0, "width" => 1600, "radius" => 0)}
-        end}
+        { "name" => definition["name"], "description" => definition["description"], "base_design" => definition["base_design"] || (definition["name"] == "YBNC" ? "ybnc" : "vinylctrl"), "fonts" => definition["fonts"], "tokens" => definition["tokens"], "sections" => definition.fetch("sections").map do |entry|
+          { "id" => SecureRandom.hex(6), "anchor" => entry["anchor"].to_s, "title" => entry["title"], "chrome_header" => entry["chrome_header"], "chrome_footer" => entry["chrome_footer"], "block" => entry["block"], "source_kind" => (entry["block"].present? ? nil : entry["render_kind"] || entry["kind"]), "data" => entry["data"], "style" => entry["style"] || STYLE_DEFAULTS.merge("padding" => 0, "width" => 1600, "radius" => 0) }
+        end }
       end
       def new_block(key)
         block = StudioBlocks.definitions.fetch(key)
-        {"id" => SecureRandom.hex(6), "anchor" => {"hero" => "home", "cards" => "services", "cta" => "contact", "footer" => "footer"}.fetch(key, ""), "title" => block["name"], "block" => key, "data" => block["data"].deep_dup, "style" => STYLE_DEFAULTS.deep_dup}
+        { "id" => SecureRandom.hex(6), "anchor" => { "hero" => "home", "cards" => "services", "cta" => "contact", "footer" => "footer" }.fetch(key, ""), "title" => block["name"], "block" => key, "data" => block["data"].deep_dup, "style" => STYLE_DEFAULTS.deep_dup }
       end
       def normalize(raw)
         raise ArgumentError, "The design must be an object." unless raw.is_a?(Hash)
@@ -64,12 +65,12 @@ module LightekDesign
         raise ArgumentError, "Give the design a name (1–120 characters)." unless name.length.between?(1, 120)
         raise ArgumentError, "Choose a valid base style." unless %w[plain vinylctrl ybnc].include?(raw["base_design"])
         raise ArgumentError, "Invalid typography or palette." unless raw.fetch("tokens", {}).is_a?(Hash) && raw.fetch("fonts", {}).is_a?(Hash)
-        tokens = COLOR_KEYS.to_h { |key| [key, color(raw.fetch("tokens", {}).fetch(key, TOKEN_DEFAULTS[key]))] }
+        tokens = COLOR_KEYS.to_h { |key| [ key, color(raw.fetch("tokens", {}).fetch(key, TOKEN_DEFAULTS[key])) ] }
         fonts = FONT_DEFAULTS.to_h do |key, default|
           value = raw.fetch("fonts", {}).fetch(key, default).to_s.strip
           value = default if value.blank?
           raise ArgumentError, "Choose a valid font family." unless Fonts.valid_stack?(value)
-          [key, value]
+          [ key, value ]
         end
         sections = raw["sections"]
         raise ArgumentError, "A design supports 1–30 sections." unless sections.is_a?(Array) && sections.length.between?(1, 30)
@@ -94,7 +95,7 @@ module LightekDesign
             block, source = "starter", nil
             section = section.merge("chrome_header" => preset["chrome_header"], "chrome_footer" => preset["chrome_footer"])
           end
-          entry = {"id" => id, "anchor" => anchor, "title" => section["title"].to_s.first(120), "block" => block, "source_kind" => source, "chrome_header" => section["chrome_header"] == true, "chrome_footer" => section["chrome_footer"] == true, "style" => normalize_style(section["style"] || {})}
+          entry = { "id" => id, "anchor" => anchor, "title" => section["title"].to_s.first(120), "block" => block, "source_kind" => source, "chrome_header" => section["chrome_header"] == true, "chrome_footer" => section["chrome_footer"] == true, "style" => normalize_style(section["style"] || {}) }
           schema = StudioBlocks.schema_for(entry)
           entry["data"] = if block == "starter"
             StarterLibrary.normalize_data(section["data"] || {})
@@ -105,7 +106,7 @@ module LightekDesign
           end
           entry
         end
-        {"name" => name, "description" => raw["description"].to_s.first(1000), "base_design" => raw["base_design"], "tokens" => tokens, "fonts" => fonts, "sections" => normalized}
+        { "name" => name, "description" => raw["description"].to_s.first(1000), "base_design" => raw["base_design"], "tokens" => tokens, "fonts" => fonts, "sections" => normalized }
       rescue KeyError
         raise ArgumentError, "The design contains an unknown section type."
       end
@@ -123,8 +124,8 @@ module LightekDesign
           style[key] = number
         end
         raise ArgumentError, "Choose a valid alignment." unless %w[left center right].include?(style["align"])
-        style["background"] = color(style["background"], special: ["transparent"])
-        style["color"] = color(style["color"], special: ["inherit"])
+        style["background"] = color(style["background"], special: [ "transparent" ])
+        style["color"] = color(style["color"], special: [ "inherit" ])
         style
       end
       def normalize_data(raw, schema)
@@ -137,7 +138,7 @@ module LightekDesign
             rows = value || []
             raise ArgumentError, "Collections support up to 30 items." unless rows.is_a?(Array) && rows.length <= 30
             if field["of"].is_a?(Hash)
-              sub = field["of"].map { |name, type| {"name" => name, "type" => type} }
+              sub = field["of"].map { |name, type| { "name" => name, "type" => type } }
               data[key] = rows.map { |row| normalize_data(row, sub) }
             else
               data[key] = rows.map { |row| row.to_s.first(2000) }
@@ -147,7 +148,7 @@ module LightekDesign
             raise ArgumentError, "Choose an image from uploaded assets." if id.present? && !id.to_s.match?(/\A\d+\z/)
             data["#{key}_id"] = id.to_s if id.present?
           when "boolean"
-            data[key] = [true, "1", "true"].include?(value)
+            data[key] = [ true, "1", "true" ].include?(value)
           when "animation"
             data[key] = value.is_a?(Hash) ? value.slice("effect", "trigger", "duration", "delay", "stagger", "ease") : {}
           when "richtext"
@@ -198,11 +199,11 @@ module LightekDesign
           definition = definition_for(normalized, key: key, document_id: record.id, version: version)
           definition["owner_id"] = meta["owner_id"]
           release = DymondSite::SiteTemplate.create!(name: "Design release #{record.id} v#{version}", key: key,
-            description: normalized["description"], settings: {"lightek_studio_release" => definition})
+            description: normalized["description"], settings: { "lightek_studio_release" => definition })
           meta["draft"] = normalized
           meta["revision"] += 1
           meta["last_published_digest"] = digest
-          meta["releases"] = meta.fetch("releases", []) + [{"key" => key, "version" => version, "released_at" => Time.current.iso8601}]
+          meta["releases"] = meta.fetch("releases", []) + [ { "key" => key, "version" => version, "released_at" => Time.current.iso8601 } ]
           record.update!(settings: record.settings.merge("lightek_studio" => meta))
         end
         StudioContext.reset
@@ -211,11 +212,11 @@ module LightekDesign
         release
       end
       def definition_for(document, key:, document_id:, version:)
-        {"name" => document["name"], "description" => document["description"], "designer" => true, "document_id" => document_id, "version" => version,
+        { "name" => document["name"], "description" => document["description"], "designer" => true, "document_id" => document_id, "version" => version,
           "base_design" => document["base_design"], "fonts" => document["fonts"], "tokens" => document["tokens"], "sections" => document["sections"].map do |section|
-            {"kind" => "ld_#{document_id}_v#{version}_#{section['id']}", "anchor" => section["anchor"], "title" => section["title"], "fields" => StudioBlocks.schema_for(section), "data" => section["data"], "block" => section["block"], "render_kind" => section["source_kind"], "style" => section["style"], "designer" => true,
-              "chrome_header" => section["chrome_header"] == true, "chrome_footer" => section["chrome_footer"] == true || section["block"] == "footer" || %w[vinylctrl_waitlist ybnc_footer].include?(section["source_kind"])}
-          end}
+            { "kind" => "ld_#{document_id}_v#{version}_#{section['id']}", "anchor" => section["anchor"], "title" => section["title"], "fields" => StudioBlocks.schema_for(section), "data" => section["data"], "block" => section["block"], "render_kind" => section["source_kind"], "style" => section["style"], "designer" => true,
+              "chrome_header" => section["chrome_header"] == true, "chrome_footer" => section["chrome_footer"] == true || section["block"] == "footer" || %w[vinylctrl_waitlist ybnc_footer].include?(section["source_kind"]) }
+          end }
       end
     end
   end

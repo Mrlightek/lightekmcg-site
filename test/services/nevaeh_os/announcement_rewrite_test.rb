@@ -20,10 +20,10 @@ class AnnouncementRewriteTest < Minitest::Test
     request = NevaehOs::AnnouncementRewrite.reply(REQUEST, history: [])
     assert_equal "announcement_source_needed", request.fetch("status")
 
-    answer = NevaehOs::AnnouncementRewrite.reply("Announcement:\n#{SOURCE}", history: [[REQUEST, request.fetch("text")]])
+    answer = NevaehOs::AnnouncementRewrite.reply("Announcement:\n#{SOURCE}", history: [ [ REQUEST, request.fetch("text") ] ])
     assert_equal "rules_draft", answer.fetch("status")
     assert_includes answer.fetch("text"), "December 12 at 5 p.m. ET"
-    assert_nil NevaehOs::AnnouncementRewrite.reply("What's your name?", history: [[REQUEST, request.fetch("text")]])
+    assert_nil NevaehOs::AnnouncementRewrite.reply("What's your name?", history: [ [ REQUEST, request.fetch("text") ] ])
   end
 
   def test_only_claims_the_supported_rewrite
@@ -54,7 +54,7 @@ class AnnouncementRewriteTest < Minitest::Test
       assert result.fetch("text").end_with?("Deadline: December #{i}.")
       result.fetch("text").lines.first
     end
-    assert_equal ["Hello everyone,\n", "Hi everyone,\n"], variants.uniq.sort
+    assert_equal [ "Hello everyone,\n", "Hi everyone,\n" ], variants.uniq.sort
   end
 
   def test_keeps_one_greeting_and_preserves_the_deadline_label

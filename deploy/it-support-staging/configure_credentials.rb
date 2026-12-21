@@ -17,7 +17,7 @@ abort "Expected a fresh staging TURN secret" unless secret.match?(/\A[a-f0-9]{64
 credentials = Rails.application.credentials
 settings = credentials.config.deep_stringify_keys
 settings["it_remote_support"] = settings.fetch("it_remote_support", {}).merge(
-  "stun_urls" => ["stun:#{domain}:3479"], "turn_urls" => ["turn:#{domain}:3479?transport=udp", "turns:#{domain}:5350?transport=tcp"],
+  "stun_urls" => [ "stun:#{domain}:3479" ], "turn_urls" => [ "turn:#{domain}:3479?transport=udp", "turns:#{domain}:5350?transport=tcp" ],
   "turn_secret" => secret, "clamd_port" => 3310
 )
 credentials.write(YAML.dump(settings))

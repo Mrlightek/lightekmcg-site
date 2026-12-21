@@ -5,15 +5,15 @@ module LightekConnect
     belongs_to :user
     has_many :grants, class_name: "LightekConnect::Grant", dependent: :destroy
     EXTERNAL_PLATFORMS = %w[wordpress shopify].freeze
-    validates :platform, inclusion: {in: EXTERNAL_PLATFORMS + %w[dashboard]}
-    validates :label, presence: true, length: {maximum: 120}
+    validates :platform, inclusion: { in: EXTERNAL_PLATFORMS + %w[dashboard] }
+    validates :label, presence: true, length: { maximum: 120 }
     def self.digest(value) = Digest::SHA256.hexdigest(value.to_s)
     def self.issue!(user:, platform:, label:)
       raise ArgumentError, "Choose WordPress or Shopify" unless EXTERNAL_PLATFORMS.include?(platform)
-      raise Gatekeeper::Hosting::Access::Denied, "Agency access required" unless (user.role.in?(%w[white_label super_admin]) && (!defined?(LightekPeople::LifecycleAccess) || LightekPeople::LifecycleAccess.agency_ready?(user)))
+      raise Gatekeeper::Hosting::Access::Denied, "Agency access required" unless user.role.in?(%w[white_label super_admin]) && (!defined?(LightekPeople::LifecycleAccess) || LightekPeople::LifecycleAccess.agency_ready?(user))
       code = SecureRandom.hex(32)
       connection = create!(user: user, platform: platform, label: label, code_digest: digest(code), code_expires_at: 10.minutes.from_now)
-      [connection, code]
+      [ connection, code ]
     end
     def self.redeem!(code:, platform:, identity:)
       raise ArgumentError, "Choose WordPress or Shopify" unless EXTERNAL_PLATFORMS.include?(platform)
@@ -22,11 +22,11 @@ module LightekConnect
       token = SecureRandom.hex(32)
       connection.with_lock do
         raise Gatekeeper::Hosting::Access::Denied, "Connection code expired or already used" unless connection.code_digest == digest(code) && connection.code_expires_at > Time.current && connection.revoked_at.nil?
-        raise Gatekeeper::Hosting::Access::Denied, "Agency access removed" unless (connection.user.role.in?(%w[white_label super_admin]) && (!defined?(LightekPeople::LifecycleAccess) || LightekPeople::LifecycleAccess.agency_ready?(connection.user)))
+        raise Gatekeeper::Hosting::Access::Denied, "Agency access removed" unless connection.user.role.in?(%w[white_label super_admin]) && (!defined?(LightekPeople::LifecycleAccess) || LightekPeople::LifecycleAccess.agency_ready?(connection.user))
         connection.update!(code_digest: nil, code_expires_at: nil, token_digest: digest(token), external_identity: identity)
         Event.record!(connection, "connected")
       end
-      [connection, token]
+      [ connection, token ]
     end
     def self.authenticate(token)
       return unless token.to_s.match?(/\A[0-9a-f]{64}\z/)

@@ -5,8 +5,8 @@ module Gatekeeper
   # confirmation can claim it; ambiguous upstream outcomes are never retried.
   module CloudActions
     COMMAND = /\A(?:nevaeh,\s*)?prepare cloud (start|stop|restart|inventory|patch-check|backup-check) (?:on )?node\s+#?([1-9]\d{0,17})[.!?]?\z/i
-    POWER = {"start" => "start_node", "stop" => "shutdown_node", "restart" => "reboot_node"}.freeze
-    CHECKS = {"inventory" => "refresh_inventory", "patch-check" => "check_patch_status", "backup-check" => "check_backup_status"}.freeze
+    POWER = { "start" => "start_node", "stop" => "shutdown_node", "restart" => "reboot_node" }.freeze
+    CHECKS = { "inventory" => "refresh_inventory", "patch-check" => "check_patch_status", "backup-check" => "check_backup_status" }.freeze
     CAPABILITY = "nevaeh.brain.lti.cloud_action"
     RECORD = "cloud_action_review"
     module_function
@@ -26,7 +26,7 @@ module Gatekeeper
           end
           GatekeeperOperation.create!(gatekeeper_node: node, capability: RECORD, requested_by: actor.email_address,
             status: "queued", parameters: binding.merge("action" => action, "request_key" => request_key, "actor_id" => actor.id),
-            result: {"state" => "awaiting_owner_approval"})
+            result: { "state" => "awaiting_owner_approval" })
         end
       end
     end
@@ -34,7 +34,7 @@ module Gatekeeper
     def binding!(actor, node, action)
       raise ArgumentError, "Choose an account-owned server available for management" unless node.owner == actor &&
         !node.local? && node.metadata.to_h["local_node"] != true && !%w[decommissioned deleting delete_failed provisioning].include?(node.status)
-      binding = {"node_id" => node.id, "node_name" => node.name, "owner_id" => node.owner_id, "address" => node.ip_address}
+      binding = { "node_id" => node.id, "node_name" => node.name, "owner_id" => node.owner_id, "address" => node.ip_address }
       if POWER.key?(action)
         provider = node.compute_provider
         raise ArgumentError, "Provider power control is not available" unless provider&.status == "active" &&
@@ -70,7 +70,7 @@ module Gatekeeper
           op.result["state"] == "awaiting_owner_approval" && params["actor_id"] == actor.id
         raise ArgumentError, "Approval expired; prepare a fresh action" unless op.created_at >= 15.minutes.ago
         raise ArgumentError, "Type the exact action and server name" unless confirmation == "#{params.fetch('action')} #{params.fetch('node_name')}"
-        op.update!(status: "running", started_at: Time.current, result: {"state" => "claimed", "approved_by_id" => actor.id})
+        op.update!(status: "running", started_at: Time.current, result: { "state" => "claimed", "approved_by_id" => actor.id })
       end
       claimed = true
       node = op.gatekeeper_node
@@ -87,10 +87,10 @@ module Gatekeeper
           raise ArgumentError, "Provider resource identity differs" unless resource.fetch("id").to_s == current.fetch("resource_id") &&
             Array(resource["ipv4"]).map(&:to_s).include?(node.ip_address.to_s)
           adapter.public_send(POWER.fetch(action), current.fetch("resource_id"))
-          receipt = {"state" => "provider_request_accepted", "live_state_verified" => false}
+          receipt = { "state" => "provider_request_accepted", "live_state_verified" => false }
         else
           maintenance = ItServices::EndpointMaintenance.approve!(device: node.cloud_device, actor: actor, code: CHECKS.fetch(action))
-          receipt = {"state" => "agent_check_approved", "maintenance_action_id" => maintenance.id, "live_state_verified" => false}
+          receipt = { "state" => "agent_check_approved", "maintenance_action_id" => maintenance.id, "live_state_verified" => false }
         end
         op.update!(status: "succeeded", completed_at: Time.current, result: receipt.merge("approved_by_id" => actor.id))
       end
@@ -98,16 +98,16 @@ module Gatekeeper
     rescue StandardError => error
       if claimed
         op.update!(status: "failed", completed_at: Time.current, error_class: error.class.name,
-          result: {"state" => "outcome_unverified", "retry_automatically" => false})
+          result: { "state" => "outcome_unverified", "retry_automatically" => false })
         return op
       end
       raise
     end
 
     def summary(op)
-      {status: "cloud_action_review", operation_id: op.id, action: op.parameters.fetch("action"), node_id: op.gatekeeper_node_id,
+      { status: "cloud_action_review", operation_id: op.id, action: op.parameters.fetch("action"), node_id: op.gatekeeper_node_id,
         state: op.result.fetch("state"), execution_status: op.status,
-        review_path: Rails.application.routes.url_helpers.dashboard_cloud_fleet_path(anchor: "cloud-action-#{op.id}")}
+        review_path: Rails.application.routes.url_helpers.dashboard_cloud_fleet_path(anchor: "cloud-action-#{op.id}") }
     end
   end
 end

@@ -1,14 +1,14 @@
 module FirstUsePassword
   extend ActiveSupport::Concern
 
-  SETUP_TOKEN_PREFIX = 'setup-v2-'.freeze
-  SETUP_TOKEN_PURPOSE = 'lightek-account-setup-v2'.freeze
+  SETUP_TOKEN_PREFIX = "setup-v2-".freeze
+  SETUP_TOKEN_PURPOSE = "lightek-account-setup-v2".freeze
   included do
     attr_accessor :skip_password_setup_invitation
     attr_reader :password_setup_invitation_error
     # Accept setup links issued before configurable lifetimes were introduced.
     generates_token_for :password_setup, expires_in: 20.minutes do
-      [password_salt.last(10), password_setup_required?]
+      [ password_salt.last(10), password_setup_required? ]
     end
     after_create_commit :invite_first_use_account
   end
@@ -33,13 +33,13 @@ module FirstUsePassword
 
   def password_setup_token(link_minutes: AccountSetupSetting.link_minutes)
     token = self.class.generated_token_verifier.generate(
-      [id, password_salt.last(10)], purpose: SETUP_TOKEN_PURPOSE, expires_in: link_minutes.minutes
+      [ id, password_salt.last(10) ], purpose: SETUP_TOKEN_PURPOSE, expires_in: link_minutes.minutes
     )
     "#{SETUP_TOKEN_PREFIX}#{token}"
   end
 
   def send_password_setup_invitation!
-    raise ArgumentError, 'This account already has a chosen password' unless password_setup_required?
+    raise ArgumentError, "This account already has a chosen password" unless password_setup_required?
     PasswordsMailer.reset(self).deliver_later
   end
 

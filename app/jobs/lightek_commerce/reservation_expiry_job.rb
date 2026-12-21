@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module LightekCommerce
   class ReservationExpiryJob < ApplicationJob
     queue_as :default

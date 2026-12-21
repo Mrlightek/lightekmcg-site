@@ -14,12 +14,12 @@ module NevaehCustomerService
     def configuration(saved)
       return saved if saved.key?("mailbox_id")
 
-      {"mailbox_id" => Integer(ENV["NEVAEH_SUPPORT_MAILBOX_ID"].to_s, 10, exception: false)}
+      { "mailbox_id" => Integer(ENV["NEVAEH_SUPPORT_MAILBOX_ID"].to_s, 10, exception: false) }
     end
 
     def eligible_mailboxes(actor)
       authorize!(actor)
-      LightekMail::Access.accounts(actor).joins(:user).where(users: {role: STAFF_ROLES})
+      LightekMail::Access.accounts(actor).joins(:user).where(users: { role: STAFF_ROLES })
         .includes(:user, :domain).order(:address).select { |account| ready?(account) }
     end
 
@@ -33,9 +33,9 @@ module NevaehCustomerService
 
       LightekMail::SendingPolicy.synchronize do |policy|
         previous = configuration(policy.nevaeh_support_sender)
-        history = Array(previous["previous_mailbox_ids"]) | [previous["mailbox_id"]].compact
-        policy.update!(nevaeh_support_sender: {"mailbox_id" => account&.id,
-          "previous_mailbox_ids" => history - [account&.id]})
+        history = Array(previous["previous_mailbox_ids"]) | [ previous["mailbox_id"] ].compact
+        policy.update!(nevaeh_support_sender: { "mailbox_id" => account&.id,
+          "previous_mailbox_ids" => history - [ account&.id ] })
       end
     end
 

@@ -3,28 +3,28 @@
 module NevaehOs
   module SpecialistContext
     TOPICS = {
-      "performed"=>["Performed character short","docs/studio/performed-short.md",/pick up.*ball|inspect.*ball|performed short|illustrated performer|character scene|two.character dialogue|guided acting|character entrance|pointing action|performance sequence|sequence cut/i],
-      "workflow"=>["Lightek 2D scene and parallax","docs/studio/ai-studio.md",/\bparallax\b|2[.]?5?d scene|layered scene|native.*video/i],
-      "wan"=>["Wan 2.2","docs/studio/genesis-image-to-video.md",/\bwan\b|image.to.video/i],
-      "sd"=>["Stable Diffusion 1.5","docs/studio/genesis-workers.md",/stable diffusion|\bsd\s*1[.]5\b/i],
-      "cpu"=>["Blender Cycles Economy","docs/studio/cpu-economy.md",/\bblender\b|\bcycles\b|cpu economy/i],
-      "ffmpeg"=>["FFmpeg","docs/studio/production-suite.md",/\bffmpeg\b|export.*(?:clip|video)/i],
-      "speech"=>["Rhubarb Lip Sync","docs/studio/character-lip-sync.md",/\brhubarb\b|lip.sync/i],
-      "performance"=>["MuseTalk, LivePortrait and FaceFusion","docs/studio/ai-studio.md",/\bmusetalk\b|\bliveportrait\b|\bfacefusion\b/i]
+      "performed"=>[ "Performed character short", "docs/studio/performed-short.md", /pick up.*ball|inspect.*ball|performed short|illustrated performer|character scene|two.character dialogue|guided acting|character entrance|pointing action|performance sequence|sequence cut/i ],
+      "workflow"=>[ "Lightek 2D scene and parallax", "docs/studio/ai-studio.md", /\bparallax\b|2[.]?5?d scene|layered scene|native.*video/i ],
+      "wan"=>[ "Wan 2.2", "docs/studio/genesis-image-to-video.md", /\bwan\b|image.to.video/i ],
+      "sd"=>[ "Stable Diffusion 1.5", "docs/studio/genesis-workers.md", /stable diffusion|\bsd\s*1[.]5\b/i ],
+      "cpu"=>[ "Blender Cycles Economy", "docs/studio/cpu-economy.md", /\bblender\b|\bcycles\b|cpu economy/i ],
+      "ffmpeg"=>[ "FFmpeg", "docs/studio/production-suite.md", /\bffmpeg\b|export.*(?:clip|video)/i ],
+      "speech"=>[ "Rhubarb Lip Sync", "docs/studio/character-lip-sync.md", /\brhubarb\b|lip.sync/i ],
+      "performance"=>[ "MuseTalk, LivePortrait and FaceFusion", "docs/studio/ai-studio.md", /\bmusetalk\b|\bliveportrait\b|\bfacefusion\b/i ]
     }.freeze
 
     module_function
 
-    def topic_for(capability,payload)
+    def topic_for(capability, payload)
       case capability
-      when "studio.workspace.sequence.prepare","studio.workspace.sequence.quote","studio.workspace.character.template.use","studio.workspace.character.scene.prepare","studio.workspace.character.scene.quote" then "performed"
-      when "studio.workspace.workflow.create","studio.workspace.workflow.quote","studio.workspace.workflow.plan","studio.workspace.workflow.save" then "workflow"
+      when "studio.workspace.sequence.prepare", "studio.workspace.sequence.quote", "studio.workspace.character.template.use", "studio.workspace.character.scene.prepare", "studio.workspace.character.scene.quote" then "performed"
+      when "studio.workspace.workflow.create", "studio.workspace.workflow.quote", "studio.workspace.workflow.plan", "studio.workspace.workflow.save" then "workflow"
       when "studio.workspace.ai.generate"
         return "wan" if Studio::Compute::Guardrails::WAN_RECIPES.include?(payload["recipe"])
         payload["recipe"]=="image" ? "sd" : "performance"
-      when "studio.workspace.render.quote","studio.workspace.render.resume" then "cpu"
-      when "studio.workspace.timeline.quote","studio.workspace.timeline.save" then "ffmpeg"
-      when "studio.workspace.performance.analyze","studio.workspace.performance.preview" then "speech"
+      when "studio.workspace.render.quote", "studio.workspace.render.resume" then "cpu"
+      when "studio.workspace.timeline.quote", "studio.workspace.timeline.save" then "ffmpeg"
+      when "studio.workspace.performance.analyze", "studio.workspace.performance.preview" then "speech"
       end
     end
 
@@ -52,27 +52,27 @@ module NevaehOs
     end
 
     def evidence(topic)
-      title,path=TOPICS.fetch(topic)
+      title, path=TOPICS.fetch(topic)
       root=Rails.root.realpath
       resource=root.join(path)
       real=resource.realpath if resource.file?
-      excerpt=real&.to_s&.start_with?("#{root}/") ? File.read(real,1200,encoding:"UTF-8").scrub : nil
-      {title:title,path:path,excerpt:excerpt,studio_limits:guidance(topic)}.compact
+      excerpt=real&.to_s&.start_with?("#{root}/") ? File.read(real, 1200, encoding: "UTF-8").scrub : nil
+      { title: title, path: path, excerpt: excerpt, studio_limits: guidance(topic) }.compact
     rescue Errno::ENOENT, Errno::EACCES
-      {title:title,path:path,studio_limits:guidance(topic)}
+      { title: title, path: path, studio_limits: guidance(topic) }
     end
 
     def topic_in(text)
-      TOPICS.to_a.reverse.find { |_key,entry| entry[2].match?(text) }&.first
+      TOPICS.to_a.reverse.find { |_key, entry| entry[2].match?(text) }&.first
     end
 
-    def answer(text,studio_context:)
+    def answer(text, studio_context:)
       explicit=text.to_s.match?(/\A\s*(?:how|what|which|can|why|help|explain)\b/i)
       return unless explicit
       topic=topic_in(text)
       return unless topic && (studio_context || text.match?(/\b(?:comfyui|wan|blender|cycles|ffmpeg|musetalk|rhubarb|liveportrait|facefusion|stable diffusion)\b/i))
       source=evidence(topic)
-      {"text"=>source.fetch(:studio_limits),"sources"=>[source],"status"=>"grounded"}
+      { "text"=>source.fetch(:studio_limits), "sources"=>[ source ], "status"=>"grounded" }
     end
   end
 end

@@ -123,7 +123,7 @@ module ItServices
     private_class_method :require_upload_authorization!
 
     def self.video_only?(bytes)
-      Tempfile.create(["lightek-support-recording", ".webm"], binmode: true) do |file|
+      Tempfile.create([ "lightek-support-recording", ".webm" ], binmode: true) do |file|
         file.write(bytes)
         file.flush
         result, status = Open3.capture2("/usr/bin/timeout", "--kill-after=1s", "5s", "/usr/bin/ffprobe",

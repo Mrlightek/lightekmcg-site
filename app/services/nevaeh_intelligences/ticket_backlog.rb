@@ -70,11 +70,11 @@ module NevaehIntelligences
       # A racing worker may already own the operation. Never release or retry its
       # reservation merely because another worker observed it.
       if ticket.reload.extra_fields.to_h.dig("nevaeh_work_order", "intent_key") == "ticket.structured.execute"
-        record_state!("escalated", ["#{error.class}: #{error.message}"])
+        record_state!("escalated", [ "#{error.class}: #{error.message}" ])
         return "escalated"
       end
       return reconcile! if ticket.reload.extra_fields.to_h.deep_stringify_keys.dig("nevaeh", "execution_status").present?
-      record_state!("escalated", ["#{error.class}: #{error.message}"])
+      record_state!("escalated", [ "#{error.class}: #{error.message}" ])
       "escalated"
     end
 
@@ -84,7 +84,7 @@ module NevaehIntelligences
         state = fields.fetch("nevaeh_backlog", {})
         count = state.fetch("failure_count", 0) + 1
         state.merge!("failure_count" => count, "failure_inputs_sha256" => failure_fingerprint(fields), "status" => count >= MAX_FAILURES ? "escalated" : "retry_pending",
-          "blockers" => ["#{error.class}: #{error.message}".truncate(1500)], "updated_at" => Time.current.iso8601)
+          "blockers" => [ "#{error.class}: #{error.message}".truncate(1500) ], "updated_at" => Time.current.iso8601)
         fields["nevaeh_backlog"] = state
         ticket.update!(extra_fields: fields)
         ticket.log!(action: "nevaeh_backlog_failure", detail: state.to_json)
@@ -109,8 +109,8 @@ module NevaehIntelligences
         if state["execution_status"].present? || state["work_item_id"].present?
           raise WorkOrder::Invalid, "Existing execution must be reconciled before disposition"
         end
-        disposition = {"outcome" => outcome, "reason" => reason, "actor_id" => actor.id,
-          "canonical_ticket_id" => canonical_ticket&.id, "documented_at" => Time.current.iso8601}
+        disposition = { "outcome" => outcome, "reason" => reason, "actor_id" => actor.id,
+          "canonical_ticket_id" => canonical_ticket&.id, "documented_at" => Time.current.iso8601 }
         fields["nevaeh_backlog"] = backlog.merge("status" => outcome, "blockers" => [],
           "disposition" => disposition, "implementation_verified" => false)
         ticket.update!(status: "resolved", resolved_at: Time.current, extra_fields: fields)
@@ -120,7 +120,7 @@ module NevaehIntelligences
     end
 
     def self.failure_fingerprint(fields)
-      TicketApproval.fingerprint({"fields" => fields.except("nevaeh_backlog")})
+      TicketApproval.fingerprint({ "fields" => fields.except("nevaeh_backlog") })
     end
 
     def self.resume!(ticket:)
@@ -151,7 +151,7 @@ module NevaehIntelligences
         attributes = WorkOrder.template(work_type: fields["work_type"], intent_key: fields["required_capability"]).merge(
           "objective" => ticket.description.presence || ticket.title, "inputs" => fields["inputs"],
           "acceptance_criteria" => fields["acceptance_criteria"],
-          "execution_policy" => {"environment" => Rails.env.to_s, "approval" => "gatekeeper"})
+          "execution_policy" => { "environment" => Rails.env.to_s, "approval" => "gatekeeper" })
         WorkOrder.attach!(ticket: ticket, attributes: attributes)
         fields.replace(ticket.extra_fields.to_h.deep_stringify_keys)
       end
@@ -170,16 +170,16 @@ module NevaehIntelligences
       incident_triage = GatekeeperIncidentTriage.for(ticket: ticket, fields: fields)
       key = order&.fetch("intent_key") || fields["required_capability"] || source["capability"]
       capabilities = NevaehCapability.order(:id).map do |record|
-        {"slug" => record.slug, "enabled" => record.enabled?, "handler" => record.handler,
-          "gatekeeper_capability" => record.gatekeeper_capability, "updated_at" => record.updated_at&.iso8601(6)}
+        { "slug" => record.slug, "enabled" => record.enabled?, "handler" => record.handler,
+          "gatekeeper_capability" => record.gatekeeper_capability, "updated_at" => record.updated_at&.iso8601(6) }
       end
       # Gatekeeper's native infrastructure registry predates Nevaeh's DB rows.
       # Include its real registrations as discovery metadata, never as approval.
       if defined?(::Gatekeeper::CapabilityRegistry)
         ::Gatekeeper::CapabilityRegistry::REGISTRY.each do |name, handler|
           next if capabilities.any? { |record| record["slug"] == name }
-          capabilities << {"slug" => name, "enabled" => true, "handler" => handler,
-            "registration_source" => "gatekeeper_native_registry"}
+          capabilities << { "slug" => name, "enabled" => true, "handler" => handler,
+            "registration_source" => "gatekeeper_native_registry" }
         end
       end
       aliases = capabilities.select { |record| record["gatekeeper_capability"] == key }
@@ -243,19 +243,19 @@ module NevaehIntelligences
       unless actor&.employee? && Ability.new(actor).can?(:execute_nevaeh, ticket)
         blockers << "NEVAEH_BACKLOG_ACTOR_ID must identify an authorized persisted operator"
       end
-      analysis_inputs = {"title" => ticket.title, "description" => ticket.description,
+      analysis_inputs = { "title" => ticket.title, "description" => ticket.description,
         "fields" => fields.except("nevaeh_backlog"), "capabilities" => capabilities,
-        "knowledge" => articles.map { |a| [a.id, a.updated_at&.iso8601(6)] },
-        "blockers" => blockers}
+        "knowledge" => articles.map { |a| [ a.id, a.updated_at&.iso8601(6) ] },
+        "blockers" => blockers }
       analysis_inputs["incident_triage"] = incident_triage if incident_triage
       analysis_inputs["customer_reply_id"] = customer_reply.id if customer_reply
       input_digest = TicketApproval.fingerprint(analysis_inputs)
-      {"status" => blockers.empty? ? "ready" : "escalated", "blockers" => blockers,
+      { "status" => blockers.empty? ? "ready" : "escalated", "blockers" => blockers,
         "classification" => source["operation_id"].present? ? "operational_execution" : (order&.fetch("work_type") || "investigation"),
         "related_ticket_ids" => related_ids,
         "analysis_sha256" => input_digest, "engineering_plan" => plan,
         "knowledge_article_ids" => articles.map(&:id), "required_capability" => key,
-        "implementation_verified" => false, "incident_triage" => incident_triage}.compact
+        "implementation_verified" => false, "incident_triage" => incident_triage }.compact
     end
 
     def latest_customer_reply
@@ -274,21 +274,21 @@ module NevaehIntelligences
       elsif (match = /\AWorkItem failed.*\(#(\d+)\)\z/.match(ticket.title))
         item = DymondDispatch::WorkItem.find_by(id: match[1])
         return unless item
-        inputs = {"original_work_item_id" => item.id, "handler" => item.handler}
+        inputs = { "original_work_item_id" => item.id, "handler" => item.handler }
         registration = NevaehCapability.find_by(handler: item.handler)
         key = registration&.slug || item.kind.to_s
         return if key.blank?
         criteria = case item.handler
         when "DymondCompute::TrimHandler"
-          ["Verify the original source asset and trim interval", "Produce and validate the requested persisted trim artifact without closed-stream errors"]
+          [ "Verify the original source asset and trim interval", "Produce and validate the requested persisted trim artifact without closed-stream errors" ]
         when "DymondCompute::TimelineRenderHandler"
-          ["Verify the executing FFmpeg binary supports every filter used by the original timeline", "Render and inspect the requested timeline artifact including its text overlays"]
+          [ "Verify the executing FFmpeg binary supports every filter used by the original timeline", "Render and inspect the requested timeline artifact including its text overlays" ]
         when "DymondCompute::BlenderRenderHandler"
-          ["Verify original scene, renderer exit status and expected output path", "Render and validate the requested output artifact before registering success"]
+          [ "Verify original scene, renderer exit status and expected output path", "Render and validate the requested output artifact before registering success" ]
         when "DymondBank::AchChargeHandler"
-          ["Reconcile the original invoice ledger against provider transfer history", "Verify the current authorized processor configuration", "Establish safe idempotent disposition of the original attempt before any financial replay"]
+          [ "Reconcile the original invoice ledger against provider transfer history", "Verify the current authorized processor configuration", "Establish safe idempotent disposition of the original attempt before any financial replay" ]
         else
-          ["Inspect the original WorkItem arguments and its registered handler contract", "Verify the original requested outcome using persisted acceptance evidence"]
+          [ "Inspect the original WorkItem arguments and its registered handler contract", "Verify the original requested outcome using persisted acceptance evidence" ]
         end
       else
         return
@@ -296,8 +296,8 @@ module NevaehIntelligences
       WorkOrder.template(work_type: "fix", intent_key: key).merge(
         "objective" => ticket.description.presence || ticket.title,
         "inputs" => inputs, "acceptance_criteria" => criteria,
-        "execution_policy" => {"environment" => Rails.env.to_s, "approval" => "gatekeeper",
-          "execution_enabled" => false, "requires_human_release_approval" => true})
+        "execution_policy" => { "environment" => Rails.env.to_s, "approval" => "gatekeeper",
+          "execution_enabled" => false, "requires_human_release_approval" => true })
     end
 
     def save_analysis!(fields, analysis)
@@ -316,14 +316,14 @@ module NevaehIntelligences
       evidence = RecoveryEvidenceV2f.for_ticket(ticket)
       state = ticket.extra_fields.to_h.deep_stringify_keys.fetch("nevaeh", {})
       unless state["work_item_id"].present? && RECOVERABLE.include?(evidence["classification"])
-        record_state!("escalated", ["Execution receipt requires recovery review: #{evidence['classification']}"])
+        record_state!("escalated", [ "Execution receipt requires recovery review: #{evidence['classification']}" ])
         return "escalated"
       end
       outcome = TicketExecution.reconcile!(ticket: ticket)
       case outcome
       when "resolved" then record_state!("verified_resolved", [])
       when "pending" then record_state!("executing", [])
-      else record_state!("escalated", ["Existing execution reconciliation returned #{outcome}"])
+      else record_state!("escalated", [ "Existing execution reconciliation returned #{outcome}" ])
       end
       outcome
     end

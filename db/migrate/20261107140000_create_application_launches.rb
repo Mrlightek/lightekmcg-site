@@ -18,8 +18,8 @@ class CreateApplicationLaunches < ActiveRecord::Migration[8.0]
       t.references :gatekeeper_application_template, null: false, foreign_key: true
       t.references :gatekeeper_node, foreign_key: true
       t.references :provisioning_request, foreign_key: true
-      t.references :owner, null: false, foreign_key: {to_table: :users}
-      t.references :requested_by, null: false, foreign_key: {to_table: :users}
+      t.references :owner, null: false, foreign_key: { to_table: :users }
+      t.references :requested_by, null: false, foreign_key: { to_table: :users }
       t.string :name, null: false
       t.string :domain, null: false
       t.string :status, null: false, default: "queued"
@@ -29,6 +29,6 @@ class CreateApplicationLaunches < ActiveRecord::Migration[8.0]
       t.timestamps
     end
     add_index :gatekeeper_application_launches, :domain, unique: true
-    add_index :gatekeeper_application_launches, [:status, :updated_at]
+    add_index :gatekeeper_application_launches, [ :status, :updated_at ]
   end
 end

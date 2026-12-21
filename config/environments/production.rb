@@ -1,18 +1,18 @@
 require "active_support/core_ext/integer/time"
 
 Rails.application.configure do
-  # Prepare the ingress controller used to receive mail
-  # config.action_mailbox.ingress = :relay
+# Prepare the ingress controller used to receive mail
+# config.action_mailbox.ingress = :relay
 
-  # Settings specified here will take precedence over those in config/application.rb.
+# Settings specified here will take precedence over those in config/application.rb.
 
-  # Postfix server for Action Mailbox
+# Postfix server for Action Mailbox
 config.action_mailbox.ingress = :postfix
 
-# Configure Action Mailbox to expect this password from Postfix
+  # Configure Action Mailbox to expect this password from Postfix
   config.action_mailbox.ingress = :relay
 
-# Code is not reloaded between requests.
+  # Code is not reloaded between requests.
   config.enable_reloading = false
 
   # Eager load code on boot for better performance and memory savings (ignored by Rake tasks).
@@ -141,5 +141,4 @@ config.action_mailbox.ingress = :postfix
     host: ENV.fetch("APP_HOST", "lightekmcg.com"),
     protocol: ENV.fetch("APP_PROTOCOL", "https")
   }
-
 end

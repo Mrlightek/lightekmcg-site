@@ -19,7 +19,7 @@ class SusuCommitment < ApplicationRecord
   end
 
   def apply_settlement!(amount)
-    remaining = [remaining_amount.to_d - amount.to_d, 0.to_d].max
+    remaining = [ remaining_amount.to_d - amount.to_d, 0.to_d ].max
     update!(
       remaining_amount: remaining,
       status: remaining.zero? ? "completed" : status

@@ -20,7 +20,7 @@ class PasswordsController < ApplicationController
 
   def edit
     prepare_password_form
-    render 'passwords/edit'
+    render "passwords/edit"
   end
 
   def update
@@ -29,10 +29,10 @@ class PasswordsController < ApplicationController
       # Recheck under the user lock: an already-consumed token cannot win a race.
       user_for_token!
       values = params.permit(:password, :password_confirmation).to_h
-      if values['password'].blank? || values['password'].bytesize < 8 || values['password_confirmation'].blank?
-        @user.errors.add(:password, 'must have at least 8 characters and a matching confirmation')
+      if values["password"].blank? || values["password"].bytesize < 8 || values["password_confirmation"].blank?
+        @user.errors.add(:password, "must have at least 8 characters and a matching confirmation")
       else
-        saved = @user.update(values.merge('password_setup_required' => false))
+        saved = @user.update(values.merge("password_setup_required" => false))
         @user.sessions.delete_all if saved
       end
     end
@@ -43,7 +43,7 @@ class PasswordsController < ApplicationController
       redirect_to new_session_path, notice: "Password saved. Sign in, then complete authenticator setup if your account requires it."
     else
       prepare_password_form
-      render 'passwords/edit', status: :unprocessable_entity
+      render "passwords/edit", status: :unprocessable_entity
     end
   rescue ActiveSupport::MessageVerifier::InvalidSignature
     redirect_to new_password_path, alert: "Password setup link is invalid or has expired. Request a fresh link."

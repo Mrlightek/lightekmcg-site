@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "open3"
 require "digest"
 require "tmpdir"
@@ -23,7 +24,7 @@ module NevaehIntelligences
           raise StructuredTicket::Invalid, "Engineering workspace contains unrelated files" if File.exist?(root) && (!File.directory?(root) || !Dir.empty?(root))
           expected = ENV.fetch("NEVAEH_ENGINEERING_BRANCH", "feat/nevaeh-historical-backlog-20261031")
           raise StructuredTicket::Invalid, "Engineering branch required" if expected.blank? || %w[main master HEAD].include?(expected)
-          _out, _error, status = Open3.capture3({"GIT_TERMINAL_PROMPT" => "0"}, "git", "clone", "--single-branch", "--branch", expected,
+          _out, _error, status = Open3.capture3({ "GIT_TERMINAL_PROMPT" => "0" }, "git", "clone", "--single-branch", "--branch", expected,
             "https://github.com/Mrlightek/lightekmcg-site.git", root)
           raise StructuredTicket::Invalid, "Engineering workspace clone failed" unless status.success?
         end
@@ -34,12 +35,12 @@ module NevaehIntelligences
       expected = ENV.fetch("NEVAEH_ENGINEERING_BRANCH", "feat/nevaeh-historical-backlog-20261031")
       raise StructuredTicket::Invalid, "Engineering branch mismatch" unless branch == expected && !%w[main master HEAD].include?(branch)
       remote = run!(root, "remote", "get-url", "origin").strip
-      raise StructuredTicket::Invalid, "Unexpected engineering repository" unless ["https://github.com/Mrlightek/lightekmcg-site.git", "git@github.com:Mrlightek/lightekmcg-site.git"].include?(remote)
+      raise StructuredTicket::Invalid, "Unexpected engineering repository" unless [ "https://github.com/Mrlightek/lightekmcg-site.git", "git@github.com:Mrlightek/lightekmcg-site.git" ].include?(remote)
       root
     end
 
     def run!(root, *args, push: false)
-      env = {"GIT_TERMINAL_PROMPT" => "0", "GIT_HTTP_LOW_SPEED_LIMIT" => "1", "GIT_HTTP_LOW_SPEED_TIME" => "30"}
+      env = { "GIT_TERMINAL_PROMPT" => "0", "GIT_HTTP_LOW_SPEED_LIMIT" => "1", "GIT_HTTP_LOW_SPEED_TIME" => "30" }
       if push
         token = ENV["NEVAEH_ENGINEERING_GITHUB_TOKEN"].presence || ENV["GITHUB_ACTIONS_TOKEN"].presence
         raise StructuredTicket::Invalid, "Configure the existing GitHub integration token for branch writes" unless token
@@ -75,7 +76,7 @@ module NevaehIntelligences
         Dir.mktmpdir("nevaeh-template-tests-") do |directory|
           test = File.join(directory, "metadata_normalizer_test.rb")
           File.write(test, ReviewedImplementationTemplateV7a.test_source)
-          output, _error, status = Open3.capture3({"PATH" => ENV.fetch("PATH"), "HOME" => directory, "LANG" => "C.UTF-8"},
+          output, _error, status = Open3.capture3({ "PATH" => ENV.fetch("PATH"), "HOME" => directory, "LANG" => "C.UTF-8" },
             RbConfig.ruby, "--disable-gems", "-I", File.dirname(path), test, unsetenv_others: true)
           raise StructuredTicket::Invalid, "Reviewed service regression tests failed" unless status.success? && output.include?("PASS")
         end
@@ -97,8 +98,8 @@ module NevaehIntelligences
           end
           run!(root, "push", "origin", "HEAD:refs/heads/#{branch}", push: true)
         end
-        result = {"path" => PATH, "sha256" => hash, "commit_sha" => run!(root, "rev-parse", "HEAD").strip,
-          "branch" => branch, "service_unit_tests_passed" => true, "pushed" => true, "deployed" => false}
+        result = { "path" => PATH, "sha256" => hash, "commit_sha" => run!(root, "rev-parse", "HEAD").strip,
+          "branch" => branch, "service_unit_tests_passed" => true, "pushed" => true, "deployed" => false }
         verify!(result)
         result
       end

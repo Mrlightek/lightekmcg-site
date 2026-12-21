@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "open3"
 
 module Marlon
@@ -21,9 +22,9 @@ module Marlon
       raise "model required"        if model.empty?
       raise "unknown project type '#{type}'" unless Marlon::Catalog.project_type(type)
 
-      cmd = ["bin/rails", "g", "marlon:meta_framework", type, model]
+      cmd = [ "bin/rails", "g", "marlon:meta_framework", type, model ]
       # Thor array option: --packs a b c
-      cmd += (["--packs"] + packs) if packs.any?
+      cmd += ([ "--packs" ] + packs) if packs.any?
       cmd << "--force" if s["force"]
 
       out, err, status = Open3.capture3({ "RAILS_ENV" => Rails.env }, *cmd, chdir: Rails.root.to_s)

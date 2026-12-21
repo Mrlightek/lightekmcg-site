@@ -6,9 +6,9 @@ module LightekPwa
       row = PublicationOutbox.find(id)
       return if row.delivered_revision >= row.revision
       revision = row.revision
-      LightekReservations::Federation::Client.new(row.site).request('pwa/publications', method: :post,
-        body: row.payload.merge('revision' => revision))
-      row.with_lock { row.update!(delivered_revision: [row.delivered_revision, revision].max) }
+      LightekReservations::Federation::Client.new(row.site).request("pwa/publications", method: :post,
+        body: row.payload.merge("revision" => revision))
+      row.with_lock { row.update!(delivered_revision: [ row.delivered_revision, revision ].max) }
     end
   end
 end

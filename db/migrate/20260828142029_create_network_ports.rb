@@ -19,7 +19,7 @@ class CreateNetworkPorts < ActiveRecord::Migration[8.0]
     end
 
     add_index :network_ports,
-              [:port, :protocol],
+              [ :port, :protocol ],
               unique: true
 
     add_index :network_ports,

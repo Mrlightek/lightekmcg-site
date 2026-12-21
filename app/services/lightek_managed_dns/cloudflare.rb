@@ -36,7 +36,7 @@ module LightekManagedDns
       assigned = request("/accounts/#{zone.fetch('account').fetch('id')}/custom_ns").fetch("result")
       assigned = assigned.select { |server| server["ns_set"] == setup["ns_set"] }
       Resolv::DNS.open do |dns|
-        dns.timeouts = [2, 3]
+        dns.timeouts = [ 2, 3 ]
         assigned.map do |server|
           name = LightekSettings::SiteDomain.public_hostname!(server.fetch("ns_name"))
           expected = server.fetch("dns_records").map { |row| IPAddr.new(row.fetch("value")).to_s }.uniq.sort
@@ -86,7 +86,7 @@ module LightekManagedDns
       key = token
       raise Unavailable, "Managed DNS provider access is unavailable." if key.blank?
 
-      message = Net::HTTP::Get.new(uri, {"Authorization" => "Bearer #{key}", "Accept" => "application/json"})
+      message = Net::HTTP::Get.new(uri, { "Authorization" => "Bearer #{key}", "Accept" => "application/json" })
       response = Net::HTTP.start(uri.host, uri.port, use_ssl: true, open_timeout: 4, read_timeout: 8) { |http| http.request(message) }
       body = JSON.parse(response.body) if response.is_a?(Net::HTTPSuccess)
       raise Unavailable, "The DNS provider could not verify this zone." unless body&.fetch("success", false)

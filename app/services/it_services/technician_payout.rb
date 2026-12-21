@@ -91,7 +91,7 @@ module ItServices
       unless reservation.customer_id == record.user_id && reservation.resource.kind == "service" &&
           reservation.status.in?(%w[confirmed checked_in completed]) &&
           handoff.values_at("state", "request_id", "technician_id", "completed_by_id", "reservation_id") ==
-            ["customer_confirmed", record.id, record.technician_id, record.technician_id, reservation.id] &&
+            [ "customer_confirmed", record.id, record.technician_id, record.technician_id, reservation.id ] &&
           handoff["completion_summary"].present? && clearance["reservation_id"] == reservation.id
         raise Invalid, "Nevaeh’s ticket must contain the matched customer confirmation and payment clearance."
       end

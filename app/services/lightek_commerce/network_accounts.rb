@@ -21,13 +21,13 @@ module LightekCommerce
               last_name: entry["last_name"].presence || "Owner", role: entry["role"] == "white_label" ? "white_label" : "client", password_setup_required: true, password: SecureRandom.urlsafe_base64(36))
           end
           host = "network-#{Digest::SHA256.hexdigest("#{peer.key}:#{subject}").first(24)}.lightekmcg.com"
-          site = DymondSite::Site.create!(tenant: candidate, name: store_name.to_s.first(160), host: host, manifest: {"network_ledger" => true})
+          site = DymondSite::Site.create!(tenant: candidate, name: store_name.to_s.first(160), host: host, manifest: { "network_ledger" => true })
           NetworkAccount.create!(peer: peer, source_subject: subject, user: candidate, site: site)
           user = candidate
         end
         user.update!(upstream_share_bps: Integer(entry.fetch("upstream_share_bps", 0)))
       end
-      [user, site]
+      [ user, site ]
     end
   end
 end

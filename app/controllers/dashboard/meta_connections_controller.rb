@@ -1,10 +1,11 @@
 # frozen_string_literal: true
+
 class Dashboard::MetaConnectionsController < Dashboard::SettingsHomeController
   before_action :require_site_owner!, only: :start
 
   def start
     state = SecureRandom.urlsafe_base64(32)
-    session[:meta_oauth] = {state: state, site_id: @site.id, user_id: current_user.id, started_at: Time.current.to_i}
+    session[:meta_oauth] = { state: state, site_id: @site.id, user_id: current_user.id, started_at: Time.current.to_i }
     url = LightekMarketing::MetaOauth.authorization_url(state: state, redirect_uri: callback_dashboard_meta_connection_url)
     redirect_to url, allow_other_host: true
   rescue LightekMarketing::MetaOauth::Error, LightekVault::Service::AccessDenied => e

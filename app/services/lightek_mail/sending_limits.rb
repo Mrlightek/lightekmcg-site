@@ -1,8 +1,8 @@
 module LightekMail
   class SendingLimits
     class Throttled < Submission::Unavailable; end
-    WINDOWS = {minute: 60, hour: 3600, day: 86_400}.freeze
-    DEFAULTS = {customer: {minute: 10, hour: 50, day: 200}, server: {minute: 25, hour: 100, day: 500}}.freeze
+    WINDOWS = { minute: 60, hour: 3600, day: 86_400 }.freeze
+    DEFAULTS = { customer: { minute: 10, hour: 50, day: 200 }, server: { minute: 25, hour: 100, day: 500 } }.freeze
 
     # Caller holds the policy lock, followed by the account lock, in that order.
     def self.reserve!(policy, account, message)
@@ -28,11 +28,11 @@ module LightekMail
       now = Time.current
       column = SendReservation.arel_table[timestamp]
       recent = SendReservation.where(column.gt(now - 1.day))
-      scopes = {mailbox: recent.where(account_id: account.id), customer: recent.where(user_id: account.user_id), server: recent}
+      scopes = { mailbox: recent.where(account_id: account.id), customer: recent.where(user_id: account.user_id), server: recent }
       scopes.each do |scope, relation|
         WINDOWS.each do |window, seconds|
           limit = if scope == :mailbox
-            account.public_send({minute: :minute_limit, hour: :hour_limit, day: :daily_limit}.fetch(window))
+            account.public_send({ minute: :minute_limit, hour: :hour_limit, day: :daily_limit }.fetch(window))
           else
             Integer(ENV.fetch("LIGHTEK_MAIL_#{scope.upcase}_#{window.upcase}_LIMIT", DEFAULTS.fetch(scope).fetch(window).to_s))
           end

@@ -41,7 +41,7 @@ module LightekCommunications
       fixed = policy["billing_fee_cents"]
       fee = policy["billing_fee_basis_points"]
       margin = policy["target_margin_basis_points"]
-      return unless [gateway, lines, fixed, fee, margin, monthly_cost_cents].all? { |value| value.is_a?(Integer) && value >= 0 }
+      return unless [ gateway, lines, fixed, fee, margin, monthly_cost_cents ].all? { |value| value.is_a?(Integer) && value >= 0 }
       return unless lines.positive? && monthly_cost_cents.positive? && fee + margin < 10_000
 
       share = (gateway + lines - 1).div(lines)

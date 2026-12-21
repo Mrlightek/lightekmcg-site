@@ -1,7 +1,7 @@
 module Studio
   module MacroMaker
     module EditorExport
-      SURFACES = {"photocraft" => "image", "effectcraft" => "motion"}.freeze
+      SURFACES = { "photocraft" => "image", "effectcraft" => "motion" }.freeze
 
       def self.extension(upload, engine, asset_paths: [], assets: [])
         unless upload.is_a?(ActionDispatch::Http::UploadedFile) && upload.size.positive? && upload.size <= Runner::MAX_UPLOAD

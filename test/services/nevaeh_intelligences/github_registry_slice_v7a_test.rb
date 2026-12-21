@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "test_helper"
 require "json"
 require "tmpdir"
@@ -28,7 +29,7 @@ class GithubRegistrySliceV7aTest < ActiveSupport::TestCase
       assert_equal "verified_isolated_feature_slice", manifest.fetch("state")
       assert_equal false, manifest.fetch("feature_complete")
       assert_equal false, manifest.fetch("release_approved")
-      assert_equal [0, 0], manifest.fetch("checks").map { |c| c.fetch("exit_code") }
+      assert_equal [ 0, 0 ], manifest.fetch("checks").map { |c| c.fetch("exit_code") }
       manifest.fetch("file_sha256").each do |name, sha|
         assert_equal sha, Digest::SHA256.file(File.join(folder, name)).hexdigest
       end

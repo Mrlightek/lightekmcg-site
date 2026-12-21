@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "test_helper"
 class WebsiteFontsMarkupTest < ActiveSupport::TestCase
   self.fixture_table_names = []
@@ -6,11 +7,11 @@ class WebsiteFontsMarkupTest < ActiveSupport::TestCase
     controller = Class.new(ActionController::Base) { include LightekDesign::WebsiteFonts }.new
     controller.instance_variable_set(:@site, Object.new)
     controller.instance_variable_set(:@page, Object.new)
-    controller.response = ActionDispatch::Response.new(200, {"Content-Type" => content_type, "Content-Length" => body.bytesize.to_s}, body)
+    controller.response = ActionDispatch::Response.new(200, { "Content-Type" => content_type, "Content-Length" => body.bytesize.to_s }, body)
     controller
   end
   test "rendered safe buffer typography retains a real closing head tag" do
-    controller = probe('<!doctype html><html><head><title>Customer</title></head><body><h1>Welcome</h1></body></html>')
+    controller = probe("<!doctype html><html><head><title>Customer</title></head><body><h1>Welcome</h1></body></html>")
     typography = '<style id="lightek-website-typography">body{font-family:Georgia}</style>'.html_safe
     controller.stub(:render_to_string, ->(**) { typography }) do
       controller.send(:lightek_append_website_fonts)
@@ -33,7 +34,7 @@ class WebsiteFontsMarkupTest < ActiveSupport::TestCase
     assert_equal html, controller.response.body
   end
   test "fragments and non HTML responses are left intact" do
-    [['<section>Customer</section>', "text/html"], ['{"page":"</head>"}', "application/json"]].each do |html, type|
+    [ [ "<section>Customer</section>", "text/html" ], [ '{"page":"</head>"}', "application/json" ] ].each do |html, type|
       controller = probe(html, content_type: type)
       controller.stub(:render_to_string, ->(**) { flunk "Non-document response was modified" }) do
         controller.send(:lightek_append_website_fonts)

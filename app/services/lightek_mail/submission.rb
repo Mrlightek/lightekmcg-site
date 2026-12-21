@@ -40,7 +40,7 @@ module LightekMail
         data = file.fetch("data", file[:data]).to_s
         raise ArgumentError, "Invalid attachment encoding." if data.bytesize > 14 * 1024 * 1024
         bytes = Base64.strict_decode64(data)
-        uploads << {io: StringIO.new(bytes), filename: filename, content_type: file.fetch("content_type", file[:content_type]).to_s.presence || "application/octet-stream", byte_size: bytes.bytesize}
+        uploads << { io: StringIO.new(bytes), filename: filename, content_type: file.fetch("content_type", file[:content_type]).to_s.presence || "application/octet-stream", byte_size: bytes.bytesize }
       end
       raise ArgumentError, "Use at most 10 attachments." if uploads.length > 10
       size = text.bytesize + html.bytesize + uploads.sum { |upload| upload.is_a?(Hash) ? upload.fetch(:byte_size) : upload.size }

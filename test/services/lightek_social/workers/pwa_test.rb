@@ -4,7 +4,6 @@ require "test_helper"
 
 class LightekSocialPwaWorkerTest <
       ActiveSupport::TestCase
-
   setup do
     @alice =
       create_profile(
@@ -547,7 +546,7 @@ class LightekSocialPwaWorkerTest <
         end
 
     assert_equal(
-      [@bob.id],
+      [ @bob.id ],
       profile_ids
     )
 

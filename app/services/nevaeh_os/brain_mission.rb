@@ -28,7 +28,7 @@ module NevaehOs
     def authorize!(actor, site, agent)
       raise LightekPwa::Policy::Denied, "A super administrator must authorize repository experiments." unless actor.reload.role == "super_admin"
       BrainEvidence.authorize!(actor, site)
-      Agents.authorize!({"kind" => "capability", "intent" => BrainOperations::EVALUATE, "agent_id" => agent.id}, actor) if agent
+      Agents.authorize!({ "kind" => "capability", "intent" => BrainOperations::EVALUATE, "agent_id" => agent.id }, actor) if agent
     end
 
     def prepare(actor:, site:, agent:, request_key:, mode:)
@@ -38,7 +38,7 @@ module NevaehOs
       end
       BrainScenario.key!(request_key)
       actor.with_lock do
-        previous = CodingMessage.joins(:coding_session).where(coding_sessions: {user_id: actor.id}, role: "assistant")
+        previous = CodingMessage.joins(:coding_session).where(coding_sessions: { user_id: actor.id }, role: "assistant")
           .where("coding_messages.metadata ->> 'mission_request_key' = ?", request_key).first
         if previous
           raise ArgumentError, "This experiment belongs to a different website." unless previous.metadata["mission_site_id"] == site.id
@@ -48,17 +48,17 @@ module NevaehOs
         original = File.read(Rails.root.join(SOURCE))
         candidate = candidate_for(original)
         check = harness(original, candidate)
-        session = actor.coding_sessions.create!(title: "LTI Mission 001 — battery unit compatibility", language_stack: ["ruby"])
+        session = actor.coding_sessions.create!(title: "LTI Mission 001 — battery unit compatibility", language_stack: [ "ruby" ])
         session.coding_messages.create!(role: "user", content: "Prepare a review-only improvement of the native battery-unit parser.")
         message = session.coding_messages.create!(role: "assistant",
           content: "Repository candidate: accept explicitly labeled kWh and kilowatt-hours as Wh, while retaining existing Wh parsing and rejecting incompatible units. Run mission_001_check.rb in the isolated sandbox. The candidate source file is not a standalone executable and has not been applied.",
           code_artifacts: [
-            {"filename" => SOURCE, "language" => "ruby", "code" => candidate},
-            {"filename" => CHECK, "language" => "ruby", "code" => check}
+            { "filename" => SOURCE, "language" => "ruby", "code" => candidate },
+            { "filename" => CHECK, "language" => "ruby", "code" => check }
           ],
-          metadata: {"mission" => "LTI-001-unit-compatibility", "mission_request_key" => request_key, "mission_site_id" => site.id,
+          metadata: { "mission" => "LTI-001-unit-compatibility", "mission_request_key" => request_key, "mission_site_id" => site.id,
             "baseline_sha256" => sha(original), "candidate_sha256" => sha(candidate), "check_sha256" => sha(check),
-            "approved" => false, "repository_changed" => false})
+            "approved" => false, "repository_changed" => false })
         summary(message)
       end
     end
@@ -162,11 +162,11 @@ module NevaehOs
       rescue JSON::ParserError, KeyError
         proof = {}
       end
-      passed = execution["exit_code"] == 0 && proof == {"baseline_rejected" => true, "candidate_checks" => 8, "passed" => true}
+      passed = execution["exit_code"] == 0 && proof == { "baseline_rejected" => true, "candidate_checks" => 8, "passed" => true }
       source_current = sha(File.read(Rails.root.join(SOURCE))) == metadata["baseline_sha256"]
       opportunities = if passed
         LightekCognition::LRSI::Engine.new.discover_improvements(objective_id: "lti_001_unit_compatibility",
-          weaknesses: [{dimension: :reasoning_accuracy, root_cause: "Explicit kWh quantities were not normalized by the baseline parser."}])
+          weaknesses: [ { dimension: :reasoning_accuracy, root_cause: "Explicit kWh quantities were not normalized by the baseline parser." } ])
       else
         []
       end

@@ -1,11 +1,12 @@
 # frozen_string_literal: true
+
 module LightekMarketing
   class AudienceDispatch
     def self.call!(campaign:, expected_digest: nil)
       LightekAgency::Demos.ensure_live_site!(campaign.site, error: ArgumentError) if defined?(LightekAgency::Demos)
       campaign.with_lock do
         if expected_digest && campaign.content_digest != expected_digest
-          raise ArgumentError, 'Scheduled content changed. Review and schedule this version again.'
+          raise ArgumentError, "Scheduled content changed. Review and schedule this version again."
         end
         raise ArgumentError, "Campaign content requires review" unless campaign.content_approved?
         raise ArgumentError, "Campaign must be reviewed and ready" unless campaign.channel == "email" && campaign.status == "ready"

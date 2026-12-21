@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 class Dashboard::AppearanceColorsController < ApplicationController
   layout "dymond_dash/layouts/dymond_dash"
   protect_from_forgery with: :exception

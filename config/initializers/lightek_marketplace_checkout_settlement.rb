@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 Rails.application.config.to_prepare do
   checkout = LightekMarketplace::CheckoutSettlement
   DymondBank::Checkout.singleton_class.prepend(checkout) unless DymondBank::Checkout.singleton_class.ancestors.include?(checkout)

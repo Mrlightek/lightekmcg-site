@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 class CreateMarlonTicketEvents < ActiveRecord::Migration[8.0]
   def change
     create_table :marlon_ticket_events do |t|

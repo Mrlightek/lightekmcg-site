@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "json"
 require "digest"
 module NevaehIntelligences
@@ -30,8 +31,8 @@ module NevaehIntelligences
           kind = item["evidence_type"]
           raise Rejected, "invalid criterion reference" unless index.is_a?(Integer) && index.between?(1, criteria.size)
           raise Rejected, "unsupported evidence reference" unless ALLOWED_EVIDENCE.include?(kind)
-          raise Rejected, "duplicate evidence reference" if seen[[index, kind]]
-          seen[[index, kind]] = true
+          raise Rejected, "duplicate evidence reference" if seen[[ index, kind ]]
+          seen[[ index, kind ]] = true
         end
       end
       intact = base_report.fetch("integrity_verified")

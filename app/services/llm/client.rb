@@ -24,7 +24,7 @@ module Llm
       streaming = on_text && !json_mode && !tools
       request["Accept"] = streaming ? "text/event-stream" : "application/json"
       request["Authorization"] = "Bearer #{@config.api_key}" unless @config.api_key.to_s.empty?
-      request_messages = system_prompt ? [{ role: "system", content: system_prompt }, *messages] : messages
+      request_messages = system_prompt ? [ { role: "system", content: system_prompt }, *messages ] : messages
       payload = { model: @config.model, messages: request_messages, temperature: temperature, stream: !!streaming }
       payload[:response_format] = { type: "json_object" } if json_mode
       payload[:tools] = tools if tools

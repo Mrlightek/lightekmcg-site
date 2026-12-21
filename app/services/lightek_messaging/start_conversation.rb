@@ -51,7 +51,7 @@ module LightekMessaging
       ids =
         (
           participant_profile_ids +
-          [creator_profile.id]
+          [ creator_profile.id ]
         )
           .uniq
           .sort

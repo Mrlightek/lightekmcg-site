@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "test_helper"
 
 class AcceptanceReviewPacketV7aTest < ActiveSupport::TestCase
@@ -21,10 +22,10 @@ class AcceptanceReviewPacketV7aTest < ActiveSupport::TestCase
     sample = {
       "ticket_id" => 12, "tracking_key" => "STUDIO-203", "capability_key" => "test.normalize",
       "template" => "metadata.normalize.v1", "integrity_verified" => true,
-      "integrity" => {"service" => true}, "service_tests_passed" => true,
+      "integrity" => { "service" => true }, "service_tests_passed" => true,
       "job_integration_tests_passed" => true,
       "mapped_criteria_count" => 1,
-      "acceptance_criteria" => [ {"criterion_index" => 1, "criterion" => "Example", "status" => "mapped_pending_independent_review"} ]
+      "acceptance_criteria" => [ { "criterion_index" => 1, "criterion" => "Example", "status" => "mapped_pending_independent_review" } ]
     }
     with_coverage_sample(sample) do
       packet = NevaehIntelligences::AcceptanceReviewPacketV7a.build(destination: "/tmp/fixture")
@@ -37,10 +38,10 @@ class AcceptanceReviewPacketV7aTest < ActiveSupport::TestCase
     end
   end
   test "unmapped evidence stays a visible gap" do
-    sample = {"ticket_id"=>12,"tracking_key"=>"STUDIO-203","capability_key"=>"test.normalize",
-      "template"=>"metadata.normalize.v1","integrity_verified"=>true,"integrity"=>{},
-      "service_tests_passed"=>false,"job_integration_tests_passed"=>false,"mapped_criteria_count"=>0,
-      "acceptance_criteria"=>[{"criterion_index"=>1,"criterion"=>"Coverage missing","status"=>"unmapped"}]}
+    sample = { "ticket_id"=>12, "tracking_key"=>"STUDIO-203", "capability_key"=>"test.normalize",
+      "template"=>"metadata.normalize.v1", "integrity_verified"=>true, "integrity"=>{},
+      "service_tests_passed"=>false, "job_integration_tests_passed"=>false, "mapped_criteria_count"=>0,
+      "acceptance_criteria"=>[ { "criterion_index"=>1, "criterion"=>"Coverage missing", "status"=>"unmapped" } ] }
     with_coverage_sample(sample) do
       packet = NevaehIntelligences::AcceptanceReviewPacketV7a.build(destination: "/tmp/fixture")
       assert_equal 1, packet.fetch("unverified_criteria_count")

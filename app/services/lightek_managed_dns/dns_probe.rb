@@ -13,7 +13,7 @@ module LightekManagedDns
       data = query.encode
       reply = Timeout.timeout(3) do
         Socket.tcp(address, port, connect_timeout: 2) do |socket|
-          socket.write([data.bytesize].pack("n") + data)
+          socket.write([ data.bytesize ].pack("n") + data)
           length = socket.read(2)
           raise Unavailable unless length&.bytesize == 2
           packet = socket.read(length.unpack1("n"))

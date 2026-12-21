@@ -7,8 +7,8 @@ class CommerceOrderCleanupTest < CommerceHostingTest
   CommerceHostingTest.instance_methods(false).grep(/^test_/).each { |method| undef_method(method) }
 
   def checkout(order, **values)
-    OpenStruct.new({id: order.payment_reference, status: "open", payment_status: "unpaid", currency: order.currency,
-      metadata: LightekCommerce::PaymentIdentity.metadata(order)}.merge(values))
+    OpenStruct.new({ id: order.payment_reference, status: "open", payment_status: "unpaid", currency: order.currency,
+      metadata: LightekCommerce::PaymentIdentity.metadata(order) }.merge(values))
   end
 
   def stripe_order
@@ -42,7 +42,7 @@ class CommerceOrderCleanupTest < CommerceHostingTest
       assert_raises(LightekCommerce::OrderRemoval::Invalid) { LightekCommerce::OrderRemoval.call(order) }
       refute order.reload.deleted_at?
     end
-    [:paid_at, :provisioned_at].each do |field|
+    [ :paid_at, :provisioned_at ].each do |field|
       order = order_for(product)
       order.update!(field => Time.current)
       assert_raises(LightekCommerce::OrderRemoval::Invalid) { LightekCommerce::OrderRemoval.call(order) }
@@ -60,7 +60,7 @@ class CommerceOrderCleanupTest < CommerceHostingTest
     calls = []
     Stripe::Checkout::Session.define_singleton_method(:expire) { |*args| calls << args; expired }
     Stripe::Checkout::Session.stub(:retrieve, checkout(order)) { LightekCommerce::OrderRemoval.call(order) }
-    assert_equal [["cs_cleanup", {}, {api_key: "test-key"}]], calls
+    assert_equal [ [ "cs_cleanup", {}, { api_key: "test-key" } ] ], calls
     assert order.reload.deleted_at?
     assert_equal "canceled", order.status
   ensure
@@ -68,7 +68,7 @@ class CommerceOrderCleanupTest < CommerceHostingTest
   end
 
   def test_paid_settling_unknown_and_unconfirmed_checkouts_stay_visible
-    [{payment_status: "paid"}, {status: "complete"}, {status: "unknown"}].each do |state|
+    [ { payment_status: "paid" }, { status: "complete" }, { status: "unknown" } ].each do |state|
       order = stripe_order
       Stripe::Checkout::Session.stub(:retrieve, checkout(order, **state)) do
         assert_raises(LightekCommerce::OrderRemoval::Invalid) { LightekCommerce::OrderRemoval.call(order) }
@@ -91,7 +91,7 @@ class CommerceOrderCleanupTest < CommerceHostingTest
     Stripe::Checkout::Session.stub(:retrieve, ->(*_) { raise Stripe::StripeError, "offline" }) do
       assert_raises(LightekCommerce::OrderRemoval::Invalid) { LightekCommerce::OrderRemoval.call(order) }
     end
-    Stripe::Checkout::Session.stub(:retrieve, checkout(order, metadata: {lightek_commerce_order_id: "other", lightek_site_id: order.site_id})) do
+    Stripe::Checkout::Session.stub(:retrieve, checkout(order, metadata: { lightek_commerce_order_id: "other", lightek_site_id: order.site_id })) do
       assert_raises(LightekCommerce::OrderRemoval::Invalid) { LightekCommerce::OrderRemoval.call(order) }
     end
     refute order.reload.deleted_at?
@@ -156,8 +156,8 @@ Dashboard::CommerceReturnsController.prepend_view_path(Rails.root.join("app/view
 Dashboard::CommerceReturnsController.layout false
 CLEANUP_ROUTES = ActionDispatch::Routing::RouteSet.new
 CLEANUP_ROUTES.draw do
-  instance_eval(File.readlines(Rails.root.join('config/routes.rb')).grep(%r{"/dashboard/commerce/(return-fee-policy|store-settings)"}).join)
-  instance_eval(File.readlines(Rails.root.join('config/routes.rb')).grep(%r{"/dashboard/commerce/(returns|orders/:order_id/returns[^"]*)"}).join)
+  instance_eval(File.readlines(Rails.root.join("config/routes.rb")).grep(%r{"/dashboard/commerce/(return-fee-policy|store-settings)"}).join)
+  instance_eval(File.readlines(Rails.root.join("config/routes.rb")).grep(%r{"/dashboard/commerce/(returns|orders/:order_id/returns[^"]*)"}).join)
   get "/dashboard/commerce/orders", to: "dashboard/commerce_orders#index", as: :dashboard_commerce_orders
   get "/dashboard/commerce/disputes", to: "dashboard/commerce_orders#index", as: :dashboard_commerce_disputes
   delete "/dashboard/commerce/orders", to: "dashboard/commerce_orders#bulk_destroy"
@@ -186,100 +186,100 @@ class CommerceOrderCleanupHttpTest < CommerceHostingTest
   CommerceHostingTest.instance_methods(false).grep(/^test_/).each { |method| undef_method(method) }
   def request(method, path, actor: @operator, **params)
     @http ||= ActionDispatch::Integration::Session.new(CLEANUP_APP)
-    @http.public_send(method, path, params: params, headers: {"X-Test-User" => actor&.id.to_s})
+    @http.public_send(method, path, params: params, headers: { "X-Test-User" => actor&.id.to_s })
     @http.response
   end
   def test_merchants_can_reserve_and_ship_a_replacement_from_the_dashboard
-    item = product(product_type: 'physical', billing_interval: 'one_time', track_inventory: true, inventory_quantity: 3)
+    item = product(product_type: "physical", billing_interval: "one_time", track_inventory: true, inventory_quantity: 3)
     order = order_for(item)
-    order.update!(status: 'fulfilled', paid_at: Time.current, fulfilled_at: Time.current,
-      payment_provider: 'stripe', payment_reference: 'cs_dashboard_exchange')
+    order.update!(status: "fulfilled", paid_at: Time.current, fulfilled_at: Time.current,
+      payment_provider: "stripe", payment_reference: "cs_dashboard_exchange")
     returns = LightekCommerce::MerchandiseReturns.new(order: order, actor: @operator)
-    record = returns.request!(item_id: order.items.sole.id, quantity: 1, reason: 'Replacement requested', request_key: SecureRandom.uuid)
+    record = returns.request!(item_id: order.items.sole.id, quantity: 1, reason: "Replacement requested", request_key: SecureRandom.uuid)
     returns.approve!(record.id)
-    returns.receive!(record.id, disposition: 'discarded')
+    returns.receive!(record.id, disposition: "discarded")
     base = "/dashboard/commerce/orders/#{order.id}/returns"
-    assert_includes request(:get, base, site_id: @site.id).body, 'Reserve replacement'
-    assert_equal 303, request(:post, "#{base}/#{record.id}", site_id: @site.id, operation: 'reserve_exchange', replacement: 'product').status
-    assert_equal [1, 'reserved'], [item.reload.inventory_quantity, record.reload.exchange_status]
-    assert_equal 303, request(:post, "#{base}/#{record.id}", site_id: @site.id, operation: 'ship_exchange', shipping_reference: 'BOX-42').status
-    assert_includes request(:get, base, site_id: @site.id).body, 'Shipping reference BOX-42'
+    assert_includes request(:get, base, site_id: @site.id).body, "Reserve replacement"
+    assert_equal 303, request(:post, "#{base}/#{record.id}", site_id: @site.id, operation: "reserve_exchange", replacement: "product").status
+    assert_equal [ 1, "reserved" ], [ item.reload.inventory_quantity, record.reload.exchange_status ]
+    assert_equal 303, request(:post, "#{base}/#{record.id}", site_id: @site.id, operation: "ship_exchange", shipping_reference: "BOX-42").status
+    assert_includes request(:get, base, site_id: @site.id).body, "Shipping reference BOX-42"
   end
 
   def test_store_owner_can_save_a_return_fee_rule_from_settings
-    path = '/dashboard/commerce/return-fee-policy'
-    response = request(:patch, path, site_id: @site.id, return_fee_policy: {mode: 'fixed', fixed_cents: '250'})
+    path = "/dashboard/commerce/return-fee-policy"
+    response = request(:patch, path, site_id: @site.id, return_fee_policy: { mode: "fixed", fixed_cents: "250" })
     assert_equal 303, response.status
-    assert_equal({'mode' => 'fixed', 'fixed_cents' => 250}, LightekCommerce::ReturnFeePolicy.read(@site.reload))
-    other = User.create!(role: 'super_admin', email_address: 'other-return-owner@example.test')
-    response = request(:patch, path, actor: other, site_id: @site.id, return_fee_policy: {mode: 'none'})
+    assert_equal({ "mode" => "fixed", "fixed_cents" => 250 }, LightekCommerce::ReturnFeePolicy.read(@site.reload))
+    other = User.create!(role: "super_admin", email_address: "other-return-owner@example.test")
+    response = request(:patch, path, actor: other, site_id: @site.id, return_fee_policy: { mode: "none" })
     assert_equal 403, response.status
-    assert_equal 250, LightekCommerce::ReturnFeePolicy.read(@site.reload).fetch('fixed_cents')
+    assert_equal 250, LightekCommerce::ReturnFeePolicy.read(@site.reload).fetch("fixed_cents")
   end
 
   def test_merchants_set_and_view_a_return_fee_through_the_dashboard
-    order = order_for(product(product_type: 'physical', billing_interval: 'one_time'))
-    order.update!(status: 'fulfilled', paid_at: Time.current, fulfilled_at: Time.current,
-      payment_provider: 'stripe', payment_reference: 'cs_dashboard_return_fee')
+    order = order_for(product(product_type: "physical", billing_interval: "one_time"))
+    order.update!(status: "fulfilled", paid_at: Time.current, fulfilled_at: Time.current,
+      payment_provider: "stripe", payment_reference: "cs_dashboard_return_fee")
     returns = LightekCommerce::MerchandiseReturns.new(order: order, actor: @operator)
-    record = returns.request!(item_id: order.items.sole.id, quantity: 1, reason: 'Wrong size', request_key: SecureRandom.uuid)
+    record = returns.request!(item_id: order.items.sole.id, quantity: 1, reason: "Wrong size", request_key: SecureRandom.uuid)
     base = "/dashboard/commerce/orders/#{order.id}/returns"
-    assert_includes request(:get, base, site_id: @site.id).body, 'Return fee in cents'
-    response = request(:post, "#{base}/#{record.id}", site_id: @site.id, operation: 'approve', refund_fee_cents: '125')
+    assert_includes request(:get, base, site_id: @site.id).body, "Return fee in cents"
+    response = request(:post, "#{base}/#{record.id}", site_id: @site.id, operation: "approve", refund_fee_cents: "125")
     assert_equal 303, response.status
-    assert_equal ['approved', 125], record.reload.attributes.values_at('status', 'refund_fee_cents')
-    assert_includes request(:get, base, site_id: @site.id).body, 'Return fee $1.25'
+    assert_equal [ "approved", 125 ], record.reload.attributes.values_at("status", "refund_fee_cents")
+    assert_includes request(:get, base, site_id: @site.id).body, "Return fee $1.25"
   end
 
   def test_private_return_label_upload_download_and_revocation
-    order = order_for(product(product_type: 'physical', billing_interval: 'one_time'))
-    order.update!(status: 'fulfilled', paid_at: Time.current, fulfilled_at: Time.current)
+    order = order_for(product(product_type: "physical", billing_interval: "one_time"))
+    order.update!(status: "fulfilled", paid_at: Time.current, fulfilled_at: Time.current)
     returns = LightekCommerce::MerchandiseReturns.new(order: order, actor: @operator)
-    record = returns.request!(item_id: order.items.sole.id, quantity: 1, reason: 'Wrong size', request_key: SecureRandom.uuid)
+    record = returns.request!(item_id: order.items.sole.id, quantity: 1, reason: "Wrong size", request_key: SecureRandom.uuid)
     path = "/dashboard/commerce/orders/#{order.id}/returns/#{record.id}"
     pdf = "%PDF-1.4\nlabel fixture\n%%EOF\n"
-    file = ->(contents) { Rack::Test::UploadedFile.new(StringIO.new(contents), 'application/pdf', original_filename: 'label.pdf') }
+    file = ->(contents) { Rack::Test::UploadedFile.new(StringIO.new(contents), "application/pdf", original_filename: "label.pdf") }
     upload = ->(contents, **extra) do
-      request(:post, path, site_id: @site.id, operation: 'upload_label', label_pdf: file.call(contents), **extra)
+      request(:post, path, site_id: @site.id, operation: "upload_label", label_pdf: file.call(contents), **extra)
     end
 
     assert_equal 303, upload.call(pdf).status
-    assert_empty LightekCommerce::ReturnLabel.list_for([record.reload])
+    assert_empty LightekCommerce::ReturnLabel.list_for([ record.reload ])
     returns.approve!(record.id)
-    assert_equal 303, upload.call('<html>bad</html>').status
-    assert_equal 303, upload.call(pdf, carrier: 'ups', tracking_number: 'https://bad.test').status
+    assert_equal 303, upload.call("<html>bad</html>").status
+    assert_equal 303, upload.call(pdf, carrier: "ups", tracking_number: "https://bad.test").status
     assert_equal 404, request(:get, "#{path}/label", site_id: @site.id).status
-    assert_equal 303, upload.call(pdf, carrier: 'fedex', tracking_number: '123456789012').status
+    assert_equal 303, upload.call(pdf, carrier: "fedex", tracking_number: "123456789012").status
     page = request(:get, "/dashboard/commerce/orders/#{order.id}/returns", site_id: @site.id)
     assert_equal 200, page.status
-    assert_includes page.body, 'https://www.fedex.com/fedextrack/?trknbr=123456789012'
+    assert_includes page.body, "https://www.fedex.com/fedextrack/?trknbr=123456789012"
     response = request(:get, "#{path}/label", site_id: @site.id)
     assert_equal 200, response.status
     assert_equal pdf, response.body
-    assert_includes response.headers.fetch('content-disposition'), 'attachment'
-    assert_includes response.headers.fetch('cache-control'), 'no-store'
-    assert_equal 'nosniff', response.headers.fetch('x-content-type-options')
-    foreign = DymondSite::Site.create!(tenant: @operator, host: 'return-label-other.test')
+    assert_includes response.headers.fetch("content-disposition"), "attachment"
+    assert_includes response.headers.fetch("cache-control"), "no-store"
+    assert_equal "nosniff", response.headers.fetch("x-content-type-options")
+    foreign = DymondSite::Site.create!(tenant: @operator, host: "return-label-other.test")
     assert_equal 404, request(:get, "#{path}/label", site_id: foreign.id).status
-    assert_equal 303, upload.call(pdf.sub('fixture', 'replacement')).status
+    assert_equal 303, upload.call(pdf.sub("fixture", "replacement")).status
     assert_equal 1, LightekCommerce::ReturnLabel.where(merchandise_return_id: record.id).count
     returns.cancel!(record.id)
     assert_equal 404, request(:get, "#{path}/label", site_id: @site.id).status
   end
 
   def test_return_queue_links_to_the_order_and_rejects_an_independent_store
-    order = order_for(product(product_type: 'physical', billing_interval: 'one_time'))
-    order.update!(status: 'fulfilled', paid_at: Time.current, fulfilled_at: Time.current)
+    order = order_for(product(product_type: "physical", billing_interval: "one_time"))
+    order.update!(status: "fulfilled", paid_at: Time.current, fulfilled_at: Time.current)
     return_record = LightekCommerce::MerchandiseReturns.new(order: order, actor: @operator).request!(
-      item_id: order.items.sole.id, quantity: 1, reason: 'Wrong size', request_key: SecureRandom.uuid)
-    page = request(:get, '/dashboard/commerce/returns', site_id: @site.id)
+      item_id: order.items.sole.id, quantity: 1, reason: "Wrong size", request_key: SecureRandom.uuid)
+    page = request(:get, "/dashboard/commerce/returns", site_id: @site.id)
     assert_equal 200, page.status
     assert_includes page.body, "#return-#{return_record.id}"
-    assert_includes page.headers.fetch('cache-control'), 'no-store'
+    assert_includes page.headers.fetch("cache-control"), "no-store"
     detail = request(:get, "/dashboard/commerce/orders/#{order.id}/returns", site_id: @site.id)
     assert_equal 200, detail.status
-    assert_includes detail.body, 'Wrong size'
-    foreign = DymondSite::Site.create!(tenant: @operator, host: 'return-http-other.test')
+    assert_includes detail.body, "Wrong size"
+    foreign = DymondSite::Site.create!(tenant: @operator, host: "return-http-other.test")
     assert_equal 404, request(:get, "/dashboard/commerce/orders/#{order.id}/returns", site_id: foreign.id).status
   end
 
@@ -305,7 +305,7 @@ class CommerceOrderCleanupHttpTest < CommerceHostingTest
     other = User.create!(role: "client", email_address: "other@example.com")
     foreign_site = DymondSite::Site.create!(tenant: other, host: "other.example.com")
     foreign = LightekCommerce::Order.create!(site: foreign_site, customer_email: "test@example.com")
-    assert_equal 404, request(:delete, "/dashboard/commerce/orders", site_id: @site.id, order_ids: [own.id, foreign.id]).status
+    assert_equal 404, request(:delete, "/dashboard/commerce/orders", site_id: @site.id, order_ids: [ own.id, foreign.id ]).status
     refute own.reload.deleted_at?
     refute foreign.reload.deleted_at?
     assert_equal 404, request(:delete, "/dashboard/commerce/orders/#{own.id}", actor: other, site_id: @site.id).status
@@ -317,14 +317,14 @@ class CommerceOrderCleanupHttpTest < CommerceHostingTest
     paid.update!(status: "paid", paid_at: Time.current)
     assert_equal 303, request(:delete, "/dashboard/commerce/orders", site_id: @site.id, order_ids: []).status
     refute pending.reload.deleted_at?
-    assert_equal 303, request(:delete, "/dashboard/commerce/orders", site_id: @site.id, order_ids: [pending.id, paid.id]).status
+    assert_equal 303, request(:delete, "/dashboard/commerce/orders", site_id: @site.id, order_ids: [ pending.id, paid.id ]).status
     assert pending.reload.deleted_at?
     refute paid.reload.deleted_at?
   end
   def test_role_restrictions_apply_to_deletion
     order = order_for(product)
     actor = User.create!(role: "employee", email_address: "employee@example.com")
-    [actor, nil].each do |user|
+    [ actor, nil ].each do |user|
       assert_equal 403, request(:delete, "/dashboard/commerce/orders/#{order.id}", actor: user, site_id: @site.id).status
     end
     refute order.reload.deleted_at?

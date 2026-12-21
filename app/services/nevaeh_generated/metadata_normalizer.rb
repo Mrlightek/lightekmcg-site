@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 # Review-only metadata transformation with no database or network effects.
 module NevaehGenerated
   module MetadataNormalizer

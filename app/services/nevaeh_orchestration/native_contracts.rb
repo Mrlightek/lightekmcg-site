@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module NevaehOrchestration
   # Shared by the PWA API and conversational OS; worker vocabulary has one source.
   module NativeContracts

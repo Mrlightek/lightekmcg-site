@@ -44,14 +44,14 @@ module NevaehIntelligences
         end
         raise StructuredTicket::Invalid, "Awaiting operator approval" unless authorization["authorized_actor_id"] == actor.id && authorization["authorized_revision"] == fingerprint
         reservation = SecureRandom.uuid
-        fields["nevaeh"] = {"intent_key" => StructuredTicket::CAPABILITY, "execution_status" => "dispatch_reserved",
+        fields["nevaeh"] = { "intent_key" => StructuredTicket::CAPABILITY, "execution_status" => "dispatch_reserved",
           "reservation_id" => reservation, "correlation_id" => reservation, "actor_id" => actor.id,
-          "work_order_sha256" => fingerprint, "reserved_at" => Time.current.iso8601}
+          "work_order_sha256" => fingerprint, "reserved_at" => Time.current.iso8601 }
         ticket.update!(status: "in_progress", extra_fields: fields)
         Gatekeeper.authorize_capability!(capability: StructuredTicket::CAPABILITY, subject: ticket,
-          context: {"actor" => {"type" => "User", "id" => actor.id}})
+          context: { "actor" => { "type" => "User", "id" => actor.id } })
       end
-      payload = {"ticket_id" => ticket.id, "reservation_id" => reservation}
+      payload = { "ticket_id" => ticket.id, "reservation_id" => reservation }
       receipt = Dispatch.call(intent_key: StructuredTicket::CAPABILITY, payload: payload, actor: actor,
         execute: true, correlation_id: reservation, ticket: ticket)
       ticket.with_lock do
@@ -69,7 +69,7 @@ module NevaehIntelligences
       ticket = Marlon::Ticket.find(item.subject_id)
       actor = authorize!(ticket: ticket)
       state = ticket.extra_fields.to_h.deep_stringify_keys.fetch("nevaeh")
-      expected = ["execute", {"ticket_id" => ticket.id, "reservation_id" => state.fetch("reservation_id")}]
+      expected = [ "execute", { "ticket_id" => ticket.id, "reservation_id" => state.fetch("reservation_id") } ]
       raise StructuredTicket::Invalid, "Structured work item binding mismatch" unless item.correlation_id == state["reservation_id"] && item.args == expected && (state["work_item_id"].blank? || state["work_item_id"].to_s == item.id.to_s)
       actor
     end
@@ -95,15 +95,15 @@ module NevaehIntelligences
           output = receipt ? receipt.fetch("output") : StructuredActions.perform(step["action"], inputs, actor: actor, ticket: ticket)
           StructuredActions.verify!(step["action"], inputs, output, actor: actor)
           unless receipt
-            completed[step["id"]] = {"status" => "verified", "inputs" => inputs, "output" => output, "verified_at" => Time.current.iso8601}
+            completed[step["id"]] = { "status" => "verified", "inputs" => inputs, "output" => output, "verified_at" => Time.current.iso8601 }
             ticket.update!(extra_fields: fields)
-            ticket.log!(action: "nevaeh_section_verified", detail: {"section_id" => step["id"], "action" => step["action"], "output" => output}.to_json)
+            ticket.log!(action: "nevaeh_section_verified", detail: { "section_id" => step["id"], "action" => step["action"], "output" => output }.to_json)
           end
         end
       end
       ticket.with_lock do
         fields = ticket.extra_fields.to_h.deep_stringify_keys
-        return {"verified" => true, "ticket_id" => ticket.id} if fields.dig("nevaeh", "execution_status") == "verified"
+        return { "verified" => true, "ticket_id" => ticket.id } if fields.dig("nevaeh", "execution_status") == "verified"
         completed = fields.fetch("nevaeh_structured").fetch("steps")
         order.fetch("inputs").fetch("sections").each do |step|
           receipt = completed.fetch(step["id"])
@@ -112,13 +112,13 @@ module NevaehIntelligences
         article = Gatekeeper::LessonService.record!(key: "nevaeh-structured-ticket-#{ticket.id}", title: "Verified structured procedure: #{ticket.title}",
           capability: StructuredTicket::CAPABILITY, symptom: ticket.title, cause: "Structured action request",
           remediation: JSON.generate(order.fetch("inputs")), verification: JSON.generate(completed),
-          metadata: {"source_ticket_id" => ticket.id, "nevaeh_capability" => StructuredTicket::CAPABILITY, "auto_executable" => false})
-        fields.fetch("nevaeh").merge!("execution_status" => "verified", "knowledge_article_id" => article.id, "verification" => {"sections" => completed, "verified_at" => Time.current.iso8601})
+          metadata: { "source_ticket_id" => ticket.id, "nevaeh_capability" => StructuredTicket::CAPABILITY, "auto_executable" => false })
+        fields.fetch("nevaeh").merge!("execution_status" => "verified", "knowledge_article_id" => article.id, "verification" => { "sections" => completed, "verified_at" => Time.current.iso8601 })
         fields["nevaeh_backlog"] = fields.fetch("nevaeh_backlog", {}).merge("status" => "verified_resolved", "blockers" => [], "implementation_verified" => true)
         ticket.update!(status: "resolved", resolved_at: Time.current, extra_fields: fields)
-        ticket.log!(action: "nevaeh_structured_verified_and_resolved", detail: {"section_count" => completed.size, "knowledge_article_id" => article.id}.to_json)
+        ticket.log!(action: "nevaeh_structured_verified_and_resolved", detail: { "section_count" => completed.size, "knowledge_article_id" => article.id }.to_json)
       end
-      {"verified" => true, "ticket_id" => ticket.id}
+      { "verified" => true, "ticket_id" => ticket.id }
     end
 
     def resume!(ticket:, actor:, explicit: false)
@@ -147,10 +147,10 @@ module NevaehIntelligences
         ticket.update!(extra_fields: fields)
         Gatekeeper.authorize_capability!(capability: StructuredTicket::CAPABILITY, subject: ticket)
         item.update!(status: "queued", error: nil)
-        ticket.log!(action: "nevaeh_structured_resumed", detail: {"work_item_id" => item.id, "retry" => count + 1}.to_json, actor: actor)
+        ticket.log!(action: "nevaeh_structured_resumed", detail: { "work_item_id" => item.id, "retry" => count + 1 }.to_json, actor: actor)
       end
       DymondDispatch::PerformWorkItemJob.set(queue: item.queue).perform_later(item.id)
-      {"work_item_id" => item.id}
+      { "work_item_id" => item.id }
     end
 
     def reconcile!(ticket:)
@@ -178,7 +178,7 @@ module NevaehIntelligences
         rescue StructuredTicket::Invalid
           ticket.with_lock do
             data = ticket.extra_fields.to_h.deep_stringify_keys
-            data["nevaeh_backlog"] = data.fetch("nevaeh_backlog", {}).merge("status" => "escalated", "blockers" => [item.error.to_s.presence || "Structured execution failed; retry limit reached"])
+            data["nevaeh_backlog"] = data.fetch("nevaeh_backlog", {}).merge("status" => "escalated", "blockers" => [ item.error.to_s.presence || "Structured execution failed; retry limit reached" ])
             ticket.update!(extra_fields: data)
           end
           return "failed"

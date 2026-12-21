@@ -5,7 +5,7 @@ module LightekConnect
     EDIT_DESTINATION = "/dashboard/website/designs"
     INSTANCE_DESTINATION = "/dashboard"
     RELEASE_DESTINATIONS = %w[list stage review deploy rollback].to_h do |action|
-      [action, "/internal/agency-website-releases/#{action}"]
+      [ action, "/internal/agency-website-releases/#{action}" ]
     end.freeze
 
     def self.authorize!(actor, site)

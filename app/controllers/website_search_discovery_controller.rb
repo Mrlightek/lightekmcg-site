@@ -8,7 +8,7 @@ class WebsiteSearchDiscoveryController < ApplicationController
   rescue_from(ActiveRecord::RecordNotFound) { head :not_found }
 
   def robots
-    content = ["User-agent: *", "Disallow:", "Sitemap: #{LightekGrowth::SearchDiscovery.sitemap_url(@site)}"]
+    content = [ "User-agent: *", "Disallow:", "Sitemap: #{LightekGrowth::SearchDiscovery.sitemap_url(@site)}" ]
     render plain: content.join("\n") + "\n"
   end
 
@@ -34,7 +34,7 @@ class WebsiteSearchDiscoveryController < ApplicationController
   def each_public_url
     discovery = LightekGrowth::SearchDiscovery
     remaining = discovery::SITEMAP_LIMIT
-    @site.pages.published.where.not(slug: [nil, ""]).select(:id, :slug).limit(remaining).find_each do |page|
+    @site.pages.published.where.not(slug: [ nil, "" ]).select(:id, :slug).limit(remaining).find_each do |page|
       yield discovery.canonical_page(@site, page.slug)
       remaining -= 1
     end

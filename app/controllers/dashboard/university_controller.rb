@@ -37,7 +37,7 @@ class Dashboard::UniversityController < ApplicationController
       unless LightekUniversity::Canonical.sha256(bytes) == input.fetch("sha256")
         raise LightekUniversity::ConfigurationError, "The starter file for #{path} does not match the lab manifest"
       end
-      [path, bytes.force_encoding(Encoding::UTF_8)]
+      [ path, bytes.force_encoding(Encoding::UTF_8) ]
     end
     render json: manifest.data.slice("lab_id", "lab_version", "rubric", "telemetry_gates").merge(
       starter_inputs: starters, pass_score: LightekUniversity::Rubric::PASS_SCORE,

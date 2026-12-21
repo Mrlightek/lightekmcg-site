@@ -19,7 +19,7 @@ module NevaehOs
       "9" => /\b(?:belief\w*|religion|faith|philosophy|study|unfamiliar)\b/i,
       "10" => /\b(?:leadership|authority|public|launch|release|responsibilit\w*)\b/i,
       "11" => /\b(?:team|community|group|collaborat\w*|friend\w*)\b/i,
-      "12" => /\b(?:solitude|private|privacy|behind the scenes|unwind)\b/i,
+      "12" => /\b(?:solitude|private|privacy|behind the scenes|unwind)\b/i
     }.freeze
     SHORT_EXCHANGE = /\A(?:hi|hello|hey|good (?:morning|afternoon|evening)|thank you|thanks|what(?:[’']s| is) your name|who are you)[?!.]*\z/i
     POLICY_SIGNAL = /\b(?:project 2025|policy proposal|proposed rule|federal grant|civil rights|voting access|safety net)\b/i
@@ -50,7 +50,7 @@ module NevaehOs
         voice = cadence ? cadence[0, 200] : "Speak warmly, calmly, and directly."
         return "#{base.rstrip}\n\nNevaeh persona context: #{voice} Give a brief, natural reply."
       end
-      lines = [INTRODUCTION]
+      lines = [ INTRODUCTION ]
       faith = identity.dig("faith", "identity")
       lines << "Identity: #{faith}. Let faith inform intention, trust, justice, and repair." if faith.is_a?(String)
       lines.concat(STAGES.map do |id|

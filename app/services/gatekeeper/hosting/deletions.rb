@@ -15,7 +15,7 @@ module Gatekeeper
             raise Access::Denied, "A shared server requires a super administrator to delete it" if
               GatekeeperApplicationLaunch.where(gatekeeper_node: node).where.not(owner: actor).where.not(status: "deleted").exists? ||
               GatekeeperHostedApplication.where(gatekeeper_node: node).where.not(owner: actor).where.not(status: "deleted").exists? ||
-              GatekeeperInstallation.where(gatekeeper_node: node).where.not(account_id: [nil, actor.id]).exists?
+              GatekeeperInstallation.where(gatekeeper_node: node).where.not(account_id: [ nil, actor.id ]).exists?
           end
           request = ProvisioningRequest.where(gatekeeper_node: node).order(:id).last
           provider = node.compute_provider || request&.compute_provider
@@ -34,8 +34,8 @@ module Gatekeeper
       end
 
       def self.binding(node, provider)
-        {"resource_id" => node.provider_resource_id.to_s, "provider_id" => node.compute_provider_id || provider.id,
-          "owner_id" => node.owner_id, "owner_type" => node.owner_type}
+        { "resource_id" => node.provider_resource_id.to_s, "provider_id" => node.compute_provider_id || provider.id,
+          "owner_id" => node.owner_id, "owner_type" => node.owner_type }
       end
 
       def self.execute!(request:, actor:)

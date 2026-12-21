@@ -31,7 +31,7 @@ module Studio
         if root.expand_path == Rails.root.expand_path
           Studio::Blueprint::Registrar.call(blueprint: blueprint)
         end
-        {"blueprint" => blueprint, "artifacts" => artifacts}
+        { "blueprint" => blueprint, "artifacts" => artifacts }
       end
 
       private
@@ -69,7 +69,7 @@ module Studio
       end
 
       def artifact(type, path)
-        {"artifact_type" => type, "path" => path}
+        { "artifact_type" => type, "path" => path }
       end
 
       def content_for(type, artifacts)

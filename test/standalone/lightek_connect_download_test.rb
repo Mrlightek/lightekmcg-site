@@ -36,7 +36,7 @@ class LightekConnectDownloadTest < ActionController::TestCase
   end
 
   def test_client_and_anonymous_users_cannot_download
-    [User.create!(role: "client"), nil].each do |actor|
+    [ User.create!(role: "client"), nil ].each do |actor|
       @controller.current_user = actor
       get :wordpress_download
       assert_response :forbidden

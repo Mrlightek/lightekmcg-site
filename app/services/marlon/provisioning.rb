@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module Marlon
   # What happens when a Purchase is paid: build the manifest, submit the
   # provision to dispatch (builds queue). One image, capabilities by manifest.
@@ -43,7 +44,7 @@ module Marlon
           kind: "provision",
           subject: purchase,
           handler: "Marlon::ProvisionHandler",
-          args: [manifest],
+          args: [ manifest ],
           queue: "builds",
           priority: 2,
           dispositions: [

@@ -1,5 +1,5 @@
-require 'json'
-require 'time'
+require "json"
+require "time"
 
 module ScreenplayEngine
   class SubtitleGenerator
@@ -22,7 +22,7 @@ module ScreenplayEngine
         start_frame = line[:start_frame]
         # Calculate duration based on word count (minimum 36 frames)
         word_count = line[:text].split.size
-        duration_frames = [word_count * 6, 36].max 
+        duration_frames = [ word_count * 6, 36 ].max
         end_frame = start_frame + duration_frames
 
         start_timecode = frame_to_srt_time(start_frame, fps)

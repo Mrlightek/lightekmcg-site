@@ -21,9 +21,9 @@ class GatekeeperWebsiteDnsPublicationTest < ActiveSupport::TestCase
     verified = false
     fake = Object.new
     fake.define_singleton_method(:verify_access!) { verified = true }
-    stub_method(Godaddy::DnsService, :zones, -> { ["example.test", "clients.example.test"] }) do
+    stub_method(Godaddy::DnsService, :zones, -> { [ "example.test", "clients.example.test" ] }) do
       stub_method(Godaddy::DnsService, :new, ->(**options) {
-        assert_equal({zone: "clients.example.test"}, options)
+        assert_equal({ zone: "clients.example.test" }, options)
         fake
       }) do
         Gatekeeper::WebsiteDnsPublication.preflight!(hostname: "demo.clients.example.test")
@@ -52,12 +52,12 @@ class GatekeeperWebsiteDnsPublicationTest < ActiveSupport::TestCase
 
   test "does not duplicate an existing matching A record" do
     fake = Object.new
-    fake.define_singleton_method(:records) { [{ "id" => "r1", "name" => "client-1", "type" => "A", "data" => "8.8.8.8" }] }
+    fake.define_singleton_method(:records) { [ { "id" => "r1", "name" => "client-1", "type" => "A", "data" => "8.8.8.8" } ] }
     fake.define_singleton_method(:create_record!) { |_| flunk "duplicate DNS record" }
     fake.define_singleton_method(:update_record!) { |_, _| flunk "unnecessary DNS update" }
-    stub_method(Godaddy::DnsService, :zones, -> { ["lightekmcg.com"] }) do
+    stub_method(Godaddy::DnsService, :zones, -> { [ "lightekmcg.com" ] }) do
       stub_method(Godaddy::DnsService, :new, ->(**) { fake }) do
-        stub_method(Resolv, :getaddresses, ->(*) { ["8.8.8.8"] }) do
+        stub_method(Resolv, :getaddresses, ->(*) { [ "8.8.8.8" ] }) do
           result = Gatekeeper::WebsiteDnsPublication.call!(hostname: "client-1.lightekmcg.com", ipv4: "8.8.8.8")
           assert_equal true, result.fetch("verified")
         end

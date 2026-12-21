@@ -39,14 +39,14 @@ module LightekDesign
 
       entries = archive.entries.filter_map do |entry|
         parts = entry.name.delete_suffix("/").split("/", -1)
-        unsafe = entry.name.include?("\\") || parts.any? { |part| part.in?(["", ".", ".."]) } || entry.symlink?
+        unsafe = entry.name.include?("\\") || parts.any? { |part| part.in?([ "", ".", ".." ]) } || entry.symlink?
         raise ArgumentError, "Use plain files and a single folder inside the ZIP." if unsafe
         next if entry.directory? || parts.first == "__MACOSX" || parts.last.in?(%w[.DS_Store README.md README.txt])
 
         unless parts.size <= 2 && parts.last.match?(FILE_NAME) && entry.file?
           raise ArgumentError, "Include only HTML pages and one CSS file. Use hosted URLs for images and media."
         end
-        [entry, parts]
+        [ entry, parts ]
       end
       folders = entries.map { |_, parts| parts[0...-1] }.uniq
       raise ArgumentError, "Keep all HTML and CSS files together in one folder." if folders.size > 1

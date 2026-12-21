@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 class StudioEditorExportJob < ApplicationJob
   queue_as :studio
   def perform(id)
@@ -29,9 +30,9 @@ class StudioEditorExportJob < ApplicationJob
         end
         File.write(File.join(root, "project.json"), document.to_json)
         command = if Rails.env.production?
-          Studio::MediaProcess.container(["node", "/opt/lightek-editors/movie-render.cjs", "/work"], root: root, image: Studio::NativeBlender::Runtime.image(:media))
+          Studio::MediaProcess.container([ "node", "/opt/lightek-editors/movie-render.cjs", "/work" ], root: root, image: Studio::NativeBlender::Runtime.image(:media))
         else
-          [ENV.fetch("STUDIO_NODE_BINARY", "node"), Rails.root.join("docker/studio-media/movie-render.cjs").to_s, root]
+          [ ENV.fetch("STUDIO_NODE_BINARY", "node"), Rails.root.join("docker/studio-media/movie-render.cjs").to_s, root ]
         end
         Studio::MediaProcess.run!(command, timeout: 900, cancel_if: -> { operation.reload.status == "cancelled" })
         output = File.join(root, "output/video.mp4")

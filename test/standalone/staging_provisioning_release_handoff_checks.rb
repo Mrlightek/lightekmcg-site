@@ -45,7 +45,7 @@ class StagingProvisioningDashboardChecks
     post "/dashboard/release_assurance/#{candidate.id}/publish", params: { authenticity_token: csrf_token,
       reviewed_revision: candidate.source_sha }
     assert_response :see_other
-    assert_equal [candidate.id, true], ApplicationJob.queue_adapter.enqueued_jobs.last.fetch(:args)
+    assert_equal [ candidate.id, true ], ApplicationJob.queue_adapter.enqueued_jobs.last.fetch(:args)
   ensure
     ENV["LIGHTEK_RELEASE_ASSURANCE_RUNNER"] = old_runner
     ApplicationJob.queue_adapter.enqueued_jobs.clear
@@ -109,11 +109,11 @@ class StagingProvisioningDashboardChecks
     assert_equal approved_expiry, environment.expires_at
     assert_equal 2400, environment.budget_cents
     assert_equal "prepared", environment.state
-    assert_equal ["prepared", "approved", "attached to candidate #{candidate.id}"], audit_actions(request.reload)
+    assert_equal [ "prepared", "approved", "attached to candidate #{candidate.id}" ], audit_actions(request.reload)
     assert_empty ApplicationJob.queue_adapter.enqueued_jobs
 
     staging = ReleaseAssurance::Staging.new(environment, @operator)
-    assert_equal ["lightekmcg.com", "batch-d-msp-r1.staging"], staging.send(:dns_target!)
+    assert_equal [ "lightekmcg.com", "batch-d-msp-r1.staging" ], staging.send(:dns_target!)
     ENV["GODADDY_DOMAINS"] = "lightekmcg.com,staging.lightekmcg.com"
     assert_raises(ReleaseAssurance::Policy::Denied) { staging.send(:dns_target!) }
     ENV["GODADDY_DOMAINS"] = "lightekmcg.com"
@@ -125,7 +125,7 @@ class StagingProvisioningDashboardChecks
       job = ApplicationJob.queue_adapter.enqueued_jobs.sole
       assert_equal ReleaseAssurance::DeploymentJob, job.fetch(:job)
       assert_equal "release_assurance", job.fetch(:queue)
-      assert_equal [environment.id], job.fetch(:args)
+      assert_equal [ environment.id ], job.fetch(:args)
       assert_nil request.reload.gatekeeper_node_id
       assert_raises(ReleaseAssurance::Policy::Denied) { ReleaseAssurance::DeploymentJob.perform_now(environment.id) }
       assert_equal "approved", environment.reload.state
@@ -136,7 +136,7 @@ class StagingProvisioningDashboardChecks
       raise ReleaseAssurance::Source::Invalid unless sha == imported_sha && ref == "release-candidates/#{publication_key}"
       block.call(Dir.pwd)
     end
-    staging.define_singleton_method(:preflight!) {}
+    staging.define_singleton_method(:preflight!) { }
     allocation = lambda do |request:, requested_by:, staging:|
       assert_equal environment.provisioning_request, request
       assert_equal @operator.email_address, requested_by
@@ -145,8 +145,8 @@ class StagingProvisioningDashboardChecks
     end
     ReleaseAssurance::Staging.stub(:new, staging) do
       ReleaseAssurance::Source.stub(:new, source) do
-        Open3.stub(:capture3, ["", "", Struct.new(:success?).new(true)]) do
-          LightekVault::Service.stub(:checkout!, ->(**) { {"owner_password" => +"fixture-owner-password"} }) do
+        Open3.stub(:capture3, [ "", "", Struct.new(:success?).new(true) ]) do
+          LightekVault::Service.stub(:checkout!, ->(**) { { "owner_password" => +"fixture-owner-password" } }) do
             Gatekeeper::WebsiteDnsPublication.stub(:preflight!, true) do
               Gatekeeper::Compute::ProvisioningExecutionService.stub(:call, allocation) do
                 ReleaseAssurance::DeploymentJob.perform_now(environment.id)
@@ -200,7 +200,7 @@ class StagingProvisioningDashboardChecks
     assert_raises(ReleaseAssurance::Policy::Denied) { staging.remote_worker.verify_node! }
     node.update!(ssh_port: 22)
 
-    staging.define_singleton_method(:preflight!) {}
+    staging.define_singleton_method(:preflight!) { }
     worker = staging.remote_worker
     worker.define_singleton_method(:preflight!) { raise ReleaseAssurance::Policy::Denied, "Fixture worker preflight failed" }
     staging.stub(:remote_worker, worker) do
@@ -214,13 +214,13 @@ class StagingProvisioningDashboardChecks
       ssh_port: 22, ssh_user: "root", provider_resource_id: "3210", owner: request.owner,
       compute_provider_id: request.compute_provider_id, metadata: {})
     allocation = GatekeeperOperation.create!(gatekeeper_node: node, capability: "provision_compute_node",
-      status: "succeeded", result: {"gatekeeper_node_id" => target.id})
+      status: "succeeded", result: { "gatekeeper_node_id" => target.id })
     failed = GatekeeperOperation.create!(gatekeeper_node: target, capability: "deploy_website",
-      status: "failed", requested_by: @operator.email_address, parameters: {"domain" => HOSTNAME})
+      status: "failed", requested_by: @operator.email_address, parameters: { "domain" => HOSTNAME })
     zone, name = staging.send(:dns_target!)
     request.update!(gatekeeper_node: target, gatekeeper_operation: allocation, execution_status: "succeeded",
       metadata: request.metadata.merge("provider_resource_id" => target.provider_resource_id,
-        "staging_dns_record" => {"zone" => zone, "name" => name, "record_id" => "123", "ipv4" => target.ip_address}))
+        "staging_dns_record" => { "zone" => zone, "name" => name, "record_id" => "123", "ipv4" => target.ip_address }))
 
     retry_staging = ReleaseAssurance::Staging.new(environment, @operator)
     assert_raises(ReleaseAssurance::Policy::Denied) do
@@ -229,8 +229,8 @@ class StagingProvisioningDashboardChecks
     assert_equal "Fixture worker preflight failed", environment.reload.failure
     assert_equal "failed", environment.state
 
-    dns = Struct.new(:records).new([{"id" => "123", "type" => "A", "name" => name, "data" => target.ip_address}])
-    retry_staging.define_singleton_method(:staging_dns) { [dns, name] }
+    dns = Struct.new(:records).new([ { "id" => "123", "type" => "A", "name" => name, "data" => target.ip_address } ])
+    retry_staging.define_singleton_method(:staging_dns) { [ dns, name ] }
     worker.define_singleton_method(:preflight!) { true }
     deploy = lambda do |actor:, request:, domain:, staging:, existing_node_id:|
       assert_equal target.id, existing_node_id
@@ -246,7 +246,7 @@ class StagingProvisioningDashboardChecks
       staging.publish_dns!(target)
       raise Gatekeeper::WebsiteDeployment::InstallFailed, "Fixture existing-node install failed"
     end
-    Resolv.stub(:getaddresses, [target.ip_address]) do
+    Resolv.stub(:getaddresses, [ target.ip_address ]) do
       Gatekeeper::Compute::LinodeCatalogService.stub(:call, CATALOG) do
         Gatekeeper::WebsiteDeployment.stub(:provision_and_run!, deploy) do
           retry_staging.stub(:remote_worker, worker) do
@@ -267,7 +267,7 @@ class StagingProvisioningDashboardChecks
     successor = ReleaseAssurance::Candidate.create!(name: "Successor", profile: "msp", state: "published",
       operator: @operator, source_sha: "d" * 40, publication_key: SecureRandom.uuid)
     successor_staging = ReleaseAssurance::Staging.new(environment, @operator)
-    successor_staging.define_singleton_method(:staging_dns) { [dns, name] }
+    successor_staging.define_singleton_method(:staging_dns) { [ dns, name ] }
     expires_at = environment.expires_at
     tester = ReleaseAssurance::Tester.create!(operator: @operator, name: "Synthetic tester", email: "tester@example.test",
       platform: "linux", device_profile: "Disposable fixture", consented_at: Time.current)
@@ -281,7 +281,7 @@ class StagingProvisioningDashboardChecks
       successor_staging.advance!(candidate: successor, previous_revision: candidate.source_sha, provider_resource_id: "3210")
     end
     assignment.update!(account_revoked_at: Time.current)
-    Resolv.stub(:getaddresses, [target.ip_address]) do
+    Resolv.stub(:getaddresses, [ target.ip_address ]) do
       assert_raises(ReleaseAssurance::Policy::Denied) do
         successor_staging.advance!(candidate: successor, previous_revision: candidate.source_sha, provider_resource_id: "999")
       end
@@ -295,8 +295,8 @@ class StagingProvisioningDashboardChecks
     assert_equal expires_at, environment.expires_at
     assert_equal "approved", environment.state
     next_staging = ReleaseAssurance::Staging.new(environment, @operator)
-    next_staging.define_singleton_method(:staging_dns) { [dns, name] }
-    Resolv.stub(:getaddresses, [target.ip_address]) do
+    next_staging.define_singleton_method(:staging_dns) { [ dns, name ] }
+    Resolv.stub(:getaddresses, [ target.ip_address ]) do
       Gatekeeper::Compute::LinodeCatalogService.stub(:call, CATALOG) do
         Gatekeeper::WebsiteDeployment.stub(:provision_and_run!, deploy) do
           next_staging.stub(:remote_worker, worker) { forbid_execution { next_staging.deploy! } }
@@ -313,7 +313,7 @@ class StagingProvisioningDashboardChecks
     environment.update!(failure: "Website deployment failed; worker step: verification; operation #{verification.id}")
     recovery = ReleaseAssurance::Candidate.create!(name: "Recovery", profile: "msp", state: "published",
       operator: @operator, source_sha: "e" * 40, publication_key: SecureRandom.uuid)
-    Resolv.stub(:getaddresses, [target.ip_address]) do
+    Resolv.stub(:getaddresses, [ target.ip_address ]) do
       assert_raises(ReleaseAssurance::Policy::Denied) do
         next_staging.advance!(candidate: recovery, previous_revision: successor.source_sha,
           provider_resource_id: "3210", failed_operation: failed)
@@ -328,8 +328,8 @@ class StagingProvisioningDashboardChecks
     assert_equal "approved", environment.state
     assert_equal true, request.reload.metadata.fetch("staging_successor").fetch("failed_verification")
     recovery_staging = ReleaseAssurance::Staging.new(environment, @operator)
-    recovery_staging.define_singleton_method(:staging_dns) { [dns, name] }
-    Resolv.stub(:getaddresses, [target.ip_address]) do
+    recovery_staging.define_singleton_method(:staging_dns) { [ dns, name ] }
+    Resolv.stub(:getaddresses, [ target.ip_address ]) do
       Gatekeeper::Compute::LinodeCatalogService.stub(:call, CATALOG) do
         Gatekeeper::WebsiteDeployment.stub(:provision_and_run!, deploy) do
           recovery_staging.stub(:remote_worker, worker) { forbid_execution { recovery_staging.deploy! } }
@@ -361,25 +361,24 @@ class StagingProvisioningDashboardChecks
     dns = Object.new
     def dns.records = []
     def dns.create_record!(attributes) = attributes.merge("recordId" => "dns-42")
-    target = ["lightekmcg.com", "batch-d-msp-r1.staging"]
+    target = [ "lightekmcg.com", "batch-d-msp-r1.staging" ]
     args = { hostname: HOSTNAME, ipv4: "8.8.4.4", replace: false, expected_target: target }
 
     Godaddy::DnsService.stub(:new, dns) do
-      Resolv.stub(:getaddresses, ["8.8.4.4"]) do
+      Resolv.stub(:getaddresses, [ "8.8.4.4" ]) do
         result = Gatekeeper::WebsiteDnsPublication.call!(**args) do |receipt|
-          assert_equal({"zone" => target.first, "name" => target.last, "record_id" => "dns-42", "ipv4" => "8.8.4.4"}, receipt)
+          assert_equal({ "zone" => target.first, "name" => target.last, "record_id" => "dns-42", "ipv4" => "8.8.4.4" }, receipt)
         end
         assert result.fetch("verified")
       end
-      dns.stub(:records, [{"name" => target.last, "type" => "CNAME"}]) do
+      dns.stub(:records, [ { "name" => target.last, "type" => "CNAME" } ]) do
         assert_raises(Gatekeeper::WebsiteDnsPublication::Conflict) do
           Gatekeeper::WebsiteDnsPublication.call!(**args) { flunk "unexpected DNS write" }
         end
       end
       assert_raises(Gatekeeper::WebsiteDnsPublication::Conflict) do
-        Gatekeeper::WebsiteDnsPublication.call!(**args.merge(expected_target: ["example.com", target.last]))
+        Gatekeeper::WebsiteDnsPublication.call!(**args.merge(expected_target: [ "example.com", target.last ]))
       end
     end
   end
-
 end

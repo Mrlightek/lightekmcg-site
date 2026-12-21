@@ -1,8 +1,9 @@
 # frozen_string_literal: true
+
 module LightekCommerce
   module Installations
     def self.instance_orders
-      Order.where.not(purpose: "subscription_renewal").or(Order.where(purpose: nil)).visible.joins(items: :product).where(lightek_commerce_products: {product_type: "lightek_instance"}).distinct
+      Order.where.not(purpose: "subscription_renewal").or(Order.where(purpose: nil)).visible.joins(items: :product).where(lightek_commerce_products: { product_type: "lightek_instance" }).distinct
     end
 
     def self.scope_for(actor, operator: false)
@@ -47,14 +48,14 @@ module LightekCommerce
       purchase = LightekPwa::Purchase.find_by(order_id: order.id)
       return false unless purchase
       backend = LightekPwa::MemberBackend.find_by(site_id: purchase.site_id, user_id: purchase.user_id)
-      backend && backend.status != 'dedicated_ready'
+      backend && backend.status != "dedicated_ready"
     end
 
     def self.summary(order)
       request = ProvisioningRequest.find_by(id: order.provisioning_request_id)
       node = request&.gatekeeper_node
-      receipt = node&.metadata.to_h&.fetch('website_deployment_receipts', {})&.fetch(hostname(order), nil) ||
-        node&.metadata.to_h&.fetch('website_deployment', {}) || {}
+      receipt = node&.metadata.to_h&.fetch("website_deployment_receipts", {})&.fetch(hostname(order), nil) ||
+        node&.metadata.to_h&.fetch("website_deployment", {}) || {}
       state = if !order.paid_at? || !%w[paid fulfilled].include?(order.status)
         order.status == "pending_payment" ? "awaiting_payment" : order.status
       else
@@ -70,7 +71,7 @@ module LightekCommerce
         hostname: hostname(order), url: ready?(order) && !moving ? "https://#{hostname(order)}" : nil,
         allocated: node.present?, provisioned_at: order.provisioned_at&.iso8601,
         dns_record: dns_record,
-        owner_onboarding_required_at_install: receipt.dig('health', 'owner_onboarding_required') == true,
+        owner_onboarding_required_at_install: receipt.dig("health", "owner_onboarding_required") == true,
         retryable: order.paid_at? && %w[paid fulfilled].include?(order.status) && !order.provisioned_at? && %w[failed awaiting_dns].include?(state)
       }
     end

@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module Employee
   class ProjectsController < Employee::ApplicationController
     before_action :set_project, only: %i[show edit update]

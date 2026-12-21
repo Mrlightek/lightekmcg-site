@@ -22,12 +22,12 @@ class GatekeeperDeletedNodeReconciliationTest < ActiveSupport::TestCase
     @request = ProvisioningRequest.create!(owner: @owner, gatekeeper_node: @node,
       compute_provider: @provider, approval_status: "auto_approved",
       execution_status: "succeeded", requested_node_count: 1,
-      metadata: {"allocation_attempted" => true, "provider_resource_id" => "12345"})
+      metadata: { "allocation_attempted" => true, "provider_resource_id" => "12345" })
   end
 
   test "existing provider node stays attached" do
     adapter = Object.new
-    adapter.define_singleton_method(:node) { |_| {"id" => 12345} }
+    adapter.define_singleton_method(:node) { |_| { "id" => 12345 } }
     stub_method(@request, :compute_adapter, ->(**) { adapter }) do
       assert_equal false, Gatekeeper::Compute::DeletedNodeReconciliation.call!(
         request: @request, requested_by: "operator@example.test")

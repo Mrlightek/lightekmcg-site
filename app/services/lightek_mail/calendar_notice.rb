@@ -37,7 +37,7 @@ module LightekMail
       return [] unless part.mime_type == "text/calendar" || part.filename.to_s.downcase.end_with?(".ics")
       return [] if part.body.raw_source.bytesize > MAX_BYTES * 2
 
-      [part]
+      [ part ]
     end
 
     def parse_part(part, attendee)
@@ -69,8 +69,8 @@ module LightekMail
       stamp = Time.strptime(stamp_line.split(":", 2).last, "%Y%m%dT%H%M%S%Z").utc
       return if stamp.year < 1900 || stamp > 10.minutes.from_now
 
-      notice = {"uid" => uid, "organizer" => organizer, "attendee" => attendee, "method" => method,
-        "sequence" => sequence_text.to_i, "stamp" => stamp.iso8601}
+      notice = { "uid" => uid, "organizer" => organizer, "attendee" => attendee, "method" => method,
+        "sequence" => sequence_text.to_i, "stamp" => stamp.iso8601 }
       return notice if method == "CANCEL"
 
       period = event_period(event)
@@ -102,12 +102,12 @@ module LightekMail
         when "BEGIN"
           component = line.split(":", 2).last.to_s.upcase
           return if stack.size >= 4 || (stack.empty? && component != "VCALENDAR")
-          count += 1 if stack == ["VCALENDAR"] && component == "VEVENT"
+          count += 1 if stack == [ "VCALENDAR" ] && component == "VEVENT"
           stack << component
         when "END"
           return unless stack.pop == line.split(":", 2).last.to_s.upcase
         when "METHOD"
-          next unless stack == ["VCALENDAR"]
+          next unless stack == [ "VCALENDAR" ]
           return if method
           method = line.split(":", 2).last.to_s.upcase
         else
@@ -121,9 +121,9 @@ module LightekMail
       end
       return unless stack.empty? && count == 1 && METHODS.include?(method) && (REQUIRED - properties.keys).empty?
 
-      serialized = ["BEGIN:VCALENDAR", "VERSION:2.0", "METHOD:#{method}", "BEGIN:VEVENT",
-        *properties.values.flatten, "END:VEVENT", "END:VCALENDAR"].join("\r\n")
-      [method, serialized, properties]
+      serialized = [ "BEGIN:VCALENDAR", "VERSION:2.0", "METHOD:#{method}", "BEGIN:VEVENT",
+        *properties.values.flatten, "END:VEVENT", "END:VCALENDAR" ].join("\r\n")
+      [ method, serialized, properties ]
     end
 
     def event_period(event)
@@ -141,7 +141,7 @@ module LightekMail
       elsif event.duration
         duration = event.duration
         return unless duration.is_a?(Icalendar::Values::Duration)
-        return if duration.past? || (all_day && [duration.hours, duration.minutes, duration.seconds].any?(&:positive?))
+        return if duration.past? || (all_day && [ duration.hours, duration.minutes, duration.seconds ].any?(&:positive?))
         return if duration.weeks > 520 || duration.days > 3660 || duration.hours > 87_840 ||
           duration.minutes > 5_270_400 || duration.seconds > 316_224_000
 
@@ -157,7 +157,7 @@ module LightekMail
       return unless end_at && start_at.year.between?(1900, 9998) && end_at.year.between?(1900, 9998) &&
         end_at >= start_at && (!all_day || end_at > start_at)
 
-      {"starts_at" => start_at.iso8601, "ends_at" => end_at.iso8601, "all_day" => all_day}
+      { "starts_at" => start_at.iso8601, "ends_at" => end_at.iso8601, "all_day" => all_day }
     end
 
     def calendar_time(value)

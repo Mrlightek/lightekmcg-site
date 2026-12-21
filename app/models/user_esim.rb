@@ -11,7 +11,7 @@ class UserEsim < ApplicationRecord
   CARRIER_STATES = %w[registering enabling enabled disabling disabled data_limit_exceeded setting_standby standby unauthorized_imei].freeze
 
   belongs_to :user
-  self.filter_attributes += [:lpa_activation_code]
+  self.filter_attributes += [ :lpa_activation_code ]
 
   validates :request_key, :sim_card_group_id, format: { with: UUID }
   validates :telnyx_sim_id, format: { with: UUID }, allow_nil: true

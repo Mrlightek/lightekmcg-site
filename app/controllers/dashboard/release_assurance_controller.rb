@@ -51,7 +51,7 @@ class Dashboard::ReleaseAssuranceController < ApplicationController
   def create
     profile = params.require(:profile)
     requested_sources = params[:sources].to_s
-    requested_sources = ([*ReleaseAssurance::Source::MSP, requested_sources]).join(" ") if profile == "msp"
+    requested_sources = ([ *ReleaseAssurance::Source::MSP, requested_sources ]).join(" ") if profile == "msp"
     sources = ReleaseAssurance::Source.selectors(requested_sources)
     @candidate = candidates.create!(name: params.require(:name), profile: profile, selectors: sources, publication_key: SecureRandom.uuid)
     ReleaseAssurance::AssemblyJob.perform_later(@candidate.id)
@@ -133,7 +133,7 @@ class Dashboard::ReleaseAssuranceController < ApplicationController
         raise ReleaseAssurance::Policy::Denied, "Use an active environment and a compatible tester device" unless
           target.candidate_id == @candidate.id && target.active? && (platform.nil? || platform == tester.platform)
         target.assignments.create!(tester: tester, scenario: scenario, invite_digest: Digest::SHA256.hexdigest(@invite),
-          expires_at: [48.hours.from_now, target.expires_at].min)
+          expires_at: [ 48.hours.from_now, target.expires_at ].min)
       end
     end
     response.headers["Cache-Control"] = "private, no-store"

@@ -45,13 +45,13 @@ class ExecuteStudioOperationJob < ApplicationJob
       return if operation.terminal? || (lease && !lease.valid?)
       return unless lease || started || operation.executable?
       metadata = if Studio::Compute::Queue.economy?(operation)
-        operation.metadata.merge("cpu_render_progress"=>operation.metadata.fetch("cpu_render_progress",{}).merge("profile"=>"cpu_economy","phase"=>"waiting_for_cpu_slot"))
+        operation.metadata.merge("cpu_render_progress"=>operation.metadata.fetch("cpu_render_progress", {}).merge("profile"=>"cpu_economy", "phase"=>"waiting_for_cpu_slot"))
       else
         operation.metadata.merge("workflow_phase" => "waiting_for_blender_worker")
       end
       operation.update!(status: "pending", metadata: metadata)
     end
-    self.class.set(wait:20.seconds).perform_later(operation.id)
+    self.class.set(wait: 20.seconds).perform_later(operation.id)
   rescue Studio::MediaProcess::Cancelled => error
     operation&.with_lock do
       return if lease && !lease.valid?

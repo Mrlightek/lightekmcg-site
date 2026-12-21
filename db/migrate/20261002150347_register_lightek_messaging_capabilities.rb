@@ -2,7 +2,6 @@
 
 class RegisterLightekMessagingCapabilities <
       ActiveRecord::Migration[8.0]
-
   SLUGS =
     %w[
       messages.list

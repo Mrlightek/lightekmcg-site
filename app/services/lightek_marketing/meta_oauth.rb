@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "net/http"
 require "json"
 require "uri"
@@ -14,7 +15,7 @@ module LightekMarketing
         consumer: "lightek_marketing", purpose: "social_oauth", requested_by: "lightek_marketing/meta_oauth")
       id, secret = data.values_at("app_id", "app_secret")
       raise Error, "Meta OAuth application credentials missing" if id.blank? || secret.blank?
-      [id, secret]
+      [ id, secret ]
     end
 
     def self.authorization_url(redirect_uri:, state:)
@@ -45,13 +46,13 @@ module LightekMarketing
         raise Error, "Page missing credentials" if page_id.blank? || page_token.blank?
         label = "Facebook #{page_id}"
         SocialVault.store!(site: site, provider: "facebook", account: label,
-          credentials: {"page_id" => page_id, "access_token" => page_token}, actor: actor)
+          credentials: { "page_id" => page_id, "access_token" => page_token }, actor: actor)
         upsert!(site: site, provider: "facebook", label: label)
         instagram_id = page.dig("instagram_business_account", "id")
         next if instagram_id.blank?
         ig_label = "Instagram #{instagram_id}"
         SocialVault.store!(site: site, provider: "instagram", account: ig_label,
-          credentials: {"instagram_user_id" => instagram_id, "access_token" => page_token}, actor: actor)
+          credentials: { "instagram_user_id" => instagram_id, "access_token" => page_token }, actor: actor)
         upsert!(site: site, provider: "instagram", label: ig_label)
       end
     end

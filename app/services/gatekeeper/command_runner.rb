@@ -4,7 +4,7 @@ module Gatekeeper
   class CommandRunner
     Result = Data.define(:command, :stdout, :stderr, :exit_status) do
       def success? = exit_status.to_i.zero?
-      def output = [stdout, stderr].reject(&:blank?).join("\n")
+      def output = [ stdout, stderr ].reject(&:blank?).join("\n")
     end
 
     def self.call(node:, command:)
@@ -29,7 +29,7 @@ module Gatekeeper
         non_interactive: true,
         verify_host_key: :accept_new
       }
-      options[:keys] = [node.ssh_key_path] if node.ssh_key_path.present?
+      options[:keys] = [ node.ssh_key_path ] if node.ssh_key_path.present?
 
       Net::SSH.start(node.ip_address, node.ssh_user, **options) do |ssh|
         channel = ssh.open_channel do |ch|

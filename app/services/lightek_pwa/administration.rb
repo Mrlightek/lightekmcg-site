@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module LightekPwa
   class Administration
     SECTIONS = %w[overview settings navigation content communities people studio live conversations audit integrations].freeze
@@ -30,11 +31,11 @@ module LightekPwa
       records.includes(:user).order(:id)
     end
     def stats
-      {"Posts" => posts.count, "Communities" => communities.count, "People" => people.count,
+      { "Posts" => posts.count, "Communities" => communities.count, "People" => people.count,
         "Productions" => projects.count, "Assets" => assets.count,
         "Live now" => live.where(status: %w[connecting live]).count,
         "Hidden posts" => posts.where(moderation_state: "hidden").count,
-        "Failed jobs" => StudioOperation.where(studio_project_id: projects.select(:id), status: "failed").count}
+        "Failed jobs" => StudioOperation.where(studio_project_id: projects.select(:id), status: "failed").count }
     end
     def save!(raw)
       policy.authorize_admin!("settings")
@@ -67,7 +68,7 @@ module LightekPwa
               ids = (raw_ids.is_a?(Array) ? raw_ids : raw_ids.to_s.split(/[\s,]+/)).reject(&:blank?).map { |id| Integer(id) }.uniq
               raise ArgumentError, "Choose at most fifty records per section" if ids.length > 50
               raise ArgumentError, "Section contains records from another application" unless posts.where(id: ids).count == ids.length
-              {"label" => mod["label"].to_s, "position" => Integer(mod.fetch("position", 0)), "enabled" => bool(mod["enabled"]), "post_ids" => ids}
+              { "label" => mod["label"].to_s, "position" => Integer(mod.fetch("position", 0)), "enabled" => bool(mod["enabled"]), "post_ids" => ids }
             end
           end
           data
@@ -175,7 +176,7 @@ module LightekPwa
         record = community.memberships.find_or_initialize_by(profile: profile)
         raise Policy::Denied, "Community ownership cannot be changed here" if record.role == "owner"
         record.update!(role: role)
-        audit!("community.member.added", record, fields: ["role"])
+        audit!("community.member.added", record, fields: [ "role" ])
       end
     end
     def add_administrator!(email:, role:)

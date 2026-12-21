@@ -1,7 +1,7 @@
 require "socket"
 namespace :lightek_mail do
   desc "Stop all new Mail Studio submissions and queued SMTP sends"
-  task :pause, [:reason] => :environment do |_task, args|
+  task :pause, [ :reason ] => :environment do |_task, args|
     LightekMail::SendingPolicy.synchronize { |policy| policy.update!(sending_enabled: false, stop_reason: args[:reason].presence || "Operator stop") }
     puts "LIGHTEK_MAIL_SENDING_PAUSED (SMTP already accepted by Postfix needs a separate queue hold)"
   end
@@ -11,7 +11,7 @@ namespace :lightek_mail do
     puts "LIGHTEK_MAIL_SENDING_ENABLED"
   end
   desc "Clear an abuse suspension for an entire customer after operator review"
-  task :resume_customer, [:user_id] => :environment do |_task, args|
+  task :resume_customer, [ :user_id ] => :environment do |_task, args|
     user = User.find(args[:user_id].presence || abort("Supply a reviewed customer user ID."))
     LightekMail::SendingPolicy.synchronize do
       LightekMail::CustomerSuspension.where(user_id: user.id).delete_all
@@ -20,12 +20,12 @@ namespace :lightek_mail do
     puts "LIGHTEK_MAIL_CUSTOMER_SUSPENSION_CLEARED user_id=#{user.id} (rolling quotas and server stop remain in force)"
   end
   desc "Record trusted MTA/provider feedback; never feed unverified inbound DSNs here"
-  task :feedback, [:message_id, :kind, :event_key] => :environment do |_task, args|
+  task :feedback, [ :message_id, :kind, :event_key ] => :environment do |_task, args|
     LightekMail::Feedback.record!(message_id: args[:message_id], kind: args[:kind], event_key: args[:event_key])
     puts "LIGHTEK_MAIL_FEEDBACK_RECORDED"
   end
   desc "Grant Mail access to an existing user (run as the application operator)"
-  task :grant_access, [:user_id] => :environment do |_task, args|
+  task :grant_access, [ :user_id ] => :environment do |_task, args|
     user = User.find(args[:user_id].presence || abort("Supply an existing user ID."))
     user.grant_feature!("mail")
     puts "LIGHTEK_MAIL_ACCESS_GRANTED user_id=#{user.id}"

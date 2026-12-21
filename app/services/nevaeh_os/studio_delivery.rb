@@ -32,7 +32,7 @@ module NevaehOs
 
     def initialize(actor:, scene_id:, site_id:)
       @actor = actor
-      @scene = StudioScene.joins(:studio_project).where(studio_projects: {owner_id: actor.id}).find(scene_id)
+      @scene = StudioScene.joins(:studio_project).where(studio_projects: { owner_id: actor.id }).find(scene_id)
       raise ActiveRecord::RecordNotFound unless @scene.production_id
 
       @production = Studio::Director::Rehearsal.production!(@scene.production_id, actor: actor)
@@ -48,7 +48,7 @@ module NevaehOs
       when :advise then advise
       when :clear_intro then clear_intro(inputs[:team])
       when :preview
-        values = {"scene_id" => @scene.id}
+        values = { "scene_id" => @scene.id }
         values["preview_seconds"] = Integer(inputs[:seconds]) if inputs[:seconds]
         dispatch("rehearse", @production.id, request_key: request_key, values: values)
       when :apply, :status
@@ -119,22 +119,22 @@ module NevaehOs
     end
 
     def answer(text, record = nil)
-      result = {"text" => text, "status" => "studio_delivery", "sources" => []}
+      result = { "text" => text, "status" => "studio_delivery", "sources" => [] }
       if record
-        result["studio_delivery"] = {"scene_id" => @scene.id, "delivery_on" => record.delivery_on.iso8601,
-          "team" => record.team, "intro_change_cleared" => record.intro_change_cleared_at.present?}
+        result["studio_delivery"] = { "scene_id" => @scene.id, "delivery_on" => record.delivery_on.iso8601,
+          "team" => record.team, "intro_change_cleared" => record.intro_change_cleared_at.present? }
       end
       result
     end
 
     def dispatch(operation, id, request_key:, values: nil)
       agent = Agents.resolve!("nevaeh", @actor)
-      command = {"kind" => "production", "operation" => operation, "id" => id, "agent_id" => agent.id}
+      command = { "kind" => "production", "operation" => operation, "id" => id, "agent_id" => agent.id }
       command["values"] = values if values
       action = Dispatch.submit!(actor: @actor, command: command, request_key: request_key)
       label = operation == "rehearse" ? "Rehearsal preview" : "Rehearsal ##{id}"
-      {"text" => "#{label} · #{action.status}. Follow the Studio receipt here.", "status" => action.status,
-        "action_id" => action.id, "sources" => []}
+      { "text" => "#{label} · #{action.status}. Follow the Studio receipt here.", "status" => action.status,
+        "action_id" => action.id, "sources" => [] }
     end
   end
 end

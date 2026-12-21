@@ -2,7 +2,6 @@
 
 class RegisterLightekMessagingGroupGovernanceCapabilities <
       ActiveRecord::Migration[8.0]
-
   SLUGS =
     %w[
       messages.group.add_members

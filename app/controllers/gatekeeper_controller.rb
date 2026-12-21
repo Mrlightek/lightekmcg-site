@@ -1,14 +1,15 @@
 # frozen_string_literal: true
+
 class GatekeeperController < ApplicationController
   allow_unauthenticated_access
   before_action :resume_session, except: :device_api
   before_action :build_experience, only: %i[index platform_config content live search]
   before_action { response.set_header("Cache-Control", "private, no-store") }
   rescue_from ActiveRecord::RecordNotFound do
-    render json: {error: "Application or content not found"}, status: :not_found
+    render json: { error: "Application or content not found" }, status: :not_found
   end
   rescue_from ArgumentError do |error|
-    render json: {error: error.message}, status: :unprocessable_entity
+    render json: { error: error.message }, status: :unprocessable_entity
   end
   def index = render(json: @experience.home)
   def platform_config = render(json: @experience.config)
@@ -16,7 +17,7 @@ class GatekeeperController < ApplicationController
   def live = render(json: @experience.home(live: true))
   def search = render(json: @experience.home(query: params[:q].presence || params[:query]))
   def permitted_actions = %w[device_enroll device_heartbeat device_maintenance_claim device_maintenance_report]
-  def request_error_message = {error: "Invalid or unauthorized method type"}
+  def request_error_message = { error: "Invalid or unauthorized method type" }
   # Explicit Gatekeeper device API dispatcher. Never dynamically dispatch arbitrary
   # controller methods supplied by the client.
   def device_api

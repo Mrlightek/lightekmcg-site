@@ -7,13 +7,13 @@ module Studio
           editable?(record.body.fetch("composition").fetch("definition"))
         end
         @run_operations = OperationCatalog.for_site(@site, **@catalog_options, include_thin: false, match_display_names: false)
-          .select { |operation| operation.origin == :builtin && [@surface.to_sym, :both].include?(operation.surface) }
+          .select { |operation| operation.origin == :builtin && [ @surface.to_sym, :both ].include?(operation.surface) }
         render "studio/macro_maker/index"
       end
 
       def new
-        @definition = {"id" => "", "name" => "", "description" => "", "surface" => requested_surface || "image",
-          "parameters" => {}, "inputs" => {}, "steps" => []}
+        @definition = { "id" => "", "name" => "", "description" => "", "surface" => requested_surface || "image",
+          "parameters" => {}, "inputs" => {}, "steps" => [] }
         render_editor
       end
 
@@ -42,15 +42,15 @@ module Studio
           turbo_stream.replace("composition_header", partial: "studio/macro_maker/header"),
           turbo_stream.replace("composition_steps", partial: "studio/macro_maker/steps"),
           turbo_stream.replace("validation_panel", partial: "studio/macro_maker/validation",
-            locals: {message: @record.published? ? "Published version #{@record.version}" : "Saved draft version #{@record.version}"})
+            locals: { message: @record.published? ? "Published version #{@record.version}" : "Saved draft version #{@record.version}" })
         ]
       rescue Composition::Invalid => error
         render_invalid(error.errors)
       rescue JSON::ParserError, ArgumentError, KeyError => error
-        render_invalid([{step_index: nil, step_operation_id: nil, kind: :invalid_binding, detail: error.message}])
+        render_invalid([ { step_index: nil, step_operation_id: nil, kind: :invalid_binding, detail: error.message } ])
       rescue ActiveRecord::RecordInvalid => error
         render_invalid(error.record.errors.full_messages.map do |message|
-          {step_index: nil, step_operation_id: nil, kind: :invalid_binding, detail: message}
+          { step_index: nil, step_operation_id: nil, kind: :invalid_binding, detail: message }
         end)
       end
 
@@ -73,7 +73,7 @@ module Studio
 
       def render_invalid(errors)
         render turbo_stream: turbo_stream.replace("validation_panel", partial: "studio/macro_maker/validation",
-          locals: {errors: errors}), status: :unprocessable_entity
+          locals: { errors: errors }), status: :unprocessable_entity
       end
     end
   end

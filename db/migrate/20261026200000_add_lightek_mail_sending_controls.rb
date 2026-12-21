@@ -15,13 +15,13 @@ class AddLightekMailSendingControls < ActiveRecord::Migration[8.0]
     add_check_constraint :lightek_mail_sending_policies, "id = 1", name: "mail_single_sending_policy"
 
     create_table :lightek_mail_customer_suspensions do |t|
-      t.references :user, null: false, foreign_key: true, index: {unique: true}
+      t.references :user, null: false, foreign_key: true, index: { unique: true }
       t.string :reason, null: false
       t.timestamps
     end
 
     create_table :lightek_mail_send_reservations do |t|
-      t.references :account, null: false, foreign_key: {to_table: :lightek_mail_accounts}
+      t.references :account, null: false, foreign_key: { to_table: :lightek_mail_accounts }
       t.references :user, null: false, foreign_key: true
       t.bigint :message_id, null: false
       t.integer :recipient_count, null: false
@@ -31,18 +31,18 @@ class AddLightekMailSendingControls < ActiveRecord::Migration[8.0]
     add_index :lightek_mail_send_reservations, :message_id, unique: true
     add_index :lightek_mail_send_reservations, :reserved_at
     add_index :lightek_mail_send_reservations, :dispatched_at
-    add_index :lightek_mail_send_reservations, [:account_id, :reserved_at], name: "idx_mail_account_reservations"
-    add_index :lightek_mail_send_reservations, [:user_id, :reserved_at], name: "idx_mail_customer_reservations"
+    add_index :lightek_mail_send_reservations, [ :account_id, :reserved_at ], name: "idx_mail_account_reservations"
+    add_index :lightek_mail_send_reservations, [ :user_id, :reserved_at ], name: "idx_mail_customer_reservations"
     add_check_constraint :lightek_mail_send_reservations, "recipient_count > 0 AND recipient_count <= 20", name: "mail_recipient_count_range"
 
     create_table :lightek_mail_feedback_events do |t|
-      t.references :account, null: false, foreign_key: {to_table: :lightek_mail_accounts}
+      t.references :account, null: false, foreign_key: { to_table: :lightek_mail_accounts }
       t.bigint :message_id, null: false
       t.string :event_key, null: false
       t.string :kind, null: false
       t.timestamps
     end
     add_index :lightek_mail_feedback_events, :event_key, unique: true
-    add_index :lightek_mail_feedback_events, [:account_id, :created_at], name: "idx_mail_recent_feedback"
+    add_index :lightek_mail_feedback_events, [ :account_id, :created_at ], name: "idx_mail_recent_feedback"
   end
 end

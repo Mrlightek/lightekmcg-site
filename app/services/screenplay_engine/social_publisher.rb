@@ -1,12 +1,12 @@
-require 'net/http'
-require 'uri'
-require 'json'
+require "net/http"
+require "uri"
+require "json"
 
 module ScreenplayEngine
   class SocialPublisher
     # Configure API tokens or Webhook endpoints
     YOUTUBE_API_ENDPOINT = "https://www.googleapis.com/upload/youtube/v3/videos?part=snippet,status"
-    TIKTOK_WEBHOOK_URL  = ENV['TIKTOK_WEBHOOK_URL'] || "https://api.yourdomain.com/webhooks/tiktok"
+    TIKTOK_WEBHOOK_URL  = ENV["TIKTOK_WEBHOOK_URL"] || "https://api.yourdomain.com/webhooks/tiktok"
 
     HASHTAG_SET = "#SciFi #IndieAnimation #Blender3D #Subterranean #Kess #Ashgray #3DAnimation"
 
@@ -42,13 +42,13 @@ module ScreenplayEngine
     def self.generate_social_copy(title, manifest)
       # Extract first line of dialogue for the teaser hook
       first_line = manifest[:script_data]&.first&.dig(:text) || "Can Kess survive Ashgray's deep underground?"
-      
+
       <<~TEXT
         #{title}
 
         "#{first_line}"
 
-        Follow Kess's journey through the bioluminescent deep. 
+        Follow Kess's journey through the bioluminescent deep.#{' '}
 
         #{HASHTAG_SET}
       TEXT
@@ -56,7 +56,7 @@ module ScreenplayEngine
 
     def self.post_to_tiktok_webhook(video_path, caption)
       puts "--> Dispatching to TikTok API / Webhook..."
-      
+
       payload = {
         video_url: File.expand_path(video_path),
         caption: caption,
@@ -67,9 +67,9 @@ module ScreenplayEngine
       # Example HTTP POST execution
       uri = URI.parse(TIKTOK_WEBHOOK_URL)
       http = Net::HTTP.new(uri.host, uri.port)
-      http.use_ssl = true if uri.scheme == 'https'
-      
-      req = Net::HTTP::Post.new(uri.request_uri, { 'Content-Type' => 'application/json' })
+      http.use_ssl = true if uri.scheme == "https"
+
+      req = Net::HTTP::Post.new(uri.request_uri, { "Content-Type" => "application/json" })
       req.body = payload.to_json
 
       # Response simulation / execution
@@ -78,12 +78,12 @@ module ScreenplayEngine
 
     def self.post_to_youtube_shorts(video_path, srt_path, title, description)
       puts "--> Dispatching to YouTube Shorts API..."
-      
+
       metadata = {
         snippet: {
           title: title[0..99], # YouTube title limit
           description: description,
-          tags: ["SciFi", "Animation", "Blender", "Shorts"],
+          tags: [ "SciFi", "Animation", "Blender", "Shorts" ],
           categoryId: "1" # Film & Animation
         },
         status: {

@@ -25,7 +25,7 @@ class Api::InstallationVoiceController < Api::ReservationFederationController
 
     setup = LightekCommunications::VoiceSetup
     fields = params.permit(:plan, number_request: %i[option area_code phone_number],
-      voice_setup: [:confirm_emergency_address, :authorize_port, :document, { emergency: setup::ADDRESS_FIELDS, port: setup::PORT_FIELDS }])
+      voice_setup: [ :confirm_emergency_address, :authorize_port, :document, { emergency: setup::ADDRESS_FIELDS, port: setup::PORT_FIELDS } ])
     render json: LightekCommunications::InstallationVoice.new(@peer).checkout!(
       plan: fields[:plan].presence, number_request: fields.fetch(:number_request, {}).to_h, voice_setup: fields.fetch(:voice_setup, {}).to_h)
   end

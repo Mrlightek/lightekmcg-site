@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 class CommerceStripeWebhooksController < ActionController::Base
   protect_from_forgery with: :null_session
   def create

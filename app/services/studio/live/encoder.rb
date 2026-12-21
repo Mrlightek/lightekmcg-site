@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "base64"
 require "open3"
 require "timeout"
@@ -43,8 +44,8 @@ module Studio
         Rails.root.join("tmp", "studio_live", "#{id}.mp4")
       end
       def self.hls_directory(id)
-        raise ArgumentError,"Invalid live session" unless id.to_s.match?(/\A\d+\z/)
-        Rails.root.join("tmp","studio_live_hls",id.to_s)
+        raise ArgumentError, "Invalid live session" unless id.to_s.match?(/\A\d+\z/)
+        Rails.root.join("tmp", "studio_live_hls", id.to_s)
       end
       def self.hls_path(id) = hls_directory(id).join("index.m3u8")
       def initialize(output:, test:, on_event:, hls: false, relay_output: nil, input_format: "webm")
@@ -59,25 +60,25 @@ module Studio
       end
       def start!
         FileUtils.mkdir_p(File.dirname(@output), mode: 0o700) if @test || @hls
-        args = [ENV.fetch("LIGHTEK_FFMPEG", "ffmpeg"), "-hide_banner", "-loglevel", "error", "-nostats", "-nostdin", "-y",
+        args = [ ENV.fetch("LIGHTEK_FFMPEG", "ffmpeg"), "-hide_banner", "-loglevel", "error", "-nostats", "-nostdin", "-y",
           "-protocol_whitelist", "pipe", "-fflags", "+genpts", "-probesize", "1000000", "-analyzeduration", "1000000", "-f", @input_format, "-i", "pipe:0",
           "-map", "0:v:0", "-map", "0:a:0", "-vf", "scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,format=yuv420p",
           "-c:v", "libx264", "-preset", "ultrafast", "-tune", "zerolatency", "-threads", "2", "-r", "24", "-g", "48", "-b:v", "1800k", "-maxrate", "1800k", "-bufsize", "3600k",
-          "-c:a", "aac", "-b:a", "96k", "-ar", "44100", "-progress", "pipe:1"]
+          "-c:a", "aac", "-b:a", "96k", "-ar", "44100", "-progress", "pipe:1" ]
         args += if @hls
-          ["-f","hls","-hls_time","2","-hls_list_size","8","-hls_flags","delete_segments+independent_segments","-hls_segment_filename",File.join(File.dirname(@output),"segment-%06d.ts"),@output]
+          [ "-f", "hls", "-hls_time", "2", "-hls_list_size", "8", "-hls_flags", "delete_segments+independent_segments", "-hls_segment_filename", File.join(File.dirname(@output), "segment-%06d.ts"), @output ]
         elsif @test
-          ["-movflags", "+faststart", "-f", "mp4", @output]
+          [ "-movflags", "+faststart", "-f", "mp4", @output ]
         else
-          ["-rw_timeout", "5000000", "-f", "flv", @output]
+          [ "-rw_timeout", "5000000", "-f", "flv", @output ]
         end
         if @relay_output
           raise Failure, "Simulcast requires a Lightek HLS output." unless @hls
           # Separate muxers in one supervised process: both destinations must
           # remain healthy for the session to report successful delivery.
-          args += ["-map", "0:v:0", "-map", "0:a:0", "-vf", "scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,format=yuv420p",
+          args += [ "-map", "0:v:0", "-map", "0:a:0", "-vf", "scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,format=yuv420p",
             "-c:v", "libx264", "-preset", "ultrafast", "-tune", "zerolatency", "-threads", "2", "-r", "24", "-g", "48", "-b:v", "1800k",
-            "-c:a", "aac", "-b:a", "96k", "-ar", "44100", "-rw_timeout", "5000000", "-f", "flv", @relay_output.to_s]
+            "-c:a", "aac", "-b:a", "96k", "-ar", "44100", "-rw_timeout", "5000000", "-f", "flv", @relay_output.to_s ]
         end
         @input, @progress, @stderr, @waiter = Open3.popen3(*args, pgroup: true)
         @diagnostics = Thread.new { read_diagnostics }
@@ -112,7 +113,7 @@ module Studio
             result = @input.write_nonblock(bytes.byteslice(offset..), exception: false)
             if result == :wait_writable
               raise Failure, "The encoder is not keeping up. Restart at a lower capture load." if monotonic >= deadline
-              IO.select(nil, [@input], nil, 0.1)
+              IO.select(nil, [ @input ], nil, 0.1)
             else
               offset += result
             end

@@ -21,7 +21,7 @@ class LightekDesignStudioTest < ActionDispatch::IntegrationTest
       assert_select "input[name='_method'][value='delete']"
       assert_select "input[type='submit'][value='Delete workspace'], button", count: 1
     end
-    delete "/dashboard/design-studio/#{record.id}", params: {revision: 1}
+    delete "/dashboard/design-studio/#{record.id}", params: { revision: 1 }
     assert_response :see_other
     refute DymondSite::SiteTemplate.exists?(record.id)
     follow_redirect!
@@ -29,17 +29,17 @@ class LightekDesignStudioTest < ActionDispatch::IntegrationTest
   end
   test "delete requires sign in ownership and a current revision" do
     user = actor; record = workspace(user)
-    delete "/dashboard/design-studio/#{record.id}", params: {revision: 1}
+    delete "/dashboard/design-studio/#{record.id}", params: { revision: 1 }
     assert_response :redirect
     login(actor)
-    delete "/dashboard/design-studio/#{record.id}", params: {revision: 1}, as: :json
+    delete "/dashboard/design-studio/#{record.id}", params: { revision: 1 }, as: :json
     assert_response :not_found
     assert DymondSite::SiteTemplate.exists?(record.id)
     login(user)
-    delete "/dashboard/design-studio/#{record.id}", params: {revision: 0}, as: :json
+    delete "/dashboard/design-studio/#{record.id}", params: { revision: 0 }, as: :json
     assert_response :conflict
     assert DymondSite::SiteTemplate.exists?(record.id)
-    delete "/dashboard/design-studio/#{record.id}", params: {revision: 1}, as: :json
+    delete "/dashboard/design-studio/#{record.id}", params: { revision: 1 }, as: :json
     assert_response :success
     assert_equal dashboard_design_studio_index_path, response.parsed_body["redirect_url"]
   end
@@ -52,7 +52,7 @@ class LightekDesignStudioTest < ActionDispatch::IntegrationTest
   end
   test "a designer can create a workspace and open the editor" do
     user = actor; login(user)
-    post "/dashboard/design-studio", params: {name: "Our new design"}
+    post "/dashboard/design-studio", params: { name: "Our new design" }
     assert_response :redirect
     follow_redirect!
     assert_response :success
@@ -69,7 +69,7 @@ class LightekDesignStudioTest < ActionDispatch::IntegrationTest
     login(actor)
     get "/dashboard/design-studio/#{record.id}/edit"
     assert_response :not_found
-    patch "/dashboard/design-studio/#{record.id}", params: {document: LightekDesign::StudioDocument.draft(record), revision: 1}, as: :json
+    patch "/dashboard/design-studio/#{record.id}", params: { document: LightekDesign::StudioDocument.draft(record), revision: 1 }, as: :json
     assert_response :not_found
     assert_equal original, record.reload.settings
   end
@@ -78,7 +78,7 @@ class LightekDesignStudioTest < ActionDispatch::IntegrationTest
     original = record.settings.deep_dup
     draft = LightekDesign::StudioDocument.draft(record)
     draft["sections"][0]["data"]["heading"] = "<script>window.bad=true</script>"
-    post "/dashboard/design-studio/#{record.id}/preview", params: {document: draft}, as: :json
+    post "/dashboard/design-studio/#{record.id}/preview", params: { document: draft }, as: :json
     assert_response :success
     assert_includes response.body, "&lt;script&gt;window.bad=true&lt;/script&gt;"
     assert_select "[data-studio-section]", count: 4
@@ -87,14 +87,14 @@ class LightekDesignStudioTest < ActionDispatch::IntegrationTest
   test "save conflicts preserve the last saved draft and library release is separate from page publishing" do
     user = actor; record = workspace(user); login(user)
     draft = LightekDesign::StudioDocument.draft(record)
-    patch "/dashboard/design-studio/#{record.id}", params: {document: draft.merge("name" => "Saved design"), revision: 1}, as: :json
+    patch "/dashboard/design-studio/#{record.id}", params: { document: draft.merge("name" => "Saved design"), revision: 1 }, as: :json
     assert_response :success
     assert_equal 2, response.parsed_body["revision"]
-    patch "/dashboard/design-studio/#{record.id}", params: {document: draft.merge("name" => "Stale changes"), revision: 1}, as: :json
+    patch "/dashboard/design-studio/#{record.id}", params: { document: draft.merge("name" => "Stale changes"), revision: 1 }, as: :json
     assert_response :conflict
     assert_equal "Saved design", LightekDesign::StudioDocument.draft(record.reload)["name"]
     assert_no_difference "DymondSite::Page.count" do
-      post "/dashboard/design-studio/#{record.id}/publish", params: {document: LightekDesign::StudioDocument.draft(record), revision: 2}, as: :json
+      post "/dashboard/design-studio/#{record.id}/publish", params: { document: LightekDesign::StudioDocument.draft(record), revision: 2 }, as: :json
     end
     assert_response :success
     assert_equal 1, response.parsed_body.dig("release", "version")

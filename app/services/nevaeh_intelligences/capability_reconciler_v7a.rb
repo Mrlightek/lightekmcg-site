@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "digest"
 require "json"
 require "pathname"
@@ -29,11 +30,11 @@ module NevaehIntelligences
       { "schema_version" => 1, "capability" => key, "mode" => "read_only",
         "execution_allowed" => false, "gatekeeper_required" => true,
         "jobs" => jobs, "ready_for_execution" => false,
-        "next_steps" => ["review service mappings", "generate missing services in isolation", "test and document", "obtain Gatekeeper authorization"] }
+        "next_steps" => [ "review service mappings", "generate missing services in isolation", "test and document", "obtain Gatekeeper authorization" ] }
     end
 
     def inspect_file(root, relative)
-      return ["unmapped", nil] if relative.nil?
+      return [ "unmapped", nil ] if relative.nil?
       unless relative.is_a?(String) && relative.match?(%r{\Aapp/services/[a-z0-9_]+(?:/[a-z0-9_]+)*\.rb\z})
         raise Invalid, "unsafe service mapping"
       end
@@ -44,9 +45,9 @@ module NevaehIntelligences
         raise Invalid, "symlink in service path" if File.symlink?(cursor)
       end
       path = File.join(base, relative)
-      return ["missing", nil] unless File.file?(path)
+      return [ "missing", nil ] unless File.file?(path)
       raise Invalid, "service path escapes repository" unless File.realpath(path).start_with?(base + File::SEPARATOR)
-      ["present", Digest::SHA256.file(path).hexdigest]
+      [ "present", Digest::SHA256.file(path).hexdigest ]
     end
   end
 end

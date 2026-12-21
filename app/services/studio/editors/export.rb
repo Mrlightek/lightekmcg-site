@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module Studio
   module Editors
     class Export
@@ -16,7 +17,7 @@ module Studio
             enqueue = operation.status == "pending"
             next
           end
-          operation = scene.studio_operations.create!(studio_project: scene.studio_project, operation_type: "edit_media", provider: kind == "photo" ? "minipaint" : "moviemasher", capability: "studio.editor.export", status: "pending", intent: {"user_id" => actor.id}, manifest: {"editor_kind" => kind, "document" => source}, metadata: {"request_key" => key})
+          operation = scene.studio_operations.create!(studio_project: scene.studio_project, operation_type: "edit_media", provider: kind == "photo" ? "minipaint" : "moviemasher", capability: "studio.editor.export", status: "pending", intent: { "user_id" => actor.id }, manifest: { "editor_kind" => kind, "document" => source }, metadata: { "request_key" => key })
           if kind == "photo"
             raise ArgumentError, "Export the current image from Photo Studio" unless image.respond_to?(:tempfile)
             uploaded = Studio::Assets::Upload.call(file: image, user: actor, site: scene.studio_project.site, purpose: "studio_asset")
@@ -30,7 +31,7 @@ module Studio
             raise ArgumentError, "Use at most 1 GB of source media per export" if assets.sum { |asset| asset.file.blob.byte_size } > 1.gigabyte
             sources = assets.map do |asset|
               operation.performance_sources.attach(asset.file.blob)
-              {"id" => asset.id, "blob_id" => asset.file.blob.id}
+              { "id" => asset.id, "blob_id" => asset.file.blob.id }
             end
             raise ArgumentError, "Add at least one clip before exporting" if source.fetch("mash").fetch("tracks", []).all? { |track| Array(track["clips"]).empty? }
             operation.update!(manifest: operation.manifest.merge("sources" => sources))

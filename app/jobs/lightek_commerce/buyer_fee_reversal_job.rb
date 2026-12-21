@@ -25,13 +25,13 @@ module LightekCommerce
         return if order.buyer_fee_reversal_requested_at < 22.hours.ago
 
         api_key = DymondBank::StripeCredentials.secret_key.to_s
-        raise 'Buyer-fee reversal requires the configured payment key' if api_key.blank?
+        raise "Buyer-fee reversal requires the configured payment key" if api_key.blank?
 
         reversal = ::Stripe::Transfer.create_reversal(order.merchant_transfer_ref,
-          {amount: order.merchant_transfer_amount_cents, metadata: PaymentIdentity.metadata(order)},
-          {api_key: api_key, idempotency_key: PaymentIdentity.key(order, 'buyer-fee-refund-v1')})
-        unless reversal.id.to_s.start_with?('trr_') && reversal.amount == order.merchant_transfer_amount_cents
-          raise 'The provider reversal requires reconciliation'
+          { amount: order.merchant_transfer_amount_cents, metadata: PaymentIdentity.metadata(order) },
+          { api_key: api_key, idempotency_key: PaymentIdentity.key(order, "buyer-fee-refund-v1") })
+        unless reversal.id.to_s.start_with?("trr_") && reversal.amount == order.merchant_transfer_amount_cents
+          raise "The provider reversal requires reconciliation"
         end
 
         order.update!(buyer_fee_reversal_ref: reversal.id)
@@ -41,15 +41,15 @@ module LightekCommerce
     private
 
     def eligible?(order)
-      order.status == 'refunded' && order.refunded_cents == order.total_cents &&
+      order.status == "refunded" && order.refunded_cents == order.total_cents &&
         order.transfer_reversal_required? && order.merchant_transfer_ref.present? &&
         order.merchant_transfer_amount_cents.to_i.positive? &&
         order.buyer_fee_reversal_ref.blank?
     end
 
     def sweep
-      Order.where(status: 'refunded', buyer_fee_reversal_ref: nil).where.not(merchant_transfer_ref: nil)
-        .where("buyer_fee_snapshot <> '{}' OR purpose = ?", 'gift_card_redemption').where('buyer_fee_reversal_requested_at IS NULL OR buyer_fee_reversal_requested_at >= ?', 22.hours.ago)
+      Order.where(status: "refunded", buyer_fee_reversal_ref: nil).where.not(merchant_transfer_ref: nil)
+        .where("buyer_fee_snapshot <> '{}' OR purpose = ?", "gift_card_redemption").where("buyer_fee_reversal_requested_at IS NULL OR buyer_fee_reversal_requested_at >= ?", 22.hours.ago)
         .order(id: :asc).limit(50).pluck(:id).each { |id| self.class.perform_later(id) }
     end
   end

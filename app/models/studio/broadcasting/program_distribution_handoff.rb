@@ -34,7 +34,7 @@ module Studio
         reference = reference.to_s.strip
         raise ArgumentError, "Enter the partner’s delivery specification and version." unless reference.length.between?(1, 255)
 
-        evidence = REVIEW_CHECKS.keys.to_h { |key| [key, checks[key].to_s.strip] }
+        evidence = REVIEW_CHECKS.keys.to_h { |key| [ key, checks[key].to_s.strip ] }
         unless evidence.values.all? { |value| value.length.between?(1, 2_000) }
           raise ArgumentError, "Record evidence or the partner’s exception for every requirement."
         end
@@ -80,7 +80,7 @@ module Studio
       def cleared?
         starts_at && ends_at && ends_at > starts_at && ends_at.future? &&
           license&.permits?(starts_at, ends_at, use: "syndicate") && license.allows_use?("stream") &&
-          license.allows_destination?([platform], territories) && (!commercial? || license.allows_use?("monetize"))
+          license.allows_destination?([ platform ], territories) && (!commercial? || license.allows_use?("monetize"))
       end
 
       def validate_clearance

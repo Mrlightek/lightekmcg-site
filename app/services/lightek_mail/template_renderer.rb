@@ -7,8 +7,8 @@ module LightekMail
       value = value.to_h.stringify_keys
       color = value.fetch("color", "#284f40").to_s
       raise ArgumentError, "Choose a six-digit hex brand color." unless color.match?(/\A#[0-9a-fA-F]{6}\z/)
-      result = {"color" => color}
-      {"heading" => 200, "body" => 20000, "button_label" => 120, "button_url" => 2000, "footer" => 2000, "html" => 50000, "text" => 20000}.each do |key, limit|
+      result = { "color" => color }
+      { "heading" => 200, "body" => 20000, "button_label" => 120, "button_url" => 2000, "footer" => 2000, "html" => 50000, "text" => 20000 }.each do |key, limit|
         result[key] = value[key].to_s
         raise ArgumentError, "Template #{key} is too long." if result[key].bytesize > limit
       end
@@ -33,8 +33,8 @@ module LightekMail
     end
     def self.render(document, values = {})
       d = normalize(document)
-      fields = %w[heading body button_label footer].to_h { |k| [k, interpolate(d[k], values)] }
-      text = d["text"].present? ? interpolate(d["text"], values) : [fields["heading"], fields["body"], [fields["button_label"], d["button_url"]].reject(&:blank?).join(": "), fields["footer"]].reject(&:blank?).join("\n\n")
+      fields = %w[heading body button_label footer].to_h { |k| [ k, interpolate(d[k], values) ] }
+      text = d["text"].present? ? interpolate(d["text"], values) : [ fields["heading"], fields["body"], [ fields["button_label"], d["button_url"] ].reject(&:blank?).join(": "), fields["footer"] ].reject(&:blank?).join("\n\n")
       html = if d["html"].present?
         clean_html(interpolate(d["html"], values, html: true))
       else
@@ -43,7 +43,7 @@ module LightekMail
         %(<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f5f7;font-family:Arial,sans-serif;color:#19232b"><tr><td style="padding:32px"><table role="presentation" width="100%" style="max-width:600px;margin:auto;background:#fff;border-top:5px solid #{d['color']}"><tr><td style="padding:32px"><h1>#{escape.call(fields['heading'])}</h1><p style="line-height:1.6">#{escape.call(fields['body'])}</p>#{button}<hr><p style="font-size:12px;color:#65717e">#{escape.call(fields['footer'])}</p></td></tr></table></td></tr></table>)
       end
       text = Rails::HTML5::FullSanitizer.new.sanitize(html).strip if text.blank? && html.present?
-      {html: html, text: text}
+      { html: html, text: text }
     end
   end
 end

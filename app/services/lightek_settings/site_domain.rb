@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "ipaddr"
 
 module LightekSettings
@@ -41,7 +42,7 @@ module LightekSettings
         raise Invalid, "Another website already uses #{domain}; no website was changed." if DymondSite::Site.where(host: domain).where.not(id: site.id).exists?
         previous = site.host
         site.update!(host: domain)
-        LightekPwa::AdminEvent.create!(site: site, actor: actor, action: "website.hostname.repaired", record_type: site.class.name, record_id: site.id, details: {previous_host: previous, host: domain})
+        LightekPwa::AdminEvent.create!(site: site, actor: actor, action: "website.hostname.repaired", record_type: site.class.name, record_id: site.id, details: { previous_host: previous, host: domain })
       end
       site
     rescue ActiveRecord::RecordNotUnique

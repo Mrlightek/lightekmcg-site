@@ -10,7 +10,7 @@ module LightekMarketplace
       raise NotEligible, "A settled purchase is required" unless purchase.status.in?(%w[paid provisioning provisioned])
       offer = purchase.offer
       config = offer.meta.to_h.fetch("lightek_marketplace", {})
-      raise NotEligible, "This is not a managed Marketplace product" unless [88, 89].include?(config["version"])
+      raise NotEligible, "This is not a managed Marketplace product" unless [ 88, 89 ].include?(config["version"])
       return "shared" if offer.mode.to_s == "free" && config["deployment_target"] == "shared"
       "dedicated_vps"
     end

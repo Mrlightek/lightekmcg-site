@@ -5,13 +5,13 @@ class HostingPackage < ApplicationRecord
   belongs_to :gatekeeper_application_template
   validates :product_id, uniqueness: true
   validates :region, :provider_plan, presence: true
-  validates :monthly_cost_ceiling_cents, :minimum_margin_cents, numericality: {only_integer: true, greater_than: 0}
-  validates :wholesale_price_cents, numericality: {only_integer: true, greater_than: 0}, allow_nil: true
-  validates :reseller_minimum_margin_cents, numericality: {only_integer: true, greater_than_or_equal_to: 0}
+  validates :monthly_cost_ceiling_cents, :minimum_margin_cents, numericality: { only_integer: true, greater_than: 0 }
+  validates :wholesale_price_cents, numericality: { only_integer: true, greater_than: 0 }, allow_nil: true
+  validates :reseller_minimum_margin_cents, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
   def agency_wholesale_cents = wholesale_price_cents || product.price_cents
   def agency_minimum_price_cents = LightekCommerce::MerchantPayouts.minimum_charge_cents(agency_wholesale_cents + reseller_minimum_margin_cents)
   validate :sale_configuration
-  scope :available, -> { where(active: true).joins(:product).where(lightek_commerce_products: {published: true}) }
+  scope :available, -> { where(active: true).joins(:product).where(lightek_commerce_products: { published: true }) }
 
   def sale_configuration
     return unless product
@@ -30,10 +30,10 @@ class HostingPackage < ApplicationRecord
   end
 
   def snapshot
-    {"package_id" => id, "compute_provider_id" => compute_provider_id,
+    { "package_id" => id, "compute_provider_id" => compute_provider_id,
       "template_id" => gatekeeper_application_template_id, "region" => region,
       "plan" => provider_plan, "monthly_cost_ceiling_cents" => monthly_cost_ceiling_cents,
       "minimum_margin_cents" => minimum_margin_cents, "subscription_plan_id" => product.subscription_plan_id,
-      "template_configuration" => gatekeeper_application_template.attributes.slice("kind", "image", "container_port", "credential_slug", "rails_database", "rails_worker", "lightek_application", "install_studio")}
+      "template_configuration" => gatekeeper_application_template.attributes.slice("kind", "image", "container_port", "credential_slug", "rails_database", "rails_worker", "lightek_application", "install_studio") }
   end
 end

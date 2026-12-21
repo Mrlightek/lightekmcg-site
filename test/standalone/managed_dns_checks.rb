@@ -85,14 +85,14 @@ class ManagedDnsChecks < Minitest::Test
   Brand = %w[ns1.lightekmcg.com ns2.lightekmcg.com].freeze
   Previous = %w[ns1.example.net ns2.example.net].freeze
   Provider = Struct.new(:status, :rows, :ns) do
-    def zone!(_id, _domain) = {"status" => status}
+    def zone!(_id, _domain) = { "status" => status }
     def nameservers!(_zone) = ns
     def records!(_id) = rows
   end
 
   def setup
-    [LightekFeatureFlags::Change, Flag, Enrollment, LightekCommerce::Order,
-      GatekeeperInstallation, LightekPeople::Employment, User, ProvisioningRequest].each(&:delete_all)
+    [ LightekFeatureFlags::Change, Flag, Enrollment, LightekCommerce::Order,
+      GatekeeperInstallation, LightekPeople::Employment, User, ProvisioningRequest ].each(&:delete_all)
     @operator = User.create!(role: "super_admin")
     @owner = User.create!(role: "client")
     @flag = Flag.create!(key: Enrollment::ROLLOUT_FLAG, enabled: true, percentage: 100)
@@ -101,8 +101,8 @@ class ManagedDnsChecks < Minitest::Test
       hosting_domain: "store.example.com", status: "paid", provisioning_state: "ready",
       paid_at: Time.current, provisioned_at: Time.current)
     @provider = Provider.new("pending", [
-      {"name"=>"store.example.com", "type"=>"A", "content"=>"203.0.113.7", "proxied"=>false},
-      {"name"=>"example.com", "type"=>"MX", "content"=>"mx.example.net", "priority"=>10}
+      { "name"=>"store.example.com", "type"=>"A", "content"=>"203.0.113.7", "proxied"=>false },
+      { "name"=>"example.com", "type"=>"MX", "content"=>"mx.example.net", "priority"=>10 }
     ], Brand)
   end
 
@@ -115,7 +115,7 @@ class ManagedDnsChecks < Minitest::Test
     assert_raises(Enrollment::Invalid) { request }
     assert_nil Enrollment.find_by(order: @order)
 
-    Flag.create!(key: Enrollment::ROLLOUT_FLAG, enabled: true, account_ids: [@owner.id])
+    Flag.create!(key: Enrollment::ROLLOUT_FLAG, enabled: true, account_ids: [ @owner.id ])
     assert_equal "requested", request.state
   end
 
@@ -126,7 +126,7 @@ class ManagedDnsChecks < Minitest::Test
     assert_raises(Enrollment::Invalid) { enrollment.stage!(actor: @operator, provider: @provider, zone_id: "test") }
     assert_equal "requested", enrollment.reload.state
 
-    @flag.update!(account_ids: [@owner.id])
+    @flag.update!(account_ids: [ @owner.id ])
     dns(enrollment, nameservers: Previous) { enrollment.stage!(actor: @operator, provider: @provider, zone_id: "test") }
     @flag.update!(enabled: false)
     assert_raises(Enrollment::Invalid) { enrollment.approve!(actor: @operator, provider: @provider) }
@@ -138,10 +138,10 @@ class ManagedDnsChecks < Minitest::Test
   def test_staff_includes_lightek_employees_but_excludes_client_employees
     worker = User.create!(role: "employee")
     @flag.update!(percentage: 0, staff: true)
-    employment = {worker_id: worker.id, worker_kind: "employee", active: true, starts_on: Date.current}
-    LightekPeople::Employment.insert_all!([employment.merge(employer_id: @owner.id)])
+    employment = { worker_id: worker.id, worker_kind: "employee", active: true, starts_on: Date.current }
+    LightekPeople::Employment.insert_all!([ employment.merge(employer_id: @owner.id) ])
     refute Flag.enabled?(Enrollment::ROLLOUT_FLAG, account: worker)
-    LightekPeople::Employment.insert_all!([employment.merge(employer_id: @operator.id)])
+    LightekPeople::Employment.insert_all!([ employment.merge(employer_id: @operator.id) ])
     assert Flag.enabled?(Enrollment::ROLLOUT_FLAG, account: worker)
     worker.update!(access_suspended_at: Time.current)
     refute Flag.enabled?(Enrollment::ROLLOUT_FLAG, account: worker)
@@ -151,7 +151,7 @@ class ManagedDnsChecks < Minitest::Test
     agency = User.create!(role: "white_label")
     child = User.create!(role: "white_label", agency: agency)
     @owner.update!(agency: child)
-    @flag.update!(percentage: 0, agency_ids: [agency.id])
+    @flag.update!(percentage: 0, agency_ids: [ agency.id ])
     assert Enrollment.rollout_enabled?(@order)
 
     @request.update!(gatekeeper_node_id: 17)
@@ -159,9 +159,9 @@ class ManagedDnsChecks < Minitest::Test
       gatekeeper_node_id: 17, domain: "other.example.com", component: "lightek_app")
     exact = GatekeeperInstallation.create!(account_id: @owner.id, gatekeeper_node_id: 17,
       domain: @order.hosting_domain, component: "lightek_app")
-    @flag.update!(agency_ids: [], installation_ids: [other_site.id])
+    @flag.update!(agency_ids: [], installation_ids: [ other_site.id ])
     refute Enrollment.rollout_enabled?(@order)
-    @flag.update!(installation_ids: [exact.id])
+    @flag.update!(installation_ids: [ exact.id ])
     assert Enrollment.rollout_enabled?(@order)
     exact.update!(account_id: agency.id)
     refute Enrollment.rollout_enabled?(@order)
@@ -174,25 +174,25 @@ class ManagedDnsChecks < Minitest::Test
     group = cohort.call
     assert group.size.between?(1, accounts.size - 1)
     assert_equal group, cohort.call
-    @flag.update!(percentage: 60, staff: true, account_ids: [@owner.id])
+    @flag.update!(percentage: 60, staff: true, account_ids: [ @owner.id ])
     assert_empty group - cohort.call
 
     version = @flag.lock_version
-    @flag.revise!(actor: @operator, attributes: {enabled: false})
+    @flag.revise!(actor: @operator, attributes: { enabled: false })
     assert_empty cohort.call
     refute Enrollment.rollout_enabled?(@order)
-    assert_equal [true, false], @flag.revisions.sole.then { |change| [change.previous["enabled"], change.current["enabled"]] }
-    assert_raises(Flag::Unavailable) { @flag.revise!(actor: @operator, attributes: {enabled: true}, expected_version: version) }
-    assert_raises(Flag::Unavailable) { @flag.revise!(actor: @owner, attributes: {enabled: true}) }
+    assert_equal [ true, false ], @flag.revisions.sole.then { |change| [ change.previous["enabled"], change.current["enabled"] ] }
+    assert_raises(Flag::Unavailable) { @flag.revise!(actor: @operator, attributes: { enabled: true }, expected_version: version) }
+    assert_raises(Flag::Unavailable) { @flag.revise!(actor: @owner, attributes: { enabled: true }) }
   end
 
   def dns(enrollment, nameservers:, proof: true)
     resolver = lambda do |_name, type|
       case type.name.split("::").last
       when "NS" then nameservers.map { |server| Resolv::DNS::Resource::IN::NS.new(server) }
-      when "A" then [Resolv::DNS::Resource::IN::A.new("203.0.113.7")]
+      when "A" then [ Resolv::DNS::Resource::IN::A.new("203.0.113.7") ]
       when "AAAA" then []
-      when "TXT" then proof ? [Resolv::DNS::Resource::IN::TXT.new(enrollment.proof)] : []
+      when "TXT" then proof ? [ Resolv::DNS::Resource::IN::TXT.new(enrollment.proof) ] : []
       end
     end
     enrollment.stub(:resolve, resolver) { yield }
@@ -203,7 +203,7 @@ class ManagedDnsChecks < Minitest::Test
     outsider = User.create!(role: "client")
     assert_raises(Enrollment::Invalid) { request(outsider) }
     agency = User.create!(role: "white_label")
-    agency.define_singleton_method(:managed_account_ids) { [@owner_id] }
+    agency.define_singleton_method(:managed_account_ids) { [ @owner_id ] }
     agency.instance_variable_set(:@owner_id, @owner.id)
     enrollment = request(agency)
     assert_equal @owner.id, enrollment.owner_id
@@ -256,7 +256,7 @@ class ManagedDnsChecks < Minitest::Test
     adapter = LightekManagedDns::Cloudflare.new(@operator)
     zone_id = "a" * 32
     ENV.stub(:[], ->(key) { key == "LIGHTEK_MANAGED_DNS_ACCOUNT_ID" ? "b" * 32 : nil }) do
-      adapter.stub(:request, {"result"=>{"id"=>zone_id, "name"=>"example.com", "type"=>"full", "account"=>{"id"=>"c" * 32}}}) do
+      adapter.stub(:request, { "result"=>{ "id"=>zone_id, "name"=>"example.com", "type"=>"full", "account"=>{ "id"=>"c" * 32 } } }) do
         assert_raises(LightekManagedDns::Cloudflare::Unavailable) { adapter.zone!(zone_id, "example.com") }
       end
     end
@@ -266,15 +266,15 @@ class ManagedDnsChecks < Minitest::Test
     adapter = LightekManagedDns::Cloudflare.new(@operator)
     zone_id = "a" * 32
     account_id = "b" * 32
-    zone = {"id" => zone_id, "account" => {"id" => account_id}}
-    servers = Brand.map { |name| {"ns_name" => name, "ns_set" => 2, "dns_records" => [{"type" => "A", "value" => "203.0.113.8"}]} }
+    zone = { "id" => zone_id, "account" => { "id" => account_id } }
+    servers = Brand.map { |name| { "ns_name" => name, "ns_set" => 2, "dns_records" => [ { "type" => "A", "value" => "203.0.113.8" } ] } }
     responses = {
-      "/zones/#{zone_id}/dns_settings" => {"result" => {"nameservers" => {"type" => "custom.account", "ns_set" => 2}}},
-      "/accounts/#{account_id}/custom_ns" => {"result" => servers}
+      "/zones/#{zone_id}/dns_settings" => { "result" => { "nameservers" => { "type" => "custom.account", "ns_set" => 2 } } },
+      "/accounts/#{account_id}/custom_ns" => { "result" => servers }
     }
     resolver = Object.new
     def resolver.timeouts=(_value); end
-    resolver.define_singleton_method(:getaddresses) { |_name| ["203.0.113.8"] }
+    resolver.define_singleton_method(:getaddresses) { |_name| [ "203.0.113.8" ] }
     with_resolver = ->(&block) { block.call(resolver) }
     adapter.stub(:request, responses.method(:fetch)) do
       Resolv::DNS.stub(:open, with_resolver) do
@@ -289,7 +289,7 @@ class ManagedDnsChecks < Minitest::Test
     enrollment = Enrollment.stub(:configured_provider, "powerdns") { Enrollment.request!(order: @order, actor: @owner) }
     assert_instance_of LightekManagedDns::PowerDns, enrollment.provider_for(@operator)
     provider = LightekManagedDns::PowerDns.new(@operator)
-    provider.stub(:zone!, {"name" => "example.com."}) do
+    provider.stub(:zone!, { "name" => "example.com." }) do
       provider.stub(:records!, @provider.rows) do
         provider.stub(:nameservers!, Brand) do
           dns(enrollment, nameservers: Previous) do
@@ -317,9 +317,9 @@ class ManagedDnsChecks < Minitest::Test
     @flag.update!(enabled: false)
     provider = LightekManagedDns::PowerDns.new(@owner)
     rows = @provider.rows
-    params = {record_name: "@", record_type: "MX", ttl: "600", record_values: "10 new-mail.example.net.\n", revision: enrollment.record_revision(rows)}
+    params = { record_name: "@", record_type: "MX", ttl: "600", record_values: "10 new-mail.example.net.\n", revision: enrollment.record_revision(rows) }
     changes = []
-    provider.stub(:zone!, {"name" => "example.com."}) do
+    provider.stub(:zone!, { "name" => "example.com." }) do
       provider.stub(:records!, rows) do
         provider.stub(:write_rrset!, ->(**values) { changes << values; :notified }) do
           dns(enrollment, nameservers: Brand) do
@@ -336,9 +336,9 @@ class ManagedDnsChecks < Minitest::Test
         end
       end
     end
-    assert_equal ["10 new-mail.example.net."], changes.first[:contents]
+    assert_equal [ "10 new-mail.example.net." ], changes.first[:contents]
     assert_equal "example.com", changes.first[:domain]
-    assert_equal [false, true], changes.pluck(:remove)
+    assert_equal [ false, true ], changes.pluck(:remove)
   end
 
   def test_powerdns_uses_the_primary_rrset_api
@@ -346,19 +346,19 @@ class ManagedDnsChecks < Minitest::Test
     observed = []
     provider.stub(:request, ->(*args) { observed << args }) do
       provider.write_rrset!(domain: "example.com", name: "example.com", type: "MX", ttl: 600,
-        contents: ["10 mail.example.net."], remove: false)
+        contents: [ "10 mail.example.net." ], remove: false)
     end
     method, path, data = observed.first
     assert_equal Net::HTTP::Patch, method
     assert_equal "/api/v1/servers/localhost/zones/example.com.", path
-    assert_equal [{"name"=>"example.com.", "type"=>"MX", "changetype"=>"REPLACE", "ttl"=>600,
-      "records"=>[{"content"=>"10 mail.example.net.", "disabled"=>false}]}], data.fetch("rrsets")
-    assert_equal [Net::HTTP::Put, "#{path}/notify"], observed.last
+    assert_equal [ { "name"=>"example.com.", "type"=>"MX", "changetype"=>"REPLACE", "ttl"=>600,
+      "records"=>[ { "content"=>"10 mail.example.net.", "disabled"=>false } ] } ], data.fetch("rrsets")
+    assert_equal [ Net::HTTP::Put, "#{path}/notify" ], observed.last
   end
 
   def test_powerdns_verifies_every_public_address_serves_the_primary_serial
     provider = LightekManagedDns::PowerDns.new(@operator)
-    endpoint_map = {Brand.first => ["203.0.113.8"], Brand.last => ["203.0.113.9"]}
+    endpoint_map = { Brand.first => [ "203.0.113.8" ], Brand.last => [ "203.0.113.9" ] }
     resolver = Object.new
     def resolver.timeouts=(_value); end
     resolver.define_singleton_method(:getaddresses) { |name| endpoint_map.fetch(name.delete_suffix(".")) }
@@ -367,17 +367,17 @@ class ManagedDnsChecks < Minitest::Test
     answers = lambda do |ip, _name, type|
       observed << ip
       case type.name.split("::").last
-      when "SOA" then [Struct.new(:serial).new(lagging && ip == endpoint_map.fetch(Brand.last).first ? 41 : 42)]
+      when "SOA" then [ Struct.new(:serial).new(lagging && ip == endpoint_map.fetch(Brand.last).first ? 41 : 42) ]
       when "NS" then Brand.map { |host| Resolv::DNS::Resource::IN::NS.new(host) }
-      when "A" then [Resolv::DNS::Resource::IN::A.new("203.0.113.7")]
+      when "A" then [ Resolv::DNS::Resource::IN::A.new("203.0.113.7") ]
       when "AAAA" then []
       end
     end
     provider.stub(:public_endpoints!, endpoint_map) do
       Resolv::DNS.stub(:open, ->(&block) { block.call(resolver) }) do
         LightekManagedDns::DnsProbe.stub(:answers, answers) do
-          zone = {"name" => "example.com.", "serial" => 42}
-          arguments = {nameservers: Brand, website: "store.example.com", ip: "203.0.113.7"}
+          zone = { "name" => "example.com.", "serial" => 42 }
+          arguments = { nameservers: Brand, website: "store.example.com", ip: "203.0.113.7" }
           assert_raises(LightekManagedDns::PowerDns::Unavailable) { provider.verify_authority!(zone, **arguments) }
           lagging = false
           observed.clear
@@ -390,14 +390,14 @@ class ManagedDnsChecks < Minitest::Test
 
   def test_probe_requires_an_authoritative_answer_to_the_exact_question
     resource = Resolv::DNS::Resource::IN::A
-    [0, 1].each do |authoritative|
+    [ 0, 1 ].each do |authoritative|
       reply = Resolv::DNS::Message.new(111)
       reply.qr = 1
       reply.aa = authoritative
       reply.add_question("store.example.com.", resource)
       reply.add_answer("store.example.com.", 300, resource.new("203.0.113.7"))
       data = reply.encode
-      buffer = StringIO.new([data.bytesize].pack("n") + data)
+      buffer = StringIO.new([ data.bytesize ].pack("n") + data)
       wire = Struct.new(:buffer) do
         def write(_query) = nil
         def read(size) = buffer.read(size)
@@ -405,7 +405,7 @@ class ManagedDnsChecks < Minitest::Test
       Socket.stub(:tcp, ->(*, **, &block) { block.call(wire) }) do
         SecureRandom.stub(:random_number, 111) do
           if authoritative == 1
-            assert_equal ["203.0.113.7"], LightekManagedDns::DnsProbe.answers("203.0.113.8", "store.example.com.", resource).map { |answer| answer.address.to_s }
+            assert_equal [ "203.0.113.7" ], LightekManagedDns::DnsProbe.answers("203.0.113.8", "store.example.com.", resource).map { |answer| answer.address.to_s }
           else
             assert_raises(LightekManagedDns::DnsProbe::Unavailable) { LightekManagedDns::DnsProbe.answers("203.0.113.8", "store.example.com.", resource) }
           end

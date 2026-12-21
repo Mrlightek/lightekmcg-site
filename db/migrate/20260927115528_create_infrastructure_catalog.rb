@@ -60,7 +60,7 @@ class CreateInfrastructureCatalog < ActiveRecord::Migration[8.0]
       t.string :private_ip
       t.integer :estimated_monthly_cost_cents
     end
-    add_index :gatekeeper_nodes, [:owner_type, :owner_id]
+    add_index :gatekeeper_nodes, [ :owner_type, :owner_id ]
     add_index :gatekeeper_nodes, :provider_resource_id
   end
 end

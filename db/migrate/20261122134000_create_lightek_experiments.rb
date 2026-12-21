@@ -12,9 +12,9 @@ class CreateLightekExperiments < ActiveRecord::Migration[8.0]
       t.string :winner
       t.timestamps
     end
-    add_index :lightek_experiments, [:site_id, :surface, :target], unique: true,
+    add_index :lightek_experiments, [ :site_id, :surface, :target ], unique: true,
       where: 'finished_at IS NULL', name: 'idx_lightek_running_experiment'
-    add_index :lightek_experiments, [:site_id, :id]
+    add_index :lightek_experiments, [ :site_id, :id ]
 
     create_table :lightek_experiment_assignments do |t|
       t.references :experiment, null: false, foreign_key: { to_table: :lightek_experiments }
@@ -22,7 +22,7 @@ class CreateLightekExperiments < ActiveRecord::Migration[8.0]
       t.string :arm, null: false
       t.timestamps
     end
-    add_index :lightek_experiment_assignments, [:experiment_id, :visitor_digest], unique: true,
+    add_index :lightek_experiment_assignments, [ :experiment_id, :visitor_digest ], unique: true,
       name: 'idx_lightek_experiment_visitor'
     add_index :lightek_experiment_assignments, :visitor_digest
 
@@ -32,7 +32,7 @@ class CreateLightekExperiments < ActiveRecord::Migration[8.0]
       t.bigint :record_id, null: false
       t.timestamps
     end
-    add_index :lightek_experiment_outcomes, [:assignment_id, :event, :record_id], unique: true,
+    add_index :lightek_experiment_outcomes, [ :assignment_id, :event, :record_id ], unique: true,
       name: 'idx_lightek_experiment_event'
   end
 end

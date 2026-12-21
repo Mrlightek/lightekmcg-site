@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module LightekCommerce
   # Merchant-owned goods are separate from Lightek's Marketplace service offers.
   # Every installation retains its own database and sites; ownership is scoped per site.
@@ -56,18 +57,18 @@ module LightekCommerce
       errors.add(:photos, "cannot exceed 8 images") if photos.size > 8
     end
     belongs_to :site, class_name: "DymondSite::Site"
-    validates :name, presence: true, length: {maximum: 160}
-    validates :slug, presence: true, length: {maximum: 180}, format: {with: /\A[a-z0-9]+(?:-[a-z0-9]+)*\z/}
-    validates :slug, uniqueness: {scope: :site_id}
-    validates :currency, inclusion: {in: %w[usd]}
-    validates :price_cents, :inventory_quantity, numericality: {only_integer: true, greater_than_or_equal_to: 0}
+    validates :name, presence: true, length: { maximum: 160 }
+    validates :slug, presence: true, length: { maximum: 180 }, format: { with: /\A[a-z0-9]+(?:-[a-z0-9]+)*\z/ }
+    validates :slug, uniqueness: { scope: :site_id }
+    validates :currency, inclusion: { in: %w[usd] }
+    validates :price_cents, :inventory_quantity, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
     validate :instance_plan_required
     def instance_plan_required
       errors.add(:subscription_plan_id, "required for a Lightek instance") if product_type == "lightek_instance" && subscription_plan_id.blank?
     end
-    validates :shipping_weight_lb, numericality: {greater_than: 0, less_than_or_equal_to: 150}, allow_nil: true
-    validates :shipping_length_in, :shipping_width_in, :shipping_height_in, numericality: {only_integer: true, greater_than: 0, less_than_or_equal_to: 108}, allow_nil: true
-    validates :billing_interval, inclusion: {in: %w[one_time month year]}
+    validates :shipping_weight_lb, numericality: { greater_than: 0, less_than_or_equal_to: 150 }, allow_nil: true
+    validates :shipping_length_in, :shipping_width_in, :shipping_height_in, numericality: { only_integer: true, greater_than: 0, less_than_or_equal_to: 108 }, allow_nil: true
+    validates :billing_interval, inclusion: { in: %w[one_time month year] }
     validate do
       errors.add(:price_cents, "must be positive for subscriptions") if billing_interval != "one_time" && price_cents.to_i <= 0
       errors.add(:billing_interval, "subscriptions must be services or managed installations") if billing_interval != "one_time" && !%w[service lightek_instance].include?(product_type)
@@ -76,10 +77,10 @@ module LightekCommerce
       end
     end
     PRODUCT_TYPES = %w[physical digital service lightek_instance].freeze
-    validates :product_type, inclusion: {in: PRODUCT_TYPES}
-    validates :image_url, format: {with: /\Ahttps:\/\/[^\s\/?#]+[^\s]*\z/}, allow_blank: true
-    validates :short_description, length: {maximum: 300}
-    validates :sku, uniqueness: {scope: :site_id}, allow_blank: true
+    validates :product_type, inclusion: { in: PRODUCT_TYPES }
+    validates :image_url, format: { with: /\Ahttps:\/\/[^\s\/?#]+[^\s]*\z/ }, allow_blank: true
+    validates :short_description, length: { maximum: 300 }
+    validates :sku, uniqueness: { scope: :site_id }, allow_blank: true
     scope :visible, -> { where(published: true).order(:position, :id) }
   end
 end

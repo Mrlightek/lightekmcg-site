@@ -9,7 +9,7 @@ class StudioEditorsChecks < CampaignStudioChecks
   def setup
     super
     @scene.update!(settings: @scene.settings.merge("editor_kind" => "video"))
-    @photo = @project.studio_scenes.create!(name: "Artwork", settings: StudioScene.default_settings.merge("editor_kind" => "photo", "timeline" => {"width" => 640, "height" => 360}))
+    @photo = @project.studio_scenes.create!(name: "Artwork", settings: StudioScene.default_settings.merge("editor_kind" => "photo", "timeline" => { "width" => 640, "height" => 360 }))
     @client = ActionDispatch::Integration::Session.new(Rails.application)
     @client.host! "lightek.test"
     Dashboard::StudioEditorsController.allow_forgery_protection = true
@@ -18,7 +18,7 @@ class StudioEditorsChecks < CampaignStudioChecks
   end
   def document(kind = "video", scene = @scene) = Studio::Editors::Document.new(scene: scene, actor: @alice, kind: kind)
   def project_source
-    {"mash" => {"width" => 640, "height" => 360, "quantize" => 30, "tracks" => [{"clips" => [{"frames" => 30, "containerId" => "com.moviemasher.container.text", "container" => {"string" => "Lightek launch", "intrinsic" => {"x" => 0, "y" => 0, "width" => 5000, "height" => 1000}}}]}]}, "definitions" => []}
+    { "mash" => { "width" => 640, "height" => 360, "quantize" => 30, "tracks" => [ { "clips" => [ { "frames" => 30, "containerId" => "com.moviemasher.container.text", "container" => { "string" => "Lightek launch", "intrinsic" => { "x" => 0, "y" => 0, "width" => 5000, "height" => 1000 } } } ] } ] }, "definitions" => [] }
   end
   def test_editor_source_reopens_and_stale_tab_cannot_overwrite_it
     source = project_source
@@ -43,11 +43,11 @@ class StudioEditorsChecks < CampaignStudioChecks
   end
   def test_editor_rejects_foreign_media_and_photo_remote_fonts_and_prototype_data
     asset = StudioAsset.create!(owner: @bob, site: @other_site, kind: "video", name: "Private", request_key: SecureRandom.uuid, status: "uploaded")
-    source = project_source; source["definitions"] = [{"id" => "lightek.media.#{asset.id}"}]
+    source = project_source; source["definitions"] = [ { "id" => "lightek.media.#{asset.id}" } ]
     assert_raises(ActiveRecord::RecordNotFound) { document.normalize(source) }
-    source = project_source; source["mash"]["__proto__"] = {"url" => "file:///etc/passwd"}
+    source = project_source; source["mash"]["__proto__"] = { "url" => "file:///etc/passwd" }
     assert_raises(ArgumentError) { document.normalize(source) }
-    photo = {"info" => {"width" => 640, "height" => 360}, "layers" => [], "data" => [], "user_fonts" => {"Custom" => "https://example.com/font.ttf"}}
+    photo = { "info" => { "width" => 640, "height" => 360 }, "layers" => [], "data" => [], "user_fonts" => { "Custom" => "https://example.com/font.ttf" } }
     assert_raises(ArgumentError) { document("photo", @photo).normalize(photo) }
   end
   def test_editor_rejects_custom_network_sources_unsafe_filters_and_out_of_bounds_renders
@@ -55,7 +55,7 @@ class StudioEditorsChecks < CampaignStudioChecks
     source["mash"]["source"] = "http://127.0.0.1/secret"
     assert_raises(ArgumentError) { document.normalize(source) }
     source = project_source
-    source["definitions"] = [{"id" => "remote-video", "type" => "video", "url" => "file:///etc/passwd"}]
+    source["definitions"] = [ { "id" => "remote-video", "type" => "video", "url" => "file:///etc/passwd" } ]
     assert_raises(ArgumentError) { document.normalize(source) }
     source = project_source; source["mash"]["width"] = 100000
     assert_raises(ArgumentError) { document.normalize(source) }
@@ -79,11 +79,11 @@ class StudioEditorsChecks < CampaignStudioChecks
   def test_editor_real_movie_masher_export_accepts_video_without_an_audio_track
     Dir.mktmpdir("silent-editor-") do |folder|
       file = File.join(folder, "silent.webm")
-      Studio::MediaProcess.run!(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=blue:s=320x180:d=1:r=30", "-an", "-c:v", "libvpx", "-threads", "1", file])
+      Studio::MediaProcess.run!([ "ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=blue:s=320x180:d=1:r=30", "-an", "-c:v", "libvpx", "-threads", "1", file ])
       asset = StudioAsset.new(owner: @alice, site: @site, name: "Silent video", kind: "video", status: "uploaded", request_key: SecureRandom.uuid)
       asset.file.attach(io: File.open(file), filename: "silent.webm", content_type: "video/webm", identify: false)
       asset.save!
-      source = {"mash" => {"width" => 640, "height" => 360, "quantize" => 30, "tracks" => [{"clips" => [{"frames" => 30, "contentId" => "lightek.media.#{asset.id}"}]}]}, "definitions" => [{"id" => "lightek.media.#{asset.id}", "width" => 320, "height" => 180, "duration" => 1, "audio" => true}]}
+      source = { "mash" => { "width" => 640, "height" => 360, "quantize" => 30, "tracks" => [ { "clips" => [ { "frames" => 30, "contentId" => "lightek.media.#{asset.id}" } ] } ] }, "definitions" => [ { "id" => "lightek.media.#{asset.id}", "width" => 320, "height" => 180, "duration" => 1, "audio" => true } ] }
       document.save!(document: source, lock_version: @scene.lock_version)
       operation = Studio::Editors::Export.start!(scene: @scene, actor: @alice, kind: "video", request_key: SecureRandom.uuid)
       StudioEditorExportJob.perform_now(operation.id)
@@ -94,7 +94,7 @@ class StudioEditorsChecks < CampaignStudioChecks
   def test_editor_http_creation_reopen_permissions_csrf_and_form_validation
     @client.get "/dashboard/studio/editors/photo/new?site_id=#{@site.id}", headers: headers.merge("Accept" => "text/html")
     assert_equal 200, @client.response.status
-    @client.post "/dashboard/studio/editors/photo/?site_id=#{@site.id}", headers: headers.merge("X-CSRF-Token" => @token), params: {name: "Our poster", request_key: SecureRandom.uuid, format: "square"}
+    @client.post "/dashboard/studio/editors/photo/?site_id=#{@site.id}", headers: headers.merge("X-CSRF-Token" => @token), params: { name: "Our poster", request_key: SecureRandom.uuid, format: "square" }
     assert_equal 303, @client.response.status
     destination = @client.response.location
     @client.get destination, headers: headers.merge("Accept" => "text/html")
@@ -102,7 +102,7 @@ class StudioEditorsChecks < CampaignStudioChecks
     assert_includes @client.response.body, "lightek-photo-editor"
     @client.get "/dashboard/studio/editors/video/#{@scene.id}?site_id=#{@other_site.id}", headers: headers
     assert_equal 404, @client.response.status
-    @client.post "/dashboard/studio/editors/video/?site_id=#{@site.id}", headers: headers, params: {name: "CSRF", request_key: SecureRandom.uuid}
+    @client.post "/dashboard/studio/editors/video/?site_id=#{@site.id}", headers: headers, params: { name: "CSRF", request_key: SecureRandom.uuid }
     assert_equal 422, @client.response.status
   end
 end
@@ -116,25 +116,25 @@ if ENV["STUDIO_EDITOR_RPC"] == "1"
   client = fixture.instance_variable_get(:@client)
   actor = fixture.instance_variable_get(:@alice)
   $stdout.sync = true
-  puts({ready: true, site_id: fixture.instance_variable_get(:@site).id, video_scene_id: fixture.instance_variable_get(:@scene).id, photo_scene_id: fixture.instance_variable_get(:@photo).id}.to_json)
+  puts({ ready: true, site_id: fixture.instance_variable_get(:@site).id, video_scene_id: fixture.instance_variable_get(:@scene).id, photo_scene_id: fixture.instance_variable_get(:@photo).id }.to_json)
   STDIN.each_line do |line|
     begin
       data = JSON.parse(line)
       if data["ingest"]
         StudioAsset.where(status: "uploaded").find_each { |asset| StudioAssetIngestJob.perform_now(asset.id) }
-        puts({ingest: true}.to_json)
+        puts({ ingest: true }.to_json)
         next
       end
       if data["jobs"]
         StudioOperation.where(status: "pending", capability: "studio.editor.export").find_each { |operation| StudioEditorExportJob.perform_now(operation.id) }
-        puts({jobs: true}.to_json)
+        puts({ jobs: true }.to_json)
         next
       end
       request_headers = data.fetch("headers", {}).merge("X-Pwa-Test-User" => actor.id.to_s, "HTTP_HOST" => data.fetch("headers", {}).fetch("host", "lightek.test"))
       client.process(data.fetch("method").downcase, data.fetch("path"), params: Base64.decode64(data.fetch("body", "")), headers: request_headers)
-      puts({status: client.response.status, headers: client.response.headers.to_h, body: Base64.strict_encode64(client.response.body)}.to_json)
+      puts({ status: client.response.status, headers: client.response.headers.to_h, body: Base64.strict_encode64(client.response.body) }.to_json)
     rescue => error
-      puts({error: "#{error.class}: #{error.message}", trace: error.backtrace.first(5)}.to_json)
+      puts({ error: "#{error.class}: #{error.message}", trace: error.backtrace.first(5) }.to_json)
     end
   end
   fixture.teardown

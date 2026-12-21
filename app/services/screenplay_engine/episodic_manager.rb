@@ -1,5 +1,5 @@
-require 'json'
-require 'fileutils'
+require "json"
+require "fileutils"
 
 # Sample Series Outline Format (series_outline.json)
 
@@ -39,7 +39,7 @@ module ScreenplayEngine
       end
 
       outline = JSON.parse(File.read(outline_filepath), symbolize_names: true)
-      series_title = outline[:series_title].downcase.gsub(/\s+/, '_')
+      series_title = outline[:series_title].downcase.gsub(/\s+/, "_")
 
       puts "Starting production batch for Series: '#{outline[:series_title]}'"
       puts "Total Episodes queued: #{outline[:episodes].size}"

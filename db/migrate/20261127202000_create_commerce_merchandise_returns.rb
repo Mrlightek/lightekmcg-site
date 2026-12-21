@@ -12,8 +12,8 @@ class CreateCommerceMerchandiseReturns < ActiveRecord::Migration[8.0]
       t.bigint :resolved_by_id
       t.datetime :received_at
       t.timestamps
-      t.index [:order_id, :request_key], unique: true, name: 'idx_commerce_merchandise_return_request'
-      t.index [:order_item_id, :status], name: 'idx_commerce_merchandise_return_item'
+      t.index [ :order_id, :request_key ], unique: true, name: 'idx_commerce_merchandise_return_request'
+      t.index [ :order_item_id, :status ], name: 'idx_commerce_merchandise_return_item'
       t.check_constraint "quantity > 0 AND status IN ('requested', 'approved', 'rejected', 'received', 'canceled')",
         name: 'commerce_merchandise_return_valid'
       t.check_constraint "(status = 'received' AND disposition IS NOT NULL AND " \

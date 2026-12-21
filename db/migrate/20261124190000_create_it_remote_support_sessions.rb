@@ -15,7 +15,7 @@ class CreateItRemoteSupportSessions < ActiveRecord::Migration[8.0]
       t.text :answer_sdp
       t.timestamps
 
-      t.index [:state, :expires_at]
+      t.index [ :state, :expires_at ]
       %i[customer_id technician_id].each do |participant|
         t.index participant, unique: true, where: "state IN ('requested', 'approved')",
           name: "index_it_remote_support_open_on_#{participant}"

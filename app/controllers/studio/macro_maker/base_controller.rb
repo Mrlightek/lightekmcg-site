@@ -67,8 +67,8 @@ module Studio
       end
 
       def render_error(kind, detail, status)
-        error = {step_index: nil, step_operation_id: nil, kind: kind, detail: detail}
-        render json: serializer.errors([error]), status: status
+        error = { step_index: nil, step_operation_id: nil, kind: kind, detail: detail }
+        render json: serializer.errors([ error ]), status: status
       end
     end
   end

@@ -100,7 +100,7 @@ class IncomingCalendarChecks < ActionController::TestCase
     assert_equal Time.utc(2026, 12, 4, 15), current.starts_at
     assert_equal Time.utc(2026, 12, 4, 15, 30), current.ends_at
 
-    get :show_message, params: {account_id: @account.id, id: message.id, workspace: "1"}
+    get :show_message, params: { account_id: @account.id, id: message.id, workspace: "1" }
     assert_response :success
     assert_includes response.body, 'value="accepted"'
     assert_includes response.body, 'value="tentative"'
@@ -110,22 +110,22 @@ class IncomingCalendarChecks < ActionController::TestCase
     submission = lambda do |account:, attributes:, idempotency_key:, uploads:|
       sends << idempotency_key
       assert_equal @account, account
-      assert_equal ["planner@example.org"], attributes.fetch(:to)
+      assert_equal [ "planner@example.org" ], attributes.fetch(:to)
       upload = uploads.fetch(0)
       mime = Mail.new
-      mime.attachments[upload.fetch(:filename)] = {mime_type: upload.fetch(:content_type), content: upload.fetch(:io).string}
+      mime.attachments[upload.fetch(:filename)] = { mime_type: upload.fetch(:content_type), content: upload.fetch(:io).string }
       part = Mail.new(mime.encoded).attachments.first
       assert_equal "REPLY", part.content_type_parameters.fetch("method")
       calendar = Icalendar::Calendar.parse(part.decoded).first
       assert_equal "REPLY", calendar.ip_method.to_s
       assert_equal "workshop@example.org", calendar.events.first.uid.to_s
       assert_equal (sends.size - 1).to_s, calendar.events.first.sequence.to_s
-      assert_equal ["ACCEPTED"], calendar.events.first.attendee.first.ical_params["partstat"]
+      assert_equal [ "ACCEPTED" ], calendar.events.first.attendee.first.ical_params["partstat"]
       @account.messages.create!(direction: "outbound", state: "queued")
     end
     LightekMail::Submission.stub(:create!, submission) do
       2.times do
-        post :respond_to_calendar, params: {account_id: @account.id, id: message.id, workspace: "1", choice: "accepted"}
+        post :respond_to_calendar, params: { account_id: @account.id, id: message.id, workspace: "1", choice: "accepted" }
         assert_response :see_other
         assert_includes response.location, "workspace=1"
       end
@@ -133,7 +133,7 @@ class IncomingCalendarChecks < ActionController::TestCase
     assert_equal 1, sends.size
     assert_equal "accepted", current.response
 
-    get :calendar, params: {account_id: @account.id, date: "2026-12-01"}
+    get :calendar, params: { account_id: @account.id, date: "2026-12-01" }
     assert_response :success
     assert_includes response.body, "Workshop"
     assert_includes response.body, "Accepted"
@@ -144,15 +144,15 @@ class IncomingCalendarChecks < ActionController::TestCase
     assert_nil current.reply_message_id
     refute LightekMail::IncomingCalendar.current_reply?(@account, reply)
     LightekMail::Submission.stub(:create!, submission) do
-      post :respond_to_calendar, params: {account_id: @account.id, id: moved.id, choice: "accepted"}
+      post :respond_to_calendar, params: { account_id: @account.id, id: moved.id, choice: "accepted" }
       assert_response :see_other
     end
     assert_equal 2, sends.uniq.size
 
     @request.set_header("HTTP_X_TEST_USER", "13")
-    get :calendar, params: {account_id: @account.id, date: "2026-12-01"}
+    get :calendar, params: { account_id: @account.id, date: "2026-12-01" }
     assert_response :forbidden
-    post :respond_to_calendar, params: {account_id: @account.id, id: message.id, choice: "declined"}
+    post :respond_to_calendar, params: { account_id: @account.id, id: message.id, choice: "declined" }
     assert_response :forbidden
   end
 
@@ -170,19 +170,19 @@ class IncomingCalendarChecks < ActionController::TestCase
     unverified = receive(method: "CANCEL", version: 3, signed: false)
     refute current.cancelled?
     assert_equal false, unverified.calendar_notice.fetch("trusted")
-    post :respond_to_calendar, params: {account_id: @account.id, id: unverified.id, choice: "apply"}
+    post :respond_to_calendar, params: { account_id: @account.id, id: unverified.id, choice: "apply" }
     assert_response :see_other
     assert current.cancelled?
 
     receive(version: 2)
     assert current.cancelled?
     assert_equal 1, LightekMail::CalendarInvitation.for_mailbox(@account).count
-    get :calendar, params: {account_id: @account.id, date: "2026-12-01"}
+    get :calendar, params: { account_id: @account.id, date: "2026-12-01" }
     refute_includes response.body, "New workshop time"
   end
 
   def test_direct_recipient_boundary_and_trusted_cancellation_before_request
-    forwarded = receive(envelope_recipients: ["team@example.net"])
+    forwarded = receive(envelope_recipients: [ "team@example.net" ])
     assert_empty forwarded.calendar_notice
     wrong_attendee = receive(attendee: "other@example.net")
     assert_empty wrong_attendee.calendar_notice
@@ -207,9 +207,9 @@ class IncomingCalendarChecks < ActionController::TestCase
   end
 
   def test_only_trusts_scanner_dkim_result_for_original_full_message
-    outcome = {"action" => "no action", "score" => 0, "symbols" => {
-      "R_DKIM_ALLOW" => {"options" => ["example.org:s=mail", "malformed"]}
-    }}
+    outcome = { "action" => "no action", "score" => 0, "symbols" => {
+      "R_DKIM_ALLOW" => { "options" => [ "example.org:s=mail", "malformed" ] }
+    } }
     raw = "From: planner@example.org\r\nDKIM-Signature: v=1; d=example.org; s=mail\r\n\r\nHello"
     session = Object.new
     session.define_singleton_method(:request) do |request|
@@ -217,7 +217,7 @@ class IncomingCalendarChecks < ActionController::TestCase
       Struct.new(:code, :body).new("200", outcome.to_json)
     end
     Net::HTTP.stub(:start, ->(*, **, &block) { block.call(session) }) do
-      assert_equal ["example.org"], LightekMail::SpamScanner.scan!(Mail.new(raw), raw: raw).fetch("dkim_domains")
+      assert_equal [ "example.org" ], LightekMail::SpamScanner.scan!(Mail.new(raw), raw: raw).fetch("dkim_domains")
     end
     assert_empty LightekMail::SpamScanner.send(:dkim_domains, outcome, raw.sub("v=1;", "v=1; l=0;"))
     assert_empty LightekMail::SpamScanner.send(:dkim_domains, outcome, "From: other@example.org\r\n#{raw}")
@@ -230,17 +230,17 @@ class IncomingCalendarChecks < ActionController::TestCase
   end
 
   def receive(method: "REQUEST", version: 0, title: "Workshop", signed: true, sender: "planner@example.org",
-              attendee: @account.address, envelope_recipients: [@account.address],
+              attendee: @account.address, envelope_recipients: [ @account.address ],
               timing: "DTSTART;TZID=Eastern Standard Time:20261204T100000\r\nDURATION:PT30M")
-    data = ["BEGIN:VCALENDAR", "VERSION:2.0", "METHOD:#{method}", "BEGIN:VEVENT", "UID:workshop@example.org",
+    data = [ "BEGIN:VCALENDAR", "VERSION:2.0", "METHOD:#{method}", "BEGIN:VEVENT", "UID:workshop@example.org",
       "DTSTAMP:20261101T170000Z", "ORGANIZER:mailto:planner@example.org", "SEQUENCE:#{version}",
       ("ATTENDEE;CN=\"Owner: Team\";RSVP=TRUE:mailto:#{attendee}" if method == "REQUEST"),
-      (timing if method == "REQUEST"), "SUMMARY:#{title}", "END:VEVENT", "END:VCALENDAR"].compact.join("\r\n")
+      (timing if method == "REQUEST"), "SUMMARY:#{title}", "END:VEVENT", "END:VCALENDAR" ].compact.join("\r\n")
     mail = Mail.new(from: sender, to: @account.address, body: "Calendar request")
     mail.part(content_type: "text/calendar; method=#{method}; charset=UTF-8", body: data)
     message = @account.messages.create!(direction: "inbound", state: "inbox", message_id: "#{SecureRandom.uuid}@example.org")
     LightekMail::IncomingCalendar.receive!(message, mail: Mail.new(mail.encoded),
-      envelope: ENVELOPE.new(envelope_recipients), scan: {"dkim_domains" => signed ? [sender.split("@").last] : []})
+      envelope: ENVELOPE.new(envelope_recipients), scan: { "dkim_domains" => signed ? [ sender.split("@").last ] : [] })
     message.reload
   end
 end

@@ -33,7 +33,7 @@ module ItServices
       catalog = DiagnosticRunbooks::CATALOG[code]
       {
         "runbook" => code,
-        "checks" => catalog ? catalog.fetch("checks") : ["Review device enrollment and incident history"],
+        "checks" => catalog ? catalog.fetch("checks") : [ "Review device enrollment and incident history" ],
         "execution" => "manual_only",
         "recommended_maintenance" => MAINTENANCE[incident.finding_code],
         "consent_required_for_remote_actions" => true,

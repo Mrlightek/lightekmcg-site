@@ -1,14 +1,15 @@
 # frozen_string_literal: true
+
 module Employee
   class SoftwareLibraryController < Employee::ApplicationController
     before_action do
       authorize! :manage, NevaehWorkflow
-      response.set_header('Cache-Control', 'private, no-store')
-      response.set_header('X-Robots-Tag', 'noindex, nofollow')
+      response.set_header("Cache-Control", "private, no-store")
+      response.set_header("X-Robots-Tag", "noindex, nofollow")
     end
     def index
-      return code_map if params[:view] == 'code'
-      return platform_coverage if params[:view] == 'coverage'
+      return code_map if params[:view] == "code"
+      return platform_coverage if params[:view] == "coverage"
 
       library = NevaehIntelligences::SoftwareLibrary.new
       @documents = library.search(query: params[:q], section: params[:section])

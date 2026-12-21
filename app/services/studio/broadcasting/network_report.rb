@@ -57,13 +57,13 @@ module Studio
         affiliate_payments = Studio::Advertising::Payout.where(role: "station", recipient: merchant).select(:payment_id) if merchant.is_a?(User)
         incoming = affiliate_payments ? Studio::Advertising::Payment.where(id: affiliate_payments, placement: station) : Studio::Advertising::Payment.none
         stream = own.or(incoming).joins(:placement).where(studio_ad_placements: { delivered_at: time_range })
-          .includes(:payouts, placement: [:station_site, { airing: :channel }, { campaign: :network }])
+          .includes(:payouts, placement: [ :station_site, { airing: :channel }, { campaign: :network } ])
         markets = markets_by_payment
         totals = Hash.new { |hash, key| hash[key] = Hash.new(0) }
         stream.find_each do |payment|
           placement = payment.placement
           owns_sale = @include_network_finance ? reporting_networks.include?(placement.campaign.network_id) : placement.campaign.network.site_id == site.id
-          key = [placement.station_site_id, placement.airing&.channel_id, markets[payment.id]]
+          key = [ placement.station_site_id, placement.airing&.channel_id, markets[payment.id] ]
           row = totals[key]
           row["station"] = placement.station_site.name
           row["channel"] = placement.airing&.channel&.name
@@ -121,10 +121,10 @@ module Studio
       def csv
         CSV.generate do |out|
           out << %w[report from through evidence]
-          { "audience" => [audience], "audience_detail" => CSV.parse(audience_report.csv, headers: true).map(&:to_h),
-            "playout" => [reliability], "hosted_feed_transitions" => feed_incidents, "advertising_and_royalties" => finance,
+          { "audience" => [ audience ], "audience_detail" => CSV.parse(audience_report.csv, headers: true).map(&:to_h),
+            "playout" => [ reliability ], "hosted_feed_transitions" => feed_incidents, "advertising_and_royalties" => finance,
             "operating_plans" => plans, "delivery_costs" => delivery_costs, "agreement_balances_as_of_export" => ContractReport.for_site(site) }.each do |name, rows|
-            rows.each { |row| out << [name, days.begin.iso8601, days.end.iso8601, JSON.generate(row)] }
+            rows.each { |row| out << [ name, days.begin.iso8601, days.end.iso8601, JSON.generate(row) ] }
           end
         end
       end
@@ -152,7 +152,7 @@ module Studio
 
       def markets_by_payment
         sites = Studio::Advertising::Network.where(id: reporting_networks.to_a).pluck(:site_id)
-        versions = BroadcastContractVersion.where(contract_id: BroadcastContract.where(site_id: sites | [site.id]).select(:id))
+        versions = BroadcastContractVersion.where(contract_id: BroadcastContract.where(site_id: sites | [ site.id ]).select(:id))
           .includes(:signatures).order(:contract_id, number: :desc)
         data = Hash.new { |set, key| set[key] = {} }
         versions.select(&:executed?).each do |version|

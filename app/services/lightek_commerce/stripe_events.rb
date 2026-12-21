@@ -1,11 +1,12 @@
 # frozen_string_literal: true
+
 module LightekCommerce
   class StripeEvents
     class Rejected < StandardError; end
 
     def self.process!(event)
       return if defined?(LightekPwa::CreatorSettlement) && LightekPwa::CreatorSettlement.payment_event!(event)
-      if event.type == 'payment_intent.succeeded' && event.data.object.metadata.to_h.stringify_keys['lightek_gift_redemption'] == '1'
+      if event.type == "payment_intent.succeeded" && event.data.object.metadata.to_h.stringify_keys["lightek_gift_redemption"] == "1"
         return GiftCheckout.process_event!(event)
       end
       return SubscriptionEvents.process!(event) if SubscriptionEvents::TYPES.include?(event.type)
@@ -17,11 +18,11 @@ module LightekCommerce
       end
       if %w[charge.refund.updated refund.updated refund.created].include?(event.type)
         refund = event.data.object
-        if refund.respond_to?(:metadata) && refund.metadata.to_h.stringify_keys['lightek_gift_refund'] == '1'
+        if refund.respond_to?(:metadata) && refund.metadata.to_h.stringify_keys["lightek_gift_refund"] == "1"
           return GiftRefunds.process_event!(refund)
         end
-        return_key = refund.metadata.to_h.stringify_keys['lightek_return_refund'] if refund.respond_to?(:metadata)
-        return if event.type == 'refund.created' && return_key.blank?
+        return_key = refund.metadata.to_h.stringify_keys["lightek_return_refund"] if refund.respond_to?(:metadata)
+        return if event.type == "refund.created" && return_key.blank?
         if return_key.present?
           return RefundSettlement.call(processor_ref: refund.id, status: refund.status, return_key: return_key, amount_cents: refund.amount)
         end
@@ -32,7 +33,7 @@ module LightekCommerce
       network_key = session.metadata.to_h.stringify_keys["lightek_network_sale_key"]
       return nil if network_key.present? && !NetworkSale.exists?(public_key: network_key)
       order_id = session.metadata.to_h.stringify_keys["lightek_commerce_order_id"].to_s
-      namespace = session.metadata.to_h.stringify_keys['lightek_host_key'].presence
+      namespace = session.metadata.to_h.stringify_keys["lightek_host_key"].presence
       order = namespace ? Order.find_by(id: order_id, payment_namespace: namespace) : Order.find_by(id: order_id)
       return nil if namespace && !order # Another isolated Lightek installation.
       raise Rejected, "Unknown commerce order" unless order
@@ -54,7 +55,7 @@ module LightekCommerce
         raise Rejected, "Checkout billing mode mismatch" unless session.mode == (interval == "one_time" ? "payment" : "subscription")
         SubscriptionEvents.register!(order: order, session: session) if session.mode == "subscription"
         if %w[paid fulfilled partially_refunded refunded].include?(order.status)
-          if order.gift_card_purchase? && order.status == 'fulfilled' &&
+          if order.gift_card_purchase? && order.status == "fulfilled" &&
               (!order.confirmation_sent_at? || (order.managed_gift_delivery? && !order.gift_delivered_at?))
             OrderConfirmationJob.perform_later(order.id)
           end
@@ -81,7 +82,7 @@ module LightekCommerce
         raise Rejected, "Mismatched line items" unless subtotal == order.subtotal_cents + order.buyer_fee_cents
         raise Rejected, "Mismatched totals" unless subtotal + tax + shipping == total && total >= subtotal
         order.update!(status: "paid", paid_at: Time.current, tax_cents: tax, shipping_cents: shipping, total_cents: total)
-        if session.mode == 'subscription' && order.commerce_subscription
+        if session.mode == "subscription" && order.commerce_subscription
           LightekPwa::RevenueEligibility.record!(subscription: order.commerce_subscription, reference: "checkout:#{session.id}") if defined?(LightekPwa::RevenueEligibility)
         end
         if session.mode == "subscription" && session.respond_to?(:invoice) && session.invoice.present?
@@ -104,7 +105,7 @@ module LightekCommerce
         LightekPwa::BusinessActivation.call!(order: order) if defined?(LightekPwa::BusinessActivation)
         LightekAgency::Trial.settle!(order: order) if order.purpose == "agency_membership"
         if order.gift_card_purchase?
-          order.update!(status: 'fulfilled', fulfilled_at: Time.current, fulfillment_reference: session.id)
+          order.update!(status: "fulfilled", fulfilled_at: Time.current, fulfillment_reference: session.id)
           GiftCard.issue!(order, livemode: session.livemode == true)
         else
           RevenueSharing.record!(order)

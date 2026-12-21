@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "json"
 require "digest"
 require "tmpdir"
@@ -75,7 +76,7 @@ module NevaehIntelligences
       roadmap = JSON.parse(roadmap_bytes)
       item = roadmap.fetch("items").find { |i| i["key"] == "STUDIO-203" }
       raise Rejected, "canonical issue missing" unless item && item["title"] == plan["requested_feature"]
-      slice = { "schema_version" => 1, "items" => [item.slice("key", "title", "status", "priority")] }
+      slice = { "schema_version" => 1, "items" => [ item.slice("key", "title", "status", "priority") ] }
       files = { "registry.rb" => REGISTRY_SOURCE, "registry_test.rb" => TEST_SOURCE,
                 "roadmap_slice.json" => JSON.pretty_generate(slice) + "\n" }
       folder = Dir.mktmpdir("nevaeh-7a6-registry-", dest)
@@ -83,7 +84,7 @@ module NevaehIntelligences
         files.each do |name, body|
           File.open(File.join(folder, name), File::WRONLY | File::CREAT | File::EXCL, 0o600) { |f| f.write(body) }
         end
-        commands = [[RbConfig.ruby, "-c", "registry.rb"], [RbConfig.ruby, "registry_test.rb"]]
+        commands = [ [ RbConfig.ruby, "-c", "registry.rb" ], [ RbConfig.ruby, "registry_test.rb" ] ]
         checks = commands.map do |cmd|
           stdout, stderr, status = Open3.capture3(*cmd, chdir: folder, unsetenv_others: false)
           { "command" => cmd.drop(1), "exit_code" => status.exitstatus,

@@ -34,10 +34,10 @@ module NevaehOs
       available = available_to?(actor)
       session = current_session if available
       supported = catalog(session&.fetch("version"))
-      {version: supported.fetch("version"), available: available, connected: !session.nil?,
+      { version: supported.fetch("version"), available: available, connected: !session.nil?,
         operators: supported.fetch("operators").map { |key, item|
-          {key: key, label: item.fetch("label"), category: item.fetch("category"), opens_dialog: item.fetch("modal")}
-        }}
+          { key: key, label: item.fetch("label"), category: item.fetch("category"), opens_dialog: item.fetch("modal") }
+        } }
     end
 
     def catalog_reply(actor, filter)
@@ -46,12 +46,12 @@ module NevaehOs
       if filter.empty?
         categories = operators.values.group_by { |entry| entry.fetch("category") }
         rows = categories.map { |category, entries| "#{entries.size} tools · /blender tools #{category}" }
-        return { "text" => (["#{operators.size} Blender tools. Browse by category."] + rows).join("\n"), "status" => "ready" }
+        return { "text" => ([ "#{operators.size} Blender tools. Browse by category." ] + rows).join("\n"), "status" => "ready" }
       end
 
       term = filter.tr("_", " ").downcase
       rows = operators.select do |key, entry|
-        [key, entry.fetch("label"), entry.fetch("category")].any? { |field| field.tr("_", " ").downcase.include?(term) }
+        [ key, entry.fetch("label"), entry.fetch("category") ].any? { |field| field.tr("_", " ").downcase.include?(term) }
       end
       text = rows.first(25).map do |key, entry|
         hint = entry.fetch("modal") ? " · Blender dialog or modal tool" : ""
@@ -82,7 +82,7 @@ module NevaehOs
     def enqueue!(action)
       authorize!(action.user)
       command = action.command
-      id = Digest::SHA256.hexdigest([Rails.root, action.user.id, action.id, action.request_key].join("\0"))[0, 32]
+      id = Digest::SHA256.hexdigest([ Rails.root, action.user.id, action.id, action.request_key ].join("\0"))[0, 32]
       directory = private_dir(root.join(id))
       unless read_json(directory.join("request.json"))
         session = current_session
@@ -135,11 +135,11 @@ module NevaehOs
     def validate_options!(options)
       valid = options.is_a?(Hash) && options.size <= 16 && options.all? do |key, value|
         key.is_a?(String) && key.match?(/\A[a-z][a-z0-9_]{0,50}\z/) && case value
-        when String then value.valid_encoding? && value.bytesize <= 256 && !value.include?("\0")
-        when Integer, Float then value.finite? && value.abs <= 1_000_000
-        when TrueClass, FalseClass then true
-        else false
-        end
+                                                                       when String then value.valid_encoding? && value.bytesize <= 256 && !value.include?("\0")
+                                                                       when Integer, Float then value.finite? && value.abs <= 1_000_000
+                                                                       when TrueClass, FalseClass then true
+                                                                       else false
+                                                                       end
       end
       raise ArgumentError, "Use a small JSON object of Blender operator properties." unless valid
 
@@ -187,7 +187,7 @@ module NevaehOs
     end
 
     def publish(target, value)
-      Tempfile.create(["request", ".tmp"], target.dirname.to_s) do |file|
+      Tempfile.create([ "request", ".tmp" ], target.dirname.to_s) do |file|
         file.write(JSON.generate(value))
         file.flush
         file.fsync

@@ -24,9 +24,8 @@ class KitchenSinkController < ApplicationController
   LIVE_PLAYBACK_URL =
     "https://stream-akamai.castr.com/5b9352dbda7b8c769937e459/live_2361c920455111ea85db6911fe397b9e/index.fmp4.m3u8".freeze
 
-   # The single entry point / router method
+  # The single entry point / router method
   def set_up_the_kitchen_sink_req
-
     return head :unauthorized unless current_user
     case params[:method_type]
     when "fetch_users"
@@ -47,39 +46,38 @@ class KitchenSinkController < ApplicationController
     listener = NetworkListener.new
     listener.start
     end
-    
+
     def web_hook
-    #Assign all web hooks here.
-    #Start with listeners on all incomming traffic ports
-    #This is our ip router function.
-    #Example: mail comes in on port 22, we route that to our custom mail functions
-    
+      # Assign all web hooks here.
+      # Start with listeners on all incomming traffic ports
+      # This is our ip router function.
+      # Example: mail comes in on port 22, we route that to our custom mail functions
     end
 
     def outbound
-      #Assign all outbound requests here
-      #Example: any outbound server, external, internal-external
+        # Assign all outbound requests here
+        # Example: any outbound server, external, internal-external
       end
-    
+
     def server
     # get all server specs possible
-    #name, all ip, everything
+    # name, all ip, everything
   end
 
   def init_cloud_instance
-    #connect to cloud instance
-    #conduct business
-    #leave
+      # connect to cloud instance
+      # conduct business
+      # leave
     end
-    
+
     def request_error_message
     { error: "Invalid or unauthorized method type" }
     end
-    
+
     def permitted_actions
     %w[fetch_users fetch_inventory update_settings delete_cache]
     end
-    
+
     def lightek_theme_colors
     {
           background: "#080808",
@@ -103,7 +101,7 @@ class KitchenSinkController < ApplicationController
           row_spacing: 48
         }
         end
-        
+
         def theme_typography
       {
           heading_font: "font:LargeBoldSystemFont",
@@ -114,7 +112,7 @@ class KitchenSinkController < ApplicationController
         end
 
   def fetch_users
-    { users: User.all.as_json(only: [:id, :name]) }
+    { users: User.all.as_json(only: [ :id, :name ]) }
   end
 
   def fetch_inventory
@@ -125,7 +123,7 @@ class KitchenSinkController < ApplicationController
     # Do work using params...
     { success: true, message: "Settings updated for #{Current.user.name}" }
   end
-    
+
     def platform_config
     render json: {
       schema_version: API_VERSION,
@@ -159,8 +157,8 @@ class KitchenSinkController < ApplicationController
     }
   end
 
-   
-  def supported_screen_types 
+
+  def supported_screen_types
     %w[home details search channel player]
   end
 
@@ -405,10 +403,10 @@ class KitchenSinkController < ApplicationController
     }
   end
 
-  #TV Guide / EPG Endpoint
-  #GET /kitchen_sink/guide.json
+  # TV Guide / EPG Endpoint
+  # GET /kitchen_sink/guide.json
   def guide
-    render json:{
+    render json: {
   "screen": {
     "id": "guide",
     "type": "tv_guide",
@@ -440,8 +438,8 @@ class KitchenSinkController < ApplicationController
 }
   end
 
-  #Channel Lineup
-  #GET /channels.json
+  # Channel Lineup
+  # GET /channels.json
   def channels
     render json: {
   "channels": [
@@ -463,8 +461,8 @@ class KitchenSinkController < ApplicationController
 }
   end
 
-  #Master Control State
-  #GET /master_control.json
+  # Master Control State
+  # GET /master_control.json
 
   def master_control
     render json: {
@@ -484,10 +482,10 @@ class KitchenSinkController < ApplicationController
 }
   end
 
-  #Content Submission Pipeline
-#This connects the creator side.
-#The flow: 
-#Creator>Submit Program>Review>Approved>Scheduled>Broadcast
+# Content Submission Pipeline
+# This connects the creator side.
+# The flow:
+# Creator>Submit Program>Review>Approved>Scheduled>Broadcast
 
 def creator_submission
   render json: {
@@ -502,88 +500,88 @@ def creator_submission
 }
 end
 
-#Scheduler
-#GET /scheduler.json
+# Scheduler
+# GET /scheduler.json
 
 def scheduler
   render json: {
- "schedule_date":"2026-08-07",
- "slots":[
+ "schedule_date": "2026-08-07",
+ "slots": [
    {
-     "channel":"LBN Comedy",
-     "time":"8:00 PM",
-     "program":"Creator Showcase",
-     "status":"scheduled"
+     "channel": "LBN Comedy",
+     "time": "8:00 PM",
+     "program": "Creator Showcase",
+     "status": "scheduled"
    }
  ]
 }
 end
 
-#EPG schema
+# EPG schema
 
 def epg
-#LBN Guide Protocol
+  # LBN Guide Protocol
 
-#Channel
-#Program
-#Episode
-#Air Time
-#Duration
-#Genre
-#Rating
-#Description
-#Artwork
-#Playback Source
-#Availability Window
+  # Channel
+  # Program
+  # Episode
+  # Air Time
+  # Duration
+  # Genre
+  # Rating
+  # Description
+  # Artwork
+  # Playback Source
+  # Availability Window
 end
 
-#Stations
-#This is different from channels.
-#You mentioned public access.
+# Stations
+# This is different from channels.
+# You mentioned public access.
 
 
-#Distribution
+# Distribution
 
 def distribution
   render json: {
-    "program":"Creator Showcase",
+    "program": "Creator Showcase",
 
-    "destinations":[
+    "destinations": [
 
         {
-            "type":"roku"
+            "type": "roku"
         },
 
         {
-            "type":"apple_tv"
+            "type": "apple_tv"
         },
 
         {
-            "type":"android_tv"
+            "type": "android_tv"
         },
 
         {
-            "type":"public_access"
+            "type": "public_access"
         },
 
         {
-            "type":"web"
+            "type": "web"
         }
 
     ]
 }
 end
 
-#Clock
-#Server time the external devices should all be checking versus internal device clocks
+# Clock
+# Server time the external devices should all be checking versus internal device clocks
 
 def clock
   render json: {
-    "utc":"2026-08-07T18:25:11Z",
+    "utc": "2026-08-07T18:25:11Z",
 
-    "broadcast_day":"2026-08-07",
+    "broadcast_day": "2026-08-07",
 
-    "frame":"running"
+    "frame": "running"
 }
 end
 

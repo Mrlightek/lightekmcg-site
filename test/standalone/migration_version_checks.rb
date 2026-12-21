@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require_relative "community_checks"
 require File.join(ROOT, "db/migrate/20261031130001_add_client_checkout_key_to_commerce_orders")
 

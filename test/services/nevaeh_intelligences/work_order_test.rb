@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "test_helper"
 require "json"
 
@@ -12,7 +13,7 @@ class NevaehWorkOrderTest < ActiveSupport::TestCase
     NevaehIntelligences::WorkOrder.template.merge(
       "objective" => "Create a usable Studio project",
       "inputs" => { "name" => "Work Order Proof", "intent_key" => "production", "start_mode_key" => "blank" },
-      "acceptance_criteria" => ["Project, production and scene exist"]
+      "acceptance_criteria" => [ "Project, production and scene exist" ]
     )
   end
 

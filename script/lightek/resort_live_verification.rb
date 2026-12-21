@@ -22,12 +22,12 @@ if %w[payment payment_receipt].include?(mode)
   end
   if !defined?(session) || session.nil? || session.status == 'expired'
     generation = saved.to_h.fetch('generation', 0).to_i + 1
-    session = Stripe::Checkout::Session.create({mode: 'payment',
-      line_items: [{price_data: {currency: 'usd', unit_amount: 100, product_data: {name: 'Lightek release verification'}}, quantity: 1}],
-      metadata: {lightek_release_verification: run_id},
+    session = Stripe::Checkout::Session.create({ mode: 'payment',
+      line_items: [ { price_data: { currency: 'usd', unit_amount: 100, product_data: { name: 'Lightek release verification' } }, quantity: 1 } ],
+      metadata: { lightek_release_verification: run_id },
       success_url: 'https://lightekmcg.com/?release_verification=complete',
-      cancel_url: 'https://lightekmcg.com/', expires_at: 24.hours.from_now.to_i},
-      {idempotency_key: "lightek-resort-release-#{run_id}-payment-#{generation}"})
+      cancel_url: 'https://lightekmcg.com/', expires_at: 24.hours.from_now.to_i },
+      { idempotency_key: "lightek-resort-release-#{run_id}-payment-#{generation}" })
     File.open(file, File::WRONLY | File::CREAT | File::TRUNC, 0o600) { |f| f.write(JSON.generate(id: session.id, url: session.url, run_id: run_id, generation: generation)) }
   end
   raise 'Verification checkout mismatch' unless session.metadata.to_h.stringify_keys['lightek_release_verification'] == run_id && session.amount_total == 100 && session.currency == 'usd' && session.mode == 'payment'
@@ -58,12 +58,12 @@ elsif %w[cloud cleanup].include?(mode)
   plans = adapter.plans
   base = plans.find { |plan| plan['id'] == 'g6-standard-1' }
   target = plans.find { |plan| plan['id'] == 'g6-standard-2' }
-  raise 'Bounded verification plans are unavailable' unless base && target && base.dig('price','monthly').to_f.between?(1,16) && target.dig('price','monthly').to_f.between?(1,32)
+  raise 'Bounded verification plans are unavailable' unless base && target && base.dig('price', 'monthly').to_f.between?(1, 16) && target.dig('price', 'monthly').to_f.between?(1, 32)
   raise 'A prior verification allocation needs cleanup' if adapter.nodes.any? { |node| node['label'] == label }
   region = ENV.fetch('LIGHTEK_AUTO_VPS_REGION')
   image = ENV.fetch('LIGHTEK_AUTO_VPS_IMAGE')
   node_id = nil
-  receipt = {allocated: false, upgraded: false, downgraded: false, deleted: false}
+  receipt = { allocated: false, upgraded: false, downgraded: false, deleted: false }
   wait_for = lambda do |type, baseline = nil|
     Timeout.timeout(900) do
       loop do
@@ -79,7 +79,7 @@ elsif %w[cloud cleanup].include?(mode)
   error = nil
   begin
     node = adapter.provision_node(label: label, region: region, plan: base.fetch('id'), image: image,
-      root_password: SecureRandom.urlsafe_base64(36), tags: [tag])
+      root_password: SecureRandom.urlsafe_base64(36), tags: [ tag ])
     node_id = node.fetch('id')
     File.open(state_dir.join("cloud-#{run_id}.json"), File::WRONLY | File::CREAT | File::TRUNC, 0o600) { |f| f.write(JSON.generate(id: node_id, label: label, tag: tag)) }
     wait_for.call(base.fetch('id')); receipt[:allocated] = true

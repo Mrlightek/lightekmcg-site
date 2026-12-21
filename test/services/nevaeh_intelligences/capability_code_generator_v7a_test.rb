@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "test_helper"
 require "tmpdir"
 require "fileutils"
@@ -11,7 +12,7 @@ class CapabilityCodeGeneratorV7aTest < ActiveSupport::TestCase
       File.write(File.join(root, "config/nevaeh/trusted_services.yml"), "schema_version: 1\nservices: {}\n")
       NevaehIntelligences::YamlCapabilityRegistryV7a.create(root: root, key: "test.build", write: true)
       NevaehIntelligences::YamlCapabilityRegistryV7a.add_job(root: root, key: "test.build", id: "analyze", service: "test.analyze", after: [], write: true)
-      NevaehIntelligences::YamlCapabilityRegistryV7a.add_job(root: root, key: "test.build", id: "generate", service: "test.generate", after: ["analyze"], write: true)
+      NevaehIntelligences::YamlCapabilityRegistryV7a.add_job(root: root, key: "test.build", id: "generate", service: "test.generate", after: [ "analyze" ], write: true)
       yield root
     end
   end
@@ -19,7 +20,7 @@ class CapabilityCodeGeneratorV7aTest < ActiveSupport::TestCase
     with_workspace do |root|
       plan = NevaehIntelligences::CapabilityCodeGeneratorV7a.plan(root: root, key: "test.build")
       assert_equal 2, plan.fetch("jobs").size
-      assert_equal ["analyze"], plan.fetch("jobs").last.fetch("dependencies")
+      assert_equal [ "analyze" ], plan.fetch("jobs").last.fetch("dependencies")
       assert_equal false, plan.fetch("enabled")
     end
   end

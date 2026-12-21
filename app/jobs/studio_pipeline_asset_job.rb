@@ -22,9 +22,9 @@ class StudioPipelineAssetJob < ApplicationJob
         Studio::Pipeline::Runtime.copy!(attachment, File.join(root, bundle, relative))
       end
       if File.extname(source).downcase == ".unitypackage"
-        options = asset.metadata["pipeline_model_path"].present? ? ["--model-path", asset.metadata["pipeline_model_path"]] : []
-        source = Studio::MediaProcess.run!(["python3", Rails.root.join("script/media_pipeline/scripts/unpack_unity.py").to_s,
-          File.join(root, source), File.join(root, "unity"), *options], timeout: 60).strip
+        options = asset.metadata["pipeline_model_path"].present? ? [ "--model-path", asset.metadata["pipeline_model_path"] ] : []
+        source = Studio::MediaProcess.run!([ "python3", Rails.root.join("script/media_pipeline/scripts/unpack_unity.py").to_s,
+          File.join(root, source), File.join(root, "unity"), *options ], timeout: 60).strip
         source = File.join("unity", Studio::Pipeline::Intake.relative_path(source))
         bundle = "unity"
       end
@@ -32,9 +32,9 @@ class StudioPipelineAssetJob < ApplicationJob
       base = asset.metadata["pipeline_stage"] == "base"
       output = base ? "mixamo.fbx" : "asset.glb"
       runtime = Studio::Pipeline::Runtime
-      args = ["--input", runtime.path(root, source), "--bundle", runtime.path(root, bundle),
-        "--out", runtime.path(root, "asset.glb")]
-      args.concat(["--mixamo-out", runtime.path(root, output)]) if base
+      args = [ "--input", runtime.path(root, source), "--bundle", runtime.path(root, bundle),
+        "--out", runtime.path(root, "asset.glb") ]
+      args.concat([ "--mixamo-out", runtime.path(root, output) ]) if base
       runtime.blender!(root, "bpy_normalize.py", args, role: :asset, timeout: 240)
       publish!(asset, version, File.join(root, output), base)
     end

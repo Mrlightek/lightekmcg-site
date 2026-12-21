@@ -2,7 +2,6 @@
 
 class RegisterLightekSocialPwaCapabilities <
       ActiveRecord::Migration[8.0]
-
   SLUGS =
     %w[
       social.people.recommend

@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require 'securerandom'
 
 class ReserveNevaehTaskUuids < ActiveRecord::Migration[8.0]
@@ -9,7 +10,7 @@ class ReserveNevaehTaskUuids < ActiveRecord::Migration[8.0]
     # follow-up BackfillNevaehReportReferences maps reports and dependencies.
     runs = Class.new(ActiveRecord::Base) { self.table_name = 'nevaeh_agent_runs' }
     runs.reset_column_information
-    runs.where(task_uuid:nil).find_each { |run| run.update_columns(task_uuid: SecureRandom.uuid) }
+    runs.where(task_uuid: nil).find_each { |run| run.update_columns(task_uuid: SecureRandom.uuid) }
     change_column_null :nevaeh_agent_runs, :task_uuid, false
     add_index :nevaeh_agent_runs, :task_uuid, unique: true
   end

@@ -13,7 +13,7 @@ module LightekMail
         preserved = account.messages.discoverable.exists?(message.id) && protected?(account, message.discovery_date)
         if preserved
           RetainedMessage.preserve!(message)
-          DiscoveryEvent.create!(employer_id: account.user_id, account: account, actor: actor, action: "deleted_mail_preserved", result_count: 1, details: {message_id: message.id})
+          DiscoveryEvent.create!(employer_id: account.user_id, account: account, actor: actor, action: "deleted_mail_preserved", result_count: 1, details: { message_id: message.id })
         end
         message.destroy!
         preserved

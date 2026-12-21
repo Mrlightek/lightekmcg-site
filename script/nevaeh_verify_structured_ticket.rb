@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "json"
 require "sidekiq/api"
 require "tmpdir"
@@ -36,7 +37,7 @@ Employee::TicketsController
 load File.join(File.expand_path("..", __dir__), "app/controllers/employee/tickets_controller.rb")
 Employee::TicketsController.prepend_view_path(File.join(File.expand_path("..", __dir__), "app/views"))
 form = Employee::TicketsController.renderer.render(template: "employee/tickets/new", layout: false,
-  assigns: {ticket: Marlon::Ticket.new(category: "technical", priority: "medium", urgency: 5)})
+  assigns: { ticket: Marlon::Ticket.new(category: "technical", priority: "medium", urgency: 5) })
 raise "Structured form missing action controls" unless form.include?("structured_ticket[sections]") && form.include?("Add action section")
 
 marker = "structured_actions_v1"
@@ -45,12 +46,12 @@ unless ticket
   suffix = SecureRandom.hex(5)
   Marlon::Ticket.transaction do
     ticket = Marlon::Ticket.create!(title: "Nevaeh structured action acceptance #{suffix}", category: "technical", priority: "medium", urgency: 5,
-      status: "open", submitted_by: actor, extra_fields: {"nevaeh_acceptance_case" => marker})
+      status: "open", submitted_by: actor, extra_fields: { "nevaeh_acceptance_case" => marker })
     sections = [
-      {"id" => "page", "action" => "site.page.create", "inputs" => {"site_id" => website.id, "title" => "Nevaeh acceptance #{suffix}", "slug" => "nevaeh-acceptance-#{suffix}"}},
-      {"id" => "content", "action" => "site.section.add", "inputs" => {"site_id" => website.id, "page_id" => "@page.page_id", "kind" => "lightek_product_grid", "data" => {"heading" => "Nevaeh verified output", "intro" => "Created from a structured ticket"}}},
-      {"id" => "studio", "action" => "studio.project.create", "inputs" => {"name" => "Nevaeh acceptance #{suffix}"}},
-      {"id" => "service", "action" => "engineering.service.generate", "inputs" => {}, "depends_on" => ["content", "studio"]}
+      { "id" => "page", "action" => "site.page.create", "inputs" => { "site_id" => website.id, "title" => "Nevaeh acceptance #{suffix}", "slug" => "nevaeh-acceptance-#{suffix}" } },
+      { "id" => "content", "action" => "site.section.add", "inputs" => { "site_id" => website.id, "page_id" => "@page.page_id", "kind" => "lightek_product_grid", "data" => { "heading" => "Nevaeh verified output", "intro" => "Created from a structured ticket" } } },
+      { "id" => "studio", "action" => "studio.project.create", "inputs" => { "name" => "Nevaeh acceptance #{suffix}" } },
+      { "id" => "service", "action" => "engineering.service.generate", "inputs" => {}, "depends_on" => [ "content", "studio" ] }
     ]
     NevaehIntelligences::StructuredTicket.attach!(ticket: ticket, actor: actor, sections: sections, automatic: true)
   end
@@ -62,11 +63,11 @@ if ticket.status != "resolved"
   unless LightekDesign::Catalog.section_definition(content.fetch("inputs").fetch("kind"))
     definition = LightekDesign::Catalog.section_definitions.first || raise("Installed site has no section definitions")
     content["inputs"]["kind"] = definition.fetch("kind")
-    content["inputs"]["data"] = definition.fetch("fields").first(2).to_h { |field| [field.fetch("name"), "Nevaeh verified output"] }
+    content["inputs"]["data"] = definition.fetch("fields").first(2).to_h { |field| [ field.fetch("name"), "Nevaeh verified output" ] }
     NevaehIntelligences::StructuredTicket.revise!(ticket: ticket, actor: actor, sections: saved_sections, automatic: false)
   end
 end
-log = Tempfile.new(["nevaeh-structured-worker-", ".log"])
+log = Tempfile.new([ "nevaeh-structured-worker-", ".log" ])
   if ticket.status != "resolved"
     state = ticket.extra_fields.to_h.fetch("nevaeh", {})
     if state["reservation_id"].present?
@@ -75,7 +76,7 @@ log = Tempfile.new(["nevaeh-structured-worker-", ".log"])
       NevaehIntelligences::ProcessBacklogJob.set(queue: queue_name).perform_later(ticket_id: ticket.id)
     end
     worker = Process.spawn(RbConfig.ruby, Gem.bin_path("sidekiq", "sidekiq"), "-e", "production", "-r",
-      File.expand_path("nevaeh_backlog_worker_boot.rb", __dir__), "-q", queue_name, "-c", "1", out: log.path, err: [:child, :out], pgroup: true)
+      File.expand_path("nevaeh_backlog_worker_boot.rb", __dir__), "-q", queue_name, "-c", "1", out: log.path, err: [ :child, :out ], pgroup: true)
     deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 180
     until ticket.reload.status == "resolved"
       raise "Structured workflow timed out; inspect internal ticket evidence" if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
@@ -135,7 +136,7 @@ log = Tempfile.new(["nevaeh-structured-worker-", ".log"])
     cause: "The namespaced model lost its explicit table and a process-local mutex stopped yielding the persisted policy",
     remediation: "Use lightek_mail_sending_policies and create_or_find_by!(id: 1).with_lock(requires_new: true), yielding the policy to quota and stop checks. Keep missing policy disabled and remove the global NilClass permission fallback.",
     verification: "Actual mail classes passed the dedicated PostgreSQL regression step in GitHub Actions run 41211759260 after source commit 047d3d08bbd1fb6b7efb63fe5c68a97c4ff9db0a. This verifies controlled mail policy behavior, not production deployment.",
-    metadata: {"source_ticket_id" => 19, "verification_scope" => "controlled_postgresql_fixture", "implementation_deployed" => false, "auto_executable" => false})
+    metadata: { "source_ticket_id" => 19, "verification_scope" => "controlled_postgresql_fixture", "implementation_deployed" => false, "auto_executable" => false })
   ticket.log!(action: "nevaeh_native_structured_acceptance_passed", detail: JSON.generate("actions_verified" => 4,
     "form_rendered" => true, "approval_denial_verified" => true, "duplicate_delivery_suppressed" => true, "cron_active_job_verified" => true, "repository_commit" => steps.dig("service", "output", "commit_sha"), "pushed" => true, "deployed" => false))
   puts "NEVAEH_STRUCTURED_ACCEPTANCE=#{JSON.generate(actions_verified: 4, actual_ticket_resolved: true,

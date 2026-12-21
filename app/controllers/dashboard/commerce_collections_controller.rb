@@ -29,20 +29,20 @@ class Dashboard::CommerceCollectionsController < Dashboard::CommerceBaseControll
 
   def destroy
     @collection.destroy!
-    redirect_to dashboard_commerce_collections_path(site_id: @site.id), status: :see_other, notice: 'Collection deleted.'
+    redirect_to dashboard_commerce_collections_path(site_id: @site.id), status: :see_other, notice: "Collection deleted."
   end
 
   private
 
   def save_collection(view)
     if @collection.save
-      redirect_to dashboard_commerce_collections_path(site_id: @site.id), status: :see_other, notice: 'Collection saved.'
+      redirect_to dashboard_commerce_collections_path(site_id: @site.id), status: :see_other, notice: "Collection saved."
     else
       load_products
       render view, status: :unprocessable_entity
     end
   rescue ActiveRecord::RecordNotUnique
-    @collection.errors.add(:slug, 'is already used in this store')
+    @collection.errors.add(:slug, "is already used in this store")
     load_products
     render view, status: :unprocessable_entity
   end
@@ -63,9 +63,9 @@ class Dashboard::CommerceCollectionsController < Dashboard::CommerceBaseControll
   def collection_params
     attrs = params.require(:collection).permit(:name, :slug, :description, :source, :matching, :published,
       product_ids: [], conditions: %i[field operator value]).to_h
-    rows = attrs.fetch('conditions', [])
+    rows = attrs.fetch("conditions", [])
     rows = rows.values if rows.is_a?(Hash)
-    attrs['conditions'] = rows.reject { |condition| condition['field'].blank? }
+    attrs["conditions"] = rows.reject { |condition| condition["field"].blank? }
     attrs
   end
 end

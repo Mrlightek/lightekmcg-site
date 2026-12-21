@@ -17,7 +17,7 @@ class Dashboard::ExecutiveWorkController < DymondDash::ApplicationController
     end
     if @record&.owner_id == current_user.id
       @mailboxes = LightekMail::Access.accounts(current_user).where(user: current_user).order(:address)
-      if @record.kind == 'screening'
+      if @record.kind == "screening"
         sites = LightekSettings::WebsiteIdentity.sites_for(current_user).where(tenant: current_user)
         @screenings = Studio::Broadcasting::ProgramLicense.where(licensee_site: sites).order(:title).limit(150).select(&:web_screening_allowed?)
       end
@@ -29,8 +29,8 @@ class Dashboard::ExecutiveWorkController < DymondDash::ApplicationController
     values = params.require(:executive_case).permit(:title, :kind, :details, :due_at, :assignee_id, :material)
     assignee = employee_roster.find(values[:assignee_id]) if values[:assignee_id].present?
     @record = NevaehExecutiveCase.create!(values.except(:assignee_id).merge(owner: current_user, assignee: assignee,
-      status: assignee ? 'in_review' : 'open'))
-    back('Work item saved.')
+      status: assignee ? "in_review" : "open"))
+    back("Work item saved.")
   end
 
   def configure_phone
@@ -38,7 +38,7 @@ class Dashboard::ExecutiveWorkController < DymondDash::ApplicationController
     values = params.require(:executive_phone).permit(:assignee_id, :signing_secret)
     assignee = employee_roster.find(values[:assignee_id]) if values[:assignee_id].present?
     NevaehOs::PhoneIntake.configure!(owner: current_user, assignee: assignee, secret: values.require(:signing_secret))
-    redirect_to dashboard_executive_work_path, notice: 'Phone intake configured.', status: :see_other
+    redirect_to dashboard_executive_work_path, notice: "Phone intake configured.", status: :see_other
   end
 
   def route
@@ -47,24 +47,24 @@ class Dashboard::ExecutiveWorkController < DymondDash::ApplicationController
     assignee = employee_roster.find(params.require(:assignee_id))
     @record.with_lock do
       require_open!
-      @record.update!(assignee: assignee, status: 'in_review', reviewer: nil, reviewed_at: nil, review_note: nil)
+      @record.update!(assignee: assignee, status: "in_review", reviewer: nil, reviewed_at: nil, review_note: nil)
     end
-    back('Routed to the selected teammate.')
+    back("Routed to the selected teammate.")
   end
 
   def review
     @record = records.find(params[:id])
     note = params.require(:review_note).to_s.strip
-    raise ArgumentError, 'Enter the review notes.' if note.blank?
+    raise ArgumentError, "Enter the review notes." if note.blank?
     status = params.require(:decision)
-    raise ArgumentError, 'Choose Reviewed or Needs changes.' unless %w[reviewed needs_changes].include?(status)
+    raise ArgumentError, "Choose Reviewed or Needs changes." unless %w[reviewed needs_changes].include?(status)
 
     @record.with_lock do
       records.find(@record.id)
       require_open!
       @record.update!(status: status, review_note: note, reviewer: current_user, reviewed_at: Time.current)
     end
-    back('Review recorded.')
+    back("Review recorded.")
   end
 
   def close
@@ -73,16 +73,16 @@ class Dashboard::ExecutiveWorkController < DymondDash::ApplicationController
     reference = params[:reference].to_s.strip
     @record.with_lock do
       require_open!
-      if %w[expense contract].include?(@record.kind) && @record.status != 'reviewed'
-        raise ArgumentError, 'Record a completed review before closing an expense or contract.'
+      if %w[expense contract].include?(@record.kind) && @record.status != "reviewed"
+        raise ArgumentError, "Record a completed review before closing an expense or contract."
       end
       if %w[travel screening expense contract].include?(@record.kind) && reference.blank?
-        raise ArgumentError, 'Enter a confirmation, delivery, or review reference before closing this item.'
+        raise ArgumentError, "Enter a confirmation, delivery, or review reference before closing this item."
       end
-      values = params.permit(:completion_material).merge(status: 'closed', reference: reference)
+      values = params.permit(:completion_material).merge(status: "closed", reference: reference)
       @record.update!(values)
     end
-    back('Work item closed.')
+    back("Work item closed.")
   end
 
   def dispatch_material
@@ -92,30 +92,30 @@ class Dashboard::ExecutiveWorkController < DymondDash::ApplicationController
     delivery = NevaehOs::ExecutiveDelivery.new(actor: current_user, mailbox_id: values.require(:mailbox_id))
     @record.with_lock do
       message = case @record.kind
-      when 'travel'
+      when "travel"
         delivery.request_booking!(record: @record, recipient: values.require(:recipient), instructions: values.require(:instructions))
-      when 'screening'
+      when "screening"
         delivery.send_screening!(record: @record, recipient: values.require(:recipient), license_id: values.require(:license_id))
       else
         raise ActiveRecord::RecordNotFound
       end
       @record.update!(delivery_message: message)
     end
-    back('Message queued in Lightek Mail.')
+    back("Message queued in Lightek Mail.")
   end
 
   def material
     record = records.find(params[:id])
-    attachment = params[:completion] == '1' ? record.completion_material : record.material
+    attachment = params[:completion] == "1" ? record.completion_material : record.material
     raise ActiveRecord::RecordNotFound unless attachment.attached?
 
-    send_data attachment.download, filename: attachment.filename.to_s, type: 'application/octet-stream', disposition: 'attachment'
+    send_data attachment.download, filename: attachment.filename.to_s, type: "application/octet-stream", disposition: "attachment"
   end
 
   private
 
   def private_workspace
-    response.headers['Cache-Control'] = 'private, no-store'
+    response.headers["Cache-Control"] = "private, no-store"
     raise LightekPeople::Access::Denied unless LightekPeople::LifecycleAccess.active?(current_user)
 
     @executive = NevaehOs::ExecutiveBrief.available_to?(current_user)
@@ -133,7 +133,7 @@ class Dashboard::ExecutiveWorkController < DymondDash::ApplicationController
   def records = NevaehExecutiveCase.visible_to(current_user)
 
   def require_open!
-    raise ArgumentError, 'This work item is already closed.' if @record.status == 'closed'
+    raise ArgumentError, "This work item is already closed." if @record.status == "closed"
   end
 
   def back(notice)

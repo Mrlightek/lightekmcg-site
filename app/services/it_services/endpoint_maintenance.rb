@@ -10,7 +10,7 @@ module ItServices
     def self.approve!(device:, actor:, code:, scheduled_at: nil, expected_recovery_digest: nil, patch_target: nil)
       raise ArgumentError, "Unsupported action" unless ItDeviceMaintenanceAction::ACTIONS.include?(code)
       require_operator!(actor)
-      recovery_check = [ItDeviceMaintenanceAction::RECOVERY_CHECK, ItDeviceMaintenanceAction::STAGED_RESTORE, ItDeviceMaintenanceAction::LIVE_RESTORE].include?(code)
+      recovery_check = [ ItDeviceMaintenanceAction::RECOVERY_CHECK, ItDeviceMaintenanceAction::STAGED_RESTORE, ItDeviceMaintenanceAction::LIVE_RESTORE ].include?(code)
       if recovery_check && (scheduled_at.blank? || !expected_recovery_digest.is_a?(String))
         raise ArgumentError, "Recovery verification requires a scheduled time and an expected SHA-256 digest"
       end

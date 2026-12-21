@@ -19,7 +19,7 @@ class CreateMarketplaceProductGroupsAndServiceConnections < ActiveRecord::Migrat
       t.datetime :reviewed_at
       t.timestamps
     end
-    base = {"cloud" => "Cloud & Websites", "entertainment" => "Entertainment", "finance" => "Dymond Bank", "creators" => "Creator Tools"}
+    base = { "cloud" => "Cloud & Websites", "entertainment" => "Entertainment", "finance" => "Dymond Bank", "creators" => "Creator Tools" }
     select_values("SELECT DISTINCT category FROM dymond_catalog_marketplace_listings").each do |key|
       base[key] ||= key.to_s.tr("_", " ").split.map(&:capitalize).join(" ")
     end

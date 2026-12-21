@@ -28,7 +28,7 @@ class NevaehLiveAcceptance
       @port = listener.addr[1]
       listener.close
       @web = Process.spawn("bundle", "exec", "puma", "-b", "tcp://127.0.0.1:#{@port}",
-        "test/acceptance/nevaeh_live.ru", out: log("puma"), err: [:child, :out])
+        "test/acceptance/nevaeh_live.ru", out: log("puma"), err: [ :child, :out ])
       start_worker
       wait_for("Puma startup") do
         begin
@@ -101,7 +101,7 @@ class NevaehLiveAcceptance
   def log(name) = File.join(@dir, "#{name}.log")
   def start_worker
     @worker = Process.spawn("bundle", "exec", "sidekiq", "-r", "./test/acceptance/nevaeh_live_boot.rb",
-      "-q", "default", "-c", "1", out: [log("worker"), "a"], err: [:child, :out])
+      "-q", "default", "-c", "1", out: [ log("worker"), "a" ], err: [ :child, :out ])
   end
 
   def stop(pid)
@@ -221,7 +221,7 @@ class NevaehLiveAcceptance
   def verify_briefing
     lead = LightekSales::Lead.create!(site: @site, name: "Release lead", email: "lead@example.test",
       company: @site.name, owner: @actor)
-    campaign_id = LightekMarketing::Campaign.insert_all!([{ site_id: @site.id, name: "Release campaign" }]).rows.first.first
+    campaign_id = LightekMarketing::Campaign.insert_all!([ { site_id: @site.id, name: "Release campaign" } ]).rows.first.first
     connection = LightekMarketing::SocialConnection.create!(site: @site, provider: "webhook", account_label: "Release",
       publish_endpoint: "https://example.test", credential_key: "isolated-test", enabled: false)
     slot = LightekMarketing::PublicationSlot.create!(site: @site, campaign_id: campaign_id, connection: connection,

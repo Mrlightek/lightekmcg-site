@@ -33,8 +33,8 @@ module LightekCommerce
         end
       end
       # Existing merchants receive the same default as newly onboarded merchants.
-      User.where.not(stripe_connect_account_id: [nil, '']).find_each { |merchant| PayoutSchedule.for!(merchant) }
-      PayoutSchedule.where(enabled: true).where('next_run_at <= ?', Time.current).find_each do |schedule|
+      User.where.not(stripe_connect_account_id: [ nil, "" ]).find_each { |merchant| PayoutSchedule.for!(merchant) }
+      PayoutSchedule.where(enabled: true).where("next_run_at <= ?", Time.current).find_each do |schedule|
         begin
           schedule.with_lock do
             next if schedule.next_run_at > Time.current
@@ -43,7 +43,7 @@ module LightekCommerce
             sites = LightekSettings::WebsiteIdentity.sites_for(merchant)
             # Super admins see all sites in Dashboard; payout ownership is narrower.
             sites = sites.where(tenant: merchant)
-            Order.where(site_id: sites.select(:id), status: 'fulfilled', merchant_transfer_ref: nil)
+            Order.where(site_id: sites.select(:id), status: "fulfilled", merchant_transfer_ref: nil)
               .where.not(paid_at: nil).find_each do |order|
               begin
                 next if MerchantPayouts.ineligible_reason(order)

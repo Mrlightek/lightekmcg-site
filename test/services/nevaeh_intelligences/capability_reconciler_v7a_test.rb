@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "test_helper"
 require "tmpdir"
 require "fileutils"
@@ -13,7 +14,7 @@ class CapabilityReconcilerV7aTest < ActiveSupport::TestCase
       reg = NevaehIntelligences::YamlCapabilityRegistryV7a
       reg.create(root: root, key: "studio.asset.ingest", write: true)
       reg.add_job(root: root, key: "studio.asset.ingest", id: "validate", service: "studio.asset.validate", write: true)
-      reg.add_job(root: root, key: "studio.asset.ingest", id: "process", service: "studio.asset.process", after: ["validate"], write: true)
+      reg.add_job(root: root, key: "studio.asset.ingest", id: "process", service: "studio.asset.process", after: [ "validate" ], write: true)
       yield root
     end
   end
@@ -58,7 +59,7 @@ class CapabilityReconcilerV7aTest < ActiveSupport::TestCase
   def test_cli_reconcile_json_is_read_only
     with_root do |root|
       output, error = StringIO.new, StringIO.new
-      code = NevaehIntelligences::CliV7a.run(["--format", "json", "config", "reconcile", "studio.asset.ingest"], root: root, out: output, err: error)
+      code = NevaehIntelligences::CliV7a.run([ "--format", "json", "config", "reconcile", "studio.asset.ingest" ], root: root, out: output, err: error)
       assert_equal 0, code, error.string
       parsed = JSON.parse(output.string)
       assert_equal false, parsed.dig("result", "execution_allowed")

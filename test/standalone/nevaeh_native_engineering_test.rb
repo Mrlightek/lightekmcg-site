@@ -46,10 +46,10 @@ class NevaehNativeEngineeringTest < Minitest::Test
 
   def test_validation_failure_produces_lrsi_improvement_opportunity
     engine = AiCoder::Engineering.new
-    engine.validate(content: "invalid source", files: [], findings: ["invalid syntax"], attempt: 0)
+    engine.validate(content: "invalid source", files: [], findings: [ "invalid syntax" ], attempt: 0)
     receipt = engine.receipt([])
     assert_equal "recorded_failure", receipt.dig("attempts", 0, "lti_status")
-    assert_equal ["improve_validation_and_avoid_repeats"], receipt.dig("attempts", 0, "lrsi_opportunities")
+    assert_equal [ "improve_validation_and_avoid_repeats" ], receipt.dig("attempts", 0, "lrsi_opportunities")
   end
 
   private

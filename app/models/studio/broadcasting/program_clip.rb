@@ -24,7 +24,7 @@ module Studio
       def licensed_now?
         now = Time.current
         return false unless license.licensee_site_id == site_id && license.permits?(now, now, use: "clip") &&
-          license.allows_destination?(["web"], ["WORLDWIDE"])
+          license.allows_destination?([ "web" ], [ "WORLDWIDE" ])
 
         HostedPrograms.check_booking!(license)
         true
@@ -39,12 +39,12 @@ module Studio
         Studio::MediaProcess.temporary_directory("broadcast-clip-") do |directory|
           output = File.join(directory, "clip.mp4")
           license.asset.proxy.blob.open do |file|
-            Studio::MediaProcess.run!([PlayoutMedia.ffmpeg, "-nostdin", "-v", "error", "-protocol_whitelist", "file",
+            Studio::MediaProcess.run!([ PlayoutMedia.ffmpeg, "-nostdin", "-v", "error", "-protocol_whitelist", "file",
               "-format_whitelist", "mov,mp4,m4a,3gp,3g2,mj2", "-ss", start_second.to_s, "-threads", "2", "-i", file.path,
               "-t", duration_seconds.to_s, "-map", "0:v:0", "-map", "0:a:0?", "-sn", "-dn", "-vf", PlayoutMedia::SCALE,
               "-filter_threads", "1", "-c:v", "libx264", "-preset", "fast", "-pix_fmt", "yuv420p", "-threads", "2",
               "-b:v", "1500k", "-maxrate", "2000k", "-bufsize", "4000k", "-c:a", "aac", "-b:a", "96k",
-              "-movflags", "+faststart", "-f", "mp4", output], timeout: 170)
+              "-movflags", "+faststart", "-f", "mp4", output ], timeout: 170)
           end
           raise ArgumentError, "The clip exceeded the media size limit." unless File.size(output).between?(1, MAX_BYTES)
 

@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 class IntegrateProfileTopPeopleAndAudiences < ActiveRecord::Migration[8.0]
   def up
     add_column :profiles, :community_gender, :string, null: false, default: "unspecified" unless column_exists?(:profiles, :community_gender)

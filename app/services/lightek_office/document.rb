@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require 'rails-html-sanitizer'
+require "rails-html-sanitizer"
 
 module LightekOffice
   module Document
@@ -10,9 +10,9 @@ module LightekOffice
     module_function
 
     def prepare!(content)
-      LightekOffice::Content.validate!('document', content)
+      LightekOffice::Content.validate!("document", content)
       html = sanitize(content)
-      raise ArgumentError, 'Write some document text before saving.' if Nokogiri::HTML5.fragment(html).text.tr("\u00a0", ' ').strip.blank?
+      raise ArgumentError, "Write some document text before saving." if Nokogiri::HTML5.fragment(html).text.tr("\u00a0", " ").strip.blank?
 
       html
     end
@@ -20,7 +20,7 @@ module LightekOffice
     def editor_html(content, rich_text:)
       return sanitize(content) if rich_text
 
-      ERB::Util.html_escape(content.to_s).gsub(/\r\n|\r|\n/, '<br>')
+      ERB::Util.html_escape(content.to_s).gsub(/\r\n|\r|\n/, "<br>")
     end
 
     def sanitize(content)

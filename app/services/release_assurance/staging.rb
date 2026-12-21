@@ -19,7 +19,7 @@ module ReleaseAssurance
         unless details["hostname"] == hostname && (request.estimated_monthly_cost_cents..details.fetch("budget_cents")).cover?(budget_cents)
           raise Policy::Denied, "Keep the attached hostname and budget within the prepared staging request"
         end
-        expires_at = [hours.hours.from_now, Time.iso8601(details.fetch("expires_at"))].min
+        expires_at = [ hours.hours.from_now, Time.iso8601(details.fetch("expires_at")) ].min
         environment = candidate.environments.build(provisioning_request: request, hostname: hostname,
           budget_cents: budget_cents, expires_at: expires_at)
         new(environment, actor).validate_request!
@@ -157,7 +157,7 @@ module ReleaseAssurance
 
     def configure_host!(ssh)
       script = Rails.root.join("script/lightek/release_assurance_host.sh").read
-      arguments = [@hostname, source_sha, @candidate.profile, *@test_networks]
+      arguments = [ @hostname, source_sha, @candidate.profile, *@test_networks ]
       channel = ssh.open_channel do |connection|
         connection.exec("bash -s -- #{Shellwords.join(arguments)}") do |process, accepted|
           raise Policy::Denied, "Could not start staging host configuration" unless accepted
@@ -355,13 +355,13 @@ module ReleaseAssurance
       unless node.id == expected_node_id && receipt && matches.one? && record["type"].to_s.upcase == "A" &&
           receipt["zone"] == dns_target!.first && receipt["name"] == name && receipt["ipv4"] == address &&
           receipt["record_id"].present? && receipt["record_id"].to_s == (record["recordId"].presence || record["id"]).to_s &&
-          record["data"].to_s == address && Resolv.getaddresses(@hostname).uniq == [address]
+          record["data"].to_s == address && Resolv.getaddresses(@hostname).uniq == [ address ]
         raise Policy::Denied, "The existing staging DNS record could not be verified"
       end
     end
 
     def install_and_record!
-      options = {actor: @actor, request: @request, domain: @hostname, staging: self}
+      options = { actor: @actor, request: @request, domain: @hostname, staging: self }
       options[:existing_node_id] = @retry_node_id if @retry_node_id
       result = Gatekeeper::WebsiteDeployment.provision_and_run!(**options)
       operation = GatekeeperOperation.find(result.fetch(:operation_id))
@@ -390,10 +390,10 @@ module ReleaseAssurance
     def binding(candidate = @candidate)
       @request.reload
       config = validate_request!
-      values = [candidate.source_sha, @hostname, @environment.budget_cents,
+      values = [ candidate.source_sha, @hostname, @environment.budget_cents,
         @environment.expires_at.to_i, @request.id, @request.owner_id, @request.compute_provider_id,
         @request.selected_region, @request.selected_plan, @request.selected_image, @request.approved_at&.to_i,
-        @request.metadata.fetch("staging_provisioning").slice("zone", "vault"), config.except("node_id")]
+        @request.metadata.fetch("staging_provisioning").slice("zone", "vault"), config.except("node_id") ]
       worker = @request.metadata.to_h["release_assurance_worker"]
       if worker
         raise Policy::Denied, "Isolated worker is bound to a different environment" unless worker["environment_id"] == @environment.id
@@ -440,12 +440,12 @@ module ReleaseAssurance
       if legacy_slug && ENV["GODADDY_VAULT_SLUG"] != legacy_slug
         raise Policy::Denied, "Use the approved DNS Vault reference for this staging request"
       end
-      [zone, name]
+      [ zone, name ]
     end
 
     def staging_dns
       zone, name = dns_target!
-      [Godaddy::DnsService.new(zone: zone), name]
+      [ Godaddy::DnsService.new(zone: zone), name ]
     end
 
     def delete_dns!(ipv4)

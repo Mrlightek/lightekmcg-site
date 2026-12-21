@@ -12,7 +12,7 @@ module LightekMail
       end
 
       bytes = 0
-      manifest = {matter_id: matter.id, mailbox: mailbox, exported_at: Time.current.iso8601, messages: []}
+      manifest = { matter_id: matter.id, mailbox: mailbox, exported_at: Time.current.iso8601, messages: [] }
       archive = Zip::OutputStream.write_buffer do |zip|
         matches.each do |match|
           message = match.message.class.find(match.message.id)
@@ -34,8 +34,8 @@ module LightekMail
             extension = File.extname(attachment.filename.to_s)[/\A\.[a-zA-Z0-9]{1,12}\z/]
             files << write_blob(zip, "#{prefix}/attachment-#{index + 1}#{extension}", attachment.blob)
           end
-          manifest[:messages] << {id: original_id, metadata_path: "#{prefix}/message.json",
-            metadata_sha256: Digest::SHA256.hexdigest(metadata), files: files}
+          manifest[:messages] << { id: original_id, metadata_path: "#{prefix}/message.json",
+            metadata_sha256: Digest::SHA256.hexdigest(metadata), files: files }
         end
         json = JSON.pretty_generate(manifest)
         reserve(bytes, json.bytesize)
@@ -69,7 +69,7 @@ module LightekMail
         raise ArgumentError, "A source file could not be read completely. No export was produced."
       end
 
-      {path: path, filename: blob.filename.to_s, content_type: blob.content_type, sha256: digest.hexdigest}
+      { path: path, filename: blob.filename.to_s, content_type: blob.content_type, sha256: digest.hexdigest }
     end
   end
 end

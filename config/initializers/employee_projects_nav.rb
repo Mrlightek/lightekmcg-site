@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 # Projects/Timesheets existed with working controllers but no nav entry —
 # real gap, fixed here.
 Rails.application.config.after_initialize do

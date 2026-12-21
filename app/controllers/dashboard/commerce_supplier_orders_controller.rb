@@ -16,20 +16,20 @@ class Dashboard::CommerceSupplierOrdersController < Dashboard::CommerceBaseContr
     expected = values[:expected_on].presence
     if expected && !valid_date?(expected)
       return redirect_to dashboard_commerce_supplier_orders_path(site_id: @site.id),
-        alert: 'Enter a valid expected delivery date.', status: :see_other
+        alert: "Enter a valid expected delivery date.", status: :see_other
     end
     order = LightekCommerce::SupplierOrder.create!(site: @site, supplier: values[:supplier].to_s.strip, expected_on: expected)
-    redirect_to dashboard_commerce_supplier_order_path(order, site_id: @site.id), notice: 'Draft purchase order created.', status: :see_other
+    redirect_to dashboard_commerce_supplier_order_path(order, site_id: @site.id), notice: "Draft purchase order created.", status: :see_other
   rescue ActiveRecord::RecordInvalid => error
     redirect_to dashboard_commerce_supplier_orders_path(site_id: @site.id), alert: error.record.errors.full_messages.to_sentence, status: :see_other
   end
 
   def show
     @lines = @order.lines.order(:id).to_a
-    return unless @order.status == 'draft'
+    return unless @order.status == "draft"
 
     @lookup = params[:lookup].to_s.strip.first(120)
-    report = LightekCommerce::InventoryReport.new(site: @site, filters: {stock: 'all', lookup: @lookup, include_drafts: '1'})
+    report = LightekCommerce::InventoryReport.new(site: @site, filters: { stock: "all", lookup: @lookup, include_drafts: "1" })
     @choices = report.rows(limit: 151, adjustable: true, physical_only: true)
     @more_choices = @choices.pop if @choices.size > 150
   end
@@ -37,24 +37,24 @@ class Dashboard::CommerceSupplierOrdersController < Dashboard::CommerceBaseContr
   def change
     service = LightekCommerce::SupplierOrders.new(order: @order, actor: current_user)
     notice = case params[:operation]
-    when 'save_line'
+    when "save_line"
       service.save_line!(item_key: params[:item_key], quantity: params[:quantity], unit_cost: params[:unit_cost])
-      'Purchase order item saved.'
-    when 'remove_line'
+      "Purchase order item saved."
+    when "remove_line"
       service.remove_line!(line_id: params[:line_id])
-      'Purchase order item removed.'
-    when 'place'
+      "Purchase order item removed."
+    when "place"
       service.place!
-      'Purchase order marked as ordered. Incoming stock updated.'
-    when 'receive'
+      "Purchase order marked as ordered. Incoming stock updated."
+    when "receive"
       service.receive!(line_id: params[:line_id], quantity: params[:quantity], expected_received: params[:expected_received])
-      'Receipt recorded and available stock updated.'
-    when 'cancel'
+      "Receipt recorded and available stock updated."
+    when "cancel"
       service.cancel!
-      'Purchase order canceled. Outstanding supplier stock cleared.'
-    when 'invoice'
+      "Purchase order canceled. Outstanding supplier stock cleared."
+    when "invoice"
       service.reconcile_invoice!(reference: params[:reference], subtotal: params[:subtotal])
-      'Invoice subtotal recorded.'
+      "Invoice subtotal recorded."
     else
       raise ActionController::BadRequest
     end

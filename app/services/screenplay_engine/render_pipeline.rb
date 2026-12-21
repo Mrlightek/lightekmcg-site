@@ -6,7 +6,7 @@ module ScreenplayEngine
       output_video_path = File.expand_path(output_video_path)
 
       # Terminal Command: blender -b -P script.py -- manifest.json output.mp4
-      
+
       puts "Triggering Blender Headless Render..."
       system(blender_bin_path, "-b", "-P", python_script, "--", manifest_path, output_video_path)
     end

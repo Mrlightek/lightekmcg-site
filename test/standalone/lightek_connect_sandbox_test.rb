@@ -13,7 +13,7 @@ require Rails.root.join("app/models/lightek_connect/sandbox")
 require Rails.root.join("app/services/lightek_connect/sandboxes")
 module Godaddy
   class DnsService
-    def self.zones = ["lightekmcg.com"]
+    def self.zones = [ "lightekmcg.com" ]
   end
 end
 module Gatekeeper
@@ -33,7 +33,7 @@ class LightekConnectSandboxTest < Minitest::Test
     @operator = User.create!(role: "super_admin")
     @node = GatekeeperNode.create!(name: "test-#{SecureRandom.hex(4)}", owner: @operator, ip_address: "203.0.113.10", ssh_user: "root", ssh_port: 22, status: "healthy")
     key = SecureRandom.hex(12)
-    @sandbox = LightekConnect::Sandbox.create!(user: @operator, gatekeeper_node: @node, key: key, domain: "wp-test-#{key}.lightekmcg.com", credential_slug: "test-#{key}", status: "ready", metadata: {"zone" => "lightekmcg.com", "ip_address" => @node.ip_address, "dns_id" => "owned", "dns_type" => "A"})
+    @sandbox = LightekConnect::Sandbox.create!(user: @operator, gatekeeper_node: @node, key: key, domain: "wp-test-#{key}.lightekmcg.com", credential_slug: "test-#{key}", status: "ready", metadata: { "zone" => "lightekmcg.com", "ip_address" => @node.ip_address, "dns_id" => "owned", "dns_type" => "A" })
   end
   def teardown
     LightekConnect::Sandbox.delete_all
@@ -49,17 +49,17 @@ class LightekConnectSandboxTest < Minitest::Test
     assert_equal "ready", @sandbox.reload.status
   end
   def test_only_unchanged_owned_dns_record_is_deleted
-    record = {"id" => "owned", "name" => @sandbox.domain.delete_suffix(".lightekmcg.com"), "type" => "A", "data" => @node.ip_address}
+    record = { "id" => "owned", "name" => @sandbox.domain.delete_suffix(".lightekmcg.com"), "type" => "A", "data" => @node.ip_address }
     dns = Minitest::Mock.new
-    dns.expect(:records, [record])
-    dns.expect(:delete_record!, true, ["owned"])
+    dns.expect(:records, [ record ])
+    dns.expect(:delete_record!, true, [ "owned" ])
     Godaddy::DnsService.stub(:new, dns) { LightekConnect::Sandboxes.remove_dns!(@sandbox) }
     dns.verify
   end
   def test_dns_changes_stop_cleanup
-    record = {"id" => "owned", "name" => "different", "type" => "A", "data" => @node.ip_address}
+    record = { "id" => "owned", "name" => "different", "type" => "A", "data" => @node.ip_address }
     dns = Minitest::Mock.new
-    dns.expect(:records, [record])
+    dns.expect(:records, [ record ])
     Godaddy::DnsService.stub(:new, dns) do
       assert_raises(ArgumentError) { LightekConnect::Sandboxes.remove_dns!(@sandbox) }
     end
@@ -71,8 +71,8 @@ class LightekConnectSandboxTest < Minitest::Test
   end
   def test_worker_marks_ready_only_after_matching_remote_receipt
     @sandbox.update!(status: "queued")
-    secret = {"admin_password" => "test".dup}
-    receipt = {"key" => @sandbox.key, "domain" => @sandbox.domain, "status" => "ready"}
+    secret = { "admin_password" => "test".dup }
+    receipt = { "key" => @sandbox.key, "domain" => @sandbox.domain, "status" => "ready" }
     LightekConnect::Sandboxes.stub(:prepare_dns!, true) do
       LightekVault::Service.stub(:checkout!, secret) do
         Gatekeeper::Fleet::Transport.stub(:run!, receipt) { LightekConnect::Sandboxes.perform!(@sandbox, "install") }
@@ -86,14 +86,14 @@ class LightekConnectSandboxTest < Minitest::Test
     @sandbox.update!(status: "queued")
     LightekConnect::Sandboxes.stub(:prepare_dns!, true) do
       LightekVault::Service.stub(:checkout!, {}) do
-        Gatekeeper::Fleet::Transport.stub(:run!, {"key" => "wrong", "status" => "ready"}) { LightekConnect::Sandboxes.perform!(@sandbox, "install") }
+        Gatekeeper::Fleet::Transport.stub(:run!, { "key" => "wrong", "status" => "ready" }) { LightekConnect::Sandboxes.perform!(@sandbox, "install") }
       end
     end
     assert_equal "failed", @sandbox.reload.status
   end
   def test_successful_cleanup_disables_credential_and_marks_deleted
     @sandbox.update!(status: "deleting")
-    receipt = {"key" => @sandbox.key, "domain" => @sandbox.domain, "status" => "deleted"}
+    receipt = { "key" => @sandbox.key, "domain" => @sandbox.domain, "status" => "deleted" }
     disabled = []
     LightekConnect::Sandboxes.stub(:remove_dns!, true) do
       LightekVault::Service.stub(:disable!, ->(**args) { disabled << args.fetch(:slug) }) do
@@ -101,10 +101,10 @@ class LightekConnectSandboxTest < Minitest::Test
       end
     end
     assert_equal "deleted", @sandbox.reload.status
-    assert_equal [@sandbox.credential_slug], disabled
+    assert_equal [ @sandbox.credential_slug ], disabled
   end
   def test_credentials_expose_only_wordpress_login_and_clear_checkout_copy
-    secret = {"admin_username" => "lightek_test".dup, "admin_password" => "generated-password".dup, "database_password" => "db-secret".dup}
+    secret = { "admin_username" => "lightek_test".dup, "admin_password" => "generated-password".dup, "database_password" => "db-secret".dup }
     LightekVault::Service.stub(:checkout!, secret) do
       credentials = LightekConnect::Sandboxes.credentials!(actor: @operator, sandbox: @sandbox)
       assert_equal %w[admin_password admin_username], credentials.keys.sort
@@ -112,5 +112,4 @@ class LightekConnectSandboxTest < Minitest::Test
     end
     assert secret.values.all?(&:empty?)
   end
-
 end

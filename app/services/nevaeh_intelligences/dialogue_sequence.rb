@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module NevaehIntelligences
   # Deterministic scene beats share one topic and cast; no random jargon substitutions.
   class DialogueSequence
@@ -15,12 +16,12 @@ module NevaehIntelligences
         @topic = topic.to_s
       end
       speaker = @cast[@turn % @cast.length]
-      beats = ["We need a plan for #{@topic}.", "Then let's name the problem before we choose a solution.",
+      beats = [ "We need a plan for #{@topic}.", "Then let's name the problem before we choose a solution.",
         "We should check what we know about #{@topic} and what is still missing.", "Agreed. We test the uncertain part first, before we commit everyone to it.",
-        "If that test works, we can take the next step on #{@topic} together.", "And if it fails, we use what we learned to revise the plan."]
+        "If that test works, we can take the next step on #{@topic} together.", "And if it fails, we use what we learned to revise the plan." ]
       text = beats[@turn] || "For step #{@turn - 4} on #{@topic}, let's check the result before moving on."
       @turn += 1
-      {speaker: speaker[:name], text: text}
+      { speaker: speaker[:name], text: text }
     end
   end
 end

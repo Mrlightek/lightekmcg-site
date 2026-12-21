@@ -4,7 +4,6 @@ require "test_helper"
 
 class LightekMessagingTest <
       ActiveSupport::TestCase
-
   setup do
     @alice =
       create_profile("alice")
@@ -61,7 +60,7 @@ class LightekMessagingTest <
           creator_profile:
             @bob,
           participant_profile_ids:
-            [@alice.id],
+            [ @alice.id ],
           kind: "direct"
         )
 
@@ -126,7 +125,7 @@ class LightekMessagingTest <
             creator_profile:
               @alice,
             participant_profile_ids:
-              [@bob.id],
+              [ @bob.id ],
             kind: "group",
             title: "Too Small"
           )
@@ -262,7 +261,7 @@ class LightekMessagingTest <
         creator_profile:
           first,
         participant_profile_ids:
-          [second.id],
+          [ second.id ],
         kind: "direct"
       )
   end

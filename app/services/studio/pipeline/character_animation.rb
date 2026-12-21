@@ -6,7 +6,7 @@ module Studio
       CAPABILITY = "studio.pipeline.character_animation"
       QUEUE_RETRY_AFTER = 2.minutes
       MAX_FRAMES = 900
-      RESOLUTIONS = {"640x360" => "640 × 360", "1280x720" => "1280 × 720", "720x720" => "720 × 720"}.freeze
+      RESOLUTIONS = { "640x360" => "640 × 360", "1280x720" => "1280 × 720", "720x720" => "720 × 720" }.freeze
       DEFAULTS = {
         "gender" => 0.5, "height" => 0.5, "muscle" => 0.5, "animation" => "Walking",
         "animation_id" => "", "frames" => 30, "resolution" => "640x360"
@@ -27,8 +27,8 @@ module Studio
         operation = @access.user.with_lock do
           project = StudioProject.find_or_create_by!(owner: @access.user, site: @access.site, name: "Pipeline Hub")
           project.studio_operations.create!(capability: CAPABILITY, operation_type: "character_animation",
-            provider: "blender", intent: {"user_id" => @access.user.id}, manifest: settings,
-            metadata: {"attempt" => 1, "mode" => "full"})
+            provider: "blender", intent: { "user_id" => @access.user.id }, manifest: settings,
+            metadata: { "attempt" => 1, "mode" => "full" })
         end
         enqueue(operation, 1)
       end

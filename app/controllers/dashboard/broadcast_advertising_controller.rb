@@ -54,7 +54,7 @@ class Dashboard::BroadcastAdvertisingController < Dashboard::SettingsHomeControl
     @producer_receipts = Studio::Advertising::Placement.delivered.where(station_site_id: @site.id, producer_id: current_user.id)
       .includes(:campaign).order(delivered_at: :desc).limit(50)
     @sold = Studio::Advertising::Placement.where(campaign_id: Studio::Advertising::Campaign.where(network: networks))
-    @funding_offers = Studio::Advertising::Payment.where(placement: @sold).includes(placement: [:campaign, :airing])
+    @funding_offers = Studio::Advertising::Payment.where(placement: @sold).includes(placement: [ :campaign, :airing ])
       .order(id: :desc).limit(50)
     @payouts = personal_payouts.includes(payment: { placement: :campaign }).order(id: :desc).limit(50)
     @network_receipts = @sold.delivered

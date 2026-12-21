@@ -12,10 +12,10 @@ class LightekHtmlDesignImportTest < ActionDispatch::IntegrationTest
   end
   test "upload requires sign in and selected website ownership" do
     owner = actor; site = website(owner)
-    post upload_dashboard_website_designs_path, params: {site_id: site.id}
+    post upload_dashboard_website_designs_path, params: { site_id: site.id }
     assert_response :redirect
     login(actor)
-    post upload_dashboard_website_designs_path, params: {site_id: site.id}
+    post upload_dashboard_website_designs_path, params: { site_id: site.id }
     assert_response :not_found
     assert_empty site.pages
   end
@@ -25,7 +25,7 @@ class LightekHtmlDesignImportTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select 'input[type="file"][name="html_file"]'
     perform_enqueued_jobs do
-      post upload_dashboard_website_designs_path, params: {site_id: site.id, name: "Uploaded design", html_file: fixture_file_upload("website_designs/lightek_website.html", "text/html"), create_page: "1"}
+      post upload_dashboard_website_designs_path, params: { site_id: site.id, name: "Uploaded design", html_file: fixture_file_upload("website_designs/lightek_website.html", "text/html"), create_page: "1" }
     end
     assert_response :redirect
     follow_redirect!
@@ -58,7 +58,7 @@ class LightekHtmlDesignImportTest < ActionDispatch::IntegrationTest
   end
   test "industry previews render complete layouts without creating records" do
     user = actor; site = website(user); login(user)
-    assert_no_difference ["DymondSite::Page.count", "DymondSite::SiteTemplate.count"] do
+    assert_no_difference [ "DymondSite::Page.count", "DymondSite::SiteTemplate.count" ] do
       get preview_dashboard_commerce_industry_path(site_id: site.id, industry: "beauty")
     end
     assert_response :success
@@ -74,6 +74,6 @@ class LightekHtmlDesignImportTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "h1", text: "Everyday pieces. Uncommon style."
     assert_select "#cart", count: 1
-    assert_select '[data-studio-section]', count: 6
+    assert_select "[data-studio-section]", count: 6
   end
 end

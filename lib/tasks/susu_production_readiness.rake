@@ -7,9 +7,9 @@ namespace :susu do
       begin
         value = block.call
         passed = value != false
-        checks << [name, passed, value]
+        checks << [ name, passed, value ]
       rescue StandardError => e
-        checks << [name, false, "#{e.class}: #{e.message}"]
+        checks << [ name, false, "#{e.class}: #{e.message}" ]
       end
     end
 

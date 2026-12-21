@@ -25,38 +25,38 @@ module NevaehIntelligences
       capability = record.nevaeh_capability
       action = record.dispatch_action
       event_type = Array(capability.event_types).first
-      raise Unavailable, 'Capability has no registered event type' if event_type.blank?
-      raise Unavailable, 'Capability has no dispatch action' if action.blank?
+      raise Unavailable, "Capability has no registered event type" if event_type.blank?
+      raise Unavailable, "Capability has no dispatch action" if action.blank?
 
       receipt = {
-        'intent_key' => record.intent_key,
-        'intelligence_id' => record.id,
-        'capability' => capability.slug,
-        'target_model' => record.target_model,
-        'operation' => record.operation,
-        'action' => action,
-        'event_type' => event_type,
-        'execution_mode' => record.execution_mode,
-        'correlation_id' => @correlation_id
+        "intent_key" => record.intent_key,
+        "intelligence_id" => record.id,
+        "capability" => capability.slug,
+        "target_model" => record.target_model,
+        "operation" => record.operation,
+        "action" => action,
+        "event_type" => event_type,
+        "execution_mode" => record.execution_mode,
+        "correlation_id" => @correlation_id
       }
-      return receipt.merge('status' => 'preview', 'inputs' => @payload) unless @execute
+      return receipt.merge("status" => "preview", "inputs" => @payload) unless @execute
 
-      raise Unavailable, 'Authenticated actor is required for execution' unless @actor
+      raise Unavailable, "Authenticated actor is required for execution" unless @actor
       if @ticket && (!@ticket.is_a?(Marlon::Ticket) || !@ticket.persisted?)
-        raise Unavailable, 'Persisted Marlon ticket required as dispatch subject'
+        raise Unavailable, "Persisted Marlon ticket required as dispatch subject"
       end
       request = ::Nevaeh.handle(
         event_type: event_type,
-        source: 'nevaeh_intelligence',
+        source: "nevaeh_intelligence",
         subject: @ticket,
         actor: @actor,
         payload: @payload,
         capability_hint: capability.slug,
-        args: [action, @payload],
-        context: { 'intelligence_id' => record.id, 'intent_key' => record.intent_key },
+        args: [ action, @payload ],
+        context: { "intelligence_id" => record.id, "intent_key" => record.intent_key },
         correlation_id: @correlation_id
       )
-      receipt.merge('status' => 'dispatched', 'work_item_id' => request.work_item.id)
+      receipt.merge("status" => "dispatched", "work_item_id" => request.work_item.id)
     end
   end
 end

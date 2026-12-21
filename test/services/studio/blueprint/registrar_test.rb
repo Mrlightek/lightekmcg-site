@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "test_helper"
 
 module Studio
@@ -9,10 +10,10 @@ module Studio
           "schema_version" => 1, "key" => "factory_registration_test",
           "name" => "Factory Registration Test", "version" => "1.0.0",
           "status" => status,
-          "actions" => [{"name" => "create"}],
-          "runtime" => {"enabled" => enabled, "execution_handler" => handler},
-          "intent" => {"examples" => ["Make a test asset"]},
-          "plan" => {"groups" => [{"key" => "build", "tasks" => ["create"]}]}
+          "actions" => [ { "name" => "create" } ],
+          "runtime" => { "enabled" => enabled, "execution_handler" => handler },
+          "intent" => { "examples" => [ "Make a test asset" ] },
+          "plan" => { "groups" => [ { "key" => "build", "tasks" => [ "create" ] } ] }
         }
       end
 
@@ -45,7 +46,7 @@ module Studio
         record = Registry.resolve("studio.factory_registration_test.create")
         assert_not_nil record
         assert_equal "published", record.metadata["blueprint_status"]
-        assert_equal ["Make a test asset"], record.metadata.dig("intent", "examples")
+        assert_equal [ "Make a test asset" ], record.metadata.dig("intent", "examples")
         assert_equal "build", record.metadata.dig("plan", "groups", 0, "key")
         Registrar.call(blueprint: compiled(status: "draft", enabled: true, handler: "TestAdapter"))
         assert_nil Registry.resolve(record.slug)

@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module LightekDashboard
   module FormPalette
     module_function
@@ -13,7 +14,7 @@ module LightekDashboard
         match.captures.map { |v| v.to_i.clamp(0, 255) }
       end
       return nil unless rgb
-      rgb.zip([0.2126, 0.7152, 0.0722]).sum do |channel, weight|
+      rgb.zip([ 0.2126, 0.7152, 0.0722 ]).sum do |channel, weight|
         component = channel / 255.0
         weight * (component <= 0.04045 ? component / 12.92 : ((component + 0.055) / 1.055)**2.4)
       end

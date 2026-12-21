@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module LightekCommerce
   class InstallationCheckout
     class Invalid < StandardError; end
@@ -19,7 +20,7 @@ module LightekCommerce
             LightekCommunications::FullPackage.where(buyer_id: actor.id, order_id: Order.where(status: "pending_payment").select(:id)).exists?
           raise Invalid, "Resume or close your pending CMS package checkout first."
         end
-        order = OrderPlacement.call(site: product.site, customer_email: actor.email_address, quantities: {product.id.to_s => 1}, buyer: actor)
+        order = OrderPlacement.call(site: product.site, customer_email: actor.email_address, quantities: { product.id.to_s => 1 }, buyer: actor)
         order.update!(client_checkout_key: checkout_key)
         order
       end

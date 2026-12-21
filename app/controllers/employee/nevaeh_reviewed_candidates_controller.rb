@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module Employee
   class NevaehReviewedCandidatesController < Employee::ApplicationController
     before_action :authorize_review!
@@ -41,11 +42,11 @@ module Employee
       head :forbidden unless (action_name == "index" && current_user&.role == "super_admin") || NevaehIntelligences::TicketDraftAccessV7a.allowed?
     end
     def allowed_error?(e)
-      [ArgumentError, ActiveRecord::RecordNotFound, ActionController::ParameterMissing,
+      [ ArgumentError, ActiveRecord::RecordNotFound, ActionController::ParameterMissing,
        NevaehIntelligences::ReviewedCandidatePipelineV7a::Rejected,
        NevaehIntelligences::ReviewedImplementationTemplateV7a::Rejected,
        NevaehIntelligences::TicketCapabilityDraftBridgeV7a::Rejected,
-       NevaehIntelligences::CapabilityCodeGeneratorV7a::Invalid].any? { |klass| e.is_a?(klass) }
+       NevaehIntelligences::CapabilityCodeGeneratorV7a::Invalid ].any? { |klass| e.is_a?(klass) }
     end
   end
 end

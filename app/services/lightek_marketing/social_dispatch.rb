@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "net/http"
 require "json"
 module LightekMarketing
@@ -16,8 +17,8 @@ module LightekMarketing
         campaign = post.campaign
         campaign.with_lock do
           PublicationCalendar.new(actor: actor, site: campaign.site).authorize! if actor
-          raise Unavailable, 'Scheduled content changed before submission.' if expected_digest && expected_digest != campaign.content_digest
-          raise Unavailable, 'Campaign media was revoked or changed.' unless campaign.media_ready?
+          raise Unavailable, "Scheduled content changed before submission." if expected_digest && expected_digest != campaign.content_digest
+          raise Unavailable, "Campaign media was revoked or changed." unless campaign.media_ready?
           raise Unavailable, "Campaign content requires review" unless campaign.content_approved?
           raise Unavailable, "Campaign is not ready" unless campaign.status == "ready" && campaign.channel == "social"
           raise Unavailable, "Connection unavailable" unless connection.enabled? && connection.site_id == campaign.site_id
@@ -40,9 +41,9 @@ module LightekMarketing
           raise Unavailable, "HTTPS gateway required" unless uri.scheme == "https" && uri.host.present? && uri.userinfo.nil?
           key = ENV.fetch("LIGHTEK_SOCIAL_PUBLISH_GATEWAY_TOKEN", "")
           raise Unavailable, "Gateway token missing" if key.blank?
-          request = Net::HTTP::Post.new(uri.request_uri, {"Content-Type" => "application/json", "Authorization" => "Bearer #{key}", "Idempotency-Key" => "lightek-social-#{post.id}"})
-          request.body = {provider: connection.provider, account: connection.account_label,
-            campaign_id: campaign.id, text: [campaign.headline, campaign.message, campaign.cta_url].compact.join("\n\n")}.to_json
+          request = Net::HTTP::Post.new(uri.request_uri, { "Content-Type" => "application/json", "Authorization" => "Bearer #{key}", "Idempotency-Key" => "lightek-social-#{post.id}" })
+          request.body = { provider: connection.provider, account: connection.account_label,
+            campaign_id: campaign.id, text: [ campaign.headline, campaign.message, campaign.cta_url ].compact.join("\n\n") }.to_json
           response = Net::HTTP.start(uri.host, uri.port, use_ssl: true, open_timeout: 5, read_timeout: 20) { |http| http.request(request) }
           raise Unavailable, "Gateway rejected publish request (#{response.code})" unless response.is_a?(Net::HTTPSuccess)
           result = JSON.parse(response.body)

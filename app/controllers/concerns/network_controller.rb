@@ -68,7 +68,7 @@ module NetworkController
   metadata: {}
 )
   case protocol.to_s.downcase
-    when "event", "rtm", "push"
+  when "event", "rtm", "push"
   handle_event(
     payload: payload,
     source_ip: source_ip,
@@ -127,7 +127,7 @@ end
 
   private
 
-  #Event handeler
+  # Event handeler
   def handle_event(payload:, source_ip:, metadata:)
   event_name =
     metadata[:event_name] ||
@@ -161,7 +161,7 @@ end
   )
 end
 
-#For SMTP:
+  # For SMTP:
   def outbound_smtp(
   host:,
   port:,
@@ -190,7 +190,7 @@ end
   }
 end
 
-#For HTTP/HTTPS:
+  # For HTTP/HTTPS:
   def outbound_http(
   host:,
   port:,
@@ -232,7 +232,7 @@ end
   }
 end
 
-#For UDP:
+  # For UDP:
   def outbound_udp(host:, port:, payload:)
   socket = UDPSocket.new
 
@@ -254,7 +254,7 @@ ensure
   socket&.close
 end
 
-#For raw TCP:
+  # For raw TCP:
   def outbound_tcp(host:, port:, payload:)
   socket = TCPSocket.new(host, port)
 

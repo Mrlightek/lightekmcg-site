@@ -3,7 +3,7 @@
 class CreateLightekCommerceDisputeCases < ActiveRecord::Migration[8.0]
   def change
     create_table :lightek_commerce_dispute_cases do |t|
-      t.references :order, null: false, foreign_key: {to_table: :lightek_commerce_orders}
+      t.references :order, null: false, foreign_key: { to_table: :lightek_commerce_orders }
       t.string :processor_reference, null: false
       t.string :status, null: false
       t.string :reason, null: false

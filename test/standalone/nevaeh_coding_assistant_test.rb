@@ -17,7 +17,7 @@ class NevaehCodingAssistantTest < Minitest::Test
 
   def test_fences_extract_nested_paths_and_keep_source_bytes
     answer = "Intro.\n\n````Ruby:app/services/main.rb\r\nputs 1\r\n````\n\nNext."
-    assert_equal [{ filename: "app/services/main.rb", language: "Ruby", code: "puts 1\r\n" }], Stream.extract_artifacts(answer)
+    assert_equal [ { filename: "app/services/main.rb", language: "Ruby", code: "puts 1\r\n" } ], Stream.extract_artifacts(answer)
     assert_match(/Intro\..*Next\./m, Stream.prose(answer))
     assert_empty Stream.extract_artifacts("Explain this line in plain English.")
   end
@@ -48,11 +48,11 @@ class NevaehCodingAssistantTest < Minitest::Test
     event = ->(text, done = false) { JSON.generate(message: { content: text }, done: done) + "\n" }
     first = event.call("é").b
     split = first.index("é".b) + 1
-    response = Response.new([first.byteslice(0, split), first.byteslice(split..), event.call("2") + event.call("3"), event.call("", true)])
+    response = Response.new([ first.byteslice(0, split), first.byteslice(split..), event.call("2") + event.call("3"), event.call("", true) ])
     updates = []
     assert_equal "é23", client.send(:read_stream, response) { |text| updates << text }
-    assert_equal ["é", "é23"], updates
-    assert_raises(Stream::Error) { client.send(:read_stream, Response.new([event.call("unfinished")])) }
+    assert_equal [ "é", "é23" ], updates
+    assert_raises(Stream::Error) { client.send(:read_stream, Response.new([ event.call("unfinished") ])) }
   end
 
   def test_correction_pass_uses_configured_architecture_and_persists_only_valid_output
@@ -77,7 +77,7 @@ class NevaehCodingAssistantTest < Minitest::Test
   def test_stops_after_one_failed_correction
     with_rules do |rules|
       requests = []
-      client = fake_model(["```ruby:app/main.rb\nx =\n```"] * 2, requests)
+      client = fake_model([ "```ruby:app/main.rb\nx =\n```" ] * 2, requests)
       failure = assert_raises(Assistant::Rejected) { Assistant.call(prompt: "Write Ruby", client: client, rules: rules) }
       assert_includes failure.message, "invalid source syntax"
       assert_equal 2, requests.size

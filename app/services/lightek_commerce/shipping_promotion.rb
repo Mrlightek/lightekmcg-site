@@ -4,7 +4,7 @@ module LightekCommerce
   class ShippingPromotion
     class Invalid < StandardError; end
 
-    CONFIG_KEY = 'commerce_free_shipping'
+    CONFIG_KEY = "commerce_free_shipping"
     MAX_THRESHOLD_CENTS = 100_000_000
 
     def self.settings(site)
@@ -12,32 +12,32 @@ module LightekCommerce
     end
 
     def self.save!(site, attributes)
-      minimum = Integer(attributes['minimum_cents'].to_s, 10)
-      maximum = Integer(attributes['maximum_rate_cents'].to_s, 10)
+      minimum = Integer(attributes["minimum_cents"].to_s, 10)
+      maximum = Integer(attributes["maximum_rate_cents"].to_s, 10)
       unless minimum.between?(0, MAX_THRESHOLD_CENTS) && maximum.between?(1, 10_000_000)
-        raise Invalid, 'Enter a valid merchandise minimum and a positive maximum shipping rate in cents.'
+        raise Invalid, "Enter a valid merchandise minimum and a positive maximum shipping rate in cents."
       end
 
-      code = Discount.normalize(attributes['code'])
+      code = Discount.normalize(attributes["code"])
       if code && !code.match?(/\A[A-Z0-9_-]{1,40}\z/)
-        raise Invalid, 'Use up to 40 letters, numbers, hyphens, or underscores for the shipping code.'
+        raise Invalid, "Use up to 40 letters, numbers, hyphens, or underscores for the shipping code."
       end
-      value = {'code' => code, 'enabled' => attributes['enabled'] == '1', 'minimum_cents' => minimum, 'maximum_rate_cents' => maximum}
+      value = { "code" => code, "enabled" => attributes["enabled"] == "1", "minimum_cents" => minimum, "maximum_rate_cents" => maximum }
       site.with_lock { site.update!(manifest: site.manifest.to_h.merge(CONFIG_KEY => value)) }
     rescue ArgumentError
-      raise Invalid, 'Enter a valid merchandise minimum and maximum shipping rate in cents.'
+      raise Invalid, "Enter a valid merchandise minimum and maximum shipping rate in cents."
     end
 
     def self.valid_code?(site, code)
       config = settings(site)
-      config['enabled'] == true && config['code'].present? && Discount.normalize(code) == config['code']
+      config["enabled"] == true && config["code"].present? && Discount.normalize(code) == config["code"]
     end
 
     def self.savings(site:, quote:, subtotal:, buyer_fee:, merchandise_discount:, code: nil)
       config = settings(site)
-      return 0 unless config['enabled'] == true && quote&.site_id == site.id
-      return 0 if config['code'].present? && Discount.normalize(code) != config['code']
-      return 0 unless subtotal >= config.fetch('minimum_cents') && quote.customer_price_cents <= config.fetch('maximum_rate_cents')
+      return 0 unless config["enabled"] == true && quote&.site_id == site.id
+      return 0 if config["code"].present? && Discount.normalize(code) != config["code"]
+      return 0 unless subtotal >= config.fetch("minimum_cents") && quote.customer_price_cents <= config.fetch("maximum_rate_cents")
       return 0 if merchandise_discount&.entries&.any? { |rule, _| !rule.combinable? }
 
       price = quote.customer_price_cents
@@ -59,12 +59,12 @@ module LightekCommerce
     end
 
     def self.identity(site, quote, discount)
-      [site.id, quote.id, quote.cart_fingerprint, quote.customer_price_cents, discount]
+      [ site.id, quote.id, quote.cart_fingerprint, quote.customer_price_cents, discount ]
     end
     private_class_method :identity
 
     def self.verifier
-      Rails.application.message_verifier('commerce-shipping-promotion-v1')
+      Rails.application.message_verifier("commerce-shipping-promotion-v1")
     end
     private_class_method :verifier
   end

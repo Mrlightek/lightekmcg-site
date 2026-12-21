@@ -9,12 +9,12 @@ module LightekMail
 
     def self.parent(account, message)
       id = message_id(message.in_reply_to)
-      account.messages.find_by(message_id: [id, "<#{id}>"]) if id
+      account.messages.find_by(message_id: [ id, "<#{id}>" ]) if id
     end
 
     def self.ancestors(account, message)
       raise ActiveRecord::RecordNotFound unless message.account_id == account.id
-      records, seen = [], [message.id]
+      records, seen = [], [ message.id ]
       current = message
       (LIMIT - 1).times do
         current = parent(account, current)
@@ -26,7 +26,7 @@ module LightekMail
     end
 
     def self.messages(account, message)
-      records = (ancestors(account, message).reject(&:trashed?) + [message]).uniq(&:id)
+      records = (ancestors(account, message).reject(&:trashed?) + [ message ]).uniq(&:id)
       loop do
         ids = records.filter_map { |record| message_id(record.message_id) }
         break if ids.empty? || records.size >= LIMIT
@@ -35,13 +35,13 @@ module LightekMail
         break if children.empty?
         records.concat(children)
       end
-      records.sort_by { |record| [record.created_at, record.id] }
+      records.sort_by { |record| [ record.created_at, record.id ] }
     end
 
     def self.references(account, message)
       parent = parent(account, message)
       return [] unless parent
-      (ancestors(account, parent) + [parent]).filter_map { |record| message_id(record.message_id) }.uniq.last(20)
+      (ancestors(account, parent) + [ parent ]).filter_map { |record| message_id(record.message_id) }.uniq.last(20)
     end
   end
 end

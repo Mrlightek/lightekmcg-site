@@ -95,7 +95,7 @@ module Studio
         Timeout.timeout(failover_probe ? 3 : 15) do
           Net::HTTP.start(host, 443, use_ssl: true, open_timeout: failover_probe ? 2 : 3, read_timeout: failover_probe ? 2 : 5) do |http|
             http.request(request) do |response|
-              if name == "index.m3u8" && response.code.to_i.in?([401, 403, 404, 410])
+              if name == "index.m3u8" && response.code.to_i.in?([ 401, 403, 404, 410 ])
                 raise Rejected, "The source stopped authorizing carriage."
               end
               raise Unavailable, "The station feed is unavailable." unless response.is_a?(Net::HTTPOK)
@@ -110,7 +110,7 @@ module Studio
         end
         expected = name.end_with?(".ts") ? "video/mp2t" : (name.end_with?(".json") ? "application/json" : "application/vnd.apple.mpegurl")
         raise Unavailable, "The station feed returned an invalid media type." unless expected == type
-        [bytes, type, metadata]
+        [ bytes, type, metadata ]
       rescue IOError, SocketError, SystemCallError, Timeout::Error, OpenSSL::SSL::SSLError
         raise Unavailable, "The station feed is temporarily unavailable."
       end

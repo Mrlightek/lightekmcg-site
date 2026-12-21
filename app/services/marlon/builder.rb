@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module Marlon
   # Submit a capability build. Routes through dispatch when installed (builds
   # queue, wallboard-visible, completion dispositions); runs inline otherwise.
@@ -19,7 +20,7 @@ module Marlon
       if defined?(DymondDispatch::Dispatcher)
         DymondDispatch::Dispatcher.submit(
           "Marlon::BuildHandler",
-          args: [spec], queue: "builds", priority: 3,
+          args: [ spec ], queue: "builds", priority: 3,
           dispositions: [
             { "kind" => "broadcast", "stream" => "dymond_dispatch:rtm", "on" => "any" }
           ]

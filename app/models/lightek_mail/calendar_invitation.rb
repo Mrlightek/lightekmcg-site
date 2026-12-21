@@ -13,7 +13,7 @@ module LightekMail
     end
 
     def version
-      [sequence, stamp]
+      [ sequence, stamp ]
     end
   end
 end

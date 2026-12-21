@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 class RegisterStructuredTicketExecution < ActiveRecord::Migration[8.0]
   def up
     capability = NevaehIntelligences::StructuredTicket.registered!

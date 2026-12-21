@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 class Post < ApplicationRecord
   before_destroy :detach_youtube_publication, prepend: true
   def youtube_upload = LightekPwa::YoutubeUpload.find_by(post_id: id)
@@ -15,7 +16,7 @@ class Post < ApplicationRecord
   end
   def sync_youtube_visibility
     return unless defined?(LightekPwa::YoutubePublishing) && (saved_change_to_visibility? || saved_change_to_audience? || saved_change_to_moderation_state? || saved_change_to_expires_at?)
-    withdraw_youtube_publication unless visibility == 'public' && audience == 'everyone' && moderation_state == 'published' && (!expires_at || expires_at.future?)
+    withdraw_youtube_publication unless visibility == "public" && audience == "everyone" && moderation_state == "published" && (!expires_at || expires_at.future?)
   end
   after_commit :sync_network_publication
   def sync_network_publication
@@ -45,7 +46,7 @@ class Post < ApplicationRecord
 
   validates :audience, inclusion: { in: %w[everyone women men] }
 
-  validates :moderation_state, inclusion: {in: %w[published hidden]}
+  validates :moderation_state, inclusion: { in: %w[published hidden] }
 
   private
 

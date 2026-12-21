@@ -32,7 +32,7 @@ module LightekWorkspace
 
           rows.each(&:destroy!)
           LightekMail::DiscoveryEvent.create!(employer_id: drive.employer_id, drive: drive,
-            action: "drive_revisions_expired", result_count: rows.size, details: {days: days})
+            action: "drive_revisions_expired", result_count: rows.size, details: { days: days })
         end
       end
     end

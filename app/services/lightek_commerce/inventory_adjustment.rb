@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
-require 'csv'
-require 'time'
-require 'securerandom'
+require "csv"
+require "time"
+require "securerandom"
 
 module LightekCommerce
   class InventoryAdjustment
@@ -32,7 +32,7 @@ module LightekCommerce
 
         targets = changes.map do |change|
           product = products[change.product_id]
-          unless product && product.product_type != 'lightek_instance'
+          unless product && product.product_type != "lightek_instance"
             raise Invalid, "Row #{change.line} references a product that cannot be adjusted for this store."
           end
 
@@ -46,7 +46,7 @@ module LightekCommerce
             raise Invalid, "Stock changed since export on row #{change.line}. Download a fresh template and review the counts."
           end
 
-          [target, product, change]
+          [ target, product, change ]
         end
 
         targets.count do |target, product, change|
@@ -55,14 +55,14 @@ module LightekCommerce
           before_quantity = target.inventory_quantity
           target.update!(inventory_quantity: change.quantity)
           InventoryChange.record!(product: product, variant: (target if change.variant_id), actor: actor,
-            batch_key: batch_key, source: 'csv_import', reason: reason, before_quantity: before_quantity, after_quantity: change.quantity)
+            batch_key: batch_key, source: "csv_import", reason: reason, before_quantity: before_quantity, after_quantity: change.quantity)
           true
         end
       end
     rescue ActiveRecord::RecordInvalid => error
       raise Invalid, error.record.errors.full_messages.to_sentence
     rescue ActiveRecord::Deadlocked
-      raise Invalid, 'Another inventory transaction is in progress. Try the import again.'
+      raise Invalid, "Another inventory transaction is in progress. Try the import again."
     end
 
     def self.update_product!(product:, actor:, attributes:, version: nil, reason: nil)
@@ -71,21 +71,21 @@ module LightekCommerce
         before_tracking = product.track_inventory?
         current_version = snapshot_version(product.updated_at)
         product.assign_attributes(attributes)
-        if product.will_save_change_to_product_type? && product.product_type != 'physical' &&
-            (product.supplier_incoming_quantity.positive? || product.variants.where('supplier_incoming_quantity > 0').exists?)
-          raise Invalid, 'Receive or cancel open supplier stock before changing the product type.'
+        if product.will_save_change_to_product_type? && product.product_type != "physical" &&
+            (product.supplier_incoming_quantity.positive? || product.variants.where("supplier_incoming_quantity > 0").exists?)
+          raise Invalid, "Receive or cancel open supplier stock before changing the product type."
         end
-        becoming_installation = product.will_save_change_to_product_type? && product.product_type == 'lightek_instance'
+        becoming_installation = product.will_save_change_to_product_type? && product.product_type == "lightek_instance"
         disabling_tracking = before_tracking && !product.track_inventory?
         if (disabling_tracking || becoming_installation) && InventoryStockStates.allocated?(product)
-          raise Invalid, 'Clear incoming, unavailable and damaged product stock before changing inventory tracking.'
+          raise Invalid, "Clear incoming, unavailable and damaged product stock before changing inventory tracking."
         end
         if becoming_installation && product.variants.any? { |variant| InventoryStockStates.allocated?(variant) }
-          raise Invalid, 'Clear incoming, unavailable and damaged option stock before changing the product type.'
+          raise Invalid, "Clear incoming, unavailable and damaged option stock before changing the product type."
         end
         changed_quantity = product.will_save_change_to_inventory_quantity?
         if changed_quantity && version.present? && current_version != version
-          raise Invalid, 'Stock changed since you opened this product. Review the current count and try again.'
+          raise Invalid, "Stock changed since you opened this product. Review the current count and try again."
         end
 
         audit_quantity = changed_quantity && (before_tracking || product.track_inventory?)
@@ -93,27 +93,27 @@ module LightekCommerce
         next false unless product.save
 
         if audit_quantity
-          InventoryChange.record!(product: product, actor: actor, source: 'product_editor', reason: reason,
+          InventoryChange.record!(product: product, actor: actor, source: "product_editor", reason: reason,
             before_quantity: before_quantity, after_quantity: product.inventory_quantity)
         end
         true
       end
     rescue ActiveRecord::RecordInvalid
-      raise Invalid, 'The product could not be saved with its inventory history. Try again.'
+      raise Invalid, "The product could not be saved with its inventory history. Try again."
     rescue ActiveRecord::Deadlocked
-      raise Invalid, 'Another inventory transaction is in progress. Try again.'
+      raise Invalid, "Another inventory transaction is in progress. Try again."
     end
 
     def self.normalize_reason(reason)
-      return if reason.nil? || reason == ''
-      raise Invalid, 'Choose a valid inventory adjustment reason.' unless InventoryChange::REASON_LABELS.key?(reason)
+      return if reason.nil? || reason == ""
+      raise Invalid, "Choose a valid inventory adjustment reason." unless InventoryChange::REASON_LABELS.key?(reason)
 
       reason
     end
 
     def self.parse(data)
       if data.bytesize > MAX_BYTES || !data.valid_encoding?
-        raise Invalid, 'Choose a UTF-8 inventory template up to 512 KB.'
+        raise Invalid, "Choose a UTF-8 inventory template up to 512 KB."
       end
 
       rows = CSV.parse(data.delete_prefix("\uFEFF"), headers: true)
@@ -124,27 +124,27 @@ module LightekCommerce
       changes = rows.each_with_index.filter_map do |row, index|
         line = index + 2
         raise Invalid, "Row #{line} does not match the template header." if row.headers.any?(&:nil?)
-        next if row['new_available_quantity'].blank?
+        next if row["new_available_quantity"].blank?
 
-        product_id = parse_id(row['product_id'], line)
-        variant_id = parse_id(row['variant_id'], line) if row['variant_id'].present?
-        value = row['stock_version'].to_s
+        product_id = parse_id(row["product_id"], line)
+        variant_id = parse_id(row["variant_id"], line) if row["variant_id"].present?
+        value = row["stock_version"].to_s
         unless value.match?(/\Astock-\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z\z/)
           raise Invalid, "Row #{line} is missing its inventory snapshot. Download a fresh template."
         end
 
         Change.new(line: line, product_id: product_id, variant_id: variant_id,
-          expected_quantity: parse_quantity(row['available_quantity'], line),
-          version: value, quantity: parse_quantity(row['new_available_quantity'], line))
+          expected_quantity: parse_quantity(row["available_quantity"], line),
+          version: value, quantity: parse_quantity(row["new_available_quantity"], line))
       end
-      raise Invalid, 'Enter at least one new available quantity.' if changes.empty?
-      if changes.map { |change| [change.product_id, change.variant_id] }.uniq.length != changes.length
-        raise Invalid, 'List each product or variant only once per upload.'
+      raise Invalid, "Enter at least one new available quantity." if changes.empty?
+      if changes.map { |change| [ change.product_id, change.variant_id ] }.uniq.length != changes.length
+        raise Invalid, "List each product or variant only once per upload."
       end
 
       changes
     rescue CSV::MalformedCSVError
-      raise Invalid, 'The inventory CSV could not be read.'
+      raise Invalid, "The inventory CSV could not be read."
     end
 
     def self.parse_id(value, line)

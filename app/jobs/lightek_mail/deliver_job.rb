@@ -52,7 +52,7 @@ module LightekMail
             message.update!(state: "failed", error_message: "The support or billing notification is no longer current.")
             next false
           end
-          if message.idempotency_key.to_s.start_with?('agency_onboarding_') &&
+          if message.idempotency_key.to_s.start_with?("agency_onboarding_") &&
               !NevaehImprovement::Agency.current_message?(message)
             message.update!(state: "failed", error_message: "The agency onboarding follow-up is no longer current.")
             next false
@@ -87,9 +87,9 @@ module LightekMail
     rescue StandardError => error
       if message&.persisted? && message.state == "submitting"
         state, detail = if smtp_attempted
-          ["uncertain", "SMTP acceptance could not be confirmed. Check the mail queue before sending again."]
+          [ "uncertain", "SMTP acceptance could not be confirmed. Check the mail queue before sending again." ]
         else
-          ["failed", "Submission stopped before SMTP. Contact the mail administrator."]
+          [ "failed", "Submission stopped before SMTP. Contact the mail administrator." ]
         end
         message.update_columns(state: state, error_message: detail, updated_at: Time.current)
       end

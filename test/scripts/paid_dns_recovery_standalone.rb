@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 # Run without private gems: ruby test/scripts/paid_dns_recovery_standalone.rb
 # Exercises real service orchestration with doubles only at DB/provider boundaries.
 require "minitest/autorun"
@@ -79,7 +80,7 @@ class PaidDnsRecoveryStandaloneTest < Minitest::Test
   def setup
     @owner = Struct.new(:email_address).new("owner@example.test")
     @request = Request.new(@owner)
-    @config = {"owner_id" => 1, "credential_slug" => "owner-password"}
+    @config = { "owner_id" => 1, "credential_slug" => "owner-password" }
   end
 
   def with_deployment
@@ -100,19 +101,19 @@ class PaidDnsRecoveryStandaloneTest < Minitest::Test
       node
     end
     deployer = Object.new
-    deployer.define_singleton_method(:run!) { {verified: true, url: "https://#{domain}"} }
+    deployer.define_singleton_method(:run!) { { verified: true, url: "https://#{domain}" } }
     with_deployment do
-      LightekVault::Service.stub(:checkout!, ->(**) { {"owner_password" => "x" * 12} }) do
+      LightekVault::Service.stub(:checkout!, ->(**) { { "owner_password" => "x" * 12 } }) do
         Gatekeeper::Compute::ProvisioningExecutionService.stub(:call, allocate) do
-          Gatekeeper::Compute::NodeVerificationService.stub(:call, {provider_status: "running"}) do
+          Gatekeeper::Compute::NodeVerificationService.stub(:call, { provider_status: "running" }) do
             Deployment.stub(:register!, nil) do
-              Resolv.stub(:getaddresses, [node.ip_address, "2001:db8::1"]) do
+              Resolv.stub(:getaddresses, [ node.ip_address, "2001:db8::1" ]) do
                 assert_raises(Gatekeeper::Hosting::Dns::AwaitingExternalDns) do
                   Deployment.provision_and_run!(actor: operator, request: @request, domain: domain, external_dns: true)
                 end
               end
               assert_equal node, @request.gatekeeper_node
-              Resolv.stub(:getaddresses, [node.ip_address]) do
+              Resolv.stub(:getaddresses, [ node.ip_address ]) do
                 Deployment.stub(:new, deployer) do
                   assert Deployment.provision_and_run!(actor: operator, request: @request, domain: domain, external_dns: true)[:verified]
                 end
@@ -133,7 +134,7 @@ class PaidDnsRecoveryStandaloneTest < Minitest::Test
       .new(21, 11, "example.com", "paid", "awaiting_dns", true, nil, false)
     ProvisioningRequest.stub(:find_by, @request) do
       summary = LightekCommerce::Installations.summary(order)
-      assert_equal({hostname: "example.com", type: "A", value: node.ip_address}, summary[:dns_record])
+      assert_equal({ hostname: "example.com", type: "A", value: node.ip_address }, summary[:dns_record])
       assert summary[:retryable]
       refute summary[:ready]
     end
@@ -154,17 +155,17 @@ class PaidDnsRecoveryStandaloneTest < Minitest::Test
     service = Object.new
     service.define_singleton_method(:verify_access!) { true }
     service.define_singleton_method(:records) do
-      [{"name" => "client-1", "type" => "A", "data" => "8.8.8.8"}]
+      [ { "name" => "client-1", "type" => "A", "data" => "8.8.8.8" } ]
     end
-    Godaddy::DnsService.stub(:zones, ["example.test", "clients.example.test"]) do
+    Godaddy::DnsService.stub(:zones, [ "example.test", "clients.example.test" ]) do
       Godaddy::DnsService.stub(:new, ->(**args) { options << args; service }) do
         assert Dns.preflight!(hostname: "client-1.clients.example.test")
-        Resolv.stub(:getaddresses, ["8.8.8.8"]) do
+        Resolv.stub(:getaddresses, [ "8.8.8.8" ]) do
           assert Dns.call!(hostname: "client-1.clients.example.test", ipv4: "8.8.8.8")["verified"]
         end
       end
     end
-    assert_equal [{zone: "clients.example.test"}, {zone: "clients.example.test"}], options
+    assert_equal [ { zone: "clients.example.test" }, { zone: "clients.example.test" } ], options
   end
 
   def test_unmanaged_platform_zone_is_refused_before_provider
@@ -175,7 +176,7 @@ class PaidDnsRecoveryStandaloneTest < Minitest::Test
 
   def test_dns_denial_prevents_billable_allocation
     allocated = false
-    secret = {"owner_password" => String.new("owner-password")}
+    secret = { "owner_password" => String.new("owner-password") }
     with_deployment do
       LightekVault::Service.stub(:checkout!, secret) do
         Dns.stub(:preflight!, ->(**) { raise Godaddy::DnsService::ConfigurationError, "denied" }) do
@@ -195,9 +196,9 @@ class PaidDnsRecoveryStandaloneTest < Minitest::Test
     events = []
     stopped = Class.new(StandardError)
     with_deployment do
-      LightekVault::Service.stub(:checkout!, {"owner_password" => String.new("owner-password")}) do
-        Dns.stub(:preflight!, ->(hostname:) { events << [:dns, hostname] }) do
-          Gatekeeper::Compute::ProvisioningExecutionService.stub(:call, ->(**) { events << [:allocation]; raise stopped }) do
+      LightekVault::Service.stub(:checkout!, { "owner_password" => String.new("owner-password") }) do
+        Dns.stub(:preflight!, ->(hostname:) { events << [ :dns, hostname ] }) do
+          Gatekeeper::Compute::ProvisioningExecutionService.stub(:call, ->(**) { events << [ :allocation ]; raise stopped }) do
             assert_raises(stopped) do
               Deployment.provision_and_run!(actor: @owner, request: @request, domain: "client-1.example.test")
             end
@@ -205,7 +206,7 @@ class PaidDnsRecoveryStandaloneTest < Minitest::Test
         end
       end
     end
-    assert_equal [[:dns, "client-1.example.test"], [:allocation]], events
+    assert_equal [ [ :dns, "client-1.example.test" ], [ :allocation ] ], events
   end
 
   def test_retry_reuses_existing_node_without_owner_vault_dns_checkout
@@ -215,24 +216,24 @@ class PaidDnsRecoveryStandaloneTest < Minitest::Test
     events = []
     with_deployment do
       Deployment.stub(:register!, ->(**) { events << :registered }) do
-        Gatekeeper::Compute::NodeVerificationService.stub(:call, {provider_status: "running"}) do
-          Dns.stub(:call!, ->(**args) { assert_equal({hostname: "client-1.example.test", ipv4: "8.8.8.8"}, args); events << :published }) do
-            Deployment.stub(:run!, ->(**) { events << :installed; {verified: true} }) do
+        Gatekeeper::Compute::NodeVerificationService.stub(:call, { provider_status: "running" }) do
+          Dns.stub(:call!, ->(**args) { assert_equal({ hostname: "client-1.example.test", ipv4: "8.8.8.8" }, args); events << :published }) do
+            Deployment.stub(:run!, ->(**) { events << :installed; { verified: true } }) do
               assert Deployment.provision_and_run!(actor: @owner, request: @request, domain: "client-1.example.test")[:verified]
             end
           end
         end
       end
     end
-    assert_equal [:registered, :published, :installed], events
+    assert_equal [ :registered, :published, :installed ], events
   end
 
   def test_multiple_a_records_fail_even_when_one_matches
     service = Object.new
     service.define_singleton_method(:records) do
-      ["8.8.8.8", "9.9.9.9"].map { |ip| {"name" => "client-1", "type" => "A", "data" => ip} }
+      [ "8.8.8.8", "9.9.9.9" ].map { |ip| { "name" => "client-1", "type" => "A", "data" => ip } }
     end
-    Godaddy::DnsService.stub(:zones, ["example.test"]) do
+    Godaddy::DnsService.stub(:zones, [ "example.test" ]) do
       Godaddy::DnsService.stub(:new, service) do
         assert_raises(Dns::Conflict) { Dns.call!(hostname: "client-1.example.test", ipv4: "8.8.8.8") }
       end
@@ -244,13 +245,13 @@ class PaidDnsRecoveryStandaloneTest < Minitest::Test
   end
 
   def test_dns_management_uses_scoped_vault_checkout
-    Godaddy::DnsService.stub(:zones, ["example.test"]) do
+    Godaddy::DnsService.stub(:zones, [ "example.test" ]) do
       LightekVault::Secret.stub(:exists?, true) do
         LightekVault::Service.stub(:checkout!, ->(**options) {
           assert_equal "godaddy-dns", options[:slug]
           assert_equal "Godaddy::DnsService", options[:consumer]
           assert_equal "dns_management", options[:purpose]
-          {"token" => "test-vault-token"}
+          { "token" => "test-vault-token" }
         }) do
           assert_equal "test-vault-token", Godaddy::DnsService.new(zone: "example.test").send(:token)
         end
@@ -259,7 +260,7 @@ class PaidDnsRecoveryStandaloneTest < Minitest::Test
   end
 
   def test_vault_denial_fails_without_using_a_legacy_token
-    Godaddy::DnsService.stub(:zones, ["example.test"]) do
+    Godaddy::DnsService.stub(:zones, [ "example.test" ]) do
       LightekVault::Secret.stub(:exists?, true) do
         LightekVault::Service.stub(:checkout!, ->(**) { raise LightekVault::Service::AccessDenied }) do
           assert_raises(Godaddy::DnsService::ConfigurationError) do
@@ -274,8 +275,8 @@ class PaidDnsRecoveryStandaloneTest < Minitest::Test
     order = Struct.new(:id, :status, :customer_email, :provisioning_request_id,
                        :provisioning_state, :provisioning_error, :attributes).new(
       1, "paid", @owner.email_address, 9, "ready", nil,
-      {"paid_at" => "already-paid", "payment_reference" => "existing-reference",
-       "total_cents" => 2500, "currency" => "usd"})
+      { "paid_at" => "already-paid", "payment_reference" => "existing-reference",
+       "total_cents" => 2500, "currency" => "usd" })
     order.define_singleton_method(:paid_at?) { true }
     order.define_singleton_method(:provisioned_at?) { true }
     order.define_singleton_method(:reload) { self }
@@ -296,7 +297,7 @@ class PaidDnsRecoveryStandaloneTest < Minitest::Test
         end
       end
     end
-    assert_equal [1], dispatched
+    assert_equal [ 1 ], dispatched
   end
 
   def test_recovery_script_refuses_nonproduction_before_reading_order
@@ -360,7 +361,7 @@ class PaidDnsRecoveryStandaloneTest < Minitest::Test
     account_class = Struct.new(:id, :email_address, :role, :persisted?)
     owner = account_class.new(11, "installed-owner@example.test", "client", true)
     agency = account_class.new(10, "agency@example.test", "white_label", true)
-    agency.define_singleton_method(:managed_account_ids) { [10, 11] }
+    agency.define_singleton_method(:managed_account_ids) { [ 10, 11 ] }
     outsider = account_class.new(33, "admin@example.test", "admin", true)
     order = Struct.new(:customer_email, :hosting_owner).new("buyer@example.test", owner)
     assert LightekCommerce::Installations.can_manage_access?(agency, order)
@@ -382,5 +383,4 @@ class PaidDnsRecoveryStandaloneTest < Minitest::Test
     end
     refute checked_out
   end
-
 end

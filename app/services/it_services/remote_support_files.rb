@@ -143,7 +143,7 @@ module ItServices
     private_class_method :payload
 
     def self.purpose(transfer)
-      [transfer.it_remote_support_session_id, transfer.sender_id, transfer.filename, transfer.sha256].join(":")
+      [ transfer.it_remote_support_session_id, transfer.sender_id, transfer.filename, transfer.sha256 ].join(":")
     end
     private_class_method :purpose
 

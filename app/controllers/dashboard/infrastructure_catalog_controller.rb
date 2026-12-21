@@ -30,14 +30,14 @@ class Dashboard::InfrastructureCatalogController < DymondDash::ApplicationContro
   end
 
   def profile_params
-    raw = params.require(:provisioning_profile).permit(:name,:slug,:purpose,:os_image,:cpu_cores,:memory_mb,:disk_gb,:services,:firewall_rules).to_h
+    raw = params.require(:provisioning_profile).permit(:name, :slug, :purpose, :os_image, :cpu_cores, :memory_mb, :disk_gb, :services, :firewall_rules).to_h
     raw["services"] = raw["services"].to_s.lines.map(&:strip).reject(&:blank?)
     raw["firewall_rules"] = raw["firewall_rules"].to_s.lines.map(&:strip).reject(&:blank?)
     raw
   end
 
   def policy_params
-    raw = params.require(:compute_policy).permit(:name,:slug,:purpose,:preferred_provider_id,:fallback_provider_id,:monthly_cost_ceiling_cents,:automatic_approval_ceiling_cents,:allowed_regions,:required_capabilities).to_h
+    raw = params.require(:compute_policy).permit(:name, :slug, :purpose, :preferred_provider_id, :fallback_provider_id, :monthly_cost_ceiling_cents, :automatic_approval_ceiling_cents, :allowed_regions, :required_capabilities).to_h
     raw["allowed_regions"] = raw["allowed_regions"].to_s.split(",").map(&:strip).reject(&:blank?)
     raw["required_capabilities"] = raw["required_capabilities"].to_s.split(",").map(&:strip).reject(&:blank?)
     raw

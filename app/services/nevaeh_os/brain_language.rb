@@ -22,27 +22,27 @@ module NevaehOs
     # Units are deliberately explicit for physical quantities and percentages.
     # USD is the existing native engine's currency; no currency conversion.
     SPECS = {
-      "starting_cash" => ["starting cash|initial cash|opening cash", :money, "starting cash (USD)"],
-      "monthly_income" => ["monthly income", :money, "monthly income (USD)"],
-      "monthly_expenses" => ["monthly expenses", :money, "monthly expenses (USD)"],
-      "other_monthly_income" => ["other monthly income|monthly non-ad income", :money, "other monthly income (USD)"],
-      "other_monthly_expenses" => ["other monthly expenses|monthly non-ad expenses", :money, "other monthly expenses (USD, excluding cloud and electricity)"],
-      "monthly_ad_spend" => ["monthly (?:ad|advertising) spend", :money, "monthly ad spend (USD)"],
-      "monthly_ad_revenue" => ["monthly (?:gross )?(?:ad|advertising) revenue", :money, "monthly gross ad revenue (USD)"],
-      "monthly_cloud_cost" => ["monthly cloud cost", :money, "monthly cloud cost (USD)"],
-      "cpu_utilization" => ["cpu utilization", :fraction, "CPU utilization (%)"],
-      "memory_utilization" => ["memory utilization|ram utilization", :fraction, "memory utilization (%)"],
-      "growth_factor" => ["(?:projected )?growth factor", :factor, "growth factor (e.g. 1.5x)"],
-      "optimization_headroom_pct" => ["optimization headroom", :percentage, "optimization headroom (%)"],
-      "voltage_v" => ["voltage", :voltage, "voltage (V)"],
-      "current_a" => ["current(?: draw)?", :current, "current draw (A)"],
-      "active_hours_per_day" => ["active (?:time|hours)|runtime|operating time", :hours, "active time (hours per day)"],
-      "battery_wh" => ["battery capacity", :battery, "battery capacity (Wh)"],
-      "electricity_usd_kwh" => ["electricity (?:price|rate|cost)", :electricity, "electricity rate (USD per kWh)"],
-      "gross_margin_rate" => ["gross margin(?: rate)?", :fraction, "gross margin (%)"],
-      "spend_usd" => ["(?:(?:monthly )?(?:ad|advertising) )?spend", :money, "ad spend (USD)"],
-      "gross_revenue_usd" => ["(?:gross )?(?:ad|advertising) revenue|gross revenue", :money, "gross ad revenue (USD)"],
-      "months" => ["forecast period|time horizon|over|for|next", :months, "forecast period (whole months)"]
+      "starting_cash" => [ "starting cash|initial cash|opening cash", :money, "starting cash (USD)" ],
+      "monthly_income" => [ "monthly income", :money, "monthly income (USD)" ],
+      "monthly_expenses" => [ "monthly expenses", :money, "monthly expenses (USD)" ],
+      "other_monthly_income" => [ "other monthly income|monthly non-ad income", :money, "other monthly income (USD)" ],
+      "other_monthly_expenses" => [ "other monthly expenses|monthly non-ad expenses", :money, "other monthly expenses (USD, excluding cloud and electricity)" ],
+      "monthly_ad_spend" => [ "monthly (?:ad|advertising) spend", :money, "monthly ad spend (USD)" ],
+      "monthly_ad_revenue" => [ "monthly (?:gross )?(?:ad|advertising) revenue", :money, "monthly gross ad revenue (USD)" ],
+      "monthly_cloud_cost" => [ "monthly cloud cost", :money, "monthly cloud cost (USD)" ],
+      "cpu_utilization" => [ "cpu utilization", :fraction, "CPU utilization (%)" ],
+      "memory_utilization" => [ "memory utilization|ram utilization", :fraction, "memory utilization (%)" ],
+      "growth_factor" => [ "(?:projected )?growth factor", :factor, "growth factor (e.g. 1.5x)" ],
+      "optimization_headroom_pct" => [ "optimization headroom", :percentage, "optimization headroom (%)" ],
+      "voltage_v" => [ "voltage", :voltage, "voltage (V)" ],
+      "current_a" => [ "current(?: draw)?", :current, "current draw (A)" ],
+      "active_hours_per_day" => [ "active (?:time|hours)|runtime|operating time", :hours, "active time (hours per day)" ],
+      "battery_wh" => [ "battery capacity", :battery, "battery capacity (Wh)" ],
+      "electricity_usd_kwh" => [ "electricity (?:price|rate|cost)", :electricity, "electricity rate (USD per kWh)" ],
+      "gross_margin_rate" => [ "gross margin(?: rate)?", :fraction, "gross margin (%)" ],
+      "spend_usd" => [ "(?:(?:monthly )?(?:ad|advertising) )?spend", :money, "ad spend (USD)" ],
+      "gross_revenue_usd" => [ "(?:gross )?(?:ad|advertising) revenue|gross revenue", :money, "gross ad revenue (USD)" ],
+      "months" => [ "forecast period|time horizon|over|for|next", :months, "forecast period (whole months)" ]
     }.freeze
     FIELDS = {
       Brain::PLAN => LightekCognition::Brain::FIELDS,
@@ -77,24 +77,24 @@ module NevaehOs
       topics = TOPICS.keys.select { |topic| TOPICS.fetch(topic).match?(prompt) }
       capability = if PLAN_GOAL.match?(prompt) || topics.size >= 2
         Brain::PLAN
-      elsif topics == [:energy]
+      elsif topics == [ :energy ]
         BrainOperations::POWER
-      elsif topics == [:ads]
+      elsif topics == [ :ads ]
         BrainOperations::AD
-      elsif topics == [:cash] && prompt.match?(/\b(?:cash[ -]?flow|cash (?:balance|forecast)|ending cash|projected cash)\b/i)
+      elsif topics == [ :cash ] && prompt.match?(/\b(?:cash[ -]?flow|cash (?:balance|forecast)|ending cash|projected cash)\b/i)
         BrainOperations::CASH
       end
       return unless capability
 
       # A calculation is not consent to an embedded operational action. This
       # route has no write capability even when the prompt contains one.
-      payload = FIELDS.fetch(capability).to_h { |field| [field, extract(prompt, field)] }.compact
-      [capability, payload, true]
+      payload = FIELDS.fetch(capability).to_h { |field| [ field, extract(prompt, field) ] }.compact
+      [ capability, payload, true ]
     end
 
     def extract(prompt, field)
       label, kind, description = SPECS.fetch(field)
-      prefix = %i[money electricity].include?(kind) ? '(?:\$\s*|USD\s+)?' : ''
+      prefix = %i[money electricity].include?(kind) ? '(?:\$\s*|USD\s+)?' : ""
       pattern = Regexp.new("\\b(?:#{label})#{SEPARATOR}#{prefix}(#{NUMBER})#{SUFFIXES.fetch(kind)}#{END_VALUE}",
         Regexp::IGNORECASE, timeout: 0.025)
       values = prompt.scan(pattern).flatten.map do |raw|

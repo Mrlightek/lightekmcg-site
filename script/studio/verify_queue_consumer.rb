@@ -4,7 +4,7 @@ require "sidekiq/api"
 require "socket"
 
 Sidekiq.configure_client do |config|
-  config.redis = {url: ENV.fetch("REDIS_URL", "redis://127.0.0.1:6379/0")}
+  config.redis = { url: ENV.fetch("REDIS_URL", "redis://127.0.0.1:6379/0") }
   # The deployment report needs readiness states, not connection details.
   config.logger = Logger.new(File::NULL)
 end
@@ -42,5 +42,5 @@ loop do
     end
     abort "ERROR: The deployed Sidekiq process did not register the studio queue (#{reason})."
   end
-  sleep [2, remaining].min
+  sleep [ 2, remaining ].min
 end

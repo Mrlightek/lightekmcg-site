@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "mail"
 module LightekMail
   # Transactional messages use the same transport as the Lightek inbox.

@@ -24,7 +24,7 @@ class NevaehNativeCodingTest < ActionDispatch::IntegrationTest
     sign_in_with_password(self, @actor, password: @password)
     get "/dashboard/nevaeh/coding/models", as: :json
     assert_response :ok
-    assert_equal ["lightek-native"], response.parsed_body.fetch("models")
+    assert_equal [ "lightek-native" ], response.parsed_body.fetch("models")
     post "/dashboard/nevaeh/coding/sessions", as: :json
     assert_response :created
     id = response.parsed_body.dig("session", "id")

@@ -2,8 +2,8 @@
 
 module NevaehCustomerService
   module Outbound
-    UPDATE_ACTIONS = [Cases::CUSTOMER_UPDATE, Cases::STAFF_REPLY].freeze
-    COLLECTION_WINDOWS = [3..9, 10..16].freeze
+    UPDATE_ACTIONS = [ Cases::CUSTOMER_UPDATE, Cases::STAFF_REPLY ].freeze
+    COLLECTION_WINDOWS = [ 3..9, 10..16 ].freeze
 
     module_function
 
@@ -74,7 +74,7 @@ module NevaehCustomerService
       end
 
       SenderSettings.snapshot["mailbox_id"] == message.account_id &&
-        LightekPeople::LifecycleAccess.active?(customer) && message.to_addresses == [customer.email_address.to_s.downcase]
+        LightekPeople::LifecycleAccess.active?(customer) && message.to_addresses == [ customer.email_address.to_s.downcase ]
     end
 
     def submit!(account, customer, subject, body, key)
@@ -92,7 +92,7 @@ module NevaehCustomerService
         state: %w[submitting sent uncertain]).exists?
 
       LightekMail::Submission.create!(account: account, idempotency_key: key,
-        attributes: {"to" => customer.email_address, "subject" => subject, "text" => body})
+        attributes: { "to" => customer.email_address, "subject" => subject, "text" => body })
     end
   end
 end

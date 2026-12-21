@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module LightekCommunity
   module Workers
     class Pwa
@@ -82,7 +83,7 @@ module LightekCommunity
       end
 
       def post_create
-        LightekPwa::Network.require_local_write!(user: @user, site: DymondSite::Site.find(@access.site_id)) if @access.site_id && @payload['parent_id'].blank?
+        LightekPwa::Network.require_local_write!(user: @user, site: DymondSite::Site.find(@access.site_id)) if @access.site_id && @payload["parent_id"].blank?
         # Serialized per author so job retries cannot duplicate an upload/post.
         @user.with_lock do
           request_key = @payload.fetch("request_key").to_s
@@ -99,7 +100,7 @@ module LightekCommunity
           Audience.compatible!(record_community, audience)
           Audience.authorize!(audience, profile: @profile, super_admin: @access.super_admin?)
           kind = parent ? "post" : @payload.fetch("kind", "post")
-          raise ArgumentError,"Start live broadcasts through Live Studio" if kind=="live"
+          raise ArgumentError, "Start live broadcasts through Live Studio" if kind=="live"
           metadata = @payload.fetch("metadata", {}).slice("starts_at", "location", "item_ids")
           if @payload.dig("metadata", "youtube_url").present?
             raise ArgumentError, "YouTube videos must be public and available to everyone" unless kind == "video" && !parent && !record_community && visibility == "public" && audience == "everyone"
@@ -132,7 +133,7 @@ module LightekCommunity
 
       def post_update
         record = @access.posts.find(@payload.fetch("post_id"))
-        raise AccessDenied, 'Edit this post on its original instance' if record.metadata['remote_content']
+        raise AccessDenied, "Edit this post on its original instance" if record.metadata["remote_content"]
         raise AccessDenied, "Only the author can edit this post" unless @access.super_admin? || record.user_id == @user.id
         if record.metadata["website_article"].is_a?(Hash) && LightekBlog::Entry.exists?(post_id: record.id)
           raise AccessDenied, "Edit this website article in Dashboard → Journal & Articles to preserve its publication state and revision."
@@ -202,7 +203,7 @@ module LightekCommunity
 
       def top_people_save
         limit = Integer(@payload.fetch("limit"))
-        raise ArgumentError, "Choose Top 5 or Top 8" unless [5, 8].include?(limit)
+        raise ArgumentError, "Choose Top 5 or Top 8" unless [ 5, 8 ].include?(limit)
         ids = Array(@payload.fetch("profile_ids")).map { |id| Integer(id) }
         raise ArgumentError, "Choose distinct people within your selected limit" unless ids.uniq == ids && ids.length <= limit && !ids.include?(@profile.id)
         available = Profile.where(id: ids).where.not(id: @access.blocked_profile_ids)

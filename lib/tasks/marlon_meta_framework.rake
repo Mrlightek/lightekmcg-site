@@ -10,7 +10,7 @@ namespace :marlon do
     desc "Validate capability-pack dependencies"
     task validate: :environment do
       Marlon::CapabilityPack.find_each do |pack|
-        Marlon::Blueprint::Resolver.new([pack]).resolve
+        Marlon::Blueprint::Resolver.new([ pack ]).resolve
       end
       puts "Marlon capability graph is valid"
     end

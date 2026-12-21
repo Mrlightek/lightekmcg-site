@@ -47,7 +47,7 @@ class StudioProjectCreationWorkerTest < ActiveSupport::TestCase
 
   test "rejects blank project names" do
     assert_no_difference "StudioProject.count" do
-      assert_raises(ArgumentError) { Studio::Workers::ProjectCreation.perform("create", {name: " "}) }
+      assert_raises(ArgumentError) { Studio::Workers::ProjectCreation.perform("create", { name: " " }) }
     end
   end
 end

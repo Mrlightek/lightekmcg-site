@@ -21,7 +21,7 @@ end
 module DymondSite
   module SectionRegistry
     def self.find(key)
-      data=(LightekDesign::CommerceSections.definitions+LightekDesign::ContentSections.definitions).find{|entry|entry["kind"]==key}
+      data=(LightekDesign::CommerceSections.definitions+LightekDesign::ContentSections.definitions).find { |entry|entry["kind"]==key }
       Struct.new(:schema).new(data["fields"]) if data
     end
   end
@@ -32,9 +32,9 @@ class HtmlDesignChecks < Minitest::Test
     File.read(File.expand_path("../fixtures/files/website_designs/#{name}.html", __dir__))
   end
   def test_uploaded_body_and_heading_fonts_become_site_theme_tokens
-    doc,=LightekDesign::HtmlDocument.convert(html:'<style>body{font:400 16px/1.7 "Space Mono",monospace}h1,h2{font-family:"Barlow Condensed",sans-serif}</style><main><h1>Our journal</h1></main>')
-    assert_equal 'Space Mono',doc['fonts']['font_sans']
-    assert_equal '"Barlow Condensed",sans-serif',doc['fonts']['font_heading']
+    doc, =LightekDesign::HtmlDocument.convert(html: '<style>body{font:400 16px/1.7 "Space Mono",monospace}h1,h2{font-family:"Barlow Condensed",sans-serif}</style><main><h1>Our journal</h1></main>')
+    assert_equal "Space Mono", doc["fonts"]["font_sans"]
+    assert_equal '"Barlow Condensed",sans-serif', doc["fonts"]["font_heading"]
   end
   def test_attached_corporate_design_becomes_editable_sections
     document, warnings = LightekDesign::HtmlDocument.convert(html: fixture("lightek_website"))
@@ -64,26 +64,26 @@ class HtmlDesignChecks < Minitest::Test
     data["images"][0] = "https://example.test/two.png"
     html = LightekDesign::HtmlDocument.render_html(data)
     assert_includes html, "&lt;script&gt;"
-    assert_includes html, '<em>world</em>'
+    assert_includes html, "<em>world</em>"
     assert_includes html, 'href="#"'
-    assert_includes html, 'two.png'
+    assert_includes html, "two.png"
   end
   def test_css_preserves_media_variables_and_keyframes_and_rejects_active_content
     css = ':root{--ink:#123456}body{color:var(--ink)}@media(max-width:600px){body{padding:4px}}@keyframes spin{from{opacity:0}to{opacity:1}}@import "https://evil.test/x.css";a{background:url("javascript:alert(1)");color:red}p{content:"</style><script>"}'
     result = LightekDesign::HtmlDocument.shadow_css(css)
-    assert_includes result, '--ink:#123456'
-    assert_includes result, '.li-body{color:var(--ink);}'
-    assert_includes result, '@media'
-    assert_includes result, '@keyframes spin'
-    refute_includes result, '@import'
-    refute_includes result, 'javascript:'
-    refute_includes result, '</style>'
+    assert_includes result, "--ink:#123456"
+    assert_includes result, ".li-body{color:var(--ink);}"
+    assert_includes result, "@media"
+    assert_includes result, "@keyframes spin"
+    refute_includes result, "@import"
+    refute_includes result, "javascript:"
+    refute_includes result, "</style>"
   end
   def test_html_sanitization_and_font_link_validation
     html = '<svg><use href="javascript:alert(1)"/><script>alert(1)</script></svg><img src="x" onerror="bad()"><iframe src="https://evil.test"></iframe><a href="java&#x73;cript:bad()">Bad</a>'
     result = LightekDesign::HtmlDocument.clean_html(html)
     refute_match(/javascript:|onerror|<script|<iframe/, result)
-    data = LightekDesign::HtmlDocument.normalize_data({"font_stylesheets" => "https://fonts.googleapis.com.evil.test/css\nhttps://fonts.googleapis.com/css2?family=Inter"})
+    data = LightekDesign::HtmlDocument.normalize_data({ "font_stylesheets" => "https://fonts.googleapis.com.evil.test/css\nhttps://fonts.googleapis.com/css2?family=Inter" })
     assert_equal "https://fonts.googleapis.com/css2?family=Inter", data["font_stylesheets"]
   end
   def test_oversized_empty_and_invalid_inputs

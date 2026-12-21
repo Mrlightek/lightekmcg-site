@@ -15,7 +15,7 @@ class CreateSusuCyclesRoundsCommitmentsAndMatching < ActiveRecord::Migration[8.0
       t.datetime :completed_at
       t.timestamps
     end
-    add_index :susu_cycles, [:susu_group_id, :number], unique: true
+    add_index :susu_cycles, [ :susu_group_id, :number ], unique: true
 
     create_table :susu_rounds do |t|
       t.references :susu_cycle, null: false, foreign_key: true
@@ -28,7 +28,7 @@ class CreateSusuCyclesRoundsCommitmentsAndMatching < ActiveRecord::Migration[8.0
       t.datetime :paid_out_at
       t.timestamps
     end
-    add_index :susu_rounds, [:susu_cycle_id, :number], unique: true
+    add_index :susu_rounds, [ :susu_cycle_id, :number ], unique: true
 
     create_table :susu_commitments do |t|
       t.references :susu_membership, null: false, foreign_key: true
@@ -64,7 +64,7 @@ class CreateSusuCyclesRoundsCommitmentsAndMatching < ActiveRecord::Migration[8.0
     end
 
     add_index :susu_contributions,
-              [:susu_group_id, :user_id, :cycle_number, :round_number],
+              [ :susu_group_id, :user_id, :cycle_number, :round_number ],
               unique: true,
               name: "idx_susu_contributions_unique_per_round"
   end

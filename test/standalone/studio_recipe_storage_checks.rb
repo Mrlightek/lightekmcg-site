@@ -46,7 +46,7 @@ begin
   create.call(site, 3, false)
   foreign = create.call(other, 4, true)
   entries = Studio::RecipeCatalog.for_site(site, built_in_directory: directory)
-  assert(entries.map(&:key) == ["builtin:add_facial_hair", "builtin:animate_layer_position", "tenant:#{current.id}"],
+  assert(entries.map(&:key) == [ "builtin:add_facial_hair", "builtin:animate_layer_position", "tenant:#{current.id}" ],
     "Expected built-ins and only the latest published version for the current site")
   assert(entries.last.recipe.version == 2 && entries.last.source_tutorial_reference == "tutorial/character-effects",
     "Menu lost the recipe version or tutorial reference")
@@ -56,7 +56,7 @@ begin
   duplicate = current.dup
   assert(!duplicate.valid? && duplicate.errors[:version].any?, "Accepted duplicate version")
   begin
-    Studio::RecipeRecord.insert_all!([current.attributes.except("id")])
+    Studio::RecipeRecord.insert_all!([ current.attributes.except("id") ])
     raise "Database accepted duplicate version"
   rescue ActiveRecord::RecordNotUnique
     nil
@@ -64,7 +64,7 @@ begin
   draft = Studio::RecipeRecord.new(site: site, name: "Draft", version: 1,
     body: source.merge("name" => "Draft", "version" => 1))
   assert(draft.published == false, "Recipes should start unpublished")
-  draft.body["steps"][1]["params"]["layer"] = {"$ref" => "missing"}
+  draft.body["steps"][1]["params"]["layer"] = { "$ref" => "missing" }
   assert(!draft.valid? && draft.errors[:body].any?, "Stored an unresolved binding")
   site.destroy!
   assert(!Studio::RecipeRecord.exists?(site_id: site.id), "Tenant delete did not cascade")

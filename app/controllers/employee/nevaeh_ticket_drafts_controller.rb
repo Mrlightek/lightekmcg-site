@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module Employee
   class NevaehTicketDraftsController < Employee::ApplicationController
     before_action :authorize_ticket_drafts!

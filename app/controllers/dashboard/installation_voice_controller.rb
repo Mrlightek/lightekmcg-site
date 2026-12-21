@@ -26,7 +26,7 @@ class Dashboard::InstallationVoiceController < DymondDash::ApplicationController
   def checkout
     setup = LightekCommunications::VoiceSetup
     fields = params.permit(:plan, number_request: %i[option area_code phone_number],
-      voice_setup: [:confirm_emergency_address, :authorize_port, :document, { emergency: setup::ADDRESS_FIELDS, port: setup::PORT_FIELDS }]).to_h
+      voice_setup: [ :confirm_emergency_address, :authorize_port, :document, { emergency: setup::ADDRESS_FIELDS, port: setup::PORT_FIELDS } ]).to_h
     if (document = fields.dig("voice_setup", "document"))
       unless document.is_a?(ActionDispatch::Http::UploadedFile) && document.size.between?(1, 2.megabytes)
         raise setup::Invalid, "Upload your current carrier invoice as a PDF of up to 2 MB."

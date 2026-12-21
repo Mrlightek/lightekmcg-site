@@ -1,28 +1,29 @@
 # frozen_string_literal: true
+
 module LightekMarketplace
   module CheckoutSettlement
     def purchase(offer:, customer:, interval: nil, linked_account: nil, memo: nil)
-      return super unless offer && [88, 89].include?(offer.meta.to_h.dig("lightek_marketplace", "version"))
-      return {ok: false, error: "Offer is unavailable"} unless offer.active?
-      return {ok: false, error: "Customer is required"} unless customer&.persisted?
+      return super unless offer && [ 88, 89 ].include?(offer.meta.to_h.dig("lightek_marketplace", "version"))
+      return { ok: false, error: "Offer is unavailable" } unless offer.active?
+      return { ok: false, error: "Customer is required" } unless customer&.persisted?
       iv = (interval.presence || offer.default_interval).to_s
-      return {ok: false, error: "Invalid billing interval"} unless Array(offer.available_intervals).include?(iv)
+      return { ok: false, error: "Invalid billing interval" } unless Array(offer.available_intervals).include?(iv)
       if linked_account && (!linked_account.active? || linked_account.linkable != customer)
-        return {ok: false, error: "Payment account does not belong to this customer"}
+        return { ok: false, error: "Payment account does not belong to this customer" }
       end
       due = offer.due_today_cents(iv).to_i
-      return {ok: false, error: "Invalid checkout amount"} if due.negative?
+      return { ok: false, error: "Invalid checkout amount" } if due.negative?
       order = nil
       ActiveRecord::Base.transaction do
         # Both setup and the first billing period belong on the invoice that
         # the existing Bank payment screen will collect. Trials defer recurring.
         items = []
         unless offer.free? || offer.demo?
-          items << {description: "#{offer.name} — setup", quantity: 1,
-            unit_price_cents: offer.setup_fee_cents.to_i} if offer.setup_fee?
+          items << { description: "#{offer.name} — setup", quantity: 1,
+            unit_price_cents: offer.setup_fee_cents.to_i } if offer.setup_fee?
           if offer.recurring? && !offer.trial? && offer.recurring_cents_for(iv).to_i.positive?
-            items << {description: "#{offer.name} — first #{iv == 'annual' ? 'year' : 'month'}",
-              quantity: 1, unit_price_cents: offer.recurring_cents_for(iv).to_i}
+            items << { description: "#{offer.name} — first #{iv == 'annual' ? 'year' : 'month'}",
+              quantity: 1, unit_price_cents: offer.recurring_cents_for(iv).to_i }
           end
         end
         invoice = if due.positive?
@@ -52,23 +53,22 @@ module LightekMarketplace
         wi = open_order_work_item(order)
         order.update!(work_item_id: wi.id)
       rescue StandardError => e
-        order.update!(error: "Order history enqueue failed: #{e.class.name}" )
+        order.update!(error: "Order history enqueue failed: #{e.class.name}")
         Rails.logger.error("[Marketplace] Order history enqueue failed purchase=#{order.id} class=#{e.class.name}")
       end
       order.mark_paid! if due.zero?
-      {ok: true, offer: offer, purchase: order, invoice: order.invoice,
-        subscription: order.subscription, due_today_cents: due, provision: order.provision_spec}
+      { ok: true, offer: offer, purchase: order, invoice: order.invoice,
+        subscription: order.subscription, due_today_cents: due, provision: order.provision_spec }
     rescue StandardError => e
       # A committed order must remain discoverable; it must not invite an
       # accidental second purchase merely because post-commit delivery failed.
       if order&.persisted?
         Rails.logger.error("[Marketplace] Post-checkout handoff failed purchase=#{order.id} class=#{e.class.name}")
-        return {ok: true, offer: offer, purchase: order, invoice: order.invoice,
+        return { ok: true, offer: offer, purchase: order, invoice: order.invoice,
           subscription: order.subscription, due_today_cents: due, provision: order.provision_spec,
-          fulfillment_pending: true}
+          fulfillment_pending: true }
       end
-      {ok: false, error: e.message, offer: offer}
+      { ok: false, error: e.message, offer: offer }
     end
   end
-
 end

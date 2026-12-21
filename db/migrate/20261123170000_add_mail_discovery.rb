@@ -1,34 +1,34 @@
 class AddMailDiscovery < ActiveRecord::Migration[8.0]
   def change
     create_table :lightek_mail_retention_rules do |t|
-      t.references :account, null: false, foreign_key: {to_table: :lightek_mail_accounts}, index: {unique: true}
+      t.references :account, null: false, foreign_key: { to_table: :lightek_mail_accounts }, index: { unique: true }
       t.integer :days, null: false
       t.timestamps
       t.check_constraint "days BETWEEN 1 AND 36500", name: "mail_retention_days"
     end
 
     create_table :lightek_mail_matters do |t|
-      t.references :employer, null: false, foreign_key: {to_table: :users}
+      t.references :employer, null: false, foreign_key: { to_table: :users }
       t.string :name, limit: 100, null: false
       t.timestamps
     end
 
     create_table :lightek_mail_matter_reviewers do |t|
-      t.references :matter, null: false, foreign_key: {to_table: :lightek_mail_matters}, index: false
+      t.references :matter, null: false, foreign_key: { to_table: :lightek_mail_matters }, index: false
       t.references :user, null: false, foreign_key: true
       t.index %i[matter_id user_id], unique: true
     end
 
     create_table :lightek_mail_matter_holds do |t|
-      t.references :matter, null: false, foreign_key: {to_table: :lightek_mail_matters}, index: false
-      t.references :account, null: false, foreign_key: {to_table: :lightek_mail_accounts}
+      t.references :matter, null: false, foreign_key: { to_table: :lightek_mail_matters }, index: false
+      t.references :account, null: false, foreign_key: { to_table: :lightek_mail_accounts }
       t.datetime :released_at
       t.timestamps
       t.index %i[matter_id account_id], unique: true
     end
 
     create_table :lightek_mail_retained_messages do |t|
-      t.references :account, null: false, foreign_key: {to_table: :lightek_mail_accounts}, index: false
+      t.references :account, null: false, foreign_key: { to_table: :lightek_mail_accounts }, index: false
       t.bigint :original_id, null: false
       t.datetime :sent_or_received_at, null: false
       t.string :subject, null: false
@@ -41,10 +41,10 @@ class AddMailDiscovery < ActiveRecord::Migration[8.0]
     end
 
     create_table :lightek_mail_discovery_events do |t|
-      t.references :employer, null: false, foreign_key: {to_table: :users}, index: false
-      t.references :matter, foreign_key: {to_table: :lightek_mail_matters}
-      t.references :account, foreign_key: {to_table: :lightek_mail_accounts}
-      t.references :actor, foreign_key: {to_table: :users}
+      t.references :employer, null: false, foreign_key: { to_table: :users }, index: false
+      t.references :matter, foreign_key: { to_table: :lightek_mail_matters }
+      t.references :account, foreign_key: { to_table: :lightek_mail_accounts }
+      t.references :actor, foreign_key: { to_table: :users }
       t.string :action, null: false
       t.json :details, null: false, default: {}
       t.integer :result_count

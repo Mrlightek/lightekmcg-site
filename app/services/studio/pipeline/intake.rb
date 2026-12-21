@@ -22,8 +22,8 @@ module Studio
         raise ArgumentError, "Upload at most #{MAX_SIDECARS} sidecars" if sidecars.size > MAX_SIDECARS || sidecars.size != sidecar_paths.size
         raise ArgumentError, "Attach sidecars only for glTF or FBX" if sidecars.any? && !%w[.gltf .fbx].include?(@extension)
         raise ArgumentError, "Files must be nonempty and total at most 150 MB" unless
-          [file, *sidecars].all? { |part| part.respond_to?(:tempfile) && part.size.positive? } &&
-          [file, *sidecars].sum(&:size) <= LIMIT
+          [ file, *sidecars ].all? { |part| part.respond_to?(:tempfile) && part.size.positive? } &&
+          [ file, *sidecars ].sum(&:size) <= LIMIT
 
         @paths = sidecar_paths.map { |path| self.class.relative_path(path) }
         raise ArgumentError, "Sidecar paths must be unique" unless @paths.uniq == @paths
@@ -34,14 +34,14 @@ module Studio
 
       def self.relative_path(path)
         raise ArgumentError, "Invalid asset path" unless path.is_a?(String) && path.bytesize.between?(1, 512) &&
-          !path.match?(/[[:cntrl:]\\:]/) && path.split("/", -1).all? { |part| part.present? && !part.in?([".", ".."]) }
+          !path.match?(/[[:cntrl:]\\:]/) && path.split("/", -1).all? { |part| part.present? && !part.in?([ ".", ".." ]) }
         path
       end
 
       def call
         fingerprint = Digest::SHA256.hexdigest(JSON.generate([
           @extension, @mode, @model_path, Digest::SHA256.file(@file.tempfile.path).hexdigest,
-          @sidecars.zip(@paths).map { |file, path| [path, Digest::SHA256.file(file.tempfile.path).hexdigest] }.sort
+          @sidecars.zip(@paths).map { |file, path| [ path, Digest::SHA256.file(file.tempfile.path).hexdigest ] }.sort
         ]))
         version = nil
         @access.user.with_lock do

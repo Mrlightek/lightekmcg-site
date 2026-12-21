@@ -32,7 +32,7 @@ module Studio
     end
 
     def validate_binding!(kind, name, value)
-      schema = @definition.fetch({"parameter" => "parameters", "input" => "inputs"}.fetch(kind), {})
+      schema = @definition.fetch({ "parameter" => "parameters", "input" => "inputs" }.fetch(kind), {})
       validate_value!(name, value, schema.fetch(name), kind)
     end
 
@@ -45,7 +45,7 @@ module Studio
       parameters = bind(@definition.fetch("parameters"), overrides.merge(inline_overrides), "parameter")
       runtime = bind(@definition.fetch("inputs", {}), inputs, "input")
       @definition.fetch("steps").map do |step|
-        step.merge("params" => resolve(step.fetch("params"), {"$param" => parameters, "$input" => runtime}))
+        step.merge("params" => resolve(step.fetch("params"), { "$param" => parameters, "$input" => runtime }))
       end
     end
 
@@ -57,7 +57,7 @@ module Studio
       raise ArgumentError, "Choose a new output path" if File.exist?(destination) || source == destination
 
       handles = {}
-      Tempfile.create([".studio-recipe-", File.extname(destination)], File.dirname(destination)) do |file|
+      Tempfile.create([ ".studio-recipe-", File.extname(destination) ], File.dirname(destination)) do |file|
         staged = file.path
         file.close
         RecipeSession.open(engine, executable, source, staged, total_timeout: total_timeout) do |adapter, session|
@@ -65,7 +65,7 @@ module Studio
             command = step.fetch("command")
             timeout = step.fetch("timeout", RecipeSession::DEFAULT_STEP_TIMEOUT)
             session.step(step_index: index, command: command, timeout: timeout) do
-              arguments = resolve(step.fetch("params"), {"$ref" => handles})
+              arguments = resolve(step.fetch("params"), { "$ref" => handles })
               result = adapter.execute(command, arguments)
               step.fetch("returns", {}).each do |handle, path|
                 handles[handle] = extract(result, path, "return handle #{handle} from #{command}")
@@ -94,7 +94,7 @@ module Studio
       end
       raise ArgumentError, "Unsupported recipe engine" unless ENGINES.include?(@definition["engine"])
 
-      schemas = {"$param" => @definition["parameters"], "$input" => @definition.fetch("inputs", {})}
+      schemas = { "$param" => @definition["parameters"], "$input" => @definition.fetch("inputs", {}) }
       validate_schemas!(schemas)
       steps = @definition["steps"]
       raise ArgumentError, "Recipe needs at least one step" unless steps.is_a?(Array) && !steps.empty?
@@ -151,7 +151,7 @@ module Studio
         token = (node.keys & TOKENS).first
         if token
           value = node.fetch(token)
-          parts = value.is_a?(Array) ? value : [value]
+          parts = value.is_a?(Array) ? value : [ value ]
           name, *path = parts
           unless node.size == 1 && name.is_a?(String) && binding_name?(token, name) && path.all? { |part| path_component?(part) }
             raise ArgumentError, "Invalid #{token} expression"
@@ -174,7 +174,7 @@ module Studio
         value = overrides.fetch(name) { spec.fetch("default") }
         validate_value!(name, value, spec, label)
 
-        [name, value]
+        [ name, value ]
       end
     end
 

@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 class CreateNevaehApplicationAdapters < ActiveRecord::Migration[8.0]
   def change
     create_table :nevaeh_application_adapters do |t|
@@ -12,6 +13,6 @@ class CreateNevaehApplicationAdapters < ActiveRecord::Migration[8.0]
       t.integer :lock_version, null: false, default: 0
       t.timestamps
     end
-    add_index :nevaeh_application_adapters, [:user_id,:package], unique: true, name: 'idx_nevaeh_app_adapter_owner'
+    add_index :nevaeh_application_adapters, [ :user_id, :package ], unique: true, name: 'idx_nevaeh_app_adapter_owner'
   end
 end

@@ -3,32 +3,32 @@ class StudioGraspTest < StudioMechanicsTest
   StudioMechanicsTest.instance_methods(false).grep(/^test_/).each { |method| undef_method(method) }
   def grasp_version = 1
   def grasp(**extra)
-    prepare(scene_template:"grasp",camera_mode:"template",gesture:"still",dialogue:"A real grip.",mechanics:{action:"grasp",version:grasp_version,target_id:"ball"},**extra)
+    prepare(scene_template: "grasp", camera_mode: "template", gesture: "still", dialogue: "A real grip.", mechanics: { action: "grasp", version: grasp_version, target_id: "ball" }, **extra)
   end
   def test_scoped_physics_template_inputs_and_profile
-    first=grasp;assert_equal first,grasp
-    assert_raises(ArgumentError) { grasp(mechanics:{action:"grasp",version:1,target_id:"foreign"}) }
-    assert_raises(ArgumentError) { grasp(mechanics:{action:"grasp",version:99,target_id:"ball"}) }
-    assert_raises(ArgumentError) { grasp(gesture:"wave_right") }
+    first=grasp;assert_equal first, grasp
+    assert_raises(ArgumentError) { grasp(mechanics: { action: "grasp", version: 1, target_id: "foreign" }) }
+    assert_raises(ArgumentError) { grasp(mechanics: { action: "grasp", version: 99, target_id: "ball" }) }
+    assert_raises(ArgumentError) { grasp(gesture: "wave_right") }
     profile=Studio::Performance::Grasp.physical_profile
-    assert_equal "kg",profile.dig("units","mass")
-    row=action("character_scene_catalog",scene_id:@scene.id)[:scene_templates].find { |item| item[:key]=="grasp" }
-    assert_equal "grasp",row[:mechanics_targets].first[:action]
-    assert_equal "template",row[:defaults]["camera_mode"]
+    assert_equal "kg", profile.dig("units", "mass")
+    row=action("character_scene_catalog", scene_id: @scene.id)[:scene_templates].find { |item| item[:key]=="grasp" }
+    assert_equal "grasp", row[:mechanics_targets].first[:action]
+    assert_equal "template", row[:defaults]["camera_mode"]
     staging=StudioOperation.find(first[:operation_id]).manifest["staging"].deep_dup
-    staging["objects"].find { |item| item["id"]=="ball" }["definition"]["scale"]=[0.1,0.1,0.1]
-    assert_raises(ArgumentError) { Studio::Performance::Grasp.validate!({"target_id"=>"ball"},staging) }
+    staging["objects"].find { |item| item["id"]=="ball" }["definition"]["scale"]=[ 0.1, 0.1, 0.1 ]
+    assert_raises(ArgumentError) { Studio::Performance::Grasp.validate!({ "target_id"=>"ball" }, staging) }
   end
   def test_physical_load_still_rejects_an_environment_obstacle
     skip "Set LIGHTEK_TEST_CHARACTER_SCENE=1" unless ENV["LIGHTEK_TEST_CHARACTER_SCENE"]=="1"
     previous=ENV["BLENDER_OUTPUT_ROOT"];ENV["BLENDER_OUTPUT_ROOT"]=Dir.mktmpdir("grasp-obstacle-")
-    Rails.stub(:root,Pathname(ROOT)) do
+    Rails.stub(:root, Pathname(ROOT)) do
       parent=StudioOperation.find(grasp[:operation_id]);manifest=parent.manifest.deep_dup
-      manifest.fetch("staging").fetch("objects") << {"id"=>"load_blocker","name"=>"Grip obstacle","type"=>"cube","definition"=>{"location"=>[-0.83,-0.24,1.16],"scale"=>[0.025,0.025,0.025]}}
-      parent.update!(manifest:manifest)
+      manifest.fetch("staging").fetch("objects") << { "id"=>"load_blocker", "name"=>"Grip obstacle", "type"=>"cube", "definition"=>{ "location"=>[ -0.83, -0.24, 1.16 ], "scale"=>[ 0.025, 0.025, 0.025 ] } }
+      parent.update!(manifest: manifest)
       error=assert_raises(Blender::Runner::ExecutionError) { StudioCharacterSceneJob.perform_now(parent.id) }
-      assert_includes error.message,"Physical load collision"
-      assert_equal "failed",parent.reload.status
+      assert_includes error.message, "Physical load collision"
+      assert_equal "failed", parent.reload.status
     end
   ensure
     ENV["BLENDER_OUTPUT_ROOT"]=previous if defined?(previous)
@@ -36,18 +36,18 @@ class StudioGraspTest < StudioMechanicsTest
   def test_real_contact_grip_lift_release_and_editable_finger_keys
     skip "Set LIGHTEK_TEST_CHARACTER_SCENE=1" unless ENV["LIGHTEK_TEST_CHARACTER_SCENE"]=="1"
     previous=ENV["BLENDER_OUTPUT_ROOT"];ENV["BLENDER_OUTPUT_ROOT"]=Dir.mktmpdir("grasp-proof-")
-    Rails.stub(:root,Pathname(ROOT)) do
+    Rails.stub(:root, Pathname(ROOT)) do
       parent=StudioOperation.find(grasp[:operation_id]);StudioCharacterSceneJob.perform_now(parent.id)
-      assert_equal "completed",parent.reload.status,parent.error_message
+      assert_equal "completed", parent.reload.status, parent.error_message
       scene=StudioScene.find(parent.metadata["scene_id"]);actor=scene.scene_objects.find { |row| row.definition["mechanics_plan"] }
-      assert_equal Studio::Performance::Grasp.physical_profile,actor.definition.dig("mechanics_plan","physical_profile")
-      assert_equal(grasp_version==3 ? 5 : 3,scene.settings["camera_cuts"].size)
+      assert_equal Studio::Performance::Grasp.physical_profile, actor.definition.dig("mechanics_plan", "physical_profile")
+      assert_equal(grasp_version==3 ? 5 : 3, scene.settings["camera_cuts"].size)
       preview=StudioOperation.find(parent.metadata["preview_id"])
-      preview.artifacts.find_by!(kind:"video").file.blob.open { |file| FileUtils.cp(file.path,ENV["STUDIO_GRASP_PROOF_VIDEO"]) if ENV["STUDIO_GRASP_PROOF_VIDEO"] }
-      preview.artifacts.find_by!(kind:"blend").file.blob.open do |file|
-        FileUtils.cp(file.path,ENV["STUDIO_GRASP_PROOF_BLEND"]) if ENV["STUDIO_GRASP_PROOF_BLEND"]
-        script=File.join(Dir.mktmpdir,"verify-grasp.py")
-        File.write(script,<<~PYTHON)
+      preview.artifacts.find_by!(kind: "video").file.blob.open { |file| FileUtils.cp(file.path, ENV["STUDIO_GRASP_PROOF_VIDEO"]) if ENV["STUDIO_GRASP_PROOF_VIDEO"] }
+      preview.artifacts.find_by!(kind: "blend").file.blob.open do |file|
+        FileUtils.cp(file.path, ENV["STUDIO_GRASP_PROOF_BLEND"]) if ENV["STUDIO_GRASP_PROOF_BLEND"]
+        script=File.join(Dir.mktmpdir, "verify-grasp.py")
+        File.write(script, <<~PYTHON)
           import bpy,json
           from mathutils import Vector
           scene=bpy.context.scene;root=bpy.data.objects['Sentinel'];prop=bpy.data.objects['Contact sphere']
@@ -110,19 +110,19 @@ class StudioGraspTest < StudioMechanicsTest
           assert any(sound.packed_file for sound in bpy.data.sounds)
           print('ARTICULATED_CONTACT_GRASP_VERIFIED',report)
         PYTHON
-        output=Studio::MediaProcess.run!([ENV.fetch("BLENDER_BIN","blender"),"--background","--disable-autoexec",file.path,"--python-exit-code","1","--python",script],timeout:60)
-        assert_includes output,"ARTICULATED_CONTACT_GRASP_VERIFIED"
+        output=Studio::MediaProcess.run!([ ENV.fetch("BLENDER_BIN", "blender"), "--background", "--disable-autoexec", file.path, "--python-exit-code", "1", "--python", script ], timeout: 60)
+        assert_includes output, "ARTICULATED_CONTACT_GRASP_VERIFIED"
       end
-      counts=[StudioAsset.count,SceneObject.count,StudioOperation.count];frozen=actor.definition["mechanics_plan"].deep_dup
-      parent.update!(status:"failed");action("character_scene_retry",operation_id:parent.id);StudioCharacterSceneJob.perform_now(parent.id)
-      assert_equal "completed",parent.reload.status
-      assert_equal counts,[StudioAsset.count,SceneObject.count,StudioOperation.count]
-      assert_equal frozen,actor.reload.definition["mechanics_plan"]
+      counts=[ StudioAsset.count, SceneObject.count, StudioOperation.count ];frozen=actor.definition["mechanics_plan"].deep_dup
+      parent.update!(status: "failed");action("character_scene_retry", operation_id: parent.id);StudioCharacterSceneJob.perform_now(parent.id)
+      assert_equal "completed", parent.reload.status
+      assert_equal counts, [ StudioAsset.count, SceneObject.count, StudioOperation.count ]
+      assert_equal frozen, actor.reload.definition["mechanics_plan"]
       invalid=preview.reload.manifest.deep_dup
-      invalid.fetch("scene").fetch("objects").find { |row| row.dig("definition","mechanics_plan") }.fetch("definition").fetch("mechanics_plan")["physical_profile"]["prop_mass_kg"]=999
-      preview.update!(manifest:invalid,status:"pending")
+      invalid.fetch("scene").fetch("objects").find { |row| row.dig("definition", "mechanics_plan") }.fetch("definition").fetch("mechanics_plan")["physical_profile"]["prop_mass_kg"]=999
+      preview.update!(manifest: invalid, status: "pending")
       error=assert_raises(Blender::Runner::ExecutionError) { StudioBlenderPreviewJob.perform_now(preview.id) }
-      assert_includes error.message,"pinned contact physics implementation or profile changed"
+      assert_includes error.message, "pinned contact physics implementation or profile changed"
     end
   ensure
     ENV["BLENDER_OUTPUT_ROOT"]=previous if defined?(previous)

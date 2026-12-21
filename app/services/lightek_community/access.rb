@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module LightekCommunity
   # One visibility policy is shared by feeds, permalink reads and mutations.
   class Access

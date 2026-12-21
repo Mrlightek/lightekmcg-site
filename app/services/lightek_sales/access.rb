@@ -1,9 +1,10 @@
 # frozen_string_literal: true
+
 module LightekSales
   module Access
     def self.prospecting_allowed?(site)
-      LightekAgency::PackagePolicy.allowed?(site.tenant, 'marketing') &&
-        LightekAgency::PackagePolicy.allowed?(site.tenant, 'commerce')
+      LightekAgency::PackagePolicy.allowed?(site.tenant, "marketing") &&
+        LightekAgency::PackagePolicy.allowed?(site.tenant, "commerce")
     end
 
     def self.sites_for(actor)
@@ -15,7 +16,7 @@ module LightekSales
 
     def self.owners_for(site)
       delegated = LightekAgency::SiteMembership.where(site: site, role: %w[manager marketer]).select(:user_id)
-      owner_id = site.tenant_id if site.tenant_type == 'User'
+      owner_id = site.tenant_id if site.tenant_type == "User"
       User.where(access_suspended_at: nil).where(id: delegated).or(User.where(access_suspended_at: nil, id: owner_id)).where(role: %w[super_admin admin white_label client employee])
     end
   end

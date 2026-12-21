@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module LightekAgency
   module Access
     def self.sites_for(user)

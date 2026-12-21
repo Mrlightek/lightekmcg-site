@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "json"
 require "optparse"
 require "stringio"
@@ -37,27 +38,27 @@ def config_command(args, format:, out:, err:, root: nil)
     args.slice!(index, 2)
   end
   data = case op
-         when "list"
+  when "list"
            raise UsageError, "unexpected arguments" unless args.empty? && !write && after.empty?
            reg.list(root: root)
-         when "create"
+  when "create"
            raise UsageError, "usage: config create KEY [--write]" unless args.length == 1 && after.empty?
            reg.create(root: root, key: args.first, write: write)
-         when "show", "validate"
+  when "show", "validate"
            raise UsageError, "usage: config #{op} KEY" unless args.length == 1 && !write && after.empty?
            reg.read(root: root, key: args.first)
-         when "services"
+  when "services"
            raise UsageError, "usage: config services" unless args.empty? && !write && after.empty?
            NevaehIntelligences::TrustedServiceCatalogV7a.inspect(root: root)
-         when "reconcile"
+  when "reconcile"
            raise UsageError, "usage: config reconcile KEY" unless args.length == 1 && !write && after.empty?
            NevaehIntelligences::CapabilityReconcilerV7a.plan(root: root, key: args.first, service_paths: (File.file?(File.join(root, "config/nevaeh/trusted_services.yml")) ? NevaehIntelligences::TrustedServiceCatalogV7a.paths(root: root) : {}))
-         when "job-add"
+  when "job-add"
            raise UsageError, "usage: config job-add KEY ID SERVICE [--after ID] [--write]" unless args.length == 3
            reg.add_job(root: root, key: args[0], id: args[1], service: args[2], after: after, write: write)
-         else
+  else
            raise UsageError, "unknown config command"
-         end
+  end
   if format == "json"
     out.puts JSON.generate({ "ok" => true, "command" => "config #{op}", "wrote" => write, "result" => data })
   else
@@ -76,7 +77,7 @@ end
       parser = OptionParser.new do |opts|
         opts.banner = "Usage: bin/nevaeh [--format text|json] <help|version|doctor|capabilities>"
         opts.on("--format FORMAT", %w[text json], "Output format") { |value| format = value }
-        opts.on("-h", "--help", "Print usage") { args = ["help"] }
+        opts.on("-h", "--help", "Print usage") { args = [ "help" ] }
       end
       parser.order!(args)
       command = args.shift || "help"
@@ -84,15 +85,15 @@ end
       return config_command(args, format: format, out: out, err: err, root: root) if command == "config"
       raise UsageError, "unexpected arguments" unless args.empty?
       result = case command
-               when "help" then { "commands" => commands, "usage" => parser.banner }
-               when "version" then { "version" => VERSION }
-               when "doctor"
+      when "help" then { "commands" => commands, "usage" => parser.banner }
+      when "version" then { "version" => VERSION }
+      when "doctor"
                  { "version" => VERSION, "status" => "cli_available", "rails_loaded" => false,
                    "dispatch_enabled" => false, "production_execution_enabled" => false }
-               when "capabilities"
+      when "capabilities"
                  { "status" => "read_only_cli_registry", "available_commands" => commands.keys,
                    "capability_execution_supported" => false }
-               end
+      end
       if format == "json"
         out.puts JSON.generate({ "ok" => true, "command" => command, "result" => result })
       else

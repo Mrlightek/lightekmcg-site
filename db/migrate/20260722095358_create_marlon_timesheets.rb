@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 class CreateMarlonTimesheets < ActiveRecord::Migration[8.0]
   def change
     create_table :marlon_timesheets do |t|

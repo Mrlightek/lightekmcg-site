@@ -95,11 +95,11 @@ module Studio
         cache_progress(result, rendering, percent)
         if result.terminal?
           Turbo::StreamsChannel.broadcast_render_to(result,
-            partial: "studio/macro_maker/motion_run_finished", locals: {run: result})
+            partial: "studio/macro_maker/motion_run_finished", locals: { run: result })
         else
           Turbo::StreamsChannel.broadcast_replace_to(result, target: "macro_run_#{result.id}",
             partial: "studio/macro_maker/run_status",
-            locals: {run: result, rendering: rendering, percent: percent})
+            locals: { run: result, rendering: rendering, percent: percent })
         end
       rescue StandardError => error
         Rails.logger.warn("Studio motion run #{result.id} broadcast failed: #{error.class}")
@@ -108,7 +108,7 @@ module Studio
         if result.terminal?
           Rails.cache.delete(result.progress_cache_key)
         elsif rendering
-          Rails.cache.write(result.progress_cache_key, {phase: "render", percent: percent}, expires_in: 2.minutes)
+          Rails.cache.write(result.progress_cache_key, { phase: "render", percent: percent }, expires_in: 2.minutes)
         end
       rescue StandardError => error
         Rails.logger.warn("Studio motion run #{result.id} progress cache failed: #{error.class}")

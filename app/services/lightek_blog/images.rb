@@ -19,7 +19,7 @@ module LightekBlog
         io.rewind
         raise ArgumentError, "Choose JPEG, PNG, WebP, or GIF images." unless TYPES.include?(content_type)
 
-        {io: io, filename: file.original_filename, content_type: content_type, identify: false}
+        { io: io, filename: file.original_filename, content_type: content_type, identify: false }
       end
     end
 

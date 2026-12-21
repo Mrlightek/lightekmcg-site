@@ -4,7 +4,7 @@ class LightekDashboardFormPaletteTest < ActiveSupport::TestCase
     %w[#000000 #ffffff #C4952A #00c9da #6750a4 #edf2f7 #777777 #123 #abc].each do |accent|
       value = LightekDashboard::FormPalette.luminance(accent)
       text = LightekDashboard::FormPalette.luminance(LightekDashboard::FormPalette.foreground(accent))
-      assert_operator((([value,text].max+0.05)/([value,text].min+0.05)), :>=, 4.5, accent)
+      assert_operator((([ value, text ].max+0.05)/([ value, text ].min+0.05)), :>=, 4.5, accent)
     end
   end
   test "native controls follow light and dark backgrounds" do

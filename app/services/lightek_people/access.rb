@@ -9,10 +9,10 @@ module LightekPeople
     end
     attr_reader :actor, :employer, :membership
     def initialize(actor:, employer:)
-      raise Denied, 'Account access suspended' if defined?(LifecycleAccess) && !LifecycleAccess.active?(actor)
+      raise Denied, "Account access suspended" if defined?(LifecycleAccess) && !LifecycleAccess.active?(actor)
       @actor, @employer = actor, employer
       @membership = Employment.find_by(employer_id: employer.id, worker_id: actor.id)
-      raise Denied, 'This employer has not granted access' unless owner? || membership
+      raise Denied, "This employer has not granted access" unless owner? || membership
     end
     def owner? = actor.id == employer.id && BUSINESS_ROLES.include?(actor.role)
     def people_admin? = owner? || (membership&.active_on?(Date.current) && membership.people_admin?)
@@ -29,12 +29,12 @@ module LightekPeople
     end
     def require_active!
       if defined?(LifecycleAccess) && !LifecycleAccess.active?(@actor.reload)
-        raise Denied, 'Account access is suspended'
+        raise Denied, "Account access is suspended"
       end
       @membership&.reload
-      raise Denied, 'This employer membership is no longer active' unless owner? || @membership&.active_on?(Date.current)
+      raise Denied, "This employer membership is no longer active" unless owner? || @membership&.active_on?(Date.current)
     rescue ActiveRecord::RecordNotFound
-      raise Denied, 'This employer membership no longer exists'
+      raise Denied, "This employer membership no longer exists"
     end
     def require!(permission)
       require_active!
@@ -44,12 +44,12 @@ module LightekPeople
       when :directory then directory_admin?
       else payroll?(permission)
       end
-      raise Denied, 'Your employer has not granted this permission' unless allowed
+      raise Denied, "Your employer has not granted this permission" unless allowed
     end
     def roster
       scope = Employment.where(employer_id: employer.id)
       return scope if people_admin?
-      ids = [membership.id]
+      ids = [ membership.id ]
       frontier = ids
       if membership.active_on?(Date.current) && membership.level.in?(%w[manager team_lead])
         while frontier.any?

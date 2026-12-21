@@ -10,7 +10,7 @@ class CreateSusuInvitations < ActiveRecord::Migration[8.0]
       t.datetime :expires_at, null: false
       t.timestamps
     end
-    add_index :susu_invitations, [:susu_group_id, :email_address], unique: true, name: "idx_susu_invites_group_email"
+    add_index :susu_invitations, [ :susu_group_id, :email_address ], unique: true, name: "idx_susu_invites_group_email"
     add_index :susu_invitations, :status
     add_index :susu_invitations, :expires_at
   end

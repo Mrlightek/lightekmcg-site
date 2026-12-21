@@ -5,7 +5,7 @@ module LightekPwa
     retry_on Busy, wait: 30.seconds, attempts: 30
     retry_on ActiveRecord::Deadlocked, YoutubePublishing::Unavailable, YoutubeApi::Unavailable, LightekReservations::Federation::Client::Unavailable, IOError, SystemCallError, Timeout::Error, wait: :polynomially_longer, attempts: 12 do |job, _error|
       upload = YoutubeUpload.find_by(id: job.arguments.first)
-      upload&.update!(status: 'reconciliation_required', error_code: upload.withdraw_requested_at ? 'withdrawal_needs_operator_review' : 'publishing_needs_operator_review') unless upload&.status.in?(%w[ready withdrawn])
+      upload&.update!(status: "reconciliation_required", error_code: upload.withdraw_requested_at ? "withdrawal_needs_operator_review" : "publishing_needs_operator_review") unless upload&.status.in?(%w[ready withdrawn])
     end
     def perform(id)
       upload = YoutubeUpload.find_by(id: id)
@@ -15,7 +15,7 @@ module LightekPwa
       connection = ActiveRecord::Base.connection
       lock_key = 9_712_000_000 + Integer(id)
       locked = connection.select_value("SELECT pg_try_advisory_lock(#{lock_key})")
-      raise Busy, 'Video is already being processed' unless locked == true || locked == 't'
+      raise Busy, "Video is already being processed" unless locked == true || locked == "t"
       begin
         YoutubePublishing.advance!(upload)
       ensure

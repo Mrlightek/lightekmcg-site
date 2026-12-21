@@ -12,12 +12,12 @@ module Studio
 
     def initialize(steps, reserved_handles)
       @steps = steps
-      @used = reserved_handles.to_h { |name| [name, true] }
+      @used = reserved_handles.to_h { |name| [ name, true ] }
     end
 
     def commands
       @steps.flat_map do |step|
-        step.operation.source == :thin ? [thin_command(step)] : thick_commands(step)
+        step.operation.source == :thin ? [ thin_command(step) ] : thick_commands(step)
       rescue ArgumentError, KeyError, IndexError => failure
         raise BindingError.new(step, failure.message)
       end
@@ -27,13 +27,13 @@ module Studio
 
     def thin_command(step)
       returns = step.returns.transform_values { |name| step.operation.result_path(name) }
-      {"command" => step.operation.command_id, "params" => step.params, "returns" => returns}
+      { "command" => step.operation.command_id, "params" => step.params, "returns" => returns }
     end
 
     def thick_commands(step)
       operation = step.operation
       aliases = step.returns.invert
-      names = operation.recipe.return_names.to_h { |name| [name, aliases[name] || reserve(step.index, name)] }
+      names = operation.recipe.return_names.to_h { |name| [ name, aliases[name] || reserve(step.index, name) ] }
       bindings = operation.composition_bindings(step.params, step.inputs)
       JSON.parse(operation.recipe.to_json).fetch("steps").map do |command|
         command.merge("params" => expand(command.fetch("params"), bindings, names),
@@ -72,7 +72,7 @@ module Studio
     end
 
     def reference(token, binding, path)
-      {token => path.empty? ? binding : [binding, *path]}
+      { token => path.empty? ? binding : [ binding, *path ] }
     end
 
     def reserve(index, name)

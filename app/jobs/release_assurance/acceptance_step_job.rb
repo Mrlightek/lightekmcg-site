@@ -18,7 +18,7 @@ module ReleaseAssurance
           AcceptanceWorkflow.authorize!(workflow)
           execute(workflow, name, coordinator, token)
         rescue Policy::Denied
-          coordinator.finish!(name, token) { ["failed", "Access or the published revision changed."] }
+          coordinator.finish!(name, token) { [ "failed", "Access or the published revision changed." ] }
         rescue StandardError => error
           coordinator.retry!(name, token)
           Rails.logger.warn("[Release Assurance] workflow=#{workflow.id} step=#{name} error=#{error.class.name}")
@@ -38,17 +38,17 @@ module ReleaseAssurance
         complete(workflow, name, coordinator, token) do
           checks.record!(receipts)
           if receipts.any?(&:nil?)
-            ["failed", "Some required GitHub Actions runs are missing. Refresh after they start."]
+            [ "failed", "Some required GitHub Actions runs are missing. Refresh after they start." ]
           else
-            ["completed", "GitHub Actions evidence refreshed."]
+            [ "completed", "GitHub Actions evidence refreshed." ]
           end
         end
       when "browser"
         environment = workflow.environment
         unless environment&.active?
           coordinator.finish!(name, token) do
-            environment ? ["failed", "The selected staging environment is no longer active."] :
-              ["skipped", "Deploy staging to run the browser check."]
+            environment ? [ "failed", "The selected staging environment is no longer active." ] :
+              [ "skipped", "Deploy staging to run the browser check." ]
           end
           return
         end
@@ -58,9 +58,9 @@ module ReleaseAssurance
             environment.with_lock do
               if environment.active?
                 BrowserSmoke.record!(environment, result, summary, screenshot, external_id: "workflow:#{workflow.id}")
-                [result == "passed" ? "completed" : "failed", summary]
+                [ result == "passed" ? "completed" : "failed", summary ]
               else
-                ["failed", "The selected staging environment is no longer active."]
+                [ "failed", "The selected staging environment is no longer active." ]
               end
             end
           end
@@ -68,7 +68,7 @@ module ReleaseAssurance
       when "review"
         complete(workflow, name, coordinator, token) do
           Nevaeh.review!(candidate, candidate.operator)
-          ["completed", "Nevaeh reviewed the available evidence and recorded failures."]
+          [ "completed", "Nevaeh reviewed the available evidence and recorded failures." ]
         end
       end
     end

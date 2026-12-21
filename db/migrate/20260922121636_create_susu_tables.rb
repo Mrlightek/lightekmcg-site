@@ -22,8 +22,8 @@ class CreateSusuTables < ActiveRecord::Migration[8.0]
     end
 
     # Ensure a user isn't added twice and payout positions are unique per group
-    add_index :susu_memberships, [:susu_group_id, :user_id], unique: true
-    add_index :susu_memberships, [:susu_group_id, :payout_position], unique: true
+    add_index :susu_memberships, [ :susu_group_id, :user_id ], unique: true
+    add_index :susu_memberships, [ :susu_group_id, :payout_position ], unique: true
 
     create_table :susu_contributions do |t|
       t.references :susu_group, null: false, foreign_key: true
@@ -38,8 +38,8 @@ class CreateSusuTables < ActiveRecord::Migration[8.0]
     end
 
     # Prevent a user from contributing more than once per cycle
-    add_index :susu_contributions, [:susu_group_id, :user_id, :cycle_number], 
-              unique: true, 
+    add_index :susu_contributions, [ :susu_group_id, :user_id, :cycle_number ],
+              unique: true,
               name: "idx_susu_contributions_unique_per_cycle"
     add_index :susu_contributions, :status
   end

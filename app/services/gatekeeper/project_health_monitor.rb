@@ -17,8 +17,8 @@ module Gatekeeper
         previous = metadata[SETTINGS_KEY]
         if enabled
           unless previous&.fetch("operator_id", nil) == actor.id
-            metadata = metadata.merge(SETTINGS_KEY => {"id" => SecureRandom.uuid, "operator_id" => actor.id,
-              "next_at" => Time.current.to_i})
+            metadata = metadata.merge(SETTINGS_KEY => { "id" => SecureRandom.uuid, "operator_id" => actor.id,
+              "next_at" => Time.current.to_i })
           end
         else
           metadata = metadata.except(SETTINGS_KEY)
@@ -43,7 +43,7 @@ module Gatekeeper
         Hosting::Access.active!(project.gatekeeper_node)
         updated = settings.merge("next_at" => INTERVAL.from_now.to_i)
         project.update!(metadata: project.metadata.merge(SETTINGS_KEY => updated))
-        [project.id, settings.fetch("id"), settings.fetch("operator_id"), project.gatekeeper_node_id]
+        [ project.id, settings.fetch("id"), settings.fetch("operator_id"), project.gatekeeper_node_id ]
       end
     rescue Hosting::Access::Denied
       nil
@@ -51,7 +51,7 @@ module Gatekeeper
 
     def operator_allowed?(project, monitor_id, operator_id)
       settings = project.metadata.to_h[SETTINGS_KEY]
-      settings && settings.values_at("id", "operator_id") == [monitor_id, operator_id] &&
+      settings && settings.values_at("id", "operator_id") == [ monitor_id, operator_id ] &&
         Hosting::Access.super_admin?(User.find_by(id: operator_id))
     end
 
@@ -77,8 +77,8 @@ module Gatekeeper
 
     def status(project)
       settings = project.metadata.to_h[SETTINGS_KEY]
-      {"project_id" => project.id, "monitoring_enabled" => settings.present?,
-        "next_check_at" => settings && Time.at(settings.fetch("next_at")).utc.iso8601}
+      { "project_id" => project.id, "monitoring_enabled" => settings.present?,
+        "next_check_at" => settings && Time.at(settings.fetch("next_at")).utc.iso8601 }
     end
   end
 end

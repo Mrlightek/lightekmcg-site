@@ -10,6 +10,6 @@ module LightekMail
 
     has_many :channel_holds, class_name: "LightekTeam::DiscoveryChannelHold", inverse_of: :matter
 
-    validates :name, presence: true, length: {maximum: 100}
+    validates :name, presence: true, length: { maximum: 100 }
   end
 end

@@ -5,5 +5,5 @@ class NevaehStudioDelivery < ApplicationRecord
   belongs_to :studio_scene
 
   validates :delivery_on, presence: true
-  validates :team, presence: true, length: {maximum: 80}
+  validates :team, presence: true, length: { maximum: 80 }
 end

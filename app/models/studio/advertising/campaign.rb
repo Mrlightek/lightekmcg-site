@@ -33,7 +33,7 @@ module Studio
 
       def split
         amounts = SHARE_FIELDS.to_h do |field|
-          [field.to_s.sub(/_bps\z/, "_cents").to_sym, rate_cents * public_send(field) / 10_000]
+          [ field.to_s.sub(/_bps\z/, "_cents").to_sym, rate_cents * public_send(field) / 10_000 ]
         end
         amounts.merge(station_cents: rate_cents - amounts.values.sum)
       end

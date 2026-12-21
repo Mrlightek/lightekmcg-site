@@ -5,7 +5,7 @@ module Studio
     class Artwork
       MODES = %w[2d 2_5d].freeze
       ROLES = %w[character prop background].freeze
-      ILLUSTRATION_STRENGTHS = {"closer" => 0.25, "balanced" => 0.37}.freeze
+      ILLUSTRATION_STRENGTHS = { "closer" => 0.25, "balanced" => 0.37 }.freeze
 
       def self.illustration_reference(asset)
         settings = asset.metadata["portrait_illustration"]
@@ -23,8 +23,8 @@ module Studio
           raise ArgumentError, "Choose a packed Cast body with a registered head bone"
         end
 
-        [asset.native.blob, {"asset_id" => asset.id, "blob_id" => asset.native.blob.id,
-          "objects" => profile.fetch("objects"), "head" => head}]
+        [ asset.native.blob, { "asset_id" => asset.id, "blob_id" => asset.native.blob.id,
+          "objects" => profile.fetch("objects"), "head" => head } ]
       end
 
       def self.illustrate(access:, payload:)
@@ -52,7 +52,7 @@ module Studio
           source_id = source.id
           name = "#{source.name} · Illustration".first(160)
         end
-        settings = {"source_id" => source_id, "blob_id" => blob.id, "direction" => direction, "style" => style}
+        settings = { "source_id" => source_id, "blob_id" => blob.id, "direction" => direction, "style" => style }
         settings["revision_of_id"] = parent.id if parent
         asset = access.user.with_lock do
           existing = StudioAsset.find_by(owner: access.user, request_key: key)
@@ -66,13 +66,13 @@ module Studio
           raise ArgumentError, "Wait for the current illustrated portrait to finish" if pending.exists?
 
           output = StudioAsset.new(owner: access.user, site_id: access.site_id, name: name,
-            kind: "image", status: "processing", request_key: key, metadata: {"portrait_illustration" => settings, "artwork_phase" => "queued"})
+            kind: "image", status: "processing", request_key: key, metadata: { "portrait_illustration" => settings, "artwork_phase" => "queued" })
           output.pipeline_sidecars.attach(blob)
           output.save!
           raise ArgumentError, "The illustration worker could not accept the job" unless StudioPortraitIllustrationJob.perform_later(output.id)
           output
         end
-        {asset_id: asset.id, status: asset.status}
+        { asset_id: asset.id, status: asset.status }
       end
 
       def self.create(access:, payload:)
@@ -86,7 +86,7 @@ module Studio
         raise ArgumentError, "Name the artwork (up to 160 characters)" unless name.length.between?(1, 160)
         raise ArgumentError, "Choose 2D or 2.5D and an artwork role" unless MODES.include?(mode) && ROLES.include?(role)
         raise ArgumentError, "Choose photo layers, Grease Pencil strokes or a performance rig" unless %w[photo trace portrait].include?(look)
-        raise ArgumentError, "Choose whether to include pose controls" unless [true, false].include?(rig)
+        raise ArgumentError, "Choose whether to include pose controls" unless [ true, false ].include?(rig)
         unless ids.is_a?(Array) && ids.length.between?(1, 4) && ids.uniq.length == ids.length &&
                ids.all? { |id| id.is_a?(Integer) && id.positive? }
           raise ArgumentError, "Choose one to four different ready images"
@@ -114,8 +114,8 @@ module Studio
           raise ArgumentError, "Review the illustration and approve it before building the portrait rig"
         end
         blobs = sources.map { |source| Studio::Performance::Cast.library_photo(access, source.id) }
-        layers = sources.zip(blobs).map { |source, blob| {"source_id" => source.id, "blob_id" => blob.id, "name" => source.name} }
-        settings = {"name" => name, "mode" => mode, "role" => role, "rig" => rig, "layers" => layers}
+        layers = sources.zip(blobs).map { |source, blob| { "source_id" => source.id, "blob_id" => blob.id, "name" => source.name } }
+        settings = { "name" => name, "mode" => mode, "role" => role, "rig" => rig, "layers" => layers }
         settings["look"] = look unless look == "trace"
         settings["mouth_marks"] = marks if marks
         if payload["face_body_id"].present?
@@ -153,7 +153,7 @@ module Studio
           raise ArgumentError, "Wait for your current artwork builds to finish" if pending >= 4
 
           built = StudioAsset.new(owner: access.user, site_id: access.site_id, name: name, kind: "blend",
-            status: "processing", request_key: key, metadata: {"grease_pencil_build" => settings, "artwork_phase" => "queued"})
+            status: "processing", request_key: key, metadata: { "grease_pencil_build" => settings, "artwork_phase" => "queued" })
           built.pipeline_sidecars.attach(blobs)
           built.save!
           raise ArgumentError, "The artwork worker could not accept the job" unless StudioGreasePencilArtworkJob.perform_later(built.id)

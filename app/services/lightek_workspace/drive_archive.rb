@@ -9,9 +9,9 @@ module LightekWorkspace
     MAX_FILE = 25.megabytes
     MAX_ENTRIES = 500
     OFFICE_IMPORTERS = {
-      ".docx" => ["document", LightekOffice::WordImport],
-      ".xlsx" => ["spreadsheet", LightekOffice::ExcelImport],
-      ".pptx" => ["presentation", LightekOffice::PowerpointImport]
+      ".docx" => [ "document", LightekOffice::WordImport ],
+      ".xlsx" => [ "spreadsheet", LightekOffice::ExcelImport ],
+      ".pptx" => [ "presentation", LightekOffice::PowerpointImport ]
     }.freeze
 
     module_function
@@ -31,7 +31,7 @@ module LightekWorkspace
           content_type: "application/zip", identify: false)
         result = drive.with_lock do
           DriveImport.authorize!(drive, actor)
-          attributes = {drive: drive, folder: folder, actor: actor, filename: blob.filename.to_s, items: items, archive: blob}
+          attributes = { drive: drive, folder: folder, actor: actor, filename: blob.filename.to_s, items: items, archive: blob }
           if migration
             migration.with_lock do
               unless migration.employer_id == actor.id && migration.employer_id == drive.employer_id
@@ -78,7 +78,7 @@ module LightekWorkspace
           raise ArgumentError, "The ZIP has too many paths or a file occupies a folder path."
         end
 
-        yield zip, paths.sort_by { |name, _| [name.count("/"), name] }.to_h
+        yield zip, paths.sort_by { |name, _| [ name.count("/"), name ] }.to_h
       end
     rescue Zip::Error, Zlib::Error, EOFError, IOError, EncodingError
       raise ArgumentError, "This ZIP archive could not be read."
@@ -86,14 +86,14 @@ module LightekWorkspace
 
     def validate_directory_size!(path)
       File.open(path, "rb") do |file|
-        file.seek([file.size - 65_557, 0].max)
+        file.seek([ file.size - 65_557, 0 ].max)
         tail = file.read
         marker = tail.rindex("PK\x05\x06".b)
         bytes = tail.byteslice(marker, 22) if marker
         raise ArgumentError, "This ZIP archive could not be read." unless bytes&.bytesize == 22
 
         disk, first_disk, disk_entries, entries, size, offset, comment = bytes.byteslice(4..).unpack("vvvvVVv")
-        unless [disk, first_disk] == [0, 0] && disk_entries == entries && entries.between?(1, MAX_ENTRIES) &&
+        unless [ disk, first_disk ] == [ 0, 0 ] && disk_entries == entries && entries.between?(1, MAX_ENTRIES) &&
             tail.bytesize == marker + 22 + comment && offset + size <= file.size - 22 - comment
           raise ArgumentError, "Use a single ZIP archive with 1–500 entries."
         end
@@ -114,7 +114,7 @@ module LightekWorkspace
     end
 
     def preview_items(zip, paths, drive, folder)
-      destinations = {"" => folder}
+      destinations = { "" => folder }
       paths.map do |path, entry|
         directory = !entry || entry.directory?
         parent_path, name = split(path)
@@ -148,13 +148,13 @@ module LightekWorkspace
             type = native.fetch(:kind) if native
           end
         end
-        {"path" => path, "type" => type, "status" => status, "message" => message}
+        { "path" => path, "type" => type, "status" => status, "message" => message }
       end
     end
 
     def split(path)
       parent, _, name = path.rpartition("/")
-      [parent, name]
+      [ parent, name ]
     end
 
     def child(drive, parent, name)
@@ -163,7 +163,7 @@ module LightekWorkspace
     end
 
     def receipt_for(drive, folder, path)
-      key = Digest::SHA256.hexdigest([folder&.id, path].to_json)
+      key = Digest::SHA256.hexdigest([ folder&.id, path ].to_json)
       DriveImportReceipt.find_or_initialize_by(drive: drive, source_key: key)
     end
 
@@ -181,9 +181,9 @@ module LightekWorkspace
       return [] unless importer
 
       content = importer.call(bytes, filename: name)
-      [{kind: kind, title: name, content: content, rich_text: kind == "document"}]
+      [ { kind: kind, title: name, content: content, rich_text: kind == "document" } ]
     rescue ArgumentError => error
-      [nil, "Kept as a download. #{error.message}".truncate(220)]
+      [ nil, "Kept as a download. #{error.message}".truncate(220) ]
     end
   end
 end

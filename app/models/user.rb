@@ -15,7 +15,7 @@ class User < ApplicationRecord
   has_secure_token :api_token
 
   # ── Normalise email_address before save ─────────────────────────────────────────────
-  normalizes :email_address, with: -> e { e.strip.downcase }
+  normalizes :email_address, with: ->(e) { e.strip.downcase }
 
   # ── Validations ───────────────────────────────────────────────────────────────
   validates :email_address,      presence: true, uniqueness: true,
@@ -44,7 +44,7 @@ class User < ApplicationRecord
   dependent: :destroy
 
   # Subscription plan
-  has_one  :subscription,     class_name: "DymondBank::Subscription",
+  has_one :subscription,     class_name: "DymondBank::Subscription",
   as: :subscriber
 
   # Invoices billed to this user
@@ -60,7 +60,7 @@ class User < ApplicationRecord
   as: :recipient
 
   # Account plan for DymondDash feature gating
-  has_one  :account_plan,     class_name: "DymondDash::AccountPlan",
+  has_one :account_plan,     class_name: "DymondDash::AccountPlan",
   as: :account
 
   has_many :organized_susu_groups, class_name: "SusuGroup", foreign_key: :organizer_id, dependent: :destroy
@@ -85,7 +85,7 @@ class User < ApplicationRecord
   end
 
   def initials
-    [first_name.first, last_name.first].join.upcase
+    [ first_name.first, last_name.first ].join.upcase
   end
 
   def admin?       = role.in?(%w[admin super_admin])
@@ -97,7 +97,7 @@ class User < ApplicationRecord
   def can_access_feature?(feature_slug)
     return false unless access_active?
     feature_slug = feature_slug.to_s
-    return false if role != 'super_admin' && defined?(LightekAgency::PackagePolicy) && !LightekAgency::PackagePolicy.allowed?(self, feature_slug)
+    return false if role != "super_admin" && defined?(LightekAgency::PackagePolicy) && !LightekAgency::PackagePolicy.allowed?(self, feature_slug)
     return persisted? if %w[server_instances customer_service].include?(feature_slug)
     return role.in?(%w[super_admin white_label]) if feature_slug == "agency_workspace"
     return role.in?(%w[super_admin admin white_label]) || LightekSettings::WebsiteIdentity.sites_for(self).exists? if feature_slug == "commerce_workspace"
@@ -160,7 +160,7 @@ class User < ApplicationRecord
 
   # ── Sessions (Rails 8 auth) ───────────────────────────────────────────────────
   generates_token_for :email_verification, expires_in: 2.days do
-    [email_address, lightek_email_confirmed_at&.to_i]
+    [ email_address, lightek_email_confirmed_at&.to_i ]
   end
 
   generates_token_for :password_reset, expires_in: 20.minutes do
@@ -177,5 +177,4 @@ class User < ApplicationRecord
         profile_type: "person"
       )
     end
-
 end

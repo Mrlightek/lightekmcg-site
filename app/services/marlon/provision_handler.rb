@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module Marlon
   # dymond_dispatch handler: .perform(*args) -> Hash. Runs on the builds queue,
   # so a provision shows on the RTM wallboard next to transcodes.

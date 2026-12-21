@@ -10,7 +10,7 @@ module Studio
 
       def build(spec)
         raise ArgumentError, "Add at least one layer before rendering" if spec.fetch("layers").empty?
-        width, height = spec.fetch("aspect_ratio") == "9:16" ? [720, 1280] : [1280, 720]
+        width, height = spec.fetch("aspect_ratio") == "9:16" ? [ 720, 1280 ] : [ 1280, 720 ]
         fps = spec.fetch("fps")
         duration = spec.fetch("duration_ms")
         layers = spec.fetch("layers").map do |layer|
@@ -34,7 +34,7 @@ module Studio
           "version" => 1, "width" => width, "height" => height,
           "frame_count" => (duration * fps + 999) / 1000, "layers" => layers, "audio" => audio
         )
-        [manifest, @blobs]
+        [ manifest, @blobs ]
       end
 
       private

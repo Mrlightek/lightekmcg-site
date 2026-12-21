@@ -18,7 +18,7 @@ module Studio
         ratio = spec.fetch("aspect_ratio", "9:16")
         fps = spec.fetch("fps", 30)
         invalid("aspect_ratio must be 9:16 or 16:9") unless %w[9:16 16:9].include?(ratio)
-        invalid("fps must be 24 or 30") unless fps.is_a?(Integer) && [24, 30].include?(fps)
+        invalid("fps must be 24 or 30") unless fps.is_a?(Integer) && [ 24, 30 ].include?(fps)
         {
           "aspect_ratio" => ratio, "fps" => fps, "duration_ms" => @duration,
           "camera" => camera(spec.fetch("camera", {})),
@@ -34,8 +34,8 @@ module Studio
         fields = %w[position rotation lens keyframes]
         data = object(value, fields)
         {
-          "position" => vector(data.fetch("position", [0, -8, 0])),
-          "rotation" => vector(data.fetch("rotation", [90, 0, 0])),
+          "position" => vector(data.fetch("position", [ 0, -8, 0 ])),
+          "rotation" => vector(data.fetch("rotation", [ 90, 0, 0 ])),
           "lens" => number(data.fetch("lens", 35), "lens", 12..100),
           "keyframes" => keyframes(data.fetch("keyframes", []), %w[position rotation lens])
         }
@@ -47,7 +47,7 @@ module Studio
         invalid("layer dimension_mode is invalid") unless MODES.include?(mode)
         result = {
           "asset_id" => asset_id(data["asset_id"]), "dimension_mode" => mode,
-          **transforms({ "position" => [0, 0, 0], "rotation" => [0, 0, 0], "scale" => [1, 1, 1] }.merge(data.slice("position", "rotation", "scale"))),
+          **transforms({ "position" => [ 0, 0, 0 ], "rotation" => [ 0, 0, 0 ], "scale" => [ 1, 1, 1 ] }.merge(data.slice("position", "rotation", "scale"))),
           "z_layer" => integer(data.fetch("z_layer", 0), "z_layer", -100..100),
           "keyframes" => keyframes(data.fetch("keyframes", []), %w[position rotation scale])
         }
@@ -74,7 +74,7 @@ module Studio
 
       def mouth(value)
         data = object(value, %w[position scale variants cues])
-        variants = object(data["variants"], VISEMES + ["rest"])
+        variants = object(data["variants"], VISEMES + [ "rest" ])
         invalid("Use either X or rest for the rest image") if variants.key?("X") && variants.key?("rest")
         normalized = variants.transform_keys { |key| viseme(key) }.transform_values { |id| asset_id(id) }
         invalid("mouth variants require an X or rest image") unless normalized.key?("X")
@@ -87,8 +87,8 @@ module Studio
           previous_end = finish
           { "start_ms" => start, "end_ms" => finish, "viseme" => viseme(cue["viseme"]) }
         end
-        { "position" => vector(data.fetch("position", [0, 0, 0])),
-          "scale" => vector(data.fetch("scale", [0.3, 0.3, 0.3]), scale: true),
+        { "position" => vector(data.fetch("position", [ 0, 0, 0 ])),
+          "scale" => vector(data.fetch("scale", [ 0.3, 0.3, 0.3 ]), scale: true),
           "variants" => normalized, "cues" => cues }
       end
 
@@ -115,7 +115,7 @@ module Studio
 
       def transforms(data)
         data.to_h do |field, value|
-          [field, field == "lens" ? number(value, field, 12..100) : vector(value, scale: field == "scale")]
+          [ field, field == "lens" ? number(value, field, 12..100) : vector(value, scale: field == "scale") ]
         end
       end
 

@@ -8,6 +8,6 @@ class AddStudioAnimationPreviews < ActiveRecord::Migration[8.0]
       t.string :attempt_token, null: false
       t.timestamps
     end
-    add_index :studio_animation_previews, [:studio_asset_id, :variant_digest], unique: true
+    add_index :studio_animation_previews, [ :studio_asset_id, :variant_digest ], unique: true
   end
 end

@@ -33,7 +33,7 @@ module NevaehOs
 
     def authorize!(actor, site, cap, agent)
       raise LightekPwa::Policy::Denied, "An active account is required" unless LightekPeople::LifecycleAccess.active?(actor.reload)
-      Agents.authorize!({"kind" => "capability", "intent" => cap, "agent_id" => agent.id}, actor) if agent
+      Agents.authorize!({ "kind" => "capability", "intent" => cap, "agent_id" => agent.id }, actor) if agent
       LightekPwa::Policy.new(user: actor, site: site).authorize!(cap.start_with?("money.") ? "money" : nil)
     rescue LightekAgency::PackagePolicy::Denied
       raise LightekPwa::Policy::Denied, "The selected calculation is outside this account's enabled package."
@@ -41,7 +41,7 @@ module NevaehOs
 
     def start(actor:, site:, cap:, payload:, request_key:, text:)
       key!(request_key)
-      plan = [{"capability" => cap, "inputs" => payload}]
+      plan = [ { "capability" => cap, "inputs" => payload } ]
       actor.with_lock do
         row = NevaehTaskDialogue.find_or_initialize_by(user: actor, request_key: request_key)
         if row.persisted?
@@ -52,8 +52,8 @@ module NevaehOs
           raise ArgumentError, "The calculation contract changed; start a new scenario." unless row.catalog_sha256 == fingerprint
           return row
         end
-        row.assign_attributes(request_text: text, plan: plan, context: {"site_id" => site.id},
-          interpretation: {"source" => SOURCE}, catalog_sha256: fingerprint, expires_at: 1.day.from_now)
+        row.assign_attributes(request_text: text, plan: plan, context: { "site_id" => site.id },
+          interpretation: { "source" => SOURCE }, catalog_sha256: fingerprint, expires_at: 1.day.from_now)
         row.save!
         row
       end
@@ -76,7 +76,7 @@ module NevaehOs
       cap = row.plan.first.fetch("capability")
       authorize!(actor, site, cap, agent)
       row.with_lock do
-        digest = Digest::SHA256.hexdigest(JSON.generate([verb, supplied.to_s]))
+        digest = Digest::SHA256.hexdigest(JSON.generate([ verb, supplied.to_s ]))
         if (prior = row.turns.find_by(request_key: request_key))
           raise ArgumentError, "This reply key belongs to different inputs." unless prior.input_sha256 == digest
           return prior.response
@@ -89,9 +89,9 @@ module NevaehOs
         inputs = row.plan.first.fetch("inputs").dup
         if verb == "cancel"
           row.update!(status: "cancelled")
-          reply = BrainConversation.response("Scenario ##{row.id} cancelled. Nothing was executed.", cap, {scenario_id: row.id}, "cancelled")
+          reply = BrainConversation.response("Scenario ##{row.id} cancelled. Nothing was executed.", cap, { scenario_id: row.id }, "cancelled")
         else
-          additions = BrainLanguage::FIELDS.fetch(cap).to_h { |field| [field, BrainLanguage.extract(supplied.to_s, field)] }.compact
+          additions = BrainLanguage::FIELDS.fetch(cap).to_h { |field| [ field, BrainLanguage.extract(supplied.to_s, field) ] }.compact
           conflicts = additions.keys.select { |field| inputs.key?(field) && inputs[field] != additions[field] }
           if conflicts.any? && verb != "correct"
             raise ArgumentError, "To change saved values, use Correct scenario ##{row.id}: followed by the corrected labeled values."
@@ -105,10 +105,10 @@ module NevaehOs
             reply = BrainConversation.response(BrainConversation.describe(cap, result), cap, result.merge(scenario_id: row.id))
             status = "ready"
           end
-          row.update!(plan: [{"capability" => cap, "inputs" => inputs}], status: status)
+          row.update!(plan: [ { "capability" => cap, "inputs" => inputs } ], status: status)
         end
         row.turns.create!(request_key: request_key, input_sha256: digest,
-          input: {"action" => verb, "text" => supplied.to_s}, response: reply)
+          input: { "action" => verb, "text" => supplied.to_s }, response: reply)
         reply
       end
     end

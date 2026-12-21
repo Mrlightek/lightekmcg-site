@@ -12,7 +12,7 @@ class CreateMarlonGeneratedArtifacts < ActiveRecord::Migration[7.1]
     end
 
     add_index :marlon_generated_artifacts,
-      [:blueprint_key, :path], unique: true,
+      [ :blueprint_key, :path ], unique: true,
       name: "idx_marlon_generated_artifacts_unique"
   end
 end

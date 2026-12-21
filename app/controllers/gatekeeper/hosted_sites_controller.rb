@@ -18,7 +18,7 @@ module Gatekeeper
       response.headers["Cache-Control"] = "no-store"
       page = @site.home_page
       return head :service_unavailable unless page&.published? && page.sections.exists?
-      render json: {site_id: @site.id, domain: @site.host, application_key: @site.manifest.fetch("hosted_application_key")}
+      render json: { site_id: @site.id, domain: @site.host, application_key: @site.manifest.fetch("hosted_application_key") }
     end
 
     private

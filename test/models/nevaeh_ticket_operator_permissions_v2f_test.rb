@@ -1,9 +1,10 @@
 # frozen_string_literal: true
-require 'test_helper'
+
+require "test_helper"
 
 class NevaehTicketOperatorPermissionsV2fTest < ActiveSupport::TestCase
-  test 'employees may read create and reply but cannot resolve or execute' do
-    ability = Ability.new(User.new(role: 'employee'))
+  test "employees may read create and reply but cannot resolve or execute" do
+    ability = Ability.new(User.new(role: "employee"))
     ticket = Marlon::Ticket.new
     assert ability.can?(:read, ticket)
     assert ability.can?(:create, Marlon::Ticket)
@@ -13,8 +14,8 @@ class NevaehTicketOperatorPermissionsV2fTest < ActiveSupport::TestCase
     assert ability.cannot?(:update, ticket)
   end
 
-  test 'admins can create reply resolve and execute' do
-    ability = Ability.new(User.new(role: 'admin'))
+  test "admins can create reply resolve and execute" do
+    ability = Ability.new(User.new(role: "admin"))
     ticket = Marlon::Ticket.new
     assert ability.can?(:create, Marlon::Ticket)
     assert ability.can?(:reply, ticket)
@@ -22,7 +23,7 @@ class NevaehTicketOperatorPermissionsV2fTest < ActiveSupport::TestCase
     assert ability.can?(:execute_nevaeh, ticket)
   end
 
-  test 'guest cannot create reply resolve or execute tickets' do
+  test "guest cannot create reply resolve or execute tickets" do
     ability = Ability.new(User.new)
     ticket = Marlon::Ticket.new
     assert ability.cannot?(:create, Marlon::Ticket)

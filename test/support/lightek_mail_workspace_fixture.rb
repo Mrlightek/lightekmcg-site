@@ -13,15 +13,15 @@ end
 class FixtureSessionsController < ActionController::Base
   def create
     session[:fixture_user_id] = User.find_by!(email_address: params[:email_address]).id
-    redirect_to '/dashboard/mail'
+    redirect_to "/dashboard/mail"
   end
 end
 routes = File.read("#{source}/config/routes.rb").split('scope "/dashboard/mail", controller: "dashboard/mail_studio" do', 2).last.split('get "/dashboard/live"', 2).first
 Rails.application.routes.draw do
   discovery_routes = "#{source}/config/routes/mail_discovery.rb"
   instance_eval(File.read(discovery_routes), discovery_routes)
-  get '/dashboard/mail-transport', to: 'dashboard/mail_transport#show', as: :dashboard_mail_transport
-  post '/session', to: 'fixture_sessions#create'
+  get "/dashboard/mail-transport", to: "dashboard/mail_transport#show", as: :dashboard_mail_transport
+  post "/session", to: "fixture_sessions#create"
   instance_eval('scope "/dashboard/mail", controller: "dashboard/mail_studio" do' + routes)
 end
 require "#{source}/test/integration/lightek_mail_test"

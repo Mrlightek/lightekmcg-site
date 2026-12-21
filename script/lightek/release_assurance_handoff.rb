@@ -5,9 +5,9 @@
 request_id, environment_id, actor_id, worker_id, source_sha, failed_id, provider_id, *extra = ARGV.reject { |arg| arg == "--" }
 valid_id = /\A[1-9][0-9]*\z/
 abort "Usage: bin/rails runner script/lightek/release_assurance_handoff.rb -- REQUEST_ID ENVIRONMENT_ID ACTOR_ID WORKER_NODE_ID SOURCE_SHA [FAILED_INSTALL_ID EXISTING_PROVIDER_ID]" unless
-  extra.empty? && [request_id, environment_id, actor_id, worker_id].all? { |id| valid_id.match?(id.to_s) } &&
+  extra.empty? && [ request_id, environment_id, actor_id, worker_id ].all? { |id| valid_id.match?(id.to_s) } &&
   ReleaseAssurance::Source::SHA.match?(source_sha.to_s) &&
-  ((!failed_id && !provider_id) || [failed_id, provider_id].all? { |id| valid_id.match?(id.to_s) })
+  ((!failed_id && !provider_id) || [ failed_id, provider_id ].all? { |id| valid_id.match?(id.to_s) })
 
 ReleaseAssurance::Policy.runner!
 actor = User.find(actor_id)

@@ -1,7 +1,7 @@
 class Dashboard::SharedCalendarsController < Dashboard::SharedWorkspaceController
   before_action :load_calendar, except: %i[index create]
   rescue_from ActiveRecord::RecordInvalid, ArgumentError, LightekSessions::Access::Denied, LightekMail::Access::Denied do |error|
-    redirect_to(@calendar ? dashboard_shared_calendar_path(@calendar, employer_id: @employer.id, date: (params[:date] unless action_name == 'show')) : dashboard_shared_calendars_path(employer_id: @employer.id),
+    redirect_to(@calendar ? dashboard_shared_calendar_path(@calendar, employer_id: @employer.id, date: (params[:date] unless action_name == "show")) : dashboard_shared_calendars_path(employer_id: @employer.id),
       alert: error.message, status: :see_other)
   end
 
@@ -41,7 +41,7 @@ class Dashboard::SharedCalendarsController < Dashboard::SharedWorkspaceControlle
     frequency = values.delete(:repeat_frequency)
     count = values.delete(:repeat_count)
     ids = Array(values.delete(:guest_ids)).reject(&:blank?).uniq
-    raise ArgumentError, 'Invite up to 50 teammates.' if ids.size > 50
+    raise ArgumentError, "Invite up to 50 teammates." if ids.size > 50
 
     guests = @workspace.roster.find(ids).reject { |user| user.id == current_user.id }
     attributes = values.merge(organizer: current_user)
@@ -53,7 +53,7 @@ class Dashboard::SharedCalendarsController < Dashboard::SharedWorkspaceControlle
         guests.each { |guest| occurrence.guests.create!(user: guest) }
         occurrence
       end
-      label = scheduled.size == 1 ? 'Shared calendar invitation' : 'Recurring calendar invitation'
+      label = scheduled.size == 1 ? "Shared calendar invitation" : "Recurring calendar invitation"
       guests.each { |guest| notify(guest, scheduled.first, label) }
       scheduled.first
     end
@@ -65,10 +65,10 @@ class Dashboard::SharedCalendarsController < Dashboard::SharedWorkspaceControlle
     raise LightekPeople::Access::Denied unless can_manage_event?(event)
 
     mailbox = owned_mailboxes.find { |account| account.id.to_s == params.require(:mailbox_id) }
-    raise ArgumentError, 'Choose an active Lightek Mail mailbox you own.' unless mailbox
+    raise ArgumentError, "Choose an active Lightek Mail mailbox you own." unless mailbox
     addresses = LightekMail::Submission.addresses(params.require(:attendee_address))
     unless addresses.one? && LightekWorkspace::CalendarInvitationMail::ADDRESS.match?(addresses.first) && addresses.first != mailbox.address
-      raise ArgumentError, 'Enter one guest email address different from the organizer mailbox.'
+      raise ArgumentError, "Enter one guest email address different from the organizer mailbox."
     end
 
     event.with_lock do
@@ -76,14 +76,14 @@ class Dashboard::SharedCalendarsController < Dashboard::SharedWorkspaceControlle
 
       invitations = event.external_invitations
       if invitations.exists?(attendee_address: addresses.first)
-        raise ArgumentError, 'This guest already has an invitation.'
+        raise ArgumentError, "This guest already has an invitation."
       end
-      raise ArgumentError, 'Invite up to 50 external guests per event.' if invitations.count >= 50
+      raise ArgumentError, "Invite up to 50 external guests per event." if invitations.count >= 50
 
       invitations.create!(mailbox: mailbox, organizer_address: mailbox.address,
         attendee_address: addresses.first, uid: "#{SecureRandom.uuid}@calendar.lightek").enqueue_delivery
     end
-    back(date: params[:date].presence || event.starts_at.to_date, notice: 'Calendar invitation queued.')
+    back(date: params[:date].presence || event.starts_at.to_date, notice: "Calendar invitation queued.")
   end
 
   def retry_external_invitation
@@ -92,16 +92,16 @@ class Dashboard::SharedCalendarsController < Dashboard::SharedWorkspaceControlle
 
     event.with_lock do
       invitation = event.external_invitations.find(params[:invitation_id])
-      if invitation.message&.state == 'failed'
+      if invitation.message&.state == "failed"
         invitation.revise!
       elsif invitation.delivery_error? && !invitation.message_id?
         invitation.update!(delivery_error: nil)
         invitation.enqueue_delivery
       else
-        raise ArgumentError, 'Only failed calendar deliveries can be retried here.'
+        raise ArgumentError, "Only failed calendar deliveries can be retried here."
       end
     end
-    back(date: params[:date].presence || event.starts_at.to_date, notice: 'Calendar delivery queued.')
+    back(date: params[:date].presence || event.starts_at.to_date, notice: "Calendar delivery queued.")
   end
 
   def add_meeting
@@ -113,17 +113,17 @@ class Dashboard::SharedCalendarsController < Dashboard::SharedWorkspaceControlle
       unless event.session_room_id?
         site = meeting_sites.find(params.require(:site_id))
         unless LightekSessions::Media.configured?(site)
-          raise ArgumentError, 'Activate video meeting media for this website in Dashboard first.'
+          raise ArgumentError, "Activate video meeting media for this website in Dashboard first."
         end
 
         room = LightekSessions::RoomCreation.call(site: site, actor: current_user, attributes: {
-          name: event.title, kind: 'video', starts_at: event.starts_at.iso8601,
-          duration_minutes: event.meeting_duration_minutes, capacity: [event.guests.count, 1].max
+          name: event.title, kind: "video", starts_at: event.starts_at.iso8601,
+          duration_minutes: event.meeting_duration_minutes, capacity: [ event.guests.count, 1 ].max
         })
         guests = @workspace.roster.where(id: event.guests.select(:user_id)).to_a
         guests.each { |guest| room.members.create!(user: guest) unless room.host?(guest) }
         event.update!(session_room: room)
-        guests.each { |guest| notify(guest, event, 'Video meeting added to your calendar event') }
+        guests.each { |guest| notify(guest, event, "Video meeting added to your calendar event") }
       end
     end
     back(date: event.starts_at.to_date)
@@ -143,10 +143,10 @@ class Dashboard::SharedCalendarsController < Dashboard::SharedWorkspaceControlle
       end
       if event.saved_change_to_starts_at? || event.saved_change_to_ends_at?
         move_meeting!(event) if event.session_room_id?
-        event.guests.update_all(response: 'pending', updated_at: Time.current)
+        event.guests.update_all(response: "pending", updated_at: Time.current)
       end
       @workspace.roster.where(id: event.guests.select(:user_id)).each do |guest|
-        notify(guest, event, 'Shared calendar event updated')
+        notify(guest, event, "Shared calendar event updated")
       end
     end
     back(date: event.starts_at.to_date)
@@ -154,7 +154,7 @@ class Dashboard::SharedCalendarsController < Dashboard::SharedWorkspaceControlle
 
   def respond
     response_value = params.require(:response)
-    raise ArgumentError, 'Choose a valid response.' unless %w[accepted tentative declined].include?(response_value)
+    raise ArgumentError, "Choose a valid response." unless %w[accepted tentative declined].include?(response_value)
 
     event = @calendar.events.scheduled.find(params[:event_id])
     event.with_lock do
@@ -169,8 +169,8 @@ class Dashboard::SharedCalendarsController < Dashboard::SharedWorkspaceControlle
     raise LightekPeople::Access::Denied unless can_manage_event?(event)
 
     live_room_ids = @calendar.with_lock do
-      occurrences = if params[:scope] == 'following' && event.series_key?
-        @calendar.events.scheduled.where(series_key: event.series_key).where('starts_at >= ?', event.starts_at)
+      occurrences = if params[:scope] == "following" && event.series_key?
+        @calendar.events.scheduled.where(series_key: event.series_key).where("starts_at >= ?", event.starts_at)
       else
         @calendar.events.scheduled.where(id: event.id)
       end
@@ -182,7 +182,7 @@ class Dashboard::SharedCalendarsController < Dashboard::SharedWorkspaceControlle
       end
       if cancelled.any?
         recipients = LightekWorkspace::EventGuest.where(event_id: cancelled.map(&:id)).select(:user_id)
-        label = cancelled.one? ? 'Shared calendar event cancelled' : 'Recurring calendar events cancelled'
+        label = cancelled.one? ? "Shared calendar event cancelled" : "Recurring calendar events cancelled"
         @workspace.roster.where(id: recipients).each { |guest| notify(guest, event, label) }
       end
       rooms
@@ -193,18 +193,18 @@ class Dashboard::SharedCalendarsController < Dashboard::SharedWorkspaceControlle
 
   def ics
     event = @calendar.events.scheduled.find(params[:event_id])
-    time = ->(value) { value.utc.strftime('%Y%m%dT%H%M%SZ') }
-    uid = Digest::SHA256.hexdigest([request.host, event.id, event.created_at.to_i].join(':'))
-    lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Lightek//Shared Calendar//EN', 'BEGIN:VEVENT',
+    time = ->(value) { value.utc.strftime("%Y%m%dT%H%M%SZ") }
+    uid = Digest::SHA256.hexdigest([ request.host, event.id, event.created_at.to_i ].join(":"))
+    lines = [ "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Lightek//Shared Calendar//EN", "BEGIN:VEVENT",
       "UID:#{uid}@lightek", "DTSTAMP:#{time.call(event.updated_at)}", "DTSTART:#{time.call(event.starts_at)}",
       "DTEND:#{time.call(event.ends_at)}", "SUMMARY:#{LightekSales::TaskCalendar.escape(event.title)}",
-      "DESCRIPTION:#{LightekSales::TaskCalendar.escape(event.details)}"]
+      "DESCRIPTION:#{LightekSales::TaskCalendar.escape(event.details)}" ]
     if event.meeting_link_available_to?(current_user)
       lines << "URL:#{session_room_url(event.session_room.key)}"
     end
-    lines.concat(['END:VEVENT', 'END:VCALENDAR'])
+    lines.concat([ "END:VEVENT", "END:VCALENDAR" ])
     send_data lines.map { |line| LightekSales::TaskCalendar.fold(line) }.join("\r\n") + "\r\n",
-      filename: 'shared-event.ics', type: 'text/calendar', disposition: 'attachment'
+      filename: "shared-event.ics", type: "text/calendar", disposition: "attachment"
   end
 
   private
@@ -227,8 +227,8 @@ class Dashboard::SharedCalendarsController < Dashboard::SharedWorkspaceControlle
   def move_meeting!(event)
     room = event.session_room
     room.with_lock do
-      unless room.status == 'scheduled' && room.starts_at.future? && event.starts_at.future?
-        raise ArgumentError, 'A video meeting can only be rescheduled before it starts.'
+      unless room.status == "scheduled" && room.starts_at.future? && event.starts_at.future?
+        raise ArgumentError, "A video meeting can only be rescheduled before it starts."
       end
 
       room.resource.update!(duration_minutes: event.meeting_duration_minutes)
@@ -240,8 +240,8 @@ class Dashboard::SharedCalendarsController < Dashboard::SharedWorkspaceControlle
     return unless room
 
     room.with_lock do
-      was_open = room.status == 'open'
-      room.update!(status: 'ended') unless room.status == 'ended'
+      was_open = room.status == "open"
+      room.update!(status: "ended") unless room.status == "ended"
       room.id if was_open
     end
   end
@@ -255,14 +255,14 @@ class Dashboard::SharedCalendarsController < Dashboard::SharedWorkspaceControlle
 
   def busy_events(person, first, last)
     scope = LightekWorkspace::Event.scheduled.where(calendar_id: calendars.select(:id)).during(first, last)
-    guest_events = LightekWorkspace::EventGuest.where(user: person).where.not(response: 'declined').select(:event_id)
+    guest_events = LightekWorkspace::EventGuest.where(user: person).where.not(response: "declined").select(:event_id)
     scope.where(organizer: person).or(scope.where(id: guest_events))
   end
 
   def notify(guest, event, title)
     return unless defined?(DymondDash::Notification)
 
-    DymondDash::Notification.create!(recipient: guest, subject: event, category: 'system', title: title,
+    DymondDash::Notification.create!(recipient: guest, subject: event, category: "system", title: title,
       url: dashboard_shared_calendar_path(@calendar, employer_id: @employer.id, date: event.starts_at.to_date))
   end
 

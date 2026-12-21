@@ -14,7 +14,7 @@ module NevaehIntelligences
         website = site(actor, inputs)
         page = website.pages.create!(title: inputs.fetch("title"), slug: inputs.fetch("slug"), published: false,
           position: website.pages.maximum(:position).to_i + 1)
-        {"site_id" => website.id, "page_id" => page.id}
+        { "site_id" => website.id, "page_id" => page.id }
       when "site.section.add"
         website = site(actor, inputs)
         page = website.pages.find(inputs.fetch("page_id"))
@@ -23,7 +23,7 @@ module NevaehIntelligences
         allowed = definition.fetch("fields").map { |field| field.fetch("name") }
         raise StructuredTicket::Invalid, "Unknown section data fields" if (inputs.fetch("data").keys - allowed).any?
         section = page.sections.create!(kind: inputs.fetch("kind"), data: inputs.fetch("data"), position: page.sections.maximum(:position).to_i + 1)
-        {"site_id" => website.id, "page_id" => page.id, "section_id" => section.id}
+        { "site_id" => website.id, "page_id" => page.id, "section_id" => section.id }
       when "studio.project.create"
         raise StructuredTicket::Invalid, "Studio project permission denied" unless Ability.new(actor).can?(:create, StudioProject)
         Studio::Workers::ProjectCreation.perform("create", inputs.merge("intent_key" => "production", "start_mode_key" => "blank")).deep_stringify_keys

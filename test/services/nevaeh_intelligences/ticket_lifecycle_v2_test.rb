@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "test_helper"
 require "json"
 
@@ -56,7 +57,7 @@ class NevaehTicketLifecycleV2Test < ActiveSupport::TestCase
 
   test "real created hierarchy verifies and resolves once" do
     name = "Lifecycle Proof #{SecureRandom.hex(5)}"
-    result = Studio::Workers::ProjectCreation.perform("create", {"name" => name, "intent_key" => "production", "start_mode_key" => "blank"})
+    result = Studio::Workers::ProjectCreation.perform("create", { "name" => name, "intent_key" => "production", "start_mode_key" => "blank" })
     item = fake_item(status: "done", result: result)
     ticket = ticket_for(item, project_name: name)
     with_work_item(item) do
@@ -75,7 +76,7 @@ class NevaehTicketLifecycleV2Test < ActiveSupport::TestCase
 
   test "a done work item cannot close ticket without a matching output" do
     name = "Expected project #{SecureRandom.hex(5)}"
-    result = Studio::Workers::ProjectCreation.perform("create", {"name" => "Different project", "intent_key" => "production"})
+    result = Studio::Workers::ProjectCreation.perform("create", { "name" => "Different project", "intent_key" => "production" })
     item = fake_item(status: "done", result: result)
     ticket = ticket_for(item, project_name: name)
     with_work_item(item) do
@@ -101,7 +102,7 @@ class NevaehTicketLifecycleV2Test < ActiveSupport::TestCase
   end
 
   test "cannot claim another ticket work item or correlation" do
-    item = fake_item(status: "done", result: {"mutation" => "created"})
+    item = fake_item(status: "done", result: { "mutation" => "created" })
     other = fake_item(status: "done", id: item.id + 1, correlation_id: item.correlation_id)
     ticket = ticket_for(item, project_name: "Wrong item")
     with_work_item(other) do

@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module LightekCommunity
   class Engagement < ApplicationRecord
     self.table_name = "lightek_community_engagements"

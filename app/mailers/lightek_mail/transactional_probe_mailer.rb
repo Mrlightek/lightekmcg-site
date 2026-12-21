@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module LightekMail
   class TransactionalProbeMailer < ApplicationMailer
     layout false

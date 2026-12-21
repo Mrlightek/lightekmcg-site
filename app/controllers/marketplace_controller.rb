@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 class MarketplaceController < ApplicationController
   allow_unauthenticated_access only: %i[index show]
   skip_authorization_check

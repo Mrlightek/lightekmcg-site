@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "uri"
 module Studio
   module Broadcasting
@@ -24,20 +25,20 @@ module Studio
         end
       end
       def url(path, extra = {})
-        query = {platform: application.platform}.merge(application.persisted? ? {application: application.slug} : {}).merge(extra)
+        query = { platform: application.platform }.merge(application.persisted? ? { application: application.slug } : {}).merge(extra)
         "#{@origin}#{path}?#{URI.encode_www_form(query)}"
       end
       def config
-        response = {schema_version: "1.0", platform: application.platform.upcase, application: {
+        response = { schema_version: "1.0", platform: application.platform.upcase, application: {
           id: "com.lightekmcg.#{site.id}.#{application.slug}", name: application.name,
           environment: Rails.env, status: @available ? "published" : "maintenance", minimum_client_version: application.minimum_client_version,
-          revision: revision}, refresh: {configuration_ttl_seconds: @config["configuration_ttl"], screen_ttl_seconds: @config["configuration_ttl"]},
-          endpoints: {home: url("/gatekeeper"), live: url("/gatekeeper/screens/live"), search: url("/gatekeeper/search")},
-          theme: {colors: {background: @config["background"], primary: @config["accent"], focus_border: @config["accent"], text_primary: "#FFFFFF", text_secondary: "#B8B8B8", surface: "#151515", surface_focused: "#252525"},
-            typography: {heading_font: "font:LargeBoldSystemFont", title_font: "font:MediumBoldSystemFont", body_font: "font:MediumSystemFont", caption_font: "font:SmallSystemFont"},
-            dimensions: {screen_width: 1920, screen_height: 1080, safe_margin_horizontal: 90, safe_margin_vertical: 60, card_spacing: 24, row_spacing: 48}},
+          revision: revision }, refresh: { configuration_ttl_seconds: @config["configuration_ttl"], screen_ttl_seconds: @config["configuration_ttl"] },
+          endpoints: { home: url("/gatekeeper"), live: url("/gatekeeper/screens/live"), search: url("/gatekeeper/search") },
+          theme: { colors: { background: @config["background"], primary: @config["accent"], focus_border: @config["accent"], text_primary: "#FFFFFF", text_secondary: "#B8B8B8", surface: "#151515", surface_focused: "#252525" },
+            typography: { heading_font: "font:LargeBoldSystemFont", title_font: "font:MediumBoldSystemFont", body_font: "font:MediumSystemFont", caption_font: "font:SmallSystemFont" },
+            dimensions: { screen_width: 1920, screen_height: 1080, safe_margin_horizontal: 90, safe_margin_vertical: 60, card_spacing: 24, row_spacing: 48 } },
           controls: @config.slice("autoplay", "captions", "search", "live", "catalog"),
-          capabilities: {supported_screen_types: %w[home details search channel player], supported_component_types: %w[hero navigation content_row poster_card landscape_card live_card text], supported_action_types: %w[open_screen open_details play search exit], supported_stream_formats: %w[hls mp4]}}
+          capabilities: { supported_screen_types: %w[home details search channel player], supported_component_types: %w[hero navigation content_row poster_card landscape_card live_card text], supported_action_types: %w[open_screen open_details play search exit], supported_stream_formats: %w[hls mp4] } }
         if @available && application.platform == "roku"
           response[:nielsen] = settings if (settings = Nielsen.roku_configuration(site))
           if viewing_link_available?
@@ -74,41 +75,41 @@ module Studio
         rows << schedule_row if @available && @config["live"] && query.blank?
         rows.compact!
         hero = rows.flat_map { |entry| entry[:items] }.first
-        {schema_version: "1.0", screen: {id: live ? "live" : "home", type: live ? "channel" : "home", title: application.name,
-          background_color: @config["background"], refresh_after_seconds: @config["configuration_ttl"], initial_focus: rows.first&.dig(:id)},
-          navigation: {component_type: "navigation", items: navigation},
-          hero: hero && {component_type: "hero", id: "featured", title: hero[:title], subtitle: @config["welcome_message"], background_image_url: hero[:image_url], actions: [hero[:action]]},
-          rows: rows, metadata: {revision: revision, application_status: @available ? "published" : "maintenance", empty_message: @available ? "No published programming yet." : "This application is off air."}}
+        { schema_version: "1.0", screen: { id: live ? "live" : "home", type: live ? "channel" : "home", title: application.name,
+          background_color: @config["background"], refresh_after_seconds: @config["configuration_ttl"], initial_focus: rows.first&.dig(:id) },
+          navigation: { component_type: "navigation", items: navigation },
+          hero: hero && { component_type: "hero", id: "featured", title: hero[:title], subtitle: @config["welcome_message"], background_image_url: hero[:image_url], actions: [ hero[:action] ] },
+          rows: rows, metadata: { revision: revision, application_status: @available ? "published" : "maintenance", empty_message: @available ? "No published programming yet." : "This application is off air." } }
       end
       def content(id)
         post = posts.find(id)
         item = card(post)
         raise ActiveRecord::RecordNotFound unless item
-        {schema_version: "1.0", screen: {id: "content-#{post.id}", type: "details", title: post.title},
-          details: item.merge(actions: [play_action(post)]), rows: [], metadata: {revision: revision}}
+        { schema_version: "1.0", screen: { id: "content-#{post.id}", type: "details", title: post.title },
+          details: item.merge(actions: [ play_action(post) ]), rows: [], metadata: { revision: revision } }
       end
       private
       def revision = "#{application.lock_version}-#{application.updated_at&.to_i}"
       def navigation
-        items = [{id: "nav-home", label: "Home", action: {type: "open_screen", target: url("/gatekeeper")}}]
-        items << {id: "nav-watch", label: "Live TV", action: {type: "open_screen", target: url("/gatekeeper/screens/live")}} if @config["live"]
+        items = [ { id: "nav-home", label: "Home", action: { type: "open_screen", target: url("/gatekeeper") } } ]
+        items << { id: "nav-watch", label: "Live TV", action: { type: "open_screen", target: url("/gatekeeper/screens/live") } } if @config["live"]
         if viewing_link_available?
-          items << {id: "nav-viewing-link", label: fewer_commercials? ? "Fewer Commercials active" : "Link Fewer Commercials",
-            action: {type: "link_viewing", target: "#{@origin}/api/broadcast/viewing-links/redeem"}}
+          items << { id: "nav-viewing-link", label: fewer_commercials? ? "Fewer Commercials active" : "Link Fewer Commercials",
+            action: { type: "link_viewing", target: "#{@origin}/api/broadcast/viewing-links/redeem" } }
         end
-        items << {id: "nav-search", label: "Search", action: {type: "search", target: url("/gatekeeper/search")}} if @config["search"]
+        items << { id: "nav-search", label: "Search", action: { type: "search", target: url("/gatekeeper/search") } } if @config["search"]
         items
       end
       def row(id, title, items)
-        {component_type: "content_row", id: id, title: title, card_type: "landscape_card", card_width: 420, card_height: 236, items: items}
+        { component_type: "content_row", id: id, title: title, card_type: "landscape_card", card_width: 420, card_height: 236, items: items }
       end
       def card(post)
         action = play_action(post)
         return unless action
         image = post.media.find { |file| file.blob.content_type.start_with?("image/") }
-        {id: post.id.to_s, content_id: post.id.to_s, content_type: post.kind, title: post.title,
+        { id: post.id.to_s, content_id: post.id.to_s, content_type: post.kind, title: post.title,
           description: post.content, is_live: post.kind == "live", image_url: image && "#{@origin}/api/lightek/pwa/posts/#{post.id}/media/#{image.id}",
-          action: {type: "open_details", target: url("/gatekeeper/content/#{post.id}")}}
+          action: { type: "open_details", target: url("/gatekeeper/content/#{post.id}") } }
       end
       def play_action(post)
         if post.kind == "live"
@@ -123,8 +124,8 @@ module Studio
           playback = "#{@origin}/api/lightek/pwa/posts/#{post.id}/media/#{file.id}"
           format = "mp4"
         end
-        {type: "play", id: "play-#{post.id}", label: "Watch", content_id: post.id.to_s, playback_url: playback, stream_format: format,
-          autoplay: @config["autoplay"], captions: @config["captions"]}
+        { type: "play", id: "play-#{post.id}", label: "Watch", content_id: post.id.to_s, playback_url: playback, stream_format: format,
+          autoplay: @config["autoplay"], captions: @config["captions"] }
       end
       def channel_card(channel)
         origin_playback = "#{@origin}#{Audience.path(channel: channel, outlet: site, platform: application.platform)}" if channel.managed_playout?
@@ -134,12 +135,12 @@ module Studio
         else
           origin_playback || channel.playback_url
         end
-        {id: "channel-#{channel.id}", title: channel.name, description: channel.description, image_url: channel.image_url, is_live: true, badge: "LIVE",
+        { id: "channel-#{channel.id}", title: channel.name, description: channel.description, image_url: channel.image_url, is_live: true, badge: "LIVE",
           ownership: ownership_label(channel),
-          action: {type: "play", id: "play-channel-#{channel.id}", label: "Watch live", content_id: "channel-#{channel.id}", playback_url: playback,
+          action: { type: "play", id: "play-channel-#{channel.id}", label: "Watch live", content_id: "channel-#{channel.id}", playback_url: playback,
             fallback_url: (origin_playback if profile && playback != origin_playback),
             measurement_url: ("#{@origin}/watch/tv/measurement/#{channel.id}?#{URI.parse(playback).query}" if origin_playback && playback == origin_playback),
-            stream_format: URI.parse(playback).path.end_with?(".m3u8") ? "hls" : "mp4", captions: @config["captions"], autoplay: @config["autoplay"]}}
+            stream_format: URI.parse(playback).path.end_with?(".m3u8") ? "hls" : "mp4", captions: @config["captions"], autoplay: @config["autoplay"] } }
       end
       def viewing_link_available?
         @viewing_links && application.platform == "roku" && stream_profiles.any? && Studio::Advertising::ViewingOffer.exists?(site: site)

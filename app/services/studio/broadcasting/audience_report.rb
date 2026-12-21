@@ -7,7 +7,7 @@ module Studio
     class AudienceReport
       INPUT_FIELDS = %i[asset_id program episode_title episode_id originator_id full_episode ad_load_type roku_genre].freeze
       AD_TYPES = { "pre_roll" => "preroll", "mid_roll" => "midroll" }.freeze
-      REQUIRED_FIELDS = INPUT_FIELDS - [:originator_id, :roku_genre]
+      REQUIRED_FIELDS = INPUT_FIELDS - [ :originator_id, :roku_genre ]
       HEADERS = %w[utc_day station_id outlet_id channel_id airing_id ad_row platform playback_sessions requested_segments requested_media_seconds].freeze
 
       def self.normalize_metadata(values)
@@ -84,7 +84,7 @@ module Studio
         {
           airing_id: airing.id, channel_id: airing.channel_id, station_site_id: airing.channel.site_id,
           scheduled_utc: airing.starts_at.utc.iso8601, as_aired_utc: (Time.iso8601(started).utc.iso8601 if aired),
-          missing: fields.reject { |field| values[field.to_s].present? }.map(&:to_s) + (aired && measured ? [] : ["measured_airtime"]),
+          missing: fields.reject { |field| values[field.to_s].present? }.map(&:to_s) + (aired && measured ? [] : [ "measured_airtime" ]),
           content: {
             type: "content", assetid: values["asset_id"], program: values["program"], title: values["episode_title"],
             length: 0, airdate: (Time.iso8601(started).utc.strftime("%Y%m%d %H:%M:%S") if aired),

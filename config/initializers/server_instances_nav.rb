@@ -7,6 +7,6 @@ Rails.application.config.after_initialize do
     feature.gem_source = "lightekmcg-site"
     feature.nav_section = :operations
     feature.min_plan = :starter
-    feature.nav_items = [{label: "Servers & Applications", icon: "server", path: "main_app.dashboard_servers_path"}]
+    feature.nav_items = [ { label: "Servers & Applications", icon: "server", path: "main_app.dashboard_servers_path" } ]
   end
 end

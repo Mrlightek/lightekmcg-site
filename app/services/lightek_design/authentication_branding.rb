@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module LightekDesign
   class AuthenticationBranding
     TEXT_KEYS = %w[headline description eyebrow].freeze
@@ -23,7 +24,7 @@ module LightekDesign
       value = tokens[key].to_s
       return value if value.match?(/\A#[0-9a-f]{6}\z/i)
       return "#" + value.delete_prefix("#").chars.map { |char| char * 2 }.join if value.match?(/\A#[0-9a-f]{3}\z/i)
-      {"color_bg" => "#07070a", "color_text" => "#f7f5ef", "color_primary" => "#eab04d", "color_text_muted" => "#aaa6a0"}.fetch(key)
+      { "color_bg" => "#07070a", "color_text" => "#f7f5ef", "color_primary" => "#eab04d", "color_text_muted" => "#aaa6a0" }.fetch(key)
     end
     def font(key)
       Fonts.css_stack(tokens[key], fallback: key == "font_heading" ? "serif" : "sans-serif") || (key == "font_heading" ? "Georgia, serif" : "system-ui, sans-serif")
@@ -48,7 +49,7 @@ module LightekDesign
     def accent_rgb = color("color_primary").delete_prefix("#").scan(/../).map { |n| n.to_i(16) }.join(",")
     def button_text
       components = color("color_primary").delete_prefix("#").scan(/../).map { |n| n.to_i(16) / 255.0 }.map { |n| n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055)**2.4 }
-      luminance = components.zip([0.2126, 0.7152, 0.0722]).sum { |component, weight| component * weight }
+      luminance = components.zip([ 0.2126, 0.7152, 0.0722 ]).sum { |component, weight| component * weight }
       luminance > 0.179 ? "#080808" : "#ffffff"
     end
     def self.save!(site:, values:, logo: nil, background: nil)
@@ -57,14 +58,14 @@ module LightekDesign
       supplied = values.slice(*(COLORS + FONTS)).transform_values { |value| value.to_s.strip }
       supplied.each { |key, value| raise ArgumentError, "Choose a valid color." if COLORS.include?(key) && value.present? && !value.match?(/\A#[0-9a-f]{6}\z/i) }
       supplied.each { |key, value| raise ArgumentError, "Choose a valid font family." if FONTS.include?(key) && value.present? && !Fonts.valid_stack?(value) }
-      uploads = {"logo_url" => logo, "background_url" => background}.compact
+      uploads = { "logo_url" => logo, "background_url" => background }.compact
       uploads.each_value do |file|
         raise ArgumentError, "Choose a PNG, JPEG, GIF or WebP image up to 10 MB." unless file.respond_to?(:tempfile) && file.size.between?(1, 10.megabytes) && %w[image/png image/jpeg image/gif image/webp].include?(Marcel::MimeType.for(file.tempfile, name: file.original_filename))
         file.tempfile.rewind
       end
       images = uploads.transform_values do |file|
         asset = DymondCompute::Storage.ingest(file)
-        {"id" => asset.id, "url" => safe_image_url(asset.url) || raise(ArgumentError, "The uploaded image URL is unavailable.")}
+        { "id" => asset.id, "url" => safe_image_url(asset.url) || raise(ArgumentError, "The uploaded image URL is unavailable.") }
       end
       site.with_lock do
         manifest = site.manifest.to_h.deep_dup

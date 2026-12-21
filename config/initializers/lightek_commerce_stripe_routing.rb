@@ -23,10 +23,10 @@ module LightekCommerceStripeRouting
   private
 
   def commerce_refund_created?(event)
-    return false unless event.type == 'refund.created'
+    return false unless event.type == "refund.created"
 
     metadata = event.data.object.metadata.to_h.stringify_keys
-    metadata['lightek_gift_refund'] == '1' || metadata['lightek_return_refund'].present?
+    metadata["lightek_gift_refund"] == "1" || metadata["lightek_return_refund"].present?
   end
 
   def commerce_checkout?(event)
@@ -34,8 +34,8 @@ module LightekCommerceStripeRouting
       return !LightekCommerce::SubscriptionEvents.metadata(event)["lightek_commerce_order_id"].to_s.empty? ||
         LightekCommerce::Subscription.exists?(processor_reference: LightekCommerce::SubscriptionEvents.reference(event))
     end
-    if event.type == 'payment_intent.succeeded'
-      return event.data.object.metadata.to_h.stringify_keys['lightek_gift_redemption'] == '1'
+    if event.type == "payment_intent.succeeded"
+      return event.data.object.metadata.to_h.stringify_keys["lightek_gift_redemption"] == "1"
     end
     types = %w[checkout.session.completed checkout.session.async_payment_succeeded checkout.session.expired]
     return false unless types.include?(event.type)

@@ -22,7 +22,7 @@ class StudioPipelineRenderJob < ApplicationJob
       end
       File.write(File.join(root, "scene.json"), JSON.generate(operation.manifest))
       runtime.blender!(root, "render_scene.py",
-        ["--manifest", runtime.path(root, "scene.json"), "--out", runtime.path(root, "movie.mp4")], role: :render, timeout: 1800)
+        [ "--manifest", runtime.path(root, "scene.json"), "--out", runtime.path(root, "movie.mp4") ], role: :render, timeout: 1800)
       verify!(root, operation)
       publish!(root, operation, access)
     end
@@ -41,14 +41,14 @@ class StudioPipelineRenderJob < ApplicationJob
 
   def verify!(root, operation)
     runtime = Studio::Pipeline::Runtime
-    args = ["ffprobe", "-v", "error", "-count_frames", "-select_streams", "v:0",
+    args = [ "ffprobe", "-v", "error", "-count_frames", "-select_streams", "v:0",
       "-show_entries", "stream=codec_name,width,height,avg_frame_rate,nb_read_frames", "-of", "json",
-      runtime.path(root, "movie.mp4")]
+      runtime.path(root, "movie.mp4") ]
     stream = JSON.parse(runtime.run!(root, args, role: :render, timeout: 90)).fetch("streams").fetch(0)
     manifest = operation.manifest
     frames = (manifest.fetch("durationSeconds") * manifest.fetch("fps")).round
     unless stream.values_at("codec_name", "width", "height", "avg_frame_rate", "nb_read_frames") ==
-      ["h264", *manifest.fetch("resolution"), "#{manifest.fetch('fps')}/1", frames.to_s]
+      [ "h264", *manifest.fetch("resolution"), "#{manifest.fetch('fps')}/1", frames.to_s ]
       raise ArgumentError, "Rendered video differs from the requested shot"
     end
   end
@@ -60,7 +60,7 @@ class StudioPipelineRenderJob < ApplicationJob
       published = false
       operation.with_lock do
         if operation.status == "running"
-          artifact = operation.artifacts.create!(kind: "video", filename: filename, metadata: {"content_type" => "video/mp4", "byte_size" => blob.byte_size})
+          artifact = operation.artifacts.create!(kind: "video", filename: filename, metadata: { "content_type" => "video/mp4", "byte_size" => blob.byte_size })
           artifact.file.attach(blob)
           operation.update!(status: "completed")
           published = true

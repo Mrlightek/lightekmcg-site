@@ -1,6 +1,6 @@
 require_relative "studio_cpu_pool_checks"
 require "net/http"
-require File.join(ROOT,"app/services/studio/compute/procedural_movie")
+require File.join(ROOT, "app/services/studio/compute/procedural_movie")
 require File.join(ROOT, "lib/middleware/studio_cpu_request_limit")
 ActiveRecord::Schema.define do
   create_table(:cpu_federation_orders) { |t| t.string :status; t.datetime :paid_at; t.datetime :provisioned_at }
@@ -26,7 +26,7 @@ Rails.application.routes.draw do
   get "/api/reservations/federation/studio/cpu/:key", to: "api/studio_compute#status"
   post "/api/reservations/federation/studio/cpu/:key/resume", to: "api/studio_compute#resume"
   post "/api/reservations/federation/studio/cpu/:key/cancel", to: "api/studio_compute#cancel"
-  get "/api/reservations/federation/studio/cpu/:key/files/:filename", to: "api/studio_compute#file", constraints: {filename: /movie\.mp4|scene\.blend|preview\.png/}, format: false
+  get "/api/reservations/federation/studio/cpu/:key/files/:filename", to: "api/studio_compute#file", constraints: { filename: /movie\.mp4|scene\.blend|preview\.png/ }, format: false
 end
 class StudioCpuFederationTest < StudioCpuPoolTest
   StudioCpuPoolTest.instance_methods(false).grep(/^test_/).each { |method| undef_method(method) }
@@ -37,10 +37,10 @@ class StudioCpuFederationTest < StudioCpuPoolTest
     @previous_remote = ENV.to_h.slice("STUDIO_CPU_REMOTE", "STUDIO_CPU_REMOTE_PEERS")
     ENV.delete("STUDIO_CPU_REMOTE")
     @token = "#{SecureRandom.uuid}.#{SecureRandom.hex(32)}"
-    @peer = LightekReservations::Peer.create!(key: @token.split('.').first, token_digest: Digest::SHA256.hexdigest(@token),
+    @peer = LightekReservations::Peer.create!(key: @token.split(".").first, token_digest: Digest::SHA256.hexdigest(@token),
       merchant: @bob, site: @other_site, order: LightekCommerce::Order.create!(status: "fulfilled", paid_at: Time.current, provisioned_at: Time.current))
     ENV["STUDIO_CPU_REMOTE_PEERS"] = @peer.key
-    @site.update!(manifest: {lightek_reservation_federation: {origin: "https://control.example", credential_slug: "test-peer", key: @peer.key}})
+    @site.update!(manifest: { lightek_reservation_federation: { origin: "https://control.example", credential_slug: "test-peer", key: @peer.key } })
     @session = ActionDispatch::Integration::Session.new(StudioCpuRequestLimit.new(Rails.application))
   end
   def teardown
@@ -50,12 +50,12 @@ class StudioCpuFederationTest < StudioCpuPoolTest
   end
   def operation(**values)
     op = super
-    op.update!(manifest: op.manifest.deep_merge("outputs" => {"bundle" => false}))
+    op.update!(manifest: op.manifest.deep_merge("outputs" => { "bundle" => false }))
     op
   end
   def submit(op, key: SecureRandom.hex(24)) = Broker.submit!(peer: @peer, request_key: key, manifest: op.manifest)
   def http(method, path, token: @token, data: nil)
-    @session.public_send(method, path, params: data ? JSON.generate(data) : nil, headers: {"Authorization" => "Bearer #{token}", "Content-Type" => "application/json"})
+    @session.public_send(method, path, params: data ? JSON.generate(data) : nil, headers: { "Authorization" => "Bearer #{token}", "Content-Type" => "application/json" })
     @session.response
   end
   def with_network
@@ -64,66 +64,66 @@ class StudioCpuFederationTest < StudioCpuPoolTest
     session = @session
     adapter = Object.new
     adapter.define_singleton_method(:request) do |request, &block|
-      session.public_send(request.method.downcase, request.path, params: request.body, headers: {"Authorization" => request["Authorization"], "Content-Type" => request["Content-Type"]})
+      session.public_send(request.method.downcase, request.path, params: request.body, headers: { "Authorization" => request["Authorization"], "Content-Type" => request["Content-Type"] })
       response = session.response
       result = Net::HTTPResponse::CODE_TO_OBJ.fetch(response.status.to_s).new("1.1", response.status.to_s, "test")
       result.define_singleton_method(:body) { response.body }
-      result.define_singleton_method(:read_body) { |&chunks| response.body.bytes.each_slice(4096) { |slice| chunks.call(slice.pack('C*')) } }
+      result.define_singleton_method(:read_body) { |&chunks| response.body.bytes.each_slice(4096) { |slice| chunks.call(slice.pack("C*")) } }
       block ? block.call(result) : result
     end
     network = ->(*, **, &block) { block.call(adapter) }
     token = @token
-    vault = ->(**values) { raise "Wrong Vault consumer" unless values[:consumer] == "LightekReservations::Federation::Client"; {"token" => token.dup} }
+    vault = ->(**values) { raise "Wrong Vault consumer" unless values[:consumer] == "LightekReservations::Federation::Client"; { "token" => token.dup } }
     LightekVault::Service.stub(:checkout!, vault) { Net::HTTP.stub(:start, network) { yield } }
   end
   def test_procedural_movie_uses_standard_studio_queue_without_dedicated_workers
     queue=Studio::Compute::Queue
-    params={scene_id:@scene.id,scene_preset:"cube",routing_mode:"standard",request_key:SecureRandom.uuid,
-      procedural_script_params:{camera:"angle",lighting:"soft",motion:"spin"}}
-    operation=queue.stub(:dedicated?,false) do
-      assert_includes Studio::Compute::ProceduralMovie.pools(@site),"standard"
-      Studio::Billing::Quote.stub(:call,->(operation:,**_){operation.update!(cost_quote:{"total_cents"=>125,"currency"=>"USD"})}) do
-        StudioOperation.find(action("render_quote",**params).fetch(:operation_id))
+    params={ scene_id: @scene.id, scene_preset: "cube", routing_mode: "standard", request_key: SecureRandom.uuid,
+      procedural_script_params: { camera: "angle", lighting: "soft", motion: "spin" } }
+    operation=queue.stub(:dedicated?, false) do
+      assert_includes Studio::Compute::ProceduralMovie.pools(@site), "standard"
+      Studio::Billing::Quote.stub(:call, ->(operation:, **_) { operation.update!(cost_quote: { "total_cents"=>125, "currency"=>"USD" }) }) do
+        StudioOperation.find(action("render_quote", **params).fetch(:operation_id))
       end
     end
-    assert_equal "standard",operation.metadata.fetch("cpu_routing_mode")
-    queue.stub(:dedicated?,true) do
+    assert_equal "standard", operation.metadata.fetch("cpu_routing_mode")
+    queue.stub(:dedicated?, true) do
       refute queue.dedicated_for?(operation)
-      assert_equal "studio",queue.name(operation)
+      assert_equal "studio", queue.name(operation)
     end
   end
 
   def test_procedural_movie_quote_persists_the_selected_pool_and_snapshot
     ENV["STUDIO_CPU_REMOTE"]="1"
-    params={scene_id:@scene.id,scene_preset:"cube",routing_mode:"remote",request_key:SecureRandom.uuid,
-      procedural_script_params:{camera:"angle",lighting:"soft",motion:"spin"}}
-    result=Studio::Billing::Quote.stub(:call,->(operation:,**_){operation.update!(cost_quote:{"total_cents"=>125,"currency"=>"USD"})}) do
-      action("render_quote",**params)
+    params={ scene_id: @scene.id, scene_preset: "cube", routing_mode: "remote", request_key: SecureRandom.uuid,
+      procedural_script_params: { camera: "angle", lighting: "soft", motion: "spin" } }
+    result=Studio::Billing::Quote.stub(:call, ->(operation:, **_) { operation.update!(cost_quote: { "total_cents"=>125, "currency"=>"USD" }) }) do
+      action("render_quote", **params)
     end
-    assert_equal result,action("render_quote",**params)
+    assert_equal result, action("render_quote", **params)
     operation=StudioOperation.find(result.fetch(:operation_id))
-    assert_equal "build_scene",operation.operation_type
+    assert_equal "build_scene", operation.operation_type
     assert Studio::Compute::Federation::Dispatch.enabled?(operation)
-    assert_equal operation.manifest,Contract.validate!(operation.manifest)
-    assert_equal [512,288,120],operation.manifest.dig("scene","settings").values_at("resolution_x","resolution_y","frame_end")
-    assert_equal [0,0,360],operation.manifest.dig("scene","objects",0,"definition","animation","frames",2,"rotation")
-    assert_raises(ArgumentError){action("render_quote",**params.merge(routing_mode:"local"))}
-    operation.update!(metadata:operation.metadata.merge("cpu_routing_mode"=>"local"))
+    assert_equal operation.manifest, Contract.validate!(operation.manifest)
+    assert_equal [ 512, 288, 120 ], operation.manifest.dig("scene", "settings").values_at("resolution_x", "resolution_y", "frame_end")
+    assert_equal [ 0, 0, 360 ], operation.manifest.dig("scene", "objects", 0, "definition", "animation", "frames", 2, "rotation")
+    assert_raises(ArgumentError) { action("render_quote", **params.merge(routing_mode: "local")) }
+    operation.update!(metadata: operation.metadata.merge("cpu_routing_mode"=>"local"))
     refute Studio::Compute::Federation::Dispatch.enabled?(operation)
   end
 
   def test_peer_authentication_grant_and_resource_isolation_are_enforced_over_http
     op = operation(status: "pending")
-    response = http(:post, "/api/reservations/federation/studio/cpu", token: "wrong", data: {key: SecureRandom.hex(24), manifest: op.manifest})
+    response = http(:post, "/api/reservations/federation/studio/cpu", token: "wrong", data: { key: SecureRandom.hex(24), manifest: op.manifest })
     assert_equal 401, response.status
     ENV["STUDIO_CPU_REMOTE_PEERS"] = ""
-    response = http(:post, "/api/reservations/federation/studio/cpu", data: {key: SecureRandom.hex(24), manifest: op.manifest})
+    response = http(:post, "/api/reservations/federation/studio/cpu", data: { key: SecureRandom.hex(24), manifest: op.manifest })
     assert_equal 422, response.status
     assert_empty StudioRemoteRender.all
     ENV["STUDIO_CPU_REMOTE_PEERS"] = @peer.key
     row = submit(op)
     second_token = "#{SecureRandom.uuid}.#{SecureRandom.hex(32)}"
-    second = LightekReservations::Peer.create!(key: second_token.split('.').first, token_digest: Digest::SHA256.hexdigest(second_token), merchant: @alice, site: @site, order: @peer.order)
+    second = LightekReservations::Peer.create!(key: second_token.split(".").first, token_digest: Digest::SHA256.hexdigest(second_token), merchant: @alice, site: @site, order: @peer.order)
     ENV["STUDIO_CPU_REMOTE_PEERS"] += ",#{second.key}"
     assert_equal 404, http(:get, "/api/reservations/federation/studio/cpu/#{row.request_key}", token: second_token).status
     @peer.update!(enabled: false)
@@ -170,7 +170,7 @@ class StudioCpuFederationTest < StudioCpuPoolTest
     Rails.env.stub(:production?, true) do
       assert_equal 426, http(:post, "/api/reservations/federation/studio/cpu", data: {}).status
     end
-    response = http(:post, "/api/reservations/federation/studio/cpu", data: {padding: "x" * (1.megabyte + 1)})
+    response = http(:post, "/api/reservations/federation/studio/cpu", data: { padding: "x" * (1.megabyte + 1) })
     assert_equal 413, response.status
     assert_empty StudioRemoteRender.all
   end
@@ -189,7 +189,7 @@ class StudioCpuFederationTest < StudioCpuPoolTest
     with_network { ExecuteStudioOperationJob.perform_now(op.id) }
     ENV.delete("STUDIO_CPU_REMOTE")
     assert Studio::Compute::Federation::Dispatch.enabled?(op.reload)
-    @site.update!(manifest: @site.manifest.deep_merge("lightek_reservation_federation" => {"origin" => "https://other.example"}))
+    @site.update!(manifest: @site.manifest.deep_merge("lightek_reservation_federation" => { "origin" => "https://other.example" }))
     assert_raises(ArgumentError) { ExecuteStudioOperationJob.perform_now(op.id) }
     assert_equal 1, StudioRemoteRender.count
     assert_equal "failed", op.reload.status
@@ -234,7 +234,7 @@ class StudioCpuFederationTest < StudioCpuPoolTest
     middleware = StudioCpuRequestLimit.new(->(_) { flunk "Oversized body reached Rails" })
     status, = middleware.call("PATH_INFO" => "/api/reservations/federation/studio/cpu", "rack.input" => input)
     assert_equal 413, status
-    assert_equal [1.megabyte + 1], reads
+    assert_equal [ 1.megabyte + 1 ], reads
   end
   def test_contract_rejects_paths_native_sources_unsupported_controls_and_unbounded_frames
     op = operation
@@ -243,8 +243,8 @@ class StudioCpuFederationTest < StudioCpuPoolTest
       ->(m) { m["scene"]["settings"]["native_blender_asset_id"] = 123 },
       ->(m) { m["scene"]["settings"]["frame_end"] = 2401 },
       ->(m) { m["scene"]["settings"]["resolution_x"] = 1920 },
-      ->(m) { m["scene"]["objects"] = [{"name" => "Imported", "type" => "imported_asset", "definition" => {"asset_path" => "/etc/passwd"}}] },
-      ->(m) { m["scene"]["objects"] = [{"name" => "Cube", "type" => "cube", "definition" => {"authoring_commands" => []}}] }
+      ->(m) { m["scene"]["objects"] = [ { "name" => "Imported", "type" => "imported_asset", "definition" => { "asset_path" => "/etc/passwd" } } ] },
+      ->(m) { m["scene"]["objects"] = [ { "name" => "Cube", "type" => "cube", "definition" => { "authoring_commands" => [] } } ] }
     ]
     variants.each { |change| manifest = op.manifest.deep_dup; change.call(manifest); assert_raises(ArgumentError) { Contract.validate!(manifest) } }
     assert_empty StudioRemoteRender.all
@@ -296,12 +296,12 @@ class StudioCpuFederationTest < StudioCpuPoolTest
     assert_equal "failed", op.reload.status
     key = op.metadata.fetch("remote_cpu").fetch("key")
     row = StudioRemoteRender.find_by!(request_key: key)
-    count = ActiveJob::Base.queue_adapter.enqueued_jobs.count { |job| job[:args] == [row.studio_operation_id] }
+    count = ActiveJob::Base.queue_adapter.enqueued_jobs.count { |job| job[:args] == [ row.studio_operation_id ] }
     action("render_resume", operation_id: op.id)
     with_network { ExecuteStudioOperationJob.perform_now(op.id) }
     assert_equal key, op.reload.metadata.dig("remote_cpu", "key")
     assert_equal 1, StudioRemoteRender.count
-    assert_equal count, ActiveJob::Base.queue_adapter.enqueued_jobs.count { |job| job[:args] == [row.studio_operation_id] }
+    assert_equal count, ActiveJob::Base.queue_adapter.enqueued_jobs.count { |job| job[:args] == [ row.studio_operation_id ] }
     assert_equal 1, DymondBank::Transaction.where(payable: op).count
   end
   def test_cancelled_client_poll_cancels_its_central_attempt
@@ -317,11 +317,11 @@ class StudioCpuFederationTest < StudioCpuPoolTest
     op = operation(status: "pending")
     ENV["STUDIO_CPU_REMOTE"] = "1"
     key = SecureRandom.hex(24)
-    op.update!(metadata: {"remote_cpu" => {"key" => key, "status" => "running"}})
+    op.update!(metadata: { "remote_cpu" => { "key" => key, "status" => "running" } })
     data = "movie bytes"
     client = Object.new
-    client.define_singleton_method(:request) { |*args, **options| {"key" => key, "status" => "completed", "files" => [{"filename" => "movie.mp4", "bytes" => data.bytesize, "sha256" => Digest::SHA256.hexdigest(data)}]} }
-    client.define_singleton_method(:download_cpu_file) { |io:, **| io.write("wrong bytes"); {"bytes" => 11, "sha256" => Digest::SHA256.hexdigest("wrong bytes")} }
+    client.define_singleton_method(:request) { |*args, **options| { "key" => key, "status" => "completed", "files" => [ { "filename" => "movie.mp4", "bytes" => data.bytesize, "sha256" => Digest::SHA256.hexdigest(data) } ] } }
+    client.define_singleton_method(:download_cpu_file) { |io:, **| io.write("wrong bytes"); { "bytes" => 11, "sha256" => Digest::SHA256.hexdigest("wrong bytes") } }
     Studio::Compute::Federation::Dispatch.stub(:client, client) do
       assert_raises(ArgumentError) { ExecuteStudioOperationJob.perform_now(op.id) }
     end
@@ -330,7 +330,7 @@ class StudioCpuFederationTest < StudioCpuPoolTest
   end
   def test_real_cross_installation_protocol_returns_verified_movie_to_original_paid_operation
     skip "Set LIGHTEK_TEST_BLENDER=1" unless ENV["LIGHTEK_TEST_BLENDER"] == "1"
-    @scene.scene_objects.create!(name: "Procedural cube", object_type: "cube", definition: {location: [0,0,0], rotation: [0,0,0], scale: [1,1,1]})
+    @scene.scene_objects.create!(name: "Procedural cube", object_type: "cube", definition: { location: [ 0, 0, 0 ], rotation: [ 0, 0, 0 ], scale: [ 1, 1, 1 ] })
     op = operation(status: "pending")
     ENV["STUDIO_CPU_REMOTE"] = "1"
     with_network { ExecuteStudioOperationJob.perform_now(op.id) }

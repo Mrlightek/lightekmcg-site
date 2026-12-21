@@ -69,8 +69,8 @@ class ItServicesRemoteSupportFilesTest < ActiveSupport::TestCase
     ScreenShare.end!(@room, @customer_login)
     assert_raises(Gatekeeper::ItRemoteSupportPolicy::Denied) { Files.download!(@room, @customer_login, accepted.id) }
     Files.scan!(offered)
-    assert_equal ["cancelled", "cancelled"], @room.transfers.order(:id).pluck(:state)
-    assert_equal [nil, nil], @room.transfers.order(:id).pluck(:payload)
+    assert_equal [ "cancelled", "cancelled" ], @room.transfers.order(:id).pluck(:state)
+    assert_equal [ nil, nil ], @room.transfers.order(:id).pluck(:payload)
   end
 
   test "post-scan tampering cannot deliver bytes" do

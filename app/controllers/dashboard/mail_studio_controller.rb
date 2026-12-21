@@ -22,10 +22,9 @@ class Dashboard::MailStudioController < DymondDash::ApplicationController
     @templates = @account.templates.order(:name)
     @messages = LightekMail::Search.apply(LightekMail::MessageFolder.scope(@account, @folder), params[:q])
     @result_count = @messages.count
-    @page = params[:page].to_i.clamp(1, [(@result_count / 40.0).ceil, 1].max)
+    @page = params[:page].to_i.clamp(1, [ (@result_count / 40.0).ceil, 1 ].max)
     @messages = @messages.order(created_at: :desc, id: :desc).offset((@page - 1) * 40).limit(40).with_attached_attachments
     @settings = params[:view] == "settings"
-
   end
 
   def check_receiving
@@ -35,9 +34,9 @@ class Dashboard::MailStudioController < DymondDash::ApplicationController
   end
 
   def create_domain
-    branded_only = LightekMail::Account.mailboxes.where(user: current_user, brand_member: true).exists? && !current_user.can_access_feature?('mail')
-    if branded_only && !LightekPwa::Purchase.where(user: current_user, plan_key: 'business').any?(&:entitled?)
-      raise LightekMail::Access::Denied, 'Custom-domain mail requires Business / Agency. Your Lightek inbox remains available.'
+    branded_only = LightekMail::Account.mailboxes.where(user: current_user, brand_member: true).exists? && !current_user.can_access_feature?("mail")
+    if branded_only && !LightekPwa::Purchase.where(user: current_user, plan_key: "business").any?(&:entitled?)
+      raise LightekMail::Access::Denied, "Custom-domain mail requires Business / Agency. Your Lightek inbox remains available."
     end
     LightekMail::Domain.create!(user: current_user, name: params[:name])
     redirect_to dashboard_mail_path, notice: "Domain added. Publish its ownership TXT record, then verify."
@@ -52,8 +51,8 @@ class Dashboard::MailStudioController < DymondDash::ApplicationController
   def create_account
     domain = LightekMail::Access.domains(current_user).find(params[:domain_id])
     account = LightekMail::MailboxManagement.create!(user: current_user, domain: domain, local_part: params[:local_part], display_name: params[:display_name])
-    account.templates.create!(name: "Thank you / acknowledgment", subject: "We received your message", document: {heading: "Thanks for reaching out.", body: "Hi {{name}},\n\nWe received your message about {{subject}}. Our team will get back to you shortly.", footer: account.display_name})
-    account.templates.create!(name: "Away / vacation", subject: "Thanks — I’m currently away", document: {heading: "I’m away from my inbox.", body: "Hi {{name}},\n\nThank you for your message. I’ll respond when I return. For urgent requests, please use our usual support channel.", footer: account.display_name})
+    account.templates.create!(name: "Thank you / acknowledgment", subject: "We received your message", document: { heading: "Thanks for reaching out.", body: "Hi {{name}},\n\nWe received your message about {{subject}}. Our team will get back to you shortly.", footer: account.display_name })
+    account.templates.create!(name: "Away / vacation", subject: "Thanks — I’m currently away", document: { heading: "I’m away from my inbox.", body: "Hi {{name}},\n\nThank you for your message. I’ll respond when I return. For urgent requests, please use our usual support channel.", footer: account.display_name })
     redirect_to dashboard_mail_path(account_id: account.id), notice: "Mailbox created, sending paused until the mail administrator enables it."
   end
 
@@ -137,7 +136,7 @@ class Dashboard::MailStudioController < DymondDash::ApplicationController
         @message.calendar_notice["attendee"] == @account.address
       @calendar_notice = @message.calendar_notice
       @calendar_invitation = LightekMail::CalendarInvitation.for_notice(@account, @calendar_notice)
-      version = [@calendar_notice.fetch("sequence"), Time.iso8601(@calendar_notice.fetch("stamp"))]
+      version = [ @calendar_notice.fetch("sequence"), Time.iso8601(@calendar_notice.fetch("stamp")) ]
       @calendar_notice_superseded = @calendar_invitation && @calendar_invitation.source_message_id != @message.id &&
         (@calendar_invitation.version <=> version) >= 0
     end
@@ -191,8 +190,8 @@ class Dashboard::MailStudioController < DymondDash::ApplicationController
   def bulk_messages
     ids = Array(params[:message_ids]).map(&:to_s).reject(&:blank?).uniq
     raise ArgumentError, "Select between 1 and 100 messages." unless ids.size.between?(1, 100)
-    changes = {"archive" => {archived: true}, "inbox" => {archived: false, trashed: false, junk: false}, "spam" => {junk: true, archived: false}, "not_spam" => {junk: false, archived: false}, "trash" => {trashed: true},
-      "read" => {read_at: Time.current}, "unread" => {read_at: nil}, "star" => {starred: true}, "unstar" => {starred: false}}.fetch(params[:operation].to_s) { raise ArgumentError, "Choose a message action." }
+    changes = { "archive" => { archived: true }, "inbox" => { archived: false, trashed: false, junk: false }, "spam" => { junk: true, archived: false }, "not_spam" => { junk: false, archived: false }, "trash" => { trashed: true },
+      "read" => { read_at: Time.current }, "unread" => { read_at: nil }, "star" => { starred: true }, "unstar" => { starred: false } }.fetch(params[:operation].to_s) { raise ArgumentError, "Choose a message action." }
     previous = []
     @account.with_lock do
       records = @account.messages.where(id: ids).lock.to_a
@@ -201,11 +200,11 @@ class Dashboard::MailStudioController < DymondDash::ApplicationController
         raise ArgumentError, "Junk actions apply to received messages."
       end
       records.each do |record|
-        previous << {id: record.id, before: record.attributes.slice(*changes.keys.map(&:to_s))}
+        previous << { id: record.id, before: record.attributes.slice(*changes.keys.map(&:to_s)) }
         record.update!(changes)
       end
     end
-    payload = Base64.strict_encode64(Zlib::Deflate.deflate({account: @account.id, changes: changes, records: previous}.to_json))
+    payload = Base64.strict_encode64(Zlib::Deflate.deflate({ account: @account.id, changes: changes, records: previous }.to_json))
     token = Rails.application.message_verifier("mail-undo").generate(payload, expires_in: 10.minutes)
     flash[:mail_undo] = token
     redirect_to dashboard_mail_path(account_id: @account.id, folder: params[:folder], q: params[:q]), notice: "Updated #{ids.size} #{ids.size == 1 ? 'message' : 'messages'}."
@@ -248,12 +247,12 @@ class Dashboard::MailStudioController < DymondDash::ApplicationController
   end
 
   def edit_template
-    @template = params[:id] ? @account.templates.find(params[:id]) : @account.templates.new(name: "New email template", subject: "Hello {{name}}", document: {"heading" => "A message from our team", "body" => "Hi {{name}},\n\nWrite your message here.", "color" => "#284f40"})
+    @template = params[:id] ? @account.templates.find(params[:id]) : @account.templates.new(name: "New email template", subject: "Hello {{name}}", document: { "heading" => "A message from our team", "body" => "Hi {{name}},\n\nWrite your message here.", "color" => "#284f40" })
   end
 
   def export_template
     template = @account.templates.find(params[:id])
-    content = LightekMail::TemplateRenderer.render(template.document, LightekMail::TemplateRenderer::VARIABLES.to_h { |key| [key, "{{#{key}}}"] })
+    content = LightekMail::TemplateRenderer.render(template.document, LightekMail::TemplateRenderer::VARIABLES.to_h { |key| [ key, "{{#{key}}}" ] })
     part = params[:part] == "text" ? :text : :html
     send_data content.fetch(part), type: "application/octet-stream", disposition: "attachment", filename: "lightek-email-#{template.id}.#{part == :text ? 'txt' : 'html'}"
   end
@@ -268,7 +267,7 @@ class Dashboard::MailStudioController < DymondDash::ApplicationController
 
   def preview_template
     document = template_document
-    render json: LightekMail::TemplateRenderer.render(document, {"name" => "Tiff", "email" => "preview@example.test", "company" => @account.display_name, "subject" => "Your recent message"})
+    render json: LightekMail::TemplateRenderer.render(document, { "name" => "Tiff", "email" => "preview@example.test", "company" => @account.display_name, "subject" => "Your recent message" })
   end
 
   private
@@ -317,7 +316,7 @@ class Dashboard::MailStudioController < DymondDash::ApplicationController
       flash.now[:alert] = @compose_error
       render :compose, status: :unprocessable_entity, layout: params[:workspace] == "1" ? false : nil
     elsif request.format.json?
-      render json: {error: text}, status: :unprocessable_entity
+      render json: { error: text }, status: :unprocessable_entity
     else
       redirect_to dashboard_mail_path(account_id: @account&.id), alert: text, status: :see_other
     end

@@ -19,9 +19,9 @@ module ItServices
       response = Timeout.timeout(8) do
         Socket.tcp("127.0.0.1", configured_port, connect_timeout: 2) do |socket|
           socket.write("zINSTREAM\0")
-          socket.write([bytes.bytesize].pack("N"))
+          socket.write([ bytes.bytesize ].pack("N"))
           socket.write(bytes)
-          socket.write([0].pack("N"))
+          socket.write([ 0 ].pack("N"))
           socket.gets("\0", 1024)
         end
       end

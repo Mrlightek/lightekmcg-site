@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 namespace :lightek do
   namespace :site_binding do
     desc "Verify the release domain maps to a real website and its PWA"

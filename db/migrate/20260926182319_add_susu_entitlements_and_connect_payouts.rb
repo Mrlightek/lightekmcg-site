@@ -10,7 +10,7 @@ class AddSusuEntitlementsAndConnectPayouts < ActiveRecord::Migration[8.0]
       t.timestamps
     end
 
-    add_index :user_feature_entitlements, [:user_id, :feature_slug], unique: true,
+    add_index :user_feature_entitlements, [ :user_id, :feature_slug ], unique: true,
               name: "idx_user_feature_entitlements_unique"
 
     add_column :users, :stripe_connect_account_id, :string

@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 # Run with: bundle exec rails runner script/lightek/rebuild_paid_instance.rb
 # Recover the already-paid order in the authoritative production control plane.
 # Active resources are reused. Only provider-confirmed deletions are reconciled.

@@ -32,7 +32,7 @@ module LightekWorkspace
         _, entry_id, kind = by_id.fetch(file_id)
         Match.new(entry_id: entry_id, name: title, kind: kind, version: version, date: date, file_id: file_id, revision_id: id)
       end)
-      rows.sort_by { |item| [item.date, item.entry_id, item.version || -1] }.reverse.first(LIMIT + 1)
+      rows.sort_by { |item| [ item.date, item.entry_id, item.version || -1 ] }.reverse.first(LIMIT + 1)
     end
 
     def export(matches, matter:)
@@ -40,7 +40,7 @@ module LightekWorkspace
       raise ArgumentError, "Narrow the search to at most #{LIMIT} results before exporting." if matches.size > LIMIT
 
       bytes = 0
-      manifest = {matter_id: matter.id, drive_id: @drive.id, drive_name: @drive.name, exported_at: Time.current.iso8601, files: []}
+      manifest = { matter_id: matter.id, drive_id: @drive.id, drive_name: @drive.name, exported_at: Time.current.iso8601, files: [] }
       archive = Zip::OutputStream.write_buffer do |zip|
         matches.each do |item|
           entry = @drive.entries.find(item.entry_id)
@@ -51,7 +51,7 @@ module LightekWorkspace
             path = "#{prefix}/version-#{item.version}.json"
             zip.put_next_entry(path)
             zip.write(payload)
-            file = {path: path, sha256: Digest::SHA256.hexdigest(payload)}
+            file = { path: path, sha256: Digest::SHA256.hexdigest(payload) }
           else
             raise ArgumentError, "An upload is unavailable. No export was produced." unless entry.upload.attached?
 
@@ -100,8 +100,8 @@ module LightekWorkspace
       raise ActiveRecord::RecordNotFound unless file&.id == item.file_id
 
       record = item.revision_id ? LightekOffice::Changes.revisions(file).find(item.revision_id) : file
-      {title: record.title, content: record.content, rich_text: record.rich_text?, kind: file.kind, version: item.version,
-        editor: item.revision_id ? record.editor_name : LightekOffice::Changes.editor(file)}.to_json
+      { title: record.title, content: record.content, rich_text: record.rich_text?, kind: file.kind, version: item.version,
+        editor: item.revision_id ? record.editor_name : LightekOffice::Changes.editor(file) }.to_json
     end
   end
 end

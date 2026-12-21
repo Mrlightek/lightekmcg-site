@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "test_helper"
 
 class NevaehWorkOrderExecutionGuardTest < ActiveSupport::TestCase
@@ -23,8 +24,8 @@ class NevaehWorkOrderExecutionGuardTest < ActiveSupport::TestCase
     NevaehIntelligences::WorkOrder.template.merge(
       "execution_policy" => NevaehIntelligences::WorkOrder.template.fetch("execution_policy").merge("environment" => Rails.env),
       "objective" => "Create Studio project",
-      "inputs" => {"name" => "Guard Proof"},
-      "acceptance_criteria" => ["Persist project, production, scene"]
+      "inputs" => { "name" => "Guard Proof" },
+      "acceptance_criteria" => [ "Persist project, production, scene" ]
     )
   end
 
@@ -45,7 +46,7 @@ class NevaehWorkOrderExecutionGuardTest < ActiveSupport::TestCase
   test "dispatch blocks mismatched environment" do
     t = ticket
     values = order
-    values["execution_policy"] = {"environment" => Rails.env.test? ? "development" : "test", "approval" => "approved"}
+    values["execution_policy"] = { "environment" => Rails.env.test? ? "development" : "test", "approval" => "approved" }
     NevaehIntelligences::WorkOrder.attach!(ticket: t, attributes: values)
     actor = execution_actor
     assert_raises(NevaehIntelligences::WorkOrder::Invalid) do
@@ -60,8 +61,8 @@ class NevaehWorkOrderExecutionGuardTest < ActiveSupport::TestCase
     actor = execution_actor
     dispatch = NevaehIntelligences::Dispatch
     original = dispatch.method(:call)
-    dispatch.define_singleton_method(:call) { |**_args| {"work_item_id" => 928137, "correlation_id" => "guard-proof"} }
-    NevaehIntelligences::TicketExecution.dispatch!(ticket: t, actor: actor, payload: {name: "Guard Proof"})
+    dispatch.define_singleton_method(:call) { |**_args| { "work_item_id" => 928137, "correlation_id" => "guard-proof" } }
+    NevaehIntelligences::TicketExecution.dispatch!(ticket: t, actor: actor, payload: { name: "Guard Proof" })
     assert_equal 928137, t.reload.extra_fields.dig("nevaeh", "work_item_id")
     assert_equal "in_progress", t.status
     assert_equal "nevaeh_dispatched", t.events.order(:id).last.action

@@ -47,7 +47,7 @@ module Gatekeeper
           body_json = body ? JSON.generate(body) : ""
           timestamp = Time.now.to_i
           url = "#{base_url}#{path}"
-          material = [creds[:application_secret], creds[:consumer_key], method.to_s.upcase, url, body_json, timestamp].join("+")
+          material = [ creds[:application_secret], creds[:consumer_key], method.to_s.upcase, url, body_json, timestamp ].join("+")
           signature = "$1$#{Digest::SHA1.hexdigest(material)}"
           headers = {
             "X-Ovh-Application" => creds[:application_key],

@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "net/http"
 require "json"
 require "uri"
@@ -15,7 +16,7 @@ module LightekMarketing
         requested_by: "lightek_marketing/tiktok_oauth")
       key, secret = data.values_at("client_key", "client_secret")
       raise Error, "TikTok OAuth app credentials are incomplete" if key.blank? || secret.blank?
-      [key, secret]
+      [ key, secret ]
     end
 
     def self.authorize_url(state:, redirect_uri:)

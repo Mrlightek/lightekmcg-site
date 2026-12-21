@@ -4,12 +4,12 @@ module Studio
       # Registry introspection has no result schema. These paths are verified against the CLI replies.
       PATHS = {
         "photocraft" => {
-          "layer.new.layer" => {"layer" => ["layer"]},
-          "layer.new.group" => {"layer" => ["layer"]}
+          "layer.new.layer" => { "layer" => [ "layer" ] },
+          "layer.new.group" => { "layer" => [ "layer" ] }
         },
         "effectcraft" => {
-          "comp.new" => {"comp" => ["comp"]},
-          "layer.newSolid" => {"layer" => ["layer"]}
+          "comp.new" => { "comp" => [ "comp" ] },
+          "layer.newSolid" => { "layer" => [ "layer" ] }
         }
       }.freeze
 

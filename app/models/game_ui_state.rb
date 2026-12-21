@@ -1,6 +1,6 @@
 # app/models/game_ui_state.rb
 class GameUiState
-  attr_accessor :ai_emotion, :ai_integrity, :game_mode, :danger_level, 
+  attr_accessor :ai_emotion, :ai_integrity, :game_mode, :danger_level,
                 :dialogue_mode, :suggested_intents, :custom_theme_override
 
   # Allowed Enum-like states

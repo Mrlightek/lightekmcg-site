@@ -28,7 +28,7 @@ namespace :studio do
           raise ArgumentError, "Unavailable or oversized asset file #{name}"
         end
 
-        [name, Base64.strict_encode64(path.binread)]
+        [ name, Base64.strict_encode64(path.binread) ]
       end
       result = Studio::Workers::Workspace.perform("library_resources",
         user_id: user_id, site_id: site_id, action: "import_still", manifest: record.except("base_dir"), files: files)

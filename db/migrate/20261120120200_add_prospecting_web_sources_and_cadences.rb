@@ -10,7 +10,7 @@ class AddProspectingWebSourcesAndCadences < ActiveRecord::Migration[8.0]
       where: 'web_profile_url IS NOT NULL', name: 'idx_sales_prospect_web_profile'
 
     create_table :lightek_sales_prospecting_cadences do |t|
-      t.references :site, null: false, foreign_key: {to_table: :dymond_site_sites}
+      t.references :site, null: false, foreign_key: { to_table: :dymond_site_sites }
       t.string :name, null: false
       t.json :steps, null: false
       t.timestamps

@@ -14,7 +14,7 @@ class Dashboard::AgencyPortfoliosController < Dashboard::CommerceBaseController
   def preview
     @page = @site.pages.find_by!(slug: params.require(:slug))
     portfolio = LightekDesign::AgencyPortfolio
-    @record = @page.sections.where(kind: [portfolio::INDEX_KIND, portfolio::CASE_KIND]).order(:position, :id).first!
+    @record = @page.sections.where(kind: [ portfolio::INDEX_KIND, portfolio::CASE_KIND ]).order(:position, :id).first!
     response.set_header("Cache-Control", "private, no-store")
     response.set_header("X-Robots-Tag", "noindex, nofollow")
     render :preview, layout: false

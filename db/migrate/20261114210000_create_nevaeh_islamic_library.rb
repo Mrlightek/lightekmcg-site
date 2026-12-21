@@ -1,9 +1,10 @@
 # frozen_string_literal: true
+
 class CreateNevaehIslamicLibrary < ActiveRecord::Migration[8.0]
   def change
     create_table :nevaeh_islamic_sources do |t|
-      t.references :creator, null: false, foreign_key: {to_table: :users}
-      t.references :reviewer, foreign_key: {to_table: :users}
+      t.references :creator, null: false, foreign_key: { to_table: :users }
+      t.references :reviewer, foreign_key: { to_table: :users }
       t.datetime :reviewed_at
       t.string :name, null: false
       t.string :kind, null: false
@@ -23,7 +24,7 @@ class CreateNevaehIslamicLibrary < ActiveRecord::Migration[8.0]
     end
     add_index :nevaeh_islamic_sources, :sha256, unique: true
     create_table :nevaeh_islamic_passages do |t|
-      t.references :nevaeh_islamic_source, null: false, foreign_key: true, index: {name: 'idx_islamic_passage_source'}
+      t.references :nevaeh_islamic_source, null: false, foreign_key: true, index: { name: 'idx_islamic_passage_source' }
       t.string :reference, null: false
       t.text :body, null: false
       t.jsonb :assessments, null: false, default: []
@@ -31,6 +32,6 @@ class CreateNevaehIslamicLibrary < ActiveRecord::Migration[8.0]
       t.string :sha256, null: false
       t.timestamps
     end
-    add_index :nevaeh_islamic_passages, [:nevaeh_islamic_source_id, :reference], unique: true, name: 'idx_islamic_passage_reference'
+    add_index :nevaeh_islamic_passages, [ :nevaeh_islamic_source_id, :reference ], unique: true, name: 'idx_islamic_passage_reference'
   end
 end

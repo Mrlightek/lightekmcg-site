@@ -16,7 +16,7 @@ module Gatekeeper
     # service here. Website-owner credentials never configure DNS management.
     def self.service_for!(hostname:)
       zone, name = target_for!(hostname: hostname)
-      [Godaddy::DnsService.new(zone: zone), name]
+      [ Godaddy::DnsService.new(zone: zone), name ]
     end
 
     def self.target_for!(hostname:)
@@ -28,7 +28,7 @@ module Gatekeeper
       name = host.delete_suffix(".#{zone}")
       raise ArgumentError, "Invalid DNS record name" unless name.match?(/\A[a-z0-9-]+(?:\.[a-z0-9-]+)*\z/)
 
-      [zone, name]
+      [ zone, name ]
     end
 
     def self.preflight!(hostname:)
@@ -47,7 +47,7 @@ module Gatekeeper
       # The provisioning secret is for the website owner, not DNS administration.
       if expected_target
         zone, name = target_for!(hostname: host)
-        raise Conflict, "Staging DNS target changed" unless expected_target == [zone, name]
+        raise Conflict, "Staging DNS target changed" unless expected_target == [ zone, name ]
 
         dns = Godaddy::DnsService.new(zone: zone)
       else

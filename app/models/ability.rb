@@ -48,12 +48,12 @@ class Ability
 
     # Members can record their contribution for the active cycle
     can :contribute, SusuGroup do |susu|
-      susu.active? && 
-        susu.members.include?(user) && 
+      susu.active? &&
+        susu.members.include?(user) &&
         !susu.contributed_for_current_cycle?(user)
     end
 
     # Group creator/organizer permissions
-    can [:update, :destroy, :start], SusuGroup, organizer_id: user.id, status: "draft"
+    can [ :update, :destroy, :start ], SusuGroup, organizer_id: user.id, status: "draft"
   end
 end

@@ -51,18 +51,18 @@ module ItServices
     end
 
     def self.maintenance_evidence(device)
-      return [{}, {}, nil, nil, nil] unless device.persisted? && device.enrolled_at? && device.managed_monitoring_enabled?
+      return [ {}, {}, nil, nil, nil ] unless device.persisted? && device.enrolled_at? && device.managed_monitoring_enabled?
 
       now = Time.current
       actions = ItDeviceMaintenanceAction.where(network_managed_device: device, owner_id: device.owner_id)
         .where(created_at: device.enrolled_at..now)
       reports = actions.where(status: "reported")
-        .where(reported_at: [24.hours.ago, device.enrolled_at].max..now).order(reported_at: :desc, id: :desc)
-      [reports.find_by(action_code: "check_patch_status")&.result || {},
+        .where(reported_at: [ 24.hours.ago, device.enrolled_at ].max..now).order(reported_at: :desc, id: :desc)
+      [ reports.find_by(action_code: "check_patch_status")&.result || {},
         reports.find_by(action_code: "verify_backup_recovery")&.result || {},
         operation_status(actions, code: "stage_backup_restore", artifact: :expected_recovery_digest, now: now),
         operation_status(actions, code: ItDeviceMaintenanceAction::PATCH_TARGETS.keys, artifact: :patch_target, now: now),
-        operation_status(actions, code: "cutover_backup_restore", artifact: :expected_recovery_digest, now: now)]
+        operation_status(actions, code: "cutover_backup_restore", artifact: :expected_recovery_digest, now: now) ]
     end
 
     def self.operation_status(actions, code:, artifact:, now:)

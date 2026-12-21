@@ -19,7 +19,7 @@ module Studio
     end
 
     def receipt(profile)
-      {id: profile.id, name: profile.name, voice: "profile-#{profile.id}"}
+      { id: profile.id, name: profile.name, voice: "profile-#{profile.id}" }
     end
 
     def list(access:)
@@ -32,7 +32,7 @@ module Studio
         LightekPwa::SourceRuntime.writable!(record: profile.site)
         profile.destroy!
       end
-      {id: id}
+      { id: id }
     end
 
     def create!(user:, site:, file:, name:, permission:, key:)
@@ -70,11 +70,11 @@ module Studio
     end
 
     def normalize!(root, demuxer)
-      run!(root, ["ffmpeg", "-nostdin", "-v", "error", "-protocol_whitelist", "file", "-f", demuxer,
+      run!(root, [ "ffmpeg", "-nostdin", "-v", "error", "-protocol_whitelist", "file", "-f", demuxer,
         "-i", "sample", "-map", "0:a:0", "-map_metadata", "-1", "-af", "silenceremove=start_periods=1:start_duration=0.1:start_threshold=-45dB",
-        "-t", REFERENCE_SECONDS.to_s, "-ac", "1", "-ar", SAMPLE_RATE.to_s, "-c:a", "pcm_s16le", "reference.wav"], timeout: 30)
+        "-t", REFERENCE_SECONDS.to_s, "-ac", "1", "-ar", SAMPLE_RATE.to_s, "-c:a", "pcm_s16le", "reference.wav" ], timeout: 30)
       path = Pathname(File.join(root, "reference.wav"))
-      duration = run!(root, ["ffprobe", "-v", "error", "-show_entries", "stream=duration", "-of", "csv=p=0", "reference.wav"], timeout: 15)
+      duration = run!(root, [ "ffprobe", "-v", "error", "-show_entries", "stream=duration", "-of", "csv=p=0", "reference.wav" ], timeout: 15)
       return path if Float(duration.strip, exception: false).to_f.between?(3, REFERENCE_SECONDS)
 
       raise ArgumentError, "Provide at least three seconds of clear speech."
@@ -100,11 +100,11 @@ module Studio
           profile.reference.download { |chunk| file.write(chunk) }
         end
         command = if Rails.env.production?
-          ["/opt/lightek-voice/venv/bin/python", "/opt/lightek-voice/clone.py"]
+          [ "/opt/lightek-voice/venv/bin/python", "/opt/lightek-voice/clone.py" ]
         else
-          [ENV.fetch("LIGHTEK_VOICE_PYTHON", "python3"), Rails.root.join("docker/studio-media/voice/clone.py").to_s]
+          [ ENV.fetch("LIGHTEK_VOICE_PYTHON", "python3"), Rails.root.join("docker/studio-media/voice/clone.py").to_s ]
         end
-        run!(root, command + ["--reference", "reference.wav", "--output", "voice.wav"],
+        run!(root, command + [ "--reference", "reference.wav", "--output", "voice.wav" ],
           timeout: 180, stdin_data: asset.metadata.fetch("transcript"))
       end
     rescue ActiveRecord::RecordNotFound

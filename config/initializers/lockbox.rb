@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 # Lockbox encrypts Plaid access_token at rest on DymondBank::LinkedAccount
 # Generate a master key: SecureRandom.hex(32)
 # Store it in credentials or ENV — never hardcode.

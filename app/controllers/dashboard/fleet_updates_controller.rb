@@ -8,7 +8,7 @@ class Dashboard::FleetUpdatesController < DymondDash::ApplicationController
   def index
     @releases = GatekeeperRelease.order(created_at: :desc).limit(50)
     @agency = agency_branches.find(params[:agency_id]) if params[:agency_id].present?
-    @agency_options = [["Lightek and its descendants", current_user.id]] +
+    @agency_options = [ [ "Lightek and its descendants", current_user.id ] ] +
       agency_branches.where(role: "white_label").order(:email_address).pluck(:email_address, :id)
     scope = GatekeeperInstallation.includes(:gatekeeper_node, :account, :pinned_release)
     scope = scope.where(account_id: @agency.descendant_account_ids) if @agency
@@ -81,7 +81,7 @@ class Dashboard::FleetUpdatesController < DymondDash::ApplicationController
       end
       scope.select { |installation| installation.accepts_release?(release) }.map(&:id)
     else
-      raise ArgumentError, "Choose a rollout target type" unless params[:selection].in?([nil, "", "selected"])
+      raise ArgumentError, "Choose a rollout target type" unless params[:selection].in?([ nil, "", "selected" ])
       Array(params[:installation_ids]).reject(&:blank?).map { |id| Integer(id.to_s, 10) }
     end
     installations = GatekeeperInstallation.where(id: ids).to_a

@@ -6,7 +6,7 @@ module Studio
       @definition = definition
       surface = definition.fetch("surface").to_sym
       entries = catalog.select { |entry| entry.surface == surface || entry.surface == :both }
-      @operations = entries.sort_by { |entry| entry.surface == surface ? 0 : 1 }.uniq(&:id).to_h { |entry| [entry.id, entry] }
+      @operations = entries.sort_by { |entry| entry.surface == surface ? 0 : 1 }.uniq(&:id).to_h { |entry| [ entry.id, entry ] }
       @ancestry = ancestry
       @steps = []
       @errors = []
@@ -17,13 +17,13 @@ module Studio
     def validate!
       steps = @definition["steps"]
       unless steps.is_a?(Array) && !steps.empty?
-        raise Composition::Invalid.new([{step_index: nil, step_operation_id: nil,
-          kind: :invalid_binding, detail: "Composition needs at least one step"}])
+        raise Composition::Invalid.new([ { step_index: nil, step_operation_id: nil,
+          kind: :invalid_binding, detail: "Composition needs at least one step" } ])
       end
       steps.each_with_index { |step, index| validate_step(step, index) }
       raise Composition::Invalid.new(@errors) unless @errors.empty?
 
-      [@steps, @handles]
+      [ @steps, @handles ]
     end
 
     private
@@ -79,11 +79,11 @@ module Studio
     def visit(operation, kind, name, node, argument_path)
       case node
       when Array
-        node.each_with_index.map { |value, index| visit(operation, kind, name, value, argument_path + [index]) }.any?
+        node.each_with_index.map { |value, index| visit(operation, kind, name, value, argument_path + [ index ]) }.any?
       when Hash
         tokens = node.keys & Recipe::TOKENS
         if tokens.empty?
-          return node.map { |key, value| visit(operation, kind, name, value, argument_path + [key]) }.any?
+          return node.map { |key, value| visit(operation, kind, name, value, argument_path + [ key ]) }.any?
         end
 
         if node.size == 1
@@ -98,7 +98,7 @@ module Studio
     end
 
     def check_token(operation, kind, name, token, value, argument_path)
-      binding, *path = value.is_a?(Array) ? value : [value]
+      binding, *path = value.is_a?(Array) ? value : [ value ]
       unless binding.is_a?(String) && path.all? { |part| (part.is_a?(Integer) && part >= 0) || (part.is_a?(String) && !part.empty?) }
         return error(:invalid_binding, "Malformed #{token} for #{name}")
       end
@@ -119,9 +119,9 @@ module Studio
       native = HandleType.at_path(operation.native_type(name, kind), argument_path)
       explicit = operation.accepts[name] if argument_path.empty?
       accepted = if token == "$ref"
-        explicit || [native].compact
+        explicit || [ native ].compact
       else
-        native ? [native] : explicit
+        native ? [ native ] : explicit
       end
       return if accepted.nil? || accepted.include?("any") || accepted.include?(actual)
 
@@ -162,7 +162,7 @@ module Studio
     end
 
     def error(kind, detail)
-      @errors << {step_index: @index, step_operation_id: @id, kind: kind, detail: detail}
+      @errors << { step_index: @index, step_operation_id: @id, kind: kind, detail: detail }
     end
   end
 end

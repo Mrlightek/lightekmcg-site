@@ -32,7 +32,7 @@ begin
   product = controller.view_context.render(partial: "dashboard/commerce_products/form")
   palette = LightekDashboard::AppearancePalette.values(nil)
   theme_partial = Rails.root.join("app/views/dymond_dash/shared/_theme_forms.html.erb").read
-  theme_styles = theme_partial.split('<style id="lightek-dashboard-theme-forms">').last.split('</style>').first
+  theme_styles = theme_partial.split('<style id="lightek-dashboard-theme-forms">').last.split("</style>").first
   # Render the actual color rules, supplying only the palette normally read from DB.
   colors = palette
   theme_context = Object.new

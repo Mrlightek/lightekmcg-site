@@ -17,8 +17,8 @@ module MarketplaceHelper
       monthly = DymondBank::Checkout.preview(offer: offer, interval: "monthly")
       annual = DymondBank::Checkout.preview(offer: offer, interval: "annual")
       return safe_join([
-        content_tag(:span, safe_join([marketplace_money(monthly[:recurring_cents], offer.currency), content_tag(:small, " / month")]), class: "lm-rate-option"),
-        content_tag(:span, safe_join([marketplace_money(annual[:recurring_cents], offer.currency), content_tag(:small, " / year")]), class: "lm-rate-option")
+        content_tag(:span, safe_join([ marketplace_money(monthly[:recurring_cents], offer.currency), content_tag(:small, " / month") ]), class: "lm-rate-option"),
+        content_tag(:span, safe_join([ marketplace_money(annual[:recurring_cents], offer.currency), content_tag(:small, " / year") ]), class: "lm-rate-option")
       ])
     end
     preview = DymondBank::Checkout.preview(offer: offer, interval: offer.default_interval)

@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module Marlon
   # THE GATE — this runs INSIDE a customer instance.
   #

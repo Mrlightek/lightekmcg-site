@@ -10,7 +10,7 @@ class CreateDymondCatalogMarketplaceListings < ActiveRecord::Migration[8.0]
       t.timestamps
     end
     add_index :dymond_catalog_marketplace_listings, :offer_id, unique: true
-    add_index :dymond_catalog_marketplace_listings, [:published, :category, :position], name: "idx_marketplace_merchandising"
+    add_index :dymond_catalog_marketplace_listings, [ :published, :category, :position ], name: "idx_marketplace_merchandising"
     add_foreign_key :dymond_catalog_marketplace_listings, :dymond_bank_offers, column: :offer_id
   end
 end

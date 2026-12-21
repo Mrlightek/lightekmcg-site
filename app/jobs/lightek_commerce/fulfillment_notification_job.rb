@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module LightekCommerce
   class FulfillmentNotificationJob < ApplicationJob
     queue_as :default

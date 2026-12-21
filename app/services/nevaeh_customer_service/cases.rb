@@ -8,18 +8,18 @@ module NevaehCustomerService
     CUSTOMER_UPDATE = "Customer update"
     CUSTOMER_REPLY = "Customer reply"
     STAFF_REPLY = "Support reply"
-    PUBLIC_EVENTS = [CUSTOMER_UPDATE, CUSTOMER_REPLY, STAFF_REPLY].freeze
+    PUBLIC_EVENTS = [ CUSTOMER_UPDATE, CUSTOMER_REPLY, STAFF_REPLY ].freeze
     TOPICS = {
-      "general" => ["General support", "customer_service", "Customer Service"],
-      "find_services" => ["Find my purchased services", "customer_service", "Customer Service"],
-      "sign_in_help" => ["Get sign-in and authenticator help", "customer_service", "Customer Service"],
-      "refund_request" => ["Request an installation refund", "billing", "Accounting & Billing"],
-      "technical" => ["Technical support", "technical", "Technical"],
-      "it_service" => ["IT Services request", "technical", "Technical"],
-      "installation_status" => ["Check an installation", "technical", "Technical"],
-      "billing" => ["Billing question or dispute", "billing", "Accounting & Billing"],
-      "invoice_status" => ["Check an invoice", "billing", "Accounting & Billing"],
-      "subscription_status" => ["Check a subscription", "billing", "Accounting & Billing"]
+      "general" => [ "General support", "customer_service", "Customer Service" ],
+      "find_services" => [ "Find my purchased services", "customer_service", "Customer Service" ],
+      "sign_in_help" => [ "Get sign-in and authenticator help", "customer_service", "Customer Service" ],
+      "refund_request" => [ "Request an installation refund", "billing", "Accounting & Billing" ],
+      "technical" => [ "Technical support", "technical", "Technical" ],
+      "it_service" => [ "IT Services request", "technical", "Technical" ],
+      "installation_status" => [ "Check an installation", "technical", "Technical" ],
+      "billing" => [ "Billing question or dispute", "billing", "Accounting & Billing" ],
+      "invoice_status" => [ "Check an invoice", "billing", "Accounting & Billing" ],
+      "subscription_status" => [ "Check a subscription", "billing", "Accounting & Billing" ]
     }.freeze
     GUIDED_HEADINGS = {
       "find_services" => "Find purchased services",
@@ -96,7 +96,7 @@ module NevaehCustomerService
           number: "LT-CS-#{SecureRandom.hex(8).upcase}", title: title, description: description,
           category: category, submitted_by: actor, related: reference,
           assigned_team: team, assigned_rep: "Nevaeh",
-          extra_fields: {"source" => SOURCE, "customer_service" => {"topic" => topic, "state" => "queued"}}
+          extra_fields: { "source" => SOURCE, "customer_service" => { "topic" => topic, "state" => "queued" } }
         )
         ticket.log!(action: "Ticket submitted", actor: actor)
         ticket
@@ -176,8 +176,8 @@ module NevaehCustomerService
         request = ItServiceRequest.where(user: actor).find_by(id: ticket.related_id)
         return unless request
         triage = ItServices::NevaehTriage.call!(request: request, actor: actor)
-        state["receipt"] = {"request_id" => request.id, "status" => request.status,
-          "updated_at" => request.updated_at.iso8601, "triage" => triage}
+        state["receipt"] = { "request_id" => request.id, "status" => request.status,
+          "updated_at" => request.updated_at.iso8601, "triage" => triage }
         # Open work must remain with Technical; metadata findings never imply a repair.
         return if request.status.in?(%w[requested triaged scheduled in_progress awaiting_customer])
         "Your IT Services request ##{request.id} is #{request.status.humanize.downcase}. You can review its current status in My IT support requests."
@@ -224,14 +224,14 @@ module NevaehCustomerService
       answer = section&.lines&.drop(1)&.join&.strip
       return if answer.blank?
 
-      state["receipt"] = {"guide" => path, "topic" => topic, "sha256" => Digest::SHA256.hexdigest(guide)}
+      state["receipt"] = { "guide" => path, "topic" => topic, "sha256" => Digest::SHA256.hexdigest(guide) }
       answer
     rescue Errno::ENOENT
       nil
     end
 
     def handoff_topic(ticket)
-      {"billing" => "billing", "technical" => "technical"}.fetch(ticket.category, "general")
+      { "billing" => "billing", "technical" => "technical" }.fetch(ticket.category, "general")
     end
 
     def handoff_message(ticket, state)

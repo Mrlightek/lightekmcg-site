@@ -4,8 +4,8 @@ module LightekGrowth
     helper LightekDesign::StudioHelper
     helper DymondDash::TemplateSchemaHelper
     helper do
-      def form_authenticity_token(*) = 'audit-only-not-submittable'
-      def csrf_meta_tags = ''.html_safe
+      def form_authenticity_token(*) = "audit-only-not-submittable"
+      def csrf_meta_tags = "".html_safe
     end
   end
 end

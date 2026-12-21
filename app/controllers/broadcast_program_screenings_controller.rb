@@ -37,7 +37,7 @@ class BroadcastProgramScreeningsController < ApplicationController
     send_stream(filename: "licensed-program.mp4", type: blob.content_type, disposition: "inline") do |stream|
       if requested.present?
         range.step(1.megabyte) do |first|
-          last = [first + 1.megabyte - 1, range.end].min
+          last = [ first + 1.megabyte - 1, range.end ].min
           stream.write(blob.download_chunk(first..last))
         end
       else

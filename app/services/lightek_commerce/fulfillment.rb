@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module LightekCommerce
   class Fulfillment
     class Invalid < StandardError; end
@@ -11,7 +12,7 @@ module LightekCommerce
         end
       end
       if order.payment_provider == "network"
-        NetworkCheckout.action!(order: order, action: "fulfill", attributes: {reference: reference, note: note})
+        NetworkCheckout.action!(order: order, action: "fulfill", attributes: { reference: reference, note: note })
         return order
       end
       order.with_lock do

@@ -16,11 +16,11 @@ class GatekeeperNode < ApplicationRecord
   validates :status, inclusion: { in: STATUSES }
 
   after_commit do
-    DirectorySyncJob.perform_later(owner_id) if owner_type == 'User' && status == 'healthy' && defined?(DirectorySyncJob)
+    DirectorySyncJob.perform_later(owner_id) if owner_type == "User" && status == "healthy" && defined?(DirectorySyncJob)
   end
   validate do
     if persisted? && (will_save_change_to_owner_id? || will_save_change_to_owner_type?) && defined?(LightekIdentity::NodeBinding) && LightekIdentity::NodeBinding.table_exists? && LightekIdentity::NodeBinding.exists?(gatekeeper_node_id: id)
-      errors.add(:owner, 'requires a reviewed domain offboarding before transferring a directory-bound server')
+      errors.add(:owner, "requires a reviewed domain offboarding before transferring a directory-bound server")
     end
   end
 

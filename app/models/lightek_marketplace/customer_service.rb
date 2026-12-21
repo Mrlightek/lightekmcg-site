@@ -1,13 +1,14 @@
 # frozen_string_literal: true
+
 module LightekMarketplace
   class CustomerService < ActiveRecord::Base
     self.table_name = "lightek_marketplace_customer_services"
     scope :available, -> { where(active: true).order(:name, :id) }
-    validates :name, presence: true, length: {maximum: 100}
-    validates :description, presence: true, length: {maximum: 600}
-    validates :feature_key, presence: true, length: {maximum: 100}
-    validates :customer_path, presence: true, length: {maximum: 200},
-      format: {with: /\A\/(?!\/)[a-zA-Z0-9_\/-]*\z/, message: "must be a local application path, such as /studio"}
+    validates :name, presence: true, length: { maximum: 100 }
+    validates :description, presence: true, length: { maximum: 600 }
+    validates :feature_key, presence: true, length: { maximum: 100 }
+    validates :customer_path, presence: true, length: { maximum: 200 },
+      format: { with: /\A\/(?!\/)[a-zA-Z0-9_\/-]*\z/, message: "must be a local application path, such as /studio" }
     validate :customer_feature_exists
     validate :ready_application_route_exists
     def ready? = active? && errors.empty?

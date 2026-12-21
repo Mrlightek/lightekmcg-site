@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "uri"
 module Studio
   module Broadcasting
@@ -7,10 +8,10 @@ module Studio
       belongs_to :site, class_name: "DymondSite::Site"
       has_many :airings, class_name: "Studio::Broadcasting::Airing", dependent: :delete_all
       has_many :programs, class_name: "Studio::Broadcasting::Program", dependent: :destroy
-      validates :name, presence: true, length: {maximum: 120}
-      validates :description, length: {maximum: 2000}
-      validates :status, inclusion: {in: %w[draft published off_air]}
-      validates :position, numericality: {only_integer: true, greater_than_or_equal_to: 0, less_than: 10000}
+      validates :name, presence: true, length: { maximum: 120 }
+      validates :description, length: { maximum: 2000 }
+      validates :status, inclusion: { in: %w[draft published off_air] }
+      validates :position, numericality: { only_integer: true, greater_than_or_equal_to: 0, less_than: 10000 }
       validate :public_urls
 
       def managed_path = "/gatekeeper/linear/#{id}/index.m3u8"

@@ -1,9 +1,9 @@
-require 'minitest/autorun'
-require 'minitest/mock'
-require 'active_record'
-require 'pathname'
+require "minitest/autorun"
+require "minitest/mock"
+require "active_record"
+require "pathname"
 
-ROOT = Pathname.new(File.expand_path('../..', __dir__))
+ROOT = Pathname.new(File.expand_path("../..", __dir__))
 module Rails
   def self.application = @application
   def self.application=(app)
@@ -21,11 +21,11 @@ class SiteInitializerTest < Minitest::Test
   end
 
   def setup
-    ActiveRecord::Base.establish_connection(adapter: 'sqlite3', database: ':memory:')
-    DymondSite.const_set(:Site, Class.new(ActiveRecord::Base) { self.table_name = 'dymond_site_sites' })
+    ActiveRecord::Base.establish_connection(adapter: "sqlite3", database: ":memory:")
+    DymondSite.const_set(:Site, Class.new(ActiveRecord::Base) { self.table_name = "dymond_site_sites" })
     @reloader = PrepareFixture.new
     Rails.application = Struct.new(:reloader).new(@reloader)
-    load ROOT.join('config/initializers/dymond_site_patch.rb')
+    load ROOT.join("config/initializers/dymond_site_patch.rb")
   end
 
   def teardown
@@ -46,33 +46,33 @@ class SiteInitializerTest < Minitest::Test
     refute DymondSite::Site.table_exists?
     create_sites
     @reloader.callback.call
-    site = DymondSite::Site.create!(domain: 'member.example.com')
-    assert_equal 'member.example.com', site.host
-    assert_equal site, DymondSite::Site.find_by!(domain: 'member.example.com')
+    site = DymondSite::Site.create!(domain: "member.example.com")
+    assert_equal "member.example.com", site.host
+    assert_equal site, DymondSite::Site.find_by!(domain: "member.example.com")
     @reloader.callback.call
-    assert_equal 'host', DymondSite::Site.attribute_aliases.fetch('domain')
+    assert_equal "host", DymondSite::Site.attribute_aliases.fetch("domain")
   end
 
   def test_real_domain_column_is_preserved
     create_sites(domain: true)
     @reloader.callback.call
-    site = DymondSite::Site.create!(host: 'host.example.com', domain: 'domain.example.com')
-    assert_equal 'host.example.com', site.host
-    assert_equal 'domain.example.com', site.domain
-    refute DymondSite::Site.attribute_aliases.key?('domain')
+    site = DymondSite::Site.create!(host: "host.example.com", domain: "domain.example.com")
+    assert_equal "host.example.com", site.host
+    assert_equal "domain.example.com", site.domain
+    refute DymondSite::Site.attribute_aliases.key?("domain")
   end
 
   def test_database_creation_can_boot_before_database_exists
-    DymondSite::Site.stub(:table_exists?, -> { raise ActiveRecord::NoDatabaseError, 'not created yet' }) do
+    DymondSite::Site.stub(:table_exists?, -> { raise ActiveRecord::NoDatabaseError, "not created yet" }) do
       @reloader.callback.call
     end
     create_sites
     @reloader.callback.call
-    assert_equal 'host', DymondSite::Site.attribute_aliases.fetch('domain')
+    assert_equal "host", DymondSite::Site.attribute_aliases.fetch("domain")
   end
 
   def test_unexpected_database_errors_still_surface
-    DymondSite::Site.stub(:table_exists?, -> { raise ActiveRecord::StatementInvalid, 'unexpected failure' }) do
+    DymondSite::Site.stub(:table_exists?, -> { raise ActiveRecord::StatementInvalid, "unexpected failure" }) do
       assert_raises(ActiveRecord::StatementInvalid) { @reloader.callback.call }
     end
   end

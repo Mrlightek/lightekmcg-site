@@ -4,7 +4,7 @@ require Rails.root.join("app/services/lightek_payments/stripe_browser_key")
 
 module DymondBank
   module StripeCredentials
-    def self.secret_key = 'sk_test_fixture_only'
+    def self.secret_key = "sk_test_fixture_only"
   end
 end
 
@@ -17,15 +17,15 @@ class LightekConnectVaultTest < Minitest::Test
   def credentials = LightekConnect::ShopifyCredentials
   def test_stripe_browser_key_rotation_preserves_existing_credential_and_webhook
     browser_key = LightekPayments::StripeBrowserKey
-    fixture = {'secret_key' => 'sk_test_fixture_only', 'webhook_secret' => 'whsec_fixture', 'publishable_key' => 'pk_test_original'}
-    policy = {'consumers' => [browser_key::CONSUMER], 'purposes' => [browser_key::PURPOSE]}
-    vault = LightekVault::Service.store!(name: 'Existing Stripe credential', slug: browser_key::SLUG,
+    fixture = { "secret_key" => "sk_test_fixture_only", "webhook_secret" => "whsec_fixture", "publishable_key" => "pk_test_original" }
+    policy = { "consumers" => [ browser_key::CONSUMER ], "purposes" => [ browser_key::PURPOSE ] }
+    vault = LightekVault::Service.store!(name: "Existing Stripe credential", slug: browser_key::SLUG,
       payload: fixture, access_policy: policy)
-    assert_raises(browser_key::Invalid) { browser_key.update!(actor: @operator, key: 'pk_live_wrongmode') }
-    assert_equal 'pk_test_original', browser_key.read
-    browser_key.update!(actor: @operator, key: 'pk_test_newfixture')
-    assert_equal 'pk_test_newfixture', browser_key.read
-    assert_equal fixture.merge('publishable_key' => 'pk_test_newfixture'), LightekVault::Crypto.new.decrypt_hash(vault.reload)
+    assert_raises(browser_key::Invalid) { browser_key.update!(actor: @operator, key: "pk_live_wrongmode") }
+    assert_equal "pk_test_original", browser_key.read
+    browser_key.update!(actor: @operator, key: "pk_test_newfixture")
+    assert_equal "pk_test_newfixture", browser_key.read
+    assert_equal fixture.merge("publishable_key" => "pk_test_newfixture"), LightekVault::Crypto.new.decrypt_hash(vault.reload)
     assert_equal policy, vault.access_policy
   end
 
@@ -53,8 +53,8 @@ class LightekConnectVaultTest < Minitest::Test
   end
   def test_disabled_expired_and_denied_entries_fail_closed
     row = LightekVault::Secret.find_by!(slug: credentials::SLUG)
-    [{status: "disabled"}, {status: "active", expires_at: 1.second.ago},
-     {expires_at: nil, access_policy: {"consumers" => ["SomeoneElse"], "purposes" => ["shopify_connect"]}}].each do |attributes|
+    [ { status: "disabled" }, { status: "active", expires_at: 1.second.ago },
+     { expires_at: nil, access_policy: { "consumers" => [ "SomeoneElse" ], "purposes" => [ "shopify_connect" ] } } ].each do |attributes|
       row.update!(attributes)
       assert_raises(credentials::Unavailable) { credentials.client_id }
       refute LightekVault::AuditEvent.last.allowed
@@ -69,7 +69,7 @@ class LightekConnectVaultTest < Minitest::Test
   def test_rotation_applies_to_next_request_without_restart
     assert_equal "test-client", credentials.client_id
     credentials.store!(actor: @operator, client_id: "rotated-client", client_secret: "rotated-secret")
-    claims = {"aud" => "rotated-client", "dest" => "https://agency.myshopify.com", "iss" => "https://agency.myshopify.com/admin", "sub" => "123", "exp" => Time.now.to_i + 60, "nbf" => Time.now.to_i - 1}
+    claims = { "aud" => "rotated-client", "dest" => "https://agency.myshopify.com", "iss" => "https://agency.myshopify.com/admin", "sub" => "123", "exp" => Time.now.to_i + 60, "nbf" => Time.now.to_i - 1 }
     token = JWT.encode(claims, "rotated-secret", "HS256")
     assert_equal "agency.myshopify.com:123", LightekConnect::Shopify.identity!("Bearer #{token}")
     old_token = JWT.encode(claims.merge("aud" => "test-client"), "test-secret", "HS256")
@@ -114,7 +114,7 @@ class LightekConnectShopifySettingsTest < ActionController::TestCase
     @request.headers["X-CSRF-Token"] = @controller.send(:form_authenticity_token)
   end
   def test_super_admin_can_save_via_dashboard_without_redisplaying_secret
-    patch :update, params: {shopify: {client_id: "dashboard-client", client_secret: "dashboard-secret"}}
+    patch :update, params: { shopify: { client_id: "dashboard-client", client_secret: "dashboard-secret" } }
     assert_response :redirect
     assert_equal "dashboard-client", LightekConnect::ShopifyCredentials.client_id
     refute response.body.include?("dashboard-secret")
@@ -123,13 +123,13 @@ class LightekConnectShopifySettingsTest < ActionController::TestCase
   def test_missing_csrf_token_cannot_save_credentials
     @request.headers["X-CSRF-Token"] = nil
     assert_raises(ActionController::InvalidAuthenticityToken) do
-      patch :update, params: {shopify: {client_id: "forged-client", client_secret: "forged-secret"}}
+      patch :update, params: { shopify: { client_id: "forged-client", client_secret: "forged-secret" } }
     end
     assert_equal "test-client", LightekConnect::ShopifyCredentials.client_id
   end
   def test_agency_is_forbidden
     @controller.current_user = User.create!(role: "white_label")
-    patch :update, params: {shopify: {client_id: "hijacked-client", client_secret: "hijacked-secret"}}
+    patch :update, params: { shopify: { client_id: "hijacked-client", client_secret: "hijacked-secret" } }
     assert_response :forbidden
     assert_equal "test-client", LightekConnect::ShopifyCredentials.client_id
   end

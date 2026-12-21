@@ -16,7 +16,6 @@ RSpec.describe "episodes/new", type: :view do
     render
 
     assert_select "form[action=?][method=?]", episodes_path, "post" do
-
       assert_select "input[name=?]", "episode[title]"
 
       assert_select "input[name=?]", "episode[subtitle]"

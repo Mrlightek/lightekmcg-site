@@ -24,7 +24,7 @@ source.checkout(revision, "release-candidates/#{publication_key}") do |directory
   tree = IO.popen([ "git", "-C", directory, "rev-parse", "HEAD^{tree}" ], &:read).strip
   abort "The published release tree differs from the current reviewed source heads" unless tree == reviewed_tree
 
-  heads = [plan.fetch(:base_sha), *plan.fetch(:sources).map { |entry| entry.fetch("sha") }]
+  heads = [ plan.fetch(:base_sha), *plan.fetch(:sources).map { |entry| entry.fetch("sha") } ]
   abort "The published release is missing a reviewed source" unless heads.all? do |head|
     system("git", "-C", directory, "merge-base", "--is-ancestor", head, revision)
   end

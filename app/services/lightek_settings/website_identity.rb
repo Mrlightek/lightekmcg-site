@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module LightekSettings
   class WebsiteIdentity
     class RemovalDenied < StandardError; end
@@ -8,7 +9,7 @@ module LightekSettings
 
     def self.sites_for(user)
       return DymondSite::Site.none if defined?(LightekPeople::LifecycleAccess) && !LightekPeople::LifecycleAccess.active?(user)
-      if user&.role == 'client'
+      if user&.role == "client"
         return available_demo_scope(DymondSite::Site.where(tenant: user).or(DymondSite::Site.where(id: LightekReservations::Peer.where(merchant: user).select(:site_id))))
       end
       return available_demo_scope(DymondSite::Site.where(tenant_type: "User", tenant_id: user.managed_account_ids)) if user&.role == "white_label"
@@ -75,7 +76,7 @@ module LightekSettings
 
     def self.primary?(site, request_host)
       configured_host = Rails.application.config.action_mailer.default_url_options&.fetch(:host, nil)
-      [request_host, configured_host].compact.any? { |host| site.host.casecmp?(host) }
+      [ request_host, configured_host ].compact.any? { |host| site.host.casecmp?(host) }
     end
 
     def self.guard_primary!(site, request_host)

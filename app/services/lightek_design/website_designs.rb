@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module LightekDesign
   class WebsiteDesigns
     FONT_KEYS = %w[font_sans font_heading font_mono].freeze

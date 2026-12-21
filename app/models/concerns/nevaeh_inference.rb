@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "digest"
 require "json"
 
@@ -18,11 +19,11 @@ module NevaehInference
     chosen = ranked.first
     blocks = chosen ? chosen.fetch("templates") : NevaehIntelligences::WritingEngine::DEFAULTS.fetch(format.to_s)
     text = realize_inference_plan(blocks: blocks, context: normalized, format: format.to_s)
-    {"text" => text, "format" => format.to_s, "provider" => "inference", "draft" => true,
+    { "text" => text, "format" => format.to_s, "provider" => "inference", "draft" => true,
       "model_id" => id, "model_name" => name, "model_sha256" => inference_fingerprint,
       "matched_rule" => chosen&.fetch("id"), "match_score" => chosen&.fetch("score") || 0,
       "fallback" => chosen.nil?, "context" => normalized,
-      "matches" => ranked.first(5).map { |candidate| candidate.slice("id", "score", "matched_terms") }}
+      "matches" => ranked.first(5).map { |candidate| candidate.slice("id", "score", "matched_terms") } }
   end
 
   def normalize_inference_context(format:, context:)
@@ -41,7 +42,7 @@ module NevaehInference
     configured = rules.select { |rule| rule["format"] == format && Array(rule["requires"]).all? { |field| context[field].to_s.present? } }
     demonstrated = examples.each_with_index.filter_map do |example, index|
       next unless example["format"] == format
-      {"id" => "example_#{index + 1}", "format" => format, "keywords" => extract_inference_terms(example.fetch("topic")), "templates" => example.fetch("templates"), "weight" => 1}
+      { "id" => "example_#{index + 1}", "format" => format, "keywords" => extract_inference_terms(example.fetch("topic")), "templates" => example.fetch("templates"), "weight" => 1 }
     end
     configured + demonstrated
   end
@@ -53,7 +54,7 @@ module NevaehInference
       next if keywords.any? && matched.empty?
       coverage = keywords.empty? ? 0.0 : matched.length.to_f / keywords.length
       candidate.merge("score" => (coverage * candidate.fetch("weight", 1)).round(4), "matched_terms" => matched)
-    end.sort_by { |candidate| [-candidate.fetch("score"), candidate.fetch("id")] }
+    end.sort_by { |candidate| [ -candidate.fetch("score"), candidate.fetch("id") ] }
   end
 
   def realize_inference_plan(blocks:, context:, format:)
@@ -61,7 +62,7 @@ module NevaehInference
   end
 
   def inference_fingerprint
-    Digest::SHA256.hexdigest(JSON.generate({"rules" => rules, "examples" => examples, "lexicon" => lexicon}))
+    Digest::SHA256.hexdigest(JSON.generate({ "rules" => rules, "examples" => examples, "lexicon" => lexicon }))
   end
 
   def validate_inference_definition!
@@ -84,7 +85,7 @@ module NevaehInference
       validate_inference_blocks!(example)
     end
     raise ArgumentError, "Lexicon must contain up to 200 terms with up to 20 one-word synonyms each" unless lexicon.is_a?(Hash) && lexicon.length <= 200 && lexicon.all? { |key, values| key.is_a?(String) && key.match?(/\A[\p{L}\p{N}]{1,60}\z/) && values.is_a?(Array) && values.length <= 20 && values.all? { |value| value.is_a?(String) && value.match?(/\A[\p{L}\p{N}]{1,60}\z/) } }
-    raise ArgumentError, "Inference definition exceeds 250 KB" if JSON.generate([rules, examples, lexicon]).bytesize > 250000
+    raise ArgumentError, "Inference definition exceeds 250 KB" if JSON.generate([ rules, examples, lexicon ]).bytesize > 250000
     true
   end
 

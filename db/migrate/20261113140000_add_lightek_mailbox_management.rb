@@ -14,11 +14,11 @@ class AddLightekMailboxManagement < ActiveRecord::Migration[8.0]
     change_column_default :lightek_mail_sending_policies, :sending_enabled, from: false, to: true
     add_column :lightek_mail_envelopes, :recipient_snapshots, :json, null: false, default: {}
     create_table :lightek_mail_group_members do |t|
-      t.references :group, null: false, foreign_key: {to_table: :lightek_mail_accounts}
-      t.references :member, null: false, foreign_key: {to_table: :lightek_mail_accounts}
+      t.references :group, null: false, foreign_key: { to_table: :lightek_mail_accounts }
+      t.references :member, null: false, foreign_key: { to_table: :lightek_mail_accounts }
       t.timestamps
     end
-    add_index :lightek_mail_group_members, [:group_id, :member_id], unique: true, name: "idx_mail_group_members_unique"
+    add_index :lightek_mail_group_members, [ :group_id, :member_id ], unique: true, name: "idx_mail_group_members_unique"
     reversible do |direction|
       direction.up do
         # A documented operator/abuse stop stays in force. Only the old

@@ -10,7 +10,7 @@ module Gatekeeper
 
       def self.verify!(token:, identity:)
         raise Invalid, "Image build identity is not configured" if identity.blank? || token.to_s.bytesize > 16_384
-        claims, = JWT.decode(token, nil, true, algorithms: ["RS256"], jwks: trusted_keys,
+        claims, = JWT.decode(token, nil, true, algorithms: [ "RS256" ], jwks: trusted_keys,
           verify_iss: true, iss: ISSUER, verify_aud: true, aud: identity.fetch("audience"),
           verify_iat: false, leeway: 30, required_claims: %w[exp iat nbf aud iss repository_id repository sha workflow_sha workflow_ref event_name run_id])
         raise Invalid, "Image callback issue time is invalid" unless claims["iat"].is_a?(Numeric) && claims["iat"] <= Time.now.to_i + 30

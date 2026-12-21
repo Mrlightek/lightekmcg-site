@@ -8,8 +8,8 @@ module LightekPeople
     def self.agency_ready?(user)
       return false unless active?(user)
       return true unless LifecycleCase.table_exists?
-      latest = LifecycleCase.where(subject: user, kind: 'agency_onboarding').order(id: :desc).first
-      latest.nil? || latest.status == 'completed'
+      latest = LifecycleCase.where(subject: user, kind: "agency_onboarding").order(id: :desc).first
+      latest.nil? || latest.status == "completed"
     end
   end
 end

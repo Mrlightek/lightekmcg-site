@@ -53,10 +53,10 @@ root = File.expand_path("../..", __dir__)
 directory = File.join(root, "config/studio/operations")
 engines = Studio::Operation::Thin::SURFACES.keys.to_h do |engine|
   adapter = Studio::Operation::EngineAdapter.new(engine: engine, executable: ENV.fetch("#{engine.upcase}_CLI"))
-  [engine, RegistryProbe.new(adapter)]
+  [ engine, RegistryProbe.new(adapter) ]
 end
 logs = StringIO.new
-options = {engine_adapters: engines, built_in_directory: directory, logger: Logger.new(logs)}
+options = { engine_adapters: engines, built_in_directory: directory, logger: Logger.new(logs) }
 catalog = Studio::OperationCatalog
 
 ActiveRecord::Base.establish_connection(ENV.fetch("STUDIO_RECIPE_TEST_DATABASE_URL"))
@@ -73,8 +73,8 @@ begin
   other_site = DymondSite::Site.create!
 
   entries = catalog.for_site(site, **options)
-  thin = entries.select { |entry| entry.source == :thin }.to_h { |entry| [entry.id, entry] }
-  thick = entries.select { |entry| entry.source == :thick }.to_h { |entry| [entry.id, entry] }
+  thin = entries.select { |entry| entry.source == :thin }.to_h { |entry| [ entry.id, entry ] }
+  thick = entries.select { |entry| entry.source == :thick }.to_h { |entry| [ entry.id, entry ] }
   assert(thick.keys.sort == %w[studio.add_facial_hair studio.animate_layer_position studio.set_layer_opacity], "Unexpected thick operations")
   thick.each do |id, operation|
     key = id.delete_prefix("studio.")
@@ -98,7 +98,7 @@ begin
   lasso = thin.fetch("photocraft:select.lasso")
   assert(lasso.typed && lasso.params_schema.dig("properties", "points", "studio_type") == "polygon",
     "PhotoCraft lasso override did not expose a typed polygon")
-  assert(lasso.typed_params.dig("points", "type") == "polygon" && lasso.requires == [:active_selection],
+  assert(lasso.typed_params.dig("points", "type") == "polygon" && lasso.requires == [ :active_selection ],
     "PhotoCraft authored type or requirement was lost")
   assert(!lasso.applicable?({}) && !lasso.applicable?(active_selection: false) &&
     lasso.applicable?(active_selection: true) && lasso.applicable?("active_selection" => true),
@@ -107,11 +107,11 @@ begin
   keys = thin.fetch("effectcraft:prop.addKey")
   command_schema = keys.params_schema
   assert(command_schema.is_a?(Hash) && command_schema.frozen?, "Expected immutable EffectCraft JSON Schema")
-  assert(keys.typed && keys.requires == [:open_composition, :timeline_playhead] &&
+  assert(keys.typed && keys.requires == [ :open_composition, :timeline_playhead ] &&
     keys.applicable?(open_composition: true, timeline_playhead: true) &&
     !keys.applicable?(open_composition: true), "EffectCraft lost a requirement or did not enforce both flags")
   assert(command_schema.dig("properties", "time") ==
-      {"description" => "time? (layer s by default)", "type" => "number", "unit" => "s"} &&
+      { "description" => "time? (layer s by default)", "type" => "number", "unit" => "s" } &&
     command_schema.dig("properties", "layer", "description") == "layer?" &&
     command_schema["additionalProperties"] == false && command_schema["required"] == [],
     "Typed override did not merge with the native EffectCraft schema")
@@ -146,11 +146,11 @@ begin
   Dir.mktmpdir("studio-command-override-") do |overrides|
     file = File.join(overrides, "photocraft.yml")
     checks = [
-      ["bad_requirement", {"photocraft:select.lasso" => {"requires" => ["mask_exists"]}}, "Unknown or duplicate context requirement"],
-      ["bad_type", {"photocraft:select.lasso" => {"typed_params" => {"points" => {"type" => "tuple"}}}}, "Malformed typed parameter"],
-      ["bad_default", {"photocraft:select.lasso" => {"typed_params" => {"points" => {"type" => "polygon", "default" => [[0, 1]]}}}},
-        "Invalid default for points"],
-      ["bad_command", {"photocraft:select.missing" => {"requires" => []}}, "commands absent from registry"]
+      [ "bad_requirement", { "photocraft:select.lasso" => { "requires" => [ "mask_exists" ] } }, "Unknown or duplicate context requirement" ],
+      [ "bad_type", { "photocraft:select.lasso" => { "typed_params" => { "points" => { "type" => "tuple" } } } }, "Malformed typed parameter" ],
+      [ "bad_default", { "photocraft:select.lasso" => { "typed_params" => { "points" => { "type" => "polygon", "default" => [ [ 0, 1 ] ] } } } },
+        "Invalid default for points" ],
+      [ "bad_command", { "photocraft:select.missing" => { "requires" => [] } }, "commands absent from registry" ]
     ]
     checks.each do |_, override, expected_error|
       File.write(file, YAML.dump(override))
@@ -163,12 +163,12 @@ begin
     character = StudioRecipeFixture.path
     operation_png = File.join(output, "operation.png")
     recipe_png = File.join(output, "recipe.png")
-    params = {"color" => "#433039", "position" => [3, 1], "scale" => 93}
-    mask = hair.inputs_schema.fetch("mask_path").fetch("default").map { |x, y| [x + 2, y] }
-    hair.run!(input: character, output: operation_png, parameters: params, inputs: {"mask_path" => mask})
+    params = { "color" => "#433039", "position" => [ 3, 1 ], "scale" => 93 }
+    mask = hair.inputs_schema.fetch("mask_path").fetch("default").map { |x, y| [ x + 2, y ] }
+    hair.run!(input: character, output: operation_png, parameters: params, inputs: { "mask_path" => mask })
     standalone = Studio::Recipe.load(File.join(root, "config/studio/recipes/add_facial_hair.json"))
     standalone.run!(executable: engines.fetch("photocraft").executable, input: character, output: recipe_png,
-      parameters: params, inputs: {"mask_path" => mask})
+      parameters: params, inputs: { "mask_path" => mask })
     assert(File.binread(operation_png) == File.binread(recipe_png), "Thick operation differed from the direct recipe")
 
     source = YAML.safe_load_file(File.join(directory, "add_facial_hair.yml"))
@@ -176,32 +176,32 @@ begin
     parameters = definition.fetch("parameters")
     parameters["scaleX"] = parameters.delete("scale")
     transform = definition.fetch("steps").find { |step| step["command"] == "edit.transform" }
-    transform.fetch("params").merge!("scaleX" => {"$param" => "scaleX"}, "scaleY" => 100)
-    exposures = [{"parameter" => "scaleX", "as" => "Beard Width"}, {"parameter" => "density", "value" => 0.45},
-      {"input" => "mask_path", "as" => "Guide Shape"}]
-    operation = Studio::Operation::Thick.new(source.merge("exposes" => exposures, "accepts" => {"Guide Shape" => "polygon"}), engine_adapters: engines)
-    assert(operation.params_schema.keys == ["Beard Width"] && operation.inputs_schema.keys == ["Guide Shape"],
+    transform.fetch("params").merge!("scaleX" => { "$param" => "scaleX" }, "scaleY" => 100)
+    exposures = [ { "parameter" => "scaleX", "as" => "Beard Width" }, { "parameter" => "density", "value" => 0.45 },
+      { "input" => "mask_path", "as" => "Guide Shape" } ]
+    operation = Studio::Operation::Thick.new(source.merge("exposes" => exposures, "accepts" => { "Guide Shape" => "polygon" }), engine_adapters: engines)
+    assert(operation.params_schema.keys == [ "Beard Width" ] && operation.inputs_schema.keys == [ "Guide Shape" ],
       "Public schemas leaked fixed or internal names")
     renamed_png = File.join(output, "renamed.png")
     direct_png = File.join(output, "direct.png")
     defaults_png = File.join(output, "defaults.png")
-    operation.run!(input: character, output: renamed_png, parameters: {"Beard Width" => 120}, inputs: {"Guide Shape" => mask})
+    operation.run!(input: character, output: renamed_png, parameters: { "Beard Width" => 120 }, inputs: { "Guide Shape" => mask })
     variants = Studio::Recipe.new(definition)
     variants.run!(executable: engines.fetch("photocraft").executable, input: character, output: direct_png,
-      parameters: {"scaleX" => 120, "density" => 0.45}, inputs: {"mask_path" => mask})
+      parameters: { "scaleX" => 120, "density" => 0.45 }, inputs: { "mask_path" => mask })
     variants.run!(executable: engines.fetch("photocraft").executable, input: character, output: defaults_png,
-      parameters: {"scaleX" => 120}, inputs: {"mask_path" => mask})
+      parameters: { "scaleX" => 120 }, inputs: { "mask_path" => mask })
     assert(File.binread(renamed_png) == File.binread(direct_png), "Rename or fixed value changed the intended output")
     assert(File.binread(renamed_png) != File.binread(defaults_png), "Fixed density did not override the recipe default")
-    reject("Unexposed parameters: density") { operation.run!(output: "unused", parameters: {"density" => 0.5}) }
-    reject("Unexposed parameters: scaleX") { operation.run!(output: "unused", parameters: {"scaleX" => 120}) }
+    reject("Unexposed parameters: density") { operation.run!(output: "unused", parameters: { "density" => 0.5 }) }
+    reject("Unexposed parameters: scaleX") { operation.run!(output: "unused", parameters: { "scaleX" => 120 }) }
 
     invalid_exposures = [
-      [[{"parameter" => "scaleX"}, {"parameter" => "scaleX"}], "Duplicate exposed parameter: scaleX"],
-      [[{"parameter" => "scaleX", "as" => "density"}, {"parameter" => "density"}], "Duplicate public expose name: density"],
-      [[{"parameter" => "scaleX", "as" => "Width"}, {"parameter" => "scaleX", "value" => 120}],
-        "Duplicate exposed parameter: scaleX"],
-      [[{"parameter" => "density", "value" => 1.5}], "Invalid parameter: density"]
+      [ [ { "parameter" => "scaleX" }, { "parameter" => "scaleX" } ], "Duplicate exposed parameter: scaleX" ],
+      [ [ { "parameter" => "scaleX", "as" => "density" }, { "parameter" => "density" } ], "Duplicate public expose name: density" ],
+      [ [ { "parameter" => "scaleX", "as" => "Width" }, { "parameter" => "scaleX", "value" => 120 } ],
+        "Duplicate exposed parameter: scaleX" ],
+      [ [ { "parameter" => "density", "value" => 1.5 } ], "Invalid parameter: density" ]
     ]
     invalid_exposures.each do |entries, expected_error|
       reject(expected_error) { Studio::Operation::Thick.new(source.merge("exposes" => entries)) }
@@ -211,11 +211,11 @@ begin
   source = YAML.safe_load_file(File.join(directory, "add_facial_hair.yml"))
   recorded = Studio::OperationRecord.create!(site: site, operation_id: source.fetch("id"), surface: "image",
     version: 2, published: true, body: source.merge("display_name" => "Tenant Facial Hair", "accepts" => {},
-      "exposes" => [{"parameter" => "color"}]))
+      "exposes" => [ { "parameter" => "color" } ]))
   Studio::OperationRecord.create!(site: site, operation_id: source.fetch("id"), surface: "image", version: 3,
     body: recorded.body.merge("recipe" => recorded.body.fetch("recipe").merge("version" => 3)))
   menu_hair = catalog.for_site(site, **options).select { |entry| entry.id == source.fetch("id") }
-  assert(menu_hair.map(&:origin) == [:tenant] && menu_hair.first.recipe.version == 2,
+  assert(menu_hair.map(&:origin) == [ :tenant ] && menu_hair.first.recipe.version == 2,
     "Published tenant operation did not override built-in")
   assert(catalog.find(site, source.fetch("id"), origin: :builtin, **options).origin == :builtin,
     "Shadowed built-in is missing from explicit lookup")
@@ -223,8 +223,8 @@ begin
     "Tenant version is missing from explicit lookup")
   assert(catalog.find(other_site, source.fetch("id"), **options).origin == :builtin, "Tenant operation crossed sites")
   override = menu_hair.first
-  assert(override.params_schema.keys == ["color"] && override.inputs_schema.empty?, "Hidden controls leaked")
-  reject("Unexposed parameters: scale") { override.run!(output: "unused", parameters: {"scale" => 50}) }
+  assert(override.params_schema.keys == [ "color" ] && override.inputs_schema.empty?, "Hidden controls leaked")
+  reject("Unexposed parameters: scale") { override.run!(output: "unused", parameters: { "scale" => 50 }) }
 
   motion_file = File.join(directory, "animate_layer_position.yml")
   motion = YAML.safe_load_file(motion_file)
@@ -237,7 +237,7 @@ begin
   assert(catalog.find(site, motion.fetch("id"), **options).origin == :builtin, "Name override lost built-in ID")
 
   reject("Unknown exposed parameter") do
-    Studio::Operation::Thick.new(source.merge("exposes" => [{"parameter" => "missing"}]))
+    Studio::Operation::Thick.new(source.merge("exposes" => [ { "parameter" => "missing" } ]))
   end
   invalid = JSON.parse(JSON.generate(source))
   invalid.fetch("recipe").fetch("inputs").fetch("mask_path").delete("default")

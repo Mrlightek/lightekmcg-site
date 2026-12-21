@@ -17,7 +17,7 @@ class StudioLibraryResourcesTest < ActiveSupport::TestCase
     assert_equal "library_lookup", NevaehOrchestration::NativeContracts.workspace_action("studio.workspace.library.lookup")
     assert_equal "library_resources", NevaehOrchestration::NativeContracts.workspace_action("studio.workspace.library.resources")
     item = request("put", name: "Afro", kind: "hairstyle", data: { key: "natural_afro" })
-    assert_equal [item["id"]], request("search", kind: "hairstyle", query: "natural_afro")["items"].pluck("id")
+    assert_equal [ item["id"] ], request("search", kind: "hairstyle", query: "natural_afro")["items"].pluck("id")
     assert_empty request("search", user: @other)["items"]
     assert_raises(ActiveRecord::RecordNotFound) { request("get", id: item["id"], user: @other) }
     assert_raises(ArgumentError) do
@@ -33,14 +33,14 @@ class StudioLibraryResourcesTest < ActiveSupport::TestCase
     assert_raises(ArgumentError) do
       request("put", id: item["id"], name: "Stale", kind: "hairstyle", revision: 1, data: {})
     end
-    assert_empty StudioAsset.shared_studio_library.where(id: [item["id"], original["id"], variant["id"]])
+    assert_empty StudioAsset.shared_studio_library.where(id: [ item["id"], original["id"], variant["id"] ])
   end
 
   test "real CPU fixture imports idempotently, keeps sidecars, and retrieves through a fresh workspace" do
     record = JSON.parse(FIXTURE.join("export/manifest.ndjson").read)
     directory = FIXTURE.join(record.delete("base_dir"))
     files = Studio::Library::Resources.file_entries(record).to_h do |entry|
-      [entry["path"], Base64.strict_encode64(directory.join(entry["path"]).binread)]
+      [ entry["path"], Base64.strict_encode64(directory.join(entry["path"]).binread) ]
     end
     assert_raises(ArgumentError) do
       request("import_still", manifest: record, files: files.merge("final.png" => Base64.strict_encode64("bad")))
@@ -60,7 +60,7 @@ class StudioLibraryResourcesTest < ActiveSupport::TestCase
     assert_raises(ActiveRecord::RecordNotFound) { request("get", id: STILL_UUID, user: @other) }
     asset = StudioAsset.find(still["id"])
     assert_equal asset.file.blob.id, asset.proxy.blob.id
-    assert_equal ["#{second_digest}-generation.log", "generation.log"].sort,
+    assert_equal [ "#{second_digest}-generation.log", "generation.log" ].sort,
       asset.pipeline_sidecars.map { |attachment| attachment.filename.to_s }.sort
   end
 

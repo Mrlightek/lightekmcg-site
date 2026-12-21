@@ -69,14 +69,14 @@ module ReleaseAssurance
 
     def preflight!
       raise Policy::Denied, "Worker did not verify the release prerequisites" unless
-        dispatch("preflight", {}, seconds: 180) == {"ready" => true}
+        dispatch("preflight", {}, seconds: 180) == { "ready" => true }
     end
 
     def deploy!(input, target_host_key:)
       allowed = input.slice("domain", "site_name", "headline", "description", "email", "owner_role", "owner_email",
         "owner_password", "ssh", "port", "public_ip", "staging", "staging_beta_key", "sidebar_sections")
-      dispatch("deploy", {"installation" => allowed, "target_host_key" => target_host_key,
-        "deployment_key" => File.binread(input.fetch("ssh_key_path"))}, seconds: 2700).fetch("receipt")
+      dispatch("deploy", { "installation" => allowed, "target_host_key" => target_host_key,
+        "deployment_key" => File.binread(input.fetch("ssh_key_path")) }, seconds: 2700).fetch("receipt")
     end
 
     def browser!(source_sha)
@@ -98,15 +98,15 @@ module ReleaseAssurance
         raise Policy::Denied, "The staging handoff is no longer active"
       end
 
-      seconds = [seconds, (@environment.expires_at - Time.current).floor].min
+      seconds = [ seconds, (@environment.expires_at - Time.current).floor ].min
       raise Policy::Denied, "The staging handoff expired" unless seconds.positive?
 
       credential = LightekVault::Service.checkout!(slug: node.metadata.fetch("node_credential_secret_slug"),
         consumer: Gatekeeper::WebsiteDeployment::CONSUMER, purpose: "node_bootstrap", requested_by: candidate.operator.email_address)
-      command = Shellwords.join(["runuser", "-u", "lightek", "--", "env", "-i", "HOME=/home/lightek",
+      command = Shellwords.join([ "runuser", "-u", "lightek", "--", "env", "-i", "HOME=/home/lightek",
         "PATH=#{RUBY_BIN}:/usr/local/bin:/usr/bin:/bin", "LANG=C.UTF-8", "NODE_PATH=#{WORKER_ROOT}/node_modules",
         "timeout", "--kill-after=10s", "#{seconds}s", "#{RUBY_BIN}/ruby",
-        "#{WORKER_ROOT}/script/lightek/release_assurance_worker.rb"])
+        "#{WORKER_ROOT}/script/lightek/release_assurance_worker.rb" ])
       message = payload.merge("action" => action, "hostname" => Policy.hostname!(@environment.hostname),
         "revision" => candidate.source_sha, "publication_ref" => candidate.publication_ref)
       output = +""

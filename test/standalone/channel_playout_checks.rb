@@ -233,7 +233,7 @@ class ChannelPlayoutChecks < Minitest::Test
 
         assert_equal "completed", @airing.status
         assert_equal %w[started row_aired cut_in returned row_aired row_aired ended], @airing.events.pluck("type")
-        assert_equal [0, 2, 0], @airing.events.select { |event| event["type"] == "row_aired" }.pluck("offset")
+        assert_equal [ 0, 2, 0 ], @airing.events.select { |event| event["type"] == "row_aired" }.pluck("offset")
         feed.finish!
         playlist = directory.join("index.m3u8")
         assert_equal 3, playlist.read.scan(/^#EXT-X-DISCONTINUITY$/).size
@@ -243,7 +243,7 @@ class ChannelPlayoutChecks < Minitest::Test
         assert system(PlayoutMedia.ffmpeg, "-v", "error", "-nostdin", "-dts_delta_threshold", "0.3",
           "-i", playlist.to_s, "-map", "0:v:0", "-map", "0:a:0", "-vf", "#{PlayoutMedia::SCALE},format=yuv420p",
           "-af", "aresample=async=1", *PlayoutMedia::CODECS, "-f", "flv", output.to_s)
-        metadata = JSON.parse(Studio::MediaProcess.run!(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "json", output.to_s]))
+        metadata = JSON.parse(Studio::MediaProcess.run!([ "ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "json", output.to_s ]))
         assert_in_delta 10, metadata.fetch("format").fetch("duration").to_f, 0.25
       end
     end
@@ -252,14 +252,14 @@ class ChannelPlayoutChecks < Minitest::Test
   def test_weekly_booking_rolls_back_if_a_later_slot_conflicts
     asset = StudioAsset.create!(site_id: @site.id, name: "Show", status: "ready", kind: "video", source_path: "source.mp4", metadata: { duration: 4 })
     options = { channel: @channel, operator: @airing.operator, title: "Weekly show", relay: nil,
-      rows: [{ "kind" => "segment", "asset_id" => asset.id.to_s, "seconds" => "4" }] }
+      rows: [ { "kind" => "segment", "asset_id" => asset.id.to_s, "seconds" => "4" } ] }
     first = 1.hour.from_now
     conflict = Airing.schedule!(starts_at: first.advance(weeks: 1), **options)
     assert_raises(ArgumentError) { Airing.schedule_weekly!(starts_at: first, occurrences: "2", **options) }
-    assert_equal [conflict.id], @channel.airings.where(title: "Weekly show").pluck(:id)
+    assert_equal [ conflict.id ], @channel.airings.where(title: "Weekly show").pluck(:id)
     conflict.command!("cancel")
     series = Airing.schedule_weekly!(starts_at: first, occurrences: "2", **options)
-    assert_equal [first.to_i, first.advance(weeks: 1).to_i], series.map { |airing| airing.starts_at.to_i }
+    assert_equal [ first.to_i, first.advance(weeks: 1).to_i ], series.map { |airing| airing.starts_at.to_i }
   end
 
   def test_contiguous_external_slots_publish_one_break_and_keep_fallback_playable
@@ -267,10 +267,10 @@ class ChannelPlayoutChecks < Minitest::Test
     fallback = { "kind" => "mid_roll", "asset_id" => asset.id, "seconds" => "2", "external_ad" => "1" }
     program = fallback.except("external_ad").merge("kind" => "segment")
     first = 10.minutes.from_now
-    assert_raises(ArgumentError) { schedule_ad([fallback.merge("kind" => "segment")]) }
-    assert_raises(ArgumentError) { schedule_ad([fallback.merge("sponsor" => "Reserved sponsor")]) }
+    assert_raises(ArgumentError) { schedule_ad([ fallback.merge("kind" => "segment") ]) }
+    assert_raises(ArgumentError) { schedule_ad([ fallback.merge("sponsor" => "Reserved sponsor") ]) }
     airing = Airing.schedule!(channel: @channel, operator: @airing.operator, title: "External break", relay: nil,
-      starts_at: first, rows: [program, fallback, fallback, program])
+      starts_at: first, rows: [ program, fallback, fallback, program ])
     assert_equal({ row: 1, seconds: 4 }, airing.external_ad_break(1))
     assert_equal airing.external_ad_break(1), airing.external_ad_break(2)
     assert_nil airing.external_ad_break(3)
@@ -292,7 +292,7 @@ class ChannelPlayoutChecks < Minitest::Test
         runner.instance_variable_set(:@feed, ChannelFeed.new(directory))
         4.times { assert_equal 2, runner.send(:publish, airing) }
         playlist = directory.join("index.m3u8").read
-        assert_equal ["#EXT-X-CUE-OUT:4", "#EXT-X-CUE-OUT-CONT:2.000/4", "#EXT-X-CUE-IN"],
+        assert_equal [ "#EXT-X-CUE-OUT:4", "#EXT-X-CUE-OUT-CONT:2.000/4", "#EXT-X-CUE-IN" ],
           playlist.lines.grep(/^#EXT-X-CUE/).map(&:chomp)
         assert_equal 4, playlist.lines.grep(/^out-.*\.ts$/).count { |line| directory.join(line.chomp).file? }
       end
@@ -362,11 +362,11 @@ class ChannelPlayoutChecks < Minitest::Test
     foreign_project = StudioProject.create!(site_id: campaign.network.site_id, owner: producer)
     assert_raises(ActiveRecord::RecordNotFound) { schedule_ad(rows, foreign_project) }
     assert_raises(ArgumentError) { schedule_ad(rows) }
-    assert_raises(ArgumentError) { schedule_ad([rows.first.merge("kind" => "segment")], project) }
+    assert_raises(ArgumentError) { schedule_ad([ rows.first.merge("kind" => "segment") ], project) }
 
     airing = schedule_ad(rows, project)
     receipt = Studio::Advertising::Placement.find_by!(airing: airing)
-    assert_equal [601, 150, 200, 50], %i[station_cents producer_cents network_cents platform_cents].map { |field| receipt.public_send(field) }
+    assert_equal [ 601, 150, 200, 50 ], %i[station_cents producer_cents network_cents platform_cents].map { |field| receipt.public_send(field) }
     assert_equal producer.id, receipt.producer_id
     campaign.update!(open_for_booking: false)
     assert_raises(ActiveRecord::RecordNotFound) { schedule_ad(rows, project) }
@@ -377,12 +377,12 @@ class ChannelPlayoutChecks < Minitest::Test
   def test_one_break_can_book_paid_spots_from_several_networks
     first, first_spot = ad_inventory
     second, second_spot = ad_inventory
-    [first, second].each { |campaign| join_network(campaign) }
+    [ first, second ].each { |campaign| join_network(campaign) }
     project = StudioProject.create!(site_id: @site.id, owner: User.create!)
 
     airing = schedule_ad(first_spot + second_spot, project)
     placements = Studio::Advertising::Placement.where(airing: airing).order(:row_index)
-    assert_equal [[0, first.id], [1, second.id]], placements.pluck(:row_index, :campaign_id)
+    assert_equal [ [ 0, first.id ], [ 1, second.id ] ], placements.pluck(:row_index, :campaign_id)
     assert_equal 8, airing.ends_at - airing.starts_at
     assert_nil airing.external_ad_break(0)
     assert_nil airing.external_ad_break(1)
@@ -432,7 +432,7 @@ class ChannelPlayoutChecks < Minitest::Test
     asset = video(source, "rights.mp4")
     license = ProgramLicense.create!(licensor_site: source, licensee_site: @site, asset: asset, blob_id: asset.proxy.id,
       title: "Neighborhood Stories", starts_at: Time.current, ends_at: 1.hour.from_now)
-    rows = [{ "kind" => "segment", "asset_id" => "license-#{license.id}" }]
+    rows = [ { "kind" => "segment", "asset_id" => "license-#{license.id}" } ]
     assert_raises(ActiveRecord::RecordNotFound) { schedule_ad(rows) }
 
     license.update!(status: "accepted")
@@ -449,7 +449,7 @@ class ChannelPlayoutChecks < Minitest::Test
     replay_license = ProgramLicense.create!(licensor_site: source, licensee_site: @site, asset: asset, blob_id: asset.proxy.id,
       title: "Replay rights", starts_at: Time.current, ends_at: 1.hour.from_now, status: "accepted", additional_rights: %w[clip replay])
     replay = Airing.schedule!(channel: @channel, operator: @airing.operator, title: "Replay", starts_at: 10.minutes.from_now,
-      relay: nil, rows: [{ "kind" => "segment", "asset_id" => "license-#{replay_license.id}" }], replay: true)
+      relay: nil, rows: [ { "kind" => "segment", "asset_id" => "license-#{replay_license.id}" } ], replay: true)
     assert_equal "replay", replay.rundown.first.fetch("license_use")
     assert_equal %w[replay clip], replay_license.reload.additional_rights
 
@@ -481,13 +481,13 @@ class ChannelPlayoutChecks < Minitest::Test
         }.compact)
       end
       assert_includes Audience.instrument_playlist(base.join("index.m3u8").read, "abc + def"), "out-1.ts?view_session=abc+%2B+def"
-      [2, 1, 2, 3, 3].each { |id| Audience.record(claims: claims, outlet: outlet, channel: @channel, path: base.join("out-#{id}.ts")) }
+      [ 2, 1, 2, 3, 3 ].each { |id| Audience.record(claims: claims, outlet: outlet, channel: @channel, path: base.join("out-#{id}.ts")) }
 
       report = ->(site, network) { AudienceReport.new(site: site, start_day: day, end_day: day, outlet: network) }
-      assert_equal [1, 3, 6000], report.call(@site, false).totals
-      assert_equal [1, 3, 6000], report.call(outlet, true).totals
-      assert_equal [0, 0, 0], report.call(outlet, false).totals
-      assert_equal [0, 0, 0], report.call(other, true).totals
+      assert_equal [ 1, 3, 6000 ], report.call(@site, false).totals
+      assert_equal [ 1, 3, 6000 ], report.call(outlet, true).totals
+      assert_equal [ 0, 0, 0 ], report.call(outlet, false).totals
+      assert_equal [ 0, 0, 0 ], report.call(other, true).totals
       assert_equal(-1, report.call(@site, false).breakdown.first[5])
       assert_equal 2, report.call(@site, false).breakdown.last[5]
       report_csv = report.call(@site, false).csv
@@ -521,7 +521,7 @@ class ChannelPlayoutChecks < Minitest::Test
       assert_nil payout.reload.requested_at
 
       payment.placement.update!(delivered_at: Time.current)
-      intent_reads = [authorization, captured]
+      intent_reads = [ authorization, captured ]
       capture = lambda do |reference, _, options|
         assert_equal "pi_#{payment.id}", reference
         assert_equal funding.key(payment, "capture"), options[:idempotency_key]
@@ -572,7 +572,7 @@ class ChannelPlayoutChecks < Minitest::Test
     project = StudioProject.create!(site_id: @site.id, owner: @airing.operator)
     airing = Airing.schedule!(channel: @channel, operator: @airing.operator, title: "Ad-funded show", starts_at: 2.hours.from_now,
       relay: nil, rows: rows, show_project_id: project.id)
-    [airing, Studio::Advertising::Placement.find_by!(airing: airing).payment]
+    [ airing, Studio::Advertising::Placement.find_by!(airing: airing).payment ]
   end
 
   def stripe_object(attributes) = Stripe::StripeObject.construct_from(attributes)
@@ -591,7 +591,7 @@ class ChannelPlayoutChecks < Minitest::Test
     base = { id: "pi_#{payment.id}", capture_method: "manual", currency: "usd", metadata: metadata, amount: amount }
     authorized = stripe_object(base.merge(status: "requires_capture", amount_capturable: amount, latest_charge: charge.merge(captured: false)))
     captured = stripe_object(base.merge(status: "succeeded", amount_received: amount, latest_charge: charge.merge(captured: true)))
-    [session, authorized, captured]
+    [ session, authorized, captured ]
   end
 
   def ad_inventory(creative: "fixture-ad.mp4", backup: "fixture-backup.mp4")
@@ -600,7 +600,7 @@ class ChannelPlayoutChecks < Minitest::Test
     asset = video(network_site, creative)
     campaign = network.campaigns.create!(name: "Local sponsor", asset: asset, blob_id: asset.proxy.id,
       seconds: 4, rate_cents: 1001, network_bps: 2000, producer_bps: 1500, platform_bps: 500, open_for_booking: true)
-    [campaign, [{ "kind" => "mid_roll", "asset_id" => video(@site, backup).id, "ad_campaign_id" => campaign.id }]]
+    [ campaign, [ { "kind" => "mid_roll", "asset_id" => video(@site, backup).id, "ad_campaign_id" => campaign.id } ] ]
   end
 
   def video(site, path)
@@ -652,5 +652,4 @@ class ChannelPlayoutChecks < Minitest::Test
       airing.update!(status: "completed")
     end
   end
-
 end

@@ -10,7 +10,7 @@ module Gatekeeper
           installation = target.gatekeeper_installation
           operation = GatekeeperOperation.create!(gatekeeper_node: installation.gatekeeper_node,
             capability: "update_installation", requested_by: rollout.requested_by,
-            parameters: {target_id: target.id, installation_id: installation.id, release_id: rollout.gatekeeper_release_id},
+            parameters: { target_id: target.id, installation_id: installation.id, release_id: rollout.gatekeeper_release_id },
             status: "running", started_at: Time.current)
           target.update!(status: "running", attempts: target.attempts + 1, started_at: Time.current,
             completed_at: nil, gatekeeper_operation: operation,

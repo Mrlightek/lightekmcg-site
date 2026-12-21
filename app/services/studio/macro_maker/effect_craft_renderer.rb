@@ -12,7 +12,7 @@ module Studio
         IO.pipe do |reader, writer|
           raise Timeout::Error unless timeout.positive?
 
-          pid = Process.spawn([executable, executable], "render", project, "--out", output,
+          pid = Process.spawn([ executable, executable ], "render", project, "--out", output,
             "--format", "h264", "--progress", in: File::NULL, out: File::NULL, err: writer, pgroup: true)
           process = Process.detach(pid)
           writer.close
@@ -24,7 +24,7 @@ module Studio
               match = /\Aprogress (\d+) (\d+) /.match(line)
               next unless match && match[2].to_i.positive? && block_given?
 
-              percent = [100 * match[1].to_i / match[2].to_i, 100].min
+              percent = [ 100 * match[1].to_i / match[2].to_i, 100 ].min
               next if percent == last_percent
 
               last_percent = percent

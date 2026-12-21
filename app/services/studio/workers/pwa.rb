@@ -48,7 +48,7 @@ module Studio
 
       def bootstrap
         scope=Studio::PwaAccess.new(payload).projects
-        scope=scope.where(site_id:payload["site_id"]) if payload["scope_site"]
+        scope=scope.where(site_id: payload["site_id"]) if payload["scope_site"]
         projects=scope.order(:id).to_a
 
         project_payloads =

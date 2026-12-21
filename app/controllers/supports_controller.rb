@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 # The real public ticket hub — replaces the generic Rails scaffold. Talks
 # directly to Marlon::Ticket; the old Support model is left untouched/unused.
 class SupportsController < ApplicationController
@@ -103,7 +104,7 @@ class SupportsController < ApplicationController
         timeline_entry(event, category_color, "Nevaeh support update", NEVAEH_UPDATES.fetch(event.action))
       when event.action == "Ticket submitted"
         timeline_entry(event, category_color, event.action, ticket.description.to_s)
-      when ["Ticket resolved", "Customer confirmed resolution"].include?(event.action)
+      when [ "Ticket resolved", "Customer confirmed resolution" ].include?(event.action)
         timeline_entry(event, category_color, event.action, "")
       when event.actor_id && event.action.end_with?(" replied")
         timeline_entry(event, category_color, event.action, event.detail.to_s)
@@ -117,7 +118,7 @@ class SupportsController < ApplicationController
 
   def relative_time(t)
     diff = Time.current - t
-    if diff < 1.hour   then "#{[(diff / 60).round, 1].max}m ago"
+    if diff < 1.hour   then "#{[ (diff / 60).round, 1 ].max}m ago"
     elsif diff < 1.day then "#{(diff / 3600).round}h ago"
     else "#{(diff / 86400).round}d ago"
     end

@@ -16,7 +16,7 @@ module ItServices
       membership = Membership.find_by(order_id: subscription.order_id)
       return unless membership && receipt.settlement_order && receipt.amount_paid_cents >= subscription.amount_cents
       return unless invoice.values_at("id", "status", "currency", "amount_paid") ==
-        [receipt.processor_reference, "paid", receipt.currency, receipt.amount_paid_cents]
+        [ receipt.processor_reference, "paid", receipt.currency, receipt.amount_paid_cents ]
       return unless %w[subscription_create subscription_cycle].include?(invoice["billing_reason"])
 
       lines = invoice.fetch("lines", {})

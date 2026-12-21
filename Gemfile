@@ -30,7 +30,7 @@ gem "sidekiq-cron", "~> 1.12"    # scheduled jobs (revenue engine, usage aggrega
 gem "redis",        "~> 5.0"     # Sidekiq + ActionCable backend
 
 # ── Caching ────────────────────────────────────────────────────────────────────
-#gem "solid_cache"                # keep for Rails.cache (DB-backed)
+# gem "solid_cache"                # keep for Rails.cache (DB-backed)
 
 # ── ActionCable ────────────────────────────────────────────────────────────────
 gem "solid_cable"                # keep for ActionCable (or swap to Redis adapter)
@@ -77,13 +77,13 @@ gem "tzinfo-data", platforms: %i[windows jruby]
 gem "marlon", git: "git@github.com:lightekmcg/marlon.git"
 gem "lightek_kernel", git: "git@github.com:lightekmcg/lightek_kernel"
 gem "lightek_ui", git: "git@github.com:lightekmcg/lightek_ui.git"
-gem "dymond_dispatch", git: "git@github.com:lightekmcg/dymond_dispatch.git" 
+gem "dymond_dispatch", git: "git@github.com:lightekmcg/dymond_dispatch.git"
 gem "dymond_dash", git: "git@github.com:lightekmcg/dymond_dash.git"       # CMS dashboard engine — mount first
 gem "dymond_bank", git: "git@github.com:lightekmcg/dymond_bank.git"       # Billing & financial layer
 gem "dymond_site", git: "git@github.com:lightekmcg/dymond_site.git"       # CMS engine shell
 
 # Add remaining gems as you complete them:
-gem "dymond_theme", git: "git@github.com:lightekmcg/dymond_theme.git" 
+gem "dymond_theme", git: "git@github.com:lightekmcg/dymond_theme.git"
 gem "dymond_compute", git: "git@github.com:lightekmcg/dymond_compute.git"
 # gem "dymond_core", git: "git@github.com:lightekmcg/dymond_core"
 # gem "dymond_social", git: "git@github.com:lightekmcg/dymond_social"

@@ -55,11 +55,11 @@ module Gatekeeper
         end
         if order.respond_to?(:agency_demo_id) && order.agency_demo_id
           content = LightekAgency::DemoUpgrade.content_for(order)
-          launch.update!(template_snapshot: launch.template_snapshot.merge('demo_content' => content)) unless launch.template_snapshot['demo_content']
+          launch.update!(template_snapshot: launch.template_snapshot.merge("demo_content" => content)) unless launch.template_snapshot["demo_content"]
         end
-        managed = order.items.sole.purchase_snapshot.to_h['managed_package']
-        if managed && !launch.template_snapshot['managed_package']
-          launch.update!(template_snapshot: launch.template_snapshot.merge('managed_package' => managed))
+        managed = order.items.sole.purchase_snapshot.to_h["managed_package"]
+        if managed && !launch.template_snapshot["managed_package"]
+          launch.update!(template_snapshot: launch.template_snapshot.merge("managed_package" => managed))
         end
         if external_dns && !launch.template_snapshot["external_dns"]
           launch.update!(template_snapshot: launch.template_snapshot.merge("external_dns" => true))

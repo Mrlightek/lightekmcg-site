@@ -36,7 +36,7 @@ module Studio
       end
 
       def report_payments
-        payments.includes(:payouts, placement: [:station_site, :campaign, { airing: :channel }]).order(:id)
+        payments.includes(:payouts, placement: [ :station_site, :campaign, { airing: :channel } ]).order(:id)
       end
     end
   end

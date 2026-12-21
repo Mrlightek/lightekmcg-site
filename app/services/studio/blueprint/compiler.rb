@@ -94,7 +94,7 @@ module Studio
             "required_inputs" => Array(intent_source["required_inputs"]),
             "optional_inputs" => Array(intent_source["optional_inputs"])
           }.merge(intent_source),
-          "plan" => {"groups" => Array(plan_source["groups"])}.merge(plan_source),
+          "plan" => { "groups" => Array(plan_source["groups"]) }.merge(plan_source),
           "execution" => {
             "mode" => execution_source.fetch("mode", "asynchronous"),
             "authority" => execution_source.fetch("authority", "gatekeeper"),
@@ -115,7 +115,7 @@ module Studio
             "priority" => integer_value(runtime_source.fetch("priority", 5)),
             "enabled" => runtime_source["enabled"] == true,
             "provider" => runtime_source["provider"].presence || "blender",
-            "failure_policy" => {"retries" => 1, "escalate" => true}.merge(
+            "failure_policy" => { "retries" => 1, "escalate" => true }.merge(
               runtime_source.fetch("failure_policy", {}).to_h.deep_stringify_keys
             )
           },
@@ -164,14 +164,14 @@ module Studio
           "event_type" => item["event_type"].presence || "#{capability}.requested",
           "description" => item["description"].presence || "#{name.humanize} #{key.humanize} in Lightek Studio.",
           "intent_patterns" => Array(item["intent_patterns"]),
-          "expected_outcome" => item.fetch("expected_outcome", {"blueprint_key" => key, "action" => name}).to_h.deep_stringify_keys,
+          "expected_outcome" => item.fetch("expected_outcome", { "blueprint_key" => key, "action" => name }).to_h.deep_stringify_keys,
           "realtime" => item.fetch("realtime", {}).to_h.deep_stringify_keys,
           "knowledge_article_ids" => Array(item["knowledge_article_ids"])
         }
       end
 
       def normalize_mode(mode)
-        item = mode.respond_to?(:to_h) ? mode.to_h.deep_stringify_keys : {"key" => mode.to_s}
+        item = mode.respond_to?(:to_h) ? mode.to_h.deep_stringify_keys : { "key" => mode.to_s }
         key = item["key"].to_s
         {
           "key" => key,
@@ -232,7 +232,7 @@ module Studio
               elsif value.key?(key.to_sym)
                 value[key.to_sym]
               end
-            [key, canonicalize(source_value)]
+            [ key, canonicalize(source_value) ]
           end
         when Array
           value.map { |item| canonicalize(item) }

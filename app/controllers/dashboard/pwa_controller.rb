@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 class Dashboard::PwaController < Dashboard::SettingsHomeController
   skip_before_action :require_settings_operator!
   layout "dymond_dash/layouts/dymond_dash"
@@ -11,7 +12,7 @@ class Dashboard::PwaController < Dashboard::SettingsHomeController
   end
   rescue_from ActiveRecord::RecordInvalid, ActiveRecord::RecordNotDestroyed, ArgumentError, KeyError, ActiveRecord::StaleObjectError do |error|
     @application = error.record if error.is_a?(ActiveRecord::RecordInvalid) && error.record.is_a?(LightekPwa::Application)
-    @errors = [error.is_a?(ActiveRecord::StaleObjectError) ? "Another administrator changed this application. Reload before saving." : error.message]
+    @errors = [ error.is_a?(ActiveRecord::StaleObjectError) ? "Another administrator changed this application. Reload before saving." : error.message ]
     load_section
     render :show, status: :unprocessable_entity
   end
@@ -123,7 +124,6 @@ class Dashboard::PwaController < Dashboard::SettingsHomeController
       @records = @records.except(:limit).limit(50).offset((@page - 1) * 50)
     end
     @activity = @admin.posts.where("created_at >= ?", 7.days.ago).group("DATE(created_at)").count
-
   end
   def application_params
     params.require(:application).permit(:name, :short_name, :description, :theme_color, :background_color, :status, :start_surface,

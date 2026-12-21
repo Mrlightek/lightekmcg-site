@@ -35,7 +35,7 @@ module Studio
           break unless airing
           seconds = airing.starts_at.future? ? standby : publish(airing)
           next unless seconds
-          deadline = [deadline + seconds, monotonic].max
+          deadline = [ deadline + seconds, monotonic ].max
           sleep(deadline - monotonic) if deadline > monotonic
         end
       rescue StandardError => error
@@ -75,7 +75,7 @@ module Studio
       def standby
         segments = PlayoutMedia.backup(@channel)
         if segments.present?
-          identity = [@channel.backup_asset_id, @channel.backup_blob_id]
+          identity = [ @channel.backup_asset_id, @channel.backup_blob_id ]
           @backup_index, @backup_source = 0, nil if @backup_identity != identity
           @backup_identity = identity
           @backup_index %= segments.length
@@ -131,9 +131,9 @@ module Studio
           end
           if ad_media && ad_media.sum(&:duration) >= item.fetch("seconds") - 0.1
             @ad_metadata[index] = Nielsen.ad_for(placement.campaign, item.fetch("kind"))
-            [ad_media, true]
+            [ ad_media, true ]
           else
-            [PlayoutMedia.segments(directory.join(index.to_s), include_missing: true), false]
+            [ PlayoutMedia.segments(directory.join(index.to_s), include_missing: true), false ]
           end
         end
       end
@@ -166,13 +166,13 @@ module Studio
         end
         commercial = airing.external_ad_break(index) if @channel.status == "published"
         avail = if commercial
-          { id: [airing.id, generation, commercial.fetch(:row)], duration: commercial.fetch(:seconds),
+          { id: [ airing.id, generation, commercial.fetch(:row) ], duration: commercial.fetch(:seconds),
             starts_here: index == commercial.fetch(:row) && offset < 0.01 }
         end
-        @feed.push(segment, source: [source, generation], audience: @channel.status == "published" ? audience : nil, avail: avail)
+        @feed.push(segment, source: [ source, generation ], audience: @channel.status == "published" ? audience : nil, avail: avail)
         mark_public_airtime(airing) if @channel.status == "published"
         if ad && @channel.status == "published"
-          Advertising::Placement.observe!(airing, row: index, source: [source, generation],
+          Advertising::Placement.observe!(airing, row: index, source: [ source, generation ],
             offset: boundary - segment.duration, boundary: boundary, media_end: item.fetch("seconds"), final: segment.equal?(media.last))
         else
           airing.state = airing.state.except("ad_progress")
@@ -183,7 +183,7 @@ module Studio
           airing.record_event!("row_aired", "row" => index + 1, "label" => item.fetch("label"), "kind" => item.fetch("kind"), "sponsor" => item.fetch("sponsor"), "offset" => (boundary - segment.duration).round(2))
         end
         position = finishing - airing.rundown.fetch(index).fetch("seconds") + boundary
-        airing.state = airing.state.merge("source" => source, "position" => [position, finishing].min)
+        airing.state = airing.state.merge("source" => source, "position" => [ position, finishing ].min)
         segment.duration
       end
 
@@ -192,7 +192,7 @@ module Studio
         record_input_return(airing)
         marker = "backup-row-#{index}"
         airing.record_event!("scheduled_media_unavailable", "row" => index + 1) if airing.state["source"] != marker
-        airing.state = airing.state.except("ad_progress").merge("source" => marker, "position" => [airing.position + elapsed, finishing].min)
+        airing.state = airing.state.except("ad_progress").merge("source" => marker, "position" => [ airing.position + elapsed, finishing ].min)
         elapsed
       end
 
@@ -234,7 +234,7 @@ module Studio
           generation += 1
         end
         audience = { "airing_id" => airing.id } if @channel.status == "published"
-        @feed.push(segment, source: [source, generation], audience: audience)
+        @feed.push(segment, source: [ source, generation ], audience: audience)
         mark_public_airtime(airing) if audience
         airing.record_event!("cut_in", "input" => operation_id) if airing.state["source"] != source
         airing.state = airing.state.merge("source" => source, "input_segment" => segment_number(segment), "generation" => generation)
@@ -251,7 +251,7 @@ module Studio
 
       def manage_relay(airing)
         return if @feed.empty?
-        identity = [airing.operator_id, airing.relay]
+        identity = [ airing.operator_id, airing.relay ]
         if @channel.status != "published"
           @relay.stop!
           @relay_identity = nil

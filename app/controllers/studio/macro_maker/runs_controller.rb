@@ -25,7 +25,7 @@ module Studio
         raise ArgumentError, "The editor does not match this operation" unless body["editor"] == @operation.engine
 
         context = bindings(body, "context")
-        unless context.all? { |key, value| Operation::CommandMetadata::REQUIREMENTS.include?(key) && [true, false].include?(value) }
+        unless context.all? { |key, value| Operation::CommandMetadata::REQUIREMENTS.include?(key) && [ true, false ].include?(value) }
           raise ArgumentError, "Context must contain recognized boolean flags"
         end
         missing = @requirements.reject { |flag| context[flag.to_s] == true }
@@ -54,8 +54,8 @@ module Studio
         if request.format.json?
           render json: result_payload(@result)
         elsif @result.terminal?
-          render partial: "studio/macro_maker/motion_run_finished", locals: {run: @result},
-            formats: [:turbo_stream], content_type: Mime[:turbo_stream].to_s
+          render partial: "studio/macro_maker/motion_run_finished", locals: { run: @result },
+            formats: [ :turbo_stream ], content_type: Mime[:turbo_stream].to_s
         else
           head :no_content
         end
@@ -92,7 +92,7 @@ module Studio
       end
 
       def invalid_run(error, kind: :invalid_binding, **details)
-        @errors = [{step_index: nil, step_operation_id: @operation&.id, kind: kind, detail: error.message}]
+        @errors = [ { step_index: nil, step_operation_id: @operation&.id, kind: kind, detail: error.message } ]
         if request.format.json? || action_name == "apply"
           render json: serializer.errors(@errors).merge(details), status: 422
         else
@@ -120,7 +120,7 @@ module Studio
       end
 
       def result_payload(result)
-        payload = {id: result.id, status: result.status}
+        payload = { id: result.id, status: result.status }
         payload[:download_url] = studio_macro_maker_download_run_path(result) if result.downloadable_output
         payload[:project_download_url] = studio_macro_maker_download_run_path(result, file: "project") if result.downloadable_project
         unless result.terminal?
@@ -145,7 +145,7 @@ module Studio
           ]
           unless @result.terminal?
             streams << turbo_stream.replace("macro_run_button", partial: "studio/macro_maker/run_button",
-              locals: {pending_run: @result})
+              locals: { pending_run: @result })
           end
           render turbo_stream: streams, status: status
         end

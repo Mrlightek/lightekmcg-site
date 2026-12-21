@@ -52,7 +52,7 @@ class HostingBootstrapTest < Minitest::Test
   def setup
     @directory = Dir.mktmpdir("lightek-bootstrap-test")
     Rails.root = Pathname.new(@directory)
-    @old_env = KEY_ENV.to_h { |key| [key, ENV.delete(key)] }
+    @old_env = KEY_ENV.to_h { |key| [ key, ENV.delete(key) ] }
     LightekVault::AuditEvent.delete_all; LightekVault::Secret.delete_all
     GatekeeperApplicationTemplate.delete_all; User.delete_all
     @actor = User.create!(email_address: "operator@example.com", role: "super_admin")
@@ -61,7 +61,7 @@ class HostingBootstrapTest < Minitest::Test
     KEY_ENV.each { |key| @old_env[key] ? ENV[key] = @old_env[key] : ENV.delete(key) }
     FileUtils.remove_entry(@directory)
   end
-  def store(slug: "linode-existing", payload: {"token" => "example-credential"}, provider: "linode", policy: {})
+  def store(slug: "linode-existing", payload: { "token" => "example-credential" }, provider: "linode", policy: {})
     LightekVault::Service.store!(name: "Test credential", slug: slug, payload: payload,
       provider: provider, access_policy: policy, requested_by: @actor.email_address)
   end
@@ -134,11 +134,11 @@ class HostingBootstrapTest < Minitest::Test
     assert_equal original, path.read
   end
   def test_vault_policy_is_preserved_and_connected_consumer_is_audited
-    secret = store(slug: "github-existing", provider: "github", policy: {"consumers" => ["ExistingConsumer"], "purposes" => ["existing-purpose"]})
+    secret = store(slug: "github-existing", provider: "github", policy: { "consumers" => [ "ExistingConsumer" ], "purposes" => [ "existing-purpose" ] })
     result = Gatekeeper::Hosting::BuildSetup.checkout(secret.slug, @actor)
     assert_equal "example-credential", result["token"]
-    assert_equal ["ExistingConsumer", "Gatekeeper::Hosting::BuildSetup"], secret.reload.access_policy["consumers"]
-    assert_equal ["existing-purpose", "image_build_setup"], secret.access_policy["purposes"]
+    assert_equal [ "ExistingConsumer", "Gatekeeper::Hosting::BuildSetup" ], secret.reload.access_policy["consumers"]
+    assert_equal [ "existing-purpose", "image_build_setup" ], secret.access_policy["purposes"]
     assert LightekVault::AuditEvent.exists?(action: "image_build_policy_connected")
   end
 
@@ -149,13 +149,13 @@ class HostingBootstrapTest < Minitest::Test
       @secrets_ready = secrets_ready
     end
     def call(method, path, body: nil, **)
-      @calls << [method, path, body]
+      @calls << [ method, path, body ]
       case path
-      when "/repos/Mrlightek/lightekmcg-site" then {"id" => 12345}
-      when /actions\/secrets\?/ then {"secrets" => @secrets_ready ? [{"name" => "LIGHTEK_CI_APP_PRIVATE_KEY"}, {"name" => "LIGHTEK_CI_APP_ID"}] : []}
+      when "/repos/Mrlightek/lightekmcg-site" then { "id" => 12345 }
+      when /actions\/secrets\?/ then { "secrets" => @secrets_ready ? [ { "name" => "LIGHTEK_CI_APP_PRIVATE_KEY" }, { "name" => "LIGHTEK_CI_APP_ID" } ] : [] }
       when /actions\/variables\/LIGHTEK_CI_APP_ID/ then nil
-      when /\/commits\// then {"sha" => "a" * 40}
-      when "/user" then {"login" => "operator"}
+      when /\/commits\// then { "sha" => "a" * 40 }
+      when "/user" then { "login" => "operator" }
       else {}
       end
     end
@@ -171,7 +171,7 @@ class HostingBootstrapTest < Minitest::Test
     end
     assert LightekVault::Secret.exists?(slug: Gatekeeper::Hosting::BuildSetup::SETTINGS_SLUG)
     assert LightekVault::Secret.exists?(slug: Gatekeeper::Hosting::BuildSetup::REGISTRY_SLUG)
-    refute client.calls.any? { |method, path, _| [:put, :post, :patch].include?(method) && path.include?("/actions/") }
+    refute client.calls.any? { |method, path, _| [ :put, :post, :patch ].include?(method) && path.include?("/actions/") }
     assert_nil ENV["GATEKEEPER_APPLICATION_IMAGE_URL"]
     assert_nil ENV["GATEKEEPER_FLEET_RELEASE_TOKEN"]
   end
@@ -180,7 +180,7 @@ class HostingBootstrapTest < Minitest::Test
     client = GithubDouble.new
     Gatekeeper::Hosting::GithubClient.stub(:new, ->(*) { client }) do
       template = Gatekeeper::Hosting::ImageBuilds.queue!(actor: @actor, origin: "https://control.example.com",
-        attributes: {"name" => "Design", "source_ref" => "develop"})
+        attributes: { "name" => "Design", "source_ref" => "develop" })
       identity = template.reload.build_identity
       assert_equal "a" * 40, identity["source_sha"]
       assert_equal "12345", identity["repository_id"]
@@ -201,23 +201,23 @@ class HostingBootstrapTest < Minitest::Test
     library = Fiddle.dlopen("libsodium.so.23")
     public_key = "\0".b * 32
     secret_key = "\0".b * 32
-    keypair = Fiddle::Function.new(library["crypto_box_keypair"], [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP], Fiddle::TYPE_INT)
+    keypair = Fiddle::Function.new(library["crypto_box_keypair"], [ Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP ], Fiddle::TYPE_INT)
     assert_equal 0, keypair.call(public_key, secret_key)
     payload = "private-app-key-material"
     sealed = Gatekeeper::Hosting::GithubSecretBox.encrypt(payload, Base64.strict_encode64(public_key))
     refute_includes sealed, payload
     encrypted = Base64.strict_decode64(sealed)
     plaintext = "\0".b * payload.bytesize
-    open = Fiddle::Function.new(library["crypto_box_seal_open"], [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP, Fiddle::TYPE_LONG_LONG, Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP], Fiddle::TYPE_INT)
+    open = Fiddle::Function.new(library["crypto_box_seal_open"], [ Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP, Fiddle::TYPE_LONG_LONG, Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP ], Fiddle::TYPE_INT)
     assert_equal 0, open.call(plaintext, encrypted, encrypted.bytesize, public_key, secret_key)
     assert_equal payload, plaintext
 
-    store(slug: "ci-app", provider: "github", payload: {"app_id" => "123", "private_key" => payload})
+    store(slug: "ci-app", provider: "github", payload: { "app_id" => "123", "private_key" => payload })
     client = GithubDouble.new(secrets_ready: false)
     original_call = client.method(:call)
     client.define_singleton_method(:call) do |method, path, **options|
       if path.end_with?("/secrets/public-key")
-        {"key" => Base64.strict_encode64(public_key), "key_id" => "test-key"}
+        { "key" => Base64.strict_encode64(public_key), "key_id" => "test-key" }
       else
         original_call.call(method, path, **options)
       end
@@ -234,7 +234,7 @@ class HostingBootstrapTest < Minitest::Test
     assert_raises(Gatekeeper::Hosting::Access::Denied) { Gatekeeper::Hosting::BuildSetup.connection_slug(actor: @actor) }
   end
   def test_malformed_github_app_private_key_is_an_actionable_connection_error
-    client = Gatekeeper::Hosting::GithubClient.new({"app_id" => "123", "private_key" => "invalid"})
+    client = Gatekeeper::Hosting::GithubClient.new({ "app_id" => "123", "private_key" => "invalid" })
     assert_raises(Gatekeeper::Hosting::GithubClient::Error) { client.token }
   end
 
@@ -250,14 +250,14 @@ class HostingBootstrapTest < Minitest::Test
   end
   def test_github_app_connection_mints_and_caches_a_short_lived_installation_token
     rsa = OpenSSL::PKey::RSA.generate(2048)
-    client = Gatekeeper::Hosting::GithubClient.new({"app_id" => "123", "private_key" => rsa.to_pem})
+    client = Gatekeeper::Hosting::GithubClient.new({ "app_id" => "123", "private_key" => rsa.to_pem })
     invocations = []
     client.define_singleton_method(:call) do |method, path, **options|
-      invocations << [method, path, options]
-      payload, = JWT.decode(options.fetch(:bearer), rsa.public_key, true, algorithms: ["RS256"])
+      invocations << [ method, path, options ]
+      payload, = JWT.decode(options.fetch(:bearer), rsa.public_key, true, algorithms: [ "RS256" ])
       raise "wrong app" unless payload["iss"] == "123"
       raise "unbounded expiry" unless payload["exp"] <= Time.now.to_i + 600
-      path.end_with?("/installation") ? {"id" => 42} : {"token" => "temporary-installation-token"}
+      path.end_with?("/installation") ? { "id" => 42 } : { "token" => "temporary-installation-token" }
     end
     assert_equal "temporary-installation-token", client.token
     assert_equal "temporary-installation-token", client.token
@@ -269,32 +269,32 @@ class HostingBootstrapTest < Minitest::Test
   def jwt_material
     @rsa ||= OpenSSL::PKey::RSA.generate(2048)
     @jwk ||= JWT::JWK.new(@rsa)
-    [@rsa, @jwk]
+    [ @rsa, @jwk ]
   end
   def identity
-    {"audience" => "https://control.example.com/build/1/random", "repository_id" => "12345", "source_sha" => "a" * 40}
+    { "audience" => "https://control.example.com/build/1/random", "repository_id" => "12345", "source_sha" => "a" * 40 }
   end
   def claims
-    {"iss" => Gatekeeper::Hosting::GithubIdentity::ISSUER, "aud" => identity["audience"],
+    { "iss" => Gatekeeper::Hosting::GithubIdentity::ISSUER, "aud" => identity["audience"],
       "exp" => Time.now.to_i + 300, "iat" => Time.now.to_i - 1, "nbf" => Time.now.to_i - 1,
       "repository" => "Mrlightek/lightekmcg-site", "repository_id" => "12345", "sha" => "a" * 40,
       "workflow_sha" => "a" * 40, "workflow_ref" => "Mrlightek/lightekmcg-site/.github/workflows/customer-release.yml@refs/heads/develop",
       "job_workflow_ref" => "Mrlightek/lightekmcg-site/.github/workflows/application-image.yml@refs/heads/develop", "job_workflow_sha" => "a" * 40,
-      "event_name" => "workflow_dispatch", "run_id" => "1234"}
+      "event_name" => "workflow_dispatch", "run_id" => "1234" }
   end
   def verify_claims(payload, expected: identity, key: nil)
     rsa, jwk = jwt_material
     token = JWT.encode(payload, key || rsa, "RS256", kid: jwk.kid)
-    Gatekeeper::Hosting::GithubIdentity.stub(:trusted_keys, {"keys" => [jwk.export]}) do
+    Gatekeeper::Hosting::GithubIdentity.stub(:trusted_keys, { "keys" => [ jwk.export ] }) do
       Gatekeeper::Hosting::GithubIdentity.verify!(token: token, identity: expected)
     end
   end
   def test_signed_github_identity_is_bound_to_repository_workflow_commit_and_specific_build
     assert_equal "1234", verify_claims(claims)["run_id"]
     assert_equal "1234", verify_claims(claims.merge("iat" => Time.now.to_i + 10))["run_id"]
-    {"repository_id" => "other", "aud" => "different-build", "sha" => "b" * 40,
+    { "repository_id" => "other", "aud" => "different-build", "sha" => "b" * 40,
       "workflow_ref" => "Mrlightek/lightekmcg-site/.github/workflows/other.yml@refs/heads/develop",
-      "event_name" => "pull_request", "iat" => Time.now.to_i + 60, "exp" => Time.now.to_i - 60}.each do |name, value|
+      "event_name" => "pull_request", "iat" => Time.now.to_i + 60, "exp" => Time.now.to_i - 60 }.each do |name, value|
       assert_raises(Gatekeeper::Hosting::GithubIdentity::Invalid) { verify_claims(claims.merge(name => value)) }
     end
     assert_raises(Gatekeeper::Hosting::GithubIdentity::Invalid) { verify_claims(claims, expected: identity.merge("run_id" => "999")) }

@@ -77,7 +77,7 @@ class ItServicesRemoteSupportRecordingsTest < ActiveSupport::TestCase
     skip "FFmpeg and ffprobe are required for the media fixture" unless
       File.executable?("/usr/bin/ffmpeg") && File.executable?("/usr/bin/ffprobe")
 
-    Tempfile.create(["support-video-test", ".webm"], binmode: true) do |file|
+    Tempfile.create([ "support-video-test", ".webm" ], binmode: true) do |file|
       command = %w[/usr/bin/ffmpeg -y -loglevel error -f lavfi -i color=size=64x64:rate=5]
       command += %w[-f lavfi -i sine=frequency=440 -c:a libopus] if audio
       command += %w[-t 0.4 -c:v libvpx -threads 1]

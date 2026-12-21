@@ -85,8 +85,8 @@ class NevaehReasoningTest < ActiveSupport::TestCase
     gcd_command = ->(a, b) do
       NevaehOs::Reasoning.command(site: @site, payload: {
         "objective" => "Calculate and independently verify a GCD",
-        "targets" => ["brain_lti_gcd"],
-        "inputs" => {"gcd_a" => a, "gcd_b" => b}
+        "targets" => [ "brain_lti_gcd" ],
+        "inputs" => { "gcd_a" => a, "gcd_b" => b }
       })
     end
     cold = execute(gcd_command.call(48, 18))

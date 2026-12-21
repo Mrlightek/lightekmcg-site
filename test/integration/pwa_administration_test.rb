@@ -17,7 +17,7 @@ class PwaAdministrationTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "h1", "PWA Administration"
     assert_select "aside.dd-sidebar a[href=?]", dashboard_pwa_path, text: /PWA Administration/
-    patch dashboard_pwa_path(site_id: site.id), params: {application: {name: "Client-owned PWA", lock_version: site.pwa_application.lock_version}}
+    patch dashboard_pwa_path(site_id: site.id), params: { application: { name: "Client-owned PWA", lock_version: site.pwa_application.lock_version } }
     assert_response :redirect
     assert_equal "Client-owned PWA", site.reload.pwa_application.name
     assert_equal "client", owner.reload.role
@@ -43,11 +43,10 @@ class PwaAdministrationTest < ActionDispatch::IntegrationTest
     get dashboard_pwa_path(site_id: site.id)
     assert_response :success
     assert_select "form[action=?]", dashboard_pwa_hostname_path(site_id: site.id)
-    post dashboard_pwa_hostname_path(site_id: site.id), params: {expected_host: "192.168.64.2"}
+    post dashboard_pwa_hostname_path(site_id: site.id), params: { expected_host: "192.168.64.2" }
     assert_response :redirect
     assert_equal request.host, site.reload.host
     assert_equal application_id, site.pwa_application.id
     assert_equal "website.hostname.repaired", site.pwa_admin_events.last.action
   end
-
 end

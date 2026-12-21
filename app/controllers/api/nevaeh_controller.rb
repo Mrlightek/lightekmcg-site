@@ -4,7 +4,7 @@ module Api
     protect_from_forgery with: :exception
     before_action { response.set_header("Cache-Control", "private, no-store") }
     rescue_from LightekPwa::Policy::Denied do |error|
-      render json: {status: "failed", error: error.message}, status: :forbidden
+      render json: { status: "failed", error: error.message }, status: :forbidden
     end
 
     def bootstrap
@@ -41,7 +41,7 @@ module Api
           .to_s
 
       raw_payload=params[:payload]
-      raise ArgumentError,"Use a JSON object for action inputs" if raw_payload && !raw_payload.respond_to?(:to_unsafe_h)
+      raise ArgumentError, "Use a JSON object for action inputs" if raw_payload && !raw_payload.respond_to?(:to_unsafe_h)
       payload=raw_payload ? raw_payload.to_unsafe_h : {}
 
       if NevaehOs::Brain::CAPABILITIES.include?(capability)
@@ -67,7 +67,7 @@ module Api
         )
 
       if capability == "nevaeh.conversation"
-        return studio_conversation(actor,payload)
+        return studio_conversation(actor, payload)
       end
 
       payload["user_id"] = actor.id
@@ -109,13 +109,13 @@ module Api
           SecureRandom.uuid
         end
 
-      result = conversation(actor).execute_native(capability:capability,payload:payload,source:"lightek_pwa",
-        subject:subject,context:{"client"=>"lightek_pwa"},correlation_id:correlation_id)
+      result = conversation(actor).execute_native(capability: capability, payload: payload, source: "lightek_pwa",
+        subject: subject, context: { "client"=>"lightek_pwa" }, correlation_id: correlation_id)
 
       work_item =
         result.work_item
 
-            # Dispatch owns execution.
+      # Dispatch owns execution.
       # The controller only waits briefly for short
       # request/response capabilities to finish.
       deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + (params[:prefer_async] == true ? 0 : 5.0)
@@ -171,7 +171,7 @@ module Api
         }, status: :accepted
       end
     rescue ::Studio::Compute::Guardrails::Limit => error
-      render json:{status:"failed",error:error.message,suggestion:error.suggestion},status: :unprocessable_entity
+      render json: { status: "failed", error: error.message, suggestion: error.suggestion }, status: :unprocessable_entity
     rescue ActionController::ParameterMissing,
            ActiveRecord::RecordNotFound,
            ArgumentError, KeyError,
@@ -231,49 +231,49 @@ module Api
     end
 
     def conversation(actor)
-      NevaehOs::Conversation.new(actor:actor,host:request.host,origin:request.base_url)
+      NevaehOs::Conversation.new(actor: actor, host: request.host, origin: request.base_url)
     end
 
-    def studio_conversation(actor,payload)
+    def studio_conversation(actor, payload)
       site=LightekPwa::SiteContext.resolve(request.host)
-      access=Studio::PwaAccess.new("user_id"=>actor.id,"site_id"=>site.id)
-      LightekPwa::Policy.new(user:actor,site:site).authorize!("studio")
+      access=Studio::PwaAccess.new("user_id"=>actor.id, "site_id"=>site.id)
+      LightekPwa::Policy.new(user: actor, site: site).authorize!("studio")
       if payload["action_id"]
-        action=NevaehOsAction.where(user:actor).find(payload["action_id"])
-        return render json:{status:"completed",result:NevaehOs::Receipts.for(action)}
+        action=NevaehOsAction.where(user: actor).find(payload["action_id"])
+        return render json: { status: "completed", result: NevaehOs::Receipts.for(action) }
       end
       if payload["retry_economy"]
         capability="studio.workspace.ai.generate"
-        LightekPwa::Network.require_studio_write!(user:actor,site:site,capability:capability)
-        inputs=Studio::Workers::Activity.retry_economy_inputs!(actor,site,payload["retry_economy"])
+        LightekPwa::Network.require_studio_write!(user: actor, site: site, capability: capability)
+        inputs=Studio::Workers::Activity.retry_economy_inputs!(actor, site, payload["retry_economy"])
         id=SecureRandom.uuid
-        item=conversation(actor).execute_native(capability:capability,payload:inputs,source:"lightek_pwa",correlation_id:id).work_item
-        return render json:{status:"completed",result:{text:"I’ve queued an Economy retry.",work_item_id:item.id,task_uuid:id}}
+        item=conversation(actor).execute_native(capability: capability, payload: inputs, source: "lightek_pwa", correlation_id: id).work_item
+        return render json: { status: "completed", result: { text: "I’ve queued an Economy retry.", work_item_id: item.id, task_uuid: id } }
       end
       if payload["teach"]
-        taught=NevaehOs::TaskBuilder.teach_studio!(actor:actor,site:site,receipt_id:payload.fetch("work_item_id"),phrase:payload["teach"])
-        return render json:{status:"completed",result:{text:"Shortcut saved and ready to use.",binding_id:taught.id}}
+        taught=NevaehOs::TaskBuilder.teach_studio!(actor: actor, site: site, receipt_id: payload.fetch("work_item_id"), phrase: payload["teach"])
+        return render json: { status: "completed", result: { text: "Shortcut saved and ready to use.", binding_id: taught.id } }
       end
 
       scene=access.scene!(payload.fetch("scene_id"))
       raise ActiveRecord::RecordNotFound unless scene.studio_project.site_id==site.id
       text=payload.fetch("text")
-      raise ArgumentError,"Enter a message of 1–2000 characters" unless text.is_a?(String) && text.strip.length.between?(1,2000)
-      view=payload.fetch("view","create")
-      raise ArgumentError,"Choose a Studio workspace" unless %w[create timeline library publish].include?(view)
+      raise ArgumentError, "Enter a message of 1–2000 characters" unless text.is_a?(String) && text.strip.length.between?(1, 2000)
+      view=payload.fetch("view", "create")
+      raise ArgumentError, "Choose a Studio workspace" unless %w[create timeline library publish].include?(view)
       asset_id=payload["asset_id"]
-      asset_id=StudioAsset.for_actor(access).where(site_id:site.id).find(asset_id).id if asset_id
+      asset_id=StudioAsset.for_actor(access).where(site_id: site.id).find(asset_id).id if asset_id
       artifact_id=payload["artifact_id"]
       if artifact_id
-        operation=scene.studio_operations.where(status:"completed").joins(:artifacts).where(artifacts:{id:artifact_id}).first!
+        operation=scene.studio_operations.where(status: "completed").joins(:artifacts).where(artifacts: { id: artifact_id }).first!
         artifact_id=operation.artifacts.find(artifact_id).id
       end
-      context={"path"=>"/dashboard/studio-broadcasting/workspace/#{scene.id}","title"=>"Lightek Studio",
-        "site_id"=>site.id,"project_id"=>scene.studio_project_id,"scene_id"=>scene.id,"studio_view"=>view,"asset_id"=>asset_id,"artifact_id"=>artifact_id}
+      context={ "path"=>"/dashboard/studio-broadcasting/workspace/#{scene.id}", "title"=>"Lightek Studio",
+        "site_id"=>site.id, "project_id"=>scene.studio_project_id, "scene_id"=>scene.id, "studio_view"=>view, "asset_id"=>asset_id, "artifact_id"=>artifact_id }
       key=payload.fetch("request_key")
-      stream=NevaehOs::ReplyStream.publisher(actor,key) if payload["stream"]==true
-      reply=conversation(actor).ask(text:text,request_key:key,page_context:context,&stream)
-      render json:{status:"completed",result:reply}
+      stream=NevaehOs::ReplyStream.publisher(actor, key) if payload["stream"]==true
+      reply=conversation(actor).ask(text: text, request_key: key, page_context: context, &stream)
+      render json: { status: "completed", result: reply }
     end
 
     def authorized_receipt_result(result, arguments)

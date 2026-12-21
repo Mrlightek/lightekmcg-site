@@ -1,10 +1,11 @@
 # frozen_string_literal: true
-require 'net/http'
-require 'uri'
+
+require "net/http"
+require "uri"
 module NevaehIntelligences
   module Islamic
     module Tanzil
-      DOWNLOAD = 'https://tanzil.net/pub/download/index.php?agree=true&quranType=uthmani&marks=true&sajdah=true&tatweel=true&outType=txt-2'.freeze
+      DOWNLOAD = "https://tanzil.net/pub/download/index.php?agree=true&quranType=uthmani&marks=true&sajdah=true&tatweel=true&outType=txt-2".freeze
       LICENSE = <<~TEXT.freeze
         Tanzil Quran Text
         Copyright (C) 2007-2021 Tanzil Project
@@ -28,27 +29,27 @@ module NevaehIntelligences
         Please check updates at: http://tanzil.net/updates/
       TEXT
       module_function
-      def import!(actor:, training_permitted: false, permission_evidence: '')
+      def import!(actor:, training_permitted: false, permission_evidence: "")
         Importer.authorize!(actor)
         uri = URI(DOWNLOAD)
-        body = +''
+        body = +""
         # Fixed official endpoint only. No caller-controlled URLs or redirects.
         deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 25
         Net::HTTP.start(uri.host, uri.port, use_ssl: true, open_timeout: 5, read_timeout: 10) do |http|
           http.request(Net::HTTP::Get.new(uri.request_uri)) do |response|
-            raise ArgumentError, 'Tanzil download unavailable; use the upload option' unless response.is_a?(Net::HTTPSuccess)
+            raise ArgumentError, "Tanzil download unavailable; use the upload option" unless response.is_a?(Net::HTTPSuccess)
             response.read_body do |chunk|
-              raise ArgumentError, 'Tanzil download exceeded its time or size budget' if body.bytesize + chunk.bytesize > Importer::MAX_BYTES || Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+              raise ArgumentError, "Tanzil download exceeded its time or size budget" if body.bytesize + chunk.bytesize > Importer::MAX_BYTES || Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
               body << chunk
             end
           end
         end
         body.force_encoding(Encoding::UTF_8)
-        raise ArgumentError, 'Tanzil returned invalid UTF-8' unless body.valid_encoding?
+        raise ArgumentError, "Tanzil returned invalid UTF-8" unless body.valid_encoding?
         document = Importer.tanzil_document(text: body, license: LICENSE, training_permitted: training_permitted, permission_evidence: permission_evidence)
         Importer.import!(raw: JSON.generate(document), actor: actor)
       rescue Timeout::Error, SocketError, SystemCallError, OpenSSL::SSL::SSLError
-        raise ArgumentError, 'Tanzil download unavailable; retry or use the upload option'
+        raise ArgumentError, "Tanzil download unavailable; retry or use the upload option"
       end
     end
   end

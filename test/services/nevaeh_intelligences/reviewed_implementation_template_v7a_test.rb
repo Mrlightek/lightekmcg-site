@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "test_helper"
 require "tmpdir"
 require "fileutils"
@@ -7,11 +8,11 @@ require "json"
 class ReviewedImplementationTemplateV7aTest < ActiveSupport::TestCase
   def setup
     roadmap = JSON.parse(Rails.root.join("config/project_tracking/lightek_studio.json").read)
-    issue = {"number" => 46, "state" => "open", "html_url" => "https://github.com/Mrlightek/lightekmcg-site/issues/46",
+    issue = { "number" => 46, "state" => "open", "html_url" => "https://github.com/Mrlightek/lightekmcg-site/issues/46",
       "title" => "[STUDIO-203] #{roadmap.fetch('items').find { |x| x.fetch('key') == 'STUDIO-203' }.fetch('title')}",
-      "body" => "<!-- LIGHTEK_STUDIO_KEY:STUDIO-203 -->\n\n`config/project_tracking/lightek_studio.json`"}
+      "body" => "<!-- LIGHTEK_STUDIO_KEY:STUDIO-203 -->\n\n`config/project_tracking/lightek_studio.json`" }
     proposal = NevaehIntelligences::GithubWorkOrderProposalV7a.from_issue(issue, roadmap: roadmap)
-    @ticket = Marlon::Ticket.create!(title: "STUDIO-203 reviewed template test", category: "technical", priority: "high", status: "open", urgency: 5, extra_fields: {"project_tracking" => {"key" => "STUDIO-203"}})
+    @ticket = Marlon::Ticket.create!(title: "STUDIO-203 reviewed template test", category: "technical", priority: "high", status: "open", urgency: 5, extra_fields: { "project_tracking" => { "key" => "STUDIO-203" } })
     NevaehIntelligences::GithubTicketPersistenceV7a.attach!(ticket: @ticket, proposal: proposal)
   end
   def with_root(service: "nevaeh.metadata.normalize")

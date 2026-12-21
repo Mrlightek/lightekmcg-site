@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "test_helper"
 class SettingsOrganizationTest < ActionDispatch::IntegrationTest
   def actor(role = "admin")
@@ -29,7 +30,7 @@ class SettingsOrganizationTest < ActionDispatch::IntegrationTest
   end
   test "owner can rename only the display name" do
     user = actor; site = website(user); login(user)
-    patch "/dashboard/website/settings", params: {site_id: site.id, website: {name: " Octavia ", host: "evil.example", tenant_id: actor.id}}
+    patch "/dashboard/website/settings", params: { site_id: site.id, website: { name: " Octavia ", host: "evil.example", tenant_id: actor.id } }
     assert_response :redirect
     assert_equal "Octavia", site.reload.name
     assert_match(/settings-/, site.host)
@@ -37,14 +38,14 @@ class SettingsOrganizationTest < ActionDispatch::IntegrationTest
   end
   test "blank name does not change persisted name" do
     user = actor; site = website(user); login(user)
-    patch "/dashboard/website/settings", params: {site_id: site.id, website: {name: " "}}
+    patch "/dashboard/website/settings", params: { site_id: site.id, website: { name: " " } }
     assert_response :unprocessable_entity
     assert_equal "Ocatvia", site.reload.name
     assert_select "[role=alert]"
   end
   test "another admin cannot edit a foreign website" do
     site = website(actor); login(actor)
-    patch "/dashboard/website/settings", params: {site_id: site.id, website: {name: "Wrong"}}
+    patch "/dashboard/website/settings", params: { site_id: site.id, website: { name: "Wrong" } }
     assert_response :not_found
     assert_equal "Ocatvia", site.reload.name
   end
@@ -65,10 +66,10 @@ class SettingsOrganizationTest < ActionDispatch::IntegrationTest
   test "rename updates matching hero labels and preserves custom text" do
     user = actor; site = website(user)
     page = site.pages.create!(title: "Home", slug: "home")
-    matching = page.sections.create!(kind: "hero", data: {"eyebrow" => "OCATVIA", "heading" => "Media server"})
-    custom = page.sections.create!(kind: "hero", data: {"eyebrow" => "Independent media"})
+    matching = page.sections.create!(kind: "hero", data: { "eyebrow" => "OCATVIA", "heading" => "Media server" })
+    custom = page.sections.create!(kind: "hero", data: { "eyebrow" => "Independent media" })
     login(user)
-    patch "/dashboard/website/settings", params: {site_id: site.id, website: {name: "Octavia"}}
+    patch "/dashboard/website/settings", params: { site_id: site.id, website: { name: "Octavia" } }
     assert_response :redirect
     assert_equal "Octavia", matching.reload.data["eyebrow"]
     assert_equal "Media server", matching.data["heading"]
@@ -76,14 +77,14 @@ class SettingsOrganizationTest < ActionDispatch::IntegrationTest
   end
   test "ordinary admin cannot mutate platform settings through old endpoint" do
     login(actor)
-    patch "/dashboard/settings", params: {app_config: {app_name: "Wrong"}}
+    patch "/dashboard/settings", params: { app_config: { app_name: "Wrong" } }
     assert_response :forbidden
   end
   test "super admin can manage a selected website" do
     site = website(actor); login(actor("super_admin"))
-    get "/dashboard/website/settings", params: {site_id: site.id}
+    get "/dashboard/website/settings", params: { site_id: site.id }
     assert_response :success
-    patch "/dashboard/website/settings", params: {site_id: site.id, website: {name: "Octavia"}}
+    patch "/dashboard/website/settings", params: { site_id: site.id, website: { name: "Octavia" } }
     assert_response :redirect
     assert_equal "Octavia", site.reload.name
   end
@@ -92,23 +93,23 @@ class SettingsOrganizationTest < ActionDispatch::IntegrationTest
     controller = Dashboard::WebsiteSettingsController
     previous = controller.allow_forgery_protection
     controller.allow_forgery_protection = true
-    get "/dashboard/website/settings", params: {site_id: site.id}
+    get "/dashboard/website/settings", params: { site_id: site.id }
     token = css_select("form[action*='/dashboard/website/settings'] input[name=authenticity_token]").first&.[]("value")
     assert token.present?
     rejected = false
     begin
-      patch "/dashboard/website/settings", params: {site_id: site.id, website: {name: "Wrong"}}
+      patch "/dashboard/website/settings", params: { site_id: site.id, website: { name: "Wrong" } }
       rejected = response.status == 422
     rescue ActionController::InvalidAuthenticityToken
       rejected = true
     end
     assert rejected, "A request without a CSRF token must be rejected"
     assert_equal "Ocatvia", site.reload.name
-    get "/dashboard/website/settings", params: {site_id: site.id}
+    get "/dashboard/website/settings", params: { site_id: site.id }
     assert_response :success
     token = css_select("form[action*='/dashboard/website/settings'] input[name=authenticity_token]").first&.[]("value")
     assert token.present?
-    patch "/dashboard/website/settings", params: {site_id: site.id, authenticity_token: token, website: {name: "Octavia"}}
+    patch "/dashboard/website/settings", params: { site_id: site.id, authenticity_token: token, website: { name: "Octavia" } }
     assert_response :redirect
     assert_equal "Octavia", site.reload.name
   ensure
@@ -117,12 +118,11 @@ class SettingsOrganizationTest < ActionDispatch::IntegrationTest
 
   test "super admin platform settings save through the existing settings assembler" do
     login(actor("super_admin"))
-    patch "/dashboard/settings/general", params: {app_config: {app_name: "Octavia Control Panel", tagline: "Independent media", unexpected_key: "ignored"}}
+    patch "/dashboard/settings/general", params: { app_config: { app_name: "Octavia Control Panel", tagline: "Independent media", unexpected_key: "ignored" } }
     assert_response :redirect
     assert_redirected_to "/dashboard/settings/general"
     saved = DymondDash::AppConfig.find_by!(app_name: "Octavia Control Panel")
     assert_equal "Octavia Control Panel", saved.app_name
     assert_equal "Independent media", saved.tagline
   end
-
 end

@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 class Dashboard::NevaehNavigationController < ::DymondDash::ApplicationController
   def update
     preference = NevaehWorkspacePreference.find_or_initialize_by(user: current_user)

@@ -27,7 +27,7 @@ module LightekCommunications
 
       LightekVault::Service.store!(name: "Lightek Voice carrier API", slug: SLUG, provider: "voip_ms", purpose: PURPOSE,
         payload: { "email" => email, "password" => password },
-        access_policy: { "consumers" => [name], "purposes" => [PURPOSE] }, requested_by: "user:#{operator.id}")
+        access_policy: { "consumers" => [ name ], "purposes" => [ PURPOSE ] }, requested_by: "user:#{operator.id}")
     rescue LightekVault::MasterKey::ConfigurationError, LightekVault::Crypto::DecryptionError, ActiveRecord::RecordInvalid
       raise Unavailable, "Vault could not save the voice carrier connection."
     end
@@ -169,7 +169,7 @@ module LightekCommunications
 
     def subaccount(account)
       rows = fetch!("getSubAccounts", account: account, success: %w[success no_subaccount])["accounts"]
-      rows = [rows] if rows.is_a?(Hash)
+      rows = [ rows ] if rows.is_a?(Hash)
       Array(rows).find { |row| row.is_a?(Hash) && row["account"] == account }
     end
 
@@ -181,7 +181,7 @@ module LightekCommunications
       raise Unavailable, "The carrier did not confirm this number routes to the selected SIP subaccount."
     end
 
-    def fetch!(method, post: false, success: ["success"], **parameters)
+    def fetch!(method, post: false, success: [ "success" ], **parameters)
       fields = parameters.merge(method: method, content_type: "json", api_username: @credentials.fetch("email"),
         api_password: @credentials.fetch("password"))
       # Use a fixed HTTPS origin and never propagate the request target or response body.

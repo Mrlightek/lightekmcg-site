@@ -9,7 +9,7 @@ class SusuCycleAdvanceJob < ApplicationJob
 
       group.transaction do
         # Log missing contributions or penalize unpaid members here
-        
+
         # Advance payout if conditions are met
         if group.current_cycle_complete?
           group.send(:distribute_payout!)

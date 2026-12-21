@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "test_helper"
 require "digest"
 require "json"
@@ -14,11 +15,11 @@ class NevaehTestHistoryTest < ActiveSupport::TestCase
       run_id = "20261010T163555-802d787b2ad5"
       log = folder.join("#{run_id}.log")
       log.write("5 runs, 14 assertions, 0 failures, 0 errors, 0 skips\n")
-      report = {"schema_version" => 1, "run_id" => run_id, "source" => "nevaeh-test",
+      report = { "schema_version" => 1, "run_id" => run_id, "source" => "nevaeh-test",
         "started_at" => Time.current.iso8601, "finished_at" => Time.current.iso8601,
         "status" => status, "exit_status" => exit_status, "capability" => "studio.project.create",
         "output_path" => "tmp/nevaeh/test_runs/#{run_id}.log", "output_sha256" => Digest::SHA256.file(log).hexdigest,
-        "counts" => {"tests" => 5, "assertions" => 14, "failures" => 0, "errors" => 0, "skips" => 0}}
+        "counts" => { "tests" => 5, "assertions" => 14, "failures" => 0, "errors" => 0, "skips" => 0 } }
       json = folder.join("#{run_id}.json")
       json.write(JSON.generate(report))
       yield root, json, log, report

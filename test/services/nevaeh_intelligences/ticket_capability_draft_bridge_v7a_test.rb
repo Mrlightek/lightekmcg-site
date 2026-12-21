@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "test_helper"
 require "tmpdir"
 require "securerandom"
@@ -10,13 +11,13 @@ class TicketCapabilityDraftBridgeV7aTest < ActiveSupport::TestCase
     roadmap = JSON.parse(Rails.root.join("config/project_tracking/lightek_studio.json").read)
     item = roadmap.fetch("items").find { |i| i.fetch("key") == "STUDIO-203" }
     assert item, "STUDIO-203 roadmap fixture missing"
-    issue = {"number" => 46, "state" => "open",
+    issue = { "number" => 46, "state" => "open",
       "html_url" => "https://github.com/Mrlightek/lightekmcg-site/issues/46",
       "title" => "[STUDIO-203] #{item.fetch('title')}",
-      "body" => "<!-- LIGHTEK_STUDIO_KEY:STUDIO-203 -->\n\n`config/project_tracking/lightek_studio.json`"}
+      "body" => "<!-- LIGHTEK_STUDIO_KEY:STUDIO-203 -->\n\n`config/project_tracking/lightek_studio.json`" }
     proposal = NevaehIntelligences::GithubWorkOrderProposalV7a.from_issue(issue, roadmap: roadmap)
     @ticket = Marlon::Ticket.create!(title: "STUDIO-203 bridge test", category: "technical", priority: "high", status: "open", urgency: 5,
-      extra_fields: {"project_tracking" => {"key" => "STUDIO-203"}})
+      extra_fields: { "project_tracking" => { "key" => "STUDIO-203" } })
     assert_equal :attached, NevaehIntelligences::GithubTicketPersistenceV7a.attach!(ticket: @ticket, proposal: proposal)
   end
 

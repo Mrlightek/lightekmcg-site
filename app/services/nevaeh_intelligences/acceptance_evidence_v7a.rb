@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "json"
 require "digest"
 require "pathname"
@@ -30,7 +31,7 @@ module NevaehIntelligences
       manifest = read_json(base, "manifest.json")
       unit = read_json(base, "reviewed_candidate/verification.json")
       job = read_json(base, "reviewed_candidate/job_verification.json")
-      raise Rejected, "invalid evidence types" unless [trace, manifest, unit, job].all? { |v| v.is_a?(Hash) }
+      raise Rejected, "invalid evidence types" unless [ trace, manifest, unit, job ].all? { |v| v.is_a?(Hash) }
       raise Rejected, "ticket mismatch" unless trace["ticket_id"] == job["ticket_id"]
       raise Rejected, "capability mismatch" unless trace["capability_key"] == job["capability"] && trace["capability_key"] == unit["capability"]
       raise Rejected, "unrecognized reviewed template" unless unit["template"] == "metadata.normalize.v1" && job["template"] == unit["template"]

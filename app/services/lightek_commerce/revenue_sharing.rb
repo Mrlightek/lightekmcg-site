@@ -10,7 +10,7 @@ module LightekCommerce
       merchant.account_ancestors.filter_map do |parent|
         basis_points = cursor.upstream_share_bps
         cursor = parent
-        {"beneficiary_id" => parent.id, "basis_points" => basis_points} if basis_points.positive?
+        { "beneficiary_id" => parent.id, "basis_points" => basis_points } if basis_points.positive?
       end
     end
     def self.quote(order)
@@ -42,8 +42,8 @@ module LightekCommerce
             next unless delta.positive?
             if allocation.status == "transferred"
               Stripe.api_key = DymondBank::StripeCredentials.secret_key
-              Stripe::Transfer.create_reversal(allocation.transfer_reference, {amount: delta},
-                {idempotency_key: PaymentIdentity.key(order, "reverse-share-#{allocation.id}-refund-#{refund.id}")})
+              Stripe::Transfer.create_reversal(allocation.transfer_reference, { amount: delta },
+                { idempotency_key: PaymentIdentity.key(order, "reverse-share-#{allocation.id}-refund-#{refund.id}") })
             end
             allocation.update!(reversed_cents: target)
           end

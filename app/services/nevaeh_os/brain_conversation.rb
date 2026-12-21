@@ -22,7 +22,7 @@ module NevaehOs
 
       if (action = Gatekeeper::CloudActions::COMMAND.match(text.strip))
         cap = Gatekeeper::CloudActions::CAPABILITY
-        Agents.authorize!({"kind" => "capability", "intent" => cap, "agent_id" => agent.id}, actor) if agent
+        Agents.authorize!({ "kind" => "capability", "intent" => cap, "agent_id" => agent.id }, actor) if agent
         Gatekeeper::CloudFleet.authorize!(actor)
         return response("Switch to Converse or Operate to prepare a cloud action.", cap, nil, "planned") unless %w[converse operate 0 1].include?(mode.to_s)
         op = Gatekeeper::CloudActions.prepare!(actor: actor, node_id: action[2].to_i, action: action[1].downcase, request_key: request_key)
@@ -32,7 +32,7 @@ module NevaehOs
 
       if (placement = Gatekeeper::CloudPlacement::COMMAND.match(text.strip)) || (migration = Gatekeeper::CloudPlacement::MIGRATION.match(text.strip))
         cap = Gatekeeper::CloudPlacement::CAPABILITY
-        Agents.authorize!({"kind" => "capability", "intent" => cap, "agent_id" => agent.id}, actor) if agent
+        Agents.authorize!({ "kind" => "capability", "intent" => cap, "agent_id" => agent.id }, actor) if agent
         if placement
           result = Gatekeeper::CloudPlacement.review(actor: actor, site_id: placement[1].to_i)
           message = "Eligible pools in placement order: #{result[:eligible_pool_ids].join(', ').presence || 'none'}. Open the existing hosting controls to enable capacity-aware placement. No new servers will be bought."
@@ -45,7 +45,7 @@ module NevaehOs
 
       if (cloud = Gatekeeper::CloudFleet::COMMAND.match(text.strip))
         cap = Gatekeeper::CloudFleet::CAPABILITY
-        Agents.authorize!({"kind" => "capability", "intent" => cap, "agent_id" => agent.id}, actor) if agent
+        Agents.authorize!({ "kind" => "capability", "intent" => cap, "agent_id" => agent.id }, actor) if agent
         result = Gatekeeper::CloudFleet.snapshot(actor: actor, node_id: cloud[1]&.to_i)
         return response(Gatekeeper::CloudFleet.describe(result), cap, result, result.fetch(:status))
       end
@@ -68,11 +68,11 @@ module NevaehOs
       cap, payload, natural = recognize(text.strip)
       return unless cap
 
-      if [BrainOperations::KNOWLEDGE, LEARN].include?(cap) && %w[decide reflect 2 3].include?(mode.to_s)
+      if [ BrainOperations::KNOWLEDGE, LEARN ].include?(cap) && %w[decide reflect 2 3].include?(mode.to_s)
         return response("Switch to Converse or Operate to execute this stateful request.", cap, nil, "planned")
       end
 
-      Agents.authorize!({"kind" => "capability", "intent" => cap, "agent_id" => agent.id}, actor) if agent
+      Agents.authorize!({ "kind" => "capability", "intent" => cap, "agent_id" => agent.id }, actor) if agent
       site = site_for(actor, context, host)
       if natural == :evidence
         result = BrainEvidence.call(actor: actor, site: site, selection: payload)
@@ -95,11 +95,11 @@ module NevaehOs
         BrainOperations.fields!(payload, %w[a b])
         command = Reasoning.command(site: site, payload: {
           "objective" => "Calculate and independently verify a GCD",
-          "targets" => ["brain_lti_gcd"],
-          "inputs" => {"gcd_a" => payload["a"], "gcd_b" => payload["b"]}
+          "targets" => [ "brain_lti_gcd" ],
+          "inputs" => { "gcd_a" => payload["a"], "gcd_b" => payload["b"] }
         })
         action = Dispatch.submit!(actor: actor, command: command, request_key: request_key)
-        return response("Submitted the LTI calculation for independent verification. Follow action ##{action.id} in Activity; a queued result is not proof of completion.", cap, {"action_id" => action.id}, action.status).merge("action_id" => action.id)
+        return response("Submitted the LTI calculation for independent verification. Follow action ##{action.id} in Activity; a queued result is not proof of completion.", cap, { "action_id" => action.id }, action.status).merge("action_id" => action.id)
       end
       result = Brain.call(actor: actor, site: site, capability: cap, payload: payload)
       message = if cap == Brain::PROFILE && text.strip.match?(/\Awhat(?: is|['’]s) your name[?!.]*\z/i)
@@ -118,37 +118,37 @@ module NevaehOs
       if (match = %r{\A/brain(?:\s+([a-z-]+))?(?:\s+(.+))?\z}im.match(text))
         command = match[1].to_s.downcase.presence || "catalog"
         cap = COMMANDS.fetch(command) { raise ArgumentError, "Choose /brain #{COMMANDS.keys.join(', ')}" }
-        return [cap, match[2] ? JSON.parse(match[2], max_nesting: 12) : {}]
+        return [ cap, match[2] ? JSON.parse(match[2], max_nesting: 12) : {} ]
       end
 
       prompt = text.sub(/\A(?:hey |hi )?nevaeh[,:]\s*/i, "")
       if prompt.match?(/\A(?:what(?: is|['’]s) your (?:name|faith|religion|foundational identity)|who are you)[?!.]*\z/i)
-        return [Brain::PROFILE, {}]
+        return [ Brain::PROFILE, {} ]
       end
       inventory = /\A(?:identify|list|show|describe) (?:me )?your (?:available )?intelligence systems(?:, explain what each contributes to your reasoning,)?(?: and assess your readiness (?:for|to complete) (?:LTI )?Mission 001)?[?!.]*(?: Distinguish capabilities you can actually execute from capabilities you only have knowledge of[?!.]*)?\z/i
       readiness = /\A(?:what intelligence systems (?:do you have|are available)|(?:assess|show|check) (?:your )?readiness (?:for|to complete) (?:LTI )?Mission 001)[?!.]*\z/i
       if prompt.match?(inventory) || prompt.match?(readiness)
-        return [BrainOperations::CATALOG, {}]
+        return [ BrainOperations::CATALOG, {} ]
       end
       if prompt.match?(/\A(?:show|recall|review) (?:your |my )?(?:validated )?(?:experience|reasoning receipts)[?!.]*\z/i)
-        return [Brain::EXPERIENCE, {}]
+        return [ Brain::EXPERIENCE, {} ]
       end
       if prompt.match?(/\A(?:show|check|report) (?:the )?nerd gang (?:status|readiness)[?!.]*\z/i)
-        return [BrainOperations::COLLECTIVE, {}]
+        return [ BrainOperations::COLLECTIVE, {} ]
       end
       if (match = /\A(?:calculate|find|compute) (?:the )?(?:gcd|greatest common divisor) (?:of|for) (\d{1,10}) (?:and|&) (\d{1,10})[?!.]*\z/i.match(prompt))
-        return [BrainOperations::GCD, {"a" => match[1].to_i, "b" => match[2].to_i}]
+        return [ BrainOperations::GCD, { "a" => match[1].to_i, "b" => match[2].to_i } ]
       end
       if (match = /\A(?:learn|retain) (?:the )?gcd (?:of|for) (\d{1,10}) (?:and|&) (\d{1,10})[?!.]*\z/i.match(prompt))
-        return [LEARN, {"a" => match[1].to_i, "b" => match[2].to_i}]
+        return [ LEARN, { "a" => match[1].to_i, "b" => match[2].to_i } ]
       end
       if (match = /\A(?:evaluate|benchmark|compare) (?:the )?gcd (?:of|for) (\d{1,5}) (?:and|&) (\d{1,5})[?!.]*\z/i.match(prompt))
-        return [BrainOperations::EVALUATE, {"a" => match[1].to_i, "b" => match[2].to_i}]
+        return [ BrainOperations::EVALUATE, { "a" => match[1].to_i, "b" => match[2].to_i } ]
       end
       calculation = BrainLanguage.recognize(prompt)
       selection = BrainEvidence.recognize(prompt)
       if selection && (BrainEvidence::LIVE.match?(prompt) || !calculation || calculation[1].empty?)
-        return [Brain::PLAN, selection, :evidence]
+        return [ Brain::PLAN, selection, :evidence ]
       end
       calculation
     end
@@ -172,7 +172,7 @@ module NevaehOs
     end
 
     def describe_evidence(result)
-      lines = ["I reviewed the selected live operating evidence for website ##{result.fetch(:site_id)}. I kept each source's scope and dates separate."]
+      lines = [ "I reviewed the selected live operating evidence for website ##{result.fetch(:site_id)}. I kept each source's scope and dates separate." ]
       result.fetch(:evidence).each do |domain, row|
         system = row.fetch(:system)
         if row[:reason]

@@ -4,7 +4,6 @@ require "test_helper"
 
 class LightekMessagingPwaWorkerTest <
       ActiveSupport::TestCase
-
   setup do
     @alice =
       create_user(
@@ -70,7 +69,7 @@ class LightekMessagingPwaWorkerTest <
         end
 
     assert_equal(
-      [mine.id],
+      [ mine.id ],
       ids
     )
   end

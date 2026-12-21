@@ -29,7 +29,7 @@ class LightekDesign::AgencyPortfolioTest < ActiveSupport::TestCase
     project = @site.pages.find_by!(slug: "work-first-light")
     project.update!(published: true)
 
-    assert_equal [project.id], @portfolio.projects(site: @site).map { |entry| entry.fetch(:page).id }
+    assert_equal [ project.id ], @portfolio.projects(site: @site).map { |entry| entry.fetch(:page).id }
     assert_nil @portfolio.index_page(site: @site)
   end
 
@@ -37,7 +37,7 @@ class LightekDesign::AgencyPortfolioTest < ActiveSupport::TestCase
     @site.pages.create!(slug: "work-first-light", title: "Existing project", published: true, position: 0)
 
     assert_raises(LightekDesign::AgencyPortfolio::Conflict) { @portfolio.install!(@site) }
-    assert_equal ["Existing project"], @site.pages.pluck(:title)
+    assert_equal [ "Existing project" ], @site.pages.pluck(:title)
   end
 
   private

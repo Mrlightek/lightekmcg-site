@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "test_helper"
 
 class StudioProductionBlueprintTaskGroupsTest < ActiveSupport::TestCase
@@ -12,8 +13,8 @@ class StudioProductionBlueprintTaskGroupsTest < ActiveSupport::TestCase
   test "sibling tasks sharing prerequisite group fire together after trigger" do
     flow = Groups.new(film_plan)
     root = flow.ready_groups(completed_tasks: [])
-    assert_equal [["intent_review"]], root.map { |g| g.fetch("tasks") }
-    ready = flow.ready_groups(completed_tasks: ["intent_review"], claimed_groups: root.map { |g| g.fetch("key") })
+    assert_equal [ [ "intent_review" ] ], root.map { |g| g.fetch("tasks") }
+    ready = flow.ready_groups(completed_tasks: [ "intent_review" ], claimed_groups: root.map { |g| g.fetch("key") })
     assert_equal 1, ready.length
     assert_equal %w[asset_inventory creative_brief].sort, ready.first.fetch("tasks").sort
     assert_equal "parallel_eligible", ready.first.fetch("dispatch_mode")
@@ -31,18 +32,18 @@ class StudioProductionBlueprintTaskGroupsTest < ActiveSupport::TestCase
   test "claimed group cannot be dispatched a second time" do
     flow = Groups.new(film_plan)
     root = flow.ready_groups(completed_tasks: []).first
-    assert_empty flow.ready_groups(completed_tasks: [], claimed_groups: [root.fetch("key")])
+    assert_empty flow.ready_groups(completed_tasks: [], claimed_groups: [ root.fetch("key") ])
   end
 
   test "invalid DAG and orphan dependencies fail closed" do
-    assert_raises(Groups::InvalidPlan) { Groups.new({"tasks" => [{"key" => "a", "depends_on" => ["missing"]}]}) }
-    assert_raises(Groups::InvalidPlan) { Groups.new({"tasks" => [{"key" => "a", "depends_on" => ["b"]}, {"key" => "b", "depends_on" => ["a"]}]}) }
+    assert_raises(Groups::InvalidPlan) { Groups.new({ "tasks" => [ { "key" => "a", "depends_on" => [ "missing" ] } ] }) }
+    assert_raises(Groups::InvalidPlan) { Groups.new({ "tasks" => [ { "key" => "a", "depends_on" => [ "b" ] }, { "key" => "b", "depends_on" => [ "a" ] } ] }) }
   end
 
   test "standalone asset has its own group plan" do
     plan = Registry.plan!(intent_key: "character", start_mode_key: "generate", name: "Iris")
     group = Groups.new(plan).groups
-    assert group.any? { |row| row.fetch("tasks") == ["asset_design"] }
+    assert group.any? { |row| row.fetch("tasks") == [ "asset_design" ] }
     refute group.any? { |row| row.fetch("tasks").include?("script_draft") }
   end
 end

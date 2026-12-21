@@ -1,11 +1,12 @@
 # frozen_string_literal: true
+
 class Dashboard::MarketingCampaignsController < Dashboard::SettingsHomeController
   skip_before_action :require_settings_operator!
   protect_from_forgery with: :exception
   before_action :set_site
   before_action :set_campaign, only: %i[edit update destroy send_email send_audience schedule studio sync_studio_brief]
   rescue_from ActiveRecord::StaleObjectError do
-    redirect_to dashboard_marketing_campaigns_path(site_id: @site.id), alert: 'Campaign changed. Reopen it before saving.'
+    redirect_to dashboard_marketing_campaigns_path(site_id: @site.id), alert: "Campaign changed. Reopen it before saving."
   end
   def studio
     scene = LightekMarketing::StudioProduction.open!(campaign: @campaign, actor: current_user)
@@ -14,15 +15,15 @@ class Dashboard::MarketingCampaignsController < Dashboard::SettingsHomeControlle
     else
       dashboard_production_workspace_path(site_id: @site.id, scene_id: scene.id, workspace: "script")
     end
-    changed = scene.settings['campaign_content_digest'].present? && scene.settings['campaign_content_digest'] != @campaign.content_digest
-    redirect_to path, notice: changed ? 'Production reopened. The campaign copy changed; your Studio edits were preserved. Replace the script explicitly from the campaign editor if needed.' : 'Campaign production ready.', status: :see_other
+    changed = scene.settings["campaign_content_digest"].present? && scene.settings["campaign_content_digest"] != @campaign.content_digest
+    redirect_to path, notice: changed ? "Production reopened. The campaign copy changed; your Studio edits were preserved. Replace the script explicitly from the campaign editor if needed." : "Campaign production ready.", status: :see_other
   rescue LightekPwa::Policy::Denied, ActiveRecord::RecordInvalid, ArgumentError => error
     redirect_to edit_dashboard_marketing_campaign_path(@campaign, site_id: @site.id), alert: error.message, status: :see_other
   end
   def sync_studio_brief
-    raise ArgumentError, 'Confirm replacing the existing Studio script.' unless params[:confirmed] == '1'
+    raise ArgumentError, "Confirm replacing the existing Studio script." unless params[:confirmed] == "1"
     LightekMarketing::StudioProduction.sync_brief!(campaign: @campaign, actor: current_user)
-    redirect_to edit_dashboard_marketing_campaign_path(@campaign, site_id: @site.id), notice: 'Current campaign copy replaced the Studio script. Timeline and media edits were preserved.', status: :see_other
+    redirect_to edit_dashboard_marketing_campaign_path(@campaign, site_id: @site.id), notice: "Current campaign copy replaced the Studio script. Timeline and media edits were preserved.", status: :see_other
   rescue LightekPwa::Policy::Denied, ActiveRecord::RecordInvalid, ArgumentError => error
     redirect_to edit_dashboard_marketing_campaign_path(@campaign, site_id: @site.id), alert: error.message, status: :see_other
   end
@@ -40,7 +41,7 @@ class Dashboard::MarketingCampaignsController < Dashboard::SettingsHomeControlle
   def edit; end
   def update
     if @campaign.has_attribute?(:lock_version) && (!params.dig(:campaign, :lock_version).to_s.match?(/\A\d+\z/) || params.dig(:campaign, :lock_version).to_i != @campaign.lock_version)
-      raise ActiveRecord::StaleObjectError.new(@campaign, 'update')
+      raise ActiveRecord::StaleObjectError.new(@campaign, "update")
     end
     return redirect_to dashboard_marketing_campaigns_path(site_id: @site.id), notice: "Campaign updated." if @campaign.update(campaign_params)
     render :edit, status: :unprocessable_entity

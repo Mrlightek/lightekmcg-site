@@ -20,7 +20,7 @@ module LightekMail
         .pluck(:uid, :occurrence_key).to_set
       events.map do |event|
         identity = event.values_at("uid", "occurrence_key")
-        [event, !existing.add?(identity)]
+        [ event, !existing.add?(identity) ]
       end
     end
 
@@ -37,11 +37,11 @@ module LightekMail
         if preview.team_mailbox
           preview.team_mailbox.update!(
             calendar_imported_at: rows.any? ? Time.current : preview.team_mailbox.calendar_imported_at,
-            calendar_import_result: {imported: created, skipped: rows.size - created, unreadable: preview.issues.size}
+            calendar_import_result: { imported: created, skipped: rows.size - created, unreadable: preview.issues.size }
           )
         end
         preview.destroy!
-        [created, rows.size - created]
+        [ created, rows.size - created ]
       end
     end
 
@@ -64,7 +64,7 @@ module LightekMail
         masters = batch.to_a
         overrides = scope.where(uid: masters.map(&:uid)).where.not(occurrence_key: "").pluck(:uid, :occurrence_key).group_by(&:first)
         masters.each do |event|
-          opening, closing = event.all_day? ? [all_day_first, all_day_last] : [first, last]
+          opening, closing = event.all_day? ? [ all_day_first, all_day_last ] : [ first, last ]
           recurring_events.concat(expand(event, opening, closing, overrides.fetch(event.uid, []).map(&:last)))
         end
         recurring_events = recurring_events.sort_by(&:starts_at).first(150)
@@ -75,7 +75,7 @@ module LightekMail
     def expand(event, opening, closing, overrides)
       duration = event.ends_at - event.starts_at
       start = event.starts_at.in_time_zone(event.zone)
-      dates = [start] + event.added_dates.map { |value| Time.iso8601(value) }
+      dates = [ start ] + event.added_dates.map { |value| Time.iso8601(value) }
       if event.rule
         schedule = IceCube::Schedule.new(start)
         schedule.add_recurrence_rule(IceCube::Rule.from_ical(event.rule))

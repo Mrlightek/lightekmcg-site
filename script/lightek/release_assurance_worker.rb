@@ -34,7 +34,7 @@ module ReleaseAssuranceWorker
     when "preflight", "deploy"
       result = nil
       ReleaseAssurance::Source.new.checkout(revision, ref, depth: 1) do |root|
-        _, _, status = Open3.capture3({"BUNDLE_FROZEN" => "true"}, "bundle", "check", chdir: root)
+        _, _, status = Open3.capture3({ "BUNDLE_FROZEN" => "true" }, "bundle", "check", chdir: root)
         raise Failure.new("bundle") unless status.success?
         if job["action"] == "deploy"
           result = deploy(job, hostname, revision, root)
@@ -43,7 +43,7 @@ module ReleaseAssuranceWorker
             'require("fs").accessSync(require("playwright").chromium.executablePath(), require("fs").constants.X_OK)')
           raise Failure.new("chromium") unless chromium.success?
 
-          result = {"ready" => true}
+          result = { "ready" => true }
         end
       end
       result
@@ -91,7 +91,7 @@ module ReleaseAssuranceWorker
         "Uploading release using the authenticated connection..." => "upload",
         "Installing on the server. A sudo prompt, if shown, is for the Linux account." => "install"
       }
-      Open3.popen2e({"PATH" => "#{dir}:#{ENV.fetch('PATH')}", "BUNDLE_FROZEN" => "true"},
+      Open3.popen2e({ "PATH" => "#{dir}:#{ENV.fetch('PATH')}", "BUNDLE_FROZEN" => "true" },
         "bash", "script/lightek/website_deploy.sh", "--config-stdin", chdir: root) do |stdin, output, process|
         stdin.binmode
         stdin.write(JSON.generate(input))
@@ -116,7 +116,7 @@ module ReleaseAssuranceWorker
       payload = JSON.parse(File.binread(receipt))
       raise Failure.new("receipt") unless payload["source_sha"] == revision && payload["url"] == "https://#{hostname}"
 
-      {"receipt" => payload}
+      { "receipt" => payload }
     end
   rescue JSON::ParserError, Errno::ENOENT
     raise Failure.new("receipt")
@@ -129,7 +129,7 @@ module ReleaseAssuranceWorker
         File.join(__dir__, "release_assurance_browser.cjs"), hostname, revision, screenshot)
       raise Failure.new("chromium") unless status.success? && File.size(screenshot) <= MAX_PNG_BYTES
 
-      {"screenshot" => Base64.strict_encode64(File.binread(screenshot))}
+      { "screenshot" => Base64.strict_encode64(File.binread(screenshot)) }
     end
   end
 end

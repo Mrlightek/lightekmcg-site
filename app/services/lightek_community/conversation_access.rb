@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module LightekCommunity
   class ConversationAccess
     def self.authorize!(conversation, profile, write: false)

@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 # ONE-TIME reconcile: record each engine gem migration's ORIGINAL version in
 # schema_migrations (marking applied WITHOUT running), so switching engines to
 # path-based migrations doesn't re-run already-applied migrations.

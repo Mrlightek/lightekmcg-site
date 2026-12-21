@@ -53,13 +53,13 @@ class CodingSessionsController < ApplicationController
     if ENV["LLM_ENABLED"] == "true"
       begin
         client = AiCoder::LocalStreamService.new
-        installed = client.models - [native]
+        installed = client.models - [ native ]
         selected = installed.include?(client.model) ? client.model : (installed.first || native)
       rescue AiCoder::LocalStreamService::Error
         # The deterministic LTI path is available even if Ollama is stopped.
       end
     end
-    render json: { models: [native, *installed], selected: selected }
+    render json: { models: [ native, *installed ], selected: selected }
   end
 
   def reply
@@ -94,7 +94,7 @@ class CodingSessionsController < ApplicationController
   end
 
   def workspace(session)
-    @sessions = ([session] + sessions.to_a).compact.uniq
+    @sessions = ([ session ] + sessions.to_a).compact.uniq
     @session = session
     @messages = session ? session.coding_messages.where(role: %w[user assistant]).order(id: :desc).limit(30).reverse : []
     response.headers["Content-Security-Policy"] = "frame-src blob:; object-src 'none'; base-uri 'self'"

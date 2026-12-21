@@ -10,7 +10,7 @@ module Studio
         return unless airing
         PlayoutMedia.prepare!(airing)
         if airing.reload.status == "ready"
-          ChannelPlayoutJob.set(wait_until: [Time.current, airing.starts_at - Playout::LEAD + 2.seconds].max).perform_later(airing.channel_id)
+          ChannelPlayoutJob.set(wait_until: [ Time.current, airing.starts_at - Playout::LEAD + 2.seconds ].max).perform_later(airing.channel_id)
         end
       rescue StandardError => error
         Rails.logger.error("[StudioPlayout] prepare=#{id} error=#{error.class}")

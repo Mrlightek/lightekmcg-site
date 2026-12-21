@@ -15,8 +15,8 @@ class CreateLightekFeatureFlags < ActiveRecord::Migration[8.0]
     add_check_constraint :lightek_feature_flags, "percentage BETWEEN 0 AND 100", name: "feature_flags_valid_percentage"
 
     create_table :lightek_feature_flag_changes do |t|
-      t.references :flag, null: false, foreign_key: {to_table: :lightek_feature_flags}
-      t.references :actor, null: false, foreign_key: {to_table: :users}
+      t.references :flag, null: false, foreign_key: { to_table: :lightek_feature_flags }
+      t.references :actor, null: false, foreign_key: { to_table: :users }
       t.jsonb :previous, null: false
       t.jsonb :current, null: false
       t.timestamps

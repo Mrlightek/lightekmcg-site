@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "test_helper"
 
 class InstallationsFlowTest < ActionDispatch::IntegrationTest
@@ -95,7 +96,7 @@ class InstallationsFlowTest < ActionDispatch::IntegrationTest
     token = form.at_css('input[name="authenticity_token"]')["value"]
     assert token.present?
     Gatekeeper::WebsiteDeployment.stub(:owner_password_setup_url!, ->(**) { "https://client.example.test/passwords/native-token/edit" }) do
-      post form["action"], params: {authenticity_token: token}, headers: {"HTTP_ORIGIN" => "http://www.example.com"}
+      post form["action"], params: { authenticity_token: token }, headers: { "HTTP_ORIGIN" => "http://www.example.com" }
       assert_response :see_other
     end
   ensure
@@ -109,8 +110,8 @@ class InstallationsFlowTest < ActionDispatch::IntegrationTest
     get installation_path(@order)
     token = Nokogiri::HTML(response.body).at_css('meta[name="csrf-token"]')["content"]
     Gatekeeper::WebsiteDeployment.stub(:owner_password_setup_url!, ->(**) { flunk "Foreign origin reached Gatekeeper" }) do
-      ["null", "https://untrusted.example"].each do |origin|
-        post access_installation_path(@order), params: {authenticity_token: token}, headers: {"HTTP_ORIGIN" => origin}
+      [ "null", "https://untrusted.example" ].each do |origin|
+        post access_installation_path(@order), params: { authenticity_token: token }, headers: { "HTTP_ORIGIN" => origin }
         assert_response :unprocessable_entity
       end
     end
@@ -128,7 +129,7 @@ class InstallationsFlowTest < ActionDispatch::IntegrationTest
       post retry_installation_installation_path(@order)
     end
     assert_redirected_to installation_path(@order)
-    assert_equal [@order.id], dispatched
+    assert_equal [ @order.id ], dispatched
     assert_equal "queued", @order.reload.provisioning_state
     assert_equal 1, LightekCommerce::Order.where(customer_email: @buyer.email_address).count
   end
@@ -150,7 +151,7 @@ class InstallationsFlowTest < ActionDispatch::IntegrationTest
       calls << order.id
       Struct.new(:url).new("https://checkout.stripe.com/c/pay/test-checkout")
     }) do
-      2.times { post installations_path, params: {product_id: @product.id, checkout_key: key, customer_email: @other.email_address} }
+      2.times { post installations_path, params: { product_id: @product.id, checkout_key: key, customer_email: @other.email_address } }
     end
     assert_response :see_other
     assert_equal 1, calls.uniq.size
@@ -170,7 +171,7 @@ class InstallationsFlowTest < ActionDispatch::IntegrationTest
     assert_select 'label[for="password_confirmation"]', "Confirm new password"
     assert_includes response.headers["Cache-Control"], "no-store"
     assert_equal "same-origin", response.headers["Referrer-Policy"]
-    put password_path(token), params: {password: "chosen-installation-password", password_confirmation: "chosen-installation-password"}
+    put password_path(token), params: { password: "chosen-installation-password", password_confirmation: "chosen-installation-password" }
     assert_redirected_to new_session_path
     assert @buyer.reload.authenticate("chosen-installation-password")
     get edit_password_path(token)

@@ -23,8 +23,8 @@ class SessionsController < ApplicationController
     # The local Connect Dashboard replaced this browser's direct agency cookie.
     # Signing out there must also revoke the retained source and its handoffs.
     data = Current.session.connect_delegation.to_h
-    if data['local'] == true
-      grant = LightekConnect::Grant.find_by(id: data['grant_id'], connection_id: data['connection_id'])
+    if data["local"] == true
+      grant = LightekConnect::Grant.find_by(id: data["grant_id"], connection_id: data["connection_id"])
       source = grant&.authorization_session
       source.destroy! if source && source.user_id == Current.session.user_id
     end
@@ -52,5 +52,4 @@ class SessionsController < ApplicationController
     session[:return_to_after_authenticating] =
       candidate
   end
-
 end

@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 class Dashboard::MarketplaceController < DymondDash::ApplicationController
   layout "dymond_dash/layouts/dymond_dash"
   before_action :require_marketplace_admin!
@@ -43,11 +44,11 @@ class Dashboard::MarketplaceController < DymondDash::ApplicationController
     if action == "refresh"
       render template
     elsif action == "back"
-      @step = [@step - 1, 0].max
+      @step = [ @step - 1, 0 ].max
       render template
     elsif action == "next" || action.start_with?("step_")
       if @product.navigation_valid?(@step)
-        @step = action == "next" ? [@step + 1, 3].min : action.delete_prefix("step_").to_i.clamp(0, 3)
+        @step = action == "next" ? [ @step + 1, 3 ].min : action.delete_prefix("step_").to_i.clamp(0, 3)
         render template
       else
         render template, status: :unprocessable_entity

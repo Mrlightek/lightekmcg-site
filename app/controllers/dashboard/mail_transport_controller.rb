@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 class Dashboard::MailTransportController < ApplicationController
   layout "dymond_dash/layouts/dymond_dash"
   protect_from_forgery with: :exception
@@ -28,8 +29,8 @@ class Dashboard::MailTransportController < ApplicationController
     reference = SecureRandom.hex(6)
     # Use the real configured ActionMailer adapter, sender and envelope.
     LightekMail::TransactionalProbeMailer.delivery_probe(current_user.email_address, reference).deliver_now
-    session[:transactional_mail_probe] = {"reference" => reference, "recipient" => current_user.email_address,
-      "sent_at" => Time.current.to_i, "route" => route_fingerprint}
+    session[:transactional_mail_probe] = { "reference" => reference, "recipient" => current_user.email_address,
+      "sent_at" => Time.current.to_i, "route" => route_fingerprint }
     redirect_to dashboard_mail_transport_path, notice: "The SMTP server accepted the check. Confirm it arrived in your inbox before retiring Gmail."
   rescue StandardError => error
     # Failed SMTP submission is never receipt evidence, including after an older test.
@@ -55,7 +56,7 @@ class Dashboard::MailTransportController < ApplicationController
   def lightek_smtp? = ActionMailer::Base.delivery_method.to_s == "lightek_smtp" && ActionMailer::Base.perform_deliveries
   def route_fingerprint
     settings = LightekMail::Transport.settings
-    Digest::SHA256.hexdigest([ActionMailer::Base.delivery_method, settings[:address], settings[:port], settings[:domain], settings[:user_name], ENV.fetch("MAIL_FROM", "no-reply@lightekmcg.com")].to_json)
+    Digest::SHA256.hexdigest([ ActionMailer::Base.delivery_method, settings[:address], settings[:port], settings[:domain], settings[:user_name], ENV.fetch("MAIL_FROM", "no-reply@lightekmcg.com") ].to_json)
   end
   def load_status
     @delivery_method = ActionMailer::Base.delivery_method.to_s

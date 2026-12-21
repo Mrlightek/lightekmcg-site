@@ -10,7 +10,7 @@ module Visitable
       # 2. Define a method to safely record a unique visit
       define_method(:record_visit_from) do |visitor|
         # Do not count if the profile owner views their own profile
-        return if user_id == visitor.id 
+        return if user_id == visitor.id
 
         # find_or_create_by ensures the visitor is logged exactly once
         profile_visits.find_or_create_by(user: visitor)

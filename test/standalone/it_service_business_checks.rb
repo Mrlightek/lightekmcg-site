@@ -162,10 +162,10 @@ class ItServiceBusinessChecks < ActionDispatch::IntegrationTest
   end
 
   def teardown
-    [ItServiceEvent, Marlon::TicketEvent, Marlon::Ticket, ItServices::Payout, ItServices::CoverageClaim, ItServiceRequest,
+    [ ItServiceEvent, Marlon::TicketEvent, Marlon::Ticket, ItServices::Payout, ItServices::CoverageClaim, ItServiceRequest,
       ItServices::CoveragePeriod, ItServices::Membership, ItServices::Plan, LightekCommerce::BillingInvoice,
       LightekCommerce::Subscription, LightekPeople::AuditEvent, LightekPeople::PayoutDestination, LightekPeople::PayStatement,
-      LightekPeople::PayRun, LightekPeople::Employment].compact.each(&:delete_all)
+      LightekPeople::PayRun, LightekPeople::Employment ].compact.each(&:delete_all)
   end
 
   def headers(user) = { "X-Test-User" => user.id.to_s }
@@ -177,9 +177,9 @@ class ItServiceBusinessChecks < ActionDispatch::IntegrationTest
     @last = 28.days.from_now.change(usec: 0)
     reference = "sub_#{order.id}"
     remote = Stripe::Subscription.construct_from(id: reference, customer: "cus_fixture", status: "active",
-      metadata: LightekCommerce::PaymentIdentity.metadata(order), items: { data: [{ price: { unit_amount: order.subtotal_cents,
+      metadata: LightekCommerce::PaymentIdentity.metadata(order), items: { data: [ { price: { unit_amount: order.subtotal_cents,
         currency: "usd", recurring: { interval: "month", interval_count: 1 } }, quantity: 1,
-        current_period_start: @first.to_i, current_period_end: @last.to_i }] })
+        current_period_start: @first.to_i, current_period_end: @last.to_i } ] })
     @initial_invoice = invoice_payload(reference, first: @first, last: @last, reason: "subscription_create")
     event = signed_event(@fixtures.event(order, mode: "subscription", subscription: reference, invoice: @initial_invoice.fetch(:id)))
     Stripe::Subscription.stub(:retrieve, remote) do
@@ -187,7 +187,7 @@ class ItServiceBusinessChecks < ActionDispatch::IntegrationTest
         2.times { LightekCommerce::StripeEvents.process!(event) }
       end
     end
-    [membership.reload, remote]
+    [ membership.reload, remote ]
   end
 
   def signed_event(event)
@@ -203,8 +203,8 @@ class ItServiceBusinessChecks < ActionDispatch::IntegrationTest
   def invoice_payload(reference, first:, last:, reason: "subscription_cycle", **overrides)
     { id: "in_#{SecureRandom.hex(6)}", billing_reason: reason, status: "paid", currency: "usd", subtotal: @product.price_cents,
       subscription: reference, total: @product.price_cents, amount_paid: @product.price_cents, status_transitions: { paid_at: 1.minute.ago.to_i },
-      lines: { data: [{ amount: @product.price_cents, currency: "usd", period: { start: first.to_i, end: last.to_i },
-        parent: { subscription_item_details: { subscription: reference, proration: false } } }] } }.merge(overrides)
+      lines: { data: [ { amount: @product.price_cents, currency: "usd", period: { start: first.to_i, end: last.to_i },
+        parent: { subscription_item_details: { subscription: reference, proration: false } } } ] } }.merge(overrides)
   end
 
   def test_checkout_uses_signed_commerce_settlement_and_booking_requires_owner_and_paid_term
@@ -306,7 +306,7 @@ class ItServiceBusinessChecks < ActionDispatch::IntegrationTest
     employment, run = payroll_for
     post "/dashboard/it-services/finance/payouts", params: { site_id: @site.id }, headers: headers(@other)
     assert_response :forbidden
-    args = { site_id: @site.id, run_id: run.id, tax_reviewed: "1", request_ids: [request.id],
+    args = { site_id: @site.id, run_id: run.id, tax_reviewed: "1", request_ids: [ request.id ],
       gross_amounts: { request.id.to_s => 4000 }, deductions: { tax_cents: 400, employer_tax_cents: 100, other_deductions_cents: 0, tax_reference: "review-test" } }
     2.times do
       post "/dashboard/it-services/finance/payouts", params: args, headers: headers(@owner)
@@ -315,7 +315,7 @@ class ItServiceBusinessChecks < ActionDispatch::IntegrationTest
     end
     payout = ItServices::Payout.sole
     statement = payout.pay_statement
-    assert_equal [employment.id, 4_000, 3_600], statement.attributes.values_at("employment_id", "gross_cents", "net_cents")
+    assert_equal [ employment.id, 4_000, 3_600 ], statement.attributes.values_at("employment_id", "gross_cents", "net_cents")
     assert_raises(ActiveRecord::RecordInvalid) { statement.update!(gross_cents: 4100, net_cents: 3700) }
     statement.reload
     assert_raises(LightekPeople::Payroll::Invalid) { LightekPeople::Payroll.new(access: access(@owner)).approve!(run: run) }
@@ -368,7 +368,7 @@ class ItServiceBusinessChecks < ActionDispatch::IntegrationTest
     end
     ticket = Marlon::Ticket.create!(related: request, title: "IT support", category: "technical", status: "open",
       extra_fields: { "source" => NevaehCustomerService::Cases::SOURCE })
-    [request, ticket]
+    [ request, ticket ]
   end
 
   def resolve_fixture(request, ticket, clearance)
@@ -387,6 +387,6 @@ class ItServiceBusinessChecks < ActionDispatch::IntegrationTest
     LightekPeople::Employment.create!(employer: @owner, worker: @approver, title: "Approver", payroll_access: "approver", starts_on: 1.month.ago.to_date)
     run = LightekPeople::PayRun.create!(employer: @owner, prepared_by: @owner, period_start: 1.day.ago.to_date,
       period_end: Date.current, pay_date: Date.current)
-    [worker, run]
+    [ worker, run ]
   end
 end

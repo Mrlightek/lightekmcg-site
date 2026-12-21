@@ -44,7 +44,7 @@ module Gatekeeper
           provisioning_profile: resolution.profile,
           compute_policy: resolution.policy,
           compute_provider: provider,
-          requested_node_count: [resolution.node_quantity.to_i, 1].max,
+          requested_node_count: [ resolution.node_quantity.to_i, 1 ].max,
           estimated_monthly_cost_cents: estimated_monthly_cost_cents,
           approval_status: "pending",
           execution_status: initial_execution_status(provider, estimated_monthly_cost_cents),
@@ -63,11 +63,11 @@ module Gatekeeper
       attr_reader :subscription, :estimated_monthly_cost_cents, :requested_by
 
       def select_provider(policy)
-        return [nil, "No compute policy configured"] unless policy
+        return [ nil, "No compute policy configured" ] unless policy
 
-        [ProviderSelector.call(policy: policy), nil]
+        [ ProviderSelector.call(policy: policy), nil ]
       rescue StandardError => e
-        [nil, "#{e.class}: #{e.message}"]
+        [ nil, "#{e.class}: #{e.message}" ]
       end
 
       def initial_execution_status(provider, estimated_cost)

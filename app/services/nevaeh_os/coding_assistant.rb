@@ -19,7 +19,7 @@ module NevaehOs
       client ||= AiCoder::LocalStreamService.new
       rules ||= AiCoder::Rules.new
       engineering = AiCoder::Engineering.new
-      messages = history_messages(history) + [{ role: "user", content: prompt }]
+      messages = history_messages(history) + [ { role: "user", content: prompt } ]
       2.times do |attempt|
         content = client.call(messages: messages, rules: rules.prompt, &on_update)
         content = AiCoder::LocalStreamService.qualify_fences(content, prompt: prompt)
@@ -41,11 +41,11 @@ module NevaehOs
     end
 
     def inspect_reply(content, rules)
-      return [[], ["Remove null characters from the reply"]] if content.include?("\0")
+      return [ [], [ "Remove null characters from the reply" ] ] if content.include?("\0")
       files = AiCoder::LocalStreamService.extract_artifacts(content)
-      [files, rules.lint(files)]
+      [ files, rules.lint(files) ]
     rescue AiCoder::LocalStreamService::FormatError => error
-      [[], [error.message]]
+      [ [], [ error.message ] ]
     end
 
     def history_messages(history)

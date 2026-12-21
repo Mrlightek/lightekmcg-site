@@ -12,7 +12,7 @@ class LightekCommerceStripeWebhookRoutingTest < ActiveSupport::TestCase
     LightekCommerce::StripeEvents.stub(:process!, ->(received) { calls << received }) do
       DymondBank::StripeWebhookService.process!(stripe_event)
     end
-    assert_equal [stripe_event], calls
+    assert_equal [ stripe_event ], calls
   end
 
   test "async paid Commerce checkout dispatches to Commerce" do
@@ -21,7 +21,7 @@ class LightekCommerceStripeWebhookRoutingTest < ActiveSupport::TestCase
     LightekCommerce::StripeEvents.stub(:process!, ->(value) { received << value }) do
       DymondBank::StripeWebhookService.process!(stripe_event)
     end
-    assert_equal [stripe_event], received
+    assert_equal [ stripe_event ], received
   end
 
   test "expired Commerce checkout dispatches to Commerce" do
@@ -30,7 +30,7 @@ class LightekCommerceStripeWebhookRoutingTest < ActiveSupport::TestCase
     LightekCommerce::StripeEvents.stub(:process!, ->(value) { received << value }) do
       DymondBank::StripeWebhookService.process!(stripe_event)
     end
-    assert_equal [stripe_event], received
+    assert_equal [ stripe_event ], received
   end
 
   test "unrelated checkout stays with Dymond Bank" do

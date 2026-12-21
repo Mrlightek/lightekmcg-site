@@ -18,14 +18,14 @@ module LightekShipping
       raise ArgumentError, "Shipping payment environment differs from the carrier account" unless quote.sandbox? == stripe_test
       payload = quote.shipment_payload.deep_dup.merge("serviceType" => quote.service_code, "shipDateStamp" => Date.current.iso8601)
       response = account.carrier_class.new(account: account).ship(payload, reference: shipment.public_key)
-      label = quote.provider == 'ups' ? response : fedex_label(response)
+      label = quote.provider == "ups" ? response : fedex_label(response)
       documents = label.fetch(:documents)
-      raise ArgumentError, 'Carrier did not return every package label' unless documents.size == payload.fetch('totalPackageCount')
+      raise ArgumentError, "Carrier did not return every package label" unless documents.size == payload.fetch("totalPackageCount")
 
-      extension, content_type, header = quote.provider == 'ups' ? ['gif', 'image/gif', 'GIF8'] : ['pdf', 'application/pdf', '%PDF-']
+      extension, content_type, header = quote.provider == "ups" ? [ "gif", "image/gif", "GIF8" ] : [ "pdf", "application/pdf", "%PDF-" ]
       decoded = documents.map do |data|
         bytes = Base64.strict_decode64(data)
-        raise ArgumentError, 'Invalid label document' unless bytes.start_with?(header) && bytes.bytesize <= 5.megabytes
+        raise ArgumentError, "Invalid label document" unless bytes.start_with?(header) && bytes.bytesize <= 5.megabytes
 
         bytes
       end
@@ -47,18 +47,18 @@ module LightekShipping
       pieces = result.fetch("pieceResponses")
       documents = pieces.flat_map do |piece|
         Array(piece["packageDocuments"]).filter_map do |document|
-          document['encodedLabel'] if document['contentType'] == 'LABEL' || document['docType'] == 'PDF'
+          document["encodedLabel"] if document["contentType"] == "LABEL" || document["docType"] == "PDF"
         end
       end
       cost = result.dig("completedShipmentDetail", "shipmentRating", "shipmentRateDetails")&.first&.fetch("totalNetCharge", nil)
       cost = cost["amount"] if cost.is_a?(Hash)
-      {documents: documents, tracking_number: result["masterTrackingNumber"].presence || pieces.first.fetch("trackingNumber"),
-        cost_cents: cost ? (BigDecimal(cost.to_s) * 100).ceil : nil}
+      { documents: documents, tracking_number: result["masterTrackingNumber"].presence || pieces.first.fetch("trackingNumber"),
+        cost_cents: cost ? (BigDecimal(cost.to_s) * 100).ceil : nil }
     end
     private_class_method :fedex_label
 
     def self.funded?(order, quote)
-      return order.subtotal_cents >= quote.platform_price_cents if order.purpose == 'shipping_label'
+      return order.subtotal_cents >= quote.platform_price_cents if order.purpose == "shipping_label"
       return false unless order.shipping_quote_id == quote.id
       return true if order.shipping_cents >= quote.platform_price_cents
       return false unless order.shipping_discount_amount.positive? && order.shipping_cents == order.quoted_shipping_charge_cents
@@ -84,10 +84,10 @@ module LightekShipping
       end
       return shipment unless shipment&.tracking_number.present? && shipment.status == "ready"
       account = Account.find_by!(provider: quote.provider, enabled: true)
-      raise ArgumentError, 'Shipping environment changed; review the original quote' unless account.sandbox? == quote.sandbox?
+      raise ArgumentError, "Shipping environment changed; review the original quote" unless account.sandbox? == quote.sandbox?
 
       data = account.carrier_class.new(account: account).track(shipment.tracking_number)
-      status = quote.provider == 'ups' ? data : data.dig("output", "completeTrackResults", 0, "trackResults", 0, "latestStatusDetail", "description")
+      status = quote.provider == "ups" ? data : data.dig("output", "completeTrackResults", 0, "trackResults", 0, "latestStatusDetail", "description")
       shipment.update!(carrier_status: status) if status.present?
       shipment
     end
@@ -101,11 +101,11 @@ module LightekShipping
         return shipment if shipment.status == "canceled"
         raise ArgumentError, "Only confirmed labels can be canceled" unless shipment.status == "ready"
         account = Account.find_by!(provider: quote.provider, enabled: true)
-        raise ArgumentError, 'Shipping environment changed; review the original quote' unless account.sandbox? == quote.sandbox?
+        raise ArgumentError, "Shipping environment changed; review the original quote" unless account.sandbox? == quote.sandbox?
 
         response = account.carrier_class.new(account: account).cancel(shipment.tracking_number)
-        confirmed = quote.provider == 'ups' ? response : response.dig('output', 'cancelledShipment')
-        raise ArgumentError, 'The carrier did not confirm cancellation' unless confirmed == true
+        confirmed = quote.provider == "ups" ? response : response.dig("output", "cancelledShipment")
+        raise ArgumentError, "The carrier did not confirm cancellation" unless confirmed == true
         shipment.update!(status: "canceled")
       end
       shipment

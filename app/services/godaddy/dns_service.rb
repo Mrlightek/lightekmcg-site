@@ -120,7 +120,7 @@ module Godaddy
       req.body = body.to_json if body
 
       res = Net::HTTP.start(uri.hostname, uri.port, use_ssl: true, open_timeout: 10, read_timeout: 30) { |http| http.request(req) }
-      raise ApiError, "GoDaddy HTTP #{res.code}" unless res.code.to_i.between?(200,299)
+      raise ApiError, "GoDaddy HTTP #{res.code}" unless res.code.to_i.between?(200, 299)
       return nil if res.body.to_s.blank?
       JSON.parse(res.body)
     end

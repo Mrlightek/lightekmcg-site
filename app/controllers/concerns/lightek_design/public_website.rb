@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module LightekDesign
   module PublicWebsite
     # Let each controller keep its existing lookup, host rejection and publishing

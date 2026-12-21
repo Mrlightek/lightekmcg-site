@@ -12,11 +12,11 @@ module Studio
 
       def self.configured
         RecipeSession::ADAPTERS.keys.to_h do |engine|
-          [engine, new(engine: engine, executable: ENV["STUDIO_#{engine.upcase}_CLI"])]
+          [ engine, new(engine: engine, executable: ENV["STUDIO_#{engine.upcase}_CLI"]) ]
         end
       end
 
-      def cache_key = [self.class, engine, executable]
+      def cache_key = [ self.class, engine, executable ]
       def runnable? = executable && File.file?(executable) && File.executable?(executable)
 
       def available_commands

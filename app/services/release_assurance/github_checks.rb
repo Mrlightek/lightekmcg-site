@@ -8,7 +8,7 @@ module ReleaseAssurance
 
     REPOSITORY = "Mrlightek/lightekmcg-site"
     MAX_RUNS = 30
-    PRIVATE_DEPENDENCY_STEPS = ["Check private dependency credentials", "Create Lightek private dependency token"].freeze
+    PRIVATE_DEPENDENCY_STEPS = [ "Check private dependency credentials", "Create Lightek private dependency token" ].freeze
     PRIVATE_DEPENDENCY_UNAVAILABLE = "private_dependency_credentials_unavailable"
 
     def initialize(candidate)
@@ -52,7 +52,7 @@ module ReleaseAssurance
           evidence["advisory_reason"] = PRIVATE_DEPENDENCY_UNAVAILABLE
           result = "blocked"
         end
-        [key, result, evidence]
+        [ key, result, evidence ]
       end
     end
 
@@ -62,7 +62,7 @@ module ReleaseAssurance
         run_id, attempt = evidence.values_at("run_id", "attempt")
         recent = @candidate.runs.where(check_key: key, source_sha: @candidate.source_sha).where.not(external_id: nil).order(id: :desc).first
         if recent && recent.evidence.key?("run_id")
-          comparison = [run_id, attempt] <=> recent.evidence.values_at("run_id", "attempt")
+          comparison = [ run_id, attempt ] <=> recent.evidence.values_at("run_id", "attempt")
           next if comparison.negative? || (comparison.zero? && result == "running" && recent.result != "running")
         end
 

@@ -57,7 +57,7 @@ module LightekCommunications
         "device_password" => "Lt7#{SecureRandom.hex(16)}"
       }
       LightekVault::Service.store!(name: "Voice credentials for order ##{@add_on.order_id}", slug: slug,
-        payload: details, purpose: PURPOSE, access_policy: { "consumers" => [self.class.name], "purposes" => [PURPOSE] },
+        payload: details, purpose: PURPOSE, access_policy: { "consumers" => [ self.class.name ], "purposes" => [ PURPOSE ] },
         requested_by: "voice-order:#{@add_on.order_id}")
       details
     end

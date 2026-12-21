@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 class Dashboard::DesignStudioController < Dashboard::SettingsHomeController
   skip_before_action :require_settings_operator!
   before_action :require_design_editor!
@@ -9,7 +10,7 @@ class Dashboard::DesignStudioController < Dashboard::SettingsHomeController
   rescue_from ArgumentError, with: :invalid_document
 
   def index
-    @page_number = [params[:page].to_i, 1].max
+    @page_number = [ params[:page].to_i, 1 ].max
     @documents = LightekDesign::StudioDocument.documents_for(current_user, offset: (@page_number - 1) * 24)
     @sources = LightekDesign::Catalog.selectable_designs(user: current_user)
   end
@@ -21,11 +22,11 @@ class Dashboard::DesignStudioController < Dashboard::SettingsHomeController
   end
   def edit
     @document = LightekDesign::StudioDocument.draft(@record)
-    @studio_template = DymondSite::SiteTemplate.new(settings: {"tokens" => @document["fonts"]})
-    @studio_payload = {document: @document, revision: LightekDesign::StudioDocument.revision(@record),
+    @studio_template = DymondSite::SiteTemplate.new(settings: { "tokens" => @document["fonts"] })
+    @studio_payload = { document: @document, revision: LightekDesign::StudioDocument.revision(@record),
       blocks: LightekDesign::StudioBlocks.definitions, sources: LightekDesign::StudioBlocks.sources,
       assets: LightekDesign::StudioDocument.metadata(@record).fetch("assets", []),
-      endpoints: {save: dashboard_design_studio_path(@record), preview: preview_dashboard_design_studio_path(@record), publish: publish_dashboard_design_studio_path(@record), upload: upload_dashboard_design_studio_path(@record)}}
+      endpoints: { save: dashboard_design_studio_path(@record), preview: preview_dashboard_design_studio_path(@record), publish: publish_dashboard_design_studio_path(@record), upload: upload_dashboard_design_studio_path(@record) } }
   end
   def update
     LightekDesign::StudioDocument.update!(record: @record, document: document_payload, expected_revision: params[:revision])
@@ -34,7 +35,7 @@ class Dashboard::DesignStudioController < Dashboard::SettingsHomeController
   def destroy
     LightekDesign::StudioDocument.destroy!(record: @record, user: current_user, expected_revision: params[:revision])
     if request.format.json?
-      render json: {redirect_url: dashboard_design_studio_index_path}
+      render json: { redirect_url: dashboard_design_studio_index_path }
     else
       redirect_to dashboard_design_studio_index_path, notice: "Workspace deleted. Library versions and client websites are preserved.", status: :see_other
     end
@@ -48,11 +49,11 @@ class Dashboard::DesignStudioController < Dashboard::SettingsHomeController
     @site = Struct.new(:name, :id).new(document["name"], nil)
     @page = Struct.new(:title).new("#{document['name']} preview")
     response.set_header("Cache-Control", "private, no-store")
-    render "lightek_design/designer/preview", formats: [:html], content_type: "text/html", layout: "lightek_design/website"
+    render "lightek_design/designer/preview", formats: [ :html ], content_type: "text/html", layout: "lightek_design/website"
   end
   def publish
     release = LightekDesign::StudioDocument.publish!(record: @record, document: document_payload, expected_revision: params[:revision])
-    render json: saved_payload.merge(release: {key: release.key, version: release.settings.dig("lightek_studio_release", "version")}, library_url: dashboard_website_designs_path)
+    render json: saved_payload.merge(release: { key: release.key, version: release.settings.dig("lightek_studio_release", "version") }, library_url: dashboard_website_designs_path)
   end
   def upload
     file = params[:file]
@@ -63,11 +64,11 @@ class Dashboard::DesignStudioController < Dashboard::SettingsHomeController
     asset = DymondCompute::Storage.ingest(file)
     asset_url = asset.url.to_s
     asset_url = URI.join(request.base_url, asset_url).to_s if asset_url.start_with?("/")
-    item = {"id" => asset.id, "url" => asset_url, "filename" => asset.filename}
+    item = { "id" => asset.id, "url" => asset_url, "filename" => asset.filename }
     @record.with_lock do
       settings = @record.settings.deep_dup
       meta = settings.fetch("lightek_studio")
-      meta["assets"] = (meta.fetch("assets", []) + [item]).last(200)
+      meta["assets"] = (meta.fetch("assets", []) + [ item ]).last(200)
       @record.update!(settings: settings)
     end
     render json: item
@@ -86,18 +87,18 @@ class Dashboard::DesignStudioController < Dashboard::SettingsHomeController
     value.to_unsafe_h
   end
   def saved_payload
-    {document: LightekDesign::StudioDocument.draft(@record), revision: LightekDesign::StudioDocument.revision(@record)}
+    { document: LightekDesign::StudioDocument.draft(@record), revision: LightekDesign::StudioDocument.revision(@record) }
   end
   def conflict(error)
     if action_name == "destroy" && !request.format.json?
       redirect_to dashboard_design_studio_index_path, alert: error.message, status: :see_other
     else
-      render json: {error: error.message}, status: :conflict
+      render json: { error: error.message }, status: :conflict
     end
   end
   def invalid_document(error)
     if request.format.json? || %w[update preview publish upload].include?(action_name)
-      render json: {error: error.message}, status: :unprocessable_entity
+      render json: { error: error.message }, status: :unprocessable_entity
     else
       redirect_to dashboard_design_studio_index_path, alert: error.message
     end

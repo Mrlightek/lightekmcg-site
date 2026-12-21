@@ -3,8 +3,8 @@
 class CreateLightekSalesPartners < ActiveRecord::Migration[8.0]
   def change
     create_table :lightek_sales_partners do |t|
-      t.references :site, null: false, foreign_key: {to_table: :dymond_site_sites}
-      t.references :product, null: false, foreign_key: {to_table: :lightek_commerce_products}
+      t.references :site, null: false, foreign_key: { to_table: :dymond_site_sites }
+      t.references :product, null: false, foreign_key: { to_table: :lightek_commerce_products }
       t.string :name, null: false
       t.string :agreement_reference, null: false
       t.bigint :commission_cents, null: false
@@ -16,14 +16,14 @@ class CreateLightekSalesPartners < ActiveRecord::Migration[8.0]
     end
 
     add_reference :website_template_inquiries, :sales_partner,
-      foreign_key: {to_table: :lightek_sales_partners}
+      foreign_key: { to_table: :lightek_sales_partners }
 
     create_table :lightek_sales_referrals do |t|
-      t.references :partner, null: false, foreign_key: {to_table: :lightek_sales_partners}
-      t.references :lead, null: false, index: {unique: true}, foreign_key: {to_table: :lightek_sales_leads}
+      t.references :partner, null: false, foreign_key: { to_table: :lightek_sales_partners }
+      t.references :lead, null: false, index: { unique: true }, foreign_key: { to_table: :lightek_sales_leads }
       t.bigint :commission_cents, null: false
-      t.references :order, index: {unique: true}, foreign_key: {to_table: :lightek_commerce_orders}
-      t.references :recorded_by, foreign_key: {to_table: :users}
+      t.references :order, index: { unique: true }, foreign_key: { to_table: :lightek_commerce_orders }
+      t.references :recorded_by, foreign_key: { to_table: :users }
       t.string :payout_reference
       t.datetime :paid_at
       t.timestamps

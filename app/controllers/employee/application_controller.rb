@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module Employee
   # Renders inside the dashboard chrome — same rule the whole ecosystem
   # follows: if you render dash's layout, you inherit dash's controller.

@@ -32,7 +32,7 @@ module Studio
           if version.contract.kind == "sponsor"
             payments.select { |payment| payment.placement.delivered_at? && collected(payment).zero? && payment.state != "held" }.sum(&:amount_cents)
           else
-            [agreed - paid, 0].max
+            [ agreed - paid, 0 ].max
           end
         end
         {
@@ -40,7 +40,7 @@ module Studio
           "counterparty" => terms.fetch("counterparty"), "starts_on" => version.starts_on.iso8601, "ends_on" => version.ends_on.iso8601,
           "market" => terms["market"], "status" => version.withdrawn_at? ? "Withdrawn" : (signed ? "Executed" : "Awaiting signatures"),
           "terms" => terms.fetch("terms"), "carriage_terms" => terms.fetch("carriage_terms"), "as_of" => Time.current.utc.iso8601,
-          "promised_deliveries" => promised, "delivered" => delivered, "deliveries_remaining" => signed ? [promised - delivered, 0].max : nil,
+          "promised_deliveries" => promised, "delivered" => delivered, "deliveries_remaining" => signed ? [ promised - delivered, 0 ].max : nil,
           "agreed_cents" => agreed, "confirmed_paid_cents" => paid, "outstanding_cents" => outstanding,
           "held_cents" => signed && version.contract.kind == "sponsor" ? held.sum(&:amount_cents) : nil,
           "not_yet_delivered_cents" => signed && version.contract.kind == "sponsor" ? payments.reject { |payment| payment.placement.delivered_at? }.sum(&:amount_cents) : nil,

@@ -6,13 +6,13 @@ module ScreenplayEngine
         {
           environment_energy: 50,      # Dim ambient workshop lights
           kess_emission_energy: 25.0,  # Surge cyan skin glow
-          light_color: [0.0, 0.8, 1.0] # Shift nearby lights to cyan
+          light_color: [ 0.0, 0.8, 1.0 ] # Shift nearby lights to cyan
         }
       else
         {
           environment_energy: 300,     # Standard ambient lighting
           kess_emission_energy: 2.0,   # Baseline ambient skin glow
-          light_color: [1.0, 0.7, 0.4] # Warm ambient sodium light
+          light_color: [ 1.0, 0.7, 0.4 ] # Warm ambient sodium light
         }
       end
     end
@@ -31,8 +31,8 @@ module ScreenplayEngine
       spike_lee_dolly: {
         type: "DOUBLE_DOLLY",
         lens: LENSES[:cinematic_portrait],
-        start_loc: [0.0, -3.0, 1.4],
-        end_loc: [0.0, -1.2, 1.4],
+        start_loc: [ 0.0, -3.0, 1.4 ],
+        end_loc: [ 0.0, -1.2, 1.4 ],
         description: "Subject and camera move together on parallel tracks; background floats seamlessly."
       },
       hitchcock_dolly_zoom: {

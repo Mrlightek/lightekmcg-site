@@ -15,24 +15,24 @@ class Dashboard::ExperimentsController < Dashboard::SettingsHomeController
     @report = @workspace.report(@selected.id) if @selected
     @walkthroughs = LightekGrowth::FeatureShowcase.where(site: @site, demo_experiment_started_at: nil)
       .where.not(approved_at: nil).includes(:page).filter_map do |showcase|
-        [showcase.page.title, showcase.id] if showcase.page.published? && showcase.snapshot['demo_promotion_link_id']
+        [ showcase.page.title, showcase.id ] if showcase.page.published? && showcase.snapshot["demo_promotion_link_id"]
       end
     @heroes = DymondSite::Section.where(page_id: @site.pages.where(published: true).select(:id)).includes(:page).order(:page_id, :position, :id).filter_map do |section|
       definition = LightekDesign::Catalog.section_definition(section.kind)
-      ["#{section.page.title} · #{section.data['heading'].presence || section.data['cta_label']}", section.id] if definition&.fetch('block', nil) == 'hero'
+      [ "#{section.page.title} · #{section.data['heading'].presence || section.data['cta_label']}", section.id ] if definition&.fetch("block", nil) == "hero"
     end
   end
 
   def create
     values = params.require(:experiment).permit(:name, :surface, :target, :showcase_target, :control, :challenger).to_h
-    values['target'] = values.delete('showcase_target') if values['surface'] == 'demo_walkthrough'
+    values["target"] = values.delete("showcase_target") if values["surface"] == "demo_walkthrough"
     row = @workspace.start!(values)
-    redirect_to dashboard_experiments_path(site_id: @site.id, experiment_id: row.id), notice: 'Experiment started.', status: :see_other
+    redirect_to dashboard_experiments_path(site_id: @site.id, experiment_id: row.id), notice: "Experiment started.", status: :see_other
   end
 
   def finish
     row = @workspace.finish!(params[:id], winner: params[:winner])
-    redirect_to dashboard_experiments_path(site_id: @site.id, experiment_id: row.id), notice: 'Experiment closed.', status: :see_other
+    redirect_to dashboard_experiments_path(site_id: @site.id, experiment_id: row.id), notice: "Experiment closed.", status: :see_other
   end
 
   private

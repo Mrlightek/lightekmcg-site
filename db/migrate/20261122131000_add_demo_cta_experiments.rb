@@ -7,6 +7,6 @@ class AddDemoCtaExperiments < ActiveRecord::Migration[8.0]
       t.string :variant, null: false
       t.timestamps
     end
-    add_index :lightek_growth_demo_exposures, [:showcase_id, :visit_id], unique: true
+    add_index :lightek_growth_demo_exposures, [ :showcase_id, :visit_id ], unique: true
   end
 end

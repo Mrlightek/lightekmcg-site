@@ -52,7 +52,7 @@ module AiCoder
       uri = endpoint("/api/chat")
       request = Net::HTTP::Post.new(uri, "Content-Type" => "application/json", "Accept" => "application/x-ndjson")
       request.body = JSON.generate(model: model, stream: true, think: false, options: { temperature: 0.1, num_predict: 4096 },
-        messages: [{ role: "system", content: "#{SYSTEM_PROMPT}\nEnforced repository rules:\n#{rules}" }, *messages])
+        messages: [ { role: "system", content: "#{SYSTEM_PROMPT}\nEnforced repository rules:\n#{rules}" }, *messages ])
 
       connection = Net::HTTP.new(uri.hostname, uri.port, nil)
       connection.use_ssl = uri.scheme == "https"
@@ -165,7 +165,7 @@ module AiCoder
       end
       raise FormatError, "A generated file fence was left open" if fence
 
-      [prose.strip, files]
+      [ prose.strip, files ]
     end
 
     def self.filename_valid?(filename)

@@ -235,7 +235,7 @@ class Dashboard::NetworkController < DymondDash::ApplicationController
   end
 
   def dns_params
-    params.require(:dns_record).permit(:name,:type,:data,:ttl,:priority,:weight,:port,:service,:protocol,:flag,:tag).to_h
+    params.require(:dns_record).permit(:name, :type, :data, :ttl, :priority, :weight, :port, :service, :protocol, :flag, :tag).to_h
   end
 
   def audit!(capability, parameters, result)

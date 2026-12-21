@@ -39,7 +39,7 @@ module Studio
           unless proxy.nil? || (proxy.is_a?(Hash) && proxy["footage"].is_a?(Hash))
             raise ArgumentError, "Export a valid EffectCraft proxy"
           end
-          [(kind if kind["type"] == "Footage"), proxy&.fetch("footage")].compact
+          [ (kind if kind["type"] == "Footage"), proxy&.fetch("footage") ].compact
         end
         @footage.each do |footage|
           path = footage["path"]
@@ -69,7 +69,7 @@ module Studio
       def dependencies
         @footage.flat_map do |footage|
           frames = footage.fetch("sequence", [])
-          embedded?(footage) ? frames : [footage.fetch("path"), *frames]
+          embedded?(footage) ? frames : [ footage.fetch("path"), *frames ]
         end.uniq
       end
 
@@ -82,7 +82,7 @@ module Studio
           FileUtils.mkdir_p(File.dirname(target))
           attachment = files.fetch("asset-#{index}")
           File.open(target, "wb") { |file| attachment.download { |chunk| file.write(chunk) } }
-          [path, relative]
+          [ path, relative ]
         end
         reverse = mapping.invert
         # Embedded data is already in the project. Give its display path a local alias.

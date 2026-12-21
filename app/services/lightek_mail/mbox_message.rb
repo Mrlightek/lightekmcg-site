@@ -37,7 +37,7 @@ module LightekMail
       total_bytes = raw.bytesize + attachments.sum { |attachment| attachment.bytes.bytesize }
       raise InvalidMessage, "Decoded attachments exceed 40 MB." if total_bytes - raw.bytesize > MboxReader::MAX_MESSAGE_BYTES
 
-      text_part = mail.text_part || (!mail.multipart? && mail.mime_type.in?([nil, "text/plain"]) ? mail : nil)
+      text_part = mail.text_part || (!mail.multipart? && mail.mime_type.in?([ nil, "text/plain" ]) ? mail : nil)
       html_part = mail.html_part || (!mail.multipart? && mail.mime_type == "text/html" ? mail : nil)
       html = TemplateRenderer.clean_html(clean(Inbound.decoded(html_part)))
       text = clean(Inbound.decoded(text_part))
@@ -58,7 +58,7 @@ module LightekMail
 
     def duplicate?(messages)
       messages.exists?(idempotency_key: idempotency_key) ||
-        (identity && messages.exists?(message_id: [identity, "<#{identity}>"]))
+        (identity && messages.exists?(message_id: [ identity, "<#{identity}>" ]))
     end
 
     private

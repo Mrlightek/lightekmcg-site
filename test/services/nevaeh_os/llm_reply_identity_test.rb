@@ -5,8 +5,8 @@ require_relative "../../../app/services/nevaeh_os/llm_reply"
 
 class LlmReplyIdentityTest < Minitest::Test
   def test_answers_a_standalone_name_question_without_a_model_or_persona_lookup
-    ["What's your name?", "What’s your name?", "  WHAT IS YOUR NAME?  "].each do |query|
-      reply = NevaehOs::LlmReply.draft(query, history: [["Earlier topic", "Earlier answer"]])
+    [ "What's your name?", "What’s your name?", "  WHAT IS YOUR NAME?  " ].each do |query|
+      reply = NevaehOs::LlmReply.draft(query, history: [ [ "Earlier topic", "Earlier answer" ] ])
 
       assert_equal "I’m Nevaeh.", reply.fetch("text")
       assert_equal "identity", reply.fetch("status")

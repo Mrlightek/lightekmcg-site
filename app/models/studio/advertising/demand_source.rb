@@ -19,7 +19,7 @@ module Studio
         transaction do
           save!
           LightekVault::Service.store!(slug: vault_slug, name: "Broadcast demand source #{id}", payload: { "tag" => tag },
-            purpose: PURPOSE, access_policy: { "consumers" => [CONSUMER], "purposes" => [PURPOSE] }, requested_by: operator.email_address)
+            purpose: PURPOSE, access_policy: { "consumers" => [ CONSUMER ], "purposes" => [ PURPOSE ] }, requested_by: operator.email_address)
         end
       end
 

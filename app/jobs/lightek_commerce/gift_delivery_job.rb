@@ -10,7 +10,7 @@ module LightekCommerce
 
       order.with_lock do
         return unless order.gift_card_purchase? && order.managed_gift_delivery? && order.paid_at? &&
-          order.status == 'fulfilled' && !order.gift_delivered_at?
+          order.status == "fulfilled" && !order.gift_delivered_at?
 
         if order.gift_deliver_at&.future?
           GiftDelivery.enqueue(order)

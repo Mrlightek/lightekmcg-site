@@ -18,7 +18,7 @@ class Dashboard::ApplicationLaunchesController < ApplicationController
       return render :customer
     end
     @registry_credentials = LightekVault::Secret.active.where("LOWER(provider) IN (?)", %w[github ghcr docker]).order(:name)
-    @github_credentials = LightekVault::Secret.active.where("LOWER(provider) = ?", "github").where.not(slug: [Gatekeeper::Hosting::BuildSetup::SETTINGS_SLUG, Gatekeeper::Hosting::BuildSetup::REGISTRY_SLUG]).order(:name)
+    @github_credentials = LightekVault::Secret.active.where("LOWER(provider) = ?", "github").where.not(slug: [ Gatekeeper::Hosting::BuildSetup::SETTINGS_SLUG, Gatekeeper::Hosting::BuildSetup::REGISTRY_SLUG ]).order(:name)
     begin
       @build_setup = Gatekeeper::Hosting::BuildSetup.settings(actor: current_user)
     rescue LightekVault::MasterKey::ConfigurationError, LightekVault::Crypto::DecryptionError, LightekVault::Service::AccessDenied
@@ -32,7 +32,7 @@ class Dashboard::ApplicationLaunchesController < ApplicationController
     @owners = User.order(:email_address)
     @providers = ComputeProvider.active.where(slug: "linode", health_status: "healthy").order(:name)
     @provider = @providers.find_by(id: params[:provider_id]) || @providers.first
-    @catalog = {"plans" => [], "regions" => []}
+    @catalog = { "plans" => [], "regions" => [] }
     if @provider
       begin
         @catalog = Gatekeeper::Compute::LinodeCatalogService.call(provider: @provider, requested_by: current_user.email_address, region: params[:region])
@@ -84,7 +84,7 @@ class Dashboard::ApplicationLaunchesController < ApplicationController
     scope = scope.where(owner_id: Gatekeeper::Hosting::Access.account_ids(current_user)) unless Gatekeeper::Hosting::Access.super_admin?(current_user)
     launch = scope.find(params[:id])
     if !Gatekeeper::Hosting::Access.super_admin?(current_user) && LightekPwa::SharedPool.where(launch_id: launch.id).exists?
-      raise Gatekeeper::Hosting::Access::Denied, 'Shared hosting infrastructure is managed by the platform operator'
+      raise Gatekeeper::Hosting::Access::Denied, "Shared hosting infrastructure is managed by the platform operator"
     end
     launch.with_lock do
       raise Gatekeeper::Hosting::Access::Denied, "Only failed installations can be retried" unless launch.status == "failed"

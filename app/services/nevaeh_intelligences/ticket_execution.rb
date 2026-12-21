@@ -49,7 +49,7 @@ module NevaehIntelligences
           "reserved_at" => Time.current.iso8601, "expected_project_name" => inputs.fetch("name"), "actor_id" => actor.id, "work_order_sha256" => NevaehIntelligences::TicketApproval.fingerprint(order), "inputs_sha256" => NevaehIntelligences::TicketApproval.fingerprint(inputs)) # V2F_EXECUTION_GATE
         data["nevaeh"] = state
         ticket.update!(status: "in_progress", extra_fields: data)
-        ticket.log!(action: "nevaeh_dispatch_reserved", detail: {reservation_id: reservation}.to_json, actor: actor)
+        ticket.log!(action: "nevaeh_dispatch_reserved", detail: { reservation_id: reservation }.to_json, actor: actor)
       end
 
       begin
@@ -110,8 +110,8 @@ module NevaehIntelligences
           key: "nevaeh-deployment-ticket-#{ticket.id}-verified", title: "Verified deployment recovery: #{cause}",
           capability: "deploy_project", symptom: ticket.description.to_s, cause: cause,
           remediation: remediation, verification: JSON.generate(proof),
-          metadata: {"source_ticket_id" => ticket.id, "source_operation_id" => operation.id,
-            "nevaeh_capability" => "deploy_project", "auto_executable" => false})
+          metadata: { "source_ticket_id" => ticket.id, "source_operation_id" => operation.id,
+            "nevaeh_capability" => "deploy_project", "auto_executable" => false })
         state.merge!("execution_status" => "verified", "intent_key" => order["intent_key"],
           "verification_mode" => "existing_deployed_implementation", "verification" => proof,
           "work_order_sha256" => TicketApproval.fingerprint(order), "knowledge_article_id" => article.id)
@@ -156,16 +156,16 @@ module NevaehIntelligences
           end
           unless verified
             state["execution_status"] = "verification_failed"
-            state["verification"] = {"work_item_status" => status, "result" => result}
+            state["verification"] = { "work_item_status" => status, "result" => result }
             data["nevaeh"] = state
             ticket.update!(extra_fields: data)
             ticket.log!(action: "nevaeh_verification_failed", detail: state["verification"].to_json)
             return "verification_failed"
           end
           state["execution_status"] = "verified"
-          state["verification"] = {"project_id" => project.id, "production_id" => production.id,
+          state["verification"] = { "project_id" => project.id, "production_id" => production.id,
             "scene_id" => scene.id, "work_item_id" => item.id,
-            "correlation_id" => item.correlation_id, "verified_at" => Time.current.iso8601}
+            "correlation_id" => item.correlation_id, "verified_at" => Time.current.iso8601 }
           if data["nevaeh_backlog"].present?
             article = ::Gatekeeper::LessonService.record!(
               key: "nevaeh-ticket-#{ticket.id}-verified", title: "Verified solution: #{ticket.title}",
@@ -173,8 +173,8 @@ module NevaehIntelligences
               cause: "Ticket requested Studio project creation through the registered capability",
               remediation: "Use the existing #{PROOF_CAPABILITY} work order through Nevaeh and Gatekeeper",
               verification: JSON.generate(state.fetch("verification")),
-              metadata: {"source_ticket_id" => ticket.id, "nevaeh_capability" => PROOF_CAPABILITY,
-                "work_order_sha256" => state["work_order_sha256"], "auto_executable" => false})
+              metadata: { "source_ticket_id" => ticket.id, "nevaeh_capability" => PROOF_CAPABILITY,
+                "work_order_sha256" => state["work_order_sha256"], "auto_executable" => false })
             state["knowledge_article_id"] = article.id
           end
           data["nevaeh"] = state
@@ -186,7 +186,7 @@ module NevaehIntelligences
           state["error"] = item.error.to_s.truncate(1500)
           data["nevaeh"] = state
           ticket.update!(extra_fields: data)
-          ticket.log!(action: "nevaeh_execution_failed", detail: {"work_item_id" => item.id, "error" => state["error"]}.to_json)
+          ticket.log!(action: "nevaeh_execution_failed", detail: { "work_item_id" => item.id, "error" => state["error"] }.to_json)
           "failed"
         else
           "pending"

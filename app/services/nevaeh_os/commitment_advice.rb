@@ -33,7 +33,7 @@ module NevaehOs
       advice ||= revised_advice(query, history)
       return unless advice
 
-      {"text" => advice, "provider" => "rules", "status" => "commitment_advice", "sources" => []}
+      { "text" => advice, "provider" => "rules", "status" => "commitment_advice", "sources" => [] }
     end
 
     def self.initial_context(query)

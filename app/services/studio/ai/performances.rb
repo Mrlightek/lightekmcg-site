@@ -1,11 +1,12 @@
 # frozen_string_literal: true
+
 module Studio
   module Ai
     class Performances
       RECIPES = {
-        "musetalk" => {name:"MuseTalk", action:"Lip sync a performance", source:%w[image video], driver:"audio"},
-        "liveportrait" => {name:"LivePortrait", action:"Animate a portrait", source:%w[image], driver:"video"},
-        "facefusion" => {name:"FaceFusion", action:"Change the actor’s face", source:%w[image], driver:"video"}
+        "musetalk" => { name: "MuseTalk", action: "Lip sync a performance", source: %w[image video], driver: "audio" },
+        "liveportrait" => { name: "LivePortrait", action: "Animate a portrait", source: %w[image], driver: "video" },
+        "facefusion" => { name: "FaceFusion", action: "Change the actor’s face", source: %w[image], driver: "video" }
       }.freeze
       MIME_EXTENSIONS = {
         "image/jpeg"=>".jpg", "image/png"=>".png", "image/webp"=>".webp",
@@ -28,39 +29,39 @@ module Studio
         RECIPES.map { |id, entry| entry.merge(id: id, configured: available && image(id).present?) }
       end
 
-      def self.start(access:,payload:)
+      def self.start(access:, payload:)
         scene=access.scene!(payload.fetch("scene_id"))
         raise ActiveRecord::RecordNotFound unless scene.studio_project.site_id==access.site_id
         id=payload.fetch("recipe")
         recipe=RECIPES.fetch(id)
         key=payload.fetch("request_key").to_s
-        raise ArgumentError,"Invalid performance request key" unless key.match?(/\A[a-zA-Z0-9_-]{8,100}\z/)
+        raise ArgumentError, "Invalid performance request key" unless key.match?(/\A[a-zA-Z0-9_-]{8,100}\z/)
         attrs=%w[input_asset_id driver_asset_id].to_h do |field|
-          value=payload.fetch(field,"").to_s
-          raise ArgumentError,"Choose both source files" unless value.match?(/\A[1-9]\d{0,17}\z/)
-          [field,Integer(value)]
+          value=payload.fetch(field, "").to_s
+          raise ArgumentError, "Choose both source files" unless value.match?(/\A[1-9]\d{0,17}\z/)
+          [ field, Integer(value) ]
         end
-        title=payload.fetch("prompt",recipe[:action]).to_s.strip
-        raise ArgumentError,"Use a title of 1–120 characters" unless title.length.between?(1,120)
-        intent=attrs.merge("scene_id"=>scene.id,"prompt"=>title,"recipe"=>id)
+        title=payload.fetch("prompt", recipe[:action]).to_s.strip
+        raise ArgumentError, "Use a title of 1–120 characters" unless title.length.between?(1, 120)
+        intent=attrs.merge("scene_id"=>scene.id, "prompt"=>title, "recipe"=>id)
         asset=access.user.with_lock do
-          existing=StudioAsset.find_by(owner:access.user,request_key:key)
+          existing=StudioAsset.find_by(owner: access.user, request_key: key)
           if existing
-            raise ArgumentError,"This request key belongs to another generation" unless existing.site_id==access.site_id && existing.metadata["ai_intent"]==intent
+            raise ArgumentError, "This request key belongs to another generation" unless existing.site_id==access.site_id && existing.metadata["ai_intent"]==intent
             next existing
           end
           queue = worker_queue
           worker_image = image(id) || raise(ArgumentError, "This CPU performance tool is unavailable.")
-          pending=StudioAsset.where(owner:access.user,status:%w[uploaded processing]).where("metadata ->> 'ai_intent' IS NOT NULL").count
-          raise ArgumentError,"Wait for your current generations to finish" if pending>=2
-          scope=StudioAsset.for_actor(access).where(site_id:access.site_id,status:"ready")
+          pending=StudioAsset.where(owner: access.user, status: %w[uploaded processing]).where("metadata ->> 'ai_intent' IS NOT NULL").count
+          raise ArgumentError, "Wait for your current generations to finish" if pending>=2
+          scope=StudioAsset.for_actor(access).where(site_id: access.site_id, status: "ready")
           source=scope.find(attrs.fetch("input_asset_id"))
           driver=scope.find(attrs.fetch("driver_asset_id"))
-          created=StudioAsset.create!(owner:access.user,site_id:access.site_id,studio_project:scene.studio_project,
-            name:title,kind:"video",status:"uploaded",request_key:key,
-            metadata:{"ai_intent"=>intent,"ai_phase"=>"queued","ai_performance_image"=>worker_image})
-          created.ai_input.attach(validate(source,recipe[:source]))
-          created.performance_driver.attach(validate(driver,[recipe[:driver]]))
+          created=StudioAsset.create!(owner: access.user, site_id: access.site_id, studio_project: scene.studio_project,
+            name: title, kind: "video", status: "uploaded", request_key: key,
+            metadata: { "ai_intent"=>intent, "ai_phase"=>"queued", "ai_performance_image"=>worker_image })
+          created.ai_input.attach(validate(source, recipe[:source]))
+          created.performance_driver.attach(validate(driver, [ recipe[:driver] ]))
           StudioAiGenerationJob.set(queue: queue).perform_later(created.id)
           StudioAiGenerationJob.set(wait: QUEUE_TIMEOUT).perform_later(created.id, true)
           created
@@ -68,14 +69,14 @@ module Studio
         Generation.receipt(asset)
       end
 
-      def self.validate(asset,kinds)
-        raise ArgumentError,"Choose a compatible prepared library asset" unless kinds.include?(asset.kind) && asset.proxy.attached?
+      def self.validate(asset, kinds)
+        raise ArgumentError, "Choose a compatible prepared library asset" unless kinds.include?(asset.kind) && asset.proxy.attached?
         blob=asset.proxy.blob
-        raise ArgumentError,"Choose a supported media file up to 50 MB" unless MIME_EXTENSIONS.key?(blob.content_type) && blob.byte_size.between?(1,LIMIT)
+        raise ArgumentError, "Choose a supported media file up to 50 MB" unless MIME_EXTENSIONS.key?(blob.content_type) && blob.byte_size.between?(1, LIMIT)
         if asset.kind=="image"
           InputImage.validate!(asset)
-        elsif !asset.metadata["duration"].to_f.between?(0.1,Compute::Guardrails::PERFORMANCE_SECONDS)
-          raise ArgumentError,"Use a recording or video between 0.1 and 15 seconds"
+        elsif !asset.metadata["duration"].to_f.between?(0.1, Compute::Guardrails::PERFORMANCE_SECONDS)
+          raise ArgumentError, "Use a recording or video between 0.1 and 15 seconds"
         end
         blob
       end
@@ -121,18 +122,18 @@ module Studio
         end
         metadata=asset.metadata
         MediaProcess.temporary_directory("studio-performance") do |root|
-          sources={"source"=>asset.ai_input.blob,"driver"=>asset.performance_driver.blob}
-          paths=sources.map do |slot,blob|
+          sources={ "source"=>asset.ai_input.blob, "driver"=>asset.performance_driver.blob }
+          paths=sources.map do |slot, blob|
             filename=slot+MIME_EXTENSIONS.fetch(blob.content_type)
-            blob.open { |file| FileUtils.cp(file.path,File.join(root,filename)) }
+            blob.open { |file| FileUtils.cp(file.path, File.join(root, filename)) }
             "/work/#{filename}"
           end
-          FileUtils.cp(Rails.root.join("lib/scripts/studio_performance_worker.py"),root)
-          command=MediaProcess.container(["python","/work/studio_performance_worker.py",recipe,*paths],root:root,image:worker_image,
+          FileUtils.cp(Rails.root.join("lib/scripts/studio_performance_worker.py"), root)
+          command=MediaProcess.container([ "python", "/work/studio_performance_worker.py", recipe, *paths ], root: root, image: worker_image,
             memory: Compute::Guardrails::PERFORMANCE_MEMORY, pull: false)
-          MediaProcess.run!(command,timeout:RUN_TIMEOUT)
-          file=File.join(root,"performance.mp4")
-          raise ArgumentError,"Performance worker did not save a usable video" unless File.file?(file) && !File.symlink?(file) && File.size(file).between?(1,250.megabytes)
+          MediaProcess.run!(command, timeout: RUN_TIMEOUT)
+          file=File.join(root, "performance.mp4")
+          raise ArgumentError, "Performance worker did not save a usable video" unless File.file?(file) && !File.symlink?(file) && File.size(file).between?(1, 250.megabytes)
           asset.reload
           return unless asset.status == "processing"
           File.open(file, "rb") { |io| asset.file.attach(io: io, filename: "performance.mp4", content_type: "video/mp4") }

@@ -6,23 +6,23 @@ Sidekiq.configure_server do |config|
   # One speech slot per ordinary worker process bounds neural CPU/memory use.
   if staging_runner
     config.queues = %w[release_assurance]
-  elsif ENV['STUDIO_CPU_WORKER'] != '1'
+  elsif ENV["STUDIO_CPU_WORKER"] != "1"
     if ENV["LIGHTEK_INSTALL_STUDIO"] != "0"
       # Reserve a slot for Studio even when the default queue is backed up.
-      config.capsule('studio') do |capsule|
+      config.capsule("studio") do |capsule|
         capsule.concurrency = 1
         capsule.queues = %w[studio]
       end
-      config.capsule('playout') do |capsule|
+      config.capsule("playout") do |capsule|
         capsule.concurrency = 2
         capsule.queues = %w[playout]
       end
-      config.capsule('playout_prepare') do |capsule|
+      config.capsule("playout_prepare") do |capsule|
         capsule.concurrency = 1
         capsule.queues = %w[playout_prepare]
       end
     end
-    config.capsule('nevaeh_voice') do |capsule|
+    config.capsule("nevaeh_voice") do |capsule|
       capsule.concurrency=1
       capsule.queues=%w[nevaeh_voice]
     end

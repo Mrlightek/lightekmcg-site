@@ -13,7 +13,7 @@ class StudioLiveEncoderTest < ActiveSupport::TestCase
     FileUtils.remove_entry(@directory) if @directory && File.directory?(@directory)
   end
   def encoder
-    @encoder ||= Studio::Live::Encoder.new(output: File.join(@directory, "test.mp4"), test: true, on_event: ->(event, error) { @events << [event, error] }).start!
+    @encoder ||= Studio::Live::Encoder.new(output: File.join(@directory, "test.mp4"), test: true, on_event: ->(event, error) { @events << [ event, error ] }).start!
   end
   def terminal_event
     Timeout.timeout(10) do
@@ -31,7 +31,7 @@ class StudioLiveEncoderTest < ActiveSupport::TestCase
       assert_equal sequence, encoder.append!(encoded: Base64.strict_encode64(bytes.pack("C*")), sequence: sequence)
     end
     encoder.stop!
-    assert_equal ["ended", nil], terminal_event
+    assert_equal [ "ended", nil ], terminal_event
     output, result = Open3.capture2("ffprobe", "-v", "error", "-show_streams", "-of", "json", File.join(@directory, "test.mp4"), err: File::NULL)
     assert result.success?
     codecs = JSON.parse(output).fetch("streams").map { |stream| stream["codec_name"] }
@@ -46,13 +46,13 @@ class StudioLiveEncoderTest < ActiveSupport::TestCase
       "-movflags", "frag_keyframe+empty_moov+default_base_moof", input, err: File::NULL)
     assert status.success?
     @encoder = Studio::Live::Encoder.new(output: File.join(@directory, "test.mp4"), test: true,
-      input_format: Studio::Live::Encoder.capture_format("mp4"), on_event: ->(event, error) { @events << [event, error] }).start!
+      input_format: Studio::Live::Encoder.capture_format("mp4"), on_event: ->(event, error) { @events << [ event, error ] }).start!
     File.binread(input).bytes.each_slice(24_000).with_index do |bytes, sequence|
       encoder.append!(encoded: Base64.strict_encode64(bytes.pack("C*")), sequence: sequence)
     end
-    assert_equal ["sending", nil], Timeout.timeout(10) { @events.pop }
+    assert_equal [ "sending", nil ], Timeout.timeout(10) { @events.pop }
     encoder.stop!
-    assert_equal ["ended", nil], terminal_event
+    assert_equal [ "ended", nil ], terminal_event
     probe, result = Open3.capture2("ffprobe", "-v", "error", "-show_streams", "-of", "json", File.join(@directory, "test.mp4"))
     assert result.success?
     assert_equal %w[h264 aac], JSON.parse(probe).fetch("streams").map { |stream| stream.fetch("codec_name") }
@@ -70,7 +70,7 @@ class StudioLiveEncoderTest < ActiveSupport::TestCase
     reservation.bind(Socket.sockaddr_in(0, "127.0.0.1"))
     port = reservation.local_address.ip_port
     @encoder = Studio::Live::Encoder.new(output: "rtmp://127.0.0.1:#{port}/live/fake-stream-key", test: false,
-      on_event: ->(event, error) { @events << [event, error] }).start!
+      on_event: ->(event, error) { @events << [ event, error ] }).start!
     begin
       File.binread(input).bytes.each_slice(8_000).with_index do |bytes, sequence|
         encoder.append!(encoded: Base64.strict_encode64(bytes.pack("C*")), sequence: sequence)

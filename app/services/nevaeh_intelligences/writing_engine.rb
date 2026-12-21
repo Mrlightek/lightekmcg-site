@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "json"
 require "digest"
 
@@ -8,10 +9,10 @@ module NevaehIntelligences
     FORMATS = %w[caption post script description].freeze
     TOKENS = %w[topic audience goal obstacle setting protagonist companion call_to_action facts].freeze
     DEFAULTS = {
-      "caption" => ["{topic}.", "{goal}.", "{call_to_action}"],
-      "post" => ["Let's talk about {topic}.", "For {audience}, the goal is clear: {goal}.", "The challenge: {obstacle}.", "{facts}", "{call_to_action}"],
-      "description" => ["Explore {topic}.", "Created for {audience}, this project focuses on one goal: {goal}.", "{facts}", "{call_to_action}"],
-      "script" => ["INT. {setting} — DAY", "{protagonist}: We need to {goal}.", "{companion}: First, we have to deal with {obstacle}.", "{protagonist}: Then let's start with what we know about {topic}.", "{companion}: {facts}", "{protagonist}: We handle that first, then take the next step together."]
+      "caption" => [ "{topic}.", "{goal}.", "{call_to_action}" ],
+      "post" => [ "Let's talk about {topic}.", "For {audience}, the goal is clear: {goal}.", "The challenge: {obstacle}.", "{facts}", "{call_to_action}" ],
+      "description" => [ "Explore {topic}.", "Created for {audience}, this project focuses on one goal: {goal}.", "{facts}", "{call_to_action}" ],
+      "script" => [ "INT. {setting} — DAY", "{protagonist}: We need to {goal}.", "{companion}: First, we have to deal with {obstacle}.", "{protagonist}: Then let's start with what we know about {topic}.", "{companion}: {facts}", "{protagonist}: We handle that first, then take the next step together." ]
     }.freeze
 
     def self.validate_profile!(profile)
@@ -35,7 +36,7 @@ module NevaehIntelligences
       @actor = actor
       @format = format.to_s
       raise ArgumentError, "Unsupported writing format" unless FORMATS.include?(@format)
-      @profile = profile || {"format" => @format, "provider" => "rules", "templates" => [], "examples" => []}
+      @profile = profile || { "format" => @format, "provider" => "rules", "templates" => [], "examples" => [] }
       self.class.validate_profile!(@profile)
       raise ArgumentError, "Profile format does not match" unless @profile["format"] == @format
       raise ArgumentError, "Context must be an object" unless context.is_a?(Hash)
@@ -44,9 +45,9 @@ module NevaehIntelligences
       raise ArgumentError, "Unknown context fields" if (supplied.keys - TOKENS).any?
       raise ArgumentError, "Context values must be text under 4000 characters" unless supplied.values.all? { |v| v.is_a?(String) && v.length <= 4000 }
       raise ArgumentError, "Topic is required" if supplied["topic"].to_s.strip.empty?
-      @context = {"audience" => "your audience", "goal" => "bring this idea to life", "obstacle" => "the unresolved problem",
+      @context = { "audience" => "your audience", "goal" => "bring this idea to life", "obstacle" => "the unresolved problem",
         "setting" => "WORKSPACE", "protagonist" => "LEAD", "companion" => "PARTNER",
-        "call_to_action" => "Share your thoughts.", "facts" => "We still need to verify the details."}.merge(supplied.reject { |_k, v| v.strip.empty? })
+        "call_to_action" => "Share your thoughts.", "facts" => "We still need to verify the details." }.merge(supplied.reject { |_k, v| v.strip.empty? })
     end
 
     def call
@@ -70,8 +71,8 @@ module NevaehIntelligences
         raise ArgumentError, "Unknown writing provider"
       end
       direction = EditorialDirection.apply(text: text, notes: @profile["instructions"], context: @context)
-      {"text" => direction[:text], "editorial" => direction.except(:text), "format" => @format, "provider" => provider, "draft" => true,
-        "profile_sha256" => Digest::SHA256.hexdigest(JSON.generate(@profile)), "context" => @context}.tap { |result| result["inference"] = inference.except("text", "context") if inference }
+      { "text" => direction[:text], "editorial" => direction.except(:text), "format" => @format, "provider" => provider, "draft" => true,
+        "profile_sha256" => Digest::SHA256.hexdigest(JSON.generate(@profile)), "context" => @context }.tap { |result| result["inference"] = inference.except("text", "context") if inference }
     end
 
     def normalized_context = @context.dup

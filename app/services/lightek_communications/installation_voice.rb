@@ -20,12 +20,13 @@ module LightekCommunications
       service = Service.find_by(subscription: subscription) if subscription
       offers = catalog_offers
       number_request = order&.items&.sole&.purchase_snapshot.to_h["voice_number_request"]
-      state = service&.status || case order&.status
-      when "pending_payment" then "pending_payment"
-      when "paid", "fulfilled" then "provisioning"
-      when "canceled", nil then offers.any? ? "available" : "unavailable"
-      else "needs_review"
-      end
+      state = service&.status ||
+        case order&.status
+        when "pending_payment" then "pending_payment"
+        when "paid", "fulfilled" then "provisioning"
+        when "canceled", nil then offers.any? ? "available" : "unavailable"
+        else "needs_review"
+        end
 
       {
         status: state,

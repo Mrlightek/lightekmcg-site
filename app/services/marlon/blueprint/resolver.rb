@@ -26,7 +26,7 @@ module Marlon
         return if resolved.include?(pack)
 
         if visiting.include?(pack)
-          cycle = (visiting.drop_while { |item| item != pack } + [pack]).map(&:key)
+          cycle = (visiting.drop_while { |item| item != pack } + [ pack ]).map(&:key)
           raise CircularDependencyError, "Circular capability dependency: #{cycle.join(' -> ')}"
         end
 

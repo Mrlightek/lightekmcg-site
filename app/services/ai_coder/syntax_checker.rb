@@ -26,7 +26,7 @@ module AiCoder
         filename, label, source = file.values_at(:filename, :language, :code)
         extension = File.extname(filename).delete_prefix(".").downcase
         language = EXTENSIONS.find { |_, types| types.include?(extension) }&.first || LABELS[label.to_s.downcase]
-        [filename, { language: language, source: source }] if language && !source.include?("\0")
+        [ filename, { language: language, source: source } ] if language && !source.include?("\0")
       end
       return {} if supported.empty?
 

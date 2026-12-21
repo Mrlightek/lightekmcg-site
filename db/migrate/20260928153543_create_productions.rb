@@ -10,6 +10,6 @@ class CreateProductions < ActiveRecord::Migration[8.0]
     end
 
     add_index :productions, :status
-    add_index :productions, [:studio_project_id, :name]
+    add_index :productions, [ :studio_project_id, :name ]
   end
 end

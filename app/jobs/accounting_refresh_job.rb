@@ -49,7 +49,7 @@ class AccountingRefreshJob < ApplicationJob
   end
 
   def work!(record, data, access, now)
-    output = {"calculated_at" => now.iso8601}
+    output = { "calculated_at" => now.iso8601 }
     case data["action"]
     when "reconcile_statement"
       import = LightekAccounting::Import.where(book: record.book).find(data.fetch("import_id"))

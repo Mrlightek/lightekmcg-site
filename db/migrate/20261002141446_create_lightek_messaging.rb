@@ -31,7 +31,7 @@ class CreateLightekMessaging < ActiveRecord::Migration[8.0]
               where: "direct_key IS NOT NULL"
 
     add_index :lightek_messaging_conversations,
-              [:kind, :updated_at]
+              [ :kind, :updated_at ]
 
     add_check_constraint(
       :lightek_messaging_conversations,
@@ -82,13 +82,13 @@ class CreateLightekMessaging < ActiveRecord::Migration[8.0]
     end
 
     add_index :lightek_messaging_participants,
-              [:conversation_id, :profile_id],
+              [ :conversation_id, :profile_id ],
               unique: true,
               name:
                 "idx_lightek_messaging_participants_unique"
 
     add_index :lightek_messaging_participants,
-              [:profile_id, :left_at],
+              [ :profile_id, :left_at ],
               name:
                 "idx_lightek_messaging_participants_active"
 
@@ -143,7 +143,7 @@ class CreateLightekMessaging < ActiveRecord::Migration[8.0]
     )
 
     add_index :lightek_messaging_messages,
-              [:conversation_id, :created_at],
+              [ :conversation_id, :created_at ],
               name:
                 "idx_lightek_messaging_messages_timeline"
 

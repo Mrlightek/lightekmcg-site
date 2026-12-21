@@ -57,7 +57,7 @@ module NevaehOs
         when "energy"
           { status: "not_connected", system: "LSI", reason: "No reviewed voltage, current, energy tariff or battery measurement contract is connected." }
         end
-        [domain, result]
+        [ domain, result ]
       end
       recommendations = evidence.values.flat_map { |row| Array(row[:recommendations]) }
       { status: "evidence_review", site_id: site.id, as_of: now.iso8601,
@@ -70,13 +70,13 @@ module NevaehOs
     # not permission to read a different operator's records. Account requests
     # use the signed-in actor; website advertising remains scoped to the site.
     def account_context(actor, site, explicit:)
-      return [actor, "explicit_signed_in_account"] if explicit
-      return [site.tenant, "website_user_tenant"] if site.tenant.is_a?(User)
+      return [ actor, "explicit_signed_in_account" ] if explicit
+      return [ site.tenant, "website_user_tenant" ] if site.tenant.is_a?(User)
 
       operator = LightekPwa::Policy.platform_operator(site)
-      return [actor, "registered_platform_operator"] if operator == actor
+      return [ actor, "registered_platform_operator" ] if operator == actor
 
-      [nil, nil]
+      [ nil, nil ]
     end
 
     def accounting(actor, employer, book_id, now, basis:)
@@ -150,9 +150,9 @@ module NevaehOs
 
       { status: "agent_reported", system: "LTI", source: "NetworkManagedDevice.health_telemetry",
         account_scope_basis: basis, scope: "actor-owned servers, not verified site allocation", observations: rows,
-        inspected_count: [devices.size, 25].min, additional_servers_not_inspected: devices.size > 25,
+        inspected_count: [ devices.size, 25 ].min, additional_servers_not_inspected: devices.size > 25,
         basis: "Recent agent-reported point samples; not independently verified peaks or historical demand.",
-        recommendations: ["Collect sustained utilization and optimization headroom before recommending hardware purchases."] }
+        recommendations: [ "Collect sustained utilization and optimization headroom before recommending hardware purchases." ] }
     end
 
     def advertising(actor, site, comparison_id, now)
@@ -170,7 +170,7 @@ module NevaehOs
         arms: observed.fetch("arms").map { |arm| arm.slice("label", "campaign_id", "stages", "money", "version_current", "payment_rate") },
         recommendation: recommendation.slice("key", "title", "reason", "next_change"),
         roas: nil, roas_reason: "The comparison does not establish advertising spend or gross margin.",
-        recommendations: [recommendation.fetch("title"), recommendation.fetch("next_change")] }
+        recommendations: [ recommendation.fetch("title"), recommendation.fetch("next_change") ] }
     rescue ActiveRecord::RecordNotFound, LightekAgency::PackagePolicy::Denied, ArgumentError
       unavailable("LMI", "The requested campaign comparison is inaccessible or lacks a valid measurement contract.")
     end

@@ -18,9 +18,9 @@ module LightekInstaller
 
     def run(args)
       case args
-      when ["managed"]
+      when [ "managed" ]
         @output.puts("Open #{MANAGED_URL} to sign in and choose a managed Lightek installation.")
-      when [], ["help"], ["--help"], ["-h"]
+      when [], [ "help" ], [ "--help" ], [ "-h" ]
         @output.puts(<<~HELP)
           Install the complete Lightek platform
 

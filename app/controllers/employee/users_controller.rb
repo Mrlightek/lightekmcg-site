@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module Employee
   # Account/role management is more sensitive than Clients/Projects/Tickets —
   # gated to admin/super_admin only, not plain employee?, and a regular admin

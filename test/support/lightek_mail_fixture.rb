@@ -34,8 +34,8 @@ end
 app = LightekMailProtocolFixture::Application.instance
 app.config.root = fixture_root
 FileUtils.mkdir_p(File.join(fixture_root, "db/migrate"))
-app.config.paths["db/migrate"] = [File.join(fixture_root, "db/migrate")]
-ActiveRecord::Migrator.migrations_paths = [File.join(fixture_root, "db/migrate")]
+app.config.paths["db/migrate"] = [ File.join(fixture_root, "db/migrate") ]
+ActiveRecord::Migrator.migrations_paths = [ File.join(fixture_root, "db/migrate") ]
 app.config.load_defaults 8.0
 app.config.eager_load = false
 app.config.secret_key_base = "fixture-only-#{'a' * 64}"
@@ -43,7 +43,7 @@ app.config.logger = Logger.new(File::NULL)
 app.config.active_job.queue_adapter = :test
 app.config.action_mailer.delivery_method = :test
 app.config.active_storage.service = :test
-app.config.active_storage.service_configurations = {"test" => {"service" => "Disk", "root" => "#{fixture_root}/storage"}}
+app.config.active_storage.service_configurations = { "test" => { "service" => "Disk", "root" => "#{fixture_root}/storage" } }
 app.config.action_controller.allow_forgery_protection = false
 app.config.action_dispatch.show_exceptions = :rescuable
 app.config.hosts.clear
@@ -73,8 +73,8 @@ require "#{source_root}/db/migrate/20261122192000_create_installation_collaborat
 require "#{source_root}/db/migrate/20261123102000_store_incoming_calendar_invitations"
 require "#{source_root}/db/migrate/20261123145000_add_mailbox_imports"
 require "#{source_root}/db/migrate/20261123170000_add_mail_discovery"
-[CreateActiveStorageTables, CreateActionMailboxTables, CreateLightekMailStudio, AddLightekMailSendingControls,
- AddLightekMailboxManagement, AddNevaehSupportSenderToMailPolicy, CreateInstallationCollaboration, StoreIncomingCalendarInvitations, AddMailboxImports, AddMailDiscovery].each { |migration| migration.new.migrate(:up) }
+[ CreateActiveStorageTables, CreateActionMailboxTables, CreateLightekMailStudio, AddLightekMailSendingControls,
+ AddLightekMailboxManagement, AddNevaehSupportSenderToMailPolicy, CreateInstallationCollaboration, StoreIncomingCalendarInvitations, AddMailboxImports, AddMailDiscovery ].each { |migration| migration.new.migrate(:up) }
 app.routes.draw do
   get "/api/lightek-mail/routes", to: "api/lightek_mail#routes"
   post "/api/lightek-mail/inbound", to: "api/lightek_mail#inbound"

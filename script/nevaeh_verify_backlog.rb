@@ -65,7 +65,7 @@ Marlon::Ticket.where.not(status: "resolved").find_each do |ticket|
     raise "Planning unexpectedly resolved ticket" if ticket.status == "resolved"
     raise "Missing engineering plan" unless state["engineering_plan"].is_a?(Hash)
     raise "Escalation omitted blockers" unless state["blockers"].is_a?(Array) && state["blockers"].any?
-    diagnostic = {"runtime_verification" => runtime_evidence}
+    diagnostic = { "runtime_verification" => runtime_evidence }
     native_fields = ticket.extra_fields.to_h.deep_stringify_keys
     source = native_fields.fetch("gatekeeper", {})
     if source["operation_id"].present?
@@ -84,12 +84,12 @@ Marlon::Ticket.where.not(status: "resolved").find_each do |ticket|
     if (match = /\AWorkItem failed.*\(#(\d+)\)\z/.match(ticket.title))
       item = DymondDispatch::WorkItem.find_by(id: match[1])
       if item
-        diagnostic["work_item"] = {"id" => item.id, "status" => item.status,
-          "handler" => item.handler, "error" => item.error.to_s.last(3000)}
+        diagnostic["work_item"] = { "id" => item.id, "status" => item.status,
+          "handler" => item.handler, "error" => item.error.to_s.last(3000) }
         media_handlers = %w[DymondCompute::TrimHandler DymondCompute::TimelineRenderHandler DymondCompute::BlenderRenderHandler]
         if item.handler == "DymondBank::AchChargeHandler" && ticket.related_type == "DymondBank::Invoice"
           invoice = ticket.related
-          diagnostic["invoice_inspection"] = {"record_exists" => !!invoice}
+          diagnostic["invoice_inspection"] = { "record_exists" => !!invoice }
           if invoice
             diagnostic["invoice_inspection"]["state"] = invoice.attributes.slice("id", "status", "payment_status", "paid_at", "processor", "payment_processor")
             diagnostic["invoice_inspection"]["associations"] = invoice.class.reflect_on_all_associations.map(&:name)
@@ -105,30 +105,30 @@ Marlon::Ticket.where.not(status: "resolved").find_each do |ticket|
           diagnostic["blender_binary_available"] = binary_exists
           diagnostic["media_arguments"] = item.args
           diagnostic["registered_media_capabilities"] = NevaehCapability.where(handler: item.handler)
-            .map { |capability| {"slug" => capability.slug, "enabled" => capability.enabled?, "subject_type" => capability.subject_type} }
+            .map { |capability| { "slug" => capability.slug, "enabled" => capability.enabled?, "subject_type" => capability.subject_type } }
           implementation = {
-            "DymondCompute::TrimHandler" => ["DymondCompute::Transcoding::TrimPipeline", :trim],
-            "DymondCompute::TimelineRenderHandler" => ["DymondCompute::Transcoding::TimelineRenderer", :render],
-            "DymondCompute::BlenderRenderHandler" => ["DymondCompute::Transcoding::BlenderRenderer", :render]
+            "DymondCompute::TrimHandler" => [ "DymondCompute::Transcoding::TrimPipeline", :trim ],
+            "DymondCompute::TimelineRenderHandler" => [ "DymondCompute::Transcoding::TimelineRenderer", :render ],
+            "DymondCompute::BlenderRenderHandler" => [ "DymondCompute::Transcoding::BlenderRenderer", :render ]
           }.fetch(item.handler)
           if item.handler == "DymondCompute::BlenderRenderHandler"
             builder = "DymondCompute::Transcoding::BlenderCommand".constantize.method(:build)
             builder_path, = builder.source_location
             diagnostic["command_builder_source"] = File.read(builder_path).byteslice(0, 14000) if builder_path && File.file?(builder_path)
             scene = DymondStudio::BlenderScene.find_by(id: Array(item.args).first)
-            diagnostic["original_input"] = {"record_exists" => !!scene, "source_attached" => !!scene&.asset&.file&.attached?}
+            diagnostic["original_input"] = { "record_exists" => !!scene, "source_attached" => !!scene&.asset&.file&.attached? }
           elsif item.handler == "DymondCompute::TrimHandler"
             asset = DymondCompute::Asset.find_by(id: Array(item.args).first)
-            diagnostic["original_input"] = {"record_exists" => !!asset, "source_attached" => !!asset&.file&.attached?}
+            diagnostic["original_input"] = { "record_exists" => !!asset, "source_attached" => !!asset&.file&.attached? }
           elsif item.handler == "DymondCompute::TimelineRenderHandler"
             timeline = DymondStudio::Timeline.find_by(id: Array(item.args).first)
-            diagnostic["original_input"] = {"record_exists" => !!timeline}
+            diagnostic["original_input"] = { "record_exists" => !!timeline }
           end
           renderer = implementation.first.constantize.method(implementation.last)
           renderer_path, renderer_line = renderer.source_location
           if renderer_path && File.file?(renderer_path)
-            diagnostic["renderer_inspection"] = {"source_path" => renderer_path, "source_line" => renderer_line,
-              "source_excerpt" => File.read(renderer_path).byteslice(0, 26000)}
+            diagnostic["renderer_inspection"] = { "source_path" => renderer_path, "source_line" => renderer_line,
+              "source_excerpt" => File.read(renderer_path).byteslice(0, 26000) }
           end
           klass = item.handler.constantize
           target = if klass.respond_to?(:perform)
@@ -140,9 +140,9 @@ Marlon::Ticket.where.not(status: "resolved").find_each do |ticket|
           end
           path, line = target.source_location
           if path && File.file?(path)
-            diagnostic["handler_inspection"] = {"parameters" => target.parameters,
+            diagnostic["handler_inspection"] = { "parameters" => target.parameters,
               "source_path" => path, "source_line" => line,
-              "source_excerpt" => File.readlines(path)[[line - 5, 0].max, 140].to_a.join.byteslice(0, 14000)}
+              "source_excerpt" => File.readlines(path)[[ line - 5, 0 ].max, 140].to_a.join.byteslice(0, 14000) }
           end
         end
       end
@@ -160,12 +160,12 @@ Marlon::Ticket.where.not(status: "resolved").find_each do |ticket|
       end
     end
     historical_boot_incidents = {
-      "40505481628" => {"component" => "mail_controller_loaded", "cause" => "Mail API skipped a nonexistent authentication callback",
-        "remediation" => "Keep the API endpoint authentication contract explicit; do not skip callbacks that the controller does not define. Verify installed Rails eager loading, HTTPS health and worker readiness."},
-      "40517519802" => {"component" => "system_logs_controller_loaded", "cause" => "Dashboard class was reopened using module syntax",
-        "remediation" => "Use the qualified Dashboard::SystemLogsController declaration with the existing DymondDash controller contract. Verify installed Rails eager loading, HTTPS health and worker readiness."},
-      "40542424744" => {"component" => "mail_sending_policy_loaded", "cause" => "Mail sending policy contained a Ruby syntax error",
-        "remediation" => "Use the installed syntactically valid LightekMail::SendingPolicy definition. Verify eager loading of the actual application, HTTPS health and worker readiness before closing the incident."}
+      "40505481628" => { "component" => "mail_controller_loaded", "cause" => "Mail API skipped a nonexistent authentication callback",
+        "remediation" => "Keep the API endpoint authentication contract explicit; do not skip callbacks that the controller does not define. Verify installed Rails eager loading, HTTPS health and worker readiness." },
+      "40517519802" => { "component" => "system_logs_controller_loaded", "cause" => "Dashboard class was reopened using module syntax",
+        "remediation" => "Use the qualified Dashboard::SystemLogsController declaration with the existing DymondDash controller contract. Verify installed Rails eager loading, HTTPS health and worker readiness." },
+      "40542424744" => { "component" => "mail_sending_policy_loaded", "cause" => "Mail sending policy contained a Ruby syntax error",
+        "remediation" => "Use the installed syntactically valid LightekMail::SendingPolicy definition. Verify eager loading of the actual application, HTTPS health and worker readiness before closing the incident." }
     }
     if source["operation_id"].present?
       original = GatekeeperOperation.find_by(id: source["operation_id"])
@@ -184,12 +184,12 @@ Marlon::Ticket.where.not(status: "resolved").find_each do |ticket|
       original = GatekeeperOperation.find_by(id: source["operation_id"])
       run_id = original&.result.to_h["github_run_id"].to_s
       dispositions = {
-        "36436334079" => {"outcome" => "documented_obsolete", "canonical_operation" => nil,
-          "reason" => "Historical failed attempt was superseded by a successful rerun of the same GitHub workflow run 36436334079. GitHub job 108980216173 is completed/success. Preserve the original failed GatekeeperOperation as attempt history; this is an obsolete failed-attempt escalation, not a new production repair."},
-        "40234039223" => {"outcome" => "documented_duplicate", "canonical_operation" => 60,
-          "reason" => "Both GitHub deployment jobs 121297960409 and 121297899216 failed at the same repository object-write permission boundary on October 25. Consolidate the shared Git ownership investigation under the ticket for GatekeeperOperation 60; retain both distinct failed operation receipts. No deployment was replayed."},
-        "41158468767" => {"outcome" => "documented_duplicate", "canonical_operation" => 137,
-          "reason" => "Both GitHub jobs 124410417754 and 124409541256 completed deployment with HTTPS 200, then failed the paid-installation acceptance command because LightekCommerce::Order id 1 did not exist. Consolidate that same post-deployment acceptance investigation under the ticket for GatekeeperOperation 137; retain both operation histories. This does not declare paid installation verified."}
+        "36436334079" => { "outcome" => "documented_obsolete", "canonical_operation" => nil,
+          "reason" => "Historical failed attempt was superseded by a successful rerun of the same GitHub workflow run 36436334079. GitHub job 108980216173 is completed/success. Preserve the original failed GatekeeperOperation as attempt history; this is an obsolete failed-attempt escalation, not a new production repair." },
+        "40234039223" => { "outcome" => "documented_duplicate", "canonical_operation" => 60,
+          "reason" => "Both GitHub deployment jobs 121297960409 and 121297899216 failed at the same repository object-write permission boundary on October 25. Consolidate the shared Git ownership investigation under the ticket for GatekeeperOperation 60; retain both distinct failed operation receipts. No deployment was replayed." },
+        "41158468767" => { "outcome" => "documented_duplicate", "canonical_operation" => 137,
+          "reason" => "Both GitHub jobs 124410417754 and 124409541256 completed deployment with HTTPS 200, then failed the paid-installation acceptance command because LightekCommerce::Order id 1 did not exist. Consolidate that same post-deployment acceptance investigation under the ticket for GatekeeperOperation 137; retain both operation histories. This does not declare paid installation verified." }
       }
       disposition = dispositions[run_id]
       if disposition

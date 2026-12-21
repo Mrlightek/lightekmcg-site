@@ -2,13 +2,13 @@
 
 module LightekCommerce
   class ReturnLabel < ApplicationRecord
-    self.table_name = 'lightek_commerce_return_labels'
+    self.table_name = "lightek_commerce_return_labels"
 
-    CARRIERS = {'UPS' => 'ups', 'FedEx' => 'fedex'}.freeze
+    CARRIERS = { "UPS" => "ups", "FedEx" => "fedex" }.freeze
     MAX_BYTES = 512.kilobytes
     VISIBLE_STATUSES = %w[approved received].freeze
 
-    belongs_to :merchandise_return, class_name: 'LightekCommerce::MerchandiseReturn'
+    belongs_to :merchandise_return, class_name: "LightekCommerce::MerchandiseReturn"
 
     def self.list_for(returns)
       ids = returns.select { |record| VISIBLE_STATUSES.include?(record.status) }.map(&:id)

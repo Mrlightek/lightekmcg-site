@@ -78,7 +78,7 @@ class ItServiceRequestsController < ApplicationController
   def consent_to_device_recovery
     device = NetworkManagedDevice.where(owner_id: current_user.id).find(params.require(:device_id))
     ItServices::EndpointMaintenance.consent!(device: device, action_id: params.require(:action_id),
-      actor: current_user, code: params[:code].presence_in([ItDeviceMaintenanceAction::STAGED_RESTORE, ItDeviceMaintenanceAction::LIVE_RESTORE]) ||
+      actor: current_user, code: params[:code].presence_in([ ItDeviceMaintenanceAction::STAGED_RESTORE, ItDeviceMaintenanceAction::LIVE_RESTORE ]) ||
         (params[:staged] == "1" ? ItDeviceMaintenanceAction::STAGED_RESTORE : ItDeviceMaintenanceAction::RECOVERY_CHECK))
     redirect_to it_service_requests_path, notice: "Backup recovery verification authorized."
   rescue ArgumentError, ActionController::ParameterMissing => error

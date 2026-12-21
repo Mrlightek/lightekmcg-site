@@ -22,7 +22,7 @@ module LightekCommunications
     def self.deployment_proof
       checks = %w[inbound outbound emergency].to_h do |check|
         reference = ENV["LIGHTEK_VOICE_PBX_#{check.upcase}_PROOF"].to_s
-        [check, reference]
+        [ check, reference ]
       end
       checks if checks.values.all? { |value| value.match?(/\A[a-zA-Z0-9_.:-]{1,120}\z/) }
     end
@@ -39,7 +39,7 @@ module LightekCommunications
       @trunk_password = details.fetch("trunk_password")
       @device_password = details.fetch("device_password")
       unless @host.match?(/\A[a-z0-9-]+\.voip\.ms\z/) && VoipMs::SIP_ACCOUNT.match?(@account) &&
-          [@trunk_password, @device_password].all? { |password| PASSWORD.match?(password) }
+          [ @trunk_password, @device_password ].all? { |password| PASSWORD.match?(password) }
         raise Unavailable, "Invalid managed phone line configuration."
       end
     end
@@ -85,7 +85,7 @@ module LightekCommunications
 
         replace!(path, dialplan(did))
         command!("dialplan reload")
-        ["from-lightek-carrier", "from-#{@device}"].each do |context|
+        [ "from-lightek-carrier", "from-#{@device}" ].each do |context|
           result = command!("dialplan show #{context}")
           unless result.include?("[ Context '#{context}'") && result.include?(did)
             raise Unavailable, "The PBX did not load the phone line routes."
@@ -128,7 +128,7 @@ module LightekCommunications
     end
 
     def command!(command)
-      io = IO.popen([CONTROL, "-rx", command], err: File::NULL)
+      io = IO.popen([ CONTROL, "-rx", command ], err: File::NULL)
       pid = io.pid
       result = Timeout.timeout(8) { io.read(64 * 1024).to_s }
       io.close

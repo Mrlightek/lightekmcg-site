@@ -2,7 +2,7 @@ class AddSharedHostingAccounts < ActiveRecord::Migration[8.0]
   def up
     add_column :lightek_pwa_member_backends, :hosting_mode, :string, null: false, default: 'shared_account'
     add_column :lightek_pwa_member_backends, :account_receipt, :jsonb, null: false, default: {}
-    add_reference :lightek_pwa_shared_pools, :standby_launch, foreign_key: {to_table: :gatekeeper_application_launches}
+    add_reference :lightek_pwa_shared_pools, :standby_launch, foreign_key: { to_table: :gatekeeper_application_launches }
     # Existing installations contain real data. Keep their original transfer
     # protocol unless their single-customer runtime can be reused in place.
     execute "UPDATE lightek_pwa_member_backends SET hosting_mode = 'legacy_runtime'"

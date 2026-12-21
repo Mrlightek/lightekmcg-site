@@ -102,7 +102,7 @@ module Studio
         asset = StudioAsset.where(site_id: channel.site_id, status: "ready", kind: "video").find(asset_id)
         return unless asset.proxy.attached? && asset.proxy.blob.id == blob_id
 
-        seconds = [asset.metadata["duration"].to_f.floor, 60].min
+        seconds = [ asset.metadata["duration"].to_f.floor, 60 ].min
         return if seconds < 2
 
         directory = backup_path(channel.id, asset_id, blob_id)
@@ -121,23 +121,23 @@ module Studio
       def self.encode!(directory, seconds:, source: nil, audio: false, sponsor: "", cancel_if: nil)
         FileUtils.mkdir_p(directory, mode: 0o700)
         Dir.mktmpdir("encode-", directory) do |temp|
-          filters = [SCALE, "tpad=stop_mode=clone:stop_duration=2"]
+          filters = [ SCALE, "tpad=stop_mode=clone:stop_duration=2" ]
           if sponsor.present?
             text_path = File.join(temp, "sponsor.txt")
             File.write(text_path, sponsor)
             filters << "drawtext=textfile='#{text_path.gsub(/[':\\]/) { |character| "\\#{character}" }}':expansion=none:fontsize=29:fontcolor=white:box=1:boxcolor=black@0.8:boxborderw=14:x=46:y=h-th-46"
           end
-          command = [ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-nostdin", "-filter_threads", "1"]
+          command = [ ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-nostdin", "-filter_threads", "1" ]
           command += if source
-            ["-protocol_whitelist", "file", "-format_whitelist", "mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,mpegts,avi,mpeg", "-threads", "2", "-i", source]
+            [ "-protocol_whitelist", "file", "-format_whitelist", "mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,mpegts,avi,mpeg", "-threads", "2", "-i", source ]
           else
             %w[-f lavfi -i color=c=0x101821:s=1280x720:r=24]
           end
           command += %w[-f lavfi -i anullsrc=r=44100:cl=stereo] unless audio
-          command += ["-map", "0:v:0", "-map", audio ? "0:a:0" : "1:a:0", "-vf", filters.join(","), "-af", "apad",
+          command += [ "-map", "0:v:0", "-map", audio ? "0:a:0" : "1:a:0", "-vf", filters.join(","), "-af", "apad",
             "-t", seconds.to_s, *CODECS, "-f", "hls", "-hls_time", "2", "-hls_list_size", "0", "-hls_flags", "independent_segments",
-            "-hls_segment_filename", File.join(temp, "segment-%06d.ts"), File.join(temp, "index.m3u8")]
-          Studio::MediaProcess.run!(command, timeout: [seconds * 3 + 60, 24_000].min, cancel_if: cancel_if)
+            "-hls_segment_filename", File.join(temp, "segment-%06d.ts"), File.join(temp, "index.m3u8") ]
+          Studio::MediaProcess.run!(command, timeout: [ seconds * 3 + 60, 24_000 ].min, cancel_if: cancel_if)
           media = segments(Pathname(temp))
           raise "Prepared media is shorter than the rundown slot" if media.sum(&:duration) < seconds - 0.1
           media.each { |segment| File.rename(segment.path, directory.join(segment.key)) }

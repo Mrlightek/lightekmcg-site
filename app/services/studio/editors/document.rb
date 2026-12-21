@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module Studio
   module Editors
     class Document
@@ -54,7 +55,7 @@ module Studio
         raise ArgumentError, "Invalid video project" unless mash.is_a?(Hash)
         width, height = Integer(mash.fetch("width", 1280)), Integer(mash.fetch("height", 720))
         fps = Integer(mash.fetch("quantize", 30))
-        raise ArgumentError, "Choose dimensions up to 1920 pixels and 1–60 fps" unless [width, height].all? { |v| (16..1920).cover?(v) } && (1..60).cover?(fps)
+        raise ArgumentError, "Choose dimensions up to 1920 pixels and 1–60 fps" unless [ width, height ].all? { |v| (16..1920).cover?(v) } && (1..60).cover?(fps)
         tracks = mash.fetch("tracks", [])
         raise ArgumentError, "Use at most 16 tracks" unless tracks.is_a?(Array) && tracks.size <= 16
         clips = tracks.flat_map { |track| track.fetch("clips", []) }
@@ -84,7 +85,7 @@ module Studio
         end
         media_ids = mash.to_json.scan(/lightek\.media\.\d+/).uniq
         raise ArgumentError, "A clip's source media is missing" unless (media_ids - definitions.map { |definition| definition["id"] }).empty?
-        {"mash" => mash.merge("width" => width, "height" => height, "quantize" => fps), "definitions" => definitions.uniq { |definition| definition["id"] }}
+        { "mash" => mash.merge("width" => width, "height" => height, "quantize" => fps), "definitions" => definitions.uniq { |definition| definition["id"] } }
       end
       def reject_sources!(value, depth = 0)
         raise ArgumentError, "Project nesting is too deep" if depth > 30

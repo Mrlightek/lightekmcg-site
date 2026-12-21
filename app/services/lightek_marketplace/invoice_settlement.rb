@@ -1,10 +1,11 @@
 # frozen_string_literal: true
+
 module LightekMarketplace
   module InvoiceSettlement
     def succeed_transaction!(txn)
       invoice = txn.invoice
       purchase = invoice && DymondBank::Purchase.find_by(invoice_id: invoice.id)
-      managed = purchase && [88, 89].include?(purchase.offer.meta.to_h.dig("lightek_marketplace", "version"))
+      managed = purchase && [ 88, 89 ].include?(purchase.offer.meta.to_h.dig("lightek_marketplace", "version"))
       return super unless managed
       invoice.with_lock do
         txn.reload

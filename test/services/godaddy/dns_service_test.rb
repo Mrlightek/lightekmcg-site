@@ -25,7 +25,7 @@ class GodaddyDnsServiceTest < ActiveSupport::TestCase
         assert_equal "godaddy-dns", opts.fetch(:slug)
         assert_equal "Godaddy::DnsService", opts.fetch(:consumer)
         assert_equal "dns_management", opts.fetch(:purpose)
-        {"token" => "vault-token"}
+        { "token" => "vault-token" }
       }) do
         assert_equal "vault-token", Godaddy::DnsService.new(zone: "lightekmcg.com").send(:token)
       end

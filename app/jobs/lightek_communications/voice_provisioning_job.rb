@@ -8,7 +8,7 @@ module LightekCommunications
     self.enqueue_after_transaction_commit = true
     retry_on Busy, wait: 30.seconds, attempts: 8
     retry_on VoipMs::Unavailable, wait: :polynomially_longer, attempts: 6 do |job, _error|
-      VoiceAddOn.where(order_id: job.arguments.first, fulfillment_status: ["processing", "port_pending", nil])
+      VoiceAddOn.where(order_id: job.arguments.first, fulfillment_status: [ "processing", "port_pending", nil ])
         .update_all(fulfillment_status: "needs_attention")
     end
 

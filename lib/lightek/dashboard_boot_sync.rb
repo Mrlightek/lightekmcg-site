@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "rails/railtie"
 require "dymond_dash/feature_registry"
 module Lightek

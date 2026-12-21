@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module LightekCommunity
   class Presenter
     def initialize(access)
@@ -31,11 +32,11 @@ module LightekCommunity
         website_article_excerpt: article && (article.excerpt.presence || ActionController::Base.helpers.strip_tags(record.content).truncate(600)),
         audience: record.audience, visibility: record.visibility, parent_id: record.parent_id, author: profile(record.user.profile),
         community: record.community && { slug: record.community.slug, name: record.community.name },
-        live_status: record.kind=="live" ? StudioLiveOperation.find_by(id:record.metadata["live_operation_id"])&.status : nil,
+        live_status: record.kind=="live" ? StudioLiveOperation.find_by(id: record.metadata["live_operation_id"])&.status : nil,
         live_url: record.kind=="live" ? "/api/lightek/pwa/live/#{record.id}/index.m3u8" : nil,
         metadata: record.metadata, created_at: record.created_at.iso8601, expires_at: record.expires_at&.iso8601,
-        can_edit: !record.metadata['remote_content'] && !article && !!(@access.super_admin? || record.user_id == @access.user&.id),
-        can_delete: !record.metadata['remote_content'] && !article && !!(@access.super_admin? || record.user_id == @access.user&.id || record.community&.manager?(@access.profile)),
+        can_edit: !record.metadata["remote_content"] && !article && !!(@access.super_admin? || record.user_id == @access.user&.id),
+        can_delete: !record.metadata["remote_content"] && !article && !!(@access.super_admin? || record.user_id == @access.user&.id || record.community&.manager?(@access.profile)),
         reply_count: @access.posts.where(parent_id: record.id).count,
         like_count: record.engagements.where(kind: "like").count,
         rsvp_count: record.engagements.where(kind: "rsvp").count,

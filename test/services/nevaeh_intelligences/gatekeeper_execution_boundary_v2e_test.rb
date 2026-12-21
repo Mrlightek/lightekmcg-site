@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "test_helper"
 
 class GatekeeperExecutionBoundaryV2eTest < ActiveSupport::TestCase
@@ -26,7 +27,7 @@ class GatekeeperExecutionBoundaryV2eTest < ActiveSupport::TestCase
 
   def ticket
     t = Marlon::Ticket.create!(title: "Gatekeeper V2E", category: Marlon::TicketCategories.ids.first, priority: "medium", urgency: 5, status: "open")
-    order = NevaehIntelligences::WorkOrder.template.merge("objective" => "Create project", "inputs" => {"name" => "Authorized Proof"}, "acceptance_criteria" => ["Project persisted"], "execution_policy" => {"environment" => Rails.env, "approval" => "gatekeeper"})
+    order = NevaehIntelligences::WorkOrder.template.merge("objective" => "Create project", "inputs" => { "name" => "Authorized Proof" }, "acceptance_criteria" => [ "Project persisted" ], "execution_policy" => { "environment" => Rails.env, "approval" => "gatekeeper" })
     NevaehIntelligences::WorkOrder.attach!(ticket: t, attributes: order)
     t
   end
@@ -37,8 +38,8 @@ class GatekeeperExecutionBoundaryV2eTest < ActiveSupport::TestCase
     assert record, "Gatekeeper capability fixture must exist; do not skip authorization tests"
     assert record.enabled?, "Gatekeeper capability fixture must be enabled"
     digest = NevaehIntelligences::TicketApproval.fingerprint(t.extra_fields.fetch("nevaeh_work_order"))
-    inputs_digest = NevaehIntelligences::TicketApproval.fingerprint({"name" => "Authorized Proof"})
-    context = {"authorization_scope" => "nevaeh_ticket_dispatch_v2e", "actor_id" => -1, "ticket_id" => t.id, "environment" => Rails.env, "work_order_sha256" => digest, "inputs_sha256" => inputs_digest}
+    inputs_digest = NevaehIntelligences::TicketApproval.fingerprint({ "name" => "Authorized Proof" })
+    context = { "authorization_scope" => "nevaeh_ticket_dispatch_v2e", "actor_id" => -1, "ticket_id" => t.id, "environment" => Rails.env, "work_order_sha256" => digest, "inputs_sha256" => inputs_digest }
     assert_raises(Gatekeeper::AuthorizationDenied) { Gatekeeper.authorize_capability!(capability: "studio.project.create", subject: t, context: context) }
     context["actor_id"] = admin.id
     context["work_order_sha256"] = "f" * 64
@@ -54,7 +55,7 @@ class GatekeeperExecutionBoundaryV2eTest < ActiveSupport::TestCase
     Gatekeeper.define_singleton_method(:authorize_capability!) { |**_kwargs| raise Gatekeeper::AuthorizationDenied.new(Gatekeeper::AuthorizationDecision.new(allowed: false, capability: "studio.project.create", reason: "policy denied")) }
     NevaehIntelligences::Dispatch.define_singleton_method(:call) { |**_kwargs| calls += 1; raise "queue called" }
     error = assert_raises(NevaehIntelligences::TicketExecution::InvalidTicket) do
-      NevaehIntelligences::TicketExecution.dispatch!(ticket: t, actor: actor, payload: {name: "Authorized Proof"})
+      NevaehIntelligences::TicketExecution.dispatch!(ticket: t, actor: actor, payload: { name: "Authorized Proof" })
     end
     assert_match(/Gatekeeper denied/, error.message)
     assert_equal 0, calls

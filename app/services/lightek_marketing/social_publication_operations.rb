@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module LightekMarketing
   # Site-scoped operational actions for existing publication records.
   class SocialPublicationOperations

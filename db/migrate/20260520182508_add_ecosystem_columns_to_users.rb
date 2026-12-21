@@ -10,6 +10,6 @@ class AddEcosystemColumnsToUsers < ActiveRecord::Migration[8.0]
     add_column :users, :locale,     :string,  default: "en"
 
     add_index :users, :role
-    #add_index :users, :email_address, unique: true  # ensure uniqueness at DB level
+    # add_index :users, :email_address, unique: true  # ensure uniqueness at DB level
   end
 end

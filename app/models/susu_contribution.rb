@@ -15,7 +15,7 @@ class SusuContribution < ApplicationRecord
   validates :cycle_number, presence: true, numericality: { greater_than: 0 }
   validates :status, inclusion: { in: STATUSES }
   validates :user_id, uniqueness: {
-    scope: [:susu_group_id, :cycle_number],
+    scope: [ :susu_group_id, :cycle_number ],
     message: "has already contributed for this cycle"
   }
 

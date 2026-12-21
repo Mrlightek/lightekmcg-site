@@ -75,21 +75,21 @@ module Studio
         raise ArgumentError, "Exposes must be a list" unless exposes.is_a?(Array)
 
         definition = JSON.parse(recipe.to_json)
-        controls = {"parameter" => definition.fetch("parameters"), "input" => definition.fetch("inputs", {})}
-        public_schemas = {"parameter" => {}, "input" => {}}
-        @public_to_internal = {"parameter" => {}, "input" => {}}
-        @fixed = {"parameter" => {}, "input" => {}}
+        controls = { "parameter" => definition.fetch("parameters"), "input" => definition.fetch("inputs", {}) }
+        public_schemas = { "parameter" => {}, "input" => {} }
+        @public_to_internal = { "parameter" => {}, "input" => {} }
+        @fixed = { "parameter" => {}, "input" => {} }
         seen_internal = {}
         seen_public = {}
         exposes.each do |entry|
           kind, name = expose_binding!(entry)
           spec = controls[kind]&.fetch(name, nil)
           raise ArgumentError, "Unknown exposed #{kind}: #{name}" unless spec
-          if seen_internal[[kind, name]]
+          if seen_internal[[ kind, name ]]
             raise ArgumentError, "Duplicate exposed #{kind}: #{name}"
           end
 
-          seen_internal[[kind, name]] = true
+          seen_internal[[ kind, name ]] = true
           if entry.key?("value")
             value = entry.fetch("value")
             recipe.validate_binding!(kind, name, value)
@@ -110,7 +110,7 @@ module Studio
         @params_schema = public_schemas.fetch("parameter").freeze
         @inputs_schema = public_schemas.fetch("input").freeze
         hidden_inputs = controls.fetch("input").reject do |name, spec|
-          seen_internal[["input", name]] || spec.key?("default")
+          seen_internal[[ "input", name ]] || spec.key?("default")
         end
         unless hidden_inputs.empty?
           raise ArgumentError, "Required inputs must be exposed or fixed: #{hidden_inputs.keys.join(', ')}"
@@ -129,7 +129,7 @@ module Studio
         end
 
         kind = kinds.first
-        [kind, entry.fetch(kind)]
+        [ kind, entry.fetch(kind) ]
       end
 
       def recipe_bindings(values, kind)

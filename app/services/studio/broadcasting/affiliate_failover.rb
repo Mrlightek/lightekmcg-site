@@ -14,7 +14,7 @@ module Studio
         if name == "index.m3u8"
           return playlist
         elsif name == "measurement.json" && @entry.relay_cursor["source"].to_s.start_with?("fallback-")
-          return [JSON.generate(timeline: []), "application/json", nil]
+          return [ JSON.generate(timeline: []), "application/json", nil ]
         elsif (match = BACKUP_SEGMENT.match(name))
           channel = fallback_channel
           raise ActiveRecord::RecordNotFound unless match[1].to_i == channel.id
@@ -22,7 +22,7 @@ module Studio
           path = PlayoutMedia.channel_path(channel.id).join(match[2])
           raise ActiveRecord::RecordNotFound unless path.file? && path.size.between?(1, InstallationCarriage::MAX_SEGMENT)
 
-          return [path.binread, "video/mp2t", nil]
+          return [ path.binread, "video/mp2t", nil ]
         end
 
         InstallationCarriage.relay!(@entry, name, viewer: @viewer)
@@ -44,7 +44,7 @@ module Studio
           source = "fallback-#{channel.id}"
         end
 
-        [continue_playlist(body, source), PLAYLIST_TYPE, nil]
+        [ continue_playlist(body, source), PLAYLIST_TYPE, nil ]
       rescue Errno::ENOENT
         raise InstallationCarriage::Unavailable, "The backup channel is off air."
       end
@@ -87,8 +87,8 @@ module Studio
           offset = reset ? previous.fetch("last", sequence - 1) + 1 - sequence : previous.fetch("offset")
           cut_offset = reset ? previous.fetch("last_cut", discontinuity - 1) + 1 - discontinuity : previous.fetch("cut_offset")
           updated = { "source" => source, "offset" => offset, "cut_offset" => cut_offset,
-            "last" => [sequence + offset + count - 1, previous.fetch("last", 0)].max,
-            "last_cut" => [discontinuity + cut_offset + cuts, previous.fetch("last_cut", 0)].max,
+            "last" => [ sequence + offset + count - 1, previous.fetch("last", 0) ].max,
+            "last_cut" => [ discontinuity + cut_offset + cuts, previous.fetch("last_cut", 0) ].max,
             "upstream_first" => sequence, "upstream_discontinuity" => discontinuity }
           @entry.update_columns(relay_cursor: updated) unless updated == previous
           observed = source == "station" ? "station" : "backup"

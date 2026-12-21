@@ -8,7 +8,7 @@ module LightekCommerce
     Quote = Struct.new(:entries, :line_savings, :cart_lines, :codes, keyword_init: true) do
       def total = entries.sum(&:last)
       def names = entries.map { |rule, _| rule.name }
-      def identity = [cart_lines, codes, entries.map { |rule, cents| [rule.id, rule.name, cents] }, line_savings]
+      def identity = [ cart_lines, codes, entries.map { |rule, cents| [ rule.id, rule.name, cents ] }, line_savings ]
     end
 
     def self.codes(value)
@@ -24,15 +24,15 @@ module LightekCommerce
       entered = codes(code)
       return unless entered.any? || Discount.exists?(site: site, active: true, code: nil)
 
-      unless products.any? && products.all? { |product| BuyerFees.eligible?(product) && product.billing_interval == 'one_time' }
-        raise Invalid, 'These discounts apply to one-time retail purchases.' if entered.any?
+      unless products.any? && products.all? { |product| BuyerFees.eligible?(product) && product.billing_interval == "one_time" }
+        raise Invalid, "These discounts apply to one-time retail purchases." if entered.any?
         return
       end
 
       lines, subtotal = BuyerFees.cart_price(products: products, requested: quantities, lock: lock, price_only: true)
-      prices = lines.to_h { |key, quantity, price, _| [key, quantity * price] }
-      grouped = prices.keys.group_by { |key| key.split(':').first.to_i }
-      scope = Discount.where(site: site, active: true, code: [nil, *entered]).order(:id)
+      prices = lines.to_h { |key, quantity, price, _| [ key, quantity * price ] }
+      grouped = prices.keys.group_by { |key| key.split(":").first.to_i }
+      scope = Discount.where(site: site, active: true, code: [ nil, *entered ]).order(:id)
       scope = scope.lock if lock
       now = Time.current
       candidates = scope.includes(:customer_segment).to_a
@@ -42,7 +42,7 @@ module LightekCommerce
         audience && rule.scheduled_for?(now) && subtotal >= rule.minimum_cents && within_limits?(rule, buyer_id, lock)
       end
       targets = candidates.to_h do |rule|
-        [rule.id, matching_lines(grouped, rule.target_product_id, rule.target_collection)]
+        [ rule.id, matching_lines(grouped, rule.target_product_id, rule.target_collection) ]
       end
       rewards = {}
       candidates.select(&:quantity_promotion?).each do |rule|
@@ -54,14 +54,14 @@ module LightekCommerce
       candidates.reject! { |rule| targets[rule.id] == [] }
       explicit, automatic = candidates.partition { |rule| rule.code.present? }
       unless explicit.map(&:code).sort == entered
-        raise Invalid, 'One or more discount codes do not apply to your cart.'
+        raise Invalid, "One or more discount codes do not apply to your cart."
       end
       if explicit.many? && (!explicit.all?(&:combinable?) || explicit.flat_map { |rule| targets[rule.id] || [] }.tally.values.any? { |count| count > 1 })
-        raise Invalid, 'These discount codes cannot be combined.'
+        raise Invalid, "These discount codes cannot be combined."
       end
 
       winning = if explicit.none?
-        sets = automatic.map { |rule| [rule] }
+        sets = automatic.map { |rule| [ rule ] }
         sets << compatible_rules([], automatic, prices, targets, rewards, subtotal)
         sets.map { |rules| apply(rules, prices, targets, rewards, subtotal) }.max_by { |entries, _| entries.sum(&:last) }
       else
@@ -71,18 +71,18 @@ module LightekCommerce
 
       entries, allocated = winning
       unless explicit.all? { |rule| entries.any? { |applied_rule, _| applied_rule.id == rule.id } }
-        raise Invalid, 'One or more discount codes produce no savings on this cart.'
+        raise Invalid, "One or more discount codes produce no savings on this cart."
       end
       Quote.new(entries: entries, line_savings: allocated, cart_lines: lines, codes: entered) if entries.any?
     end
 
     def self.signed_quote(site, quote)
-      verifier.generate([site.id, quote.identity, SecureRandom.hex(12)], expires_in: 15.minutes)
+      verifier.generate([ site.id, quote.identity, SecureRandom.hex(12) ], expires_in: 15.minutes)
     end
 
     def self.matches_review?(site, quote, token)
       reviewed = verifier.verified(token.to_s)
-      quote && reviewed.is_a?(Array) && reviewed.first(2) == [site.id, quote.identity]
+      quote && reviewed.is_a?(Array) && reviewed.first(2) == [ site.id, quote.identity ]
     end
 
     def self.record!(order, quote, buyer_id:)
@@ -93,20 +93,20 @@ module LightekCommerce
 
     def self.processor_items(order)
       items = order.items.to_a
-      frozen = items.any? { |item| item.purchase_snapshot.to_h.key?('merchandise_discount_cents') }
+      frozen = items.any? { |item| item.purchase_snapshot.to_h.key?("merchandise_discount_cents") }
       allocations = if frozen
-        items.to_h { |item| [item.id, item.purchase_snapshot.to_h.fetch('merchandise_discount_cents', 0)] }
+        items.to_h { |item| [ item.id, item.purchase_snapshot.to_h.fetch("merchandise_discount_cents", 0) ] }
       else
-        allocate(order.discount_amount, items.to_h { |item| [item.id, item.line_total_cents] })
+        allocate(order.discount_amount, items.to_h { |item| [ item.id, item.line_total_cents ] })
       end
       unless allocations.values.sum == order.discount_amount &&
           items.all? { |item| allocations.fetch(item.id, 0).between?(0, item.line_total_cents) }
-        raise Invalid, 'Recorded discounts do not match this order.'
+        raise Invalid, "Recorded discounts do not match this order."
       end
 
       items.flat_map do |item|
         unit, remainder = (item.line_total_cents - allocations.fetch(item.id, 0)).divmod(item.quantity)
-        result = [line(item, unit, item.quantity - remainder)]
+        result = [ line(item, unit, item.quantity - remainder) ]
         result << line(item, unit + 1, remainder) if remainder.positive?
         result
       end
@@ -138,7 +138,7 @@ module LightekCommerce
       selected = targeted.sort_by do |rule|
         base = prices.values_at(*targets.fetch(rule.id)).sum
         savings = rewards[rule.id]&.values&.sum || rule.savings(base, cart_subtotal: subtotal)
-        [-savings, rule.id]
+        [ -savings, rule.id ]
       end.select do |rule|
         keys = targets.fetch(rule.id)
         next false if used.intersect?(keys)
@@ -158,16 +158,16 @@ module LightekCommerce
         target = targets[rule.id]
         available = target ? remaining.slice(*target) : remaining
         base = target ? available.values.sum : (order_base ||= remaining.values.sum)
-        cap = [remaining.values.sum - CHECKOUT_MINIMUM_CENTS, available.values.sum].min
+        cap = [ remaining.values.sum - CHECKOUT_MINIMUM_CENTS, available.values.sum ].min
         reward = rewards[rule.id]
         savings = reward ? reward.values.sum : rule.savings(base, cart_subtotal: subtotal)
-        amount = [savings, cap].min
+        amount = [ savings, cap ].min
         next unless amount.positive?
 
         allocate(amount, reward || available).each { |key, cents| remaining[key] -= cents }
-        entries << [rule, amount]
+        entries << [ rule, amount ]
       end
-      [entries, prices.to_h { |key, gross| [key, gross - remaining.fetch(key)] }]
+      [ entries, prices.to_h { |key, gross| [ key, gross - remaining.fetch(key) ] } ]
     end
 
     def self.allocate(amount, prices)
@@ -176,16 +176,16 @@ module LightekCommerce
         portion = total.positive? ? amount * gross / total : 0
         amount -= portion
         total -= gross
-        [key, portion]
+        [ key, portion ]
       end
     end
 
     def self.line(item, cents, quantity)
-      {price_data: {currency: item.order.currency, unit_amount: cents, product_data: {name: item.name}}, quantity: quantity}
+      { price_data: { currency: item.order.currency, unit_amount: cents, product_data: { name: item.name } }, quantity: quantity }
     end
 
     def self.verifier
-      Rails.application.message_verifier('commerce-discount-review-v1')
+      Rails.application.message_verifier("commerce-discount-review-v1")
     end
     private_class_method :line, :within_limits?, :matching_lines, :compatible_rules, :apply, :allocate, :verifier
   end

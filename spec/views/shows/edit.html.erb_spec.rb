@@ -17,7 +17,6 @@ RSpec.describe "shows/edit", type: :view do
     render
 
     assert_select "form[action=?][method=?]", show_path(show), "post" do
-
       assert_select "input[name=?]", "show[title]"
 
       assert_select "input[name=?]", "show[network]"

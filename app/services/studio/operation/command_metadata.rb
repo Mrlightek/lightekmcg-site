@@ -24,7 +24,7 @@ module Studio
           end
 
           command = id.delete_prefix(prefix)
-          [command, new(metadata, result_paths: CommandResults.for(engine, command))]
+          [ command, new(metadata, result_paths: CommandResults.for(engine, command)) ]
         rescue ArgumentError => error
           raise ArgumentError, "#{id}: #{error.message}"
         end
@@ -53,7 +53,7 @@ module Studio
       def merge_schema(native)
         return native if typed_params.empty?
 
-        base = native.is_a?(Hash) ? native : {"type" => "object"}
+        base = native.is_a?(Hash) ? native : { "type" => "object" }
         properties = base.fetch("properties", {}).dup
         typed_params.each do |name, spec|
           original = properties.fetch(name, {})
@@ -143,17 +143,17 @@ module Studio
 
       def json_schema(spec)
         type = spec.fetch("type")
-        number = {"type" => "number"}
+        number = { "type" => "number" }
         number["minimum"] = spec["min"] if spec.key?("min")
         number["maximum"] = spec["max"] if spec.key?("max")
-        point = {"type" => "array", "minItems" => 2, "maxItems" => 2, "items" => number}
+        point = { "type" => "array", "minItems" => 2, "maxItems" => 2, "items" => number }
         property = case type
         when "number" then number
         when "point" then point.merge("studio_type" => "point")
-        when "polygon" then {"type" => "array", "minItems" => 3, "items" => point, "studio_type" => "polygon"}
-        when "color" then {"type" => "string", "pattern" => "^#[0-9a-fA-F]{6}$", "studio_type" => "color"}
-        when "enum" then {"enum" => spec.fetch("values"), "studio_type" => "enum"}
-        else {"type" => type}
+        when "polygon" then { "type" => "array", "minItems" => 3, "items" => point, "studio_type" => "polygon" }
+        when "color" then { "type" => "string", "pattern" => "^#[0-9a-fA-F]{6}$", "studio_type" => "color" }
+        when "enum" then { "enum" => spec.fetch("values"), "studio_type" => "enum" }
+        else { "type" => type }
         end
         property.merge(spec.slice("default", "unit"))
       end

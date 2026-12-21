@@ -36,7 +36,7 @@ module Studio
       adapter_class = ADAPTERS.fetch(engine)
       arguments = adapter_class.arguments(source, destination)
       spawned = false
-      Open3.popen3([executable, executable], *arguments, pgroup: true) do |input, output, stderr, process|
+      Open3.popen3([ executable, executable ], *arguments, pgroup: true) do |input, output, stderr, process|
         spawned = true
         session = new(engine, input, output, stderr, process, total_timeout)
         adapter = adapter_class.new(session)
@@ -78,7 +78,7 @@ module Studio
 
       remaining = @deadline - monotonic_time
       fail_step(step_index, command, :timeout, "recipe ceiling exceeded") unless remaining.positive?
-      budget = [timeout, remaining].min
+      budget = [ timeout, remaining ].min
       Timeout.timeout(budget, StepDeadline) { yield }
     rescue StepDeadline
       detail = remaining <= timeout ? "recipe ceiling exceeded" : "step exceeded #{timeout} seconds"

@@ -1,11 +1,12 @@
 # frozen_string_literal: true
+
 class Dashboard::CommerceVariantsController < Dashboard::CommerceBaseController
   before_action :load_product
   def create
     @product.with_lock do
       if LightekCommerce::InventoryStockStates.allocated?(@product)
         return redirect_to edit_dashboard_commerce_product_path(@product, site_id: @site.id),
-          alert: 'Clear incoming, unavailable and damaged product stock before adding options.'
+          alert: "Clear incoming, unavailable and damaged product stock before adding options."
       end
       @product.variants.create!(variant_params)
     end
@@ -18,7 +19,7 @@ class Dashboard::CommerceVariantsController < Dashboard::CommerceBaseController
       variant = @product.variants.lock.find(params.require(:id))
       if LightekCommerce::InventoryStockStates.allocated?(variant)
         return redirect_to edit_dashboard_commerce_product_path(@product, site_id: @site.id),
-          alert: 'Clear incoming, unavailable and damaged stock before disabling this option.'
+          alert: "Clear incoming, unavailable and damaged stock before disabling this option."
       end
       variant.update!(active: false)
     end

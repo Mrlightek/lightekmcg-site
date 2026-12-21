@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "securerandom"
 
 module LightekCommerce
@@ -21,12 +22,12 @@ module LightekCommerce
       raise NotReady, "Instance product has no configured subscription plan" unless product.subscription_plan_id.present?
       actor = User.find_by(role: "super_admin") || raise(NotReady, "No Lightek super admin operator configured")
       if reservation
-        raise NotReady, "Reservation is not confirmed or has not started" unless reservation.status == 'confirmed' && reservation.starts_at <= Time.current
+        raise NotReady, "Reservation is not confirmed or has not started" unless reservation.status == "confirmed" && reservation.starts_at <= Time.current
       end
       raise NotReady, "Paid order required" unless order.paid_at? && %w[paid fulfilled].include?(order.status)
 
       vps = if reservation&.server?
-        reservation.package_snapshot.fetch('compute').symbolize_keys
+        reservation.package_snapshot.fetch("compute").symbolize_keys
       else
         required_vps_configuration!
       end
@@ -48,10 +49,10 @@ module LightekCommerce
         return order if order.provisioned_at?
         request = ProvisioningRequest.find_by(id: order.provisioning_request_id) if order.provisioning_request_id.present?
         unless request
-          plan = DymondBank::SubscriptionPlan.find(reservation ? reservation.package_snapshot.fetch('subscription_plan_id') : product.subscription_plan_id)
+          plan = DymondBank::SubscriptionPlan.find(reservation ? reservation.package_snapshot.fetch("subscription_plan_id") : product.subscription_plan_id)
           subscription = DymondBank::Subscription.create!(
             subscriber: customer, plan: plan,
-            status: "active", billing_interval: reservation&.package_snapshot&.fetch('billing_interval') == 'annual' ? 'annual' : 'monthly',
+            status: "active", billing_interval: reservation&.package_snapshot&.fetch("billing_interval") == "annual" ? "annual" : "monthly",
             current_period_start: reservation&.starts_at || Time.current, current_period_end: reservation&.ends_at || 1.month.from_now)
           request = Gatekeeper::Compute::ProvisioningRequestBuilder.call(
             subscription: subscription, requested_by: actor.email_address,
@@ -62,7 +63,7 @@ module LightekCommerce
       raise NotReady, "Provisioning ownership mismatch" unless request.owner == customer
       raise NotReady, "Provisioning subscription differs from the purchased plan" unless
         request.subscription&.subscriber == customer &&
-        request.subscription.plan_id == (reservation ? reservation.package_snapshot.fetch('subscription_plan_id') : product.subscription_plan_id)
+        request.subscription.plan_id == (reservation ? reservation.package_snapshot.fetch("subscription_plan_id") : product.subscription_plan_id)
       raise NotReady, "Cloud provider configuration missing" unless request.compute_provider
 
       # Reconcile a provider-confirmed external deletion before deciding whether
@@ -93,10 +94,10 @@ module LightekCommerce
       unless request.metadata.to_h.fetch("website_deployments", {}).key?(domain)
         LightekVault::Service.store!(
           name: "Commerce client installation #{order.id}", slug: slug,
-          payload: {"owner_password" => SecureRandom.urlsafe_base64(36)},
+          payload: { "owner_password" => SecureRandom.urlsafe_base64(36) },
           provider: "lightek", purpose: "website_deploy",
-          access_policy: {"consumers" => [Gatekeeper::WebsiteDeployment::CONSUMER],
-                          "purposes" => ["website_deploy"]},
+          access_policy: { "consumers" => [ Gatekeeper::WebsiteDeployment::CONSUMER ],
+                          "purposes" => [ "website_deploy" ] },
           requested_by: actor.email_address)
       end
 
@@ -104,10 +105,10 @@ module LightekCommerce
         site_name: "#{customer.first_name}'s Lightek", headline: "Welcome to Lightek",
         description: "Your Lightek workspace", certificate_email: actor.email_address,
         credential_slug: slug)
-      config['install_studio'] = false if Gatekeeper::Hosting::WorkspacePlans.workspace?(product)
-      config['managed_package'] = order.items.sole.purchase_snapshot.to_h['managed_package'] if order.items.sole.purchase_snapshot.to_h['managed_package']
-      config['demo_content'] = LightekAgency::DemoUpgrade.content_for(order) if order.respond_to?(:agency_demo_id) && order.agency_demo_id
-      config['reservation_federation'] = LightekReservations::Federation::Issuer.ensure!(order: order, merchant: customer, domain: domain)
+      config["install_studio"] = false if Gatekeeper::Hosting::WorkspacePlans.workspace?(product)
+      config["managed_package"] = order.items.sole.purchase_snapshot.to_h["managed_package"] if order.items.sole.purchase_snapshot.to_h["managed_package"]
+      config["demo_content"] = LightekAgency::DemoUpgrade.content_for(order) if order.respond_to?(:agency_demo_id) && order.agency_demo_id
+      config["reservation_federation"] = LightekReservations::Federation::Issuer.ensure!(order: order, merchant: customer, domain: domain)
       if reservation
         config["reservation_experience"] = reservation.package_snapshot.merge("reference" => reservation.reference,
           "starts_at" => reservation.starts_at.iso8601, "ends_at" => reservation.ends_at.iso8601,
@@ -128,7 +129,7 @@ module LightekCommerce
       # The packager acceptance receipt has passed before the order is marked ready.
       order.update!(provisioning_state: "ready", provisioned_at: Time.current)
       LightekAgency::DemoUpgrade.complete!(order) if order.respond_to?(:agency_demo_id) && order.agency_demo_id
-      Fulfillment.complete!(order: order, reference: "server-reservation-#{reservation.reference}") if reservation && order.status == 'paid'
+      Fulfillment.complete!(order: order, reference: "server-reservation-#{reservation.reference}") if reservation && order.status == "paid"
       begin
         publish_ready_notification!(order: order, customer: customer, domain: domain)
       rescue StandardError => error

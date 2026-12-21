@@ -14,9 +14,9 @@ class CreateLightekConnect < ActiveRecord::Migration[8.0]
     add_index :lightek_connect_connections, :code_digest, unique: true
     add_index :lightek_connect_connections, :token_digest, unique: true
     create_table :lightek_connect_grants do |t|
-      t.references :connection, null: false, foreign_key: {to_table: :lightek_connect_connections}
+      t.references :connection, null: false, foreign_key: { to_table: :lightek_connect_connections }
       t.string :destination, null: false, default: "/dashboard"
-      t.references :site, foreign_key: {to_table: :dymond_site_sites}
+      t.references :site, foreign_key: { to_table: :dymond_site_sites }
       t.string :code_digest, null: false
       t.datetime :expires_at, null: false
       t.datetime :consumed_at
@@ -24,7 +24,7 @@ class CreateLightekConnect < ActiveRecord::Migration[8.0]
     end
     add_index :lightek_connect_grants, :code_digest, unique: true
     create_table :lightek_connect_events do |t|
-      t.references :connection, foreign_key: {to_table: :lightek_connect_connections}
+      t.references :connection, foreign_key: { to_table: :lightek_connect_connections }
       t.string :action, null: false
       t.string :resource
       t.jsonb :details, null: false, default: {}

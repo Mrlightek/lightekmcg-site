@@ -35,10 +35,10 @@ AddConnectMfaHandoff.new.migrate(:up)
 class Session < ApplicationRecord
   belongs_to :user
 end
-require Rails.root.join('app/models/lightek_people/employment')
+require Rails.root.join("app/models/lightek_people/employment")
 %w[factor organization_policy connection].each { |name| require Rails.root.join("app/models/lightek_identity/#{name}") }
-require Rails.root.join('app/services/lightek_identity/mfa')
-require Rails.root.join('app/services/lightek_connect/mfa_handoff')
+require Rails.root.join("app/services/lightek_identity/mfa")
+require Rails.root.join("app/services/lightek_connect/mfa_handoff")
 require Rails.root.join("app/models/concerns/account_hierarchy")
 class User < ApplicationRecord
   include AccountHierarchy
@@ -147,7 +147,7 @@ class LightekConnectTest < Minitest::Test
     assert_equal "/dashboard/servers", LightekConnect::Grant.consume!(code: code, site: nil).destination
   end
   def test_external_and_traversal_destinations_are_rejected
-    ["https://evil.test", "//evil.test", "/dashboard/../evil"].each do |destination|
+    [ "https://evil.test", "//evil.test", "/dashboard/../evil" ].each do |destination|
       assert_raises(ArgumentError) { LightekConnect::Grant.issue!(connection: @connection, site: nil, destination: destination) }
     end
   end
@@ -166,7 +166,7 @@ class LightekConnectTest < Minitest::Test
   def test_remote_save_uses_authoritative_instance_and_preserves_ledger
     workspace = LightekConnect::Workspace.new(@connection)
     peer = Object.new
-    response = {"host" => @site.host, "name" => "Remote name", "verified" => true}
+    response = { "host" => @site.host, "name" => "Remote name", "verified" => true }
     workspace.stub(:remote_peer, peer) do
       LightekConnect::InstanceTransport.stub(:rename!, response) do
         assert workspace.rename!(@site.id, "Remote name")["verified"]
@@ -181,15 +181,15 @@ class LightekConnectTest < Minitest::Test
     assert LightekConnect::Workspace.new(@connection).rename!(@site.id, "Nested")[:verified]
   end
   def jwt(overrides = {}, secret = "test-secret", algorithm = "HS256")
-    claims = {"aud" => "test-client", "dest" => "https://agency.myshopify.com", "iss" => "https://agency.myshopify.com/admin", "sub" => "123", "exp" => Time.now.to_i + 60, "nbf" => Time.now.to_i - 1}.merge(overrides).reject { |_, value| value.nil? }
+    claims = { "aud" => "test-client", "dest" => "https://agency.myshopify.com", "iss" => "https://agency.myshopify.com/admin", "sub" => "123", "exp" => Time.now.to_i + 60, "nbf" => Time.now.to_i - 1 }.merge(overrides).reject { |_, value| value.nil? }
     "Bearer #{JWT.encode(claims, secret, algorithm)}"
   end
   def test_shopify_identity_bound_to_shop_and_staff_member
     assert_equal "agency.myshopify.com:123", LightekConnect::Shopify.identity!(jwt)
-    assert_equal "agency.myshopify.com:456", LightekConnect::Shopify.identity!(jwt({"sub" => "456"}))
+    assert_equal "agency.myshopify.com:456", LightekConnect::Shopify.identity!(jwt({ "sub" => "456" }))
   end
   def test_invalid_shopify_sessions_rejected
-    [{"aud" => "wrong"}, {"dest" => "https://evil.test"}, {"iss" => "https://other.myshopify.com/admin"}, {"exp" => Time.now.to_i - 1}, {"nbf" => Time.now.to_i + 90}, {"sub" => ""}, {"exp" => nil}].each do |claims|
+    [ { "aud" => "wrong" }, { "dest" => "https://evil.test" }, { "iss" => "https://other.myshopify.com/admin" }, { "exp" => Time.now.to_i - 1 }, { "nbf" => Time.now.to_i + 90 }, { "sub" => "" }, { "exp" => nil } ].each do |claims|
       assert_raises(LightekConnect::Shopify::Invalid) { LightekConnect::Shopify.identity!(jwt(claims)) }
     end
     assert_raises(LightekConnect::Shopify::Invalid) { LightekConnect::Shopify.identity!(jwt({}, "wrong")) }

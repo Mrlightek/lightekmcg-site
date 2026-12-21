@@ -4,7 +4,7 @@ module LightekShipping
       raise ArgumentError, "This shipping quote has expired; request a new rate" if quote.expires_at <= Time.current && !quote.purchase_order
       if quote.broker_reference.present?
         client = LightekReservations::Federation::Client.new(quote.site)
-        data = client.request("shipping/quotes/#{quote.broker_reference}/purchase", method: :post, body: {return_url: return_url})
+        data = client.request("shipping/quotes/#{quote.broker_reference}/purchase", method: :post, body: { return_url: return_url })
         return data.fetch("url")
       end
       order = nil
@@ -12,7 +12,7 @@ module LightekShipping
         order = quote.purchase_order
         unless order
           reserved = LightekCommerce::NetworkSale.exists?(source_shipping_quote: quote) ||
-            LightekCommerce::Order.where(shipping_quote: quote).where.not(status: 'canceled')
+            LightekCommerce::Order.where(shipping_quote: quote).where.not(status: "canceled")
               .where("purpose IS NULL OR purpose <> ?", "shipping_label").exists?
           raise ArgumentError, "The merchandise checkout already includes this shipping label" if reserved
 
@@ -26,7 +26,7 @@ module LightekShipping
             subtotal_cents: quote.platform_price_cents, total_cents: quote.platform_price_cents, shipping_quote: quote)
           order.items.create!(product: product, name: "#{quote.service_name} shipping label", quantity: 1,
             unit_price_cents: quote.platform_price_cents, line_total_cents: quote.platform_price_cents,
-            purchase_snapshot: {"billing_interval" => "one_time", "product_type" => "service", "track_inventory" => false})
+            purchase_snapshot: { "billing_interval" => "one_time", "product_type" => "service", "track_inventory" => false })
           quote.update!(purchase_order: order)
         end
       end

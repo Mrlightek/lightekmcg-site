@@ -28,7 +28,7 @@ module Studio
         raise ArgumentError, "Choose an available Studio voice."
       end
 
-      metadata = {"voice_generator" => true, "synthetic_voice" => true, "voice" => voice, "transcript" => text.strip}
+      metadata = { "voice_generator" => true, "synthetic_voice" => true, "voice" => voice, "transcript" => text.strip }
       asset = access.user.with_lock do
         existing = StudioAsset.find_by(owner: access.user, request_key: "voice-#{key}")
         if existing
@@ -70,7 +70,7 @@ module Studio
     def queue(asset)
       # A replay can enqueue again if the first enqueue failed. The worker locks the asset before synthesizing.
       StudioVoiceGenerationJob.perform_later(asset.id) if asset.status == "uploaded"
-      {asset_id: asset.id, status: asset.status}
+      { asset_id: asset.id, status: asset.status }
     end
 
     def generate!(asset)
@@ -82,7 +82,7 @@ module Studio
           ScreenplayEngine::AudioSynthesizer.synthesize!(text: asset.metadata.fetch("transcript"),
             path: path, voice: asset.metadata.fetch("voice"), speed: DEFAULT_SPEED)
         end
-        command = ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "json", path]
+        command = [ "ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "json", path ]
         if Rails.env.production?
           command[-1] = "/work/voice.wav"
           command = Studio::MediaProcess.container(command, root: root, image: Studio::NativeBlender::Runtime.image(:media))

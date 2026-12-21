@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require_relative "pwa_http_checks"
 require File.join(ROOT, "db/migrate/20261101010000_create_studio_broadcast_control")
 CreateStudioBroadcastControl.new.migrate(:up)
@@ -172,7 +173,7 @@ require File.join(ROOT, "app/services/studio/broadcasting/affiliate_failover")
 require File.join(ROOT, "app/jobs/studio/broadcasting/archive_network_reports_job")
 require File.join(ROOT, "app/controllers/gatekeeper_controller")
 Dashboard::MediaStudioController.prepend_view_path(File.join(ROOT, "app/views"))
-[BroadcastProgramScreeningsController, Dashboard::ProgramDistributionHandoffsController, Dashboard::BroadcastContractsController, Dashboard::BroadcastNetworkController, BroadcastTvController, Dashboard::BroadcastOperationsController, BroadcastSponsorPackagesController, BroadcastProgramClipsController].each do |controller|
+[ BroadcastProgramScreeningsController, Dashboard::ProgramDistributionHandoffsController, Dashboard::BroadcastContractsController, Dashboard::BroadcastNetworkController, BroadcastTvController, Dashboard::BroadcastOperationsController, BroadcastSponsorPackagesController, BroadcastProgramClipsController ].each do |controller|
   controller.prepend_view_path(File.join(ROOT, "app/views"))
   controller.layout false
 end
@@ -188,10 +189,10 @@ Rails.application.routes.append do
     get "/dashboard/studio/editors/:kind/new", to: "dashboard/studio_editors#new", as: :dashboard_studio_editor_new
     get "/dashboard/studio/editors/:kind/:id", to: "dashboard/studio_editors#show", as: :dashboard_studio_editor
   end
-  get '/dashboard/growth/performance', to: 'dashboard/media_studio#index', as: :dashboard_campaign_performance
-  get '/dashboard/website-audits', to: 'dashboard/media_studio#index', as: :dashboard_website_audits
-  get '/dashboard/publication-calendar', to: 'dashboard/media_studio#index', as: :dashboard_publication_calendar
-  get '/dashboard/growth', to: 'dashboard/media_studio#index', as: :dashboard_growth
+  get "/dashboard/growth/performance", to: "dashboard/media_studio#index", as: :dashboard_campaign_performance
+  get "/dashboard/website-audits", to: "dashboard/media_studio#index", as: :dashboard_website_audits
+  get "/dashboard/publication-calendar", to: "dashboard/media_studio#index", as: :dashboard_publication_calendar
+  get "/dashboard/growth", to: "dashboard/media_studio#index", as: :dashboard_growth
   get "/dashboard/website/designs", to: "dashboard/media_studio#index", as: :dashboard_website_designs
   get "/dashboard/marketing/campaigns", to: "dashboard/media_studio#index", as: :dashboard_marketing_campaigns
   get "/dashboard/commerce", to: "dashboard/media_studio#index", as: :dashboard_commerce
@@ -231,9 +232,9 @@ Rails.application.routes.append do
   get "/dashboard/live", to: "dashboard/live_broadcasts#index", as: :dashboard_live
   post "/dashboard/live/sessions", to: "dashboard/live_broadcasts#create", as: :dashboard_live_sessions
   post "/dashboard/live/destination", to: "dashboard/live_broadcasts#destination", as: :dashboard_live_destination
-  post '/dashboard/live/audience-settings',to:'dashboard/live_broadcasts#audience_settings',as: :dashboard_live_audience_settings
-  post '/dashboard/live/audience-connection',to:'dashboard/live_broadcasts#audience_connection',as: :dashboard_live_audience_connection
-  get '/dashboard/live/:id/audience',to:'dashboard/live_broadcasts#audience',as: :dashboard_live_audience
+  post "/dashboard/live/audience-settings", to: "dashboard/live_broadcasts#audience_settings", as: :dashboard_live_audience_settings
+  post "/dashboard/live/audience-connection", to: "dashboard/live_broadcasts#audience_connection", as: :dashboard_live_audience_connection
+  get "/dashboard/live/:id/audience", to: "dashboard/live_broadcasts#audience", as: :dashboard_live_audience
   get "/dashboard/live/:id/recording", to: "dashboard/live_broadcasts#recording", as: :dashboard_live_recording
   get "/gatekeeper", to: "gatekeeper#index"
   get "/gatekeeper/config", to: "gatekeeper#platform_config"
@@ -285,7 +286,7 @@ class BroadcastControlTest < PwaHttpIntegrationTest
 
       client.post "#{route}/local-workspace", headers: headers(@bob)
       assert_equal 403, client.response.status
-      client.post "#{route}/local-workspace", headers: headers, env: {"REMOTE_ADDR" => "203.0.113.10"}
+      client.post "#{route}/local-workspace", headers: headers, env: { "REMOTE_ADDR" => "203.0.113.10" }
       assert_equal 403, client.response.status
     end
   end
@@ -301,7 +302,7 @@ class BroadcastControlTest < PwaHttpIntegrationTest
       base = "/dashboard/live/network/operations"
       client.get base, headers: headers.merge("Accept" => "text/html"), params: { site_id: @site.id }
       assert_equal 200, client.response.status
-      assert_includes client.response.body, 'agreement[terms][distribution]'
+      assert_includes client.response.body, "agreement[terms][distribution]"
 
       terms = Studio::Broadcasting::CarriageAgreement::TERMS.keys.index_with { |key| "Terms for #{key}" }
       client.post "#{base}/agreements", headers: headers, params: { site_id: @site.id, agreement: {
@@ -345,7 +346,7 @@ class BroadcastControlTest < PwaHttpIntegrationTest
     asset.proxy.attach(io: StringIO.new("video"), filename: "ad.mp4", content_type: "video/mp4", identify: false)
     campaign = network.campaigns.create!(name: "Local Grocer", asset: asset, blob_id: asset.proxy.blob.id,
       seconds: 30, rate_cents: 1000, network_bps: 2000, producer_bps: 0, platform_bps: 0)
-    payments = [@site, @other_site].map do |station|
+    payments = [ @site, @other_site ].map do |station|
       channel = Studio::Broadcasting::Channel.create!(site: station, name: "Station #{station.id}", status: "published", managed_playout: true)
       airing = channel.airings.create!(operator: @alice, title: "Show", status: "ready", starts_at: 2.hours.from_now, ends_at: 3.hours.from_now)
       spot = campaign.placements.create!(station_site: station, airing: airing, row_index: 0, **campaign.split)
@@ -468,7 +469,7 @@ class BroadcastControlTest < PwaHttpIntegrationTest
     assert_includes client.response.body, "What’s still owed"
 
     client.post "#{offer}/versions", params: { site_id: site_id, version: terms.merge(terms: "Revised scope") }, headers: headers
-    assert_equal [1, 2], contract.versions.order(:number).pluck(:number)
+    assert_equal [ 1, 2 ], contract.versions.order(:number).pluck(:number)
     assert version.reload.executed?
     assert_includes version.executed_copy, "Deliver two finished episodes"
     amended = contract.versions.order(:number).last
@@ -476,7 +477,7 @@ class BroadcastControlTest < PwaHttpIntegrationTest
     amended.sign!(actor: @alice, party: "issuer", name: "Issuer", digest: amended.document_digest)
     amended.sign!(actor: @bob, party: "counterparty", name: "Producer", digest: amended.document_digest)
     amended_report = Studio::Broadcasting::ContractReport.new(version: amended).snapshot
-    assert_equal [1, 7525], amended_report.values_at("delivered", "confirmed_paid_cents")
+    assert_equal [ 1, 7525 ], amended_report.values_at("delivered", "confirmed_paid_cents")
     client.get base, params: { site_id: site_id }, headers: headers.merge("Accept" => "text/html")
     assert_equal 200, client.response.status
     assert_includes client.response.body, "Renewals due within 30 days"
@@ -489,7 +490,7 @@ class BroadcastControlTest < PwaHttpIntegrationTest
     client.get "#{base}/performance", params: { site_id: site_id }, headers: headers
     assert_equal 200, client.response.status
     portfolio = CSV.parse(client.response.body, headers: true).find { |record| record["title"] == contract.title }
-    assert_equal ["2", "1", "22475"], portfolio.values_at("version", "delivered", "outstanding_cents")
+    assert_equal [ "2", "1", "22475" ], portfolio.values_at("version", "delivered", "outstanding_cents")
   ensure
     controller.allow_forgery_protection = true
   end
@@ -524,7 +525,7 @@ class BroadcastControlTest < PwaHttpIntegrationTest
     assert_includes client.response.body, "Review sponsor agreement"
     assert_includes client.response.body, "/dashboard/live/contracts/#{contract.id}"
     report = Studio::Broadcasting::ContractReport.new(version: version).snapshot
-    assert_equal [2, 2, 3000, 1500, 0, 1500], report.values_at("promised_deliveries", "delivered", "agreed_cents", "confirmed_paid_cents",
+    assert_equal [ 2, 2, 3000, 1500, 0, 1500 ], report.values_at("promised_deliveries", "delivered", "agreed_cents", "confirmed_paid_cents",
       "outstanding_cents", "held_cents")
     assert_equal payments.first(2).map(&:id), report.fetch("booked_spots").pluck("payment_id")
     station_report = Studio::Broadcasting::NetworkReport.new(site: @other_site, first: today, last: today).finance
@@ -536,14 +537,14 @@ class BroadcastControlTest < PwaHttpIntegrationTest
       terms: Studio::Broadcasting::CarriageAgreement::TERMS.keys.index_with { "Regional carriage" })
     station_contract = Studio::Broadcasting::BroadcastContract.create!(site: @site, kind: "carriage", title: "Station ad share", carriage_agreement: carriage)
     station_version = station_contract.offer!(actor: @alice, starts_on: today, ends_on: today + 3, terms: "One ad spot",
-      delivery_target: 1, amount_cents: 0, market: "Metro", payment_ids: [payments[0].id], delivery_mode: "booked_spots")
+      delivery_target: 1, amount_cents: 0, market: "Metro", payment_ids: [ payments[0].id ], delivery_mode: "booked_spots")
     station_version.sign!(actor: @alice, party: "issuer", name: "Operator", digest: station_version.document_digest)
     station_version.sign!(actor: @bob, party: "counterparty", name: "Station", digest: station_version.document_digest)
     result = Studio::Broadcasting::ContractReport.new(version: station_version)
-    assert_equal [1, 1350, 0], result.snapshot.values_at("delivered", "royalty_owed_cents", "royalty_paid_cents")
+    assert_equal [ 1, 1350, 0 ], result.snapshot.values_at("delivered", "royalty_owed_cents", "royalty_paid_cents")
     payout = payments[0].payouts.find_by!(role: "station")
     payout.update!(transfer_reference: "tr_verified")
-    assert_equal [0, 1350], result.snapshot.values_at("royalty_owed_cents", "royalty_paid_cents")
+    assert_equal [ 0, 1350 ], result.snapshot.values_at("royalty_owed_cents", "royalty_paid_cents")
     @other_site.update!(tenant: @carol)
     assert_equal 1350, result.snapshot.fetch("royalty_paid_cents")
   end
@@ -624,7 +625,7 @@ class BroadcastControlTest < PwaHttpIntegrationTest
         headers.merge!("X-Lightek-Playback" => viewer.fetch("id"), "X-Lightek-Platform" => viewer.fetch("platform")) if viewer
         edge.get "/gatekeeper/affiliate-source/#{key}/#{name}", headers: headers
         assert_equal 200, edge.response.status
-        [edge.response.body, edge.response.media_type, edge.response.headers["X-Lightek-Media"]]
+        [ edge.response.body, edge.response.media_type, edge.response.headers["X-Lightek-Media"] ]
       end
       carrier.stub(:relay!, relay) do
         hub.get URI.parse(card.dig("action", "playback_url")).request_uri
@@ -664,7 +665,7 @@ class BroadcastControlTest < PwaHttpIntegrationTest
         raise connection::Unavailable if origin_state == :offline
         raise connection::Rejected if origin_state == :withdrawn
 
-        [fixture.call(origin_state == :recovered ? 1 : 9), "application/vnd.apple.mpegurl", nil]
+        [ fixture.call(origin_state == :recovered ? 1 : 9), "application/vnd.apple.mpegurl", nil ]
       end
 
       Dir.mktmpdir do |directory|
@@ -691,7 +692,7 @@ class BroadcastControlTest < PwaHttpIntegrationTest
             assert_equal "backup media", client.response.body
             assert_empty broadcast::ViewSession.where(channel_id: -entry.id)
             report = broadcast::NetworkReport.new(site: @site, first: Date.current, last: Date.current)
-            assert_equal ["backup_started"], report.feed_incidents.pluck("event")
+            assert_equal [ "backup_started" ], report.feed_incidents.pluck("event")
             client.get "/gatekeeper/network/#{entry.key}/measurement.json?#{token}"
             assert_equal({ "timeline" => [] }, JSON.parse(client.response.body))
 
@@ -725,7 +726,7 @@ class BroadcastControlTest < PwaHttpIntegrationTest
       File.open(path, "rb") { |file| asset.proxy.attach(io: file, filename: "source.mp4", content_type: "video/mp4", identify: false) }
       license = broadcast::ProgramLicense.create!(licensor_site: @other_site, licensee_site: @site, asset: asset,
         blob_id: asset.proxy.blob.id, title: "Show", starts_at: 1.hour.ago, ends_at: 1.hour.from_now,
-        status: "accepted", additional_rights: ["clip"])
+        status: "accepted", additional_rights: [ "clip" ])
       attributes = { site: @site, license: license, title: "Show excerpt", start_second: 2, duration_seconds: 2 }
       refute broadcast::ProgramClip.new(**attributes.merge(start_second: 4)).valid?
       refute broadcast::ProgramClip.new(**attributes.merge(site: @other_site)).valid?
@@ -733,8 +734,8 @@ class BroadcastControlTest < PwaHttpIntegrationTest
       clip.prepare!
       assert clip.reload.playable?
       clip.video.blob.open do |file|
-        duration = Studio::MediaProcess.run!(["ffprobe", "-v", "error", "-show_entries", "format=duration",
-          "-of", "default=noprint_wrappers=1:nokey=1", file.path]).to_f
+        duration = Studio::MediaProcess.run!([ "ffprobe", "-v", "error", "-show_entries", "format=duration",
+          "-of", "default=noprint_wrappers=1:nokey=1", file.path ]).to_f
         assert_in_delta 2, duration, 0.2
       end
 
@@ -767,14 +768,14 @@ class BroadcastControlTest < PwaHttpIntegrationTest
     fields = { licensor_site: @other_site, licensee_site: @site, asset: asset, blob_id: asset.proxy.blob.id, title: "Regional Series",
       status: "accepted", starts_at: 1.day.ago, ends_at: 7.days.from_now, additional_rights: %w[stream syndicate monetize] }
     peer = LightekReservations::Peer.create!(site: @site, merchant: @alice, key: SecureRandom.hex(16))
-    restricted = model.create!(**fields.merge(territories: "us", platforms: ["netflix"], federation_key: SecureRandom.hex(16)))
-    assert_equal ["US"], restricted.territories
+    restricted = model.create!(**fields.merge(territories: "us", platforms: [ "netflix" ], federation_key: SecureRandom.hex(16)))
+    assert_equal [ "US" ], restricted.territories
     refute restricted.broadcast_allowed?(Time.current, 10.minutes.from_now, replay: false, commercial: false)
     assert_raises(ArgumentError) { restricted.publish_web_screening! }
     assert_raises(ActiveRecord::RecordInvalid) do
       restricted.relicense!(site: @site, recipient: DymondSite::Site.create!(host: "new.test", name: "New"),
-        title: "Unauthorized expansion", starts_at: Time.current, ends_at: 1.hour.from_now, additional_rights: ["stream"],
-        territories: "US, CA", platforms: ["netflix"])
+        title: "Unauthorized expansion", starts_at: Time.current, ends_at: 1.hour.from_now, additional_rights: [ "stream" ],
+        territories: "US, CA", platforms: [ "netflix" ])
     end
     model = Studio::Broadcasting::ProgramDistributionHandoff
     handoff = { license: restricted, operator: @alice, platform: "netflix", partner: "Example Distributor", territories: "US",
@@ -786,7 +787,7 @@ class BroadcastControlTest < PwaHttpIntegrationTest
     url = "/dashboard/live/network/handoffs/#{cleared.id}"
     client.get "#{url}/manifest", params: { site_id: @site.id }, headers: headers
     assert_equal 200, client.response.status
-    assert_equal ["US"], JSON.parse(client.response.body).fetch("territories")
+    assert_equal [ "US" ], JSON.parse(client.response.body).fetch("territories")
     client.get url, params: { site_id: @site.id }, headers: headers.merge("Accept" => "text/html")
     assert_equal 200, client.response.status
     assert_includes client.response.body, "handoff[checks][master]"
@@ -809,7 +810,7 @@ class BroadcastControlTest < PwaHttpIntegrationTest
     restricted.update!(status: "withdrawn")
     assert_raises(ArgumentError) { cleared.authorize_delivery! }
 
-    screening = Studio::Broadcasting::ProgramLicense.create!(**fields.merge(platforms: ["web"], territories: "WORLDWIDE"))
+    screening = Studio::Broadcasting::ProgramLicense.create!(**fields.merge(platforms: [ "web" ], territories: "WORLDWIDE"))
     screening.publish_web_screening!
     watch = "/watch/programs/#{screening.web_screening_key}"
     client.get watch, headers: headers.merge("Accept" => "text/html")
@@ -826,7 +827,7 @@ class BroadcastControlTest < PwaHttpIntegrationTest
     usage = Studio::Broadcasting::DeliveryUsage
     rate = Studio::Broadcasting::DeliveryRate
     date = Time.current.utc.to_date
-    %i[bytes_served encoding_ms support_minutes].zip([1_000_000_000, 3_600_000, 60]).each do |metric, amount|
+    %i[bytes_served encoding_ms support_minutes].zip([ 1_000_000_000, 3_600_000, 60 ]).each do |metric, amount|
       usage.record!(site_id: @site.id, channel_key: "screenings", metric: metric, amount: amount)
     end
     usage.record!(site_id: @site.id, channel_key: "screenings", metric: :bytes_served, amount: 1_000_000_000)
@@ -851,8 +852,8 @@ class BroadcastControlTest < PwaHttpIntegrationTest
       blob_id: asset.proxy.blob.id, title: "Show", starts_at: 1.hour.ago, ends_at: 1.hour.from_now,
       status: "accepted", additional_rights: %w[replay syndicate])
     options = { site: @site, recipient: recipient, title: "Affiliate replay", starts_at: Time.current, ends_at: 30.minutes.from_now,
-      additional_rights: ["replay"] }
-    assert_raises(ActiveRecord::RecordInvalid) { rights.relicense!(**options.merge(additional_rights: ["clip"])) }
+      additional_rights: [ "replay" ] }
+    assert_raises(ActiveRecord::RecordInvalid) { rights.relicense!(**options.merge(additional_rights: [ "clip" ])) }
     assert_raises(ActiveRecord::RecordInvalid) { rights.relicense!(**options.merge(ends_at: 2.hours.from_now)) }
     assert_raises(ActiveRecord::RecordNotFound) { rights.relicense!(**options.merge(site: recipient)) }
     child = rights.relicense!(**options)
@@ -876,7 +877,7 @@ class BroadcastControlTest < PwaHttpIntegrationTest
       asset.proxy.attach(io: StringIO.new("media"), filename: "source.mp4", content_type: "video/mp4", identify: false)
       parent = broadcast::ProgramLicense.create!(licensor_site: licensor, licensee_site: @other_site, asset: asset,
         blob_id: asset.proxy.blob.id, title: "Show", starts_at: 1.hour.ago, ends_at: 1.hour.from_now,
-        status: "accepted", additional_rights: ["syndicate"], federation_key: SecureRandom.hex(16))
+        status: "accepted", additional_rights: [ "syndicate" ], federation_key: SecureRandom.hex(16))
       base = "/api/reservations/federation/broadcast/programs"
       offer = "#{base}/#{parent.federation_key}/sublicense"
       terms = { title: "Affiliate showing", recipient: @site.id, starts_at: Time.current.iso8601, ends_at: 15.minutes.from_now.iso8601 }
@@ -920,7 +921,7 @@ class BroadcastControlTest < PwaHttpIntegrationTest
         assert_equal "offered", agreement.status
         assert_equal %w[replay syndicate], exchange.describe(agreement).fetch(:additional_rights)
         assert_raises(Studio::Broadcasting::HostedPrograms::Unavailable) do
-          exchange.receive!(peer, key, JSON.generate(terms.merge(additional_rights: ["clip"])), StringIO.new(data), data.bytesize)
+          exchange.receive!(peer, key, JSON.generate(terms.merge(additional_rights: [ "clip" ])), StringIO.new(data), data.bytesize)
         end
         assert_equal agreement.id, exchange.receive!(peer, key, JSON.generate(terms), StringIO.new(data), data.bytesize).id
         refute agreement.permits?(Time.current, 2.hours.from_now)
@@ -941,7 +942,7 @@ class BroadcastControlTest < PwaHttpIntegrationTest
       controller = Dashboard::BroadcastNetworkController
       controller.allow_forgery_protection = false
       client = session_for
-      assert_equal [hub_channel.name], network_guide(client).pluck("title")
+      assert_equal [ hub_channel.name ], network_guide(client).pluck("title")
 
       client.post "/dashboard/live/network/channels/#{local_channel.id}", headers: headers,
         params: { site_id: @other_site.id }
@@ -954,14 +955,14 @@ class BroadcastControlTest < PwaHttpIntegrationTest
         params: { site_id: @site.id, ownership: "affiliate" }
       assert_equal 303, client.response.status
       cards = network_guide(client)
-      assert_equal ["Lightek-owned", "Independent affiliate"], cards.pluck("ownership")
+      assert_equal [ "Lightek-owned", "Independent affiliate" ], cards.pluck("ownership")
       client.get "/watch/tv", params: { channel: "channel-#{local_channel.id}" }
       assert_equal 200, client.response.status
       assert_includes client.response.body, "Neighborhood TV"
 
       airing = local_channel.airings.create!(operator: @alice, title: "Neighborhood Stories", status: "on_air",
         starts_at: 1.minute.ago, ends_at: 1.minute.from_now, state: { "public_started_at" => Time.current.utc.iso8601 },
-        events: [{ "type" => "row_aired" }],
+        events: [ { "type" => "row_aired" } ],
         measurement: { "asset_id" => "NEIGH1", "program" => "Neighborhood Stories", "episode_title" => "Pilot",
           "episode_id" => "NEIGH101", "originator_id" => "ORIGIN", "full_episode" => "y", "ad_load_type" => "1" })
       first = URI.parse(cards.last.dig("action", "playback_url"))
@@ -985,7 +986,7 @@ class BroadcastControlTest < PwaHttpIntegrationTest
       assert_equal "NEIGH1", cue.dig("content", "assetid")
 
       visit = Studio::Broadcasting::ViewSession.find_by!(airing_id: airing.id)
-      assert_equal [@other_site.id, @site.id, 1, 2000], [visit.station_site_id, visit.outlet_site_id, visit.segments, visit.media_ms]
+      assert_equal [ @other_site.id, @site.id, 1, 2000 ], [ visit.station_site_id, visit.outlet_site_id, visit.segments, visit.media_ms ]
 
       client.get "/dashboard/live/network", headers: headers.merge("Accept" => "text/html"), params: { site_id: @site.id, scope: "outlet" }
       assert_equal 200, client.response.status
@@ -1001,7 +1002,7 @@ class BroadcastControlTest < PwaHttpIntegrationTest
 
       client.post "/dashboard/live/network/channels/#{local_channel.id}", headers: headers,
         params: { site_id: @other_site.id, carriage: "withdraw" }
-      assert_equal [hub_channel.name], network_guide(client).pluck("title")
+      assert_equal [ hub_channel.name ], network_guide(client).pluck("title")
       client.get first.request_uri
       assert_equal 404, client.response.status
     ensure
@@ -1029,9 +1030,9 @@ class BroadcastControlTest < PwaHttpIntegrationTest
     profile = advertising::StreamProfile.create!(site: @site, channel: channel, platform: "roku",
       playback_url: "https://stitch.example/stream.m3u8")
     [
-      [@site, "CTV exchange", 1, "https://ads.example/ctv?a=1&b=2"],
-      [@site, "Web and TV vendor", 0, "https://ads.example/multi"],
-      [@other_site, "Other tenant", 0, "https://other.example/private"]
+      [ @site, "CTV exchange", 1, "https://ads.example/ctv?a=1&b=2" ],
+      [ @site, "Web and TV vendor", 0, "https://ads.example/multi" ],
+      [ @other_site, "Other tenant", 0, "https://other.example/private" ]
     ].each do |site, name, position, tag|
       advertising::DemandSource.new(site: site, name: name, position: position, enabled: true).configure!(tag: tag, operator: @alice)
     end
@@ -1045,7 +1046,7 @@ class BroadcastControlTest < PwaHttpIntegrationTest
 
     client.get "/api/broadcast/advertising/decision/#{profile.decision_key}"
     assert_equal 200, client.response.status
-    assert_equal ["https://ads.example/multi", "https://ads.example/ctv?a=1&b=2"],
+    assert_equal [ "https://ads.example/multi", "https://ads.example/ctv?a=1&b=2" ],
       Nokogiri::XML(client.response.body).xpath("//VASTAdTagURI").map(&:text)
 
     source = advertising::DemandSource.find_by!(site: @site, name: "CTV exchange")
@@ -1059,15 +1060,15 @@ class BroadcastControlTest < PwaHttpIntegrationTest
     advertising = Studio::Advertising
     channel = Studio::Broadcasting::Channel.create!(site: @site, name: "Paid TV", status: "published", managed_playout: true)
     advertising::StreamProfile.create!(site: @site, channel: channel, platform: "roku", playback_url: "https://stitch.example/standard.m3u8")
-    product = LightekCommerce::Product.insert_all!([{ site_id: @site.id, name: "Fewer Commercials", slug: "fewer", published: true,
-      price_cents: 500, billing_interval: "month" }]).rows.sole.sole
+    product = LightekCommerce::Product.insert_all!([ { site_id: @site.id, name: "Fewer Commercials", slug: "fewer", published: true,
+      price_cents: 500, billing_interval: "month" } ]).rows.sole.sole
     advertising::ViewingOffer.create!(site: @site, product_id: product)
     assert_raises(ActiveRecord::RecordNotFound) { advertising::ViewingLink.issue!(site: @site, user: @alice) }
-    order = LightekCommerce::Order.insert_all!([{ site_id: @site.id, customer_email: "viewer@example.test", hosting_owner_id: @alice.id,
-      purpose: "fewer_commercials", status: "paid", paid_at: Time.current }]).rows.sole.sole
-    LightekCommerce::OrderItem.insert_all!([{ order_id: order, product_id: product, name: "Fewer Commercials", quantity: 1,
-      unit_price_cents: 500, line_total_cents: 500 }])
-    LightekCommerce::Subscription.insert_all!([{ order_id: order, status: "active", current_period_end: 1.day.from_now }])
+    order = LightekCommerce::Order.insert_all!([ { site_id: @site.id, customer_email: "viewer@example.test", hosting_owner_id: @alice.id,
+      purpose: "fewer_commercials", status: "paid", paid_at: Time.current } ]).rows.sole.sole
+    LightekCommerce::OrderItem.insert_all!([ { order_id: order, product_id: product, name: "Fewer Commercials", quantity: 1,
+      unit_price_cents: 500, line_total_cents: 500 } ])
+    LightekCommerce::Subscription.insert_all!([ { order_id: order, status: "active", current_period_end: 1.day.from_now } ])
     code = advertising::ViewingLink.issue!(site: @site, user: @alice)
     assert_raises(ActiveRecord::RecordNotFound) { advertising::ViewingLink.redeem!(site: @other_site, code: code) }
 
@@ -1200,7 +1201,7 @@ class BroadcastControlTest < PwaHttpIntegrationTest
   end
 
   def video(site = @site, **attrs)
-    post = Post.create!({user: @alice, site: site, title: "A real studio release", kind: "video", distribution: "octavia", content: "Premiere"}.merge(attrs))
+    post = Post.create!({ user: @alice, site: site, title: "A real studio release", kind: "video", distribution: "octavia", content: "Premiere" }.merge(attrs))
     post.media.attach(io: StringIO.new("0123456789"), filename: "master.mp4", content_type: "video/mp4", identify: false)
     post
   end
@@ -1222,7 +1223,7 @@ class BroadcastControlTest < PwaHttpIntegrationTest
     assert_equal "mp4", action["stream_format"]
     assert_includes action["playback_url"], "/api/lightek/pwa/posts/#{post.id}/media/"
     assert_equal "private, no-store", client.response.headers["Cache-Control"]
-    @outlet.update!(settings: {"catalog"=>false})
+    @outlet.update!(settings: { "catalog"=>false })
     client.get "/gatekeeper/content/#{post.id}"
     assert_equal 404, client.response.status
     client.get "/gatekeeper"
@@ -1235,21 +1236,21 @@ class BroadcastControlTest < PwaHttpIntegrationTest
     video(@site, audience: "women")
     hidden = video(@site, moderation_state: "hidden")
     @alice.update!(role: "client")
-    assert_equal [visible.id.to_s], experience.home[:rows].first[:items].map { |item| item[:id] }
+    assert_equal [ visible.id.to_s ], experience.home[:rows].first[:items].map { |item| item[:id] }
     assert_raises(ActiveRecord::RecordNotFound) { experience.content(hidden.id) }
     @outlet.update!(status: "maintenance")
     assert_empty experience.home[:rows]
     assert_raises(ActiveRecord::RecordNotFound) { experience.content(visible.id) }
   end
   def test_controls_and_app_keys_are_scoped_per_platform_and_site
-    second = Studio::Broadcasting::Application.create!(site: @site, slug: "news", name: "News", platform: "roku", status: "published", settings: {"search"=>false, "accent"=>"#ABCDEF"})
+    second = Studio::Broadcasting::Application.create!(site: @site, slug: "news", name: "News", platform: "roku", status: "published", settings: { "search"=>false, "accent"=>"#ABCDEF" })
     assert_equal "#ABCDEF", experience(nil, slug: "news").config.dig(:theme, :colors, :primary)
     assert_equal false, experience(nil, slug: "news").config.dig(:controls, "search")
     refute experience(nil, slug: "news").home[:navigation][:items].any? { |n| n[:id] == "nav-search" }
     assert_raises(ActiveRecord::RecordNotFound) { experience(nil, slug: "missing") }
-    second.settings = {"search"=>"yes"}
+    second.settings = { "search"=>"yes" }
     refute second.valid?
-    refute Studio::Broadcasting::Application.new(site: @site, slug: "x", name: "X", settings: {"accent"=>"<script>"}).valid?
+    refute Studio::Broadcasting::Application.new(site: @site, slug: "x", name: "X", settings: { "accent"=>"<script>" }).valid?
   end
   def test_each_ott_app_can_curate_its_own_titles_and_channels
     selected = video
@@ -1258,13 +1259,13 @@ class BroadcastControlTest < PwaHttpIntegrationTest
     Studio::Broadcasting::Channel.create!(site: @site, name: "Other TV", status: "published", playback_url: "https://media.example/other.m3u8")
     client = session_for
     client.patch "/dashboard/studio-broadcasting/applications/#{@outlet.id}?site_id=#{@site.id}", headers: headers,
-      params: {outlet: {settings: {catalog_source: "selected", post_ids: ["", selected.id.to_s], channel_source: "selected", channel_ids: [chosen.id.to_s]}}}
+      params: { outlet: { settings: { catalog_source: "selected", post_ids: [ "", selected.id.to_s ], channel_source: "selected", channel_ids: [ chosen.id.to_s ] } } }
     assert_equal 303, client.response.status
     assert_equal "selected", @outlet.reload.configuration["channel_source"], @outlet.settings.inspect
     rows = experience.home[:rows]
-    assert_equal ["Selected TV"], rows.first[:items].map { |item| item[:title] }
-    assert_equal [selected.id.to_s], rows.last[:items].map { |item| item[:id] }
-    @outlet.reload.settings = {"post_ids"=>[video(@other_site).id]}
+    assert_equal [ "Selected TV" ], rows.first[:items].map { |item| item[:title] }
+    assert_equal [ selected.id.to_s ], rows.last[:items].map { |item| item[:id] }
+    @outlet.reload.settings = { "post_ids"=>[ video(@other_site).id ] }
     refute @outlet.valid?
   end
 
@@ -1293,7 +1294,7 @@ class BroadcastControlTest < PwaHttpIntegrationTest
     assert_includes client.response.body, "Media & releases"
     File.write(ENV["BROADCAST_PREVIEW_HTML"], client.response.body) if ENV["BROADCAST_PREVIEW_HTML"]
     client.patch "/dashboard/studio-broadcasting/applications/#{@outlet.id}?site_id=#{@site.id}", headers: headers,
-      params: {outlet: {name: "Octavia Television", lock_version: @outlet.lock_version, settings: {accent: "#FFD700", captions: "0", configuration_ttl: "30"}}}
+      params: { outlet: { name: "Octavia Television", lock_version: @outlet.lock_version, settings: { accent: "#FFD700", captions: "0", configuration_ttl: "30" } } }
     assert_equal 303, client.response.status
     assert_equal "Octavia Television", experience.config.dig(:application, :name)
     assert_equal false, experience.config.dig(:controls, "captions")
@@ -1306,41 +1307,41 @@ class BroadcastControlTest < PwaHttpIntegrationTest
     client = session_for
     client.get "/dashboard/studio-broadcasting?site_id=#{@site.id}", headers: headers.merge("Accept"=>"text/html")
     assert_equal 200, client.response.status
-    client.patch "/dashboard/studio-broadcasting/applications/#{foreign.id}?site_id=#{@site.id}", headers: headers, params: {outlet: {name: "Stolen"}}
+    client.patch "/dashboard/studio-broadcasting/applications/#{foreign.id}?site_id=#{@site.id}", headers: headers, params: { outlet: { name: "Stolen" } }
     assert_equal 404, client.response.status
     client.get "/dashboard/studio-broadcasting?site_id=#{@other_site.id}", headers: headers.merge("Accept"=>"text/html")
     assert_equal 404, client.response.status
     assert_equal "Other", foreign.reload.name
   end
   def test_live_studio_filters_session_rooms_by_site_owner_before_rendering
-    @site.update!(tenant:@alice);@other_site.update!(tenant:@bob);@alice.update!(role:'admin')
-    own=LightekReservations::Resource.create!(site:@site,name:'Our presentation',kind:'video')
-    foreign=LightekReservations::Resource.create!(site:@other_site,name:'Private foreign conference',kind:'video')
-    [own,foreign].each { |resource| LightekSessions::Room.create!(resource:resource,key:SecureRandom.uuid,media_name:SecureRandom.hex(20),starts_at:Time.current,ends_at:1.hour.from_now) }
+    @site.update!(tenant: @alice);@other_site.update!(tenant: @bob);@alice.update!(role: "admin")
+    own=LightekReservations::Resource.create!(site: @site, name: "Our presentation", kind: "video")
+    foreign=LightekReservations::Resource.create!(site: @other_site, name: "Private foreign conference", kind: "video")
+    [ own, foreign ].each { |resource| LightekSessions::Room.create!(resource: resource, key: SecureRandom.uuid, media_name: SecureRandom.hex(20), starts_at: Time.current, ends_at: 1.hour.from_now) }
     client=session_for
-    Studio::Live::Destination.stub(:configured?,false) do
-      client.get '/dashboard/live',headers:headers.merge('Accept'=>'text/html')
-      assert_equal 200,client.response.status,client.response.body.first(1000)
-      assert_includes client.response.body,'Our presentation'
-      refute_includes client.response.body,'Private foreign conference'
-      assert_includes client.response.body,'Choose your program layout'
+    Studio::Live::Destination.stub(:configured?, false) do
+      client.get "/dashboard/live", headers: headers.merge("Accept"=>"text/html")
+      assert_equal 200, client.response.status, client.response.body.first(1000)
+      assert_includes client.response.body, "Our presentation"
+      refute_includes client.response.body, "Private foreign conference"
+      assert_includes client.response.body, "Choose your program layout"
     end
   end
   def test_audience_desk_uses_authorized_live_viewers_and_community_replies
-    operation=Studio::Live::Sessions.create!(user:@alice,title:'Audience check',destination:'lightek',site:@site)
-    operation.update!(status:'live')
-    StudioLiveViewer.create!(studio_live_operation:operation,user:@bob,last_seen_at:Time.current)
-    StudioLiveViewer.create!(studio_live_operation:operation,user:@carol,last_seen_at:2.minutes.ago)
-    post=Post.find(operation.metadata.fetch('post_id'))
-    Post.create!(user:@bob,site:@site,parent:post,content:'Hello from the community',kind:'post')
+    operation=Studio::Live::Sessions.create!(user: @alice, title: "Audience check", destination: "lightek", site: @site)
+    operation.update!(status: "live")
+    StudioLiveViewer.create!(studio_live_operation: operation, user: @bob, last_seen_at: Time.current)
+    StudioLiveViewer.create!(studio_live_operation: operation, user: @carol, last_seen_at: 2.minutes.ago)
+    post=Post.find(operation.metadata.fetch("post_id"))
+    Post.create!(user: @bob, site: @site, parent: post, content: "Hello from the community", kind: "post")
     client=session_for
-    client.get "/dashboard/live/#{operation.id}/audience",headers:headers
-    assert_equal 200,client.response.status,client.response.body
-    assert_equal 1,body(client)['viewer_count']
-    assert_equal 'Bob',body(client)['viewers'].first['name']
-    assert_equal 'Hello from the community',body(client)['comments'].first['text']
-    client.get "/dashboard/live/#{operation.id}/audience",headers:headers(@bob)
-    assert_equal 403,client.response.status
+    client.get "/dashboard/live/#{operation.id}/audience", headers: headers
+    assert_equal 200, client.response.status, client.response.body
+    assert_equal 1, body(client)["viewer_count"]
+    assert_equal "Bob", body(client)["viewers"].first["name"]
+    assert_equal "Hello from the community", body(client)["comments"].first["text"]
+    client.get "/dashboard/live/#{operation.id}/audience", headers: headers(@bob)
+    assert_equal 403, client.response.status
   end
   def test_live_studio_defaults_to_hostname_and_accepts_an_authorized_selected_site
     client = session_for
@@ -1352,7 +1353,7 @@ class BroadcastControlTest < PwaHttpIntegrationTest
     end
     Dashboard::LiveBroadcastsController.allow_forgery_protection = false
     client.post "/dashboard/live/sessions", headers: headers,
-      params: {title: "Host-bound broadcast", destination: "lightek", site_id: @other_site.id}, as: :json
+      params: { title: "Host-bound broadcast", destination: "lightek", site_id: @other_site.id }, as: :json
     assert_equal 201, client.response.status, client.response.body
     operation = StudioLiveOperation.find(body(client).fetch("id"))
     assert_equal @other_site.id, operation.studio_project.site_id
@@ -1376,8 +1377,8 @@ class BroadcastControlTest < PwaHttpIntegrationTest
     artifact = operation.artifacts.create!(kind: "video", filename: "master.mp4")
     artifact.file.attach(io: StringIO.new("video master"), filename: "master.mp4", content_type: "video/mp4", identify: false)
     client = session_for
-    payload = {artifact_id: artifact.id, platform: "octavia", title: "Dashboard premiere", request_key: SecureRandom.hex(16)}
-    client.post "/dashboard/studio-broadcasting/publications?site_id=#{@site.id}", headers: headers, params: {publication: payload}
+    payload = { artifact_id: artifact.id, platform: "octavia", title: "Dashboard premiere", request_key: SecureRandom.hex(16) }
+    client.post "/dashboard/studio-broadcasting/publications?site_id=#{@site.id}", headers: headers, params: { publication: payload }
     assert_equal 303, client.response.status
     release = project.studio_publications.last
     assert release
@@ -1387,7 +1388,7 @@ class BroadcastControlTest < PwaHttpIntegrationTest
     StudioPublicationDispatchJob.perform_now(release.id)
     assert_equal 1, Post.where(request_key: "studio-publication-#{release.id}").count
     client.post "/dashboard/studio-broadcasting/publications?site_id=#{@site.id}", headers: headers,
-      params: {publication: payload.merge(request_key: SecureRandom.hex(16), publish_at: 2.hours.from_now.iso8601)}
+      params: { publication: payload.merge(request_key: SecureRandom.hex(16), publish_at: 2.hours.from_now.iso8601) }
     queued = project.studio_publications.order(:id).last
     assert_equal "scheduled", queued.status
     client.delete "/dashboard/studio-broadcasting/publications/#{queued.id}?site_id=#{@site.id}", headers: headers
@@ -1406,14 +1407,14 @@ class BroadcastControlTest < PwaHttpIntegrationTest
       hls = File.join(dir, "index.m3u8")
       relay = File.join(dir, "relay.flv")
       encoder = Studio::Live::Encoder.new(output: hls, hls: true, test: false, relay_output: relay,
-        on_event: ->(event, failure) { events << [event, failure] }).start!
+        on_event: ->(event, failure) { events << [ event, failure ] }).start!
       File.binread(source).bytes.each_slice(24000).with_index do |bytes, index|
         encoder.append!(encoded: Base64.strict_encode64(bytes.pack("C*")), sequence: index)
       end
       encoder.stop!
       terminal = Timeout.timeout(10) { loop { event = events.pop; break event if %w[ended failed].include?(event.first) } }
-      assert_equal ["ended", nil], terminal
-      [hls, relay].each do |output|
+      assert_equal [ "ended", nil ], terminal
+      [ hls, relay ].each do |output|
         out, error, status = Open3.capture3("ffprobe", "-v", "error", "-show_streams", "-of", "json", output)
         assert status.success?, error
         streams = JSON.parse(out).fetch("streams")
@@ -1428,11 +1429,11 @@ class BroadcastControlTest < PwaHttpIntegrationTest
   def test_stale_app_update_and_csrf_protection
     client = session_for
     @outlet.update!(name: "Newer")
-    client.patch "/dashboard/studio-broadcasting/applications/#{@outlet.id}?site_id=#{@site.id}", headers: headers, params: {outlet: {name: "Older", lock_version: 0}}
+    client.patch "/dashboard/studio-broadcasting/applications/#{@outlet.id}?site_id=#{@site.id}", headers: headers, params: { outlet: { name: "Older", lock_version: 0 } }
     assert_equal 303, client.response.status
     assert_equal "Newer", @outlet.reload.name
     Dashboard::MediaStudioController.allow_forgery_protection = true
-    client.post "/dashboard/studio-broadcasting/applications?site_id=#{@site.id}", headers: headers, params: {outlet: {name: "CSRF", slug: "csrf"}}
+    client.post "/dashboard/studio-broadcasting/applications?site_id=#{@site.id}", headers: headers, params: { outlet: { name: "CSRF", slug: "csrf" } }
     assert_equal 422, client.response.status
     refute Studio::Broadcasting::Application.exists?(slug: "csrf")
   end

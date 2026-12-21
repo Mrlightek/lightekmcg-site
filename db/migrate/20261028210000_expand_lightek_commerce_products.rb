@@ -6,7 +6,7 @@ class ExpandLightekCommerceProducts < ActiveRecord::Migration[8.0]
     add_column :lightek_commerce_products, :short_description, :string, limit: 300
     add_column :lightek_commerce_products, :compare_at_cents, :integer
     add_column :lightek_commerce_products, :featured, :boolean, default: false, null: false
-    add_index :lightek_commerce_products, [:site_id, :sku], unique: true, where: "sku IS NOT NULL", name: "idx_commerce_site_sku"
+    add_index :lightek_commerce_products, [ :site_id, :sku ], unique: true, where: "sku IS NOT NULL", name: "idx_commerce_site_sku"
     add_check_constraint :lightek_commerce_products, "compare_at_cents IS NULL OR compare_at_cents >= 0", name: "commerce_compare_price_valid"
   end
 end

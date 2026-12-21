@@ -61,7 +61,7 @@ module LightekManagedDns
       domain = PublicSuffix.domain(LightekCommerce::Installations.hostname(order), ignore_private: true, default_rule: nil)
       platform = PublicSuffix.domain(ENV.fetch("LIGHTEK_AUTO_CLIENT_BASE_DOMAIN", "lightekmcg.com"))
       infrastructure = configured_nameservers.filter_map { |host| PublicSuffix.domain(host) }
-      domain unless domain.in?([platform, "lightekmcg.com", *infrastructure])
+      domain unless domain.in?([ platform, "lightekmcg.com", *infrastructure ])
     end
 
     def self.request!(order:, actor:)
@@ -137,7 +137,7 @@ module LightekManagedDns
         verify_authority!(provider, zone, nameservers)
         hostname = LightekCommerce::Installations.hostname(order)
         addresses = resolve(hostname, Resolv::DNS::Resource::IN::A) + resolve(hostname, Resolv::DNS::Resource::IN::AAAA)
-        raise Invalid, "The website does not resolve to its registered VPS." unless addresses.map { |row| row.address.to_s }.uniq == [server_ip]
+        raise Invalid, "The website does not resolve to its registered VPS." unless addresses.map { |row| row.address.to_s }.uniq == [ server_ip ]
 
         update!(state: "active", verified_at: Time.current)
       end
@@ -198,7 +198,7 @@ module LightekManagedDns
         unless remove
           ttl, contents = record_values!(attributes)
         end
-        audit = {enrollment_id: id, actor_id: actor.id, record_name: name, record_type: type, operation: remove ? "delete" : "replace"}
+        audit = { enrollment_id: id, actor_id: actor.id, record_name: name, record_type: type, operation: remove ? "delete" : "replace" }
         Rails.logger.info("[Lightek DNS] #{audit.merge(status: 'requested').to_json}")
         replication = provider.write_rrset!(domain: domain, name: name, type: type, ttl: ttl, contents: contents, remove: remove)
         Rails.logger.info("[Lightek DNS] #{audit.merge(status: 'accepted_by_primary', replication: replication).to_json}")
@@ -260,7 +260,7 @@ module LightekManagedDns
     def verify_website!(records)
       host = LightekCommerce::Installations.hostname(order)
       web = records.select { |row| row["name"] == host && row["type"].in?(%w[A AAAA CNAME]) && !row["disabled"] }
-      unless web.one? && web.first.values_at("type", "content", "proxied") == ["A", server_ip, false]
+      unless web.one? && web.first.values_at("type", "content", "proxied") == [ "A", server_ip, false ]
         raise Invalid, "Stage a single DNS-only A record pointing the website to its allocated VPS."
       end
     end
@@ -273,7 +273,7 @@ module LightekManagedDns
 
       values = text.lines.map(&:strip).reject(&:blank?).uniq
       raise Invalid, "Enter up to 25 single-line DNS values." unless values.size.between?(1, 25) && values.all? { |value| value.bytesize <= 1_000 }
-      [ttl, values]
+      [ ttl, values ]
     end
 
     def server_ip
@@ -297,7 +297,7 @@ module LightekManagedDns
     end
 
     def resolve(name, type)
-      Resolv::DNS.open { |dns| dns.timeouts = [2, 3]; dns.getresources("#{name}.", type) }
+      Resolv::DNS.open { |dns| dns.timeouts = [ 2, 3 ]; dns.getresources("#{name}.", type) }
     end
 
     def digest(records)

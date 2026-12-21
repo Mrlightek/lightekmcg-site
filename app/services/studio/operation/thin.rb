@@ -3,7 +3,7 @@ require_relative "command_metadata"
 module Studio
   module Operation
     class Thin
-      SURFACES = {"photocraft" => :image, "effectcraft" => :motion}.freeze
+      SURFACES = { "photocraft" => :image, "effectcraft" => :motion }.freeze
       INTERNAL_COMMANDS = /\A(?:app|cache|command|debug|engine|file|help|internal|jobs|journal|plugin|prefs|script|scriptui|session|storage|updates|window)\./
 
       attr_reader :accepts, :returns, :parameter_names, :command_id, :engine, :params_signature, :params_schema, :typed_params, :typed, :requires, :hidden

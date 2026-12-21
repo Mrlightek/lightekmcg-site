@@ -55,7 +55,7 @@ class LightekDesignHtmlImportTest < ActiveSupport::TestCase
     first = LightekCommerce::IndustryStarters.install!(site: @site, industry: "beauty", user: @user)
     assert_equal 6, first.sections.count
     first.update!(title: "My edits", published: true)
-    first.sections.first.update!(data: {"heading" => "Keep my heading"})
+    first.sections.first.update!(data: { "heading" => "Keep my heading" })
     second = LightekCommerce::IndustryStarters.install!(site: @site, industry: "retail", user: @user)
     refute second.published?
     same = LightekCommerce::IndustryStarters.install!(site: @site, industry: "beauty", user: @user)

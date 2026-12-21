@@ -62,7 +62,7 @@ class LightekMailPolicyUpgradeTest < ActiveSupport::TestCase
     user = User.create!(first_name: "Upgrade", last_name: "Mail", role: "super_admin", email_address: "upgrade-#{SecureRandom.hex(5)}@example.test", password: "Mail-test-2026-password!")
     domain = LightekMail::Domain.create!(user: user, name: "upgrade-#{SecureRandom.hex(5)}.test", verified_at: Time.current)
     account = LightekMail::Account.create!(user: user, domain: domain, address: "hello@#{domain.name}", display_name: "Upgrade", enabled: true)
-    account.messages.create!(direction: "outbound", state: "sent", from_address: account.address, to_addresses: ["recipient@example.test"], subject: "Already sent", message_id: SecureRandom.uuid)
+    account.messages.create!(direction: "outbound", state: "sent", from_address: account.address, to_addresses: [ "recipient@example.test" ], subject: "Already sent", message_id: SecureRandom.uuid)
     assert upgrade.sending_enabled?
     @policy.update!(sending_enabled: false, stop_reason: "Abuse stop")
     refute upgrade.sending_enabled?

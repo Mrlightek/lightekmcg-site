@@ -96,7 +96,7 @@ module Studio
 
         own = payment.where(placement: managed_placements).where(id: ids)
         own.where(id: Studio::Advertising::Payout.where(role: payout_role, recipient_id: recipient_id).select(:payment_id))
-          .includes(:payouts, placement: [:station_site, :campaign, { airing: :channel }]).order(:id)
+          .includes(:payouts, placement: [ :station_site, :campaign, { airing: :channel } ]).order(:id)
       end
 
       private

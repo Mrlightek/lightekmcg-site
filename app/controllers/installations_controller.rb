@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "base64"
 class InstallationsController < ApplicationController
   skip_authorization_check
@@ -13,7 +14,7 @@ class InstallationsController < ApplicationController
     products = LightekCommerce::Product.visible.where(product_type: "lightek_instance").where.not(subscription_plan_id: nil).limit(20)
     @products, candidates = products.partition { |product| !product.full_communications_package? }
     @full_packages = LightekCommunications::FullPackageCheckout.eligible?(current_user) ?
-      candidates.filter_map { |product| [product, offer] if (offer = LightekCommunications::FullPackageCheckout.offer(product)) } : []
+      candidates.filter_map { |product| [ product, offer ] if (offer = LightekCommunications::FullPackageCheckout.offer(product)) } : []
   end
 
   def full_package
@@ -30,7 +31,7 @@ class InstallationsController < ApplicationController
     @checkout_key = params.require(:checkout_key)
     setup = LightekCommunications::VoiceSetup
     fields = params.permit(number_request: %i[option area_code phone_number],
-      voice_setup: [:confirm_emergency_address, :authorize_port, :document, { emergency: setup::ADDRESS_FIELDS, port: setup::PORT_FIELDS }]).to_h
+      voice_setup: [ :confirm_emergency_address, :authorize_port, :document, { emergency: setup::ADDRESS_FIELDS, port: setup::PORT_FIELDS } ]).to_h
     voice = fields.fetch("voice_setup", {})
     if (document = voice["document"])
       unless document.is_a?(ActionDispatch::Http::UploadedFile) && document.size.between?(1, 2.megabytes)
@@ -94,7 +95,7 @@ class InstallationsController < ApplicationController
   def access
     order = customer_order
     if LightekCommerce::Installations.member_move_pending?(order)
-      return redirect_to installation_path(order), alert: 'Your content is moving. Instance access opens after verification.'
+      return redirect_to installation_path(order), alert: "Your content is moving. Instance access opens after verification."
     end
     url = Gatekeeper::WebsiteDeployment.owner_password_setup_url!(actor: current_user, order: order)
     redirect_to url, allow_other_host: true, status: :see_other

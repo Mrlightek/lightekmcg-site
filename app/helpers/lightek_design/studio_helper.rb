@@ -1,19 +1,20 @@
 # frozen_string_literal: true
+
 module LightekDesign
   module StudioHelper
     def studio_navigation_current?(url)
-      target=url.to_s.split('?').first
-      request.path==target || (target=='/' && request.path=='/site/home') || (target=='/blog' && request.path.start_with?('/blog/'))
+      target=url.to_s.split("?").first
+      request.path==target || (target=="/" && request.path=="/site/home") || (target=="/blog" && request.path.start_with?("/blog/"))
     end
     def studio_navigation_href(item)
-      entry=LightekDesign::SiteTheme.current(@site).to_h.fetch("pages",[]).find{|page|page["page_id"].to_s==item.page_id.to_s} if item.page_id
-      entry ? (LightekDesign::SiteTheme.page_url(@site,entry) || "#") : LightekDesign::Catalog.safe_url(item.href)
+      entry=LightekDesign::SiteTheme.current(@site).to_h.fetch("pages", []).find { |page|page["page_id"].to_s==item.page_id.to_s } if item.page_id
+      entry ? (LightekDesign::SiteTheme.page_url(@site, entry) || "#") : LightekDesign::Catalog.safe_url(item.href)
     end
     def studio_theme_chrome(kind)
       theme=LightekDesign::SiteTheme.current(@site).to_h
       entry=theme.fetch("chrome", []).find { |section| section["chrome_#{kind}"] }
       if entry && theme["chrome_page_id"]
-        record=@site.pages.find_by(id:theme["chrome_page_id"])&.sections&.find_by(kind:entry["kind"])
+        record=@site.pages.find_by(id: theme["chrome_page_id"])&.sections&.find_by(kind: entry["kind"])
         entry=entry.merge("data"=>record.data) if record
       end
       entry
@@ -23,9 +24,9 @@ module LightekDesign
     end
     def studio_wrapped_page_header?(definition)
       sections = if @preview
-        definition.fetch("sections").map { |entry| [entry, entry["data"]] }
+        definition.fetch("sections").map { |entry| [ entry, entry["data"] ] }
       else
-        @page.sections.map { |record| [Catalog.section_definition(record.kind), record.data] }
+        @page.sections.map { |record| [ Catalog.section_definition(record.kind), record.data ] }
       end
 
       sections.any? do |entry, data|
@@ -43,7 +44,7 @@ module LightekDesign
     end
     def studio_section_style(entry)
       style = StudioDocument.normalize_style(entry["style"] || {})
-      {"padding" => "#{style['padding']}px", "width" => "#{style['width']}px", "gap" => "#{style['gap']}px", "columns" => style["columns"], "radius" => "#{style['radius']}px", "heading-size" => "#{style['heading_size']}px", "align" => style["align"], "bg" => style["background"], "text" => style["color"]}.map { |key, value| "--ld-#{key}:#{value}" }.join(";")
+      { "padding" => "#{style['padding']}px", "width" => "#{style['width']}px", "gap" => "#{style['gap']}px", "columns" => style["columns"], "radius" => "#{style['radius']}px", "heading-size" => "#{style['heading_size']}px", "align" => style["align"], "bg" => style["background"], "text" => style["color"] }.map { |key, value| "--ld-#{key}:#{value}" }.join(";")
     end
     def studio_original_partial(entry)
       kind = entry.fetch("render_kind")

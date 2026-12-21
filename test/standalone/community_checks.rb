@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 # Isolated integration harness: executes the production models, migration,
 # visibility policy and workers with real Active Record / Active Storage. It
 # does not require the host application's private ecosystem gems or fixtures.
@@ -18,10 +19,10 @@ ROOT = File.expand_path("../..", __dir__)
 class CommunityTestApp < Rails::Application
   config.root = Dir.mktmpdir("lightek-community-tests")
   # Page workers reread their pinned source documents during Dispatch.
-  FileUtils.mkdir_p(File.join(config.root, 'docs/nevaeh'))
-  FileUtils.cp_r(File.join(ROOT, 'docs/nevaeh/tutorials'), File.join(config.root, 'docs/nevaeh'))
-  FileUtils.mkdir_p(File.join(config.root, 'config'))
-  FileUtils.cp_r(File.join(ROOT, 'config/nevaeh'), File.join(config.root, 'config'))
+  FileUtils.mkdir_p(File.join(config.root, "docs/nevaeh"))
+  FileUtils.cp_r(File.join(ROOT, "docs/nevaeh/tutorials"), File.join(config.root, "docs/nevaeh"))
+  FileUtils.mkdir_p(File.join(config.root, "config"))
+  FileUtils.cp_r(File.join(ROOT, "config/nevaeh"), File.join(config.root, "config"))
   config.eager_load = false
   config.secret_key_base = "test-" * 30
   config.hosts.clear
@@ -53,7 +54,7 @@ ActiveRecord::Schema.define do
   create_table(:studio_operations) { |t| t.integer :studio_project_id; t.integer :studio_scene_id; t.integer :production_id; t.string :operation_type; t.string :provider; t.string :capability; t.string :status; t.json :intent, default: {}; t.json :manifest, default: {}; t.json :cost_quote, default: {}; t.json :metadata, default: {}; t.text :error_message; t.datetime :started_at; t.datetime :completed_at; t.timestamps }
   create_table(:artifacts) { |t| t.integer :studio_operation_id; t.integer :creation_job_id; t.string :kind; t.string :filename; t.timestamps }
   create_table(:studio_publications) { |t| t.integer :studio_project_id; t.integer :production_id; t.integer :artifact_id; t.string :platform; t.string :status; t.datetime :scheduled_at; t.datetime :published_at; t.text :error_message; t.json :metadata, default: {}; t.timestamps }
-  create_table(:studio_live_operations) { |t| t.integer :studio_project_id; t.integer :production_id; t.string :platform; t.string :status; t.string :credential_ref; t.json :metadata,default:{}; t.json :response_policy,default:{}; t.json :moderation_policy,default:{}; t.json :metrics,default:{}; t.datetime :started_at; t.datetime :ended_at; t.text :error_message; t.timestamps }
+  create_table(:studio_live_operations) { |t| t.integer :studio_project_id; t.integer :production_id; t.string :platform; t.string :status; t.string :credential_ref; t.json :metadata, default: {}; t.json :response_policy, default: {}; t.json :moderation_policy, default: {}; t.json :metrics, default: {}; t.datetime :started_at; t.datetime :ended_at; t.text :error_message; t.timestamps }
   create_table(:lightek_messaging_conversations) { |t| t.string :kind; t.string :title; t.string :direct_key; t.integer :created_by_profile_id; t.datetime :last_message_at; t.json :metadata, default: {}; t.timestamps }
   create_table(:lightek_messaging_participants) { |t| t.integer :conversation_id; t.integer :profile_id; t.string :role; t.datetime :joined_at; t.datetime :left_at; t.datetime :last_read_at; t.timestamps }
   create_table(:lightek_messaging_messages) { |t| t.integer :conversation_id; t.integer :sender_profile_id; t.integer :reply_to_message_id; t.string :message_type; t.text :body; t.json :metadata, default: {}; t.timestamps }
@@ -64,7 +65,7 @@ ActiveRecord::Schema.define do
   add_index :active_storage_attachments, %i[record_type record_id name blob_id], unique: true, name: "idx_storage_test_unique"
   create_table(:active_storage_variant_records) { |t| t.references :blob; t.string :variation_digest }
 end
-require File.join(ROOT, 'db/migrate/20261117145500_create_pwa_platform_operators')
+require File.join(ROOT, "db/migrate/20261117145500_create_pwa_platform_operators")
 CreatePwaPlatformOperators.new.migrate(:up)
 class ApplicationRecord < ActiveRecord::Base
   self.abstract_class = true
@@ -76,7 +77,7 @@ class User < ApplicationRecord
 end
 class Profile < ApplicationRecord
   belongs_to :user
-  has_many :top_people, -> {order(:position)}, class_name:"LightekSocial::TopPerson", dependent: :destroy
+  has_many :top_people, -> { order(:position) }, class_name: "LightekSocial::TopPerson", dependent: :destroy
   def public_display_name = display_name
   def display_handle = "@#{handle}"
 end
@@ -131,7 +132,7 @@ require File.join(ROOT, "db/migrate/20261031130002_persist_lightek_studio_worksp
 PersistLightekStudioWorkspaces.new.migrate(:up)
 require File.join(ROOT, "db/migrate/20261031140002_integrate_profile_top_people_and_audiences")
 IntegrateProfileTopPeopleAndAudiences.new.migrate(:up)
-require File.join(ROOT,"db/migrate/20261031150000_create_studio_asset_library")
+require File.join(ROOT, "db/migrate/20261031150000_create_studio_asset_library")
 CreateStudioAssetLibrary.new.migrate(:up)
 require File.join(ROOT, "db/migrate/20261122120000_add_studio_scene_animation")
 class AddStudioSceneAnimation
@@ -146,7 +147,7 @@ require File.join(ROOT, "db/migrate/20261122140000_add_studio_animation_previews
 AddStudioAnimationPreviews.new.migrate(:up)
 require File.join(ROOT, "app/models/studio_animation_preview")
 require File.join(ROOT, "app/models/studio_scene_render")
-require File.join(ROOT,"db/migrate/20261107210000_create_studio_workstations")
+require File.join(ROOT, "db/migrate/20261107210000_create_studio_workstations")
 CreateStudioWorkstations.new.migrate(:up)
 require File.join(ROOT, "db/migrate/20261031213017_add_lightek_pwa_administration")
 AddLightekPwaAdministration.new.migrate(:up)
@@ -177,13 +178,13 @@ class ApplicationJob < ActiveJob::Base; end
 ActiveRecord::Schema.define do
   create_table(:lightek_pwa_purchases) { |t| t.integer :user_id; t.integer :site_id; t.integer :order_id; t.string :plan_key; t.timestamps }
 end
-require File.join(ROOT, 'app/models/lightek_pwa/purchase')
-require File.join(ROOT, 'app/models/lightek_pwa/launch_settings')
-require File.join(ROOT, 'app/services/lightek_commerce/webhook_credentials')
-require File.join(ROOT, 'app/services/lightek_pwa/launch_readiness')
-require File.join(ROOT, 'app/services/lightek_pwa/plans')
-require File.join(ROOT, 'app/services/lightek_pwa/network')
-require File.join(ROOT, 'app/services/lightek_pwa/youtube')
+require File.join(ROOT, "app/models/lightek_pwa/purchase")
+require File.join(ROOT, "app/models/lightek_pwa/launch_settings")
+require File.join(ROOT, "app/services/lightek_commerce/webhook_credentials")
+require File.join(ROOT, "app/services/lightek_pwa/launch_readiness")
+require File.join(ROOT, "app/services/lightek_pwa/plans")
+require File.join(ROOT, "app/services/lightek_pwa/network")
+require File.join(ROOT, "app/services/lightek_pwa/youtube")
 
 class LightekCommunityIntegrationTest < Minitest::Test
   def setup
@@ -258,8 +259,8 @@ class LightekCommunityIntegrationTest < Minitest::Test
     assert_empty read(nil)[:posts]
     assert_empty read(@bob)[:posts]
     LightekSocial::Follow.create!(follower_profile_id: @bob.profile.id, followed_profile_id: @alice.profile.id)
-    assert_equal [followed[:id]], read(@bob)[:posts].map { |p| p[:id] }
-    assert_equal [followed[:id], own[:id]], read(@alice)[:posts].map { |p| p[:id] }
+    assert_equal [ followed[:id] ], read(@bob)[:posts].map { |p| p[:id] }
+    assert_equal [ followed[:id], own[:id] ], read(@alice)[:posts].map { |p| p[:id] }
   end
 
   def test_blocked_profiles_are_excluded_in_both_directions
@@ -295,7 +296,7 @@ class LightekCommunityIntegrationTest < Minitest::Test
     assert_equal 1, Post.find(post[:id]).engagements.count
     assert_raises(ArgumentError) { perform("engage", @bob, post_id: post[:id], kind: "rsvp", active: true) }
     perform("engage", @bob, post_id: post[:id], kind: "save", active: true)
-    assert_equal [post[:id]], read(@bob, "saved")[:posts].map { |p| p[:id] }
+    assert_equal [ post[:id] ], read(@bob, "saved")[:posts].map { |p| p[:id] }
     perform("engage", @bob, post_id: post[:id], kind: "like", active: false)
     assert_equal 0, Post.find(post[:id]).engagements.where(kind: "like").count
   end
@@ -328,17 +329,17 @@ class LightekCommunityIntegrationTest < Minitest::Test
     story = publish(kind: "story")
     Post.find(story[:id]).update!(expires_at: 1.minute.ago)
     assert_raises(ActiveRecord::RecordNotFound) { read(@alice, "post", id: story[:id]) }
-    assert_raises(LightekCommunity::AccessDenied) { publish(kind: "playlist", metadata: { item_ids: [999999] }) }
+    assert_raises(LightekCommunity::AccessDenied) { publish(kind: "playlist", metadata: { item_ids: [ 999999 ] }) }
   end
 
   def test_real_active_storage_upload_ownership_and_mime_validation
     blob = ActiveStorage::Blob.create_and_upload!(io: StringIO.new("sample"), filename: "sample.png", content_type: "image/png", identify: false,
       metadata: { "lightek_user_id" => @alice.id, "lightek_site_id" => @site.id })
-    assert_raises(LightekCommunity::AccessDenied) { publish(@bob, media_ids: [blob.signed_id]) }
-    post = publish(kind: "photo", media_ids: [blob.signed_id])
+    assert_raises(LightekCommunity::AccessDenied) { publish(@bob, media_ids: [ blob.signed_id ]) }
+    post = publish(kind: "photo", media_ids: [ blob.signed_id ])
     assert_equal 1, Post.find(post[:id]).media.count
     assert_match %r{/api/lightek/pwa/posts/}, post[:media].first[:url]
-    assert_raises(LightekCommunity::AccessDenied) { publish(media_ids: [blob.signed_id]) }
+    assert_raises(LightekCommunity::AccessDenied) { publish(media_ids: [ blob.signed_id ]) }
   end
 
   def test_audience_is_an_additional_boundary_on_community_and_posts
@@ -350,70 +351,70 @@ class LightekCommunityIntegrationTest < Minitest::Test
     post = publish(slug: slug)
     assert_empty read(nil)[:posts]
     assert_empty read(@bob)[:posts]
-    assert_raises(ActiveRecord::RecordNotFound) { read(@bob,"community",slug:slug) }
-    assert_raises(ActiveRecord::RecordNotFound) { perform("community_join",@bob,slug:slug) }
+    assert_raises(ActiveRecord::RecordNotFound) { read(@bob, "community", slug: slug) }
+    assert_raises(ActiveRecord::RecordNotFound) { perform("community_join", @bob, slug: slug) }
     assert_equal post[:id], read(@carol)[:posts].first[:id]
-    assert_raises(LightekCommunity::AccessDenied) { perform("community_member",slug:slug,profile_id:@bob.profile.id,role:"admin") }
-    admin=User.create!(role:"super_admin")
-    Profile.create!(user:admin,display_name:"Admin",handle:"admin")
+    assert_raises(LightekCommunity::AccessDenied) { perform("community_member", slug: slug, profile_id: @bob.profile.id, role: "admin") }
+    admin=User.create!(role: "super_admin")
+    Profile.create!(user: admin, display_name: "Admin", handle: "admin")
     assert_equal post[:id], read(admin)[:posts].first[:id]
-    assert_equal slug, read(admin,"community",slug:slug)[:community][:slug]
+    assert_equal slug, read(admin, "community", slug: slug)[:community][:slug]
     # Membership and former ownership cannot bypass a later profile change.
-    @alice.profile.update!(community_gender:"man")
-    assert_raises(ActiveRecord::RecordNotFound) { read(@alice,"post",id:post[:id]) }
-    assert_raises(ActiveRecord::RecordNotFound) { perform("community_update",slug:slug,name:"Bypass") }
+    @alice.profile.update!(community_gender: "man")
+    assert_raises(ActiveRecord::RecordNotFound) { read(@alice, "post", id: post[:id]) }
+    assert_raises(ActiveRecord::RecordNotFound) { perform("community_update", slug: slug, name: "Bypass") }
     original=Post.find(post[:id])
-    assert_raises(ActiveRecord::RecordNotFound){perform("post_create",request_key:original.request_key)}
-    original_community=Community.find_by!(slug:slug)
-    assert_raises(ActiveRecord::RecordNotFound){perform("community_create",name:"Replay",request_key:original_community.request_key)}
+    assert_raises(ActiveRecord::RecordNotFound) { perform("post_create", request_key: original.request_key) }
+    original_community=Community.find_by!(slug: slug)
+    assert_raises(ActiveRecord::RecordNotFound) { perform("community_create", name: "Replay", request_key: original_community.request_key) }
   end
 
   def test_restricted_posts_and_replies_inside_an_everyone_community
-    @alice.profile.update!(community_gender:"woman")
-    @carol.profile.update!(community_gender:"woman")
+    @alice.profile.update!(community_gender: "woman")
+    @carol.profile.update!(community_gender: "woman")
     slug=community
-    perform("community_join",@bob,slug:slug)
-    perform("community_join",@carol,slug:slug)
-    post=publish(slug:slug,audience:"women")
-    reply=publish(@carol,parent_id:post[:id],audience:"everyone")
-    assert_equal "women",reply[:audience]
-    assert_empty read(@bob,"community",slug:slug)[:posts]
-    assert_raises(ActiveRecord::RecordNotFound) { read(@bob,"post",id:reply[:id]) }
-    assert_equal 1,read(@carol,"post",id:post[:id])[:posts].length
-    assert_empty read(@bob,"explore",query:"Our stories")[:posts]
-    assert_raises(LightekCommunity::AccessDenied) { publish(@bob,slug:slug,audience:"women") }
+    perform("community_join", @bob, slug: slug)
+    perform("community_join", @carol, slug: slug)
+    post=publish(slug: slug, audience: "women")
+    reply=publish(@carol, parent_id: post[:id], audience: "everyone")
+    assert_equal "women", reply[:audience]
+    assert_empty read(@bob, "community", slug: slug)[:posts]
+    assert_raises(ActiveRecord::RecordNotFound) { read(@bob, "post", id: reply[:id]) }
+    assert_equal 1, read(@carol, "post", id: post[:id])[:posts].length
+    assert_empty read(@bob, "explore", query: "Our stories")[:posts]
+    assert_raises(LightekCommunity::AccessDenied) { publish(@bob, slug: slug, audience: "women") }
   end
 
   def test_men_only_private_barbershop_requires_both_audience_and_membership_for_chat
-    @alice.profile.update!(community_gender:"woman")
-    @bob.profile.update!(community_gender:"man")
-    @carol.profile.update!(community_gender:"man")
-    slug=perform("community_create",@bob,name:"The Barbershop",audience:"men",visibility:"private",request_key:SecureRandom.uuid)[:community][:slug]
-    assert_raises(ActiveRecord::RecordNotFound){read(@alice,"community",slug:slug)}
-    assert_raises(ActiveRecord::RecordNotFound){read(@carol,"community",slug:slug)}
-    perform("community_member",@bob,slug:slug,profile_id:@carol.profile.id,role:"member")
-    post=publish(@bob,slug:slug)
-    assert_equal post[:id],read(@carol,"community",slug:slug)[:posts].first[:id]
-    chat=perform("community_chat",@carol,slug:slug)
+    @alice.profile.update!(community_gender: "woman")
+    @bob.profile.update!(community_gender: "man")
+    @carol.profile.update!(community_gender: "man")
+    slug=perform("community_create", @bob, name: "The Barbershop", audience: "men", visibility: "private", request_key: SecureRandom.uuid)[:community][:slug]
+    assert_raises(ActiveRecord::RecordNotFound) { read(@alice, "community", slug: slug) }
+    assert_raises(ActiveRecord::RecordNotFound) { read(@carol, "community", slug: slug) }
+    perform("community_member", @bob, slug: slug, profile_id: @carol.profile.id, role: "member")
+    post=publish(@bob, slug: slug)
+    assert_equal post[:id], read(@carol, "community", slug: slug)[:posts].first[:id]
+    chat=perform("community_chat", @carol, slug: slug)
     conversation=LightekMessaging::Conversation.find(chat[:conversation_id])
-    assert LightekCommunity::ConversationAccess.allowed?(conversation,@carol.profile)
-    @carol.profile.update!(community_gender:"woman")
-    refute LightekCommunity::ConversationAccess.allowed?(conversation,@carol.profile)
-    @alice.update!(role:"super_admin")
-    assert_equal post[:id],read(@alice,"community",slug:slug)[:posts].first[:id]
+    assert LightekCommunity::ConversationAccess.allowed?(conversation, @carol.profile)
+    @carol.profile.update!(community_gender: "woman")
+    refute LightekCommunity::ConversationAccess.allowed?(conversation, @carol.profile)
+    @alice.update!(role: "super_admin")
+    assert_equal post[:id], read(@alice, "community", slug: slug)[:posts].first[:id]
   end
 
   def test_top_people_is_ordered_limited_and_respects_block_boundaries
-    perform("top_people_save",limit:5,profile_ids:[@carol.profile.id,@bob.profile.id])
-    data=read(nil,"profile",id:@alice.profile.id)
-    assert_equal 5,data[:top_people_limit]
-    assert_equal [@carol.profile.id,@bob.profile.id],data[:top_people].map{|p|p[:id]}
+    perform("top_people_save", limit: 5, profile_ids: [ @carol.profile.id, @bob.profile.id ])
+    data=read(nil, "profile", id: @alice.profile.id)
+    assert_equal 5, data[:top_people_limit]
+    assert_equal [ @carol.profile.id, @bob.profile.id ], data[:top_people].map { |p|p[:id] }
     assert_nil data[:profile_preferences]
-    assert_raises(ArgumentError){perform("top_people_save",limit:6,profile_ids:[])}
-    assert_raises(ArgumentError){perform("top_people_save",limit:5,profile_ids:[@bob.profile.id,@bob.profile.id])}
-    LightekSocial::Block.create!(blocker_profile_id:@alice.profile.id,blocked_profile_id:@bob.profile.id)
-    assert_equal [@carol.profile.id],read(nil,"profile",id:@alice.profile.id)[:top_people].map{|p|p[:id]}
-    assert_raises(LightekCommunity::AccessDenied){perform("top_people_save",limit:8,profile_ids:[@bob.profile.id])}
+    assert_raises(ArgumentError) { perform("top_people_save", limit: 6, profile_ids: []) }
+    assert_raises(ArgumentError) { perform("top_people_save", limit: 5, profile_ids: [ @bob.profile.id, @bob.profile.id ]) }
+    LightekSocial::Block.create!(blocker_profile_id: @alice.profile.id, blocked_profile_id: @bob.profile.id)
+    assert_equal [ @carol.profile.id ], read(nil, "profile", id: @alice.profile.id)[:top_people].map { |p|p[:id] }
+    assert_raises(LightekCommunity::AccessDenied) { perform("top_people_save", limit: 8, profile_ids: [ @bob.profile.id ]) }
   end
 
   def test_money_reads_only_the_current_members_accounts_invoices_and_transactions
@@ -424,9 +425,9 @@ class LightekCommunityIntegrationTest < Minitest::Test
     DymondBank::Transaction.create!(invoice_id: invoice.id, amount_cents: 200)
     DymondBank::Transaction.create!(account_id: theirs.id, amount_cents: 999)
     money = LightekPwa::Money.call(@alice)
-    assert_equal [mine.id], money[:accounts].map { |a| a["id"] }
-    assert_equal [invoice.id], money[:invoices].map { |i| i["id"] }
-    assert_equal [200, 100], money[:transactions].map { |t| t["amount_cents"] }
+    assert_equal [ mine.id ], money[:accounts].map { |a| a["id"] }
+    assert_equal [ invoice.id ], money[:invoices].map { |i| i["id"] }
+    assert_equal [ 200, 100 ], money[:transactions].map { |t| t["amount_cents"] }
     assert_raises(LightekCommunity::AccessDenied) { LightekPwa::Money.call(nil) }
   end
 
@@ -493,7 +494,7 @@ class StudioWorkspaceIntegrationTest < LightekCommunityIntegrationTest
     p = project
     scene = p.studio_scenes.first
     result = studio("scene_save", scene_id: scene.id, lock_version: scene.lock_version,
-      workspace: { story: { scriptDraft: "INT. STUDIO — NIGHT", storyboard: ["Wide shot"] }, layout: { focus: true } })
+      workspace: { story: { scriptDraft: "INT. STUDIO — NIGHT", storyboard: [ "Wide shot" ] }, layout: { focus: true } })
     assert_equal 1, result[:lock_version]
     assert_equal "INT. STUDIO — NIGHT", scene.reload.settings.dig("workspace", "story", "scriptDraft")
     assert_equal true, scene.settings.dig("workspace", "layout", "focus")
@@ -502,7 +503,7 @@ class StudioWorkspaceIntegrationTest < LightekCommunityIntegrationTest
 
   def test_studio_project_and_scene_access_are_scoped_to_owner_and_site
     p = project
-    assert_equal [p.id], Studio::PwaAccess.new("user_id" => @alice.id, "site_id" => @site.id).projects.pluck(:id)
+    assert_equal [ p.id ], Studio::PwaAccess.new("user_id" => @alice.id, "site_id" => @site.id).projects.pluck(:id)
     assert_empty Studio::PwaAccess.new("user_id" => @bob.id, "site_id" => @site.id).projects
     assert_raises(ActiveRecord::RecordNotFound) { studio("scene_save", @bob, scene_id: p.studio_scenes.first.id, lock_version: 0, workspace: {}) }
     other = project(@alice, @other_site)
@@ -514,7 +515,7 @@ class StudioWorkspaceIntegrationTest < LightekCommunityIntegrationTest
     production = p.productions.create!(name: "Pilot")
     scene = p.studio_scenes.first
     scene.update!(production: production, settings: { "workspace" => { "story" => { "scriptDraft" => "Pilot script" } } })
-    object = scene.scene_objects.create!(name: "Hero cube", object_type: "cube", definition: { "location" => [1, 2, 3] })
+    object = scene.scene_objects.create!(name: "Hero cube", object_type: "cube", definition: { "location" => [ 1, 2, 3 ] })
     key = SecureRandom.uuid
     saved = studio("template_save", project_id: p.id, name: "Pilot template", request_key: key)
     repeated = studio("template_save", project_id: p.id, name: "Pilot template", request_key: key)
@@ -561,27 +562,27 @@ class StudioWorkspaceIntegrationTest < LightekCommunityIntegrationTest
     assert_equal "Pilot preview", post.title
     assert_equal @site.id, post.site_id
     assert_equal artifact.file.blob.id, post.media.first.blob_id
-    assert_equal [post.id], read(nil)[:posts].map { |row| row[:id] }
+    assert_equal [ post.id ], read(nil)[:posts].map { |row| row[:id] }
     assert_raises(ActiveRecord::RecordNotFound) { studio("artifact_publish", @bob, project_id: p.id, artifact_id: artifact.id, request_key: SecureRandom.uuid) }
   end
 
   def test_director_resolves_only_supported_scene_procedures
     scene = project.studio_scenes.first
-    object = scene.scene_objects.create!(name: "Hero", object_type: "cube", definition: { "location" => [0, 0, 0] })
+    object = scene.scene_objects.create!(name: "Hero", object_type: "cube", definition: { "location" => [ 0, 0, 0 ] })
     action, arguments = Studio::Director::PwaIntent.resolve(instruction: "Add a camera named Main Camera", scene: scene)
     assert_equal "create", action
     assert_equal "camera", arguments["object_type"]
     assert_equal "Main Camera", arguments["name"]
     action, arguments = Studio::Director::PwaIntent.resolve(instruction: "Move selected to 1, 2, 3", scene: scene, object_id: object.id)
     assert_equal "transform", action
-    assert_equal [1.0, 2.0, 3.0], arguments.dig("attributes", "location")
+    assert_equal [ 1.0, 2.0, 3.0 ], arguments.dig("attributes", "location")
     assert_raises(ArgumentError) { Studio::Director::PwaIntent.resolve(instruction: "Build an entire feature film", scene: scene) }
     assert_raises(ActiveRecord::RecordNotFound) { Studio::Director::PwaIntent.resolve(instruction: "Duplicate selected", scene: scene, object_id: 99999) }
   end
 
   def test_visual_controls_persist_real_render_and_object_properties_atomically
     scene = project.studio_scenes.first
-    object = scene.scene_objects.create!(name: "Main Camera", object_type: "camera", definition: { "location" => [0, -5, 2], "lens" => 50 })
+    object = scene.scene_objects.create!(name: "Main Camera", object_type: "camera", definition: { "location" => [ 0, -5, 2 ], "lens" => 50 })
     settings = { render_engine: "BLENDER_EEVEE_NEXT", resolution_x: 1920, resolution_y: 1080, transparent_background: true }
     result = studio("visual_save", scene_id: scene.id, lock_version: scene.lock_version, object_id: object.id,
       render_settings: settings, properties: { lens: 85 })
@@ -609,5 +610,4 @@ class StudioWorkspaceIntegrationTest < LightekCommunityIntegrationTest
     assert_raises(Gatekeeper::StudioLivePolicy::Denied) { Gatekeeper::StudioLivePolicy.authorize!(user: @bob, operation: operation) }
     assert Gatekeeper::StudioLivePolicy.authorize!(user: @alice, operation: operation)
   end
-
 end

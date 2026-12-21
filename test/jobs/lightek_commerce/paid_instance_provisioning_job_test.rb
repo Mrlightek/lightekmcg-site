@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "test_helper"
 
 class PaidInstanceProvisioningJobTest < ActiveSupport::TestCase
@@ -31,7 +32,7 @@ class PaidInstanceProvisioningJobTest < ActiveSupport::TestCase
   test "completed order returns without provisioning again and unlocks" do
     connection = FakeConnection.new(true)
     instance_item = Struct.new(:product).new(Struct.new(:product_type).new("lightek_instance"))
-    order = Struct.new(:paid_at?, :status, :items, :provisioned_at?, :purpose).new(true, "paid", [instance_item], true, "purchase")
+    order = Struct.new(:paid_at?, :status, :items, :provisioned_at?, :purpose).new(true, "paid", [ instance_item ], true, "purchase")
     ActiveRecord::Base.stub(:connection, connection) do
       LightekCommerce::Order.stub(:find, order) do
         LightekCommerce::PaidInstanceProvisioning.stub(:call!, ->(**) { flunk "duplicate provisioning" }) do
@@ -46,7 +47,7 @@ class PaidInstanceProvisioningJobTest < ActiveSupport::TestCase
   test "paid unprovisioned instance invokes provisioning once and unlocks" do
     connection = FakeConnection.new(true)
     instance_item = Struct.new(:product).new(Struct.new(:product_type).new("lightek_instance"))
-    order = Struct.new(:paid_at?, :status, :items, :provisioned_at?, :purpose).new(true, "paid", [instance_item], false, "purchase")
+    order = Struct.new(:paid_at?, :status, :items, :provisioned_at?, :purpose).new(true, "paid", [ instance_item ], false, "purchase")
     calls = 0
     expected_order = order
     ActiveRecord::Base.stub(:connection, connection) do
@@ -67,7 +68,7 @@ class PaidInstanceProvisioningJobTest < ActiveSupport::TestCase
   test "provisioning failure releases lock and propagates error for retry" do
     connection = FakeConnection.new(true)
     instance_item = Struct.new(:product).new(Struct.new(:product_type).new("lightek_instance"))
-    order = Struct.new(:paid_at?, :status, :items, :provisioned_at?, :purpose).new(true, "paid", [instance_item], false, "purchase")
+    order = Struct.new(:paid_at?, :status, :items, :provisioned_at?, :purpose).new(true, "paid", [ instance_item ], false, "purchase")
     ActiveRecord::Base.stub(:connection, connection) do
       LightekCommerce::Order.stub(:find, order) do
         LightekCommerce::PaidInstanceProvisioning.stub(:call!, ->(**) { raise "provider unavailable" }) do

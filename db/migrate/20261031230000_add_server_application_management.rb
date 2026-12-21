@@ -4,8 +4,8 @@ class AddServerApplicationManagement < ActiveRecord::Migration[8.0]
     create_table :gatekeeper_hosted_applications do |t|
       t.references :gatekeeper_node, null: false, foreign_key: true
       t.references :gatekeeper_project, null: false, foreign_key: true
-      t.references :owner, null: false, foreign_key: {to_table: :users}
-      t.references :requested_by, null: false, foreign_key: {to_table: :users}
+      t.references :owner, null: false, foreign_key: { to_table: :users }
+      t.references :requested_by, null: false, foreign_key: { to_table: :users }
       t.references :gatekeeper_operation, foreign_key: true
       t.string :name, null: false
       t.string :domain, null: false
@@ -19,6 +19,6 @@ class AddServerApplicationManagement < ActiveRecord::Migration[8.0]
     end
     add_index :gatekeeper_hosted_applications, :domain, unique: true
     add_index :gatekeeper_hosted_applications, :public_key, unique: true
-    add_index :gatekeeper_hosted_applications, [:owner_id, :status]
+    add_index :gatekeeper_hosted_applications, [ :owner_id, :status ]
   end
 end

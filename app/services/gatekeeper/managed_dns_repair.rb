@@ -39,11 +39,11 @@ module Gatekeeper
       name = hostname == zone ? "@" : hostname.delete_suffix(".#{zone}")
       records = provider.records.select do |record|
         key = normalize_host(record["name"])
-        [name, hostname].include?(key) && [type, "CNAME"].include?(record["type"].to_s.upcase)
+        [ name, hostname ].include?(key) && [ type, "CNAME" ].include?(record["type"].to_s.upcase)
       end
       observed = public_values(hostname, type)
       unless records.all? { |record| record["type"].to_s.upcase == type && normalize_host(record["data"]) == value } &&
-          records.size <= 1 && (observed - [value]).empty?
+          records.size <= 1 && (observed - [ value ]).empty?
         raise Conflict, "Existing DNS records conflict with the managed target"
       end
 
@@ -51,9 +51,9 @@ module Gatekeeper
       if created
         provider.create_record!(name: name, type: type, data: value, ttl: 600, priority: priority)
       end
-      verified = (created ? public_values(hostname, type) : observed) == [value]
-      {"hostname" => hostname, "record_type" => type, "expected" => value, "created" => created,
-        "status" => verified ? "verified" : "pending_dns", "verified" => verified}
+      verified = (created ? public_values(hostname, type) : observed) == [ value ]
+      { "hostname" => hostname, "record_type" => type, "expected" => value, "created" => created,
+        "status" => verified ? "verified" : "pending_dns", "verified" => verified }
     end
     private_class_method :reconcile!
 

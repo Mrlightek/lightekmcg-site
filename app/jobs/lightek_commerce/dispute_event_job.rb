@@ -14,7 +14,7 @@ module LightekCommerce
       return unless intent.to_s.match?(/\Api_[A-Za-z0-9_]+\z/)
 
       existing = DisputeCase.find_by(processor_reference: reference)
-      order = existing&.order || Order.visible.find_by(payment_provider: 'stripe_gift_split', payment_reference: intent) ||
+      order = existing&.order || Order.visible.find_by(payment_provider: "stripe_gift_split", payment_reference: intent) ||
         checkout_order(intent, options) || invoice_order(intent, options)
       return unless order && MerchantLedger.dispute_payment_intent!(order, options) == intent
 
@@ -40,13 +40,13 @@ module LightekCommerce
     private
 
     def checkout_order(intent, options)
-      rows = ::Stripe::Checkout::Session.list({payment_intent: intent, limit: 2}, options).data
-      Order.visible.find_by(payment_provider: 'stripe', payment_reference: rows.first.id) if rows.one?
+      rows = ::Stripe::Checkout::Session.list({ payment_intent: intent, limit: 2 }, options).data
+      Order.visible.find_by(payment_provider: "stripe", payment_reference: rows.first.id) if rows.one?
     end
 
     def invoice_order(intent, options)
-      rows = ::Stripe::InvoicePayment.list({payment: {type: 'payment_intent', payment_intent: intent},
-        status: 'paid', limit: 2}, options).data
+      rows = ::Stripe::InvoicePayment.list({ payment: { type: "payment_intent", payment_intent: intent },
+        status: "paid", limit: 2 }, options).data
       BillingInvoice.find_by(processor_reference: ProcessorPayment.identifier(rows.first.invoice))&.settlement_order if rows.one?
     end
   end

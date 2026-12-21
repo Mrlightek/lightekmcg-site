@@ -27,7 +27,7 @@ class Dashboard::TeamMailMigrationsController < DymondDash::ApplicationControlle
   end
 
   def show
-    @mailboxes = @migration.mailboxes.includes(mailbox_import: {archive_attachment: :blob}).order(:id)
+    @mailboxes = @migration.mailboxes.includes(mailbox_import: { archive_attachment: :blob }).order(:id)
     @drive_imports = @migration.drive_imports.includes(:drive, :folder).order(created_at: :desc, id: :desc)
     if !@migration.pilot_in_progress? || @drive_imports.empty?
       @drives = LightekWorkspace::Drive.accessible_to(current_user, current_user).order(:name, :id)

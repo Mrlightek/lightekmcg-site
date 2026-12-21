@@ -15,7 +15,7 @@ module Gatekeeper
       def self.verify_external!(domain:, ip_address:)
         record = external_record(domain: domain, ip_address: ip_address)
         addresses = Resolv.getaddresses(domain).map { |address| IPAddr.new(address).to_s }.uniq
-        return if addresses == [record.fetch(:value)]
+        return if addresses == [ record.fetch(:value) ]
 
         raise AwaitingExternalDns, "Point #{domain} to #{record.fetch(:value)} and retry after DNS resolves."
       end

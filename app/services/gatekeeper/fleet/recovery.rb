@@ -19,14 +19,14 @@ module Gatekeeper
           end
           raise Rollouts::Invalid, "The deployed release is not marked compatible with its previous schema" unless current_release.backward_compatible?
           raise Rollouts::Invalid, "This update did not change the release" if
-            [target.previous_version, target.previous_image] == [installation.current_version, installation.current_image]
+            [ target.previous_version, target.previous_image ] == [ installation.current_version, installation.current_image ]
 
           candidates = GatekeeperRelease.where(source_sha: target.previous_version, image: target.previous_image,
             adapter: installation.adapter, component: installation.component, channel: installation.channel)
           previous = candidates.order(:id).find { |candidate| installation.accepts_release?(candidate) }
           raise Rollouts::Invalid, "The previous release is not registered or permitted by installation policy" unless previous
 
-          rollout = Rollouts.create!(release: previous, installations: [installation], requested_by: "user:#{actor.id}",
+          rollout = Rollouts.create!(release: previous, installations: [ installation ], requested_by: "user:#{actor.id}",
             canary_size: 1, batch_size: 1)
           Rollouts.start!(rollout)
           rollout
@@ -52,9 +52,9 @@ module Gatekeeper
         installation = target.gatekeeper_installation
         release = target.gatekeeper_rollout.gatekeeper_release
         operation.capability == "update_installation" && operation.gatekeeper_node_id == installation.gatekeeper_node_id &&
-          operation.parameters.to_h.values_at("target_id", "installation_id", "release_id") == [target.id, installation.id, release.id] &&
+          operation.parameters.to_h.values_at("target_id", "installation_id", "release_id") == [ target.id, installation.id, release.id ] &&
           saved.values_at("domain", "source_sha", "image", "target_id", "attempt") ==
-            [installation.domain, release.source_sha, release.image, target.id, target.attempts]
+            [ installation.domain, release.source_sha, release.image, target.id, target.attempts ]
       end
     end
   end

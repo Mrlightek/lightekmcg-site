@@ -19,7 +19,7 @@ module LightekWorkspace
       return unless claimed
 
       authorize!
-      folders = {"" => @run.folder}
+      folders = { "" => @run.folder }
       @run.archive.blob.open do |archive|
         DriveArchive.open(archive.path) do |zip, paths|
           @run.items.each_with_index do |item, index|
@@ -54,7 +54,7 @@ module LightekWorkspace
       parent = folders.fetch(parent_path)
       blob = nil
       if parent == false
-        result = ["conflict", nil, "Its parent folder could not be imported."]
+        result = [ "conflict", nil, "Its parent folder could not be imported." ]
       else
         bytes = DriveArchive.read(zip, entry) unless directory
         result = nil
@@ -83,14 +83,14 @@ module LightekWorkspace
       receipt = DriveArchive.receipt_for(@drive, @run.folder, path)
       if receipt.persisted?
         if receipt.entry && receipt.digest == digest
-          return ["duplicate", receipt.entry, "Already imported."]
+          return [ "duplicate", receipt.entry, "Already imported." ]
         end
-        return ["conflict", nil, "A previous import used this path with different content."]
+        return [ "conflict", nil, "A previous import used this path with different content." ]
       end
 
       existing = DriveArchive.child(@drive, parent, name)
       if existing == :ambiguous || (existing && (!directory || !existing.folder?))
-        return ["conflict", nil, "An existing entry occupies this path."]
+        return [ "conflict", nil, "An existing entry occupies this path." ]
       end
 
       if directory
@@ -112,7 +112,7 @@ module LightekWorkspace
         status = "imported"
       end
       receipt.update!(entry: entry, digest: digest)
-      [status, entry, detail]
+      [ status, entry, detail ]
     end
 
     def authorize!

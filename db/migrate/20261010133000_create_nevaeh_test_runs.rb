@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 class CreateNevaehTestRuns < ActiveRecord::Migration[8.0]
   def change
     create_table :nevaeh_test_runs do |t|
@@ -26,7 +27,7 @@ class CreateNevaehTestRuns < ActiveRecord::Migration[8.0]
       t.timestamps
     end
     add_index :nevaeh_test_runs, :run_id, unique: true
-    add_index :nevaeh_test_runs, [:capability_slug, :created_at]
+    add_index :nevaeh_test_runs, [ :capability_slug, :created_at ]
     add_index :nevaeh_test_runs, :marlon_ticket_id
     add_index :nevaeh_test_runs, :correlation_id
   end

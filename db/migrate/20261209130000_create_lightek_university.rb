@@ -15,8 +15,8 @@ class CreateLightekUniversity < ActiveRecord::Migration[8.0]
       t.jsonb :feedback
       t.jsonb :credential
       t.timestamps
-      t.index [:actor_id, :request_key], unique: true
-      t.index [:actor_id, :learner_type, :id], name: "idx_university_assessments_actor_learner"
+      t.index [ :actor_id, :request_key ], unique: true
+      t.index [ :actor_id, :learner_type, :id ], name: "idx_university_assessments_actor_learner"
       t.check_constraint "learner_type IN ('human', 'engine')", name: "university_assessments_learner_type"
     end
 
@@ -24,7 +24,7 @@ class CreateLightekUniversity < ActiveRecord::Migration[8.0]
       t.string :telemetry_sha256, null: false, limit: 64
       t.string :path, null: false, limit: 280
       t.binary :bytes, null: false
-      t.index [:telemetry_sha256, :path], unique: true
+      t.index [ :telemetry_sha256, :path ], unique: true
     end
 
     create_table :university_ledger_states, id: :string, primary_key: :name do |t|

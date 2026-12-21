@@ -6,8 +6,8 @@ class Dashboard::NevaehImprovementController < Dashboard::NevaehOnboardingContro
   def show
     @playbooks = NevaehResolutionPlaybook.where(operator: current_user).order(id: :desc).limit(40)
     @workflows = {
-      'agency_onboarding' => 'Paid agency onboarding',
-      'purchased_service' => 'Finding a purchased service'
+      "agency_onboarding" => "Paid agency onboarding",
+      "purchased_service" => "Finding a purchased service"
     }
     @agency_mail_ready = NevaehImprovement::Agency.available_for?(current_user)
     @latest_observations = NevaehResolutionObservation.where(operator: current_user).order(id: :desc).limit(25)
@@ -18,7 +18,7 @@ class Dashboard::NevaehImprovementController < Dashboard::NevaehOnboardingContro
     decision = params.require(:decision)
     return head :unprocessable_entity unless %w[approve decline].include?(decision)
 
-    NevaehImprovement::Cycle.new(current_user, revision.workflow).decide!(revision.id, approve: decision == 'approve')
-    redirect_to dashboard_nevaeh_improvement_path, notice: 'Playbook decision recorded.', status: :see_other
+    NevaehImprovement::Cycle.new(current_user, revision.workflow).decide!(revision.id, approve: decision == "approve")
+    redirect_to dashboard_nevaeh_improvement_path, notice: "Playbook decision recorded.", status: :see_other
   end
 end

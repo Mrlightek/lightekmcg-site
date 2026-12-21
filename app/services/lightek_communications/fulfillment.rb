@@ -169,7 +169,7 @@ module LightekCommunications
         format = key == :phone_number ? /\A\+[1-9][0-9]{7,14}\z/ : /\A[[:alnum:]][[:alnum:]_.:\/-]{0,119}\z/
         raise Invalid, "Enter a valid #{label.downcase}." unless format.match?(value)
 
-        [key, value]
+        [ key, value ]
       end
     end
 

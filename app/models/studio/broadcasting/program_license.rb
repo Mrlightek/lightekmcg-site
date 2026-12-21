@@ -78,12 +78,12 @@ module Studio
         return false if requested_platforms.blank? || requested_territories.blank?
 
         (requested_platforms - (platforms || MANAGED_PLATFORMS)).empty? &&
-          ((territories || ["WORLDWIDE"]).include?("WORLDWIDE") || (requested_territories - territories).empty?)
+          ((territories || [ "WORLDWIDE" ]).include?("WORLDWIDE") || (requested_territories - territories).empty?)
       end
 
       def broadcast_allowed?(start_time, finish_time, replay:, commercial:)
         permits?(start_time, finish_time, use: replay ? "replay" : "air") &&
-          allows_destination?(MANAGED_PLATFORMS, ["WORLDWIDE"]) &&
+          allows_destination?(MANAGED_PLATFORMS, [ "WORLDWIDE" ]) &&
           (!commercial || !scoped? || allows_use?("monetize"))
       end
 
@@ -95,14 +95,14 @@ module Studio
 
       def web_screening_allowed?
         now = Time.current
-        permits?(now, now, use: "stream") && allows_destination?(["web"], ["WORLDWIDE"])
+        permits?(now, now, use: "stream") && allows_destination?([ "web" ], [ "WORLDWIDE" ])
       end
 
       def scope_label
-        "#{(platforms || MANAGED_PLATFORMS).map { |key| PLATFORMS.fetch(key) }.join(', ')} · #{(territories || ['WORLDWIDE']).join(', ')}"
+        "#{(platforms || MANAGED_PLATFORMS).map { |key| PLATFORMS.fetch(key) }.join(', ')} · #{(territories || [ 'WORLDWIDE' ]).join(', ')}"
       end
 
-      def self.rights_label(rights) = (["Managed-channel airing"] + EXTRA_RIGHTS.values_at(*Array(rights)).compact).to_sentence
+      def self.rights_label(rights) = ([ "Managed-channel airing" ] + EXTRA_RIGHTS.values_at(*Array(rights)).compact).to_sentence
       def rights_label = self.class.rights_label(additional_rights)
 
       def permits?(starts_at, ends_at, use: "air")
@@ -125,7 +125,7 @@ module Studio
         unless starts_at && ends_at && ends_at.future? && source.licensee_site_id == licensor_site_id &&
             source.asset_id == asset_id && source.blob_id == blob_id && !source.imported? &&
             source.permits?(starts_at, ends_at, use: "syndicate") && (additional_rights - source.additional_rights).empty? &&
-            source.allows_destination?(platforms || MANAGED_PLATFORMS, territories || ["WORLDWIDE"]) &&
+            source.allows_destination?(platforms || MANAGED_PLATFORMS, territories || [ "WORLDWIDE" ]) &&
             (!source.scoped? || scoped?)
           errors.add(:parent_license, "must authorize these rights, the original media, and the full window")
         end

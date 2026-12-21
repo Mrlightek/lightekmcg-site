@@ -1,4 +1,4 @@
-require 'json'
+require "json"
 
 module ScreenplayEngine
   class BlenderExporter
@@ -30,14 +30,14 @@ module ScreenplayEngine
     def self.parse_set_objects(setting_text)
       nodes = []
       nodes << { type: "LIGHT", name: "Key_Light", light_type: "POINT", energy: 1000 }
-      nodes << { type: "CAMERA", name: "Main_Camera", location: [0, -5, 1.5], rotation: [1.57, 0, 0] }
+      nodes << { type: "CAMERA", name: "Main_Camera", location: [ 0, -5, 1.5 ], rotation: [ 1.57, 0, 0 ] }
 
       # Quick primitive generator based on text keywords
       if setting_text.include?("workbench") || setting_text.include?("furniture")
-        nodes << { type: "MESH", primitive: "CUBE", name: "Workbench_Placeholder", location: [0, 2, 0] }
+        nodes << { type: "MESH", primitive: "CUBE", name: "Workbench_Placeholder", location: [ 0, 2, 0 ] }
       end
       if setting_text.include?("conduits") || setting_text.include?("beams")
-        nodes << { type: "MESH", primitive: "CYLINDER", name: "Conduit_Pipe", location: [-2, 3, 1] }
+        nodes << { type: "MESH", primitive: "CYLINDER", name: "Conduit_Pipe", location: [ -2, 3, 1 ] }
       end
 
       nodes

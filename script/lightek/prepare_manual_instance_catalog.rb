@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "json"
 raise "Production runtime required" unless Rails.env.production?
 raise "Explicit manual-order authorization required" unless ENV["LIGHTEK_CREATE_MANUAL_PAID_ORDER"] == "1"
@@ -13,7 +14,7 @@ selected = if ENV["LIGHTEK_AUTO_VPS_PLAN"].present?
   plans.find { |plan| plan["id"] == ENV["LIGHTEK_AUTO_VPS_PLAN"] }
 else
   plans.select { |plan| plan["memory"].to_i >= 2048 && plan.dig("price", "monthly").to_f.positive? }
-    .min_by { |plan| [plan.dig("price", "monthly").to_f, plan["memory"].to_i] }
+    .min_by { |plan| [ plan.dig("price", "monthly").to_f, plan["memory"].to_i ] }
 end
 raise "No eligible Linode plan" unless selected
 cost = (selected.fetch("price").fetch("monthly").to_f * 100).round
@@ -37,7 +38,7 @@ ApplicationRecord.transaction do
   policy = ComputePolicy.find_or_create_by!(slug: "paid_instance") do |record|
     record.assign_attributes(name: "Paid application instance", purpose: "dedicated_application",
       preferred_provider: provider, monthly_cost_ceiling_cents: 2500,
-      automatic_approval_ceiling_cents: cost, allowed_regions: [region.fetch("id")], active: true)
+      automatic_approval_ceiling_cents: cost, allowed_regions: [ region.fetch("id") ], active: true)
   end
   plan = DymondBank::SubscriptionPlan.find_or_create_by!(slug: "lightek-managed-instance") do |record|
     record.assign_attributes(name: "Lightek Managed Application", price_monthly_cents: 2500, active: true)
@@ -52,8 +53,8 @@ ApplicationRecord.transaction do
 end
 # These four values are nonsecret deployment settings. The root release process
 # persists them alongside the application's existing production environment.
-settings = {"LIGHTEK_AUTO_VPS_MONTHLY_COST_CENTS" => cost.to_s,
+settings = { "LIGHTEK_AUTO_VPS_MONTHLY_COST_CENTS" => cost.to_s,
   "LIGHTEK_AUTO_VPS_REGION" => region.fetch("id"), "LIGHTEK_AUTO_VPS_PLAN" => selected.fetch("id"),
-  "LIGHTEK_AUTO_VPS_IMAGE" => image_id}
+  "LIGHTEK_AUTO_VPS_IMAGE" => image_id }
 File.write(Rails.root.join("tmp/manual_paid_vps_config.json"), JSON.generate(settings), mode: "w", perm: 0o600)
 puts "INSTANCE_CATALOG_READY plan=#{selected.fetch('id')} monthly_cost_cents=#{cost} allocation_created=false"

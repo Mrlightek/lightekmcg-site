@@ -12,23 +12,23 @@ class LightekMailSpamScannerTest < ActiveSupport::TestCase
   end
 
   test "valid clean scan passes while spam and malformed results fail closed" do
-    assert scan({"action" => "no action", "score" => 0.5})
-    assert_raises(LightekMail::SpamScanner::Rejected) { scan({"action" => "reject", "score" => 12}) }
-    assert_raises(LightekMail::SpamScanner::Rejected) { scan({"action" => "no action", "score" => 6}) }
+    assert scan({ "action" => "no action", "score" => 0.5 })
+    assert_raises(LightekMail::SpamScanner::Rejected) { scan({ "action" => "reject", "score" => 12 }) }
+    assert_raises(LightekMail::SpamScanner::Rejected) { scan({ "action" => "no action", "score" => 6 }) }
     assert_raises(LightekMail::SpamScanner::Unavailable) { scan("not-json") }
-    assert_raises(LightekMail::SpamScanner::Unavailable) { scan({"action" => "no action"}) }
-    assert_raises(LightekMail::SpamScanner::Unavailable) { scan({"action" => "unknown", "score" => 0}) }
+    assert_raises(LightekMail::SpamScanner::Unavailable) { scan({ "action" => "no action" }) }
+    assert_raises(LightekMail::SpamScanner::Unavailable) { scan({ "action" => "unknown", "score" => 0 }) }
   end
 
   test "temporary deferrals are not treated as abuse" do
-    assert_raises(LightekMail::SpamScanner::Unavailable) { scan({"action" => "soft reject", "score" => 0}) }
-    assert_raises(LightekMail::SpamScanner::Unavailable) { scan({"action" => "greylist", "score" => 4}) }
+    assert_raises(LightekMail::SpamScanner::Unavailable) { scan({ "action" => "soft reject", "score" => 0 }) }
+    assert_raises(LightekMail::SpamScanner::Unavailable) { scan({ "action" => "greylist", "score" => 4 }) }
   end
 
   test "scanner endpoint cannot target external hosts or forward credentials" do
     old = ENV["LIGHTEK_MAIL_RSPAMD_URL"]
     ENV["LIGHTEK_MAIL_RSPAMD_URL"] = "http://external.example.test/checkv2"
-    assert_raises(LightekMail::SpamScanner::Unavailable) { scan({"action" => "no action", "score" => 0}) }
+    assert_raises(LightekMail::SpamScanner::Unavailable) { scan({ "action" => "no action", "score" => 0 }) }
   ensure
     old.nil? ? ENV.delete("LIGHTEK_MAIL_RSPAMD_URL") : ENV["LIGHTEK_MAIL_RSPAMD_URL"] = old
   end

@@ -9,11 +9,11 @@ module LightekIdentity
         return
       end
       unless Mfa.enabled?(current_user)
-        return redirect_to(main_app.identity_security_path,alert: 'Enable an authenticator before accessing financial or security-sensitive features.')
+        return redirect_to(main_app.identity_security_path, alert: "Enable an authenticator before accessing financial or security-sensitive features.")
       end
       unless Mfa.fresh?(Current.session)
-        session[:mfa_pending] = {'user_id'=>current_user.id,'connection_id'=>Current.session.identity_connection_id,'expires_at'=>5.minutes.from_now.to_i}
-        return redirect_to(main_app.identity_challenge_path)
+        session[:mfa_pending] = { "user_id"=>current_user.id, "connection_id"=>Current.session.identity_connection_id, "expires_at"=>5.minutes.from_now.to_i }
+        redirect_to(main_app.identity_challenge_path)
       end
     end
   end

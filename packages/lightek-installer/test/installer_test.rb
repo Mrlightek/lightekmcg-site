@@ -28,7 +28,7 @@ class InstallerTest < Minitest::Test
     def bootstrap_owner!(state, password)
       raise "Missing setup password" if password.empty?
 
-      @commands << ["bootstrap", state.fetch("email")]
+      @commands << [ "bootstrap", state.fetch("email") ]
     end
   end
 
@@ -67,9 +67,9 @@ class InstallerTest < Minitest::Test
       compose = JSON.parse(File.binread(File.join(dir, "compose.json")))
       assert_equal 0o600, File.stat(state_path).mode & 0o777
       assert_equal IMAGE, compose.dig("services", "worker", "image")
-      assert_equal [integrations], compose.dig("services", "web", "env_file")
-      assert_equal [integrations], compose.dig("services", "worker", "env_file")
-      assert_equal ["127.0.0.1:3000:3000"], compose.dig("services", "web", "ports")
+      assert_equal [ integrations ], compose.dig("services", "web", "env_file")
+      assert_equal [ integrations ], compose.dig("services", "worker", "env_file")
+      assert_equal [ "127.0.0.1:3000:3000" ], compose.dig("services", "web", "ports")
       assert_nil compose.dig("services", "db", "ports")
       assert_nil compose.dig("services", "redis", "ports")
       assert_includes installation.commands, %w[run --rm --no-deps -T web bin/rails db:prepare]
@@ -85,7 +85,7 @@ class InstallerTest < Minitest::Test
   def test_managed_entry_point_uses_existing_purchase_page
     output = StringIO.new
     cli = LightekInstaller::CLI.new(output: output)
-    assert_equal 0, cli.run(["managed"])
+    assert_equal 0, cli.run([ "managed" ])
     assert_includes output.string, "https://lightekmcg.com/my/installations"
   end
 end

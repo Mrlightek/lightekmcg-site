@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 class PersistLightekStudioWorkspaces < ActiveRecord::Migration[8.0]
   def up
     add_column :studio_projects, :owner_id, :bigint unless column_exists?(:studio_projects, :owner_id)

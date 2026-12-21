@@ -9,13 +9,13 @@ module Gatekeeper
       payload = JSON.parse(request.raw_post.presence || "{}")
       project = if payload["project_id"].present?
                   GatekeeperProject.find(payload["project_id"])
-                else
+      else
                   GatekeeperProject.find_by!(name: payload.fetch("project_name", "lightekmcg-site"))
-                end
+      end
 
       operation = if payload["operation_id"].present?
                     GatekeeperOperation.find(payload["operation_id"])
-                  else
+      else
                     GatekeeperOperation.create!(
                       gatekeeper_node: project.gatekeeper_node,
                       gatekeeper_project: project,
@@ -25,7 +25,7 @@ module Gatekeeper
                       result: {},
                       status: "queued"
                     )
-                  end
+      end
 
       case payload["state"]
       when "started"

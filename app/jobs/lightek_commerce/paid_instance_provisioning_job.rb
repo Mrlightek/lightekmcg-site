@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module LightekCommerce
   class PaidInstanceProvisioningJob < ApplicationJob
     queue_as :default
@@ -42,7 +43,7 @@ module LightekCommerce
         end
         reservation = LightekReservations::Reservation.find_by(order_id: order.id)
         if reservation
-          return unless reservation.status == 'confirmed'
+          return unless reservation.status == "confirmed"
           if reservation.starts_at > Time.current
             self.class.set(wait_until: reservation.starts_at).perform_later(order.id)
             return

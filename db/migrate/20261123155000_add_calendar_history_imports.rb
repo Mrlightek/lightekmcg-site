@@ -1,7 +1,7 @@
 class AddCalendarHistoryImports < ActiveRecord::Migration[8.0]
   def change
     create_table :lightek_mail_calendar_history_events do |t|
-      t.references :account, null: false, foreign_key: {to_table: :lightek_mail_accounts}
+      t.references :account, null: false, foreign_key: { to_table: :lightek_mail_accounts }
       t.string :uid, null: false, limit: 255
       t.string :occurrence_key, null: false, default: "", limit: 32
       t.string :title, null: false, limit: 160
@@ -20,8 +20,8 @@ class AddCalendarHistoryImports < ActiveRecord::Migration[8.0]
       t.index %i[account_id starts_at], name: "idx_mail_history_calendar_dates"
     end
     create_table :lightek_mail_calendar_history_previews do |t|
-      t.references :account, null: false, foreign_key: {to_table: :lightek_mail_accounts}
-      t.references :team_mailbox, foreign_key: {to_table: :lightek_team_mail_migration_mailboxes}
+      t.references :account, null: false, foreign_key: { to_table: :lightek_mail_accounts }
+      t.references :team_mailbox, foreign_key: { to_table: :lightek_team_mail_migration_mailboxes }
       t.jsonb :events, null: false, default: []
       t.jsonb :issues, null: false, default: []
       t.datetime :expires_at, null: false

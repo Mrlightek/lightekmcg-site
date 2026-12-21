@@ -29,9 +29,9 @@ module ItServices
       handoff = ticket&.extra_fields.to_h.fetch("it_services_handoff", {})
       clearance = handoff.fetch("payment_clearance", {})
       handoff.values_at("state", "request_id", "reservation_id", "completed_by_id") ==
-        ["customer_confirmed", request.id, reservation.id, request.technician_id] &&
+        [ "customer_confirmed", request.id, reservation.id, request.technician_id ] &&
         clearance.values_at("source", "reservation_id", "order_id") ==
-          ["lightek_reservations", reservation.id, order.id]
+          [ "lightek_reservations", reservation.id, order.id ]
     end
 
     def self.recover!

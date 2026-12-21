@@ -9,6 +9,6 @@ class InstallationMailboxJob < ApplicationJob
     return if user.password_setup_required?
 
     installation = LightekTeam::Installation.new(user)
-    installation.request('installation/mail/provision') if installation.owner?
+    installation.request("installation/mail/provision") if installation.owner?
   end
 end

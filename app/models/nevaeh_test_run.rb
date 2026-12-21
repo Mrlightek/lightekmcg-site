@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 class NevaehTestRun < ApplicationRecord
   STATUSES = %w[passed failed].freeze
   validates :run_id, presence: true, uniqueness: true

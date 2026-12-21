@@ -54,18 +54,18 @@ module LightekDesign
     module_function
 
     def definitions
-      index_fields = {"heading" => "Headline", "intro" => "Introduction",
-        "cta_label" => "Consultation button label", "cta_url" => "Consultation or proposal URL"}
+      index_fields = { "heading" => "Headline", "intro" => "Introduction",
+        "cta_label" => "Consultation button label", "cta_url" => "Consultation or proposal URL" }
       [
-        {"kind" => INDEX_KIND, "fields" => fields(index_fields), "data" => INDEX_DATA.dup},
-        {"kind" => CASE_KIND, "fields" => fields(CASE_FIELDS), "data" => {}}
+        { "kind" => INDEX_KIND, "fields" => fields(index_fields), "data" => INDEX_DATA.dup },
+        { "kind" => CASE_KIND, "fields" => fields(CASE_FIELDS), "data" => {} }
       ]
     end
 
     def fields(labels)
       labels.map do |name, label|
-        {"name" => name, "label" => label,
-          "type" => %w[intro summary challenge approach outcome].include?(name) ? "textarea" : "text"}
+        { "name" => name, "label" => label,
+          "type" => %w[intro summary challenge approach outcome].include?(name) ? "textarea" : "text" }
       end
     end
 
@@ -112,7 +112,7 @@ module LightekDesign
         .order(:position, :id).group_by(&:page_id)
       selected.map do |page|
         data = data_by_page.fetch(page.id, []).first&.data.to_h
-        {page: page, data: data, category: data["category"].to_s.strip.presence || "Other"}
+        { page: page, data: data, category: data["category"].to_s.strip.presence || "Other" }
       end.partition { |project| enabled?(project[:data]["featured"]) }.flatten(1)
     end
 
@@ -125,9 +125,9 @@ module LightekDesign
     end
 
     def gallery_images(data)
-      [1, 2].filter_map do |position|
+      [ 1, 2 ].filter_map do |position|
         source = url(data["gallery_#{position}_url"], image: true)
-        [source, data["gallery_#{position}_alt"].to_s] if source
+        [ source, data["gallery_#{position}_alt"].to_s ] if source
       end
     end
 

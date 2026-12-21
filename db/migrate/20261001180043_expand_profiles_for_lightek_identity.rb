@@ -90,11 +90,11 @@ class ExpandProfilesForLightekIdentity < ActiveRecord::Migration[8.0]
     end
 
     add_index :profile_sections,
-              [:profile_id, :key],
+              [ :profile_id, :key ],
               unique: true
 
     add_index :profile_sections,
-              [:profile_id, :position]
+              [ :profile_id, :position ]
 
     # Backfilled profiles are "person" profiles by default.
     # Seed the My Space section structure without exposing private account data.

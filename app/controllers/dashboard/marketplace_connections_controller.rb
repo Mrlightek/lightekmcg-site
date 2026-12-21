@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 class Dashboard::MarketplaceConnectionsController < DymondDash::ApplicationController
   layout "dymond_dash/layouts/dymond_dash"
   before_action :require_marketplace_admin!

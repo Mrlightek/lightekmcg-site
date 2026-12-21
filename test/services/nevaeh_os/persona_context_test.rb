@@ -57,7 +57,7 @@ class NevaehPersonaContextTest < Minitest::Test
   private
 
   def with_model(content)
-    Tempfile.create(["nevaeh-persona", ".json"]) do |file|
+    Tempfile.create([ "nevaeh-persona", ".json" ]) do |file|
       file.write(content)
       file.flush
       yield file.path
@@ -66,21 +66,21 @@ class NevaehPersonaContextTest < Minitest::Test
 
   def model
     stages = NevaehOs::PersonaContext::STAGES.to_h do |id|
-      [id, {"status" => "approved", "defaults" => [{"direction" => "Consider who is affected."}],
-            "cultural_defaults" => [{"direction" => "Consider group impact."}]}]
+      [ id, { "status" => "approved", "defaults" => [ { "direction" => "Consider who is affected." } ],
+            "cultural_defaults" => [ { "direction" => "Consider group impact." } ] } ]
     end
-    houses = NevaehOs::PersonaContext::HOUSE_SIGNALS.keys.to_h { |id| [id, {"status" => "open"}] }
-    houses["7"] = {"status" => "approved", "name" => "Agreements", "direction" => "Keep the prior promise in view."}
-    houses["11"] = {"status" => "open", "direction" => "An unapproved preference."}
+    houses = NevaehOs::PersonaContext::HOUSE_SIGNALS.keys.to_h { |id| [ id, { "status" => "open" } ] }
+    houses["7"] = { "status" => "approved", "name" => "Agreements", "direction" => "Keep the prior promise in view." }
+    houses["11"] = { "status" => "open", "direction" => "An unapproved preference." }
     {
       "name" => "Nevaeh", "active_profile" => "blended_natal_chart",
-      "canon" => {"houses" => houses, "cognitive_loop" => stages},
+      "canon" => { "houses" => houses, "cognitive_loop" => stages },
       "identity_model" => {},
-      "operating_model" => {"policy_analysis" => {"steps" => [
-        {"name" => "Spot the Impact", "direction" => "Verify the proposal."}
-      ]}},
-      "baseline_profile" => {"direction" => "Historical version."},
-      "source" => {"library_file_id" => "libfile_unpublished_reference"},
+      "operating_model" => { "policy_analysis" => { "steps" => [
+        { "name" => "Spot the Impact", "direction" => "Verify the proposal." }
+      ] } },
+      "baseline_profile" => { "direction" => "Historical version." },
+      "source" => { "library_file_id" => "libfile_unpublished_reference" }
     }
   end
 end

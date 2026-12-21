@@ -53,7 +53,7 @@ Dir.mktmpdir("managed-voice-smoke-") do |fixture|
       next unless first.start_with?("REGISTER ")
       response = headers.grep(/\A(?:Via|From|To|CSeq|Call-ID|Contact):/i)
       received_register << first
-      carrier.send((["SIP/2.0 200 OK"] + response + ["Expires: 300", "Content-Length: 0", "", ""]).join("\r\n"),
+      carrier.send(([ "SIP/2.0 200 OK" ] + response + [ "Expires: 300", "Content-Length: 0", "", "" ]).join("\r\n"),
         0, source[3], source[1])
     end
   rescue IOError
@@ -61,13 +61,13 @@ Dir.mktmpdir("managed-voice-smoke-") do |fixture|
   end
 
   log = File.join(fixture, "asterisk.log")
-  pid = spawn("/usr/sbin/asterisk", "-C", config, "-f", "-vv", out: log, err: [:child, :out])
+  pid = spawn("/usr/sbin/asterisk", "-C", config, "-f", "-vv", out: log, err: [ :child, :out ])
   begin
     pbx_type.send(:remove_const, :DIRECTORY)
     pbx_type.const_set(:DIRECTORY, File.join(fixture, "lines"))
     pbx = pbx_type.new(42, { "host" => "fixture.voip.ms", "account" => "123456_fixture",
       "trunk_password" => "Lt7#{'0' * 24}", "device_password" => "Lt7#{'1' * 32}" })
-    pbx.define_singleton_method(:provider_addresses) { ["127.0.0.1"] }
+    pbx.define_singleton_method(:provider_addresses) { [ "127.0.0.1" ] }
     pbx.define_singleton_method(:replace!) do |path, contents|
       super(path, contents.gsub("fixture.voip.ms:5060", "127.0.0.1:#{carrier_port}").gsub("@fixture.voip.ms", "@127.0.0.1"))
     end

@@ -10,12 +10,12 @@ class LightekMailSendingControlsTest < ActiveSupport::TestCase
     LightekMail::Account.create!(user: user, domain: domain, address: "care@#{domain.name}", display_name: "Controls", enabled: true)
   end
 
-  def send_message(account, recipients: ["recipient@example.test"], key: nil)
-    LightekMail::Submission.create!(account: account, attributes: {to: recipients, subject: "A message", text: "Your requested update"}, idempotency_key: key)
+  def send_message(account, recipients: [ "recipient@example.test" ], key: nil)
+    LightekMail::Submission.create!(account: account, attributes: { to: recipients, subject: "A message", text: "Your requested update" }, idempotency_key: key)
   end
 
   def with_env(values)
-    old = values.keys.to_h { |key| [key, ENV[key]] }
+    old = values.keys.to_h { |key| [ key, ENV[key] ] }
     values.each { |key, value| ENV[key] = value.to_s }
     yield
   ensure
@@ -67,7 +67,7 @@ class LightekMailSendingControlsTest < ActiveSupport::TestCase
   test "server stop blocks submissions draft sends and queued SMTP attempts" do
     account = mailbox
     queued = send_message(account)
-    draft = LightekMail::Submission.create!(account: account, attributes: {to: "a@example.test", subject: "Draft", text: "Hello"}, draft: true)
+    draft = LightekMail::Submission.create!(account: account, attributes: { to: "a@example.test", subject: "Draft", text: "Hello" }, draft: true)
     LightekMail::SendingPolicy.find(1).update!(sending_enabled: false)
     assert_raises(LightekMail::Submission::Unavailable) { send_message(account) }
     assert_raises(LightekMail::Submission::Unavailable) { LightekMail::Submission.send_draft!(account, draft) }
@@ -88,17 +88,17 @@ class LightekMailSendingControlsTest < ActiveSupport::TestCase
   test "Cc Bcc and attachments are supported with full recipient accounting" do
     account = mailbox
     message = LightekMail::Submission.create!(account: account, attributes: {
-      to: ["to@example.test"], cc: ["copy@example.test"], bcc: ["blind@example.test"],
+      to: [ "to@example.test" ], cc: [ "copy@example.test" ], bcc: [ "blind@example.test" ],
       subject: "Update", text: "Hello",
-      attachments: [{"filename" => "note.txt", "content_type" => "text/plain", "data" => Base64.strict_encode64("Attached")}]
+      attachments: [ { "filename" => "note.txt", "content_type" => "text/plain", "data" => Base64.strict_encode64("Attached") } ]
     })
-    assert_equal ["copy@example.test"], message.cc_addresses
-    assert_equal ["blind@example.test"], message.bcc_addresses
+    assert_equal [ "copy@example.test" ], message.cc_addresses
+    assert_equal [ "blind@example.test" ], message.bcc_addresses
     assert_equal 3, LightekMail::SendReservation.find_by!(message_id: message.id).recipient_count
     assert_equal "Attached", message.attachments.first.download
     rendered = LightekMail::MessageMailer.outbound(message).message
-    assert_equal ["copy@example.test"], rendered.cc
-    assert_equal ["blind@example.test"], rendered.bcc
+    assert_equal [ "copy@example.test" ], rendered.cc
+    assert_equal [ "blind@example.test" ], rendered.bcc
     refute_match(/^Bcc:/i, rendered.encoded)
     assert_includes rendered.attachments["note.txt"].body.decoded, "Attached"
     mail = Mail.new(from: account.address, to: "to@example.test", cc: "copy@example.test", bcc: "blind@example.test", subject: "Update", body: "Hello")
@@ -113,16 +113,16 @@ class LightekMailSendingControlsTest < ActiveSupport::TestCase
       LightekMail::HttpsDelivery.new(token: "fixture-only").deliver!(mail)
     end
     body = JSON.parse(requests.first.body)
-    assert_equal ["copy@example.test"], body.fetch("cc")
-    assert_equal ["blind@example.test"], body.fetch("bcc")
+    assert_equal [ "copy@example.test" ], body.fetch("cc")
+    assert_equal [ "blind@example.test" ], body.fetch("bcc")
     assert_equal "Attached", Base64.strict_decode64(body.fetch("attachments").first.fetch("data"))
-    mail.smtp_envelope_to = ["elsewhere@example.test"]
+    mail.smtp_envelope_to = [ "elsewhere@example.test" ]
     assert_raises(ArgumentError) { LightekMail::HttpsDelivery.new(token: "fixture-only").deliver!(mail) }
   end
 
   test "conflicting idempotency requests do not change the accepted message" do
     account = mailbox
-    attributes = {to: ["first@example.test"], subject: "Original", text: "First body"}
+    attributes = { to: [ "first@example.test" ], subject: "Original", text: "First body" }
     original = LightekMail::Submission.create!(account: account, attributes: attributes, idempotency_key: "mail_replay_123")
     assert_equal original.id, LightekMail::Submission.create!(account: account, attributes: attributes, idempotency_key: "mail_replay_123").id
     assert_raises(ArgumentError) do
@@ -225,11 +225,11 @@ class LightekMailSendingControlsTest < ActiveSupport::TestCase
     account = mailbox
     account.update!(minute_limit: 1)
     send_message(account)
-    template = account.templates.create!(name: "Away", subject: "Away", document: {body: "Thanks {{name}}"})
+    template = account.templates.create!(name: "Away", subject: "Away", document: { body: "Thanks {{name}}" })
     account.update!(auto_reply_enabled: true, auto_template: template)
     mail = Mail.new(from: "sender@example.test", to: account.address, subject: "Hello", body: "Hello")
     mail.return_path = "sender@example.test"
-    LightekMail::Inbound.accept!(raw: mail.encoded, recipients: [account.address])
+    LightekMail::Inbound.accept!(raw: mail.encoded, recipients: [ account.address ])
     assert_equal 1, account.messages.where(direction: "inbound").count
     assert_equal 1, account.messages.where(direction: "outbound").count
     assert_equal 0, account.messages.where(state: "draft").count

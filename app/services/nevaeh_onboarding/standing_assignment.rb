@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require 'digest'
+require "digest"
 
 module NevaehOnboarding
   class StandingAssignment
@@ -10,14 +10,14 @@ module NevaehOnboarding
         order.deleted_at.nil? && order.purpose == LightekAgency::Trial::ORDER_PURPOSE &&
         order.status.in?(%w[paid fulfilled]) && order.fulfillment_reference == "agency-trial-#{trial.id}" &&
         order.site_id == trial.billing_site_id && order.hosting_owner_id == trial.prospect_id &&
-        trial.prospect.role == 'white_label' && trial.prospect.agency_id == trial.operator_id &&
+        trial.prospect.role == "white_label" && trial.prospect.agency_id == trial.operator_id &&
         LightekPeople::LifecycleAccess.active?(trial.prospect) && operator?(trial.operator)
 
       order
     end
 
     def self.operator?(user)
-      user&.role == 'super_admin' && LightekPeople::LifecycleAccess.active?(user)
+      user&.role == "super_admin" && LightekPeople::LifecycleAccess.active?(user)
     end
 
     def self.start!(trial)
@@ -27,10 +27,10 @@ module NevaehOnboarding
       trial.operator.with_lock do
         NevaehOnboardingCase.find_or_create_by!(order: order) do |entry|
           entry.assign_attributes(trial: trial, operator: trial.operator, paid_at: order.paid_at)
-          active = NevaehOnboardingPlaybook.find_by(operator: trial.operator, status: 'active')
+          active = NevaehOnboardingPlaybook.find_by(operator: trial.operator, status: "active")
           if active
             # Retain a concurrent comparison group for real-world rollback decisions.
-            cohort = Digest::SHA256.hexdigest("agency-onboarding:#{order.id}").to_i(16).even? ? 'candidate' : 'control'
+            cohort = Digest::SHA256.hexdigest("agency-onboarding:#{order.id}").to_i(16).even? ? "candidate" : "control"
             entry.assign_attributes(playbook: active, evaluation_cohort: cohort)
           end
         end
@@ -50,7 +50,7 @@ module NevaehOnboarding
         next if entry.closed_at?
         trial = entry.trial
         unless paid_order(trial)&.id == entry.order_id
-          entry.update!(closed_at: Time.current, blocker: 'eligibility_changed')
+          entry.update!(closed_at: Time.current, blocker: "eligibility_changed")
           next
         end
 
@@ -68,29 +68,29 @@ module NevaehOnboarding
         end
 
         reason = if !agency_ready
-          'agency_access_review'
+          "agency_access_review"
         elsif !entry.dashboard_at?
-          'waiting_for_dashboard'
+          "waiting_for_dashboard"
         elsif mailbox
-          'mailbox_unavailable'
+          "mailbox_unavailable"
         elsif !email_verified?(trial, prospect)
-          'email_verification_required'
+          "email_verification_required"
         elsif entry.mailbox_attempts < 3
-          'mailbox_retry_pending'
+          "mailbox_retry_pending"
         else
-          'mailbox_configuration'
+          "mailbox_configuration"
         end
         elapsed = Time.current - entry.paid_at
         due = case reason
-        when 'waiting_for_dashboard' then elapsed >= Improvement.escalation_hours(entry).hours
-        when 'mailbox_retry_pending' then false
+        when "waiting_for_dashboard" then elapsed >= Improvement.escalation_hours(entry).hours
+        when "mailbox_retry_pending" then false
         else true
         end
         entry.escalated_at = nil if !due || entry.blocker != reason
         entry.escalated_at ||= Time.current if due
-        entry.dashboard_escalated_at ||= entry.escalated_at if due && reason == 'waiting_for_dashboard'
+        entry.dashboard_escalated_at ||= entry.escalated_at if due && reason == "waiting_for_dashboard"
         entry.blocker = reason
-        if reason == 'waiting_for_dashboard' && elapsed >= 24.hours && !entry.followed_up_at?
+        if reason == "waiting_for_dashboard" && elapsed >= 24.hours && !entry.followed_up_at?
           remind!(entry, prospect)
         end
         entry.save!
@@ -108,12 +108,12 @@ module NevaehOnboarding
       return false unless prospect.email_address == trial.order.customer_email
 
       LightekAgency::TrialRequest.where(site_id: trial.billing_site_id, operator_id: trial.operator_id,
-        email_address: prospect.email_address).where('confirmed_at >= ?', trial.created_at - 1.day).exists?
+        email_address: prospect.email_address).where("confirmed_at >= ?", trial.created_at - 1.day).exists?
     end
 
     def self.branded_mailbox(prospect)
       LightekMail::Account.mailboxes.joins(:domain).find_by(user: prospect, brand_member: true,
-        lightek_mail_domains: {name: LightekEmailProvisioningService::DOMAIN})
+        lightek_mail_domains: { name: LightekEmailProvisioningService::DOMAIN })
     end
 
     def self.provision_mailbox(entry, trial, prospect)
@@ -132,8 +132,8 @@ module NevaehOnboarding
 
     def self.remind!(entry, prospect)
       DymondDash::Notification.find_or_create_by!(recipient: prospect, subject: entry.order,
-        category: 'system', title: 'Finish setting up your Lightek agency') do |notification|
-        notification.body = 'Open the Agency Dashboard to finish setting up your paid membership and branded mailbox.'
+        category: "system", title: "Finish setting up your Lightek agency") do |notification|
+        notification.body = "Open the Agency Dashboard to finish setting up your paid membership and branded mailbox."
         notification.url = Rails.application.routes.url_helpers.dashboard_agencies_path
       end
       entry.followed_up_at = Time.current

@@ -5,10 +5,10 @@ module LightekMail
       calendar = nil
       record.attachments.each do |file|
         if record.idempotency_key.to_s.start_with?(LightekWorkspace::ExternalInvitation::MESSAGE_PREFIX) &&
-            file.filename.to_s == 'meeting.ics' && file.content_type.start_with?('text/calendar')
+            file.filename.to_s == "meeting.ics" && file.content_type.start_with?("text/calendar")
           calendar = file.download
         else
-          attachments[file.filename.to_s] = {mime_type: file.content_type, content: file.download}
+          attachments[file.filename.to_s] = { mime_type: file.content_type, content: file.download }
         end
       end
       headers["Auto-Submitted"] = "auto-replied" if auto_reply
@@ -25,7 +25,7 @@ module LightekMail
       end
       if calendar
         method = calendar[/^METHOD:(REQUEST|CANCEL)\r?$/, 1]
-        outgoing.part(content_type: "text/calendar; method=#{method}; charset=UTF-8", content_disposition: 'inline',
+        outgoing.part(content_type: "text/calendar; method=#{method}; charset=UTF-8", content_disposition: "inline",
           body: calendar)
       end
       message.perform_deliveries = true

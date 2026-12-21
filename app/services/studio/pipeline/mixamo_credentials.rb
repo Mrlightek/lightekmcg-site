@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "uri"
 
 module Studio
@@ -28,8 +29,8 @@ module Studio
         end
 
         LightekVault::Service.store!(name: "Studio Mixamo account", slug: SLUG,
-          payload: {"email" => email, "password" => password}, provider: "mixamo", purpose: PURPOSE,
-          access_policy: {"consumers" => [CONSUMER], "purposes" => [PURPOSE]},
+          payload: { "email" => email, "password" => password }, provider: "mixamo", purpose: PURPOSE,
+          access_policy: { "consumers" => [ CONSUMER ], "purposes" => [ PURPOSE ] },
           requested_by: "user:#{user.id}")
       rescue LightekVault::MasterKey::ConfigurationError, LightekVault::Crypto::DecryptionError, ActiveRecord::RecordInvalid
         raise Unavailable, "Lightek Vault could not save the Mixamo connection."
@@ -41,7 +42,7 @@ module Studio
         email, password = payload.values_at("email", "password")
         return {} unless email.is_a?(String) && password.is_a?(String) && email.present? && password.present?
 
-        {"email" => email, "password" => password}
+        { "email" => email, "password" => password }
       rescue ActiveRecord::RecordNotFound, LightekVault::Service::AccessDenied,
              LightekVault::MasterKey::ConfigurationError, LightekVault::Crypto::DecryptionError
         # A previously authenticated worker profile can still serve this job.

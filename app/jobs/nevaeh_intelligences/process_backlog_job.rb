@@ -62,11 +62,11 @@ module NevaehIntelligences
         receipt["outcome"] = outcome if outcome
         receipt["completed_at"] = Time.current.iso8601(6) if state == "completed"
         receipts[job_id] = receipt
-        backlog["job_receipts"] = receipts.sort_by { |id, value| [value.fetch("received_at", ""), id] }.last(100).to_h
+        backlog["job_receipts"] = receipts.sort_by { |id, value| [ value.fetch("received_at", ""), id ] }.last(100).to_h
         fields["nevaeh_backlog"] = backlog
         ticket.update!(extra_fields: fields)
         if state == "completed"
-          ticket.log!(action: "nevaeh_backlog_job_completed", detail: {"job_id" => job_id, "outcome" => outcome}.to_json)
+          ticket.log!(action: "nevaeh_backlog_job_completed", detail: { "job_id" => job_id, "outcome" => outcome }.to_json)
         end
       end
     end

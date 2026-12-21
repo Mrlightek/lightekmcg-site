@@ -4,7 +4,6 @@ require "test_helper"
 
 class LightekSocialRelationshipIntelligenceTest <
       ActiveSupport::TestCase
-
   def setup
     @alice =
       create_user(

@@ -21,8 +21,8 @@ module NevaehOs
       end
       raise ArgumentError, "Nevaeh’s local model is unavailable. You can write and save the scene here." unless ENV["LLM_ENABLED"] == "true"
 
-      input = {scene: scene.name, direction: direction.strip, current_script: script}.compact
-      reply = Llm::Client.chat(messages: [{role: "user", content: JSON.generate(input)}],
+      input = { scene: scene.name, direction: direction.strip, current_script: script }.compact
+      reply = Llm::Client.chat(messages: [ { role: "user", content: JSON.generate(input) } ],
         system_prompt: INSTRUCTIONS, temperature: 0.35)
       draft = reply.content.to_s.strip
       unless reply.tool_calls.empty? && draft.length.between?(1, 12_000)

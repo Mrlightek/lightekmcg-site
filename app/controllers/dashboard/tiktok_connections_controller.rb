@@ -1,10 +1,11 @@
 # frozen_string_literal: true
+
 class Dashboard::TiktokConnectionsController < Dashboard::SettingsHomeController
   before_action :require_owned_site!, only: :start
 
   def start
     state = SecureRandom.urlsafe_base64(32)
-    session[:tiktok_oauth] = {state: state, site_id: @site.id, user_id: current_user.id, started_at: Time.current.to_i}
+    session[:tiktok_oauth] = { state: state, site_id: @site.id, user_id: current_user.id, started_at: Time.current.to_i }
     url = LightekMarketing::TiktokOauth.authorize_url(state: state, redirect_uri: callback_dashboard_tiktok_connection_url)
     redirect_to url, allow_other_host: true
   rescue LightekMarketing::TiktokOauth::Error, LightekVault::Service::AccessDenied => e

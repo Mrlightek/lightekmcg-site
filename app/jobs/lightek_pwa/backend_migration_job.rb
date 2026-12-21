@@ -6,7 +6,7 @@ module LightekPwa
       connection = ActiveRecord::Base.connection
       key = 9_173_000_000 + Integer(id)
       locked = connection.select_value("SELECT pg_try_advisory_lock(#{key})")
-      raise BackendMigration::Unavailable, 'Another migration worker is running' unless locked == true || locked == 't'
+      raise BackendMigration::Unavailable, "Another migration worker is running" unless locked == true || locked == "t"
       begin
         backend = MemberBackend.find(id)
         BackendMigration.new(backend).perform!

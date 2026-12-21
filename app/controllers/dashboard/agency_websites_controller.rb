@@ -54,7 +54,7 @@ class Dashboard::AgencyWebsitesController < ApplicationController
       bytes = upload.read(LightekDesign::ThemePackage::MAX_ARCHIVE_BYTES + 1)
       raise ArgumentError, "Choose a theme ZIP up to 6 MB." if bytes.bytesize > LightekDesign::ThemePackage::MAX_ARCHIVE_BYTES
 
-      receipt = remote!("stage", {name: name, request_key: key, package_base64: Base64.strict_encode64(bytes)})["release"]
+      receipt = remote!("stage", { name: name, request_key: key, package_base64: Base64.strict_encode64(bytes) })["release"]
       unless receipt.is_a?(Hash) && receipt["name"] == name.strip && receipt["status"] == "draft"
         raise LightekConnect::InstanceTransport::Unavailable, "Client application did not confirm staging."
       end
@@ -112,8 +112,8 @@ class Dashboard::AgencyWebsitesController < ApplicationController
     raise ArgumentError, "Reload this release before continuing." unless revision.to_s.match?(/\A[a-f0-9]{64}\z/)
 
     if @peer
-      receipt = remote!(action, {id: id, revision: revision})["release"]
-      status = {"deploy" => "deployed", "rollback" => "rolled_back", "review" => "draft"}.fetch(action)
+      receipt = remote!(action, { id: id, revision: revision })["release"]
+      status = { "deploy" => "deployed", "rollback" => "rolled_back", "review" => "draft" }.fetch(action)
       unless receipt.is_a?(Hash) && receipt["id"] == id && receipt["status"] == status &&
           (action == "review" || receipt["revision"] == revision)
         raise LightekConnect::InstanceTransport::Unavailable, "Client application did not confirm the release change."

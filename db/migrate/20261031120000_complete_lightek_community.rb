@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 class CompleteLightekCommunity < ActiveRecord::Migration[8.0]
   def change
     add_reference :communities, :owner_profile, foreign_key: { to_table: :profiles }

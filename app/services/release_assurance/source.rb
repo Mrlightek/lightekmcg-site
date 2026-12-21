@@ -71,7 +71,7 @@ module ReleaseAssurance
 
           output, status = git(dir, "merge-tree", "--write-tree", "--name-only", head, sha)
           if status.exitstatus == 1
-            return { base_sha: base, sources: sources, conflicts: [source.fetch("selector")] }
+            return { base_sha: base, sources: sources, conflicts: [ source.fetch("selector") ] }
           end
           tree = output.lines.first.to_s.strip
           raise Invalid, "Git could not calculate the candidate tree" unless status.success? && tree.match?(SHA)
@@ -138,7 +138,7 @@ module ReleaseAssurance
     end
 
     def fetch(dir, ref, depth: nil)
-      depth_option = depth ? ["--depth=#{depth}"] : []
+      depth_option = depth ? [ "--depth=#{depth}" ] : []
       git!(dir, "-c", "http.lowSpeedLimit=1024", "-c", "http.lowSpeedTime=30",
         "fetch", "--no-tags", *depth_option, "--", @origin, ref)
       git!(dir, "rev-parse", "--verify", "FETCH_HEAD^{commit}")
@@ -146,7 +146,7 @@ module ReleaseAssurance
 
     def ancestor?(dir, ancestor, descendant)
       _, status = git(dir, "merge-base", "--is-ancestor", ancestor, descendant)
-      raise Invalid, "Git could not check source ancestry" unless [0, 1].include?(status.exitstatus)
+      raise Invalid, "Git could not check source ancestry" unless [ 0, 1 ].include?(status.exitstatus)
       status.success?
     end
 
@@ -158,7 +158,7 @@ module ReleaseAssurance
 
     def git(dir, *arguments, env: {})
       output, _, status = Open3.capture3(IDENTITY.merge(env), "git", "-C", dir, *arguments)
-      [output, status]
+      [ output, status ]
     end
   end
 end

@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "net/http"
 require "json"
 require "uri"
@@ -21,7 +22,7 @@ module LightekMarketing
       TiktokTokenRefreshJob.perform_now(connection.id) if SocialVault.checkout!(connection: connection)["refresh_token"].present?
       credentials = SocialVault.checkout!(connection: connection)
       token = credentials.fetch("access_token")
-      response = request!(ENDPOINT, token, {source_info: {source: "PULL_FROM_URL", video_url: url}})
+      response = request!(ENDPOINT, token, { source_info: { source: "PULL_FROM_URL", video_url: url } })
       publish_id = response.dig("data", "publish_id")
       raise Invalid, "TikTok did not return a publish ID" if publish_id.blank?
       publish_id.to_s
@@ -31,7 +32,7 @@ module LightekMarketing
 
     def self.status!(connection:, publish_id:)
       token = SocialVault.checkout!(connection: connection).fetch("access_token")
-      result = request!(STATUS_ENDPOINT, token, {publish_id: publish_id})
+      result = request!(STATUS_ENDPOINT, token, { publish_id: publish_id })
       result.fetch("data")
     end
 
@@ -41,7 +42,7 @@ module LightekMarketing
     end
 
     def self.request!(uri, token, body)
-      req = Net::HTTP::Post.new(uri.request_uri, {"Authorization" => "Bearer #{token}", "Content-Type" => "application/json"})
+      req = Net::HTTP::Post.new(uri.request_uri, { "Authorization" => "Bearer #{token}", "Content-Type" => "application/json" })
       req.body = JSON.generate(body)
       response = Net::HTTP.start(uri.host, uri.port, use_ssl: true, open_timeout: 5, read_timeout: 20) { |http| http.request(req) }
       parsed = JSON.parse(response.body)

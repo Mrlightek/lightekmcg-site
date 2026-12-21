@@ -27,7 +27,7 @@ engine = User.create!(email_address: "university-engine-#{nonce}@example.test", 
 lab = LightekUniversity::Curriculum.default.fetch("LAB-PIPE-101-01")
 inputs = lab.data.fetch("inputs").to_h do |entry|
   path = entry.fetch("path")
-  [path, File.read(File.join(lab.root, path), encoding: "UTF-8")]
+  [ path, File.read(File.join(lab.root, path), encoding: "UTF-8") ]
 end
 before = LightekUniversity.ledger.verify.fetch("entries")
 human_args = { actor: human, lab_id: "LAB-PIPE-101-01", learner_type: "human", inputs: inputs, request_key: "lab-#{nonce}" }
@@ -43,7 +43,7 @@ timing["fps"] = 30
 invalid_inputs[timing_path] = JSON.generate(timing)
 failed_run = LightekUniversityHost::Submissions.enqueue!(**engine_args.merge(inputs: invalid_inputs, request_key: "failed-#{nonce}"))
 
-[human_run, engine_run, failed_run].each { |record| await_university(record) }
+[ human_run, engine_run, failed_run ].each { |record| await_university(record) }
 assert_university(human_run.credential.fetch("credential_id") != engine_run.credential.fetch("credential_id"), "human and engine credential IDs must differ")
 assert_university(human_run.feedback.dig("determinism", "passed"), "two-run hash check did not pass")
 assert_university(human_run.feedback.dig("branches", "could", 0, "status") == "unlocked", "passing lab did not unlock the extension")
@@ -54,7 +54,7 @@ reply = NevaehOs::Conversation.new(actor: engine).ask(text: "/university engine 
 assert_university(reply.dig("university_assessment", "id") == failed_run.id && reply.fetch("text").include?("should/"), "Nevaeh did not read the remediation")
 foreign = NevaehOs::University.reply(actor: engine, text: "/university status #{human_run.id}")
 assert_university(foreign["university_assessment"].nil?, "Nevaeh returned another account's receipt")
-[human_run, engine_run, failed_run].each do |record|
+[ human_run, engine_run, failed_run ].each do |record|
   evidence = LightekUniversityHost::EvidenceFile.find_by!(telemetry_sha256: record.telemetry_sha256, path: "telemetry.json")
   assert_university(LightekUniversity::Canonical.sha256(evidence.bytes) == record.telemetry_sha256, "persisted evidence hash mismatch")
 end

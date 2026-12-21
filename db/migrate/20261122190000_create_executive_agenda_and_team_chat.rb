@@ -16,8 +16,8 @@ class CreateExecutiveAgendaAndTeamChat < ActiveRecord::Migration[8.0]
     end
 
     create_table :lightek_team_channels do |t|
-      t.references :employer, null: false, foreign_key: {to_table: :users}, index: false
-      t.references :creator, null: false, foreign_key: {to_table: :users}
+      t.references :employer, null: false, foreign_key: { to_table: :users }, index: false
+      t.references :creator, null: false, foreign_key: { to_table: :users }
       t.string :name, null: false, limit: 60
       t.string :description, limit: 240
       t.boolean :private_channel, null: false, default: true
@@ -27,7 +27,7 @@ class CreateExecutiveAgendaAndTeamChat < ActiveRecord::Migration[8.0]
     end
 
     create_table :lightek_team_memberships do |t|
-      t.references :channel, null: false, foreign_key: {to_table: :lightek_team_channels}, index: false
+      t.references :channel, null: false, foreign_key: { to_table: :lightek_team_channels }, index: false
       t.references :user, null: false, foreign_key: true
       t.timestamps
 
@@ -35,9 +35,9 @@ class CreateExecutiveAgendaAndTeamChat < ActiveRecord::Migration[8.0]
     end
 
     create_table :lightek_team_messages do |t|
-      t.references :channel, null: false, foreign_key: {to_table: :lightek_team_channels}, index: false
-      t.references :author, null: false, foreign_key: {to_table: :users}
-      t.references :reply_to, foreign_key: {to_table: :lightek_team_messages}
+      t.references :channel, null: false, foreign_key: { to_table: :lightek_team_channels }, index: false
+      t.references :author, null: false, foreign_key: { to_table: :users }
+      t.references :reply_to, foreign_key: { to_table: :lightek_team_messages }
       t.text :body, null: false
       t.string :request_key, null: false, limit: 36
       t.timestamps

@@ -27,7 +27,7 @@ module LightekUniversityHost
 
     def with_ledger
       LedgerState.transaction do
-        LedgerState.insert_all([{ name: LEDGER, ledger_jsonl: "".b }], unique_by: :name, returning: false)
+        LedgerState.insert_all([ { name: LEDGER, ledger_jsonl: "".b } ], unique_by: :name, returning: false)
         row = LedgerState.lock.find(LEDGER)
         line, result = yield row.ledger_jsonl
         row.update!(ledger_jsonl: row.ledger_jsonl + line.b) if line

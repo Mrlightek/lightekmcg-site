@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module LightekPwa
   class Application < ApplicationRecord
     self.table_name = "lightek_pwa_applications"
@@ -7,13 +8,13 @@ module LightekPwa
     has_one_attached :logo
     has_one_attached :icon
     validates :site_id, uniqueness: true
-    validates :name, length: {maximum: 100}
-    validates :short_name, length: {maximum: 24}
-    validates :description, :welcome_message, length: {maximum: 3000}
-    validates :support_email, format: {with: URI::MailTo::EMAIL_REGEXP}, allow_blank: true
-    validates :theme_color, :background_color, format: {with: /\A#[0-9a-fA-F]{6}\z/}
-    validates :status, inclusion: {in: %w[published maintenance]}
-    validates :start_surface, inclusion: {in: SURFACES}
+    validates :name, length: { maximum: 100 }
+    validates :short_name, length: { maximum: 24 }
+    validates :description, :welcome_message, length: { maximum: 3000 }
+    validates :support_email, format: { with: URI::MailTo::EMAIL_REGEXP }, allow_blank: true
+    validates :theme_color, :background_color, format: { with: /\A#[0-9a-fA-F]{6}\z/ }
+    validates :status, inclusion: { in: %w[published maintenance] }
+    validates :start_surface, inclusion: { in: SURFACES }
     validate :valid_settings
     validate :valid_images
 
@@ -29,11 +30,11 @@ module LightekPwa
       attachment.attached? ? Rails.application.routes.url_helpers.rails_blob_path(attachment, only_path: true) : nil
     end
     def bootstrap_payload
-      {id: "site-#{site_id}", name: display_name, short_name: short_name.presence || display_name.first(24),
+      { id: "site-#{site_id}", name: display_name, short_name: short_name.presence || display_name.first(24),
         description: description, theme_color: theme_color, background_color: background_color,
         status: status, start_surface: start_surface, support_email: support_email,
         welcome_message: welcome_message, logo_url: image_path(:logo), icon_url: image_path(:icon),
-        manifest_url: "/api/lightek/pwa/manifest"}
+        manifest_url: "/api/lightek/pwa/manifest" }
     end
 
     private
@@ -75,7 +76,7 @@ module LightekPwa
       false
     end
     def valid_images
-      [logo, icon].each do |image|
+      [ logo, icon ].each do |image|
         next unless image.attached?
         errors.add(:base, "Brand images must be PNG, JPEG or WebP, up to 2 MB") unless
           %w[image/png image/jpeg image/webp].include?(image.blob.content_type) && image.blob.byte_size <= 2.megabytes

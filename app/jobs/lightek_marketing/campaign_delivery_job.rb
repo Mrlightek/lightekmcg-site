@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module LightekMarketing
   class CampaignDeliveryJob < ApplicationJob
     queue_as :default
@@ -9,8 +10,8 @@ module LightekMarketing
       campaign.with_lock do
         return unless delivery.status == "pending" && contact.subscribed_at? && !contact.unsubscribed_at?
         if campaign.has_attribute?(:content_review_required) && campaign.content_review_required? && (!campaign.content_approved? || delivery.content_digest != campaign.content_digest)
-          Rails.logger.warn({event: 'lightek.growth.delivery_content_changed', campaign_id: campaign.id, delivery_id: delivery.id, site_id: campaign.site_id}.to_json)
-          delivery.update!(status: 'failed', error_message: 'Approved campaign content changed before delivery. Review the campaign; do not silently resend new copy.')
+          Rails.logger.warn({ event: "lightek.growth.delivery_content_changed", campaign_id: campaign.id, delivery_id: delivery.id, site_id: campaign.site_id }.to_json)
+          delivery.update!(status: "failed", error_message: "Approved campaign content changed before delivery. Review the campaign; do not silently resend new copy.")
           return
         end
         return unless campaign.status == "ready" && campaign.channel == "email"
@@ -20,8 +21,8 @@ module LightekMarketing
           token: contact.signed_id(purpose: :marketing_unsubscribe),
           host: ENV.fetch("LIGHTEK_PUBLIC_HOST", "lightekmcg.com"), protocol: "https")
         message = LightekMail::Submission.create!(account: account,
-          attributes: {"to" => contact.email, "subject" => campaign.headline,
-            "text" => [campaign.message, campaign.cta_url, "Unsubscribe: #{unsubscribe_url}"].compact.join("\n\n")},
+          attributes: { "to" => contact.email, "subject" => campaign.headline,
+            "text" => [ campaign.message, campaign.cta_url, "Unsubscribe: #{unsubscribe_url}" ].compact.join("\n\n") },
           idempotency_key: "campaign_#{campaign.id}_contact_#{contact.id}")
         delivery.update!(status: "queued", mail_message: message)
       end

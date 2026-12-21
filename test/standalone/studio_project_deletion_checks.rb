@@ -23,7 +23,7 @@ class StudioProjectDeletionChecks < BroadcastControlTest
     assert StudioProject.exists?(@project.id)
   end
   def test_project_deletion_removes_owned_content_and_preserves_reusable_media_and_billing
-    @scene.scene_objects.create!(name: "Shape", object_type: "cube", definition: {"location" => [0, 0, 0]})
+    @scene.scene_objects.create!(name: "Shape", object_type: "cube", definition: { "location" => [ 0, 0, 0 ] })
     @scene.editor_source.attach(io: StringIO.new("source"), filename: "source.json", identify: false)
     op = operation
     artifact = op.artifacts.create!(kind: "video", filename: "export.mp4")
@@ -32,7 +32,7 @@ class StudioProjectDeletionChecks < BroadcastControlTest
     asset.file.attach(artifact.file.blob)
     billing = DymondBank::Transaction.create!(payable_type: "StudioOperation", payable_id: op.id, status: "succeeded")
     other = StudioProject.create!(owner: @bob, site: @other_site, name: "Other production")
-    @client.delete deletion_path, params: {confirmation: "delete"}, headers: html_headers
+    @client.delete deletion_path, params: { confirmation: "delete" }, headers: html_headers
     assert_equal 303, @client.response.status
     refute StudioProject.exists?(@project.id)
     refute StudioScene.exists?(@scene.id)
@@ -47,10 +47,10 @@ class StudioProjectDeletionChecks < BroadcastControlTest
   end
   def test_project_deletion_is_site_scoped_even_for_superadmin_and_denies_other_users
     foreign = StudioProject.create!(owner: @bob, site: @other_site, name: "Foreign")
-    @client.delete deletion_path(foreign), params: {confirmation: "delete"}, headers: html_headers
+    @client.delete deletion_path(foreign), params: { confirmation: "delete" }, headers: html_headers
     assert_equal 404, @client.response.status
-    @client.delete deletion_path, params: {confirmation: "delete"}, headers: html_headers(@bob)
-    assert_includes [403,404], @client.response.status
+    @client.delete deletion_path, params: { confirmation: "delete" }, headers: html_headers(@bob)
+    assert_includes [ 403, 404 ], @client.response.status
     assert StudioProject.exists?(@project.id)
     assert StudioProject.exists?(foreign.id)
   end
@@ -80,14 +80,14 @@ class StudioProjectDeletionChecks < BroadcastControlTest
     assert_equal 200, @client.response.status
     assert_includes @client.response.body, "/dashboard/studio-broadcasting/projects/#{@project.id}/delete?site_id=#{@site.id}"
     Dashboard::MediaStudioController.allow_forgery_protection = true
-    @client.delete deletion_path, params: {confirmation: "delete"}, headers: html_headers
-    assert_includes [403,422], @client.response.status
+    @client.delete deletion_path, params: { confirmation: "delete" }, headers: html_headers
+    assert_includes [ 403, 422 ], @client.response.status
     assert StudioProject.exists?(@project.id)
   end
   def test_project_deletion_existing_worker_uses_the_same_busy_guard
     operation("pending")
     assert_raises(ActiveRecord::RecordNotDestroyed) do
-      Studio::Workers::Workspace.perform("project_delete", {"user_id" => @alice.id, "site_id" => @site.id, "project_id" => @project.id})
+      Studio::Workers::Workspace.perform("project_delete", { "user_id" => @alice.id, "site_id" => @site.id, "project_id" => @project.id })
     end
     assert StudioProject.exists?(@project.id)
   end
@@ -99,5 +99,4 @@ class StudioProjectDeletionChecks < BroadcastControlTest
     @project.reload.destroy!
     refute StudioWorkstation.exists?(workstation.id)
   end
-
 end

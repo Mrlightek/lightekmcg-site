@@ -21,7 +21,7 @@ class Api::BroadcastAdExchangeController < Api::ReservationFederationController
     _, site = Studio::Advertising::Exchange.business!(@peer, params.require(:merchant_key))
     campaigns = Studio::Advertising::Campaign.joins(:network).where(studio_ad_networks: { peer_id: @peer.id, site_id: site.id })
     slots = Studio::Advertising::Placement.where(campaign: campaigns)
-    payments = Studio::Advertising::Payment.where(placement: slots).includes(placement: [:campaign, :airing]).order(id: :desc).limit(50)
+    payments = Studio::Advertising::Payment.where(placement: slots).includes(placement: [ :campaign, :airing ]).order(id: :desc).limit(50)
     render json: {
       site_id: site.id, payments: payments.map { |payment| {
         name: payment.placement.campaign.name, state: payment.state,

@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module DymondDash
   # Presentation templates: pick which one skins the public site (non-destructive —
   # only changes the look), and create/edit template value bundles.

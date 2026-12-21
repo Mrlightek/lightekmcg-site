@@ -101,18 +101,18 @@ module Gatekeeper
           slug = "application-launch-#{launch.id}"
           unless (launch.gatekeeper_node || request).metadata.to_h.fetch("website_deployments", {}).key?(domain)
             LightekVault::Service.store!(name: "Application #{launch.id}", slug: slug,
-              payload: {"owner_password" => SecureRandom.urlsafe_base64(36)}, provider: "lightek", purpose: "website_deploy",
-              access_policy: {"consumers" => [WebsiteDeployment::CONSUMER], "purposes" => ["website_deploy"]}, requested_by: actor.email_address)
+              payload: { "owner_password" => SecureRandom.urlsafe_base64(36) }, provider: "lightek", purpose: "website_deploy",
+              access_policy: { "consumers" => [ WebsiteDeployment::CONSUMER ], "purposes" => [ "website_deploy" ] }, requested_by: actor.email_address)
             site = WebsiteDeployment.configuration(owner: launch.owner, domain: domain, site_name: launch.name,
               headline: "Welcome", description: launch.name, certificate_email: launch.owner.email_address, credential_slug: slug)
             site["reservation_federation"] = config["reservation_federation"] if config["reservation_federation"]
-            policy_features = config.dig('managed_package', 'policy', 'features')
-            studio_disabled = %w[studio live].all? { |feature| policy_features&.dig(feature, 'enabled') == false }
-            site['install_studio'] = false if config['install_studio'] == false || studio_disabled
-            site['managed_package'] = config['managed_package'] if config['managed_package']
-            site['pwa_pool'] = config['pwa_pool'] if config['pwa_pool']
-            site['pwa_member'] = config['pwa_member'] if config['pwa_member']
-            site['demo_content'] = config['demo_content'] if config['demo_content']
+            policy_features = config.dig("managed_package", "policy", "features")
+            studio_disabled = %w[studio live].all? { |feature| policy_features&.dig(feature, "enabled") == false }
+            site["install_studio"] = false if config["install_studio"] == false || studio_disabled
+            site["managed_package"] = config["managed_package"] if config["managed_package"]
+            site["pwa_pool"] = config["pwa_pool"] if config["pwa_pool"]
+            site["pwa_member"] = config["pwa_member"] if config["pwa_member"]
+            site["demo_content"] = config["demo_content"] if config["demo_content"]
             WebsiteDeployment.register!(actor: actor, record: launch.gatekeeper_node || request, config: site)
           end
           external_dns = config["external_dns"] == true
@@ -144,15 +144,15 @@ module Gatekeeper
             federation = federation.merge("token" => federation_secret.fetch("token"))
           end
           operation = GatekeeperOperation.create!(gatekeeper_node: node, capability: "install_container_application",
-            requested_by: actor.email_address, status: "running", started_at: Time.current, parameters: {launch_id: launch.id, domain: domain})
+            requested_by: actor.email_address, status: "running", started_at: Time.current, parameters: { launch_id: launch.id, domain: domain })
           receipt = Fleet::Transport.run!(node: node, domain: domain, requested_by: actor.email_address,
             operation_id: operation.id, script_name: "install_container_application.py", registry: true,
-            payload: {domain: domain, launch_id: launch.id, image: config.fetch("image"),
+            payload: { domain: domain, launch_id: launch.id, image: config.fetch("image"),
               container_port: config.fetch("container_port"), rails_database: config.fetch("rails_database"), rails_worker: config.fetch("rails_worker", false),
               email: launch.owner.email_address, environment: secrets.fetch("environment", {}),
               lightek_application: config.fetch("lightek_application", false), name: launch.name, reservation_federation: federation,
-              demo_content: config['demo_content'], demo_content_digest: (LightekAgency::DemoContent.digest(config['demo_content']) if config['demo_content']), managed_package: config['managed_package'],
-              branding: launch.owner.account_branding_profile&.attributes&.slice("brand_name", "logo_url", "support_email", "accent_color")})
+              demo_content: config["demo_content"], demo_content_digest: (LightekAgency::DemoContent.digest(config["demo_content"]) if config["demo_content"]), managed_package: config["managed_package"],
+              branding: launch.owner.account_branding_profile&.attributes&.slice("brand_name", "logo_url", "support_email", "accent_color") })
           raise Access::Denied, "Container HTTPS verification failed" unless receipt["status"] == "succeeded" && receipt["domain"] == domain && receipt["image"] == config["image"]
           if config["lightek_application"]
             raise Access::Denied, "Lightek owner dashboard verification failed" unless Gatekeeper::WebsiteReadiness.verified?(receipt, domain: domain, owner_email: launch.owner.email_address)
@@ -162,7 +162,7 @@ module Gatekeeper
           node.with_lock do
             deployments = node.metadata.to_h.fetch("website_deployments", {}).merge(domain => {
               "owner_id" => launch.owner_id, "owner_email" => launch.owner.email_address,
-              "deployment_adapter" => "docker_compose", "fleet_config" => receipt["fleet_config"]})
+              "deployment_adapter" => "docker_compose", "fleet_config" => receipt["fleet_config"] })
             node.update!(status: "healthy", metadata: node.metadata.to_h.merge("website_deployments" => deployments, "website_deployment" => receipt,
               "website_deployment_receipts" => node.metadata.to_h.fetch("website_deployment_receipts", {}).merge(domain => receipt)))
           end

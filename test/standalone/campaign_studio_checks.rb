@@ -11,7 +11,7 @@ require File.join(ROOT, "app/controllers/dashboard/marketing_campaigns_controlle
 require File.join(ROOT, "app/services/studio/editors/document")
 require File.join(ROOT, "app/services/studio/editors/export")
 require File.join(ROOT, "app/controllers/dashboard/studio_editors_controller")
-Dashboard::StudioEditorsController.prepend_view_path(File.join(ROOT,"app/views"))
+Dashboard::StudioEditorsController.prepend_view_path(File.join(ROOT, "app/views"))
 Dashboard::StudioEditorsController.layout false
 Rails.application.routes.draw do
   # Use Rails' real blob redirect/disk routes for editor media acceptance.
@@ -48,7 +48,7 @@ class CampaignStudioChecks < StudioProductionTest
     scene = open_studio
     assert_equal @site.id, scene.studio_project.site_id
     assert_equal @alice.id, scene.studio_project.owner_id
-    assert_equal [1080, 1920], scene.settings.fetch("timeline").values_at("width", "height")
+    assert_equal [ 1080, 1920 ], scene.settings.fetch("timeline").values_at("width", "height")
     assert_equal @campaign.id, scene.settings["campaign_id"]
     assert_includes scene.settings.dig("workspace", "story", "scriptDraft"), "Meet the makers"
     assert_includes scene.settings.dig("workspace", "story", "scriptDraft"), "https://lightek.test/shop"
@@ -80,7 +80,7 @@ class CampaignStudioChecks < StudioProductionTest
   end
   def test_non_social_campaign_starts_landscape
     @campaign.update!(channel: "email")
-    assert_equal [1920, 1080], open_studio.settings.fetch("timeline").values_at("width", "height")
+    assert_equal [ 1920, 1080 ], open_studio.settings.fetch("timeline").values_at("width", "height")
   end
   def test_campaign_studio_http_requires_csrf_preserves_site_and_opens_real_native_workspace
     Dashboard::MarketingCampaignsController.allow_forgery_protection = true
@@ -107,7 +107,7 @@ class CampaignStudioChecks < StudioProductionTest
       folder = ENV.fetch("STUDIO_WORKSPACE_PREVIEW_DIR")
       FileUtils.mkdir_p(folder)
       File.write(File.join(folder, "workspace.html"), client.response.body)
-      File.write(File.join(folder, "context.json"), {site_id: @site.id, scene_id: scene.id, project: {id: scene.studio_project_id, name: scene.studio_project.name, productions: [], unassigned_scenes: [{id: scene.id, name: scene.name, settings: scene.settings, objects: [], lock_version: scene.lock_version}]}}.to_json)
+      File.write(File.join(folder, "context.json"), { site_id: @site.id, scene_id: scene.id, project: { id: scene.studio_project_id, name: scene.studio_project.name, productions: [], unassigned_scenes: [ { id: scene.id, name: scene.name, settings: scene.settings, objects: [], lock_version: scene.lock_version } ] } }.to_json)
     end
     client.post url, headers: headers
     assert_equal 422, client.response.status

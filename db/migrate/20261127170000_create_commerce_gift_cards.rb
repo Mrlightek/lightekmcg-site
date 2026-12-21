@@ -3,8 +3,8 @@
 class CreateCommerceGiftCards < ActiveRecord::Migration[8.0]
   def change
     create_table :lightek_commerce_gift_cards do |t|
-      t.references :site, null: false, foreign_key: {to_table: :dymond_site_sites}
-      t.references :purchase_order, null: false, index: {unique: true}, foreign_key: {to_table: :lightek_commerce_orders}
+      t.references :site, null: false, foreign_key: { to_table: :dymond_site_sites }
+      t.references :purchase_order, null: false, index: { unique: true }, foreign_key: { to_table: :lightek_commerce_orders }
       t.string :store_scope, null: false
       t.boolean :livemode, null: false
       t.string :code_digest, null: false
@@ -21,8 +21,8 @@ class CreateCommerceGiftCards < ActiveRecord::Migration[8.0]
     end
 
     create_table :lightek_commerce_gift_redemptions do |t|
-      t.references :order, null: false, index: {unique: true}, foreign_key: {to_table: :lightek_commerce_orders}
-      t.references :gift_card, null: false, foreign_key: {to_table: :lightek_commerce_gift_cards}
+      t.references :order, null: false, index: { unique: true }, foreign_key: { to_table: :lightek_commerce_orders }
+      t.references :gift_card, null: false, foreign_key: { to_table: :lightek_commerce_gift_cards }
       t.integer :amount_cents, null: false
       t.integer :cash_cents, null: false
       t.string :state, null: false, default: 'held'

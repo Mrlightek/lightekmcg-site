@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "test_helper"
 require "json"
 
@@ -12,7 +13,7 @@ class NevaehProjectTicketExecutionProofTest < ActiveSupport::TestCase
       name: "Studio Project Create", domain: "studio", intent_name: "create_studio_project",
       handler: "Studio::Workers::ProjectCreation", queue: "default", priority: 5,
       gatekeeper_capability: "studio.project.create",
-      event_types: ["studio.project.create.requested"], enabled: true
+      event_types: [ "studio.project.create.requested" ], enabled: true
     )
     capability.save!
 
@@ -21,7 +22,7 @@ class NevaehProjectTicketExecutionProofTest < ActiveSupport::TestCase
       name: "Create Studio project", target_model: "StudioProject",
       operation: "create", status: "published", execution_mode: "async",
       nevaeh_capability: capability,
-      instructions: {"action" => "create", "event_type" => "studio.project.create.requested"}
+      instructions: { "action" => "create", "event_type" => "studio.project.create.requested" }
     )
     intelligence.save!
 
@@ -50,7 +51,7 @@ class NevaehProjectTicketExecutionProofTest < ActiveSupport::TestCase
       raise "Unexpected handler" unless attributes.fetch(:handler) == "Studio::Workers::ProjectCreation"
       raise "Unexpected action" unless attributes.fetch(:args).first == "create"
       result = Studio::Workers::ProjectCreation.perform(*attributes.fetch(:args))
-      deliveries << {"work_item_id" => 777001, "result" => result, "correlation_id" => attributes.fetch(:correlation_id)}
+      deliveries << { "work_item_id" => 777001, "result" => result, "correlation_id" => attributes.fetch(:correlation_id) }
       Struct.new(:id).new(777001)
     end
     begin

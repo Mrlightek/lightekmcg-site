@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 class MarketingSubscriptionsController < ApplicationController
   allow_unauthenticated_access only: %i[create confirm unsubscribe]
   skip_authorization_check

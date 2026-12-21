@@ -45,6 +45,29 @@ class Maintenance(unittest.TestCase):
     def invoke(self,operation,engine=None):
         setup.main(argparse.Namespace(operation=operation,engine=engine,repair=False))
 
+    def test_startup_runs_without_rebuilding(self):
+        initial = dict(self.good,Bullet=dict(verified=False))
+        with patch.object(setup,"verify",side_effect=[initial,self.good]) as probe, \
+             patch.object(setup,"repair",return_value=[]) as repair, \
+             patch.object(setup,"install",side_effect=AssertionError):
+            self.invoke("startup")
+            self.assertEqual(probe.call_count,2)
+            repair.assert_called_once_with(self.p,{"Bullet"})
+            self.assertEqual(json.loads((self.root/"last-attempt.json").read_text())["operation"],"startup")
+
+    def test_startup_preserves_inactive_candidate_on_failure(self):
+        self.current.unlink()
+        checks = dict(self.good,OpenTimelineIO=dict(verified=False))
+        checks["Cycles Standalone"] = dict(verified=False)
+        setup.save_report(self.p/"verification.json",dict(architecture="x86_64",recipe=self.key,engines=checks))
+        with patch.object(setup,"verify",return_value=checks), \
+             patch.object(setup,"repair",return_value=[]) as repair, \
+             patch.object(setup,"install",side_effect=AssertionError), self.assertRaises(SystemExit):
+            self.invoke("startup")
+        repair.assert_called_once_with(self.p,{"OpenTimelineIO","Cycles Standalone"})
+        self.assertFalse(self.current.is_symlink())
+        self.assertTrue((self.p/"verification.json").is_file())
+
     def test_component_ownership(self):
         samples={}
         for name,entry in setup.TOOLS.items():

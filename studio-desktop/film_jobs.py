@@ -80,7 +80,8 @@ def launch(folder,args,stage=False,engine=None):
         if len(RUNNING)>=1:raise ValueError("One production render is already running. Finish or cancel it first.")
         lease=acquire_runtime()
         log=(folder/"worker.log").open("wb")
-        cmd=[sys.executable,str(ROOT/"film"/"stage_preview.py"),str(folder)] if stage else command()+args
+        worker=command()
+        cmd=[worker[0],str(ROOT/"film"/"stage_preview.py"),str(folder)] if stage else worker+args
         try:p=subprocess.Popen(cmd,stdout=log,stderr=log,cwd=ROOT,start_new_session=True)
         except Exception:
             lease.close();log.close();raise

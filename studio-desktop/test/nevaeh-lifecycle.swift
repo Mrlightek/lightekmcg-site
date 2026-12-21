@@ -1,0 +1,30 @@
+@main
+enum LifecycleTests {
+    static func main() {
+        let app = NevaehLifecycle()
+        precondition(!app.allows(.edit))
+        app.receive(.start)
+        app.receive(.filmPhase(.checking))
+        app.receive(.workspaceLoaded)
+        app.receive(.filmPhase(.repairing))
+        precondition(app.allows(.edit) && app.allows(.save))
+        precondition(!app.allows(.repair) && !app.allows(.filmRender))
+        app.receive(.filmFinished(success: false, complete: true))
+        precondition(app.film == .limited && app.allows(.repair))
+        app.receive(.filmPhase(.checking))
+        app.receive(.filmFinished(success: true, complete: false))
+        precondition(!app.allows(.filmRender))
+        app.receive(.filmPhase(.rollingBack))
+        app.receive(.filmPhase(.verifying))
+        app.receive(.filmFinished(success: true, complete: true))
+        precondition(app.allows(.filmRender))
+        app.receive(.workerFailed)
+        precondition(app.allows(.restartEditor) && app.allows(.diagnose) && !app.allows(.save))
+        app.receive(.retry)
+        app.receive(.workspaceLoaded)
+        precondition(app.allows(.filmRender))
+        app.receive(.stop)
+        app.receive(.start)
+        precondition(!app.running && !app.allows(.edit))
+    }
+}

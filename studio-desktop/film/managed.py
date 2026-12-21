@@ -12,6 +12,9 @@ _managed_defaults = {}
 
 def configure(prefix):
     prefix = prefix.resolve()
+    binary_dir = str(prefix/"bin")
+    if (prefix/"bin/python").is_file() and binary_dir not in os.environ.get("PATH","").split(os.pathsep):
+        os.environ["PATH"] = binary_dir + os.pathsep + os.environ.get("PATH","")
     defaults = {
         "LIGHTEK_FILM_PYTHON": prefix/"bin/python",
         "LIGHTEK_FILM_GEOMETRY": prefix/"bin/ltk-film-geometry",

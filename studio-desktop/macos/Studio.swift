@@ -3,7 +3,7 @@ import AppKit
 import WebKit
 import AVFoundation
 
-private func studioPython(_ env: inout [String: String]) -> String {
+private func studioPython(_ env: inout [String: String], independent: Bool = false) -> String {
     let fm = FileManager.default
     let root = fm.homeDirectoryForCurrentUser.appendingPathComponent(".lightek-studio/film-managed/current/bin")
     var candidates = [root.appendingPathComponent("python3").path]
@@ -11,6 +11,7 @@ private func studioPython(_ env: inout [String: String]) -> String {
        let path = try? String(contentsOf: resource, encoding: .utf8), path.hasPrefix("/") {
         candidates.append(path)
     }
+    if independent { candidates.reverse() }
     env.removeValue(forKey: "PYTHONHOME")
     env.removeValue(forKey: "PYTHONPATH")
     env["PYTHONDONTWRITEBYTECODE"] = "1"
@@ -43,6 +44,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
     private var intelligencePreferences: IntelligencePreferences?
 
     func applicationWillFinishLaunching(_ notification: Notification) {
+        nevaeh.receive(.start)
         let main = NSMenu()
         func menu(_ title: String) -> NSMenu {
             let item = NSMenuItem()
@@ -181,6 +183,16 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         addBlenderTools(["Apply Frame Rate"], to: finish)
 
         let nevaehMenu = menu("Nevaeh")
+        nevaehMenu.autoenablesItems = false
+        stateItem.isEnabled = false
+        nevaehMenu.addItem(stateItem)
+        nevaehMenu.addItem(withTitle: "App State and Capabilities…", action: #selector(showAppState(_:)), keyEquivalent: "").target = self
+        retryItem.action = #selector(retryEditor(_:))
+        retryItem.target = self
+        retryItem.isEnabled = false
+        nevaehMenu.addItem(retryItem)
+        nevaehMenu.addItem(withTitle: "Open Logs", action: #selector(openStudioLogs(_:)), keyEquivalent: "").target = self
+        nevaehMenu.addItem(.separator())
         nevaehMenu.addItem(withTitle: "Film Engine Maintenance…", action: #selector(openFilmMaintenance(_:)), keyEquivalent: "").target = self
 
         let cloudMenu = menu("Cloud")
@@ -193,7 +205,80 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         NSApp.mainMenu = main
     }
 
-    // Only a native menu action owns this panel. There is no WK message or project
+    private let nevaeh = NevaehLifecycle()
+    private let stateItem = NSMenuItem(title: "Starting", action: nil, keyEquivalent: "")
+    private let retryItem = NSMenuItem(title: "Retry Editor", action: nil, keyEquivalent: "")
+    private var editorGeneration = 0
+
+    private func transition(_ event: NevaehLifecycle.Event) {
+        nevaeh.receive(event)
+        let summary = nevaeh.summary
+        stateItem.title = summary
+        window?.subtitle = "Nevaeh · " + summary
+        retryItem.isEnabled = nevaeh.allows(.restartEditor)
+        if workspaceReady, let payload = javaScriptJSON(nevaeh.snapshot) {
+            webView?.evaluateJavaScript("window.lightekAppState = Object.freeze(\(payload)); window.dispatchEvent(new Event('lightek-app-state'))")
+        }
+    }
+
+    @objc private func showAppState(_ sender: Any?) {
+        let alert = NSAlert()
+        alert.messageText = "Nevaeh · " + nevaeh.summary
+        let capabilities = NevaehLifecycle.Capability.allCases.filter { nevaeh.allows($0) }.map { $0.label }
+        alert.informativeText = "Editor · \(nevaeh.editor.rawValue)\nFilm · \(nevaeh.film.rawValue)\n\nAvailable now\n" + capabilities.joined(separator: "  ·  ")
+        alert.addButton(withTitle: "Done")
+        alert.addButton(withTitle: "Film Maintenance")
+        if alert.runModal() == .alertSecondButtonReturn { openFilmMaintenance(nil) }
+    }
+
+    @objc private func openStudioLogs(_ sender: Any?) {
+        let logs = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs")
+        NSWorkspace.shared.open(logs)
+    }
+
+    @objc private func retryEditor(_ sender: Any?) {
+        guard nevaeh.allows(.restartEditor), let view = webView else { return }
+        transition(.retry)
+        launch(view)
+    }
+
+    private func editorFailure(_ message: String) {
+        guard nevaeh.running, nevaeh.editor != .recovery else { return }
+        editorGeneration += 1
+        workspaceReady = false
+        origin = nil
+        process?.terminationHandler = nil
+        if process?.isRunning == true { process?.terminate() }
+        process = nil
+        intelligencePreferences = nil
+        dismissStartupBrand()
+        transition(.workerFailed)
+        let alert = NSAlert()
+        alert.messageText = "Nevaeh · Editor recovery"
+        alert.informativeText = message + "\nYou can retry the editor or open maintenance from the Nevaeh menu."
+        alert.addButton(withTitle: "Retry Editor")
+        alert.addButton(withTitle: "Film Maintenance")
+        alert.addButton(withTitle: "Dismiss")
+        switch alert.runModal() {
+        case .alertFirstButtonReturn: retryEditor(nil)
+        case .alertSecondButtonReturn: openFilmMaintenance(nil)
+        default: break
+        }
+    }
+
+    func applicationDidBecomeActive(_ notification: Notification) { transition(.foreground) }
+    func applicationDidResignActive(_ notification: Notification) { transition(.background) }
+
+    private func startFilmServices() {
+        #if arch(x86_64)
+        guard !CommandLine.arguments.contains("--skip-film-startup") else { return }
+        prepareFilmPanel()
+        guard filmPanel != nil else { transition(.filmFinished(success: false, complete: false)); return }
+        runFilmTask(operation: "startup", selected: nil, title: "Startup checks")
+        #endif
+    }
+
+    // Startup and native menu actions own this panel. There is no WK message or project
     // API that accepts an installer path, command, URL or authorization flag.
     private var filmPanel: NSPanel?
     private var filmTask: Process?
@@ -204,10 +289,12 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
     private let filmOperations = ["diagnose", "repair", "rollback", "checkpoint"]
 
     @objc private func openFilmMaintenance(_ sender: Any?) {
-        if let panel = filmPanel {
-            panel.makeKeyAndOrderFront(nil)
-            return
-        }
+        prepareFilmPanel()
+        filmPanel?.makeKeyAndOrderFront(nil)
+    }
+
+    private func prepareFilmPanel() {
+        guard filmPanel == nil else { return }
         guard let url = Bundle.main.url(forResource: "engine_registry", withExtension: "json", subdirectory: "film"),
               let data = try? Data(contentsOf: url),
               let registry = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -261,7 +348,6 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         panel.contentView?.addSubview(filmStatus)
         filmPanel = panel
         panel.center()
-        panel.makeKeyAndOrderFront(nil)
     }
 
     private func filmBusy(_ busy: Bool) {
@@ -272,9 +358,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
 
     @objc private func performFilmMaintenance(_ sender: NSButton) {
         guard filmTask == nil, filmButtons.contains(where: { $0 === sender }),
-              filmOperations.indices.contains(sender.tag),
-              let script = Bundle.main.url(forResource: "install_intel", withExtension: "py", subdirectory: "film")
-        else { return }
+              filmOperations.indices.contains(sender.tag) else { return }
         let operation = filmOperations[sender.tag]
         let selected = filmPicker.indexOfSelectedItem > 0 ? filmPicker.titleOfSelectedItem : nil
         if operation == "checkpoint" || operation == "rollback" {
@@ -287,10 +371,22 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
             alert.addButton(withTitle: "Cancel")
             guard alert.runModal() == .alertFirstButtonReturn else { return }
         }
+        runFilmTask(operation: operation, selected: selected, title: sender.title)
+    }
+
+    private func runFilmTask(operation: String, selected: String?, title: String) {
+        guard filmTask == nil, nevaeh.allows(.diagnose) else { return }
+        guard let script = Bundle.main.url(forResource: "install_intel", withExtension: "py", subdirectory: "film") else {
+            transition(.filmFinished(success: false, complete: false))
+            filmStatus.stringValue = "Missing bundled film installer"
+            openFilmMaintenance(nil)
+            return
+        }
+        transition(.filmPhase(operation == "rollback" ? .rollingBack : .checking))
         var env = ["HOME": FileManager.default.homeDirectoryForCurrentUser.path,
                    "PATH": "/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin", "TMPDIR": NSTemporaryDirectory(),
                    "LANG": "en_US.UTF-8"]
-        let python = studioPython(&env)
+        let python = studioPython(&env, independent: true)
         let task = Process()
         var args = ["-I", "-B", "-u", script.path, "--operation", operation]
         if let name = selected, operation != "checkpoint" { args += ["--engine", name] }
@@ -302,22 +398,36 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         task.standardOutput = pipe
         task.standardError = pipe
         filmLog.string = ""
-        filmStatus.stringValue = "Running · " + sender.title
+        filmStatus.stringValue = "Running · " + title
         filmBusy(true)
         filmTask = task
         do { try task.run() } catch {
             filmLog.string = error.localizedDescription
             filmStatus.stringValue = "Unable to start maintenance"
+            transition(.filmFinished(success: false, complete: false))
+            filmPanel?.makeKeyAndOrderFront(nil)
             filmTask = nil
             filmBusy(false)
             return
         }
         DispatchQueue.global(qos: .utility).async {
+            var buffer = ""
             while true {
                 let bytes = pipe.fileHandleForReading.availableData
                 if bytes.isEmpty { break }
                 let text = String(decoding: bytes, as: UTF8.self)
+                buffer += text
+                let parts = buffer.components(separatedBy: "\n")
+                buffer = String((parts.last ?? "").suffix(256))
+                let phases = parts.dropLast().compactMap { line -> NevaehLifecycle.Film? in
+                    guard line.hasPrefix("STUDIO_PHASE ") else { return nil }
+                    return NevaehLifecycle.Film(rawValue: String(line.dropFirst(13)))
+                }
                 DispatchQueue.main.async {
+                    let activePhases: [NevaehLifecycle.Film] = [.checking, .repairing, .verifying, .provisioning, .rollingBack]
+                    for phase in phases where activePhases.contains(phase) {
+                        self.transition(.filmPhase(phase))
+                    }
                     let view = self.filmLog
                     view.textStorage?.append(NSAttributedString(string: text, attributes: [.foregroundColor: NSColor.textColor]))
                     if let store = view.textStorage, store.length > 100000 {
@@ -328,9 +438,12 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
             }
             task.waitUntilExit()
             DispatchQueue.main.async {
-                self.filmStatus.stringValue = task.terminationStatus == 0 ? "Completed · " + sender.title : "Needs attention · See details above"
+                self.filmStatus.stringValue = task.terminationStatus == 0 ? "Completed · " + title : "Needs attention · See details above"
                 self.filmTask = nil
                 self.filmBusy(false)
+                let success = task.terminationStatus == 0
+                self.transition(.filmFinished(success: success, complete: operation != "diagnose" || selected == nil))
+                if !success && operation == "startup" { self.openFilmMaintenance(nil) }
             }
         }
     }
@@ -550,6 +663,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         launch(webView)
+        startFilmServices()
     }
 
     private func showStartupBrand(in content: NSView) {
@@ -647,21 +761,26 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        guard let url = webView.url, let server = origin, url.host == server.host,
+              url.port == server.port, url.scheme == server.scheme else { return }
         workspaceReady = true
+        transition(.workspaceLoaded)
         finishStartupWhenReady()
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-        if startupView != nil { showError("Studio could not load its local workspace: \(error.localizedDescription)") }
+        if !workspaceReady && (error as NSError).code != NSURLErrorCancelled { editorFailure("Studio could not load its local workspace: \(error.localizedDescription)") }
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-        if startupView != nil { showError("Studio could not load its local workspace: \(error.localizedDescription)") }
+        if !workspaceReady && (error as NSError).code != NSURLErrorCancelled { editorFailure("Studio could not load its local workspace: \(error.localizedDescription)") }
     }
 
     private func launch(_ webView: WKWebView) {
+        editorGeneration += 1
+        let generation = editorGeneration
         guard let script = Bundle.main.url(forResource: "studio", withExtension: "py") else {
-            showError("The Studio runtime is missing from this application.")
+            editorFailure("The Studio runtime is missing from this application.")
             return
         }
         let worker = Process()
@@ -669,7 +788,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         worker.executableURL = URL(fileURLWithPath: "/usr/bin/env")
         var env = ProcessInfo.processInfo.environment
         env["PATH"] = "/usr/local/bin:/usr/bin:/bin:/opt/homebrew/bin:" + (env["PATH"] ?? "")
-        worker.arguments = [studioPython(&env), script.path, "--no-browser"]
+        worker.arguments = [studioPython(&env, independent: true), script.path, "--no-browser"]
         env.removeValue(forKey: "LIGHTEK_STORYBOARD_TOKEN")
         worker.environment = env
         worker.standardOutput = stream
@@ -679,11 +798,21 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
            let handle = try? FileHandle(forWritingTo: log) {
             worker.standardError = handle
         }
+        worker.terminationHandler = { [weak self] finished in
+            DispatchQueue.main.async {
+                guard let owner = self, owner.process === finished, owner.editorGeneration == generation else { return }
+                owner.editorFailure("The workspace process stopped. Check the Studio startup log.")
+            }
+        }
         do {
             try worker.run()
             process = worker
+            DispatchQueue.main.asyncAfter(deadline: .now() + 60) { [weak self] in
+                guard let owner = self, owner.editorGeneration == generation, !owner.workspaceReady else { return }
+                owner.editorFailure("The editor did not respond within 60 seconds.")
+            }
         } catch {
-            showError(error.localizedDescription)
+            editorFailure(error.localizedDescription)
             return
         }
         DispatchQueue.global(qos: .userInitiated).async {
@@ -696,11 +825,12 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
             }
             let url = String(data: line, encoding: .utf8).flatMap(URL.init(string:))
             DispatchQueue.main.async {
+                guard self.editorGeneration == generation, self.process === worker else { return }
                 if let url = url, url.host == "127.0.0.1", url.scheme == "http" {
                     self.origin = url
                     webView.load(URLRequest(url: url))
                 } else {
-                    self.showError("Studio backend failed to start. Check \(log.path) for the error.")
+                    self.editorFailure("Studio backend failed to start. Check \(log.path) for the error.")
                 }
             }
         }
@@ -742,6 +872,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         metalStage?.hide()
+        editorFailure("The editor web process stopped.")
     }
 
     @objc private func windowDidResize(_ notification: Notification) {
@@ -989,6 +1120,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
     func applicationWillTerminate(_ notification: Notification) {
+        transition(.stop)
         discardMusicRecording()
         dismissStartupBrand()
         corpusProcess?.interrupt()

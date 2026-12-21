@@ -340,9 +340,9 @@ def main(args):
         restore(old)
     prefix, failed = (None, set()) if args.repair else resume_candidate(key, old)
     if operation != "build":
-        if prefix != old and (operation != "repair" or engine):
+        if prefix != old and (operation not in ("repair","startup") or engine):
             raise SystemExit("No compatible active runtime. Run Repair with All engines.")
-        if prefix is None and CURRENT.is_symlink():
+        if prefix is None and CURRENT.is_symlink() and operation != "startup":
             raise SystemExit("Incompatible active runtime. Check the installed Studio version.")
         if prefix != old:
             print("Provisioning the managed runtime from the bundled recipe.",flush=True)
@@ -352,6 +352,7 @@ def main(args):
     new = prefix != old
     os.environ["PATH"] = str(prefix/"bin")+os.pathsep+os.environ["PATH"]
     if fresh:
+        print("STUDIO_PHASE provisioning", flush=True)
         install(prefix)
     configure(prefix)
     steps = []
@@ -374,6 +375,7 @@ def main(args):
             raise SystemExit("No saved checkpoint. Use Repair & Verify to create a verified baseline.")
         failed = set(selected)
     elif not failed:
+        print("STUDIO_PHASE checking",flush=True)
         print("Checking all registered engines…",flush=True)
         checks = verify(prefix/"bin/python")
         failed = {n for n in ENGINES if not checks[n]["verified"]}
@@ -393,8 +395,10 @@ def main(args):
                 checkpoints.apply(prefix,engine,key)
                 steps = [dict(adapter="rollback",engines=list(selected))]
             else:
+                print("STUDIO_PHASE repairing",flush=True)
                 print("Repairing:",", ".join(sorted(failed)),flush=True)
                 steps = repair(prefix,failed)
+            print("STUDIO_PHASE verifying", flush=True)
             print("Verifying all engines after maintenance…",flush=True)
             configure(prefix)
             checks = verify(prefix/"bin/python")
@@ -417,6 +421,7 @@ def main(args):
             link.replace(CURRENT)
     except BaseException:
         if rollback:
+            print("STUDIO_PHASE rollingBack",flush=True)
             restore(prefix)
             print("Changes reverted. The pre-maintenance runtime is back in place.", flush=True)
         raise
@@ -433,10 +438,10 @@ if __name__ == "__main__":
     parser.add_argument("--strict",action="store_true")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--repair",action="store_true")
-    modes.add_argument("--operation",choices=("diagnose","repair","rollback","checkpoint"),default="build")
+    modes.add_argument("--operation",choices=("startup","diagnose","repair","rollback","checkpoint"),default="build")
     parser.add_argument("--engine",choices=ENGINES)
     args = parser.parse_args()
-    if args.engine and args.operation in ("build","checkpoint"):
+    if args.engine and args.operation in ("build","startup","checkpoint"):
         parser.error("This operation requires all engines")
     try:
         with acquire_runtime(exclusive=True):

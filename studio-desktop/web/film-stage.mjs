@@ -71,7 +71,7 @@ export function mountFilmStage({host,send,record,document:doc,flush,open,current
     message.textContent='Saved revision '+project.revision;
   }
   button('Save scene',save);
-  button('Bake gravity on selected set object',async()=>{
+  const gravityButton=button('Bake gravity on selected set object',async()=>{
     await save();const r=await send({action:'filmBakePhysics',project:project.id,revision:project.revision,object:objects.value});
     project=r.project;working=r.document;Object.assign(s,working.filmScene);
     if(current()?.id===project.id)await open(r);
@@ -109,8 +109,25 @@ export function mountFilmStage({host,send,record,document:doc,flush,open,current
       for(const file of ['preview.png','master.exr','materials.mtlx','timeline.otio',...(mode==='clip'?['master.mp4']:[])]) button('Save '+file,async()=>download(file,await artifact(file)),actions);
     }finally{busy=false;}
   }
-  button('Render frame',()=>render('still'));
-  button('Render MP4',()=>render('clip'));
+  const stillButton=button('Render frame',()=>render('still'));
+  const clipButton=button('Render MP4',()=>render('clip'));
+  const readiness=element('p');
+  readiness.setAttribute('role','status');
+  shell.append(readiness);
+  function reflectReadiness(){
+    const state=window.lightekAppState;
+    if(!state)return;
+    const ready=state.capabilities.includes('filmRender');
+    stillButton.disabled=clipButton.disabled=gravityButton.disabled=!ready;
+    readiness.hidden=ready;
+    readiness.textContent=ready?'':state.summary+' · Editing is available. Open Nevaeh → Film Engine Maintenance for details.';
+  }
+  reflectReadiness();
+  const updateState=()=>{
+    if(!shell.isConnected){window.removeEventListener('lightek-app-state',updateState);return;}
+    reflectReadiness();
+  };
+  window.addEventListener('lightek-app-state',updateState);
   button('Cancel render',async()=>{if(job&&busy)await send({action:'filmCancel',job:job.job});});
   const verifyButton=button('Test film engines',async()=>{
     verifyButton.disabled=true;

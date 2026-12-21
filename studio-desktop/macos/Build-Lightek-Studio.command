@@ -91,7 +91,7 @@ cat > "$ltk_app/Contents/Info.plist" <<'PLIST'
 PLIST
 ltk_arch="$(uname -m)"
 ltk_executable="$ltk_app/Contents/MacOS/LightekStudio"
-ltk_sources=(macos/Studio.swift macos/IntelligencePreferences.swift macos/MetalStage.swift macos/MetalMeshRenderer.swift macos/ViewportPerformance.swift macos/AssetReader.swift macos/PortraitFit.swift macos/VoiceRack.swift macos/StoryboardModel.swift macos/CloudOutbox.swift macos/LightekCloudBridge.swift)
+ltk_sources=(macos/Studio.swift macos/NevaehLifecycle.swift macos/IntelligencePreferences.swift macos/MetalStage.swift macos/MetalMeshRenderer.swift macos/ViewportPerformance.swift macos/AssetReader.swift macos/PortraitFit.swift macos/VoiceRack.swift macos/StoryboardModel.swift macos/CloudOutbox.swift macos/LightekCloudBridge.swift)
 ltk_sdk="$(xcrun --sdk macosx --show-sdk-version)"
 if [ "${ltk_sdk%%.*}" -ge 12 ]; then
   ltk_sources+=(-D LIGHTEK_PERSON_SEGMENTATION)
@@ -121,28 +121,39 @@ for arch in "${ltk_arches[@]}"; do
 done
 ltk_managed="$HOME/.lightek-studio/film-managed/current/bin"
 ltk_python="$(python3 -c 'import sys; print(sys.executable)')"
-# On Intel every source build, including packaging, verifies the full runtime.
+# A normal desktop launch provisions in the background. Packaging can preflight
+# without opening the app. Only an explicit release gate rejects partial film setup.
+ltk_launch_args=()
 if [[ "$ltk_film" == no ]]; then
   if "$ltk_strict" || [[ ${#ltk_repair[@]} -gt 0 ]]; then
     echo "Cannot combine --skip-film with --require-all or --repair-film" >&2
     exit 2
   fi
+  ltk_launch_args=(--skip-film-startup)
 elif [[ "$ltk_arch" == x86_64 || "$ltk_film" == yes || "$ltk_strict" == true ]]; then
-  ltk_verify=true
-  ltk_repair+=(--strict)
-  if ! python3 -B "$ltk_app/Contents/Resources/film/install_intel.py" "${ltk_repair[@]}"; then
-    echo "Film verification incomplete. Keeping the installed application." >&2
-    exit 1
+  if "$ltk_strict" || "$ltk_build_only" || [[ "$ltk_film" == yes ]]; then
+    if "$ltk_strict"; then ltk_verify=true; fi
+    ltk_repair+=(--strict)
+    if ! python3 -B "$ltk_app/Contents/Resources/film/install_intel.py" "${ltk_repair[@]}"; then
+      if "$ltk_strict"; then
+        echo "Release verification failed. Keeping the installed application." >&2
+        exit 1
+      fi
+      echo "Film setup incomplete. Nevaeh can resume it inside Studio." >&2
+    fi
+  else
+    echo "Nevaeh will verify and repair film engines when Studio opens."
   fi
 fi
-if [[ -x "$ltk_managed/python3" ]]; then
+# Keep the editor and recovery panel independent of the runtime they may replace.
+if ! "$ltk_python" -B macos/check_backend.py "$ltk_app/Contents/Resources"; then
+  [[ -x "$ltk_managed/python3" ]] || exit 1
   ltk_python="$ltk_managed/python3"
-  export PATH="$ltk_managed:$PATH"
+  "$ltk_python" -B macos/check_backend.py "$ltk_app/Contents/Resources"
 fi
 if ! "$ltk_universal"; then
   printf '%s' "$ltk_python" > "$ltk_app/Contents/Resources/build-python.txt"
 fi
-"$ltk_python" -B macos/check_backend.py "$ltk_app/Contents/Resources"
 codesign --force --sign - "$ltk_app"
 codesign --verify --strict "$ltk_app"
 
@@ -164,7 +175,11 @@ if ! mv "$ltk_app" "$ltk_destination"; then
   exit 1
 fi
 
-if ! "$ltk_build_only" && ! open -n "$ltk_destination"; then
+ltk_open_args=(-n "$ltk_destination")
+if [[ ${#ltk_launch_args[@]} -gt 0 ]]; then
+  ltk_open_args+=(--args "${ltk_launch_args[@]}")
+fi
+if ! "$ltk_build_only" && ! open "${ltk_open_args[@]}"; then
   printf 'Launch Services could not open the verified app bundle. Starting Studio directly.\n' >&2
-  "$ltk_destination/Contents/MacOS/LightekStudio"
+  "$ltk_destination/Contents/MacOS/LightekStudio" ${ltk_launch_args[@]+"${ltk_launch_args[@]}"}
 fi

@@ -34,24 +34,25 @@ class Setup(unittest.TestCase):
 
     def test_intel_default(self):
         build = (ROOT/"macos/Build-Lightek-Studio.command").read_text()
-        block = build[build.index("# On Intel every"):build.index('if [[ -x "$ltk_managed')]
-        for mode in ("true","false"):
-            script = """set -eu
-ltk_film=auto
+        block = build[build.index("# A normal desktop launch"):build.index("# Keep the editor")]
+        script = """set -eu
 ltk_arch=x86_64
 ltk_app=/tmp/example
 ltk_verify=false
-ltk_strict=false
 ltk_repair=()
 python3() { echo "$@"; return "$status"; }
-""" + block + 'echo "$ltk_verify"'
+""" + block + 'echo "metal=$ltk_verify"'
+        for mode, strict, film, calls in [
+                ("false","false","auto",False), ("true","false","auto",True),
+                ("false","true","auto",True), ("false","false","no",False),
+                ("false","false","yes",True)]:
             for status in (0,1):
-                result = subprocess.run(["bash","-c",script], text=True, capture_output=True,
-                    env=dict(os.environ,ltk_build_only=mode,status=str(status)))
-                self.assertEqual(result.returncode,status)
-                self.assertIn("install_intel.py --strict",result.stdout)
-                if not status:
-                    self.assertTrue(result.stdout.strip().endswith("true"))
+                result = subprocess.run(["bash","-c",script],text=True,capture_output=True,
+                    env=dict(os.environ,ltk_film=film,ltk_strict=strict,ltk_build_only=mode,status=str(status)))
+                self.assertEqual(result.returncode,status if strict=="true" else 0,result.stderr)
+                self.assertEqual("install_intel.py --strict" in result.stdout,calls)
+                if result.returncode==0:
+                    self.assertIn("metal="+strict,result.stdout)
 
     def test_timeline_retry(self):
         def response(ok):

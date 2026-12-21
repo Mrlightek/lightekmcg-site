@@ -110,10 +110,12 @@ def encode_clip(out,duration,score=None):
     args+=["-t",str(duration),"-c:v","libx264","-crf","19","-pix_fmt","yuv420p","-movflags","+faststart",str(out/"master.mp4")]
     subprocess.run(args,check=True,timeout=120)
 
-def render(doc,out,width,height,spp,mode,*,publish=True):
+def render(doc,out,width,height,spp,mode,*,publish=True,step=1):
+    if step not in (1,2,3,4,6) or (step!=1 and (publish or mode!='clip')):
+        raise ValueError('Held frames require an episode clip.')
     if doc.get("filmScene",{}).get("renderer")in ("cycles-host","cycles"):
         from film.cycles_runtime import render as hosted
-        return hosted(doc,out,width,height,spp,mode,publish=publish)
+        return hosted(doc,out,width,height,spp,mode,publish=publish,step=step)
     np,oiio,exr,ocio,mx,otio,mi=modules()
     import drjit as dr
     mi.set_variant("llvm_ad_rgb")
@@ -289,7 +291,7 @@ def render(doc,out,width,height,spp,mode,*,publish=True):
     processor=ocio.Config.CreateRaw().getProcessor(transform).getDefaultCPUProcessor()
     dn=denoiser(np)
     started=time.monotonic()
-    fps=24; frames=round(doc["duration"]*fps) if mode=="clip" else 1
+    fps=24//step; frames=math.ceil(round(doc["duration"]*24)/step) if mode=="clip" else 1
     try:
         base["sensor"]=camera(0 if mode=="clip" else .5)
         rendered=mi.load_dict(base)
@@ -297,7 +299,7 @@ def render(doc,out,width,height,spp,mode,*,publish=True):
         for i in range(frames):
             t=i/max(1,frames-1) if mode=="clip" else .5
             if dynamic:
-                seconds=i/24 if mode=="clip" else doc["duration"]*.5
+                seconds=i/fps if mode=="clip" else doc["duration"]*.5
                 poses=sample(doc["stage3d"],seconds)
                 for o,names,cloth in dynamic:
                     o=poses[o["id"]]
@@ -324,13 +326,13 @@ def render(doc,out,width,height,spp,mode,*,publish=True):
                     if o.get("filmMotion"):
                         name="obj_"+o["id"]
                         if name in animated_boxes:
-                            v=box_points(o,i/24)
+                            v=box_points(o,i/fps)
                             parameters[name+".vertex_positions"]=mi.Float(v.astype(np.float32).flatten())
                             parameters[name+".vertex_normals"]=mi.Float(normals(v,animated_boxes[name]).flatten())
                             continue
                         key=name+".to_world"
                         if key not in parameters:raise RuntimeError("This physical geometry cannot be animated by the renderer.")
-                        parameters[key]=mi.Transform4f(object_transform(o,i/24))
+                        parameters[key]=mi.Transform4f(object_transform(o,i/fps))
                 parameters.update()
             linear=np.array(mi.render(rendered,spp=spp,seed=37),dtype=np.float32)
             if not np.isfinite(linear).all():raise RuntimeError("Renderer produced invalid radiance")
@@ -354,7 +356,7 @@ def render(doc,out,width,height,spp,mode,*,publish=True):
     clip=otio.schema.Clip(name=next(shot["name"] for shot in doc["shots"] if shot["id"]==s["shot"]),source_range=otio.opentime.TimeRange(otio.opentime.RationalTime(0,fps),otio.opentime.RationalTime(frames,fps)))
     clip.media_reference=otio.schema.ExternalReference(target_url="master.mp4" if mode=="clip" else "preview.png")
     track.append(clip);timeline.tracks.append(track);otio.adapters.write_to_file(timeline,str(out/"timeline.otio"))
-    if mode=="clip":encode_clip(out,doc["duration"],assets[s["score"]] if "score" in s else None)
+    if mode=="clip" and step==1:encode_clip(out,doc["duration"],assets[s["score"]] if "score" in s else None)
     receipt={"renderer":"Mitsuba "+mi.__version__+" (CPU/LLVM)","width":width,"height":height,"fps":fps,"frames":frames,"samples":spp,"seconds":round(time.monotonic()-started,2),"denoiser":"OIDN" if dn else None,"stageBinding":bool(s.get("stageBinding")),"skinnedCharacters":sum(o["kind"]=="character" for o,_,_ in dynamic),"clothBodies":len(cloths),"clothSolvers":[type(c).__name__ for c in cloths],"volume":bool(s.get("filmAtmosphere",{}).get("density")),"engines":inventory() if publish else {},"openvdb":volume_receipt}
     if publish:
         (out/"receipt.pending").write_text(json.dumps(receipt,indent=2));(out/"receipt.pending").replace(out/"receipt.json")

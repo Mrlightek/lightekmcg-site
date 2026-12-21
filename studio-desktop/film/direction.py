@@ -57,7 +57,7 @@ def register(capability, definitions):
     for name, entry in TOOLS.items():
         bind(name, entry["probe"])
 
-    @capability("nevaeh.produce3D","Create a 3D cast, choreograph and render a saved screenplay as an editable episode.")
+    @capability("nevaeh.produce3D","Direct a 1080p episode with anatomical characters, facial acting, dialogue and editable LOM shots.")
     def production(ctx):
         from film.episode import plan
         return film_jobs.direct(ctx["engine"],ctx["row"],plan(ctx,production3D=True),dict(mode="clip",production3D=True))

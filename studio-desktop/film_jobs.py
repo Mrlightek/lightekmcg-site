@@ -107,7 +107,7 @@ def launch(folder,args,stage=False,engine=None,direction=False):
         RUNNING[folder.name]=p
     def finish():
         try:
-            rc=p.wait(timeout=3600)
+            rc=p.wait(timeout=86400 if direction and metadata(folder).get("task",{}).get("production3D") else 3600)
             if rc==0 and direction and engine and (folder/"production.ready").is_file():
                 from film.episode import publish_3d
                 publish_3d(engine,folder,metadata(folder))

@@ -32,6 +32,35 @@ export function episodePlan(script,title,production3D=false){
     drafts.set(id,brief);
     return ['','@'+a,id,'','@'+b,id,'','@'+a,id,''].join('\n');
   });
+  const designs=Object.create(null);
+  let animationFPS=24,samples=16;
+  const bookends={};
+  if(production3D){
+    for(const line of source.split(/\r?\n/)){
+      if(/^\s*\[\[SAMPLES\b/i.test(line)){
+        const quality=line.trim().match(/^\[\[SAMPLES (4|8|16|32|64)\]\]$/i);
+        if(!quality)throw Error('Choose 4, 8, 16, 32 or 64 samples per pixel.');
+        samples=Number(quality[1]);
+      }
+      const card=line.trim().match(/^\[\[(PROLOGUE|EPILOGUE) (.+?)\]\]$/i);
+      if(card){
+        if(card[2].length>220)throw Error('Keep bookend narration below 220 characters.');
+        bookends[card[1].toLowerCase()]=card[2];
+      }
+      if(/^\s*\[\[ANIMATION\b/i.test(line)){
+        const fps=line.trim().match(/^\[\[ANIMATION (4|6|8|12|24)\]\]$/i);
+        if(!fps)throw Error('Choose 4, 6, 8, 12 or 24 animation frames per second.');
+        animationFPS=Number(fps[1]);
+      }
+      if(!/^\s*\[\[CAST\b/i.test(line))continue;
+      const row=line.trim().match(/^\[\[CAST (.+?)\]\]$/i);
+      const [name,age,hair,face,complexion,wardrobe,...extra]=(row?.[1]||'').split('|').map(x=>x.trim());
+      if(!name||extra.length||!age||!(Number(age)>=0&&Number(age)<=1)||!['wrap','coils'].includes(hair)||
+          !['rounded','angular','balanced'].includes(face)||!['warm','deep'].includes(complexion)||
+          !['indigo','terracotta'].includes(wardrobe))throw Error('Invalid anatomical CAST cue.');
+      designs[speakerKey(name)]={age:Number(age),hair,face,complexion,wardrobe};
+    }
+  }
   const parsed=parseScreenplay(source);
   if(!parsed.scenes.length)throw Error('Start each scene with an INT. or EXT. heading.');
   if(parsed.scenes.length>358)throw Error('Leave room for opening and closing titles within 360 clips.');
@@ -45,6 +74,7 @@ export function episodePlan(script,title,production3D=false){
       roles.add(cue.speaker);
     }
   }
+  if(production3D)for(const name of Object.keys(designs))roles.add(name);
   for(const scene of parsed.scenes){
     const cast=new Set(scene.dialogue.map(d=>d.speaker));
     for(const action of scene.actions){
@@ -52,10 +82,17 @@ export function episodePlan(script,title,production3D=false){
       for(const name of roles)if(words.includes(' '+name+' '))cast.add(name);
       const match=action.match(/^([\p{Lu}][\p{L}'-]*)\s+(?:walks|runs|enters|crosses|waves|nods|dances|exits)\b/u);
       if(match)cast.add(speakerKey(match[1]));
+      if(production3D){
+        const solo=action.match(/^([\p{Lu}][\p{L}'-]*)\s+(?:steps|smiles|reaches)\b/u);
+        if(solo)cast.add(speakerKey(solo[1]));
+      }
     }
     if(cast.size>8)throw Error('Stage up to eight characters in '+scene.heading+'.');
     scene.cast=[...cast];
     scene.recipe=location(scene.heading);
+    if(production3D){
+      scene.designs=designs;
+    }
   }
-  return {title:(parsed.title||title).slice(0,100),scenes:parsed.scenes};
+  return {...(production3D?{animationFPS,samples,bookends:Object.keys(bookends).length?bookends:null}:{}),title:(parsed.title||title).slice(0,100),scenes:parsed.scenes};
 }

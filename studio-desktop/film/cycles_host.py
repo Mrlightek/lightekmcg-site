@@ -80,6 +80,13 @@ for frame in range(p['frames']):
     for id,ob in objects.items():
         data=poses[id][frame];arr=np.column_stack((data[:,0],-data[:,2],data[:,1])).astype(np.float32).flatten()
         ob.data.vertices.foreach_set('co',arr);ob.data.update()
+    if p.get('linearPass'):
+        scene.render.image_settings.file_format='OPEN_EXR'
+        scene.render.filepath=str(out/('linear-%04d.exr'%frame))
+        bpy.ops.render.render(write_still=True)
+        if frame==p['frames']//2:shutil.copyfile(scene.render.filepath,out/'master.exr')
+        print(json.dumps(dict(frame=frame+1,frames=p['frames'])),flush=True)
+        continue
     filepath=out/('frame-%04d.png'%frame);scene.render.filepath=str(filepath);bpy.ops.render.render(write_still=True)
     if frame==p['frames']//2:
         shutil.copyfile(filepath,out/'preview.png');scene.render.image_settings.file_format='OPEN_EXR';bpy.data.images['Render Result'].save_render(str(out/'master.exr'),scene=scene);scene.render.image_settings.file_format='PNG'

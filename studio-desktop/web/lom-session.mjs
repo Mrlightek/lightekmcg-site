@@ -213,6 +213,10 @@ export function installObjectBrowser({send,produceEpisode,desktopRender,canEncod
       const cast=[...snapshot.document.actors,...(snapshot.document.stage3d?.objects??[]).filter(o=>o.kind==='character'&&!o.rig?.materials?.every(m=>m.traceUnlit))];
       if(cast.length)controls.append(btn('Character styles',()=>stylePanel(cast)));
       if(produceEpisode&&snapshot.document.planning?.script?.trim()){
+        controls.append(btn('Nevaeh · 1080p 3D production',async()=>{
+          await flush();
+          await composition(true,null,'nevaeh.produce3D');
+        }));
         controls.append(btn('Nevaeh · Produce episode',async()=>{
           await flush();
           const r=await send({action:'intelligenceRun',project:snapshot.project.id,
@@ -381,7 +385,7 @@ export function installObjectBrowser({send,produceEpisode,desktopRender,canEncod
     });
     detail.replaceChildren(btn('Back to objects',objects),el('h3','Character styles'),form,plan,preview);
   }
-  async function composition(fresh=false,program=null){
+  async function composition(fresh=false,program=null,capability=null){
     const mode=fresh?'new':'update';
     const pin={project:selected.id,commit:selected.head};
     const state=fresh?{project:selected,program:`func Variation() {
@@ -607,7 +611,8 @@ export function installObjectBrowser({send,produceEpisode,desktopRender,canEncod
           b.title=item.description;matches.append(b);
         }
       };
-      choose(entries.find(e=>e.selector===(fresh?'nevaeh.directFilm':'nevaeh.production'))??entries[0]);
+      choose(entries.find(e=>e.selector===(capability??(fresh?'nevaeh.directFilm':'nevaeh.production')))??entries[0]);
+      if(capability)pane.open=true;
       pane.append(el('summary','Nevaeh · Intelligence registry'),el('small','Run on saved revision '+revision),
         pick,hint,expr,grant,matches,btn('Run Kaiso expression',async()=>{
           out.textContent='';
@@ -643,6 +648,10 @@ export function installObjectBrowser({send,produceEpisode,desktopRender,canEncod
           out.textContent=runs.map(r=>r.created+' UTC · r'+r.revision+' · '+r.selector+' · '+r.result_digest.slice(0,12)).join('\n')||'No saved runs.';
         }),outputs,out);
       side.append(pane);
+      if(capability){
+        pane.append(el('p','Full HD · 24 fps. CPU rendering can take hours. Use [[ANIMATION 6]] and [[SAMPLES 4]] on separate screenplay lines for a faster motion test. Reopen this revision’s Execution history to check the job.'));
+        pane.scrollIntoView({block:'nearest'});
+      }
     }
     for(const [key,m] of Object.entries(help.methods).sort(([a],[b])=>a.localeCompare(b))){
       if(selected.kind==='Editorial.Sequence'&&!m.sequence)continue;

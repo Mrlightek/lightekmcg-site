@@ -128,7 +128,7 @@ export function validateStage3D(stage,duration=60) {
         [object.jointRolls,object.jointYaws].some(values=>values!==undefined&&(!values||typeof values!=='object'||Array.isArray(values)||
           Object.entries(values).some(([key,v])=>!/^\d+$/.test(key)||!finite(Number(key),0,r.nodes.length-1)||!finite(v,-180,180))))||
         (object.materialStyles!==undefined&&(!object.materialStyles||typeof object.materialStyles!=='object'||Array.isArray(object.materialStyles)||
-          Object.entries(object.materialStyles).some(([key,v])=>!/^\d+$/.test(key)||!r.materials[key]||!['skin','hair','standard'].includes(v)))))
+          Object.entries(object.materialStyles).some(([key,v])=>!/^\d+$/.test(key)||!r.materials[key]||!['skin','hair','standard','cotton'].includes(v)))))
         throw new Error('Invalid character performance cue.');
     }
     if(object.kind==='mesh'){

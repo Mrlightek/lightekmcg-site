@@ -1,7 +1,7 @@
 """Optional local Cycles hosted renderer. Scene authoring/evaluation remains LOM.
 This is deliberately not advertised as the standalone Cycles binary.
 """
-import os,json,sys,subprocess,time,base64,re
+import math,os,json,sys,subprocess,time,base64,re
 from pathlib import Path
 import numpy as np
 from film_scene import validate,decode_asset,req
@@ -21,7 +21,9 @@ def inventory():
         return {'status':'available','version':result.stdout.splitlines()[0],'provider':'optional hosted Cycles; not standalone'}
     except (OSError,RuntimeError,subprocess.TimeoutExpired) as e:return {'status':'unavailable','reason':str(e)}
 
-def render(doc,out,width,height,spp,mode,*,publish=True):
+def render(doc,out,width,height,spp,mode,*,publish=True,step=1):
+    if step not in (1,2,3,4,6) or (step!=1 and (publish or mode!='clip')):
+        raise ValueError('Held frames require an episode clip.')
     standalone=doc.get("filmScene",{}).get("renderer")=="cycles"
     from film import cycles_standalone
     import film_binding,film.native_worker as common
@@ -38,8 +40,8 @@ def render(doc,out,width,height,spp,mode,*,publish=True):
     # Material graph exchange is identical to the native Mitsuba path.
     import MaterialX as mx
     common.material_document(s,{k:Path(p) for k,p in assets.items()},out,mx)
-    frames=round(doc['duration']*24) if mode=='clip' else 1
-    payload={'width':width,'height':height,'spp':spp,'frames':frames,'duration':doc['duration'],'mode':mode,'scene':{k:v for k,v in s.items() if k!='filmAssets'},'assets':assets,'shot':next(sh for sh in doc['shots'] if sh['id']==s['shot']),'parts':[]}
+    frames=math.ceil(round(doc['duration']*24)/step) if mode=='clip' else 1
+    payload={'linearPass':not publish and width>=1920,'width':width,'height':height,'spp':spp,'frames':frames,'duration':doc['duration'],'mode':mode,'scene':{k:v for k,v in s.items() if k!='filmAssets'},'assets':assets,'shot':next(sh for sh in doc['shots'] if sh['id']==s['shot']),'parts':[]}
     cloths=[];dyn=[]
     try:
         for oi,o in enumerate(doc['stage3d']['objects']):
@@ -63,7 +65,7 @@ def render(doc,out,width,height,spp,mode,*,publish=True):
             # A still simulates preceding cloth frames rather than teleporting pins.
             steps=range(frames) if mode=='clip' else range(round(doc['duration']*12)+1)
             for i in steps:
-                t=i/24;pose=sample(doc["stage3d"],t)[o["id"]];w=world_poses(pose,t);verts=skin(pose,t,w)
+                t=i*step/24;pose=sample(doc["stage3d"],t)[o["id"]];w=world_poses(pose,t);verts=skin(pose,t,w)
                 if cl:
                     j=o['filmCloth']['part'];verts[j]=cl.step(pose,t,w,verts[j])
                 if mode=='clip' or i==steps[-1]:
@@ -81,12 +83,33 @@ def render(doc,out,width,height,spp,mode,*,publish=True):
     else:
         result=subprocess.run([binary,'-b','--factory-startup','-t',str(min(6,os.cpu_count() or 1)),'--python-exit-code','1','--python',str(Path(__file__).with_name('cycles_host.py')),'--',str(out.resolve())],timeout=3500)
         if result.returncode:raise RuntimeError('Optional hosted Cycles render failed.')
+        if payload['linearPass']:
+            import OpenImageIO as oiio
+            from film.character_materials import write
+            dn=common.denoiser(np)
+            req(dn,'OIDN is required for the HD master.')
+            try:
+                for i in range(frames):
+                    raw=out/('linear-%04d.exr'%i)
+                    a=oiio.ImageBuf(str(raw)).get_pixels(oiio.FLOAT)[:,:,:3]
+                    req(a.shape==(height,width,3) and np.isfinite(a).all(),'Invalid hosted linear frame.')
+                    a=np.maximum(0,dn[0](a))*2**s['filmGrade']['exposure']
+                    a=a/(1+a)
+                    rgb=np.where(a<.0031308,12.92*a,1.055*a**(1/2.4)-.055)
+                    image=out/('frame-%04d.png'%i)
+                    write(oiio,image,np.clip(rgb*255+.5,0,255))
+                    if i==frames//2:
+                        import shutil
+                        shutil.copyfile(image,out/'preview.png')
+                    raw.unlink()
+            finally:
+                dn[1]()
     if not (out/'preview.png').is_file():raise RuntimeError('Cycles renderer produced no preview.')
-    if mode=='clip':common.encode_clip(out,doc['duration'],assets[s['score']] if 'score' in s else None)
+    if mode=='clip' and step==1:common.encode_clip(out,doc['duration'],assets[s['score']] if 'score' in s else None)
     timeline=otio.schema.Timeline(name=doc['title']);track=otio.schema.Track(name='Picture',kind=otio.schema.TrackKind.Video)
-    clip=otio.schema.Clip(name=payload['shot']['name'],source_range=otio.opentime.TimeRange(otio.opentime.RationalTime(0,24),otio.opentime.RationalTime(frames,24)))
+    clip=otio.schema.Clip(name=payload['shot']['name'],source_range=otio.opentime.TimeRange(otio.opentime.RationalTime(0,24),otio.opentime.RationalTime(frames,24//step)))
     clip.media_reference=otio.schema.ExternalReference(target_url='master.mp4' if mode=='clip' else 'preview.png');track.append(clip);timeline.tracks.append(track);otio.adapters.write_to_file(timeline,str(out/'timeline.otio'))
-    receipt={'renderer':'Cycles standalone CPU' if standalone else 'Cycles CPU via optional local Blender host','provider':cycles_standalone.inventory() if standalone else inventory(),'width':width,'height':height,'fps':24,'frames':frames,'samples':spp,'seconds':round(time.monotonic()-start,2),'skinnedCharacters':len(dyn),'clothBodies':len(cloths),'clothSolvers':[type(c).__name__ for c in cloths],'openvdb':volume,'engines':common.inventory() if publish else {},'stageBinding':True}
+    receipt={'renderer':'Cycles standalone CPU' if standalone else 'Cycles CPU via optional local Blender host','provider':cycles_standalone.inventory() if standalone else inventory(),'width':width,'height':height,'fps':24//step,'frames':frames,'samples':spp,'seconds':round(time.monotonic()-start,2),'skinnedCharacters':len(dyn),'clothBodies':len(cloths),'clothSolvers':[type(c).__name__ for c in cloths],'openvdb':volume,'engines':common.inventory() if publish else {},'stageBinding':True}
     if publish:
         (out/'receipt.pending').write_text(json.dumps(receipt,indent=2));(out/'receipt.pending').replace(out/'receipt.json')
     return receipt

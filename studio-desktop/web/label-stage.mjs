@@ -41,7 +41,19 @@ export async function openLabelStage(id,request,download,addChibi){
   };
   const cast=document.createElement('div');
   cast.innerHTML='<label>Cast <select data-role></select></label> <button data-view>Add shot rig to scene</button> <button data-body>Add full-body study to scene</button> <label>Motion <select data-clip></select></label> <button data-move>Apply to shot</button>';
-  audio.after(strip,cast);
+  cast.style.cssText=strip.style.cssText;
+  audio.after(cast,strip);
+  const style=document.createElement('style');
+  style.textContent=`
+    [aria-label="Empire of Grace"] { font: 14px/1.5 -apple-system, system-ui, sans-serif; color-scheme:dark; }
+    [aria-label="Empire of Grace"] :is(button,select,input) { padding:7px 9px;border:1px solid #50647d;background:#1e3045;color:#f4f8ff;border-radius:6px; }
+    [aria-label="Empire of Grace"] button:hover { background:#355774; }
+    [aria-label="Empire of Grace"] button:disabled { opacity:.5; }
+    [aria-label="Empire of Grace"] [data-export] {background:#166cad;}
+    [aria-label="Empire of Grace"] [role=status] {color:#9dd8f7;}
+    [aria-label="Empire of Grace"] textarea {padding:10px;box-sizing:border-box;border-radius:6px;}
+  `;
+  root.appendChild(style);
   const role=cast.querySelector('[data-role]'),clip=cast.querySelector('[data-clip]');
   const selected=()=>film.sets[shot.index].actors[role.selectedIndex];
   function showRole(){
@@ -51,7 +63,24 @@ export async function openLabelStage(id,request,download,addChibi){
     clip.value=shot.moves?.find(m=>m.actor===actor?.chibiRig.name)?.name??'';
     cast.querySelector('[data-body]').disabled=!film.characters[actor?.name];
   }
-  role.onchange=showRole;
+  function focusRole(){
+    const rig=selected()?.chibiRig,previous=select.value;
+    select.replaceChildren();
+    for(const bone of rig?.bones??[]){
+      if(bone.name.startsWith('eye_')||(bone.name==='mouth'&&!rig.lip?.[4]))continue;
+      const id=rig.name+'.'+bone.name;
+      select.add(new Option(bone.name,id,false,previous===id));
+    }
+    showRole();
+    updateJoint();
+    singing.hidden=!cueNumber||!rig?.lip?.[4];
+    if(!singing.hidden)showCue();
+  }
+  role.onchange=()=>{audio.pause();focusRole();};
+  function showCue(){
+    singing.querySelector('span').textContent='Rhubarb estimate · cue '+cueNumber+' · '+film.singing.cues[cueNumber-1].value;
+    shape.value=plan.corrections.get(cueNumber)??'';
+  }
   cast.querySelector('[data-move]').onclick=()=>{
     audio.pause();
     const actor=selected();if(!actor)return;
@@ -115,25 +144,18 @@ export async function openLabelStage(id,request,download,addChibi){
       last=frame;
       const current=plan.shots.find(s=>frame>=s.start&&frame<s.start+s.length);
       if(current!==shot){
-        shot=current;const previous=select.value;
+        shot=current;
         select.replaceChildren();
         const prior=role.value;
         role.replaceChildren();
         for(const a of film.sets[shot.index].actors)role.add(new Option(a.name,a.name,false,a.name===prior));
         cast.hidden=!role.options.length;
-        showRole();
-        for(const actor of rigs[shot.index])for(const bone of actor.bones){
-          if(bone.name.startsWith('eye_')||(bone.name==='mouth'&&!actor.lip?.[4]))continue;
-          const id=actor.name+'.'+bone.name;
-          select.add(new Option(id,id,false,previous===id));
-        }
+        cueNumber=0;
+        focusRole();
       }
       cueNumber=(film.singing?.cues.findIndex(c=>frame/24>=c.start&&frame/24<c.end)??-1)+1;
-      singing.hidden=!cueNumber||!rigs[shot.index].some(a=>a.lip?.[4]);
-      if(!singing.hidden){
-        singing.querySelector('span').textContent='Rhubarb estimate · cue '+cueNumber+' · '+film.singing.cues[cueNumber-1].value;
-        shape.value=plan.corrections.get(cueNumber)??'';
-      }
+      singing.hidden=!cueNumber||!selected()?.chibiRig.lip?.[4];
+      if(!singing.hidden)showCue();
       updateJoint();
     }
   }

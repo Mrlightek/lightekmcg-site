@@ -1,0 +1,57 @@
+{
+  "schema_version": "1.0.0",
+  "recorded_at": "2026-12-08T12:00:00.000000Z",
+  "learner_ref": "0000000000000000000000004c54554e",
+  "track": "pipeline_systems",
+  "course_id": "pipeline",
+  "module_id": "delivery",
+  "lab": {
+    "lab_id": "delivery-capstone",
+    "title": "Delivery Capstone",
+    "preset_mode": "final",
+    "passed": true,
+    "checks": [
+      {
+        "name": "Accuracy",
+        "score": 60.0,
+        "max_score": 60,
+        "passed": true
+      },
+      {
+        "name": "Reliability",
+        "score": 25.0,
+        "max_score": 25,
+        "passed": true
+      },
+      {
+        "name": "Efficiency",
+        "score": 15.0,
+        "max_score": 15,
+        "passed": true
+      }
+    ]
+  },
+  "mastery": {
+    "score": 100,
+    "threshold": 95,
+    "level": "ivy_distinction",
+    "previous_score": 0,
+    "delta": 100
+  },
+  "branches": [
+    {
+      "branch_name": "could/pipeline-delivery-honors-recommended",
+      "branch_type": "could",
+      "focus": "Attempt the optional honors or elective build.",
+      "target_ref": "pipeline/delivery-honors",
+      "status": "recommended"
+    }
+  ],
+  "credential_ledger": {
+    "entry_id": "599b35a16b2bd777c9d1cbfb80216b2103505e95c87be7940e8fc6d052bd7733",
+    "target_branch": "main",
+    "status": "issued",
+    "credential_id": "ltk-credential-633d28d435894637ef06c6fcf4ea4e850438dff9ca18aaeeb41b257e2487145e",
+    "verified_hash": "633d28d435894637ef06c6fcf4ea4e850438dff9ca18aaeeb41b257e2487145e"
+  }
+}

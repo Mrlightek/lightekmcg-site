@@ -1,0 +1,37 @@
+#!/bin/bash
+# Separate CPU-only Cycles process. No Blender executable or Python module.
+set -euo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)"
+REV=2d4573dbae53f4850f7e35b679556d5d64ad1f3b
+SHA=d5fb63f6c613ea829808731eb55d3575cec4dd6703f1b866c04fc2fcbde4956a
+ROOT="${LIGHTEK_CYCLES_BUILD_DIR:-$HOME/.lightek-studio/cycles-build}"
+PREFIX="${LIGHTEK_CYCLES_PREFIX:-$HOME/.lightek-studio/film-runtime/cycles}"
+mkdir -p "$ROOT"
+archive="$ROOT/source-$REV.tar.gz"
+if [ ! -f "$archive" ]; then
+  curl --fail --location --retry 2 "https://codeload.github.com/blender/cycles/tar.gz/$REV" -o "$archive.pending"
+  mv "$archive.pending" "$archive"
+fi
+python3 - "$archive" "$SHA" <<'PY'
+import hashlib,sys
+if hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest()!=sys.argv[2]:
+    raise SystemExit("Cycles archive failed pinned SHA256 check")
+PY
+src="$ROOT/cycles-$REV"
+if [ ! -d "$src" ]; then tar -xzf "$archive" -C "$ROOT"; fi
+if ! grep -q 'static void xml_read_lightek_volume' "$src/src/app/cycles_xml.cpp"; then
+  (cd "$src" && patch -p1 < "$HERE/cpp/cycles/openvdb-xml.patch")
+fi
+cmake -S "$src" -B "$ROOT/build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PREFIX" \
+  -DWITH_LIBS_PRECOMPILED=OFF -DWITH_CYCLES_ALEMBIC=OFF -DWITH_CYCLES_OSL=OFF \
+  -DWITH_CYCLES_OPENIMAGEDENOISE=OFF -DWITH_CYCLES_OPENSUBDIV=OFF -DWITH_CYCLES_USD=OFF \
+  -DWITH_CYCLES_HYDRA_RENDER_DELEGATE=OFF -DWITH_CYCLES_DEVICE_CUDA=OFF -DWITH_CYCLES_DEVICE_OPTIX=OFF \
+  -DWITH_CYCLES_DEVICE_HIP=OFF -DWITH_CYCLES_DEVICE_ONEAPI=OFF -DWITH_CYCLES_DEVICE_METAL=OFF \
+  -DWITH_CYCLES_NANOVDB=OFF -DWITH_CYCLES_OPENVDB=ON -DWITH_CYCLES_NATIVE_ONLY=OFF "$@"
+cmake --build "$ROOT/build" --parallel "${LIGHTEK_CYCLES_BUILD_JOBS:-3}"
+cmake --install "$ROOT/build"
+"$PREFIX/cycles" --version
+# Keep copyright/license and source correspondence alongside the installed renderer.
+cp "$src/LICENSE" "$PREFIX/LICENSE.cycles"
+cp "$HERE/cpp/cycles/openvdb-xml.patch" "$PREFIX/lightek-openvdb-xml.patch"
+printf '%s\n' "$REV" > "$PREFIX/upstream-revision.txt"

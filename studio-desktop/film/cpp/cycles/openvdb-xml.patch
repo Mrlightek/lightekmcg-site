@@ -1,0 +1,66 @@
+--- a/src/app/cycles_xml.cpp
++++ b/src/app/cycles_xml.cpp
+@@ -17,6 +17,12 @@
+ #include "scene/integrator.h"
+ #include "scene/light.h"
+ #include "scene/mesh.h"
++#include "scene/volume.h"
++#include "scene/image_vdb.h"
++#ifdef WITH_OPENVDB
++#  include <openvdb/io/File.h>
++#endif
++#include <stdexcept>
+ #include "scene/object.h"
+ #include "scene/osl.h"
+ #include "scene/scene.h"
+@@ -761,6 +767,40 @@
+   scene->objects.push_back(object);
+ }
+ 
++/* Lightek: a real sparse density grid, evaluated in the standalone engine. */
++static void xml_read_lightek_volume(XMLReadState &state, xml_node node)
++{
++#ifdef WITH_OPENVDB
++  string filename;
++  if (!xml_read_string(&filename, node, "filename")) {
++    throw std::runtime_error("Missing Lightek density filename");
++  }
++  openvdb::initialize();
++  openvdb::io::File file(path_join(state.base, filename));
++  file.open();
++  openvdb::GridBase::Ptr grid = file.readGrid("density");
++  file.close();
++  if (!grid || !grid->isType<openvdb::FloatGrid>()) {
++    throw std::runtime_error("Expected an OpenVDB FloatGrid named density");
++  }
++  Volume *volume = new Volume();
++  array<Node *> shaders;
++  shaders.push_back_slow(state.shader);
++  volume->set_used_shaders(shaders);
++  Attribute *density = volume->attributes.add(ATTR_STD_VOLUME_DENSITY);
++  ImageParams params;
++  density->data_voxel() = state.scene->image_manager->add_image(
++      new VDBImageLoader(grid, "density"), params);
++  state.scene->geometry.push_back(volume);
++  Object *object = new Object();
++  object->set_geometry(volume);
++  object->set_tfm(state.tfm);
++  state.scene->objects.push_back(object);
++#else
++  throw std::runtime_error("Standalone Cycles was built without OpenVDB");
++#endif
++}
++
+ /* Scene */
+ 
+ static void xml_read_include(XMLReadState &state, const string &src);
+@@ -785,6 +825,9 @@
+     }
+     else if (string_iequals(node.name(), "mesh")) {
+       xml_read_mesh(state, node);
++    }
++    else if (string_iequals(node.name(), "lightek_volume")) {
++      xml_read_lightek_volume(state, node);
+     }
+     else if (string_iequals(node.name(), "light")) {
+       xml_read_light(state, node);

@@ -1,0 +1,133 @@
+{
+  "version": 1,
+  "engines": {
+    "shot-contracts": {
+      "version": "1.0.0",
+      "requires": {},
+      "files": [
+        "chunk_quality.py",
+        "png_verify.py",
+        "schemas/ltkshow-shot-pipeline.v1.schema.json",
+        "schemas/png-chunk-manifest.v1.schema.json",
+        "schemas/shot-pipeline-common.v1.schema.json",
+        "validate-render-inputs.sh",
+        "validate_shot_pipeline.py",
+        "web/raster-filter-contracts.json",
+        "worker_process.py"
+      ]
+    },
+    "lightek-intelligence": {
+      "version": "1.14.0",
+      "requires": {
+        "cad": 1,
+        "frame-evaluator": 1,
+        "shot-contracts": 1
+      },
+      "files": [
+        "engines/intelligence-degree-benchmarks.v1.json",
+        "engines/intelligence-degree.v1.json",
+        "engines/university-curriculum.v1.json",
+        "engines/university-starter-catalog.v1.json",
+        "lightek_intelligence/__init__.py",
+        "lightek_intelligence/__main__.py",
+        "lightek_intelligence/activity.py",
+        "lightek_intelligence/bridge_telemetry.py",
+        "lightek_intelligence/contract.py",
+        "lightek_intelligence/policy.py",
+        "lightek_intelligence/sme.py",
+        "lightek_intelligence/store.py",
+        "lightek_intelligence/university/__init__.py",
+        "lightek_intelligence/university/artifact_grader.py",
+        "lightek_intelligence/university/artifacts.py",
+        "lightek_intelligence/university/catalog.py",
+        "lightek_intelligence/university/cli.py",
+        "lightek_intelligence/university/credentials.py",
+        "lightek_intelligence/university/degree.py",
+        "lightek_intelligence/university/degree_rules.py",
+        "lightek_intelligence/university/lab_record.py",
+        "lightek_intelligence/university/ledger.py",
+        "lightek_intelligence/university/scoring.py",
+        "lightek_intelligence/university/smoke.py",
+        "lightek_intelligence/university/studio.py",
+        "lightek_intelligence/university/workflow.py",
+        "rollback.command",
+        "schemas/fixtures/LAB-BRG-302-01.json",
+        "schemas/fixtures/university-artifacts/build_fixture.py",
+        "schemas/fixtures/waiting-room.png-chunk-manifest.json",
+        "schemas/fixtures/waiting-room.shot-pipeline.json",
+        "schemas/intelligence-sme-report.v1.schema.json",
+        "schemas/intelligence-telemetry.v1.schema.json",
+        "schemas/intelligence-workflow.v1.schema.json",
+        "schemas/lightek-intelligence-sme-report.schema.json",
+        "schemas/lightek-university-lab-record.schema.json",
+        "schemas/lightek-university-transcript.v1.schema.json",
+        "schemas/lightek-university.v1.schema.json"
+      ]
+    },
+    "raster": {
+      "version": "1.0.0",
+      "requires": {
+        "shot-contracts": 1
+      },
+      "files": [
+        "raster_worker.py"
+      ]
+    },
+    "cad": {
+      "version": "1.0.0",
+      "requires": {
+        "shot-contracts": 1
+      },
+      "files": [
+        "cad_blender.py",
+        "cad_scene.py",
+        "cad_worker.py",
+        "web/cad-scene.mjs"
+      ]
+    },
+    "frame-evaluator": {
+      "version": "1.0.0",
+      "requires": {
+        "cad": 1,
+        "shot-contracts": 1
+      },
+      "files": [
+        "shot-frame-cli.mjs",
+        "web/keyframe-sampling.mjs",
+        "web/raster-state.d.mts",
+        "web/raster-state.mjs",
+        "web/shot-frame.mjs"
+      ]
+    },
+    "png-delivery": {
+      "version": "1.2.0",
+      "requires": {
+        "cad": 1,
+        "frame-evaluator": 1,
+        "raster": 1,
+        "shot-contracts": 1
+      },
+      "files": [
+        "png_sequence.py",
+        "sequence_worker.py",
+        "smoke-render-local.sh"
+      ]
+    },
+    "blender-bridge": {
+      "version": "1.2.0",
+      "requires": {
+        "cad": 1,
+        "lightek-intelligence": 1,
+        "shot-contracts": 1
+      },
+      "files": [
+        "blender_bridge.py",
+        "blender_bridge_actions.py",
+        "blender_bridge_detector.py",
+        "blender_bridge_worker.py",
+        "schemas/blender-bridge-job.v1.schema.json",
+        "schemas/blender-bridge-result.v1.schema.json"
+      ]
+    }
+  }
+}

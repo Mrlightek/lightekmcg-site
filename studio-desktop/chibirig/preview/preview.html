@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>chibirig preview</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root{color-scheme:dark;--bg:#1a1216;--fg:#f2e9ec;--mut:#a9939b;--acc:#e8a14b}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:14px system-ui,sans-serif}
+  #wrap{display:flex;height:100%}
+  #stage{flex:1;display:flex;align-items:center;justify-content:center;min-width:0}
+  canvas{max-width:100%;max-height:100%}
+  #panel{width:230px;padding:16px;border-left:1px solid #3a2a31;overflow:auto}
+  button,label{display:block;width:100%;margin:6px 0;text-align:left}
+  button{background:#2b1d23;color:var(--fg);border:1px solid #4a3640;border-radius:6px;padding:8px}
+  button:hover{border-color:var(--acc)}
+  h1{font-size:15px;margin:0 0 10px}
+  small{color:var(--mut)}
+</style></head>
+<body><div id="wrap"><div id="stage"><canvas id="c"></canvas></div>
+<div id="panel"><h1>chibirig preview</h1>
+<label><input type="checkbox" id="idle" checked> idle loop</label>
+<label><input type="checkbox" id="autoblink" checked> auto blink</label>
+<label><input type="checkbox" id="talk"> talk</label>
+<label><input type="checkbox" id="para" checked> 2.5D parallax (mouse)</label>
+<label><input type="checkbox" id="pivots"> show pivots</label>
+<label><input type="checkbox" id="bg" checked> backdrop</label>
+<button id="nod">nod</button><button id="blink">blink now</button>
+<p><small id="info"></small></p></div></div>
+<script>
+const RIG = /*__RIG_JSON__*/null;
+// ---- animation runtime (mirrors ChibiRig::Animator in Ruby) ----
+function sample(track, t, dims, dflt){
+  if(!track || !track.length) return dflt.slice();
+  if(t <= track[0][0]) return track[0].slice(1);
+  const last = track[track.length-1];
+  if(t >= last[0]) return last.slice(1);
+  for(let i=0;i<track.length-1;i++){
+    const a=track[i], b=track[i+1];
+    if(t>=a[0] && t<=b[0]){
+      const k=(t-a[0])/(b[0]-a[0]); const out=[];
+      for(let d=1; d<=dims; d++) out.push(a[d]+(b[d]-a[d])*k);
+      return out;
+    }
+  }
+  return dflt.slice();
+}
+function animLocal(anim, t, out){
+  const T = anim.loop ? (t % anim.duration) : Math.min(t, anim.duration);
+  for(const [bone, tr] of Object.entries(anim.tracks)){
+    const o = out[bone] || (out[bone] = {rotate:0, translate:[0,0], scale:[1,1]});
+    if(tr.rotate)    o.rotate    += sample(tr.rotate, T, 1, [0])[0];
+    if(tr.translate){const v=sample(tr.translate,T,2,[0,0]); o.translate[0]+=v[0]; o.translate[1]+=v[1];}
+    if(tr.scale)    {const v=sample(tr.scale,T,2,[1,1]); o.scale[0]*=v[0]; o.scale[1]*=v[1];}
+  }
+}
+function mul(a,b){return [a[0]*b[0]+a[2]*b[1], a[1]*b[0]+a[3]*b[1], a[0]*b[2]+a[2]*b[3], a[1]*b[2]+a[3]*b[3],
+  a[0]*b[4]+a[2]*b[5]+a[4], a[1]*b[4]+a[3]*b[5]+a[5]];} // [a b c d e f] canvas-style
+function local(b, pose){
+  const p=b.pivot, tr=pose.translate, r=pose.rotate*Math.PI/180, c=Math.cos(r), s=Math.sin(r), sx=pose.scale[0], sy=pose.scale[1];
+  // T(p+t) * R * S * T(-p)
+  const RS=[c*sx, s*sx, -s*sy, c*sy, 0, 0];
+  const e = p[0]+tr[0] - (RS[0]*p[0] + RS[2]*p[1]);
+  const f = p[1]+tr[1] - (RS[1]*p[0] + RS[3]*p[1]);
+  return [RS[0],RS[1],RS[2],RS[3],e,f];
+}
+function worlds(rig, poses){
+  const W={}; const byName={}; rig.bones.forEach(b=>byName[b.name]=b);
+  function get(n){
+    if(W[n]) return W[n];
+    const b=byName[n]; const pose=poses[n]||{rotate:0,translate:[0,0],scale:[1,1]};
+    const l=local(b,pose); W[n]= b.parent ? mul(get(b.parent), l) : l; return W[n];
+  }
+  rig.bones.forEach(b=>get(b.name)); return W;
+}
+if(typeof module!=='undefined'){ module.exports={animLocal,worlds,sample}; }
+// ---- browser view ----
+if(typeof document!=='undefined' && RIG){
+  const cv=document.getElementById('c'), ctx=cv.getContext('2d');
+  cv.width=RIG.canvas.w; cv.height=RIG.canvas.h;
+  const imgs={}; let loaded=0;
+  RIG.parts.forEach(p=>{const im=new Image(); im.onload=()=>{loaded++}; im.src=p.file; imgs[p.name]=im;});
+  const $=id=>document.getElementById(id);
+  let t0=performance.now(), nodAt=-1, blinkAt=-1, nextBlink=2, mx=0, my=0;
+  cv.addEventListener('mousemove',e=>{const r=cv.getBoundingClientRect(); mx=((e.clientX-r.left)/r.width-.5)*2; my=((e.clientY-r.top)/r.height-.5)*2;});
+  $('nod').onclick=()=>{nodAt=(performance.now()-t0)/1000};
+  $('blink').onclick=()=>{blinkAt=(performance.now()-t0)/1000};
+  $('info').textContent=RIG.parts.length+' layers · '+RIG.bones.length+' bones · '+RIG.canvas.w+'×'+RIG.canvas.h;
+  const parts=RIG.parts.slice().sort((a,b)=>a.z-b.z);
+  function frame(now){
+    const t=(now-t0)/1000; const poses={};
+    if($('idle').checked && RIG.animations.idle) animLocal(RIG.animations.idle,t,poses);
+    if($('talk').checked && RIG.animations.talk) animLocal(RIG.animations.talk,t,poses);
+    if($('autoblink').checked && t>nextBlink){blinkAt=t; nextBlink=t+2.5+Math.random()*3;}
+    if(blinkAt>=0 && RIG.animations.blink){const d=t-blinkAt; if(d<RIG.animations.blink.duration) animLocal(RIG.animations.blink,d,poses); else blinkAt=-1;}
+    if(nodAt>=0 && RIG.animations.nod){const d=t-nodAt; if(d<RIG.animations.nod.duration) animLocal(RIG.animations.nod,d,poses); else nodAt=-1;}
+    const Wd=worlds(RIG,poses);
+    ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0,0,cv.width,cv.height);
+    if($('bg').checked){const g=ctx.createLinearGradient(0,0,0,cv.height); g.addColorStop(0,'#5a2236'); g.addColorStop(1,'#2a1019'); ctx.fillStyle=g; ctx.fillRect(0,0,cv.width,cv.height);}
+    const par=$('para').checked;
+    for(const p of parts){
+      const m=Wd[p.bone]; if(!m||!imgs[p.name].complete) continue;
+      ctx.setTransform(m[0],m[1],m[2],m[3],m[4]+(par?mx*(p.depth-0.4)*26:0),m[5]+(par?my*(p.depth-0.4)*14:0));
+      ctx.drawImage(imgs[p.name],p.x,p.y);
+    }
+    if($('pivots').checked){ctx.setTransform(1,0,0,1,0,0); ctx.fillStyle='#fff'; RIG.bones.forEach(b=>{ctx.beginPath();ctx.arc(b.pivot[0],b.pivot[1],6,0,7);ctx.fill();});}
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+</script></body></html>

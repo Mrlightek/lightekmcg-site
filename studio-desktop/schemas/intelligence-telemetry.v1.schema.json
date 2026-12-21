@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lightekmcg.com/schemas/intelligence-telemetry.v1.schema.json",
+  "title": "Lightek Intelligence paired telemetry v1",
+  "type": "object",
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "platform": {
+      "enum": [
+        "local-mac",
+        "local-win",
+        "local-linux"
+      ]
+    },
+    "workload_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+    },
+    "engine_set_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+    },
+    "baseline": {
+      "$ref": "#/$defs/measurements"
+    },
+    "candidate": {
+      "$ref": "#/$defs/measurements"
+    }
+  },
+  "required": [
+    "version",
+    "platform",
+    "workload_sha256",
+    "engine_set_sha256",
+    "baseline",
+    "candidate"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "sample": {
+      "type": "object",
+      "properties": {
+        "frames": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 86400
+        },
+        "elapsed_ms": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 86400000
+        },
+        "peak_rss_mib": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1048576
+        },
+        "failed_frames": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 86400
+        },
+        "pixel_match": {
+          "type": "boolean"
+        },
+        "av_match": {
+          "type": "boolean"
+        },
+        "continuity_match": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "frames",
+        "elapsed_ms",
+        "peak_rss_mib",
+        "failed_frames",
+        "pixel_match",
+        "av_match",
+        "continuity_match"
+      ],
+      "additionalProperties": false
+    },
+    "measurements": {
+      "type": "object",
+      "properties": {
+        "config": {
+          "$ref": "intelligence-workflow.v1.schema.json#/$defs/config"
+        },
+        "samples": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 15,
+          "items": {
+            "$ref": "#/$defs/sample"
+          }
+        }
+      },
+      "required": [
+        "config",
+        "samples"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

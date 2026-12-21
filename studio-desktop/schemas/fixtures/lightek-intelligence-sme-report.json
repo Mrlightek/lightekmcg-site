@@ -1,0 +1,60 @@
+{
+  "report_version": "1.0.0",
+  "generated_at": "2026-12-08T19:21:47.160388+00:00",
+  "job_id": "sme-acf892d121608c29ae5648cea9f064350c665cef42be157723681d7f96069ac1",
+  "target_branch": "main",
+  "auto_merge_policy": {
+    "enabled": false,
+    "min_score_delta": 4,
+    "allow_could_branches": false
+  },
+  "rollback": {
+    "previous_main_commit": "737fe523d79d17181044e839183bffe92e1f98964ca978c241c8bfb50572fe82",
+    "snapshot_id": "737fe523d79d17181044e839183bffe92e1f98964ca978c241c8bfb50572fe82",
+    "command": "./rollback.command 737fe523d79d17181044e839183bffe92e1f98964ca978c241c8bfb50572fe82"
+  },
+  "branches": [
+    {
+      "branch_name": "should/png-cost",
+      "branch_type": "should",
+      "sme_role": "render_pipeline",
+      "score_before": 50,
+      "score_after": 60.0,
+      "score_delta": 10.0,
+      "sme_note": "Render & pipeline · What should be better\nshould/png-cost → main\nScore delta +10 points against the benchmark baseline\n\nWorkflow diff\nLossless PNG compression level  3 → 2\n\nMeasured on local-linux · 3 samples per side · 8 frames per sample\nMedian elapsed  100 → 80 ms/frame (+20.00% gain)\nMedian peak RSS  250 → 200 MiB (+20.00% gain)\nFailed frames across samples  0 → 0\nFrame, audio and continuity gates  pass → pass\n\nReview separately\nCheck chunk frame ranges, retry counts, disk writes and CPU saturation on a production render.\nMeasure Draft and Final separately, and sample worker balance across local-mac, local-win and local-linux.\n\nMerge and restore\nManual merge available\nOpt-in auto-merge blocked · Auto-merge is off. Proposal changes a setting outside the auto-merge allowlist. Auto-merge evidence must match this platform and verified engine set.\nIdle scheduler blocked · Auto-merge is off. Proposal changes a setting outside the auto-merge allowlist. Auto-merge evidence must match this platform and verified engine set. Idle auto-merge accepts only locally collected benchmarks.\nBranch base 737fe523d79d17181044e839183bffe92e1f98964ca978c241c8bfb50572fe82\nCurrent main 737fe523d79d17181044e839183bffe92e1f98964ca978c241c8bfb50572fe82",
+      "changes": [
+        {
+          "path": "workflow/png_compression",
+          "op": "set",
+          "summary": "3 → 2"
+        }
+      ],
+      "merge_state": {
+        "status": "pending_review",
+        "mode": "manual",
+        "merged_commit": null
+      }
+    },
+    {
+      "branch_name": "could/extra-thread",
+      "branch_type": "could",
+      "sme_role": "render_pipeline",
+      "score_before": 50,
+      "score_after": 60.0,
+      "score_delta": 10.0,
+      "sme_note": "Render & pipeline · What could be better\ncould/extra-thread → main\nScore delta +10 points against the benchmark baseline\n\nWorkflow diff\nBlender render threads  2 → 3\n\nMeasured on local-linux · 3 samples per side · 8 frames per sample\nMedian elapsed  100 → 80 ms/frame (+20.00% gain)\nMedian peak RSS  250 → 200 MiB (+20.00% gain)\nFailed frames across samples  0 → 0\nFrame, audio and continuity gates  pass → pass\n\nReview separately\nCheck chunk frame ranges, retry counts, disk writes and CPU saturation on a production render.\nMeasure Draft and Final separately, and sample worker balance across local-mac, local-win and local-linux.\n\nMerge and restore\nManual merge available\nOpt-in auto-merge blocked · Auto-merge is off. Experimental could/ proposals require manual merge unless could-branch auto-merge is enabled. Proposal changes a setting outside the auto-merge allowlist. Auto-merge evidence must match this platform and verified engine set.\nIdle scheduler blocked · Auto-merge is off. Experimental could/ proposals require manual merge unless could-branch auto-merge is enabled. Proposal changes a setting outside the auto-merge allowlist. Auto-merge evidence must match this platform and verified engine set. Idle auto-merge accepts only locally collected benchmarks.\nBranch base 737fe523d79d17181044e839183bffe92e1f98964ca978c241c8bfb50572fe82\nCurrent main 737fe523d79d17181044e839183bffe92e1f98964ca978c241c8bfb50572fe82",
+      "changes": [
+        {
+          "path": "workflow/render_threads",
+          "op": "set",
+          "summary": "2 → 3"
+        }
+      ],
+      "merge_state": {
+        "status": "pending_review",
+        "mode": "manual",
+        "merged_commit": null
+      }
+    }
+  ]
+}

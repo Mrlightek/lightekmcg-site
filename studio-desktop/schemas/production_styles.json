@@ -1,0 +1,169 @@
+{
+  "schema": "lom.production-style/1.1",
+  "domains": {
+    "environment": {
+      "garden": {
+        "sky": "#f9cf98",
+        "floor": "#61754e",
+        "fog": "#ffdaac",
+        "density": 5,
+        "weather": "clear",
+        "amount": 0,
+        "wind": 6
+      },
+      "harbour": {
+        "sky": "#233852",
+        "floor": "#263745",
+        "fog": "#698ba8",
+        "density": 16,
+        "weather": "fog",
+        "amount": 22,
+        "wind": -8
+      },
+      "festival": {
+        "sky": "#391747",
+        "floor": "#5a3242",
+        "fog": "#da7eaa",
+        "density": 7,
+        "weather": "clear",
+        "amount": 0,
+        "wind": 12
+      }
+    },
+    "props": {
+      "woven": {
+        "roughness": 0.78,
+        "metallic": 0.02,
+        "finish": "RATTAN"
+      },
+      "brushed": {
+        "roughness": 0.39,
+        "metallic": 0.64,
+        "finish": "LEATHER"
+      },
+      "lacquer": {
+        "roughness": 0.24,
+        "metallic": 0.16,
+        "finish": "VELVET"
+      }
+    },
+    "lighting": {
+      "sunrise": {
+        "light": 82,
+        "keyAzimuth": -43,
+        "rimGain": 58,
+        "shadows": true,
+        "bloom": 10,
+        "key": 76,
+        "fill": 28,
+        "color": "#ffd49e",
+        "exposure": 4
+      },
+      "moonlight": {
+        "light": 54,
+        "keyAzimuth": 58,
+        "rimGain": 72,
+        "shadows": true,
+        "bloom": 6,
+        "key": 55,
+        "fill": 15,
+        "color": "#a4caff",
+        "exposure": -12
+      },
+      "stage": {
+        "light": 91,
+        "keyAzimuth": -34,
+        "rimGain": 83,
+        "shadows": true,
+        "bloom": 18,
+        "key": 88,
+        "fill": 32,
+        "color": "#ffb57a",
+        "exposure": 6
+      }
+    },
+    "cinematography": {
+      "portrait": {
+        "sway": 0.003,
+        "inertia": 1.3,
+        "fadeIn": 0.28,
+        "fadeOut": 0.28
+      },
+      "observational": {
+        "sway": 0.012,
+        "inertia": 1.1,
+        "fadeIn": 0.5,
+        "fadeOut": 0.5
+      },
+      "performance": {
+        "sway": 0.018,
+        "inertia": 0.9,
+        "fadeIn": 0.08,
+        "fadeOut": 0.08
+      }
+    },
+    "music": {
+      "intimate": {
+        "low": 0.8,
+        "mid": 0.4,
+        "high": -0.6,
+        "threshold": -16,
+        "ratio": 1.6,
+        "ceiling": -1.5,
+        "reverb": 0.09,
+        "delay": 0.01,
+        "scoreGain": 0.2
+      },
+      "atmospheric": {
+        "low": 0.4,
+        "mid": -0.8,
+        "high": 0.8,
+        "threshold": -18,
+        "ratio": 2,
+        "ceiling": -1.5,
+        "reverb": 0.19,
+        "delay": 0.06,
+        "scoreGain": 0.16
+      },
+      "dance": {
+        "low": 1.4,
+        "mid": -0.3,
+        "high": 1,
+        "threshold": -14,
+        "ratio": 2.4,
+        "ceiling": -1,
+        "reverb": 0.06,
+        "delay": 0.04,
+        "scoreGain": 0.28
+      }
+    }
+  },
+  "productions": {
+    "island_dawn": {
+      "environment": "garden",
+      "props": "woven",
+      "lighting": "sunrise",
+      "cinematography": "portrait",
+      "music": "intimate"
+    },
+    "blue_hour": {
+      "environment": "harbour",
+      "props": "brushed",
+      "lighting": "moonlight",
+      "cinematography": "observational",
+      "music": "atmospheric"
+    },
+    "mas_night": {
+      "environment": "festival",
+      "props": "lacquer",
+      "lighting": "stage",
+      "cinematography": "performance",
+      "music": "dance"
+    }
+  },
+  "defaults": {
+    "realistic": "blue_hour",
+    "animated": "island_dawn",
+    "other": "island_dawn"
+  }
+}

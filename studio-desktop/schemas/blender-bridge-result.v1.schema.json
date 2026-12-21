@@ -1,0 +1,159 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "job_id": {
+      "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+    },
+    "status": {
+      "enum": [
+        "completed",
+        "fallback",
+        "failed"
+      ]
+    },
+    "exit_code": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 255
+    },
+    "frames_rendered": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 240
+    },
+    "elapsed_ms": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 86400000
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "blender_missing",
+          "addon_missing",
+          "incompatible_version",
+          "unsupported_action",
+          "worker_failed",
+          "worker_timeout",
+          "invalid_worker_result",
+          "invalid_scene",
+          "camera_anchor_mismatch",
+          "invalid_rig",
+          "invalid_lookdev",
+          "invalid_photo",
+          "invalid_sign",
+          "invalid_artifacts"
+        ]
+      },
+      "minItems": 0,
+      "maxItems": 1
+    },
+    "sme_metrics": {
+      "type": "object",
+      "properties": {
+        "manifest_sha256": {
+          "$ref": "shot-pipeline-common.v1.schema.json#/$defs/hash"
+        },
+        "continuity_hash": {
+          "$ref": "shot-pipeline-common.v1.schema.json#/$defs/hash"
+        },
+        "expected_frames": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 240
+        },
+        "addon_registered": {
+          "enum": [
+            "yes",
+            "no"
+          ]
+        },
+        "measurements": {
+          "type": "object",
+          "properties": {
+            "camera_error_mm": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000000
+            },
+            "camera_aim_error_mdeg": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 180000
+            },
+            "subject_bounds_mm": {
+              "type": "array",
+              "minItems": 6,
+              "maxItems": 6,
+              "items": {
+                "type": "integer",
+                "minimum": -100000000,
+                "maximum": 100000000
+              }
+            },
+            "photo_bounds_px": {
+              "type": "array",
+              "minItems": 4,
+              "maxItems": 4,
+              "items": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 8192
+              }
+            },
+            "retargeted_bones": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 128
+            },
+            "render_ms": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 86400000
+            },
+            "camera_focal_um": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000000
+            },
+            "camera_frame_ppm": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "type": "integer",
+                "minimum": -100000000,
+                "maximum": 100000000
+              }
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "manifest_sha256",
+        "continuity_hash",
+        "expected_frames",
+        "addon_registered"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "schema_version",
+    "job_id",
+    "status",
+    "exit_code",
+    "frames_rendered",
+    "elapsed_ms",
+    "warnings",
+    "sme_metrics"
+  ],
+  "additionalProperties": false
+}

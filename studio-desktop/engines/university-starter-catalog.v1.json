@@ -1,0 +1,406 @@
+{
+  "schema_version": 1,
+  "title": "Lightek University Studio Starter Catalog",
+  "grading_curriculum": "engines/university-curriculum.v1.json",
+  "lab_record_schema": "schemas/lightek-university-lab-record.schema.json",
+  "tiers": [
+    {
+      "name": "novice",
+      "min_score": 0,
+      "max_score": 59,
+      "expectation": "Identify stage inputs, reproduce one case and explain the mismatch."
+    },
+    {
+      "name": "practitioner",
+      "min_score": 60,
+      "max_score": 79,
+      "expectation": "Resolve nominal Draft cases and practice boundary cases before submitting Final."
+    },
+    {
+      "name": "proficient",
+      "min_score": 80,
+      "max_score": 94,
+      "expectation": "Meet the assessment's required check thresholds and submit a reproducible Final when the gate is met."
+    },
+    {
+      "name": "ivy_distinction",
+      "min_score": 95,
+      "max_score": 100,
+      "expectation": "Meet the capstone gates and explain a reproducible handoff and its edge cases."
+    }
+  ],
+  "activities": {
+    "scored": "Local deterministic integer recipe",
+    "studio_practice": "Instructor or self-reviewed Studio artifacts"
+  },
+  "branch_policy": {
+    "base": "main",
+    "remediation_prefix": "should/",
+    "honors_prefix": "could/",
+    "remediation_trigger": "Failure on an eligible assessment or unmet prerequisite on enrollment.",
+    "honors_trigger": "All prerequisites for the optional assessment are verified on main.",
+    "merge_gate": "Final pass, current prerequisites, open branch when attached, and improved verified mastery.",
+    "auto_enroll_default": false,
+    "auto_merge_default": false
+  },
+  "shared_honors": {
+    "assessment": "pipeline/delivery-honors",
+    "prerequisites": [
+      "pipeline/chunks",
+      "pipeline/budget",
+      "pipeline/delivery-capstone"
+    ],
+    "rubric_checks": [
+      "All accuracy and reliability cases must pass including the short tail.",
+      "Reach 98 mastery using the tighter six-operation budget to retain full efficiency."
+    ],
+    "studio_practice": [
+      "Combine your home-track handoff with a partial tail and a simulated peer timeout.",
+      "Compare same-quality worker output against local output. Verify the PNG prefix again after fallback and mux only verified Final frames."
+    ],
+    "credential_milestone": "honors:pipeline/delivery-honors"
+  },
+  "production_bridge": {
+    "track": "production_craft",
+    "requires_courses": [
+      "graphics",
+      "cad",
+      "motion",
+      "pipeline"
+    ],
+    "assessments": [
+      "production/picture",
+      "production/handles",
+      "production/editorial-capstone"
+    ],
+    "credential_milestone": "capstone:production/editorial-capstone",
+    "handoff": "Combine approved look, stable space, shot timing, and verified picture/sound into a frame-accurate editorial cut with bounded handles."
+  },
+  "tracks": [
+    {
+      "track": "graphics_lookdev",
+      "course_id": "graphics",
+      "module_id": "graphics/mattes",
+      "assessments": [
+        {
+          "assessment": "graphics/matte",
+          "title": "Extract a character alpha matte",
+          "prerequisites": [],
+          "topics": [
+            "GIMP raster and masks"
+          ],
+          "studio_practice": [
+            "Make an RGBA character layer from a front reference in the Character Bible. Keep the mask separate from RGB.",
+            "Composite against light and dark cards. Check alpha 0 and 255, then sample a mid-alpha edge."
+          ],
+          "practice_artifacts": [
+            "assets/character/portrait.png",
+            "assets/character/matte.png",
+            "review/matte-comparison.png"
+          ],
+          "recipe_check": "Return the background for alpha 0, foreground for 255, and the floor-rounded blend for partial alpha.",
+          "should_drill": "Run opaque, transparent, and partial-alpha cases before retesting. Fix doubled premultiplication or an inverted mask.",
+          "credential_milestone": "lab:graphics/matte"
+        },
+        {
+          "assessment": "graphics/coverage",
+          "title": "Budget the full-resolution layer",
+          "prerequisites": [
+            "graphics/matte"
+          ],
+          "topics": [
+            "GIMP raster and masks",
+            "Series & Character Bibles"
+          ],
+          "studio_practice": [
+            "Use the Series Visual Bible target pixel dimensions and record the RGBA working footprint.",
+            "Compare the same edge crop at render size and preview size. Treat color or tone drift as a separate review finding."
+          ],
+          "practice_artifacts": [
+            "review/coverage.json",
+            "review/matte-comparison.png"
+          ],
+          "recipe_check": "Return both the composited channel and width × height × 4 decoded bytes.",
+          "should_drill": "Count four channels per pixel. Compare decoded image storage with compressed PNG file size.",
+          "credential_milestone": "checkpoint:graphics/coverage"
+        },
+        {
+          "assessment": "graphics/look-capstone",
+          "title": "Handoff Draft and Final raster assets",
+          "prerequisites": [
+            "graphics/matte",
+            "graphics/coverage"
+          ],
+          "topics": [
+            "GIMP raster and masks",
+            "CAD texture bindings",
+            "Draft and Final"
+          ],
+          "studio_practice": [
+            "Prepare matching Draft and Final texture/mask bindings with the same placement and aspect ratio.",
+            "Resolve the CAD binding twice and inspect silhouette alignment. Review Draft edges against Final and flag halos."
+          ],
+          "practice_artifacts": [
+            "shot/shot-pipeline.json",
+            "review/raster-handoff.json"
+          ],
+          "recipe_check": "Return composite output and independent full and half-dimension RGBA budgets.",
+          "should_drill": "Recalculate each floor-halved dimension before multiplying. Preserve which mask belongs to each source.",
+          "credential_milestone": "capstone:graphics/look-capstone"
+        }
+      ],
+      "could_assessment": "pipeline/delivery-honors",
+      "credential_milestones": [
+        "module:graphics/mattes",
+        "course:graphics"
+      ],
+      "production_capstone": "production/editorial-capstone"
+    },
+    {
+      "track": "cad_spatial",
+      "course_id": "cad",
+      "module_id": "cad/clearance",
+      "assessments": [
+        {
+          "assessment": "cad/anchor",
+          "title": "Place a character on a named floor anchor",
+          "prerequisites": [],
+          "topics": [
+            "CAD anchors",
+            "SceneContinuityState"
+          ],
+          "studio_practice": [
+            "Resolve a child cast mark relative to a named world anchor. Move the parent and verify that the child follows.",
+            "Keep the anchor ID stable and pass its binding to the JS stage."
+          ],
+          "practice_artifacts": [
+            "shot/shot-pipeline.json",
+            "review/anchor-offsets.json"
+          ],
+          "recipe_check": "Return the world position on the measured axis from parent origin plus local offset.",
+          "should_drill": "Test positive and negative offsets. Measure once in local coordinates and once in world coordinates.",
+          "credential_milestone": "lab:cad/anchor"
+        },
+        {
+          "assessment": "cad/fit",
+          "title": "Clear the doorway with margins",
+          "prerequisites": [
+            "cad/anchor"
+          ],
+          "topics": [
+            "CAD constraints",
+            "CAD camera and rig"
+          ],
+          "studio_practice": [
+            "Set a door width and a character or prop width in consistent units. Reserve the same margin on both sides.",
+            "Check camera sightline and record spare clearance with its sign."
+          ],
+          "practice_artifacts": [
+            "review/door-clearance.json",
+            "review/camera-clearance.png"
+          ],
+          "recipe_check": "Resolve the anchor and return signed spare opening after subtracting both margins.",
+          "should_drill": "Run exact-fit, blocked, and clear cases. Keep the sign of blocked clearance.",
+          "credential_milestone": "checkpoint:cad/fit"
+        },
+        {
+          "assessment": "cad/layout-capstone",
+          "title": "Lock the spatial handoff",
+          "prerequisites": [
+            "cad/anchor",
+            "cad/fit"
+          ],
+          "topics": [
+            "GIMP masks",
+            "CAD camera and rig",
+            "SceneContinuityState",
+            "JS timing"
+          ],
+          "studio_practice": [
+            "Bind the masked character texture to geometry and record an entry mark and camera sightline.",
+            "Widen a blocked opening by the minimum amount and re-resolve. Carry stable anchor IDs and the same continuity input into adjacent chunks."
+          ],
+          "practice_artifacts": [
+            "shot/shot-pipeline.json",
+            "review/spatial-handoff.json"
+          ],
+          "recipe_check": "Return world anchor, signed space left, and the nonnegative minimum widening.",
+          "should_drill": "Calculate minimum widening as max(0, −spare). Recheck that the change preserves the needed camera sightline.",
+          "credential_milestone": "capstone:cad/layout-capstone"
+        }
+      ],
+      "could_assessment": "pipeline/delivery-honors",
+      "credential_milestones": [
+        "module:cad/clearance",
+        "course:cad"
+      ],
+      "production_capstone": "production/editorial-capstone"
+    },
+    {
+      "track": "motion_timing",
+      "course_id": "motion",
+      "module_id": "motion/timing",
+      "assessments": [
+        {
+          "assessment": "motion/hold",
+          "title": "Clamp a keyframed action to the clip",
+          "prerequisites": [],
+          "topics": [
+            "CAD anchors",
+            "JS keyframes"
+          ],
+          "studio_practice": [
+            "Animate a subject between two CAD marks. Inspect frames before, inside, and after the inclusive keyframe span.",
+            "Save the held state at both limits and try linear and eased interpolation inside the span."
+          ],
+          "practice_artifacts": [
+            "shot/shot-pipeline.json",
+            "review/held-poses.json"
+          ],
+          "recipe_check": "Clamp the playhead to the inclusive start and end frames.",
+          "should_drill": "Use the start hold before frame range and the end hold after range. Check both endpoints.",
+          "credential_milestone": "lab:motion/hold"
+        },
+        {
+          "assessment": "motion/snap",
+          "title": "Lock the cue to the beat grid",
+          "prerequisites": [
+            "motion/hold"
+          ],
+          "topics": [
+            "JS beat sync",
+            "NLE timeline",
+            "Voice presets"
+          ],
+          "studio_practice": [
+            "Add a voice preset take, dialogue-bound captions, and a foley accent on a score beat.",
+            "Move or trim the dialogue clip and review caption following and the beat accent. Test a halfway tie against the frame-zero beat grid."
+          ],
+          "practice_artifacts": [
+            "review/beat-grid.json",
+            "review/caption-sync.srt"
+          ],
+          "recipe_check": "Return both the held frame and the closest beat, with exact ties going to the later beat.",
+          "should_drill": "Snap the held frame. Check both sides of a grid midpoint and the midpoint itself.",
+          "credential_milestone": "checkpoint:motion/snap"
+        },
+        {
+          "assessment": "motion/timing-capstone",
+          "title": "Carry a transition and cues across a chunk seam",
+          "prerequisites": [
+            "motion/hold",
+            "motion/snap"
+          ],
+          "topics": [
+            "SceneContinuityState",
+            "JS transitions",
+            "[FX: ...]",
+            "[PHYS: ...]",
+            "Draft and Final"
+          ],
+          "studio_practice": [
+            "Stage a short cut with an FX marker and opt-in physics cue. Preview the lead-in and the chunk seam.",
+            "Compare the same boundary frame in an unchunked evaluation and adjacent chunks at the same quality. Keep cue timing consistent when promoting Draft to Final."
+          ],
+          "practice_artifacts": [
+            "shot/shot-pipeline.json",
+            "review/timing-seam.json"
+          ],
+          "recipe_check": "Return held frame, beat snap, and the transition start clamped to the clip start.",
+          "should_drill": "Subtract transition length from the end before clamping. Keep shot-local and sequence frame indices distinct.",
+          "credential_milestone": "capstone:motion/timing-capstone"
+        }
+      ],
+      "could_assessment": "pipeline/delivery-honors",
+      "credential_milestones": [
+        "module:motion/timing",
+        "course:motion"
+      ],
+      "production_capstone": "production/editorial-capstone"
+    },
+    {
+      "track": "pipeline_systems",
+      "course_id": "pipeline",
+      "module_id": "pipeline/delivery",
+      "assessments": [
+        {
+          "assessment": "pipeline/chunks",
+          "title": "Plan the last partial PNG chunk",
+          "prerequisites": [],
+          "topics": [
+            "PNG sequence",
+            "Draft and Final",
+            "Headless Blender"
+          ],
+          "studio_practice": [
+            "Choose a short range whose frame count leaves a remainder when chunked. Plan Draft and Final with the same timing.",
+            "Check frame ranges, assembly order, and continuity hashes before launching the local Draft worker."
+          ],
+          "practice_artifacts": [
+            "shot/chunks.json",
+            "review/frame-plan.json"
+          ],
+          "recipe_check": "Return ceiling(frame count ÷ chunk size).",
+          "should_drill": "Test an exact multiple, a one-frame remainder, and a shot shorter than one chunk.",
+          "credential_milestone": "lab:pipeline/chunks"
+        },
+        {
+          "assessment": "pipeline/budget",
+          "title": "Budget disk and test worker fallback",
+          "prerequisites": [
+            "pipeline/chunks"
+          ],
+          "topics": [
+            "PNG sequence",
+            "Central index and peer workers",
+            "Local standalone fallback"
+          ],
+          "studio_practice": [
+            "Compute the estimated sequence bytes using a fixed bytes-per-frame input. Keep Draft and Final estimates separate.",
+            "Exercise an eligible peer through an injected discovery provider. Simulate a missed deadline or an unavailable index and verify local-mac, local-win, or local-linux matches the host."
+          ],
+          "practice_artifacts": [
+            "shot/chunks.json",
+            "review/worker-fallback.json"
+          ],
+          "recipe_check": "Return the chunk count and total budgeted bytes for all frames before mux.",
+          "should_drill": "Budget by total frames, including the short tail. Confirm the index provides worker discovery and frame files come from the chosen worker.",
+          "credential_milestone": "checkpoint:pipeline/budget"
+        },
+        {
+          "assessment": "pipeline/delivery-capstone",
+          "title": "Resume verified frames and deliver picture with audio",
+          "prerequisites": [
+            "pipeline/chunks",
+            "pipeline/budget"
+          ],
+          "topics": [
+            "SceneContinuityState",
+            "PNG sequence",
+            "Video/audio muxing",
+            "NLE timeline",
+            "Voice presets"
+          ],
+          "studio_practice": [
+            "Interrupt a Draft render and verify the contiguous completed prefix. Requeue from the first unverified frame and check for gaps and duplicates.",
+            "Build a Final sequence with the same frame timing. Verify every PNG before muxing picture with voice, foley, and score. Spot-check captions and lip-sync at a cut."
+          ],
+          "practice_artifacts": [
+            "shot/chunks.json",
+            "review/resume-and-mux.json",
+            "delivery/final.mp4"
+          ],
+          "recipe_check": "Return count, sequence bytes, and the exclusive end of the verified prefix, including a possible partial final chunk.",
+          "should_drill": "Resume after the contiguous verified prefix rather than the newest file. Clamp the offset to the shot frame count.",
+          "credential_milestone": "capstone:pipeline/delivery-capstone"
+        }
+      ],
+      "could_assessment": "pipeline/delivery-honors",
+      "credential_milestones": [
+        "module:pipeline/delivery",
+        "course:pipeline"
+      ],
+      "production_capstone": "production/editorial-capstone"
+    }
+  ]
+}

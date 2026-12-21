@@ -39,13 +39,16 @@ def package(base, blender, output):
         code = code.replace('    cinematic_panel.unregister()\n', '    studio_workspace.unregister()\n    cinematic_panel.unregister()\n', 1)
         init.write_text(code, encoding="utf-8")
         (addon / "studio_workspace.py").write_bytes((SOURCE / "studio_workspace.py").read_bytes())
+        (addon / "headless.py").write_bytes((SOURCE / "headless.py").read_bytes())
         with (addon / "README.md").open("a", encoding="utf-8") as readme:
             readme.write("\n## Lightek Studio workspace\n\n"
                          "Choose **Window → Open Lightek Studio Workspace** in your current project. "
                          "The new tab contains a viewport, Outliner, Properties, and Dope Sheet. "
                          "The viewport menus organize Plan, Cast, Stage, Animate, and Finish. "
                          "The Studio sidebar tab repeats the shortcuts and the Lightek sidebar tab holds detailed controls. "
-                         "Save the project to keep the workspace tab in that file.\n")
+                         "Save the project to keep the workspace tab in that file.\n\n"
+                         "For batch finishing, run headless.py with Blender --background and pass "
+                         "--lightek-job and --studio-runtime after --. See Studio’s BLENDER-BRIDGE.md.\n")
         subprocess.run([str(blender), "--background", "--factory-startup", "--disable-autoexec", "--threads", "2",
                         "--python-exit-code", "1", "--python", str(SOURCE / "build_template.py"), "--",
                         str(addon / "studio_workspace.blend")], check=True)

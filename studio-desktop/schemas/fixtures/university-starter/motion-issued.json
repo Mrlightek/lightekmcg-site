@@ -1,0 +1,49 @@
+{
+  "schema_version": "1.0.0",
+  "recorded_at": "2026-12-08T12:00:00.000000Z",
+  "learner_ref": "0000000000000000000000004c54554e",
+  "track": "motion_timing",
+  "course_id": "motion",
+  "module_id": "timing",
+  "lab": {
+    "lab_id": "hold",
+    "title": "Hold",
+    "preset_mode": "final",
+    "passed": true,
+    "checks": [
+      {
+        "name": "Accuracy",
+        "score": 60.0,
+        "max_score": 60,
+        "passed": true
+      },
+      {
+        "name": "Reliability",
+        "score": 25.0,
+        "max_score": 25,
+        "passed": true
+      },
+      {
+        "name": "Efficiency",
+        "score": 15.0,
+        "max_score": 15,
+        "passed": true
+      }
+    ]
+  },
+  "mastery": {
+    "score": 100,
+    "threshold": 85,
+    "level": "ivy_distinction",
+    "previous_score": 0,
+    "delta": 100
+  },
+  "branches": [],
+  "credential_ledger": {
+    "entry_id": "790ced37030f070aa0405245970bf3f99a539141b22893c79a71ba737389f079",
+    "target_branch": "main",
+    "status": "issued",
+    "credential_id": "ltk-credential-be9abd0ee45c0650cf2187b24a456f03429f16d1c6e487b53ba6947a281e8745",
+    "verified_hash": "be9abd0ee45c0650cf2187b24a456f03429f16d1c6e487b53ba6947a281e8745"
+  }
+}

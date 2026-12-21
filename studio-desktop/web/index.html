@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lightek Studio</title><link rel="icon" href="assets/gatekeeper-icon.png" type="image/png"><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="studio-shell.css"><link rel="stylesheet" href="creative-workspace.css"><link rel="stylesheet" href="production-workbench.css"><link rel="stylesheet" href="human-workshop.css"><link rel="stylesheet" href="artistry-workshop.css"><link rel="stylesheet" href="production-library.css"><link rel="stylesheet" href="university.css"><link rel="stylesheet" href="university-incubator.css">
+</head>
+<body>
+<svg class="icon-library" width="0" height="0" aria-hidden="true">
+  <symbol id="mode-stage-icon" viewBox="0 0 24 24"><path d="M3 8l9-5 9 5-9 5-9-5zm0 0v8l9 5 9-5V8m-9 5v8"/></symbol>
+  <symbol id="mode-cast-icon" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-4 3-7 7-7s7 3 7 7"/></symbol>
+  <symbol id="mode-director-icon" viewBox="0 0 24 24"><path d="M4 5h16v14H4zm0 5h16M9 5l-2 5m8-5-2 5"/></symbol>
+  <symbol id="mode-editorial-icon" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 5v14m8-14v14M3 10h5m8 0h5M3 14h5m8 0h5"/></symbol>
+</svg>
+<header class="top">
+  <a class="brand" href="/" aria-label="Lightek Studio"><img src="assets/gatekeeper-icon.png" alt="" width="34" height="34" style="object-fit:contain;flex-shrink:0"><span>Lightek <b>Studio</b></span></a>
+  <button id="creative-home" type="button" aria-controls="creative-workspace">Studio tools</button>
+  <button id="creator-toggle" type="button" aria-controls="creator-workspace" aria-expanded="true">Create</button>
+  <button id="story-production-home" type="button" data-tab="Plan" hidden>Production plan</button>
+  <button id="production-toggle" type="button" aria-controls="production-bin" aria-expanded="true">Production</button>
+  <span class="divider"></span><div class="project-label"><b id="title"></b><small id="subtitle"></small></div>
+  <div class="top-actions">
+    <span id="connection" class="connection">Local workspace</span>
+    <button type="button" data-action="university" aria-controls="university-workspace">University</button>
+    <button type="button" data-action="business-workspace">Business</button>
+    <button type="button" data-action="cloud-workspaces">Cloud</button>
+    <button id="music-workspace" aria-pressed="false">Music workspace</button>
+    <button id="open">Open</button><button id="save">Save project</button><button id="export" class="accent">Export MP4</button>
+  </div>
+</header>
+<main class="workspace reset-mode">
+  <section id="creative-workspace" aria-label="Creative workspace"></section>
+  <aside class="bin" id="production-bin" aria-label="Production">
+    <h2>Production</h2>
+    <div class="bin-section"><h3>Scenes</h3><button class="scene-current" id="scene-name" data-tab="Set"></button>
+      <button data-file="new">New project</button><button data-file="new-scene">New scene</button>
+    </div>
+    <div class="bin-section"><h3>Cast</h3><div id="cast"></div></div>
+    <div class="bin-section"><h3>Set &amp; props</h3><button data-tab="Set">▧ <span id="set-label">Waiting-room chair</span></button></div>
+    <div class="bin-section"><h3>Cameras</h3><div id="shot-list"></div></div>
+    <div class="bin-foot"><button id="import">Import .blend</button></div>
+  </aside>
+  <section class="stage">
+    <div id="creative-screen-head"><h2 id="creative-stage-title">Stage</h2><span id="creative-preview-state">Current scene</span></div>
+    <div class="stage-head">
+      <span id="shot-label"></span>
+      <div class="monitor-tools"><button id="metal-preview" type="button" aria-pressed="false" hidden>Metal preview</button>
+      <button id="attention-diagnostics" type="button" aria-pressed="false" aria-controls="attention-readout" hidden>Third Eye diagnostics</button>
+      <button id="guides" type="button" aria-pressed="false" title="Show safe area and thirds">Framing guides</button></div>
+    </div>
+    <section id="creator-workspace" aria-label="Create in Studio"></section>
+    <div id="creative-launch-art">
+      <div class="launch-art-media">
+        <img alt="Lightek · Cobalt Throne" src="assets/production/lightek-launcher-poster.jpg">
+        <video id="launch-art-loop" data-src="assets/production/lightek-launcher-ambient.mp4" preload="none" muted playsinline loop aria-hidden="true"></video>
+      </div>
+      <button id="launch-art-motion" type="button" aria-label="Play Gatekeeper animation" title="Play Gatekeeper animation" data-state="play" hidden></button>
+    </div>
+    <div class="screen">
+      <div class="monitor">
+        <video id="chunk-preview" muted playsinline hidden aria-label="Rendered chunk preview"></video>
+        <canvas id="caption-media" width="640" height="360" aria-hidden="true" hidden></canvas>
+        <canvas id="chunk-effects" width="640" height="360" aria-hidden="true" hidden></canvas>
+        <canvas id="viewport" width="1280" height="720" aria-label="Camera preview"></canvas>
+        <div id="framing-guides" aria-hidden="true" hidden></div>
+        <div id="attention-readout" role="region" aria-label="Third Eye diagnostics" hidden>
+          <strong id="attention-event"></strong>
+          <span id="attention-response"></span>
+          <span id="attention-detail"></span>
+        </div>
+      </div>
+    </div>
+
+    <div id="creative-transport">
+      <button id="creative-play" type="button">Play scene</button>
+      <input id="creative-scrub" type="range" min="0" max="0" value="0" aria-label="Scene position">
+      <output id="creative-time"></output>
+      <button id="creative-undo" type="button">Undo</button>
+      <button id="creative-redo" type="button">Redo</button>
+    </div>
+  </section>
+  <section id="plan-workspace" class="plan-workspace" aria-label="Plan workspace" hidden>
+    <div id="production-workbench" hidden></div>
+    <div id="screenplay-editor">
+    <div class="plan-toolbar">
+      <h2>Screenplay</h2>
+      <div class="plan-actions">
+        <button id="back-to-production" data-plan="workbench" hidden>Back to production plan</button>
+        <button data-plan="new">New Fountain screenplay</button>
+        <button data-plan="import">Import Fountain</button>
+        <button data-plan="export">Save Fountain</button>
+      </div>
+    </div>
+    <div class="plan-pages">
+      <label for="plan-script">Fountain screenplay</label>
+      <textarea id="plan-script" spellcheck="false" maxlength="256000"></textarea>
+      <label for="plan-notes">Production notes</label>
+      <textarea id="plan-notes" maxlength="64000" rows="5"></textarea>
+    </div>
+    </div>
+  </section>
+  <section id="storyboard-workspace" class="storyboard-workspace" aria-label="Storyboard and Scene Manifest" hidden>
+    <header class="plan-toolbar">
+      <h2>Storyboard &amp; Scene Manifest</h2>
+      <div class="plan-actions">
+        <button type="button" data-board-action="add">Add scene block</button>
+        <button type="button" data-board-action="bind">Apply to timeline</button>
+      </div>
+    </header>
+    <details id="storyboard-director" class="storyboard-block storyboard-director">
+      <summary>AI Director</summary>
+      <div class="storyboard-fields">
+        <label>Director mode<select id="board-director-mode">
+          <option value="concept">Concept-to-Storyboard</option><option value="script">Script-to-Storyboard</option>
+          <option value="redirect">Re-Direct / Alternate Take</option>
+        </select></label>
+        <label>Directing approach<select id="board-director-approach"></select></label>
+        <label id="board-director-source-label">Director source<select id="board-director-source">
+          <option value="input">Paste script</option><option value="plan">Selected scene in Plan</option>
+          <option value="board">Current storyboard</option>
+        </select></label>
+        <label>Director engine<select id="board-director-engine">
+          <option value="rules">Studio rules · local</option><option value="model" disabled>Configured model</option>
+        </select></label>
+      </div>
+      <label id="board-director-input-label">Director input
+        <textarea id="board-director-input" rows="5" maxlength="24000" placeholder="Enter a scene premise"></textarea>
+      </label>
+      <div class="actions"><button type="button" data-board-action="director-generate">Generate shot list</button>
+        <button type="button" data-board-action="director-apply" disabled>Apply to Storyboard</button>
+        <button type="button" data-board-action="director-append" disabled>Append Beats</button></div>
+      <p id="board-director-status" class="storyboard-state" role="status"></p>
+      <ol id="board-director-preview" aria-label="Draft shot list"></ol>
+    </details>
+    <div id="storyboard-grid"></div>
+  </section>
+  <section id="series-bible-workspace" class="storyboard-workspace" aria-label="Series and Character Bible" hidden></section>
+  <input id="caption-file" type="file" accept=".srt,text/plain,application/x-subrip" hidden>
+  <input id="show-profile-file" type="file" accept=".ltkshow,application/json" hidden>
+  <section id="chunk-workspace" class="storyboard-workspace" aria-label="Chunked Render Queue" hidden></section>
+  <section id="voice-rack-workspace" class="voice-rack-workspace" aria-label="Audio Effects and Pitch Stepper" hidden></section>
+  <section id="score-workspace" class="score-workspace" aria-label="Music workspace" hidden></section>
+  <aside class="inspector">
+    <nav id="studio-modes" aria-label="Studio modes">
+      <button type="button" data-mode="stage" aria-pressed="true" aria-controls="tabs"><svg aria-hidden="true"><use href="#mode-stage-icon" xlink:href="#mode-stage-icon"/></svg>Stage</button>
+      <button type="button" data-mode="cast" aria-pressed="false" aria-controls="tabs"><svg aria-hidden="true"><use href="#mode-cast-icon" xlink:href="#mode-cast-icon"/></svg>Cast &amp; Rig</button>
+      <button type="button" data-mode="director" aria-pressed="false" aria-controls="tabs"><svg aria-hidden="true"><use href="#mode-director-icon" xlink:href="#mode-director-icon"/></svg>Director &amp; Plan</button>
+      <button type="button" data-mode="editorial" aria-pressed="false" aria-controls="tabs"><svg aria-hidden="true"><use href="#mode-editorial-icon" xlink:href="#mode-editorial-icon"/></svg>Editorial &amp; Delivery</button>
+    </nav>
+    <nav id="tabs" aria-label="Mode tools"><button data-tab="Plan">Plan</button><button data-tab="Storyboard">Storyboard</button><button data-tab="Camera">Camera</button><button data-tab="Set">Set</button><button data-tab="3D">3D</button><button data-tab="Light">Light</button>
+      <button data-tab="Rig">Rig</button><button data-tab="Bible">Series Bible</button><button data-tab="Artwork">Artwork</button><button data-tab="Voice">Voice</button><button data-tab="Music">Music</button><button data-tab="Voice FX">Voice FX</button>
+      <button data-tab="Captions">Captions</button><button data-tab="Finish">Finish</button><button data-tab="Queue">Queue</button><button data-tab="Chunks">Chunks</button><button data-tab="Sequence">Sequence</button><button data-tab="Nevaeh">Nevaeh</button><button data-tab="Import" id="import-tab" hidden>Import</button></nav>
+    <div id="panel"></div>
+  </aside>
+  <section class="timeline">
+    <div class="timeline-head">
+    <div class="transport">
+      <div class="transport-controls" role="group" aria-label="Transport">
+        <button data-transport="previous-cut" aria-label="Previous cut" title="Previous cut (↑)">‹│</button>
+        <button data-transport="back" aria-label="Previous frame" title="Previous frame (←)">‹</button>
+        <button id="play" aria-label="Play" title="Play or pause (Space)"></button>
+        <button data-transport="forward" aria-label="Next frame" title="Next frame (→)">›</button>
+        <button data-transport="next-cut" aria-label="Next cut" title="Next cut (↓)">│›</button>
+      </div>
+      <button id="loop" type="button" aria-pressed="false" title="Loop playback">Loop</button>
+      <span id="clock">00:00:00</span>
+      <input id="scrub" type="range" min="0" max="479" value="0" aria-label="Playhead">
+      <span id="duration">00:20:00</span><span class="fps">24 FPS</span></div>
+      <div class="timeline-tools">
+        <button id="timeline-undo" type="button" title="Undo timeline edit" disabled>Undo</button>
+        <button id="timeline-redo" type="button" title="Redo timeline edit" disabled>Redo</button>
+        <button id="snap" type="button" aria-pressed="true">Snap</button>
+        <label>Zoom <input id="timeline-zoom" type="range" min="1" max="4" step=".5" value="1" aria-label="Timeline zoom"></label>
+      </div>
+    </div>
+    <div id="timeline-scroll"><div id="lanes"></div></div>
+  </section>
+</main>
+<section id="human-workshop" hidden></section>
+<section id="dependency-setup" class="portrait-prep" role="dialog" aria-modal="true" aria-labelledby="dependency-heading" hidden>
+  <div class="dependency-card">
+    <h2 id="dependency-heading">Local dialogue tools</h2>
+    <p>Install the tools you want to use. You can start editing and use stock voices now.</p>
+    <div id="dependency-rows"></div>
+    <button id="dependency-close" type="button">Done</button>
+  </div>
+</section>
+<section id="blender-setup" class="portrait-prep" role="dialog" aria-modal="true" aria-labelledby="blender-setup-title" hidden>
+  <div class="dependency-card">
+    <h2 id="blender-setup-title">Blender &amp; Add-on Setup</h2>
+    <p id="blender-setup-mode"></p>
+    <div id="blender-setup-options">
+      <article>
+        <h3>Auto-Detect Existing Blender</h3>
+        <p>Check standard locations, or choose Blender.app and an optional add-on folder.</p>
+        <button type="button" data-blender-action="detect">Auto-Detect</button>
+        <button type="button" data-blender-picker="bundle">Choose Blender.app…</button>
+        <button type="button" data-blender-picker="addon">Choose Add-on Folder…</button>
+        <button type="button" data-blender-action="link" hidden>Verify and Link</button>
+        <p id="blender-setup-selection" hidden></p>
+      </article>
+      <article>
+        <h3>Guided Install</h3>
+        <p>Download Blender <span id="blender-setup-release"></span> from Blender.org and install the bundled Studio add-on in this app’s local Tools folder.</p>
+        <button type="button" data-blender-action="install">Download and Install</button>
+      </article>
+      <article>
+        <h3>Standalone Mode</h3>
+        <p>Use the native GIMP → CAD → JS → PNG pipeline with the local-mac worker.</p>
+        <button type="button" data-blender-action="standalone">Use Standalone Mode</button>
+      </article>
+    </div>
+    <p id="blender-setup-progress" role="status" aria-live="polite"></p>
+    <progress id="blender-setup-percent" max="100" aria-label="Blender download progress" hidden></progress>
+    <div class="actions">
+      <button id="blender-setup-cancel" type="button" data-blender-action="cancel" hidden>Cancel Setup</button>
+      <button id="blender-setup-close" type="button">Done</button>
+    </div>
+  </div>
+</section>
+<section id="studio-resource-library" class="portrait-prep" role="dialog" aria-modal="true" aria-labelledby="studio-resource-heading" hidden>
+  <div class="portrait-prep-card">
+    <h2 id="studio-resource-heading">Saved resources</h2>
+    <form id="studio-resource-form">
+      <label>Search <input id="studio-resource-query" type="search" maxlength="200"></label>
+      <button type="submit">Search</button>
+    </form>
+    <div id="studio-resource-results" aria-live="polite"></div>
+    <button id="studio-resource-close" type="button">Close</button>
+  </div>
+</section>
+
+<section id="portrait-prep" class="portrait-prep" role="dialog" aria-modal="true" aria-labelledby="portrait-heading" hidden>
+  <div class="portrait-prep-card">
+    <h2 id="portrait-heading">Prepare portrait</h2>
+    <div class="portrait-prep-tools">
+      <button id="portrait-outline" type="button">Trace person</button>
+      <button id="portrait-mouth" type="button">Place mouth</button>
+      <button id="portrait-undo" type="button">Undo point</button>
+      <button id="portrait-auto" type="button" hidden>Remove background with Vision</button>
+      <button id="portrait-fit" type="button" hidden>Fit mouth with Vision</button>
+      <label id="portrait-width-label">Mouth width <input id="portrait-width" type="range" min="3" max="35" value="17" step=".5"></label>
+    </div>
+    <div class="portrait-prep-image"><canvas aria-label="Portrait cutout preview"></canvas></div>
+    <p id="portrait-status" role="status"></p>
+    <div class="portrait-prep-actions">
+      <button id="portrait-cancel" type="button">Cancel</button>
+      <button id="portrait-use" class="accent" type="button">Use cutout</button>
+    </div>
+  </div>
+</section>
+<div id="cloud-workspaces" hidden></div>
+<section id="mesh-workspace" class="portrait-prep" role="dialog" aria-modal="true" aria-labelledby="mesh-title" hidden></section>
+<section id="character-tools" class="portrait-prep" role="dialog" aria-modal="true" aria-labelledby="character-tools-title" hidden></section>
+<section id="university-incubator" role="dialog" aria-modal="true" aria-label="Lightek University Venture Incubator" hidden></section>
+<section id="university-workspace" role="dialog" aria-modal="true" aria-label="Lightek University" hidden></section>
+<footer><span id="status" role="status">Opening project…</span><button id="cancel" hidden>Cancel export</button><span class="version">STUDIO DESKTOP · 0.1</span></footer>
+<input id="chibi-image-file" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+<input id="chibi-rig-folder" type="file" webkitdirectory multiple hidden>
+<input id="character-portrait-file" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+<input id="relief-photo-file" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+<input id="relief-depth-file" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+<input id="gobo-file" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+<input id="rig-motion-file" type="file" accept=".ltkrigmotion,.json,application/json" hidden>
+<input id="utterance-file" type="file" accept=".ltkutterance,.json,application/json" hidden>
+<input id="take-manifest-file" type="file" accept=".ltktake,.json,application/json" hidden>
+<input id="editorial-file" type="file" accept=".otio,.edl,.xml" hidden>
+<input id="series-import-file" type="file" accept=".ltkseries,.json,application/json" hidden>
+<input id="bible-import-file" type="file" accept=".ltkbible,.json,application/json" hidden>
+<input id="pack-import-file" type="file" accept=".ltkpack,.json,application/json" hidden>
+<input id="glb-file" type="file" accept=".glb,model/gltf-binary" hidden>
+<input id="material-file" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+<input id="usdz-file" type="file" accept=".usdz,model/vnd.usdz+zip" hidden>
+<input id="obj-file" type="file" accept=".obj,text/plain" hidden>
+<input id="cutout-motion-file" type="file" accept=".json,.ltkmotion,application/json" hidden>
+<input id="pose-video-file" type="file" accept=".mov,.mp4,video/mp4,video/quicktime" hidden>
+<input id="artwork-mask-file" type="file" accept="image/png,image/webp,image/jpeg" hidden>
+<input id="artwork-layer-file" type="file" accept="image/png,image/webp" hidden>
+<input id="character-file" type="file" accept=".ltkactor,application/json" hidden>
+<input id="dimension-preset-file" type="file" accept=".json,application/json" hidden>
+<input id="measured-set-file" type="file" accept=".ltkset,application/json" hidden>
+<input id="project-file" type="file" accept=".ltkstudio,.ltkcut,.ltkseries,application/json" hidden>
+<input id="vault-rig-file" type="file" accept=".chibirig,.json" hidden>
+<input id="vault-plane-file" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+<input id="vault-master-file" type="file" accept="audio/*,.mp3,.wav,.m4a" hidden>
+<input id="sequence-scenes-file" type="file" accept=".ltkstudio,application/json" multiple hidden>
+<input id="screenplay-file" type="file" accept=".fountain,.txt,text/plain" hidden>
+<input id="blend-file" type="file" accept=".blend" hidden>
+<script src="studio-music-core.js"></script>
+<script type="module" src="launcher-identity.mjs"></script>
+<script type="module" src="studio.mjs"></script>
+</body>
+</html>

@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "assets": {
+    "ground.jpg": {
+      "source": "https://polyhaven.com/a/rocky_terrain_02",
+      "license": "CC0-1.0",
+      "upstreamMd5": "cf604d3868398a6a996cb5ba330dd3ab"
+    },
+    "ground-normal.jpg": {
+      "source": "https://polyhaven.com/a/rocky_terrain_02",
+      "license": "CC0-1.0",
+      "upstreamMd5": "c1636176f0fa8eb9b924ebdecd47ddfd"
+    },
+    "ground-rough.jpg": {
+      "source": "https://polyhaven.com/a/rocky_terrain_02",
+      "license": "CC0-1.0",
+      "upstreamMd5": "f940e341352cca8bdd2dc4d0c30f3da1"
+    },
+    "sky.hdr": {
+      "source": "https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky",
+      "license": "CC0-1.0",
+      "upstreamMd5": "c69498687e876bf68d2a8b8a62234eb9"
+    },
+    "human.obj": {
+      "source": "https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/3dobjs/base.obj",
+      "license": "CC0-1.0",
+      "licenseReference": "https://www.makehumancommunity.org/about/license.html",
+      "sha256": "8e761e6624b8f54536409135d1636da63b32486a90d4897f84e121d144f6fb4c"
+    },
+    "storm.hdr": {
+      "source": "https://polyhaven.com/a/approaching_storm",
+      "license": "CC0-1.0",
+      "upstreamMd5": "ba38ced7364a37bdf46235b2d76011b0"
+    },
+    "fabric-color.jpg": {
+      "source": "https://ambientcg.com/a/Fabric030",
+      "license": "CC0-1.0",
+      "sha256": "6388762708722de48cdbdfb4878b9ae6d8012de5948d564006067b629f0b84ef"
+    },
+    "fabric-normal.jpg": {
+      "source": "https://ambientcg.com/a/Fabric030",
+      "license": "CC0-1.0",
+      "sha256": "c9a8f4ff15527af0b226b8a8840405f944c45a32c2e4462864d3b0136827e6e2"
+    },
+    "fabric-rough.jpg": {
+      "source": "https://ambientcg.com/a/Fabric030",
+      "license": "CC0-1.0",
+      "sha256": "221bf708cb614b01ae83b856376fa79fff22dc249d8a397ab0f89dd3b7fe6da6"
+    },
+    "lenong-sunrise.hdr": {
+      "source": "https://polyhaven.com/a/lenong_2",
+      "license": "CC0-1.0",
+      "upstreamMd5": "e51f1ebf9b42c90f8d3be40bbc04b797",
+      "sha256": "654fec55b0f53de4ade8875f5c6b119ddf7ea07388cfd8b09b209f0ef196e7b4",
+      "modification": "Resampled verified upstream 1K HDR to 512x256, preserving HDR. Fictional setting lighting reference, not a location claim."
+    }
+  },
+  "score": {
+    "source": "web/assets/production/Lightek-Opening-Master.mp4",
+    "license": "Lightek-owned",
+    "excerptSeconds": [
+      0,
+      4
+    ],
+    "sha256": "9ae03b0ea68b6cb5a952d9a66e2e0c39585e1ea7ba530b333821f0fb52a8ab55"
+  }
+}

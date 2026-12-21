@@ -1,5 +1,9 @@
 # LightekMCG agent execution rules
 
+## Studio product reset (branch-specific mandatory contract)
+
+On `studio/product-reset` and its experiment branches, read and follow [The Lightek Studio Standard](docs/platform/lightek-studio-standard.md) and [the full reset assignment](docs/platform/studio-product-reset.md) before any Studio changes. Preserve the standalone branch; no merge, auto-merge, promotion, publishing, release or deployment until Marlon Henry explicitly approves the actual experience at the reviewed revision and normal release gates are satisfied. Engineering test success is not product acceptance. Do not bypass any existing security or authority rules below.
+
 ## Payment integration invariant
 
 - Dymond Bank owns all platform payments, including Susu, Commerce, marketplace, memberships, creator support, invoices, subscriptions and payouts. Susu is the existing working integration, not a separate provider setup.

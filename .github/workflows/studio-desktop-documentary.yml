@@ -1,0 +1,29 @@
+name: Native Studio documentary workflow
+on:
+  pull_request:
+    paths:
+      - 'studio-desktop/**'
+      - '.github/workflows/studio-desktop-documentary.yml'
+  push:
+    branches: [studio/standalone-desktop]
+    paths:
+      - 'studio-desktop/**'
+      - '.github/workflows/studio-desktop-documentary.yml'
+permissions:
+  contents: read
+jobs:
+  documentary:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check studio-desktop/web/studio.mjs
+      - run: node studio-desktop/test/documentary-production.mjs
+      - run: node studio-desktop/test/lmmi.mjs
+      - run: node studio-desktop/test/creator.mjs
+      - run: node studio-desktop/test/creative-actions.mjs
+      - run: node studio-desktop/test/creative-canvas.mjs
+      - run: node studio-desktop/test/visual-handoff.mjs
+      - run: node studio-desktop/test/production-starter.mjs

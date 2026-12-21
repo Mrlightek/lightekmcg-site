@@ -1,0 +1,217 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lightekmcg.com/schemas/png-chunk-manifest.v1.schema.json",
+  "title": "Lightek PNG chunk manifest v1",
+  "type": "object",
+  "properties": {
+    "format": {
+      "const": "lightek.png-chunk-manifest"
+    },
+    "version": {
+      "const": 1
+    },
+    "show_profile_id": {
+      "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+    },
+    "episode_id": {
+      "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+    },
+    "shot_id": {
+      "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+    },
+    "fps": {
+      "const": 24
+    },
+    "frame_count": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 86400
+    },
+    "render_engine": {
+      "const": "headless_blender"
+    },
+    "routing": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "enum": [
+            "local",
+            "indexed_peers"
+          ]
+        },
+        "local_fallback": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "local-mac",
+              "local-win",
+              "local-linux"
+            ]
+          },
+          "minItems": 3,
+          "maxItems": 3,
+          "uniqueItems": true
+        },
+        "central_index_id": {
+          "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+        }
+      },
+      "required": [
+        "mode",
+        "local_fallback"
+      ],
+      "additionalProperties": false
+    },
+    "default_quality": {
+      "enum": [
+        "draft",
+        "final"
+      ]
+    },
+    "target_resolution": {
+      "$ref": "shot-pipeline-common.v1.schema.json#/$defs/resolution"
+    },
+    "chunks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "shot-pipeline-common.v1.schema.json#/$defs/id"
+          },
+          "start_frame": {
+            "$ref": "shot-pipeline-common.v1.schema.json#/$defs/frame"
+          },
+          "end_frame_exclusive": {
+            "$ref": "shot-pipeline-common.v1.schema.json#/$defs/frame"
+          },
+          "assembly_order": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1023
+          },
+          "continuity_hash": {
+            "$ref": "shot-pipeline-common.v1.schema.json#/$defs/hash"
+          },
+          "sequences": {
+            "type": "object",
+            "properties": {
+              "draft": {
+                "type": "object",
+                "properties": {
+                  "directory": {
+                    "$ref": "shot-pipeline-common.v1.schema.json#/$defs/path"
+                  },
+                  "filename_pattern": {
+                    "const": "frame-%06d.png"
+                  },
+                  "resolution": {
+                    "$ref": "shot-pipeline-common.v1.schema.json#/$defs/resolution"
+                  }
+                },
+                "required": [
+                  "directory",
+                  "filename_pattern",
+                  "resolution"
+                ],
+                "additionalProperties": false
+              },
+              "final": {
+                "type": "object",
+                "properties": {
+                  "directory": {
+                    "$ref": "shot-pipeline-common.v1.schema.json#/$defs/path"
+                  },
+                  "filename_pattern": {
+                    "const": "frame-%06d.png"
+                  },
+                  "resolution": {
+                    "$ref": "shot-pipeline-common.v1.schema.json#/$defs/resolution"
+                  }
+                },
+                "required": [
+                  "directory",
+                  "filename_pattern",
+                  "resolution"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "draft",
+              "final"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "id",
+          "start_frame",
+          "end_frame_exclusive",
+          "assembly_order",
+          "continuity_hash",
+          "sequences"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1,
+      "maxItems": 1024
+    },
+    "mux": {
+      "type": "object",
+      "properties": {
+        "video_codec": {
+          "const": "h264"
+        },
+        "audio_codec": {
+          "const": "aac"
+        },
+        "output": {
+          "allOf": [
+            {
+              "$ref": "shot-pipeline-common.v1.schema.json#/$defs/path"
+            },
+            {
+              "type": "string",
+              "pattern": "\\.(?:mp4)(?![\\s\\S])",
+              "maxLength": 240
+            }
+          ]
+        },
+        "audio_source": {
+          "const": "project_timeline"
+        },
+        "quality": {
+          "enum": [
+            "draft",
+            "final"
+          ]
+        }
+      },
+      "required": [
+        "video_codec",
+        "audio_codec",
+        "output",
+        "audio_source",
+        "quality"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "format",
+    "version",
+    "show_profile_id",
+    "episode_id",
+    "shot_id",
+    "fps",
+    "frame_count",
+    "render_engine",
+    "routing",
+    "default_quality",
+    "target_resolution",
+    "chunks",
+    "mux"
+  ],
+  "additionalProperties": false
+}

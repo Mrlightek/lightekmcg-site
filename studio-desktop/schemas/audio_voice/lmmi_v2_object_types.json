@@ -1,0 +1,108 @@
+{
+  "schema_version": "2.0.0",
+  "object_types": [
+    {
+      "type_id": "lmmi.audio.SignalAnalysis",
+      "name": "Audio Signal Analysis",
+      "domain": "audio_signal_intelligence",
+      "properties": [
+        "audio.sample_rate_hz",
+        "audio.rms_dbfs",
+        "audio.spectral_centroid_hz",
+        "audio.loudness_lufs",
+        "audio.true_peak_dbtp"
+      ]
+    },
+    {
+      "type_id": "lmmi.acoustic.RoomEnvironment",
+      "name": "Recording Environment Model",
+      "domain": "recording_environment_modeling",
+      "properties": [
+        "room.rt60_s",
+        "room.drr_db",
+        "mic.freq_response_curve"
+      ]
+    },
+    {
+      "type_id": "lmmi.voice.GlottalPhonationModel",
+      "name": "Glottal & Phonation Model",
+      "domain": "voice_identity",
+      "properties": [
+        "voice.f0_hz",
+        "voice.spectral_tilt_db_oct",
+        "voice.hnr_db",
+        "voice.jitter_pct",
+        "voice.shimmer_db",
+        "voice.breathiness_norm",
+        "voice.vocal_weight_norm",
+        "voice.roughness_norm"
+      ]
+    },
+    {
+      "type_id": "lmmi.voice.VocalTractFilter",
+      "name": "Vocal Tract Filter",
+      "domain": "speech_synthesis",
+      "properties": [
+        "voice.formants_hz",
+        "voice.formant_bandwidths_hz"
+      ]
+    },
+    {
+      "type_id": "lmmi.voice.SingingPerformance",
+      "name": "Singing Performance Model",
+      "domain": "singing_voice_synthesis",
+      "properties": [
+        "voice.f0_hz",
+        "voice.vibrato_rate_hz",
+        "voice.vibrato_depth_cents",
+        "voice.breathiness_norm",
+        "voice.vocal_weight_norm"
+      ]
+    },
+    {
+      "type_id": "lmmi.voice.AuthorizedIdentity",
+      "name": "Authorized Voice Identity",
+      "domain": "authorized_voice_reproduction",
+      "properties": [
+        "voice.consent_verified",
+        "voice.f0_hz",
+        "voice.formants_hz",
+        "voice.spectral_tilt_db_oct",
+        "voice.hnr_db"
+      ]
+    },
+    {
+      "type_id": "lmmi.sep.SeparationResult",
+      "name": "Source Separation Result",
+      "domain": "audio_source_separation",
+      "properties": [
+        "sep.time_freq_mask",
+        "sep.phase_coherence",
+        "qa.si_sdr_db"
+      ]
+    },
+    {
+      "type_id": "lmmi.restore.AudioRestoration",
+      "name": "Audio Restoration Spec",
+      "domain": "audio_restoration",
+      "properties": [
+        "restore.declip_threshold",
+        "room.rt60_s",
+        "audio.true_peak_dbtp",
+        "qa.si_sdr_db"
+      ]
+    },
+    {
+      "type_id": "lmmi.qa.AudioQualityReport",
+      "name": "Audio Quality Evaluation Report",
+      "domain": "audio_quality_evaluation",
+      "properties": [
+        "audio.loudness_lufs",
+        "audio.true_peak_dbtp",
+        "qa.si_sdr_db",
+        "sep.phase_coherence",
+        "voice.hnr_db"
+      ]
+    }
+  ]
+}

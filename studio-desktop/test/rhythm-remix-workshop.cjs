@@ -1,0 +1,60 @@
+// Run with the local Studio worker, recorded asset packs and a disposable label library.
+const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs');
+(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.LTK_CHROMIUM,args:['--no-sandbox','--autoplay-policy=no-user-gesture-required']});
+ try{
+ const page=await browser.newPage({viewport:{width:1440,height:850},acceptDownloads:true});const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ page.on('dialog',d=>d.accept());await page.goto(process.env.LTK_STUDIO_URL??'http://127.0.0.1:18783');
+ await page.getByRole('button',{name:'Music & Audio',exact:true}).click({timeout:15000});
+ await page.getByRole('button',{name:'Start from scratch',exact:true}).click();
+ await page.getByLabel('Project name',{exact:true}).fill('Midnight remix');
+ await page.getByRole('button',{name:'Create blank project'}).click();
+ await page.getByRole('button',{name:'Make a beat',exact:true}).click();
+ await page.getByLabel('Rhythm grid',{exact:true}).selectOption('32');
+ await page.getByLabel('Rhythm half',{exact:true}).selectOption('1');
+ assert.equal(await page.locator('.rhythm-row:not(.rhythm-beats)').first().locator('.rhythm-pad').count(),16);
+ assert.equal(await page.locator('.rhythm-row:not(.rhythm-beats)').first().locator('.rhythm-pad').first().getAttribute('data-rhythm-step'),'16');
+ for(let i=0;i<8;i++)await page.getByRole('button',{name:'Add sound',exact:true}).click();
+ assert.equal(await page.locator('.rhythm-row:not(.rhythm-beats)').count(),16);
+ await page.getByLabel('Rhythm instrument',{exact:true}).selectOption('tenor-pan');
+ await page.getByLabel('New hit pitch',{exact:true}).selectOption('74');
+ const bottom=page.locator('.rhythm-row:not(.rhythm-beats)').last().locator('.rhythm-pad').last();await bottom.scrollIntoViewIfNeeded();
+ const before=await page.locator('.rhythm-scroll').evaluate(e=>e.scrollTop);assert.ok(before>0);
+ await bottom.click();
+ const after=await page.locator('.rhythm-scroll').evaluate(e=>e.scrollTop);assert.ok(Math.abs(before-after)<5,'Rhythm grid must keep scroll when editing '+before+' -> '+after);
+ const tools=await page.getByRole('button',{name:'Add sound',exact:true}).boundingBox(),editor=await page.locator('.daw-editor').boundingBox();
+ assert.ok(tools.y>=editor.y&&tools.y+tools.height<=editor.y+editor.height);
+ await page.getByRole('button',{name:'Edit this hit',exact:true}).click();
+ await page.getByLabel('Hit 1 pitch',{exact:true}).selectOption('77');
+ await page.getByRole('button',{name:'Duplicate sound',exact:true}).click();assert.equal(await page.locator('.rhythm-row:not(.rhythm-beats)').count(),17);
+ await page.getByRole('button',{name:'Remove sound',exact:true}).click();assert.equal(await page.locator('.rhythm-row:not(.rhythm-beats)').count(),16);
+ console.log('32 steps paged, scroll stable, instrument selection, pitch, duplicate and remove verified.');
+ // New production with a fresh draft.
+ await page.reload();await page.getByRole('button',{name:'Music & Audio',exact:true}).click({timeout:15000});await page.getByRole('button',{name:'Start from scratch',exact:true}).click();await page.getByLabel('Project name',{exact:true}).fill('Midnight dancehall remix');await page.getByRole('button',{name:'Create blank project'}).click();
+ await page.getByRole('button',{name:'Make a beat',exact:true}).click();await page.getByLabel('Starter rhythm',{exact:true}).selectOption('dancehall');
+ await page.getByRole('button',{name:'Midnight Mas sections',exact:true}).click();
+ await page.getByLabel('Midnight Mas section',{exact:true}).selectOption('2');await page.getByLabel('Midnight Mas instruments',{exact:true}).selectOption('0');
+ await page.getByRole('button',{name:'Layer into current beat',exact:true}).click();
+ assert.equal(await page.locator('.rhythm-row:not(.rhythm-beats)').count(),9);assert.equal(await page.getByLabel('Phrase bars',{exact:true}).inputValue(),'8');
+ await page.getByRole('button',{name:/Preview rhythm/}).click();await page.getByText('Rhythm preview playing',{exact:true}).waitFor({timeout:90000});await page.getByRole('button',{name:'Stop preview',exact:true}).click();
+ await page.getByRole('button',{name:'Add rhythm to song',exact:true}).click();
+ const w=page.waitForEvent('download');await page.getByRole('button',{name:'Export 24-bit stereo WAV',exact:true}).click();const audio=fs.readFileSync(await (await w).path());assert.equal(audio.readUInt16LE(34),24);assert.ok(audio.subarray(44).some(v=>v!==0));if(process.env.LTK_PROOF_WAV)fs.writeFileSync(process.env.LTK_PROOF_WAV,audio);
+ const saved=page.waitForEvent('download');await page.getByRole('button',{name:'Save project',exact:true}).click();const doc=JSON.parse(fs.readFileSync(await (await saved).path()));
+ const p=doc.musicSession.tracks[0].rhythm.pattern;assert.equal(p.lanes.length,9);assert.equal(p.lanes.find(l=>l.patch==='tenor-pan').events.length,50);assert.equal(doc.musicSession.tempo,90);assert.equal(doc.scoreNotes.length,0);
+ if(process.env.LTK_PROOF_PROJECT)fs.writeFileSync(process.env.LTK_PROOF_PROJECT,JSON.stringify(doc));
+ await page.getByRole('button',{name:'Samples & stems',exact:true}).click();const pan=page.locator('.rhythm-phrase-samples article').filter({hasText:'Steelpan · hook answer'});
+ await pan.getByRole('button',{name:'Use as sample',exact:true}).click();await page.getByText('Original recording loaded as editable sample sound',{exact:true}).waitFor({timeout:90000});
+ assert.equal(await page.locator('.rhythm-row:not(.rhythm-beats)').count(),10);
+ await page.getByLabel('Sample start (s)',{exact:true}).fill('0.10');await page.getByLabel('Sample start (s)',{exact:true}).press('Tab');
+ await page.getByLabel('Sample speed',{exact:true}).fill('1.1');await page.getByLabel('Sample speed',{exact:true}).press('Tab');
+ assert.equal(await page.getByLabel('Sample speed',{exact:true}).inputValue(),'1.1');
+ const again=page.waitForEvent('download');await page.getByRole('button',{name:'Save project',exact:true}).click();const afterSample=JSON.parse(fs.readFileSync(await (await again).path()));
+ const lane=afterSample.musicSession.tracks[0].rhythm.pattern.lanes.find(l=>l.patch==='custom');assert.equal(lane.trimIn,.1);assert.equal(lane.rate,1.1);assert.ok(afterSample.musicSession.sources.find(a=>a.id===lane.sourceId));
+ await page.getByRole('button',{name:'New beat',exact:true}).click();
+ await page.getByRole('button',{name:'Midnight Mas sections',exact:true}).click();await page.getByLabel('Midnight Mas section',{exact:true}).selectOption('all');await page.getByLabel('Midnight Mas instruments',{exact:true}).selectOption('all');await page.getByRole('button',{name:'Load into beat editor',exact:true}).click();
+ assert.equal(await page.getByLabel('Phrase bars',{exact:true}).inputValue(),'34');assert.equal(await page.locator('.rhythm-row:not(.rhythm-beats)').count(),16);
+ await page.getByLabel('Rhythm bar',{exact:true}).selectOption('33');await page.getByLabel('Rhythm preview range',{exact:true}).selectOption('bar');await page.getByRole('button',{name:/Preview rhythm/}).click();await page.getByText('Rhythm preview playing',{exact:true}).waitFor({timeout:90000});await page.getByRole('button',{name:'Stop preview',exact:true}).click();
+ const dl=page.waitForEvent('download');await page.getByRole('button',{name:'Save project',exact:true}).click();const final=JSON.parse(fs.readFileSync(await (await dl).path()));assert.equal(final.musicSession.rhythmDraft.lanes.reduce((n,l)=>n+l.events.length,0),2150);
+ assert.deepEqual(errors,[]);console.log('Original 8-bar steelpan hook layered into Dancehall and exported, original phrase converted and trimmed on existing track, full 34-bar source imported and last bar previewed.');
+ }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exit(1)});

@@ -1,0 +1,61 @@
+name: Studio University smoke
+
+on:
+  push:
+    branches: [studio/standalone-desktop]
+    paths:
+      - 'studio-desktop/**'
+      - 'blender/lightek_workspace_addon/**'
+      - '.github/workflows/studio-university-smoke.yml'
+  pull_request:
+    branches: [studio/standalone-desktop]
+    paths:
+      - 'studio-desktop/**'
+      - 'blender/lightek_workspace_addon/**'
+      - '.github/workflows/studio-university-smoke.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  university-smoke:
+    name: University smoke (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15-intel, windows-2022, ubuntu-24.04]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify pinned Studio engines
+        run: python studio-desktop/engine_packages.py verify
+      - name: Grade and validate the PNG handoff fixture
+        run: python studio-desktop/sequence_worker.py --university-smoke
+      - name: Check artifact grading and ledger regressions
+        run: python studio-desktop/test/university-artifacts.py
+      - name: Check University credential verification and transcript privacy
+        run: python studio-desktop/test/university-credentials.py
+      - name: Check University lab review, branch merges, and snapshot rollback
+        run: python studio-desktop/test/university-workflow.py
+      - name: Check deterministic degree calibration and rollback
+        run: python studio-desktop/test/university-degree.py
+      - name: Check local Blender bridge readiness and contracts
+        run: python studio-desktop/test/blender-bridge.py
+      - name: Check optional Blender setup, rollback, and standalone mode
+        run: python studio-desktop/test/blender-setup.py
+      - name: Check bridge acceptance, workflow snapshots, and both University candidates
+        run: python studio-desktop/test/bridge-acceptance.py
+      - name: Verify Conservatory VM authoring, promotion, rollback, and transcripts
+        run: python studio-desktop/test/university-conservatory.py
+      - name: Check venture evidence, ordered checkpoints, and local rollback
+        run: python studio-desktop/test/venture-incubator.py

@@ -1,0 +1,36 @@
+{
+  "schema": "lom.character-style/1.0",
+  "types": ["realistic", "animated", "other"],
+  "defaults": {"realistic":"photoreal","animated":"cinematic_stylized","other":"custom"},
+  "groups": {
+    "proportions": ["StyleProfile"],
+    "skin": ["SkinMaterial"],
+    "hair": ["HairMaterial", "HairGroom"],
+    "wardrobe": ["FabricMaterial", "PlaidSpec", "MetalMaterial"],
+    "expression": ["ExpressionModel", "BlinkModel", "SaccadeModel"],
+    "movement": ["GaitModel", "BreathingModel", "IdleModel", "SecondaryMotion"]
+  },
+  "styles": {
+    "photoreal": {
+      "StyleProfile":{"name":"photoreal","eye_scale":1,"head_scale":1,"jaw_taper_mult":1,"nose_scale":1,"chin_scale":1,"cheek_fullness":1,"skin_value_lift":0,"skin_saturation_mult":1},
+      "SkinMaterial":{"roughness":0.48},
+      "HairMaterial":{"roughness":0.35},
+      "FabricMaterial":{"roughness":0.75}
+    },
+    "cinematic_stylized": {
+      "StyleProfile":{"name":"cinematic_stylized","eye_scale":1.25},
+      "SkinMaterial":{"roughness":0.42,"sss_weight":0.45},
+      "HairMaterial":{"roughness":0.32,"coat":0.25},
+      "FabricMaterial":{"roughness":0.8,"sheen_weight":0.25},
+      "ExpressionModel":{"smile_onset":550}
+    },
+    "chibi_caricature": {
+      "StyleProfile":{"name":"chibi_caricature","eye_scale":1.5,"head_scale":1.75},
+      "SkinMaterial":{"roughness":0.44,"blush":0.35},
+      "HairMaterial":{"roughness":0.35,"coat":0.3},
+      "FabricMaterial":{"roughness":0.78},
+      "ExpressionModel":{"smile_au6_coupling":0.75}
+    },
+    "custom": {}
+  }
+}

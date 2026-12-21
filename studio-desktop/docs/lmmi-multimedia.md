@@ -1,0 +1,94 @@
+# LMMI multimedia registry 1.5
+
+Studio reads the registry from schemas/lmmi_multimedia.json. LOM stores the versioned definition and field rows in lom_schemas and lom_properties. An existing LOM database receives these rows when it opens. The lmmiSchema action returns the definition and digest. Change the schema version before changing published definitions and supply a reader migration for existing plans.
+
+In My projects, create a variation of Granny · A Familiar Tune · LMMI production and open Kaiso composition. In Kaiso node library choose a method, add it and inspect the node. Preview node changes, then apply the evaluated revision. Use the Kaiso field reference or the method documentation for limits and choices.
+
+These calls illustrate inserts into a workflow where source already holds a Studio project. Return an output from the last node.
+
+```swift
+let take = source.lmmiPerformance(bind: "granny", clipRate: 0.8)
+let frame = take.lmmiLens(focal: 65)
+let lit = frame.lmmiLighting(keyAzimuth: -45, rimGain: 36)
+let scored = lit.lmmiScore(music: .enabled, bpm: 92, musicGain: 0.25)
+let genre = scored.lmmiGenreModel(genre: .calypso)
+let scorePlan = genre.lmmiComposition(genreModelId: "genre", beats: 4)
+let keys = scorePlan.lmmiInstrument(engine: .steelpan)
+let note = keys.lmmiNote(instrumentId: "keys", compositionId: "scorePlan", pitch: 72)
+let film = note.output(title: "Granny study")
+```
+
+Studio operations write supplied fields only. Lens targets all shots unless bound to a shot ID. Lighting needs a 3D stage. Clip rate and start apply to the selected rig's clip. They leave separate expression curves alone. Score controls affect the scene score. An independent recorded soundtrack retains its own timing. A camera rig or another downstream dependency may override a setting.
+
+## Processor behavior
+
+The 25 additional methods write editable specifications with stable IDs. Reuse an ID to edit the same object. References are scene-local typed LOM edges. Registry versions 1.0 and 1.1 remain passive until a specification edit upgrades the group. A revision stores inputs. The processor evaluates the scene afresh on seek. For a single-valued setting such as the master or grade the last declaration wins. Explicit references select a particular earlier object.
+
+| Inputs | Local result |
+| --- | --- |
+| Composition, Arrangement, GenreModel | Meter, scale, section timing, swing, deterministic variation and accents. Several styles share rhythmic rules. |
+| Note, Instrument, Harmony | Pitched events, inversions, voicing, synthesis and existing score-bank sample playback mixed at 48 kHz. The sampler uses the assigned keys bank. The steelpan is synthesized. |
+| Sequence, Edit | Progressive raster and rational frame clock. Source ranges retime picture and audio inside the existing scene duration. Non-cut transitions fade at the edges. |
+| Shot, StoryBeat, CreativeIntent | Focal framing, movement, focus on existing cameras, timed emphasis and mood lighting. |
+| Rig, Motion | Joint yaw over evaluated links with motion envelopes. IK uses existing authored chains, iterations and tolerances. |
+| DependencyRule | Beat, intent or motion mapped to focal length, stage key or rim. Evaluated per frame with sample delay and causal smoothing. |
+| Grade, Scene | Display RGB exposure, saturation, contrast, tint and blend. |
+| Caption, Typography | Timed captions and title layout. Desktop and EGL use platform fonts and may differ in text rasterization. |
+| Dynamics, Emitter | Seeded screen-space particles with gravity, bounce and friction. Up to 512 recent particles per emitter. |
+| BroadcastGraph | Local timing rehearsal with primary, buffer, hold, standby and slate. The alternate timeline reads the same local source. No network connection is opened. |
+| Experiment | Before text and particles, measure normalized luma against a constant reference. Includes MAE, RMSE, PSNR and global SSIM. Preference records a human decision. |
+| Workspace, RenderJob | Budget per output frame, review status, priority, local work batching, frame memory checks and encoder worker limits. |
+| Master | Local encoder, bitrate, pixel format and container selection with compatibility checks. Available codecs depend on the local FFmpeg installation. |
+
+Use Render stage clip from Kaiso composition for master settings. The ordinary timeline MP4 command keeps its own export settings. The local worker supports progressive 24, 25, 30, 50, 60 and standard 1001-denominator film and video rates. It limits clips to 15 seconds. Desktop rendering uses Studio WebGL and the existing audio mixer. The headless stage worker uses EGL. WebGL inputs are 8-bit even if the output container specifies higher precision.
+
+Scope limits include optical flow, distinct wipe geometries, HDR transforms, world-space physics, per-sample dependency graphs, independent backup video feeds, live transport, training weights and distributed workers. These need separate processing support. Some fields such as protocol, model split, sample count and tile size remain descriptive. No speech model is loaded by these methods.
+
+## Reproduce the review
+
+Run from studio-desktop with Node, Python, Pillow, local EGL/GLES, FFmpeg and ffprobe available. Use a fresh empty directory for the isolated test store.
+
+```bash
+folder="$(mktemp -d)"
+export PYTHONPATH=.
+python3 test/lmmi-production.py "$folder"
+node test/lmmi-processors.mjs "$folder/input.json"
+python3 test/lmmi-render.py "$folder"
+python3 test/lmmi-encoding.py
+```
+
+The first test round-trips the source through the board, Kaiso and a saved LOM revision. The next test varies one input per processor. The render test opens the shelf original through LOM, runs the local stage job, downloads its artifacts through the Studio API and checks video and audio duration, frame count and rehearsal states. The encoding test exercises desktop PNG assembly independently.
+
+## Spoken dialogue
+
+Open **Granny · A Familiar Tune · Spoken dialogue** from Studio originals. Create a variation, open Kaiso composition and inspect GlottalPhonationModel. Edit text, pace, f0Hz or start and preview. The audio control solos the line. Play auditions the mix. Apply the evaluated revision to keep it. The caption is independently editable. The existing instrumental original retains its project ID.
+
+The 1.3 registry maps all nine v2 definitions and 25 distinct source IDs. Repeated IDs represent settings or targets in each operation. The original JSON in schemas/audio_voice includes Gemini's own validation report, separate from Studio test results. Studio registers the normalized definitions in LOM, without creating duplicate SQL tables.
+
+Dry mono PCM is stored with its text, pace, provider and voice in lmmiTakes, keyed by cue ID. Synthesis uses Studio's local system speech provider. New takes can sound different between Linux and macOS. Revisions carry their recorded audio. Use one shared set of room, filter, analysis, restoration, mask and quality settings per scene. The last instance of each applies to every cue. The ellipsis alone disables a cue.
+
+Studio mixes at 48 kHz. SignalAnalysis sets RMS and peak targets. RoomEnvironment accepts uniformly spaced gain bands or ascending [Hz, dB] pairs. SeparationResult accepts frequency weights or time rows of those weights. The real-valued mask operates on the dry cue. Restoration interpolates short clipped runs. VocalTractFilter supplies paired formants and bandwidths. Register shifts affect duration. Singing mode applies vibrato and weight to speech. It does not generate a sung melody. AuthorizedIdentity is a status check. No reference reproduction is available, even with consentVerified enabled.
+
+QA uses gated mono K weighting, cubic intersample peak estimates, a loud-window periodicity estimate and SI-SDR against the resampled cue before EQ and room effects. These do not measure acting quality. Diagnostics are heuristics. Automated source discovery, WPE, instrument reconstruction, ambient resynthesis, natural prosody modeling and singing lip sync remain outside this implementation.
+
+Run node test/lmmi-voice.mjs "$folder/input.json" after the production test. Supply a second argument for a file prefix to write the solo, mix and report.
+
+## Directed dialogue and facial performance
+
+Choose **Granny · A Familiar Tune · Come nah, darling**. Create a variation and open Kaiso composition. Select GlottalPhonationModel. Choose a rig under actorId and a reading under emotion. Preview node changes, solo the line, then use Play to see and hear the performance. Apply the evaluated revision to keep the edit. The earlier instrumental and spoken versions have separate project IDs.
+
+The warm, quiet and neutral versions of the template line at pace 154 and f0Hz 163 ship in dialogue/granny-take.json. These are synthetic Flite SLT readings with a small experimental Trinidad English pronunciation lexicon and phrase direction. They are not recordings of a Trinidadian actor. The source worker uses the Linux Flite 2 shared library ABI in an isolated process. New directed text, pitch or pace settings require that backend. Standard system speech remains available with neutral emotion, system accent and an unbound actor.
+
+For directed speech the source supplies both PCM and end samples of phonetic segments. Playback resamples once to 48 kHz without pitch by speed, random pitch jitter or added shimmer. The template Edit runs at unity speed. Anticipation defaults to 25 ms and articulation to 1. The stage consumes the same source clock as the mixer. The rig uses Jaw open plus local lip shaping for Granny's three Lip surfaces. Other rigs require compatible geometry. Caption timing is independent. Singing mode uses separate vibrato DSP and has no alignment guarantee.
+
+Run python test/lmmi-delivery.py "$folder/input.json" and node test/lmmi-lips.mjs "$folder/input.json" after test/lmmi-production.py. The latter checks every film frame and samples lip separation from the skinned mesh. Granny-Readings.wav plays warm, quiet, then neutral.
+
+## Trinidad cadence study
+
+Choose **Granny · Trinidad cadence study**, create a variation, open Kaiso composition and select GlottalPhonationModel. The accent case is `.trinidadElder`. The three bundled performances use pace 154 and f0Hz 154. Compare warm, quiet and neutral in Preview before applying. The actor remains Granny. The previous projects keep their original IDs and takes.
+
+Special thanks to IDEA (International Dialects of English Archive) for dialect research. See [Trinidad 3](https://www.dialectsarchive.com/trinidad-3), [Trinidad 4](https://www.dialectsarchive.com/trinidad-4), [Trinidad 9](https://www.dialectsarchive.com/trinidad-9) and [usage terms](https://www.dialectsarchive.com/copyright-credit-information). No archive audio is included in the repository or used as a synthesis unit.
+
+LMMI measured up to five minutes of each recording. Estimates include median spacing between energy peaks, gaps between speech runs, pitch percentiles and relative pitch movement. Speech runs are approximate and can include other voices or background sound. These summaries describe this small research sample only. Rhythm uses equal weights. Register gives additional weight to the older speaker's recording. The resulting tt-cadence.json directs Flite before synthesis. No neural model or voice identity was trained. The five-point pitch summary influences successive phrases. Template pronunciation still uses a short hand-authored lexicon. The output is a synthetic dialect study and needs listening review.
+
+For reproducibility with separately accessible source material, supply 16 kHz mono PCM16 WAVs in the order above to dialogue.lmmi_cadence.measure and pass the three results to pool. Only the aggregate belongs in tt-cadence.json. The optional research tool requires NumPy and SciPy. Run test/lmmi-cadence.py to measure the bundled synthetic takes without archive access.

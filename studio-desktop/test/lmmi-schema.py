@@ -1,0 +1,56 @@
+"""Check registry parity, typed relationships and existing LOM revision storage."""
+import tempfile
+from pathlib import Path
+from lom import Engine
+from lom_procedure import language_help
+from lom_multimedia import TYPES, VERSION, params, apply, validate
+
+def invalid(fn):
+    try:fn()
+    except ValueError:return
+    raise AssertionError('Accepted an invalid multimedia value')
+
+with tempfile.TemporaryDirectory() as tmp:
+    engine=Engine(Path(tmp)/'test.db')
+    doc=dict(format='lightek.studio',version=1,title='Plan',actors=[],lines=[],duration=3,
+             shots=[dict(id='master',target='both',focal=35)])
+    methods=language_help()['methods']
+    for kind,obj in TYPES.items():
+        assert methods[obj['selector']]['fields']==obj['props']
+        if not obj['adapter']:doc=apply(doc,kind,{},obj['selector'])
+    doc=apply(doc,'LMMI.Note',dict(pitch=72,instrumentId='lmmiInstrument',compositionId='lmmiComposition'),'lmmiNote')
+    record=engine.action(dict(action='import',document=doc))['project']
+    def call(action,**kw):
+        return engine.action(dict(action=action,project=record['id'],revision=record['revision'],**kw))
+    assert call('open')['document']==doc
+    assert len(call('query',type='LMMI.Note')['objects'])==1
+    assert call('kaisoHelp')['objects']['LmmiNote']['members']['pitch']['value']==72
+    with engine.connect() as db:
+        assert db.execute("select count(*) from edges where relation='referencesSpecification'").fetchone()[0]==2
+        assert db.execute('select count(*) from lom_properties where schema_id=?',(VERSION,)).fetchone()[0]==211
+    for kind,p in [('Sequence',dict(timecode='drop')),('Instrument',dict(lowKey=65)),
+                   ('Edit',dict(inFrame=33)),('Master',dict(container='webm',codec='prores')),
+                   ('Note',dict(pitch=129)),('Score',dict(bpm=float('nan')))]:
+        invalid(lambda:params('LMMI.'+kind,p))
+    invalid(lambda:validate(apply(doc,'LMMI.Note',dict(instrumentId='lmmiComposition'),'lmmiNote')))
+    assert params('LMMI.Sequence',dict(timecode='drop',fpsNumerator=30000,fpsDenominator=1001))
+    print('LMMI catalog, specification objects, edges, constraints and reopen passed.')
+    legacy=apply(dict(format='lightek.studio'),'LMMI.Note',{},'first')
+    legacy['lmmi']['schema']='lmmi.multimedia/1.0'
+    values=legacy['lmmi']['specifications'][0]['values']
+    del values['instrumentId'],values['compositionId']
+    validate(legacy)
+    revised=apply(legacy,'LMMI.Note',dict(pitch=64),'first')
+    assert 'instrumentId' not in values and revised['lmmi']['schema']==VERSION
+    validate(revised)
+
+import json
+fixtures=json.loads(Path('schemas/audio_voice/lmmi_v2_fixtures.json').read_text())
+for fixture in fixtures['fixtures'].values():
+    for entry in fixture['objects'].values():
+        kind='LMMI.'+entry['type_id'].split('.')[-1]
+        fields={field['source']:key for key,field in TYPES[kind]['props'].items() if 'source' in field}
+        params(kind,{fields[k]:v for k,v in entry['properties'].items()})
+invalid(lambda:params('LMMI.SeparationResult',dict(timeFreqMask=[[1,2]])))
+invalid(lambda:params('LMMI.RoomEnvironment',dict(freqResponseCurve=[[500,1],[300,0]])))
+invalid(lambda:params('LMMI.VocalTractFilter',dict(formantsHz=[400,300])))

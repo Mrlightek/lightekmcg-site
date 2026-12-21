@@ -1,0 +1,168 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs/promises');
+const {execFileSync}=require('node:child_process');
+const {join}=require('node:path');
+const {chromium}=require('playwright');
+
+(async()=>{
+  const out=process.env.LTK_TEST_OUTPUT;
+  if(out)await fs.mkdir(out,{recursive:true});
+  const browser=await chromium.launch({executablePath:process.env.LTK_CHROMIUM,args:['--no-sandbox']});
+  const context=await browser.newContext({acceptDownloads:true,viewport:{width:1440,height:960},
+    ...(out&&process.env.LTK_RECORD_WORKFLOW?{recordVideo:{dir:out,size:{width:1440,height:960}}}:{})});
+  const page=await context.newPage();
+  const errors=[];
+  const timings={};
+  const start=performance.now();
+  page.on('pageerror',error=>errors.push(error.message));
+  page.on('dialog',dialog=>dialog.accept());
+  const button=(name,scope=page)=>scope.getByRole('button',{name,exact:true});
+  const click=(name,scope=page)=>button(name,scope).click();
+  const fill=(name,value,scope=page)=>scope.getByLabel(name,{exact:true}).fill(value);
+  const apply=()=>click('Apply change');
+  const reveal=label=>page.getByText(label,{exact:true}).click();
+  const shot=name=>page.locator('.canvas-shot').filter({hasText:name});
+  const screenshot=name=>out?page.screenshot({path:join(out,name+'.png')}):undefined;
+  const download=async name=>{
+    const [file]=await Promise.all([page.waitForEvent('download'),click(name)]);
+    return {name:file.suggestedFilename(),buffer:await fs.readFile(await file.path())};
+  };
+  await page.goto(process.env.LTK_STUDIO_URL??'http://127.0.0.1:18783');
+  await page.getByText('Local workspace ready',{exact:true}).waitFor();
+  await screenshot('01-Launch');
+  await click('Film & Television');
+  await click('Start from scratch');
+  await fill('Project name','After the Flood');
+  await click('Create blank project');
+  await click('Add first scene');
+  await apply();
+  await click('Add scene');
+  await apply();
+
+  const preview=()=>page.locator('#viewport').evaluate(canvas=>canvas.toDataURL());
+  await reveal('Work with Nevaeh');
+  await fill('What would you like to change?','Build a park');
+  await click('Review suggestion');
+  await apply();
+  await click('Composition');
+  const before=await preview();
+  await click('Cool');
+  assert.equal(await page.locator('.composition-impact li').count(),2);
+  await page.waitForFunction(previous=>document.querySelector('#viewport').toDataURL()!==previous,before);
+  await apply();
+  await screenshot('03-Composition');
+  await click('Story canvas');
+  assert.equal(await shot('Shot 2').count(),1);
+  await screenshot('02-Story-Canvas');
+  const playhead=await page.locator('#creative-scrub').inputValue();
+  await click('Business');
+  await page.getByRole('dialog',{name:'Lightek Business'}).waitFor();
+  await page.getByText('Cloud Workspaces are available in the macOS app.',{exact:true}).waitFor();
+  await click('Close',page.getByRole('dialog',{name:'Lightek Business'}));
+  assert.equal(await page.locator('#creative-scrub').inputValue(),playhead);
+  assert.equal(await shot('Shot 2').getAttribute('aria-pressed'),'true');
+  timings.canvasAndCompositionMs=Math.round(performance.now()-start);
+
+  await click('Universe DNA');
+  await fill('Universe name','Harbour Stories');
+  await click('Create universe');
+  await apply();
+  const eventForm=page.locator('[data-decision="dna-event"]');
+  await fill('Event','The recorder arrives',eventForm);
+  await eventForm.getByLabel('Reference a shot').selectOption({label:'Shot 1'});
+  await click('Add event');
+  await apply();
+  await reveal('Write an event');
+  await fill('Event','The ferry leaves',eventForm);
+  await eventForm.getByLabel('Follows').selectOption({label:'The recorder arrives'});
+  await eventForm.getByLabel('Reference a shot').selectOption({label:'Shot 2'});
+  await click('Add event');
+  await apply();
+  await reveal('Explore and compare continuities');
+  await fill('Alternate continuity name','The Last Ferry');
+  await click('Preview alternate continuity');
+  await apply();
+  await click('The ferry leaves',page.locator('.dna-events'));
+  await fill('Event','The ferry stays',eventForm);
+  await click('Preview event revision');
+  await apply();
+  await click('Move The ferry stays earlier in Narrative');
+  await apply();
+  await screenshot('04-Universe-DNA');
+  await click('Review a cut from Narrative order');
+  const cut=await download('Save editable cut');
+  assert.deepEqual(JSON.parse(cut.buffer).clips.map(clip=>clip.name),['The ferry stays','The recorder arrives']);
+  await click('Close cut review');
+  const saved=await download('Save project');
+  const {storyDNA}=JSON.parse(saved.buffer);
+  assert.equal(storyDNA.active,storyDNA.branches[1].id);
+  const canon=storyDNA.revisions.find(revision=>revision.id===storyDNA.branches[0].head).story;
+  assert.ok(canon.events.some(item=>item.name==='The ferry leaves'));
+  assert.ok(!canon.events.some(item=>item.name==='The ferry stays'));
+  const [open]=await Promise.all([page.waitForEvent('filechooser'),click('Open')]);
+  await open.setFiles({name:saved.name,mimeType:'application/json',buffer:saved.buffer});
+  await page.getByText('Project opened',{exact:true}).waitFor();
+  await click('Universe DNA');
+  await page.getByText('The Last Ferry · Alternate continuity',{exact:true}).waitFor();
+  await click('Canon',page.locator('.dna-branches'));
+  await apply();
+  await button('The ferry leaves',page.locator('.dna-events')).waitFor();
+  timings.reopenedCanonMs=Math.round(performance.now()-start);
+
+  await click('Production cut');
+  await reveal('Titles and credits');
+  const title=page.locator('[data-review="title"]');
+  const titleFile=async(role,name)=>{
+    await title.getByLabel('Sequence role').selectOption(role);
+    await fill('On-screen title',name,title);
+    const file=await download('Save new title project');
+    return {name:file.name,mimeType:'application/json',buffer:file.buffer};
+  };
+  const opening=await titleFile('opening','After the Flood');
+  await reveal('Titles and credits');
+  const closing=await titleFile('closing','Written by Rae');
+  await reveal('Assemble production');
+  const form=page.locator('[data-review="assembly"]');
+  await form.getByLabel('Opening project').setInputFiles(opening);
+  await form.getByLabel('Closing project').setInputFiles(closing);
+  await click('Review assembled cut');
+  await screenshot('05-Production-Cut');
+  const episode=await download('Save editable cut');
+  assert.equal(JSON.parse(episode.buffer).clips.length,3);
+  await click('Close cut review');
+  await reveal('Trailer review');
+  await page.locator('[data-review="trailer"]').getByLabel('Shot 1',{exact:true}).check();
+  await click('Review trailer cut');
+  await screenshot('06-Trailer-Review');
+  const trailer=await download('Save editable cut');
+  const promo=JSON.parse(trailer.buffer);
+  assert.equal(promo.clips.length,1);
+  assert.equal(promo.clips[0].scene.shots.length,1);
+  timings.productionDraftsMs=Math.round(performance.now()-start);
+  const [openTitle]=await Promise.all([page.waitForEvent('filechooser'),click('Open')]);
+  await openTitle.setFiles(opening);
+  await page.getByText('Project opened',{exact:true}).waitFor();
+  await screenshot('07-Opening-Title');
+  const renderStart=performance.now();
+  const [render]=await Promise.all([page.waitForEvent('download',{timeout:120000}),click('Export MP4')]);
+  timings.openingTitleRenderMs=Math.round(performance.now()-renderStart);
+  const probe=JSON.parse(execFileSync('ffprobe',['-v','error','-show_entries','format=duration:stream=codec_name,nb_frames','-of','json',await render.path()],
+    {encoding:'utf8'}));
+  assert.equal(Number(probe.format.duration),5);
+  assert.ok(probe.streams.some(stream=>Number(stream.nb_frames)===120&&stream.codec_name==='h264'));
+  if(out)await render.saveAs(join(out,'Opening-Title.mp4'));
+
+  assert.deepEqual(errors,[]);
+  if(out){
+    for(const [name,file] of [
+      ['Alternate-Continuity.ltkcut',cut],['Harbour-Stories.ltkstudio',saved],['Opening.ltkstudio',opening],
+      ['Closing.ltkstudio',closing],['Episode-Draft.ltkcut',episode],['Trailer-Draft.ltkcut',trailer]
+    ])await fs.writeFile(join(out,name),file.buffer);
+    await fs.writeFile(join(out,'Test-Results.json'),JSON.stringify({environment:process.platform,timings,probe,errors},null,2)+'\n');
+  }
+  const video=page.video();
+  await context.close();
+  if(out&&video)await video.saveAs(join(out,'Studio-Handoff-Workflow.webm'));
+  await browser.close();
+  console.log(JSON.stringify({environment:process.platform,timings,probe,errors}));
+})().catch(error=>{console.error(error);process.exit(1);});

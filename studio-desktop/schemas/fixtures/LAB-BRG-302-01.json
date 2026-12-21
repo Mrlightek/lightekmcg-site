@@ -1,0 +1,24 @@
+{
+  "id": "LAB-BRG-302-01",
+  "title": "Nerd Gang Headless Blender Bridge",
+  "course_id": "pipeline",
+  "module_id": "bridge-verification",
+  "mastery_threshold": 90,
+  "engine_candidate": "engine_li_001",
+  "thresholds": {
+    "mount_mm": 1,
+    "aim_mdeg": 500,
+    "focal_um": 50,
+    "framing_ppm": 2000,
+    "minimum_metal_samples": 48,
+    "target_p95_ms": 50,
+    "stall_ms": 100
+  },
+  "checks": [
+    {"id": "bridge", "name": "Headless Blender execution", "points": 25},
+    {"id": "camera", "name": "Camera mount, lens and framing", "points": 25},
+    {"id": "png", "name": "Evaluated PNG and synchronized mux", "points": 20},
+    {"id": "roundtrip", "name": "Signed project round-trip in both modes", "points": 20},
+    {"id": "device", "name": "Intel Big Sur viewport capture", "points": 10}
+  ]
+}

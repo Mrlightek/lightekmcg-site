@@ -1,0 +1,57 @@
+{
+  "schema_version": "1.0.0",
+  "recorded_at": "2026-12-08T12:00:00.000000Z",
+  "learner_ref": "0000000000000000000000004c54554e",
+  "track": "graphics_lookdev",
+  "course_id": "graphics",
+  "module_id": "mattes",
+  "lab": {
+    "lab_id": "matte",
+    "title": "Matte",
+    "preset_mode": "final",
+    "passed": true,
+    "checks": [
+      {
+        "name": "Accuracy",
+        "score": 60.0,
+        "max_score": 60,
+        "passed": true
+      },
+      {
+        "name": "Reliability",
+        "score": 25.0,
+        "max_score": 25,
+        "passed": true
+      },
+      {
+        "name": "Efficiency",
+        "score": 15.0,
+        "max_score": 15,
+        "passed": true
+      }
+    ]
+  },
+  "mastery": {
+    "score": 100,
+    "threshold": 85,
+    "level": "ivy_distinction",
+    "previous_score": 0,
+    "delta": 100
+  },
+  "branches": [
+    {
+      "branch_name": "should/graphics-matte-2",
+      "branch_type": "should",
+      "focus": "Practice the assessment's unmet checks.",
+      "target_ref": "graphics/matte",
+      "status": "merged_to_main"
+    }
+  ],
+  "credential_ledger": {
+    "entry_id": "c589a817a26a7381f1f7efc4c4836fdb0d4ae7267fb23ba166c164f90abeba91",
+    "target_branch": "main",
+    "status": "issued",
+    "credential_id": "ltk-credential-929e992aa8b5b089fc118f751df6f75b556e7f3522e5c27d3fb8e51adea86b53",
+    "verified_hash": "929e992aa8b5b089fc118f751df6f75b556e7f3522e5c27d3fb8e51adea86b53"
+  }
+}

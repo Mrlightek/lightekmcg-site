@@ -1,0 +1,504 @@
+{
+  "schema_version": 1,
+  "title": "Lightek University",
+  "courses": [
+    {
+      "id": "graphics",
+      "department": "Graphics and Look Development",
+      "title": "Raster Compositing",
+      "requires": [],
+      "modules": [
+        {
+          "id": "mattes",
+          "inputs": [
+            "foreground",
+            "background",
+            "alpha",
+            "width",
+            "height"
+          ],
+          "cases": [
+            [
+              200,
+              40,
+              128,
+              16,
+              10
+            ],
+            [
+              70,
+              130,
+              255,
+              20,
+              12
+            ],
+            [
+              15,
+              210,
+              64,
+              24,
+              18
+            ],
+            [
+              220,
+              30,
+              0,
+              32,
+              20
+            ]
+          ],
+          "assessments": [
+            {
+              "id": "matte",
+              "kind": "lab",
+              "assignment": "Build a straight-alpha composite. Return the channel value rounded down.",
+              "outputs": [
+                "pixel"
+              ],
+              "rubric": {
+                "mastery": 85,
+                "accuracy": 75,
+                "reliability": 75,
+                "operation_budget": 6
+              }
+            },
+            {
+              "id": "coverage",
+              "kind": "checkpoint",
+              "assignment": "Return the composited channel and full RGBA byte footprint of the raster.",
+              "outputs": [
+                "pixel",
+                "bytes"
+              ],
+              "rubric": {
+                "mastery": 90,
+                "accuracy": 100,
+                "reliability": 100,
+                "operation_budget": 8
+              }
+            },
+            {
+              "id": "look-capstone",
+              "kind": "capstone",
+              "assignment": "Deliver the composited channel, full RGBA bytes, and half-width/half-height RGBA bytes.",
+              "outputs": [
+                "pixel",
+                "bytes",
+                "proxy_bytes"
+              ],
+              "rubric": {
+                "mastery": 95,
+                "accuracy": 100,
+                "reliability": 100,
+                "operation_budget": 12
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cad",
+      "department": "CAD and Spatial Systems",
+      "title": "Scene Layout",
+      "requires": [],
+      "modules": [
+        {
+          "id": "clearance",
+          "inputs": [
+            "anchor",
+            "offset",
+            "opening",
+            "object",
+            "margin"
+          ],
+          "cases": [
+            [
+              120,
+              24,
+              100,
+              60,
+              8
+            ],
+            [
+              220,
+              -48,
+              88,
+              80,
+              7
+            ],
+            [
+              32,
+              0,
+              60,
+              75,
+              4
+            ],
+            [
+              5,
+              -30,
+              120,
+              70,
+              12
+            ]
+          ],
+          "assessments": [
+            {
+              "id": "anchor",
+              "kind": "lab",
+              "assignment": "Resolve a child anchor from the world origin of its parent and its local offset.",
+              "outputs": [
+                "world"
+              ],
+              "rubric": {
+                "mastery": 85,
+                "accuracy": 75,
+                "reliability": 75,
+                "operation_budget": 1
+              }
+            },
+            {
+              "id": "fit",
+              "kind": "checkpoint",
+              "assignment": "Return the resolved anchor and the signed spare opening after margins on both sides.",
+              "outputs": [
+                "world",
+                "spare"
+              ],
+              "rubric": {
+                "mastery": 90,
+                "accuracy": 100,
+                "reliability": 100,
+                "operation_budget": 4
+              }
+            },
+            {
+              "id": "layout-capstone",
+              "kind": "capstone",
+              "assignment": "Deliver the resolved anchor, signed spare opening, and minimum widening needed for clearance.",
+              "outputs": [
+                "world",
+                "spare",
+                "widen"
+              ],
+              "rubric": {
+                "mastery": 95,
+                "accuracy": 100,
+                "reliability": 100,
+                "operation_budget": 5
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "motion",
+      "department": "Motion and Timing",
+      "title": "Shot Timing",
+      "requires": [],
+      "modules": [
+        {
+          "id": "timing",
+          "inputs": [
+            "start",
+            "end",
+            "playhead",
+            "beat",
+            "transition"
+          ],
+          "cases": [
+            [
+              0,
+              20,
+              9,
+              6,
+              4
+            ],
+            [
+              2,
+              24,
+              18,
+              8,
+              5
+            ],
+            [
+              6,
+              36,
+              2,
+              12,
+              7
+            ],
+            [
+              4,
+              26,
+              40,
+              10,
+              6
+            ]
+          ],
+          "assessments": [
+            {
+              "id": "hold",
+              "kind": "lab",
+              "assignment": "Return the playhead clamped to the inclusive clip bounds.",
+              "outputs": [
+                "held"
+              ],
+              "rubric": {
+                "mastery": 85,
+                "accuracy": 75,
+                "reliability": 75,
+                "operation_budget": 2
+              }
+            },
+            {
+              "id": "snap",
+              "kind": "checkpoint",
+              "assignment": "Return the clamped frame and nearest beat relative to frame zero. Half ties go to the later beat.",
+              "outputs": [
+                "held",
+                "snap"
+              ],
+              "rubric": {
+                "mastery": 90,
+                "accuracy": 100,
+                "reliability": 100,
+                "operation_budget": 6
+              }
+            },
+            {
+              "id": "timing-capstone",
+              "kind": "capstone",
+              "assignment": "Deliver the held frame, snapped frame, and transition start, clamped no earlier than clip start.",
+              "outputs": [
+                "held",
+                "snap",
+                "cut"
+              ],
+              "rubric": {
+                "mastery": 95,
+                "accuracy": 100,
+                "reliability": 100,
+                "operation_budget": 8
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pipeline",
+      "department": "Pipeline and Systems Engineering",
+      "title": "Sequence Delivery",
+      "requires": [],
+      "modules": [
+        {
+          "id": "delivery",
+          "inputs": [
+            "first",
+            "frames",
+            "chunk",
+            "bytes",
+            "ready"
+          ],
+          "cases": [
+            [
+              1,
+              12,
+              4,
+              10,
+              1
+            ],
+            [
+              5,
+              21,
+              8,
+              16,
+              2
+            ],
+            [
+              9,
+              17,
+              5,
+              20,
+              0
+            ],
+            [
+              0,
+              24,
+              6,
+              32,
+              4
+            ]
+          ],
+          "assessments": [
+            {
+              "id": "chunks",
+              "kind": "lab",
+              "assignment": "Return the number of chunks needed, including any partial final chunk.",
+              "outputs": [
+                "count"
+              ],
+              "rubric": {
+                "mastery": 85,
+                "accuracy": 75,
+                "reliability": 75,
+                "operation_budget": 3
+              }
+            },
+            {
+              "id": "budget",
+              "kind": "checkpoint",
+              "assignment": "Return chunk count and total sequence bytes before video muxing.",
+              "outputs": [
+                "count",
+                "space"
+              ],
+              "rubric": {
+                "mastery": 90,
+                "accuracy": 100,
+                "reliability": 100,
+                "operation_budget": 4
+              }
+            },
+            {
+              "id": "delivery-capstone",
+              "kind": "capstone",
+              "assignment": "Deliver chunk count, sequence bytes, and the exclusive end frame of the verified prefix. Ready counts complete chunks, including a possible partial final chunk.",
+              "outputs": [
+                "count",
+                "space",
+                "resume"
+              ],
+              "rubric": {
+                "mastery": 95,
+                "accuracy": 100,
+                "reliability": 100,
+                "operation_budget": 7
+              }
+            },
+            {
+              "id": "delivery-honors",
+              "kind": "honors",
+              "assignment": "Deliver chunk count, sequence bytes, and the exclusive end frame of the verified prefix. Ready counts complete chunks, including a possible partial final chunk.",
+              "outputs": [
+                "count",
+                "space",
+                "resume"
+              ],
+              "rubric": {
+                "mastery": 98,
+                "accuracy": 100,
+                "reliability": 100,
+                "operation_budget": 6
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "production",
+      "department": "Production Craft",
+      "title": "Editorial Planning",
+      "requires": [
+        "graphics",
+        "cad",
+        "motion",
+        "pipeline"
+      ],
+      "modules": [
+        {
+          "id": "handles",
+          "inputs": [
+            "cut_in",
+            "cut_out",
+            "handle",
+            "source_end",
+            "fps"
+          ],
+          "cases": [
+            [
+              10,
+              40,
+              4,
+              70,
+              24
+            ],
+            [
+              2,
+              36,
+              6,
+              40,
+              24
+            ],
+            [
+              4,
+              30,
+              4,
+              36,
+              30
+            ],
+            [
+              0,
+              24,
+              8,
+              24,
+              24
+            ]
+          ],
+          "assessments": [
+            {
+              "id": "picture",
+              "kind": "lab",
+              "assignment": "Return the duration of the half-open editorial cut in frames.",
+              "outputs": [
+                "length"
+              ],
+              "rubric": {
+                "mastery": 85,
+                "accuracy": 75,
+                "reliability": 75,
+                "operation_budget": 1
+              }
+            },
+            {
+              "id": "handles",
+              "kind": "checkpoint",
+              "assignment": "Return cut duration and left/right source boundaries for requested handles. Source starts at frame zero and source_end is exclusive.",
+              "outputs": [
+                "length",
+                "left",
+                "right"
+              ],
+              "rubric": {
+                "mastery": 90,
+                "accuracy": 100,
+                "reliability": 100,
+                "operation_budget": 5
+              }
+            },
+            {
+              "id": "editorial-capstone",
+              "kind": "capstone",
+              "assignment": "Deliver cut duration, clamped source handle boundaries and cut duration in milliseconds, rounded down.",
+              "outputs": [
+                "length",
+                "left",
+                "right",
+                "milliseconds"
+              ],
+              "rubric": {
+                "mastery": 95,
+                "accuracy": 100,
+                "reliability": 100,
+                "operation_budget": 7
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

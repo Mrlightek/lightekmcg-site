@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {webcrypto} from 'node:crypto';
+globalThis.crypto??=webcrypto;
+import {emptySession,newTrack,newClip,addRecording,sessionSeconds,validateSession,splitClip} from '../web/music-session.mjs';
+import {validatePattern,emptyPattern} from '../web/score.mjs';
+const a={id:'sample',kind:'embedded',title:'Master',data:'data:audio/wav;base64,AAAA',duration:179,peaks:[.2,.3]};
+const s=addRecording(emptySession(),a);
+assert.equal(sessionSeconds(s),179);
+const t=s.tracks[0],c=t.clips[0];
+splitClip(s,t.id,c.id,30);assert.equal(t.clips.length,2);assert.equal(t.clips[0].out,30);assert.equal(t.clips[1].in,30);assert.equal(sessionSeconds(s),179);
+assert.deepEqual(validateSession(JSON.parse(JSON.stringify(s))),s);
+s.tracks.push(newTrack());s.tracks[1].clips.push(newClip(s.sources[0],150));assert.throws(()=>validateSession(s),/five minutes/);
+const p=emptyPattern();p.userSamples={kick:{name:'My sample',root:60,data:a.data}};p.instruments={kick:'user-kick'};validatePattern(p);p.instruments.snare='user-kick';assert.throws(()=>validatePattern(p));
+console.log('Session range, clip split, persistence, source IDs and custom sampler contract passed.');

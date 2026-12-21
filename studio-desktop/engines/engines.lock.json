@@ -1,0 +1,40 @@
+{
+  "engines": {
+    "blender-bridge": {
+      "archive": "blender-bridge-1.2.0.zip",
+      "sha256": "79525e37c99d93897c05943c01fc4b7781673427e14fbf8c4ff3be6c06fcff0d",
+      "version": "1.2.0"
+    },
+    "cad": {
+      "archive": "cad-1.0.0.zip",
+      "sha256": "e08dc93589879b4a31bee0a3f8983b98183f6f584b5f3db4d7f903f265c7af80",
+      "version": "1.0.0"
+    },
+    "frame-evaluator": {
+      "archive": "frame-evaluator-1.0.0.zip",
+      "sha256": "bfe57a68b86ba385eadedab6fb959a960b3c80fb2fb5403a47974b1e5c9d26dc",
+      "version": "1.0.0"
+    },
+    "lightek-intelligence": {
+      "archive": "lightek-intelligence-1.14.0.zip",
+      "sha256": "1ab5789d50c5ae9d390de439e25b8a5e8e03747b2052eed824f35331cdfddb9e",
+      "version": "1.14.0"
+    },
+    "png-delivery": {
+      "archive": "png-delivery-1.2.0.zip",
+      "sha256": "70687ca104921e491befc2b3ccfbf211e6e010d6bac936688e3aac3b267a3c23",
+      "version": "1.2.0"
+    },
+    "raster": {
+      "archive": "raster-1.0.0.zip",
+      "sha256": "745840ef6f888eb5006b4b9e425fd9edaf7a155cc707df892183c408f14dc9b6",
+      "version": "1.0.0"
+    },
+    "shot-contracts": {
+      "archive": "shot-contracts-1.0.0.zip",
+      "sha256": "897b5086bb1bf6c2d9abc41d2c7bb0d9fac7d8531cc8ae765ab63243bb39e99f",
+      "version": "1.0.0"
+    }
+  },
+  "version": 1
+}

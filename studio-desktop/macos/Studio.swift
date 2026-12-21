@@ -1,0 +1,866 @@
+import Darwin
+import AppKit
+import WebKit
+import AVFoundation
+
+final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
+    private var window: NSWindow!
+    private var startupView: NSView?
+    private var startupPlayer: AVPlayer?
+    private var startupObserver: NSObjectProtocol?
+    private var openingComplete = true
+    private var workspaceReady = false
+    private weak var webView: WKWebView?
+    private var process: Process?
+    private var corpusProcess: Process?
+    private var corpusOrigin: URL?
+    private var origin: URL?
+    private var musicRecorder: AVAudioRecorder?
+    private var musicRecordURL: URL?
+    private var musicStarting = false
+    private var metalStage: MetalStage?
+    private var cloud: LightekCloudBridge?
+    private var intelligencePreferences: IntelligencePreferences?
+
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        let main = NSMenu()
+        func menu(_ title: String) -> NSMenu {
+            let item = NSMenuItem()
+            let submenu = NSMenu(title: title)
+            item.submenu = submenu
+            main.addItem(item)
+            return submenu
+        }
+
+        let application = menu("Lightek Studio")
+        application.addItem(withTitle: "About Lightek Studio",
+                            action: #selector(showAbout(_:)), keyEquivalent: "").target = self
+        application.addItem(withTitle: "Preferences…",
+                            action: #selector(showPreferences(_:)), keyEquivalent: ",").target = self
+        application.addItem(withTitle: "Intelligence Preferences…",
+                            action: #selector(showIntelligencePreferences(_:)), keyEquivalent: "").target = self
+        addCommand("Local Dependency Setup…", "setup", to: application)
+        addCommand("Blender & Add-on Setup…", "blender-setup", to: application)
+        addCommand("Save Metal Performance Readings…", "metal-performance", to: application)
+        application.addItem(.separator())
+        application.addItem(withTitle: "Quit Lightek Studio",
+                            action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q").target = NSApp
+
+        let file = menu("File")
+        addCommand("Creative Workspace", "creator", to: file)
+        addCommand("New Project", "new", to: file, key: "n")
+        addCommand("New Scene", "new-scene", to: file, key: "n", modifiers: [.command, .shift])
+        addCommand("Open Signed Example", "sample", to: file)
+        addCommand("Open Project…", "open", to: file, key: "o")
+        addCommand("Create Opening Ident", "ident-create", to: file)
+        addCommand("Open Approved Lightek Ident", "ident-approved", to: file)
+        addCommand("Save Project…", "save", to: file, key: "s")
+        file.addItem(.separator())
+        addCommand("Import Legacy Blender Metadata…", "import", to: file)
+
+        let edit = menu("Edit")
+        addCommand("Undo", "undo", to: edit, key: "z")
+        addCommand("Redo", "redo", to: edit, key: "z", modifiers: [.command, .shift])
+        edit.addItem(.separator())
+        for (label, action, key) in [("Cut", "cut:", "x"), ("Copy", "copy:", "c"),
+                                     ("Paste", "paste:", "v"), ("Select All", "selectAll:", "a")] {
+            edit.addItem(withTitle: label, action: NSSelectorFromString(action), keyEquivalent: key)
+        }
+
+        let plan = menu("Plan")
+        addCommand("Lightek University…", "university", to: plan)
+        addCommand("Storyboard & Scene Manifest", "storyboard", to: plan)
+        addCommand("Storyboard Chunk Queue", "chunk-queue", to: plan)
+        addCommand("Nevaeh Director…", "nevaeh", to: plan)
+        addCommand("LMMI Production…", "nevaeh", to: plan)
+        addCommand("New Scene", "new-scene", to: plan)
+        addCommand("Open Project…", "open", to: plan)
+        plan.addItem(.separator())
+        addCommand("New Fountain Screenplay", "plan-new", to: plan)
+        addCommand("Import Fountain…", "plan-import", to: plan)
+        addCommand("Save Fountain…", "plan-export", to: plan)
+        plan.addItem(.separator())
+        addCommand("Open Script at Selected Scene", "plan-focus", to: plan)
+        addCommand("Refresh Scene Outline", "plan-refresh", to: plan)
+        addCommand("Block Selected Scene…", "plan-block", to: plan)
+        addCommand("Open Production Notes", "plan-notes", to: plan)
+        addCommand("Show Bible and Production Catalog…", "production-catalog", to: plan)
+
+        let cast = menu("Cast")
+        addCommand("Series & Character Bible", "series-bible", to: cast)
+        addCommand("Create Portrait Character…", "character-new", to: cast)
+        addCommand("Import Character…", "character-import", to: cast)
+        addCommand("Prepare Current Portrait…", "character-prepare", to: cast)
+        addCommand("Fit Portrait with Vision…", "character-fit", to: cast)
+        addCommand("Character Rig", "rig", to: cast)
+        addCommand("Open Artwork Canvas", "artwork", to: cast)
+        addCommand("Build Illustrated Character…", "artwork-illustrated", to: cast)
+        addCommand("Build 2D / 2.5D Character…", "artwork-root", to: cast)
+        addCommand("Mark Portrait…", "character-mark", to: cast)
+        addBlenderTools(["Create Mesh Character", "Build Portrait Rig", "Apply Character Shader Style"], to: cast)
+
+        let stage = menu("Stage")
+        addCommand("Set and Props", "set", to: stage)
+        addCommand("Open 3D Stage", "stage3d", to: stage)
+        addCommand("New Modeling Mesh", "mesh-new", to: stage)
+        addCommand("New Parametric Head", "head-new", to: stage)
+        addCommand("Edit Mesh Topology", "mesh-edit", to: stage)
+        addCommand("Configure 3D Gobo…", "3d-gobo", to: stage)
+        addCommand("Import USDZ Asset…", "3d-usdz", to: stage)
+        addCommand("Import OBJ Mesh…", "3d-import", to: stage)
+        addCommand("Import Rigged GLB…", "3d-character", to: stage)
+        addCommand("Export Six-Angle Dailies…", "3d-dailies", to: stage)
+        addCommand("Add 3D Sign", "3d-sign", to: stage)
+        addCommand("Import Blender Dimensions…", "set-import", to: stage)
+        addCommand("New Measured Set…", "set-build", to: stage)
+        addCommand("Open Measured Set…", "set-open", to: stage)
+        addCommand("Save Measured Set…", "set-save", to: stage)
+        addCommand("World Conditions…", "weather", to: stage)
+        addCommand("Camera and Lens", "camera", to: stage)
+        addCommand("Rack Focus…", "rack-focus", to: stage)
+        addCommand("Actor-Follow Lighting…", "lighting", to: stage)
+        addCommand("Set Practical Light…", "practical", to: stage)
+        addCommand("Create Shot Camera at Playhead", "add-cut", to: stage)
+        addCommand("Apply Lens to Shot…", "apply-lens", to: stage)
+        addCommand("Toggle Framing Guides", "guides", to: stage)
+        addBlenderTools(["New Production Set", "Build Date Night House", "Create Room Shot",
+                         "Build Dream Home Example", "Build Reference Asset", "Update Shared Asset",
+                         "Build Set or Prop", "Build Sign from Recipe", "Apply Sign Recipe",
+                         "Make Asset from Selection", "Create Set Assembly", "Place Asset in Set",
+                         "Open Set Assembly", "Stage Set in Scene", "Save Set Collection", "Build Set Scene",
+                         "Place Anchor at Mark"], to: stage)
+
+        let animate = menu("Animate")
+        addCommand("Voice Studio", "voice", to: animate)
+        animate.addItem(withTitle: "Learn voices from speech…", action: #selector(openVoiceCorpus(_:)), keyEquivalent: "").target = self
+        addCommand("Voice Effects & Pitch Stepper", "voice-rack", to: animate)
+        addCommand("Add Dialogue Clip at Playhead", "add-line", to: animate)
+        addCommand("Generate Dialogue WAV", "generate", to: animate)
+        addCommand("Align Selected Take", "align", to: animate)
+        addCommand("Key Move to Mark at Playhead", "key-pose", to: animate)
+        addBlenderTools(["Key Selected Bones", "Track Gaze Bone", "Apply Template",
+                         "Add Dialogue Audio at Playhead", "Import Cutout Lip Sync JSON"], to: animate)
+
+        let music = menu("Music")
+        addCommand("Music Workspace", "music", to: music, key: "m", modifiers: [.command, .shift])
+        addCommand("Loop Beat", "loop", to: music)
+        addCommand("Bounce Score WAV…", "score-wav", to: music)
+        addCommand("Bounce Full Mix WAV…", "mix-wav", to: music)
+
+        let finish = menu("Finish")
+        addCommand("Captions and Subtitles", "captions", to: finish)
+        addCommand("Render Queue and Editorial…", "render-queue", to: finish)
+        addCommand("Queue Current Shot", "queue-shot", to: finish)
+        addCommand("Cut to Camera at Playhead", "add-cut", to: finish)
+        addCommand("New Sequence", "sequence-new", to: finish)
+        addCommand("Open Sequence Workspace", "sequence", to: finish)
+        addCommand("Add Current Scene to Sequence", "sequence-add", to: finish)
+        addCommand("Import Scenes into Sequence…", "sequence-import", to: finish)
+        addCommand("Add Lower Third at Playhead", "add-title", to: finish)
+        addCommand("Render Preview MP4…", "export", to: finish, key: "e")
+        addBlenderTools(["Apply Frame Rate"], to: finish)
+
+        let cloudMenu = menu("Cloud")
+        addCommand("Cloud Workspaces…", "cloud-workspaces", to: cloudMenu)
+
+        let windowMenu = menu("Window")
+        windowMenu.addItem(withTitle: "Minimize", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+        windowMenu.addItem(withTitle: "Zoom", action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")
+        NSApp.windowsMenu = windowMenu
+        NSApp.mainMenu = main
+    }
+
+    private func addCommand(_ title: String, _ command: String, to menu: NSMenu, key: String = "",
+                            modifiers: NSEvent.ModifierFlags = [.command]) {
+        let item = menu.addItem(withTitle: title, action: #selector(runStudioCommand(_:)), keyEquivalent: key)
+        item.target = self
+        item.representedObject = command
+        item.keyEquivalentModifierMask = modifiers
+    }
+
+    private func addBlenderTools(_ titles: [String], to menu: NSMenu) {
+        menu.addItem(.separator())
+        let item = NSMenuItem(title: "Blender tools", action: nil, keyEquivalent: "")
+        let submenu = NSMenu(title: "Blender tools")
+        submenu.autoenablesItems = false
+        for title in titles {
+            let tool = submenu.addItem(withTitle: title, action: nil, keyEquivalent: "")
+            tool.isEnabled = false
+        }
+        item.submenu = submenu
+        menu.addItem(item)
+    }
+
+    @objc private func runStudioCommand(_ item: NSMenuItem) {
+        guard let command = item.representedObject as? String, let script = javaScriptJSON([command]) else { return }
+        if (command == "undo" || command == "redo") && NSApp.keyWindow !== window { return }
+        webView?.evaluateJavaScript("window.lightekNativeCommand?.(...\(script))")
+    }
+
+    @objc private func openVoiceCorpus(_ sender: Any?) {
+        if let worker = corpusProcess, worker.isRunning {
+            if let url = corpusOrigin { NSWorkspace.shared.open(url) }
+            return
+        }
+        guard let script = Bundle.main.url(forResource: "lmmi-voice-corpus-server", withExtension: "py", subdirectory: "scripts") else {
+            showError("The LMMI speech-learning runtime is missing from this application.")
+            return
+        }
+        let worker = Process()
+        let stream = Pipe()
+        worker.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+        worker.arguments = ["python3", script.path, "--port", "0"]
+        var env = ProcessInfo.processInfo.environment
+        env["PATH"] = "/usr/local/bin:/usr/bin:/bin:/opt/homebrew/bin:" + (env["PATH"] ?? "")
+        env["OPENBLAS_NUM_THREADS"] = "1"
+        env["OMP_NUM_THREADS"] = "1"
+        env.removeValue(forKey: "LIGHTEK_STORYBOARD_TOKEN")
+        worker.environment = env
+        worker.standardOutput = stream
+        worker.standardError = FileHandle.standardError
+        do {
+            try worker.run()
+            corpusProcess = worker
+            corpusOrigin = nil
+        } catch {
+            showError(error.localizedDescription)
+            return
+        }
+        DispatchQueue.global(qos: .userInitiated).async {
+            var line = Data()
+            while line.count < 2048 {
+                let byte = stream.fileHandleForReading.readData(ofLength: 1)
+                if byte.isEmpty || byte[0] == 10 { break }
+                line.append(byte)
+            }
+            let text = String(data: line, encoding: .utf8) ?? ""
+            let prefix = "Lightek Voice Corpus: "
+            let url = text.hasPrefix(prefix) ? URL(string: String(text.dropFirst(prefix.count))) : nil
+            DispatchQueue.main.async {
+                if let url = url, url.scheme == "http", url.host == "127.0.0.1", url.port != nil {
+                    self.corpusOrigin = url
+                    NSWorkspace.shared.open(url)
+                } else {
+                    self.showError("LMMI speech learning could not start. Check whether the corpus is already open, and install local Python 3.9+, NumPy, SciPy and Node.js.")
+                }
+            }
+        }
+    }
+
+    @objc private func showAbout(_ sender: Any?) {
+        NSApp.orderFrontStandardAboutPanel(options: [
+            .applicationName: "Lightek Studio",
+            .credits: NSAttributedString(string: "Developed by Lightek Media & Communications Group.\nLocal production, editorial and music workspace.\n\nIt's Lightek or it's nothing")
+        ])
+    }
+
+    private let defaults = UserDefaults.standard
+    private let exportHeights = [540, 720, 1080]
+
+    private var preferences: [String: Any] {
+        let height = defaults.integer(forKey: "exportHeight")
+        return [
+            "showGuides": defaults.bool(forKey: "showGuides"),
+            "snapTimeline": defaults.object(forKey: "snapTimeline") == nil || defaults.bool(forKey: "snapTimeline"),
+            "exportHeight": exportHeights.contains(height) ? height : 540
+        ]
+    }
+
+    private func javaScriptJSON(_ value: Any) -> String? {
+        guard let data = try? JSONSerialization.data(withJSONObject: value) else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    @objc private func showPreferences(_ sender: Any?) {
+        let settings = preferences
+        let guides = NSButton(checkboxWithTitle: "Show framing guides on launch", target: nil, action: nil)
+        guides.state = settings["showGuides"] as? Bool == true ? .on : .off
+        guides.frame = NSRect(x: 0, y: 71, width: 300, height: 22)
+        let snap = NSButton(checkboxWithTitle: "Turn on timeline snapping on launch", target: nil, action: nil)
+        snap.state = settings["snapTimeline"] as? Bool == true ? .on : .off
+        snap.frame = NSRect(x: 0, y: 42, width: 300, height: 22)
+        let label = NSTextField(labelWithString: "MP4 export size")
+        label.frame = NSRect(x: 0, y: 8, width: 125, height: 20)
+        let size = NSPopUpButton(frame: NSRect(x: 129, y: 2, width: 166, height: 29), pullsDown: false)
+        size.addItems(withTitles: ["960 × 540", "1280 × 720", "1920 × 1080"])
+        size.selectItem(at: exportHeights.firstIndex(of: settings["exportHeight"] as? Int ?? 540) ?? 0)
+        let accessory = NSView(frame: NSRect(x: 0, y: 0, width: 300, height: 98))
+        for control in [guides, snap, label, size] as [NSView] { accessory.addSubview(control) }
+
+        let alert = NSAlert()
+        alert.messageText = "Lightek Studio Preferences"
+        alert.informativeText = "These settings apply to this Mac."
+        alert.accessoryView = accessory
+        alert.addButton(withTitle: "Apply")
+        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: "Lightek Intelligence…")
+        let decision = alert.runModal()
+        if decision == .alertThirdButtonReturn {
+            showIntelligencePreferences(nil)
+            return
+        }
+        guard decision == .alertFirstButtonReturn else { return }
+        defaults.set(guides.state == .on, forKey: "showGuides")
+        defaults.set(snap.state == .on, forKey: "snapTimeline")
+        defaults.set(exportHeights[size.indexOfSelectedItem], forKey: "exportHeight")
+        if let script = javaScriptJSON(preferences) {
+            webView?.evaluateJavaScript("window.lightekPreferences = \(script); window.lightekSetPreferences?.(window.lightekPreferences)")
+        }
+    }
+
+    @objc private func showIntelligencePreferences(_ sender: Any?) {
+        DispatchQueue.main.async {
+            guard let origin = self.origin else {
+                self.showError("Wait for the local Studio worker to start.")
+                return
+            }
+            if self.intelligencePreferences == nil {
+                self.intelligencePreferences = IntelligencePreferences(origin: origin)
+            }
+            self.intelligencePreferences?.show()
+        }
+    }
+
+    private let storyboardModel = StoryboardModel(environment: ProcessInfo.processInfo.environment)
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        let configuration = WKWebViewConfiguration()
+        configuration.userContentController.add(self, name: "saveFile")
+        configuration.userContentController.add(self, name: "blenderSetupPicker")
+        configuration.userContentController.add(self, name: "portraitFit")
+        configuration.userContentController.add(self, name: "voiceRack")
+        configuration.userContentController.add(self, name: "musicRecording")
+        configuration.userContentController.add(self, name: "lightekCloud")
+        if storyboardModel != nil {
+            configuration.userContentController.add(self, name: "storyboardModel")
+        }
+        configuration.userContentController.addUserScript(WKUserScript(
+            source: "window.lightekNativePortraitTrace = true",
+            injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        if PortraitFit.supportsCutout {
+            configuration.userContentController.addUserScript(WKUserScript(
+                source: "window.lightekPortraitCutoutAvailable = true",
+                injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
+        if let script = javaScriptJSON(preferences) {
+            configuration.userContentController.addUserScript(WKUserScript(
+                source: "window.lightekPreferences = \(script)", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
+        let webView = WKWebView(frame: .zero, configuration: configuration)
+        self.webView = webView
+        webView.navigationDelegate = self
+        webView.uiDelegate = self
+        window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 1330, height: 850),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable],
+            backing: .buffered, defer: false
+        )
+        window.title = "Lightek Studio"
+        window.minSize = NSSize(width: 780, height: 610)
+        let content = NSView(frame: window.contentLayoutRect)
+        webView.frame = content.bounds
+        webView.autoresizingMask = [.width, .height]
+        content.addSubview(webView)
+        if let viewport = MetalStage(over: content, webView: webView),
+           let script = javaScriptJSON(viewport.profile) {
+            metalStage = viewport
+            webView.configuration.userContentController.add(self, name: "metalStage")
+            webView.configuration.userContentController.addUserScript(WKUserScript(
+                source: "window.lightekMetalProfile = \(script)", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
+        window.contentView = content
+        showStartupBrand(in: content)
+        NotificationCenter.default.addObserver(self, selector: #selector(windowDidResize(_:)),
+                                               name: NSWindow.didResizeNotification, object: window)
+        window.center()
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+        launch(webView)
+    }
+
+    private func showStartupBrand(in content: NSView) {
+        let cover = NSView(frame: content.bounds)
+        cover.autoresizingMask = [.width, .height]
+        cover.wantsLayer = true
+        cover.layer?.backgroundColor = NSColor(srgbRed: 0.031, green: 0.051, blue: 0.098, alpha: 1).cgColor
+
+        // The approved bundled asset is an exact production master.
+        // Native playback begins while the local server and workspace start.
+        if let url = Bundle.main.url(forResource: "Lightek-Opening-Master", withExtension: "mp4") {
+            cover.layer?.backgroundColor = NSColor.black.cgColor
+            let player = AVPlayer(url: url)
+            let movie = AVPlayerLayer(player: player)
+            movie.videoGravity = .resizeAspect
+            movie.frame = cover.bounds
+            movie.autoresizingMask = [.layerWidthSizable, .layerHeightSizable]
+            cover.layer?.addSublayer(movie)
+            content.addSubview(cover, positioned: .above, relativeTo: nil)
+            startupView = cover
+            startupPlayer = player
+            openingComplete = false
+            workspaceReady = false
+            startupObserver = NotificationCenter.default.addObserver(
+                // The raw AVFoundation notification name works across the older
+                // Big Sur SDK importer and newer Swift SDK spellings.
+                forName: Notification.Name("AVPlayerItemDidPlayToEndTimeNotification"), object: player.currentItem, queue: .main
+            ) { [weak self] _ in
+                self?.openingComplete = true
+                self?.finishStartupWhenReady()
+            }
+            // Do not trap the application behind an unavailable or broken media
+            // decoder. The web loading/error path remains authoritative.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 12) { [weak self, weak player] in
+                guard let self = self, self.startupPlayer === player else { return }
+                self.openingComplete = true
+                self.finishStartupWhenReady()
+            }
+            player.actionAtItemEnd = .pause
+            player.play()
+            return
+        }
+
+        let image = NSImageView()
+        if let url = Bundle.main.url(forResource: "Gatekeeper-Master", withExtension: "png") {
+            image.image = NSImage(contentsOf: url)
+        }
+        image.imageScaling = .scaleProportionallyUpOrDown
+        image.setAccessibilityLabel("Gatekeeper sapphire guardian")
+        image.translatesAutoresizingMaskIntoConstraints = false
+        let title = NSTextField(labelWithString: "LIGHTEK STUDIO")
+        title.font = NSFont.systemFont(ofSize: 30, weight: .semibold)
+        title.textColor = .white
+        title.alignment = .center
+        let motto = NSTextField(labelWithString: "It's Lightek or it's nothing")
+        motto.font = NSFont.systemFont(ofSize: 16, weight: .medium)
+        motto.textColor = NSColor(srgbRed: 0.36, green: 0.78, blue: 0.94, alpha: 1)
+        motto.alignment = .center
+        let detail = NSTextField(labelWithString: "Starting the local production workspace…")
+        detail.font = NSFont.systemFont(ofSize: 14, weight: .regular)
+        detail.textColor = NSColor(srgbRed: 0.67, green: 0.76, blue: 0.90, alpha: 1)
+        detail.alignment = .center
+        let progress = NSProgressIndicator()
+        progress.style = .spinning
+        progress.controlSize = .small
+        progress.startAnimation(nil)
+        let stack = NSStackView(views: [image, title, motto, detail, progress])
+        stack.orientation = .vertical
+        stack.alignment = .centerX
+        stack.spacing = 14
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        cover.addSubview(stack)
+        content.addSubview(cover, positioned: .above, relativeTo: nil)
+        NSLayoutConstraint.activate([
+            stack.centerXAnchor.constraint(equalTo: cover.centerXAnchor),
+            stack.centerYAnchor.constraint(equalTo: cover.centerYAnchor),
+            image.widthAnchor.constraint(equalToConstant: 270),
+            image.heightAnchor.constraint(equalToConstant: 300)
+        ])
+        startupView = cover
+    }
+
+    private func dismissStartupBrand() {
+        if let observer = startupObserver { NotificationCenter.default.removeObserver(observer) }
+        startupObserver = nil
+        startupPlayer?.pause()
+        startupPlayer = nil
+        startupView?.removeFromSuperview()
+        startupView = nil
+        openingComplete = true
+    }
+
+    private func finishStartupWhenReady() {
+        if workspaceReady && openingComplete { dismissStartupBrand() }
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        workspaceReady = true
+        finishStartupWhenReady()
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        if startupView != nil { showError("Studio could not load its local workspace: \(error.localizedDescription)") }
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        if startupView != nil { showError("Studio could not load its local workspace: \(error.localizedDescription)") }
+    }
+
+    private func launch(_ webView: WKWebView) {
+        guard let script = Bundle.main.url(forResource: "studio", withExtension: "py") else {
+            showError("The Studio runtime is missing from this application.")
+            return
+        }
+        let worker = Process()
+        let stream = Pipe()
+        worker.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+        worker.arguments = ["python3", script.path, "--no-browser"]
+        var env = ProcessInfo.processInfo.environment
+        env["PATH"] = "/usr/local/bin:/usr/bin:/bin:/opt/homebrew/bin:" + (env["PATH"] ?? "")
+        env.removeValue(forKey: "LIGHTEK_STORYBOARD_TOKEN")
+        worker.environment = env
+        worker.standardOutput = stream
+        do {
+            try worker.run()
+            process = worker
+        } catch {
+            showError(error.localizedDescription)
+            return
+        }
+        DispatchQueue.global(qos: .userInitiated).async {
+            let pipe = stream.fileHandleForReading
+            var line = Data()
+            while line.count < 2048 {
+                let byte = pipe.readData(ofLength: 1)
+                if byte.isEmpty || byte[0] == 10 { break }
+                line.append(byte)
+            }
+            let url = String(data: line, encoding: .utf8).flatMap(URL.init(string:))
+            DispatchQueue.main.async {
+                if let url = url, url.host == "127.0.0.1", url.scheme == "http" {
+                    self.origin = url
+                    webView.load(URLRequest(url: url))
+                } else {
+                    self.showError("Studio could not start. Install Python 3.9 or newer, then reopen the app.")
+                }
+            }
+        }
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
+                 decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        let url = navigationAction.request.url
+        let local = origin != nil && url?.scheme == origin?.scheme &&
+            url?.host == origin?.host && url?.port == origin?.port
+        decisionHandler(local ? .allow : .cancel)
+    }
+
+    func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters,
+                 initiatedByFrame frame: WKFrameInfo,
+                 completionHandler: @escaping ([URL]?) -> Void) {
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = parameters.allowsMultipleSelection
+        panel.canChooseDirectories = parameters.allowsDirectories
+        panel.canChooseFiles = !parameters.allowsDirectories
+        panel.beginSheetModal(for: window) { response in
+            completionHandler(response == .OK ? panel.urls : nil)
+        }
+    }
+
+    func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
+                 initiatedByFrame frame: WKFrameInfo,
+                 completionHandler: @escaping (Bool) -> Void) {
+        let alert = NSAlert()
+        alert.messageText = message
+        alert.addButton(withTitle: "Continue")
+        alert.addButton(withTitle: "Cancel")
+        alert.beginSheetModal(for: window) { completionHandler($0 == .alertFirstButtonReturn) }
+    }
+
+    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+        metalStage?.hide()
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        metalStage?.hide()
+    }
+
+    @objc private func windowDidResize(_ notification: Notification) {
+        metalStage?.hide()
+        webView?.evaluateJavaScript("window.lightekMetalRelayout?.()")
+    }
+
+    private func metalMessage(_ message: WKScriptMessage) {
+        guard message.frameInfo.isMainFrame, let url = message.frameInfo.request.url,
+              let origin = origin, url.scheme == origin.scheme, url.host == origin.host, url.port == origin.port,
+              let body = message.body as? [String: Any], let viewport = metalStage
+        else { return }
+        if body["type"] as? String == "hide" { viewport.hide(); return }
+        guard let id = body["id"] as? Int, id > 0,
+              let box = body["rect"] as? [String: CGFloat],
+              let x = box["x"], let y = box["y"], let width = box["width"], let height = box["height"],
+              let bounds = window.contentView?.bounds else { return }
+        let rect = CGRect(x: x, y: y, width: width, height: height)
+        if body["type"] as? String == "mesh",
+           let packet = body["frame"] as? [String: Any],
+           let data = try? JSONSerialization.data(withJSONObject: packet),
+           let frame = try? JSONDecoder().decode(MeshFrame.self, from: data) {
+            let prep = (body["preparationMilliseconds"] as? Double) ?? 0
+            viewport.present(mesh: frame, rect: rect, bounds: bounds,
+                             preparationMilliseconds: prep.isFinite ? prep : 0,
+                             continuous: body["continuous"] as? Bool ?? false) { [weak self] success, keys, metrics in
+                guard let payload = self?.javaScriptJSON([id, success, keys, metrics] as [Any]) else { return }
+                self?.webView?.evaluateJavaScript("window.lightekMetalResult?.(...\(payload))")
+            }
+        } else if body["type"] as? String == "frame", let png = body["png"] as? String {
+            viewport.present(png: png, rect: rect, bounds: bounds) { [weak self] success in
+                self?.webView?.evaluateJavaScript("window.lightekMetalResult?.(\(id),\(success))")
+            }
+        } else {
+            viewport.hide()
+            webView?.evaluateJavaScript("window.lightekMetalResult?.(\(id),false)")
+        }
+    }
+
+    private func portraitMessage(_ message: WKScriptMessage) {
+        guard message.frameInfo.isMainFrame, let url = message.frameInfo.request.url,
+              let origin = origin, url.scheme == origin.scheme, url.host == origin.host, url.port == origin.port,
+              let body = message.body as? [String: Any],
+              let request = body["request"] as? String, let art = body["art"] as? String, art.utf8.count <= 16_000_000,
+              let comma = art.firstIndex(of: ","),
+              ["data:image/png;base64", "data:image/jpeg;base64", "data:image/webp;base64"].contains(String(art[..<comma])),
+              let data = Data(base64Encoded: String(art[art.index(after: comma)...])),
+              let webView = message.webView else { return }
+        DispatchQueue.global(qos: .userInitiated).async { [weak self, weak webView] in
+            let result: [String: Any]
+            switch body["operation"] as? String {
+            case "cutout": result = PortraitFit.cutout(from: data)
+            case "autotrace": result = PortraitFit.landmarks(from: data, forTrace: true)
+            case "trace": result = PortraitFit.trace(from: data, outline: body["outline"] as? [[Double]] ?? [])
+            default: result = PortraitFit.landmarks(from: data)
+            }
+            DispatchQueue.main.async {
+                guard let script = self?.javaScriptJSON([request, result] as [Any]) else { return }
+                webView?.evaluateJavaScript("window.lightekPortraitResult?.(...\(script))")
+            }
+        }
+    }
+
+    private func discardMusicRecording() {
+        musicRecorder?.stop()
+        musicRecorder = nil
+        if let url = musicRecordURL { try? FileManager.default.removeItem(at: url) }
+        musicRecordURL = nil
+    }
+
+    private func musicRecordingMessage(_ message: WKScriptMessage) {
+        guard message.frameInfo.isMainFrame, let url = message.frameInfo.request.url,
+              let origin = origin, url.scheme == origin.scheme, url.host == origin.host, url.port == origin.port,
+              let body = message.body as? [String: String],
+              let request = body["request"], request.count <= 64,
+              let operation = body["operation"], let view = message.webView else { return }
+        let reply: ([String: Any]) -> Void = { [weak self, weak view] result in
+            guard let json = self?.javaScriptJSON([request, result] as [Any]) else { return }
+            view?.evaluateJavaScript("window.lightekMusicRecordingResult?.(...\(json))")
+        }
+        switch operation {
+        case "start":
+            guard musicRecorder == nil, !musicStarting else { reply(["error": "A recording is already active."]); return }
+            musicStarting = true
+            AVCaptureDevice.requestAccess(for: .audio) { [weak self] granted in
+                DispatchQueue.main.async {
+                    guard let self = self else { return }
+                    self.musicStarting = false
+                    guard granted else { reply(["error": "Microphone permission denied."]); return }
+                    let file = FileManager.default.temporaryDirectory.appendingPathComponent("lightek-take-\(UUID().uuidString).wav")
+                    do {
+                        let recorder = try AVAudioRecorder(url: file, settings: [
+                            AVFormatIDKey: Int(kAudioFormatLinearPCM),
+                            AVSampleRateKey: 48000,
+                            AVNumberOfChannelsKey: 1,
+                            AVLinearPCMBitDepthKey: 24,
+                            AVLinearPCMIsFloatKey: false,
+                            AVLinearPCMIsBigEndianKey: false
+                        ])
+                        guard recorder.prepareToRecord(), recorder.record(forDuration: 120) else {
+                            try? FileManager.default.removeItem(at: file)
+                            reply(["error": "Cannot start microphone capture."]); return
+                        }
+                        self.musicRecorder = recorder
+                        self.musicRecordURL = file
+                        reply(["started": true])
+                    } catch { try? FileManager.default.removeItem(at: file); reply(["error": error.localizedDescription]) }
+                }
+            }
+        case "stop":
+            guard let recorder = musicRecorder, let file = musicRecordURL else { reply(["error": "No active recording."]); return }
+            recorder.stop()
+            defer { discardMusicRecording() }
+            do {
+                let bytes = try Data(contentsOf: file)
+                guard !bytes.isEmpty, bytes.count <= 25_000_000 else { reply(["error": "Invalid recording size."]); return }
+                reply(["data": "data:audio/wav;base64," + bytes.base64EncodedString()])
+            } catch { reply(["error": error.localizedDescription]) }
+        case "cancel":
+            discardMusicRecording()
+            reply(["canceled": true])
+        default: reply(["error": "Unknown microphone operation."])
+        }
+    }
+
+    private let voiceRackWorker = DispatchQueue(label: "com.lightek.studio.voice-rack", qos: .userInitiated)
+
+    private func voiceRackMessage(_ message: WKScriptMessage) {
+        guard message.frameInfo.isMainFrame, let url = message.frameInfo.request.url,
+              let origin = origin, url.scheme == origin.scheme, url.host == origin.host, url.port == origin.port,
+              let body = message.body as? [String: Any],
+              let request = body["request"] as? String, request.count <= 60,
+              let audio = body["audio"] as? String, audio.utf8.count <= 8_000_000,
+              let wav = Data(base64Encoded: audio),
+              let settings = body["settings"] as? [String: Any],
+              let json = try? JSONSerialization.data(withJSONObject: settings),
+              let webView = message.webView else { return }
+        voiceRackWorker.async { [weak self, weak webView] in
+            let result: [String: String]
+            do {
+                let rack = try JSONDecoder().decode(VoiceRack.self, from: json)
+                result = ["audio": try rack.process(wav).base64EncodedString()]
+            } catch {
+                result = ["error": error.localizedDescription]
+            }
+            DispatchQueue.main.async {
+                guard let script = self?.javaScriptJSON([request, result] as [Any]) else { return }
+                webView?.evaluateJavaScript("window.lightekVoiceRackResult?.(...\(script))")
+            }
+        }
+    }
+
+    private func storyboardModelMessage(_ message: WKScriptMessage) {
+        guard message.frameInfo.isMainFrame, let source = message.frameInfo.request.url,
+              let origin = origin, source.scheme == origin.scheme, source.host == origin.host, source.port == origin.port,
+              let body = message.body as? [String: Any], let request = body["request"] as? String, request.count <= 60,
+              let context = body["context"] as? [String: Any], let webView = message.webView else { return }
+        storyboardModel?.direct(context: context) { [weak self, weak webView] result in
+            guard let script = self?.javaScriptJSON([request, result] as [Any]) else { return }
+            webView?.evaluateJavaScript("window.lightekStoryboardModelResult?.(...\(script))")
+        }
+    }
+
+    @MainActor
+    private func cloudBridge() -> LightekCloudBridge {
+        if let cloud = cloud { return cloud }
+        let bridge = LightekCloudBridge(window: window)
+        cloud = bridge
+        return bridge
+    }
+
+    private func cloudMessage(_ message: WKScriptMessage) {
+        guard message.frameInfo.isMainFrame, let url = message.frameInfo.request.url,
+              let local = origin, url.scheme == local.scheme, url.host == local.host, url.port == local.port,
+              let payload = message.body as? [String: Any], let id = payload["request"] as? String,
+              id.count <= 80 else { return }
+        Task { @MainActor in
+            let result: [String: Any]
+            do { result = try await self.cloudBridge().command(payload) }
+            catch { result = ["error": error.localizedDescription] }
+            if let script = self.javaScriptJSON([id, result] as [Any]) {
+                message.webView?.evaluateJavaScript("window.lightekCloudResult?.(...\(script))", completionHandler: nil)
+            }
+        }
+    }
+
+    private func blenderSetupPicker(_ message: WKScriptMessage) {
+        guard message.frameInfo.isMainFrame, let url = message.frameInfo.request.url,
+              let local = origin, url.scheme == local.scheme, url.host == local.host, url.port == local.port,
+              let kind = message.body as? String, kind == "bundle" || kind == "addon" else { return }
+        DispatchQueue.main.async {
+            let panel = NSOpenPanel()
+            panel.title = kind == "bundle" ? "Choose Blender.app" : "Choose the Studio add-on folder"
+            panel.canChooseFiles = kind == "bundle"
+            panel.canChooseDirectories = kind == "addon"
+            panel.allowsMultipleSelection = false
+            if kind == "bundle" { panel.allowedFileTypes = ["app"] }
+            panel.beginSheetModal(for: self.window) { answer in
+                DispatchQueue.main.async {
+                    let path = answer == .OK ? panel.url?.path ?? "" : ""
+                    if let script = self.javaScriptJSON([kind, path]) {
+                        message.webView?.evaluateJavaScript("window.lightekBlenderSetupPick?.(...\(script))",
+                                                            completionHandler: nil)
+                    }
+                }
+            }
+        }
+    }
+
+    func userContentController(_ userContentController: WKUserContentController,
+                               didReceive message: WKScriptMessage) {
+        if message.name == "blenderSetupPicker" { blenderSetupPicker(message); return }
+        if message.name == "lightekCloud" { cloudMessage(message); return }
+        if message.name == "metalStage" { metalMessage(message); return }
+        if message.name == "portraitFit" { portraitMessage(message); return }
+        if message.name == "musicRecording" { musicRecordingMessage(message); return }
+        if message.name == "voiceRack" { voiceRackMessage(message); return }
+        if message.name == "storyboardModel" { storyboardModelMessage(message); return }
+        guard message.frameInfo.isMainFrame,
+              let body = message.body as? [String: String],
+              let file = body["file"], let source = body["data"],
+              let request = body["request"], request.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" }),
+              let comma = source.firstIndex(of: ","),
+              let data = Data(base64Encoded: String(source[source.index(after: comma)...])) else { return }
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = URL(fileURLWithPath: file).lastPathComponent
+        panel.beginSheetModal(for: window) { answer in
+            // Older AppKit SDKs do not declare this completion handler main-actor isolated.
+            DispatchQueue.main.async {
+                var result = "canceled"
+                if answer == .OK, let url = panel.url {
+                    do {
+                        try data.write(to: url, options: .atomic)
+                        self.cloudBridge().remember(url)
+                        result = "saved"
+                    } catch {
+                        self.showError(error.localizedDescription)
+                        result = "failed"
+                    }
+                }
+                message.webView?.evaluateJavaScript("window.lightekSaveResult('\(request)','\(result)')", completionHandler: nil)
+            }
+        }
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    func applicationWillTerminate(_ notification: Notification) {
+        discardMusicRecording()
+        dismissStartupBrand()
+        corpusProcess?.interrupt()
+        process?.interrupt()
+    }
+
+    private func showError(_ message: String) {
+        dismissStartupBrand()
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = message
+        alert.runModal()
+    }
+}
+
+@main
+enum StudioMain {
+    static func main() {
+        if Array(CommandLine.arguments.dropFirst()) == ["--verify-metal"] {
+            do {
+                try MetalMeshRenderer.verify()
+            } catch {
+                FileHandle.standardError.write(Data(("Metal verification failed: \(error.localizedDescription)\n").utf8))
+                exit(EXIT_FAILURE)
+            }
+            return
+        }
+        if CommandLine.arguments.count == 3 && CommandLine.arguments[1] == "--read-usdz" {
+            do {
+                FileHandle.standardOutput.write(try AssetReader.readUSDZ(URL(fileURLWithPath: CommandLine.arguments[2])))
+            } catch {
+                FileHandle.standardError.write(Data((error.localizedDescription + "\n").utf8))
+                exit(EXIT_FAILURE)
+            }
+            return
+        }
+        let arguments = CommandLine.arguments
+        if arguments.count == 5 && arguments[1] == "--process-voice-rack" {
+            do {
+                let settings = try Data(contentsOf: URL(fileURLWithPath: arguments[4]))
+                let rack = try JSONDecoder().decode(VoiceRack.self, from: settings)
+                try rack.render(input: URL(fileURLWithPath: arguments[2]), output: URL(fileURLWithPath: arguments[3]))
+            } catch {
+                FileHandle.standardError.write(Data((error.localizedDescription + "\n").utf8))
+                exit(EXIT_FAILURE)
+            }
+            return
+        }
+        let app = NSApplication.shared
+        let delegate = StudioApplication()
+        app.setActivationPolicy(.regular)
+        app.delegate = delegate
+        app.run()
+    }
+}

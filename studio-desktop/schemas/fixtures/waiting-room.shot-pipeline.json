@@ -1,0 +1,98 @@
+{
+  "format": "lightek.shot-pipeline",
+  "version": 1,
+  "show": {"profile_id": "nerd-gang", "profile_version": 1, "path": "bibles/nerd-gang.ltkshow"},
+  "episode_id": "signed",
+  "storyboard_block_id": "waiting-room-push",
+  "shot_id": "waiting-room-push",
+  "timeline_start_frame": 144,
+  "fps": 24,
+  "frame_count": 96,
+  "aspect_ratio": {"width": 9, "height": 16},
+  "character_bible_ids": ["nevaeh"],
+  "continuity": {
+    "state_id": "waiting-room-state",
+    "version": 1,
+    "scene_id": "waiting-room",
+    "seed": 318,
+    "coordinate_system": "right-handed-z-up-mm",
+    "axis_side": 1,
+    "anchors": [
+      {"id": "room", "position_mm": [0, 0, 0]},
+      {"id": "nevaeh-mark", "parent_id": "room", "position_mm": [-320, 0, 0]},
+      {"id": "eyeline", "parent_id": "nevaeh-mark", "position_mm": [0, 0, 1590]},
+      {"id": "camera-start", "parent_id": "room", "position_mm": [-80, -3400, 1480]}
+    ],
+    "active_camera_id": "slow-push"
+  },
+  "gimp": {
+    "assets": [
+      {"id": "room-art", "path": "art/waiting-room.png", "role": "layer", "color_space": "srgb"},
+      {"id": "nevaeh-art", "path": "art/nevaeh.png", "role": "layer", "color_space": "srgb"},
+      {"id": "wardrobe-art", "path": "art/wardrobe.png", "role": "layer", "color_space": "srgb"},
+      {"id": "head-matte", "path": "masks/nevaeh-head.png", "role": "matte", "color_space": "non_color"},
+      {"id": "wardrobe-alpha", "path": "masks/wardrobe-alpha.png", "role": "alpha_mask", "color_space": "non_color"}
+    ],
+    "layers": [
+      {"id": "set", "raster_id": "room-art", "role": "scene", "z_order": 0, "opacity": 1},
+      {"id": "performer", "raster_id": "nevaeh-art", "role": "character", "z_order": 1, "opacity": 1, "mask_id": "head-matte"},
+      {"id": "outfit", "raster_id": "wardrobe-art", "role": "clothing", "z_order": 2, "opacity": 1, "mask_id": "wardrobe-alpha"}
+    ],
+    "filters": [
+      {
+        "id": "background-blur",
+        "layer_id": "set",
+        "operation": "gaussian_blur",
+        "parameters": [
+          {"name": "radius_x_px", "type": "number", "min": 0, "max": 16, "default": 2},
+          {"name": "radius_y_px", "type": "number", "min": 0, "max": 16, "default": 2}
+        ]
+      }
+    ]
+  },
+  "cad": {
+    "continuity_state_id": "waiting-room-state",
+    "geometry": [
+      {"id": "wall", "primitive": "plane", "anchor_id": "room", "dimensions_mm": [4200, 3000, 0]},
+      {"id": "nevaeh-proxy", "primitive": "relief", "anchor_id": "nevaeh-mark", "dimensions_mm": [500, 1700, 90], "character_bible_id": "nevaeh"}
+    ],
+    "cameras": [
+      {"id": "slow-push", "anchor_id": "camera-start", "target_anchor_id": "eyeline", "rig": "dolly", "focal_length_mm": 35, "aperture_f": 4}
+    ],
+    "bindings": [
+      {"geometry_id": "wall", "layer_id": "set", "projection": "uv_0_1"},
+      {"geometry_id": "nevaeh-proxy", "layer_id": "performer", "projection": "uv_0_1", "mask_id": "head-matte"},
+      {"geometry_id": "nevaeh-proxy", "layer_id": "outfit", "projection": "uv_0_1", "mask_id": "wardrobe-alpha"}
+    ]
+  },
+  "js": {
+    "continuity_state_id": "waiting-room-state",
+    "motion": [
+      {
+        "target_type": "camera",
+        "target_id": "slow-push",
+        "property": "y_mm",
+        "keyframes": [
+          {"frame": 0, "value": -3400, "easing": {"x1": 0.42, "y1": 0, "x2": 0.58, "y2": 1}},
+          {"frame": 95, "value": -2950, "easing": "hold"}
+        ]
+      }
+    ],
+    "filter_injections": [
+      {
+        "filter_id": "background-blur",
+        "keyframes": [
+          {"frame": 0, "easing": "linear", "props": {"radius_x_px": 2, "radius_y_px": 2}},
+          {"frame": 48, "easing": "hold", "props": {"radius_x_px": 6, "radius_y_px": 6}}
+        ]
+      }
+    ],
+    "beat_grid": {
+      "bpm": 120, "ticks_per_beat": 960, "origin_frame": 0,
+      "triggers": [{"id": "reaction", "tick": 1920, "frame": 24, "cue_id": "focus-reaction"}]
+    },
+    "transition_in": {"type": "fade_to_black", "frames": 6},
+    "fx": [{"id": "focus-reaction", "name": "dof_focus", "frame": 24, "frames": 48, "layer": "blender"}],
+    "physics": [{"id": "outfit-sway", "name": "cloth_sway", "frame": 24, "target_id": "nevaeh-proxy", "mass": 0.3, "wind": [0.2, 0, 0], "preroll": 12}]
+  }
+}

@@ -1,0 +1,9 @@
+# Verified Linux Python 3.12 wheel versions. Big Sur wheels require separate validation.
+numpy==2.4.6
+OpenImageIO==3.2.3.0
+OpenEXR==3.5.5
+opencolorio==2.6.0
+MaterialX==1.39.6
+opentimelineio==0.18.1
+mitsuba==3.9.1
+drjit==1.5.0

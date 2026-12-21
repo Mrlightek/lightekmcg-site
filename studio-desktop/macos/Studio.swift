@@ -3,6 +3,26 @@ import AppKit
 import WebKit
 import AVFoundation
 
+private func studioPython(_ env: inout [String: String]) -> String {
+    let fm = FileManager.default
+    let root = fm.homeDirectoryForCurrentUser.appendingPathComponent(".lightek-studio/film-managed/current/bin")
+    var candidates = [root.appendingPathComponent("python3").path]
+    if let resource = Bundle.main.url(forResource: "build-python", withExtension: "txt"),
+       let path = try? String(contentsOf: resource, encoding: .utf8), path.hasPrefix("/") {
+        candidates.append(path)
+    }
+    env.removeValue(forKey: "PYTHONHOME")
+    env.removeValue(forKey: "PYTHONPATH")
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    if let path = candidates.first(where: { fm.isExecutableFile(atPath: $0) }) {
+        let bin = URL(fileURLWithPath: path).deletingLastPathComponent().path
+        env["PATH"] = bin + ":" + (env["PATH"] ?? "")
+        env["PYTHONNOUSERSITE"] = "1"
+        return path
+    }
+    return "python3"
+}
+
 final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
     private var window: NSWindow!
     private var startupView: NSView?
@@ -209,9 +229,9 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         let worker = Process()
         let stream = Pipe()
         worker.executableURL = URL(fileURLWithPath: "/usr/bin/env")
-        worker.arguments = ["python3", script.path, "--port", "0"]
         var env = ProcessInfo.processInfo.environment
         env["PATH"] = "/usr/local/bin:/usr/bin:/bin:/opt/homebrew/bin:" + (env["PATH"] ?? "")
+        worker.arguments = [studioPython(&env), script.path, "--port", "0"]
         env["OPENBLAS_NUM_THREADS"] = "1"
         env["OMP_NUM_THREADS"] = "1"
         env.removeValue(forKey: "LIGHTEK_STORYBOARD_TOKEN")
@@ -493,21 +513,18 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         let worker = Process()
         let stream = Pipe()
         worker.executableURL = URL(fileURLWithPath: "/usr/bin/env")
-        // Finder's PATH may select Apple's older Python instead of the verified one.
-        let buildPython = Bundle.main.url(forResource: "build-python", withExtension: "txt")
-            .flatMap { try? String(contentsOf: $0, encoding: .utf8) }?
-            .trimmingCharacters(in: .newlines)
-        if let path = buildPython, path.hasPrefix("/"), FileManager.default.isExecutableFile(atPath: path) {
-            worker.executableURL = URL(fileURLWithPath: path)
-            worker.arguments = ["-E", "-B", script.path, "--no-browser"]
-        } else {
-            worker.arguments = ["python3", "-E", "-B", script.path, "--no-browser"]
-        }
         var env = ProcessInfo.processInfo.environment
         env["PATH"] = "/usr/local/bin:/usr/bin:/bin:/opt/homebrew/bin:" + (env["PATH"] ?? "")
+        worker.arguments = [studioPython(&env), script.path, "--no-browser"]
         env.removeValue(forKey: "LIGHTEK_STORYBOARD_TOKEN")
         worker.environment = env
         worker.standardOutput = stream
+        let log = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Lightek-Studio-startup.log")
+        try? FileManager.default.createDirectory(at: log.deletingLastPathComponent(), withIntermediateDirectories: true)
+        if FileManager.default.createFile(atPath: log.path, contents: nil, attributes: [.posixPermissions: 0o600]),
+           let handle = try? FileHandle(forWritingTo: log) {
+            worker.standardError = handle
+        }
         do {
             try worker.run()
             process = worker
@@ -529,7 +546,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
                     self.origin = url
                     webView.load(URLRequest(url: url))
                 } else {
-                    self.showError("The local Studio server did not return a workspace address. Run Build-Lightek-Studio.command in Terminal to check Python and the bundled modules.")
+                    self.showError("Studio backend failed to start. Check \(log.path) for the error.")
                 }
             }
         }

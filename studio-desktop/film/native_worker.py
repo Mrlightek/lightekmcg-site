@@ -27,6 +27,8 @@ def inventory():
             m=importlib.import_module(module)
             out[name]={"status":"available","version":str(getattr(m,"__version__",getattr(m,"VERSION_STRING",getattr(m,"oidn_version","unknown"))))}
         except (ImportError,OSError,RuntimeError) as e:out[name]={"status":"unavailable","reason":str(e)}
+    from film import oidn_native
+    if oidn_native.LIB.is_file():out["OIDN"]={"status":"available","version":"2.x CPU"}
     geometry=os.environ.get("LIGHTEK_FILM_GEOMETRY") or str(Path.home()/".lightek-studio/film-runtime/bin/ltk-film-geometry")
     for name,ver in (("OpenSubdiv","3.6.0"),("Ozz Animation","0.16.0")):
         out[name]={"status":"available" if Path(geometry).is_file() else "unavailable","version":ver,"reason":"Native OpenSubdiv/Ozz executable required"}
@@ -65,6 +67,8 @@ def material_document(scene, asset_paths, out, mx):
     return result
 
 def denoiser(np):
+    from film import oidn_native
+    if oidn_native.LIB.is_file():return oidn_native.denoiser(np)
     try:
         import oidn
     except (ImportError,OSError):return None

@@ -17,11 +17,15 @@ import film_scene
 
 ROOT=Path(__file__).resolve().parent
 LOCK=threading.Lock()
+VERIFY_LOCK=threading.Lock()
 RUNNING={}
 ARTIFACTS={"metrics.json":"application/json","master.mov":"video/quicktime","master.webm":"video/webm","master.mkv":"video/x-matroska","preview.png":"image/png","master.mp4":"video/mp4","master.exr":"image/x-exr",
            "timeline.otio":"application/json","materials.mtlx":"application/xml","receipt.json":"application/json","atmosphere.vdb":"application/octet-stream"}
 
 def command():
+    from film.managed import CURRENT, configure
+    if not os.environ.get("LIGHTEK_FILM_PYTHON") and (CURRENT/"bin/python").is_file():
+        configure(CURRENT)
     binary=os.environ.get("LIGHTEK_FILM_PYTHON")
     if not binary:
         venv=Path.home()/".lightek-studio"/"film-runtime"/"bin"/"python"
@@ -98,9 +102,25 @@ def action(engine,request):
     import lom
     name=request["action"]
     if name=="filmInventory":
+        if request.get("verify") is True:
+            from film.verify_runtime import verify
+            if not VERIFY_LOCK.acquire(blocking=False):
+                raise ValueError("Film verification is already running.")
+            try:
+                return {"engines":verify(command()[0])}
+            finally:
+                VERIFY_LOCK.release()
         r=subprocess.run(command()+["--inventory"],capture_output=True,text=True,timeout=30)
         if r.returncode:raise ValueError("Local film runtime is not ready: "+r.stderr[-600:])
-        return {"engines":json.loads(r.stdout)}
+        engines=json.loads(r.stdout)
+        from film.managed import CURRENT
+        report=CURRENT/"verification.json"
+        if report.exists() and Path(command()[0]).resolve()==(CURRENT/"bin/python").resolve():
+            checks=json.loads(report.read_text())["engines"]
+            for key,info in engines.items():
+                if key in checks and (info["status"]=="available" or not checks[key]["verified"]):
+                    info.update(checks[key])
+        return {"engines":engines}
     if name=="filmBuildHuman":
         # Return a genuine editable mesh/skeleton resource; the normal composer inserts it.
         return run_native({"operation":"human","age":request.get("age",1),"design":request.get("design")})

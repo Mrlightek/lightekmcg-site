@@ -112,9 +112,20 @@ export function mountFilmStage({host,send,record,document:doc,flush,open,current
   button('Render frame',()=>render('still'));
   button('Render MP4',()=>render('clip'));
   button('Cancel render',async()=>{if(job&&busy)await send({action:'filmCancel',job:job.job});});
+  const verifyButton=button('Test film engines',async()=>{
+    verifyButton.disabled=true;
+    message.textContent='Running CPU renders, file round trips, motion and geometry checks…';
+    try {
+      const {engines}=await send({action:'filmInventory',verify:true});
+      const results=Object.entries(engines);
+      const failed=results.filter(([,v])=>!v.verified);
+      message.textContent=[(results.length-failed.length)+'/'+results.length+' passed',
+        ...failed.map(([k,v])=>k+' — '+v.reason)].join(' · ');
+    } finally {verifyButton.disabled=false;}
+  });
   button('Runtime status',async()=>{
     const r=await send({action:'filmInventory'});
-    message.textContent=Object.entries(r.engines).map(([k,v])=>k+': '+v.status).join(' · ');
+    message.textContent=Object.entries(r.engines).map(([k,v])=>k+': '+(v.verified?'verified at build':v.status)+(v.status==='unavailable'&&v.reason?' ('+v.reason+')':'')).join(' · ');
   });
   host.append(shell);
 }

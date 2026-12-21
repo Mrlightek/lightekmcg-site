@@ -22,6 +22,19 @@ if [ ! -d "$src" ]; then tar -xzf "$archive" -C "$ROOT"; fi
 if ! grep -q 'static void xml_read_lightek_volume' "$src/src/app/cycles_xml.cpp"; then
   (cd "$src" && patch -p1 < "$HERE/cpp/cycles/openvdb-xml.patch")
 fi
+# OIIO 3.2 dropped ustringHash. Use its std::hash specialization.
+if [[ "${LIGHTEK_CYCLES_OIIO32:-0}" == 1 ]]; then
+  python3 - "$src/src" <<'PYTHON'
+import sys
+from pathlib import Path
+for f in Path(sys.argv[1]).rglob("*"):
+    if f.suffix in (".h", ".cpp"):
+        data = f.read_bytes()
+        updated = data.replace(b"ustringHash", b"std::hash<ustring>").replace(b"TypeDesc::Type", b"OIIO::Type")
+        if data != updated:
+            f.write_bytes(updated)
+PYTHON
+fi
 cmake -S "$src" -B "$ROOT/build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PREFIX" \
   -DWITH_LIBS_PRECOMPILED=OFF -DWITH_CYCLES_ALEMBIC=OFF -DWITH_CYCLES_OSL=OFF \
   -DWITH_CYCLES_OPENIMAGEDENOISE=OFF -DWITH_CYCLES_OPENSUBDIV=OFF -DWITH_CYCLES_USD=OFF \

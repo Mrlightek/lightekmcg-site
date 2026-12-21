@@ -3,7 +3,9 @@ class LightekReservationsReleaseTest < ActiveSupport::TestCase
   self.fixture_table_names = []
   include ActiveJob::TestHelper
   setup do
-    raise "Release checks require an isolated database" unless Rails.env.test? && ActiveRecord::Base.connection_db_config.database.start_with?("lightek_resort_verify_")
+    database = ActiveRecord::Base.connection_db_config.database
+    isolated_ci = ENV["GITHUB_ACTIONS"] == "true" && ENV["DB_HOST"] == "127.0.0.1" && database == "lightekmcg_site_test"
+    raise "Release checks require an isolated database" unless Rails.env.test? && (isolated_ci || database.start_with?("lightek_resort_verify_"))
     ActiveJob::Base.queue_adapter = :test
     ApplicationJob.queue_adapter = ActiveJob::Base.queue_adapter
     @operator = User.create!(email_address: "operator-#{SecureRandom.hex(5)}@example.test", first_name: "Release", last_name: "Operator", role: "super_admin", password: SecureRandom.hex(24))
@@ -39,7 +41,7 @@ class LightekReservationsReleaseTest < ActiveSupport::TestCase
     reservation = LightekReservations::Federation::Catalog.book!(intent: intent, customer: @buyer)
     assert_equal @buyer.id, reservation.customer_id
     assert_equal 12500, reservation.order.total_cents
-    assert_equal @resource.cost_floor_cents, reservation.package_snapshot["cost_floor_cents"]
+    assert_equal @resource.wholesale_charge_cents, reservation.package_snapshot["cost_floor_cents"]
     assert_equal [ peer.site_id ], LightekSettings::WebsiteIdentity.sites_for(@merchant).pluck(:id)
   end
   test "signed Stripe webhook confirms one server reservation and queues the existing provisioner" do

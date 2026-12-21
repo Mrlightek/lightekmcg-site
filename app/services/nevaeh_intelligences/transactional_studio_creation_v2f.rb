@@ -28,7 +28,7 @@ module NevaehIntelligences
         raise Denied, "PostgreSQL required" unless connection.adapter_name == "PostgreSQL"
         # Transaction-scoped, shared by all competing WorkItems, automatically
         # released at commit/rollback. The unique index is the final authority.
-        connection.exec_query("SELECT pg_advisory_xact_lock(signed_lock_id::bigint)", "Advisory lock", [ Integer(signed_lock_id) ])
+        connection.exec_query("SELECT pg_advisory_xact_lock($1::bigint)", "Advisory lock", [ Integer(signed_lock_id) ])
         item.reload
         NevaehIntelligences::ExecutionGateV2f.require_allowed!(item)
         ticket = Marlon::Ticket.find(item.subject_id)

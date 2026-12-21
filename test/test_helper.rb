@@ -1,4 +1,9 @@
 ENV["RAILS_ENV"] ||= "test"
+# Use a process-local key only for the disposable test database.
+if ENV["RAILS_ENV"] == "test" && ENV["GITHUB_ACTIONS"] == "true"
+  require "securerandom"
+  ENV["LIGHTEK_VAULT_MASTER_KEY"] ||= SecureRandom.base64(32)
+end
 require_relative "../config/environment"
 require "rails/test_help"
 begin

@@ -11,6 +11,8 @@ class CatalogsControllerTest < ActionDispatch::IntegrationTest
 
   test "should get index" do
     get catalogs_url
+    assert_redirected_to marketplace_url
+    get catalogs_url(format: :json)
     assert_response :success
   end
 

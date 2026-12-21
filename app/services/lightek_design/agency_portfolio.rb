@@ -9,6 +9,7 @@ module LightekDesign
 
     INDEX_DATA = {
       "heading" => "Work with a point of view.",
+      "cta_label" => "", "cta_url" => "",
       "intro" => "Websites, brand identities and print designed to make good ideas stand out."
     }.freeze
 
@@ -58,7 +59,7 @@ module LightekDesign
         "cta_label" => "Consultation button label", "cta_url" => "Consultation or proposal URL" }
       [
         { "kind" => INDEX_KIND, "fields" => fields(index_fields), "data" => INDEX_DATA.dup },
-        { "kind" => CASE_KIND, "fields" => fields(CASE_FIELDS), "data" => {} }
+        { "kind" => CASE_KIND, "fields" => fields(CASE_FIELDS), "data" => CASE_FIELDS.transform_values { "" } }
       ]
     end
 

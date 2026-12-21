@@ -19,6 +19,12 @@ class LightekCommerceStripeEventsTest < ActiveSupport::TestCase
     end
 
     def purpose = "purchase"
+    def shipping_quote = nil
+    def buyer_fee_cents = 0
+    def gift_card_purchase? = false
+    def revenue_share_snapshot = []
+    def to_model = self
+    def to_key = [ id ]
 
     def with_lock
       yield

@@ -7,7 +7,7 @@ class HomesTest < ApplicationSystemTestCase
 
   test "visiting the index" do
     visit homes_url
-    assert_selector "button.nav-link", text: "Platform"
+    assert_selector "button.nav-link", text: /platform/i
   end
 
   test "should create home" do

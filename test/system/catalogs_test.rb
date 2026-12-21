@@ -8,7 +8,7 @@ class CatalogsTest < ApplicationSystemTestCase
 
   test "visiting the index" do
     visit catalogs_url
-    assert_selector "main.product-area"
+    assert_current_path marketplace_path
   end
 
   test "should create catalog" do
@@ -34,7 +34,7 @@ class CatalogsTest < ApplicationSystemTestCase
     visit catalog_url(@catalog)
     assert_difference("Catalog.count", -1) do
       click_on "Destroy this catalog", match: :first
-      assert_current_path catalogs_path
+      assert_current_path marketplace_path
     end
   end
 end

@@ -1,5 +1,5 @@
 scope "/api/v1/studio/macro_maker", module: "studio/macro_maker", format: false do
-  get "catalog", to: "catalog#index"
+  get "catalog", to: "catalog#index", as: :studio_macro_maker_catalog
   post "validate", to: "compositions#validate"
   get "compositions", to: "compositions#index"
   post "compositions", to: "compositions#create"

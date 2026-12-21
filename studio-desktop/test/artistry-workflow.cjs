@@ -24,12 +24,19 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
   let [x,y]=initial.match(/[-+]?(?:\d*\.\d+|\d+\.?\d*)/g).slice(0,2).map(Number);
   for(let id="nose";id!=="root";){
     const l=original.surfaces.find(s=>s.id===id);
-    const [a,b]=l.pivot; x=a+(x-a)*l.scale[0]+l.offset[0]; y=b+(y-b)*l.scale[1]+l.offset[1]; id=l.parent;
+    const [a,b]=l.pivot, u=(x-a)*l.scale[0], v=(y-b)*l.scale[1], angle=l.rotation*Math.PI/180;
+    x=a+u*Math.cos(angle)-v*Math.sin(angle)+l.offset[0];
+    y=b+u*Math.sin(angle)+v*Math.cos(angle)+l.offset[1];
+    id=l.parent;
   }
-  const box=await canvas.boundingBox(), k=Math.min(720/(840*.5),920/(1400*.37));
-  const px=box.x+(x*k+(720-840*.5*k)/2-840*.26*k)/720*box.width;
-  const py=box.y+(y*k+(920-1400*.37*k)/2-1400*.025*k)/920*box.height;
+  // Face close-up starts at the top edge of the artwork.
+  const [w,h]=original.canvas, box=await canvas.boundingBox();
+  const [cw,ch]=await canvas.evaluate(c=>[c.width,c.height]);
+  const k=Math.min(cw/(w*.5),ch/(h*.37));
+  const px=box.x+((x-w*.26)*k+(cw-w*.5*k)/2)/cw*box.width;
+  const py=box.y+(y*k+(ch-h*.37*k)/2)/ch*box.height;
   await page.mouse.move(px,py);await page.mouse.down();await page.mouse.move(px+8,py-3,{steps:5});await page.mouse.up();
+  assert.equal(await modal.getByLabel('Anatomical surface').inputValue(),'nose');
   assert.notEqual(await coord.inputValue(),initial);assert.notEqual(await canvas.evaluate(c=>c.toDataURL()),before);
   await modal.getByRole('button',{name:'Undo',exact:true}).click();assert.equal(await coord.inputValue(),initial);
   await modal.getByRole('button',{name:'Render local review',exact:true}).click();await modal.getByText('Local painted render ready.',{exact:true}).waitFor();

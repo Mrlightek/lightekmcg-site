@@ -44,8 +44,15 @@ effect('Experiment',{reference:.15},d=>gradePixels(Uint8ClampedArray.from([20,30
 effect('Workspace',{budget:24},d=>delivery(d).costPerFrame);
 effect('RenderJob',{workers:4},d=>delivery(d).batches);
 effect('Master',{bitrate:1200},d=>delivery(d).master.bitrate);
-assert.equal(new Set(checks).size,25);
-assert.equal(doc.lmmi.specifications.length,34);
+effect('VocalIntelligence',{expression:0,warmth:0},sound);
+effect('AcousticIntelligence',{highPass:190,duckDb:0},sound);
+effect('MusicalIntelligence',{bass:0,answer:0},events);
+effect('VisualIntelligence',{push:0},d=>frame(d).doc.shots[0].focal);
+effect('ProductionIntelligence',{targetRms:-32},sound);
+assert.ok(sound(doc).every(x=>Math.abs(x)<=10**(-2/20)+1e-6));
+assert.notDeepEqual(pixels(doc),pixels(change('ProductionIntelligence',{targetLuma:.1})));
+assert.equal(new Set(checks).size,30);
+assert.equal(doc.lmmi.specifications.length,39);
 assert.equal(serialized,JSON.stringify(doc.lmmi));
 assert.deepEqual(sound(doc),sound(doc));
 assert.ok(sound(doc).some(x=>Math.abs(x)>.001));

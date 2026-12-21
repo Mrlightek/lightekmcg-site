@@ -27,7 +27,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert call('kaisoHelp')['objects']['LmmiNote']['members']['pitch']['value']==72
     with engine.connect() as db:
         assert db.execute("select count(*) from edges where relation='referencesSpecification'").fetchone()[0]==2
-        assert db.execute('select count(*) from lom_properties where schema_id=?',(VERSION,)).fetchone()[0]==211
+        assert db.execute('select count(*) from lom_properties where schema_id=?',(VERSION,)).fetchone()[0]==224
     for kind,p in [('Sequence',dict(timecode='drop')),('Instrument',dict(lowKey=65)),
                    ('Edit',dict(inFrame=33)),('Master',dict(container='webm',codec='prores')),
                    ('Note',dict(pitch=129)),('Score',dict(bpm=float('nan')))]:
@@ -54,3 +54,13 @@ for fixture in fixtures['fixtures'].values():
 invalid(lambda:params('LMMI.SeparationResult',dict(timeFreqMask=[[1,2]])))
 invalid(lambda:params('LMMI.RoomEnvironment',dict(freqResponseCurve=[[500,1],[300,0]])))
 invalid(lambda:params('LMMI.VocalTractFilter',dict(formantsHz=[400,300])))
+
+for kind,field,value in [('Vocal','expression',1.1),('Acoustic','duckDb',25),
+                         ('Musical','answer',-1),('Visual','push',.4),('Production','ceiling',0)]:
+    invalid(lambda:params('LMMI.'+kind+'Intelligence',{field:value}))
+previous=dict(format='lightek.studio',lmmi=dict(schema='lmmi.multimedia/1.5',specifications=[]))
+validate(previous)
+updated=apply(previous,'LMMI.ProductionIntelligence',dict(targetRms=-20),'finish')
+validate(updated)
+assert previous['lmmi']==dict(schema='lmmi.multimedia/1.5',specifications=[])
+assert updated['lmmi']['schema']==VERSION

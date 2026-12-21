@@ -1,5 +1,5 @@
 {
-  "schema": "lmmi.multimedia/1.5",
+  "schema": "lmmi.multimedia/1.6",
   "origin": "lmmi_schema_package@1.0.0",
   "rangePolicy": "Studio authoring limits, not physical or genre constraints",
   "objects": {
@@ -2883,6 +2883,194 @@
       "adapter": null,
       "processor": "Local dialogue and audio analysis",
       "source": "lmmi.qa.AudioQualityReport"
+    },
+    "VocalIntelligence": {
+      "domain": "audio",
+      "selector": "lmmiVocalIntelligence",
+      "description": "Shape stressed syllables and phrase endings without moving phonemes.",
+      "props": {
+        "expression": {
+          "type": "float",
+          "default": 0.45,
+          "min": 0,
+          "max": 1,
+          "unit": "ratio",
+          "animatable": false,
+          "note": "Emphasize syllable onsets",
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "warmth": {
+          "type": "float",
+          "default": 0.32,
+          "min": 0,
+          "max": 1,
+          "unit": "ratio",
+          "animatable": false,
+          "note": "Blend low midrange body",
+          "control": "decimal",
+          "evaluation": "project"
+        }
+      },
+      "adapter": null,
+      "processor": "Shape stressed syllables and phrase endings without moving phonemes."
+    },
+    "AcousticIntelligence": {
+      "domain": "audio",
+      "selector": "lmmiAcousticIntelligence",
+      "description": "Remove rumble, tame sibilance and duck the score from speech energy.",
+      "props": {
+        "highPass": {
+          "type": "float",
+          "default": 75,
+          "min": 20,
+          "max": 220,
+          "unit": "Hz",
+          "animatable": false,
+          "note": "Voice high pass cutoff",
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "deEss": {
+          "type": "float",
+          "default": 0.45,
+          "min": 0,
+          "max": 1,
+          "unit": "ratio",
+          "animatable": false,
+          "note": "Attenuate excessive high frequencies",
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "duckDb": {
+          "type": "float",
+          "default": 11,
+          "min": 0,
+          "max": 24,
+          "unit": "dB",
+          "animatable": false,
+          "note": "Maximum music reduction during speech",
+          "control": "decimal",
+          "evaluation": "project"
+        }
+      },
+      "adapter": null,
+      "processor": "Remove rumble, tame sibilance and duck the score from speech energy."
+    },
+    "MusicalIntelligence": {
+      "domain": "music",
+      "selector": "lmmiMusicalIntelligence",
+      "description": "Voice a syncopated bass and chord answer from the composition harmony.",
+      "props": {
+        "bass": {
+          "type": "float",
+          "default": 0.48,
+          "min": 0,
+          "max": 1,
+          "unit": "ratio",
+          "animatable": false,
+          "note": "Bass velocity scale",
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "answer": {
+          "type": "float",
+          "default": 0.34,
+          "min": 0,
+          "max": 1,
+          "unit": "ratio",
+          "animatable": false,
+          "note": "Offbeat chord response velocity",
+          "control": "decimal",
+          "evaluation": "project"
+        }
+      },
+      "adapter": null,
+      "processor": "Voice a syncopated bass and chord answer from the composition harmony."
+    },
+    "VisualIntelligence": {
+      "domain": "video",
+      "selector": "lmmiVisualIntelligence",
+      "description": "Follow the story beat with an eased camera push and motivated edge light.",
+      "props": {
+        "push": {
+          "type": "float",
+          "default": 0.07,
+          "min": 0,
+          "max": 0.3,
+          "unit": "ratio",
+          "animatable": false,
+          "note": "Additional focal length at beat peak",
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "rimLift": {
+          "type": "float",
+          "default": 12,
+          "min": 0,
+          "max": 40,
+          "unit": "percent",
+          "animatable": false,
+          "note": "Peak rim gain added to the stage",
+          "control": "decimal",
+          "evaluation": "project"
+        }
+      },
+      "adapter": null,
+      "processor": "Follow the story beat with an eased camera push and motivated edge light."
+    },
+    "ProductionIntelligence": {
+      "domain": "video",
+      "selector": "lmmiProductionIntelligence",
+      "description": "Measure and correct mix level and frame luminance within bounded limits.",
+      "props": {
+        "targetRms": {
+          "type": "float",
+          "default": -19,
+          "min": -36,
+          "max": -12,
+          "unit": "dBFS",
+          "animatable": false,
+          "note": "Full mix RMS target",
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "ceiling": {
+          "type": "float",
+          "default": -2,
+          "min": -9,
+          "max": -0.1,
+          "unit": "dBFS",
+          "animatable": false,
+          "note": "Sample peak ceiling",
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "targetLuma": {
+          "type": "float",
+          "default": 0.42,
+          "min": 0.1,
+          "max": 0.8,
+          "unit": "ratio",
+          "animatable": false,
+          "note": "Midtone luminance goal",
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "maxStops": {
+          "type": "float",
+          "default": 0.35,
+          "min": 0,
+          "max": 1,
+          "unit": "EV",
+          "animatable": false,
+          "note": "Maximum automatic exposure correction",
+          "control": "decimal",
+          "evaluation": "project"
+        }
+      },
+      "adapter": null,
+      "processor": "Measure and correct mix level and frame luminance within bounded limits."
     }
   }
 }

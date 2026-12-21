@@ -1,3 +1,4 @@
+import {musical,visual,exposure,master as masterMix} from './lmmi-intelligence.mjs';
 import {dialoguePose} from './lmmi-face.mjs';
 import {mixVoices} from './lmmi-voice.mjs';
 import {frameStage} from './frame-links.mjs';
@@ -11,7 +12,7 @@ const last=a=>a?.[a.length-1];
 export function catalog(doc){
   const groups=Object.create(null);
   // Existing projects kept 1.0 and 1.1 plans as inert metadata.
-  if(doc.lmmi&&!['lmmi.multimedia/1.2','lmmi.multimedia/1.3','lmmi.multimedia/1.4','lmmi.multimedia/1.5'].includes(doc.lmmi.schema))return groups;
+  if(doc.lmmi&&!['lmmi.multimedia/1.2','lmmi.multimedia/1.3','lmmi.multimedia/1.4','lmmi.multimedia/1.5','lmmi.multimedia/1.6'].includes(doc.lmmi.schema))return groups;
   for(const row of doc.lmmi?.specifications??[]){
     const kind=row.kind.slice(5);
     (groups[kind]??=[]).push({...row.values,id:row.id});
@@ -90,6 +91,7 @@ export function evaluate(doc,at){
     focal=({detail:1.35,closeUp:1.2,mediumCloseUp:1.1,medium:1,wide:.85,extremeWide:.72})[shot.size];
     if(shot.movement==='dolly')focal*=1+.16*smooth(progress);
   }
+  focal*=visual(last(g.VisualIntelligence),world,beat?progress:g.StoryBeat?.length?0:progress);
   if(world){
     if(beat)focal*=1+weight*(['conflict','anticipation'].includes(beat.intent)?.16:.075);
     if(intensity){
@@ -184,13 +186,14 @@ export function evaluate(doc,at){
       particles.push([x,y,1-age/emitter.lifetime]);
     }
   }
-  return {doc:{...doc,stage3d:world,shots},time:t,post:{grade,scene,particles,layers,fade:state.fade,
+  return {doc:{...doc,stage3d:world,shots},time:t,post:{production:last(g.ProductionIntelligence),grade,scene,particles,layers,fade:state.fade,
     experiment:last(g.Experiment),signal:state.signal}};
 }
 
 export function gradePixels(data,post){
   const grade=post.grade,scene=post.scene;
-  const gain=2**(grade?.exposure??0),sat=grade?.saturation??1,contrast=grade?.contrast??1;
+  const correction=exposure(data,post.production);
+  const gain=2**((grade?.exposure??0)+correction),sat=grade?.saturation??1,contrast=grade?.contrast??1;
   const color=({navy:[14,34,70],gold:[245,178,60],teal:[8,114,120],burgundy:[111,20,54],gray:[128,128,128]})[scene?.color??'navy'];
   const opacity=scene?.opacity??0;
   let sum=0,squared=0,luma=0;
@@ -213,6 +216,11 @@ export function gradePixels(data,post){
   const variance=Math.max(0,mse-(avg-ref)**2);
   const ssim=(2*avg*ref+.0001)*.0009/((avg**2+ref**2+.0001)*(variance+.0009));
   const metrics={luma:avg,mae:sum/count,rmse:Math.sqrt(mse),psnr:mse?-10*Math.log10(mse):null,ssim};
+  if(post.production){
+    metrics.correctionEV=correction;
+    metrics.lumaError=avg-post.production.targetLuma;
+    metrics.review=Math.abs(metrics.lumaError)>.12?'checkExposure':'withinTolerance';
+  }
   const metric=post.experiment?.metric;
   if(metric){
     metrics.metric=metric;
@@ -288,6 +296,7 @@ export function events(doc){
         const chord=harmony[i%harmony.length];
         if(chord){
           const tones=intervals[chord.quality].slice();
+          musical(last(g.MusicalIntelligence),chord,tones,meter,ppq,n=>add(n,c,begin,section.energy));
           for(let inv=0;inv<['root','first','second'].indexOf(chord.inversion);inv++)tones.push(tones.shift()+12);
           tones.forEach((x,j)=>add({pitch:chord.root+x+(chord.voicing==='spread'?j*12:chord.voicing==='open'&&j===1?12:0),
             startTick:j*ppq*.012,durationTicks:meter*ppq*.85,velocity:53+chord.tension*20},c,begin,section.energy));
@@ -341,11 +350,12 @@ export function processAudio(doc,output,rate,bank){
     }
   }
   mixVoices(doc,g,output,rate);
-  if(!g.Edit&&!g.BroadcastGraph)return output;
+  const policy=last(g.ProductionIntelligence);
+  if(!g.Edit&&!g.BroadcastGraph)return masterMix(output,policy);
   const mixed=new Float32Array(output.length);
   for(let i=0;i<mixed.length;i++){
     const state=clock(g,i/rate),p=state.time*rate,k=Math.floor(p);
     if(state.signal!=='hold')mixed[i]=((output[k]??0)*(1-fract(p))+(output[k+1]??0)*fract(p))*state.fade;
   }
-  return mixed;
+  return masterMix(mixed,policy);
 }

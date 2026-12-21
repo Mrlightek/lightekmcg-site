@@ -8,7 +8,7 @@ from production_shelf import VERANDA
 folder=Path(sys.argv[1])
 folder.mkdir(exist_ok=True,parents=True)
 engine=Engine(folder/'review.sqlite')
-key=next(k for k,v in VERANDA.items() if v=='multimedia')
+key=next(k for k,v in VERANDA.items() if v=='intelligence')
 record=engine.action(dict(action='openOriginal',id=key))['project']
 job=engine.action(dict(action='filmStart',project=key,revision=record['revision'],provider='stage',mode='clip',time=2))
 def call(action,**kwargs):
@@ -22,6 +22,7 @@ for name in receipt['files']:
     (folder/name).write_bytes(base64.b64decode(call('filmArtifact',file=name)['data'],validate=True))
 metrics=json.loads((folder/'metrics.json').read_text())
 assert len(metrics)==144 and {m['signal'] for m in metrics}=={'primary','buffer','standby'}
+assert all(abs(m["correctionEV"])<=.35 and m["review"] in ("checkExposure","withinTolerance") for m in metrics)
 master=folder/'master.mov'
 probe=json.loads(subprocess.check_output(['ffprobe','-v','error','-show_streams','-of','json',str(master)]))
 video,audio=probe['streams']

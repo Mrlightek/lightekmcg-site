@@ -1,3 +1,4 @@
+import {vocal,acoustic} from './lmmi-intelligence.mjs';
 // Dry dialogue is revision-owned. All DSP runs locally at the mixer clock.
 import {fft} from './music-extraction.mjs';
 const tau=2*Math.PI, amp=db=>10**(db/20), db=x=>20*Math.log10(Math.max(1e-9,x));
@@ -185,6 +186,8 @@ export function renderVoice(take,cue,g,rate=48000){
       }
     }
   }
+  acoustic(output,rate,last(g.AcousticIntelligence));
+  vocal(output,rate,last(g.VocalIntelligence));
   const before=measure(output,source,rate);
   const ceiling=Math.min(analysis?.truePeakDbtp??-1,restore?.truePeakDbtp??0,qa?.truePeakDbtp??0,-.2);
   const gain=amp(Math.min(24,(analysis?.rmsDbfs??-19)-before.rmsDbfs,ceiling-before.truePeakDbtp));
@@ -213,9 +216,19 @@ export function mixVoices(doc,g,output,rate){
     if(cue.text==='…')continue;
     const start=Math.round(cue.start*rate);
     const {output:line}=renderVoice(doc.lmmiTakes?.[cue.id],cue,g,rate);
+    const sidechain=last(g.AcousticIntelligence);
+    let envelope=0;
+    const attack=1-Math.exp(-1/(rate*.009)),release=1-Math.exp(-1/(rate*.14));
     for(let i=0;i<line.length&&i+start<output.length;i++){
       const duck=Math.min(1,i/(rate*.1),(line.length-i)/(rate*.2));
-      output[start+i]=Math.max(-1,Math.min(1,line[i]+output[start+i]*(1-.77*duck)));
+      let bed=1-.77*duck;
+      if(sidechain){
+        const level=Math.min(1,Math.abs(line[i])*8);
+        envelope+=(level-envelope)*(level>envelope?attack:release);
+        bed=amp(-sidechain.duckDb*envelope*duck);
+      }
+      const mix=line[i]+output[start+i]*bed;
+      output[start+i]=g.ProductionIntelligence?mix:Math.max(-1,Math.min(1,mix));
     }
   }
 }

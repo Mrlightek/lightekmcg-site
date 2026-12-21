@@ -48,26 +48,31 @@ def run(folder):
         'SeparationResult':dict(timeFreqMask=[1,1,.92,.8]),
         'AudioRestoration':dict(declipThreshold=.94),
         'AudioQualityReport':dict(loudnessLufs=-18),
+        'VocalIntelligence':dict(expression=0.45),
+        'AcousticIntelligence':dict(highPass=75),
+        'MusicalIntelligence':dict(bass=0.48),
+        'VisualIntelligence':dict(push=0.07),
+        'ProductionIntelligence':dict(targetRms=-19),
         'Master':dict(sequenceId='sequence',bitrate=3200)}
     assert set(TYPES)=={'LMMI.'+name for name in spec}
     nodes=[dict(id='base',type='Project.Source',params=dict(project=original['id'],commit=original['head']),inputs={})]
     for kind,params in spec.items():
         nodes.append(dict(id=kind[0].lower()+kind[1:],type='LMMI.'+kind,params=params,inputs=dict(project=nodes[-1]['id'])))
-    nodes.append(dict(id='film',type='Production.Output',params=dict(title='A Familiar Tune'),inputs=dict(scene=nodes[-1]['id'])))
+    nodes.append(dict(id='film',type='Production.Output',params=dict(title='A Familiar Tune · Production intelligence'),inputs=dict(scene=nodes[-1]['id'])))
     graph=dict(version=1,name='GrannyProduction',nodes=nodes,output='film')
     help=call('kaisoHelp')
     subprocess.run(['node','test/board-parity.mjs'],input=json.dumps(dict(help=help,graph=graph,graphs=[graph])).encode(),check=True)
     source=call('syncKaiso',graph=graph)['program']
     assert call('syncKaiso',program=source)['graph']==graph
-    assert source==Path('schemas/granny-production.kaiso').read_text().replace('@revision@',original['head'])
+    assert source==Path('schemas/granny-intelligence.kaiso').read_text().replace('@revision@',original['head'])
     (folder/'Granny.kaiso').write_text(source)
     preview=call('previewProgram',mode='new',program=source)
     saved=call('applyProgram',mode='new',program=source,receipt=preview['receipt'])['project']
     doc=engine.action(dict(action='open',project=saved['id']))['document']
-    assert len(doc['lmmi']['specifications'])==34 and saved['id']!=original['id']
+    assert len(doc['lmmi']['specifications'])==39 and saved['id']!=original['id']
     (folder/'input.json').write_text(json.dumps(doc))
     (folder/'job.json').write_text(json.dumps(dict(mode='clip',time=2)))
-    print('All 38 operations round-tripped and reopened',flush=True)
+    print('All 43 operations round-tripped and reopened',flush=True)
 
 if __name__=='__main__':
     with tempfile.TemporaryDirectory() as temp:

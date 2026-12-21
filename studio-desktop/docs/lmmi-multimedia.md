@@ -1,4 +1,4 @@
-# LMMI multimedia registry 1.5
+# LMMI multimedia registry 1.6
 
 Studio reads the registry from schemas/lmmi_multimedia.json. LOM stores the versioned definition and field rows in lom_schemas and lom_properties. An existing LOM database receives these rows when it opens. The lmmiSchema action returns the definition and digest. Change the schema version before changing published definitions and supply a reader migration for existing plans.
 
@@ -92,3 +92,17 @@ Special thanks to IDEA (International Dialects of English Archive) for dialect r
 LMMI measured up to five minutes of each recording. Estimates include median spacing between energy peaks, gaps between speech runs, pitch percentiles and relative pitch movement. Speech runs are approximate and can include other voices or background sound. These summaries describe this small research sample only. Rhythm uses equal weights. Register gives additional weight to the older speaker's recording. The resulting tt-cadence.json directs Flite before synthesis. No neural model or voice identity was trained. The five-point pitch summary influences successive phrases. Template pronunciation still uses a short hand-authored lexicon. The output is a synthetic dialect study and needs listening review.
 
 For reproducibility with separately accessible source material, supply 16 kHz mono PCM16 WAVs in the order above to dialogue.lmmi_cadence.measure and pass the three results to pool. Only the aggregate belongs in tt-cadence.json. The optional research tool requires NumPy and SciPy. Run test/lmmi-cadence.py to measure the bundled synthetic takes without archive access.
+
+## Production intelligence in 1.6
+
+Open **Granny · A Familiar Tune · Production intelligence** in My projects and create a variation. In Kaiso composition, select the five nodes immediately before Master. Change a field in the inspector, preview, then apply and render the stage clip. The earlier Trinidad cadence study stays available for comparison.
+
+The five optional nodes share the existing per-scene specification store. The last instance of each kind controls that scene. Older revisions retain their prior behavior until an author adds a node. Kaiso completions and inspector limits come from the registry.
+
+- `lmmiVocalIntelligence` compares syllable and phrase energy to emphasize onsets and blends low midrange warmth. Phoneme timestamps remain unchanged.
+- `lmmiAcousticIntelligence` subtracts low frequency rumble with a forward and reverse filter, reduces sibilant excess and uses the speech envelope to lower backing audio. Requires a separate speech cue.
+- `lmmiMusicalIntelligence` uses authored harmony, meter, swing, section energy and instrument range for bass and syncopated responses. Add Harmony to hear it.
+- `lmmiVisualIntelligence` eases focal length and edge light through the active story beat or the full scene if there are no beats.
+- `lmmiProductionIntelligence` measures the mix after retiming, caps gain increases at 6 dB and prioritizes sample peak safety over target RMS. The frame evaluator bounds exposure compensation and records residual luma error in metrics.json. A deviation larger than 0.12 flags a frame for review. This measures the pre-overlay image and the pre-encode mix. It does not certify perceived quality or encoded true peaks.
+
+Run `bash test/lmmi-suite.sh` on the Linux development host with the dependencies specified in the Studio integration workflow. For a retained render use `PYTHONPATH=. python3 test/lmmi-render.py "$folder"` with a fresh folder.

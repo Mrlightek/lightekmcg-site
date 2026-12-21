@@ -44,7 +44,10 @@ export function vowelMelody(raw,take,notes,song){
       const {mark,p}=marks[index],pos=Math.round(t);
       const seconds=(t-a)/rate;
       const cents=song.vibratoDepthCents*Math.sin(2*Math.PI*song.vibratoRateHz*seconds)*Math.min(1,seconds*5);
-      const step=rate/(hz*2**(cents/1200));
+      const onset=1-Math.min(1,seconds/.085);
+      const approach=(song.onsetGlide??0)*onset*onset;
+      const sourceOffset=Math.max(-160,Math.min(160,1200*Math.log2(rate/(p*hz))));
+      const step=rate/(hz*2**((cents+approach*sourceOffset)/1200));
       if(Math.abs(mark-t)<p&&periodAt(pos)){
         for(let j=-p;j<=p;j++){
           const k=pos+j-a;

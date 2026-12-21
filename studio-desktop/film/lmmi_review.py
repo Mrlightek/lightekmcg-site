@@ -4,7 +4,7 @@ import math
 import subprocess
 
 
-def review(master, doc, settings, metrics):
+def review(master, doc, settings, metrics, executable='ffmpeg'):
     policy = next((r['values'] for r in reversed(doc.get('lmmi',{}).get('specifications',[]))
                    if r['kind']=='LMMI.ProductionIntelligence'), None)
     if not policy:
@@ -12,7 +12,7 @@ def review(master, doc, settings, metrics):
     report = {'status':'unverified','issues':[]}
     issues = report['issues']
     try:
-        args = ['ffmpeg','-nostdin','-hide_banner','-nostats','-xerror','-i',str(master),
+        args = [executable,'-nostdin','-hide_banner','-nostats','-xerror','-i',str(master),
                 '-map','0:v:0','-map','0:a:0','-af','loudnorm=print_format=json',
                 '-vf','blackdetect=d=0.3:pix_th=0.03:pic_th=0.99','-progress','pipe:1','-f','null','-']
         result = subprocess.run(args,capture_output=True,text=True,timeout=180,check=True)

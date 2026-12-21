@@ -1,5 +1,5 @@
 {
-  "schema": "lmmi.multimedia/1.9",
+  "schema": "lmmi.multimedia/1.10",
   "origin": "lmmi_schema_package@1.0.0",
   "rangePolicy": "Studio authoring limits, not physical or genre constraints",
   "objects": {
@@ -2957,6 +2957,17 @@
           "control": "decimal",
           "evaluation": "project",
           "note": "Spectral matching depth. Zero bypasses the character profile"
+        },
+        "onsetGlide": {
+          "type": "float",
+          "default": 0,
+          "min": 0,
+          "max": 1,
+          "unit": "ratio",
+          "note": "Blend into sung pitch on voiced attacks",
+          "animatable": false,
+          "control": "decimal",
+          "evaluation": "project"
         }
       },
       "adapter": null,
@@ -3021,6 +3032,17 @@
           "animatable": false,
           "control": "decimal",
           "evaluation": "project"
+        },
+        "releaseSmoothing": {
+          "type": "float",
+          "default": 0,
+          "min": 0,
+          "max": 1,
+          "unit": "ratio",
+          "note": "Smooth music recovery between syllables",
+          "animatable": false,
+          "control": "decimal",
+          "evaluation": "project"
         }
       },
       "adapter": null,
@@ -3074,6 +3096,17 @@
           "animatable": false,
           "control": "decimal",
           "evaluation": "project"
+        },
+        "panBloom": {
+          "type": "float",
+          "default": 0,
+          "min": 0,
+          "max": 1,
+          "unit": "ratio",
+          "note": "Velocity-dependent steelpan attack and modal decay",
+          "animatable": false,
+          "control": "decimal",
+          "evaluation": "project"
         }
       },
       "adapter": null,
@@ -3124,6 +3157,17 @@
           "max": 1,
           "unit": "ratio",
           "note": "Lead the phrase with a gaze shift and soften the lids on sustained notes",
+          "animatable": false,
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "shotEase": {
+          "type": "float",
+          "default": 0,
+          "min": 0,
+          "max": 1,
+          "unit": "ratio",
+          "note": "Blend story beat reframing at both boundaries",
           "animatable": false,
           "control": "decimal",
           "evaluation": "project"
@@ -3211,6 +3255,17 @@
           "max": 1,
           "unit": "ratio",
           "note": "Fade both ends of the print over this fraction of 100 ms",
+          "animatable": false,
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "vocalClearance": {
+          "type": "float",
+          "default": 0,
+          "min": 0,
+          "max": 1,
+          "unit": "ratio",
+          "note": "Protect overlapping voices from ducking each other",
           "animatable": false,
           "control": "decimal",
           "evaluation": "project"

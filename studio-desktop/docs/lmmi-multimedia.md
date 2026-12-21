@@ -1,4 +1,4 @@
-# LMMI multimedia registry 1.9
+# LMMI multimedia registry 1.10
 
 Studio reads the registry from schemas/lmmi_multimedia.json. LOM stores the versioned definition and field rows in lom_schemas and lom_properties. An existing LOM database receives these rows when it opens. The lmmiSchema action returns the definition and digest. Change the schema version before changing published definitions and supply a reader migration for existing plans.
 
@@ -134,3 +134,17 @@ Open **Granny · Remember This One? · Amber**. Make a variation, preview VocalI
 Amber uses LMMI 001.2AO's measured SLT relative log spectra. The build pools predictions from all three local regressors, shrinks rare phones toward the median and adds a designed resonance contour. The packaged curves contain no donor audio. The matching layer smooths adjacent gains at each FFT hop and attenuates the effect on fricatives. For unaligned takes the pooled curve applies throughout. It does not grant rights to use a recorded voice. The results are a fictional composite, not speaker identification or evidence of accent authenticity.
 
 To rebuild web/lmmi-amber.mjs with the existing Performance Workshop research package, run python3 dialogue/compile_timbre.py /path/to/Workshop/scripts with NumPy and SciPy. See dialogue/CMU-ARCTIC-LICENSE.txt for the supplied source attribution. This compilation step is unnecessary at runtime.
+
+## Veranda concert in 1.10
+
+Open Granny · Veranda concert from the shelf. Edit the five intelligence nodes in Studio or Kaiso. Existing plans retain zero for each new control. All five range from zero to one.
+
+- Vocal onsetGlide bends the beginning of a sung vowel toward its note.
+- Acoustic releaseSmoothing lengthens the return of the backing after speech.
+- Musical panBloom varies the steelpan attack and partials with velocity.
+- Visual shotEase blends lens changes at shot boundaries.
+- Production vocalClearance protects other lines from backing attenuation during overlaps.
+
+The intelligenceCatalog action lists installed LOM schemas with their digests and normalized field counts. A zero count can mean a whole-document schema. This inventory does not establish runtime availability.
+
+Studio stores completed LMMI desktop clips and stage job results in the local LOM database. The productionHistory action lists the most recent 30 prints for a project. Each links to the source commit. productionArtifact checks the project and payload digest before returning a file up to 48 MB. Back up the SQLite database using the SQLite backup API. Prints retain their media and can increase database size. Older job directories are not bulk imported. Desktop still previews remain transient.

@@ -184,7 +184,7 @@ export function renderVoice(take,cue,g,rate=48000){
   // Relative register around the stock higher voice. Preserve the provider's intonation.
   const notes=last(g.VocalIntelligence)?.melody;
   const melodic=song&&notes?.length;
-  if(melodic)raw=vowelMelody(raw,take,notes,song);
+  if(melodic)raw=vowelMelody(raw,take,notes,{...song,onsetGlide:last(g.VocalIntelligence)?.onsetGlide});
   const directed=Boolean(take.phones)&&(!song||melodic);
   const step=directed?take.rate/rate:take.rate/rate*Math.max(.65,Math.min(1.6,(voice.f0Hz/185)**.55));
   const source=new Float32Array(Math.ceil(raw.length/step)+Math.round(.35*rate));
@@ -243,13 +243,18 @@ export function renderVoice(take,cue,g,rate=48000){
 }
 
 export function mixVoices(doc,g,output,rate,bedTrack){
+  const protect=last(g.ProductionIntelligence)?.vocalClearance??0;
+  const smooth=last(g.AcousticIntelligence)?.releaseSmoothing??0;
+  // Separate the backing sidechain from earlier lines so a new line cannot mute a duet.
+  const voices=protect?new Float32Array(output.length):null;
+  const gains=protect?new Float32Array(output.length).fill(1):null;
   for(const cue of g.GlottalPhonationModel??[]){
     if(cue.text==='…')continue;
     const start=Math.round(cue.start*rate);
     const {output:line}=renderVoice(doc.lmmiTakes?.[cue.id],cue,g,rate);
     const sidechain=last(g.AcousticIntelligence);
     let envelope=0;
-    const attack=1-Math.exp(-1/(rate*.009)),release=1-Math.exp(-1/(rate*.14));
+    const attack=1-Math.exp(-1/(rate*.009)),release=1-Math.exp(-1/(rate*(.14+.18*smooth)));
     for(let i=0;i<line.length&&i+start<output.length;i++){
       const duck=Math.min(1,i/(rate*.1),(line.length-i)/(rate*.2));
       let bed=1-.77*duck;
@@ -258,9 +263,19 @@ export function mixVoices(doc,g,output,rate,bedTrack){
         envelope+=(level-envelope)*(level>envelope?attack:release);
         bed=amp(-sidechain.duckDb*envelope*duck);
       }
+      if(voices){
+        const k=start+i;
+        voices[k]=voices[k]*(bed+(1-bed)*protect)+line[i];
+        gains[k]=Math.min(gains[k],bed);
+        continue;
+      }
       if(bedTrack)bedTrack[start+i]*=bed;
       const mix=line[i]+output[start+i]*bed;
       output[start+i]=g.ProductionIntelligence?mix:Math.max(-1,Math.min(1,mix));
     }
+  }
+  if(voices)for(let i=0;i<output.length;i++){
+    if(bedTrack)bedTrack[i]*=gains[i];
+    output[i]=output[i]*gains[i]+voices[i];
   }
 }

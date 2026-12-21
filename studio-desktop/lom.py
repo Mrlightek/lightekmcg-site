@@ -255,6 +255,8 @@ def identity(item):
                 return [key,value]
     return None
 
+import lom_delivery
+
 class Engine:
     def __init__(self, path=None):
         self.path=Path(path or default_path())
@@ -267,7 +269,7 @@ class Engine:
         try:
             db.execute("PRAGMA foreign_keys=ON")
             db.execute("PRAGMA journal_mode=WAL")
-            db.executescript(DDL+lci_service.DDL)
+            db.executescript(DDL+lci_service.DDL+lom_delivery.DDL)
             db.execute("INSERT OR IGNORE INTO lom_meta VALUES('schema',?)",(SCHEMA,))
             realism.register(db)
             multimedia.register(db)
@@ -658,9 +660,19 @@ class Engine:
                 cases_for("template",[*existing,name])
                 db.execute("INSERT INTO lom_starters VALUES(?,?)",(name,canonical(params)))
             return {"name":name}
+        if action in ("intelligenceCatalog","productionHistory","productionArtifact"):
+            import film_jobs
+            with self.connect() as db:
+                if action=="intelligenceCatalog":return {"schemas":lom_delivery.catalog(db)}
+                row=self.project(db,request["project"])
+                if action=="productionHistory":
+                    return {"prints":lom_delivery.history(db,row)}
+                return lom_delivery.artifact(db,row["id"],request["job"],request["file"],film_jobs.ARTIFACTS)
         if action=="kaisoHelp":
             from lom_procedure import language_help
-            with self.connect() as catalog:result=language_help(styles.starters(catalog))
+            with self.connect() as catalog:
+                result=language_help(styles.starters(catalog))
+                result["schemas"]=lom_delivery.catalog(catalog)
             if request.get("project"):
                 import lom_members
                 with self.connect() as db:

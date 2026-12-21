@@ -688,6 +688,13 @@ try {
                 sound.write(chunk)
             self.send_json({"bytes": len(chunk)})
             return
+        if action == "print-source":
+            pin=json.loads(self.body(4000000))
+            if not isinstance(pin,dict) or set(pin)!={'project','revision','commit','metrics'}:
+                raise ValueError("Invalid source pin.")
+            (job/'print-source.json').write_text(json.dumps(pin,allow_nan=False))
+            self.send_json({"pinned":True})
+            return
         if action == "png-frames":
             query = parse_qs(urlsplit(self.path).query)
             start = query.get("start", [""])[0]
@@ -743,6 +750,10 @@ try {
                 out=job/("cut."+ext)
                 mime=MIME[ext]
             encoding_frames(frames, out, ffmpeg, lambda cmd: run(cmd, timeout=1800), rate, audio=[audio],delivery=settings)
+            source=job/'print-source.json'
+            if source.is_file():
+                import lom_delivery
+                lom_delivery.desktop(lom.Engine(),out,json.loads(source.read_text()),int(count),ffmpeg)
             self.send_file(out, mime)
             shutil.rmtree(job)
             return

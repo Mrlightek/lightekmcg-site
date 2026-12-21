@@ -59,3 +59,16 @@ for(const cue of cues){
   assert.ok(difference>.001&&difference<.5);
   console.log(cue.id,'matched delta power',difference);
 }
+
+// The dolly must not snap back at the end of the story beat.
+const focal=t=>evaluate(doc,t).doc.shots[0].focal;
+assert.ok(Math.abs(focal(4.9999)-focal(5.0001))<.01);
+const {mixVoices}=await import('../web/lmmi-voice.mjs');
+const overlap=[question,{...answer,start:question.start}];
+const mix=lines=>{
+  const samples=new Float32Array(48000*4);
+  mixVoices(doc,{...g,GlottalPhonationModel:lines},samples,48000);
+  return samples;
+};
+assert.deepEqual(mix(overlap),mix([...overlap].reverse()));
+console.log('Dolly continuity and order-independent duet passed');

@@ -66,7 +66,7 @@ def state(folder):
     with LOCK: active=folder.name in RUNNING
     return {**meta,"status":"rendering" if active else "interrupted","progress":progress}
 
-def launch(folder,args,stage=False):
+def launch(folder,args,stage=False,engine=None):
     with LOCK:
         if len(RUNNING)>=1:raise ValueError("One production render is already running. Finish or cancel it first.")
         log=(folder/"worker.log").open("wb")
@@ -78,6 +78,11 @@ def launch(folder,args,stage=False):
     def finish():
         try:
             rc=p.wait(timeout=3600)
+            if rc==0 and stage and engine and (folder/"receipt.json").is_file():
+                import lom_delivery
+                try:lom_delivery.archive(engine,folder,metadata(folder),ARTIFACTS)
+                except Exception as exc:
+                    (folder/"archive-error.txt").write_text(str(exc)[:400])
             if rc and not (folder/"cancelled").exists():
                 log.flush()
                 last=(folder/"worker.log").read_text(errors="replace").strip().splitlines()
@@ -105,7 +110,12 @@ def action(engine,request):
         return {"project":imported["project"],"document":doc}
     if name in ("filmJob","filmCancel","filmArtifact"):
         folder=folder_for(engine,request)
-        if name=="filmJob":return state(folder)
+        if name=="filmJob":
+            result=state(folder)
+            if result["status"]=="completed" and result.get("provider")=="stage":
+                import lom_delivery
+                lom_delivery.archive(engine,folder,metadata(folder),ARTIFACTS)
+            return result
         if name=="filmCancel":
             with LOCK:
                 p=RUNNING.get(folder.name)
@@ -194,6 +204,6 @@ def action(engine,request):
         meta={"job":ident,"project":project["id"],"revision":project["revision"],"commit":project["head"],"mode":mode}
         if stage:meta.update(provider="stage",time=t)
         (folder/"job.json").write_text(json.dumps(meta))
-        launch(folder,["--input",str(folder/"input.json"),"--out",str(folder),"--width",str(width),"--height",str(height),"--spp",str(spp),"--mode",mode],stage)
+        launch(folder,["--input",str(folder/"input.json"),"--out",str(folder),"--width",str(width),"--height",str(height),"--spp",str(spp),"--mode",mode],stage,engine)
         return {**meta,"status":"rendering"}
     raise ValueError("Unknown film operation.")

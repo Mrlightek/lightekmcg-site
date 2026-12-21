@@ -526,6 +526,12 @@ export function installObjectBrowser({send,desktopRender,canEncode,current,ensur
     detail.append(work);
     inspector.open=!fresh;section.open=true;
     const help=await call('kaisoHelp',{revision:selected.revision});
+    const schemas=el('details');
+    schemas.append(el('summary','Local LOM definitions'));
+    for(const row of help.schemas??[]){
+      schemas.append(el('small',row.schema_id+(row.fields?' · '+row.types+' types · '+row.fields+' fields':' · definition')));
+    }
+    side.append(schemas);
     for(const [key,m] of Object.entries(help.methods).sort(([a],[b])=>a.localeCompare(b))){
       if(selected.kind==='Editorial.Sequence'&&!m.sequence)continue;
       operations.add(new Option(m.binding?m.domain+' · '+key+(m.binding==='processor'?' (LMMI)':' (Studio)'):key+' · '+m.kind,key));
@@ -564,6 +570,29 @@ export function installObjectBrowser({send,desktopRender,canEncode,current,ensur
         const saved=await call('open');
         board.show(saved.document);
         const screening=el('section');boardHost.after(screening);
+        const projectId=selected.id;
+        controls.append(btn('Render history',async()=>{
+          const {prints}=await send({action:'productionHistory',project:projectId});
+          const list=el('section'),viewer=el('section');
+          list.append(el('strong',prints.length?'Saved renders':'No saved renders for this project.'));
+          for(const print of prints){
+            const {receipt:r}=print;
+            const file=r.files.find(f=>f.startsWith('master.'))??'preview.png';
+            const label='Revision '+print.revision+(print.current?' · current':' · previous')+' · '+print.created+' UTC';
+            list.append(btn(label,async()=>{
+              const {data,mime}=await send({action:'productionArtifact',project:projectId,job:print.job,file});
+              const media=el(mime.startsWith('video/')?'video':'img');
+              media.controls=true;media.style.width='100%';media.src='data:'+mime+';base64,'+data;
+              viewer.replaceChildren(media,el('small',label+' · '+r.provider));
+              if(r.review){
+                viewer.append(el('small',r.review.status+' · '+(r.review.lufs??'—')+' LUFS · '+(r.review.peakDbtp??'—')+' dBTP'));
+                for(const issue of r.review.issues)viewer.append(el('small',issue));
+              }
+            }));
+          }
+          screening.replaceChildren(list,viewer);
+          screening.scrollIntoView({block:'nearest'});
+        }));
         if(desktopRender&&saved.document.stage3d&&saved.document.use3D!==false){
           for(const mode of canEncode?['still','clip']:['still']){
             controls.append(btn(mode==='still'?'Render current frame':'Render stage clip',async()=>{

@@ -14,7 +14,7 @@ const last=a=>a?.[a.length-1];
 export function catalog(doc){
   const groups=Object.create(null);
   // Existing projects kept 1.0 and 1.1 plans as inert metadata.
-  if(doc.lmmi&&!['lmmi.multimedia/1.2','lmmi.multimedia/1.3','lmmi.multimedia/1.4','lmmi.multimedia/1.5','lmmi.multimedia/1.6','lmmi.multimedia/1.7','lmmi.multimedia/1.8','lmmi.multimedia/1.9'].includes(doc.lmmi.schema))return groups;
+  if(doc.lmmi&&!['lmmi.multimedia/1.2','lmmi.multimedia/1.3','lmmi.multimedia/1.4','lmmi.multimedia/1.5','lmmi.multimedia/1.6','lmmi.multimedia/1.7','lmmi.multimedia/1.8','lmmi.multimedia/1.9','lmmi.multimedia/1.10'].includes(doc.lmmi.schema))return groups;
   for(const row of doc.lmmi?.specifications??[]){
     const kind=row.kind.slice(5);
     (groups[kind]??=[]).push({...row.values,id:row.id});
@@ -93,6 +93,10 @@ export function evaluate(doc,at){
     focal=({detail:1.35,closeUp:1.2,mediumCloseUp:1.1,medium:1,wide:.85,extremeWide:.72})[shot.size];
     if(shot.movement==='dolly')focal*=1+.16*smooth(progress);
   }
+  const ease=last(g.VisualIntelligence)?.shotEase??0;
+  const edge=beat?Math.min(beat.duration*progress,beat.duration*(1-progress)):1;
+  const shotWeight=1-ease*(1-smooth(clamp(edge/.48)));
+  focal=1+(focal-1)*shotWeight;
   focal*=visual(last(g.VisualIntelligence),world,beat?progress:g.StoryBeat?.length?0:progress);
   if(world){
     if(beat)focal*=1+weight*(['conflict','anticipation'].includes(beat.intent)?.16:.075);
@@ -147,9 +151,11 @@ export function evaluate(doc,at){
   const shots=doc.shots.map(s=>{
     let camera=s.camera3d;
     if(shot&&camera){
-      camera={...camera,aperture:shot.aperture,focusNear:shot.focusDistance,focusFar:shot.focusDistance};
+      const blend=(from,to)=>from==null?to:from+(to-from)*shotWeight;
+      camera={...camera,aperture:blend(camera.aperture,shot.aperture),
+        focusNear:blend(camera.focusNear,shot.focusDistance),focusFar:blend(camera.focusFar,shot.focusDistance)};
       delete camera.focusObject;
-      const drift=progress-.5;
+      const drift=(progress-.5)*shotWeight;
       if(shot.movement==='orbit')camera.azimuth+=drift*16;
       if(shot.movement==='crane')camera.elevation+=drift*7;
       if(shot.movement==='handheld')camera.roll=(camera.roll??0)+Math.sin(t*5)*.35+Math.sin(t*11)*.07;
@@ -339,13 +345,24 @@ export function processAudio(doc,output,rate,bank,tracks){
     }
     const frequency=(ins?.tuning??440)*2**((n.pitch-69)/12);
     if(frequency>=rate*.48)continue;
+    const bloom=last(g.MusicalIntelligence)?.panBloom??0;
     const variant=index%(ins?.roundRobin??1);
     for(let k=0;k<count;k++){
       const t=k/rate,a=2*Math.PI*frequency*t*(n.articulation==='slide'?1-.03*Math.exp(-30*t):1);
       const env=Math.min(1,k/(rate*.004),(count-k)/(rate*.03));
       let value;
       switch(ins?.engine){
-        case 'steelpan':value=Math.sin(a)+.49*Math.sin(2.008*a)*Math.exp(-4*t)+.21*Math.sin(3.014*a)*Math.exp(-9*t);break;
+        case 'steelpan':{
+          const strike=bloom*Math.min(1,n.velocity);
+          value=Math.sin(a)+(.49+.23*strike)*Math.sin(2.008*a)*Math.exp(-4*t)
+            +(.21+.14*strike)*Math.sin(3.014*a)*Math.exp(-9*t);
+          if(strike){
+            // A detuned mode beats against the octave after the mallet transient.
+            if(frequency*2.02<rate*.46)value+=.22*strike*Math.sin(2.019*a)*Math.exp(-5*t);
+            if(frequency*4.12<rate*.46)value+=.3*strike*Math.sin(4.12*a)*Math.exp(-62*t);
+          }
+          break;
+        }
         case 'fm':value=Math.sin(a+2*Math.sin(2*a)*Math.exp(-4*t));break;
         case 'physicalModel':value=Math.sin(a)+.36*Math.sin(2.003*a)*Math.exp(-8*t);break;
         case 'subtractive':value=Math.tanh(2*Math.sin(a));break;

@@ -9,7 +9,7 @@ folder=Path(sys.argv[1])
 folder.mkdir(exist_ok=True,parents=True)
 engine=Engine(folder/'review.sqlite')
 refrain='--refrain' in sys.argv
-key=next(k for k,v in VERANDA.items() if v==('granny_amber' if refrain else 'performance_mix'))
+key=next(k for k,v in VERANDA.items() if v==('concert' if refrain else 'performance_mix'))
 record=engine.action(dict(action='openOriginal',id=key))['project']
 job=engine.action(dict(action='filmStart',project=key,revision=record['revision'],provider='stage',mode='clip',time=2))
 def call(action,**kwargs):
@@ -52,3 +52,34 @@ print('Spoken mix correlation',alignment)
 
 if refrain:
     subprocess.run(['node','test/lmmi-refrain.mjs',str(source)],check=True)
+
+# Render history must work with only the LOM database left on disk.
+from tempfile import TemporaryDirectory
+import sqlite3
+with TemporaryDirectory() as empty:
+    offline=Engine(Path(empty)/'only.sqlite')
+    with sqlite3.connect(engine.path) as original, sqlite3.connect(offline.path) as copy:
+        original.backup(copy)
+    history=offline.action(dict(action='productionHistory',project=key))['prints']
+    item=next(x for x in history if x['job']==job['job'])
+    assert item['current'] and item['receipt']['review']==receipt['review']
+    movie=offline.action(dict(action='productionArtifact',project=key,job=job['job'],file='master.mov'))
+    assert base64.b64decode(movie['data'])==master.read_bytes()
+    try:
+        offline.action(dict(action='productionArtifact',project=next(k for k in VERANDA if k!=key),job=job['job'],file='master.mov'))
+    except ValueError:pass
+    else:raise AssertionError('Cross-project print access')
+    print('Database-only playback matches the encoded master')
+    import shutil,lom_delivery
+    media=Path(empty)/'cut.mov'
+    shutil.copyfile(master,media)
+    pin=dict(project=key,revision=receipt['revision'],commit=receipt['commit'],metrics=metrics)
+    printed=lom_delivery.desktop(offline,media,pin,len(metrics),'ffmpeg')
+    assert printed['review']==receipt['review']
+    with offline.connect() as db:
+        assert db.execute("SELECT count(*),count(distinct digest) FROM lom_print_assets WHERE file='master.mov' AND job IN (?,?)",(job['job'],printed['job'])).fetchone()[:]==(2,1)
+    try:
+        lom_delivery.desktop(offline,media,dict(pin,revision=pin['revision']+1),len(metrics),'ffmpeg')
+    except ValueError:pass
+    else:raise AssertionError('Stale desktop print accepted')
+    print('Desktop archive, deduplication and stale source rejection passed')

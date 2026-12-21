@@ -34,3 +34,20 @@ jobs:
           trap 'kill "$pid" || true' EXIT
           curl --retry 15 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8796/ >/dev/null
           node test/artistry-workflow.cjs
+  lmmi:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install offline speech, software rendering and media dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg libflite1 espeak-ng libegl1 libegl-mesa0 libgles2 libgl1-mesa-dri fonts-dejavu-core
+          python3 -m venv "$RUNNER_TEMP/lmmi"
+          "$RUNNER_TEMP/lmmi/bin/pip" install numpy scipy pillow jsonschema
+      - name: Verify LMMI with Granny through Kaiso, LOM and Studio export
+        run: |
+          source "$RUNNER_TEMP/lmmi/bin/activate"
+          bash studio-desktop/test/lmmi-suite.sh

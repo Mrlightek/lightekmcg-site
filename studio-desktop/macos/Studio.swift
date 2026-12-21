@@ -180,6 +180,9 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         addCommand("Render Preview MP4…", "export", to: finish, key: "e")
         addBlenderTools(["Apply Frame Rate"], to: finish)
 
+        let nevaehMenu = menu("Nevaeh")
+        nevaehMenu.addItem(withTitle: "Film Engine Maintenance…", action: #selector(openFilmMaintenance(_:)), keyEquivalent: "").target = self
+
         let cloudMenu = menu("Cloud")
         addCommand("Cloud Workspaces…", "cloud-workspaces", to: cloudMenu)
 
@@ -188,6 +191,157 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         windowMenu.addItem(withTitle: "Zoom", action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")
         NSApp.windowsMenu = windowMenu
         NSApp.mainMenu = main
+    }
+
+    // Only a native menu action owns this panel. There is no WK message or project
+    // API that accepts an installer path, command, URL or authorization flag.
+    private var filmPanel: NSPanel?
+    private var filmTask: Process?
+    private let filmPicker = NSPopUpButton(frame: .zero, pullsDown: false)
+    private let filmLog = NSTextView(frame: .zero)
+    private let filmStatus = NSTextField(labelWithString: "Ready")
+    private var filmButtons: [NSButton] = []
+    private let filmOperations = ["diagnose", "repair", "rollback", "checkpoint"]
+
+    @objc private func openFilmMaintenance(_ sender: Any?) {
+        if let panel = filmPanel {
+            panel.makeKeyAndOrderFront(nil)
+            return
+        }
+        guard let url = Bundle.main.url(forResource: "engine_registry", withExtension: "json", subdirectory: "film"),
+              let data = try? Data(contentsOf: url),
+              let registry = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let engines = registry["engines"] as? [String: Any], !engines.isEmpty else {
+            showError("The bundled film engine registry is missing or unreadable.")
+            return
+        }
+        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 640, height: 458),
+                            styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        panel.title = "Nevaeh · Film Engine Maintenance"
+        let title = NSTextField(labelWithString: "Film engines")
+        title.font = .systemFont(ofSize: 21, weight: .semibold)
+        title.frame = NSRect(x: 20, y: 409, width: 235, height: 30)
+        panel.contentView?.addSubview(title)
+        filmPicker.addItems(withTitles: ["All engines"] + engines.keys.sorted())
+        filmPicker.frame = NSRect(x: 360, y: 410, width: 260, height: 28)
+        panel.contentView?.addSubview(filmPicker)
+        for (i, name) in ["Diagnose", "Repair & Verify", "Roll Back", "Save Checkpoint"].enumerated() {
+            let button = NSButton(title: name, target: self, action: #selector(performFilmMaintenance(_:)))
+            button.frame = NSRect(x: CGFloat(15 + i * 153), y: 366, width: 151, height: 34)
+            button.tag = i
+            filmButtons.append(button)
+            panel.contentView?.addSubview(button)
+        }
+        let scroll = NSScrollView(frame: NSRect(x: 20, y: 53, width: 600, height: 300))
+        scroll.hasVerticalScroller = true
+        scroll.borderType = .bezelBorder
+        filmLog.isEditable = false
+        filmLog.isSelectable = true
+        filmLog.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
+        filmLog.frame = NSRect(origin: .zero, size: scroll.contentSize)
+        filmLog.autoresizingMask = [.width]
+        filmLog.isVerticallyResizable = true
+        filmLog.maxSize = NSSize(width: 600, height: CGFloat.greatestFiniteMagnitude)
+        filmLog.textContainer?.widthTracksTextView = true
+        filmLog.textContainerInset = NSSize(width: 10, height: 10)
+        filmLog.string = """
+        Choose All engines to let Nevaeh diagnose and repair failures.
+
+        Repair & Verify runs all checks before accepting changes.
+        Roll Back restores the selected component from the saved checkpoint.
+        Engines sharing a component are restored together.
+
+        Save Checkpoint replaces the baseline after every engine passes.
+        Keep Studio open until maintenance finishes.
+        """
+        scroll.documentView = filmLog
+        panel.contentView?.addSubview(scroll)
+        filmStatus.frame = NSRect(x: 20, y: 17, width: 600, height: 22)
+        panel.contentView?.addSubview(filmStatus)
+        filmPanel = panel
+        panel.center()
+        panel.makeKeyAndOrderFront(nil)
+    }
+
+    private func filmBusy(_ busy: Bool) {
+        filmPicker.isEnabled = !busy
+        for button in filmButtons { button.isEnabled = !busy }
+        filmPanel?.standardWindowButton(.closeButton)?.isEnabled = !busy
+    }
+
+    @objc private func performFilmMaintenance(_ sender: NSButton) {
+        guard filmTask == nil, filmButtons.contains(where: { $0 === sender }),
+              filmOperations.indices.contains(sender.tag),
+              let script = Bundle.main.url(forResource: "install_intel", withExtension: "py", subdirectory: "film")
+        else { return }
+        let operation = filmOperations[sender.tag]
+        let selected = filmPicker.indexOfSelectedItem > 0 ? filmPicker.titleOfSelectedItem : nil
+        if operation == "checkpoint" || operation == "rollback" {
+            let alert = NSAlert()
+            alert.messageText = operation == "checkpoint" ? "Replace the verified checkpoint?" : "Restore \(selected ?? "all engines")?"
+            alert.informativeText = operation == "checkpoint"
+                ? "This saves the complete managed runtime after verification."
+                : "Shared components are restored together. Nevaeh will undo the change if verification fails."
+            alert.addButton(withTitle: sender.title)
+            alert.addButton(withTitle: "Cancel")
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+        }
+        var env = ["HOME": FileManager.default.homeDirectoryForCurrentUser.path,
+                   "PATH": "/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin", "TMPDIR": NSTemporaryDirectory(),
+                   "LANG": "en_US.UTF-8"]
+        let python = studioPython(&env)
+        let task = Process()
+        var args = ["-I", "-B", "-u", script.path, "--operation", operation]
+        if let name = selected, operation != "checkpoint" { args += ["--engine", name] }
+        task.executableURL = URL(fileURLWithPath: python.hasPrefix("/") ? python : "/usr/bin/env")
+        task.arguments = python.hasPrefix("/") ? args : [python] + args
+        task.currentDirectoryURL = script.deletingLastPathComponent().deletingLastPathComponent()
+        task.environment = env
+        let pipe = Pipe()
+        task.standardOutput = pipe
+        task.standardError = pipe
+        filmLog.string = ""
+        filmStatus.stringValue = "Running · " + sender.title
+        filmBusy(true)
+        filmTask = task
+        do { try task.run() } catch {
+            filmLog.string = error.localizedDescription
+            filmStatus.stringValue = "Unable to start maintenance"
+            filmTask = nil
+            filmBusy(false)
+            return
+        }
+        DispatchQueue.global(qos: .utility).async {
+            while true {
+                let bytes = pipe.fileHandleForReading.availableData
+                if bytes.isEmpty { break }
+                let text = String(decoding: bytes, as: UTF8.self)
+                DispatchQueue.main.async {
+                    let view = self.filmLog
+                    view.textStorage?.append(NSAttributedString(string: text, attributes: [.foregroundColor: NSColor.textColor]))
+                    if let store = view.textStorage, store.length > 100000 {
+                        store.deleteCharacters(in: NSRange(location: 0, length: store.length - 80000))
+                    }
+                    view.scrollToEndOfDocument(nil)
+                }
+            }
+            task.waitUntilExit()
+            DispatchQueue.main.async {
+                self.filmStatus.stringValue = task.terminationStatus == 0 ? "Completed · " + sender.title : "Needs attention · See details above"
+                self.filmTask = nil
+                self.filmBusy(false)
+            }
+        }
+    }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if filmTask != nil {
+            filmPanel?.makeKeyAndOrderFront(nil)
+            NSSound.beep()
+            return .terminateCancel
+        }
+        return .terminateNow
     }
 
     private func addCommand(_ title: String, _ command: String, to menu: NSMenu, key: String = "",

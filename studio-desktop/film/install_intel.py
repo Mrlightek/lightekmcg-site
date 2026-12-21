@@ -13,9 +13,13 @@ import tarfile
 import tempfile
 import time
 
+# Isolated native launches do not include the script folder on sys.path.
+sys.path.insert(0,str(Path(__file__).resolve().parent))
 from build_geometry import download
 from managed import ROOT, CURRENT, HOST, configure
 from verify_runtime import ENGINES, verify
+from film import checkpoints
+from film.managed import acquire_runtime
 from film.engine_registry import REGISTRY, COMPONENTS, ORDER, TOOLS, plan
 
 HERE = Path(__file__).resolve().parent
@@ -320,17 +324,28 @@ def restore(prefix):
 
 
 def main(args):
+    operation = getattr(args, "operation", "build")
+    engine = getattr(args, "engine", None)
+    if engine and engine not in TOOLS:
+        raise ValueError("Unknown film engine")
     if sys.platform != "darwin" or platform.machine() != REGISTRY["profile"]["machine"]:
         raise SystemExit("This dependency profile requires an Intel Mac.")
     for key in ("PYTHONHOME","PYTHONPATH","VIRTUAL_ENV","LIGHTEK_FILM_PYTHON",
                 "LIGHTEK_OPENVDB_PYTHON","LIGHTEK_FILM_GEOMETRY","LIGHTEK_CYCLES_BINARY","LIGHTEK_CYCLES_HOST","DRJIT_LIBLLVM_PATH"):
         os.environ.pop(key,None)
-    os.environ.update(PYTHONNOUSERSITE="1", MACOSX_DEPLOYMENT_TARGET="11.0", OPENBLAS_NUM_THREADS="1")
+    os.environ.update(PYTHONDONTWRITEBYTECODE="1", PYTHONNOUSERSITE="1", MACOSX_DEPLOYMENT_TARGET="11.0", OPENBLAS_NUM_THREADS="1")
     key = runtime_key()
     old = CURRENT.resolve()
     if CURRENT.is_symlink() and old.parent.parent == ROOT.resolve() and old.name == "runtime":
         restore(old)
     prefix, failed = (None, set()) if args.repair else resume_candidate(key, old)
+    if operation != "build":
+        if prefix != old and (operation != "repair" or engine):
+            raise SystemExit("No compatible active runtime. Run Repair with All engines.")
+        if prefix is None and CURRENT.is_symlink():
+            raise SystemExit("Incompatible active runtime. Check the installed Studio version.")
+        if prefix != old:
+            print("Provisioning the managed runtime from the bundled recipe.",flush=True)
     fresh = prefix is None
     if fresh:
         prefix = Path(tempfile.mkdtemp(prefix=key+"-",dir=ROOT))/"runtime"
@@ -341,19 +356,50 @@ def main(args):
     configure(prefix)
     steps = []
     checks = None
-    if not failed:
+    selected = (engine,) if engine else ENGINES
+    if operation == "diagnose":
+        print("Running functional checks…", flush=True)
+        checks = verify(prefix/"bin/python",selected)
+        failures = [n for n in selected if not checks[n]["verified"]]
+        for step in plan(failures):
+            print("Repair", step["component"], "· recheck", ", ".join(step["recheck"]))
+        save_report(ROOT/"diagnosis.json",dict(engines=checks,time=time.time(),plan=plan(failures),
+                                                 operation=operation))
+        if failures:
+            raise SystemExit("Failed checks: "+", ".join(failures))
+        print(f"{len(selected)}/{len(selected)} passed.")
+        return
+    if operation == "rollback":
+        if not (prefix.parent/"runtime.verified/verification.json").is_file():
+            raise SystemExit("No saved checkpoint. Use Repair & Verify to create a verified baseline.")
+        failed = set(selected)
+    elif not failed:
+        print("Checking all registered engines…",flush=True)
         checks = verify(prefix/"bin/python")
         failed = {n for n in ENGINES if not checks[n]["verified"]}
+        if operation == "checkpoint" and failed:
+            raise SystemExit("Checkpoint unchanged. Repair failed engines first.")
+        if engine:
+            failed.intersection_update(selected)
+            if not failed and not all(c["verified"] for c in checks.values()):
+                raise SystemExit("Selected engine passed. Choose All engines to repair remaining failures.")
     rollback = bool(failed and not new)
     if rollback:
         snapshot(prefix)
     try:
         if failed:
-            steps = repair(prefix,failed)
+            if operation == "rollback":
+                print("Restoring verified checkpoint:",engine or "all engines",flush=True)
+                checkpoints.apply(prefix,engine,key)
+                steps = [dict(adapter="rollback",engines=list(selected))]
+            else:
+                print("Repairing:",", ".join(sorted(failed)),flush=True)
+                steps = repair(prefix,failed)
+            print("Verifying all engines after maintenance…",flush=True)
             configure(prefix)
             checks = verify(prefix/"bin/python")
         passed = {n for n,v in checks.items() if v["verified"]}
-        data = dict(engines=checks,os=platform.platform(),macOS=platform.mac_ver()[0],
+        data = dict(engines=checks,operation=operation,os=platform.platform(),macOS=platform.mac_ver()[0],
                     architecture=platform.machine(),recipe=key,time=time.time(),repairs=steps,
                     components=component_versions(prefix))
         report = prefix/"verification.json"
@@ -363,6 +409,7 @@ def main(args):
         if passed != set(ENGINES):
             raise SystemExit("Strict film setup failed. No new runtime activated.")
         media(prefix)
+        checkpoints.save(prefix, replace=operation=="checkpoint")
         if new:
             link = ROOT/"current.pending"
             link.unlink(missing_ok=True)
@@ -371,19 +418,28 @@ def main(args):
     except BaseException:
         if rollback:
             restore(prefix)
+            print("Changes reverted. The pre-maintenance runtime is back in place.", flush=True)
         raise
     if rollback:
         backup = prefix.parent/"runtime.rollback"
         retired = backup.with_name("retired-"+str(time.time_ns()))
         backup.rename(retired)
         shutil.rmtree(retired)
+    print("Film and media checks passed.", flush=True)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--strict",action="store_true")
-    parser.add_argument("--repair",action="store_true")
-    ROOT.mkdir(parents=True,exist_ok=True)
-    with (ROOT/"install.lock").open("a") as lock:
-        fcntl.flock(lock,fcntl.LOCK_EX)
-        main(parser.parse_args())
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--repair",action="store_true")
+    modes.add_argument("--operation",choices=("diagnose","repair","rollback","checkpoint"),default="build")
+    parser.add_argument("--engine",choices=ENGINES)
+    args = parser.parse_args()
+    if args.engine and args.operation in ("build","checkpoint"):
+        parser.error("This operation requires all engines")
+    try:
+        with acquire_runtime(exclusive=True):
+            main(args)
+    except (OSError,ValueError,RuntimeError,subprocess.SubprocessError) as exc:
+        raise SystemExit(str(exc)) from exc

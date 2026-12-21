@@ -238,11 +238,11 @@ export function openTools({host,call,guide,film,add,close}){
   const lines=[host.system+' '+host.architecture+' · '+(host.freeBytes/1073741824).toFixed(1)+' GiB free'];
   if(lastBuild.status==='untested')lines.push('No saved engine check yet.');
   else {
-   lines.push('Last build · '+new Date(lastBuild.time*1000).toLocaleString()+' · '+
+   lines.push((lastBuild.total===1?lastBuild.scope[0]:'Last check')+' · '+new Date(lastBuild.time*1000).toLocaleString()+' · '+
     (lastBuild.total-lastBuild.failed.length)+'/'+lastBuild.total+' engines passed');
    for(const step of lastBuild.plan)lines.push('Repair '+step.failed.join(', ')+'. Recheck '+step.recheck.join(', ')+'.');
   }
-  if(result.automaticRepair)lines.push('Quit Studio and run the normal source build to attempt repairs.');
+  if(result.automaticRepair)lines.push('Open Nevaeh → Film Engine Maintenance and choose Repair & Verify.');
   else if(!host.compatible)lines.push('Automatic installation requires the Intel Mac profile.');
   q('[data-engines]').replaceChildren(...lines.map(line=>{
    const p=document.createElement('p');p.textContent=line;return p;

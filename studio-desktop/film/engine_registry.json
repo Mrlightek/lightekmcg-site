@@ -81,6 +81,9 @@
         "cpp/film_geometry.cpp",
         "cpp/CMakeLists.txt",
         "build_geometry.py"
+      ],
+      "artifacts": [
+        "bin/ltk-film-geometry"
       ]
     },
     "volumes": {
@@ -93,6 +96,9 @@
       "adapter": "host",
       "requires": [
         "images"
+      ],
+      "artifacts": [
+        "Blender.app"
       ]
     },
     "renderer": {
@@ -104,6 +110,9 @@
         "cycles-intel.lock",
         "install-cycles.sh",
         "cpp/cycles/openvdb-xml.patch"
+      ],
+      "artifacts": [
+        "cycles"
       ]
     }
   },

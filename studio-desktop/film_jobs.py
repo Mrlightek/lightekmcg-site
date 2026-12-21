@@ -14,6 +14,7 @@ import sys
 import threading
 import uuid
 import film_scene
+from film.managed import acquire_runtime
 
 ROOT=Path(__file__).resolve().parent
 LOCK=threading.Lock()
@@ -24,7 +25,7 @@ ARTIFACTS={"metrics.json":"application/json","master.mov":"video/quicktime","mas
 
 def command():
     from film.managed import CURRENT, configure
-    if not os.environ.get("LIGHTEK_FILM_PYTHON") and (CURRENT/"bin/python").is_file():
+    if (CURRENT/"bin/python").is_file():
         configure(CURRENT)
     binary=os.environ.get("LIGHTEK_FILM_PYTHON")
     if not binary:
@@ -33,6 +34,10 @@ def command():
     return [binary,str(ROOT/"film"/"native_worker.py")]
 
 def run_native(data):
+    with acquire_runtime():
+        return _run_native(data)
+
+def _run_native(data):
     cmd=command();cmd[-1]=str(ROOT/"film"/"native_ops.py")
     r=subprocess.run(cmd,input=json.dumps(data),capture_output=True,text=True,timeout=120)
     if r.returncode:raise ValueError("Native film operation failed: "+r.stderr[-700:])
@@ -73,11 +78,12 @@ def state(folder):
 def launch(folder,args,stage=False,engine=None):
     with LOCK:
         if len(RUNNING)>=1:raise ValueError("One production render is already running. Finish or cancel it first.")
+        lease=acquire_runtime()
         log=(folder/"worker.log").open("wb")
         cmd=[sys.executable,str(ROOT/"film"/"stage_preview.py"),str(folder)] if stage else command()+args
         try:p=subprocess.Popen(cmd,stdout=log,stderr=log,cwd=ROOT,start_new_session=True)
         except Exception:
-            log.close();raise
+            lease.close();log.close();raise
         RUNNING[folder.name]=p
     def finish():
         try:
@@ -94,11 +100,18 @@ def launch(folder,args,stage=False,engine=None):
         except subprocess.TimeoutExpired:
             os.killpg(p.pid,signal.SIGKILL);p.wait();(folder/"failure.json").write_text(json.dumps({"error":"Production rendering exceeded one hour."}))
         finally:
-            log.close()
+            lease.close();log.close()
             with LOCK:RUNNING.pop(folder.name,None)
     threading.Thread(target=finish,daemon=True).start()
 
 def action(engine,request):
+    if request.get("action") == "filmInventory":
+        with acquire_runtime():
+            return _action(engine,request)
+    return _action(engine,request)
+
+
+def _action(engine,request):
     import lom
     name=request["action"]
     if name=="filmInventory":

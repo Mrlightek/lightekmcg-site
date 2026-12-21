@@ -7,6 +7,9 @@ CURRENT = ROOT/"current"
 HOST = Path("Blender.app/Contents/MacOS/Blender")
 
 
+_managed_defaults = {}
+
+
 def configure(prefix):
     prefix = prefix.resolve()
     defaults = {
@@ -20,5 +23,29 @@ def configure(prefix):
             defaults["DRJIT_LIBLLVM_PATH"] = lib
             break
     for key,path in defaults.items():
+        if key in os.environ and os.environ[key] != _managed_defaults.get(key):
+            continue
         if path.is_file():
-            os.environ.setdefault(key,str(path))
+            _managed_defaults[key] = str(path)
+            os.environ[key] = str(path)
+        elif key in _managed_defaults:
+            os.environ.pop(key,None)
+            _managed_defaults.pop(key,None)
+
+
+def acquire_runtime(exclusive=False):
+    """One native maintenance writer or concurrent film readers across processes."""
+    import fcntl
+    ROOT.mkdir(parents=True, exist_ok=True)
+    handle = (ROOT/"install.lock").open("a")
+    try:
+        fcntl.flock(handle, (fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH) | fcntl.LOCK_NB)
+        if not exclusive and (CURRENT.resolve().parent/"runtime.rollback").exists():
+            raise ValueError("Interrupted maintenance. Open Nevaeh and run Repair.")
+        return handle
+    except BlockingIOError as exc:
+        handle.close()
+        raise ValueError("Film runtime is busy. Finish the current render or maintenance first.") from exc
+    except BaseException:
+        handle.close()
+        raise

@@ -184,19 +184,19 @@ def film_host(ctx):
     return machine()
 
 
-@capability('lti.filmRecovery', 'Read the last installer report and calculate the dependency repair order.')
+@capability('lti.filmRecovery', 'Read the latest maintenance checks and calculate the dependency repair order.')
 def film_recovery(ctx):
     from film.engine_registry import diagnostics
     return diagnostics()
 
 
-@capability('nevaeh.filmHealth', 'Explain the last film build and local recovery options.',
+@capability('nevaeh.filmHealth', 'Explain the latest film checks and local recovery options.',
             requires=('lsi.filmHost','lti.filmRecovery'))
 def film_health(ctx):
     host = ctx['results']['lsi.filmHost']
     report = ctx['results']['lti.filmRecovery']
     return dict(host=host, lastBuild=report, automaticRepair=host['compatible'] and bool(report['plan']),
-                nextStep='build' if host['compatible'] and report['status'] != 'verified' else 'verify')
+                nextStep='repair' if host['compatible'] and report['plan'] else 'diagnose')
 
 
 @capability('lmmi.nativeTools', 'Probe the installed native film libraries and their actual versions.')

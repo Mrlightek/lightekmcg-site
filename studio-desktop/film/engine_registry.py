@@ -64,14 +64,22 @@ def machine():
 
 def diagnostics():
     from film.managed import ROOT, CURRENT
-    for path in (ROOT/"last-attempt.json", CURRENT/"verification.json"):
+    attempts = []
+    for path in (ROOT/"diagnosis.json", ROOT/"last-attempt.json", CURRENT/"verification.json"):
         try:
             data = json.loads(path.read_text())
             checks = data["engines"]
-            failed = [n for n in ENGINES if checks[n]["verified"] is not True]
-            return dict(status="failed" if failed else "verified", time=data["time"],
-                        failed=failed, plan=plan(failed), total=len(ENGINES),
-                        failures={n:str(checks[n].get("reason",""))[:500] for n in failed})
+            if path.name=="diagnosis.json" and len(checks)==1 and set(checks).issubset(TOOLS):
+                scope = tuple(checks)
+            else:
+                scope = ENGINES
+            failed = [n for n in scope if checks[n]["verified"] is not True]
+            if type(data["time"]) not in (float,int):
+                continue
+            attempts.append(dict(status="failed" if failed else "verified", time=data["time"],
+                        operation=data.get("operation","build"),scope=list(scope),
+                        failed=failed, plan=plan(failed), total=len(scope),
+                        failures={n:str(checks[n].get("reason",""))[:500] for n in failed}))
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
             continue
-    return dict(status="untested",total=len(ENGINES),plan=[])
+    return max(attempts,key=lambda a:a["time"],default=dict(status="untested",total=len(ENGINES),plan=[]))

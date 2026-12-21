@@ -24,7 +24,16 @@ Quit Studio before building. Leave previous runtime directories under `~/.lighte
 
 ## Studio and Nevaeh
 
-Use **Test film engines** in Native cinema for live checks. In the workshop, **Ask Nevaeh about repairs** reads the last installer result. The same analysis is available as `Nevaeh.filmHealth()` in Kaiso. It combines `lti.filmRecovery` with `lsi.filmHost`. These local analysis calls cannot run installers or change system software.
+Open **Nevaeh → Film Engine Maintenance** in the Mac menu bar. Leave **All engines** selected for automatic recovery. The panel runs from the installed app bundle and can open even if the editor web view has failed. The native menu is available after installing a Studio version containing this feature. No source checkout or rebuild is needed for subsequent maintenance of this engine profile.
+
+- **Diagnose** runs real functional checks and identifies affected components. Select a single engine to narrow this check.
+- **Repair & Verify** checks the active runtime, repairs failures and reruns all engine and media checks. If no runtime is active, choose **All engines** to resume a compatible candidate or provision one. Some repairs require downloads and C++ tools. When several independent engines fail, use **All engines**. A repair cannot be committed with other failures outstanding.
+- **Save Checkpoint** saves the complete verified baseline. The first successful installation or verified repair creates a baseline automatically. Saving again replaces it.
+- **Roll Back** restores the selected component or the complete runtime from this baseline. Shared packages are restored together. The managed runtime is restored to its pre-operation state if verification fails. This does not roll back projects, the Studio application, system software or external build caches.
+
+Allow space for the baseline and temporary recovery copy. Studio uses copy-on-write when supported. Finish current renders first and keep Studio open until maintenance ends. The installer and maintenance panel use the same lock. Film jobs cannot start during a repair.
+
+In the workshop, **Ask Nevaeh about repairs** reads the latest diagnosis or installer result. The same analysis is available as `Nevaeh.filmHealth()` in Kaiso. It combines `lti.filmRecovery` with `lsi.filmHost`. Only native controls can request changes inside Studio. Project scripts and the web API have no installer authority. The latest diagnosis is stored in `~/.lightek-studio/film-managed/diagnosis.json`.
 
 ## Adding an engine
 
@@ -34,4 +43,4 @@ Register its component, provider or module, and operation in `film/engine_regist
 
 In Native cinema, Runtime status combines current discovery with the last build checks. Test film engines runs the exercises again. The build report is in ~/.lightek-studio/film-managed/current/verification.json. Failed candidates print their own report paths. Startup errors go to ~/Library/Logs/Lightek-Studio-startup.log. An offline repeat build reuses the matching installed runtime. An alternate timeline wheel or a fresh build may require downloads.
 
-Run `python3 test/film-setup.py` for offline installer regression tests. Run the strict build on the target machine for actual compatibility. An SDK target, wheel tag or import cannot establish runtime compatibility.
+Run `python3 test/film-setup.py` and `python3 test/film-maintenance.py` for installer and maintenance regression tests. Run the strict build on the target machine for actual compatibility. An SDK target, wheel tag or import cannot establish runtime compatibility.

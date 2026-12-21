@@ -57,8 +57,9 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
   assert.deepEqual(granny.chibiRig.meta.artistry,original);assert.equal(granny.chibiRig.parts.length,26);
   await dialog.locator('[data-lom=originals]').click();
   await dialog.getByRole('button',{name:/A Familiar Tune · Linked performance/}).click();
+  await dialog.getByText('Ready to open, reuse or create a variation.',{exact:true}).waitFor();
   await dialog.getByRole('button',{name:'Kaiso composition',exact:true}).click();
-  const registry=dialog.locator('details').filter({has:page.getByText('Nevaeh · Intelligence registry',{exact:true})}).last();
+  const registry=dialog.locator('details').filter({has:page.getByLabel('Kaiso intelligence expression')}).last();
   await registry.locator('summary').first().click();
   const execute=registry.getByRole('button',{name:'Run Kaiso expression'});
   await page.locator('#lom-browser:not([aria-busy])').waitFor();

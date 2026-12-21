@@ -87,8 +87,20 @@ export function installObjectBrowser({send,desktopRender,canEncode,current,ensur
   let selected=null, busy=false, filter='',search='',offset=0;
   const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
   const msg=t=>status.textContent=t;
-  const run=fn=>async()=>{if(busy)return;busy=true;dialog.setAttribute('aria-busy','true');try{await fn();}catch(e){msg(e.message);report(e);}finally{busy=false;dialog.removeAttribute('aria-busy');}};
-  const btn=(text,fn)=>{const b=el('button',text);b.type='button';b.onclick=run(fn);return b;};
+  const waiting=new Set();
+  const run=fn=>async()=>{
+    if(busy)return;
+    busy=true;dialog.setAttribute('aria-busy','true');
+    try{await fn();}catch(e){msg(e.message);report(e);}
+    finally{
+      busy=false;dialog.removeAttribute('aria-busy');
+      for(const button of waiting)button.removeAttribute('aria-disabled');
+      waiting.clear();
+    }
+  };
+  const btn=(text,fn)=>{const b=el('button',text);b.type='button';b.onclick=run(fn);
+    if(busy){b.setAttribute('aria-disabled','true');waiting.add(b);}
+    return b;};
   const call=(action,extra={})=>send({action,project:selected.id,...extra});
   async function copyObject(source,item){
     await flush();

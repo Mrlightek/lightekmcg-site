@@ -14,7 +14,7 @@ ltk_opening_master=""
 for option in "$@"; do
   case "$option" in
     --skip-film) ltk_film=no ;;
-    --repair-film) ltk_film=yes; ltk_repair=(--repair) ;;
+    --repair-film) [[ "$ltk_film" != no ]] || { echo "Cannot skip and repair film" >&2; exit 2; }; ltk_film=yes; ltk_repair=(--repair) ;;
     --require-all) ltk_strict=true ;;
     --universal) ltk_universal=true ;;
     --verify-metal) ltk_verify=true ;;
@@ -121,16 +121,18 @@ for arch in "${ltk_arches[@]}"; do
 done
 ltk_managed="$HOME/.lightek-studio/film-managed/current/bin"
 ltk_python="$(python3 -c 'import sys; print(sys.executable)')"
-if "$ltk_strict"; then
-  [[ "$ltk_film" != no ]] || { echo "Cannot skip required engines" >&2; exit 2; }
-  ltk_film=yes
+# On Intel every source build, including packaging, verifies the full runtime.
+if [[ "$ltk_film" == no ]]; then
+  if "$ltk_strict" || [[ ${#ltk_repair[@]} -gt 0 ]]; then
+    echo "Cannot combine --skip-film with --require-all or --repair-film" >&2
+    exit 2
+  fi
+elif [[ "$ltk_arch" == x86_64 || "$ltk_film" == yes || "$ltk_strict" == true ]]; then
   ltk_verify=true
   ltk_repair+=(--strict)
-fi
-if [[ "$ltk_film" == yes || ( "$ltk_film" == auto && "$ltk_arch" == x86_64 && "$ltk_build_only" == false ) ]]; then
-  if ! python3 -B "$ltk_app/Contents/Resources/film/install_intel.py" ${ltk_repair[@]+"${ltk_repair[@]}"}; then
-    echo "Film verification incomplete. See the failed step above." >&2
-    if "$ltk_strict"; then exit 1; fi
+  if ! python3 -B "$ltk_app/Contents/Resources/film/install_intel.py" "${ltk_repair[@]}"; then
+    echo "Film verification incomplete. Keeping the installed application." >&2
+    exit 1
   fi
 fi
 if [[ -x "$ltk_managed/python3" ]]; then

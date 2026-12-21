@@ -42,12 +42,21 @@ def exercise(name, root):
         return np.isclose(doc.getNode("surface_test").getInputValue("metalness"), .5)
     if name == "OpenTimelineIO":
         import opentimelineio as ot
-        t = ot.schema.Timeline()
-        track = ot.schema.Track()
+        from importlib.metadata import version
+        print("OpenTimelineIO", version("opentimelineio"), flush=True)
+        t = ot.schema.Timeline(name="Studio")
+        track = ot.schema.Track(name="Picture", kind=ot.schema.TrackKind.Video)
+        span = ot.opentime.TimeRange(ot.opentime.RationalTime(0,24), ot.opentime.RationalTime(48,24))
+        clip = ot.schema.Clip(name="frame", source_range=span)
+        clip.media_reference = ot.schema.ExternalReference(target_url="master.mp4")
+        track.append(clip)
         t.tracks.append(track)
-        track.append(ot.schema.Clip(name="frame"))
-        s = ot.adapters.write_to_string(t, adapter_name="otio_json")
-        return ot.adapters.read_from_string(s, adapter_name="otio_json").tracks[0][0].name == "frame"
+        path = str(root/"timeline.otio")
+        ot.adapters.write_to_file(t, path)
+        restored = ot.adapters.read_from_file(path)
+        item = restored.tracks[0][0]
+        return (item.name == "frame" and item.media_reference.target_url == "master.mp4"
+                and item.source_range.duration == span.duration)
     if name == "Mitsuba":
         import mitsuba as mi
         mi.set_variant("llvm_ad_rgb")
@@ -111,12 +120,12 @@ bpy.ops.render.render(write_still=True)""" % png
     raise ValueError(name)
 
 
-def verify(python=sys.executable):
+def verify(python=sys.executable, engines=ENGINES):
     result = {}
-    for name in ENGINES:
+    for name in engines:
         with tempfile.TemporaryDirectory() as folder:
             try:
-                p = subprocess.Popen([python,str(HERE),name,folder], start_new_session=True,
+                p = subprocess.Popen([python,"-X","faulthandler",str(HERE),name,folder], start_new_session=True,
                                      stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
                 try:
                     output = p.communicate(timeout=120)[0].decode(errors="replace")
@@ -126,7 +135,7 @@ def verify(python=sys.executable):
                     p.wait()
                     raise RuntimeError("120 second timeout")
                 if p.returncode or "LIGHTEK_PASS" not in output.splitlines():
-                    raise RuntimeError(f"Exit {p.returncode} {output.strip()[-360:]}")
+                    raise RuntimeError(f"Exit {p.returncode} {output.strip()[:1200]}")
                 result[name] = dict(status="available", verified=True)
                 print(name, "PASS", flush=True)
             except (OSError,RuntimeError) as e:

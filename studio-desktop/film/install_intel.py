@@ -66,6 +66,8 @@ def prepare_link_libraries(libs):
 def standalone(prefix):
     libs = prefix.parent/"cycles-sdk"
     environment(libs, "cycles-intel.lock")
+    if not (libs/"include/fmt/format.h").is_file():
+        raise RuntimeError("Cycles SDK missing fmt/format.h after installation")
     search = prepare_link_libraries(libs)
     env = dict(os.environ, LIBRARY_PATH=search, LIGHTEK_CYCLES_BUILD_DIR=str(prefix.parent/"cycles-build"),
                LIGHTEK_CYCLES_PREFIX=str(prefix/"cycles"), LIGHTEK_CYCLES_BUILD_JOBS="2", LIGHTEK_CYCLES_OIIO32="1",
@@ -74,12 +76,26 @@ def standalone(prefix):
         "-DCMAKE_BUILD_RPATH="+str(libs/"lib"),env=env)
 
 
+def check_timeline(python):
+    # Only change an unactivated candidate. A native crash must not kill setup.
+    engine = "OpenTimelineIO"
+    if verify(python, (engine,))[engine]["verified"]:
+        return
+    print("OpenTimelineIO 0.17 failed. Testing pinned Intel 0.16.0.", flush=True)
+    run(python, "-m", "pip", "install", "--isolated", "--only-binary=:all:",
+        "--no-deps", "--require-hashes", "-r", HERE/"otio-intel-retry.lock")
+    run(python, "-m", "pip", "check")
+    if not verify(python, (engine,))[engine]["verified"]:
+        raise RuntimeError("Both Intel OpenTimelineIO builds failed the timeline round trip")
+
+
 def install(prefix):
     environment(prefix, "intel.lock")
     python = prefix/"bin/python"
     run(python,"-m","pip","install","--isolated","--only-binary=:all:",
         "--require-hashes","-r",HERE/"wheels-intel.lock")
     run(python,"-m","pip","check")
+    check_timeline(python)
     for label,action in [
         ("Geometry", lambda p: run(python,"-c","from build_geometry import build,Path;import sys;build(*map(Path,sys.argv[1:]))",p,CACHE,cwd=HERE)),
         ("Hosted Cycles", hosted), ("Standalone Cycles", standalone)]:
@@ -108,7 +124,7 @@ def main(args):
         os.environ.pop(key,None)
     os.environ.update(PYTHONNOUSERSITE="1", MACOSX_DEPLOYMENT_TARGET="11.0", OPENBLAS_NUM_THREADS="1")
     recipe = hashlib.sha256()
-    for name in ("intel.lock","cycles-intel.lock","wheels-intel.lock","build_geometry.py",
+    for name in ("intel.lock","otio-intel-retry.lock","cycles-intel.lock","wheels-intel.lock","build_geometry.py",
                  "install_intel.py","managed.py","verify_runtime.py","oidn_native.py","install-cycles.sh","cpp/film_geometry.cpp","cpp/CMakeLists.txt","cpp/cycles/openvdb-xml.patch"):
         recipe.update((HERE/name).read_bytes())
     key = recipe.hexdigest()[:16]

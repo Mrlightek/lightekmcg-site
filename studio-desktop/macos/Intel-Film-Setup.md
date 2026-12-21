@@ -6,10 +6,12 @@ The managed Python 3.12 environment includes Node, FFmpeg, NumPy, SciPy, Pillow 
 
 ## Build modes
 
-- `--require-all` requires every film test, the media checks and Metal verification before replacing the app. A partial candidate cannot replace the managed runtime in strict mode. A normal build warns on incomplete film setup and can still open the editor.
+- `--require-all` requires every film test, the media checks and Metal verification before replacing the app. A partial candidate cannot replace the managed runtime in strict mode. This is now the Intel default. The flag remains available for existing scripts.
 - `--repair-film` creates a fresh candidate. A previously verified engine regression prevents activation. Older runtime folders are retained. Quit Studio before repair.
-- `--skip-film` skips provisioning and film tests. `--build-only` also skips them by default for packaging. Both still test the packaged backend and editor page.
-- Use `--build-only --require-all` on an Intel test machine for the strict checks without opening a window.
+- `--skip-film` skips provisioning and film tests. The packaged backend and editor page are still checked.
+- Use `--build-only` on an Intel test machine for the strict checks without opening a window.
+
+On a new candidate, Studio tests OpenTimelineIO 0.17 with a timeline containing a clip, duration and media reference. If the child crashes or produces incorrect output, the installer tries the pinned 0.16 Intel wheel and checks the same file round trip. Both paths require the full verification suite before activation.
 
 ## Diagnostics
 

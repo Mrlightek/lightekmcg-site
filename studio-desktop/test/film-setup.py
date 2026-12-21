@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import sys
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -24,10 +25,47 @@ class Setup(unittest.TestCase):
             self.assertGreater(len(packages),50)
             for p in packages:
                 self.assertRegex(p,r"^https://conda\.anaconda\.org/conda-forge/(osx-64|noarch)/[^/]+#[a-f0-9]{64}$")
+        fmt = next(p for p in (ROOT/"film/intel.lock").read_text().splitlines() if "/fmt-" in p)
+        self.assertIn(fmt,packages)
         wheels = (ROOT/"film/wheels-intel.lock").read_text().splitlines()
         for line in (ROOT/"film/requirements-macos-intel.txt").read_text().splitlines():
             if "==" in line:
                 self.assertTrue(any(w.startswith(line+" --hash=sha256:") for w in wheels))
+
+    def test_intel_default(self):
+        build = (ROOT/"macos/Build-Lightek-Studio.command").read_text()
+        block = build[build.index("# On Intel every"):build.index('if [[ -x "$ltk_managed')]
+        for mode in ("true","false"):
+            script = """set -eu
+ltk_film=auto
+ltk_arch=x86_64
+ltk_app=/tmp/example
+ltk_verify=false
+ltk_strict=false
+ltk_repair=()
+python3() { echo "$@"; return "$status"; }
+""" + block + 'echo "$ltk_verify"'
+            for status in (0,1):
+                result = subprocess.run(["bash","-c",script], text=True, capture_output=True,
+                    env=dict(os.environ,ltk_build_only=mode,status=str(status)))
+                self.assertEqual(result.returncode,status)
+                self.assertIn("install_intel.py --strict",result.stdout)
+                if not status:
+                    self.assertTrue(result.stdout.strip().endswith("true"))
+
+    def test_timeline_retry(self):
+        def response(ok):
+            return {"OpenTimelineIO":{"verified":ok}}
+        for sequence in ([True], [False,True], [False,False]):
+            with patch.object(install_intel,"verify",side_effect=list(map(response,sequence))), patch.object(install_intel,"run") as run:
+                if sequence[-1]:
+                    install_intel.check_timeline("python")
+                else:
+                    with self.assertRaises(RuntimeError):
+                        install_intel.check_timeline("python")
+                self.assertEqual(run.call_count,0 if sequence[0] else 2)
+                if run.called:
+                    self.assertIn("--require-hashes",run.call_args_list[0].args)
 
     def test_sdk_link_names(self):
         with tempfile.TemporaryDirectory() as folder:

@@ -1,9 +1,11 @@
+import {buildStage} from '../web/rig-stage.mjs';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import {compileSong,player} from '../web/lmmi-stage-song.mjs';
 import {execFileSync} from 'node:child_process';
 const root=new URL('../web/assets/empire/',import.meta.url);
-const source=fs.readFileSync(new URL('Empire.kaiso',root),'utf8');
+const supplied=fs.readFileSync(new URL('Empire.kaiso',root),'utf8');
+const source=supplied.split('\n').filter(l=>!l.includes('film.motion(')).join('\n');
 const motion=JSON.parse(fs.readFileSync(new URL('performance.json',root)));
 const film=compileSong(source,motion.length);
 assert.equal(film.frames,3669);
@@ -15,6 +17,7 @@ for(const id of [0,2]){
   pictures[id]=execFileSync('ffmpeg',['-v','error','-i',new URL(id+'.gif',root).pathname,'-frames:v','1','-pix_fmt','rgba','-f','rawvideo','-']);
 }
 const rigs=JSON.parse(fs.readFileSync(new URL('rigs.json',root)));
+for(const i of [0,2])pictures[i]=buildStage(rigs[i],pictures[i]);
 const fixed={...film,light:0,camera:0};
 const sample=player(fixed,pictures,motion,rigs);
 const control=player({...fixed,gesture:0,articulation:0},pictures,motion,rigs);

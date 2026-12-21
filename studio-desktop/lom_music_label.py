@@ -32,8 +32,8 @@ def act(request,path=None):
         lom.require(request.get('revision')==snapshot['revision'],'Reload before rendering')
         with tempfile.TemporaryDirectory() as folder:
             out=Path(folder)/'performance.mp4'
-            render(snapshot['film'],out)
-            return dict(movie=base64.b64encode(out.read_bytes()).decode('ascii'),revision=snapshot['revision'])
+            review=render(snapshot['film'],out)
+            return dict(review=review,movie=base64.b64encode(out.read_bytes()).decode('ascii'),revision=snapshot['revision'])
     with engine.connect(True) as db:
         seed(engine,db)
         if action in ("performance","savePerformance","printPerformance"):

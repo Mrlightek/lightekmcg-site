@@ -145,14 +145,17 @@ export function pose(rig,plan,s,t,beat,air,keys){
     const track=tracks[key.bone]??={};
     track.rotate=[[0,sampleTrack(track.rotate,0,[0])[0]+sampleTrack(key.values,t*24-s.start,[0])[0]]];
   }
-  return chibiMatrices({...rig,manual:{...tracks,...rig.manual},ik},t);
+  const move=s.moves?.find(m=>m.actor===rig.name);
+  const clips=move?[...rig.clips,{name:move.name,start:s.start/24,duration:s.length/24,
+    blend:{mode:'add',weight:move.weight*g,in:.24,out:.32}}]:rig.clips;
+  return chibiMatrices({...rig,clips,manual:{...tracks,...rig.manual},ik},t);
 }
-export function renderStage(out,stage,plan,s,t,motion,keys,shape){
+export function renderStage(out,stage,plan,s,t,motion,keys,shape,lens=1){
   const [,air,bass]=motion.map(x=>x/255),beat=(t-.15)*plan.bpm/60*PI*2;
   const u=(t*24-s.start)/s.length;
   const z=plan.camera*(s.push>0?s.push*smooth(u):-s.push*(1-smooth(u)));
   const camera=depth=>{
-    const k=1.023+z*(.67+depth*.49);
+    const k=1.023+plan.camera*(lens-1)+z*(.67+depth*.49);
     return [k,0,0,k,320*(1-k)+sin(t*.53)*plan.camera*(3-7*depth),172*(1-k)];
   };
   layer(out,stage.plate,camera(0));

@@ -43,4 +43,6 @@ if __name__=='__main__':
     for shot,actor,joint,keys in json.loads((folder/'direction.json').read_text()):
         for frame,degrees in keys:
             src.append(f'    film.key(shot: {shot}, actor: .{actor}, joint: .{joint}, frame: {frame}, degrees: {degrees})')
+    for shot,clip,weight in json.loads((folder/'motions.json').read_text()):
+        src.append(f'    film.motion(shot: {shot}, actor: .Lead, clip: .{clip}, weight: {weight})')
     (folder/'Empire.kaiso').write_text('\n'.join(src+['    return film','}'])+'\n')

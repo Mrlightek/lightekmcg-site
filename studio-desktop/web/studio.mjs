@@ -822,7 +822,7 @@ async function startStudio() {
     if(key==='split'&&clip){splitClip(s,track.id,clip.id,musicCursor);commitMusic(s);return;}
     if(key==='duplicate'&&clip){track.clips.push({...clip,id:id(),start:musicCursor});musicClip=track.clips[track.clips.length-1].id;commitMusic(s);return;}
     if(key==='label-stage'){
-      stop();await openLabelStage(value,labelRequest,download);return;
+      stop();await openLabelStage(value,labelRequest,download,addChibi);return;
     }
     if(key==='label-arrange'){
       musicBusy=true;

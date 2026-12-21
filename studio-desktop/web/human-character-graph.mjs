@@ -25,7 +25,7 @@ export const humanComponents={
     detail:range('Hair / fabric detail',0,1,.05,.85)}},
  wardrobe:{title:'Wardrobe',port:'wardrobe',fields:{
     outfit:choice('Silhouette',[['dress','Long dress'],['tunic','Tunic & trousers'],['trousers','Shirt & trousers'],['shorts','Shirt & shorts']],'dress'),dress:color('Garment colour','#255f5c'),accent:color('Textile accent','#d3af6b'),
-    pattern:choice('Textile',[['botanical','Botanical print'],['stripe','Woven stripe'],['solid','Solid cotton']],'botanical'),
+    pattern:choice('Textile',[['botanical','Botanical print'],['stripe','Woven stripe'],['solid','Solid cotton'],['regalia','Gold inlay'],['tailored','Evening jacket'],['concert','Concert gown']],'botanical'),
     jewellery:choice('Jewellery',[['gold','Gold earrings'],['none','None']],'gold')}},
  light:{title:'Dimensional lighting',port:'light',fields:{
     key:color('Key light','#ffce97'),fill:color('Shadow tint','#384267'),

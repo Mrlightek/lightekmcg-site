@@ -86,6 +86,18 @@ export function paintHumanModel(graph){
     for(let i=0;i<w*h*.008;i++){c.fillStyle=alpha(clothLight,.08);c.fillRect(x+w*rng(),y+h*rng(),.55,.95);}
   });
  }
+ const formal=['regalia','tailored','concert'].includes(wardrobe.pattern);
+ const armor=wardrobe.pattern==='regalia';
+ const metal=c=>grad(c,267,285,434,380,[[0,'#ffe4a1'],[.24,accent],[.41,'#744221'],[.63,'#fff2bb'],[.8,accent],[1,'#855227']]);
+ function bracer(c,d,x,y){
+   if(!formal||wardrobe.pattern==='concert')return;
+   oval(c,x,y,18,19,fabric(c,x-19,y,x+18,y));
+   path(c,d,fabric(c,x-30,430,x+20,440));
+   clip(c,d,()=>{
+     for(const h of [534,540])line(c,'M190 '+h+' l65 9 M416 '+h+' l61 9',metal(c),armor?2:1);
+     if(armor)line(c,'M226 422 L232 476 L218 523 M456 416 L466 465 L440 520',metal(c),2);
+   });
+ }
  const layers=[];
  // All layers and anatomical pivots share the same transform. Height alters
  // stature; posture changes the actual silhouette rather than applying a badge.
@@ -131,7 +143,7 @@ export function paintHumanModel(graph){
    const d='M445 422 Q459 417 476 422 Q484 461 470 500 Q463 527 448 557 Q437 561 426 553 Q433 524 433 499 Q435 456 445 422Z';
    oval(c,461,424,17,19,flesh(c,440,411,483,440));path(c,d,flesh(c,433,433,478,552));glow(c,448,462,17,37,highlight,.3);
    crease(c,'M449 434 Q462 441 469 434',1,.42);
-   texture(c,d,432,423,50,139,122,skin.texture*.65);
+   texture(c,d,432,423,50,139,122,skin.texture*.65);bracer(c,d,461,424);
  });
  add('hand_r','forearm_r',[437,554],6,.37,c=>{
    const d='M427 548 Q438 550 449 550 Q455 571 446 590 Q442 603 431 604 Q423 601 423 594 Q413 600 410 593 Q409 586 416 577 Q411 580 407 575 Q405 568 419 559Z';
@@ -181,7 +193,26 @@ export function paintHumanModel(graph){
     textile(c,bodice,249,276,200,232,seedPattern+10);
     // Neckline reveals flesh as separate form, with a narrow woven binding.
     path(c,'M307 253 Q328 296 349 308 Q378 305 399 259 Q382 249 379 241 Q345 263 320 239Z',flesh(c,309,249,395,308));
-    if(pants&&wardrobe.outfit!=='tunic'){
+    if(armor){
+      path(c,'M305 253 Q349 277 396 252 L403 286 L352 323 L301 286Z',fabric(c,303,267,401,271));
+      for(const y of [255,262])line(c,'M307 '+y+' q42 22 87 -2',metal(c),2);
+      for(const side of [-1,1]){
+        c.save();c.translate(351,0);c.scale(side,1);
+        path(c,'M3 300 L50 259 L92 290 L65 364 L18 403 L3 380 Z',grad(c,0,300,86,370,[[0,'#10121a'],[.4,clothLight],[.65,cloth],[1,'#101119']]),metal(c),1.8);
+        for(let j=0;j<3;j++)line(c,'M'+(10+j*6)+' '+(302+j*3)+' l34 -29 l27 17 l-15 48 l-33 34',metal(c),1.2);
+        line(c,'M9 388 L21 411 L57 375 L54 418 L26 454 L26 483',metal(c),2.5);
+        for(let j=0;j<7;j++)oval(c,41+j*4,292+j*2,1.35,1.35,metal(c));
+        c.restore();
+      }
+      path(c,'M351 310 L361 331 L351 358 L341 331Z',metal(c));
+      path(c,'M351 317 L356 332 L351 345 L346 332Z','#1a1921');
+      line(c,'M351 355 V477',metal(c),2);
+    }else if(wardrobe.pattern==='tailored'){
+      path(c,'M303 256 L353 306 L396 254 L350 424Z','#10121b');
+      path(c,'M302 257 L278 300 L309 313 L298 330 L350 425Z M396 255 L421 293 L392 315 L405 326 L350 425Z',fabric(c,290,280,410,363),alpha(clothLight,.8),2);
+      line(c,'M303 258 L350 425 L396 256',alpha(accent,.64),1.2);
+      for(const y of [432,461])oval(c,353,y,3,3,metal(c));
+    }else if(pants&&wardrobe.outfit!=='tunic'){
        path(c,'M305 256 Q335 280 353 283 Q379 278 396 255 L408 273 Q379 315 355 329 Q331 310 295 275Z',fabric(c,298,254,407,321));
        path(c,'M307 256 L350 286 L335 304 L296 274 Z',grad(c,296,257,352,305,[[0,clothLight],[1,clothDark]]));
        path(c,'M396 255 L355 286 L375 304 L407 274 Z',grad(c,355,270,406,300,[[0,clothLight],[1,clothDark]]));
@@ -212,7 +243,7 @@ export function paintHumanModel(graph){
    crease(c,'M220 438 Q231 443 242 438 M218 549 q10 4 15 -1',1.1,.43);
    raised(c,'M225 468 Q226 503 219 531',1.1,.44);
    line(c,'M235 487 Q233 527 229 544',alpha(mix(tone,light.fill,.35),.48),.8);
-   texture(c,d,209,424,48,144,127,skin.texture*.8);
+   texture(c,d,209,424,48,144,127,skin.texture*.8);bracer(c,d,237,429);
  });
  add('hand_l','forearm_l',[222,557],11,.62,c=>{
    const d='M211 552 Q223 555 234 550 Q239 563 239 577 Q245 591 239 595 Q234 598 229 585 L229 611 Q227 620 220 616 Q215 624 210 615 Q202 618 202 609 Q195 609 196 599 L199 578 Q204 568 211 552Z';
@@ -323,6 +354,16 @@ export function paintHumanModel(graph){
    for(let i=0;i<32*hair.detail;i++){
        let x=281+i*.52,y=118+(i%4)*2;
        line(c,`M${x} ${y} q-2.5 4 .4 7 q1.4 2.6 -1 6`,alpha(i%3?greyDark:greyLight,.55),.36);
+   }
+   if(armor&&hair.style==='curls'){
+     const rng=random(204);
+     for(let i=0;i<160;i++){
+       const a=rng()*Math.PI*2,r=62*Math.sqrt(rng()),x=368+1.31*r*Math.cos(a),y=74+.83*r*Math.sin(a);
+       oval(c,x,y,12,10,grad(c,x-7,y-9,x+4,y+8,[[0,greyLight],[.38,grey],[1,greyDark]]));
+     }
+     path(c,'M324 66 L329 41 L342 52 L356 25 L368 49 L386 35 L394 58 Q362 51 324 66Z',metal(c),accent,.9);
+     for(let i=0;i<11;i++)oval(c,330+i*5.8,60-6*Math.sin(i*.22),1.8,2,'#fff0ab');
+     return;
    }
    if(hair.style==='bun'){
      oval(c,298,64,42,35,grad(c,262,38,332,93,[[0,greyLight],[.44,grey],[1,greyDark]]));

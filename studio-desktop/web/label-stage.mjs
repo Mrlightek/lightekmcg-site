@@ -1,15 +1,20 @@
+import {stageAssets} from './empire-cast.mjs';
+import {compileHuman} from './human-character-painter.mjs';
+import {drawChibi} from './chibi-rig.mjs';
 import {compileSong,player} from './lmmi-stage-song.mjs';
 
-export async function openLabelStage(id,request,download){
+export async function openLabelStage(id,request,download,addChibi){
   const result=await request({action:'performance',id});
   const {film}=result;
   let revision=result.revision;
-  const images=await Promise.all(film.surfaces.map(async url=>{
-    const img=new Image();img.src=url;await img.decode();
-    const surface=document.createElement('canvas');surface.width=640;surface.height=360;
+  const image=async url=>{const img=new Image();img.src=url;await img.decode();return img;};
+  const images=await stageAssets(film,async(url,w,h)=>{
+    const img=await image(url);
+    const surface=document.createElement('canvas');surface.width=w;surface.height=h;
     const ctx=surface.getContext('2d');ctx.drawImage(img,0,0);
-    return ctx.getImageData(0,0,640,360).data;
-  }));
+    return ctx.getImageData(0,0,w,h).data;
+  });
+  const rigs=images.map(stage=>stage.cast);
   const root=document.createElement('section');
   root.setAttribute('role','dialog');root.setAttribute('aria-label','Empire of Grace');
   root.style.cssText='position:fixed;inset:3%;z-index:10000;background:#101826;color:#f5f7fa;padding:20px;overflow:auto;box-shadow:0 0 0 100vmax #030814dd;border:1px solid #466174;border-radius:14px';
@@ -34,7 +39,51 @@ export async function openLabelStage(id,request,download){
     code.value=lines.join('\n')+'\n';
     try{apply();}catch(e){msg.textContent=e.message;}
   };
-  audio.after(strip);
+  const cast=document.createElement('div');
+  cast.innerHTML='<label>Cast <select data-role></select></label> <button data-view>Add shot rig to scene</button> <button data-body>Add full-body study to scene</button> <label>Motion <select data-clip></select></label> <button data-move>Apply to shot</button>';
+  audio.after(strip,cast);
+  const role=cast.querySelector('[data-role]'),clip=cast.querySelector('[data-clip]');
+  const selected=()=>film.sets[shot.index].actors[role.selectedIndex];
+  function showRole(){
+    const actor=selected();
+    clip.replaceChildren(new Option('Original performance',''));
+    for(const name of Object.keys(actor?.chibiRig.animations??{}))clip.add(new Option(name,name));
+    clip.value=shot.moves?.find(m=>m.actor===actor?.chibiRig.name)?.name??'';
+    cast.querySelector('[data-body]').disabled=!film.characters[actor?.name];
+  }
+  role.onchange=showRole;
+  cast.querySelector('[data-move]').onclick=()=>{
+    audio.pause();
+    const actor=selected();if(!actor)return;
+    const prefix='film.motion(shot: '+(plan.shots.indexOf(shot)+1)+', actor: .'+actor.chibiRig.name+', clip: .';
+    const lines=code.value.trim().split('\n').filter(l=>!l.trim().startsWith(prefix));
+    if(clip.value)lines.splice(lines.length-2,0,'    '+prefix+clip.value+', weight: 0.25)');
+    code.value=lines.join('\n')+'\n';
+    try{apply();}catch(e){msg.textContent=e.message;}
+  };
+  async function add(full){
+    audio.pause();
+    if(code.value!==film.source){msg.textContent='Save your performance changes before leaving the stage.';return;}
+    const actor=selected();if(!actor||!addChibi)return;
+    msg.textContent='Preparing '+actor.name+'…';
+    try{
+      const rig=actor.chibiRig;
+      let result;
+      if(full){
+        if(!film.characters[actor.name])throw Error('Choose a human character.');
+        result=compileHuman(film.characters[actor.name]);
+      }else{
+        const art=document.createElement('canvas');art.width=rig.canvas.w;art.height=rig.canvas.h;
+        const textures=new Map(await Promise.all(rig.parts.map(async p=>[p.art,await image(p.art)])));
+        drawChibi(art.getContext('2d'),rig,textures,art.width,art.height,0,{rest:true});
+        result={rig:JSON.parse(JSON.stringify(rig)),art:art.toDataURL('image/png')};
+      }
+      await addChibi(result,actor.name);
+      find('[data-close]').click();
+    }catch(e){msg.textContent=e.message;}
+  }
+  cast.querySelector('[data-body]').onclick=()=>add(true);
+  cast.querySelector('[data-view]').onclick=()=>add(false);
   let draw,raf,last=-1,plan,shot;
   const select=find('[data-joint]'),angle=find('[data-angle]');
   function updateJoint(){
@@ -68,14 +117,19 @@ export async function openLabelStage(id,request,download){
       if(current!==shot){
         shot=current;const previous=select.value;
         select.replaceChildren();
-        for(const actor of film.stageRigs[shot.index])for(const bone of actor.bones){
+        const prior=role.value;
+        role.replaceChildren();
+        for(const a of film.sets[shot.index].actors)role.add(new Option(a.name,a.name,false,a.name===prior));
+        cast.hidden=!role.options.length;
+        showRole();
+        for(const actor of rigs[shot.index])for(const bone of actor.bones){
           if(bone.name.startsWith('eye_')||(bone.name==='mouth'&&!actor.lip?.[4]))continue;
           const id=actor.name+'.'+bone.name;
           select.add(new Option(id,id,false,previous===id));
         }
       }
       cueNumber=(film.singing?.cues.findIndex(c=>frame/24>=c.start&&frame/24<c.end)??-1)+1;
-      singing.hidden=!cueNumber||!film.stageRigs[shot.index].some(a=>a.lip?.[4]);
+      singing.hidden=!cueNumber||!rigs[shot.index].some(a=>a.lip?.[4]);
       if(!singing.hidden){
         singing.querySelector('span').textContent='Rhubarb estimate · cue '+cueNumber+' · '+film.singing.cues[cueNumber-1].value;
         shape.value=plan.corrections.get(cueNumber)??'';
@@ -85,7 +139,7 @@ export async function openLabelStage(id,request,download){
   }
   function apply(){
     const next=compileSong(code.value,film.motion.length);
-    draw=player(next,images,film.motion,film.stageRigs,film.singing);plan=next;
+    draw=player(next,images,film.motion,rigs,film.singing);plan=next;
     last=-1;refresh();msg.textContent='Preview updated';
   }
   function tick(){refresh();if(!audio.paused)raf=requestAnimationFrame(tick);}
@@ -110,10 +164,10 @@ export async function openLabelStage(id,request,download){
           const print=await request({action:'printPerformance',id,revision});
           const binary=atob(print.movie);
           await download(new Blob([Uint8Array.from(binary,x=>x.charCodeAt(0))],{type:'video/mp4'}),'Empire-Performance.mp4');
-          msg.textContent='Rendered revision '+revision;
+          msg.textContent='Rendered revision '+revision+' · '+(print.review?.status??'unverified')+' '+(print.review?.issues??[]).join(' ');
         }
       }catch(e){msg.textContent=e.message;}
-      finally{code.disabled=false;for(const b of root.querySelectorAll('button'))b.disabled=false;}
+      finally{code.disabled=false;for(const b of root.querySelectorAll('button'))b.disabled=false;showRole();}
     };
   }
   apply();document.body.appendChild(root);

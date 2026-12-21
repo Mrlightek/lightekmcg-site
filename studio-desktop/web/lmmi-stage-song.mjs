@@ -1,5 +1,6 @@
+import {evaluate,gradePixels} from './lmmi-engine.mjs';
 import {singerTrack} from './stage-singing.mjs';
-import {buildStage,renderStage,captureConducting} from './rig-stage.mjs';
+import {renderStage,captureConducting} from './rig-stage.mjs';
 // Local Kaiso performance block. A frame can be evaluated independently during scrubbing.
 const names=['crown','prayer','solo','vault','chorus','roof','listen','resolve','gate','sky','turn','garden','downbeat'];
 const transitions={crown:'prayer',prayer:'crown',listen:'vault',resolve:'vault',vault:'resolve',
@@ -18,7 +19,8 @@ export function compileSong(source,frames){
     if(!m||+m[1]<1||corrections.has(+m[1]))throw Error('Use one shape per numbered singing cue');
     corrections.set(+m[1],m[2]);
   }
-  const shots=commands.filter(line=>!line.startsWith('film.key(')&&!line.startsWith('film.viseme(')).map((line,i)=>{
+  const moves=commands.filter(line=>line.startsWith('film.motion('));
+  const shots=commands.filter(line=>!line.startsWith('film.motion(')&&!line.startsWith('film.key(')&&!line.startsWith('film.viseme(')).map((line,i)=>{
     const m=line.match(/^film\.shot\(rig: \.(\w+), frames: (\d+), push: (-?[\d.]+)(?:, toward: \.(\w+))?\)$/);
     if(!m||!names.includes(m[1])||!(+m[2]>0)||!(Math.abs(+m[3])<=.25))throw Error('Check shot '+(i+1));
     if(m[4]&&m[4]!==transitions[m[1]])throw Error('Incompatible pose on shot '+(i+1));
@@ -26,6 +28,14 @@ export function compileSong(source,frames){
     at+=s.length;return s;
   });
   if(at!==frames)throw Error('Shot durations must total '+frames+' frames');
+  for(const line of moves){
+    const m=line.match(/^film\.motion\(shot: (\d+), actor: \.(\w+), clip: \.(\w+), weight: ([\d.]+)\)$/);
+    const shot=m&&shots[+m[1]-1];
+    if(!shot||!(+m[4]>=0&&+m[4]<=1))throw Error('Check motion shot and weight');
+    shot.moves??=[];
+    if(shot.moves.some(k=>k.actor===m[2]))throw Error('Duplicate performance clip');
+    shot.moves.push({actor:m[2],name:m[3],weight:+m[4]});
+  }
   const keys=[];
   for(const line of commands.filter(x=>x.startsWith('film.key('))){
     const k=line.match(/^film\.key\(shot: (\d+), actor: \.(\w+), joint: \.(\w+), frame: (\d+), degrees: (-?\d+(?:\.\d+)?)\)$/);
@@ -44,25 +54,31 @@ const {sin,cos,abs,sqrt,min,max,floor}=Math;
 const sat=x=>max(0,min(1,x));
 function ease(x){x=sat(x);return x*x*(3-2*x);}
 const W=640,H=360;
-export function player(plan,images,motion,rigs,take){
+export function player(plan,images,motion,rigs,take,inspect){
   if(plan.corrections?.size){
     if(!take||[...plan.corrections.keys()].some(i=>i>take.cues.length))throw Error('Unknown singing cue');
     take={...take,cues:take.cues.map((c,i)=>({...c,value:plan.corrections.get(i+1)??c.value}))};
   }
   const sing=singerTrack(take);
+  for(const shot of plan.shots)for(const move of shot.moves??[]){
+    const rig=rigs[shot.index]?.find(r=>r.name===move.actor);
+    if(!rig?.animations||!Object.hasOwn(rig.animations,move.name))throw Error('Unknown performance clip '+move.name);
+  }
   for(const key of plan.keys??[]){
     const actor=rigs[key.shot.index]?.find(a=>a.name===key.actor);
     if(!actor?.bones.some(b=>b.name===key.bone))throw Error('Unknown joint '+key.actor+'.'+key.bone);
   }
   const pixels=new Uint8ClampedArray(W*H*4).fill(255);
-  const cache=new Map();
+
   const keys=captureConducting([[149,191,211,224,255,199],[149,191,204,228,255,206],[149,191,198,231,257,216]]);
   return frame=>{
     const s=plan.shots.find(a=>frame>=a.start&&frame<a.start+a.length);
     if(!s)throw Error('Outside film');
     const t=frame/24;
-    if(!cache.has(s.index))cache.set(s.index,buildStage(rigs[s.index],images[s.index]));
-    const bass=renderStage(pixels,cache.get(s.index),plan,s,t,motion[frame],keys,sing(t));
+    const stage=images[s.index];
+    const directed=stage.production?evaluate({...stage.production,duration:s.length/24},t-s.start/24):null;
+    const lens=directed?directed.doc.shots[0].focal/50:1;
+    const bass=renderStage(pixels,stage,plan,s,t,motion[frame],keys,sing(t),lens);
     const light=plan.light,fade=min(1,frame/17,(plan.frames-frame)/22);
     if(fade<1)for(let k=0;k<pixels.length;k+=4)for(let c=0;c<3;c++)pixels[k+c]*=fade;
     function glow(x,y,r,power){
@@ -86,6 +102,10 @@ export function player(plan,images,motion,rigs,take){
       }
     }
     glow(260+180*sin(t*.54),56,115,17+26*bass);
+    if(directed?.post.production){
+      const metrics=gradePixels(pixels.subarray(40*W*4,320*W*4),directed.post);
+      inspect?.(frame,metrics);
+    }
     return pixels;
   };
 }

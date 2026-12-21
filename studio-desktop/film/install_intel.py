@@ -53,10 +53,21 @@ def hosted(prefix):
             run("hdiutil","detach",mount)
 
 
+def prepare_link_libraries(libs):
+    # The SDK supplies only the versioned dylib. minizip requests -llzma.
+    directory = libs/"lib"
+    alias = directory/"liblzma.dylib"
+    versioned = directory/"liblzma.5.dylib"
+    if not alias.is_symlink() and not alias.exists() and versioned.is_file():
+        alias.symlink_to(versioned.name)
+    return str(directory)
+
+
 def standalone(prefix):
     libs = prefix.parent/"cycles-sdk"
     environment(libs, "cycles-intel.lock")
-    env = dict(os.environ, LIGHTEK_CYCLES_BUILD_DIR=str(prefix.parent/"cycles-build"),
+    search = prepare_link_libraries(libs)
+    env = dict(os.environ, LIBRARY_PATH=search, LIGHTEK_CYCLES_BUILD_DIR=str(prefix.parent/"cycles-build"),
                LIGHTEK_CYCLES_PREFIX=str(prefix/"cycles"), LIGHTEK_CYCLES_BUILD_JOBS="2", LIGHTEK_CYCLES_OIIO32="1",
                CMAKE_PREFIX_PATH=str(libs), PKG_CONFIG_PATH=str(libs/"lib/pkgconfig"))
     run("bash",HERE/"install-cycles.sh","-DCMAKE_INSTALL_RPATH="+str(libs/"lib"),

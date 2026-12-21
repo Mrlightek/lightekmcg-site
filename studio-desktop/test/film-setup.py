@@ -29,6 +29,21 @@ class Setup(unittest.TestCase):
             if "==" in line:
                 self.assertTrue(any(w.startswith(line+" --hash=sha256:") for w in wheels))
 
+    def test_sdk_link_names(self):
+        with tempfile.TemporaryDirectory() as folder:
+            p = Path(folder)
+            (p/"lib").mkdir()
+            versioned = p/"lib/liblzma.5.dylib"
+            versioned.touch()
+            alias = p/"lib/liblzma.dylib"
+            for _ in range(2):
+                self.assertEqual(install_intel.prepare_link_libraries(p),str(p/"lib"))
+                self.assertTrue(alias.samefile(versioned))
+            alias.unlink()
+            alias.write_bytes(b"SDK")
+            install_intel.prepare_link_libraries(p)
+            self.assertEqual(alias.read_bytes(),b"SDK")
+
     def test_failure_isolation(self):
         with contextlib.redirect_stdout(io.StringIO()):
             checks = verify_runtime.verify("/missing/python")

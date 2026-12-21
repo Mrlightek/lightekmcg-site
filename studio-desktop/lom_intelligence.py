@@ -480,7 +480,7 @@ def action(engine, request):
         run = uuid.uuid4().hex
         db.execute('INSERT INTO lom_intelligence_runs VALUES(?,?,?,?,?,?,?,CURRENT_TIMESTAMP)',
                    (run,row['id'],row['head'],row['revision'],spec['digest'],digest(args),digest(result)))
-        if key.startswith('film.') or key=='nevaeh.directFilm':
+        if key.startswith('film.') or key in ('nevaeh.directFilm','nevaeh.produce3D'):
             db.execute('INSERT INTO lom_direction_jobs VALUES(?,?)',(run,result['job']))
         observation = ctx['results'].get('lmmi.review', {})
         if observation.get('job'):

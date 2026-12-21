@@ -57,6 +57,11 @@ def register(capability, definitions):
     for name, entry in TOOLS.items():
         bind(name, entry["probe"])
 
+    @capability("nevaeh.produce3D","Create a 3D cast, choreograph and render a saved screenplay as an editable episode.")
+    def production(ctx):
+        from film.episode import plan
+        return film_jobs.direct(ctx["engine"],ctx["row"],plan(ctx,production3D=True),dict(mode="clip",production3D=True))
+
     @capability("nevaeh.directFilm","Direct an automatic, intimate or establishing take with the scene renderer.",
                 examples=dict(look="auto",mode="still"))
     def direct(ctx, look, mode):
@@ -72,7 +77,7 @@ def register(capability, definitions):
             (row["id"],row["revision"],row["head"]), "Unrelated film job.")
         return film_jobs.state(folder)
 
-    for key in ("nevaeh.directFilm","nevaeh.filmResult"):
+    for key in ("nevaeh.directFilm","nevaeh.filmResult","nevaeh.produce3D"):
         definitions[key]["scope"]="savedOperation"
 
 
@@ -218,8 +223,14 @@ if __name__=="__main__":
     from film_jobs import ARTIFACTS
     folder=Path(sys.argv[1])
     meta=json.loads((folder/"job.json").read_text())
-    result=process(json.loads((folder/"input.json").read_text()),meta["task"],folder)
+    source=json.loads((folder/"input.json").read_text())
+    production=meta["task"].get("production3D")
+    if production:
+        from film.production3d import produce
+        result=produce(source,folder)
+    else:
+        result=process(source,meta["task"],folder)
     result["artifacts"]=[f for f in ARTIFACTS if f!="receipt.json" and (folder/f).is_file() and (folder/f).stat().st_size]
     pending=folder/"receipt.pending"
     pending.write_text(json.dumps(result,allow_nan=False))
-    pending.replace(folder/"receipt.json")
+    pending.replace(folder/("production.ready" if production else "receipt.json"))

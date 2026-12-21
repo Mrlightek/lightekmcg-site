@@ -20,7 +20,7 @@ ROOT=Path(__file__).resolve().parent
 LOCK=threading.Lock()
 VERIFY_LOCK=threading.Lock()
 RUNNING={}
-ARTIFACTS={"take.ltkstudio":"application/json","detail.obj":"model/obj","metrics.json":"application/json","master.mov":"video/quicktime","master.webm":"video/webm","master.mkv":"video/x-matroska","preview.png":"image/png","master.mp4":"video/mp4","master.exr":"image/x-exr",
+ARTIFACTS={"episode.ltkcut":"application/json","take.ltkstudio":"application/json","detail.obj":"model/obj","metrics.json":"application/json","master.mov":"video/quicktime","master.webm":"video/webm","master.mkv":"video/x-matroska","preview.png":"image/png","master.mp4":"video/mp4","master.exr":"image/x-exr",
            "timeline.otio":"application/json","materials.mtlx":"application/xml","receipt.json":"application/json","atmosphere.vdb":"application/octet-stream"}
 
 def command():
@@ -85,7 +85,7 @@ def direct(engine,row,doc,task):
     try:
         (folder/"input.json").write_text(lom.canonical(doc))
         (folder/"job.json").write_text(json.dumps(meta))
-        launch(folder,[],direction=True)
+        launch(folder,[],direction=True,engine=engine)
     except Exception:
         import shutil
         shutil.rmtree(folder,ignore_errors=True)
@@ -108,6 +108,9 @@ def launch(folder,args,stage=False,engine=None,direction=False):
     def finish():
         try:
             rc=p.wait(timeout=3600)
+            if rc==0 and direction and engine and (folder/"production.ready").is_file():
+                from film.episode import publish_3d
+                publish_3d(engine,folder,metadata(folder))
             if rc==0 and stage and engine and (folder/"receipt.json").is_file():
                 import lom_delivery
                 try:lom_delivery.archive(engine,folder,metadata(folder),ARTIFACTS)
@@ -118,7 +121,12 @@ def launch(folder,args,stage=False,engine=None,direction=False):
                 last=(folder/"worker.log").read_text(errors="replace").strip().splitlines()
                 (folder/"failure.json").write_text(json.dumps({"error":(last[-1] if last else "Film worker exited.")[:1000]}))
         except subprocess.TimeoutExpired:
-            os.killpg(p.pid,signal.SIGKILL);p.wait();(folder/"failure.json").write_text(json.dumps({"error":"Production rendering exceeded one hour."}))
+            if p.poll() is None:
+                os.killpg(p.pid,signal.SIGKILL)
+                p.wait()
+            (folder/"failure.json").write_text(json.dumps({"error":"Production worker or validation timed out."}))
+        except Exception as exc:
+            (folder/"failure.json").write_text(json.dumps({"error":str(exc)[:1000]}))
         finally:
             lease.close();log.close()
             with LOCK:RUNNING.pop(folder.name,None)

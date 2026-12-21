@@ -52,7 +52,12 @@ def write_scene(payload,poses,frame,path):
         origin=target+sc['distance']*np.array([math.sin(a)*math.cos(e),math.sin(e),math.cos(a)*math.cos(e)])
         end=origin+np.array([sc.get('travelX',0),sc.get('travelY',0),sc.get('travelZ',0)]);aperture=sc.get('aperture',5.6)
     pos=origin+(end-origin)*(t*t*(3-2*t));focal=sh['focal']
-    cam=transform(root,pose(pos,target));node(cam,'camera',width=p['width'],height=p['height'],camera_type='perspective',fov=2*math.atan(36/(2*focal)),focaldistance=np.linalg.norm(target-pos),aperturesize=focal/1000/(2*aperture))
+    # Cycles XML looks along +Z and uses the shorter sensor dimension for FOV.
+    # Preserve Studio's screen right and horizontal 36 mm sensor fit.
+    camera=pose(pos,target)
+    camera[:3,0]*=-1
+    sensor=36*min(1,p['height']/p['width'])
+    cam=transform(root,camera);node(cam,'camera',width=p['width'],height=p['height'],camera_type='perspective',fov=2*math.atan(sensor/(2*focal)),focaldistance=np.linalg.norm(target-pos),aperturesize=focal/1000/(2*aperture))
     node(root,'integrator',max_bounce=8,volume_bounce=4,use_adaptive_sampling='false')
     env=node(root,'background')
     node(env,'environment_texture',name='sky',filename=Path(assets[s['filmEnvironment']['asset']]).name,colorspace='raw',**{'tex_mapping.type':'vector','tex_mapping.rotation':vals([math.pi/2,0,math.radians(s['filmEnvironment']['rotation'])])})

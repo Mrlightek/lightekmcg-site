@@ -9,7 +9,7 @@ function location(heading){
 }
 
 // Expand optional conflict beats before parsing so the drafted lines remain editable.
-export function episodePlan(script,title){
+export function episodePlan(script,title,production3D=false){
   if(typeof script!=='string'||!script.trim()||script.length>screenplayLimit)throw Error('Save a screenplay first.');
   const expanded=script.replace(/^\s*\[\[BEAT\s+(.+?)\]\][ \t]*$/gim,(_,body)=>{
     const fields=body.split('|').map(x=>x.trim());
@@ -20,7 +20,19 @@ export function episodePlan(script,title){
       obstacle.replace(/[.!?]+$/,'')+'. How do you plan to do that?','','@'+lead,
       'Help me, and we might have a chance.',''].join('\n');
   });
-  const parsed=parseScreenplay(expanded);
+  const drafts=new Map();
+  let marker='__DIALOGUE__';
+  while(expanded.includes(marker))marker+='_';
+  const source=expanded.replace(/^[ \t]*\[\[DRAFT\b(.*?)\]\][ \t]*$/gim,(_,body)=>{
+    const parts=body.split('|').map(s=>s.trim());
+    const [a,b,brief]=parts;
+    if(!production3D||parts.length!==3||!brief||brief.length>600||!speakerKey(a)||!speakerKey(b)||speakerKey(a)===speakerKey(b))
+      throw Error('Use [[DRAFT speaker | listener | dramatic brief]] with Nevaeh.produce3D().');
+    const id=marker+drafts.size;
+    drafts.set(id,brief);
+    return ['','@'+a,id,'','@'+b,id,'','@'+a,id,''].join('\n');
+  });
+  const parsed=parseScreenplay(source);
   if(!parsed.scenes.length)throw Error('Start each scene with an INT. or EXT. heading.');
   if(parsed.scenes.length>358)throw Error('Leave room for opening and closing titles within 360 clips.');
   const roles=new Set();
@@ -29,6 +41,7 @@ export function episodePlan(script,title){
     if(scene.shots.some(x=>!Number.isFinite(x.time)))throw Error('Invalid camera cue in '+scene.heading);
     for(const cue of scene.dialogue){
       if(cue.speaker.length>100||cue.text.length>450)throw Error('Shorten the speaker or dialogue at line '+cue.line+'.');
+      if(drafts.has(cue.text))cue.brief=drafts.get(cue.text);
       roles.add(cue.speaker);
     }
   }

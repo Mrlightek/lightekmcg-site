@@ -11,12 +11,12 @@ COMPILE = """
 import {episodePlan} from './web/episode-plan.mjs';
 import fs from 'node:fs';
 const input=JSON.parse(fs.readFileSync(0,'utf8'));
-try { process.stdout.write(JSON.stringify(episodePlan(input.script,input.title))); }
+try { process.stdout.write(JSON.stringify(episodePlan(input.script,input.title,input.production3D))); }
 catch (e) { console.error(e.message); process.exitCode=1; }
 """
 
 
-def plan(ctx):
+def plan(ctx,production3D=False):
     row=ctx['row']
     if row['kind']!='Studio.Project':
         raise ValueError('Choose a saved Studio screenplay.')
@@ -29,7 +29,7 @@ def plan(ctx):
             raise ValueError('Install the Studio Node runtime before producing an episode.')
         try:
             proc=subprocess.run([node,'--input-type=module','-e',COMPILE],cwd=ROOT,
-                input=json.dumps(dict(script=script,title=row['title'])),capture_output=True,text=True,timeout=30)
+                input=json.dumps(dict(script=script,title=row['title'],production3D=production3D)),capture_output=True,text=True,timeout=30)
         except subprocess.TimeoutExpired as exc:
             raise ValueError('Screenplay parsing timed out.') from exc
     if proc.returncode:
@@ -66,3 +66,28 @@ def save(engine,request):
         require(total<=3600*24,'Episode exceeds one hour.')
         row=engine.create(db,doc,'Nevaeh episode '+run,origin=source)
         return dict(project=engine.info(row))
+
+
+def publish_3d(engine,folder,meta):
+    """Validate with Studio's own reader before committing an editable derivative."""
+    ready=folder/'production.ready'
+    cut=folder/'episode.ltkcut'
+    binary=CURRENT/'bin/node'
+    check=subprocess.run([str(binary) if binary.is_file() else 'node','--input-type=module','-e',
+        """import {readSequence} from './web/sequence.mjs';
+        import fs from 'node:fs';
+        readSequence(JSON.parse(fs.readFileSync(process.argv[1],'utf8')));""",
+        str(cut.resolve())],cwd=ROOT,capture_output=True,text=True,timeout=60)
+    if check.returncode:
+        raise ValueError('Studio rejected the cut. '+check.stderr[:700])
+    result=json.loads(ready.read_text())
+    doc=json.loads(cut.read_text())
+    with engine.connect(True) as db:
+        row=engine.project(db,meta['project'])
+        if (folder/'cancelled').exists():
+            return
+        origin=dict(id=row['id'],head=meta['commit'])
+        created=engine.create(db,doc,'Nevaeh 3D episode '+meta['job'],origin=origin)
+        result['project']=engine.info(created)
+        ready.write_text(json.dumps(result))
+    ready.replace(folder/'receipt.json')

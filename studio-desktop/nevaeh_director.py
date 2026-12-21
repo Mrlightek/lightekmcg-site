@@ -56,14 +56,20 @@ def interpret(data):
             }]},
         },
     }
+    result = local_json(SYSTEM, {"request": request, "scene": scene}, schema)
+    return {"marks": result.get("marks"), "reaction": result.get("reaction"),
+            "performance": result.get("performance")}
+
+
+def local_json(system, data, schema, temperature=0):
     port = int(os.environ.get("LIGHTEK_NEVAEH_PORT", "11435"))
     if not 1 <= port <= 65535:
         raise ValueError("Set LIGHTEK_NEVAEH_PORT to the local Ollama port.")
     payload = {
         "model": model_name(), "stream": False, "format": schema, "keep_alive": 0,
-        "options": {"temperature": 0, "num_ctx": 8192, "num_predict": 256},
-        "messages": [{"role": "system", "content": SYSTEM},
-                     {"role": "user", "content": json.dumps({"request": request, "scene": scene})}],
+        "options": {"temperature": temperature, "num_ctx": 8192, "num_predict": 256},
+        "messages": [{"role": "system", "content": system},
+                     {"role": "user", "content": json.dumps(data)}],
     }
     if not INFERENCE.acquire(blocking=False):
         raise ValueError("Nevaeh is already interpreting a request.")
@@ -88,8 +94,23 @@ def interpret(data):
         INFERENCE.release()
     if not isinstance(result, dict):
         raise ValueError("The local model did not return a directing plan.")
-    return {"marks": result.get("marks"), "reaction": result.get("reaction"),
-            "performance": result.get("performance")}
+    return result
+
+
+def draft_exchange(heading, actions, speakers, brief):
+    keys = ("opening", "response", "turn")
+    schema = dict(type="object", additionalProperties=False, required=list(keys),
+                  properties={key: dict(type="string", maxLength=140) for key in keys})
+    result = local_json(
+        "Write original spoken dialogue for the supplied dramatic brief. The first speaker opens, "
+        "the second pushes back, the first reveals something new. Give each a distinct voice. "
+        "Use concrete details of the setting. Maximum twelve words per line. No labels or directions.",
+        dict(scene=heading, actions=actions[:8], speakers=speakers, brief=brief), schema, .75)
+    lines = [result.get(key) for key in keys]
+    if any(not isinstance(s, str) or not s.isprintable() or not s.strip()
+           or len(s)>140 or len(s.split())>20 for s in lines) or len(set(lines))!=3:
+        raise ValueError("Invalid local dialogue. Revise the brief or supply spoken lines.")
+    return lines
 
 
 def recognition_take(actor):

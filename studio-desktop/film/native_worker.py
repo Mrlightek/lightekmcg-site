@@ -203,6 +203,22 @@ def render(doc,out,width,height,spp,mode,*,publish=True):
             coords=np.asarray(uv,dtype=np.float32).copy();coords[:,1]=1-coords[:,1]
             p["vertex_texcoords"]=mi.Float(coords.flatten())
         p.update();return mesh
+    # Mitsuba bakes a cube transform into vertices. Keep separate faces for
+    # hard normals, and update that actual mesh on each Bullet sample.
+    animated_boxes={}
+    def box_points(obj,time):
+        vertices=np.array([[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],
+                           [-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]])
+        corners=vertices[[0,3,2,1,4,5,6,7,0,1,5,4,3,7,6,2,1,2,6,5,0,4,7,3]]
+        m=np.asarray(object_transform(obj,time).matrix)
+        return corners@m[:3,:3].T+m[:3,3]
+    if mode=="clip":
+        for obj in s["filmObjects"]:
+            if obj.get("filmMotion") and obj["shape"]=="cube":
+                key="obj_"+obj["id"]
+                faces=[4*i+j for i in range(6) for j in (0,1,2,0,2,3)]
+                animated_boxes[key]=faces
+                base[key]=mesh_object(key,box_points(obj,0),faces,materials[obj["material"]],[[0,0],[1,0],[1,1],[0,1]]*6)
     if s.get("stageBinding"):
         import film_binding
         film_binding.validate(doc)
@@ -306,7 +322,13 @@ def render(doc,out,width,height,spp,mode,*,publish=True):
                 parameters["sensor.focus_distance"]=cam["focus_distance"]
                 for o in s["filmObjects"]:
                     if o.get("filmMotion"):
-                        key="obj_"+o["id"]+".to_world"
+                        name="obj_"+o["id"]
+                        if name in animated_boxes:
+                            v=box_points(o,i/24)
+                            parameters[name+".vertex_positions"]=mi.Float(v.astype(np.float32).flatten())
+                            parameters[name+".vertex_normals"]=mi.Float(normals(v,animated_boxes[name]).flatten())
+                            continue
+                        key=name+".to_world"
                         if key not in parameters:raise RuntimeError("This physical geometry cannot be animated by the renderer.")
                         parameters[key]=mi.Transform4f(object_transform(o,i/24))
                 parameters.update()

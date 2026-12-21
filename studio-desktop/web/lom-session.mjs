@@ -554,7 +554,7 @@ export function installObjectBrowser({send,produceEpisode,desktopRender,canEncod
     }
     side.append(schemas);
     let renderClip;
-    const entries=fresh ? help.intelligences?.filter(e=>e.engine||['nevaeh.directFilm','nevaeh.filmResult','nevaeh.produceEpisode'].includes(e.selector)) : help.intelligences;
+    const entries=fresh ? help.intelligences?.filter(e=>e.engine||['nevaeh.directFilm','nevaeh.produce3D','nevaeh.filmResult','nevaeh.produceEpisode'].includes(e.selector)) : help.intelligences;
     if(entries?.length){
       const pane=el('details'),pick=el('select'),expr=el('textarea'),hint=el('small'),out=el('pre');
       const project=selected.id,revision=selected.revision;
@@ -576,6 +576,11 @@ export function installObjectBrowser({send,produceEpisode,desktopRender,canEncod
           }),btn('Cancel job',async()=>send({action:'filmCancel',job:result.job})));
         }
         if(result.status==='completed'){
+          if(result.receipt.project)outputs.append(btn('Open 3D episode',async()=>{
+            await flush();
+            await open(await send({action:'open',project:result.receipt.project.id}));
+            dialog.close();
+          }));
           for(const file of [...result.receipt.artifacts,'receipt.json']){
             outputs.append(btn('Save '+file,async()=>{
               const {data,mime}=await send({action:'filmArtifact',job:result.job,file});
@@ -608,7 +613,7 @@ export function installObjectBrowser({send,produceEpisode,desktopRender,canEncod
           out.textContent='';
           const item=entries.find(e=>expr.value.trim().startsWith(e.program.split('(')[0]+'('));
           outputs.replaceChildren();
-          if((item?.engine||item?.selector==='nevaeh.directFilm')&&window.lightekAppState&&!window.lightekAppState.capabilities.includes('filmRender')){
+          if((item?.engine||['nevaeh.directFilm','nevaeh.produce3D'].includes(item?.selector))&&window.lightekAppState&&!window.lightekAppState.capabilities.includes('filmRender')){
             throw Error(window.lightekAppState.summary);
           }
           const credential=grant.hidden?undefined:grant.value;grant.value='';

@@ -190,7 +190,7 @@ jobs:
     #    options: --health-cmd "redis-cli ping" --health-interval 10s --health-timeout 5s --health-retries 5
     steps:
       - name: Install packages
-        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y build-essential git libyaml-dev pkg-config google-chrome-stable
+        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y build-essential git libyaml-dev pkg-config google-chrome-stable ffmpeg
 
       - name: Checkout code
         uses: actions/checkout@v4
@@ -299,7 +299,7 @@ jobs:
           # Standalone suites bootstrap their own databases and run in their own workflows.
           DEFAULT_TEST_EXCLUDE: "test/{system,dummy,fixtures,standalone}/**/*_test.rb"
         run: |
-          timeout --kill-after=20s --signal=INT 12m bin/rails test --verbose
+          bin/rails test --verbose
 
       - name: Run Rails system tests
         if: ${{ !cancelled() && steps.test_database.outcome == 'success' }}

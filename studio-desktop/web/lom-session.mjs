@@ -759,15 +759,15 @@ export function installObjectBrowser({send,desktopRender,canEncode,current,ensur
       section.insertBefore(links,code);
     }
     const {definition,selectors}=await send({action:'realismSchema'});
-    const objects={...definition.objects};
+    const fieldObjects={...definition.objects};
     for(const method of Object.values(help.methods)){
-      if(method.binding)objects[method.kind]={props:method.fields,description:method.description};
+      if(method.binding)fieldObjects[method.kind]={props:method.fields,description:method.description};
     }
-    for(const name of Object.keys(objects))picker.add(new Option(name,name));
+    for(const name of Object.keys(fieldObjects))picker.add(new Option(name,name));
     picker.onchange=()=>{
       const name=picker.value;
-      reference.replaceChildren(el('p',objects[name].description??(definition.schema+' · '+selectors[name])));
-      for(const [key,s] of Object.entries(objects[name].props)){
+      reference.replaceChildren(el('p',fieldObjects[name].description??(definition.schema+' · '+selectors[name])));
+      for(const [key,s] of Object.entries(fieldObjects[name].props)){
         const description=[s.type,s.unit,s.animatable?'keyable':'',
           s.min!==undefined?'limits '+s.min+' to '+s.max:'',
           s.plausible?'suggested '+s.plausible.join(' to '):'',

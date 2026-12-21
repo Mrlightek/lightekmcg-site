@@ -1,4 +1,4 @@
-"""Versioned, local, read-only intelligence calls shared by Kaiso and Nevaeh."""
+"""Versioned, local, scoped intelligence calls shared by Kaiso and Nevaeh."""
 import hashlib
 import json
 import math
@@ -21,6 +21,8 @@ CREATE TABLE IF NOT EXISTS lom_intelligence_runs(
  version TEXT NOT NULL REFERENCES lom_intelligence_versions(digest),
  input_digest TEXT NOT NULL, result_digest TEXT NOT NULL,
  created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS lom_direction_jobs(
+ run TEXT PRIMARY KEY REFERENCES lom_intelligence_runs(id) ON DELETE CASCADE, job TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS lom_intelligence_evidence(
  job TEXT PRIMARY KEY REFERENCES lom_prints(job), run TEXT NOT NULL REFERENCES lom_intelligence_runs(id),
  observation TEXT NOT NULL);
@@ -349,6 +351,9 @@ def versions():
     return resolved
 
 
+from film import direction
+direction.register(capability, DEFINITIONS)
+
 ACTIVE = versions()
 
 
@@ -430,7 +435,8 @@ def action(engine, request):
         row = engine.project(db, request.get('project'))
         engine.expected(row, request.get('revision'))
         if history:
-            runs = db.execute("""SELECT r.*,v.selector FROM lom_intelligence_runs r
+            runs = db.execute("""SELECT r.*,v.selector,d.job FROM lom_intelligence_runs r
+                LEFT JOIN lom_direction_jobs d ON d.run=r.id
                 JOIN lom_intelligence_versions v ON r.version=v.digest
                 WHERE r.project=? ORDER BY r.rowid DESC LIMIT 50""", (row['id'],))
             return dict(runs=[dict(r) for r in runs])
@@ -468,6 +474,8 @@ def action(engine, request):
         run = uuid.uuid4().hex
         db.execute('INSERT INTO lom_intelligence_runs VALUES(?,?,?,?,?,?,?,CURRENT_TIMESTAMP)',
                    (run,row['id'],row['head'],row['revision'],spec['digest'],digest(args),digest(result)))
+        if key.startswith('film.') or key=='nevaeh.directFilm':
+            db.execute('INSERT INTO lom_direction_jobs VALUES(?,?)',(run,result['job']))
         observation = ctx['results'].get('lmmi.review', {})
         if observation.get('job'):
             db.execute('INSERT OR IGNORE INTO lom_intelligence_evidence VALUES(?,?,?)',

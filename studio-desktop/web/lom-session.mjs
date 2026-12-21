@@ -545,16 +545,38 @@ export function installObjectBrowser({send,desktopRender,canEncode,current,ensur
     }
     side.append(schemas);
     let renderClip;
-    if(!fresh&&help.intelligences?.length){
+    const entries=fresh ? help.intelligences?.filter(e=>e.engine||['nevaeh.directFilm','nevaeh.filmResult'].includes(e.selector)) : help.intelligences;
+    if(entries?.length){
       const pane=el('details'),pick=el('select'),expr=el('textarea'),hint=el('small'),out=el('pre');
-      const entries=help.intelligences,project=selected.id,revision=selected.revision;
+      const project=selected.id,revision=selected.revision;
       pick.setAttribute('aria-label','Intelligence capability');
       expr.setAttribute('aria-label','Kaiso intelligence expression');
       expr.rows=3;expr.style.width='100%';out.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere';
       const grant=el('input');
       grant.type='password';grant.autocomplete='off';grant.placeholder='LCI grant (never saved)';
       grant.setAttribute('aria-label','One-use LCI review grant');
+      const outputs=el('div');
+      function showFilm(result){
+        outputs.replaceChildren();
+        out.textContent=JSON.stringify(result,null,2);
+        if(result.status==='rendering'){
+          outputs.append(btn('Refresh Nevaeh job',async()=>{
+            const next=await send({action:'intelligenceRun',project,revision,
+              selector:'nevaeh.filmResult',arguments:{job:result.job}});
+            showFilm(next.result);
+          }),btn('Cancel job',async()=>send({action:'filmCancel',job:result.job})));
+        }
+        if(result.status==='completed'){
+          for(const file of [...result.receipt.artifacts,'receipt.json']){
+            outputs.append(btn('Save '+file,async()=>{
+              const {data,mime}=await send({action:'filmArtifact',job:result.job,file});
+              await downloadFile(new Blob([Uint8Array.from(atob(data),c=>c.charCodeAt(0))],{type:mime}),file);
+            }));
+          }
+        }
+      }
       const choose=item=>{
+        outputs.replaceChildren();
         grant.value='';grant.hidden=item.selector!=='lci.runApproved';
         pick.value=item.selector;expr.value=item.program;hint.textContent=(item.connection?'Site · '+item.connection+' · ':'Local · ')+item.description;
         out.textContent='';
@@ -571,11 +593,15 @@ export function installObjectBrowser({send,desktopRender,canEncode,current,ensur
           b.title=item.description;matches.append(b);
         }
       };
-      choose(entries.find(e=>e.selector==='nevaeh.production')??entries[0]);
-      pane.append(el('summary','Nevaeh · Intelligence registry'),el('small','Analyze saved revision '+revision),
+      choose(entries.find(e=>e.selector===(fresh?'nevaeh.directFilm':'nevaeh.production'))??entries[0]);
+      pane.append(el('summary','Nevaeh · Intelligence registry'),el('small','Run on saved revision '+revision),
         pick,hint,expr,grant,matches,btn('Run Kaiso expression',async()=>{
           out.textContent='';
           const item=entries.find(e=>expr.value.trim().startsWith(e.program.split('(')[0]+'('));
+          outputs.replaceChildren();
+          if((item?.engine||item?.selector==='nevaeh.directFilm')&&window.lightekAppState&&!window.lightekAppState.capabilities.includes('filmRender')){
+            throw Error(window.lightekAppState.summary);
+          }
           const credential=grant.hidden?undefined:grant.value;grant.value='';
           const r=await send({action:'intelligenceRun',project,revision,program:expr.value,
             version:item?.digest,grant:credential,desktop:!!renderClip});
@@ -584,11 +610,19 @@ export function installObjectBrowser({send,desktopRender,canEncode,current,ensur
             out.textContent='Clip rendered. Open Render history for review.';
             return;
           }
-          out.textContent=JSON.stringify(r.result,null,2);
+          if(r.result?.provider==='nevaeh')showFilm(r.result);
+          else out.textContent=JSON.stringify(r.result,null,2);
         }),btn('Execution history',async()=>{
           const {runs}=await send({action:'intelligenceHistory',project,revision});
+          outputs.replaceChildren();
+          for(const row of runs.filter(r=>r.job&&r.revision===revision)){
+            outputs.append(btn('View '+row.selector+' · '+row.job.slice(0,8),async()=>{
+              const response=await send({action:'intelligenceRun',project,revision,selector:'nevaeh.filmResult',arguments:{job:row.job}});
+              showFilm(response.result);
+            }));
+          }
           out.textContent=runs.map(r=>r.created+' UTC · r'+r.revision+' · '+r.selector+' · '+r.result_digest.slice(0,12)).join('\n')||'No saved runs.';
-        }),out);
+        }),outputs,out);
       side.append(pane);
     }
     for(const [key,m] of Object.entries(help.methods).sort(([a],[b])=>a.localeCompare(b))){

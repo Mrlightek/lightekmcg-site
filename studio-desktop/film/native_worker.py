@@ -110,10 +110,10 @@ def encode_clip(out,duration,score=None):
     args+=["-t",str(duration),"-c:v","libx264","-crf","19","-pix_fmt","yuv420p","-movflags","+faststart",str(out/"master.mp4")]
     subprocess.run(args,check=True,timeout=120)
 
-def render(doc,out,width,height,spp,mode):
+def render(doc,out,width,height,spp,mode,*,publish=True):
     if doc.get("filmScene",{}).get("renderer")in ("cycles-host","cycles"):
         from film.cycles_runtime import render as hosted
-        return hosted(doc,out,width,height,spp,mode)
+        return hosted(doc,out,width,height,spp,mode,publish=publish)
     np,oiio,exr,ocio,mx,otio,mi=modules()
     import drjit as dr
     mi.set_variant("llvm_ad_rgb")
@@ -333,8 +333,9 @@ def render(doc,out,width,height,spp,mode):
     clip.media_reference=otio.schema.ExternalReference(target_url="master.mp4" if mode=="clip" else "preview.png")
     track.append(clip);timeline.tracks.append(track);otio.adapters.write_to_file(timeline,str(out/"timeline.otio"))
     if mode=="clip":encode_clip(out,doc["duration"],assets[s["score"]] if "score" in s else None)
-    receipt={"renderer":"Mitsuba "+mi.__version__+" (CPU/LLVM)","width":width,"height":height,"fps":fps,"frames":frames,"samples":spp,"seconds":round(time.monotonic()-started,2),"denoiser":"OIDN" if dn else None,"stageBinding":bool(s.get("stageBinding")),"skinnedCharacters":sum(o["kind"]=="character" for o,_,_ in dynamic),"clothBodies":len(cloths),"clothSolvers":[type(c).__name__ for c in cloths],"volume":bool(s.get("filmAtmosphere",{}).get("density")),"engines":inventory(),"openvdb":volume_receipt}
-    (out/"receipt.pending").write_text(json.dumps(receipt,indent=2));(out/"receipt.pending").replace(out/"receipt.json")
+    receipt={"renderer":"Mitsuba "+mi.__version__+" (CPU/LLVM)","width":width,"height":height,"fps":fps,"frames":frames,"samples":spp,"seconds":round(time.monotonic()-started,2),"denoiser":"OIDN" if dn else None,"stageBinding":bool(s.get("stageBinding")),"skinnedCharacters":sum(o["kind"]=="character" for o,_,_ in dynamic),"clothBodies":len(cloths),"clothSolvers":[type(c).__name__ for c in cloths],"volume":bool(s.get("filmAtmosphere",{}).get("density")),"engines":inventory() if publish else {},"openvdb":volume_receipt}
+    if publish:
+        (out/"receipt.pending").write_text(json.dumps(receipt,indent=2));(out/"receipt.pending").replace(out/"receipt.json")
     return receipt
 
 if __name__=="__main__":

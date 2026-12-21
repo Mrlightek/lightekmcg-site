@@ -11,13 +11,13 @@ scene=bpy.context.scene
 if not bpy.app.build_options.cycles:raise RuntimeError('Host lacks Cycles.')
 scene.render.engine='CYCLES';scene.cycles.device='CPU';scene.cycles.samples=p['spp'];scene.cycles.use_denoising=False;scene.cycles.max_bounces=8
 scene.render.resolution_x=p['width'];scene.render.resolution_y=p['height'];scene.render.resolution_percentage=100
-scene.render.fps=24;scene.render.image_settings.file_format='PNG';scene.render.film_transparent=False;scene.view_settings.view_transform='AgX';scene.view_settings.exposure=s['filmGrade']['exposure']
+scene.render.fps=24;scene.render.image_settings.file_format='PNG';scene.render.film_transparent=False;scene.view_settings.view_transform='AgX' if bpy.app.version >= (4,0,0) else 'Filmic';scene.view_settings.exposure=s['filmGrade']['exposure']
 def xyz(v):return (v[0],-v[2],v[1])
 C=Matrix(((1,0,0,0),(0,0,-1,0),(0,1,0,0),(0,0,0,1)))
 def material(style):
     m=bpy.data.materials.new(style.get('name','Surface'));m.use_nodes=True;n=m.node_tree.nodes;links=m.node_tree.links;bs=n.get('Principled BSDF')
     bs.inputs['Base Color'].default_value=(*style['color'],1);bs.inputs['Roughness'].default_value=style['roughness'];bs.inputs['Metallic'].default_value=style.get('metalness',0)
-    bs.inputs['Subsurface Weight'].default_value=style.get('subsurface',0)
+    bs.inputs['Subsurface Weight' if bpy.app.version >= (4,0,0) else 'Subsurface'].default_value=style.get('subsurface',0)
     if style.get('image') or style.get('texture'):
         t=n.new('ShaderNodeTexImage');t.image=bpy.data.images.load(style.get('image') or assets[style['texture']],check_existing=True)
         links.new(t.outputs['Color'],bs.inputs['Base Color'])
@@ -65,7 +65,7 @@ if p.get('vdb'):
     vol=bpy.data.volumes.new('OpenVDB density');vol.filepath=p['vdb'];ob=bpy.data.objects.new('Atmosphere',vol);scene.collection.objects.link(ob)
     size=at['size'];lo=[a-b/2 for a,b in zip(at['center'],size)];r=at['field']['resolution']-1
     ob.matrix_world=C@Matrix.Translation(lo)@Matrix.Diagonal(Vector([v/r for v in size]+[1]))
-    material_=bpy.data.materials.new('Scattering medium');material_.use_nodes=True;n=material_.node_tree.nodes;l=material_.node_tree.links;n.clear();em=n.new('ShaderNodeVolumePrincipled');em.inputs['Density'].default_value=at['density'];em.inputs['Color'].default_value=(*at['color'],1);em.inputs['Anisotropy'].default_value=at['anisotropy'];output=n.new('ShaderNodeOutputMaterial');l.new(em.outputs['Volume'],output.inputs['Volume']);vol.materials.append(material_)
+    material_=bpy.data.materials.new('Scattering medium');material_.use_nodes=True;n=material_.node_tree.nodes;l=material_.node_tree.links;n.clear();em=n.new('ShaderNodeVolumePrincipled');em.inputs['Density'].default_value=at['density'];em.inputs['Color'].default_value=(*at['color'],1);em.inputs['Anisotropy'].default_value=at.get('anisotropy',0);output=n.new('ShaderNodeOutputMaterial');l.new(em.outputs['Volume'],output.inputs['Volume']);vol.materials.append(material_)
 elif at and at.get('density',0)>0:raise RuntimeError('Hosted Cycles requires an OpenVDB field for nonzero atmosphere.')
 cam=bpy.data.cameras.new('LOM camera');camera=bpy.data.objects.new('Camera',cam);scene.collection.objects.link(camera);scene.camera=camera
 shot=p['shot'];cam.lens=shot['focal'];cam.sensor_width=36;cam.dof.use_dof=True

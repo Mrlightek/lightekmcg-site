@@ -92,11 +92,20 @@ export function mountFilmStage({host,send,record,document:doc,flush,open,current
     const link=element('a');link.href=URL.createObjectURL(blob);link.download=file;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),10000);
   };
   const actions=element('div');actions.style.display='flex';actions.style.flexWrap='wrap';actions.style.gap='6px';shell.append(actions);
-  async function render(mode){
+  const direction=element('select');
+  direction.setAttribute('aria-label','Nevaeh shot direction');
+  for(const [value,label] of [['auto','Automatic framing'],['intimate','Intimate'],['establishing','Establishing']]){
+    direction.add(new Option(label,value));
+  }
+  buttons.append(direction);
+  async function render(mode,look=null){
     if(busy)return;busy=true;actions.replaceChildren();
     try{
       await save();
-      job=await send({action:'filmStart',project:project.id,revision:project.revision,mode});
+      const source={project:project.id,revision:project.revision};
+      job=look?(await send({...source,action:'intelligenceRun',
+        program:'Nevaeh.directFilm(look: '+JSON.stringify(look)+', mode: '+JSON.stringify(mode)+')'})).result
+        :await send({...source,action:'filmStart',mode});
       message.textContent='Rendering locally on CPU…';
       while(job.status==='rendering'){
         await wait(900);job=await send({action:'filmJob',job:job.job});
@@ -106,11 +115,27 @@ export function mountFilmStage({host,send,record,document:doc,flush,open,current
       if(job.status!=='completed')throw Error(job.error||('Render '+job.status));
       const blob=await artifact('preview.png');if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(blob);preview.src=url;preview.hidden=false;
       message.textContent='Rendered '+job.receipt.frames+' frame(s) · '+job.receipt.renderer+' · revision '+job.revision;
+      if(look){
+        const receipt=job.receipt;
+        message.textContent+=' · '+receipt.look+' · '+receipt.focal+' mm · '+receipt.exposure+' EV';
+        const takeJob=job.job;
+        button('Open as new project',async()=>{
+          const take=asBlob(await send({action:'filmArtifact',job:takeJob,file:'take.ltkstudio'}));
+          const document=JSON.parse(await take.text());
+          await flush();
+          const imported=await send({action:'import',document});
+          await open({project:imported.project,document});
+        },actions);
+        for(const file of [...receipt.artifacts,'receipt.json'])button('Save '+file,async()=>download(file,await artifact(file)),actions);
+        return;
+      }
       for(const file of ['preview.png','master.exr','materials.mtlx','timeline.otio',...(mode==='clip'?['master.mp4']:[])]) button('Save '+file,async()=>download(file,await artifact(file)),actions);
     }finally{busy=false;}
   }
   const stillButton=button('Render frame',()=>render('still'));
   const clipButton=button('Render MP4',()=>render('clip'));
+  const directFrame=button('Nevaeh · Direct frame',()=>render('still',direction.value));
+  const directClip=button('Nevaeh · Direct clip',()=>render('clip',direction.value));
   const readiness=element('p');
   readiness.setAttribute('role','status');
   shell.append(readiness);
@@ -118,7 +143,7 @@ export function mountFilmStage({host,send,record,document:doc,flush,open,current
     const state=window.lightekAppState;
     if(!state)return;
     const ready=state.capabilities.includes('filmRender');
-    stillButton.disabled=clipButton.disabled=gravityButton.disabled=!ready;
+    directFrame.disabled=directClip.disabled=stillButton.disabled=clipButton.disabled=gravityButton.disabled=!ready;
     readiness.hidden=ready;
     readiness.textContent=ready?'':state.summary+' · Editing is available. Open Nevaeh → Film Engine Maintenance for details.';
   }

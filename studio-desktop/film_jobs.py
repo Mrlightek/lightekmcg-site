@@ -20,7 +20,7 @@ ROOT=Path(__file__).resolve().parent
 LOCK=threading.Lock()
 VERIFY_LOCK=threading.Lock()
 RUNNING={}
-ARTIFACTS={"metrics.json":"application/json","master.mov":"video/quicktime","master.webm":"video/webm","master.mkv":"video/x-matroska","preview.png":"image/png","master.mp4":"video/mp4","master.exr":"image/x-exr",
+ARTIFACTS={"take.ltkstudio":"application/json","detail.obj":"model/obj","metrics.json":"application/json","master.mov":"video/quicktime","master.webm":"video/webm","master.mkv":"video/x-matroska","preview.png":"image/png","master.mp4":"video/mp4","master.exr":"image/x-exr",
            "timeline.otio":"application/json","materials.mtlx":"application/xml","receipt.json":"application/json","atmosphere.vdb":"application/octet-stream"}
 
 def command():
@@ -75,13 +75,32 @@ def state(folder):
     with LOCK: active=folder.name in RUNNING
     return {**meta,"status":"rendering" if active else "interrupted","progress":progress}
 
-def launch(folder,args,stage=False,engine=None):
+def direct(engine,row,doc,task):
+    import lom
+    ident=uuid.uuid4().hex
+    folder=base(engine)/ident
+    folder.mkdir(parents=True,mode=0o700)
+    meta=dict(job=ident,project=row["id"],revision=row["revision"],commit=row["head"],
+              provider="nevaeh",mode=task["mode"],task=task)
+    try:
+        (folder/"input.json").write_text(lom.canonical(doc))
+        (folder/"job.json").write_text(json.dumps(meta))
+        launch(folder,[],direction=True)
+    except Exception:
+        import shutil
+        shutil.rmtree(folder,ignore_errors=True)
+        raise
+    return dict(meta,status="rendering")
+
+
+def launch(folder,args,stage=False,engine=None,direction=False):
     with LOCK:
         if len(RUNNING)>=1:raise ValueError("One production render is already running. Finish or cancel it first.")
         lease=acquire_runtime()
         log=(folder/"worker.log").open("wb")
         worker=command()
         cmd=[worker[0],str(ROOT/"film"/"stage_preview.py"),str(folder)] if stage else worker+args
+        if direction:cmd=[worker[0],str(ROOT/"film"/"direction.py"),str(folder)]
         try:p=subprocess.Popen(cmd,stdout=log,stderr=log,cwd=ROOT,start_new_session=True)
         except Exception:
             lease.close();log.close();raise

@@ -21,7 +21,7 @@ def inventory():
         return {'status':'available','version':result.stdout.splitlines()[0],'provider':'optional hosted Cycles; not standalone'}
     except (OSError,RuntimeError,subprocess.TimeoutExpired) as e:return {'status':'unavailable','reason':str(e)}
 
-def render(doc,out,width,height,spp,mode):
+def render(doc,out,width,height,spp,mode,*,publish=True):
     standalone=doc.get("filmScene",{}).get("renderer")=="cycles"
     from film import cycles_standalone
     import film_binding,film.native_worker as common
@@ -86,6 +86,7 @@ def render(doc,out,width,height,spp,mode):
     timeline=otio.schema.Timeline(name=doc['title']);track=otio.schema.Track(name='Picture',kind=otio.schema.TrackKind.Video)
     clip=otio.schema.Clip(name=payload['shot']['name'],source_range=otio.opentime.TimeRange(otio.opentime.RationalTime(0,24),otio.opentime.RationalTime(frames,24)))
     clip.media_reference=otio.schema.ExternalReference(target_url='master.mp4' if mode=='clip' else 'preview.png');track.append(clip);timeline.tracks.append(track);otio.adapters.write_to_file(timeline,str(out/'timeline.otio'))
-    receipt={'renderer':'Cycles standalone CPU' if standalone else 'Cycles CPU via optional local Blender host','provider':cycles_standalone.inventory() if standalone else inventory(),'width':width,'height':height,'fps':24,'frames':frames,'samples':spp,'seconds':round(time.monotonic()-start,2),'skinnedCharacters':len(dyn),'clothBodies':len(cloths),'clothSolvers':[type(c).__name__ for c in cloths],'openvdb':volume,'engines':common.inventory(),'stageBinding':True}
-    (out/'receipt.pending').write_text(json.dumps(receipt,indent=2));(out/'receipt.pending').replace(out/'receipt.json')
+    receipt={'renderer':'Cycles standalone CPU' if standalone else 'Cycles CPU via optional local Blender host','provider':cycles_standalone.inventory() if standalone else inventory(),'width':width,'height':height,'fps':24,'frames':frames,'samples':spp,'seconds':round(time.monotonic()-start,2),'skinnedCharacters':len(dyn),'clothBodies':len(cloths),'clothSolvers':[type(c).__name__ for c in cloths],'openvdb':volume,'engines':common.inventory() if publish else {},'stageBinding':True}
+    if publish:
+        (out/'receipt.pending').write_text(json.dumps(receipt,indent=2));(out/'receipt.pending').replace(out/'receipt.json')
     return receipt

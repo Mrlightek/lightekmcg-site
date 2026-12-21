@@ -48,7 +48,7 @@ export class ObjectSession {
   reset(){clearTimeout(this.timer);this.record=null;this.generation=0;this.saved=0;}
 }
 
-export function installObjectBrowser({send,desktopRender,canEncode,current,ensureProject=async()=>null,open,flush,recover,exportCopy,report,validate,downloadFile}){
+export function installObjectBrowser({send,produceEpisode,desktopRender,canEncode,current,ensureProject=async()=>null,open,flush,recover,exportCopy,report,validate,downloadFile}){
   const button=document.createElement('button');
   button.type='button';button.id='lom-projects';button.textContent='My projects';
   document.getElementById('open').before(button);
@@ -212,6 +212,15 @@ export function installObjectBrowser({send,desktopRender,canEncode,current,ensur
       }
       const cast=[...snapshot.document.actors,...(snapshot.document.stage3d?.objects??[]).filter(o=>o.kind==='character'&&!o.rig?.materials?.every(m=>m.traceUnlit))];
       if(cast.length)controls.append(btn('Character styles',()=>stylePanel(cast)));
+      if(produceEpisode&&snapshot.document.planning?.script?.trim()){
+        controls.append(btn('Nevaeh · Produce episode',async()=>{
+          await flush();
+          const r=await send({action:'intelligenceRun',project:snapshot.project.id,
+            revision:snapshot.project.revision,program:'Nevaeh.produceEpisode()'});
+          dialog.close();
+          await produceEpisode(r);
+        }));
+      }
       if(snapshot.document.filmScene)mountFilmStage({host:detail,send,record:snapshot.project,document:snapshot.document,flush,open,current,report,downloadFile});
     }
     const filters=el('div',undefined,'lom-filter'),types=el('select');types.setAttribute('aria-label','Object type');types.append(new Option('All object types',''));
@@ -545,7 +554,7 @@ export function installObjectBrowser({send,desktopRender,canEncode,current,ensur
     }
     side.append(schemas);
     let renderClip;
-    const entries=fresh ? help.intelligences?.filter(e=>e.engine||['nevaeh.directFilm','nevaeh.filmResult'].includes(e.selector)) : help.intelligences;
+    const entries=fresh ? help.intelligences?.filter(e=>e.engine||['nevaeh.directFilm','nevaeh.filmResult','nevaeh.produceEpisode'].includes(e.selector)) : help.intelligences;
     if(entries?.length){
       const pane=el('details'),pick=el('select'),expr=el('textarea'),hint=el('small'),out=el('pre');
       const project=selected.id,revision=selected.revision;
@@ -605,6 +614,11 @@ export function installObjectBrowser({send,desktopRender,canEncode,current,ensur
           const credential=grant.hidden?undefined:grant.value;grant.value='';
           const r=await send({action:'intelligenceRun',project,revision,program:expr.value,
             version:item?.digest,grant:credential,desktop:!!renderClip});
+          if(r.selector==='nevaeh.produceEpisode'&&produceEpisode){
+            dialog.close();
+            await produceEpisode(r);
+            return;
+          }
           if(r.selector==='lmmi.render'&&r.result.status==='desktopRequired'&&renderClip){
             await renderClip();
             out.textContent='Clip rendered. Open Render history for review.';

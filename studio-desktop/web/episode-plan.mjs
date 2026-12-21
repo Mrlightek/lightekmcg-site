@@ -1,0 +1,48 @@
+import {parseScreenplay,speakerKey,screenplayLimit} from './screenplay.mjs';
+
+function location(heading){
+  if(/\b(veranda[h]?|castara)\b/i.test(heading))return 'castara';
+  if(/\b(quay|wharf|dock|pier|harbou?r)\b/i.test(heading))return 'quay';
+  if(/\b(coast|beach|shore|bay)\b/i.test(heading))return 'coast';
+  if(/\b(road|street|avenue|lane)\b/i.test(heading))return 'street';
+  return /^EXT\./i.test(heading)?'park':'interior';
+}
+
+// Expand optional conflict beats before parsing so the drafted lines remain editable.
+export function episodePlan(script,title){
+  if(typeof script!=='string'||!script.trim()||script.length>screenplayLimit)throw Error('Save a screenplay first.');
+  const expanded=script.replace(/^\s*\[\[BEAT\s+(.+?)\]\][ \t]*$/gim,(_,body)=>{
+    const fields=body.split('|').map(x=>x.trim());
+    const [lead,partner,goal,obstacle]=fields;
+    if(fields.length!==4||fields.some(x=>!x)||speakerKey(lead)===speakerKey(partner))
+      throw Error('Use [[BEAT speaker | listener | goal verb phrase | obstacle sentence]].');
+    return ['','@'+lead,'We need to '+goal.replace(/[.!?]+$/,'')+'.','','@'+partner,
+      obstacle.replace(/[.!?]+$/,'')+'. How do you plan to do that?','','@'+lead,
+      'Help me, and we might have a chance.',''].join('\n');
+  });
+  const parsed=parseScreenplay(expanded);
+  if(!parsed.scenes.length)throw Error('Start each scene with an INT. or EXT. heading.');
+  if(parsed.scenes.length>358)throw Error('Leave room for opening and closing titles within 360 clips.');
+  const roles=new Set();
+  for(const scene of parsed.scenes){
+    if(scene.directions.length)throw Error('Scene '+scene.heading+' contains 3D stage directions. Episode production supports the 2D stage.');
+    if(scene.shots.some(x=>!Number.isFinite(x.time)))throw Error('Invalid camera cue in '+scene.heading);
+    for(const cue of scene.dialogue){
+      if(cue.speaker.length>100||cue.text.length>450)throw Error('Shorten the speaker or dialogue at line '+cue.line+'.');
+      roles.add(cue.speaker);
+    }
+  }
+  for(const scene of parsed.scenes){
+    const cast=new Set(scene.dialogue.map(d=>d.speaker));
+    for(const action of scene.actions){
+      const words=' '+speakerKey(action).replace(/[^\p{L}\p{N}]+/gu,' ')+' ';
+      for(const name of roles)if(words.includes(' '+name+' '))cast.add(name);
+      const match=action.match(/^([\p{Lu}][\p{L}'-]*)\s+(?:walks|runs|enters|crosses|waves|nods|dances|exits)\b/u);
+      if(match)cast.add(speakerKey(match[1]));
+    }
+    if(cast.size>8)throw Error('Stage up to eight characters in '+scene.heading+'.');
+    scene.cast=[...cast];
+    scene.recipe=location(scene.heading);
+  }
+  return {title:(parsed.title||title).slice(0,100),scenes:parsed.scenes};
+}

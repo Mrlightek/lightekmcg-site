@@ -273,7 +273,38 @@ async function startStudio() {
     }
     await openSceneDocument(next,record);
   }
-  const localBrowser=caps.lom&&installObjectBrowser({send:lomSend,
+  let episodeBusy=false;
+  async function produceEpisode(r){
+    if(exporting||episodeBusy||queueRunning||sequenceLoading)throw Error('Wait for the current production job.');
+    if(!caps.ffmpeg)throw Error('Install FFmpeg to produce an episode.');
+    episodeBusy=true;
+    canceled=false;
+    $('cancel').hidden=false;
+    const progress=text=>{
+      if(canceled)throw Error('Episode production canceled.');
+      status(text);
+    };
+    try{
+      const plan=r.result;
+      const snapshot=await lomSend({action:'open',project:plan.project});
+      if(snapshot.project.head!==plan.commit||snapshot.project.revision!==plan.revision)
+        throw Error('The screenplay changed. Run production on the latest revision.');
+      const {buildEpisode}=await import('./episode-production.mjs');
+      const cut=await buildEpisode({plan,run:r.run,source:snapshot.document,api,progress});
+      progress('Saving the editable episode…');
+      await flushObjects();
+      const saved=await lomSend({action:'saveEpisodeCut',project:plan.project,revision:plan.revision,run:r.run,document:cut});
+      if(canceled||exporting||queueRunning||sequenceLoading)throw Error('Episode saved in My projects. Export deferred.');
+      const stored=await lomSend({action:'open',project:saved.project.id});
+      await openDatabase(stored);
+      const encoded=await exportCut({source:readSequence(stored.document),kind:'sequence',title:cut.title,height:720,rate:'24'});
+      if(!encoded)status('Editable episode saved in My projects. MP4 save canceled.');
+    }finally{
+      episodeBusy=false;
+      if(!exporting)$('cancel').hidden=true;
+    }
+  }
+  const localBrowser=caps.lom&&installObjectBrowser({send:lomSend,produceEpisode,
     desktopRender:options=>desktopStage({...options,api,loadArt,prepareSceneDetail,stage,png,makeMix}),
     canEncode:caps.ffmpeg,ensureProject:()=>sequencing()?null:lomProject.flush(true),current:()=>sequencing()?lomSequence.record:lomProject.record,
     open:openDatabase,flush:flushObjects,recover:async()=>{await lomProject.recover();await lomSequence.recover();await lomSeries.recover();},validate:validateLomDocument,report,downloadFile:download,
@@ -2069,6 +2100,7 @@ async function startStudio() {
         button('Create '+roleTitle(r.speaker),'data-plan="cast-create-'+i+'"')+
         (matureRole(r)?button('Use parameterized composer (legacy)','data-plan="cast-legacy-'+i+'"'):'')+button('Import artwork or rig','data-plan="cast-import-'+i+'"'))+'</article>').join('');
     $('panel').innerHTML='<div class="production-step"><p>Next step · Scene '+(outlineIndex+1)+'</p>'+primary+'</div>'+
+      button('Nevaeh · Produce episode','data-plan="produce-episode"')+
       '<h3>Cast for this scene</h3><div class="production-cast">'+(roles||'<p>No speaking roles for this scene.</p>')+'</div>'+
       (matchingTimeline?'<h3>Scene tools</h3><div class="production-tool-list">'+(isGrannyOpening(project,outlineIndex)?button('Stage Granny’s first-scene performance','class="accent" data-plan="granny-performance"'):'')+
         button('Environment & props','data-tab="Set"')+button('Performance & rigging','data-tab="Rig"')+
@@ -2121,7 +2153,8 @@ async function startStudio() {
           '<p>'+scene.dialogue.length+' dialogue clips · '+scene.shots.length+' camera notes</p>'
         : '<p>Add an INT. or EXT. scene heading to create an outline entry.</p>')+
       '<div class="actions">'+button('Open script at scene','data-plan="focus" '+(!scene?'disabled':''))+
-      button('Refresh outline','data-plan="refresh"')+'</div>'+
+      button('Refresh outline','data-plan="refresh"')+
+      button('Nevaeh · Produce episode','data-plan="produce-episode"')+'</div>'+
       (speakers.length?'<h3>Scene casting</h3>'+casting:'')+
       '<div class="actions">'+button('Block selected scene','data-plan="block" '+(!scene?'disabled':''))+
       button('Infer blocking from action','data-plan="infer" '+(!scene?.actions.length?'disabled':''))+'</div>'+
@@ -6067,6 +6100,12 @@ async function startStudio() {
     if(exporting)return;
     if(tab!=='Plan')switchTab('Plan');
     const source=project.planning?.script ?? '';
+    if(command==='produce-episode'){
+      if(!lomProject)throw Error('Open a local Studio project first.');
+      const record=await lomProject.flush(true);
+      return produceEpisode(await lomSend({action:'intelligenceRun',project:record.id,revision:record.revision,
+        program:'Nevaeh.produceEpisode()'}));
+    }
     if(command==='advanced'||command==='workbench'){
       screenplayTools=command==='advanced';drawPlanWorkspace();drawPlanInspector();return;
     }

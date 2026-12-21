@@ -625,6 +625,9 @@ class Engine:
         action=request.get("action")
         if action in ("intelligenceRun","intelligenceHistory"):
             return lom_intelligence.action(self,request)
+        if action=="saveEpisodeCut":
+            from film.episode import save
+            return save(self,request)
         if action=="lciAuthorize":return lci_service.handle(self,request)
         if action=="lciSchema":
             return dict(definition=json.loads(lci.RAW),digest=lci.SHA)

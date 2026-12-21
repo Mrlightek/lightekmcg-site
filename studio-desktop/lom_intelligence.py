@@ -319,7 +319,13 @@ def approved(ctx, requestId):
         revision=row['revision'],requestId=requestId,credential=ctx['grant']))
 
 
-for key in ('lmmi.render','lmmi.job','lci.runApproved'):
+@capability('nevaeh.produceEpisode', 'Compile a saved screenplay, create an editable episode and render it in Studio.')
+def produce_episode(ctx):
+    from film.episode import plan
+    return plan(ctx)
+
+
+for key in ('nevaeh.produceEpisode','lmmi.render','lmmi.job','lci.runApproved'):
     DEFINITIONS[key]['scope']='savedOperation'
 
 

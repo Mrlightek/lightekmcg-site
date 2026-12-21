@@ -493,7 +493,16 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         let worker = Process()
         let stream = Pipe()
         worker.executableURL = URL(fileURLWithPath: "/usr/bin/env")
-        worker.arguments = ["python3", script.path, "--no-browser"]
+        // Finder's PATH may select Apple's older Python instead of the verified one.
+        let buildPython = Bundle.main.url(forResource: "build-python", withExtension: "txt")
+            .flatMap { try? String(contentsOf: $0, encoding: .utf8) }?
+            .trimmingCharacters(in: .newlines)
+        if let path = buildPython, path.hasPrefix("/"), FileManager.default.isExecutableFile(atPath: path) {
+            worker.executableURL = URL(fileURLWithPath: path)
+            worker.arguments = ["-E", "-B", script.path, "--no-browser"]
+        } else {
+            worker.arguments = ["python3", "-E", "-B", script.path, "--no-browser"]
+        }
         var env = ProcessInfo.processInfo.environment
         env["PATH"] = "/usr/local/bin:/usr/bin:/bin:/opt/homebrew/bin:" + (env["PATH"] ?? "")
         env.removeValue(forKey: "LIGHTEK_STORYBOARD_TOKEN")
@@ -520,7 +529,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
                     self.origin = url
                     webView.load(URLRequest(url: url))
                 } else {
-                    self.showError("Studio could not start. Install Python 3.9 or newer, then reopen the app.")
+                    self.showError("The local Studio server did not return a workspace address. Run Build-Lightek-Studio.command in Terminal to check Python and the bundled modules.")
                 }
             }
         }

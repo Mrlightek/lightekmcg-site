@@ -37,6 +37,7 @@ cp -R schemas/audio_voice "$ltk_app/Contents/Resources/schemas/"
 cp schemas/lci_schema_v1.0.0.json schemas/granny-darling.kaiso schemas/granny-spoken.kaiso schemas/granny-score.kaiso schemas/granny-production.kaiso schemas/lmmi_multimedia.json schemas/lom_realism_schema.json schemas/character_styles.json schemas/production_styles.json "$ltk_app/Contents/Resources/schemas/"
 cp lci_service.py lci_engines.py lom_lci.py lci_policy.py lom_multimedia.py lom_realism.py lom_styles.py "$ltk_app/Contents/Resources/"
 cp schemas/granny-cadence.kaiso "$ltk_app/Contents/Resources/schemas/"
+cp lom_delivery.py lom_intelligence.py lom_site_brain.py "$ltk_app/Contents/Resources/"
 cp production_shelf.py lom_stage_song.py "$ltk_app/Contents/Resources/"
 if [[ -d local-productions ]]; then
   cp -R local-productions "$ltk_app/Contents/Resources/local-productions"
@@ -110,6 +111,46 @@ for arch in "${ltk_arches[@]}"; do
     *) printf 'The Studio executable does not contain a %s slice.\n' "$arch" >&2; exit 1 ;;
   esac
 done
+# Launch only the staged runtime, with disposable user state and no source PYTHONPATH.
+ltk_home="$ltk_scratch/verify-home"
+mkdir -p "$ltk_home"
+python3 -c 'import sys
+if sys.version_info < (3, 9): sys.exit("Studio requires Python 3.9 or later")
+print(sys.executable)' > "$ltk_app/Contents/Resources/build-python.txt"
+HOME="$ltk_home" LIGHTEK_RENDER_QUEUE="$ltk_home/queue" LIGHTEK_CHUNK_DIR="$ltk_home/chunks" \
+  python3 -I - "$ltk_app/Contents/Resources" <<'PY'
+import http.client, os, pathlib, re, select, subprocess, sys
+
+root = pathlib.Path(sys.argv[1])
+index = (root / "web/index.html").read_bytes()
+if not index:
+    sys.exit("Empty Studio workspace")
+with subprocess.Popen([sys.executable, "-E", "-B", "studio.py", "--no-browser",
+                       "--workflow-store", str(pathlib.Path.home() / "workflow.sqlite3")],
+                      cwd=root, stdout=subprocess.PIPE) as worker:
+    try:
+        if not select.select([worker.stdout], [], [], 60)[0]:
+            sys.exit("Studio startup timed out")
+        line = os.read(worker.stdout.fileno(), 2048).strip()
+        match = re.fullmatch(rb"http://127[.]0[.]0[.]1:([0-9]+)/", line)
+        if not match:
+            sys.exit("Bundled Studio failed to start. Check the error above.")
+        client = http.client.HTTPConnection("127.0.0.1", int(match[1]), timeout=15)
+        client.request("GET", "/")
+        response = client.getresponse()
+        if response.status != 200 or response.read() != index:
+            sys.exit("Bundled Studio failed to serve web/index.html")
+        client.close()
+        print("Verified bundled Studio workspace with", sys.executable)
+    finally:
+        if worker.poll() is None:
+            worker.terminate()
+            try:
+                worker.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                worker.kill()
+PY
+
 codesign --force --sign - "$ltk_app"
 codesign --verify --strict "$ltk_app"
 

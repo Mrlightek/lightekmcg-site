@@ -14,6 +14,8 @@ with TemporaryDirectory() as tmp:
     (root/'catalog.json').unlink()
     assert call()==original
     code=original['film']['source'].replace('camera: 1','camera: 0')
+    assert len(original['film']['stageRigs'])==13
+    code=code.replace('return film','film.key(shot: 6, actor: .Conductor, joint: .hand_l, frame: 22, degrees: 14)\n    return film')
     revised=call('savePerformance',source=code,revision=1)
     assert revised['revision']==2 and call()['film']['source']==code
     try:call('savePerformance',revision=1,source=code)

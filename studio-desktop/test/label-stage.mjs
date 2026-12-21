@@ -14,9 +14,10 @@ const pictures=[];
 for(const id of [0,2]){
   pictures[id]=execFileSync('ffmpeg',['-v','error','-i',new URL(id+'.gif',root).pathname,'-frames:v','1','-pix_fmt','rgba','-f','rawvideo','-']);
 }
+const rigs=JSON.parse(fs.readFileSync(new URL('rigs.json',root)));
 const fixed={...film,light:0,camera:0};
-const sample=player(fixed,pictures,motion);
-const control=player({...fixed,gesture:0,articulation:0},pictures,motion);
+const sample=player(fixed,pictures,motion,rigs);
+const control=player({...fixed,gesture:0,articulation:0},pictures,motion,rigs);
 for(const [frame,x,y] of [[607,236,200],[690,300,154]]){
   const raw=sample(frame).slice(),still=control(frame);
   let moved=0;
@@ -29,3 +30,14 @@ for(const [frame,x,y] of [[607,236,200],[690,300,154]]){
   assert.deepEqual(raw,sample(frame));
   console.log('Locked camera',frame,moved,'changed pixels');
 }
+const keyed=source.replace('return film','film.key(shot: 6, actor: .Conductor, joint: .hand_l, frame: 22, degrees: 14)\n    return film');
+const keyedPlan={...compileSong(keyed,motion.length),light:0,camera:0};
+const edited=player(keyedPlan,pictures,motion,rigs)(607);
+const original=sample(607);
+assert.notDeepEqual(edited,original);
+for(let y=0;y<360;y++){
+  const row=y*640*4;
+  assert.deepEqual(edited.subarray(row+320*4,row+640*4),original.subarray(row+320*4,row+640*4));
+}
+assert.throws(()=>player(compileSong(keyed.replace('.hand_l','.missing'),motion.length),pictures,motion,rigs),/Unknown joint/);
+assert.throws(()=>compileSong(keyed.replace('frame: 22','frame: 83'),motion.length));

@@ -17,17 +17,55 @@ export async function openLabelStage(id,request,download){
   const find=q=>root.querySelector(q),code=find('textarea'),audio=find('audio'),canvas=find('canvas'),ctx=canvas.getContext('2d');
   const msg=find('[role=status]');
   code.value=film.source;audio.src=film.audio;
-  let draw,raf,last=-1;
+  const strip=document.createElement('div');
+  strip.style.cssText='display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0';
+  strip.innerHTML='<button data-prev>−1 frame</button><button data-next>+1 frame</button><label>Joint <select data-joint></select></label><label>Degrees <input data-angle type="number" min="-90" max="90" step=".5" value="0" style="width:66px"></label><button data-key>Set key</button><button data-remove>Clear key</button><small>Mouth opens from 0 to 30°. Other angles add to the performance.</small>';
+  audio.after(strip);
+  let draw,raf,last=-1,plan,shot;
+  const select=find('[data-joint]'),angle=find('[data-angle]');
+  function updateJoint(){
+    const [actor,bone]=select.value.split('.');
+    const track=plan.keys.find(a=>a.actor===actor&&a.bone===bone&&a.shot===shot);
+    angle.value=track?.values.find(v=>v[0]===last-shot.start)?.[1]??0;
+  }
+  select.onchange=updateJoint;
+  for(const [button,step] of [['prev',-1],['next',1]])find('[data-'+button+']').onclick=()=>{
+    audio.pause();audio.currentTime=Math.max(0,Math.min(film.motion.length-1,last+step)+.01)/24;
+  };
+  function editKey(remove){
+    audio.pause();
+    if(!select.value||!angle.checkValidity()||angle.value==='')return;
+    const [actor,bone]=select.value.split('.');
+    const prefix='film.key(shot: '+(plan.shots.indexOf(shot)+1)+', actor: .'+actor+', joint: .'+bone+', frame: '+(last-shot.start)+', degrees: ';
+    const lines=code.value.trim().split('\n').filter(s=>!s.trim().startsWith(prefix));
+    if(!remove)lines.splice(lines.length-2,0,'    '+prefix+Number(angle.value)+')');
+    code.value=lines.join('\n')+'\n';
+    try{apply();}catch(e){msg.textContent=e.message;}
+  }
+  find('[data-key]').onclick=()=>editKey(false);
+  find('[data-remove]').onclick=()=>editKey(true);
   function refresh(){
     const frame=Math.min(film.motion.length-1,Math.floor(audio.currentTime*24));
     if(frame!==last){
       ctx.putImageData(new ImageData(draw(frame),640,360),0,-40);
       find('output').textContent='Frame '+(frame+1)+' / '+film.motion.length;
       last=frame;
+      const current=plan.shots.find(s=>frame>=s.start&&frame<s.start+s.length);
+      if(current!==shot){
+        shot=current;const previous=select.value;
+        select.replaceChildren();
+        for(const actor of film.stageRigs[shot.index])for(const bone of actor.bones){
+          if(bone.name.startsWith('eye_'))continue;
+          const id=actor.name+'.'+bone.name;
+          select.add(new Option(id,id,false,previous===id));
+        }
+      }
+      updateJoint();
     }
   }
   function apply(){
-    draw=player(compileSong(code.value,film.motion.length),images,film.motion);
+    const next=compileSong(code.value,film.motion.length);
+    draw=player(next,images,film.motion,film.stageRigs);plan=next;
     last=-1;refresh();msg.textContent='Preview updated';
   }
   function tick(){refresh();if(!audio.paused)raf=requestAnimationFrame(tick);}

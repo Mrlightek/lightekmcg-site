@@ -164,6 +164,36 @@ def scenario(ctx, opening, impressions, cpmCents, expenses):
                 **ctx['results']['lfi.cashFlow'])
 
 
+@capability('lmmi.buildCrown', 'Create the editable Crown portrait from the Studio design recipe. No reference pixels are used.',
+            examples=dict(seed=274,key=.91,rim=.9,curl=1.0))
+def build_crown(ctx,seed,key,rim,curl):
+    from film.tool_workshop import portrait
+    return portrait(dict(seed=seed,key=key,rim=rim,curl=curl))
+
+
+@capability('lmmi.toolChain', 'Compile numbered LMMI examples into a local training plan. Numbers start at one.',
+            examples=dict(tools=[2,3,14,42,43]))
+def tool_chain(ctx,tools):
+    from film.tool_workshop import sample_chain
+    return sample_chain(tools)
+
+
+@capability('lmmi.nativeTools', 'Probe the installed native film libraries and their actual versions.')
+def native_tools(ctx):
+    import film_jobs,subprocess
+    try:
+        return film_jobs.action(ctx['engine'],dict(action='filmInventory'))
+    except (ValueError,OSError,subprocess.TimeoutExpired):
+        return dict(status='unavailable',reason='Check the Studio film runtime')
+
+
+@capability('lmmi.filmTool', 'Check a native tool or evaluate a geometry, pose or physics exercise.',
+            examples=dict(tool=1,amount=.5),requires=('lmmi.nativeTools',))
+def film_tool(ctx,tool,amount):
+    from film.tool_workshop import native_exercise
+    return native_exercise(ctx['results']['lmmi.nativeTools'].get('engines',{}),tool,amount)
+
+
 @capability('lmmi.toolLibrary', 'Discover live Kaiso operations, multimedia bindings and the material workflow.')
 def tool_library(ctx):
     from film.material_tools import library

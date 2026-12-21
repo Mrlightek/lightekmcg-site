@@ -25,6 +25,20 @@ export async function openLabelStage(id,request,download,addChibi){
   code.value=film.source;audio.src=film.audio;
   const still=document.createElement('p');
   still.innerHTML='<label>Reference <select data-reference></select></label> <button data-look>Open look</button> <button data-new-look>New reference</button>';
+  const tools=document.createElement('button');
+  tools.textContent='Tool library & Crown';tools.dataset.workshop='';still.append(' ',tools);
+  tools.onclick=async()=>{
+    audio.pause();tools.disabled=true;
+    try{
+      const {openTools}=await import('./tool-workshop.mjs');
+      const call=async(action,options={})=>{
+        const reply=await request({action,id,revision,...options});
+        if(reply.revision)revision=reply.revision;
+        return reply;
+      };
+      openTools({host:root,call,film,guide:await call('toolGuide'),add:addChibi,close:()=>find('[data-close]').click()});
+    }catch(e){msg.textContent=e.message;}finally{tools.disabled=false;}
+  };
   const refs=still.querySelector('select');
   function populate(){
     refs.replaceChildren(new Option('Current shot',''));

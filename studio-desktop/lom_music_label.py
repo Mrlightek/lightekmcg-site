@@ -23,6 +23,48 @@ def act(request,path=None):
     lom.require(type(request) is dict,"Invalid label request.")
     engine=lom.Engine(path)
     action=request.get("action")
+    if action=='toolScenes':
+        return dict(scenes=[r for r in engine.action(dict(action='list'))['projects'] if r['kind']=='Studio.Project'])
+    if action in ('toolEvaluate','toolCopy'):
+        from film.tool_workshop import scene_recipe
+        return scene_recipe(engine,request)
+    if action=='toolHome':
+        key=identifier('university-workshop')
+        with engine.connect(True) as db:
+            if not db.execute('SELECT 1 FROM projects WHERE id=?',(key,)).fetchone():
+                engine.create(db,dict(format='lightek.sequence',title='Lightek University · Studio recipes',
+                                   version=1,clips=[]),'Create University practice workspace',ident=key)
+            row=engine.project(db,key)
+            return dict(revision=row['revision'],film=engine.materialize(db,row))
+    if action in ('toolGuide','toolPreview','toolSave','toolRun'):
+        import json
+        from film.tool_workshop import guide,compile_steps,portrait,NATIVE
+        from film.material_tools import library
+        key=identifier('university-workshop' if request.get('workspace')=='university' else 'empire-stage')
+        if action=='toolGuide':
+            return dict(bindings=guide(),library=library(),native=[(k,*v) for k,v in NATIVE.items()])
+        if action=='toolRun':
+            from lom_intelligence import parse
+            program=request.get('program')
+            lom.require(type(program) is str and len(program)<=4096,'Choose a workshop program')
+            selector,_=parse(program)
+            lom.require(selector in ('lmmi.buildCrown','lmmi.toolChain','lmmi.nativeTools','lmmi.filmTool'),'Choose a workshop program')
+            return engine.action(dict(action='intelligenceRun',program=program,project=key,revision=request.get('revision')))
+        steps=request.get('steps',[])
+        lom.require(type(steps) is list and len(json.dumps(steps))<64000,'Invalid tool chain')
+        plan=compile_steps(steps) if steps else None
+        if action=='toolPreview':
+            return dict(plan=plan)
+        controls=portrait(request['portrait']) if 'portrait' in request else None
+        lom.require(steps or controls,'Choose a portrait or recipe')
+        with engine.connect(True) as db:
+            row=engine.project(db,key)
+            engine.expected(row,request.get('revision'))
+            doc=engine.materialize(db,row)
+            if controls:doc['crownPortrait']=controls
+            if steps:doc['workshopSteps']=steps
+            saved=engine.save(db,row,doc,'Save Studio workshop recipe')
+            return dict(revision=saved['revision'])
     lom.require(action in ("list","get","save","performance","savePerformance","printPerformance","lookStudy"),"Unknown music label operation.")
     if action=='printPerformance':
         import tempfile

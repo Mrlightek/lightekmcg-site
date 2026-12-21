@@ -19,7 +19,7 @@ const tier=score=>score>=95?'Ivy Distinction':score>=80?'Proficient':score>=60?'
 const button=(action,label,attrs='')=>`<button type="button" data-university="${action}" ${attrs}>${label}</button>`;
 const pendingDigest=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value)?'sha256:'+value:'Awaiting review';
 
-export function mountUniversity(root,{request,capture,download}) {
+export function mountUniversity(root,{request,capture,download,workshop}) {
   let tracks=[], course='graphics', assessment, candidate='creator', state, shot, progress;
   let busy=false, message='', failure=false, refocus, pendingFocus, draftBranch='', sampleRole='foreground';
   let comparison='split',split=50, telemetryOpen=false, showingBridge=false, bridgeRecords={};
@@ -272,7 +272,7 @@ export function mountUniversity(root,{request,capture,download}) {
     const action=active?.university, item=active?.value;
     root.innerHTML=`<header class="uc-header"><div class="uc-identity"><span aria-hidden="true" class="uc-monogram">LU</span>
       <div><h1>Lightek University</h1><p>Creative Conservatory</p></div></div>
-      ${button('close','Back to Studio')}</header>
+      ${workshop?button('tools','Studio tool library'):''} ${button('close','Back to Studio')}</header>
       <p class="uc-status ${failure?'is-error':''}" role="status">${escape(busy?'Working…':message)}</p>`;
     if(!tracks.length){
       if(!busy)root.insertAdjacentHTML('beforeend',button('retry','Retry'));
@@ -387,6 +387,7 @@ export function mountUniversity(root,{request,capture,download}) {
   root.addEventListener('click',event=>{
     const control=event.target.closest('button'),action=control?.dataset.university;
     if(action==='close'){close();return;}
+    if(action==='tools'&&workshop){workshop(close).catch(e=>{alert(e.message);paint();});return;}
     if(busy)return;
     if(event.target.matches('.uc-monitor canvas')&&course==='graphics'&&!isEngine()&&shot?.preview){
       const rect=event.target.getBoundingClientRect(), w=shot.preview.width, h=shot.preview.height;

@@ -5563,7 +5563,17 @@ async function startStudio() {
       stop();
       universityWorkspace??=await import('./university-workspace.mjs').then(({mountUniversity})=>mountUniversity(
         $('university-workspace'),{request:async(name,data={})=>(await api('university/'+name,JSON.stringify(data))).json(),
-          capture:captureUniversityShot,download}));
+          capture:captureUniversityShot,download,workshop:async close=>{
+            const {openTools}=await import('./tool-workshop.mjs');
+            const home=await labelRequest({action:'toolHome'});
+            let revision=home.revision;
+            const call=async(action,options={})=>{
+              const response=await labelRequest({action,workspace:'university',revision,...options});
+              if(response.revision)revision=response.revision;
+              return response;
+            };
+            openTools({host:document.body,film:home.film,call,add:addChibi,close,guide:await call('toolGuide')});
+          }}));
       universityWorkspace.open();
       return;
     }

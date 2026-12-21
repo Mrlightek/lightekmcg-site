@@ -21,9 +21,9 @@
       "version": "1.14.0"
     },
     "png-delivery": {
-      "archive": "png-delivery-1.2.0.zip",
-      "sha256": "70687ca104921e491befc2b3ccfbf211e6e010d6bac936688e3aac3b267a3c23",
-      "version": "1.2.0"
+      "archive": "png-delivery-1.2.1.zip",
+      "sha256": "41b447ef83b2da62483daf37b38da1847be1ee43bb07dac3a98c0b5e6c664032",
+      "version": "1.2.1"
     },
     "raster": {
       "archive": "raster-1.0.0.zip",

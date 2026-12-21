@@ -1,0 +1,36 @@
+name: Studio integration editing
+on:
+  push:
+    branches: [integration/studio-product-reset]
+    paths:
+      - 'studio-desktop/**'
+      - '.github/workflows/studio-integration.yml'
+permissions:
+  contents: read
+jobs:
+  granny:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: studio-desktop
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install browser test dependencies
+        run: |
+          npm install --prefix "$RUNNER_TEMP/ui" --ignore-scripts --no-audit --no-fund playwright@1.55.1
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install numpy pillow scipy jsonschema
+      - name: Edit Granny and reopen the exported LOM project
+        run: |
+          source "$RUNNER_TEMP/venv/bin/activate"
+          export LIGHTEK_OBJECT_DB="$RUNNER_TEMP/ui.sqlite"
+          export NODE_PATH="$RUNNER_TEMP/ui/node_modules"
+          export LTK_CHROMIUM="$(command -v google-chrome)"
+          python studio.py --no-browser --port 8796 &
+          pid=$!
+          trap 'kill "$pid" || true' EXIT
+          curl --retry 15 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8796/ >/dev/null
+          node test/artistry-workflow.cjs

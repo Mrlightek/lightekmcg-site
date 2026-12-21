@@ -2,12 +2,12 @@ name: Studio desktop Intel Mac build
 
 on:
   pull_request:
-    branches: [studio/standalone-desktop]
+    branches: [develop, studio/standalone-desktop]
     paths:
       - 'studio-desktop/**'
       - '.github/workflows/studio-desktop-macos.yml'
   push:
-    branches: [integration/studio-product-reset, studio/standalone-desktop]
+    branches: [develop, integration/studio-product-reset, studio/standalone-desktop]
     paths:
       - 'studio-desktop/**'
       - '.github/workflows/studio-desktop-macos.yml'

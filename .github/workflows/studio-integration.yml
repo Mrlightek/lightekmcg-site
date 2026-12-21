@@ -1,7 +1,7 @@
 name: Studio integration editing
 on:
   push:
-    branches: [integration/studio-product-reset]
+    branches: [develop, integration/studio-product-reset]
     paths:
       - 'studio-desktop/**'
       - '.github/workflows/studio-integration.yml'

@@ -40,4 +40,7 @@ if __name__=='__main__':
         if key=='solo' and 10<i+2<35:key='downbeat'
         target=', toward: .'+links[key] if key in links else ''
         src.append(f'    film.shot(rig: .{key}, frames: {c["frames"]}, push: {[.12,-.09,.055,.16][i%4]}{target})')
+    for shot,actor,joint,keys in json.loads((folder/'direction.json').read_text()):
+        for frame,degrees in keys:
+            src.append(f'    film.key(shot: {shot}, actor: .{actor}, joint: .{joint}, frame: {frame}, degrees: {degrees})')
     (folder/'Empire.kaiso').write_text('\n'.join(src+['    return film','}'])+'\n')

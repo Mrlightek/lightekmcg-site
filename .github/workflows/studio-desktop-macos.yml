@@ -7,7 +7,7 @@ on:
       - 'studio-desktop/**'
       - '.github/workflows/studio-desktop-macos.yml'
   push:
-    branches: [studio/standalone-desktop]
+    branches: [integration/studio-product-reset, studio/standalone-desktop]
     paths:
       - 'studio-desktop/**'
       - '.github/workflows/studio-desktop-macos.yml'

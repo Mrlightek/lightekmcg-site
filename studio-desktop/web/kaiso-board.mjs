@@ -166,6 +166,37 @@ export function mountBoard(host,{help,pin,fresh,read,preview,el,btn,report,focus
       const w=plan.workspace;
       if(w)readings.append(el('small',w.phase+' · '+w.review+' · '+w.currency+' '+plan.costPerFrame.toFixed(2)+' per frame · priority '+plan.priority));
       readings.append(stats);
+      if(registry.ProductionIntelligence){
+        const inspect=el('button','Review mix and audition stems');
+        inspect.type='button';
+        const panel=el('section');
+        readings.append(inspect,panel);
+        inspect.onclick=async()=>{
+          inspect.disabled=true;
+          panel.replaceChildren(el('small','Measuring mix…'));
+          try{
+            const {performanceStems,wav}=await import('./sound.mjs');
+            const tracks=await performanceStems(doc);
+            if(generation!==revision)return;
+            const {lufs,peak,warnings}=tracks.report;
+            panel.replaceChildren(el('small',lufs.toFixed(1)+' LUFS · estimated '+peak.toFixed(2)+' dBTP · '+
+              (warnings.join(' · ')||'Within mix limits')));
+            for(const [name,key] of [['Full mix','mix'],['Timed dialogue','dialogue'],['Ducked backing','backing']]){
+              const audio=el('audio'),url=URL.createObjectURL(wav(tracks[key]));
+              audio.src=url;audio.controls=true;audio.setAttribute('aria-label',name);
+              panel.append(el('small',name),audio);
+              const dispose=new MutationObserver(()=>{
+                if(!monitor.contains(audio)||!monitor.isConnected){
+                  audio.pause();URL.revokeObjectURL(url);dispose.disconnect();
+                }
+              });
+              dispose.observe(document.body,{subtree:true,childList:true});
+            }
+          }catch(error){
+            panel.replaceChildren(el('small',error.message));inspect.disabled=false;
+          }
+        };
+      }
       if(registry.GlottalPhonationModel){
         const {renderVoice}=await import('./lmmi-voice.mjs');
         const {wav}=await import('./sound.mjs');
@@ -213,6 +244,7 @@ export function mountBoard(host,{help,pin,fresh,read,preview,el,btn,report,focus
         const metrics=canvas.lmmiMetrics;
         stats.textContent='Source '+state.time.toFixed(3)+' s · '+state.signal+
           (metrics?' · mean luma '+metrics.luma.toFixed(3):'')+
+          (metrics?.review?' · '+metrics.correctionEV.toFixed(2)+' EV · '+metrics.review:'')+
           (metrics?.metric?' · '+metrics.metric+' '+(typeof metrics.result==='number'?metrics.result.toFixed(4):metrics.result??'perfect match'):'');
       }
       if(rows.length)frameStage(doc.stage3d,state.time,(_s,_d,v)=>rows[index++].textContent=v.toFixed(3));

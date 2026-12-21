@@ -70,13 +70,14 @@ export function exposure(data,settings){
   return limit(Math.log2(settings.targetLuma/mean),-settings.maxStops,settings.maxStops);
 }
 
-export function master(samples,settings){
+export function master(samples,settings,onGain){
   if(!settings||!samples.length)return samples;
   let power=0,peak=0;
   for(const x of samples){power+=x*x;peak=Math.max(peak,Math.abs(x));}
   if(!peak)return samples;
   const gain=Math.min(dbGain(6),dbGain(settings.targetRms)/Math.sqrt(power/samples.length),
     dbGain(settings.ceiling)/peak);
+  onGain?.(gain);
   for(let i=0;i<samples.length;i++)samples[i]*=gain;
   return samples;
 }

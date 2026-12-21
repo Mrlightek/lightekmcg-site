@@ -1,6 +1,7 @@
+import {rhythm,gesture} from './lmmi-performance.mjs';
 import {musical,visual,exposure,master as masterMix} from './lmmi-intelligence.mjs';
 import {dialoguePose} from './lmmi-face.mjs';
-import {mixVoices} from './lmmi-voice.mjs';
+import {mixVoices,measure} from './lmmi-voice.mjs';
 import {frameStage} from './frame-links.mjs';
 import {renderSampleNote} from './instrument-library.mjs';
 // Stateless evaluation: seek, preview and offline delivery use the same clock.
@@ -12,7 +13,7 @@ const last=a=>a?.[a.length-1];
 export function catalog(doc){
   const groups=Object.create(null);
   // Existing projects kept 1.0 and 1.1 plans as inert metadata.
-  if(doc.lmmi&&!['lmmi.multimedia/1.2','lmmi.multimedia/1.3','lmmi.multimedia/1.4','lmmi.multimedia/1.5','lmmi.multimedia/1.6'].includes(doc.lmmi.schema))return groups;
+  if(doc.lmmi&&!['lmmi.multimedia/1.2','lmmi.multimedia/1.3','lmmi.multimedia/1.4','lmmi.multimedia/1.5','lmmi.multimedia/1.6','lmmi.multimedia/1.7'].includes(doc.lmmi.schema))return groups;
   for(const row of doc.lmmi?.specifications??[]){
     const kind=row.kind.slice(5);
     (groups[kind]??=[]).push({...row.values,id:row.id});
@@ -140,7 +141,8 @@ export function evaluate(doc,at){
     });
   }
   if(world&&g.GlottalPhonationModel)world.objects=world.objects.map(o=>
-    dialoguePose(o,g.GlottalPhonationModel,doc.lmmiTakes,t));
+    gesture(dialoguePose(o,g.GlottalPhonationModel,doc.lmmiTakes,t),
+      g.GlottalPhonationModel,doc.lmmiTakes,t,last(g.VisualIntelligence)?.followThrough));
   const shots=doc.shots.map(s=>{
     let camera=s.camera3d;
     if(shot&&camera){
@@ -315,7 +317,7 @@ export function events(doc){
   return result.sort((a,b)=>a.start-b.start);
 }
 
-export function processAudio(doc,output,rate,bank){
+export function processAudio(doc,output,rate,bank,tracks){
   if(!doc.lmmi)return output;
   const g=catalog(doc);
   if(!Object.keys(g).length)return output;
@@ -349,13 +351,42 @@ export function processAudio(doc,output,rate,bank){
       output[start+k]+=value*env*n.velocity*doc.musicGain*.26*Math.exp(-(2.4+variant*.04)*t);
     }
   }
-  mixVoices(doc,g,output,rate);
+  rhythm(output,rate,doc,g);
+  const bed=tracks?output.slice():null;
+  mixVoices(doc,g,output,rate,bed);
   const policy=last(g.ProductionIntelligence);
-  if(!g.Edit&&!g.BroadcastGraph)return masterMix(output,policy);
-  const mixed=new Float32Array(output.length);
-  for(let i=0;i<mixed.length;i++){
-    const state=clock(g,i/rate),p=state.time*rate,k=Math.floor(p);
-    if(state.signal!=='hold')mixed[i]=((output[k]??0)*(1-fract(p))+(output[k+1]??0)*fract(p))*state.fade;
+  const mixed=g.Edit||g.BroadcastGraph?new Float32Array(output.length):output;
+  const backing=tracks?new Float32Array(output.length):null;
+  if(mixed!==output){
+    for(let i=0;i<mixed.length;i++){
+      const state=clock(g,i/rate),p=state.time*rate,k=Math.floor(p);
+      if(state.signal==='hold')continue;
+      const a=(1-fract(p))*state.fade,b=fract(p)*state.fade;
+      mixed[i]=(output[k]??0)*a+(output[k+1]??0)*b;
+      if(bed)backing[i]=(bed[k]??0)*a+(bed[k+1]??0)*b;
+    }
+  }else if(bed)backing.set(bed);
+  let gain=1;
+  if(policy?.levelMode==='loudness'){
+    if(rate!==48000)throw Error('Use 48 kHz for gated loudness mastering.');
+    const m=measure(mixed,mixed,rate);
+    gain=10**(Math.min(6,policy.targetLufs-m.loudnessLufs,policy.ceiling-m.truePeakDbtp)/20);
+    for(let i=0;i<mixed.length;i++)mixed[i]*=gain;
+  }else masterMix(mixed,policy,value=>{gain=value;});
+  if(tracks){
+    const dialogue=new Float32Array(mixed.length);
+    for(let i=0;i<mixed.length;i++){
+      backing[i]*=gain;
+      dialogue[i]=mixed[i]-backing[i];
+    }
+    const report=measure(mixed,mixed,rate);
+    const warnings=[];
+    if(report.truePeakDbtp>(policy?.ceiling??0)+.01)warnings.push('Peak above ceiling');
+    if(policy?.levelMode==='loudness'&&Math.abs(policy.targetLufs-report.loudnessLufs)>1)
+      warnings.push('Check loudness target and peak headroom');
+    if(!mixed.some(x=>Math.abs(x)>.0001))warnings.push('Silent mix');
+    if([backing,dialogue].some(stem=>stem.some(x=>Math.abs(x)>1)))warnings.push('Stem overload');
+    Object.assign(tracks,{backing,dialogue,mix:mixed,report:{lufs:report.loudnessLufs,peak:report.truePeakDbtp,gain,warnings}});
   }
-  return masterMix(mixed,policy);
+  return mixed;
 }

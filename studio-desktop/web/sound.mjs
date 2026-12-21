@@ -242,7 +242,15 @@ async function mixRenderedAudio(output,project){
   }
 }
 
-async function mixSamples(project,includeGuardian=true) {
+export async function performanceStems(project){
+  if(!project.lmmi||guardianAudio(project))throw Error('Use a mono LMMI scene to print stems.');
+  const tracks={};
+  await mixSamples(project,true,tracks);
+  if(!tracks.mix)throw Error('No active LMMI operations.');
+  return tracks;
+}
+
+async function mixSamples(project,includeGuardian=true,tracks) {
   const output=new Float32Array(Math.round(project.duration*sampleRate));
   let bank;
   if(project.music){
@@ -281,8 +289,18 @@ async function mixSamples(project,includeGuardian=true) {
       output[offset+i]+=rumble*storm.strength/100*Math.min(1,t*60)*Math.exp(-t*2.2);
     }
   }
+  const bound=new Map();
+  for(const row of project.lmmi?.specifications??[]){
+    if(row.kind!=='LMMI.GlottalPhonationModel'||row.values.text==='…')continue;
+    const record=project.lmmiTakes?.[row.id];
+    if(record?.lineId&&record.lineId===row.values.recordedLine)bound.set(record.lineId,record.voice);
+  }
   for(const line of project.lines) {
     const take=activeTake(line);
+    if(bound.has(line.id)){
+      if(bound.get(line.id)!==take?.id)throw Error('Reapply the LMMI recording after changing active takes.');
+      continue;
+    }
     if(!take) continue;
     const audio=await decode(take.audio);
     const gain=.84*(line.level ?? 1)/audio.numberOfChannels, offset=Math.round(line.start*sampleRate);
@@ -293,7 +311,7 @@ async function mixSamples(project,includeGuardian=true) {
     }
   }
   await mixRenderedAudio(output,project);
-  return processAudio(project,output,sampleRate,bank);
+  return processAudio(project,output,sampleRate,bank,tracks);
 }
 
 // Preserve recorded cue stereo in the single-scene preview and export. Existing

@@ -48,23 +48,23 @@ def run(folder):
         'SeparationResult':dict(timeFreqMask=[1,1,.92,.8]),
         'AudioRestoration':dict(declipThreshold=.94),
         'AudioQualityReport':dict(loudnessLufs=-18),
-        'VocalIntelligence':dict(expression=0.45),
-        'AcousticIntelligence':dict(highPass=75),
-        'MusicalIntelligence':dict(bass=0.48),
-        'VisualIntelligence':dict(push=0.07),
-        'ProductionIntelligence':dict(targetRms=-19),
+        'VocalIntelligence':dict(expression=0.45,melody=[55,52,55,57,55,52,55,52,50,52,50,48]),
+        'AcousticIntelligence':dict(highPass=75,noiseReduction=.3),
+        'MusicalIntelligence':dict(bass=0.48,percussion=.42),
+        'VisualIntelligence':dict(push=0.07,followThrough=.7),
+        'ProductionIntelligence':dict(targetRms=-19,levelMode='loudness',targetLufs=-18),
         'Master':dict(sequenceId='sequence',bitrate=3200)}
     assert set(TYPES)=={'LMMI.'+name for name in spec}
     nodes=[dict(id='base',type='Project.Source',params=dict(project=original['id'],commit=original['head']),inputs={})]
     for kind,params in spec.items():
         nodes.append(dict(id=kind[0].lower()+kind[1:],type='LMMI.'+kind,params=params,inputs=dict(project=nodes[-1]['id'])))
-    nodes.append(dict(id='film',type='Production.Output',params=dict(title='A Familiar Tune · Production intelligence'),inputs=dict(scene=nodes[-1]['id'])))
+    nodes.append(dict(id='film',type='Production.Output',params=dict(title='A Familiar Tune · Veranda performance'),inputs=dict(scene=nodes[-1]['id'])))
     graph=dict(version=1,name='GrannyProduction',nodes=nodes,output='film')
     help=call('kaisoHelp')
     subprocess.run(['node','test/board-parity.mjs'],input=json.dumps(dict(help=help,graph=graph,graphs=[graph])).encode(),check=True)
     source=call('syncKaiso',graph=graph)['program']
     assert call('syncKaiso',program=source)['graph']==graph
-    assert source==Path('schemas/granny-intelligence.kaiso').read_text().replace('@revision@',original['head'])
+    assert source==Path('schemas/granny-veranda-mix.kaiso').read_text().replace('@revision@',original['head'])
     (folder/'Granny.kaiso').write_text(source)
     preview=call('previewProgram',mode='new',program=source)
     saved=call('applyProgram',mode='new',program=source,receipt=preview['receipt'])['project']

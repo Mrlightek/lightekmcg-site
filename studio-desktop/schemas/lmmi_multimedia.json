@@ -1,5 +1,5 @@
 {
-  "schema": "lmmi.multimedia/1.6",
+  "schema": "lmmi.multimedia/1.7",
   "origin": "lmmi_schema_package@1.0.0",
   "rangePolicy": "Studio authoring limits, not physical or genre constraints",
   "objects": {
@@ -2517,6 +2517,14 @@
           "control": "decimal",
           "min": 0,
           "max": 90
+        },
+        "recordedLine": {
+          "type": "string",
+          "default": "synthesis",
+          "note": "Use synthesis or a project dialogue line ID with an authorized active mono WAV and mouth cues",
+          "animatable": false,
+          "control": "text",
+          "evaluation": "project"
         }
       },
       "adapter": null,
@@ -2910,6 +2918,14 @@
           "note": "Blend low midrange body",
           "control": "decimal",
           "evaluation": "project"
+        },
+        "melody": {
+          "type": "list",
+          "default": [],
+          "note": "MIDI notes 36–84 per vowel in singing mode. Requires aligned speech.",
+          "animatable": false,
+          "control": "list",
+          "evaluation": "project"
         }
       },
       "adapter": null,
@@ -2952,6 +2968,17 @@
           "note": "Maximum music reduction during speech",
           "control": "decimal",
           "evaluation": "project"
+        },
+        "noiseReduction": {
+          "type": "float",
+          "default": 0,
+          "min": 0,
+          "max": 1,
+          "unit": "ratio",
+          "note": "Adaptive spectral suppression of stationary background noise",
+          "animatable": false,
+          "control": "decimal",
+          "evaluation": "project"
         }
       },
       "adapter": null,
@@ -2983,6 +3010,17 @@
           "note": "Offbeat chord response velocity",
           "control": "decimal",
           "evaluation": "project"
+        },
+        "percussion": {
+          "type": "float",
+          "default": 0,
+          "min": 0,
+          "max": 1,
+          "unit": "ratio",
+          "note": "Genre and meter driven percussion level",
+          "animatable": false,
+          "control": "decimal",
+          "evaluation": "project"
         }
       },
       "adapter": null,
@@ -3012,6 +3050,17 @@
           "unit": "percent",
           "animatable": false,
           "note": "Peak rim gain added to the stage",
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "followThrough": {
+          "type": "float",
+          "default": 0,
+          "min": 0,
+          "max": 1,
+          "unit": "ratio",
+          "note": "Phrase gestures and damped accessory motion",
+          "animatable": false,
           "control": "decimal",
           "evaluation": "project"
         }
@@ -3065,6 +3114,29 @@
           "unit": "EV",
           "animatable": false,
           "note": "Maximum automatic exposure correction",
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "levelMode": {
+          "type": "enum",
+          "enum": [
+            "rms",
+            "loudness"
+          ],
+          "default": "rms",
+          "note": "Choose RMS or gated loudness with estimated intersample peak control",
+          "animatable": false,
+          "control": "select",
+          "evaluation": "project"
+        },
+        "targetLufs": {
+          "type": "float",
+          "default": -18,
+          "min": -36,
+          "max": -12,
+          "unit": "LUFS",
+          "note": "Gated loudness target for loudness mode",
+          "animatable": false,
           "control": "decimal",
           "evaluation": "project"
         }

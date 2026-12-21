@@ -8,7 +8,7 @@ from production_shelf import VERANDA
 folder=Path(sys.argv[1])
 folder.mkdir(exist_ok=True,parents=True)
 engine=Engine(folder/'review.sqlite')
-key=next(k for k,v in VERANDA.items() if v=='intelligence')
+key=next(k for k,v in VERANDA.items() if v=='performance_mix')
 record=engine.action(dict(action='openOriginal',id=key))['project']
 job=engine.action(dict(action='filmStart',project=key,revision=record['revision'],provider='stage',mode='clip',time=2))
 def call(action,**kwargs):

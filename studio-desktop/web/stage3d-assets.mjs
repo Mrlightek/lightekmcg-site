@@ -313,7 +313,7 @@ export function poseRig(rig,clip,time,pose,poses,morphWeights={},ik=[],yaws,blen
     const activeMorphs=(part.morphs??[]).filter(target=>morphWeights[target.name]>0);
     const lips=rig.nodes[part.node].name?.startsWith('Lip ')&&morphWeights.mouth;
     const points=part.points.map((vertex,i)=>{
-      const point=activeMorphs.reduce((p,target)=>p.map((n,axis)=>n+target.deltas[i][axis]*morphWeights[target.name]),vertex);
+      const point=activeMorphs.reduce((p,target)=>p.map((n,axis)=>n+target.deltas[i][axis]*morphWeights[target.name]),lips?vertex.slice():vertex);
       if(lips){
         const {round,spread,seal}=lips;
         const x=point[0]+.0028,u=Math.min(1,Math.abs(x)/.076),w=1-u*u;

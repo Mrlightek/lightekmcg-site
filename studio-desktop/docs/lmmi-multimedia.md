@@ -1,4 +1,4 @@
-# LMMI multimedia registry 1.6
+# LMMI multimedia registry 1.7
 
 Studio reads the registry from schemas/lmmi_multimedia.json. LOM stores the versioned definition and field rows in lom_schemas and lom_properties. An existing LOM database receives these rows when it opens. The lmmiSchema action returns the definition and digest. Change the schema version before changing published definitions and supply a reader migration for existing plans.
 
@@ -106,3 +106,14 @@ The five optional nodes share the existing per-scene specification store. The la
 - `lmmiProductionIntelligence` measures the mix after retiming, caps gain increases at 6 dB and prioritizes sample peak safety over target RMS. The frame evaluator bounds exposure compensation and records residual luma error in metrics.json. A deviation larger than 0.12 flags a frame for review. This measures the pre-overlay image and the pre-encode mix. It does not certify perceived quality or encoded true peaks.
 
 Run `bash test/lmmi-suite.sh` on the Linux development host with the dependencies specified in the Studio integration workflow. For a retained render use `PYTHONPATH=. python3 test/lmmi-render.py "$folder"` with a fresh folder.
+
+## Veranda performance in 1.7
+
+Create a variation of **Granny · A Familiar Tune · Veranda performance**. In the Kaiso composition preview choose **Review mix and audition stems**. Timed dialogue and backing sum to the scene mix before WAV quantization. The dialogue bus contains LMMI cues. Other sounds including unbound timeline lines remain in the backing. This is source routing, so it cannot recover isolated singers from an imported mixed recording.
+
+- For a recorded performance, use an authorized active mono PCM16 WAV with aligned A–H/X mouth cues in the same project's Dialogue timeline. Set GlottalPhonationModel.recordedLine to its line ID, use exactly the line text and set the cue start. The cue owns timing and processing, bypassing the original line during the mix. Reapply after changing the take or cues. A review-only handoff cannot be bound. The recording is used as supplied without learning the speaker's identity.
+- For a melody variation, change GlottalPhonationModel.delivery to .singing. Edit VocalIntelligence.melody as MIDI pitches 36–84, one per vowel. Periodic vowel segments are retuned with pitch-synchronous overlap-add. Extra vowels retain their pitch. The take and mouth clock keep their duration. This cannot sustain a syllable past its source duration. Test the solo before accepting a take.
+- AcousticIntelligence.noiseReduction estimates stationary noise from the quietest active windows of the cue. MusicalIntelligence.percussion adds meter-locked drum and shaker layers. VisualIntelligence.followThrough adds analytic damped head, chest and accessory rolls on compatible named joints.
+- ProductionIntelligence.levelMode defaults to .rms. Choose .loudness for gated 48 kHz measurement with a 6 dB gain increase limit and estimated intersample ceiling. Inspect the printed mix and frame metrics. These estimates are not a broadcast certification.
+
+The original 1.6 production remains available. Existing revisions retain their stored data. The next specification edit upgrades the group with inactive defaults.

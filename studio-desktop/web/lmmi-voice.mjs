@@ -1,3 +1,4 @@
+import {vowelMelody} from './lmmi-performance.mjs';
 import {vocal,acoustic} from './lmmi-intelligence.mjs';
 // Dry dialogue is revision-owned. All DSP runs locally at the mixer clock.
 import {fft} from './music-extraction.mjs';
@@ -33,6 +34,25 @@ export function spectral(input,rate,room,tract,sep,voice){
     });
     return amp(Math.max(-20,Math.min(12,response)));
   });
+  const reduction=voice.noiseReduction??0;
+  const floor=new Float64Array(n),maskGain=new Float64Array(n).fill(1);
+  if(reduction){
+    // Estimate persistent noise from quiet, non-silent source windows.
+    const levels=[];
+    for(let i=0;i+n<=input.length;i+=hop){
+      let energy=0;
+      for(let j=0;j<n;j++)energy+=input[i+j]**2;
+      if(energy>1e-8)levels.push({i,energy});
+    }
+    levels.sort((a,b)=>a.energy-b.energy);
+    const quiet=levels.slice(0,Math.min(64,Math.ceil(levels.length*.12)));
+    for(const {i} of quiet){
+      im.fill(0);
+      for(let j=0;j<n;j++)re[j]=input[i+j]*window[j];
+      fft(re,im);
+      for(let j=0;j<n;j++)floor[j]+=(re[j]**2+im[j]**2)/quiet.length;
+    }
+  }
   for(let start=-hop;start<input.length;start+=hop){
     im.fill(0);
     for(let i=0;i<n;i++)re[i]=(input[start+i]??0)*window[i];
@@ -45,7 +65,11 @@ export function spectral(input,rate,room,tract,sep,voice){
       const magnitude=Math.hypot(re[i],im[i]);
       centroid+=f*magnitude;total+=magnitude;
 
-      re[i]*=g;im[i]*=g;
+      if(reduction){
+        const target=1-reduction*floor[i]/(floor[i]+magnitude*magnitude+1e-12);
+        maskGain[i]+=(target-maskGain[i])*(target>maskGain[i]?.8:.22);
+      }
+      re[i]*=g*maskGain[i];im[i]*=g*maskGain[i];
     }
     fft(re,im,true);
     for(let i=Math.max(0,-start);i<n&&start+i<input.length;i++)output[start+i]+=re[i]*window[i];
@@ -148,14 +172,17 @@ export function renderVoice(take,cue,g,rate=48000){
   if(!(take.rate>=8000&&take.rate<=192000)||take.pcm.length>31000000)throw Error('Invalid dialogue take');
   const bytes=atob(take.pcm);
   if(bytes.length%2||bytes.length>take.rate*120)throw Error('Invalid dialogue duration');
-  const raw=Float32Array.from({length:bytes.length/2},(_,i)=>
+  let raw=Float32Array.from({length:bytes.length/2},(_,i)=>
     ((bytes.charCodeAt(i*2)|bytes.charCodeAt(i*2+1)<<8)<<16>>16)/32768);
   const song=cue.delivery==='singing'?last(g.SingingPerformance):null;
-  const voice={...cue,...song},room=last(g.RoomEnvironment),restore=last(g.AudioRestoration);
+  const voice={...cue,...song,noiseReduction:last(g.AcousticIntelligence)?.noiseReduction},room=last(g.RoomEnvironment),restore=last(g.AudioRestoration);
   const analysis=last(g.SignalAnalysis),qa=last(g.AudioQualityReport);
   const repaired=restore?repair(raw,restore.declipThreshold):0;
   // Relative register around the stock higher voice. Preserve the provider's intonation.
-  const directed=Boolean(take.phones)&&!song;
+  const notes=last(g.VocalIntelligence)?.melody;
+  const melodic=song&&notes?.length;
+  if(melodic)raw=vowelMelody(raw,take,notes,song);
+  const directed=Boolean(take.phones)&&(!song||melodic);
   const step=directed?take.rate/rate:take.rate/rate*Math.max(.65,Math.min(1.6,(voice.f0Hz/185)**.55));
   const source=new Float32Array(Math.ceil(raw.length/step)+Math.round(.35*rate));
   let seed=101,position=0;
@@ -211,7 +238,7 @@ export function renderVoice(take,cue,g,rate=48000){
   return {output,report};
 }
 
-export function mixVoices(doc,g,output,rate){
+export function mixVoices(doc,g,output,rate,bedTrack){
   for(const cue of g.GlottalPhonationModel??[]){
     if(cue.text==='…')continue;
     const start=Math.round(cue.start*rate);
@@ -227,6 +254,7 @@ export function mixVoices(doc,g,output,rate){
         envelope+=(level-envelope)*(level>envelope?attack:release);
         bed=amp(-sidechain.duckDb*envelope*duck);
       }
+      if(bedTrack)bedTrack[start+i]*=bed;
       const mix=line[i]+output[start+i]*bed;
       output[start+i]=g.ProductionIntelligence?mix:Math.max(-1,Math.min(1,mix));
     }

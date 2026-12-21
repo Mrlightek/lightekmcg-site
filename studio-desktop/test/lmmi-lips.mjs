@@ -27,6 +27,11 @@ for(const phone of ['uw','aa','m','iy']){
   const time=byPhone[phone];
   const o=evaluate(doc,time+.04).doc.stage3d.objects.find(o=>o.id===cue.actorId);
   const posed=poseRigForObject(o,time);
+  const lip=o.rig.parts.findIndex(p=>o.rig.nodes[p.node].name==='Lip lower');
+  const before=structuredClone(o.rig.parts[lip].points);
+  poseRigForObject({...o,mouth:{round:1,spread:0,seal:0,jaw:0}},time);
+  assert.deepEqual(o.rig.parts[lip].points,before);
+  assert.deepEqual(poseRigForObject(o,time)[lip].positions,posed[lip].positions);
   assert.ok(posed.every(part=>part.positions.every(Number.isFinite)));
   const id=o.rig.parts.findIndex(p=>o.rig.nodes[p.node].name==='Lip lower');
   const point=(n,k)=>{const i=o.rig.parts[n].indices.indexOf(k)*3;return posed[n].positions.slice(i,i+3);};

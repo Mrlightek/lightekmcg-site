@@ -61,6 +61,9 @@ def params(kind,p,*,partial=False):
             if key=='formantsHz':
                 check(1<=len(value)<=12 and all(a<b for a,b in zip(value,value[1:])),
                       'Use ascending formants')
+        if key=='melody':
+            check(len(value)<=128 and all(type(note) is int and 36<=note<=84 for note in value),
+                  'Enter up to 128 MIDI notes from 36 to 84, one per sung vowel')
         values[key]=value
     if partial:
         return values
@@ -85,7 +88,7 @@ def params(kind,p,*,partial=False):
 
 def upgrade(group):
     # 1.0 predates optional specification links. Keep stored revisions immutable.
-    if isinstance(group,dict) and group.get('schema') in ('lmmi.multimedia/1.0','lmmi.multimedia/1.1','lmmi.multimedia/1.2','lmmi.multimedia/1.3','lmmi.multimedia/1.4','lmmi.multimedia/1.5'):
+    if isinstance(group,dict) and group.get('schema') in ('lmmi.multimedia/1.0','lmmi.multimedia/1.1','lmmi.multimedia/1.2','lmmi.multimedia/1.3','lmmi.multimedia/1.4','lmmi.multimedia/1.5','lmmi.multimedia/1.6'):
         group=deepcopy(group)
         group['schema']=VERSION
         check(isinstance(group.get('specifications'),list),'Invalid legacy plans')
@@ -151,7 +154,12 @@ def apply(doc,kind,p,node):
                     actor=next((o for o in doc.get('stage3d',{}).get('objects',[])
                                 if o['id']==cue['actorId']),None)
                     check(actor and actor.get('rig'),'Choose a rigged dialogue actor')
-                if cue['accent']!='system' or cue['emotion']!='neutral' or cue['actorId']!='unbound':
+                if cue['recordedLine']!='synthesis':
+                    from dialogue.project_take import recorded
+                    take=recorded(doc,cue)
+                    check(take['phones'][-1][1]/take['rate']+cue['start']<=doc['duration'],
+                          'Extend the scene to fit the recording')
+                elif cue['accent']!='system' or cue['emotion']!='neutral' or cue['actorId']!='unbound':
                     take=performance(cue['text'],cue['pace'],cue['f0Hz'],cue['accent'],cue['emotion'])
                     check(take['phones'][-1][1]/take['rate']+cue['start']<=doc['duration'],
                           'Extend the scene to fit the spoken line')

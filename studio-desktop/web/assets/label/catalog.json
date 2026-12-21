@@ -1116,6 +1116,275 @@
         "title": "Midnight Mas",
         "method": "Actual solo excerpt"
       }
+    },
+    {
+      "id": "empire-grace",
+      "title": "Empire of Grace",
+      "duration": 152.84245833333333,
+      "mime": "audio/mpeg",
+      "channels": 2,
+      "bytes": 3675987,
+      "sha256": "47fd2e8f149c40c039c60f464ca92308567924ad5cab3df58707c85a022f3172",
+      "kind": "master",
+      "parts": [
+        "empire-grace-0.part",
+        "empire-grace-1.part",
+        "empire-grace-2.part",
+        "empire-grace-3.part",
+        "empire-grace-4.part",
+        "empire-grace-5.part",
+        "empire-grace-6.part",
+        "empire-grace-7.part"
+      ],
+      "groove": {
+        "bpm": 69.36416184971098,
+        "Drums": [
+          0.11453153938055038,
+          0.09117411822080612,
+          0.06835778057575226,
+          0.0851750448346138,
+          0.20077452063560486,
+          0.14037467539310455,
+          0.12591367959976196,
+          0.09322197735309601
+        ],
+        "Bass": [
+          0.11712394654750824,
+          0.11367861181497574,
+          0.14218054711818695,
+          0.09961594641208649,
+          0.2031010091304779,
+          0.12457539141178131,
+          0.09016922116279602,
+          0.13702616095542908
+        ],
+        "Harmony": [
+          0.11549226939678192,
+          0.13500180840492249,
+          0.14335428178310394,
+          0.16692288219928741,
+          0.12001962959766388,
+          0.14224043488502502,
+          0.12127775698900223,
+          0.1300414353609085
+        ]
+      }
+    },
+    {
+      "id": "empire-grace-drums1",
+      "title": "Empire of Grace · Drums1 estimate",
+      "duration": 0.4325,
+      "mime": "audio/wav",
+      "channels": 1,
+      "bytes": 20804,
+      "sha256": "d5f490b3a0a9d612b8eb47e1f1aa112a2251d28d079ff48a7daf914c869c00ac",
+      "kind": "sample",
+      "parts": [
+        "empire-grace-drums1-0.part"
+      ],
+      "origin": {
+        "title": "Empire of Grace",
+        "method": "Spectral estimate at 87.515s"
+      },
+      "parentDigest": "47fd2e8f149c40c039c60f464ca92308567924ad5cab3df58707c85a022f3172"
+    },
+    {
+      "id": "empire-grace-drums2",
+      "title": "Empire of Grace · Drums2 estimate",
+      "duration": 0.4325,
+      "mime": "audio/wav",
+      "channels": 1,
+      "bytes": 20804,
+      "sha256": "59d3a5e7ac6b6bf11704dd9dd5ffe31eb2985552264249d20d67604961939b1c",
+      "kind": "sample",
+      "parts": [
+        "empire-grace-drums2-0.part"
+      ],
+      "origin": {
+        "title": "Empire of Grace",
+        "method": "Spectral estimate at 42.535s"
+      },
+      "parentDigest": "47fd2e8f149c40c039c60f464ca92308567924ad5cab3df58707c85a022f3172"
+    },
+    {
+      "id": "empire-grace-drums3",
+      "title": "Empire of Grace · Drums3 estimate",
+      "duration": 0.4325,
+      "mime": "audio/wav",
+      "channels": 1,
+      "bytes": 20804,
+      "sha256": "017ee94195b09ba435e114429c2272462bc1895f4dce870ffbe665066bb5d7bf",
+      "kind": "sample",
+      "parts": [
+        "empire-grace-drums3-0.part"
+      ],
+      "origin": {
+        "title": "Empire of Grace",
+        "method": "Spectral estimate at 133.360s"
+      },
+      "parentDigest": "47fd2e8f149c40c039c60f464ca92308567924ad5cab3df58707c85a022f3172"
+    },
+    {
+      "id": "empire-grace-drums4",
+      "title": "Empire of Grace · Drums4 estimate",
+      "duration": 0.4325,
+      "mime": "audio/wav",
+      "channels": 1,
+      "bytes": 20804,
+      "sha256": "bdd0d030107328060255a9240dcc2e5f5d3879d5876b4e09bbc76a95dfd100fc",
+      "kind": "sample",
+      "parts": [
+        "empire-grace-drums4-0.part"
+      ],
+      "origin": {
+        "title": "Empire of Grace",
+        "method": "Spectral estimate at 101.355s"
+      },
+      "parentDigest": "47fd2e8f149c40c039c60f464ca92308567924ad5cab3df58707c85a022f3172"
+    },
+    {
+      "id": "empire-grace-bass1",
+      "title": "Empire of Grace · Bass1 estimate",
+      "duration": 0.865,
+      "mime": "audio/wav",
+      "channels": 1,
+      "bytes": 41564,
+      "sha256": "0a0ae6fc1323fbc2009a266deca36186c106fbae2fd6d69f6c803723afdfcc1b",
+      "kind": "sample",
+      "parts": [
+        "empire-grace-bass1-0.part"
+      ],
+      "origin": {
+        "title": "Empire of Grace",
+        "method": "Spectral estimate at 94.435s"
+      },
+      "parentDigest": "47fd2e8f149c40c039c60f464ca92308567924ad5cab3df58707c85a022f3172"
+    },
+    {
+      "id": "empire-grace-bass2",
+      "title": "Empire of Grace · Bass2 estimate",
+      "duration": 0.865,
+      "mime": "audio/wav",
+      "channels": 1,
+      "bytes": 41564,
+      "sha256": "bccc85f50cfcf2c98cf6de07cf38caa9a211705380086e93656eef764ad2d05e",
+      "kind": "sample",
+      "parts": [
+        "empire-grace-bass2-0.part"
+      ],
+      "origin": {
+        "title": "Empire of Grace",
+        "method": "Spectral estimate at 87.515s"
+      },
+      "parentDigest": "47fd2e8f149c40c039c60f464ca92308567924ad5cab3df58707c85a022f3172"
+    },
+    {
+      "id": "empire-grace-bass3",
+      "title": "Empire of Grace · Bass3 estimate",
+      "duration": 0.865,
+      "mime": "audio/wav",
+      "channels": 1,
+      "bytes": 41564,
+      "sha256": "d12e470d5df2a604f0952639006b3587d8c9eabb18db9e43c5bb06bbc63125ba",
+      "kind": "sample",
+      "parts": [
+        "empire-grace-bass3-0.part"
+      ],
+      "origin": {
+        "title": "Empire of Grace",
+        "method": "Spectral estimate at 34.750s"
+      },
+      "parentDigest": "47fd2e8f149c40c039c60f464ca92308567924ad5cab3df58707c85a022f3172"
+    },
+    {
+      "id": "empire-grace-bass4",
+      "title": "Empire of Grace · Bass4 estimate",
+      "duration": 0.865,
+      "mime": "audio/wav",
+      "channels": 1,
+      "bytes": 41564,
+      "sha256": "fd38dfcedb22f3183fdf8c2b2c093c2a1ce4d262d7b3dd526ae7bbe854893664",
+      "kind": "sample",
+      "parts": [
+        "empire-grace-bass4-0.part"
+      ],
+      "origin": {
+        "title": "Empire of Grace",
+        "method": "Spectral estimate at 115.195s"
+      },
+      "parentDigest": "47fd2e8f149c40c039c60f464ca92308567924ad5cab3df58707c85a022f3172"
+    },
+    {
+      "id": "empire-grace-harmony1",
+      "title": "Empire of Grace · Harmony1 estimate",
+      "duration": 1.73,
+      "mime": "audio/wav",
+      "channels": 1,
+      "bytes": 83084,
+      "sha256": "593e16bbb90c8705fff7700c5c149c79befdaa5974dac4cde4b49b94010b8be1",
+      "kind": "sample",
+      "parts": [
+        "empire-grace-harmony1-0.part"
+      ],
+      "origin": {
+        "title": "Empire of Grace",
+        "method": "Spectral estimate at 129.900s"
+      },
+      "parentDigest": "47fd2e8f149c40c039c60f464ca92308567924ad5cab3df58707c85a022f3172"
+    },
+    {
+      "id": "empire-grace-harmony2",
+      "title": "Empire of Grace · Harmony2 estimate",
+      "duration": 1.73,
+      "mime": "audio/wav",
+      "channels": 1,
+      "bytes": 83084,
+      "sha256": "6ca71ecb9e98424d94ee65d667103550599ae81aca42bab49c4e28faa06adeaa",
+      "kind": "sample",
+      "parts": [
+        "empire-grace-harmony2-0.part"
+      ],
+      "origin": {
+        "title": "Empire of Grace",
+        "method": "Spectral estimate at 136.820s"
+      },
+      "parentDigest": "47fd2e8f149c40c039c60f464ca92308567924ad5cab3df58707c85a022f3172"
+    },
+    {
+      "id": "empire-grace-harmony3",
+      "title": "Empire of Grace · Harmony3 estimate",
+      "duration": 1.73,
+      "mime": "audio/wav",
+      "channels": 1,
+      "bytes": 83084,
+      "sha256": "2514358796184a3f51fede5e3bbde2f212ac10fd71947e768d01559fe9f0c9ce",
+      "kind": "sample",
+      "parts": [
+        "empire-grace-harmony3-0.part"
+      ],
+      "origin": {
+        "title": "Empire of Grace",
+        "method": "Spectral estimate at 80.595s"
+      },
+      "parentDigest": "47fd2e8f149c40c039c60f464ca92308567924ad5cab3df58707c85a022f3172"
+    },
+    {
+      "id": "empire-grace-harmony4",
+      "title": "Empire of Grace · Harmony4 estimate",
+      "duration": 1.73,
+      "mime": "audio/wav",
+      "channels": 1,
+      "bytes": 83084,
+      "sha256": "2dee9c057658157173d80d93c110f9b07703ec6c056abd388f56e9fd4f3b48af",
+      "kind": "sample",
+      "parts": [
+        "empire-grace-harmony4-0.part"
+      ],
+      "origin": {
+        "title": "Empire of Grace",
+        "method": "Spectral estimate at 142.875s"
+      },
+      "parentDigest": "47fd2e8f149c40c039c60f464ca92308567924ad5cab3df58707c85a022f3172"
     }
   ]
 }

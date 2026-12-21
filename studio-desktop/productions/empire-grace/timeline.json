@@ -1,0 +1,289 @@
+[
+  {
+    "image": 5,
+    "frames": 170,
+    "inward": true,
+    "scale": 1.04,
+    "x": 0.52
+  },
+  {
+    "image": 3,
+    "frames": 83,
+    "inward": false,
+    "scale": 1.23,
+    "x": 0.39
+  },
+  {
+    "image": 1,
+    "frames": 83,
+    "inward": true,
+    "scale": 1.09,
+    "x": 0.58
+  },
+  {
+    "image": 0,
+    "frames": 166,
+    "inward": true,
+    "scale": 1.16,
+    "x": 0.52
+  },
+  {
+    "image": 6,
+    "frames": 83,
+    "inward": false,
+    "scale": 1.02,
+    "x": 0.39
+  },
+  {
+    "image": 2,
+    "frames": 83,
+    "inward": true,
+    "scale": 1.04,
+    "x": 0.58
+  },
+  {
+    "image": 1,
+    "frames": 83,
+    "inward": true,
+    "scale": 1.23,
+    "x": 0.52
+  },
+  {
+    "image": 4,
+    "frames": 41,
+    "inward": false,
+    "scale": 1.09,
+    "x": 0.39
+  },
+  {
+    "image": 3,
+    "frames": 42,
+    "inward": true,
+    "scale": 1.16,
+    "x": 0.58
+  },
+  {
+    "image": 0,
+    "frames": 166,
+    "inward": true,
+    "scale": 1.02,
+    "x": 0.52
+  },
+  {
+    "image": 5,
+    "frames": 83,
+    "inward": false,
+    "scale": 1.04,
+    "x": 0.39
+  },
+  {
+    "image": 6,
+    "frames": 83,
+    "inward": true,
+    "scale": 1.23,
+    "x": 0.58
+  },
+  {
+    "image": 1,
+    "frames": 83,
+    "inward": true,
+    "scale": 1.09,
+    "x": 0.52
+  },
+  {
+    "image": 2,
+    "frames": 83,
+    "inward": false,
+    "scale": 1.16,
+    "x": 0.39
+  },
+  {
+    "image": 0,
+    "frames": 166,
+    "inward": true,
+    "scale": 1.02,
+    "x": 0.58
+  },
+  {
+    "image": 4,
+    "frames": 83,
+    "inward": true,
+    "scale": 1.04,
+    "x": 0.52
+  },
+  {
+    "image": 1,
+    "frames": 83,
+    "inward": false,
+    "scale": 1.23,
+    "x": 0.39
+  },
+  {
+    "image": 6,
+    "frames": 83,
+    "inward": true,
+    "scale": 1.09,
+    "x": 0.58
+  },
+  {
+    "image": 2,
+    "frames": 42,
+    "inward": true,
+    "scale": 1.16,
+    "x": 0.52
+  },
+  {
+    "image": 3,
+    "frames": 41,
+    "inward": false,
+    "scale": 1.02,
+    "x": 0.39
+  },
+  {
+    "image": 0,
+    "frames": 84,
+    "inward": true,
+    "scale": 1.04,
+    "x": 0.58
+  },
+  {
+    "image": 5,
+    "frames": 83,
+    "inward": true,
+    "scale": 1.23,
+    "x": 0.52
+  },
+  {
+    "image": 1,
+    "frames": 166,
+    "inward": false,
+    "scale": 1.09,
+    "x": 0.39
+  },
+  {
+    "image": 4,
+    "frames": 83,
+    "inward": true,
+    "scale": 1.16,
+    "x": 0.58
+  },
+  {
+    "image": 6,
+    "frames": 83,
+    "inward": true,
+    "scale": 1.02,
+    "x": 0.52
+  },
+  {
+    "image": 0,
+    "frames": 83,
+    "inward": false,
+    "scale": 1.04,
+    "x": 0.39
+  },
+  {
+    "image": 3,
+    "frames": 83,
+    "inward": true,
+    "scale": 1.23,
+    "x": 0.58
+  },
+  {
+    "image": 1,
+    "frames": 41,
+    "inward": true,
+    "scale": 1.09,
+    "x": 0.52
+  },
+  {
+    "image": 2,
+    "frames": 42,
+    "inward": false,
+    "scale": 1.16,
+    "x": 0.39
+  },
+  {
+    "image": 5,
+    "frames": 83,
+    "inward": true,
+    "scale": 1.02,
+    "x": 0.58
+  },
+  {
+    "image": 6,
+    "frames": 83,
+    "inward": true,
+    "scale": 1.04,
+    "x": 0.52
+  },
+  {
+    "image": 1,
+    "frames": 83,
+    "inward": false,
+    "scale": 1.23,
+    "x": 0.39
+  },
+  {
+    "image": 0,
+    "frames": 83,
+    "inward": true,
+    "scale": 1.09,
+    "x": 0.58
+  },
+  {
+    "image": 4,
+    "frames": 42,
+    "inward": true,
+    "scale": 1.16,
+    "x": 0.52
+  },
+  {
+    "image": 2,
+    "frames": 41,
+    "inward": false,
+    "scale": 1.02,
+    "x": 0.39
+  },
+  {
+    "image": 6,
+    "frames": 83,
+    "inward": true,
+    "scale": 1.04,
+    "x": 0.58
+  },
+  {
+    "image": 0,
+    "frames": 83,
+    "inward": true,
+    "scale": 1.23,
+    "x": 0.52
+  },
+  {
+    "image": 1,
+    "frames": 83,
+    "inward": false,
+    "scale": 1.09,
+    "x": 0.39
+  },
+  {
+    "image": 3,
+    "frames": 83,
+    "inward": true,
+    "scale": 1.16,
+    "x": 0.58
+  },
+  {
+    "image": 5,
+    "frames": 166,
+    "inward": true,
+    "scale": 1.02,
+    "x": 0.52
+  },
+  {
+    "image": 0,
+    "frames": 178,
+    "inward": false,
+    "scale": 1.04,
+    "x": 0.39
+  }
+]

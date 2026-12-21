@@ -29,9 +29,21 @@ export function timbreFilter(settings,take,n,rate,hop){
     const tick=sample*take.rate/rate;
     while(index<marks?.length&&tick>=marks[index][1])index++;
     const phone=marks?marks[index]?.[0]??'pau':'other';
+    // Interpolate learned vowel colours across phone transitions in source time.
     const gains=curves.get(phone)??curves.get('other');
     const mix=phone==='pau'?0:/^(s|t|sh|f|ch|k|th)$/.test(phone)?.22:1;
-    for(let i=0;i<=half;i++)state[i]+=smooth*(1+mix*(gains[i]-1)-state[i]);
+    const next=marks?.[index+1]?.[0];
+    const following=curves.get(next);
+    const u=following && next!=='pau' && phone!=='pau'
+      ? Math.max(0,1-(marks[index][1]-tick)/(.024*take.rate)) : 0;
+    const vowel=/^(aa|ae|ah|ao|aw|ay|eh|er|ey|ih|iy|ow|oy|uh|uw)$/.test(phone);
+    for(let i=0;i<=half;i++){
+      const hz=i*rate/n;
+      const target=u?gains[i]*(1-u)+following[i]*u:gains[i];
+      // Keep the upper consonant band dry and constrain narrow overcorrections.
+      const blend=mix*(vowel?1:Math.max(.16,1-hz/4600));
+      state[i]+=smooth* (1+blend*(Math.max(.4,Math.min(2.5,target))-1)-state[i]);
+    }
     return state;
   };
 }

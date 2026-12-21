@@ -1,3 +1,4 @@
+import {arrangeLabel} from './label-groove.mjs';
 import {openArtistryWorkshop} from './artistry-workshop.mjs';
 import {desktopStage} from './desktop-stage.mjs';
 import {ObjectSession,installObjectBrowser} from './lom-session.mjs';
@@ -819,6 +820,15 @@ async function startStudio() {
     if(key==='remove-clip'&&clip){track.clips=track.clips.filter(c=>c.id!==clip.id);musicClip=track.clips[0]?.id;commitMusic(s);return;}
     if(key==='split'&&clip){splitClip(s,track.id,clip.id,musicCursor);commitMusic(s);return;}
     if(key==='duplicate'&&clip){track.clips.push({...clip,id:id(),start:musicCursor});musicClip=track.clips[track.clips.length-1].id;commitMusic(s);return;}
+    if(key==='label-arrange'){
+      musicBusy=true;
+      try{
+        const {master}=await labelRequest({action:'get',id:value});
+        const next=await arrangeLabel(s,master,id=>labelRequest({action:'get',id}));
+        if(still()&&tab==='Music'){chooseMusicTrack(next);commitMusic(next);status('Added eight bars of editable sample clips.');}
+      }finally{musicBusy=false;}
+      return;
+    }
     if(['catalog','save-master','preview-library','library-instrument','library-rhythm','extract-library'].includes(key)){
       musicBusy=true;try{
         const result=await labelRequest({action:'get',id:value}),m=result.master;

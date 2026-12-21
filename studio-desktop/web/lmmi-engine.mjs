@@ -173,6 +173,7 @@ export function evaluate(doc,at){
       if(shot.movement==='tilt')camera.targetY=(camera.targetY??0)+drift*.25;
     }
     if(directed&&camera)camera={...camera,distance:s.camera3d.distance/focal,
+      ...(world?.objects.some(o=>o.id===g.GlottalPhonationModel?.[0]?.actorId)?{focusObject:g.GlottalPhonationModel[0].actorId}:{}),
       targetY:s.camera3d.targetY+.4*(focal-1)};
     return {...s,focal:clamp(s.focal*focal,8,800),camera3d:camera};
   });

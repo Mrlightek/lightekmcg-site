@@ -20,6 +20,20 @@ export async function openLabelStage(id,request,download){
   const strip=document.createElement('div');
   strip.style.cssText='display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0';
   strip.innerHTML='<button data-prev>−1 frame</button><button data-next>+1 frame</button><label>Joint <select data-joint></select></label><label>Degrees <input data-angle type="number" min="-90" max="90" step=".5" value="0" style="width:66px"></label><button data-key>Set key</button><button data-remove>Clear key</button><small>Mouth opens from 0 to 30°. Other angles add to the performance.</small>';
+  const singing=document.createElement('label');
+  singing.innerHTML='<span></span> <select aria-label="Singing shape"><option value="">Original timing</option><option value="X">Rest</option><option value="A">Closed · M B P</option><option value="B">Teeth · S</option><option value="C">Open · EH</option><option value="D">Wide · AH</option><option value="E">Round · OH</option><option value="F">Pucker · OO</option><option value="G">Lip bite · F V</option><option value="H">Tongue · L</option></select>';
+  strip.appendChild(singing);
+  const shape=singing.querySelector('select');
+  let cueNumber=0;
+  shape.onchange=()=>{
+    audio.pause();
+    if(!cueNumber)return;
+    const prefix='film.viseme(cue: '+cueNumber+', shape: .';
+    const lines=code.value.trim().split('\n').filter(s=>!s.trim().startsWith(prefix));
+    if(shape.value)lines.splice(lines.length-2,0,'    '+prefix+shape.value+')');
+    code.value=lines.join('\n')+'\n';
+    try{apply();}catch(e){msg.textContent=e.message;}
+  };
   audio.after(strip);
   let draw,raf,last=-1,plan,shot;
   const select=find('[data-joint]'),angle=find('[data-angle]');
@@ -55,17 +69,23 @@ export async function openLabelStage(id,request,download){
         shot=current;const previous=select.value;
         select.replaceChildren();
         for(const actor of film.stageRigs[shot.index])for(const bone of actor.bones){
-          if(bone.name.startsWith('eye_'))continue;
+          if(bone.name.startsWith('eye_')||(bone.name==='mouth'&&!actor.lip?.[4]))continue;
           const id=actor.name+'.'+bone.name;
           select.add(new Option(id,id,false,previous===id));
         }
+      }
+      cueNumber=(film.singing?.cues.findIndex(c=>frame/24>=c.start&&frame/24<c.end)??-1)+1;
+      singing.hidden=!cueNumber||!film.stageRigs[shot.index].some(a=>a.lip?.[4]);
+      if(!singing.hidden){
+        singing.querySelector('span').textContent='Rhubarb estimate · cue '+cueNumber+' · '+film.singing.cues[cueNumber-1].value;
+        shape.value=plan.corrections.get(cueNumber)??'';
       }
       updateJoint();
     }
   }
   function apply(){
     const next=compileSong(code.value,film.motion.length);
-    draw=player(next,images,film.motion,film.stageRigs);plan=next;
+    draw=player(next,images,film.motion,film.stageRigs,film.singing);plan=next;
     last=-1;refresh();msg.textContent='Preview updated';
   }
   function tick(){refresh();if(!audio.paused)raf=requestAnimationFrame(tick);}

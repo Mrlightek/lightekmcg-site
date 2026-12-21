@@ -1,3 +1,4 @@
+import {jawSampler} from './stage-singing.mjs';
 import {chibiMatrices,multiply,sampleTrack} from './chibi-rig.mjs';
 import {bodyMotions} from './performance-library.mjs';
 import {captureCutout} from './pose-capture.mjs';
@@ -74,7 +75,8 @@ export function buildStage(definitions,image){
   return {cast,plate:cleanPlate(image,mask)};
 }
 
-function layer(out,p,m){
+function layer(out,p,m,sample){
+  const uv=[0,0];
   const [a,b,c,d,dx,dy]=m,det=a*d-b*c;
   const ox=a*p.x+c*p.y+dx,oy=b*p.x+d*p.y+dy;
   const w=p.w,h=p.h,src=p.data;
@@ -84,8 +86,10 @@ function layer(out,p,m){
     let u=((left-ox)*d-(y-oy)*c)/det,v=((y-oy)*a-(left-ox)*b)/det;
     for(let x=left;x<right;x++,u+=d/det,v-=b/det){
       if(u<0||v<0||u>=w-1||v>=h-1)continue;
-      const ix=u|0,iy=v|0,k=(iy*w+ix)*4,q=k+w*4,o=4*(y*W+x);
-      const fx=u-ix,fy=v-iy;
+      let su=u,sv=v;
+      if(sample){uv[0]=u;uv[1]=v;sample(u+p.x,v+p.y,uv);su=uv[0];sv=uv[1];if(su<0||sv<0||su>=w-1||sv>=h-1)continue;}
+      const ix=su|0,iy=sv|0,k=(iy*w+ix)*4,q=k+w*4,o=4*(y*W+x);
+      const fx=su-ix,fy=sv-iy;
       const l=(1-fx)*(1-fy),r=fx*(1-fy),j=fy*(1-fx),s=fy*fx;
       const alpha=src[k+3]*l+src[k+7]*r+src[q+3]*j+src[q+7]*s;
       if(!alpha)continue;
@@ -95,30 +99,7 @@ function layer(out,p,m){
   }
 }
 function point(m,x,y){return [m[0]*x+m[2]*y+m[4],m[1]*x+m[3]*y+m[5]];}
-function face(out,rig,world,jaw,blink){
-  const [x,y,w,slope,open]=rig.lip;
-  const [cx,cy]=point(world,x,y),scale=Math.hypot(world[0],world[1]),radius=w*scale;
-  const angle=Math.atan2(world[1],world[0])+slope,ca=cos(angle),sa=sin(angle);
-  const half=radius*(.68+.16*jaw),height=radius*(.016+.246*jaw);
-  // Separate lip contact, enamel, cavity and lower lip. Do not move cheek pixels.
-  for(let j=floor(cy-radius);j<cy+radius;j++)for(let i=floor(cx-radius);i<cx+radius;i++){
-    const u=((i-cx)*ca+(j-cy)*sa)/half;
-    if(abs(u)>=1)continue;
-    const arc=1-u*u,v=-(i-cx)*sa+(j-cy)*ca+u*u*radius*.058;
-    const high=-height*.33*arc,low=height*1.67*arc;
-    const edge=clamp(min(v-high+.7,low-v+.8));
-    const k=4*(j*W+i);
-    const lip=clamp(1-abs(v-low-1.2)/(radius*.135))*arc;
-    const tooth=clamp((high+.12*radius*jaw-v)*1.4),shine=clamp(1-abs(v-low-2))*arc;
-    if(open&&v>low&&v<radius*.54*arc){
-      const fill=clamp((.54*radius*arc-v)*1.5);
-      for(let e=0;e<3;e++)out[k+e]=out[k+e]*(1-fill)+fill*[126,62,41][e];
-    }
-    for(let e=0;e<3;e++){
-      const cavity=[39,11,13][e]+tooth*[126,112,87][e]+clamp(v/height)*[20,5,7][e];
-      out[k+e]=(out[k+e]*(1-lip)+lip*([113,49,39][e]+shine*25))*(1-edge)+edge*cavity;
-    }
-  }
+function lids(out,rig,world,blink){
   if(blink>0)for(const [ex,ey,r] of rig.eyes){
     const [px,py]=point(world,ex,ey);
     for(let q=-r;q<=r;q++)for(let h=-5;h<4;h++){
@@ -166,8 +147,8 @@ export function pose(rig,plan,s,t,beat,air,keys){
   }
   return chibiMatrices({...rig,manual:{...tracks,...rig.manual},ik},t);
 }
-export function renderStage(out,stage,plan,s,t,motion,keys){
-  const [open,air,bass]=motion.map(x=>x/255),beat=(t-.15)*plan.bpm/60*PI*2;
+export function renderStage(out,stage,plan,s,t,motion,keys,shape){
+  const [,air,bass]=motion.map(x=>x/255),beat=(t-.15)*plan.bpm/60*PI*2;
   const u=(t*24-s.start)/s.length;
   const z=plan.camera*(s.push>0?s.push*smooth(u):-s.push*(1-smooth(u)));
   const camera=depth=>{
@@ -179,13 +160,13 @@ export function renderStage(out,stage,plan,s,t,motion,keys){
     const matrices=pose(rig,plan,s,t,beat,air,keys);
     for(const p of rig.parts){
       const m=multiply(camera(p.depth),matrices.get(p.bone));
-      layer(out,p,m);
       if(p.name==='head'&&rig.lip){
         const blink=smooth(1-abs((t%3.74)-.31)/.14)*plan.gesture;
-        const jawKey=plan.keys?.find(k=>k.shot===s&&k.actor===rig.name&&k.bone==='mouth');
-        const jaw=jawKey?sampleTrack(jawKey.values,t*24-s.start,[0])[0]/30:open*plan.articulation;
-        face(out,rig,m,clamp(jaw),blink);
-      }
+        const key=plan.keys?.find(k=>k.shot===s&&k.actor===rig.name&&k.bone==='mouth');
+        const pose=key?[clamp(sampleTrack(key.values,t*24-s.start,[0])[0]/30),1,0,0,0,0,0]:shape;
+        layer(out,p,m,jawSampler(s.index,rig,pose,key?1:plan.articulation));
+        lids(out,rig,m,blink);
+      }else layer(out,p,m);
     }
   }
   return bass;

@@ -41,3 +41,22 @@ for(let y=0;y<360;y++){
 }
 assert.throws(()=>player(compileSong(keyed.replace('.hand_l','.missing'),motion.length),pictures,motion,rigs),/Unknown joint/);
 assert.throws(()=>compileSong(keyed.replace('frame: 22','frame: 83'),motion.length));
+
+const take=JSON.parse(fs.readFileSync(new URL('singing.json',root)));
+const n=607;
+const cue=take.cues.findIndex(c=>c.start<=n/24&&c.end>n/24)+1;
+const corrected=value=>compileSong(source.replace('return film','film.viseme(cue: '+cue+', shape: .'+value+')\n    return film'),motion.length);
+const render=(plan,frame,score=motion)=>player({...plan,light:0,camera:0,gesture:0},pictures,score,rigs,take)(frame);
+assert.throws(()=>corrected('Z'));
+const closed=render(corrected('A'),n);
+const wide=render(corrected('D'),n);
+assert.notDeepEqual(closed,wide);
+assert.deepEqual(render(corrected('A'),690),render(corrected('D'),690));
+const loud=motion.slice();
+loud[n]=[255-motion[n][0],...motion[n].slice(1)];
+assert.deepEqual(render(film,n,loud),render(film,n));
+for(let i=0;i<closed.length;i+=4){
+  const x=i/4%640,y=Math.floor(i/2560);
+  if(x<410||x>448||y<118||y>158)assert.ok(closed[i]===wide[i]&&closed[i+1]===wide[i+1]&&closed[i+2]===wide[i+2]);
+}
+console.log('Rhubarb, Kaiso corrections, silent reactions and mix independence passed');

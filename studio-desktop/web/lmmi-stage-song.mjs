@@ -1,3 +1,4 @@
+import {singerTrack} from './stage-singing.mjs';
 import {buildStage,renderStage,captureConducting} from './rig-stage.mjs';
 // Local Kaiso performance block. A frame can be evaluated independently during scrubbing.
 const names=['crown','prayer','solo','vault','chorus','roof','listen','resolve','gate','sky','turn','garden','downbeat'];
@@ -11,7 +12,13 @@ export function compileSong(source,frames){
   if(!(bpm>=35&&bpm<=210)||![gesture,articulation,camera,light].every(x=>x>=0&&x<=1.3))throw Error('Use 35–210 BPM and controls from 0 to 1.3');
   let at=0;
   const commands=lines.slice(2,-2);
-  const shots=commands.filter(line=>!line.startsWith('film.key(')).map((line,i)=>{
+  const corrections=new Map();
+  for(const line of commands.filter(x=>x.startsWith('film.viseme('))){
+    const m=line.match(/^film\.viseme\(cue: (\d+), shape: \.([A-HX])\)$/);
+    if(!m||+m[1]<1||corrections.has(+m[1]))throw Error('Use one shape per numbered singing cue');
+    corrections.set(+m[1],m[2]);
+  }
+  const shots=commands.filter(line=>!line.startsWith('film.key(')&&!line.startsWith('film.viseme(')).map((line,i)=>{
     const m=line.match(/^film\.shot\(rig: \.(\w+), frames: (\d+), push: (-?[\d.]+)(?:, toward: \.(\w+))?\)$/);
     if(!m||!names.includes(m[1])||!(+m[2]>0)||!(Math.abs(+m[3])<=.25))throw Error('Check shot '+(i+1));
     if(m[4]&&m[4]!==transitions[m[1]])throw Error('Incompatible pose on shot '+(i+1));
@@ -30,14 +37,19 @@ export function compileSong(source,frames){
     track.values.push([+k[4],+k[5]]);
     track.values.sort((a,b)=>a[0]-b[0]);
   }
-  return {shots,bpm,gesture,articulation,camera,light,frames,keys};
+  return {shots,bpm,gesture,articulation,camera,light,frames,keys,corrections};
 
 }
 const {sin,cos,abs,sqrt,min,max,floor}=Math;
 const sat=x=>max(0,min(1,x));
 function ease(x){x=sat(x);return x*x*(3-2*x);}
 const W=640,H=360;
-export function player(plan,images,motion,rigs){
+export function player(plan,images,motion,rigs,take){
+  if(plan.corrections?.size){
+    if(!take||[...plan.corrections.keys()].some(i=>i>take.cues.length))throw Error('Unknown singing cue');
+    take={...take,cues:take.cues.map((c,i)=>({...c,value:plan.corrections.get(i+1)??c.value}))};
+  }
+  const sing=singerTrack(take);
   for(const key of plan.keys??[]){
     const actor=rigs[key.shot.index]?.find(a=>a.name===key.actor);
     if(!actor?.bones.some(b=>b.name===key.bone))throw Error('Unknown joint '+key.actor+'.'+key.bone);
@@ -50,7 +62,7 @@ export function player(plan,images,motion,rigs){
     if(!s)throw Error('Outside film');
     const t=frame/24;
     if(!cache.has(s.index))cache.set(s.index,buildStage(rigs[s.index],images[s.index]));
-    const bass=renderStage(pixels,cache.get(s.index),plan,s,t,motion[frame],keys);
+    const bass=renderStage(pixels,cache.get(s.index),plan,s,t,motion[frame],keys,sing(t));
     const light=plan.light,fade=min(1,frame/17,(plan.frames-frame)/22);
     if(fade<1)for(let k=0;k<pixels.length;k+=4)for(let c=0;c<3;c++)pixels[k+c]*=fade;
     function glow(x,y,r,power){

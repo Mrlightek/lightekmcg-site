@@ -68,8 +68,14 @@ module Employee
     end
 
     def user_params
-      params.require(:user).permit(:email_address, :first_name, :last_name, :role,
-                                    :password, :password_confirmation)
+      input = params.require(:user)
+      attributes = input.permit(:email_address, :first_name, :last_name, :password, :password_confirmation)
+      if input.key?(:role)
+        allowed = current_user.role == "super_admin" ? User::ROLES : User::ROLES - [ "super_admin" ]
+        raise ActionController::BadRequest unless allowed.include?(input[:role])
+        attributes[:role] = input[:role]
+      end
+      attributes
     end
 
     # Only a super_admin can create/promote another super_admin.

@@ -77,11 +77,13 @@ class Dashboard::SharedDrivesController < Dashboard::SharedWorkspaceController
 
   def grant
     owner!
-    attrs = params.require(:member).permit(:user_id, :role)
+    attrs = params.require(:member).permit(:user_id)
+    role = params.require(:member).require(:role)
+    return head :unprocessable_entity unless %w[viewer editor remove].include?(role)
     user = @workspace.roster.where.not(id: @employer.id).find(attrs[:user_id])
     @drive.with_lock do
       scope = @drive.members.where(user: user)
-      attrs[:role] == 'remove' ? scope.delete_all : (scope.first || scope.new).update!(role: attrs[:role])
+      role == 'remove' ? scope.delete_all : (scope.first || scope.new).update!(role: role)
     end
     redirect_to dashboard_shared_drive_path(@drive, employer_id: @employer.id), status: :see_other
   end

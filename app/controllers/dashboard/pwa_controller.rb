@@ -130,6 +130,17 @@ class Dashboard::PwaController < Dashboard::SettingsHomeController
       :support_email, :welcome_message, :logo, :icon, :remove_logo, :remove_icon, :lock_version, surfaces: {}, navigation: {}).to_h
   end
   def record_params
-    params.require(:record).permit(:attachment_id, :title, :content, :moderation_state, :visibility, :audience, :name, :description, :role, :status, :closed, sections: [])
+    input = params.require(:record)
+    attributes = input.permit(:attachment_id, :title, :content, :moderation_state, :visibility, :audience, :name, :description, :status, :closed, sections: [])
+    if input.key?(:role)
+      allowed = case params[:kind]
+      when "membership" then LightekPwa::Membership::ROLES
+      when "community_member" then %w[admin member remove]
+      else []
+      end
+      raise ActionController::BadRequest unless allowed.include?(input[:role])
+      attributes[:role] = input[:role]
+    end
+    attributes
   end
 end

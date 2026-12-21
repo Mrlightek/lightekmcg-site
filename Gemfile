@@ -1,6 +1,6 @@
 source "https://rubygems.org"
 
-gem "rails", "~> 8.0.4"
+gem "rails", "~> 8.1.0"
 gem "lightek_university", path: "vendor/gems/lightek_university"
 
 # ── Asset pipeline ─────────────────────────────────────────────────────────────

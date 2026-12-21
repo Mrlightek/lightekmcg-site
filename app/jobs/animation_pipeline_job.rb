@@ -22,6 +22,7 @@ class AnimationPipelineJob < ApplicationJob
     project = operation.studio_project
     Studio::Pipeline::Access.new(project.owner, project.site)
     mode = operation.metadata.fetch("mode")
+    raise ArgumentError, "Unknown render mode" unless %w[full render-only].include?(mode)
     credential_input = mode == "full" ? JSON.generate(Studio::Pipeline::MixamoCredentials.checkout(project.owner)) : nil
     stdout = stderr = ""
     status = nil
@@ -42,7 +43,7 @@ class AnimationPipelineJob < ApplicationJob
         "RENDER_RESOLUTION" => settings.fetch("resolution")
       }.transform_values(&:to_s)
       stdout, stderr, status = Open3.capture3(env, "bash", Rails.root.join("script/run_pipeline.sh").to_s,
-        "--#{mode}", chdir: Rails.root.to_s, binmode: true, stdin_data: credential_input)
+        mode == "full" ? "--full" : "--render-only", chdir: Rails.root.to_s, binmode: true, stdin_data: credential_input)
 
       animated_path = File.join(directory, "animated.fbx")
       if mode == "full" && status.exitstatus != 42 && File.size?(animated_path)

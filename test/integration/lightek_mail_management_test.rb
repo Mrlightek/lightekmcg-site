@@ -2,8 +2,9 @@ require 'test_helper'
 class LightekMailManagementTest < ActionDispatch::IntegrationTest
   def setup
     @user = User.create!(first_name:'Client',last_name:'Team',role:'client',email_address:"lifecycle-#{SecureRandom.hex(4)}@example.test",password:"Mailbox-test-password-2026!")
+    @user.grant_feature!("mail") if @user.respond_to?(:grant_feature!)
     @domain = LightekMail::Domain.create!(user:@user,name:"lifecycle-#{SecureRandom.hex(4)}.test",verified_at:Time.current)
-    sign_in_website_user(@user, "Mailbox-test-password-2026!")
+    post "/session", params: { email_address: @user.email_address, password: "Mailbox-test-password-2026!" }
   end
   def mailbox(name) = LightekMail::MailboxManagement.create!(user:@user,domain:@domain,local_part:name,display_name:name.capitalize)
   test 'client creates an enabled mailbox renames it and deletes it without an enable step' do

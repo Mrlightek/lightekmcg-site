@@ -11,7 +11,11 @@ class LightekMailTest < ActionDispatch::IntegrationTest
     LightekMail::Account.create!(user:user,domain:domain,address:"care@#{domain.name}",display_name:"Customer care",enabled:true)
   end
   def login(user)
-    sign_in_website_user(user, "Mail-test-2026-password!")
+    if defined?(LightekIdentity::Mfa)
+      sign_in_website_user(user, "Mail-test-2026-password!")
+    else
+      post "/session", params: { email_address: user.email_address, password: "Mail-test-2026-password!" }
+    end
     assert_response :redirect
   end
   test "API requires a ready mailbox token and idempotency key" do

@@ -27,17 +27,17 @@ class KitchenSinkController < ApplicationController
    # The single entry point / router method
   def set_up_the_kitchen_sink_req
 
-    # 1. Grab the target method name from parameters
-    target_action = params[:method_type] 
-
-    # 2. Whitelist allowed methods to prevent malicious code execution
-    allowed_actions = LIGHTEK_ALLOWED_ACTIONS
-
-    if allowed_actions.include?(target_action)
-      # 3. Dynamically invoke the method and return its JSON response
-      render json: send(target_action)
+    return head :unauthorized unless current_user
+    case params[:method_type]
+    when "fetch_users"
+      return head :forbidden unless current_user.admin?
+      render json: fetch_users
+    when "fetch_inventory"
+      render json: fetch_inventory
+    when "update_settings"
+      render json: update_settings
     else
-      render json: LIGHTEK_REQUEST_ERROR, status: :bad_request
+      render json: request_error_message, status: :bad_request
     end
   end
 

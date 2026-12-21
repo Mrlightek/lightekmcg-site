@@ -3,7 +3,9 @@ require "socket"
 class LightekMailStudioTest < ActiveSupport::TestCase
   setup { LightekMail::SendingPolicy.create_or_find_by!(id: 1).update!(sending_enabled: true) }
   def actor(role = "super_admin")
-    User.create!(first_name: "Mail", last_name: "Operator", role: role, email_address: "entitled-#{SecureRandom.hex(5)}@example.test", password: "Mail-test-2026-password!")
+    user = User.create!(first_name: "Mail", last_name: "Operator", role: role, email_address: "entitled-#{SecureRandom.hex(5)}@example.test", password: "Mail-test-2026-password!")
+    user.grant_feature!("mail") if role == "client" && user.respond_to?(:grant_feature!)
+    user
   end
   def mailbox(user = actor)
     domain = LightekMail::Domain.create!(user: user, name: "client-#{SecureRandom.hex(5)}.test", verified_at: Time.current)

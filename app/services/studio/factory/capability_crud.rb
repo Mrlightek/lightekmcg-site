@@ -89,7 +89,7 @@ module Studio
         raise NotPublishable, 'An approved implementation binding is required' if binding.blank?
         approved = Array(Rails.configuration.x.try(:studio_factory_approved_handlers)).map(&:to_s)
         raise NotPublishable, 'Implementation handler is not allowlisted' unless approved.include?(binding)
-        handler = binding.safe_constantize
+        handler = approved.find { |name| name == binding }.safe_constantize
         raise NotPublishable, 'Implementation handler cannot execute' unless handler&.respond_to?(:perform)
         record.update!(enabled: true, handler: binding,
           metadata: record.metadata.to_h.merge('factory_lifecycle' => 'published'))

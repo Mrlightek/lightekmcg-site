@@ -36,6 +36,14 @@ class MediaWebsiteController < ApplicationController
       site = DymondSite::Site.find_by(host: request.host.downcase)
       @press_releases = NevaehOs::PublicRelations.releases(site).limit(10) if site
     end
-    render @page
+    case @page
+    when "creators" then render :creators
+    when "watch" then render :watch
+    when "stations" then render :stations
+    when "sponsors" then render :sponsors
+    when "crew" then render :crew
+    when "agencies" then render :agencies
+    when "press" then render :press
+    end
   end
 end

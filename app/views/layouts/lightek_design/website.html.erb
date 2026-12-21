@@ -22,9 +22,9 @@
 <% %w[vinylctrl ybnc].each do |key| %><%= stylesheet_link_tag "/lightek/designs/#{key}.css" %><% end %>
 <%= stylesheet_link_tag "/lightek/designs/shared.css" %>
 <%= stylesheet_link_tag "/lightek/designer/website.css" %>
-<% unless @preview %><%= theme_styles(@page.theme || @site.theme) %><% end %>
+<% if !@preview && respond_to?(:theme_styles) %><%= theme_styles(@page.theme || @site.theme) %><% end %>
 <style id="lightek-website-typography">
-:root {--lt-body:<%= stacks["font_sans"].html_safe %>;--lt-heading:<%= stacks["font_heading"].html_safe %>;--lt-mono:<%= stacks["font_mono"].html_safe %>;}
+:root {--lt-body:<%= stacks["font_sans"].to_s.delete('"') %>;--lt-heading:<%= stacks["font_heading"].to_s.delete('"') %>;--lt-mono:<%= stacks["font_mono"].to_s.delete('"') %>;}
 <% definition.fetch("tokens").merge(tokens).each do |key, value| %>
 <% if %w[color_bg color_text color_primary color_text_muted].include?(key) && value.to_s.match?(/\A#[0-9a-f]{3,8}\z/i) %>
 :root {--<%= key.tr("_", "-") %>:<%= value %>;}

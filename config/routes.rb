@@ -487,7 +487,7 @@ get "/employee/nevaeh/capabilities/:key", to: "employee/nevaeh_capabilities#show
   mount DymondBooking::Engine => "/booking"
   get "/kb", to: "dymond_kb/kb#index"
   mount DymondKb::Engine => "/kb"
-  get "/catalog", to: "dymond_catalog/catalog#index"
+  get "/catalog", to: "dymond_catalog/catalog#index", as: :dymond_catalog_home
   mount DymondCatalog::Engine => "/catalog"
   draw :studio_animation
 

@@ -66,15 +66,15 @@ class RecoveryPolicyIntegrityV2fTest < ActiveSupport::TestCase
     code = decision_source
     assert_includes code, "ticket.with_lock do"
     assert_includes code, "decision.allowed?"
-    assert_includes code, "decision.policy == 'nevaeh_recovery_audit_v2f'"
-    assert_includes code, "ticket.log!(action: 'nevaeh_recovery_decision_v2f'"
-    assert_operator code.index("decision.allowed?"), :<, code.index("ticket.log!(action: 'nevaeh_recovery_decision_v2f'")
+    assert_includes code, 'decision.policy == "nevaeh_recovery_audit_v2f"'
+    assert_includes code, 'ticket.log!(action: "nevaeh_recovery_decision_v2f"'
+    assert_operator code.index("decision.allowed?"), :<, code.index('ticket.log!(action: "nevaeh_recovery_decision_v2f"')
   end
 
   test "only audit dispositions are accepted and production stays blocked" do
     assert_equal %w[hold_for_review acknowledge_evidence], NevaehIntelligences::RecoveryDecisionV2f::ALLOWED_ACTIONS
     assert_includes gatekeeper_source, 'return deny("Recovery policy disabled in production.") if Rails.env.production?'
-    assert_includes decision_source, "raise Denied, 'Production recovery decisions disabled' if Rails.env.production?"
-    assert_includes decision_source, "'automatic_retry_allowed' => false"
+    assert_includes decision_source, 'raise Denied, "Production recovery decisions disabled" if Rails.env.production?'
+    assert_includes decision_source, '"automatic_retry_allowed" => false'
   end
 end

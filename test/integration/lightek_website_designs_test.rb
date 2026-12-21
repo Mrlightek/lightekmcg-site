@@ -21,7 +21,7 @@ class LightekWebsiteDesignsTest < ActionDispatch::IntegrationTest
     user = actor; site = website(user); login(user)
     get "/dashboard/website/designs", params: { site_id: site.id }
     assert_response :success
-    assert_select "h1", "Website designs & fonts"
+    assert_select "h1", "Design & Content"
     get "/dashboard/website/designs/preview", params: { site_id: site.id, design: "ybnc" }
     assert_response :success
     assert_select "[data-design-section]", count: 9

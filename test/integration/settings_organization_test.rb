@@ -49,12 +49,19 @@ class SettingsOrganizationTest < ActionDispatch::IntegrationTest
     assert_response :not_found
     assert_equal "Ocatvia", site.reload.name
   end
-  test "client is denied settings access" do
+  test "client can view personal settings but cannot administer the platform or foreign websites" do
     login(actor("client"))
     get "/dashboard/settings"
+    assert_response :success
+    assert_match(/no-store/, response.headers.fetch("Cache-Control"))
+    get "/dashboard/settings/general"
     assert_response :forbidden
-    get "/dashboard/website/settings"
-    assert_response :forbidden
+    foreign_site = website(actor)
+    get "/dashboard/website/settings", params: { site_id: foreign_site.id }
+    assert_response :not_found
+    patch "/dashboard/website/settings", params: { site_id: foreign_site.id, website: { name: "Unauthorized" } }
+    assert_response :not_found
+    assert_equal "Ocatvia", foreign_site.reload.name
   end
   test "multiple websites require selection without exact hostname" do
     user = actor; website(user); website(user, "Second"); login(user)

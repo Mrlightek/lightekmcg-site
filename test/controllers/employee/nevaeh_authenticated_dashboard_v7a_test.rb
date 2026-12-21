@@ -30,7 +30,10 @@ class NevaehAuthenticatedDashboardV7aTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_includes response.media_type, "text/html"
     assert_includes response.body, "Nevaeh Capabilities"
-    assert_includes response.body, "Read-only"
+    assert_select '[aria-label="Nevaeh capability registry"]' do
+      assert_select 'a[href="/employee/nevaeh/capabilities.json"]'
+      assert_select 'form, [contenteditable="true"]', count: 0
+    end
   end
 
   test "admin accesses shared JSON API without enabling execution" do

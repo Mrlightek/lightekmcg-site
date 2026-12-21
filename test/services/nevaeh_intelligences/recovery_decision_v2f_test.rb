@@ -18,8 +18,8 @@ class RecoveryDecisionV2fTest < ActiveSupport::TestCase
 
   test "production execution remains unconditionally blocked in this service" do
     source = File.read(Rails.root.join("app/services/nevaeh_intelligences/recovery_decision_v2f.rb"))
-    assert_includes source, "raise Denied, 'Production recovery decisions disabled' if Rails.env.production?"
-    assert_includes source, "'authorization_scope' => 'nevaeh_recovery_audit_v2f'"
-    assert_includes source, "decision.policy == 'nevaeh_recovery_audit_v2f'"
+    assert_includes source, 'raise Denied, "Production recovery decisions disabled" if Rails.env.production?'
+    assert_includes source, '"authorization_scope" => "nevaeh_recovery_audit_v2f"'
+    assert_includes source, 'decision.policy == "nevaeh_recovery_audit_v2f"'
   end
 end

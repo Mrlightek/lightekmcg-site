@@ -24,8 +24,7 @@ module LightekCommerce
 
       lock_root = Rails.root.join("tmp/lightek_deploy_locks")
       FileUtils.mkdir_p(lock_root, mode: 0o700)
-      File.open(ManagedStorage.child(lock_root, "node-#{Integer(node.id)}.lock"), File::RDWR | File::CREAT | File::NOFOLLOW, 0o600) do |lock|
-        raise "Node deployment/recovery already running" unless lock.flock(File::LOCK_EX | File::LOCK_NB)
+      ManagedStorage.with_exclusive_lock(lock_root, "node-#{Integer(node.id)}.lock") do
         recover!(request:, node:, domain:, config:)
       end
     end

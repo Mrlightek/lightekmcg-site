@@ -158,8 +158,231 @@ jobs:
           ruby-version: .ruby-version
           bundler-cache: true
 
+      - name: Generate safe RuboCop corrections for integration review
+        if: github.event_name == 'push' && github.ref == 'refs/heads/integration/studio-product-reset'
+        run: |
+          bin/rubocop -a -f simple > "$RUNNER_TEMP/format.log" || test $? = 1
+          bin/rubocop -a -f simple | tail -30
+          git diff --stat | tail -1
+          git diff --stat | tail -1
+          git diff --name-only -z -- Gemfile '*.rb' '*.rake' '*.gemspec' | tar --null -T - -czf "$RUNNER_TEMP/ruby-style.tar.gz"
+          git diff --binary -- Gemfile '*.rb' '*.rake' '*.gemspec' > "$RUNNER_TEMP/ruby.patch"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' && github.ref == 'refs/heads/integration/studio-product-reset'
+        with:
+          name: ruby-format
+          path: |
+            ${{ runner.temp }}/ruby.patch
+            ${{ runner.temp }}/ruby-style.tar.gz
+          retention-days: 1
       - name: Lint code for consistent style
         run: bin/rubocop -f github
+
+  test:
+    runs-on: ubuntu-24.04
+    env:
+      DB_HOST: 127.0.0.1
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: lightek_ci_test
+      REDIS_URL: redis://127.0.0.1:6379/0
+      PARALLEL_WORKERS: 1
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: lightek_ci_test
+          POSTGRES_DB: lightek_resort_verify_ci
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
+      redis:
+        image: redis:7
+        ports: ["6379:6379"]
+        options: --health-cmd "redis-cli ping" --health-interval 10s --health-timeout 5s --health-retries 5
+
+    # services:
+    #  redis:
+    #    image: redis
+    #    ports:
+    #      - 6379:6379
+    #    options: --health-cmd "redis-cli ping" --health-interval 10s --health-timeout 5s --health-retries 5
+    steps:
+      - name: Install packages
+        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y build-essential git libyaml-dev pkg-config google-chrome-stable
+
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Check private dependency credentials
+        shell: bash
+        env:
+          LIGHTEK_APP_ID: ${{ secrets.LIGHTEK_CI_APP_ID || vars.LIGHTEK_CI_APP_ID }}
+          LIGHTEK_APP_KEY: ${{ secrets.LIGHTEK_CI_APP_PRIVATE_KEY }}
+        run: |
+          if [[ -z "$LIGHTEK_APP_ID" || -z "$LIGHTEK_APP_KEY" ]]; then
+            echo "::error::Native application checks require LIGHTEK_CI_APP_ID (secret or variable) and LIGHTEK_CI_APP_PRIVATE_KEY (secret). Install the CI GitHub App with Contents:read on the lightekmcg dependency repositories and grant this repository access to those Actions credentials."
+            exit 1
+          fi
+
+      - name: Create Lightek private dependency token
+        id: lightek_private_repos
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.LIGHTEK_CI_APP_ID || vars.LIGHTEK_CI_APP_ID }}
+          private-key: ${{ secrets.LIGHTEK_CI_APP_PRIVATE_KEY }}
+          owner: lightekmcg
+          repositories: dymond_bank,dymond_booking,dymond_catalog,dymond_compute,dymond_dash,dymond_dispatch,dymond_kb,dymond_site,dymond_studio,dymond_theme,lightek_kernel,lightek_ui,marlon
+          permission-contents: read
+
+      - name: Configure Lightek private dependency access
+        shell: bash
+        env:
+          LIGHTEK_GITHUB_TOKEN: ${{ steps.lightek_private_repos.outputs.token }}
+        run: |
+          set -euo pipefail
+          git config --global --add url."https://x-access-token:${LIGHTEK_GITHUB_TOKEN}@github.com/".insteadOf "git@github.com:"
+          git config --global --add url."https://x-access-token:${LIGHTEK_GITHUB_TOKEN}@github.com/".insteadOf "ssh://git@github.com/"
+          echo "Configured Lightek private dependency authentication."
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: .ruby-version
+          bundler-cache: true
+
+      - name: Prepare and migrate the test database
+        id: test_database
+        env:
+          RAILS_ENV: test
+        run: |
+          bin/rails db:prepare
+          bin/rails db:migrate
+
+      - name: Verify Nevaeh objectives and native CMS
+        env:
+          RAILS_ENV: test
+          NEVAEH_REASONING_BENCHMARK: "1"
+        run: bin/rails test test/services/nevaeh_os/reasoning_test.rb test/services/nevaeh_os/objectives_test.rb test/integration/lightek_design_studio_test.rb
+
+      - name: Verify Studio PostgreSQL resources and live Nevaeh worker restart
+        if: ${{ (github.ref_name == 'release/nevaeh-529-review' || github.ref_name == 'nevaeh/li-distributed-knowledge' || github.head_ref == 'nevaeh/li-distributed-knowledge' || github.ref_name == 'nevaeh/brain-integration' || github.head_ref == 'nevaeh/brain-integration' || github.head_ref == 'nevaeh/native-first-brain' || github.ref_name == 'nevaeh/native-first-brain') && !cancelled() && steps.test_database.outcome == 'success' }}
+        env:
+          RAILS_ENV: test
+          REDIS_URL: redis://127.0.0.1:6379/13
+          STUDIO_CPU_WORKER: "1"
+          NEVAEH_LIVE_KNOWLEDGE: ${{ (github.ref_name == 'nevaeh/li-distributed-knowledge' || github.head_ref == 'nevaeh/li-distributed-knowledge' || github.ref_name == 'nevaeh/brain-integration' || github.head_ref == 'nevaeh/brain-integration' || github.head_ref == 'nevaeh/native-first-brain' || github.ref_name == 'nevaeh/native-first-brain') && '1' || '0' }}
+        run: |
+          bin/rails test test/services/studio/library/resources_test.rb
+          bundle exec ruby test/acceptance/nevaeh_live.rb
+
+      - name: Verify supplied LI engine and Rails exchange
+        if: ${{ !cancelled() && steps.test_database.outcome == 'success' }}
+        env:
+          RAILS_ENV: test
+        run: |
+          (cd vendor/lightek_intelligence && bundle exec rake test && bundle exec ruby bin/demo.rb && bundle exec ruby bench/benchmark.rb --quick)
+          bin/rails test test/integration/nevaeh_knowledge_exchange_test.rb
+          bin/rails test test/services/studio/library/resources_test.rb
+
+      - name: Verify LFI participation and bank recovery with synthetic funds
+        if: ${{ !cancelled() && steps.test_database.outcome == 'success' }}
+        env:
+          RAILS_ENV: test
+          REDIS_URL: redis://127.0.0.1:6379/13
+          STUDIO_CPU_WORKER: "1"
+        run: |
+          bundle exec ruby vendor/lfi_participation/test/test_lfi_participation.rb
+          bin/rails test test/integration/ad_participation_test.rb
+          bundle exec ruby test/acceptance/ad_participation_live.rb
+
+      - name: Verify the supplied intelligence modules and integrated brain
+        if: ${{ !cancelled() && steps.test_database.outcome == 'success' }}
+        env:
+          RAILS_ENV: test
+        run: |
+          bundle exec ruby vendor/lightek_cognition/bin/verify.rb
+          LLM_ENABLED=false bin/rails test test/integration/nevaeh_brain_test.rb
+
+      - name: Verify Nevaeh coding workspace and LTI/LRSI evidence
+        if: ${{ !cancelled() && steps.test_database.outcome == 'success' }}
+        run: |
+          bundle exec ruby test/standalone/nevaeh_coding_assistant_test.rb
+          bundle exec ruby test/standalone/nevaeh_native_engineering_test.rb
+          bundle exec ruby test/standalone/nevaeh_sandbox_runner_test.rb
+          bin/rails test test/models/coding_session_test.rb test/channels/coding_session_channel_test.rb test/integration/nevaeh_native_coding_test.rb
+      - name: Run Rails tests
+        if: ${{ !cancelled() && steps.test_database.outcome == 'success' }}
+        env:
+          RAILS_ENV: test
+          # Standalone suites bootstrap their own databases and run in their own workflows.
+          DEFAULT_TEST_EXCLUDE: "test/{system,dummy,fixtures,standalone}/**/*_test.rb"
+        run: timeout --signal=INT 12m bin/rails test --verbose
+
+      - name: Run Rails system tests
+        if: ${{ !cancelled() && steps.test_database.outcome == 'success' }}
+        env:
+          RAILS_ENV: test
+        run: bin/rails test:system
+
+      - name: Keep screenshots from failed system tests
+        uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: screenshots
+          path: ${{ github.workspace }}/tmp/screenshots
+          if-no-files-found: ignore
+
+  mail_protocol_controls:
+    name: Mail protocol controls (standalone Rails fixture, PostgreSQL)
+    runs-on: ubuntu-24.04
+    env:
+      LIGHTEK_MAIL_FIXTURE_DATABASE_URL: postgresql://postgres:lightek_mail_test@127.0.0.1:5432/lightek_mail_protocol_test
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: lightek_mail_test
+          POSTGRES_DB: lightek_mail_protocol_test
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3.6"
+          bundler-cache: false
+      - name: Install standalone public test dependencies
+        run: |
+          gem install rails -v 8.0.4 --no-document
+          gem install minitest -v '~> 5.25' --no-document
+          gem install uri -v 0.13.3 --no-document
+          gem install pg icalendar:2.12.1 --no-document
+      - name: Run real mail classes against PostgreSQL (not native host login)
+        run: ruby test/support/lightek_mail_workspace_fixture.rb
+      - name: Verify server helpers and fresh private bootstrap
+        run: |
+          python3 -m unittest discover -s test/operations -p 'lightek_mail*_test.py'
+          python3 -m unittest discover -s test/operations -p 'passenger_restart_test.py'
+          sudo python3 lib/scripts/lightek_mail_server.py install
+          sudo rspamadm configtest
+          sudo postfix check
+          test "$(sudo postconf -h inet_interfaces)" = loopback-only
+          test "$(sudo postconf -h defer_transports)" = smtp
+
+  nevaeh_initializer_boot:
+    name: Nevaeh initializer cold boot and reload
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3.6"
+          bundler-cache: false
+      - run: gem install minitest -v '~> 5.25' --no-document
+      - run: ruby test/standalone/nevaeh_structured_worker_boot_test.rb
+      - run: ruby test/standalone/nevaeh_empty_registry_test.rb
+ && exit 1
+          git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Apply RuboCop safe corrections to the integration checkout"
+          git push origin HEAD:refs/heads/integration/studio-product-reset
 
   test:
     runs-on: ubuntu-24.04

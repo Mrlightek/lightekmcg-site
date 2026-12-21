@@ -78,7 +78,7 @@ module Api
       raise ActiveRecord::RecordNotFound unless name.match?(/\Asegment-\d+\.ts\z/)
       path=::Studio::Live::Encoder.hls_directory(operation.id).join(name)
       raise ActiveRecord::RecordNotFound unless path.file?
-      send_file ManagedStorage.download(::Studio::Live::Encoder.hls_directory(operation.id), path),type:"video/mp2t",disposition:"inline"
+      send_managed_file ::Studio::Live::Encoder.hls_directory(operation.id), path,type:"video/mp2t",disposition:"inline"
     end
 
     def asset_file

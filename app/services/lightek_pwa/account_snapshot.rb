@@ -262,16 +262,6 @@ module LightekPwa
 
     # DDL cannot use value bindings for identifiers. Restrict trigger targets
     # to our snapshot definitions and quote each identifier separately.
-    def self.identifier(connection, value)
-      raise Invalid, "Invalid snapshot identifier" unless /\A[a-zA-Z_][a-zA-Z0-9_]{0,62}\z/.match?(value)
-      connection.quote_column_name(value)
-    end
-
-    def self.table_list(connection, tables)
-      raise Invalid, "No snapshot tables" if tables.empty?
-      tables.map { |table| identifier(connection, table) }.join(", ")
-    end
-
     def trigger_name
       key = @input.fetch("member_key").delete("-")
       raise Invalid, "Invalid migration key" unless /\A[a-zA-Z0-9_]{1,40}\z/.match?(key)
@@ -280,7 +270,7 @@ module LightekPwa
 
     def trigger_table(table)
       raise Invalid, "Unexpected trigger table" unless (ROOTS + CONTENT + SOCIAL + MESSAGES + MEDIA).include?(table)
-      self.class.identifier(@connection, table)
+      table
     end
 
     def trigger_condition(table)
@@ -294,7 +284,7 @@ module LightekPwa
       select!
       raise Invalid, 'Account write holds require PostgreSQL' unless @connection.adapter_name == 'PostgreSQL'
       name = trigger_name
-      trigger = self.class.identifier(@connection, name)
+      trigger = @connection.quote_column_name(name)
       operation = @input.fetch('operation_key')
       flag = SourceRuntime.account_flag(@input.fetch('member_key'))
       raise Invalid, 'Another operation holds this account' if flag.exist? && flag.read != operation
@@ -306,17 +296,19 @@ module LightekPwa
         # Drain in-flight writes before installing row-specific guards. The
         # brief DDL lock ends here; the host database/worker stays writable.
         tables = (ROOTS + CONTENT + SOCIAL + MESSAGES + MEDIA).select { |table| exists?(table) }.sort
-        @connection.execute('LOCK TABLE ' + self.class.table_list(@connection, tables) + ' IN SHARE ROW EXCLUSIVE MODE')
+        raise Invalid, "No snapshot tables" if tables.empty?
+        tables.each do |table|
+          @connection.execute("LOCK TABLE #{@connection.quote_table_name(table)} IN SHARE ROW EXCLUSIVE MODE")
+        end
         # A project, upload or conversation may have committed after preflight.
         # Rebuild under the DDL lock before binding any descendant row IDs.
         @selected = {}; @predicates = {}; @row_sizes = {}; @metadata_bytes = 0
         select!
         @predicates.keys.sort.each do |table|
-          quoted = trigger_table(table)
+          quoted = @connection.quote_table_name(trigger_table(table))
           condition = trigger_condition(table)
-          function = self.class.identifier(@connection, name + '_' + Digest::SHA256.hexdigest(table).first(12))
-          @connection.execute(<<~SQL)
-            CREATE OR REPLACE FUNCTION #{function}() RETURNS trigger LANGUAGE plpgsql AS $pwa$
+          function = @connection.quote_column_name(name + '_' + Digest::SHA256.hexdigest(table).first(12))
+          body = <<~PLPGSQL
             BEGIN
               IF (TG_OP <> 'INSERT' AND EXISTS (SELECT 1 FROM (SELECT OLD.*) AS #{quoted} WHERE #{condition}))
                 OR (TG_OP <> 'DELETE' AND EXISTS (SELECT 1 FROM (SELECT NEW.*) AS #{quoted} WHERE #{condition})) THEN
@@ -324,7 +316,10 @@ module LightekPwa
               END IF;
               IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
               RETURN NEW;
-            END; $pwa$;
+            END;
+          PLPGSQL
+          @connection.execute(<<~SQL)
+            CREATE OR REPLACE FUNCTION #{function}() RETURNS trigger LANGUAGE plpgsql AS #{@connection.quote(body)};
             DROP TRIGGER IF EXISTS #{trigger} ON #{quoted};
             CREATE TRIGGER #{trigger} BEFORE INSERT OR UPDATE OR DELETE ON #{quoted} FOR EACH ROW EXECUTE FUNCTION #{function}();
           SQL
@@ -337,11 +332,11 @@ module LightekPwa
       flag = SourceRuntime.account_flag(@input.fetch('member_key'))
       raise Invalid, 'Account write-hold ownership differs' unless flag.exist? && flag.read == @input.fetch('operation_key')
       name = trigger_name
-      trigger = self.class.identifier(@connection, name)
+      trigger = @connection.quote_column_name(name)
       @connection.transaction do
         (ROOTS + CONTENT + SOCIAL + MESSAGES + MEDIA).select { |table| exists?(table) }.sort.each do |table|
-          @connection.execute("DROP TRIGGER IF EXISTS #{trigger} ON #{trigger_table(table)}")
-          @connection.execute("DROP FUNCTION IF EXISTS #{self.class.identifier(@connection, name + '_' + Digest::SHA256.hexdigest(table).first(12))}()")
+          @connection.execute("DROP TRIGGER IF EXISTS #{trigger} ON #{@connection.quote_table_name(trigger_table(table))}")
+          @connection.execute("DROP FUNCTION IF EXISTS #{@connection.quote_column_name(name + '_' + Digest::SHA256.hexdigest(table).first(12))}()")
         end
       end
       flag.delete
@@ -427,7 +422,8 @@ module LightekPwa
           ApplicationRecord.transaction do
             tables = connection.tables - %w[schema_migrations ar_internal_metadata]
             if connection.adapter_name == 'PostgreSQL'
-              connection.execute('TRUNCATE ' + table_list(connection, tables) + ' RESTART IDENTITY')
+              raise Invalid, "No destination tables" if tables.empty?
+              connection.truncate_tables(*tables)
             else
               tables.each { |table| connection.execute('DELETE FROM ' + connection.quote_table_name(table)) }
             end

@@ -42,6 +42,12 @@ class ApplicationController < ActionController::Base
   
     private
 
+  def send_managed_file(root, file, **options)
+    resolved = ManagedStorage.download(root, file)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    send_file resolved, **options
+  end
+
   def handle_parameter_missing(exception)
     render json: { 
       error: "Malconfigured or missing payload", 

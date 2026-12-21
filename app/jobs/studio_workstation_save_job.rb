@@ -14,7 +14,11 @@ class StudioWorkstationSaveJob < ApplicationJob
     receipt_path=ManagedStorage.child(ManagedStorage.workstation(session), ".studio-save-receipt.json")
     loop do
       if receipt_path.file? && !receipt_path.symlink?
-        receipt=File.open(receipt_path,File::RDONLY|File::NOFOLLOW) { |file| JSON.parse(file.read(8192)) } rescue {}
+        begin
+          receipt = ManagedStorage.read_receipt(receipt_path.dirname, receipt_path.basename.to_s)
+        rescue Errno::ENOENT, JSON::ParserError
+          receipt = {}
+        end
         break if receipt["nonce"]==nonce
       end
       raise "Blender did not confirm the save. Close open modal dialogs and retry." if Process.clock_gettime(Process::CLOCK_MONOTONIC)>=deadline

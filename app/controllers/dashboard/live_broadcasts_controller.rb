@@ -127,7 +127,7 @@ class Dashboard::LiveBroadcastsController < Dashboard::SettingsHomeController
     raise ActiveRecord::RecordNotFound unless operation.metadata["destination"] == "test" && operation.status == "ended"
     path = Studio::Live::Encoder.recording_path(operation.id)
     raise ActiveRecord::RecordNotFound unless path.file?
-    send_file ManagedStorage.download(Rails.root.join("tmp", "studio_live"), path), type: "video/mp4", disposition: "attachment", filename: "lightek-live-test-#{operation.id}.mp4"
+    send_managed_file Rails.root.join("tmp", "studio_live"), path, type: "video/mp4", disposition: "attachment", filename: "lightek-live-test-#{operation.id}.mp4"
   end
   private
   def recent_show_actions(site)

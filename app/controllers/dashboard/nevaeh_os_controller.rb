@@ -168,7 +168,7 @@ class Dashboard::NevaehOsController < ::ApplicationController
   def download
     NevaehOs::UbuntuPackages.authorize!(current_user)
     path=NevaehOs::Applications.checked_path(NevaehOs::Applications.workspace(current_user),params.require(:filename),existing:true)
-    send_file ManagedStorage.download(NevaehOs::Applications.workspace(current_user), path),type:'application/octet-stream',disposition:'attachment'
+    send_managed_file NevaehOs::Applications.workspace(current_user), path,type:'application/octet-stream',disposition:'attachment'
   end
   def upload
     NevaehOs::UbuntuPackages.authorize!(current_user)

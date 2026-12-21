@@ -11,7 +11,7 @@ class StudioWorkstationStartJob < ApplicationJob
     operation=StudioOperation.find(session.metadata.fetch("operation_id"));operation.update!(status:"running")
     result=Studio::Providers::BlenderProvider.new(operation).call
     path = ManagedStorage.workstation(session, create: true)
-    FileUtils.cp_r(Pathname.new(result.output_directory).children.reject { |entry| entry.basename.to_s.start_with?(".") || entry.symlink? }, path)
+    ManagedStorage.copy_workspace(result.output_directory, path)
     return operation.update!(status:"cancelled") unless session.reload.status=="building" && session.active?
     addon_arguments = runtime.addon_arguments(session)
     container=runtime.command("run","-d","--rm","--name","lightek-workstation-#{session.session_key}","--label","lightek.workstation=true","--label","lightek.workstation.session=#{session.session_key}","--network","none","--read-only","--cap-drop","ALL","--security-opt","no-new-privileges","--pids-limit","512","--memory","4g","--cpus",Studio::MediaProcess.cpu_limit,"--shm-size","512m","--user","#{Process.uid}:#{Process.gid}","--tmpfs","/tmp:rw,nosuid,size=1g","--mount","type=bind,source=#{path},target=/work","--mount","type=bind,source=#{Rails.root.join('blender')},target=/engine,readonly",*addon_arguments,ENV.fetch("STUDIO_WORKSTATION_IMAGE",runtime::IMAGE),timeout:30,blender_workstation:true).strip

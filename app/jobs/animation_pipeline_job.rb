@@ -35,15 +35,7 @@ class AnimationPipelineJob < ApplicationJob
           animated.download { |chunk| file.write(chunk) }
         end
       end
-      settings = PIPELINE.validate_settings(operation.manifest)
-      env = {
-        "OUTPUT_DIR" => directory, "GENDER" => settings.fetch("gender"), "HEIGHT" => settings.fetch("height"),
-        "MUSCLE" => settings.fetch("muscle"), "MIXAMO_ANIMATION" => settings.fetch("animation"),
-        "MIXAMO_ANIMATION_ID" => settings.fetch("animation_id"), "FRAMES" => settings.fetch("frames"),
-        "RENDER_RESOLUTION" => settings.fetch("resolution")
-      }.transform_values(&:to_s)
-      stdout, stderr, status = Open3.capture3(env, "bash", Rails.root.join("script/run_pipeline.sh").to_s,
-        mode == "full" ? "--full" : "--render-only", chdir: Rails.root.to_s, binmode: true, stdin_data: credential_input)
+      stdout, stderr, status = run_pipeline(directory, operation.manifest, mode, credential_input)
 
       animated_path = File.join(directory, "animated.fbx")
       if mode == "full" && status.exitstatus != 42 && File.size?(animated_path)
@@ -102,6 +94,19 @@ class AnimationPipelineJob < ApplicationJob
         metadata: operation.metadata.merge("stdout" => log_tail(stdout), "stderr" => log_tail(stderr),
           "exit_code" => exit_code, "logged_attempt" => attempt))
     end
+  end
+
+  def run_pipeline(directory, manifest, mode, credential_input)
+    settings = PIPELINE.validate_settings(manifest)
+    env = {
+      "OUTPUT_DIR" => directory, "GENDER" => settings.fetch("gender"), "HEIGHT" => settings.fetch("height"),
+      "MUSCLE" => settings.fetch("muscle"), "MIXAMO_ANIMATION" => settings.fetch("animation"),
+      "MIXAMO_ANIMATION_ID" => settings.fetch("animation_id"), "FRAMES" => settings.fetch("frames"),
+      "RENDER_RESOLUTION" => settings.fetch("resolution")
+    }.transform_values(&:to_s)
+    flag = { "full" => "--full", "render-only" => "--render-only" }.fetch(mode)
+    Open3.capture3(env, "/bin/bash", "script/run_pipeline.sh", flag,
+      chdir: Rails.root.to_s, binmode: true, stdin_data: credential_input)
   end
 
   def log_tail(value)

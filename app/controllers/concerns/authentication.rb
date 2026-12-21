@@ -87,7 +87,7 @@ end
   end
 end
 
-    def complete_primary_authentication_for(user, identity_connection_id: nil)
+    def complete_primary_authentication_for(user, identity_connection_id: nil, redirect_status: :found)
       return redirect_to(main_app.new_session_path, alert: 'Account access is suspended. Contact your administrator.') unless (!defined?(LightekPeople::LifecycleAccess) || LightekPeople::LifecycleAccess.active?(user))
       if LightekIdentity::Mfa.enabled?(user)
         session[:mfa_pending] = {'user_id'=>user.id, 'connection_id'=>identity_connection_id, 'expires_at'=>5.minutes.from_now.to_i}
@@ -97,7 +97,7 @@ end
         redirect_to main_app.identity_security_path
       else
         start_new_session_for(user,identity_connection_id: identity_connection_id)
-        redirect_to after_authentication_url
+        redirect_to after_authentication_url, status: redirect_status
       end
     end
 

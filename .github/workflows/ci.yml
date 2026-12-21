@@ -158,22 +158,6 @@ jobs:
           ruby-version: .ruby-version
           bundler-cache: true
 
-      - name: Generate safe RuboCop corrections for integration review
-        if: github.event_name == 'push' && github.ref == 'refs/heads/integration/studio-product-reset'
-        run: |
-          bin/rubocop -a -f simple > "$RUNNER_TEMP/format.log" || test $? = 1
-          bin/rubocop -a -f simple | tail -30
-          git diff --stat | tail -1
-          git diff --name-only -z -- Gemfile '*.rb' '*.rake' '*.gemspec' | tar --null -T - -czf "$RUNNER_TEMP/ruby-style.tar.gz"
-          git diff --binary -- Gemfile '*.rb' '*.rake' '*.gemspec' > "$RUNNER_TEMP/ruby.patch"
-      - uses: actions/upload-artifact@v4
-        if: github.event_name == 'push' && github.ref == 'refs/heads/integration/studio-product-reset'
-        with:
-          name: ruby-format
-          path: |
-            ${{ runner.temp }}/ruby.patch
-            ${{ runner.temp }}/ruby-style.tar.gz
-          retention-days: 1
       - name: Lint code for consistent style
         run: bin/rubocop -f github
 
@@ -314,7 +298,8 @@ jobs:
           RAILS_ENV: test
           # Standalone suites bootstrap their own databases and run in their own workflows.
           DEFAULT_TEST_EXCLUDE: "test/{system,dummy,fixtures,standalone}/**/*_test.rb"
-        run: timeout --signal=INT 12m bin/rails test --verbose
+        run: |
+          timeout --kill-after=20s --signal=INT 12m bin/rails test --verbose
 
       - name: Run Rails system tests
         if: ${{ !cancelled() && steps.test_database.outcome == 'success' }}

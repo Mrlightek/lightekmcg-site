@@ -33,7 +33,7 @@ class RegistrationsController < ApplicationController
         Rails.logger.warn("[PWA] Member setup enqueue deferred: #{error.class}")
       end
       flash[:notice] = "Your free account is ready."
-      complete_primary_authentication_for(@user)
+      complete_primary_authentication_for(@user, redirect_status: :see_other)
     else
       render :new, status: :unprocessable_entity
     end

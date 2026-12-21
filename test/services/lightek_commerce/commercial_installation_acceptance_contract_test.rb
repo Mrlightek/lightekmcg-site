@@ -29,6 +29,8 @@ class CommercialInstallationAcceptanceContractTest < ActiveSupport::TestCase
 
   test "paid installation submits cloud mail port request without delaying activation" do
     source = Rails.root.join("app/services/lightek_commerce/paid_instance_provisioning.rb").read
+    assert_includes source, "Gatekeeper::Hosting::MailPortRequest.submit!"
+    source = Rails.root.join("app/services/gatekeeper/hosting/mail_port_request.rb").read
     assert_includes source, "mail_port_ticket_attempted"
     assert_includes source, "create_support_ticket("
     assert_includes source, "mail_port_ticket_status"
@@ -113,7 +115,8 @@ class CommercialInstallationAcceptanceContractTest < ActiveSupport::TestCase
     assert_includes deploy, "mail_setup_status=mail_setup_status"
     assert_includes deploy, "mail_registration_status=mail_registration_status"
     assert_includes deploy, "mail_setup_status='pending'"
-    assert_includes gatekeeper, '"website_deployment" => receipt'
+    assert_match(/metadata\["website_deployment"\]\s*=\s*receipt\b/, gatekeeper)
+    assert_match(/metadata\["website_deployment_receipts"\]\[@domain\]\s*=\s*receipt\b/, gatekeeper)
   end
 
   test "Gatekeeper requires full application acceptance before returning success" do

@@ -6,8 +6,8 @@ module LightekCommerce
     # Creates a pending order and atomically reserves local inventory.
     # The order is NEVER considered paid until a verified processor event settles it.
     def self.call(site:, customer_email:, quantities:, shipping_quote: nil, growth_visit: nil, buyer: nil, communications_peer: nil, full_package_offer: nil, workspace_seats: nil, buyer_fee_token: nil, storefront: false, discount_code: nil, expected_discount_cents: nil, discount_review_token: nil, shipping_review_token: nil, shipping_discount_code: nil, storefront_buyer: nil, gift_redemption: false, it_service_plan: nil)
-      LightekAgency::Demos.ensure_live_site!(site, error: Invalid) if defined?(LightekAgency::Demos)
       raise Invalid, "Empty cart" if quantities.blank?
+      LightekAgency::Demos.ensure_live_site!(site, error: Invalid) if defined?(LightekAgency::Demos)
       raise Invalid, "Too many line items" if quantities.size > 50
       requested = quantities.to_h.transform_keys(&:to_s)
       requested.each_key { |key| raise Invalid, "Invalid product selection" unless key.match?(/\A[1-9]\d*(?::[1-9]\d*)?\z/) }

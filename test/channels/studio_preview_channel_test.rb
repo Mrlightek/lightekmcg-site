@@ -7,7 +7,8 @@ class StudioPreviewChannelTest < ActionCable::Channel::TestCase
 
   setup do
     stub_connection(
-      current_user: Object.new
+      current_user: User.create!(email_address: "studio-#{SecureRandom.hex(6)}@example.test",
+        role: "super_admin", first_name: "Preview", last_name: "Tester", password: SecureRandom.hex(20))
     )
 
     @studio_project =

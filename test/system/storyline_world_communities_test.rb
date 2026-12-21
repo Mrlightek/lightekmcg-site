@@ -2,6 +2,7 @@ require "application_system_test_case"
 
 class StorylineWorldCommunitiesTest < ApplicationSystemTestCase
   setup do
+    sign_in_browser_user
     @storyline_world_community = storyline_world_communities(:one)
   end
 

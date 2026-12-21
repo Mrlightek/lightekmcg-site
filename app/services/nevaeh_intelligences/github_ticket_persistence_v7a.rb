@@ -22,7 +22,7 @@ module NevaehIntelligences
       result = nil
       Marlon::Ticket.transaction do
         lock_key = Digest::SHA256.digest("v7a3:#{p.fetch('intent_key')}").unpack1("q>")
-        ActiveRecord::Base.connection.exec_query("SELECT pg_advisory_xact_lock(#{Integer(lock_key)})")
+        ActiveRecord::Base.connection.exec_query("SELECT pg_advisory_xact_lock(lock_key::bigint)", "Advisory lock", [ Integer(lock_key) ])
         owners = Marlon::Ticket.where("extra_fields #>> '{project_tracking,key}' = ?", key).where.not(id: ticket.id)
         raise Rejected, "tracking identity already belongs to another ticket" if owners.exists?
         ticket.lock!

@@ -20,7 +20,7 @@ class NevaehTicketAuthenticatedHttpV2fTest < ActionDispatch::IntegrationTest
   end
 
   def sign_in!(user)
-    post session_path, params: { email_address: user.email_address, password: PASSWORD }
+    sign_in_website_user(user, PASSWORD)
     assert_response :redirect
     assert Session.where(user_id: user.id).exists?, 'Expected real Rails Session created by POST /session'
   end

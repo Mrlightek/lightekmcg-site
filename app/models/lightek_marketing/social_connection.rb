@@ -5,7 +5,7 @@ module LightekMarketing
     belongs_to :site, class_name: "DymondSite::Site"
     validates :provider, inclusion: {in: %w[webhook facebook instagram tiktok]}
     validates :account_label, :credential_key, presence: true
-    validates :publish_endpoint, format: {with: /\Ahttps:\/\//i}
+    validates :publish_endpoint, format: {with: /\Ahttps:\/\/[^\s\/?#]+[^\s]*\z/i}
     validates :account_label, uniqueness: {scope: [:site_id, :provider]}
   end
 end

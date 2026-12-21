@@ -2,6 +2,7 @@ require "application_system_test_case"
 
 class ArchitecturesTest < ApplicationSystemTestCase
   setup do
+    sign_in_browser_user
     @architecture = architectures(:one)
   end
 

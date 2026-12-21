@@ -18,8 +18,8 @@ module NevaehIntelligences
       raise Rejected, 'unsafe plan' unless plan['execution_enabled'] == false && plan.dig('gatekeeper', 'production_execution_allowed') == false
       raise Rejected, 'ticket mismatch' unless draft['ticket_id'] == plan['ticket_id'] && draft['tracking_key'] == plan['tracking_key'] && draft['development_plan_fingerprint'] == plan['fingerprint']
       raise Rejected, 'missing enriched plan' unless draft['studio_capability_engineering_plan'].is_a?(Hash)
-      result = Marshal.load(Marshal.dump(draft))
-      result['studio_capability_exact_match'] = Marshal.load(Marshal.dump(match))
+      result = draft.deep_dup
+      result['studio_capability_exact_match'] = match.deep_dup
       result
     rescue TypeError, ArgumentError
       raise Rejected, 'non-serializable evidence'

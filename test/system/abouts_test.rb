@@ -2,6 +2,7 @@ require "application_system_test_case"
 
 class AboutsTest < ApplicationSystemTestCase
   setup do
+    sign_in_browser_user
     @about = abouts(:one)
   end
 

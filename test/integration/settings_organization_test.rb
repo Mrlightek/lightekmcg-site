@@ -6,7 +6,7 @@ class SettingsOrganizationTest < ActionDispatch::IntegrationTest
       email_address: "settings-#{SecureRandom.hex(8)}@example.test", password: "Settings-acceptance-2026!")
   end
   def login(user)
-    post "/session", params: {email_address: user.email_address, password: "Settings-acceptance-2026!"}
+    sign_in_website_user(user, "Settings-acceptance-2026!")
     assert_response :redirect
   end
   def website(user, name = "Ocatvia")

@@ -2,6 +2,10 @@ require "test_helper"
 
 class StorylinesControllerTest < ActionDispatch::IntegrationTest
   setup do
+    password = SecureRandom.hex(20)
+    user = User.create!(email_address: "web-#{SecureRandom.hex(8)}@example.test",
+      first_name: "Website", last_name: "Tester", role: "client", password: password)
+    sign_in_website_user(user, password)
     @storyline = storylines(:one)
   end
 

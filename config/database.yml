@@ -15,7 +15,7 @@ development:
 
 test:
   <<: *default
-  database: lightekmcg_site_test
+  database: <%= ENV["GITHUB_ACTIONS"] == "true" ? "lightek_resort_verify_ci" : "lightekmcg_site_test" %>
 
 production:
   <<: *default

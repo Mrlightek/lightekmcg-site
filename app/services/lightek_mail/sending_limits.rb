@@ -26,7 +26,8 @@ module LightekMail
 
     def self.check!(account, count, timestamp:)
       now = Time.current
-      recent = SendReservation.where("#{timestamp} > ?", now - 1.day)
+      column = SendReservation.arel_table[timestamp]
+      recent = SendReservation.where(column.gt(now - 1.day))
       scopes = {mailbox: recent.where(account_id: account.id), customer: recent.where(user_id: account.user_id), server: recent}
       scopes.each do |scope, relation|
         WINDOWS.each do |window, seconds|
@@ -36,7 +37,7 @@ module LightekMail
             Integer(ENV.fetch("LIGHTEK_MAIL_#{scope.upcase}_#{window.upcase}_LIMIT", DEFAULTS.fetch(scope).fetch(window).to_s))
           end
           raise Submission::Unavailable, "Invalid mail sending policy; contact the mail administrator." unless limit.positive?
-          used = relation.where("#{timestamp} > ?", now - seconds).sum(:recipient_count)
+          used = relation.where(column.gt(now - seconds)).sum(:recipient_count)
           raise Throttled, "#{scope.to_s.capitalize} #{window} recipient sending limit reached." if used + count > limit
         end
       end

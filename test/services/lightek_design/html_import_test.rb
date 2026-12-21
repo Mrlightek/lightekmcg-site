@@ -7,7 +7,7 @@ class LightekDesignHtmlImportTest < ActiveSupport::TestCase
     @site = DymondSite::Site.create!(name: "Import site", host: "import-#{SecureRandom.hex(6)}.example.test", tenant: @user)
   end
   def upload
-    fixture_file_upload("website_designs/lightek_website.html", "text/html")
+    Rack::Test::UploadedFile.new(Rails.root.join("test/fixtures/files/website_designs/lightek_website.html"), "text/html")
   end
   test "interactive uploads complete without an enqueued worker job" do
     assert_no_enqueued_jobs do

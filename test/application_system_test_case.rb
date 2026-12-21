@@ -20,4 +20,13 @@ end
 
 class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   driven_by :selenium, using: :headless_chrome, screen_size: [ 1400, 1400 ]
+  def sign_in_browser_user
+    password = SecureRandom.hex(20)
+    user = User.create!(email_address: "browser-#{SecureRandom.hex(8)}@example.test",
+      first_name: "Browser", last_name: "Tester", role: "client", password: password)
+    visit new_session_path
+    find("input[name=email_address]").set(user.email_address)
+    find("input[name=password]").set(password).send_keys(:enter)
+    assert_no_current_path new_session_path
+  end
 end

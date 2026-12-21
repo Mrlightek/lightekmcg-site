@@ -53,7 +53,7 @@ class NevaehTicketAdminDispatchHttpV2fTest < ActionDispatch::IntegrationTest
 
   test 'authenticated admin dispatch creates linked queued work without running Studio worker' do
     assert Rails.env.test?
-    post session_path, params:{email_address:@admin.email_address,password:PASSWORD}
+    sign_in_website_user(@admin, PASSWORD)
     assert_response :redirect
     assert Session.where(user_id:@admin.id).exists?
     before_projects=StudioProject.count

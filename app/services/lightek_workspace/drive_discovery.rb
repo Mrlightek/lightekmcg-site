@@ -90,7 +90,7 @@ module LightekWorkspace
       scope = scope.where(field.lt((@through + 1.day).in_time_zone)) if @through
       if @query.present?
         term = "%#{ActiveRecord::Base.sanitize_sql_like(@query.downcase)}%"
-        scope = scope.where("LOWER(#{name_column}) LIKE ?", term)
+        scope = scope.where(scope.klass.arel_table[name_column].lower.matches(term, nil, true))
       end
       scope.order(date_column => :desc, id: :desc).limit(LIMIT + 1)
     end

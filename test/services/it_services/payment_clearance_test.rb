@@ -10,7 +10,7 @@ class ItServicesPaymentClearanceTest < ActiveSupport::TestCase
   test "confirmed appointment without an order cannot dispatch" do
     customer = Struct.new(:email_address).new("customer@example.test")
     resource = Struct.new(:kind).new("service")
-    reservation = Struct.new(:id, :customer_id, :resource, :status, :order)
+    reservation = Struct.new(:id, :customer_id, :resource, :status, :order, :order_id, :resource_id)
       .new(17, 9, resource, "confirmed", nil)
     request = Struct.new(:reservation, :user_id, :user).new(reservation, 9, customer)
     assert_raises(ArgumentError) { ItServices::PaymentClearance.verify!(request: request) }
@@ -20,8 +20,8 @@ class ItServicesPaymentClearanceTest < ActiveSupport::TestCase
     customer = Struct.new(:email_address).new("customer@example.test")
     resource = Struct.new(:kind).new("service")
     order = Struct.new(:id, :customer_email).new(22, customer.email_address)
-    reservation = Struct.new(:id, :customer_id, :resource, :status, :order, :paid?)
-      .new(17, 9, resource, "confirmed", order, false)
+    reservation = Struct.new(:id, :customer_id, :resource, :status, :order, :paid?, :order_id, :resource_id)
+      .new(17, 9, resource, "confirmed", order, false, order.id, 1)
     request = Struct.new(:reservation, :user_id, :user).new(reservation, 9, customer)
     assert_raises(ArgumentError) { ItServices::PaymentClearance.verify!(request: request) }
   end

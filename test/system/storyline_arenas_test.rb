@@ -2,6 +2,7 @@ require "application_system_test_case"
 
 class StorylineArenasTest < ApplicationSystemTestCase
   setup do
+    sign_in_browser_user
     @storyline_arena = storyline_arenas(:one)
   end
 

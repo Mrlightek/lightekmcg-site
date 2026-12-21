@@ -33,8 +33,8 @@ module LightekMarketing
     validates :name, presence: true, length: {maximum: 160}
     validates :channel, inclusion: {in: CHANNELS}
     validates :status, inclusion: {in: STATUSES}
-    validates :cta_url, format: {with: /\Ahttps?:\/\//i}, allow_blank: true
-    validates :media_url, length: {maximum: 1200}, format: {with: /\Ahttps:\/\//}, allow_blank: true
+    validates :cta_url, format: {with: /\Ahttps?:\/\/[^\s\/?#]+[^\s]*\z/i}, allow_blank: true
+    validates :media_url, length: {maximum: 1200}, format: {with: /\Ahttps:\/\/[^\s\/?#]+[^\s]*\z/}, allow_blank: true
     validate :dates_in_order
     private
     def dates_in_order

@@ -21,8 +21,8 @@ module NevaehIntelligences
         raise Rejected, 'unsafe draft flag' unless draft[flag] == false
       end
       # Keep existing record structure intact, adding only a deep copied, inert plan.
-      result = Marshal.load(Marshal.dump(draft))
-      result['studio_capability_engineering_plan'] = Marshal.load(Marshal.dump(enriched_plan))
+      result = draft.deep_dup
+      result['studio_capability_engineering_plan'] = enriched_plan.deep_dup
       result['gatekeeper_approved'] = false
       result['executable'] = false
       result['production_allowed'] = false

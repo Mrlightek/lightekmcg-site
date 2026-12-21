@@ -4,7 +4,7 @@ class NevaehDigitalFactoryHttpTest < ActionDispatch::IntegrationTest
   PASSWORD='nevaeh-factory-http-tests'
   def sign_in(role)
     @user=User.create!(email_address:"factory-#{SecureRandom.hex(5)}@example.test",first_name:'Factory',last_name:'Operator',role:role,password:PASSWORD)
-    post session_path,params:{email_address:@user.email_address,password:PASSWORD}
+    sign_in_website_user(@user, PASSWORD)
     assert_response :redirect
   end
   test 'internal library and help require administrator access' do

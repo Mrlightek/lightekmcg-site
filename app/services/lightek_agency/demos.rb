@@ -62,6 +62,7 @@ module LightekAgency
       DemoSetting.find_by!(agency: site.tenant, public_site: site, public_enabled: true)
     end
     def self.ensure_live_site!(site, error: Invalid)
+      raise error, "A persisted site is required." unless site&.id
       return unless Demo.table_exists?
       raise error, 'Demo workspaces cannot accept real orders or send live campaigns. Upgrade to your own instance first.' if Demo.exists?(site_id: site.id)
     end

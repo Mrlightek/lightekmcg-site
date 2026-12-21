@@ -107,7 +107,7 @@ class Studio203CapabilitiesHttpTest < ActionDispatch::IntegrationTest
   def sign_in_as_role(role)
     unique = SecureRandom.hex(12)
     user = User.create!(email_address: "studio203-t6-#{unique}@example.test", first_name: 'Studio', last_name: 'Verifier', password: 'Studio203-T6-Passphrase-Only!', password_confirmation: 'Studio203-T6-Passphrase-Only!', role: role)
-    post '/session', params: {email_address: user.email_address, password: 'Studio203-T6-Passphrase-Only!'}
+    sign_in_website_user(user, 'Studio203-T6-Passphrase-Only!')
     assert_includes [302, 303], response.status, 'session login did not succeed; inspect local session controller'
     user
   end

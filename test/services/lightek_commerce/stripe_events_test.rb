@@ -1,7 +1,7 @@
 require "test_helper"
 
 class LightekCommerceStripeEventsTest < ActiveSupport::TestCase
-  FakeItem = Struct.new(:product)
+  FakeItem = Struct.new(:product, :purchase_snapshot)
   FakeProduct = Struct.new(:product_type)
 
   class FakeOrder
@@ -15,7 +15,7 @@ class LightekCommerceStripeEventsTest < ActiveSupport::TestCase
       @currency = "usd"
       @subtotal_cents = 2500
       @status = "pending_payment"
-      @items = [FakeItem.new(FakeProduct.new("lightek_instance"))]
+      @items = [FakeItem.new(FakeProduct.new("lightek_instance"), {})]
     end
 
     def purpose = "purchase"

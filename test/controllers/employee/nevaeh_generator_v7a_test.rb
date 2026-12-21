@@ -5,7 +5,7 @@ class NevaehGeneratorV7aTest < ActionDispatch::IntegrationTest
   PASSWORD = 'nevaeh-generator-http-test'
   def sign_in(role)
     user = User.create!(email_address: "nv-draft-#{SecureRandom.hex(8)}@example.test", first_name: 'Nevaeh', last_name: 'Operator', role: role, password: PASSWORD)
-    post session_path, params: { email_address: user.email_address, password: PASSWORD }
+    sign_in_website_user(user, PASSWORD)
     assert_response :redirect
   end
   test 'anonymous generator routes denied' do

@@ -148,7 +148,7 @@ class AuthenticationBrandingTest < ActionDispatch::IntegrationTest
     User.create!(first_name: "Brand", last_name: "Test", role: role, email_address: "brand-#{SecureRandom.hex(8)}@example.test", password: PASSWORD)
   end
   def login(user)
-    post session_path, params: {email_address: user.email_address, password: PASSWORD}
+    sign_in_website_user(user, PASSWORD)
     assert_response :redirect
   end
 end

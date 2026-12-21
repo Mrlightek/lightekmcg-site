@@ -77,7 +77,7 @@ module LightekCommerce
     end
     PRODUCT_TYPES = %w[physical digital service lightek_instance].freeze
     validates :product_type, inclusion: {in: PRODUCT_TYPES}
-    validates :image_url, format: {with: /\Ahttps:\/\//}, allow_blank: true
+    validates :image_url, format: {with: /\Ahttps:\/\/[^\s\/?#]+[^\s]*\z/}, allow_blank: true
     validates :short_description, length: {maximum: 300}
     validates :sku, uniqueness: {scope: :site_id}, allow_blank: true
     scope :visible, -> { where(published: true).order(:position, :id) }

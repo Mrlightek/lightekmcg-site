@@ -10,7 +10,7 @@ class NevaehAuthenticatedDashboardV7aTest < ActionDispatch::IntegrationTest
   def sign_in_as(role)
     user = User.create!(email_address: "nevaeh-ui-#{SecureRandom.hex(8)}@example.test",
       first_name: 'Nevaeh', last_name: 'Console', role: role, password: PASSWORD)
-    post session_path, params: { email_address: user.email_address, password: PASSWORD }
+    sign_in_website_user(user, PASSWORD)
     assert_response :redirect
     assert Session.where(user_id: user.id).exists?
     user

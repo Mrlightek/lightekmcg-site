@@ -7,7 +7,7 @@ class NevaehTrustedServicesHtmlV7aTest < ActionDispatch::IntegrationTest
   def sign_in(role)
     user = User.create!(email_address: "nevaeh-services-#{SecureRandom.hex(8)}@example.test",
       first_name: 'Nevaeh', last_name: 'Viewer', role: role, password: PASSWORD)
-    post session_path, params: { email_address: user.email_address, password: PASSWORD }
+    sign_in_website_user(user, PASSWORD)
     assert_response :redirect
   end
 

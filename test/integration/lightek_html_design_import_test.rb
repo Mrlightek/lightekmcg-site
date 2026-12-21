@@ -5,7 +5,7 @@ class LightekHtmlDesignImportTest < ActionDispatch::IntegrationTest
     User.create!(first_name: "HTML", last_name: "Designer", role: "admin", email_address: "html-#{SecureRandom.hex(6)}@example.test", password: "HTML-testing-2026!")
   end
   def login(user)
-    post "/session", params: {email_address: user.email_address, password: "HTML-testing-2026!"}
+    sign_in_website_user(user, "HTML-testing-2026!")
   end
   def website(user)
     DymondSite::Site.create!(name: "Design shop", host: "shop-#{SecureRandom.hex(6)}.example.test", tenant: user)

@@ -2,6 +2,7 @@ require "application_system_test_case"
 
 class StoresTest < ApplicationSystemTestCase
   setup do
+    sign_in_browser_user
     @store = stores(:one)
   end
 

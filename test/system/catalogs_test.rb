@@ -2,6 +2,7 @@ require "application_system_test_case"
 
 class CatalogsTest < ApplicationSystemTestCase
   setup do
+    sign_in_browser_user
     @catalog = catalogs(:one)
   end
 

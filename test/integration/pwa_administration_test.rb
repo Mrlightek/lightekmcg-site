@@ -6,7 +6,7 @@ class PwaAdministrationTest < ActionDispatch::IntegrationTest
       email_address: "pwa-#{SecureRandom.hex(6)}@example.test", password: "Pwa-test-password-2026!")
   end
   def login(user)
-    post "/session", params: {email_address: user.email_address, password: "Pwa-test-password-2026!"}
+    sign_in_website_user(user, "Pwa-test-password-2026!")
     assert_response :redirect
   end
   test "client owner can administer their PWA without a platform admin role" do

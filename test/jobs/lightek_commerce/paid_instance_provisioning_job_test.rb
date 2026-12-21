@@ -31,7 +31,7 @@ class PaidInstanceProvisioningJobTest < ActiveSupport::TestCase
   test "completed order returns without provisioning again and unlocks" do
     connection = FakeConnection.new(true)
     instance_item = Struct.new(:product).new(Struct.new(:product_type).new("lightek_instance"))
-    order = Struct.new(:paid_at?, :status, :items, :provisioned_at?).new(true, "paid", [instance_item], true)
+    order = Struct.new(:paid_at?, :status, :items, :provisioned_at?, :purpose).new(true, "paid", [instance_item], true, "purchase")
     ActiveRecord::Base.stub(:connection, connection) do
       LightekCommerce::Order.stub(:find, order) do
         LightekCommerce::PaidInstanceProvisioning.stub(:call!, ->(**) { flunk "duplicate provisioning" }) do
@@ -46,7 +46,7 @@ class PaidInstanceProvisioningJobTest < ActiveSupport::TestCase
   test "paid unprovisioned instance invokes provisioning once and unlocks" do
     connection = FakeConnection.new(true)
     instance_item = Struct.new(:product).new(Struct.new(:product_type).new("lightek_instance"))
-    order = Struct.new(:paid_at?, :status, :items, :provisioned_at?).new(true, "paid", [instance_item], false)
+    order = Struct.new(:paid_at?, :status, :items, :provisioned_at?, :purpose).new(true, "paid", [instance_item], false, "purchase")
     calls = 0
     expected_order = order
     ActiveRecord::Base.stub(:connection, connection) do
@@ -67,7 +67,7 @@ class PaidInstanceProvisioningJobTest < ActiveSupport::TestCase
   test "provisioning failure releases lock and propagates error for retry" do
     connection = FakeConnection.new(true)
     instance_item = Struct.new(:product).new(Struct.new(:product_type).new("lightek_instance"))
-    order = Struct.new(:paid_at?, :status, :items, :provisioned_at?).new(true, "paid", [instance_item], false)
+    order = Struct.new(:paid_at?, :status, :items, :provisioned_at?, :purpose).new(true, "paid", [instance_item], false, "purchase")
     ActiveRecord::Base.stub(:connection, connection) do
       LightekCommerce::Order.stub(:find, order) do
         LightekCommerce::PaidInstanceProvisioning.stub(:call!, ->(**) { raise "provider unavailable" }) do
@@ -84,7 +84,7 @@ class PaidInstanceProvisioningJobTest < ActiveSupport::TestCase
 
   test "unpaid order is ignored and lock is released" do
     connection = FakeConnection.new(true)
-    order = Struct.new(:paid_at?, :status).new(false, "pending")
+    order = Struct.new(:paid_at?, :status, :purpose).new(false, "pending", "purchase")
     ActiveRecord::Base.stub(:connection, connection) do
       LightekCommerce::Order.stub(:find, order) do
         LightekCommerce::PaidInstanceProvisioning.stub(:call!, ->(**) { flunk "unpaid provisioning" }) do

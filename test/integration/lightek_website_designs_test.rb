@@ -8,7 +8,7 @@ class LightekWebsiteDesignsTest < ActionDispatch::IntegrationTest
     DymondSite::Site.create!(name: "Design website", host: "design-#{SecureRandom.hex(6)}.example.test", tenant: user)
   end
   def login(user)
-    post "/session", params: {email_address: user.email_address, password: "Design-acceptance-2026!"}
+    sign_in_website_user(user, "Design-acceptance-2026!")
     assert_response :redirect
   end
 

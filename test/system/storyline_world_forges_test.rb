@@ -2,6 +2,7 @@ require "application_system_test_case"
 
 class StorylineWorldForgesTest < ApplicationSystemTestCase
   setup do
+    sign_in_browser_user
     @storyline_world_forge = storyline_world_forges(:one)
   end
 

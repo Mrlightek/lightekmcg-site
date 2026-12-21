@@ -9,7 +9,7 @@ class LiveBroadcastsTest < ActionDispatch::IntegrationTest
     User.create!(first_name: "Live", last_name: "Operator", role: role, email_address: "http-live-#{SecureRandom.hex(6)}@example.test", password: "Live-test-password-2026!")
   end
   def login(user)
-    post "/session", params: {email_address: user.email_address, password: "Live-test-password-2026!"}
+    sign_in_website_user(user, "Live-test-password-2026!")
     assert_response :redirect
   end
   test "only administrators can open the capture workspace" do

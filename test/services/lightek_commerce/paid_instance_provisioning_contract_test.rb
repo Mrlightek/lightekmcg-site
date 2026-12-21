@@ -16,7 +16,7 @@ class PaidInstanceProvisioningContractTest < ActiveSupport::TestCase
   end
 
   test "unpaid orders do not invoke customer provisioning" do
-    order = Struct.new(:paid_at?, :status).new(false, "pending_payment")
+    order = Struct.new(:paid_at?, :status, :purpose).new(false, "pending_payment", "purchase")
     LightekCommerce::Order.stub(:find, order) do
       LightekCommerce::PaidInstanceProvisioning.stub(:call!, ->(**_) { flunk "Cloud provisioned before payment" }) do
         assert_nil LightekCommerce::PaidInstanceProvisioningJob.new.perform(123)

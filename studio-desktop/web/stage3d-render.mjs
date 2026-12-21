@@ -82,7 +82,7 @@ uniform mediump vec3 forwardAxis;
 uniform vec3 paint,fogColor,mapFlags;
 uniform float rimGain,coastalLight;
 uniform vec2 weaveRepeat;
-uniform float surfaceType, traceUnlit, roughness, metallic, key, ground, lettering, shading, shadows, fog, gobo, flash, glow, mattePass, objectId, lightingPass;
+uniform float oralOpening, surfaceType, traceUnlit, roughness, metallic, key, ground, lettering, shading, shadows, fog, gobo, flash, glow, mattePass, objectId, lightingPass;
 uniform mediump float shadowPass, precipitation;
 varying mediump vec3 lightSpace;
 uniform sampler2D signTexture,baseMap,surfaceMap,normalMap,shadowTexture,goboTexture;
@@ -171,6 +171,15 @@ void main(){
     if(sampleColor.a<.42)discard;
     density=sampleColor.a;
     base*=sampleColor.rgb;
+  }
+  if(oralOpening>=0.0){
+    float x=2.0*materialUV.x-1.0, y=materialUV.y;
+    float edge=1.0-smoothstep(.55,.95,abs(x));
+    float tongue=smoothstep(.58,.96,y-.18*x*x);
+    float margin=.23-.08*x*x+.012*cos(x*32.0);
+    float enamel=(1.0-smoothstep(margin-.025,margin+.025,y))*edge*smoothstep(.06,.28,oralOpening);
+    base=mix(vec3(.12,.027,.035),vec3(.62,.18,.19),tongue*edge);
+    base=mix(base,vec3(.91,.76,.61)*(.64+.36*smoothstep(0.,.16,y)),enamel);
   }
   if(traceUnlit>.5){
     gl_FragColor=lightingPass>.5?packLight(lightingPass>2.5?pow(base,vec3(2.2)):vec3(0.0)):vec4(base,min(.999,log2(1.0+planeDepth())/6.0));
@@ -469,7 +478,7 @@ function createRenderer(canvas) {
   }
   const uniform=Object.fromEntries(['studioKey','origin','rightAxis','upAxis','forwardAxis','offset','scale','rotation',
     'lens','aspect','nearClip','paint','roughness','metallic','key','ground','lettering','signTexture',
-    'coastalLight','rimGain','weaveRepeat','surfaceType','traceUnlit','shading','shadowPass','shadows','shadowTexture','fog','fogColor','gobo','flash','glow','baseMap','surfaceMap','normalMap','mapFlags','mattePass','objectId','weatherClock','precipitation','goboTexture','goboTransform','lightingPass','surfaceWeather']
+    'coastalLight','rimGain','weaveRepeat','surfaceType','oralOpening','traceUnlit','shading','shadowPass','shadows','shadowTexture','fog','fogColor','gobo','flash','glow','baseMap','surfaceMap','normalMap','mapFlags','mattePass','objectId','weatherClock','precipitation','goboTexture','goboTransform','lightingPass','surfaceWeather']
     .map(name=>[name,gl.getUniformLocation(program,name)]));
   const position=gl.getAttribLocation(program,'position'),normal=gl.getAttribLocation(program,'normal');
   const uv=gl.getAttribLocation(program,'uv'),corner=gl.getAttribLocation(post,'corner');
@@ -540,6 +549,7 @@ function createRenderer(canvas) {
     gl.uniform3fv(uniform.offset,offset);gl.uniform3fv(uniform.scale,scale);
     gl.uniform1f(uniform.rotation,rotation*Math.PI/180);
     gl.uniform3fv(uniform.paint,style.base??rgb(style.color));
+    gl.uniform1f(uniform.oralOpening,style.oralOpening??-1);
     gl.uniform1f(uniform.roughness,style.roughness);
     gl.uniform1f(uniform.metallic,style.metallic);
     gl.uniform1f(uniform.ground,ground);
@@ -577,7 +587,7 @@ function createRenderer(canvas) {
       cached={meshes:[]};
       rigBuffers.set(object.rig,cached);
     }
-    const key=JSON.stringify([object.clip??-1,object.clip>=0?poseTime:0,object.pose,object.jointRolls,object.morphWeights,object.ik,object.jointYaws,object.filmBlend,object.filmExpressions,object.filmBlend||object.filmExpressions?time:0]);
+    const key=JSON.stringify([object.clip??-1,object.clip>=0?poseTime:0,object.pose,object.jointRolls,object.morphWeights,object.mouth,object.ik,object.jointYaws,object.filmBlend,object.filmExpressions,object.filmBlend||object.filmExpressions?time:0]);
     if(cached.key!==key){
       const parts=poseRigForObject(object,time);
       parts.forEach((part,i)=>{

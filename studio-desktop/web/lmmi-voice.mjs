@@ -30,7 +30,8 @@ export function spectral(input,rate,room,tract,sep,voice,take,settings){
     let response=-curve(room?.freqResponseCurve,f,rate/2);
     response+=(voice.spectralTiltDbOct+12)*.22*Math.log2(Math.max(100,f)/1000);
     response+=(voice.vocalWeightNorm-.5)*7/(1+(f/550)**2);
-    tract?.formantsHz.forEach((center,i)=>{
+    response+=(voice.clarityDb??0)*Math.exp(-.5*(Math.log2(Math.max(1,f)/2200)/.9)**2);
+    if(!settings?.legato)tract?.formantsHz.forEach((center,i)=>{
       response+=2.4/(1+(2*(f-center)/tract.formantBandwidthsHz[i])**2);
     });
     return amp(Math.max(-20,Math.min(12,response)));
@@ -178,13 +179,13 @@ export function renderVoice(take,cue,g,rate=48000){
   let raw=Float32Array.from({length:bytes.length/2},(_,i)=>
     ((bytes.charCodeAt(i*2)|bytes.charCodeAt(i*2+1)<<8)<<16>>16)/32768);
   const song=cue.delivery==='singing'?last(g.SingingPerformance):null;
-  const voice={...cue,...song,noiseReduction:last(g.AcousticIntelligence)?.noiseReduction},room=last(g.RoomEnvironment),restore=last(g.AudioRestoration);
+  const voice={...cue,...song,clarityDb:last(g.AcousticIntelligence)?.clarityDb,noiseReduction:last(g.AcousticIntelligence)?.noiseReduction},room=last(g.RoomEnvironment),restore=last(g.AudioRestoration);
   const analysis=last(g.SignalAnalysis),qa=last(g.AudioQualityReport);
   const repaired=restore?repair(raw,restore.declipThreshold):0;
   // Relative register around the stock higher voice. Preserve the provider's intonation.
   const notes=last(g.VocalIntelligence)?.melody;
   const melodic=song&&notes?.length;
-  if(melodic)raw=vowelMelody(raw,take,notes,{...song,onsetGlide:last(g.VocalIntelligence)?.onsetGlide});
+  if(melodic)raw=vowelMelody(raw,take,notes,{...song,legato:last(g.VocalIntelligence)?.legato,onsetGlide:last(g.VocalIntelligence)?.onsetGlide});
   const directed=Boolean(take.phones)&&(!song||melodic);
   const step=directed?take.rate/rate:take.rate/rate*Math.max(.65,Math.min(1.6,(voice.f0Hz/185)**.55));
   const source=new Float32Array(Math.ceil(raw.length/step)+Math.round(.35*rate));
@@ -206,12 +207,13 @@ export function renderVoice(take,cue,g,rate=48000){
   }
   const {output,centroidHz,phaseCoherence}=spectral(source,rate,room,last(g.VocalTractFilter),last(g.SeparationResult),voice,take,last(g.VocalIntelligence));
   if(room){
-    for(const delay of [.019,.029,.043]){
+    const dry=output.slice();
+    for(const delay of [.011,.021,.033]){
       const lag=Math.round(delay*rate),feedback=amp(-60*delay/room.rt60S),send=amp(-room.drrDb)/3;
       const buffer=new Float32Array(lag);
       for(let i=0;i<output.length;i++){
         const echo=buffer[i%lag];
-        buffer[i%lag]=output[i]+echo*feedback;
+        buffer[i%lag]=dry[i]+echo*feedback;
         output[i]+=send*echo;
       }
     }
@@ -252,6 +254,19 @@ export function mixVoices(doc,g,output,rate,bedTrack){
     if(cue.text==='…')continue;
     const start=Math.round(cue.start*rate);
     const {output:line}=renderVoice(doc.lmmiTakes?.[cue.id],cue,g,rate);
+    // Short deterministic inhalation before a sung entrance in a clear rest.
+    const legato=last(g.VocalIntelligence)?.legato;
+    if(legato&&cue.delivery==='singing'&&voices&&start>rate*.24){
+      const count=Math.round(rate*.215);
+      let seed=74,air=0,body=0;
+      for(let i=0;i<count;i++){
+        seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+        air+=.39*(seed/2147483648-1-air);
+        body+=.13*(air-body);
+        const pos=start-count+i;
+        if(pos<voices.length)voices[pos]+=legato*.044*(air-body)*Math.sin(Math.PI*i/count)**2;
+      }
+    }
     const sidechain=last(g.AcousticIntelligence);
     let envelope=0;
     const attack=1-Math.exp(-1/(rate*.009)),release=1-Math.exp(-1/(rate*(.14+.18*smooth)));

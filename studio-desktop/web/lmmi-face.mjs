@@ -24,8 +24,11 @@ export function mouthAt(cue,take,time){
   const width=Math.min(.044*take.rate,(end-start)*.48,
     ((marks[near]?.[1]??Infinity)-(marks[near-1]?.[1]??0))*.48);
   const t=clamp(1-Math.min(end-tick,tick-start)/width);
-  const blend=.5*t*t*(3-2*t);
+  const u=.5*t*t*(3-2*t);
+  const priority=s=>1+3*s[3]+s[1];
   const a=shapes[phone]??shapes.ah,b=shapes[adjacent]??shapes.ah;
+  const blend=u*priority(b)/((1-u)*priority(a)+u*priority(b));
+  if(cue.articulation>=1&&a[3]===1)return {jaw:0,round:0,spread:0,seal:1};
   const [jaw,round,spread,seal]=a.map((v,i)=>clamp((v+(b[i]-v)*blend)*cue.articulation));
   return {jaw:jaw*(1-seal),round,spread,seal};
 }

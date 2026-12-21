@@ -9,7 +9,7 @@ folder=Path(sys.argv[1])
 folder.mkdir(exist_ok=True,parents=True)
 engine=Engine(folder/'review.sqlite')
 refrain='--refrain' in sys.argv
-key=next(k for k,v in VERANDA.items() if v==('concert' if refrain else 'performance_mix'))
+key=next(k for k,v in VERANDA.items() if v==('remembered' if refrain else 'performance_mix'))
 record=engine.action(dict(action='openOriginal',id=key))['project']
 pin=dict(action='intelligenceRun',project=key,revision=record['revision'])
 job=engine.action(dict(pin,program='Nevaeh.lmmi.render()'))['result']
@@ -24,6 +24,9 @@ receipt=job['receipt']
 if refrain:
     assert receipt['review']['status']=='technicalPass',receipt['review']
     print('Encoded delivery review',receipt['review'])
+    measurements=receipt['review']['performance']
+    assert all(measurements[k]=='pass' for k in ('mouthClosure','smileChange','gazeLead','voiceBedBalance','sungPitch')),measurements
+    assert measurements['sealedPhones']==5 and len(measurements['tones'])==6
 for name in receipt['files']:
     (folder/name).write_bytes(base64.b64decode(call('filmArtifact',file=name)['data'],validate=True))
 metrics=json.loads((folder/'metrics.json').read_text())

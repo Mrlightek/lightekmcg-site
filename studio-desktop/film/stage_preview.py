@@ -140,7 +140,10 @@ def job(folder):
             subprocess.run(['node',str(Path(__file__).with_suffix('.mjs')),str(folder/'input.json'),'sound',str(tmp/'mix.wav')],check=True)
         frames=render(doc,tmp,times,w,h)
         if (tmp/'metrics.json').is_file():
-            shutil.copyfile(tmp/'metrics.json',folder/'metrics.json')
+            metrics=json.loads((tmp/'metrics.json').read_text())
+            if metrics and (tmp/'mix.wav.audit.json').is_file():
+                metrics[0]['audition']=json.loads((tmp/'mix.wav.audit.json').read_text())
+            (folder/'metrics.json').write_text(json.dumps(metrics))
             files.append('metrics.json')
         shutil.copyfile(frames[min(range(len(times)),key=lambda i:abs(times[i]-meta['time']))],folder/'preview.png')
         if clip:

@@ -646,6 +646,7 @@ export function installObjectBrowser({send,desktopRender,canEncode,current,ensur
               if(r.review){
                 viewer.append(el('small',r.review.status+' · '+(r.review.lufs??'—')+' LUFS · '+(r.review.peakDbtp??'—')+' dBTP'));
                 for(const issue of r.review.issues)viewer.append(el('small',issue));
+                if(r.review.performance) viewer.append(el("pre",JSON.stringify(r.review.performance,null,2)));
               }
             }));
           }

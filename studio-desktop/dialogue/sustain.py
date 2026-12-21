@@ -23,15 +23,25 @@ def extend(samples, extra, rate):
         y=samples[a-lag:a-lag+width]
         return sum((u-v)**2 for u,v in zip(x,y))/(1+sum(u*u+v*v for u,v in zip(x,y)))
     period=min(range(lo,hi+1),key=mismatch)
-    if mismatch(period)>.55:
+    error=mismatch(period)
+    if error>.55:
         raise ValueError('Choose a more periodic vowel to sustain.')
     # Blend adjacent cycles, leaving the onset and release intact.
-    cycle=array('h')
-    for k in range(period):
-        w=.5-.5*cos(pi*k/period)
-        cycle.append(round((1-w)*samples[a+k]+w*samples[a-period+k]))
+    # Move between phase-aligned grains during a hold. Both boundaries
+    # retain the original join, even on a very short source vowel.
     copies=max(1,round(extra/period))
-    loop=cycle*copies
+    loop=array('h')
+    for i in range(copies*period):
+        k=i%period
+        progress=i/max(1,copies*period-1)
+        drift=.5-.5*cos(2*pi*progress)
+        weight=.5-.5*cos(pi*k/period)
+        left=samples[a+k]
+        right=samples[a-period+k]
+        if a+2*period<len(samples) and error<.18:
+            left+=drift*.28*(samples[a+period+k]-left)
+        gain=1-.055*drift+.018*drift*cos(2*pi*i*4.9/rate)
+        loop.append(round(gain*((1-weight)*left+weight*right)))
     return samples[:a]+loop+samples[a:]
 
 

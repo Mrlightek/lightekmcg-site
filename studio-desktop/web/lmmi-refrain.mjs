@@ -61,6 +61,28 @@ export function clearVocalSpace(doc,g,bed,rate){
 }
 
 export function expression(actor,doc,g,time){
+  const visual=g.VisualIntelligence?.at(-1);
+  const first=g.GlottalPhonationModel?.find(c=>c.actorId===actor.id);
+  if(first&&visual?.recognitionLead&&actor.rig){
+    const t=time-first.start-.08,lead=visual.recognitionLead;
+    const gaze=1-ease(t/.055),turn=1-ease((t-lead)/.145);
+    const smile=.28*ease((t-.47)/.45)+.72*ease((t-1.58)/.55);
+    const blink=ease((time-doc.duration+.42)/.12)*(1-ease((time-doc.duration+.30)/.25));
+    const brow=.46*ease(t/.12)*(1-ease((t-.35)/.35));
+    const curves={...actor.filmExpressions};
+    function set(k,v){curves[k]=[{time:0,value:clamp(v)}];}
+    for(const side of ['L','R']){
+      set('Lid '+side,blink+.1*smile+.18*Math.exp(-(((t-.46)/.12)**2)));
+      set('Brow '+side,brow+(side==='L'?.38:.16)*Math.exp(-(((t-1.54)/.38)**2)));
+      set('Look out '+side,side==='L'?gaze*visual.eyeLead:0);
+      set('Look in '+side,side==='R'?gaze*visual.eyeLead:0);
+    }
+    set('Smile lift',smile*.52);set('Soften smile',1-smile);
+    set('Cheek lift',.63*smile);set('Jaw open',actor.mouth?.jaw??0);
+    const yaws={...actor.jointYaws},head=actor.rig.nodes.findIndex(n=>n.name==='Head');
+    if(head>=0)yaws[head]=(yaws[head]??0)-turn*10;
+    return {...actor,filmExpressions:curves,jointYaws:yaws};
+  }
   const amount=g.VisualIntelligence?.at(-1)?.eyeLead;
   if(!amount||!actor.rig)return actor;
   const curves={...actor.filmExpressions};

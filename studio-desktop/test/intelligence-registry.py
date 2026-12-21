@@ -13,7 +13,7 @@ from production_shelf import VERANDA
 from lightek_intelligence.store import WorkflowStore
 
 os.environ['LIGHTEK_OBJECT_DB'] = str(Path(sys.argv[1]).resolve())
-project = next(k for k,v in VERANDA.items() if v=='concert')
+project = next(k for k,v in VERANDA.items() if v=='remembered')
 
 
 def call(action, api='nevaeh', token=studio.TOKEN, **params):

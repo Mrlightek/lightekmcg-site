@@ -1,5 +1,5 @@
 {
-  "schema": "lmmi.multimedia/1.10",
+  "schema": "lmmi.multimedia/1.11",
   "origin": "lmmi_schema_package@1.0.0",
   "rangePolicy": "Studio authoring limits, not physical or genre constraints",
   "objects": {
@@ -2968,6 +2968,16 @@
           "animatable": false,
           "control": "decimal",
           "evaluation": "project"
+        },
+        "legato": {
+          "type": "float",
+          "default": 0,
+          "min": 0,
+          "max": 1,
+          "animatable": false,
+          "note": "Tune voiced transitions and preserve consonant attacks",
+          "control": "decimal",
+          "evaluation": "project"
         }
       },
       "adapter": null,
@@ -3041,6 +3051,16 @@
           "unit": "ratio",
           "note": "Smooth music recovery between syllables",
           "animatable": false,
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "clarityDb": {
+          "type": "float",
+          "default": 0,
+          "min": 0,
+          "max": 2,
+          "animatable": false,
+          "note": "Presence lift in dB",
           "control": "decimal",
           "evaluation": "project"
         }
@@ -3169,6 +3189,26 @@
           "unit": "ratio",
           "note": "Blend story beat reframing at both boundaries",
           "animatable": false,
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "recognitionLead": {
+          "type": "float",
+          "default": 0,
+          "min": 0,
+          "max": 1,
+          "animatable": false,
+          "note": "Eyes lead by seconds before the head follows. Zero keeps authored animation.",
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "jawTravel": {
+          "type": "float",
+          "default": 0,
+          "min": 0,
+          "max": 1,
+          "animatable": false,
+          "note": "Additional aperture for sculpted lip rigs",
           "control": "decimal",
           "evaluation": "project"
         }

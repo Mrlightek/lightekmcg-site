@@ -14,7 +14,7 @@ const last=a=>a?.[a.length-1];
 export function catalog(doc){
   const groups=Object.create(null);
   // Existing projects kept 1.0 and 1.1 plans as inert metadata.
-  if(doc.lmmi&&!['lmmi.multimedia/1.2','lmmi.multimedia/1.3','lmmi.multimedia/1.4','lmmi.multimedia/1.5','lmmi.multimedia/1.6','lmmi.multimedia/1.7','lmmi.multimedia/1.8','lmmi.multimedia/1.9','lmmi.multimedia/1.10'].includes(doc.lmmi.schema))return groups;
+  if(doc.lmmi&&!['lmmi.multimedia/1.2','lmmi.multimedia/1.3','lmmi.multimedia/1.4','lmmi.multimedia/1.5','lmmi.multimedia/1.6','lmmi.multimedia/1.7','lmmi.multimedia/1.8','lmmi.multimedia/1.9','lmmi.multimedia/1.10','lmmi.multimedia/1.11'].includes(doc.lmmi.schema))return groups;
   for(const row of doc.lmmi?.specifications??[]){
     const kind=row.kind.slice(5);
     (groups[kind]??=[]).push({...row.values,id:row.id});
@@ -148,6 +148,16 @@ export function evaluate(doc,at){
   if(world&&g.GlottalPhonationModel)world.objects=world.objects.map(o=>
     expression(gesture(dialoguePose(o,g.GlottalPhonationModel,doc.lmmiTakes,t),
       g.GlottalPhonationModel,doc.lmmiTakes,t,last(g.VisualIntelligence)?.followThrough),doc,g,t));
+  const direction=last(g.VisualIntelligence);
+  const recognition=g.StoryBeat?.find(b=>b.intent==='recognition');
+  const directed=direction?.recognitionLead&&recognition;
+  if(world&&direction?.jawTravel)world.objects=world.objects.map(o=>o.mouth?
+    {...o,mouth:{...o.mouth,travel:direction.jawTravel}}:o);
+  if(directed){
+    const phase=clamp((t-recognition.start)/recognition.duration);
+    focal=1+direction.push*smooth(clamp((phase-.4)/.5));
+    if(world)world.light=clamp(world.light*2**(.15*smooth(clamp((t-recognition.start-.32)/.33))),0,100);
+  }
   const shots=doc.shots.map(s=>{
     let camera=s.camera3d;
     if(shot&&camera){
@@ -162,6 +172,8 @@ export function evaluate(doc,at){
       if(shot.movement==='pan')camera.targetX=(camera.targetX??0)+drift*.4;
       if(shot.movement==='tilt')camera.targetY=(camera.targetY??0)+drift*.25;
     }
+    if(directed&&camera)camera={...camera,distance:s.camera3d.distance/focal,
+      targetY:s.camera3d.targetY+.4*(focal-1)};
     return {...s,focal:clamp(s.focal*focal,8,800),camera3d:camera};
   });
   const scene=last(g.Scene),grade=last(g.Grade);
@@ -195,7 +207,12 @@ export function evaluate(doc,at){
       particles.push([x,y,1-age/emitter.lifetime]);
     }
   }
-  return {doc:{...doc,stage3d:world,shots},time:t,post:{production:last(g.ProductionIntelligence),grade,scene,particles,layers,fade:state.fade,
+  const performer=directed&&world?.objects.find(o=>o.id===g.GlottalPhonationModel?.[0]?.actorId);
+  const face=performer?.filmExpressions;
+  const acting=face?{time:t,jaw:performer.mouth?.jaw??0,seal:performer.mouth?.seal??0,
+    gaze:face['Look out L']?.[0]?.value,smile:face['Smile lift']?.[0]?.value,
+    yaw:performer.jointYaws?.[performer.rig.nodes.findIndex(n=>n.name==='Head')]}:null;
+  return {doc:{...doc,stage3d:world,shots},time:t,post:{acting,production:last(g.ProductionIntelligence),grade,scene,particles,layers,fade:state.fade,
     experiment:last(g.Experiment),signal:state.signal}};
 }
 
@@ -235,6 +252,7 @@ export function gradePixels(data,post){
     metrics.metric=metric;
     metrics.result=metric==='preference'?post.experiment.decision:metrics[metric];
   }
+  if(post.acting)metrics.acting=post.acting;
   return metrics;
 }
 

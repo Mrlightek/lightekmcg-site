@@ -12,7 +12,10 @@ if(w==='sound'){
   globalThis.window=globalThis;
   await import('../../public/lightek/studio-music-core.js');
   const {makeMix}=await import('../web/sound.mjs');
-  const wave=await makeMix(doc);
+  const {printPerformance}=await import('../web/lmmi-audition.mjs');
+  const performance=await printPerformance(doc);
+  const wave=performance?.wave??await makeMix(doc);
+  if(performance?.audit)fs.writeFileSync(h+'.audit.json',JSON.stringify(performance.audit));
   fs.writeFileSync(h,Buffer.from(await wave.arrayBuffer()));
   process.exit(0);
 }

@@ -2,13 +2,30 @@
 export function vowelMelody(raw,take,notes,song){
   if(!take.phones)throw Error('Singing a melody requires an aligned performance.');
   const rate=take.rate,out=raw.slice();
-  let start=0,note=0;
+  const vowel=/^(aa|ae|ah|ao|aw|ay|eh|er|ey|ih|iy|ow|oy|uh|uw)$/;
+  let start=0,note=0,group;
+  const spans=[];
   for(const [phone,end] of take.phones){
-    const a=start;start=end;
-    if(!/^(aa|ae|ah|ao|aw|ay|eh|er|ey|ih|iy|ow|oy|uh|uw)$/.test(phone))continue;
-    const midi=notes[note++];
-    if(midi==null)break;
-    const hz=440*2**((midi-69)/12);
+    const nucleus=vowel.test(phone);
+    if(!nucleus&&!(song.legato&&/^(m|n|ng|l|r|w|y)$/.test(phone)))group=null;
+    else{
+      if(!group){group={a:start,end,targets:[]};spans.push(group);}
+      group.end=end;
+      if(nucleus&&note<notes.length)group.targets.push({midi:notes[note++],at:start});
+      if(!song.legato)group=null;
+    }
+    start=end;
+  }
+  for(const {a,end,targets} of spans){
+    if(!targets.length)continue;
+    let cursor=0;
+    function trajectory(t){
+      while(cursor+1<targets.length&&t>=targets[cursor+1].at-.064*rate)cursor++;
+      const target=targets[cursor],prior=targets[cursor-1]??target;
+      const u=Math.max(0,Math.min(1,1+(t-target.at)/(.064*rate)));
+      const midi=prior.midi+(target.midi-prior.midi)*u*u*(3-2*u);
+      return 440*2**((midi-69)/12);
+    }
     // Track the first strong autocorrelation peak in overlapping 40 ms windows.
     const hop=Math.round(rate*.01),periods=[];
     for(let center=a;center<end;center+=hop){
@@ -42,12 +59,14 @@ export function vowelMelody(raw,take,notes,song){
     for(let t=a;t<end;){
       while(index+1<marks.length&&t>(marks[index].mark+marks[index+1].mark)/2)index++;
       const {mark,p}=marks[index],pos=Math.round(t);
-      const seconds=(t-a)/rate;
-      const cents=song.vibratoDepthCents*Math.sin(2*Math.PI*song.vibratoRateHz*seconds)*Math.min(1,seconds*5);
+      const hz=trajectory(t);
+      const seconds=Math.max(0,(t-targets[cursor].at)/rate);
+      const cents=song.vibratoDepthCents*Math.sin(2*Math.PI*song.vibratoRateHz*seconds)*(song.legato?Math.max(0,Math.min(1,(seconds-.22)*9)):Math.min(1,seconds*5));
       const onset=1-Math.min(1,seconds/.085);
       const approach=(song.onsetGlide??0)*onset*onset;
       const sourceOffset=Math.max(-160,Math.min(160,1200*Math.log2(rate/(p*hz))));
-      const step=rate/(hz*2**((cents+approach*sourceOffset)/1200));
+      const glide=song.legato?(-44*approach+4*Math.sin(13*t/rate)):approach*sourceOffset;
+      const step=rate/(hz*2**((cents+glide)/1200));
       if(Math.abs(mark-t)<p&&periodAt(pos)){
         for(let j=-p;j<=p;j++){
           const k=pos+j-a;
@@ -60,7 +79,7 @@ export function vowelMelody(raw,take,notes,song){
     }
     for(let i=0;i<sum.length;i++){
       const fade=Math.min(1,i/hop,(sum.length-1-i)/hop,norm[i]*3);
-      if(norm[i]>0)out[a+i]+=fade*(sum[i]/norm[i]-out[a+i]);
+      if(norm[i]>0)out[a+i]+=(song.legato||1)*fade*(sum[i]/norm[i]-out[a+i]);
     }
   }
   return out;

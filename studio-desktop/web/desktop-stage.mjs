@@ -25,12 +25,15 @@ export async function desktopStage({snapshot,mode,time,progress,active,api,loadA
       await api('render/'+job+'/png-frames?start='+i,new Blob([size.buffer,frame]));
       progress(i+1,count);
     }
+    const {printPerformance}=await import('./lmmi-audition.mjs');
+    const performance=await printPerformance(doc);
+    if(metrics.length&&performance?.audit)metrics[0].audition=performance.audit;
     if(snapshot.project&&doc.lmmi){
       const {id,revision,head}=snapshot.project;
       await api('render/'+job+'/print-source',JSON.stringify({project:id,revision,commit:head,metrics}));
     }
-    const audio=await makeMix(doc);
-    const settings=['lmmi.multimedia/1.2','lmmi.multimedia/1.3','lmmi.multimedia/1.4','lmmi.multimedia/1.5','lmmi.multimedia/1.6','lmmi.multimedia/1.7','lmmi.multimedia/1.8','lmmi.multimedia/1.9','lmmi.multimedia/1.10'].includes(doc.lmmi?.schema)?'&delivery='+encodeURIComponent(JSON.stringify({master:plan.master??{},threads:plan.threads})):'';
+    const audio=performance?.wave??await makeMix(doc);
+    const settings=['lmmi.multimedia/1.2','lmmi.multimedia/1.3','lmmi.multimedia/1.4','lmmi.multimedia/1.5','lmmi.multimedia/1.6','lmmi.multimedia/1.7','lmmi.multimedia/1.8','lmmi.multimedia/1.9','lmmi.multimedia/1.10','lmmi.multimedia/1.11'].includes(doc.lmmi?.schema)?'&delivery='+encodeURIComponent(JSON.stringify({master:plan.master??{},threads:plan.threads})):'';
     const result=await api('render/'+job+'/finish-png?fps='+encodeURIComponent(plan.rate)+'&count='+count+settings,audio);
     job=null;
     return result.blob();

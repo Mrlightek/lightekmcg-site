@@ -321,6 +321,15 @@ export function poseRig(rig,clip,time,pose,poses,morphWeights={},ik=[],yaws,blen
         point[0]+=dx;
         point[1]-=.12*dx;
         point[2]+=w*(.013*round+.003*seal-.002*spread);
+        // Seven cross sections in the portrait rig share the same seam.
+        if(lips.travel&&part.points.length===217){
+          const name=rig.nodes[part.node].name,row=Math.floor(i/31)/6;
+          const depth=name==='Lip inside'?row:name==='Lip lower'?1:0;
+          const open=lips.travel*lips.jaw*w;
+          point[1]+=(.002-.009*depth)*open;
+          point[2]+=(.002+.012*depth)*open;
+          if(name==='Lip inside')point[2]+=.001*w;
+        }
       }
       let p;
       if(palette){
@@ -359,8 +368,10 @@ export function poseRig(rig,clip,time,pose,poses,morphWeights={},ik=[],yaws,blen
         return Math.hypot(...sum)>1e-8?sum:worldNormal(normal);
       });
     }
-    return {positions:part.indices.flatMap(i=>points[i]),uv:part.uv?part.indices.flatMap(i=>part.uv[i]):null,
-      normals:directions?part.indices.flatMap(i=>directions[i]):null,material:rig.materials[part.material],slot:part.material};
+    const cavity=lips?.travel&&rig.nodes[part.node].name==='Lip inside'&&part.points.length===217;
+    return {positions:part.indices.flatMap(i=>points[i]),uv:cavity?
+      part.indices.flatMap(i=>[i%31/30,Math.floor(i/31)/6]):part.uv?part.indices.flatMap(i=>part.uv[i]):null,
+      normals:directions?part.indices.flatMap(i=>directions[i]):null,material:cavity?{...rig.materials[part.material],oralOpening:lips.jaw}:rig.materials[part.material],slot:part.material};
   });
 }
 

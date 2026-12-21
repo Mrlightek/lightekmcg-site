@@ -143,8 +143,9 @@ def review(ctx):
             break
     else:
         receipt = {}
-    return dict(job=receipt.get('job'), technical=receipt.get('review') or {'status':'unverified'},
-                creative={k:'unverified' for k in ('mouthClosure','gazeLead','sungPitch',
+    tech=receipt.get('review') or {'status':'unverified'}
+    return dict(job=receipt.get('job'), technical=tech,
+                creative={k:tech.get('performance',{}).get(k,'unverified') for k in ('mouthClosure','gazeLead','sungPitch',
                                                    'voiceBedBalance','breath','nativeListener')},
                 releaseApproved=False)
 

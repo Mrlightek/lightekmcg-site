@@ -91,7 +91,7 @@ def params(kind,p,*,partial=False):
 
 def upgrade(group):
     # 1.0 predates optional specification links. Keep stored revisions immutable.
-    if isinstance(group,dict) and group.get('schema') in ('lmmi.multimedia/1.0','lmmi.multimedia/1.1','lmmi.multimedia/1.2','lmmi.multimedia/1.3','lmmi.multimedia/1.4','lmmi.multimedia/1.5','lmmi.multimedia/1.6','lmmi.multimedia/1.7','lmmi.multimedia/1.8','lmmi.multimedia/1.9'):
+    if isinstance(group,dict) and group.get('schema') in ('lmmi.multimedia/1.0','lmmi.multimedia/1.1','lmmi.multimedia/1.2','lmmi.multimedia/1.3','lmmi.multimedia/1.4','lmmi.multimedia/1.5','lmmi.multimedia/1.6','lmmi.multimedia/1.7','lmmi.multimedia/1.8','lmmi.multimedia/1.9','lmmi.multimedia/1.10'):
         group=deepcopy(group)
         group['schema']=VERSION
         check(isinstance(group.get('specifications'),list),'Invalid legacy plans')

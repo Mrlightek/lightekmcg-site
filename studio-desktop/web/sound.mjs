@@ -205,6 +205,8 @@ export async function monoVoiceWav(audio){
 }
 
 function mixScore(output,project,bank){
+  const rows=project.lmmi?.specifications;
+  if(rows?.some(r=>r.kind==="LMMI.Note")&&!rows.some(r=>r.kind==="LMMI.Arrangement"||r.kind==="LMMI.Harmony"))return;
   if(!project.scoreClips){score(output,project,bank);return;}
   const clips=scoreTrack(project);
   if(!clips.length)return;

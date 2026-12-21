@@ -18,11 +18,17 @@ assert.ok(answer.start+take.phones.at(-1)[1]/take.rate<doc.duration);
 assert.ok(take.phones.at(-2)[1]-take.phones.at(-3)[1]>.5*take.rate);
 const muted={...doc,lmmi:{...doc.lmmi,specifications:doc.lmmi.specifications.map(r=>
   r.kind==='LMMI.MusicalIntelligence'?{...r,values:{...r.values,doubleVocal:0}}:r)}};
-assert.equal(events(doc).length-events(muted).length,6);
+const written=g.VisualIntelligence.at(-1).jawTravel;
+if(written){
+  assert.equal(events(doc).length,g.Note.length);
+  assert.equal(g.MusicalIntelligence.at(-1).doubleVocal,0);
+  assert.deepEqual(g.Note.slice(0,3).map(n=>n.pitch),[65,69,67]);
+}else assert.equal(events(doc).length-events(muted).length,6);
 const seen=new Set();
 for(let i=0;i<144;i++){
   const frame=evaluate(doc,i/24),o=frame.doc.stage3d.objects.find(x=>x.id==='granny');
   const expected=cues.map(c=>mouthAt(c,doc.lmmiTakes[c.id],frame.time)).find(Boolean);
+  if(expected&&written)expected.travel=written;
   assert.deepEqual(o.mouth??null,expected??null);
   assert.ok(frame.post.layers.length<=1);
   for(const l of frame.post.layers)seen.add(l.text);
@@ -34,13 +40,20 @@ assert.ok(tonal.every((x,i)=>Math.abs(input[i]-x-percussive[i])<1e-6));
 const direct=spectralLayer(input,true);
 assert.ok(tonal.every((x,i)=>Math.abs(x-direct[i])<1e-5));
 const tracks=await performanceStems(doc);
-assert.ok(tracks.tonal.every((x,i)=>Math.abs(x+tracks.percussive[i]+tracks.dialogue[i]-tracks.mix[i])<1e-6));
+if(tracks.tonal)assert.ok(tracks.tonal.every((x,i)=>Math.abs(x+tracks.percussive[i]+tracks.dialogue[i]-tracks.mix[i])<1e-6));
+if(written){
+  const {audition}=await import('../web/lmmi-audition.mjs');
+  const masked=audition(doc,g,{dialogue:tracks.dialogue,backing:tracks.backing.map(x=>x*10)});
+  assert.equal(masked.voiceBedBalance,'review');
+  assert.equal(audition(doc,g,tracks).sungPitch,'pass');
+  assert.ok(tracks.mix.every((x,i)=>Math.abs(x-tracks.backing[i]-tracks.dialogue[i])<1e-6));
+}
 assert.ok(tracks.mix.every(Number.isFinite));
 assert.ok(Math.abs(tracks.mix.at(-1))<1e-8);
 assert.equal(tracks.report.warnings.length,0);
 console.log('Refrain, alignment, instrumental response, and backing split passed',tracks.report);
 if(process.argv[3])for(const key of ['mix','dialogue','backing','tonal','percussive']){
-  fs.writeFileSync(process.argv[3]+'-'+key+'.wav',Buffer.from(await wav(tracks[key]).arrayBuffer()));
+  if(tracks[key])fs.writeFileSync(process.argv[3]+'-'+key+'.wav',Buffer.from(await wav(tracks[key]).arrayBuffer()));
 }
 
 // Matching changes tone, without re-timing the take or reading a donor recording.

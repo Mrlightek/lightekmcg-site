@@ -1,4 +1,4 @@
-# LMMI multimedia registry 1.10
+# LMMI multimedia registry 1.11
 
 Studio reads the registry from schemas/lmmi_multimedia.json. LOM stores the versioned definition and field rows in lom_schemas and lom_properties. An existing LOM database receives these rows when it opens. The lmmiSchema action returns the definition and digest. Change the schema version before changing published definitions and supply a reader migration for existing plans.
 
@@ -148,3 +148,11 @@ Open Granny · Veranda concert from the shelf. Edit the five intelligence nodes 
 The intelligenceCatalog action lists installed LOM schemas with their digests and normalized field counts. A zero count can mean a whole-document schema. This inventory does not establish runtime availability.
 
 Studio stores completed LMMI desktop clips and stage job results in the local LOM database. The productionHistory action lists the most recent 30 prints for a project. Each links to the source commit. productionArtifact checks the project and payload digest before returning a file up to 48 MB. Back up the SQLite database using the SQLite backup API. Prints retain their media and can increase database size. Older job directories are not bulk imported. Desktop still previews remain transient.
+
+## Remembered in 1.11
+
+My projects → Studio originals → Granny · Remembered · Veranda solo. Open Kaiso composition to edit the score, voice, expression and camera. The earlier Veranda concert stays a separate project. The source voice is the bundled synthetic performance with Amber filtering. No human speaker or listening panel has certified its accent.
+
+The first three authored steelpan notes introduce the refrain. When LMMI has notes without harmony or arrangement, Studio uses the written notes instead of generating an additional score. The singer enters at 2.64 seconds. Legato tunes adjacent voiced phones on one trajectory and leaves unvoiced gaps intact. Acoustic clarityDb controls the presence band. RecognitionLead delays the head after the gaze in seconds on recognition beats. JawTravel sets additional opening on the portrait lip strips.
+
+Run Nevaeh.lmmi.render() and then Nevaeh.lmmi.review(). The archived performance measurements compare median sung vowel pitch to MIDI notes and measure voice relative to the backing from the isolated master buses. The first aligned singer is measured on an unedited timeline. The face checks sample the first actor's evaluated rig controls, not pixels. Inspect the clip muted as well. Neither a technical pass nor passing these measurements grants artistic approval.

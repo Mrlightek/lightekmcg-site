@@ -532,6 +532,40 @@ export function installObjectBrowser({send,desktopRender,canEncode,current,ensur
       schemas.append(el('small',row.schema_id+(row.fields?' · '+row.types+' types · '+row.fields+' fields':' · definition')));
     }
     side.append(schemas);
+    if(!fresh&&help.intelligences?.length){
+      const pane=el('details'),pick=el('select'),expr=el('textarea'),hint=el('small'),out=el('pre');
+      const entries=help.intelligences,project=selected.id,revision=selected.revision;
+      pick.setAttribute('aria-label','Intelligence capability');
+      expr.setAttribute('aria-label','Kaiso intelligence expression');
+      expr.rows=3;expr.style.width='100%';out.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere';
+      const choose=item=>{
+        pick.value=item.selector;expr.value=item.program;hint.textContent=item.description;
+        out.textContent='';
+      };
+      for(const item of entries)pick.add(new Option(item.selector,item.selector));
+      pick.onchange=()=>choose(entries[pick.selectedIndex]);
+      const matches=el('div');
+      expr.oninput=()=>{
+        matches.replaceChildren();
+        const prefix=expr.value.trim();
+        if(prefix.endsWith('.'))for(const item of entries.filter(e=>e.program.startsWith(prefix))){
+          const b=btn(item.selector,()=>{choose(item);matches.replaceChildren();});
+          b.title=item.description;matches.append(b);
+        }
+      };
+      choose(entries.find(e=>e.selector==='nevaeh.production')??entries[0]);
+      pane.append(el('summary','Nevaeh · Intelligence registry'),el('small','Analyze saved revision '+revision),
+        pick,hint,expr,matches,btn('Run Kaiso expression',async()=>{
+          out.textContent='';
+          const item=entries.find(e=>expr.value.trim().startsWith(e.program.split('(')[0]+'('));
+          const r=await send({action:'intelligenceRun',project,revision,program:expr.value,version:item?.digest});
+          out.textContent=JSON.stringify(r.result,null,2);
+        }),btn('Execution history',async()=>{
+          const {runs}=await send({action:'intelligenceHistory',project,revision});
+          out.textContent=runs.map(r=>r.created+' UTC · r'+r.revision+' · '+r.selector+' · '+r.result_digest.slice(0,12)).join('\n')||'No saved runs.';
+        }),out);
+      side.append(pane);
+    }
     for(const [key,m] of Object.entries(help.methods).sort(([a],[b])=>a.localeCompare(b))){
       if(selected.kind==='Editorial.Sequence'&&!m.sequence)continue;
       operations.add(new Option(m.binding?m.domain+' · '+key+(m.binding==='processor'?' (LMMI)':' (Studio)'):key+' · '+m.kind,key));

@@ -278,7 +278,7 @@ class StudioHandler(SimpleHTTPRequestHandler):
                 request = json.loads(body)
                 if isinstance(request, dict) and "lom" in request:
                     operation = request["lom"]
-                    if not isinstance(operation, dict) or operation.get("action") not in ("list", "studioOriginals", "kaisoHelp", "lciSchema", "lciValidate", "verandaPrograms", "productionStyles", "readProductionStyle", "planProductionStyle", "planCharacterStyle", "characterStyles", "realismSchema", "reusableObjects", "query", "inspect", "history", "previewPatch", "planProduction", "previewProgram", "previewGraph", "readGraph", "previewRebase"):
+                    if not isinstance(operation, dict) or operation.get("action") not in ("intelligenceCatalog", "intelligenceRun", "intelligenceHistory", "list", "studioOriginals", "kaisoHelp", "lciSchema", "lciValidate", "verandaPrograms", "productionStyles", "readProductionStyle", "planProductionStyle", "planCharacterStyle", "characterStyles", "realismSchema", "reusableObjects", "query", "inspect", "history", "previewPatch", "planProduction", "previewProgram", "previewGraph", "readGraph", "previewRebase"):
                         raise ValueError("Review object mutations using the Studio object transaction service.")
                     self.send_json(lom.act(operation))
                 elif isinstance(request, dict) and "library" in request:

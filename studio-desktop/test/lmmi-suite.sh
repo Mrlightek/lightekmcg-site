@@ -15,3 +15,4 @@ python3 test/lmmi-cadence.py
 python3 test/lmmi-encoding.py
 python3 test/lmmi-render.py "$folder"
 python3 test/lmmi-render.py "$folder/refrain" --refrain
+python3 test/intelligence-registry.py "$folder/refrain/review.sqlite" --encoded

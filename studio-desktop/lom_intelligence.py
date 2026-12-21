@@ -1,0 +1,321 @@
+"""Versioned, local, read-only intelligence calls shared by Kaiso and Nevaeh."""
+import hashlib
+import json
+import math
+import statistics
+import uuid
+
+import lom_lci
+import lom_multimedia
+import lom_realism
+import lom_styles
+from lightek_intelligence.store import WorkflowStore, default_workflow_path
+
+DDL = """
+CREATE TABLE IF NOT EXISTS lom_intelligence_versions(
+ digest TEXT PRIMARY KEY, selector TEXT NOT NULL, definition TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS lom_intelligence_runs(
+ id TEXT PRIMARY KEY, project TEXT NOT NULL REFERENCES projects(id),
+ source TEXT NOT NULL REFERENCES commits(id), revision INTEGER NOT NULL,
+ version TEXT NOT NULL REFERENCES lom_intelligence_versions(digest),
+ input_digest TEXT NOT NULL, result_digest TEXT NOT NULL,
+ created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS lom_intelligence_evidence(
+ job TEXT PRIMARY KEY REFERENCES lom_prints(job), run TEXT NOT NULL REFERENCES lom_intelligence_runs(id),
+ observation TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS intelligence_project ON lom_intelligence_runs(project,source);
+"""
+
+
+def encode(value):
+    return json.dumps(value, sort_keys=True, separators=(',', ':'), allow_nan=False)
+
+
+def digest(value):
+    return hashlib.sha256(encode(value).encode()).hexdigest()
+
+
+def check(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+DEFINITIONS = {}
+HANDLERS = {}
+
+
+def capability(selector, description, *, examples=None, requires=(), schemas=()):
+    def bind(fn):
+        values = examples or {}
+        arguments = ', '.join(k + ': ' + encode(v) for k, v in values.items())
+        spec = dict(selector=selector, intelligence=selector.split('.')[0], version=1,
+                    description=description, parameters=values, requires=list(requires),
+                    schemas=list(schemas), scope='localAnalysis',
+                    program='Nevaeh.' + selector.removeprefix('nevaeh.') + '(' + arguments + ')')
+        check(selector not in DEFINITIONS, 'Duplicate intelligence selector')
+        DEFINITIONS[selector] = spec
+        HANDLERS[selector] = fn
+        return fn
+    return bind
+
+
+@capability('li.workflow', 'Read the local LI workflow head and proposal count.')
+def workflow(ctx):
+    path = default_workflow_path()
+    if not path.is_file():
+        return dict(status='unavailable', reason='No local LI workflow database')
+    with WorkflowStore(path, uri=path.resolve().as_uri()+'?mode=ro') as store:
+        return dict(commit=store.main()['commit'], proposals=len(store.proposals()))
+
+
+@capability('lti.gcd', 'Greatest common divisor of two nonnegative integers.',
+            examples=dict(a=1280, b=720))
+def gcd(ctx, a, b):
+    return dict(divisor=math.gcd(a, b))
+
+
+@capability('lsi.energy', 'Estimate watt-hours from constant power and elapsed seconds.',
+            examples=dict(watts=45.0, seconds=6.0))
+def energy(ctx, watts, seconds):
+    return dict(wattHours=watts*seconds/3600)
+
+
+@capability('lmi.adEstimate', 'Local scenario using supplied impressions and CPM in cents. No account access.',
+            examples=dict(impressions=10000, cpmCents=400))
+def ads(ctx, impressions, cpmCents):
+    return dict(grossCents=(impressions*cpmCents+500)//1000)
+
+
+@capability('lfi.cashFlow', 'Local scenario in cents using supplied amounts. No ledger access.',
+            examples=dict(opening=50000, receipts=4000, expenses=6000))
+def cash(ctx, opening, receipts, expenses):
+    return dict(closing=opening+receipts-expenses)
+
+
+@capability('lrsi.compare', 'Compare positive elapsed times in milliseconds by median. No promotion.',
+            examples=dict(baseline=[42,43,44], candidate=[37,39,38]))
+def compare(ctx, baseline, candidate):
+    a, b = map(statistics.median, (baseline, candidate))
+    return dict(baselineMs=a, candidateMs=b, speedup=a/b)
+
+
+@capability('lci.review', 'Match saved LCI records to profiles offline. No changes or approvals.',
+            schemas=(lom_lci.VERSION,))
+def security(ctx):
+    records = ctx['doc'].get('lci', {}).get('records', [])
+    return dict(records=len(records), profiles=lom_lci.review(records),
+                suggestions=lom_lci.discover(records))
+
+
+@capability('lom.cast', 'Inspect cast and production style selection.',
+            schemas=(lom_realism.VERSION, lom_realism.STYLES['schema'], lom_styles.VERSION))
+def cast(ctx):
+    doc = ctx['doc']
+    actors = list(doc.get('actors', []))
+    actors.extend(o for o in doc.get('stage3d', {}).get('objects', [])
+                  if o.get('kind') == 'character' and o.get('rig'))
+    return dict(actors=sorted({a['name'] for a in actors if a.get('name')}),
+                suggestedStyle=lom_styles.automatic(doc))
+
+
+@capability('lmmi.inspect', 'Validate the saved multimedia plan and list processor nodes.',
+            schemas=(lom_multimedia.VERSION,))
+def inspect(ctx):
+    doc = ctx['doc']
+    if 'lmmi' not in doc:
+        return dict(status='unavailable', reason='No saved multimedia plan')
+    lom_multimedia.validate(doc)
+    rows = doc['lmmi']['specifications']
+    return dict(nodes=len(rows), processors=sorted({r['kind'] for r in rows}))
+
+
+@capability('lmmi.review', 'Review the latest clip for this exact revision. Creative checks need evidence.',
+            requires=('lmmi.inspect',))
+def review(ctx):
+    row = ctx['row']
+    prints = ctx['db'].execute("""SELECT receipt FROM lom_prints
+        WHERE project=? AND source=? AND revision=? ORDER BY rowid DESC""",
+        (row['id'], row['head'], row['revision']))
+    for record in prints:
+        receipt = json.loads(record[0])
+        if receipt.get('mode') == 'clip':
+            break
+    else:
+        receipt = {}
+    return dict(job=receipt.get('job'), technical=receipt.get('review') or {'status':'unverified'},
+                creative={k:'unverified' for k in ('mouthClosure','gazeLead','sungPitch',
+                                                   'voiceBedBalance','breath','nativeListener')},
+                releaseApproved=False)
+
+
+@capability('nevaeh.production', 'Combine cast, multimedia validation, render evidence and offline security context.',
+            requires=('lom.cast','lmmi.inspect','lmmi.review','lci.review'))
+def production(ctx):
+    return dict(ctx['results'])
+
+
+@capability('nevaeh.scenario', 'Estimate closing cash including projected advertising receipts in cents.',
+            examples=dict(opening=50000, impressions=10000, cpmCents=400, expenses=6000),
+            requires=('lmi.adEstimate','lfi.cashFlow'))
+def scenario(ctx, opening, impressions, cpmCents, expenses):
+    return dict(adCents=ctx['results']['lmi.adEstimate']['grossCents'],
+                **ctx['results']['lfi.cashFlow'])
+
+
+def register_processor(name):
+    kind = 'LMMI.' + name + 'Intelligence'
+    @capability('lmmi.'+name.lower(), 'Read validated '+name.lower()+' controls for the Studio renderer.',
+                requires=('lmmi.inspect',))
+    def controls(ctx):
+        rows = ctx['doc'].get('lmmi', {}).get('specifications', [])
+        return dict(method='lmmi'+name+'Intelligence',
+                    bindings=[r for r in rows if r['kind']==kind])
+
+
+for processor in ('Vocal', 'Acoustic', 'Musical', 'Visual', 'Production'):
+    register_processor(processor)
+
+
+@capability('lci.capabilities', 'List registered security operations and their existing permission gates.')
+def gates(ctx):
+    from lci_engines import CAPS, LOCAL
+    return dict(operations=[dict(id=k, permission=v['required_permission'],
+                                 localReview=k in LOCAL, service='lciAuthorize')
+                            for k,v in sorted(CAPS.items())])
+
+
+@capability('li.evidence', 'Read prior technical observations for this exact project revision.')
+def evidence(ctx):
+    row = ctx['row']
+    rows = ctx['db'].execute("""SELECT e.job,e.observation,r.created FROM lom_intelligence_evidence e
+        JOIN lom_intelligence_runs r ON e.run=r.id
+        WHERE r.project=? AND r.source=? AND r.revision=? ORDER BY e.rowid DESC LIMIT 30""",
+        (row['id'],row['head'],row['revision']))
+    return dict(observations=[dict(job=r[0],technical=json.loads(r[1]),created=r[2]) for r in rows])
+
+
+def versions():
+    resolved = {}
+    def visit(key, stack):
+        check(key in DEFINITIONS and key not in stack, 'Invalid intelligence dependency')
+        if key not in resolved:
+            spec = DEFINITIONS[key]
+            deps = {k:visit(k, stack+[key]) for k in spec['requires']}
+            data = dict(spec, dependencies=deps)
+            resolved[key] = dict(data, digest=digest(data))
+        return resolved[key]['digest']
+    for key in DEFINITIONS:
+        visit(key, [])
+    return resolved
+
+
+ACTIVE = versions()
+
+
+def register(db):
+    for key, spec in ACTIVE.items():
+        if not db.execute('SELECT 1 FROM lom_intelligence_versions WHERE digest=?',
+                          (spec['digest'],)).fetchone():
+            db.execute('INSERT OR IGNORE INTO lom_intelligence_versions VALUES(?,?,?)',
+                       (spec['digest'], key, encode(spec)))
+
+
+def catalog(db):
+    installed = {r[0] for r in db.execute('SELECT schema_id FROM lom_schemas')}
+    items = []
+    for key, spec in ACTIVE.items():
+        row = db.execute('SELECT definition FROM lom_intelligence_versions WHERE digest=? AND selector=?',
+                         (spec['digest'], key)).fetchone()
+        check(row and row[0] == encode(spec), 'Intelligence definition mismatch')
+        entry = json.loads(row[0])
+        check(installed.issuperset(entry['schemas']), 'Missing required intelligence schema')
+        if key == 'li.workflow':
+            entry['workflowPresent'] = default_workflow_path().is_file()
+        items.append(entry)
+    return items
+
+
+def parse(source):
+    from lom_procedure import Parser
+    p = Parser(source)
+    p.keyword('Nevaeh')
+    p.token('.')
+    domain = p.ident()
+    selector = domain+'.'+p.ident() if p.accept('.') else 'nevaeh.'+domain
+    p.token('(')
+    args = {}
+    if not p.accept(')'):
+        while True:
+            name = p.ident()
+            check(name not in args, 'Duplicate argument')
+            p.token(':')
+            args[name] = p.value()
+            if p.accept(')'):
+                break
+            p.token(',')
+    p.ws()
+    check(p.i == len(source), 'Expected one intelligence expression')
+    return selector, args
+
+
+def validate(args, spec):
+    expected = spec['parameters']
+    check(type(args) is dict and args.keys() == expected.keys(), 'Expected '+spec['program'])
+    for name, example in expected.items():
+        v = args[name]
+        if type(example) is list:
+            valid = type(v) is list and 0 < len(v) <= 1024 and all(
+                type(x) in (int,float) and 1e-9 <= x <= 1e12 for x in v)
+        else:
+            valid = type(v) in ((int,float) if type(example) is float else (int,)) and 0 <= v <= 10**12
+        check(valid, 'Invalid '+name)
+
+
+def action(engine, request):
+    history = request['action'] == 'intelligenceHistory'
+    with engine.connect() as db:
+        row = engine.project(db, request.get('project'))
+        engine.expected(row, request.get('revision'))
+        if history:
+            runs = db.execute("""SELECT r.*,v.selector FROM lom_intelligence_runs r
+                JOIN lom_intelligence_versions v ON r.version=v.digest
+                WHERE r.project=? ORDER BY r.rowid DESC LIMIT 50""", (row['id'],))
+            return dict(runs=[dict(r) for r in runs])
+        if 'program' in request:
+            check('selector' not in request and 'arguments' not in request, 'Choose one call format')
+            key, args = parse(request['program'])
+        else:
+            key, args = request.get('selector'), request.get('arguments', {})
+        specs = {s['selector']:s for s in catalog(db)}
+        check(type(key) is str and key in specs, 'Unknown intelligence capability')
+        spec = specs[key]
+        check(request.get('version', spec['digest']) == spec['digest'], 'Stale intelligence version')
+        validate(args, spec)
+        ctx = dict(db=db, row=row, results={})
+        def execute(name, params):
+            if name in ctx['results']:
+                return ctx['results'][name]
+            entry = specs[name]
+            for dependency in entry['requires']:
+                inputs = {k:params[k] for k in specs[dependency]['parameters'] if k in params}
+                if dependency == 'lfi.cashFlow':
+                    inputs['receipts'] = ctx['results']['lmi.adEstimate']['grossCents']
+                execute(dependency, inputs)
+            if entry['schemas'] and 'doc' not in ctx:
+                ctx['doc'] = engine.materialize(db,row)
+            result = HANDLERS[name](ctx, **params)
+            ctx['results'][name] = result
+            return result
+        result = execute(key, args)
+    with engine.connect(True) as db:
+        current = engine.project(db, row['id'])
+        engine.expected(current, row['revision'])
+        check(current['head'] == row['head'], 'Source changed during analysis')
+        run = uuid.uuid4().hex
+        db.execute('INSERT INTO lom_intelligence_runs VALUES(?,?,?,?,?,?,?,CURRENT_TIMESTAMP)',
+                   (run,row['id'],row['head'],row['revision'],spec['digest'],digest(args),digest(result)))
+        observation = ctx['results'].get('lmmi.review', {})
+        if observation.get('job'):
+            db.execute('INSERT OR IGNORE INTO lom_intelligence_evidence VALUES(?,?,?)',
+                       (observation['job'],run,encode(observation['technical'])))
+        return dict(run=run, selector=key, version=spec['digest'], result=result)

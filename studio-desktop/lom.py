@@ -256,6 +256,7 @@ def identity(item):
     return None
 
 import lom_delivery
+import lom_intelligence
 
 class Engine:
     def __init__(self, path=None):
@@ -269,12 +270,13 @@ class Engine:
         try:
             db.execute("PRAGMA foreign_keys=ON")
             db.execute("PRAGMA journal_mode=WAL")
-            db.executescript(DDL+lci_service.DDL+lom_delivery.DDL)
+            db.executescript(DDL+lci_service.DDL+lom_delivery.DDL+lom_intelligence.DDL)
             db.execute("INSERT OR IGNORE INTO lom_meta VALUES('schema',?)",(SCHEMA,))
             realism.register(db)
             multimedia.register(db)
             lci.register(db)
             styles.register(db)
+            lom_intelligence.register(db)
             db.commit()
             require(db.execute("SELECT value FROM lom_meta WHERE key='schema'").fetchone()[0]==SCHEMA,
                     "Unsupported Lightek database schema.")
@@ -621,6 +623,8 @@ class Engine:
     def action(self,request):
         require(type(request) is dict,"Expected typed LOM request.")
         action=request.get("action")
+        if action in ("intelligenceRun","intelligenceHistory"):
+            return lom_intelligence.action(self,request)
         if action=="lciAuthorize":return lci_service.handle(self,request)
         if action=="lciSchema":
             return dict(definition=json.loads(lci.RAW),digest=lci.SHA)
@@ -663,7 +667,7 @@ class Engine:
         if action in ("intelligenceCatalog","productionHistory","productionArtifact"):
             import film_jobs
             with self.connect() as db:
-                if action=="intelligenceCatalog":return {"schemas":lom_delivery.catalog(db)}
+                if action=="intelligenceCatalog":return {"schemas":lom_delivery.catalog(db),"capabilities":lom_intelligence.catalog(db)}
                 row=self.project(db,request["project"])
                 if action=="productionHistory":
                     return {"prints":lom_delivery.history(db,row)}
@@ -673,6 +677,7 @@ class Engine:
             with self.connect() as catalog:
                 result=language_help(styles.starters(catalog))
                 result["schemas"]=lom_delivery.catalog(catalog)
+                result["intelligences"]=lom_intelligence.catalog(catalog)
             if request.get("project"):
                 import lom_members
                 with self.connect() as db:

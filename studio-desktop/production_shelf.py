@@ -172,6 +172,7 @@ if __name__ == '__main__':
 # Local editions keep their project identities across installations. Resolve
 # commit pins on this machine because revision IDs belong to the local store.
 VERANDA = {
+    '89ae5259-68cb-4201-bebc-e5cf2bac58ce': 'cadence',
     # IDs remain stable across local installations.
     '4c04c69b-daff-4dab-a6ac-44c3080ff777': 'island_dawn',
     '39e503ef-fa22-46fb-b357-3add077207bc': 'blue_hour',
@@ -198,6 +199,7 @@ def veranda_originals():
         if name=='instrumental':title='Granny · A Familiar Tune · LMMI production'
         if name=='spoken':title='Granny · A Familiar Tune · Spoken dialogue'
         if name=='darling':title='Granny · A Familiar Tune · Come nah, darling'
+        if name=='cadence':title='Granny · Cadence · Veranda solo'
         if name=='remembered':title='Granny · Remembered · Veranda solo'
         if name=='concert':title='Granny · Veranda concert'
         if name=='granny_amber':title='Granny · Remember This One? · Amber'
@@ -216,7 +218,7 @@ def install_veranda(engine, key, root=ROOT):
         if db.execute('SELECT 1 FROM projects WHERE id=?',(key,)).fetchone():
             return engine.info(engine.project(db,key))
     motion=VERANDA[key]=='motion_links'
-    multimedia=VERANDA[key] in ('remembered','concert','granny_amber','refrain','performance_mix','intelligence','multimedia','instrumental','spoken','darling')
+    multimedia=VERANDA[key] in ('cadence','remembered','concert','granny_amber','refrain','performance_mix','intelligence','multimedia','instrumental','spoken','darling')
     if multimedia:
         source=install_veranda(engine,next(k for k,v in VERANDA.items() if v=='motion_links'),root)
     else:
@@ -229,7 +231,7 @@ def install_veranda(engine, key, root=ROOT):
         source['head']=first[0]
         takes=[]
         if multimedia:
-            filename={'remembered':'granny-remembered.kaiso','concert':'granny-concert.kaiso','granny_amber':'granny-amber.kaiso','refrain':'granny-refrain.kaiso','performance_mix':'granny-veranda-mix.kaiso','intelligence':'granny-intelligence.kaiso','darling':'granny-darling.kaiso','multimedia':'granny-production.kaiso','spoken':'granny-spoken.kaiso','instrumental':'granny-score.kaiso'}[VERANDA[key]]
+            filename={'cadence':'granny-cadence.kaiso','remembered':'granny-remembered.kaiso','concert':'granny-concert.kaiso','granny_amber':'granny-amber.kaiso','refrain':'granny-refrain.kaiso','performance_mix':'granny-veranda-mix.kaiso','intelligence':'granny-intelligence.kaiso','darling':'granny-darling.kaiso','multimedia':'granny-production.kaiso','spoken':'granny-spoken.kaiso','instrumental':'granny-score.kaiso'}[VERANDA[key]]
             template=(Path(__file__).parent/'schemas'/filename).read_text(encoding='utf8')
             programs=[(VERANDA[key],template.replace('@revision@',source['head']))]
         else:

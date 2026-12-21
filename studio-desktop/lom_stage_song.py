@@ -1,0 +1,20 @@
+"""Revision-pinned music performance stored as an editorial sequence in LOM."""
+import base64,json
+from pathlib import Path
+import lom
+
+def session(engine,db,key,master_id,request):
+    if not db.execute('SELECT 1 FROM projects WHERE id=?',(key,)).fetchone():
+        root=Path(__file__).parent/'web/assets/empire'
+        master=engine.materialize(db,engine.project(db,master_id))
+        surfaces=['data:image/gif;base64,'+base64.b64encode((root/f'{i}.gif').read_bytes()).decode() for i in range(13)]
+        engine.create(db,dict(format='lightek.sequence',version=1,title='Empire of Grace · Stage',source=(root/'Empire.kaiso').read_text(),motion=json.loads((root/'performance.json').read_text()),surfaces=surfaces,audio=master['data']),'Build label performance',ident=key)
+    row=engine.project(db,key)
+    film=engine.materialize(db,row)
+    if request['action']=='savePerformance':
+        lom.require(request.get('revision')==row['revision'],'Reload the latest performance before editing.')
+        code=request.get('source')
+        lom.require(type(code) is str and 0<len(code)<50000,'Invalid performance program')
+        film['source']=code
+        row=engine.save(db,row,film,'Edit Kaiso performance')
+    return dict(revision=row['revision'],film=film)

@@ -36,7 +36,8 @@ mkdir -p "$ltk_app/Contents/Resources/schemas"
 cp -R schemas/audio_voice "$ltk_app/Contents/Resources/schemas/"
 cp schemas/lci_schema_v1.0.0.json schemas/granny-darling.kaiso schemas/granny-spoken.kaiso schemas/granny-score.kaiso schemas/granny-production.kaiso schemas/lmmi_multimedia.json schemas/lom_realism_schema.json schemas/character_styles.json schemas/production_styles.json "$ltk_app/Contents/Resources/schemas/"
 cp lci_service.py lci_engines.py lom_lci.py lci_policy.py lom_multimedia.py lom_realism.py lom_styles.py "$ltk_app/Contents/Resources/"
-cp production_shelf.py "$ltk_app/Contents/Resources/"
+cp schemas/granny-cadence.kaiso "$ltk_app/Contents/Resources/schemas/"
+cp production_shelf.py lom_stage_song.py "$ltk_app/Contents/Resources/"
 if [[ -d local-productions ]]; then
   cp -R local-productions "$ltk_app/Contents/Resources/local-productions"
 fi
@@ -52,7 +53,7 @@ mkdir -p "$ltk_chibi"
 cp chibi_cpu/*.py chibi_cpu/*.json chibi_cpu/*.md chibi_cpu/*.sh chibi_cpu/VERSION chibi_cpu/requirements.txt "$ltk_chibi/"
 cp -R chibi_cpu/dgl chibi_cpu/patches chibi_cpu/schema "$ltk_chibi/"
 mkdir -p "$ltk_app/Contents/Resources/dialogue"
-cp dialogue/*.py dialogue/tt-cadence.json dialogue/en_tt.lex dialogue/granny-take.json dialogue/pose_vision.js "$ltk_app/Contents/Resources/dialogue/"
+cp dialogue/en_tt_elder.lex dialogue/granny-refrain.json dialogue/*.py dialogue/tt-cadence.json dialogue/en_tt.lex dialogue/granny-take.json dialogue/pose_vision.js "$ltk_app/Contents/Resources/dialogue/"
 cp macos/Stage3D.metal macos/AppIcon.icns macos/Gatekeeper-Master.png "$ltk_app/Contents/Resources/"
 # Install the same approved, verified master in the app bundle before signing.
 python3 scripts/lmmi-opening-master.py "$ltk_opening_master" --stage "$ltk_app/Contents/Resources"
@@ -134,4 +135,3 @@ if ! "$ltk_build_only" && ! open -n "$ltk_destination"; then
   printf 'Launch Services could not open the verified app bundle. Starting Studio directly.\n' >&2
   "$ltk_destination/Contents/MacOS/LightekStudio"
 fi
-

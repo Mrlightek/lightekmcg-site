@@ -4,6 +4,8 @@ cd "$(dirname "$0")/.."
 export PYTHONPATH=.
 folder="$(mktemp -d)"
 trap 'rm -rf "$folder"' EXIT
+python3 test/label-stage.py
+node test/label-stage.mjs
 python3 test/lmmi-schema.py
 python3 test/lmmi-granny.py
 python3 test/lmmi-production.py "$folder"

@@ -23,9 +23,23 @@ def act(request,path=None):
     lom.require(type(request) is dict,"Invalid label request.")
     engine=lom.Engine(path)
     action=request.get("action")
-    lom.require(action in ("list","get","save"),"Unknown music label operation.")
+    lom.require(action in ("list","get","save","performance","savePerformance","printPerformance"),"Unknown music label operation.")
+    if action=='printPerformance':
+        import tempfile
+        from pathlib import Path
+        from film.perform_song import render
+        snapshot=act(dict(action='performance',id=request.get('id')),path)
+        lom.require(request.get('revision')==snapshot['revision'],'Reload before rendering')
+        with tempfile.TemporaryDirectory() as folder:
+            out=Path(folder)/'performance.mp4'
+            render(snapshot['film'],out)
+            return dict(movie=base64.b64encode(out.read_bytes()).decode('ascii'),revision=snapshot['revision'])
     with engine.connect(True) as db:
         seed(engine,db)
+        if action in ("performance","savePerformance","printPerformance"):
+            import lom_stage_song
+            lom.require(request.get('id')=='bundled-empire-grace','Unknown label performance')
+            return lom_stage_song.session(engine,db,identifier('empire-stage'),identifier(request['id']),request)
         if action=="save":
             master,raw=legacy.prepare_recording(request)
             data="data:"+master["mime"]+";base64,"+base64.b64encode(raw).decode("ascii")

@@ -29,7 +29,7 @@ def render(cue):
     if cue['accent']=='trinidadElder':
         profile=json.loads(Path(__file__).with_name('tt-cadence.json').read_text())
     if profile or cue['accent']=='trinidadEnglish':
-        lex=Path(__file__).with_name('en_tt.lex')
+        lex=Path(__file__).with_name('en_tt_elder.lex' if profile else 'en_tt.lex')
         bind(core,'flite_voice_add_lex_addenda',C.c_int,p,s)(voice,bytes(lex))
     phrases=re.findall(r'[^.!?]+[.!?]*',cue['text'])
     pcm=bytearray()
@@ -43,14 +43,14 @@ def render(cue):
         center,variation=cue['f0Hz'],23
         if profile:
             # Use phrase-level register changes, never pitch-shift rendered samples.
-            center*=profile['registerHz']/163
+            center=profile["registerHz"]*(cue["f0Hz"]/154)
             contour=profile['contourSt']
             movement=contour[round(i*(len(contour)-1)/max(1,len(phrases)-1))]
             pitch*=2**(movement/12)
-            variation=profile['spanHz']*.81
+            variation=profile["spanHz"]*.64
             length*=profile['cadenceMs']/270
         set_number(features,b'duration_stretch',length*165/cue['pace'])
-        set_number(features,b'int_f0_target_mean',pitch*cue['f0Hz'])
+        set_number(features,b'int_f0_target_mean',pitch*center)
         set_number(features,b'int_f0_target_stddev',variation*span)
         utt=bind(core,'flite_synth_text',p,s,p)(phrase.strip().encode(),voice)
         if not utt:raise ValueError('Speech synthesis failed')

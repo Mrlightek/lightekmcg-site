@@ -8,8 +8,9 @@ from production_shelf import VERANDA
 folder=Path(sys.argv[1])
 folder.mkdir(exist_ok=True,parents=True)
 engine=Engine(folder/'review.sqlite')
-refrain='--refrain' in sys.argv
-key=next(k for k,v in VERANDA.items() if v==('remembered' if refrain else 'performance_mix'))
+cadence='--cadence' in sys.argv
+refrain='--refrain' in sys.argv or cadence
+key=next(k for k,v in VERANDA.items() if v==('cadence' if cadence else 'remembered' if refrain else 'performance_mix'))
 record=engine.action(dict(action='openOriginal',id=key))['project']
 pin=dict(action='intelligenceRun',project=key,revision=record['revision'])
 job=engine.action(dict(pin,program='Nevaeh.lmmi.render()'))['result']

@@ -1,3 +1,4 @@
+import {openLabelStage} from './label-stage.mjs';
 import {arrangeLabel} from './label-groove.mjs';
 import {openArtistryWorkshop} from './artistry-workshop.mjs';
 import {desktopStage} from './desktop-stage.mjs';
@@ -820,6 +821,9 @@ async function startStudio() {
     if(key==='remove-clip'&&clip){track.clips=track.clips.filter(c=>c.id!==clip.id);musicClip=track.clips[0]?.id;commitMusic(s);return;}
     if(key==='split'&&clip){splitClip(s,track.id,clip.id,musicCursor);commitMusic(s);return;}
     if(key==='duplicate'&&clip){track.clips.push({...clip,id:id(),start:musicCursor});musicClip=track.clips[track.clips.length-1].id;commitMusic(s);return;}
+    if(key==='label-stage'){
+      stop();await openLabelStage(value,labelRequest,download);return;
+    }
     if(key==='label-arrange'){
       musicBusy=true;
       try{

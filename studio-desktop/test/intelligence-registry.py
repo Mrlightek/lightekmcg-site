@@ -46,7 +46,7 @@ with tempfile.TemporaryDirectory() as tmp, studio.ThreadingHTTPServer(('127.0.0.
     items = call('intelligenceCatalog')['capabilities']
     assert items == call('kaisoHelp',api='lom')['intelligences']
     site = [i for i in items if i['scope']=='authenticatedSite']
-    assert len(site)==12
+    assert len(site)==24
     os.environ.pop('LIGHTEK_STUDIO_SITE_SESSION',None)
     for item in site:
         reject(program=item['program'])

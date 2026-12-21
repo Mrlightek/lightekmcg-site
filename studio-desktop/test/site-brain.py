@@ -58,7 +58,19 @@ with tempfile.TemporaryDirectory() as tmp, HTTPServer(('127.0.0.1',0),Relay) as 
         result=engine.action(dict(action='intelligenceRun',project=row['id'],revision=row['revision'],
                                   program=expr,version=entry['digest']))
         answers[result['selector']]=result['result']
-    assert len(answers)==12
+    assert len(answers)==24
+    assert answers['lsi.optics']['near_focus_m']<3
+    assert answers['lsi.acoustics']['room_volume_m3']==72
+    assert answers['lsi.kinematics']['wrist_y_m']==.25
+    assert answers['lsi.lighting']['average_illuminance_lux']>0
+    assert 'python' in answers['lti.languages']
+    assert 'community_events' in answers['lmi.channels']
+    assert not answers['lmi.experiment']['causal_claim_justified']
+    assert answers['lmi.brief']['requires_verification']
+    assert float(answers['lfi.reserves']['emergency_reserve_gap'])==250
+    assert len(answers['discovery.decompose'])==3
+    assert answers['discovery.compare']['status']=='unverified_evidence_held'
+    assert answers['nerdGang.coverage']['gaps'][0]['skill']=='voice'
     assert answers['lti.optimizeGcd']['gcd']==6
     assert answers['lsi.power']['daily_energy_wh']==600
     assert float(answers['lmi.adEconomics']['net_margin_contribution_usd'])==100

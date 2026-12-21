@@ -544,13 +544,18 @@ export function installObjectBrowser({send,desktopRender,canEncode,current,ensur
       schemas.append(el('small',row.schema_id+(row.fields?' · '+row.types+' types · '+row.fields+' fields':' · definition')));
     }
     side.append(schemas);
+    let renderClip;
     if(!fresh&&help.intelligences?.length){
       const pane=el('details'),pick=el('select'),expr=el('textarea'),hint=el('small'),out=el('pre');
       const entries=help.intelligences,project=selected.id,revision=selected.revision;
       pick.setAttribute('aria-label','Intelligence capability');
       expr.setAttribute('aria-label','Kaiso intelligence expression');
       expr.rows=3;expr.style.width='100%';out.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere';
+      const grant=el('input');
+      grant.type='password';grant.autocomplete='off';grant.placeholder='LCI grant (never saved)';
+      grant.setAttribute('aria-label','One-use LCI review grant');
       const choose=item=>{
+        grant.value='';grant.hidden=item.selector!=='lci.runApproved';
         pick.value=item.selector;expr.value=item.program;hint.textContent=(item.connection?'Site · '+item.connection+' · ':'Local · ')+item.description;
         out.textContent='';
       };
@@ -558,6 +563,7 @@ export function installObjectBrowser({send,desktopRender,canEncode,current,ensur
       pick.onchange=()=>choose(entries[pick.selectedIndex]);
       const matches=el('div');
       expr.oninput=()=>{
+        grant.hidden=!expr.value.includes('runApproved');
         matches.replaceChildren();
         const prefix=expr.value.trim();
         if(prefix.endsWith('.'))for(const item of entries.filter(e=>e.program.startsWith(prefix))){
@@ -567,10 +573,17 @@ export function installObjectBrowser({send,desktopRender,canEncode,current,ensur
       };
       choose(entries.find(e=>e.selector==='nevaeh.production')??entries[0]);
       pane.append(el('summary','Nevaeh · Intelligence registry'),el('small','Analyze saved revision '+revision),
-        pick,hint,expr,matches,btn('Run Kaiso expression',async()=>{
+        pick,hint,expr,grant,matches,btn('Run Kaiso expression',async()=>{
           out.textContent='';
           const item=entries.find(e=>expr.value.trim().startsWith(e.program.split('(')[0]+'('));
-          const r=await send({action:'intelligenceRun',project,revision,program:expr.value,version:item?.digest});
+          const credential=grant.hidden?undefined:grant.value;grant.value='';
+          const r=await send({action:'intelligenceRun',project,revision,program:expr.value,
+            version:item?.digest,grant:credential,desktop:!!renderClip});
+          if(r.selector==='lmmi.render'&&r.result.status==='desktopRequired'&&renderClip){
+            await renderClip();
+            out.textContent='Clip rendered. Open Render history for review.';
+            return;
+          }
           out.textContent=JSON.stringify(r.result,null,2);
         }),btn('Execution history',async()=>{
           const {runs}=await send({action:'intelligenceHistory',project,revision});
@@ -641,7 +654,7 @@ export function installObjectBrowser({send,desktopRender,canEncode,current,ensur
         }));
         if(desktopRender&&saved.document.stage3d&&saved.document.use3D!==false){
           for(const mode of canEncode?['still','clip']:['still']){
-            controls.append(btn(mode==='still'?'Render current frame':'Render stage clip',async()=>{
+            const renderSaved=async()=>{
               if(modified)throw Error('Apply your preview to render the saved revision.');
               const snapshot=await call('open');
               if(snapshot.project.head!==selected.head)throw Error('Reopen the latest project revision.');
@@ -658,7 +671,9 @@ export function installObjectBrowser({send,desktopRender,canEncode,current,ensur
               screening.replaceChildren(player,el('small','Studio stage · revision '+selected.revision+' · '+t.toFixed(2)+' s'),
                 btn('Save render',()=>downloadFile(media,mode==='still'?'Studio-frame.png':'Studio-clip.'+(lmmiDelivery(snapshot.document).master?.container??'mp4'))));
               screening.scrollIntoView({block:'nearest'});
-            }));
+            };
+            if(mode==='clip')renderClip=renderSaved;
+            controls.append(btn(mode==='still'?'Render current frame':'Render stage clip',renderSaved));
           }
         }else for(const mode of help.stageRender??[])controls.append(btn(mode==='clip'?'Render stage clip':'Render current frame',async()=>{
           if(modified)throw Error('Apply the preview before rendering this edit.');

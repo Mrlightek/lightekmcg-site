@@ -22,3 +22,9 @@ Site entries are distinct from local calculations. Type Nevaeh.lsi.power(voltage
 The desktop process can receive LIGHTEK_STUDIO_SITE_SESSION pointing to an owner-only regular file (0600) from a trusted session provider. The JSON object contains origin (exact HTTPS origin without a trailing slash), cookie (session Cookie header) and csrf (Rails request token). Keep this ephemeral file out of projects and source control. The session provider must refresh it after sign-in or expiry and remove it at logout. There is no automatic browser cookie discovery. Configured indicates local configuration only. Rails checks authorization on every request. Site expressions transmit their named arguments only, never the stage or the full project. No redirects or fallbacks to sample calculations. Only digests of inputs and outputs are logged.
 
 The Rails knowledge exchange integration test invokes the Python LOM and Kaiso implementation through a temporary HTTPS relay to a signed-in Rails test session. It checks coverage against the server's Brain capability constant, including a private LI solve and the separate participation projection.
+
+## Saved operations
+
+Nevaeh.lmmi.render() starts the saved 3D stage clip in the Kaiso registry. The graphical client uses Studio's own desktop clip renderer. A Mac API-only caller receives desktopRequired and must hand off to the desktop, which owns the WebKit canvas. On the headless stage, use Nevaeh.lmmi.job(job: "JOB_ID") to retrieve status. Nevaeh.lmmi.review() looks up archived delivery evidence for the current revision.
+
+Nevaeh.lci.runApproved(requestId: "APPROVED_REQUEST_ID") consumes an approved offline review through the existing local authorization service. A grant is supplied separately from Kaiso in a password field or the grant transport field. The registry cannot issue credentials or authorize a review. Local review never changes targets.

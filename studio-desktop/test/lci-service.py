@@ -71,7 +71,9 @@ def test(folder,port):
     rpc(peer,'approve',ticket)
     denied('CONFLICT',rpc,peer,'approve',ticket)
     def run(_):
-        try:return rpc(user,'run',ticket)
+        try:
+            return db.action(dict(action='intelligenceRun',project=project,revision=1,grant=user,
+                program='Nevaeh.lci.runApproved(requestId: "'+ticket+'")'))['result']
         except ValueError as e:
             assert 'APPROVAL_REQUIRED' in str(e)
     with ThreadPoolExecutor(2) as pool:
@@ -109,7 +111,17 @@ def test(folder,port):
         rev=current['revision']
         rid=rpc(all_reviews,'request',None,project,rev)['requestId']
         rpc(peer,'approve',rid,project,rev)
-        result=rpc(all_reviews,'run',rid,project,rev)
+        payload=dict(action='intelligenceRun',project=project,revision=rev,grant=all_reviews,
+                     program='Nevaeh.lci.runApproved(requestId: "'+rid+'")')
+        client=HTTPConnection('127.0.0.1',port,timeout=12)
+        try:
+            client.request('POST','/api/nevaeh',json.dumps(dict(lom=payload)),headers={
+              'Origin':f'http://127.0.0.1:{port}','X-Studio-Token':studio.TOKEN,'Content-Type':'application/json'})
+            reply=client.getresponse()
+            body=json.loads(reply.read())
+            assert reply.status==200,body
+            result=body['result']
+        finally:client.close()
         assert result['capability']==cap and result['head']==current['head']
         if cap=='iot.assess_baseline':assert result['review'][rows[16]['id']]
         if cap=='crypto.assess_expiry':assert 'days_remaining' in result['review'][rows[17]['id']]

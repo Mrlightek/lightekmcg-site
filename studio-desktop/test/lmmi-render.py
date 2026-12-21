@@ -11,12 +11,14 @@ engine=Engine(folder/'review.sqlite')
 refrain='--refrain' in sys.argv
 key=next(k for k,v in VERANDA.items() if v==('concert' if refrain else 'performance_mix'))
 record=engine.action(dict(action='openOriginal',id=key))['project']
-job=engine.action(dict(action='filmStart',project=key,revision=record['revision'],provider='stage',mode='clip',time=2))
+pin=dict(action='intelligenceRun',project=key,revision=record['revision'])
+job=engine.action(dict(pin,program='Nevaeh.lmmi.render()'))['result']
 def call(action,**kwargs):
     return engine.action(dict(action=action,project=key,job=job['job'],**kwargs))
 while job['status']=='rendering':
     time.sleep(1)
     job=call('filmJob')
+assert engine.action(dict(pin,selector='lmmi.job',arguments=dict(job=job['job'])))['result']['status']==job['status']
 assert job['status']=='completed',job
 receipt=job['receipt']
 if refrain:

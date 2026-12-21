@@ -15,12 +15,14 @@ module NevaehOs
     EVALUATE = "nevaeh.brain.lrsi.evaluate_gcd"
     KNOWLEDGE = "nevaeh.brain.li.solve"
     COLLECTIVE = "nevaeh.brain.nerd_gang.status"
-    CAPABILITIES = [ CATALOG, GCD, POWER, AD, CASH, EVALUATE, KNOWLEDGE, COLLECTIVE ].freeze
+    CAPABILITIES = ([ CATALOG, GCD, POWER, AD, CASH, EVALUATE, KNOWLEDGE, COLLECTIVE ] + StudioAnalysis::CAPABILITIES).freeze
 
     module_function
 
     def call(actor:, site:, capability:, payload:, policy:)
       policy.authorize!(capability.start_with?("money.") ? "money" : nil)
+      return StudioAnalysis.call(capability, payload) if StudioAnalysis::CAPABILITIES.include?(capability)
+
       case capability
       when CATALOG
         fields!(payload, [])
@@ -88,8 +90,11 @@ module NevaehOs
         { system: "LI", capability: KNOWLEDGE, status: "owned_client_required", task: "Solve a typed problem using an existing private knowledge client" },
         { system: "Experiential learning", capability: Brain::EXPERIENCE, status: "authorized_receipt_projection", task: "Recall validated and failed execution receipts" },
         { system: "Nerd Gang", capability: COLLECTIVE, status: "inventory_only", task: "Inspect accessible installation and LI client counts; mission enrollment and dispatch still required" },
-        { system: "LCI", capability: nil, status: "not_supplied", task: "No connected implementation" }
-      ]
+        { system: "LCI", capability: nil, status: "studio_local", task: "Approved offline security reviews in Studio" },
+        { system: "LMMI", capability: nil, status: "studio_local", task: "Render the saved production in Studio" }
+      ] + StudioAnalysis::CAPABILITIES.map do |name|
+        { system: name.split(".")[2].upcase, capability: name, status: "native_calculation", task: name.split(".").last.humanize }
+      end
     end
 
     # Real bounded task evaluation. No invented scores for the other LRSI

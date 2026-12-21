@@ -195,6 +195,43 @@ def evidence(ctx):
     return dict(observations=[dict(job=r[0],technical=json.loads(r[1]),created=r[2]) for r in rows])
 
 
+@capability('lmmi.render', 'Render the saved LMMI stage clip through Studio.',
+            requires=('lmmi.inspect',))
+def render(ctx):
+    import sys
+    row = ctx['row']
+    check('lmmi' in ctx['doc'] and ctx['doc'].get('stage3d'), 'Choose an LMMI stage production.')
+    if ctx['desktop'] or sys.platform=='darwin':
+        return dict(status='desktopRequired', project=row['id'], revision=row['revision'], head=row['head'])
+    return ctx['engine'].action(dict(action='filmStart', project=row['id'], revision=row['revision'],
+                                     mode='clip', provider='stage', time=min(2,ctx['doc']['duration'])))
+
+
+@capability('lmmi.job', 'Read the status of a stage job for this saved revision.',
+            examples=dict(job='JOB_ID'))
+def progress(ctx, job):
+    import film_jobs
+    row = ctx['row']
+    request = dict(action='filmJob',project=row['id'],job=job)
+    meta = film_jobs.metadata(film_jobs.folder_for(ctx['engine'], request))
+    check(meta['project']==row['id'] and meta['commit']==row['head'] and
+          meta['revision']==row['revision'] and meta.get('provider')=='stage', 'Unrelated stage job.')
+    return ctx['engine'].action(request)
+
+
+@capability('lci.runApproved', 'Run the independently approved offline review. Supply a separate local grant.',
+            examples=dict(requestId='APPROVED_REQUEST_ID'))
+def approved(ctx, requestId):
+    import lci_service
+    row = ctx['row']
+    return lci_service.handle(ctx['engine'], dict(operation='run',project=row['id'],
+        revision=row['revision'],requestId=requestId,credential=ctx['grant']))
+
+
+for key in ('lmmi.render','lmmi.job','lci.runApproved'):
+    DEFINITIONS[key]['scope']='savedOperation'
+
+
 def register_site(selector, contract):
     capability_id, description, example = contract
     @capability(selector, description, examples=example)
@@ -281,11 +318,11 @@ def parse(source):
 def validate(args, spec):
     expected = spec['parameters']
     check(type(args) is dict and args.keys() == expected.keys(), 'Expected '+spec['program'])
-    if spec['scope']=='authenticatedSite':
+    if spec['scope'] in ('authenticatedSite','savedOperation'):
         for name, value in args.items():
             example = expected[name]
             check(type(value) is type(example) or
-                  (spec['selector']=='lsi.power' and type(value) in (float,str)),
+                  (type(example) in (int,float) and type(value) in (int,float)),
                   'Invalid '+name)
         return
     for name, example in expected.items():
@@ -318,7 +355,8 @@ def action(engine, request):
         spec = specs[key]
         check(request.get('version', spec['digest']) == spec['digest'], 'Stale intelligence version')
         validate(args, spec)
-        ctx = dict(db=db, row=row, results={})
+        ctx = dict(db=db, row=row, results={}, engine=engine, grant=request.get('grant'),
+                   desktop=request.get('desktop') is True)
         def execute(name, params):
             if name in ctx['results']:
                 return ctx['results'][name]

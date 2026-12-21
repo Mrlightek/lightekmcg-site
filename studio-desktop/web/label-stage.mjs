@@ -1,3 +1,4 @@
+import {lookWorkshop,referencePicker} from './look-workshop.mjs';
 import {stageAssets} from './empire-cast.mjs';
 import {compileHuman} from './human-character-painter.mjs';
 import {drawChibi} from './chibi-rig.mjs';
@@ -22,6 +23,35 @@ export async function openLabelStage(id,request,download,addChibi){
   const find=q=>root.querySelector(q),code=find('textarea'),audio=find('audio'),canvas=find('canvas'),ctx=canvas.getContext('2d');
   const msg=find('[role=status]');
   code.value=film.source;audio.src=film.audio;
+  const still=document.createElement('p');
+  still.innerHTML='<label>Reference <select data-reference></select></label> <button data-look>Open look</button> <button data-new-look>New reference</button>';
+  const refs=still.querySelector('select');
+  function populate(){
+    refs.replaceChildren(new Option('Current shot',''));
+    film.surfaces.forEach((_,i)=>refs.add(new Option((i+1)+' · '+(film.sets[i]?.actors.map(a=>a.name).join(', ')||'Environment / reference'),String(i))));
+  }
+  populate();find('h2').after(still);
+  async function openStill(extra={}){
+    audio.pause();
+    if(code.value!==film.source)throw Error('Save your Kaiso changes before opening the look.');
+    const index=extra.reference?film.surfaces.length:refs.value===''?shot.index:Number(refs.value);
+    const operation=async fields=>{
+      const result=await request({action:'lookStudy',id,revision,index,...fields});
+      revision=result.revision;return result.study;
+    };
+    const buttons=root.querySelectorAll('button');
+    for(const b of buttons)b.disabled=true;
+    try{
+      msg.textContent='Preparing reference layers…';
+      const study=await operation(extra);
+      if(extra.reference){film.surfaces.push(extra.reference);populate();refs.value=String(index);}
+      await lookWorkshop({root,study,source:film.surfaces[index],add:addChibi,
+        save:edits=>operation({edits}),close:()=>find('[data-close]').click()});
+      msg.textContent='Reference '+(index+1)+' · stored in LOM';
+    }finally{for(const b of buttons)b.disabled=false;showRole();}
+  }
+  find('[data-look]').onclick=()=>openStill().catch(e=>{msg.textContent=e.message;});
+  find('[data-new-look]').onclick=()=>{audio.pause();referencePicker(root,openStill);};
   const strip=document.createElement('div');
   strip.style.cssText='display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0';
   strip.innerHTML='<button data-prev>−1 frame</button><button data-next>+1 frame</button><label>Joint <select data-joint></select></label><label>Degrees <input data-angle type="number" min="-90" max="90" step=".5" value="0" style="width:66px"></label><button data-key>Set key</button><button data-remove>Clear key</button><small>Mouth opens from 0 to 30°. Other angles add to the performance.</small>';

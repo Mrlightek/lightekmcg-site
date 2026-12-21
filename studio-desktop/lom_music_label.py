@@ -23,7 +23,7 @@ def act(request,path=None):
     lom.require(type(request) is dict,"Invalid label request.")
     engine=lom.Engine(path)
     action=request.get("action")
-    lom.require(action in ("list","get","save","performance","savePerformance","printPerformance"),"Unknown music label operation.")
+    lom.require(action in ("list","get","save","performance","savePerformance","printPerformance","lookStudy"),"Unknown music label operation.")
     if action=='printPerformance':
         import tempfile
         from pathlib import Path
@@ -36,7 +36,7 @@ def act(request,path=None):
             return dict(review=review,movie=base64.b64encode(out.read_bytes()).decode('ascii'),revision=snapshot['revision'])
     with engine.connect(True) as db:
         seed(engine,db)
-        if action in ("performance","savePerformance","printPerformance"):
+        if action in ("performance","savePerformance","printPerformance","lookStudy"):
             import lom_stage_song
             lom.require(request.get('id')=='bundled-empire-grace','Unknown label performance')
             return lom_stage_song.session(engine,db,identifier('empire-stage'),identifier(request['id']),request)

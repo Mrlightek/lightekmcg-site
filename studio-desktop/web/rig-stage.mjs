@@ -8,7 +8,7 @@ const clamp=x=>max(0,min(1,x));
 const smooth=x=>clamp(x)**2*(3-2*clamp(x));
 
 // Antialiased scan conversion. Every sprite owns its pixels and is transformed as a rigid plane.
-export function extract(part,source,occlusion){
+export function extract(part,source,occlusion,W=640,H=360){
   const xs=part.outline.map(p=>p[0]),ys=part.outline.map(p=>p[1]);
   const x=max(0,min(...xs)-2),y=max(0,min(...ys)-2),w=min(W,max(...xs)+3)-x,h=min(H,max(...ys)+3)-y;
   const data=new Uint8ClampedArray(w*h*4);
@@ -33,7 +33,7 @@ export function extract(part,source,occlusion){
 }
 
 // Solve hidden scenery once. Motion never reads back or stretches the previous frame.
-function cleanPlate(source,holes){
+export function cleanPlate(source,holes,W=640,H=360){
   const canvas=new Uint8ClampedArray(source);
   const mask=holes.slice();
   for(let n=0;n<7;n++){

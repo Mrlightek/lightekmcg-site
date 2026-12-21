@@ -32,3 +32,25 @@ with TemporaryDirectory() as tmp:
     except ValueError:pass
     else:raise AssertionError('Stale save')
     print('Performance storage and stale write passed')
+    import lom
+    pin=dict(project=label.identifier('empire-stage'),revision=2)
+    program='Nevaeh.lmmi.referenceLook(index: 0)'
+    generated=lom.act(dict(action='intelligenceRun',**pin,program=program),root/'db')['result']
+    assert generated['anatomy']['age']==32
+    look=call('lookStudy',index=0,revision=2)
+    assert look['study']==generated
+    assert 'Crown_face' in {p['name'] for p in look['study']['chibiRig']['parts']}
+    controls={'Crown_face':{'light':.82,'nose':1.45}}
+    saved=call('lookStudy',index=0,revision=look['revision'],edits=controls)
+    assert call('lookStudy',index=0,revision=saved['revision'])['study']['edits']==controls
+    assert call()['film']['source']==code
+    try:call('lookStudy',index=0,revision=look['revision'],edits={})
+    except ValueError:pass
+    else:raise AssertionError('Stale material edit')
+    try:call('lookStudy',index=0,revision=saved['revision'],edits={'Crown_face':{'nose':9}})
+    except ValueError:pass
+    else:raise AssertionError('Invalid face control')
+    print('Reference compilation, Nevaeh, persistence and edit bounds passed')
+    look_path=root/'still.json'
+    look_path.write_text(json.dumps(generated))
+    subprocess.run(['node','test/look-material.mjs',str(look_path)],check=True)

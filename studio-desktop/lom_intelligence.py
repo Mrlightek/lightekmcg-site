@@ -164,6 +164,16 @@ def scenario(ctx, opening, impressions, cpmCents, expenses):
                 **ctx['results']['lfi.cashFlow'])
 
 
+@capability('lmmi.referenceLook', 'Compile a saved reference and its region guides into editable still layers. Index starts at zero.',
+            examples=dict(index=0),schemas=(lom_multimedia.VERSION,))
+def reference_look(ctx,index):
+    from film.looks import build
+    doc=ctx['doc']
+    if not isinstance(doc.get('surfaces'),list) or not doc['surfaces']:
+        return dict(status='unavailable',reason='Choose a project with reference artwork.')
+    return doc.get('lookStudies',{}).get(str(index)) or build(doc,index)
+
+
 def register_processor(name):
     kind = 'LMMI.' + name + 'Intelligence'
     @capability('lmmi.'+name.lower(), 'Read validated '+name.lower()+' controls for the Studio renderer.',

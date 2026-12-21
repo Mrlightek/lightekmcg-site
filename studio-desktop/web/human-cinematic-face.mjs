@@ -29,7 +29,7 @@ export function cinematicFacePath(face){
 // orbital rims, zygoma, muzzle, brow and jaw, not isolated contour outlines.
 // Smooth normals, shadowed cavities, skin scatter and microtexture share one
 // continuous field. Pores are deterministic and band limited by resolution.
-function surface(face,expression){
+export function surface(face,expression){
  const age=sat((face.age-35)/55),n=partProfile(face,'nose'),nw=face.nose*n.width,nl=n.length;
  const eyeL=partProfile(face,'eye_l'),eyeR=partProfile(face,'eye_r'),lip=partProfile(face,'mouth');
  const crease=(x,y,cx,cy,slope,curve,w,thick)=>G(x,y,cx,cy+slope*(x-cx)+curve*(x-cx)**2,w,thick);

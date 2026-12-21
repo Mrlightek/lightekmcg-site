@@ -45,6 +45,14 @@ def session(engine,db,key,master_id,request):
         if 'sets' not in film:
             build_assets(film)
         row=engine.save(db,row,film,'Bind independent performance layers')
+    if request['action']=='lookStudy':
+        from film.looks import edit
+        lom.require(request.get('revision')==row['revision'],'Reload before editing the look.')
+        cached=str(request.get('index')) in film.get('lookStudies',{})
+        study=edit(film,request)
+        if not cached or request.get('edits') is not None:
+            row=engine.save(db,row,film,'Edit reference look')
+        return dict(revision=row['revision'],study=study)
     if request['action']=='savePerformance':
         lom.require(request.get('revision')==row['revision'],'Reload the latest performance before editing.')
         code=request.get('source')

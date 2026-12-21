@@ -54,3 +54,22 @@ with TemporaryDirectory() as tmp:
     look_path=root/'still.json'
     look_path.write_text(json.dumps(generated))
     subprocess.run(['node','test/look-material.mjs',str(look_path)],check=True)
+    pin['revision']=saved['revision']
+    def run_tool(command):
+        return lom.act(dict(action='intelligenceRun',**pin,program='Nevaeh.lmmi.'+command),root/'db')['result']
+    catalog=run_tool('toolLibrary()')
+    assert any('transferTexture' in x['program'] for x in catalog['operations'])
+    texture=run_tool('bakeTexture(index: 0, layer: 8)')
+    assert texture['material']=='skin' and texture['layer']=='Crown_face'
+    out=run_tool('transferTexture(index: 0, layer: 8, target: 3, part: 6, tint: 0.35)')
+    assert out['layer']=='Guardian_face' and out['texture']==texture and out['preview'].startswith('data:image/png;base64,')
+    baked=call('lookStudy',index=0,revision=pin['revision'],bakeLayer=8)
+    assert baked['selected']==0 and baked['shelf']==[texture]
+    dest=call('lookStudy',index=3,revision=baked['revision'],edits={'Guardian_face':out['controls']})
+    again=call('lookStudy',index=3,revision=dest['revision'])
+    assert again['study']['edits']['Guardian_face']==out['controls'] and again['shelf']==[texture]
+    for invalid in [{'Guardian_eye_0':{'texture':0}},{'Guardian_face':{'texture':1}},{'Guardian_face':{'detail':9}}]:
+        try:call('lookStudy',index=3,revision=again['revision'],edits=invalid)
+        except ValueError:pass
+        else:raise AssertionError('Invalid texture binding accepted')
+    print('LMMI material extraction, transfer, reopening and rejection passed')

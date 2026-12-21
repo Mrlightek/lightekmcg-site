@@ -35,9 +35,13 @@ export async function openLabelStage(id,request,download,addChibi){
     audio.pause();
     if(code.value!==film.source)throw Error('Save your Kaiso changes before opening the look.');
     const index=extra.reference?film.surfaces.length:refs.value===''?shot.index:Number(refs.value);
+    const shelf=[];let tools;
     const operation=async fields=>{
       const result=await request({action:'lookStudy',id,revision,index,...fields});
-      revision=result.revision;return result.study;
+      revision=result.revision;tools=result.tools;
+      film.materialShelf=result.shelf??[];refreshSkin();
+      shelf.splice(0,shelf.length,...(result.shelf??[]));
+      return 'bakeLayer' in fields?result.selected:result.study;
     };
     const buttons=root.querySelectorAll('button');
     for(const b of buttons)b.disabled=true;
@@ -45,7 +49,7 @@ export async function openLabelStage(id,request,download,addChibi){
       msg.textContent='Preparing reference layers…';
       const study=await operation(extra);
       if(extra.reference){film.surfaces.push(extra.reference);populate();refs.value=String(index);}
-      await lookWorkshop({root,study,source:film.surfaces[index],add:addChibi,
+      await lookWorkshop({root,study,shelf,tools,bake:bakeLayer=>operation({bakeLayer}),source:film.surfaces[index],add:addChibi,
         save:edits=>operation({edits}),close:()=>find('[data-close]').click()});
       msg.textContent='Reference '+(index+1)+' · stored in LOM';
     }finally{for(const b of buttons)b.disabled=false;showRole();}
@@ -70,8 +74,18 @@ export async function openLabelStage(id,request,download,addChibi){
     try{apply();}catch(e){msg.textContent=e.message;}
   };
   const cast=document.createElement('div');
-  cast.innerHTML='<label>Cast <select data-role></select></label> <button data-view>Add shot rig to scene</button> <button data-body>Add full-body study to scene</button> <label>Motion <select data-clip></select></label> <button data-move>Apply to shot</button>';
+  cast.innerHTML='<label>Cast <select data-role></select></label> <button data-view>Add shot rig to scene</button> <label>Character skin <select data-skin></select></label> <button data-body>Add full-body study to scene</button> <label>Motion <select data-clip></select></label> <button data-move>Apply to shot</button>';
   cast.style.cssText=strip.style.cssText;
+  const skinChoice=cast.querySelector('[data-skin]');
+  function refreshSkin(){
+    const previous=skinChoice.value;
+    skinChoice.replaceChildren(new Option('Original',''));
+    (film.materialShelf??[]).forEach((m,i)=>{
+      if(m.material==='skin')skinChoice.add(new Option(m.layer+' · Ref '+(m.source+1),i));
+    });
+    skinChoice.value=previous;
+  }
+  refreshSkin();
   audio.after(cast,strip);
   const style=document.createElement('style');
   style.textContent=`
@@ -130,7 +144,12 @@ export async function openLabelStage(id,request,download,addChibi){
       let result;
       if(full){
         if(!film.characters[actor.name])throw Error('Choose a human character.');
-        result=compileHuman(film.characters[actor.name]);
+        const graph=JSON.parse(JSON.stringify(film.characters[actor.name]));
+        if(skinChoice.value!==''){
+          graph.skinMap=film.materialShelf[Number(skinChoice.value)];
+          graph.appearance='cinematic';
+        }
+        result=compileHuman(graph);
       }else{
         const art=document.createElement('canvas');art.width=rig.canvas.w;art.height=rig.canvas.h;
         const textures=new Map(await Promise.all(rig.parts.map(async p=>[p.art,await image(p.art)])));

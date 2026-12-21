@@ -74,10 +74,25 @@ def edit(film,request):
         limits={'exposure':(-2,2),'warmth':(-1,1),'sheen':(-1,1),'light':(-1,1),'visible':(0,1)}
         limits.update({key:(.35,1.8) for key in ('nose','cheek','brow','jaw')})
         check(type(edits) is dict and edits.keys()<=names,'Unknown reference layer')
-        for controls in edits.values():
+        limits.update(texture=(0,127),detail=(0,2),pigment=(0,1),repeat=(.25,8))
+        materials={p['name']:p['material'] for p in study['chibiRig']['parts']}
+        for name,controls in edits.items():
             check(type(controls) is dict and controls.keys()<=limits.keys(),'Unknown material property')
             for field,v in controls.items():
                 lo,hi=limits[field]
                 check(type(v) in (float,int) and lo<=v<=hi and (field!='visible' or v in (0,1)),'Invalid material value')
+            if 'texture' in controls:
+                slot=controls['texture']
+                shelf=film.get('materialShelf',[])
+                check(type(slot) is int and slot<len(shelf) and shelf[slot]['material']==materials[name],'Choose a compatible texture')
         study['edits']=edits
     return study
+
+def save_texture(film,study,index,layer):
+    from .material_tools import bake
+    material=bake(study,index,layer)
+    shelf=film.setdefault('materialShelf',[])
+    if material not in shelf:
+        check(len(shelf)<128,'Material shelf full')
+        shelf.append(material)
+    return shelf.index(material)

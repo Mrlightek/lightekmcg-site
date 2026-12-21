@@ -85,3 +85,21 @@ The audio and voice package declares 25 properties, seven diagnostic rules and t
 * Source Separation Result
 * Audio Restoration Spec
 * Audio Quality Evaluation Report
+
+## Reusable reference materials
+
+Open Performance → Reference → Open look. The LMMI tool library searches the current Kaiso operations, processor bindings, and selected native modules. Bindings describe controls. Only registered programs can run through the intelligence dispatcher, and some require a saved production or job.
+
+Select a solid layer and choose **Extract texture**. A revision saves the source layer digest, sample bounds in layer coordinates, median color, mirrored log luminance residual and signed slopes in the project's material shelf. Choose another look, select a matching material and pick the sample. Adjust detail, repeats and pigment tint, then save. The face shares coordinates with the nose unless the nose has its own material. Returning to Original surface clears the binding. No movement is inferred.
+
+For independent artwork choose **Character skin** in Performance before adding a full-body study. The map travels in the cinematic human composition. Adjust Skin detail, or remove the map in the character editor. This path uses detail and slope only, preserving the destination complexion. The reference look uses local layer coordinates. Its scene copy bakes appearance into parts. The project's look remains editable.
+
+Kaiso analysis takes zero-based reference and part indices from referenceLook. The following commands are independent calls. They return data without saving a project revision.
+
+```swift
+Nevaeh.lmmi.toolLibrary()
+Nevaeh.lmmi.bakeTexture(index: 0, layer: 8)
+Nevaeh.lmmi.transferTexture(index: 0, layer: 8, target: 3, part: 6, tint: 0.35)
+```
+
+Transfer returns an isolated preview of the destination skin with the new binding. The tile is an appearance estimate. A single lit still cannot establish absolute albedo, pore geometry, roughness or invisible surfaces. The workflow requires Studio Python with Pillow and NumPy, Node and FFmpeg.

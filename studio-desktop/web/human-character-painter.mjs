@@ -38,7 +38,8 @@ function random(seed){let z=seed>>>0;return()=>{z=(1664525*z+1013904223)>>>0;ret
 const seedPattern=1234235;
 
 export function paintHumanModel(graph){
- const p=evaluateHumanGraph(graph),{body,face,skin,hair,wardrobe,light,motion}=p,cinematic=graph.appearance==='cinematic';
+ const evaluated=evaluateHumanGraph(graph),p={...evaluated,skin:{...evaluated.skin}},{body,face,skin,hair,wardrobe,light,motion}=p,cinematic=graph.appearance==='cinematic';
+ if(cinematic&&graph.skinMap)skin.map=graph.skinMap;
  const age=clamp((face.age-35)/55),wrinkles=clamp((face.age-45)/42);
  const tone=mix(skin.tone,'#aa5a39',skin.warmth*.18),highlight=mix(tone,light.key,.29+light.strength*.3);
  const mid=mix(tone,highlight,.35),dark=mix(tone,light.fill,.35),shadow=mix(dark,'#201922',.48);

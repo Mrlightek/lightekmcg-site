@@ -74,6 +74,13 @@ export function newHumanGraph(template='granny'){
 export function validateHumanGraph(doc,complete=false){
   if(doc?.format!==humanGraphKind||!Object.prototype.hasOwnProperty.call(bodies,doc.template))throw Error('Choose a version 1 human character composition.');
   if(doc.appearance!==undefined&&!['painted','cinematic'].includes(doc.appearance))throw Error('Unknown character rendering profile.');
+  if(doc.skinMap!==undefined){
+    const m=doc.skinMap;
+    if(!m||m.version!==1||m.material!=='skin'||!Number.isInteger(m.size)||m.size<16||m.size>128||
+        typeof m.detail!=='string'||m.detail.length!==4*m.size*m.size||!/^[A-Za-z0-9+/]+$/.test(m.detail)||
+        !Array.isArray(m.pigment)||m.pigment.length!==3||!m.pigment.every(x=>Number.isInteger(x)&&x>=0&&x<=255))
+      throw Error('Invalid skin detail texture.');
+  }
   if(doc.librarySelections!==undefined&&(!Array.isArray(doc.librarySelections)||doc.librarySelections.length>9||
     doc.librarySelections.some(r=>!r||!['hair','outfits','accessories','backgrounds','expressions','skin','eyes','motions','poses'].includes(r.category)||
       typeof r.id!=='string'||r.id.length>120||typeof r.key!=='string'||r.key.length>80||typeof r.name!=='string'||r.name.length>120||

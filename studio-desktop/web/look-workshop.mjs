@@ -5,8 +5,8 @@ import {loadPortrait} from './portrait-prep.mjs';
 function canvas(w,h){
   const c=document.createElement('canvas');c.width=w;c.height=h;return c;
 }
-export async function lookRenderer(study){
-  const [w,h]=study.sourceSize,shade=prepareLook(study);
+export async function lookRenderer(study,shelf=[]){
+  const [w,h]=study.sourceSize,shade=prepareLook(study,shelf);
   const original=new Map();
   for(const p of study.chibiRig.parts){
     const image=await loadPortrait(p.art);
@@ -43,15 +43,21 @@ export async function lookRenderer(study){
   return {draw,pick,asset};
 }
 
-export async function lookWorkshop({root,study,source,save,add,close}){
-  const painter=await lookRenderer(study);
+export async function lookWorkshop({root,study,source,save,add,close,shelf=[],tools,bake}){
+  const painter=await lookRenderer(study,shelf);
   const panel=document.createElement('section');
   panel.style.cssText='position:absolute;inset:0;overflow:auto;background:#0e1726;color:#eef5ff;padding:22px;z-index:3';
   panel.innerHTML=`<button data-back style="float:right">Back to performance</button>
   <h2>Reference look</h2><div style="display:flex;gap:22px;flex-wrap:wrap">
   <div style="flex:3;min-width:310px"><div data-stage style="background:#292f3a"></div>
   <p><button data-source>Show source</button> <button data-solo>Isolate layer</button> <button data-clay>Clay relief</button> <button data-still>Save PNG</button></p>
-  <p data-info></p></div><div style="flex:1;min-width:275px">
+  <p data-info></p>
+  <fieldset data-library><legend>Project materials</legend>
+  <button data-bake>Extract texture</button> <select aria-label="Saved texture" data-texture></select>
+  <p data-sample></p><div data-maps></div></fieldset>
+  <details data-tools><summary>LMMI tool library</summary>
+  <p data-chain></p><input type="search" placeholder="Find a tool or control" aria-label="Search tools">
+  <div data-results style="max-height:280px;overflow:auto"></div></details></div><div style="flex:1;min-width:275px">
   <label>Layer <select data-part></select></label>
   <p><label><input type="checkbox" data-visible> Visible</label></p><div data-sliders></div><div data-shape></div>
   <p><button data-reset>Reset layer</button> <button data-commit>Save look</button></p>
@@ -108,7 +114,44 @@ export async function lookWorkshop({root,study,source,save,add,close}){
     get('[data-info]').textContent=(reference?'Source':clay?'Estimated facial relief':solo?'Isolated layer':'Studio render')+' · '+study.sourceSize.join(' × ')+' · '+parts.length+' layers · Select a feature in the picture.';
     get('[data-actor]').textContent='Add '+part().group+' to scene';
   }
-  function sync(){for(const f of inputs)f();get('[data-visible]').checked=settings().visible!==0;render();}
+  const textures=get('[data-texture]');
+  get('[data-library]').hidden=!bake;
+  get('[data-tools]').hidden=!tools;
+  if(tools){
+    get('[data-chain]').textContent=tools.workflow.join(' · ');
+    const search=get('[data-tools] input');
+    const rows=[...tools.modules.map(t=>t.join(' · ')),
+      ...tools.operations.map(t=>t.program+' — '+t.description+(t.requires.length?' · Uses '+t.requires.join(', '):'')),
+      ...tools.bindings.map(t=>t.domain+' · '+t.selector+' (schema binding) — '+t.description+' · '+t.controls.join(', '))];
+    search.oninput=()=>get('[data-results]').replaceChildren(...rows
+      .filter(t=>t.toLowerCase().includes(search.value.toLowerCase()))
+      .map(t=>{const p=document.createElement('p');p.textContent=t;return p;}));
+    search.oninput();
+  }
+  const paintMaps=[];
+  for(const [name,label,min,max,initial] of [['detail','Fine detail',0,2,1],['repeat','Tile repeats',.25,8,2],['pigment','Pigment tint',0,1,0]]){
+    const row=document.createElement('label'),slider=document.createElement('input'),value=document.createElement('output');
+    Object.assign(slider,{type:'range',min,max,step:'.01'});
+    slider.setAttribute('aria-label',label);
+    row.style.display='block';row.append(label,slider,value);get('[data-maps]').append(row);
+    slider.oninput=()=>{settings()[name]=+slider.value;value.textContent=slider.value;changed();};
+    paintMaps.push(()=>value.textContent=slider.value=settings()[name]??initial);
+  }
+  function refresh(){
+    textures.replaceChildren(new Option(part().name.endsWith('_nose')?'Inherit face surface':'Original surface',''));
+    shelf.forEach((m,i)=>{if(m.material===part().material)textures.add(new Option(m.layer+' · Ref '+(m.source+1),i));});
+    textures.value=settings().texture??'';
+    const m=shelf[settings().texture];
+    get('[data-maps]').hidden=!m;
+    get('[data-sample]').textContent=m?m.rect[2]+' px sample · mirrored detail and slopes · RGB '+m.pigment.join(', '):'Only compatible materials are listed.';
+    for(const f of paintMaps)f();
+  }
+  textures.onchange=()=>{
+    if(textures.value==='')delete settings().texture;
+    else settings().texture=Number(textures.value);
+    refresh();changed();
+  };
+  function sync(){refresh();for(const f of inputs)f();get('[data-visible]').checked=settings().visible!==0;render();}
   function changed(){dirty=true;reference=false;status.textContent='Unsaved material edit';render();}
   async function commit(){
     if(!dirty)return;
@@ -119,6 +162,15 @@ export async function lookWorkshop({root,study,source,save,add,close}){
   }
   const action=fn=>async()=>{try{await fn();}catch(e){status.textContent=e.message;}};
   get('[data-visible]').onchange=e=>{settings().visible=+e.target.checked;solo=false;changed();};
+  get('[data-bake]').onclick=action(async()=>{
+    const button=get('[data-bake]'),layer=select.selectedIndex;
+    button.disabled=true;
+    try{
+      await commit();if(dirty)return;
+      const slot=await bake(layer);
+      refresh();status.textContent='Saved '+shelf[slot].layer+' to project materials. Select it on a compatible layer.';
+    }finally{button.disabled=false;}
+  });
   get('[data-commit]').onclick=action(commit);
   get('[data-reset]').onclick=()=>{delete study.edits[part().name];changed();sync();};
   get('[data-source]').onclick=()=>{reference=!reference;render();};

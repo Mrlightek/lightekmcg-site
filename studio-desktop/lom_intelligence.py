@@ -164,6 +164,33 @@ def scenario(ctx, opening, impressions, cpmCents, expenses):
                 **ctx['results']['lfi.cashFlow'])
 
 
+@capability('lmmi.toolLibrary', 'Discover live Kaiso operations, multimedia bindings and the material workflow.')
+def tool_library(ctx):
+    from film.material_tools import library
+    return library()
+
+
+@capability('lmmi.bakeTexture', 'Extract a reusable material from a zero-based reference and layer.',
+            examples=dict(index=0,layer=0),requires=('lmmi.referenceLook',),schemas=(lom_multimedia.VERSION,))
+def bake_texture(ctx,index,layer):
+    from film.material_tools import bake
+    look=ctx['results']['lmmi.referenceLook']
+    if 'chibiRig' not in look:
+        return look
+    return bake(look,index,layer)
+
+
+@capability('lmmi.transferTexture', 'Preview material transfer between compatible layers, without changing either look.',
+            examples=dict(index=0,layer=8,target=3,part=6,tint=0.35),
+            requires=('lmmi.bakeTexture',),schemas=(lom_multimedia.VERSION,))
+def transfer_texture(ctx,index,layer,target,part,tint):
+    from film.material_tools import transfer
+    texture=ctx['results']['lmmi.bakeTexture']
+    if 'detail' not in texture:
+        return texture
+    return transfer(texture,reference_look(ctx,target),part,tint)
+
+
 @capability('lmmi.referenceLook', 'Compile a saved reference and its region guides into editable still layers. Index starts at zero.',
             examples=dict(index=0),schemas=(lom_multimedia.VERSION,))
 def reference_look(ctx,index):

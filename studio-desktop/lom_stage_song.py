@@ -50,9 +50,14 @@ def session(engine,db,key,master_id,request):
         lom.require(request.get('revision')==row['revision'],'Reload before editing the look.')
         cached=str(request.get('index')) in film.get('lookStudies',{})
         study=edit(film,request)
-        if not cached or request.get('edits') is not None:
+        from film.material_tools import library
+        selected=None
+        if 'bakeLayer' in request:
+            from film.looks import save_texture
+            selected=save_texture(film,study,request['index'],request['bakeLayer'])
+        if not cached or request.get('edits') is not None or selected is not None:
             row=engine.save(db,row,film,'Edit reference look')
-        return dict(revision=row['revision'],study=study)
+        return dict(revision=row['revision'],study=study,tools=library(),shelf=film.get('materialShelf',[]),selected=selected)
     if request['action']=='savePerformance':
         lom.require(request.get('revision')==row['revision'],'Reload the latest performance before editing.')
         code=request.get('source')

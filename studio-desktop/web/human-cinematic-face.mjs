@@ -70,6 +70,7 @@ function skinSurface(face,skin,light,expression){
  if(cache.has(key)){const v=cache.get(key);cache.delete(key);cache.set(key,v);return v;}
  const x0=267,y0=50,w=183,h=213,S=2.5,W=Math.ceil(w*S),H=Math.ceil(h*S);
  const cn=document.createElement('canvas');cn.width=W;cn.height=H;const ctx=cn.getContext('2d'),im=ctx.createImageData(W,H),data=im.data;
+ const tile=skin.map,bytes=tile&&Uint8Array.from(atob(tile.detail),c=>c.charCodeAt(0));
  const z=new Float32Array(W*H),getZ=surface(face,expression),base=rgb(skin.tone).map(linear),kl=rgb(light.key).map(linear),fl=rgb(light.fill).map(linear);
  const max=Math.max(...kl,.001),kLight=kl.map(v=>.70+.30*v/max),fillLight=fl.map(v=>v/Math.max(...fl,.001));
  const age=sat((face.age-35)/55),strength=light.strength;
@@ -81,6 +82,17 @@ function skinSurface(face,skin,light,expression){
  for(let j=0;j<H;j++)for(let i=0;i<W;i++){
   const x=x0+i/S,y=y0+j/S,p=j*W+i;
   let dx=(depth(i+2,j)-depth(i-2,j))*S/4,dy=(depth(i,j+2)-depth(i,j-2))*S/4;
+  // Registered detail follows the head before anatomical warps and bone poses.
+  let reliefDetail=0;
+  if(bytes){
+    const u=(i*3*tile.size/W),v=(j*3*tile.size/W),a=Math.floor(u),b=Math.floor(v);
+    for(let r=0;r<2;r++)for(let c=0;c<2;c++){
+      const k=3*((b+r)%tile.size*tile.size+(a+c)%tile.size);
+      const weight=skin.texture*(1-Math.abs(u-a-c))*(1-Math.abs(v-b-r))/320;
+      dx+=weight*(bytes[k+1]-128);dy+=weight*(bytes[k+2]-128);
+      reliefDetail+=weight*(bytes[k]-128);
+    }
+  }
   // Tiny correlated surface normals produce specular skin texture. Grain is
   // much finer than the facial features and does not outline the face.
   const n1=Math.sin(x*5.7+y*4.1)*Math.sin(y*5.2-x*3.5);
@@ -107,7 +119,7 @@ function skinSurface(face,skin,light,expression){
   for(let k=0;k<3;k++){
    // Diffuse hue follows the selected complexion. Darker skin retains deep
    // reds and selective specular; contact shadows do not go gray or purple.
-   const color=base[k]*(lit*kLight[k]+ambient*(.98+.13*fillLight[k]))*occlusion*(1+pigment+grain-freckles);
+   const color=base[k]*(lit*kLight[k]+ambient*(.98+.13*fillLight[k]))*occlusion*(1+pigment+grain-freckles+reliefDetail);
    const warm=warmScatter*(k===0?1:k===1?.13:-.08);
    data[p*4+k]=srgb(sat(color+warm+gloss*(.72+.28*kLight[k])+rim*(.5+.5*fillLight[k])));
   }

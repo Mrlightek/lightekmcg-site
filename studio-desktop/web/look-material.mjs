@@ -66,7 +66,8 @@ function relief(study,rest=false){
   return depth;
 }
 const finish={gold:[.82,12],metal:[.74,16],hair:[.33,8],eye:[.69,26],lip:[.4,12],skin:[.17,6],cloth:[.09,4],stone:[.06,3],emission:[1,1],sky:[.03,1]};
-export function prepareLook(study){
+export function prepareLook(study,shelf=[]){
+  const maps=new WeakMap();
   validateChibiRig(study.chibiRig);
   let z,base,signature;
   const [W]=study.sourceSize;
@@ -79,7 +80,18 @@ export function prepareLook(study){
     const key=e.light??(onFace?form.light:0)??0;
     const shaped=onFace&&[form.nose,form.cheek,form.brow,form.jaw].some(v=>v!=null&&v!==1);
     if(shaped&&!clay)base??=relief(study,true);
-    if(!clay&&!shaped&&!e.exposure&&!e.warmth&&!key&&!e.sheen)return rgba;
+    // Skin islands share one face-space material unless separately assigned.
+    const skin=onFace&&part.material==='skin';
+    const binding=skin&&e.texture==null?form:e;
+    const tile=clay?null:shelf[binding.texture];
+    if(tile&&tile.material!==part.material)throw Error('Incompatible material map');
+    if(tile&&!maps.has(tile)){
+      const bytes=Uint8Array.from(atob(tile.detail),s=>s.charCodeAt(0));
+      if(bytes.length!==tile.size*tile.size*3)throw Error('Invalid texture map');
+      maps.set(tile,bytes);
+    }
+    const pixels=tile&&maps.get(tile);
+    if(!clay&&!tile&&!shaped&&!e.exposure&&!e.warmth&&!key&&!e.sheen)return rgba;
     const out=new Uint8ClampedArray(rgba),[spec,power]=finish[part.material];
     const lum=k=>(rgba[k]*.2126+rgba[k+1]*.7152+rgba[k+2]*.0722)/255;
 
@@ -87,12 +99,30 @@ export function prepareLook(study){
       if(!rgba[i+3])continue;
       const x=i/4%part.w,y=Math.floor(i/4/part.w),n=(part.y+y)*W+x+part.x;
       const L=lum(i),micro=x&&x<part.w-1&&rgba[i-1]&&rgba[i+7]?lum(i+4)-lum(i-4):0;
-      const dx=onFace?((z[n+1]??0)-(z[n-1]??0))*.5+(clay?0:micro*.35):micro*.65;
-      const dy=onFace?((z[n+W]??0)-(z[n-W]??0))*.5:0;
+      let dx=onFace?((z[n+1]??0)-(z[n-1]??0))*.5+(clay?0:micro*.35):micro*.65;
+      let dy=onFace?((z[n+W]??0)-(z[n-W]??0))*.5:0;
       if(clay){
         const deep=onFace&&z[n]>0;
         const lum=deep?Math.min(255,42+212*Math.max(0,(.65+.62*dx+.44*dy)/Math.hypot(1,dx,dy))):24;
         out[i]=out[i+1]=out[i+2]=lum;continue;
+      }
+      let detail=0,mask=1;
+      if(tile){
+        // Rest coordinates stay fixed to the part when it moves with its bone.
+        const [ox,oy,width,height]=skin?study.face.box:[part.x,part.y,part.w,part.h];
+        const px=x+part.x-ox,py=y+part.y-oy;
+        if(skin){
+          const r=Math.hypot((px/width-.5)*2,(py/height-.5)*2);
+          mask=Math.min(1,Math.max(0,(1-r)*5));
+        }
+        const scale=tile.size*(binding.repeat??2)/Math.max(width,height);
+        const u=((px*scale)%tile.size+tile.size)%tile.size,v=((py*scale)%tile.size+tile.size)%tile.size,a=Math.floor(u),b=Math.floor(v);
+        for(let j=0;j<2;j++)for(let k=0;k<2;k++){
+          const pos=3*(((b+j)%tile.size)*tile.size+(a+k)%tile.size);
+          const weight=mask*(skin ? .48 : 1)*(binding.detail??1)*(1-Math.abs(u-a-k))*(1-Math.abs(v-b-j))/320;
+          detail+=weight*(pixels[pos]-128);
+          dx+=weight*(pixels[pos+1]-128);dy+=weight*(pixels[pos+2]-128);
+        }
       }
       const len=Math.hypot(1,dx,dy),d=(.8+key*dx+.32*Math.abs(key)*dy)/len;
       const add=spec*(e.sheen??0)*Math.pow(Math.max(0,Math.min(1,d+.2)),power)*Math.sqrt(L);
@@ -103,10 +133,11 @@ export function prepareLook(study){
         const keyLight=(u,v)=>(.8+.47*u+.31*v)/Math.hypot(1,u,v);
         delta=keyLight(dx,dy)-keyLight(bx,by);
       }
-      const gain=2**((e.exposure??0)+1.5*(d-.8/len+delta));
+      const gain=2**(2*detail+(e.exposure??0)+1.5*(d-.8/len+delta));
       for(let c=0;c<3;c++){
         const tint=2**((e.warmth??0)*[.55,.03,-.62][c]);
-        out[i+c]=255*Math.sqrt(Math.max(0,(rgba[i+c]/255)**2*gain*tint+add*.4));
+        const pigment=tile?2**(mask*(binding.pigment??0)*Math.log2((tile.pigment[c]+1)/(skin?tile.pigment[1]+1:128))):1;
+        out[i+c]=255*Math.sqrt(Math.max(0,(rgba[i+c]/255)**2*gain*tint*pigment**2+add*.4));
       }
     }
     return out;

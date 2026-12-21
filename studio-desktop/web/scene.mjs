@@ -638,7 +638,7 @@ export function renderDeliveryOverlay(canvas,project,time){
 }
 
 export function stage(canvas,project,time,selected=null,showGuides=false,delivery=false) {
-  if(!['lmmi.multimedia/1.2','lmmi.multimedia/1.3','lmmi.multimedia/1.4','lmmi.multimedia/1.5','lmmi.multimedia/1.6','lmmi.multimedia/1.7','lmmi.multimedia/1.8'].includes(project.lmmi?.schema))return drawFrame(canvas,project,time,selected,showGuides,delivery);
+  if(!['lmmi.multimedia/1.2','lmmi.multimedia/1.3','lmmi.multimedia/1.4','lmmi.multimedia/1.5','lmmi.multimedia/1.6','lmmi.multimedia/1.7','lmmi.multimedia/1.8','lmmi.multimedia/1.9'].includes(project.lmmi?.schema))return drawFrame(canvas,project,time,selected,showGuides,delivery);
   const frame=evaluate(project,time);
   drawFrame(canvas,frame.doc,frame.time,selected,showGuides,delivery);
   finish(canvas,frame.post);

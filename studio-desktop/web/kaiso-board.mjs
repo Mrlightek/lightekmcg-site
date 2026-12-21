@@ -223,7 +223,7 @@ export function mountBoard(host,{help,pin,fresh,read,preview,el,btn,report,focus
             }
           });
           readings.append(el('small',cue.text),player,el('small',
-            r.provider+' · '+r.loudnessLufs.toFixed(1)+' LUFS · estimated peak '+
+            r.provider+' · '+r.timbre+' · '+r.loudnessLufs.toFixed(1)+' LUFS · estimated peak '+
             r.truePeakDbtp.toFixed(1)+' dBTP · '+Math.round(r.centroidHz)+' Hz centroid '+
             r.warnings.join(' · ')));
           dispose.observe(document.body,{subtree:true,childList:true});

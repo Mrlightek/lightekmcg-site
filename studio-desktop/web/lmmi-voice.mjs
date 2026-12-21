@@ -1,3 +1,4 @@
+import {timbreFilter} from './lmmi-timbre.mjs';
 import {vowelMelody} from './lmmi-performance.mjs';
 import {vocal,acoustic} from './lmmi-intelligence.mjs';
 // Dry dialogue is revision-owned. All DSP runs locally at the mixer clock.
@@ -20,7 +21,7 @@ function curve(points,f,nyquist){
 }
 
 // Square-root Hann, 50% overlap. Gain is real and mirrored to retain phase.
-export function spectral(input,rate,room,tract,sep,voice){
+export function spectral(input,rate,room,tract,sep,voice,take,settings){
   const n=1024,hop=n/2,window=Float64Array.from({length:n},(_,i)=>Math.sin(Math.PI*i/n));
   const output=new Float32Array(input.length),re=new Float64Array(n),im=new Float64Array(n);
   let centroid=0,total=0;
@@ -34,6 +35,7 @@ export function spectral(input,rate,room,tract,sep,voice){
     });
     return amp(Math.max(-20,Math.min(12,response)));
   });
+  const timbre=timbreFilter(settings,take,n,rate,hop);
   const reduction=voice.noiseReduction??0;
   const floor=new Float64Array(n),maskGain=new Float64Array(n).fill(1);
   if(reduction){
@@ -57,11 +59,12 @@ export function spectral(input,rate,room,tract,sep,voice){
     im.fill(0);
     for(let i=0;i<n;i++)re[i]=(input[start+i]??0)*window[i];
     fft(re,im);
+    const identityGain=timbre?.(start+hop);
     let mask=sep?.timeFreqMask;
     if(Array.isArray(mask?.[0]))mask=mask[Math.floor(Math.max(0,start)/input.length*mask.length)];
     for(let i=0;i<n;i++){
       const f=Math.min(i,n-i)*rate/n;
-      const g=gain[i]*(mask?.length?curve(mask,f,rate/2):1);
+      const g=(identityGain?.[Math.min(i,n-i)]??1)*gain[i]*(mask?.length?curve(mask,f,rate/2):1);
       const magnitude=Math.hypot(re[i],im[i]);
       centroid+=f*magnitude;total+=magnitude;
 
@@ -201,7 +204,7 @@ export function renderVoice(take,cue,g,rate=48000){
     source[i]=x*(amp(voice.shimmerDb*Math.sin(tau*11*t))+voice.roughnessNorm*.18*Math.sin(tau*voice.f0Hz*.5*t)
       +random()*(voice.breathinessNorm*.13+amp(-voice.hnrDb)*.09));
   }
-  const {output,centroidHz,phaseCoherence}=spectral(source,rate,room,last(g.VocalTractFilter),last(g.SeparationResult),voice);
+  const {output,centroidHz,phaseCoherence}=spectral(source,rate,room,last(g.VocalTractFilter),last(g.SeparationResult),voice,take,last(g.VocalIntelligence));
   if(room){
     for(const delay of [.019,.029,.043]){
       const lag=Math.round(delay*rate),feedback=amp(-60*delay/room.rt60S),send=amp(-room.drrDb)/3;
@@ -222,6 +225,7 @@ export function renderVoice(take,cue,g,rate=48000){
   const identity=last(g.AuthorizedIdentity);
   const report={...measure(output,source,rate),...periodicity(output,rate),centroidHz,phaseCoherence,repaired,rate,provider:take.provider,
     identity:identity?.consentVerified?'No active grant supplied':'Reference use disabled',warnings:[]};
+  report.timbre=last(g.VocalIntelligence)?.timbre??"source";
   if(voice.jitterPct<.1&&voice.shimmerDb<.08)report.warnings.push('Robotic timing risk');
   if(voice.hnrDb>30)report.warnings.push('Overly smooth');
   if(room?.drrDb<4&&room.rt60S>.7)report.warnings.push('Distant');

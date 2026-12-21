@@ -14,7 +14,7 @@ const last=a=>a?.[a.length-1];
 export function catalog(doc){
   const groups=Object.create(null);
   // Existing projects kept 1.0 and 1.1 plans as inert metadata.
-  if(doc.lmmi&&!['lmmi.multimedia/1.2','lmmi.multimedia/1.3','lmmi.multimedia/1.4','lmmi.multimedia/1.5','lmmi.multimedia/1.6','lmmi.multimedia/1.7','lmmi.multimedia/1.8'].includes(doc.lmmi.schema))return groups;
+  if(doc.lmmi&&!['lmmi.multimedia/1.2','lmmi.multimedia/1.3','lmmi.multimedia/1.4','lmmi.multimedia/1.5','lmmi.multimedia/1.6','lmmi.multimedia/1.7','lmmi.multimedia/1.8','lmmi.multimedia/1.9'].includes(doc.lmmi.schema))return groups;
   for(const row of doc.lmmi?.specifications??[]){
     const kind=row.kind.slice(5);
     (groups[kind]??=[]).push({...row.values,id:row.id});

@@ -27,7 +27,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert call('kaisoHelp')['objects']['LmmiNote']['members']['pitch']['value']==72
     with engine.connect() as db:
         assert db.execute("select count(*) from edges where relation='referencesSpecification'").fetchone()[0]==2
-        assert db.execute('select count(*) from lom_properties where schema_id=?',(VERSION,)).fetchone()[0]==236
+        assert db.execute('select count(*) from lom_properties where schema_id=?',(VERSION,)).fetchone()[0]==238
     for kind,p in [('Sequence',dict(timecode='drop')),('Instrument',dict(lowKey=65)),
                    ('Edit',dict(inFrame=33)),('Master',dict(container='webm',codec='prores')),
                    ('Note',dict(pitch=129)),('Score',dict(bpm=float('nan')))]:

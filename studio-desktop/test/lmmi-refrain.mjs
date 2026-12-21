@@ -42,3 +42,20 @@ console.log('Refrain, alignment, instrumental response, and backing split passed
 if(process.argv[3])for(const key of ['mix','dialogue','backing','tonal','percussive']){
   fs.writeFileSync(process.argv[3]+'-'+key+'.wav',Buffer.from(await wav(tracks[key]).arrayBuffer()));
 }
+
+// Matching changes tone, without re-timing the take or reading a donor recording.
+const {renderVoice}=await import('../web/lmmi-voice.mjs');
+const profile=g.VocalIntelligence.at(-1);
+assert.equal(profile.timbre,'grannyAmber');
+for(const cue of cues){
+  const pcm=doc.lmmiTakes[cue.id];
+  const at=opts=>renderVoice(pcm,cue,{...g,VocalIntelligence:[{...profile,...opts}]}).output;
+  const clean=at({timbre:'source'}),matched=at({});
+  assert.deepEqual(clean,at({matchAmount:0}));
+  assert.equal(clean.length,matched.length);
+  assert.ok(matched.every(Number.isFinite));
+  const power=x=>x.reduce((sum,v)=>sum+v*v,0);
+  const difference=power(matched.map((v,i)=>v-clean[i]))/power(clean);
+  assert.ok(difference>.001&&difference<.5);
+  console.log(cue.id,'matched delta power',difference);
+}

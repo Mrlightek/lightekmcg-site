@@ -1,0 +1,108 @@
+CMU ARCTIC — John Kominek and Alan W Black, Carnegie Mellon University.
+Original release with signed speaker releases: https://groups.google.com/g/comp.speech.research/c/JSwdwjrP38A
+Author paper: https://www.cs.cmu.edu/~awb/papers/ssw5/arctic.pdf
+License transcription: https://ahmed-fau.github.io/fwgan_demo/cmu_arctic_report.pdf#page=13
+Pinned recording mirror: https://huggingface.co/datasets/MikhailT/cmu-arctic/raw/b88ad416e092c4dfdffc6071f4b8e2d057a160f9/README.md
+Lightek modification: numerical pooled features and original seeded waveform synthesis; machine-estimated alignment, not human-reviewed, not a production or regional voice claim.
+
+Carnegie Mellon University
+Copyright (c) 2003
+All Rights Reserved.
+
+Permission to use, copy, modify, and license this software and its
+documentation for any purpose, is hereby granted without fee,
+subject to the following conditions:
+1. The code must retain the above copyright notice, this list of
+conditions and the following disclaimer.
+2. Any modifications must be clearly marked as such.
+3. Original authors' names are not deleted.
+
+THE AUTHORS OF THIS WORK DISCLAIM ALL WARRANTIES WITH REGARD TO
+THIS SOFTWARE, INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY
+AND FITNESS, IN NO EVENT SHALL THE AUTHORS BE LIABLE FOR ANY
+SPECIAL, INDIRECT OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN
+AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION,
+ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
+THIS SOFTWARE.
+
+
+Pinned mirror card (not a replacement for original terms):
+---
+license: mit
+language:
+- en
+pretty_name: CMU Arctic
+dataset_info:
+  features:
+  - name: speaker
+    dtype: string
+  - name: file
+    dtype: string
+  - name: text
+    dtype: string
+  - name: audio
+    dtype:
+      audio:
+        sampling_rate: 16000
+  splits:
+  - name: aew
+    num_bytes: 124532319
+    num_examples: 1132
+  - name: ahw
+    num_bytes: 65802249
+    num_examples: 593
+  - name: aup
+    num_bytes: 55771949
+    num_examples: 593
+  - name: awb
+    num_bytes: 106781643
+    num_examples: 1138
+  - name: axb
+    num_bytes: 67641455
+    num_examples: 593
+  - name: bdl
+    num_bytes: 97845496
+    num_examples: 1131
+  - name: clb
+    num_bytes: 123294691
+    num_examples: 1132
+  - name: eey
+    num_bytes: 55460671
+    num_examples: 592
+  - name: fem
+    num_bytes: 57115651
+    num_examples: 593
+  - name: gka
+    num_bytes: 64208369
+    num_examples: 592
+  - name: jmk
+    num_bytes: 103401609
+    num_examples: 1114
+  - name: ksp
+    num_bytes: 114080099
+    num_examples: 1132
+  - name: ljm
+    num_bytes: 51847413
+    num_examples: 593
+  - name: lnh
+    num_bytes: 120446549
+    num_examples: 1132
+  - name: rms
+    num_bytes: 127163811
+    num_examples: 1132
+  - name: rxr
+    num_bytes: 83873386
+    num_examples: 666
+  - name: slp
+    num_bytes: 72360869
+    num_examples: 593
+  - name: slt
+    num_bytes: 108798337
+    num_examples: 1132
+  download_size: 1577150976
+  dataset_size: 1600426566
+size_categories:
+- 10K<n<100K
+---
+# CMU Arctic Dataset

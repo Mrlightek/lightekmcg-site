@@ -9,7 +9,7 @@ folder=Path(sys.argv[1])
 folder.mkdir(exist_ok=True,parents=True)
 engine=Engine(folder/'review.sqlite')
 refrain='--refrain' in sys.argv
-key=next(k for k,v in VERANDA.items() if v==('refrain' if refrain else 'performance_mix'))
+key=next(k for k,v in VERANDA.items() if v==('granny_amber' if refrain else 'performance_mix'))
 record=engine.action(dict(action='openOriginal',id=key))['project']
 job=engine.action(dict(action='filmStart',project=key,revision=record['revision'],provider='stage',mode='clip',time=2))
 def call(action,**kwargs):

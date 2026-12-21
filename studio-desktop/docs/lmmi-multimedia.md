@@ -1,4 +1,4 @@
-# LMMI multimedia registry 1.8
+# LMMI multimedia registry 1.9
 
 Studio reads the registry from schemas/lmmi_multimedia.json. LOM stores the versioned definition and field rows in lom_schemas and lom_properties. An existing LOM database receives these rows when it opens. The lmmiSchema action returns the definition and digest. Change the schema version before changing published definitions and supply a reader migration for existing plans.
 
@@ -126,3 +126,11 @@ In My Projects, make a variation of **Granny · Remember This One?** Open Kaiso 
 - MusicalIntelligence.doubleVocal plays the current instrument one octave above each sung pitch with a 35 ms delay. AcousticIntelligence.transientTrim reduces percussive energy on the backing only during articulation. Enable a nonzero amount to audition tonal and percussion estimates. Those two buses sum to the backing. Neither is an isolated instrument recording.
 - VisualIntelligence.eyeLead controls pre-phrase gaze and phrase-level smile and brow support. ProductionIntelligence.edgeFade controls the final fade from zero to 100 ms at each end.
 - The stage worker decodes the encoded print with FFmpeg. The receipt and Kaiso screening panel distinguish a technical pass, a flagged master, and unavailable verification. Review exposure, black frames, frame count, integrated loudness and true peak. A creative decision still requires a viewer and listener.
+
+## Original timbre · Amber · 1.9
+
+Open **Granny · Remember This One? · Amber**. Make a variation, preview VocalIntelligence in Kaiso and alternate timbre between .source and .grannyAmber. The matchAmount field controls depth (0–1). The two cues share one profile but keep their own timing, notes and phonemes. Use the solo players before comparing the full mixes. Prior projects receive .source by default.
+
+Amber uses LMMI 001.2AO's measured SLT relative log spectra. The build pools predictions from all three local regressors, shrinks rare phones toward the median and adds a designed resonance contour. The packaged curves contain no donor audio. The matching layer smooths adjacent gains at each FFT hop and attenuates the effect on fricatives. For unaligned takes the pooled curve applies throughout. It does not grant rights to use a recorded voice. The results are a fictional composite, not speaker identification or evidence of accent authenticity.
+
+To rebuild web/lmmi-amber.mjs with the existing Performance Workshop research package, run python3 dialogue/compile_timbre.py /path/to/Workshop/scripts with NumPy and SciPy. See dialogue/CMU-ARCTIC-LICENSE.txt for the supplied source attribution. This compilation step is unnecessary at runtime.

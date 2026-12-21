@@ -1,5 +1,5 @@
 {
-  "schema": "lmmi.multimedia/1.8",
+  "schema": "lmmi.multimedia/1.9",
   "origin": "lmmi_schema_package@1.0.0",
   "rangePolicy": "Studio authoring limits, not physical or genre constraints",
   "objects": {
@@ -2934,6 +2934,29 @@
           "animatable": false,
           "control": "list",
           "evaluation": "project"
+        },
+        "timbre": {
+          "type": "enum",
+          "enum": [
+            "source",
+            "grannyAmber"
+          ],
+          "default": "source",
+          "animatable": false,
+          "control": "select",
+          "evaluation": "project",
+          "note": "Original composite tone learned from pooled LMMI Workshop matching curves"
+        },
+        "matchAmount": {
+          "type": "float",
+          "default": 1,
+          "min": 0,
+          "max": 1,
+          "unit": "ratio",
+          "animatable": false,
+          "control": "decimal",
+          "evaluation": "project",
+          "note": "Spectral matching depth. Zero bypasses the character profile"
         }
       },
       "adapter": null,

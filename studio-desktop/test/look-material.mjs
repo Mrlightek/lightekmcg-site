@@ -21,7 +21,7 @@ for(const p of look.chibiRig.parts){
 assert.ok(image.equals(decode(fs.readFileSync('web/assets/empire/0.gif'))),'Native reconstruction differs from the supplied raster');
 const {p,raw}=skin;
 const before=shade(p,raw,true);
-look.edits[p.name]={nose:1.45,light:.82};
+look.edits[p.name]={nose:1.45};
 assert.notDeepEqual(before,shade(p,raw,true));
 assert.ok(!raw.equals(Buffer.from(shade(p,raw))));
 assert.ok(raw.equals(Buffer.from(shade({...p,name:'Set_gallery'},raw))));

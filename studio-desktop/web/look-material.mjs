@@ -4,7 +4,7 @@ import {validateChibiRig} from './chibi-rig.mjs';
 
 // Use the same UV relief as the portrait editor. Lighting is an additive change
 // to the captured illumination. A neutral adjustment never grades a source texel.
-function relief(study){
+function relief(study,rest=false){
   const [w,h]=study.sourceSize,depth=new Float32Array(w*h);
   if(!study.trace)return depth;
   const [left,top,width,height]=study.face.box;
@@ -20,7 +20,7 @@ function relief(study){
         if(p>=0&&q>=0&&p+q<=1)depth[j*w+i]=z+(k-z)*p+(l-z)*q;
       }
   }
-  const form=study.edits[study.face.group+'_face']??{};
+  const form=rest?{}:study.edits[study.face.group+'_face']??{};
   const nose=form.nose??1,cheek=form.cheek??1,brow=form.brow??1,jaw=form.jaw??1;
   const [nx,ny]=study.face.nose;
   const span=study.face.eyes[1][0]-study.face.eyes[0][0];
@@ -32,8 +32,7 @@ function relief(study){
   const remap=(v,a,b)=>Math.max(0,Math.min(1,(v-a)/Math.max(.01,b-a)));
   const bumps=[[nx,ny,.15,.14,.155*nose],[nx,ny-.32*span,.11,.31,.11*nose],
     [mx,my+.34*span,.38,.19,.092*jaw],
-    [mx,my-.075*span,.26,.055,.034],[mx,my+.09*span,.26,.06,.052],
-    [mx,my,.29,.035,-.028],[nx-.14*span,ny,.08,.058,.051*nose],[nx+.14*span,ny,.08,.058,.051*nose],
+    [nx-.14*span,ny,.08,.058,.051*nose],[nx+.14*span,ny,.08,.058,.051*nose],
     ...study.face.eyes.flatMap(([x,y])=>[[x,y,.26,.14,-.05],[x,y+.38*span,.32,.2,.073*cheek],[x,y-.22*span,.3,.13,.055*brow]])];
   for(let j=Math.max(0,Math.floor(top));j<Math.min(h,top+height);j++)for(let i=Math.max(0,Math.floor(left));i<Math.min(w,left+width);i++){
     if(!depth[j*w+i])continue;
@@ -47,6 +46,21 @@ function relief(study){
     const k=j*w+i;
     const weight=Math.min(1,depth[k]/(width*.045));
     depth[k]=depth[k]*.54+sculpt(u,v)*span/72*.51*weight;
+    // Curved lid rims and lip contact in eye-line coordinates.
+    const bell=t=>Math.exp(-.5*t*t);
+    for(const [ex] of study.face.eyes){
+      const t=(i-ex)/(.28*span),v=(y-eyeY)/span;
+      if(Math.abs(t)>1.2)continue;
+      const arc=1-t*t;
+      depth[k]+=span*Math.max(0,arc)*(.078*bell(v/.13)+.024*bell((v+.054*arc)/.043)
+        -.014*bell((v+.14*arc)/.034)+.017*bell((v-.09*arc)/.042));
+    }
+    const t=(i-mx)/Math.max(1,study.face.mouth[2]),arc=1-t*t;
+    if(arc>0){
+      const v=(y-my)/span+.06*t*t;
+      depth[k]+=span*arc*(.064*bell((v+.06+.03*bell((Math.abs(t)-.3)/.17))/.053)
+        +.08*bell((v-.09)/.057)-.027*bell(v/.03));
+    }
     for(const [x,y,a,b,scale] of bumps)depth[j*w+i]+=span*scale*Math.exp(-.5*(((i-x)/(a*span))**2+((j-y)/(b*span))**2));
   }
   return depth;
@@ -54,7 +68,7 @@ function relief(study){
 const finish={gold:[.82,12],metal:[.74,16],hair:[.33,8],eye:[.69,26],lip:[.4,12],skin:[.17,6],cloth:[.09,4],stone:[.06,3],emission:[1,1],sky:[.03,1]};
 export function prepareLook(study){
   validateChibiRig(study.chibiRig);
-  let z,signature;
+  let z,base,signature;
   const [W]=study.sourceSize;
   return (part,rgba,clay=false)=>{
     const form=study.face?study.edits[study.face.group+'_face']??{}:{};
@@ -63,7 +77,9 @@ export function prepareLook(study){
     const e=study.edits[part.name]??{};
     const onFace=study.face&&study.face.group===part.group&&/_(face|brow_[01]|eye_[01]|nose|lips)$/.test(part.name);
     const key=e.light??(onFace?form.light:0)??0;
-    if(!clay&&!e.exposure&&!e.warmth&&!key&&!e.sheen)return rgba;
+    const shaped=onFace&&[form.nose,form.cheek,form.brow,form.jaw].some(v=>v!=null&&v!==1);
+    if(shaped&&!clay)base??=relief(study,true);
+    if(!clay&&!shaped&&!e.exposure&&!e.warmth&&!key&&!e.sheen)return rgba;
     const out=new Uint8ClampedArray(rgba),[spec,power]=finish[part.material];
     const lum=k=>(rgba[k]*.2126+rgba[k+1]*.7152+rgba[k+2]*.0722)/255;
 
@@ -80,7 +96,14 @@ export function prepareLook(study){
       }
       const len=Math.hypot(1,dx,dy),d=(.8+key*dx+.32*Math.abs(key)*dy)/len;
       const add=spec*(e.sheen??0)*Math.pow(Math.max(0,Math.min(1,d+.2)),power)*Math.sqrt(L);
-      const gain=2**((e.exposure??0)+1.5*(d-.8/len));
+      let delta=0;
+      if(shaped){
+        const bx=((base[n+1]??0)-(base[n-1]??0))*.5+micro*.35;
+        const by=((base[n+W]??0)-(base[n-W]??0))*.5;
+        const keyLight=(u,v)=>(.8+.47*u+.31*v)/Math.hypot(1,u,v);
+        delta=keyLight(dx,dy)-keyLight(bx,by);
+      }
+      const gain=2**((e.exposure??0)+1.5*(d-.8/len+delta));
       for(let c=0;c<3;c++){
         const tint=2**((e.warmth??0)*[.55,.03,-.62][c]);
         out[i+c]=255*Math.sqrt(Math.max(0,(rgba[i+c]/255)**2*gain*tint+add*.4));

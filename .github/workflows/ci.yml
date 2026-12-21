@@ -159,7 +159,26 @@ jobs:
           bundler-cache: true
 
       - name: Lint code for consistent style
-        run: bin/rubocop -f github
+        run: bin/rubocop -f github -o "$RUNNER_TEMP/lint.txt"
+      - name: Measure safe autocorrections and resolve Rails upgrade in disposable checkout
+        if: failure() && github.event_name == 'push' && github.ref == 'refs/heads/integration/studio-product-reset'
+        run: |
+          bin/rubocop -a --format simple > "$RUNNER_TEMP/corrections.txt" || test $? = 1
+          git diff --stat | tail -1
+          bin/rubocop --format worst --format offenses | tail -60 || true
+          git diff -- '*.rb' > "$RUNNER_TEMP/style.patch"
+          sed -i 's/~> 8.0.4/~> 8.1.0/' Gemfile
+          BUNDLE_FROZEN=false bundle lock --update rails --conservative
+          cp Gemfile.lock "$RUNNER_TEMP/rails.lock"
+      - uses: actions/upload-artifact@v4
+        if: failure() && github.event_name == 'push' && github.ref == 'refs/heads/integration/studio-product-reset'
+        with:
+          name: integration-checks
+          retention-days: 1
+          path: |
+            ${{ runner.temp }}/style.patch
+            ${{ runner.temp }}/rails.lock
+            ${{ runner.temp }}/lint.txt
 
   test:
     runs-on: ubuntu-24.04

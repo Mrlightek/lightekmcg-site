@@ -11,7 +11,7 @@ class LightekMailTest < ActionDispatch::IntegrationTest
     LightekMail::Account.create!(user:user,domain:domain,address:"care@#{domain.name}",display_name:"Customer care",enabled:true)
   end
   def login(user)
-    if defined?(LightekIdentity::Mfa)
+    if respond_to?(:sign_in_website_user)
       sign_in_website_user(user, "Mail-test-2026-password!")
     else
       post "/session", params: { email_address: user.email_address, password: "Mail-test-2026-password!" }

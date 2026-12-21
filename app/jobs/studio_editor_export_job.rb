@@ -23,7 +23,7 @@ class StudioEditorExportJob < ApplicationJob
           blob = operation.performance_sources.find { |attachment| attachment.blob_id == source.fetch("blob_id") }&.blob
           raise "The export source is unavailable" unless blob
           filename = "asset-#{source.fetch('id')}"
-          File.open(File.join(root, "media", filename), "wb") { |file| blob.download { |chunk| file.write(chunk) } }
+          ManagedStorage.write_new(File.join(root, "media"), filename) { |file| blob.download { |chunk| file.write(chunk) } }
           %w[url source audioUrl].each { |key| definition[key] = filename }
           definition.delete("icon")
         end

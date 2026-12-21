@@ -37,7 +37,7 @@ class LinearChannelStreamsController < ApplicationController
       unless request.head?
         Studio::Broadcasting::DeliveryUsage.observe(site_id: site.id, channel_key: channel.id, metric: :bytes_served, amount: path.size)
       end
-      send_file path, type: "video/mp2t", disposition: "inline"
+      send_file ManagedStorage.download(Studio::Broadcasting::PlayoutMedia.channel_path(channel.id), path), type: "video/mp2t", disposition: "inline"
     end
   end
 end

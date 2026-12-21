@@ -24,8 +24,7 @@ module Studio
               source=@operation.performance_sources.find { |attachment| attachment.blob_id==blob_id }
               raise ArgumentError,"The frozen sequence source is unavailable" unless source
             end
-            file=File.join(root,"source-#{i}#{File.extname(source.filename.to_s)}")
-            File.open(file,"wb"){|out|source.blob.download{|chunk|out.write(chunk)}}
+            file = ManagedStorage.write_new(root, "source-#{i}#{File.extname(source.filename.to_s)}") { |out| source.blob.download { |chunk| out.write(chunk) } }.to_s
             paths<<file
           end
           extension=timeline["output"]=="audio" ? "wav" : timeline["export_preset"]=="master" ? "mov" : "mp4"

@@ -28,9 +28,7 @@ class Dashboard::StudioWorkstationsController < Dashboard::SettingsHomeControlle
     position=tasks.index(params[:task].to_s)
     raise ArgumentError,"Choose a production workspace" unless position
     runtime=Studio::Workstations::Runtime
-    temporary=runtime.work(session).join(".workspace-#{SecureRandom.hex(8)}")
-    File.open(temporary,File::WRONLY|File::CREAT|File::EXCL|File::NOFOLLOW,0600) { |file| file.write(JSON.generate({task:tasks[position]})) }
-    File.rename(temporary,runtime.work(session).join(".studio-workspace-request.json"))
+    ManagedStorage.publish_json(ManagedStorage.workstation(session), ".studio-workspace-request.json", {task:tasks[position]})
     runtime.command("exec","--env","DISPLAY=:99",session.container_id,"xdotool","key","--clearmodifiers","F8",timeout:8)
     render json:{task:tasks[position],status:"requested"}
   end

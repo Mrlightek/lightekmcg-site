@@ -13,7 +13,7 @@ class StudioAnimationPreviewJob < ApplicationJob
     Studio::MediaProcess.temporary_directory("animation-preview-") do |root|
       FileUtils.mkdir_p(File.join(root, "inputs"))
       source = "inputs/#{blob.id}.#{blob.filename.extension.downcase}"
-      File.open(File.join(root, source), "wb") { |file| blob.download { |chunk| file.write(chunk) } }
+      ManagedStorage.write_new(File.join(root, "inputs"), source.delete_prefix("inputs/")) { |file| blob.download { |chunk| file.write(chunk) } }
       FileUtils.cp(Rails.root.join(StudioSceneRenderJob::SCRIPT), File.join(root, "render.py"))
       manifest = preview.settings.except("blob_id").merge(version: 1, source: source)
       File.write(File.join(root, "preview.json"), manifest.to_json)

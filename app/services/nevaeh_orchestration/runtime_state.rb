@@ -422,25 +422,10 @@ module NevaehOrchestration
           columns.first
         end
 
-      quoted_columns =
-        columns.map do |column|
-          connection.quote_column_name(
-            column
-          )
-        end.join(
-          ", "
-        )
-
-      sql =
-        "SELECT #{quoted_columns} " \
-        "FROM #{connection.quote_table_name(table)} " \
-        "ORDER BY #{connection.quote_column_name(order)} DESC " \
-        "LIMIT #{recent_limit}"
-
-      connection
-        .select_all(
-          sql
-        )
+      source = Arel::Table.new(table)
+      query = source.project(*columns.map { |name| source[name] })
+        .order(source[order].desc).take(Integer(recent_limit))
+      connection.select_all(query)
         .to_a
         .map do |row|
           normalize_row(

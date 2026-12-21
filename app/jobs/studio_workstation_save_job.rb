@@ -7,13 +7,11 @@ class StudioWorkstationSaveJob < ApplicationJob
     session.with_lock do
       return unless session.status=="saving" && session.active?
       nonce=session.metadata.fetch("save_nonce")
-      temporary=runtime.work(session).join(".request-#{SecureRandom.hex(8)}")
-      File.open(temporary,File::WRONLY|File::CREAT|File::EXCL|File::NOFOLLOW,0600) { |file| file.write(JSON.generate({nonce:nonce})) }
-      File.rename(temporary,runtime.work(session).join(".studio-save-request.json"))
+      ManagedStorage.publish_json(ManagedStorage.workstation(session), ".studio-save-request.json", {nonce:nonce})
     end
     runtime.command("exec","--env","DISPLAY=:99",session.container_id,"xdotool","key","--clearmodifiers","F8",timeout:8)
     deadline=Process.clock_gettime(Process::CLOCK_MONOTONIC)+30
-    receipt_path=runtime.work(session).join(".studio-save-receipt.json")
+    receipt_path=ManagedStorage.child(ManagedStorage.workstation(session), ".studio-save-receipt.json")
     loop do
       if receipt_path.file? && !receipt_path.symlink?
         receipt=File.open(receipt_path,File::RDONLY|File::NOFOLLOW) { |file| JSON.parse(file.read(8192)) } rescue {}

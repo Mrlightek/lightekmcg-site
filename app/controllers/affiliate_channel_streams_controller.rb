@@ -75,7 +75,7 @@ class AffiliateChannelStreamsController < ApplicationController
         record_edge_view(channel, file)
         Studio::Broadcasting::DeliveryUsage.observe(site_id: channel.site_id, channel_key: channel.id, metric: :bytes_served, amount: file.size)
       end
-      send_file file, type: "video/mp2t", disposition: "inline"
+      send_file ManagedStorage.download(Studio::Broadcasting::PlayoutMedia.channel_path(channel.id), file), type: "video/mp2t", disposition: "inline"
     end
   end
 

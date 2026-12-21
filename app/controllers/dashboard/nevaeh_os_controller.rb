@@ -168,7 +168,7 @@ class Dashboard::NevaehOsController < ::ApplicationController
   def download
     NevaehOs::UbuntuPackages.authorize!(current_user)
     path=NevaehOs::Applications.checked_path(NevaehOs::Applications.workspace(current_user),params.require(:filename),existing:true)
-    send_file path,type:'application/octet-stream',disposition:'attachment'
+    send_file ManagedStorage.download(NevaehOs::Applications.workspace(current_user), path),type:'application/octet-stream',disposition:'attachment'
   end
   def upload
     NevaehOs::UbuntuPackages.authorize!(current_user)
@@ -176,8 +176,7 @@ class Dashboard::NevaehOsController < ::ApplicationController
     raise ArgumentError,'Choose a file up to 100 MB' unless file.respond_to?(:tempfile) && file.size.between?(1,100.megabytes)
     name=File.basename(file.original_filename.to_s).gsub(/[^a-zA-Z0-9_.-]/,'_')[0,100]
     name="#{SecureRandom.hex(6)}-#{name}"
-    path=NevaehOs::Applications.workspace(current_user).join(name)
-    File.open(path,File::WRONLY|File::CREAT|File::EXCL,0o600) { |target| IO.copy_stream(file.tempfile,target) }
+    path = ManagedStorage.write_new(NevaehOs::Applications.workspace(current_user), name) { |target| IO.copy_stream(file.tempfile,target) }
     render json:{file:name,bytes:File.size(path)}
   end
   def action

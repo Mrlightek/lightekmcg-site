@@ -14,3 +14,4 @@ node test/lmmi-lips.mjs "$folder/input.json"
 python3 test/lmmi-cadence.py
 python3 test/lmmi-encoding.py
 python3 test/lmmi-render.py "$folder"
+python3 test/lmmi-render.py "$folder/refrain" --refrain

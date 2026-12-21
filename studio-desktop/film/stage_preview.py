@@ -150,6 +150,11 @@ def job(folder):
             files.append(name)
     receipt=dict(meta,renderer='Studio WebGL stage · EGL',width=w,height=h,frames=len(times),
                  fps=settings['fps'],files=files,delivery=settings)
+    if clip:
+        from lmmi_review import review
+        metrics=json.loads((folder/'metrics.json').read_text()) if 'metrics.json' in files else []
+        evidence=review(folder/name,doc,settings,metrics)
+        if evidence:receipt['review']=evidence
     (folder/'receipt.pending').write_text(json.dumps(receipt,indent=2))
     (folder/'receipt.pending').replace(folder/'receipt.json')
 

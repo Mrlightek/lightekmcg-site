@@ -603,6 +603,13 @@ export function installObjectBrowser({send,desktopRender,canEncode,current,ensur
           const media=el(mode==='clip'?'video':'img');
           media.controls=true;media.style.width='100%';media.src='data:'+mime+';base64,'+data;
           screening.replaceChildren(media,el('small',job.receipt.renderer+' · revision '+job.revision));
+          const evidence=job.receipt.review;
+          if(evidence){
+            const label={technicalPass:'Technical checks passed',review:'Review the master',unverified:'Master unverified'};
+            screening.append(el('strong',label[evidence.status]??'Check the master'));
+            if(evidence.lufs!=null)screening.append(el('small',evidence.lufs+' LUFS · '+evidence.peakDbtp+' dBTP · '+evidence.frames+' decoded frames'));
+            for(const issue of evidence.issues)screening.append(el('small',issue));
+          }
         }));
       }
     }

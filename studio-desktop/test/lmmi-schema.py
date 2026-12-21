@@ -27,7 +27,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert call('kaisoHelp')['objects']['LmmiNote']['members']['pitch']['value']==72
     with engine.connect() as db:
         assert db.execute("select count(*) from edges where relation='referencesSpecification'").fetchone()[0]==2
-        assert db.execute('select count(*) from lom_properties where schema_id=?',(VERSION,)).fetchone()[0]==231
+        assert db.execute('select count(*) from lom_properties where schema_id=?',(VERSION,)).fetchone()[0]==236
     for kind,p in [('Sequence',dict(timecode='drop')),('Instrument',dict(lowKey=65)),
                    ('Edit',dict(inFrame=33)),('Master',dict(container='webm',codec='prores')),
                    ('Note',dict(pitch=129)),('Score',dict(bpm=float('nan')))]:
@@ -86,3 +86,15 @@ invalid(bind_recording)
 del take['lmmi']
 take['cues'][1]['start']=.6
 invalid(bind_recording)
+
+from dialogue.sustain import sustain
+from dialogue.lmmi_take import performance
+original=performance('Come darling, dance with me.',160,154,'trinidadElder','warm')
+assert sustain(original,[]) is original
+invalid(lambda:sustain(original,[20]))
+for holds in [[False],[-1],[2001],[1]*129]:
+    invalid(lambda:params('LMMI.GlottalPhonationModel',dict(holdMs=holds)))
+sung=sustain(original,[100,150,0,130,0,340])
+assert sung['phones'][-1][1]>original['phones'][-1][1]
+assert all(a[1]<b[1] for a,b in zip(sung['phones'],sung['phones'][1:]))
+assert [x[0] for x in sung['phones']]==[x[0] for x in original['phones']]

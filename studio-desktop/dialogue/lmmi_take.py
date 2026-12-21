@@ -28,8 +28,9 @@ def dry_take(text, pace):
 def performance(text,pace,f0,accent,emotion):
     import json, subprocess, sys
     request=dict(text=text,pace=pace,f0Hz=f0,accent=accent,emotion=emotion)
-    saved=Path(__file__).with_name('granny-take.json')
-    if saved.exists():
+    for name in ('granny-refrain.json','granny-take.json'):
+        saved=Path(__file__).with_name(name)
+        if not saved.exists():continue
         for recording in json.loads(saved.read_text()):
             if all(recording.get(k)==v for k,v in request.items()):
                 return recording

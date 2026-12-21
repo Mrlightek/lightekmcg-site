@@ -1,3 +1,4 @@
+import {response,textureSplit,clearVocalSpace,expression} from './lmmi-refrain.mjs';
 import {rhythm,gesture} from './lmmi-performance.mjs';
 import {musical,visual,exposure,master as masterMix} from './lmmi-intelligence.mjs';
 import {dialoguePose} from './lmmi-face.mjs';
@@ -13,7 +14,7 @@ const last=a=>a?.[a.length-1];
 export function catalog(doc){
   const groups=Object.create(null);
   // Existing projects kept 1.0 and 1.1 plans as inert metadata.
-  if(doc.lmmi&&!['lmmi.multimedia/1.2','lmmi.multimedia/1.3','lmmi.multimedia/1.4','lmmi.multimedia/1.5','lmmi.multimedia/1.6','lmmi.multimedia/1.7'].includes(doc.lmmi.schema))return groups;
+  if(doc.lmmi&&!['lmmi.multimedia/1.2','lmmi.multimedia/1.3','lmmi.multimedia/1.4','lmmi.multimedia/1.5','lmmi.multimedia/1.6','lmmi.multimedia/1.7','lmmi.multimedia/1.8'].includes(doc.lmmi.schema))return groups;
   for(const row of doc.lmmi?.specifications??[]){
     const kind=row.kind.slice(5);
     (groups[kind]??=[]).push({...row.values,id:row.id});
@@ -141,8 +142,8 @@ export function evaluate(doc,at){
     });
   }
   if(world&&g.GlottalPhonationModel)world.objects=world.objects.map(o=>
-    gesture(dialoguePose(o,g.GlottalPhonationModel,doc.lmmiTakes,t),
-      g.GlottalPhonationModel,doc.lmmiTakes,t,last(g.VisualIntelligence)?.followThrough));
+    expression(gesture(dialoguePose(o,g.GlottalPhonationModel,doc.lmmiTakes,t),
+      g.GlottalPhonationModel,doc.lmmiTakes,t,last(g.VisualIntelligence)?.followThrough),doc,g,t));
   const shots=doc.shots.map(s=>{
     let camera=s.camera3d;
     if(shot&&camera){
@@ -314,6 +315,10 @@ export function events(doc){
       }
     }
   }
+  response(doc,g,n=>{
+    if(result.length>=32768)throw Error('Reduce local score density.');
+    if(!n.instrument||n.pitch>=n.instrument.lowKey&&n.pitch<=n.instrument.highKey)result.push(n);
+  });
   return result.sort((a,b)=>a.start-b.start);
 }
 
@@ -352,6 +357,7 @@ export function processAudio(doc,output,rate,bank,tracks){
     }
   }
   rhythm(output,rate,doc,g);
+  clearVocalSpace(doc,g,output,rate);
   const bed=tracks?output.slice():null;
   mixVoices(doc,g,output,rate,bed);
   const policy=last(g.ProductionIntelligence);
@@ -366,6 +372,12 @@ export function processAudio(doc,output,rate,bank,tracks){
       if(bed)backing[i]=(bed[k]??0)*a+(bed[k+1]??0)*b;
     }
   }else if(bed)backing.set(bed);
+  const fadeSamples=Math.round((policy?.edgeFade??0)*.1*rate);
+  for(let i=0;i<Math.min(fadeSamples,Math.floor(mixed.length/2));i++){
+    const w=smooth(i/fadeSamples),end=mixed.length-1-i;
+    mixed[i]*=w;mixed[end]*=w;
+    if(backing){backing[i]*=w;backing[end]*=w;}
+  }
   let gain=1;
   if(policy?.levelMode==='loudness'){
     if(rate!==48000)throw Error('Use 48 kHz for gated loudness mastering.');
@@ -386,6 +398,7 @@ export function processAudio(doc,output,rate,bank,tracks){
       warnings.push('Check loudness target and peak headroom');
     if(!mixed.some(x=>Math.abs(x)>.0001))warnings.push('Silent mix');
     if([backing,dialogue].some(stem=>stem.some(x=>Math.abs(x)>1)))warnings.push('Stem overload');
+    if(last(g.AcousticIntelligence)?.transientTrim)Object.assign(tracks,textureSplit(backing));
     Object.assign(tracks,{backing,dialogue,mix:mixed,report:{lufs:report.loudnessLufs,peak:report.truePeakDbtp,gain,warnings}});
   }
   return mixed;

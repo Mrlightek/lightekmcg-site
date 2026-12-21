@@ -8,7 +8,8 @@ from production_shelf import VERANDA
 folder=Path(sys.argv[1])
 folder.mkdir(exist_ok=True,parents=True)
 engine=Engine(folder/'review.sqlite')
-key=next(k for k,v in VERANDA.items() if v=='performance_mix')
+refrain='--refrain' in sys.argv
+key=next(k for k,v in VERANDA.items() if v==('refrain' if refrain else 'performance_mix'))
 record=engine.action(dict(action='openOriginal',id=key))['project']
 job=engine.action(dict(action='filmStart',project=key,revision=record['revision'],provider='stage',mode='clip',time=2))
 def call(action,**kwargs):
@@ -18,15 +19,18 @@ while job['status']=='rendering':
     job=call('filmJob')
 assert job['status']=='completed',job
 receipt=job['receipt']
+if refrain:
+    assert receipt['review']['status']=='technicalPass',receipt['review']
+    print('Encoded delivery review',receipt['review'])
 for name in receipt['files']:
     (folder/name).write_bytes(base64.b64decode(call('filmArtifact',file=name)['data'],validate=True))
 metrics=json.loads((folder/'metrics.json').read_text())
-assert len(metrics)==144 and {m['signal'] for m in metrics}=={'primary','buffer','standby'}
+assert len(metrics)==144 and {m['signal'] for m in metrics}==({'primary'} if refrain else {'primary','buffer','standby'})
 assert all(abs(m["correctionEV"])<=.35 and m["review"] in ("checkExposure","withinTolerance") for m in metrics)
 master=folder/'master.mov'
 probe=json.loads(subprocess.check_output(['ffprobe','-v','error','-show_streams','-of','json',str(master)]))
 video,audio=probe['streams']
-assert (video['width'],video['height'],video['nb_frames'])==(960,540,'144')
+assert (video['width'],video['height'],video['nb_frames'])==((1280,720,'144') if refrain else (960,540,'144'))
 assert audio['sample_rate']=='48000' and float(video['duration'])==float(audio['duration'])==6
 subprocess.run(['ffmpeg','-nostdin','-v','error','-xerror','-i',str(master),'-f','null','-'],check=True)
 print('Studio render and downloads passed',video['codec_name'],audio['codec_name'],len(metrics))
@@ -45,3 +49,6 @@ dot=lambda a,b:sum(x*y for x,y in zip(a,b))
 alignment=dot(a,b)/math.sqrt(dot(a,a)*dot(b,b))
 assert alignment>.98,alignment
 print('Spoken mix correlation',alignment)
+
+if refrain:
+    subprocess.run(['node','test/lmmi-refrain.mjs',str(source)],check=True)

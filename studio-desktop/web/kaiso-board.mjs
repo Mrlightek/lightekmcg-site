@@ -181,7 +181,9 @@ export function mountBoard(host,{help,pin,fresh,read,preview,el,btn,report,focus
             const {lufs,peak,warnings}=tracks.report;
             panel.replaceChildren(el('small',lufs.toFixed(1)+' LUFS · estimated '+peak.toFixed(2)+' dBTP · '+
               (warnings.join(' · ')||'Within mix limits')));
-            for(const [name,key] of [['Full mix','mix'],['Timed dialogue','dialogue'],['Ducked backing','backing']]){
+            for(const [name,key] of [['Full mix','mix'],['Timed dialogue','dialogue'],['Ducked backing','backing'],
+              ['Tonal estimate','tonal'],['Percussion estimate','percussive']]){
+              if(!tracks[key])continue;
               const audio=el('audio'),url=URL.createObjectURL(wav(tracks[key]));
               audio.src=url;audio.controls=true;audio.setAttribute('aria-label',name);
               panel.append(el('small',name),audio);

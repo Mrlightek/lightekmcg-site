@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {readProject} from '../web/project.mjs';
+import {catalog,evaluate,events} from '../web/lmmi-engine.mjs';
+import {mouthAt} from '../web/lmmi-face.mjs';
+import {textureSplit} from '../web/lmmi-refrain.mjs';
+import {spectralLayer} from '../web/music-extraction.mjs';
+globalThis.window=globalThis;
+await import('../../public/lightek/studio-music-core.js');
+const {performanceStems,wav}=await import('../web/sound.mjs');
+const doc=readProject(JSON.parse(fs.readFileSync(process.argv[2])));
+const g=catalog(doc),cues=g.GlottalPhonationModel;
+assert.equal(cues.length,2);
+const [question,answer]=cues,take=doc.lmmiTakes[answer.id];
+assert.equal(answer.delivery,'singing');
+assert.equal(take.phones.at(-1)[1]*2,Buffer.from(take.pcm,'base64').length);
+assert.ok(answer.start+take.phones.at(-1)[1]/take.rate<doc.duration);
+assert.ok(take.phones.at(-2)[1]-take.phones.at(-3)[1]>.5*take.rate);
+const muted={...doc,lmmi:{...doc.lmmi,specifications:doc.lmmi.specifications.map(r=>
+  r.kind==='LMMI.MusicalIntelligence'?{...r,values:{...r.values,doubleVocal:0}}:r)}};
+assert.equal(events(doc).length-events(muted).length,6);
+const seen=new Set();
+for(let i=0;i<144;i++){
+  const frame=evaluate(doc,i/24),o=frame.doc.stage3d.objects.find(x=>x.id==='granny');
+  const expected=cues.map(c=>mouthAt(c,doc.lmmiTakes[c.id],frame.time)).find(Boolean);
+  assert.deepEqual(o.mouth??null,expected??null);
+  assert.ok(frame.post.layers.length<=1);
+  for(const l of frame.post.layers)seen.add(l.text);
+}
+assert.equal(seen.size,3);
+const input=Float32Array.from({length:71000},(_,i)=>.21*Math.sin(.1*i)+(i%200===0?.3:0));
+const {tonal,percussive}=textureSplit(input);
+assert.ok(tonal.every((x,i)=>Math.abs(input[i]-x-percussive[i])<1e-6));
+const direct=spectralLayer(input,true);
+assert.ok(tonal.every((x,i)=>Math.abs(x-direct[i])<1e-5));
+const tracks=await performanceStems(doc);
+assert.ok(tracks.tonal.every((x,i)=>Math.abs(x+tracks.percussive[i]+tracks.dialogue[i]-tracks.mix[i])<1e-6));
+assert.ok(tracks.mix.every(Number.isFinite));
+assert.ok(Math.abs(tracks.mix.at(-1))<1e-8);
+assert.equal(tracks.report.warnings.length,0);
+console.log('Refrain, alignment, instrumental response, and backing split passed',tracks.report);
+if(process.argv[3])for(const key of ['mix','dialogue','backing','tonal','percussive']){
+  fs.writeFileSync(process.argv[3]+'-'+key+'.wav',Buffer.from(await wav(tracks[key]).arrayBuffer()));
+}

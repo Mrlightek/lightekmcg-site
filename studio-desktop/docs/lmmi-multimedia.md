@@ -1,4 +1,4 @@
-# LMMI multimedia registry 1.7
+# LMMI multimedia registry 1.8
 
 Studio reads the registry from schemas/lmmi_multimedia.json. LOM stores the versioned definition and field rows in lom_schemas and lom_properties. An existing LOM database receives these rows when it opens. The lmmiSchema action returns the definition and digest. Change the schema version before changing published definitions and supply a reader migration for existing plans.
 
@@ -117,3 +117,12 @@ Create a variation of **Granny · A Familiar Tune · Veranda performance**. In t
 - ProductionIntelligence.levelMode defaults to .rms. Choose .loudness for gated 48 kHz measurement with a 6 dB gain increase limit and estimated intersample ceiling. Inspect the printed mix and frame metrics. These estimates are not a broadcast certification.
 
 The original 1.6 production remains available. Existing revisions retain their stored data. The next specification edit upgrades the group with inactive defaults.
+
+## Remember This One? in 1.8
+
+In My Projects, make a variation of **Granny · Remember This One?** Open Kaiso composition. Preview the two separate dialogue nodes, then use **Review mix and audition stems** and render the stage clip. The first line is spoken. The second is a six-note sung study. The shipped PCM and phoneme timing are synthetic Flite SLT performances stored locally. No singer was trained or cloned.
+
+- GlottalPhonationModel.holdMs sets additional milliseconds for each vowel, including zero for short notes. Apply the cue to regenerate both sustain and lip timing. Stable cycles are repeated and blended. If there is no stable cycle, use a shorter hold or a different take. Vibrato and pitch come from SingingPerformance and VocalIntelligence.melody.
+- MusicalIntelligence.doubleVocal plays the current instrument one octave above each sung pitch with a 35 ms delay. AcousticIntelligence.transientTrim reduces percussive energy on the backing only during articulation. Enable a nonzero amount to audition tonal and percussion estimates. Those two buses sum to the backing. Neither is an isolated instrument recording.
+- VisualIntelligence.eyeLead controls pre-phrase gaze and phrase-level smile and brow support. ProductionIntelligence.edgeFade controls the final fade from zero to 100 ms at each end.
+- The stage worker decodes the encoded print with FFmpeg. The receipt and Kaiso screening panel distinguish a technical pass, a flagged master, and unavailable verification. Review exposure, black frames, frame count, integrated loudness and true peak. A creative decision still requires a viewer and listener.

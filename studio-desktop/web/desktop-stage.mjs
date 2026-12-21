@@ -24,7 +24,7 @@ export async function desktopStage({snapshot,mode,time,progress,active,api,loadA
       progress(i+1,count);
     }
     const audio=await makeMix(doc);
-    const settings=['lmmi.multimedia/1.2','lmmi.multimedia/1.3','lmmi.multimedia/1.4','lmmi.multimedia/1.5','lmmi.multimedia/1.6','lmmi.multimedia/1.7'].includes(doc.lmmi?.schema)?'&delivery='+encodeURIComponent(JSON.stringify({master:plan.master??{},threads:plan.threads})):'';
+    const settings=['lmmi.multimedia/1.2','lmmi.multimedia/1.3','lmmi.multimedia/1.4','lmmi.multimedia/1.5','lmmi.multimedia/1.6','lmmi.multimedia/1.7','lmmi.multimedia/1.8'].includes(doc.lmmi?.schema)?'&delivery='+encodeURIComponent(JSON.stringify({master:plan.master??{},threads:plan.threads})):'';
     const result=await api('render/'+job+'/finish-png?fps='+encodeURIComponent(plan.rate)+'&count='+count+settings,audio);
     job=null;
     return result.blob();

@@ -1,5 +1,5 @@
 {
-  "schema": "lmmi.multimedia/1.7",
+  "schema": "lmmi.multimedia/1.8",
   "origin": "lmmi_schema_package@1.0.0",
   "rangePolicy": "Studio authoring limits, not physical or genre constraints",
   "objects": {
@@ -2525,6 +2525,14 @@
           "animatable": false,
           "control": "text",
           "evaluation": "project"
+        },
+        "holdMs": {
+          "type": "list",
+          "default": [],
+          "note": "Extra milliseconds per sung vowel, 0–2000, rounded to nearby waveform cycles",
+          "animatable": false,
+          "control": "list",
+          "evaluation": "project"
         }
       },
       "adapter": null,
@@ -2979,6 +2987,17 @@
           "animatable": false,
           "control": "decimal",
           "evaluation": "project"
+        },
+        "transientTrim": {
+          "type": "float",
+          "default": 0,
+          "min": 0,
+          "max": 1,
+          "unit": "ratio",
+          "note": "Reduce percussive masking in the backing during vocal phrases",
+          "animatable": false,
+          "control": "decimal",
+          "evaluation": "project"
         }
       },
       "adapter": null,
@@ -3021,6 +3040,17 @@
           "animatable": false,
           "control": "decimal",
           "evaluation": "project"
+        },
+        "doubleVocal": {
+          "type": "float",
+          "default": 0,
+          "min": 0,
+          "max": 1,
+          "unit": "ratio",
+          "note": "Follow the singer with a tuned instrumental response",
+          "animatable": false,
+          "control": "decimal",
+          "evaluation": "project"
         }
       },
       "adapter": null,
@@ -3060,6 +3090,17 @@
           "max": 1,
           "unit": "ratio",
           "note": "Phrase gestures and damped accessory motion",
+          "animatable": false,
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "eyeLead": {
+          "type": "float",
+          "default": 0,
+          "min": 0,
+          "max": 1,
+          "unit": "ratio",
+          "note": "Lead the phrase with a gaze shift and soften the lids on sustained notes",
           "animatable": false,
           "control": "decimal",
           "evaluation": "project"
@@ -3136,6 +3177,17 @@
           "max": -12,
           "unit": "LUFS",
           "note": "Gated loudness target for loudness mode",
+          "animatable": false,
+          "control": "decimal",
+          "evaluation": "project"
+        },
+        "edgeFade": {
+          "type": "float",
+          "default": 0,
+          "min": 0,
+          "max": 1,
+          "unit": "ratio",
+          "note": "Fade both ends of the print over this fraction of 100 ms",
           "animatable": false,
           "control": "decimal",
           "evaluation": "project"

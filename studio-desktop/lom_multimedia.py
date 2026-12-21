@@ -61,6 +61,9 @@ def params(kind,p,*,partial=False):
             if key=='formantsHz':
                 check(1<=len(value)<=12 and all(a<b for a,b in zip(value,value[1:])),
                       'Use ascending formants')
+        if key=='holdMs':
+            check(len(value)<=128 and all(type(ms) is int and 0<=ms<=2000 for ms in value),
+                  'Enter vowel extensions in whole milliseconds, 0 through 2000')
         if key=='melody':
             check(len(value)<=128 and all(type(note) is int and 36<=note<=84 for note in value),
                   'Enter up to 128 MIDI notes from 36 to 84, one per sung vowel')
@@ -88,7 +91,7 @@ def params(kind,p,*,partial=False):
 
 def upgrade(group):
     # 1.0 predates optional specification links. Keep stored revisions immutable.
-    if isinstance(group,dict) and group.get('schema') in ('lmmi.multimedia/1.0','lmmi.multimedia/1.1','lmmi.multimedia/1.2','lmmi.multimedia/1.3','lmmi.multimedia/1.4','lmmi.multimedia/1.5','lmmi.multimedia/1.6'):
+    if isinstance(group,dict) and group.get('schema') in ('lmmi.multimedia/1.0','lmmi.multimedia/1.1','lmmi.multimedia/1.2','lmmi.multimedia/1.3','lmmi.multimedia/1.4','lmmi.multimedia/1.5','lmmi.multimedia/1.6','lmmi.multimedia/1.7'):
         group=deepcopy(group)
         group['schema']=VERSION
         check(isinstance(group.get('specifications'),list),'Invalid legacy plans')
@@ -165,6 +168,12 @@ def apply(doc,kind,p,node):
                           'Extend the scene to fit the spoken line')
                 else:
                     take=dry_take(cue['text'],cue['pace'])
+                if cue['holdMs']:
+                    from dialogue.sustain import sustain
+                    check(cue['delivery']=='singing','Use singing delivery for sustained notes')
+                    take=sustain(take,cue['holdMs'])
+                    check(take['phones'][-1][1]/take['rate']+cue['start']<=doc['duration'],
+                          'Extend the scene to fit the sung performance')
                 takes[ident]=take.copy()
         return result
     # Preserve unspecified controls, especially authored shot and rig settings.

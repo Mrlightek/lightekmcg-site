@@ -63,9 +63,10 @@ def prepare_link_libraries(libs):
     return str(directory)
 
 
-def standalone(prefix):
+def standalone(prefix, reuse=False):
     libs = prefix.parent/"cycles-sdk"
-    environment(libs, "cycles-intel.lock")
+    if not reuse:
+        environment(libs, "cycles-intel.lock")
     if not (libs/"include/fmt/format.h").is_file():
         raise RuntimeError("Cycles SDK missing fmt/format.h after installation")
     search = prepare_link_libraries(libs)
@@ -116,6 +117,79 @@ def media(prefix):
         run(prefix/"bin/ffmpeg","-v","error","-xerror","-i",out,"-map","0:v","-map","0:a","-f","null","-")
 
 
+def runtime_key():
+    # Changes to verification or installer logic alone do not invalidate native binaries.
+    digest = hashlib.sha256()
+    for name in ("intel.lock", "wheels-intel.lock", "cycles-intel.lock", "build_geometry.py",
+                 "install-cycles.sh", "cpp/film_geometry.cpp", "cpp/CMakeLists.txt",
+                 "cpp/cycles/openvdb-xml.patch"):
+        digest.update((HERE/name).read_bytes())
+    return digest.hexdigest()[:16]
+
+
+def resume_candidate(key, active):
+    compatible = {key}
+    if key == "344f8507f0a05aeb":
+        # Pre-component-key Intel builds. The older SDK lacks only the fmt headers.
+        compatible.update({"607fee525d568516", "e99a68ff4b0cdd58"})
+    choices = []
+    for report in ROOT.glob("*-*/runtime/verification.json"):
+        prefix = report.parent
+        if (prefix.is_symlink() or prefix.parent.is_symlink() or report.is_symlink()
+                or not (prefix/"bin/python").is_file()):
+            continue
+        try:
+            record = json.loads(report.read_text())
+            if (record.get("architecture") != "x86_64" or record.get("recipe") not in compatible
+                    or prefix.parent.name.split("-")[0] not in compatible):
+                continue
+            results = record["engines"]
+            if set(results) != set(ENGINES):
+                continue
+            failed = {n for n in ENGINES if results[n]["verified"] is not True}
+            if prefix.resolve() == active and not failed:
+                return active, set()
+            if prefix.resolve() != active and failed and failed <= {"OpenTimelineIO", "Cycles Standalone"}:
+                choices.append((report.stat().st_mtime_ns, prefix, failed))
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            continue
+    if choices:
+        _, prefix, failed = max(choices)
+        return prefix, failed
+    return None, set()
+
+
+def repair_sdk(prefix):
+    sdk = prefix.parent/"cycles-sdk"
+    if not (sdk/"include/OpenImageIO/paramlist.h").is_file():
+        raise RuntimeError("Incomplete Cycles SDK. Use --repair-film for a clean build.")
+    # Both locks pin the same fmt package. Only install its headers into this SDK.
+    if not (sdk/"include/fmt/format.h").is_file():
+        source = prefix/"include/fmt"
+        if not (source/"format.h").is_file():
+            raise RuntimeError("Missing runtime fmt headers. Use --repair-film for a clean build.")
+        shutil.copytree(source, sdk/"include/fmt", dirs_exist_ok=True)
+        print("Reused local fmt headers in the Cycles SDK.", flush=True)
+
+
+def resume(prefix, failed):
+    print("Resuming", prefix, "— retrying", ", ".join(sorted(failed)), flush=True)
+    for name in (n for n in ENGINES if n in failed):
+        try:
+            if name == "OpenTimelineIO":
+                check_timeline(prefix/"bin/python")
+            elif name == "Cycles Standalone":
+                # A previous retry may have finished before the report was saved.
+                if (prefix/"cycles/cycles").is_file():
+                    configure(prefix)
+                    if verify(prefix/"bin/python", (name,))[name]["verified"]:
+                        continue
+                repair_sdk(prefix)
+                standalone(prefix, reuse=True)
+        except Exception as exc:
+            print(name, "repair failed:", exc, file=sys.stderr, flush=True)
+
+
 def main(args):
     if sys.platform != "darwin" or platform.machine() != "x86_64":
         raise SystemExit("This dependency profile requires an Intel Mac.")
@@ -123,17 +197,18 @@ def main(args):
                 "LIGHTEK_OPENVDB_PYTHON","LIGHTEK_FILM_GEOMETRY","LIGHTEK_CYCLES_BINARY","LIGHTEK_CYCLES_HOST","DRJIT_LIBLLVM_PATH"):
         os.environ.pop(key,None)
     os.environ.update(PYTHONNOUSERSITE="1", MACOSX_DEPLOYMENT_TARGET="11.0", OPENBLAS_NUM_THREADS="1")
-    recipe = hashlib.sha256()
-    for name in ("intel.lock","otio-intel-retry.lock","cycles-intel.lock","wheels-intel.lock","build_geometry.py",
-                 "install_intel.py","managed.py","verify_runtime.py","oidn_native.py","install-cycles.sh","cpp/film_geometry.cpp","cpp/CMakeLists.txt","cpp/cycles/openvdb-xml.patch"):
-        recipe.update((HERE/name).read_bytes())
-    key = recipe.hexdigest()[:16]
+    key = runtime_key()
     old = CURRENT.resolve()
-    new = args.repair or not (old/"bin/python").is_file() or old.parent.name.split("-")[0] != key
-    prefix = Path(tempfile.mkdtemp(prefix=key+"-",dir=ROOT))/"runtime" if new else old
+    prefix, failed = (None, set()) if args.repair else resume_candidate(key, old)
+    fresh = prefix is None
+    if fresh:
+        prefix = Path(tempfile.mkdtemp(prefix=key+"-",dir=ROOT))/"runtime"
+    new = prefix != old
     os.environ["PATH"] = str(prefix/"bin")+os.pathsep+os.environ["PATH"]
-    if new:
+    if fresh:
         install(prefix)
+    elif failed:
+        resume(prefix, failed)
     configure(prefix)
     media(prefix)
     checks = verify(prefix/"bin/python")
@@ -143,7 +218,7 @@ def main(args):
     pending.write_text(json.dumps(dict(engines=checks,os=platform.platform(),macOS=platform.mac_ver()[0],architecture=platform.machine(),recipe=key,time=time.time()),indent=2))
     pending.replace(report)
     print(f"{len(passed)}/{len(ENGINES)} verified. Report at {report}",flush=True)
-    if getattr(args, "strict", False) and passed != set(ENGINES):
+    if (failed or getattr(args, "strict", False)) and passed != set(ENGINES):
         raise SystemExit("Strict film setup failed. No new runtime activated.")
     if new:
         prior = old/"verification.json"

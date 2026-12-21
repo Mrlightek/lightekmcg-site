@@ -101,6 +101,59 @@ python3() { echo "$@"; return "$status"; }
                 os.environ["LIGHTEK_FILM_PYTHON"]="/custom/python"
                 self.assertEqual(film_jobs.command()[0],"/custom/python")
 
+    def test_resume_prior_intel_build(self):
+        with tempfile.TemporaryDirectory() as folder, contextlib.ExitStack() as stack:
+            root = Path(folder)
+            current = root/"current"
+            job = root/"607fee525d568516-bg8hop8f"
+            prefix = job/"runtime"
+            for path in ("runtime/bin/python", "runtime/include/fmt/format.h",
+                         "cycles-sdk/include/OpenImageIO/paramlist.h", "cycles-build/build/CMakeCache.txt",
+                         "cycles-build/build/kernel.cpp.o"):
+                f = job/path
+                f.parent.mkdir(parents=True, exist_ok=True)
+                f.write_text("retained")
+            engines = {name:dict(verified=name not in ("OpenTimelineIO", "Cycles Standalone"))
+                       for name in verify_runtime.ENGINES}
+            report = prefix/"verification.json"
+            report.write_text(json.dumps(dict(recipe="607fee525d568516",architecture="x86_64",engines=engines)))
+            other = root/"unrelated-newer/runtime"
+            other.mkdir(parents=True)
+            (other/"verification.json").write_text("invalid")
+            stack.enter_context(patch.dict(os.environ))
+            stack.enter_context(patch.object(sys,"platform","darwin"))
+            stack.enter_context(patch.object(install_intel.platform,"machine",return_value="x86_64"))
+            stack.enter_context(patch.multiple(install_intel, ROOT=root, CURRENT=current, media=lambda _:None))
+            build = stack.enter_context(patch.object(install_intel,"install",side_effect=AssertionError))
+            sdk = stack.enter_context(patch.object(install_intel,"environment",side_effect=AssertionError))
+            run = stack.enter_context(patch.object(install_intel,"run"))
+            results = {name:dict(verified=name!="Cycles Standalone") for name in engines}
+            probe = stack.enter_context(patch.object(install_intel,"verify",side_effect=[
+                {"OpenTimelineIO":dict(verified=False)}, {"OpenTimelineIO":dict(verified=True)}, results]))
+            args = type("Options",(),dict(repair=False,strict=True))()
+            with self.assertRaisesRegex(SystemExit,"Strict film setup failed"):
+                install_intel.main(args)
+            self.assertFalse(current.is_symlink())
+            self.assertEqual(run.call_count,3)
+            self.assertIn(install_intel.HERE/"otio-intel-retry.lock",run.call_args_list[0].args)
+            self.assertEqual(run.call_args.kwargs["env"]["LIGHTEK_CYCLES_BUILD_DIR"],str(job/"cycles-build"))
+            self.assertEqual((job/"cycles-sdk/include/fmt/format.h").read_text(),"retained")
+            self.assertEqual((job/"cycles-build/build/kernel.cpp.o").read_text(),"retained")
+            self.assertEqual(json.loads(report.read_text())["engines"],results)
+            probe.assert_called_with(prefix/"bin/python")
+            run.reset_mock()
+            results["Cycles Standalone"]["verified"] = True
+            probe.side_effect = [results, results]
+            install_intel.main(args)
+            self.assertEqual(current.resolve(),prefix.resolve())
+            self.assertEqual(run.call_count,1)
+            self.assertEqual(run.call_args.args[0],"bash")
+            install_intel.main(args)
+            self.assertEqual(run.call_count,1)
+            self.assertEqual(probe.call_count,5)
+            build.assert_not_called()
+            sdk.assert_not_called()
+
     def test_reuse_and_rollback(self):
         def install(prefix):
             (prefix/"bin").mkdir(parents=True)

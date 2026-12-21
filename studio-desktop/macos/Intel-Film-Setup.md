@@ -13,8 +13,14 @@ The managed Python 3.12 environment includes Node, FFmpeg, NumPy, SciPy, Pillow 
 
 On a new candidate, Studio tests OpenTimelineIO 0.17 with a timeline containing a clip, duration and media reference. If the child crashes or produces incorrect output, the installer tries the pinned 0.16 Intel wheel and checks the same file round trip. Both paths require the full verification suite before activation.
 
+## Resuming a failed Intel build
+
+Run the normal build again. Leave the failed folder under `~/.lightek-studio/film-managed` intact. If no compatible, verified runtime is active, Studio checks saved reports for the most recent compatible inactive build whose only failures were OpenTimelineIO, standalone Cycles, or both. It keeps the existing Python environment and all passing engines. OpenTimelineIO gets a fresh probe before any wheel change. Cycles reuses the installed SDK, local fmt headers, source archive, build directory and CMake cache. CMake decides which objects need recompilation.
+
+The media tests and all 14 engine checks run again. A failed retry updates the candidate report without activating it. Use `--repair-film` only to force a fresh candidate. Missing or incompatible reports can require a fresh build.
+
 ## Diagnostics
 
-In Native cinema, Runtime status combines current discovery with the last build checks. Test film engines runs the exercises again. The build report is in ~/.lightek-studio/film-managed/current/verification.json. Failed candidates print their own report paths. Startup errors go to ~/Library/Logs/Lightek-Studio-startup.log. An offline repeat build reuses the matching installed runtime. Changing the recipe or requesting repair requires downloads.
+In Native cinema, Runtime status combines current discovery with the last build checks. Test film engines runs the exercises again. The build report is in ~/.lightek-studio/film-managed/current/verification.json. Failed candidates print their own report paths. Startup errors go to ~/Library/Logs/Lightek-Studio-startup.log. An offline repeat build reuses the matching installed runtime. An alternate timeline wheel or a fresh build may require downloads.
 
 Run `python3 test/film-setup.py` for offline installer regression tests. Run the strict build on the target machine for actual compatibility. An SDK target, wheel tag or import cannot establish runtime compatibility.

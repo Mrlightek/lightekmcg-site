@@ -31,11 +31,15 @@ with TemporaryDirectory() as folder:
  program='Nevaeh.lmmi.buildCrown(seed: 274, key: 0.91, rim: 0.9, curl: 1.0)'
  recipe=run('toolRun',revision=rev,program=program)['result']
  assert recipe['seed']==274
+ recipe.update(mouthSize=1.15,diademY=-2)
+ for clip in ('Crown','SceneWorkflow'):
+  assert (Path('web/lessons')/(clip+'.mp4')).stat().st_size>1000
  steps=p['steps']
- run('toolSave',revision=rev,portrait=recipe,steps=steps)
+ run('toolSave',revision=rev,portrait=recipe,steps=steps,name='Gallery')
  saved=run('toolHome')
+ assert saved['film']['workshopRecipes']==[dict(name='Gallery',steps=steps)]
  assert saved['film']['crownPortrait']==recipe and saved['film']['workshopSteps']==steps
- for revision,changes in [(rev,{}),(saved['revision'],{'curl':99}),(saved['revision'],{'skin':'url'})]:
+ for revision,changes in [(rev,{}),(saved['revision'],{'curl':99}),(saved['revision'],{'skin':'url'}),(saved['revision'],{'lidsX':19})]:
   try:run('toolSave',revision=revision,portrait=dict(recipe,**changes))
   except ValueError:pass
   else:raise AssertionError('Bad edit accepted')

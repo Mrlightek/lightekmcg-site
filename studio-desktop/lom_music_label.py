@@ -62,7 +62,17 @@ def act(request,path=None):
             engine.expected(row,request.get('revision'))
             doc=engine.materialize(db,row)
             if controls:doc['crownPortrait']=controls
-            if steps:doc['workshopSteps']=steps
+            if steps:
+                doc['workshopSteps']=steps
+                name=request.get('name','')
+                lom.require(type(name) is str and len(name)<=70,'Use a recipe name up to 70 characters')
+                if name.strip():
+                    shelf=doc.setdefault('workshopRecipes',[])
+                    item=next((r for r in shelf if r['name']==name.strip()),None)
+                    if item:item['steps']=steps
+                    else:
+                        lom.require(len(shelf)<64,'This collection has 64 saved recipes')
+                        shelf.append(dict(name=name.strip(),steps=steps))
             saved=engine.save(db,row,doc,'Save Studio workshop recipe')
             return dict(revision=saved['revision'])
     lom.require(action in ("list","get","save","performance","savePerformance","printPerformance","lookStudy"),"Unknown music label operation.")

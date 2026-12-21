@@ -5,7 +5,8 @@ from film.looks import check
 
 CROWN=dict(seed=274,key=.91,rim=.90,curl=1,gold='#d19a48',skin='#713724',lip='#763630')
 def portrait(controls):
-    check(isinstance(controls,dict) and controls.keys()<=CROWN.keys(),'Unknown portrait control')
+    offsets={name+axis for name in ('nose','brows','lids','mouth','coils','braids','diadem','regalia') for axis in ('X','Y','Size')}
+    check(isinstance(controls,dict) and controls.keys()<=CROWN.keys()|offsets,'Unknown portrait control')
     values={**CROWN,**controls}
     for name,default in CROWN.items():
         v=values[name]
@@ -16,6 +17,9 @@ def portrait(controls):
         else:
             lo,hi=(.65,1.4) if name=='curl' else (0,1)
             check(type(v) in (int,float) and lo<=v<=hi,'Out of range '+name)
+    for k in controls.keys() & offsets:
+        lo,hi=(.8,1.2) if k.endswith('Size') else (-8,8)
+        check(type(controls[k]) in (int,float) and lo<=controls[k]<=hi,'Invalid layer adjustment')
     return values
 
 def new_plan():

@@ -33,7 +33,7 @@ export function openTools({host,call,guide,film,add,close}){
  <div data-page="tools" class="layout">
  <nav><input type="search" placeholder="Find a tool" aria-label="Find a tool"><div class="list"></div></nav>
  <article><small data-domain></small><h2 data-name></h2><p data-description></p>
- <div class="row"><button data-video>Watch tutorial</button><button data-example>Load example</button></div>
+ <div class="row"><button data-video>Watch tutorial</button><button data-advanced>Scene workflow</button><button data-example>Load example</button></div>
  <p><small>Control</small></p><select aria-label="Control" data-field></select><p data-note></p>
  <div class="row"><input aria-label="Control value" data-value style="width:64%"><button data-append class="primary">Add step</button></div>
  <p data-range></p><pre data-call></pre><details><summary>Supported settings</summary><div data-fields></div></details>
@@ -41,6 +41,10 @@ export function openTools({host,call,guide,film,add,close}){
  <aside><small>Production recipe</small><h3>Steps</h3><div data-steps></div>
  <div class="row"><button data-run class="primary">Validate plan</button><button data-save>Save in LOM</button><button data-clear>Clear</button></div>
  <p data-result>Choose a control and add a step.</p><pre data-plan hidden></pre>
+ <details><summary>Named recipes</summary>
+ <p>Give the workflow a name before saving. Reusing a name creates a new revision.</p>
+ <input data-recipe-name maxlength="70" placeholder="Recipe name"><select data-saved aria-label="Saved workflows"></select>
+ <button data-load>Load steps</button></details>
  <details><summary>Nevaeh · example chain</summary><p>Build defaults by tool number. This replaces the practice steps.</p><textarea rows="3" data-script>Nevaeh.lmmi.toolChain(tools: [2, 3, 14, 42, 43])</textarea><button data-execute>Run Kaiso</button></details>
  <details data-production><summary>Use on a Studio scene</summary>
  <p>Preview the Kaiso program, then create an editable copy. The original stays unchanged.</p>
@@ -55,6 +59,7 @@ export function openTools({host,call,guide,film,add,close}){
  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(450px,100%),1fr));gap:15px;margin-top:18px">
  <article><small>Reference · original still</small><div data-reference-image></div></article>
  <article><small>Studio · independently drawn</small><div data-frame></div></article></div>
+ <div class="row"><label>Component <select data-feature></select></label><span data-offset></span><button data-reset-part>Reset component</button></div>
  <p>The portrait is built from curves, shaded surfaces and seeded curls. The reference is displayed separately. Add character installs the visible upper body as a layered rig. The hall stays in the portrait.</p></div>
  <div data-page="native" hidden><h2>Studio libraries</h2><p>Test the local film runtime on this computer. Some tools require optional packages.</p>
  <button data-inventory>Check installation</button><div data-engines></div><div data-modules></div></div>
@@ -136,7 +141,7 @@ export function openTools({host,call,guide,film,add,close}){
   const value=JSON.parse(q('[data-value]').value);
   steps.push({kind:chosen.kind,values:{[q('[data-field]').value]:value}});rows();
  });
- q('[data-clear]').onclick=()=>{steps=[];rows();};
+ q('[data-clear]').onclick=()=>{steps=[];q('[data-recipe-name]').value='';rows();};
  q('[data-run]').onclick=safe(async()=>{
   if(!steps.length)throw Error('Add a step first');
   const snapshot=pretty(steps),response=await call('toolPreview',{steps});
@@ -145,9 +150,26 @@ export function openTools({host,call,guide,film,add,close}){
   q('[data-result]').textContent='Validated '+steps.length+' step(s) · training plan';
   say('LOM checked the field ranges and compiled the plan. No media has been rendered.');
  });
+ const recipes=film.workshopRecipes??=[];
+ function savedOptions(){
+  q('[data-saved]').replaceChildren(...recipes.map((r,i)=>new Option(r.name,i)));
+  q('[data-load]').disabled=!recipes.length;
+ }
+ savedOptions();
+ q('[data-load]').onclick=()=>{
+  const stored=recipes[Number(q('[data-saved]').value)];
+  if(stored){steps=structuredCloneSafe(stored.steps);q('[data-recipe-name]').value=stored.name;rows();}
+ };
  q('[data-save]').onclick=safe(async()=>{
   if(!steps.length)throw Error('Add a step first');
-  const copy=structuredCloneSafe(steps);await call('toolSave',{steps:copy});film.workshopSteps=copy;say('Saved workflow in LOM.');
+  const copy=structuredCloneSafe(steps),name=q('[data-recipe-name]').value.trim();
+  await call('toolSave',{steps:copy,name});
+  if(name){
+   const index=recipes.findIndex(r=>r.name===name);
+   recipes[index<0?recipes.length:index]={name,steps:copy};savedOptions();
+   q('[data-saved]').selectedIndex=index<0?recipes.length-1:index;
+  }
+  film.workshopSteps=copy;say('Saved workflow in LOM.');
  });
  q('[data-execute]').onclick=safe(async()=>{
   const program=q('[data-script]').value;
@@ -156,6 +178,7 @@ export function openTools({host,call,guide,film,add,close}){
  });
  const dialog=q('dialog'),video=q('video');
  q('[data-video]').onclick=safe(()=>watch(chosen));
+ q('[data-advanced]').onclick=safe(()=>watch({kind:'LMMI.SceneWorkflow',exercise:'Combine two steps, preview against a saved Studio scene and compare the new copy to the source.'}));
  q('[data-crown-tutorial]').onclick=safe(()=>watch({kind:'LMMI.Crown',exercise:'Compare the key and rim separately. Save the recipe before adding the character.'}));
  async function watch(tool){
   const response=await fetch(new URL('./lessons/'+tool.kind.slice(5)+'.mp4',import.meta.url));
@@ -174,17 +197,36 @@ export function openTools({host,call,guide,film,add,close}){
  function program(){return 'Nevaeh.lmmi.buildCrown(seed: '+controls.seed+', key: '+controls.key+', rim: '+controls.rim+', curl: '+controls.curl+')';}
  function editors(){
   const area=q('[data-controls]');area.replaceChildren();
-  for(const [key,value] of Object.entries(controls)){
+  for(const key of ['seed','key','rim','curl','skin','gold','lip']){
+   const value=controls[key];
    const label=document.createElement('label'),input=document.createElement('input');
    input.type=typeof value==='string'?'color':key==='seed'?'number':'range';
-   input.min=key==='curl'?.65:0;input.max=key==='seed'?2147483647:key==='curl'?1.4:1;input.step=key==='seed'?1:.01;input.value=value;
+   input.min=key==='curl' ? .65 : 0;input.max=key==='seed'?2147483647:key==='curl'?1.4:1;input.step=key==='seed'?1:.01;input.value=value;
    input.style.width='95px';label.append(key+' ',input);area.append(label);
    input.onchange=()=>{if(!input.checkValidity()||!input.value)return;controls={...controls,[key]:input.type==='color'?input.value:+input.value};draw();};
   }
  }
+ const feature=q('[data-feature]');
+ for(const name of ['mouth','nose','brows','lids','coils','braids','diadem','regalia'])feature.add(new Option(name,name));
+ function offsets(){
+  const row=q('[data-offset]');row.replaceChildren();
+  for(const axis of ['X','Y','Size']){
+   const k=feature.value+axis,scale=axis==='Size';
+   const label=document.createElement('label'),input=document.createElement('input');
+   Object.assign(input,{type:'range',min:scale ? .8 : -8,max:scale?1.2:8,step:scale ? .01 : .25,value:controls?.[k]??(scale?1:0)});
+   input.onchange=()=>{controls={...controls,[k]:+input.value};draw();};
+   label.append(axis,input);row.append(label);
+  }
+ }
+ feature.onchange=offsets;
+ q('[data-reset-part]').onclick=()=>{
+  controls={...controls};
+  for(const k of ['X','Y','Size'])delete controls[feature.value+k];
+  offsets();draw();
+ };
  async function generate(){
   const r=await call('toolRun',{program:controls?program():'Nevaeh.lmmi.buildCrown(seed: 274, key: 0.91, rim: 0.9, curl: 1.0)'});
-  controls={...r.result,...(controls?{gold:controls.gold,lip:controls.lip,skin:controls.skin}:{})};editors();draw();say('Nevaeh built the portrait · '+r.run);
+  controls={...r.result,...controls};editors();offsets();draw();say('Nevaeh built the portrait · '+r.run);
  }
  q('[data-generate]').onclick=safe(generate);
  q('[data-store]').onclick=safe(async()=>{await call('toolSave',{portrait:controls});film.crownPortrait=controls;say('Saved Crown in LOM.');});
@@ -217,7 +259,7 @@ export function openTools({host,call,guide,film,add,close}){
   for(const el of all('[data-page]'))el.hidden=el.dataset.page!==b.dataset.tab;
   for(const other of all('[data-tab]'))other.setAttribute('aria-pressed',String(other===b));
   if(b.dataset.tab==='portrait'&&!preview){
-   if(controls){editors();draw();}else await generate();
+   if(controls){editors();offsets();draw();}else await generate();
    const ref=new Image();ref.src=film.surfaces?.[0]??new URL('./assets/empire/0.gif',import.meta.url).href;q('[data-reference-image]').replaceChildren(ref);
   }
  });

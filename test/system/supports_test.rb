@@ -2,38 +2,38 @@ require "application_system_test_case"
 
 class SupportsTest < ApplicationSystemTestCase
   setup do
-    @support = supports(:one)
+    sign_in_browser_user
+    visit supports_path
   end
 
-  test "visiting the index" do
-    visit supports_url
-    assert_selector "h1", text: "Supports"
+  test "support hub loads ticket categories" do
+    assert_selector "#view-hub.active .cat-card", minimum: 1
   end
 
-  test "should create support" do
-    visit supports_url
-    click_on "New support"
-
-    click_on "Create Support"
-
-    assert_text "Support was successfully created"
-    click_on "Back"
+  test "switch between personal tickets and knowledge base" do
+    click_button "MY TICKETS", exact: true
+    assert_selector "#view-tracker.active"
+    click_button "KNOWLEDGE BASE", exact: true
+    assert_selector "#view-hub.active"
   end
 
-  test "should update Support" do
-    visit support_url(@support)
-    click_on "Edit this support", match: :first
-
-    click_on "Update Support"
-
-    assert_text "Support was successfully updated"
-    click_on "Back"
+  test "cancel composing before submission" do
+    first(".cat-card").click
+    assert_selector "#ticket-subject"
+    click_button "ALL CATEGORIES"
+    assert_selector "#view-hub.active"
   end
 
-  test "should destroy Support" do
-    visit support_url(@support)
-    click_on "Destroy this support", match: :first
-
-    assert_text "Support was successfully destroyed"
+  test "submit and reopen a ticket" do
+    title = "Website support #{SecureRandom.hex(4)}"
+    first(".cat-card").click
+    fill_in "ticket-subject", with: title
+    fill_in "ticket-desc", with: "Please help me locate my current website settings."
+    find("button.submit-btn").click
+    assert_selector "#view-confirm.active"
+    assert Marlon::Ticket.exists?(title: title)
+    visit supports_path
+    click_button "MY TICKETS", exact: true
+    assert_text title
   end
 end

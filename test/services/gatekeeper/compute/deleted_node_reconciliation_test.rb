@@ -28,7 +28,7 @@ class GatekeeperDeletedNodeReconciliationTest < ActiveSupport::TestCase
   test "existing provider node stays attached" do
     adapter = Object.new
     adapter.define_singleton_method(:node) { |_| {"id" => 12345} }
-    stub_method(@provider, :adapter, ->(**) { adapter }) do
+    stub_method(@request, :compute_adapter, ->(**) { adapter }) do
       assert_equal false, Gatekeeper::Compute::DeletedNodeReconciliation.call!(
         request: @request, requested_by: "operator@example.test")
     end
@@ -39,7 +39,7 @@ class GatekeeperDeletedNodeReconciliationTest < ActiveSupport::TestCase
     adapter = Object.new
     adapter.define_singleton_method(:node) { |_| raise StandardError, "Provider HTTP 404: not found" }
     adapter.define_singleton_method(:nodes) { [] }
-    stub_method(@provider, :adapter, ->(**) { adapter }) do
+    stub_method(@request, :compute_adapter, ->(**) { adapter }) do
       assert_equal true, Gatekeeper::Compute::DeletedNodeReconciliation.call!(
         request: @request, requested_by: "operator@example.test")
     end
@@ -52,7 +52,7 @@ class GatekeeperDeletedNodeReconciliationTest < ActiveSupport::TestCase
   test "provider uncertainty cannot authorize replacement" do
     adapter = Object.new
     adapter.define_singleton_method(:node) { |_| raise StandardError, "Provider HTTP 503: unavailable" }
-    stub_method(@provider, :adapter, ->(**) { adapter }) do
+    stub_method(@request, :compute_adapter, ->(**) { adapter }) do
       assert_raises(StandardError) do
         Gatekeeper::Compute::DeletedNodeReconciliation.call!(
           request: @request, requested_by: "operator@example.test")

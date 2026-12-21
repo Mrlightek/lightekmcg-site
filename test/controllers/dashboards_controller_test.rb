@@ -1,48 +1,27 @@
 require "test_helper"
 
 class DashboardsControllerTest < ActionDispatch::IntegrationTest
-  setup do
-    @dashboard = dashboards(:one)
+  test "anonymous visitors must sign in" do
+    get dashboard_client_home_path
+    assert_redirected_to new_session_url
   end
 
-  test "should get index" do
-    get dashboards_url
+  test "client sign in opens a private account workspace" do
+    password = SecureRandom.hex(20)
+    user = User.create!(first_name: "Dashboard", last_name: "Client", role: "client",
+      email_address: "dashboard-#{SecureRandom.hex(6)}@example.test", password: password)
+    sign_in_website_user(user, password)
+    assert_redirected_to dashboard_client_home_url
+    follow_redirect!
     assert_response :success
-  end
-
-  test "should get new" do
-    get new_dashboard_url
-    assert_response :success
-  end
-
-  test "should create dashboard" do
-    assert_difference("Dashboard.count") do
-      post dashboards_url, params: { dashboard: {} }
+    assert_match(/no-store/, response.headers.fetch("Cache-Control"))
+    assert_select "main[data-client-home] h1", text: "Your workspace"
+    [ installations_path, my_reservations_path, it_service_billing_path,
+      dashboard_customer_service_path, identity_security_path, dashboard_settings_home_path ].each do |path|
+      assert_select "main a[href=?]", path
     end
-
-    assert_redirected_to dashboard_url(Dashboard.last)
-  end
-
-  test "should show dashboard" do
-    get dashboard_url(@dashboard)
-    assert_response :success
-  end
-
-  test "should get edit" do
-    get edit_dashboard_url(@dashboard)
-    assert_response :success
-  end
-
-  test "should update dashboard" do
-    patch dashboard_url(@dashboard), params: { dashboard: {} }
-    assert_redirected_to dashboard_url(@dashboard)
-  end
-
-  test "should destroy dashboard" do
-    assert_difference("Dashboard.count", -1) do
-      delete dashboard_url(@dashboard)
-    end
-
-    assert_redirected_to dashboards_url
+    delete session_path
+    get dashboard_client_home_path
+    assert_redirected_to new_session_url
   end
 end

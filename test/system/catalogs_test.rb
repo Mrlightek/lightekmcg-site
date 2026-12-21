@@ -8,12 +8,11 @@ class CatalogsTest < ApplicationSystemTestCase
 
   test "visiting the index" do
     visit catalogs_url
-    assert_selector "h1", text: "Catalogs"
+    assert_selector "main.product-area"
   end
 
   test "should create catalog" do
-    visit catalogs_url
-    click_on "New catalog"
+    visit new_catalog_url
 
     click_on "Create Catalog"
 
@@ -33,8 +32,9 @@ class CatalogsTest < ApplicationSystemTestCase
 
   test "should destroy Catalog" do
     visit catalog_url(@catalog)
-    click_on "Destroy this catalog", match: :first
-
-    assert_text "Catalog was successfully destroyed"
+    assert_difference("Catalog.count", -1) do
+      click_on "Destroy this catalog", match: :first
+      assert_current_path catalogs_path
+    end
   end
 end

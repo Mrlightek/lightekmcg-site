@@ -1,39 +1,21 @@
 require "application_system_test_case"
 
 class DashboardsTest < ApplicationSystemTestCase
-  setup do
-    @dashboard = dashboards(:one)
+  setup { sign_in_browser_user }
+
+  test "visiting the client workspace" do
+    visit dashboard_client_home_path
+    assert_selector "main[data-client-home] h1", text: "Your workspace"
+    assert_text "Your services"
+    assert_text "Your account"
   end
 
-  test "visiting the index" do
-    visit dashboards_url
-    assert_selector "h1", text: "Dashboards"
-  end
-
-  test "should create dashboard" do
-    visit dashboards_url
-    click_on "New dashboard"
-
-    click_on "Create Dashboard"
-
-    assert_text "Dashboard was successfully created"
-    click_on "Back"
-  end
-
-  test "should update Dashboard" do
-    visit dashboard_url(@dashboard)
-    click_on "Edit this dashboard", match: :first
-
-    click_on "Update Dashboard"
-
-    assert_text "Dashboard was successfully updated"
-    click_on "Back"
-  end
-
-  test "should destroy Dashboard" do
-    visit dashboard_url(@dashboard)
-    click_on "Destroy this dashboard", match: :first
-
-    assert_text "Dashboard was successfully destroyed"
+  { "Sign-in security" => :identity_security_path, "All my applications" => :installations_path,
+    "My reservations" => :my_reservations_path }.each do |label, route|
+    test "open #{label} from workspace" do
+      visit dashboard_client_home_path
+      within("main[data-client-home]") { click_link label }
+      assert_current_path public_send(route)
+    end
   end
 end

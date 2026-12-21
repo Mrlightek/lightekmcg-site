@@ -115,7 +115,9 @@ module Studio
         operation
       end
 
-      def validate(inputs)
+      def validate(inputs) = self.class.validate_settings(inputs)
+
+      def self.validate_settings(inputs)
         settings = DEFAULTS.merge(inputs)
         %w[gender height muscle].each do |name|
           number = Float(settings.fetch(name), exception: false)

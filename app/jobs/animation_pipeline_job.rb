@@ -35,7 +35,7 @@ class AnimationPipelineJob < ApplicationJob
           animated.download { |chunk| file.write(chunk) }
         end
       end
-      settings = operation.manifest
+      settings = PIPELINE.validate_settings(operation.manifest)
       env = {
         "OUTPUT_DIR" => directory, "GENDER" => settings.fetch("gender"), "HEIGHT" => settings.fetch("height"),
         "MUSCLE" => settings.fetch("muscle"), "MIXAMO_ANIMATION" => settings.fetch("animation"),

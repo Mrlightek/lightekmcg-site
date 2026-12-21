@@ -5,6 +5,7 @@ import math
 import statistics
 import uuid
 
+import lom_site_brain
 import lom_lci
 import lom_multimedia
 import lom_realism
@@ -194,6 +195,19 @@ def evidence(ctx):
     return dict(observations=[dict(job=r[0],technical=json.loads(r[1]),created=r[2]) for r in rows])
 
 
+def register_site(selector, contract):
+    capability_id, description, example = contract
+    @capability(selector, description, examples=example)
+    def remote(ctx, **values):
+        return lom_site_brain.invoke(selector, values)
+    DEFINITIONS[selector].update(scope='authenticatedSite', capability=capability_id,
+        permission='money' if capability_id.startswith('money.') else 'site')
+
+
+for selector, contract in lom_site_brain.CALLS.items():
+    register_site(selector, contract)
+
+
 def versions():
     resolved = {}
     def visit(key, stack):
@@ -229,6 +243,12 @@ def catalog(db):
         check(row and row[0] == encode(spec), 'Intelligence definition mismatch')
         entry = json.loads(row[0])
         check(installed.issuperset(entry['schemas']), 'Missing required intelligence schema')
+        if key in lom_site_brain.CALLS:
+            try:
+                lom_site_brain.session()
+                entry['connection']='configured'
+            except ValueError:
+                entry['connection']='disconnected'
         if key == 'li.workflow':
             entry['workflowPresent'] = default_workflow_path().is_file()
         items.append(entry)
@@ -261,6 +281,13 @@ def parse(source):
 def validate(args, spec):
     expected = spec['parameters']
     check(type(args) is dict and args.keys() == expected.keys(), 'Expected '+spec['program'])
+    if spec['scope']=='authenticatedSite':
+        for name, value in args.items():
+            example = expected[name]
+            check(type(value) is type(example) or
+                  (spec['selector']=='lsi.power' and type(value) in (float,str)),
+                  'Invalid '+name)
+        return
     for name, example in expected.items():
         v = args[name]
         if type(example) is list:

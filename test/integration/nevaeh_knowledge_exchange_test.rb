@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "open3"
 require_relative "../support/authenticated_integration_session"
 require Rails.root.join("app/services/nevaeh_knowledge/engine").to_s
 
@@ -178,6 +179,39 @@ class NevaehKnowledgeExchangeTest < ActionDispatch::IntegrationTest
     end
   ensure
     ENV["LLM_ENABLED"] = old
+  end
+
+  test "Studio registry executes native Kaiso calls against the signed in site" do
+    party = enroll(@steward)
+    formula = capsule("area", "width", "length", "mul")
+    in_instance(party) { |local| assert_includes %i[learned duplicate], local.learn(formula).status }
+    site = DymondSite::Site.create!(tenant: @steward, name: "Studio brain",
+      host: "studio-brain-#{SecureRandom.hex(6)}.example.test")
+    host! site.host
+    sign_in_with_password(self, @steward, password: PASSWORD)
+    root = Rails.root.join("studio-desktop").to_s
+    calls = []
+    assert_no_difference "DymondBank::Transaction.count" do
+      Open3.popen2({ "PYTHONPATH" => root }, "python3", File.join(root, "test/site-brain.py"),
+        party.fetch(:client).client_key.to_s) do |writer, reader, process|
+        begin
+          reader.each_line do |line|
+            request = JSON.parse(line)
+            calls << request.fetch("capability")
+            assert_includes NevaehOs::Brain::CAPABILITIES + [ NevaehOs::ParticipationGoal::CAPABILITY ], calls.last
+            post "/api/nevaeh/execute", params: request, as: :json
+            assert_response :ok
+            writer.puts JSON.generate(response.parsed_body)
+            writer.flush
+          end
+          assert_predicate process.value, :success?
+        ensure
+          writer.close
+        end
+      end
+    end
+    assert_equal NevaehOs::Brain::CAPABILITIES.sort, (calls - [ NevaehOs::ParticipationGoal::CAPABILITY ]).sort
+    assert_includes calls, NevaehOs::ParticipationGoal::CAPABILITY
   end
 
   private

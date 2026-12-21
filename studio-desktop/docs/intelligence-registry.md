@@ -14,3 +14,11 @@ Definitions are installed from trusted Python handlers. Dependencies are resolve
 LI reads its separate workflow store. LCI profile discovery is offline and the operations list preserves existing authorization requirements. LMMI bindings refer to the actual processors used during Studio rendering. LTI, LSI, LMI, LFI and LRSI expose bounded local calculations on supplied inputs. They have no access to remote accounts or promotion services. This catalog does not synchronize the Rails intelligence tables.
 
 Run bash studio-desktop/test/lmmi-suite.sh to render both test productions and exercise the HTTP registry against the concert.
+
+## Authenticated site engines
+
+Site entries are distinct from local calculations. Type Nevaeh.lsi.power(voltage_v: 12, current_a: 5, active_hours_per_day: 10, battery_wh: 1000) in the registry editor. Nevaeh.brain.catalog() reads the server inventory. Gatekeeper fleet operations retain their own MFA and approval surfaces. Nerd Gang exposes inventory only. No workflow promotes a version or transfers money.
+
+The desktop process can receive LIGHTEK_STUDIO_SITE_SESSION pointing to an owner-only regular file (0600) from a trusted session provider. The JSON object contains origin (exact HTTPS origin without a trailing slash), cookie (session Cookie header) and csrf (Rails request token). Keep this ephemeral file out of projects and source control. The session provider must refresh it after sign-in or expiry and remove it at logout. There is no automatic browser cookie discovery. Configured indicates local configuration only. Rails checks authorization on every request. Site expressions transmit their named arguments only, never the stage or the full project. No redirects or fallbacks to sample calculations. Only digests of inputs and outputs are logged.
+
+The Rails knowledge exchange integration test invokes the Python LOM and Kaiso implementation through a temporary HTTPS relay to a signed-in Rails test session. It checks coverage against the server's Brain capability constant, including a private LI solve and the separate participation projection.

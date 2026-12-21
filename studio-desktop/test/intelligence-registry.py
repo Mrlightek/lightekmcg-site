@@ -45,6 +45,12 @@ with tempfile.TemporaryDirectory() as tmp, studio.ThreadingHTTPServer(('127.0.0.
     pin = dict(project=project, revision=row['revision'])
     items = call('intelligenceCatalog')['capabilities']
     assert items == call('kaisoHelp',api='lom')['intelligences']
+    site = [i for i in items if i['scope']=='authenticatedSite']
+    assert len(site)==12
+    os.environ.pop('LIGHTEK_STUDIO_SITE_SESSION',None)
+    for item in site:
+        reject(program=item['program'])
+    items = [i for i in items if i['scope']=='localAnalysis']
     before = len(call('intelligenceHistory',**pin)['runs'])
     answers = {}
     for item in items:

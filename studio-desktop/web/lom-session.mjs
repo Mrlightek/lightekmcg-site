@@ -551,10 +551,10 @@ export function installObjectBrowser({send,desktopRender,canEncode,current,ensur
       expr.setAttribute('aria-label','Kaiso intelligence expression');
       expr.rows=3;expr.style.width='100%';out.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere';
       const choose=item=>{
-        pick.value=item.selector;expr.value=item.program;hint.textContent=item.description;
+        pick.value=item.selector;expr.value=item.program;hint.textContent=(item.connection?'Site · '+item.connection+' · ':'Local · ')+item.description;
         out.textContent='';
       };
-      for(const item of entries)pick.add(new Option(item.selector,item.selector));
+      for(const item of entries)pick.add(new Option((item.connection?'Site · ':'')+item.selector,item.selector));
       pick.onchange=()=>choose(entries[pick.selectedIndex]);
       const matches=el('div');
       expr.oninput=()=>{

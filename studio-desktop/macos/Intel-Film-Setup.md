@@ -13,11 +13,22 @@ The managed Python 3.12 environment includes Node, FFmpeg, NumPy, SciPy, Pillow 
 
 On a new candidate, Studio tests OpenTimelineIO 0.17 with a timeline containing a clip, duration and media reference. If the child crashes or produces incorrect output, the installer tries the pinned 0.16 Intel wheel and checks the same file round trip. Both paths require the full verification suite before activation.
 
-## Resuming a failed Intel build
+## Automatic recovery
 
-Run the normal build again. Leave the failed folder under `~/.lightek-studio/film-managed` intact. If no compatible, verified runtime is active, Studio checks saved reports for the most recent compatible inactive build whose only failures were OpenTimelineIO, standalone Cycles, or both. It keeps the existing Python environment and all passing engines. OpenTimelineIO gets a fresh probe before any wheel change. Cycles reuses the installed SDK, local fmt headers, source archive, build directory and CMake cache. CMake decides which objects need recompilation.
+Quit Studio before building. Leave previous runtime directories under `~/.lightek-studio/film-managed` intact. The installer verifies the active compatible runtime or resumes a compatible failed candidate. A failed functional test schedules the registered component for repair. Repairs are attempted once per component per build, followed by the complete functional suite. If a prerequisite repair fixes a dependent test, that dependent repair is skipped.
 
-The media tests and all 14 engine checks run again. A failed retry updates the candidate report without activating it. Use `--repair-film` only to force a fresh candidate. Missing or incompatible reports can require a fresh build.
+- Package repairs select pinned entries from the wheel and conda locks. The shared NumPy import is checked before individual repairs.
+- OpenSubdiv and Ozz share one cached CMake build. Standalone Cycles retains its source archive, SDK, CMake cache and previously compiled objects. Missing fmt headers are copied from the matching local runtime.
+- When repairing an active runtime, Studio first takes a local snapshot, using a copy-on-write clone when supported. Allow enough space for a full copy on other filesystems. On a failed repair it restores the runtime directory. A later build can recover an interrupted snapshot. External SDK and build caches are retained.
+- The last installer checks, attempted repairs and package versions are saved in `~/.lightek-studio/film-managed/last-attempt.json`. Only a fully verified candidate that passes the media checks can replace the active runtime. Incompatible or missing runtime records can require a fresh installation.
+
+## Studio and Nevaeh
+
+Use **Test film engines** in Native cinema for live checks. In the workshop, **Ask Nevaeh about repairs** reads the last installer result. The same analysis is available as `Nevaeh.filmHealth()` in Kaiso. It combines `lti.filmRecovery` with `lsi.filmHost`. These local analysis calls cannot run installers or change system software.
+
+## Adding an engine
+
+Register its component, provider or module, and operation in `film/engine_registry.json`. Components can share repair adapters and declare prerequisites with `requires`. Pin package builds in the appropriate locks and implement a functional probe in `film/verify_runtime.py`. New native build methods require a trusted adapter. Register compatible prior build fingerprints only after verifying the migration. Keep the workshop's creative tool descriptions in sync.
 
 ## Diagnostics
 

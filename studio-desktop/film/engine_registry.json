@@ -1,0 +1,189 @@
+{
+  "schema": 1,
+  "profile": {
+    "system": "Darwin",
+    "machine": "x86_64",
+    "minimumOS": "11.0",
+    "python": "3.12"
+  },
+  "compatibleRecipes": {
+    "6de239eebc3fad59": [
+      "344f8507f0a05aeb",
+      "607fee525d568516",
+      "e99a68ff4b0cdd58"
+    ]
+  },
+  "components": {
+    "images": {
+      "adapter": "packages",
+      "wheels": [
+        "OpenImageIO"
+      ]
+    },
+    "exr": {
+      "adapter": "packages",
+      "wheels": [
+        "OpenEXR"
+      ]
+    },
+    "color": {
+      "adapter": "packages",
+      "wheels": [
+        "opencolorio"
+      ]
+    },
+    "materials": {
+      "adapter": "packages",
+      "wheels": [
+        "MaterialX"
+      ]
+    },
+    "timeline": {
+      "adapter": "wheelFallback",
+      "wheels": [
+        "opentimelineio"
+      ],
+      "alternate": "otio-intel-retry.lock"
+    },
+    "lighting": {
+      "adapter": "packages",
+      "wheels": [
+        "mitsuba",
+        "drjit"
+      ],
+      "conda": [
+        "libllvm18"
+      ]
+    },
+    "denoise": {
+      "adapter": "packages",
+      "conda": [
+        "libopenimagedenoise"
+      ],
+      "library": "oidn_native"
+    },
+    "physics": {
+      "adapter": "packages",
+      "conda": [
+        "bullet-cpp",
+        "pybullet"
+      ]
+    },
+    "topology": {
+      "adapter": "packages",
+      "conda": [
+        "openmesh-python"
+      ]
+    },
+    "geometry": {
+      "adapter": "geometry",
+      "sources": [
+        "cpp/film_geometry.cpp",
+        "cpp/CMakeLists.txt",
+        "build_geometry.py"
+      ]
+    },
+    "volumes": {
+      "adapter": "packages",
+      "conda": [
+        "openvdb"
+      ]
+    },
+    "host": {
+      "adapter": "host",
+      "requires": [
+        "images"
+      ]
+    },
+    "renderer": {
+      "adapter": "standalone",
+      "requires": [
+        "exr"
+      ],
+      "sources": [
+        "cycles-intel.lock",
+        "install-cycles.sh",
+        "cpp/cycles/openvdb-xml.patch"
+      ]
+    }
+  },
+  "engines": {
+    "OpenImageIO": {
+      "component": "images",
+      "probe": "image_io",
+      "module": "OpenImageIO"
+    },
+    "OpenEXR": {
+      "component": "exr",
+      "probe": "exr",
+      "module": "OpenEXR"
+    },
+    "OpenColorIO": {
+      "component": "color",
+      "probe": "color",
+      "module": "PyOpenColorIO"
+    },
+    "MaterialX": {
+      "component": "materials",
+      "probe": "material",
+      "module": "MaterialX"
+    },
+    "OpenTimelineIO": {
+      "component": "timeline",
+      "probe": "timeline",
+      "module": "opentimelineio"
+    },
+    "Mitsuba": {
+      "component": "lighting",
+      "probe": "lighting",
+      "module": "mitsuba"
+    },
+    "OIDN": {
+      "component": "denoise",
+      "probe": "denoise",
+      "module": "oidn"
+    },
+    "Bullet": {
+      "component": "physics",
+      "probe": "physics",
+      "module": "pybullet"
+    },
+    "OpenMesh": {
+      "component": "topology",
+      "probe": "topology",
+      "module": "openmesh"
+    },
+    "OpenSubdiv": {
+      "component": "geometry",
+      "probe": "subdivision",
+      "version": "3.6.0"
+    },
+    "Ozz Animation": {
+      "component": "geometry",
+      "probe": "blend",
+      "version": "0.16.0"
+    },
+    "OpenVDB": {
+      "component": "volumes",
+      "probe": "volume",
+      "provider": "openvdb_runtime"
+    },
+    "Cycles": {
+      "component": "host",
+      "probe": "host",
+      "provider": "cycles_runtime"
+    },
+    "Cycles Standalone": {
+      "component": "renderer",
+      "probe": "standalone",
+      "provider": "cycles_standalone"
+    }
+  },
+  "prerequisites": {
+    "numpy": {
+      "wheels": [
+        "numpy"
+      ]
+    }
+  }
+}

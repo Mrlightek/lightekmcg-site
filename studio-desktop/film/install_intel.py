@@ -16,6 +16,7 @@ import time
 from build_geometry import download
 from managed import ROOT, CURRENT, HOST, configure
 from verify_runtime import ENGINES, verify
+from film.engine_registry import REGISTRY, COMPONENTS, ORDER, TOOLS, plan
 
 HERE = Path(__file__).resolve().parent
 CACHE = ROOT / "cache"
@@ -25,7 +26,7 @@ def run(*cmd, **kw):
     subprocess.run(list(map(str,cmd)), check=True, **kw)
 
 
-def environment(prefix, lock):
+def package_tool():
     tool = CACHE / "micromamba"
     archive = download("https://conda.anaconda.org/conda-forge/osx-64/micromamba-2.4.0-1.tar.bz2",
                        CACHE/"micromamba-2.4.0-1.tar.bz2",
@@ -33,12 +34,16 @@ def environment(prefix, lock):
     with tarfile.open(archive) as t, tool.open("wb") as dst:
         shutil.copyfileobj(t.extractfile("bin/micromamba"), dst)
     tool.chmod(0o755)
-    run(tool, "create","--no-rc","--yes","--root-prefix",CACHE/"packages",
+    return tool
+
+
+def environment(prefix, lock):
+    run(package_tool(), "create","--no-rc","--yes","--root-prefix",CACHE/"packages",
         "--prefix",prefix,"--file",HERE/lock)
 
 
-def hosted(prefix):
-    if (Path("/Applications")/HOST).is_file():
+def hosted(prefix, force=False):
+    if not force and (Path("/Applications")/HOST).is_file():
         return
     name = "blender-3.6.23-macos-x64.dmg"
     dmg = download("https://download.blender.org/release/Blender3.6/"+name,CACHE/name,
@@ -48,7 +53,11 @@ def hosted(prefix):
         try:
             app = next(Path(mount).glob("*.app"))
             run("codesign","--verify","--strict",app)
-            run("ditto",app,prefix/"Blender.app")
+            target = prefix/"Blender.app"
+            if force and target.is_dir():
+                shutil.rmtree(target)
+            run("ditto",app,target)
+            os.environ["LIGHTEK_CYCLES_HOST"] = str(prefix/HOST)
         finally:
             run("hdiutil","detach",mount)
 
@@ -77,34 +86,21 @@ def standalone(prefix, reuse=False):
         "-DCMAKE_BUILD_RPATH="+str(libs/"lib"),env=env)
 
 
-def check_timeline(python):
-    # Only change an unactivated candidate. A native crash must not kill setup.
-    engine = "OpenTimelineIO"
-    if verify(python, (engine,))[engine]["verified"]:
-        return
-    print("OpenTimelineIO 0.17 failed. Testing pinned Intel 0.16.0.", flush=True)
-    run(python, "-m", "pip", "install", "--isolated", "--only-binary=:all:",
-        "--no-deps", "--require-hashes", "-r", HERE/"otio-intel-retry.lock")
-    run(python, "-m", "pip", "check")
-    if not verify(python, (engine,))[engine]["verified"]:
-        raise RuntimeError("Both Intel OpenTimelineIO builds failed the timeline round trip")
-
-
 def install(prefix):
     environment(prefix, "intel.lock")
     python = prefix/"bin/python"
     run(python,"-m","pip","install","--isolated","--only-binary=:all:",
         "--require-hashes","-r",HERE/"wheels-intel.lock")
     run(python,"-m","pip","check")
-    check_timeline(python)
-    for label,action in [
-        ("Geometry", lambda p: run(python,"-c","from build_geometry import build,Path;import sys;build(*map(Path,sys.argv[1:]))",p,CACHE,cwd=HERE)),
-        ("Hosted Cycles", hosted), ("Standalone Cycles", standalone)]:
-        print("Setting up",label,flush=True)
-        try:
-            action(prefix)
-        except Exception as e:
-            print(label,"setup failed",e,file=sys.stderr)
+    for key in ORDER:
+        recipe = COMPONENTS[key]
+        action = BUILDERS.get(recipe["adapter"])
+        if action:
+            print("Setting up",key,flush=True)
+            try:
+                action(prefix, False)
+            except Exception as e:
+                print(key,"setup failed",e,file=sys.stderr)
 
 
 def media(prefix):
@@ -128,10 +124,7 @@ def runtime_key():
 
 
 def resume_candidate(key, active):
-    compatible = {key}
-    if key == "344f8507f0a05aeb":
-        # Pre-component-key Intel builds. The older SDK lacks only the fmt headers.
-        compatible.update({"607fee525d568516", "e99a68ff4b0cdd58"})
+    compatible = {key, *REGISTRY["compatibleRecipes"].get(key, [])}
     choices = []
     for report in ROOT.glob("*-*/runtime/verification.json"):
         prefix = report.parent
@@ -140,16 +133,16 @@ def resume_candidate(key, active):
             continue
         try:
             record = json.loads(report.read_text())
-            if (record.get("architecture") != "x86_64" or record.get("recipe") not in compatible
+            if (record.get("architecture") != REGISTRY["profile"]["machine"] or record.get("recipe") not in compatible
                     or prefix.parent.name.split("-")[0] not in compatible):
                 continue
             results = record["engines"]
             if set(results) != set(ENGINES):
                 continue
             failed = {n for n in ENGINES if results[n]["verified"] is not True}
-            if prefix.resolve() == active and not failed:
+            if prefix.resolve() == active:
                 return active, set()
-            if prefix.resolve() != active and failed and failed <= {"OpenTimelineIO", "Cycles Standalone"}:
+            if failed:
                 choices.append((report.stat().st_mtime_ns, prefix, failed))
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
             continue
@@ -172,26 +165,162 @@ def repair_sdk(prefix):
         print("Reused local fmt headers in the Cycles SDK.", flush=True)
 
 
-def resume(prefix, failed):
-    print("Resuming", prefix, "— retrying", ", ".join(sorted(failed)), flush=True)
-    for name in (n for n in ENGINES if n in failed):
+def geometry(prefix, retry):
+    run(prefix/"bin/python","-c",
+        "from build_geometry import build,Path;import sys;build(*map(Path,sys.argv[1:]))",
+        prefix,CACHE,cwd=HERE)
+
+
+def renderer(prefix, retry):
+    sdk = prefix.parent/"cycles-sdk"
+    reuse = (sdk/"include/OpenImageIO/paramlist.h").is_file()
+    if reuse:
+        repair_sdk(prefix)
+    standalone(prefix, reuse=reuse)
+
+
+BUILDERS = {"geometry":geometry, "host":hosted, "standalone":renderer}
+
+
+def locked_lines(recipe):
+    wheels = {line.split("==")[0].lower():line for line in (HERE/"wheels-intel.lock").read_text().splitlines()}
+    packages = {line.split("/")[-1].rsplit("-",2)[0]:line for line in
+                (HERE/"intel.lock").read_text().splitlines()[1:]}
+    return ([wheels[n.lower()] for n in recipe.get("wheels",[])],
+            [packages[n] for n in recipe.get("conda",[])])
+
+
+def packages(prefix, recipe):
+    wheels, conda = locked_lines(recipe)
+    with tempfile.TemporaryDirectory() as tmp:
+        if conda:
+            lock = Path(tmp)/"repair.lock"
+            lock.write_text("@EXPLICIT\n"+"\n".join(conda)+"\n")
+            run(package_tool(),"install","--no-rc","--yes","--force-reinstall","--no-deps",
+                "--root-prefix",CACHE/"packages","--prefix",prefix,"--file",lock)
+        if wheels:
+            lock = Path(tmp)/"repair.txt"
+            lock.write_text("\n".join(wheels)+"\n")
+            install_wheels(prefix/"bin/python",lock)
+
+
+def install_wheels(python, lock):
+    run(python,"-m","pip","install","--isolated","--only-binary=:all:",
+        "--no-deps","--force-reinstall","--require-hashes","-r",lock)
+    run(python,"-m","pip","check")
+
+
+def retry_wheel(python, engine, recipe):
+    if verify(python, (engine,))[engine]["verified"]:
+        return
+    print(engine,"failed. Testing pinned alternate.",flush=True)
+    install_wheels(python,HERE/recipe["alternate"])
+    if not verify(python, (engine,))[engine]["verified"]:
+        raise RuntimeError(engine+" alternate failed verification")
+
+
+def shared_dependencies(prefix):
+    repaired = []
+    for key, recipe in REGISTRY["prerequisites"].items():
+        probe = [prefix/"bin/python", "-c", "import importlib,sys; importlib.import_module(sys.argv[1])", key]
         try:
-            if name == "OpenTimelineIO":
-                check_timeline(prefix/"bin/python")
-            elif name == "Cycles Standalone":
-                # A previous retry may have finished before the report was saved.
-                if (prefix/"cycles/cycles").is_file():
-                    configure(prefix)
-                    if verify(prefix/"bin/python", (name,))[name]["verified"]:
-                        continue
-                repair_sdk(prefix)
-                standalone(prefix, reuse=True)
+            subprocess.run(probe, check=True, timeout=30)
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            print("Repairing shared dependency",key,flush=True)
+            packages(prefix,recipe)
+            subprocess.run(probe, check=True, timeout=30)
+            repaired.append(dict(component=key, adapter="packages", recheck=list(ENGINES)))
+    return repaired
+
+
+def component_versions(prefix):
+    # Record installed package versions without loading native code in the installer.
+    records = {}
+    for meta in (prefix/"conda-meta").glob("*.json"):
+        try:
+            item = json.loads(meta.read_text())
+            records[item["name"]] = item["version"]
+        except (KeyError, ValueError, OSError, TypeError):
+            continue
+    wheels = {}
+    for meta in (prefix/"lib").glob("python*/site-packages/*.dist-info/METADATA"):
+        try:
+            with meta.open(errors="replace") as f:
+                fields = {}
+                for line in f:
+                    if line.startswith(("Name: ", "Version: ")):
+                        k,v = line.strip().split(": ",1)
+                        fields[k]=v
+                    if len(fields)==2:
+                        wheels[fields["Name"].lower()] = fields["Version"]
+                        break
+        except (OSError,ValueError):
+            continue
+    result = {}
+    for key,recipe in COMPONENTS.items():
+        pinned = {n:records.get(n) for n in recipe.get("conda",[])}
+        pinned.update({n:wheels.get(n.lower()) for n in recipe.get("wheels",[])})
+        sources = {n:hashlib.sha256((HERE/n).read_bytes()).hexdigest() for n in recipe.get("sources",[])}
+        result[key] = dict(installed=pinned, recipeSources=sources)
+    return result
+
+
+def repair(prefix, failed):
+    steps = plan(failed)
+    attempted = list(shared_dependencies(prefix))
+    for step in steps:
+        key = step["component"]
+        recipe = COMPONENTS[key]
+        adapter = recipe["adapter"]
+        print("Repairing",key,step["failed"],flush=True)
+        try:
+            if any(name in previous["recheck"] for previous in attempted for name in step["failed"]):
+                configure(prefix)
+                if all(r["verified"] for r in verify(prefix/"bin/python",step["failed"]).values()):
+                    continue
+            attempted.append(step)
+            if adapter == "packages":
+                packages(prefix,recipe)
+            elif adapter == "wheelFallback":
+                retry_wheel(prefix/"bin/python",step["failed"][0],recipe)
+            else:
+                BUILDERS[adapter](prefix,True)
         except Exception as exc:
-            print(name, "repair failed:", exc, file=sys.stderr, flush=True)
+            step["error"] = str(exc)[-500:]
+            print(key,"repair failed:",exc,file=sys.stderr,flush=True)
+    return attempted
+
+
+def save_report(path, data):
+    pending = path.with_suffix(".tmp")
+    pending.write_text(json.dumps(data,indent=2))
+    pending.replace(path)
+
+
+def snapshot(prefix):
+    # Conda embeds absolute paths. Preserve those paths when reverting a repair.
+    backup = prefix.parent/"runtime.rollback"
+    with tempfile.TemporaryDirectory(dir=prefix.parent) as tmp:
+        copy = Path(tmp)/"snapshot"
+        try:
+            run("/bin/cp","-cR",prefix,copy,stderr=subprocess.PIPE)
+        except subprocess.CalledProcessError:
+            if copy.exists():
+                shutil.rmtree(copy)
+            shutil.copytree(prefix,copy,symlinks=True)
+        copy.rename(backup)
+
+
+def restore(prefix):
+    backup = prefix.parent/"runtime.rollback"
+    if backup.is_dir() and not backup.is_symlink():
+        if prefix.exists():
+            prefix.rename(prefix.parent/("failed-"+str(time.time_ns())))
+        backup.rename(prefix)
 
 
 def main(args):
-    if sys.platform != "darwin" or platform.machine() != "x86_64":
+    if sys.platform != "darwin" or platform.machine() != REGISTRY["profile"]["machine"]:
         raise SystemExit("This dependency profile requires an Intel Mac.")
     for key in ("PYTHONHOME","PYTHONPATH","VIRTUAL_ENV","LIGHTEK_FILM_PYTHON",
                 "LIGHTEK_OPENVDB_PYTHON","LIGHTEK_FILM_GEOMETRY","LIGHTEK_CYCLES_BINARY","LIGHTEK_CYCLES_HOST","DRJIT_LIBLLVM_PATH"):
@@ -199,6 +328,8 @@ def main(args):
     os.environ.update(PYTHONNOUSERSITE="1", MACOSX_DEPLOYMENT_TARGET="11.0", OPENBLAS_NUM_THREADS="1")
     key = runtime_key()
     old = CURRENT.resolve()
+    if CURRENT.is_symlink() and old.parent.parent == ROOT.resolve() and old.name == "runtime":
+        restore(old)
     prefix, failed = (None, set()) if args.repair else resume_candidate(key, old)
     fresh = prefix is None
     if fresh:
@@ -207,33 +338,45 @@ def main(args):
     os.environ["PATH"] = str(prefix/"bin")+os.pathsep+os.environ["PATH"]
     if fresh:
         install(prefix)
-    elif failed:
-        resume(prefix, failed)
     configure(prefix)
-    media(prefix)
-    checks = verify(prefix/"bin/python")
-    passed = {n for n,v in checks.items() if v["verified"]}
-    report = prefix/"verification.json"
-    pending = report.with_suffix(".tmp")
-    pending.write_text(json.dumps(dict(engines=checks,os=platform.platform(),macOS=platform.mac_ver()[0],architecture=platform.machine(),recipe=key,time=time.time()),indent=2))
-    pending.replace(report)
-    print(f"{len(passed)}/{len(ENGINES)} verified. Report at {report}",flush=True)
-    if (failed or getattr(args, "strict", False)) and passed != set(ENGINES):
-        raise SystemExit("Strict film setup failed. No new runtime activated.")
-    if new:
-        prior = old/"verification.json"
-        if prior.exists():
-            previous = json.loads(prior.read_text())["engines"]
-            if any(v["verified"] and k not in passed for k,v in previous.items()):
-                raise SystemExit("Keeping previous runtime because an engine regressed.")
-        if not set(ENGINES[:6]).issubset(passed):
-            raise SystemExit("Core engine test failed. Runtime was not activated.")
-        link = ROOT/"current.pending"
-        link.unlink(missing_ok=True)
-        link.symlink_to(prefix)
-        link.replace(CURRENT)
-    if len(passed) != len(ENGINES):
-        raise SystemExit("Incomplete film setup. See failures above and rebuild with --repair-film.")
+    steps = []
+    checks = None
+    if not failed:
+        checks = verify(prefix/"bin/python")
+        failed = {n for n in ENGINES if not checks[n]["verified"]}
+    rollback = bool(failed and not new)
+    if rollback:
+        snapshot(prefix)
+    try:
+        if failed:
+            steps = repair(prefix,failed)
+            configure(prefix)
+            checks = verify(prefix/"bin/python")
+        passed = {n for n,v in checks.items() if v["verified"]}
+        data = dict(engines=checks,os=platform.platform(),macOS=platform.mac_ver()[0],
+                    architecture=platform.machine(),recipe=key,time=time.time(),repairs=steps,
+                    components=component_versions(prefix))
+        report = prefix/"verification.json"
+        save_report(report,data)
+        save_report(ROOT/"last-attempt.json",data)
+        print(f"{len(passed)}/{len(ENGINES)} verified. Report at {ROOT/'last-attempt.json'}",flush=True)
+        if passed != set(ENGINES):
+            raise SystemExit("Strict film setup failed. No new runtime activated.")
+        media(prefix)
+        if new:
+            link = ROOT/"current.pending"
+            link.unlink(missing_ok=True)
+            link.symlink_to(prefix)
+            link.replace(CURRENT)
+    except BaseException:
+        if rollback:
+            restore(prefix)
+        raise
+    if rollback:
+        backup = prefix.parent/"runtime.rollback"
+        retired = backup.with_name("retired-"+str(time.time_ns()))
+        backup.rename(retired)
+        shutil.rmtree(retired)
 
 
 if __name__ == "__main__":

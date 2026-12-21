@@ -107,7 +107,10 @@ def action(engine,request):
             if not VERIFY_LOCK.acquire(blocking=False):
                 raise ValueError("Film verification is already running.")
             try:
-                return {"engines":verify(command()[0])}
+                from film.engine_registry import plan
+                checks = verify(command()[0])
+                failed = [n for n,r in checks.items() if not r["verified"]]
+                return {"engines":checks,"repairPlan":plan(failed)}
             finally:
                 VERIFY_LOCK.release()
         r=subprocess.run(command()+["--inventory"],capture_output=True,text=True,timeout=30)

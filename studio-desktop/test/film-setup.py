@@ -59,10 +59,10 @@ python3() { echo "$@"; return "$status"; }
         for sequence in ([True], [False,True], [False,False]):
             with patch.object(install_intel,"verify",side_effect=list(map(response,sequence))), patch.object(install_intel,"run") as run:
                 if sequence[-1]:
-                    install_intel.check_timeline("python")
+                    install_intel.retry_wheel("python","OpenTimelineIO",install_intel.COMPONENTS["timeline"])
                 else:
                     with self.assertRaises(RuntimeError):
-                        install_intel.check_timeline("python")
+                        install_intel.retry_wheel("python","OpenTimelineIO",install_intel.COMPONENTS["timeline"])
                 self.assertEqual(run.call_count,0 if sequence[0] else 2)
                 if run.called:
                     self.assertIn("--require-hashes",run.call_args_list[0].args)
@@ -124,6 +124,7 @@ python3() { echo "$@"; return "$status"; }
             stack.enter_context(patch.object(sys,"platform","darwin"))
             stack.enter_context(patch.object(install_intel.platform,"machine",return_value="x86_64"))
             stack.enter_context(patch.multiple(install_intel, ROOT=root, CURRENT=current, media=lambda _:None))
+            stack.enter_context(patch.object(install_intel,"shared_dependencies",return_value=[]))
             build = stack.enter_context(patch.object(install_intel,"install",side_effect=AssertionError))
             sdk = stack.enter_context(patch.object(install_intel,"environment",side_effect=AssertionError))
             run = stack.enter_context(patch.object(install_intel,"run"))
@@ -154,6 +155,100 @@ python3() { echo "$@"; return "$status"; }
             build.assert_not_called()
             sdk.assert_not_called()
 
+    def test_all_recovery_routes(self):
+        from film import engine_registry as registry
+        self.assertEqual(len(registry.ENGINES),14)
+        with tempfile.TemporaryDirectory() as folder, contextlib.ExitStack() as stack:
+            p=Path(folder)
+            stack.enter_context(patch.object(install_intel,"shared_dependencies",return_value=[]))
+            stack.enter_context(patch.object(install_intel,"package_tool",return_value="micromamba"))
+            stack.enter_context(patch.object(install_intel,"verify",side_effect=lambda py,names: {
+                n:dict(verified=False) for n in names}))
+            stack.enter_context(patch.object(install_intel,"retry_wheel"))
+            stack.enter_context(patch.object(install_intel,"BUILDERS",{
+                key:lambda prefix,retry:None for key in install_intel.BUILDERS}))
+            def inspect(*args,**kw):
+                if "--file" in args:
+                    lines=Path(args[-1]).read_text().splitlines()
+                    self.assertEqual(lines[0],"@EXPLICIT")
+                    self.assertIn("--no-deps",args)
+                    self.assertTrue(set(lines[1:]).issubset((ROOT/"film/intel.lock").read_text().splitlines()))
+                if "-r" in args:
+                    self.assertIn("--require-hashes",args)
+                    self.assertTrue(set(Path(args[-1]).read_text().splitlines()).issubset(
+                        (ROOT/"film/wheels-intel.lock").read_text().splitlines()))
+            stack.enter_context(patch.object(install_intel,"run",side_effect=inspect))
+            for name in registry.ENGINES:
+                with self.subTest(engine=name):
+                    steps=install_intel.repair(p,{name})
+                    self.assertEqual(len(steps),1)
+                    self.assertEqual(steps[0]["failed"],[name])
+                    self.assertIn(name,steps[0]["recheck"])
+                    self.assertNotIn("error",steps[0])
+            self.assertEqual(len(install_intel.repair(p,{"Ozz Animation","OpenSubdiv"})),1)
+            self.assertIn("Cycles",registry.plan({"OpenImageIO"})[0]["recheck"])
+            with self.assertRaises(ValueError):
+                registry.order({"a":{"requires":["b"]},"b":{"requires":["a"]}})
+            with self.assertRaises(ValueError):
+                registry.plan(["unknown"])
+
+    def test_recheck_before_dependent_repair(self):
+        with patch.object(install_intel,"shared_dependencies",return_value=[]), \
+             patch.object(install_intel,"packages") as packages, \
+             patch.object(install_intel,"verify",return_value={"Cycles":{"verified":True}}):
+            steps=install_intel.repair(ROOT,{"Cycles","OpenImageIO"})
+            self.assertEqual([s["component"] for s in steps],["images"])
+            packages.assert_called_once()
+
+    def test_active_rollback(self):
+        with tempfile.TemporaryDirectory() as d, contextlib.ExitStack() as stack:
+            root=Path(d).resolve()
+            key=install_intel.runtime_key()
+            prefix=root/(key+"-test")/"runtime"
+            (prefix/"bin").mkdir(parents=True)
+            binary=prefix/"bin/python"
+            binary.write_text("original")
+            current=root/"current"
+            current.symlink_to(prefix)
+            checks={n:{"verified":True} for n in verify_runtime.ENGINES}
+            report=prefix/"verification.json"
+            original=json.dumps(dict(recipe=key,architecture="x86_64",engines=checks))
+            report.write_text(original)
+            checks["Bullet"]["verified"]=False
+            stack.enter_context(patch.dict(os.environ))
+            stack.enter_context(patch.object(sys,"platform","darwin"))
+            stack.enter_context(patch.object(install_intel.platform,"machine",return_value="x86_64"))
+            def mutate(p,failed):
+                self.assertEqual(failed,{"Bullet"})
+                binary.write_text("unverified")
+                return []
+            stack.enter_context(patch.multiple(install_intel, ROOT=root, CURRENT=current,repair=mutate,
+                                              verify=lambda _:checks))
+            with self.assertRaises(SystemExit):
+                install_intel.main(type("Args",(),{"repair":False})())
+            self.assertEqual(binary.read_text(),"original")
+            self.assertEqual(report.read_text(),original)
+            self.assertFalse(json.loads((root/"last-attempt.json").read_text())["engines"]["Bullet"]["verified"])
+
+    def test_local_intelligence(self):
+        import lom_intelligence as li
+        from film import engine_registry as registry
+        with tempfile.TemporaryDirectory() as folder, patch.object(managed,"ROOT",Path(folder)):
+            checks={n:dict(verified=n!="OpenVDB") for n in registry.ENGINES}
+            (Path(folder)/"last-attempt.json").write_text(json.dumps(dict(time=1,engines=checks)))
+            key,kwargs=li.parse("Nevaeh.filmHealth()")
+            ctx={"results":{k:li.HANDLERS[k]({}) for k in li.ACTIVE[key]["requires"]}}
+            result=li.HANDLERS[key](ctx,**kwargs)
+            self.assertEqual(result["lastBuild"]["plan"][0]["component"],"volumes")
+            self.assertEqual(li.ACTIVE[key]["scope"],"localAnalysis")
+            import lom_music_label as label
+            def call(action,**kw):
+                return label.act(dict(action=action,workspace="university",**kw),Path(folder)/"workshop")
+            home = call("toolHome")
+            saved = call("toolRun",revision=home["revision"],program="Nevaeh.filmHealth()")
+            self.assertEqual(saved["result"]["lastBuild"]["failed"],["OpenVDB"])
+            self.assertTrue(saved["run"])
+
     def test_reuse_and_rollback(self):
         def install(prefix):
             (prefix/"bin").mkdir(parents=True)
@@ -175,7 +270,8 @@ python3() { echo "$@"; return "$status"; }
             self.assertEqual(build.call_count,1)
             args.repair=True
             results["OpenMesh"]["verified"]=False
-            with self.assertRaisesRegex(SystemExit,"regressed"):
+            stack.enter_context(patch.object(install_intel,"repair",return_value=[]))
+            with self.assertRaisesRegex(SystemExit,"Strict film setup failed"):
                 install_intel.main(args)
             self.assertEqual(old,(p/"current").resolve())
             args.strict = True

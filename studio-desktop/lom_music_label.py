@@ -48,7 +48,7 @@ def act(request,path=None):
             program=request.get('program')
             lom.require(type(program) is str and len(program)<=4096,'Choose a workshop program')
             selector,_=parse(program)
-            lom.require(selector in ('lmmi.buildCrown','lmmi.toolChain','lmmi.nativeTools','lmmi.filmTool'),'Choose a workshop program')
+            lom.require(selector in ('lmmi.buildCrown','lmmi.toolChain','lmmi.nativeTools','lmmi.filmTool','nevaeh.filmHealth'),'Choose a workshop program')
             return engine.action(dict(action='intelligenceRun',program=program,project=key,revision=request.get('revision')))
         steps=request.get('steps',[])
         lom.require(type(steps) is list and len(json.dumps(steps))<64000,'Invalid tool chain')

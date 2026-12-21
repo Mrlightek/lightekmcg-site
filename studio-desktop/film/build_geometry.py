@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import subprocess
 import tarfile
+import shutil
 import tempfile
 
 HERE=Path(__file__).resolve().parent
@@ -37,11 +38,25 @@ def build(prefix,cache):
                         '-DCMAKE_PREFIX_PATH='+str(prefix),*options],check=True)
         subprocess.run(['cmake','--build',str(build_dir),'--parallel',os.getenv('LIGHTEK_BUILD_JOBS','2')],check=True)
         subprocess.run(['cmake','--install',str(build_dir)],check=True)
-    with tempfile.TemporaryDirectory() as folder:
-        temp=Path(folder)
-        for repo,tag,sha,opts in SOURCES:
-            archive=download('https://codeload.github.com/'+repo+'/tar.gz/refs/tags/'+tag,cache/(tag+'.tgz'),sha)
-            dest=temp/tag
-            with tarfile.open(archive) as t:t.extractall(dest,filter='data')
-            compile_one(next(dest.iterdir()),temp/('build-'+tag),opts)
-        compile_one(HERE/'cpp',temp/'helper',[])
+    # CMake caches absolute paths. Stage sources at a stable path outside the temporary app.
+    fingerprint = hashlib.sha256(Path(__file__).read_bytes())
+    for file in ("CMakeLists.txt", "film_geometry.cpp"):
+        fingerprint.update((HERE/"cpp"/file).read_bytes())
+    temp = prefix.parent/"geometry-build"/fingerprint.hexdigest()[:16]
+    temp.mkdir(parents=True,exist_ok=True)
+    for repo,tag,sha,opts in SOURCES:
+        archive=download('https://codeload.github.com/'+repo+'/tar.gz/refs/tags/'+tag,cache/(tag+'.tgz'),sha)
+        dest=temp/tag
+        if not dest.exists():
+            with tempfile.TemporaryDirectory(dir=temp) as folder:
+                with tarfile.open(archive) as t:
+                    t.extractall(Path(folder)/"src",filter="data")
+                (Path(folder)/"src").rename(dest)
+        compile_one(next(dest.iterdir()),temp/('build-'+tag),opts)
+    source = temp/"cpp"
+    source.mkdir(exist_ok=True)
+    for file in ("CMakeLists.txt", "film_geometry.cpp"):
+        target = source/file
+        if not target.exists() or target.read_bytes() != (HERE/"cpp"/file).read_bytes():
+            shutil.copyfile(HERE/"cpp"/file,target)
+    compile_one(source,temp/'helper',[])

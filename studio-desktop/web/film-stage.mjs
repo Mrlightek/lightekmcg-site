@@ -116,10 +116,11 @@ export function mountFilmStage({host,send,record,document:doc,flush,open,current
     verifyButton.disabled=true;
     message.textContent='Running CPU renders, file round trips, motion and geometry checks…';
     try {
-      const {engines}=await send({action:'filmInventory',verify:true});
+      const {engines,repairPlan=[]}=await send({action:'filmInventory',verify:true});
       const results=Object.entries(engines);
       const failed=results.filter(([,v])=>!v.verified);
       message.textContent=[(results.length-failed.length)+'/'+results.length+' passed',
+        ...repairPlan.map(step=>'Next Intel build checks '+step.failed.join(', ')+'. Recheck '+step.recheck.join(', ')),
         ...failed.map(([k,v])=>k+' — '+v.reason)].join(' · ');
     } finally {verifyButton.disabled=false;}
   });

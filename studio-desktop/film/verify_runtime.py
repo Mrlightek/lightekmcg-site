@@ -8,9 +8,7 @@ import tempfile
 
 HERE = Path(__file__).resolve()
 sys.path.insert(0, str(HERE.parents[1]))
-ENGINES = ("OpenImageIO", "OpenEXR", "OpenColorIO", "MaterialX", "OpenTimelineIO",
-           "Mitsuba", "OIDN", "Bullet", "OpenMesh", "OpenSubdiv", "Ozz Animation",
-           "OpenVDB", "Cycles", "Cycles Standalone")
+from film.engine_registry import ENGINES, TOOLS
 
 
 def exercise(name, root):
@@ -19,28 +17,33 @@ def exercise(name, root):
     rgb = np.random.default_rng(9).random((64, 64, 3), dtype=np.float32)
     png = str(root / "test.png")
     exr = str(root / "test.exr")
-    if name == "OpenImageIO":
+
+    def probe_image_io():
         import OpenImageIO as io
         im = io.ImageOutput.create(png)
         a = (255 * rgb).astype(np.uint8)
         return (im.open(png, io.ImageSpec(64, 64, 3, io.UINT8)) and im.write_image(a)
                 and im.close() and np.array_equal(io.ImageBuf(png).get_pixels(io.UINT8), a))
-    if name == "OpenEXR":
+
+    def probe_exr():
         import OpenEXR as io
         io.File({}, {"RGB": rgb}).write(exr)
         return np.array_equal(io.File(exr).channels()["RGB"].pixels, rgb)
-    if name == "OpenColorIO":
+
+    def probe_color():
         import PyOpenColorIO as oc
         proc = oc.Config.CreateRaw().getProcessor(oc.ExponentTransform(value=[2,2,2,1]))
         return np.allclose(proc.getDefaultCPUProcessor().applyRGB([.5]*3), .25, atol=1e-5)
-    if name == "MaterialX":
+
+    def probe_material():
         import MaterialX as mx
         m = dict(id="test", color=[.2,.3,.4], roughness=.4, metalness=.5)
         worker.material_document(dict(filmMaterials=[m]), {}, root, mx)
         doc = mx.createDocument()
         mx.readFromXmlFile(doc, str(root / "materials.mtlx"))
         return np.isclose(doc.getNode("surface_test").getInputValue("metalness"), .5)
-    if name == "OpenTimelineIO":
+
+    def probe_timeline():
         import opentimelineio as ot
         from importlib.metadata import version
         print("OpenTimelineIO", version("opentimelineio"), flush=True)
@@ -57,14 +60,16 @@ def exercise(name, root):
         item = restored.tracks[0][0]
         return (item.name == "frame" and item.media_reference.target_url == "master.mp4"
                 and item.source_range.duration == span.duration)
-    if name == "Mitsuba":
+
+    def probe_lighting():
         import mitsuba as mi
         mi.set_variant("llvm_ad_rgb")
         scene = mi.load_dict(dict(type="scene", integrator=dict(type="path"), env=dict(type="constant"),
                                   sensor=dict(type="perspective",film=dict(type="hdrfilm",width=8,height=8))))
         a = np.array(mi.render(scene, spp=1))
         return np.isfinite(a).all() and a.mean() > 0
-    if name == "OIDN":
+
+    def probe_denoise():
         dn = worker.denoiser(np)
         if not dn:
             raise RuntimeError("OIDN CPU library missing")
@@ -73,25 +78,31 @@ def exercise(name, root):
             return np.isfinite(a).all() and a.mean() > 0 and not np.array_equal(a, rgb)
         finally:
             dn[1]()
-    if name == "Bullet":
+
+    def probe_physics():
         cube = dict(shape="cube", position=[0,2,0], rotation=[0]*3, size=[1]*3)
         keys = ops.physics(dict(object=cube, duration=2))["keys"]
         return abs(keys[-1]["position"][1] - .5) < .02
-    if name == "OpenMesh":
+
+    def probe_topology():
         m = ops.mesh(b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n")
         return (m["vertices"], m["edges"], m["faces"]) == (3,3,1)
-    if name == "OpenSubdiv":
+
+    def probe_subdivision():
         obj = ops.native("subdivide", "4 1 1\n0 0 0\n1 0 0\n1 1 0\n0 1 0\n4 0 1 2 3\n")
         rows = [s.split()[0] for s in obj.splitlines() if s.strip()]
         return rows.count("v") == 9 and rows.count("f") == 4
-    if name == "Ozz Animation":
+
+    def probe_blend():
         a = ops.blend(dict(a=[[0,0,0,0,0,0,1]], b=[[0,1,0,0,0,0,1]], weight=.5))
         return np.isclose(a["poses"][0][1], .5)
-    if name == "OpenVDB":
+
+    def probe_volume():
         from film.openvdb_runtime import run
         r = run(root, dict(resolution=16,seed=1,variation=.25))
         return r["roundTrip"] and r["activeVoxels"] > 0
-    if name == "Cycles":
+
+    def probe_host():
         from film.cycles_runtime import host
         code = """import bpy
 s=bpy.context.scene
@@ -106,7 +117,8 @@ bpy.ops.render.render(write_still=True)""" % png
         subprocess.run([host(), "-b","--factory-startup","--python-exit-code","1","--python-expr",code], check=True)
         import OpenImageIO as io
         return io.ImageBuf(png).get_pixels(io.UINT8)[:,:,:3].std() > 0
-    if name == "Cycles Standalone":
+
+    def probe_standalone():
         from film.cycles_standalone import binary
         import OpenEXR
         xml = root / "scene.xml"
@@ -117,7 +129,8 @@ bpy.ops.render.render(write_still=True)""" % png
         key = next(k for k in channels if k in ("RGB", "RGBA") or k.endswith((".RGB", ".RGBA")))
         a = channels[key].pixels[:,:,:3]
         return np.isfinite(a).all() and a.mean() > 0
-    raise ValueError(name)
+    probes = {k[6:]:v for k,v in locals().items() if k.startswith("probe_")}
+    return probes[TOOLS[name]["probe"]]()
 
 
 def verify(python=sys.executable, engines=ENGINES):

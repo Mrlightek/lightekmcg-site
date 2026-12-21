@@ -21,23 +21,28 @@ def modules():
 
 def inventory():
     import importlib
-    out={}
-    for name,module in (("OpenImageIO","OpenImageIO"),("OpenEXR","OpenEXR"),("OpenColorIO","PyOpenColorIO"),("MaterialX","MaterialX"),("OpenTimelineIO","opentimelineio"),("Mitsuba","mitsuba"),("OIDN","oidn"),("Bullet","pybullet"),("OpenMesh","openmesh")):
+    from film.engine_registry import TOOLS, COMPONENTS
+    out = {}
+    for name, entry in TOOLS.items():
+        recipe = COMPONENTS[entry["component"]]
         try:
-            m=importlib.import_module(module)
-            out[name]={"status":"available","version":str(getattr(m,"__version__",getattr(m,"VERSION_STRING",getattr(m,"oidn_version","unknown"))))}
-        except (ImportError,OSError,RuntimeError) as e:out[name]={"status":"unavailable","reason":str(e)}
-    from film import oidn_native
-    if oidn_native.LIB.is_file():out["OIDN"]={"status":"available","version":"2.x CPU"}
-    geometry=os.environ.get("LIGHTEK_FILM_GEOMETRY") or str(Path.home()/".lightek-studio/film-runtime/bin/ltk-film-geometry")
-    for name,ver in (("OpenSubdiv","3.6.0"),("Ozz Animation","0.16.0")):
-        out[name]={"status":"available" if Path(geometry).is_file() else "unavailable","version":ver,"reason":"Native OpenSubdiv/Ozz executable required"}
-    from film.openvdb_runtime import inventory as vdb_inventory
-    out["OpenVDB"]=vdb_inventory()
-    from film.cycles_runtime import inventory as cycles_inventory
-    out["Cycles"]=cycles_inventory()
-    from film.cycles_standalone import inventory as standalone_inventory
-    out["Cycles Standalone"]=standalone_inventory()
+            if "provider" in entry:
+                out[name] = importlib.import_module("film."+entry["provider"]).inventory()
+            elif recipe["adapter"] == "geometry":
+                binary = Path(os.environ.get("LIGHTEK_FILM_GEOMETRY",
+                              Path.home()/".lightek-studio/film-runtime/bin/ltk-film-geometry"))
+                if not binary.is_file() or not os.access(binary, os.X_OK):
+                    raise RuntimeError("Missing native geometry executable")
+                out[name] = dict(status="available", version=entry["version"])
+            elif "library" in recipe and importlib.import_module("film."+recipe["library"]).LIB.is_file():
+                out[name] = dict(status="available", version="2.x CPU")
+            else:
+                module = importlib.import_module(entry["module"])
+                version = next((getattr(module, k) for k in ("__version__","VERSION_STRING","oidn_version")
+                                if hasattr(module,k)), "unknown")
+                out[name] = dict(status="available", version=str(version))
+        except (ImportError,OSError,RuntimeError) as exc:
+            out[name] = dict(status="unavailable", reason=str(exc))
     return out
 
 def material_document(scene, asset_paths, out, mx):

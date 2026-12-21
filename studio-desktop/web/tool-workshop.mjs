@@ -62,7 +62,7 @@ export function openTools({host,call,guide,film,add,close}){
  <div class="row"><label>Component <select data-feature></select></label><span data-offset></span><button data-reset-part>Reset component</button></div>
  <p>The portrait is built from curves, shaded surfaces and seeded curls. The reference is displayed separately. Add character installs the visible upper body as a layered rig. The hall stays in the portrait.</p></div>
  <div data-page="native" hidden><h2>Studio libraries</h2><p>Test the local film runtime on this computer. Some tools require optional packages.</p>
- <button data-inventory>Check installation</button><div data-engines></div><div data-modules></div></div>
+ <button data-inventory>Check installation</button> <button data-health>Ask Nevaeh about repairs</button><div data-engines></div><div data-modules></div></div>
  <dialog style="width:min(1000px,90vw);background:#101c2d;color:white;border:1px solid #425470;border-radius:10px"><button data-dismiss>Close tutorial</button><h3 data-lesson></h3><video controls playsinline></video><p data-task></p></dialog>`;
  host.append(panel);
  const q=s=>panel.querySelector(s),all=s=>panel.querySelectorAll(s),say=s=>q('[role=status]').textContent=s;
@@ -232,6 +232,22 @@ export function openTools({host,call,guide,film,add,close}){
  q('[data-store]').onclick=safe(async()=>{await call('toolSave',{portrait:controls});film.crownPortrait=controls;say('Saved Crown in LOM.');});
  q('[data-place]').onclick=safe(async()=>{if(!add)throw Error('Open a Studio composition first');const {rig,art}=crownStudio(controls,true);await add({rig,art},'Crown');panel.remove();close();});
  q('[data-download]').onclick=()=>{const a=document.createElement('a');a.href=preview.frame.toDataURL();a.download='Crown.png';a.click();};
+ q('[data-health]').onclick=safe(async()=>{
+  const {result}=await call('toolRun',{program:'Nevaeh.filmHealth()'});
+  const {lastBuild,host}=result;
+  const lines=[host.system+' '+host.architecture+' · '+(host.freeBytes/1073741824).toFixed(1)+' GiB free'];
+  if(lastBuild.status==='untested')lines.push('No saved engine check yet.');
+  else {
+   lines.push('Last build · '+new Date(lastBuild.time*1000).toLocaleString()+' · '+
+    (lastBuild.total-lastBuild.failed.length)+'/'+lastBuild.total+' engines passed');
+   for(const step of lastBuild.plan)lines.push('Repair '+step.failed.join(', ')+'. Recheck '+step.recheck.join(', ')+'.');
+  }
+  if(result.automaticRepair)lines.push('Quit Studio and run the normal source build to attempt repairs.');
+  else if(!host.compatible)lines.push('Automatic installation requires the Intel Mac profile.');
+  q('[data-engines]').replaceChildren(...lines.map(line=>{
+   const p=document.createElement('p');p.textContent=line;return p;
+  }));
+ });
  q('[data-inventory]').onclick=safe(async()=>{
   const {result}=await call('toolRun',{program:'Nevaeh.lmmi.nativeTools()'});
   if(!result.engines)throw Error(result.reason);

@@ -178,6 +178,27 @@ def tool_chain(ctx,tools):
     return sample_chain(tools)
 
 
+@capability('lsi.filmHost', 'Check local architecture, OS and free space against the film profile.')
+def film_host(ctx):
+    from film.engine_registry import machine
+    return machine()
+
+
+@capability('lti.filmRecovery', 'Read the last installer report and calculate the dependency repair order.')
+def film_recovery(ctx):
+    from film.engine_registry import diagnostics
+    return diagnostics()
+
+
+@capability('nevaeh.filmHealth', 'Explain the last film build and local recovery options.',
+            requires=('lsi.filmHost','lti.filmRecovery'))
+def film_health(ctx):
+    host = ctx['results']['lsi.filmHost']
+    report = ctx['results']['lti.filmRecovery']
+    return dict(host=host, lastBuild=report, automaticRepair=host['compatible'] and bool(report['plan']),
+                nextStep='build' if host['compatible'] and report['status'] != 'verified' else 'verify')
+
+
 @capability('lmmi.nativeTools', 'Probe the installed native film libraries and their actual versions.')
 def native_tools(ctx):
     import film_jobs,subprocess

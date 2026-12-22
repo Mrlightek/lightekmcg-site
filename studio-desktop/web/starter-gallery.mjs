@@ -25,7 +25,7 @@ export function starterGallery({objective,packs,preview,creating,blank,lastObjec
     workflows.map(([key,title,description,path])=>'<button type="button" data-creative="starter-browse" value="'+key+
       '"'+(lastObjective===key?' data-last-workflow':'')+' aria-label="'+escape(title)+'"><span class="workflow-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+
       '"/></svg></span><span><strong>'+escape(title)+'</strong><small>'+escape(description)+'</small></span></button>').join('')+
-    '</div><div class="creative-actions">'+button('Open a project','open')+button('Start from scratch','starter-blank')+'</div></section>';
+    '</div><div class="creative-actions">'+button('Back to Projects','project-home')+button('Start from scratch','starter-blank')+'</div></section>';
   const vault=objective==='musicVideo'?'<div class="starter-create"><h3>Vault to Horizon</h3><p>Build an eight-section Gatekeeper music-video cut from a local stereo master.</p>'+button('Choose song and create video','vault-create')+'</div>':'';
   const label=workflows.find(([id])=>id===objective)?.[1];
   return '<section class="starter-gallery" aria-label="Production packs"><header><div><h2>'+escape(label)+'</h2><p>Production packs</p></div>'+

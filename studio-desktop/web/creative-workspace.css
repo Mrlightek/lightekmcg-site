@@ -331,3 +331,30 @@ body.film-editor:not(.creating) #tabs button.active {border-color:var(--accent)}
 .reset-mode.canvas-mode .portrait-delivery-screen {max-height:54vh}
 .reset-mode.canvas-mode .monitor.portrait-delivery {width:min(100%, 28vh);max-height:50vh}
 .reset-mode.canvas-mode .monitor.portrait-delivery #viewport {max-height:50vh}
+
+/* Project entry and the Film & Television workflow */
+.creative-main[data-view="projects"] .creative-heading {border:0;padding-bottom:0}
+.creative-main[data-view="projects"] .creative-body {padding-top:24px}
+.project-start {display:flex;gap:10px;flex-wrap:wrap}
+.project-start button,.project-recent button {display:flex;align-items:center;gap:10px}
+.project-start button {min-height:46px;padding:10px 17px;border-radius:9px;font-weight:600}
+.project-start [data-creative="new-project"] {background:#95e1ff;color:#081828;border-color:#95e1ff}
+.project-start [data-creative="new-project"]:hover {background:#c4efff}
+.project-start span {font-size:21px;line-height:1}
+.project-start svg,.project-symbol svg {width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}
+.project-recent {margin-top:32px}
+.project-recent h2 {font-size:17px;margin:0 0 12px}
+.project-recent [data-recent-list] {border-top:1px solid #30425b;color:#afbed2;padding:12px 0;font-size:14px}
+.project-recent button[data-creative="resume-project"] {width:100%;background:transparent;border:1px solid transparent;text-align:left;border-radius:8px;padding:11px 9px}
+.project-recent button[data-creative="resume-project"]:hover,.project-recent button:focus-visible {background:#182e46;border-color:#365676}
+.project-recent strong,.project-recent small {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.project-recent strong {font-size:15px;color:#f3f8ff}
+.project-recent small,.project-recent time {font-size:12px;color:#a7bed4}
+.project-recent small {margin-top:4px}
+.project-recent button span:nth-child(2) {min-width:0}
+.project-recent time {margin-left:auto;white-space:nowrap}
+.project-symbol {display:grid;place-items:center;flex:0 0 36px;height:39px;background:#183653;border-radius:7px;color:#9bdcff}
+.film-route {display:flex;gap:6px 13px;list-style:none;flex-wrap:wrap;padding:0;margin:0 0 16px;font-size:12px;color:#9bb3ce}
+.film-route li:first-child {color:#9be3ff;font-weight:700}
+.creative-rail nav[aria-label="Film & Television"] {counter-reset:stage}
+.creative-rail nav[aria-label="Film & Television"] button:before {counter-increment:stage;content:counter(stage);display:inline-block;width:1.6em;color:#87bcd9}

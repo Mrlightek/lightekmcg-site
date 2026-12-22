@@ -1,3 +1,4 @@
+import {blankProject} from './project.mjs';
 import {productionStarters,reusableStarterSequence} from './lmmi-starters.mjs';
 import {starterGallery} from './starter-gallery.mjs';
 import {assembleProduction,continuityCut,recapExcerpt,titleSequence,trailerDraft} from './creative-sequences.mjs';
@@ -16,10 +17,37 @@ const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<'
 const options=(values,selected='')=>values.map(([value,label])=>
   '<option value="'+escape(value)+'"'+(value===selected?' selected':'')+'>'+escape(label)+'</option>').join('');
 const button=(label,key,value='')=>'<button type="button" data-creative="'+key+'" value="'+escape(value)+'">'+label+'</button>';
+const filmSteps=[['Create','Create'],['Story','Write'],['People','Design'],['Performance','Direct'],
+  ['Composition','Edit'],['Review','Review'],['Finish','Deliver']];
+const filmLabel=key=>filmSteps.find(([id])=>id===key)?.[1];
+function homeMarkup(){
+  return '<section class="project-start" aria-label="Project actions">'+
+    '<button type="button" data-creative="new-project"><span aria-hidden="true">＋</span>New Project</button>'+
+    '<button type="button" data-creative="open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19V5h7l2 3h9v11H3zm0 0 3-8h16l-2 8"/></svg>Open Project…</button></section>'+
+    '<section class="project-recent" aria-label="Recent Projects"><h2>Recent Projects</h2>'+
+    '<div data-recent-list aria-live="polite">Loading projects…</div></section>';
+}
+function fillRecents(list,rows){
+  if(!list.isConnected)return;
+  if(!rows?.length){
+    list.textContent=rows?'Your recent projects will appear here.':'Open a project file to continue on this device.';
+    return;
+  }
+  const kind={'Studio.Project':'Scene','Editorial.Sequence':'Sequence','Narrative.Series':'Series'};
+  list.innerHTML=rows.map(row=>{
+    const date=new Date(row.recent);
+    const stamp=Number.isNaN(+date)?'':date.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
+    return '<button type="button" data-creative="resume-project" value="'+escape(row.id)+'">'+
+      '<span class="project-symbol" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5zM14 3v6h5M8 13h8m-8 4h6"/></svg></span>'+
+      '<span><strong>'+escape(row.title)+'</strong><small>'+escape(kind[row.kind])+' · Revision '+escape(row.revision)+'</small></span>'+
+      '<time>'+escape(stamp)+'</time></button>';
+  }).join('');
+}
 const starterStep=project=>!project.productionStarter?'Story':
   ({audio:'Finish',effects:'Finish',environment:'Place'}[project.creator?.objective]??'Story');
 const submit=label=>'<button type="submit" class="accent">'+label+'</button>';
 export function mountCreativeWorkspace(root,studio){
+  let home=true;
   let step='Story', proposal=null, message='', error=false, busy=false, request='', selection=null;
   let production=null,thumbnailObserver=null,compositionObserver=null,placing=null,eventSelection=null,cutReview=null,pan=null;
   let objective='',starterPreview=null,starterCreating=null,starterBlank=false,starterSources=new Map(),lastObjective='',lastPack='';
@@ -28,8 +56,21 @@ export function mountCreativeWorkspace(root,studio){
   const say=(text,failed=false)=>{message=text;error=failed;};
   function controls(project,caps){
     switch(step){
-      case 'Story': return storyCanvasMarkup(project,selection);
-      case 'Composition': return compositionMarkup(proposal?.scene??project,selection,proposal?.affected);
+      case 'Create':return '<form data-decision="project"><input type="hidden" name="objective" value="animation">'+
+        '<label>Project name<input name="title" value="'+escape(project.title)+'" maxlength="100" required></label>'+
+        submit('Save project name')+'</form><form data-decision="delivery-frame"><label>Frame format<select name="shape">'+
+        options([['landscape','Landscape · 16:9'],['portrait','Portrait · 9:16']],project.deliveryFrame??'landscape')+'</select></label>'+
+        submit('Preview frame format')+'</form>'+button('Continue to Write','step','Story');
+      case 'Review':{
+        const missing=dialoguePending(project).length;
+        return '<h2>'+escape(project.title)+'</h2><p>'+project.shots.length+' shots · '+project.lines.length+' lines · '+escape(project.duration)+' seconds</p>'+
+          '<p>'+(!project.lines.length?'No dialogue added.':missing?missing+' lines still need a take.':'All dialogue lines have takes.')+'</p>'+
+          '<div class="creative-actions">'+button('Play scene','play-review')+button('Review performances','step','Performance')+
+          button('Review cut','tools','Sequence')+'</div>'+productionReviewMarkup(project)+button('Continue to Deliver','step','Finish');
+      }
+
+      case 'Story': return (project.creator.objective==='animation'?button('Open screenplay editor','tools','Plan'):'')+storyCanvasMarkup(project,selection);
+      case 'Composition': return (project.creator.objective==='animation'?button('Open timeline and audio tracks','tools','Sequence'):'')+compositionMarkup(proposal?.scene??project,selection,proposal?.affected);
       case 'DNA': return storyDNAMarkup(proposal?.scene??project,eventSelection);
       case 'People': {
         const people=project.actors.filter(actor=>!actor.voiceOnly);
@@ -47,7 +88,7 @@ export function mountCreativeWorkspace(root,studio){
         '</select></label>'+submit('Preview the light')+'</form>'+button('Open set and prop tools','tools','Set');
       case 'Performance': {
         const hasTakes=project.lines.length-dialoguePending(project).length;
-        return (project.creativeCanvas?button('Arrange shots on Story','step','Story'):
+        return (project.creator.objective==='animation'?button('Open camera tools','tools','Camera'):'')+(project.creativeCanvas?button('Arrange shots on Story','step','Story'):
           '<form data-decision="coverage"><label>Scene length in seconds<input type="number" name="seconds" min="5" max="60" value="'+
           (project.timelineEdited?project.duration:30)+'" required></label>'+submit('Preview the shot plan')+'</form>')+
           (project.lines.length?'<p>'+hasTakes+' of '+project.lines.length+' lines have usable takes'+(caps.rhubarb?'.':'. Visible performers need Rhubarb for synchronized lips.')+'</p>'+
@@ -105,7 +146,9 @@ export function mountCreativeWorkspace(root,studio){
     compositionObserver?.disconnect();
     monitor.classList.toggle('placing-person',Boolean(placing)&&step==='People');
     const previousPane=root.querySelector('.creative-main');
-    const view=project.creator?step:starterCreating||starterBlank?'setup':objective||'launcher';
+    const welcome=home&&!project.creator&&!objective&&!starterBlank;
+    const film=project.creator?.objective==='animation';
+    const view=welcome?'projects':project.creator?step:starterCreating||starterBlank?'setup':objective||'launcher';
     const previousTop=!changedProject&&previousPane?.dataset.view===view?previousPane.scrollTop:0;
     const oldBoard=root.querySelector('.story-canvas-scroll');
     const viewport={left:oldBoard?.scrollLeft??0,top:oldBoard?.scrollTop??0};
@@ -120,18 +163,19 @@ export function mountCreativeWorkspace(root,studio){
     layout.classList.toggle('starter-browsing',!project.creator&&Boolean(objective));
     document.getElementById('creative-stage-title').textContent=
       starterPreview?.title??active.find(shot=>shot.id===selection)?.item.name??'Stage';
-    const heading=[...projectViews,...assetViews].find(([value])=>value===step)?.[1]??'Story canvas';
+    const heading=(film&&filmLabel(step))||[...projectViews,...assetViews].find(([value])=>value===step)?.[1]||'Story canvas';
     const nav=(label,views)=>'<nav aria-label="'+label+'">'+views.map(([value,name])=>
       '<button type="button" data-creative="step" value="'+value+'"'+(step===value?' aria-current="page"':'')+'>'+name+'</button>').join('')+'</nav>';
-    root.innerHTML=(project.creator?'<aside class="creative-rail">'+nav('Project',projectViews)+nav('Assets',assetViews)+
+    root.innerHTML=(project.creator?'<aside class="creative-rail">'+(film?nav('Film & Television',filmSteps)+nav('Project tools',[['Place','Places'],['DNA','Universe DNA']]):nav('Project',projectViews)+nav('Assets',assetViews))+
       (project.actors.some(actor=>!actor.voiceOnly)?'<div class="rail-cast">'+project.actors.filter(actor=>!actor.voiceOnly).map(actor=>
         '<button type="button" draggable="true" data-cast-drag="'+escape(actor.id)+'" data-creative="step" value="People">'+
         '<img src="'+escape(actor.art)+'" alt="">'+escape(actor.name)+'</button>').join('')+'</div>':'')+
       (project.procedural?.recipe?'<button type="button" draggable="true" data-place-drag data-creative="step" value="Place">'+
         escape(project.measuredSet?.name??placeChoices[project.procedural.recipe]??'Shared setting')+'</button>':'')+
       '<div class="creative-rail-end">'+button('New production','new-production')+'</div></aside>':'')+
-      '<div class="creative-main" data-view="'+view+'"><header class="creative-heading"><h1>'+(project.creator?heading:'What are you making?')+'</h1></header>'+
-      '<div class="creative-body">'+(project.creator?controls(project,caps):
+      '<div class="creative-main" data-view="'+view+'"><header class="creative-heading"><h1>'+(project.creator?heading:welcome?'Lightek Studio':'New Project')+'</h1></header>'+
+      '<div class="creative-body">'+(project.creator?controls(project,caps):welcome?homeMarkup():
+      (objective==='animation'?'<ol class="film-route" aria-label="Film &amp; Television">'+filmSteps.map(([,name])=>'<li>'+name+'</li>').join('')+'</ol>':'')+
       starterGallery({objective,packs:productionStarters(objective),preview:starterPreview?.key,lastObjective,lastPack,
         creating:starterCreating,blank:starterBlank})) +
       (project.creator?'<details class="creative-nevaeh"'+(request||proposal?.fromNevaeh?' open':'')+
@@ -141,6 +185,12 @@ export function mountCreativeWorkspace(root,studio){
         '<div class="creative-actions">'+button('Apply change','commit')+button('Discard preview','discard')+'</div></section>':'')+
       '<p class="creative-message'+(error?' failure':'')+'" role="status">'+escape(message)+'</p></div></div>';
     root.querySelector('.creative-main').scrollTop=previousTop;
+    if(welcome){
+      const list=root.querySelector('[data-recent-list]');
+      studio.recent().then(rows=>fillRecents(list,rows)).catch(()=>{
+        list.innerHTML='Could not load recent projects. '+button('Retry','project-home');
+      });
+    }
     for(const poster of root.querySelectorAll('[data-pack-poster]')){
       const source=starterSources.get(poster.dataset.packPoster);
       if(source)studio.thumbnail(poster,4*timelineFps,source);
@@ -226,16 +276,22 @@ export function mountCreativeWorkspace(root,studio){
       if(event.target.hasAttribute('data-starter-create')){
         busy=true;
         try{
-          const {project,revision}=studio.context();
-          const requested={objective:objective||'animation',title:form.get('title')};
+          const {revision}=studio.context();
+          const title=String(form.get('title')).trim();
+          if(!title)throw Error('Enter a project name.');
+          if(starterBlank&&!objective){
+            await studio.create(blankProject({title}));
+            return;
+          }
+          const requested={objective,title};
           const command=starterBlank?{kind:'project',...requested}:{kind:'production-pack',...requested,
             pack:starterCreating.key,episode:Number(form.get('episode')??1),source:starterCreating.source?starterSources.get(starterCreating.key):undefined};
-          const change=creativeChange(project,command,studio.id);
+          const change=creativeChange(blankProject(),command,studio.id);
           await studio.loadStarterArt(change.scene);
           if(studio.context().revision!==revision)throw new Error('The project changed. Choose the pack again.');
           objective='';starterPreview=null;starterCreating=null;starterBlank=false;starterSources.clear();
           step=starterStep(change.scene);
-          studio.commit(change.scene,0);
+          await studio.create(change.scene);
           say(change.scene.productionStarter?.recap==='awaiting-reviewed-source'?
             'Recap unavailable until you have an authorized, reviewed episode-one source.':'');
           render();
@@ -293,16 +349,23 @@ export function mountCreativeWorkspace(root,studio){
     const {creative}=target.dataset;
     try{
       if(creative==='vault-create'){studio.createVault();return;}
-      if(creative==='starter-browse'){
+      if(creative==='resume-project'){
+        busy=true;
+        try{await studio.reopen(target.value);return;}finally{busy=false;}
+      }else if(creative==='play-review'){
+        await studio.playStarter();return;
+      }else if(creative==='project-home'||creative==='new-project'){
+        home=creative==='project-home';say('');
+      }else if(creative==='starter-browse'){
         const chosen=target.value;
-        const {project,revision}=studio.context();
+        const {revision}=studio.context();
         busy=true;
         let sources;const assets=new Map();
         try{
           sources=await Promise.all(productionStarters(chosen).map(async pack=>{
             if(pack.source&&!assets.has(pack.source))assets.set(pack.source,studio.loadStarterSource(pack));
             const source=pack.source?await assets.get(pack.source):undefined;
-            return [pack.key,creativeChange(project,{kind:'production-pack',objective:chosen,pack:pack.key,title:pack.title,source},studio.id).scene];
+            return [pack.key,creativeChange(blankProject(),{kind:'production-pack',objective:chosen,pack:pack.key,title:pack.title,source},studio.id).scene];
           }));
           await studio.loadStarterArt(...sources.map(([,scene])=>scene));
         }finally{busy=false;}
@@ -420,6 +483,8 @@ export function mountCreativeWorkspace(root,studio){
       }
     }catch(cause){say(cause.message,true);}
     render();
+    if(creative==='new-project')root.querySelector('.starter-workflows button')?.focus();
+    if(creative==='project-home')root.querySelector('[data-creative="new-project"]')?.focus();
     if(creative==='starter-objective')root.querySelector('.starter-workflows [data-last-workflow]')?.focus();
     if(creative==='starter-use'||creative==='starter-blank')root.querySelector('[name=title]')?.focus();
     if(creative==='step')root.querySelector('[aria-current=page]')?.focus();
@@ -519,8 +584,8 @@ export function mountCreativeWorkspace(root,studio){
     catch(cause){say(cause.message,true);render();}
   });
 
-  return {render,follow,hasPreview:()=>Boolean(proposal),clear:()=>{
-    objective='';starterPreview=null;starterCreating=null;starterBlank=false;starterSources.clear();
+  return {render,follow,chooseType:()=>{home=false;},hasPreview:()=>Boolean(proposal),clear:()=>{
+    home=true;objective='';starterPreview=null;starterCreating=null;starterBlank=false;starterSources.clear();
     thumbnailObserver?.disconnect();compositionObserver?.disconnect();proposal=null;selection=null;placing=null;eventSelection=null;cutReview=null;request='';say('');
   }};
 }

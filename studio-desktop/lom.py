@@ -60,6 +60,8 @@ CREATE TABLE IF NOT EXISTS projects(
  id TEXT PRIMARY KEY, title TEXT NOT NULL, kind TEXT NOT NULL, root TEXT NOT NULL,
  head TEXT NOT NULL, revision INTEGER NOT NULL, redo TEXT NOT NULL,
  origin_project TEXT, origin_commit TEXT, updated TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS project_access(
+ project TEXT PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE, opened TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS objects(id TEXT PRIMARY KEY, project TEXT NOT NULL REFERENCES projects(id),
  type TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS versions(id TEXT PRIMARY KEY, object_id TEXT NOT NULL REFERENCES objects(id),
@@ -788,6 +790,18 @@ class Engine:
         if action in ("planProductionStyle","planCharacterStyle","planProduction","previewProgram","applyProgram","previewGraph","applyGraph","readGraph","previewRebase","applyRebase"):
             import lom_procedure
             return lom_procedure.action(self,request)
+        if action in ("recentProjects","projectOpened"):
+            kinds=("Studio.Project","Editorial.Sequence","Narrative.Series")
+            with self.connect(action=="projectOpened") as db:
+                if action=="projectOpened":
+                    row=self.project(db,request.get("project"))
+                    require(row["kind"] in kinds,"Choose a production document.")
+                    db.execute("INSERT OR REPLACE INTO project_access VALUES(?,?)",(row["id"],clock()))
+                    return {"ok":True}
+                rows=db.execute("""SELECT p.*,max(p.updated,coalesce(a.opened,p.updated)) AS recent
+                    FROM projects p LEFT JOIN project_access a ON p.id=a.project
+                    WHERE p.kind IN (?,?,?) ORDER BY recent DESC,p.id LIMIT 20""",kinds)
+                return {"projects":[dict(self.info(dict(r)),recent=r["recent"]) for r in rows]}
         require(action in {"list","import","open","commit","query","inspect","history","undo","redo","fork","previewPatch","patch","previewReuse","reuse","registerBuiltins","registerTemplate","stats"},"Unknown LOM operation.")
         with self.connect(action in {"import","commit","undo","redo","fork","patch","reuse","registerBuiltins","registerTemplate"}) as db:
             if action=="list":

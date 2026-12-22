@@ -267,11 +267,11 @@ async function startStudio() {
   }
   async function openDatabase({project:record,document:doc}){
     const next=validateLomDocument(doc);
-    if(next.format==='lightek.sequence'){await openSequence(next,record);return;}
-    if(next.format==='lightek.series'){
-      await lomSeries.bind(next,record);series=next;seriesSelection=0;switchTab('Plan');status('Series database opened');return;
-    }
-    await openSceneDocument(next,record);
+    if(next.format==='lightek.sequence')await openSequence(next,record);
+    else if(next.format==='lightek.series'){
+      await lomSeries.bind(next,record);series=next;seriesSelection=0;switchTab('Plan');status('Series database opened');
+    }else await openSceneDocument(next,record);
+    if(record?.id)await lomSend({action:'projectOpened',project:record.id}).catch(report);
   }
   let episodeBusy=false;
   async function produceEpisode(r){
@@ -4395,6 +4395,18 @@ async function startStudio() {
   }
 
   const creative=mountCreativeWorkspace($('creative-workspace'),{
+    recent:async()=>caps.lom?(await lomSend({action:'recentProjects'})).projects:null,
+    reopen:async id=>{
+      await flushObjects();
+      const saved=await lomSend({action:'open',project:id});
+      await openDatabase(saved);
+    },
+    create:async next=>{
+      await showProject(next,{cut:blankSequence()});
+      if(!caps.lom)mark();
+      if(next.creator)openCreative();
+      status(next.title+' · Project created');
+    },
     createVault:()=>$('vault-master-file').click(),
     context:()=>({project,revision:projectRevision,caps,locked:exporting||sequenceLoading||directorBusy||preparingPortrait}),
     id,
@@ -4451,9 +4463,7 @@ async function startStudio() {
     },
     open:async (key,destination)=>{
       if(key==='new-production'){
-        if(dirty&&!confirm('Return to the launcher and discard unsaved project changes?'))return;
-        await showProject(blankProject());
-        openCreative();
+        await newProject();
       }
       else if(key==='tools')switchTab(destination||'Camera');
       else if(key==='score-wav')await action('bounce-score');
@@ -6040,7 +6050,7 @@ async function startStudio() {
     const planning=(isStoryProduction(next)||hasPlan&&!hasScene)&&!music;
     const workspace=music?'Music':planning?'Plan':'Camera';
     await showProject(next,{workspace,record});
-    if(restoreCreation&&next.creator&&!next.motionGraphics&&workspace==='Camera')openCreative();
+    if(restoreCreation&&next.creator&&(next.creator.objective==='animation'||(!next.motionGraphics&&workspace==='Camera')))openCreative();
     status('Project opened');
   }
 
@@ -6055,9 +6065,11 @@ async function startStudio() {
     }finally{sequenceLoading=false;}
   }
 
-  async function showProject(next,{preserveReferences=false,workspace='Camera',cut=sequence,record=null}={}) {
+  async function showProject(next,{preserveReferences=false,workspace='Camera',cut=sequence,record=null,draft=false}={}) {
     if(sequenceLoading)throw new Error('Wait for the sequence to finish opening.');
-    stop();await loadWorkspaceArt(next,cut);await lomProject?.bind(next,record);
+    stop();await loadWorkspaceArt(next,cut);
+    if(draft){await lomProject?.flush();lomProject?.reset();}
+    else await lomProject?.bind(next,record);
     if(cut!==sequence){await lomSequence?.flush();lomSequence?.reset();}
     drag=null;creatorMode=null;resetActive=false;resetPreview=null;resetCut=null;creative.clear();
     creatorProposal=null;creatorProduct=false;creatorProductFields={};creatorMessage='';
@@ -6077,8 +6089,8 @@ async function startStudio() {
 
   async function newProject() {
     if((dirty||sequenceDirty)&&!confirm('Start a new project and discard unsaved changes?'))return;
-    await showProject(blankProject(),{workspace:'Set',cut:blankSequence()});
-    mark();openCreative();status('New project · empty stage');
+    await showProject(blankProject(),{workspace:'Set',cut:blankSequence(),draft:true});
+    creative.chooseType();openCreative();status('Choose a project type');
   }
 
   async function newDialogueScene() {

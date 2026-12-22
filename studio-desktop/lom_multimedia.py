@@ -14,6 +14,8 @@ TYPES = {'LMMI.'+name: obj for name,obj in SPEC['objects'].items()}
 
 
 def register(db):
+    import lom_lbi
+    lom_lbi.register(db)
     row = db.execute('SELECT digest FROM lom_schemas WHERE schema_id=?',(VERSION,)).fetchone()
     if row:
         check(row[0]==SHA,'LMMI schema changed without a version change.')

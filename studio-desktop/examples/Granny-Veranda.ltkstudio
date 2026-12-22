@@ -1,0 +1,52 @@
+{
+  "format": "lightek.studio",
+  "version": 1,
+  "title": "Granny · Veranda",
+  "show": "Lightek Studio",
+  "scene": "Untitled scene",
+  "duration": 4,
+  "bpm": 78,
+  "music": false,
+  "musicGain": 0.2,
+  "scoreNotes": [],
+  "emptyStage": true,
+  "showChair": false,
+  "chair": {
+    "style": "LOUNGE",
+    "finish": "LEATHER",
+    "x": 0.71,
+    "depth": 1.02,
+    "height": 0.85
+  },
+  "actors": [],
+  "shots": [
+    {
+      "id": "master",
+      "focal": 35,
+      "target": "both",
+      "start": 0,
+      "name": "Master"
+    }
+  ],
+  "lines": [],
+  "portraitBrief": {
+    "fictional": true,
+    "context": "An elderly Black Trinidadian woman inviting her grandchild closer on the veranda. Teal madras, silver curls and gold hoops.",
+    "name": "Granny",
+    "text": "Come nah, darling. Listen.",
+    "voice": {
+      "accent": "trinidadEnglish",
+      "emotion": "warm",
+      "pace": 146,
+      "f0Hz": 159
+    },
+    "design": {
+      "age": 0.95,
+      "hair": "wrap",
+      "face": "balanced",
+      "complexion": "warm",
+      "wardrobe": "indigo"
+    },
+    "focal": 80
+  }
+}

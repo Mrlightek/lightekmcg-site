@@ -71,15 +71,16 @@ def save(engine,request):
 def publish_3d(engine,folder,meta):
     """Validate with Studio's own reader before committing an editable derivative."""
     ready=folder/'production.ready'
-    cut=folder/'episode.ltkcut'
+    cut=folder/('take.ltkstudio' if meta['task'].get('portrait') else 'episode.ltkcut')
     binary=CURRENT/'bin/node'
     check=subprocess.run([str(binary) if binary.is_file() else 'node','--input-type=module','-e',
         """import {readSequence} from './web/sequence.mjs';
+        import {readProject} from './web/project.mjs';
         import fs from 'node:fs';
-        readSequence(JSON.parse(fs.readFileSync(process.argv[1],'utf8')));""",
+        (process.argv[1].endsWith('.ltkstudio')?readProject:readSequence)(JSON.parse(fs.readFileSync(process.argv[1],'utf8')));""",
         str(cut.resolve())],cwd=ROOT,capture_output=True,text=True,timeout=60)
     if check.returncode:
-        raise ValueError('Studio rejected the cut. '+check.stderr[:700])
+        raise ValueError('Studio rejected the generated project. '+check.stderr[:700])
     result=json.loads(ready.read_text())
     doc=json.loads(cut.read_text())
     with engine.connect(True) as db:
@@ -87,7 +88,8 @@ def publish_3d(engine,folder,meta):
         if (folder/'cancelled').exists():
             return
         origin=dict(id=row['id'],head=meta['commit'])
-        created=engine.create(db,doc,'Nevaeh 3D episode '+meta['job'],origin=origin)
+        label='Nevaeh speaking portrait ' if meta['task'].get('portrait') else 'Nevaeh 3D episode '
+        created=engine.create(db,doc,label+meta['job'],origin=origin)
         result['project']=engine.info(created)
         ready.write_text(json.dumps(result))
     ready.replace(folder/'receipt.json')

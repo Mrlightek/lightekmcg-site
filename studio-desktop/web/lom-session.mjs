@@ -172,6 +172,48 @@ export function installObjectBrowser({send,produceEpisode,desktopRender,canEncod
     selected=projects.find(p=>p.id===prefer)??projects[0]??null;
     if(selected)await objects();else detail.replaceChildren(el('p','Create or import a production to begin.'));
   }
+  function portraitPanel(brief){
+    const fields=el('div',undefined,'lom-controls');
+    const field=(title,value,options)=>{
+      const label=el('label',title+' ');
+      const input=el(options?'select':'input');
+      if(options)for(const item of options)input.add(new Option(item,item));
+      input.value=String(value);
+      label.append(input);fields.append(label);
+      return input;
+    };
+    const name=field('Character name',brief.name);
+    const context=field('Fictional background',brief.context);
+    const text=field('Spoken line',brief.text);
+    const face=field('Face shape',brief.design.face,['balanced','rounded','angular']);
+    const hair=field('Hair',brief.design.hair,['wrap','coils']);
+    const age=field('Age blend (0–1)',brief.design.age);
+    const complexion=field('Skin palette',brief.design.complexion,['warm','deep']);
+    const wardrobe=field('Blouse palette',brief.design.wardrobe,['indigo','terracotta']);
+    const focal=field('Lens (65–90 mm)',brief.focal);
+    const accent=field('Pronunciation',brief.voice.accent,['trinidadEnglish','trinidadElder']);
+    const emotion=field('Delivery',brief.voice.emotion,['neutral','warm','quiet']);
+    const pace=field('Words per minute',brief.voice.pace);
+    const pitch=field('Pitch (Hz)',brief.voice.f0Hz);
+    name.maxLength=48;context.maxLength=240;text.maxLength=180;
+    detail.replaceChildren(btn('Back to objects',objects),el('h3','Speaking portrait'),
+      el('p','Create a new fictional brief using the adult portrait preset. The current project stays unchanged.'),
+      fields,btn('Save new portrait brief',async()=>{
+        const {blankProject}=await import('./project.mjs');
+        const portraitBrief={fictional:true,name:name.value.trim(),context:context.value.trim(),
+          text:text.value.trim(),focal:Number(focal.value),
+          design:{face:face.value,age:Number(age.value),complexion:complexion.value,hair:hair.value,wardrobe:wardrobe.value},
+          voice:{accent:accent.value,emotion:emotion.value,pace:Number(pace.value),f0Hz:Number(pitch.value)}};
+        if(!portraitBrief.name||!portraitBrief.text||!portraitBrief.context||
+           [age,focal,pace,pitch].some(i=>!i.value.trim()||!Number.isFinite(Number(i.value)))||
+           portraitBrief.design.age<0||portraitBrief.design.age>1||portraitBrief.focal<65||portraitBrief.focal>90||
+           portraitBrief.voice.pace<90||portraitBrief.voice.pace>240||portraitBrief.voice.f0Hz<40||portraitBrief.voice.f0Hz>2000||!Number.isInteger(portraitBrief.voice.pace))throw Error('Check the portrait fields. Use 90–240 whole words per minute and 40–2000 Hz.');
+        await flush();
+        const saved=await send({action:'import',document:{...blankProject({title:portraitBrief.name+' · Portrait brief'}),portraitBrief}});
+        await list(saved.project.id);
+        msg('Brief saved. Choose Nevaeh · Speaking portrait to direct the take.');
+      }));
+  }
   async function objects(){
     dialog.classList.remove("composing");
     const result=await call('query',{type:filter,query:search,offset,limit:100});
@@ -199,6 +241,11 @@ export function installObjectBrowser({send,produceEpisode,desktopRender,canEncod
       const snapshot=await call('open');
       controls.append(btn('Production styles',()=>productionPanel(snapshot.document)));
       const study=snapshot.document;
+      if(study.portraitBrief)controls.append(btn('Vary portrait brief',()=>portraitPanel(study.portraitBrief)));
+      if(study.portraitBrief)controls.append(btn('Nevaeh · Speaking portrait',async()=>{
+        await flush();
+        await composition(true,null,'nevaeh.createHuman');
+      }));
       if(study.shots.length===1&&!study.musicSession&&study.stage3d?.objects.filter(o=>o.kind==='character'&&o.id!=='cyclorama').length===1){
         controls.append(btn('Nevaeh · A Familiar Tune',async()=>{
           const {programs}=await call('verandaPrograms',{revision:selected.revision});
@@ -558,7 +605,7 @@ export function installObjectBrowser({send,produceEpisode,desktopRender,canEncod
     }
     side.append(schemas);
     let renderClip;
-    const entries=fresh ? help.intelligences?.filter(e=>e.engine||['nevaeh.directFilm','nevaeh.produce3D','nevaeh.filmResult','nevaeh.produceEpisode'].includes(e.selector)) : help.intelligences;
+    const entries=fresh ? help.intelligences?.filter(e=>e.engine||['nevaeh.directFilm','nevaeh.produce3D','nevaeh.createHuman','lbi.buildContextPack','nevaeh.filmResult','nevaeh.produceEpisode'].includes(e.selector)) : help.intelligences;
     if(entries?.length){
       const pane=el('details'),pick=el('select'),expr=el('textarea'),hint=el('small'),out=el('pre');
       const project=selected.id,revision=selected.revision;
@@ -580,7 +627,7 @@ export function installObjectBrowser({send,produceEpisode,desktopRender,canEncod
           }),btn('Cancel job',async()=>send({action:'filmCancel',job:result.job})));
         }
         if(result.status==='completed'){
-          if(result.receipt.project)outputs.append(btn('Open 3D episode',async()=>{
+          if(result.receipt.project)outputs.append(btn(result.receipt.portrait?'Open speaking portrait':'Open 3D episode',async()=>{
             await flush();
             await open(await send({action:'open',project:result.receipt.project.id}));
             dialog.close();
@@ -618,7 +665,7 @@ export function installObjectBrowser({send,produceEpisode,desktopRender,canEncod
           out.textContent='';
           const item=entries.find(e=>expr.value.trim().startsWith(e.program.split('(')[0]+'('));
           outputs.replaceChildren();
-          if((item?.engine||['nevaeh.directFilm','nevaeh.produce3D'].includes(item?.selector))&&window.lightekAppState&&!window.lightekAppState.capabilities.includes('filmRender')){
+          if((item?.engine||['nevaeh.directFilm','nevaeh.produce3D','nevaeh.createHuman'].includes(item?.selector))&&window.lightekAppState&&!window.lightekAppState.capabilities.includes('filmRender')){
             throw Error(window.lightekAppState.summary);
           }
           const credential=grant.hidden?undefined:grant.value;grant.value='';
@@ -649,7 +696,7 @@ export function installObjectBrowser({send,produceEpisode,desktopRender,canEncod
         }),outputs,out);
       side.append(pane);
       if(capability){
-        pane.append(el('p','Full HD · 24 fps. CPU rendering can take hours. Use [[ANIMATION 6]] and [[SAMPLES 4]] on separate screenplay lines for a faster motion test. Reopen this revision’s Execution history to check the job.'));
+        pane.append(el('p',capability==='nevaeh.createHuman'?'4K vertical still and 12 fps speaking preview. Uses the saved portrait brief, local directed voice and hosted Cycles. Check progress in Execution history.':'Full HD · 24 fps. CPU rendering can take hours. Use [[ANIMATION 6]] and [[SAMPLES 4]] on separate screenplay lines for a faster motion test. Reopen this revision’s Execution history to check the job.'));
         pane.scrollIntoView({block:'nearest'});
       }
     }

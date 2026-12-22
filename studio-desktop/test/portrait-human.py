@@ -1,0 +1,58 @@
+"""Run through real Kaiso, the managed film worker and LOM publication."""
+import json
+from pathlib import Path
+import subprocess
+import sys
+import time
+
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+import film_jobs
+import lom
+
+
+def exercise(root):
+    root.mkdir(exist_ok=True)
+    engine=lom.Engine(root/'test.db')
+    doc=json.loads((Path(__file__).resolve().parents[1]/'examples/Granny-Veranda.ltkstudio').read_text())
+    p=engine.action(dict(action='import',document=doc))['project']
+    def invoke(program):
+        return engine.action(dict(action='intelligenceRun',project=p['id'],revision=p['revision'],program=program))['result']
+    handoff=invoke('Nevaeh.lbi.buildContextPack()')
+    import jsonschema,lom_lbi
+    jsonschema.validate(handoff['pack'],{'$defs':lom_lbi.DEFS,'$ref':'#/$defs/handoff_LMMI'})
+    job=invoke('Nevaeh.createHuman()')
+    folder=film_jobs.folder_for(engine,job)
+    print(folder,flush=True)
+    while job['job'] in film_jobs.RUNNING:
+        time.sleep(1)
+    result=invoke('Nevaeh.filmResult(job: "'+job['job']+'")')
+    assert result['status']=='completed',result
+    receipt=result['receipt']
+    take=engine.action(dict(action='open',project=receipt['project']['id']))['document']
+    assert take==json.loads((folder/'take.ltkstudio').read_text())
+    assert take['lbi']['pack']['id']==handoff['pack']['id']
+    assert take['lines'][0]['text']==doc['portraitBrief']['text']
+    assert engine.action(dict(action='open',project=p['id']))['document']==doc
+    assert receipt['portrait']['height']==3840 and receipt['portrait']['width']==2160
+    streams=json.loads(subprocess.check_output(['ffprobe','-v','error','-show_streams','-of','json',
+                                                str(folder/'master.mp4')]))['streams']
+    video=next(s for s in streams if s['codec_type']=='video')
+    audio=next(s for s in streams if s['codec_type']=='audio')
+    assert (video['width'],video['height'])==(432,768)
+    assert int(video['nb_frames'])==receipt['performance']['frames']
+    assert abs(float(audio['duration'])-float(video['duration']))<1/12
+    import array
+    samples=array.array('h',subprocess.check_output(['ffmpeg','-v','error','-i',str(folder/'master.mp4'),
+                                                   '-map','0:a','-f','s16le','-']))
+    assert max(samples)>500
+    import struct
+    with (folder/'portrait.png').open('rb') as f:
+        assert struct.unpack('>II',f.read(24)[16:24])==(2160,3840)
+    motion=take['stage3d']['objects'][0]['filmExpressions']
+    assert max(k['value'] for k in motion['mouth-open'])>.2
+    assert max(k['value'] for k in motion['eye-left-closure'])>.9
+    assert len(set(p.read_bytes() for p in folder.glob('frame-*.png')))==int(video['nb_frames'])
+    print('PASS',flush=True)
+
+if __name__=='__main__':
+    exercise(Path(sys.argv[1]))

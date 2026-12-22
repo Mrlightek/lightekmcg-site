@@ -42,8 +42,8 @@ python3 scripts/verify-production-audio.py "$ltk_app/Contents/Resources/web/asse
 cp studio.py character_tools.py character_worker.py venture_incubator.py engine_packages.py intelligence_service.py studio_benchmark.py benchmark_process.py chunk_queue.py chunk_blender.py chunk_blender_fx.py chunk_proxy.py chunk_physics.py local_setup.py blender_setup.py blender_setup_files.py blender_setup_probe.py blend_import.py nevaeh_director.py portrait_trace.py "$ltk_app/Contents/Resources/"
 mkdir -p "$ltk_app/Contents/Resources/schemas"
 cp -R schemas/audio_voice "$ltk_app/Contents/Resources/schemas/"
-cp schemas/lci_schema_v1.0.0.json schemas/granny-darling.kaiso schemas/granny-spoken.kaiso schemas/granny-score.kaiso schemas/granny-production.kaiso schemas/lmmi_multimedia.json schemas/lom_realism_schema.json schemas/character_styles.json schemas/production_styles.json "$ltk_app/Contents/Resources/schemas/"
-cp lci_service.py lci_engines.py lom_lci.py lci_policy.py lom_multimedia.py lom_realism.py lom_styles.py "$ltk_app/Contents/Resources/"
+cp schemas/lbi_schema_v1.0.0.json schemas/lci_schema_v1.0.0.json schemas/granny-darling.kaiso schemas/granny-spoken.kaiso schemas/granny-score.kaiso schemas/granny-production.kaiso schemas/lmmi_multimedia.json schemas/lom_realism_schema.json schemas/character_styles.json schemas/production_styles.json "$ltk_app/Contents/Resources/schemas/"
+cp lci_service.py lci_engines.py lom_lci.py lci_policy.py lom_lbi.py lom_multimedia.py lom_realism.py lom_styles.py "$ltk_app/Contents/Resources/"
 cp schemas/granny-cadence.kaiso "$ltk_app/Contents/Resources/schemas/"
 cp production_shelf.py lom_stage_song.py "$ltk_app/Contents/Resources/"
 if [[ -d local-productions ]]; then

@@ -57,6 +57,16 @@ def register(capability, definitions):
     for name, entry in TOOLS.items():
         bind(name, entry["probe"])
 
+    @capability("lbi.buildContextPack","Resolve the fictional portrait brief for local LMMI direction.")
+    def context_pack(ctx):
+        import lom_lbi
+        return lom_lbi.context(ctx)
+
+    @capability("nevaeh.createHuman","Create a 4K portrait and speaking take from a saved portrait brief.",requires=("lbi.buildContextPack",))
+    def portrait(ctx):
+        import lom_lbi
+        return film_jobs.direct(ctx["engine"],ctx["row"],lom_lbi.direct(ctx),dict(mode="clip",portrait=True))
+
     @capability("nevaeh.produce3D","Direct a 1080p episode with anatomical characters, facial acting, dialogue and editable LOM shots.")
     def production(ctx):
         from film.episode import plan
@@ -77,7 +87,7 @@ def register(capability, definitions):
             (row["id"],row["revision"],row["head"]), "Unrelated film job.")
         return film_jobs.state(folder)
 
-    for key in ("nevaeh.directFilm","nevaeh.filmResult","nevaeh.produce3D"):
+    for key in ("nevaeh.directFilm","nevaeh.filmResult","nevaeh.produce3D","nevaeh.createHuman"):
         definitions[key]["scope"]="savedOperation"
 
 
@@ -225,7 +235,11 @@ if __name__=="__main__":
     meta=json.loads((folder/"job.json").read_text())
     source=json.loads((folder/"input.json").read_text())
     production=meta["task"].get("production3D")
-    if production:
+    if meta["task"].get("portrait"):
+        from film.portrait_human import produce
+        result=produce(source,folder)
+        production=True
+    elif production:
         from film.production3d import produce
         result=produce(source,folder)
     else:

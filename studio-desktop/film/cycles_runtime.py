@@ -41,7 +41,7 @@ def render(doc,out,width,height,spp,mode,*,publish=True,step=1):
     import MaterialX as mx
     common.material_document(s,{k:Path(p) for k,p in assets.items()},out,mx)
     frames=math.ceil(round(doc['duration']*24)/step) if mode=='clip' else 1
-    payload={'linearPass':not publish and width>=1920,'width':width,'height':height,'spp':spp,'frames':frames,'duration':doc['duration'],'mode':mode,'scene':{k:v for k,v in s.items() if k!='filmAssets'},'assets':assets,'shot':next(sh for sh in doc['shots'] if sh['id']==s['shot']),'parts':[]}
+    payload={'portrait':'portraitBrief' in doc,'linearPass':not publish and (width>=1920 or 'portraitBrief' in doc),'width':width,'height':height,'spp':spp,'frames':frames,'duration':doc['duration'],'mode':mode,'scene':{k:v for k,v in s.items() if k!='filmAssets'},'assets':assets,'shot':next(sh for sh in doc['shots'] if sh['id']==s['shot']),'parts':[]}
     cloths=[];dyn=[]
     try:
         for oi,o in enumerate(doc['stage3d']['objects']):
@@ -63,7 +63,7 @@ def render(doc,out,width,height,spp,mode,*,publish=True,step=1):
         for o,cl,slot in dyn:
             positions=[[] for _ in slot]
             # A still simulates preceding cloth frames rather than teleporting pins.
-            steps=range(frames) if mode=='clip' else range(round(doc['duration']*12)+1)
+            steps=range(frames) if mode=='clip' else range(1 if 'portraitBrief' in doc else round(doc['duration']*12)+1)
             for i in steps:
                 t=i*step/24;pose=sample(doc["stage3d"],t)[o["id"]];w=world_poses(pose,t);verts=skin(pose,t,w)
                 if cl:

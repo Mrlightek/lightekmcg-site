@@ -10,6 +10,9 @@ bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete(use_global=Fals
 scene=bpy.context.scene
 if not bpy.app.build_options.cycles:raise RuntimeError('Host lacks Cycles.')
 scene.render.engine='CYCLES';scene.cycles.device='CPU';scene.cycles.samples=p['spp'];scene.cycles.use_denoising=False;scene.cycles.max_bounces=8
+if p.get('portrait'):
+    scene.render.use_persistent_data=True
+    scene.cycles.max_bounces=4
 scene.render.resolution_x=p['width'];scene.render.resolution_y=p['height'];scene.render.resolution_percentage=100
 scene.render.fps=24;scene.render.image_settings.file_format='PNG';scene.render.film_transparent=False;scene.view_settings.view_transform='AgX' if bpy.app.version >= (4,0,0) else 'Filmic';scene.view_settings.exposure=s['filmGrade']['exposure']
 def xyz(v):return (v[0],-v[2],v[1])
@@ -18,6 +21,9 @@ def material(style):
     m=bpy.data.materials.new(style.get('name','Surface'));m.use_nodes=True;n=m.node_tree.nodes;links=m.node_tree.links;bs=n.get('Principled BSDF')
     bs.inputs['Base Color'].default_value=(*style['color'],1);bs.inputs['Roughness'].default_value=style['roughness'];bs.inputs['Metallic'].default_value=style.get('metalness',0)
     bs.inputs['Subsurface Weight' if bpy.app.version >= (4,0,0) else 'Subsurface'].default_value=style.get('subsurface',0)
+    if style.get('subsurface'):
+        if 'Subsurface Scale' in bs.inputs:bs.inputs['Subsurface Scale'].default_value=.002
+        else:bs.inputs['Subsurface Radius'].default_value=(.002,.00085,.00045)
     if style.get('image') or style.get('texture'):
         t=n.new('ShaderNodeTexImage');t.image=bpy.data.images.load(style.get('image') or assets[style['texture']],check_existing=True)
         links.new(t.outputs['Color'],bs.inputs['Base Color'])
@@ -36,6 +42,8 @@ def mesh(id,verts,indices,style,uv=None):
     if uv is not None:
         layer=data.uv_layers.new()
         for loop in data.loops:layer.data[loop.index].uv=uv[loop.vertex_index]
+    if style.get('subsurface'):
+        smooth=ob.modifiers.new('Skin smoothing','SUBSURF');smooth.render_levels=1
     return ob
 objects={}
 for part in p['parts']:
@@ -54,6 +62,7 @@ for o in s['filmObjects']:
     ob=bpy.data.objects.new(o['id'],data);scene.collection.objects.link(ob);data.materials.append(material(mats[o['material']]))
 # Actual HDR environment.
 world=bpy.data.worlds.new('LOM HDR environment');world.use_nodes=True;scene.world=world
+if p.get('portrait') and hasattr(world.cycles,'sampling_method'):world.cycles.sampling_method='NONE'
 n=world.node_tree.nodes;l=world.node_tree.links;env=n.new('ShaderNodeTexEnvironment');env.image=bpy.data.images.load(assets[s['filmEnvironment']['asset']],check_existing=True)
 tex=n.new('ShaderNodeTexCoord');mapping=n.new('ShaderNodeMapping');mapping.inputs['Rotation'].default_value=(0,0,math.radians(s['filmEnvironment']['rotation']));l.new(tex.outputs['Generated'],mapping.inputs['Vector']);l.new(mapping.outputs['Vector'],env.inputs['Vector']);l.new(env.outputs['Color'],n['Background'].inputs['Color']);n['Background'].inputs['Strength'].default_value=s['filmEnvironment']['strength']
 for light in s['filmLights']:

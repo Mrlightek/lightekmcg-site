@@ -67,6 +67,10 @@ def write_scene(payload,poses,frame,path):
         a=node(root,'shader',name=name)
         params=dict(name='surface',base_color=vals(m['color']),roughness=m['roughness'],metallic=m.get('metalness',0))
         if m.get('subsurface'):params.update(subsurface_weight=m['subsurface'],subsurface_scale=.014,subsurface_radius='1 .45 .24')
+        if 'openPBR' in m:
+            op=m['openPBR']
+            params.update(ior=op['specular_ior'],coat_weight=op['coat_weight'],coat_roughness=op['coat_roughness'],
+                          sheen_weight=op['fuzz_weight'],transmission_weight=op['transmission_weight'])
         node(a,'principled_bsdf',**params)
         if m.get('image') or m.get('texture'):
             # The UV coordinates remain the canonical material UVs. No external image processing.

@@ -21,6 +21,13 @@ def material(style):
     m=bpy.data.materials.new(style.get('name','Surface'));m.use_nodes=True;n=m.node_tree.nodes;links=m.node_tree.links;bs=n.get('Principled BSDF')
     bs.inputs['Base Color'].default_value=(*style['color'],1);bs.inputs['Roughness'].default_value=style['roughness'];bs.inputs['Metallic'].default_value=style.get('metalness',0)
     bs.inputs['Subsurface Weight' if bpy.app.version >= (4,0,0) else 'Subsurface'].default_value=style.get('subsurface',0)
+    if 'openPBR' in style:
+        modern=bpy.app.version >= (4,0,0)
+        op=style['openPBR']
+        for port,new,old in [('specular_ior','IOR','IOR'),('coat_weight','Coat Weight','Clearcoat'),
+                             ('coat_roughness','Coat Roughness','Clearcoat Roughness'),('fuzz_weight','Sheen Weight','Sheen'),
+                             ('transmission_weight','Transmission Weight','Transmission')]:
+            bs.inputs[new if modern else old].default_value=op[port]
     if style.get('subsurface'):
         if 'Subsurface Scale' in bs.inputs:bs.inputs['Subsurface Scale'].default_value=.002
         else:bs.inputs['Subsurface Radius'].default_value=(.002,.00085,.00045)
@@ -30,7 +37,7 @@ def material(style):
         if style.get('alpha') or style.get('cutout'):links.new(t.outputs['Alpha'],bs.inputs['Alpha'])
     for field,socket in [('normalImage','Normal'),('roughImage','Roughness'),('metalImage','Metallic')]:
         if style.get(field):
-            t=n.new('ShaderNodeTexImage');t.image=bpy.data.images.load(style[field],check_existing=True);t.image.colorspace_settings.name='Non-Color'
+            t=n.new('ShaderNodeTexImage');t.image=bpy.data.images.load(style[field],check_existing=False);t.image.colorspace_settings.name='Non-Color'
             if field=='normalImage':
                 nm=n.new('ShaderNodeNormalMap');nm.inputs['Strength'].default_value=.48 if style.get('skin') else 1;links.new(t.outputs['Color'],nm.inputs['Color']);links.new(nm.outputs['Normal'],bs.inputs[socket])
             else:links.new(t.outputs['Color'],bs.inputs[socket])
@@ -86,6 +93,9 @@ for o in s['filmObjects']:
     a,b,c=[math.radians(t) for t in o['rotation']]
     M=Matrix.Translation(Vector(o['position']))@Matrix.Rotation(c,4,'Z')@Matrix.Rotation(b,4,'Y')@Matrix.Rotation(a,4,'X')@Matrix.Diagonal(Vector([x/2 for x in o['size']]+[1]))
     data=bpy.data.meshes.new(o['id']);data.from_pydata([xyz(M@Vector(v)) for v in verts],[],faces);data.update()
+    uv=data.uv_layers.new(name='UVMap')
+    repeat=mats[o['material']].get('repeat',1)
+    for loop in data.loops:uv.data[loop.index].uv=[(0,0),(repeat,0),(repeat,repeat),(0,repeat)][loop.index%4]
     ob=bpy.data.objects.new(o['id'],data);scene.collection.objects.link(ob);data.materials.append(material(mats[o['material']]))
 # Actual HDR environment.
 world=bpy.data.worlds.new('LOM HDR environment');world.use_nodes=True;scene.world=world

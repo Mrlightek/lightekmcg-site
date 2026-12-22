@@ -25,7 +25,7 @@ def validate(doc):
         r=o.get("rig",{});parts=r.get("parts",[]);nodes=r.get("nodes",[]);skins=r.get("skins",[]);clips=r.get("clips",[])
         req(0<len(nodes)<=256 and 0<len(parts)<=128 and len(skins)<=128 and len(clips)<=24,"Invalid character rig size.")
         count=sum(len(p.get("indices",[])) for p in parts)//3;total_triangles+=count
-        req(count<=60000 and total_triangles<=120000,"Character or stage exceeds the bounded mesh budget.")
+        req(count<=90000 and total_triangles<=120000,"Character or stage exceeds the bounded mesh budget.")
         def idx(i,n):return type(i) is int and 0<=i<n
         for i,n in enumerate(nodes):
             req(isinstance(n.get("name"),str) and 0<len(n["name"])<=100,"Invalid joint name.")
@@ -74,6 +74,7 @@ def validate(doc):
             n=len(parts[c["part"]]["points"]);pins=c.get("pins")
             req(n<=2000 and type(pins) is list and 1<=len(pins)<n and len(set(pins))==len(pins) and all(idx(i,n) for i in pins) and num(c.get("mass",.18),.01,5) and num(c.get("stiffness",35),1,100),"Invalid cloth pins or material.")
             req(len(c.get("colliders",[]))<=24 and all(idx(k.get("joint"),len(nodes)) and num(k.get("radius"),.01,1) and ("toJoint" not in k or idx(k["toJoint"],len(nodes))) and vec(k.get("offset",[0,0,0]),-2,2) for k in c.get("colliders",[])),"Invalid cloth collider.")
+    material_bindings(s,objects)
     sh=next((x for x in doc["shots"] if x["id"]==s["shot"]),None)
     if sh and "camera3d" in sh:
         c=sh["camera3d"]
@@ -83,6 +84,24 @@ def validate(doc):
 
     if a and "field" in a:
         f=a["field"];req(type(f) is dict and type(f.get("resolution")) is int and 16<=f["resolution"]<=96 and type(f.get("seed")) is int and 0<=f["seed"]<=2147483647 and num(f.get("variation"),0,1),"Invalid sparse density field.")
+
+def material_bindings(scene, objects):
+    rows=scene.get("materialBindings",[])
+    req(type(rows) is list and len(rows)<=1536,"Invalid surface assignments.")
+    materials={m["id"]:m for m in scene["filmMaterials"] if "cutout" not in m}
+    targets={o["id"]:o["rig"] for o in objects if o["kind"]=="character"}
+    result={}
+    for row in rows:
+        req(type(row) is dict and set(row)=={"object","slot","material"},"Invalid surface override.")
+        key,slot,m=row["object"],row["slot"],row["material"]
+        req(type(key) is str and key in targets and type(slot) is int and type(m) is str and m in materials,"Unknown character or material.")
+        parts=[p for p in targets[key]["parts"] if p.get("material")==slot]
+        req(parts and (key,slot) not in result,"Unknown or duplicate character surface.")
+        if any(k in materials[m] for k in ("texture","roughTexture","metalTexture","normalTexture")):
+            req(all(p.get("uv") for p in parts),"Textured overrides require UVs.")
+        result[key,slot]=m
+    return result
+
 
 def bind_stage(doc,shot_id=None):
     """Native camera/light defaults; geometry remains in the single stage3d tree."""

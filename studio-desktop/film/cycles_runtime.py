@@ -39,7 +39,12 @@ def render(doc,out,width,height,spp,mode,*,publish=True,step=1,resume_from=None)
         mime,raw=decode_asset(a);p=out/(a['id']+ext[mime]);p.write_bytes(raw);assets[a['id']]=str(p.resolve())
     # Material graph exchange is identical to the native Mitsuba path.
     import MaterialX as mx
-    common.material_document(s,{k:Path(p) for k,p in assets.items()},out,mx)
+    compiled=common.material_document(s,{k:Path(p) for k,p in assets.items()},out,mx)
+    s=dict(s,filmMaterials=list(compiled.values()))
+    for material in s['filmMaterials']:
+        for source,target in [('roughTexture','roughImage'),('metalTexture','metalImage'),('normalTexture','normalImage')]:
+            if source in material:material[target]=assets[material[source]]
+    bound=film_binding.material_bindings(s,doc["stage3d"]["objects"])
     frames=math.ceil(round(doc['duration']*24)/step) if mode=='clip' else 1
     payload={'portrait':'portraitBrief' in doc,'linearPass':(not publish and width>=1920) or ('portraitBrief' in doc and not standalone),'width':width,'height':height,'spp':spp,'frames':frames,'duration':doc['duration'],'mode':mode,'scene':{k:v for k,v in s.items() if k!='filmAssets'},'assets':assets,'shot':next(sh for sh in doc['shots'] if sh['id']==s['shot']),'parts':[]}
     cloths=[];dyn=[];grooms={}
@@ -55,6 +60,13 @@ def render(doc,out,width,height,spp,mode,*,publish=True,step=1,resume_from=None)
                 lom_realism.validate(o['realism'],o.get('characterType'))
                 controls={c['component']:c for c in o['realism']['components']}
             for j,p in enumerate(o['rig']['parts']):
+                override=bound.get((o['id'],p.get('material')))
+                if override:
+                    mat=compiled[override];ident=f'rig-{oi}-{j}';slot.append(ident)
+                    uv=p.get('uv')
+                    if uv and mat.get('repeat',1)!=1:uv=(np.asarray(uv)*mat['repeat']).tolist()
+                    payload['parts'].append({'id':ident,'indices':p['indices'],'uv':uv,'material':mat})
+                    continue
                 m=o['rig']['materials'][p.get('material',0)];mat={'name':m.get('name','Surface'),'color':m['base'][:3],'roughness':m['roughness'],'metalness':m['metallic']}
                 if 'skin' in m.get('name','').lower():mat['subsurface']=m.get('subsurface',.12)
                 from film.character_materials import export_maps
@@ -143,6 +155,7 @@ def render(doc,out,width,height,spp,mode,*,publish=True,step=1,resume_from=None)
     clip=otio.schema.Clip(name=payload['shot']['name'],source_range=otio.opentime.TimeRange(otio.opentime.RationalTime(0,24),otio.opentime.RationalTime(frames,24//step)))
     clip.media_reference=otio.schema.ExternalReference(target_url='master.mp4' if mode=='clip' else 'preview.png');track.append(clip);timeline.tracks.append(track);otio.adapters.write_to_file(timeline,str(out/'timeline.otio'))
     receipt={'renderer':'Cycles standalone CPU' if standalone else 'Cycles CPU via optional local Blender host','provider':cycles_standalone.inventory() if standalone else inventory(),'width':width,'height':height,'fps':24//step,'frames':frames,'samples':spp,'seconds':round(time.monotonic()-start,2),'skinnedCharacters':len(dyn),'clothBodies':len(cloths),'clothSolvers':[type(c).__name__ for c in cloths],'openvdb':volume,'engines':common.inventory() if publish else {},'stageBinding':True}
+    receipt['materials']=common.material_receipt(compiled,mx)
     if resume_from is not None:receipt['restoredFrames']=payload['restored']
     if publish:
         (out/'receipt.pending').write_text(json.dumps(receipt,indent=2));(out/'receipt.pending').replace(out/'receipt.json')

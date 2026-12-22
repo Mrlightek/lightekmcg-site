@@ -22,7 +22,7 @@ export function mountFilmStage({host,send,record,document:doc,flush,open,current
     input.onchange=()=>{if(Number.isFinite(input.valueAsNumber)&&input.checkValidity())apply(input.valueAsNumber);};
     return input;
   };
-  const s=working.filmScene;
+  let s=working.filmScene;
   control('Focal length (mm)',working.shots.find(x=>x.id===s.shot).focal,12,150,1,v=>{working.shots.find(x=>x.id===s.shot).focal=v;});
   if(s.stageBinding)fields.append(element('p','Stage-bound production: edit the camera, cast and rig in the 3D composer.'));
   else {
@@ -46,11 +46,148 @@ export function mountFilmStage({host,send,record,document:doc,flush,open,current
     }});
   }
   objects.onchange=objectFields;objectFields();shell.append(objectPane);
-  const material=element('select');s.filmMaterials.forEach(m=>{const o=element('option',m.name);o.value=m.id;material.append(o);});
-  const ml=element('label','Materials');ml.append(material);shell.append(ml);
-  const roughLabel=element('label','Roughness'),rough=num(s.filmMaterials[0].roughness,.03,1,.01);roughLabel.append(rough);shell.append(roughLabel);
-  const roughState=()=>{const m=s.filmMaterials.find(m=>m.id===material.value);rough.value=m.roughness;rough.disabled=Boolean(m.roughTexture);roughLabel.firstChild.textContent=m.roughTexture?'Roughness · texture driven':'Roughness';};
-  material.onchange=roughState;rough.onchange=()=>{if(rough.checkValidity())s.filmMaterials.find(m=>m.id===material.value).roughness=rough.valueAsNumber;};roughState();
+  const surface=element('fieldset');surface.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;border:1px solid #38516c;border-radius:8px;padding:12px';
+  surface.append(element('legend','MaterialX · Film surfaces'));shell.append(surface);
+  const labelControl=(name,input)=>{
+    input.setAttribute('aria-label',name);
+    const l=element('label',name);l.style.cssText='display:grid;gap:5px;align-content:start;font-size:12px';
+    input.style.cssText='min-width:0;max-width:100%;width:100%;box-sizing:border-box';
+    l.append(input);surface.append(l);return input;
+  };
+  const material=labelControl('Material',element('select'));
+  s.filmMaterials.forEach(m=>material.add(new Option(m.name,m.id)));
+  const selected=()=>s.filmMaterials.find(m=>m.id===material.value);
+  const title=labelControl('Name',element('input'));
+  title.maxLength=64;
+  title.onchange=()=>{
+    const m=selected();m.name=title.value.trim()||m.name;
+    material.selectedOptions[0].textContent=m.name;
+    objectFields();roughState();
+  };
+  const maps=element('details');maps.style.gridColumn='1/-1';
+  maps.append(element('summary','Texture maps · PNG or JPEG'));
+  const mapGrid=element('div');mapGrid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;padding:8px 0';
+  maps.append(mapGrid);surface.append(maps);
+  const slots={};
+  for(const [key,name] of [['texture','Base colour · sRGB'],['roughTexture','Roughness · data'],['normalTexture','Normal · tangent'],['metalTexture','Metalness · data']]){
+    const label=element('label',name),select=slots[key]=element('select');
+    select.setAttribute('aria-label',name);
+    select.style.cssText='display:block;max-width:100%;width:100%';
+    select.onchange=()=>{
+      if(select.value)selected()[key]=select.value;else delete selected()[key];
+      roughState();
+    };
+    label.append(select);mapGrid.append(label);
+  }
+  const tile=num(1,.1,20,.1),tileLabel=element('label','UV repeat');
+  tileLabel.append(tile);mapGrid.append(tileLabel);
+  tile.required=true;tile.onchange=()=>{if(tile.checkValidity())selected().repeat=tile.valueAsNumber;};
+  const upload=element('input');upload.type='file';upload.accept='image/png,image/jpeg';
+  upload.setAttribute('aria-label','Import texture map');upload.style.maxWidth='100%';maps.append(upload);
+  upload.onchange=async()=>{
+    const f=upload.files[0];upload.value='';if(!f)return;
+    try{
+      if(!['image/png','image/jpeg'].includes(f.type)||f.size>10000000)throw Error('Choose a PNG or JPEG under 10 MB.');
+      const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await f.arrayBuffer())),v=>v.toString(16).padStart(2,'0')).join('');
+      let a=s.filmAssets.find(v=>v.sha256===hash);
+      if(!a){
+        if(s.filmAssets.length>=32)throw Error('The film asset limit is 32.');
+        const data=await new Promise((resolve,reject)=>{const fr=new FileReader();fr.onload=()=>resolve(fr.result);fr.onerror=reject;fr.readAsDataURL(f);});
+        const image=new Image();image.src=data;await image.decode();
+        if(image.width*image.height>20000000)throw Error('Choose a texture below 20 megapixels.');
+        const id='map_'+hash.slice(0,32);
+        if(s.filmAssets.some(v=>v.id===id))throw Error('Texture ID collision.');
+        a={id,name:f.name.slice(0,64),source:'Creator import',license:'Unverified',sha256:hash,data};
+        s.filmAssets.push(a);
+      }
+      roughState();message.textContent=a.name+' is available. Choose its channel above and confirm rights before distribution.';
+    }catch(e){message.textContent=e.message;report(e);}
+  };
+  const shader=labelControl('Shader',element('select'));
+  shader.add(new Option('Standard Surface','standard'));shader.add(new Option('OpenPBR Surface','open'));
+  const base=labelControl('Base colour',element('input'));base.type='color';
+  const metal=labelControl('Metalness',num(0,0,1,.01));
+  const rough=labelControl('Roughness',num(.5,.03,1,.01));
+  const inputs={};
+  const channels=[['specular_ior','Specular IOR',1.5,1.01,3],['coat_weight','Coat',0],['coat_roughness','Coat roughness',.15],['fuzz_weight','Fuzz',0],['transmission_weight','Transmission',0]];
+  const defaults=()=>Object.fromEntries(channels.map(([k,,v])=>[k,v]));
+  for(const [key,title,v,lo=0,hi=1] of channels){
+    const input=inputs[key]=labelControl(title,num(v,lo,hi,.01));
+    input.onchange=()=>{if(input.checkValidity()&&selected().openPBR)selected().openPBR[key]=input.valueAsNumber;};
+  }
+  for(const [key,el] of [['roughness',rough],['metalness',metal],...Object.entries(inputs)]){
+    el.required=true;
+    if(!inputs[key])el.onchange=()=>{if(el.checkValidity())selected()[key]=el.valueAsNumber;};
+  }
+  const encode=x=>x<=.0031308?12.92*x:1.055*x**(1/2.4)-.055;
+  const decode=x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4;
+  base.oninput=()=>{selected().color=base.value.slice(1).match(/../g).map(v=>decode(parseInt(v,16)/255));};
+  const summary=element('small');summary.style.gridColumn='1/-1';surface.append(summary);
+  const bindings=[];
+  if(s.stageBinding){
+    const target=labelControl('Character surface',element('select'));
+    target.add(new Option('Select a slot',''));
+    for(const obj of working.stage3d.objects.filter(o=>o.kind==='character')){
+      obj.rig.materials.forEach((m,slot)=>{
+        if(!obj.rig.parts.some(p=>p.material===slot))return;
+        bindings.push({object:obj.id,slot});
+        target.add(new Option(obj.name+' · '+(m.name||'Surface '+(slot+1)),String(bindings.length-1)));
+      });
+    }
+    const assigned=labelControl('Film override',element('select'));
+    function updateAssignment(){
+      assigned.replaceChildren(new Option('Original surface',''));
+      s.filmMaterials.filter(m=>!m.cutout).forEach(m=>assigned.add(new Option(m.name,m.id)));
+      assigned.disabled=target.value==='';
+      const ref=bindings[target.value];
+      assigned.value=s.materialBindings?.find(b=>b.object===ref?.object&&b.slot===ref?.slot)?.material||'';
+    }
+    target.onchange=updateAssignment;updateAssignment();
+    assigned.onchange=()=>{
+      const ref=bindings[target.value];if(!ref)return;
+      const rows=(s.materialBindings||[]).filter(b=>b.object!==ref.object||b.slot!==ref.slot);
+      if(assigned.value)rows.push({...ref,material:assigned.value});
+      s.materialBindings=rows;
+    };
+    surface.refreshBindings=updateAssignment;
+  }
+  function roughState(){
+    const m=selected();
+    title.value=m.name;maps.hidden=Boolean(m.cutout);
+    tile.value=m.repeat??1;tile.disabled=Boolean(m.cutout);
+    for(const [key,el] of Object.entries(slots)){
+      el.replaceChildren(new Option('No map',''));
+      for(const a of s.filmAssets)if(/^data:image\/(jpeg|png);/.test(a.data))el.add(new Option(a.name,a.id));
+      el.value=m[key]||'';
+    }
+    shader.disabled=Boolean(m.cutout);shader.value=m.openPBR?'open':'standard';
+    base.value='#'+m.color.map(v=>Math.round(255*encode(v)).toString(16).padStart(2,'0')).join('');
+    base.disabled=Boolean(m.texture||m.cutout);
+    rough.value=m.roughness;rough.disabled=Boolean(m.roughTexture||m.cutout);
+    metal.value=m.metalness;metal.disabled=Boolean(m.metalTexture||m.cutout);
+    for(const [key,input] of Object.entries(inputs)){
+      input.parentElement.hidden=input.disabled=!m.openPBR;
+      input.parentElement.style.display=m.openPBR?'grid':'none';
+      input.value=m.openPBR?.[key]??defaults()[key];
+    }
+    summary.textContent=m.cutout?'Original artwork · alpha cutout':(m.openPBR?'OpenPBR translates to the renderer’s Principled shader. Fuzz, coat and glass may vary. ':'')+
+      'Render a frame to see the film result. Texture maps control disabled fields.';
+    surface.refreshBindings?.();
+  }
+  const prior=new Map();
+  shader.onchange=()=>{
+    const m=selected();if(m.cutout)return;
+    if(shader.value==='open')m.openPBR=prior.get(m.id)||defaults();
+    else{prior.set(m.id,m.openPBR);delete m.openPBR;}
+    roughState();
+  };
+  material.onchange=roughState;roughState();
+  button('New OpenPBR material',()=>{
+    if(s.filmMaterials.length>=32)throw Error('The film material limit is 32.');
+    let i=1;while(s.filmMaterials.some(m=>m.id==='pbr_'+i))i++;
+    const m={id:'pbr_'+i,name:'OpenPBR '+i,color:[.18,.18,.18],metalness:0,roughness:.4,openPBR:defaults()};
+    s.filmMaterials.push(m);material.add(new Option(m.name,m.id));material.value=m.id;roughState();objectFields();
+  },surface);
   const asset=element('input');asset.type='file';asset.accept='image/png';asset.setAttribute('aria-label','Replace figure with PNG cutout');
   const al=element('label','Replace character cutout (transparent PNG)');al.append(asset);shell.append(al);
   asset.onchange=async()=>{
@@ -64,6 +201,7 @@ export function mountFilmStage({host,send,record,document:doc,flush,open,current
     }catch(e){message.textContent=e.message;report(e);}
   };
   async function save(){
+    if(!Array.from(surface.querySelectorAll("input")).every(i=>i.reportValidity()))throw Error("Check the material settings.");
     await flush();
     if(current()?.id===project.id&&current().revision!==project.revision)throw Error('The scene changed elsewhere. Reopen the Film stage.');
     const r=await send({action:'commit',project:project.id,revision:project.revision,document:working});project=r.project;
@@ -73,13 +211,13 @@ export function mountFilmStage({host,send,record,document:doc,flush,open,current
   button('Save scene',save);
   const gravityButton=button('Bake gravity on selected set object',async()=>{
     await save();const r=await send({action:'filmBakePhysics',project:project.id,revision:project.revision,object:objects.value});
-    project=r.project;working=r.document;Object.assign(s,working.filmScene);
+    project=r.project;working=r.document;s=working.filmScene;
     if(current()?.id===project.id)await open(r);
     message.textContent='Bullet physics baked '+r.frames+' frames into this LOM revision.';
   });
   button('Add photographic cloth material',async()=>{
     await save();const r=await send({action:'filmAddMaterial',project:project.id,revision:project.revision});
-    project=r.project;working=r.document;Object.assign(s,working.filmScene);
+    project=r.project;working=r.document;s=working.filmScene;
     if(current()?.id===project.id)await open(r);
     const m=s.filmMaterials.at(-1),option=element('option',m.name);option.value=m.id;material.append(option);material.value=m.id;roughState();objectFields();
     message.textContent='Photographic material added to the LOM scene.';
@@ -91,6 +229,15 @@ export function mountFilmStage({host,send,record,document:doc,flush,open,current
     if(downloadFile)return downloadFile(blob,file);
     const link=element('a');link.href=URL.createObjectURL(blob);link.download=file;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),10000);
   };
+  button('Save selected maps',async()=>{
+    const ids=new Set(Object.keys(slots).map(k=>selected()[k]).filter(Boolean));
+    if(!ids.size)throw Error('No texture maps assigned.');
+    for(const id of ids){
+      const a=s.filmAssets.find(v=>v.id===id);
+      const mime=a.data.slice(5,a.data.indexOf(';'));
+      await download(id+(mime==='image/png'?'.png':'.jpg'),asBlob({mime,data:a.data.split(',')[1]}));
+    }
+  },maps);
   const actions=element('div');actions.style.display='flex';actions.style.flexWrap='wrap';actions.style.gap='6px';shell.append(actions);
   const direction=element('select');
   direction.setAttribute('aria-label','Nevaeh shot direction');
@@ -122,7 +269,8 @@ export function mountFilmStage({host,send,record,document:doc,flush,open,current
         button('Open as new project',async()=>{
           const take=asBlob(await send({action:'filmArtifact',job:takeJob,file:'take.ltkstudio'}));
           const document=JSON.parse(await take.text());
-          await flush();
+          if(!Array.from(surface.querySelectorAll("input")).every(i=>i.reportValidity()))throw Error("Check the material settings.");
+    await flush();
           const imported=await send({action:'import',document});
           await open({project:imported.project,document});
         },actions);

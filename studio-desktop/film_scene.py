@@ -43,6 +43,23 @@ def decode_asset(asset):
     req(hashlib.sha256(data).hexdigest()==asset.get("sha256"),"Cinema asset digest does not match.")
     return m[1],data
 
+# Explicit opt-in keeps existing Standard Surface projects unchanged.
+OPEN_PBR = {
+    'specular_ior': (1.01, 3), 'coat_weight': (0, 1),
+    'coat_roughness': (0, 1), 'fuzz_weight': (0, 1), 'transmission_weight': (0, 1)
+}
+
+def validate_surface(m):
+    req(vec(m.get('color'),0,1) and num(m.get('roughness'),.03,1) and num(m.get('metalness'),0,1),'Invalid material values.')
+    if 'openPBR' not in m:
+        return
+    req('cutout' not in m,'Use a solid surface for OpenPBR. Cutouts retain their authored alpha.')
+    p=m['openPBR']
+    req(type(p) is dict and p.keys()==OPEN_PBR.keys(),'Missing or unsupported OpenPBR inputs.')
+    for key,limits in OPEN_PBR.items():
+        req(num(p[key],*limits),'Invalid OpenPBR '+key)
+
+
 def validate(scene, shots, duration, deep=True):
     req(type(scene) is dict and scene.get("schema")==SCHEMA,"Unsupported film scene.")
     req(scene.get("renderer","mitsuba") in ("mitsuba","cycles-host","cycles"),"Unsupported local render provider.")
@@ -56,11 +73,14 @@ def validate(scene, shots, duration, deep=True):
             elif mime=="image/png":req(data.startswith(b"\x89PNG\r\n\x1a\n"),"Invalid PNG asset.")
             elif mime=="image/jpeg":req(data.startswith(b"\xff\xd8"),"Invalid JPEG asset.")
             elif mime=="application/x-radiance":req(data.startswith((b"#?RADIANCE",b"#?RGBE")),"Invalid HDR asset.")
+    req(not scene.get("materialBindings") or scene.get("stageBinding") is True,"Surface assignments require a bound stage.")
     mats=unique(scene.get("filmMaterials"),32,"material")
     for m in mats.values():
-        req(vec(m.get("color"),0,1) and num(m.get("roughness"),.03,1) and num(m.get("metalness"),0,1),"Invalid material values.")
-        for key in ("texture","roughTexture","normalTexture","cutout"):
-            req(key not in m or m[key] in assets,"Missing material asset.")
+        validate_surface(m)
+        for key in ("texture","roughTexture","metalTexture","normalTexture","cutout"):
+            if key in m:
+                req(type(m[key]) is str and m[key] in assets,"Missing material asset.")
+                req(assets[m[key]]["data"].startswith(("data:image/png;","data:image/jpeg;")),"Choose a PNG or JPEG texture.")
         req(num(m.get("repeat",1),.1,20),"Invalid texture repeat.")
     for o in unique(scene.get("filmObjects"),80,"film object").values():
         req(o.get("shape") in ("cube","rectangle","billboard","obj") and o.get("material") in mats,"Invalid film geometry.")

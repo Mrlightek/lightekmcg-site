@@ -38,9 +38,11 @@ def exercise(name, root):
     def probe_material():
         import MaterialX as mx
         m = dict(id="test", color=[.2,.3,.4], roughness=.4, metalness=.5)
-        worker.material_document(dict(filmMaterials=[m]), {}, root, mx)
+        op=dict(m,id="pbr",openPBR=dict(specular_ior=1.5,coat_weight=.3,coat_roughness=.2,fuzz_weight=.1,transmission_weight=0))
+        worker.material_document(dict(filmMaterials=[m,op]), {}, root, mx)
         doc = mx.createDocument()
         mx.readFromXmlFile(doc, str(root / "materials.mtlx"))
+        if not np.isclose(doc.getNode("surface_pbr").getInputValue("coat_weight"),.3):return False
         return np.isclose(doc.getNode("surface_test").getInputValue("metalness"), .5)
 
     def probe_timeline():

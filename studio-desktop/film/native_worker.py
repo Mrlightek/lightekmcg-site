@@ -46,30 +46,67 @@ def inventory():
     return out
 
 def material_document(scene, asset_paths, out, mx):
-    doc=mx.createDocument(); lib=mx.createDocument()
+    """Compile typed LOM records. Never load project-supplied node definitions."""
+    doc=mx.createDocument()
+    lib=mx.createDocument()
     mx.loadLibraries(mx.getDefaultDataLibraryFolders(),mx.getDefaultDataSearchPath(),lib)
-    doc.importLibrary(lib)
+    doc.setDataLibrary(lib)
     result={}
-    for m in scene["filmMaterials"]:
-        n=doc.addNode("standard_surface","surface_"+m["id"],"surfaceshader")
-        n.setInputValue("base_color",mx.Color3(*m["color"]))
-        n.setInputValue("specular_roughness",float(m["roughness"]))
-        n.setInputValue("metalness",float(m["metalness"]))
-        values=dict(m,color=list(n.getInputValue("base_color")),roughness=n.getInputValue("specular_roughness"),metalness=n.getInputValue("metalness"))
-        # Store independently editable file connections in the exchanged graph.
-        for key,port,kind in (("texture","base_color","color3"),("roughTexture","specular_roughness","float")):
-            if key in m:
-                img=doc.addNode("image","image_"+m["id"]+"_"+key,kind)
-                img.setInputValue("file",asset_paths[m[key]].name,"filename")
-                n.getInput(port).setConnectedNode(img)
-        surface=doc.addNode("surfacematerial","material_"+m["id"],"material")
-        surface.addInput("surfaceshader","surfaceshader").setConnectedNode(n)
-        # The native renderer reads the actual standard_surface values.
-        result[m["id"]]=values
+    for m in scene['filmMaterials']:
+        fs.validate_surface(m)
+        ident=m['id']
+        pbr='openPBR' in m
+        category='open_pbr_surface' if pbr else 'standard_surface'
+        name=mx.createValidName('surface_'+ident)
+        if doc.getChild(name):
+            name=doc.createValidChildName(name)
+        shader=doc.addNode(category,name,'surfaceshader')
+        if not shader.getNodeDef():
+            raise ValueError('The installed MaterialX libraries lack '+category+'. Repair MaterialX in Film engines.')
+        metal='base_metalness' if pbr else 'metalness'
+        shader.setInputValue('base_color',mx.Color3(*m['color']))
+        shader.setInputValue('specular_roughness',float(m['roughness']))
+        shader.setInputValue(metal,float(m['metalness']))
+        values={k:m[k] for k in ('id','name','texture','metalTexture','normalTexture','roughTexture','cutout','repeat') if k in m}
+        values.update(color=list(shader.getInputValue('base_color')),roughness=shader.getInputValue('specular_roughness'),metalness=shader.getInputValue(metal))
+        if pbr:
+            for port,value in m['openPBR'].items():
+                shader.setInputValue(port,float(value))
+            values['openPBR']={k:shader.getInputValue(k) for k in fs.OPEN_PBR}
+        uv=None
+        for key,port,kind in [('texture','base_color','color3'),('roughTexture','specular_roughness','float'),('metalTexture',metal,'float'),('normalTexture','geometry_normal' if pbr else 'normal','vector3')]:
+            if key not in m: continue
+            if uv is None:
+                coord=doc.addNode('texcoord','coord_'+name,'vector2')
+                uv=doc.addNode('multiply','repeat_'+name,'vector2')
+                uv.addInput('in1','vector2').setConnectedNode(coord)
+                repeat=float(m.get('repeat',1))
+                uv.setInputValue('in2',mx.Vector2(repeat,repeat))
+            img=doc.addNode('image','image_'+name+'_'+key,kind)
+            img.setInputValue('file',asset_paths[m[key]].name,'filename')
+            img.addInput('texcoord','vector2').setConnectedNode(uv)
+            if key=='texture':
+                img.setColorSpace('srgb_texture')
+            if key=='normalTexture':
+                normal=doc.addNode('normalmap','normal_'+name,'vector3')
+                normal.addInput('in','vector3').setConnectedNode(img)
+                img=normal
+            inp=shader.getInput(port) or shader.addInput(port,kind)
+            inp.removeAttribute('value')
+            inp.setConnectedNode(img)
+        material=doc.addNode('surfacematerial','material_'+name[8:],'material')
+        material.addInput('surfaceshader','surfaceshader').setConnectedNode(shader)
+        result[ident]=values
     ok,msg=doc.validate()
-    if not ok:raise ValueError("MaterialX: "+msg)
-    mx.writeToXmlFile(doc,str(out/"materials.mtlx"))
+    if not ok:raise ValueError('MaterialX: '+msg)
+    mx.writeToXmlFile(doc,str(out/'materials.mtlx'))
     return result
+
+
+def material_receipt(materials, mx):
+    return dict(materialX=mx.__version__,openPBR=[k for k,v in materials.items() if 'openPBR' in v],
+                translation='Principled approximation. Fuzz uses sheen. Coat response and transmission vary by renderer.')
+
 
 def denoiser(np):
     from film import oidn_native
@@ -158,11 +195,15 @@ def render(doc,out,width,height,spp,mode,*,publish=True,step=1):
             file=out/(m["id"]+"-tinted.png")
             raw=oiio.ImageBuf(str(assets[m["texture"]])).get_pixels(oiio.FLOAT)[:,:,:3]
             if raw.shape[0]*raw.shape[1]>20_000_000:raise ValueError("Texture too large")
-            data=np.clip(raw*np.array(m["color"])[None,None,:],0,1)
+            data=raw if "openPBR" in m else np.clip(raw*np.array(m["color"])[None,None,:],0,1)
             write_pixels(file,(data*255+.5).astype(np.uint8))
             tex={"type":"bitmap","filename":str(file),"wrap_mode":"repeat","to_uv":mi.ScalarTransform3f().scale([repeat,repeat])}
         bs={"type":"principled","base_color":tex if tex is not None else rgb(m["color"]),
             "roughness":bitmap(m["roughTexture"],repeat,True) if "roughTexture" in m else m["roughness"],"metallic":bitmap(m["metalTexture"],repeat,True) if "metalTexture" in m else m["metalness"]}
+        if "openPBR" in m:
+            p=m["openPBR"]
+            bs.update(eta=p["specular_ior"],clearcoat=p["coat_weight"],clearcoat_gloss=1-p["coat_roughness"],
+                      sheen=p["fuzz_weight"],spec_trans=p["transmission_weight"])
         if "normalTexture" in m:
             bs={"type":"normalmap","normalmap":bitmap(m["normalTexture"],repeat,True),"bsdf":bs}
         return bs
@@ -224,6 +265,7 @@ def render(doc,out,width,height,spp,mode,*,publish=True,step=1):
     if s.get("stageBinding"):
         import film_binding
         film_binding.validate(doc)
+        bound=film_binding.material_bindings(s,doc["stage3d"]["objects"])
         for oi,o in enumerate(doc["stage3d"]["objects"]):
             prefix="stage_"+str(oi)
             mat={"id":prefix,"color":color_hex(o["color"]),"roughness":max(.03,o["roughness"]),"metalness":o["metallic"]}
@@ -234,7 +276,10 @@ def render(doc,out,width,height,spp,mode,*,publish=True,step=1):
                 names=[]
                 for j,(p,v) in enumerate(zip(o["rig"]["parts"],vs)):
                     key=prefix+"_"+str(j);names.append(key);style=dict(mat)
-                    if "material" in p:
+                    override=bound.get((o["id"],p.get("material")))
+                    if override:
+                        style=materials[override]
+                    elif "material" in p:
                         m=o["rig"]["materials"][p["material"]];style.update(color=m["base"][:3],roughness=max(.03,m["roughness"]),metalness=m["metallic"])
                         from film.character_materials import export_maps
                         maps=export_maps(m,o,out,key)
@@ -358,6 +403,7 @@ def render(doc,out,width,height,spp,mode,*,publish=True,step=1):
     track.append(clip);timeline.tracks.append(track);otio.adapters.write_to_file(timeline,str(out/"timeline.otio"))
     if mode=="clip" and step==1:encode_clip(out,doc["duration"],assets[s["score"]] if "score" in s else None)
     receipt={"renderer":"Mitsuba "+mi.__version__+" (CPU/LLVM)","width":width,"height":height,"fps":fps,"frames":frames,"samples":spp,"seconds":round(time.monotonic()-started,2),"denoiser":"OIDN" if dn else None,"stageBinding":bool(s.get("stageBinding")),"skinnedCharacters":sum(o["kind"]=="character" for o,_,_ in dynamic),"clothBodies":len(cloths),"clothSolvers":[type(c).__name__ for c in cloths],"volume":bool(s.get("filmAtmosphere",{}).get("density")),"engines":inventory() if publish else {},"openvdb":volume_receipt}
+    receipt["materials"]=material_receipt(materials,mx)
     if publish:
         (out/"receipt.pending").write_text(json.dumps(receipt,indent=2));(out/"receipt.pending").replace(out/"receipt.json")
     return receipt

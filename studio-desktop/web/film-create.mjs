@@ -135,11 +135,10 @@ export function filmForm({project,pack,studio,save,edit,sample,back}){
       <div class="brief" hidden>
       <div class="brief-heading">${button('formats','← Formats')}<strong data-kind></strong></div>
       <nav aria-label="Project setup">${['Project details','Look & Cast','Script','Delivery'].map((name,i)=>'<button type="button" data-panel="'+i+'"><small aria-hidden="true">0'+(i+1)+'</small>'+name+'</button>').join('')}</nav>
-      <section data-page="0">${input('title','required maxlength="100" placeholder="Give your story a working title"')}
-      ${pack?.episodic?'<label>Starting episode<input inputmode="numeric" name="episode" pattern="[1-9][0-9]{0,2}" maxlength="3" value="1"></label>':''}
-      <label>What's your vision?<textarea rows="3" maxlength="8000" name="vision" placeholder="Describe a story, a place or a character. Include runtime and visual direction if you know them."></textarea></label>
-      <div class="film-grid story-meta">${menu('genre')}${menu('language')}${menu('audience')}${input('setting','maxlength="160" placeholder="e.g. Tobago, 1980s"')}</div>
-      <div class="film-grid story-length">${count('seasons')}${count('episodes')}
+      <section data-page="0"><div class="story-pitch">${input('title','required maxlength="100" placeholder="Working title"')}
+      <label>What's your vision?<textarea rows="3" maxlength="8000" name="vision" placeholder="Start with a character, a place or a story…"></textarea></label></div>
+      <div class="story-meta">${menu('genre')}${menu('language')}${menu('audience')}${input('setting','maxlength="160" placeholder="e.g. Tobago, 1980s"')}</div>
+      <div class="story-length">${pack?.episodic?'<label>Starting episode<input inputmode="numeric" name="episode" pattern="[1-9][0-9]{0,2}" maxlength="3" value="1"></label>':''}${count('seasons')}${count('episodes')}
       <label><span data-duration-label>Runtime</span><input name="duration" required maxlength="8" placeholder="HH:MM:SS" aria-describedby="runtime-help"></label>
       <input type="hidden" name="seconds"><small id="runtime-help" data-runtime></small></div></section>
       <section data-page="1" hidden><div class="film-grid">${select('medium')}${select('style',[])}</div>
@@ -304,6 +303,7 @@ export function filmForm({project,pack,studio,save,edit,sample,back}){
           el(k).value=savedCounts[k];delete savedCounts[k];
         }
       }
+      for(const k of Object.keys(menus))el(k).title=val(k);
       q('[data-duration-label]').textContent=series?'Runtime per episode':'Runtime';
       const sec=+val('seconds'),frames=24*sec*val('episodes')*val('seasons')||0;
       q('[data-runtime]').textContent=frames?'HH:MM:SS · '+clock(frames/24)+' total':'HH:MM:SS';

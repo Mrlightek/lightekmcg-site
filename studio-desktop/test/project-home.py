@@ -174,6 +174,11 @@ with (
         click("← Formats")
         click("Next")
         assert field("language").input_value()=="Trinidadian English Creole"
+        for width,height in [(1440,900),(1024,640)]:
+            page.set_viewport_size({"width":width,"height":height})
+            for key,limit in {"title":320,"vision":320,"genre":180,"language":180,"episodes":76,"seasons":76,"duration":115}.items():
+                assert field(key).bounding_box()["width"] <= limit, key
+            assert form.evaluate("el=>el.scrollWidth<=el.clientWidth")
         field("mode").select_option("Manual")
         field("vision").fill(
             "An animated series set in Tobago, ten episodes, 22 minutes of fantasy in cinematic parallax. UHD 4K."

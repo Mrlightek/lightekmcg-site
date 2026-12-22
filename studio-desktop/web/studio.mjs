@@ -4395,6 +4395,7 @@ async function startStudio() {
   }
 
   const creative=mountCreativeWorkspace($('creative-workspace'),{
+    production:lomSend,flush:flushObjects,
     recent:async()=>caps.lom?(await lomSend({action:'recentProjects'})).projects:null,
     reopen:async id=>{
       await flushObjects();

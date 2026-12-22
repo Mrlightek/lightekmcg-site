@@ -23,6 +23,7 @@ MESSAGES={
  "link":("Scene.Link","project",()),
  "unlink":("Scene.Unlink","project",()),
  "stageEdit":("Scene.EditObject","project",()),
+ "productionBrief":("Production.Brief","project",()),
  "veranda":("Nevaeh.Veranda","project",()),
  "style":("Character.Style","project",()),
  "project":("Project.Source",None,()),"object":("Object.Source",None,()),
@@ -49,6 +50,7 @@ PORTS={
  "Scene.Link":({"project":"project"},"scene"),
  "Scene.Unlink":({"project":"project"},"scene"),
  "Scene.EditObject":({"project":"project"},"scene"),
+ "Production.Brief":({"project":"project"},"scene"),
  "Nevaeh.Veranda":({"project":"project"},"scene"),
  "Character.Style":({"project":"project"},"scene"),
  "Project.Source":({}, "project"),"Object.Source":({}, None),
@@ -63,6 +65,7 @@ PARAMS={
  "Scene.Link":({"source","target"},{"scale","offset"}),
  "Scene.Unlink":({"target"},set()),
  "Scene.EditObject":({"bind","category"},set().union(*members.RANGES.values())|{"slot","material"}),
+ "Production.Brief":(set(),{"mode","vision","genre","audience","language","setting","format","frame","medium","style","resolution","quality","preview","seasons","episodes","seconds"}),
  "Nevaeh.Veranda":({"melody","arrangement"},{"edition"}),
  "Character.Style":({"bind"},{"characterType","style","groups","overrides"}),
  "Project.Source":({"project","commit"},set()),"Object.Source":({"project","commit","object","version","kind"},set()),
@@ -573,6 +576,10 @@ def evaluate(engine,db,graph):
             hit=False
         elif kind=="Scene.EditObject":
             value=members.edit(values[inputs["project"]],p)
+            hit=False
+        elif kind=="Production.Brief":
+            from lom import configure_production
+            value=configure_production(values[inputs["project"]],p)
             hit=False
         elif kind=="Nevaeh.Veranda":
             from nevaeh_director import veranda

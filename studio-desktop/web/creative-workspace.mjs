@@ -1,3 +1,4 @@
+import {filmForm,applySetup} from './film-create.mjs';
 import {blankProject} from './project.mjs';
 import {productionStarters,reusableStarterSequence} from './lmmi-starters.mjs';
 import {starterGallery} from './starter-gallery.mjs';
@@ -43,7 +44,7 @@ function fillRecents(list,rows){
       '<time>'+escape(stamp)+'</time></button>';
   }).join('');
 }
-const starterStep=project=>!project.productionStarter?'Story':
+const starterStep=project=>project.productionBrief?.state==='draft'?'Create':!project.productionStarter?'Story':
   ({audio:'Finish',effects:'Finish',environment:'Place'}[project.creator?.objective]??'Story');
 const submit=label=>'<button type="submit" class="accent">'+label+'</button>';
 export function mountCreativeWorkspace(root,studio){
@@ -56,11 +57,6 @@ export function mountCreativeWorkspace(root,studio){
   const say=(text,failed=false)=>{message=text;error=failed;};
   function controls(project,caps){
     switch(step){
-      case 'Create':return '<form data-decision="project"><input type="hidden" name="objective" value="animation">'+
-        '<label>Project name<input name="title" value="'+escape(project.title)+'" maxlength="100" required></label>'+
-        submit('Save project name')+'</form><form data-decision="delivery-frame"><label>Frame format<select name="shape">'+
-        options([['landscape','Landscape · 16:9'],['portrait','Portrait · 9:16']],project.deliveryFrame??'landscape')+'</select></label>'+
-        submit('Preview frame format')+'</form>'+button('Continue to Write','step','Story');
       case 'Review':{
         const missing=dialoguePending(project).length;
         return '<h2>'+escape(project.title)+'</h2><p>'+project.shots.length+' shots · '+project.lines.length+' lines · '+escape(project.duration)+' seconds</p>'+
@@ -134,11 +130,39 @@ export function mountCreativeWorkspace(root,studio){
     }
   }
 
+  let setup=null;
+  function setupPanel(project,edit){
+    const pack=starterCreating;
+    const revision=studio.context().revision;
+    const sample=edit?project:starterSources.get(pack?.key)??starterSources.values().next().value;
+    return filmForm({project,pack,studio,edit,sample,back:workflows=>{
+      if(workflows){studio.preview(null);objective='';starterPreview=null;starterSources.clear();}
+      starterCreating=null;starterBlank=false;setup=null;render();
+    },save:async data=>{
+      if(busy||studio.context().locked||proposal)throw Error('Finish the current operation first.');
+      busy=true;
+      try{
+        const command=pack?{kind:'production-pack',objective:'animation',title:data.title,pack:pack.key,episode:data.episode,
+          source:pack.source?starterSources.get(pack.key):undefined}:{kind:'project',objective:'animation',title:data.title};
+        const base=edit?project:creativeChange(blankProject(),command,studio.id).scene;
+        let next=applySetup(base,data,studio.id);
+        if(data.look)next=(await studio.production({action:'productionLook',scene:next,look:data.look})).scene;
+        await studio.loadStarterArt(next);
+        if(revision!==studio.context().revision||studio.context().project!==project)throw Error('Project changed. Reopen Create to review it.');
+        if(edit){studio.commit(next);await studio.flush();}
+        else await studio.create(next);
+        setup=null;step=data.action==='write'?'Story':'Create';
+        say(data.action==='draft'?'Draft saved.':'Production setup saved.');
+        render();
+      }finally{busy=false;}
+    }});
+  }
+
   function render(){
     const {project,caps}=studio.context();
     const changedProject=project!==production;
     if(changedProject){
-      production=project;step=starterStep(project);
+      setup=null;production=project;step=starterStep(project);
       proposal=null;selection=null;placing=null;eventSelection=null;cutReview=null;request='';message='';
       objective='';starterPreview=null;starterCreating=null;starterBlank=false;starterSources=new Map();
     }
@@ -148,7 +172,9 @@ export function mountCreativeWorkspace(root,studio){
     const previousPane=root.querySelector('.creative-main');
     const welcome=home&&!project.creator&&!objective&&!starterBlank;
     const film=project.creator?.objective==='animation';
-    const view=welcome?'projects':project.creator?step:starterCreating||starterBlank?'setup':objective||'launcher';
+    const configuring=(film&&step==='Create')||(objective==='animation'&&(starterBlank||!!starterCreating));
+    if(!configuring)setup=null;
+    const view=configuring?'Create':welcome?'projects':project.creator?step:starterCreating||starterBlank?'setup':objective||'launcher';
     const previousTop=!changedProject&&previousPane?.dataset.view===view?previousPane.scrollTop:0;
     const oldBoard=root.querySelector('.story-canvas-scroll');
     const viewport={left:oldBoard?.scrollLeft??0,top:oldBoard?.scrollTop??0};
@@ -157,6 +183,7 @@ export function mountCreativeWorkspace(root,studio){
     const active=creativeBoard(project).shots;
     if(!active.some(shot=>shot.id===selection))selection=active[0]?.id??null;
     const layout=root.closest('.workspace');
+    layout.classList.toggle('film-configuring',configuring);
     layout.classList.toggle('canvas-mode',Boolean(project.creator));
     layout.classList.toggle('creative-launch',!project.creator&&!objective);
     layout.classList.toggle('starter-unavailable',!project.creator&&Boolean(objective)&&!starterPreview);
@@ -173,17 +200,21 @@ export function mountCreativeWorkspace(root,studio){
       (project.procedural?.recipe?'<button type="button" draggable="true" data-place-drag data-creative="step" value="Place">'+
         escape(project.measuredSet?.name??placeChoices[project.procedural.recipe]??'Shared setting')+'</button>':'')+
       '<div class="creative-rail-end">'+button('New production','new-production')+'</div></aside>':'')+
-      '<div class="creative-main" data-view="'+view+'"><header class="creative-heading"><h1>'+(project.creator?heading:welcome?'Lightek Studio':'New Project')+'</h1></header>'+
-      '<div class="creative-body">'+(project.creator?controls(project,caps):welcome?homeMarkup():
+      '<div class="creative-main" data-view="'+view+'"><header class="creative-heading"><h1>'+(configuring?'Create':project.creator?heading:welcome?'Lightek Studio':'New Project')+'</h1></header>'+
+      '<div class="creative-body">'+(configuring?(film?'':'<ol class="film-route" aria-label="Film &amp; Television">'+filmSteps.map(([,name])=>'<li>'+name+'</li>').join('')+'</ol>')+'<div data-film-create></div>':project.creator?controls(project,caps):welcome?homeMarkup():
       (objective==='animation'?'<ol class="film-route" aria-label="Film &amp; Television">'+filmSteps.map(([,name])=>'<li>'+name+'</li>').join('')+'</ol>':'')+
       starterGallery({objective,packs:productionStarters(objective),preview:starterPreview?.key,lastObjective,lastPack,
         creating:starterCreating,blank:starterBlank})) +
-      (project.creator?'<details class="creative-nevaeh"'+(request||proposal?.fromNevaeh?' open':'')+
+      (project.creator&&!configuring?'<details class="creative-nevaeh"'+(request||proposal?.fromNevaeh?' open':'')+
         '><summary>Work with Nevaeh</summary><form data-decision="nevaeh"><label>What would you like to change?<input type="text" name="request" maxlength="200" value="'+
         escape(request)+'" placeholder="Build a room" required></label>'+submit('Review suggestion')+'</form></details>':'')+
       cutReviewMarkup(cutReview)+(proposal?'<section class="creative-proposal" aria-label="Proposed change"><strong>'+escape(proposal.label)+'</strong>'+
         '<div class="creative-actions">'+button('Apply change','commit')+button('Discard preview','discard')+'</div></section>':'')+
       '<p class="creative-message'+(error?' failure':'')+'" role="status">'+escape(message)+'</p></div></div>';
+    if(configuring){
+      setup??=setupPanel(project,film);
+      root.querySelector('[data-film-create]').append(setup);
+    }
     root.querySelector('.creative-main').scrollTop=previousTop;
     if(welcome){
       const list=root.querySelector('[data-recent-list]');
@@ -348,6 +379,8 @@ export function mountCreativeWorkspace(root,studio){
     if(!target||busy||studio.context().locked)return;
     const {creative}=target.dataset;
     try{
+      if(setup?.hasChanges()&&['step','new-production'].includes(creative)&&
+          !confirm('Leave Create without saving your setup changes?'))return;
       if(creative==='vault-create'){studio.createVault();return;}
       if(creative==='resume-project'){
         busy=true;
@@ -372,6 +405,7 @@ export function mountCreativeWorkspace(root,studio){
         if(studio.context().revision!==revision)throw new Error('The project changed. Choose a workflow again.');
         if(lastObjective!==chosen)lastPack='';
         objective=chosen;lastObjective=chosen;starterSources=new Map(sources);
+        starterBlank=chosen==='animation';
         starterPreview=productionStarters(chosen)[0]??null;
         if(starterPreview)studio.preview(starterSources.get(starterPreview.key),Math.min(4,starterPreview.duration/2)*timelineFps,'pack');
       }else if(creative==='starter-preview'){
@@ -585,7 +619,7 @@ export function mountCreativeWorkspace(root,studio){
   });
 
   return {render,follow,chooseType:()=>{home=false;},hasPreview:()=>Boolean(proposal),clear:()=>{
-    home=true;objective='';starterPreview=null;starterCreating=null;starterBlank=false;starterSources.clear();
+    setup=null;home=true;objective='';starterPreview=null;starterCreating=null;starterBlank=false;starterSources.clear();
     thumbnailObserver?.disconnect();compositionObserver?.disconnect();proposal=null;selection=null;placing=null;eventSelection=null;cutReview=null;request='';say('');
   }};
 }

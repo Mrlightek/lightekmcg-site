@@ -36,7 +36,8 @@ with (
             "response",
             lambda r: print(r.text()[:400], flush=True) if r.status == 400 else None,
         )
-        page.on("pageerror", lambda error: print(error, flush=True))
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
         page.set_default_timeout(14000)
         page.goto(server.stdout.readline().decode().strip())
         page.get_by_role("button", name="New Project", exact=True).wait_for()
@@ -59,9 +60,15 @@ with (
         click("Film & Television")
         root.locator(".film-route").wait_for()
 
-        click("Start from scratch")
+        root.locator('[data-format="Start from Scratch"]').wait_for()
+        assert root.locator("[data-format]").count() == 9
+        page.set_viewport_size({"width": 1024, "height": 640})
+        assert root.locator(".production-form").evaluate(
+            "(f)=>f.scrollWidth<=f.clientWidth"
+        )
+        root.locator('[data-format="Start from Scratch"]').click()
         root.get_by_label("Project name").fill("First Feature")
-        click("Create blank project")
+        click("Create Project")
         rail = root.locator('nav[aria-label="Film & Television"]')
         rail.wait_for()
 
@@ -107,14 +114,144 @@ with (
         assert not root.locator(".film-route").count()
         click("Back to workflows")
         click("Film & Television")
+        click("Browse production packs")
         click("Use Harbour Light")
-        click("Create editable production")
+        click("Create Project")
         rail.wait_for()
         page.reload()
         root.get_by_text("Harbour Light", exact=True).first.click()
         rail.wait_for()
+        # Exercise the local Nevaeh setup without requiring a running model.
+        report = Path(tmp) / ".lightek-studio/film-managed/last-attempt.json"
+        report.parent.mkdir(parents=True, exist_ok=True)
+        report.write_text(
+            json.dumps(
+                {
+                    "engines": {
+                        "Cycles": {"verified": True},
+                        "Cycles Standalone": {"verified": False},
+                    }
+                }
+            )
+        )
+        rail.get_by_text("Create", exact=True).click()
+        form = root.locator(".production-form")
+
+        def field(name):
+            return form.locator('[name="' + name + '"]')
+
+        field("mode").wait_for()
+        assert field("mode").input_value() == "Assisted"
+        field("mode").select_option("Manual")
+        field("vision").fill(
+            "An animated series set in Tobago, ten episodes, 22 minutes of fantasy in cinematic parallax. UHD 4K."
+        )
+        assert field("episodes").input_value() == "8"
+        field("mode").select_option("Assisted")
+        form.locator('[data-change="genre"]').uncheck()
+        click("Apply recommendations")
+        assert field("genre").input_value() == ""
+        assert field("episodes").input_value() == "10"
+        assert field("seconds").input_value() == "1320"
+        assert field("style").input_value() == "Cinematic parallax"
+        field("genre").fill("Folklore")
+        field("mode").select_option("Autonomous")
+        field("vision").fill(
+            "A fantasy series for children, spoken in English. Vertical 4K. Use Granny from my character library."
+        )
+        assert field("audience").input_value() == "Children"
+        assert field("genre").input_value() == "Folklore"
+        click("Undo automatic changes")
+        assert field("audience").input_value() == ""
+        field("mode").select_option("Autonomous")
+        form.locator("[data-script] summary").click()
+        field("file").set_input_files(
+            {
+                "name": "pilot.fountain",
+                "mimeType": "text/plain",
+                "buffer": b"EXT. BEACH - DAWN\n\nGRANNY\nWelcome home.\n",
+            }
+        )
+        form.get_by_text("Imported into draft.").wait_for()
+        assert "GRANNY" in form.locator("[data-breakdown]").inner_text()
+        form.get_by_text("Compare lighting and camera looks").click()
+        form.locator("[data-look=blue_hour]").click()
+        click("Find Granny in the library")
+        form.locator("[data-results] button").first.click()
+        form.get_by_text("Portrait reference linked.", exact=False).wait_for()
+        field("search").fill("Mara")
+        click("Search library")
+        form.get_by_role("button", name="Add Mara", exact=False).first.click()
+        form.get_by_text("Added to draft.").wait_for()
+        click("Save Draft")
+        rail.wait_for()
+        form.get_by_text("Cycles Standalone", exact=False).first.wait_for()
+        assert field("mode").input_value() == "Autonomous"
+        assert "Welcome home" in field("script").input_value()
+        record = engine.action(dict(action="recentProjects"))["projects"][0]
+        saved = engine.action(dict(action="open", project=record["id"]))["document"]
+        assert saved["productionReferences"][0]["portrait"]["name"] == "Granny"
+        assert saved["productionStyle"]["style"] == "blue_hour"
+        assert saved["seriesBibles"]["profiles"][0]["characters"]
+        assert saved["showBible"]["body"]["episodes_per_season"] == 10
+        assert saved["actors"][-1]["lomInheritance"]["source"]["version"]
+        assert saved["productionBrief"]["state"] == "draft"
+        plan = engine.action(
+            dict(
+                action="intelligenceRun",
+                project=record["id"],
+                revision=record["revision"],
+                selector="lpi.plan",
+                arguments={"recipe": "auto"},
+            )
+        )["result"]
+        assert (
+            plan["recipe"] == saved["productionBrief"]["recipes"][0]
+            and not plan["finalApproved"]
+        )
+        for bad in [
+            {"mode": "Unrestricted"},
+            {"fps": 30},
+            {"episodes": 0},
+            {"recipes": []},
+        ]:
+            try:
+                lom.validate_brief({**saved["productionBrief"], **bad})
+            except ValueError:
+                continue
+            raise AssertionError(bad)
+        program = """func Setup() {
+    let source = LOM.project(project: "%s", commit: "%s")
+    let draft = source.productionBrief(mode: "Manual", medium: "3D", style: "Stylized")
+    let result = draft.output(title: "Preview")
+    return result
+}""" % (record["id"], record["head"])
+        preview = engine.action(
+            dict(
+                action="previewProgram",
+                project=record["id"],
+                revision=record["revision"],
+                mode="new",
+                program=program,
+            )
+        )
+        assert preview["document"]["productionBrief"]["mode"] == "Manual"
+        assert (
+            "lpi.recipe.stylized_character"
+            in preview["document"]["productionBrief"]["recipes"]
+        )
+        page.reload()
+        root.get_by_text("Harbour Light", exact=True).first.click()
+        field("mode").wait_for()
+        assert field("genre").input_value() == "Folklore"
+        click("Save & Continue to Write")
+        root.get_by_role("heading", name="Write", level=1, exact=True).wait_for()
+        click("Open screenplay editor")
+        page.locator("#plan-script").wait_for()
+        assert "Welcome home" in page.locator("#plan-script").input_value()
+        assert not errors, errors
         print(
-            "PASS startup, eight types, seven steps, neutral scratch, persistent recents"
+            "PASS recents, seven steps, three modes, draft, look, cast, Kaiso and Write"
         )
     except Exception:
         print(page.locator("body").inner_text()[:1300])

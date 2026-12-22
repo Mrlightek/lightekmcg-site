@@ -358,3 +358,42 @@ body.film-editor:not(.creating) #tabs button.active {border-color:var(--accent)}
 .film-route li:first-child {color:#9be3ff;font-weight:700}
 .creative-rail nav[aria-label="Film & Television"] {counter-reset:stage}
 .creative-rail nav[aria-label="Film & Television"] button:before {counter-increment:stage;content:counter(stage);display:inline-block;width:1.6em;color:#87bcd9}
+
+/* Film setup shares the same workspace as the editor. */
+.film-start,.film-head {display:flex;align-items:center;gap:14px;color:#adc3d9;font-size:13px;margin:12px 0}
+.film-start button {white-space:nowrap}
+.reset-mode.film-configuring {grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+.reset-mode.film-configuring>.stage {display:none!important}
+.reset-mode.film-configuring>#creative-workspace {grid-row:1;min-height:0;overflow:hidden;flex:1}
+.film-configuring .creative-main {flex:1;min-height:0}
+.film-configuring .creative-heading {padding:18px 26px 0;border:0}
+.film-configuring .creative-heading h1 {font-size:23px}
+.film-configuring .creative-body {padding:4px 26px 0}
+.film-setup {max-width:1370px;margin:auto}
+.film-setup .production-form {grid-template-columns:minmax(0,1fr) minmax(235px,26%);align-items:start;gap:16px 28px;margin:0}
+.film-content,.film-assistant {min-width:0}
+.film-head {color:#90d9ff;letter-spacing:.1em;font-weight:600;font-size:11px}
+.film-content h2 {font-size:clamp(22px,2vw,32px);margin:16px 0;letter-spacing:-.03em}
+.film-setup h3 {margin:23px 0 11px;font-size:17px}
+.film-types,.film-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.film-types button {display:flex;flex-direction:column;align-items:start;gap:6px;text-align:left;padding:14px;white-space:normal;height:auto;border-radius:9px;background:#152337;border:1px solid #344960}
+.film-types button[aria-pressed=true] {border-color:#77cefb;background:#14344e;box-shadow:inset 3px 0 #77cefb}
+.film-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:center}
+.film-content section {display:grid;gap:16px;margin-top:15px}
+.film-setup summary {cursor:pointer;padding:10px 0;color:#99dcff}
+.film-setup small,.film-setup p,.film-setup [data-breakdown] {font-size:13px;color:#b4c7da;line-height:1.48}
+.film-content textarea {resize:vertical;line-height:1.5}
+.film-setup .film-check {display:flex;align-items:center;gap:8px;padding:6px 0}
+.film-check input[type=checkbox] {width:16px;height:16px;accent-color:#92ddff}
+.film-assistant {position:sticky;top:10px;padding:4px 17px 18px;max-height:calc(100vh - 177px);overflow:auto;border:1px solid #324862;border-radius:12px;background:#132134;overflow-wrap:anywhere;font-size:13px}
+.film-assistant summary {font-size:19px;font-weight:650}
+.film-assistant h3 {border-top:1px solid #38506b;padding-top:14px;font-size:15px}
+.film-assistant [data-health] {line-height:1.5;color:#ffdb9e}
+.film-setup footer {position:sticky;bottom:0;grid-column:1/-1;display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap;padding:14px 0;background:#0c1625;border-top:1px solid #344962}
+.film-setup footer span {flex:1;min-width:100px;font-size:13px;color:#aadeff}
+.film-setup button {white-space:normal}
+@media(max-width:1050px){.film-types{grid-template-columns:repeat(2,minmax(0,1fr))}.film-setup .production-form{gap:12px}}
+@media(max-width:820px){.film-setup .production-form{grid-template-columns:1fr}.film-assistant{position:static;grid-row:1;max-height:none}.film-configuring .creative-body{padding:8px}.film-setup footer{position:static}}
+.film-setup .film-types button {justify-self:stretch;width:100%}
+.film-types canvas {display:block;width:100%;height:auto;border-radius:4px}
+.film-types [data-look] {text-transform:capitalize}

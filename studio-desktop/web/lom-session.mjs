@@ -179,7 +179,10 @@ export function installObjectBrowser({send,produceEpisode,desktopRender,canEncod
     recipe.setAttribute('aria-label','Production recipe');
     panel.append(btn('Back to objects',objects),el('h3','Production intelligence'),recipe,summary);
     const {result}=await execute('lpi.recommend',{family:'all'});
-    for(const item of result.candidates)recipe.add(new Option(item.title,item.id));
+    const planned=study.productionBrief?.recipes??[];
+    const rank=item=>planned.includes(item.id)?planned.indexOf(item.id):planned.length;
+    for(const item of result.candidates.slice().sort((a,b)=>rank(a)-rank(b)))
+      recipe.add(new Option((planned.includes(item.id)?'Project · ':'')+item.title,item.id));
     const requirements=el('p');
     panel.append(requirements);
     const portrait=btn('Direct Artistry portrait',()=>composition(true,null,'lpi.portrait'));

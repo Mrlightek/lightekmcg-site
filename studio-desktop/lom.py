@@ -33,6 +33,7 @@ TYPES = {
     "poses":"Performance.Pose", "animations":"Motion.Animation", "ik":"Motion.IK",
     "tracks":"Timeline.Track", "clips":"Timeline.Clip", "heldProps":"Performance.Prop",
     "shots":"Camera.Shot", "lines":"Dialogue.Line", "takes":"Voice.Take",
+    "productionBrief":"Production.Brief", "productionReferences":"Production.CastReference",
     "planning":"Narrative.Plan", "showBible":"Narrative.Bible", "seriesBibles":"Narrative.Bible",
     "productionPack":"Production.Template", "segments":"Production.Segment",
     "lomComposition":"Composition.Procedure", "lomInheritance":"Object.Inheritance", "creativeCanvas":"Composition.Canvas", "scenes":"Narrative.Scene", "nodes":"Composition.Node",
@@ -108,6 +109,100 @@ def default_path():
     base = os.environ.get("LOCALAPPDATA") if os.name == "nt" else os.environ.get("XDG_DATA_HOME")
     return (Path(base) if base else Path.home()/".local/share")/"lightek-studio"/"objects"/"lightek.sqlite3"
 
+# Film setup is a production target. Timeline duration and native render
+# authorizations are deliberately independent of the requested master.
+FILM_FORMATS = {
+    "Feature Film": (90, 1, "Three acts and a scene breakdown"),
+    "Television Series": (44, 8, "Season arc and recurring cast"),
+    "Short Film": (10, 1, "One story and a compact shot list"),
+    "Animated Series": (22, 8, "Episodes, recurring characters and sets"),
+    "Limited Series": (50, 6, "One continuous story with a planned ending"),
+    "Web Series": (8, 6, "Short episodes for online delivery"),
+    "Social Short": (1, 1, "Vertical framing for mobile viewing"),
+    "Custom Production": (5, 1, "Define your own structure"),
+    "Start from Scratch": (1, 1, "An empty stage with no example content"),
+}
+FILM_STYLES = {
+    "2D": {"Hand-drawn":"traditional_2d", "Vector":"vector_illustration", "Illustrated":"raster_painting", "Comic book":"tween_cutout"},
+    "2.5D": {"Multiplane":"multiplane", "Dimensional illustration":"depth_projection", "Cinematic parallax":"multiplane"},
+    "3D": {"Stylized":"stylized_character", "Cinematic":"cinematography_previz", "Realistic":"character_performance", "Photorealistic":"photoreal_human"},
+    "Live Action": {"Filmed footage":"editorial_master", "Compositing":"compositing_passes", "Virtual production":"virtual_production"},
+    "Hybrid": {"Mixed media":"hybrid_shot"},
+}
+FILM_CHOICES = dict(mode=["Manual","Assisted","Autonomous"], format=list(FILM_FORMATS),
+    medium=list(FILM_STYLES), frame=["landscape","portrait"], resolution=["1080p","UHD 4K"],
+    preview=["720p","540p","1080p"], quality=["Draft","Standard","Cinematic"],
+    state=["draft","created"])
+FILM_LOCKS = ["features","wardrobe","pigment","maturity","materials","comparison"]
+
+
+def production_recipes(b):
+    import lom_lpi
+    suffixes = [FILM_STYLES[b["medium"]][b["style"]]]
+    if b["episodes"] > 1 or b["seasons"] > 1:
+        suffixes.append("episodic")
+    if b["resolution"] == "UHD 4K":
+        suffixes.append("uhd4k_video")
+    suffixes.append("publish_social" if b["format"]=="Social Short" else "publish_tv_cinema")
+    ids = ["lpi.recipe."+s for s in suffixes]
+    require(all(k in lom_lpi.REC for k in ids), "Missing production recipe.")
+    return ids
+
+
+def validate_brief(b):
+    require(type(b) is dict and b.get("schema")=="production-brief/1", "Unknown production brief.")
+    for key, options in FILM_CHOICES.items():
+        require(b.get(key) in options, "Invalid production "+key)
+    require(type(b.get("style")) is str and b["style"] in FILM_STYLES[b["medium"]], "Invalid visual direction.")
+    for key in ("vision","genre","audience","language","setting"):
+        require(type(b.get(key)) is str and len(b[key]) <= (8000 if key=="vision" else 160), "Invalid "+key)
+    for key, limit in (("seasons",100),("episodes",999),("seconds",86400)):
+        require(type(b.get(key)) is int and 1<=b[key]<=limit, "Invalid "+key)
+    require(b.get("fps")==24 and b.get("renderer")=="Local CPU" and b.get("audio")=="Stereo", "Unsupported output settings.")
+    locks=b.get("overrides",[])
+    require(type(locks) is list and len(locks)<=20 and all(type(k) is str and k in
+            ("title","format","genre","audience","language","setting","medium","style","seasons","episodes","seconds","frame","resolution","preview") for k in locks), "Unknown production override.")
+    policy = b.get("identity")
+    require(type(policy) is dict and set(policy)==set(FILM_LOCKS) and all(type(v) is bool for v in policy.values()), "Invalid identity policy.")
+    require(b.get("recipes")==production_recipes(b), "Production recipes are out of sync.")
+
+
+def configure_production(source, fields):
+    from copy import deepcopy
+    doc = deepcopy(source)
+    b = doc.get("productionBrief", {})
+    require(b and type(fields) is dict and fields.keys() <= b.keys()-{"schema","recipes"}, "Edit an existing production brief.")
+    b.update(fields)
+    if type(b.get("medium")) is not str or type(b.get("style")) is not str or b.get("medium") not in FILM_STYLES or b.get("style") not in FILM_STYLES[b["medium"]]:
+        raise ValueError("Choose a compatible medium and style.")
+    require(type(b.get("episodes")) is int and type(b.get("seasons")) is int, "Invalid series count.")
+    b["recipes"] = production_recipes(b)
+    validate_brief(b)
+    doc["deliveryFrame"]=b["frame"]
+    doc["creator"]["intent"]=b["vision"][:600]
+    return doc
+
+
+def production_options(engine):
+    import lom_lpi
+    report = None
+    try:
+        path = Path.home()/".lightek-studio/film-managed/last-attempt.json"
+        if path.stat().st_size < 4000000:
+            checks = json.loads(path.read_text())["engines"]
+            if isinstance(checks,dict) and checks:
+                failed = [name for name,v in checks.items() if v.get("verified") is not True]
+                report = dict(total=len(checks),failed=failed)
+    except (OSError,ValueError,TypeError,AttributeError,KeyError):
+        pass
+    with engine.connect() as db:
+        recipes = {}
+        for key,r in lom_lpi.REC.items():
+            stages = lom_lpi.readiness(db,r)
+            recipes[key] = dict(title=r["title"],missing=sum(s["status"]!="providerProbed" for s in stages.values()))
+    return dict(looks=list(styles.LOOKS),formats=FILM_FORMATS,styles=FILM_STYLES,choices=FILM_CHOICES,recipes=recipes,report=report)
+
+
 def check_document(doc):
     require(type(doc) is dict and doc.get("format") in FORMATS, "Unsupported Lightek document.")
     require(type(doc.get("version")) is int and doc["version"] == 1, "Unsupported document version.")
@@ -115,6 +210,7 @@ def check_document(doc):
     if isinstance(doc.get("stage3d"),dict) and "frameLinks" in doc["stage3d"]:
         from film.frame_links import compile_links
         compile_links(doc["stage3d"])
+    if "productionBrief" in doc:validate_brief(doc["productionBrief"])
     if "lciReview" in doc:lci_service.validate_plan(doc["lciReview"])
     if "lci" in doc:lci.validate(doc["lci"])
     if "lmmi" in doc:multimedia.validate(doc)
@@ -247,6 +343,7 @@ def type_of(path, doc, root_type):
     if key=="entries" and "resources" in keys:return "Library.Recipe"
     if key=="resources" and isinstance(doc.get("kind"),str):
         return "Library."+doc["kind"].title()
+    if key=="identity" and "productionBrief" in keys:return "Production.IdentityPolicy"
     return TYPES.get(key,"Structure.Object")
 
 def identity(item):
@@ -344,7 +441,7 @@ class Engine:
             fallback=path[-1][1] if path and path[-1][0]=="field" else kind.split(".")[-1]
             nodes[oid]=(kind,name_of(v,str(fallback)),body,links,v,path)
             return oid
-        root=walk(doc,[])
+        walk(doc,[])
         require(len(nodes)<=100000,"Composition exceeds 100,000 objects.")
         # Semantic references are scoped to the containing scene/rig/session,
         # so two sequence clips with the same portable actor ID cannot alias.
@@ -627,6 +724,71 @@ class Engine:
         action=request.get("action")
         if action in ("intelligenceRun","intelligenceHistory"):
             return lom_intelligence.action(self,request)
+        if action=="productionOptions":
+            return production_options(self)
+        if action=="productionLook":
+            scene=request.get("scene")
+            check_document(scene)
+            require(scene["format"]=="lightek.studio","Choose a Studio scene.")
+            result,_=styles.apply_document(scene,"Production.Style",dict(style=request.get("look"),
+                groups=["environment","lighting","cinematography"]))
+            check_document(result)
+            return dict(scene=result)
+        if action=="productionReferences":
+            query=request.get("query","")
+            require(type(query) is str and len(query)<=200,"Invalid portrait search.")
+            with self.connect() as db:
+                rows=db.execute("""SELECT p.id AS project,p.title,p.head,m.object_id AS id,
+                    v.id AS version,v.name,'Portrait.Reference' AS type
+                    FROM projects p JOIN members root ON root.commit_id=p.head AND root.object_id=p.root
+                    JOIN edges e ON e.version=root.version AND e.slot='["portraitBrief"]'
+                    JOIN members m ON m.commit_id=p.head AND m.object_id=e.target
+                    JOIN versions v ON v.id=m.version
+                    WHERE p.kind='Studio.Project' AND instr(lower(p.title || ' ' || v.name),lower(?))>0
+                    ORDER BY p.updated DESC,p.id LIMIT 50""",(query,)).fetchall()
+                return dict(items=[dict(r) for r in rows])
+        if action=="productionReference":
+            pin=request.get("pin")
+            require(type(pin) is dict and set(pin)=={"object","project","commit","kind","version"} and
+                    pin.get("kind")=="Portrait.Reference","Choose a pinned portrait.")
+            with self.connect() as db:
+                row=self.project(db,pin["project"])
+                require(db.execute("""SELECT 1 FROM commits c JOIN members root ON root.commit_id=c.id
+                    JOIN edges e ON e.version=root.version AND e.slot='["portraitBrief"]'
+                    JOIN members m ON m.commit_id=c.id AND m.object_id=e.target
+                    WHERE c.project=? AND c.id=? AND root.object_id=? AND m.object_id=? AND m.version=?""",
+                    (row["id"],pin["commit"],row["root"],pin["object"],pin["version"])).fetchone(),
+                    "This portrait revision is unavailable.")
+                source=self.materialize(db,row,pin["commit"])
+                portrait=source["portraitBrief"]
+                require(isinstance(portrait,dict) and isinstance(portrait.get("name"),str),"Missing portrait name.")
+                measured=None
+                if source.get("artistrySource"):
+                    import lom_lpi
+                    measured=lom_lpi.identity(source["artistrySource"])
+                    require(not portrait.get("artistry") or measured==portrait["artistry"],"Review the changed source likeness first.")
+                return dict(reference=dict(name=portrait["name"],source=pin,portrait=portrait,measured=measured))
+        if action=="productionCast":
+            from lom_procedure import pinned, inherit
+            pin=request.get("pin")
+            require(type(pin) is dict and set(pin)=={"object","project","commit","kind","version"} and
+                    pin.get("kind")=="Character.Instance","Choose a pinned actor.")
+            with self.connect() as db:
+                actor=inherit(pinned(self,db,pin,True),dict(id=str(uuid.uuid4()),overrides={}),pin)
+                actor.pop("poses",None)
+                actor.pop("heldProps",None)
+                return dict(actor=actor)
+        if action=="productionOpening":
+            import nevaeh_director
+            brief=request.get("vision")
+            require(type(brief) is str and 0<len(brief.strip())<=8000,"Describe your story first.")
+            result=nevaeh_director.local_json(
+                "Draft one original opening scene in Fountain. Start with INT. or EXT. and include concrete action. Return only the screenplay in script.",
+                dict(vision=brief[:3000]),dict(type="object",required=["script"],additionalProperties=False,
+                properties=dict(script=dict(type="string",maxLength=3000))),.7)
+            script=result.get("script")
+            require(type(script) is str and len(script)<=3000 and re.match(r"^(INT|EXT)\.\s",script.strip()),"No usable opening returned. Try revising the brief.")
+            return dict(script=script.strip())
         if action=="lpiTemplates":
             import lom_lpi
             return lom_lpi.templates(request.get('key'))

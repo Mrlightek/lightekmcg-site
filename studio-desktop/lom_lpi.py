@@ -221,6 +221,9 @@ def plan(ctx, recipe="auto"):
     doc = ctx["doc"]
     if recipe == "auto":
         if not doc.get("portraitBrief"):
+            workflow = doc.get("productionBrief", {}).get("recipes", [])
+            if workflow:
+                return plan(ctx, workflow[0])
             return dict(status="chooseRecipe", recipes={k: r["title"] for k, r in REC.items()})
         recipe = next(
             k

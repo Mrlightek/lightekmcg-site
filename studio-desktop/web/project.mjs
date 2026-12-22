@@ -229,6 +229,18 @@ export function readProject(p) {
   if(p.motionGraphics!==undefined)validateMotionGraphics(p.motionGraphics,p.duration);
   if(p.effects!==undefined)validateSceneEffects(p.effects);
   validateCreator(p.creator);
+  if(p.productionReferences!==undefined&&(!Array.isArray(p.productionReferences)||
+    p.productionReferences.some(r=>!text(r?.name,160)||r.source?.kind!=='Portrait.Reference'||
+      !['commit','object','project','version'].every(k=>text(r.source[k],160))||r.portrait?.name!==r.name)))
+    throw Error('Invalid portrait reference.');
+  if(p.productionBrief!==undefined){
+    const b=p.productionBrief;
+    if(b?.schema!=='production-brief/1'||!['Manual','Assisted','Autonomous'].includes(b.mode)||
+      !['created','draft'].includes(b.state)||b.fps!==24||!b.identity||!Array.isArray(b.recipes)||
+      !['vision','genre','audience','language','setting','format','medium','style','quality','preview','resolution','frame'].every(k=>typeof b[k]==='string')||
+      !['seasons','episodes','seconds'].every(k=>Number.isInteger(b[k])&&b[k]>0))
+      throw Error('Invalid Film & Television production brief.');
+  }
   if(p.stage3d!==undefined){
     validateStage3D(p.stage3d,p.duration);
     if(p.stage3d.objects.some(object=>object.topology?.nose&&object.topology.nose.nostrilAngle===undefined)){

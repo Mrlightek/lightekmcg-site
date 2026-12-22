@@ -1,0 +1,365 @@
+import {blankBible} from './production-format.mjs';
+import {newBible,newBibleCharacter} from './series-bible.mjs';
+import {parseScreenplay,screenplayLimit,emptyPlanning} from './screenplay.mjs';
+
+const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const counts={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,twelve:12};
+const options=values=>values.map(x=>'<option>'+esc(x)+'</option>').join('');
+const labels={features:'Preserve facial proportions',wardrobe:'Keep wardrobe and accessories',pigment:'Preserve pigmentation',
+  maturity:'Allow age adjustments',materials:'Adapt materials and light',comparison:'Require comparison before approval'};
+const fields={format:'Production type',medium:'Medium',style:'Visual direction',episodes:'Episodes per season',seasons:'Seasons',
+  seconds:'Runtime in seconds',frame:'Framing',resolution:'Master',preview:'Working preview',genre:'Genre',audience:'Audience',language:'Language',setting:'Cultural setting',title:'Project name'};
+
+// Pure local inference. Only propose fields supported by the production contract.
+export function recommend(text,config){
+  const result={},lower=text.toLowerCase();
+  for(const k of ['format','medium','style','genre','audience','setting','language','resolution','frame']){
+    const choices={format:config.choices.format,medium:['2.5D','2D','3D','Live Action','Hybrid'],
+      style:Object.values(config.styles).flatMap(Object.keys),genre:['Fantasy','Adventure','Drama','Comedy','Thriller','Mystery','Horror','Romance'],
+      audience:['Family','Children','Adults','Teens'],resolution:['UHD 4K','1080p'],frame:['portrait','landscape']}[k]||[];
+    const found=choices.find(v=>lower.includes(v.toLowerCase()));
+    if(found)result[k]=found;
+  }
+  if(/\b4k\b/i.test(text))result.resolution='UHD 4K';
+  if(/\b(vertical|reel|9:16)\b/i.test(text))result.frame='portrait';
+  if(/\b(reel|social short)\b/i.test(text))result.format='Social Short';
+  if(/\banimated series\b/i.test(text)&&!result.medium)result.medium='2.5D';
+  if(result.style&&!result.medium)result.medium=Object.keys(config.styles).find(m=>config.styles[m][result.style]);
+  if(result.medium&&!config.styles[result.medium][result.style])result.style=Object.keys(config.styles[result.medium])[0];
+  const number='(\\d+|one|two|three|four|five|six|seven|eight|nine|ten|twelve)';
+  for(const [key,unit] of [['episodes','episode'],['seasons','season'],['seconds','minute|min|second|sec']]){
+    const m=text.match(new RegExp('\\b'+number+'[ -]*(?:'+unit+')s?\\b','i'));
+    if(m)result[key]=(Number(m[1])||counts[m[1].toLowerCase()])*(/min/i.test(m[0])?60:1);
+  }
+  const title=text.match(/(?:called|titled|named)\s+["“]([^"”]{1,100})["”]/i);
+  if(title)result.title=title[1];
+  const place=text.match(/(?:set in|takes place in)\s+([^.,;\n]{1,100})/i);
+  if(place)result.setting=place[1];
+  const lang=text.match(/(?:language[: ]+|spoken in )([a-z -]{2,32})/i);
+  if(lang)result.language=lang[1].trim();
+  const count=text.match(/\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|twelve)\s+\d+[ -]minutes?\s+episodes?\b/i);
+  if(count&&!result.episodes)result.episodes=Number(count[1])||counts[count[1].toLowerCase()];
+  if(result.episodes>1&&!result.format)result.format='Television Series';
+  if(result.format){
+    const [minutes,count]=config.formats[result.format];
+    result.seconds??=minutes*60;result.episodes??=count;
+    if(result.format==='Social Short')result.frame='portrait';
+  }
+  return result;
+}
+
+export function filmForm({project,pack,studio,save,edit,sample,back}){
+  const root=document.createElement('div');
+  root.className='film-setup';
+  root.textContent='Loading production settings…';
+  const send=studio.production;
+  const old=edit?project.productionBrief:null;
+  const manual=new Set(Array.isArray(old?.overrides)?old.overrides:[]),automatic=new Map();
+  const additions=[],references=[...(project.productionReferences??[])];
+  let pending=false,dirty=false,look='';
+  root.hasChanges=()=>dirty||pending;
+  async function mount(){
+    const c=await send({action:'productionOptions'});
+    const start=pack?.episodic?'Television Series':pack?'Feature Film':'Short Film';
+    const initial={title:edit?project.title:pack?.title||'',format:start,vision:pack?.summary||project.creator?.intent||'',
+      mode:'Assisted',genre:'',audience:'',setting:'',language:'English',episodes:c.formats[start][1],seasons:1,seconds:c.formats[start][0]*60,
+      medium:'2.5D',style:'Multiplane',resolution:'1080p',preview:'720p',quality:'Cinematic',...old,
+      frame:edit?project.deliveryFrame||old?.frame||'landscape':'landscape'};
+    const input=(k,extra='maxlength="160"')=>'<label>'+fields[k]+'<input name="'+k+'" '+extra+'></label>';
+    const select=(k,values=c.choices[k])=>'<label>'+fields[k]+'<select name="'+k+'">'+options(values)+'</select></label>';
+    const button=(cmd,label)=>'<button type="button" data-do="'+cmd+'">'+label+'</button>';
+    root.innerHTML=`<form class="production-form">
+      <div class="film-content">
+      <div class="film-head">${edit?'':button('workflows','Back to workflows')+button('back',pack?'Back to production packs':'Browse production packs')}<span>FILM &amp; TELEVISION &nbsp; / &nbsp; 01</span></div>
+      <h2>What are we creating?</h2>
+      <div class="film-types">${Object.entries(c.formats).filter(([name])=>(!pack&&!edit)||name!=='Start from Scratch'||old?.format===name).map(([name,[,,info]])=>'<button type="button" data-format="'+esc(name)+'"><strong>'+esc(name)+'</strong><small>'+esc(info)+'</small></button>').join('')}</div>
+      <section>${input('title','required maxlength="100" placeholder="Give your story a working title"')}
+      ${pack?.episodic?'<label>Starting episode<input type="number" name="episode" min="1" max="999" value="1"></label>':''}
+      <label>What's your vision?<textarea rows="4" maxlength="8000" name="vision" placeholder="Describe a story, a place or a character. Include runtime and visual direction if you know them."></textarea></label>
+      <div class="film-grid">${['genre','audience','language','setting'].map(k=>input(k)).join('')}
+      ${input('seasons','required type="number" min="1" max="100"')}${input('episodes','required type="number" min="1" max="999"')}
+      ${input('seconds','required type="number" min="1" max="86400"')}<small data-runtime></small></div></section>
+      <h3>Visual direction</h3><section><div class="film-grid">${select('medium')}${select('style',[])}</div>
+      <details data-looks><summary>Compare lighting and camera looks</summary>
+      <small>${edit?'Current scene':pack?'Selected example':'Example scene only · no cast or story will be copied'}. These adjust environment, lighting and camera, independently of medium.</small>
+      <div class="film-types">${c.looks.map(key=>'<button type="button" data-look="'+esc(key)+'" aria-pressed="false"><canvas width="288" height="162"></canvas>'+esc(key.replaceAll('_',' '))+'</button>').join('')}</div>
+      <small data-selection>Keep current look</small></details>
+      <details data-casting><summary>Cast &amp; identity</summary><p data-cast></p>
+      <label>Search local characters<input name="search" maxlength="200"></label>${button('find','Search library')}
+      <div data-results></div><div data-added></div><div class="film-grid">${Object.entries(labels).map(([k,v])=>'<label class="film-check"><input type="checkbox" name="'+k+'">'+v+'</label>').join('')}</div>
+      <small>These are review instructions. Adding a character keeps the source rig and artwork.</small></details></section>
+      <h3>Screenplay</h3><section><details data-script><summary>Import or paste a screenplay</summary>
+      <label>Fountain or plain text<input name="file" type="file" accept=".txt,.fountain,text/plain"></label>
+      <label>Screenplay<textarea name="script" rows="8" maxlength="${screenplayLimit}"></textarea></label>
+      <div data-breakdown></div></details>${button('opening','Ask Nevaeh to draft an opening')}<small>Uses your local language model.</small></section>
+      <h3>Production preferences</h3><section><div class="film-grid">${select('frame')}${select('resolution')}</div>
+      <details><summary>Advanced settings</summary><div class="film-grid">${select('preview')}${select('quality')}</div>
+      <p>24 fps · Local CPU · Stereo</p><small>LOM autosave and version history start when you save. Master settings are targets. Export is a separate step.</small></details></section>
+      </div>
+      <details open class="film-assistant"><summary>Nevaeh</summary>
+      <label>Operating mode<select name="mode">${options(c.choices.mode)}</select></label>
+      <p data-mode></p><div data-changes></div>
+      <h3>Production summary</h3><div data-summary></div>
+      <h3>Readiness</h3><div data-health></div><div data-recipes></div></details>
+      <footer><span role="status"></span><button value="draft">Save Draft</button>
+      <button value="save">${edit?'Save changes':'Create Project'}</button>
+      <button value="write" class="accent">${edit?'Save':'Create'} &amp; Continue to Write</button></footer></form>`;
+    const form=root.querySelector('form'),q=s=>root.querySelector(s),el=k=>form.elements.namedItem(k),val=k=>el(k).value;
+    const status=text=>q('[role=status]').textContent=text;
+    let format=initial.format;
+    const styles=()=>el('style').innerHTML=options(Object.keys(c.styles[val('medium')]));
+    for(const [k,v] of Object.entries(initial))if(el(k)&&k!=='style')el(k).value=v;
+    styles();el('style').value=initial.style;
+    for(const k in labels)el(k).checked=old?.identity?.[k]??(k!=='maturity');
+    el('script').value=project.planning?.script||'';
+    const baseCast=edit?project.actors:pack?sample.actors:[];
+    const cast=()=>{
+      q('[data-cast]').textContent=[...baseCast,...additions].map(a=>a.name).join(', ')||'No cast selected yet.';
+      const added=q('[data-added]');added.replaceChildren();
+      references.forEach((item,i)=>{
+        const remove=document.createElement('button');remove.type='button';
+        remove.textContent='Remove '+item.name+' · '+(item.measured?'Measured likeness':'Portrait reference');
+        remove.onclick=()=>{references.splice(i,1);cast();dirty=true;};
+        added.append(remove);
+      });
+      additions.forEach((actor,i)=>{
+        const remove=document.createElement('button');remove.type='button';remove.textContent='Remove '+actor.name;
+        remove.onclick=()=>{additions.splice(i,1);cast();dirty=true;};
+        added.append(remove);
+      });
+    };
+    cast();
+    function breakdown(){
+      const {scenes,title}=parseScreenplay(val('script'));
+      const people=[...new Set(scenes.flatMap(s=>s.dialogue.map(d=>d.speaker)))];
+      q('[data-breakdown]').textContent=scenes.length+' scenes · '+(people.join(', ')||'No dialogue cues')+' · '+scenes.slice(0,6).map(s=>s.heading).join(' / ');
+      if(title&&!val('title')&&val('mode')!=='Manual')el('title').value=title.slice(0,100);
+    }
+    breakdown();
+    const report=c.report;
+    q('[data-health]').textContent='Writing available. '+(!report?'No local film report. Check Nevaeh’s Film Engine Maintenance before rendering.':
+      'Last check · '+(report.total-report.failed.length)+'/'+report.total+' engines verified. '+(report.failed.length?'Needs attention — '+report.failed.join(', ')+'. Open Film Engine Maintenance.':''));
+    function recipes(){
+      const names=[c.styles[val('medium')][val('style')]];
+      if(+val('episodes')>1||+val('seasons')>1)names.push('episodic');
+      if(val('resolution')==='UHD 4K')names.push('uhd4k_video');
+      names.push(format==='Social Short'?'publish_social':'publish_tv_cinema');
+      return names.map(n=>'lpi.recipe.'+n);
+    }
+    function sync(){
+      for(const b of root.querySelectorAll('[data-format]'))b.setAttribute('aria-pressed',String(format===b.dataset.format));
+      const sec=+val('seconds'),frames=24*sec*val('episodes')*val('seasons');
+      q('[data-runtime]').textContent=Math.floor(sec/60)+' min '+sec%60+' sec each';
+      q('[data-summary]').innerHTML='<strong>'+esc(val('title')||'Untitled')+'</strong><p>'+[format,val('medium')+' · '+val('style'),val('seasons')==='1'&&val('episodes')==='1'?'Single production':val('seasons')+' seasons × '+val('episodes')+' episodes',val('resolution')+' · '+val('frame'),frames.toLocaleString()+' frames at 24 fps',val('preview')+' preview · '+val('quality')].map(esc).join('<br>')+'</p>';
+      q('[data-recipes]').innerHTML=recipes().map(id=>'<p>'+esc(c.recipes[id].title)+'<br><small>'+(c.recipes[id].missing?c.recipes[id].missing+' stages need checks':'Providers probed')+'</small></p>').join('');
+      q('[data-do=opening]').disabled=!!val('script').trim();
+    }
+    function set(k,v){
+      if(k==='format')format=v;
+      else {el(k).value=v;if(k==='medium')styles();}
+    }
+    function suggest(){
+      const mode=val('mode'),auto=mode==='Autonomous',box=q('[data-changes]');
+      q('[data-mode]').textContent=auto?'I’ll configure this draft from your vision. Your edits take priority. Saving and rendering stay with you.':
+        mode==='Manual'?'You control every field. Ask for an opening or search your library at any time.':'I’ll suggest changes for you to review before applying them.';
+      box.replaceChildren();
+      const guess=mode==='Manual'?{}:recommend(val('vision'),c);
+      if(auto){
+        // A shortened brief must not leave an obsolete automatic decision behind.
+        if(!guess.medium&&automatic.has('medium')){set('medium',automatic.get('medium'));automatic.delete('medium');}
+        for(const [k,v] of automatic)if(!(k in guess)){set(k,v);automatic.delete(k);}
+      }
+      if(manual.has('medium')||manual.has('style')){delete guess.medium;delete guess.style;}
+      if((pack||edit)&&guess.format==='Start from Scratch')delete guess.format;
+      const changes=Object.entries(guess).filter(([k,v])=>!manual.has(k)&&String(v)!==String(k==='format'?format:val(k)));
+      if(auto){
+        for(const [k,v] of changes){
+          if(k==='medium'&&!automatic.has('style'))automatic.set('style',val('style'));
+          if(!automatic.has(k))automatic.set(k,k==='format'?format:val(k));
+          set(k,v);
+        }
+        if(automatic.size)box.innerHTML='<p>Configured · '+[...automatic.keys()].map(k=>fields[k]).join(', ')+'</p>'+button('undo','Undo automatic changes');
+      }else if(changes.length){
+        box.innerHTML=changes.map(([k,v])=>'<label class="film-check"><input type="checkbox" checked data-change="'+k+'">'+fields[k]+' → '+esc(v)+'</label>').join('')+button('apply','Apply recommendations');
+      }else if(mode==='Assisted')box.textContent='Try “an animated series, eight 22-minute episodes in 2.5D”.';
+      const request=mode!=='Manual'&&val('vision').match(/\b(?:use|cast|include)\s+([^.,;\n]{1,100}?)\s+from (?:my |the )?(?:character )?library\b/i);
+      if(request){
+        const find=document.createElement('button');
+        find.type='button';find.textContent='Find '+request[1]+' in the library';
+        find.onclick=()=>{el('search').value=request[1].trim();q('[data-casting]').open=true;
+          q('[data-do=find]').click();q('[data-casting]').scrollIntoView({block:'center'});};
+        box.append(find);
+      }
+      sync();
+    }
+    if(old?.mode==='Autonomous'){sync();q('[data-mode]').textContent='Saved setup. Edit the vision to update unlocked fields.';}else suggest();
+    form.oninput=e=>{
+      const k=e.target.name;
+      if(e.target.dataset.change){if(!e.target.checked)manual.add(e.target.dataset.change);else manual.delete(e.target.dataset.change);return;}
+      if(!k||['search','file'].includes(k))return;
+      dirty=true;
+      if(k==='medium')styles();
+      if(k==='script')breakdown();
+      if(Object.hasOwnProperty.call(fields,k)){manual.add(k);automatic.delete(k);}
+      if(k==='medium'||k==='style'){manual.add('medium');manual.add('style');automatic.delete('medium');automatic.delete('style');}
+      if(k==='vision'||k==='mode'||val('mode')!=='Autonomous')suggest();else sync();
+    };
+    async function run(fn){
+      if(pending)return;
+      pending=true;status('Working…');
+      const enabled=[...form.elements].filter(x=>!x.disabled);
+      enabled.forEach(x=>x.disabled=true);
+      try{await fn();}catch(e){status(e.message);}
+      finally{pending=false;enabled.forEach(x=>x.disabled=false);sync();}
+    }
+    el('file').onchange=()=>run(async()=>{
+      const file=el('file').files[0];if(!file){status('');return;}
+      if(file.size>4*screenplayLimit)throw Error('Choose a shorter screenplay.');
+      const text=await file.text();
+      if(text.length>screenplayLimit||text.includes('\0'))throw Error('Choose plain text up to 256,000 characters.');
+      if(val('script')&&!confirm('Replace the current screenplay in this draft?')){status('');return;}
+      el('script').value=text;dirty=true;breakdown();status('Imported into draft.');
+    });
+    q('[data-looks]').ontoggle=async event=>{
+      const group=event.target;
+      if(!group.open||group.dataset.loaded)return;
+      group.dataset.loaded='true';
+      for(const tile of group.querySelectorAll('[data-look]')){
+        if(!root.isConnected)return;
+        try{
+          const {scene}=await send({action:'productionLook',scene:sample,look:tile.dataset.look});
+          studio.thumbnail(tile.querySelector('canvas'),Math.min(4,scene.duration/2)*24,scene);
+        }catch(err){
+          tile.disabled=true;tile.textContent=err.message;
+        }
+      }
+    };
+    form.onclick=e=>{
+      const b=e.target.closest('button');if(!b||pending)return;
+      const cmd=b.dataset.do;
+      if(b.dataset.look){
+        look=look===b.dataset.look?'':b.dataset.look;dirty=true;
+        for(const t of root.querySelectorAll('[data-look]'))t.setAttribute('aria-pressed',String(t.dataset.look===look));
+        q('[data-selection]').textContent=look?'Apply '+look.replaceAll('_',' ')+' on save. Select again to clear.':'Keep current look';
+      }else if(b.dataset.format){
+        format=b.dataset.format;manual.add('format');automatic.delete('format');dirty=true;
+        const [minutes,count]=c.formats[format];
+        for(const [k,v] of Object.entries({seconds:minutes*60,episodes:count,frame:format==='Social Short'?'portrait':'landscape'})){
+          if(!manual.has(k)){set(k,v);automatic.delete(k);}
+        }
+        suggest();
+      }else if(cmd==='back'||cmd==='workflows'){if(!dirty||confirm('Discard this unsaved setup?'))back(cmd==='workflows');}
+      else if(cmd==='apply'){
+        const guess=recommend(val('vision'),c);
+        for(const x of root.querySelectorAll('[data-change]:checked')){
+          const k=x.dataset.change;
+          if(k==='style'&&!c.styles[val('medium')][guess.style])continue;
+          set(k,guess[k]);manual.add(k);automatic.delete(k);
+        }
+        dirty=true;suggest();
+      }else if(cmd==='undo'){
+        el('mode').value='Assisted';
+        if(automatic.has('medium'))set('medium',automatic.get('medium'));
+        for(const [k,v] of automatic)if(k!=='medium')set(k,v);
+        automatic.clear();suggest();
+      }else if(cmd==='opening')run(async()=>{
+        const {script}=await send({action:'productionOpening',vision:val('vision')});
+        el('script').value=script;dirty=true;q('[data-script]').open=true;breakdown();status('Opening drafted for review.');
+      });
+      else if(cmd==='find')run(async()=>{
+        const results=q('[data-results]');results.replaceChildren();
+        const query=val('search');
+        const {items:portraits}=await send({action:'productionReferences',query});
+        for(const row of portraits){
+          const add=document.createElement('button');add.type='button';
+          add.textContent='Reference '+row.name+' · '+row.title;
+          add.onclick=()=>run(async()=>{
+            if(references.some(r=>r.source.object===row.id))throw Error('Already referenced.');
+            const pin={project:row.project,commit:row.head,object:row.id,kind:row.type,version:row.version};
+            const {reference}=await send({action:'productionReference',pin});
+            references.push(reference);dirty=true;cast();status('Portrait reference linked. A performance rig is still required.');
+          });
+          results.append(add);
+        }
+        const {items}=await send({action:'reusableObjects',query});
+        for(const row of items.filter(x=>x.type==='Character.Instance')){
+          const add=document.createElement('button');add.type='button';add.textContent='Add '+row.name+' · '+row.title;
+          add.onclick=()=>run(async()=>{
+            if([...baseCast,...additions].some(a=>a.lomInheritance?.source?.object===row.id))throw Error('Already in the cast.');
+            if(baseCast.length+additions.length>=8)throw Error('This scene already has eight actors.');
+            const pin={project:row.project,commit:row.head,object:row.id,kind:row.type,version:row.version};
+            const {actor}=await send({action:'productionCast',pin});
+            additions.push(actor);dirty=true;cast();status('Added to draft.');
+          });
+          results.append(add);
+        }
+        status(results.childElementCount?'Select a source revision.':'No matching characters. Try a different name.');
+      });
+    };
+    form.onsubmit=e=>{
+      e.preventDefault();e.stopPropagation();
+      const action=e.submitter?.value||'save',title=val('title').trim();
+      if(!title){status('Enter a working title.');return;}
+      const brief={schema:'production-brief/1',format,state:action==='draft'?'draft':'created',fps:24,renderer:'Local CPU',audio:'Stereo',
+        overrides:[...manual],identity:Object.fromEntries(Object.keys(labels).map(k=>[k,el(k).checked])),recipes:recipes()};
+      for(const k of ['mode','genre','audience','language','setting','vision','medium','style','resolution','frame','quality','preview'])brief[k]=val(k);
+      for(const k of ['seasons','episodes','seconds'])brief[k]=+val(k);
+      run(async()=>{
+        await save({title,look,references,episode:+el('episode')?.value||1,brief,script:val('script'),additions,action});
+        dirty=false;status('Saved.');
+      });
+    };
+  }
+  mount().catch(e=>{root.textContent=e.message;});
+  return root;
+}
+
+export function applySetup(scene,{title,brief,script,additions,references},id){
+  const next={...scene,title,creator:{objective:'animation',intent:brief.vision.slice(0,600)},productionBrief:brief,deliveryFrame:brief.frame};
+  if(references.length||scene.productionReferences)next.productionReferences=references;
+  if(additions.length)next.actors=[...scene.actors,...additions];
+  if(script||scene.planning){
+    const casting={...scene.planning?.casting};
+    const speakers=new Set(parseScreenplay(script).scenes.flatMap(s=>s.dialogue.map(d=>d.speaker)));
+    for(const speaker of speakers){
+      const matching=next.actors.filter(a=>a.name.toUpperCase()===speaker);
+      if(!Object.prototype.hasOwnProperty.call(casting,speaker)&&matching.length===1)casting[speaker]=matching[0].id;
+    }
+    next.planning={...(scene.planning||emptyPlanning()),script,casting};
+  }
+  if(brief.format!=='Start from Scratch'){
+    const series=brief.seasons*brief.episodes>1;
+    const style=brief.medium+' · '+brief.style;
+    // Refresh generated fields only while they still match the previous setup.
+    const bodyFor=(b,actors)=>({logline:b.vision.slice(0,300),world:b.setting,style_notes:b.medium+' · '+b.style,
+      characters:actors.map(a=>a.name),seasons:b.seasons,episodes_per_season:b.episodes,
+      runtime_seconds:b.seconds,episodes:b.seasons*b.episodes>1?Array.from({length:b.episodes},(_,i)=>'Episode '+(i+1)):[]});
+    const body=bodyFor(brief,[...next.actors,...references]);
+    if(!scene.showBible){
+      next.showBible={...blankBible(title),generatedBy:'production-brief/1'};
+      Object.assign(next.showBible.body,body);
+      if(!scene.productionBrief&&scene.show==='Lightek Studio')next.show=title;
+    }else if(scene.productionBrief&&scene.showBible.generatedBy==='production-brief/1'){
+      const before=bodyFor(scene.productionBrief,[...scene.actors,...(scene.productionReferences??[])]),current=scene.showBible;
+      next.showBible={...current,body:{...current.body}};
+      for(const k in before)if(JSON.stringify(before[k])===JSON.stringify(current.body[k]))next.showBible.body[k]=body[k];
+      if(current.title===scene.title)next.showBible.title=title;
+      if(current.body.series===scene.title)next.showBible.body.series=title;
+      if(scene.show===scene.title)next.show=title;
+    }
+    // Leave an existing artist-authored bible intact.
+    if(series&&!scene.seriesBibles){
+      const profile=newBible(id(),title,'custom');
+      profile.locked=false;
+      profile.style.render=style;profile.style.aspect=brief.frame==='portrait'?'9:16':'16:9';
+      profile.style.negative=[brief.identity.features&&'No facial redesign',brief.identity.pigment&&'No skin tone changes',brief.identity.wardrobe&&'No costume changes',!brief.identity.maturity&&'No age changes'].filter(Boolean).join('. ');
+      profile.characters=next.actors.map(actor=>newBibleCharacter(id(),actor));
+      next.seriesBibles={active:profile.id,profiles:[profile],assets:{}};
+    }else if(additions.length&&scene.seriesBibles?.active){
+      const lib=scene.seriesBibles;
+      next.seriesBibles={...lib,profiles:lib.profiles.map(p=>p.id!==lib.active||p.locked?p:
+        {...p,characters:[...p.characters,...additions.map(a=>newBibleCharacter(id(),a))]})};
+    }
+  }
+  return next;
+}

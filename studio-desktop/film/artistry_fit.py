@@ -42,7 +42,10 @@ def source_profile(raw):
         a, b = a[mask], b[mask]
         if len(a) < 2:
             raise ValueError("Face silhouette does not enclose the feature row")
-        return float(np.ptp(a[:, 0] + (y - a[:, 1]) * (b[:, 0] - a[:, 0]) / (b[:, 1] - a[:, 1])) / span)
+        return float(
+            np.ptp(a[:, 0] + (y - a[:, 1]) * (b[:, 0] - a[:, 0]) / (b[:, 1] - a[:, 1]))
+            / span
+        )
 
     mouth = path("mouth", "seam")
     nose = path("nose", "bridge")
@@ -114,10 +117,16 @@ def frame(rig, profile, art):
         if name.startswith("Eye "):
             points[:, 0] += np.sign(points[:, 0].mean()) * offset
             part["points"] = points.round(6).tolist()
-        elif name in ("Face, ears and neck", "Expressive brows") or name.startswith("Upper lashes"):
+        elif name in ("Face, ears and neck", "Expressive brows") or name.startswith(
+            "Upper lashes"
+        ):
             fitted = socket(points)
             for m in part.get("morphs", []):
-                m["deltas"] = (socket(points + np.asarray(m["deltas"])) - fitted).round(6).tolist()
+                m["deltas"] = (
+                    (socket(points + np.asarray(m["deltas"])) - fitted)
+                    .round(6)
+                    .tolist()
+                )
             part["points"] = fitted.round(6).tolist()
     from film.portrait_landmarks import constrain
 
@@ -126,7 +135,12 @@ def frame(rig, profile, art):
     parts, mid, span = geometry(rig)
     actual = widths(rig, ratios)
     keys = ["temple", "cheek", "jaw", "chin"]
-    levels = [0, ratios["nose"], ratios["mouth"], (ratios["mouth"] + ratios["chin"]) / 2]
+    levels = [
+        0,
+        ratios["nose"],
+        ratios["mouth"],
+        (ratios["mouth"] + ratios["chin"]) / 2,
+    ]
     gains = np.clip([profile[k] / actual[k] for k in keys], 0.86, 1.12)
     face = parts["Face, ears and neck"]
 
@@ -154,8 +168,14 @@ def frame(rig, profile, art):
         def correct(v):
             x, y, z = v.T
             t = (mid - y) / span
-            influence = smooth((np.abs(x) / span - 0.395) / 0.175) * smooth((z - 0.065) / 0.035)
-            gain = np.interp(t, [-0.3, *levels, ratios["chin"]], [0, *np.clip(error, -0.075, 0.075), 0])
+            influence = smooth((np.abs(x) / span - 0.395) / 0.175) * smooth(
+                (z - 0.065) / 0.035
+            )
+            gain = np.interp(
+                t,
+                [-0.3, *levels, ratios["chin"]],
+                [0, *np.clip(error, -0.075, 0.075), 0],
+            )
             return np.column_stack([x * (1 + influence * gain), y, z])
 
         q = correct(p)
@@ -164,10 +184,86 @@ def frame(rig, profile, art):
         face["points"] = q.round(6).tolist()
 
 
+def correct_expression(rig, profile, *, measure_only=False):
+    """Fit the rest lip arc without overriding timed speech or blink keys."""
+    import json, hashlib
+    from pathlib import Path
+
+    parts, mid, span = geometry(rig)
+    face = parts["Face, ears and neck"]
+    topology = hashlib.sha256(
+        json.dumps(face["indices"], separators=(",", ":")).encode()
+    ).hexdigest()
+    table = (
+        Path(__file__).resolve().parents[1] / "schemas/portrait-correspondences.json"
+    )
+    binding = next(
+        (
+            m
+            for m in json.loads(table.read_text())["meshes"]
+            if m["topology"] == topology
+        ),
+        None,
+    )
+    if not binding or span <= 0:
+        raise ValueError(
+            "Register the face and mouth anchors before expression correction"
+        )
+    anchors = binding["anchors"]
+    p = np.asarray(face["points"])
+    target = float(np.clip(profile["smile"], -0.06, 0.08))
+
+    def arc(v):
+        return float(
+            (v[anchors["lipWidth"], 1].mean() - v[anchors["mouth"], 1].mean()) / span
+        )
+
+    start = arc(p)
+    if measure_only:
+        return dict(
+            target=target,
+            measured=start,
+            error=abs(target - start),
+            needsReview=abs(target - start) >= 0.002,
+        )
+    steps = []
+    for _ in range(5):
+        error = target - arc(p)
+        if abs(error) < 0.002:
+            break
+        corners = p[anchors["lipWidth"]]
+        radius = np.ptp(corners[:, 0]) / 2
+        if radius <= 0:
+            raise ValueError("Collapsed lip width")
+        x, y, z = p.T
+        weight = np.exp(
+            -(((abs(x) - radius) / (0.24 * span)) ** 2)
+            - ((y - corners[:, 1].mean()) / (0.21 * span)) ** 2
+        )
+        weight *= np.clip(
+            (z - corners[:, 2].mean() + 0.024) / 0.018, 0, 1
+        ) * np.minimum(1, (x / radius) ** 2)
+        q = p.copy()
+        q[:, 1] += weight * span * np.clip(error, -0.028, 0.028)
+        if abs(target - arc(q)) >= abs(error):
+            break
+        p = q
+        steps.append(arc(p))
+    face["points"] = p.round(6).tolist()
+    return dict(
+        initial=start,
+        target=target,
+        measured=arc(p),
+        accepted=steps,
+        needsReview=abs(target - arc(p)) >= 0.002,
+    )
+
+
 def direct(doc, raw):
     obj = doc["stage3d"]["objects"][0]
     profile = source_profile(raw)
     frame(obj["rig"], profile, doc["portraitBrief"]["artistry"])
+    correction = correct_expression(obj["rig"], profile)
     shot = doc["shots"][0]["camera3d"]
     shot["distance"] *= 0.90
     shot["targetY"] += 0.035
@@ -181,18 +277,22 @@ def direct(doc, raw):
     wardrobe(doc, raw)
     # Use the authored iris gradient instead of a generic light eye.
     layers = world_layers(raw)
-    fill = next((s.get("fill") for s in layers["eye_l"]["shapes"] if s["id"] == "iris"), None)
+    fill = next(
+        (s.get("fill") for s in layers["eye_l"]["shapes"] if s["id"] == "iris"), None
+    )
     if isinstance(fill, dict) and fill.get("stops"):
         from film.portrait_realism import iris
 
         eye = next(c for c in obj["realism"]["components"] if c["component"] == "Eye")
         color = fill["stops"][len(fill["stops"]) // 2][1]
-        eye["iris_color"] = ((np.array(list(bytes.fromhex(color[1:7]))) / 255) ** 2.2).tolist()
+        eye["iris_color"] = (
+            (np.array(list(bytes.fromhex(color[1:7]))) / 255) ** 2.2
+        ).tolist()
         eye["wetness"] = min(eye["wetness"], 0.55)
         mat = obj["rig"]["materials"][8]
         mat.update(baseMap=iris(eye), roughness=0.16)
 
-    return profile
+    return correction
 
 
 def wardrobe(doc, raw):
@@ -217,7 +317,9 @@ def wardrobe(doc, raw):
     t = (y + 0.055 * x + 4 * np.sin(x / 110)) % 256
     fabric = colors[1] * 0.40 + colors[-1] * 0.40
     pixels = np.broadcast_to(fabric, (512, 512, 3)).copy()
-    pixels += (np.sin(y * 0.55 + x * 0.2) * 2 + np.cos(y * 0.07 - x * 0.014) * 9)[..., None]
+    pixels += (np.sin(y * 0.55 + x * 0.2) * 2 + np.cos(y * 0.07 - x * 0.014) * 9)[
+        ..., None
+    ]
     pixels[(t < 3) | ((t > 11) & (t < 12.7))] = [212, 161, 81]
     pixels += np.random.default_rng(22).normal(0, 4, (512, 512, 1))
     rig["materials"][3]["baseMap"] = png_map(np.clip(pixels, 0, 255))
@@ -249,7 +351,9 @@ class Relief:
         self.center = (l + r) / 2
         self.scale = r[0] - l[0]
         _, self.y, self.span = geometry(doc["stage3d"]["objects"][0]["rig"])
-        self.mouth = (self.y - self.span * doc["portraitBrief"]["artistry"]["ratios"]["mouth"]) * 1000
+        self.mouth = (
+            self.y - self.span * doc["portraitBrief"]["artistry"]["ratios"]["mouth"]
+        ) * 1000
         self.map = np.zeros((1024, 1024), np.float32)
         for path in layers["head"]["shapes"]:
             if not path["id"].startswith("crease"):
@@ -264,16 +368,21 @@ class Relief:
                 sl = np.s_[lo[1] : hi[1], lo[0] : hi[0]]
                 y, x = np.mgrid[sl]
                 u, v = b - a
-                t = np.clip(((x - a[0]) * u + (y - a[1]) * v) / max(1e-6, u * u + v * v), 0, 1)
+                t = np.clip(
+                    ((x - a[0]) * u + (y - a[1]) * v) / max(1e-6, u * u + v * v), 0, 1
+                )
                 dist = (x - a[0] - u * t) ** 2 + (y - a[1] - v * t) ** 2
                 weight = np.sin(np.pi * (i + t) / (len(pts) - 1)) ** 0.42
                 self.map[sl] = np.maximum(
-                    self.map[sl], weight * np.exp(-dist / (width * width)) * path.get("opacity", 1)
+                    self.map[sl],
+                    weight * np.exp(-dist / (width * width)) * path.get("opacity", 1),
                 )
 
     def apply(self, x, y, z, age):
         u = np.clip(np.rint(x * 0.4 / self.span + 512), 0, 1023).astype(int)
-        v = np.clip(np.rint((self.y * 1000 - y) * 0.4 / self.span + 512), 1, 1022).astype(int)
+        v = np.clip(
+            np.rint((self.y * 1000 - y) * 0.4 / self.span + 512), 1, 1022
+        ).astype(int)
         relief = (self.map[v + 1, u] - self.map[v - 1, u]) * 32 - self.map[v, u] * 27
         return relief * age * np.clip((z - 99) / 42, 0, 1)
 
@@ -286,7 +395,8 @@ def compare(doc):
     if art != doc["portraitBrief"]["artistry"]:
         raise ValueError("Artistry identity changed. Reimport the character.")
     profile = source_profile(raw)
-    measured = widths(doc["stage3d"]["objects"][0]["rig"], art["ratios"])
+    rig = doc["stage3d"]["objects"][0]["rig"]
+    measured = widths(rig, art["ratios"])
     errors = {k: abs(v / profile[k] - 1) for k, v in measured.items()}
     return dict(
         source=art["source"],
@@ -294,6 +404,7 @@ def compare(doc):
         measured=measured,
         relativeErrors=errors,
         maxRelativeError=max(errors.values()),
+        mouthArc=correct_expression(rig, profile, measure_only=True),
         requiresLikenessReview=True,
         calibrated=False,
     )
@@ -309,10 +420,18 @@ def apply(doc):
     if doc.get("artistryFit"):
         if doc["artistryFit"]["source"] != art["source"]:
             raise ValueError("Regenerate from the saved brief")
-        return compare(doc)
+        current = compare(doc)
+        if current["mouthArc"]["needsReview"]:
+            correction = correct_expression(
+                doc["stage3d"]["objects"][0]["rig"], current["reference"]
+            )
+            current = compare(doc)
+            doc["artistryFit"].update(current, expressionCorrection=correction)
+        return current
     before = compare(doc)
-    direct(doc, raw)
+    correction = direct(doc, raw)
     report = compare(doc)
+    report["expressionCorrection"] = correction
     report["before"] = before["relativeErrors"]
     doc["artistryFit"] = report
     return report

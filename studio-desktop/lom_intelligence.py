@@ -484,9 +484,9 @@ def action(engine, request):
         run = uuid.uuid4().hex
         db.execute('INSERT INTO lom_intelligence_runs VALUES(?,?,?,?,?,?,?,CURRENT_TIMESTAMP)',
                    (run,row['id'],row['head'],row['revision'],spec['digest'],digest(args),digest(result)))
-        if key.startswith('film.') or key in ('lpi.execute','lpi.identityReview','lpi.portrait','lpi.uhdReview','nevaeh.directFilm','nevaeh.produce3D','nevaeh.createHuman','nevaeh.refinePortrait'):
+        if key.startswith('film.') or key in ('lpi.renderMaster','lpi.runRecipe','lpi.execute','lpi.identityReview','lpi.portrait','lpi.uhdReview','nevaeh.directFilm','nevaeh.produce3D','nevaeh.createHuman','nevaeh.refinePortrait'):
             db.execute('INSERT INTO lom_direction_jobs VALUES(?,?)',(run,result['job']))
-        if key in ('lpi.identityReview','lpi.execute','lpi.portrait','lpi.uhdReview','nevaeh.filmResult') and result.get('task',{}).get('lpi'):
+        if key in ('lpi.renderMaster','lpi.runRecipe','lpi.identityReview','lpi.execute','lpi.portrait','lpi.uhdReview','nevaeh.filmResult') and result.get('task',{}).get('lpi'):
             lom_lpi.record_job(db,run,result)
             if key=='nevaeh.filmResult':
                 lom_lpi.remember_job(db,engine,result)

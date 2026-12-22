@@ -20,7 +20,7 @@ ROOT=Path(__file__).resolve().parent
 LOCK=threading.Lock()
 VERIFY_LOCK=threading.Lock()
 RUNNING={}
-ARTIFACTS={"portrait.ltkstudio":"application/json","portrait.png":"image/png","episode.ltkcut":"application/json","take.ltkstudio":"application/json","detail.obj":"model/obj","metrics.json":"application/json","master.mov":"video/quicktime","master.webm":"video/webm","master.mkv":"video/x-matroska","preview.png":"image/png","master.mp4":"video/mp4","master.exr":"image/x-exr",
+ARTIFACTS={"master.tiff":"image/tiff","master.zip":"application/zip","master.wav":"audio/wav","mix.wav":"audio/wav","review.json":"application/json","captions.vtt":"text/vtt","portrait.ltkstudio":"application/json","portrait.png":"image/png","episode.ltkcut":"application/json","take.ltkstudio":"application/json","detail.obj":"model/obj","metrics.json":"application/json","master.mov":"video/quicktime","master.webm":"video/webm","master.mkv":"video/x-matroska","preview.png":"image/png","master.mp4":"video/mp4","master.exr":"image/x-exr",
            "timeline.otio":"application/json","materials.mtlx":"application/xml","receipt.json":"application/json","atmosphere.vdb":"application/octet-stream"}
 
 def command():
@@ -194,6 +194,16 @@ def _action(engine,request):
         filename=request.get("file")
         if filename not in ARTIFACTS or state(folder)["status"]!="completed":raise ValueError("Film artifact unavailable.")
         target=folder/filename
+        if "offset" in request:
+            offset=request["offset"]
+            size=target.stat().st_size if target.is_file() else 0
+            if type(offset) is not int or not 0<=offset<size:
+                raise ValueError("Invalid film artifact offset")
+            with target.open("rb") as fp:
+                fp.seek(offset)
+                block=fp.read(3_000_000)
+            return dict(file=filename,mime=ARTIFACTS[filename],data=base64.b64encode(block).decode("ascii"),
+                        offset=offset,total=size)
         if not target.is_file() or target.stat().st_size>48_000_000:raise ValueError("Film artifact is missing or exceeds download limit.")
         data=target.read_bytes()
         return {"file":filename,"mime":ARTIFACTS[filename],"data":base64.b64encode(data).decode("ascii")}

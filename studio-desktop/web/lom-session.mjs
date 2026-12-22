@@ -180,6 +180,8 @@ export function installObjectBrowser({send,produceEpisode,desktopRender,canEncod
     panel.append(btn('Back to objects',objects),el('h3','Production intelligence'),recipe,summary);
     const {result}=await execute('lpi.recommend',{family:'all'});
     for(const item of result.candidates)recipe.add(new Option(item.title,item.id));
+    const requirements=el('p');
+    panel.append(requirements);
     const portrait=btn('Direct Artistry portrait',()=>composition(true,null,'lpi.portrait'));
     const portraitRecipe=study.portraitBrief?(await execute('lpi.plan',{recipe:'auto'})).result.recipe:null;
     if(portraitRecipe)recipe.value=portraitRecipe;
@@ -190,6 +192,7 @@ export function installObjectBrowser({send,produceEpisode,desktopRender,canEncod
       if(p.recipe!==recipe.value)return;
       checkFace.hidden=portrait.hidden=p.recipe!==portraitRecipe;
       summary.textContent=p.hardware.profile+' · '+p.hardware.freeMiB+' MiB free · '+p.stages.length+' stages · review only';
+      requirements.textContent='Recipe inputs · '+p.inputs.join(', ')+' — delivery · '+p.requestedDeliveries.map(x=>x.split('.').pop()).join(', ');
       rows.replaceChildren();
       for(const key of p.stages){
         const s=p.graph[key],state=p.readiness[key],line=el('li'),info=el('details');
@@ -204,6 +207,8 @@ export function installObjectBrowser({send,produceEpisode,desktopRender,canEncod
       }
     };
     recipe.onchange=run(refresh);
+    panel.append(btn('Render local master candidate',()=>composition(true,null,'lpi.renderMaster',recipe.value)));
+    panel.append(btn('Run recipe for review',()=>composition(true,null,'lpi.runRecipe',recipe.value)));
     panel.append(btn('Verify film providers',async()=>{
       summary.textContent='Running local native exercises…';
       const {result:r}=await execute('lpi.verify');
@@ -539,7 +544,7 @@ export function installObjectBrowser({send,produceEpisode,desktopRender,canEncod
     });
     detail.replaceChildren(btn('Back to objects',objects),el('h3','Character styles'),form,plan,preview);
   }
-  async function composition(fresh=false,program=null,capability=null){
+  async function composition(fresh=false,program=null,capability=null,recipeID=null){
     const mode=fresh?'new':'update';
     const pin={project:selected.id,commit:selected.head};
     const state=fresh?{project:selected,program:`func Variation() {
@@ -723,6 +728,19 @@ export function installObjectBrowser({send,produceEpisode,desktopRender,canEncod
       grant.type='password';grant.autocomplete='off';grant.placeholder='LCI grant (never saved)';
       grant.setAttribute('aria-label','One-use LCI review grant');
       const outputs=el('div');
+      async function jobFile(job,file){
+        const parts=[];
+        let offset=0,total,mime;
+        do{
+          const chunk=await send({action:'filmArtifact',job,file,offset});
+          if(chunk.offset!==offset||!chunk.data||(total!==undefined&&total!==chunk.total))throw Error('The render changed during download.');
+          total=chunk.total;mime=chunk.mime;
+          const bytes=Uint8Array.from(atob(chunk.data),c=>c.charCodeAt(0));
+          parts.push(bytes);offset+=bytes.length;
+        }while(offset<total);
+        if(offset!==total)throw Error('Incomplete render download.');
+        return new Blob(parts,{type:mime});
+      }
       async function showFilm(result){
         outputs.replaceChildren();
         out.textContent=JSON.stringify(result,null,2);
@@ -741,6 +759,18 @@ export function installObjectBrowser({send,produceEpisode,desktopRender,canEncod
           }));
         }
         if(result.status==='completed'){
+          if(result.receipt.recipeReview){
+            const r=result.receipt.recipeReview;
+            outputs.append(el('h4',r.title+' · local review'),el('p',r.frames+' frames · '+r.pending.length+' open stages'));
+            const viewFile=result.receipt.artifacts.includes('preview.png')?'preview.png':'mix.wav';
+            if(result.receipt.artifacts.includes(viewFile)){
+              const {data,mime}=await send({action:'filmArtifact',job:result.job,file:viewFile});
+              const preview=el(viewFile==='mix.wav'?'audio':'img');
+              preview.controls=true;preview.alt=r.title+' review';preview.style.maxWidth='100%';
+              preview.src='data:'+mime+';base64,'+data;outputs.append(preview);
+            }
+            for(const row of r.pending)outputs.append(el('p',row.operation+' · '+row.reason));
+          }
           if(result.receipt.identityReview){
             const report=result.receipt.identityReview;
             const compare=el('section'),pair=el('div');
@@ -750,6 +780,8 @@ export function installObjectBrowser({send,produceEpisode,desktopRender,canEncod
             for(const [key,value] of Object.entries(report.relativeErrors)){
               compare.append(el('div',key+' width deviation · '+(value*100).toFixed(1)+'%'));
             }
+            const correction=report.expressionCorrection;
+            if(correction)compare.append(el('p','Resting mouth curve · '+correction.accepted.length+' adjustments · '+(correction.needsReview?'check fit':'within geometric tolerance')));
             outputs.append(compare);
             {
               const [{referenceCanvas},{data:source},{data:plate}]=await Promise.all([
@@ -796,8 +828,7 @@ export function installObjectBrowser({send,produceEpisode,desktopRender,canEncod
           }));
           for(const file of [...result.receipt.artifacts,'receipt.json']){
             outputs.append(btn('Save '+file,async()=>{
-              const {data,mime}=await send({action:'filmArtifact',job:result.job,file});
-              await downloadFile(new Blob([Uint8Array.from(atob(data),c=>c.charCodeAt(0))],{type:mime}),file);
+              await downloadFile(await jobFile(result.job,file),file);
             }));
           }
         }
@@ -821,13 +852,14 @@ export function installObjectBrowser({send,produceEpisode,desktopRender,canEncod
         }
       };
       choose(entries.find(e=>e.selector===(capability??(fresh?'nevaeh.directFilm':'nevaeh.production')))??entries[0]);
+      if(recipeID)expr.value='Nevaeh.'+capability+'(recipe: '+JSON.stringify(recipeID)+')';
       if(capability)pane.open=true;
       pane.append(el('summary','Nevaeh · Intelligence registry'),el('small','Run on saved revision '+revision),
         pick,hint,expr,grant,matches,btn('Run Kaiso expression',async()=>{
           out.textContent='';
           const item=entries.find(e=>expr.value.trim().startsWith(e.program.split('(')[0]+'('));
           outputs.replaceChildren();
-          if((item?.engine||['lpi.execute','lpi.identityReview','lpi.portrait','lpi.uhdReview','nevaeh.directFilm','nevaeh.produce3D','nevaeh.createHuman','nevaeh.refinePortrait'].includes(item?.selector))&&window.lightekAppState&&!window.lightekAppState.capabilities.includes('filmRender')){
+          if((item?.engine||['lpi.renderMaster','lpi.runRecipe','lpi.execute','lpi.identityReview','lpi.portrait','lpi.uhdReview','nevaeh.directFilm','nevaeh.produce3D','nevaeh.createHuman','nevaeh.refinePortrait'].includes(item?.selector))&&window.lightekAppState&&!window.lightekAppState.capabilities.includes('filmRender')){
             throw Error(window.lightekAppState.summary);
           }
           const credential=grant.hidden?undefined:grant.value;grant.value='';

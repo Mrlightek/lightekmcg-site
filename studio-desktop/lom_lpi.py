@@ -236,6 +236,8 @@ def plan(ctx, recipe="auto"):
     stages = order(graph(r))
     needs = {c for s in r["stages"] for c in CAP[s["capability"]]["providers"]}
     return dict(
+        requestedDeliveries=r["deliveryProfiles"],
+        inputs=r["requiredInputs"],
         graph=dependencies(r),
         workItems=schedule(ctx, r, hw),
         readiness=readiness(ctx["db"], r),
@@ -293,7 +295,59 @@ def portrait_job(ctx,preview):
     )
 
 
+def delivery(record):
+    return DATA["render_profiles"]["delivery"][record["deliveryProfiles"][0]]
+
+
+def master_recipe(ctx, recipe):
+    return run_recipe(ctx, recipe, master=True)
+
+
+def run_recipe(ctx, recipe, master=False):
+    """Start one local review job. Release and approval remain separate operations."""
+    import film_jobs
+    if recipe not in REC:
+        raise ValueError("Choose a registered recipe")
+    record = REC[recipe]
+    ops = {s["capability"][8:] for s in record["stages"]}
+    if "face.lipsync_timing" in ops and "identity.correspond" in ops:
+        if plan(ctx).get("recipe") != recipe:
+            raise ValueError("Bind an Artistry portrait brief")
+        return portrait(ctx)
+    if "resource.admit" in ops and "render.cycles_host" in ops:
+        return uhd(ctx)
+    doc = ctx["doc"]
+    seconds = doc.get("duration",0)
+    if delivery(record)["container"] not in ("png","tiff") and not 1 <= seconds <= 60:
+        raise ValueError("Choose a review shot between one and 60 seconds")
+    p = plan(ctx, recipe)
+    profile=delivery(record)
+    mode = "still" if profile["container"] in ("png","tiff") else "clip"
+    frames = 1 if mode == "still" else round(24*seconds)
+    size = profile["size"] or {"width":1920,"height":1080}
+    pixels = size["width"]*size["height"] if master else 720*900
+    cameras = len(doc.get("shots",[])) if "render.cycles_host" in ops else 1
+    if cameras>16 and mode=="clip":raise ValueError("Split this review into at most sixteen shots")
+    if p["hardware"]["freeMiB"] < 256 + (pixels*frames*(14+max(1,cameras)*10)//1048576):
+
+        raise ValueError("Free space for the review frames first")
+    if "render.cycles_host" in ops and not doc.get("filmScene",{}).get("stageBinding"):
+        raise ValueError("Bind a Cycles stage before rendering this recipe")
+    if {"paint.vector_raster","rig.portrait_2_5d","composite.multiplane"} & ops and not doc.get("artistrySource"):
+        raise ValueError("Attach editable Artistry source for this recipe")
+    if "music.score" in ops and not doc.get("scoreNotes"):
+        raise ValueError("Add notes to the Studio score lane")
+    return film_jobs.direct(ctx["engine"],ctx["row"],doc,
+        dict(mode=mode,lpi=True,lpiRecipe=recipe,registry=SHA,master=master))
+
+
 def bind(capability, definitions):
+    capability("lpi.renderMaster","Render a local candidate in the recipe delivery format. No publishing.",
+               examples=dict(recipe=next(iter(REC))), schemas=(VERSION,))(master_recipe)
+    definitions["lpi.renderMaster"]["scope"]="savedOperation"
+    capability("lpi.runRecipe", "Render the selected production recipe for local review.",
+               examples=dict(recipe=next(iter(REC))), schemas=(VERSION,))(run_recipe)
+    definitions["lpi.runRecipe"]["scope"]="savedOperation"
     capability("lpi.identityReview","Fit the original character and render an editable likeness study.",
                requires=("lbi.buildContextPack",),schemas=(VERSION,))(identity_review)
     definitions["lpi.identityReview"]["scope"]="savedOperation"
@@ -687,7 +741,7 @@ def record_job(db, run, result):
     info = result.get("receipt", {}).get("lpi")
     seq = db.execute(
         "INSERT INTO lpi_journal(run,kind,committed,payload) VALUES(?,?,1,?)",
-        (run, result["status"], encode(dict(job=job, review=info, identityReview=result.get("receipt", {}).get("identityReview")))),
+        (run, result["status"], encode(dict(job=job, review=info, recipeReview=result.get("receipt", {}).get("recipeReview"), identityReview=result.get("receipt", {}).get("identityReview")))),
     ).lastrowid
     if not info:
         return

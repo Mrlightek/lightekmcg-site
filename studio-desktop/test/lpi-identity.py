@@ -1,4 +1,5 @@
 """Check the same saved study used by the Studio comparison."""
+
 import json
 from pathlib import Path
 import sys
@@ -32,3 +33,27 @@ except ValueError as exc:
 else:
     raise AssertionError("Changed source accepted")
 print("PASS contour fit, replay, Workshop edit and stale source rejection")
+
+doc["artistrySource"] = raw
+
+rig = doc["stage3d"]["objects"][0]["rig"]
+points = next(p for p in rig["parts"] if p.get("name") == "Face, ears and neck")[
+    "points"
+]
+anchors = json.loads(
+    (
+        Path(__file__).resolve().parents[1] / "schemas/portrait-correspondences.json"
+    ).read_text()
+)["meshes"][0]["anchors"]
+for i in anchors["lipWidth"]:
+    points[i][1] -= 0.004
+assert compare(doc)["mouthArc"]["needsReview"]
+updated = apply(doc)
+assert not updated["mouthArc"]["needsReview"]
+fit = doc["artistryFit"]["expressionCorrection"]
+errors = [abs(x - fit["target"]) for x in [fit["initial"], *fit["accepted"]]]
+assert len(errors) > 1 and all(a > b for a, b in zip(errors, errors[1:]))
+snapshot = json.dumps(doc)
+apply(doc)
+assert snapshot == json.dumps(doc)
+print("PASS automatic expression correction and stable replay")

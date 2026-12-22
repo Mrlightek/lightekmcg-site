@@ -266,6 +266,9 @@ if __name__=="__main__":
                 from lom_lpi import review
                 result['lpi']=review(folder,plan)
         production=True
+    elif meta["task"].get("lpiRecipe"):
+        from film.lpi_review import execute
+        result=execute(source,folder,meta["task"])
     elif meta["task"].get("portrait") or meta["task"].get("identityReview"):
         from film.portrait_human import produce
         result=produce(source,folder)

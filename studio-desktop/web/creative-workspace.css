@@ -514,3 +514,47 @@ body.film-editor:not(.creating) #tabs button.active {border-color:var(--accent)}
   .film-setup .brief [data-page="0"] {grid-template-columns:minmax(0,1fr);max-width:420px}
   .brief .story-meta {grid-template-columns:repeat(auto-fit,minmax(min(135px,100%),180px))}
 }
+
+/* Casting monitor and controls */
+.film-setup .brief [data-page="1"] {padding:12px;display:block}
+[data-workshop] {display:grid;gap:10px;min-width:0;grid-template-columns:minmax(0,1fr)}
+[data-workshop].lc-large {position:fixed;inset:3vh 3vw;z-index:40;background:#091424;padding:18px;border-radius:18px;overflow:auto;box-shadow:0 0 0 100vmax #020813de}
+.lc-stage {position:relative;overflow:hidden;background:#060f1b;border-radius:12px;border:1px solid #42617e}
+.lc-stage canvas {display:block;width:100%;height:clamp(184px,33vh,385px);object-fit:contain}
+.lc-large .lc-stage canvas {height:54vh}
+.lc-stage span,.lc-stage b {position:absolute;background:#071426d9;color:#d5efff;padding:5px 10px;border-radius:5px;left:12px;pointer-events:none}
+.lc-stage span {top:12px;font:600 10px system-ui;letter-spacing:.12em;color:#93e4ff}
+.lc-stage b {bottom:12px;font-size:14px}
+.lc-bar,[data-shelf],.lc-swatches,[data-actions],[data-added],[data-results] {display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.film-setup [data-workshop] button {font-size:12px;min-height:30px;height:auto;padding:6px 10px;border-radius:8px;white-space:normal}
+.film-setup [data-workshop] [data-task="expand"] {margin-left:auto;color:#89dfff}
+.film-setup [data-workshop] :is([data-task=adapt],[data-task=make],[data-task=speak]) {background:#86dcff;color:#082239;font-weight:650}
+.film-setup [data-workshop] :is(label,small) {font-size:12px}
+.film-setup .lc-bar label {display:flex;flex-direction:row;align-items:center;gap:6px}
+.film-setup .lc-bar select {width:auto;max-width:136px}
+.film-setup [data-workshop] :is(input,select,textarea){min-width:0;max-width:100%;font-size:13px;padding:6px}
+.film-setup [data-workshop] input[type=range] {max-width:148px;accent-color:#67cfff}
+.film-setup [data-workshop] input[type=color] {width:56px;min-height:34px;padding:2px}
+.film-setup [data-workshop] [data-message] {color:#a2e6ff;overflow-wrap:anywhere}
+[data-workshop] [data-message]:empty {display:none}
+[data-workshop] [data-pane] {display:grid;gap:10px;padding:12px 2px 2px;border-top:1px solid #34516e;min-width:0}
+.lc-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));gap:10px;align-items:center}
+.lc-grid label {max-width:185px}
+.film-setup [data-shelf] {overflow-x:auto;flex-wrap:nowrap;padding:2px}
+.film-setup [data-shelf] button {display:flex;align-items:center;gap:8px;flex:none;padding:5px 10px;min-height:46px}
+[data-shelf] img {width:36px;height:38px;object-fit:contain;border-radius:6px;background:radial-gradient(#437498,#102337)}
+.film-setup .lc-swatches button {flex:1 1 76px;display:grid;gap:5px;padding:4px 4px 7px}
+.lc-swatches canvas {width:100%;border-radius:5px}
+[data-report] {font-size:13px;line-height:1.6;color:#d0e9ff}
+[data-workshop] [data-casting] input[name=search] {max-width:280px}
+[data-workshop] [data-casting] > * {margin-bottom:8px}
+@media(min-width:1280px){
+  [data-workshop] {grid-template-columns:minmax(0,1.36fr) minmax(250px,1fr);column-gap:16px;align-items:start}
+  [data-workshop]>.lc-bar:first-child {grid-column:1/-1}
+  [data-workshop]>.lc-stage,[data-workshop]>.lc-bar:nth-child(3),[data-workshop]>[data-message],[data-workshop]>[data-shelf]{grid-column:1}
+  [data-workshop]>[data-pane] {grid-column:2;grid-row:2/span 4;border:0;padding-top:0}
+}
+[data-composer] canvas {display:block;max-width:100%;width:auto;height:auto;max-height:330px;background:radial-gradient(ellipse at 50% 50%,#33526e,#0b1827);margin:12px auto;cursor:crosshair;border-radius:12px}
+[data-composer] .lc-grid {margin-bottom:12px}
+.film-setup .brief [data-choices=style] button:has(canvas) {max-width:118px;padding:5px 5px 9px;font-size:12px}
+[data-choices=style] canvas {display:block;width:98px;max-width:100%;border-radius:6px;margin:auto auto 5px}

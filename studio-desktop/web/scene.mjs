@@ -637,7 +637,12 @@ export function renderDeliveryOverlay(canvas,project,time){
   paintCaptions(context,project,time,{x:0,y:0,w:canvas.width,h:canvas.height});
 }
 
+import {grade} from './cast-grade.mjs';
 export function stage(canvas,project,time,selected=null,showGuides=false,delivery=false) {
+  ungradedStage(canvas,project,time,selected,showGuides,delivery);
+  grade(canvas,project.visualProfile,project.productionBrief?.medium==='2D'?project.productionBrief.style:null);
+}
+function ungradedStage(canvas,project,time,selected,showGuides,delivery) {
   if(!['lmmi.multimedia/1.2','lmmi.multimedia/1.3','lmmi.multimedia/1.4','lmmi.multimedia/1.5','lmmi.multimedia/1.6','lmmi.multimedia/1.7','lmmi.multimedia/1.8','lmmi.multimedia/1.9','lmmi.multimedia/1.10','lmmi.multimedia/1.11'].includes(project.lmmi?.schema))return drawFrame(canvas,project,time,selected,showGuides,delivery);
   const frame=evaluate(project,time);
   drawFrame(canvas,frame.doc,frame.time,selected,showGuides,delivery);

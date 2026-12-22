@@ -23,6 +23,7 @@ MESSAGES={
  "link":("Scene.Link","project",()),
  "unlink":("Scene.Unlink","project",()),
  "stageEdit":("Scene.EditObject","project",()),
+ "lookAndCast":("Production.LookAndCast","project",()),
  "productionBrief":("Production.Brief","project",()),
  "veranda":("Nevaeh.Veranda","project",()),
  "style":("Character.Style","project",()),
@@ -50,6 +51,7 @@ PORTS={
  "Scene.Link":({"project":"project"},"scene"),
  "Scene.Unlink":({"project":"project"},"scene"),
  "Scene.EditObject":({"project":"project"},"scene"),
+ "Production.LookAndCast":({"project":"project"},"scene"),
  "Production.Brief":({"project":"project"},"scene"),
  "Nevaeh.Veranda":({"project":"project"},"scene"),
  "Character.Style":({"project":"project"},"scene"),
@@ -65,6 +67,7 @@ PARAMS={
  "Scene.Link":({"source","target"},{"scale","offset"}),
  "Scene.Unlink":({"target"},set()),
  "Scene.EditObject":({"bind","category"},set().union(*members.RANGES.values())|{"slot","material"}),
+ "Production.LookAndCast":(set(),{"bind","role","light","exposure","contrast","saturation","line","pace","f0Hz","accent","emotion"}),
  "Production.Brief":(set(),{"mode","vision","genre","audience","language","setting","format","frame","medium","style","resolution","quality","preview","seasons","episodes","seconds"}),
  "Nevaeh.Veranda":({"melody","arrangement"},{"edition"}),
  "Character.Style":({"bind"},{"characterType","style","groups","overrides"}),
@@ -576,6 +579,25 @@ def evaluate(engine,db,graph):
             hit=False
         elif kind=="Scene.EditObject":
             value=members.edit(values[inputs["project"]],p)
+            hit=False
+        elif kind=="Production.LookAndCast":
+            value=deepcopy(values[inputs["project"]])
+            visual=value.setdefault("visualProfile",dict(schema="visual-style/1",light="Studio",exposure=100,contrast=100,saturation=100))
+            grade={"light","exposure","contrast","saturation"}
+            visual.update({k:p[k] for k in grade & p.keys()})
+            if p.keys()-grade:
+                actor=next((a for a in value["actors"] if a["id"]==p.get("bind")),None)
+                require(actor is not None,"Bind a cast member in this project.")
+                if "role" in p:
+                    actor.setdefault("castIdentity",dict(schema="cast-identity/1",locks=[]))["role"]=p["role"]
+                voice={"pace","f0Hz","accent","emotion"}
+                if (voice|{"line"}) & p.keys():
+                    profile=actor.setdefault("castPerformance",dict(schema="cast-performance/1",line="",
+                        voice=dict(accent="trinidadEnglish",emotion="warm",pace=156,f0Hz=164)))
+                    profile.pop("take",None)
+                    if "line" in p:profile["line"]=p["line"]
+                    profile["voice"].update({k:p[k] for k in voice & p.keys()})
+            check_document(value)
             hit=False
         elif kind=="Production.Brief":
             from lom import configure_production

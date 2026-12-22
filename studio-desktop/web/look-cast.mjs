@@ -1,0 +1,563 @@
+import {parseScreenplay} from './screenplay.mjs';
+import {composer} from './cast-composer.mjs';
+import {createAuthoredRig,kaiTemplate} from './chibi-author.mjs';
+import {createCharacter,openCharacterFile,portraitFile} from './characters.mjs';
+import {drawChibi,chibiArtSources} from './chibi-rig.mjs';
+import {loadStageTextures} from './stage3d-assets.mjs';
+import {grade} from './cast-grade.mjs';
+
+const copy=v=>JSON.parse(JSON.stringify(v));
+const options=items=>items.map(v=>'<option>'+v+'</option>').join('');
+const btn=(task,label)=>'<button type="button" data-task="'+task+'">'+label+'</button>';
+const select=(id,label,items)=>'<label>'+label+'<select data-field="'+id+'">'+options(items)+'</select></label>';
+const slider=(id,label,min,max,step=1)=>'<label>'+label+'<input type="range" data-field="'+id+'" min="'+min+'" max="'+max+'" step="'+step+'"></label>';
+const roles=['Lead','Antagonist','Supporting','Recurring','Background','Narrator'];
+const lights=['Studio','Daylight','Sunset','Night'];
+const locks=['features','wardrobe','pigment','maturity','materials','comparison'];
+const modes=['Direction','My cast','Create','Audition','Identity'];
+const emotionMap={Smile:[.85,.15,0],Laugh:[1,.55,0],Cry:[-.8,.35,1],Angry:[-.8,-.7,0],Surprised:[0,.85,0]};
+const resetGrade=()=>({schema:'visual-style/1',light:'Studio',exposure:100,contrast:100,saturation:100});
+const defaultVoice=()=>({accent:'trinidadEnglish',emotion:'warm',pace:156,f0Hz:164});
+const defaultDesign=()=>({age:.5,hair:'coils',face:'balanced',wardrobe:'indigo',complexion:'warm'});
+function image(url){
+  return new Promise((resolve,reject)=>{
+    if(!/^(assets\/|data:image\/(png|jpeg|webp);base64,)/.test(url))return reject(Error('Choose local artwork.'));
+    const i=new Image();i.onload=()=>resolve(i);i.onerror=()=>reject(Error('Artwork unavailable'));i.src=url;
+  });
+}
+
+export function mountCasting({root,form,studio,project,send,run,val,status,cast,baseCast,additions,touch,sample,edit,choose}){
+  const q=s=>root.querySelector(s),field=k=>q('[data-field="'+k+'"]'),all=()=>[...baseCast,...additions];
+  const visual=copy(edit&&project.visualProfile||resetGrade());
+  const studies=new Map(),pics=new Map(),proposals=new Set();
+  let selected=all()[0],templates=[],loaded=false,screen='Original',motion='Idle',audio=null,frame=0,last=0;
+  const label=t=>{q('[data-message]').textContent=t;};
+  root.innerHTML=`
+    <div class="lc-bar">${modes.map(k=>btn(k,k)).join('')}${btn('expand','Expand')}</div>
+    <div class="lc-stage"><canvas width="832" height="460" aria-label="Casting monitor"></canvas>
+      <span data-badge></span><b data-name></b></div>
+    <div class="lc-bar">${btn('Original','Original')}${btn('Study','3D study')}${btn('Compare','Compare')}${btn('Split','Wipe')}
+      ${select('frame','View',['Full body','Portrait','Scene'])}
+      <input hidden type="range" aria-label="Comparison position" data-field="wipe" value="50">
+      <input hidden type="range" aria-label="3D orbit" data-field="orbit" min="-80" max="80" value="0"></div>
+    <small role="note" data-message></small><div class="lc-bar" data-offers></div>
+    <div data-shelf></div>
+    <div data-pane="Direction">
+      <div class="lc-swatches"></div>
+      <details><summary>Grade & lighting</summary><div class="lc-grid">
+      ${['exposure','contrast','saturation'].map(k=>slider(k,k,40,160)).join('')}
+      ${btn('reset','Reset grade')}${btn('save-style','Save preset')}${btn('load-style','Load preset')}
+      <input hidden type="file" data-field="preset" accept=".json"></div></details>
+    </div>
+    <div data-pane="My cast">
+      <div class="lc-bar">${btn('library','Character library')}${btn('import','Import character')}${btn('variation','Create variation')}${btn('copy','Independent copy')}
+      <input type="file" hidden data-field="file" accept=".ltkactor,.ltkcharacter,image/png,image/jpeg,image/webp"></div>
+      <div class="lc-grid">${select('role','Role',roles)}${slider('height','Height · metres',1,2.5,.01)}${slider('headAngle','Head tilt',-35,35)}${slider('shoulderWidth','Shoulders',.24,.75,.01)}</div>
+      <div data-templates class="lc-bar"></div>
+    </div>
+    <div data-pane="Create">
+      <label>Character name<input data-field="name" maxlength="48" placeholder="Name"></label>
+      <label>Character description<textarea rows="2" maxlength="240" data-field="description" placeholder="Silver curls, green eyes, teal jacket…"></textarea></label>
+      <details data-composer></details>
+      <details data-kai><summary>Stylized character kit</summary>
+      <div class="lc-bar">${btn('new','From scratch')}${btn('kai','Kai template')}${btn('import','From artwork')}</div>
+      <div class="lc-grid">
+      ${select('hairStyle','Hair',['curls','short','waves'])}${select('outfit','Wardrobe',['jacket','shirt'])}
+      ${['skin','hair','eyes','coat','pants'].map(k=>'<label>'+k+'<input type="color" data-field="'+k+'"></label>').join('')}</div>
+      <div class="lc-bar">${btn('suggest','Ask Nevaeh')}${btn('make','Create character')}${btn('update','Update design')}</div></details>
+    </div>
+    <div data-pane="Audition">
+      <div data-actions class="lc-bar"></div><div class="lc-grid">
+        ${select('accent','Voice',['trinidadEnglish','trinidadElder'])}${select('emotion','Delivery',['warm','quiet','neutral'])}
+        ${slider('pace','Pace',120,200)}${slider('f0Hz','Pitch',105,230)}
+      </div><label>Audition line<input data-field="line" maxlength="180"></label>
+      <div class="lc-bar">${btn('speak','Speak')}${btn('stop','Stop')}${btn('pair','Two-shot')}${btn('keep','Keep take')}${btn('play','Play saved take')}</div>
+    </div>
+    <div data-pane="Identity">
+      <div data-report></div>
+      <details data-concept><summary>New 3D concept · adult portrait</summary>
+      <small>This creates an independent design from the selected settings. No facial landmark match is claimed.</small>
+      <div class="lc-grid">${select('face','Face',['balanced','rounded','angular'])}${select('complexion','Tone',['warm','deep'])}
+      ${select('hair3','Hair',['wrap','coils'])}${select('garment','Wardrobe',['indigo','terracotta'])}
+      ${slider('age','Maturity',0,1,.01)}${btn('concept','Build 3D concept')}</div></details>
+      <div class="lc-bar">${btn('adapt','Adapt to 3D')}${btn('link','Save editable 3D study')}${btn('accept','Accept likeness')}${btn('revise','Needs revision')}</div>
+      <small>Each study keeps its own mesh, source, performance and lighting. Review the face and wardrobe before approval.</small>
+    </div>`;
+  const canvas=q('canvas'),ctx=canvas.getContext('2d'),panel=root.closest('section');
+  const styleGrid=panel.querySelector('.film-grid'),looks=panel.querySelector('[data-looks]'),casting=panel.querySelector('[data-casting]');
+  q('[data-pane=Direction]').prepend(styleGrid);
+  q('[data-pane=Direction]').append(looks);
+  
+  const policy=document.createElement('details');
+  policy.innerHTML='<summary>Identity preferences</summary>';
+  policy.append(casting.querySelector('.film-grid'),casting.lastElementChild);
+  q('[data-pane=Identity]').prepend(policy);
+  const actorsArea=q('[data-pane="My cast"]');
+  actorsArea.append(casting);
+  const human=composer(q('[data-composer]'),{
+    notify:label,description:()=>field('description').value||val('vision'),
+    commit:(result,update)=>{
+      const name=field('name').value.trim();if(!name)throw Error('Enter a character name.');
+      const actor=buildActor(name,result);
+      identify(actor).description=field('description').value;
+      if(update){
+        if(!selected?.chibiRig?.meta?.characterComposition||!additions.includes(selected))throw Error('Choose a draft human or create a variation to edit.');
+        Object.assign(selected,{name,art:actor.art,chibiRig:actor.chibiRig,rig:actor.rig});
+        touch();cast();selectActor(selected);
+      }else add(actor);
+      show('My cast');
+    }
+  });
+  const input=(k,v)=>{field(k).value=v;};
+  function design(values){for(const [k,v] of Object.entries(values))if(field(k))input(k,v);}
+  design(kaiTemplate.style);design(visual);
+  function button(text,task){
+    const b=document.createElement('button');b.type='button';b.textContent=text;
+    b.onclick=e=>{e.stopPropagation();task();};return b;
+  }
+  function job(text,fn){
+    return run(async()=>{label(text);try{await fn();}catch(e){label(e.message);throw e;}});
+  }
+  function show(tab){
+
+    for(const x of root.querySelectorAll('[data-pane]'))x.hidden=x.dataset.pane!==tab;
+    for(const b of root.querySelectorAll('.lc-bar [data-task]'))if(modes.includes(b.dataset.task))b.setAttribute('aria-pressed',String(tab===b.dataset.task));
+    if(tab==='My cast')casting.open=true;
+    if(tab==='Create'&&selected?.castIdentity?.design){design(selected.castIdentity.design);input('name',selected.name);}
+    if(tab==='Create'){
+      const graph=selected?.chibiRig?.meta?.characterComposition;
+      if(graph){
+        input('name',selected.name);input('description',selected.castIdentity?.description||'');human.load(graph);
+      }
+      q('[data-composer]').open=!selected?.castIdentity?.design;
+      q('[data-kai]').open=!!selected?.castIdentity?.design;
+    }
+    if(tab==='Audition')screen='Original';
+    paint();
+  }
+  function stop(){
+    cancelAnimationFrame(frame);frame=0;
+    if(audio){audio.pause();audio=null;}
+    motion='Idle';
+    root.classList.remove('lc-large');
+    q('[data-task=expand]').textContent='Expand';
+  }
+  const current=()=>studies.get(selected?.id);
+  function actorRequired(){if(!selected)throw Error('Choose a cast member first.');}
+  function identify(a){
+    if(!a.castIdentity)a.castIdentity={schema:'cast-identity/1',role:'Supporting',locks:locks.filter(k=>form.elements.namedItem(k).checked)};
+    return a.castIdentity;
+  }
+  function performance(){
+    return {schema:'cast-performance/1',line:field('line').value.trim(),voice:{accent:field('accent').value,emotion:field('emotion').value,pace:+field('pace').value,f0Hz:+field('f0Hz').value}};
+  }
+  async function preload(actor){
+    if(!actor)return;
+    const urls=[actor.art,...chibiArtSources(actor.chibiRig)].filter(Boolean);
+    await Promise.all([...new Set(urls)].map(async url=>{if(!pics.has(url))pics.set(url,await image(url));}));
+  }
+  function selectActor(a){
+    stop();selected=a;screen='Original';input('orbit',0);
+    input('role',a?.castIdentity?.role||'Supporting');
+    for(const k of locks)form.elements.namedItem(k).checked=a?.castIdentity?.locks?.includes(k)??project.productionBrief?.identity?.[k]??(k!=='maturity');
+    take=a?.castPerformance?.take||null;takeOwner=take?a:null;
+    for(const k of ['height','headAngle','shoulderWidth'])input(k,a?.rig?.[k]??0);
+    const perf=a?.castPerformance;
+    input('line',perf?.line||'I’m glad to see you again.');
+    design(perf?.voice||defaultVoice());
+    const graph=a?.chibiRig?.meta?.characterComposition;
+    if(graph){
+      const params=k=>graph.nodes.find(n=>n.id===k)?.params||{};
+      input('age',Math.max(0,Math.min(1,(params('face').age-18)/63)));
+      input('hair3',params('hair').style==='wrap'?'wrap':'coils');
+      const jaw=params('face').parts?.jaw;input('face',jaw==='angular'?'angular':jaw==='round'?'rounded':'balanced');
+    }
+    const actions=q('[data-actions]');actions.replaceChildren();
+    const clips=Object.keys(a?.chibiRig?.animations||{});
+    for(const name of [...new Set(['Idle',...clips.filter(x=>x!=='idle'),...Object.keys(emotionMap)])]){
+      actions.append(button(name,()=>{stop();motion=name;screen='Original';animate();}));
+    }
+    if(a?.castStudy&&!studies.has(a.id))label('Saved study · choose 3D study to reopen.');
+    preload(a).then(()=>{paint();swatches();}).catch(e=>label(e.message));
+    shelf();paint();
+  }
+  function shelf(){
+    const rail=q('[data-shelf]');rail.replaceChildren();
+    for(const a of all()){
+      const b=button(a.name,()=>selectActor(a));
+      b.setAttribute('aria-pressed',String(a===selected));
+      if(a.art&&/^(assets\/|data:image\/)/.test(a.art)){const pic=new Image();pic.src=a.art;pic.alt='';b.prepend(pic);}
+      b.title=(a.castIdentity?.role||'Unassigned')+' · '+(a.chibiRig?'Rigged':a.voiceOnly?'Voice':'Artwork');
+      rail.append(b);
+    }
+    rail.append(button('＋ Cast',()=>show('My cast')));
+  }
+  function refresh(){
+    if(!all().includes(selected))selectActor(all().slice(-1)[0]);else shelf();
+  }
+  function add(actor){
+    if(all().length>=8)throw Error('This scene already has eight actors.');
+    additions.push(actor);identify(actor);touch();cast();selectActor(actor);
+    label(actor.name+' joined the draft.');
+  }
+  function buildActor(name,character){
+    const a=createCharacter(studio.id(),name,character.art);
+    a.chibiRig=character.rig;a.layerMode='depth';a.rig.height=character.height??1.65;
+    return a;
+  }
+  async function source(key,params){
+    const found=all().find(a=>a.castIdentity?.template===key);
+    if(found){selectActor(found);return;}
+    const result=await send({action:'castStudy',task:'source',...params});
+    const a=buildActor(result.brief.name,result.character);
+    const identity=identify(a);
+    identity.template=key;identity.portrait=result.brief;
+    identity.raw=result.raw;
+    a.castPerformance={schema:'cast-performance/1',line:result.brief.text,voice:result.brief.voice};
+    add(a);
+    label('Original Artistry rig · '+a.name+' · choose Adapt to 3D to fit a new mesh.');
+  }
+  for(const k of locks)form.elements.namedItem(k).addEventListener('change',()=>{
+    if(selected)identify(selected).locks=locks.filter(key=>form.elements.namedItem(key).checked);
+    touch();
+  });
+  const studyRequest=a=>({raw:a.castIdentity?.raw,brief:a.castIdentity?.portrait});
+  async function adapt(independent=false){
+    actorRequired();
+    const a=selected,params=studyRequest(a);
+    if(!independent&&!params.raw)throw Error('Choose a measured Artistry portrait in My cast, or use New 3D concept.');
+    if(independent){
+      params.raw=undefined;
+      params.brief={fictional:true,name:a.name.slice(0,48),text:field('line').value||'Hello.',voice:performance().voice,
+        context:a.castIdentity?.description||'Original adult portrait concept',focal:75,
+        design:{face:field('face').value,age:+field('age').value,hair:field('hair3').value,
+          wardrobe:field('garment').value,complexion:field('complexion').value}};
+    }
+    const perf=performance();
+    const r=await send({action:'castStudy',task:independent?'concept':'adapt',...params,line:perf.line,voice:perf.voice});
+    r.image=await image(r.preview);studies.set(a.id,r);
+    if(a===selected){screen='Compare';input('frame','Portrait');show('Identity');canvas.scrollIntoView({block:'center'});label('Native Cycles study · review required. Save the editable study to keep it.');}
+  }
+  async function openStudy(){
+    actorRequired();
+    if(current())return;
+    const pin=selected.castStudy;
+    if(!pin)throw Error('Create a 3D study in Identity first.');
+    const a=selected;
+    const r=await send({action:'castRevision',project:pin.project,commit:pin.commit});
+    if((r.document.artistryFit?.source||r.document.conceptSource)!==pin.source)throw Error('The linked study changed. Review the new revision separately.');
+    studies.set(a.id,{document:r.document,image:await image(pin.preview),linked:true});
+  }
+  async function link(){
+    const a=selected,r=current();
+    if(!r||r.linked)throw Error('Generate a new study before saving.');
+    const {project:p}=await send({action:'import',document:r.document});
+    a.castStudy={schema:'cast-study/1',project:p.id,commit:p.head,source:r.document.artistryFit?.source||r.document.conceptSource,preview:r.preview,review:'pending'};
+    r.linked=true;touch();paint();label('Saved '+p.title+' in Projects. Save this draft to keep the link.');
+  }
+  function draw(a,c,x,w,h,t,paired=false){
+    if(!a)return;
+    const art=pics.get(a.art),rig=a.chibiRig;
+    if(!art)return;
+    const portrait=field('frame').value==='Portrait'&&!paired;
+    const eyes=rig?.meta?.artistry?.surfaces?.filter(p=>['eye_l','eye_r'].includes(p.id));
+    const scale=Math.min(w/art.width,h/art.height)*(portrait?(eyes?.length===2?2.25:1.95):.94);
+    const dw=art.width*scale,dh=art.height*scale;
+    c.save();c.translate(x+(w-dw)/2,portrait?-dh*.03:(h-dh)*.63);
+    if(rig){
+      const animation=rig.animations[motion];
+      const active=animation?{...rig,clips:[{name:motion,start:0,duration:60}]}:rig;
+      const [smile,brow,lookDown]=emotionMap[motion]||[0,0,0];
+      const cue=audio&&take?.cues.find(v=>audio.currentTime>=v.start&&audio.currentTime<v.end);
+      const speech=cue&&cue.value!=='X'?(cue.value==='D'?.95:.4):0;
+      drawChibi(c,active,pics,dw,dh,t,{headAngle:a.rig.headAngle,parallax:val('medium')==='2.5D'?Math.sin(t*1.6)*16:0,
+        reaction:{smile,brow,lookDown,inner:brow},speech,speechShape:[0,1,speech,0,0]});
+    }else c.drawImage(art,0,0,dw,dh);
+    c.restore();
+  }
+  function background(c,w,h,light){
+    const g=c.createRadialGradient(w*.47,h*.32,0,w*.5,h*.47,w*.64);
+    g.addColorStop(0,({Studio:'#365b7b',Daylight:'#95c5cb',Sunset:'#bd7356',Night:'#323b84'})[light]);g.addColorStop(1,'#050e1a');
+    c.fillStyle=g;c.fillRect(0,0,w,h);
+  }
+  function paint(t=0){
+    if(panel.hidden||!root.isConnected)return;
+    const r=current(),w=canvas.width,h=canvas.height;
+    const split=r&&screen==='Compare',wipe=r&&screen==='Split';
+    const original=!r||screen==='Original'||screen==='Pair';
+    field('wipe').hidden=!wipe;field('orbit').hidden=!r||screen!=='Study';
+    q('[data-name]').textContent=selected?.name||'Example scene';
+    q('[data-badge]').textContent=original?(selected?.chibiRig?'RIG PREVIEW':selected?'ARTWORK':'SCENE'):(split?'SOURCE   /   CYCLES':r.mesh?'3D VIEWPORT':'CYCLES');
+    ctx.save();background(ctx,w,h,visual.light);
+    if(!selected||field('frame').value==='Scene'&&original){
+      if(sample){
+        const actors=all();
+        const scene=actors.length?{...sample,actors,shots:sample.shots.map(s=>({...s,target:'both'})),lines:[],visualProfile:null}:sample;
+        studio.thumbnail(canvas,0,scene);
+      }
+    }else if(screen==='Pair'){
+      draw(selected,ctx,0,w/2,h,t,true);draw(all().find(a=>a!==selected),ctx,w/2,w/2,h,t,true);
+    }else{
+      ctx.save();
+      if(split){ctx.beginPath();ctx.rect(0,0,w/2,h);ctx.clip();}
+      if(original||split||wipe)draw(selected,ctx,0,split?w/2:w,h,t);
+      ctx.restore();
+      if(!original){
+        const i=r.mesh&&screen==='Study'?r.mesh:r.image;
+        const width=h*i.width/i.height,center=split?w*.75:w*.5;
+        if(wipe){const x=w*field('wipe').value/100;ctx.beginPath();ctx.rect(x,0,w-x,h);ctx.clip();background(ctx,w,h,visual.light);}
+        ctx.drawImage(i,center-width/2,0,width,h);
+      }
+    }
+    ctx.restore();
+    if(original)grade(canvas,visual,val('medium')==='2D'?val('style'):null);
+    if(r){
+      const fit=r.document.artistryFit;
+      q('[data-report]').textContent=(fit?Object.entries(fit.relativeErrors).map(([k,v])=>k+' '+(v*100).toFixed(2)+'%').join(' · ')+' — contour differences only. ':'Independent concept · no correspondence measurements. ')+(r.linked?selected.castStudy.review:'Unsaved study');
+    }else q('[data-report]').textContent=selected?.castIdentity?.raw?'Source measured · ready to adapt':'Select an Artistry portrait from My cast to compare identities.';
+  }
+  function animate(){
+    cancelAnimationFrame(frame);last=performanceNow();
+    function tick(ms){
+      if(!root.isConnected||panel.hidden){stop();return;}
+      const t=(ms-last)/1000;paint(t);if(t<Math.max(3,audio?.duration||0))frame=requestAnimationFrame(tick);
+    }
+    frame=requestAnimationFrame(tick);
+  }
+  function swatches(){
+    if(panel.hidden)return;
+    const rail=q('.lc-swatches');rail.replaceChildren();
+    for(const button of root.querySelectorAll('[data-choices=style] button')){
+      let c=button.querySelector('canvas');
+      if(!c){c=document.createElement('canvas');c.width=144;c.height=104;button.prepend(c);}
+      const g=c.getContext('2d');background(g,c.width,c.height,visual.light);
+      if(selected)draw(selected,g,0,c.width,c.height,0);else g.drawImage(canvas,0,0,c.width,c.height);
+      if(val('medium')==='2D')grade(c,visual,button.value);
+      else if(val('medium')==='2.5D'&&selected?.chibiRig){
+        background(g,c.width,c.height,visual.light);
+        draw(selected,g,0,c.width,c.height,button.value==='Multiplane'?.4:button.value==='Cinematic parallax'?1.4:2.5);
+      }else{c.remove();continue;}
+      button.onpointerenter=()=>{if(val('medium')==='2.5D')animate();};
+      button.onpointerleave=()=>{cancelAnimationFrame(frame);paint();};
+    }
+    for(const light of lights){
+      const b=button(light,()=>{visual.light=light;touch();paint();swatches();});
+      const c=document.createElement('canvas');c.width=168;c.height=108;
+      const g=c.getContext('2d');background(g,c.width,c.height,light);
+      if(selected)draw(selected,g,0,c.width,c.height,0);else g.drawImage(canvas,0,0,c.width,c.height);
+      grade(c,{...visual,light});b.prepend(c);b.setAttribute('aria-pressed',String(visual.light===light));rail.append(b);
+    }
+  }
+  let take=null,takeOwner=null;
+  function concept(){
+    const text=field('description').value||val('vision');
+    const values={};
+    for(const [word,color] of Object.entries({silver:'#d7d9de',black:'#211f25',brown:'#70442f',green:'#397858',blue:'#244f98',teal:'#167d81',red:'#a33349',gold:'#d8a934',white:'#ecebea'})){
+      for(const [part,key] of [['hair','hair'],['curls','hair'],['eyes','eyes'],['jacket','coat'],['shirt','coat'],['pants','pants']]){
+        if(text.toLowerCase().includes(word+' '+part))values[key]=color;
+      }
+    }
+    if(/curl/i.test(text))values.hairStyle='curls';
+    if(/waves/i.test(text))values.hairStyle='waves';
+    if(/shirt/i.test(text))values.outfit='shirt';
+    design(values);label('Nevaeh · '+(Object.keys(values).join(', ')||'No supported wardrobe or hair cues found.'));
+  }
+  async function make(update=false){
+    const name=field('name').value.trim();
+    if(!name)throw Error('Name the new character.');
+    if(update&&(!additions.includes(selected)||!selected.castIdentity?.design))throw Error('Choose a new editable design first.');
+    if(!update&&val('mode')==='Autonomous')concept();
+    const values=Object.fromEntries(Object.keys(kaiTemplate.style).map(k=>[k,field(k).value]));
+    const a=buildActor(name,await createAuthoredRig(values));
+    identify(a).design=values;
+    a.castIdentity.description=field('description').value;
+    if(update){
+      const old=selected;
+      Object.assign(old,{art:a.art,chibiRig:a.chibiRig,name});
+      old.castIdentity.design=values;old.castIdentity.description=a.castIdentity.description;
+      touch();cast();selectActor(old);
+    }else add(a);
+    show('My cast');
+  }
+  async function speak(){
+    actorRequired();stop();screen='Original';
+    const a=selected,perf=performance();
+    if(!perf.line)throw Error('Enter a short line.');
+    const brief=a.castIdentity?.portrait||{fictional:true,name:a.name.slice(0,48),text:perf.line,design:defaultDesign(),voice:perf.voice,context:'Fictional cast audition',focal:75};
+    take=await send({action:'castStudy',task:'speak',brief,voice:perf.voice,line:perf.line});
+    takeOwner=a;
+    audio=new Audio(take.audio);audio.onended=()=>{audio=null;paint();};
+    await audio.play();animate();label(take.label+' · '+take.duration.toFixed(1)+' s');
+  }
+  async function mesh(){
+    const r=current();if(!r)return;
+    const angle=+field('orbit').value;
+    if(!angle){r.mesh=null;paint();return;}
+    const d=r.document;
+    await loadStageTextures(d.stage3d);
+    const c=document.createElement('canvas');c.width=704;c.height=396;
+    const shot=d.shots[0];
+    studio.thumbnail(c,0,{...d,shots:[{...shot,camera3d:{...shot.camera3d,azimuth:angle}}]});
+    r.mesh=c;paint();
+  }
+  async function activate(cmd){
+    if(modes.includes(cmd)){show(cmd);return;}
+    if(cmd==='expand'){const big=root.classList.toggle('lc-large');q('[data-task=expand]').textContent=big?'Collapse':'Expand';return;}
+    if(['Study','Compare','Split','Original'].includes(cmd)){
+      if(cmd!=='Original')await openStudy();screen=cmd;paint();return;
+    }
+    if(cmd==='library'){casting.open=true;form.elements.namedItem('search').focus();return;}
+    if(cmd==='import'){field('file').click();return;}
+    if(cmd==='new'||cmd==='kai'){
+      design(cmd==='kai'?kaiTemplate.style:{...kaiTemplate.style,hairStyle:'short',outfit:'shirt'});
+      input('name',cmd==='kai'?kaiTemplate.name:'');input('description','');return;
+    }
+    if(cmd==='make'||cmd==='update')return make(cmd==='update');
+    if(cmd==='suggest')return concept();
+    if(cmd==='reset'){Object.assign(visual,resetGrade());design(visual);touch();paint();swatches();return;}
+    if(cmd==='save-style'){
+      const a=document.createElement('a');a.download='studio-look.json';
+      a.href=URL.createObjectURL(new Blob([JSON.stringify({visual,medium:val('medium'),style:val('style')})],{type:'application/json'}));
+      a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);return;
+    }
+    if(cmd==='load-style'){field('preset').click();return;}
+    actorRequired();
+    if(cmd==='variation'||cmd==='copy'){
+      const a=copy(selected);a.id=studio.id();a.name=a.name.slice(0,42)+(cmd==='copy'?' copy':' variation');
+      delete a.poses;delete a.heldProps;delete a.castStudy;
+      if(cmd==='copy'){delete a.lomInheritance;delete identify(a).parent;}
+      else identify(a).parent=selected.id;
+      add(a);return;
+    }
+    if(cmd==='speak')return speak();
+    if(cmd==='play'){
+      if(!selected.castPerformance?.take)throw Error('Keep a take first.');
+      stop();take=selected.castPerformance.take;audio=new Audio(take.audio);await audio.play();animate();return;
+    }
+    if(cmd==='stop'){stop();paint();return;}
+    if(cmd==='pair'){
+      if(all().length<2)throw Error('Add a second character.');
+      screen='Pair';animate();return;
+    }
+    if(cmd==='keep'){
+      if(!take||takeOwner!==selected)throw Error('Audition this character first.');
+      selected.castPerformance={...performance(),take};touch();label('Take attached to character.');return;
+    }
+    if(cmd==='adapt'||cmd==='concept')return adapt(cmd==='concept');
+    if(cmd==='link')return link();
+    if(cmd==='accept'||cmd==='revise'){
+      if(!current()?.linked)throw Error('Save the editable 3D study first.');
+      selected.castStudy.review=cmd==='accept'?'accepted':'revise';touch();paint();
+    }
+  }
+  root.addEventListener('click',e=>{
+    const b=e.target.closest('[data-task]');if(!b)return;
+    e.stopPropagation();
+    const task=b.dataset.task;
+    if(['make','update','adapt','concept','speak','link','Compare','Study','Split'].includes(task)){
+      job(task==='adapt'?'Fitting the mesh and rendering a Cycles study…':'Preparing '+task+'…',()=>activate(task));
+    }else activate(task).catch(e=>label(e.message));
+  });
+  root.addEventListener('input',e=>{
+    const k=e.target.dataset.field;if(!k)return;
+    e.stopPropagation();
+    if(['contrast','exposure','saturation'].includes(k)){visual[k]=+field(k).value;touch();swatches();}
+    if(selected){
+      if(k==='role'){identify(selected).role=field(k).value;touch();shelf();}
+      if(['headAngle','height','shoulderWidth'].includes(k)){selected.rig[k]=+field(k).value;touch();}
+      if(['accent','emotion','pace','f0Hz','line'].includes(k)){
+        selected.castPerformance=performance();take=null;touch();
+      }
+    }
+    if(k==='frame'){
+      if(field(k).value==='Scene'){
+        studio.loadStarterArt({actors:all()}).then(()=>paint()).catch(e=>label(e.message));
+      }
+      swatches();
+    }
+    paint();
+  });
+  field('orbit').onchange=()=>mesh().catch(e=>label(e.message));
+  field('file').onchange=()=>job('Reading local artwork…',async()=>{
+    const file=field('file').files[0];if(!file)return;
+    if(file.size>12000000)throw Error('Choose a file under 12 MB.');
+    if(file.name.endsWith('.ltkactor'))add(openCharacterFile(JSON.parse(await file.text()),studio.id()));
+    else if(file.name.endsWith('.ltkcharacter')){
+      const raw=await file.text();
+      const result=await send({action:'castStudy',task:'art',raw});
+      add(buildActor(result.name,result.character));
+    }else add(createCharacter(studio.id(),file.name.split('.')[0].slice(0,48),await portraitFile(file)));
+    field('file').value='';show('My cast');
+  });
+  field('preset').onchange=()=>job('Loading grade…',async()=>{
+    const file=field('preset').files[0];if(!file||file.size>4096)throw Error('Choose a Studio look preset.');
+    const {medium,style,visual:v}=JSON.parse(await file.text());
+    if(v?.schema!=='visual-style/1'||!lights.includes(v.light)||['contrast','saturation','exposure'].some(k=>!Number.isInteger(v[k])||v[k]<40||v[k]>160))throw Error('Invalid style.');
+    for(const [k,value] of [['medium',medium],['style',style]]){
+      if(!Array.from(form.elements.namedItem(k).options).some(o=>o.value===value))throw Error('Unknown direction.');
+      choose(k,value);
+    }
+    for(const k of Object.keys(visual))visual[k]=v[k];
+    design(visual);touch();paint();swatches();label('Preset applied.');
+  });
+  function reference(ref,raw){
+    show('My cast');
+    if(raw)q('[data-templates]').append(button('Rig '+ref.name,()=>job('Compiling source…',()=>source(ref.source.version,{brief:ref.portrait,raw}))));
+  }
+  function sync(){
+    if(panel.hidden)return;
+
+    paint();swatches();
+  }
+  async function enter(){
+    if(panel.hidden)return;
+    if(!loaded){
+      loaded=true;show('Direction');selectActor(selected);
+      try{templates=(await send({action:'castTemplates'})).templates;}
+      catch(e){loaded=false;label(e.message);return;}
+      for(const t of templates)q('[data-templates]').append(button('Cast '+t.title,()=>job('Compiling original artwork…',()=>source(t.id,{template:t.id}))));
+    }
+    sync();
+    const offers=q('[data-offers]');offers.replaceChildren();
+    const mode=val('mode');if(mode==='Manual'||panel.hidden)return;
+    const text=val('vision');
+    const requested=new Set();
+    for(const scene of parseScreenplay(val('script')).scenes)for(const d of scene.dialogue)requested.add(d.speaker.trim().toLowerCase());
+    const castRequest=text.match(/(?:use|cast|include)\s+([^.,;\n]{1,48}?)\s+from (?:my |the )?(?:character )?library/i);
+    if(castRequest)requested.add(castRequest[1].trim().toLowerCase());
+    for(const t of templates){
+      const name=t.title.split(' · ')[0].toLowerCase();
+      if(text.toLowerCase().includes(name))requested.add(name);
+    }
+    const operations=[];
+    for(const name of [...requested].slice(0,8)){
+      if(!name||all().some(a=>a.name.toLowerCase()===name)||proposals.has(name))continue;
+      const match=templates.filter(t=>t.title.split(' · ')[0].toLowerCase()===name);
+      async function prepare(){
+        if(all().length>=8||all().some(a=>a.name.toLowerCase()===name))return;
+        if(match.length===1){
+          await source(match[0].id,{template:match[0].id});
+          if(val('medium')==='3D')await adapt();
+        }else{
+          const response=await send({action:'reusableObjects',query:name});
+          const choices=response.items.filter(a=>a.type==='Character.Instance'&&a.name.toLowerCase()===name);
+          if(choices.length!==1){
+            label('Choose a revision or create '+name+' in My cast.');show('My cast');form.elements.namedItem('search').value=name;return;
+          }
+          const row=choices[0];
+          const {actor}=await send({action:'productionCast',pin:{project:row.project,commit:row.head,object:row.id,kind:row.type,version:row.version}});
+          add(actor);
+        }
+        proposals.add(name);
+      }
+      if(mode==='Assisted')offers.append(button('Review casting · '+name,()=>job('Preparing '+name+'…',async()=>{await prepare();offers.replaceChildren();})));
+      else operations.push(prepare);
+    }
+    if(operations.length)job('Nevaeh is preparing the requested cast…',async()=>{
+      for(const task of operations)await task();
+    });
+  }
+  form.elements.namedItem('mode').addEventListener('change',()=>{if(!panel.hidden)enter().catch(e=>label(e.message));});
+  return {refresh,enter:()=>enter().catch(e=>label(e.message)),stop,sync,add,reference,show,save:()=>({visual:copy(visual),base:baseCast})};
+}
+function performanceNow(){return window.performance.now();}

@@ -1,3 +1,4 @@
+import {mountCasting} from './look-cast.mjs';
 import {productionStarters,composeStarter} from './lmmi-starters.mjs';
 
 // Camera times are in seconds on the bundled Studio examples. The projection
@@ -141,7 +142,7 @@ export function filmForm({project,pack,studio,save,edit,sample,back}){
       <div class="story-length">${pack?.episodic?'<label>Starting episode<input inputmode="numeric" name="episode" pattern="[1-9][0-9]{0,2}" maxlength="3" value="1"></label>':''}${count('seasons')}${count('episodes')}
       <label><span data-duration-label>Runtime</span><input name="duration" required maxlength="8" placeholder="HH:MM:SS" aria-describedby="runtime-help"></label>
       <input type="hidden" name="seconds"><small id="runtime-help" data-runtime></small></div></section>
-      <section data-page="1" hidden><div class="film-grid">${select('medium')}${select('style',[])}</div>
+      <section data-page="1" hidden><div data-workshop></div><div class="film-grid">${select('medium')}${select('style',[])}</div>
       <details data-looks><summary>Compare lighting and camera looks</summary>
       <small>${edit?'Current scene':pack?'Selected example':'Example scene only · no cast or story will be copied'}. These adjust environment, lighting and camera, independently of medium.</small>
       <div class="film-types">${c.looks.map(key=>'<button type="button" data-look="'+esc(key)+'" aria-pressed="false"><canvas width="288" height="162"></canvas>'+esc(key.replaceAll('_',' '))+'</button>').join('')}</div>
@@ -174,7 +175,7 @@ export function filmForm({project,pack,studio,save,edit,sample,back}){
     const form=root.querySelector('form'),q=s=>root.querySelector(s),el=k=>form.elements.namedItem(k),val=k=>el(k).value==='__custom'&&menus[k]?q('[data-other='+k+']').value.trim():el(k).value;
     const status=text=>q('[role=status]').textContent=text;
     let format=initial.format,chosen=!!(pack||edit);
-    const savedCounts={};
+
     const styles=()=>el('style').innerHTML=options(Object.keys(c.styles[val('medium')]));
     function assign(k,v){
       const field=el(k);
@@ -190,8 +191,11 @@ export function filmForm({project,pack,studio,save,edit,sample,back}){
     styles();el('style').value=initial.style;
     for(const k in labels)el(k).checked=old?.identity?.[k]??(k!=='maturity');
     el('script').value=project.planning?.script||'';
-    const baseCast=edit?project.actors:pack?sample.actors:[];
+    const baseCast=(edit?project.actors:pack?sample.actors:[]).map(actor=>({...actor,rig:{...actor.rig}}));
+    let workshop;
+
     const cast=()=>{
+      workshop?.refresh();
       q('[data-cast]').textContent=[...baseCast,...additions].map(a=>a.name).join(', ')||'No cast selected yet.';
       const added=q('[data-added]');added.replaceChildren();
       references.forEach((item,i)=>{
@@ -242,6 +246,7 @@ export function filmForm({project,pack,studio,save,edit,sample,back}){
       q('[data-do=details]').hidden=!gallery;
       for(const item of form.querySelectorAll('[data-page]'))item.hidden=item.dataset.page!==index;
       for(const tab of form.querySelectorAll('[data-panel]'))tab.setAttribute('aria-pressed',String(tab.dataset.panel===index));
+      if(index==='1')workshop?.enter();else workshop?.stop();
       framing();
       form.scrollIntoView({block:'start'});
     }
@@ -292,23 +297,14 @@ export function filmForm({project,pack,studio,save,edit,sample,back}){
       q('[data-do=details]').disabled=!chosen;
       q('[data-format-intro] h3').textContent=chosen?format:'Choose a format';
       q('[data-format-intro] p').textContent=chosen?c.formats[format][2]:'Select a card to see what it includes.';
-      const series=/Series/.test(format)||['Custom Production','Start from Scratch'].includes(format);
-      for(const k of ['episodes','seasons']){
-        el(k).parentElement.hidden=!series;
-        el(k).required=series;
-        if(!series){
-          if(manual.has(k)&&!(k in savedCounts))savedCounts[k]=el(k).value;
-          el(k).value='1';
-        }else if(k in savedCounts){
-          el(k).value=savedCounts[k];delete savedCounts[k];
-        }
-      }
+      const series=/Series/.test(format)||+val('seasons')>1||+val('episodes')>1;
       for(const k of Object.keys(menus))el(k).title=val(k);
       q('[data-duration-label]').textContent=series?'Runtime per episode':'Runtime';
       const sec=+val('seconds'),frames=24*sec*val('episodes')*val('seasons')||0;
       q('[data-runtime]').textContent=frames?'HH:MM:SS · '+clock(frames/24)+' total':'HH:MM:SS';
       q('[data-summary]').innerHTML='<strong>'+esc(val('title')||'Untitled')+'</strong><p>'+[format,val('medium')+' · '+val('style'),val('seasons')==='1'&&val('episodes')==='1'?'Single production':val('seasons')+' seasons × '+val('episodes')+' episodes',val('resolution')+' · '+val('frame'),frames.toLocaleString()+' frames at 24 fps',val('preview')+' preview · '+val('quality')].map(esc).join('<br>')+'</p>';
       q('[data-recipes]').innerHTML=recipes().map(id=>'<p>'+esc(c.recipes[id].title)+'<br><small>'+(c.recipes[id].missing?c.recipes[id].missing+' stages need checks':'Providers probed')+'</small></p>').join('');
+      workshop?.sync();
       q('[data-do=opening]').disabled=!!val('script').trim();
     }
     function set(k,v){
@@ -343,13 +339,15 @@ export function filmForm({project,pack,studio,save,edit,sample,back}){
       if(request){
         const find=document.createElement('button');
         find.type='button';find.textContent='Find '+request[1]+' in the library';
-        find.onclick=()=>{page('1');el('search').value=request[1].trim();q('[data-casting]').open=true;
+        find.onclick=()=>{page('1');workshop.show('My cast');el('search').value=request[1].trim();q('[data-casting]').open=true;
           q('[data-do=find]').click();q('[data-casting]').scrollIntoView({block:'center'});};
         box.append(find);
       }
       sync();
     }
     if(old?.mode==='Autonomous'){sync();q('[data-mode]').textContent='Saved setup. Edit the vision to update unlocked fields.';}else suggest();
+    workshop=mountCasting({root:q('[data-workshop]'),form,studio,project,send,run,val,status,cast,baseCast,additions,
+      touch:()=>{dirty=true;},sample,edit,choose:(k,v)=>{assign(k,v);el(k).dispatchEvent(new Event('input',{bubbles:true}));}});
     if(edit)page('0');
     form.oninput=e=>{
       let k=e.target.name;
@@ -454,7 +452,7 @@ export function filmForm({project,pack,studio,save,edit,sample,back}){
           add.onclick=()=>run(async()=>{
             if(references.some(r=>r.source.object===row.id))throw Error('Already referenced.');
             const pin={project:row.project,commit:row.head,object:row.id,kind:row.type,version:row.version};
-            const {reference}=await send({action:'productionReference',pin});
+            const {reference,raw}=await send({action:'productionReference',pin});
             references.push(reference);dirty=true;cast();status('Portrait reference linked. A performance rig is still required.');
           });
           results.append(add);
@@ -467,7 +465,7 @@ export function filmForm({project,pack,studio,save,edit,sample,back}){
             if(baseCast.length+additions.length>=8)throw Error('This scene already has eight actors.');
             const pin={project:row.project,commit:row.head,object:row.id,kind:row.type,version:row.version};
             const {actor}=await send({action:'productionCast',pin});
-            additions.push(actor);dirty=true;cast();status('Added to draft.');
+            workshop.add(actor);status('Added to draft.');
           });
           results.append(add);
         }
@@ -484,7 +482,7 @@ export function filmForm({project,pack,studio,save,edit,sample,back}){
       for(const k of ['mode','genre','audience','language','setting','vision','medium','style','resolution','frame','quality','preview'])brief[k]=val(k);
       for(const k of ['seasons','episodes','seconds'])brief[k]=+val(k);
       run(async()=>{
-        await save({title,look,references,episode:+el('episode')?.value||1,brief,script:val('script'),additions,action});
+        await save({title,look,references,casting:workshop.save(),episode:+el('episode')?.value||1,brief,script:val('script'),additions,action});
         dirty=false;status('Saved.');
       });
     };
@@ -493,10 +491,18 @@ export function filmForm({project,pack,studio,save,edit,sample,back}){
   return root;
 }
 
-export function applySetup(scene,{title,brief,script,additions,references},id){
+export function applySetup(scene,{title,brief,script,additions,references,casting},id){
   const next={...scene,title,creator:{objective:'animation',intent:brief.vision.slice(0,600)},productionBrief:brief,deliveryFrame:brief.frame};
+  if(casting){
+    next.visualProfile=casting.visual;
+    next.actors=scene.actors.map((a,i)=>{
+      const edited=casting.base[i];
+      if(!edited||edited.name!==a.name)return a;
+      return {...a,rig:edited.rig,...Object.fromEntries(['castIdentity','castPerformance','castStudy'].filter(k=>edited[k]).map(k=>[k,edited[k]]))};
+    });
+  }
   if(references.length||scene.productionReferences)next.productionReferences=references;
-  if(additions.length)next.actors=[...scene.actors,...additions];
+  if(additions.length)next.actors=[...next.actors,...additions];
   if(script||scene.planning){
     const casting={...scene.planning?.casting};
     const speakers=new Set(parseScreenplay(script).scenes.flatMap(s=>s.dialogue.map(d=>d.speaker)));

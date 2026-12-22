@@ -33,6 +33,8 @@ TYPES = {
     "poses":"Performance.Pose", "animations":"Motion.Animation", "ik":"Motion.IK",
     "tracks":"Timeline.Track", "clips":"Timeline.Clip", "heldProps":"Performance.Prop",
     "shots":"Camera.Shot", "lines":"Dialogue.Line", "takes":"Voice.Take",
+    "visualProfile":"Production.VisualStyleProfile", "castIdentity":"Character.IdentityProfile",
+    "castPerformance":"Character.PerformanceProfile", "castStudy":"Production.LikenessStudy",
     "productionBrief":"Production.Brief", "productionReferences":"Production.CastReference",
     "planning":"Narrative.Plan", "showBible":"Narrative.Bible", "seriesBibles":"Narrative.Bible",
     "productionPack":"Production.Template", "segments":"Production.Segment",
@@ -206,6 +208,45 @@ def production_options(engine):
     return dict(looks=list(styles.LOOKS),formats=FILM_FORMATS,styles=FILM_STYLES,choices=FILM_CHOICES,recipes=recipes,report=report)
 
 
+def validate_cast_profiles(doc):
+    visual=doc.get("visualProfile")
+    if visual is not None:
+        require(type(visual) is dict and visual.get("schema")=="visual-style/1","Invalid visual profile")
+        for k in ("contrast","saturation","exposure"):
+            require(type(visual.get(k)) is int and 40<=visual[k]<=160,"Invalid preview grade")
+        require(visual.get("light") in ("Studio","Daylight","Sunset","Night"),"Invalid lighting preview")
+    for actor in doc.get("actors",[]):
+        identity=actor.get("castIdentity")
+        if identity is not None:
+            require(type(identity) is dict and identity.get("schema")=="cast-identity/1" and
+                    identity.get("role") in ("Lead","Antagonist","Supporting","Recurring","Background","Narrator"),
+                    "Invalid casting role")
+            require(type(identity.get("locks")) is list and all(k in FILM_LOCKS for k in identity["locks"]),"Invalid cast locks")
+        performance=actor.get("castPerformance")
+        if performance is not None:
+            require(type(performance) is dict and performance.get("schema")=="cast-performance/1" and
+                    type(performance.get("line")) is str and len(performance["line"])<=180 and
+                    type(performance.get("voice")) is dict,"Invalid audition")
+            voice=performance["voice"]
+            require(voice.get("emotion") in ("warm","quiet","neutral") and voice.get("accent") in ("trinidadEnglish","trinidadElder") and
+                    type(voice.get("pace")) is int and 100<=voice["pace"]<=220 and
+                    type(voice.get("f0Hz")) is int and 90<=voice["f0Hz"]<=260,"Invalid voice settings")
+            if "take" in performance:
+                take=performance["take"]
+                require(type(take) is dict and isinstance(take.get("audio"),str) and
+                        take["audio"].startswith("data:audio/wav;base64,") and len(take["audio"])<=2000000 and
+                        type(take.get("cues")) is list and type(take.get("duration")) in (int,float) and
+                        0<take["duration"]<=15,"Invalid local casting take")
+        study=actor.get("castStudy")
+        if study is not None:
+            require(type(study) is dict and study.get("schema")=="cast-study/1" and
+                    study.get("review") in ("pending","revise","accepted") and
+                    type(study.get("preview")) is str and study["preview"].startswith("data:image/png;base64,") and
+                    len(study["preview"])<=3000000 and
+                    all(type(study.get(k)) is str and 0<len(study[k])<=128 for k in ("project","commit","source")) and
+                    re.fullmatch("[0-9a-f]{64}",study["source"]),"Invalid 3D casting link")
+
+
 def check_document(doc):
     require(type(doc) is dict and doc.get("format") in FORMATS, "Unsupported Lightek document.")
     require(type(doc.get("version")) is int and doc["version"] == 1, "Unsupported document version.")
@@ -237,6 +278,7 @@ def check_document(doc):
         actors={x["id"] for x in doc["actors"]}
         for line in doc["lines"]:
             require(line.get("actor") in actors, "Dialogue refers to an unknown character.")
+        validate_cast_profiles(doc)
         realism.check_cast(doc)
         if "realism" in doc:realism.validate(doc["realism"],bindings=realism.tags(doc))
         duration=doc.get("duration")
@@ -727,6 +769,20 @@ class Engine:
         action=request.get("action")
         if action in ("intelligenceRun","intelligenceHistory"):
             return lom_intelligence.action(self,request)
+        if action=="castTemplates":
+            import lom_lpi
+            return lom_lpi.templates()
+        if action=="castRevision":
+            with self.connect() as db:
+                row=self.project(db,request.get("project"))
+                revision=request.get("commit")
+                require(isinstance(revision,str) and revision,"Select a saved study revision.")
+                stage=self.materialize(db,row,revision)
+                require(stage.get("artistryFit",{}).get("source") or stage.get("conceptSource"),"Choose a casting study.")
+                return dict(document=stage)
+        if action=="castStudy":
+            from film.cast_study import request as study
+            return study(request)
         if action=="productionOptions":
             return production_options(self)
         if action=="productionLook":
@@ -770,7 +826,7 @@ class Engine:
                     import lom_lpi
                     measured=lom_lpi.identity(source["artistrySource"])
                     require(not portrait.get("artistry") or measured==portrait["artistry"],"Review the changed source likeness first.")
-                return dict(reference=dict(name=portrait["name"],source=pin,portrait=portrait,measured=measured))
+                return dict(reference=dict(name=portrait["name"],source=pin,portrait=portrait,measured=measured),raw=source.get("artistrySource"))
         if action=="productionCast":
             from lom_procedure import pinned, inherit
             pin=request.get("pin")

@@ -75,8 +75,10 @@ with (
         assert root.get_by_role("button",name="Next",exact=True).is_disabled()
         root.locator('[data-format="Feature Film"]').click()
         click("Next")
-        assert root.locator('[name=seasons]').is_hidden()
-        assert root.locator('[name=episodes]').is_hidden()
+        assert root.locator('[name=seasons]').is_visible()
+        root.locator('[name=seasons]').fill('3')
+        assert root.locator('[name=episodes]').is_visible()
+        root.locator('[name=episodes]').fill('6')
         root.locator('[name=genre]').select_option("__custom")
         root.locator("[data-other=genre]").fill("Mystery drama")
         click("← Formats")
@@ -85,6 +87,8 @@ with (
         assert not root.locator('button[value="save"]').is_visible()
         click("Next")
         assert root.locator(".film-gallery").is_hidden()
+        assert root.locator('[name=seasons]').input_value()=="3"
+        assert root.locator('[name=episodes]').input_value()=="6"
         assert root.locator(".brief input[type=number]").count()==0
         assert root.get_by_label("Project name").evaluate("(el)=>el===document.activeElement")
         root.get_by_label("Project name").fill("First Feature")
@@ -200,8 +204,13 @@ with (
         assert field("genre").input_value() == "Folklore"
         click("Undo automatic changes")
         assert field("audience").input_value() == ""
-        field("mode").select_option("Autonomous")
+        click("Look & Cast")
+        form.locator("[data-offers] button").first.wait_for()
+        assert not form.locator("[data-shelf]").get_by_text("Granny",exact=True).count()
+        field("mode").select_option("Manual")
+        assert not form.locator("[data-offers] button").count()
         click("Delivery")
+        field("mode").select_option("Autonomous")
         form.locator("[data-choices=frame] button",has_text="portrait").click()
         assert "9:16" in form.locator(".delivery-frame").inner_text()
         form.locator("[data-choices=frame] button",has_text="landscape").click()
@@ -220,8 +229,35 @@ with (
         form.get_by_text("Imported into draft.").wait_for()
         assert "GRANNY" in form.locator("[data-breakdown]").inner_text()
         click("Look & Cast")
+        form.locator("[data-shelf]").get_by_text("Granny",exact=True).wait_for(timeout=150000)
+        assert form.locator("[data-field=role]").input_value()=="Supporting"
+        if os.getenv("LS_TEST_NATIVE")=="1":
+            click("Audition")
+            click("Speak")
+            form.locator("[data-message]").filter(has_text=" s").wait_for(timeout=60000)
+            click("Keep take")
+            click("Identity")
+            click("Adapt to 3D")
+            form.locator("[data-report]").filter(has_text="Unsaved study").wait_for(timeout=900000)
+            click("Save editable 3D study")
+            form.locator("[data-report]").filter(has_text="pending").wait_for(timeout=180000)
+            click("Needs revision")
+            click("Wipe")
+            assert form.locator("[data-field=wipe]").is_visible()
+            click("3D study")
+            form.locator("[data-field=orbit]").press("ArrowRight")
+            form.locator("[data-badge]").filter(has_text="3D VIEWPORT").wait_for(timeout=25000)
+            click("Original")
+            click("Direction")
         form.get_by_text("Compare lighting and camera looks").click()
         form.locator("[data-look=blue_hour]").click()
+        form.locator('[data-task=Create]').click()
+        form.locator('[data-field=name]').fill("Imani")
+        form.locator('[data-field=description]').fill("A 38-year-old woman in teal")
+        click("Interpret description")
+        click("Add rigged human")
+        form.locator("[data-shelf]").get_by_text("Imani",exact=True).wait_for(timeout=30000)
+        form.locator("[data-field=role]").select_option("Lead")
         click("Find Granny in the library")
         form.locator("[data-results] button").first.click()
         form.get_by_text("Portrait reference linked.", exact=False).wait_for()
@@ -236,6 +272,28 @@ with (
         assert "Welcome home" in field("script").input_value()
         record = engine.action(dict(action="recentProjects"))["projects"][0]
         saved = engine.action(dict(action="open", project=record["id"]))["document"]
+        granny=next(a for a in saved["actors"] if a["name"]=="Granny")
+        imani=next(a for a in saved["actors"] if a["name"]=="Imani")
+        assert imani["castIdentity"]["role"]=="Lead"
+        graph=imani["chibiRig"]["meta"]["characterComposition"]
+        assert next(n for n in graph["nodes"] if n["id"]=="face")["params"]["age"]==38
+        assert granny["chibiRig"]["meta"]["artistry"]["surfaces"]
+        if os.getenv("LS_TEST_NATIVE")=="1":
+            link=granny["castStudy"]
+            assert link["review"]=="revise"
+            study=engine.action(dict(action="open",project=link["project"]))["document"]
+            pinned=engine.action(dict(action="castRevision",project=link["project"],commit=link["commit"]))["document"]
+            assert pinned==study
+            assert study["artistrySource"]==(ROOT/"examples/Granny-Artistry.ltkcharacter").read_text()
+            assert study["artistryFit"]["source"]==link["source"]
+            assert study["stage3d"]["objects"][0]["rig"]["parts"]
+            assert granny["castPerformance"]["take"]["audio"].startswith("data:audio/wav")
+        for bad in ({"light":"Missing"},{"exposure":1000}):
+            try:
+                lom.validate_cast_profiles({"visualProfile":{**saved["visualProfile"],**bad}})
+            except ValueError:
+                continue
+            raise AssertionError(bad)
         assert saved["productionReferences"][0]["portrait"]["name"] == "Granny"
         assert saved["productionStyle"]["style"] == "blue_hour"
         assert saved["seriesBibles"]["profiles"][0]["characters"]
@@ -286,6 +344,13 @@ with (
             "lpi.recipe.stylized_character"
             in preview["document"]["productionBrief"]["recipes"]
         )
+        variant=engine.action(dict(action="previewProgram", project=record["id"],revision=record["revision"],mode="new",
+            program=program.replace('productionBrief(mode: "Manual", medium: "3D", style: "Stylized")',
+                'lookAndCast(bind: "'+imani["id"]+'", role: "Recurring", light: "Sunset", pace: 140)')))
+        assert variant["document"]["visualProfile"]["light"]=="Sunset"
+        changed=next(a for a in variant["document"]["actors"] if a["id"]==imani["id"])
+        assert changed["castIdentity"]["role"]=="Recurring"
+        assert changed["castPerformance"]["voice"]["pace"]==140
         page.reload()
         root.get_by_text("Harbour Light", exact=True).first.click()
         field("mode").wait_for()
@@ -300,7 +365,8 @@ with (
             "PASS recents, seven steps, three modes, draft, look, cast, Kaiso and Write"
         )
     except Exception:
-        print(page.locator("body").inner_text()[:1300])
+        print(errors, page.locator("body").inner_text()[:2400])
+        print(page.locator("[data-message]").all_text_contents())
 
         raise
     finally:

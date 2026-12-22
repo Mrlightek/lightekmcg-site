@@ -33,6 +33,9 @@ def validate_controls(values):
 
 def context(ctx):
     doc=ctx['engine'].materialize(ctx['db'],ctx['row'])
+    return context_for_document(doc)
+
+def context_for_document(doc):
     b=doc.get('portraitBrief')
     check(type(b)==dict and set(b)-{'realism','artistry','unit'}=={'name','text','design','context','voice','focal','fictional'}
           and b['fictional'] is True,'Supply a fictional portrait brief.')
